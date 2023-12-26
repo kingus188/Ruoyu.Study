@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "Ruoyu.Distribution.WebApi": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:1731;http://localhost:1732"
+    }
+  }
+}

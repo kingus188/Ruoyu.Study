@@ -1,0 +1,88 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.4.33213.308
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "2_Infrastructure", "2_Infrastructure", "{A6F79AF9-4511-4C5F-AED8-0D5C2BCF079B}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "1_Presentation", "1_Presentation", "{6A71505E-C33D-429D-9644-63342F4195E0}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Encryption.Hash", "..\..\..\QuantumZhou\Encryption\Qz.Infra.Encryption.Hash\Qz.Infra.Encryption.Hash.csproj", "{B04E2A49-D39C-4337-96C6-3C97F21D6B3B}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Encryption.Rsa", "..\..\..\QuantumZhou\Encryption\Qz.Infra.Encryption.Rsa\Qz.Infra.Encryption.Rsa.csproj", "{ADF7931D-C479-4EC6-84EC-0B2226C30EEA}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.WebApi.Client", "..\..\..\QuantumZhou\Auth.Client\Qz.Infra.Auth.WebApi.Client\Qz.Infra.Auth.WebApi.Client.csproj", "{B019B408-54BB-4F13-B8B7-F8DE4004D673}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.WinForms.Base", "..\..\..\QuantumZhou\Auth.Client\Qz.Infra.Auth.WinForms.Base\Qz.Infra.Auth.WinForms.Base.csproj", "{64D7A86D-9D42-4D7D-AB7F-229D6F8E80D1}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.WinForms.Manage", "..\..\..\QuantumZhou\Auth.Client\Qz.Infra.Auth.WinForms.Manage\Qz.Infra.Auth.WinForms.Manage.csproj", "{0E18F730-48C9-4DAF-87DA-624BCD10C6BF}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Client.Base", "..\..\Ruoyu.Core\Client.Common\Ruoyu.Client.Base\Ruoyu.Client.Base.csproj", "{C2D68EC6-398D-42A0-886B-B638125120F6}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Client.Manage", "..\..\Ruoyu.Core\Client.Common\Ruoyu.Client.Manage\Ruoyu.Client.Manage.csproj", "{654E260B-B8A0-4FE0-8254-38F52DFD165B}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Client.Study.AdminTool", "Ruoyu.Client.Study.AdminTool\Ruoyu.Client.Study.AdminTool.csproj", "{B09F77CE-8990-477F-9610-60BCA6467CA8}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.App.Study.Dto", "..\WebApi\Ruoyu.App.Study.Dto\Ruoyu.App.Study.Dto.csproj", "{3475C013-BA9D-422C-810B-39AD227EE5F4}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B04E2A49-D39C-4337-96C6-3C97F21D6B3B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B04E2A49-D39C-4337-96C6-3C97F21D6B3B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B04E2A49-D39C-4337-96C6-3C97F21D6B3B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B04E2A49-D39C-4337-96C6-3C97F21D6B3B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{ADF7931D-C479-4EC6-84EC-0B2226C30EEA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{ADF7931D-C479-4EC6-84EC-0B2226C30EEA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{ADF7931D-C479-4EC6-84EC-0B2226C30EEA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{ADF7931D-C479-4EC6-84EC-0B2226C30EEA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B019B408-54BB-4F13-B8B7-F8DE4004D673}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B019B408-54BB-4F13-B8B7-F8DE4004D673}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B019B408-54BB-4F13-B8B7-F8DE4004D673}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B019B408-54BB-4F13-B8B7-F8DE4004D673}.Release|Any CPU.Build.0 = Release|Any CPU
+		{64D7A86D-9D42-4D7D-AB7F-229D6F8E80D1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{64D7A86D-9D42-4D7D-AB7F-229D6F8E80D1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{64D7A86D-9D42-4D7D-AB7F-229D6F8E80D1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{64D7A86D-9D42-4D7D-AB7F-229D6F8E80D1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0E18F730-48C9-4DAF-87DA-624BCD10C6BF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0E18F730-48C9-4DAF-87DA-624BCD10C6BF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0E18F730-48C9-4DAF-87DA-624BCD10C6BF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0E18F730-48C9-4DAF-87DA-624BCD10C6BF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C2D68EC6-398D-42A0-886B-B638125120F6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C2D68EC6-398D-42A0-886B-B638125120F6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C2D68EC6-398D-42A0-886B-B638125120F6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C2D68EC6-398D-42A0-886B-B638125120F6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{654E260B-B8A0-4FE0-8254-38F52DFD165B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{654E260B-B8A0-4FE0-8254-38F52DFD165B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{654E260B-B8A0-4FE0-8254-38F52DFD165B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{654E260B-B8A0-4FE0-8254-38F52DFD165B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B09F77CE-8990-477F-9610-60BCA6467CA8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B09F77CE-8990-477F-9610-60BCA6467CA8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B09F77CE-8990-477F-9610-60BCA6467CA8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B09F77CE-8990-477F-9610-60BCA6467CA8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3475C013-BA9D-422C-810B-39AD227EE5F4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3475C013-BA9D-422C-810B-39AD227EE5F4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3475C013-BA9D-422C-810B-39AD227EE5F4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3475C013-BA9D-422C-810B-39AD227EE5F4}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{B04E2A49-D39C-4337-96C6-3C97F21D6B3B} = {A6F79AF9-4511-4C5F-AED8-0D5C2BCF079B}
+		{ADF7931D-C479-4EC6-84EC-0B2226C30EEA} = {A6F79AF9-4511-4C5F-AED8-0D5C2BCF079B}
+		{B019B408-54BB-4F13-B8B7-F8DE4004D673} = {A6F79AF9-4511-4C5F-AED8-0D5C2BCF079B}
+		{64D7A86D-9D42-4D7D-AB7F-229D6F8E80D1} = {A6F79AF9-4511-4C5F-AED8-0D5C2BCF079B}
+		{0E18F730-48C9-4DAF-87DA-624BCD10C6BF} = {A6F79AF9-4511-4C5F-AED8-0D5C2BCF079B}
+		{C2D68EC6-398D-42A0-886B-B638125120F6} = {A6F79AF9-4511-4C5F-AED8-0D5C2BCF079B}
+		{654E260B-B8A0-4FE0-8254-38F52DFD165B} = {A6F79AF9-4511-4C5F-AED8-0D5C2BCF079B}
+		{B09F77CE-8990-477F-9610-60BCA6467CA8} = {6A71505E-C33D-429D-9644-63342F4195E0}
+		{3475C013-BA9D-422C-810B-39AD227EE5F4} = {A6F79AF9-4511-4C5F-AED8-0D5C2BCF079B}
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {5AB069AA-C66D-4AB4-A978-CB4C00E49D9D}
+	EndGlobalSection
+EndGlobal
