@@ -9,7 +9,7 @@ using Qz.Infra.Auth.WebApi.UserPwd.Service.Database;
 using Qz.Infra.Database;
 using Qz.Infra.Database.SQLite;
 using Ruoyu.App.Service;
-using Ruoyu.Infrastructure.Study.Database;
+using Ruoyu.Infrastructure.Database;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 
@@ -28,9 +28,8 @@ public class Startup
     // For more information on how to configure your application, visit https://go.microsoft.com/fwlink/?LinkID=398940
     public void ConfigureServices(IServiceCollection services)
     {
-        var sqlConfig = Configuration.GetSection("ConnectionStrings").GetValue<string>("Value");
-        var executor = new SQLiteExecutor(sqlConfig);
-        //var executor = new SqlServerExecutor(sqlConfig);
+        var databasePath = Configuration.GetSection("DatabasePath").GetValue<string>("Value");
+        var executor = new SQLiteExecutor(databasePath, "User.db");
 
         var tables = UserPwdDatabase.Tables;
         var dbEngine = new RuoyuDbEngine(executor, tables);
