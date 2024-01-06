@@ -7,14 +7,11 @@ namespace Ruoyu.Infrastructure.Study.Database.Entity;
 [MapTable(Name = PerformanceTable.TableName)]
 public class PerformanceEty
 {
-    [MapColumn(Name = PerformanceTable.StudentId)]
-    public string StudentId { get; set; }
+    [MapColumn(Name = PerformanceTable.QuestionId)]
+    public string QuestionId { get; set; }
 
     [MapColumn(Name = PerformanceTable.Date)]
     public DateTime Date { get; set; }
-
-    [MapColumn(Name = PerformanceTable.QuestionId)]
-    public string QuestionId { get; set; }
 
     [MapColumn(Name = PerformanceTable.Answer)]
     public byte[] Answer { get; set; }

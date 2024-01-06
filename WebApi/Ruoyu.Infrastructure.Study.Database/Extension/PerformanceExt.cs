@@ -1,6 +1,4 @@
-﻿using Qz.Infra.Auth.UserDb;
-using Qz.Infra.Database.Condition;
-using Ruoyu.Infrastructure.Database.Extension;
+﻿using Qz.Infra.Database.Condition;
 using Ruoyu.Infrastructure.Study.Database.Entity;
 using Ruoyu.Infrastructure.Study.Database.Tables;
 using System;
@@ -8,34 +6,22 @@ using System.Collections.Generic;
 
 namespace Ruoyu.Infrastructure.Study.Database.Extension;
 
-
 public static class PerformanceExt
 {
-    public static bool AddPerformance(this UserDbEngine engine,
+    public static bool AddPerformance(this RuoyuStudyDbEngine engine,
         PerformanceEty entity)
     {
-        return engine.Executor.Execute(conn =>
-        {
-            if (engine.ExistStuId(conn, entity.StudentId))
-            {
-                engine.Insert(entity, conn);
-                return true;
-            }
-
-            return false;
-        });
+        engine.Insert(entity);
+        return true;
     }
 
-    public static List<PerformanceEty> GetPerformances(this UserDbEngine engine,
-        string stuId)
+    public static List<PerformanceEty> GetPerformances(this RuoyuStudyDbEngine engine)
     {
         var orderBy = new OrderByCondition(PerformanceTable.Date);
-        var where = new WhereConditions();
-        where.Add(PerformanceTable.StudentId, stuId);
-        return engine.Select<PerformanceEty>(where, orderBy);
+        return engine.Select<PerformanceEty>(null, orderBy);
     }
 
-    public static List<PerformanceEty> GetPerformances(this UserDbEngine engine,
+    public static List<PerformanceEty> GetPerformances(this RuoyuStudyDbEngine engine,
         DateTime begin, DateTime end)
     {
         var where = new WhereConditions();

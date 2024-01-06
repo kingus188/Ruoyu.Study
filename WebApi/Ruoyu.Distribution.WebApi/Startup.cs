@@ -9,6 +9,7 @@ using Qz.Infra.Auth.WebApi.UserPwd.Service.Database;
 using Qz.Infra.Database;
 using Qz.Infra.Database.SQLite;
 using Ruoyu.App.Service;
+using Ruoyu.App.Study.Service;
 using Ruoyu.Infrastructure.Database;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -29,6 +30,8 @@ public class Startup
     public void ConfigureServices(IServiceCollection services)
     {
         var databasePath = Configuration.GetSection("DatabasePath").GetValue<string>("Value");
+        ServiceEnv.DatabasePath = databasePath;
+        
         var executor = new SQLiteExecutor(databasePath, "User.db");
 
         var tables = UserPwdDatabase.Tables;

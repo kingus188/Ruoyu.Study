@@ -9,7 +9,6 @@ internal static class PerformanceDtoConvertor
     {
         return new PerformanceEty
         {
-            StudentId = dto.StudentId,
             Date = dto.Date,
             Answer = dto.Answer,
             Correct = dto.Correct,
@@ -21,7 +20,6 @@ internal static class PerformanceDtoConvertor
     {
         return new PerformanceDto
         {
-            StudentId = entity.StudentId,
             Date = entity.Date,
             Answer = entity.Answer,
             Correct = entity.Correct,

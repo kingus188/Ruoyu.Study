@@ -18,18 +18,20 @@ public class PerformanceController : ControllerBase
     [Route("Add")]
     public string Add([FromBody] PerformanceDto request)
     {
-        return this.StrResultCall(() =>
-        {
-            DbContainer.Get<UserDbEngine>().AddPerformance(request.ToEntity());
-        });
+        return "11111";
+        //return this.StrResultCall(() =>
+        //{
+        //    DbContainer.Get<UserDbEngine>().AddPerformance(request.ToEntity());
+        //});
     }
 
     [HttpGet]
     [Route("Get")]
     public List<PerformanceDto> Get(string stuId)
     {
-        var engine = DbContainer.Get<UserDbEngine>();
-        return engine.GetPerformances(stuId).Select(p => p.ToDto()).ToList();
+        return new List<PerformanceDto>();
+        //var engine = DbContainer.Get<UserDbEngine>();
+        //return engine.GetPerformances(stuId).Select(p => p.ToDto()).ToList();
     }
 
     //[HttpPost]
