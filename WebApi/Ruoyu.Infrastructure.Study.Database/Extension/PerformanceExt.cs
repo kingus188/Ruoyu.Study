@@ -8,10 +8,13 @@ namespace Ruoyu.Infrastructure.Study.Database.Extension;
 
 public static class PerformanceExt
 {
-    public static bool AddPerformance(this RuoyuStudyDbEngine engine,
-        PerformanceEty entity)
+    public static bool DeletePerformance(this RuoyuStudyDbEngine engine,
+        DateTime date, string questionId)
     {
-        engine.Insert(entity);
+        var where = new WhereConditions();
+        where.Add(PerformanceTable.Date, date);
+        where.Add(PerformanceTable.QuestionId, questionId);
+        engine.Delete(PerformanceTable.TableName, where);
         return true;
     }
 
@@ -29,10 +32,4 @@ public static class PerformanceExt
         where.Add(PerformanceTable.Date, end, WhereOperator.LessEqual);
         return engine.Select<PerformanceEty>(where, null);
     }
-
-    //public static bool DeletePerformance(this UserDbEngine engine,
-    //    string stuId, DateTime date, string questionId)
-    //{
-    //    var where = new 
-    //}
 }

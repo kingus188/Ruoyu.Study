@@ -12,8 +12,6 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\..\..\QuantumZhou\Database\Qz.Infra.Database.SQLite\Qz.Infra.Database.SQLite.csproj" />
-		<ProjectReference Include="..\..\..\..\QuantumZhou\Database\Qz.Infra.Database.SqlServer\Qz.Infra.Database.SqlServer.csproj" />
 		<ProjectReference Include="..\Ruoyu.App.Study.Service\Ruoyu.App.Study.Service.csproj" />
 	</ItemGroup>
 
