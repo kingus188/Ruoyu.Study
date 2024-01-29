@@ -9,4 +9,6 @@ public class QueryPerformanceDto
     public DateTime Begin { get; set; }
 
     public DateTime End { get; set; }
+
+    public int Subject { get; set; }
 }

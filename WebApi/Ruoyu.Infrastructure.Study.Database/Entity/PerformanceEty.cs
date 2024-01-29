@@ -7,8 +7,11 @@ namespace Ruoyu.Infrastructure.Study.Database.Entity;
 [MapTable(Name = PerformanceTable.TableName)]
 public class PerformanceEty
 {
-    [MapColumn(Name = PerformanceTable.QuestionId)]
-    public string QuestionId { get; set; }
+    [MapColumn(Name = PerformanceTable.Id, PrimaryKey = true)]
+    public string Id { get; set; }
+
+    [MapColumn(Name = PerformanceTable.Subject)]
+    public int Subject { get; set; }
 
     [MapColumn(Name = PerformanceTable.Date)]
     public DateTime Date { get; set; }
@@ -18,4 +21,7 @@ public class PerformanceEty
 
     [MapColumn(Name = PerformanceTable.Correct)]
     public bool Correct { get; set; }
+
+    [MapColumn(Name = PerformanceTable.QuestionId)]
+    public string QuestionId { get; set; }
 }

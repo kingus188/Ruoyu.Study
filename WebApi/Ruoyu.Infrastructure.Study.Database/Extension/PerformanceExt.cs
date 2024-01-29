@@ -9,11 +9,10 @@ namespace Ruoyu.Infrastructure.Study.Database.Extension;
 public static class PerformanceExt
 {
     public static bool DeletePerformance(this RuoyuStudyDbEngine engine,
-        DateTime date, string questionId)
+        string id)
     {
         var where = new WhereConditions();
-        where.Add(PerformanceTable.Date, date);
-        where.Add(PerformanceTable.QuestionId, questionId);
+        where.Add(PerformanceTable.Id, id);
         engine.Delete(PerformanceTable.TableName, where);
         return true;
     }

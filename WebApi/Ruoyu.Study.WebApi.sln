@@ -57,11 +57,13 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Infrastructure.Study.
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "6_Framework.Ruoyu", "6_Framework.Ruoyu", "{81CFCC60-D738-4313-9ACB-B89BB16F31C6}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.App.Study.Dto", "Ruoyu.App.Study.Dto\Ruoyu.App.Study.Dto.csproj", "{9214F3AD-9E25-4385-A132-061C1B0E9B89}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.App.Study.Dto", "Ruoyu.App.Study.Dto\Ruoyu.App.Study.Dto.csproj", "{9214F3AD-9E25-4385-A132-061C1B0E9B89}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.App.Study.Service", "Ruoyu.App.Study.Service\Ruoyu.App.Study.Service.csproj", "{3E43ED72-6173-483B-A27C-AAE61174D65C}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.App.Study.Service", "Ruoyu.App.Study.Service\Ruoyu.App.Study.Service.csproj", "{3E43ED72-6173-483B-A27C-AAE61174D65C}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Domain.Study", "Ruoyu.Domain.Study\Ruoyu.Domain.Study.csproj", "{27BB8726-8730-499E-A5E9-5A8E6AE596BB}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Domain.Study", "Ruoyu.Domain.Study\Ruoyu.Domain.Study.csproj", "{27BB8726-8730-499E-A5E9-5A8E6AE596BB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Infrastructure.Model", "Ruoyu.Infrastructure.Model\Ruoyu.Infrastructure.Model.csproj", "{AC53FEAE-587A-47B8-A7E8-5D4015AB0C28}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -149,6 +151,10 @@ Global
 		{27BB8726-8730-499E-A5E9-5A8E6AE596BB}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{27BB8726-8730-499E-A5E9-5A8E6AE596BB}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{27BB8726-8730-499E-A5E9-5A8E6AE596BB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AC53FEAE-587A-47B8-A7E8-5D4015AB0C28}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AC53FEAE-587A-47B8-A7E8-5D4015AB0C28}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AC53FEAE-587A-47B8-A7E8-5D4015AB0C28}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AC53FEAE-587A-47B8-A7E8-5D4015AB0C28}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -178,6 +184,7 @@ Global
 		{9214F3AD-9E25-4385-A132-061C1B0E9B89} = {9DA8716F-9D56-46EB-B654-EE0BE6CE7953}
 		{3E43ED72-6173-483B-A27C-AAE61174D65C} = {9DA8716F-9D56-46EB-B654-EE0BE6CE7953}
 		{27BB8726-8730-499E-A5E9-5A8E6AE596BB} = {70FC81B9-EB4B-421D-90A4-E7C4E88C587C}
+		{AC53FEAE-587A-47B8-A7E8-5D4015AB0C28} = {28989948-03F8-42E8-88D8-7D1620FD48AB}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {73990CCB-8587-44E4-9748-7FB5FCD37562}
