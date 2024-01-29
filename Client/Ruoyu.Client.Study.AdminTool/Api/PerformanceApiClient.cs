@@ -8,7 +8,13 @@ internal static class PerformanceApiClient
     public static List<PerformanceDto> GetPerformance(this WebApiClient self,
         string stuId)
     {
-        var ret = self.GetWithToken<List<PerformanceDto>>($"System/Performance/Get?stuId={stuId}");
+        var ret = self.PostWithToken<QueryPerformanceDto, List<PerformanceDto>>("System/Performance/Query",
+            new QueryPerformanceDto
+            {
+                StudentId = stuId,
+                Begin = DateTime.Now.AddDays(-10),
+                End = DateTime.Now
+            });
         return ret.Item2;
     }
 

@@ -40,15 +40,14 @@ public partial class UclPerformance : UserControl
             return;
         }
 
+
         var dto = new PerformanceDto
         {
             StudentId = txt_StudentId.Text,
-            Date = dtp_Date.Value.Date,
-            //Type = txt_Type.Text,
-            //Pool = cbx_Pool.Text,
-            //Distance = int.Parse(cbx_Distance.Text),
-            //Style = cbx_Style.Text,
-            //Time = txt_Time.Text,
+            Date = dtp_Date.Value.Date.ToUniversalTime(),
+            QuestionId = "111111",
+            Correct = true,
+            Answer = new List<byte>{0,1,0,1,0,0,1}.ToArray()
         };
         WebApiClient.Instance.AddPerformance(dto);
         RefreshList();

@@ -45,11 +45,11 @@ public class PerformanceController : ControllerBase
         });
     }
 
-    [HttpGet]
-    [Route("Get")]
-    public List<PerformanceDto> Get(string stuId)
+    [HttpPost]
+    [Route("Query")]
+    public List<PerformanceDto> Query([FromBody] QueryPerformanceDto request)
     {
-        var engine = ServiceEnv.GetRuoyuStudyDbEngine(stuId);
-        return engine.GetPerformances().Select(p => p.ToDto()).ToList();
+        var engine = ServiceEnv.GetRuoyuStudyDbEngine(request.StudentId);
+        return engine.GetPerformances(request.Begin, request.End).Select(p => p.ToDto()).ToList();
     }
 }

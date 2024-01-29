@@ -18,12 +18,6 @@ public static class PerformanceExt
         return true;
     }
 
-    public static List<PerformanceEty> GetPerformances(this RuoyuStudyDbEngine engine)
-    {
-        var orderBy = new OrderByCondition(PerformanceTable.Date);
-        return engine.Select<PerformanceEty>(null, orderBy);
-    }
-
     public static List<PerformanceEty> GetPerformances(this RuoyuStudyDbEngine engine,
         DateTime begin, DateTime end)
     {
