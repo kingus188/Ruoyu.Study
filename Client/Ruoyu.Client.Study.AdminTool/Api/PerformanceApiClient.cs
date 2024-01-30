@@ -5,6 +5,37 @@ namespace Ruoyu.Client.Study.AdminTool.Api;
 
 internal static class PerformanceApiClient
 {
+    public static List<string> GetSubjects(this WebApiClient self)
+    {
+        var ret = self.GetWithToken<List<string>>("System/Performance/Subject");
+        if (ret.Item1 == System.Net.HttpStatusCode.OK)
+        {
+            return ret.Item2;
+        }
+        else
+        {
+            return new List<string>();
+        }
+    }
+
+    public static void AddPerformance(this WebApiClient self,
+        AddPerformanceDto dto)
+    {
+        self.PostWithToken("System/Performance/Add", dto);
+    }
+
+    public static void DeletePerformance(this WebApiClient self,
+        DeletePerformanceDto dto)
+    {
+        self.PostWithToken("System/Performance/Delete", dto);
+    }
+
+    public static void UpdatePerformance(this WebApiClient self,
+        UpdatePerformanceDto dto)
+    {
+        self.PostWithToken("System/Performance/Update", dto);
+    }
+
     public static List<PerformanceDto> GetPerformance(this WebApiClient self,
         string stuId)
     {
@@ -18,9 +49,5 @@ internal static class PerformanceApiClient
         return ret.Item2;
     }
 
-    public static void AddPerformance(this WebApiClient self,
-        PerformanceDto dto)
-    {
-        self.PostWithToken("System/Performance/Add", dto);
-    }
+
 }

@@ -40,16 +40,35 @@ public partial class UclPerformance : UserControl
             return;
         }
 
+        var subjects = WebApiClient.Instance.GetSubjects();
 
-        var dto = new PerformanceDto
+        //WebApiClient.Instance.DeletePerformance(new DeletePerformanceDto
+        //{
+        //    StudentId = txt_StudentId.Text,
+        //    PerformanceId = "20240130154633955"
+        //});
+
+        //var dto = new AddPerformanceDto
+        //{
+        //    StudentId = txt_StudentId.Text,
+        //    Subject = 1,
+        //    Date = dtp_Date.Value.Date.ToUniversalTime(),
+        //    QuestionId = "111111",
+        //    Correct = true,
+        //    Answer = new List<byte> { 0, 1, 0, 1, 0, 0, 1 }.ToArray()
+        //};
+        //WebApiClient.Instance.AddPerformance(dto);
+
+        WebApiClient.Instance.UpdatePerformance(new UpdatePerformanceDto
         {
             StudentId = txt_StudentId.Text,
-            Date = dtp_Date.Value.Date.ToUniversalTime(),
-            QuestionId = "111111",
-            Correct = true,
-            Answer = new List<byte>{0,1,0,1,0,0,1}.ToArray()
-        };
-        WebApiClient.Instance.AddPerformance(dto);
+            Id = "20240130161842073",
+            Subject = 0,
+            Date = DateTime.UtcNow,
+            QuestionId = "123456",
+            Correct = false
+        });
+
         RefreshList();
     }
 

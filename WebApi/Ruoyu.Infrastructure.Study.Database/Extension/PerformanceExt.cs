@@ -1,6 +1,7 @@
 ﻿using Qz.Infra.Database.Condition;
 using Ruoyu.Infrastructure.Study.Database.Entity;
 using Ruoyu.Infrastructure.Study.Database.Tables;
+using Ruoyu.Infrastructure.Study.Model;
 using System;
 using System.Collections.Generic;
 
@@ -18,11 +19,15 @@ public static class PerformanceExt
     }
 
     public static List<PerformanceEty> GetPerformances(this RuoyuStudyDbEngine engine,
-        DateTime begin, DateTime end)
+        DateTime begin, DateTime end, EnumSubject subject)
     {
         var where = new WhereConditions();
         where.Add(PerformanceTable.Date, begin, WhereOperator.GreaterEqual);
         where.Add(PerformanceTable.Date, end, WhereOperator.LessEqual);
+        if (subject != EnumSubject.None)
+        {
+            where.Add(PerformanceTable.Subject, (int)subject);
+        }
         return engine.Select<PerformanceEty>(where, null);
     }
 }

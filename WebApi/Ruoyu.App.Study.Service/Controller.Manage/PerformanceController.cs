@@ -4,8 +4,8 @@ using Ruoyu.App.Service.Controller;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.Domain.Study;
-using Ruoyu.Infrastructure.Model;
 using Ruoyu.Infrastructure.Study.Database.Extension;
+using Ruoyu.Infrastructure.Study.Model;
 
 namespace Ruoyu.App.Study.Service.Controller.Manage;
 
@@ -16,9 +16,9 @@ public class PerformanceController : ControllerBase
 {
     [HttpGet]
     [Route("Subject")]
-    public static string[] GetSubjectList()
+    public string[] GetSubjectList()
     {
-        return Enum.GetNames(typeof(Subject));
+        return Enum.GetNames(typeof(EnumSubject));
     }
 
     [HttpPost]
@@ -30,7 +30,7 @@ public class PerformanceController : ControllerBase
             var entity = request.ToEntity();
             entity.Id = PerformanceService.GenerateId();
             ServiceEnv.GetRuoyuStudyDbEngine(request.StudentId)
-                .Insert(request.ToEntity());
+                .Insert(entity);
         });
     }
 
@@ -58,9 +58,10 @@ public class PerformanceController : ControllerBase
 
     [HttpPost]
     [Route("Query")]
-    public List<AddPerformanceDto> Query([FromBody] QueryPerformanceDto request)
+    public List<PerformanceDto> Query([FromBody] QueryPerformanceDto request)
     {
         var engine = ServiceEnv.GetRuoyuStudyDbEngine(request.StudentId);
-        return engine.GetPerformances(request.Begin, request.End).Select(p => p.ToDto()).ToList();
+        return engine.GetPerformances(request.Begin, request.End, (EnumSubject)request.Subject)
+            .Select(p => p.ToDto()).ToList();
     }
 }

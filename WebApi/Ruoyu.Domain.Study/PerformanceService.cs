@@ -6,6 +6,6 @@ public static class PerformanceService
 {
     public static string GenerateId()
     {
-        return DateTime.Now.ToString("yyyyMMddHHmmssttt");
+        return DateTime.Now.ToString("yyyyMMddHHmmssfff");
     }
 }

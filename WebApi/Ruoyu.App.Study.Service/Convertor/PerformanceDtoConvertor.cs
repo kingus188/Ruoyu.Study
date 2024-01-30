@@ -30,10 +30,11 @@ internal static class PerformanceDtoConvertor
         };
     }
 
-    public static AddPerformanceDto ToDto(this PerformanceEty entity)
+    public static PerformanceDto ToDto(this PerformanceEty entity)
     {
-        return new AddPerformanceDto
+        return new PerformanceDto
         {
+            Id = entity.Id,
             Subject = entity.Subject,
             Date = entity.Date,
             Answer = entity.Answer,
