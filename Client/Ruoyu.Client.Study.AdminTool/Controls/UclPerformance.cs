@@ -9,7 +9,7 @@ public partial class UclPerformance : UserControl
     public UclPerformance()
     {
         InitializeComponent();
-        cbx_Pool.SelectedIndex = 0;
+        LoadSubject();
         dtp_Date.Value = DateTime.Now;
         uclStudentList.OnStudentSelected += UclStudentList_OnStudentSelected;
     }
@@ -33,31 +33,29 @@ public partial class UclPerformance : UserControl
             return;
         }
 
-        var message = $"{txt_StudentName.Text} {dtp_Date.Value:yyyy-MM-dd} {txt_Type.Text}";
-        message += $"{cbx_Pool.Text} {cbx_Distance.Text} {cbx_Style.Text} {txt_Time.Text}";
+        var message = $"{txt_StudentName.Text} {dtp_Date.Value:yyyy-MM-dd} {cbx_Correct.Text}";
         if (MessageBox.Show(message, "", MessageBoxButtons.YesNo) != DialogResult.Yes)
         {
             return;
         }
 
-        var subjects = WebApiClient.Instance.GetSubjects();
+        WebApiClient.Instance.AddPerformance(new AddPerformanceDto
+        {
+            StudentId = txt_StudentId.Text,
+            Subject = 1,
+            Date = dtp_Date.Value.Date.ToUniversalTime(),
+            QuestionId = "111111",
+            Correct = true,
+            Answer = new List<byte> { 0, 1, 0, 1, 0, 0, 1 }.ToArray()
+        });
+
+        RefreshList();
 
         //WebApiClient.Instance.DeletePerformance(new DeletePerformanceDto
         //{
         //    StudentId = txt_StudentId.Text,
         //    PerformanceId = "20240130154633955"
         //});
-
-        //var dto = new AddPerformanceDto
-        //{
-        //    StudentId = txt_StudentId.Text,
-        //    Subject = 1,
-        //    Date = dtp_Date.Value.Date.ToUniversalTime(),
-        //    QuestionId = "111111",
-        //    Correct = true,
-        //    Answer = new List<byte> { 0, 1, 0, 1, 0, 0, 1 }.ToArray()
-        //};
-        //WebApiClient.Instance.AddPerformance(dto);
 
         WebApiClient.Instance.UpdatePerformance(new UpdatePerformanceDto
         {
@@ -66,10 +64,10 @@ public partial class UclPerformance : UserControl
             Subject = 0,
             Date = DateTime.UtcNow,
             QuestionId = "123456",
-            Correct = false
+            Correct = false,
+            Answer = new List<byte> { 0, 0, 0, 0, 0, 0, 1 }.ToArray()
         });
 
-        RefreshList();
     }
 
     private void RefreshList()
@@ -87,6 +85,23 @@ public partial class UclPerformance : UserControl
         if (ret is { Count: > 0 })
         {
             dgv_PerformanceList.DataSource = ret;
+        }
+    }
+
+    private void LoadSubject()
+    {
+        try
+        {
+            cbx_Subject.SelectedIndex = 0;
+            var subjects = WebApiClient.Instance.GetSubjects();
+            foreach (var item in subjects)
+            {
+                cbx_Subject.Items.Add(item);
+            }
+        }
+        catch
+        {
+            // ignore
         }
     }
 }

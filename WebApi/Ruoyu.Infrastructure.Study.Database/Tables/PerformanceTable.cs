@@ -23,6 +23,6 @@ public static class PerformanceTable
     [DbColumn(Type = DbType.Boolean)]
     public const string Correct = "correct";
 
-    [DbColumn(Type = DbType.String)]
+    [DbColumn(Type = DbType.String, AllowEmpty = true)]
     public const string QuestionId = "questionId";
 }
