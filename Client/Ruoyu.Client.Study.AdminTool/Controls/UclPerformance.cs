@@ -1,11 +1,14 @@
 ﻿using Qz.Infra.Auth.WebApi.Client;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.Client.Study.AdminTool.Api;
+using Ruoyu.Client.Study.AdminTool.Forms;
 
 namespace Ruoyu.Client.Study.AdminTool.Controls;
 
 public partial class UclPerformance : UserControl
 {
+    private byte[] _imageBytes;
+
     public UclPerformance()
     {
         InitializeComponent();
@@ -28,7 +31,14 @@ public partial class UclPerformance : UserControl
     {
         if (string.IsNullOrEmpty(txt_StudentId.Text))
         {
-            var errorMsg = "Select user first.";
+            var errorMsg = "Please select user.";
+            MessageBox.Show(errorMsg);
+            return;
+        }
+
+        if (_imageBytes == null)
+        {
+            var errorMsg = "Please set image.";
             MessageBox.Show(errorMsg);
             return;
         }
@@ -42,14 +52,18 @@ public partial class UclPerformance : UserControl
         WebApiClient.Instance.AddPerformance(new AddPerformanceDto
         {
             StudentId = txt_StudentId.Text,
-            Subject = 1,
+            Subject = cbx_Subject.SelectedIndex,
             Date = dtp_Date.Value.Date.ToUniversalTime(),
-            QuestionId = "111111",
-            Correct = true,
-            Answer = new List<byte> { 0, 1, 0, 1, 0, 0, 1 }.ToArray()
+            Correct = cbx_Correct.Checked,
+            Answer = _imageBytes,
+            QuestionId = txt_QuestionId.Text
         });
 
         RefreshList();
+
+        cbx_Correct.Checked = false;
+        _imageBytes = null;
+        txt_QuestionId.Text = string.Empty;
 
         //WebApiClient.Instance.DeletePerformance(new DeletePerformanceDto
         //{
@@ -57,16 +71,16 @@ public partial class UclPerformance : UserControl
         //    PerformanceId = "20240130154633955"
         //});
 
-        WebApiClient.Instance.UpdatePerformance(new UpdatePerformanceDto
-        {
-            StudentId = txt_StudentId.Text,
-            Id = "20240130161842073",
-            Subject = 0,
-            Date = DateTime.UtcNow,
-            QuestionId = "123456",
-            Correct = false,
-            Answer = new List<byte> { 0, 0, 0, 0, 0, 0, 1 }.ToArray()
-        });
+        //WebApiClient.Instance.UpdatePerformance(new UpdatePerformanceDto
+        //{
+        //    StudentId = txt_StudentId.Text,
+        //    Id = "20240130161842073",
+        //    Subject = 0,
+        //    Date = DateTime.UtcNow,
+        //    QuestionId = "123456",
+        //    Correct = false,
+        //    Answer = new List<byte> { 0, 0, 0, 0, 0, 0, 1 }.ToArray()
+        //});
 
     }
 
@@ -92,16 +106,58 @@ public partial class UclPerformance : UserControl
     {
         try
         {
-            cbx_Subject.SelectedIndex = 0;
+            cbx_Subject.Items.Clear();
+
             var subjects = WebApiClient.Instance.GetSubjects();
             foreach (var item in subjects)
             {
                 cbx_Subject.Items.Add(item);
             }
+
+            if (cbx_Subject.Items.Count > 0)
+            {
+                cbx_Subject.SelectedIndex = 0;
+            }
         }
         catch
         {
             // ignore
+        }
+    }
+
+    private void btn_OpenImage_Click(object sender, EventArgs e)
+    {
+        using var openFileDlg = new OpenFileDialog();
+        if (openFileDlg.ShowDialog() != DialogResult.OK)
+        {
+            return;
+        }
+
+        txt_ImagePath.Text = openFileDlg.FileName;
+        if (File.Exists(txt_ImagePath.Text) == false)
+        {
+            return;
+        }
+
+        using var fs = new FileStream(txt_ImagePath.Text, FileMode.Open);
+        var len = (int)fs.Length;
+        var buf = new byte[len];
+        var reads = fs.Read(buf, 0, len);
+        if (reads != len)
+        {
+            throw new ApplicationException("Read file failed.");
+        }
+
+        _imageBytes = buf;
+    }
+
+    private void btn_ShowImage_Click(object sender, EventArgs e)
+    {
+        if (_imageBytes != null)
+        {
+            using var imageForm = new ImageForm();
+            imageForm.ShowImage(_imageBytes);
+            imageForm.ShowDialog();
         }
     }
 }
