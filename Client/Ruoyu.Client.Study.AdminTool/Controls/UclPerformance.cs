@@ -59,28 +59,15 @@ public partial class UclPerformance : UserControl
             QuestionId = txt_QuestionId.Text
         });
 
-        RefreshList();
-
         cbx_Correct.Checked = false;
         _imageBytes = null;
         txt_QuestionId.Text = string.Empty;
 
-        //WebApiClient.Instance.DeletePerformance(new DeletePerformanceDto
-        //{
-        //    StudentId = txt_StudentId.Text,
-        //    PerformanceId = "20240130154633955"
-        //});
+        btn_Add.Enabled = false;
 
-        //WebApiClient.Instance.UpdatePerformance(new UpdatePerformanceDto
-        //{
-        //    StudentId = txt_StudentId.Text,
-        //    Id = "20240130161842073",
-        //    Subject = 0,
-        //    Date = DateTime.UtcNow,
-        //    QuestionId = "123456",
-        //    Correct = false,
-        //    Answer = new List<byte> { 0, 0, 0, 0, 0, 0, 1 }.ToArray()
-        //});
+        RefreshList();
+
+
 
     }
 
@@ -159,5 +146,28 @@ public partial class UclPerformance : UserControl
             imageForm.ShowImage(_imageBytes);
             imageForm.ShowDialog();
         }
+    }
+
+    private void btn_Update_Click(object sender, EventArgs e)
+    {
+        //WebApiClient.Instance.UpdatePerformance(new UpdatePerformanceDto
+        //{
+        //    StudentId = txt_StudentId.Text,
+        //    Id = "20240130161842073",
+        //    Subject = 0,
+        //    Date = DateTime.UtcNow,
+        //    QuestionId = "123456",
+        //    Correct = false,
+        //    Answer = new List<byte> { 0, 0, 0, 0, 0, 0, 1 }.ToArray()
+        //});
+    }
+
+    private void btn_Delete_Click(object sender, EventArgs e)
+    {
+        //WebApiClient.Instance.DeletePerformance(new DeletePerformanceDto
+        //{
+        //    StudentId = txt_StudentId.Text,
+        //    PerformanceId = "20240130154633955"
+        //});
     }
 }

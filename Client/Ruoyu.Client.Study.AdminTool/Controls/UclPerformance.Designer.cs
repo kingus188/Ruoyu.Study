@@ -28,9 +28,9 @@
         /// </summary>
         private void InitializeComponent()
         {
-            DataGridViewCellStyle dataGridViewCellStyle1 = new DataGridViewCellStyle();
-            DataGridViewCellStyle dataGridViewCellStyle2 = new DataGridViewCellStyle();
-            DataGridViewCellStyle dataGridViewCellStyle3 = new DataGridViewCellStyle();
+            DataGridViewCellStyle dataGridViewCellStyle7 = new DataGridViewCellStyle();
+            DataGridViewCellStyle dataGridViewCellStyle8 = new DataGridViewCellStyle();
+            DataGridViewCellStyle dataGridViewCellStyle9 = new DataGridViewCellStyle();
             splitContainer1 = new SplitContainer();
             uclStudentList = new Manage.Controls.UclStudentList();
             dgv_PerformanceList = new DataGridView();
@@ -38,15 +38,17 @@
             txt_StudentName = new TextBox();
             txt_StudentId = new TextBox();
             cbx_Subject = new ComboBox();
+            btn_Refresh = new Button();
             pal_Bottom = new Panel();
+            btn_Delete = new Button();
+            btn_Update = new Button();
+            btn_ShowImage = new Button();
             txt_ImagePath = new TextBox();
             btn_OpenImage = new Button();
             cbx_Correct = new CheckBox();
             txt_QuestionId = new TextBox();
             dtp_Date = new DateTimePicker();
             btn_Add = new Button();
-            btn_Refresh = new Button();
-            btn_ShowImage = new Button();
             ((System.ComponentModel.ISupportInitialize)splitContainer1).BeginInit();
             splitContainer1.Panel1.SuspendLayout();
             splitContainer1.Panel2.SuspendLayout();
@@ -91,36 +93,36 @@
             dgv_PerformanceList.AllowUserToAddRows = false;
             dgv_PerformanceList.AllowUserToDeleteRows = false;
             dgv_PerformanceList.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells;
-            dataGridViewCellStyle1.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle1.BackColor = SystemColors.Control;
-            dataGridViewCellStyle1.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
-            dataGridViewCellStyle1.ForeColor = SystemColors.WindowText;
-            dataGridViewCellStyle1.SelectionBackColor = SystemColors.Highlight;
-            dataGridViewCellStyle1.SelectionForeColor = SystemColors.HighlightText;
-            dataGridViewCellStyle1.WrapMode = DataGridViewTriState.True;
-            dgv_PerformanceList.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle1;
+            dataGridViewCellStyle7.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle7.BackColor = SystemColors.Control;
+            dataGridViewCellStyle7.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+            dataGridViewCellStyle7.ForeColor = SystemColors.WindowText;
+            dataGridViewCellStyle7.SelectionBackColor = SystemColors.Highlight;
+            dataGridViewCellStyle7.SelectionForeColor = SystemColors.HighlightText;
+            dataGridViewCellStyle7.WrapMode = DataGridViewTriState.True;
+            dgv_PerformanceList.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle7;
             dgv_PerformanceList.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dataGridViewCellStyle2.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle2.BackColor = SystemColors.Window;
-            dataGridViewCellStyle2.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
-            dataGridViewCellStyle2.ForeColor = SystemColors.ControlText;
-            dataGridViewCellStyle2.SelectionBackColor = SystemColors.Highlight;
-            dataGridViewCellStyle2.SelectionForeColor = SystemColors.HighlightText;
-            dataGridViewCellStyle2.WrapMode = DataGridViewTriState.False;
-            dgv_PerformanceList.DefaultCellStyle = dataGridViewCellStyle2;
+            dataGridViewCellStyle8.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle8.BackColor = SystemColors.Window;
+            dataGridViewCellStyle8.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+            dataGridViewCellStyle8.ForeColor = SystemColors.ControlText;
+            dataGridViewCellStyle8.SelectionBackColor = SystemColors.Highlight;
+            dataGridViewCellStyle8.SelectionForeColor = SystemColors.HighlightText;
+            dataGridViewCellStyle8.WrapMode = DataGridViewTriState.False;
+            dgv_PerformanceList.DefaultCellStyle = dataGridViewCellStyle8;
             dgv_PerformanceList.Dock = DockStyle.Fill;
             dgv_PerformanceList.Location = new Point(0, 71);
             dgv_PerformanceList.Margin = new Padding(5, 4, 5, 4);
             dgv_PerformanceList.Name = "dgv_PerformanceList";
             dgv_PerformanceList.ReadOnly = true;
-            dataGridViewCellStyle3.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle3.BackColor = SystemColors.Control;
-            dataGridViewCellStyle3.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
-            dataGridViewCellStyle3.ForeColor = SystemColors.WindowText;
-            dataGridViewCellStyle3.SelectionBackColor = SystemColors.Highlight;
-            dataGridViewCellStyle3.SelectionForeColor = SystemColors.HighlightText;
-            dataGridViewCellStyle3.WrapMode = DataGridViewTriState.True;
-            dgv_PerformanceList.RowHeadersDefaultCellStyle = dataGridViewCellStyle3;
+            dataGridViewCellStyle9.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle9.BackColor = SystemColors.Control;
+            dataGridViewCellStyle9.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+            dataGridViewCellStyle9.ForeColor = SystemColors.WindowText;
+            dataGridViewCellStyle9.SelectionBackColor = SystemColors.Highlight;
+            dataGridViewCellStyle9.SelectionForeColor = SystemColors.HighlightText;
+            dataGridViewCellStyle9.WrapMode = DataGridViewTriState.True;
+            dgv_PerformanceList.RowHeadersDefaultCellStyle = dataGridViewCellStyle9;
             dgv_PerformanceList.RowHeadersWidth = 62;
             dgv_PerformanceList.RowTemplate.Height = 25;
             dgv_PerformanceList.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
@@ -132,6 +134,7 @@
             pal_Top.Controls.Add(txt_StudentName);
             pal_Top.Controls.Add(txt_StudentId);
             pal_Top.Controls.Add(cbx_Subject);
+            pal_Top.Controls.Add(btn_Refresh);
             pal_Top.Dock = DockStyle.Top;
             pal_Top.Location = new Point(0, 0);
             pal_Top.Margin = new Padding(5, 4, 5, 4);
@@ -168,8 +171,22 @@
             cbx_Subject.Size = new Size(188, 32);
             cbx_Subject.TabIndex = 8;
             // 
+            // btn_Refresh
+            // 
+            btn_Refresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btn_Refresh.Location = new Point(758, 21);
+            btn_Refresh.Margin = new Padding(5, 4, 5, 4);
+            btn_Refresh.Name = "btn_Refresh";
+            btn_Refresh.Size = new Size(118, 32);
+            btn_Refresh.TabIndex = 3;
+            btn_Refresh.Text = "Refresh";
+            btn_Refresh.UseVisualStyleBackColor = true;
+            btn_Refresh.Click += btn_Refresh_Click;
+            // 
             // pal_Bottom
             // 
+            pal_Bottom.Controls.Add(btn_Delete);
+            pal_Bottom.Controls.Add(btn_Update);
             pal_Bottom.Controls.Add(btn_ShowImage);
             pal_Bottom.Controls.Add(txt_ImagePath);
             pal_Bottom.Controls.Add(btn_OpenImage);
@@ -177,7 +194,6 @@
             pal_Bottom.Controls.Add(txt_QuestionId);
             pal_Bottom.Controls.Add(dtp_Date);
             pal_Bottom.Controls.Add(btn_Add);
-            pal_Bottom.Controls.Add(btn_Refresh);
             pal_Bottom.Dock = DockStyle.Bottom;
             pal_Bottom.Location = new Point(0, 452);
             pal_Bottom.Margin = new Padding(5, 4, 5, 4);
@@ -185,17 +201,47 @@
             pal_Bottom.Size = new Size(969, 141);
             pal_Bottom.TabIndex = 4;
             // 
+            // btn_Delete
+            // 
+            btn_Delete.Location = new Point(566, 72);
+            btn_Delete.Name = "btn_Delete";
+            btn_Delete.Size = new Size(112, 34);
+            btn_Delete.TabIndex = 17;
+            btn_Delete.Text = "Delete";
+            btn_Delete.UseVisualStyleBackColor = true;
+            btn_Delete.Click += btn_Delete_Click;
+            // 
+            // btn_Update
+            // 
+            btn_Update.Location = new Point(448, 72);
+            btn_Update.Name = "btn_Update";
+            btn_Update.Size = new Size(112, 34);
+            btn_Update.TabIndex = 16;
+            btn_Update.Text = "Update";
+            btn_Update.UseVisualStyleBackColor = true;
+            btn_Update.Click += btn_Update_Click;
+            // 
+            // btn_ShowImage
+            // 
+            btn_ShowImage.Location = new Point(769, 75);
+            btn_ShowImage.Name = "btn_ShowImage";
+            btn_ShowImage.Size = new Size(143, 34);
+            btn_ShowImage.TabIndex = 15;
+            btn_ShowImage.Text = "ShowImage";
+            btn_ShowImage.UseVisualStyleBackColor = true;
+            btn_ShowImage.Click += btn_ShowImage_Click;
+            // 
             // txt_ImagePath
             // 
-            txt_ImagePath.Location = new Point(441, 25);
+            txt_ImagePath.Location = new Point(503, 25);
             txt_ImagePath.Name = "txt_ImagePath";
             txt_ImagePath.ReadOnly = true;
-            txt_ImagePath.Size = new Size(406, 30);
+            txt_ImagePath.Size = new Size(273, 30);
             txt_ImagePath.TabIndex = 14;
             // 
             // btn_OpenImage
             // 
-            btn_OpenImage.Location = new Point(314, 21);
+            btn_OpenImage.Location = new Point(800, 23);
             btn_OpenImage.Name = "btn_OpenImage";
             btn_OpenImage.Size = new Size(112, 34);
             btn_OpenImage.TabIndex = 13;
@@ -219,7 +265,7 @@
             txt_QuestionId.Location = new Point(24, 75);
             txt_QuestionId.Margin = new Padding(5, 4, 5, 4);
             txt_QuestionId.Name = "txt_QuestionId";
-            txt_QuestionId.Size = new Size(387, 30);
+            txt_QuestionId.Size = new Size(288, 30);
             txt_QuestionId.TabIndex = 11;
             // 
             // dtp_Date
@@ -234,7 +280,7 @@
             // 
             // btn_Add
             // 
-            btn_Add.Location = new Point(423, 75);
+            btn_Add.Location = new Point(322, 74);
             btn_Add.Margin = new Padding(5, 4, 5, 4);
             btn_Add.Name = "btn_Add";
             btn_Add.Size = new Size(118, 32);
@@ -242,28 +288,6 @@
             btn_Add.Text = "Add";
             btn_Add.UseVisualStyleBackColor = true;
             btn_Add.Click += btn_Add_Click;
-            // 
-            // btn_Refresh
-            // 
-            btn_Refresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btn_Refresh.Location = new Point(828, 92);
-            btn_Refresh.Margin = new Padding(5, 4, 5, 4);
-            btn_Refresh.Name = "btn_Refresh";
-            btn_Refresh.Size = new Size(118, 32);
-            btn_Refresh.TabIndex = 3;
-            btn_Refresh.Text = "Refresh";
-            btn_Refresh.UseVisualStyleBackColor = true;
-            btn_Refresh.Click += btn_Refresh_Click;
-            // 
-            // btn_ShowImage
-            // 
-            btn_ShowImage.Location = new Point(609, 75);
-            btn_ShowImage.Name = "btn_ShowImage";
-            btn_ShowImage.Size = new Size(143, 34);
-            btn_ShowImage.TabIndex = 15;
-            btn_ShowImage.Text = "ShowImage";
-            btn_ShowImage.UseVisualStyleBackColor = true;
-            btn_ShowImage.Click += btn_ShowImage_Click;
             // 
             // UclPerformance
             // 
@@ -303,5 +327,7 @@
         private TextBox txt_ImagePath;
         private Button btn_OpenImage;
         private Button btn_ShowImage;
+        private Button btn_Delete;
+        private Button btn_Update;
     }
 }
