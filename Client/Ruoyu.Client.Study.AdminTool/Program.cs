@@ -22,7 +22,8 @@ namespace Ruoyu.Client.Study.AdminTool
 #else
             loginForm.ApiVersion = "1.0.0";
 #endif
-            loginForm.ServerAddress = "https://jz.quantumzhou.com/study/api";
+            //loginForm.ServerAddress = "https://jz.quantumzhou.com/study/api"; 
+            loginForm.ServerAddress = "http://localhost:8001";
             if (loginForm.ShowDialog() == DialogResult.OK)
             {
                 Application.Run(new MainForm

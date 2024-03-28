@@ -8,7 +8,7 @@ public static class PerformanceTable
     [DbTableName]
     public const string TableName = "PerformanceTable";
 
-    [DbPrimaryKey(Type = DbType.String)] 
+    [DbPrimaryKeyString] 
     public const string Id = "id";
 
     [DbColumn(Type = DbType.Int16)] 
@@ -17,12 +17,12 @@ public static class PerformanceTable
     [DbColumn(Type = DbType.DateTime)]
     public const string Date = "date";
 
-    [DbColumn(Type = DbType.Binary)]
+    [DbColumnBinary]
     public const string Answer = "answer";
 
     [DbColumn(Type = DbType.Boolean)]
     public const string Correct = "correct";
 
-    [DbColumn(Type = DbType.String, AllowEmpty = true)]
+    [DbColumnString(AllowEmpty = true)]
     public const string QuestionId = "questionId";
 }
