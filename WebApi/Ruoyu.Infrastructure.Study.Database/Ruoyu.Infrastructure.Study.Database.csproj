@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\..\QuantumZhou\Database\Qz.Infra.Database\Qz.Infra.Database.csproj" />
+    <ProjectReference Include="..\..\..\QuantumZhou\Database\Qz.Infra.Database\Qz.Infra.Database.csproj" />
     <ProjectReference Include="..\Ruoyu.Infrastructure.Study.Model\Ruoyu.Infrastructure.Study.Model.csproj" />
   </ItemGroup>
 

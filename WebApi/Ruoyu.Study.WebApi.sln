@@ -9,15 +9,15 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "5_Infrastructure", "5_Infra
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "3_Application", "3_Application", "{9DA8716F-9D56-46EB-B654-EE0BE6CE7953}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.WebApi.UserPwd", "..\..\..\QuantumZhou\Auth.WebApi\Qz.Infra.Auth.WebApi.UserPwd\Qz.Infra.Auth.WebApi.UserPwd.csproj", "{13C3B159-FAF8-4E24-B52E-671736A0F9CD}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.WebApi.UserPwd", "..\..\QuantumZhou\Auth.WebApi\Qz.Infra.Auth.WebApi.UserPwd\Qz.Infra.Auth.WebApi.UserPwd.csproj", "{13C3B159-FAF8-4E24-B52E-671736A0F9CD}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.WebApi", "..\..\..\QuantumZhou\Auth.WebApi\Qz.Infra.Auth.WebApi\Qz.Infra.Auth.WebApi.csproj", "{19813C1B-0EF2-4B25-A461-D94F2D98C596}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.WebApi", "..\..\QuantumZhou\Auth.WebApi\Qz.Infra.Auth.WebApi\Qz.Infra.Auth.WebApi.csproj", "{19813C1B-0EF2-4B25-A461-D94F2D98C596}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.Jwt.Client", "..\..\..\QuantumZhou\Auth.WebApi\Qz.Infra.Auth.Jwt.Client\Qz.Infra.Auth.Jwt.Client.csproj", "{33B4EA0A-4D91-474A-B7D6-5C1303F29633}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.Jwt.Client", "..\..\QuantumZhou\Auth.WebApi\Qz.Infra.Auth.Jwt.Client\Qz.Infra.Auth.Jwt.Client.csproj", "{33B4EA0A-4D91-474A-B7D6-5C1303F29633}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.TokenBearer", "..\..\..\QuantumZhou\Auth.WebApi\Qz.Infra.Auth.TokenBearer\Qz.Infra.Auth.TokenBearer.csproj", "{864B565E-46BC-44AC-8E34-7AE337BBA1C0}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.TokenBearer", "..\..\QuantumZhou\Auth.WebApi\Qz.Infra.Auth.TokenBearer\Qz.Infra.Auth.TokenBearer.csproj", "{864B565E-46BC-44AC-8E34-7AE337BBA1C0}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Encryption.Rsa", "..\..\..\QuantumZhou\Encryption\Qz.Infra.Encryption.Rsa\Qz.Infra.Encryption.Rsa.csproj", "{F6C9C2CC-6601-4301-945C-C28ED56931F4}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Encryption.Rsa", "..\..\QuantumZhou\Encryption\Qz.Infra.Encryption.Rsa\Qz.Infra.Encryption.Rsa.csproj", "{F6C9C2CC-6601-4301-945C-C28ED56931F4}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "4_Domain", "4_Domain", "{70FC81B9-EB4B-421D-90A4-E7C4E88C587C}"
 EndProject
@@ -29,9 +29,9 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Encryption", "Encryption", 
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "7_Framework", "7_Framework", "{9D8B718B-6FD6-4821-A876-0566F74C8B10}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Database", "..\..\..\QuantumZhou\Database\Qz.Infra.Database\Qz.Infra.Database.csproj", "{49638C4F-33A8-4341-AA0B-39C57FCE9120}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Database", "..\..\QuantumZhou\Database\Qz.Infra.Database\Qz.Infra.Database.csproj", "{49638C4F-33A8-4341-AA0B-39C57FCE9120}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Database.SQLite", "..\..\..\QuantumZhou\Database\Qz.Infra.Database.SQLite\Qz.Infra.Database.SQLite.csproj", "{F560A9CD-3075-4FE4-B02E-CCFE944AAEF2}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Database.SQLite", "..\..\QuantumZhou\Database\Qz.Infra.Database.SQLite\Qz.Infra.Database.SQLite.csproj", "{F560A9CD-3075-4FE4-B02E-CCFE944AAEF2}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Distribution.WebApi", "Ruoyu.Distribution.WebApi\Ruoyu.Distribution.WebApi.csproj", "{4A3EE31B-7135-41B3-8EEA-322894E25DDC}"
 EndProject
@@ -39,15 +39,15 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.App.Service", "..\..\
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Authentication.Service", "Authentication.Service", "{6975ADF9-8719-420B-8BF3-F85BECC78DB5}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.UserDb", "..\..\..\QuantumZhou\Auth.Service\Qz.Infra.Auth.UserDb\Qz.Infra.Auth.UserDb.csproj", "{9F6A22DA-A10E-4168-93C7-454122DA599F}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.UserDb", "..\..\QuantumZhou\Auth.Service\Qz.Infra.Auth.UserDb\Qz.Infra.Auth.UserDb.csproj", "{9F6A22DA-A10E-4168-93C7-454122DA599F}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.WebApi.Service", "..\..\..\QuantumZhou\Auth.Service\Qz.Infra.Auth.WebApi.Service\Qz.Infra.Auth.WebApi.Service.csproj", "{5D56251E-F572-44F9-BEA9-98A52D876D95}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.WebApi.Service", "..\..\QuantumZhou\Auth.Service\Qz.Infra.Auth.WebApi.Service\Qz.Infra.Auth.WebApi.Service.csproj", "{5D56251E-F572-44F9-BEA9-98A52D876D95}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.WebApi.UserPwd.Service", "..\..\..\QuantumZhou\Auth.Service\Qz.Infra.Auth.WebApi.UserPwd.Service\Qz.Infra.Auth.WebApi.UserPwd.Service.csproj", "{6849CC90-2168-4AC1-B4B4-1C53385BC4A2}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.WebApi.UserPwd.Service", "..\..\QuantumZhou\Auth.Service\Qz.Infra.Auth.WebApi.UserPwd.Service\Qz.Infra.Auth.WebApi.UserPwd.Service.csproj", "{6849CC90-2168-4AC1-B4B4-1C53385BC4A2}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.Jwt", "..\..\..\QuantumZhou\Auth.WebApi\Qz.Infra.Auth.Jwt\Qz.Infra.Auth.Jwt.csproj", "{5C8223BD-4164-4A57-B5E1-A53F2511428F}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.Jwt", "..\..\QuantumZhou\Auth.WebApi\Qz.Infra.Auth.Jwt\Qz.Infra.Auth.Jwt.csproj", "{5C8223BD-4164-4A57-B5E1-A53F2511428F}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.Jwt.Service", "..\..\..\QuantumZhou\Auth.Service\Qz.Infra.Auth.Jwt.Service\Qz.Infra.Auth.Jwt.Service.csproj", "{BCB346A8-ED2D-46FE-98AA-990E857DF591}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.Jwt.Service", "..\..\QuantumZhou\Auth.Service\Qz.Infra.Auth.Jwt.Service\Qz.Infra.Auth.Jwt.Service.csproj", "{BCB346A8-ED2D-46FE-98AA-990E857DF591}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Infrastructure.Database", "..\..\Ruoyu.Core\WebApi.Common\Ruoyu.Infrastructure.Database\Ruoyu.Infrastructure.Database.csproj", "{A836E47D-F9EF-47A6-91E6-F9C268509E20}"
 EndProject
