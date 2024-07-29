@@ -51,8 +51,6 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Auth.Jwt.Service",
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Infrastructure.Database", "..\..\Ruoyu.Core\WebApi.Common\Ruoyu.Infrastructure.Database\Ruoyu.Infrastructure.Database.csproj", "{A836E47D-F9EF-47A6-91E6-F9C268509E20}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Qz.Infra.Database.SqlServer", "..\..\..\QuantumZhou\Database\Qz.Infra.Database.SqlServer\Qz.Infra.Database.SqlServer.csproj", "{212BFB6E-708E-40CC-ADA2-643BCECB3CB0}"
-EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Infrastructure.Study.Database", "Ruoyu.Infrastructure.Study.Database\Ruoyu.Infrastructure.Study.Database.csproj", "{F83EF51E-0BE1-459C-A0B6-52EF08344665}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "6_Framework.Ruoyu", "6_Framework.Ruoyu", "{81CFCC60-D738-4313-9ACB-B89BB16F31C6}"
@@ -63,7 +61,7 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.App.Study.Service", "
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Domain.Study", "Ruoyu.Domain.Study\Ruoyu.Domain.Study.csproj", "{27BB8726-8730-499E-A5E9-5A8E6AE596BB}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Infrastructure.Study.Model", "Ruoyu.Infrastructure.Study.Model\Ruoyu.Infrastructure.Study.Model.csproj", "{D88214E1-7270-4E19-9617-142F374475BA}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Infrastructure.Study.Model", "Ruoyu.Infrastructure.Study.Model\Ruoyu.Infrastructure.Study.Model.csproj", "{D88214E1-7270-4E19-9617-142F374475BA}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -131,10 +129,6 @@ Global
 		{A836E47D-F9EF-47A6-91E6-F9C268509E20}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A836E47D-F9EF-47A6-91E6-F9C268509E20}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A836E47D-F9EF-47A6-91E6-F9C268509E20}.Release|Any CPU.Build.0 = Release|Any CPU
-		{212BFB6E-708E-40CC-ADA2-643BCECB3CB0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{212BFB6E-708E-40CC-ADA2-643BCECB3CB0}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{212BFB6E-708E-40CC-ADA2-643BCECB3CB0}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{212BFB6E-708E-40CC-ADA2-643BCECB3CB0}.Release|Any CPU.Build.0 = Release|Any CPU
 		{F83EF51E-0BE1-459C-A0B6-52EF08344665}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{F83EF51E-0BE1-459C-A0B6-52EF08344665}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F83EF51E-0BE1-459C-A0B6-52EF08344665}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -179,7 +173,6 @@ Global
 		{5C8223BD-4164-4A57-B5E1-A53F2511428F} = {47603C0C-907D-4467-B1FD-8241DFA24999}
 		{BCB346A8-ED2D-46FE-98AA-990E857DF591} = {6975ADF9-8719-420B-8BF3-F85BECC78DB5}
 		{A836E47D-F9EF-47A6-91E6-F9C268509E20} = {81CFCC60-D738-4313-9ACB-B89BB16F31C6}
-		{212BFB6E-708E-40CC-ADA2-643BCECB3CB0} = {6A9CC4D4-5783-4384-BE7B-EF5E5EC6E90C}
 		{F83EF51E-0BE1-459C-A0B6-52EF08344665} = {28989948-03F8-42E8-88D8-7D1620FD48AB}
 		{9214F3AD-9E25-4385-A132-061C1B0E9B89} = {9DA8716F-9D56-46EB-B654-EE0BE6CE7953}
 		{3E43ED72-6173-483B-A27C-AAE61174D65C} = {9DA8716F-9D56-46EB-B654-EE0BE6CE7953}
