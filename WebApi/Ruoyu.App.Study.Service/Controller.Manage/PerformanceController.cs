@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Auth.WebApi;
-using Ruoyu.App.Service.Controller;
+using Qz.Infra.Auth.WebApi.Controller;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.Domain.Study;
@@ -25,7 +25,7 @@ public class PerformanceController : ControllerBase
     [Route("Add")]
     public string Add([FromBody] AddPerformanceDto request)
     {
-        return this.StrResultCall(() =>
+        return this.StringResponse(() =>
         {
             var entity = request.ToEntity();
             entity.Id = PerformanceService.GenerateId();
@@ -38,7 +38,7 @@ public class PerformanceController : ControllerBase
     [Route("Delete")]
     public string Delete([FromBody] DeletePerformanceDto request)
     {
-        return this.StrResultCall(() =>
+        return this.StringResponse(() =>
         {
             ServiceEnv.GetRuoyuStudyDbEngine(request.StudentId)
                 .DeletePerformance(request.PerformanceId);
@@ -49,7 +49,7 @@ public class PerformanceController : ControllerBase
     [Route("Update")]
     public string Update([FromBody] UpdatePerformanceDto request)
     {
-        return this.StrResultCall(() =>
+        return this.StringResponse(() =>
         {
             ServiceEnv.GetRuoyuStudyDbEngine(request.StudentId)
                 .Update(request.ToEntity());
