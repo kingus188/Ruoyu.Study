@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Auth.WebApi;
-using Qz.Infra.Auth.WebApi.Controller;
+using Qz.Infra.Auth.WebApi.Controller.Base;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.Domain.Study;
