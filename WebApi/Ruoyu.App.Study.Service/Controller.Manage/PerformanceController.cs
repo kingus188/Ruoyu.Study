@@ -64,4 +64,40 @@ public class PerformanceController : ControllerBase
         return engine.GetPerformances(request.Begin, request.End, (EnumSubject)request.Subject)
             .Select(p => p.ToDto()).ToList();
     }
+
+    [HttpGet]
+    [Route("DownImage")]
+    public void DownImage(string fileName)
+    {
+        var path = AppDomain.CurrentDomain.BaseDirectory;
+        TransImage(Path.Combine(path, fileName));
+    }
+
+    protected void TransImage(string fullName)
+    {
+        var fileInfo = new FileInfo(fullName);
+        //为了确保不会误删文件，API请求和返回时保留日期，在传递文件时去掉日期格式
+        string oldFileName = fileInfo.Name;
+        //必须确保文件名是“文件名 日期.扩展名"格式;
+        int splitIndex = oldFileName.LastIndexOf(' ');
+        if (splitIndex == -1) splitIndex = oldFileName.Length;
+        string preFileName = oldFileName.Substring(0, splitIndex).Trim();
+        string newFileName = $"{preFileName} {DateTime.UtcNow:yyyyMMdd}{fileInfo.Extension}";
+        FileStream fs = new FileStream(fullName, FileMode.Open, FileAccess.Read);
+        BinaryReader br = new BinaryReader(fs);
+        byte[] image = br.ReadBytes((int)fs.Length);
+
+        using (var stream = new MemoryStream(image))
+        {
+            var context = this.HttpContext;
+            var response = context.Response;
+            //response.ContentType = "application/vnd.ms-excel";
+            response.Headers.Add("Content-Disposition", string.Format("attachment;filename={0}", newFileName));
+            //可以解决中文异常问题，但导出的文件名变成了API的方法名response.Headers.Add("Content-Disposition", HttpUtility.UrlEncode(string.Format("attachment;filename={0}", newFileName)));
+            response.Headers.Add("Content-Length", stream.ToArray().Length.ToString());
+            response.Body.WriteAsync(stream.ToArray());
+            //response.Body.Flush();
+            response.Body.Close();
+        }
+    }
 }
