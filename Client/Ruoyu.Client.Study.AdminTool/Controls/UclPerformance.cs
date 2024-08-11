@@ -78,11 +78,11 @@ public partial class UclPerformance : UserControl
             return;
         }
 
-        txt_StudentId.Text = uclStudentList.SelectedStudent.StuId;
+        txt_StudentId.Text = uclStudentList.SelectedStudent.Id;
         txt_StudentName.Text = uclStudentList.SelectedStudent.Name;
 
         dgv_PerformanceList.DataSource = null;
-        var ret = WebApiClient.Instance.GetPerformance(uclStudentList.SelectedStudent.StuId);
+        var ret = WebApiClient.Instance.GetPerformance(uclStudentList.SelectedStudent.Id);
         if (ret is { Count: > 0 })
         {
             dgv_PerformanceList.DataSource = ret;
