@@ -64,12 +64,12 @@ public class TrainingController : ControllerBase
     }
 
     /// <summary>
-    /// 获取指定文件名的图片的Base64编码字符串
+    /// 获取临时上传文件中指定文件名的图片的Base64编码字符串
     /// </summary>
     /// <param name="filename">要获取的图片文件名</param>
     /// <returns>图片的Base64编码字符串</returns>
-    [HttpGet("{filename}")]
-    public IActionResult GetImageBase64(string filename)
+    [HttpGet("GetUpload")]
+    public IActionResult GetUploadImageBase64(string filename)
     {
         var path = Path.Combine(GetUploadFolder(User.GetUserId()), filename);
 
@@ -84,10 +84,88 @@ public class TrainingController : ControllerBase
         return Ok(base64);
     }
 
+    /// <summary>
+    /// 提交当前已经临时上传的所有答卷图片和对应信息
+    /// </summary>
+    /// <param name="request"></param>
+    /// <returns></returns>
+    [HttpPost("Commit")]
+    public IActionResult Commit([FromBody] List<TrainingDataDto> request)
+    {
+        foreach (var data in request)
+        {
+            Console.WriteLine($"{data.Filename} {data.Code} {data.Duration} {data.ToString}");
+        }
+        return Ok("Commit success");
+    }
+
+    /// <summary>
+    /// 获取提交时间小于参数的最多5条历史提交记录
+    /// </summary>
+    /// <param name="timestamp"></param>
+    /// <returns></returns>
+    [HttpGet("GetLog")]
+    public IActionResult GetLog(long timestamp)
+    {
+        var oneDay = new List<TrainingDataDto>
+        {
+            new TrainingDataDto
+            {
+                Filename = "1111",
+                Code = "1111",
+                Duration = new TimeSpan(0, 1, 11),
+                Score = 100,
+                ThumbnailBase64 = ThumbnailSample
+            },
+            new TrainingDataDto
+            {
+                Filename = "2222",
+                Code = "2222",
+                Duration = new TimeSpan(0, 2, 22),
+                Score = 100,
+                ThumbnailBase64 = ThumbnailSample
+            }
+        };
+
+        var result = new List<List<TrainingDataDto>>
+        {
+            oneDay,
+            oneDay
+        };
+
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// 根据历史提交记录中的文件名，获取对应文件的Base64字符串
+    /// </summary>
+    /// <param name="filename"></param>
+    /// <returns></returns>
+    [HttpGet("GetCommitted")]
+    public IActionResult GetCommittedImageBase64(string filename)
+    {
+        return Ok(ThumbnailSample);
+    }
+
+    private const string ThumbnailSample =
+        "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAEUSURBVHhe7Z07du4FQRDFBQdEYhQgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhIgIoLJhI";
+
     private static string GetUploadFolder(string userId)
     {
         var uploadPath = Path.Combine(ServiceEnv.DataPath, "tmp", userId, "upload");
         Directory.CreateDirectory(uploadPath);
         return uploadPath;
     }
+}
+
+public class TrainingDataDto
+{
+    public string Filename { get; set; }
+    public string Code { get; set; }
+    public TimeSpan Duration { get; set; }
+    public int Score { get; set; }
+    /// <summary>
+    /// 提交数据不需要此属性，查询Log才需要
+    /// </summary>
+    public string ThumbnailBase64 { get; set; }
 }
