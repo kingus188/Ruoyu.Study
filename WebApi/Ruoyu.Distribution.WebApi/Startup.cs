@@ -29,10 +29,10 @@ public class Startup
     // For more information on how to configure your application, visit https://go.microsoft.com/fwlink/?LinkID=398940
     public void ConfigureServices(IServiceCollection services)
     {
-        var databasePath = Configuration.GetSection("DatabasePath").GetValue<string>("Value");
-        ServiceEnv.DatabasePath = databasePath;
+        var dataPath = Configuration.GetSection("DataPath").GetValue<string>("Value");
+        ServiceEnv.DataPath = dataPath;
         
-        var executor = new SQLiteExecutor(databasePath, "User.db");
+        var executor = new SQLiteExecutor(dataPath, "User.db");
 
         var tables = UserPwdDatabase.Tables;
         var dbEngine = new RuoyuDbEngine(executor, tables);

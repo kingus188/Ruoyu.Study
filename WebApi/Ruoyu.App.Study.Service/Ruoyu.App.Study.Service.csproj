@@ -12,6 +12,7 @@
     <ProjectReference Include="..\Ruoyu.App.Study.Dto\Ruoyu.App.Study.Dto.csproj" />
     <ProjectReference Include="..\Ruoyu.Domain.Study\Ruoyu.Domain.Study.csproj" />
     <ProjectReference Include="..\Ruoyu.Infrastructure.Study.Database\Ruoyu.Infrastructure.Study.Database.csproj" />
+    <ProjectReference Include="..\Ruoyu.Infrastructure.Study.Tools\Ruoyu.Infrastructure.Study.Tools.csproj" />
   </ItemGroup>
 
 </Project>

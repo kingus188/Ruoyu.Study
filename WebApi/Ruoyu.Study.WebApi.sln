@@ -63,7 +63,9 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Domain.Study", "Ruoyu
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Infrastructure.Study.Model", "Ruoyu.Infrastructure.Study.Model\Ruoyu.Infrastructure.Study.Model.csproj", "{D88214E1-7270-4E19-9617-142F374475BA}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Domain", "..\..\Ruoyu.Core\WebApi.Common\Ruoyu.Domain\Ruoyu.Domain.csproj", "{91C6BF76-76DB-4294-8FC2-885A67FC40C9}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Domain", "..\..\Ruoyu.Core\WebApi.Common\Ruoyu.Domain\Ruoyu.Domain.csproj", "{91C6BF76-76DB-4294-8FC2-885A67FC40C9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Infrastructure.Study.Tools", "Ruoyu.Infrastructure.Study.Tools\Ruoyu.Infrastructure.Study.Tools.csproj", "{AE4B133C-EB82-45EF-A917-390FF19A9835}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -155,6 +157,10 @@ Global
 		{91C6BF76-76DB-4294-8FC2-885A67FC40C9}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{91C6BF76-76DB-4294-8FC2-885A67FC40C9}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{91C6BF76-76DB-4294-8FC2-885A67FC40C9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AE4B133C-EB82-45EF-A917-390FF19A9835}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AE4B133C-EB82-45EF-A917-390FF19A9835}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AE4B133C-EB82-45EF-A917-390FF19A9835}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AE4B133C-EB82-45EF-A917-390FF19A9835}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -185,6 +191,7 @@ Global
 		{27BB8726-8730-499E-A5E9-5A8E6AE596BB} = {70FC81B9-EB4B-421D-90A4-E7C4E88C587C}
 		{D88214E1-7270-4E19-9617-142F374475BA} = {28989948-03F8-42E8-88D8-7D1620FD48AB}
 		{91C6BF76-76DB-4294-8FC2-885A67FC40C9} = {81CFCC60-D738-4313-9ACB-B89BB16F31C6}
+		{AE4B133C-EB82-45EF-A917-390FF19A9835} = {28989948-03F8-42E8-88D8-7D1620FD48AB}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {73990CCB-8587-44E4-9748-7FB5FCD37562}

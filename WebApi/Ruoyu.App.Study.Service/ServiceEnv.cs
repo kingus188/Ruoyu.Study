@@ -6,14 +6,14 @@ namespace Ruoyu.App.Study.Service;
 
 public class ServiceEnv
 {
-    public static string DatabasePath { get; set; }
+    public static string DataPath { get; set; }
 
     internal static RuoyuStudyDbEngine GetRuoyuStudyDbEngine(string studentId)
     {
         var engine = DbContainer.Get(studentId);
         if (engine is null or not RuoyuStudyDbEngine)
         {
-            var executor = new SQLiteExecutor(DatabasePath, $"{studentId}.db");
+            var executor = new SQLiteExecutor(DataPath, $"{studentId}.db");
             engine = new RuoyuStudyDbEngine(executor);
             DbContainer.Add(studentId, engine);
         }
