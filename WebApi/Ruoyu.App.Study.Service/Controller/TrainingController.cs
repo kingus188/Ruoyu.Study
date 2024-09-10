@@ -68,8 +68,8 @@ public class TrainingController : ControllerBase
     /// </summary>
     /// <param name="filename">要获取的图片文件名</param>
     /// <returns>图片的Base64编码字符串</returns>
-    [HttpGet("GetUpload")]
-    public IActionResult GetUploadImageBase64(string filename)
+    [HttpGet("GetUploaded")]
+    public IActionResult GetUploadedImageBase64(string filename)
     {
         var path = Path.Combine(GetUploadFolder(User.GetUserId()), filename);
 
@@ -165,7 +165,7 @@ public class TrainingDataDto
     public TimeSpan Duration { get; set; }
     public int Score { get; set; }
     /// <summary>
-    /// 提交数据不需要此属性，查询Log才需要
+    /// 提交数据不需要此属性，供查询Log返回缩略图
     /// </summary>
     public string ThumbnailBase64 { get; set; }
 }
