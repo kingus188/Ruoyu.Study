@@ -75,7 +75,17 @@ public class TrainingController : ControllerBase
         try
         {
             // 解码Base64字符串
-            var imageData = Convert.FromBase64String(request.ImageData);
+            byte[] imageData;
+            int indexBase64 = request.ImageData.IndexOf("base64,");
+            if (indexBase64 != -1)
+            {
+                string imageStr = request.ImageData.Substring(indexBase64 + 7);
+                imageData = System.Convert.FromBase64String(imageStr);
+            }
+            else
+            {
+                imageData = Convert.FromHexString(request.ImageData);
+            }
 
             // 创建目标路径
             var uploadsPath = GetUploadFolder(User.GetUserId());
