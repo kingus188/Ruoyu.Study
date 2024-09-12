@@ -62,6 +62,45 @@ public class TrainingController : ControllerBase
             return StatusCode(StatusCodes.Status500InternalServerError, $"图片上传失败: {ex.Message}");
         }
     }
+    
+    [HttpPost]
+    [Route("UploadTest")]
+    public async Task<IActionResult> UploadTest(UploadImageDto request)
+    {
+        if (request == null || string.IsNullOrEmpty(request.ImageData) || string.IsNullOrEmpty(request.Sequence))
+        {
+            return BadRequest("Image data and sequence cannot be null or empty.");
+        }
+
+        try
+        {
+            // 解码Base64字符串
+            var imageData = Convert.FromBase64String(request.ImageData);
+
+            // 创建目标路径
+            var uploadsPath = GetUploadFolder(User.GetUserId());
+
+            // 构建文件完整路径
+            var fileName = $"{request.Sequence}.dat";
+            var filePath = Path.Combine(uploadsPath, fileName);
+
+            // 将图片保存到文件系统
+            await using (var stream = new FileStream(filePath, FileMode.Create))
+            {
+                await stream.WriteAsync(imageData, 0, imageData.Length);
+            }
+
+            return Ok(new
+            {
+                request.Sequence,
+                File = fileName
+            });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(StatusCodes.Status500InternalServerError, $"图片上传失败: {ex.Message}");
+        }
+    }
 
     /// <summary>
     /// 获取临时上传文件中指定文件名的图片的Base64编码字符串
@@ -156,6 +195,13 @@ public class TrainingController : ControllerBase
         Directory.CreateDirectory(uploadPath);
         return uploadPath;
     }
+}
+
+public class UploadImageDto
+{
+    public string ImageData { get; set; }
+
+    public string Sequence { get; set; }
 }
 
 public class TrainingDataDto
