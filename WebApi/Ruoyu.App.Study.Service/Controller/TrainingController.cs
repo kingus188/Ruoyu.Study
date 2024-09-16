@@ -162,7 +162,7 @@ public class TrainingController : ControllerBase
             {
                 Filename = "1111",
                 Code = "1111",
-                Duration = new TimeSpan(0, 1, 11),
+                Duration = 11,
                 Score = 100,
                 ThumbnailBase64 = ThumbnailSample
             },
@@ -170,7 +170,7 @@ public class TrainingController : ControllerBase
             {
                 Filename = "2222",
                 Code = "2222",
-                Duration = new TimeSpan(0, 2, 22),
+                Duration = 22,
                 Score = 100,
                 ThumbnailBase64 = ThumbnailSample
             }
@@ -218,7 +218,7 @@ public class TrainingDataDto
 {
     public string Filename { get; set; }
     public string Code { get; set; }
-    public TimeSpan Duration { get; set; }
+    public int Duration { get; set; }
     public int Score { get; set; }
     /// <summary>
     /// 提交数据不需要此属性，供查询Log返回缩略图
