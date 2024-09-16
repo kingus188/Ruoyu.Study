@@ -29,8 +29,10 @@ public class Startup
     // For more information on how to configure your application, visit https://go.microsoft.com/fwlink/?LinkID=398940
     public void ConfigureServices(IServiceCollection services)
     {
+        ServiceEnv.Init();
+
         var dataPath = Configuration.GetSection("DataPath").GetValue<string>("Value");
-        ServiceEnv.DataPath = dataPath;
+        ServiceEnv.SetDataPath(dataPath);
         
         var executor = new SQLiteExecutor(dataPath, "User.db");
 
