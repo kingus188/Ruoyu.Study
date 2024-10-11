@@ -9,7 +9,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 public class MistakeController : ControllerBase
 {
     [HttpPost("Commit")]
-    public IActionResult Commit([FromBody] MistakeDto request) 
+    public IActionResult Commit([FromBody] MistakeDto request, [FromQuery] string studentId) 
     {
         return Ok();
     }
