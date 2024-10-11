@@ -19,18 +19,18 @@ public class ServiceEnv
 
     internal static string DataPath { get; private set; }
 
-    internal static RuoyuStudyDbEngine GetRuoyuStudyDbEngine(string studentId)
+    internal static RuoyuStudentDbEngine GetRuoyuStudyDbEngine(string studentId)
     {
         var engine = DbContainer.Get(studentId);
-        if (engine is null or not RuoyuStudyDbEngine)
+        if (engine is null or not RuoyuStudentDbEngine)
         {
             var path = Path.Combine(DataPath, "StudentDb");
             var executor = new SQLiteExecutor(path, $"{studentId}.db");
-            engine = new RuoyuStudyDbEngine(executor);
+            engine = new RuoyuStudentDbEngine(executor);
             DbContainer.Add(studentId, engine);
         }
 
-        return engine as RuoyuStudyDbEngine;
+        return engine as RuoyuStudentDbEngine;
     }
 
     private static Dictionary<int, string> GetSubjects()

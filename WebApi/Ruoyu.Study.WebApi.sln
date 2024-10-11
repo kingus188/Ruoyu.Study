@@ -67,7 +67,7 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Domain", "..\..\Ruoyu
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Infrastructure.Study.Tools", "Ruoyu.Infrastructure.Study.Tools\Ruoyu.Infrastructure.Study.Tools.csproj", "{AE4B133C-EB82-45EF-A917-390FF19A9835}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.App.Service.Dto", "..\..\Ruoyu.Core\WebApi.Common\Ruoyu.App.Service.Dto\Ruoyu.App.Service.Dto.csproj", "{6819DE10-6B06-4C7B-921A-3CD5DF4AFEE4}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.App.Service.Dto", "..\..\Ruoyu.Core\WebApi.Common\Ruoyu.App.Service.Dto\Ruoyu.App.Service.Dto.csproj", "{6819DE10-6B06-4C7B-921A-3CD5DF4AFEE4}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

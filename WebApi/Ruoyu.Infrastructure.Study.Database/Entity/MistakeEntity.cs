@@ -1,0 +1,21 @@
+﻿using Qz.Infra.Database.Entity;
+using Ruoyu.Infrastructure.Study.Database.Tables;
+using System;
+
+namespace Ruoyu.Infrastructure.Study.Database.Entity;
+
+[MapTable(Name = MistakeTable.TableName)]
+public class MistakeEntity
+{
+    [MapColumn(Name = MistakeTable.Id, PrimaryKey = true)]
+    public string Id { get; set; }
+
+    [MapColumn(Name = MistakeTable.Subject)]
+    public int Subject { get; set; }
+
+    [MapColumn(Name = MistakeTable.Date)]
+    public DateTime Date { get; set; }
+
+    [MapColumn(Name = MistakeTable.Source)]
+    public byte[] Source { get; set; }
+}
