@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Auth.TokenBearer.ClaimExt;
 using Ruoyu.App.Service.Roles;
+using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.Infrastructure.Study.Tools;
 
 namespace Ruoyu.App.Study.Service.Controller;
@@ -75,17 +76,7 @@ public class TrainingController : ControllerBase
         try
         {
             // 解码Base64字符串
-            byte[] imageData;
-            int indexBase64 = request.ImageData.IndexOf("base64,");
-            if (indexBase64 != -1)
-            {
-                string imageStr = request.ImageData.Substring(indexBase64 + 7);
-                imageData = System.Convert.FromBase64String(imageStr);
-            }
-            else
-            {
-                imageData = Convert.FromHexString(request.ImageData);
-            }
+            var imageData = ImageConvertor.ReadFromBase64(request.ImageData);
 
             // 创建目标路径
             var uploadsPath = GetUploadFolder(User.GetUserId());
