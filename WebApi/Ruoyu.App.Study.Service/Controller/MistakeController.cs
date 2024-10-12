@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Database.Condition;
+using Qz.Infra.Database.Params;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.Domain.Study;
@@ -14,7 +15,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 public class MistakeController : ControllerBase
 {
     [HttpPost("Commit")]
-    public IActionResult Commit([FromBody] MistakeDto request, [FromQuery] string studentId) 
+    public IActionResult Commit([FromBody] AddMistakeDto request, [FromQuery] string studentId) 
     {
         var mistakeEntity = new MistakeEntity
         {
@@ -29,27 +30,43 @@ public class MistakeController : ControllerBase
     }
 
     [HttpPost("Query")]
-    public List<MistakeEntity> Query([FromBody] QueryMistakeDto request)
+    public List<MistakeDto> Query([FromBody] QueryMistakeDto request)
     {
         var where = new WhereConditions();
         where.Add(MistakeTable.Subject, request.SubjectId);
         where.Add(MistakeTable.Date, request.Before, WhereOperator.LessThan);
         var orderBy = new OrderByCondition(MistakeTable.Date, true);
+        var pageParam = new PageParam
+        {
+            PageNumber = 1,
+            PageSize = request.TackCount
+        };
 
         var dbEngine = ServiceEnv.GetRuoyuStudyDbEngine(request.StudentId);
 
-        var data = dbEngine.Select<MistakeEntity>(where, orderBy);
-        return data.Take(request.TackCount).ToList();
+        var ret = dbEngine.PageSelect<MistakeEntity>(where, orderBy, pageParam, out var _, out var _);
+        return ret.Select(p => new MistakeDto
+        {
+            Id = p.Id,
+            SubjectId = p.Subject,
+            Date = p.Date,
+            ImageData = Convert.ToBase64String(p.Source)
+        }).ToList();
     }
 }
 
-public class MistakeDto
+public class AddMistakeDto
 {
     public int SubjectId { get; set; }
 
     public string ImageData { get; set; }
 
     public DateTime Date { get; set; }
+}
+
+public class MistakeDto : AddMistakeDto
+{
+    public string Id { get; set; }
 }
 
 public class QueryMistakeDto
