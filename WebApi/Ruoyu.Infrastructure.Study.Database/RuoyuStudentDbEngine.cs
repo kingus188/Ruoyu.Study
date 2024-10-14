@@ -16,7 +16,7 @@ public class RuoyuStudentDbEngine : DbEngine
     {
         return new List<TableDefine>
         {
-            new(typeof(PerformanceTable))
+            new(typeof(MistakeTable))
         };
     }
 }

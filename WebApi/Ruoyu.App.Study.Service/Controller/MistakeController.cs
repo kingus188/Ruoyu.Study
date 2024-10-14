@@ -24,7 +24,7 @@ public class MistakeController : ControllerBase
             Source = ImageConvertor.ReadFromBase64(request.ImageData)
         };
 
-        var dbEngine = ServiceEnv.GetRuoyuStudyDbEngine(studentId);
+        var dbEngine = Database.GetStudentDb(studentId);
         MistakeService.Add(dbEngine, mistakeEntity);
         return Ok();
     }
@@ -42,7 +42,7 @@ public class MistakeController : ControllerBase
             PageSize = request.TackCount
         };
 
-        var dbEngine = ServiceEnv.GetRuoyuStudyDbEngine(request.StudentId);
+        var dbEngine = Database.GetStudentDb(request.StudentId);
 
         var ret = dbEngine.PageSelect<MistakeEntity>(where, orderBy, pageParam, out var _, out var _);
         return ret.Select(p => new MistakeDto

@@ -24,10 +24,7 @@ public static class PerformanceExt
         var where = new WhereConditions();
         where.Add(PerformanceTable.Date, begin, WhereOperator.GreaterEqual);
         where.Add(PerformanceTable.Date, end, WhereOperator.LessEqual);
-        if (subject != EnumSubject.None)
-        {
-            where.Add(PerformanceTable.Subject, (int)subject);
-        }
+        where.Add(PerformanceTable.Subject, (int)subject);
         return engine.Select<PerformanceEty>(where, null);
     }
 }

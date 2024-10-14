@@ -19,4 +19,7 @@ public static class MistakeTable
 
     [DbColumnBinary]
     public const string Source = "source";
+
+    [DbColumnString(AllowEmpty = true, Length = 50)]
+    public const string QuestionId = "questionId";
 }

@@ -29,7 +29,7 @@ public class PerformanceController : ControllerBase
         {
             var entity = request.ToEntity();
             entity.Id = PerformanceService.GenerateId();
-            ServiceEnv.GetRuoyuStudyDbEngine(request.StudentId)
+            Database.GetStudentDb(request.StudentId)
                 .Insert(entity);
         });
     }
@@ -40,7 +40,7 @@ public class PerformanceController : ControllerBase
     {
         return this.StringResponse(() =>
         {
-            ServiceEnv.GetRuoyuStudyDbEngine(request.StudentId)
+            Database.GetStudentDb(request.StudentId)
                 .DeletePerformance(request.PerformanceId);
         });
     }
@@ -51,7 +51,7 @@ public class PerformanceController : ControllerBase
     {
         return this.StringResponse(() =>
         {
-            ServiceEnv.GetRuoyuStudyDbEngine(request.StudentId)
+            Database.GetStudentDb(request.StudentId)
                 .Update(request.ToEntity());
         });
     }
@@ -60,7 +60,7 @@ public class PerformanceController : ControllerBase
     [Route("Query")]
     public List<PerformanceDto> Query([FromBody] QueryPerformanceDto request)
     {
-        var engine = ServiceEnv.GetRuoyuStudyDbEngine(request.StudentId);
+        var engine = Database.GetStudentDb(request.StudentId);
         return engine.GetPerformances(request.Begin, request.End, (EnumSubject)request.Subject)
             .Select(p => p.ToDto()).ToList();
     }

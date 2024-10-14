@@ -11,6 +11,7 @@ using Qz.Infra.Database.SQLite;
 using Ruoyu.App.Service;
 using Ruoyu.App.Study.Service;
 using Ruoyu.Infrastructure.Database;
+using Ruoyu.Infrastructure.Study.Model;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 
@@ -29,10 +30,8 @@ public class Startup
     // For more information on how to configure your application, visit https://go.microsoft.com/fwlink/?LinkID=398940
     public void ConfigureServices(IServiceCollection services)
     {
-        ServiceEnv.Init();
-
         var dataPath = Configuration.GetSection("DataPath").GetValue<string>("Value");
-        ServiceEnv.SetDataPath(dataPath);
+        Database.SetPath(dataPath);
         
         var executor = new SQLiteExecutor(dataPath, "User.db");
 
@@ -41,7 +40,7 @@ public class Startup
         DbContainer.Add(nameof(UserDbEngine), dbEngine);
         DbContainer.Add(dbEngine);
 
-        services.AddMyApi(Configuration);
+        services.AddMyApi(Configuration, EnumSubjectExt.ToDictionary);
 
         services
             .AddControllers()
