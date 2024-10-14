@@ -1,4 +1,5 @@
-﻿using Qz.Infra.Database;
+﻿using Microsoft.Extensions.Caching.Memory;
+using Qz.Infra.Database;
 using Qz.Infra.Database.SQLite;
 using Ruoyu.Infrastructure.Study.Database;
 
@@ -28,15 +29,20 @@ public class Database
         return engine as RuoyuQuestionDbEngine;
     }
 
+    private static readonly MemoryCache StuDbCache = new MemoryCache(new MemoryCacheOptions());
+    private static readonly MemoryCacheEntryOptions Options = new MemoryCacheEntryOptions
+    {
+        SlidingExpiration = TimeSpan.FromMinutes(30)
+    };
     internal static RuoyuStudentDbEngine GetStudentDb(string studentId)
     {
-        var engine = DbContainer.Get(studentId);
+        var engine = StuDbCache.Get(studentId);
         if (engine is null or not RuoyuStudentDbEngine)
         {
             var path = System.IO.Path.Combine(Path, "StudentDb");
             var executor = new SQLiteExecutor(path, $"{studentId}.db");
             engine = new RuoyuStudentDbEngine(executor);
-            DbContainer.Add(studentId, engine);
+            StuDbCache.Set(studentId, engine, Options);
         }
 
         return engine as RuoyuStudentDbEngine;
