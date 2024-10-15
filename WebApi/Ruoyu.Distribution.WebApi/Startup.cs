@@ -40,7 +40,7 @@ public class Startup
         DbContainer.Add(nameof(UserDbEngine), dbEngine);
         DbContainer.Add(dbEngine);
 
-        services.AddMyApi(Configuration, EnumSubjectExt.ToDictionary);
+        services.AddMyApi(Configuration);
 
         services
             .AddControllers()
