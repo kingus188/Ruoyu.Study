@@ -1,5 +1,7 @@
 ﻿using Qz.Infra.Auth.WebApi.Client;
 using Ruoyu.App.Study.Dto;
+using System;
+using System.Runtime.CompilerServices;
 
 namespace Ruoyu.Client.Study.AdminTool.Api;
 
@@ -54,6 +56,13 @@ internal static class PerformanceApiClient
     {
         var ret = self.PostWithToken<AddMistakeDto>($"Mistake/Commit?studentId={stuId}", data);
     }
+
+    internal static List<MistakeDto> QueryMistake(this WebApiClient self,
+        QueryMistakeDto request)
+    {
+        var ret = self.PostWithToken<QueryMistakeDto, List<MistakeDto>>($"Mistake/query", request);
+        return ret.Item2;
+    }
 }
 
 public class AddMistakeDto
@@ -63,4 +72,20 @@ public class AddMistakeDto
     public string ImageData { get; set; }
 
     public DateTime Date { get; set; }
+}
+
+public class MistakeDto : AddMistakeDto
+{
+    public string Id { get; set; }
+}
+
+public class QueryMistakeDto
+{
+    public string StudentId { get; set; }
+
+    public int SubjectId { get; set; }
+
+    public DateTime Before { get; set; }
+
+    public int TackCount { get; set; } = 5;
 }

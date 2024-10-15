@@ -1,4 +1,6 @@
-﻿using Ruoyu.Client.Study.AdminTool.Forms;
+﻿using Qz.Infra.Auth.WebApi.Client;
+using Ruoyu.Client.Study.AdminTool.Api;
+using Ruoyu.Client.Study.AdminTool.Forms;
 
 namespace Ruoyu.Client.Study.AdminTool.Controls;
 
@@ -19,6 +21,14 @@ public partial class UclMistake : UserControl
 
     private void btn_Next_Click(object sender, EventArgs e)
     {
-
+        var stuId = this.uclStuList1.SelectedStudent.Id;
+        var data = WebApiClient.Instance.QueryMistake(new QueryMistakeDto
+        {
+            StudentId = stuId,
+            SubjectId = 1,
+            Before = DateTime.Now
+        });
+        this.dgv_Mistake.DataSource = null;
+        this.dgv_Mistake.DataSource = data;
     }
 }
