@@ -32,7 +32,7 @@
             DataGridViewCellStyle dataGridViewCellStyle8 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle9 = new DataGridViewCellStyle();
             splitContainer1 = new SplitContainer();
-            uclStudentList = new Manage.Controls.UclStudentList();
+            uclStudentList = new Manage.Controls.UclStuList();
             dgv_PerformanceList = new DataGridView();
             pal_Top = new Panel();
             txt_StudentName = new TextBox();
@@ -312,7 +312,7 @@
         #endregion
 
         private SplitContainer splitContainer1;
-        private Manage.Controls.UclStudentList uclStudentList;
+        private Manage.Controls.UclStuList uclStudentList;
         private Panel pal_Bottom;
         private DateTimePicker dtp_Date;
         private Button btn_Add;

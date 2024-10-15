@@ -21,5 +21,5 @@ public static class MistakeTable
     public const string Source = "source";
 
     [DbColumnString(AllowEmpty = true, Length = 50)]
-    public const string QuestionId = "questionId";
+    public const string LibId = "libId";
 }

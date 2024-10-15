@@ -49,5 +49,18 @@ internal static class PerformanceApiClient
         return ret.Item2;
     }
 
+    internal static void AddMistake(this WebApiClient self,
+        string stuId, AddMistakeDto data)
+    {
+        var ret = self.PostWithToken<AddMistakeDto>($"Mistake/Commit?studentId={stuId}", data);
+    }
+}
 
+public class AddMistakeDto
+{
+    public int SubjectId { get; set; }
+
+    public string ImageData { get; set; }
+
+    public DateTime Date { get; set; }
 }

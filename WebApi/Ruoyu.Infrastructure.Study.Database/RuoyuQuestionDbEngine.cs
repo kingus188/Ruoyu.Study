@@ -16,7 +16,8 @@ public class RuoyuQuestionDbEngine : DbEngine
     {
         return new List<TableDefine>
         {
-            //new(typeof(PerformanceTable))
+            new(typeof(KnowledgeTable)),
+            new(typeof(QuestionTable)),
         };
     }
 }
