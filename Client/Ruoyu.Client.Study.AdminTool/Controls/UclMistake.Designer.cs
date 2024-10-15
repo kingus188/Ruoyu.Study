@@ -35,6 +35,7 @@
             dgv_Mistake = new DataGridView();
             splitContainer1 = new SplitContainer();
             uclStuList1 = new Manage.Controls.UclStuList();
+            btn_Show = new Button();
             pal_Bottom.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgv_Mistake).BeginInit();
             ((System.ComponentModel.ISupportInitialize)splitContainer1).BeginInit();
@@ -45,6 +46,7 @@
             // 
             // pal_Bottom
             // 
+            pal_Bottom.Controls.Add(btn_Show);
             pal_Bottom.Controls.Add(btn_Add);
             pal_Bottom.Controls.Add(btn_Next);
             pal_Bottom.Controls.Add(cbx_Subject);
@@ -88,12 +90,18 @@
             // 
             // dgv_Mistake
             // 
+            dgv_Mistake.AllowUserToAddRows = false;
+            dgv_Mistake.AllowUserToDeleteRows = false;
             dgv_Mistake.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dgv_Mistake.Dock = DockStyle.Fill;
             dgv_Mistake.Location = new Point(0, 0);
+            dgv_Mistake.MultiSelect = false;
             dgv_Mistake.Name = "dgv_Mistake";
+            dgv_Mistake.ReadOnly = true;
             dgv_Mistake.RowHeadersWidth = 82;
             dgv_Mistake.RowTemplate.Height = 40;
+            dgv_Mistake.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgv_Mistake.ShowEditingIcon = false;
             dgv_Mistake.Size = new Size(1044, 735);
             dgv_Mistake.TabIndex = 1;
             // 
@@ -124,6 +132,16 @@
             uclStuList1.Size = new Size(323, 827);
             uclStuList1.TabIndex = 0;
             // 
+            // btn_Show
+            // 
+            btn_Show.Location = new Point(697, 24);
+            btn_Show.Name = "btn_Show";
+            btn_Show.Size = new Size(150, 46);
+            btn_Show.TabIndex = 3;
+            btn_Show.Text = "Show";
+            btn_Show.UseVisualStyleBackColor = true;
+            btn_Show.Click += btn_Show_Click;
+            // 
             // UclMistake
             // 
             AutoScaleDimensions = new SizeF(14F, 31F);
@@ -149,5 +167,6 @@
         private DataGridView dgv_Mistake;
         private SplitContainer splitContainer1;
         private Manage.Controls.UclStuList uclStuList1;
+        private Button btn_Show;
     }
 }
