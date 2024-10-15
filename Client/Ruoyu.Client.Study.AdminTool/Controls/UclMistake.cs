@@ -31,4 +31,14 @@ public partial class UclMistake : UserControl
         this.dgv_Mistake.DataSource = null;
         this.dgv_Mistake.DataSource = data;
     }
+
+    private void btn_Show_Click(object sender, EventArgs e)
+    {
+        if(dgv_Mistake.CurrentRow is { DataBoundItem: MistakeDto mistake })
+        {
+            using var form = new MistakeForm();
+            form.Init(mistake);
+            form.ShowDialog();
+        }
+    }
 }

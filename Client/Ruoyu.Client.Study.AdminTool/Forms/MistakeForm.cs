@@ -1,6 +1,5 @@
 ﻿using Qz.Infra.Auth.WebApi.Client;
 using Ruoyu.Client.Study.AdminTool.Api;
-using System.Windows.Forms;
 
 namespace Ruoyu.Client.Study.AdminTool.Forms;
 
@@ -16,6 +15,17 @@ public partial class MistakeForm : Form
     internal void Init(string stuId)
     {
         _studentId = stuId;
+    }
+
+    internal void Init(MistakeDto mistakeDto)
+    {
+        this.btn_Add.Enabled = false;
+        this.btn_Select.Enabled = false;
+
+        var bytes = Convert.FromBase64String(mistakeDto.ImageData);
+        using var ms = new MemoryStream(bytes);
+        pic_Box.Image = Image.FromStream(ms);
+
     }
 
     private void btn_Select_Click(object sender, EventArgs e)
