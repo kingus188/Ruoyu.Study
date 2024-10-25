@@ -1,6 +1,6 @@
 ﻿using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity;
-using Ruoyu.Infrastructure.Study.Database.Tables;
+using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 
 namespace Ruoyu.Domain.Study;
 

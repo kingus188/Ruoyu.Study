@@ -1,6 +1,6 @@
 ﻿using Qz.Infra.Database;
 using Qz.Infra.Database.Table;
-using Ruoyu.Infrastructure.Study.Database.Tables;
+using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using System.Collections.Generic;
 
 namespace Ruoyu.Infrastructure.Study.Database;
