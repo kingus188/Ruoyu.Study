@@ -13,6 +13,9 @@ public class MistakeEntity
     [MapColumn(Name = MistakeTable.Subject)]
     public int Subject { get; set; }
 
+    [MapColumn(Name = MistakeTable.Grade)]
+    public int Grade { get; set; }
+
     [MapColumn(Name = MistakeTable.Date)]
     public DateTime Date { get; set; }
 

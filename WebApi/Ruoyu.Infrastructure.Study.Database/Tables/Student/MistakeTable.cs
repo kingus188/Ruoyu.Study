@@ -14,6 +14,9 @@ public static class MistakeTable
     [DbColumn(Type = DbType.Int16)]
     public const string Subject = "subject";
 
+    [DbColumn(Type = DbType.Int16)]
+    public const string Grade = "grade";
+
     [DbColumn(Type = DbType.DateTime)]
     public const string Date = "date";
 
