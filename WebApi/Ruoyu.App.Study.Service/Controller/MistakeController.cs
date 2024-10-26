@@ -20,7 +20,6 @@ public class MistakeController : ControllerBase
         var mistakeEntity = new MistakeEntity
         {
             Subject = request.SubjectId,
-            Grade = request.Grade,
             Date = request.Date,
             Source = ImageConvertor.ReadFromBase64(request.ImageData)
         };
@@ -59,8 +58,6 @@ public class MistakeController : ControllerBase
 public class AddMistakeDto
 {
     public int SubjectId { get; set; }
-
-    public int Grade { get; set; }
 
     public string ImageData { get; set; }
 
