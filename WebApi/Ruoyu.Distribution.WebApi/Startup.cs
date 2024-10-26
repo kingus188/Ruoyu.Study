@@ -10,6 +10,7 @@ using Qz.Infra.Database;
 using Qz.Infra.Database.SQLite;
 using Ruoyu.App.Service;
 using Ruoyu.App.Study.Service;
+using Ruoyu.App.Study.Service.Background;
 using Ruoyu.Infrastructure.Database;
 using Ruoyu.Infrastructure.Study.Model;
 using System.Text.Encodings.Web;
@@ -41,6 +42,8 @@ public class Startup
         DbContainer.Add(dbEngine);
 
         services.AddMyApi(Configuration, EnumSubjectExt.ToDictionary);
+
+        services.AddHostedService<DailyBackgroundService>();
 
         services
             .AddControllers()
