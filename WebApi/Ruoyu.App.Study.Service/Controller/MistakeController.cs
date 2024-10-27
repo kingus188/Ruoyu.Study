@@ -35,15 +35,14 @@ public class MistakeController : ControllerBase
     public IActionResult Delete([FromBody] StringPayload request, [FromQuery] string studentId)
     {
         var dbEngine = Database.GetStudentDb(studentId);
-        dbEngine.Delete<MistakeEntity>(request.Value);
-        // TODO: 还要考虑删除错题记录
-        return Ok();
+        var ret = MistakeService.Delete(dbEngine, request.Value);
+        return Ok(ret);
     }
 
     [HttpPost("Update")]
     public IActionResult Update([FromBody] MistakeDto request, [FromQuery] string studentId)
     {
-        // 只更新图片，学科，时间
+        // 只更新图片，学科，时间，已归档数据不允许更新
         return Ok();
     }
 

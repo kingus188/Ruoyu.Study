@@ -15,4 +15,26 @@ public static class MistakeService
             dbEngine.Insert(entity, null, tran);
         });
     }
+
+    public static bool Delete(RuoyuStudentDbEngine dbEngine, 
+        string mistakeId)
+    {
+        return dbEngine.Executor.Transaction(tran =>
+        {
+            var entity = dbEngine.Select<MistakeEntity>(mistakeId, null, tran);
+            if(entity == null || entity.Archived())
+            {
+                // 已归档数据不允许删除
+                return false;
+            }
+
+            dbEngine.Delete<MistakeEntity>(mistakeId, null, tran);
+            return true;
+        });
+    }
+
+    public static bool Archived(this MistakeEntity self)
+    {
+        return !string.IsNullOrEmpty(self.LibraryId);
+    }
 }
