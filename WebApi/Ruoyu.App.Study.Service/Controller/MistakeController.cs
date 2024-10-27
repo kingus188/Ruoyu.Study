@@ -18,13 +18,8 @@ public class MistakeController : ControllerBase
     [HttpPost("Commit")]
     public IActionResult Commit([FromBody] AddMistakeDto request, [FromQuery] string studentId) 
     {
-        var mistakeEntity = new MistakeEntity
-        {
-            Subject = request.SubjectId,
-            Date = request.Date,
-            Source = ImageConvertor.ReadFromBase64(request.ImageData)
-        };
-
+        // TODO: 需要考虑当前用户是否关联这个学生
+        var mistakeEntity = request.ToEntity();
         var dbEngine = Database.GetStudentDb(studentId);
         MistakeService.Add(dbEngine, mistakeEntity);
         return Ok();
@@ -33,7 +28,29 @@ public class MistakeController : ControllerBase
     [HttpPost("Query")]
     public List<MistakeDto> Query([FromBody] QueryMistakeDto request, [FromQuery] string studentId)
     {
-        var where = new WhereConditions();
+        return QueryMistake(request, studentId);
+    }
+
+    [HttpPost("Delete")]
+    public IActionResult Delete([FromBody] StringPayload request, [FromQuery] string studentId)
+    {
+        var dbEngine = Database.GetStudentDb(studentId);
+        dbEngine.Delete<MistakeEntity>(request.Value);
+        // TODO: 还要考虑删除错题记录
+        return Ok();
+    }
+
+    [HttpPost("Update")]
+    public IActionResult Update([FromBody] MistakeDto request, [FromQuery] string studentId)
+    {
+        // 只更新图片，学科，时间
+        return Ok();
+    }
+
+    internal static List<MistakeDto> QueryMistake(QueryMistakeDto request, string studentId, 
+        WhereConditions where = null)
+    {
+        where ??= new WhereConditions();
         where.Add(MistakeTable.Subject, request.SubjectId);
         where.Add(MistakeTable.Date, request.Before, WhereOperator.LessThan);
         var orderBy = new OrderByCondition(MistakeTable.Date, true);
@@ -51,16 +68,9 @@ public class MistakeController : ControllerBase
             Id = p.Id,
             SubjectId = p.Subject,
             Date = p.Date,
-            ImageData = Convert.ToBase64String(p.Source)
+            ImageData = Convert.ToBase64String(p.Source),
+            Comments = p.Comments
         }).ToList();
-    }
-
-    [HttpPost("Commit")]
-    public IActionResult Delete([FromBody] StringPayload request, [FromQuery] string studentId)
-    {
-        var dbEngine = Database.GetStudentDb(studentId);
-        dbEngine.Delete<MistakeEntity>(request.Value);
-        return Ok();
     }
 }
 
@@ -71,11 +81,23 @@ public class AddMistakeDto
     public string ImageData { get; set; }
 
     public DateTime Date { get; set; }
+
+    internal MistakeEntity ToEntity()
+    {
+        return new MistakeEntity
+        {
+            Subject =SubjectId,
+            Date = Date,
+            Source = ImageConvertor.ReadFromBase64(ImageData)
+        };
+    }
 }
 
 public class MistakeDto : AddMistakeDto
 {
     public string Id { get; set; }
+
+    public string Comments { get; set; }
 }
 
 public class QueryMistakeDto

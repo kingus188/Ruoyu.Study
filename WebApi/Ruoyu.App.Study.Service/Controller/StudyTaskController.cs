@@ -8,14 +8,20 @@ namespace Ruoyu.App.Study.Service.Controller;
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
 public class StudyTaskController : ControllerBase
 {
-    [HttpGet("task")]
-    public IActionResult GetTask()
+    [HttpGet("taskList")]
+    public IActionResult GetTaskList(string studentId)
+    {
+        return NoContent();
+    }
+
+    [HttpGet("taskDetail")]
+    public IActionResult GetTaskDetail(string taskId, string studentId)
     {
         return NoContent();
     }
 
     [HttpGet("answer")]
-    public IActionResult GetAnswer()
+    public IActionResult GetAnswer(string taskId, string studentId)
     {
         return NoContent();
     }
