@@ -22,4 +22,10 @@ public static class MistakeTable
 
     [DbColumnString(AllowEmpty = true, Length = 50)]
     public const string LibId = "libId";
+
+    [DbColumn(Type = DbType.Boolean)]
+    public const string SyncToLib = "syncToLib";
+
+    [DbColumnString(Length = 200, AllowEmpty = true, AllowUnicode = true)]
+    public const string Comments = "comments";
 }

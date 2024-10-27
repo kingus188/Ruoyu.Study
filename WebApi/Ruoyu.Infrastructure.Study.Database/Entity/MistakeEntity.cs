@@ -18,4 +18,13 @@ public class MistakeEntity
 
     [MapColumn(Name = MistakeTable.Source)]
     public byte[] Source { get; set; }
+
+    [MapColumn(Name = MistakeTable.LibId)]
+    public string LibraryId { get; set; }
+
+    [MapColumn(Name = MistakeTable.SyncToLib)]
+    public bool SyncToLib { get; set; }
+
+    [MapColumn(Name = MistakeTable.Comments)]
+    public string Comments { get; set; }
 }
