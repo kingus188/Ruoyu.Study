@@ -1,5 +1,5 @@
 ﻿using Qz.Infra.Database.Entity;
-using Ruoyu.Infrastructure.Study.Database.Tables;
+using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using System;
 
 namespace Ruoyu.Infrastructure.Study.Database.Entity;

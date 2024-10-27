@@ -1,11 +1,12 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Qz.Infra.Auth.WebApi.Dto;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Params;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity;
-using Ruoyu.Infrastructure.Study.Database.Tables;
+using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 
 namespace Ruoyu.App.Study.Service.Controller;
 
@@ -30,7 +31,7 @@ public class MistakeController : ControllerBase
     }
 
     [HttpPost("Query")]
-    public List<MistakeDto> Query([FromBody] QueryMistakeDto request)
+    public List<MistakeDto> Query([FromBody] QueryMistakeDto request, [FromQuery] string studentId)
     {
         var where = new WhereConditions();
         where.Add(MistakeTable.Subject, request.SubjectId);
@@ -42,7 +43,7 @@ public class MistakeController : ControllerBase
             PageSize = request.TackCount
         };
 
-        var dbEngine = Database.GetStudentDb(request.StudentId);
+        var dbEngine = Database.GetStudentDb(studentId);
 
         var ret = dbEngine.PageSelect<MistakeEntity>(where, orderBy, pageParam, out var _, out var _);
         return ret.Select(p => new MistakeDto
@@ -52,6 +53,14 @@ public class MistakeController : ControllerBase
             Date = p.Date,
             ImageData = Convert.ToBase64String(p.Source)
         }).ToList();
+    }
+
+    [HttpPost("Commit")]
+    public IActionResult Delete([FromBody] StringPayload request, [FromQuery] string studentId)
+    {
+        var dbEngine = Database.GetStudentDb(studentId);
+        dbEngine.Delete<MistakeEntity>(request.Value);
+        return Ok();
     }
 }
 
@@ -71,8 +80,6 @@ public class MistakeDto : AddMistakeDto
 
 public class QueryMistakeDto
 {
-    public string StudentId { get; set; }
-
     public int SubjectId { get; set; }
 
     public DateTime Before { get; set; }

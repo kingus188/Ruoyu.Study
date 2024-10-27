@@ -30,7 +30,7 @@ public class Database
     }
 
     private static readonly MemoryCache StuDbCache = new MemoryCache(new MemoryCacheOptions());
-    private static readonly MemoryCacheEntryOptions Options = new MemoryCacheEntryOptions
+    private static readonly MemoryCacheEntryOptions StuDbCacheOption = new()
     {
         SlidingExpiration = TimeSpan.FromMinutes(30)
     };
@@ -42,7 +42,7 @@ public class Database
             var path = System.IO.Path.Combine(Path, "StudentDb");
             var executor = new SQLiteExecutor(path, $"{studentId}.db");
             engine = new RuoyuStudentDbEngine(executor);
-            StuDbCache.Set(studentId, engine, Options);
+            StuDbCache.Set(studentId, engine, StuDbCacheOption);
         }
 
         return engine as RuoyuStudentDbEngine;

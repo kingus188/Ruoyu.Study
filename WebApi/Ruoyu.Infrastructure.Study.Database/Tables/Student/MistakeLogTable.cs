@@ -1,7 +1,7 @@
 ﻿using Qz.Infra.Database.Table;
 using System.Data;
 
-namespace Ruoyu.Infrastructure.Study.Database.Tables;
+namespace Ruoyu.Infrastructure.Study.Database.Tables.Student;
 
 public static class MistakeLogTable
 {
