@@ -1,4 +1,5 @@
-﻿using Ruoyu.Infrastructure.Study.Database;
+﻿using Qz.Infra.Database.Convert;
+using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 
@@ -21,14 +22,15 @@ public static class MistakeService
     {
         return dbEngine.Executor.Transaction(tran =>
         {
-            var entity = dbEngine.Select<MistakeEntity>(mistakeId, null, tran);
+            DbConverter.ToPrimaryKey<MistakeEntity>(mistakeId, out var tableName, out var where);
+            var entity = dbEngine.First<MistakeEntity>(where, null, null, tran);
             if(entity == null || entity.Archived())
             {
                 // 已归档数据不允许删除
                 return false;
             }
 
-            dbEngine.Delete<MistakeEntity>(mistakeId, null, tran);
+            dbEngine.Delete(tableName, where, null, tran);
             return true;
         });
     }
