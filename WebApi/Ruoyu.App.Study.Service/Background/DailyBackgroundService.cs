@@ -1,5 +1,8 @@
 ﻿using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Qz.Infra.Database;
+using Ruoyu.Infrastructure.Database;
+using Ruoyu.Infrastructure.Database.Entity;
 
 namespace Ruoyu.App.Study.Service.Background;
 
@@ -60,14 +63,15 @@ public class DailyBackgroundService : BackgroundService
     private bool ShouldExecute(DateTime lastExecutionTime)
     {
         // 获取当前时间（假设为UTC时间）
-        DateTime now = DateTime.UtcNow;
+        var now = DateTime.UtcNow;
 
         // 判断当前时间是否达到执行的运行时间
-        bool isExecutionTime = now.AddHours(8).Hour == 3; // 中国凌晨3点
+        var isExecutionTime = now.AddHours(8).Hour == 3; // 中国凌晨3点
 
         // 检查距离上次执行时间是否超过2小时
-        bool isMoreThanTwoHoursSinceLastExecution = lastExecutionTime == DateTime.MinValue ||
-                                                    now.Subtract(lastExecutionTime) >= TimeSpan.FromHours(2);
+        var isMoreThanTwoHoursSinceLastExecution = 
+            lastExecutionTime == DateTime.MinValue 
+            || now.Subtract(lastExecutionTime) >= TimeSpan.FromHours(2);
 
         // 如果当前时间为凌晨4点，并且距离上次执行时间超过2小时，则返回true
         return isExecutionTime && isMoreThanTwoHoursSinceLastExecution;
@@ -75,6 +79,15 @@ public class DailyBackgroundService : BackgroundService
 
     private void DoWork()
     {
+        var sysLogEntity = new SystemLogEntity
+        {
+            Id = Guid.NewGuid().ToString(),
+            Date = DateTime.UtcNow,
+            Logger = "Background",
+            Message = "Background task started"
+        };
 
+        var dbEngine = DbContainer.Get<RuoyuDbEngine>();
+        dbEngine.Insert(sysLogEntity);
     }
 }
