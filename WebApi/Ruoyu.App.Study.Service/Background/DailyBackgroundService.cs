@@ -1,7 +1,6 @@
 ﻿using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Qz.Infra.Database;
-using Ruoyu.Infrastructure.Database;
+using Ruoyu.Domain;
 using Ruoyu.Infrastructure.Database.Entity;
 
 namespace Ruoyu.App.Study.Service.Background;
@@ -81,13 +80,10 @@ public class DailyBackgroundService : BackgroundService
     {
         var sysLogEntity = new SystemLogEntity
         {
-            Id = Guid.NewGuid().ToString(),
             Date = DateTime.UtcNow,
             Logger = "Background",
             Message = "Background task started"
         };
-
-        var dbEngine = DbContainer.Get<RuoyuDbEngine>();
-        dbEngine.Insert(sysLogEntity);
+        SystemLogService.Add(sysLogEntity);
     }
 }
