@@ -7,6 +7,11 @@ namespace Ruoyu.Domain.Study;
 
 public static class MistakeService
 {
+    public static bool Archived(this MistakeEntity self)
+    {
+        return !string.IsNullOrEmpty(self.LibraryId);
+    }
+
     public static void Add(RuoyuStudentDbEngine dbEngine, 
         MistakeEntity entity)
     {
@@ -33,10 +38,5 @@ public static class MistakeService
             dbEngine.Delete(tableName, where, null, tran);
             return true;
         });
-    }
-
-    public static bool Archived(this MistakeEntity self)
-    {
-        return !string.IsNullOrEmpty(self.LibraryId);
     }
 }

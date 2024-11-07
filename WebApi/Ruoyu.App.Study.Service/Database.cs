@@ -14,14 +14,15 @@ public class Database
 
     internal static string Path { get; private set; }
 
+    private static readonly string LibDbFolder = System.IO.Path.Combine(Path, "lib");
+
     internal static RuoyuQuestionDbEngine GetQuestionDb(int subjectId, int grade)
     {
         var dbName = $"Question-{subjectId}-{grade}";
         var engine = DbContainer.Get(dbName);
         if(engine is null or not RuoyuQuestionDbEngine)
         {
-            var path = System.IO.Path.Combine(Path, "lib");
-            var executor = new SQLiteExecutor(path, $"{dbName}.db");
+            var executor = new SQLiteExecutor(LibDbFolder, $"{dbName}.db");
             engine = new RuoyuQuestionDbEngine(executor);
             DbContainer.Add(dbName, engine);
         }
@@ -34,13 +35,14 @@ public class Database
     {
         SlidingExpiration = TimeSpan.FromMinutes(30)
     };
+    private static readonly string StuDbFolder = System.IO.Path.Combine(Path, "StudentDb");
+
     internal static RuoyuStudentDbEngine GetStudentDb(string studentId)
     {
         var engine = StuDbCache.Get(studentId);
         if (engine is null or not RuoyuStudentDbEngine)
         {
-            var path = System.IO.Path.Combine(Path, "StudentDb");
-            var executor = new SQLiteExecutor(path, $"{studentId}.db");
+            var executor = new SQLiteExecutor(StuDbFolder, $"{studentId}.db");
             engine = new RuoyuStudentDbEngine(executor);
             StuDbCache.Set(studentId, engine, StuDbCacheOption);
         }

@@ -43,7 +43,7 @@ public class Startup
 
         services.AddMyApi(Configuration, EnumSubjectExt.ToDictionary);
 
-        services.AddHostedService<DailyBackgroundService>();
+        services.AddHostedService<MyBackgroundService>();
 
         services
             .AddControllers()
