@@ -6,6 +6,7 @@ using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Dto;
 using Qz.Infra.Database.Input;
 using Ruoyu.Infrastructure.Study.Database;
+using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Entity.Study;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Study;
@@ -34,6 +35,19 @@ public class MistakeController : ControllerBase
                 TotalCount = totalCount,
                 TotalPage = totalPages,
             };
+        });
+    }
+
+    [HttpGet("MistakeDetail")]
+    public async Task<MistakeDto> MistakeDetail(string stuId, string mistakeId)
+    {
+        return await Task.Run(() =>
+        {
+            var where = new WhereConditions();
+            where.Add(MistakeTable.Id, mistakeId);
+            var dbEngine = Database.GetStudentDb(stuId);
+            var ret = dbEngine.Select<MistakeEntity>(where, null);
+            return ret.FirstOrDefault()?.ToDto();
         });
     }
 

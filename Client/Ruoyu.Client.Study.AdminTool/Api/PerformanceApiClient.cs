@@ -1,7 +1,6 @@
 ﻿using Qz.Infra.Auth.WebApi.Client;
+using Qz.Infra.Auth.WebApi.Client.Dto;
 using Ruoyu.App.Study.Dto;
-using System;
-using System.Runtime.CompilerServices;
 
 namespace Ruoyu.Client.Study.AdminTool.Api;
 
@@ -54,7 +53,7 @@ internal static class PerformanceApiClient
     internal static void AddMistake(this WebApiClient self,
         string stuId, AddMistakeDto data)
     {
-        var ret = self.PostWithToken<AddMistakeDto>($"Mistake/Commit?studentId={stuId}", data);
+        self.PostWithToken<AddMistakeDto>($"Mistake/Commit?studentId={stuId}", data);
     }
 
     internal static List<MistakeDto> QueryMistake(this WebApiClient self,
@@ -63,6 +62,37 @@ internal static class PerformanceApiClient
         var ret = self.PostWithToken<QueryMistakeDto, List<MistakeDto>>($"Mistake/query", request);
         return ret.Item2;
     }
+
+    /***************************************/
+
+    internal static void QueryUnSync(this WebApiClient self)
+    {
+        var ret = self.PostWithToken<PageQueryDto, PageResultDto<ReviewMistakeDto>>(
+            "System/Mistake/QueryUnSync", new PageQueryDto());
+    }
+
+    internal static void GetMistakeDetail(this WebApiClient self)
+    {
+        var ret = self.GetWithToken<MistakeDto>($"System/Mistake/MistakeDetail?stuId=240813025612751&mistakeId=241111111357511");
+    }
+}
+
+public class PageQueryDto
+{
+    public int PageNumber { get; set; } = 1;
+
+    public int PageSize { get; set; } = 20;
+}
+
+public class ReviewMistakeDto
+{
+    public string Id { get; set; }
+
+    public string StudentId { get; set; }
+
+    public string MistakeId { get; set; }
+
+    public int Subject { get; set; }
 }
 
 public class AddMistakeDto
@@ -77,6 +107,8 @@ public class AddMistakeDto
 public class MistakeDto : AddMistakeDto
 {
     public string Id { get; set; }
+
+    public string Comments { get; set; }
 }
 
 public class QueryMistakeDto

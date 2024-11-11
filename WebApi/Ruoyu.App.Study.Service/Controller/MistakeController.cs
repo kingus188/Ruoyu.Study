@@ -62,14 +62,7 @@ public class MistakeController : ControllerBase
         var dbEngine = Database.GetStudentDb(studentId);
 
         var ret = dbEngine.PageSelect<MistakeEntity>(where, orderBy, pageParam, out var _, out var _);
-        return ret.Select(p => new MistakeDto
-        {
-            Id = p.Id,
-            SubjectId = p.Subject,
-            Date = p.Date,
-            ImageData = Convert.ToBase64String(p.Source),
-            Comments = p.Comments
-        }).ToList();
+        return ret.Select(p => p.ToDto()).ToList();
     }
 }
 
@@ -97,6 +90,21 @@ public class MistakeDto : AddMistakeDto
     public string Id { get; set; }
 
     public string Comments { get; set; }
+}
+
+public static class MistakeExt
+{
+    public static MistakeDto ToDto(this MistakeEntity entity)
+    {
+        return new MistakeDto
+        {
+            Id = entity.Id,
+            SubjectId = entity.Subject,
+            Date = entity.Date,
+            ImageData = Convert.ToBase64String(entity.Source),
+            Comments = entity.Comments
+        };
+    }
 }
 
 public class QueryMistakeDto

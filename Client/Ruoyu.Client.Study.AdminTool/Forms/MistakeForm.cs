@@ -55,7 +55,8 @@ public partial class MistakeForm : Form
             ImageData = data,
         };
 
-        WebApiClient.Instance.AddMistake(_studentId, mistakeDto);
+        WebApiClient.Instance.GetMistakeDetail();
+        //WebApiClient.Instance.AddMistake(_studentId, mistakeDto);
         this.Close();
     }
 }
