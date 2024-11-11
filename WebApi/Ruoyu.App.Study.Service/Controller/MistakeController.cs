@@ -5,7 +5,7 @@ using Qz.Infra.Database.Params;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.Domain.Study;
-using Ruoyu.Infrastructure.Study.Database.Entity;
+using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 
 namespace Ruoyu.App.Study.Service.Controller;

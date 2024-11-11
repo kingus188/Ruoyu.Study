@@ -12,6 +12,7 @@ using Ruoyu.App.Service;
 using Ruoyu.App.Study.Service;
 using Ruoyu.App.Study.Service.Background;
 using Ruoyu.Infrastructure.Database;
+using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Model;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -32,14 +33,17 @@ public class Startup
     public void ConfigureServices(IServiceCollection services)
     {
         var dataPath = Configuration.GetSection("DataPath").GetValue<string>("Value");
-        Database.SetPath(dataPath);
+        ServiceEnv.DataFolder = dataPath;
         
         var executor = new SQLiteExecutor(dataPath, "User.db");
 
         var tables = UserPwdDatabase.Tables;
         var dbEngine = new RuoyuDbEngine(executor, tables);
         DbContainer.Add(nameof(UserDbEngine), dbEngine);
-        DbContainer.Add(dbEngine);
+        DbContainer.Add(nameof(RuoyuDbEngine), dbEngine);
+
+        var studyDbEngine = new RuoyuStudyDbEngine(executor);
+        DbContainer.Add(studyDbEngine);
 
         services.AddMyApi(Configuration, EnumSubjectExt.ToDictionary);
 

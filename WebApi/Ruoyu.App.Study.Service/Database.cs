@@ -7,14 +7,7 @@ namespace Ruoyu.App.Study.Service;
 
 public class Database
 {
-    public static void SetPath(string path)
-    {
-        Path = path;
-    }
-
-    internal static string Path { get; private set; }
-
-    private static readonly string LibDbFolder = System.IO.Path.Combine(Path, "lib");
+    private static readonly string LibDbFolder = Path.Combine(ServiceEnv.DataFolder, "lib");
 
     internal static RuoyuQuestionDbEngine GetQuestionDb(int subjectId, int grade)
     {
@@ -35,7 +28,7 @@ public class Database
     {
         SlidingExpiration = TimeSpan.FromMinutes(30)
     };
-    private static readonly string StuDbFolder = System.IO.Path.Combine(Path, "StudentDb");
+    private static readonly string StuDbFolder = Path.Combine(ServiceEnv.DataFolder, "StudentDb");
 
     internal static RuoyuStudentDbEngine GetStudentDb(string studentId)
     {
@@ -48,5 +41,11 @@ public class Database
         }
 
         return engine as RuoyuStudentDbEngine;
+    }
+
+    internal static bool ExistStudentDb(string studentId)
+    {
+        var path = Path.Combine(StuDbFolder, $"{studentId}.db");
+        return File.Exists(path);
     }
 }

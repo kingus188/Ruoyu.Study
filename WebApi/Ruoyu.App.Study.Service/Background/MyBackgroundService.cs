@@ -6,25 +6,30 @@ namespace Ruoyu.App.Study.Service.Background;
 public class MyBackgroundService : BackgroundService
 {
     private readonly ILogger<MyBackgroundService> _logger;
+    private readonly List<MyTaskBase> _tasks;
 
     public MyBackgroundService(ILogger<MyBackgroundService> logger)
     {
         _logger = logger;
+        _tasks =
+        [
+            new DailyTask(_logger),
+            new HourlyTask(_logger)
+        ];
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation("Starting daily background service...");
 
-        var dailyTask = new DailyTask(_logger);
-        var hourlyTask = new HourlyTask(_logger);
-
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                await hourlyTask.TryRunAsync(stoppingToken);
-                await dailyTask.TryRunAsync(stoppingToken);
+                foreach(var task in _tasks)
+                {
+                    await task.TryRunAsync(stoppingToken);
+                }
             }
             catch (OperationCanceledException)
             {

@@ -2,7 +2,7 @@
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using System;
 
-namespace Ruoyu.Infrastructure.Study.Database.Entity;
+namespace Ruoyu.Infrastructure.Study.Database.Entity.Student;
 
 [MapTable(Name = MistakeTable.TableName)]
 public class MistakeEntity
@@ -22,8 +22,8 @@ public class MistakeEntity
     [MapColumn(Name = MistakeTable.LibId)]
     public string LibraryId { get; set; }
 
-    [MapColumn(Name = MistakeTable.SyncToLib)]
-    public bool SyncToLib { get; set; }
+    [MapColumn(Name = MistakeTable.ReadyToLib)]
+    public bool ReadyToLib { get; set; }
 
     [MapColumn(Name = MistakeTable.Comments)]
     public string Comments { get; set; }

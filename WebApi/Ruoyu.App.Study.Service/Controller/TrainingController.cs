@@ -192,7 +192,7 @@ public class TrainingController : ControllerBase
 
     private static string GetUploadFolder(string userId)
     {
-        var uploadPath = Path.Combine(Database.Path, "tmp", userId, "upload");
+        var uploadPath = Path.Combine(ServiceEnv.DataFolder, "tmp", userId, "upload");
         Directory.CreateDirectory(uploadPath);
         return uploadPath;
     }
