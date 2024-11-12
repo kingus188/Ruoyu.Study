@@ -51,15 +51,17 @@ partial class MistakeService
     public static void SetReviewResult(RuoyuStudyDbEngine mainDb, RuoyuStudentDbEngine stuDb, 
         SetSyncFlagDto request, string studentId)
     {
-
         mainDb.Executor.Transaction(tran =>
         {
-            var where = WhereConditions.Create<ReviewMistakeEntity>(request.ReviewId, out var tableName);
-            var reviewTask = mainDb.Select<ReviewMistakeEntity>(where, null, null, tran).FirstOrDefault();
+            var reviewTask = mainDb.Select<ReviewMistakeEntity>(request.ReviewId, null, tran).FirstOrDefault();
             if (reviewTask != null)
             {
                 SetMistakeStatus(stuDb, request, reviewTask);
-                mainDb.Delete(tableName, where, null, tran);
+
+                var where = new WhereConditions();
+                where.Add(ReviewMistakeTable.MistakeId, reviewTask.MistakeId);
+                where.Add(ReviewMistakeTable.Subject, reviewTask.Subject);
+                mainDb.Delete(ReviewMistakeTable.TableName, where, null, tran);
             }
         });
     }
