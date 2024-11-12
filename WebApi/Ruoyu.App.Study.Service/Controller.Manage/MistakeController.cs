@@ -4,7 +4,9 @@ using Qz.Infra.Auth.WebApi.Dto;
 using Qz.Infra.Database;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Dto;
-using Qz.Infra.Database.Input;
+using Ruoyu.App.Study.Dto;
+using Ruoyu.App.Study.Service.Database;
+using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Entity.Study;
@@ -45,43 +47,21 @@ public class MistakeController : ControllerBase
         {
             var where = new WhereConditions();
             where.Add(MistakeTable.Id, mistakeId);
-            var dbEngine = Database.GetStudentDb(stuId);
+            var dbEngine = StudentDb.Get(stuId);
             var ret = dbEngine.Select<MistakeEntity>(where, null);
             return ret.FirstOrDefault()?.ToDto();
         });
     }
 
     [HttpPost("SetSyncFlag")]
-    public IActionResult SetSyncFlag([FromBody] SetSyncFlagDto request, [FromQuery] string studentId)
+    public async Task<IActionResult> SetSyncFlag([FromBody] SetSyncFlagDto request, [FromQuery] string studentId)
     {
-        var where = new WhereConditions();
-        where.Add(MistakeTable.Id, request.MistakeId);
-        var input = new InputValues();
-        input.Add(MistakeTable.ReadyToLib, request.Pass);
-        if (request.Pass)
+        return await Task.Run(() =>
         {
-            input.AddNull(MistakeTable.Comments);
-        }
-        else if (string.IsNullOrEmpty(request.Comments))
-        {
-            input.Add(MistakeTable.Comments, "图片内容不正确");
-        }
-        else
-        {
-            input.Add(MistakeTable.Comments, request.Comments);
-        }
-
-        var dbEngine = Database.GetStudentDb(studentId);
-        dbEngine.Update(MistakeTable.TableName, input, where);
-        return Ok();
+            var mainDb = DbContainer.Get<RuoyuStudyDbEngine>();
+            var studentDb = StudentDb.Get(studentId);
+            MistakeService.SetReviewResult(mainDb, studentDb, request, studentId);
+            return Ok();
+        });
     }
-}
-
-public class SetSyncFlagDto
-{
-    public string MistakeId { get; set; }
-
-    public bool Pass { get; set; }
-
-    public string Comments { get; set; }
 }

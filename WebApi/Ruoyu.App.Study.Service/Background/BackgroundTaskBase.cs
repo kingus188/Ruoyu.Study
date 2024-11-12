@@ -2,12 +2,12 @@
 
 namespace Ruoyu.App.Study.Service.Background;
 
-internal abstract class MyTaskBase
+internal abstract class BackgroundTaskBase
 {
     private DateTime _lastExecutionTime;
     protected readonly ILogger Logger;
 
-    protected MyTaskBase(ILogger logger)
+    protected BackgroundTaskBase(ILogger logger)
     {
         Logger = logger;
     }
@@ -22,9 +22,9 @@ internal abstract class MyTaskBase
             {
                 try
                 {
-                    Logger.LogInformation($"Executing {TaskName()} task at: {DateTimeOffset.UtcNow}");
+                    Logger.LogInformation($"Starting {TaskName()} at: {DateTimeOffset.UtcNow.AddHours(8)}");
                     DoWork();
-                    Logger.LogInformation($"Completed {TaskName()} task at: {DateTimeOffset.UtcNow}");
+                    Logger.LogInformation($"Completed {TaskName()} at: {DateTimeOffset.UtcNow.AddHours(8)}");
                 }
                 finally
                 {

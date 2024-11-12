@@ -4,7 +4,7 @@ using Ruoyu.Infrastructure.Database.Entity;
 
 namespace Ruoyu.App.Study.Service.Background;
 
-internal class DailyTask : MyTaskBase
+internal class DailyTask : BackgroundTaskBase
 {
     public DailyTask(ILogger logger) : base(logger)
     {

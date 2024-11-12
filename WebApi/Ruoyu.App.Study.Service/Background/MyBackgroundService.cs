@@ -6,7 +6,7 @@ namespace Ruoyu.App.Study.Service.Background;
 public class MyBackgroundService : BackgroundService
 {
     private readonly ILogger<MyBackgroundService> _logger;
-    private readonly List<MyTaskBase> _tasks;
+    private readonly List<BackgroundTaskBase> _tasks;
 
     public MyBackgroundService(ILogger<MyBackgroundService> logger)
     {

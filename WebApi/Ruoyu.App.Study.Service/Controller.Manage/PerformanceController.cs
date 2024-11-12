@@ -3,6 +3,7 @@ using Qz.Infra.Auth.WebApi;
 using Qz.Infra.Auth.WebApi.Controller.Base;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Convertor;
+using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Extension;
 using Ruoyu.Infrastructure.Study.Model;
@@ -29,7 +30,7 @@ public class PerformanceController : ControllerBase
         {
             var entity = request.ToEntity();
             entity.Id = PerformanceService.GenerateId();
-            Database.GetStudentDb(request.StudentId)
+            StudentDb.Get(request.StudentId)
                 .Insert(entity);
         });
     }
@@ -40,7 +41,7 @@ public class PerformanceController : ControllerBase
     {
         return this.StringResponse(() =>
         {
-            Database.GetStudentDb(request.StudentId)
+            StudentDb.Get(request.StudentId)
                 .DeletePerformance(request.PerformanceId);
         });
     }
@@ -51,7 +52,7 @@ public class PerformanceController : ControllerBase
     {
         return this.StringResponse(() =>
         {
-            Database.GetStudentDb(request.StudentId)
+            StudentDb.Get(request.StudentId)
                 .Update(request.ToEntity());
         });
     }
@@ -60,7 +61,7 @@ public class PerformanceController : ControllerBase
     [Route("Query")]
     public List<PerformanceDto> Query([FromBody] QueryPerformanceDto request)
     {
-        var engine = Database.GetStudentDb(request.StudentId);
+        var engine = StudentDb.Get(request.StudentId);
         return engine.GetPerformances(request.Begin, request.End, (EnumSubject)request.Subject)
             .Select(p => p.ToDto()).ToList();
     }

@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 using Qz.Infra.Database;
+using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Database;
@@ -9,7 +10,7 @@ using Ruoyu.Infrastructure.Study.Database.Entity.Study;
 
 namespace Ruoyu.App.Study.Service.Background;
 
-internal class HourlyTask : MyTaskBase
+internal class HourlyTask : BackgroundTaskBase
 {
     public HourlyTask(ILogger logger) : base(logger)
     {
@@ -33,15 +34,16 @@ internal class HourlyTask : MyTaskBase
         var ruoyuDb = DbContainer.Get<RuoyuDbEngine>();
         var students = ruoyuDb.GetAllStudents();
 
+        // 查找所有学生未同步到题库的错题
         var allMistake = new Dictionary<string, List<MistakeEntity>>();
         foreach( var student in students )
         {
-            if(!Database.ExistStudentDb(student.Id))
+            if(!StudentDb.Exist(student.Id))
             {
                 continue;
             }
 
-            var stuDb = Database.GetStudentDb(student.Id);
+            var stuDb = StudentDb.Get(student.Id);
             var mistakes = MistakeService.GetAllUnarchivedMistake(stuDb);
             if(mistakes is { Count: > 0 })
             {

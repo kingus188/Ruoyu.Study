@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Ruoyu.App.Study.Dto\Ruoyu.App.Study.Dto.csproj" />
     <ProjectReference Include="..\Ruoyu.Infrastructure.Study.Database\Ruoyu.Infrastructure.Study.Database.csproj" />
   </ItemGroup>
 
