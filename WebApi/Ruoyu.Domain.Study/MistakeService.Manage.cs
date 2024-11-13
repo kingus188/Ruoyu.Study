@@ -1,6 +1,8 @@
-﻿using Qz.Infra.Database.Condition;
+﻿using Qz.Infra.Database;
+using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Input;
 using Ruoyu.App.Study.Dto;
+using Ruoyu.Infrastructure.Database;
 using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Entity.Study;
@@ -16,17 +18,38 @@ namespace Ruoyu.Domain.Study;
 partial class MistakeService
 {
     /// <summary>
-    /// 获取单个学生的所有未同步到题库的错题记录
+    /// 获取所有学生的待审核错题
     /// </summary>
-    /// <param name="dbEngine"></param>
+    /// <param name="getStudentDb"></param>
     /// <returns></returns>
-    public static List<MistakeEntity> GetAllUnarchivedMistake(RuoyuStudentDbEngine dbEngine)
+    public static Dictionary<string, List<MistakeEntity>> AllReviewTask(
+        Func<string, StudentDbEngine> getStudentDb)
     {
-        var where = new WhereConditions();
-        where.AddIsNull(MistakeTable.LibId);
-        where.AddIsNull(MistakeTable.Comments);
-        where.Add(MistakeTable.ReadyToLib, false);
-        return dbEngine.Select<MistakeEntity>(where, null);
+        return AllStudentMistake(getStudentDb, studentDbEngine =>
+        {
+            var where = new WhereConditions();
+            where.AddIsNull(MistakeTable.LibId);
+            where.AddIsNull(MistakeTable.Comments);
+            where.Add(MistakeTable.ReadyToLib, false);
+            return studentDbEngine.Select<MistakeEntity>(where, null);
+        });
+    }
+
+    /// <summary>
+    /// 获取所有待同步错题
+    /// </summary>
+    /// <param name="getStudentDb"></param>
+    /// <returns></returns>
+    public static Dictionary<string, List<MistakeEntity>> AllUnarchivedMistake(
+        Func<string, StudentDbEngine> getStudentDb)
+    {
+        return AllStudentMistake(getStudentDb, studentDbEngine =>
+        {
+            var where = new WhereConditions();
+            where.AddIsNull(MistakeTable.LibId);
+            where.Add(MistakeTable.ReadyToLib, true);
+            return studentDbEngine.Select<MistakeEntity>(where, null);
+        });
     }
 
     /// <summary>
@@ -35,7 +58,7 @@ partial class MistakeService
     /// <param name="dbEngine"></param>
     /// <param name="tran"></param>
     /// <param name="entity"></param>
-    public static void AddReviewMistakeEntity(RuoyuStudyDbEngine dbEngine, IDbTransaction tran,
+    public static void AddReviewMistakeEntity(MainDbEngine dbEngine, IDbTransaction tran,
         ReviewMistakeEntity entity)
     {
         var where = new WhereConditions();
@@ -48,7 +71,7 @@ partial class MistakeService
         }
     }
 
-    public static void SetReviewResult(RuoyuStudyDbEngine mainDb, RuoyuStudentDbEngine stuDb, 
+    public static void SetReviewResult(MainDbEngine mainDb, StudentDbEngine stuDb, 
         SetSyncFlagDto request, string studentId)
     {
         mainDb.Executor.Transaction(tran =>
@@ -66,7 +89,28 @@ partial class MistakeService
         });
     }
 
-    private static void SetMistakeStatus(RuoyuStudentDbEngine stuDb, SetSyncFlagDto request, ReviewMistakeEntity reviewTask)
+    private static Dictionary<string, List<MistakeEntity>> AllStudentMistake(
+        Func<string, StudentDbEngine> getStudentDb,
+        Func<StudentDbEngine, List<MistakeEntity>> getMistake)
+    {
+        var ruoyuDb = DbContainer.Get<RuoyuDbEngine>();
+        var students = ruoyuDb.GetAllStudents();
+
+        var allMistake = new Dictionary<string, List<MistakeEntity>>();
+        foreach (var student in students)
+        {
+            var stuDb = getStudentDb(student.Id);
+            var mistakes = getMistake(stuDb);
+            if (mistakes is { Count: > 0 })
+            {
+                allMistake[student.Id] = mistakes;
+            }
+        }
+
+        return allMistake;
+    }
+
+    private static void SetMistakeStatus(StudentDbEngine stuDb, SetSyncFlagDto request, ReviewMistakeEntity reviewTask)
     {
         var where = new WhereConditions();
         where.Add(MistakeTable.Id, reviewTask.MistakeId);

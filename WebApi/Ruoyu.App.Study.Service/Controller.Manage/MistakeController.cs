@@ -26,7 +26,7 @@ public class MistakeController : ControllerBase
         return await Task.Run(() =>
         {
             var orderBy = new OrderByCondition(ReviewMistakeTable.Id);
-            var dbEngine = DbContainer.Get<RuoyuStudyDbEngine>();
+            var dbEngine = DbContainer.Get<MainDbEngine>();
             var ret = dbEngine.PageSelect<ReviewMistakeEntity>(null, orderBy, request.GetPageParam(), 
                 out var totalPages, out var totalCount);
 
@@ -47,7 +47,7 @@ public class MistakeController : ControllerBase
         {
             var where = new WhereConditions();
             where.Add(MistakeTable.Id, mistakeId);
-            var dbEngine = StudentDb.Get(stuId);
+            var dbEngine = StudentDb.GetOrCreate(stuId);
             var ret = dbEngine.Select<MistakeEntity>(where, null);
             return ret.FirstOrDefault()?.ToDto();
         });
@@ -58,8 +58,8 @@ public class MistakeController : ControllerBase
     {
         return await Task.Run(() =>
         {
-            var mainDb = DbContainer.Get<RuoyuStudyDbEngine>();
-            var studentDb = StudentDb.Get(studentId);
+            var mainDb = DbContainer.Get<MainDbEngine>();
+            var studentDb = StudentDb.GetOrCreate(studentId);
             MistakeService.SetReviewResult(mainDb, studentDb, request, studentId);
             return Ok();
         });

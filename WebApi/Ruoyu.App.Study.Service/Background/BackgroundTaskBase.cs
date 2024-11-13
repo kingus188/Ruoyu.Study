@@ -12,6 +12,8 @@ internal abstract class BackgroundTaskBase
         Logger = logger;
     }
 
+    internal abstract string TaskName { get; }
+
     internal async Task TryRunAsync(CancellationToken stoppingToken)
     {
         // 检查是否需要执行任务
@@ -22,9 +24,9 @@ internal abstract class BackgroundTaskBase
             {
                 try
                 {
-                    Logger.LogInformation($"Starting {TaskName()} at: {DateTimeOffset.UtcNow.AddHours(8)}");
+                    Logger.LogInformation($"Starting {TaskName} at: {DateTimeOffset.UtcNow.AddHours(8)}");
                     DoWork();
-                    Logger.LogInformation($"Completed {TaskName()} at: {DateTimeOffset.UtcNow.AddHours(8)}");
+                    Logger.LogInformation($"Completed {TaskName} at: {DateTimeOffset.UtcNow.AddHours(8)}");
                 }
                 finally
                 {
@@ -34,8 +36,6 @@ internal abstract class BackgroundTaskBase
             }, stoppingToken);
         }
     }
-
-    protected abstract string TaskName();
 
     protected abstract bool ShouldExecute(DateTime lastExecutionTime);
 

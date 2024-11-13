@@ -5,9 +5,9 @@ using System.Collections.Generic;
 
 namespace Ruoyu.Infrastructure.Study.Database;
 
-public class RuoyuQuestionDbEngine : DbEngine
+public class QuestionDbEngine : DbEngine
 {
-    public RuoyuQuestionDbEngine(DbExecutor executor)
+    public QuestionDbEngine(DbExecutor executor)
         : base(executor, GetTables())
     {
     }

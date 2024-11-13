@@ -42,8 +42,8 @@ public class Startup
         DbContainer.Add(nameof(UserDbEngine), dbEngine);
         DbContainer.Add(nameof(RuoyuDbEngine), dbEngine);
 
-        var studyDbEngine = new RuoyuStudyDbEngine(executor);
-        DbContainer.Add(studyDbEngine);
+        var mainDbEngine = new MainDbEngine(executor);
+        DbContainer.Add(mainDbEngine);
 
         services.AddMyApi(Configuration, EnumSubjectExt.ToDictionary);
 

@@ -13,22 +13,28 @@ internal static class StudentDb
         SlidingExpiration = TimeSpan.FromMinutes(30)
     };
 
-    internal static RuoyuStudentDbEngine Get(string studentId)
+    internal static StudentDbEngine GetOrCreate(string studentId)
     {
         var engine = StuDbCache.Get(studentId);
-        if (engine is null or not RuoyuStudentDbEngine)
+        if (engine is null or not StudentDbEngine)
         {
             var executor = new SQLiteExecutor(StuDbFolder, $"{studentId}.db");
-            engine = new RuoyuStudentDbEngine(executor);
+            engine = new StudentDbEngine(executor);
             StuDbCache.Set(studentId, engine, StuDbCacheOption);
         }
 
-        return engine as RuoyuStudentDbEngine;
+        return engine as StudentDbEngine;
     }
 
-    internal static bool Exist(string studentId)
+    internal static StudentDbEngine Get(string studentId)
     {
         var path = Path.Combine(StuDbFolder, $"{studentId}.db");
-        return File.Exists(path);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var stuDb = StudentDb.GetOrCreate(studentId);
+        return stuDb;
     }
 }

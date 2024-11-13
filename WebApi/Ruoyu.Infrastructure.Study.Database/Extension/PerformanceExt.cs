@@ -9,7 +9,7 @@ namespace Ruoyu.Infrastructure.Study.Database.Extension;
 
 public static class PerformanceExt
 {
-    public static bool DeletePerformance(this RuoyuStudentDbEngine engine,
+    public static bool DeletePerformance(this StudentDbEngine engine,
         string id)
     {
         var where = new WhereConditions();
@@ -18,7 +18,7 @@ public static class PerformanceExt
         return true;
     }
 
-    public static List<PerformanceEty> GetPerformances(this RuoyuStudentDbEngine engine,
+    public static List<PerformanceEty> GetPerformances(this StudentDbEngine engine,
         DateTime begin, DateTime end, EnumSubject subject)
     {
         var where = new WhereConditions();

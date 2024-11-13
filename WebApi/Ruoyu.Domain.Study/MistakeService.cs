@@ -13,7 +13,7 @@ public static partial class MistakeService
         return !string.IsNullOrEmpty(self.LibraryId);
     }
 
-    public static void Add(RuoyuStudentDbEngine dbEngine, 
+    public static void Add(StudentDbEngine dbEngine, 
         MistakeEntity entity)
     {
         dbEngine.Executor.Transaction(tran =>
@@ -23,7 +23,7 @@ public static partial class MistakeService
         });
     }
 
-    public static bool Delete(RuoyuStudentDbEngine dbEngine, 
+    public static bool Delete(StudentDbEngine dbEngine, 
         string mistakeId)
     {
         return dbEngine.Executor.Transaction(tran =>

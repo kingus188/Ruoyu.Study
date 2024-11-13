@@ -21,7 +21,7 @@ public class MistakeController : ControllerBase
     {
         // TODO: 需要考虑当前用户是否关联这个学生
         var mistakeEntity = request.ToEntity();
-        var dbEngine = StudentDb.Get(studentId);
+        var dbEngine = StudentDb.GetOrCreate(studentId);
         MistakeService.Add(dbEngine, mistakeEntity);
         return Ok();
     }
@@ -35,7 +35,7 @@ public class MistakeController : ControllerBase
     [HttpPost("Delete")]
     public IActionResult Delete([FromBody] StringPayload request, [FromQuery] string studentId)
     {
-        var dbEngine = StudentDb.Get(studentId);
+        var dbEngine = StudentDb.GetOrCreate(studentId);
         var ret = MistakeService.Delete(dbEngine, request.Value);
         return Ok(ret);
     }
@@ -60,7 +60,7 @@ public class MistakeController : ControllerBase
             PageSize = request.TackCount
         };
 
-        var dbEngine = StudentDb.Get(studentId);
+        var dbEngine = StudentDb.GetOrCreate(studentId);
 
         var ret = dbEngine.PageSelect<MistakeEntity>(where, orderBy, pageParam, out var _, out var _);
         return ret.Select(p => p.ToDto()).ToList();

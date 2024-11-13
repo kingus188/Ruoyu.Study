@@ -3,9 +3,8 @@ using Qz.Infra.Database;
 using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain;
 using Ruoyu.Domain.Study;
-using Ruoyu.Infrastructure.Database;
+using Ruoyu.Infrastructure.Database.Entity;
 using Ruoyu.Infrastructure.Study.Database;
-using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Entity.Study;
 
 namespace Ruoyu.App.Study.Service.Background;
@@ -16,10 +15,7 @@ internal class HourlyTask : BackgroundTaskBase
     {
     }
 
-    protected override string TaskName()
-    {
-        return "HourlyTask";
-    }
+    internal override string TaskName => "Hourly Task";
 
     protected override bool ShouldExecute(DateTime lastExecutionTime)
     {
@@ -31,32 +27,19 @@ internal class HourlyTask : BackgroundTaskBase
 
     protected override void DoWork()
     {
-        var ruoyuDb = DbContainer.Get<RuoyuDbEngine>();
-        var students = ruoyuDb.GetAllStudents();
-
-        // 查找所有学生未同步到题库的错题
-        var allMistake = new Dictionary<string, List<MistakeEntity>>();
-        foreach( var student in students )
+        SystemLogService.Add(new SystemLogEntity
         {
-            if(!StudentDb.Exist(student.Id))
-            {
-                continue;
-            }
+            Logger = "Background",
+            Message = $"{TaskName} started"
+        });
 
-            var stuDb = StudentDb.Get(student.Id);
-            var mistakes = MistakeService.GetAllUnarchivedMistake(stuDb);
-            if(mistakes is { Count: > 0 })
-            {
-                allMistake[student.Id] = mistakes;
-            }
-        }
-
+        var allMistake = MistakeService.AllReviewTask(StudentDb.Get);
         if(allMistake.Count < 1)
         {
             return;
         }
 
-        var studyDb = DbContainer.Get<RuoyuStudyDbEngine>();
+        var studyDb = DbContainer.Get<MainDbEngine>();
         studyDb.Executor.Transaction(tran =>
         {
             foreach (var item in allMistake)

@@ -8,17 +8,17 @@ internal static class QuestionLibraryDb
 {
     private static readonly string LibDbFolder = Path.Combine(ServiceEnv.DataFolder, "lib");
 
-    internal static RuoyuQuestionDbEngine GetQuestionDb(int subjectId, int grade)
+    internal static QuestionDbEngine GetQuestionDb(int subjectId, int grade)
     {
         var dbName = $"Question-{subjectId}-{grade}";
         var engine = DbContainer.Get(dbName);
-        if (engine is null or not RuoyuQuestionDbEngine)
+        if (engine is null or not QuestionDbEngine)
         {
             var executor = new SQLiteExecutor(LibDbFolder, $"{dbName}.db");
-            engine = new RuoyuQuestionDbEngine(executor);
+            engine = new QuestionDbEngine(executor);
             DbContainer.Add(dbName, engine);
         }
 
-        return engine as RuoyuQuestionDbEngine;
+        return engine as QuestionDbEngine;
     }
 }
