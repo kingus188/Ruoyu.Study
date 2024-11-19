@@ -57,9 +57,9 @@ internal static class RuoyuStudyApi
     }
 
     internal static List<MistakeDto> QueryMistake(this WebApiClient self,
-        QueryMistakeDto request)
+        string stuId, QueryMistakeDto request)
     {
-        var ret = self.PostWithToken<QueryMistakeDto, List<MistakeDto>>($"Mistake/query", request);
+        var ret = self.PostWithToken<QueryMistakeDto, List<MistakeDto>>($"Mistake/query?studentId={stuId}", request);
         return ret.Item2;
     }
 
@@ -93,31 +93,4 @@ public class ReviewMistakeDto
     public string MistakeId { get; set; }
 
     public int Subject { get; set; }
-}
-
-public class AddMistakeDto
-{
-    public int SubjectId { get; set; }
-
-    public string ImageData { get; set; }
-
-    public DateTime Date { get; set; }
-}
-
-public class MistakeDto : AddMistakeDto
-{
-    public string Id { get; set; }
-
-    public string Comments { get; set; }
-}
-
-public class QueryMistakeDto
-{
-    public string StudentId { get; set; }
-
-    public int SubjectId { get; set; }
-
-    public DateTime Before { get; set; }
-
-    public int TackCount { get; set; } = 5;
 }

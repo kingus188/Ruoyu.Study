@@ -1,4 +1,31 @@
-﻿namespace Ruoyu.App.Study.Dto;
+﻿using System;
+
+namespace Ruoyu.App.Study.Dto;
+
+public class AddMistakeDto
+{
+    public int SubjectId { get; set; }
+
+    public string ImageData { get; set; }
+
+    public DateTime Date { get; set; }
+}
+
+public class MistakeDto : AddMistakeDto
+{
+    public string Id { get; set; }
+
+    public string Comments { get; set; }
+}
+
+public class QueryMistakeDto
+{
+    public int SubjectId { get; set; }
+
+    public DateTime Before { get; set; }
+
+    public int TackCount { get; set; } = 5;
+}
 
 public class SetSyncFlagDto
 {

@@ -3,6 +3,7 @@ using Qz.Infra.Auth.WebApi.Dto;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Params;
 using Ruoyu.App.Service.Roles;
+using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
@@ -67,35 +68,19 @@ public class MistakeController : ControllerBase
     }
 }
 
-public class AddMistakeDto
+internal static class MistakeExt
 {
-    public int SubjectId { get; set; }
-
-    public string ImageData { get; set; }
-
-    public DateTime Date { get; set; }
-
-    internal MistakeEntity ToEntity()
+    internal static MistakeEntity ToEntity(this AddMistakeDto dto)
     {
         return new MistakeEntity
         {
-            Subject =SubjectId,
-            Date = Date,
-            Source = ImageConvertor.ReadFromBase64(ImageData)
+            Subject = dto.SubjectId,
+            Date = dto.Date,
+            Source = ImageConvertor.ReadFromBase64(dto.ImageData)
         };
     }
-}
 
-public class MistakeDto : AddMistakeDto
-{
-    public string Id { get; set; }
-
-    public string Comments { get; set; }
-}
-
-public static class MistakeExt
-{
-    public static MistakeDto ToDto(this MistakeEntity entity)
+    internal static MistakeDto ToDto(this MistakeEntity entity)
     {
         return new MistakeDto
         {
@@ -106,13 +91,4 @@ public static class MistakeExt
             Comments = entity.Comments
         };
     }
-}
-
-public class QueryMistakeDto
-{
-    public int SubjectId { get; set; }
-
-    public DateTime Before { get; set; }
-
-    public int TackCount { get; set; } = 5;
 }
