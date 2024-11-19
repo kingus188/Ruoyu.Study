@@ -39,8 +39,8 @@ internal class HourlyTask : BackgroundTaskBase
             return;
         }
 
-        var studyDb = DbContainer.Get<MainDbEngine>();
-        studyDb.Executor.Transaction(tran =>
+        var mainDb = DbContainer.Get<MainDbEngine>();
+        mainDb.Executor.Transaction(tran =>
         {
             foreach (var item in allMistake)
             {
@@ -52,7 +52,7 @@ internal class HourlyTask : BackgroundTaskBase
                         Subject = mistake.Subject,
                         MistakeId = mistake.Id
                     };
-                    MistakeService.AddReviewMistakeEntity(studyDb, tran, review);
+                    MistakeService.AddReviewMistakeEntity(mainDb, tran, review);
                 }
             }
         });

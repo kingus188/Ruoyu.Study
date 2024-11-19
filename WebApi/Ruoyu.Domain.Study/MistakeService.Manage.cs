@@ -100,6 +100,11 @@ partial class MistakeService
         foreach (var student in students)
         {
             var stuDb = getStudentDb(student.Id);
+            if(stuDb == null)
+            {
+                continue;
+            }
+
             var mistakes = getMistake(stuDb);
             if (mistakes is { Count: > 0 })
             {

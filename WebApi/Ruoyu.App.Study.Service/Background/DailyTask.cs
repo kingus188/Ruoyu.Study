@@ -1,7 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
-using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain;
-using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Database.Entity;
 
 namespace Ruoyu.App.Study.Service.Background;
@@ -39,10 +37,10 @@ internal class DailyTask : BackgroundTaskBase
             Message = $"{TaskName} started"
         });
 
-        var allMistake = MistakeService.AllUnarchivedMistake(StudentDb.Get);
-        if (allMistake.Count < 1)
-        {
-            return;
-        }
+        //var allMistake = MistakeService.AllUnarchivedMistake(StudentDb.Get);
+        //if (allMistake.Count < 1)
+        //{
+        //    return;
+        //}
     }
 }

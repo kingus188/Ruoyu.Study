@@ -15,10 +15,13 @@ public static class QuestionTable
     public const string Date = "date";
 
     [DbColumnBinary]
-    public const string Source = "source";
+    public const string Picture = "picture";
 
     [DbColumn(Type = DbType.Int16)]
     public const string Level = "level";
+
+    [DbColumn(Type = DbType.Int16)]
+    public const string Grade = "grade";
 
     [DbColumnString(AllowEmpty = true)]
     public const string KnowledgeId = "knowledgeId";

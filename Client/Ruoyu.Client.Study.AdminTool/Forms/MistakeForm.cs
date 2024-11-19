@@ -54,7 +54,7 @@ public partial class MistakeForm : Form
             Date = DateTime.Now,
             ImageData = data,
         };
-
+        WebApiClient.Instance.QueryUnSync();
         WebApiClient.Instance.GetMistakeDetail();
         //WebApiClient.Instance.AddMistake(_studentId, mistakeDto);
         this.Close();

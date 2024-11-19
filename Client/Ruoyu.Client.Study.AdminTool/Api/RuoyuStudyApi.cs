@@ -4,7 +4,7 @@ using Ruoyu.App.Study.Dto;
 
 namespace Ruoyu.Client.Study.AdminTool.Api;
 
-internal static class PerformanceApiClient
+internal static class RuoyuStudyApi
 {
     public static List<string> GetSubjects(this WebApiClient self)
     {
@@ -73,7 +73,7 @@ internal static class PerformanceApiClient
 
     internal static void GetMistakeDetail(this WebApiClient self)
     {
-        var ret = self.GetWithToken<MistakeDto>($"System/Mistake/MistakeDetail?stuId=240813025612751&mistakeId=241111111357511");
+        var ret = self.GetWithToken<MistakeDto>($"System/Mistake/MistakeDetail?stuId=240809072802964&mistakeId=241119021749843");
     }
 }
 
