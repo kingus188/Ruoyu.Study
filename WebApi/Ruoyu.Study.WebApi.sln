@@ -69,6 +69,10 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Infrastructure.Study.
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.App.Service.Dto", "..\..\Ruoyu.Core\WebApi.Common\Ruoyu.App.Service.Dto\Ruoyu.App.Service.Dto.csproj", "{6819DE10-6B06-4C7B-921A-3CD5DF4AFEE4}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "1_Presentation", "1_Presentation", "{47984B61-6982-4BFA-ABB3-D9D6D5D78101}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TestWinform", "TestWinform\TestWinform.csproj", "{D003DC05-E2E1-49B8-9855-82D510658E21}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -167,6 +171,10 @@ Global
 		{6819DE10-6B06-4C7B-921A-3CD5DF4AFEE4}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6819DE10-6B06-4C7B-921A-3CD5DF4AFEE4}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6819DE10-6B06-4C7B-921A-3CD5DF4AFEE4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D003DC05-E2E1-49B8-9855-82D510658E21}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D003DC05-E2E1-49B8-9855-82D510658E21}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D003DC05-E2E1-49B8-9855-82D510658E21}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D003DC05-E2E1-49B8-9855-82D510658E21}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -199,6 +207,7 @@ Global
 		{91C6BF76-76DB-4294-8FC2-885A67FC40C9} = {81CFCC60-D738-4313-9ACB-B89BB16F31C6}
 		{AE4B133C-EB82-45EF-A917-390FF19A9835} = {28989948-03F8-42E8-88D8-7D1620FD48AB}
 		{6819DE10-6B06-4C7B-921A-3CD5DF4AFEE4} = {81CFCC60-D738-4313-9ACB-B89BB16F31C6}
+		{D003DC05-E2E1-49B8-9855-82D510658E21} = {47984B61-6982-4BFA-ABB3-D9D6D5D78101}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {73990CCB-8587-44E4-9748-7FB5FCD37562}

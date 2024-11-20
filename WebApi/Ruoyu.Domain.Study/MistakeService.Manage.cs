@@ -1,6 +1,7 @@
 ﻿using Qz.Infra.Database;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Input;
+using Qz.Infra.Database.Params;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.Infrastructure.Database;
 using Ruoyu.Infrastructure.Study.Database;
@@ -31,7 +32,7 @@ partial class MistakeService
             where.AddIsNull(MistakeTable.LibId);
             where.AddIsNull(MistakeTable.Comments);
             where.Add(MistakeTable.ReadyToLib, false);
-            return studentDbEngine.Select<MistakeEntity>(where, null);
+            return SelectMistake(studentDbEngine, where);
         });
     }
 
@@ -48,7 +49,7 @@ partial class MistakeService
             var where = new WhereConditions();
             where.AddIsNull(MistakeTable.LibId);
             where.Add(MistakeTable.ReadyToLib, true);
-            return studentDbEngine.Select<MistakeEntity>(where, null);
+            return SelectMistake(studentDbEngine, where);
         });
     }
 
@@ -115,7 +116,17 @@ partial class MistakeService
         return allMistake;
     }
 
-    private static void SetMistakeStatus(StudentDbEngine stuDb, SetSyncFlagDto request, ReviewMistakeEntity reviewTask)
+    private static List<MistakeEntity> SelectMistake(StudentDbEngine dbEngine, WhereConditions where)
+    {
+        var columns = new ColumnParam();
+        columns.AddSelect(MistakeTable.Id);
+        columns.AddSelect(MistakeTable.Subject);
+        columns.AddSelect(MistakeTable.ReadyToLib);
+        return dbEngine.Select<MistakeEntity>(where, null, columns);
+    }
+
+    private static void SetMistakeStatus(StudentDbEngine stuDb, 
+        SetSyncFlagDto request, ReviewMistakeEntity reviewTask)
     {
         var where = new WhereConditions();
         where.Add(MistakeTable.Id, reviewTask.MistakeId);

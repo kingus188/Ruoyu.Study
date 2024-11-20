@@ -4,11 +4,11 @@ using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Params;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
-using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
+using Ruoyu.Infrastructure.Study.Tools;
 
 namespace Ruoyu.App.Study.Service.Controller;
 
@@ -76,7 +76,7 @@ internal static class MistakeExt
         {
             Subject = dto.SubjectId,
             Date = dto.Date,
-            Source = ImageConvertor.ReadFromBase64(dto.ImageData)
+            Source = ImageReader.FromBase64(dto.ImageData)
         };
     }
 

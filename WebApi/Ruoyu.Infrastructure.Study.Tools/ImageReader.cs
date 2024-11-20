@@ -1,8 +1,10 @@
-﻿namespace Ruoyu.App.Study.Service.Convertor;
+﻿using System;
 
-internal static class ImageConvertor
+namespace Ruoyu.Infrastructure.Study.Tools;
+
+public static class ImageReader
 {
-    internal static byte[] ReadFromBase64(string strBase64)
+    public static byte[] FromBase64(string strBase64)
     {
         if (string.IsNullOrEmpty(strBase64))
         {

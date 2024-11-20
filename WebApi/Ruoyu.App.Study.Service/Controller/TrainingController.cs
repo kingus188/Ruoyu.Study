@@ -76,7 +76,7 @@ public class TrainingController : ControllerBase
         try
         {
             // 解码Base64字符串
-            var imageData = ImageConvertor.ReadFromBase64(request.ImageData);
+            var imageData = ImageReader.FromBase64(request.ImageData);
 
             // 创建目标路径
             var uploadsPath = GetUploadFolder(User.GetUserId());
