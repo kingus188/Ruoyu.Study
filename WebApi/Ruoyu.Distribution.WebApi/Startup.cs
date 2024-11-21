@@ -33,7 +33,7 @@ public class Startup
     public void ConfigureServices(IServiceCollection services)
     {
         var dataPath = Configuration.GetSection("DataPath").GetValue<string>("Value");
-        ServiceEnv.DataFolder = dataPath;
+        ServiceEnv.SetDataFolder(dataPath);
         
         var executor = new SQLiteExecutor(dataPath, "User.db");
 

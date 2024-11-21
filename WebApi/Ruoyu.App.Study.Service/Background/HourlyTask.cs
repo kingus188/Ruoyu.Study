@@ -17,12 +17,12 @@ internal class HourlyTask : BackgroundTaskBase
 
     internal override string TaskName => "Hourly Task";
 
-    protected override bool ShouldExecute(DateTime lastExecutionTime)
+    internal override bool ShouldExecute()
     {
         var now = DateTime.UtcNow;
 
-        return lastExecutionTime == DateTime.MinValue
-            || now.Subtract(lastExecutionTime) >= TimeSpan.FromMinutes(50);
+        return LastExecutionTime == DateTime.MinValue
+               || now.Subtract(LastExecutionTime) >= TimeSpan.FromMinutes(50);
     }
 
     protected override void DoWork()
@@ -33,7 +33,7 @@ internal class HourlyTask : BackgroundTaskBase
             Message = $"{TaskName} started"
         });
 
-        var allMistake = MistakeService.AllReviewTask(StudentDb.Get);
+        var allMistake = MistakeService.AllReviewTask(StudentDb.GetIfExist);
         if(allMistake.Count < 1)
         {
             return;

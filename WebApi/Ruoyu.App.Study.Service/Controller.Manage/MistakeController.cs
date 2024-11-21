@@ -47,9 +47,9 @@ public class MistakeController : ControllerBase
         {
             var where = new WhereConditions();
             where.Add(MistakeTable.Id, mistakeId);
-            var dbEngine = StudentDb.GetOrCreate(stuId);
-            var ret = dbEngine.Select<MistakeEntity>(where, null);
-            return ret.FirstOrDefault()?.ToDto();
+            var dbEngine = StudentDb.Get(stuId);
+            var ret = dbEngine?.Select<MistakeEntity>(where, null);
+            return ret?.FirstOrDefault()?.ToDto();
         });
     }
 
@@ -59,7 +59,7 @@ public class MistakeController : ControllerBase
         return await Task.Run(() =>
         {
             var mainDb = DbContainer.Get<MainDbEngine>();
-            var studentDb = StudentDb.GetOrCreate(studentId);
+            var studentDb = StudentDb.Get(studentId, true);
             MistakeService.SetReviewResult(mainDb, studentDb, request, studentId);
             return Ok();
         });

@@ -16,7 +16,7 @@ internal class DailyTask : BackgroundTaskBase
 
     internal override string TaskName => "Daily Task";
 
-    protected override bool ShouldExecute(DateTime lastExecutionTime)
+    internal override bool ShouldExecute()
     {
         var now = DateTime.UtcNow;
 
@@ -25,8 +25,8 @@ internal class DailyTask : BackgroundTaskBase
 
         // 检查距离上次执行时间是否超过2小时
         var isMoreThanTwoHoursSinceLastExecution =
-            lastExecutionTime == DateTime.MinValue
-            || now.Subtract(lastExecutionTime) >= TimeSpan.FromHours(2);
+            LastExecutionTime == DateTime.MinValue
+            || now.Subtract(LastExecutionTime) >= TimeSpan.FromHours(2);
 
         return isExecutionHour && isMoreThanTwoHoursSinceLastExecution;
     }
@@ -39,7 +39,7 @@ internal class DailyTask : BackgroundTaskBase
             Message = $"{TaskName} started"
         });
 
-        var allMistake = MistakeService.AllUnarchivedMistake(StudentDb.Get);
+        var allMistake = MistakeService.AllUnarchivedMistake(StudentDb.GetIfExist);
         if (allMistake.Count < 1)
         {
             return;

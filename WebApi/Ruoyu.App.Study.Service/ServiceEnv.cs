@@ -1,6 +1,43 @@
-﻿namespace Ruoyu.App.Study.Service;
+﻿using Qz.Infra.Database.SQLite;
+using Ruoyu.App.Study.Service.Database;
+
+namespace Ruoyu.App.Study.Service;
 
 public static class ServiceEnv
 {
-    public static string DataFolder;
+    public static string DataFolder { get; private set; }
+
+    public static void SetDataFolder(string dataFolder)
+    {
+        DataFolder = dataFolder;
+
+        InitStudentDb();
+        InitQuestionLibDb();
+    }
+
+    private static void InitStudentDb()
+    {
+        StudentDb.CreateExecutorFunc = (stuId, forceCreate) =>
+        {
+            var folder = Path.Combine(ServiceEnv.DataFolder, "studentDb");
+            var dbName = $"{stuId}.db";
+            var path = Path.Combine(folder, dbName);
+            if (forceCreate || File.Exists(path))
+            {
+                return new SQLiteExecutor(folder, dbName);
+            }
+
+            return null;
+        };
+    }
+
+    private static void InitQuestionLibDb()
+    {
+        QuestionLibraryDb.CreateExecutorFunc = (subjectId, grade) =>
+        {
+            var folder = Path.Combine(DataFolder, "libraryDb");
+            var dbName = $"q-{subjectId}-{grade}.db";
+            return new SQLiteExecutor(folder, dbName);
+        };
+    }
 }

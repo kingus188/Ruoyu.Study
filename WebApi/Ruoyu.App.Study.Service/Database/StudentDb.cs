@@ -1,40 +1,40 @@
 ﻿using Microsoft.Extensions.Caching.Memory;
-using Qz.Infra.Database.SQLite;
+using Qz.Infra.Database;
 using Ruoyu.Infrastructure.Study.Database;
 
 namespace Ruoyu.App.Study.Service.Database;
 
 internal static class StudentDb
 {
-    private static readonly string StuDbFolder = Path.Combine(ServiceEnv.DataFolder, "StudentDb");
+    internal static Func<string, bool, DbExecutor> CreateExecutorFunc;
+
     private static readonly MemoryCache StuDbCache = new MemoryCache(new MemoryCacheOptions());
     private static readonly MemoryCacheEntryOptions StuDbCacheOption = new()
     {
         SlidingExpiration = TimeSpan.FromMinutes(30)
     };
 
-    internal static StudentDbEngine GetOrCreate(string studentId)
+    internal static StudentDbEngine GetIfExist(string studentId)
     {
-        var engine = StuDbCache.Get(studentId);
-        if (engine is null or not StudentDbEngine)
-        {
-            var executor = new SQLiteExecutor(StuDbFolder, $"{studentId}.db");
-            engine = new StudentDbEngine(executor);
-            StuDbCache.Set(studentId, engine, StuDbCacheOption);
-        }
-
-        return engine as StudentDbEngine;
+        return Get(studentId);
     }
 
-    internal static StudentDbEngine Get(string studentId)
+    internal static StudentDbEngine Get(string studentId, bool forceCreate = false)
     {
-        var path = Path.Combine(StuDbFolder, $"{studentId}.db");
-        if (!File.Exists(path))
+        var dbEngine = StuDbCache.Get(studentId);
+        if(dbEngine is StudentDbEngine stuDbEngine)
+        {
+            return stuDbEngine;
+        }
+
+        var executor = CreateExecutorFunc(studentId, forceCreate);
+        if(executor == null)
         {
             return null;
         }
 
-        var stuDb = StudentDb.GetOrCreate(studentId);
-        return stuDb;
+        stuDbEngine = new StudentDbEngine(executor);
+        StuDbCache.Set(studentId, stuDbEngine, StuDbCacheOption);
+        return stuDbEngine;
     }
 }

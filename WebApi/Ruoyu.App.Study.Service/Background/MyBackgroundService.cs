@@ -28,7 +28,10 @@ public class MyBackgroundService : BackgroundService
             {
                 foreach(var task in _tasks)
                 {
-                    await task.TryRunAsync(stoppingToken);
+                    if(task.ShouldExecute())
+                    {
+                        await task.TryRunAsync(stoppingToken);
+                    }
                 }
             }
             catch (OperationCanceledException)

@@ -30,7 +30,7 @@ public class PerformanceController : ControllerBase
         {
             var entity = request.ToEntity();
             entity.Id = PerformanceService.GenerateId();
-            StudentDb.GetOrCreate(request.StudentId)
+            StudentDb.Get(request.StudentId, true)
                 .Insert(entity);
         });
     }
@@ -41,7 +41,7 @@ public class PerformanceController : ControllerBase
     {
         return this.StringResponse(() =>
         {
-            StudentDb.GetOrCreate(request.StudentId)
+            StudentDb.Get(request.StudentId, true)
                 .DeletePerformance(request.PerformanceId);
         });
     }
@@ -52,7 +52,7 @@ public class PerformanceController : ControllerBase
     {
         return this.StringResponse(() =>
         {
-            StudentDb.GetOrCreate(request.StudentId)
+            StudentDb.Get(request.StudentId, true)
                 .Update(request.ToEntity());
         });
     }
@@ -61,7 +61,7 @@ public class PerformanceController : ControllerBase
     [Route("Query")]
     public List<PerformanceDto> Query([FromBody] QueryPerformanceDto request)
     {
-        var engine = StudentDb.GetOrCreate(request.StudentId);
+        var engine = StudentDb.Get(request.StudentId, true);
         return engine.GetPerformances(request.Begin, request.End, (EnumSubject)request.Subject)
             .Select(p => p.ToDto()).ToList();
     }
