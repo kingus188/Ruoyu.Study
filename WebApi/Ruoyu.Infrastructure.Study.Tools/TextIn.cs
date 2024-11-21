@@ -1,5 +1,7 @@
-﻿using System.Net.Http;
+﻿using System.Collections.Generic;
+using System.Net.Http;
 using System.Net.Http.Json;
+using System.Text.Json.Serialization;
 
 namespace Ruoyu.Infrastructure.Study.Tools;
 
@@ -11,14 +13,14 @@ public static class TextIn
     private const string UrlErase = "https://api.textin.com/ai/service/v1/handwritten_erase";
     private const string UrlEnhance = "https://api.textin.com/ai/service/v1/crop_enhance_image";
 
-    public static TextInResult<HandWrittenErase> HandWrittenErase(byte[] imageBytes)
+    public static TextInResult<HeHeErase> HandWrittenErase(byte[] imageBytes)
     {
-        return PostGetData<TextInResult<HandWrittenErase>>(imageBytes, UrlErase);
+        return PostGetData<TextInResult<HeHeErase>>(imageBytes, UrlErase);
     }
 
-    public static TextInResult<HandWrittenErase> Enhance(byte[] imageBytes)
+    public static TextInResult<HeHeEnhance> Enhance(byte[] imageBytes)
     {
-        return PostGetData<TextInResult<HandWrittenErase>>(imageBytes, UrlEnhance);
+        return PostGetData<TextInResult<HeHeEnhance>>(imageBytes, UrlEnhance);
     }
 
     private static T PostGetData<T>(byte[] imageBytes, string url)
@@ -31,38 +33,56 @@ public static class TextIn
         response.EnsureSuccessStatusCode();
         var ret = response.Content.ReadFromJsonAsync<T>().Result;
         return ret;
-
-        //using var client = new WebClient();
-        //try
-        //{
-        //    client.Headers.Add("x-ti-app-id", appId);
-        //    client.Headers.Add("x-ti-secret-code", secretCode);
-        //    var response = client.UploadData(url, img);
-        //    string result = System.Text.Encoding.UTF8.GetString(response);
-        //    Console.WriteLine(result);
-        //}
-        //catch (WebException e)
-        //{
-        //    Console.WriteLine(e.Status);
-        //}
-        //Console.ReadLine();
     }
 }
 
 public class TextInResult<T>
 {
+    [JsonPropertyName("code")]
     public int Code { get; set; }
 
+    [JsonPropertyName("message")]
     public string Message { get; set; }
 
+    [JsonPropertyName("version")]
     public string Version { get; set; }
 
-    //public string Duration { get; set; }
+    [JsonPropertyName("duration")]
+    public double Duration { get; set; }
 
+    [JsonPropertyName("result")]
     public T Result { get; set; }
 }
 
-public class HandWrittenErase
+public class HeHeErase
 {
+    [JsonPropertyName("image")]
     public string Image { get; set; }
+}
+
+public class HeHeEnhance
+{
+    [JsonPropertyName("origin_width")]
+    public int OriginWidth { get; set; }
+
+    [JsonPropertyName("origin_height")]
+    public int OriginHeight { get; set; }
+
+    [JsonPropertyName("image_list")]
+    public List<HeHeEnhanceImage> Images { get; set; }
+}
+
+public class HeHeEnhanceImage : HeHeErase
+{
+    [JsonPropertyName("cropped_width")]
+    public int CroppedWidth { get; set; }
+
+    [JsonPropertyName("cropped_height")]
+    public int CroppedHeight { get; set; }
+
+    [JsonPropertyName("position")]
+    public List<int> Position { get; set; }
+
+    [JsonPropertyName("angle")]
+    public int Angle { get; set; }
 }

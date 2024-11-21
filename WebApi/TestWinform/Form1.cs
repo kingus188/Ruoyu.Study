@@ -1,5 +1,4 @@
 using Ruoyu.Infrastructure.Study.Tools;
-using System.Globalization;
 
 namespace TestWinform
 {
@@ -16,10 +15,12 @@ namespace TestWinform
             if (dialog.ShowDialog() == DialogResult.OK)
             {
                 var filePath = dialog.FileName;
-                var bytes = File.ReadAllBytes(filePath);
+                var data = File.ReadAllBytes(filePath);
 
-                var response = TextIn.HandWrittenErase(bytes);
-                var data = ImageReader.FromBase64(response.Result.Image);
+                var res1 = TextIn.HandWrittenErase(data);
+                data = ImageReader.FromBase64(res1.Result.Image);
+                var res2 = TextIn.Enhance(data);
+                data = ImageReader.FromBase64(res2.Result.Images[0].Image);
                 SetImage(data);
             }
         }
