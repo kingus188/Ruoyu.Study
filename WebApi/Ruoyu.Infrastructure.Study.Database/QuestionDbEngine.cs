@@ -16,7 +16,7 @@ public class QuestionDbEngine : DbEngine
     {
         return new List<TableDefine>
         {
-            new(typeof(KnowledgeTable)),
+            new(typeof(QuestionKnowledgeTable)),
             new(typeof(QuestionTable)),
         };
     }

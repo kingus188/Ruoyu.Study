@@ -54,8 +54,10 @@ internal class DailyTask : BackgroundTaskBase
                 if (entity?.Source == null || entity.Source.Length < 1)
                 { continue; }
 
-                var response = TextIn.HandWrittenErase(entity.Source);
-                //picData = TextIn.Enhance(picData);
+                var res1 = TextIn.HandWrittenErase(entity.Source);
+                var picByteData = ImageReader.FromBase64(res1.Result.Image);
+                var res2 = TextIn.Enhance(picByteData);
+                picByteData = ImageReader.FromBase64(res2.Result.Images[0].Image);
             }
         }
     }
