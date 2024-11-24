@@ -24,16 +24,15 @@ public class MistakeController : ControllerBase
     public async Task<IActionResult> Commit([FromBody] AddMistakeDto request, [FromQuery] string studentId) 
     {
         // 需要考虑当前用户是否关联这个学生
-        var userId = User.GetUserId();
-        var student = await Task.Run(() => UserInfoService.GetStudent(userId, studentId));
-        if (student == null)
+        var checkRet = await UserInfoService.ContainsStudentAsync(User.GetUserId(), studentId);
+        if (!checkRet.Item1)
         {
             return Forbid();
         }
 
         var success = await Task.Run(() =>
         {
-            var mistakeEntity = request.ToEntity(student);
+            var mistakeEntity = request.ToEntity(checkRet.Item2);
             var dbEngine = StudentDb.Get(studentId, true);
             MistakeService.Add(dbEngine, mistakeEntity);
             return true;
@@ -43,9 +42,19 @@ public class MistakeController : ControllerBase
     }
 
     [HttpPost("Query")]
-    public List<MistakeDto> Query([FromBody] QueryMistakeDto request, [FromQuery] string studentId)
+    [ProducesResponseType(typeof(List<MistakeDto>), 200)]
+    public async Task<IActionResult> Query([FromBody] QueryMistakeDto request, [FromQuery] string studentId)
     {
-        return QueryMistake(request, studentId);
+        var checkRet = await UserInfoService.ContainsStudentAsync(User.GetUserId(), studentId);
+        if (!checkRet.Item1)
+        {
+            return Forbid();
+        }
+        return await Task.Run(() =>
+        {
+            var mistakes = QueryMistake(request, studentId);
+            return Ok(mistakes);
+        });
     }
 
     [HttpPost("Delete")]
