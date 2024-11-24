@@ -6,6 +6,8 @@ public class AddMistakeDto
 {
     public int SubjectId { get; set; }
 
+    public int Grade { get; set; }
+
     public string ImageData { get; set; }
 
     public DateTime Date { get; set; }

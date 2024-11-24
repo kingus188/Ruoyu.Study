@@ -1,11 +1,14 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Qz.Infra.Auth.TokenBearer.ClaimExt;
 using Qz.Infra.Auth.WebApi.Dto;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Params;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Database;
+using Ruoyu.Domain;
 using Ruoyu.Domain.Study;
+using Ruoyu.Infrastructure.Database.Entity;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using Ruoyu.Infrastructure.Study.Tools;
@@ -18,13 +21,25 @@ namespace Ruoyu.App.Study.Service.Controller;
 public class MistakeController : ControllerBase
 {
     [HttpPost("Commit")]
-    public IActionResult Commit([FromBody] AddMistakeDto request, [FromQuery] string studentId) 
+    public async Task<IActionResult> Commit([FromBody] AddMistakeDto request, [FromQuery] string studentId) 
     {
-        // TODO: 需要考虑当前用户是否关联这个学生
-        var mistakeEntity = request.ToEntity();
-        var dbEngine = StudentDb.Get(studentId, true);
-        MistakeService.Add(dbEngine, mistakeEntity);
-        return Ok();
+        // 需要考虑当前用户是否关联这个学生
+        var userId = User.GetUserId();
+        var student = await Task.Run(() => UserInfoService.GetStudent(userId, studentId));
+        if (student == null)
+        {
+            return Forbid();
+        }
+
+        var success = await Task.Run(() =>
+        {
+            var mistakeEntity = request.ToEntity(student);
+            var dbEngine = StudentDb.Get(studentId, true);
+            MistakeService.Add(dbEngine, mistakeEntity);
+            return true;
+        });
+
+        return success ? Ok() : StatusCode(500);
     }
 
     [HttpPost("Query")]
@@ -70,14 +85,22 @@ public class MistakeController : ControllerBase
 
 internal static class MistakeExt
 {
-    internal static MistakeEntity ToEntity(this AddMistakeDto dto)
+    internal static MistakeEntity ToEntity(this AddMistakeDto dto, StudentEntity student)
     {
-        return new MistakeEntity
+        var mistake = new MistakeEntity
         {
             Subject = dto.SubjectId,
+            Grade = dto.Grade,
             Date = dto.Date,
             Source = ImageReader.FromBase64(dto.ImageData)
         };
+
+        if(mistake.Grade <= 0)
+        {
+            mistake.Grade = student.Grade;
+        }
+
+        return mistake;
     }
 
     internal static MistakeDto ToDto(this MistakeEntity entity)

@@ -18,6 +18,9 @@ public static partial class MistakeService
     {
         dbEngine.Executor.Transaction(tran =>
         {
+            // 首先获取学生信息
+            var stu = 
+
             entity.Id = dbEngine.GenerateUtcTimeId(MistakeTable.TableName, MistakeTable.Id, null, tran);
             dbEngine.Insert(entity, null, tran);
         });
