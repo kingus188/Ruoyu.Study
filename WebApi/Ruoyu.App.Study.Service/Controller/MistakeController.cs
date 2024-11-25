@@ -58,8 +58,14 @@ public class MistakeController : ControllerBase
     }
 
     [HttpPost("Delete")]
-    public IActionResult Delete([FromBody] StringPayload request, [FromQuery] string studentId)
+    [ProducesResponseType(typeof(bool), 200)]
+    public async Task<IActionResult> Delete([FromBody] StringPayload request, [FromQuery] string studentId)
     {
+        var checkRet = await UserInfoService.ContainsStudentAsync(User.GetUserId(), studentId);
+        if (!checkRet.Item1)
+        {
+            return Forbid();
+        }
         var dbEngine = StudentDb.Get(studentId, true);
         var ret = MistakeService.Delete(dbEngine, request.Value);
         return Ok(ret);

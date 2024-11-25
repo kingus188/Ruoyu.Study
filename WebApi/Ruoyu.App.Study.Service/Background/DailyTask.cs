@@ -21,7 +21,7 @@ internal class DailyTask : BackgroundTaskBase
         var now = DateTime.UtcNow;
 
         // 判断当前时间是否达到执行的运行时间
-        var isExecutionHour = now.AddHours(8).Hour == 16;
+        var isExecutionHour = now.AddHours(8).Hour == 15;
 
         // 检查距离上次执行时间是否超过2小时
         var isMoreThanTwoHoursSinceLastExecution =
@@ -47,17 +47,33 @@ internal class DailyTask : BackgroundTaskBase
 
         foreach (var item in allMistake)
         {
-            var stuDb = StudentDb.Get(item.Key);
+            var studentDb = StudentDb.Get(item.Key);
             foreach(var data in item.Value)
             {
-                var entity = stuDb.Select<MistakeEntity>(data.Id).FirstOrDefault();
-                if (entity?.Source == null || entity.Source.Length < 1)
+                var mistake = studentDb.Select<MistakeEntity>(data.Id).FirstOrDefault();
+                if (mistake == null)
                 { continue; }
 
-                var res1 = TextIn.HandWrittenErase(entity.Source);
-                var picByteData = ImageReader.FromBase64(res1.Result.Image);
-                var res2 = TextIn.Enhance(picByteData);
-                picByteData = ImageReader.FromBase64(res2.Result.Images[0].Image);
+                if (mistake.Source == null 
+                    || mistake.Source.Length < 1 
+                    || mistake.Grade <= 0 
+                    || mistake.Subject <= 0)
+                {
+                    mistake.Comments = "请检查图片/年级/科目";
+                    studentDb.Update(mistake);
+                    continue; 
+                }
+
+                var res1 = TextIn.HandWrittenErase(mistake.Source);
+                var picByteData1 = ImageReader.FromBase64(res1.Result.Image);
+                var res2 = TextIn.Enhance(picByteData1);
+                var picByteData2 = ImageReader.FromBase64(res2.Result.Images[0].Image);
+
+                var questionDb = QuestionLibraryDb.GetQuestionDb(mistake.Subject, mistake.Grade);
+                var question = QuestionService.Add(questionDb, picByteData2);
+
+                mistake.LibraryId = question.Id;
+                studentDb.Update(mistake);
             }
         }
     }

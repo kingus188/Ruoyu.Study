@@ -10,7 +10,7 @@ public static partial class MistakeService
 {
     public static bool Archived(this MistakeEntity self)
     {
-        return !string.IsNullOrEmpty(self.LibraryId);
+        return !string.IsNullOrEmpty(self.LibraryId) || self.ReadyToLib;
     }
 
     public static void Add(StudentDbEngine dbEngine, 

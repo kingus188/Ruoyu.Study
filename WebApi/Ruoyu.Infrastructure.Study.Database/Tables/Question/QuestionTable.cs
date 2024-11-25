@@ -15,7 +15,7 @@ public static class QuestionTable
     public const string CreatedAt = "createdAt";
 
     [DbColumn(Type = DbType.DateTime)]
-    public const string UpdatedAt = "createdAt";
+    public const string UpdatedAt = "updateAt";
 
     [DbColumn(Type = DbType.Int16)]
     public const string Level = "level";
