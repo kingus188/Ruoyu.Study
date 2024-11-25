@@ -5,10 +5,12 @@ namespace Ruoyu.Infrastructure.Study.Database.Tables.Question;
 
 public static class QuestionTable
 {
+    internal const int IdLength = 50;
+
     [DbTableName]
     public const string TableName = "QuestionTable";
 
-    [DbPrimaryKeyString]
+    [DbPrimaryKeyString(Length = IdLength)]
     public const string Id = "id";
 
     [DbColumn(Type = DbType.DateTime)]

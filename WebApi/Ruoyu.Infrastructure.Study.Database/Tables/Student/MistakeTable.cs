@@ -1,14 +1,17 @@
 ﻿using Qz.Infra.Database.Table;
+using Ruoyu.Infrastructure.Study.Database.Tables.Question;
 using System.Data;
 
 namespace Ruoyu.Infrastructure.Study.Database.Tables.Student;
 
 public static class MistakeTable
 {
+    internal const int IdLength = 50;
+
     [DbTableName]
     public const string TableName = "MistakeTable";
 
-    [DbPrimaryKeyString]
+    [DbPrimaryKeyString(Length = IdLength)]
     public const string Id = "id";
 
     [DbColumn(Type = DbType.Int16)]
@@ -23,7 +26,7 @@ public static class MistakeTable
     [DbColumnBinary]
     public const string Source = "source";
 
-    [DbColumnString(AllowEmpty = true, Length = 50)]
+    [DbColumnString(AllowEmpty = true, Length = QuestionTable.IdLength)]
     public const string LibId = "libId";
 
     [DbColumn(Type = DbType.Boolean)]
