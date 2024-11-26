@@ -1,8 +1,10 @@
 ﻿using Qz.Infra.Database.Condition;
+using Qz.Infra.Database.Input;
 using Qz.Infra.Database.Params;
 using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
@@ -29,31 +31,56 @@ public static partial class MistakeService
     public static bool Delete(StudentDbEngine dbEngine, 
         string mistakeId)
     {
-        return dbEngine.Executor.Transaction(tran =>
+        return dbEngine.Executor.Execute(con =>
         {
             var where = WhereConditions.Create<MistakeEntity>(mistakeId, out var tableName);
-            var entity = dbEngine.Select<MistakeEntity>(where, null, null, tran).FirstOrDefault();
+            var entity = dbEngine.Select<MistakeEntity>(where, null, con).FirstOrDefault();
             if(entity == null)
             {
                 return true;
             }
-
             if(entity.Archived())
             {
                 // 已归档数据不允许删除
                 return false;
             }
 
-            dbEngine.Delete(tableName, where, null, tran);
+            dbEngine.Delete(tableName, where, con);
             return true;
         });
     }
 
     public static bool Update(StudentDbEngine dbEngine, 
-        MistakeEntity entity)
+        MistakeEntity updateEntity)
     {
-        // 只更新图片，学科，时间，已归档数据不允许更新
-        return true;
+        return dbEngine.Executor.Execute(con =>
+        {
+            var where = WhereConditions.Create<MistakeEntity>(updateEntity.Id, out var tableName);
+            var existMistake = dbEngine.Select<MistakeEntity>(where, null, con).FirstOrDefault();
+            if (existMistake == null)
+            {
+                return true;
+            }
+            if (existMistake.Archived())
+            {
+                // 已归档数据不允许更新
+                return false;
+            }
+
+            var input = new InputValues();
+            if(updateEntity.Subject > 0) input.Add(MistakeTable.Subject, updateEntity.Subject);
+            if(updateEntity.Grade > 0) input.Add(MistakeTable.Grade, updateEntity.Grade);
+            if(updateEntity.Date > DateTime.MinValue) input.Add(MistakeTable.Date, updateEntity.Date);
+            if(updateEntity.Source is { Length: > 0 }) input.Add(MistakeTable.Source, updateEntity.Source);
+
+            if(input.Items.Count > 0)
+            {
+                input.AddNull(MistakeTable.Comments); // 更新字段后重置备注
+                dbEngine.Update(tableName, input, where, con);
+                return true;
+            }
+            return false;
+        });
     }
 
     public static string GenerateRedoTask(StudentDbEngine dbEngine, 

@@ -12,6 +12,7 @@ using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Database.Entity;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
+using System.Net;
 
 namespace Ruoyu.App.Study.Service.Controller;
 
@@ -45,27 +46,27 @@ public class MistakeController : ControllerBase
 
     [HttpPost("Delete")]
     [ProducesResponseType(typeof(bool), 200)]
-    [ProducesResponseType(typeof(string), 404)]
+    [ProducesResponseType(typeof(string), 409)]
     public async Task<IActionResult> Delete([FromBody] StringPayload request, [FromQuery] string studentId)
     {
         return await DoIfMyStudent(studentId, _ =>
         {
             var dbEngine = StudentDb.Get(studentId, true);
             var success = MistakeService.Delete(dbEngine, request.Value);
-            return success ? Ok(true) : NotFound("已归档错题不允许删除");
+            return success ? Ok(true) : StatusCode((int)HttpStatusCode.Conflict, "已归档错题不允许删除");
         });
     }
 
     [HttpPost("Update")]
     [ProducesResponseType(typeof(bool), 200)]
-    [ProducesResponseType(typeof(string), 404)]
+    [ProducesResponseType(typeof(string), 409)]
     public async Task<IActionResult> Update([FromBody] MistakeDto request, [FromQuery] string studentId)
     {
         return await DoIfMyStudent(studentId, _ =>
         {
             var dbEngine = StudentDb.Get(studentId, true);
             var success = MistakeService.Update(dbEngine, request.ToEntityForUpdate());
-            return success ? Ok(true) : NotFound("已归档错题不允许修改");
+            return success ? Ok(true) : StatusCode((int)HttpStatusCode.Conflict, "已归档错题不允许修改");
         });
     }
 
