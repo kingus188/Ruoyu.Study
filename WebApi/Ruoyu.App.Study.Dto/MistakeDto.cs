@@ -37,3 +37,12 @@ public class SetSyncFlagDto
 
     public string Comments { get; set; }
 }
+
+public class RedoMistakeDto
+{
+    public int SubjectId { get; set; }
+
+    public int Grade { get; set; }
+
+    public int TackCount { get; set; } = 10;
+}

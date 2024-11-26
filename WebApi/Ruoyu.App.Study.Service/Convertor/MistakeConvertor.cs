@@ -1,0 +1,58 @@
+﻿using Ruoyu.App.Study.Dto;
+using Ruoyu.Infrastructure.Database.Entity;
+using Ruoyu.Infrastructure.Study.Database.Entity.Student;
+using Ruoyu.Infrastructure.Study.Tools;
+
+namespace Ruoyu.App.Study.Service.Convertor;
+
+internal static class MistakeConvertor
+{
+    internal static MistakeEntity ToEntityForAdd(this AddMistakeDto dto, StudentEntity student)
+    {
+        var mistake = new MistakeEntity
+        {
+            Subject = dto.SubjectId,
+            Grade = dto.Grade,
+            Date = dto.Date,
+            Source = ImageReader.FromBase64(dto.ImageData)
+        };
+
+        if (mistake.Grade <= 0)
+        {
+            mistake.Grade = student.Grade;
+        }
+
+        return mistake;
+    }
+
+    internal static MistakeEntity ToEntityForUpdate(this MistakeDto dto)
+    {
+        if (string.IsNullOrEmpty(dto.Id))
+        {
+            throw new ArgumentNullException(nameof(dto));
+        }
+
+        var entity = new MistakeEntity
+        {
+            Id = dto.Id,
+        };
+        if (dto.SubjectId > 0) entity.Subject = dto.SubjectId;
+        if (dto.Grade > 0) entity.Grade = dto.Grade;
+        if (!string.IsNullOrEmpty(dto.ImageData)) entity.Source = ImageReader.FromBase64(dto.ImageData);
+        if (dto.Date > DateTime.MinValue) entity.Date = dto.Date;
+
+        return entity;
+    }
+
+    internal static MistakeDto ToDto(this MistakeEntity entity)
+    {
+        return new MistakeDto
+        {
+            Id = entity.Id,
+            SubjectId = entity.Subject,
+            Date = entity.Date,
+            ImageData = Convert.ToBase64String(entity.Source),
+            Comments = entity.Comments
+        };
+    }
+}

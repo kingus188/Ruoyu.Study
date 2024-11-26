@@ -5,6 +5,7 @@ using Qz.Infra.Database;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Dto;
 using Ruoyu.App.Study.Dto;
+using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database;

@@ -9,6 +9,9 @@ public class RedoTaskEntity
     [MapColumn(Name = RedoTaskTable.Id, PrimaryKey = true)]
     public string Id { get; set; }
 
+    [MapColumn(Name = RedoTaskTable.TaskId)]
+    public string TaskId { get; set; }
+
     [MapColumn(Name = RedoTaskTable.MistakeId)]
     public string MistakeId { get; set; }
 

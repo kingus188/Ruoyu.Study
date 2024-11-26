@@ -14,6 +14,9 @@ public static class RedoTaskTable
     public const string Id = "id";
 
     [DbColumnString]
+    public const string TaskId = "taskId";
+
+    [DbColumnString]
     public const string MistakeId = "mistakeId";
 
     [DbColumn(Type = DbType.DateTime)]
