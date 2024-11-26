@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Org.BouncyCastle.Asn1.Ocsp;
 using Qz.Infra.Auth.TokenBearer.ClaimExt;
 using Qz.Infra.Auth.WebApi.Dto;
 using Qz.Infra.Database.Condition;
@@ -70,7 +71,7 @@ public class MistakeController : ControllerBase
         });
     }
 
-    [HttpPost("Redo")]
+    [HttpPost("Redo/auto")]
     [ProducesResponseType(typeof(string), 200)]
     public async Task<IActionResult> Redo([FromBody] RedoMistakeDto request, [FromQuery] string studentId)
     {
@@ -78,6 +79,18 @@ public class MistakeController : ControllerBase
         {
             var dbEngine = StudentDb.Get(studentId, true);
             var redoTaskId = MistakeService.GenerateRedoTask(dbEngine, request.SubjectId, request.Grade, request.TackCount);
+            return Ok(redoTaskId);
+        });
+    }
+
+    [HttpPost("Redo/manual")]
+    [ProducesResponseType(typeof(string), 200)]
+    public async Task<IActionResult> Redo([FromBody] List<string> mistakes, [FromQuery] string studentId)
+    {
+        return await DoIfMyStudent(studentId, _ =>
+        {
+            var dbEngine = StudentDb.Get(studentId, true);
+            var redoTaskId = MistakeService.GenerateRedoTask(dbEngine, mistakes);
             return Ok(redoTaskId);
         });
     }

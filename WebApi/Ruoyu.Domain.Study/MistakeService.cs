@@ -7,6 +7,7 @@ using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Drawing;
 using System.Linq;
 
 namespace Ruoyu.Domain.Study;
@@ -106,6 +107,17 @@ public static partial class MistakeService
                 // 暂时没有任何可重做错题
                 return string.Empty;
             }
+
+            return AddRedoTask(mistakes, dbEngine, tran);
+        });
+    }
+
+    public static string GenerateRedoTask(StudentDbEngine dbEngine, 
+        List<string> mistakes)
+    {
+        return dbEngine.Executor.Transaction(tran =>
+        {
+            // 检查这些mistake是不是都属于这个stu
 
             return AddRedoTask(mistakes, dbEngine, tran);
         });
