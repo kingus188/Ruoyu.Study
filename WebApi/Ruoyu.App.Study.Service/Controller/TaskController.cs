@@ -6,7 +6,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 [ApiController]
 [Route("[controller]")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
-public class StudyTaskController : ControllerBase
+public class TaskController : AllUserControllerBase
 {
     [HttpGet("taskList")]
     public IActionResult GetTaskList(string studentId)

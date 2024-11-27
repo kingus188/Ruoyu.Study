@@ -1,6 +1,4 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using Org.BouncyCastle.Asn1.Ocsp;
-using Qz.Infra.Auth.TokenBearer.ClaimExt;
 using Qz.Infra.Auth.WebApi.Dto;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Params;
@@ -8,9 +6,7 @@ using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.App.Study.Service.Database;
-using Ruoyu.Domain;
 using Ruoyu.Domain.Study;
-using Ruoyu.Infrastructure.Database.Entity;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using System.Net;
@@ -20,7 +16,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 [ApiController]
 [Route("[controller]")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
-public class MistakeController : ControllerBase
+public class MistakeController : AllUserControllerBase
 {
     [HttpPost("Commit")]
     public async Task<IActionResult> Commit([FromBody] AddMistakeDto request, [FromQuery] string studentId) 
@@ -93,24 +89,6 @@ public class MistakeController : ControllerBase
             var redoTaskId = MistakeService.GenerateRedoTask(dbEngine, mistakes);
             return Ok(redoTaskId);
         });
-    }
-
-    private async Task<IActionResult> DoIfMyStudent(string studentId, Func<StudentEntity, IActionResult> func)
-    {
-        var checkRet = await UserInfoService.ContainsStudentAsync(User.GetUserId(), studentId);
-        if (!checkRet.Item1)
-        {
-            return Forbid();
-        }
-
-        try
-        {
-            return func(checkRet.Item2);
-        }
-        catch
-        {
-            return StatusCode(500);
-        }
     }
 
     private static List<MistakeDto> QueryMistake(QueryMistakeDto request, string studentId, 

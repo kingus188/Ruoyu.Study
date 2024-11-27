@@ -1,10 +1,11 @@
 ﻿using Qz.Infra.Database.Entity;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
+using System;
 
 namespace Ruoyu.Infrastructure.Study.Database.Entity.Student;
 
 [MapTable(Name = RedoTaskTable.TableName)]
-public class RedoTaskEntity
+public class TaskEntity
 {
     [MapColumn(Name = RedoTaskTable.Id, PrimaryKey = true)]
     public string Id { get; set; }
@@ -12,11 +13,11 @@ public class RedoTaskEntity
     [MapColumn(Name = RedoTaskTable.TaskId)]
     public string TaskId { get; set; }
 
-    [MapColumn(Name = RedoTaskTable.MistakeId)]
-    public string MistakeId { get; set; }
+    [MapColumn(Name = RedoTaskTable.LibraryId)]
+    public string LibraryId { get; set; }
 
     [MapColumn(Name = RedoTaskTable.AssignedDate)]
-    public string AssignedDate { get; set; }
+    public DateTime AssignedDate { get; set; }
     
 #nullable enable
     [MapColumn(Name = RedoTaskTable.ResultImg)]
@@ -26,7 +27,7 @@ public class RedoTaskEntity
     public string? ResultTxt { get; set; }
 
     [MapColumn(Name = RedoTaskTable.SubmissionDate)]
-    public string? SubmissionDate { get; set; }
+    public DateTime? SubmissionDate { get; set; }
 
     [MapColumn(Name = RedoTaskTable.IsCorrect)]
     public string? IsCorrect { get; set; }
@@ -35,5 +36,5 @@ public class RedoTaskEntity
     public string? Feedback { get; set; }
 
     [MapColumn(Name = RedoTaskTable.GradingDate)]
-    public string? GradingDate { get; set; }
+    public DateTime? GradingDate { get; set; }
 }
