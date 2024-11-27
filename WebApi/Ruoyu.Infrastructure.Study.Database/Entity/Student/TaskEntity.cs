@@ -4,37 +4,37 @@ using System;
 
 namespace Ruoyu.Infrastructure.Study.Database.Entity.Student;
 
-[MapTable(Name = RedoTaskTable.TableName)]
+[MapTable(Name = TaskTable.TableName)]
 public class TaskEntity
 {
-    [MapColumn(Name = RedoTaskTable.Id, PrimaryKey = true)]
+    [MapColumn(Name = TaskTable.Id, PrimaryKey = true)]
     public string Id { get; set; }
 
-    [MapColumn(Name = RedoTaskTable.TaskId)]
+    [MapColumn(Name = TaskTable.TaskId)]
     public string TaskId { get; set; }
 
-    [MapColumn(Name = RedoTaskTable.LibraryId)]
+    [MapColumn(Name = TaskTable.LibraryId)]
     public string LibraryId { get; set; }
 
-    [MapColumn(Name = RedoTaskTable.AssignedDate)]
+    [MapColumn(Name = TaskTable.AssignedDate)]
     public DateTime AssignedDate { get; set; }
     
 #nullable enable
-    [MapColumn(Name = RedoTaskTable.ResultImg)]
+    [MapColumn(Name = TaskTable.ResultImg)]
     public string? ResultImg { get; set; }
 
-    [MapColumn(Name = RedoTaskTable.ResultTxt)]
+    [MapColumn(Name = TaskTable.ResultTxt)]
     public string? ResultTxt { get; set; }
 
-    [MapColumn(Name = RedoTaskTable.SubmissionDate)]
+    [MapColumn(Name = TaskTable.SubmissionDate)]
     public DateTime? SubmissionDate { get; set; }
 
-    [MapColumn(Name = RedoTaskTable.IsCorrect)]
+    [MapColumn(Name = TaskTable.IsCorrect)]
     public string? IsCorrect { get; set; }
 
-    [MapColumn(Name = RedoTaskTable.Feedback)]
+    [MapColumn(Name = TaskTable.Feedback)]
     public string? Feedback { get; set; }
 
-    [MapColumn(Name = RedoTaskTable.GradingDate)]
+    [MapColumn(Name = TaskTable.GradingDate)]
     public DateTime? GradingDate { get; set; }
 }

@@ -17,7 +17,7 @@ public class StudentDbEngine : DbEngine
         return new List<TableDefine>
         {
             new(typeof(MistakeTable)),
-            new(typeof(RedoTaskTable)),
+            new(typeof(TaskTable)),
         };
     }
 }

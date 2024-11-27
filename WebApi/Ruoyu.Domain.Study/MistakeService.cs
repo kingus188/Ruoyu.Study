@@ -89,7 +89,7 @@ public static partial class MistakeService
         return dbEngine.Executor.Transaction(tran =>
         {
             // 首先应该找完全没有做过的
-            var mistakes = GetNeverRedoMistakeLibraryIdList(dbEngine, null, tran);
+            var mistakes = GetLibListByNeverRedoMistake(dbEngine, null, tran);
             // 其次应该找做过但是错误率都还比较高的  正确次数/重做次数
             if(mistakes.Count < count)
             {
@@ -107,7 +107,7 @@ public static partial class MistakeService
                 return string.Empty;
             }
 
-            return AddRedoTask(mistakes, dbEngine, tran);
+            return StudyTaskService.AddTask(mistakes, dbEngine, tran);
         });
     }
 
@@ -117,62 +117,29 @@ public static partial class MistakeService
         return dbEngine.Executor.Transaction(tran =>
         {
             // TODO: 检查这些mistake是不是都属于这个stu
-            var libIdList = GetLibraryIdByMistake(mistakes, dbEngine, null, tran);
+            var libIdList = GetLibListByMistake(mistakes, dbEngine, null, tran);
 
-            return AddRedoTask(mistakes, dbEngine, tran);
+            return StudyTaskService.AddTask(mistakes, dbEngine, tran);
         });
     }
 
-    private static List<string> GetNeverRedoMistakeLibraryIdList(
+    private static List<string> GetLibListByNeverRedoMistake(
         StudentDbEngine dbEngine, IDbConnection con = null, IDbTransaction tran = null)
     {
         var join = new JoinConditions(MistakeTable.TableName, MistakeTable.LibId,
-            RedoTaskTable.TableName, RedoTaskTable.LibraryId, JoinType.Left);
+            TaskTable.TableName, TaskTable.LibraryId, JoinType.Left);
         var where = new WhereConditions();
         where.AddIsNull(MistakeTable.LibId, false);
-        where.AddIsNull(RedoTaskTable.AssignedDate);
+        where.AddIsNull(TaskTable.AssignedDate);
         var orderBy = new OrderByCondition(MistakeTable.Date);
         var columns = new ColumnParam();
         columns.AddSelect(MistakeTable.LibId);
         return dbEngine.Select(rec => rec[0].ToString(), join, where, orderBy, columns, con, tran);
     }
 
-    private static List<string> GetLibraryIdByMistake(List<string> mistakes, 
+    private static List<string> GetLibListByMistake(List<string> mistakes, 
         StudentDbEngine dbEngine, IDbConnection con = null, IDbTransaction tran = null)
     {
         return new List<string>();
-    }
-
-    private static string AddRedoTask(List<string> libraryIdList, 
-        StudentDbEngine dbEngine, IDbTransaction tran)
-    {
-        var taskId = Guid.NewGuid().ToString();
-
-        var redoId = dbEngine.GenerateId<long>(RedoTaskTable.TableName, RedoTaskTable.Id, currentId =>
-        {
-            if (currentId <= 0)
-            {
-                return long.Parse(DateTime.UtcNow.ToString("yyMMddHHmm")) * 100;
-            }
-            return currentId + 100;
-        }, null, tran);
-
-        var list = new List<TaskEntity>();
-        var now = DateTime.UtcNow;
-        foreach (var libraryId in libraryIdList)
-        {
-            var redoEntity = new TaskEntity
-            {
-                Id = redoId.ToString(),
-                TaskId = taskId,
-                LibraryId = libraryId,
-                AssignedDate = now
-            };
-            redoId++;
-            list.Add(redoEntity);
-        }
-        dbEngine.Insert(list, 10, null, tran);
-
-        return taskId;
     }
 }

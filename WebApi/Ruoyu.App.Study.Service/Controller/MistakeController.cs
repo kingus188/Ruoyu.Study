@@ -74,8 +74,8 @@ public class MistakeController : AllUserControllerBase
         return await DoIfMyStudent(studentId, _ =>
         {
             var dbEngine = StudentDb.Get(studentId, true);
-            var redoTaskId = MistakeService.GenerateRedoTask(dbEngine, request.SubjectId, request.Grade, request.TackCount);
-            return Ok(redoTaskId);
+            var taskId = MistakeService.GenerateRedoTask(dbEngine, request.SubjectId, request.Grade, request.TackCount);
+            return Ok(taskId);
         });
     }
 
@@ -86,8 +86,8 @@ public class MistakeController : AllUserControllerBase
         return await DoIfMyStudent(studentId, _ =>
         {
             var dbEngine = StudentDb.Get(studentId, true);
-            var redoTaskId = MistakeService.GenerateRedoTask(dbEngine, mistakes);
-            return Ok(redoTaskId);
+            var taskId = MistakeService.GenerateRedoTask(dbEngine, mistakes);
+            return Ok(taskId);
         });
     }
 

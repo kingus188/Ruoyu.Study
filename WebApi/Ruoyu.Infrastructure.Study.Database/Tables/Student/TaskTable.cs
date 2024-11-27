@@ -3,12 +3,12 @@ using System.Data;
 
 namespace Ruoyu.Infrastructure.Study.Database.Tables.Student;
 
-public static class RedoTaskTable
+public static class TaskTable
 {
     internal const int IdLength = 10;
 
     [DbTableName]
-    public const string TableName = "RedoTaskTable";
+    public const string TableName = "TaskTable";
 
     [DbPrimaryKeyString(Length = IdLength)]
     public const string Id = "id";
