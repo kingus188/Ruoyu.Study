@@ -35,7 +35,7 @@ public static class StudyTaskService
         return result;
     }
 
-    public static List<string> GetPrintDetail(StudentDbEngine dbEngine, 
+    public static List<byte[]> GetPrintDetail(StudentDbEngine dbEngine, 
         Func<int, int, QuestionDbEngine> getLibDb, 
         string taskId, PageParam pageParam, out int totalPage, out int totalCount)
     {
@@ -48,13 +48,13 @@ public static class StudyTaskService
         var taskInfo = dbEngine.Select<TaskInfoEntity>(taskId).First();
 
         var libDbEngine = getLibDb(taskInfo.Subject, taskInfo.Grade);
-        return QuestionService.GetPicBase64(libDbEngine, libIds);
+        return QuestionService.GetPictures(libDbEngine, libIds);
     }
 
     internal static string AddTask(StudentDbEngine dbEngine, IDbTransaction tran,
         List<string> libraryIdList, int subject, int grade)
     {
-        var redoId = dbEngine.GenerateId<long>(TaskTable.TableName, TaskTable.Id, currentId =>
+        var recordId = dbEngine.GenerateId<long>(TaskTable.TableName, TaskTable.Id, currentId =>
         {
             if (currentId <= 0)
             {
@@ -69,14 +69,14 @@ public static class StudyTaskService
         var now = DateTime.UtcNow;
         foreach (var libId in libraryIdList)
         {
-            var redoEntity = new TaskEntity
+            var taskEntity = new TaskEntity
             {
-                Id = redoId.ToString(),
+                Id = recordId.ToString(),
                 TaskId = taskId,
                 LibraryId = libId
             };
-            redoId++;
-            list.Add(redoEntity);
+            recordId++;
+            list.Add(taskEntity);
         }
 
         var taskInfo = new TaskInfoEntity
@@ -87,7 +87,7 @@ public static class StudyTaskService
             AssignedDate = now
         };
 
-        dbEngine.Insert(list, 10, null, tran);
+        dbEngine.Insert(list, 50, null, tran);
         dbEngine.Insert(taskInfo, null, tran);
 
         return taskId;

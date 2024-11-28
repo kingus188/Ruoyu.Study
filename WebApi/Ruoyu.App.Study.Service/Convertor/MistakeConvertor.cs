@@ -14,7 +14,7 @@ internal static class MistakeConvertor
             Subject = dto.SubjectId,
             Grade = dto.Grade,
             Date = dto.Date,
-            Source = ImageReader.FromBase64(dto.ImageData)
+            Source = ImageTool.FromBase64(dto.ImageData)
         };
 
         if (mistake.Grade <= 0)
@@ -38,7 +38,7 @@ internal static class MistakeConvertor
         };
         if (dto.SubjectId > 0) entity.Subject = dto.SubjectId;
         if (dto.Grade > 0) entity.Grade = dto.Grade;
-        if (!string.IsNullOrEmpty(dto.ImageData)) entity.Source = ImageReader.FromBase64(dto.ImageData);
+        if (!string.IsNullOrEmpty(dto.ImageData)) entity.Source = ImageTool.FromBase64(dto.ImageData);
         if (dto.Date > DateTime.MinValue) entity.Date = dto.Date;
 
         return entity;
@@ -51,7 +51,7 @@ internal static class MistakeConvertor
             Id = entity.Id,
             SubjectId = entity.Subject,
             Date = entity.Date,
-            ImageData = Convert.ToBase64String(entity.Source),
+            ImageData = ImageTool.ToBase64(entity.Source),
             Comments = entity.Comments
         };
     }

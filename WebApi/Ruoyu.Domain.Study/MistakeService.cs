@@ -86,6 +86,7 @@ public static partial class MistakeService
     public static string GenerateRedoTask(StudentDbEngine dbEngine, 
         int subject, int grade, int count = 10)
     {
+        if(count > 50) count = 50;
         return dbEngine.Executor.Transaction(tran =>
         {
             // 首先应该找完全没有做过的

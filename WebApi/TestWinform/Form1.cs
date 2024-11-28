@@ -18,9 +18,9 @@ namespace TestWinform
                 var data = File.ReadAllBytes(filePath);
 
                 var res1 = TextIn.HandWrittenErase(data);
-                data = ImageReader.FromBase64(res1.Result.Image);
+                data = ImageTool.FromBase64(res1.Result.Image);
                 var res2 = TextIn.Enhance(data);
-                data = ImageReader.FromBase64(res2.Result.Images[0].Image);
+                data = ImageTool.FromBase64(res2.Result.Images[0].Image);
                 SetImage(data);
             }
         }
@@ -34,7 +34,7 @@ namespace TestWinform
                 var bytes = ms.ToArray();
 
                 var response = TextIn.HandWrittenErase(bytes);
-                var data = ImageReader.FromBase64(response.Result.Image);
+                var data = ImageTool.FromBase64(response.Result.Image);
                 SetImage(data);
             }
         }

@@ -65,9 +65,9 @@ internal class DailyTask : BackgroundTaskBase
                 }
 
                 var res1 = TextIn.HandWrittenErase(mistake.Source);
-                var picByteData1 = ImageReader.FromBase64(res1.Result.Image);
+                var picByteData1 = ImageTool.FromBase64(res1.Result.Image);
                 var res2 = TextIn.Enhance(picByteData1);
-                var picByteData2 = ImageReader.FromBase64(res2.Result.Images[0].Image);
+                var picByteData2 = ImageTool.FromBase64(res2.Result.Images[0].Image);
 
                 var questionDb = QuestionLibraryDb.GetQuestionDb(mistake.Subject, mistake.Grade);
                 var question = QuestionService.Add(questionDb, picByteData2);

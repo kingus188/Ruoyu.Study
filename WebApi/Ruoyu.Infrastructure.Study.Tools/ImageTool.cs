@@ -2,7 +2,7 @@
 
 namespace Ruoyu.Infrastructure.Study.Tools;
 
-public static class ImageReader
+public static class ImageTool
 {
     public static byte[] FromBase64(string strBase64)
     {
@@ -25,5 +25,10 @@ public static class ImageReader
         }
 
         return imageData;
+    }
+
+    public static string ToBase64(byte[] imageData)
+    {
+        return Convert.ToBase64String(imageData);
     }
 }

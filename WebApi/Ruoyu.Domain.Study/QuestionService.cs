@@ -2,6 +2,7 @@
 using Ruoyu.Infrastructure.Study.Database.Entity.Question;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Ruoyu.Domain.Study;
 
@@ -24,9 +25,23 @@ public static partial class QuestionService
         return entity;
     }
 
-    public static List<string> GetPicBase64(QuestionDbEngine dbEngine, 
+    public static List<byte[]> GetPictures(QuestionDbEngine dbEngine, 
         List<string> libIds)
     {
-        return new List<string>();
+        // TODO : performance
+        var result = new List<byte[]>();
+        dbEngine.Executor.Execute(con =>
+        {
+            foreach (var libId in libIds)
+            {
+                var question = dbEngine.Select<QuestionEntity>(libId).FirstOrDefault();
+                if(question != null)
+                {
+                    result.Add(question.Picture);
+                }
+            }
+        });
+
+        return result;
     }
 }

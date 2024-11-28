@@ -6,6 +6,7 @@ using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
+using Ruoyu.Infrastructure.Study.Tools;
 
 namespace Ruoyu.App.Study.Service.Controller;
 
@@ -51,7 +52,7 @@ public class TaskController : NormalUserControllerBase
                 request.Id, pageParam, out var totalPage, out var totalCount);
             return Ok(new PageResultDto<string>
             {
-                Items = data,
+                Items = data.Select(ImageTool.ToBase64).ToList(),
                 PageNumber = request.PageNumber,
                 TotalPage = totalPage,
                 TotalCount = totalCount
