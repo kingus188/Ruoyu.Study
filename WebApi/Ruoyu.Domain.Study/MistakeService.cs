@@ -89,25 +89,25 @@ public static partial class MistakeService
         return dbEngine.Executor.Transaction(tran =>
         {
             // 首先应该找完全没有做过的
-            var mistakes = GetLibListByNeverRedoMistake(dbEngine, null, tran);
+            var libIdList = GetLibListByNeverRedoMistake(dbEngine, null, tran);
             // 其次应该找做过但是错误率都还比较高的  正确次数/重做次数
-            if(mistakes.Count < count)
+            if(libIdList.Count < count)
             {
 
             }
             // 较长时间没有重做并且重做次数小于5次的  取最近的重做时间  
-            if (mistakes.Count < count)
+            if (libIdList.Count < count)
             {
 
             }
 
-            if(mistakes.Count <= 0)
+            if(libIdList.Count <= 0)
             {
                 // 暂时没有任何可重做错题
                 return string.Empty;
             }
 
-            return StudyTaskService.AddTask(mistakes, dbEngine, tran);
+            return StudyTaskService.AddTask(dbEngine, tran, libIdList);
         });
     }
 
@@ -119,7 +119,7 @@ public static partial class MistakeService
             // TODO: 检查这些mistake是不是都属于这个stu
             var libIdList = GetLibListByMistake(mistakes, dbEngine, null, tran);
 
-            return StudyTaskService.AddTask(mistakes, dbEngine, tran);
+            return StudyTaskService.AddTask(dbEngine, tran, libIdList);
         });
     }
 

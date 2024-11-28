@@ -19,24 +19,25 @@ namespace Ruoyu.App.Study.Service.Controller;
 public class MistakeController : AllUserControllerBase
 {
     [HttpPost("Commit")]
-    public async Task<IActionResult> Commit([FromBody] AddMistakeDto request, [FromQuery] string studentId) 
+    [ProducesResponseType(typeof(bool), 200)]
+    public async Task<IActionResult> Commit([FromBody] AddMistakeDto request, [FromQuery] string stu) 
     {
-        return await DoIfMyStudent(studentId, stuEntity =>
+        return await DoIfMyStudent(stu, stuEntity =>
         {
             var mistakeEntity = request.ToEntityForAdd(stuEntity);
-            var dbEngine = StudentDb.Get(studentId, true);
+            var dbEngine = StudentDb.Get(stu, true);
             MistakeService.Add(dbEngine, mistakeEntity);
-            return Ok();
+            return Ok(true);
         });
     }
 
     [HttpPost("Query")]
     [ProducesResponseType(typeof(List<MistakeDto>), 200)]
-    public async Task<IActionResult> Query([FromBody] QueryMistakeDto request, [FromQuery] string studentId)
+    public async Task<IActionResult> Query([FromBody] QueryMistakeDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(studentId, _ =>
+        return await DoIfMyStudent(stu, _ =>
         {
-            var mistakes = QueryMistake(request, studentId);
+            var mistakes = QueryMistake(request, stu);
             return Ok(mistakes);
         });
     }
@@ -44,11 +45,11 @@ public class MistakeController : AllUserControllerBase
     [HttpPost("Delete")]
     [ProducesResponseType(typeof(bool), 200)]
     [ProducesResponseType(typeof(string), 409)]
-    public async Task<IActionResult> Delete([FromBody] StringPayload request, [FromQuery] string studentId)
+    public async Task<IActionResult> Delete([FromBody] StringPayload request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(studentId, _ =>
+        return await DoIfMyStudent(stu, _ =>
         {
-            var dbEngine = StudentDb.Get(studentId, true);
+            var dbEngine = StudentDb.Get(stu, true);
             var success = MistakeService.Delete(dbEngine, request.Value);
             return success ? Ok(true) : StatusCode((int)HttpStatusCode.Conflict, "已归档错题不允许删除");
         });
@@ -57,11 +58,11 @@ public class MistakeController : AllUserControllerBase
     [HttpPost("Update")]
     [ProducesResponseType(typeof(bool), 200)]
     [ProducesResponseType(typeof(string), 409)]
-    public async Task<IActionResult> Update([FromBody] MistakeDto request, [FromQuery] string studentId)
+    public async Task<IActionResult> Update([FromBody] MistakeDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(studentId, _ =>
+        return await DoIfMyStudent(stu, _ =>
         {
-            var dbEngine = StudentDb.Get(studentId, true);
+            var dbEngine = StudentDb.Get(stu, true);
             var success = MistakeService.Update(dbEngine, request.ToEntityForUpdate());
             return success ? Ok(true) : StatusCode((int)HttpStatusCode.Conflict, "已归档错题不允许修改");
         });
@@ -69,11 +70,11 @@ public class MistakeController : AllUserControllerBase
 
     [HttpPost("Redo/auto")]
     [ProducesResponseType(typeof(string), 200)]
-    public async Task<IActionResult> Redo([FromBody] RedoMistakeDto request, [FromQuery] string studentId)
+    public async Task<IActionResult> Redo([FromBody] RedoMistakeDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(studentId, _ =>
+        return await DoIfMyStudent(stu, _ =>
         {
-            var dbEngine = StudentDb.Get(studentId, true);
+            var dbEngine = StudentDb.Get(stu, true);
             var taskId = MistakeService.GenerateRedoTask(dbEngine, request.SubjectId, request.Grade, request.TackCount);
             return Ok(taskId);
         });
@@ -81,11 +82,11 @@ public class MistakeController : AllUserControllerBase
 
     [HttpPost("Redo/manual")]
     [ProducesResponseType(typeof(string), 200)]
-    public async Task<IActionResult> Redo([FromBody] List<string> mistakes, [FromQuery] string studentId)
+    public async Task<IActionResult> Redo([FromBody] List<string> mistakes, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(studentId, _ =>
+        return await DoIfMyStudent(stu, _ =>
         {
-            var dbEngine = StudentDb.Get(studentId, true);
+            var dbEngine = StudentDb.Get(stu, true);
             var taskId = MistakeService.GenerateRedoTask(dbEngine, mistakes);
             return Ok(taskId);
         });

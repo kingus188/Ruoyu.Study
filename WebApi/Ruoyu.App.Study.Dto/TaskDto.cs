@@ -1,9 +1,12 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace Ruoyu.App.Study.Dto;
 
-internal class TaskDto
+public class TaskDto
 {
+    public string Id { get; set; }
+
+    public DateTime AssignedDate { get; set; }
+
+    public int Count { get; set; }
 }
