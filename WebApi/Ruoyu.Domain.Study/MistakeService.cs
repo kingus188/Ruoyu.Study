@@ -89,7 +89,7 @@ public static partial class MistakeService
         return dbEngine.Executor.Transaction(tran =>
         {
             // 首先应该找完全没有做过的
-            var libIdList = GetLibListByNeverRedoMistake(dbEngine, null, tran);
+            var libIdList = GetLibListByNeverRedoMistake(subject, grade, dbEngine, null, tran);
             // 其次应该找做过但是错误率都还比较高的  正确次数/重做次数
             if(libIdList.Count < count)
             {
@@ -107,7 +107,7 @@ public static partial class MistakeService
                 return string.Empty;
             }
 
-            return StudyTaskService.AddTask(dbEngine, tran, libIdList);
+            return StudyTaskService.AddTask(dbEngine, tran, libIdList, subject, grade);
         });
     }
 
@@ -119,18 +119,24 @@ public static partial class MistakeService
             // TODO: 检查这些mistake是不是都属于这个stu
             var libIdList = GetLibListByMistake(mistakes, dbEngine, null, tran);
 
-            return StudyTaskService.AddTask(dbEngine, tran, libIdList);
+            // TODO: 这些mistake必须是同一个年级和学科
+            var subject = 1;
+            var grade = 7;
+
+            return StudyTaskService.AddTask(dbEngine, tran, libIdList, subject, grade);
         });
     }
 
-    private static List<string> GetLibListByNeverRedoMistake(
+    private static List<string> GetLibListByNeverRedoMistake(int subject, int grade, 
         StudentDbEngine dbEngine, IDbConnection con = null, IDbTransaction tran = null)
     {
         var join = new JoinConditions(MistakeTable.TableName, MistakeTable.LibId,
             TaskTable.TableName, TaskTable.LibraryId, JoinType.Left);
         var where = new WhereConditions();
+        where.Add(MistakeTable.Subject, subject);
+        where.Add(MistakeTable.Grade, grade);
         where.AddIsNull(MistakeTable.LibId, false);
-        where.AddIsNull(TaskTable.AssignedDate);
+        where.AddIsNull(TaskTable.TaskId);
         var orderBy = new OrderByCondition(MistakeTable.Date);
         var columns = new ColumnParam();
         columns.AddSelect(MistakeTable.LibId);

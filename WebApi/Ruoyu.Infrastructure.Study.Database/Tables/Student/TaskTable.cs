@@ -19,9 +19,6 @@ public static class TaskTable
     [DbColumnString]
     public const string LibraryId = "libraryId";
 
-    [DbColumn(Type = DbType.DateTime)]
-    public const string AssignedDate = "assignedDate";
-
     [DbColumnBinary(AllowEmpty = true)]
     public const string ResultImg = "resultImg";
 

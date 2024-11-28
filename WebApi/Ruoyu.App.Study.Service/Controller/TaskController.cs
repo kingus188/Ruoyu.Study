@@ -28,6 +28,8 @@ public class TaskController : AllUserControllerBase
                 {
                     Id = group.Key,
                     AssignedDate = group.Value[0].AssignedDate,
+                    Subject = group.Value[0].Subject,
+                    Grade = group.Value[0].Grade,
                     Count = group.Value.Count,
                 });
             }
@@ -36,12 +38,23 @@ public class TaskController : AllUserControllerBase
     }
 
     [HttpPost("Print")]
-    [ProducesResponseType(typeof(PageResultDto<StringPayload>), 200)]
+    [ProducesResponseType(typeof(PageResultDto<string>), 200)]
     public async Task<IActionResult> GetPrintDetail([FromBody] QueryTaskDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, _ =>
         {
-            return NoContent();
+            var pageParam = request.GetPageParam();
+            var dbEngine = StudentDb.Get(stu, true);
+            var data = StudyTaskService.GetPrintDetail(dbEngine,
+                QuestionLibraryDb.GetQuestionDb,
+                request.Id, pageParam, out var totalPage, out var totalCount);
+            return Ok(new PageResultDto<string>
+            {
+                Items = data,
+                PageNumber = request.PageNumber,
+                TotalPage = totalPage,
+                TotalCount = totalCount
+            });
         });
     }
 }

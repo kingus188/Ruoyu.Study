@@ -15,9 +15,6 @@ public class TaskEntity
 
     [MapColumn(Name = TaskTable.LibraryId)]
     public string LibraryId { get; set; }
-
-    [MapColumn(Name = TaskTable.AssignedDate)]
-    public DateTime AssignedDate { get; set; }
     
 #nullable enable
     [MapColumn(Name = TaskTable.ResultImg)]
