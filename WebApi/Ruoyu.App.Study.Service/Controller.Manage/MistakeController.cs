@@ -42,26 +42,26 @@ public class MistakeController : ControllerBase
     }
 
     [HttpGet("MistakeDetail")]
-    public async Task<MistakeDto> MistakeDetail(string stuId, string mistakeId)
+    public async Task<MistakeDto> MistakeDetail(string stu, string mistakeId)
     {
         return await Task.Run(() =>
         {
             var where = new WhereConditions();
             where.Add(MistakeTable.Id, mistakeId);
-            var dbEngine = StudentDb.Get(stuId);
+            var dbEngine = StudentDb.Get(stu);
             var ret = dbEngine?.Select<MistakeEntity>(where, null);
             return ret?.FirstOrDefault()?.ToDto();
         });
     }
 
     [HttpPost("SetSyncFlag")]
-    public async Task<IActionResult> SetSyncFlag([FromBody] SetSyncFlagDto request, [FromQuery] string studentId)
+    public async Task<IActionResult> SetSyncFlag([FromBody] SetSyncFlagDto request, [FromQuery] string stu)
     {
         return await Task.Run(() =>
         {
             var mainDb = DbContainer.Get<MainDbEngine>();
-            var studentDb = StudentDb.Get(studentId, true);
-            MistakeService.SetReviewResult(mainDb, studentDb, request, studentId);
+            var studentDb = StudentDb.Get(stu, true);
+            MistakeService.SetReviewResult(mainDb, studentDb, request, stu);
             return Ok();
         });
     }

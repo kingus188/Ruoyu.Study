@@ -7,9 +7,9 @@ namespace Ruoyu.App.Study.Service.Controller;
 
 public class AllUserControllerBase : ControllerBase
 {
-    protected async Task<IActionResult> DoIfMyStudent(string studentId, Func<StudentEntity, IActionResult> func)
+    protected async Task<IActionResult> DoIfMyStudent(string stu, Func<StudentEntity, IActionResult> func)
     {
-        var checkRet = await UserInfoService.ContainsStudentAsync(User.GetUserId(), studentId);
+        var checkRet = await UserInfoService.ContainsStudentAsync(User.GetUserId(), stu);
         if (!checkRet.Item1)
         {
             return Forbid();
