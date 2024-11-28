@@ -38,8 +38,24 @@ public class MistakeController : NormalUserControllerBase
     {
         return await DoIfMyStudent(stu, _ =>
         {
-            var mistakes = QueryMistake(request, stu);
-            return Ok(mistakes);
+            var dbEngine = StudentDb.Get(stu);
+            if(dbEngine == null)
+            {
+                return Ok(null);
+            }
+
+            var where = new WhereConditions();
+            where.Add(MistakeTable.Subject, request.SubjectId);
+            where.Add(MistakeTable.Date, request.Before, WhereOperator.LessThan);
+            var orderBy = new OrderByCondition(MistakeTable.Date, true);
+            var pageParam = new PageParam
+            {
+                PageNumber = 1,
+                PageSize = request.TackCount
+            };
+
+            var ret = dbEngine.PageSelect<MistakeEntity>(where, orderBy, pageParam, out var _, out var _);
+            return Ok(ret.Select(p => p.ToDto()).ToList());
         });
     }
 
@@ -91,24 +107,5 @@ public class MistakeController : NormalUserControllerBase
             var taskId = MistakeService.GenerateRedoTask(dbEngine, mistakes);
             return Ok(taskId);
         });
-    }
-
-    private static List<MistakeDto> QueryMistake(QueryMistakeDto request, string studentId, 
-        WhereConditions where = null)
-    {
-        where ??= new WhereConditions();
-        where.Add(MistakeTable.Subject, request.SubjectId);
-        where.Add(MistakeTable.Date, request.Before, WhereOperator.LessThan);
-        var orderBy = new OrderByCondition(MistakeTable.Date, true);
-        var pageParam = new PageParam
-        {
-            PageNumber = 1,
-            PageSize = request.TackCount
-        };
-
-        var dbEngine = StudentDb.Get(studentId, true);
-
-        var ret = dbEngine.PageSelect<MistakeEntity>(where, orderBy, pageParam, out var _, out var _);
-        return ret.Select(p => p.ToDto()).ToList();
     }
 }

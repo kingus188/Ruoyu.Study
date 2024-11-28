@@ -19,29 +19,13 @@ public static class EnumSubjectExt
     {
         return new Dictionary<int, string>
         {
-            {1, "数学" },
-            {2, "语文" },
-            {3, "英语" },
-            {4, "物理" },
-            {5, "化学" },
-            {6, "生物" },
-            {7, "地理" }
+            {(int)EnumSubject.Math, "数学" },
+            {(int)EnumSubject.Chinese, "语文" },
+            {(int)EnumSubject.English, "英语" },
+            {(int)EnumSubject.Physics, "物理" },
+            {(int)EnumSubject.Chemistry, "化学" },
+            {(int)EnumSubject.Biology, "生物" },
+            {(int)EnumSubject.Geography, "地理" }
         };
     }
-}
-
-public enum EnumGrade
-{
-    One = 1,
-    Two = 2,
-    Three = 3,
-    Four = 4,
-    Five = 5,
-    Six = 6,
-    Seven = 7,
-    Eight = 8,
-    Nine = 9,
-    Ten = 10,
-    Eleven = 11,
-    Twelve = 12
 }
