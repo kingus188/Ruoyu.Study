@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Auth.WebApi.Dto;
 using Qz.Infra.Database.Dto;
+using Ruoyu.App.Service.Controller;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Database;
@@ -11,7 +12,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 [ApiController]
 [Route("[controller]")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
-public class TaskController : AllUserControllerBase
+public class TaskController : NormalUserControllerBase
 {
     [HttpGet("Unfinished")]
     [ProducesResponseType(typeof(List<TaskDto>), 200)]

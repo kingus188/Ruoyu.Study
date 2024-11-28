@@ -2,6 +2,7 @@
 using Qz.Infra.Auth.WebApi.Dto;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Params;
+using Ruoyu.App.Service.Controller;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Convertor;
@@ -16,7 +17,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 [ApiController]
 [Route("[controller]")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
-public class MistakeController : AllUserControllerBase
+public class MistakeController : NormalUserControllerBase
 {
     [HttpPost("Commit")]
     [ProducesResponseType(typeof(bool), 200)]

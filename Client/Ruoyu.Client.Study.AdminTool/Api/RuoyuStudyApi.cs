@@ -53,13 +53,13 @@ internal static class RuoyuStudyApi
     internal static void AddMistake(this WebApiClient self,
         string stuId, AddMistakeDto data)
     {
-        self.PostWithToken<AddMistakeDto>($"Mistake/Commit?studentId={stuId}", data);
+        self.PostWithToken<AddMistakeDto>($"Mistake/Commit?stu={stuId}", data);
     }
 
     internal static List<MistakeDto> QueryMistake(this WebApiClient self,
         string stuId, QueryMistakeDto request)
     {
-        var ret = self.PostWithToken<QueryMistakeDto, List<MistakeDto>>($"Mistake/query?studentId={stuId}", request);
+        var ret = self.PostWithToken<QueryMistakeDto, List<MistakeDto>>($"Mistake/query?stu={stuId}", request);
         return ret.Item2;
     }
 
@@ -73,7 +73,7 @@ internal static class RuoyuStudyApi
 
     internal static void GetMistakeDetail(this WebApiClient self)
     {
-        var ret = self.GetWithToken<MistakeDto>($"System/Mistake/MistakeDetail?stuId=240809072802964&mistakeId=241119021749843");
+        var ret = self.GetWithToken<MistakeDto>($"System/Mistake/MistakeDetail?stu=240809072802964&mistakeId=241119021749843");
     }
 }
 
