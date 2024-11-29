@@ -136,7 +136,7 @@ public static partial class MistakeService
         var where = new WhereConditions();
         where.Add(MistakeTable.Subject, subject);
         where.Add(MistakeTable.Grade, grade);
-        where.AddIsNull(MistakeTable.LibId, false);
+        where.AddIsNotNull(MistakeTable.LibId);
         where.AddIsNull(TaskTable.TaskId);
         var orderBy = new OrderByCondition(MistakeTable.Date);
         var columns = new ColumnParam();
