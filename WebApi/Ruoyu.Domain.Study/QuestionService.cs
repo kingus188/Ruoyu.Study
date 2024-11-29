@@ -8,7 +8,8 @@ namespace Ruoyu.Domain.Study;
 
 public static partial class QuestionService
 {
-    public static QuestionEntity Add(QuestionDbEngine dbEngine, byte[] picture)
+    public static QuestionEntity Add(QuestionDbEngine dbEngine, 
+        byte[] picture)
     {
         if (picture == null || picture.Length < 1)
         {
@@ -34,7 +35,7 @@ public static partial class QuestionService
         {
             foreach (var libId in libIds)
             {
-                var question = dbEngine.Select<QuestionEntity>(libId).FirstOrDefault();
+                var question = dbEngine.Select<QuestionEntity>(libId, con).FirstOrDefault();
                 if(question != null)
                 {
                     result.Add(question.Picture);

@@ -51,7 +51,20 @@ public static class StudyTaskService
         return QuestionService.GetPictures(libDbEngine, libIds);
     }
 
-    internal static string AddTask(StudentDbEngine dbEngine, IDbTransaction tran,
+    public static string AddTask(StudentDbEngine dbEngine, GetLibraryIdDelegate func)
+    {
+        return dbEngine.Executor.Transaction(tran =>
+        {
+            var libIdList = func(dbEngine, tran, out var subject, out var grade);
+            if (libIdList is not { Count: > 0 })
+            {
+                return string.Empty;
+            }
+            return AddTask(dbEngine, tran, libIdList, subject, grade);
+        });
+    }
+
+    private static string AddTask(StudentDbEngine dbEngine, IDbTransaction tran,
         List<string> libraryIdList, int subject, int grade)
     {
         var recordId = dbEngine.GenerateId<long>(TaskTable.TableName, TaskTable.Id, currentId =>
@@ -93,3 +106,6 @@ public static class StudyTaskService
         return taskId;
     }
 }
+
+public delegate List<string> GetLibraryIdDelegate(StudentDbEngine dbEngine, IDbTransaction tran,
+    out int subject, out int grade);

@@ -16,10 +16,10 @@ internal static class StudentDb
 
     internal static StudentDbEngine GetIfExist(string studentId)
     {
-        return Get(studentId);
+        return Get(studentId, false);
     }
 
-    internal static StudentDbEngine Get(string studentId, bool forceCreate = false)
+    internal static StudentDbEngine Get(string studentId, bool forceCreate = true)
     {
         var dbEngine = StuDbCache.Get(studentId);
         if(dbEngine is StudentDbEngine stuDbEngine)

@@ -8,8 +8,10 @@ using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
+using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
+using System.Data;
 using System.Net;
 
 namespace Ruoyu.App.Study.Service.Controller;
@@ -26,7 +28,7 @@ public class MistakeController : NormalUserControllerBase
         return await DoIfMyStudent(stu, stuEntity =>
         {
             var mistakeEntity = request.ToEntityForAdd(stuEntity);
-            var dbEngine = StudentDb.Get(stu, true);
+            var dbEngine = StudentDb.Get(stu);
             MistakeService.Add(dbEngine, mistakeEntity);
             return Ok(true);
         });
@@ -38,7 +40,7 @@ public class MistakeController : NormalUserControllerBase
     {
         return await DoIfMyStudent(stu, _ =>
         {
-            var dbEngine = StudentDb.Get(stu);
+            var dbEngine = StudentDb.GetIfExist(stu);
             if(dbEngine == null)
             {
                 return Ok(null);
@@ -66,7 +68,7 @@ public class MistakeController : NormalUserControllerBase
     {
         return await DoIfMyStudent(stu, _ =>
         {
-            var dbEngine = StudentDb.Get(stu, true);
+            var dbEngine = StudentDb.Get(stu);
             var success = MistakeService.Delete(dbEngine, request.Value);
             return success ? Ok(true) : StatusCode((int)HttpStatusCode.Conflict, "已归档错题不允许删除");
         });
@@ -79,7 +81,7 @@ public class MistakeController : NormalUserControllerBase
     {
         return await DoIfMyStudent(stu, _ =>
         {
-            var dbEngine = StudentDb.Get(stu, true);
+            var dbEngine = StudentDb.Get(stu);
             var success = MistakeService.Update(dbEngine, request.ToEntityForUpdate());
             return success ? Ok(true) : StatusCode((int)HttpStatusCode.Conflict, "已归档错题不允许修改");
         });
@@ -91,9 +93,16 @@ public class MistakeController : NormalUserControllerBase
     {
         return await DoIfMyStudent(stu, _ =>
         {
-            var dbEngine = StudentDb.Get(stu, true);
-            var taskId = MistakeService.GenerateRedoTask(dbEngine, 
-                request.SubjectId, request.Grade, request.TackCount);
+            var dbEngine = StudentDb.Get(stu);
+            var taskId = StudyTaskService.AddTask(dbEngine,
+                (StudentDbEngine engine, IDbTransaction tran, out int subject, out int grade)
+                    =>
+                {
+                    subject = request.SubjectId;
+                    grade = request.Grade;
+                    return MistakeService.GetLibraryIdList(engine, tran,
+                        request.SubjectId, request.Grade, request.TackCount);
+                });
             return Ok(taskId);
         });
     }
@@ -104,8 +113,10 @@ public class MistakeController : NormalUserControllerBase
     {
         return await DoIfMyStudent(stu, _ =>
         {
-            var dbEngine = StudentDb.Get(stu, true);
-            var taskId = MistakeService.GenerateRedoTask(dbEngine, mistakes);
+            var dbEngine = StudentDb.Get(stu);
+            var taskId = StudyTaskService.AddTask(dbEngine, 
+                (StudentDbEngine engine, IDbTransaction tran, out int subject, out int grade)
+                => MistakeService.GetLibraryIdList(engine, tran, mistakes, out subject, out grade));
             return Ok(taskId);
         });
     }

@@ -22,7 +22,7 @@ public class TaskController : NormalUserControllerBase
         return await DoIfMyStudent(stu, _ =>
         {
             var result = new List<TaskDto>();
-            var dbEngine = StudentDb.Get(stu, true);
+            var dbEngine = StudentDb.Get(stu);
             var dic = StudyTaskService.Unfinished(dbEngine);
             foreach(var group in dic)
             {
@@ -46,7 +46,7 @@ public class TaskController : NormalUserControllerBase
         return await DoIfMyStudent(stu, _ =>
         {
             var pageParam = request.GetPageParam();
-            var dbEngine = StudentDb.Get(stu, true);
+            var dbEngine = StudentDb.Get(stu);
             var data = StudyTaskService.GetPrintDetail(dbEngine,
                 QuestionLibraryDb.GetQuestionDb,
                 request.Id, pageParam, out var totalPage, out var totalCount);

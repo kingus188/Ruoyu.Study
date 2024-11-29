@@ -83,53 +83,63 @@ public static partial class MistakeService
         });
     }
 
-    public static string GenerateRedoTask(StudentDbEngine dbEngine, 
-        int subject, int grade, int count = 10)
+    public static List<string> GetLibraryIdList(StudentDbEngine dbEngine, IDbTransaction tran, 
+        int subject, int grade, int count)
     {
-        if(count > 50) count = 50;
-        return dbEngine.Executor.Transaction(tran =>
+        if (count <= 0) count = 10;
+        if (count > 50) count = 50;
+        // 首先应该找完全没有做过的
+        var libIdList = GetLibListByNeverRedoMistake(dbEngine, tran, subject, grade);
+        // 其次应该找做过但是错误率都还比较高的  正确次数/重做次数
+        if(libIdList.Count < count)
         {
-            // 首先应该找完全没有做过的
-            var libIdList = GetLibListByNeverRedoMistake(subject, grade, dbEngine, null, tran);
-            // 其次应该找做过但是错误率都还比较高的  正确次数/重做次数
-            if(libIdList.Count < count)
-            {
 
-            }
-            // 较长时间没有重做并且重做次数小于5次的  取最近的重做时间  
-            if (libIdList.Count < count)
-            {
+        }
+        // 较长时间没有重做并且重做次数小于5次的  取最近的重做时间  
+        if (libIdList.Count < count)
+        {
 
-            }
+        }
 
-            if(libIdList.Count <= 0)
-            {
-                // 暂时没有任何可重做错题
-                return string.Empty;
-            }
-
-            return StudyTaskService.AddTask(dbEngine, tran, libIdList, subject, grade);
-        });
+        return libIdList;
     }
 
-    public static string GenerateRedoTask(StudentDbEngine dbEngine, 
-        List<string> mistakes)
+    public static List<string> GetLibraryIdList(StudentDbEngine dbEngine, IDbTransaction tran,
+        List<string> mistakes, out int subject, out int grade)
     {
-        return dbEngine.Executor.Transaction(tran =>
+        subject = 0;
+        grade = 0;
+        var dataList = new List<MistakeData>();
+        foreach (var id in mistakes)
         {
-            // TODO: 检查这些mistake是不是都属于这个stu
-            var libIdList = GetLibListByMistake(mistakes, dbEngine, null, tran);
+            var where = new WhereConditions();
+            where.Add(MistakeTable.Id, id);
+            var columns = new ColumnParam();
+            columns.AddSelect(MistakeTable.LibId);
+            columns.AddSelect(MistakeTable.Subject);
+            columns.AddSelect(MistakeTable.Grade);
+            var data = dbEngine.Select(rec => new MistakeData
+            {
+                LibId = rec[0].ToString(),
+                Subject = int.Parse(rec[1].ToString()),
+                Grade = int.Parse(rec[2].ToString())
+            }, MistakeTable.TableName, where, null, null, tran).First();
+            dataList.Add(data);
+        }
 
-            // TODO: 这些mistake必须是同一个年级和学科
-            var subject = 1;
-            var grade = 7;
+        if (dataList.Count <= 0 || dataList.Count != mistakes.Count)
+        {
+            return null;
+        }
 
-            return StudyTaskService.AddTask(dbEngine, tran, libIdList, subject, grade);
-        });
+        subject = dataList[0].Subject;
+        grade = dataList[0].Grade;
+
+        return dataList.Select(p => p.LibId).ToList();
     }
 
-    private static List<string> GetLibListByNeverRedoMistake(int subject, int grade, 
-        StudentDbEngine dbEngine, IDbConnection con = null, IDbTransaction tran = null)
+    private static List<string> GetLibListByNeverRedoMistake(StudentDbEngine dbEngine, IDbTransaction tran, 
+        int subject, int grade)
     {
         var join = new JoinConditions(MistakeTable.TableName, MistakeTable.LibId,
             TaskTable.TableName, TaskTable.LibraryId, JoinType.Left);
@@ -141,12 +151,13 @@ public static partial class MistakeService
         var orderBy = new OrderByCondition(MistakeTable.Date);
         var columns = new ColumnParam();
         columns.AddSelect(MistakeTable.LibId);
-        return dbEngine.Select(rec => rec[0].ToString(), join, where, orderBy, columns, con, tran);
+        return dbEngine.Select(rec => rec[0].ToString(), join, where, orderBy, columns, null, tran);
     }
 
-    private static List<string> GetLibListByMistake(List<string> mistakes, 
-        StudentDbEngine dbEngine, IDbConnection con = null, IDbTransaction tran = null)
+    private class MistakeData
     {
-        return new List<string>();
+        public string LibId { get; set; }
+        public int Subject { get; set; }
+        public int Grade { get; set; }
     }
 }
