@@ -1,5 +1,6 @@
 ﻿using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Question;
+using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,15 +28,15 @@ public static partial class QuestionService
     }
 
     public static List<byte[]> GetPictures(QuestionDbEngine dbEngine, 
-        List<string> libIds)
+        List<TaskEntity> tasks)
     {
         // TODO : performance
         var result = new List<byte[]>();
         dbEngine.Executor.Execute(con =>
         {
-            foreach (var libId in libIds)
+            foreach (var task in tasks)
             {
-                var question = dbEngine.Select<QuestionEntity>(libId, con).FirstOrDefault();
+                var question = dbEngine.Select<QuestionEntity>(task.LibraryId, con).FirstOrDefault();
                 if(question != null)
                 {
                     result.Add(question.Picture);

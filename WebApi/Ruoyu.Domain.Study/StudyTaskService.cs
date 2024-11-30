@@ -35,20 +35,27 @@ public static class StudyTaskService
         return result;
     }
 
-    public static List<byte[]> GetPrintDetail(StudentDbEngine dbEngine, 
-        Func<int, int, QuestionDbEngine> getLibDb, 
+    public static List<byte[]> GetPrintDetail(StudentDbEngine dbEngine,
+        Func<int, int, QuestionDbEngine> getLibDb,
         string taskId, PageParam pageParam, out int totalPage, out int totalCount)
     {
         var where = new WhereConditions();
         where.Add(TaskTable.TaskId, taskId);
         var orderBy = new OrderByCondition(TaskTable.Id);
-        var libIds = dbEngine.PageSelect(rec => rec[0].ToString(),
-            TaskTable.TableName, where, orderBy, pageParam, out totalPage, out totalCount);
+        var columns = new ColumnParam();
+        columns.AddSelect(TaskTable.Id);
+        columns.AddSelect(TaskTable.LibraryId);
+        var taskItems = dbEngine.PageSelect(rec => new TaskEntity
+            {
+                Id = rec[0].ToString(),
+                LibraryId = rec[1].ToString()
+            },
+            TaskTable.TableName, where, orderBy, columns, pageParam, out totalPage, out totalCount);
 
         var taskInfo = dbEngine.Select<TaskInfoEntity>(taskId).First();
 
         var libDbEngine = getLibDb(taskInfo.Subject, taskInfo.Grade);
-        return QuestionService.GetPictures(libDbEngine, libIds);
+        return QuestionService.GetPictures(libDbEngine, taskItems);
     }
 
     public static string AddTask(StudentDbEngine dbEngine, GetLibraryIdDelegate func)
