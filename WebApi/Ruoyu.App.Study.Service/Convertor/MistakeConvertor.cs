@@ -1,4 +1,5 @@
 ﻿using Ruoyu.App.Study.Dto;
+using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Database.Entity;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Tools;
@@ -52,7 +53,8 @@ internal static class MistakeConvertor
             SubjectId = entity.Subject,
             Date = entity.Date,
             ImageData = ImageTool.ToBase64(entity.Source),
-            Comments = entity.Comments
+            Comments = entity.Comments,
+            Archived = entity.Archived()
         };
     }
 }
