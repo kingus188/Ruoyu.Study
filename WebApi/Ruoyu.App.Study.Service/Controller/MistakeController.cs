@@ -57,7 +57,18 @@ public class MistakeController : NormalUserControllerBase
             };
 
             var ret = dbEngine.PageSelect<MistakeEntity>(where, orderBy, pageParam, out var _, out var _);
-            return Ok(ret.Select(p => p.ToDto()).ToList());
+            return Ok(ret.Select(p => p.ToDto(true)).ToList());
+        });
+    }
+
+    [HttpGet("Detail")]
+    [ProducesResponseType(typeof(MistakeDto), 200)]
+    public async Task<IActionResult> Detail(string stu, string mistakeId)
+    {
+        return await DoIfMyStudent(stu, _ =>
+        {
+            var mistake = GetDetail(stu, mistakeId);
+            return mistake == null ? NotFound() : Ok(mistake);
         });
     }
 
@@ -119,5 +130,13 @@ public class MistakeController : NormalUserControllerBase
                 => MistakeService.GetLibraryIdList(engine, tran, mistakes, out subject, out grade));
             return Ok(taskId);
         });
+    }
+
+    internal static MistakeDto GetDetail(string stu, string mistakeId)
+    {
+        var where = new WhereConditions();
+        where.Add(MistakeTable.Id, mistakeId);
+        var dbEngine = StudentDb.GetIfExist(stu);
+        return dbEngine?.Select<MistakeEntity>(where, null)?.FirstOrDefault()?.ToDto(false);
     }
 }

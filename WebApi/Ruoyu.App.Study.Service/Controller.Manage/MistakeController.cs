@@ -5,13 +5,10 @@ using Qz.Infra.Database;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Dto;
 using Ruoyu.App.Study.Dto;
-using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database;
-using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Entity.Study;
-using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Study;
 
 namespace Ruoyu.App.Study.Service.Controller.Manage;
@@ -42,16 +39,11 @@ public class MistakeController : ControllerBase
     }
 
     [HttpGet("MistakeDetail")]
-    public async Task<MistakeDto> MistakeDetail(string stu, string mistakeId)
+    [ProducesResponseType(typeof(MistakeDto), 200)]
+    public async Task<IActionResult> Detail(string stu, string mistakeId)
     {
-        return await Task.Run(() =>
-        {
-            var where = new WhereConditions();
-            where.Add(MistakeTable.Id, mistakeId);
-            var dbEngine = StudentDb.GetIfExist(stu);
-            var ret = dbEngine?.Select<MistakeEntity>(where, null);
-            return ret?.FirstOrDefault()?.ToDto();
-        });
+        var mistake = await Task.Run(() => Controller.MistakeController.GetDetail(stu, mistakeId));
+        return mistake == null ? NotFound() : Ok(mistake);
     }
 
     [HttpPost("SetSyncFlag")]

@@ -45,14 +45,14 @@ internal static class MistakeConvertor
         return entity;
     }
 
-    internal static MistakeDto ToDto(this MistakeEntity entity)
+    internal static MistakeDto ToDto(this MistakeEntity entity, bool isCompress)
     {
         return new MistakeDto
         {
             Id = entity.Id,
             SubjectId = entity.Subject,
             Date = entity.Date,
-            ImageData = ImageTool.ToBase64(entity.Source),
+            ImageData = isCompress ? ImageTool.ToBase64(ThumbnailImage.Compress(entity.Source)) : ImageTool.ToBase64(entity.Source),
             Comments = entity.Comments,
             Archived = entity.Archived()
         };
