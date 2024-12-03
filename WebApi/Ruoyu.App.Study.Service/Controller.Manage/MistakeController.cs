@@ -38,7 +38,7 @@ public class MistakeController : ControllerBase
         });
     }
 
-    [HttpGet("MistakeDetail")]
+    [HttpGet("Detail")]
     [ProducesResponseType(typeof(MistakeDto), 200)]
     public async Task<IActionResult> Detail(string stu, string mistakeId)
     {

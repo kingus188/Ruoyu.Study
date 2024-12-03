@@ -137,6 +137,7 @@ public class MistakeController : NormalUserControllerBase
         var where = new WhereConditions();
         where.Add(MistakeTable.Id, mistakeId);
         var dbEngine = StudentDb.GetIfExist(stu);
-        return dbEngine?.Select<MistakeEntity>(where, null)?.FirstOrDefault()?.ToDto(false);
+        var mistake = dbEngine?.Select<MistakeEntity>(where, null)?.FirstOrDefault();
+        return mistake?.ToDto(false);
     }
 }
