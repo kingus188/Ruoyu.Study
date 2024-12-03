@@ -20,6 +20,8 @@ public class MistakeDto : AddMistakeDto
     public string Comments { get; set; }
 
     public bool Archived { get; set; }
+
+    public string LibraryId { get; set; }
 }
 
 public class QueryMistakeDto
@@ -40,7 +42,7 @@ public class SetSyncFlagDto
     public string Comments { get; set; }
 }
 
-public class RedoMistakeDto
+public class CreateRedoMistakeTaskDto
 {
     public int SubjectId { get; set; }
 

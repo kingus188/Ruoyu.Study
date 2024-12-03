@@ -7,8 +7,8 @@ namespace Ruoyu.Infrastructure.Study.Database.Entity.Student;
 [MapTable(Name = TaskTable.TableName)]
 public class TaskEntity
 {
-    [MapColumn(Name = TaskTable.Id, PrimaryKey = true)]
-    public string Id { get; set; }
+    [MapColumn(Name = TaskTable.ItemId, PrimaryKey = true)]
+    public string ItemId { get; set; }
 
     [MapColumn(Name = TaskTable.TaskId)]
     public string TaskId { get; set; }
@@ -16,7 +16,7 @@ public class TaskEntity
     [MapColumn(Name = TaskTable.LibraryId)]
     public string LibraryId { get; set; }
     
-#nullable enable
+    #nullable enable
     [MapColumn(Name = TaskTable.ResultImg)]
     public string? ResultImg { get; set; }
 
@@ -29,9 +29,9 @@ public class TaskEntity
     [MapColumn(Name = TaskTable.IsCorrect)]
     public string? IsCorrect { get; set; }
 
-    [MapColumn(Name = TaskTable.Feedback)]
-    public string? Feedback { get; set; }
-
     [MapColumn(Name = TaskTable.GradingDate)]
     public DateTime? GradingDate { get; set; }
+
+    [MapColumn(Name = TaskTable.Feedback)]
+    public string? Feedback { get; set; }
 }

@@ -4,7 +4,7 @@ namespace Ruoyu.App.Study.Dto;
 
 public class TaskDto
 {
-    public string Id { get; set; }
+    public string TaskId { get; set; }
 
     public int Subject { get; set; }
 
@@ -12,5 +12,5 @@ public class TaskDto
 
     public DateTime AssignedDate { get; set; }
 
-    public int Count { get; set; }
+    public int ItemCount { get; set; }
 }

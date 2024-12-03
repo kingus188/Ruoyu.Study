@@ -41,13 +41,13 @@ public static class StudyTaskService
     {
         var where = new WhereConditions();
         where.Add(TaskTable.TaskId, taskId);
-        var orderBy = new OrderByCondition(TaskTable.Id);
+        var orderBy = new OrderByCondition(TaskTable.ItemId);
         var columns = new ColumnParam();
-        columns.AddSelect(TaskTable.Id);
+        columns.AddSelect(TaskTable.ItemId);
         columns.AddSelect(TaskTable.LibraryId);
         var taskItems = dbEngine.PageSelect(rec => new TaskEntity
             {
-                Id = rec[0].ToString(),
+                ItemId = rec[0].ToString(),
                 LibraryId = rec[1].ToString()
             },
             TaskTable.TableName, where, orderBy, columns, pageParam, out totalPage, out totalCount);
@@ -74,7 +74,7 @@ public static class StudyTaskService
     private static string AddTask(StudentDbEngine dbEngine, IDbTransaction tran,
         List<string> libraryIdList, int subject, int grade)
     {
-        var recordId = dbEngine.GenerateId<long>(TaskTable.TableName, TaskTable.Id, currentId =>
+        var recordId = dbEngine.GenerateId<long>(TaskTable.TableName, TaskTable.ItemId, currentId =>
         {
             if (currentId <= 0)
             {
@@ -91,7 +91,7 @@ public static class StudyTaskService
         {
             var taskEntity = new TaskEntity
             {
-                Id = recordId.ToString(),
+                ItemId = recordId.ToString(),
                 TaskId = taskId,
                 LibraryId = libId
             };

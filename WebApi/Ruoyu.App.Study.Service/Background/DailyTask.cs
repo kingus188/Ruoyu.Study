@@ -18,16 +18,18 @@ internal class DailyTask : BackgroundTaskBase
 
     internal override bool ShouldExecute()
     {
+        var isNeverExecution = LastExecutionTime == DateTime.MinValue;
+        if(isNeverExecution)
+        {
+            return true;
+        }
+
         var now = DateTime.UtcNow;
-
         // 判断当前时间是否达到执行的运行时间
-        var isExecutionHour = now.AddHours(8).Hour == 15;
-
+        var isExecutionHour = now.AddHours(8).Hour == 2;
         // 检查距离上次执行时间是否超过2小时
-        var isMoreThanTwoHoursSinceLastExecution =
-            LastExecutionTime == DateTime.MinValue
-            || now.Subtract(LastExecutionTime) >= TimeSpan.FromHours(2);
-
+        var isMoreThanTwoHoursSinceLastExecution = now.Subtract(LastExecutionTime) >= TimeSpan.FromHours(2);
+        
         return isExecutionHour && isMoreThanTwoHoursSinceLastExecution;
     }
 

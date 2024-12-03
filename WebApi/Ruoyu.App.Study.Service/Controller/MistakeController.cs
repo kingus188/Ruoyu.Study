@@ -100,7 +100,7 @@ public class MistakeController : NormalUserControllerBase
 
     [HttpPost("Redo/auto")]
     [ProducesResponseType(typeof(string), 200)]
-    public async Task<IActionResult> Redo([FromBody] RedoMistakeDto request, [FromQuery] string stu)
+    public async Task<IActionResult> Redo([FromBody] CreateRedoMistakeTaskDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, _ =>
         {

@@ -28,11 +28,11 @@ public class TaskController : NormalUserControllerBase
             {
                 result.Add(new TaskDto
                 {
-                    Id = group.Key,
+                    TaskId = group.Key,
                     AssignedDate = group.Value[0].AssignedDate,
                     Subject = group.Value[0].Subject,
                     Grade = group.Value[0].Grade,
-                    Count = group.Value.Count,
+                    ItemCount = group.Value.Count,
                 });
             }
             return Ok(result);

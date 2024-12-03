@@ -6,8 +6,8 @@ namespace Ruoyu.Infrastructure.Study.Database.Entity.Student;
 
 public class TaskView
 {
-    [MapColumn(Name = TaskTable.Id)]
-    public string Id { get; set; }
+    [MapColumn(Name = TaskTable.ItemId)]
+    public string ItemId { get; set; }
 
     [MapColumn(Name = TaskTable.TaskId)]
     public string TaskId { get; set; }

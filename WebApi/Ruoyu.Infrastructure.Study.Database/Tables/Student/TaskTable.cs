@@ -5,13 +5,13 @@ namespace Ruoyu.Infrastructure.Study.Database.Tables.Student;
 
 public static class TaskTable
 {
-    internal const int IdLength = 10;
+    internal const int ItemIdLength = 10;
 
     [DbTableName]
     public const string TableName = "TaskTable";
 
-    [DbPrimaryKeyString(Length = IdLength)]
-    public const string Id = "id";
+    [DbPrimaryKeyString(Length = ItemIdLength)]
+    public const string ItemId = "itemId";
 
     [DbColumnString]
     public const string TaskId = "taskId";
@@ -31,9 +31,9 @@ public static class TaskTable
     [DbColumn(Type = DbType.Boolean, AllowEmpty = true)]
     public const string IsCorrect = "isCorrect";
 
-    [DbColumnString(Length = 3000, AllowUnicode = true, AllowEmpty = true)]
-    public const string Feedback = "feeback";
-
     [DbColumn(Type = DbType.DateTime, AllowEmpty = true)]
     public const string GradingDate = "gradingDate";
+
+    [DbColumnString(Length = 3000, AllowUnicode = true, AllowEmpty = true)]
+    public const string Feedback = "feeback";
 }
