@@ -49,7 +49,7 @@ public class TrainingController : ControllerBase
             }
 
             // 返回缩略图的Base64字符串
-            var thumbnail = await ThumbnailImage.GetBase64(file.OpenReadStream());
+            var thumbnail = ThumbnailImage.GetBase64(file.OpenReadStream());
             
             return Ok(new
             {
