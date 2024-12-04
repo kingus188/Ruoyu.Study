@@ -39,12 +39,14 @@ public static class ImageTool
         return Convert.ToBase64String(imageData);
     }
 
-    public static byte[] ToImageBytes(string text, 
-        int width = 800, int height = 200, string fontFamily = "Arial", float fontSize = 48, float x = 10, float y = 10)
+    public static byte[] StringToImage(string text,
+        int width = 210, int height = 40,
+        string fontFamily = "Arial", float fontSize = 24,
+        float x = 10, float y = 10)
     {
         if (string.IsNullOrEmpty(text))
             throw new ArgumentException("Text cannot be null or empty.", nameof(text));
-        
+
         // 创建字体
         var font = SystemFonts.CreateFont(fontFamily, fontSize);
         // 创建空白图像并填充背景色为白色
@@ -54,6 +56,53 @@ public static class ImageTool
         // 将图像保存到内存流并转换为字节数组
         using var ms = new MemoryStream();
         image.Save(ms, new PngEncoder());
+        return ms.ToArray();
+    }
+
+    public static byte[] CombineImagesToA4Proportional(byte[] imageBytes1, byte[] imageBytes2, byte[] imageBytes3, 
+        int dpi = 300)
+    {
+        // Define A4 width in pixels at 300 DPI.
+        const float mmToInch = 1 / 25.4f;
+        // A4 width in pixels
+        var a4WidthPx = (int)(210 * mmToInch * dpi); 
+        // Define margins in pixels (assuming 10mm margins all around).
+        var marginPx = (int)(10 * mmToInch * dpi);
+
+        // Load the images from byte arrays.
+        using var image1 = Image.Load<Rgba32>(imageBytes1);
+        using var image2 = Image.Load<Rgba32>(imageBytes2);
+        using var image3 = Image.Load<Rgba32>(imageBytes3);
+
+        // Calculate combined dimensions and scale factor for image3 if necessary.
+        if ((image1.Width + image3.Width + marginPx * 2) > a4WidthPx)
+        {
+            var scaleFactor = (float)(a4WidthPx - marginPx * 2 - image1.Width) / image3.Width;
+            var targetWidth = (int)(image3.Width * scaleFactor);
+            var targetHeight = (int)(image3.Height * scaleFactor);
+            image3.Mutate(ctx => ctx.Resize(targetWidth, targetHeight));
+        }
+
+        // Recalculate the combined width and height of the images with margins after scaling.
+        var combinedHeight = marginPx + Math.Max(image1.Height, image2.Height + image3.Height);
+        // Create a new blank image with the calculated size and white background.
+        using var combinedImage = new Image<Rgba32>(a4WidthPx, combinedHeight, Color.White);
+
+        var writeImage1 = image1;
+        var writeImage2 = image2;
+        var writeImage3 = image3;
+        // Draw the images onto the combined image with specified positions including margins
+        combinedImage.Mutate(ctx =>
+        {
+            ctx
+            .DrawImage(writeImage1, new Point(x: marginPx, y: marginPx), 1f)
+            .DrawImage(writeImage2, new Point(x: marginPx + writeImage1.Width, y: marginPx), 1f)
+            .DrawImage(writeImage3, new Point(x: marginPx + writeImage1.Width, y: marginPx + writeImage2.Height), 1f);
+        });
+
+        // Save the combined image to a byte array.
+        using var ms = new MemoryStream();
+        combinedImage.SaveAsPng(ms);
         return ms.ToArray();
     }
 }

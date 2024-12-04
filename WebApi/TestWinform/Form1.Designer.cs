@@ -32,12 +32,14 @@
             btn_Select = new Button();
             btn_Call = new Button();
             pictureBox1 = new PictureBox();
+            button1 = new Button();
             pal_Bottom.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)pictureBox1).BeginInit();
             SuspendLayout();
             // 
             // pal_Bottom
             // 
+            pal_Bottom.Controls.Add(button1);
             pal_Bottom.Controls.Add(btn_Select);
             pal_Bottom.Controls.Add(btn_Call);
             pal_Bottom.Dock = DockStyle.Bottom;
@@ -78,6 +80,16 @@
             pictureBox1.TabIndex = 1;
             pictureBox1.TabStop = false;
             // 
+            // button1
+            // 
+            button1.Location = new Point(12, 11);
+            button1.Name = "button1";
+            button1.Size = new Size(75, 23);
+            button1.TabIndex = 2;
+            button1.Text = "button1";
+            button1.UseVisualStyleBackColor = true;
+            button1.Click += button1_Click;
+            // 
             // Form1
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
@@ -98,5 +110,6 @@
         private Button btn_Select;
         private Button btn_Call;
         private PictureBox pictureBox1;
+        private Button button1;
     }
 }

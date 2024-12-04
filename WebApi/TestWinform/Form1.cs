@@ -27,7 +27,7 @@ namespace TestWinform
 
         private void btn_Call_Click(object sender, EventArgs e)
         {
-            if(pictureBox1.Image != null)
+            if (pictureBox1.Image != null)
             {
                 using var ms = new MemoryStream();
                 pictureBox1.Image.Save(ms, pictureBox1.Image.RawFormat);
@@ -44,6 +44,12 @@ namespace TestWinform
             using var ms = new MemoryStream(bytes);
             var image = Image.FromStream(ms);
             pictureBox1.Image = image;
+        }
+
+        private void button1_Click(object sender, EventArgs e)
+        {
+            using var form = new CombineImageForm();
+            form.ShowDialog();
         }
     }
 }

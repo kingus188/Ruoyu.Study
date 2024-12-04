@@ -8,10 +8,17 @@ public class UnitTest1
     [TestMethod]
     public void TestMethod1()
     {
-        var bytes = QrCode.Generate("12346");
-        var str = ImageTool.ToBase64(bytes);
+        var qrBytes = QrCode.Generate("12346");
+        var qrStr = ImageTool.ToBase64(qrBytes);
 
-        bytes = ImageTool.ToImageBytes("241203033808861"); 
-        str = ImageTool.ToBase64(bytes);
+        var codeBytes = ImageTool.StringToImage("241203033808861"); 
+        var codeStr = ImageTool.ToBase64(codeBytes);
+
+        var dir = Directory.GetCurrentDirectory();
+        var path = Path.Combine(dir, "31.jpg");
+        var imageBytes = File.ReadAllBytes(path);
+
+        var combine = ImageTool.CombineImagesToA4Proportional(qrBytes, codeBytes, imageBytes);
+        var basr64 = ImageTool.ToBase64(combine);
     }
 }

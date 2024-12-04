@@ -9,7 +9,8 @@ namespace Ruoyu.Infrastructure.Study.Tools;
 public static class ThumbnailImage
 {
     public static byte[] Compress(byte[] imageData, 
-        int targetSizeInBytes = 50 * 1024, int widthOrHeightLimit = 100)
+        int targetSizeInBytes = 50 * 1024, // 50K
+        int widthOrHeightLimit = 100)
     {
         // 检查是否需要按比例缩小图像
         using var image = Image.Load(imageData);
@@ -18,7 +19,7 @@ public static class ThumbnailImage
             var ratio = Math.Min((float)widthOrHeightLimit / image.Width, (float)widthOrHeightLimit / image.Height);
             var newWidth = (int)(image.Width * ratio);
             var newHeight = (int)(image.Height * ratio);
-            image.Mutate(x => x.Resize(newWidth, newHeight));
+            image.Mutate(ctx => ctx.Resize(newWidth, newHeight));
         }
 
         // 首先尝试以最高质量保存调整尺寸后的图像
