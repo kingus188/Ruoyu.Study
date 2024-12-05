@@ -105,7 +105,7 @@ public class MistakeController : NormalUserControllerBase
         return await DoIfMyStudent(stu, _ =>
         {
             var dbEngine = StudentDb.Get(stu);
-            var taskId = StudyTaskService.AddTask(dbEngine,
+            var taskId = TaskService.AddTask(dbEngine,
                 (StudentDbEngine engine, IDbTransaction tran, out int subject, out int grade)
                     =>
                 {
@@ -125,7 +125,7 @@ public class MistakeController : NormalUserControllerBase
         return await DoIfMyStudent(stu, _ =>
         {
             var dbEngine = StudentDb.Get(stu);
-            var taskId = StudyTaskService.AddTask(dbEngine, 
+            var taskId = TaskService.AddTask(dbEngine, 
                 (StudentDbEngine engine, IDbTransaction tran, out int subject, out int grade)
                 => MistakeService.GetLibraryIdList(engine, tran, mistakes, out subject, out grade));
             return Ok(taskId);

@@ -20,8 +20,6 @@ public class MistakeDto : AddMistakeDto
     public string Comments { get; set; }
 
     public bool Archived { get; set; }
-
-    public string LibraryId { get; set; }
 }
 
 public class QueryMistakeDto

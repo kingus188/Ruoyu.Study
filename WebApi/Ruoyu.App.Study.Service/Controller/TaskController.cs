@@ -23,7 +23,7 @@ public class TaskController : NormalUserControllerBase
         {
             var result = new List<TaskDto>();
             var dbEngine = StudentDb.Get(stu);
-            var dic = StudyTaskService.Unfinished(dbEngine);
+            var dic = TaskService.Unfinished(dbEngine);
             foreach(var group in dic)
             {
                 result.Add(new TaskDto
@@ -47,15 +47,18 @@ public class TaskController : NormalUserControllerBase
         {
             var pageParam = request.GetPageParam();
             var dbEngine = StudentDb.Get(stu);
-            var data = StudyTaskService.GetPrintDetail(dbEngine,
-                QuestionLibraryDb.GetQuestionDb,
-                request.Id, pageParam, out var totalPage, out var totalCount);
-            return Ok(new PageResultDto<string>
+            return dbEngine.Executor.Execute(con =>
             {
-                Items = data.Select(ImageTool.ToBase64).ToList(),
-                PageNumber = request.PageNumber,
-                TotalPage = totalPage,
-                TotalCount = totalCount
+                var data = TaskService.GetPrintImage(dbEngine, con,
+                    QuestionLibraryDb.GetQuestionDb,
+                    request.Id, pageParam, out var totalPage, out var totalCount);
+                return Ok(new PageResultDto<string>
+                {
+                    Items = data.Select(ImageTool.ToBase64).ToList(),
+                    PageNumber = request.PageNumber,
+                    TotalPage = totalPage,
+                    TotalCount = totalCount
+                });
             });
         });
     }

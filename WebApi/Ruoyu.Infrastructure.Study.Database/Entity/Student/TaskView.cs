@@ -1,4 +1,5 @@
-﻿using Qz.Infra.Database.Entity;
+﻿using Qz.Infra.Database.Condition;
+using Qz.Infra.Database.Entity;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using System;
 
@@ -6,6 +7,9 @@ namespace Ruoyu.Infrastructure.Study.Database.Entity.Student;
 
 public class TaskView
 {
+    public static JoinConditions JoinTable = new JoinConditions(TaskTable.TableName, TaskTable.TaskId,
+        TaskInfoTable.TableName, TaskInfoTable.TaskId, JoinType.Left);
+
     [MapColumn(Name = TaskTable.ItemId)]
     public string ItemId { get; set; }
 
