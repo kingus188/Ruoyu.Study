@@ -19,7 +19,8 @@ public class StudentDbEngine : DbEngine
             new(typeof(MistakeTable)),
             new(typeof(TaskTable)),
             new(typeof(TaskInfoTable)),
-            new(typeof(TaskCacheTable)),
+            new(typeof(TaskPrintCacheTable)),
+            new(typeof(TaskUploadCacheTable))
         };
     }
 }

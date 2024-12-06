@@ -1,5 +1,6 @@
 ﻿using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Convert;
+using Qz.Infra.Database.Input;
 using Qz.Infra.Database.Params;
 using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Question;
@@ -15,7 +16,8 @@ namespace Ruoyu.Domain.Study;
 
 public static class TaskService
 {
-    public static string AddTask(StudentDbEngine dbEngine, GetLibraryIdListForTask func)
+    public static string AddNew(StudentDbEngine dbEngine,
+        GetLibraryIdListForTask func)
     {
         return dbEngine.Executor.Transaction(tran =>
         {
@@ -25,6 +27,7 @@ public static class TaskService
                 return string.Empty;
             }
 
+            // TODO: use int itemid.
             var itemId = dbEngine.GenerateId<long>(TaskTable.TableName, TaskTable.ItemId, currentId =>
             {
                 if (currentId <= 0)
@@ -71,11 +74,11 @@ public static class TaskService
         where.AddIsNull(TaskTable.SubmissionDate);
         var orderBy = new OrderByCondition(TaskInfoTable.AssignedDate, true);
         var entities = dbEngine.Select(DbConverter.ToEntity<TaskView>, TaskView.JoinTable, where, orderBy);
-        
+
         var result = new Dictionary<string, List<TaskView>>();
         foreach (var item in entities)
         {
-            if(!result.ContainsKey(item.TaskId))
+            if (!result.ContainsKey(item.TaskId))
             {
                 result.Add(item.TaskId, new List<TaskView>());
             }
@@ -86,25 +89,77 @@ public static class TaskService
     }
 
     public static List<byte[]> GetPrintImage(StudentDbEngine stuDb, IDbConnection stuDbCon,
-        GetQuestionDbEventHandler getLibDb,
+        GetQuestionDb getLibDb,
         string taskId, PageParam pageParam, out int totalPage, out int totalCount)
     {
         var where = new WhereConditions();
-        where.Add(TaskCacheTable.TaskId, taskId);
-        if (!stuDb.Exist(TaskCacheTable.TableName, where, stuDbCon))
+        where.Add(TaskPrintCacheTable.TaskId, taskId);
+        if (!stuDb.Exist(TaskPrintCacheTable.TableName, where, stuDbCon))
         {
-            CreateTaskCache(stuDb, stuDbCon, getLibDb, taskId);
+            CreateTaskPrintCache(stuDb, stuDbCon, getLibDb, taskId);
             // 只保留最近一段时间的缓存
-            DeleteTaskCache(stuDb, stuDbCon);
+            DeleteTaskPrintCache(stuDb, stuDbCon);
         }
 
-        var caches = stuDb.PageSelect<TaskCache>(where, new OrderByCondition(TaskCacheTable.Sort), pageParam, 
+        var caches = stuDb.PageSelect<TaskPrintCacheEntity>(where, new OrderByCondition(TaskPrintCacheTable.Sort), pageParam,
             out totalPage, out totalCount, stuDbCon);
         return caches.Select(p => p.Image).ToList();
     }
 
-    private static void CreateTaskCache(StudentDbEngine stuDb, IDbConnection stuDbCon,
-        GetQuestionDbEventHandler getLibDb, string taskId)
+    public static List<TaskUploadCacheEntity> CheckUploadCache(StudentDbEngine dbEngine, IDbTransaction tran,
+        List<TaskUploadCacheInfo> data)
+    {
+        if (data.Any(p =>
+            string.IsNullOrEmpty(p.Id)
+            || string.IsNullOrEmpty(p.TaskItemId)))
+        {
+            return null;
+        }
+
+        foreach(var item in data)
+        {
+            var where = new WhereConditions();
+            where.Add(TaskTable.ItemId, item.TaskItemId);
+            where.AddIsNull(TaskTable.SubmissionDate);
+            if(!dbEngine.Exist(TaskTable.TableName, where, null, tran))
+            {
+                return null;
+            }
+        }
+
+        var result = new List<TaskUploadCacheEntity>();
+        foreach(var item in data)
+        {
+            var entity = dbEngine.Select<TaskUploadCacheEntity>(item.Id, null, tran).FirstOrDefault();
+            if (entity == null)
+            {
+                return null;
+            }
+            result.Add(entity);
+        }
+
+        return result;
+    }
+
+    public static void CommitUploadCache(StudentDbEngine dbEngine, IDbTransaction tran,
+        List<TaskUploadCacheEntity> entities)
+    {
+        var now = DateTime.UtcNow;
+        foreach (var item in entities)
+        {
+            var input = new InputValues();
+            input.Add(TaskTable.SubmissionDate, now);
+            input.Add(TaskTable.ResultImg, item.UploadImage);
+            var where = new WhereConditions();
+            where.Add(TaskTable.ItemId, item.TaskItemId);
+            dbEngine.Update(TaskTable.TableName, input, where, null, tran);
+
+            dbEngine.Delete<TaskUploadCacheEntity>(item.Id, null, tran);
+        }
+    }
+
+    private static void CreateTaskPrintCache(StudentDbEngine stuDb, IDbConnection stuDbCon,
+        GetQuestionDb getLibDb, string taskId)
     {
         var where = new WhereConditions();
         where.Add(TaskTable.TaskId, taskId);
@@ -118,7 +173,7 @@ public static class TaskService
         var images = GenerateImage(getLibDb, taskViewItems);
 
         var now = DateTime.UtcNow;
-        var entities = images.Select((img, index) => new TaskCache
+        var entities = images.Select((img, index) => new TaskPrintCacheEntity
         {
             TaskId = taskId,
             Image = img,
@@ -129,7 +184,7 @@ public static class TaskService
         stuDb.Insert(entities, 5, stuDbCon);
     }
 
-    private static List<byte[]> GenerateImage(GetQuestionDbEventHandler getLibDb,
+    private static List<byte[]> GenerateImage(GetQuestionDb getLibDb,
         List<TaskView> tasks)
     {
         var dbEngine = getLibDb(tasks[0].Subject, tasks[0].Grade);
@@ -153,15 +208,22 @@ public static class TaskService
         return result;
     }
 
-    private static void DeleteTaskCache(StudentDbEngine dbEngine, IDbConnection con)
+    private static void DeleteTaskPrintCache(StudentDbEngine dbEngine, IDbConnection con)
     {
         var where = new WhereConditions();
-        where.Add(TaskCacheTable.Date, DateTime.UtcNow.AddDays(-60), WhereOperator.LessThan);
-        dbEngine.Delete(TaskCacheTable.TableName, where, con);
+        where.Add(TaskPrintCacheTable.Date, DateTime.UtcNow.AddDays(-60), WhereOperator.LessThan);
+        dbEngine.Delete(TaskPrintCacheTable.TableName, where, con);
     }
+}
+
+public class TaskUploadCacheInfo
+{
+    public string Id { get; set; }
+
+    public string TaskItemId { get; set; }
 }
 
 public delegate List<string> GetLibraryIdListForTask(StudentDbEngine dbEngine, IDbTransaction tran,
     out int subject, out int grade);
 
-public delegate QuestionDbEngine GetQuestionDbEventHandler(int subject, int grade);
+public delegate QuestionDbEngine GetQuestionDb(int subject, int grade);

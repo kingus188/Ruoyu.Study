@@ -3,10 +3,10 @@ using System.Data;
 
 namespace Ruoyu.Infrastructure.Study.Database.Tables.Student;
 
-public static class TaskCacheTable
+public static class TaskPrintCacheTable
 {
     [DbTableName]
-    public const string TableName = "TaskCacheTable";
+    public const string TableName = "TaskPrintCacheTable";
 
     [DbColumnString]
     public const string TaskId = "taskId";

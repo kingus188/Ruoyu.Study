@@ -14,3 +14,15 @@ public class TaskDto
 
     public int ItemCount { get; set; }
 }
+
+public class TaskUploadCacheInfoDto
+{
+    public string Id { get; set; }
+
+    public string TaskItemId { get; set; }
+}
+
+public class TaskUploadCacheDto : TaskUploadCacheInfoDto
+{
+    public string Image { get; set; }
+}

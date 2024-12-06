@@ -18,6 +18,12 @@ internal class DailyTask : BackgroundTaskBase
 
     internal override bool ShouldExecute()
     {
+#if DEBUG
+        var now = DateTime.UtcNow;
+
+        return LastExecutionTime == DateTime.MinValue
+               || now.Subtract(LastExecutionTime) >= TimeSpan.FromMinutes(10);
+#else
         var isNeverExecution = LastExecutionTime == DateTime.MinValue;
         if(isNeverExecution)
         {
@@ -31,6 +37,8 @@ internal class DailyTask : BackgroundTaskBase
         var isMoreThanTwoHoursSinceLastExecution = now.Subtract(LastExecutionTime) >= TimeSpan.FromHours(2);
         
         return isExecutionHour && isMoreThanTwoHoursSinceLastExecution;
+
+#endif
     }
 
     protected override void DoWork()

@@ -21,8 +21,13 @@ internal class HourlyTask : BackgroundTaskBase
     {
         var now = DateTime.UtcNow;
 
+#if DEBUG
+        return LastExecutionTime == DateTime.MinValue
+               || now.Subtract(LastExecutionTime) >= TimeSpan.FromMinutes(5);
+#else
         return LastExecutionTime == DateTime.MinValue
                || now.Subtract(LastExecutionTime) >= TimeSpan.FromMinutes(50);
+#endif
     }
 
     protected override void DoWork()
