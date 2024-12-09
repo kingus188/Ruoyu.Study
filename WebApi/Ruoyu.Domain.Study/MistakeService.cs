@@ -120,10 +120,10 @@ public static partial class MistakeService
             columns.AddSelect(MistakeTable.Grade);
             var data = dbEngine.Select(rec => new MistakeData
             {
-                LibId = rec[0].ToString(),
-                Subject = int.Parse(rec[1].ToString()),
-                Grade = int.Parse(rec[2].ToString())
-            }, MistakeTable.TableName, where, null, null, tran).First();
+                LibId = rec[MistakeTable.LibId].ToString(),
+                Subject = int.Parse(rec[MistakeTable.Subject].ToString()),
+                Grade = int.Parse(rec[MistakeTable.Grade].ToString())
+            }, MistakeTable.TableName, where, null, columns, null, tran).First();
             dataList.Add(data);
         }
 
@@ -156,8 +156,8 @@ public static partial class MistakeService
 
     private class MistakeData
     {
-        public string LibId { get; set; }
-        public int Subject { get; set; }
-        public int Grade { get; set; }
+        public string LibId { get; init; }
+        public int Subject { get; init; }
+        public int Grade { get; init; }
     }
 }

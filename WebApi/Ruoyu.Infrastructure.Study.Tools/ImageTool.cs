@@ -41,14 +41,23 @@ public static class ImageTool
 
     public static byte[] StringToImage(string text,
         int width = 210, int height = 40,
-        string fontFamily = "Arial", float fontSize = 24,
+        string fontFamily = "Liberation Sans", float fontSize = 24,
         float x = 10, float y = 10)
     {
         if (string.IsNullOrEmpty(text))
             throw new ArgumentException("Text cannot be null or empty.", nameof(text));
 
-        // 创建字体
-        var font = SystemFonts.CreateFont(fontFamily, fontSize);
+        Font font;
+        try
+        {
+            // 创建字体
+            font = SystemFonts.CreateFont(fontFamily, fontSize);
+        }
+        catch
+        {
+            font = SystemFonts.CreateFont("Arial", fontSize);
+        }
+
         // 创建空白图像并填充背景色为白色
         using var image = new Image<Rgba32>(width, height, new Rgba32(255, 255, 255, 255));
         // 在图像上绘制文本，使用固定的x和y坐标

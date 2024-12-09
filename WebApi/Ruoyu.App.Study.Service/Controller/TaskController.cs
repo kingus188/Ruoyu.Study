@@ -7,7 +7,6 @@ using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Tools;
-using System.Collections.Generic;
 
 namespace Ruoyu.App.Study.Service.Controller;
 
