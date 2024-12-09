@@ -75,7 +75,9 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "TestWinform", "TestWinform\
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "8_Test", "8_Test", "{A86ACB94-F75B-4DC3-B515-A5109F44F0D1}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TestProject1", "TestProject1\TestProject1.csproj", "{7C14CBEE-4FB9-4F89-9A14-A53E998EA60B}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "TestProject1", "TestProject1\TestProject1.csproj", "{7C14CBEE-4FB9-4F89-9A14-A53E998EA60B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Infrastructure.Study.BaiduQrCode", "Ruoyu.Infrastructure.Study.BaiduQrCode\Ruoyu.Infrastructure.Study.BaiduQrCode.csproj", "{AA94E3EE-B215-4BCB-A1E5-603168F2D2E6}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -183,6 +185,10 @@ Global
 		{7C14CBEE-4FB9-4F89-9A14-A53E998EA60B}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{7C14CBEE-4FB9-4F89-9A14-A53E998EA60B}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{7C14CBEE-4FB9-4F89-9A14-A53E998EA60B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AA94E3EE-B215-4BCB-A1E5-603168F2D2E6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AA94E3EE-B215-4BCB-A1E5-603168F2D2E6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AA94E3EE-B215-4BCB-A1E5-603168F2D2E6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AA94E3EE-B215-4BCB-A1E5-603168F2D2E6}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -217,6 +223,7 @@ Global
 		{6819DE10-6B06-4C7B-921A-3CD5DF4AFEE4} = {81CFCC60-D738-4313-9ACB-B89BB16F31C6}
 		{D003DC05-E2E1-49B8-9855-82D510658E21} = {47984B61-6982-4BFA-ABB3-D9D6D5D78101}
 		{7C14CBEE-4FB9-4F89-9A14-A53E998EA60B} = {A86ACB94-F75B-4DC3-B515-A5109F44F0D1}
+		{AA94E3EE-B215-4BCB-A1E5-603168F2D2E6} = {28989948-03F8-42E8-88D8-7D1620FD48AB}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {73990CCB-8587-44E4-9748-7FB5FCD37562}

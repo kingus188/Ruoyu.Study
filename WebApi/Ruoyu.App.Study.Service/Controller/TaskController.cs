@@ -48,9 +48,9 @@ public class TaskController : NormalUserControllerBase
         {
             var pageParam = request.GetPageParam();
             var dbEngine = StudentDb.Get(stu);
-            return dbEngine.Executor.Execute(con =>
+            return dbEngine.Executor.Transaction(tran =>
             {
-                var data = TaskService.GetPrintImage(dbEngine, con,
+                var data = TaskService.GetPrintImage(dbEngine, tran,
                     QuestionLibraryDb.GetQuestionDb,
                     request.Id, pageParam, out var totalPage, out var totalCount);
                 return Ok(new PageResultDto<string>

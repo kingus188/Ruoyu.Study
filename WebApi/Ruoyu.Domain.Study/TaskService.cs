@@ -88,21 +88,22 @@ public static class TaskService
         return result;
     }
 
-    public static List<byte[]> GetPrintImage(StudentDbEngine stuDb, IDbConnection stuDbCon,
+    public static List<byte[]> GetPrintImage(StudentDbEngine stuDb, IDbTransaction stuDbTran,
         GetQuestionDb getLibDb,
         string taskId, PageParam pageParam, out int totalPage, out int totalCount)
     {
         var where = new WhereConditions();
         where.Add(TaskPrintCacheTable.TaskId, taskId);
-        if (!stuDb.Exist(TaskPrintCacheTable.TableName, where, stuDbCon))
+        if (!stuDb.Exist(TaskPrintCacheTable.TableName, where, null, stuDbTran))
         {
-            CreateTaskPrintCache(stuDb, stuDbCon, getLibDb, taskId);
+            CreateTaskPrintCache(stuDb, stuDbTran, getLibDb, taskId);
             // 只保留最近一段时间的缓存
-            DeleteTaskPrintCache(stuDb, stuDbCon);
+            DeleteTaskPrintCache(stuDb, stuDbTran);
         }
 
-        var caches = stuDb.PageSelect<TaskPrintCacheEntity>(where, new OrderByCondition(TaskPrintCacheTable.Sort), pageParam,
-            out totalPage, out totalCount, stuDbCon);
+        var caches = stuDb.PageSelect<TaskPrintCacheEntity>(where, 
+            new OrderByCondition(TaskPrintCacheTable.Sort), pageParam,
+            out totalPage, out totalCount, null, stuDbTran);
         return caches.Select(p => p.Image).ToList();
     }
 
@@ -158,13 +159,13 @@ public static class TaskService
         }
     }
 
-    private static void CreateTaskPrintCache(StudentDbEngine stuDb, IDbConnection stuDbCon,
+    private static void CreateTaskPrintCache(StudentDbEngine stuDb, IDbTransaction stuDbTran,
         GetQuestionDb getLibDb, string taskId)
     {
         var where = new WhereConditions();
-        where.Add(TaskTable.TaskId, taskId);
+        where.Add($"{TaskTable.TableName}.{TaskTable.TaskId}", taskId);
         var orderBy = new OrderByCondition(TaskTable.ItemId);
-        var taskViewItems = stuDb.Select(DbConverter.ToEntity<TaskView>, TaskView.JoinTable, where, orderBy, stuDbCon);
+        var taskViewItems = stuDb.Select(DbConverter.ToEntity<TaskView>, TaskView.JoinTable, where, orderBy, null, stuDbTran);
         if (taskViewItems is not { Count: > 0 })
         {
             return;
@@ -181,7 +182,7 @@ public static class TaskService
             Sort = index
         }).ToList();
 
-        stuDb.Insert(entities, 5, stuDbCon);
+        stuDb.Insert(entities, 5, null, stuDbTran);
     }
 
     private static List<byte[]> GenerateImage(GetQuestionDb getLibDb,
@@ -208,11 +209,11 @@ public static class TaskService
         return result;
     }
 
-    private static void DeleteTaskPrintCache(StudentDbEngine dbEngine, IDbConnection con)
+    private static void DeleteTaskPrintCache(StudentDbEngine dbEngine, IDbTransaction tran)
     {
         var where = new WhereConditions();
         where.Add(TaskPrintCacheTable.Date, DateTime.UtcNow.AddDays(-60), WhereOperator.LessThan);
-        dbEngine.Delete(TaskPrintCacheTable.TableName, where, con);
+        dbEngine.Delete(TaskPrintCacheTable.TableName, where, null, tran);
     }
 }
 

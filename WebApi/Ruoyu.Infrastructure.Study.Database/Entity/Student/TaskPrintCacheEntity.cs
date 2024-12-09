@@ -10,12 +10,12 @@ public class TaskPrintCacheEntity
     [MapColumn(Name = TaskPrintCacheTable.TaskId)]
     public string TaskId { get; set; }
 
-    [MapColumn(Name = TaskPrintCacheTable.TaskId)]
+    [MapColumn(Name = TaskPrintCacheTable.Date)]
     public DateTime Date { get; set; }
 
-    [MapColumn(Name = TaskPrintCacheTable.TaskId)]
+    [MapColumn(Name = TaskPrintCacheTable.Image)]
     public byte[] Image { get; set; }
 
-    [MapColumn(Name = TaskPrintCacheTable.TaskId)]
+    [MapColumn(Name = TaskPrintCacheTable.Sort)]
     public int Sort { get; set; }
 }

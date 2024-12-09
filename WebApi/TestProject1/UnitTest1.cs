@@ -9,8 +9,8 @@ public class UnitTest1
     public void TestMethod1()
     {
         var qrBytes = QrCode.Generate("12346");
-        var value = QrCode.ScanFirstQrCode(qrBytes);
         var qrStr = ImageTool.ToBase64(qrBytes);
+        var value = QrCode.ScanFirstQrCode(qrBytes);
 
         var codeBytes = ImageTool.StringToImage("241203033808861"); 
         var codeStr = ImageTool.ToBase64(codeBytes);
