@@ -49,6 +49,10 @@ public class MistakeController : NormalUserControllerBase
             var where = new WhereConditions();
             where.Add(MistakeTable.Subject, request.SubjectId);
             where.Add(MistakeTable.Date, request.Before, WhereOperator.LessThan);
+            if(request.Archived)
+            {
+                where.AddIsNotNull(MistakeTable.LibId);
+            }
             var orderBy = new OrderByCondition(MistakeTable.Date, true);
             var pageParam = new PageParam
             {
