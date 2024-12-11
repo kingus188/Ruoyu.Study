@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
+using Qz.Infra.Auth.WebApi.Background;
 using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain;
 using Ruoyu.Domain.Study;
@@ -8,15 +9,15 @@ using Ruoyu.Infrastructure.Study.Tools;
 
 namespace Ruoyu.App.Study.Service.Background;
 
-internal class DailyTask : BackgroundTaskBase
+public class DailyTask : HeartbeatAction
 {
     public DailyTask(ILogger logger) : base(logger)
     {
     }
 
-    internal override string TaskName => "Daily Task";
+    protected override string Name => "Daily Task";
 
-    internal override bool ShouldExecute()
+    public override bool ShouldExecute()
     {
 #if DEBUG
         var now = DateTime.UtcNow;
@@ -46,7 +47,7 @@ internal class DailyTask : BackgroundTaskBase
         SystemLogService.Add(new SystemLogEntity
         {
             Logger = "Background",
-            Message = $"{TaskName} started"
+            Message = $"{Name} started"
         });
 
         var allMistake = MistakeService.AllUnarchivedMistake(StudentDb.GetIfExist);
