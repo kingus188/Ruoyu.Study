@@ -10,7 +10,7 @@ using Ruoyu.Infrastructure.Study.Database.Entity.Study;
 
 namespace Ruoyu.App.Study.Service.Background;
 
-public class HourlyTask : HeartbeatAction
+internal class HourlyTask : HeartbeatAction
 {
     public HourlyTask(ILogger logger) : base(logger)
     {

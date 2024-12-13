@@ -3,11 +3,11 @@ using Qz.Infra.Auth.WebApi.Background;
 
 namespace Ruoyu.App.Study.Service.Background;
 
-public class MyBackgroundService : HeartbeatBackgroundService
+public class MyBackgroundService : HeartbeatService
 {
     private static readonly TimeSpan HeartBeat = TimeSpan.FromMinutes(10);
 
-    public MyBackgroundService(ILogger<HeartbeatBackgroundService> logger)
+    public MyBackgroundService(ILogger<HeartbeatService> logger)
         : base(logger, HeartBeat, BuildWorker(logger))
     {
     }

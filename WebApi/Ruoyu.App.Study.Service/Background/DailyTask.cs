@@ -9,7 +9,7 @@ using Ruoyu.Infrastructure.Study.Tools;
 
 namespace Ruoyu.App.Study.Service.Background;
 
-public class DailyTask : HeartbeatAction
+internal class DailyTask : HeartbeatAction
 {
     public DailyTask(ILogger logger) : base(logger)
     {
