@@ -4,6 +4,7 @@ using Qz.Infra.Database.Params;
 using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
+using Ruoyu.Infrastructure.Study.Tools;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -24,6 +25,7 @@ public static partial class MistakeService
         dbEngine.Executor.Transaction(tran =>
         {
             entity.Id = dbEngine.GenerateUtcTimeId(MistakeTable.TableName, MistakeTable.Id, null, tran);
+            entity.PHash = PerceptualHash.Calculate(entity.Source);
             dbEngine.Insert(entity, null, tran);
         });
     }
@@ -104,7 +106,7 @@ public static partial class MistakeService
         return libIdList;
     }
 
-    public static List<string> GetLibraryIdList(StudentDbEngine dbEngine, IDbTransaction tran,
+    public static List<string> GetLibraryIdByMistake(StudentDbEngine dbEngine, IDbTransaction tran,
         List<string> mistakes, out int subject, out int grade)
     {
         subject = 0;
@@ -121,19 +123,26 @@ public static partial class MistakeService
             var data = dbEngine.Select(rec => new MistakeData
             {
                 LibId = rec[MistakeTable.LibId].ToString(),
-                Subject = int.Parse(rec[MistakeTable.Subject].ToString()),
-                Grade = int.Parse(rec[MistakeTable.Grade].ToString())
+                Subject = int.TryParse(rec[MistakeTable.Subject].ToString(), out var sub) ? sub : 0,
+                Grade = int.TryParse(rec[MistakeTable.Grade].ToString(), out var gra) ? gra : 0,
             }, MistakeTable.TableName, where, null, columns, null, tran).First();
             dataList.Add(data);
         }
 
-        if (dataList.Count <= 0 || dataList.Count != mistakes.Count)
+        // 每道题都已经入库并且是同年级同学科
+        if (dataList.Count <= 0
+            || dataList.Count != mistakes.Count 
+            || 1 != dataList.Select(p => p.Subject).Distinct().Count() 
+            || 1 != dataList.Select(p => p.Grade).Distinct().Count())
         {
             return null;
         }
-
         subject = dataList[0].Subject;
         grade = dataList[0].Grade;
+        if(subject < 1 || grade < 1)
+        {
+            return null;
+        }
 
         return dataList.Select(p => p.LibId).ToList();
     }

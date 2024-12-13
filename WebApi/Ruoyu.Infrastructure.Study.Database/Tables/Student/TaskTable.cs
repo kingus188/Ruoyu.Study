@@ -10,7 +10,7 @@ public static class TaskTable
     [DbTableName]
     public const string TableName = "TaskTable";
 
-    [DbPrimaryKeyString(Length = ItemIdLength)]
+    [DbPrimaryKeyIdentity]
     public const string ItemId = "itemId";
 
     [DbColumnString]

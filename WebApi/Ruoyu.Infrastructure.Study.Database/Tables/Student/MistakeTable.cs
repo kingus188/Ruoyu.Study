@@ -26,12 +26,15 @@ public static class MistakeTable
     [DbColumnBinary]
     public const string Source = "source";
 
-    [DbColumnString(AllowEmpty = true, Length = QuestionTable.IdLength)]
-    public const string LibId = "libId";
-
     [DbColumn(Type = DbType.Boolean)]
     public const string ReadyToLib = "readyToLib";
 
-    [DbColumnString(Length = 200, AllowEmpty = true, AllowUnicode = true)]
+    [DbColumnString]
+    public const string PHash = "pHash";
+
+    [DbColumnString(AllowEmpty = true, Length = QuestionTable.IdLength)]
+    public const string LibId = "libId";
+
+    [DbColumnString(AllowEmpty = true, Length = 200, AllowUnicode = true)]
     public const string Comments = "comments";
 }

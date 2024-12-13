@@ -25,6 +25,12 @@ public class MistakeController : NormalUserControllerBase
     [ProducesResponseType(typeof(bool), 200)]
     public async Task<IActionResult> Commit([FromBody] AddMistakeDto request, [FromQuery] string stu) 
     {
+        if(string.IsNullOrEmpty(request.ImageData)
+            || string.IsNullOrWhiteSpace(request.ImageData))
+        {
+            return BadRequest("无图片信息");
+        }
+
         return await DoIfMyStudent(stu, stuEntity =>
         {
             var mistakeEntity = request.ToEntityForAdd(stuEntity);
@@ -131,7 +137,7 @@ public class MistakeController : NormalUserControllerBase
             var dbEngine = StudentDb.Get(stu);
             var taskId = TaskService.AddNew(dbEngine, 
                 (StudentDbEngine engine, IDbTransaction tran, out int subject, out int grade)
-                => MistakeService.GetLibraryIdList(engine, tran, mistakes, out subject, out grade));
+                => MistakeService.GetLibraryIdByMistake(engine, tran, mistakes, out subject, out grade));
             return Ok(taskId);
         });
     }

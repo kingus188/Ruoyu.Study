@@ -22,11 +22,14 @@ public class MistakeEntity
     [MapColumn(Name = MistakeTable.Source)]
     public byte[] Source { get; set; }
 
-    [MapColumn(Name = MistakeTable.LibId)]
-    public string LibraryId { get; set; }
-
     [MapColumn(Name = MistakeTable.ReadyToLib)]
     public bool ReadyToLib { get; set; }
+
+    [MapColumn(Name = MistakeTable.PHash)]
+    public string PHash { get; set; }
+
+    [MapColumn(Name = MistakeTable.LibId)]
+    public string LibraryId { get; set; }
 
     [MapColumn(Name = MistakeTable.Comments)]
     public string Comments { get; set; }
