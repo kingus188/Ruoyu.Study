@@ -53,7 +53,7 @@ public class MistakeController : ControllerBase
         {
             var mainDb = DbContainer.Get<MainDbEngine>();
             var studentDb = StudentDb.Get(stu);
-            MistakeService.SetReviewResult(mainDb, studentDb, request, stu);
+            mainDb.SetReviewResult(studentDb, request, stu);
             return Ok();
         });
     }

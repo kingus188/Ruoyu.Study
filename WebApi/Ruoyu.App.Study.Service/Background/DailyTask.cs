@@ -59,33 +59,36 @@ internal class DailyTask : HeartbeatAction
         foreach (var item in allMistake)
         {
             var studentDb = StudentDb.Get(item.Key);
-            foreach(var data in item.Value)
+            studentDb.Executor.Execute(con =>
             {
-                var mistake = studentDb.Select<MistakeEntity>(data.Id).FirstOrDefault();
-                if (mistake == null)
-                { continue; }
-
-                if (mistake.Source == null 
-                    || mistake.Source.Length < 1 
-                    || mistake.Grade <= 0 
-                    || mistake.Subject <= 0)
+                foreach (var data in item.Value)
                 {
-                    mistake.Comments = "请检查图片/年级/科目";
-                    studentDb.Update(mistake);
-                    continue; 
+                    var mistake = studentDb.Select<MistakeEntity>(data.Id, con).FirstOrDefault();
+                    if (mistake == null)
+                    { continue; }
+
+                    if (mistake.Source == null
+                        || mistake.Source.Length < 1
+                        || mistake.Grade <= 0
+                        || mistake.Subject <= 0)
+                    {
+                        studentDb.SetMistakeStatus(mistake.Id, false, "请检查图片/年级/科目", con);
+                        continue;
+                    }
+
+                    var res1 = TextIn.HandWrittenErase(mistake.Source);
+                    var picByteData1 = ImageTool.FromBase64(res1.Result.Image);
+                    var res2 = TextIn.Enhance(picByteData1);
+                    var picByteData2 = ImageTool.FromBase64(res2.Result.Images[0].Image);
+
+                    // 因为不同数据库，这里无法共享链接
+                    var questionDb = QuestionLibraryDb.GetQuestionDb(mistake.Subject, mistake.Grade);
+                    var question = QuestionService.Add(questionDb, picByteData2);
+
+                    mistake.LibraryId = question.Id;
+                    studentDb.Update(mistake, con);
                 }
-
-                var res1 = TextIn.HandWrittenErase(mistake.Source);
-                var picByteData1 = ImageTool.FromBase64(res1.Result.Image);
-                var res2 = TextIn.Enhance(picByteData1);
-                var picByteData2 = ImageTool.FromBase64(res2.Result.Images[0].Image);
-
-                var questionDb = QuestionLibraryDb.GetQuestionDb(mistake.Subject, mistake.Grade);
-                var question = QuestionService.Add(questionDb, picByteData2);
-
-                mistake.LibraryId = question.Id;
-                studentDb.Update(mistake);
-            }
+            });
         }
     }
 }

@@ -35,7 +35,14 @@ public class MistakeController : NormalUserControllerBase
         {
             var mistakeEntity = request.ToEntityForAdd(stuEntity);
             var dbEngine = StudentDb.Get(stu);
-            MistakeService.Add(dbEngine, mistakeEntity);
+            try
+            {
+                MistakeService.Add(dbEngine, mistakeEntity);
+            }
+            catch(InvalidOperationException)
+            {
+                return BadRequest("提交了重复图片");
+            }
             return Ok(true);
         });
     }

@@ -26,6 +26,24 @@ public static partial class MistakeService
         {
             entity.Id = dbEngine.GenerateUtcTimeId(MistakeTable.TableName, MistakeTable.Id, null, tran);
             entity.PHash = PerceptualHash.Calculate(entity.Source);
+
+            // 获取最近1000条数据的hash，进行比较，相似就认为图片相同不允许添加
+            var columns = new ColumnParam();
+            columns.AddSelect(MistakeTable.PHash);
+            var orderBy = new OrderByCondition(MistakeTable.Date, true);
+            var pageParam = new PageParam
+            {
+                PageNumber = 1,
+                PageSize = 1000
+            };
+            var existHash = dbEngine.PageSelect(rec => rec[0].ToString(), 
+                MistakeTable.TableName, null, orderBy, columns, pageParam, out _, out _, null, tran);
+
+            if (existHash.Any(item => PerceptualHash.Match(entity.PHash, item)))
+            {
+                throw new InvalidOperationException("exist same image.");
+            }
+
             dbEngine.Insert(entity, null, tran);
         });
     }

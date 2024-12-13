@@ -39,7 +39,7 @@ internal class HourlyTask : HeartbeatAction
             Message = $"{Name} started"
         });
 
-        var allMistake = MistakeService.AllReviewTask(StudentDb.GetIfExist);
+        var allMistake = MistakeService.AllNeedReviewMistake(StudentDb.GetIfExist);
         if(allMistake.Count < 1)
         {
             return;
@@ -58,7 +58,7 @@ internal class HourlyTask : HeartbeatAction
                         Subject = mistake.Subject,
                         MistakeId = mistake.Id
                     };
-                    MistakeService.AddReviewMistakeEntity(mainDb, tran, review);
+                    mainDb.AddReviewMistakeEntity(tran, review);
                 }
             }
         });

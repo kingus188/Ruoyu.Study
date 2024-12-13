@@ -8,7 +8,7 @@ namespace Ruoyu.Infrastructure.Study.Database.Entity.Student;
 public class TaskEntity
 {
     [MapColumn(Name = TaskTable.ItemId, PrimaryKey = true)]
-    public string ItemId { get; set; }
+    public int ItemId { get; set; }
 
     [MapColumn(Name = TaskTable.TaskId)]
     public string TaskId { get; set; }

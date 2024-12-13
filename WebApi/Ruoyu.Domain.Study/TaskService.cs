@@ -27,16 +27,6 @@ public static class TaskService
                 return string.Empty;
             }
 
-            // TODO: use int itemid.
-            var itemId = dbEngine.GenerateId<long>(TaskTable.TableName, TaskTable.ItemId, currentId =>
-            {
-                if (currentId <= 0)
-                {
-                    return long.Parse(DateTime.UtcNow.ToString("yyMMddHHmm")) * 100;
-                }
-                return currentId + 100;
-            }, null, tran);
-
             var taskId = dbEngine.GenerateUtcTimeId(TaskTable.TableName, TaskTable.TaskId, null, tran);
 
             var list = new List<TaskEntity>();
@@ -45,11 +35,9 @@ public static class TaskService
             {
                 var taskEntity = new TaskEntity
                 {
-                    ItemId = itemId.ToString(),
                     TaskId = taskId,
                     LibraryId = libId
                 };
-                itemId++;
                 list.Add(taskEntity);
             }
 

@@ -18,21 +18,23 @@ namespace Ruoyu.Domain.Study;
 
 partial class MistakeService
 {
+    public delegate StudentDbEngine GetStudentDb(string stuId);
+
     /// <summary>
     /// 获取所有学生的待审核错题
     /// </summary>
     /// <param name="getStudentDb"></param>
     /// <returns></returns>
-    public static Dictionary<string, List<MistakeEntity>> AllReviewTask(
-        Func<string, StudentDbEngine> getStudentDb)
+    public static Dictionary<string, List<MistakeEntity>> AllNeedReviewMistake(
+        GetStudentDb getStudentDb)
     {
-        return AllStudentMistake(getStudentDb, studentDbEngine =>
+        return AllStudentMistake(getStudentDb, stuDbEngine =>
         {
             var where = new WhereConditions();
             where.AddIsNull(MistakeTable.LibId);
             where.AddIsNull(MistakeTable.Comments);
             where.Add(MistakeTable.ReadyToLib, false);
-            return SelectMistake(studentDbEngine, where);
+            return stuDbEngine.SelectMistake(where);
         });
     }
 
@@ -42,14 +44,14 @@ partial class MistakeService
     /// <param name="getStudentDb"></param>
     /// <returns></returns>
     public static Dictionary<string, List<MistakeEntity>> AllUnarchivedMistake(
-        Func<string, StudentDbEngine> getStudentDb)
+        GetStudentDb getStudentDb)
     {
-        return AllStudentMistake(getStudentDb, studentDbEngine =>
+        return AllStudentMistake(getStudentDb, stuDbEngine =>
         {
             var where = new WhereConditions();
             where.AddIsNull(MistakeTable.LibId);
             where.Add(MistakeTable.ReadyToLib, true);
-            return SelectMistake(studentDbEngine, where);
+            return stuDbEngine.SelectMistake(where);
         });
     }
 
@@ -59,7 +61,7 @@ partial class MistakeService
     /// <param name="dbEngine"></param>
     /// <param name="tran"></param>
     /// <param name="entity"></param>
-    public static void AddReviewMistakeEntity(MainDbEngine dbEngine, IDbTransaction tran,
+    public static void AddReviewMistakeEntity(this MainDbEngine dbEngine, IDbTransaction tran,
         ReviewMistakeEntity entity)
     {
         var where = new WhereConditions();
@@ -72,26 +74,53 @@ partial class MistakeService
         }
     }
 
-    public static void SetReviewResult(MainDbEngine mainDb, StudentDbEngine stuDb, 
-        SetSyncFlagDto request, string studentId)
+    public static void SetReviewResult(this MainDbEngine mainDb, StudentDbEngine stuDb, 
+        SetSyncFlagDto data, string studentId)
     {
-        mainDb.Executor.Transaction(tran =>
+        mainDb.Executor.Execute(con =>
         {
-            var reviewTask = mainDb.Select<ReviewMistakeEntity>(request.ReviewId, null, tran).FirstOrDefault();
+            // 这里无法使用事务，因为是调用不同的数据库
+            var reviewTask = mainDb.Select<ReviewMistakeEntity>(data.ReviewId, con).FirstOrDefault();
             if (reviewTask != null)
             {
-                SetMistakeStatus(stuDb, request, reviewTask);
+                // 这里也不能共享con链接
+                stuDb.SetMistakeStatus(reviewTask.MistakeId, data.Pass, data.Comments);
 
                 var where = new WhereConditions();
                 where.Add(ReviewMistakeTable.MistakeId, reviewTask.MistakeId);
                 where.Add(ReviewMistakeTable.Subject, reviewTask.Subject);
-                mainDb.Delete(ReviewMistakeTable.TableName, where, null, tran);
+                mainDb.Delete(ReviewMistakeTable.TableName, where, con);
             }
         });
     }
 
+    public static void SetMistakeStatus(this StudentDbEngine dbEngine,
+        string mistakeId, bool pass, string comments,
+        IDbConnection con = null)
+    {
+        var where = new WhereConditions();
+        where.Add(MistakeTable.Id, mistakeId);
+
+        var input = new InputValues();
+        input.Add(MistakeTable.ReadyToLib, pass);
+        if (pass)
+        {
+            input.AddNull(MistakeTable.Comments);
+        }
+        else if (string.IsNullOrEmpty(comments))
+        {
+            input.Add(MistakeTable.Comments, "图片内容不正确");
+        }
+        else
+        {
+            input.Add(MistakeTable.Comments, comments);
+        }
+
+        dbEngine.Update(MistakeTable.TableName, input, where, con);
+    }
+
     private static Dictionary<string, List<MistakeEntity>> AllStudentMistake(
-        Func<string, StudentDbEngine> getStudentDb,
+        GetStudentDb getStudentDb,
         Func<StudentDbEngine, List<MistakeEntity>> getMistake)
     {
         var ruoyuDb = DbContainer.Get<RuoyuDbEngine>();
@@ -116,36 +145,13 @@ partial class MistakeService
         return allMistake;
     }
 
-    private static List<MistakeEntity> SelectMistake(StudentDbEngine dbEngine, WhereConditions where)
+    private static List<MistakeEntity> SelectMistake(this StudentDbEngine dbEngine,  
+        WhereConditions where)
     {
         var columns = new ColumnParam();
         columns.AddSelect(MistakeTable.Id);
         columns.AddSelect(MistakeTable.Subject);
         columns.AddSelect(MistakeTable.ReadyToLib);
         return dbEngine.Select<MistakeEntity>(where, null, columns);
-    }
-
-    private static void SetMistakeStatus(StudentDbEngine stuDb, 
-        SetSyncFlagDto request, ReviewMistakeEntity reviewTask)
-    {
-        var where = new WhereConditions();
-        where.Add(MistakeTable.Id, reviewTask.MistakeId);
-
-        var input = new InputValues();
-        input.Add(MistakeTable.ReadyToLib, request.Pass);
-        if (request.Pass)
-        {
-            input.AddNull(MistakeTable.Comments);
-        }
-        else if (string.IsNullOrEmpty(request.Comments))
-        {
-            input.Add(MistakeTable.Comments, "图片内容不正确");
-        }
-        else
-        {
-            input.Add(MistakeTable.Comments, request.Comments);
-        }
-
-        stuDb.Update(MistakeTable.TableName, input, where);
     }
 }
