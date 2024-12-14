@@ -25,8 +25,8 @@ public class MistakeEntity
     [MapColumn(Name = MistakeTable.ReadyToLib)]
     public bool ReadyToLib { get; set; }
 
-    [MapColumn(Name = MistakeTable.PHash)]
-    public string PHash { get; set; }
+    [MapColumn(Name = MistakeTable.Hash)]
+    public string Hash { get; set; }
 
     [MapColumn(Name = MistakeTable.LibId)]
     public string LibraryId { get; set; }

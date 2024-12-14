@@ -4,11 +4,11 @@ using Qz.Infra.Database.Params;
 using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
-using Ruoyu.Infrastructure.Study.Tools;
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
+using System.Security.Cryptography;
 
 namespace Ruoyu.Domain.Study;
 
@@ -25,11 +25,11 @@ public static partial class MistakeService
         dbEngine.Executor.Transaction(tran =>
         {
             entity.Id = dbEngine.GenerateUtcTimeId(MistakeTable.TableName, MistakeTable.Id, null, tran);
-            entity.PHash = PerceptualHash.Calculate(entity.Source);
+            entity.Hash = GetHash(entity.Source);
 
             // 获取最近1000条数据的hash，进行比较，相似就认为图片相同不允许添加
             var columns = new ColumnParam();
-            columns.AddSelect(MistakeTable.PHash);
+            columns.AddSelect(MistakeTable.Hash);
             var orderBy = new OrderByCondition(MistakeTable.Date, true);
             var pageParam = new PageParam
             {
@@ -39,7 +39,7 @@ public static partial class MistakeService
             var existHash = dbEngine.PageSelect(rec => rec[0].ToString(), 
                 MistakeTable.TableName, null, orderBy, columns, pageParam, out _, out _, null, tran);
 
-            if (existHash.Any(item => PerceptualHash.Match(entity.PHash, item)))
+            if (existHash.Any(item => entity.Hash == item))
             {
                 throw new InvalidOperationException("exist same image.");
             }
@@ -129,7 +129,7 @@ public static partial class MistakeService
     {
         subject = 0;
         grade = 0;
-        var dataList = new List<MistakeData>();
+        var dataList = new List<MistakeEntity>();
         foreach (var id in mistakes)
         {
             var where = new WhereConditions();
@@ -138,12 +138,7 @@ public static partial class MistakeService
             columns.AddSelect(MistakeTable.LibId);
             columns.AddSelect(MistakeTable.Subject);
             columns.AddSelect(MistakeTable.Grade);
-            var data = dbEngine.Select(rec => new MistakeData
-            {
-                LibId = rec[MistakeTable.LibId].ToString(),
-                Subject = int.TryParse(rec[MistakeTable.Subject].ToString(), out var sub) ? sub : 0,
-                Grade = int.TryParse(rec[MistakeTable.Grade].ToString(), out var gra) ? gra : 0,
-            }, MistakeTable.TableName, where, null, columns, null, tran).First();
+            var data = dbEngine.Select<MistakeEntity>(where, null, columns, null, tran).First();
             dataList.Add(data);
         }
 
@@ -162,7 +157,7 @@ public static partial class MistakeService
             return null;
         }
 
-        return dataList.Select(p => p.LibId).ToList();
+        return dataList.Select(p => p.LibraryId).ToList();
     }
 
     private static List<string> GetLibListByNeverRedoMistake(StudentDbEngine dbEngine, IDbTransaction tran, 
@@ -181,10 +176,11 @@ public static partial class MistakeService
         return dbEngine.Select(rec => rec[0].ToString(), join, where, orderBy, columns, null, tran);
     }
 
-    private class MistakeData
+    private static string GetHash(byte[] data)
     {
-        public string LibId { get; init; }
-        public int Subject { get; init; }
-        public int Grade { get; init; }
+        using var sha256 = SHA256.Create();
+        var hashBytes = sha256.ComputeHash(data);
+        var hashString = BitConverter.ToString(hashBytes).Replace("-", "").ToLowerInvariant();
+        return hashString;
     }
 }

@@ -30,7 +30,7 @@ public static class MistakeTable
     public const string ReadyToLib = "readyToLib";
 
     [DbColumnString]
-    public const string PHash = "pHash";
+    public const string Hash = "hash";
 
     [DbColumnString(AllowEmpty = true, Length = QuestionTable.IdLength)]
     public const string LibId = "libId";
