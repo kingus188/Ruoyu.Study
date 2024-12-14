@@ -11,7 +11,7 @@ public class TaskView
         TaskInfoTable.TableName, TaskInfoTable.TaskId, JoinType.Left);
 
     [MapColumn(Name = TaskTable.ItemId)]
-    public string ItemId { get; set; }
+    public long ItemId { get; set; }
 
     [MapColumn(Name = TaskTable.TaskId)]
     public string TaskId { get; set; }

@@ -147,13 +147,13 @@ public static class TaskService
         }
     }
 
-    private static void CreateTaskPrintCache(StudentDbEngine stuDb, IDbTransaction stuDbTran,
+    private static void CreateTaskPrintCache(StudentDbEngine dbEngin, IDbTransaction tran,
         GetQuestionDb getLibDb, string taskId)
     {
         var where = new WhereConditions();
         where.Add($"{TaskTable.TableName}.{TaskTable.TaskId}", taskId);
         var orderBy = new OrderByCondition(TaskTable.ItemId);
-        var taskViewItems = stuDb.Select(DbConverter.ToEntity<TaskView>, TaskView.JoinTable, where, orderBy, null, stuDbTran);
+        var taskViewItems = dbEngin.Select(DbConverter.ToEntity<TaskView>, TaskView.JoinTable, where, orderBy, null, tran);
         if (taskViewItems is not { Count: > 0 })
         {
             return;
@@ -170,7 +170,7 @@ public static class TaskService
             Sort = index
         }).ToList();
 
-        stuDb.Insert(entities, 5, null, stuDbTran);
+        dbEngin.Insert(entities, 5, null, tran);
     }
 
     private static List<byte[]> GenerateImage(GetQuestionDb getLibDb,
@@ -186,8 +186,9 @@ public static class TaskService
                 var question = dbEngine.Select<QuestionEntity>(task.LibraryId, con).FirstOrDefault();
                 if (question != null)
                 {
-                    var qrCode = QrCode.Generate(task.ItemId);
-                    var code = ImageTool.StringToImage(task.ItemId);
+                    var taskRecordId = task.ItemId.ToString().PadLeft(5, '0');
+                    var qrCode = QrCode.Generate(taskRecordId);
+                    var code = ImageTool.StringToImage(taskRecordId);
                     var combine = ImageTool.CombineImagesToA4Proportional(qrCode, code, question.Picture, 100);
                     result.Add(combine);
                 }

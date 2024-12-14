@@ -84,9 +84,9 @@ public static class ImageTool
         using var image3 = Image.Load<Rgba32>(imageBytes3);
 
         // Calculate combined dimensions and scale factor for image3 if necessary.
-        if ((image1.Width + image3.Width + marginPx * 2) > a4WidthPx)
+        if ((image1.Width + image3.Width/* + marginPx * 2*/) > a4WidthPx)
         {
-            var scaleFactor = (float)(a4WidthPx - marginPx * 2 - image1.Width) / image3.Width;
+            var scaleFactor = (float)(a4WidthPx/* - marginPx * 2*/ - image1.Width) / image3.Width;
             var targetWidth = (int)(image3.Width * scaleFactor);
             var targetHeight = (int)(image3.Height * scaleFactor);
             image3.Mutate(ctx => ctx.Resize(targetWidth, targetHeight));
@@ -104,9 +104,9 @@ public static class ImageTool
         combinedImage.Mutate(ctx =>
         {
             ctx
-            .DrawImage(writeImage1, new Point(x: marginPx, y: marginPx), 1f)
-            .DrawImage(writeImage2, new Point(x: marginPx + writeImage1.Width, y: marginPx), 1f)
-            .DrawImage(writeImage3, new Point(x: marginPx + writeImage1.Width, y: marginPx + writeImage2.Height), 1f);
+            .DrawImage(writeImage1, new Point(x: 0, y: 0), 1f)
+            .DrawImage(writeImage2, new Point(x: writeImage1.Width, y: 0), 1f)
+            .DrawImage(writeImage3, new Point(x: writeImage1.Width, y: writeImage2.Height), 1f);
         });
 
         // Save the combined image to a byte array.
