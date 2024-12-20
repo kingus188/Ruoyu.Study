@@ -198,6 +198,27 @@ public static class TaskService
         return result;
     }
 
+    private static List<byte[]> GetQuestionImages(GetQuestionDb getLibDb,
+        List<TaskView> tasks)
+    {
+        var dbEngine = getLibDb(tasks[0].Subject, tasks[0].Grade);
+        // TODO : performance
+        var result = new List<byte[]>();
+        dbEngine.Executor.Execute(con =>
+        {
+            foreach (var task in tasks)
+            {
+                var question = dbEngine.Select<QuestionEntity>(task.LibraryId, con).FirstOrDefault();
+                if (question != null)
+                {
+                    result.Add(question.Picture);
+                }
+            }
+        });
+
+        return result;
+    }
+
     private static void DeleteTaskPrintCache(StudentDbEngine dbEngine, IDbTransaction tran)
     {
         var where = new WhereConditions();

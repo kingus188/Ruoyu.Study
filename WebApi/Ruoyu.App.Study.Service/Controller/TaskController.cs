@@ -52,6 +52,7 @@ public class TaskController : NormalUserControllerBase
                 var data = TaskService.GetPrintImage(dbEngine, tran,
                     QuestionLibraryDb.GetQuestionDb,
                     request.Id, pageParam, out var totalPage, out var totalCount);
+
                 return Ok(new PageResultDto<string>
                 {
                     Items = data.Select(ImageTool.ToBase64).ToList(),

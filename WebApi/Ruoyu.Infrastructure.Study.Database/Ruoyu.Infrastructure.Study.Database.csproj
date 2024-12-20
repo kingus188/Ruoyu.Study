@@ -10,4 +10,8 @@
     <ProjectReference Include="..\Ruoyu.Infrastructure.Study.Model\Ruoyu.Infrastructure.Study.Model.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Extension\" />
+  </ItemGroup>
+
 </Project>

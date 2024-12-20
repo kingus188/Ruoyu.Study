@@ -33,4 +33,13 @@ public class QuestionEntity
 
     [MapColumn(Name = QuestionTable.Content)]
     public string Content { get; set; }
+
+    [MapColumn(Name = QuestionTable.UserId)]
+    public string UserId { get; set; }
+
+    [MapColumn(Name = QuestionTable.StudentId)]
+    public string StudentId { get; set; }
+
+    [MapColumn(Name = QuestionTable.MistakeId)]
+    public string MistakeId { get; set; }
 }

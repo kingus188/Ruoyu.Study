@@ -1,4 +1,7 @@
-﻿using Qz.Infra.Database.Table;
+﻿using Qz.Infra.Auth.UserDb.Tables;
+using Qz.Infra.Database.Table;
+using Ruoyu.Infrastructure.Database.Tables;
+using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using System.Data;
 
 namespace Ruoyu.Infrastructure.Study.Database.Tables.Question;
@@ -34,6 +37,24 @@ public static class QuestionTable
     [DbColumnBinary(AllowEmpty = true)]
     public const string Picture = "picture";
 
-    [DbColumnString(Length = 3000, AllowUnicode = true, AllowEmpty = true)]
+    [DbColumnString(AllowEmpty = true, Length = 3000, AllowUnicode = true)]
     public const string Content = "content";
+
+    /// <summary>
+    /// Commit by which user
+    /// </summary>
+    [DbColumnString(AllowEmpty = true, Length = UserTable.IdLength)]
+    public const string UserId = "userId";
+
+    /// <summary>
+    /// Belong to which student
+    /// </summary>
+    [DbColumnString(AllowEmpty = true, Length = StudentTable.IdLength)]
+    public const string StudentId = "studentId";
+
+    /// <summary>
+    /// Related mistake
+    /// </summary>
+    [DbColumnString(AllowEmpty = true, Length = MistakeTable.IdLength)]
+    public const string MistakeId = "mistakeId";
 }

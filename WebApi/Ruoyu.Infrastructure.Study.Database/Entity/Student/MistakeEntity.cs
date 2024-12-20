@@ -23,7 +23,7 @@ public class MistakeEntity
     public byte[] Source { get; set; }
 
     [MapColumn(Name = MistakeTable.ReadyToLib)]
-    public bool ReadyToLib { get; set; }
+    public bool ReadyToLib { get; set; } // TODO: REMOVE
 
     [MapColumn(Name = MistakeTable.Hash)]
     public string Hash { get; set; }

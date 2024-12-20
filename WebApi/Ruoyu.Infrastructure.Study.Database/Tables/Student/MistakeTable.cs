@@ -27,7 +27,7 @@ public static class MistakeTable
     public const string Source = "source";
 
     [DbColumn(Type = DbType.Boolean)]
-    public const string ReadyToLib = "readyToLib";
+    public const string ReadyToLib = "readyToLib"; // TODO: REMOVE
 
     [DbColumnString]
     public const string Hash = "hash";
@@ -36,5 +36,8 @@ public static class MistakeTable
     public const string LibId = "libId";
 
     [DbColumnString(AllowEmpty = true, Length = 200, AllowUnicode = true)]
-    public const string Comments = "comments";
+    public const string Comments = "comments"; // TODO: REMOVE
+
+    [DbColumn(Type = DbType.Boolean)]
+    public const string Deleted = "deleted";
 }
