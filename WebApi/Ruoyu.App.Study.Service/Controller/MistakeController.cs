@@ -115,7 +115,7 @@ public class MistakeController : NormalUserControllerBase
         });
     }
 
-    [HttpPost("TurnLeft")]
+    [HttpPost("Img/TurnLeft")]
     [ProducesResponseType(typeof(string), 200)]
     public async Task<IActionResult> TurnLeft([FromBody] StringPayload request, [FromQuery] string stu)
     {
@@ -134,7 +134,7 @@ public class MistakeController : NormalUserControllerBase
         });
     }
 
-    [HttpPost("TurnRight")]
+    [HttpPost("Img/TurnRight")]
     [ProducesResponseType(typeof(string), 200)]
     public async Task<IActionResult> TurnRight([FromBody] StringPayload request, [FromQuery] string stu)
     {
@@ -151,6 +151,20 @@ public class MistakeController : NormalUserControllerBase
                 return StatusCode((int)HttpStatusCode.InternalServerError);
             }
         });
+    }
+
+    [HttpPost("Img/Enhance")]
+    [ProducesResponseType(typeof(string), 200)]
+    public async Task<IActionResult> Enhance([FromBody] StringPayload request, [FromQuery] string stu)
+    {
+        throw new NotImplementedException();
+    }
+
+    [HttpPost("Img/Erase")]
+    [ProducesResponseType(typeof(string), 200)]
+    public async Task<IActionResult> Erase([FromBody] StringPayload request, [FromQuery] string stu)
+    {
+        throw new NotImplementedException();
     }
 
     [HttpPost("Redo/auto")]
