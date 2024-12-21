@@ -4,6 +4,7 @@ using Qz.Infra.Database.Params;
 using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
+using Ruoyu.Infrastructure.Study.Tools;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -101,6 +102,29 @@ public static partial class MistakeService
             }
             return false;
         });
+    }
+
+    public static string RotateImage(StudentDbEngine dbEngine, string mistakeId, bool clockwise)
+    {
+        var imageStr = dbEngine.Executor.Execute(con =>
+        {
+            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, con).FirstOrDefault();
+            if (mistake == null)
+            {
+                return string.Empty;
+            }
+
+            var image = ImageTool.Rotate(mistake.Source, clockwise, 90);
+
+            var input = new InputValues();
+            input.Add(MistakeTable.Source, image);
+            var where = new WhereConditions();
+            where.Add(MistakeTable.Id, mistake.Id);
+            dbEngine.Update(MistakeTable.TableName, input, where, con);
+
+            return ImageTool.ToBase64(image);
+        });
+        return imageStr;
     }
 
     public static List<string> GetLibraryIdList(StudentDbEngine dbEngine, IDbTransaction tran, 

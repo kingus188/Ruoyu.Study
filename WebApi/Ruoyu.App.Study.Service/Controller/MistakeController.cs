@@ -115,6 +115,44 @@ public class MistakeController : NormalUserControllerBase
         });
     }
 
+    [HttpPost("TurnLeft")]
+    [ProducesResponseType(typeof(string), 200)]
+    public async Task<IActionResult> TurnLeft([FromBody] StringPayload request, [FromQuery] string stu)
+    {
+        return await DoIfMyStudent(stu, _ =>
+        {
+            var dbEngine = StudentDb.Get(stu);
+            try
+            {
+                var imageStr = MistakeService.RotateImage(dbEngine, request.Value, false);
+                return string.IsNullOrEmpty(imageStr) ? StatusCode((int)HttpStatusCode.NotFound) : Ok(imageStr);
+            }
+            catch
+            {
+                return StatusCode((int)HttpStatusCode.InternalServerError);
+            }
+        });
+    }
+
+    [HttpPost("TurnRight")]
+    [ProducesResponseType(typeof(string), 200)]
+    public async Task<IActionResult> TurnRight([FromBody] StringPayload request, [FromQuery] string stu)
+    {
+        return await DoIfMyStudent(stu, _ =>
+        {
+            var dbEngine = StudentDb.Get(stu);
+            try
+            {
+                var imageStr = MistakeService.RotateImage(dbEngine, request.Value, true);
+                return string.IsNullOrEmpty(imageStr) ? StatusCode((int)HttpStatusCode.NotFound) : Ok(imageStr);
+            }
+            catch
+            {
+                return StatusCode((int)HttpStatusCode.InternalServerError);
+            }
+        });
+    }
+
     [HttpPost("Redo/auto")]
     [ProducesResponseType(typeof(string), 200)]
     public async Task<IActionResult> Redo([FromBody] CreateRedoMistakeTaskDto request, [FromQuery] string stu)

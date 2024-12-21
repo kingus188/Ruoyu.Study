@@ -114,4 +114,23 @@ public static class ImageTool
         combinedImage.SaveAsPng(ms);
         return ms.ToArray();
     }
+
+    public static byte[] Rotate(byte[] imageBytes, bool clockwise, float angle)
+    {
+        using var inputStream = new MemoryStream(imageBytes);
+        using var image = Image.Load(inputStream);
+        if (clockwise)
+        {
+            angle = angle;
+        }
+        else
+        {
+            angle = -angle;
+        }
+        image.Mutate(x => x.Rotate(angle));
+
+        using var outputStream = new MemoryStream();
+        image.Save(outputStream, new PngEncoder());
+        return outputStream.ToArray();
+    }
 }
