@@ -122,15 +122,8 @@ public class MistakeController : NormalUserControllerBase
         return await DoIfMyStudent(stu, _ =>
         {
             var dbEngine = StudentDb.Get(stu);
-            try
-            {
-                var imageStr = MistakeService.RotateImage(dbEngine, request.Value, false);
-                return string.IsNullOrEmpty(imageStr) ? StatusCode((int)HttpStatusCode.NotFound) : Ok(imageStr);
-            }
-            catch
-            {
-                return StatusCode((int)HttpStatusCode.InternalServerError);
-            }
+            var imageStr = MistakeService.RotateImage(dbEngine, request.Value, false);
+            return string.IsNullOrEmpty(imageStr) ? StatusCode((int)HttpStatusCode.NotFound) : Ok(imageStr);
         });
     }
 
@@ -141,15 +134,23 @@ public class MistakeController : NormalUserControllerBase
         return await DoIfMyStudent(stu, _ =>
         {
             var dbEngine = StudentDb.Get(stu);
-            try
-            {
-                var imageStr = MistakeService.RotateImage(dbEngine, request.Value, true);
-                return string.IsNullOrEmpty(imageStr) ? StatusCode((int)HttpStatusCode.NotFound) : Ok(imageStr);
-            }
-            catch
-            {
-                return StatusCode((int)HttpStatusCode.InternalServerError);
-            }
+            var imageStr = MistakeService.RotateImage(dbEngine, request.Value, true);
+            return string.IsNullOrEmpty(imageStr) ? StatusCode((int)HttpStatusCode.NotFound) : Ok(imageStr);
+        });
+    }
+
+    [HttpGet("Img/Logs")]
+    [ProducesResponseType(typeof(List<MistakeProcessLogDto>), 200)]
+    public async Task<IActionResult> ProcessLogs([FromBody] StringPayload request, [FromQuery] string stu)
+    {
+        return await DoIfMyStudent(stu, _ =>
+        {
+            var where = new WhereConditions();
+            where.Add(MistakeProcessLogTable.MistakeId, request.Value);
+            var orderBy = new OrderByCondition(MistakeProcessLogTable.Date, false);
+            var dbEngine = StudentDb.Get(stu);
+            var logs = dbEngine.Select<MistakeProcessLogEntity>(where, orderBy).Select(p => p.ToDto(true)).ToList();
+            return Ok(logs);
         });
     }
 

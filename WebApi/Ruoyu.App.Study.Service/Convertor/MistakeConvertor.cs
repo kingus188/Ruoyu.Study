@@ -58,4 +58,18 @@ internal static class MistakeConvertor
             Archived = entity.Archived()
         };
     }
+
+    internal static MistakeProcessLogDto ToDto(this MistakeProcessLogEntity entity, bool isCompress)
+    {
+        return new MistakeProcessLogDto
+        {
+            Id = entity.Id,
+            MistakeId = entity.MistakeId,
+            Date = entity.Date,
+            Pass = entity.Pass,
+            Action = entity.Action,
+            Image = isCompress ? ImageTool.ToBase64(ThumbnailImage.Compress(entity.Image)) : ImageTool.ToBase64(entity.Image),
+            Comments = entity.Comments
+        };
+    }
 }

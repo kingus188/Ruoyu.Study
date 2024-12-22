@@ -5,6 +5,9 @@ namespace Ruoyu.Infrastructure.Study.Database.Tables.Student;
 
 public static class MistakeProcessLogTable
 {
+    [DbTableName]
+    public const string TableName = "MistakeProcessLogTable";
+
     [DbPrimaryKeyString]
     public const string Id = "id";
 

@@ -78,11 +78,7 @@ public static partial class MistakeService
         {
             var where = WhereConditions.Create<MistakeEntity>(updateEntity.Id, out var tableName);
             var existMistake = dbEngine.Select<MistakeEntity>(where, null, con).FirstOrDefault();
-            if (existMistake == null)
-            {
-                return true;
-            }
-            if (existMistake.Archived())
+            if (existMistake == null || existMistake.Archived())
             {
                 // 已归档数据不允许更新
                 return false;
@@ -106,10 +102,10 @@ public static partial class MistakeService
 
     public static string RotateImage(StudentDbEngine dbEngine, string mistakeId, bool clockwise)
     {
-        var imageStr = dbEngine.Executor.Execute(con =>
+        return dbEngine.Executor.Execute(con =>
         {
             var mistake = dbEngine.Select<MistakeEntity>(mistakeId, con).FirstOrDefault();
-            if (mistake == null)
+            if (mistake == null || mistake.Archived())
             {
                 return string.Empty;
             }
@@ -121,10 +117,8 @@ public static partial class MistakeService
             var where = new WhereConditions();
             where.Add(MistakeTable.Id, mistake.Id);
             dbEngine.Update(MistakeTable.TableName, input, where, con);
-
             return ImageTool.ToBase64(image);
         });
-        return imageStr;
     }
 
     public static List<string> GetLibraryIdList(StudentDbEngine dbEngine, IDbTransaction tran, 

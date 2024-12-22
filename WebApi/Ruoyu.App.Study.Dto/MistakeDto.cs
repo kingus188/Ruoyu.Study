@@ -50,3 +50,20 @@ public class CreateRedoMistakeTaskDto
 
     public int TackCount { get; set; } = 10;
 }
+
+public class MistakeProcessLogDto
+{
+    public string Id { get; set; }
+
+    public string MistakeId { get; set; }
+
+    public DateTime Date { get; set; }
+
+    public string Image { get; set; }
+
+    public int Action { get; set; }
+
+    public bool Pass { get; set; }
+
+    public string Comments { get; set; }
+}
