@@ -13,6 +13,7 @@ using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using System.Data;
 using System.Net;
+using System.Reflection.Metadata.Ecma335;
 
 namespace Ruoyu.App.Study.Service.Controller;
 
@@ -156,14 +157,19 @@ public class MistakeController : NormalUserControllerBase
 
     [HttpPost("Img/Enhance")]
     [ProducesResponseType(typeof(string), 200)]
-    public async Task<IActionResult> Enhance([FromBody] StringPayload request, [FromQuery] string stu)
+    public async Task<IActionResult> Enhance([FromBody] ProcessImageDto request, [FromQuery] string stu)
     {
-        throw new NotImplementedException();
+        return await DoIfMyStudent(stu, _ =>
+        {
+            var dbEngine = StudentDb.Get(stu);
+            var imageStr = MistakeService.EnhanceImage(dbEngine, request.MistakeId, request.ProcessLogId);
+            return string.IsNullOrEmpty(imageStr) ? StatusCode((int)HttpStatusCode.NotFound) : Ok(imageStr);
+        });
     }
 
     [HttpPost("Img/Erase")]
     [ProducesResponseType(typeof(string), 200)]
-    public async Task<IActionResult> Erase([FromBody] StringPayload request, [FromQuery] string stu)
+    public async Task<IActionResult> Erase([FromBody] ProcessImageDto request, [FromQuery] string stu)
     {
         throw new NotImplementedException();
     }

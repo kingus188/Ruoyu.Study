@@ -121,6 +121,44 @@ public static partial class MistakeService
         });
     }
 
+    public static string EnhanceImage(StudentDbEngine dbEngine, string mistakeId, string processLogId)
+    {
+        return dbEngine.Executor.Execute(con =>
+        {
+            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, con).FirstOrDefault();
+            if (mistake == null || mistake.Archived())
+            {
+                return string.Empty;
+            }
+
+            MistakeProcessLogEntity processLog = null;
+            if(string.IsNullOrEmpty(processLogId) == false)
+            {
+                processLog = dbEngine.Select<MistakeProcessLogEntity>(processLogId, con).FirstOrDefault();
+            }
+
+            var sourceData = processLog == null ? mistake.Source : processLog.Image;
+
+            var imageBase64 = TextIn.Enhance(sourceData).Result.Images[0].Image;
+
+            var newProcessLog = new MistakeProcessLogEntity
+            {
+                Id = dbEngine.GenerateUtcTimeId(MistakeProcessLogTable.TableName, MistakeProcessLogTable.Id, con),
+                Action = 0,
+                Date = DateTime.UtcNow,
+                MistakeId = mistakeId,
+                Image = ImageTool.FromBase64(imageBase64)
+            };
+            dbEngine.Insert(newProcessLog, con);
+            return imageBase64;
+        });
+    }
+
+    public static string EraseHandWrite(StudentDbEngine dbEngine, string mistakeId, string processLogId)
+    {
+        throw new NotImplementedException();
+    }
+
     public static List<string> GetLibraryIdList(StudentDbEngine dbEngine, IDbTransaction tran, 
         int subject, int grade, int count)
     {

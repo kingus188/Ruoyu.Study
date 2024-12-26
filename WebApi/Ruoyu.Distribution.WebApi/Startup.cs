@@ -4,8 +4,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Qz.Infra.Auth.UserDb;
-using Qz.Infra.Auth.WebApi.Service;
-using Qz.Infra.Auth.WebApi.UserPwd.Service.Database;
+using Qz.Infra.Auth.WebApi;
+using Qz.Infra.Auth.WebApi.UserPwd.Database;
 using Qz.Infra.Database;
 using Qz.Infra.Database.SQLite;
 using Ruoyu.App.Service;
@@ -45,8 +45,7 @@ public class Startup
         var mainDbEngine = new MainDbEngine(executor);
         DbContainer.Add(mainDbEngine);
 
-        services.AddMyApi(Configuration, EnumSubjectExt.ToDictionary);
-
+        services.AddRuoyuService(Configuration, EnumSubjectExt.ToDictionary);
         services.AddHostedService<MyBackgroundService>();
 
         services

@@ -16,10 +16,11 @@ public class StudentDbEngine : DbEngine
     {
         return new List<TableDefine>
         {
+            new(typeof(MistakeProcessLogTable)),
             new(typeof(MistakeTable)),
-            new(typeof(TaskTable)),
             new(typeof(TaskInfoTable)),
             new(typeof(TaskPrintCacheTable)),
+            new(typeof(TaskTable)),
             new(typeof(TaskUploadCacheTable))
         };
     }
