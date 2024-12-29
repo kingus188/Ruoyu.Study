@@ -29,3 +29,10 @@ public static class EnumSubjectExt
         };
     }
 }
+
+public enum EnumImageAction
+{
+    Upload = 0,
+    Enhance = 1,
+    Erase = 2
+}
