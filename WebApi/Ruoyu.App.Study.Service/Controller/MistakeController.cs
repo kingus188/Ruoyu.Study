@@ -139,7 +139,7 @@ public class MistakeController : NormalUserControllerBase
         });
     }
 
-    [HttpGet("Img/Logs")]
+    [HttpPost("Img/Logs")]
     [ProducesResponseType(typeof(List<MistakeProcessLogDto>), 200)]
     public async Task<IActionResult> ProcessLogs([FromBody] StringPayload request, [FromQuery] string stu)
     {
@@ -147,7 +147,7 @@ public class MistakeController : NormalUserControllerBase
         {
             var where = new WhereConditions();
             where.Add(MistakeProcessLogTable.MistakeId, request.Value);
-            var orderBy = new OrderByCondition(MistakeProcessLogTable.Date, false);
+            var orderBy = new OrderByCondition(MistakeProcessLogTable.Date);
             var dbEngine = StudentDb.Get(stu);
             var logs = dbEngine.Select<MistakeProcessLogEntity>(where, orderBy).Select(p => p.ToDto(true)).ToList();
             return Ok(logs);
