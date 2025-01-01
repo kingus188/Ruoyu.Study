@@ -5,6 +5,7 @@ using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using System;
+using System.Data;
 using System.Linq;
 using System.Security.Cryptography;
 
@@ -95,6 +96,16 @@ public static partial class MistakeService
             }
             return false;
         });
+    }
+
+    public static void UpdateLibraryId(StudentDbEngine dbEngine, string mistakeId, string libraryId, 
+        IDbConnection con = null, IDbTransaction tran = null)
+    {
+        var input = new InputValues();
+        input.Add(MistakeTable.LibId, libraryId);
+        var where = new WhereConditions();
+        where.Add(MistakeTable.Id, mistakeId);
+        dbEngine.Update(MistakeTable.TableName, input, where, con, tran);
     }
 
     private static string GetHash(byte[] data)

@@ -123,7 +123,9 @@ public class MistakeController : NormalUserControllerBase
         {
             var dbEngine = StudentDb.Get(stu);
             var imageStr = MistakeService.RotateImage(dbEngine, request.Value, false);
-            return string.IsNullOrEmpty(imageStr) ? StatusCode((int)HttpStatusCode.NotFound) : Ok(imageStr);
+            return string.IsNullOrEmpty(imageStr)
+                ? StatusCode((int)HttpStatusCode.NotFound)
+                : Ok(imageStr);
         });
     }
 
@@ -135,7 +137,9 @@ public class MistakeController : NormalUserControllerBase
         {
             var dbEngine = StudentDb.Get(stu);
             var imageStr = MistakeService.RotateImage(dbEngine, request.Value, true);
-            return string.IsNullOrEmpty(imageStr) ? StatusCode((int)HttpStatusCode.NotFound) : Ok(imageStr);
+            return string.IsNullOrEmpty(imageStr)
+                ? StatusCode((int)HttpStatusCode.NotFound)
+                : Ok(imageStr);
         });
     }
 
@@ -149,32 +153,57 @@ public class MistakeController : NormalUserControllerBase
             where.Add(MistakeProcessLogTable.MistakeId, request.Value);
             var orderBy = new OrderByCondition(MistakeProcessLogTable.Date);
             var dbEngine = StudentDb.Get(stu);
-            var logs = dbEngine.Select<MistakeProcessLogEntity>(where, orderBy).Select(p => p.ToDto(true)).ToList();
+            var logs = dbEngine.Select<MistakeProcessLogEntity>(where, orderBy)
+                .Select(p => p.ToDto(true)).ToList();
             return Ok(logs);
         });
     }
 
     [HttpPost("Img/Enhance")]
-    [ProducesResponseType(typeof(string), 200)]
-    public async Task<IActionResult> Enhance([FromBody] ProcessImageDto request, [FromQuery] string stu)
+    [ProducesResponseType(typeof(MistakeProcessLogDto), 200)]
+    public async Task<IActionResult> Enhance([FromBody] ProcessImageRequestDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, _ =>
         {
             var dbEngine = StudentDb.Get(stu);
-            var imageStr = MistakeService.EnhanceImage(dbEngine, request.MistakeId, request.ProcessLogId);
-            return string.IsNullOrEmpty(imageStr) ? StatusCode((int)HttpStatusCode.NotFound) : Ok(imageStr);
+            var log = MistakeService.EnhanceImage(dbEngine, request.MistakeId, request.ProcessLogId);
+            return log == null ? StatusCode((int)HttpStatusCode.NotFound) : Ok(log.ToDto(false));
         });
     }
 
     [HttpPost("Img/Erase")]
-    [ProducesResponseType(typeof(string), 200)]
-    public async Task<IActionResult> Erase([FromBody] ProcessImageDto request, [FromQuery] string stu)
+    [ProducesResponseType(typeof(MistakeProcessLogDto), 200)]
+    public async Task<IActionResult> Erase([FromBody] ProcessImageRequestDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, _ =>
         {
             var dbEngine = StudentDb.Get(stu);
-            var imageStr = MistakeService.EraseHandWrite(dbEngine, request.MistakeId, request.ProcessLogId);
-            return string.IsNullOrEmpty(imageStr) ? StatusCode((int)HttpStatusCode.NotFound) : Ok(imageStr);
+            var log = MistakeService.EraseHandWrite(dbEngine, request.MistakeId, request.ProcessLogId);
+            return log == null ? StatusCode((int)HttpStatusCode.NotFound) : Ok(log.ToDto(false));
+        });
+    }
+
+    [HttpPost("Img/Accept")]
+    [ProducesResponseType(typeof(bool), 200)]
+    public async Task<IActionResult> Accept([FromBody] ProcessImageRequestDto request, [FromQuery] string stu)
+    {
+        return await DoIfMyStudent(stu, _ =>
+        {
+            var dbEngine = StudentDb.Get(stu);
+            var ret = MistakeService.AcceptImage(dbEngine, request.MistakeId, request.ProcessLogId, QuestionLibraryDb.GetQuestionDb);
+            return ret ? Ok(true) : StatusCode((int)HttpStatusCode.NotFound);
+        });
+    }
+
+    [HttpPost("Img/Decline")]
+    [ProducesResponseType(typeof(bool), 200)]
+    public async Task<IActionResult> Decline([FromBody] ProcessImageRequestDto request, [FromQuery] string stu)
+    {
+        return await DoIfMyStudent(stu, _ =>
+        {
+            var dbEngine = StudentDb.Get(stu);
+            var ret = MistakeService.DeclineImage(dbEngine, request.MistakeId, request.ProcessLogId);
+            return ret ? Ok(true) : StatusCode((int)HttpStatusCode.NotFound);
         });
     }
 

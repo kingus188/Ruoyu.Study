@@ -9,6 +9,8 @@ namespace Ruoyu.Domain.Study;
 
 public static partial class QuestionService
 {
+    public delegate QuestionDbEngine QuestionDbHandler(int subject, int grade);
+
     public static QuestionEntity Add(QuestionDbEngine dbEngine, 
         byte[] picture)
     {

@@ -1,13 +1,10 @@
 ﻿using Microsoft.Extensions.Logging;
 using Qz.Infra.Auth.WebApi.Background;
-using Qz.Infra.Database.Condition;
-using Qz.Infra.Database.Input;
 using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Database.Entity;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
-using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using Ruoyu.Infrastructure.Study.Tools;
 
 namespace Ruoyu.App.Study.Service.Background;
@@ -88,11 +85,7 @@ internal class DailyTask : HeartbeatAction
                     var questionDb = QuestionLibraryDb.GetQuestionDb(mistake.Subject, mistake.Grade);
                     var question = QuestionService.Add(questionDb, picByteData2);
 
-                    var input = new InputValues();
-                    input.Add(MistakeTable.LibId, question.Id);
-                    var where = new WhereConditions();
-                    where.Add(MistakeTable.Id, mistake.Id);
-                    studentDb.Update(MistakeTable.TableName, input, where, con);
+                    MistakeService.UpdateLibraryId(studentDb, mistake.Id, question.Id, con);
                 }
             });
         }
