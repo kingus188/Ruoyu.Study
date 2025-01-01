@@ -1,5 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using Qz.Infra.Auth.WebApi.Dto;
+using Qz.Infra.Auth.Contract.Dto;
 using Qz.Infra.Database.Dto;
 using Ruoyu.App.Service.Controller;
 using Ruoyu.App.Service.Roles;

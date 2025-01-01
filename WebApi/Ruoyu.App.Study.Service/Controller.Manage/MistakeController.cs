@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Qz.Infra.Auth.Contract.Dto;
 using Qz.Infra.Auth.WebApi;
-using Qz.Infra.Auth.WebApi.Dto;
 using Qz.Infra.Database;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Dto;
