@@ -8,16 +8,11 @@ namespace Ruoyu.Infrastructure.Study.Database;
 public class QuestionDbEngine : DbEngine
 {
     public QuestionDbEngine(DbExecutor executor)
-        : base(executor, GetTables())
-    {
-    }
-
-    private static IEnumerable<TableDefine> GetTables()
-    {
-        return new List<TableDefine>
+        : base(executor, new List<TableDefine>
         {
             new(typeof(QuestionTable)),
             new(typeof(QuestionKnowledgeTable)),
-        };
+        })
+    {
     }
 }

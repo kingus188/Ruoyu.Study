@@ -61,7 +61,7 @@ partial class MistakeService
     /// <param name="dbEngine"></param>
     /// <param name="tran"></param>
     /// <param name="entity"></param>
-    public static void AddReviewMistakeEntity(this MainDbEngine dbEngine, IDbTransaction tran,
+    public static void AddReviewMistakeEntity(this StudyDbEngine dbEngine, IDbTransaction tran,
         ReviewMistakeEntity entity)
     {
         var where = new WhereConditions();
@@ -74,7 +74,7 @@ partial class MistakeService
         }
     }
 
-    public static void SetReviewResult(this MainDbEngine mainDb, StudentDbEngine stuDb, 
+    public static void SetReviewResult(this StudyDbEngine mainDb, StudentDbEngine stuDb, 
         SetSyncFlagDto data, string studentId)
     {
         mainDb.Executor.Execute(con =>

@@ -7,7 +7,7 @@ namespace Ruoyu.Infrastructure.Study.Database.Entity.Student;
 [MapTable(Name = MistakeProcessLogTable.TableName)]
 public class MistakeProcessLogEntity
 {
-    [MapColumn(Name = MistakeProcessLogTable.Id)]
+    [MapColumn(Name = MistakeProcessLogTable.Id, PrimaryKey = true)]
     public string Id { get; set; }
 
     [MapColumn(Name = MistakeProcessLogTable.MistakeId)]

@@ -45,7 +45,7 @@ internal class HourlyTask : HeartbeatAction
             return;
         }
 
-        var mainDb = DbContainer.Get<MainDbEngine>();
+        var mainDb = DbContainer.Get<StudyDbEngine>();
         mainDb.Executor.Transaction(tran =>
         {
             foreach (var item in allMistake)

@@ -3,15 +3,12 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Qz.Infra.Auth.UserDb;
 using Qz.Infra.Auth.WebApi;
-using Qz.Infra.Auth.WebApi.UserPwd.Database;
 using Qz.Infra.Database;
 using Qz.Infra.Database.SQLite;
 using Ruoyu.App.Service;
 using Ruoyu.App.Study.Service;
 using Ruoyu.App.Study.Service.Background;
-using Ruoyu.Infrastructure.Database;
 using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Model;
 using System.Text.Encodings.Web;
@@ -37,15 +34,10 @@ public class Startup
         
         var executor = new SQLiteExecutor(dataPath, "User.db");
 
-        var tables = UserPwdDatabase.Tables;
-        var dbEngine = new RuoyuDbEngine(executor, tables);
-        DbContainer.Add(nameof(UserDbEngine), dbEngine);
-        DbContainer.Add(nameof(RuoyuDbEngine), dbEngine);
+        var studyDbEngine = new StudyDbEngine(executor);
+        DbContainer.Add(studyDbEngine);
 
-        var mainDbEngine = new MainDbEngine(executor);
-        DbContainer.Add(mainDbEngine);
-
-        services.AddRuoyuService(Configuration, EnumSubjectExt.ToDictionary);
+        services.AddRuoyuService(Configuration, EnumSubjectExt.ToDictionary, executor);
         services.AddHostedService<MyBackgroundService>();
 
         services

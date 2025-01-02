@@ -8,13 +8,7 @@ namespace Ruoyu.Infrastructure.Study.Database;
 public class StudentDbEngine : DbEngine
 {
     public StudentDbEngine(DbExecutor executor)
-        : base(executor, GetTables())
-    {
-    }
-
-    private static IEnumerable<TableDefine> GetTables()
-    {
-        return new List<TableDefine>
+        : base(executor, new List<TableDefine>
         {
             new(typeof(MistakeProcessLogTable)),
             new(typeof(MistakeTable)),
@@ -22,6 +16,7 @@ public class StudentDbEngine : DbEngine
             new(typeof(TaskPrintCacheTable)),
             new(typeof(TaskTable)),
             new(typeof(TaskUploadCacheTable))
-        };
+        })
+    {
     }
 }
