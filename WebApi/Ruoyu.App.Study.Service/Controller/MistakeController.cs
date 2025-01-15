@@ -159,6 +159,26 @@ public class MistakeController : NormalUserControllerBase
         });
     }
 
+    [HttpPost("Img/Logs/Detail")]
+    [ProducesResponseType(typeof(string), 200)]
+    public async Task<IActionResult> ProcessLogDetail([FromBody] StringPayload request, [FromQuery] string stu)
+    {
+        return await DoIfMyStudent(stu, _ =>
+        {
+            var where = new WhereConditions();
+            where.Add(MistakeProcessLogTable.Id, request.Value);
+            var dbEngine = StudentDb.Get(stu);
+            var log = dbEngine.Select<MistakeProcessLogEntity>(where, null).FirstOrDefault();
+
+            if(log == null)
+            {
+                return NotFound();
+            }
+
+            return Ok(log.ToDto(false));
+        });
+    }
+
     [HttpPost("Img/Enhance")]
     [ProducesResponseType(typeof(MistakeProcessLogDto), 200)]
     public async Task<IActionResult> Enhance([FromBody] ProcessImageRequestDto request, [FromQuery] string stu)
