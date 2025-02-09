@@ -68,9 +68,16 @@ public class MistakeProcessLogDto
     public string Comments { get; set; }
 }
 
-public class ProcessImageRequestDto
+public class MistakeImgLogDto
 {
     public string MistakeId { get; set; }
 
     public string ProcessLogId { get; set; }
+}
+
+public class MistakeImgUploadDto
+{
+    public string MistakeId { get; set; }
+
+    public string ImageData { get; set; }
 }

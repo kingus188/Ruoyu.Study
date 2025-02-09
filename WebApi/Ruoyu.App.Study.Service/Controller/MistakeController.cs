@@ -19,7 +19,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 [ApiController]
 [Route("[controller]")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
-public class MistakeController : NormalUserControllerBase
+public partial class MistakeController : NormalUserControllerBase
 {
     [HttpPost("Commit")]
     [ProducesResponseType(typeof(bool), 200)]
@@ -112,118 +112,6 @@ public class MistakeController : NormalUserControllerBase
             var dbEngine = StudentDb.Get(stu);
             var success = MistakeService.Update(dbEngine, request.ToEntityForUpdate());
             return success ? Ok(true) : StatusCode((int)HttpStatusCode.Conflict, "已归档错题不允许修改");
-        });
-    }
-
-    [HttpPost("Img/TurnLeft")]
-    [ProducesResponseType(typeof(string), 200)]
-    public async Task<IActionResult> TurnLeft([FromBody] StringPayload request, [FromQuery] string stu)
-    {
-        return await DoIfMyStudent(stu, _ =>
-        {
-            var dbEngine = StudentDb.Get(stu);
-            var imageStr = MistakeService.RotateImage(dbEngine, request.Value, false);
-            return string.IsNullOrEmpty(imageStr)
-                ? StatusCode((int)HttpStatusCode.NotFound)
-                : Ok(imageStr);
-        });
-    }
-
-    [HttpPost("Img/TurnRight")]
-    [ProducesResponseType(typeof(string), 200)]
-    public async Task<IActionResult> TurnRight([FromBody] StringPayload request, [FromQuery] string stu)
-    {
-        return await DoIfMyStudent(stu, _ =>
-        {
-            var dbEngine = StudentDb.Get(stu);
-            var imageStr = MistakeService.RotateImage(dbEngine, request.Value, true);
-            return string.IsNullOrEmpty(imageStr)
-                ? StatusCode((int)HttpStatusCode.NotFound)
-                : Ok(imageStr);
-        });
-    }
-
-    [HttpPost("Img/Logs")]
-    [ProducesResponseType(typeof(List<MistakeProcessLogDto>), 200)]
-    public async Task<IActionResult> ProcessLogs([FromBody] StringPayload request, [FromQuery] string stu)
-    {
-        return await DoIfMyStudent(stu, _ =>
-        {
-            var where = new WhereConditions();
-            where.Add(MistakeProcessLogTable.MistakeId, request.Value);
-            var orderBy = new OrderByCondition(MistakeProcessLogTable.Date);
-            var dbEngine = StudentDb.Get(stu);
-            var logs = dbEngine.Select<MistakeProcessLogEntity>(where, orderBy)
-                .Select(p => p.ToDto(true)).ToList();
-            return Ok(logs);
-        });
-    }
-
-    [HttpPost("Img/Logs/Detail")]
-    [ProducesResponseType(typeof(string), 200)]
-    public async Task<IActionResult> ProcessLogDetail([FromBody] StringPayload request, [FromQuery] string stu)
-    {
-        return await DoIfMyStudent(stu, _ =>
-        {
-            var where = new WhereConditions();
-            where.Add(MistakeProcessLogTable.Id, request.Value);
-            var dbEngine = StudentDb.Get(stu);
-            var log = dbEngine.Select<MistakeProcessLogEntity>(where, null).FirstOrDefault();
-
-            if(log == null)
-            {
-                return NotFound();
-            }
-
-            return Ok(log.ToDto(false));
-        });
-    }
-
-    [HttpPost("Img/Enhance")]
-    [ProducesResponseType(typeof(MistakeProcessLogDto), 200)]
-    public async Task<IActionResult> Enhance([FromBody] ProcessImageRequestDto request, [FromQuery] string stu)
-    {
-        return await DoIfMyStudent(stu, _ =>
-        {
-            var dbEngine = StudentDb.Get(stu);
-            var log = MistakeService.EnhanceImage(dbEngine, request.MistakeId, request.ProcessLogId);
-            return log == null ? StatusCode((int)HttpStatusCode.NotFound) : Ok(log.ToDto(false));
-        });
-    }
-
-    [HttpPost("Img/Erase")]
-    [ProducesResponseType(typeof(MistakeProcessLogDto), 200)]
-    public async Task<IActionResult> Erase([FromBody] ProcessImageRequestDto request, [FromQuery] string stu)
-    {
-        return await DoIfMyStudent(stu, _ =>
-        {
-            var dbEngine = StudentDb.Get(stu);
-            var log = MistakeService.EraseHandWrite(dbEngine, request.MistakeId, request.ProcessLogId);
-            return log == null ? StatusCode((int)HttpStatusCode.NotFound) : Ok(log.ToDto(false));
-        });
-    }
-
-    [HttpPost("Img/Accept")]
-    [ProducesResponseType(typeof(bool), 200)]
-    public async Task<IActionResult> Accept([FromBody] ProcessImageRequestDto request, [FromQuery] string stu)
-    {
-        return await DoIfMyStudent(stu, _ =>
-        {
-            var dbEngine = StudentDb.Get(stu);
-            var ret = MistakeService.AcceptImage(dbEngine, request.MistakeId, request.ProcessLogId, QuestionLibraryDb.GetQuestionDb);
-            return ret ? Ok(true) : StatusCode((int)HttpStatusCode.NotFound);
-        });
-    }
-
-    [HttpPost("Img/Decline")]
-    [ProducesResponseType(typeof(bool), 200)]
-    public async Task<IActionResult> Decline([FromBody] ProcessImageRequestDto request, [FromQuery] string stu)
-    {
-        return await DoIfMyStudent(stu, _ =>
-        {
-            var dbEngine = StudentDb.Get(stu);
-            var ret = MistakeService.DeclineImage(dbEngine, request.MistakeId, request.ProcessLogId);
-            return ret ? Ok(true) : StatusCode((int)HttpStatusCode.NotFound);
         });
     }
 

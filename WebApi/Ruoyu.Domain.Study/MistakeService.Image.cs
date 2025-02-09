@@ -47,6 +47,29 @@ partial class MistakeService
             EnumImageAction.Erase, bytes => TextIn.HandWrittenErase(bytes).Result.Image);
     }
 
+    public static MistakeProcessLogEntity UploadImageLog(StudentDbEngine dbEngine, string mistakeId, string imgBase64)
+    {
+        return dbEngine.Executor.Execute(con =>
+        {
+            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, con).FirstOrDefault();
+            if (mistake == null || mistake.Archived())
+            {
+                return null;
+            }
+
+            var newProcessLog = new MistakeProcessLogEntity
+            {
+                Id = dbEngine.GenerateUtcTimeId(MistakeProcessLogTable.TableName, MistakeProcessLogTable.Id, con),
+                Action = (int)EnumImageAction.Upload,
+                Date = DateTime.UtcNow,
+                MistakeId = mistakeId,
+                Image = ImageTool.FromBase64(imgBase64)
+            };
+            dbEngine.Insert(newProcessLog, con);
+            return newProcessLog;
+        });
+    }
+
     public static bool AcceptImage(StudentDbEngine dbEngine, string mistakeId, string processLogId,
         QuestionDbHandler dbHandler)
     {
@@ -82,43 +105,6 @@ partial class MistakeService
             });
     }
 
-    private static MistakeProcessLogEntity ProcessImage(StudentDbEngine dbEngine, string mistakeId, string processLogId,
-        EnumImageAction actionType, Func<byte[], string> action)
-    {
-        return dbEngine.Executor.Execute(con =>
-        {
-            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, con).FirstOrDefault();
-            if (mistake == null || mistake.Archived())
-            {
-                return null;
-            }
-
-            // 如果没有使用以前的处理log，就采用错题原图
-            MistakeProcessLogEntity processLog = null;
-            if (string.IsNullOrEmpty(processLogId) == false)
-            {
-                var ret = dbEngine.Select<MistakeProcessLogEntity>(processLogId, con).FirstOrDefault();
-                if(ret == null || ret.MistakeId != mistake.Id)
-                {
-                    return null;
-                }
-                processLog = ret;
-            }
-
-            var imageBase64 = action(processLog == null ? mistake.Source : processLog.Image);
-            var newProcessLog = new MistakeProcessLogEntity
-            {
-                Id = dbEngine.GenerateUtcTimeId(MistakeProcessLogTable.TableName, MistakeProcessLogTable.Id, con),
-                Action = (int)actionType,
-                Date = DateTime.UtcNow,
-                MistakeId = mistakeId,
-                Image = ImageTool.FromBase64(imageBase64)
-            };
-            dbEngine.Insert(newProcessLog, con);
-            return newProcessLog;
-        });
-    }
-
     private static bool UpdateLogStatus(StudentDbEngine dbEngine, string mistakeId, string processLogId, 
         Action<IDbTransaction, MistakeEntity, MistakeProcessLogEntity> action)
     {
@@ -143,6 +129,42 @@ partial class MistakeService
 
             action(tran, mistake, processLog);
             return true;
+        });
+    }
+
+    private static MistakeProcessLogEntity ProcessImage(StudentDbEngine dbEngine, string mistakeId, string processLogId,
+        EnumImageAction actionType, Func<byte[], string> action)
+    {
+        return dbEngine.Executor.Execute(con =>
+        {
+            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, con).FirstOrDefault();
+            if (mistake == null || mistake.Archived())
+            {
+                return null;
+            }
+
+            // 如果没有使用以前的处理log，就采用错题原图
+            MistakeProcessLogEntity processLog = null;
+            if (string.IsNullOrEmpty(processLogId) == false)
+            {
+                processLog = dbEngine.Select<MistakeProcessLogEntity>(processLogId, con).FirstOrDefault();
+                if (processLog == null || processLog.MistakeId != mistake.Id)
+                {
+                    return null;
+                }
+            }
+            var imageResultBase64 = action(processLog == null ? mistake.Source : processLog.Image);
+
+            var newProcessLog = new MistakeProcessLogEntity
+            {
+                Id = dbEngine.GenerateUtcTimeId(MistakeProcessLogTable.TableName, MistakeProcessLogTable.Id, con),
+                Action = (int)actionType,
+                Date = DateTime.UtcNow,
+                MistakeId = mistakeId,
+                Image = ImageTool.FromBase64(imageResultBase64)
+            };
+            dbEngine.Insert(newProcessLog, con);
+            return newProcessLog;
         });
     }
 }
