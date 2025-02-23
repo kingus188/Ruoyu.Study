@@ -16,8 +16,8 @@ public class MyBackgroundService : HeartbeatService
     {
         return
         [
-            new DailyTask(logger),
-            new HourlyTask(logger)
+            //new DailyTask(logger),
+            //new HourlyTask(logger)
         ];
     }
 }

@@ -119,11 +119,7 @@ public static class ImageTool
     {
         using var inputStream = new MemoryStream(imageBytes);
         using var image = Image.Load(inputStream);
-        if (clockwise)
-        {
-            angle = angle;
-        }
-        else
+        if (!clockwise)
         {
             angle = -angle;
         }

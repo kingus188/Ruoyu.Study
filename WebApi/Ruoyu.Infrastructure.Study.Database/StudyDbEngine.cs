@@ -17,7 +17,7 @@ public class StudyDbEngine : RuoyuDbEngine
     {
         return new List<TableDefine>
         {
-            new (typeof(ReviewMistakeTable))
+            new (typeof(KnowledgeTable))
         };
     }
 }
