@@ -13,7 +13,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 [ApiController]
 [Route("[controller]")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
-public class TaskController : NormalUserControllerBase
+public class TaskController : SelfStudentControllerBase
 {
     [HttpGet("Unfinished")]
     [ProducesResponseType(typeof(List<TaskDto>), 200)]

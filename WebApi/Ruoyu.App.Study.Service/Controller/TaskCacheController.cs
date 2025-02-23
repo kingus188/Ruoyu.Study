@@ -13,7 +13,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 [ApiController]
 [Route("Task/Cache")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
-public class TaskCacheController : NormalUserControllerBase
+public class TaskCacheController : SelfStudentControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(List<TaskUploadCacheDto>), 200)]

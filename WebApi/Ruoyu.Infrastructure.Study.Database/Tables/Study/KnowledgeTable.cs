@@ -31,4 +31,7 @@ public class KnowledgeTable
 
     [DbColumn(Type = DbType.DateTime)]
     public const string UpdatedAt = "createdAt";
+
+    [DbColumn(Type = DbType.Boolean)]
+    public const string IsReferenced = "isReferenced";
 }
