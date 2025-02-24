@@ -30,7 +30,7 @@ public class KnowledgeTable
     public const string CreatedAt = "createdAt";
 
     [DbColumn(Type = DbType.DateTime)]
-    public const string UpdatedAt = "createdAt";
+    public const string UpdatedAt = "updateAt";
 
     [DbColumn(Type = DbType.Boolean)]
     public const string IsReferenced = "isReferenced";
