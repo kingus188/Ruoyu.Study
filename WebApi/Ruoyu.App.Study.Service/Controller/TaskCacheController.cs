@@ -41,7 +41,7 @@ public class TaskCacheController : SelfStudentControllerBase
         return await DoIfMyStudent(stu, _ =>
         {
             var dbEngine = StudentDb.Get(stu);
-            var entity = dbEngine.Select<TaskUploadCacheEntity>(id).FirstOrDefault();
+            var entity = dbEngine.Select<TaskUploadCacheEntity>(id);
             return Ok(entity?.ToDto(false));
         });
     }

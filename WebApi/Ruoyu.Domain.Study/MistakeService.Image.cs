@@ -7,7 +7,6 @@ using Ruoyu.Infrastructure.Study.Model;
 using Ruoyu.Infrastructure.Study.Tools;
 using System;
 using System.Data;
-using System.Linq;
 using static Ruoyu.Domain.Study.QuestionService;
 
 namespace Ruoyu.Domain.Study;
@@ -18,7 +17,7 @@ partial class MistakeService
     {
         return dbEngine.Executor.Execute(con =>
         {
-            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, con).FirstOrDefault();
+            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, con);
             if (mistake == null || mistake.Archived())
             {
                 return string.Empty;
@@ -51,7 +50,7 @@ partial class MistakeService
     {
         return dbEngine.Executor.Execute(con =>
         {
-            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, con).FirstOrDefault();
+            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, con);
             if (mistake == null || mistake.Archived())
             {
                 return null;
@@ -115,13 +114,13 @@ partial class MistakeService
 
         return dbEngine.Executor.Transaction(tran =>
         {
-            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, null, tran).FirstOrDefault();
+            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, null, tran);
             if(mistake == null)
             {
                 return false;
             }
 
-            var processLog = dbEngine.Select<MistakeProcessLogEntity>(processLogId, null, tran).FirstOrDefault();
+            var processLog = dbEngine.Select<MistakeProcessLogEntity>(processLogId, null, tran);
             if(processLog == null || processLog.MistakeId != mistakeId)
             {
                 return false;
@@ -137,7 +136,7 @@ partial class MistakeService
     {
         return dbEngine.Executor.Execute(con =>
         {
-            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, con).FirstOrDefault();
+            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, con);
             if (mistake == null || mistake.Archived())
             {
                 return null;
@@ -147,7 +146,7 @@ partial class MistakeService
             MistakeProcessLogEntity processLog = null;
             if (string.IsNullOrEmpty(processLogId) == false)
             {
-                processLog = dbEngine.Select<MistakeProcessLogEntity>(processLogId, con).FirstOrDefault();
+                processLog = dbEngine.Select<MistakeProcessLogEntity>(processLogId, con);
                 if (processLog == null || processLog.MistakeId != mistake.Id)
                 {
                     return null;

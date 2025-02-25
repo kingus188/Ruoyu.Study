@@ -63,7 +63,7 @@ internal class DailyTask : HeartbeatAction
             {
                 foreach (var data in item.Value)
                 {
-                    var mistake = studentDb.Select<MistakeEntity>(data.Id, con).FirstOrDefault();
+                    var mistake = studentDb.Select<MistakeEntity>(data.Id, con);
                     if (mistake == null)
                     { continue; }
 

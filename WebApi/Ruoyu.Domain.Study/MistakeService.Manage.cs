@@ -12,7 +12,6 @@ using Ruoyu.Infrastructure.Study.Database.Tables.Study;
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Linq;
 
 namespace Ruoyu.Domain.Study;
 
@@ -80,7 +79,7 @@ partial class MistakeService
         mainDb.Executor.Execute(con =>
         {
             // 这里无法使用事务，因为是调用不同的数据库
-            var reviewTask = mainDb.Select<ReviewMistakeEntity>(data.ReviewId, con).FirstOrDefault();
+            var reviewTask = mainDb.Select<ReviewMistakeEntity>(data.ReviewId, con);
             if (reviewTask != null)
             {
                 // 这里也不能共享con链接

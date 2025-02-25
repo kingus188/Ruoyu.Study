@@ -119,7 +119,7 @@ public static class TaskService
         var result = new List<TaskUploadCacheEntity>();
         foreach(var item in data)
         {
-            var entity = dbEngine.Select<TaskUploadCacheEntity>(item.Id, null, tran).FirstOrDefault();
+            var entity = dbEngine.Select<TaskUploadCacheEntity>(item.Id, null, tran);
             if (entity == null)
             {
                 return null;
@@ -183,7 +183,7 @@ public static class TaskService
         {
             foreach (var task in tasks)
             {
-                var question = dbEngine.Select<QuestionEntity>(task.LibraryId, con).FirstOrDefault();
+                var question = dbEngine.Select<QuestionEntity>(task.LibraryId, con);
                 if (question != null)
                 {
                     var taskRecordId = task.ItemId.ToString().PadLeft(5, '0');
@@ -208,7 +208,7 @@ public static class TaskService
         {
             foreach (var task in tasks)
             {
-                var question = dbEngine.Select<QuestionEntity>(task.LibraryId, con).FirstOrDefault();
+                var question = dbEngine.Select<QuestionEntity>(task.LibraryId, con);
                 if (question != null)
                 {
                     result.Add(question.Picture);
