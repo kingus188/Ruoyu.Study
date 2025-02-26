@@ -1,11 +1,13 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Auth.Contract.Dto;
+using Qz.Infra.Auth.TokenBearer.ClaimExt;
 using Qz.Infra.Database;
 using Ruoyu.App.Service.Controller;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
+using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.Domain.Study;
-using Ruoyu.Infrastructure.Study.Database.Entity.Study;
+using System.Net;
 
 namespace Ruoyu.App.Study.Service.Controller;
 
@@ -14,39 +16,129 @@ namespace Ruoyu.App.Study.Service.Controller;
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.Assistants)]
 public class KnowledgeController : SelfStudentControllerBase
 {
-    //public async Task<IActionResult> Add([FromBody] AddKnowledgeDto request)
-    //{
-    //    // 禁止添加重名知识点
-    //    throw new NotImplementedException();
-    //}
+    [HttpPost("Add")]
+    public async Task<IActionResult> Add([FromBody] AddKnowledgeDto request)
+    {
+        if (request == null || string.IsNullOrEmpty(request.Name))
+        {
+            return BadRequest();
+        }
 
-    //public async Task<IActionResult> Update([FromBody] KnowledgeDto request)
-    //{
-    //    // 已关联错题的知识点，不能修改
-    //    throw new NotImplementedException();
-    //}
+        var userId = User.GetUserId();
+        return await Task.Run(() =>
+        {
+            var success = KnowledgeService.Add(request.ToEntity(), userId, out var isDuplicate);
+            if (isDuplicate)
+            {
+                return Conflict("知识点已存在");
+            }
+            if (!success)
+            {
+                return StatusCode((int)HttpStatusCode.InternalServerError, "添加失败");
+            }
+            return Ok("添加成功");
+        });
+    }
 
-    //public async Task<IActionResult> Delete([FromBody] StringPayload request)
-    //{
-    //    // 已关联错题的知识点，不能删除
-    //    throw new NotImplementedException();
-    //}
+    [HttpPost("Delete")]
+    public async Task<IActionResult> Delete([FromBody] StringPayload request)
+    {
+        if (request == null
+            || string.IsNullOrEmpty(request.Value)
+            || !Guid.TryParse(request.Value, out var guid)
+            || guid == Guid.Empty)
+        {
+            return BadRequest();
+        }
+
+        return await Task.Run(() =>
+        {
+            var success = KnowledgeService.Delete(request.Value, out var isReferenced);
+            if (isReferenced)
+            {
+                return Conflict("已关联知识点不允许删除");
+            }
+            if (!success)
+            {
+                return StatusCode((int)HttpStatusCode.InternalServerError, "删除失败");
+            }
+            return Ok("删除成功");
+        });
+    }
+
+    [HttpPost("Update")]
+    public async Task<IActionResult> Update([FromBody] KnowledgeDto request)
+    {
+        if (request == null
+            || string.IsNullOrEmpty(request.Id)
+            || !Guid.TryParse(request.Id, out var guid)
+            || guid == Guid.Empty)
+        {
+            return BadRequest();
+        }
+
+        var userId = User.GetUserId();
+        return await Task.Run(() =>
+        {
+            var success = KnowledgeService.Update(request.ToEntity(), userId, out var isReferenced);
+            if (isReferenced)
+            {
+                return Conflict("已关联知识点不允许修改");
+            }
+            if (!success)
+            {
+                return StatusCode((int)HttpStatusCode.InternalServerError, "修改失败");
+            }
+            return Ok("修改成功");
+        });
+    }
 
     [HttpGet("{id}")]
     public async Task<ActionResult<KnowledgeDto>> GetById(string id)
     {
-        return await Task.Run(() => Ok(DbContainer.Get().Select<KnowledgeEntity>(id)));
+        if (string.IsNullOrEmpty(id)
+            || !Guid.TryParse(id, out var guid)
+            || guid == Guid.Empty)
+        {
+            return BadRequest();
+        }
+
+        return await Task.Run(() =>
+        {
+            var entity = KnowledgeService.Get(DbContainer.Get(), id);
+            return Ok(entity.ToDto());
+        });
     }
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<KnowledgeDto>>> GetByNameLike([FromQuery] string name)
     {
-        return await Task.Run(() => Ok(KnowledgeService.GetLike(name)));
+        if (string.IsNullOrEmpty(name))
+        {
+            return BadRequest();
+        }
+
+        return await Task.Run(() =>
+        {
+            var entities = KnowledgeService.GetLike(name);
+            return Ok(entities.Select(p => p.ToDto()).ToList());
+        });
     }
 
     [HttpGet("Sub/{id}")]
-    public async Task<IActionResult> Children([FromBody] StringPayload request)
+    public async Task<IActionResult> Children(string id)
     {
-        throw new NotImplementedException();
+        if (string.IsNullOrEmpty(id)
+            || !Guid.TryParse(id, out var guid)
+            || guid == Guid.Empty)
+        {
+            return BadRequest();
+        }
+
+        return await Task.Run(() =>
+        {
+            var entities = KnowledgeService.GetChildren(id);
+            return Ok(entities.Select(p => p.ToDto()).ToList());
+        });
     }
 }

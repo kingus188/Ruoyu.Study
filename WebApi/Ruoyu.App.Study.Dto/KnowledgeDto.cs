@@ -2,15 +2,15 @@
 
 public class AddKnowledgeDto
 {
+    public string ParentId { get; set; }
+
     public string Name { get; set; }
 
     public string Description { get; set; }
 
-    public string ParentId { get; set; }
+    public int? Subject { get; set; }
 
-    public int Subject { get; set; }
-
-    public int Grade { get; set; }
+    public int? Grade { get; set; }
 }
 
 public class KnowledgeDto : AddKnowledgeDto

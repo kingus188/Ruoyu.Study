@@ -1,4 +1,5 @@
-﻿using Qz.Infra.Database.Table;
+﻿using Qz.Infra.Auth.UserDb.Tables;
+using Qz.Infra.Database.Table;
 using System.Data;
 
 namespace Ruoyu.Infrastructure.Study.Database.Tables.Study;
@@ -20,6 +21,9 @@ public class KnowledgeTable
     [DbColumnString(Length = 3000, AllowUnicode = true, AllowEmpty = true)]
     public const string Description = "description";
 
+    [DbColumnString(Length = UserTable.IdLength)]
+    public const string CreatedBy = "createdBy";
+
     [DbColumn(Type = DbType.DateTime)]
     public const string CreatedAt = "createdAt";
 
@@ -32,6 +36,9 @@ public class KnowledgeTable
     [DbColumn(Type = DbType.Int16, AllowEmpty = true)]
     public const string Grade = "grade";
 
+    [DbColumnString(Length = UserTable.IdLength, AllowEmpty = true)]
+    public const string UpdatedBy = "updatedBy";
+
     [DbColumn(Type = DbType.DateTime, AllowEmpty = true)]
-    public const string UpdatedAt = "updateAt";
+    public const string UpdatedAt = "updatedAt";
 }
