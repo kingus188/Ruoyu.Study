@@ -94,7 +94,7 @@ partial class MistakeController
     }
 
     [HttpPost("Img/Logs/Detail")]
-    [ProducesResponseType(typeof(string), 200)]
+    [ProducesResponseType(typeof(MistakeProcessLogDto), 200)]
     public async Task<IActionResult> ProcessLogDetail([FromBody] StringPayload request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, _ =>
