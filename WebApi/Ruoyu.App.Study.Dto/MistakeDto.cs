@@ -28,9 +28,9 @@ public class QueryMistakeDto
 
     public DateTime Before { get; set; }
 
-    public int TackCount { get; set; } = 5;
-
     public bool Archived { get; set; }
+
+    public int TackCount { get; set; } = 5;
 }
 
 public class SetSyncFlagDto
