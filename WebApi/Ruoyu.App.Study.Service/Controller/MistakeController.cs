@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Auth.Contract.Dto;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Params;
@@ -12,7 +13,6 @@ using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using System.Data;
-using System.Net;
 
 namespace Ruoyu.App.Study.Service.Controller;
 
@@ -91,27 +91,27 @@ public partial class MistakeController : SelfStudentControllerBase
 
     [HttpPost("Delete")]
     [ProducesResponseType(typeof(bool), 200)]
-    [ProducesResponseType(typeof(string), 409)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete([FromBody] StringPayload request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, _ =>
         {
             var dbEngine = StudentDb.Get(stu);
             var success = MistakeService.Delete(dbEngine, request.Value);
-            return success ? Ok(true) : StatusCode((int)HttpStatusCode.Conflict, "已归档错题不允许删除");
+            return success ? Ok(true) : StatusCode(StatusCodes.Status409Conflict, "已归档错题不允许删除");
         });
     }
 
     [HttpPost("Update")]
     [ProducesResponseType(typeof(bool), 200)]
-    [ProducesResponseType(typeof(string), 409)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update([FromBody] MistakeDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, _ =>
         {
             var dbEngine = StudentDb.Get(stu);
             var success = MistakeService.Update(dbEngine, request.ToEntityForUpdate());
-            return success ? Ok(true) : StatusCode((int)HttpStatusCode.Conflict, "已归档错题不允许修改");
+            return success ? Ok(true) : StatusCode(StatusCodes.Status409Conflict, "已归档错题不允许修改");
         });
     }
 

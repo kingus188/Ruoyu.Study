@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Auth.Contract.Dto;
 using Qz.Infra.Auth.TokenBearer.ClaimExt;
 using Qz.Infra.Database;
@@ -17,6 +18,8 @@ namespace Ruoyu.App.Study.Service.Controller;
 public class KnowledgeController : SelfStudentControllerBase
 {
     [HttpPost("Add")]
+    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Add([FromBody] AddKnowledgeDto request)
     {
         if (request == null || string.IsNullOrEmpty(request.Name))
@@ -30,17 +33,19 @@ public class KnowledgeController : SelfStudentControllerBase
             var success = KnowledgeService.Add(request.ToEntity(), userId, out var isDuplicate);
             if (isDuplicate)
             {
-                return Conflict("知识点已存在");
+                return StatusCode(StatusCodes.Status409Conflict, "知识点已存在");
             }
             if (!success)
             {
                 return StatusCode((int)HttpStatusCode.InternalServerError, "添加失败");
             }
-            return Ok("添加成功");
+            return Ok(true);
         });
     }
 
     [HttpPost("Delete")]
+    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete([FromBody] StringPayload request)
     {
         if (request == null
@@ -62,11 +67,13 @@ public class KnowledgeController : SelfStudentControllerBase
             {
                 return StatusCode((int)HttpStatusCode.InternalServerError, "删除失败");
             }
-            return Ok("删除成功");
+            return Ok(true);
         });
     }
 
     [HttpPost("Update")]
+    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update([FromBody] KnowledgeDto request)
     {
         if (request == null
@@ -89,7 +96,7 @@ public class KnowledgeController : SelfStudentControllerBase
             {
                 return StatusCode((int)HttpStatusCode.InternalServerError, "修改失败");
             }
-            return Ok("修改成功");
+            return Ok(true);
         });
     }
 
@@ -126,7 +133,7 @@ public class KnowledgeController : SelfStudentControllerBase
     }
 
     [HttpGet("Sub/{id}")]
-    public async Task<IActionResult> Children(string id)
+    public async Task<ActionResult<IEnumerable<KnowledgeDto>>> Children(string id)
     {
         if (string.IsNullOrEmpty(id)
             || !Guid.TryParse(id, out var guid)
