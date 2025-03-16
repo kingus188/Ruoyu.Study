@@ -34,7 +34,7 @@ public class KnowledgeEntity
     [MapColumn(Name = KnowledgeTable.Grade)]
     public int? Grade { get; set; }
 
-    [MapColumn(Name = KnowledgeTable.UpdatedAt)]
+    [MapColumn(Name = KnowledgeTable.UpdatedBy)]
     public string UpdatedBy { get; set; }
 
     [MapColumn(Name = KnowledgeTable.UpdatedAt)]
