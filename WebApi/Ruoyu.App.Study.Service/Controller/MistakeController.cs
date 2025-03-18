@@ -80,7 +80,7 @@ public partial class MistakeController : SelfStudentControllerBase
 
     [HttpGet("Detail")]
     [ProducesResponseType(typeof(MistakeDto), 200)]
-    public async Task<IActionResult> Detail(string stu, string mistakeId)
+    public async Task<IActionResult> Detail([FromQuery] string mistakeId, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, _ =>
         {
