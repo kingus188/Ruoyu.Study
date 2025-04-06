@@ -1,9 +1,9 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using Qz.Infra.Auth.Contract.Dto;
 using Qz.Infra.Auth.WebApi;
 using Qz.Infra.Database;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Dto;
+using Qz.Infra.Database.Model;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
@@ -19,7 +19,7 @@ namespace Ruoyu.App.Study.Service.Controller.Manage;
 public class MistakeController : ControllerBase
 {
     [HttpPost("QueryUnSync")]
-    public async Task<PageResultDto<ReviewMistakeEntity>> QueryUnSync([FromBody] PageQueryDto request)
+    public async Task<PageResult<ReviewMistakeEntity>> QueryUnSync([FromBody] PageQueryDto request)
     {
         return await Task.Run(() =>
         {
@@ -28,7 +28,7 @@ public class MistakeController : ControllerBase
             var ret = dbEngine.PageSelect<ReviewMistakeEntity>(null, orderBy, request.GetPageParam(), 
                 out var totalPages, out var totalCount);
 
-            return new PageResultDto<ReviewMistakeEntity>
+            return new PageResult<ReviewMistakeEntity>
             {
                 Items = ret,
                 PageNumber = request.PageNumber,
