@@ -15,7 +15,7 @@ public static partial class MistakeService
 {
     public static bool Archived(this MistakeEntity self)
     {
-        return !string.IsNullOrEmpty(self.LibraryId) || self.ReadyToLib;
+        return !string.IsNullOrEmpty(self.LibraryId);
     }
 
     public static void Add(StudentDbEngine dbEngine, 
@@ -90,7 +90,6 @@ public static partial class MistakeService
 
             if(input.Items.Count > 0)
             {
-                input.AddNull(MistakeTable.Comments); // 更新字段后重置备注
                 dbEngine.Update(tableName, input, where, con);
                 return true;
             }

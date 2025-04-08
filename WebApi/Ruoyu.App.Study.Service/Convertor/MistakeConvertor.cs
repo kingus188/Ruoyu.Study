@@ -54,7 +54,6 @@ internal static class MistakeConvertor
             Date = entity.Date,
             Grade = entity.Grade,
             ImageData = isCompress ? ImageTool.ToBase64(ThumbnailImage.Compress(entity.Source)) : ImageTool.ToBase64(entity.Source),
-            Comments = entity.Comments,
             Archived = entity.Archived()
         };
     }
