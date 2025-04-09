@@ -9,10 +9,9 @@ using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
-using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
-using System.Data;
+using Ruoyu.Infrastructure.Study.Tools;
 
 namespace Ruoyu.App.Study.Service.Controller;
 
@@ -44,6 +43,32 @@ public partial class MistakeController : SelfStudentControllerBase
                 return BadRequest("提交了重复图片");
             }
             return Ok(true);
+        });
+    }
+
+    [HttpPost("Delete")]
+    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete([FromBody] StringPayload request, [FromQuery] string stu)
+    {
+        return await DoIfMyStudent(stu, _ =>
+        {
+            var dbEngine = StudentDb.Get(stu);
+            var success = MistakeService.Delete(dbEngine, request.Value);
+            return success ? Ok(true) : StatusCode(StatusCodes.Status409Conflict, "已归档错题不允许删除");
+        });
+    }
+
+    [HttpPost("Update")]
+    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Update([FromBody] MistakeDto request, [FromQuery] string stu)
+    {
+        return await DoIfMyStudent(stu, _ =>
+        {
+            var dbEngine = StudentDb.Get(stu);
+            var success = MistakeService.Update(dbEngine, request.ToEntityForUpdate());
+            return success ? Ok(true) : StatusCode(StatusCodes.Status409Conflict, "已归档错题不允许修改");
         });
     }
 
@@ -80,81 +105,20 @@ public partial class MistakeController : SelfStudentControllerBase
 
     [HttpGet("Detail")]
     [ProducesResponseType(typeof(MistakeDto), 200)]
-    public async Task<IActionResult> Detail([FromQuery] string mistakeId, [FromQuery] string stu)
+    public async Task<IActionResult> Detail([FromQuery] string mistakeId, [FromQuery] string stu,
+        [FromQuery] bool compress = true)
     {
         return await DoIfMyStudent(stu, _ =>
         {
-            var mistake = GetDetail(stu, mistakeId);
-            return mistake == null ? NotFound() : Ok(mistake);
-        });
-    }
+            var where = new WhereConditions();
+            where.Add(MistakeTable.Id, mistakeId);
+            var dbEngine = StudentDb.GetIfExist(stu);
+            var mistake = dbEngine?.Select<MistakeEntity>(where, null)?.FirstOrDefault();
 
-    [HttpPost("Delete")]
-    [ProducesResponseType(typeof(bool), 200)]
-    [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Delete([FromBody] StringPayload request, [FromQuery] string stu)
-    {
-        return await DoIfMyStudent(stu, _ =>
-        {
-            var dbEngine = StudentDb.Get(stu);
-            var success = MistakeService.Delete(dbEngine, request.Value);
-            return success ? Ok(true) : StatusCode(StatusCodes.Status409Conflict, "已归档错题不允许删除");
+            var mistakeDto = mistake?.ToDto(compress 
+                ? (source) => ThumbnailImage.Compress(source, 2*1024*1024, 720) 
+                : (source) => source);
+            return mistakeDto == null ? NotFound() : Ok(mistakeDto);
         });
-    }
-
-    [HttpPost("Update")]
-    [ProducesResponseType(typeof(bool), 200)]
-    [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Update([FromBody] MistakeDto request, [FromQuery] string stu)
-    {
-        return await DoIfMyStudent(stu, _ =>
-        {
-            var dbEngine = StudentDb.Get(stu);
-            var success = MistakeService.Update(dbEngine, request.ToEntityForUpdate());
-            return success ? Ok(true) : StatusCode(StatusCodes.Status409Conflict, "已归档错题不允许修改");
-        });
-    }
-
-    [HttpPost("Redo/auto")]
-    [ProducesResponseType(typeof(string), 200)]
-    public async Task<IActionResult> Redo([FromBody] CreateRedoMistakeTaskDto request, [FromQuery] string stu)
-    {
-        return await DoIfMyStudent(stu, _ =>
-        {
-            var dbEngine = StudentDb.Get(stu);
-            var taskId = TaskService.AddNew(dbEngine,
-                (StudentDbEngine engine, IDbTransaction tran, out int subject, out int grade)
-                    =>
-                {
-                    subject = request.SubjectId;
-                    grade = request.Grade;
-                    return MistakeService.GetLibraryIdList(engine, tran,
-                        request.SubjectId, request.Grade, request.TackCount);
-                });
-            return Ok(taskId);
-        });
-    }
-
-    [HttpPost("Redo/manual")]
-    [ProducesResponseType(typeof(string), 200)]
-    public async Task<IActionResult> Redo([FromBody] List<string> mistakes, [FromQuery] string stu)
-    {
-        return await DoIfMyStudent(stu, _ =>
-        {
-            var dbEngine = StudentDb.Get(stu);
-            var taskId = TaskService.AddNew(dbEngine, 
-                (StudentDbEngine engine, IDbTransaction tran, out int subject, out int grade)
-                => MistakeService.GetLibraryIdByMistake(engine, tran, mistakes, out subject, out grade));
-            return Ok(taskId);
-        });
-    }
-
-    internal static MistakeDto GetDetail(string stu, string mistakeId)
-    {
-        var where = new WhereConditions();
-        where.Add(MistakeTable.Id, mistakeId);
-        var dbEngine = StudentDb.GetIfExist(stu);
-        var mistake = dbEngine?.Select<MistakeEntity>(where, null)?.FirstOrDefault();
-        return mistake?.ToDto(false);
     }
 }
