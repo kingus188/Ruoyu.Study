@@ -1,3 +1,5 @@
+using Qz.Infra.Auth.WinForms.Base;
+
 namespace Ruoyu.Study.Client
 {
     internal static class Program
@@ -11,7 +13,20 @@ namespace Ruoyu.Study.Client
             // To customize application configuration such as set high DPI settings or default font,
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
-            Application.Run(new Form1());
+
+            var loginForm = new LoginForm();
+#if DEBUG
+            loginForm.SetServerAddress("https://test.jz.quantumzhou.com/api", true);
+            loginForm.Init("admin", "123456");
+#else
+            loginForm.SetServerAddress("https://jz.quantumzhou.com/api", false);
+#endif
+            loginForm.SwitchLoginMethod = false;
+            loginForm.ApiVersion = "1.0.0";
+            if (loginForm.ShowDialog() == DialogResult.OK)
+            {
+                Application.Run(new MainForm());
+            }
         }
     }
 }

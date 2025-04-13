@@ -16,7 +16,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\QuantumZhou\Auth.Client\Qz.Infra.Auth.WinForms.Base\Qz.Infra.Auth.WinForms.Base.csproj" />
-    <ProjectReference Include="..\..\..\QuantumZhou\Auth.Client\Qz.Infra.Auth.WinForms.Manage\Qz.Infra.Auth.WinForms.Manage.csproj" />
     <ProjectReference Include="..\..\..\Ruoyu.Core\Client.Common\Ruoyu.Client.Manage\Ruoyu.Client.Manage.csproj" />
     <ProjectReference Include="..\..\WebApi\Ruoyu.App.Study.Dto\Ruoyu.App.Study.Dto.csproj" />
   </ItemGroup>

@@ -8,4 +8,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\QuantumZhou\Auth.Client\Qz.Infra.Auth.WinForms.Base\Qz.Infra.Auth.WinForms.Base.csproj" />
+  </ItemGroup>
+
 </Project>

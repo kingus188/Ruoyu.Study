@@ -1,8 +1,9 @@
 using Qz.Infra.Auth.WinForms.Base;
 using Qz.Infra.Auth.WinForms.Manage;
 using Ruoyu.Client.Manage;
+using Ruoyu.Client.Study.AdminTool;
 
-namespace Ruoyu.Client.Study.AdminTool
+namespace Ruoyu.Study.Client.Admin
 {
     internal static class Program
     {
@@ -17,13 +18,10 @@ namespace Ruoyu.Client.Study.AdminTool
             ApplicationConfiguration.Initialize();
 
             var loginForm = new LoginForm();
-#if DEBUG
-            loginForm.ApiVersion = "1.0.0";
-#else
-            loginForm.ApiVersion = "1.0.0";
-#endif
-            loginForm.ServerAddress = "https://test.jz.quantumzhou.com/api";
+            loginForm.SetServerAddress("https://test.jz.quantumzhou.com/api", true);
             loginForm.Init("admin", "123456");
+            loginForm.SwitchLoginMethod = false;
+            loginForm.ApiVersion = "1.0.0";
             if (loginForm.ShowDialog() == DialogResult.OK)
             {
                 Application.Run(new MainForm
