@@ -17,8 +17,6 @@ public class MistakeDto : AddMistakeDto
 {
     public string Id { get; set; }
 
-    public string Comments { get; set; }
-
     public bool Archived { get; set; }
 }
 

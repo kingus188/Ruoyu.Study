@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using Qz.Infra.Auth.Contract.Dto;
 using Qz.Infra.Database.Dto;
+using Qz.Infra.Database.Model;
 using Ruoyu.App.Service.Controller;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
@@ -40,7 +40,7 @@ public class TaskController : SelfStudentControllerBase
     }
 
     [HttpPost("Print")]
-    [ProducesResponseType(typeof(PageResultDto<string>), 200)]
+    [ProducesResponseType(typeof(PageResult<string>), 200)]
     public async Task<IActionResult> GetPrintDetail([FromBody] QueryTaskDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, _ =>
@@ -53,7 +53,7 @@ public class TaskController : SelfStudentControllerBase
                     QuestionLibraryDb.GetQuestionDb,
                     request.Id, pageParam, out var totalPage, out var totalCount);
 
-                return Ok(new PageResultDto<string>
+                return Ok(new PageResult<string>
                 {
                     Items = data.Select(ImageTool.ToBase64).ToList(),
                     PageNumber = request.PageNumber,

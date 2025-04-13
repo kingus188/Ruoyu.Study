@@ -1,6 +1,7 @@
 ﻿using Qz.Infra.Database;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Input;
+using Qz.Infra.Database.Params;
 using Ruoyu.Infrastructure.Study.Database.Entity.Study;
 using Ruoyu.Infrastructure.Study.Database.Tables.Study;
 using System;
@@ -117,5 +118,13 @@ public static class KnowledgeService
         var where = new WhereConditions();
         where.Add(KnowledgeTable.ParentId, id);
         return DbContainer.Get().Select<KnowledgeEntity>(where, null);
+    }
+
+    public static List<KnowledgeEntity> GetAll(int pageNumber, int pageSize, out int totalPages, out int totalCount)
+    {
+        var where = new WhereConditions();
+        where.AddIsNull(KnowledgeTable.ParentId);
+        var pageParam = new PageParam { PageNumber = pageNumber, PageSize = pageSize };
+        return DbContainer.Get().PageSelect<KnowledgeEntity>(where, null, pageParam, out totalPages, out totalCount);
     }
 }

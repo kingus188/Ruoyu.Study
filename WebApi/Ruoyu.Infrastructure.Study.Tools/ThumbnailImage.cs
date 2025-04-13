@@ -10,13 +10,13 @@ public static class ThumbnailImage
 {
     public static byte[] Compress(byte[] imageData, 
         int targetSizeInBytes = 50 * 1024, // 50K
-        int widthOrHeightLimit = 100)
+        int sizeLimitPx = 100)
     {
         // 检查是否需要按比例缩小图像
         using var image = Image.Load(imageData);
-        if (image.Width > widthOrHeightLimit || image.Height > widthOrHeightLimit)
+        if (image.Width > sizeLimitPx || image.Height > sizeLimitPx)
         {
-            var ratio = Math.Min((float)widthOrHeightLimit / image.Width, (float)widthOrHeightLimit / image.Height);
+            var ratio = Math.Min((float)sizeLimitPx / image.Width, (float)sizeLimitPx / image.Height);
             var newWidth = (int)(image.Width * ratio);
             var newHeight = (int)(image.Height * ratio);
             image.Mutate(ctx => ctx.Resize(newWidth, newHeight));

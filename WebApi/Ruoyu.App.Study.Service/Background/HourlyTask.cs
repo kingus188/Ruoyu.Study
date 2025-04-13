@@ -1,12 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using Qz.Infra.Auth.WebApi.Background;
-using Qz.Infra.Database;
-using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain;
-using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Database.Entity;
-using Ruoyu.Infrastructure.Study.Database;
-using Ruoyu.Infrastructure.Study.Database.Entity.Study;
 
 namespace Ruoyu.App.Study.Service.Background;
 
@@ -39,28 +34,28 @@ internal class HourlyTask : HeartbeatAction
             Message = $"{Name} started"
         });
 
-        var allMistake = MistakeService.AllNeedReviewMistake(StudentDb.GetIfExist);
-        if(allMistake.Count < 1)
-        {
-            return;
-        }
+        //var allMistake = MistakeService.AllNeedReviewMistake(StudentDb.GetIfExist);
+        //if(allMistake.Count < 1)
+        //{
+        //    return;
+        //}
 
-        var mainDb = DbContainer.Get<StudyDbEngine>();
-        mainDb.Executor.Transaction(tran =>
-        {
-            foreach (var item in allMistake)
-            {
-                foreach (var mistake in item.Value)
-                {
-                    var review = new ReviewMistakeEntity
-                    {
-                        StudentId = item.Key,
-                        Subject = mistake.Subject,
-                        MistakeId = mistake.Id
-                    };
-                    mainDb.AddReviewMistakeEntity(tran, review);
-                }
-            }
-        });
+        //var mainDb = DbContainer.Get<StudyDbEngine>();
+        //mainDb.Executor.Transaction(tran =>
+        //{
+        //    foreach (var item in allMistake)
+        //    {
+        //        foreach (var mistake in item.Value)
+        //        {
+        //            var review = new ReviewMistakeEntity
+        //            {
+        //                StudentId = item.Key,
+        //                Subject = mistake.Subject,
+        //                MistakeId = mistake.Id
+        //            };
+        //            mainDb.AddReviewMistakeEntity(tran, review);
+        //        }
+        //    }
+        //});
     }
 }

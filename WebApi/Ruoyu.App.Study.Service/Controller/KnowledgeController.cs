@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Auth.Contract.Dto;
 using Qz.Infra.Auth.TokenBearer.ClaimExt;
 using Qz.Infra.Database;
+using Qz.Infra.Database.Model;
 using Ruoyu.App.Service.Controller;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
@@ -146,6 +147,28 @@ public class KnowledgeController : SelfStudentControllerBase
         {
             var entities = KnowledgeService.GetChildren(id);
             return Ok(entities.Select(p => p.ToDto()).ToList());
+        });
+    }
+
+    [HttpGet("All")]
+    [ProducesResponseType(typeof(PageResult<KnowledgeDto>), 200)]
+    public async Task<ActionResult> All(int pageNum, int pageSize)
+    {
+        if(pageNum < 1 || pageSize < 10)
+        {
+            return BadRequest();
+        }
+
+        return await Task.Run(() =>
+        {
+            var entities = KnowledgeService.GetAll(pageNum, pageSize, out var totalPages, out var totalCount);
+            return Ok(new PageResult<KnowledgeDto>
+            {
+                Items = entities.Select(p => p.ToDto()).ToList(),
+                PageNumber = pageNum,
+                TotalPage = totalPages,
+                TotalCount = totalCount
+            });
         });
     }
 }

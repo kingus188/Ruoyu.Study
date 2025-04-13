@@ -19,4 +19,9 @@ public class StudentDbEngine : DbEngine
         })
     {
     }
+
+    public void UpdateTable()
+    {
+
+    }
 }

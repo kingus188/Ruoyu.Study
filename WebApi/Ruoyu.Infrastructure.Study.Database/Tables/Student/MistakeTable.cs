@@ -26,17 +26,14 @@ public static class MistakeTable
     [DbColumnBinary]
     public const string Source = "source";
 
-    [DbColumn(Type = DbType.Boolean)]
-    public const string ReadyToLib = "readyToLib"; // TODO: REMOVE
+    [DbColumnBinary(AllowEmpty = true)]
+    public const string Thumb = "thumb";
 
     [DbColumnString]
     public const string Hash = "hash";
 
     [DbColumnString(AllowEmpty = true, Length = QuestionTable.IdLength)]
     public const string LibId = "libId";
-
-    [DbColumnString(AllowEmpty = true, Length = 200, AllowUnicode = true)]
-    public const string Comments = "comments"; // TODO: REMOVE
 
     [DbColumn(Type = DbType.Boolean)]
     public const string Deleted = "deleted";

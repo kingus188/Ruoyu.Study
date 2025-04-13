@@ -45,7 +45,14 @@ internal static class MistakeConvertor
         return entity;
     }
 
-    internal static MistakeDto ToDto(this MistakeEntity entity, bool isCompress)
+    internal static MistakeDto ToDto(this MistakeEntity entity, bool compress)
+    {
+        return entity.ToDto(compress
+            ? (source) => ThumbnailImage.Compress(source)
+            : (source) => source);
+    }
+
+    internal static MistakeDto ToDto(this MistakeEntity entity, Func<byte[], byte[]> compress)
     {
         return new MistakeDto
         {
@@ -53,8 +60,7 @@ internal static class MistakeConvertor
             SubjectId = entity.Subject,
             Date = entity.Date,
             Grade = entity.Grade,
-            ImageData = isCompress ? ImageTool.ToBase64(ThumbnailImage.Compress(entity.Source)) : ImageTool.ToBase64(entity.Source),
-            Comments = entity.Comments,
+            ImageData = ImageTool.ToBase64(compress(entity.Source)),
             Archived = entity.Archived()
         };
     }
