@@ -2,7 +2,7 @@
 using Qz.Infra.Auth.WebApi.Client.Dto;
 using Ruoyu.App.Study.Dto;
 
-namespace Ruoyu.Client.Study.AdminTool.Api;
+namespace Ruoyu.Study.Client.Admin.Api;
 
 internal static class RuoyuStudyApi
 {
@@ -53,7 +53,7 @@ internal static class RuoyuStudyApi
     internal static void AddMistake(this WebApiClient self,
         string stuId, AddMistakeDto data)
     {
-        self.PostWithToken<AddMistakeDto>($"Mistake/Commit?stu={stuId}", data);
+        self.PostWithToken($"Mistake/Commit?stu={stuId}", data);
     }
 
     internal static List<MistakeDto> QueryMistake(this WebApiClient self,

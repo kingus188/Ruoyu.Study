@@ -1,7 +1,7 @@
 ﻿using Qz.Infra.Auth.WebApi.Client;
 using Ruoyu.App.Study.Dto;
-using Ruoyu.Client.Study.AdminTool.Api;
 using Ruoyu.Client.Study.AdminTool.Forms;
+using Ruoyu.Study.Client.Admin.Api;
 
 namespace Ruoyu.Client.Study.AdminTool.Controls;
 

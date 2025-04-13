@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.4.33213.308
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "4_Infrastructure", "4_Infrastructure", "{A6F79AF9-4511-4C5F-AED8-0D5C2BCF079B}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "5_Infrastructure", "5_Infrastructure", "{A6F79AF9-4511-4C5F-AED8-0D5C2BCF079B}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "1_Presentation", "1_Presentation", "{6A71505E-C33D-429D-9644-63342F4195E0}"
 EndProject
@@ -21,15 +21,19 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Client.Base", "..\..\
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Client.Manage", "..\..\Ruoyu.Core\Client.Common\Ruoyu.Client.Manage\Ruoyu.Client.Manage.csproj", "{654E260B-B8A0-4FE0-8254-38F52DFD165B}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Client.Study.AdminTool", "Ruoyu.Client.Study.AdminTool\Ruoyu.Client.Study.AdminTool.csproj", "{B09F77CE-8990-477F-9610-60BCA6467CA8}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Study.Client.Admin", "Ruoyu.Study.Client.Admin\Ruoyu.Study.Client.Admin.csproj", "{B09F77CE-8990-477F-9610-60BCA6467CA8}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.App.Study.Dto", "..\WebApi\Ruoyu.App.Study.Dto\Ruoyu.App.Study.Dto.csproj", "{3475C013-BA9D-422C-810B-39AD227EE5F4}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "2_Ruoyu.Base", "2_Ruoyu.Base", "{929ED714-F172-4751-8018-85C6714DDB93}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "3_Ruoyu.Base", "3_Ruoyu.Base", "{929ED714-F172-4751-8018-85C6714DDB93}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "3_Qz.Base", "3_Qz.Base", "{9F85709E-7707-46E4-9D29-6D968F1210EC}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "4_Qz.Base", "4_Qz.Base", "{9F85709E-7707-46E4-9D29-6D968F1210EC}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.App.Service.Dto", "..\..\Ruoyu.Core\WebApi.Common\Ruoyu.App.Service.Dto\Ruoyu.App.Service.Dto.csproj", "{563B13BC-5B92-47CE-A9D2-8EC8E2929C22}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "2_Ruoyu.Study", "2_Ruoyu.Study", "{02EA681E-C7D8-13C7-8484-4AC65E1B71E8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Study.Client", "Ruoyu.Study.Client\Ruoyu.Study.Client.csproj", "{26F0882E-8E66-4EA7-B0F2-EE8B562E1B90}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -77,6 +81,10 @@ Global
 		{563B13BC-5B92-47CE-A9D2-8EC8E2929C22}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{563B13BC-5B92-47CE-A9D2-8EC8E2929C22}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{563B13BC-5B92-47CE-A9D2-8EC8E2929C22}.Release|Any CPU.Build.0 = Release|Any CPU
+		{26F0882E-8E66-4EA7-B0F2-EE8B562E1B90}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{26F0882E-8E66-4EA7-B0F2-EE8B562E1B90}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{26F0882E-8E66-4EA7-B0F2-EE8B562E1B90}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{26F0882E-8E66-4EA7-B0F2-EE8B562E1B90}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -90,8 +98,9 @@ Global
 		{C2D68EC6-398D-42A0-886B-B638125120F6} = {929ED714-F172-4751-8018-85C6714DDB93}
 		{654E260B-B8A0-4FE0-8254-38F52DFD165B} = {929ED714-F172-4751-8018-85C6714DDB93}
 		{B09F77CE-8990-477F-9610-60BCA6467CA8} = {6A71505E-C33D-429D-9644-63342F4195E0}
-		{3475C013-BA9D-422C-810B-39AD227EE5F4} = {6A71505E-C33D-429D-9644-63342F4195E0}
+		{3475C013-BA9D-422C-810B-39AD227EE5F4} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 		{563B13BC-5B92-47CE-A9D2-8EC8E2929C22} = {929ED714-F172-4751-8018-85C6714DDB93}
+		{26F0882E-8E66-4EA7-B0F2-EE8B562E1B90} = {6A71505E-C33D-429D-9644-63342F4195E0}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {5AB069AA-C66D-4AB4-A978-CB4C00E49D9D}
