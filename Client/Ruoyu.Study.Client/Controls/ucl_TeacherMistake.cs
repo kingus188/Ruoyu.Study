@@ -24,15 +24,19 @@ namespace Ruoyu.Study.Client.Controls
             _stuInfo = stuInfo;
             _subject = subject;
             _mistakes.Clear();
+            this.dataGridView.DataSource = null;
 
             var data = WebApiClient.Instance.QueryMistake(_stuInfo.Id, new QueryMistakeDto
             {
                 SubjectId = _subject,
                 Before = DateTime.Now
             });
-            _mistakes.AddRange(data);
-            this.dataGridView.DataSource = null;
-            this.dataGridView.DataSource = _mistakes;
+
+            if(data != null)
+            {
+                _mistakes.AddRange(data);
+                this.dataGridView.DataSource = _mistakes;
+            }
         }
     }
 }
