@@ -16,7 +16,7 @@ namespace Ruoyu.Study.Client
 
             var loginForm = new LoginForm();
 #if DEBUG
-            loginForm.SetServerAddress("https://test.jz.quantumzhou.com/api", true);
+            loginForm.SetServerAddress("https://test.jz.quantumzhou.com/api");
             loginForm.Init("admin", "123456");
 #else
             loginForm.SetServerAddress("https://jz.quantumzhou.com/api", false);
@@ -25,7 +25,11 @@ namespace Ruoyu.Study.Client
             loginForm.ApiVersion = "1.0.0";
             if (loginForm.ShowDialog() == DialogResult.OK)
             {
-                Application.Run(new MainForm());
+                var mainForm = new MainForm();
+                mainForm.DisableTokenMenu();
+                mainForm.WindowState = FormWindowState.Maximized;
+                mainForm.SetTitle("JZ");
+                Application.Run(mainForm);
             }
         }
     }
