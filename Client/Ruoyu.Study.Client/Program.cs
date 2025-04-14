@@ -1,4 +1,6 @@
+using Qz.Infra.Auth.WebApi.Client.Dto;
 using Qz.Infra.Auth.WinForms.Base;
+using Ruoyu.Study.Client.Controls;
 
 namespace Ruoyu.Study.Client
 {
@@ -29,6 +31,14 @@ namespace Ruoyu.Study.Client
                 mainForm.DisableTokenMenu();
                 mainForm.WindowState = FormWindowState.Maximized;
                 mainForm.SetTitle("JZ");
+                mainForm.FuncGetTabControls = role =>
+                {
+                    var ret = new Dictionary<string, Control>();
+                    var uclMain = new ucl_Main();
+                    uclMain.Init(mainForm.LoginStatus);
+                    ret.Add("main", uclMain);
+                    return ret;
+                };
                 Application.Run(mainForm);
             }
         }

@@ -1,0 +1,38 @@
+﻿using Qz.Infra.Auth.WebApi.Client;
+using Qz.Infra.Auth.WebApi.Client.Dto;
+using Ruoyu.App.Service.Dto;
+using Ruoyu.App.Study.Dto;
+using Ruoyu.Study.Client.Api;
+
+namespace Ruoyu.Study.Client.Controls
+{
+    public partial class ucl_TeacherMistake : UserControl, IRuoyuTable
+    {
+        private LoginStatus _loginStatus;
+        private StuInfoDto _stuInfo;
+        private int _subject;
+        private readonly List<MistakeDto> _mistakes = [];
+
+        public ucl_TeacherMistake()
+        {
+            InitializeComponent();
+        }
+
+        public void Init(LoginStatus loginStatus, StuInfoDto stuInfo, int subject)
+        {
+            _loginStatus = loginStatus;
+            _stuInfo = stuInfo;
+            _subject = subject;
+            _mistakes.Clear();
+
+            var data = WebApiClient.Instance.QueryMistake(_stuInfo.Id, new QueryMistakeDto
+            {
+                SubjectId = _subject,
+                Before = DateTime.Now
+            });
+            _mistakes.AddRange(data);
+            this.dataGridView.DataSource = null;
+            this.dataGridView.DataSource = _mistakes;
+        }
+    }
+}
