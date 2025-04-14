@@ -56,13 +56,6 @@ internal static class RuoyuStudyApi
         self.PostWithToken($"Mistake/Commit?stu={stuId}", data);
     }
 
-    internal static List<MistakeDto> QueryMistake(this WebApiClient self,
-        string stuId, QueryMistakeDto request)
-    {
-        var ret = self.PostWithToken<QueryMistakeDto, List<MistakeDto>>($"Mistake/query?stu={stuId}", request);
-        return ret.Item2;
-    }
-
     /***************************************/
 
     internal static void QueryUnSync(this WebApiClient self)

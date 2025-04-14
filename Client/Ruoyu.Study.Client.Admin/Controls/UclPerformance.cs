@@ -1,9 +1,9 @@
 ﻿using Qz.Infra.Auth.WebApi.Client;
 using Ruoyu.App.Study.Dto;
-using Ruoyu.Client.Study.AdminTool.Forms;
 using Ruoyu.Study.Client.Admin.Api;
+using Ruoyu.Study.Client.Forms;
 
-namespace Ruoyu.Client.Study.AdminTool.Controls;
+namespace Ruoyu.Study.Client.Admin.Controls;
 
 public partial class UclPerformance : UserControl
 {

@@ -1,4 +1,4 @@
-﻿namespace Ruoyu.Client.Study.AdminTool;
+﻿namespace Ruoyu.Study.Client.Admin.Controls;
 
 public partial class UclStudyAdmin : UserControl
 {

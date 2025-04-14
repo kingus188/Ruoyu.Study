@@ -1,7 +1,7 @@
 using Qz.Infra.Auth.WinForms.Base;
 using Qz.Infra.Auth.WinForms.Manage;
 using Ruoyu.Client.Manage;
-using Ruoyu.Client.Study.AdminTool;
+using Ruoyu.Study.Client.Admin.Controls;
 
 namespace Ruoyu.Study.Client.Admin
 {

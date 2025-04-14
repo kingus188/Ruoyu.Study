@@ -1,8 +1,7 @@
 ﻿using Qz.Infra.Auth.WebApi.Client;
 using Ruoyu.App.Study.Dto;
-using Ruoyu.Study.Client.Admin.Api;
 
-namespace Ruoyu.Client.Study.AdminTool.Forms;
+namespace Ruoyu.Study.Client.Forms;
 
 public partial class MistakeForm : Form
 {
@@ -55,8 +54,8 @@ public partial class MistakeForm : Form
             Date = DateTime.Now,
             ImageData = data,
         };
-        WebApiClient.Instance.QueryUnSync();
-        WebApiClient.Instance.GetMistakeDetail();
+        //WebApiClient.Instance.QueryUnSync();
+        //WebApiClient.Instance.GetMistakeDetail();
         //WebApiClient.Instance.AddMistake(_studentId, mistakeDto);
         this.Close();
     }

@@ -18,6 +18,19 @@
     <ProjectReference Include="..\..\..\QuantumZhou\Auth.Client\Qz.Infra.Auth.WinForms.Base\Qz.Infra.Auth.WinForms.Base.csproj" />
     <ProjectReference Include="..\..\..\Ruoyu.Core\Client.Common\Ruoyu.Client.Manage\Ruoyu.Client.Manage.csproj" />
     <ProjectReference Include="..\..\WebApi\Ruoyu.App.Study.Dto\Ruoyu.App.Study.Dto.csproj" />
+    <ProjectReference Include="..\Ruoyu.Study.Client\Ruoyu.Study.Client.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Update="Controls\UclMistake.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Forms\ImageForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Forms\MistakeForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
   </ItemGroup>
 
 </Project>

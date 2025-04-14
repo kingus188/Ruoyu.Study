@@ -1,4 +1,4 @@
-﻿namespace Ruoyu.Client.Study.AdminTool.Forms;
+﻿namespace Ruoyu.Study.Client.Forms;
 
 public partial class ImageForm : Form
 {

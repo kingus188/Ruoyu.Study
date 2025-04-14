@@ -1,4 +1,6 @@
-﻿namespace Ruoyu.Client.Study.AdminTool.Controls
+﻿using Ruoyu.Client.Base.Controls;
+
+namespace Ruoyu.Study.Client.Admin.Controls
 {
     partial class UclPerformance
     {
@@ -32,7 +34,7 @@
             DataGridViewCellStyle dataGridViewCellStyle8 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle9 = new DataGridViewCellStyle();
             splitContainer1 = new SplitContainer();
-            uclStudentList = new Manage.Controls.UclStuList();
+            uclStudentList = new UclStuList();
             dgv_PerformanceList = new DataGridView();
             pal_Top = new Panel();
             txt_StudentName = new TextBox();
@@ -312,7 +314,7 @@
         #endregion
 
         private SplitContainer splitContainer1;
-        private Manage.Controls.UclStuList uclStudentList;
+        private UclStuList uclStudentList;
         private Panel pal_Bottom;
         private DateTimePicker dtp_Date;
         private Button btn_Add;

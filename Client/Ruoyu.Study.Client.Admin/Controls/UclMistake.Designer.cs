@@ -1,4 +1,4 @@
-﻿namespace Ruoyu.Client.Study.AdminTool.Controls
+﻿namespace Ruoyu.Study.Client.Admin.Controls
 {
     partial class UclMistake
     {
@@ -35,7 +35,7 @@
             cbx_Subject = new ComboBox();
             dgv_Mistake = new DataGridView();
             splitContainer1 = new SplitContainer();
-            uclStuList1 = new Manage.Controls.UclStuList();
+            uclStuList1 = new Ruoyu.Client.Base.Controls.UclStuList();
             pal_Bottom.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgv_Mistake).BeginInit();
             ((System.ComponentModel.ISupportInitialize)splitContainer1).BeginInit();
@@ -175,7 +175,7 @@
         private ComboBox cbx_Subject;
         private DataGridView dgv_Mistake;
         private SplitContainer splitContainer1;
-        private Manage.Controls.UclStuList uclStuList1;
+        private Ruoyu.Client.Base.Controls.UclStuList uclStuList1;
         private Button btn_Show;
     }
 }

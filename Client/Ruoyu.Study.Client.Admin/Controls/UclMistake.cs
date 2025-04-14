@@ -1,15 +1,17 @@
 ﻿using Qz.Infra.Auth.WebApi.Client;
 using Ruoyu.App.Study.Dto;
-using Ruoyu.Client.Study.AdminTool.Forms;
-using Ruoyu.Study.Client.Admin.Api;
+using Ruoyu.Client.Manage.Api;
+using Ruoyu.Study.Client.Api;
+using Ruoyu.Study.Client.Forms;
 
-namespace Ruoyu.Client.Study.AdminTool.Controls;
+namespace Ruoyu.Study.Client.Admin.Controls;
 
 public partial class UclMistake : UserControl
 {
     public UclMistake()
     {
         InitializeComponent();
+        this.uclStuList1.GetStudents = () => WebApiClient.Instance.GetAllStudent().Items;
     }
 
     private void btn_Add_Click(object sender, EventArgs e)
