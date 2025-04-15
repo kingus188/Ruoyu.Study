@@ -4,28 +4,24 @@ using Ruoyu.App.Service.Dto;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.Study.Client.Api;
 using Ruoyu.Study.Client.Forms;
+using System.Collections.ObjectModel;
 
 namespace Ruoyu.Study.Client.Controls
 {
-    public partial class UclTeacherMistake : UserControl, IRuoyuTable
+    public partial class UclTeacherMistake : UserControl, IBusinessControl
     {
         private LoginStatus _loginStatus;
         private StuInfoDto _stuInfo;
         private int _subject;
         private readonly List<MistakeDto> _mistakes = [];
+        private const string SelectedButtonText = "已选";
+
+        private Dictionary<string, MistakeDto> _selectedMistake = new Dictionary<string, MistakeDto>();
 
         public UclTeacherMistake()
         {
             InitializeComponent();
-        }
-
-        private void btn_More_Click(object sender, EventArgs e)
-        {
-            var data = GetMoreData();
-            if (data == null || data.Count < 1)
-            {
-                MessageBox.Show("无更多数据");
-            }
+            this.btn_Selected.Text = SelectedButtonText;
         }
 
         public void Init(LoginStatus loginStatus, StuInfoDto stuInfo, int subject)
@@ -59,9 +55,30 @@ namespace Ruoyu.Study.Client.Controls
             return data;
         }
 
+        private void UpdateSelectedButtonText()
+        {
+            if (_selectedMistake.Count > 0)
+            {
+                this.btn_Selected.Text = $"{SelectedButtonText}({_selectedMistake.Count})";
+            }
+            else
+            {
+                this.btn_Selected.Text = SelectedButtonText;
+            }
+        }
+
+        private void btn_More_Click(object sender, EventArgs e)
+        {
+            var data = GetMoreData();
+            if (data == null || data.Count < 1)
+            {
+                MessageBox.Show("无更多数据");
+            }
+        }
+
         private void dataGridView_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
-            if(this.dataGridView.SelectedRows.Count <= 0)
+            if (this.dataGridView.SelectedRows.Count <= 0)
             {
                 return;
             }
@@ -72,12 +89,25 @@ namespace Ruoyu.Study.Client.Controls
             }
 
             var mistake = WebApiClient.Instance.MistakeDetail(selected.Id, _stuInfo.Id, true);
-            var imgForm = new ImageForm();
-            imgForm.ShowImage(mistake.ImageData);
-            if(imgForm.ShowDialog(this) == DialogResult.OK)
+            using var form = new ImageForm();
+            form.SetOkButtonText("重做");
+            form.Text = $"{_stuInfo.Name} {mistake.Date}";
+            form.ShowImage(mistake.ImageData);
+            if (form.ShowDialog(this) == DialogResult.OK)
             {
-
+                _selectedMistake.TryAdd(mistake.Id, mistake);
             }
+            UpdateSelectedButtonText();
+        }
+
+        private void btn_Selected_Click(object sender, EventArgs e)
+        {
+            if (_selectedMistake.Count <= 0) return;
+
+            using var form = new MistakeToTaskForm();
+            form.Init(this._selectedMistake, _stuInfo);
+            form.ShowDialog(this);
+            UpdateSelectedButtonText();
         }
     }
 }

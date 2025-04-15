@@ -18,4 +18,11 @@ public static class MistakeApiClient
         var ret = self.GetWithToken<MistakeDto>($"Mistake/Detail?mistakeId={mistakeId}&stu={stuId}&compress={compress}");
         return ret.Item2;
     }
+
+    public static string RedoMistake(this WebApiClient self, 
+        List<string> mistakes, string stuId)
+    {
+        var ret = self.PostWithToken<List<string>, string>($"Mistake/Redo/manual?stu={stuId}", mistakes);
+        return ret.Item2;
+    }
 }

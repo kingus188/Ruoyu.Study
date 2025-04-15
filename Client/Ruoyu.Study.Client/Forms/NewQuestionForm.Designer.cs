@@ -1,6 +1,6 @@
 ﻿namespace Ruoyu.Study.Client.Forms
 {
-    partial class MistakeForm
+    partial class NewQuestionForm
     {
         /// <summary>
         /// Required designer variable.

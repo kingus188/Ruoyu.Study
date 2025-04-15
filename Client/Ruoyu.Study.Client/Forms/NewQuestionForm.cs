@@ -3,11 +3,11 @@ using Ruoyu.App.Study.Dto;
 
 namespace Ruoyu.Study.Client.Forms;
 
-public partial class MistakeForm : Form
+public partial class NewQuestionForm : Form
 {
     private static string _studentId;
 
-    public MistakeForm()
+    public NewQuestionForm()
     {
         InitializeComponent();
     }

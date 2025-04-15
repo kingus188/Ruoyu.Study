@@ -1,6 +1,6 @@
 ﻿namespace Ruoyu.Study.Client.Controls
 {
-    partial class UclMain
+    partial class UclTeacher
     {
         /// <summary> 
         /// Required designer variable.

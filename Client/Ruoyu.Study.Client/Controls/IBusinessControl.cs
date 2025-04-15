@@ -3,7 +3,7 @@ using Ruoyu.App.Service.Dto;
 
 namespace Ruoyu.Study.Client.Controls;
 
-internal interface IRuoyuTable
+internal interface IBusinessControl
 {
     void Init(LoginStatus loginStatus, StuInfoDto stuInfo, int subject);
 }

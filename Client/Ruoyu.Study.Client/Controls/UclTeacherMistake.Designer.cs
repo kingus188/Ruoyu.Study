@@ -30,6 +30,7 @@
         {
             dataGridView = new DataGridView();
             pal_buttom = new Panel();
+            btn_Selected = new Button();
             btn_More = new Button();
             ((System.ComponentModel.ISupportInitialize)dataGridView).BeginInit();
             pal_buttom.SuspendLayout();
@@ -40,29 +41,43 @@
             dataGridView.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dataGridView.Dock = DockStyle.Fill;
             dataGridView.Location = new Point(0, 0);
+            dataGridView.MultiSelect = false;
             dataGridView.Name = "dataGridView";
             dataGridView.ReadOnly = true;
             dataGridView.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dataGridView.Size = new Size(693, 370);
+            dataGridView.Size = new Size(693, 376);
             dataGridView.TabIndex = 0;
             dataGridView.CellDoubleClick += dataGridView_CellDoubleClick;
             // 
             // pal_buttom
             // 
+            pal_buttom.Controls.Add(btn_Selected);
             pal_buttom.Controls.Add(btn_More);
             pal_buttom.Dock = DockStyle.Bottom;
-            pal_buttom.Location = new Point(0, 370);
+            pal_buttom.Location = new Point(0, 376);
             pal_buttom.Name = "pal_buttom";
-            pal_buttom.Size = new Size(693, 52);
+            pal_buttom.Size = new Size(693, 46);
             pal_buttom.TabIndex = 1;
+            // 
+            // btn_Selected
+            // 
+            btn_Selected.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btn_Selected.Location = new Point(93, 11);
+            btn_Selected.Name = "btn_Selected";
+            btn_Selected.Size = new Size(75, 23);
+            btn_Selected.TabIndex = 1;
+            btn_Selected.Text = "已选";
+            btn_Selected.UseVisualStyleBackColor = true;
+            btn_Selected.Click += btn_Selected_Click;
             // 
             // btn_More
             // 
-            btn_More.Location = new Point(13, 13);
+            btn_More.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btn_More.Location = new Point(12, 11);
             btn_More.Name = "btn_More";
             btn_More.Size = new Size(75, 23);
             btn_More.TabIndex = 0;
-            btn_More.Text = "更多";
+            btn_More.Text = "更多错题";
             btn_More.UseVisualStyleBackColor = true;
             btn_More.Click += btn_More_Click;
             // 
@@ -84,5 +99,6 @@
         private DataGridView dataGridView;
         private Panel pal_buttom;
         private Button btn_More;
+        private Button btn_Selected;
     }
 }

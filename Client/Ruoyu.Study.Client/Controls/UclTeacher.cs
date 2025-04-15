@@ -5,13 +5,13 @@ using Ruoyu.Client.Base.Api;
 
 namespace Ruoyu.Study.Client.Controls;
 
-public partial class UclMain : UserControl
+public partial class UclTeacher : UserControl
 {
-    private readonly List<UserControl> _controls = [];
+    private readonly List<UserControl> _businessControls = [];
     private readonly int _subject = 1;
     private LoginStatus _loginStatus;
 
-    public UclMain()
+    public UclTeacher()
     {
         InitializeComponent();
         tabControl.Controls.Clear();
@@ -21,10 +21,7 @@ public partial class UclMain : UserControl
     {
         _loginStatus = loginStatus;
 
-        if(_loginStatus.Role == "Teacher")
-        {
-            AddTablePage("错题", new UclTeacherMistake());
-        }
+        AddTablePage("错题", new UclTeacherMistake());
 
         var stu = WebApiClient.Instance.GetMyStudents();
         if (stu is { Count: > 0 })
@@ -35,7 +32,7 @@ public partial class UclMain : UserControl
             }
         }
 
-        if(cbx_MyStudent.Items.Count > 0)
+        if (cbx_MyStudent.Items.Count > 0)
         {
             cbx_MyStudent.SelectedIndex = 0;
             SetStudent();
@@ -56,18 +53,18 @@ public partial class UclMain : UserControl
             return;
         }
 
-        foreach(var control in _controls)
+        foreach(var control in _businessControls)
         {
-            if(control is IRuoyuTable table)
+            if(control is IBusinessControl table)
             {
                 table.Init(_loginStatus, stu, _subject);
             }
         }
     }
 
-    private void AddTablePage(string pageName, UserControl contentCtl)
+    private void AddTablePage(string pageName, UserControl control)
     {
-        _controls.Add(contentCtl);
+        _businessControls.Add(control);
 
         var page = new TabPage();
         tabControl.Controls.Add(page);
@@ -77,7 +74,7 @@ public partial class UclMain : UserControl
         page.Text = pageName;
         page.UseVisualStyleBackColor = true;
 
-        page.Controls.Add(contentCtl);
-        contentCtl.Dock = DockStyle.Fill;
+        page.Controls.Add(control);
+        control.Dock = DockStyle.Fill;
     }
 }

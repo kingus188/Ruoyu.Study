@@ -19,7 +19,7 @@
     <Compile Update="Forms\ImageForm.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Update="Forms\MistakeForm.cs">
+    <Compile Update="Forms\NewQuestionForm.cs">
       <SubType>Form</SubType>
     </Compile>
   </ItemGroup>
