@@ -2,7 +2,7 @@
 
 namespace Ruoyu.App.Study.Dto;
 
-public class TaskDto
+public class TaskInfoDto
 {
     public string TaskId { get; set; }
 
@@ -15,7 +15,28 @@ public class TaskDto
     public int ItemCount { get; set; }
 }
 
-public class TaskQueryDetailDto
+public class TaskItemDto
+{
+    public int ItemId { get; set; }
+
+    public string TaskId { get; set; }
+
+    public string LibraryId { get; set; }
+
+    public string ResultImg { get; set; }
+
+    public string ResultTxt { get; set; }
+
+    public DateTime? SubmissionDate { get; set; }
+
+    public bool IsCorrect { get; set; }
+
+    public DateTime? GradingDate { get; set; }
+
+    public string Feedback { get; set; }
+}
+
+public class TaskQueryImageDto
 {
     public string Id { get; set; }
 

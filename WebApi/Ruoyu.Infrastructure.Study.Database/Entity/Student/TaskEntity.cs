@@ -18,7 +18,7 @@ public class TaskEntity
     
     #nullable enable
     [MapColumn(Name = TaskTable.ResultImg)]
-    public string? ResultImg { get; set; }
+    public byte[]? ResultImg { get; set; }
 
     [MapColumn(Name = TaskTable.ResultTxt)]
     public string? ResultTxt { get; set; }
@@ -27,7 +27,7 @@ public class TaskEntity
     public DateTime? SubmissionDate { get; set; }
 
     [MapColumn(Name = TaskTable.IsCorrect)]
-    public string? IsCorrect { get; set; }
+    public bool? IsCorrect { get; set; }
 
     [MapColumn(Name = TaskTable.GradingDate)]
     public DateTime? GradingDate { get; set; }

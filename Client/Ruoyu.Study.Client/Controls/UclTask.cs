@@ -40,9 +40,11 @@ public partial class UclTask : UserControl, IBusinessControl
             return;
         }
 
-        if (this.dataGridView.SelectedRows[0].DataBoundItem is not TaskDto selected)
+        if (this.dataGridView.SelectedRows[0].DataBoundItem is not TaskInfoDto selected)
         {
             return;
         }
+
+        var item = WebApiClient.Instance.TaskDetails(selected.TaskId, _stuInfo.Id);
     }
 }

@@ -17,6 +17,27 @@ internal static class TaskConvertor
         };
     }
 
+    internal static TaskItemDto ToDto(this TaskEntity entity, bool isCompress = true)
+    {
+        var ret = new TaskItemDto
+        {
+            ItemId = entity.ItemId,
+            TaskId = entity.TaskId,
+            LibraryId = entity.LibraryId,
+            ResultTxt = entity.ResultTxt,
+            SubmissionDate = entity.SubmissionDate,
+            Feedback = entity.Feedback,
+            GradingDate = entity.GradingDate,
+            IsCorrect = entity.IsCorrect ?? false
+        };
+
+        if(entity.ResultImg is { Length: > 0 })
+        {
+            ret.ResultImg = isCompress ? ImageTool.ToBase64(ThumbnailImage.Compress(entity.ResultImg, 1024 * 1024, 300)) : ImageTool.ToBase64(entity.ResultImg);
+        }
+        return ret;
+    }
+
     internal static TaskUploadCacheInfo ToInfo(this TaskUploadCacheInfoDto dto)
     {
         return new TaskUploadCacheInfo
