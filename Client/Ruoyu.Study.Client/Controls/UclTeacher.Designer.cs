@@ -29,7 +29,6 @@
         private void InitializeComponent()
         {
             pal_Top = new Panel();
-            btn_SetStu = new Button();
             cbx_MyStudent = new ComboBox();
             tabControl = new TabControl();
             tabPage1 = new TabPage();
@@ -40,7 +39,6 @@
             // 
             // pal_Top
             // 
-            pal_Top.Controls.Add(btn_SetStu);
             pal_Top.Controls.Add(cbx_MyStudent);
             pal_Top.Dock = DockStyle.Top;
             pal_Top.Location = new Point(0, 0);
@@ -48,16 +46,6 @@
             pal_Top.Name = "pal_Top";
             pal_Top.Size = new Size(688, 58);
             pal_Top.TabIndex = 0;
-            // 
-            // btn_SetStu
-            // 
-            btn_SetStu.Location = new Point(151, 16);
-            btn_SetStu.Name = "btn_SetStu";
-            btn_SetStu.Size = new Size(75, 23);
-            btn_SetStu.TabIndex = 1;
-            btn_SetStu.Text = "Set";
-            btn_SetStu.UseVisualStyleBackColor = true;
-            btn_SetStu.Click += btn_SetStu_Click;
             // 
             // cbx_MyStudent
             // 
@@ -67,6 +55,7 @@
             cbx_MyStudent.Name = "cbx_MyStudent";
             cbx_MyStudent.Size = new Size(121, 25);
             cbx_MyStudent.TabIndex = 0;
+            cbx_MyStudent.SelectedIndexChanged += cbx_MyStudent_SelectedIndexChanged;
             // 
             // tabControl
             // 
@@ -99,14 +88,14 @@
             tabPage2.Text = "tabPage2";
             tabPage2.UseVisualStyleBackColor = true;
             // 
-            // ucl_Main
+            // UclTeacher
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
             Controls.Add(tabControl);
             Controls.Add(pal_Top);
             Margin = new Padding(2);
-            Name = "ucl_Main";
+            Name = "UclTeacher";
             Size = new Size(688, 481);
             pal_Top.ResumeLayout(false);
             tabControl.ResumeLayout(false);
@@ -117,7 +106,6 @@
 
         private Panel pal_Top;
         private ComboBox cbx_MyStudent;
-        private Button btn_SetStu;
         private TabControl tabControl;
         private TabPage tabPage1;
         private TabPage tabPage2;

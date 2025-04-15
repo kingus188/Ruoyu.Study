@@ -28,39 +28,45 @@
         /// </summary>
         private void InitializeComponent()
         {
-            dataGridView = new DataGridView();
-            pal_Bottom = new Panel();
+            dgv_TaskInfo = new DataGridView();
+            pal_Top = new Panel();
             btn_Refresh = new Button();
-            ((System.ComponentModel.ISupportInitialize)dataGridView).BeginInit();
-            pal_Bottom.SuspendLayout();
+            splitContainer = new SplitContainer();
+            dgv_TaskItem = new DataGridView();
+            ((System.ComponentModel.ISupportInitialize)dgv_TaskInfo).BeginInit();
+            pal_Top.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)splitContainer).BeginInit();
+            splitContainer.Panel1.SuspendLayout();
+            splitContainer.Panel2.SuspendLayout();
+            splitContainer.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)dgv_TaskItem).BeginInit();
             SuspendLayout();
             // 
-            // dataGridView
+            // dgv_TaskInfo
             // 
-            dataGridView.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dataGridView.Dock = DockStyle.Fill;
-            dataGridView.Location = new Point(0, 0);
-            dataGridView.MultiSelect = false;
-            dataGridView.Name = "dataGridView";
-            dataGridView.ReadOnly = true;
-            dataGridView.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dataGridView.Size = new Size(668, 333);
-            dataGridView.TabIndex = 0;
-            dataGridView.CellDoubleClick += dataGridView_CellDoubleClick;
+            dgv_TaskInfo.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            dgv_TaskInfo.Dock = DockStyle.Fill;
+            dgv_TaskInfo.Location = new Point(0, 0);
+            dgv_TaskInfo.MultiSelect = false;
+            dgv_TaskInfo.Name = "dgv_TaskInfo";
+            dgv_TaskInfo.ReadOnly = true;
+            dgv_TaskInfo.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgv_TaskInfo.Size = new Size(666, 178);
+            dgv_TaskInfo.TabIndex = 0;
+            dgv_TaskInfo.CellDoubleClick += dataGridView_CellDoubleClick;
             // 
-            // pal_Bottom
+            // pal_Top
             // 
-            pal_Bottom.Controls.Add(btn_Refresh);
-            pal_Bottom.Dock = DockStyle.Bottom;
-            pal_Bottom.Location = new Point(0, 333);
-            pal_Bottom.Name = "pal_Bottom";
-            pal_Bottom.Size = new Size(668, 46);
-            pal_Bottom.TabIndex = 1;
+            pal_Top.Controls.Add(btn_Refresh);
+            pal_Top.Dock = DockStyle.Top;
+            pal_Top.Location = new Point(0, 0);
+            pal_Top.Name = "pal_Top";
+            pal_Top.Size = new Size(668, 46);
+            pal_Top.TabIndex = 1;
             // 
             // btn_Refresh
             // 
-            btn_Refresh.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btn_Refresh.Location = new Point(578, 11);
+            btn_Refresh.Location = new Point(12, 12);
             btn_Refresh.Name = "btn_Refresh";
             btn_Refresh.Size = new Size(75, 23);
             btn_Refresh.TabIndex = 0;
@@ -68,23 +74,62 @@
             btn_Refresh.UseVisualStyleBackColor = true;
             btn_Refresh.Click += btn_Refresh_Click;
             // 
+            // splitContainer
+            // 
+            splitContainer.BorderStyle = BorderStyle.FixedSingle;
+            splitContainer.Dock = DockStyle.Fill;
+            splitContainer.Location = new Point(0, 46);
+            splitContainer.Name = "splitContainer";
+            splitContainer.Orientation = Orientation.Horizontal;
+            // 
+            // splitContainer.Panel1
+            // 
+            splitContainer.Panel1.Controls.Add(dgv_TaskInfo);
+            // 
+            // splitContainer.Panel2
+            // 
+            splitContainer.Panel2.Controls.Add(dgv_TaskItem);
+            splitContainer.Size = new Size(668, 333);
+            splitContainer.SplitterDistance = 180;
+            splitContainer.TabIndex = 2;
+            // 
+            // dgv_TaskItem
+            // 
+            dgv_TaskItem.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            dgv_TaskItem.Dock = DockStyle.Fill;
+            dgv_TaskItem.Location = new Point(0, 0);
+            dgv_TaskItem.MultiSelect = false;
+            dgv_TaskItem.Name = "dgv_TaskItem";
+            dgv_TaskItem.ReadOnly = true;
+            dgv_TaskItem.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgv_TaskItem.Size = new Size(666, 147);
+            dgv_TaskItem.TabIndex = 0;
+            dgv_TaskItem.CellDoubleClick += dgv_TaskItem_CellDoubleClick;
+            // 
             // UclTask
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
-            Controls.Add(dataGridView);
-            Controls.Add(pal_Bottom);
+            Controls.Add(splitContainer);
+            Controls.Add(pal_Top);
             Name = "UclTask";
             Size = new Size(668, 379);
-            ((System.ComponentModel.ISupportInitialize)dataGridView).EndInit();
-            pal_Bottom.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)dgv_TaskInfo).EndInit();
+            pal_Top.ResumeLayout(false);
+            splitContainer.Panel1.ResumeLayout(false);
+            splitContainer.Panel2.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)splitContainer).EndInit();
+            splitContainer.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)dgv_TaskItem).EndInit();
             ResumeLayout(false);
         }
 
         #endregion
 
-        private DataGridView dataGridView;
-        private Panel pal_Bottom;
+        private DataGridView dgv_TaskInfo;
+        private Panel pal_Top;
         private Button btn_Refresh;
+        private SplitContainer splitContainer;
+        private DataGridView dgv_TaskItem;
     }
 }

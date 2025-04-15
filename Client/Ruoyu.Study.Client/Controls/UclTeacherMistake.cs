@@ -27,14 +27,24 @@ namespace Ruoyu.Study.Client.Controls
 
         public void Init(LoginStatus loginStatus, StuInfoDto stuInfo, int subject)
         {
+            this.btn_More.Enabled = false;
+            this.btn_Selected.Enabled = false;
+
             _loginStatus = loginStatus;
             _stuInfo = stuInfo;
             _subject = subject;
 
-            _mistakes.Clear();
-            this.dataGridView.DataSource = null;
-
-            GetMoreData();
+            try
+            {
+                _mistakes.Clear();
+                this.dataGridView.DataSource = null;
+                GetMoreData();
+            }
+            finally
+            {
+                this.btn_More.Enabled = true;
+                this.btn_Selected.Enabled = true;
+            }
         }
 
         private List<MistakeDto> GetMoreData()

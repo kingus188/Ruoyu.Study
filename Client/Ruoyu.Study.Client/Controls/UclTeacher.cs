@@ -36,27 +36,20 @@ public partial class UclTeacher : UserControl
         if (cbx_MyStudent.Items.Count > 0)
         {
             cbx_MyStudent.SelectedIndex = 0;
-            SetStudent();
         }
     }
 
-    private void btn_SetStu_Click(object sender, EventArgs e)
-    {
-        SetStudent();
-    }
-
-    private void SetStudent()
+    private void cbx_MyStudent_SelectedIndexChanged(object sender, EventArgs e)
     {
         var stu = cbx_MyStudent.SelectedItem as StuInfoDto;
-        if(stu == null)
+        if (stu == null)
         {
-            MessageBox.Show("请先选择学生");
             return;
         }
 
-        foreach(var control in _businessControls)
+        foreach (var control in _businessControls)
         {
-            if(control is IBusinessControl table)
+            if (control is IBusinessControl table)
             {
                 table.Init(_loginStatus, stu, _subject);
             }
