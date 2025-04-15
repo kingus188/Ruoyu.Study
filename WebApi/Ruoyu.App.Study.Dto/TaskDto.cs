@@ -15,6 +15,15 @@ public class TaskDto
     public int ItemCount { get; set; }
 }
 
+public class TaskQueryDetailDto
+{
+    public string Id { get; set; }
+
+    public int PageNumber { get; set; } = 1;
+
+    public int PageSize { get; set; } = 20;
+}
+
 public class TaskUploadCacheInfoDto
 {
     public string Id { get; set; }

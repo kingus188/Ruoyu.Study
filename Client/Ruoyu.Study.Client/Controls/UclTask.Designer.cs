@@ -46,6 +46,7 @@
             dataGridView.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dataGridView.Size = new Size(668, 333);
             dataGridView.TabIndex = 0;
+            dataGridView.CellDoubleClick += dataGridView_CellDoubleClick;
             // 
             // pal_Bottom
             // 

@@ -1,6 +1,7 @@
 ﻿using Qz.Infra.Auth.WebApi.Client;
 using Qz.Infra.Auth.WebApi.Client.Dto;
 using Ruoyu.App.Service.Dto;
+using Ruoyu.App.Study.Dto;
 using Ruoyu.Study.Client.Api;
 
 namespace Ruoyu.Study.Client.Controls;
@@ -30,5 +31,18 @@ public partial class UclTask : UserControl, IBusinessControl
         this.dataGridView.DataSource = null;
         var tasks = WebApiClient.Instance.TaskUnfinished(_stuInfo.Id);
         this.dataGridView.DataSource = tasks;
+    }
+
+    private void dataGridView_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
+    {
+        if (this.dataGridView.SelectedRows.Count <= 0)
+        {
+            return;
+        }
+
+        if (this.dataGridView.SelectedRows[0].DataBoundItem is not TaskDto selected)
+        {
+            return;
+        }
     }
 }

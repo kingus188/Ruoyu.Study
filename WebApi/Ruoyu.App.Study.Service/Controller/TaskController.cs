@@ -41,11 +41,11 @@ public class TaskController : SelfStudentControllerBase
 
     [HttpPost("Print")]
     [ProducesResponseType(typeof(PageResult<string>), 200)]
-    public async Task<IActionResult> GetPrintDetail([FromBody] QueryTaskDto request, [FromQuery] string stu)
+    public async Task<IActionResult> GetPrintDetail([FromBody] TaskQueryDetailDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, _ =>
         {
-            var pageParam = request.GetPageParam();
+            var pageParam = new PageQueryDto { PageNumber = request.PageNumber, PageSize = request.PageSize}.GetPageParam();
             var dbEngine = StudentDb.Get(stu);
             return dbEngine.Executor.Transaction(tran =>
             {
@@ -63,9 +63,4 @@ public class TaskController : SelfStudentControllerBase
             });
         });
     }
-}
-
-public class QueryTaskDto : PageQueryDto
-{
-    public string Id { get; set; }
 }
