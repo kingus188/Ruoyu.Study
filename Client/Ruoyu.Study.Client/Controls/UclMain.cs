@@ -5,13 +5,13 @@ using Ruoyu.Client.Base.Api;
 
 namespace Ruoyu.Study.Client.Controls;
 
-public partial class ucl_Main : UserControl
+public partial class UclMain : UserControl
 {
-    private List<UserControl> _controls = [];
-    private int _subject = 1;
+    private readonly List<UserControl> _controls = [];
+    private readonly int _subject = 1;
     private LoginStatus _loginStatus;
 
-    public ucl_Main()
+    public UclMain()
     {
         InitializeComponent();
         tabControl.Controls.Clear();
@@ -23,7 +23,7 @@ public partial class ucl_Main : UserControl
 
         if(_loginStatus.Role == "Teacher")
         {
-            AddTablePage("错题", new ucl_TeacherMistake());
+            AddTablePage("错题", new UclTeacherMistake());
         }
 
         var stu = WebApiClient.Instance.GetMyStudents();

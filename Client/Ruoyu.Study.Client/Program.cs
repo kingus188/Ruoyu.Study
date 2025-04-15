@@ -34,7 +34,7 @@ namespace Ruoyu.Study.Client
                 mainForm.FuncGetTabControls = role =>
                 {
                     var ret = new Dictionary<string, Control>();
-                    var uclMain = new ucl_Main();
+                    var uclMain = new UclMain();
                     uclMain.Init(mainForm.LoginStatus);
                     ret.Add("main", uclMain);
                     return ret;
