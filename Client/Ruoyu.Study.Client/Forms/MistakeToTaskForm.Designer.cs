@@ -41,15 +41,15 @@
             pal_buttom.Controls.Add(btn_Delete);
             pal_buttom.Controls.Add(btn_Commit);
             pal_buttom.Dock = DockStyle.Bottom;
-            pal_buttom.Location = new Point(0, 403);
+            pal_buttom.Location = new Point(0, 404);
             pal_buttom.Name = "pal_buttom";
-            pal_buttom.Size = new Size(705, 47);
+            pal_buttom.Size = new Size(705, 46);
             pal_buttom.TabIndex = 0;
             // 
             // btn_Delete
             // 
             btn_Delete.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            btn_Delete.Location = new Point(11, 11);
+            btn_Delete.Location = new Point(11, 10);
             btn_Delete.Margin = new Padding(2);
             btn_Delete.Name = "btn_Delete";
             btn_Delete.Size = new Size(75, 25);
@@ -61,7 +61,7 @@
             // btn_Commit
             // 
             btn_Commit.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btn_Commit.Location = new Point(619, 11);
+            btn_Commit.Location = new Point(619, 10);
             btn_Commit.Margin = new Padding(2);
             btn_Commit.Name = "btn_Commit";
             btn_Commit.Size = new Size(75, 25);
@@ -79,7 +79,7 @@
             dataGridView.Name = "dataGridView";
             dataGridView.ReadOnly = true;
             dataGridView.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dataGridView.Size = new Size(705, 403);
+            dataGridView.Size = new Size(705, 404);
             dataGridView.TabIndex = 1;
             dataGridView.CellDoubleClick += dataGridView_CellDoubleClick;
             // 

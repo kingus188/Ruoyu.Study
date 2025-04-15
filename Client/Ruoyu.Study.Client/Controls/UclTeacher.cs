@@ -22,6 +22,7 @@ public partial class UclTeacher : UserControl
         _loginStatus = loginStatus;
 
         AddTablePage("错题", new UclTeacherMistake());
+        AddTablePage("任务", new UclTask());
 
         var stu = WebApiClient.Instance.GetMyStudents();
         if (stu is { Count: > 0 })

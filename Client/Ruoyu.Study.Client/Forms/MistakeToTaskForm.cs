@@ -64,7 +64,7 @@ public partial class MistakeToTaskForm : Form
         if (_selectedMistake.Count <= 0) return;
 
         var idList = _selectedMistake.Values.Select(x => x.Id).ToList();
-        var taskId = WebApiClient.Instance.RedoMistake(idList, _stuInfo.Id);
+        var taskId = WebApiClient.Instance.MistakeRedo(idList, _stuInfo.Id);
         if(!string.IsNullOrEmpty(taskId))
         {
             _selectedMistake.Clear();

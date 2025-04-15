@@ -13,6 +13,7 @@ namespace Ruoyu.Study.Client.Controls
         private LoginStatus _loginStatus;
         private StuInfoDto _stuInfo;
         private int _subject;
+
         private readonly List<MistakeDto> _mistakes = [];
         private const string SelectedButtonText = "已选";
 
@@ -29,6 +30,7 @@ namespace Ruoyu.Study.Client.Controls
             _loginStatus = loginStatus;
             _stuInfo = stuInfo;
             _subject = subject;
+
             _mistakes.Clear();
             this.dataGridView.DataSource = null;
 
@@ -37,7 +39,7 @@ namespace Ruoyu.Study.Client.Controls
 
         private List<MistakeDto> GetMoreData()
         {
-            var data = WebApiClient.Instance.QueryMistake(_stuInfo.Id, new QueryMistakeDto
+            var data = WebApiClient.Instance.MistakeQuery(_stuInfo.Id, new QueryMistakeDto
             {
                 Archived = true,
                 TackCount = 10,

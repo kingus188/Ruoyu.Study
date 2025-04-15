@@ -41,17 +41,19 @@
             pal_Bottom.Controls.Add(btn_Select);
             pal_Bottom.Controls.Add(btn_Add);
             pal_Bottom.Dock = DockStyle.Bottom;
-            pal_Bottom.Location = new Point(0, 551);
+            pal_Bottom.Location = new Point(0, 307);
+            pal_Bottom.Margin = new Padding(2, 2, 2, 2);
             pal_Bottom.Name = "pal_Bottom";
-            pal_Bottom.Size = new Size(1073, 92);
+            pal_Bottom.Size = new Size(536, 46);
             pal_Bottom.TabIndex = 0;
             // 
             // btn_Select
             // 
             btn_Select.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            btn_Select.Location = new Point(23, 23);
+            btn_Select.Location = new Point(12, 9);
+            btn_Select.Margin = new Padding(2, 2, 2, 2);
             btn_Select.Name = "btn_Select";
-            btn_Select.Size = new Size(150, 46);
+            btn_Select.Size = new Size(75, 25);
             btn_Select.TabIndex = 1;
             btn_Select.Text = "Select";
             btn_Select.UseVisualStyleBackColor = true;
@@ -60,9 +62,10 @@
             // btn_Add
             // 
             btn_Add.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btn_Add.Location = new Point(895, 23);
+            btn_Add.Location = new Point(448, 9);
+            btn_Add.Margin = new Padding(2, 2, 2, 2);
             btn_Add.Name = "btn_Add";
-            btn_Add.Size = new Size(150, 46);
+            btn_Add.Size = new Size(75, 25);
             btn_Add.TabIndex = 0;
             btn_Add.Text = "Add";
             btn_Add.UseVisualStyleBackColor = true;
@@ -72,19 +75,21 @@
             // 
             pic_Box.Dock = DockStyle.Fill;
             pic_Box.Location = new Point(0, 0);
+            pic_Box.Margin = new Padding(2, 2, 2, 2);
             pic_Box.Name = "pic_Box";
-            pic_Box.Size = new Size(1073, 551);
+            pic_Box.Size = new Size(536, 307);
             pic_Box.TabIndex = 1;
             pic_Box.TabStop = false;
             // 
-            // MistakeForm
+            // NewQuestionForm
             // 
-            AutoScaleDimensions = new SizeF(14F, 31F);
+            AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1073, 643);
+            ClientSize = new Size(536, 353);
             Controls.Add(pic_Box);
             Controls.Add(pal_Bottom);
-            Name = "MistakeForm";
+            Margin = new Padding(2, 2, 2, 2);
+            Name = "NewQuestionForm";
             Text = "MistakeForm";
             pal_Bottom.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)pic_Box).EndInit();

@@ -3,9 +3,9 @@ using Ruoyu.App.Study.Dto;
 
 namespace Ruoyu.Study.Client.Api;
 
-public static class MistakeApiClient
+internal static class MistakeApiClient
 {
-    public static List<MistakeDto> QueryMistake(this WebApiClient self,
+    public static List<MistakeDto> MistakeQuery(this WebApiClient self,
         string stuId, QueryMistakeDto request)
     {
         var ret = self.PostWithToken<QueryMistakeDto, List<MistakeDto>>($"Mistake/query?stu={stuId}", request);
@@ -19,7 +19,7 @@ public static class MistakeApiClient
         return ret.Item2;
     }
 
-    public static string RedoMistake(this WebApiClient self, 
+    public static string MistakeRedo(this WebApiClient self, 
         List<string> mistakes, string stuId)
     {
         var ret = self.PostWithToken<List<string>, string>($"Mistake/Redo/manual?stu={stuId}", mistakes);
