@@ -19,7 +19,7 @@ namespace Ruoyu.Study.Client
             var loginForm = new LoginForm();
 #if DEBUG
             loginForm.SetServerAddress("https://test.jz.quantumzhou.com/api");
-            loginForm.Init("admin", "123456");
+            loginForm.Init("Test", "qwe123");
 #else
             loginForm.SetServerAddress("https://jz.quantumzhou.com/api", false);
 #endif

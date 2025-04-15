@@ -3,6 +3,7 @@ using Qz.Infra.Auth.WebApi.Client.Dto;
 using Ruoyu.App.Service.Dto;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.Study.Client.Api;
+using Ruoyu.Study.Client.Forms;
 
 namespace Ruoyu.Study.Client.Controls
 {
@@ -60,8 +61,23 @@ namespace Ruoyu.Study.Client.Controls
 
         private void dataGridView_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
-            var mistake = this.dataGridView.SelectedRows[0].DataBoundItem as MistakeDto;
-            MessageBox.Show(mistake.Id);
+            if(this.dataGridView.SelectedRows.Count <= 0)
+            {
+                return;
+            }
+
+            if (this.dataGridView.SelectedRows[0].DataBoundItem is not MistakeDto selected)
+            {
+                return;
+            }
+
+            var mistake = WebApiClient.Instance.MistakeDetail(selected.Id, _stuInfo.Id, true);
+            var imgForm = new ImageForm();
+            imgForm.ShowImage(mistake.ImageData);
+            if(imgForm.ShowDialog(this) == DialogResult.OK)
+            {
+
+            }
         }
     }
 }

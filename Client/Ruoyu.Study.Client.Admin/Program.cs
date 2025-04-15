@@ -38,7 +38,6 @@ namespace Ruoyu.Study.Client.Admin
             {
                 ret.Add("AllUser", new UclAdmin());
                 ret.Add("Student", new UclRuoyuAdmin());
-                ret.Add("Study", new UclStudyAdmin());
             }
 
             return ret;
