@@ -15,10 +15,10 @@ public partial class ImageForm : Form
         set => this.btn_Select.Visible = value;
     }
 
-    public string ButtonOkText
+    public bool ButtonWrongVisible
     {
-        get => this.btn_Ok.Text;
-        set => this.btn_Ok.Text = value;
+        get => this.btn_Wrong.Visible;
+        set => this.btn_Wrong.Visible = value;
     }
 
     public string ButtonSelectText
@@ -27,10 +27,25 @@ public partial class ImageForm : Form
         set => this.btn_Select.Text = value;
     }
 
+    public string ButtonWrongText
+    {
+        get => this.btn_Wrong.Text;
+        set => this.btn_Wrong.Text = value;
+    }
+
+    public string ButtonOkText
+    {
+        get => this.btn_Ok.Text;
+        set => this.btn_Ok.Text = value;
+    }
+
+    public string Comments { get; private set; }
+
     public void HideAllButton()
     {
         this.btn_Ok.Visible = false;
         this.btn_Select.Visible = false;
+        this.btn_Wrong.Visible = false;
         this.pal_buttom.Hide();
         this.pal_buttom.Height = 0;
     }
@@ -67,11 +82,13 @@ public partial class ImageForm : Form
 
         if (pal_Content.Height > picBox.Height)
         {
-            this.Height = this.Height - (pal_Content.Height - picBox.Height);
+            var height = this.Height - (pal_Content.Height - picBox.Height);
+            this.Height = height < 220 ? 220 : height;
         }
         if (pal_Content.Width > picBox.Width)
         {
-            this.Width = this.Width - (pal_Content.Width - picBox.Width);
+            var width = this.Width - (pal_Content.Width - picBox.Width);
+            this.Width = width < 320 ? 320 : width;
         }
     }
 
@@ -91,6 +108,23 @@ public partial class ImageForm : Form
         var imagePath = openFileDialog.FileName;
         var bytes = File.ReadAllBytes(imagePath);
         ShowImage(bytes);
+    }
+
+    private void btn_Wrong_Click(object sender, EventArgs e)
+    {
+        using var form = new CommentsForm();
+        form.Text = @"错误原因";
+        form.DefaultValue = @"如果有必要，可以写下错误原因";
+        form.ButtonOkText = @"提交";
+        if(form.ShowDialog() == DialogResult.OK)
+        {
+            if(!string.IsNullOrEmpty(form.Value))
+            {
+                Comments = form.Value;
+            }
+            this.DialogResult = DialogResult.Yes;
+            this.Close();
+        }
     }
 
     private void btn_Ok_Click(object sender, EventArgs e)

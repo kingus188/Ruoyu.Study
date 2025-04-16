@@ -59,6 +59,8 @@ public class TaskController : SelfStudentControllerBase
     }
 
     [HttpPost("Commit")]
+    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(typeof(string), 500)]
     public async Task<IActionResult> Commit([FromBody] TaskCommitDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, _ =>
@@ -66,7 +68,7 @@ public class TaskController : SelfStudentControllerBase
             var dbEngine = StudentDb.Get(stu);
             var image = ImageTool.FromBase64(request.ResultImg);
             var ret = TaskService.Commit(dbEngine, request.TaskId, request.ItemId, image, request.ResultTxt);
-            return ret.Item1 ? StatusCode(StatusCodes.Status500InternalServerError, ret.Item2) : Ok();
+            return ret ? StatusCode(StatusCodes.Status500InternalServerError) : Ok(true);
         });
     }
 

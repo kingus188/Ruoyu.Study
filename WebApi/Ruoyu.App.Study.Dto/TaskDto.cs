@@ -39,6 +39,17 @@ public class TaskCommitDto
     public string ResultTxt { get; set; }
 }
 
+public class TaskGradingDto
+{
+    public int ItemId { get; set; }
+
+    public string TaskId { get; set; }
+
+    public bool IsCorrect { get; set; }
+
+    public string Comments { get; set; }
+}
+
 public class TaskQueryImageDto
 {
     public string Id { get; set; }

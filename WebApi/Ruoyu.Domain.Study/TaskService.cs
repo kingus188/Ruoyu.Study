@@ -96,7 +96,7 @@ public static class TaskService
         return caches.Select(p => p.Image).ToList();
     }
 
-    public static Tuple<bool, string> Commit(StudentDbEngine dbEngine,
+    public static bool Commit(StudentDbEngine dbEngine,
         string taskId, int itemId, byte[] image, string content)
     {
         return dbEngine.Executor.Execute(con =>
@@ -108,15 +108,17 @@ public static class TaskService
 
             if (taskItem == null)
             {
-                return new Tuple<bool, string>(false, "No any task item.");
+                throw new Exception("No any task item.");
             }
             if (taskItem.GradingDate.HasValue
                 && taskItem.GradingDate > DateTime.MinValue
                 && taskItem.IsCorrect)
             {
                 // 批改正确的不再需要提交
-                return new Tuple<bool, string>(false, "Task item closed.");
+                throw new Exception("Task item closed.");
             }
+
+            // TODO：如果是已经批改了，并且不正确的，需要增加记录而不只是update
 
             var input = new InputValues();
             input.Add(TaskTable.ResultImg, image);
@@ -127,7 +129,42 @@ public static class TaskService
             input.Add(TaskTable.SubmissionDate, DateTime.UtcNow);
 
             var ret = dbEngine.Update(TaskTable.TableName, input, where, con);
-            return new Tuple<bool, string>(ret == 1, "");
+            return ret == 1;
+        });
+    }
+
+    public static bool Grading(StudentDbEngine dbEngine, 
+        string taskId, int itemId, bool isCorrect, string comments)
+    {
+        return dbEngine.Executor.Execute(con =>
+        {
+            var where = new WhereConditions();
+            where.Add(TaskTable.ItemId, itemId);
+            where.Add(TaskTable.TaskId, taskId);
+            var taskItem = dbEngine.First<TaskEntity>(where, null, con);
+
+            if (taskItem == null)
+            {
+                throw new Exception("No any task item.");
+            }
+            if (taskItem.GradingDate.HasValue
+                && taskItem.GradingDate > DateTime.MinValue
+                && taskItem.IsCorrect)
+            {
+                // 批改正确的不再需要提交
+                throw new Exception("Task item closed.");
+            }
+
+            var input = new InputValues();
+            input.Add(TaskTable.IsCorrect, isCorrect);
+            if (string.IsNullOrEmpty(content))
+            {
+                input.Add(TaskTable.ResultTxt, content);
+            }
+            input.Add(TaskTable.SubmissionDate, DateTime.UtcNow);
+
+            var ret = dbEngine.Update(TaskTable.TableName, input, where, con);
+            return ret == 1;
         });
     }
 

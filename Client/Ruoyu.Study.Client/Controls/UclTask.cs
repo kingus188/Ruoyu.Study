@@ -88,11 +88,24 @@ public partial class UclTask : UserControl, IBusinessControl
 
         using var form = new ImageForm();
         form.ButtonSelectVisible = false;
+        form.ButtonWrongText = @"错误";
         form.ButtonOkText = @"正确";
         form.Text = $@"{_stuInfo.Name} {taskItem.TaskId}-{taskItem.ItemId}";
         form.ShowImage(taskItem.ResultImg);
 
-        if (form.ShowDialog() != DialogResult.OK) return;
+        var dialogResult = form.ShowDialog();
+        if (dialogResult != DialogResult.OK && dialogResult != DialogResult.Yes) return;
+
+        if(dialogResult == DialogResult.OK)
+        {
+            // 正确
+        }
+        else
+        {
+            // 错误
+        }
+
+        RefreshDetail(taskItem.TaskId);
     }
 
     private void ParentsTaskItem(TaskItemDto taskItem)
@@ -111,7 +124,7 @@ public partial class UclTask : UserControl, IBusinessControl
 
         if (form.ImageData == null || form.ImageData.Length < 1)
         {
-            MessageBox.Show(@"请选择图片");
+            MessageBox.Show(@"请选择答题结果图片上传");
             return;
         }
 
@@ -125,7 +138,6 @@ public partial class UclTask : UserControl, IBusinessControl
         if (!string.IsNullOrEmpty(errorMsg))
         {
             MessageBox.Show(errorMsg);
-            return;
         }
         RefreshDetail(taskItem.TaskId);
     }
