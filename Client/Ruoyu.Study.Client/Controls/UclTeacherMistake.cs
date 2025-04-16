@@ -4,12 +4,12 @@ using Ruoyu.App.Service.Dto;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.Study.Client.Api;
 using Ruoyu.Study.Client.Forms;
-using System.Collections.ObjectModel;
 
 namespace Ruoyu.Study.Client.Controls
 {
     public partial class UclTeacherMistake : UserControl, IBusinessControl
     {
+        // ReSharper disable once NotAccessedField.Local
         private LoginStatus _loginStatus;
         private StuInfoDto _stuInfo;
         private int _subject;
@@ -17,7 +17,7 @@ namespace Ruoyu.Study.Client.Controls
         private readonly List<MistakeDto> _mistakes = [];
         private const string SelectedButtonText = "已选";
 
-        private Dictionary<string, MistakeDto> _selectedMistake = new Dictionary<string, MistakeDto>();
+        private readonly Dictionary<string, MistakeDto> _selectedMistake = new Dictionary<string, MistakeDto>();
 
         public UclTeacherMistake()
         {
@@ -27,13 +27,12 @@ namespace Ruoyu.Study.Client.Controls
 
         public void Init(LoginStatus loginStatus, StuInfoDto stuInfo, int subject)
         {
-            this.btn_More.Enabled = false;
-            this.btn_Selected.Enabled = false;
-
             _loginStatus = loginStatus;
             _stuInfo = stuInfo;
             _subject = subject;
 
+            this.btn_More.Enabled = false;
+            this.btn_Selected.Enabled = false;
             try
             {
                 _mistakes.Clear();
@@ -52,7 +51,7 @@ namespace Ruoyu.Study.Client.Controls
             var data = WebApiClient.Instance.MistakeQuery(_stuInfo.Id, new QueryMistakeDto
             {
                 Archived = true,
-                TackCount = 10,
+                TackCount = 5,
                 SubjectId = _subject,
                 Before = _mistakes.LastOrDefault()?.Date ?? DateTime.Now
             });
@@ -71,7 +70,7 @@ namespace Ruoyu.Study.Client.Controls
         {
             if (_selectedMistake.Count > 0)
             {
-                this.btn_Selected.Text = $"{SelectedButtonText}({_selectedMistake.Count})";
+                this.btn_Selected.Text = $@"{SelectedButtonText}({_selectedMistake.Count})";
             }
             else
             {
@@ -84,7 +83,7 @@ namespace Ruoyu.Study.Client.Controls
             var data = GetMoreData();
             if (data == null || data.Count < 1)
             {
-                MessageBox.Show("无更多数据");
+                MessageBox.Show(@"无更多数据");
             }
         }
 
@@ -102,8 +101,9 @@ namespace Ruoyu.Study.Client.Controls
 
             var mistake = WebApiClient.Instance.MistakeDetail(selected.Id, _stuInfo.Id, true);
             using var form = new ImageForm();
-            form.SetOkButtonText("重做");
-            form.Text = $"{_stuInfo.Name} {mistake.Date}";
+            form.ButtonSelectVisible = false;
+            form.ButtonOkText = "重做";
+            form.Text = $@"{_stuInfo.Name} {mistake.Date}";
             form.ShowImage(mistake.ImageData);
             if (form.ShowDialog(this) == DialogResult.OK)
             {

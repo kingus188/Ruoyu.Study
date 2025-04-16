@@ -17,7 +17,7 @@ partial class MistakeService
     {
         return dbEngine.Executor.Execute(con =>
         {
-            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, con);
+            var mistake = dbEngine.SelectById<MistakeEntity>(mistakeId, con);
             if (mistake == null || mistake.Archived())
             {
                 return string.Empty;
@@ -50,7 +50,7 @@ partial class MistakeService
     {
         return dbEngine.Executor.Execute(con =>
         {
-            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, con);
+            var mistake = dbEngine.SelectById<MistakeEntity>(mistakeId, con);
             if (mistake == null || mistake.Archived())
             {
                 return null;
@@ -114,13 +114,13 @@ partial class MistakeService
 
         return dbEngine.Executor.Transaction(tran =>
         {
-            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, null, tran);
+            var mistake = dbEngine.SelectById<MistakeEntity>(mistakeId, null, tran);
             if(mistake == null)
             {
                 return false;
             }
 
-            var processLog = dbEngine.Select<MistakeProcessLogEntity>(processLogId, null, tran);
+            var processLog = dbEngine.SelectById<MistakeProcessLogEntity>(processLogId, null, tran);
             if(processLog == null || processLog.MistakeId != mistakeId)
             {
                 return false;
@@ -136,7 +136,7 @@ partial class MistakeService
     {
         return dbEngine.Executor.Execute(con =>
         {
-            var mistake = dbEngine.Select<MistakeEntity>(mistakeId, con);
+            var mistake = dbEngine.SelectById<MistakeEntity>(mistakeId, con);
             if (mistake == null || mistake.Archived())
             {
                 return null;
@@ -146,7 +146,7 @@ partial class MistakeService
             MistakeProcessLogEntity processLog = null;
             if (string.IsNullOrEmpty(processLogId) == false)
             {
-                processLog = dbEngine.Select<MistakeProcessLogEntity>(processLogId, con);
+                processLog = dbEngine.SelectById<MistakeProcessLogEntity>(processLogId, con);
                 if (processLog == null || processLog.MistakeId != mistake.Id)
                 {
                     return null;

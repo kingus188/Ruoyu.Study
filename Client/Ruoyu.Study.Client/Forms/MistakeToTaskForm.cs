@@ -53,8 +53,8 @@ public partial class MistakeToTaskForm : Form
 
         var mistake = WebApiClient.Instance.MistakeDetail(selected.Id, _stuInfo.Id, true);
         using var form = new ImageForm();
-        form.HideButton();
-        form.Text = $"{_stuInfo.Name} {mistake.Date}";
+        form.HideAllButton();
+        form.Text = $@"{_stuInfo.Name} {mistake.Date}";
         form.ShowImage(mistake.ImageData);
         form.ShowDialog(this);
     }
@@ -63,8 +63,8 @@ public partial class MistakeToTaskForm : Form
     {
         if (_selectedMistake.Count <= 0) return;
 
-        var idList = _selectedMistake.Values.Select(x => x.Id).ToList();
-        var taskId = WebApiClient.Instance.MistakeRedo(idList, _stuInfo.Id);
+        var mistakeIdList = _selectedMistake.Values.Select(x => x.Id).ToList();
+        var taskId = WebApiClient.Instance.MistakeRedo(mistakeIdList, _stuInfo.Id);
         if(!string.IsNullOrEmpty(taskId))
         {
             _selectedMistake.Clear();

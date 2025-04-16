@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Dto;
 using Qz.Infra.Database.Model;
@@ -27,7 +28,7 @@ public class TaskController : SelfStudentControllerBase
         {
             var result = new List<TaskInfoDto>();
             var dbEngine = StudentDb.Get(stu);
-            var dic = TaskService.Unfinished(dbEngine);
+            var dic = TaskService.GetUnfinished(dbEngine);
             foreach(var group in dic)
             {
                 result.Add(new TaskInfoDto
@@ -52,8 +53,20 @@ public class TaskController : SelfStudentControllerBase
             var where = new WhereConditions();
             where.Add(TaskTable.TaskId, id);
             var dbEngine = StudentDb.Get(stu);
-            var items = dbEngine.Select<TaskEntity>(where, null, null, null);
+            var items = dbEngine.Select<TaskEntity>(where, null);
             return Ok(items.Select(p => p.ToDto()).ToList());
+        });
+    }
+
+    [HttpPost("Commit")]
+    public async Task<IActionResult> Commit([FromBody] TaskCommitDto request, [FromQuery] string stu)
+    {
+        return await DoIfMyStudent(stu, _ =>
+        {
+            var dbEngine = StudentDb.Get(stu);
+            var image = ImageTool.FromBase64(request.ResultImg);
+            var ret = TaskService.Commit(dbEngine, request.TaskId, request.ItemId, image, request.ResultTxt);
+            return ret.Item1 ? StatusCode(StatusCodes.Status500InternalServerError, ret.Item2) : Ok();
         });
     }
 

@@ -53,7 +53,7 @@
             dgv_TaskInfo.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dgv_TaskInfo.Size = new Size(666, 178);
             dgv_TaskInfo.TabIndex = 0;
-            dgv_TaskInfo.CellDoubleClick += dataGridView_CellDoubleClick;
+            dgv_TaskInfo.CellDoubleClick += dgv_TaskInfo_CellDoubleClick;
             // 
             // pal_Top
             // 

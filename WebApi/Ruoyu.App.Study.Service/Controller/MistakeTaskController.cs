@@ -16,7 +16,7 @@ partial class MistakeController
         return await DoIfMyStudent(stu, _ =>
         {
             var dbEngine = StudentDb.Get(stu);
-            var taskId = TaskService.AddNew(dbEngine,
+            var taskId = TaskService.New(dbEngine,
                 (StudentDbEngine engine, IDbTransaction tran, out int subject, out int grade)
                     =>
                 {
@@ -36,7 +36,7 @@ partial class MistakeController
         return await DoIfMyStudent(stu, _ =>
         {
             var dbEngine = StudentDb.Get(stu);
-            var taskId = TaskService.AddNew(dbEngine,
+            var taskId = TaskService.New(dbEngine,
                 (StudentDbEngine engine, IDbTransaction tran, out int subject, out int grade)
                     => MistakeService.GetLibraryIdByMistake(engine, tran, mistakes, out subject, out grade));
             return Ok(taskId);

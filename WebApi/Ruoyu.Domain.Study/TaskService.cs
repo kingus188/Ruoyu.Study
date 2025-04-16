@@ -16,7 +16,7 @@ namespace Ruoyu.Domain.Study;
 
 public static class TaskService
 {
-    public static string AddNew(StudentDbEngine dbEngine,
+    public static string New(StudentDbEngine dbEngine,
         GetLibraryIdListForTask func)
     {
         return dbEngine.Executor.Transaction(tran =>
@@ -56,10 +56,11 @@ public static class TaskService
         });
     }
 
-    public static Dictionary<string, List<TaskView>> Unfinished(StudentDbEngine dbEngine)
+    public static Dictionary<string, List<TaskView>> GetUnfinished(StudentDbEngine dbEngine)
     {
         var where = new WhereConditions();
-        where.AddIsNull(TaskTable.SubmissionDate);
+        where.Add(TaskTable.IsCorrect, false, WhereOperator.Equal, WhereConnector.Or);
+        where.AddIsNull(TaskTable.IsCorrect, WhereConnector.Or);
         var orderBy = new OrderByCondition(TaskInfoTable.AssignedDate, true);
         var entities = dbEngine.Select(DbConverter.ToEntity<TaskView>, TaskView.JoinTable, where, orderBy);
 
@@ -95,6 +96,41 @@ public static class TaskService
         return caches.Select(p => p.Image).ToList();
     }
 
+    public static Tuple<bool, string> Commit(StudentDbEngine dbEngine,
+        string taskId, int itemId, byte[] image, string content)
+    {
+        return dbEngine.Executor.Execute(con =>
+        {
+            var where = new WhereConditions();
+            where.Add(TaskTable.ItemId, itemId);
+            where.Add(TaskTable.TaskId, taskId);
+            var taskItem = dbEngine.First<TaskEntity>(where, null, con);
+
+            if (taskItem == null)
+            {
+                return new Tuple<bool, string>(false, "No any task item.");
+            }
+            if (taskItem.GradingDate.HasValue
+                && taskItem.GradingDate > DateTime.MinValue
+                && taskItem.IsCorrect)
+            {
+                // 批改正确的不再需要提交
+                return new Tuple<bool, string>(false, "Task item closed.");
+            }
+
+            var input = new InputValues();
+            input.Add(TaskTable.ResultImg, image);
+            if (string.IsNullOrEmpty(content))
+            {
+                input.Add(TaskTable.ResultTxt, content);
+            }
+            input.Add(TaskTable.SubmissionDate, DateTime.UtcNow);
+
+            var ret = dbEngine.Update(TaskTable.TableName, input, where, con);
+            return new Tuple<bool, string>(ret == 1, "");
+        });
+    }
+
     public static List<TaskUploadCacheEntity> CheckUploadCache(StudentDbEngine dbEngine, IDbTransaction tran,
         List<TaskUploadCacheInfo> data)
     {
@@ -119,7 +155,7 @@ public static class TaskService
         var result = new List<TaskUploadCacheEntity>();
         foreach(var item in data)
         {
-            var entity = dbEngine.Select<TaskUploadCacheEntity>(item.Id, null, tran);
+            var entity = dbEngine.SelectById<TaskUploadCacheEntity>(item.Id, null, tran);
             if (entity == null)
             {
                 return null;
@@ -183,7 +219,7 @@ public static class TaskService
         {
             foreach (var task in tasks)
             {
-                var question = dbEngine.Select<QuestionEntity>(task.LibraryId, con);
+                var question = dbEngine.SelectById<QuestionEntity>(task.LibraryId, con);
                 if (question != null)
                 {
                     var taskRecordId = task.ItemId.ToString().PadLeft(5, '0');
@@ -208,7 +244,7 @@ public static class TaskService
         {
             foreach (var task in tasks)
             {
-                var question = dbEngine.Select<QuestionEntity>(task.LibraryId, con);
+                var question = dbEngine.SelectById<QuestionEntity>(task.LibraryId, con);
                 if (question != null)
                 {
                     result.Add(question.Picture);

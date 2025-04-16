@@ -27,7 +27,7 @@ public class TaskEntity
     public DateTime? SubmissionDate { get; set; }
 
     [MapColumn(Name = TaskTable.IsCorrect)]
-    public bool? IsCorrect { get; set; }
+    public bool IsCorrect { get; set; }
 
     [MapColumn(Name = TaskTable.GradingDate)]
     public DateTime? GradingDate { get; set; }

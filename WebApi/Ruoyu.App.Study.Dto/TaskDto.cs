@@ -15,17 +15,9 @@ public class TaskInfoDto
     public int ItemCount { get; set; }
 }
 
-public class TaskItemDto
+public class TaskItemDto : TaskCommitDto
 {
-    public int ItemId { get; set; }
-
-    public string TaskId { get; set; }
-
     public string LibraryId { get; set; }
-
-    public string ResultImg { get; set; }
-
-    public string ResultTxt { get; set; }
 
     public DateTime? SubmissionDate { get; set; }
 
@@ -34,6 +26,17 @@ public class TaskItemDto
     public DateTime? GradingDate { get; set; }
 
     public string Feedback { get; set; }
+}
+
+public class TaskCommitDto
+{
+    public int ItemId { get; set; }
+
+    public string TaskId { get; set; }
+
+    public string ResultImg { get; set; }
+
+    public string ResultTxt { get; set; }
 }
 
 public class TaskQueryImageDto

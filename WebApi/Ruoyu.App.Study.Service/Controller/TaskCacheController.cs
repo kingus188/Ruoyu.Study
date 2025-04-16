@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Auth.Contract.Dto;
 using Ruoyu.App.Service.Controller;
 using Ruoyu.App.Service.Roles;
@@ -41,7 +42,7 @@ public class TaskCacheController : SelfStudentControllerBase
         return await DoIfMyStudent(stu, _ =>
         {
             var dbEngine = StudentDb.Get(stu);
-            var entity = dbEngine.Select<TaskUploadCacheEntity>(id);
+            var entity = dbEngine.SelectById<TaskUploadCacheEntity>(id);
             return Ok(entity?.ToDto(false));
         });
     }
@@ -72,7 +73,7 @@ public class TaskCacheController : SelfStudentControllerBase
                 var entities = TaskService.CheckUploadCache(dbEngine, tran, infoList);
                 if (entities == null || entities.Count < 1)
                 {
-                    return StatusCode(500, "存在未识别的数据");
+                    return StatusCode(StatusCodes.Status500InternalServerError, "存在未识别的数据");
                 }
                 TaskService.CommitUploadCache(dbEngine, tran, entities);
                 return Ok(true);

@@ -7,7 +7,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
 	  <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
 	  <ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
+	  <ApplicationIcon>bag.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="bag.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\QuantumZhou\Auth.Client\Qz.Infra.Auth.WinForms.Base\Qz.Infra.Auth.WinForms.Base.csproj" />
@@ -17,9 +22,6 @@
 
   <ItemGroup>
     <Compile Update="Forms\ImageForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Update="Forms\NewQuestionForm.cs">
       <SubType>Form</SubType>
     </Compile>
   </ItemGroup>

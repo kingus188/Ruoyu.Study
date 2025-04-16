@@ -30,6 +30,7 @@
         {
             picBox = new PictureBox();
             pal_buttom = new Panel();
+            btn_Select = new Button();
             btn_Ok = new Button();
             pal_Content = new Panel();
             ((System.ComponentModel.ISupportInitialize)picBox).BeginInit();
@@ -42,24 +43,36 @@
             picBox.Location = new Point(0, 0);
             picBox.Margin = new Padding(2);
             picBox.Name = "picBox";
-            picBox.Size = new Size(806, 459);
+            picBox.Size = new Size(259, 212);
             picBox.TabIndex = 0;
             picBox.TabStop = false;
             // 
             // pal_buttom
             // 
             pal_buttom.BackColor = SystemColors.ControlLight;
+            pal_buttom.Controls.Add(btn_Select);
             pal_buttom.Controls.Add(btn_Ok);
             pal_buttom.Dock = DockStyle.Bottom;
-            pal_buttom.Location = new Point(0, 683);
+            pal_buttom.Location = new Point(0, 224);
             pal_buttom.Name = "pal_buttom";
-            pal_buttom.Size = new Size(1008, 46);
+            pal_buttom.Size = new Size(395, 46);
             pal_buttom.TabIndex = 1;
+            // 
+            // btn_Select
+            // 
+            btn_Select.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btn_Select.Location = new Point(12, 12);
+            btn_Select.Name = "btn_Select";
+            btn_Select.Size = new Size(75, 23);
+            btn_Select.TabIndex = 1;
+            btn_Select.Text = "Select";
+            btn_Select.UseVisualStyleBackColor = true;
+            btn_Select.Click += btn_Select_Click;
             // 
             // btn_Ok
             // 
             btn_Ok.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btn_Ok.Location = new Point(921, 12);
+            btn_Ok.Location = new Point(308, 12);
             btn_Ok.Name = "btn_Ok";
             btn_Ok.Size = new Size(75, 23);
             btn_Ok.TabIndex = 0;
@@ -74,14 +87,14 @@
             pal_Content.Dock = DockStyle.Fill;
             pal_Content.Location = new Point(0, 0);
             pal_Content.Name = "pal_Content";
-            pal_Content.Size = new Size(1008, 683);
+            pal_Content.Size = new Size(395, 224);
             pal_Content.TabIndex = 2;
             // 
             // ImageForm
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1008, 729);
+            ClientSize = new Size(395, 270);
             Controls.Add(pal_Content);
             Controls.Add(pal_buttom);
             Margin = new Padding(2);
@@ -100,5 +113,6 @@
         private Panel pal_buttom;
         private Button btn_Ok;
         private Panel pal_Content;
+        private Button btn_Select;
     }
 }

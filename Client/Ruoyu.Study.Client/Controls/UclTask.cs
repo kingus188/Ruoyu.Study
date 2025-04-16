@@ -3,6 +3,7 @@ using Qz.Infra.Auth.WebApi.Client.Dto;
 using Ruoyu.App.Service.Dto;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.Study.Client.Api;
+using Ruoyu.Study.Client.Forms;
 
 namespace Ruoyu.Study.Client.Controls;
 
@@ -10,6 +11,7 @@ public partial class UclTask : UserControl, IBusinessControl
 {
     private LoginStatus _loginStatus;
     private StuInfoDto _stuInfo;
+    // ReSharper disable once NotAccessedField.Local
     private int _subject;
 
     public UclTask()
@@ -31,12 +33,11 @@ public partial class UclTask : UserControl, IBusinessControl
     private void btn_Refresh_Click(object sender, EventArgs e)
     {
         this.dgv_TaskInfo.DataSource = null;
-        var tasks = WebApiClient.Instance.TaskUnfinished(_stuInfo.Id);
-        this.dgv_TaskInfo.DataSource = tasks;
         this.dgv_TaskItem.DataSource = null;
+        this.dgv_TaskInfo.DataSource = WebApiClient.Instance.TaskUnfinished(_stuInfo.Id);
     }
 
-    private void dataGridView_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
+    private void dgv_TaskInfo_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
     {
         if (this.dgv_TaskInfo.SelectedRows.Count <= 0)
         {
@@ -48,9 +49,7 @@ public partial class UclTask : UserControl, IBusinessControl
             return;
         }
 
-        var item = WebApiClient.Instance.TaskDetails(selected.TaskId, _stuInfo.Id);
-        this.dgv_TaskItem.DataSource = null;
-        this.dgv_TaskItem.DataSource = item;
+        RefreshDetail(selected.TaskId);
     }
 
     private void dgv_TaskItem_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
@@ -65,10 +64,76 @@ public partial class UclTask : UserControl, IBusinessControl
             return;
         }
 
-        if (string.IsNullOrEmpty(selected.ResultImg) && string.IsNullOrEmpty(selected.ResultTxt))
+        switch (_loginStatus.Role)
         {
-            MessageBox.Show("还未作答");
+            case Roles.Teacher:
+                TeacherTaskItem(selected);
+                break;
+            case Roles.Parents:
+                ParentsTaskItem(selected);
+                break;
+            default:
+                MessageBox.Show(@"无权限");
+                break;
+        }
+    }
+
+    private void TeacherTaskItem(TaskItemDto taskItem)
+    {
+        if (string.IsNullOrEmpty(taskItem.ResultImg) && string.IsNullOrEmpty(taskItem.ResultTxt))
+        {
+            MessageBox.Show(@"还未作答");
             return;
         }
+
+        using var form = new ImageForm();
+        form.ButtonSelectVisible = false;
+        form.ButtonOkText = @"正确";
+        form.Text = $@"{_stuInfo.Name} {taskItem.TaskId}-{taskItem.ItemId}";
+        form.ShowImage(taskItem.ResultImg);
+
+        if (form.ShowDialog() != DialogResult.OK) return;
+    }
+
+    private void ParentsTaskItem(TaskItemDto taskItem)
+    {
+        if (taskItem.IsCorrect && taskItem.GradingDate != DateTime.MinValue)
+        {
+            MessageBox.Show(@"已完成");
+            return;
+        }
+
+        using var form = new ImageForm();
+        form.ButtonSelectText = @"选择";
+        form.Text = $@"{_stuInfo.Name} {taskItem.TaskId}-{taskItem.ItemId}";
+        form.ShowImage(taskItem.ResultImg);
+        if (form.ShowDialog() != DialogResult.OK) return;
+
+        if (form.ImageData == null || form.ImageData.Length < 1)
+        {
+            MessageBox.Show(@"请选择图片");
+            return;
+        }
+
+        var errorMsg = WebApiClient.Instance.TaskCommit(_stuInfo.Id,
+            new TaskCommitDto
+            {
+                TaskId = taskItem.TaskId,
+                ItemId = taskItem.ItemId,
+                ResultImg = Convert.ToBase64String(form.ImageData)
+            });
+        if (!string.IsNullOrEmpty(errorMsg))
+        {
+            MessageBox.Show(errorMsg);
+            return;
+        }
+        RefreshDetail(taskItem.TaskId);
+    }
+
+    private void RefreshDetail(string taskId)
+    {
+        var item = WebApiClient.Instance.TaskDetails(_stuInfo.Id, taskId);
+        this.dgv_TaskItem.DataSource = null;
+        this.dgv_TaskItem.DataSource = item;
     }
 }

@@ -96,7 +96,7 @@ public static class KnowledgeService
 
     public static KnowledgeEntity Get(DbEngine dbEngine, string id)
     {
-        return dbEngine.Select<KnowledgeEntity>(id);
+        return dbEngine.SelectById<KnowledgeEntity>(id);
     }
 
     public static bool Exist(DbEngine dbEngine, string name)

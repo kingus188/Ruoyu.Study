@@ -2,16 +2,18 @@
 using Qz.Infra.Auth.WebApi.Client.Dto;
 using Ruoyu.App.Service.Dto;
 using Ruoyu.Client.Base.Api;
+using Ruoyu.Study.Client.Api;
+using Ruoyu.Study.Client.Controls;
 
-namespace Ruoyu.Study.Client.Controls;
+namespace Ruoyu.Study.Client;
 
-public partial class UclTeacher : UserControl
+public partial class UclMain : UserControl
 {
     private readonly List<UserControl> _businessControls = [];
     private readonly int _subject = 1;
     private LoginStatus _loginStatus;
 
-    public UclTeacher()
+    public UclMain()
     {
         InitializeComponent();
         tabControl.Controls.Clear();
@@ -21,8 +23,16 @@ public partial class UclTeacher : UserControl
     {
         _loginStatus = loginStatus;
 
-        AddTablePage("错题", new UclTeacherMistake());
-        AddTablePage("任务", new UclTask());
+        switch(_loginStatus.Role)
+        {
+            case Roles.Teacher:
+                AddTablePage("查阅错题", new UclTeacherMistake());
+                AddTablePage("批改作业", new UclTask());
+                break;
+            case Roles.Parents:
+                AddTablePage("提交作业", new UclTask());
+                break;
+        }
 
         var stu = WebApiClient.Instance.GetMyStudents();
         if (stu is { Count: > 0 })
@@ -41,8 +51,7 @@ public partial class UclTeacher : UserControl
 
     private void cbx_MyStudent_SelectedIndexChanged(object sender, EventArgs e)
     {
-        var stu = cbx_MyStudent.SelectedItem as StuInfoDto;
-        if (stu == null)
+        if (cbx_MyStudent.SelectedItem is not StuInfoDto stu)
         {
             return;
         }

@@ -13,9 +13,16 @@ internal static class TaskApiClient
     }
 
     public static List<TaskItemDto> TaskDetails(this WebApiClient self, 
-        string taskId, string stu)
+        string stu, string taskId)
     {
         var ret = self.GetWithToken<List<TaskItemDto>>($"Task/Detail?id={taskId}&stu={stu}");
+        return ret.Item2;
+    }
+
+    public static string TaskCommit(this WebApiClient self, 
+        string stu, TaskCommitDto data)
+    {
+        var ret = self.PostWithToken($"Task/Commit?stu={stu}", data);
         return ret.Item2;
     }
 }
