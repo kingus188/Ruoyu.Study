@@ -122,10 +122,7 @@ public static class TaskService
 
             var input = new InputValues();
             input.Add(TaskTable.ResultImg, image);
-            if (string.IsNullOrEmpty(content))
-            {
-                input.Add(TaskTable.ResultTxt, content);
-            }
+            input.Add(TaskTable.ResultTxt, content);
             input.Add(TaskTable.SubmissionDate, DateTime.UtcNow);
 
             var ret = dbEngine.Update(TaskTable.TableName, input, where, con);
@@ -157,11 +154,8 @@ public static class TaskService
 
             var input = new InputValues();
             input.Add(TaskTable.IsCorrect, isCorrect);
-            if (string.IsNullOrEmpty(content))
-            {
-                input.Add(TaskTable.ResultTxt, content);
-            }
-            input.Add(TaskTable.SubmissionDate, DateTime.UtcNow);
+            input.Add(TaskTable.Feedback, comments);
+            input.Add(TaskTable.GradingDate, DateTime.UtcNow);
 
             var ret = dbEngine.Update(TaskTable.TableName, input, where, con);
             return ret == 1;

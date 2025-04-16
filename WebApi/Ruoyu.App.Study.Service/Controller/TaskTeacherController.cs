@@ -27,9 +27,7 @@ public class TaskTeacherController : SelfStudentControllerBase
         return await DoIfMyStudent(stu, _ =>
         {
             var dbEngine = StudentDb.Get(stu);
-            var image = ImageTool.FromBase64(request.ResultImg);
-            var ret = TaskService.Commit(dbEngine, request.TaskId, request.ItemId, image, request.ResultTxt);
-            return ret.Item1 ? StatusCode(StatusCodes.Status500InternalServerError, ret.Item2) : Ok(true);
+            return TaskService.Grading(dbEngine, request.TaskId, request.ItemId, request.IsCorrect, request.Comments);
         });
     }
 }

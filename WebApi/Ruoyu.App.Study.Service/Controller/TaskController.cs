@@ -67,8 +67,7 @@ public class TaskController : SelfStudentControllerBase
         {
             var dbEngine = StudentDb.Get(stu);
             var image = ImageTool.FromBase64(request.ResultImg);
-            var ret = TaskService.Commit(dbEngine, request.TaskId, request.ItemId, image, request.ResultTxt);
-            return ret ? StatusCode(StatusCodes.Status500InternalServerError) : Ok(true);
+            return TaskService.Commit(dbEngine, request.TaskId, request.ItemId, image, request.ResultTxt);
         });
     }
 
