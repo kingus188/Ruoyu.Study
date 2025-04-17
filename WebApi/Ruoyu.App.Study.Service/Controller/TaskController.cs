@@ -1,11 +1,10 @@
-﻿using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Dto;
 using Qz.Infra.Database.Model;
-using Ruoyu.App.Service.Controller;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
+using Ruoyu.App.Study.Service.Controller.Base;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
@@ -18,16 +17,15 @@ namespace Ruoyu.App.Study.Service.Controller;
 [ApiController]
 [Route("[controller]")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
-public class TaskController : MyStudentController
+public class TaskController : RuoyuStudyStudentController
 {
     [HttpGet("Unfinished")]
     [ProducesResponseType(typeof(List<TaskInfoDto>), 200)]
     public async Task<IActionResult> GetUnfinished(string stu)
     {
-        return await DoIfMyStudent(stu, _ =>
+        return await DoIfMyStudent(stu, dbEngine =>
         {
             var result = new List<TaskInfoDto>();
-            var dbEngine = StudentDb.Get(stu);
             var dic = TaskService.GetUnfinished(dbEngine);
             foreach(var group in dic)
             {
@@ -48,11 +46,10 @@ public class TaskController : MyStudentController
     [ProducesResponseType(typeof(List<TaskItemDto>), 200)]
     public async Task<IActionResult> Detail([FromQuery] string id, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, _ =>
+        return await DoIfMyStudent(stu, dbEngine =>
         {
             var where = new WhereConditions();
             where.Add(TaskTable.TaskId, id);
-            var dbEngine = StudentDb.Get(stu);
             var items = dbEngine.Select<TaskEntity>(where, null);
             return Ok(items.Select(p => p.ToDto()).ToList());
         });
@@ -63,9 +60,8 @@ public class TaskController : MyStudentController
     [ProducesResponseType(typeof(string), 500)]
     public async Task<IActionResult> Commit([FromBody] TaskCommitDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, _ =>
+        return await DoIfMyStudent(stu, dbEngine =>
         {
-            var dbEngine = StudentDb.Get(stu);
             var image = ImageTool.FromBase64(request.ResultImg);
             return TaskService.Commit(dbEngine, request.TaskId, request.ItemId, image, request.ResultTxt);
         });
@@ -75,10 +71,9 @@ public class TaskController : MyStudentController
     [ProducesResponseType(typeof(PageResult<string>), 200)]
     public async Task<IActionResult> GetPrintDetail([FromBody] TaskQueryImageDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, _ =>
+        return await DoIfMyStudent(stu, dbEngine =>
         {
             var pageParam = new PageQueryDto { PageNumber = request.PageNumber, PageSize = request.PageSize}.GetPageParam();
-            var dbEngine = StudentDb.Get(stu);
             return dbEngine.Executor.Transaction(tran =>
             {
                 var data = TaskService.GetPrintImage(dbEngine, tran,

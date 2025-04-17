@@ -5,7 +5,6 @@ using Qz.Infra.Auth.TokenBearer.ClaimExt;
 using Qz.Infra.Auth.WebApi.Controller.Base;
 using Qz.Infra.Database;
 using Qz.Infra.Database.Model;
-using Ruoyu.App.Service.Controller;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Convertor;

@@ -1,6 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Ruoyu.App.Study.Dto;
-using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database;
 using System.Data;
@@ -13,9 +12,8 @@ partial class MistakeController
     [ProducesResponseType(typeof(string), 200)]
     public async Task<IActionResult> Redo([FromBody] CreateRedoMistakeTaskDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, _ =>
+        return await DoIfMyStudent(stu, dbEngine =>
         {
-            var dbEngine = StudentDb.Get(stu);
             var taskId = TaskService.New(dbEngine,
                 (StudentDbEngine engine, IDbTransaction tran, out int subject, out int grade)
                     =>
@@ -33,9 +31,8 @@ partial class MistakeController
     [ProducesResponseType(typeof(string), 200)]
     public async Task<IActionResult> Redo([FromBody] List<string> mistakes, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, _ =>
+        return await DoIfMyStudent(stu, dbEngine =>
         {
-            var dbEngine = StudentDb.Get(stu);
             var taskId = TaskService.New(dbEngine,
                 (StudentDbEngine engine, IDbTransaction tran, out int subject, out int grade)
                     => MistakeService.GetLibraryIdByMistake(engine, tran, mistakes, out subject, out grade));

@@ -1,11 +1,10 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Auth.Contract.Dto;
-using Ruoyu.App.Service.Controller;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
+using Ruoyu.App.Study.Service.Controller.Base;
 using Ruoyu.App.Study.Service.Convertor;
-using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 
@@ -14,15 +13,14 @@ namespace Ruoyu.App.Study.Service.Controller;
 [ApiController]
 [Route("Task/Cache")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
-public class TaskCacheController : MyStudentController
+public class TaskCacheController : RuoyuStudyStudentController
 {
     [HttpGet]
     [ProducesResponseType(typeof(List<TaskUploadCacheDto>), 200)]
     public async Task<IActionResult> GetAll(string stu)
     {
-        return await DoIfMyStudent(stu, _ =>
+        return await DoIfMyStudent(stu, dbEngine =>
         {
-            var dbEngine = StudentDb.Get(stu);
             var entities = dbEngine.Select<TaskUploadCacheEntity>(null, null);
             return Ok(entities?.Select(p => p.ToDto()));
         });
@@ -39,9 +37,8 @@ public class TaskCacheController : MyStudentController
     [ProducesResponseType(typeof(TaskUploadCacheDto), 200)]
     public async Task<IActionResult> Detail(string id, string stu)
     {
-        return await DoIfMyStudent(stu, _ =>
+        return await DoIfMyStudent(stu, dbEngine =>
         {
-            var dbEngine = StudentDb.Get(stu);
             var entity = dbEngine.SelectById<TaskUploadCacheEntity>(id);
             return Ok(entity?.ToDto(false));
         });
@@ -51,9 +48,8 @@ public class TaskCacheController : MyStudentController
     [ProducesResponseType(typeof(bool), 200)]
     public async Task<IActionResult> Delete([FromBody] StringPayload request, string stu)
     {
-        return await DoIfMyStudent(stu, _ =>
+        return await DoIfMyStudent(stu, dbEngine =>
         {
-            var dbEngine = StudentDb.Get(stu);
             dbEngine.Delete<TaskUploadCacheEntity>(request.Value);
             return Ok(true);
         });
@@ -64,10 +60,9 @@ public class TaskCacheController : MyStudentController
     [ProducesResponseType(typeof(string), 500)]
     public async Task<IActionResult> Commit([FromBody] List<TaskUploadCacheInfoDto> request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, _ =>
+        return await DoIfMyStudent(stu, dbEngine =>
         {
             var infoList = request.Select(p => p.ToInfo()).ToList();
-            var dbEngine = StudentDb.Get(stu);
             return dbEngine.Executor.Transaction(tran =>
             {
                 var entities = TaskService.CheckUploadCache(dbEngine, tran, infoList);

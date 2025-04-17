@@ -96,15 +96,21 @@ public partial class UclTask : UserControl, IBusinessControl
         var dialogResult = form.ShowDialog();
         if (dialogResult != DialogResult.OK && dialogResult != DialogResult.Yes) return;
 
-        if(dialogResult == DialogResult.OK)
+        var data = new TaskGradingDto
         {
-            // 正确
+            TaskId = taskItem.TaskId,
+            ItemId = taskItem.ItemId
+        };
+        if (dialogResult == DialogResult.OK)
+        {
+            data.IsCorrect = true;
         }
         else
         {
-            // 错误
+            data.IsCorrect = false;
+            data.Comments = form.Comments;
         }
-
+        WebApiClient.Instance.TaskGrading(_stuInfo.Id, data);
         RefreshDetail(taskItem.TaskId);
     }
 

@@ -25,4 +25,11 @@ internal static class TaskApiClient
         var ret = self.PostWithToken($"Task/Commit?stu={stu}", data);
         return ret.Item2;
     }
+
+    public static bool TaskGrading(this WebApiClient self, 
+        string stu, TaskGradingDto data)
+    {
+        var ret = self.PostWithToken<TaskGradingDto, bool>($"Task/Check/Garding?stu={stu}", data);
+        return ret.Item2;
+    }
 }

@@ -3,9 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Auth.Contract.Dto;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Params;
-using Ruoyu.App.Service.Controller;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
+using Ruoyu.App.Study.Service.Controller.Base;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
@@ -18,7 +18,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 [ApiController]
 [Route("[controller]")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
-public partial class MistakeController : MyStudentController
+public partial class MistakeController : RuoyuStudyStudentController
 {
     [HttpPost("Commit")]
     [ProducesResponseType(typeof(bool), 200)]
@@ -30,9 +30,9 @@ public partial class MistakeController : MyStudentController
             return BadRequest("无图片信息");
         }
 
-        return await DoIfMyStudent(stu, stuEntity =>
+        return await DoIfMyStudent(stu, studentEntity =>
         {
-            var mistakeEntity = request.ToEntityForAdd(stuEntity);
+            var mistakeEntity = request.ToEntityForAdd(studentEntity);
             var dbEngine = StudentDb.Get(stu);
             try
             {
@@ -51,9 +51,8 @@ public partial class MistakeController : MyStudentController
     [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete([FromBody] StringPayload request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, _ =>
+        return await DoIfMyStudent(stu, dbEngine =>
         {
-            var dbEngine = StudentDb.Get(stu);
             var success = MistakeService.Delete(dbEngine, request.Value);
             return success ? Ok(true) : StatusCode(StatusCodes.Status409Conflict, "已归档错题不允许删除");
         });
@@ -64,9 +63,8 @@ public partial class MistakeController : MyStudentController
     [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update([FromBody] MistakeDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, _ =>
+        return await DoIfMyStudent(stu, dbEngine =>
         {
-            var dbEngine = StudentDb.Get(stu);
             var success = MistakeService.Update(dbEngine, request.ToEntityForUpdate());
             return success ? Ok(true) : StatusCode(StatusCodes.Status409Conflict, "已归档错题不允许修改");
         });
@@ -76,7 +74,7 @@ public partial class MistakeController : MyStudentController
     [ProducesResponseType(typeof(List<MistakeDto>), 200)]
     public async Task<IActionResult> Query([FromBody] QueryMistakeDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, _ =>
+        return await DoIfMyStudent(stu, () =>
         {
             var dbEngine = StudentDb.GetIfExist(stu);
             if(dbEngine == null)
@@ -108,7 +106,7 @@ public partial class MistakeController : MyStudentController
     public async Task<IActionResult> Detail([FromQuery] string mistakeId, [FromQuery] string stu,
         [FromQuery] bool compress = true)
     {
-        return await DoIfMyStudent(stu, _ =>
+        return await DoIfMyStudent(stu, () =>
         {
             var where = new WhereConditions();
             where.Add(MistakeTable.Id, mistakeId);
