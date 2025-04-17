@@ -42,7 +42,7 @@
             textBox.Name = "textBox";
             textBox.Size = new Size(414, 105);
             textBox.TabIndex = 0;
-            textBox.Enter += textBox_Enter;
+            textBox.MouseDown += textBox_MouseDown;
             // 
             // pal_buttom
             // 

@@ -43,7 +43,6 @@ public partial class UclTask : UserControl, IBusinessControl
         {
             return;
         }
-
         if (this.dgv_TaskInfo.SelectedRows[0].DataBoundItem is not TaskInfoDto selected)
         {
             return;
@@ -58,7 +57,6 @@ public partial class UclTask : UserControl, IBusinessControl
         {
             return;
         }
-
         if (this.dgv_TaskItem.SelectedRows[0].DataBoundItem is not TaskItemDto selected)
         {
             return;
@@ -76,6 +74,26 @@ public partial class UclTask : UserControl, IBusinessControl
                 MessageBox.Show(@"无权限");
                 break;
         }
+    }
+
+    private void btn_ShowComments_Click(object sender, EventArgs e)
+    {
+        if (this.dgv_TaskItem.SelectedRows.Count <= 0)
+        {
+            return;
+        }
+        if (this.dgv_TaskItem.SelectedRows[0].DataBoundItem is not TaskItemDto selected)
+        {
+            return;
+        }
+        if (string.IsNullOrEmpty(selected.Feedback))
+        {
+            return;
+        }
+        var form = new CommentsForm();
+        form.HideAllButton();
+        form.Value = selected.Feedback;
+        form.ShowDialog(this);
     }
 
     private void TeacherTaskItem(TaskItemDto taskItem)

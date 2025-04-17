@@ -33,6 +33,7 @@
             btn_Refresh = new Button();
             splitContainer = new SplitContainer();
             dgv_TaskItem = new DataGridView();
+            btn_ShowComments = new Button();
             ((System.ComponentModel.ISupportInitialize)dgv_TaskInfo).BeginInit();
             pal_Top.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)splitContainer).BeginInit();
@@ -57,6 +58,7 @@
             // 
             // pal_Top
             // 
+            pal_Top.Controls.Add(btn_ShowComments);
             pal_Top.Controls.Add(btn_Refresh);
             pal_Top.Dock = DockStyle.Top;
             pal_Top.Location = new Point(0, 0);
@@ -106,6 +108,17 @@
             dgv_TaskItem.TabIndex = 0;
             dgv_TaskItem.CellDoubleClick += dgv_TaskItem_CellDoubleClick;
             // 
+            // btn_ShowComments
+            // 
+            btn_ShowComments.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btn_ShowComments.Location = new Point(581, 12);
+            btn_ShowComments.Name = "btn_ShowComments";
+            btn_ShowComments.Size = new Size(75, 23);
+            btn_ShowComments.TabIndex = 1;
+            btn_ShowComments.Text = "查看备注";
+            btn_ShowComments.UseVisualStyleBackColor = true;
+            btn_ShowComments.Click += btn_ShowComments_Click;
+            // 
             // UclTask
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
@@ -131,5 +144,6 @@
         private Button btn_Refresh;
         private SplitContainer splitContainer;
         private DataGridView dgv_TaskItem;
+        private Button btn_ShowComments;
     }
 }
