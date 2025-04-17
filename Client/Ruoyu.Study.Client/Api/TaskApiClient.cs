@@ -29,7 +29,7 @@ internal static class TaskApiClient
     public static bool TaskGrading(this WebApiClient self, 
         string stu, TaskGradingDto data)
     {
-        var ret = self.PostWithToken<TaskGradingDto, bool>($"Task/Check/Garding?stu={stu}", data);
+        var ret = self.PostWithToken<TaskGradingDto, bool>($"Task/Check/Grading?stu={stu}", data);
         return ret.Item2;
     }
 }

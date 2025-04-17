@@ -85,10 +85,20 @@ public partial class ImageForm : Form
             var height = this.Height - (pal_Content.Height - picBox.Height);
             this.Height = height < 220 ? 220 : height;
         }
+        else
+        {
+            var height = this.Height + (picBox.Height - pal_Content.Height);
+            this.Height = height > 960 ? 960 : height;
+        }
         if (pal_Content.Width > picBox.Width)
         {
             var width = this.Width - (pal_Content.Width - picBox.Width);
             this.Width = width < 320 ? 320 : width;
+        }
+        else
+        {
+            var width = this.Width + (picBox.Width - pal_Content.Width);
+            this.Width = width > 1280 ? 1280 : width;
         }
     }
 

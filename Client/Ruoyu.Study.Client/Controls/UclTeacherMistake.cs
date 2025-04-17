@@ -102,6 +102,7 @@ namespace Ruoyu.Study.Client.Controls
             var mistake = WebApiClient.Instance.MistakeDetail(selected.Id, _stuInfo.Id, true);
             using var form = new ImageForm();
             form.ButtonSelectVisible = false;
+            form.ButtonWrongVisible = false;
             form.ButtonOkText = "重做";
             form.Text = $@"{_stuInfo.Name} {mistake.Date}";
             form.ShowImage(mistake.ImageData);

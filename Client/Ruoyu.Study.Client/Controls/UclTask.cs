@@ -123,6 +123,7 @@ public partial class UclTask : UserControl, IBusinessControl
         }
 
         using var form = new ImageForm();
+        form.ButtonWrongVisible = false;
         form.ButtonSelectText = @"选择";
         form.Text = $@"{_stuInfo.Name} {taskItem.TaskId}-{taskItem.ItemId}";
         form.ShowImage(taskItem.ResultImg);
@@ -141,7 +142,7 @@ public partial class UclTask : UserControl, IBusinessControl
                 ItemId = taskItem.ItemId,
                 ResultImg = Convert.ToBase64String(form.ImageData)
             });
-        if (!string.IsNullOrEmpty(errorMsg))
+        if (!string.IsNullOrEmpty(errorMsg) && errorMsg != "true")
         {
             MessageBox.Show(errorMsg);
         }
