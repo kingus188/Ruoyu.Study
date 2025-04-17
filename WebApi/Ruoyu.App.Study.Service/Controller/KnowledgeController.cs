@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Auth.Contract.Dto;
 using Qz.Infra.Auth.TokenBearer.ClaimExt;
+using Qz.Infra.Auth.WebApi.Controller.Base;
 using Qz.Infra.Database;
 using Qz.Infra.Database.Model;
 using Ruoyu.App.Service.Controller;
@@ -16,7 +17,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 [ApiController]
 [Route("[controller]")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.Assistants)]
-public class KnowledgeController : SelfStudentControllerBase
+public class KnowledgeController : ControllerBase
 {
     [HttpPost("Add")]
     [ProducesResponseType(typeof(bool), 200)]
@@ -29,7 +30,7 @@ public class KnowledgeController : SelfStudentControllerBase
         }
 
         var userId = User.GetUserId();
-        return await Task.Run(() =>
+        return await this.RunAsync(() =>
         {
             var success = KnowledgeService.Add(request.ToEntity(), userId, out var isDuplicate);
             if (isDuplicate)
@@ -57,7 +58,7 @@ public class KnowledgeController : SelfStudentControllerBase
             return BadRequest();
         }
 
-        return await Task.Run(() =>
+        return await this.RunAsync(() =>
         {
             var success = KnowledgeService.Delete(request.Value, out var isReferenced);
             if (isReferenced)
@@ -86,7 +87,7 @@ public class KnowledgeController : SelfStudentControllerBase
         }
 
         var userId = User.GetUserId();
-        return await Task.Run(() =>
+        return await this.RunAsync(() =>
         {
             var success = KnowledgeService.Update(request.ToEntity(), userId, out var isReferenced);
             if (isReferenced)
@@ -111,30 +112,30 @@ public class KnowledgeController : SelfStudentControllerBase
             return BadRequest();
         }
 
-        return await Task.Run(() =>
+        return await this.RunTypeAsync(() =>
         {
             var entity = KnowledgeService.Get(DbContainer.Get(), id);
-            return Ok(entity.ToDto());
+            return entity.ToDto();
         });
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<KnowledgeDto>>> GetByNameLike([FromQuery] string name)
+    public async Task<ActionResult<List<KnowledgeDto>>> GetByNameLike([FromQuery] string name)
     {
         if (string.IsNullOrEmpty(name))
         {
             return BadRequest();
         }
 
-        return await Task.Run(() =>
+        return await this.RunTypeAsync(() =>
         {
             var entities = KnowledgeService.GetLike(name);
-            return Ok(entities.Select(p => p.ToDto()).ToList());
+            return entities.Select(p => p.ToDto()).ToList();
         });
     }
 
     [HttpGet("Sub/{id}")]
-    public async Task<ActionResult<IEnumerable<KnowledgeDto>>> Children(string id)
+    public async Task<ActionResult<List<KnowledgeDto>>> Children(string id)
     {
         if (string.IsNullOrEmpty(id)
             || !Guid.TryParse(id, out var guid)
@@ -143,32 +144,31 @@ public class KnowledgeController : SelfStudentControllerBase
             return BadRequest();
         }
 
-        return await Task.Run(() =>
+        return await this.RunTypeAsync(() =>
         {
             var entities = KnowledgeService.GetChildren(id);
-            return Ok(entities.Select(p => p.ToDto()).ToList());
+            return entities.Select(p => p.ToDto()).ToList();
         });
     }
 
     [HttpGet("All")]
-    [ProducesResponseType(typeof(PageResult<KnowledgeDto>), 200)]
-    public async Task<ActionResult> All(int pageNum, int pageSize)
+    public async Task<ActionResult<PageResult<KnowledgeDto>>> All(int pageNum, int pageSize)
     {
         if(pageNum < 1 || pageSize < 10)
         {
             return BadRequest();
         }
 
-        return await Task.Run(() =>
+        return await this.RunTypeAsync(() =>
         {
             var entities = KnowledgeService.GetAll(pageNum, pageSize, out var totalPages, out var totalCount);
-            return Ok(new PageResult<KnowledgeDto>
+            return new PageResult<KnowledgeDto>
             {
                 Items = entities.Select(p => p.ToDto()).ToList(),
                 PageNumber = pageNum,
                 TotalPage = totalPages,
                 TotalCount = totalCount
-            });
+            };
         });
     }
 }

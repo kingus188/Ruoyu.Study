@@ -18,7 +18,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 [ApiController]
 [Route("[controller]")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
-public partial class MistakeController : SelfStudentControllerBase
+public partial class MistakeController : MyStudentController
 {
     [HttpPost("Commit")]
     [ProducesResponseType(typeof(bool), 200)]

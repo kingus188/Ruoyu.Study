@@ -17,7 +17,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 [ApiController]
 [Route("Task/Teacher")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.Teachers)]
-public class TaskTeacherController : SelfStudentControllerBase
+public class TaskTeacherController : MyStudentController
 {
     [HttpPost("Grading")]
     [ProducesResponseType(typeof(bool), 200)]
