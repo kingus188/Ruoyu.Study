@@ -10,6 +10,7 @@ using Ruoyu.Infrastructure.Study.Tools;
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.IO;
 using System.Linq;
 
 namespace Ruoyu.Domain.Study;
@@ -142,14 +143,12 @@ public static class TaskService
 
             if (taskItem == null)
             {
-                throw new Exception("No any task item.");
+                throw new FileNotFoundException("No any task item.");
             }
             if (taskItem.GradingDate.HasValue
-                && taskItem.GradingDate > DateTime.MinValue
-                && taskItem.IsCorrect)
+                && taskItem.GradingDate > DateTime.MinValue)
             {
-                // 批改正确的不再需要提交
-                throw new Exception("Task item closed.");
+                throw new InvalidOperationException("Task item closed.");
             }
 
             var input = new InputValues();

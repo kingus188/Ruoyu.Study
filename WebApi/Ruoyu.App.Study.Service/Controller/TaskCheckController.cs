@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Controller.Base;
@@ -18,7 +19,19 @@ public class TaskCheckController : RuoyuStudyStudentController
     {
         return await DoIfMyStudent(stu, dbEngine =>
         {
-            return TaskService.Grading(dbEngine, request.TaskId, request.ItemId, request.IsCorrect, request.Comments);
+            try
+            {
+                var success = TaskService.Grading(dbEngine, request.TaskId, request.ItemId, request.IsCorrect, request.Comments);
+                return success ? Ok(success) : StatusCode(StatusCodes.Status409Conflict, false);
+            }
+            catch(FileNotFoundException)
+            {
+                return StatusCode(StatusCodes.Status404NotFound);
+            }
+            catch(InvalidOperationException)
+            {
+                return StatusCode(StatusCodes.Status409Conflict, false);
+            }
         });
     }
 }
