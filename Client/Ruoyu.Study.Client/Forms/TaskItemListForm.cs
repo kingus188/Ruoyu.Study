@@ -5,12 +5,12 @@ using Ruoyu.Study.Client.Api;
 
 namespace Ruoyu.Study.Client.Forms;
 
-public partial class MistakeToTaskForm : Form
+public partial class TaskItemListForm : Form
 {
     private StuInfoDto _stuInfo;
     private Dictionary<string, MistakeDto> _selectedMistake;
 
-    public MistakeToTaskForm()
+    public TaskItemListForm()
     {
         InitializeComponent();
     }

@@ -28,19 +28,12 @@ internal static class TaskConvertor
             SubmissionDate = entity.SubmissionDate,
             Feedback = entity.Feedback,
             GradingDate = entity.GradingDate,
-            IsCorrect = entity.IsCorrect
+            IsCorrect = entity.IsCorrect ?? false,
         };
 
-        if(entity.ResultImg is { Length: > 0 })
+        if (entity.ResultImg is { Length: > 0 })
         {
-            try
-            {
-                ret.ResultImg = isCompress ? ImageTool.ToBase64(ThumbnailImage.Compress(entity.ResultImg, 1024 * 1024, 300)) : ImageTool.ToBase64(entity.ResultImg);
-            }
-            catch
-            {
-                // ignore
-            }
+            ret.ResultImg = isCompress ? ImageTool.ToBase64(ThumbnailImage.Compress(entity.ResultImg, 1024 * 1024, 1280)) : ImageTool.ToBase64(entity.ResultImg);
         }
         return ret;
     }

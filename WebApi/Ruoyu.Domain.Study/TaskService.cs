@@ -15,7 +15,7 @@ using System.Linq;
 
 namespace Ruoyu.Domain.Study;
 
-public static class TaskService
+public static partial class TaskService
 {
     public static string New(StudentDbEngine dbEngine,
         GetLibraryIdListForTask func)
@@ -115,10 +115,29 @@ public static class TaskService
             {
                 throw new FileNotFoundException("No any task item.");
             }
-            if (taskItem.GradingDate.HasValue
+            if (taskItem.IsCorrect.HasValue 
+                && taskItem.IsCorrect.Value 
+                && taskItem.GradingDate.HasValue
                 && taskItem.GradingDate > DateTime.MinValue)
             {
                 throw new InvalidOperationException("Task item closed.");
+            }
+
+            if(taskItem.IsCorrect.HasValue)
+            {
+                // 如果提交的是之前已经提交过，并且是被批改为错误的题，尝试找到自动生成的另外一条重做数据
+                where = new WhereConditions();
+                where.Add(TaskTable.TaskId, taskId);
+                where.Add(TaskTable.LibraryId, taskItem.LibraryId);
+                where.AddIsNull(TaskTable.SubmissionDate);
+                var newTaskItem = dbEngine.First<TaskEntity>(where, null, con);
+                if(newTaskItem != null && newTaskItem.ItemId != taskItem.ItemId)
+                {
+                    taskItem = newTaskItem;
+                    where = new WhereConditions();
+                    where.Add(TaskTable.ItemId, taskItem.ItemId);
+                    where.Add(TaskTable.TaskId, taskId);
+                }
             }
 
             var input = new InputValues();
@@ -128,48 +147,6 @@ public static class TaskService
 
             var ret = dbEngine.Update(TaskTable.TableName, input, where, con);
             return ret == 1;
-        });
-    }
-
-    public static bool Grading(StudentDbEngine dbEngine, 
-        string taskId, int itemId, bool isCorrect, string comments)
-    {
-        return dbEngine.Executor.Transaction(tran =>
-        {
-            var where = new WhereConditions();
-            where.Add(TaskTable.ItemId, itemId);
-            where.Add(TaskTable.TaskId, taskId);
-            var taskItem = dbEngine.First<TaskEntity>(where, null, null, tran);
-
-            if (taskItem == null)
-            {
-                throw new FileNotFoundException("No any task item.");
-            }
-            if (taskItem.GradingDate.HasValue
-                && taskItem.GradingDate > DateTime.MinValue)
-            {
-                throw new InvalidOperationException("Task item closed.");
-            }
-
-            var input = new InputValues();
-            input.Add(TaskTable.IsCorrect, isCorrect);
-            input.Add(TaskTable.Feedback, comments);
-            input.Add(TaskTable.GradingDate, DateTime.UtcNow);
-            var updated = dbEngine.Update(TaskTable.TableName, input, where, null, tran);
-
-            var added = isCorrect ? 1 : 0;
-            if(isCorrect == false)
-            {
-                // 如果做错了，就自动重新再做
-                var taskEntity = new TaskEntity
-                {
-                    TaskId = taskItem.TaskId,
-                    LibraryId = taskItem.LibraryId
-                };
-                added = dbEngine.Insert(taskEntity, null, tran);
-            }
-
-            return updated == 1 && added == 1;
         });
     }
 

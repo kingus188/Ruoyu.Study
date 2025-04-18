@@ -114,7 +114,7 @@ public partial class UclTeacherMistake : UserControl, IBusinessControl
     {
         if (_selectedMistake.Count <= 0) return;
 
-        using var form = new MistakeToTaskForm();
+        using var form = new TaskItemListForm();
         form.Init(this._selectedMistake, _stuInfo);
         form.ShowDialog(this);
         UpdateSelectedButtonText();

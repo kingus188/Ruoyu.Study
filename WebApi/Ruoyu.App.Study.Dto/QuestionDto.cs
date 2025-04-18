@@ -18,7 +18,7 @@ public class QuestionDto
 
     public int Height { get; set; }
 
-    public byte[] Picture { get; set; }
+    public string Picture { get; set; }
 
     public string Content { get; set; }
 

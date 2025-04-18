@@ -1,6 +1,6 @@
 ﻿namespace Ruoyu.Study.Client.Forms
 {
-    partial class MistakeToTaskForm
+    partial class TaskItemListForm
     {
         /// <summary>
         /// Required designer variable.

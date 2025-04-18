@@ -1,0 +1,104 @@
+﻿using Ruoyu.App.Service.Dto;
+using Ruoyu.App.Study.Dto;
+
+namespace Ruoyu.Study.Client.Forms;
+
+public partial class TeacherCheckForm : ImageFormBase
+{
+    private int _subject;
+    private StuInfoDto _student;
+    private TaskItemDto _taskItem;
+
+    public TeacherCheckForm()
+    {
+        InitializeComponent();
+    }
+
+    public string ButtonSourceText
+    {
+        get => this.btn_Source.Text;
+        set => btn_Source.Text = value;
+    }
+
+    public string ButtonWrongText
+    {
+        get => this.btn_Wrong.Text;
+        set => this.btn_Wrong.Text = value;
+    }
+
+    public string ButtonOkText
+    {
+        get => this.btn_Ok.Text;
+        set => this.btn_Ok.Text = value;
+    }
+
+    public TaskGradingDto Data { get; private set; }
+
+    public DialogResult ShowTaskItem(int subject, StuInfoDto student, TaskItemDto taskItem)
+    {
+        _subject = subject;
+        _student = student;
+        _taskItem = taskItem;
+        this.Text = $@"{_student.Name} {_taskItem.TaskId}-{_taskItem.ItemId}";
+
+        if (string.IsNullOrEmpty(taskItem.Feedback))
+        {
+            this.pal_Comments.Visible = false;
+            this.pal_Comments.Height = 0;
+        }
+        else
+        {
+            this.textBox.Text = taskItem.Feedback;
+        }
+        this.ShowImageByBase64String(taskItem.ResultImg);
+        return this.ShowDialog();
+    }
+
+    private void btn_Source_Click(object sender, EventArgs e)
+    {
+        using var form = new QuestionForm();
+        form.ShowQuestion(_student.Grade, _subject, _taskItem.LibraryId);
+    }
+
+    private void btn_Wrong_Click(object sender, EventArgs e)
+    {
+        using var form = new CommentsForm();
+        form.Text = @"错误原因";
+        form.DefaultValue = @"如果有必要，可以写下错误原因";
+        form.ButtonOkText = @"提交";
+        if (form.ShowDialog() != DialogResult.OK) return;
+
+        Data = new TaskGradingDto
+        {
+            TaskId = _taskItem.TaskId,
+            ItemId = _taskItem.ItemId,
+            IsCorrect = false
+        };
+        if (!string.IsNullOrEmpty(form.Value))
+        {
+            Data.Comments = form.Value;
+        }
+        this.DialogResult = DialogResult.OK;
+        this.Close();
+    }
+
+    private void btn_Ok_Click(object sender, EventArgs e)
+    {
+        if(_taskItem.IsCorrect 
+            && _taskItem.GradingDate.HasValue 
+            && _taskItem.GradingDate > DateTime.MinValue)
+        {
+            MessageBox.Show(@"请勿重复提交");
+            return;
+        }
+
+        Data = new TaskGradingDto
+        {
+            TaskId = _taskItem.TaskId,
+            ItemId = _taskItem.ItemId,
+            IsCorrect = true
+        };
+        this.DialogResult = DialogResult.OK;
+        this.Close();
+    }
+}

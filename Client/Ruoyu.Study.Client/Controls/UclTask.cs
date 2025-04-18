@@ -11,6 +11,7 @@ public partial class UclTask : UserControl, IBusinessControl
 {
     private LoginStatus _loginStatus;
     private StuInfoDto _stuInfo;
+    private int _subject;
 
     public UclTask()
     {
@@ -24,6 +25,7 @@ public partial class UclTask : UserControl, IBusinessControl
     {
         _loginStatus = loginStatus;
         _stuInfo = stuInfo;
+        _subject = subject;
         ClearAll();
     }
 
@@ -69,6 +71,9 @@ public partial class UclTask : UserControl, IBusinessControl
         switch (_loginStatus.Role)
         {
             case Roles.Teacher:
+            case Roles.Assistant:
+            case Roles.Consultant:
+            case Roles.Administrator:
                 TeacherTaskItem(selected);
                 break;
             case Roles.Parents:
@@ -108,66 +113,30 @@ public partial class UclTask : UserControl, IBusinessControl
             return;
         }
 
-        using var form = new ImageForm();
-        form.ButtonSelectVisible = false;
-        form.ButtonSourceText = @"原题";
+        using var form = new TeacherCheckForm();
+        form.ButtonSourceText = @"题目";
         form.ButtonWrongText = @"错误";
         form.ButtonOkText = @"正确";
-        form.Text = $@"{_stuInfo.Name} {taskItem.TaskId}-{taskItem.ItemId}";
-        form.ShowImageByBase64String(taskItem.ResultImg);
+        var dialogResult = form.ShowTaskItem(_subject, _stuInfo, taskItem);
+        if (dialogResult != DialogResult.OK) return;
 
-        var dialogResult = form.ShowDialog();
-        if (dialogResult != DialogResult.OK && dialogResult != DialogResult.Yes) return;
-
-        var data = new TaskGradingDto
-        {
-            TaskId = taskItem.TaskId,
-            ItemId = taskItem.ItemId
-        };
-        if (dialogResult == DialogResult.OK)
-        {
-            data.IsCorrect = true;
-        }
-        else
-        {
-            data.IsCorrect = false;
-            data.Comments = form.Comments;
-        }
-        WebApiClient.Instance.TaskGrading(_stuInfo.Id, data);
+        WebApiClient.Instance.TaskGrading(_stuInfo.Id, form.Data);
         RefreshTaskDetail();
     }
 
     private void ParentsTaskItem(TaskItemDto taskItem)
     {
-        if (taskItem.IsCorrect || taskItem.GradingDate != DateTime.MinValue)
-        {
-            MessageBox.Show(@"已完成");
-            return;
-        }
-
-        using var form = new ImageForm();
-        form.ButtonWrongVisible = false;
+        using var form = new TaskCommitForm();
         form.ButtonSelectText = @"选择";
-        form.ButtonSourceText = @"原题";
-        form.Text = $@"{_stuInfo.Name} {taskItem.TaskId}-{taskItem.ItemId}";
-        if (form.ShowDialog() != DialogResult.OK) return;
+        form.ButtonSourceText = @"题目";
+        form.ButtonOkText = @"上传";
+        var dialogResult = form.ShowTaskItem(_subject, _stuInfo, taskItem, this);
+        if (dialogResult != DialogResult.OK) return;
 
-        if (form.ImageBytes == null || form.ImageBytes.Count < 1)
+        var message = WebApiClient.Instance.TaskCommit(_stuInfo.Id, form.Data);
+        if (!string.IsNullOrEmpty(message) && message != "true")
         {
-            MessageBox.Show(@"请选择答题结果图片上传");
-            return;
-        }
-
-        var errorMsg = WebApiClient.Instance.TaskCommit(_stuInfo.Id,
-            new TaskCommitDto
-            {
-                TaskId = taskItem.TaskId,
-                ItemId = taskItem.ItemId,
-                ResultImg = Convert.ToBase64String(form.ImageBytes.ToArray())
-            });
-        if (!string.IsNullOrEmpty(errorMsg) && errorMsg != "true")
-        {
-            MessageBox.Show(errorMsg);
+            MessageBox.Show(message);
         }
         RefreshTaskDetail();
     }

@@ -28,10 +28,6 @@ public class TaskCheckController : RuoyuStudyStudentController
             {
                 return StatusCode(StatusCodes.Status404NotFound);
             }
-            catch(InvalidOperationException)
-            {
-                return StatusCode(StatusCodes.Status409Conflict, false);
-            }
         });
     }
 }

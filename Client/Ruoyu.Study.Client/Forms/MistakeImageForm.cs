@@ -8,7 +8,6 @@ public partial class MistakeImageForm : ImageFormBase
     public MistakeImageForm()
     {
         InitializeComponent();
-        this.StartPosition = FormStartPosition.CenterParent;
     }
 
     public MistakeDto Mistake { get; private set; }

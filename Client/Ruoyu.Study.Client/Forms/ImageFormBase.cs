@@ -41,7 +41,7 @@ public class ImageFormBase : Form
     protected virtual void SetFormMinMaxSize()
     {
         MaximumSize = new Size(1280, 960);
-        MinimumSize = new Size(360, 250);
+        MinimumSize = new Size(280, 100);
     }
 
     public IReadOnlyList<byte> ImageBytes => _imageBytes;
@@ -89,6 +89,8 @@ public class ImageFormBase : Form
 
     private void SetFormSize(Panel pal, PictureBox picBox)
     {
+        this.StartPosition = FormStartPosition.CenterParent;
+
         if (pal.Height > picBox.Height)
         {
             var height = this.Height - (pal.Height - picBox.Height);
@@ -99,6 +101,7 @@ public class ImageFormBase : Form
             var height = this.Height + (picBox.Height - pal.Height);
             this.Height = height > this.MaximumSize.Height ? this.MaximumSize.Height : height;
         }
+
         if (pal.Width > picBox.Width)
         {
             var width = this.Width - (pal.Width - picBox.Width);
