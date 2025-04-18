@@ -17,24 +17,8 @@ public partial class MistakeToTaskForm : Form
 
     public void Init(Dictionary<string, MistakeDto> mistakes, StuInfoDto stuInfo)
     {
-        _selectedMistake = mistakes;
         _stuInfo = stuInfo;
-        this.dataGridView.DataSource = _selectedMistake.Values.ToList();
-    }
-
-    private void btn_Delete_Click(object sender, EventArgs e)
-    {
-        if (this.dataGridView.SelectedRows.Count <= 0)
-        {
-            return;
-        }
-
-        if (this.dataGridView.SelectedRows[0].DataBoundItem is not MistakeDto selected)
-        {
-            return;
-        }
-
-        _selectedMistake.Remove(selected.Id);
+        _selectedMistake = mistakes;
         this.dataGridView.DataSource = null;
         this.dataGridView.DataSource = _selectedMistake.Values.ToList();
     }
@@ -52,11 +36,15 @@ public partial class MistakeToTaskForm : Form
         }
 
         var mistake = WebApiClient.Instance.MistakeDetail(selected.Id, _stuInfo.Id, true);
-        using var form = new ImageForm();
-        form.HideAllButton();
-        form.Text = $@"{_stuInfo.Name} {mistake.Date}";
-        form.ShowImage(mistake.ImageData);
-        form.ShowDialog(this);
+
+        using var form = new MistakeImageForm();
+        form.ButtonOkText = @"删除";
+        form.ShowMistake(_stuInfo, mistake);
+        if (form.ShowDialog(this) != DialogResult.OK) return;
+
+        _selectedMistake.Remove(form.Mistake.Id);
+        this.dataGridView.DataSource = null;
+        this.dataGridView.DataSource = _selectedMistake.Values.ToList();
     }
 
     private void btn_Commit_Click(object sender, EventArgs e)

@@ -22,7 +22,7 @@ public class TaskCheckController : RuoyuStudyStudentController
             try
             {
                 var success = TaskService.Grading(dbEngine, request.TaskId, request.ItemId, request.IsCorrect, request.Comments);
-                return success ? Ok(success) : StatusCode(StatusCodes.Status409Conflict, false);
+                return success ? Ok(true) : StatusCode(StatusCodes.Status409Conflict, false);
             }
             catch(FileNotFoundException)
             {

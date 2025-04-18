@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Dto;
 using Qz.Infra.Database.Model;
@@ -57,16 +58,27 @@ public class TaskController : RuoyuStudyStudentController
 
     [HttpPost("Commit")]
     [ProducesResponseType(typeof(bool), 200)]
-    [ProducesResponseType(typeof(string), 500)]
     public async Task<IActionResult> Commit([FromBody] TaskCommitDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
         {
             var image = ImageTool.FromBase64(request.ResultImg);
-            return TaskService.Commit(dbEngine, request.TaskId, request.ItemId, image, request.ResultTxt);
+            try
+            {
+                var success = TaskService.Commit(dbEngine, request.TaskId, request.ItemId, image, request.ResultTxt);
+                return success ? Ok(true) : StatusCode(StatusCodes.Status409Conflict, false);
+            }
+            catch (FileNotFoundException)
+            {
+                return StatusCode(StatusCodes.Status404NotFound);
+            }
+            catch (InvalidOperationException)
+            {
+                return StatusCode(StatusCodes.Status409Conflict, false);
+            }
         });
     }
-
+        
     [HttpPost("Print")]
     [ProducesResponseType(typeof(PageResult<string>), 200)]
     public async Task<IActionResult> GetPrintDetail([FromBody] TaskQueryImageDto request, [FromQuery] string stu)

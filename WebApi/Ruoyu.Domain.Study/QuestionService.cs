@@ -1,9 +1,6 @@
 ﻿using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Question;
-using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using System;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace Ruoyu.Domain.Study;
 
@@ -12,20 +9,20 @@ public static partial class QuestionService
     public delegate QuestionDbEngine QuestionDbHandler(int subject, int grade);
 
     public static QuestionEntity Add(QuestionDbEngine dbEngine, 
-        byte[] picture)
+        byte[] image)
     {
-        if (picture == null || picture.Length < 1)
+        if (image == null || image.Length < 1)
         {
-            throw new ArgumentNullException(nameof(picture));
+            throw new ArgumentNullException(nameof(image));
         }
+
         var entity = new QuestionEntity
         {
             Id = Guid.NewGuid().ToString(),
-            Picture = picture,
+            Picture = image,
             CreatedAt = DateTime.UtcNow
         };
 
-        dbEngine.Insert(entity);
-        return entity;
+        return dbEngine.Insert(entity) == 1 ? entity : null;
     }
 }

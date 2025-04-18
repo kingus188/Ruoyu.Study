@@ -59,9 +59,13 @@ public static class TaskService
 
     public static Dictionary<string, List<TaskView>> GetUnfinished(StudentDbEngine dbEngine)
     {
+        var partialWhere = new WhereConditions();
+        partialWhere.AddIsNull(TaskTable.ResultImg);
+        partialWhere.AddIsNull(TaskTable.ResultTxt);
         var where = new WhereConditions();
-        where.Add(TaskTable.IsCorrect, false, WhereOperator.Equal, WhereConnector.Or);
-        where.AddIsNull(TaskTable.IsCorrect, WhereConnector.Or);
+        where.Add(partialWhere, WhereConnector.Or);
+        where.AddIsNull(TaskTable.SubmissionDate, WhereConnector.Or);
+        where.AddIsNull(TaskTable.GradingDate, WhereConnector.Or);
         var orderBy = new OrderByCondition(TaskInfoTable.AssignedDate, true);
         var entities = dbEngine.Select(DbConverter.ToEntity<TaskView>, TaskView.JoinTable, where, orderBy);
 
@@ -70,7 +74,7 @@ public static class TaskService
         {
             if (!result.ContainsKey(item.TaskId))
             {
-                result.Add(item.TaskId, new List<TaskView>());
+                result.Add(item.TaskId, []);
             }
 
             result[item.TaskId].Add(item);
@@ -109,17 +113,13 @@ public static class TaskService
 
             if (taskItem == null)
             {
-                throw new Exception("No any task item.");
+                throw new FileNotFoundException("No any task item.");
             }
             if (taskItem.GradingDate.HasValue
-                && taskItem.GradingDate > DateTime.MinValue
-                && taskItem.IsCorrect)
+                && taskItem.GradingDate > DateTime.MinValue)
             {
-                // 批改正确的不再需要提交
-                throw new Exception("Task item closed.");
+                throw new InvalidOperationException("Task item closed.");
             }
-
-            // TODO：如果是已经批改了，并且不正确的，需要增加记录而不只是update
 
             var input = new InputValues();
             input.Add(TaskTable.ResultImg, image);
@@ -134,12 +134,12 @@ public static class TaskService
     public static bool Grading(StudentDbEngine dbEngine, 
         string taskId, int itemId, bool isCorrect, string comments)
     {
-        return dbEngine.Executor.Execute(con =>
+        return dbEngine.Executor.Transaction(tran =>
         {
             var where = new WhereConditions();
             where.Add(TaskTable.ItemId, itemId);
             where.Add(TaskTable.TaskId, taskId);
-            var taskItem = dbEngine.First<TaskEntity>(where, null, con);
+            var taskItem = dbEngine.First<TaskEntity>(where, null, null, tran);
 
             if (taskItem == null)
             {
@@ -155,9 +155,21 @@ public static class TaskService
             input.Add(TaskTable.IsCorrect, isCorrect);
             input.Add(TaskTable.Feedback, comments);
             input.Add(TaskTable.GradingDate, DateTime.UtcNow);
+            var updated = dbEngine.Update(TaskTable.TableName, input, where, null, tran);
 
-            var ret = dbEngine.Update(TaskTable.TableName, input, where, con);
-            return ret == 1;
+            var added = isCorrect ? 1 : 0;
+            if(isCorrect == false)
+            {
+                // 如果做错了，就自动重新再做
+                var taskEntity = new TaskEntity
+                {
+                    TaskId = taskItem.TaskId,
+                    LibraryId = taskItem.LibraryId
+                };
+                added = dbEngine.Insert(taskEntity, null, tran);
+            }
+
+            return updated == 1 && added == 1;
         });
     }
 

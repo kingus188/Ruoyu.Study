@@ -29,7 +29,6 @@
         private void InitializeComponent()
         {
             pal_buttom = new Panel();
-            btn_Delete = new Button();
             btn_Commit = new Button();
             dataGridView = new DataGridView();
             pal_buttom.SuspendLayout();
@@ -38,25 +37,12 @@
             // 
             // pal_buttom
             // 
-            pal_buttom.Controls.Add(btn_Delete);
             pal_buttom.Controls.Add(btn_Commit);
             pal_buttom.Dock = DockStyle.Bottom;
             pal_buttom.Location = new Point(0, 404);
             pal_buttom.Name = "pal_buttom";
             pal_buttom.Size = new Size(705, 46);
             pal_buttom.TabIndex = 0;
-            // 
-            // btn_Delete
-            // 
-            btn_Delete.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            btn_Delete.Location = new Point(11, 10);
-            btn_Delete.Margin = new Padding(2);
-            btn_Delete.Name = "btn_Delete";
-            btn_Delete.Size = new Size(75, 25);
-            btn_Delete.TabIndex = 3;
-            btn_Delete.Text = "删除所选";
-            btn_Delete.UseVisualStyleBackColor = true;
-            btn_Delete.Click += btn_Delete_Click;
             // 
             // btn_Commit
             // 
@@ -102,7 +88,6 @@
 
         private Panel pal_buttom;
         private DataGridView dataGridView;
-        private Button btn_Delete;
         private Button btn_Commit;
     }
 }

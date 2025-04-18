@@ -21,9 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Update="Forms\ImageForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
+    <Compile Update="Forms\ImageForm.cs" />
   </ItemGroup>
 
 </Project>

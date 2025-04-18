@@ -11,8 +11,6 @@ public partial class UclTask : UserControl, IBusinessControl
 {
     private LoginStatus _loginStatus;
     private StuInfoDto _stuInfo;
-    // ReSharper disable once NotAccessedField.Local
-    private int _subject;
 
     public UclTask()
     {
@@ -20,20 +18,25 @@ public partial class UclTask : UserControl, IBusinessControl
         this.splitContainer.SplitterDistance = this.splitContainer.Height / 2;
     }
 
+    public TaskInfoDto CurrentTask { get; private set; }
+
     public void Init(LoginStatus loginStatus, StuInfoDto stuInfo, int subject)
     {
         _loginStatus = loginStatus;
         _stuInfo = stuInfo;
-        _subject = subject;
+        ClearAll();
+    }
 
+    private void ClearAll()
+    {
+        CurrentTask = null;
         this.dgv_TaskInfo.DataSource = null;
         this.dgv_TaskItem.DataSource = null;
     }
 
     private void btn_Refresh_Click(object sender, EventArgs e)
     {
-        this.dgv_TaskInfo.DataSource = null;
-        this.dgv_TaskItem.DataSource = null;
+        ClearAll();
         this.dgv_TaskInfo.DataSource = WebApiClient.Instance.TaskUnfinished(_stuInfo.Id);
     }
 
@@ -48,7 +51,8 @@ public partial class UclTask : UserControl, IBusinessControl
             return;
         }
 
-        RefreshDetail(selected.TaskId);
+        CurrentTask = selected;
+        RefreshTaskDetail();
     }
 
     private void dgv_TaskItem_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
@@ -106,10 +110,11 @@ public partial class UclTask : UserControl, IBusinessControl
 
         using var form = new ImageForm();
         form.ButtonSelectVisible = false;
+        form.ButtonSourceText = @"原题";
         form.ButtonWrongText = @"错误";
         form.ButtonOkText = @"正确";
         form.Text = $@"{_stuInfo.Name} {taskItem.TaskId}-{taskItem.ItemId}";
-        form.ShowImage(taskItem.ResultImg);
+        form.ShowImageByBase64String(taskItem.ResultImg);
 
         var dialogResult = form.ShowDialog();
         if (dialogResult != DialogResult.OK && dialogResult != DialogResult.Yes) return;
@@ -129,12 +134,12 @@ public partial class UclTask : UserControl, IBusinessControl
             data.Comments = form.Comments;
         }
         WebApiClient.Instance.TaskGrading(_stuInfo.Id, data);
-        RefreshDetail(taskItem.TaskId);
+        RefreshTaskDetail();
     }
 
     private void ParentsTaskItem(TaskItemDto taskItem)
     {
-        if (taskItem.IsCorrect && taskItem.GradingDate != DateTime.MinValue)
+        if (taskItem.IsCorrect || taskItem.GradingDate != DateTime.MinValue)
         {
             MessageBox.Show(@"已完成");
             return;
@@ -143,11 +148,11 @@ public partial class UclTask : UserControl, IBusinessControl
         using var form = new ImageForm();
         form.ButtonWrongVisible = false;
         form.ButtonSelectText = @"选择";
+        form.ButtonSourceText = @"原题";
         form.Text = $@"{_stuInfo.Name} {taskItem.TaskId}-{taskItem.ItemId}";
-        form.ShowImage(taskItem.ResultImg);
         if (form.ShowDialog() != DialogResult.OK) return;
 
-        if (form.ImageData == null || form.ImageData.Length < 1)
+        if (form.ImageBytes == null || form.ImageBytes.Count < 1)
         {
             MessageBox.Show(@"请选择答题结果图片上传");
             return;
@@ -158,18 +163,18 @@ public partial class UclTask : UserControl, IBusinessControl
             {
                 TaskId = taskItem.TaskId,
                 ItemId = taskItem.ItemId,
-                ResultImg = Convert.ToBase64String(form.ImageData)
+                ResultImg = Convert.ToBase64String(form.ImageBytes.ToArray())
             });
         if (!string.IsNullOrEmpty(errorMsg) && errorMsg != "true")
         {
             MessageBox.Show(errorMsg);
         }
-        RefreshDetail(taskItem.TaskId);
+        RefreshTaskDetail();
     }
 
-    private void RefreshDetail(string taskId)
+    private void RefreshTaskDetail()
     {
-        var item = WebApiClient.Instance.TaskDetails(_stuInfo.Id, taskId);
+        var item = WebApiClient.Instance.TaskDetails(_stuInfo.Id, CurrentTask.TaskId);
         this.dgv_TaskItem.DataSource = null;
         this.dgv_TaskItem.DataSource = item;
     }
