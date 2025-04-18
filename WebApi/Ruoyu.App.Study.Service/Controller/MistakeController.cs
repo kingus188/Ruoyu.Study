@@ -114,7 +114,7 @@ public partial class MistakeController : RuoyuStudyStudentController
             var mistake = dbEngine?.Select<MistakeEntity>(where, null)?.FirstOrDefault();
 
             var mistakeDto = mistake?.ToDto(compress 
-                ? (source) => ThumbnailImage.Compress(source, 2*1024*1024, 720) 
+                ? (source) => ThumbnailImage.Compress(source, 1*1024*1024, 1080) 
                 : (source) => source);
             return mistakeDto == null ? NotFound() : Ok(mistakeDto);
         });

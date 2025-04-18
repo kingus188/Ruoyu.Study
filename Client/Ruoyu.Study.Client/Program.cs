@@ -17,15 +17,16 @@ namespace Ruoyu.Study.Client
             var loginForm = new LoginForm();
             loginForm.Text = @"µÇÂ¼";
 #if DEBUG
-            loginForm.SetServerAddress("https://test.jz.quantumzhou.com/api");
-            loginForm.SetServerAddress("http://localhost:8001");
-            loginForm.Init("Test", "qwe123");
+            loginForm.ServerAddress = "https://test.jz.quantumzhou.com/api";
+            loginForm.ServerAddress = "http://localhost:8001";
+            loginForm.SetDefaultValue("TestTeacher", "qwe123");
 #else
-            loginForm.SetServerAddress("https://jz.quantumzhou.com/api", false);
+            loginForm.ServerAddress = "https://jz.quantumzhou.com/api";
+            loginForm.SetDefaultValue("ÓÃ»§Ãû", "ÃÜÂë", false);
+            loginForm.DisableServerAddress();
 #endif
-            loginForm.SwitchLoginMethod = false;
-            loginForm.ApiVersion = "1.0.0";
-
+            loginForm.DisableLoginMethod();
+            loginForm.CheckApiVersion = "1.0.0";
             if (loginForm.ShowDialog() != DialogResult.OK) 
             { 
                 return; 

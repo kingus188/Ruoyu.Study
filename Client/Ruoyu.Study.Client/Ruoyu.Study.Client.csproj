@@ -5,9 +5,10 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
-	  <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
-	  <ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
-	  <ApplicationIcon>bag.ico</ApplicationIcon>
+	<LangVersion>latest</LangVersion>
+	<ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+	<ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
+	<ApplicationIcon>bag.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
