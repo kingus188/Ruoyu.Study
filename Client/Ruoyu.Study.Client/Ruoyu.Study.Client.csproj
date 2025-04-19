@@ -2,13 +2,12 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+	<ApplicationIcon>bag.ico</ApplicationIcon>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
-    <ImplicitUsings>enable</ImplicitUsings>
 	<LangVersion>latest</LangVersion>
 	<ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
 	<ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
-	<ApplicationIcon>bag.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,10 +18,6 @@
     <ProjectReference Include="..\..\..\QuantumZhou\Auth.Client\Qz.Infra.Auth.WinForms.Base\Qz.Infra.Auth.WinForms.Base.csproj" />
     <ProjectReference Include="..\..\..\Ruoyu.Core\Client.Common\Ruoyu.Client.Base\Ruoyu.Client.Base.csproj" />
     <ProjectReference Include="..\..\WebApi\Ruoyu.App.Study.Dto\Ruoyu.App.Study.Dto.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Forms\TeacherCheckForm.cs" />
   </ItemGroup>
 
 </Project>

@@ -1,5 +1,7 @@
 ﻿using Ruoyu.App.Service.Dto;
 using Ruoyu.App.Study.Dto;
+using System;
+using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Forms;
 

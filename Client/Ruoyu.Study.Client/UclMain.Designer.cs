@@ -1,4 +1,7 @@
-﻿namespace Ruoyu.Study.Client
+﻿using System.Drawing;
+using System.Windows.Forms;
+
+namespace Ruoyu.Study.Client
 {
     partial class UclMain
     {

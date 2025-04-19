@@ -1,5 +1,7 @@
 ﻿using Ruoyu.App.Service.Dto;
 using Ruoyu.App.Study.Dto;
+using System;
+using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Forms;
 
@@ -27,7 +29,7 @@ public partial class MistakeImageForm : ImageFormBase
 
     private void btn_Ok_Click(object sender, EventArgs e)
     {
-        this.DialogResult = DialogResult.OK;
+        DialogResult = DialogResult.OK;
         this.Close();
     }
 }

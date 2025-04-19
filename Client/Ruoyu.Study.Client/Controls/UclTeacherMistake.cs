@@ -4,6 +4,10 @@ using Ruoyu.App.Service.Dto;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.Study.Client.Api;
 using Ruoyu.Study.Client.Forms;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Controls;
 

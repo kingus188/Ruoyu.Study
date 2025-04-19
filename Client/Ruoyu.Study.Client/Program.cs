@@ -1,4 +1,7 @@
 using Qz.Infra.Auth.WinForms.Base;
+using System;
+using System.Collections.Generic;
+using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client
 {
@@ -18,7 +21,7 @@ namespace Ruoyu.Study.Client
             loginForm.Text = @"µÇÂ¼";
 #if DEBUG
             loginForm.ServerAddress = "https://test.jz.quantumzhou.com/api";
-            loginForm.ServerAddress = "http://localhost:8001";
+            //loginForm.ServerAddress = "http://localhost:8001";
             loginForm.SetDefaultValue("TestTeacher", "qwe123");
 #else
             loginForm.ServerAddress = "https://jz.quantumzhou.com/api";
