@@ -14,7 +14,6 @@ internal static class MistakeConvertor
         {
             Subject = dto.SubjectId,
             Grade = dto.Grade,
-            Date = dto.Date,
             Source = ImageTool.FromBase64(dto.ImageData)
         };
 

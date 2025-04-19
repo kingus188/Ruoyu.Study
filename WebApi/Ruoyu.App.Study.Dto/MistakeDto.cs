@@ -9,8 +9,6 @@ public class AddMistakeDto
     public int Grade { get; set; }
 
     public string ImageData { get; set; }
-
-    public DateTime Date { get; set; }
 }
 
 public class MistakeDto : AddMistakeDto
@@ -18,6 +16,8 @@ public class MistakeDto : AddMistakeDto
     public string Id { get; set; }
 
     public bool Archived { get; set; }
+
+    public DateTime Date { get; set; }
 }
 
 public class QueryMistakeDto
