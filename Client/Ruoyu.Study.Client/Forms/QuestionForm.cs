@@ -1,5 +1,6 @@
 ﻿using Qz.Infra.Auth.WebApi.Client;
 using Ruoyu.Study.Client.Api;
+using Ruoyu.Study.Client.Base;
 using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Forms;

@@ -3,12 +3,12 @@ using Qz.Infra.Auth.WebApi.Client.Dto;
 using Ruoyu.App.Service.Dto;
 using Ruoyu.Client.Base.Api;
 using Ruoyu.Study.Client.Api;
-using Ruoyu.Study.Client.Controls;
+using Ruoyu.Study.Client.Base;
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 
-namespace Ruoyu.Study.Client;
+namespace Ruoyu.Study.Client.Controls;
 
 public partial class UclMain : UserControl
 {

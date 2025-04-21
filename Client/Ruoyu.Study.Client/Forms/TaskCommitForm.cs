@@ -1,5 +1,6 @@
 ﻿using Ruoyu.App.Service.Dto;
 using Ruoyu.App.Study.Dto;
+using Ruoyu.Study.Client.Base;
 using System;
 using System.Linq;
 using System.Windows.Forms;

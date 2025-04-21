@@ -3,6 +3,7 @@ using Qz.Infra.Auth.WebApi.Client.Dto;
 using Ruoyu.App.Service.Dto;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.Study.Client.Api;
+using Ruoyu.Study.Client.Base;
 using Ruoyu.Study.Client.Forms;
 using System;
 using System.Windows.Forms;
@@ -85,26 +86,6 @@ public partial class UclTask : UserControl, IBusinessControl
                 MessageBox.Show(@"无权限");
                 break;
         }
-    }
-
-    private void btn_ShowComments_Click(object sender, EventArgs e)
-    {
-        if (this.dgv_TaskItem.SelectedRows.Count <= 0)
-        {
-            return;
-        }
-        if (this.dgv_TaskItem.SelectedRows[0].DataBoundItem is not TaskItemDto selected)
-        {
-            return;
-        }
-        if (string.IsNullOrEmpty(selected.Feedback))
-        {
-            return;
-        }
-        var form = new CommentsForm();
-        form.HideAllButton();
-        form.Value = selected.Feedback;
-        form.ShowDialog(this);
     }
 
     private void TeacherTaskItem(TaskItemDto taskItem)

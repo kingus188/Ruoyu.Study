@@ -33,8 +33,8 @@ namespace Ruoyu.Study.Client.Controls
         {
             dataGridView = new DataGridView();
             pal_Top = new Panel();
+            btn_Function = new Button();
             btn_More = new Button();
-            btn_Selected = new Button();
             ((System.ComponentModel.ISupportInitialize)dataGridView).BeginInit();
             pal_Top.SuspendLayout();
             SuspendLayout();
@@ -54,13 +54,23 @@ namespace Ruoyu.Study.Client.Controls
             // 
             // pal_Top
             // 
-            pal_Top.Controls.Add(btn_Selected);
+            pal_Top.Controls.Add(btn_Function);
             pal_Top.Controls.Add(btn_More);
             pal_Top.Dock = DockStyle.Top;
             pal_Top.Location = new Point(0, 0);
             pal_Top.Name = "pal_Top";
             pal_Top.Size = new Size(693, 46);
             pal_Top.TabIndex = 1;
+            // 
+            // btn_Function
+            // 
+            btn_Function.Location = new Point(93, 12);
+            btn_Function.Name = "btn_Function";
+            btn_Function.Size = new Size(75, 23);
+            btn_Function.TabIndex = 1;
+            btn_Function.Text = "Function";
+            btn_Function.UseVisualStyleBackColor = true;
+            btn_Function.Click += btn_Function_Click;
             // 
             // btn_More
             // 
@@ -71,16 +81,6 @@ namespace Ruoyu.Study.Client.Controls
             btn_More.Text = "更多错题";
             btn_More.UseVisualStyleBackColor = true;
             btn_More.Click += btn_More_Click;
-            // 
-            // btn_Selected
-            // 
-            btn_Selected.Location = new Point(93, 12);
-            btn_Selected.Name = "btn_Selected";
-            btn_Selected.Size = new Size(75, 23);
-            btn_Selected.TabIndex = 1;
-            btn_Selected.Text = "已选";
-            btn_Selected.UseVisualStyleBackColor = true;
-            btn_Selected.Click += btn_Selected_Click;
             // 
             // UclMistake
             // 
@@ -100,6 +100,6 @@ namespace Ruoyu.Study.Client.Controls
         private DataGridView dataGridView;
         private Panel pal_Top;
         private Button btn_More;
-        private Button btn_Selected;
+        private Button btn_Function;
     }
 }

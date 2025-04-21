@@ -1,4 +1,5 @@
 using Qz.Infra.Auth.WinForms.Base;
+using Ruoyu.Study.Client.Controls;
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;

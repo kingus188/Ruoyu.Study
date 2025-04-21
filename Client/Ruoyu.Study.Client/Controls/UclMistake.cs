@@ -3,6 +3,7 @@ using Qz.Infra.Auth.WebApi.Client.Dto;
 using Ruoyu.App.Service.Dto;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.Study.Client.Api;
+using Ruoyu.Study.Client.Base;
 using Ruoyu.Study.Client.Forms;
 using System;
 using System.Collections.Generic;
@@ -36,27 +37,25 @@ public partial class UclMistake : UserControl, IBusinessControl
         _subject = subject;
         _queryCondition.SubjectId = _subject;
 
-        if (_loginStatus.Role is (Roles.Teacher or Roles.Assistant or Roles.Consultant))
+        if (_loginStatus.IsTeacher())
         {
             SetQueryArchived(true);
         }
         else
         {
-            btn_Selected.Visible = false;
+            btn_Function.Visible = false;
         }
 
         btn_More.Enabled = false;
-        btn_Selected.Enabled = false;
+        btn_Function.Enabled = false;
         try
         {
-            _mistakes.Clear();
-            dataGridView.DataSource = null;
-            TyrShowMoreMistake();
+            ReloadData();
         }
         finally
         {
             btn_More.Enabled = true;
-            btn_Selected.Enabled = true;
+            btn_Function.Enabled = true;
         }
     }
 
@@ -64,6 +63,13 @@ public partial class UclMistake : UserControl, IBusinessControl
     {
         _queryCondition.Archived = value;
         dataGridView.DataSource = null;
+    }
+
+    private void ReloadData()
+    {
+        _mistakes.Clear();
+        dataGridView.DataSource = null;
+        TyrShowMoreMistake();
     }
 
     private bool TyrShowMoreMistake()
@@ -99,14 +105,30 @@ public partial class UclMistake : UserControl, IBusinessControl
 
         var mistake = WebApiClient.Instance.MistakeDetail(selected.Id, _stuInfo.Id, true);
 
-        AddToTask(mistake);
+        if (_loginStatus.IsTeacher())
+        {
+            TeacherCheckMistake(mistake);
+        }
+        else
+        {
+            ParentUpdateMistake(mistake);
+        }
     }
 
-    private void btn_Selected_Click(object sender, EventArgs e)
+    private void btn_Function_Click(object sender, EventArgs e)
+    {
+        if (_loginStatus.IsTeacher())
+        {
+            TeacherCreateTask();
+        }
+    }
+
+    #region Teacher
+
+    private void TeacherCreateTask()
     {
         if (_selectedMistake.Count <= 0) return;
-
-        if (_loginStatus.Role is not (Roles.Teacher or Roles.Assistant or Roles.Consultant)) return;
+        if (!_loginStatus.IsTeacher()) return;
 
         using var form = new TaskItemListForm();
         form.Init(this._selectedMistake, _stuInfo);
@@ -114,8 +136,11 @@ public partial class UclMistake : UserControl, IBusinessControl
         UpdateSelectedButtonText();
     }
 
-    private void AddToTask(MistakeDto mistake)
+    private void TeacherCheckMistake(MistakeDto mistake)
     {
+        if(mistake == null) return;
+        if (!_loginStatus.IsTeacher()) return;
+
         using var form = new MistakeImageForm();
         form.ButtonOkText = "重做";
         form.ShowMistake(_stuInfo, mistake);
@@ -128,6 +153,24 @@ public partial class UclMistake : UserControl, IBusinessControl
     private void UpdateSelectedButtonText()
     {
         var count = _selectedMistake.Count > 0 ? $"({_selectedMistake.Count})" : string.Empty;
-        btn_Selected.Text = $@"已选{count}";
+        btn_Function.Text = $@"已选{count}";
     }
+
+    #endregion
+
+    #region Parent
+
+    private void ParentUpdateMistake(MistakeDto mistake)
+    {
+        if (mistake == null) return;
+        if (_loginStatus.IsTeacher()) return;
+
+        using var form = new MistakeUpdateForm();
+        form.ShowMistake(_stuInfo, mistake);
+        if (form.ShowDialog(this) != DialogResult.OK) return;
+
+        ReloadData();
+    }
+
+    #endregion
 }

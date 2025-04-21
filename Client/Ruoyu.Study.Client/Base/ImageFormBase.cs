@@ -4,7 +4,7 @@ using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 
-namespace Ruoyu.Study.Client.Forms;
+namespace Ruoyu.Study.Client.Base;
 
 public class ImageFormBase : Form
 {
@@ -16,7 +16,7 @@ public class ImageFormBase : Form
     {
         if(_contentPanel != null) return _contentPanel;
 
-        foreach (var item in this.Controls)
+        foreach (var item in Controls)
         {
             if (item is not Panel panel) continue;
             foreach(var subItem in panel.Controls)
@@ -47,7 +47,7 @@ public class ImageFormBase : Form
     protected virtual void SetFormMinMaxSize()
     {
         MaximumSize = new Size(1280, 960);
-        MinimumSize = new Size(280, 100);
+        MinimumSize = new Size(280, 150);
     }
 
     public IReadOnlyList<byte> ImageBytes => _imageBytes;
@@ -95,28 +95,28 @@ public class ImageFormBase : Form
 
     private void SetFormSize(Panel pal, PictureBox picBox)
     {
-        this.StartPosition = FormStartPosition.CenterParent;
+        StartPosition = FormStartPosition.CenterParent;
 
         if (pal.Height > picBox.Height)
         {
-            var height = this.Height - (pal.Height - picBox.Height);
-            this.Height = height < this.MinimumSize.Height ? this.MinimumSize.Height : height;
+            var height = Height - (pal.Height - picBox.Height);
+            Height = height < MinimumSize.Height ? MinimumSize.Height : height;
         }
         else
         {
-            var height = this.Height + (picBox.Height - pal.Height);
-            this.Height = height > this.MaximumSize.Height ? this.MaximumSize.Height : height;
+            var height = Height + (picBox.Height - pal.Height);
+            Height = height > MaximumSize.Height ? MaximumSize.Height : height;
         }
 
         if (pal.Width > picBox.Width)
         {
-            var width = this.Width - (pal.Width - picBox.Width);
-            this.Width = width < this.MinimumSize.Width ? this.MinimumSize.Width : width;
+            var width = Width - (pal.Width - picBox.Width);
+            Width = width < MinimumSize.Width ? MinimumSize.Width : width;
         }
         else
         {
-            var width = this.Width + (picBox.Width - pal.Width);
-            this.Width = width > this.MaximumSize.Width ? this.MaximumSize.Width : width;
+            var width = Width + (picBox.Width - pal.Width);
+            Width = width > MaximumSize.Width ? MaximumSize.Width : width;
         }
     }
 }
