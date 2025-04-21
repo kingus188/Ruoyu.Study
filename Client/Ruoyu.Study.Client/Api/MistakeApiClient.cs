@@ -18,6 +18,13 @@ internal static class MistakeApiClient
         return ret.Item2;
     }
 
+    public static List<MistakeProcessLogDto> ImageLogs(string mistakeId, string stu)
+    {
+        var ret = WebApiClient.Instance.PostWithToken<object, List<MistakeProcessLogDto>>($"Mistake/Img/Logs?stu={stu}",
+            new { Value = mistakeId });
+        return ret.Item2;
+    }
+
     public static string Redo(List<string> mistakes, string stu)
     {
         var ret = WebApiClient.Instance.PostWithToken<List<string>, string>($"Mistake/Redo/manual?stu={stu}", mistakes);

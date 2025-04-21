@@ -31,6 +31,7 @@
             picBox = new System.Windows.Forms.PictureBox();
             pal_Content = new System.Windows.Forms.Panel();
             pal_Bottom = new System.Windows.Forms.Panel();
+            cbx_ImgLogs = new System.Windows.Forms.ComboBox();
             btn_Ok = new System.Windows.Forms.Button();
             ((System.ComponentModel.ISupportInitialize)picBox).BeginInit();
             pal_Content.SuspendLayout();
@@ -55,12 +56,23 @@
             // 
             // pal_Bottom
             // 
+            pal_Bottom.Controls.Add(cbx_ImgLogs);
             pal_Bottom.Controls.Add(btn_Ok);
             pal_Bottom.Dock = System.Windows.Forms.DockStyle.Bottom;
             pal_Bottom.Location = new System.Drawing.Point(0, 404);
             pal_Bottom.Name = "pal_Bottom";
             pal_Bottom.Size = new System.Drawing.Size(800, 46);
             pal_Bottom.TabIndex = 2;
+            // 
+            // cbx_ImgLogs
+            // 
+            cbx_ImgLogs.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            cbx_ImgLogs.FormattingEnabled = true;
+            cbx_ImgLogs.Location = new System.Drawing.Point(12, 12);
+            cbx_ImgLogs.Name = "cbx_ImgLogs";
+            cbx_ImgLogs.Size = new System.Drawing.Size(196, 25);
+            cbx_ImgLogs.TabIndex = 3;
+            cbx_ImgLogs.SelectedIndexChanged += cbx_ImgLogs_SelectedIndexChanged;
             // 
             // btn_Ok
             // 
@@ -94,5 +106,6 @@
         private System.Windows.Forms.Panel pal_Content;
         private System.Windows.Forms.Panel pal_Bottom;
         private System.Windows.Forms.Button btn_Ok;
+        private System.Windows.Forms.ComboBox cbx_ImgLogs;
     }
 }
