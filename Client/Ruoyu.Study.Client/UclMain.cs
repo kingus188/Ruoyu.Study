@@ -29,10 +29,11 @@ public partial class UclMain : UserControl
         switch(_loginStatus.Role)
         {
             case Roles.Teacher:
-                AddTablePage("查阅错题", new UclTeacherMistake());
+                AddTablePage("查阅错题", new UclMistake());
                 AddTablePage("批改作业", new UclTask());
                 break;
             case Roles.Parents:
+                AddTablePage("错题管理", new UclMistake());
                 AddTablePage("提交作业", new UclTask());
                 break;
         }

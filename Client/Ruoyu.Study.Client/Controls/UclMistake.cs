@@ -11,51 +11,69 @@ using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Controls;
 
-public partial class UclTeacherMistake : UserControl, IBusinessControl
+public partial class UclMistake : UserControl, IBusinessControl
 {
+    private LoginStatus _loginStatus;
     private StuInfoDto _stuInfo;
     private int _subject;
     private readonly Dictionary<string, MistakeDto> _mistakes = [];
+    private readonly QueryMistakeDto _queryCondition = new QueryMistakeDto
+    {
+        TackCount = 5,
+    };
 
     private readonly Dictionary<string, MistakeDto> _selectedMistake = [];
 
-    public UclTeacherMistake()
+    public UclMistake()
     {
         InitializeComponent();
     }
 
     public void Init(LoginStatus loginStatus, StuInfoDto stuInfo, int subject)
     {
+        _loginStatus = loginStatus;
         _stuInfo = stuInfo;
         _subject = subject;
+        _queryCondition.SubjectId = _subject;
 
-        this.btn_More.Enabled = false;
-        this.btn_Selected.Enabled = false;
+        if (_loginStatus.Role is (Roles.Teacher or Roles.Assistant or Roles.Consultant))
+        {
+            SetQueryArchived(true);
+        }
+        else
+        {
+            btn_Selected.Visible = false;
+        }
+
+        btn_More.Enabled = false;
+        btn_Selected.Enabled = false;
         try
         {
             _mistakes.Clear();
-            this.dataGridView.DataSource = null;
+            dataGridView.DataSource = null;
             TyrShowMoreMistake();
         }
         finally
         {
-            this.btn_More.Enabled = true;
-            this.btn_Selected.Enabled = true;
+            btn_More.Enabled = true;
+            btn_Selected.Enabled = true;
         }
+    }
+
+    private void SetQueryArchived(bool value)
+    {
+        _queryCondition.Archived = value;
+        dataGridView.DataSource = null;
     }
 
     private bool TyrShowMoreMistake()
     {
-        var data = WebApiClient.Instance.MistakeQuery(_stuInfo.Id, new QueryMistakeDto
-        {
-            Archived = true,
-            TackCount = 5,
-            SubjectId = _subject,
-            Before = _mistakes.Values.LastOrDefault()?.Date ?? DateTime.Now
-        });
+        _queryCondition.Before = _mistakes.Values.LastOrDefault()?.Date ?? DateTime.Now;
+        var data = WebApiClient.Instance.MistakeQuery(_stuInfo.Id, _queryCondition);
 
         if (data is not { Count: > 0 }) return false;
-        if (!data.Any(item => _mistakes.TryAdd(item.Id, item))) return false;
+        var added = data.Count(item => _mistakes.TryAdd(item.Id, item));
+        if(added <= 0) return false;
 
         this.dataGridView.DataSource = null;
         this.dataGridView.DataSource = _mistakes.Values.ToList();
@@ -73,34 +91,37 @@ public partial class UclTeacherMistake : UserControl, IBusinessControl
 
     private void dataGridView_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
     {
-        if (this.dataGridView.SelectedRows.Count <= 0)
-        {
-            return;
-        }
-
-        if (this.dataGridView.SelectedRows[0].DataBoundItem is not MistakeDto selected)
+        if (this.dataGridView.SelectedRows.Count <= 0
+            || this.dataGridView.SelectedRows[0].DataBoundItem is not MistakeDto selected)
         {
             return;
         }
 
         var mistake = WebApiClient.Instance.MistakeDetail(selected.Id, _stuInfo.Id, true);
 
-        using var form = new MistakeImageForm();
-        form.ButtonOkText = "重做";
-        form.ShowMistake(_stuInfo, mistake);
-        if (form.ShowDialog(this) != DialogResult.OK) return;
-
-        _selectedMistake.TryAdd(mistake.Id, mistake);
-        UpdateSelectedButtonText();
+        AddToTask(mistake);
     }
 
     private void btn_Selected_Click(object sender, EventArgs e)
     {
         if (_selectedMistake.Count <= 0) return;
 
+        if (_loginStatus.Role is not (Roles.Teacher or Roles.Assistant or Roles.Consultant)) return;
+
         using var form = new TaskItemListForm();
         form.Init(this._selectedMistake, _stuInfo);
         form.ShowDialog(this);
+        UpdateSelectedButtonText();
+    }
+
+    private void AddToTask(MistakeDto mistake)
+    {
+        using var form = new MistakeImageForm();
+        form.ButtonOkText = "重做";
+        form.ShowMistake(_stuInfo, mistake);
+        if (form.ShowDialog(this) != DialogResult.OK) return;
+
+        _selectedMistake.TryAdd(mistake.Id, mistake);
         UpdateSelectedButtonText();
     }
 

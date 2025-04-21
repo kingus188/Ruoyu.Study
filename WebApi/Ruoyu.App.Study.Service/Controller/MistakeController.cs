@@ -85,10 +85,8 @@ public partial class MistakeController : RuoyuStudyStudentController
             var where = new WhereConditions();
             where.Add(MistakeTable.Subject, request.SubjectId);
             where.Add(MistakeTable.Date, request.Before, WhereOperator.LessThan);
-            if(request.Archived)
-            {
-                where.AddIsNotNull(MistakeTable.LibId);
-            }
+            where.AddIsNull(MistakeTable.LibId, WhereConnector.And, !request.Archived);
+
             var orderBy = new OrderByCondition(MistakeTable.Date, true);
             var pageParam = new PageParam
             {

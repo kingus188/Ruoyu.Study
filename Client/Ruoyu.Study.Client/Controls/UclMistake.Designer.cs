@@ -3,7 +3,7 @@ using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Controls
 {
-    partial class UclTeacherMistake
+    partial class UclMistake
     {
         /// <summary> 
         /// Required designer variable.
@@ -33,8 +33,8 @@ namespace Ruoyu.Study.Client.Controls
         {
             dataGridView = new DataGridView();
             pal_Top = new Panel();
-            btn_Selected = new Button();
             btn_More = new Button();
+            btn_Selected = new Button();
             ((System.ComponentModel.ISupportInitialize)dataGridView).BeginInit();
             pal_Top.SuspendLayout();
             SuspendLayout();
@@ -62,16 +62,6 @@ namespace Ruoyu.Study.Client.Controls
             pal_Top.Size = new Size(693, 46);
             pal_Top.TabIndex = 1;
             // 
-            // btn_Selected
-            // 
-            btn_Selected.Location = new Point(93, 12);
-            btn_Selected.Name = "btn_Selected";
-            btn_Selected.Size = new Size(75, 23);
-            btn_Selected.TabIndex = 1;
-            btn_Selected.Text = "已选";
-            btn_Selected.UseVisualStyleBackColor = true;
-            btn_Selected.Click += btn_Selected_Click;
-            // 
             // btn_More
             // 
             btn_More.Location = new Point(12, 12);
@@ -82,13 +72,23 @@ namespace Ruoyu.Study.Client.Controls
             btn_More.UseVisualStyleBackColor = true;
             btn_More.Click += btn_More_Click;
             // 
-            // UclTeacherMistake
+            // btn_Selected
+            // 
+            btn_Selected.Location = new Point(93, 12);
+            btn_Selected.Name = "btn_Selected";
+            btn_Selected.Size = new Size(75, 23);
+            btn_Selected.TabIndex = 1;
+            btn_Selected.Text = "已选";
+            btn_Selected.UseVisualStyleBackColor = true;
+            btn_Selected.Click += btn_Selected_Click;
+            // 
+            // UclMistake
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
             Controls.Add(dataGridView);
             Controls.Add(pal_Top);
-            Name = "UclTeacherMistake";
+            Name = "UclMistake";
             Size = new Size(693, 422);
             ((System.ComponentModel.ISupportInitialize)dataGridView).EndInit();
             pal_Top.ResumeLayout(false);
