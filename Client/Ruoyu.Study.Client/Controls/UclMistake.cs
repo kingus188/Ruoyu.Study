@@ -1,5 +1,4 @@
-﻿using Qz.Infra.Auth.WebApi.Client;
-using Qz.Infra.Auth.WebApi.Client.Dto;
+﻿using Qz.Infra.Auth.WebApi.Client.Dto;
 using Ruoyu.App.Service.Dto;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.Study.Client.Api;
@@ -75,7 +74,7 @@ public partial class UclMistake : UserControl, IBusinessControl
     private bool TyrShowMoreMistake()
     {
         _queryCondition.Before = _mistakes.Values.LastOrDefault()?.Date ?? DateTime.Now;
-        var data = WebApiClient.Instance.MistakeQuery(_stuInfo.Id, _queryCondition);
+        var data = MistakeApiClient.Query(_stuInfo.Id, _queryCondition);
 
         if (data is not { Count: > 0 }) return false;
         var added = data.Count(item => _mistakes.TryAdd(item.Id, item));
@@ -103,7 +102,7 @@ public partial class UclMistake : UserControl, IBusinessControl
             return;
         }
 
-        var mistake = WebApiClient.Instance.MistakeDetail(selected.Id, _stuInfo.Id, true);
+        var mistake = MistakeApiClient.Detail(selected.Id, _stuInfo.Id, true);
 
         if (_loginStatus.IsTeacher())
         {

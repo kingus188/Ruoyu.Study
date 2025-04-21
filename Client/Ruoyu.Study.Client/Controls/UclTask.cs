@@ -1,5 +1,4 @@
-﻿using Qz.Infra.Auth.WebApi.Client;
-using Qz.Infra.Auth.WebApi.Client.Dto;
+﻿using Qz.Infra.Auth.WebApi.Client.Dto;
 using Ruoyu.App.Service.Dto;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.Study.Client.Api;
@@ -42,7 +41,7 @@ public partial class UclTask : UserControl, IBusinessControl
     private void btn_Refresh_Click(object sender, EventArgs e)
     {
         ClearAll();
-        this.dgv_TaskInfo.DataSource = WebApiClient.Instance.TaskUnfinished(_stuInfo.Id);
+        this.dgv_TaskInfo.DataSource = TaskApiClient.Unfinished(_stuInfo.Id);
     }
 
     private void dgv_TaskInfo_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
@@ -103,7 +102,7 @@ public partial class UclTask : UserControl, IBusinessControl
         var dialogResult = form.ShowTaskItem(_subject, _stuInfo, taskItem);
         if (dialogResult != DialogResult.OK) return;
 
-        WebApiClient.Instance.TaskGrading(_stuInfo.Id, form.Data);
+        TaskApiClient.Grading(_stuInfo.Id, form.Data);
         RefreshTaskDetail();
     }
 
@@ -116,7 +115,7 @@ public partial class UclTask : UserControl, IBusinessControl
         var dialogResult = form.ShowTaskItem(_subject, _stuInfo, taskItem, this);
         if (dialogResult != DialogResult.OK) return;
 
-        var message = WebApiClient.Instance.TaskCommit(_stuInfo.Id, form.Data);
+        var message = TaskApiClient.Commit(_stuInfo.Id, form.Data);
         if (!string.IsNullOrEmpty(message) && message != "true")
         {
             MessageBox.Show(message);
@@ -126,7 +125,7 @@ public partial class UclTask : UserControl, IBusinessControl
 
     private void RefreshTaskDetail()
     {
-        var item = WebApiClient.Instance.TaskDetails(_stuInfo.Id, CurrentTask.TaskId);
+        var item = TaskApiClient.Details(_stuInfo.Id, CurrentTask.TaskId);
         this.dgv_TaskItem.DataSource = null;
         this.dgv_TaskItem.DataSource = item;
     }

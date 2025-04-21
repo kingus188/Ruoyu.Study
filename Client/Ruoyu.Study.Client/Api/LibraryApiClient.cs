@@ -5,10 +5,9 @@ namespace Ruoyu.Study.Client.Api;
 
 internal static class LibraryApiClient
 {
-    public static QuestionDto GetQuestion(this WebApiClient self,
-        int grade, int subject, string id)
+    public static QuestionDto Get(int grade, int subject, string id)
     {
-        var ret = self.GetWithToken<QuestionDto>($"Library?grade={grade}&subject={subject}&id={id}");
+        var ret = WebApiClient.Instance.GetWithToken<QuestionDto>($"Library?grade={grade}&subject={subject}&id={id}");
         return ret.Item2;
     }
 }

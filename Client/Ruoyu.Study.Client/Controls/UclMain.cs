@@ -1,5 +1,4 @@
-﻿using Qz.Infra.Auth.WebApi.Client;
-using Qz.Infra.Auth.WebApi.Client.Dto;
+﻿using Qz.Infra.Auth.WebApi.Client.Dto;
 using Ruoyu.App.Service.Dto;
 using Ruoyu.Client.Base.Api;
 using Ruoyu.Study.Client.Api;
@@ -38,7 +37,7 @@ public partial class UclMain : UserControl
                 break;
         }
 
-        var stu = WebApiClient.Instance.GetMyStudents();
+        var stu = StudentApiClient.Get();
         if (stu is { Count: > 0 })
         {
             foreach (var st in stu)

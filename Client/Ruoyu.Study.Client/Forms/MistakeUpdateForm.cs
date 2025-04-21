@@ -16,4 +16,9 @@ public partial class MistakeUpdateForm : ImageFormBase
         this.Text = $@"{student.Name} {mistake.Date}";
         this.ShowImageByBase64String(mistake.ImageData);
     }
+
+    private void btn_Ok_Click(object sender, System.EventArgs e)
+    {
+
+    }
 }

@@ -1,5 +1,4 @@
-﻿using Qz.Infra.Auth.WebApi.Client;
-using Ruoyu.App.Service.Dto;
+﻿using Ruoyu.App.Service.Dto;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.Study.Client.Api;
 using System;
@@ -39,7 +38,7 @@ public partial class TaskItemListForm : Form
             return;
         }
 
-        var mistake = WebApiClient.Instance.MistakeDetail(selected.Id, _stuInfo.Id, true);
+        var mistake = MistakeApiClient.Detail(selected.Id, _stuInfo.Id, true);
 
         using var form = new MistakeImageForm();
         form.ButtonOkText = @"删除";
@@ -56,7 +55,7 @@ public partial class TaskItemListForm : Form
         if (_selectedMistake.Count <= 0) return;
 
         var mistakeIdList = _selectedMistake.Values.Select(x => x.Id).ToList();
-        var taskId = WebApiClient.Instance.MistakeRedo(mistakeIdList, _stuInfo.Id);
+        var taskId = MistakeApiClient.Redo(mistakeIdList, _stuInfo.Id);
         if(!string.IsNullOrEmpty(taskId))
         {
             _selectedMistake.Clear();

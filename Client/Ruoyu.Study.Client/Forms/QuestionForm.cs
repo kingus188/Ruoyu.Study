@@ -1,5 +1,4 @@
-﻿using Qz.Infra.Auth.WebApi.Client;
-using Ruoyu.Study.Client.Api;
+﻿using Ruoyu.Study.Client.Api;
 using Ruoyu.Study.Client.Base;
 using System.Windows.Forms;
 
@@ -14,7 +13,7 @@ public partial class QuestionForm : ImageFormBase
 
     public DialogResult ShowQuestion(int grade, int subject, string id)
     {
-        var question = WebApiClient.Instance.GetQuestion(grade, subject, id);
+        var question = LibraryApiClient.Get(grade, subject, id);
         this.ShowImageByBase64String(question.Picture);
         return this.ShowDialog();
     }

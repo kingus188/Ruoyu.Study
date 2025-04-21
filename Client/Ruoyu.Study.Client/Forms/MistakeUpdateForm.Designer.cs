@@ -31,8 +31,10 @@
             picBox = new System.Windows.Forms.PictureBox();
             pal_Content = new System.Windows.Forms.Panel();
             pal_Bottom = new System.Windows.Forms.Panel();
+            btn_Ok = new System.Windows.Forms.Button();
             ((System.ComponentModel.ISupportInitialize)picBox).BeginInit();
             pal_Content.SuspendLayout();
+            pal_Bottom.SuspendLayout();
             SuspendLayout();
             // 
             // picBox
@@ -53,11 +55,23 @@
             // 
             // pal_Bottom
             // 
+            pal_Bottom.Controls.Add(btn_Ok);
             pal_Bottom.Dock = System.Windows.Forms.DockStyle.Bottom;
             pal_Bottom.Location = new System.Drawing.Point(0, 404);
             pal_Bottom.Name = "pal_Bottom";
             pal_Bottom.Size = new System.Drawing.Size(800, 46);
             pal_Bottom.TabIndex = 2;
+            // 
+            // btn_Ok
+            // 
+            btn_Ok.Anchor = System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right;
+            btn_Ok.Location = new System.Drawing.Point(713, 12);
+            btn_Ok.Name = "btn_Ok";
+            btn_Ok.Size = new System.Drawing.Size(75, 23);
+            btn_Ok.TabIndex = 2;
+            btn_Ok.Text = "OK";
+            btn_Ok.UseVisualStyleBackColor = true;
+            btn_Ok.Click += btn_Ok_Click;
             // 
             // MistakeUpdateForm
             // 
@@ -70,6 +84,7 @@
             Text = "MistakeUpdateForm";
             ((System.ComponentModel.ISupportInitialize)picBox).EndInit();
             pal_Content.ResumeLayout(false);
+            pal_Bottom.ResumeLayout(false);
             ResumeLayout(false);
         }
 
@@ -78,5 +93,6 @@
         private System.Windows.Forms.PictureBox picBox;
         private System.Windows.Forms.Panel pal_Content;
         private System.Windows.Forms.Panel pal_Bottom;
+        private System.Windows.Forms.Button btn_Ok;
     }
 }
