@@ -1,4 +1,7 @@
-﻿namespace Ruoyu.Study.Client.Forms;
+﻿using System;
+using System.Windows.Forms;
+
+namespace Ruoyu.Study.Client.Forms;
 
 public partial class CommentsForm : Form
 {

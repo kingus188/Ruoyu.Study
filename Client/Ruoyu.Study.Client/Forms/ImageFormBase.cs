@@ -1,4 +1,10 @@
-﻿namespace Ruoyu.Study.Client.Forms;
+﻿using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Windows.Forms;
+
+namespace Ruoyu.Study.Client.Forms;
 
 public class ImageFormBase : Form
 {

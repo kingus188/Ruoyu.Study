@@ -4,6 +4,9 @@ using Ruoyu.App.Service.Dto;
 using Ruoyu.Client.Base.Api;
 using Ruoyu.Study.Client.Api;
 using Ruoyu.Study.Client.Controls;
+using System;
+using System.Collections.Generic;
+using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client;
 
@@ -73,7 +76,7 @@ public partial class UclMain : UserControl
         tabControl.Controls.Add(page);
 
         page.Name = pageName;
-        page.Padding = new Padding(3);
+        page.Padding = new Padding();
         page.Text = pageName;
         page.UseVisualStyleBackColor = true;
 

@@ -1,4 +1,7 @@
 using Qz.Infra.Auth.WinForms.Base;
+using System;
+using System.Collections.Generic;
+using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client
 {
@@ -19,7 +22,6 @@ namespace Ruoyu.Study.Client
 #if DEBUG
             loginForm.ServerAddress = "https://test.jz.quantumzhou.com/api";
             //loginForm.ServerAddress = "http://localhost:8001";
-            //loginForm.SetDefaultValue("Parent", "qwe123");
             loginForm.SetDefaultValue("TestTeacher", "qwe123");
 #else
             loginForm.ServerAddress = "https://jz.quantumzhou.com/api";
@@ -30,7 +32,7 @@ namespace Ruoyu.Study.Client
             loginForm.CheckApiVersion = "1.0.0";
             if (loginForm.ShowDialog() != DialogResult.OK) 
             { 
-                return;
+                return; 
             }
 
             var mainForm = new MainForm();

@@ -1,4 +1,7 @@
-﻿namespace Ruoyu.Study.Client.Forms
+﻿using System.Drawing;
+using System.Windows.Forms;
+
+namespace Ruoyu.Study.Client.Forms
 {
     partial class MistakeImageForm
     {
