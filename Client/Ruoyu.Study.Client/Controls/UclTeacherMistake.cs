@@ -9,19 +9,15 @@ namespace Ruoyu.Study.Client.Controls;
 
 public partial class UclTeacherMistake : UserControl, IBusinessControl
 {
-    private const string SelectedButtonText = "已选";
-
     private StuInfoDto _stuInfo;
     private int _subject;
-
     private readonly Dictionary<string, MistakeDto> _mistakes = [];
-    private readonly Dictionary<string, MistakeDto> _selectedMistake = [];
 
+    private readonly Dictionary<string, MistakeDto> _selectedMistake = [];
 
     public UclTeacherMistake()
     {
         InitializeComponent();
-        this.btn_Selected.Text = SelectedButtonText;
     }
 
     public void Init(LoginStatus loginStatus, StuInfoDto stuInfo, int subject)
@@ -35,7 +31,7 @@ public partial class UclTeacherMistake : UserControl, IBusinessControl
         {
             _mistakes.Clear();
             this.dataGridView.DataSource = null;
-            GetMoreData();
+            TyrShowMoreMistake();
         }
         finally
         {
@@ -44,7 +40,7 @@ public partial class UclTeacherMistake : UserControl, IBusinessControl
         }
     }
 
-    private List<MistakeDto> GetMoreData()
+    private bool TyrShowMoreMistake()
     {
         var data = WebApiClient.Instance.MistakeQuery(_stuInfo.Id, new QueryMistakeDto
         {
@@ -54,33 +50,18 @@ public partial class UclTeacherMistake : UserControl, IBusinessControl
             Before = _mistakes.Values.LastOrDefault()?.Date ?? DateTime.Now
         });
 
-        if (data is not { Count: > 0 }) return data;
-
-        var newData = data.Where(item => _mistakes.TryAdd(item.Id, item)).ToList();
-
-        if (newData.Count <= 0) return newData;
+        if (data is not { Count: > 0 }) return false;
+        if (!data.Any(item => _mistakes.TryAdd(item.Id, item))) return false;
 
         this.dataGridView.DataSource = null;
         this.dataGridView.DataSource = _mistakes.Values.ToList();
-        return newData;
-    }
+        return true;
 
-    private void UpdateSelectedButtonText()
-    {
-        if (_selectedMistake.Count > 0)
-        {
-            this.btn_Selected.Text = $@"{SelectedButtonText}({_selectedMistake.Count})";
-        }
-        else
-        {
-            this.btn_Selected.Text = SelectedButtonText;
-        }
     }
 
     private void btn_More_Click(object sender, EventArgs e)
     {
-        var data = GetMoreData();
-        if (data == null || data.Count < 1)
+        if (!TyrShowMoreMistake())
         {
             MessageBox.Show(@"无更多数据");
         }
@@ -103,10 +84,9 @@ public partial class UclTeacherMistake : UserControl, IBusinessControl
         using var form = new MistakeImageForm();
         form.ButtonOkText = "重做";
         form.ShowMistake(_stuInfo, mistake);
-        if (form.ShowDialog(this) == DialogResult.OK)
-        {
-            _selectedMistake.TryAdd(mistake.Id, mistake);
-        }
+        if (form.ShowDialog(this) != DialogResult.OK) return;
+
+        _selectedMistake.TryAdd(mistake.Id, mistake);
         UpdateSelectedButtonText();
     }
 
@@ -118,5 +98,11 @@ public partial class UclTeacherMistake : UserControl, IBusinessControl
         form.Init(this._selectedMistake, _stuInfo);
         form.ShowDialog(this);
         UpdateSelectedButtonText();
+    }
+
+    private void UpdateSelectedButtonText()
+    {
+        var count = _selectedMistake.Count > 0 ? $"({_selectedMistake.Count})" : string.Empty;
+        btn_Selected.Text = $@"已选{count}";
     }
 }
