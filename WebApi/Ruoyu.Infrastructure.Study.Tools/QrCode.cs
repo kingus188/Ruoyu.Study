@@ -19,7 +19,7 @@ public static class QrCode
         return bitmap;
     }
 
-    public static byte[] Generate(string qrCodeData, int width = 120, int height = 120)
+    public static byte[] Generate(string qrCodeData, int width = 100, int height = 100)
     {
         if (string.IsNullOrEmpty(qrCodeData))
             throw new ArgumentException("QR code data cannot be null or empty.", nameof(qrCodeData));

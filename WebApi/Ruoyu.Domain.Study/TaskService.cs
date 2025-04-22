@@ -88,6 +88,7 @@ public static partial class TaskService
     {
         var where = new WhereConditions();
         where.Add(TaskPrintCacheTable.TaskId, taskId);
+        stuDb.Delete(TaskPrintCacheTable.TableName, where, null, stuDbTran);// TODO: remove
         if (!stuDb.Exist(TaskPrintCacheTable.TableName, where, null, stuDbTran))
         {
             CreateTaskPrintCache(stuDb, stuDbTran, getLibDb, taskId);
@@ -244,7 +245,7 @@ public static partial class TaskService
                     var taskRecordId = task.ItemId.ToString().PadLeft(5, '0');
                     var qrCode = QrCode.Generate(taskRecordId);
                     var code = ImageTool.StringToImage(taskRecordId);
-                    var combine = ImageTool.CombineImagesToA4Proportional(qrCode, code, question.Picture, 100);
+                    var combine = ImageTool.CombineImagesToA4Proportional(qrCode, code, question.Picture, 96);
                     result.Add(combine);
                 }
             }

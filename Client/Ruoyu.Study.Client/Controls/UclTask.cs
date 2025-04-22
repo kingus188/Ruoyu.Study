@@ -57,6 +57,11 @@ public partial class UclTask : UserControl, IBusinessControl
 
         CurrentTask = selected;
         RefreshTaskDetail();
+
+        // temp
+        var images = TaskApi.Print(_stuInfo.Id, selected.TaskId);
+        var print = new PrintHelper();
+        print.Print(images);
     }
 
     private void dgv_TaskItem_CellDoubleClick(object sender, DataGridViewCellEventArgs e)

@@ -23,7 +23,7 @@ namespace TestWinform
             using var dialog = new OpenFileDialog();
             if(dialog.ShowDialog() == DialogResult.OK)
             {
-                var qrBytes = QrCode.Generate("241203033808861");
+                var qrBytes = QrCode.Generate("241203033808861", 100, 100);
                 var qrStr = ImageTool.ToBase64(qrBytes);
 
                 var codeBytes = ImageTool.StringToImage("241203033808861");
@@ -31,7 +31,7 @@ namespace TestWinform
 
                 var imageBytes = File.ReadAllBytes(dialog.FileName);
 
-                var combine = ImageTool.CombineImagesToA4Proportional(qrBytes, codeBytes, imageBytes, 100);
+                var combine = ImageTool.CombineImagesToA4Proportional(qrBytes, codeBytes, imageBytes, 200);
                 var basr64 = ImageTool.ToBase64(combine);
 
                 using var ms = new MemoryStream(combine);
