@@ -93,7 +93,7 @@ partial class MistakeController
     public async Task<IActionResult> ProcessLogDetail([FromBody] StringPayload request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
-        {
+        {   
             var where = new WhereConditions();
             where.Add(MistakeProcessLogTable.Id, request.Value);
             var log = dbEngine.Select<MistakeProcessLogEntity>(where, null).FirstOrDefault();

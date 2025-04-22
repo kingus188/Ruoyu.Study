@@ -2,6 +2,7 @@
 using Ruoyu.App.Study.Dto;
 using Ruoyu.Study.Client.Base;
 using System;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -68,11 +69,16 @@ public partial class TaskCommitForm : ImageFormBase
 
     private void btn_Select_Click(object sender, EventArgs e)
     {
-        using var openFileDialog = new OpenFileDialog();
-        openFileDialog.Filter = @"Image Files (*.bmp;*.jpg;*.jpeg;*.png)|*.bmp;*.jpg;*.jpeg;*.png";
-        if (openFileDialog.ShowDialog() != DialogResult.OK) return;
+        using var dlg = new OpenFileDialog();
+        dlg.Filter = @"Image Files (*.bmp;*.jpg;*.jpeg;*.png)|*.bmp;*.jpg;*.jpeg;*.png";
+        if (dlg.ShowDialog() != DialogResult.OK
+            || string.IsNullOrEmpty(dlg.FileName)
+            || !File.Exists(dlg.FileName))
+        {
+            return;
+        }
 
-        _updatedFilePath = openFileDialog.FileName;
+        _updatedFilePath = dlg.FileName;
         ShowImageByPath(_updatedFilePath);
     }
 
