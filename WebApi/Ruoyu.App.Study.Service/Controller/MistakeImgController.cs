@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Auth.Contract.Dto;
 using Qz.Infra.Database.Condition;
 using Ruoyu.App.Study.Dto;
@@ -7,7 +8,7 @@ using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
-using System.Net;
+using Ruoyu.Infrastructure.Study.Tools;
 
 namespace Ruoyu.App.Study.Service.Controller;
 
@@ -19,10 +20,10 @@ partial class MistakeController
     {
         return await DoIfMyStudent(stu, dbEngine =>
         {
-            var imageStr = MistakeService.RotateImage(dbEngine, request.Value, false);
-            return string.IsNullOrEmpty(imageStr)
-                ? StatusCode((int)HttpStatusCode.NotFound)
-                : Ok(imageStr);
+            var image = MistakeService.RotateImage(dbEngine, request.Value, false);
+            return image == null
+                ? StatusCode(StatusCodes.Status404NotFound)
+                : Ok(ImageTool.ToBase64(MistakeConvertor.Compress(image)));
         });
     }
 
@@ -32,10 +33,10 @@ partial class MistakeController
     {
         return await DoIfMyStudent(stu, dbEngine =>
         {
-            var imageStr = MistakeService.RotateImage(dbEngine, request.Value, true);
-            return string.IsNullOrEmpty(imageStr)
-                ? StatusCode((int)HttpStatusCode.NotFound)
-                : Ok(imageStr);
+            var image = MistakeService.RotateImage(dbEngine, request.Value, true);
+            return image == null
+                ? StatusCode(StatusCodes.Status404NotFound)
+                : Ok(ImageTool.ToBase64(MistakeConvertor.Compress(image)));
         });
     }
 
@@ -46,7 +47,7 @@ partial class MistakeController
         return await DoIfMyStudent(stu, dbEngine =>
         {
             var log = MistakeService.EnhanceImage(dbEngine, request.MistakeId, request.ProcessLogId);
-            return log == null ? StatusCode((int)HttpStatusCode.NotFound) : Ok(log.ToDto(false));
+            return log == null ? StatusCode(StatusCodes.Status404NotFound) : Ok(log.ToDto());
         });
     }
 
@@ -57,7 +58,7 @@ partial class MistakeController
         return await DoIfMyStudent(stu, dbEngine =>
         {
             var log = MistakeService.EraseHandWrite(dbEngine, request.MistakeId, request.ProcessLogId);
-            return log == null ? StatusCode((int)HttpStatusCode.NotFound) : Ok(log.ToDto(false));
+            return log == null ? StatusCode(StatusCodes.Status404NotFound) : Ok(log.ToDto());
         });
     }
 
@@ -68,7 +69,7 @@ partial class MistakeController
         return await DoIfMyStudent(stu, dbEngine =>
         {
             var log = MistakeService.UploadImageLog(dbEngine, request.MistakeId, request.ImageData);
-            return log == null ? StatusCode((int)HttpStatusCode.NotFound) : Ok(log.ToDto(false));
+            return log == null ? StatusCode(StatusCodes.Status404NotFound) : Ok(log.ToDto());
         });
     }
 
@@ -82,7 +83,7 @@ partial class MistakeController
             where.Add(MistakeProcessLogTable.MistakeId, request.Value);
             var orderBy = new OrderByCondition(MistakeProcessLogTable.Date);
             var logs = dbEngine.Select<MistakeProcessLogEntity>(where, orderBy)
-                .Select(p => p.ToDto(true)).ToList();
+                .Select(p => p.ToListDto()).ToList();
             return Ok(logs);
         });
     }
@@ -102,7 +103,7 @@ partial class MistakeController
                 return NotFound();
             }
 
-            return Ok(log.ToDto(false));
+            return Ok(log.ToDto());
         });
     }
 
@@ -113,7 +114,7 @@ partial class MistakeController
         return await DoIfMyStudent(stu, dbEngine =>
         {
             var ret = MistakeService.AcceptImage(dbEngine, request.MistakeId, request.ProcessLogId, QuestionLibraryDb.GetQuestionDb);
-            return ret ? Ok(true) : StatusCode((int)HttpStatusCode.NotFound);
+            return ret ? Ok(true) : StatusCode(StatusCodes.Status404NotFound);
         });
     }
 
@@ -124,7 +125,7 @@ partial class MistakeController
         return await DoIfMyStudent(stu, dbEngine =>
         {
             var ret = MistakeService.DeclineImage(dbEngine, request.MistakeId, request.ProcessLogId);
-            return ret ? Ok(true) : StatusCode((int)HttpStatusCode.NotFound);
+            return ret ? Ok(true) : StatusCode(StatusCodes.Status404NotFound);
         });
     }
 }

@@ -13,14 +13,14 @@ namespace Ruoyu.Domain.Study;
 
 partial class MistakeService
 {
-    public static string RotateImage(StudentDbEngine dbEngine, string mistakeId, bool clockwise)
+    public static byte[] RotateImage(StudentDbEngine dbEngine, string mistakeId, bool clockwise)
     {
         return dbEngine.Executor.Execute(con =>
         {
             var mistake = dbEngine.SelectById<MistakeEntity>(mistakeId, con);
             if (mistake == null || mistake.Archived())
             {
-                return string.Empty;
+                return null;
             }
 
             var image = ImageTool.Rotate(mistake.Source, clockwise, 90);
@@ -30,7 +30,7 @@ partial class MistakeService
             var where = new WhereConditions();
             where.Add(MistakeTable.Id, mistake.Id);
             dbEngine.Update(MistakeTable.TableName, input, where, con);
-            return ImageTool.ToBase64(image);
+            return image;
         });
     }
 
@@ -104,6 +104,8 @@ partial class MistakeService
             });
     }
 
+    #region Private method
+
     private static bool UpdateLogStatus(StudentDbEngine dbEngine, string mistakeId, string processLogId, 
         Action<IDbTransaction, MistakeEntity, MistakeProcessLogEntity> action)
     {
@@ -166,4 +168,6 @@ partial class MistakeService
             return newProcessLog;
         });
     }
+
+    #endregion
 }

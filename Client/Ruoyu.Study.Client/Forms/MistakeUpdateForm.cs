@@ -9,8 +9,6 @@ namespace Ruoyu.Study.Client.Forms;
 
 public partial class MistakeUpdateForm : ImageFormBase
 {
-    private MistakeDto _mistake;
-
     public MistakeUpdateForm()
     {
         InitializeComponent();
@@ -18,15 +16,13 @@ public partial class MistakeUpdateForm : ImageFormBase
 
     public void ShowMistake(StuInfoDto student, MistakeDto mistake)
     {
-        _mistake = mistake;
-
         this.Text = $@"{student.Name} {mistake.Date}";
 
-        var logViewModelList = new List<MistakeImgLogViewModel> { new MistakeImgLogViewModel(mistake) };
+        var logViewModelList = new List<ImgLogViewModel> { new ImgLogViewModel(mistake) };
         var imgLogs = MistakeImgApi.Logs(mistake.Id, student.Id);
         if (imgLogs is { Count: > 0 })
         {
-            logViewModelList.AddRange(imgLogs.Select(p => new MistakeImgLogViewModel(p)));
+            logViewModelList.AddRange(imgLogs.Select(p => new ImgLogViewModel(p)));
         }
         cbx_ImgLogs.DataSource = null;
         cbx_ImgLogs.DataSource = logViewModelList;
@@ -40,38 +36,38 @@ public partial class MistakeUpdateForm : ImageFormBase
 
     private void cbx_ImgLogs_SelectedIndexChanged(object sender, System.EventArgs e)
     {
-        if(cbx_ImgLogs.SelectedItem is not MistakeImgLogViewModel viewModel) return;
+        if(cbx_ImgLogs.SelectedItem is not ImgLogViewModel viewModel) return;
 
-        if(viewModel.Item is null)
+        this.ShowImageByBase64String(viewModel.Image);
+    }
+
+    private class ImgLogViewModel
+    {
+        public ImgLogViewModel(MistakeDto mistake)
         {
-            this.ShowImageByBase64String(_mistake.ImageData);
+            Mistake = mistake;
         }
-        else
+
+        public ImgLogViewModel(MistakeProcessLogDto dto)
         {
-            this.ShowImageByBase64String(viewModel.Item.Image);
+            LogItem = dto;
         }
-    }
-}
 
-internal class MistakeImgLogViewModel
-{
-    public MistakeImgLogViewModel(MistakeDto mistake)
-    {
-        Alias = $"{mistake.Date:yyyy-MM-dd HH:mm:ss}_原始图片";
-    }
+        private MistakeDto Mistake { get; set; }
 
-    public MistakeImgLogViewModel(MistakeProcessLogDto dto)
-    {
-        Item = dto;
-        Alias = $"{Item.Date:yyyy-MM-dd HH:mm:ss}_{ImageActions.GetName(Item.Action)}";
-    }
+        private MistakeProcessLogDto LogItem { get; set; }
 
-    public string Alias { get; private set; }
+        public string Image
+        {
+            get
+            {
+                return Mistake != null ? Mistake.ImageData : LogItem.Image;
+            }
+        }
 
-    public MistakeProcessLogDto Item { get; private set; }
-
-    public override string ToString()
-    {
-        return Alias;
+        public override string ToString()
+        {
+            return Mistake != null ? $"{Mistake.Date:yyyy-MM-dd HH:mm:ss}_原始图片" : $"{LogItem.Date:yyyy-MM-dd HH:mm:ss}_{ImageActions.GetName(LogItem.Action)}";
+        }
     }
 }

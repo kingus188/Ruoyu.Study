@@ -64,7 +64,7 @@ internal static class MistakeConvertor
         };
     }
 
-    internal static MistakeProcessLogDto ToDto(this MistakeProcessLogEntity entity, bool isCompress)
+    internal static MistakeProcessLogDto ToListDto(this MistakeProcessLogEntity entity)
     {
         return new MistakeProcessLogDto
         {
@@ -73,8 +73,19 @@ internal static class MistakeConvertor
             Date = entity.Date,
             Pass = entity.Pass,
             Action = entity.Action,
-            Image = isCompress ? ImageTool.ToBase64(ThumbnailImage.Compress(entity.Image)) : ImageTool.ToBase64(entity.Image),
             Comments = entity.Comments
         };
+    }
+
+    internal static MistakeProcessLogDto ToDto(this MistakeProcessLogEntity entity)
+    {
+        var dto = entity.ToListDto();
+        dto.Image = ImageTool.ToBase64(Compress(entity.Image));
+        return dto;
+    }
+
+    internal static byte[] Compress(byte[] imgData)
+    {
+        return ThumbnailImage.Compress(imgData, 2 * 1024 * 1024, 720);
     }
 }
