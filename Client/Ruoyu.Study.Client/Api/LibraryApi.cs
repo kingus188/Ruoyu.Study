@@ -3,7 +3,7 @@ using Ruoyu.App.Study.Dto;
 
 namespace Ruoyu.Study.Client.Api;
 
-internal static class LibraryApiClient
+internal static class LibraryApi
 {
     public static QuestionDto Get(int grade, int subject, string id)
     {

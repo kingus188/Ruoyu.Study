@@ -74,7 +74,7 @@ public partial class UclMistake : UserControl, IBusinessControl
     private bool TyrShowMoreMistake()
     {
         _queryCondition.Before = _mistakes.Values.LastOrDefault()?.Date ?? DateTime.Now;
-        var data = MistakeApiClient.Query(_stuInfo.Id, _queryCondition);
+        var data = MistakeApi.Query(_stuInfo.Id, _queryCondition);
 
         if (data is not { Count: > 0 }) return false;
         var added = data.Count(item => _mistakes.TryAdd(item.Id, item));
@@ -102,7 +102,7 @@ public partial class UclMistake : UserControl, IBusinessControl
             return;
         }
 
-        var mistake = MistakeApiClient.Detail(selected.Id, _stuInfo.Id, true);
+        var mistake = MistakeApi.Detail(selected.Id, _stuInfo.Id, true);
 
         if (_loginStatus.IsTeacher())
         {

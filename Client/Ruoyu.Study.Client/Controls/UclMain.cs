@@ -37,7 +37,7 @@ public partial class UclMain : UserControl
                 break;
         }
 
-        var stu = StudentApiClient.Get();
+        var stu = StudentApi.Get();
         if (stu is { Count: > 0 })
         {
             foreach (var st in stu)

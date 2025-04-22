@@ -21,12 +21,13 @@ public partial class MistakeUpdateForm : ImageFormBase
         _mistake = mistake;
 
         this.Text = $@"{student.Name} {mistake.Date}";
-        this.ShowImageByBase64String(mistake.ImageData);
 
-        var imgLogs = MistakeApiClient.ImageLogs(mistake.Id, student.Id);
-        if (imgLogs is not { Count: > 0 }) return;
         var logViewModelList = new List<MistakeImgLogViewModel> { new MistakeImgLogViewModel(mistake) };
-        logViewModelList.AddRange(imgLogs.Select(p => new MistakeImgLogViewModel(p)));
+        var imgLogs = MistakeImgApi.Logs(mistake.Id, student.Id);
+        if (imgLogs is { Count: > 0 })
+        {
+            logViewModelList.AddRange(imgLogs.Select(p => new MistakeImgLogViewModel(p)));
+        }
         cbx_ImgLogs.DataSource = null;
         cbx_ImgLogs.DataSource = logViewModelList;
         cbx_ImgLogs.SelectedIndex = 0;

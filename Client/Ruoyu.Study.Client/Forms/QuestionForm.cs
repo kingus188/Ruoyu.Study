@@ -13,7 +13,7 @@ public partial class QuestionForm : ImageFormBase
 
     public DialogResult ShowQuestion(int grade, int subject, string id)
     {
-        var question = LibraryApiClient.Get(grade, subject, id);
+        var question = LibraryApi.Get(grade, subject, id);
         this.ShowImageByBase64String(question.Picture);
         return this.ShowDialog();
     }

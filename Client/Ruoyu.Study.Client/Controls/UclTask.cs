@@ -41,7 +41,7 @@ public partial class UclTask : UserControl, IBusinessControl
     private void btn_Refresh_Click(object sender, EventArgs e)
     {
         ClearAll();
-        this.dgv_TaskInfo.DataSource = TaskApiClient.Unfinished(_stuInfo.Id);
+        this.dgv_TaskInfo.DataSource = TaskApi.Unfinished(_stuInfo.Id);
     }
 
     private void dgv_TaskInfo_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
@@ -102,7 +102,7 @@ public partial class UclTask : UserControl, IBusinessControl
         var dialogResult = form.ShowTaskItem(_subject, _stuInfo, taskItem);
         if (dialogResult != DialogResult.OK) return;
 
-        TaskApiClient.Grading(_stuInfo.Id, form.Data);
+        TaskApi.Grading(_stuInfo.Id, form.Data);
         RefreshTaskDetail();
     }
 
@@ -115,7 +115,7 @@ public partial class UclTask : UserControl, IBusinessControl
         var dialogResult = form.ShowTaskItem(_subject, _stuInfo, taskItem, this);
         if (dialogResult != DialogResult.OK) return;
 
-        var message = TaskApiClient.Commit(_stuInfo.Id, form.Data);
+        var message = TaskApi.Commit(_stuInfo.Id, form.Data);
         if (!string.IsNullOrEmpty(message) && message != "true")
         {
             MessageBox.Show(message);
@@ -125,7 +125,7 @@ public partial class UclTask : UserControl, IBusinessControl
 
     private void RefreshTaskDetail()
     {
-        var item = TaskApiClient.Details(_stuInfo.Id, CurrentTask.TaskId);
+        var item = TaskApi.Details(_stuInfo.Id, CurrentTask.TaskId);
         this.dgv_TaskItem.DataSource = null;
         this.dgv_TaskItem.DataSource = item;
     }

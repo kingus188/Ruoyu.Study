@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace Ruoyu.Study.Client.Api;
 
-internal static class TaskApiClient
+internal static class TaskApi
 {
     public static List<TaskInfoDto> Unfinished(string stu)
     {

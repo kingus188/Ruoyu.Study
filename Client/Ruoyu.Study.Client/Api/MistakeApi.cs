@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace Ruoyu.Study.Client.Api;
 
-internal static class MistakeApiClient
+internal static class MistakeApi
 {
     public static List<MistakeDto> Query(string stu, QueryMistakeDto request)
     {
@@ -15,13 +15,6 @@ internal static class MistakeApiClient
     public static MistakeDto Detail(string mistakeId, string stu, bool compress)
     {
         var ret = WebApiClient.Instance.GetWithToken<MistakeDto>($"Mistake/Detail?mistakeId={mistakeId}&stu={stu}&compress={compress}");
-        return ret.Item2;
-    }
-
-    public static List<MistakeProcessLogDto> ImageLogs(string mistakeId, string stu)
-    {
-        var ret = WebApiClient.Instance.PostWithToken<object, List<MistakeProcessLogDto>>($"Mistake/Img/Logs?stu={stu}",
-            new { Value = mistakeId });
         return ret.Item2;
     }
 

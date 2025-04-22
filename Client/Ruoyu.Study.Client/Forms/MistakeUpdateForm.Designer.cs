@@ -40,18 +40,18 @@
             // 
             // picBox
             // 
-            picBox.Location = new System.Drawing.Point(33, 27);
+            picBox.Location = new System.Drawing.Point(8, 9);
             picBox.Name = "picBox";
-            picBox.Size = new System.Drawing.Size(240, 179);
+            picBox.Size = new System.Drawing.Size(240, 29);
             picBox.TabIndex = 0;
             picBox.TabStop = false;
             // 
             // pal_Content
             // 
             pal_Content.Controls.Add(picBox);
-            pal_Content.Location = new System.Drawing.Point(32, 15);
+            pal_Content.Location = new System.Drawing.Point(7, 6);
             pal_Content.Name = "pal_Content";
-            pal_Content.Size = new System.Drawing.Size(573, 292);
+            pal_Content.Size = new System.Drawing.Size(282, 51);
             pal_Content.TabIndex = 3;
             // 
             // pal_Bottom
@@ -59,9 +59,9 @@
             pal_Bottom.Controls.Add(cbx_ImgLogs);
             pal_Bottom.Controls.Add(btn_Ok);
             pal_Bottom.Dock = System.Windows.Forms.DockStyle.Bottom;
-            pal_Bottom.Location = new System.Drawing.Point(0, 404);
+            pal_Bottom.Location = new System.Drawing.Point(0, 61);
             pal_Bottom.Name = "pal_Bottom";
-            pal_Bottom.Size = new System.Drawing.Size(800, 46);
+            pal_Bottom.Size = new System.Drawing.Size(331, 46);
             pal_Bottom.TabIndex = 2;
             // 
             // cbx_ImgLogs
@@ -77,7 +77,7 @@
             // btn_Ok
             // 
             btn_Ok.Anchor = System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right;
-            btn_Ok.Location = new System.Drawing.Point(713, 12);
+            btn_Ok.Location = new System.Drawing.Point(244, 12);
             btn_Ok.Name = "btn_Ok";
             btn_Ok.Size = new System.Drawing.Size(75, 23);
             btn_Ok.TabIndex = 2;
@@ -89,7 +89,7 @@
             // 
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 17F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            ClientSize = new System.Drawing.Size(800, 450);
+            ClientSize = new System.Drawing.Size(331, 107);
             Controls.Add(pal_Content);
             Controls.Add(pal_Bottom);
             Name = "MistakeUpdateForm";
