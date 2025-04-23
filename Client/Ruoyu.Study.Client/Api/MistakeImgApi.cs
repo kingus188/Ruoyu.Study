@@ -7,6 +7,17 @@ namespace Ruoyu.Study.Client.Api;
 
 internal static class MistakeImgApi
 {
+    public static string GetName(int actionType)
+    {
+        return actionType switch
+        {
+            0 => "上传原题",
+            1 => "黑白增强",
+            2 => "字迹抹除",
+            _ => "未知操作"
+        };
+    }
+
     public static List<MistakeProcessLogDto> Logs(string mistakeId, string stu)
     {
         var ret = WebApiClient.Instance.PostWithToken<object, List<MistakeProcessLogDto>>($"Mistake/Img/Logs?stu={stu}",
@@ -14,7 +25,7 @@ internal static class MistakeImgApi
         return ret.Item2;
     }
 
-    public static MistakeProcessLogDto Log(string logId, string stu)
+    public static MistakeProcessLogDto LogDetail(string logId, string stu)
     {
         var ret = WebApiClient.Instance.PostWithToken<object, MistakeProcessLogDto>($"Mistake/Img/Logs/Detail?stu={stu}",
             new { Value = logId });
@@ -29,6 +40,20 @@ internal static class MistakeImgApi
                 MistakeId = mistakeId,
                 ImageData = Convert.ToBase64String(image)
             });
+        return ret.Item2;
+    }
+
+    public static string TurnLeft(string mistakeId, string stu)
+    {
+        var ret = WebApiClient.Instance.PostWithToken<object, string>($"Mistake/Img/TurnLeft?stu={stu}",
+            new { Value = mistakeId });
+        return ret.Item2;
+    }
+
+    public static string TurnRight(string mistakeId, string stu)
+    {
+        var ret = WebApiClient.Instance.PostWithToken<object, string>($"Mistake/Img/TurnRight?stu={stu}",
+            new { Value = mistakeId });
         return ret.Item2;
     }
 

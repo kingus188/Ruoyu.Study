@@ -89,7 +89,7 @@ public partial class UclTask : UserControl, IBusinessControl
     {
         if (CurrentTask == null) return;
         var images = TaskApi.Print(_stuInfo.Id, CurrentTask.TaskId);
-        var print = new PrintHelper();
+        var print = new PrintApi();
         print.Print(images);
     }
 

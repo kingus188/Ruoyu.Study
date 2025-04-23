@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Api;
 
-internal class PrintHelper
+internal class PrintApi
 {
     private const int MarginLeft = 10;
     private const int MarginTop = 20;

@@ -108,7 +108,7 @@ public partial class UclMistake : UserControl, IBusinessControl
         {
             TeacherCheckMistake(mistake);
         }
-        else
+        else if(_loginStatus.IsParent())
         {
             ParentUpdateMistake(mistake);
         }
@@ -163,6 +163,7 @@ public partial class UclMistake : UserControl, IBusinessControl
     {
         if (mistake == null) return;
         if (_loginStatus.IsTeacher()) return;
+        if (mistake.Archived) return;
 
         using var form = new MistakeUpdateForm();
         form.ShowMistake(_stuInfo, mistake);

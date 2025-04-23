@@ -3,6 +3,7 @@ using Ruoyu.App.Study.Dto;
 using Ruoyu.Study.Client.Api;
 using Ruoyu.Study.Client.Base;
 using System.Collections.Generic;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
@@ -18,6 +19,12 @@ public partial class MistakeUpdateForm : ImageFormBase
     public MistakeUpdateForm()
     {
         InitializeComponent();
+    }
+
+    protected override void SetFormMinMaxSize()
+    {
+        base.SetFormMinMaxSize();
+        MinimumSize = new Size(534, 193);
     }
 
     public void ShowMistake(StuInfoDto student, MistakeDto mistake)
@@ -41,21 +48,20 @@ public partial class MistakeUpdateForm : ImageFormBase
     private void cbx_ImgLogs_SelectedIndexChanged(object sender, System.EventArgs e)
     {
         if (cbx_ImgLogs.SelectedItem is not ImgLogViewModel viewModel) return;
-        try
-        {
-            var img = viewModel.GetImage(_stuInfo);
-            if (!string.IsNullOrEmpty(img))
-            {
-                this.ShowImageByBase64String(img);
-            }
-        }
-        catch
-        {
-            MessageBox.Show(@"无图片信息");
-        }
+        ShowMistakeImage(viewModel);
     }
 
-    private void btn_Select_Click(object sender, System.EventArgs e)
+    private void bn_Left_Click(object sender, System.EventArgs e)
+    {
+        TurnImage(true);
+    }
+
+    private void btn_Right_Click(object sender, System.EventArgs e)
+    {
+        TurnImage(false);
+    }
+
+    private void btn_Upload_Click(object sender, System.EventArgs e)
     {
         using var dlg = new OpenFileDialog();
         dlg.Filter = @"Image Files (*.bmp;*.jpg;*.jpeg;*.png)|*.bmp;*.jpg;*.jpeg;*.png";
@@ -67,17 +73,22 @@ public partial class MistakeUpdateForm : ImageFormBase
         }
 
         var log = MistakeImgApi.Upload(_mistake.Id, File.ReadAllBytes(dlg.FileName), _stuInfo.Id);
-        AddNewLog(log);
+        AddNewImgLog(log);
     }
 
-    private void btn_Ok_Click(object sender, System.EventArgs e)
+    private void btn_Commit_Click(object sender, System.EventArgs e)
     {
-        if (cbx_ImgLogs.SelectedItem is not ImgLogViewModel { Mistake: null } viewModel)
+        if(cbx_ImgLogs.SelectedItem is not ImgLogViewModel viewModel)
+        {
+            MessageBox.Show(@"没有选择任何记录");
+            return;
+        }
+        if (viewModel.IsSource())
         {
             MessageBox.Show(@"不能选择原始记录");
             return;
         }
-        if (viewModel.LogItem is null)
+        if (viewModel.IsLog() == false)
         {
             MessageBox.Show(@"请选择图片修改记录");
             return;
@@ -88,7 +99,37 @@ public partial class MistakeUpdateForm : ImageFormBase
         Close();
     }
 
-    private void AddNewLog(MistakeProcessLogDto log)
+    private void TurnImage(bool isLeft)
+    {
+        if (cbx_ImgLogs.SelectedItem is not ImgLogViewModel viewModel || !viewModel.IsSource())
+        {
+            MessageBox.Show(@"请选择原始错题记录");
+            return;
+        }
+
+        viewModel.Mistake.ImageData = isLeft
+            ? MistakeImgApi.TurnLeft(viewModel.Mistake.Id, _stuInfo.Id)
+            : MistakeImgApi.TurnRight(viewModel.Mistake.Id, _stuInfo.Id);
+        ShowMistakeImage(viewModel);
+    }
+
+    private void ShowMistakeImage(ImgLogViewModel viewModel)
+    {
+        try
+        {
+            var img = viewModel.GetImage(_stuInfo);
+            if (!string.IsNullOrEmpty(img))
+            {
+                ShowImageByBase64String(img);
+            }
+        }
+        catch
+        {
+            MessageBox.Show(@"无图片信息");
+        }
+    }
+
+    private void AddNewImgLog(MistakeProcessLogDto log)
     {
         if (log == null) return;
         _viewModels.Add(new ImgLogViewModel(log));
@@ -109,9 +150,9 @@ public partial class MistakeUpdateForm : ImageFormBase
             LogItem = dto;
         }
 
-        public MistakeDto Mistake { get; set; }
+        public MistakeDto Mistake { get; private set; }
 
-        public MistakeProcessLogDto LogItem { get; set; }
+        public MistakeProcessLogDto LogItem { get; private set; }
 
         public string GetImage(StuInfoDto stuInfo)
         {
@@ -121,15 +162,25 @@ public partial class MistakeUpdateForm : ImageFormBase
             }
             else if (string.IsNullOrEmpty(LogItem.Image))
             {
-                var details = MistakeImgApi.Log(LogItem.Id, stuInfo.Id);
+                var details = MistakeImgApi.LogDetail(LogItem.Id, stuInfo.Id);
                 LogItem = details;
             }
             return LogItem.Image;
         }
 
+        public bool IsSource()
+        {
+            return Mistake != null;
+        }
+
+        public bool IsLog()
+        {
+            return LogItem != null;
+        }
+
         public override string ToString()
         {
-            return Mistake != null ? $"{Mistake.Date:yyyy-MM-dd HH:mm:ss}_原始图片" : $"{LogItem.Date:yyyy-MM-dd HH:mm:ss}_{ImageActions.GetName(LogItem.Action)}";
+            return Mistake != null ? $"{Mistake.Date:yyyy-MM-dd HH:mm:ss}_原始错题" : $"{LogItem.Date:yyyy-MM-dd HH:mm:ss}_{MistakeImgApi.GetName(LogItem.Action)}";
         }
     }
 }
