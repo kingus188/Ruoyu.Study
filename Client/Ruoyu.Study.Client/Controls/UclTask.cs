@@ -21,7 +21,17 @@ public partial class UclTask : UserControl, IBusinessControl
         this.splitContainer.SplitterDistance = this.splitContainer.Height / 2;
     }
 
-    public TaskInfoDto CurrentTask { get; private set; }
+    public TaskInfoDto CurrentTask
+    {
+        get
+        {
+            if (this.dgv_TaskInfo.SelectedRows.Count <= 0)
+            {
+                return null;
+            }
+            return this.dgv_TaskInfo.SelectedRows[0].DataBoundItem is not TaskInfoDto selected ? null : selected;
+        }
+    }
 
     public void Init(LoginStatus loginStatus, StuInfoDto stuInfo, int subject)
     {
@@ -29,11 +39,12 @@ public partial class UclTask : UserControl, IBusinessControl
         _stuInfo = stuInfo;
         _subject = subject;
         ClearAll();
+
+        btn_Print.Visible = _loginStatus.IsParent();
     }
 
     private void ClearAll()
     {
-        CurrentTask = null;
         this.dgv_TaskInfo.DataSource = null;
         this.dgv_TaskItem.DataSource = null;
     }
@@ -44,24 +55,9 @@ public partial class UclTask : UserControl, IBusinessControl
         this.dgv_TaskInfo.DataSource = TaskApi.Unfinished(_stuInfo.Id);
     }
 
-    private void dgv_TaskInfo_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
+    private void dgv_TaskInfo_CellClick(object sender, DataGridViewCellEventArgs e)
     {
-        if (this.dgv_TaskInfo.SelectedRows.Count <= 0)
-        {
-            return;
-        }
-        if (this.dgv_TaskInfo.SelectedRows[0].DataBoundItem is not TaskInfoDto selected)
-        {
-            return;
-        }
-
-        CurrentTask = selected;
         RefreshTaskDetail();
-
-        // temp
-        var images = TaskApi.Print(_stuInfo.Id, selected.TaskId);
-        var print = new PrintHelper();
-        print.Print(images);
     }
 
     private void dgv_TaskItem_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
@@ -75,21 +71,26 @@ public partial class UclTask : UserControl, IBusinessControl
             return;
         }
 
-        switch (_loginStatus.Role)
+        if (_loginStatus.IsTeacher())
         {
-            case Roles.Teacher:
-            case Roles.Assistant:
-            case Roles.Consultant:
-            case Roles.Administrator:
-                TeacherTaskItem(selected);
-                break;
-            case Roles.Parents:
-                ParentsTaskItem(selected);
-                break;
-            default:
-                MessageBox.Show(@"无权限");
-                break;
+            TeacherTaskItem(selected);
         }
+        else if (_loginStatus.IsParent())
+        {
+            ParentsTaskItem(selected);
+        }
+        else
+        {
+            MessageBox.Show(@"无权限");
+        }
+    }
+
+    private void btn_Print_Click(object sender, EventArgs e)
+    {
+        if (CurrentTask == null) return;
+        var images = TaskApi.Print(_stuInfo.Id, CurrentTask.TaskId);
+        var print = new PrintHelper();
+        print.Print(images);
     }
 
     private void TeacherTaskItem(TaskItemDto taskItem)
@@ -130,6 +131,7 @@ public partial class UclTask : UserControl, IBusinessControl
 
     private void RefreshTaskDetail()
     {
+        if (CurrentTask == null) return;
         var item = TaskApi.Details(_stuInfo.Id, CurrentTask.TaskId);
         this.dgv_TaskItem.DataSource = null;
         this.dgv_TaskItem.DataSource = item;

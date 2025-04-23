@@ -33,6 +33,7 @@ namespace Ruoyu.Study.Client.Controls
         {
             dgv_TaskInfo = new DataGridView();
             pal_Top = new Panel();
+            btn_Print = new Button();
             btn_Refresh = new Button();
             splitContainer = new SplitContainer();
             dgv_TaskItem = new DataGridView();
@@ -56,16 +57,28 @@ namespace Ruoyu.Study.Client.Controls
             dgv_TaskInfo.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dgv_TaskInfo.Size = new Size(666, 178);
             dgv_TaskInfo.TabIndex = 0;
-            dgv_TaskInfo.CellDoubleClick += dgv_TaskInfo_CellDoubleClick;
+            dgv_TaskInfo.CellClick += dgv_TaskInfo_CellClick;
             // 
             // pal_Top
             // 
+            pal_Top.Controls.Add(btn_Print);
             pal_Top.Controls.Add(btn_Refresh);
             pal_Top.Dock = DockStyle.Top;
             pal_Top.Location = new Point(0, 0);
             pal_Top.Name = "pal_Top";
             pal_Top.Size = new Size(668, 46);
             pal_Top.TabIndex = 1;
+            // 
+            // btn_Print
+            // 
+            btn_Print.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btn_Print.Location = new Point(581, 12);
+            btn_Print.Name = "btn_Print";
+            btn_Print.Size = new Size(75, 23);
+            btn_Print.TabIndex = 1;
+            btn_Print.Text = "打印";
+            btn_Print.UseVisualStyleBackColor = true;
+            btn_Print.Click += btn_Print_Click;
             // 
             // btn_Refresh
             // 
@@ -134,5 +147,6 @@ namespace Ruoyu.Study.Client.Controls
         private Button btn_Refresh;
         private SplitContainer splitContainer;
         private DataGridView dgv_TaskItem;
+        private Button btn_Print;
     }
 }

@@ -20,4 +20,9 @@ internal static class Roles
     {
         return IsTeacher(loginStatus.Role);
     }
+
+    internal static bool IsParent(this LoginStatus loginStatus)
+    {
+        return loginStatus.Role is Roles.Parents;
+    }
 }

@@ -40,10 +40,10 @@ internal class PrintHelper
         if (dialog.ShowDialog() == DialogResult.OK)
         {
             // 可选：添加打印预览
-            var preview = new PrintPreviewDialog { Document = printDoc };
-            if (preview.ShowDialog() == DialogResult.OK)
-            {
-            }
+            //var preview = new PrintPreviewDialog { Document = printDoc };
+            //if (preview.ShowDialog() == DialogResult.OK)
+            //{
+            //}
 
             printDoc.Print();
         }
