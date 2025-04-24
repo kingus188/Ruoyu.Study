@@ -11,6 +11,12 @@ public partial class QuestionForm : ImageFormBase
         InitializeComponent();
     }
 
+    protected override void SetFormMinMaxSize()
+    {
+        base.SetFormMinMaxSize();
+        MinimumSize = new System.Drawing.Size(160, 165);
+    }
+
     public DialogResult ShowQuestion(int grade, int subject, string id)
     {
         var question = LibraryApi.Get(grade, subject, id);

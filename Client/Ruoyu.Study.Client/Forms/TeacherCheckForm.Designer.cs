@@ -47,10 +47,10 @@ namespace Ruoyu.Study.Client.Forms
             // 
             // picBox
             // 
-            picBox.Location = new Point(16, 16);
+            picBox.Location = new Point(8, 8);
             picBox.Margin = new Padding(2);
             picBox.Name = "picBox";
-            picBox.Size = new Size(228, 125);
+            picBox.Size = new Size(173, 28);
             picBox.TabIndex = 0;
             picBox.TabStop = false;
             // 
@@ -61,9 +61,9 @@ namespace Ruoyu.Study.Client.Forms
             pal_Bottom.Controls.Add(btn_Wrong);
             pal_Bottom.Controls.Add(btn_Ok);
             pal_Bottom.Dock = DockStyle.Bottom;
-            pal_Bottom.Location = new Point(0, 246);
+            pal_Bottom.Location = new Point(0, 115);
             pal_Bottom.Name = "pal_Bottom";
-            pal_Bottom.Size = new Size(387, 46);
+            pal_Bottom.Size = new Size(259, 46);
             pal_Bottom.TabIndex = 1;
             // 
             // btn_Source
@@ -80,7 +80,7 @@ namespace Ruoyu.Study.Client.Forms
             // btn_Wrong
             // 
             btn_Wrong.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btn_Wrong.Location = new Point(219, 12);
+            btn_Wrong.Location = new Point(91, 12);
             btn_Wrong.Name = "btn_Wrong";
             btn_Wrong.Size = new Size(75, 23);
             btn_Wrong.TabIndex = 2;
@@ -91,7 +91,7 @@ namespace Ruoyu.Study.Client.Forms
             // btn_Ok
             // 
             btn_Ok.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btn_Ok.Location = new Point(300, 12);
+            btn_Ok.Location = new Point(172, 12);
             btn_Ok.Name = "btn_Ok";
             btn_Ok.Size = new Size(75, 23);
             btn_Ok.TabIndex = 0;
@@ -103,18 +103,18 @@ namespace Ruoyu.Study.Client.Forms
             // 
             pal_Content.AutoScroll = true;
             pal_Content.Controls.Add(picBox);
-            pal_Content.Location = new Point(12, 12);
+            pal_Content.Location = new Point(7, 8);
             pal_Content.Name = "pal_Content";
-            pal_Content.Size = new Size(312, 170);
+            pal_Content.Size = new Size(227, 50);
             pal_Content.TabIndex = 2;
             // 
             // pal_Comments
             // 
             pal_Comments.Controls.Add(textBox);
             pal_Comments.Dock = DockStyle.Bottom;
-            pal_Comments.Location = new Point(0, 200);
+            pal_Comments.Location = new Point(0, 69);
             pal_Comments.Name = "pal_Comments";
-            pal_Comments.Size = new Size(387, 46);
+            pal_Comments.Size = new Size(259, 46);
             pal_Comments.TabIndex = 3;
             // 
             // textBox
@@ -124,14 +124,14 @@ namespace Ruoyu.Study.Client.Forms
             textBox.Multiline = true;
             textBox.Name = "textBox";
             textBox.ScrollBars = ScrollBars.Vertical;
-            textBox.Size = new Size(387, 46);
+            textBox.Size = new Size(259, 46);
             textBox.TabIndex = 0;
             // 
             // TeacherCheckForm
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(387, 292);
+            ClientSize = new Size(259, 161);
             Controls.Add(pal_Content);
             Controls.Add(pal_Comments);
             Controls.Add(pal_Bottom);

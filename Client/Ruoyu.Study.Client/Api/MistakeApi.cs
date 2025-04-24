@@ -6,9 +6,15 @@ namespace Ruoyu.Study.Client.Api;
 
 internal static class MistakeApi
 {
+    public static bool Commit(string stu, AddMistakeDto request)
+    {
+        var ret = WebApiClient.Instance.PostWithToken<AddMistakeDto, bool>($"Mistake/Commit?stu={stu}", request);
+        return ret.Item2;
+    }
+
     public static List<MistakeDto> Query(string stu, QueryMistakeDto request)
     {
-        var ret = WebApiClient.Instance.PostWithToken<QueryMistakeDto, List<MistakeDto>>($"Mistake/query?stu={stu}", request);
+        var ret = WebApiClient.Instance.PostWithToken<QueryMistakeDto, List<MistakeDto>>($"Mistake/Query?stu={stu}", request);
         return ret.Item2;
     }
 

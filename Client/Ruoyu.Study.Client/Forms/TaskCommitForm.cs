@@ -42,6 +42,12 @@ public partial class TaskCommitForm : ImageFormBase
 
     public TaskCommitDto Data { get; private set; }
 
+    protected override void SetFormMinMaxSize()
+    {
+        base.SetFormMinMaxSize();
+        MinimumSize = new System.Drawing.Size(275, 210);
+    }
+
     public DialogResult ShowTaskItem(int subject, StuInfoDto student, TaskItemDto taskItem, IWin32Window owner = null)
     {
         _subject = subject;

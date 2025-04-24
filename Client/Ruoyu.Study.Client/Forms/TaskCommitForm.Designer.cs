@@ -51,9 +51,9 @@ namespace Ruoyu.Study.Client.Forms
             pal_Bottom.Controls.Add(btn_Select);
             pal_Bottom.Controls.Add(btn_Ok);
             pal_Bottom.Dock = DockStyle.Bottom;
-            pal_Bottom.Location = new Point(0, 287);
+            pal_Bottom.Location = new Point(0, 125);
             pal_Bottom.Name = "pal_Bottom";
-            pal_Bottom.Size = new Size(435, 46);
+            pal_Bottom.Size = new Size(259, 46);
             pal_Bottom.TabIndex = 0;
             // 
             // btn_Source
@@ -81,7 +81,7 @@ namespace Ruoyu.Study.Client.Forms
             // btn_Ok
             // 
             btn_Ok.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btn_Ok.Location = new Point(348, 12);
+            btn_Ok.Location = new Point(172, 12);
             btn_Ok.Name = "btn_Ok";
             btn_Ok.Size = new Size(75, 23);
             btn_Ok.TabIndex = 2;
@@ -92,16 +92,16 @@ namespace Ruoyu.Study.Client.Forms
             // pal_Content
             // 
             pal_Content.Controls.Add(picBox);
-            pal_Content.Location = new Point(12, 12);
+            pal_Content.Location = new Point(7, 7);
             pal_Content.Name = "pal_Content";
-            pal_Content.Size = new Size(300, 223);
+            pal_Content.Size = new Size(223, 67);
             pal_Content.TabIndex = 1;
             // 
             // picBox
             // 
-            picBox.Location = new Point(12, 14);
+            picBox.Location = new Point(9, 10);
             picBox.Name = "picBox";
-            picBox.Size = new Size(254, 177);
+            picBox.Size = new Size(194, 49);
             picBox.TabIndex = 0;
             picBox.TabStop = false;
             // 
@@ -109,9 +109,9 @@ namespace Ruoyu.Study.Client.Forms
             // 
             pal_Comments.Controls.Add(textBox);
             pal_Comments.Dock = DockStyle.Bottom;
-            pal_Comments.Location = new Point(0, 241);
+            pal_Comments.Location = new Point(0, 79);
             pal_Comments.Name = "pal_Comments";
-            pal_Comments.Size = new Size(435, 46);
+            pal_Comments.Size = new Size(259, 46);
             pal_Comments.TabIndex = 4;
             // 
             // textBox
@@ -121,14 +121,14 @@ namespace Ruoyu.Study.Client.Forms
             textBox.Multiline = true;
             textBox.Name = "textBox";
             textBox.ScrollBars = ScrollBars.Vertical;
-            textBox.Size = new Size(435, 46);
+            textBox.Size = new Size(259, 46);
             textBox.TabIndex = 0;
             // 
             // TaskCommitForm
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(435, 333);
+            ClientSize = new Size(259, 171);
             Controls.Add(pal_Content);
             Controls.Add(pal_Comments);
             Controls.Add(pal_Bottom);

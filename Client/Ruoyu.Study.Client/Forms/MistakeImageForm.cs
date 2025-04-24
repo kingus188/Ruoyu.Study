@@ -15,6 +15,12 @@ public partial class MistakeImageForm : ImageFormBase
 
     public MistakeDto Mistake { get; private set; }
 
+    protected override void SetFormMinMaxSize()
+    {
+        base.SetFormMinMaxSize();
+        MinimumSize = new System.Drawing.Size(160, 165);
+    }
+
     public string ButtonOkText
     {
         get => this.btn_Ok.Text;

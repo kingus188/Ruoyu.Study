@@ -16,8 +16,9 @@ public partial class UclMistake : UserControl, IBusinessControl
     private LoginStatus _loginStatus;
     private StuInfoDto _stuInfo;
     private int _subject;
-    private readonly Dictionary<string, MistakeDto> _mistakes = [];
-    private readonly QueryMistakeDto _queryCondition = new QueryMistakeDto
+
+    private Dictionary<string, MistakeDto> _mistakes = [];
+    private readonly QueryMistakeDto _queryCondition = new()
     {
         TackCount = 5,
     };
@@ -34,15 +35,18 @@ public partial class UclMistake : UserControl, IBusinessControl
         _loginStatus = loginStatus;
         _stuInfo = stuInfo;
         _subject = subject;
+
         _queryCondition.SubjectId = _subject;
 
         if (_loginStatus.IsTeacher())
         {
             SetQueryArchived(true);
+            btn_Function.Text = @"已选";
         }
-        else
+        else if(_loginStatus.IsParent())
         {
-            btn_Function.Visible = false;
+            SetQueryArchived(false);
+            btn_Function.Text = @"上传错题";
         }
 
         btn_More.Enabled = false;
@@ -66,14 +70,14 @@ public partial class UclMistake : UserControl, IBusinessControl
 
     private void ReloadData()
     {
-        _mistakes.Clear();
         dataGridView.DataSource = null;
+        _mistakes = new Dictionary<string, MistakeDto>();
         TyrShowMoreMistake();
     }
 
     private bool TyrShowMoreMistake()
     {
-        _queryCondition.Before = _mistakes.Values.LastOrDefault()?.Date ?? DateTime.Now;
+        _queryCondition.Before = _mistakes.Values.LastOrDefault()?.Date ?? DateTime.Now.AddMinutes(10);
         var data = MistakeApi.Query(_stuInfo.Id, _queryCondition);
 
         if (data is not { Count: > 0 }) return false;
@@ -119,6 +123,10 @@ public partial class UclMistake : UserControl, IBusinessControl
         if (_loginStatus.IsTeacher())
         {
             TeacherCreateTask();
+        }
+        else if (_loginStatus.IsParent())
+        {
+            ParentAddMistake();
         }
     }
 
@@ -170,6 +178,28 @@ public partial class UclMistake : UserControl, IBusinessControl
         if (form.ShowDialog(this) != DialogResult.OK) return;
 
         ReloadData();
+    }
+
+    private void ParentAddMistake()
+    {
+        if (_loginStatus.IsTeacher()) return;
+        using var form = new UploadImageForm();
+        if (form.OpenFileShowDialog() != DialogResult.OK) return;
+
+        var success = MistakeApi.Commit(_stuInfo.Id, new AddMistakeDto
+        {
+            SubjectId = _subject,
+            Grade = _stuInfo.Grade,
+            ImageData = Convert.ToBase64String(form.ImageBytes.ToArray())
+        });
+        if(!success)
+        {
+            MessageBox.Show(@"上传失败");
+        }
+        else
+        {
+            ReloadData();
+        }
     }
 
     #endregion

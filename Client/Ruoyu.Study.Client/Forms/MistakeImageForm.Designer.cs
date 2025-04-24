@@ -44,15 +44,15 @@ namespace Ruoyu.Study.Client.Forms
             // 
             pal_Bottom.Controls.Add(btn_Ok);
             pal_Bottom.Dock = DockStyle.Bottom;
-            pal_Bottom.Location = new Point(0, 404);
+            pal_Bottom.Location = new Point(0, 80);
             pal_Bottom.Name = "pal_Bottom";
-            pal_Bottom.Size = new Size(800, 46);
+            pal_Bottom.Size = new Size(144, 46);
             pal_Bottom.TabIndex = 0;
             // 
             // btn_Ok
             // 
             btn_Ok.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btn_Ok.Location = new Point(713, 12);
+            btn_Ok.Location = new Point(57, 12);
             btn_Ok.Name = "btn_Ok";
             btn_Ok.Size = new Size(75, 23);
             btn_Ok.TabIndex = 1;
@@ -63,16 +63,16 @@ namespace Ruoyu.Study.Client.Forms
             // pal_Content
             // 
             pal_Content.Controls.Add(picBox);
-            pal_Content.Location = new Point(32, 30);
+            pal_Content.Location = new Point(12, 12);
             pal_Content.Name = "pal_Content";
-            pal_Content.Size = new Size(573, 292);
+            pal_Content.Size = new Size(120, 60);
             pal_Content.TabIndex = 1;
             // 
             // picBox
             // 
-            picBox.Location = new Point(33, 27);
+            picBox.Location = new Point(7, 7);
             picBox.Name = "picBox";
-            picBox.Size = new Size(240, 179);
+            picBox.Size = new Size(94, 38);
             picBox.TabIndex = 0;
             picBox.TabStop = false;
             // 
@@ -80,7 +80,7 @@ namespace Ruoyu.Study.Client.Forms
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 450);
+            ClientSize = new Size(144, 126);
             Controls.Add(pal_Content);
             Controls.Add(pal_Bottom);
             Name = "MistakeImageForm";
