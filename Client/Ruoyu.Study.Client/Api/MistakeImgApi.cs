@@ -7,6 +7,13 @@ namespace Ruoyu.Study.Client.Api;
 
 internal static class MistakeImgApi
 {
+    public enum EnumImageAction
+    {
+        Upload = 0,
+        Enhance = 1,
+        Erase = 2
+    }
+
     public static string GetName(int actionType)
     {
         return actionType switch
@@ -40,6 +47,18 @@ internal static class MistakeImgApi
                 MistakeId = mistakeId,
                 ImageData = Convert.ToBase64String(image)
             });
+        return ret.Item2;
+    }
+
+    public static MistakeProcessLogDto Enhance(MistakeImgLogDto dto, string stu)
+    {
+        var ret = WebApiClient.Instance.PostWithToken<MistakeImgLogDto, MistakeProcessLogDto>($"Mistake/Img/Enhance?stu={stu}", dto);
+        return ret.Item2;
+    }
+
+    public static MistakeProcessLogDto Erase(MistakeImgLogDto dto, string stu)
+    {
+        var ret = WebApiClient.Instance.PostWithToken<MistakeImgLogDto, MistakeProcessLogDto>($"Mistake/Img/Erase?stu={stu}", dto);
         return ret.Item2;
     }
 

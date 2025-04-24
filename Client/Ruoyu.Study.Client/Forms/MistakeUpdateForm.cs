@@ -4,7 +4,6 @@ using Ruoyu.Study.Client.Api;
 using Ruoyu.Study.Client.Base;
 using System.Collections.Generic;
 using System.Drawing;
-using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -61,24 +60,52 @@ public partial class MistakeUpdateForm : ImageFormBase
         TurnImage(false);
     }
 
-    private void btn_Upload_Click(object sender, System.EventArgs e)
+    private void btn_Erase_Click(object sender, System.EventArgs e)
     {
-        using var dlg = new OpenFileDialog();
-        dlg.Filter = @"Image Files (*.bmp;*.jpg;*.jpeg;*.png)|*.bmp;*.jpg;*.jpeg;*.png";
-        if (dlg.ShowDialog() != DialogResult.OK
-            || string.IsNullOrEmpty(dlg.FileName)
-            || !File.Exists(dlg.FileName))
+        if (cbx_ImgLogs.SelectedItem is not ImgLogViewModel viewModel 
+            || viewModel.IsSource() == false)
         {
+            MessageBox.Show(@"请选择原始错题记录");
             return;
         }
 
-        var log = MistakeImgApi.Upload(_mistake.Id, File.ReadAllBytes(dlg.FileName), _stuInfo.Id);
+        var log = MistakeImgApi.Erase(new MistakeImgLogDto
+        {
+            MistakeId = viewModel.Mistake.Id
+        }, _stuInfo.Id);
+        AddNewImgLog(log);
+    }
+
+    private void btn_Enhance_Click(object sender, System.EventArgs e)
+    {
+        if (cbx_ImgLogs.SelectedItem is not ImgLogViewModel viewModel
+            || viewModel.IsSource() 
+            || viewModel.IsLog() && viewModel.LogItem.Action == (int)MistakeImgApi.EnumImageAction.Enhance)
+        {
+            MessageBox.Show(@"请选择原始错题记录或笔迹抹除记录");
+            return;
+        }
+
+        var log = MistakeImgApi.Enhance(new MistakeImgLogDto
+        {
+            MistakeId = _mistake.Id,
+            ProcessLogId = viewModel.LogItem?.Id
+        }, _stuInfo.Id);
+        AddNewImgLog(log);
+    }
+
+    private void btn_Upload_Click(object sender, System.EventArgs e)
+    {
+        using var form = new UploadImageForm();
+        if (form.OpenFileShowDialog() != DialogResult.OK) return;
+
+        var log = MistakeImgApi.Upload(_mistake.Id, form.ImageBytes.ToArray(), _stuInfo.Id);
         AddNewImgLog(log);
     }
 
     private void btn_Commit_Click(object sender, System.EventArgs e)
     {
-        if(cbx_ImgLogs.SelectedItem is not ImgLogViewModel viewModel)
+        if (cbx_ImgLogs.SelectedItem is not ImgLogViewModel viewModel)
         {
             MessageBox.Show(@"没有选择任何记录");
             return;
