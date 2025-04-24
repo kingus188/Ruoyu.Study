@@ -1,5 +1,5 @@
 ﻿using Qz.Infra.Auth.WebApi.Client.Dto;
-using Ruoyu.App.Service.Dto;
+using Ruoyu.App.Dto;
 using Ruoyu.Client.Base.Api;
 using Ruoyu.Study.Client.Api;
 using Ruoyu.Study.Client.Base;

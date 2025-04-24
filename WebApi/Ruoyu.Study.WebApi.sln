@@ -59,7 +59,7 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Domain", "..\..\Ruoyu
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.Infrastructure.Study.Tools", "Ruoyu.Infrastructure.Study.Tools\Ruoyu.Infrastructure.Study.Tools.csproj", "{AE4B133C-EB82-45EF-A917-390FF19A9835}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.App.Service.Dto", "..\..\Ruoyu.Core\WebApi.Common\Ruoyu.App.Service.Dto\Ruoyu.App.Service.Dto.csproj", "{6819DE10-6B06-4C7B-921A-3CD5DF4AFEE4}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Ruoyu.App.Dto", "..\..\Ruoyu.Core\WebApi.Common\Ruoyu.App.Dto\Ruoyu.App.Dto.csproj", "{6819DE10-6B06-4C7B-921A-3CD5DF4AFEE4}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "1_Presentation", "1_Presentation", "{47984B61-6982-4BFA-ABB3-D9D6D5D78101}"
 EndProject

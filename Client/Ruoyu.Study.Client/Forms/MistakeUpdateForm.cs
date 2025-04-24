@@ -1,4 +1,4 @@
-﻿using Ruoyu.App.Service.Dto;
+﻿using Ruoyu.App.Dto;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.Study.Client.Api;
 using Ruoyu.Study.Client.Base;
