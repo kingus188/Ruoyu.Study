@@ -96,7 +96,7 @@ public partial class MistakeController : RuoyuStudyStudentController
             };
 
             var ret = dbEngine.PageSelect<MistakeEntity>(where, orderBy, pageParam, out var _, out var _);
-            return Ok(ret.Select(p => p.ToDto(true)).ToList());
+            return Ok(ret.Select(p => p.ToDto(ThumbnailImage.Compress05M360)).ToList());
         });
     }
 
@@ -113,7 +113,7 @@ public partial class MistakeController : RuoyuStudyStudentController
             var mistake = dbEngine?.Select<MistakeEntity>(where, null)?.FirstOrDefault();
 
             var mistakeDto = mistake?.ToDto(compress 
-                ? (source) => ThumbnailImage.Compress(source, 1*1024*1024, 1080) 
+                ? ThumbnailImage.Compress2M1280 
                 : (source) => source);
             return mistakeDto == null ? NotFound() : Ok(mistakeDto);
         });

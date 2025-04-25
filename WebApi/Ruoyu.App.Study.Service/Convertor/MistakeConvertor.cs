@@ -44,13 +44,6 @@ internal static class MistakeConvertor
         return entity;
     }
 
-    internal static MistakeDto ToDto(this MistakeEntity entity, bool compress)
-    {
-        return entity.ToDto(compress
-            ? (source) => ThumbnailImage.Compress(source)
-            : (source) => source);
-    }
-
     internal static MistakeDto ToDto(this MistakeEntity entity, Func<byte[], byte[]> compress)
     {
         return new MistakeDto
@@ -80,12 +73,7 @@ internal static class MistakeConvertor
     internal static MistakeProcessLogDto ToDto(this MistakeProcessLogEntity entity)
     {
         var dto = entity.ToListDto();
-        dto.Image = ImageTool.ToBase64(Compress(entity.Image));
+        dto.Image = ImageTool.ToBase64(ThumbnailImage.Compress2M1280(entity.Image));
         return dto;
-    }
-
-    internal static byte[] Compress(byte[] imgData)
-    {
-        return ThumbnailImage.Compress(imgData, 2 * 1024 * 1024, 720);
     }
 }

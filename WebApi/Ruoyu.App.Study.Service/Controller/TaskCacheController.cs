@@ -7,6 +7,7 @@ using Ruoyu.App.Study.Service.Controller.Base;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
+using Ruoyu.Infrastructure.Study.Tools;
 
 namespace Ruoyu.App.Study.Service.Controller;
 
@@ -22,16 +23,16 @@ public class TaskCacheController : RuoyuStudyStudentController
         return await DoIfMyStudent(stu, dbEngine =>
         {
             var entities = dbEngine.Select<TaskUploadCacheEntity>(null, null);
-            return Ok(entities?.Select(p => p.ToDto()));
+            return Ok(entities?.Select(p => p.ToDto(ThumbnailImage.Compress1M720)));
         });
     }
 
-    [HttpPost("Upload")]
-    [ProducesResponseType(typeof(List<TaskUploadCacheDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Upload([FromBody] StringPayload request, [FromQuery] string stu)
-    {
-        throw new NotImplementedException();
-    }
+    //[HttpPost("Upload")]
+    //[ProducesResponseType(typeof(List<TaskUploadCacheDto>), StatusCodes.Status200OK)]
+    //public async Task<IActionResult> Upload([FromBody] StringPayload request, [FromQuery] string stu)
+    //{
+    //    throw new NotImplementedException();
+    //}
 
     [HttpGet("Detail")]
     [ProducesResponseType(typeof(TaskUploadCacheDto), StatusCodes.Status200OK)]
@@ -40,7 +41,7 @@ public class TaskCacheController : RuoyuStudyStudentController
         return await DoIfMyStudent(stu, dbEngine =>
         {
             var entity = dbEngine.SelectById<TaskUploadCacheEntity>(id);
-            return Ok(entity?.ToDto(false));
+            return Ok(entity?.ToDto());
         });
     }
 

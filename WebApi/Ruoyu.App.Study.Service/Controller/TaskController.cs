@@ -52,7 +52,7 @@ public class TaskController : RuoyuStudyStudentController
             var where = new WhereConditions();
             where.Add(TaskTable.TaskId, id);
             var items = dbEngine.Select<TaskEntity>(where, null);
-            return Ok(items.Select(p => p.ToDto()).ToList());
+            return Ok(items.Select(p => p.ToDto(ThumbnailImage.Compress1M720)).ToList());
         });
     }
 

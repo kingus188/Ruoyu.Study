@@ -8,7 +8,26 @@ namespace Ruoyu.Infrastructure.Study.Tools;
 
 public static class ThumbnailImage
 {
-    public static byte[] Compress(byte[] imageData, 
+    private const int _05M = _1M / 2;
+    private const int _1M = 1 * 1024 * 1024;
+    private const int _2M = 2 * _1M;
+
+    public static byte[] Compress05M360(byte[] imageData)
+    {
+        return Compress(imageData, _05M, 360);
+    }
+
+    public static byte[] Compress1M720(byte[] imageData)
+    {
+        return Compress(imageData, _2M, 720);
+    }
+
+    public static byte[] Compress2M1280(byte[] imageData)
+    {
+        return Compress(imageData, _2M, 1280);
+    }
+
+    private static byte[] Compress(byte[] imageData, 
         int targetSizeInBytes = 50 * 1024, // 50K
         int sizeLimitPx = 100)
     {

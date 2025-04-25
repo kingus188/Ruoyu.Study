@@ -17,7 +17,7 @@ internal static class QuestionConvertor
             Height = entity.Height,
             Level = entity.Level,
             MistakeId = entity.MistakeId,
-            Picture = ImageTool.ToBase64(ThumbnailImage.Compress(entity.Picture, 3*1024 * 1024, 1280)),
+            Picture = ImageTool.ToBase64(ThumbnailImage.Compress2M1280(entity.Picture)),
             Type = entity.Type,
             UpdatedAt = entity.UpdatedAt,
             UserId = entity.UserId,

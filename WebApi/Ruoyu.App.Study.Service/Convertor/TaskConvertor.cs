@@ -7,19 +7,24 @@ namespace Ruoyu.App.Study.Service.Convertor;
 
 internal static class TaskConvertor
 {
-    internal static TaskUploadCacheDto ToDto(this TaskUploadCacheEntity entity, bool isCompress = true)
+    internal static TaskUploadCacheDto ToDto(this TaskUploadCacheEntity entity)
+    {
+        return entity.ToDto((source) => source);
+    }
+
+    internal static TaskUploadCacheDto ToDto(this TaskUploadCacheEntity entity, Func<byte[], byte[]> compress)
     {
         return new TaskUploadCacheDto
         {
             Id = entity.Id,
             TaskItemId = entity.TaskItemId,
-            Image = isCompress ? ImageTool.ToBase64(ThumbnailImage.Compress(entity.UploadImage)) : ImageTool.ToBase64(entity.UploadImage),
+            Image = ImageTool.ToBase64(compress(entity.UploadImage))
         };
     }
 
-    internal static TaskItemDto ToDto(this TaskEntity entity, bool isCompress = true)
+    internal static TaskItemDto ToDto(this TaskEntity entity, Func<byte[], byte[]> compress)
     {
-        var ret = new TaskItemDto
+        return new TaskItemDto
         {
             ItemId = entity.ItemId,
             TaskId = entity.TaskId,
@@ -29,13 +34,8 @@ internal static class TaskConvertor
             Feedback = entity.Feedback,
             GradingDate = entity.GradingDate,
             IsCorrect = entity.IsCorrect ?? false,
+            ResultImg = ImageTool.ToBase64(compress(entity.ResultImg))
         };
-
-        if (entity.ResultImg is { Length: > 0 })
-        {
-            ret.ResultImg = isCompress ? ImageTool.ToBase64(ThumbnailImage.Compress(entity.ResultImg, 1024 * 1024, 1280)) : ImageTool.ToBase64(entity.ResultImg);
-        }
-        return ret;
     }
 
     internal static TaskUploadCacheInfo ToInfo(this TaskUploadCacheInfoDto dto)

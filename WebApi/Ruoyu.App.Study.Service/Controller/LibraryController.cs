@@ -10,10 +10,25 @@ namespace Ruoyu.App.Study.Service.Controller;
 
 [ApiController]
 [Route("[controller]")]
-[Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
 public class LibraryController : ControllerBase
 {
+    //[HttpPost("Commit")]
+    //[Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.Assistants)]
+    //public async Task<IActionResult> Commit([FromBody] AddQuestionDto request, [FromQuery] int grade, [FromQuery] int subject)
+    //{
+    //    if (grade < 1 || subject < 1)
+    //    {
+    //        return BadRequest();
+    //    }
+
+    //    return await this.RunBoolAsync(() =>
+    //    {
+    //        var dbEngine = QuestionLibraryDb.GetQuestionDb(subject, grade);
+    //    });
+    //}
+
     [HttpGet]
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
     public async Task<ActionResult<QuestionDto>> Get([FromQuery] int grade, [FromQuery] int subject, [FromQuery] string id)
     {
         if(grade < 1 || subject < 1 || string.IsNullOrEmpty(id))

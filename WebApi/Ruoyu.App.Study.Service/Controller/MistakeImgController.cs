@@ -23,7 +23,7 @@ partial class MistakeController
             var image = MistakeService.RotateImage(dbEngine, request.Value, false);
             return image == null
                 ? StatusCode(StatusCodes.Status404NotFound, "Not found")
-                : Ok(ImageTool.ToBase64(MistakeConvertor.Compress(image)));
+                : Ok(ImageTool.ToBase64(ThumbnailImage.Compress2M1280(image)));
         });
     }
 
@@ -36,7 +36,7 @@ partial class MistakeController
             var image = MistakeService.RotateImage(dbEngine, request.Value, true);
             return image == null
                 ? StatusCode(StatusCodes.Status404NotFound)
-                : Ok(ImageTool.ToBase64(MistakeConvertor.Compress(image)));
+                : Ok(ImageTool.ToBase64(ThumbnailImage.Compress2M1280(image)));
         });
     }
 
