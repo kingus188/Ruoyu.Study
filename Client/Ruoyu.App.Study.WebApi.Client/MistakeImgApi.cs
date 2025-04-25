@@ -3,9 +3,9 @@ using Ruoyu.App.Study.Dto;
 using System;
 using System.Collections.Generic;
 
-namespace Ruoyu.Study.Client.Api;
+namespace Ruoyu.App.Study.WebApi.Client;
 
-internal static class MistakeImgApi
+public static class MistakeImgApi
 {
     public enum EnumImageAction
     {

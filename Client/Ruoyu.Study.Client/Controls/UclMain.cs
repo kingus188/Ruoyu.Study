@@ -1,7 +1,7 @@
 ﻿using Qz.Infra.Auth.WebApi.Client.Dto;
 using Ruoyu.App.Dto;
+using Ruoyu.App.Study.WebApi.Client;
 using Ruoyu.Client.Base.Api;
-using Ruoyu.Study.Client.Api;
 using Ruoyu.Study.Client.Base;
 using System;
 using System.Collections.Generic;

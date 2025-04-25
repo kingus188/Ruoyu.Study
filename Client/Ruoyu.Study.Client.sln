@@ -31,6 +31,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Qz.Infra.Auth.Contract", ".
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.App.Dto", "..\..\Ruoyu.Core\WebApi.Common\Ruoyu.App.Dto\Ruoyu.App.Dto.csproj", "{1DEC2934-FAE9-3310-FD33-9DB5879448CF}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.App.Study.WebApi.Client", "Ruoyu.App.Study.WebApi.Client\Ruoyu.App.Study.WebApi.Client.csproj", "{B78E23BB-928F-4CD3-A440-8044524DADF9}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -73,6 +75,10 @@ Global
 		{1DEC2934-FAE9-3310-FD33-9DB5879448CF}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1DEC2934-FAE9-3310-FD33-9DB5879448CF}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1DEC2934-FAE9-3310-FD33-9DB5879448CF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B78E23BB-928F-4CD3-A440-8044524DADF9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B78E23BB-928F-4CD3-A440-8044524DADF9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B78E23BB-928F-4CD3-A440-8044524DADF9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B78E23BB-928F-4CD3-A440-8044524DADF9}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -87,6 +93,7 @@ Global
 		{26F0882E-8E66-4EA7-B0F2-EE8B562E1B90} = {6A71505E-C33D-429D-9644-63342F4195E0}
 		{77E3833B-2EA6-2273-CE31-A3247674F42A} = {9F85709E-7707-46E4-9D29-6D968F1210EC}
 		{1DEC2934-FAE9-3310-FD33-9DB5879448CF} = {929ED714-F172-4751-8018-85C6714DDB93}
+		{B78E23BB-928F-4CD3-A440-8044524DADF9} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {5AB069AA-C66D-4AB4-A978-CB4C00E49D9D}

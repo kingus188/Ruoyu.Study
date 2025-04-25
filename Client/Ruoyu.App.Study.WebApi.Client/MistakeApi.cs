@@ -2,9 +2,9 @@
 using Ruoyu.App.Study.Dto;
 using System.Collections.Generic;
 
-namespace Ruoyu.Study.Client.Api;
+namespace Ruoyu.App.Study.WebApi.Client;
 
-internal static class MistakeApi
+public static class MistakeApi
 {
     public static bool Commit(string stu, AddMistakeDto request)
     {

@@ -1,9 +1,9 @@
 ﻿using Qz.Infra.Auth.WebApi.Client;
 using Ruoyu.App.Study.Dto;
 
-namespace Ruoyu.Study.Client.Api;
+namespace Ruoyu.App.Study.WebApi.Client;
 
-internal static class LibraryApi
+public static class LibraryApi
 {
     public static QuestionDto Get(int grade, int subject, string id)
     {

@@ -1,6 +1,6 @@
 ﻿using Ruoyu.App.Dto;
 using Ruoyu.App.Study.Dto;
-using Ruoyu.Study.Client.Api;
+using Ruoyu.App.Study.WebApi.Client;
 using Ruoyu.Study.Client.Base;
 using System.Collections.Generic;
 using System.Drawing;
