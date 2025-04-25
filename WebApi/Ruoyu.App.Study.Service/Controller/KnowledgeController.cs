@@ -19,7 +19,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 public class KnowledgeController : ControllerBase
 {
     [HttpPost("Add")]
-    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Add([FromBody] AddKnowledgeDto request)
     {
@@ -45,7 +45,7 @@ public class KnowledgeController : ControllerBase
     }
 
     [HttpPost("Delete")]
-    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete([FromBody] StringPayload request)
     {
@@ -73,7 +73,7 @@ public class KnowledgeController : ControllerBase
     }
 
     [HttpPost("Update")]
-    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update([FromBody] KnowledgeDto request)
     {

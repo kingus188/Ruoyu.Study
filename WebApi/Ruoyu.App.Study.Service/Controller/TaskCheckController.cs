@@ -13,8 +13,9 @@ namespace Ruoyu.App.Study.Service.Controller;
 public class TaskCheckController : RuoyuStudyStudentController
 {
     [HttpPost("Grading")]
-    [ProducesResponseType(typeof(bool), 200)]
-    [ProducesResponseType(typeof(string), 500)]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Grading([FromBody] TaskGradingDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>

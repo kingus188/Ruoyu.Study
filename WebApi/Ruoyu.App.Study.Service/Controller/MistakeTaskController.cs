@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database;
@@ -8,8 +9,8 @@ namespace Ruoyu.App.Study.Service.Controller;
 
 partial class MistakeController
 {
-    [HttpPost("Redo/auto")]
-    [ProducesResponseType(typeof(string), 200)]
+    [HttpPost("Redo/Auto")]
+    [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     public async Task<IActionResult> Redo([FromBody] CreateRedoMistakeTaskDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
@@ -27,8 +28,8 @@ partial class MistakeController
         });
     }
 
-    [HttpPost("Redo/manual")]
-    [ProducesResponseType(typeof(string), 200)]
+    [HttpPost("Redo/Manual")]
+    [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     public async Task<IActionResult> Redo([FromBody] List<string> mistakes, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>

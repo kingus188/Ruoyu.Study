@@ -21,7 +21,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 public class TaskController : RuoyuStudyStudentController
 {
     [HttpGet("Unfinished")]
-    [ProducesResponseType(typeof(List<TaskInfoDto>), 200)]
+    [ProducesResponseType(typeof(List<TaskInfoDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUnfinished(string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
@@ -44,7 +44,7 @@ public class TaskController : RuoyuStudyStudentController
     }
 
     [HttpGet("Detail")]
-    [ProducesResponseType(typeof(List<TaskItemDto>), 200)]
+    [ProducesResponseType(typeof(List<TaskItemDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Detail([FromQuery] string id, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
@@ -57,7 +57,7 @@ public class TaskController : RuoyuStudyStudentController
     }
 
     [HttpPost("Commit")]
-    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     public async Task<IActionResult> Commit([FromBody] TaskCommitDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
@@ -80,7 +80,7 @@ public class TaskController : RuoyuStudyStudentController
     }
         
     [HttpPost("Print")]
-    [ProducesResponseType(typeof(PageResult<string>), 200)]
+    [ProducesResponseType(typeof(PageResult<string>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPrintDetail([FromBody] TaskQueryImageDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>

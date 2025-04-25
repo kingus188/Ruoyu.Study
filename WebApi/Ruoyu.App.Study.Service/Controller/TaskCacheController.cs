@@ -16,7 +16,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 public class TaskCacheController : RuoyuStudyStudentController
 {
     [HttpGet]
-    [ProducesResponseType(typeof(List<TaskUploadCacheDto>), 200)]
+    [ProducesResponseType(typeof(List<TaskUploadCacheDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
@@ -27,14 +27,14 @@ public class TaskCacheController : RuoyuStudyStudentController
     }
 
     [HttpPost("Upload")]
-    [ProducesResponseType(typeof(List<TaskUploadCacheDto>), 200)]
+    [ProducesResponseType(typeof(List<TaskUploadCacheDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Upload([FromBody] StringPayload request, [FromQuery] string stu)
     {
         throw new NotImplementedException();
     }
 
     [HttpGet("Detail")]
-    [ProducesResponseType(typeof(TaskUploadCacheDto), 200)]
+    [ProducesResponseType(typeof(TaskUploadCacheDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Detail(string id, string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
@@ -45,7 +45,7 @@ public class TaskCacheController : RuoyuStudyStudentController
     }
 
     [HttpPost("Delete")]
-    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     public async Task<IActionResult> Delete([FromBody] StringPayload request, string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
@@ -56,8 +56,8 @@ public class TaskCacheController : RuoyuStudyStudentController
     }
 
     [HttpPost("Commit")]
-    [ProducesResponseType(typeof(bool), 200)]
-    [ProducesResponseType(typeof(string), 500)]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Commit([FromBody] List<TaskUploadCacheInfoDto> request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
@@ -68,7 +68,7 @@ public class TaskCacheController : RuoyuStudyStudentController
                 var entities = TaskService.CheckUploadCache(dbEngine, tran, infoList);
                 if (entities == null || entities.Count < 1)
                 {
-                    return StatusCode(StatusCodes.Status500InternalServerError, "存在未识别的数据");
+                    return StatusCode(StatusCodes.Status409Conflict, "存在未识别的数据");
                 }
                 TaskService.CommitUploadCache(dbEngine, tran, entities);
                 return Ok(true);

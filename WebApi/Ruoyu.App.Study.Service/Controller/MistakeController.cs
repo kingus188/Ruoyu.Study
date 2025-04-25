@@ -21,7 +21,8 @@ namespace Ruoyu.App.Study.Service.Controller;
 public partial class MistakeController : RuoyuStudyStudentController
 {
     [HttpPost("Commit")]
-    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Commit([FromBody] AddMistakeDto request, [FromQuery] string stu) 
     {
         if(string.IsNullOrEmpty(request.ImageData)
@@ -47,7 +48,7 @@ public partial class MistakeController : RuoyuStudyStudentController
     }
 
     [HttpPost("Delete")]
-    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete([FromBody] StringPayload request, [FromQuery] string stu)
     {
@@ -59,7 +60,7 @@ public partial class MistakeController : RuoyuStudyStudentController
     }
 
     [HttpPost("Update")]
-    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update([FromBody] MistakeDto request, [FromQuery] string stu)
     {
@@ -71,7 +72,7 @@ public partial class MistakeController : RuoyuStudyStudentController
     }
 
     [HttpPost("Query")]
-    [ProducesResponseType(typeof(List<MistakeDto>), 200)]
+    [ProducesResponseType(typeof(List<MistakeDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Query([FromBody] QueryMistakeDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, () =>
@@ -100,7 +101,7 @@ public partial class MistakeController : RuoyuStudyStudentController
     }
 
     [HttpGet("Detail")]
-    [ProducesResponseType(typeof(MistakeDto), 200)]
+    [ProducesResponseType(typeof(MistakeDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Detail([FromQuery] string mistakeId, [FromQuery] string stu,
         [FromQuery] bool compress = true)
     {

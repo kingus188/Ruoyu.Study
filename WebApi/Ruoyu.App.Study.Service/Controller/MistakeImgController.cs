@@ -15,20 +15,20 @@ namespace Ruoyu.App.Study.Service.Controller;
 partial class MistakeController
 {
     [HttpPost("Img/TurnLeft")]
-    [ProducesResponseType(typeof(string), 200)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     public async Task<IActionResult> TurnLeft([FromBody] StringPayload request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
         {
             var image = MistakeService.RotateImage(dbEngine, request.Value, false);
             return image == null
-                ? StatusCode(StatusCodes.Status404NotFound)
+                ? StatusCode(StatusCodes.Status404NotFound, "Not found")
                 : Ok(ImageTool.ToBase64(MistakeConvertor.Compress(image)));
         });
     }
 
     [HttpPost("Img/TurnRight")]
-    [ProducesResponseType(typeof(string), 200)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     public async Task<IActionResult> TurnRight([FromBody] StringPayload request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
@@ -41,7 +41,7 @@ partial class MistakeController
     }
 
     [HttpPost("Img/Enhance")]
-    [ProducesResponseType(typeof(MistakeProcessLogDto), 200)]
+    [ProducesResponseType(typeof(MistakeProcessLogDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Enhance([FromBody] MistakeImgLogDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
@@ -52,7 +52,7 @@ partial class MistakeController
     }
 
     [HttpPost("Img/Erase")]
-    [ProducesResponseType(typeof(MistakeProcessLogDto), 200)]
+    [ProducesResponseType(typeof(MistakeProcessLogDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Erase([FromBody] MistakeImgLogDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
@@ -63,7 +63,7 @@ partial class MistakeController
     }
 
     [HttpPost("Img/Upload")]
-    [ProducesResponseType(typeof(MistakeProcessLogDto), 200)]
+    [ProducesResponseType(typeof(MistakeProcessLogDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Upload([FromBody] MistakeImgUploadDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
@@ -74,7 +74,7 @@ partial class MistakeController
     }
 
     [HttpPost("Img/Logs")]
-    [ProducesResponseType(typeof(List<MistakeProcessLogDto>), 200)]
+    [ProducesResponseType(typeof(List<MistakeProcessLogDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ProcessLogs([FromBody] StringPayload request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
@@ -89,7 +89,7 @@ partial class MistakeController
     }
 
     [HttpPost("Img/Logs/Detail")]
-    [ProducesResponseType(typeof(MistakeProcessLogDto), 200)]
+    [ProducesResponseType(typeof(MistakeProcessLogDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> ProcessLogDetail([FromBody] StringPayload request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
@@ -108,7 +108,7 @@ partial class MistakeController
     }
 
     [HttpPost("Img/Accept")]
-    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     public async Task<IActionResult> Accept([FromBody] MistakeImgLogDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
@@ -119,7 +119,7 @@ partial class MistakeController
     }
 
     [HttpPost("Img/Decline")]
-    [ProducesResponseType(typeof(bool), 200)]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     public async Task<IActionResult> Decline([FromBody] MistakeImgLogDto request, [FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
