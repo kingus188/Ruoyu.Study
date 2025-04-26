@@ -47,7 +47,7 @@ public class TaskCommitDto
 
 public class TaskGradingDto
 {
-    public int ItemId { get; set; }
+    public long ItemId { get; set; }
 
     public string TaskId { get; set; }
 
