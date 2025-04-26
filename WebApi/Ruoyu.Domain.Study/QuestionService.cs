@@ -32,8 +32,14 @@ public partial class QuestionService
         return Add(entity);
     }
 
-    private QuestionEntity Add(QuestionEntity entity)
+    public QuestionEntity Add(QuestionEntity entity)
     {
+        if(entity == null 
+            || entity.Picture == null && string.IsNullOrEmpty(entity.Content))
+        {
+            throw new ArgumentNullException(nameof(entity));
+        }
+
         entity.Id = Guid.NewGuid().ToString();
         entity.CreatedAt = DateTime.UtcNow;
         return GetDbEngine().Insert(entity) == 1 ? entity : null;

@@ -1,10 +1,17 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Qz.Infra.Auth.WebApi.Controller.Base;
+using Qz.Infra.Database.Condition;
+using Qz.Infra.Database.Model;
+using Qz.Infra.Database.Params;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.App.Study.Service.Database;
+using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Question;
+using Ruoyu.Infrastructure.Study.Database.Tables.Question;
 
 namespace Ruoyu.App.Study.Service.Controller;
 
@@ -12,23 +19,61 @@ namespace Ruoyu.App.Study.Service.Controller;
 [Route("[controller]")]
 public class LibraryController : ControllerBase
 {
-    //[HttpPost("Commit")]
-    //[Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.Assistants)]
-    //public async Task<IActionResult> Commit([FromBody] AddQuestionDto request, [FromQuery] int grade, [FromQuery] int subject)
-    //{
-    //    if (grade < 1 || subject < 1)
-    //    {
-    //        return BadRequest();
-    //    }
+    [HttpPost("Commit")]
+    [Authorize(Roles = RuoyuRoles.Assistants)]
+    public async Task<ActionResult<QuestionDto>> Commit([FromBody] AddQuestionDto request, [FromQuery] int grade, [FromQuery] int subject)
+    {
+        if (grade < 1 
+            || subject < 1 
+            || request == null 
+            || string.IsNullOrEmpty(request.Picture) && string.IsNullOrEmpty(request.Content))
+        {
+            return BadRequest();
+        }
 
-    //    return await this.RunBoolAsync(() =>
-    //    {
-    //        var dbEngine = QuestionLibraryDb.GetQuestionDb(subject, grade);
-    //    });
-    //}
+        return await this.RunTypeAsync(() =>
+        {
+            var service = new QuestionService(subject, grade);
+            var entity = service.Add(request.ToEntity());
+            return entity.ToDto();
+        });
+    }
+
+    [HttpPost("Query")]
+    [Authorize(Roles = RuoyuRoles.Assistants)]
+    public async Task<ActionResult<PageResult<QuestionDto>>> Query([FromBody] QueryQuestionDto request, [FromQuery] int grade, [FromQuery] int subject)
+    {
+        if (grade < 1 
+            || subject < 1 
+            || request == null 
+            || request.PageNumber < 1 
+            || request.PageSize < 1)
+        {
+            return BadRequest();
+        }
+
+        return await this.RunTypeAsync(() =>
+        {
+            var orderBy = new OrderByCondition(QuestionTable.CreatedAt, true);
+            var pageParam = new PageParam
+            {
+                PageSize = request.PageSize,
+                PageNumber = request.PageNumber,
+            };
+            var dbEngine = QuestionLibraryDb.GetQuestionDb(subject, grade);
+            var result = dbEngine.PageSelect<QuestionEntity>(null, orderBy, pageParam, out var totalPages, out var totalCount);
+            return new PageResult<QuestionDto>
+            {
+                Items = result.Select(p => p.ToDto()).ToList(),
+                PageNumber = request.PageNumber,
+                TotalPage = totalPages,
+                TotalCount = totalCount
+            };
+        });
+    }
 
     [HttpGet]
-    [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
+    [Authorize(Roles = RuoyuRoles.AllUser)]
     public async Task<ActionResult<QuestionDto>> Get([FromQuery] int grade, [FromQuery] int subject, [FromQuery] string id)
     {
         if(grade < 1 || subject < 1 || string.IsNullOrEmpty(id))
