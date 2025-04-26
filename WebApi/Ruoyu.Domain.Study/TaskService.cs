@@ -62,10 +62,12 @@ public static partial class TaskService
         var partialWhere = new WhereConditions();
         partialWhere.AddIsNull(TaskTable.ResultImg);
         partialWhere.AddIsNull(TaskTable.ResultTxt);
+
         var where = new WhereConditions();
         where.Add(partialWhere, WhereConnector.Or);
         where.AddIsNull(TaskTable.SubmissionDate, WhereConnector.Or);
         where.AddIsNull(TaskTable.GradingDate, WhereConnector.Or);
+
         var orderBy = new OrderByCondition(TaskInfoTable.AssignedDate, true);
         var entities = dbEngine.Select(DbConverter.ToEntity<TaskView>, TaskView.JoinTable, where, orderBy);
 
@@ -103,7 +105,7 @@ public static partial class TaskService
     }
 
     public static bool Commit(StudentDbEngine dbEngine,
-        string taskId, int itemId, byte[] image, string content)
+        string taskId, long itemId, byte[] image, string content)
     {
         return dbEngine.Executor.Execute(con =>
         {

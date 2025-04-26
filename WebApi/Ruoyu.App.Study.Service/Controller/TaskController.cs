@@ -22,24 +22,23 @@ public class TaskController : RuoyuStudyStudentController
 {
     [HttpGet("Unfinished")]
     [ProducesResponseType(typeof(List<TaskInfoDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetUnfinished(string stu)
+    public async Task<IActionResult> GetUnfinished([FromQuery] string stu)
     {
         return await DoIfMyStudent(stu, dbEngine =>
         {
-            var result = new List<TaskInfoDto>();
-            var dic = TaskService.GetUnfinished(dbEngine);
-            foreach(var group in dic)
-            {
-                result.Add(new TaskInfoDto
-                {
-                    TaskId = group.Key,
-                    AssignedDate = group.Value[0].AssignedDate,
-                    Subject = group.Value[0].Subject,
-                    Grade = group.Value[0].Grade,
-                    ItemCount = group.Value.Count,
-                });
-            }
-            return Ok(result);
+            var tasks = TaskService.GetUnfinished(dbEngine);
+            return Ok(tasks.Values.Select(p => p.ToDto()).ToList());
+        });
+    }
+
+    [HttpGet("Unfinished/Full")]
+    [ProducesResponseType(typeof(List<TaskFullInfoDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetUnfinishedFull([FromQuery] string stu)
+    {
+        return await DoIfMyStudent(stu, dbEngine =>
+        {
+            var tasks = TaskService.GetUnfinished(dbEngine);
+            return Ok(tasks.Values.Select(p => p.ToFullDto()).ToList());
         });
     }
 

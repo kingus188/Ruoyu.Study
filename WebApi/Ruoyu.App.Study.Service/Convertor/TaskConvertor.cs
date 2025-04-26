@@ -7,18 +7,28 @@ namespace Ruoyu.App.Study.Service.Convertor;
 
 internal static class TaskConvertor
 {
-    internal static TaskUploadCacheDto ToDto(this TaskUploadCacheEntity entity)
+    internal static TaskInfoDto ToDto(this List<TaskView> entities)
     {
-        return entity.ToDto((source) => source);
+        return new TaskInfoDto
+        {
+            TaskId = entities[0].TaskId,
+            AssignedDate = entities[0].AssignedDate,
+            Subject = entities[0].Subject,
+            Grade = entities[0].Grade,
+            ItemCount = entities.Count
+        };
     }
 
-    internal static TaskUploadCacheDto ToDto(this TaskUploadCacheEntity entity, Func<byte[], byte[]> compress)
+    internal static TaskFullInfoDto ToFullDto(this List<TaskView> entities)
     {
-        return new TaskUploadCacheDto
+        return new TaskFullInfoDto
         {
-            Id = entity.Id,
-            TaskItemId = entity.TaskItemId,
-            Image = ImageTool.ToBase64(compress(entity.UploadImage))
+            TaskId = entities[0].TaskId,
+            AssignedDate = entities[0].AssignedDate,
+            Subject = entities[0].Subject,
+            Grade = entities[0].Grade,
+            ItemCount = entities.Count,
+            Items = [.. entities.Select(p => p.ToDto())]
         };
     }
 
@@ -38,12 +48,40 @@ internal static class TaskConvertor
         };
     }
 
+    internal static TaskUploadCacheDto ToDto(this TaskUploadCacheEntity entity)
+    {
+        return entity.ToDto((source) => source);
+    }
+
+    internal static TaskUploadCacheDto ToDto(this TaskUploadCacheEntity entity, Func<byte[], byte[]> compress)
+    {
+        return new TaskUploadCacheDto
+        {
+            Id = entity.Id,
+            TaskItemId = entity.TaskItemId,
+            Image = ImageTool.ToBase64(compress(entity.UploadImage))
+        };
+    }
+
     internal static TaskUploadCacheInfo ToInfo(this TaskUploadCacheInfoDto dto)
     {
         return new TaskUploadCacheInfo
         {
             Id = dto.Id,
             TaskItemId = dto.TaskItemId,
+        };
+    }
+
+    private static TaskItemDto ToDto(this TaskView entity)
+    {
+        return new TaskItemDto
+        {
+            ItemId = entity.ItemId,
+            TaskId = entity.TaskId,
+            LibraryId = entity.LibraryId,
+            SubmissionDate = entity.SubmissionDate,
+            IsCorrect = entity.IsCorrect ?? false,
+            GradingDate = entity.GradingDate
         };
     }
 }

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 
 namespace Ruoyu.App.Study.Dto;
 
@@ -13,6 +14,11 @@ public class TaskInfoDto
     public DateTime AssignedDate { get; set; }
 
     public int ItemCount { get; set; }
+}
+
+public class TaskFullInfoDto : TaskInfoDto
+{
+    public List<TaskItemDto> Items { get; set; }
 }
 
 public class TaskItemDto : TaskCommitDto
@@ -30,7 +36,7 @@ public class TaskItemDto : TaskCommitDto
 
 public class TaskCommitDto
 {
-    public int ItemId { get; set; }
+    public long ItemId { get; set; }
 
     public string TaskId { get; set; }
 

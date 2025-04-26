@@ -10,6 +10,15 @@ public class TaskView
     public static JoinConditions JoinTable = new JoinConditions(TaskTable.TableName, TaskTable.TaskId,
         TaskInfoTable.TableName, TaskInfoTable.TaskId, JoinType.Left);
 
+    [MapColumn(Name = TaskInfoTable.Subject)]
+    public int Subject { get; set; }
+
+    [MapColumn(Name = TaskInfoTable.Grade)]
+    public int Grade { get; set; }
+
+    [MapColumn(Name = TaskInfoTable.AssignedDate)]
+    public DateTime AssignedDate { get; set; }
+
     [MapColumn(Name = TaskTable.ItemId)]
     public long ItemId { get; set; }
 
@@ -19,12 +28,12 @@ public class TaskView
     [MapColumn(Name = TaskTable.LibraryId)]
     public string LibraryId { get; set; }
 
-    [MapColumn(Name = TaskInfoTable.Subject)]
-    public int Subject { get; set; }
+    [MapColumn(Name = TaskTable.SubmissionDate)]
+    public DateTime? SubmissionDate { get; set; }
 
-    [MapColumn(Name = TaskInfoTable.Grade)]
-    public int Grade { get; set; }
+    [MapColumn(Name = TaskTable.IsCorrect)]
+    public bool? IsCorrect { get; set; }
 
-    [MapColumn(Name = TaskInfoTable.AssignedDate)]
-    public DateTime AssignedDate { get; set; }
+    [MapColumn(Name = TaskTable.GradingDate)]
+    public DateTime? GradingDate { get; set; }
 }
