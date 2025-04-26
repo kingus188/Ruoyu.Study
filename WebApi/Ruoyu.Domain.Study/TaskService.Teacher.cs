@@ -11,7 +11,7 @@ namespace Ruoyu.Domain.Study;
 partial class TaskService
 {
     public static bool Grading(StudentDbEngine dbEngine,
-        string taskId, int itemId, bool isCorrect, string comments)
+        string taskId, long itemId, bool isCorrect, string comments)
     {
         return dbEngine.Executor.Transaction(tran =>
         {

@@ -44,7 +44,7 @@ internal static class TaskConvertor
             Feedback = entity.Feedback,
             GradingDate = entity.GradingDate,
             IsCorrect = entity.IsCorrect ?? false,
-            ResultImg = ImageTool.ToBase64(compress(entity.ResultImg))
+            ResultImg = entity.ResultImg != null ? ImageTool.ToBase64(compress(entity.ResultImg)) : null
         };
     }
 
