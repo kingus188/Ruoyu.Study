@@ -4,12 +4,21 @@ using System;
 
 namespace Ruoyu.Domain.Study;
 
-public static partial class QuestionService
+public partial class QuestionService
 {
-    public delegate QuestionDbEngine QuestionDbHandler(int subject, int grade);
+    public static event GetQuestionDbHandler GetQuestionDb;
 
-    public static QuestionEntity Add(QuestionDbEngine dbEngine, 
-        byte[] image)
+    public QuestionService(int subject, int grade)
+    {
+        Subject = subject;
+        Grade = grade;
+    }
+
+    public int Subject { get; private set; }
+
+    public int Grade { get; private set; }
+
+    public QuestionEntity Add(byte[] image)
     {
         if (image == null || image.Length < 1)
         {
@@ -18,11 +27,31 @@ public static partial class QuestionService
 
         var entity = new QuestionEntity
         {
-            Id = Guid.NewGuid().ToString(),
-            Picture = image,
-            CreatedAt = DateTime.UtcNow
+            Picture = image
         };
+        return Add(entity);
+    }
 
-        return dbEngine.Insert(entity) == 1 ? entity : null;
+    private QuestionEntity Add(QuestionEntity entity)
+    {
+        entity.Id = Guid.NewGuid().ToString();
+        entity.CreatedAt = DateTime.UtcNow;
+        return GetDbEngine().Insert(entity) == 1 ? entity : null;
+    }
+
+    private QuestionDbEngine GetDbEngine()
+    {
+        if(Subject == 0 || Grade == 0)
+        {
+            throw new InvalidOperationException($"{nameof(Subject)} and {nameof(Grade)} not set");
+        }
+        var dbEngine = GetQuestionDb.Invoke(Subject, Grade);
+        if(dbEngine == null)
+        {
+            throw new Exception("Create question DB failed.");
+        }
+        return dbEngine;
     }
 }
+
+public delegate QuestionDbEngine GetQuestionDbHandler(int subject, int grade);

@@ -36,6 +36,12 @@ public static class ImageTool
 
     public static string ToBase64(byte[] imageData)
     {
+        if(imageData == null 
+            || imageData.Length < 1)
+        {
+            return null;
+        }
+
         return Convert.ToBase64String(imageData);
     }
 

@@ -24,4 +24,15 @@ internal static class QuestionConvertor
             Width = entity.Width
         };
     }
+
+    internal static QuestionEntity ToEntity(this AddQuestionDto dto)
+    {
+        return new QuestionEntity
+        {
+            Level = dto.Level,
+            Type = dto.Type,
+            Picture = ImageTool.FromBase64(dto.Picture),
+            Content = dto.Content
+        };
+    }
 }

@@ -113,7 +113,7 @@ partial class MistakeController
     {
         return await DoIfMyStudent(stu, dbEngine =>
         {
-            var ret = MistakeService.AcceptImage(dbEngine, request.MistakeId, request.ProcessLogId, QuestionLibraryDb.GetQuestionDb);
+            var ret = MistakeService.AcceptImage(dbEngine, request.MistakeId, request.ProcessLogId);
             return ret ? Ok(true) : StatusCode(StatusCodes.Status404NotFound);
         });
     }

@@ -1,5 +1,6 @@
 ﻿using Qz.Infra.Database.SQLite;
 using Ruoyu.App.Study.Service.Database;
+using Ruoyu.Domain.Study;
 
 namespace Ruoyu.App.Study.Service;
 
@@ -17,7 +18,7 @@ public static class ServiceEnv
 
     private static void InitStudentDb()
     {
-        StudentDb.CreateExecutorFunc = (stuId, forceCreate) =>
+        StudentDb.CreateExecutor += (stuId, forceCreate) =>
         {
             var folder = Path.Combine(ServiceEnv.DataFolder, "studentDb");
             var dbName = $"{stuId}.db";
@@ -33,11 +34,16 @@ public static class ServiceEnv
 
     private static void InitQuestionLibDb()
     {
-        QuestionLibraryDb.CreateExecutorFunc = (subjectId, grade) =>
+        QuestionLibraryDb.CreateExecutor += (subjectId, grade) =>
         {
             var folder = Path.Combine(DataFolder, "libraryDb");
             var dbName = $"q-{subjectId}-{grade}.db";
             return new SQLiteExecutor(folder, dbName);
+        };
+
+        QuestionService.GetQuestionDb += (subjectId, grade) =>
+        {
+            return QuestionLibraryDb.GetQuestionDb(subjectId, grade);
         };
     }
 }

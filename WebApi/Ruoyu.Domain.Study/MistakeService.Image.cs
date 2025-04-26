@@ -7,7 +7,6 @@ using Ruoyu.Infrastructure.Study.Model;
 using Ruoyu.Infrastructure.Study.Tools;
 using System;
 using System.Data;
-using static Ruoyu.Domain.Study.QuestionService;
 
 namespace Ruoyu.Domain.Study;
 
@@ -69,8 +68,7 @@ partial class MistakeService
         });
     }
 
-    public static bool AcceptImage(StudentDbEngine dbEngine, string mistakeId, string processLogId,
-        QuestionDbHandler dbHandler)
+    public static bool AcceptImage(StudentDbEngine dbEngine, string mistakeId, string processLogId)
     {
         return UpdateLogStatus(dbEngine, mistakeId, processLogId,
             (tran, mistake, processLog) =>
@@ -83,8 +81,7 @@ partial class MistakeService
                 dbEngine.Update(MistakeProcessLogTable.TableName, input, where, null, tran);
 
                 // add to library
-                var questionDb = dbHandler.Invoke(mistake.Subject, mistake.Grade);
-                var question = QuestionService.Add(questionDb, processLog.Image);
+                var question = new QuestionService(mistake.Subject, mistake.Grade).Add(processLog.Image);
 
                 // update mistake library id.
                 MistakeService.UpdateLibraryId(dbEngine, mistakeId, question.Id, null, tran);

@@ -31,6 +31,12 @@ public static class ThumbnailImage
         int targetSizeInBytes = 50 * 1024, // 50K
         int sizeLimitPx = 100)
     {
+        if(imageData == null 
+            || imageData.Length < 1)
+        {
+            return null;
+        }
+
         // 检查是否需要按比例缩小图像
         using var image = Image.Load(imageData);
         if (image.Width > sizeLimitPx || image.Height > sizeLimitPx)

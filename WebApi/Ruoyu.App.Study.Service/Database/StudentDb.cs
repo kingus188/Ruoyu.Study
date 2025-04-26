@@ -6,9 +6,9 @@ namespace Ruoyu.App.Study.Service.Database;
 
 internal static class StudentDb
 {
-    internal static Func<string, bool, DbExecutor> CreateExecutorFunc;
+    internal static event CreateStudentDbExecutorHandler CreateExecutor;
 
-    private static readonly MemoryCache StuDbCache = new MemoryCache(new MemoryCacheOptions());
+    private static readonly MemoryCache StuDbCache = new(new MemoryCacheOptions());
     private static readonly MemoryCacheEntryOptions StuDbCacheOption = new()
     {
         SlidingExpiration = TimeSpan.FromMinutes(30)
@@ -27,7 +27,7 @@ internal static class StudentDb
             return stuDbEngine;
         }
 
-        var executor = CreateExecutorFunc(studentId, forceCreate);
+        var executor = CreateExecutor(studentId, forceCreate);
         if(executor == null)
         {
             return null;
@@ -38,3 +38,5 @@ internal static class StudentDb
         return stuDbEngine;
     }
 }
+
+internal delegate DbExecutor CreateStudentDbExecutorHandler(string studentId, bool forceCreate = true);
