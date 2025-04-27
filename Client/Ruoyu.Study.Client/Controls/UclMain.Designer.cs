@@ -47,14 +47,14 @@ namespace Ruoyu.Study.Client.Controls
             pal_Top.Location = new Point(0, 0);
             pal_Top.Margin = new Padding(2);
             pal_Top.Name = "pal_Top";
-            pal_Top.Size = new Size(688, 58);
+            pal_Top.Size = new Size(688, 46);
             pal_Top.TabIndex = 0;
             // 
             // cbx_MyStudent
             // 
             cbx_MyStudent.DropDownStyle = ComboBoxStyle.DropDownList;
             cbx_MyStudent.FormattingEnabled = true;
-            cbx_MyStudent.Location = new Point(15, 16);
+            cbx_MyStudent.Location = new Point(12, 12);
             cbx_MyStudent.Name = "cbx_MyStudent";
             cbx_MyStudent.Size = new Size(121, 25);
             cbx_MyStudent.TabIndex = 0;
@@ -65,10 +65,10 @@ namespace Ruoyu.Study.Client.Controls
             tabControl.Controls.Add(tabPage1);
             tabControl.Controls.Add(tabPage2);
             tabControl.Dock = DockStyle.Fill;
-            tabControl.Location = new Point(0, 58);
+            tabControl.Location = new Point(0, 46);
             tabControl.Name = "tabControl";
             tabControl.SelectedIndex = 0;
-            tabControl.Size = new Size(688, 423);
+            tabControl.Size = new Size(688, 435);
             tabControl.TabIndex = 1;
             // 
             // tabPage1
@@ -76,7 +76,7 @@ namespace Ruoyu.Study.Client.Controls
             tabPage1.Location = new Point(4, 26);
             tabPage1.Name = "tabPage1";
             tabPage1.Padding = new Padding(3);
-            tabPage1.Size = new Size(680, 393);
+            tabPage1.Size = new Size(680, 405);
             tabPage1.TabIndex = 0;
             tabPage1.Text = "tabPage1";
             tabPage1.UseVisualStyleBackColor = true;
@@ -91,14 +91,14 @@ namespace Ruoyu.Study.Client.Controls
             tabPage2.Text = "tabPage2";
             tabPage2.UseVisualStyleBackColor = true;
             // 
-            // UclTeacher
+            // UclMain
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
             Controls.Add(tabControl);
             Controls.Add(pal_Top);
             Margin = new Padding(2);
-            Name = "UclTeacher";
+            Name = "UclMain";
             Size = new Size(688, 481);
             pal_Top.ResumeLayout(false);
             tabControl.ResumeLayout(false);

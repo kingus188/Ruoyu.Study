@@ -8,6 +8,11 @@ internal static class QuestionConvertor
 {
     internal static QuestionDto ToDto(this QuestionEntity entity)
     {
+        return entity.ToDto(ThumbnailImage.Compress2M1280);
+    }
+
+    internal static QuestionDto ToDto(this QuestionEntity entity, Func<byte[], byte[]> compress)
+    {
         return new QuestionDto
         {
             Id = entity.Id,
@@ -17,7 +22,7 @@ internal static class QuestionConvertor
             Height = entity.Height,
             Level = entity.Level,
             MistakeId = entity.MistakeId,
-            Picture = ImageTool.ToBase64(ThumbnailImage.Compress2M1280(entity.Picture)),
+            Picture = ImageTool.ToBase64(compress(entity.Picture)),
             Type = entity.Type,
             UpdatedAt = entity.UpdatedAt,
             UserId = entity.UserId,

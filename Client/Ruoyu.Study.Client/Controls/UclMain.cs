@@ -25,16 +25,16 @@ public partial class UclMain : UserControl
     {
         _loginStatus = loginStatus;
 
-        switch(_loginStatus.Role)
+        if(_loginStatus.IsTeacher())
         {
-            case Roles.Teacher:
-                AddTablePage("查阅错题", new UclMistake());
-                AddTablePage("批改作业", new UclTask());
-                break;
-            case Roles.Parents:
-                AddTablePage("错题管理", new UclMistake());
-                AddTablePage("提交作业", new UclTask());
-                break;
+            AddTablePage("查阅错题", new UclMistake());
+            AddTablePage("批改作业", new UclTask());
+            AddTablePage("题库管理", new UclQuestion());
+        }
+        else if(_loginStatus.IsParent())
+        {
+            AddTablePage("错题管理", new UclMistake());
+            AddTablePage("提交作业", new UclTask());
         }
 
         var stu = StudentApi.Get();
@@ -76,7 +76,7 @@ public partial class UclMain : UserControl
         tabControl.Controls.Add(page);
 
         page.Name = pageName;
-        page.Padding = new Padding();
+        page.Padding = new Padding(3);
         page.Text = pageName;
         page.UseVisualStyleBackColor = true;
 

@@ -1,6 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Qz.Infra.Auth.WebApi.Controller.Base;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Model;
@@ -12,6 +11,7 @@ using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Question;
 using Ruoyu.Infrastructure.Study.Database.Tables.Question;
+using Ruoyu.Infrastructure.Study.Tools;
 
 namespace Ruoyu.App.Study.Service.Controller;
 
@@ -47,7 +47,7 @@ public class LibraryController : ControllerBase
             || subject < 1 
             || request == null 
             || request.PageNumber < 1 
-            || request.PageSize < 1)
+            || request.PageSize < 1 || request.PageSize > 10)
         {
             return BadRequest();
         }
@@ -64,7 +64,7 @@ public class LibraryController : ControllerBase
             var result = dbEngine.PageSelect<QuestionEntity>(null, orderBy, pageParam, out var totalPages, out var totalCount);
             return new PageResult<QuestionDto>
             {
-                Items = result.Select(p => p.ToDto()).ToList(),
+                Items = result.Select(p => p.ToDto(ThumbnailImage.Compress05M360)).ToList(),
                 PageNumber = request.PageNumber,
                 TotalPage = totalPages,
                 TotalCount = totalCount
