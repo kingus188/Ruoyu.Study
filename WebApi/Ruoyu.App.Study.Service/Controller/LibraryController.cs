@@ -47,7 +47,7 @@ public class LibraryController : ControllerBase
             || subject < 1 
             || request == null 
             || request.PageNumber < 1 
-            || request.PageSize < 1 || request.PageSize > 10)
+            || request.PageSize < 1 || request.PageSize > 30)
         {
             return BadRequest();
         }
