@@ -74,6 +74,7 @@ namespace Ruoyu.Study.Client.Forms
             btn_Ok.TabIndex = 1;
             btn_Ok.Text = "OK";
             btn_Ok.UseVisualStyleBackColor = true;
+            btn_Ok.Click += btn_Ok_Click;
             // 
             // QuestionForm
             // 

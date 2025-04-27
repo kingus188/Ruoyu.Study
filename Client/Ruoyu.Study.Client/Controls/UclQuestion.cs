@@ -13,6 +13,9 @@ public partial class UclQuestion : UserControl, IBusinessControl
     private StuInfoDto _stuInfo;
     private int _subject;
 
+    private const int PageSize = 20;
+    private PageResultDto<QuestionDto> _currentData;
+
     public UclQuestion()
     {
         InitializeComponent();
@@ -23,15 +26,13 @@ public partial class UclQuestion : UserControl, IBusinessControl
         _stuInfo = stuInfo;
         _subject = subject;
 
-        dataGridView.DataSource = null;
+        ShowQuestions(null);
     }
 
     private void btn_Query_Click(object sender, System.EventArgs e)
     {
-        var response = LibraryApi.Query(_stuInfo.Grade, _subject, new QueryQuestionDto());
-        if (response?.Items == null || response.Items.Count < 1) return;
-
-        dataGridView.DataSource = response.Items;
+        var request = new QueryQuestionDto { PageSize = PageSize };
+        Query(request);
     }
 
     private void dataGridView_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
@@ -44,5 +45,54 @@ public partial class UclQuestion : UserControl, IBusinessControl
 
         using var form = new QuestionForm();
         form.ShowQuestion(_stuInfo.Grade, _subject, selected.Id);
+    }
+
+    private void btn_Pre_Click(object sender, System.EventArgs e)
+    {
+        if (_currentData == null) return;
+        if (_currentData.PageNumber <= 1) return;
+        var request = new QueryQuestionDto
+        {
+            PageNumber = _currentData.PageNumber - 1,
+            PageSize = PageSize
+        };
+        Query(request);
+    }
+
+    private void btn_Next_Click(object sender, System.EventArgs e)
+    {
+        if (_currentData == null) return;
+        if (_currentData.PageNumber == _currentData.TotalPage) return;
+        var request = new QueryQuestionDto
+        {
+            PageNumber = _currentData.PageNumber + 1,
+            PageSize = PageSize
+        };
+        Query(request);
+    }
+
+    private void Query(QueryQuestionDto request)
+    {
+        var response = LibraryApi.Query(_stuInfo.Grade, _subject, request);
+        if (response?.Items == null || response.Items.Count < 1) return;
+
+        _currentData = response;
+        ShowQuestions(_currentData);
+    }
+
+    private void ShowQuestions(PageResultDto<QuestionDto> data)
+    {
+        if (data == null)
+        {
+            dataGridView.DataSource = null;
+            pal_Page.Visible = false;
+        }
+        else
+        {
+            dataGridView.DataSource = data.Items;
+            pal_Page.Visible = true;
+            lbl_Total.Text = $@"总页:{data.TotalPage}";
+            lbl_Current.Text = $@"当前:{data.PageNumber}";
+        }
     }
 }

@@ -23,4 +23,10 @@ public partial class QuestionForm : ImageFormBase
         this.ShowImageByBase64String(question.Picture);
         return this.ShowDialog();
     }
+
+    private void btn_Ok_Click(object sender, System.EventArgs e)
+    {
+        DialogResult = DialogResult.OK;
+        Close();
+    }
 }

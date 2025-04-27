@@ -31,8 +31,16 @@
             pal_Top = new System.Windows.Forms.Panel();
             btn_Query = new System.Windows.Forms.Button();
             dataGridView = new System.Windows.Forms.DataGridView();
+            pal_Bottom = new System.Windows.Forms.Panel();
+            pal_Page = new System.Windows.Forms.Panel();
+            lbl_Total = new System.Windows.Forms.Label();
+            lbl_Current = new System.Windows.Forms.Label();
+            btn_Pre = new System.Windows.Forms.Button();
+            btn_Next = new System.Windows.Forms.Button();
             pal_Top.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dataGridView).BeginInit();
+            pal_Bottom.SuspendLayout();
+            pal_Page.SuspendLayout();
             SuspendLayout();
             // 
             // pal_Top
@@ -67,16 +75,83 @@
             dataGridView.TabIndex = 1;
             dataGridView.CellDoubleClick += dataGridView_CellDoubleClick;
             // 
+            // pal_Bottom
+            // 
+            pal_Bottom.Controls.Add(pal_Page);
+            pal_Bottom.Dock = System.Windows.Forms.DockStyle.Bottom;
+            pal_Bottom.Location = new System.Drawing.Point(0, 291);
+            pal_Bottom.Name = "pal_Bottom";
+            pal_Bottom.Size = new System.Drawing.Size(579, 46);
+            pal_Bottom.TabIndex = 2;
+            // 
+            // pal_Page
+            // 
+            pal_Page.Controls.Add(lbl_Total);
+            pal_Page.Controls.Add(lbl_Current);
+            pal_Page.Controls.Add(btn_Pre);
+            pal_Page.Controls.Add(btn_Next);
+            pal_Page.Dock = System.Windows.Forms.DockStyle.Right;
+            pal_Page.Location = new System.Drawing.Point(270, 0);
+            pal_Page.Name = "pal_Page";
+            pal_Page.Size = new System.Drawing.Size(309, 46);
+            pal_Page.TabIndex = 0;
+            // 
+            // lbl_Total
+            // 
+            lbl_Total.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
+            lbl_Total.AutoSize = true;
+            lbl_Total.Location = new System.Drawing.Point(23, 15);
+            lbl_Total.Name = "lbl_Total";
+            lbl_Total.Size = new System.Drawing.Size(43, 17);
+            lbl_Total.TabIndex = 2;
+            lbl_Total.Text = "label2";
+            // 
+            // lbl_Current
+            // 
+            lbl_Current.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
+            lbl_Current.AutoSize = true;
+            lbl_Current.Location = new System.Drawing.Point(171, 15);
+            lbl_Current.Name = "lbl_Current";
+            lbl_Current.Size = new System.Drawing.Size(43, 17);
+            lbl_Current.TabIndex = 1;
+            lbl_Current.Text = "label1";
+            // 
+            // btn_Pre
+            // 
+            btn_Pre.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
+            btn_Pre.Location = new System.Drawing.Point(83, 12);
+            btn_Pre.Name = "btn_Pre";
+            btn_Pre.Size = new System.Drawing.Size(75, 23);
+            btn_Pre.TabIndex = 0;
+            btn_Pre.Text = "上一页";
+            btn_Pre.UseVisualStyleBackColor = true;
+            btn_Pre.Click += btn_Pre_Click;
+            // 
+            // btn_Next
+            // 
+            btn_Next.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
+            btn_Next.Location = new System.Drawing.Point(225, 12);
+            btn_Next.Name = "btn_Next";
+            btn_Next.Size = new System.Drawing.Size(75, 23);
+            btn_Next.TabIndex = 0;
+            btn_Next.Text = "下一页";
+            btn_Next.UseVisualStyleBackColor = true;
+            btn_Next.Click += btn_Next_Click;
+            // 
             // UclQuestion
             // 
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 17F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            Controls.Add(pal_Bottom);
             Controls.Add(dataGridView);
             Controls.Add(pal_Top);
             Name = "UclQuestion";
             Size = new System.Drawing.Size(579, 337);
             pal_Top.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)dataGridView).EndInit();
+            pal_Bottom.ResumeLayout(false);
+            pal_Page.ResumeLayout(false);
+            pal_Page.PerformLayout();
             ResumeLayout(false);
         }
 
@@ -85,5 +160,11 @@
         private System.Windows.Forms.Panel pal_Top;
         private System.Windows.Forms.DataGridView dataGridView;
         private System.Windows.Forms.Button btn_Query;
+        private System.Windows.Forms.Panel pal_Bottom;
+        private System.Windows.Forms.Panel pal_Page;
+        private System.Windows.Forms.Label lbl_Total;
+        private System.Windows.Forms.Label lbl_Current;
+        private System.Windows.Forms.Button btn_Pre;
+        private System.Windows.Forms.Button btn_Next;
     }
 }

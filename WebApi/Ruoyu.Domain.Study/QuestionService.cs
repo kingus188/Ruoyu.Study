@@ -4,19 +4,13 @@ using System;
 
 namespace Ruoyu.Domain.Study;
 
-public partial class QuestionService
+public partial class QuestionService(int subject, int grade)
 {
     public static event GetQuestionDbHandler GetQuestionDb;
 
-    public QuestionService(int subject, int grade)
-    {
-        Subject = subject;
-        Grade = grade;
-    }
+    public int Subject { get; private init; } = subject;
 
-    public int Subject { get; private set; }
-
-    public int Grade { get; private set; }
+    public int Grade { get; private init; } = grade;
 
     public QuestionEntity Add(byte[] image)
     {
@@ -51,7 +45,7 @@ public partial class QuestionService
         {
             throw new InvalidOperationException($"{nameof(Subject)} and {nameof(Grade)} not set");
         }
-        var dbEngine = GetQuestionDb.Invoke(Subject, Grade);
+        var dbEngine = GetQuestionDb?.Invoke(Subject, Grade);
         if(dbEngine == null)
         {
             throw new Exception("Create question DB failed.");
