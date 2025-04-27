@@ -74,7 +74,11 @@ public partial class UclQuestion : UserControl, IBusinessControl
     private void Query(QueryQuestionDto request)
     {
         var response = LibraryApi.Query(_stuInfo.Grade, _subject, request);
-        if (response?.Items == null || response.Items.Count < 1) return;
+        if (response?.Items == null || response.Items.Count < 1)
+        {
+            MessageBox.Show(@"无任何数据");
+            return;
+        }
 
         _currentData = response;
         ShowQuestions(_currentData);
