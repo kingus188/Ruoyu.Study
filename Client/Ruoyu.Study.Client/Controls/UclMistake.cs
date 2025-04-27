@@ -184,7 +184,7 @@ public partial class UclMistake : UserControl, IBusinessControl
     {
         if (_loginStatus.IsTeacher()) return;
         using var form = new UploadImageForm();
-        if (form.OpenFileShowDialog() != DialogResult.OK) return;
+        if (form.OpenFileShowDialog(_subject, _stuInfo.Grade, _stuInfo) != DialogResult.OK) return;
 
         var success = MistakeApi.Commit(_stuInfo.Id, new AddMistakeDto
         {

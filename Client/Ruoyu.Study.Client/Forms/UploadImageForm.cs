@@ -1,4 +1,6 @@
-﻿using Ruoyu.Study.Client.Base;
+﻿using Ruoyu.App.Dto;
+using Ruoyu.Client.Base.Api;
+using Ruoyu.Study.Client.Base;
 using System;
 using System.IO;
 using System.Windows.Forms;
@@ -18,7 +20,7 @@ public partial class UploadImageForm : ImageFormBase
         MinimumSize = new System.Drawing.Size(210, 140);
     }
 
-    public DialogResult OpenFileShowDialog()
+    public DialogResult OpenFileShowDialog(int subject = 0, int grade = 0, StuInfoDto stu = null)
     {
         var file = OpenFile();
         if (string.IsNullOrEmpty(file))
@@ -26,6 +28,18 @@ public partial class UploadImageForm : ImageFormBase
             DialogResult = DialogResult.Cancel;
             this.Close();
         }
+
+
+        var title = string.Empty;
+        if (stu != null)
+        {
+            title = $"{stu.Name} - ";
+        }
+        if(subject > 0 && grade > 0)
+        {
+            title += ($"{SubjectApi.GetSubjectName(subject)} - {GradeApi.GetGradeName(grade)}");
+        }
+        Text = title;
 
         ShowImageByPath(file);
         return this.ShowDialog();
