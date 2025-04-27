@@ -17,4 +17,10 @@ public static class LibraryApi
         var ret = WebApiClient.Instance.PostWithToken<QueryQuestionDto, PageResultDto<QuestionDto>>($"Library/Query?grade={grade}&subject={subject}", request);
         return ret.Item2;
     }
+
+    public static QuestionDto Commit(int grade, int subject, AddQuestionDto request)
+    {
+        var ret = WebApiClient.Instance.PostWithToken<AddQuestionDto, QuestionDto>($"Library/Commit?grade={grade}&subject={subject}", request);
+        return ret.Item2;
+    }
 }

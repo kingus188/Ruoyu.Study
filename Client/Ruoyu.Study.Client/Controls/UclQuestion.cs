@@ -4,6 +4,8 @@ using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.WebApi.Client;
 using Ruoyu.Study.Client.Base;
 using Ruoyu.Study.Client.Forms;
+using System;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Controls;
@@ -31,8 +33,26 @@ public partial class UclQuestion : UserControl, IBusinessControl
 
     private void btn_Query_Click(object sender, System.EventArgs e)
     {
-        var request = new QueryQuestionDto { PageSize = PageSize };
-        Query(request);
+        Query();
+    }
+
+    private void btn_New_Click(object sender, System.EventArgs e)
+    {
+        using var form = new QuestionUploadForm();
+        if (form.OpenFileShowDialog(_subject, _stuInfo.Grade) != DialogResult.OK) return;
+
+        var questionDto = LibraryApi.Commit(_stuInfo.Grade, _subject, new AddQuestionDto
+        {
+            Picture = Convert.ToBase64String(form.ImageBytes.ToArray())
+        });
+        if (questionDto == null)
+        {
+            MessageBox.Show(@"上传失败");
+        }
+        else
+        {
+            Query();
+        }
     }
 
     private void dataGridView_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
@@ -43,7 +63,7 @@ public partial class UclQuestion : UserControl, IBusinessControl
             return;
         }
 
-        using var form = new QuestionForm();
+        using var form = new QuestionShowForm();
         form.ShowQuestion(_stuInfo.Grade, _subject, selected.Id);
     }
 
@@ -71,8 +91,13 @@ public partial class UclQuestion : UserControl, IBusinessControl
         Query(request);
     }
 
-    private void Query(QueryQuestionDto request)
+    private void Query(QueryQuestionDto request = null)
     {
+        if(request == null)
+        {
+            request = new QueryQuestionDto { PageSize = PageSize };
+        }
+
         var response = LibraryApi.Query(_stuInfo.Grade, _subject, request);
         if (response?.Items == null || response.Items.Count < 1)
         {

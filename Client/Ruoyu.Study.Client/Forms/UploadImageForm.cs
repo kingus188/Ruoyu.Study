@@ -25,8 +25,8 @@ public partial class UploadImageForm : ImageFormBase
         var file = OpenFile();
         if (string.IsNullOrEmpty(file))
         {
-            DialogResult = DialogResult.Cancel;
             this.Close();
+            return DialogResult.Cancel;
         }
 
 

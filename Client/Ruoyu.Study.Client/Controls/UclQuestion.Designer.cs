@@ -37,6 +37,7 @@
             lbl_Current = new System.Windows.Forms.Label();
             btn_Pre = new System.Windows.Forms.Button();
             btn_Next = new System.Windows.Forms.Button();
+            btn_New = new System.Windows.Forms.Button();
             pal_Top.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dataGridView).BeginInit();
             pal_Bottom.SuspendLayout();
@@ -45,6 +46,7 @@
             // 
             // pal_Top
             // 
+            pal_Top.Controls.Add(btn_New);
             pal_Top.Controls.Add(btn_Query);
             pal_Top.Dock = System.Windows.Forms.DockStyle.Top;
             pal_Top.Location = new System.Drawing.Point(0, 0);
@@ -138,6 +140,16 @@
             btn_Next.UseVisualStyleBackColor = true;
             btn_Next.Click += btn_Next_Click;
             // 
+            // btn_New
+            // 
+            btn_New.Location = new System.Drawing.Point(93, 12);
+            btn_New.Name = "btn_New";
+            btn_New.Size = new System.Drawing.Size(75, 23);
+            btn_New.TabIndex = 1;
+            btn_New.Text = "新增";
+            btn_New.UseVisualStyleBackColor = true;
+            btn_New.Click += btn_New_Click;
+            // 
             // UclQuestion
             // 
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 17F);
@@ -166,5 +178,6 @@
         private System.Windows.Forms.Label lbl_Current;
         private System.Windows.Forms.Button btn_Pre;
         private System.Windows.Forms.Button btn_Next;
+        private System.Windows.Forms.Button btn_New;
     }
 }

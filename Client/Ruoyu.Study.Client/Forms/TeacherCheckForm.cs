@@ -65,7 +65,7 @@ public partial class TeacherCheckForm : ImageFormBase
 
     private void btn_Source_Click(object sender, EventArgs e)
     {
-        using var form = new QuestionForm();
+        using var form = new QuestionShowForm();
         form.ShowQuestion(_student.Grade, _subject, _taskItem.LibraryId);
     }
 

@@ -4,9 +4,9 @@ using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Forms;
 
-public partial class QuestionForm : ImageFormBase
+public partial class QuestionShowForm : ImageFormBase
 {
-    public QuestionForm()
+    public QuestionShowForm()
     {
         InitializeComponent();
     }
