@@ -24,7 +24,7 @@ public class TaskController : RuoyuStudyStudentController
     [ProducesResponseType(typeof(List<TaskInfoDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUnfinished([FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var tasks = TaskService.GetUnfinished(dbEngine);
             return Ok(tasks.Values.Select(p => p.ToDto()).ToList());
@@ -35,7 +35,7 @@ public class TaskController : RuoyuStudyStudentController
     [ProducesResponseType(typeof(List<TaskFullInfoDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUnfinishedFull([FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var tasks = TaskService.GetUnfinished(dbEngine);
             return Ok(tasks.Values.Select(p => p.ToFullDto()).ToList());
@@ -46,7 +46,7 @@ public class TaskController : RuoyuStudyStudentController
     [ProducesResponseType(typeof(List<TaskItemDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Detail([FromQuery] string id, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var where = new WhereConditions();
             where.Add(TaskTable.TaskId, id);
@@ -59,7 +59,7 @@ public class TaskController : RuoyuStudyStudentController
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     public async Task<IActionResult> Commit([FromBody] TaskCommitDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var image = ImageTool.FromBase64(request.ResultImg);
             try
@@ -82,7 +82,7 @@ public class TaskController : RuoyuStudyStudentController
     [ProducesResponseType(typeof(PageResult<string>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPrintDetail([FromBody] TaskQueryImageDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var pageParam = new PageQueryDto { PageNumber = request.PageNumber, PageSize = request.PageSize}.GetPageParam();
             return dbEngine.Executor.Transaction(tran =>

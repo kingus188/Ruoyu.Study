@@ -7,21 +7,25 @@ namespace Ruoyu.App.Study.Service.Controller.Base;
 
 public abstract class RuoyuStudyStudentController : RuoyuStudentController
 {
-    protected async Task<IActionResult> DoIfMyStudent(string studentId, Func<StudentDbEngine, IActionResult> func)
+    protected async Task<IActionResult> UserStudentDbAsync(string studentId, UserStudentDbOperation<IActionResult> func)
     {
-        return await DoIfMyStudent(studentId, () =>
+        return await UserStudentAsync(studentId, (userId, _) =>
         {
             var dbEngine = StudentDb.Get(studentId);
-            return func(dbEngine);
+            return func(userId, dbEngine);
         });
     }
 
-    protected async Task<IActionResult> DoIfMyStudent(string studentId, Func<StudentDbEngine, bool> func)
+    protected async Task<IActionResult> MyStudentDbAsync(string studentId, StudentDbOperation<IActionResult> func)
     {
-        return await DoIfMyStudent(studentId, () =>
+        return await MyStudentAsync(studentId, _ =>
         {
             var dbEngine = StudentDb.Get(studentId);
             return func(dbEngine);
         });
     }
 }
+
+public delegate T UserStudentDbOperation<T>(string userId, StudentDbEngine dbEngine);
+
+public delegate T StudentDbOperation<T>(StudentDbEngine dbEngine);

@@ -18,7 +18,7 @@ public class TaskCheckController : RuoyuStudyStudentController
     [ProducesResponseType(typeof(string), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Grading([FromBody] TaskGradingDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             try
             {

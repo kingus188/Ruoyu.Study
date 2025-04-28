@@ -68,7 +68,7 @@ partial class MistakeService
         });
     }
 
-    public static bool AcceptImage(StudentDbEngine dbEngine, string mistakeId, string processLogId)
+    public static bool AcceptImage(StudentDbEngine dbEngine, string userId, string studentId, string mistakeId, string processLogId)
     {
         return UpdateLogStatus(dbEngine, mistakeId, processLogId,
             (tran, mistake, processLog) =>
@@ -81,7 +81,7 @@ partial class MistakeService
                 dbEngine.Update(MistakeProcessLogTable.TableName, input, where, null, tran);
 
                 // add to library
-                var question = new QuestionService(mistake.Subject, mistake.Grade).Add(processLog.Image);
+                var question = new QuestionService(mistake.Subject, mistake.Grade).Add(userId, studentId, processLog);
 
                 // update mistake library id.
                 MistakeService.UpdateLibraryId(dbEngine, mistakeId, question.Id, null, tran);

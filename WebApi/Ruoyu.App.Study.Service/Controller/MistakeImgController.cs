@@ -18,7 +18,7 @@ partial class MistakeController
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     public async Task<IActionResult> TurnLeft([FromBody] StringPayload request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var image = MistakeService.RotateImage(dbEngine, request.Value, false);
             return image == null
@@ -31,7 +31,7 @@ partial class MistakeController
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     public async Task<IActionResult> TurnRight([FromBody] StringPayload request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var image = MistakeService.RotateImage(dbEngine, request.Value, true);
             return image == null
@@ -44,7 +44,7 @@ partial class MistakeController
     [ProducesResponseType(typeof(MistakeProcessLogDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Enhance([FromBody] MistakeImgLogDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var log = MistakeService.EnhanceImage(dbEngine, request.MistakeId, request.ProcessLogId);
             return log == null ? StatusCode(StatusCodes.Status404NotFound) : Ok(log.ToDto());
@@ -55,7 +55,7 @@ partial class MistakeController
     [ProducesResponseType(typeof(MistakeProcessLogDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Erase([FromBody] MistakeImgLogDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var log = MistakeService.EraseHandWrite(dbEngine, request.MistakeId, request.ProcessLogId);
             return log == null ? StatusCode(StatusCodes.Status404NotFound) : Ok(log.ToDto());
@@ -66,7 +66,7 @@ partial class MistakeController
     [ProducesResponseType(typeof(MistakeProcessLogDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Upload([FromBody] MistakeImgUploadDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var log = MistakeService.UploadImageLog(dbEngine, request.MistakeId, request.ImageData);
             return log == null ? StatusCode(StatusCodes.Status404NotFound) : Ok(log.ToDto());
@@ -77,7 +77,7 @@ partial class MistakeController
     [ProducesResponseType(typeof(List<MistakeProcessLogDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ProcessLogs([FromBody] StringPayload request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var where = new WhereConditions();
             where.Add(MistakeProcessLogTable.MistakeId, request.Value);
@@ -92,7 +92,7 @@ partial class MistakeController
     [ProducesResponseType(typeof(MistakeProcessLogDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> ProcessLogDetail([FromBody] StringPayload request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {   
             var where = new WhereConditions();
             where.Add(MistakeProcessLogTable.Id, request.Value);
@@ -111,9 +111,9 @@ partial class MistakeController
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     public async Task<IActionResult> Accept([FromBody] MistakeImgLogDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await UserStudentDbAsync(stu, (userId, dbEngine) =>
         {
-            var ret = MistakeService.AcceptImage(dbEngine, request.MistakeId, request.ProcessLogId);
+            var ret = MistakeService.AcceptImage(dbEngine, userId, stu, request.MistakeId, request.ProcessLogId);
             return ret ? Ok(true) : StatusCode(StatusCodes.Status404NotFound);
         });
     }
@@ -122,7 +122,7 @@ partial class MistakeController
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     public async Task<IActionResult> Decline([FromBody] MistakeImgLogDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var ret = MistakeService.DeclineImage(dbEngine, request.MistakeId, request.ProcessLogId);
             return ret ? Ok(true) : StatusCode(StatusCodes.Status404NotFound);

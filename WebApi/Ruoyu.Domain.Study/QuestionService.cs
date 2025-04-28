@@ -1,5 +1,6 @@
 ﻿using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Question;
+using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using System;
 
 namespace Ruoyu.Domain.Study;
@@ -12,16 +13,14 @@ public partial class QuestionService(int subject, int grade)
 
     public int Grade { get; private init; } = grade;
 
-    public QuestionEntity Add(byte[] image)
+    public QuestionEntity Add(string userId, string studentId, MistakeProcessLogEntity processLog)
     {
-        if (image == null || image.Length < 1)
-        {
-            throw new ArgumentNullException(nameof(image));
-        }
-
         var entity = new QuestionEntity
         {
-            Picture = image
+            Picture = processLog.Image,
+            MistakeId = processLog.MistakeId,
+            StudentId = studentId,
+            UserId = userId
         };
         return Add(entity);
     }

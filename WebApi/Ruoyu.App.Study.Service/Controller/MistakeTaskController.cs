@@ -13,7 +13,7 @@ partial class MistakeController
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     public async Task<IActionResult> Redo([FromBody] CreateRedoMistakeTaskDto request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var taskId = TaskService.New(dbEngine,
                 (StudentDbEngine engine, IDbTransaction tran, out int subject, out int grade)
@@ -32,7 +32,7 @@ partial class MistakeController
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     public async Task<IActionResult> Redo([FromBody] List<string> mistakes, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var taskId = TaskService.New(dbEngine,
                 (StudentDbEngine engine, IDbTransaction tran, out int subject, out int grade)

@@ -20,7 +20,7 @@ public class TaskCacheController : RuoyuStudyStudentController
     [ProducesResponseType(typeof(List<TaskUploadCacheDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var entities = dbEngine.Select<TaskUploadCacheEntity>(null, null);
             return Ok(entities?.Select(p => p.ToDto(ThumbnailImage.Compress1M720)));
@@ -38,7 +38,7 @@ public class TaskCacheController : RuoyuStudyStudentController
     [ProducesResponseType(typeof(TaskUploadCacheDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Detail(string id, string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var entity = dbEngine.SelectById<TaskUploadCacheEntity>(id);
             return Ok(entity?.ToDto());
@@ -49,7 +49,7 @@ public class TaskCacheController : RuoyuStudyStudentController
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     public async Task<IActionResult> Delete([FromBody] StringPayload request, string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             dbEngine.Delete<TaskUploadCacheEntity>(request.Value);
             return Ok(true);
@@ -61,7 +61,7 @@ public class TaskCacheController : RuoyuStudyStudentController
     [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Commit([FromBody] List<TaskUploadCacheInfoDto> request, [FromQuery] string stu)
     {
-        return await DoIfMyStudent(stu, dbEngine =>
+        return await MyStudentDbAsync(stu, dbEngine =>
         {
             var infoList = request.Select(p => p.ToInfo()).ToList();
             return dbEngine.Executor.Transaction(tran =>

@@ -29,6 +29,7 @@
         private void InitializeComponent()
         {
             pal_Top = new System.Windows.Forms.Panel();
+            btn_New = new System.Windows.Forms.Button();
             btn_Query = new System.Windows.Forms.Button();
             dataGridView = new System.Windows.Forms.DataGridView();
             pal_Bottom = new System.Windows.Forms.Panel();
@@ -37,7 +38,6 @@
             lbl_Current = new System.Windows.Forms.Label();
             btn_Pre = new System.Windows.Forms.Button();
             btn_Next = new System.Windows.Forms.Button();
-            btn_New = new System.Windows.Forms.Button();
             pal_Top.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dataGridView).BeginInit();
             pal_Bottom.SuspendLayout();
@@ -53,6 +53,16 @@
             pal_Top.Name = "pal_Top";
             pal_Top.Size = new System.Drawing.Size(579, 46);
             pal_Top.TabIndex = 0;
+            // 
+            // btn_New
+            // 
+            btn_New.Location = new System.Drawing.Point(93, 12);
+            btn_New.Name = "btn_New";
+            btn_New.Size = new System.Drawing.Size(75, 23);
+            btn_New.TabIndex = 1;
+            btn_New.Text = "新增";
+            btn_New.UseVisualStyleBackColor = true;
+            btn_New.Click += btn_New_Click;
             // 
             // btn_Query
             // 
@@ -73,7 +83,7 @@
             dataGridView.Name = "dataGridView";
             dataGridView.ReadOnly = true;
             dataGridView.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
-            dataGridView.Size = new System.Drawing.Size(579, 291);
+            dataGridView.Size = new System.Drawing.Size(579, 245);
             dataGridView.TabIndex = 1;
             dataGridView.CellDoubleClick += dataGridView_CellDoubleClick;
             // 
@@ -140,23 +150,13 @@
             btn_Next.UseVisualStyleBackColor = true;
             btn_Next.Click += btn_Next_Click;
             // 
-            // btn_New
-            // 
-            btn_New.Location = new System.Drawing.Point(93, 12);
-            btn_New.Name = "btn_New";
-            btn_New.Size = new System.Drawing.Size(75, 23);
-            btn_New.TabIndex = 1;
-            btn_New.Text = "新增";
-            btn_New.UseVisualStyleBackColor = true;
-            btn_New.Click += btn_New_Click;
-            // 
             // UclQuestion
             // 
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 17F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            Controls.Add(pal_Bottom);
             Controls.Add(dataGridView);
             Controls.Add(pal_Top);
+            Controls.Add(pal_Bottom);
             Name = "UclQuestion";
             Size = new System.Drawing.Size(579, 337);
             pal_Top.ResumeLayout(false);
