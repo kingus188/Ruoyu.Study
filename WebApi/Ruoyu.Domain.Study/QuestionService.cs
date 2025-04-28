@@ -19,13 +19,12 @@ public partial class QuestionService(int subject, int grade)
         {
             Picture = processLog.Image,
             MistakeId = processLog.MistakeId,
-            StudentId = studentId,
-            UserId = userId
+            StudentId = studentId
         };
-        return Add(entity);
+        return Add(userId, entity);
     }
 
-    public QuestionEntity Add(QuestionEntity entity)
+    public QuestionEntity Add(string userId, QuestionEntity entity)
     {
         if(entity == null 
             || entity.Picture == null && string.IsNullOrEmpty(entity.Content))
@@ -35,6 +34,7 @@ public partial class QuestionService(int subject, int grade)
 
         entity.Id = Guid.NewGuid().ToString();
         entity.CreatedAt = DateTime.UtcNow;
+        entity.UserId = userId;
         return GetDbEngine().Insert(entity) == 1 ? entity : null;
     }
 
