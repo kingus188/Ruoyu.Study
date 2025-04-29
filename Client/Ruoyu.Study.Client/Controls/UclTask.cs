@@ -109,7 +109,7 @@ public partial class UclTask : UserControl, IBusinessControl
         var dialogResult = form.ShowTaskItem(_subject, _stuInfo, taskItem);
         if (dialogResult != DialogResult.OK) return;
 
-        TaskApi.Grading(_stuInfo.Id, form.Data);
+        TaskTeacherApi.Grading(_stuInfo.Id, form.Data);
         RefreshTaskDetail();
     }
 

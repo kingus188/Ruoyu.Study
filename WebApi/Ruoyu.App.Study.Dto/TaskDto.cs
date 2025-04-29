@@ -76,3 +76,10 @@ public class TaskUploadCacheDto : TaskUploadCacheInfoDto
 {
     public string Image { get; set; }
 }
+
+public class NewTaskDto
+{
+    public int Subject { get; set; }
+
+    public List<string> Questions { get; set; }
+}

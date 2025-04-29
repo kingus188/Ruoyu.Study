@@ -5,7 +5,7 @@ using System.Collections.Generic;
 
 namespace Ruoyu.App.Study.WebApi.Client;
 
-public static class MistakeImgApi
+public static class MistakeImageApi
 {
     public enum EnumImageAction
     {

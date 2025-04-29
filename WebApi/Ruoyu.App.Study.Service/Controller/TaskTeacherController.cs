@@ -8,9 +8,9 @@ using Ruoyu.Domain.Study;
 namespace Ruoyu.App.Study.Service.Controller;
 
 [ApiController]
-[Route("Task/Check")]
+[Route("Task/Teacher")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.Assistants)]
-public class TaskCheckController : RuoyuStudyStudentController
+public class TaskTeacherController : RuoyuStudyStudentController
 {
     [HttpPost("Grading")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
@@ -29,6 +29,18 @@ public class TaskCheckController : RuoyuStudyStudentController
             {
                 return StatusCode(StatusCodes.Status404NotFound);
             }
+        });
+    }
+
+    [HttpPost("New")]
+    [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
+    public async Task<IActionResult> New([FromBody] NewTaskDto request, [FromQuery] string stu)
+    {
+        return await UserStudentDbEntityAsync(stu, (_, stuEntity, dbEngine) =>
+        {
+            var taskId = TaskService.New(dbEngine,
+                request.Questions, request.Subject, stuEntity.Grade);
+            return Ok(taskId);
         });
     }
 }

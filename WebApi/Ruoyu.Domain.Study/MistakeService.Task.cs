@@ -4,20 +4,19 @@ using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using System.Collections.Generic;
-using System.Data;
 using System.Linq;
 
 namespace Ruoyu.Domain.Study;
 
 partial class MistakeService
 {
-    public static List<string> GetLibraryIdList(StudentDbEngine dbEngine, IDbTransaction tran,
+    public static List<string> GetLibraryIdList(StudentDbEngine dbEngine, 
         int subject, int grade, int count)
     {
         if (count <= 0) count = 10;
         if (count > 50) count = 50;
         // 首先应该找完全没有做过的
-        var libIdList = GetLibListByNeverRedoMistake(dbEngine, tran, subject, grade);
+        var libIdList = GetLibListByNeverRedoMistake(dbEngine, subject, grade);
         // 其次应该找做过但是错误率都还比较高的  正确次数/重做次数
         if (libIdList.Count < count)
         {
@@ -32,7 +31,7 @@ partial class MistakeService
         return libIdList;
     }
 
-    public static List<string> GetLibraryIdByMistake(StudentDbEngine dbEngine, IDbTransaction tran,
+    public static List<string> GetLibraryIdByMistake(StudentDbEngine dbEngine, 
         List<string> mistakes, out int subject, out int grade)
     {
         subject = 0;
@@ -46,7 +45,7 @@ partial class MistakeService
             columns.AddSelect(MistakeTable.LibId);
             columns.AddSelect(MistakeTable.Subject);
             columns.AddSelect(MistakeTable.Grade);
-            var data = dbEngine.Select<MistakeEntity>(where, null, columns, null, tran).First();
+            var data = dbEngine.Select<MistakeEntity>(where, null, columns).First();
             dataList.Add(data);
         }
 
@@ -68,7 +67,7 @@ partial class MistakeService
         return dataList.Select(p => p.LibraryId).ToList();
     }
 
-    private static List<string> GetLibListByNeverRedoMistake(StudentDbEngine dbEngine, IDbTransaction tran,
+    private static List<string> GetLibListByNeverRedoMistake(StudentDbEngine dbEngine, 
         int subject, int grade)
     {
         var join = new JoinConditions(MistakeTable.TableName, MistakeTable.LibId,
@@ -81,6 +80,6 @@ partial class MistakeService
         var orderBy = new OrderByCondition(MistakeTable.Date);
         var columns = new ColumnParam();
         columns.AddSelect(MistakeTable.LibId);
-        return dbEngine.Select(rec => rec[0].ToString(), join, where, orderBy, columns, null, tran);
+        return dbEngine.Select(rec => rec[0].ToString(), join, where, orderBy, columns);
     }
 }

@@ -2,8 +2,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.Domain.Study;
-using Ruoyu.Infrastructure.Study.Database;
-using System.Data;
 
 namespace Ruoyu.App.Study.Service.Controller;
 
@@ -15,15 +13,10 @@ partial class MistakeController
     {
         return await MyStudentDbAsync(stu, dbEngine =>
         {
+            var libraryIds = MistakeService.GetLibraryIdList(dbEngine,
+                request.SubjectId, request.Grade, request.TackCount);
             var taskId = TaskService.New(dbEngine,
-                (StudentDbEngine engine, IDbTransaction tran, out int subject, out int grade)
-                    =>
-                {
-                    subject = request.SubjectId;
-                    grade = request.Grade;
-                    return MistakeService.GetLibraryIdList(engine, tran,
-                        request.SubjectId, request.Grade, request.TackCount);
-                });
+                libraryIds, request.SubjectId, request.Grade);
             return Ok(taskId);
         });
     }
@@ -34,9 +27,10 @@ partial class MistakeController
     {
         return await MyStudentDbAsync(stu, dbEngine =>
         {
+            var libraryIds = MistakeService.GetLibraryIdByMistake(dbEngine, 
+                mistakes, out var subject, out var grade);
             var taskId = TaskService.New(dbEngine,
-                (StudentDbEngine engine, IDbTransaction tran, out int subject, out int grade)
-                    => MistakeService.GetLibraryIdByMistake(engine, tran, mistakes, out subject, out grade));
+                libraryIds, subject, grade);
             return Ok(taskId);
         });
     }

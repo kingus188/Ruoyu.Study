@@ -25,12 +25,6 @@ public static class TaskApi
         return ret.Item2;
     }
 
-    public static bool Grading(string stu, TaskGradingDto data)
-    {
-        var ret = WebApiClient.Instance.PostWithToken<TaskGradingDto, bool>($"Task/Check/Grading?stu={stu}", data);
-        return ret.Item2;
-    }
-
     public static List<string> Print(string stu, string taskId)
     {
         var ret = WebApiClient.Instance.PostWithToken<TaskQueryImageDto, PageResultDto<string>>($"Task/Print?stu={stu}", new TaskQueryImageDto

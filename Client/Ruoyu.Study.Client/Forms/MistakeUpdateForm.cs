@@ -33,7 +33,7 @@ public partial class MistakeUpdateForm : ImageFormBase
         this.Text = $@"{student.Name} {mistake.Date}";
 
         _viewModels = [new ImgLogViewModel(mistake)];
-        var imgLogs = MistakeImgApi.Logs(mistake.Id, student.Id);
+        var imgLogs = MistakeImageApi.Logs(mistake.Id, student.Id);
         if (imgLogs is { Count: > 0 })
         {
             _viewModels.AddRange(imgLogs.Select(p => new ImgLogViewModel(p)));
@@ -69,7 +69,7 @@ public partial class MistakeUpdateForm : ImageFormBase
             return;
         }
 
-        var log = MistakeImgApi.Erase(new MistakeImgLogDto
+        var log = MistakeImageApi.Erase(new MistakeImgLogDto
         {
             MistakeId = viewModel.Mistake.Id
         }, _stuInfo.Id);
@@ -80,13 +80,13 @@ public partial class MistakeUpdateForm : ImageFormBase
     {
         if (cbx_ImgLogs.SelectedItem is not ImgLogViewModel viewModel
             || viewModel.IsSource() 
-            || viewModel.IsLog() && viewModel.LogItem.Action == (int)MistakeImgApi.EnumImageAction.Enhance)
+            || viewModel.IsLog() && viewModel.LogItem.Action == (int)MistakeImageApi.EnumImageAction.Enhance)
         {
             MessageBox.Show(@"请选择原始错题记录或笔迹抹除记录");
             return;
         }
 
-        var log = MistakeImgApi.Enhance(new MistakeImgLogDto
+        var log = MistakeImageApi.Enhance(new MistakeImgLogDto
         {
             MistakeId = _mistake.Id,
             ProcessLogId = viewModel.LogItem?.Id
@@ -99,7 +99,7 @@ public partial class MistakeUpdateForm : ImageFormBase
         using var form = new UploadImageForm();
         if (form.OpenFileShowDialog() != DialogResult.OK) return;
 
-        var log = MistakeImgApi.Upload(_mistake.Id, form.ImageBytes.ToArray(), _stuInfo.Id);
+        var log = MistakeImageApi.Upload(_mistake.Id, form.ImageBytes.ToArray(), _stuInfo.Id);
         AddNewImgLog(log);
     }
 
@@ -121,7 +121,7 @@ public partial class MistakeUpdateForm : ImageFormBase
             return;
         }
 
-        var success = MistakeImgApi.Accept(viewModel.LogItem.Id, _mistake.Id, _stuInfo.Id);
+        var success = MistakeImageApi.Accept(viewModel.LogItem.Id, _mistake.Id, _stuInfo.Id);
         DialogResult = success ? DialogResult.OK : DialogResult.Cancel;
         Close();
     }
@@ -135,8 +135,8 @@ public partial class MistakeUpdateForm : ImageFormBase
         }
 
         viewModel.Mistake.ImageData = isLeft
-            ? MistakeImgApi.TurnLeft(viewModel.Mistake.Id, _stuInfo.Id)
-            : MistakeImgApi.TurnRight(viewModel.Mistake.Id, _stuInfo.Id);
+            ? MistakeImageApi.TurnLeft(viewModel.Mistake.Id, _stuInfo.Id)
+            : MistakeImageApi.TurnRight(viewModel.Mistake.Id, _stuInfo.Id);
         ShowMistakeImage(viewModel);
     }
 
@@ -189,7 +189,7 @@ public partial class MistakeUpdateForm : ImageFormBase
             }
             else if (string.IsNullOrEmpty(LogItem.Image))
             {
-                var details = MistakeImgApi.LogDetail(LogItem.Id, stuInfo.Id);
+                var details = MistakeImageApi.LogDetail(LogItem.Id, stuInfo.Id);
                 LogItem = details;
             }
             return LogItem.Image;
@@ -207,7 +207,7 @@ public partial class MistakeUpdateForm : ImageFormBase
 
         public override string ToString()
         {
-            return Mistake != null ? $"{Mistake.Date:yyyy-MM-dd HH:mm:ss}_原始错题" : $"{LogItem.Date:yyyy-MM-dd HH:mm:ss}_{MistakeImgApi.GetName(LogItem.Action)}";
+            return Mistake != null ? $"{Mistake.Date:yyyy-MM-dd HH:mm:ss}_原始错题" : $"{LogItem.Date:yyyy-MM-dd HH:mm:ss}_{MistakeImageApi.GetName(LogItem.Action)}";
         }
     }
 }

@@ -18,21 +18,20 @@ namespace Ruoyu.Domain.Study;
 public static partial class TaskService
 {
     public static string New(StudentDbEngine dbEngine,
-        GetLibraryIdListForTask func)
+        List<string> libraryIds, int subject, int grade)
     {
+        if (libraryIds is not { Count: > 0 })
+        {
+            return string.Empty;
+        }
+
         return dbEngine.Executor.Transaction(tran =>
         {
-            var libIdList = func(dbEngine, tran, out var subject, out var grade);
-            if (libIdList is not { Count: > 0 })
-            {
-                return string.Empty;
-            }
-
             var taskId = dbEngine.GenerateUtcTimeId(TaskTable.TableName, TaskTable.TaskId, null, tran);
 
             var list = new List<TaskEntity>();
             var now = DateTime.UtcNow;
-            foreach (var libId in libIdList)
+            foreach (var libId in libraryIds)
             {
                 var taskEntity = new TaskEntity
                 {
@@ -205,6 +204,8 @@ public static partial class TaskService
         }
     }
 
+    #region Private
+
     private static void CreateTaskPrintCache(StudentDbEngine dbEngin, IDbTransaction tran,
         GetQuestionDb getLibDb, string taskId)
     {
@@ -283,6 +284,8 @@ public static partial class TaskService
         where.Add(TaskPrintCacheTable.Date, DateTime.UtcNow.AddDays(-60), WhereOperator.LessThan);
         dbEngine.Delete(TaskPrintCacheTable.TableName, where, null, tran);
     }
+
+    #endregion
 }
 
 public class TaskUploadCacheInfo
@@ -291,8 +294,5 @@ public class TaskUploadCacheInfo
 
     public string TaskItemId { get; set; }
 }
-
-public delegate List<string> GetLibraryIdListForTask(StudentDbEngine dbEngine, IDbTransaction tran,
-    out int subject, out int grade);
 
 public delegate QuestionDbEngine GetQuestionDb(int subject, int grade);
