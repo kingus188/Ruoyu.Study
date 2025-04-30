@@ -122,7 +122,7 @@ public partial class UclTask : UserControl, IBusinessControl
         var dialogResult = form.ShowTaskItem(_subject, _stuInfo, taskItem, this);
         if (dialogResult != DialogResult.OK) return;
 
-        var message = TaskApi.Commit(_stuInfo.Id, form.Data);
+        var message = TaskApi.Commit(_stuInfo.Id, form.GetDataSourceItem<TaskCommitDto>());
         if (!string.IsNullOrEmpty(message) && message != "true")
         {
             MessageBox.Show(message);

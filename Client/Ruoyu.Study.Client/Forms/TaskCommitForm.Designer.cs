@@ -133,6 +133,7 @@ namespace Ruoyu.Study.Client.Forms
             Controls.Add(pal_Comments);
             Controls.Add(pal_Bottom);
             Name = "TaskCommitForm";
+            StartPosition = FormStartPosition.CenterParent;
             Text = "CommitImageForm";
             pal_Bottom.ResumeLayout(false);
             pal_Content.ResumeLayout(false);

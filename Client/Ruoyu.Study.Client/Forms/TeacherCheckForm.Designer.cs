@@ -137,7 +137,7 @@ namespace Ruoyu.Study.Client.Forms
             Controls.Add(pal_Bottom);
             Margin = new Padding(2);
             Name = "TeacherCheckForm";
-            StartPosition = FormStartPosition.CenterScreen;
+            StartPosition = FormStartPosition.CenterParent;
             Text = "TeacherCheckForm";
             ((System.ComponentModel.ISupportInitialize)picBox).EndInit();
             pal_Bottom.ResumeLayout(false);

@@ -37,9 +37,9 @@ public partial class TeacherCheckForm : ImageFormBase
 
     public TaskGradingDto Data { get; private set; }
 
-    protected override void SetFormMinMaxSize()
+    protected override void SetMinMaxSize()
     {
-        base.SetFormMinMaxSize();
+        base.SetMinMaxSize();
         MinimumSize = new System.Drawing.Size(275, 200);
     }
 
@@ -65,8 +65,9 @@ public partial class TeacherCheckForm : ImageFormBase
 
     private void btn_Source_Click(object sender, EventArgs e)
     {
-        using var form = new QuestionShowForm();
-        form.ShowQuestion(_student.Grade, _subject, _taskItem.LibraryId);
+        using var form = new ShowImageForm();
+        form.ShowQuestion(_subject, _student.Grade, _taskItem.LibraryId);
+        form.ShowDialogImage();
     }
 
     private void btn_Wrong_Click(object sender, EventArgs e)

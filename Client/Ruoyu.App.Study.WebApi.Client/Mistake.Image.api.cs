@@ -19,7 +19,7 @@ public static class MistakeImageApi
         return actionType switch
         {
             0 => "上传原题",
-            1 => "黑白增强",
+            1 => "平整黑白",
             2 => "字迹抹除",
             _ => "未知操作"
         };

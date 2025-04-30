@@ -38,6 +38,7 @@
             lbl_Current = new System.Windows.Forms.Label();
             btn_Pre = new System.Windows.Forms.Button();
             btn_Next = new System.Windows.Forms.Button();
+            btn_Function = new System.Windows.Forms.Button();
             pal_Top.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dataGridView).BeginInit();
             pal_Bottom.SuspendLayout();
@@ -46,6 +47,7 @@
             // 
             // pal_Top
             // 
+            pal_Top.Controls.Add(btn_Function);
             pal_Top.Controls.Add(btn_New);
             pal_Top.Controls.Add(btn_Query);
             pal_Top.Dock = System.Windows.Forms.DockStyle.Top;
@@ -150,6 +152,16 @@
             btn_Next.UseVisualStyleBackColor = true;
             btn_Next.Click += btn_Next_Click;
             // 
+            // btn_Function
+            // 
+            btn_Function.Location = new System.Drawing.Point(174, 12);
+            btn_Function.Name = "btn_Function";
+            btn_Function.Size = new System.Drawing.Size(75, 23);
+            btn_Function.TabIndex = 2;
+            btn_Function.Text = "Function";
+            btn_Function.UseVisualStyleBackColor = true;
+            btn_Function.Click += btn_Function_Click;
+            // 
             // UclQuestion
             // 
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 17F);
@@ -179,5 +191,6 @@
         private System.Windows.Forms.Button btn_Pre;
         private System.Windows.Forms.Button btn_Next;
         private System.Windows.Forms.Button btn_New;
+        private System.Windows.Forms.Button btn_Function;
     }
 }

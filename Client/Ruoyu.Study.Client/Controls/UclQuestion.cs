@@ -5,18 +5,21 @@ using Ruoyu.App.Study.WebApi.Client;
 using Ruoyu.Study.Client.Base;
 using Ruoyu.Study.Client.Forms;
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Controls;
 
 public partial class UclQuestion : UserControl, IBusinessControl
 {
+    private LoginStatus _loginStatus;
     private StuInfoDto _stuInfo;
     private int _subject;
 
     private const int PageSize = 20;
-    private PageResultDto<QuestionDto> _currentData;
+    private PageResultDto<QuestionDto> _currentPageData;
+
+    private readonly Dictionary<string, QuestionDto> _selected = [];
 
     public UclQuestion()
     {
@@ -25,27 +28,31 @@ public partial class UclQuestion : UserControl, IBusinessControl
 
     public void Init(LoginStatus loginStatus, StuInfoDto stuInfo, int subject)
     {
+        _loginStatus = loginStatus;
         _stuInfo = stuInfo;
         _subject = subject;
 
+        btn_Function.Text = @"已选";
         ShowQuestions(null);
     }
 
-    private void btn_Query_Click(object sender, System.EventArgs e)
+    private void btn_Query_Click(object sender, EventArgs e)
     {
         Query();
     }
 
-    private void btn_New_Click(object sender, System.EventArgs e)
+    private void btn_New_Click(object sender, EventArgs e)
     {
-        using var form = new QuestionUploadForm();
-        if (form.OpenFileShowDialog(_subject, _stuInfo.Grade) != DialogResult.OK) return;
+        using var form = new ShowImageForm();
+        form.AppendTextToTitle(_subject, _stuInfo.Grade);
+        form.OpenImageFileDialog();
+        if (form.ShowDialogImage() != DialogResult.OK) return;
 
-        var questionDto = LibraryApi.Commit(_stuInfo.Grade, _subject, new AddQuestionDto
+        var result = LibraryApi.Commit(_stuInfo.Grade, _subject, new AddQuestionDto
         {
-            Picture = Convert.ToBase64String(form.ImageBytes.ToArray())
+            Picture = form.ImageBase64
         });
-        if (questionDto == null)
+        if (result == null)
         {
             MessageBox.Show(@"上传失败");
         }
@@ -53,6 +60,17 @@ public partial class UclQuestion : UserControl, IBusinessControl
         {
             Query();
         }
+    }
+
+    private void btn_Function_Click(object sender, EventArgs e)
+    {
+        if (_selected.Count <= 0) return;
+        if (!_loginStatus.IsTeacher()) return;
+
+        using var form = new TaskItemListForm();
+        form.Init(_selected, _stuInfo, _subject);
+        form.ShowDialog(this);
+        UpdateSelectedButtonText();
     }
 
     private void dataGridView_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
@@ -63,29 +81,35 @@ public partial class UclQuestion : UserControl, IBusinessControl
             return;
         }
 
-        using var form = new QuestionShowForm();
-        form.ShowQuestion(_stuInfo.Grade, _subject, selected.Id);
+        using var form = new ShowImageForm();
+        form.ButtonOkText = @"加入作业";
+        form.ShowQuestion(_subject, _stuInfo.Grade, selected.Id);
+        if (form.ShowDialogImage() != DialogResult.OK) return;
+
+
+        _selected.TryAdd(selected.Id, selected);
+        UpdateSelectedButtonText();
     }
 
-    private void btn_Pre_Click(object sender, System.EventArgs e)
+    private void btn_Pre_Click(object sender, EventArgs e)
     {
-        if (_currentData == null) return;
-        if (_currentData.PageNumber <= 1) return;
+        if (_currentPageData == null) return;
+        if (_currentPageData.PageNumber <= 1) return;
         var request = new QueryQuestionDto
         {
-            PageNumber = _currentData.PageNumber - 1,
+            PageNumber = _currentPageData.PageNumber - 1,
             PageSize = PageSize
         };
         Query(request);
     }
 
-    private void btn_Next_Click(object sender, System.EventArgs e)
+    private void btn_Next_Click(object sender, EventArgs e)
     {
-        if (_currentData == null) return;
-        if (_currentData.PageNumber == _currentData.TotalPage) return;
+        if (_currentPageData == null) return;
+        if (_currentPageData.PageNumber == _currentPageData.TotalPage) return;
         var request = new QueryQuestionDto
         {
-            PageNumber = _currentData.PageNumber + 1,
+            PageNumber = _currentPageData.PageNumber + 1,
             PageSize = PageSize
         };
         Query(request);
@@ -93,10 +117,7 @@ public partial class UclQuestion : UserControl, IBusinessControl
 
     private void Query(QueryQuestionDto request = null)
     {
-        if(request == null)
-        {
-            request = new QueryQuestionDto { PageSize = PageSize };
-        }
+        request ??= new QueryQuestionDto { PageSize = PageSize };
 
         var response = LibraryApi.Query(_stuInfo.Grade, _subject, request);
         if (response?.Items == null || response.Items.Count < 1)
@@ -105,8 +126,8 @@ public partial class UclQuestion : UserControl, IBusinessControl
             return;
         }
 
-        _currentData = response;
-        ShowQuestions(_currentData);
+        _currentPageData = response;
+        ShowQuestions(_currentPageData);
     }
 
     private void ShowQuestions(PageResultDto<QuestionDto> data)
@@ -123,5 +144,11 @@ public partial class UclQuestion : UserControl, IBusinessControl
             lbl_Total.Text = $@"总页:{data.TotalPage}";
             lbl_Current.Text = $@"当前:{data.PageNumber}";
         }
+    }
+
+    private void UpdateSelectedButtonText()
+    {
+        var count = _selected.Count > 0 ? $"({_selected.Count})" : string.Empty;
+        btn_Function.Text = $@"已选{count}";
     }
 }

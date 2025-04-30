@@ -35,11 +35,11 @@
             btn_Upload = new System.Windows.Forms.Button();
             cbx_ImgLogs = new System.Windows.Forms.ComboBox();
             pal_Right = new System.Windows.Forms.Panel();
+            btn_Erase = new System.Windows.Forms.Button();
+            btn_Enhance = new System.Windows.Forms.Button();
             panel1 = new System.Windows.Forms.Panel();
             btn_Right = new System.Windows.Forms.Button();
             bn_Left = new System.Windows.Forms.Button();
-            btn_Enhance = new System.Windows.Forms.Button();
-            btn_Erase = new System.Windows.Forms.Button();
             ((System.ComponentModel.ISupportInitialize)picBox).BeginInit();
             pal_Content.SuspendLayout();
             pal_Bottom.SuspendLayout();
@@ -117,6 +117,27 @@
             pal_Right.Size = new System.Drawing.Size(221, 108);
             pal_Right.TabIndex = 4;
             // 
+            // btn_Erase
+            // 
+            btn_Erase.Location = new System.Drawing.Point(13, 43);
+            btn_Erase.Name = "btn_Erase";
+            btn_Erase.Size = new System.Drawing.Size(75, 23);
+            btn_Erase.TabIndex = 6;
+            btn_Erase.Text = "笔迹消除";
+            btn_Erase.UseVisualStyleBackColor = true;
+            btn_Erase.Click += btn_Erase_Click;
+            // 
+            // btn_Enhance
+            // 
+            btn_Enhance.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
+            btn_Enhance.Location = new System.Drawing.Point(134, 43);
+            btn_Enhance.Name = "btn_Enhance";
+            btn_Enhance.Size = new System.Drawing.Size(75, 23);
+            btn_Enhance.TabIndex = 5;
+            btn_Enhance.Text = "平整黑白";
+            btn_Enhance.UseVisualStyleBackColor = true;
+            btn_Enhance.Click += btn_Enhance_Click;
+            // 
             // panel1
             // 
             panel1.Controls.Add(btn_Right);
@@ -149,27 +170,6 @@
             bn_Left.UseVisualStyleBackColor = true;
             bn_Left.Click += bn_Left_Click;
             // 
-            // btn_Enhance
-            // 
-            btn_Enhance.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
-            btn_Enhance.Location = new System.Drawing.Point(134, 43);
-            btn_Enhance.Name = "btn_Enhance";
-            btn_Enhance.Size = new System.Drawing.Size(75, 23);
-            btn_Enhance.TabIndex = 5;
-            btn_Enhance.Text = "黑白增强";
-            btn_Enhance.UseVisualStyleBackColor = true;
-            btn_Enhance.Click += btn_Enhance_Click;
-            // 
-            // btn_Erase
-            // 
-            btn_Erase.Location = new System.Drawing.Point(13, 43);
-            btn_Erase.Name = "btn_Erase";
-            btn_Erase.Size = new System.Drawing.Size(75, 23);
-            btn_Erase.TabIndex = 6;
-            btn_Erase.Text = "笔迹消除";
-            btn_Erase.UseVisualStyleBackColor = true;
-            btn_Erase.Click += btn_Erase_Click;
-            // 
             // MistakeUpdateForm
             // 
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 17F);
@@ -180,6 +180,7 @@
             Controls.Add(pal_Right);
             Controls.Add(pal_Bottom);
             Name = "MistakeUpdateForm";
+            StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
             Text = "MistakeUpdateForm";
             ((System.ComponentModel.ISupportInitialize)picBox).EndInit();
             pal_Content.ResumeLayout(false);

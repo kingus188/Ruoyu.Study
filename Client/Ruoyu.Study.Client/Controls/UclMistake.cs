@@ -23,7 +23,7 @@ public partial class UclMistake : UserControl, IBusinessControl
         TackCount = 5,
     };
 
-    private readonly Dictionary<string, MistakeDto> _selectedMistake = [];
+    private readonly Dictionary<string, MistakeDto> _selected = [];
 
     public UclMistake()
     {
@@ -134,11 +134,11 @@ public partial class UclMistake : UserControl, IBusinessControl
 
     private void TeacherCreateTask()
     {
-        if (_selectedMistake.Count <= 0) return;
+        if (_selected.Count <= 0) return;
         if (!_loginStatus.IsTeacher()) return;
 
         using var form = new TaskItemListForm();
-        form.Init(this._selectedMistake, _stuInfo);
+        form.Init(_selected, _stuInfo, _subject);
         form.ShowDialog(this);
         UpdateSelectedButtonText();
     }
@@ -148,18 +148,18 @@ public partial class UclMistake : UserControl, IBusinessControl
         if(mistake == null) return;
         if (!_loginStatus.IsTeacher()) return;
 
-        using var form = new MistakeImageForm();
+        using var form = new ShowImageForm();
         form.ButtonOkText = "重做";
         form.ShowMistake(_stuInfo, mistake);
-        if (form.ShowDialog(this) != DialogResult.OK) return;
+        if (form.ShowDialogImage(this) != DialogResult.OK) return;
 
-        _selectedMistake.TryAdd(mistake.Id, mistake);
+        _selected.TryAdd(mistake.Id, mistake);
         UpdateSelectedButtonText();
     }
 
     private void UpdateSelectedButtonText()
     {
-        var count = _selectedMistake.Count > 0 ? $"({_selectedMistake.Count})" : string.Empty;
+        var count = _selected.Count > 0 ? $"({_selected.Count})" : string.Empty;
         btn_Function.Text = $@"已选{count}";
     }
 
@@ -183,8 +183,10 @@ public partial class UclMistake : UserControl, IBusinessControl
     private void ParentAddMistake()
     {
         if (_loginStatus.IsTeacher()) return;
-        using var form = new UploadImageForm();
-        if (form.OpenFileShowDialog(_subject, _stuInfo.Grade, _stuInfo) != DialogResult.OK) return;
+        using var form = new ShowImageForm();
+        form.AppendTextToTitle(_subject, _stuInfo.Grade, _stuInfo);
+        form.OpenImageFileDialog();
+        if (form.ShowDialogImage() != DialogResult.OK) return;
 
         var success = MistakeApi.Commit(_stuInfo.Id, new AddMistakeDto
         {

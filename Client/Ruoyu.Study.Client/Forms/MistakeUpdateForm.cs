@@ -20,9 +20,9 @@ public partial class MistakeUpdateForm : ImageFormBase
         InitializeComponent();
     }
 
-    protected override void SetFormMinMaxSize()
+    protected override void SetMinMaxSize()
     {
-        base.SetFormMinMaxSize();
+        base.SetMinMaxSize();
         MinimumSize = new Size(534, 193);
     }
 
@@ -96,8 +96,10 @@ public partial class MistakeUpdateForm : ImageFormBase
 
     private void btn_Upload_Click(object sender, System.EventArgs e)
     {
-        using var form = new UploadImageForm();
-        if (form.OpenFileShowDialog() != DialogResult.OK) return;
+        using var form = new ShowImageForm();
+        form.AppendTextToTitle(@"已经处理好的图片");
+        form.OpenImageFileDialog();
+        if (form.ShowDialogImage() != DialogResult.OK) return;
 
         var log = MistakeImageApi.Upload(_mistake.Id, form.ImageBytes.ToArray(), _stuInfo.Id);
         AddNewImgLog(log);
