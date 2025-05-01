@@ -96,17 +96,11 @@ public partial class UclTask : UserControl, IBusinessControl
 
     private void TeacherTaskItem(TaskItemDto taskItem)
     {
-        if (string.IsNullOrEmpty(taskItem.ResultImg) && string.IsNullOrEmpty(taskItem.ResultTxt))
-        {
-            MessageBox.Show(@"还未作答");
-            return;
-        }
-
-        using var form = new TeacherCheckForm();
-        form.ButtonSourceText = @"题目";
-        form.ButtonWrongText = @"错误";
+        using var form = new TaskItemForm();
+        form.ButtonFunctionText = @"错误";
+        form.ButtonSourceText = @"原题";
         form.ButtonOkText = @"正确";
-        form.ShowTaskItem(_subject, _stuInfo, taskItem);
+        form.ShowTaskItem(_subject, _stuInfo, _loginStatus, taskItem);
         if (form.ShowDialog() != DialogResult.OK) return;
 
         TaskTeacherApi.Grading(_stuInfo.Id, form.GetDataSourceItem<TaskGradingDto>());
@@ -115,20 +109,13 @@ public partial class UclTask : UserControl, IBusinessControl
 
     private void ParentsTaskItem(TaskItemDto taskItem)
     {
-        using var form = new TaskCommitForm();
-        form.ButtonSelectText = @"选择";
-        form.ButtonSourceText = @"题目";
-        form.ButtonOkText = @"上传";
-        form.SetTitle(_subject, _stuInfo, taskItem);
-        form.ShowTaskItem(_subject, _stuInfo, taskItem);
+        using var form = new TaskItemForm();
+        form.ButtonFunctionText = @"上传";
+        form.ButtonSourceText = @"原题";
+        form.ButtonOkText = @"提交";
+        form.ShowTaskItem(_subject, _stuInfo, _loginStatus, taskItem);
         if (form.ShowDialog() != DialogResult.OK) return;
 
-        var dto = new TaskCommitDto
-        {
-            TaskId = taskItem.TaskId,
-            ItemId = taskItem.ItemId,
-            ResultImg = form.ImageBase64
-        };
         var message = TaskApi.Commit(_stuInfo.Id, form.GetDataSourceItem<TaskCommitDto>());
         if (!string.IsNullOrEmpty(message) && message != "true")
         {

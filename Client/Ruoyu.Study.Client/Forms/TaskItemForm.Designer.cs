@@ -3,7 +3,7 @@ using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Forms
 {
-    partial class TeacherCheckForm
+    partial class TaskItemForm
     {
         /// <summary>
         /// Required designer variable.
@@ -34,7 +34,7 @@ namespace Ruoyu.Study.Client.Forms
             picBox = new PictureBox();
             pal_Bottom = new Panel();
             btn_Source = new Button();
-            btn_Wrong = new Button();
+            btn_Function = new Button();
             btn_Ok = new Button();
             pal_Content = new Panel();
             pal_Comments = new Panel();
@@ -58,7 +58,7 @@ namespace Ruoyu.Study.Client.Forms
             // 
             pal_Bottom.BackColor = SystemColors.ControlLight;
             pal_Bottom.Controls.Add(btn_Source);
-            pal_Bottom.Controls.Add(btn_Wrong);
+            pal_Bottom.Controls.Add(btn_Function);
             pal_Bottom.Controls.Add(btn_Ok);
             pal_Bottom.Dock = DockStyle.Bottom;
             pal_Bottom.Location = new Point(0, 115);
@@ -69,7 +69,7 @@ namespace Ruoyu.Study.Client.Forms
             // btn_Source
             // 
             btn_Source.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            btn_Source.Location = new Point(12, 12);
+            btn_Source.Location = new Point(92, 12);
             btn_Source.Name = "btn_Source";
             btn_Source.Size = new Size(75, 23);
             btn_Source.TabIndex = 3;
@@ -77,16 +77,16 @@ namespace Ruoyu.Study.Client.Forms
             btn_Source.UseVisualStyleBackColor = true;
             btn_Source.Click += btn_Source_Click;
             // 
-            // btn_Wrong
+            // btn_Function
             // 
-            btn_Wrong.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btn_Wrong.Location = new Point(91, 12);
-            btn_Wrong.Name = "btn_Wrong";
-            btn_Wrong.Size = new Size(75, 23);
-            btn_Wrong.TabIndex = 2;
-            btn_Wrong.Text = "Wrong";
-            btn_Wrong.UseVisualStyleBackColor = true;
-            btn_Wrong.Click += btn_Wrong_Click;
+            btn_Function.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btn_Function.Location = new Point(12, 12);
+            btn_Function.Name = "btn_Function";
+            btn_Function.Size = new Size(75, 23);
+            btn_Function.TabIndex = 2;
+            btn_Function.Text = "Function";
+            btn_Function.UseVisualStyleBackColor = true;
+            btn_Function.Click += btn_Function_Click;
             // 
             // btn_Ok
             // 
@@ -105,7 +105,7 @@ namespace Ruoyu.Study.Client.Forms
             pal_Content.Controls.Add(picBox);
             pal_Content.Location = new Point(7, 8);
             pal_Content.Name = "pal_Content";
-            pal_Content.Size = new Size(227, 50);
+            pal_Content.Size = new Size(204, 55);
             pal_Content.TabIndex = 2;
             // 
             // pal_Comments
@@ -123,6 +123,7 @@ namespace Ruoyu.Study.Client.Forms
             textBox.Location = new Point(0, 0);
             textBox.Multiline = true;
             textBox.Name = "textBox";
+            textBox.ReadOnly = true;
             textBox.ScrollBars = ScrollBars.Vertical;
             textBox.Size = new Size(259, 46);
             textBox.TabIndex = 0;
@@ -152,7 +153,7 @@ namespace Ruoyu.Study.Client.Forms
         private Panel pal_Bottom;
         private Button btn_Ok;
         private Panel pal_Content;
-        private Button btn_Wrong;
+        private Button btn_Function;
         private Button btn_Source;
         private Panel pal_Comments;
         private TextBox textBox;
