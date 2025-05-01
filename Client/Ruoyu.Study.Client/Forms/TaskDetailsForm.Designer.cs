@@ -3,7 +3,7 @@ using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Forms
 {
-    partial class TaskItemListForm
+    partial class TaskDetailsForm
     {
         /// <summary>
         /// Required designer variable.

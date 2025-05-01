@@ -106,10 +106,10 @@ public partial class UclTask : UserControl, IBusinessControl
         form.ButtonSourceText = @"题目";
         form.ButtonWrongText = @"错误";
         form.ButtonOkText = @"正确";
-        var dialogResult = form.ShowTaskItem(_subject, _stuInfo, taskItem);
-        if (dialogResult != DialogResult.OK) return;
+        form.ShowTaskItem(_subject, _stuInfo, taskItem);
+        if (form.ShowDialog() != DialogResult.OK) return;
 
-        TaskTeacherApi.Grading(_stuInfo.Id, form.Data);
+        TaskTeacherApi.Grading(_stuInfo.Id, form.GetDataSourceItem<TaskGradingDto>());
         RefreshTaskDetail();
     }
 
@@ -119,9 +119,16 @@ public partial class UclTask : UserControl, IBusinessControl
         form.ButtonSelectText = @"选择";
         form.ButtonSourceText = @"题目";
         form.ButtonOkText = @"上传";
-        var dialogResult = form.ShowTaskItem(_subject, _stuInfo, taskItem, this);
-        if (dialogResult != DialogResult.OK) return;
+        form.SetTitle(_subject, _stuInfo, taskItem);
+        form.ShowTaskItem(_subject, _stuInfo, taskItem);
+        if (form.ShowDialog() != DialogResult.OK) return;
 
+        var dto = new TaskCommitDto
+        {
+            TaskId = taskItem.TaskId,
+            ItemId = taskItem.ItemId,
+            ResultImg = form.ImageBase64
+        };
         var message = TaskApi.Commit(_stuInfo.Id, form.GetDataSourceItem<TaskCommitDto>());
         if (!string.IsNullOrEmpty(message) && message != "true")
         {

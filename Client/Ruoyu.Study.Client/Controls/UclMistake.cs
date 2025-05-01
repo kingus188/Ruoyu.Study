@@ -137,7 +137,7 @@ public partial class UclMistake : UserControl, IBusinessControl
         if (_selected.Count <= 0) return;
         if (!_loginStatus.IsTeacher()) return;
 
-        using var form = new TaskItemListForm();
+        using var form = new TaskDetailsForm();
         form.Init(_selected, _stuInfo, _subject);
         form.ShowDialog(this);
         UpdateSelectedButtonText();
@@ -184,7 +184,7 @@ public partial class UclMistake : UserControl, IBusinessControl
     {
         if (_loginStatus.IsTeacher()) return;
         using var form = new ShowImageForm();
-        form.AppendTextToTitle(_subject, _stuInfo.Grade, _stuInfo);
+        form.SetTitle(_subject, _stuInfo.Grade, _stuInfo);
         form.OpenImageFileDialog();
         if (form.ShowDialogImage() != DialogResult.OK) return;
 

@@ -45,20 +45,21 @@ public partial class ShowImageForm : ImageFormBase
 
     #region Public method
 
-    public void AppendTextToTitle(int subject, int grade, StuInfoDto stu = null)
+    public void SetTitle(int subject, int grade, StuInfoDto stu = null)
     {
+        var title = string.Empty;
         if (stu != null)
         {
-            AppendTextToTitle($"{stu.Name} - ");
+            title = $"{stu.Name} - ";
         }
-        AppendTextToTitle($"{SubjectApi.GetSubjectName(subject)} - {GradeApi.GetGradeName(grade)}");
+        title += $"{SubjectApi.GetSubjectName(subject)} - {GradeApi.GetGradeName(grade)}";
+        this.Text = title;
     }
 
     public void ShowMistake(StuInfoDto student, MistakeDto mistake)
     {
         this.btn_Select.Visible = false;
-
-        AppendTextToTitle($@"{student.Name} {mistake.Date}");
+        this.Text = $"{student.Name} {mistake.Date}";
 
         DataSourceItemObj = mistake;
         this.ShowImageByBase64String(mistake.ImageData);
@@ -67,8 +68,7 @@ public partial class ShowImageForm : ImageFormBase
     public void ShowQuestion(int subject, int grade, string id)
     {
         this.btn_Select.Visible = false;
-
-        AppendTextToTitle(subject, grade);
+        SetTitle(subject, grade);
 
         var question = LibraryApi.Get(grade, subject, id);
         DataSourceItemObj = question;

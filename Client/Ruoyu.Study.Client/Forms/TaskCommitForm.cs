@@ -1,7 +1,9 @@
 ﻿using Ruoyu.App.Dto;
 using Ruoyu.App.Study.Dto;
+using Ruoyu.Client.Base.Api;
 using Ruoyu.Study.Client.Base;
 using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -63,38 +65,14 @@ public partial class TaskCommitForm : ImageFormBase
             return;
         }
 
-        if (this.ImageBytes == null || this.ImageBytes.Count < 1)
+        if (ImageBytes == null || ImageBytes.Count < 1)
         {
             MessageBox.Show(@"请选择答题结果图片上传");
             return;
         }
 
-        DataSourceItemObj = new TaskCommitDto
-        {
-            TaskId = _taskItem.TaskId,
-            ItemId = _taskItem.ItemId,
-            ResultImg = Convert.ToBase64String(this.ImageBytes.ToArray())
-        };
-        this.DialogResult = DialogResult.OK;
-        this.Close();
-    }
-
-    public DialogResult ShowTaskItem(int subject, StuInfoDto student, TaskItemDto taskItem, IWin32Window owner = null)
-    {
-        _subject = subject;
-        _student = student;
-        _taskItem = taskItem;
-
-        this.Text = $@"{_student.Name} {_taskItem.TaskId}-{_taskItem.ItemId}";
-
-        ShowFeedback(taskItem);
-
-        if (!string.IsNullOrEmpty(taskItem.ResultImg))
-        {
-            this.ShowImageByBase64String(taskItem.ResultImg);
-        }
-
-        return this.ShowDialog(owner);
+        DialogResult = DialogResult.OK;
+        Close();
     }
 
     private void ShowFeedback(TaskItemDto taskItem)
@@ -109,4 +87,23 @@ public partial class TaskCommitForm : ImageFormBase
             this.textBox.Text = taskItem.Feedback;
         }
     }
+
+    #region Public method
+
+    public void SetTitle(int subject, StuInfoDto stu, TaskItemDto taskItem)
+    {
+        this.Text = $"{stu.Name} - {SubjectApi.GetSubjectName(subject)} - {taskItem.ItemId}";
+    }
+
+    public void ShowTaskItem(int subject, StuInfoDto student, TaskItemDto taskItem)
+    {
+        _subject = subject;
+        _student = student;
+        _taskItem = taskItem;
+
+        ShowFeedback(taskItem); 
+        ShowImageByBase64String(taskItem.ResultImg);
+    }
+
+    #endregion
 }

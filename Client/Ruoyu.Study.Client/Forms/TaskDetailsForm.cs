@@ -8,14 +8,14 @@ using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Forms;
 
-public partial class TaskItemListForm : Form
+public partial class TaskDetailsForm : Form
 {
     private int _subject;
     private StuInfoDto _stuInfo;
     private Dictionary<string, MistakeDto> _mistakes;
     private Dictionary<string, QuestionDto> _questions;
 
-    public TaskItemListForm()
+    public TaskDetailsForm()
     {
         InitializeComponent();
     }

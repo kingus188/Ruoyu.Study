@@ -97,7 +97,7 @@ public partial class MistakeUpdateForm : ImageFormBase
     private void btn_Upload_Click(object sender, System.EventArgs e)
     {
         using var form = new ShowImageForm();
-        form.AppendTextToTitle(@"已经处理好的图片");
+        form.Text = @"已经处理好的图片";
         form.OpenImageFileDialog();
         if (form.ShowDialogImage() != DialogResult.OK) return;
 

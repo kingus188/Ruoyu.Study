@@ -146,14 +146,6 @@ public class ImageFormBase : Form
         return DataSourceItemObj as T;
     }
 
-    public void AppendTextToTitle(string title)
-    {
-        if (!string.IsNullOrEmpty(title))
-        {
-            Text += title;
-        }
-    }
-
     public void OpenImageFileDialog()
     {
         using var dlg = new OpenFileDialog();

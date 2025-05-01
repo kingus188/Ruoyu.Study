@@ -35,32 +35,10 @@ public partial class TeacherCheckForm : ImageFormBase
         set => this.btn_Ok.Text = value;
     }
 
-    public TaskGradingDto Data { get; private set; }
-
     protected override void SetMinMaxSize()
     {
         base.SetMinMaxSize();
         MinimumSize = new System.Drawing.Size(275, 200);
-    }
-
-    public DialogResult ShowTaskItem(int subject, StuInfoDto student, TaskItemDto taskItem)
-    {
-        _subject = subject;
-        _student = student;
-        _taskItem = taskItem;
-        this.Text = $@"{_student.Name} {_taskItem.TaskId}-{_taskItem.ItemId}";
-
-        if (string.IsNullOrEmpty(taskItem.Feedback))
-        {
-            this.pal_Comments.Visible = false;
-            this.pal_Comments.Height = 0;
-        }
-        else
-        {
-            this.textBox.Text = taskItem.Feedback;
-        }
-        this.ShowImageByBase64String(taskItem.ResultImg);
-        return this.ShowDialog();
     }
 
     private void btn_Source_Click(object sender, EventArgs e)
@@ -78,7 +56,7 @@ public partial class TeacherCheckForm : ImageFormBase
         form.ButtonOkText = @"提交";
         if (form.ShowDialog() != DialogResult.OK) return;
 
-        Data = new TaskGradingDto
+        var dto = new TaskGradingDto
         {
             TaskId = _taskItem.TaskId,
             ItemId = _taskItem.ItemId,
@@ -86,23 +64,25 @@ public partial class TeacherCheckForm : ImageFormBase
         };
         if (!string.IsNullOrEmpty(form.Value))
         {
-            Data.Comments = form.Value;
+            dto.Comments = form.Value;
         }
+        DataSourceItemObj = dto;
+
         this.DialogResult = DialogResult.OK;
         this.Close();
     }
 
     private void btn_Ok_Click(object sender, EventArgs e)
     {
-        if(_taskItem.IsCorrect 
-            && _taskItem.GradingDate.HasValue 
+        if (_taskItem.IsCorrect
+            && _taskItem.GradingDate.HasValue
             && _taskItem.GradingDate > DateTime.MinValue)
         {
             MessageBox.Show(@"请勿重复提交");
             return;
         }
 
-        Data = new TaskGradingDto
+        DataSourceItemObj = new TaskGradingDto
         {
             TaskId = _taskItem.TaskId,
             ItemId = _taskItem.ItemId,
@@ -110,5 +90,30 @@ public partial class TeacherCheckForm : ImageFormBase
         };
         this.DialogResult = DialogResult.OK;
         this.Close();
+    }
+
+    private void ShowFeedback(TaskItemDto taskItem)
+    {
+        if (string.IsNullOrEmpty(taskItem.Feedback))
+        {
+            this.pal_Comments.Visible = false;
+            this.pal_Comments.Height = 0;
+        }
+        else
+        {
+            this.textBox.Text = taskItem.Feedback;
+        }
+    }
+
+    public void ShowTaskItem(int subject, StuInfoDto student, TaskItemDto taskItem)
+    {
+        _subject = subject;
+        _student = student;
+        _taskItem = taskItem;
+
+        this.Text = $@"{_student.Name} {_taskItem.TaskId}-{_taskItem.ItemId}";
+
+        ShowFeedback(taskItem);
+        ShowImageByBase64String(taskItem.ResultImg);
     }
 }

@@ -2,10 +2,12 @@
 using Ruoyu.App.Dto;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.WebApi.Client;
+using Ruoyu.Client.Base.Api;
 using Ruoyu.Study.Client.Base;
 using Ruoyu.Study.Client.Forms;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Controls;
@@ -44,14 +46,15 @@ public partial class UclQuestion : UserControl, IBusinessControl
     private void btn_New_Click(object sender, EventArgs e)
     {
         using var form = new ShowImageForm();
-        form.AppendTextToTitle(_subject, _stuInfo.Grade);
+        form.Text = $"{SubjectApi.GetSubjectName(_subject)} - {GradeApi.GetGradeName(_stuInfo.Grade)}";
         form.OpenImageFileDialog();
         if (form.ShowDialogImage() != DialogResult.OK) return;
 
-        var result = LibraryApi.Commit(_stuInfo.Grade, _subject, new AddQuestionDto
+        var dto = new AddQuestionDto
         {
             Picture = form.ImageBase64
-        });
+        };
+        var result = LibraryApi.Commit(_stuInfo.Grade, _subject, dto);
         if (result == null)
         {
             MessageBox.Show(@"上传失败");
@@ -67,7 +70,7 @@ public partial class UclQuestion : UserControl, IBusinessControl
         if (_selected.Count <= 0) return;
         if (!_loginStatus.IsTeacher()) return;
 
-        using var form = new TaskItemListForm();
+        using var form = new TaskDetailsForm();
         form.Init(_selected, _stuInfo, _subject);
         form.ShowDialog(this);
         UpdateSelectedButtonText();
