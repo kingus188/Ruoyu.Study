@@ -90,7 +90,7 @@
             btn_Upload.Name = "btn_Upload";
             btn_Upload.Size = new System.Drawing.Size(75, 23);
             btn_Upload.TabIndex = 4;
-            btn_Upload.Text = "上传原题";
+            btn_Upload.Text = "手动处理";
             btn_Upload.UseVisualStyleBackColor = true;
             btn_Upload.Click += btn_Upload_Click;
             // 

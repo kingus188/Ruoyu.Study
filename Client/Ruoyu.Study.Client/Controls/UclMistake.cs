@@ -139,7 +139,10 @@ public partial class UclMistake : UserControl, IBusinessControl
 
         using var form = new TaskDetailsForm();
         form.Init(_selected, _stuInfo, _subject);
-        form.ShowDialog(this);
+        if(form.ShowDialog(this) == DialogResult.OK)
+        {
+            MessageBox.Show(@"任务添加成功");
+        }
         UpdateSelectedButtonText();
     }
 

@@ -90,6 +90,8 @@ public partial class TaskDetailsForm : Form
 
         if (string.IsNullOrEmpty(taskId)) return;
 
+        _mistakes.Clear();
+        _questions.Clear();
         DialogResult = DialogResult.OK;
         Close();
     }

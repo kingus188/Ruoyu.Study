@@ -1,3 +1,4 @@
+using Qz.Infra.Auth.WebApi.Client.Dto;
 using Qz.Infra.Auth.WinForms.Base;
 using Ruoyu.Study.Client.Controls;
 using System;
@@ -22,7 +23,7 @@ internal static class Program
         loginForm.Text = @"µÇÂ¼";
 #if DEBUG
         loginForm.ServerAddress = "https://test.jz.quantumzhou.com/api";
-        loginForm.ServerAddress = "http://localhost:8001";
+        //loginForm.ServerAddress = "http://localhost:8001";
         loginForm.SetDefaultValue("TestTeacher", "qwe123");
         //loginForm.SetDefaultValue("Parent", "qwe123");
 #else
@@ -32,25 +33,30 @@ internal static class Program
 #endif
         loginForm.DisableLoginMethod();
         loginForm.CheckApiVersion = "1.0.0";
-        if (loginForm.ShowDialog() != DialogResult.OK) 
+        if (loginForm.ShowDialog() != DialogResult.OK 
+            || loginForm.LoginStatus == null 
+            || loginForm.LoginStatus.Authenticated == false) 
         { 
             return; 
         }
 
         var mainForm = new MainForm();
+        mainForm.Init(loginForm.LoginStatus);
         mainForm.DisableTokenMenu();
         mainForm.SetTitle("JZ");
 #if !DEBUG
             mainForm.WindowState = FormWindowState.Maximized;
 #endif
-        mainForm.OnGetControl += role =>
-        {
-            var ret = new Dictionary<string, Control>();
-            var uclMain = new UclMain();
-            uclMain.Init(mainForm.LoginStatus);
-            ret.Add(role, uclMain);
-            return ret;
-        };
+        mainForm.OnGetControl += role => GetControls(role, loginForm.LoginStatus);
         Application.Run(mainForm);
+    }
+
+    private static Dictionary<string, Control> GetControls(string role, LoginStatus loginStatus)
+    {
+        var ret = new Dictionary<string, Control>();
+        var uclMain = new UclMain();
+        uclMain.Init(loginStatus);
+        ret.Add(role, uclMain);
+        return ret;
     }
 }
