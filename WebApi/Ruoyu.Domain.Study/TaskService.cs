@@ -89,7 +89,10 @@ public static partial class TaskService
     {
         var where = new WhereConditions();
         where.Add(TaskPrintCacheTable.TaskId, taskId);
+
+        // always delete cache, need remove
         stuDb.Delete(TaskPrintCacheTable.TableName, where, null, stuDbTran);// TODO: remove
+
         if (!stuDb.Exist(TaskPrintCacheTable.TableName, where, null, stuDbTran))
         {
             CreateTaskPrintCache(stuDb, stuDbTran, getLibDb, taskId);
@@ -101,6 +104,24 @@ public static partial class TaskService
             new OrderByCondition(TaskPrintCacheTable.Sort), pageParam,
             out totalPage, out totalCount, null, stuDbTran);
         return caches.Select(p => p.Image).ToList();
+    }
+
+    public static List<byte[]> GetPrintImage(StudentDbEngine dbEngine, string taskId)
+    {
+        var where = new WhereConditions();
+        where.Add(TaskTable.TaskId, taskId);
+        var items = dbEngine.Select<TaskEntity>(where, null);
+        if (items == null || items.Count < 1) { return []; }
+
+        where = new WhereConditions();
+        foreach(var item in items)
+        {
+            where.Add(MistakeTable.LibId, item.LibraryId, WhereOperator.Equal, WhereConnector.Or);
+        }
+        var mistakes = dbEngine.Select<MistakeEntity>(where, null);
+        if (mistakes == null || mistakes.Count < 1) { return []; }
+
+        return mistakes.Select(p => p.Source).ToList();
     }
 
     public static bool Commit(StudentDbEngine dbEngine,

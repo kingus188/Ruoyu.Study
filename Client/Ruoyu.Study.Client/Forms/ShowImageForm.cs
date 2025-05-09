@@ -59,7 +59,7 @@ public partial class ShowImageForm : ImageFormBase
     public void ShowMistake(StuInfoDto student, MistakeDto mistake)
     {
         this.btn_Select.Visible = false;
-        this.Text = $"{student.Name} {mistake.Date}";
+        this.Text = $@"{student.Name} {mistake.Date}";
 
         DataSourceItemObj = mistake;
         this.ShowImageByBase64String(mistake.ImageData);

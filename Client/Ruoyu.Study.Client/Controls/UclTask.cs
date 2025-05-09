@@ -40,8 +40,6 @@ public partial class UclTask : UserControl, IBusinessControl
         _stuInfo = stuInfo;
         _subject = subject;
         ClearAll();
-
-        btn_Print.Visible = _loginStatus.IsParent();
     }
 
     private void ClearAll()
@@ -86,10 +84,30 @@ public partial class UclTask : UserControl, IBusinessControl
         }
     }
 
-    private void btn_Print_Click(object sender, EventArgs e)
+    private void btn_PrintSource_Click(object sender, EventArgs e)
+    {
+        if (CurrentTask == null) return;
+        var images = TaskApi.PrintMistake(_stuInfo.Id, CurrentTask.TaskId);
+
+        if (images == null || images.Count == 0)
+        {
+            MessageBox.Show(@"无数据");
+            return;
+        }
+        var print = new PrintApi();
+        print.Print(images);
+    }
+
+    private void btn_PrintQuestion_Click(object sender, EventArgs e)
     {
         if (CurrentTask == null) return;
         var images = TaskApi.Print(_stuInfo.Id, CurrentTask.TaskId);
+
+        if (images == null || images.Count == 0)
+        {
+            MessageBox.Show(@"无数据");
+            return;
+        }
         var print = new PrintApi();
         print.Print(images);
     }

@@ -2,6 +2,7 @@
 using Qz.Infra.Auth.WebApi.Client.Dto;
 using Ruoyu.App.Study.Dto;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Ruoyu.App.Study.WebApi.Client;
 
@@ -32,5 +33,11 @@ public static class TaskApi
             Id = taskId
         });
         return ret.Item2.Items;
+    }
+
+    public static List<string> PrintMistake(string stu, string taskId)
+    {
+        var ret = WebApiClient.Instance.GetWithToken<string[]>($"Task/Mistake/Print?taskId={taskId}&stu={stu}");
+        return ret.Item2.ToList();
     }
 }

@@ -7,7 +7,6 @@ using Ruoyu.Study.Client.Base;
 using Ruoyu.Study.Client.Forms;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Controls;
@@ -46,7 +45,7 @@ public partial class UclQuestion : UserControl, IBusinessControl
     private void btn_New_Click(object sender, EventArgs e)
     {
         using var form = new ShowImageForm();
-        form.Text = $"{SubjectApi.GetSubjectName(_subject)} - {GradeApi.GetGradeName(_stuInfo.Grade)}";
+        form.Text = $@"{SubjectApi.GetSubjectName(_subject)} - {GradeApi.GetGradeName(_stuInfo.Grade)}";
         form.OpenImageFileDialog();
         if (form.ShowDialogImage() != DialogResult.OK) return;
 
@@ -72,7 +71,10 @@ public partial class UclQuestion : UserControl, IBusinessControl
 
         using var form = new TaskDetailsForm();
         form.Init(_selected, _stuInfo, _subject);
-        form.ShowDialog(this);
+        if (form.ShowDialog(this) == DialogResult.OK)
+        {
+            MessageBox.Show(@"任务添加成功");
+        }
         UpdateSelectedButtonText();
     }
 

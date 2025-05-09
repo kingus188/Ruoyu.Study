@@ -146,7 +146,7 @@ public class ImageFormBase : Form
         return DataSourceItemObj as T;
     }
 
-    public void OpenImageFileDialog()
+    public bool OpenImageFileDialog()
     {
         using var dlg = new OpenFileDialog();
         dlg.Filter = @"Image Files (*.bmp;*.jpg;*.jpeg;*.png)|*.bmp;*.jpg;*.jpeg;*.png";
@@ -154,9 +154,11 @@ public class ImageFormBase : Form
             || string.IsNullOrEmpty(dlg.FileName)
             || !File.Exists(dlg.FileName))
         {
-            return;
+            return false;
         }
+
         ShowImageByPath(dlg.FileName);
+        return ImageBytes.Count > 0;
     }
 
     public DialogResult ShowDialogImage(IWin32Window owner = null)

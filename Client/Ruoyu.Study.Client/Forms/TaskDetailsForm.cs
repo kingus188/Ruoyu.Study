@@ -43,7 +43,10 @@ public partial class TaskDetailsForm : Form
     private void ShowData<T>(Dictionary<string, T> data)
     {
         this.dataGridView.DataSource = null;
-        this.dataGridView.DataSource = data.Values.ToList();
+        if (data != null)
+        {
+            this.dataGridView.DataSource = data.Values.ToList();
+        }
     }
 
     private void dataGridView_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
@@ -59,13 +62,19 @@ public partial class TaskDetailsForm : Form
             form.ShowMistake(_stuInfo, mistakeDetail);
             if (form.ShowDialogImage(this) != DialogResult.OK) return;
 
-            _mistakes.Remove(form.GetDataSourceItem<MistakeDto>().Id);
+            _mistakes?.Remove(form.GetDataSourceItem<MistakeDto>().Id);
             ShowData(_mistakes);
         }
 
         if (this.dataGridView.SelectedRows[0].DataBoundItem is QuestionDto question)
         {
+            using var form = new ShowImageForm();
+            form.ButtonOkText = @"删除";
+            form.ShowQuestion(_subject, _stuInfo.Grade, question.Id);
+            if (form.ShowDialogImage(this) != DialogResult.OK) return;
 
+            _questions?.Remove(form.GetDataSourceItem<QuestionDto>().Id);
+            ShowData(_questions);
         }
     }
 
@@ -90,8 +99,8 @@ public partial class TaskDetailsForm : Form
 
         if (string.IsNullOrEmpty(taskId)) return;
 
-        _mistakes.Clear();
-        _questions.Clear();
+        _mistakes?.Clear();
+        _questions?.Clear();
         DialogResult = DialogResult.OK;
         Close();
     }

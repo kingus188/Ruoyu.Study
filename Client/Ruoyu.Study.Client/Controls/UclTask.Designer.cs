@@ -33,7 +33,8 @@ namespace Ruoyu.Study.Client.Controls
         {
             dgv_TaskInfo = new DataGridView();
             pal_Top = new Panel();
-            btn_Print = new Button();
+            btn_PrintSource = new Button();
+            btn_PrintQuestion = new Button();
             btn_Refresh = new Button();
             splitContainer = new SplitContainer();
             dgv_TaskItem = new DataGridView();
@@ -61,7 +62,8 @@ namespace Ruoyu.Study.Client.Controls
             // 
             // pal_Top
             // 
-            pal_Top.Controls.Add(btn_Print);
+            pal_Top.Controls.Add(btn_PrintSource);
+            pal_Top.Controls.Add(btn_PrintQuestion);
             pal_Top.Controls.Add(btn_Refresh);
             pal_Top.Dock = DockStyle.Top;
             pal_Top.Location = new Point(0, 0);
@@ -69,16 +71,27 @@ namespace Ruoyu.Study.Client.Controls
             pal_Top.Size = new Size(668, 46);
             pal_Top.TabIndex = 1;
             // 
-            // btn_Print
+            // btn_PrintSource
             // 
-            btn_Print.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btn_Print.Location = new Point(581, 12);
-            btn_Print.Name = "btn_Print";
-            btn_Print.Size = new Size(75, 23);
-            btn_Print.TabIndex = 1;
-            btn_Print.Text = "打印";
-            btn_Print.UseVisualStyleBackColor = true;
-            btn_Print.Click += btn_Print_Click;
+            btn_PrintSource.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btn_PrintSource.Location = new Point(500, 12);
+            btn_PrintSource.Name = "btn_PrintSource";
+            btn_PrintSource.Size = new Size(75, 23);
+            btn_PrintSource.TabIndex = 2;
+            btn_PrintSource.Text = "打印原错";
+            btn_PrintSource.UseVisualStyleBackColor = true;
+            btn_PrintSource.Click += btn_PrintSource_Click;
+            // 
+            // btn_PrintQuestion
+            // 
+            btn_PrintQuestion.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btn_PrintQuestion.Location = new Point(581, 12);
+            btn_PrintQuestion.Name = "btn_PrintQuestion";
+            btn_PrintQuestion.Size = new Size(75, 23);
+            btn_PrintQuestion.TabIndex = 1;
+            btn_PrintQuestion.Text = "打印题单";
+            btn_PrintQuestion.UseVisualStyleBackColor = true;
+            btn_PrintQuestion.Click += btn_PrintQuestion_Click;
             // 
             // btn_Refresh
             // 
@@ -147,6 +160,7 @@ namespace Ruoyu.Study.Client.Controls
         private Button btn_Refresh;
         private SplitContainer splitContainer;
         private DataGridView dgv_TaskItem;
-        private Button btn_Print;
+        private Button btn_PrintQuestion;
+        private Button btn_PrintSource;
     }
 }

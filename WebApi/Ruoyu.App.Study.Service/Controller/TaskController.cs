@@ -85,6 +85,7 @@ public class TaskController : RuoyuStudyStudentController
         return await MyStudentDbAsync(stu, dbEngine =>
         {
             var pageParam = new PageQueryDto { PageNumber = request.PageNumber, PageSize = request.PageSize}.GetPageParam();
+            
             return dbEngine.Executor.Transaction(tran =>
             {
                 var data = TaskService.GetPrintImage(dbEngine, tran,
@@ -99,6 +100,17 @@ public class TaskController : RuoyuStudyStudentController
                     TotalCount = totalCount
                 });
             });
+        });
+    }
+
+    [HttpGet("Mistake/Print")]
+    [ProducesResponseType(typeof(string[]), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMistakePrintDetail([FromQuery] string taskId, [FromQuery] string stu)
+    {
+        return await MyStudentDbAsync(stu, dbEngine =>
+        {
+            var data = TaskService.GetPrintImage(dbEngine, taskId);
+            return Ok(data.Select( p => ImageTool.ToBase64(ThumbnailImage.Compress1M720(p))).ToArray());
         });
     }
 }

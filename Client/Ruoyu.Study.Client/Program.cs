@@ -22,8 +22,9 @@ internal static class Program
         var loginForm = new LoginForm();
         loginForm.Text = @"µÇÂ¼";
 #if DEBUG
+        loginForm.ServerAddress = "https://jz.quantumzhou.com/api";
         loginForm.ServerAddress = "https://test.jz.quantumzhou.com/api";
-        //loginForm.ServerAddress = "http://localhost:8001";
+        loginForm.ServerAddress = "http://localhost:8001";
         loginForm.SetDefaultValue("TestTeacher", "qwe123");
         //loginForm.SetDefaultValue("Parent", "qwe123");
 #else
