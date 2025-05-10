@@ -7,7 +7,6 @@
   </PropertyGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\..\QuantumZhou\WebApi\Qz.Infra.WebApi\Qz.Infra.WebApi.csproj" />
 		<ProjectReference Include="..\Ruoyu.App.Study.Service\Ruoyu.App.Study.Service.csproj" />
 	</ItemGroup>
 

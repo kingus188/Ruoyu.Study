@@ -1,5 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
-using Qz.Infra.Auth.WebApi.Background;
+using Qz.Infra.WebApi.Background;
 
 namespace Ruoyu.App.Study.Service.Background;
 

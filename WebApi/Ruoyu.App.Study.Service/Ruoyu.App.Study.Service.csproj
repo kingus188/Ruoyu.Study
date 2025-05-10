@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\QuantumZhou\Database\Qz.Infra.Database.SQLite\Qz.Infra.Database.SQLite.csproj" />
+    <ProjectReference Include="..\..\..\QuantumZhou\WebApi\Qz.Infra.WebApi\Qz.Infra.WebApi.csproj" />
     <ProjectReference Include="..\..\..\Ruoyu.Core\WebApi.Common\Ruoyu.App.Service\Ruoyu.App.Service.csproj" />
     <ProjectReference Include="..\Ruoyu.App.Study.Dto\Ruoyu.App.Study.Dto.csproj" />
     <ProjectReference Include="..\Ruoyu.Domain.Study\Ruoyu.Domain.Study.csproj" />

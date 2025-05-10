@@ -1,5 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
-using Qz.Infra.Auth.WebApi.Background;
+using Qz.Infra.WebApi.Background;
 using Ruoyu.Domain;
 using Ruoyu.Infrastructure.Database.Entity;
 
