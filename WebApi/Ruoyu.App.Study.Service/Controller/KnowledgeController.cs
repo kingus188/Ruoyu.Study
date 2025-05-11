@@ -1,10 +1,11 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Qz.Infra.Auth.Contract.Dto;
 using Qz.Infra.Auth.TokenBearer.ClaimExt;
 using Qz.Infra.Auth.WebApi.Controller.Base;
 using Qz.Infra.Database;
 using Qz.Infra.Database.Model;
+using Qz.Infra.WebApi.Controller.Base;
+using Qz.Infra.WebApi.Dto;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Convertor;

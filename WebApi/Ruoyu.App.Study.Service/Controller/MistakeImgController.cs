@@ -1,10 +1,9 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Qz.Infra.Auth.Contract.Dto;
 using Qz.Infra.Database.Condition;
+using Qz.Infra.WebApi.Dto;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Convertor;
-using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;

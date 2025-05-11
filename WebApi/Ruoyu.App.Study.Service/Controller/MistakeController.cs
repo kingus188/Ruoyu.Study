@@ -1,8 +1,8 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Qz.Infra.Auth.Contract.Dto;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Params;
+using Qz.Infra.WebApi.Dto;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Controller.Base;
