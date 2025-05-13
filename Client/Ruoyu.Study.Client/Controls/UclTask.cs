@@ -96,6 +96,7 @@ public partial class UclTask : UserControl, IBusinessControl
         }
         var print = new PrintApi();
         print.Print(images);
+        MessageBox.Show(@"打印完成");
     }
 
     private void btn_PrintQuestion_Click(object sender, EventArgs e)
@@ -110,6 +111,7 @@ public partial class UclTask : UserControl, IBusinessControl
         }
         var print = new PrintApi();
         print.Print(images);
+        MessageBox.Show(@"打印完成");
     }
 
     private void TeacherTaskItem(TaskItemDto taskItem)

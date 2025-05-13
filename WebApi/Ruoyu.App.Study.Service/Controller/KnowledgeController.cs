@@ -29,7 +29,7 @@ public class KnowledgeController : ControllerBase
             return BadRequest();
         }
 
-        return await this.RunAsync(userId =>
+        return await this.UserRunAsync(userId =>
         {
             var success = KnowledgeService.Add(request.ToEntity(), userId, out var isDuplicate);
             if (isDuplicate)
