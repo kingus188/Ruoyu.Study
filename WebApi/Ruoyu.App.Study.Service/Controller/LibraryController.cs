@@ -32,7 +32,7 @@ public class LibraryController : ControllerBase
             return BadRequest();
         }
 
-        return await this.UserRunTypeAsync(userId =>
+        return await this.RunTypeAsync(userId =>
         {
             var entity = new QuestionService(subject, grade).Add(userId, request.ToEntity());
             return entity.ToDto();
