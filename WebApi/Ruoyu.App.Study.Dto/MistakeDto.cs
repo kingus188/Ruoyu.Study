@@ -18,6 +18,8 @@ public class MistakeDto : AddMistakeDto
     public bool Archived { get; set; }
 
     public DateTime Date { get; set; }
+
+    public string Comments { get; set; }
 }
 
 public class QueryMistakeDto

@@ -1,7 +1,11 @@
 ﻿using Microsoft.Extensions.Logging;
+using Qz.Infra.Database;
 using Qz.Infra.WebApi.Background;
+using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain;
+using Ruoyu.Infrastructure.Database;
 using Ruoyu.Infrastructure.Database.Entity;
+using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 
 namespace Ruoyu.App.Study.Service.Background;
 
@@ -46,44 +50,12 @@ internal class DailyTask : HeartbeatAction
             Message = $"{Name} started"
         });
 
-        //var allMistake = MistakeService.AllUnarchivedMistake(StudentDb.GetIfExist);
-        //if (allMistake.Count < 1)
-        //{
-        //    return;
-        //}
-
-        //foreach (var item in allMistake)
-        //{
-        //    var studentDb = StudentDb.Get(item.Key);
-        //    studentDb.Executor.Execute(con =>
-        //    {
-        //        foreach (var data in item.Value)
-        //        {
-        //            var mistake = studentDb.Select<MistakeEntity>(data.Id, con);
-        //            if (mistake == null)
-        //            { continue; }
-
-        //            if (mistake.Source == null
-        //                || mistake.Source.Length < 1
-        //                || mistake.Grade <= 0
-        //                || mistake.Subject <= 0)
-        //            {
-        //                studentDb.SetMistakeStatus(mistake.Id, false, "请检查图片/年级/科目", con);
-        //                continue;
-        //            }
-
-        //            var res1 = TextIn.HandWrittenErase(mistake.Source);
-        //            var picByteData1 = ImageTool.FromBase64(res1.Result.Image);
-        //            var res2 = TextIn.Enhance(picByteData1);
-        //            var picByteData2 = ImageTool.FromBase64(res2.Result.Images[0].Image);
-
-        //            // 因为不同数据库，这里无法共享链接
-        //            var questionDb = QuestionLibraryDb.GetQuestionDb(mistake.Subject, mistake.Grade);
-        //            var question = QuestionService.Add(questionDb, picByteData2);
-
-        //            MistakeService.UpdateLibraryId(studentDb, mistake.Id, question.Id, con);
-        //        }
-        //    });
-        //}
+        var dbEngine = DbContainer.Get<RuoyuDbEngine>();
+        var allStudents = StudentService.All(dbEngine);
+        foreach (var student in allStudents)
+        {
+            var stuDbEngine = StudentDb.GetIfExist(student.Id);
+            stuDbEngine?.Executor.NonQuery($"ALTER TABLE {MistakeTable.TableName} ADD COLUMN {MistakeTable.Comments} TEXT");
+        }
     }
 }

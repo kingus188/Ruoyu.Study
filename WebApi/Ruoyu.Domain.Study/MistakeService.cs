@@ -79,18 +79,32 @@ public static partial class MistakeService
             var existMistake = dbEngine.Select<MistakeEntity>(where, null, con).FirstOrDefault();
             if (existMistake == null || existMistake.Archived())
             {
-                // 已归档数据不允许更新
-                return false;
+                if (updateEntity.Subject > 0
+                || updateEntity.Grade > 0
+                || updateEntity.Source is { Length: > 0 })
+                {
+                    // 已归档数据不允许更新这些字段
+                    return false;
+                }
             }
 
             var input = new InputValues();
             if(updateEntity.Subject > 0) input.Add(MistakeTable.Subject, updateEntity.Subject);
             if(updateEntity.Grade > 0) input.Add(MistakeTable.Grade, updateEntity.Grade);
-            if(updateEntity.Date > DateTime.MinValue) input.Add(MistakeTable.Date, updateEntity.Date);
             if(updateEntity.Source is { Length: > 0 }) input.Add(MistakeTable.Source, updateEntity.Source);
+            if(!string.IsNullOrEmpty(updateEntity.Comments)) input.Add(MistakeTable.Comments, updateEntity.Comments);
 
             if(input.Items.Count > 0)
             {
+                if (updateEntity.Date > DateTime.MinValue)
+                {
+                    input.Add(MistakeTable.Date, updateEntity.Date);
+                }
+                else
+                {
+                    input.Add(MistakeTable.Date, DateTime.UtcNow);
+                }
+                
                 dbEngine.Update(tableName, input, where, con);
                 return true;
             }

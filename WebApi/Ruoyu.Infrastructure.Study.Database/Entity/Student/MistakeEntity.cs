@@ -33,4 +33,7 @@ public class MistakeEntity
 
     [MapColumn(Name = MistakeTable.Deleted)]
     public bool Deleted { get; set; }
+
+    [MapColumn(Name = MistakeTable.Comments)]
+    public string Comments { get; set; }
 }

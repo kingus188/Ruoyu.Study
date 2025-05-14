@@ -37,4 +37,7 @@ public static class MistakeTable
 
     [DbColumn(Type = DbType.Boolean)]
     public const string Deleted = "deleted";
+
+    [DbColumnString(AllowEmpty = true, AllowUnicode = true, FixedLength = false, Length = 200)]
+    public const string Comments = "comments";
 }
