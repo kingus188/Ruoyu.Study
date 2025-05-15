@@ -54,8 +54,19 @@ internal class DailyTask : HeartbeatAction
         var allStudents = StudentService.All(dbEngine);
         foreach (var student in allStudents)
         {
-            var stuDbEngine = StudentDb.GetIfExist(student.Id);
-            stuDbEngine?.Executor.NonQuery($"ALTER TABLE {MistakeTable.TableName} ADD COLUMN {MistakeTable.Comments} TEXT");
+            try
+            {
+                var stuDbEngine = StudentDb.GetIfExist(student.Id);
+
+
+
+
+                stuDbEngine?.Executor.NonQuery($"ALTER TABLE {MistakeTable.TableName} ADD COLUMN {MistakeTable.Comments} TEXT");
+            }
+            catch
+            {
+                // ignore
+            }
         }
     }
 }

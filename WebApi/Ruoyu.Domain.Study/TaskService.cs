@@ -10,6 +10,7 @@ using Ruoyu.Infrastructure.Study.Tools;
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 
@@ -53,6 +54,25 @@ public static partial class TaskService
             dbEngine.Insert(taskInfo, null, tran);
 
             return taskId;
+        });
+    }
+
+    public static void Delete(StudentDbEngine dbEngine, 
+        string taskId)
+    {
+        dbEngine.Executor.Transaction(tran =>
+        {
+            var where = new WhereConditions();
+            where.Add(TaskInfoTable.TaskId, taskId);
+            dbEngine.Delete(TaskInfoTable.TableName, where, null, tran);
+
+            where = new WhereConditions();
+            where.Add(TaskPrintCacheTable.TaskId, taskId);
+            dbEngine.Delete(TaskPrintCacheTable.TableName, where, null, tran);
+
+            where = new WhereConditions();
+            where.Add(TaskTable.TaskId, taskId);
+            dbEngine.Delete(TaskTable.TableName, where, null, tran);
         });
     }
 
