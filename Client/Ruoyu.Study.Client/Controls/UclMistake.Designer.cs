@@ -33,6 +33,7 @@ namespace Ruoyu.Study.Client.Controls
         {
             dataGridView = new DataGridView();
             pal_Top = new Panel();
+            cbx_Archived = new CheckBox();
             btn_Function = new Button();
             btn_More = new Button();
             ((System.ComponentModel.ISupportInitialize)dataGridView).BeginInit();
@@ -54,6 +55,7 @@ namespace Ruoyu.Study.Client.Controls
             // 
             // pal_Top
             // 
+            pal_Top.Controls.Add(cbx_Archived);
             pal_Top.Controls.Add(btn_Function);
             pal_Top.Controls.Add(btn_More);
             pal_Top.Dock = DockStyle.Top;
@@ -61,6 +63,18 @@ namespace Ruoyu.Study.Client.Controls
             pal_Top.Name = "pal_Top";
             pal_Top.Size = new Size(693, 46);
             pal_Top.TabIndex = 1;
+            // 
+            // cbx_Archived
+            // 
+            cbx_Archived.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            cbx_Archived.AutoSize = true;
+            cbx_Archived.Location = new Point(605, 14);
+            cbx_Archived.Name = "cbx_Archived";
+            cbx_Archived.Size = new Size(75, 21);
+            cbx_Archived.TabIndex = 2;
+            cbx_Archived.Text = "已入题库";
+            cbx_Archived.UseVisualStyleBackColor = true;
+            cbx_Archived.CheckedChanged += cbx_Archived_CheckedChanged;
             // 
             // btn_Function
             // 
@@ -92,6 +106,7 @@ namespace Ruoyu.Study.Client.Controls
             Size = new Size(693, 422);
             ((System.ComponentModel.ISupportInitialize)dataGridView).EndInit();
             pal_Top.ResumeLayout(false);
+            pal_Top.PerformLayout();
             ResumeLayout(false);
         }
 
@@ -101,5 +116,6 @@ namespace Ruoyu.Study.Client.Controls
         private Panel pal_Top;
         private Button btn_More;
         private Button btn_Function;
+        private CheckBox cbx_Archived;
     }
 }

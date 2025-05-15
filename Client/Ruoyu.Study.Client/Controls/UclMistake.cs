@@ -41,25 +41,31 @@ public partial class UclMistake : UserControl, IBusinessControl
         if (_loginStatus.IsTeacher())
         {
             SetQueryArchived(true);
+            cbx_Archived.Visible = false;
             btn_Function.Text = @"已选";
         }
-        else if(_loginStatus.IsParent())
+        else if (_loginStatus.IsParent())
         {
             SetQueryArchived(false);
             btn_Function.Text = @"上传错题";
         }
 
-        btn_More.Enabled = false;
-        btn_Function.Enabled = false;
+        SetControllerEnable(false);
         try
         {
             ReloadData();
         }
         finally
         {
-            btn_More.Enabled = true;
-            btn_Function.Enabled = true;
+            SetControllerEnable(true);
         }
+    }
+
+    private void SetControllerEnable(bool enable)
+    {
+        btn_More.Enabled = enable;
+        btn_Function.Enabled = enable;
+        cbx_Archived.Enabled = enable;
     }
 
     private void SetQueryArchived(bool value)
@@ -77,17 +83,24 @@ public partial class UclMistake : UserControl, IBusinessControl
 
     private bool TyrShowMoreMistake()
     {
-        _queryCondition.Before = _mistakes.Values.LastOrDefault()?.Date ?? DateTime.Now.AddMinutes(10);
-        var data = MistakeApi.Query(_stuInfo.Id, _queryCondition);
+        SetControllerEnable(false);
+        try
+        {
+            _queryCondition.Before = _mistakes.Values.LastOrDefault()?.Date ?? DateTime.Now.AddMinutes(10);
+            var data = MistakeApi.Query(_stuInfo.Id, _queryCondition);
 
-        if (data is not { Count: > 0 }) return false;
-        var added = data.Count(item => _mistakes.TryAdd(item.Id, item));
-        if(added <= 0) return false;
+            if (data is not { Count: > 0 }) return false;
+            var added = data.Count(item => _mistakes.TryAdd(item.Id, item));
+            if (added <= 0) return false;
 
-        this.dataGridView.DataSource = null;
-        this.dataGridView.DataSource = _mistakes.Values.ToList();
-        return true;
-
+            this.dataGridView.DataSource = null;
+            this.dataGridView.DataSource = _mistakes.Values.ToList();
+            return true;
+        }
+        finally
+        {
+            SetControllerEnable(true);
+        }
     }
 
     private void btn_More_Click(object sender, EventArgs e)
@@ -112,7 +125,7 @@ public partial class UclMistake : UserControl, IBusinessControl
         {
             TeacherCheckMistake(mistake);
         }
-        else if(_loginStatus.IsParent())
+        else if (_loginStatus.IsParent())
         {
             ParentUpdateMistake(mistake);
         }
@@ -130,6 +143,20 @@ public partial class UclMistake : UserControl, IBusinessControl
         }
     }
 
+    private void cbx_Archived_CheckedChanged(object sender, EventArgs e)
+    {
+        SetQueryArchived(cbx_Archived.Checked); 
+        SetControllerEnable(false);
+        try
+        {
+            ReloadData();
+        }
+        finally
+        {
+            SetControllerEnable(true);
+        }
+    }
+
     #region Teacher
 
     private void TeacherCreateTask()
@@ -139,7 +166,7 @@ public partial class UclMistake : UserControl, IBusinessControl
 
         using var form = new TaskDetailsForm();
         form.Init(_selected, _stuInfo, _subject);
-        if(form.ShowDialog(this) == DialogResult.OK)
+        if (form.ShowDialog(this) == DialogResult.OK)
         {
             MessageBox.Show(@"任务添加成功");
         }
@@ -148,8 +175,11 @@ public partial class UclMistake : UserControl, IBusinessControl
 
     private void TeacherCheckMistake(MistakeDto mistake)
     {
-        if(mistake == null) return;
-        if (!_loginStatus.IsTeacher()) return;
+        if (mistake == null || !_loginStatus.IsTeacher())
+        {
+            MessageBox.Show(@"无效操作");
+            return;
+        }
 
         using var form = new ShowImageForm();
         form.ButtonOkText = "重做";
@@ -172,9 +202,11 @@ public partial class UclMistake : UserControl, IBusinessControl
 
     private void ParentUpdateMistake(MistakeDto mistake)
     {
-        if (mistake == null) return;
-        if (_loginStatus.IsTeacher()) return;
-        if (mistake.Archived) return;
+        if (mistake == null || _loginStatus.IsTeacher())
+        {
+            MessageBox.Show(@"无效操作");
+            return;
+        }
 
         using var form = new MistakeUpdateForm();
         form.ShowMistake(_stuInfo, mistake);
@@ -197,7 +229,7 @@ public partial class UclMistake : UserControl, IBusinessControl
             Grade = _stuInfo.Grade,
             ImageData = Convert.ToBase64String(form.ImageBytes.ToArray())
         });
-        if(!success)
+        if (!success)
         {
             MessageBox.Show(@"上传失败");
         }

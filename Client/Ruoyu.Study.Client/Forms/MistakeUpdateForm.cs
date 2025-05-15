@@ -42,6 +42,16 @@ public partial class MistakeUpdateForm : ImageFormBase
         cbx_ImgLogs.DataSource = null;
         cbx_ImgLogs.DataSource = _viewModels;
         cbx_ImgLogs.SelectedIndex = 0;
+
+        if (mistake.Archived)
+        {
+            btn_Left.Enabled = false;
+            btn_Right.Enabled = false;
+            btn_Erase.Enabled = false;
+            btn_Enhance.Enabled = false;
+            btn_Upload.Enabled = false;
+            btn_Commit.Enabled = false;
+        }
     }
 
     private void cbx_ImgLogs_SelectedIndexChanged(object sender, System.EventArgs e)
@@ -50,7 +60,7 @@ public partial class MistakeUpdateForm : ImageFormBase
         ShowMistakeImage(viewModel);
     }
 
-    private void bn_Left_Click(object sender, System.EventArgs e)
+    private void btn_Left_Click(object sender, System.EventArgs e)
     {
         TurnImage(true);
     }
@@ -62,7 +72,7 @@ public partial class MistakeUpdateForm : ImageFormBase
 
     private void btn_Erase_Click(object sender, System.EventArgs e)
     {
-        if (cbx_ImgLogs.SelectedItem is not ImgLogViewModel viewModel 
+        if (cbx_ImgLogs.SelectedItem is not ImgLogViewModel viewModel
             || viewModel.IsSource() == false)
         {
             MessageBox.Show(@"请选择原始错题记录");
@@ -79,7 +89,7 @@ public partial class MistakeUpdateForm : ImageFormBase
     private void btn_Enhance_Click(object sender, System.EventArgs e)
     {
         if (cbx_ImgLogs.SelectedItem is not ImgLogViewModel viewModel
-            || viewModel.IsSource() 
+            || viewModel.IsSource()
             || viewModel.IsLog() && viewModel.LogItem.Action == (int)MistakeImageApi.EnumImageAction.Enhance)
         {
             MessageBox.Show(@"请选择原始错题记录或笔迹抹除记录");
@@ -126,6 +136,33 @@ public partial class MistakeUpdateForm : ImageFormBase
         var success = MistakeImageApi.Accept(viewModel.LogItem.Id, _mistake.Id, _stuInfo.Id);
         DialogResult = success ? DialogResult.OK : DialogResult.Cancel;
         Close();
+    }
+
+    private void btn_Comments_Click(object sender, System.EventArgs e)
+    {
+        using var form = new CommentsForm();
+        form.ButtonOkText = @"修改";
+        if(!string.IsNullOrEmpty(_mistake.Comments))
+        {
+            form.Value = _mistake.Comments;
+        }
+
+        if (form.ShowDialog(this) != DialogResult.OK) return;
+
+        var dto = new MistakeDto
+        {
+            Id = _mistake.Id,
+            Comments = form.Value
+        };
+        var success = MistakeApi.Update(_stuInfo.Id, dto);
+        if(success)
+        {
+            _mistake.Comments = dto.Comments;
+        }
+        else
+        {
+            MessageBox.Show(@"更新失败");
+        }
     }
 
     private void TurnImage(bool isLeft)

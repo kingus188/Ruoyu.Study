@@ -12,6 +12,12 @@ public static class MistakeApi
         return ret.Item2;
     }
 
+    public static bool Update(string stu, MistakeDto request)
+    {
+        var ret = WebApiClient.Instance.PostWithToken<MistakeDto, bool>($"Mistake/Update?stu={stu}", request);
+        return ret.Item2;
+    }
+
     public static List<MistakeDto> Query(string stu, QueryMistakeDto request)
     {
         var ret = WebApiClient.Instance.PostWithToken<QueryMistakeDto, List<MistakeDto>>($"Mistake/Query?stu={stu}", request);

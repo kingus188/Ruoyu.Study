@@ -35,6 +35,7 @@ internal static class MistakeConvertor
         var entity = new MistakeEntity
         {
             Id = dto.Id,
+            Comments = dto.Comments
         };
         if (dto.SubjectId > 0) entity.Subject = dto.SubjectId;
         if (dto.Grade > 0) entity.Grade = dto.Grade;

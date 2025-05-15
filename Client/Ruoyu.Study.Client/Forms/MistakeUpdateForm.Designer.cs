@@ -39,7 +39,8 @@
             btn_Enhance = new System.Windows.Forms.Button();
             panel1 = new System.Windows.Forms.Panel();
             btn_Right = new System.Windows.Forms.Button();
-            bn_Left = new System.Windows.Forms.Button();
+            btn_Left = new System.Windows.Forms.Button();
+            btn_Comments = new System.Windows.Forms.Button();
             ((System.ComponentModel.ISupportInitialize)picBox).BeginInit();
             pal_Content.SuspendLayout();
             pal_Bottom.SuspendLayout();
@@ -65,6 +66,7 @@
             // 
             // pal_Bottom
             // 
+            pal_Bottom.Controls.Add(btn_Comments);
             pal_Bottom.Controls.Add(btn_Commit);
             pal_Bottom.Dock = System.Windows.Forms.DockStyle.Bottom;
             pal_Bottom.Location = new System.Drawing.Point(0, 108);
@@ -141,7 +143,7 @@
             // panel1
             // 
             panel1.Controls.Add(btn_Right);
-            panel1.Controls.Add(bn_Left);
+            panel1.Controls.Add(btn_Left);
             panel1.Dock = System.Windows.Forms.DockStyle.Bottom;
             panel1.Location = new System.Drawing.Point(0, 68);
             panel1.Name = "panel1";
@@ -159,16 +161,27 @@
             btn_Right.UseVisualStyleBackColor = true;
             btn_Right.Click += btn_Right_Click;
             // 
-            // bn_Left
+            // btn_Left
             // 
-            bn_Left.Anchor = System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left;
-            bn_Left.Location = new System.Drawing.Point(7, 8);
-            bn_Left.Name = "bn_Left";
-            bn_Left.Size = new System.Drawing.Size(75, 23);
-            bn_Left.TabIndex = 5;
-            bn_Left.Text = "左转";
-            bn_Left.UseVisualStyleBackColor = true;
-            bn_Left.Click += bn_Left_Click;
+            btn_Left.Anchor = System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left;
+            btn_Left.Location = new System.Drawing.Point(7, 8);
+            btn_Left.Name = "btn_Left";
+            btn_Left.Size = new System.Drawing.Size(75, 23);
+            btn_Left.TabIndex = 5;
+            btn_Left.Text = "左转";
+            btn_Left.UseVisualStyleBackColor = true;
+            btn_Left.Click += btn_Left_Click;
+            // 
+            // btn_Comments
+            // 
+            btn_Comments.Anchor = System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left;
+            btn_Comments.Location = new System.Drawing.Point(7, 12);
+            btn_Comments.Name = "btn_Comments";
+            btn_Comments.Size = new System.Drawing.Size(75, 23);
+            btn_Comments.TabIndex = 3;
+            btn_Comments.Text = "备注";
+            btn_Comments.UseVisualStyleBackColor = true;
+            btn_Comments.Click += btn_Comments_Click;
             // 
             // MistakeUpdateForm
             // 
@@ -201,8 +214,9 @@
         private System.Windows.Forms.Panel pal_Right;
         private System.Windows.Forms.Panel panel1;
         private System.Windows.Forms.Button btn_Right;
-        private System.Windows.Forms.Button bn_Left;
+        private System.Windows.Forms.Button btn_Left;
         private System.Windows.Forms.Button btn_Erase;
         private System.Windows.Forms.Button btn_Enhance;
+        private System.Windows.Forms.Button btn_Comments;
     }
 }
