@@ -57,12 +57,21 @@ public static partial class TaskService
         });
     }
 
-    public static void Delete(StudentDbEngine dbEngine, 
+    public static bool Delete(StudentDbEngine dbEngine, 
         string taskId)
     {
-        dbEngine.Executor.Transaction(tran =>
+        return dbEngine.Executor.Transaction(tran =>
         {
             var where = new WhereConditions();
+            where.Add(TaskTable.TaskId, taskId);
+            where.AddIsNotNull(TaskTable.ResultImg);
+            where.AddIsNotNull(TaskTable.ResultTxt);
+            if(dbEngine.Exist(TaskTable.TableName, where, null, tran))
+            {
+                return false;
+            }
+
+            where = new WhereConditions();
             where.Add(TaskInfoTable.TaskId, taskId);
             dbEngine.Delete(TaskInfoTable.TableName, where, null, tran);
 
@@ -73,6 +82,8 @@ public static partial class TaskService
             where = new WhereConditions();
             where.Add(TaskTable.TaskId, taskId);
             dbEngine.Delete(TaskTable.TableName, where, null, tran);
+
+            return true;
         });
     }
 

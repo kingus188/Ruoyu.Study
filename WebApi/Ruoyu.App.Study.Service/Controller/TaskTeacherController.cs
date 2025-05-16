@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Qz.Infra.WebApi.Controller.Base;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Controller.Base;
@@ -10,7 +11,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 [ApiController]
 [Route("Task/Teacher")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.Assistants)]
-public class TaskTeacherController : RuoyuStudyStudentController
+public class TaskTeacherController : ControllerBase
 {
     [HttpPost("Grading")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
@@ -18,7 +19,7 @@ public class TaskTeacherController : RuoyuStudyStudentController
     [ProducesResponseType(typeof(string), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Grading([FromBody] TaskGradingDto request, [FromQuery] string stu)
     {
-        return await MyStudentDbAsync(stu, dbEngine =>
+        return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
             try
             {
@@ -29,18 +30,18 @@ public class TaskTeacherController : RuoyuStudyStudentController
             {
                 return StatusCode(StatusCodes.Status404NotFound);
             }
-        });
+        }));
     }
 
     [HttpPost("New")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     public async Task<IActionResult> New([FromBody] NewTaskDto request, [FromQuery] string stu)
     {
-        return await UserStudentDbEntityAsync(stu, (_, stuEntity, dbEngine) =>
+        return await this.RunAsync(this.IfMyStudent(stu, (_, stuEntity, dbEngine) =>
         {
             var taskId = TaskService.New(dbEngine,
                 request.Questions, request.Subject, stuEntity.Grade);
             return Ok(taskId);
-        });
+        }));
     }
 }

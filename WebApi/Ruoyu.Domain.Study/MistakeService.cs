@@ -13,11 +13,6 @@ namespace Ruoyu.Domain.Study;
 
 public static partial class MistakeService
 {
-    public static bool Archived(this MistakeEntity self)
-    {
-        return !string.IsNullOrEmpty(self.LibraryId);
-    }
-
     public static void Add(StudentDbEngine dbEngine, 
         MistakeEntity entity)
     {
@@ -120,6 +115,11 @@ public static partial class MistakeService
         var where = new WhereConditions();
         where.Add(MistakeTable.Id, mistakeId);
         dbEngine.Update(MistakeTable.TableName, input, where, con, tran);
+    }
+
+    public static bool Archived(this MistakeEntity self)
+    {
+        return !string.IsNullOrEmpty(self.LibraryId);
     }
 
     private static string GetHash(byte[] data)

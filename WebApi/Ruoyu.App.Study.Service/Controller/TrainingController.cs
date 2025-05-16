@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Auth.TokenBearer.ClaimExt;
 using Ruoyu.App.Service.Roles;
-using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.Infrastructure.Study.Tools;
 
 namespace Ruoyu.App.Study.Service.Controller;

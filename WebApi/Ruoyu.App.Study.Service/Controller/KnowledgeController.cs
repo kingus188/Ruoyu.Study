@@ -29,7 +29,7 @@ public class KnowledgeController : ControllerBase
             return BadRequest();
         }
 
-        return await this.RunAsync(userId =>
+        return await this.RunAsync(this.WithMyUserId(userId =>
         {
             var success = KnowledgeService.Add(request.ToEntity(), userId, out var isDuplicate);
             if (isDuplicate)
@@ -41,7 +41,7 @@ public class KnowledgeController : ControllerBase
                 return StatusCode((int)HttpStatusCode.InternalServerError, "添加失败");
             }
             return Ok(true);
-        });
+        }));
     }
 
     [HttpPost("Delete")]

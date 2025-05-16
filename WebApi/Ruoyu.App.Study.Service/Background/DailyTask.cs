@@ -5,7 +5,6 @@ using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain;
 using Ruoyu.Infrastructure.Database;
 using Ruoyu.Infrastructure.Database.Entity;
-using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 
 namespace Ruoyu.App.Study.Service.Background;
 
@@ -61,7 +60,7 @@ internal class DailyTask : HeartbeatAction
 
 
 
-                stuDbEngine?.Executor.NonQuery($"ALTER TABLE {MistakeTable.TableName} ADD COLUMN {MistakeTable.Comments} TEXT");
+                //stuDbEngine?.Executor.NonQuery($"ALTER TABLE {MistakeTable.TableName} ADD COLUMN {MistakeTable.Comments} TEXT");
             }
             catch
             {

@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Qz.Infra.WebApi.Controller.Base;
 using Qz.Infra.WebApi.Dto;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
@@ -14,17 +15,17 @@ namespace Ruoyu.App.Study.Service.Controller;
 [ApiController]
 [Route("Task/Cache")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
-public class TaskCacheController : RuoyuStudyStudentController
+public class TaskCacheController : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(List<TaskUploadCacheDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(string stu)
     {
-        return await MyStudentDbAsync(stu, dbEngine =>
+        return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
             var entities = dbEngine.Select<TaskUploadCacheEntity>(null, null);
             return Ok(entities?.Select(p => p.ToDto(ThumbnailImage.Compress1M720)));
-        });
+        }));
     }
 
     //[HttpPost("Upload")]
@@ -38,22 +39,22 @@ public class TaskCacheController : RuoyuStudyStudentController
     [ProducesResponseType(typeof(TaskUploadCacheDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Detail(string id, string stu)
     {
-        return await MyStudentDbAsync(stu, dbEngine =>
+        return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
             var entity = dbEngine.SelectById<TaskUploadCacheEntity>(id);
             return Ok(entity?.ToDto());
-        });
+        }));
     }
 
     [HttpPost("Delete")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     public async Task<IActionResult> Delete([FromBody] StringPayload request, string stu)
     {
-        return await MyStudentDbAsync(stu, dbEngine =>
+        return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
             dbEngine.Delete<TaskUploadCacheEntity>(request.Value);
             return Ok(true);
-        });
+        }));
     }
 
     [HttpPost("Commit")]
@@ -61,7 +62,7 @@ public class TaskCacheController : RuoyuStudyStudentController
     [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Commit([FromBody] List<TaskUploadCacheInfoDto> request, [FromQuery] string stu)
     {
-        return await MyStudentDbAsync(stu, dbEngine =>
+        return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
             var infoList = request.Select(p => p.ToInfo()).ToList();
             return dbEngine.Executor.Transaction(tran =>
@@ -74,6 +75,6 @@ public class TaskCacheController : RuoyuStudyStudentController
                 TaskService.CommitUploadCache(dbEngine, tran, entities);
                 return Ok(true);
             });
-        });
+        }));
     }
 }

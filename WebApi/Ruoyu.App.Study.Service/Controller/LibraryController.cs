@@ -32,11 +32,11 @@ public class LibraryController : ControllerBase
             return BadRequest();
         }
 
-        return await this.RunTypeAsync(userId =>
+        return await this.RunTypeAsync(this.WithMyUserId(userId =>
         {
             var entity = new QuestionService(subject, grade).Add(userId, request.ToEntity());
             return entity.ToDto();
-        });
+        }));
     }
 
     [HttpPost("Query")]
