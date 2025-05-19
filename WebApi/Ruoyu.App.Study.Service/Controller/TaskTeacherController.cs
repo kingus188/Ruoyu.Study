@@ -21,15 +21,8 @@ public class TaskTeacherController : ControllerBase
     {
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
-            try
-            {
-                var success = TaskService.Grading(dbEngine, request.TaskId, request.ItemId, request.IsCorrect, request.Comments);
-                return success ? Ok(true) : StatusCode(StatusCodes.Status409Conflict, false);
-            }
-            catch(FileNotFoundException)
-            {
-                return StatusCode(StatusCodes.Status404NotFound);
-            }
+            var result = TaskService.Grading(dbEngine, request.TaskId, request.ItemId, request.IsCorrect, request.Comments);
+            return result.Item1 ? Ok(true) : StatusCode(StatusCodes.Status409Conflict, result.Item2);
         }));
     }
 

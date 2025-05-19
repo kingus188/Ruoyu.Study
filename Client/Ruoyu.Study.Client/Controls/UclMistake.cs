@@ -43,6 +43,7 @@ public partial class UclMistake : UserControl, IBusinessControl
             SetQueryArchived(true);
             cbx_Archived.Visible = false;
             btn_Function.Text = @"已选";
+            btn_Delete.Visible = false;
         }
         else if (_loginStatus.IsParent())
         {
@@ -143,9 +144,39 @@ public partial class UclMistake : UserControl, IBusinessControl
         }
     }
 
+    private void btn_Delete_Click(object sender, EventArgs e)
+    {
+        if(!_loginStatus.IsParent()) { return; }
+        if (this.dataGridView.SelectedRows.Count <= 0
+            || this.dataGridView.SelectedRows[0].DataBoundItem is not MistakeDto selected)
+        {
+            return;
+        }
+        if(selected.Archived)
+        {
+            MessageBox.Show(@"已归档错题不允许删除");
+        }
+
+        if (MessageBox.Show(@"确定要删除此错题吗？", @"确认", MessageBoxButtons.YesNo, MessageBoxIcon.Question)
+            != DialogResult.Yes)
+        {
+            return;
+        }
+
+        var ret = MistakeApi.Delete(_stuInfo.Id, selected.Id);
+        if (ret)
+        {
+            ReloadData();
+        }
+        else
+        {
+            MessageBox.Show(@"删除失败");
+        }
+    }
+
     private void cbx_Archived_CheckedChanged(object sender, EventArgs e)
     {
-        SetQueryArchived(cbx_Archived.Checked); 
+        SetQueryArchived(cbx_Archived.Checked);
         SetControllerEnable(false);
         try
         {

@@ -38,6 +38,7 @@ namespace Ruoyu.Study.Client.Controls
             btn_Refresh = new Button();
             splitContainer = new SplitContainer();
             dgv_TaskItem = new DataGridView();
+            btn_Delete = new Button();
             ((System.ComponentModel.ISupportInitialize)dgv_TaskInfo).BeginInit();
             pal_Top.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)splitContainer).BeginInit();
@@ -62,6 +63,7 @@ namespace Ruoyu.Study.Client.Controls
             // 
             // pal_Top
             // 
+            pal_Top.Controls.Add(btn_Delete);
             pal_Top.Controls.Add(btn_PrintSource);
             pal_Top.Controls.Add(btn_PrintQuestion);
             pal_Top.Controls.Add(btn_Refresh);
@@ -135,6 +137,16 @@ namespace Ruoyu.Study.Client.Controls
             dgv_TaskItem.TabIndex = 0;
             dgv_TaskItem.CellDoubleClick += dgv_TaskItem_CellDoubleClick;
             // 
+            // btn_Delete
+            // 
+            btn_Delete.Location = new Point(93, 12);
+            btn_Delete.Name = "btn_Delete";
+            btn_Delete.Size = new Size(75, 23);
+            btn_Delete.TabIndex = 3;
+            btn_Delete.Text = "删除";
+            btn_Delete.UseVisualStyleBackColor = true;
+            btn_Delete.Click += btn_Delete_Click;
+            // 
             // UclTask
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
@@ -162,5 +174,6 @@ namespace Ruoyu.Study.Client.Controls
         private DataGridView dgv_TaskItem;
         private Button btn_PrintQuestion;
         private Button btn_PrintSource;
+        private Button btn_Delete;
     }
 }

@@ -89,7 +89,7 @@ public partial class MistakeUpdateForm : ImageFormBase
     private void btn_Enhance_Click(object sender, System.EventArgs e)
     {
         if (cbx_ImgLogs.SelectedItem is not ImgLogViewModel viewModel
-            || viewModel.IsSource()
+            //|| viewModel.IsSource()
             || viewModel.IsLog() && viewModel.LogItem.Action == (int)MistakeImageApi.EnumImageAction.Enhance)
         {
             MessageBox.Show(@"请选择原始错题记录或笔迹抹除记录");

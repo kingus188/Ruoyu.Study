@@ -22,7 +22,7 @@ public partial class UclTask : UserControl, IBusinessControl
         this.splitContainer.SplitterDistance = this.splitContainer.Height / 2;
     }
 
-    public TaskInfoDto CurrentTask
+    public TaskInfoDto SelectedTask
     {
         get
         {
@@ -40,6 +40,11 @@ public partial class UclTask : UserControl, IBusinessControl
         _stuInfo = stuInfo;
         _subject = subject;
         ClearAll();
+
+        if(!_loginStatus.IsTeacher())
+        {
+            btn_Delete.Visible = false;
+        }
     }
 
     private void ClearAll()
@@ -50,8 +55,31 @@ public partial class UclTask : UserControl, IBusinessControl
 
     private void btn_Refresh_Click(object sender, EventArgs e)
     {
-        ClearAll();
-        this.dgv_TaskInfo.DataSource = TaskApi.Unfinished(_stuInfo.Id);
+        RefreshTaskList();
+    }
+
+    private void btn_Delete_Click(object sender, EventArgs e)
+    {
+        if (!_loginStatus.IsTeacher()) { return; }
+
+        if (SelectedTask == null) return;
+
+
+        if(MessageBox.Show(@"确定要删除此任务整个数据吗？", @"确认", MessageBoxButtons.YesNo, MessageBoxIcon.Question)
+            != DialogResult.Yes)
+        {
+            return;
+        }
+
+        var ret = TaskApi.Delete(_stuInfo.Id, SelectedTask.TaskId);
+        if(ret)
+        {
+            RefreshTaskList();
+        }
+        else
+        {
+            MessageBox.Show(@"删除失败");
+        }
     }
 
     private void dgv_TaskInfo_CellClick(object sender, DataGridViewCellEventArgs e)
@@ -86,8 +114,8 @@ public partial class UclTask : UserControl, IBusinessControl
 
     private void btn_PrintSource_Click(object sender, EventArgs e)
     {
-        if (CurrentTask == null) return;
-        var images = TaskApi.PrintMistake(_stuInfo.Id, CurrentTask.TaskId);
+        if (SelectedTask == null) return;
+        var images = TaskApi.PrintMistake(_stuInfo.Id, SelectedTask.TaskId);
 
         if (images == null || images.Count == 0)
         {
@@ -101,8 +129,8 @@ public partial class UclTask : UserControl, IBusinessControl
 
     private void btn_PrintQuestion_Click(object sender, EventArgs e)
     {
-        if (CurrentTask == null) return;
-        var images = TaskApi.Print(_stuInfo.Id, CurrentTask.TaskId);
+        if (SelectedTask == null) return;
+        var images = TaskApi.Print(_stuInfo.Id, SelectedTask.TaskId);
 
         if (images == null || images.Count == 0)
         {
@@ -144,10 +172,16 @@ public partial class UclTask : UserControl, IBusinessControl
         RefreshTaskDetail();
     }
 
+    private void RefreshTaskList()
+    {
+        ClearAll();
+        this.dgv_TaskInfo.DataSource = TaskApi.Unfinished(_stuInfo.Id);
+    }
+
     private void RefreshTaskDetail()
     {
-        if (CurrentTask == null) return;
-        var item = TaskApi.Details(_stuInfo.Id, CurrentTask.TaskId);
+        if (SelectedTask == null) return;
+        var item = TaskApi.Details(_stuInfo.Id, SelectedTask.TaskId);
         this.dgv_TaskItem.DataSource = null;
         this.dgv_TaskItem.DataSource = item;
     }

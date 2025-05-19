@@ -10,8 +10,6 @@ using Ruoyu.Infrastructure.Study.Tools;
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
 
 namespace Ruoyu.Domain.Study;
@@ -54,36 +52,6 @@ public static partial class TaskService
             dbEngine.Insert(taskInfo, null, tran);
 
             return taskId;
-        });
-    }
-
-    public static bool Delete(StudentDbEngine dbEngine, 
-        string taskId)
-    {
-        return dbEngine.Executor.Transaction(tran =>
-        {
-            var where = new WhereConditions();
-            where.Add(TaskTable.TaskId, taskId);
-            where.AddIsNotNull(TaskTable.ResultImg);
-            where.AddIsNotNull(TaskTable.ResultTxt);
-            if(dbEngine.Exist(TaskTable.TableName, where, null, tran))
-            {
-                return false;
-            }
-
-            where = new WhereConditions();
-            where.Add(TaskInfoTable.TaskId, taskId);
-            dbEngine.Delete(TaskInfoTable.TableName, where, null, tran);
-
-            where = new WhereConditions();
-            where.Add(TaskPrintCacheTable.TaskId, taskId);
-            dbEngine.Delete(TaskPrintCacheTable.TableName, where, null, tran);
-
-            where = new WhereConditions();
-            where.Add(TaskTable.TaskId, taskId);
-            dbEngine.Delete(TaskTable.TableName, where, null, tran);
-
-            return true;
         });
     }
 
@@ -153,55 +121,6 @@ public static partial class TaskService
         if (mistakes == null || mistakes.Count < 1) { return []; }
 
         return mistakes.Select(p => p.Source).ToList();
-    }
-
-    public static bool Commit(StudentDbEngine dbEngine,
-        string taskId, long itemId, byte[] image, string content)
-    {
-        return dbEngine.Executor.Execute(con =>
-        {
-            var where = new WhereConditions();
-            where.Add(TaskTable.ItemId, itemId);
-            where.Add(TaskTable.TaskId, taskId);
-            var taskItem = dbEngine.First<TaskEntity>(where, null, con);
-
-            if (taskItem == null)
-            {
-                throw new FileNotFoundException("No any task item.");
-            }
-            if (taskItem.IsCorrect.HasValue 
-                && taskItem.IsCorrect.Value 
-                && taskItem.GradingDate.HasValue
-                && taskItem.GradingDate > DateTime.MinValue)
-            {
-                throw new InvalidOperationException("Task item closed.");
-            }
-
-            if(taskItem.IsCorrect.HasValue)
-            {
-                // 如果提交的是之前已经提交过，并且是被批改为错误的题，尝试找到自动生成的另外一条重做数据
-                where = new WhereConditions();
-                where.Add(TaskTable.TaskId, taskId);
-                where.Add(TaskTable.LibraryId, taskItem.LibraryId);
-                where.AddIsNull(TaskTable.SubmissionDate);
-                var newTaskItem = dbEngine.First<TaskEntity>(where, null, con);
-                if(newTaskItem != null && newTaskItem.ItemId != taskItem.ItemId)
-                {
-                    taskItem = newTaskItem;
-                    where = new WhereConditions();
-                    where.Add(TaskTable.ItemId, taskItem.ItemId);
-                    where.Add(TaskTable.TaskId, taskId);
-                }
-            }
-
-            var input = new InputValues();
-            input.Add(TaskTable.ResultImg, image);
-            input.Add(TaskTable.ResultTxt, content);
-            input.Add(TaskTable.SubmissionDate, DateTime.UtcNow);
-
-            var ret = dbEngine.Update(TaskTable.TableName, input, where, con);
-            return ret == 1;
-        });
     }
 
     public static List<TaskUploadCacheEntity> CheckUploadCache(StudentDbEngine dbEngine, IDbTransaction tran,

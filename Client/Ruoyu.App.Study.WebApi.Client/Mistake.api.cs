@@ -12,6 +12,12 @@ public static class MistakeApi
         return ret.Item2;
     }
 
+    public static bool Delete(string stu, string mistakeId)
+    {
+        var ret = WebApiClient.Instance.PostWithToken<object, bool>($"Mistake/Delete?stu={stu}", new { Value = mistakeId });
+        return ret.Item2;
+    }
+
     public static bool Update(string stu, MistakeDto request)
     {
         var ret = WebApiClient.Instance.PostWithToken<MistakeDto, bool>($"Mistake/Update?stu={stu}", request);

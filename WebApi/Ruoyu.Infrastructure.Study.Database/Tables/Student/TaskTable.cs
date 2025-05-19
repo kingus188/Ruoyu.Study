@@ -1,4 +1,5 @@
 ﻿using Qz.Infra.Database.Table;
+using Ruoyu.Infrastructure.Study.Database.Tables.Question;
 using System.Data;
 
 namespace Ruoyu.Infrastructure.Study.Database.Tables.Student;
@@ -16,7 +17,7 @@ public static class TaskTable
     [DbColumnString]
     public const string TaskId = "taskId";
 
-    [DbColumnString]
+    [DbColumnString(Length = QuestionTable.IdLength)]
     public const string LibraryId = "libraryId";
 
     [DbColumnBinary(AllowEmpty = true)]

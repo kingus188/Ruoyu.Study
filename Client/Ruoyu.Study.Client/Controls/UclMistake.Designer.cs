@@ -33,6 +33,7 @@ namespace Ruoyu.Study.Client.Controls
         {
             dataGridView = new DataGridView();
             pal_Top = new Panel();
+            btn_Delete = new Button();
             cbx_Archived = new CheckBox();
             btn_Function = new Button();
             btn_More = new Button();
@@ -55,6 +56,7 @@ namespace Ruoyu.Study.Client.Controls
             // 
             // pal_Top
             // 
+            pal_Top.Controls.Add(btn_Delete);
             pal_Top.Controls.Add(cbx_Archived);
             pal_Top.Controls.Add(btn_Function);
             pal_Top.Controls.Add(btn_More);
@@ -63,6 +65,16 @@ namespace Ruoyu.Study.Client.Controls
             pal_Top.Name = "pal_Top";
             pal_Top.Size = new Size(693, 46);
             pal_Top.TabIndex = 1;
+            // 
+            // btn_Delete
+            // 
+            btn_Delete.Location = new Point(174, 12);
+            btn_Delete.Name = "btn_Delete";
+            btn_Delete.Size = new Size(75, 23);
+            btn_Delete.TabIndex = 3;
+            btn_Delete.Text = "删除";
+            btn_Delete.UseVisualStyleBackColor = true;
+            btn_Delete.Click += btn_Delete_Click;
             // 
             // cbx_Archived
             // 
@@ -117,5 +129,6 @@ namespace Ruoyu.Study.Client.Controls
         private Button btn_More;
         private Button btn_Function;
         private CheckBox cbx_Archived;
+        private Button btn_Delete;
     }
 }

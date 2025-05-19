@@ -12,6 +12,7 @@ public class StudentDbEngine : DbEngine
         {
             new(typeof(MistakeProcessLogTable)),
             new(typeof(MistakeTable)),
+            new(typeof(PracticeStatsTable)),
             new(typeof(TaskInfoTable)),
             new(typeof(TaskPrintCacheTable)),
             new(typeof(TaskTable)),
