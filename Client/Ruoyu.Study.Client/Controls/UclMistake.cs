@@ -241,9 +241,14 @@ public partial class UclMistake : UserControl, IBusinessControl
 
         using var form = new MistakeUpdateForm();
         form.ShowMistake(_stuInfo, mistake);
-        if (form.ShowDialog(this) != DialogResult.OK) return;
+        form.ShowDialog(this);
 
-        ReloadData();
+        if(_mistakes.ContainsKey(mistake.Id))
+        {
+            _mistakes[mistake.Id] = mistake;
+        }
+        this.dataGridView.DataSource = null;
+        this.dataGridView.DataSource = _mistakes.Values.ToList();
     }
 
     private void ParentAddMistake()
