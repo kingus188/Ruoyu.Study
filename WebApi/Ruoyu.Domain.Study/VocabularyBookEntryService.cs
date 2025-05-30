@@ -16,18 +16,25 @@ public static class VocabularyBookEntryService
     {
         var dbEngine = DbContainer.Get();
         using var con = dbEngine.Executor.GetConnection();
-
-        if (Exists(bookId, wordId, con)) return false;
-
-        var entry = new VocabularyBookEntryEntity
+        try
         {
-            BookId = bookId,
-            WordId = wordId,
-            SortOrder = order,
-            AddedAt = DateTime.UtcNow
-        };
+            con.Open();
 
-        return dbEngine.Insert(entry, con) == 1;
+            if (Exists(bookId, wordId, con)) return false;
+
+            var entry = new VocabularyBookEntryEntity
+            {
+                BookId = bookId,
+                WordId = wordId,
+                SortOrder = order,
+                AddedAt = DateTime.UtcNow
+            };
+            return dbEngine.Insert(entry, con) == 1;
+        }
+        finally
+        {
+            con.Close();
+        }
     }
 
     public static bool Remove(string bookId, string wordId)
@@ -80,7 +87,7 @@ public static class VocabularyBookEntryService
             VocabularyBookEntryTable.TableName, VocabularyBookEntryTable.BookId,
             VocabularyBookTable.TableName, VocabularyBookTable.Id, JoinType.Left);
         var where = new WhereConditions()
-            .Add(VocabularyBookEntryTable.BookId, wordId);
+            .Add(VocabularyBookEntryTable.WordId, wordId);
 
         return DbContainer.Get().Select(DbConverter.ToEntity<VocabularyBookEntity>, join, where, null);
     }

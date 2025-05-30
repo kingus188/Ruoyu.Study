@@ -13,7 +13,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 
 [ApiController]
 [Route("[controller]")]
-[Authorize(Roles = RuoyuRoles.Assistants)]
+//[Authorize(Roles = RuoyuRoles.Assistants)]
 public class VocabularyBookController : ControllerBase
 {
     [HttpPost("Add")]

@@ -16,12 +16,20 @@ public static class VocabularyService
     {
         var dbEngine = DbContainer.Get();
         using var con = dbEngine.Executor.GetConnection();
-        isDuplicate = Exists(entity.Word, con);
-        if (isDuplicate) return false;
+        try
+        {
+            con.Open();
+            isDuplicate = Exists(entity.Word, con);
+            if (isDuplicate) return false;
 
-        entity.Id = Guid.NewGuid().ToString();
-        entity.CreatedAt = DateTime.UtcNow;
-        return dbEngine.Insert(entity, con) == 1;
+            entity.Id = Guid.NewGuid().ToString();
+            entity.CreatedAt = DateTime.UtcNow;
+            return dbEngine.Insert(entity, con) == 1;
+        }
+        finally
+        {
+            con.Close();
+        }
     }
 
     public static bool Delete(string id)

@@ -17,7 +17,10 @@ public class StudyDbEngine : RuoyuDbEngine
     {
         return new List<TableDefine>
         {
-            new (typeof(KnowledgeTable))
+            new (typeof(KnowledgeTable)),
+            new (typeof(VocabularyBookEntryTable)),
+            new (typeof(VocabularyBookTable)),
+            new (typeof(VocabularyTable))
         };
     }
 }
