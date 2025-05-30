@@ -72,11 +72,11 @@ partial class MistakeService
     {
         var join = new JoinConditions(MistakeTable.TableName, MistakeTable.LibId,
             TaskTable.TableName, TaskTable.LibraryId, JoinType.Left);
-        var where = new WhereConditions();
-        where.Add(MistakeTable.Subject, subject);
-        where.Add(MistakeTable.Grade, grade);
-        where.AddIsNotNull(MistakeTable.LibId);
-        where.AddIsNull(TaskTable.TaskId);
+        var where = new WhereConditions()
+            .Add(MistakeTable.Subject, subject)
+            .Add(MistakeTable.Grade, grade)
+            .IsNotNull(MistakeTable.LibId)
+            .IsNull(TaskTable.TaskId);
         var orderBy = new OrderByCondition(MistakeTable.Date);
         var columns = new ColumnParam();
         columns.AddSelect(MistakeTable.LibId);

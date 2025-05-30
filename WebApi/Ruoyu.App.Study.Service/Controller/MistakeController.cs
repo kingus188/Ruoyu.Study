@@ -86,10 +86,17 @@ public partial class MistakeController : ControllerBase
                 return Ok(null);
             }
 
-            var where = new WhereConditions();
-            where.Add(MistakeTable.Subject, request.SubjectId);
-            where.Add(MistakeTable.Date, request.Before, WhereOperator.LessThan);
-            where.AddIsNull(MistakeTable.LibId, WhereConnector.And, !request.Archived);
+            var where = new WhereConditions()
+                .Add(MistakeTable.Subject, request.SubjectId)
+                .Add(MistakeTable.Date, request.Before, WhereOperator.LessThan);
+            if(request.Archived)
+            {
+                where.IsNotNull(MistakeTable.LibId);
+            }
+            else
+            {
+                where.IsNull(MistakeTable.LibId);
+            }
 
             var orderBy = new OrderByCondition(MistakeTable.Date, true);
             var pageParam = new PageParam

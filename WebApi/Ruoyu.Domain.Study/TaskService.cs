@@ -57,14 +57,14 @@ public static partial class TaskService
 
     public static Dictionary<string, List<TaskView>> GetUnfinished(StudentDbEngine dbEngine)
     {
-        var partialWhere = new WhereConditions();
-        partialWhere.AddIsNull(TaskTable.ResultImg);
-        partialWhere.AddIsNull(TaskTable.ResultTxt);
+        var partialWhere = new WhereConditions()
+            .IsNull(TaskTable.ResultImg)
+            .IsNull(TaskTable.ResultTxt);
 
         var where = new WhereConditions();
-        where.Add(partialWhere, WhereConnector.Or);
-        where.AddIsNull(TaskTable.SubmissionDate, WhereConnector.Or);
-        where.AddIsNull(TaskTable.GradingDate, WhereConnector.Or);
+        where.Add(partialWhere, WhereConnector.Or)
+            .IsNull(TaskTable.SubmissionDate, WhereConnector.Or)
+            .IsNull(TaskTable.GradingDate, WhereConnector.Or);
 
         var orderBy = new OrderByCondition(TaskInfoTable.AssignedDate, true);
         var entities = dbEngine.Select(DbConverter.ToEntity<TaskView>, TaskView.JoinTable, where, orderBy);
@@ -135,9 +135,9 @@ public static partial class TaskService
 
         foreach(var item in data)
         {
-            var where = new WhereConditions();
-            where.Add(TaskTable.ItemId, item.TaskItemId);
-            where.AddIsNull(TaskTable.SubmissionDate);
+            var where = new WhereConditions()
+                .Add(TaskTable.ItemId, item.TaskItemId)
+                .IsNull(TaskTable.SubmissionDate);
             if(!dbEngine.Exist(TaskTable.TableName, where, null, tran))
             {
                 return null;

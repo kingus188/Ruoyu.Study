@@ -15,27 +15,27 @@ partial class TaskService
         return dbEngine.Executor.Transaction(tran =>
         {
             // 如果此任务下面存在有已提交的条目，不允许删除
-            var where = new WhereConditions();
-            where.Add(TaskTable.TaskId, taskId);
-            var partialWhere = new WhereConditions();
-            partialWhere.AddIsNotNull(TaskTable.ResultImg, WhereConnector.Or);
-            partialWhere.AddIsNotNull(TaskTable.ResultTxt, WhereConnector.Or);
-            where.Add(partialWhere);
+            var where = new WhereConditions()
+                .Add(TaskTable.TaskId, taskId)
+                .Add(new WhereConditions()
+                    .IsNotNull(TaskTable.ResultImg, WhereConnector.Or)
+                    .IsNotNull(TaskTable.ResultTxt, WhereConnector.Or)
+                    );
             if (dbEngine.Exist(TaskTable.TableName, where, null, tran))
             {
                 return false;
             }
 
-            where = new WhereConditions();
-            where.Add(TaskInfoTable.TaskId, taskId);
+            where = new WhereConditions()
+                .Add(TaskInfoTable.TaskId, taskId);
             dbEngine.Delete(TaskInfoTable.TableName, where, null, tran);
 
-            where = new WhereConditions();
-            where.Add(TaskPrintCacheTable.TaskId, taskId);
+            where = new WhereConditions()
+                .Add(TaskPrintCacheTable.TaskId, taskId);
             dbEngine.Delete(TaskPrintCacheTable.TableName, where, null, tran);
 
-            where = new WhereConditions();
-            where.Add(TaskTable.TaskId, taskId);
+            where = new WhereConditions()
+                .Add(TaskTable.TaskId, taskId);
             dbEngine.Delete(TaskTable.TableName, where, null, tran);
 
             return true;

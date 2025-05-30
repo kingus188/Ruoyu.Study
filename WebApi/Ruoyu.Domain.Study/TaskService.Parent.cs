@@ -33,17 +33,17 @@ partial class TaskService
             // 如果提交的是之前已经提交过，并且是被批改为错误的题，尝试找到自动生成的另外一条重做数据
             if (taskItem.IsCorrect.HasValue)
             {
-                where = new WhereConditions();
-                where.Add(TaskTable.TaskId, taskId);
-                where.Add(TaskTable.LibraryId, taskItem.LibraryId);
-                where.AddIsNull(TaskTable.SubmissionDate);
+                where = new WhereConditions()
+                    .Add(TaskTable.TaskId, taskId)
+                    .Add(TaskTable.LibraryId, taskItem.LibraryId)
+                    .IsNull(TaskTable.SubmissionDate);
                 var newTaskItem = dbEngine.First<TaskEntity>(where, null, con);
                 if (newTaskItem != null && newTaskItem.ItemId != taskItem.ItemId)
                 {
                     taskItem = newTaskItem;
-                    where = new WhereConditions();
-                    where.Add(TaskTable.ItemId, taskItem.ItemId);
-                    where.Add(TaskTable.TaskId, taskId);
+                    where = new WhereConditions()
+                        .Add(TaskTable.ItemId, taskItem.ItemId)
+                        .Add(TaskTable.TaskId, taskId);
                 }
             }
 
