@@ -13,7 +13,7 @@ namespace Ruoyu.App.Study.Service.Controller;
 
 [ApiController]
 [Route("[controller]")]
-//[Authorize(Roles = RuoyuRoles.Assistants)]
+[Authorize(Roles = RuoyuRoles.Assistants)]
 public class VocabularyBookController : ControllerBase
 {
     [HttpPost("Add")]
@@ -98,9 +98,31 @@ public class VocabularyBookController : ControllerBase
         });
     }
 
+    [HttpGet("Categories")]
+    public async Task<ActionResult<Dictionary<short, string>>> GetCategories()
+    {
+        return await this.RunTypeAsync(() =>
+        {
+            return new Dictionary<short, string>
+            {
+                {(short)BookCategory.PrimarySchool, "小学英语"},
+                {(short)BookCategory.JuniorHigh, "初中英语"},
+                {(short)BookCategory.SeniorHigh, "高中英语"},
+                {(short)BookCategory.CET4, "大学四级"},
+                {(short)BookCategory.CET6, "大学六级"},
+                {(short)BookCategory.Professional, "专业英语"},
+                {(short)BookCategory.Postgraduate, "研究生英语"},
+                {(short)BookCategory.BusinessEnglish, "商务英语"},
+                {(short)BookCategory.DailyConversation, "日常口语"},
+                {(short)BookCategory.TravelEnglish, "旅行英语"},
+                {(short)BookCategory.KidsEnglish, "儿童英语"},
+            };
+        }, false);
+    }
+
     [HttpGet("GetByCategory")]
     public async Task<ActionResult<List<VocabularyBookDto>>> GetByCategory(
-        [FromQuery] string category,
+        [FromQuery] short category,
         [FromQuery] int? grade = null)
     {
         return await this.RunTypeAsync(() =>

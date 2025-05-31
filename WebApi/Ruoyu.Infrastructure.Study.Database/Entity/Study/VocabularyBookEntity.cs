@@ -17,7 +17,7 @@ public class VocabularyBookEntity
     public string Description { get; set; }  // 可空
 
     [MapColumn(Name = VocabularyBookTable.Category)]
-    public string Category { get; set; }  // 可空
+    public short? Category { get; set; }  // 可空
 
     [MapColumn(Name = VocabularyBookTable.EducationLevel)]
     public short? EducationLevel { get; set; }  // 可空

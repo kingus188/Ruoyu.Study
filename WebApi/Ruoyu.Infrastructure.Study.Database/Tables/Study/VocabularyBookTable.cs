@@ -21,14 +21,14 @@ public class VocabularyBookTable
     public const string Description = "description";
 
     // 分类标签 (如: 小学/初中/高中, 人教版/牛津版)
-    [DbColumnString(Length = 50, AllowEmpty = true)]
+    [DbColumn(Type = DbType.Int16, AllowEmpty = true)]
     public const string Category = "category";
 
     // 教育阶段 (学前/小学/初中/高中/大学)
     [DbColumn(Type = DbType.Int16, AllowEmpty = true)]
     public const string EducationLevel = "educationLevel";
 
-    // 年级 (0=学前,1=一年级...12=高三)
+    // 年级 (1=一年级...12=高三)
     [DbColumn(Type = DbType.Int16, AllowEmpty = true)]
     public const string Grade = "grade";
 
