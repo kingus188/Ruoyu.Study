@@ -6,7 +6,7 @@ namespace Ruoyu.Infrastructure.Study.Database.Tables.Study;
 public class VocabularyBookTable
 {
     [DbTableName]
-    public const string TableName = "VocabularyBook";
+    public const string TableName = "VocabularyBookTable";
 
     // 主键 (GUID)
     [DbPrimaryKeyString(Length = 36)]

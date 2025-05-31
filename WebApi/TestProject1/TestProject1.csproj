@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Ruoyu.App.Study.Service\Ruoyu.App.Study.Service.csproj" />
     <ProjectReference Include="..\Ruoyu.Infrastructure.Study.Tools\Ruoyu.Infrastructure.Study.Tools.csproj" />
   </ItemGroup>
 

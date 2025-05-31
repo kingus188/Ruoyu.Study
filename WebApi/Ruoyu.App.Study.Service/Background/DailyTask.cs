@@ -5,6 +5,7 @@ using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain;
 using Ruoyu.Infrastructure.Database;
 using Ruoyu.Infrastructure.Database.Entity;
+using Ruoyu.Infrastructure.Study.Database.Tables.Study;
 
 namespace Ruoyu.App.Study.Service.Background;
 
@@ -50,16 +51,14 @@ internal class DailyTask : HeartbeatAction
         });
 
         var dbEngine = DbContainer.Get<RuoyuDbEngine>();
+        //dbEngine.Executor.NonQuery($"DROP TABLE IF EXISTS {VocabularyBookEntryTable.TableName}");
+        //dbEngine.Executor.NonQuery($"DROP TABLE IF EXISTS {VocabularyBookTable.TableName}");
         var allStudents = StudentService.All(dbEngine);
         foreach (var student in allStudents)
         {
             try
             {
-                var stuDbEngine = StudentDb.GetIfExist(student.Id);
-
-
-
-
+                //var stuDbEngine = StudentDb.GetIfExist(student.Id);
                 //stuDbEngine?.Executor.NonQuery($"ALTER TABLE {MistakeTable.TableName} ADD COLUMN {MistakeTable.Comments} TEXT");
             }
             catch

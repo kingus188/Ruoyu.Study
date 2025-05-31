@@ -6,7 +6,7 @@ namespace Ruoyu.Infrastructure.Study.Database.Tables.Study;
 public class VocabularyBookEntryTable
 {
     [DbTableName]
-    public const string TableName = "VocabularyBookEntry";
+    public const string TableName = "VocabularyBookEntryTable";
 
     // 复合主键 (单词本ID + 单词ID)
     [DbColumnString(Length = 36)]

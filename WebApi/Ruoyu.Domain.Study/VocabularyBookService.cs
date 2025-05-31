@@ -14,6 +14,15 @@ public static class VocabularyBookService
 {
     public static bool Add(VocabularyBookEntity entity, out bool isDuplicate)
     {
+        if (entity.Category.HasValue)
+        {
+            var categoryValue = (BookCategory)entity.Category.Value;
+            if (!Enum.IsDefined(typeof(BookCategory), categoryValue))
+            {
+                throw new ArgumentException($"Invalid category value: {entity.Category.Value}");
+            }
+        }
+
         var dbEngine = DbContainer.Get();
         using var con = dbEngine.Executor.GetConnection();
         try
@@ -24,10 +33,6 @@ public static class VocabularyBookService
 
             entity.Id = Guid.NewGuid().ToString();
             entity.CreatedAt = DateTime.UtcNow;
-            if (entity.Category.HasValue && !Enum.IsDefined(typeof(BookCategory), entity.Category.Value))
-            {
-                throw new ArgumentException("Invalid Category value");
-            }
             return dbEngine.Insert(entity, con) == 1;
         }
         finally
@@ -49,16 +54,20 @@ public static class VocabularyBookService
 
     public static bool Update(VocabularyBookEntity entity)
     {
+        if (entity.Category.HasValue)
+        {
+            var categoryValue = (BookCategory)entity.Category.Value;
+            if (!Enum.IsDefined(typeof(BookCategory), categoryValue))
+            {
+                throw new ArgumentException($"Invalid category value: {entity.Category.Value}");
+            }
+        }
+
         var dbEngine = DbContainer.Get();
         return dbEngine.Executor.Execute(con =>
         {
             var existing = Get(entity.Id, con);
             if (existing == null) return false;
-
-            if (entity.Category.HasValue && !Enum.IsDefined(typeof(BookCategory), entity.Category.Value))
-            {
-                return false; // 无效分类值
-            }
 
             var input = new InputValues();
             if (!string.IsNullOrEmpty(entity.BookName) && entity.BookName != existing.BookName)

@@ -1,3 +1,4 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Ruoyu.Infrastructure.Study.Tools;
 
 namespace TestProject1;
