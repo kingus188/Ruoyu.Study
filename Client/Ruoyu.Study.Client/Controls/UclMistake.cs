@@ -241,14 +241,19 @@ public partial class UclMistake : UserControl, IBusinessControl
 
         using var form = new MistakeUpdateForm();
         form.ShowMistake(_stuInfo, mistake);
-        form.ShowDialog(this);
-
-        if(_mistakes.ContainsKey(mistake.Id))
+        if(form.ShowDialog(this) == DialogResult.OK)
         {
-            _mistakes[mistake.Id] = mistake;
+            ReloadData();
         }
-        this.dataGridView.DataSource = null;
-        this.dataGridView.DataSource = _mistakes.Values.ToList();
+        else
+        {
+            if (_mistakes.ContainsKey(mistake.Id))
+            {
+                _mistakes[mistake.Id] = mistake;
+            }
+            this.dataGridView.DataSource = null;
+            this.dataGridView.DataSource = _mistakes.Values.ToList();
+        }
     }
 
     private void ParentAddMistake()
