@@ -20,6 +20,9 @@ public static class TaskTable
     [DbColumnString(Length = QuestionTable.IdLength)]
     public const string LibraryId = "libraryId";
 
+    [DbColumnString(AllowEmpty = true, AllowUnicode = true, FixedLength = false, Length = 200)]
+    public const string Comments = "comments";
+
     [DbColumnBinary(AllowEmpty = true)]
     public const string ResultImg = "resultImg";
 

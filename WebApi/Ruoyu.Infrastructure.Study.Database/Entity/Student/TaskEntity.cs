@@ -15,6 +15,9 @@ public class TaskEntity
 
     [MapColumn(Name = TaskTable.LibraryId)]
     public string LibraryId { get; set; }
+
+    [MapColumn(Name = TaskTable.Comments)]
+    public string Comments { get; set; }
     
     #nullable enable
     [MapColumn(Name = TaskTable.ResultImg)]

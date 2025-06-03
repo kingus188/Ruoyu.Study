@@ -25,6 +25,8 @@ public class TaskItemDto : TaskCommitDto
 {
     public string LibraryId { get; set; }
 
+    public string Comments { get; set; }
+
     public DateTime? SubmissionDate { get; set; }
 
     public bool IsCorrect { get; set; }

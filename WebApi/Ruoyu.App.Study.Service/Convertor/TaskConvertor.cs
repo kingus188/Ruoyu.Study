@@ -39,6 +39,7 @@ internal static class TaskConvertor
             ItemId = entity.ItemId,
             TaskId = entity.TaskId,
             LibraryId = entity.LibraryId,
+            Comments = entity.Comments,
             ResultTxt = entity.ResultTxt,
             SubmissionDate = entity.SubmissionDate,
             Feedback = entity.Feedback,

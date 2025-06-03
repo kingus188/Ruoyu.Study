@@ -15,10 +15,11 @@ partial class MistakeController
     {
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
-            var libraryIds = MistakeService.GetLibraryIdList(dbEngine,
-                request.SubjectId, request.Grade, request.TackCount);
+            var taskInfo = MistakeService.GetTaskInfoByFrequency(dbEngine,
+                request.SubjectId, request.Grade);
+
             var taskId = TaskService.New(dbEngine,
-                libraryIds, request.SubjectId, request.Grade);
+                taskInfo, request.SubjectId, request.Grade);
             return Ok(taskId);
         }));
     }
@@ -29,10 +30,11 @@ partial class MistakeController
     {
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
-            var libraryIds = MistakeService.GetLibraryIdByMistake(dbEngine, 
+            var taskInfo = MistakeService.GetTaskInfoByMistake(dbEngine, 
                 mistakes, out var subject, out var grade);
+
             var taskId = TaskService.New(dbEngine,
-                libraryIds, subject, grade);
+                taskInfo, subject, grade);
             return Ok(taskId);
         }));
     }

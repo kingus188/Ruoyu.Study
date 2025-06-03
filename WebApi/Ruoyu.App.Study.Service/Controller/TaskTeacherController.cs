@@ -30,10 +30,15 @@ public class TaskTeacherController : ControllerBase
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     public async Task<IActionResult> New([FromBody] NewTaskDto request, [FromQuery] string stu)
     {
-        return await this.RunAsync(this.IfMyStudent(stu, (_, stuEntity, dbEngine) =>
+        return await this.RunAsync(this.IfMyStudent(stu, (_, stuEntity, studentDbEngine) =>
         {
-            var taskId = TaskService.New(dbEngine,
-                request.Questions, request.Subject, stuEntity.Grade);
+            var subject = request.Subject;
+            var grade = stuEntity.Grade;
+
+            var taskInfo = request.Questions.Select(p => new KeyValuePair<string, string>(p, null)).ToList();
+
+            var taskId = TaskService.New(studentDbEngine,
+                taskInfo, subject, grade);
             return Ok(taskId);
         }));
     }

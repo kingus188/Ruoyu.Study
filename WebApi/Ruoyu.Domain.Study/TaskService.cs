@@ -17,9 +17,9 @@ namespace Ruoyu.Domain.Study;
 public static partial class TaskService
 {
     public static string New(StudentDbEngine dbEngine,
-        List<string> libraryIds, int subject, int grade)
+        List<KeyValuePair<string, string>> taskItemInfo, int subject, int grade)
     {
-        if (libraryIds is not { Count: > 0 })
+        if (taskItemInfo is not { Count: > 0 })
         {
             return string.Empty;
         }
@@ -30,12 +30,13 @@ public static partial class TaskService
 
             var list = new List<TaskEntity>();
             var now = DateTime.UtcNow;
-            foreach (var libId in libraryIds)
+            foreach (var item in taskItemInfo)
             {
                 var taskEntity = new TaskEntity
                 {
                     TaskId = taskId,
-                    LibraryId = libId
+                    LibraryId = item.Key,
+                    Comments = item.Value,
                 };
                 list.Add(taskEntity);
             }

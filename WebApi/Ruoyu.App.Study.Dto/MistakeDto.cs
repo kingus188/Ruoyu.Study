@@ -47,8 +47,6 @@ public class CreateRedoMistakeTaskDto
     public int SubjectId { get; set; }
 
     public int Grade { get; set; }
-
-    public int TackCount { get; set; } = 10;
 }
 
 public class MistakeProcessLogDto
