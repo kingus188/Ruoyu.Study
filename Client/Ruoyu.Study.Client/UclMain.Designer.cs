@@ -1,7 +1,7 @@
 ﻿using System.Drawing;
 using System.Windows.Forms;
 
-namespace Ruoyu.Study.Client.Controls
+namespace Ruoyu.Study.Client
 {
     partial class UclMain
     {

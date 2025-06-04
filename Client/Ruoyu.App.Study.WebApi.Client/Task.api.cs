@@ -26,7 +26,7 @@ public static class TaskApi
         return ret.Item2;
     }
 
-    public static List<TaskItemDto> Details(string stu, string taskId)
+    public static List<TaskItemDto> Detail(string stu, string taskId)
     {
         var ret = WebApiClient.Instance.GetWithToken<List<TaskItemDto>>($"Task/Detail?id={taskId}&stu={stu}");
         return ret.Item2;

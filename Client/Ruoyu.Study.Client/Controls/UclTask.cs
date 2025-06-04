@@ -181,7 +181,7 @@ public partial class UclTask : UserControl, IBusinessControl
     private void RefreshTaskDetail()
     {
         if (SelectedTask == null) return;
-        var item = TaskApi.Details(_stuInfo.Id, SelectedTask.TaskId);
+        var item = TaskApi.Detail(_stuInfo.Id, SelectedTask.TaskId);
         this.dgv_TaskItem.DataSource = null;
         this.dgv_TaskItem.DataSource = item;
     }

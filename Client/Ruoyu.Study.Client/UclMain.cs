@@ -3,11 +3,12 @@ using Ruoyu.App.Dto;
 using Ruoyu.App.Study.WebApi.Client;
 using Ruoyu.Client.Base.Api;
 using Ruoyu.Study.Client.Base;
+using Ruoyu.Study.Client.Controls;
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 
-namespace Ruoyu.Study.Client.Controls;
+namespace Ruoyu.Study.Client;
 
 public partial class UclMain : UserControl
 {
@@ -30,6 +31,7 @@ public partial class UclMain : UserControl
             AddTablePage("查阅错题", new UclMistake());
             AddTablePage("批改作业", new UclTask());
             AddTablePage("题库管理", new UclQuestion());
+            AddTablePage("知识点管理", new UclKnowledge());
         }
         else if(_loginStatus.IsParent())
         {

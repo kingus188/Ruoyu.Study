@@ -70,8 +70,8 @@ public class VocabularyController : ControllerBase
         });
     }
 
-    [HttpGet("Get")]
-    public async Task<ActionResult<VocabularyDto>> Get([FromQuery] string id)
+    [HttpGet("{id}")]
+    public async Task<ActionResult<VocabularyDto>> Get(string id)
     {
         if (string.IsNullOrEmpty(id))
             return BadRequest("Invalid ID");
