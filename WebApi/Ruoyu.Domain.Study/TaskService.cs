@@ -114,10 +114,7 @@ public static partial class TaskService
         if (items == null || items.Count < 1) { return []; }
 
         where = new WhereConditions();
-        foreach(var item in items)
-        {
-            where.Add(MistakeTable.LibId, item.LibraryId, WhereOperator.Equal, WhereConnector.Or);
-        }
+        where.In(MistakeTable.LibId, items.Select(p => p.LibraryId));
         var mistakes = dbEngine.Select<MistakeEntity>(where, null);
         if (mistakes == null || mistakes.Count < 1) { return []; }
 
