@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Model;
 using Qz.Infra.WebApi.Controller.Base;
-using Qz.Infra.WebApi.Dto;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Controller.Base;
@@ -21,35 +20,6 @@ namespace Ruoyu.App.Study.Service.Controller;
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
 public class TaskController : ControllerBase
 {
-    [HttpPost("Commit")]
-    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Commit([FromBody] TaskCommitDto request, [FromQuery] string stu)
-    {
-        return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
-        {
-            var image = ImageTool.FromBase64(request.ResultImg);
-            try
-            {
-                var success = TaskService.Commit(dbEngine, request.TaskId, request.ItemId, image, request.ResultTxt);
-                return success ? Ok(true) : StatusCode(StatusCodes.Status409Conflict, false);
-            }
-            catch (FileNotFoundException)
-            {
-                return StatusCode(StatusCodes.Status404NotFound);
-            }
-            catch (InvalidOperationException)
-            {
-                return StatusCode(StatusCodes.Status409Conflict, false);
-            }
-        }));
-    }
-
-    [HttpPost("Delete")]
-    public async Task<ActionResult<bool>> Delete([FromBody] StringPayload request, [FromQuery] string stu)
-    {
-        return await this.RunAsync(this.IfMyStudent(stu, dbEngine => TaskService.Delete(dbEngine, request.Value)));
-    }
-
     [HttpGet("Unfinished")]
     [ProducesResponseType(typeof(List<TaskInfoDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUnfinished([FromQuery] string stu)
@@ -109,6 +79,29 @@ public class TaskController : ControllerBase
         {
             var data = TaskService.GetPrintImage(dbEngine, id);
             return Ok(data.Select( p => ImageTool.ToBase64(ThumbnailImage.Compress1M720(p))).ToArray());
+        }));
+    }
+
+    [HttpPost("Commit")]
+    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Commit([FromBody] TaskCommitDto request, [FromQuery] string stu)
+    {
+        return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
+        {
+            var image = ImageTool.FromBase64(request.ResultImg);
+            try
+            {
+                var success = TaskService.Commit(dbEngine, request.TaskId, request.ItemId, image, request.ResultTxt);
+                return success ? Ok(true) : StatusCode(StatusCodes.Status409Conflict, false);
+            }
+            catch (FileNotFoundException)
+            {
+                return StatusCode(StatusCodes.Status404NotFound);
+            }
+            catch (InvalidOperationException)
+            {
+                return StatusCode(StatusCodes.Status409Conflict, false);
+            }
         }));
     }
 }

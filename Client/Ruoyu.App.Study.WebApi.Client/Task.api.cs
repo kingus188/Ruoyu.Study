@@ -13,12 +13,6 @@ public static class TaskApi
         return ret.Item2;
     }
 
-    public static bool Delete(string stu, string taskId)
-    {
-        var ret = WebApiClient.Instance.PostWithToken<object, bool>($"Task/Delete?stu={stu}", new { Value = taskId});
-        return ret.Item2;
-    }
-
     public static List<TaskInfoDto> Unfinished(string stu)
     {
         var ret = WebApiClient.Instance.GetWithToken<List<TaskInfoDto>>($"Task/Unfinished?stu={stu}");

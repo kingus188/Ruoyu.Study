@@ -16,4 +16,10 @@ public static class TaskTeacherApi
         var ret = WebApiClient.Instance.PostWithToken<NewTaskDto, string>($"Task/Teacher/New?stu={stu}", data);
         return ret.Item2;
     }
+
+    public static bool Delete(string stu, string taskId)
+    {
+        var ret = WebApiClient.Instance.PostWithToken<object, bool>($"Task/Teacher/Delete?stu={stu}", new { Value = taskId });
+        return ret.Item2;
+    }
 }

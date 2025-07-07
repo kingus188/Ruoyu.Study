@@ -41,7 +41,7 @@ public partial class UclTask : UserControl, IBusinessControl
         _subject = subject;
         ClearAll();
 
-        if(!_loginStatus.IsTeacher())
+        if(_loginStatus.IsTeacher() == false)
         {
             btn_Delete.Visible = false;
         }
@@ -71,7 +71,7 @@ public partial class UclTask : UserControl, IBusinessControl
             return;
         }
 
-        var ret = TaskApi.Delete(_stuInfo.Id, SelectedTask.TaskId);
+        var ret = TaskTeacherApi.Delete(_stuInfo.Id, SelectedTask.TaskId);
         if(ret)
         {
             RefreshTaskList();

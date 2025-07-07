@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.WebApi.Controller.Base;
+using Qz.Infra.WebApi.Dto;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Controller.Base;
@@ -41,5 +42,11 @@ public class TaskTeacherController : ControllerBase
                 taskInfo, subject, grade);
             return Ok(taskId);
         }));
+    }
+
+    [HttpPost("Delete")]
+    public async Task<ActionResult<bool>> Delete([FromBody] StringPayload request, [FromQuery] string stu)
+    {
+        return await this.RunAsync(this.IfMyStudent(stu, dbEngine => TaskService.Delete(dbEngine, request.Value)));
     }
 }
