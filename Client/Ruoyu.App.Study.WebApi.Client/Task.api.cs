@@ -1,5 +1,4 @@
 ﻿using Qz.Infra.Auth.WebApi.Client;
-using Qz.Infra.Auth.WebApi.Client.Dto;
 using Ruoyu.App.Study.Dto;
 using System.Collections.Generic;
 using System.Linq;
@@ -34,11 +33,8 @@ public static class TaskApi
 
     public static List<string> Print(string stu, string taskId)
     {
-        var ret = WebApiClient.Instance.PostWithToken<TaskQueryImageDto, PageResultDto<string>>($"Task/Print?stu={stu}", new TaskQueryImageDto
-        {
-            Id = taskId
-        });
-        return ret.Item2.Items;
+        var ret = WebApiClient.Instance.GetWithToken<string[]>($"Task/Print?taskId={taskId}&stu={stu}");
+        return ret.Item2.ToList();
     }
 
     public static List<string> PrintMistake(string stu, string taskId)

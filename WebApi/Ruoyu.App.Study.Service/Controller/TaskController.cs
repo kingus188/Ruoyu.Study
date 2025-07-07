@@ -1,7 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Database.Condition;
-using Qz.Infra.Database.Dto;
 using Qz.Infra.Database.Model;
 using Qz.Infra.WebApi.Controller.Base;
 using Qz.Infra.WebApi.Dto;
@@ -86,27 +85,18 @@ public class TaskController : ControllerBase
         }));
     }
 
-    [HttpPost("Print")]
+    [HttpGet("Print")]
     [ProducesResponseType(typeof(PageResult<string>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetPrintDetail([FromBody] TaskQueryImageDto request, [FromQuery] string stu)
+    public async Task<IActionResult> GetPrintDetail([FromQuery] string taskId, [FromQuery] string stu)
     {
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
-            var pageParam = new PageQueryDto { PageNumber = request.PageNumber, PageSize = request.PageSize}.GetPageParam();
-            
             return dbEngine.Executor.Transaction(tran =>
             {
                 var data = TaskService.GetPrintImage(dbEngine, tran,
-                    QuestionLibraryDb.GetQuestionDb,
-                    request.Id, pageParam, out var totalPage, out var totalCount);
+                    QuestionLibraryDb.GetQuestionDb, taskId);
 
-                return Ok(new PageResult<string>
-                {
-                    Items = data.Select(ImageTool.ToBase64).ToList(),
-                    PageNumber = request.PageNumber,
-                    TotalPage = totalPage,
-                    TotalCount = totalCount
-                });
+                return Ok(data);
             });
         }));
     }
