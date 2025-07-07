@@ -33,13 +33,13 @@ public static class TaskApi
 
     public static List<string> Print(string stu, string taskId)
     {
-        var ret = WebApiClient.Instance.GetWithToken<string[]>($"Task/Print?taskId={taskId}&stu={stu}");
+        var ret = WebApiClient.Instance.GetWithToken<string[]>($"Task/Print?id={taskId}&stu={stu}");
         return ret.Item2.ToList();
     }
 
     public static List<string> PrintMistake(string stu, string taskId)
     {
-        var ret = WebApiClient.Instance.GetWithToken<string[]>($"Task/Print/Mistake?taskId={taskId}&stu={stu}");
+        var ret = WebApiClient.Instance.GetWithToken<string[]>($"Task/Print/Mistake?id={taskId}&stu={stu}");
         return ret.Item2.ToList();
     }
 }

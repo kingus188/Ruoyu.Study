@@ -87,14 +87,14 @@ public class TaskController : ControllerBase
 
     [HttpGet("Print")]
     [ProducesResponseType(typeof(PageResult<string>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetPrintDetail([FromQuery] string taskId, [FromQuery] string stu)
+    public async Task<IActionResult> GetPrintDetail([FromQuery] string id, [FromQuery] string stu)
     {
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
             return dbEngine.Executor.Transaction(tran =>
             {
                 var data = TaskService.GetPrintImage(dbEngine, tran,
-                    QuestionLibraryDb.GetQuestionDb, taskId);
+                    QuestionLibraryDb.GetQuestionDb, id);
 
                 return Ok(data);
             });
@@ -103,11 +103,11 @@ public class TaskController : ControllerBase
 
     [HttpGet("Print/Mistake")]
     [ProducesResponseType(typeof(string[]), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMistakePrintDetail([FromQuery] string taskId, [FromQuery] string stu)
+    public async Task<IActionResult> GetMistakePrintDetail([FromQuery] string id, [FromQuery] string stu)
     {
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
-            var data = TaskService.GetPrintImage(dbEngine, taskId);
+            var data = TaskService.GetPrintImage(dbEngine, id);
             return Ok(data.Select( p => ImageTool.ToBase64(ThumbnailImage.Compress1M720(p))).ToArray());
         }));
     }
