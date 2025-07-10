@@ -27,23 +27,6 @@ public class TaskTeacherController : ControllerBase
         }));
     }
 
-    [HttpPost("New")]
-    [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
-    public async Task<IActionResult> New([FromBody] NewTaskDto request, [FromQuery] string stu)
-    {
-        return await this.RunAsync(this.IfMyStudent(stu, (_, stuEntity, studentDbEngine) =>
-        {
-            var subject = request.Subject;
-            var grade = stuEntity.Grade;
-
-            var taskInfo = request.Questions.Select(p => new KeyValuePair<string, string>(p, null)).ToList();
-
-            var taskId = TaskService.New(studentDbEngine,
-                taskInfo, subject, grade);
-            return Ok(taskId);
-        }));
-    }
-
     [HttpPost("Delete")]
     public async Task<ActionResult<bool>> Delete([FromBody] StringPayload request, [FromQuery] string stu)
     {

@@ -7,6 +7,12 @@ namespace Ruoyu.App.Study.WebApi.Client;
 
 public static class TaskApi
 {
+    public static string New(string stu, NewTaskDto data)
+    {
+        var ret = WebApiClient.Instance.PostWithToken<NewTaskDto, string>($"Task/New?stu={stu}", data);
+        return ret.Item2;
+    }
+
     public static string Commit(string stu, TaskCommitDto data)
     {
         var ret = WebApiClient.Instance.PostWithToken($"Task/Commit?stu={stu}", data);

@@ -23,19 +23,4 @@ partial class MistakeController
             return Ok(taskId);
         }));
     }
-
-    [HttpPost("Redo/Manual")]
-    [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Redo([FromBody] List<string> mistakes, [FromQuery] string stu)
-    {
-        return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
-        {
-            var taskInfo = MistakeService.GetTaskInfoByMistake(dbEngine, 
-                mistakes, out var subject, out var grade);
-
-            var taskId = TaskService.New(dbEngine,
-                taskInfo, subject, grade);
-            return Ok(taskId);
-        }));
-    }
 }

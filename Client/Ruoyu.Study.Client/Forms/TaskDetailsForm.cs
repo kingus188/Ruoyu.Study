@@ -81,16 +81,20 @@ public partial class TaskDetailsForm : Form
     private void btn_Commit_Click(object sender, EventArgs e)
     {
         var taskId = string.Empty;
+        var questionIdList = new List<string>();
         if (_mistakes is { Count: > 0 })
         {
-            var mistakeIdList = _mistakes.Values.Select(x => x.Id).ToList();
-            taskId = MistakeApi.Redo(mistakeIdList, _stuInfo.Id);
+            questionIdList = _mistakes.Values.Select(x => x.LibraryId).ToList();
         }
 
         if(_questions is { Count: > 0 })
         {
-            var questionIdList = _questions.Values.Select(x => x.Id).ToList();
-            taskId = TaskTeacherApi.New(_stuInfo.Id, new NewTaskDto
+            questionIdList = _questions.Values.Select(x => x.Id).ToList();
+        }
+
+        if(questionIdList is { Count: > 0 })
+        {
+            taskId = TaskApi.New(_stuInfo.Id, new NewTaskDto
             {
                 Questions = questionIdList,
                 Subject = _subject

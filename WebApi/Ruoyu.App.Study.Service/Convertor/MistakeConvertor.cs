@@ -55,6 +55,7 @@ internal static class MistakeConvertor
             Grade = entity.Grade,
             ImageData = ImageTool.ToBase64(compress(entity.Source)),
             Archived = entity.Archived(),
+            LibraryId = entity.LibraryId,
             Comments = entity.Comments
         };
     }

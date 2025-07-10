@@ -35,10 +35,4 @@ public static class MistakeApi
         var ret = WebApiClient.Instance.GetWithToken<MistakeDto>($"Mistake/Detail?mistakeId={mistakeId}&stu={stu}&compress={compress}");
         return ret.Item2;
     }
-
-    public static string Redo(List<string> mistakes, string stu)
-    {
-        var ret = WebApiClient.Instance.PostWithToken<List<string>, string>($"Mistake/Redo/manual?stu={stu}", mistakes);
-        return ret.Item2;
-    }
 }

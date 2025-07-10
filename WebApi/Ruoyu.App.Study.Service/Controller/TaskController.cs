@@ -20,6 +20,23 @@ namespace Ruoyu.App.Study.Service.Controller;
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
 public class TaskController : ControllerBase
 {
+    [HttpPost("New")]
+    [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
+    public async Task<IActionResult> New([FromBody] NewTaskDto request, [FromQuery] string stu)
+    {
+        return await this.RunAsync(this.IfMyStudent(stu, (_, stuEntity, studentDbEngine) =>
+        {
+            var subject = request.Subject;
+            var grade = stuEntity.Grade;
+
+            var taskInfo = request.Questions.Select(p => new KeyValuePair<string, string>(p, null)).ToList();
+
+            var taskId = TaskService.New(studentDbEngine,
+                taskInfo, subject, grade);
+            return Ok(taskId);
+        }));
+    }
+
     [HttpGet("Unfinished")]
     [ProducesResponseType(typeof(List<TaskInfoDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUnfinished([FromQuery] string stu)
