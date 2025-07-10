@@ -1,6 +1,5 @@
 ﻿using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Convert;
-using Qz.Infra.Database.Params;
 using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
@@ -28,46 +27,6 @@ partial class MistakeService
         //}
 
         return mistakes.Select(p => new KeyValuePair<string, string>(p.LibraryId, p.Comments)).ToList();
-    }
-
-    public static List<KeyValuePair<string, string>> GetTaskInfoByMistake(StudentDbEngine dbEngine, 
-        List<string> mistakes, out int subject, out int grade)
-    {
-        subject = 0;
-        grade = 0;
-
-        var columns = new ColumnParam();
-        columns.AddSelect(MistakeTable.LibId);
-        columns.AddSelect(MistakeTable.Subject);
-        columns.AddSelect(MistakeTable.Grade);
-        columns.AddSelect(MistakeTable.Comments);
-
-        var dataList = new List<MistakeEntity>();
-        foreach (var id in mistakes)
-        {
-            var where = new WhereConditions();
-            where.Add(MistakeTable.Id, id);
-
-            var data = dbEngine.Select<MistakeEntity>(where, null, columns).First();
-            dataList.Add(data);
-        }
-
-        // 每道题都已经入库并且是同年级同学科
-        if (dataList.Count <= 0
-            || dataList.Count != mistakes.Count
-            || 1 != dataList.Select(p => p.Subject).Distinct().Count()
-            || 1 != dataList.Select(p => p.Grade).Distinct().Count())
-        {
-            return null;
-        }
-        subject = dataList[0].Subject;
-        grade = dataList[0].Grade;
-        if (subject < 1 || grade < 1)
-        {
-            return null;
-        }
-
-        return dataList.Select(p => new KeyValuePair<string, string>(p.LibraryId, p.Comments)).ToList();
     }
 
     private static List<MistakeEntity> GetNeverRedoMistake(StudentDbEngine dbEngine, 
