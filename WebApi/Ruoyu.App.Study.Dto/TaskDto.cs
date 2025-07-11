@@ -14,6 +14,8 @@ public class TaskInfoDto
     public DateTime AssignedDate { get; set; }
 
     public int ItemCount { get; set; }
+
+    public bool NeedsGrading { get; set; }
 }
 
 public class TaskFullInfoDto : TaskInfoDto

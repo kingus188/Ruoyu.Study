@@ -67,7 +67,7 @@ public class TaskController : ControllerBase
         {
             var where = new WhereConditions();
             where.Add(TaskTable.TaskId, id);
-            var items = dbEngine.Select<TaskEntity>(where, null);
+            var items = dbEngine.Select<TaskItemEntity>(where, null);
             return Ok(items.Select(p => p.ToDto(ThumbnailImage.Compress1M720)).ToList());
         }));
     }

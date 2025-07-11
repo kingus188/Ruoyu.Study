@@ -80,7 +80,7 @@ partial class TaskService
             }
 
             // 如果做错了，或者将之前的记录从正确修改为错误，就自动重新再做
-            var taskEntity = new TaskEntity
+            var taskEntity = new TaskItemEntity
             {
                 TaskId = taskItem.TaskId,
                 LibraryId = taskItem.LibraryId

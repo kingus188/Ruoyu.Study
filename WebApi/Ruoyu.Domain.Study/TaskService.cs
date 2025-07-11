@@ -27,11 +27,11 @@ public static partial class TaskService
         {
             var taskId = dbEngine.GenerateUtcTimeId(TaskTable.TableName, TaskTable.TaskId, null, tran);
 
-            var list = new List<TaskEntity>();
+            var list = new List<TaskItemEntity>();
             var now = DateTime.UtcNow;
             foreach (var item in taskItemInfo)
             {
-                var taskEntity = new TaskEntity
+                var taskEntity = new TaskItemEntity
                 {
                     TaskId = taskId,
                     LibraryId = item.Key,
@@ -55,7 +55,7 @@ public static partial class TaskService
         });
     }
 
-    public static Dictionary<string, List<TaskView>> GetUnfinished(StudentDbEngine dbEngine)
+    public static Dictionary<string, List<TaskItemView>> GetUnfinished(StudentDbEngine dbEngine)
     {
         var partialWhere = new WhereConditions()
             .IsNull(TaskTable.ResultImg)
@@ -67,9 +67,9 @@ public static partial class TaskService
             .IsNull(TaskTable.GradingDate, WhereConnector.Or);
 
         var orderBy = new OrderByCondition(TaskInfoTable.AssignedDate, true);
-        var entities = dbEngine.Select(DbConverter.ToEntity<TaskView>, TaskView.JoinTable, where, orderBy);
+        var entities = dbEngine.Select(DbConverter.ToEntity<TaskItemView>, TaskItemView.JoinTable, where, orderBy);
 
-        var result = new Dictionary<string, List<TaskView>>();
+        var result = new Dictionary<string, List<TaskItemView>>();
         foreach (var item in entities)
         {
             if (!result.ContainsKey(item.TaskId))
@@ -92,7 +92,7 @@ public static partial class TaskService
     {
         var where = new WhereConditions();
         where.Add(TaskTable.TaskId, taskId);
-        var items = dbEngine.Select<TaskEntity>(where, null);
+        var items = dbEngine.Select<TaskItemEntity>(where, null);
         if (items == null || items.Count < 1) { return []; }
 
         where = new WhereConditions();
@@ -163,7 +163,7 @@ public static partial class TaskService
         var where = new WhereConditions();
         where.Add($"{TaskTable.TableName}.{TaskTable.TaskId}", taskId);
         var orderBy = new OrderByCondition(TaskTable.ItemId);
-        var taskViewItems = dbEngin.Select(DbConverter.ToEntity<TaskView>, TaskView.JoinTable, where, orderBy, null, tran);
+        var taskViewItems = dbEngin.Select(DbConverter.ToEntity<TaskItemView>, TaskItemView.JoinTable, where, orderBy, null, tran);
         if (taskViewItems is not { Count: > 0 })
         {
             return null;
@@ -174,7 +174,7 @@ public static partial class TaskService
     }
 
     private static List<byte[]> GenerateImage(GetQuestionDb getLibDb,
-        List<TaskView> tasks)
+        List<TaskItemView> tasks)
     {
         var dbEngine = getLibDb(tasks[0].Subject, tasks[0].Grade);
         // TODO : performance

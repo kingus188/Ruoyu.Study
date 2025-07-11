@@ -37,7 +37,7 @@ partial class TaskService
                     .Add(TaskTable.TaskId, taskId)
                     .Add(TaskTable.LibraryId, taskItem.LibraryId)
                     .IsNull(TaskTable.SubmissionDate);
-                var newTaskItem = dbEngine.First<TaskEntity>(where, null, con);
+                var newTaskItem = dbEngine.First<TaskItemEntity>(where, null, con);
                 if (newTaskItem != null && newTaskItem.ItemId != taskItem.ItemId)
                 {
                     taskItem = newTaskItem;
@@ -57,13 +57,13 @@ partial class TaskService
         });
     }
 
-    private static TaskEntity GetTaskItem(out WhereConditions where, StudentDbEngine dbEngine, 
+    private static TaskItemEntity GetTaskItem(out WhereConditions where, StudentDbEngine dbEngine, 
         string taskId, long itemId, IDbConnection con = null, IDbTransaction tran = null)
     {
         where = new WhereConditions();
         where.Add(TaskTable.TaskId, taskId);
         where.Add(TaskTable.ItemId, itemId);
-        var taskItem = dbEngine.First<TaskEntity>(where, null, con, tran);
+        var taskItem = dbEngine.First<TaskItemEntity>(where, null, con, tran);
         return taskItem;
     }
 }

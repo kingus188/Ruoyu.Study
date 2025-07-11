@@ -7,7 +7,7 @@ namespace Ruoyu.App.Study.Service.Convertor;
 
 internal static class TaskConvertor
 {
-    internal static TaskInfoDto ToDto(this List<TaskView> entities)
+    internal static TaskInfoDto ToDto(this List<TaskItemView> entities)
     {
         return new TaskInfoDto
         {
@@ -15,11 +15,12 @@ internal static class TaskConvertor
             AssignedDate = entities[0].AssignedDate,
             Subject = entities[0].Subject,
             Grade = entities[0].Grade,
-            ItemCount = entities.Count
+            ItemCount = entities.Count,
+            NeedsGrading = entities.Any(p => p.NeedsGrading())
         };
     }
 
-    internal static TaskFullInfoDto ToFullDto(this List<TaskView> entities)
+    internal static TaskFullInfoDto ToFullDto(this List<TaskItemView> entities)
     {
         return new TaskFullInfoDto
         {
@@ -28,11 +29,20 @@ internal static class TaskConvertor
             Subject = entities[0].Subject,
             Grade = entities[0].Grade,
             ItemCount = entities.Count,
-            Items = [.. entities.Select(p => p.ToDto())]
+            Items = [.. entities.Select(p => new TaskItemDto
+            {
+                ItemId = p.ItemId,
+                TaskId = p.TaskId,
+                LibraryId = p.LibraryId,
+                SubmissionDate = p.SubmissionDate,
+                IsCorrect = p.IsCorrect ?? false,
+                GradingDate = p.GradingDate
+            })],
+            NeedsGrading = entities.Any(p => p.NeedsGrading())
         };
     }
 
-    internal static TaskItemDto ToDto(this TaskEntity entity, Func<byte[], byte[]> compress)
+    internal static TaskItemDto ToDto(this TaskItemEntity entity, Func<byte[], byte[]> compress)
     {
         return new TaskItemDto
         {
@@ -70,19 +80,6 @@ internal static class TaskConvertor
         {
             Id = dto.Id,
             TaskItemId = dto.TaskItemId,
-        };
-    }
-
-    private static TaskItemDto ToDto(this TaskView entity)
-    {
-        return new TaskItemDto
-        {
-            ItemId = entity.ItemId,
-            TaskId = entity.TaskId,
-            LibraryId = entity.LibraryId,
-            SubmissionDate = entity.SubmissionDate,
-            IsCorrect = entity.IsCorrect ?? false,
-            GradingDate = entity.GradingDate
         };
     }
 }

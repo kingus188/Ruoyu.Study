@@ -5,7 +5,7 @@ using System;
 
 namespace Ruoyu.Infrastructure.Study.Database.Entity.Student;
 
-public class TaskView
+public class TaskItemView
 {
     public static JoinConditions JoinTable = new JoinConditions(TaskTable.TableName, TaskTable.TaskId,
         TaskInfoTable.TableName, TaskInfoTable.TaskId, JoinType.Left);

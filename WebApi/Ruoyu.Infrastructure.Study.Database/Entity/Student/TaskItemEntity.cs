@@ -5,7 +5,7 @@ using System;
 namespace Ruoyu.Infrastructure.Study.Database.Entity.Student;
 
 [MapTable(Name = TaskTable.TableName)]
-public class TaskEntity
+public class TaskItemEntity
 {
     [MapColumn(Name = TaskTable.ItemId, PrimaryKey = true)]
     public long ItemId { get; set; }
