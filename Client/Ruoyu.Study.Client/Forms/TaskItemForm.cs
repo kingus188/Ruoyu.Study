@@ -5,7 +5,6 @@ using Ruoyu.App.Study.WebApi.Client;
 using Ruoyu.Client.Base.Api;
 using Ruoyu.Study.Client.Base;
 using System;
-using System.Diagnostics;
 using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Forms;
@@ -164,7 +163,7 @@ public partial class TaskItemForm : ImageFormBase
 
     public void SetTitle(int subject, StuInfoDto stu, TaskItemDto taskItem)
     {
-        this.Text = $"{stu.Name} - {SubjectApi.GetSubjectName(subject)} - {taskItem.ItemId}";
+        this.Text = $@"{stu.Name} - {SubjectApi.GetSubjectName(subject)} - {taskItem.ItemId}";
     }
 
     public void ShowTaskItem(int subject, StuInfoDto student, LoginStatus loginStatus, TaskItemDto taskItem)
