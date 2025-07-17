@@ -1,12 +1,12 @@
 syntax = "proto3";
 
-package study_service.vocabulary;
+package study.service.vocabulary;
 
 import "google/protobuf/empty.proto";
 
-option csharp_namespace = "Ruoyu.App.Study.Proto.Vocabulary";
+option csharp_namespace = "Ruoyu.Study.Vocabulary.Contract.Protos";
 
-service VocabularyGrpcService {
+service VocabularyService {
   // 添加词汇
   rpc Add(VocabularyDto) returns (AddResponse);
   
@@ -27,7 +27,11 @@ service VocabularyGrpcService {
 message VocabularyDto {
   string id = 1;        // 唯一标识符
   string word = 2;      // 单词 (必需字段)
-  // 其他业务字段...
+  string Phonetic = 3;  // 发音
+  int32 PartOfSpeech = 4; // 词性
+  string Meaning = 5;   // 释义
+  string Example = 6;   // 例句
+  bool MultiMeaning = 7;// 多词性
 }
 
 // === 请求消息 ===
