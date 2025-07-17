@@ -1,0 +1,69 @@
+syntax = "proto3";
+
+package study_service.vocabulary;
+
+import "google/protobuf/empty.proto";
+
+option csharp_namespace = "Ruoyu.App.Study.Proto.Vocabulary";
+
+service VocabularyGrpcService {
+  // 添加词汇
+  rpc Add(VocabularyDto) returns (AddResponse);
+  
+  // 删除词汇
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+  
+  // 更新词汇
+  rpc Update(VocabularyDto) returns (UpdateResponse);
+  
+  // 获取单个词汇
+  rpc Get(GetRequest) returns (VocabularyDto);
+  
+  // 搜索词汇
+  rpc Search(SearchRequest) returns (PageResult);
+}
+
+// 词汇数据模型
+message VocabularyDto {
+  string id = 1;        // 唯一标识符
+  string word = 2;      // 单词 (必需字段)
+  // 其他业务字段...
+}
+
+// === 请求消息 ===
+message DeleteRequest {
+  string id = 1;        // 要删除的词汇ID
+}
+
+message GetRequest {
+  string id = 1;        // 要查询的词汇ID
+}
+
+message SearchRequest {
+  string keyword = 1;   // 搜索关键词 (必需)
+  int32 page = 2;       // 页码 (默认1)
+  int32 size = 3;       // 每页数量 (默认20)
+}
+
+// === 响应消息 ===
+message AddResponse {
+  bool success = 1;                   // 操作状态
+  optional string error_message = 2;  // 失败时的错误信息
+}
+
+message DeleteResponse {
+  bool success = 1;                   // 操作状态
+  optional string error_message = 2;  // 失败时的错误信息
+}
+
+message UpdateResponse {
+  bool success = 1;                   // 操作状态
+  optional string error_message = 2;  // 失败时的错误信息
+}
+
+// 分页响应结构
+message PageResult {
+  repeated VocabularyDto items = 1;  // 当前页的词汇列表
+  int32 total_page = 2;             // 总页数
+  int32 total_count = 3;             // 总记录数
+}

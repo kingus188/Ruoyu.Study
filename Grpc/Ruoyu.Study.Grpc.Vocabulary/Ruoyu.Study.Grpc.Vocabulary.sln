@@ -33,6 +33,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Study.Vocabulary.Infr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Study.Vocabulary.Contract", "Ruoyu.Study.Vocabulary.Contract\Ruoyu.Study.Vocabulary.Contract.csproj", "{014A8AE0-4070-412C-9B0D-C06DAECEDBD7}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Study.Vocabulary.Service", "Ruoyu.Study.Vocabulary.Service\Ruoyu.Study.Vocabulary.Service.csproj", "{36DF6DFD-B3EF-480B-9F06-ADCFEFDFA12F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -79,6 +81,10 @@ Global
 		{014A8AE0-4070-412C-9B0D-C06DAECEDBD7}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{014A8AE0-4070-412C-9B0D-C06DAECEDBD7}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{014A8AE0-4070-412C-9B0D-C06DAECEDBD7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{36DF6DFD-B3EF-480B-9F06-ADCFEFDFA12F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{36DF6DFD-B3EF-480B-9F06-ADCFEFDFA12F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{36DF6DFD-B3EF-480B-9F06-ADCFEFDFA12F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{36DF6DFD-B3EF-480B-9F06-ADCFEFDFA12F}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -94,6 +100,7 @@ Global
 		{E3158D85-3F6C-4784-A3E9-2BC951BE4D90} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 		{5F90CA68-2378-41CD-98E4-3ECAD708393E} = {FD54F17C-4B42-4C40-BD84-72B517449538}
 		{014A8AE0-4070-412C-9B0D-C06DAECEDBD7} = {41184466-AB36-4820-BC02-8E9C6EC06CD4}
+		{36DF6DFD-B3EF-480B-9F06-ADCFEFDFA12F} = {41184466-AB36-4820-BC02-8E9C6EC06CD4}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {40BFCE90-C049-42EA-A90C-BC523278BEC9}
