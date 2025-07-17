@@ -6,13 +6,8 @@ using System.Collections.Generic;
 
 namespace Ruoyu.Infrastructure.Study.Database;
 
-public class StudyDbEngine : RuoyuDbEngine
+public class StudyDbEngine(DbExecutor executor) : RuoyuDbEngine(executor, GetTables())
 {
-    public StudyDbEngine(DbExecutor executor)
-        : base(executor, GetTables())
-    {
-    }
-
     private static IEnumerable<TableDefine> GetTables()
     {
         return new List<TableDefine>
@@ -20,6 +15,7 @@ public class StudyDbEngine : RuoyuDbEngine
             new (typeof(KnowledgeTable)),
             new (typeof(VocabularyBookEntryTable)),
             new (typeof(VocabularyBookTable)),
+            new (typeof(VocabularyMeaningTable)),
             new (typeof(VocabularyTable))
         };
     }

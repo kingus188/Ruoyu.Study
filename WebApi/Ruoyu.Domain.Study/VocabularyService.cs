@@ -59,8 +59,12 @@ public static class VocabularyService
             }
             if (entity.Phonetic != existing.Phonetic && !string.IsNullOrEmpty(entity.Phonetic))
                 input.Add(VocabularyTable.Phonetic, entity.Phonetic);
-            if (entity.PartOfSpeech != existing.PartOfSpeech && !string.IsNullOrEmpty(entity.PartOfSpeech))
+            if (entity.PartOfSpeech != existing.PartOfSpeech)
                 input.Add(VocabularyTable.PartOfSpeech, entity.PartOfSpeech);
+            if(entity.Meaning != existing.Meaning && !string.IsNullOrEmpty(entity.Meaning))
+                input.Add(VocabularyTable.Meaning, entity.Meaning);
+            if (entity.Example != existing.Example && !string.IsNullOrEmpty(entity.Example))
+                input.Add(VocabularyTable.Example, entity.Example);
 
             if (input.Items.Count < 1) return false;
 

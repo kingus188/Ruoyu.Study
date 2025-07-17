@@ -15,7 +15,13 @@ public class VocabularyDto
 
     public string Phonetic { get; set; }
 
-    public string PartOfSpeech { get; set; }
+    public int PartOfSpeech { get; set; }
+
+    public string Meaning { get; set; }
+
+    public string Example { get; set; }
+
+    public bool MultiMeaning { get; set; }
 }
 
 public class VocabularyBookDto

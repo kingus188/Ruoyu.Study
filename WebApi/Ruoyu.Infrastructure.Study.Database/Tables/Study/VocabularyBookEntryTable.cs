@@ -8,11 +8,11 @@ public class VocabularyBookEntryTable
     [DbTableName]
     public const string TableName = "VocabularyBookEntryTable";
 
-    // 复合主键 (单词本ID + 单词ID)
+    // 单词本ID
     [DbColumnString(Length = 36)]
     public const string BookId = "bookId";
 
-    // 复合主键 (单词本ID + 单词ID)
+    // 单词ID
     [DbColumnString(Length = 36)]
     public const string WordId = "wordId";
 

@@ -11,8 +11,11 @@ internal static class VocabularyConvertor
         {
             Id = dto.Id,
             Word = dto.Word,
+            Phonetic = dto.Phonetic,
             PartOfSpeech = dto.PartOfSpeech,
-            Phonetic = dto.Phonetic
+            Meaning = dto.Meaning,
+            Example = dto.Example,
+            MultiMeaning = dto.MultiMeaning
         };
     }
 
@@ -22,8 +25,11 @@ internal static class VocabularyConvertor
         {
             Id = entity.Id,
             Word = entity.Word,
+            Phonetic = entity.Phonetic,
             PartOfSpeech = entity.PartOfSpeech,
-            Phonetic = entity.Phonetic
+            Meaning = entity.Meaning,
+            Example = entity.Example,
+            MultiMeaning = entity.MultiMeaning
         };
     }
 

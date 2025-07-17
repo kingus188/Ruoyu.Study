@@ -14,10 +14,19 @@ public class VocabularyEntity
     public string Word { get; set; }
 
     [MapColumn(Name = VocabularyTable.Phonetic)]
-    public string Phonetic { get; set; }  // 可空
+    public string Phonetic { get; set; }
 
     [MapColumn(Name = VocabularyTable.PartOfSpeech)]
-    public string PartOfSpeech { get; set; }  // 可空
+    public int PartOfSpeech { get; set; }
+
+    [MapColumn(Name = VocabularyTable.Meaning)]
+    public string Meaning { get; set; }
+
+    [MapColumn(Name = VocabularyTable.Example)]
+    public string Example { get; set; }  // 可空
+
+    [MapColumn(Name = VocabularyTable.MultiMeaning)]
+    public bool MultiMeaning { get; set; }
 
     [MapColumn(Name = VocabularyTable.CreatedAt)]
     public DateTime CreatedAt { get; set; }
