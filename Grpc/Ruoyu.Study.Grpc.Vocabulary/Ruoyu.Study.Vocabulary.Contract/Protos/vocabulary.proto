@@ -8,30 +8,22 @@ option csharp_namespace = "Ruoyu.Study.Vocabulary.Contract.Protos";
 
 service VocabularyGrpcService {
   // 添加词汇
-  rpc Add(VocabularyDto) returns (AddResponse);
+  rpc Add(VocabularyDto) returns (BoolResponse);
   
   // 删除词汇
-  rpc Delete(DeleteRequest) returns (DeleteResponse);
+  rpc Delete(IdRequest) returns (BoolResponse);
   
   // 更新词汇
-  rpc Update(VocabularyDto) returns (UpdateResponse);
+  rpc Update(VocabularyDto) returns (BoolResponse);
   
   // 获取单个词汇
-  rpc Get(GetRequest) returns (VocabularyDto);
+  rpc Get(IdRequest) returns (VocabularyDto);
   
   // 搜索词汇
   rpc Search(SearchRequest) returns (VocabularyPageResult);
 }
 
 // === 请求消息 ===
-message DeleteRequest {
-  string id = 1;        // 要删除的词汇ID
-}
-
-message GetRequest {
-  string id = 1;        // 要查询的词汇ID
-}
-
 message SearchRequest {
   string keyword = 1;   // 搜索关键词 (必需)
   int32 page = 2;       // 页码 (默认1)

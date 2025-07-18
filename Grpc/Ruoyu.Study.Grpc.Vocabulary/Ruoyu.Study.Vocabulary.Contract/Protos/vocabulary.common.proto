@@ -4,18 +4,13 @@ package ruoyu.study.vocabulary.v1;
 
 option csharp_namespace = "Ruoyu.Study.Vocabulary.Contract.Protos";
 
-// 共享响应结构
-message AddResponse {
-  bool success = 1;
-  optional string error_message = 2;
+// === 请求消息 ===
+message IdRequest {
+  string id = 1;
 }
 
-message DeleteResponse {
-  bool success = 1;
-  optional string error_message = 2;
-}
-
-message UpdateResponse {
+// === 响应消息 ===
+message BoolResponse {
   bool success = 1;
   optional string error_message = 2;
 }
@@ -29,4 +24,35 @@ message VocabularyDto {
   string meaning = 5;
   string example = 6;
   bool multi_meaning = 7;
+}
+
+// 书籍分类枚举
+enum BookCategory {
+  UNKNOWN_CATEGORY = 0;
+  PRIMARY_SCHOOL = 1;        // 小学英语
+  JUNIOR_HIGH = 2;           // 初中英语
+  SENIOR_HIGH = 3;           // 高中英语
+  CET4 = 4;                  // 大学四级
+  CET6 = 5;                  // 大学六级
+  PROFESSIONAL = 6;          // 专业英语
+  POSTGRADUATE = 7;          // 研究生英语
+  BUSINESS_ENGLISH = 8;       // 商务英语
+  DAILY_CONVERSATION = 9;    // 日常口语
+  TRAVEL_ENGLISH = 10;        // 旅行英语
+  KIDS_ENGLISH = 11;          // 儿童英语
+}
+
+// 书籍DTO
+message VocabularyBookDto {
+  string id = 1;
+  string book_name = 2;       // 书名 (必需)
+  string cover_url = 3;       // 封面图
+  BookCategory category = 4;  // 分类
+  int32 grade = 5;            // 适用年级（可选）
+  string description = 6;     // 描述
+}
+
+// 书籍列表响应
+message VocabularyBookDtoList {
+  repeated VocabularyBookDto books = 1;  // 书籍列表
 }

@@ -9,7 +9,7 @@ namespace Ruoyu.Study.Vocabulary.Service;
 public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcServiceBase
 {
     // 添加词汇
-    public override async Task<AddResponse> Add(VocabularyDto request, ServerCallContext context)
+    public override async Task<BoolResponse> Add(VocabularyDto request, ServerCallContext context)
     {
         try
         {
@@ -19,7 +19,7 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
             return await Task.Run(() =>
             {
                 var success = Domain.VocabularyService.Add(request.ToEntity(), out var isDuplicate);
-                return new AddResponse
+                return new BoolResponse
                 {
                     Success = success,
                     ErrorMessage = isDuplicate ? "Vocabulary already exists" : success ? "" : "Failed to add vocabulary"
@@ -33,7 +33,7 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
     }
 
     // 删除词汇
-    public override async Task<DeleteResponse> Delete(DeleteRequest request, ServerCallContext context)
+    public override async Task<BoolResponse> Delete(IdRequest request, ServerCallContext context)
     {
         try
         {
@@ -42,7 +42,7 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
 
             var success = await Task.Run(() => Domain.VocabularyService.Delete(request.Id));
 
-            return new DeleteResponse
+            return new BoolResponse
             {
                 Success = success,
                 ErrorMessage = success ? "" : "Vocabulary is referenced and cannot be deleted"
@@ -55,7 +55,7 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
     }
 
     // 更新词汇
-    public override async Task<UpdateResponse> Update(VocabularyDto request, ServerCallContext context)
+    public override async Task<BoolResponse> Update(VocabularyDto request, ServerCallContext context)
     {
         try
         {
@@ -67,7 +67,7 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
 
             var success = await Task.Run(() => Domain.VocabularyService.Update(request.ToEntity()));
 
-            return new UpdateResponse
+            return new BoolResponse
             {
                 Success = success,
                 ErrorMessage = success ? "" : "Update failed (duplicate word or no changes)"
@@ -80,7 +80,7 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
     }
 
     // 获取单个词汇
-    public override async Task<VocabularyDto> Get(GetRequest request, ServerCallContext context)
+    public override async Task<VocabularyDto> Get(IdRequest request, ServerCallContext context)
     {
         try
         {
