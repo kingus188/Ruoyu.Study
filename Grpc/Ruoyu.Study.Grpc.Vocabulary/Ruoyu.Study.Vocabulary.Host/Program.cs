@@ -10,7 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 
 var sqlConfig = config.GetSection("ConnectionStrings").GetValue<string>("Value");
-var executor = new SQLiteExecutor(sqlConfig, "grpcTest.db");
+var executor = new SQLiteExecutor(sqlConfig, "Vocabulary.db");
 DbContainer.Add(new VocabularyDbEngine(executor));
 
 // 一行注册所有服务（自动包含状态服务）
