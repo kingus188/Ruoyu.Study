@@ -20,8 +20,4 @@
     <ProjectReference Include="..\..\..\..\QuantumZhou\GrpcBase.Core\Qz.Infra.GrpcBase.Contract\Qz.Infra.GrpcBase.Contract.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="Protos\" />
-  </ItemGroup>
-
 </Project>

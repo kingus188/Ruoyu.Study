@@ -1,12 +1,12 @@
 syntax = "proto3";
 
-package study.service.vocabulary;
+package ruoyu.study.vocabulary.v1;
 
-import "google/protobuf/empty.proto";
+import "Protos/vocabulary.common.proto";
 
 option csharp_namespace = "Ruoyu.Study.Vocabulary.Contract.Protos";
 
-service VocabularyService {
+service VocabularyGrpcService {
   // 添加词汇
   rpc Add(VocabularyDto) returns (AddResponse);
   
@@ -20,18 +20,7 @@ service VocabularyService {
   rpc Get(GetRequest) returns (VocabularyDto);
   
   // 搜索词汇
-  rpc Search(SearchRequest) returns (PageResult);
-}
-
-// 词汇数据模型
-message VocabularyDto {
-  string id = 1;        // 唯一标识符
-  string word = 2;      // 单词 (必需字段)
-  string Phonetic = 3;  // 发音
-  int32 PartOfSpeech = 4; // 词性
-  string Meaning = 5;   // 释义
-  string Example = 6;   // 例句
-  bool MultiMeaning = 7;// 多词性
+  rpc Search(SearchRequest) returns (VocabularyPageResult);
 }
 
 // === 请求消息 ===
@@ -50,23 +39,8 @@ message SearchRequest {
 }
 
 // === 响应消息 ===
-message AddResponse {
-  bool success = 1;                   // 操作状态
-  optional string error_message = 2;  // 失败时的错误信息
-}
-
-message DeleteResponse {
-  bool success = 1;                   // 操作状态
-  optional string error_message = 2;  // 失败时的错误信息
-}
-
-message UpdateResponse {
-  bool success = 1;                   // 操作状态
-  optional string error_message = 2;  // 失败时的错误信息
-}
-
 // 分页响应结构
-message PageResult {
+message VocabularyPageResult {
   repeated VocabularyDto items = 1;  // 当前页的词汇列表
   int32 total_page = 2;             // 总页数
   int32 total_count = 3;             // 总记录数

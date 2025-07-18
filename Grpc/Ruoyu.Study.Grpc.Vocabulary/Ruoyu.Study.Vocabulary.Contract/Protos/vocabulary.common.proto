@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package ruoyu.study.vocabulary.v1;
+
+option csharp_namespace = "Ruoyu.Study.Vocabulary.Contract.Protos";
+
+// 共享响应结构
+message AddResponse {
+  bool success = 1;
+  optional string error_message = 2;
+}
+
+message DeleteResponse {
+  bool success = 1;
+  optional string error_message = 2;
+}
+
+message UpdateResponse {
+  bool success = 1;
+  optional string error_message = 2;
+}
+
+// 词汇数据模型
+message VocabularyDto {
+  string id = 1;
+  string word = 2;
+  string phonetic = 3;
+  int32 part_of_speech = 4;
+  string meaning = 5;
+  string example = 6;
+  bool multi_meaning = 7;
+}
