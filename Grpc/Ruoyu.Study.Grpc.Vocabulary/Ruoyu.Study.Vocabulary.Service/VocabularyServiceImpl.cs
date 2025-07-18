@@ -11,17 +11,17 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
     // 添加词汇
     public override async Task<BoolResponse> Add(VocabularyDto request, ServerCallContext context)
     {
+        if (string.IsNullOrWhiteSpace(request.Word))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Word is required"));
+
         try
         {
-            if (string.IsNullOrWhiteSpace(request.Word))
-                throw new RpcException(new Status(StatusCode.InvalidArgument, "Word is required"));
-
             return await Task.Run(() =>
             {
                 var success = Domain.VocabularyService.Add(request.ToEntity(), out var isDuplicate);
                 return new BoolResponse
                 {
-                    Success = success,
+                    Success = !isDuplicate && success,
                     ErrorMessage = isDuplicate ? "Vocabulary already exists" : success ? "" : "Failed to add vocabulary"
                 };
             });
@@ -35,13 +35,12 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
     // 删除词汇
     public override async Task<BoolResponse> Delete(IdRequest request, ServerCallContext context)
     {
+        if (string.IsNullOrWhiteSpace(request.Id))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "ID is required"));
+
         try
         {
-            if (string.IsNullOrWhiteSpace(request.Id))
-                throw new RpcException(new Status(StatusCode.InvalidArgument, "ID is required"));
-
             var success = await Task.Run(() => Domain.VocabularyService.Delete(request.Id));
-
             return new BoolResponse
             {
                 Success = success,
@@ -57,16 +56,15 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
     // 更新词汇
     public override async Task<BoolResponse> Update(VocabularyDto request, ServerCallContext context)
     {
+        if (string.IsNullOrWhiteSpace(request.Id))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "ID is required"));
+
+        if (string.IsNullOrWhiteSpace(request.Word))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Word is required"));
+
         try
         {
-            if (string.IsNullOrWhiteSpace(request.Id))
-                throw new RpcException(new Status(StatusCode.InvalidArgument, "ID is required"));
-
-            if (string.IsNullOrWhiteSpace(request.Word))
-                throw new RpcException(new Status(StatusCode.InvalidArgument, "Word is required"));
-
             var success = await Task.Run(() => Domain.VocabularyService.Update(request.ToEntity()));
-
             return new BoolResponse
             {
                 Success = success,
@@ -82,16 +80,14 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
     // 获取单个词汇
     public override async Task<VocabularyDto> Get(IdRequest request, ServerCallContext context)
     {
+        if (string.IsNullOrWhiteSpace(request.Id))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "ID is required"));
+
         try
         {
-            if (string.IsNullOrWhiteSpace(request.Id))
-                throw new RpcException(new Status(StatusCode.InvalidArgument, "ID is required"));
-
             var entity = await Task.Run(() => Domain.VocabularyService.Get(request.Id));
-
             if (entity == null)
                 throw new RpcException(new Status(StatusCode.NotFound, $"Vocabulary ID {request.Id} not found"));
-
             return entity.ToDto();
         }
         catch (Exception ex)
@@ -103,11 +99,11 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
     // 搜索词汇
     public override async Task<VocabularyPageResult> Search(SearchRequest request, ServerCallContext context)
     {
+        if (string.IsNullOrWhiteSpace(request.Keyword))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Keyword is required"));
+
         try
         {
-            if (string.IsNullOrWhiteSpace(request.Keyword))
-                throw new RpcException(new Status(StatusCode.InvalidArgument, "Keyword is required"));
-
             // 自动修正分页参数
             var page = request.Page > 0 ? request.Page : 1;
             var size = request.Size > 0 ? request.Size : 20;
