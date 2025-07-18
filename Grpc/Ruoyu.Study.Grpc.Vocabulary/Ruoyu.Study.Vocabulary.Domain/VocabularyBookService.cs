@@ -14,7 +14,7 @@ public static class VocabularyBookService
 {
     public static bool Add(VocabularyBookEntity entity, out bool isDuplicate)
     {
-        if (!VocabularyBookCategories.IsValidCategory(entity.Category))
+        if (!BookCategories.IsValidCategory(entity.Category))
         {
             throw new ArgumentException($"Invalid category value: {entity.Category}");
         }
@@ -50,7 +50,7 @@ public static class VocabularyBookService
 
     public static bool Update(VocabularyBookEntity entity)
     {
-        if (!VocabularyBookCategories.IsValidCategory(entity.Category))
+        if (!BookCategories.IsValidCategory(entity.Category))
         {
             throw new ArgumentException($"Invalid category value: {entity.Category}");
         }
@@ -104,7 +104,7 @@ public static class VocabularyBookService
 
     public static List<VocabularyBookEntity> GetByCategory(int category, int? grade = null)
     {
-        if (!VocabularyBookCategories.IsValidCategory(category))
+        if (!BookCategories.IsValidCategory(category))
         {
             throw new ArgumentException($"Invalid category value: {category}");
         }

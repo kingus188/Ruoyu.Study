@@ -1,6 +1,6 @@
 ﻿namespace Ruoyu.Study.Vocabulary.Domain;
 
-public static class VocabularyBookCategories
+public static class BookCategories
 {
     public const int PrimarySchool = 1;
     public const int JuniorHigh = 2;

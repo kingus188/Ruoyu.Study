@@ -25,7 +25,7 @@ service VocabularyBookGrpcService {
   rpc Search(SearchBookRequest) returns (VocabularyBookPageResult);
   
   // 获取书籍分类列表
-  rpc GetCategories(google.protobuf.Empty) returns (BookCategories);
+  rpc GetCategories(google.protobuf.Empty) returns (VocabularyBookCategories);
   
   // 按分类获取书籍
   rpc GetByCategory(GetByCategoryRequest) returns (VocabularyBookDtoList);
@@ -53,7 +53,7 @@ message VocabularyBookPageResult {
 }
 
 // 书籍分类列表
-message BookCategories {
+message VocabularyBookCategories {
   message CategoryItem {
     int32 id = 1;   // 分类ID (改为int32)
     string name = 2;       // 分类名称

@@ -15,7 +15,7 @@ public class VocabularyBookServiceImpl : VocabularyBookGrpcService.VocabularyBoo
         if (string.IsNullOrWhiteSpace(request.BookName))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Book name is required"));
 
-        if (!VocabularyBookCategories.IsValidCategory(request.Category))
+        if (!BookCategories.IsValidCategory(request.Category))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid category value"));
 
         try
@@ -64,7 +64,7 @@ public class VocabularyBookServiceImpl : VocabularyBookGrpcService.VocabularyBoo
         if (string.IsNullOrWhiteSpace(request.BookName))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Book name is required"));
 
-        if (!VocabularyBookCategories.IsValidCategory(request.Category))
+        if (!BookCategories.IsValidCategory(request.Category))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid category value"));
 
         try
@@ -138,79 +138,79 @@ public class VocabularyBookServiceImpl : VocabularyBookGrpcService.VocabularyBoo
         }
     }
 
-    public override async Task<BookCategories> GetCategories(Empty request, ServerCallContext context)
+    public override async Task<VocabularyBookCategories> GetCategories(Empty request, ServerCallContext context)
     {
         try
         {
             return await Task.Run(() =>
             {
-                var categories = new BookCategories();
+                var categories = new VocabularyBookCategories();
 
                 // 使用常量类中的分类
-                categories.Categories.Add(new BookCategories.Types.CategoryItem
+                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
                 {
-                    Id = VocabularyBookCategories.PrimarySchool,
-                    Name = VocabularyBookCategories.GetName(VocabularyBookCategories.PrimarySchool)
+                    Id = BookCategories.PrimarySchool,
+                    Name = BookCategories.GetName(BookCategories.PrimarySchool)
                 });
 
-                categories.Categories.Add(new BookCategories.Types.CategoryItem
+                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
                 {
-                    Id = VocabularyBookCategories.JuniorHigh,
-                    Name = VocabularyBookCategories.GetName(VocabularyBookCategories.JuniorHigh)
+                    Id = BookCategories.JuniorHigh,
+                    Name = BookCategories.GetName(BookCategories.JuniorHigh)
                 });
 
-                categories.Categories.Add(new BookCategories.Types.CategoryItem
+                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
                 {
-                    Id = VocabularyBookCategories.SeniorHigh,
-                    Name = VocabularyBookCategories.GetName(VocabularyBookCategories.SeniorHigh)
+                    Id = BookCategories.SeniorHigh,
+                    Name = BookCategories.GetName(BookCategories.SeniorHigh)
                 });
 
-                categories.Categories.Add(new BookCategories.Types.CategoryItem
+                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
                 {
-                    Id = VocabularyBookCategories.CET4,
-                    Name = VocabularyBookCategories.GetName(VocabularyBookCategories.CET4)
+                    Id = BookCategories.CET4,
+                    Name = BookCategories.GetName(BookCategories.CET4)
                 });
 
-                categories.Categories.Add(new BookCategories.Types.CategoryItem
+                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
                 {
-                    Id = VocabularyBookCategories.CET6,
-                    Name = VocabularyBookCategories.GetName(VocabularyBookCategories.CET6)
+                    Id = BookCategories.CET6,
+                    Name = BookCategories.GetName(BookCategories.CET6)
                 });
 
-                categories.Categories.Add(new BookCategories.Types.CategoryItem
+                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
                 {
-                    Id = VocabularyBookCategories.Professional,
-                    Name = VocabularyBookCategories.GetName(VocabularyBookCategories.Professional)
+                    Id = BookCategories.Professional,
+                    Name = BookCategories.GetName(BookCategories.Professional)
                 });
 
-                categories.Categories.Add(new BookCategories.Types.CategoryItem
+                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
                 {
-                    Id = VocabularyBookCategories.Postgraduate,
-                    Name = VocabularyBookCategories.GetName(VocabularyBookCategories.Postgraduate)
+                    Id = BookCategories.Postgraduate,
+                    Name = BookCategories.GetName(BookCategories.Postgraduate)
                 });
 
-                categories.Categories.Add(new BookCategories.Types.CategoryItem
+                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
                 {
-                    Id = VocabularyBookCategories.BusinessEnglish,
-                    Name = VocabularyBookCategories.GetName(VocabularyBookCategories.BusinessEnglish)
+                    Id = BookCategories.BusinessEnglish,
+                    Name = BookCategories.GetName(BookCategories.BusinessEnglish)
                 });
 
-                categories.Categories.Add(new BookCategories.Types.CategoryItem
+                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
                 {
-                    Id = VocabularyBookCategories.DailyConversation,
-                    Name = VocabularyBookCategories.GetName(VocabularyBookCategories.DailyConversation)
+                    Id = BookCategories.DailyConversation,
+                    Name = BookCategories.GetName(BookCategories.DailyConversation)
                 });
 
-                categories.Categories.Add(new BookCategories.Types.CategoryItem
+                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
                 {
-                    Id = VocabularyBookCategories.TravelEnglish,
-                    Name = VocabularyBookCategories.GetName(VocabularyBookCategories.TravelEnglish)
+                    Id = BookCategories.TravelEnglish,
+                    Name = BookCategories.GetName(BookCategories.TravelEnglish)
                 });
 
-                categories.Categories.Add(new BookCategories.Types.CategoryItem
+                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
                 {
-                    Id = VocabularyBookCategories.KidsEnglish,
-                    Name = VocabularyBookCategories.GetName(VocabularyBookCategories.KidsEnglish)
+                    Id = BookCategories.KidsEnglish,
+                    Name = BookCategories.GetName(BookCategories.KidsEnglish)
                 });
 
                 return categories;
@@ -224,7 +224,7 @@ public class VocabularyBookServiceImpl : VocabularyBookGrpcService.VocabularyBoo
 
     public override async Task<VocabularyBookDtoList> GetByCategory(GetByCategoryRequest request, ServerCallContext context)
     {
-        if (!VocabularyBookCategories.IsValidCategory(request.Category))
+        if (!BookCategories.IsValidCategory(request.Category))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid category value"));
 
         try
