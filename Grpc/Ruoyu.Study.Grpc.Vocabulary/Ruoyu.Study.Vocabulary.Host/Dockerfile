@@ -4,5 +4,5 @@ COPY . .
 EXPOSE 20100
 RUN mkdir /cer
 VOLUME /cer
-VOLUME /app/Data
-ENTRYPOINT ["dotnet", "Ruoyu.Study.Vocabulary.Host"]
+VOLUME /app/data
+ENTRYPOINT ["dotnet", "Ruoyu.Study.Vocabulary.Host.dll"]
