@@ -5,10 +5,10 @@ package ruoyu.study.vocabulary.v1;
 import "google/protobuf/empty.proto";
 import "Protos/vocabulary.common.proto";
 
-option csharp_namespace = "Ruoyu.Study.VocabularyBook.Contract.Protos";
+option csharp_namespace = "Ruoyu.Study.Vocabulary.Contract.Protos";
 
 // === 书籍管理服务 ===
-service VocabularyBookService {
+service VocabularyBookGrpcService {
   // 添加词汇书
   rpc Add(VocabularyBookDto) returns (BoolResponse);
   
@@ -39,7 +39,7 @@ message SearchBookRequest {
 }
 
 message GetByCategoryRequest {
-  BookCategory category = 1;  // 书籍分类 (必需)
+  int32 category = 1;  // 书籍分类 (必需，改为int32)
   optional int32 grade = 2;   // 年级 (可选)
 }
 
@@ -55,7 +55,7 @@ message VocabularyBookPageResult {
 // 书籍分类列表
 message BookCategories {
   message CategoryItem {
-    BookCategory id = 1;   // 分类ID
+    int32 id = 1;   // 分类ID (改为int32)
     string name = 2;       // 分类名称
   }
   

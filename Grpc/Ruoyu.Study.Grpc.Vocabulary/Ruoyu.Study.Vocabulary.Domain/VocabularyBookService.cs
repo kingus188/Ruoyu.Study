@@ -14,13 +14,9 @@ public static class VocabularyBookService
 {
     public static bool Add(VocabularyBookEntity entity, out bool isDuplicate)
     {
-        if (entity.Category.HasValue)
+        if (!VocabularyBookCategories.IsValidCategory(entity.Category))
         {
-            var categoryValue = (BookCategory)entity.Category.Value;
-            if (!Enum.IsDefined(typeof(BookCategory), categoryValue))
-            {
-                throw new ArgumentException($"Invalid category value: {entity.Category.Value}");
-            }
+            throw new ArgumentException($"Invalid category value: {entity.Category}");
         }
 
         var dbEngine = DbContainer.Get();
@@ -54,13 +50,9 @@ public static class VocabularyBookService
 
     public static bool Update(VocabularyBookEntity entity)
     {
-        if (entity.Category.HasValue)
+        if (!VocabularyBookCategories.IsValidCategory(entity.Category))
         {
-            var categoryValue = (BookCategory)entity.Category.Value;
-            if (!Enum.IsDefined(typeof(BookCategory), categoryValue))
-            {
-                throw new ArgumentException($"Invalid category value: {entity.Category.Value}");
-            }
+            throw new ArgumentException($"Invalid category value: {entity.Category}");
         }
 
         var dbEngine = DbContainer.Get();
@@ -110,8 +102,13 @@ public static class VocabularyBookService
         );
     }
 
-    public static List<VocabularyBookEntity> GetByCategory(short category, int? grade = null)
+    public static List<VocabularyBookEntity> GetByCategory(int category, int? grade = null)
     {
+        if (!VocabularyBookCategories.IsValidCategory(category))
+        {
+            throw new ArgumentException($"Invalid category value: {category}");
+        }
+
         var where = new WhereConditions().Add(VocabularyBookTable.Category, category);
         if (grade.HasValue) where.Add(VocabularyBookTable.Grade, grade.Value);
         return DbContainer.Get().Select<VocabularyBookEntity>(where, null);
@@ -127,40 +124,4 @@ public static class VocabularyBookService
         var where = new WhereConditions().Add(VocabularyBookTable.BookName, bookName);
         return DbContainer.Get().Exist(VocabularyBookTable.TableName, where, con);
     }
-}
-
-public enum BookCategory
-{
-    // 小学分类
-    PrimarySchool = 1,
-
-    // 初中分类
-    JuniorHigh = 2,
-
-    // 高中分类
-    SeniorHigh = 3,
-
-    // 大学四级
-    CET4 = 4,
-
-    // 大学六级
-    CET6 = 5,
-
-    // 专业英语
-    Professional = 6,
-
-    // 研究生
-    Postgraduate = 7,
-
-    // 商务英语
-    BusinessEnglish = 8,
-
-    // 日常口语
-    DailyConversation = 9,
-
-    // 旅行英语
-    TravelEnglish = 10,
-
-    // 儿童英语
-    KidsEnglish = 11
 }

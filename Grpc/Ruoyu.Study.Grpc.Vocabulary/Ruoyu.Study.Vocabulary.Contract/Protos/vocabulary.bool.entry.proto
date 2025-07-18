@@ -4,7 +4,7 @@ package ruoyu.study.vocabulary.v1;
 
 import "Protos/vocabulary.common.proto";
 
-option csharp_namespace = "Ruoyu.Study.VocabularyBook.Contract.Protos";
+option csharp_namespace = "Ruoyu.Study.Vocabulary.Contract.Protos";
 
 // === 书籍条目管理服务 ===
 service VocabularyBookEntryService {

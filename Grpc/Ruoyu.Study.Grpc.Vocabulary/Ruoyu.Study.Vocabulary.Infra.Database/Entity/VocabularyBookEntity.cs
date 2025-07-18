@@ -17,13 +17,13 @@ public class VocabularyBookEntity
     public string Description { get; set; }  // 可空
 
     [MapColumn(Name = VocabularyBookTable.Category)]
-    public short? Category { get; set; }  // 可空
+    public int? Category { get; set; }  // 可空
 
     [MapColumn(Name = VocabularyBookTable.EducationLevel)]
-    public short? EducationLevel { get; set; }  // 可空
+    public int? EducationLevel { get; set; }  // 可空
 
     [MapColumn(Name = VocabularyBookTable.Grade)]
-    public short? Grade { get; set; }  // 可空
+    public int? Grade { get; set; }  // 可空
 
     [MapColumn(Name = VocabularyBookTable.CreatedAt)]
     public DateTime CreatedAt { get; set; }
