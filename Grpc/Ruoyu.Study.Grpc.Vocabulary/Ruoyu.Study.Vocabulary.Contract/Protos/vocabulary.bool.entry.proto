@@ -7,7 +7,7 @@ import "Protos/vocabulary.common.proto";
 option csharp_namespace = "Ruoyu.Study.Vocabulary.Contract.Protos";
 
 // === 书籍条目管理服务 ===
-service VocabularyBookEntryService {
+service VocabularyBookEntryGrpcService {
   // 向书籍添加单词
   rpc AddWord(BookEntryDto) returns (BoolResponse);
   
