@@ -9,7 +9,7 @@ using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.Domain.Study;
 
-namespace Ruoyu.App.Study.Service.Controller;
+namespace Ruoyu.App.Study.Service.Controller.Vocabulary;
 
 [ApiController]
 [Route("[controller]")]
@@ -181,15 +181,5 @@ public class VocabularyBookController : ControllerBase
 
         return await this.RunTypeAsync(() =>
             VocabularyBookEntryService.GetWords(bookId).Select(p => p.ToDto()).ToList());
-    }
-
-    [HttpGet("GetBooks")]
-    public async Task<ActionResult<List<VocabularyBookDto>>> GetBooks([FromQuery] string wordId)
-    {
-        if (string.IsNullOrEmpty(wordId))
-            return BadRequest("Invalid word ID");
-
-        return await this.RunTypeAsync(() =>
-            VocabularyBookEntryService.GetBooks(wordId).Select(p => p.ToDto()).ToList());
     }
 }

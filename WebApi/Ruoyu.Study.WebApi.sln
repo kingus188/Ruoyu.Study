@@ -81,6 +81,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Qz.Infra.GrpcBase.Contract"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Qz.Infra.Auth.Jwt", "..\..\QuantumZhou\Auth.Service\Qz.Infra.Auth.Jwt\Qz.Infra.Auth.Jwt.csproj", "{74D939F4-7503-B33F-89BA-5CCFAD927D18}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Study.Vocabulary.Contract", "..\Grpc\Ruoyu.Study.Grpc.Vocabulary\Ruoyu.Study.Vocabulary.Contract\Ruoyu.Study.Vocabulary.Contract.csproj", "{F296F443-900D-6DBE-9239-2C411AA448BF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -191,6 +193,10 @@ Global
 		{74D939F4-7503-B33F-89BA-5CCFAD927D18}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{74D939F4-7503-B33F-89BA-5CCFAD927D18}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{74D939F4-7503-B33F-89BA-5CCFAD927D18}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F296F443-900D-6DBE-9239-2C411AA448BF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F296F443-900D-6DBE-9239-2C411AA448BF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F296F443-900D-6DBE-9239-2C411AA448BF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F296F443-900D-6DBE-9239-2C411AA448BF}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -228,6 +234,7 @@ Global
 		{FC40601D-20B6-6F6C-BB79-894FE520BE35} = {D6A73A52-6769-474F-AA99-26352A4F9FDE}
 		{031FE10D-0668-2514-52C7-5E62DF4CCAA5} = {D6A73A52-6769-474F-AA99-26352A4F9FDE}
 		{74D939F4-7503-B33F-89BA-5CCFAD927D18} = {47603C0C-907D-4467-B1FD-8241DFA24999}
+		{F296F443-900D-6DBE-9239-2C411AA448BF} = {28989948-03F8-42E8-88D8-7D1620FD48AB}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {73990CCB-8587-44E4-9748-7FB5FCD37562}
