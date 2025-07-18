@@ -12,24 +12,25 @@ namespace Ruoyu.Study.Vocabulary.Domain;
 
 public static class VocabularyBookService
 {
+    /// <summary>
+    /// 新增单词本
+    /// </summary>
     public static bool Add(VocabularyBookEntity entity, out bool isDuplicate)
     {
-        if (!BookCategories.IsValidCategory(entity.Category))
-        {
-            throw new ArgumentException($"Invalid category value: {entity.Category}");
-        }
-
-        var dbEngine = DbContainer.Get();
-        using var con = dbEngine.Executor.GetConnection();
+        var db = DbContainer.Get();
+        using var con = db.Executor.GetConnection();
         try
         {
             con.Open();
+
             isDuplicate = Exists(entity.BookName, con);
             if (isDuplicate) return false;
 
             entity.Id = Guid.NewGuid().ToString();
             entity.CreatedAt = DateTime.UtcNow;
-            return dbEngine.Insert(entity, con) == 1;
+            entity.UpdatedAt = entity.CreatedAt;
+
+            return db.Insert(entity, con) == 1;
         }
         finally
         {
@@ -37,91 +38,170 @@ public static class VocabularyBookService
         }
     }
 
-    public static bool Delete(string id)
-    {
-        return DbContainer.Get().Executor.Execute(con =>
-        {
-            if (VocabularyBookEntryService.HasEntries(id, con))
-                return false;
-
-            return DbContainer.Get().Delete<VocabularyBookEntity>(id, con) == 1;
-        });
-    }
-
+    /// <summary>
+    /// 更新单词本（仅更新非空且已变化的字段，不允许改名冲突）
+    /// </summary>
     public static bool Update(VocabularyBookEntity entity)
     {
-        if (!BookCategories.IsValidCategory(entity.Category))
-        {
-            throw new ArgumentException($"Invalid category value: {entity.Category}");
-        }
-
-        var dbEngine = DbContainer.Get();
-        return dbEngine.Executor.Execute(con =>
+        var db = DbContainer.Get();
+        return db.Executor.Execute(con =>
         {
             var existing = Get(entity.Id, con);
             if (existing == null) return false;
 
-            var input = new InputValues();
-            if (!string.IsNullOrEmpty(entity.BookName) && entity.BookName != existing.BookName)
+            // 书名如果被修改，检查重名
+            if (!string.IsNullOrWhiteSpace(entity.BookName) &&
+                !string.Equals(entity.BookName, existing.BookName, StringComparison.OrdinalIgnoreCase))
             {
                 if (Exists(entity.BookName, con)) return false;
-                input.Add(VocabularyBookTable.BookName, entity.BookName);
             }
-            if (entity.Description != existing.Description && !string.IsNullOrEmpty(entity.Description))
+
+            var input = new InputValues();
+
+            // 逐字段比对，仅当“非空/非默认值”且“不同”时才加入更新
+            if (!string.IsNullOrWhiteSpace(entity.BookName) && entity.BookName != existing.BookName)
+                input.Add(VocabularyBookTable.BookName, entity.BookName);
+
+            if (!string.IsNullOrWhiteSpace(entity.Description) && entity.Description != existing.Description)
                 input.Add(VocabularyBookTable.Description, entity.Description);
-            if (entity.Category != existing.Category)
-                input.Add(VocabularyBookTable.Category, entity.Category);
-            if (entity.EducationLevel != existing.EducationLevel)
+
+            if (!string.IsNullOrWhiteSpace(entity.Publisher) && entity.Publisher != existing.Publisher)
+                input.Add(VocabularyBookTable.Publisher, entity.Publisher);
+
+            if (!string.IsNullOrWhiteSpace(entity.EducationLevel) && entity.EducationLevel != existing.EducationLevel)
                 input.Add(VocabularyBookTable.EducationLevel, entity.EducationLevel);
-            if (entity.Grade != existing.Grade)
+
+            if (!string.IsNullOrWhiteSpace(entity.Grade) && entity.Grade != existing.Grade)
                 input.Add(VocabularyBookTable.Grade, entity.Grade);
 
-            if (input.Items.Count == 0) return false;
+            if (!string.IsNullOrWhiteSpace(entity.Category) && entity.Category != existing.Category)
+                input.Add(VocabularyBookTable.Category, entity.Category);
+
+            if (entity.DisplayOrder != existing.DisplayOrder)
+                input.Add(VocabularyBookTable.DisplayOrder, entity.DisplayOrder);
+
+            if (entity.Status != existing.Status)
+                input.Add(VocabularyBookTable.Status, entity.Status);
+
+            if (!string.IsNullOrWhiteSpace(entity.IconUrl) && entity.IconUrl != existing.IconUrl)
+                input.Add(VocabularyBookTable.IconUrl, entity.IconUrl);
+
+            if (input.Items.Count == 0) return false;   // 没有任何可更新的字段
 
             input.Add(VocabularyBookTable.UpdatedAt, DateTime.UtcNow);
             var where = new WhereConditions().Add(VocabularyBookTable.Id, entity.Id);
-            return dbEngine.Update(VocabularyBookTable.TableName, input, where, con) == 1;
+            return db.Update(VocabularyBookTable.TableName, input, where, con) == 1;
         });
     }
 
+    /// <summary>
+    /// 根据主键查询
+    /// </summary>
     public static VocabularyBookEntity Get(string id)
-    {
-        return Get(id, null);
-    }
+        => Get(id, null);
 
-    public static List<VocabularyBookEntity> Search(string keyword, out int totalPages, out int totalCount, int page = 1, int size = 20)
+    /// <summary>
+    /// 关键字分页搜索
+    /// </summary>
+    public static List<VocabularyBookEntity> Search(
+        string keyword,
+        out int totalPages,
+        out int totalCount,
+        int page = 1,
+        int size = 20)
     {
         var where = new WhereConditions()
             .Add(VocabularyBookTable.BookName, keyword, WhereOperator.Like);
-        var orderBy = new OrderByCondition(VocabularyBookTable.BookName);
+
+        var orderBy = new OrderByCondition(VocabularyBookTable.DisplayOrder);
+        orderBy.Add(VocabularyBookTable.BookName);
 
         return DbContainer.Get().PageSelect<VocabularyBookEntity>(
-            where, orderBy,
-            new PageParam { PageNumber = page, PageSize = size },
-            out totalPages, out totalCount
-        );
+                              where, orderBy,
+                              new PageParam { PageNumber = page, PageSize = size },
+                              out totalPages, out totalCount);
     }
 
-    public static List<VocabularyBookEntity> GetByCategory(int category, int? grade = null)
+    /// <summary>
+    /// 按分类及年级（可选）查询
+    /// </summary>
+    public static List<VocabularyBookEntity> GetByCategory(
+        string category,
+        string grade = null)
     {
-        if (!BookCategories.IsValidCategory(category))
-        {
-            throw new ArgumentException($"Invalid category value: {category}");
-        }
+        var where = new WhereConditions()
+                    .Add(VocabularyBookTable.Category, category);
 
-        var where = new WhereConditions().Add(VocabularyBookTable.Category, category);
-        if (grade.HasValue) where.Add(VocabularyBookTable.Grade, grade.Value);
+        if (!string.IsNullOrWhiteSpace(grade))
+            where.Add(VocabularyBookTable.Grade, grade);
+
         return DbContainer.Get().Select<VocabularyBookEntity>(where, null);
     }
 
-    private static VocabularyBookEntity Get(string id, IDbConnection con)
+    /// <summary>
+    /// 所有已使用的分类标签（去重、排序）
+    /// </summary>
+    public static List<string> GetAllCategories()
     {
-        return DbContainer.Get().SelectById<VocabularyBookEntity>(id, con);
+        var db = DbContainer.Get();
+        var where = new WhereConditions().IsNotNull(VocabularyBookTable.Category);
+        var orderBy = new OrderByCondition(VocabularyBookTable.Category);
+        var columns = new ColumnParam();
+        columns.AddSelect(VocabularyBookTable.Category);
+        columns.AddGroupBy(VocabularyBookTable.Category);
+        return db.Select(p => p.ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
     }
+
+    /// <summary>
+    /// 所有已使用的教育阶段（去重、排序）
+    /// </summary>
+    public static List<string> GetAllEducationLevels()
+    {
+        var db = DbContainer.Get();
+        var where = new WhereConditions().IsNotNull(VocabularyBookTable.EducationLevel);
+        var orderBy = new OrderByCondition(VocabularyBookTable.EducationLevel);
+        var columns = new ColumnParam();
+        columns.AddSelect(VocabularyBookTable.EducationLevel);
+        columns.AddGroupBy(VocabularyBookTable.EducationLevel);
+        return db.Select(p => p.ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
+    }
+
+    /// <summary>
+    /// 所有已使用的年级（全局去重、排序）
+    /// </summary>
+    public static List<string> GetAllGrades()
+    {
+        var db = DbContainer.Get();
+        var where = new WhereConditions().IsNotNull(VocabularyBookTable.Grade);
+        var orderBy = new OrderByCondition(VocabularyBookTable.Grade);
+        var columns = new ColumnParam();
+        columns.AddSelect(VocabularyBookTable.Grade);
+        columns.AddGroupBy(VocabularyBookTable.Grade);
+        return db.Select(p => p.ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
+    }
+
+    /// <summary>
+    /// 按教育阶段聚合的年级（去重、排序）
+    /// </summary>
+    public static List<string> GetGradesByEducationLevel(string educationLevel)
+    {
+        var db = DbContainer.Get();
+        var where = new WhereConditions().IsNotNull(VocabularyBookTable.Grade);
+        where.Add(VocabularyBookTable.EducationLevel, educationLevel);
+        var orderBy = new OrderByCondition(VocabularyBookTable.Grade);
+        var columns = new ColumnParam();
+        columns.AddSelect(VocabularyBookTable.Grade);
+        columns.AddGroupBy(VocabularyBookTable.Grade);
+        return db.Select(p => p.ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
+    }
+
+    private static VocabularyBookEntity Get(string id, IDbConnection con)
+        => DbContainer.Get().SelectById<VocabularyBookEntity>(id, con);
 
     private static bool Exists(string bookName, IDbConnection con)
     {
-        var where = new WhereConditions().Add(VocabularyBookTable.BookName, bookName);
+        var where = new WhereConditions()
+                    .Add(VocabularyBookTable.BookName, bookName);
         return DbContainer.Get().Exist(VocabularyBookTable.TableName, where, con);
     }
 }

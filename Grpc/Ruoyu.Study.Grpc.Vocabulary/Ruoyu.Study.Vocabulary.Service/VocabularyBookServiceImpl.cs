@@ -2,6 +2,7 @@
 using Grpc.Core;
 using Ruoyu.Study.Vocabulary.Contract.Protos;
 using Ruoyu.Study.Vocabulary.Domain;
+using Ruoyu.Study.Vocabulary.Infra.Database.Entity;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -10,44 +11,26 @@ namespace Ruoyu.Study.Vocabulary.Service;
 
 public class VocabularyBookServiceImpl : VocabularyBookGrpcService.VocabularyBookGrpcServiceBase
 {
+    #region 基础增改查
+
     public override async Task<BoolResponse> Add(VocabularyBookDto request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.BookName))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "Book name is required"));
-
-        if (!BookCategories.IsValidCategory(request.Category))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid category value"));
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "BookName is required"));
 
         try
         {
-            return await Task.Run(() =>
+            var (ok, dup) = await Task.Run(() =>
             {
-                var success = VocabularyBookService.Add(request.ToEntity(), out var isDuplicate);
-                return new BoolResponse
-                {
-                    Success = !isDuplicate && success,
-                    ErrorMessage = isDuplicate ? "Book name already exists" : success ? "" : "Failed to add book"
-                };
+                var entity = request.ToEntity();
+                var success = VocabularyBookService.Add(entity, out var duplicate);
+                return (success, duplicate);
             });
-        }
-        catch (Exception ex)
-        {
-            throw new RpcException(new Status(StatusCode.Internal, ex.Message));
-        }
-    }
 
-    public override async Task<BoolResponse> Delete(IdRequest request, ServerCallContext context)
-    {
-        if (string.IsNullOrWhiteSpace(request.Id))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "Book ID is required"));
-
-        try
-        {
-            var success = await Task.Run(() => VocabularyBookService.Delete(request.Id));
             return new BoolResponse
             {
-                Success = success,
-                ErrorMessage = success ? "" : "Book contains entries and cannot be deleted"
+                Success = ok && !dup,
+                ErrorMessage = dup ? "Book name already exists" : ok ? "" : "Add failed"
             };
         }
         catch (Exception ex)
@@ -59,22 +42,12 @@ public class VocabularyBookServiceImpl : VocabularyBookGrpcService.VocabularyBoo
     public override async Task<BoolResponse> Update(VocabularyBookDto request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.Id))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "Book ID is required"));
-
-        if (string.IsNullOrWhiteSpace(request.BookName))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "Book name is required"));
-
-        if (!BookCategories.IsValidCategory(request.Category))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid category value"));
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Id is required"));
 
         try
         {
-            var success = await Task.Run(() => VocabularyBookService.Update(request.ToEntity()));
-            return new BoolResponse
-            {
-                Success = success,
-                ErrorMessage = success ? "" : "Update failed (duplicate name or no changes)"
-            };
+            var ok = await Task.Run(() => VocabularyBookService.Update(request.ToEntity()));
+            return new BoolResponse { Success = ok, ErrorMessage = ok ? "" : "Update failed" };
         }
         catch (Exception ex)
         {
@@ -85,14 +58,12 @@ public class VocabularyBookServiceImpl : VocabularyBookGrpcService.VocabularyBoo
     public override async Task<VocabularyBookDto> Get(IdRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.Id))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "Book ID is required"));
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Id is required"));
 
         try
         {
-            var entity = await Task.Run(() => VocabularyBookService.Get(request.Id));
-            if (entity == null)
-                throw new RpcException(new Status(StatusCode.NotFound, $"Book ID {request.Id} not found"));
-
+            var entity = await Task.Run(() => VocabularyBookService.Get(request.Id))
+                          ?? throw new RpcException(new Status(StatusCode.NotFound, "Book not found"));
             return entity.ToDto();
         }
         catch (Exception ex)
@@ -101,120 +72,32 @@ public class VocabularyBookServiceImpl : VocabularyBookGrpcService.VocabularyBoo
         }
     }
 
+    #endregion
+
+    #region 搜索与筛选
+
     public override async Task<VocabularyBookPageResult> Search(SearchBookRequest request, ServerCallContext context)
     {
-        if (string.IsNullOrWhiteSpace(request.Keyword))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "Keyword is required"));
-
         try
         {
-            // 自动修正分页参数
-            var page = request.Page > 0 ? request.Page : 1;
-            var size = request.Size > 0 ? request.Size : 20;
-
-            return await Task.Run(() =>
+            var (entities, totalPages, totalCount) = await Task.Run(() =>
             {
-                var entities = VocabularyBookService.Search(
-                    request.Keyword,
-                    out var totalPages,
-                    out var totalCount,
-                    page,
-                    size
-                );
-
-                var result = new VocabularyBookPageResult
-                {
-                    TotalPage = totalPages,
-                    TotalCount = totalCount
-                };
-
-                result.Items.AddRange(entities.Select(e => e.ToDto()));
-                return result;
+                var list = VocabularyBookService.Search(
+                    keyword: request.Keyword ?? string.Empty,
+                    page: request.Page > 0 ? request.Page : 1,
+                    size: request.Size > 0 ? request.Size : 20,
+                    totalPages: out var tp,
+                    totalCount: out var tc);
+                return (list, tp, tc);
             });
-        }
-        catch (Exception ex)
-        {
-            throw new RpcException(new Status(StatusCode.Internal, ex.Message));
-        }
-    }
 
-    public override async Task<VocabularyBookCategories> GetCategories(Empty request, ServerCallContext context)
-    {
-        try
-        {
-            return await Task.Run(() =>
+            var result = new VocabularyBookPageResult
             {
-                var categories = new VocabularyBookCategories();
-
-                // 使用常量类中的分类
-                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
-                {
-                    Id = BookCategories.PrimarySchool,
-                    Name = BookCategories.GetName(BookCategories.PrimarySchool)
-                });
-
-                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
-                {
-                    Id = BookCategories.JuniorHigh,
-                    Name = BookCategories.GetName(BookCategories.JuniorHigh)
-                });
-
-                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
-                {
-                    Id = BookCategories.SeniorHigh,
-                    Name = BookCategories.GetName(BookCategories.SeniorHigh)
-                });
-
-                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
-                {
-                    Id = BookCategories.CET4,
-                    Name = BookCategories.GetName(BookCategories.CET4)
-                });
-
-                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
-                {
-                    Id = BookCategories.CET6,
-                    Name = BookCategories.GetName(BookCategories.CET6)
-                });
-
-                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
-                {
-                    Id = BookCategories.Professional,
-                    Name = BookCategories.GetName(BookCategories.Professional)
-                });
-
-                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
-                {
-                    Id = BookCategories.Postgraduate,
-                    Name = BookCategories.GetName(BookCategories.Postgraduate)
-                });
-
-                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
-                {
-                    Id = BookCategories.BusinessEnglish,
-                    Name = BookCategories.GetName(BookCategories.BusinessEnglish)
-                });
-
-                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
-                {
-                    Id = BookCategories.DailyConversation,
-                    Name = BookCategories.GetName(BookCategories.DailyConversation)
-                });
-
-                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
-                {
-                    Id = BookCategories.TravelEnglish,
-                    Name = BookCategories.GetName(BookCategories.TravelEnglish)
-                });
-
-                categories.Categories.Add(new VocabularyBookCategories.Types.CategoryItem
-                {
-                    Id = BookCategories.KidsEnglish,
-                    Name = BookCategories.GetName(BookCategories.KidsEnglish)
-                });
-
-                return categories;
-            });
+                TotalPage = totalPages,
+                TotalCount = totalCount
+            };
+            result.Items.AddRange(entities.Select(e => e.ToDto()));
+            return result;
         }
         catch (Exception ex)
         {
@@ -224,27 +107,83 @@ public class VocabularyBookServiceImpl : VocabularyBookGrpcService.VocabularyBoo
 
     public override async Task<VocabularyBookDtoList> GetByCategory(GetByCategoryRequest request, ServerCallContext context)
     {
-        if (!BookCategories.IsValidCategory(request.Category))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid category value"));
-
         try
         {
-            return await Task.Run(() =>
-            {
-                var entities = VocabularyBookService.GetByCategory(
-                    request.Category,
-                    request.Grade
-                );
+            var entities = await Task.Run(() =>
+                VocabularyBookService.GetByCategory(
+                    category: request.Category,
+                    grade: request.HasGrade ? request.Grade : null));
 
-                var result = new VocabularyBookDtoList();
-                result.Books.AddRange(entities.Select(e => e.ToDto()));
-
-                return result;
-            });
+            var result = new VocabularyBookDtoList();
+            result.Books.AddRange(entities.Select(e => e.ToDto()));
+            return result;
         }
         catch (Exception ex)
         {
             throw new RpcException(new Status(StatusCode.Internal, ex.Message));
         }
     }
+
+    #endregion
+
+    #region 字典接口（无 out 参数，可直接 Task.Run）
+
+    public override async Task<StringList> GetAllCategories(Empty _, ServerCallContext __)
+    {
+        var list = await Task.Run(VocabularyBookService.GetAllCategories);
+        return new StringList { Items = { list } };
+    }
+
+    public override async Task<StringList> GetAllEducationLevels(Empty _, ServerCallContext __)
+    {
+        var list = await Task.Run(VocabularyBookService.GetAllEducationLevels);
+        return new StringList { Items = { list } };
+    }
+
+    public override async Task<StringList> GetAllGrades(Empty _, ServerCallContext __)
+    {
+        var list = await Task.Run(VocabularyBookService.GetAllGrades);
+        return new StringList { Items = { list } };
+    }
+
+    public override async Task<StringList> GetGradesByEducationLevel(StringRequest request, ServerCallContext __)
+    {
+        var list = await Task.Run(() =>
+            VocabularyBookService.GetGradesByEducationLevel(request.Value));
+        return new StringList { Items = { list } };
+    }
+
+    #endregion
+}
+
+// ---------- 内部扩展方法 ----------
+internal static class VocabularyBookExtensions
+{
+    public static VocabularyBookEntity ToEntity(this VocabularyBookDto dto) => new()
+    {
+        Id = dto.Id,
+        BookName = dto.BookName,
+        Description = dto.Description,
+        Publisher = dto.Publisher,
+        EducationLevel = dto.EducationLevel,
+        Grade = dto.Grade,
+        Category = dto.Category,
+        DisplayOrder = dto.DisplayOrder,
+        Status = dto.Status,
+        IconUrl = dto.IconUrl
+    };
+
+    public static VocabularyBookDto ToDto(this VocabularyBookEntity entity) => new()
+    {
+        Id = entity.Id,
+        BookName = entity.BookName,
+        Description = entity.Description,
+        Publisher = entity.Publisher,
+        EducationLevel = entity.EducationLevel,
+        Grade = entity.Grade,
+        Category = entity.Category,
+        DisplayOrder = entity.DisplayOrder,
+        Status = entity.Status,
+        IconUrl = entity.IconUrl
+    };
 }

@@ -9,10 +9,19 @@ message IdRequest {
   string id = 1;
 }
 
+message StringRequest {
+  string value = 1; // 通用单字符串参数
+}
+
 // === 响应消息 ===
 message BoolResponse {
   bool success = 1;
   optional string error_message = 2;
+}
+
+// 字符串列表（复用）
+message StringList {
+  repeated string items = 1;
 }
 
 // 词汇数据模型
@@ -28,12 +37,16 @@ message VocabularyDto {
 
 // 书籍DTO
 message VocabularyBookDto {
-  string id = 1;
-  string book_name = 2;       // 书名 (必需)
-  string description = 3;     // 描述
-  int32 category = 4;  // 分类
-  int32 EducationLevel = 5;
-  int32 grade = 6;            // 适用年级（可选）
+  string id               = 1;  // 主键
+  string book_name        = 2;  // 书名（必需）
+  string description      = 3;  // 描述
+  string category         = 4;  // 分类标签
+  string education_level  = 5;  // 教育阶段
+  string grade            = 6;  // 年级
+  string publisher        = 7;  // 出版社/版本
+  int32  display_order    = 8;  // 展示排序
+  bool   status           = 9;  // 状态：true=正常，false=下线
+  string icon_url         = 10; // 封面图URL
 }
 
 // 书籍列表响应

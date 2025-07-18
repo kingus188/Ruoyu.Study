@@ -11,24 +11,31 @@ option csharp_namespace = "Ruoyu.Study.Vocabulary.Contract.Protos";
 service VocabularyBookGrpcService {
   // 添加词汇书
   rpc Add(VocabularyBookDto) returns (BoolResponse);
-  
-  // 删除词汇书
-  rpc Delete(IdRequest) returns (BoolResponse);
-  
+
   // 更新词汇书
   rpc Update(VocabularyBookDto) returns (BoolResponse);
-  
+
   // 获取单个词汇书
   rpc Get(IdRequest) returns (VocabularyBookDto);
-  
+
   // 搜索词汇书
   rpc Search(SearchBookRequest) returns (VocabularyBookPageResult);
-  
-  // 获取书籍分类列表
-  rpc GetCategories(google.protobuf.Empty) returns (VocabularyBookCategories);
-  
+
   // 按分类获取书籍
   rpc GetByCategory(GetByCategoryRequest) returns (VocabularyBookDtoList);
+
+
+  // 所有分类标签（去重）
+  rpc GetAllCategories(google.protobuf.Empty) returns (StringList);
+
+  // 所有教育阶段（去重）
+  rpc GetAllEducationLevels(google.protobuf.Empty) returns (StringList);
+
+  // 所有年级（去重）
+  rpc GetAllGrades(google.protobuf.Empty) returns (StringList);
+
+  // 按教育阶段获取年级（去重）
+  rpc GetGradesByEducationLevel(StringRequest) returns (StringList);
 }
 
 // ========== 请求消息 ==========
@@ -39,25 +46,13 @@ message SearchBookRequest {
 }
 
 message GetByCategoryRequest {
-  int32 category = 1;  // 书籍分类 (必需，改为int32)
-  optional int32 grade = 2;   // 年级 (可选)
+  string category = 1;   // 分类
+  optional string grade = 2; // 年级（可选）
 }
 
 // ========== 响应消息 ==========
-
-// 书籍分页结果
 message VocabularyBookPageResult {
   repeated VocabularyBookDto items = 1;  // 书籍列表
   int32 total_page = 2;                  // 总页数
   int32 total_count = 3;                 // 总记录数
-}
-
-// 书籍分类列表
-message VocabularyBookCategories {
-  message CategoryItem {
-    int32 id = 1;   // 分类ID (改为int32)
-    string name = 2;       // 分类名称
-  }
-  
-  repeated CategoryItem categories = 1;  // 所有分类
 }

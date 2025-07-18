@@ -14,20 +14,32 @@ public class VocabularyBookEntity
     public string BookName { get; set; }
 
     [MapColumn(Name = VocabularyBookTable.Description)]
-    public string Description { get; set; }  // 可空
+    public string Description { get; set; }
 
-    [MapColumn(Name = VocabularyBookTable.Category)]
-    public int? Category { get; set; }  // 可空
+    [MapColumn(Name = VocabularyBookTable.Publisher)]
+    public string Publisher { get; set; }
 
     [MapColumn(Name = VocabularyBookTable.EducationLevel)]
-    public int? EducationLevel { get; set; }  // 可空
+    public string EducationLevel { get; set; }
 
     [MapColumn(Name = VocabularyBookTable.Grade)]
-    public int? Grade { get; set; }  // 可空
+    public string Grade { get; set; }
+
+    [MapColumn(Name = VocabularyBookTable.Category)]
+    public string Category { get; set; }
+
+    [MapColumn(Name = VocabularyBookTable.DisplayOrder)]
+    public int DisplayOrder { get; set; }
+
+    [MapColumn(Name = VocabularyBookTable.Status)]
+    public bool Status { get; set; }
+
+    [MapColumn(Name = VocabularyBookTable.IconUrl)]
+    public string IconUrl { get; set; }
 
     [MapColumn(Name = VocabularyBookTable.CreatedAt)]
     public DateTime CreatedAt { get; set; }
 
     [MapColumn(Name = VocabularyBookTable.UpdatedAt)]
-    public DateTime? UpdatedAt { get; set; }  // 可空
+    public DateTime UpdatedAt { get; set; }
 }
