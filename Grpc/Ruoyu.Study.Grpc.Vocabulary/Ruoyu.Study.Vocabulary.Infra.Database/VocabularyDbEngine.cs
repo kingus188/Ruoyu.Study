@@ -11,10 +11,10 @@ public class VocabularyDbEngine(DbExecutor executor) : DbEngine(executor, GetTab
     {
         return new List<TableDefine>
         {
-            new (typeof(VocabularyBookEntryTable)),
+            //new (typeof(VocabularyBookEntryTable)),
             new (typeof(VocabularyBookTable)),
-            new (typeof(VocabularyMeaningTable)),
-            new (typeof(VocabularyTable))
+            //new (typeof(VocabularyMeaningTable)),
+            //new (typeof(VocabularyTable))
         };
     }
 }

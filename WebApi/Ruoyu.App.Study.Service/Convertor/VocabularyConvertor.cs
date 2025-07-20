@@ -32,30 +32,4 @@ internal static class VocabularyConvertor
             MultiMeaning = entity.MultiMeaning
         };
     }
-
-    public static VocabularyBookEntity ToEntity(this VocabularyBookDto dto)
-    {
-        return new VocabularyBookEntity
-        {
-            Id = dto.Id,
-            BookName = dto.BookName,
-            Description = dto.Description,
-            Category = dto.Category,
-            EducationLevel = dto.EducationLevel,
-            Grade = dto.Grade
-        };
-    }
-
-    public static VocabularyBookDto ToDto(this VocabularyBookEntity entity)
-    {
-        return new VocabularyBookDto
-        {
-            Id = entity.Id,
-            BookName = entity.BookName,
-            Description = entity.Description,
-            Category = entity.Category,
-            EducationLevel = entity.EducationLevel,
-            Grade = entity.Grade
-        };
-    }
 }

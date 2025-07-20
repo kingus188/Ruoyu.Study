@@ -149,7 +149,7 @@ public static class VocabularyBookService
         var columns = new ColumnParam();
         columns.AddSelect(VocabularyBookTable.Category);
         columns.AddGroupBy(VocabularyBookTable.Category);
-        return db.Select(p => p.ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
+        return db.Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
     }
 
     /// <summary>
@@ -163,7 +163,7 @@ public static class VocabularyBookService
         var columns = new ColumnParam();
         columns.AddSelect(VocabularyBookTable.EducationLevel);
         columns.AddGroupBy(VocabularyBookTable.EducationLevel);
-        return db.Select(p => p.ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
+        return db.Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
     }
 
     /// <summary>
@@ -177,7 +177,7 @@ public static class VocabularyBookService
         var columns = new ColumnParam();
         columns.AddSelect(VocabularyBookTable.Grade);
         columns.AddGroupBy(VocabularyBookTable.Grade);
-        return db.Select(p => p.ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
+        return db.Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
     }
 
     /// <summary>
@@ -192,7 +192,7 @@ public static class VocabularyBookService
         var columns = new ColumnParam();
         columns.AddSelect(VocabularyBookTable.Grade);
         columns.AddGroupBy(VocabularyBookTable.Grade);
-        return db.Select(p => p.ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
+        return db.Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
     }
 
     private static VocabularyBookEntity Get(string id, IDbConnection con)

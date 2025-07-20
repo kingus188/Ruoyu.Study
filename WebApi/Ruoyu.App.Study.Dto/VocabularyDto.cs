@@ -23,18 +23,3 @@ public class VocabularyDto
 
     public bool MultiMeaning { get; set; }
 }
-
-public class VocabularyBookDto
-{
-    public string Id { get; set; }
-
-    public string BookName { get; set; }
-
-    public string Description { get; set; }
-
-    public short? Category { get; set; }
-
-    public short? EducationLevel { get; set; }
-
-    public short? Grade { get; set; }
-}
