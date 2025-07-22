@@ -5,7 +5,7 @@ using System;
 namespace Ruoyu.Study.Vocabulary.Infra.Database.Entity;
 
 [MapTable(Name = VocabularyMeaningTable.TableName)]
-public class VocabularyMeaningEntity
+public class VocabularyMeaning
 {
     [MapColumn(Name = VocabularyMeaningTable.Id, PrimaryKey = true)]
     public string Id { get; set; }

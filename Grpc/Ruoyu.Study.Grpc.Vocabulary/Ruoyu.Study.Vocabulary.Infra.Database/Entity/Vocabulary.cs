@@ -5,7 +5,7 @@ using System;
 namespace Ruoyu.Study.Vocabulary.Infra.Database.Entity;
 
 [MapTable(Name = VocabularyTable.TableName)]
-public class VocabularyEntity
+public class Vocabulary
 {
     [MapColumn(Name = VocabularyTable.Id, PrimaryKey = true)]
     public string Id { get; set; }
@@ -17,7 +17,7 @@ public class VocabularyEntity
     public string Phonetic { get; set; }
 
     [MapColumn(Name = VocabularyTable.PartOfSpeech)]
-    public int PartOfSpeech { get; set; }
+    public string PartOfSpeech { get; set; }
 
     [MapColumn(Name = VocabularyTable.Meaning)]
     public string Meaning { get; set; }

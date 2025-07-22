@@ -20,17 +20,13 @@ public class VocabularyBookServiceImpl : VocabularyBookGrpcService.VocabularyBoo
 
         try
         {
-            var (ok, dup) = await Task.Run(() =>
-            {
-                var entity = request.ToEntity();
-                var success = VocabularyBookService.Add(entity, out var duplicate);
-                return (success, duplicate);
-            });
+            var entity = request.ToEntity();
+            var result = await Task.Run(() => VocabularyBookService.Add(entity));
 
             return new BoolResponse
             {
-                Success = ok && !dup,
-                ErrorMessage = dup ? "Book name already exists" : ok ? "" : "Add failed"
+                Success = result.Success,
+                ErrorMessage = result.Success ? "" : result.Error ?? "Add failed"
             };
         }
         catch (Exception ex)
@@ -46,8 +42,14 @@ public class VocabularyBookServiceImpl : VocabularyBookGrpcService.VocabularyBoo
 
         try
         {
-            var ok = await Task.Run(() => VocabularyBookService.Update(request.ToEntity()));
-            return new BoolResponse { Success = ok, ErrorMessage = ok ? "" : "Update failed" };
+            var entity = request.ToEntity();
+            var result = await Task.Run(() => VocabularyBookService.Update(entity));
+
+            return new BoolResponse
+            {
+                Success = result.Success,
+                ErrorMessage = result.Success ? "" : result.Error ?? "Update failed"
+            };
         }
         catch (Exception ex)
         {
@@ -124,6 +126,22 @@ public class VocabularyBookServiceImpl : VocabularyBookGrpcService.VocabularyBoo
         }
     }
 
+    public override async Task<VocabularyBookDtoList> GetAll(Empty request, ServerCallContext context)
+    {
+        try
+        {
+            var entities = await Task.Run(VocabularyBookService.GetAll);
+
+            var result = new VocabularyBookDtoList();
+            result.Books.AddRange(entities.Select(e => e.ToDto()));
+            return result;
+        }
+        catch (Exception ex)
+        {
+            throw new RpcException(new Status(StatusCode.Internal, ex.Message));
+        }
+    }
+
     #endregion
 
     #region 字典接口（无 out 参数，可直接 Task.Run）
@@ -159,7 +177,7 @@ public class VocabularyBookServiceImpl : VocabularyBookGrpcService.VocabularyBoo
 // ---------- 内部扩展方法 ----------
 internal static class VocabularyBookExtensions
 {
-    public static VocabularyBookEntity ToEntity(this VocabularyBookDto dto) => new()
+    public static VocabularyBook ToEntity(this VocabularyBookDto dto) => new()
     {
         Id = dto.Id,
         BookName = dto.BookName,
@@ -173,7 +191,7 @@ internal static class VocabularyBookExtensions
         IconUrl = dto.IconUrl
     };
 
-    public static VocabularyBookDto ToDto(this VocabularyBookEntity entity) => new()
+    public static VocabularyBookDto ToDto(this VocabularyBook entity) => new()
     {
         Id = entity.Id,
         BookName = entity.BookName,

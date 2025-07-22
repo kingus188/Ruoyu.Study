@@ -15,7 +15,7 @@ public static class VocabularyBookService
     /// <summary>
     /// 新增单词本
     /// </summary>
-    public static bool Add(VocabularyBookEntity entity, out bool isDuplicate)
+    public static Result<VocabularyBook> Add(VocabularyBook entity)
     {
         var db = DbContainer.Get();
         using var con = db.Executor.GetConnection();
@@ -23,14 +23,20 @@ public static class VocabularyBookService
         {
             con.Open();
 
-            isDuplicate = Exists(entity.BookName, con);
-            if (isDuplicate) return false;
+            if (Exists(entity.BookName, con))
+                return Result<VocabularyBook>.Fail("Book name already exists");
 
             entity.Id = Guid.NewGuid().ToString();
             entity.CreatedAt = DateTime.UtcNow;
             entity.UpdatedAt = entity.CreatedAt;
 
-            return db.Insert(entity, con) == 1;
+            return db.Insert(entity, con) == 1
+                ? Result<VocabularyBook>.Ok(entity)
+                : Result<VocabularyBook>.Fail("Database insert failed");
+        }
+        catch (Exception ex)
+        {
+            return Result<VocabularyBook>.Fail(ex.Message);
         }
         finally
         {
@@ -41,24 +47,25 @@ public static class VocabularyBookService
     /// <summary>
     /// 更新单词本（仅更新非空且已变化的字段，不允许改名冲突）
     /// </summary>
-    public static bool Update(VocabularyBookEntity entity)
+    public static Result<VocabularyBook> Update(VocabularyBook entity)
     {
         var db = DbContainer.Get();
         return db.Executor.Execute(con =>
         {
             var existing = Get(entity.Id, con);
-            if (existing == null) return false;
+            if (existing == null)
+                return Result<VocabularyBook>.Fail("Book not found");
 
             // 书名如果被修改，检查重名
             if (!string.IsNullOrWhiteSpace(entity.BookName) &&
                 !string.Equals(entity.BookName, existing.BookName, StringComparison.OrdinalIgnoreCase))
             {
-                if (Exists(entity.BookName, con)) return false;
+                if (Exists(entity.BookName, con))
+                    return Result<VocabularyBook>.Fail("Book name already exists");
             }
 
             var input = new InputValues();
 
-            // 逐字段比对，仅当“非空/非默认值”且“不同”时才加入更新
             if (!string.IsNullOrWhiteSpace(entity.BookName) && entity.BookName != existing.BookName)
                 input.Add(VocabularyBookTable.BookName, entity.BookName);
 
@@ -86,24 +93,28 @@ public static class VocabularyBookService
             if (!string.IsNullOrWhiteSpace(entity.IconUrl) && entity.IconUrl != existing.IconUrl)
                 input.Add(VocabularyBookTable.IconUrl, entity.IconUrl);
 
-            if (input.Items.Count == 0) return false;   // 没有任何可更新的字段
+            if (input.Items.Count == 0)
+                return Result<VocabularyBook>.Fail("No changes detected");
 
             input.Add(VocabularyBookTable.UpdatedAt, DateTime.UtcNow);
             var where = new WhereConditions().Add(VocabularyBookTable.Id, entity.Id);
-            return db.Update(VocabularyBookTable.TableName, input, where, con) == 1;
+
+            return db.Update(VocabularyBookTable.TableName, input, where, con) == 1
+                ? Result<VocabularyBook>.Ok(entity)
+                : Result<VocabularyBook>.Fail("Database update failed");
         });
     }
 
     /// <summary>
     /// 根据主键查询
     /// </summary>
-    public static VocabularyBookEntity Get(string id)
+    public static VocabularyBook Get(string id)
         => Get(id, null);
 
     /// <summary>
     /// 关键字分页搜索
     /// </summary>
-    public static List<VocabularyBookEntity> Search(
+    public static List<VocabularyBook> Search(
         string keyword,
         out int totalPages,
         out int totalCount,
@@ -116,7 +127,7 @@ public static class VocabularyBookService
         var orderBy = new OrderByCondition(VocabularyBookTable.DisplayOrder);
         orderBy.Add(VocabularyBookTable.BookName);
 
-        return DbContainer.Get().PageSelect<VocabularyBookEntity>(
+        return DbContainer.Get().PageSelect<VocabularyBook>(
                               where, orderBy,
                               new PageParam { PageNumber = page, PageSize = size },
                               out totalPages, out totalCount);
@@ -125,7 +136,7 @@ public static class VocabularyBookService
     /// <summary>
     /// 按分类及年级（可选）查询
     /// </summary>
-    public static List<VocabularyBookEntity> GetByCategory(
+    public static List<VocabularyBook> GetByCategory(
         string category,
         string grade = null)
     {
@@ -135,7 +146,12 @@ public static class VocabularyBookService
         if (!string.IsNullOrWhiteSpace(grade))
             where.Add(VocabularyBookTable.Grade, grade);
 
-        return DbContainer.Get().Select<VocabularyBookEntity>(where, null);
+        return DbContainer.Get().Select<VocabularyBook>(where, null);
+    }
+
+    public static List<VocabularyBook> GetAll()
+    {
+        return DbContainer.Get().Select<VocabularyBook>(null, null);
     }
 
     /// <summary>
@@ -195,8 +211,8 @@ public static class VocabularyBookService
         return db.Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
     }
 
-    private static VocabularyBookEntity Get(string id, IDbConnection con)
-        => DbContainer.Get().SelectById<VocabularyBookEntity>(id, con);
+    private static VocabularyBook Get(string id, IDbConnection con)
+        => DbContainer.Get().SelectById<VocabularyBook>(id, con);
 
     private static bool Exists(string bookName, IDbConnection con)
     {

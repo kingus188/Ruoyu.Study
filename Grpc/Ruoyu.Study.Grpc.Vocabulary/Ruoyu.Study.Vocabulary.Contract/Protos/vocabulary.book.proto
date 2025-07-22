@@ -24,6 +24,9 @@ service VocabularyBookGrpcService {
   // 按分类获取书籍
   rpc GetByCategory(GetByCategoryRequest) returns (VocabularyBookDtoList);
 
+  // 获取所有单词本（无分页）
+  rpc GetAll(google.protobuf.Empty) returns (VocabularyBookDtoList);
+
 
   // 所有分类标签（去重）
   rpc GetAllCategories(google.protobuf.Empty) returns (StringList);

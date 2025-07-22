@@ -5,9 +5,9 @@ namespace Ruoyu.Study.Vocabulary.Service;
 
 internal static class Convertor
 {
-    public static VocabularyEntity ToEntity(this VocabularyDto dto)
+    public static Infra.Database.Entity.Vocabulary ToEntity(this VocabularyDto dto)
     {
-        return new VocabularyEntity
+        return new Infra.Database.Entity.Vocabulary
         {
             Id = dto.Id,
             Word = dto.Word,
@@ -19,7 +19,7 @@ internal static class Convertor
         };
     }
 
-    public static VocabularyDto ToDto(this VocabularyEntity entity)
+    public static VocabularyDto ToDto(this Infra.Database.Entity.Vocabulary entity)
     {
         return new VocabularyDto
         {

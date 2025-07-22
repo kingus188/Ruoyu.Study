@@ -1,5 +1,4 @@
 ﻿using Google.Protobuf.WellKnownTypes;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Database.Model;
@@ -11,7 +10,7 @@ namespace Ruoyu.App.Study.Service.Controller.Vocabulary;
 
 [ApiController]
 [Route("[controller]")]
-[Authorize(Roles = RuoyuRoles.Assistants)]
+//[Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.Assistants)]
 public class VocabularyBookController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
     internal const string GrpcServiceName = "vocabulary";
@@ -103,6 +102,14 @@ public class VocabularyBookController(IGrpcClientFactory grpcFactory) : Controll
             request.Grade = grade;
 
         var response = await _client.GetByCategoryAsync(request);
+        return Ok(response.Books.ToList());
+    }
+
+    [HttpGet("All")]
+    [ProducesResponseType(typeof(List<VocabularyBookDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> All()
+    {
+        var response = await _client.GetAllAsync(new Empty());
         return Ok(response.Books.ToList());
     }
 

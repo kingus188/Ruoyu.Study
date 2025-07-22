@@ -22,7 +22,7 @@ public static class VocabularyBookEntryService
 
             if (Exists(bookId, wordId, con)) return false;
 
-            var entry = new VocabularyBookEntryEntity
+            var entry = new VocabularyBookEntry
             {
                 BookId = bookId,
                 WordId = wordId,
@@ -69,7 +69,7 @@ public static class VocabularyBookEntryService
         });
     }
 
-    public static List<VocabularyEntity> GetWords(string bookId)
+    public static List<Infra.Database.Entity.Vocabulary> GetWords(string bookId)
     {
         var join = new JoinConditions(
             VocabularyBookEntryTable.TableName, VocabularyBookEntryTable.WordId,
@@ -78,10 +78,10 @@ public static class VocabularyBookEntryService
             .Add(VocabularyBookEntryTable.BookId, bookId);
         var orderBy = new OrderByCondition(VocabularyBookEntryTable.SortOrder);
 
-        return DbContainer.Get().Select(DbConverter.ToEntity<VocabularyEntity>, join, where, orderBy);
+        return DbContainer.Get().Select(DbConverter.ToEntity<Infra.Database.Entity.Vocabulary>, join, where, orderBy);
     }
 
-    public static List<VocabularyBookEntity> GetBooks(string wordId)
+    public static List<VocabularyBook> GetBooks(string wordId)
     {
         var join = new JoinConditions(
             VocabularyBookEntryTable.TableName, VocabularyBookEntryTable.BookId,
@@ -89,7 +89,7 @@ public static class VocabularyBookEntryService
         var where = new WhereConditions()
             .Add(VocabularyBookEntryTable.WordId, wordId);
 
-        return DbContainer.Get().Select(DbConverter.ToEntity<VocabularyBookEntity>, join, where, null);
+        return DbContainer.Get().Select(DbConverter.ToEntity<VocabularyBook>, join, where, null);
     }
 
     internal static bool HasEntries(string bookId, IDbConnection con)

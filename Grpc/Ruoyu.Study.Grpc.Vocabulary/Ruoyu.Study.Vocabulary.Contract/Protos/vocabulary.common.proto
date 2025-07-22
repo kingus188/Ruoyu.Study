@@ -29,7 +29,7 @@ message VocabularyDto {
   string id = 1;
   string word = 2;
   string phonetic = 3;
-  int32 part_of_speech = 4;
+  string part_of_speech = 4;
   string meaning = 5;
   string example = 6;
   bool multi_meaning = 7;

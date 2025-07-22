@@ -16,7 +16,7 @@ public class VocabularyMeaningTable
     [DbColumnString(Length = 36)]
     public const string VocabularyId = "vocabularyId";
 
-    [DbColumn(Type = DbType.Int16)]
+    [DbColumnString(Length = 50, AllowUnicode = true)]
     public const string PartOfSpeech = "partOfSpeech";
 
     [DbColumnString(Length = 500, AllowUnicode = true)]

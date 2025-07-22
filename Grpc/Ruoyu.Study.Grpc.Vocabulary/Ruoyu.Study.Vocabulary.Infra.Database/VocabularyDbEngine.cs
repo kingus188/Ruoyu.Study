@@ -13,8 +13,8 @@ public class VocabularyDbEngine(DbExecutor executor) : DbEngine(executor, GetTab
         {
             //new (typeof(VocabularyBookEntryTable)),
             new (typeof(VocabularyBookTable)),
-            //new (typeof(VocabularyMeaningTable)),
-            //new (typeof(VocabularyTable))
+            new (typeof(VocabularyMeaningTable)),
+            new (typeof(VocabularyTable))
         };
     }
 }
