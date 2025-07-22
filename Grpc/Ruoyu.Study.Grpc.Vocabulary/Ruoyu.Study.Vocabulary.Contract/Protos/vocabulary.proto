@@ -9,10 +9,7 @@ option csharp_namespace = "Ruoyu.Study.Vocabulary.Contract.Protos";
 service VocabularyGrpcService {
   // Ìí¼Ó´Ê»ã
   rpc Add(VocabularyDto) returns (BoolResponse);
-  
-  // É¾³ý´Ê»ã
-  rpc Delete(IdRequest) returns (BoolResponse);
-  
+    
   // ¸üÐÂ´Ê»ã
   rpc Update(VocabularyDto) returns (BoolResponse);
   

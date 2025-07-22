@@ -3,20 +3,17 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Database.Model;
 using Qz.Infra.GrpcBase.Client;
-using Ruoyu.App.Service.Roles;
 using Ruoyu.Study.Vocabulary.Contract.Protos;
 
 namespace Ruoyu.App.Study.Service.Controller.Vocabulary;
 
 [ApiController]
 [Route("[controller]")]
-//[Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.Assistants)]
+[Microsoft.AspNetCore.Authorization.Authorize(Roles = Ruoyu.App.Service.Roles.RuoyuRoles.Assistants)]
 public class VocabularyBookController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
-    internal const string GrpcServiceName = "vocabulary";
-
     private readonly VocabularyBookGrpcService.VocabularyBookGrpcServiceClient _client
-        = grpcFactory.Get<VocabularyBookGrpcService.VocabularyBookGrpcServiceClient>(GrpcServiceName);
+        = grpcFactory.Get<VocabularyBookGrpcService.VocabularyBookGrpcServiceClient>(VocabularyController.GrpcServiceName);
 
     #region 基础增改查
 

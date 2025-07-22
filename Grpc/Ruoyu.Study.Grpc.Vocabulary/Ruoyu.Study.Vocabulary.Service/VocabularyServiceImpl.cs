@@ -16,35 +16,16 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
 
         try
         {
-            return await Task.Run(() =>
+            var result = await Task.Run(() =>
             {
-                var success = Domain.VocabularyService.Add(request.ToEntity(), out var isDuplicate);
-                return new BoolResponse
-                {
-                    Success = !isDuplicate && success,
-                    ErrorMessage = isDuplicate ? "Vocabulary already exists" : success ? "" : "Failed to add vocabulary"
-                };
+                var entity = request.ToEntity();
+                return Domain.VocabularyService.Add(entity);
             });
-        }
-        catch (Exception ex)
-        {
-            throw new RpcException(new Status(StatusCode.Internal, ex.Message));
-        }
-    }
 
-    // 删除词汇
-    public override async Task<BoolResponse> Delete(IdRequest request, ServerCallContext context)
-    {
-        if (string.IsNullOrWhiteSpace(request.Id))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "ID is required"));
-
-        try
-        {
-            var success = await Task.Run(() => Domain.VocabularyService.Delete(request.Id));
             return new BoolResponse
             {
-                Success = success,
-                ErrorMessage = success ? "" : "Vocabulary is referenced and cannot be deleted"
+                Success = result.Success,
+                ErrorMessage = result.Success ? "" : result.Error ?? "Add failed"
             };
         }
         catch (Exception ex)
@@ -64,11 +45,13 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
 
         try
         {
-            var success = await Task.Run(() => Domain.VocabularyService.Update(request.ToEntity()));
+            var result = await Task.Run(() =>
+                Domain.VocabularyService.Update(request.ToEntity()));
+
             return new BoolResponse
             {
-                Success = success,
-                ErrorMessage = success ? "" : "Update failed (duplicate word or no changes)"
+                Success = result.Success,
+                ErrorMessage = result.Success ? "" : result.Error ?? "Update failed"
             };
         }
         catch (Exception ex)

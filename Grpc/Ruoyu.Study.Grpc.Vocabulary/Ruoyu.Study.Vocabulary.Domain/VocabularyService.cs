@@ -11,65 +11,72 @@ namespace Ruoyu.Study.Vocabulary.Domain;
 
 public static class VocabularyService
 {
-    public static bool Add(Infra.Database.Entity.Vocabulary entity, out bool isDuplicate)
+    public static Result<Infra.Database.Entity.Vocabulary> Add(Infra.Database.Entity.Vocabulary entity)
     {
-        var dbEngine = DbContainer.Get();
-        using var con = dbEngine.Executor.GetConnection();
+        var db = DbContainer.Get();
+        using var con = db.Executor.GetConnection();
         try
         {
             con.Open();
-            isDuplicate = Exists(entity.Word, con);
-            if (isDuplicate) return false;
+            if (Exists(entity.Word, con))
+                return Result<Infra.Database.Entity.Vocabulary>.Fail("Word already exists");
 
             entity.Id = Guid.NewGuid().ToString();
             entity.CreatedAt = DateTime.UtcNow;
-            return dbEngine.Insert(entity, con) == 1;
+            entity.UpdatedAt = entity.CreatedAt;
+
+            return db.Insert(entity, con) == 1
+                ? Result<Infra.Database.Entity.Vocabulary>.Ok(entity)
+                : Result<Infra.Database.Entity.Vocabulary>.Fail("Insert failed");
+        }
+        catch (Exception ex)
+        {
+            return Result<Infra.Database.Entity.Vocabulary>.Fail(ex.Message);
         }
         finally
         {
             con.Close();
         }
     }
-
-    public static bool Delete(string id)
-    {
-        return DbContainer.Get().Executor.Execute(con =>
-        {
-            if (VocabularyBookEntryService.ExistsInAnyBook(id, con))
-                return false;
-
-            return DbContainer.Get().Delete<Infra.Database.Entity.Vocabulary>(id, con) == 1;
-        });
-    }
-
-    public static bool Update(Infra.Database.Entity.Vocabulary entity)
+    public static Result<Infra.Database.Entity.Vocabulary> Update(Infra.Database.Entity.Vocabulary entity)
     {
         var dbEngine = DbContainer.Get();
         return dbEngine.Executor.Execute(con =>
         {
             var existing = Get(entity.Id, con);
-            if (existing == null) return false;
+            if (existing == null)
+                return Result<Infra.Database.Entity.Vocabulary>.Fail("Word not found");
 
             var input = new InputValues();
+
             if (!string.IsNullOrWhiteSpace(entity.Word) && entity.Word != existing.Word)
             {
-                if (Exists(entity.Word, con)) return false;
+                if (Exists(entity.Word, con))
+                    return Result<Infra.Database.Entity.Vocabulary>.Fail("Word already exists");
                 input.Add(VocabularyTable.Word, entity.Word);
             }
-            if (entity.Phonetic != existing.Phonetic && !string.IsNullOrWhiteSpace(entity.Phonetic))
+
+            if (!string.IsNullOrWhiteSpace(entity.Phonetic) && entity.Phonetic != existing.Phonetic)
                 input.Add(VocabularyTable.Phonetic, entity.Phonetic);
-            if (entity.PartOfSpeech != existing.PartOfSpeech && !string.IsNullOrWhiteSpace(entity.PartOfSpeech))
+
+            if (!string.IsNullOrWhiteSpace(entity.PartOfSpeech) && entity.PartOfSpeech != existing.PartOfSpeech)
                 input.Add(VocabularyTable.PartOfSpeech, entity.PartOfSpeech);
-            if(entity.Meaning != existing.Meaning && !string.IsNullOrWhiteSpace(entity.Meaning))
+
+            if (!string.IsNullOrWhiteSpace(entity.Meaning) && entity.Meaning != existing.Meaning)
                 input.Add(VocabularyTable.Meaning, entity.Meaning);
-            if (entity.Example != existing.Example && !string.IsNullOrWhiteSpace(entity.Example))
+
+            if (!string.IsNullOrWhiteSpace(entity.Example) && entity.Example != existing.Example)
                 input.Add(VocabularyTable.Example, entity.Example);
 
-            if (input.Items.Count < 1) return false;
+            if (input.Items.Count == 0)
+                return Result<Infra.Database.Entity.Vocabulary>.Fail("No changes detected");
 
             input.Add(VocabularyTable.UpdatedAt, DateTime.UtcNow);
             var where = new WhereConditions().Add(VocabularyTable.Id, entity.Id);
-            return dbEngine.Update(VocabularyTable.TableName, input, where, con) == 1;
+
+            return dbEngine.Update(VocabularyTable.TableName, input, where, con) == 1
+                ? Result<Infra.Database.Entity.Vocabulary>.Ok(entity)
+                : Result<Infra.Database.Entity.Vocabulary>.Fail("Update failed");
         });
     }
 
