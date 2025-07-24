@@ -40,6 +40,30 @@ namespace Ruoyu.App.Study.Service.Controller.Vocabulary
             }
         }
 
+        /// <summary>添加词汇多释义</summary>
+        [HttpPost("AddMeaning")]
+        [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> AddMeaning([FromBody] VocabularyMeaningDto request)
+        {
+            if (string.IsNullOrWhiteSpace(request.VocabularyId)
+                || string.IsNullOrWhiteSpace(request.PartOfSpeech)
+                || string.IsNullOrWhiteSpace(request.Meaning))
+                return BadRequest("Invalid request");
+
+            try
+            {
+                var response = await _client.AddMeaningAsync(request);
+                return response.Success
+                    ? Ok(true)
+                    : Conflict(response.ErrorMessage);
+            }
+            catch (RpcException ex)
+            {
+                return Conflict(ex.Status.Detail);
+            }
+        }
+
         /// <summary>更新词汇</summary>
         [HttpPost("Update")]
         [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
@@ -55,6 +79,28 @@ namespace Ruoyu.App.Study.Service.Controller.Vocabulary
             try
             {
                 var response = await _client.UpdateAsync(request);
+                return response.Success
+                    ? Ok(true)
+                    : Conflict(response.ErrorMessage);
+            }
+            catch (RpcException ex)
+            {
+                return Conflict(ex.Status.Detail);
+            }
+        }
+
+        /// <summary>更新词汇</summary>
+        [HttpPost("UpdateMeaning")]
+        [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> UpdateMeaning([FromBody] VocabularyMeaningDto request)
+        {
+            if (string.IsNullOrWhiteSpace(request.Id))
+                return BadRequest("ID is required");
+
+            try
+            {
+                var response = await _client.UpdateMeaningAsync(request);
                 return response.Success
                     ? Ok(true)
                     : Conflict(response.ErrorMessage);

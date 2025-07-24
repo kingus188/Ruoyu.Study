@@ -117,7 +117,9 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
 
     public override async Task<BoolResponse> AddMeaning(VocabularyMeaningDto request, ServerCallContext context)
     {
-        if (string.IsNullOrWhiteSpace(request.VocabularyId) || request.Meaning == null)
+        if (string.IsNullOrWhiteSpace(request.VocabularyId)
+            || string.IsNullOrWhiteSpace(request.PartOfSpeech) 
+            || string.IsNullOrWhiteSpace(request.Meaning))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid request"));
 
         try
