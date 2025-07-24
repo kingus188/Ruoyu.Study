@@ -123,7 +123,7 @@ public static class VocabularyService
         var db = DbContainer.Get();
         return db.Executor.Execute(con =>
         {
-            var existing = Get(meaning.Id, con);
+            var existing = db.SelectById<VocabularyMeaning>(meaning.Id, con);
             if (existing == null)
                 return Result<VocabularyMeaning>.Fail("Meaning not found");
 
