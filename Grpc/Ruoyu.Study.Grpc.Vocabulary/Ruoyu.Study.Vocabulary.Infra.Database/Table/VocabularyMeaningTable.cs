@@ -22,7 +22,7 @@ public class VocabularyMeaningTable
     [DbColumnString(Length = 500, AllowUnicode = true)]
     public const string Meaning = "meaning";
 
-    [DbColumnString(Length = 1000, AllowEmpty = true)]
+    [DbColumnString(Length = 1000, AllowUnicode = true, AllowEmpty = true)]
     public const string Example = "example";
 
     [DbColumn(Type = DbType.DateTime)]

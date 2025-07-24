@@ -24,6 +24,14 @@ message StringList {
   repeated string items = 1;
 }
 
+message VocabularyMeaningDto {
+  string id        = 1; // 为空表示新增
+  string vocabulary_id = 2;
+  string part_of_speech = 3;
+  string meaning   = 4;
+  string example   = 5;
+}
+
 // 词汇数据模型
 message VocabularyDto {
   string id = 1;
@@ -33,6 +41,7 @@ message VocabularyDto {
   string meaning = 5;
   string example = 6;
   bool multi_meaning = 7;
+  repeated VocabularyMeaningDto meanings = 8;
 }
 
 // 书籍DTO

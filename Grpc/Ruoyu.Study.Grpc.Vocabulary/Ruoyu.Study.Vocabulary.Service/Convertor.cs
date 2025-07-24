@@ -32,4 +32,25 @@ internal static class Convertor
             MultiMeaning = entity.MultiMeaning
         };
     }
+
+    public static VocabularyMeaning ToEntity(this VocabularyMeaningDto dto)
+    {
+        return new VocabularyMeaning
+        {
+            Id = dto.Id,
+            VocabularyId = dto.VocabularyId,
+            PartOfSpeech = dto.PartOfSpeech,
+            Meaning = dto.Meaning,
+            Example = dto.Example
+        };
+    }
+
+    public static VocabularyMeaningDto ToDto(this VocabularyMeaning entity) => new()
+    {
+        Id = entity.Id,
+        VocabularyId = entity.VocabularyId,
+        PartOfSpeech = entity.PartOfSpeech,
+        Meaning = entity.Meaning,
+        Example = entity.Example
+    };
 }

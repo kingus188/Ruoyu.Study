@@ -2,6 +2,7 @@
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Input;
 using Qz.Infra.Database.Params;
+using Ruoyu.Study.Vocabulary.Infra.Database.Entity;
 using Ruoyu.Study.Vocabulary.Infra.Database.Table;
 using System;
 using System.Collections.Generic;
@@ -38,6 +39,7 @@ public static class VocabularyService
             con.Close();
         }
     }
+
     public static Result<Infra.Database.Entity.Vocabulary> Update(Infra.Database.Entity.Vocabulary entity)
     {
         var dbEngine = DbContainer.Get();
@@ -80,9 +82,81 @@ public static class VocabularyService
         });
     }
 
-    public static Infra.Database.Entity.Vocabulary Get(string id)
+    public static Result<VocabularyMeaning> AddMeaning(string vocabularyId, VocabularyMeaning meaning)
     {
-        return Get(id, null);
+        var db = DbContainer.Get();
+        return db.Executor.Execute(con =>
+        {
+            var voc = Get(vocabularyId, con);
+            if (voc == null)
+                return Result<VocabularyMeaning>.Fail("Word not found");
+
+            // 1. 与主表同词性/释义冲突
+            if (voc.PartOfSpeech == meaning.PartOfSpeech)
+                return Result<VocabularyMeaning>.Fail("Duplicate meaning exists in main table");
+
+            // 2. 副表同词性冲突
+            if (db.Exist(VocabularyMeaningTable.TableName,
+                    new WhereConditions()
+                        .Add(VocabularyMeaningTable.VocabularyId, vocabularyId)
+                        .Add(VocabularyMeaningTable.PartOfSpeech, meaning.PartOfSpeech),
+                    con))
+                return Result<VocabularyMeaning>.Fail("Part of speech already exists");
+
+            meaning.Id = Guid.NewGuid().ToString();
+            meaning.VocabularyId = vocabularyId;
+            meaning.CreatedAt = meaning.UpdatedAt = DateTime.UtcNow;
+
+            if (db.Insert(meaning, con) != 1)
+                return Result<VocabularyMeaning>.Fail("Insert meaning failed");
+
+            db.Update(VocabularyTable.TableName,
+                new InputValues().Add(VocabularyTable.MultiMeaning, true),
+                new WhereConditions().Add(VocabularyTable.Id, vocabularyId), con);
+
+            return Result<VocabularyMeaning>.Ok(meaning);
+        });
+    }
+
+    public static Result<VocabularyMeaning> UpdateMeaning(VocabularyMeaning meaning)
+    {
+        var db = DbContainer.Get();
+        return db.Executor.Execute(con =>
+        {
+            var existing = Get(meaning.Id, con);
+            if (existing == null)
+                return Result<VocabularyMeaning>.Fail("Meaning not found");
+
+            var input = new InputValues();
+            if (!string.IsNullOrWhiteSpace(meaning.PartOfSpeech) && meaning.PartOfSpeech != existing.PartOfSpeech)
+                input.Add(VocabularyMeaningTable.PartOfSpeech, meaning.PartOfSpeech);
+            if (!string.IsNullOrWhiteSpace(meaning.Meaning) && meaning.Meaning != existing.Meaning)
+                input.Add(VocabularyMeaningTable.Meaning, meaning.Meaning);
+            if (!string.IsNullOrWhiteSpace(meaning.Example) && meaning.Example != existing.Example)
+                input.Add(VocabularyMeaningTable.Example, meaning.Example);
+
+            if (input.Items.Count == 0)
+                return Result<VocabularyMeaning>.Fail("No changes detected");
+
+            input.Add(VocabularyMeaningTable.UpdatedAt, DateTime.UtcNow);
+            var where = new WhereConditions().Add(VocabularyMeaningTable.Id, meaning.Id);
+
+            return db.Update(VocabularyMeaningTable.TableName, input, where, con) == 1
+                ? Result<VocabularyMeaning>.Ok(meaning)
+                : Result<VocabularyMeaning>.Fail("Update failed");
+        });
+    }
+
+    public static (Infra.Database.Entity.Vocabulary word, List<VocabularyMeaning> meanings) GetDetail(string id)
+    {
+        return DbContainer.Get().Executor.Execute(con =>
+        {
+            var word = Get(id, con) ?? throw new KeyNotFoundException("Word not found");
+            var meanings = DbContainer.Get().Select<VocabularyMeaning>(
+                new WhereConditions().Add(VocabularyMeaningTable.VocabularyId, id),
+                new OrderByCondition(VocabularyMeaningTable.PartOfSpeech), con);
+            return (word, meanings);
+        });
     }
 
     public static List<Infra.Database.Entity.Vocabulary> Search(string keyword, out int totalPages, out int totalCount, int page = 1, int size = 20)

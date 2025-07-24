@@ -23,7 +23,7 @@ public class Vocabulary
     public string Meaning { get; set; }
 
     [MapColumn(Name = VocabularyTable.Example)]
-    public string Example { get; set; }  // 可空
+    public string Example { get; set; }
 
     [MapColumn(Name = VocabularyTable.MultiMeaning)]
     public bool MultiMeaning { get; set; }
@@ -32,5 +32,5 @@ public class Vocabulary
     public DateTime CreatedAt { get; set; }
 
     [MapColumn(Name = VocabularyTable.UpdatedAt)]
-    public DateTime? UpdatedAt { get; set; }  // 可空
+    public DateTime UpdatedAt { get; set; }
 }

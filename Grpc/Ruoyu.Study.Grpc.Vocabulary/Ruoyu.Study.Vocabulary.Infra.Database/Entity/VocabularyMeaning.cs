@@ -14,7 +14,7 @@ public class VocabularyMeaning
     public string VocabularyId { get; set; }
 
     [MapColumn(Name = VocabularyMeaningTable.PartOfSpeech)]
-    public int PartOfSpeech { get; set; }
+    public string PartOfSpeech { get; set; }
 
     [MapColumn(Name = VocabularyMeaningTable.Meaning)]
     public string Meaning { get; set; }

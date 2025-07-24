@@ -68,10 +68,10 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
 
         try
         {
-            var entity = await Task.Run(() => Domain.VocabularyService.Get(request.Id));
-            if (entity == null)
-                throw new RpcException(new Status(StatusCode.NotFound, $"Vocabulary ID {request.Id} not found"));
-            return entity.ToDto();
+            var (word, meanings) = await Task.Run(() => Domain.VocabularyService.GetDetail(request.Id));
+            var dto = word.ToDto();
+            dto.Meanings.AddRange(meanings.Select(m => m.ToDto()));
+            return dto;
         }
         catch (Exception ex)
         {
@@ -108,6 +108,50 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
                     TotalCount = totalCount
                 };
             });
+        }
+        catch (Exception ex)
+        {
+            throw new RpcException(new Status(StatusCode.Internal, ex.Message));
+        }
+    }
+
+    public override async Task<BoolResponse> AddMeaning(VocabularyMeaningDto request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.VocabularyId) || request.Meaning == null)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid request"));
+
+        try
+        {
+            var result = await Task.Run(() =>
+                Domain.VocabularyService.AddMeaning(request.VocabularyId, request.ToEntity()));
+
+            return new BoolResponse
+            {
+                Success = result.Success,
+                ErrorMessage = result.Success ? "" : result.Error ?? "AddMeaning failed"
+            };
+        }
+        catch (Exception ex)
+        {
+            throw new RpcException(new Status(StatusCode.Internal, ex.Message));
+        }
+    }
+
+    public override async Task<BoolResponse> UpdateMeaning(VocabularyMeaningDto request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.Id))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "ID is required"));
+
+        try
+        {
+            var result = await Task.Run(() =>
+                Domain.VocabularyService.UpdateMeaning(request.ToEntity()));
+
+            return new BoolResponse
+            {
+                Success = result.Success,
+                ErrorMessage = result.Success ? "" : result.Error ?? "UpdateMeaning failed"
+            };
         }
         catch (Exception ex)
         {

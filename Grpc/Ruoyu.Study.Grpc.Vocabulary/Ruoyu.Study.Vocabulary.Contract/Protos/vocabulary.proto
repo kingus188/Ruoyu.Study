@@ -18,16 +18,17 @@ service VocabularyGrpcService {
   
   // 搜索词汇
   rpc Search(SearchRequest) returns (VocabularyPageResult);
+
+  rpc AddMeaning(VocabularyMeaningDto) returns (BoolResponse);
+  rpc UpdateMeaning(VocabularyMeaningDto) returns (BoolResponse);
 }
 
-// === 请求消息 ===
 message SearchRequest {
   string keyword = 1;   // 搜索关键词 (必需)
   int32 page = 2;       // 页码 (默认1)
   int32 size = 3;       // 每页数量 (默认20)
 }
 
-// === 响应消息 ===
 // 分页响应结构
 message VocabularyPageResult {
   repeated VocabularyDto items = 1;  // 当前页的词汇列表
