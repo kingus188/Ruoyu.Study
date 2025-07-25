@@ -114,12 +114,9 @@ public static class VocabularyBookService
     /// <summary>
     /// 关键字分页搜索
     /// </summary>
-    public static List<VocabularyBook> Search(
-        string keyword,
-        out int totalPages,
-        out int totalCount,
-        int page = 1,
-        int size = 20)
+    public static List<VocabularyBook> Search(string keyword,
+        out int totalPages, out int totalCount,
+        int page = 1, int size = 20)
     {
         var where = new WhereConditions()
             .Add(VocabularyBookTable.BookName, keyword, WhereOperator.Like);
@@ -136,8 +133,7 @@ public static class VocabularyBookService
     /// <summary>
     /// 按分类及年级（可选）查询
     /// </summary>
-    public static List<VocabularyBook> GetByCategory(
-        string category,
+    public static List<VocabularyBook> GetByCategory(string category,
         string grade = null)
     {
         var where = new WhereConditions()

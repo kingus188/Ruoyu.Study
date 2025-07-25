@@ -125,7 +125,7 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
         try
         {
             var result = await Task.Run(() =>
-                Domain.VocabularyService.AddMeaning(request.VocabularyId, request.ToEntity()));
+                Domain.VocabularyMeaningService.AddMeaning(request.VocabularyId, request.ToEntity()));
 
             return new BoolResponse
             {
@@ -147,7 +147,7 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
         try
         {
             var result = await Task.Run(() =>
-                Domain.VocabularyService.UpdateMeaning(request.ToEntity()));
+                Domain.VocabularyMeaningService.UpdateMeaning(request.ToEntity()));
 
             return new BoolResponse
             {
