@@ -12,11 +12,7 @@ public class StudyDbEngine(DbExecutor executor) : RuoyuDbEngine(executor, GetTab
     {
         return new List<TableDefine>
         {
-            new (typeof(KnowledgeTable)),
-            new (typeof(VocabularyBookEntryTable)),
-            new (typeof(VocabularyBookTable)),
-            new (typeof(VocabularyMeaningTable)),
-            new (typeof(VocabularyTable))
+            new (typeof(KnowledgeTable))
         };
     }
 }

@@ -20,7 +20,7 @@ public static class VocabularyBookEntryService
         {
             con.Open();
 
-            if (Exists(bookId, wordId, con)) return false;
+            if (Exists(bookId, wordId, con)) return true;
 
             var entry = new VocabularyBookEntry
             {
