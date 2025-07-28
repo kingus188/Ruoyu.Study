@@ -18,19 +18,6 @@ public class VocabularyTable
     [DbColumnString(Length = 100, AllowUnicode = true)]
     public const string Phonetic = "phonetic";
 
-    [DbColumnString(Length = 50, AllowUnicode = true)]
-    public const string PartOfSpeech = "partOfSpeech";
-
-    [DbColumnString(Length = 500, AllowUnicode = true)]
-    public const string Meaning = "Meaning";
-
-    [DbColumnString(Length = 1000, AllowUnicode = true, AllowEmpty = true)]
-    public const string Example = "Example";
-
-    // 是否多词性多释义
-    [DbColumn(Type = DbType.Boolean)]
-    public const string MultiMeaning = "multiMeaning";
-
     [DbColumn(Type = DbType.DateTime)]
     public const string CreatedAt = "createdAt";
 

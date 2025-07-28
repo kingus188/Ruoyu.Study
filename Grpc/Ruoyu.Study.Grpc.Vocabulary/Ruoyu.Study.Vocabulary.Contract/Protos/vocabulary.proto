@@ -6,21 +6,24 @@ import "Protos/vocabulary.common.proto";
 
 option csharp_namespace = "Ruoyu.Study.Vocabulary.Contract.Protos";
 
-service VocabularyGrpcService {
-  // 添加词汇
-  rpc Add(VocabularyDto) returns (BoolResponse);
-    
-  // 更新词汇
-  rpc Update(VocabularyDto) returns (BoolResponse);
-  
+service VocabularyGrpcService {  
   // 获取单个词汇
-  rpc Get(IdRequest) returns (VocabularyDto);
+  rpc Get(GetDetailRequest) returns (VocabularyDto);
   
   // 搜索词汇
   rpc Search(SearchRequest) returns (VocabularyPageResult);
 
-  rpc AddMeaning(VocabularyMeaningDto) returns (BoolResponse);
-  rpc UpdateMeaning(VocabularyMeaningDto) returns (BoolResponse);
+  rpc AddOrUpdate(AddOrUpdateRequest) returns (BoolResponse);
+}
+
+message GetDetailRequest {
+  string word_id = 1;  // 单词主键
+  string book_id = 2;  // 单词书主键
+}
+
+message AddOrUpdateRequest {
+  VocabularyDto word     = 1;
+  VocabularyMeaningDto meaning = 2;
 }
 
 message SearchRequest {

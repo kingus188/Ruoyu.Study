@@ -19,8 +19,7 @@ builder.Services.AddGrpcServices(config, executor,
     grpcServices:
     [
         typeof(VocabularyServiceImpl),
-        typeof(VocabularyBookServiceImpl),
-        typeof(VocabularyBookEntryGrpcServiceImpl),
+        typeof(VocabularyBookServiceImpl)
     ],
     version: "1.0.0"
 );

@@ -11,11 +11,7 @@ internal static class Convertor
         {
             Id = dto.Id,
             Word = dto.Word,
-            Phonetic = dto.Phonetic,
-            PartOfSpeech = dto.PartOfSpeech,
-            Meaning = dto.Meaning,
-            Example = dto.Example,
-            MultiMeaning = dto.MultiMeaning
+            Phonetic = dto.Phonetic
         };
     }
 
@@ -25,11 +21,7 @@ internal static class Convertor
         {
             Id = entity.Id,
             Word = entity.Word,
-            Phonetic = entity.Phonetic,
-            PartOfSpeech = entity.PartOfSpeech,
-            Meaning = entity.Meaning,
-            Example = entity.Example,
-            MultiMeaning = entity.MultiMeaning
+            Phonetic = entity.Phonetic
         };
     }
 

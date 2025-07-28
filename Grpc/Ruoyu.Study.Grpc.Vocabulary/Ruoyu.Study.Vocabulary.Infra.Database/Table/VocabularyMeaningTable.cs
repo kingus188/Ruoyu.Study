@@ -12,9 +12,13 @@ public class VocabularyMeaningTable
     [DbPrimaryKeyString(Length = 36)]
     public const string Id = "id";
 
-    // ForeignKey (GUID)
+    // ForeignKey 单词ID (GUID)
     [DbColumnString(Length = 36)]
     public const string VocabularyId = "vocabularyId";
+
+    // ForeignKey 单词本ID (GUID)
+    [DbColumnString(Length = 36)]
+    public const string BookId = "bookId";
 
     [DbColumnString(Length = 50, AllowUnicode = true)]
     public const string PartOfSpeech = "partOfSpeech";

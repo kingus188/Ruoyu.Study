@@ -16,18 +16,6 @@ public class Vocabulary
     [MapColumn(Name = VocabularyTable.Phonetic)]
     public string Phonetic { get; set; }
 
-    [MapColumn(Name = VocabularyTable.PartOfSpeech)]
-    public string PartOfSpeech { get; set; }
-
-    [MapColumn(Name = VocabularyTable.Meaning)]
-    public string Meaning { get; set; }
-
-    [MapColumn(Name = VocabularyTable.Example)]
-    public string Example { get; set; }
-
-    [MapColumn(Name = VocabularyTable.MultiMeaning)]
-    public bool MultiMeaning { get; set; }
-
     [MapColumn(Name = VocabularyTable.CreatedAt)]
     public DateTime CreatedAt { get; set; }
 

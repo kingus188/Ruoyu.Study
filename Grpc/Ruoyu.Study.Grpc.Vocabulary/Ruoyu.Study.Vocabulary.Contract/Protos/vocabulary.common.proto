@@ -34,7 +34,7 @@ message VocabularyMeaningDto {
 
 // 词汇数据模型
 message VocabularyDto {
-  string id = 1;
+  string id = 1; // 为空表示新增
   string word = 2;
   string phonetic = 3;
   string part_of_speech = 4;

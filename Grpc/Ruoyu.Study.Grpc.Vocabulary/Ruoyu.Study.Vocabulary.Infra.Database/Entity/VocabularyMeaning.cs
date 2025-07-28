@@ -13,6 +13,9 @@ public class VocabularyMeaning
     [MapColumn(Name = VocabularyMeaningTable.VocabularyId)]
     public string VocabularyId { get; set; }
 
+    [MapColumn(Name = VocabularyMeaningTable.BookId)]
+    public string BookId { get; set; }
+
     [MapColumn(Name = VocabularyMeaningTable.PartOfSpeech)]
     public string PartOfSpeech { get; set; }
 

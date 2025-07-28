@@ -118,8 +118,12 @@ public static class VocabularyBookService
         out int totalPages, out int totalCount,
         int page = 1, int size = 20)
     {
-        var where = new WhereConditions()
+        WhereConditions where = null;
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            where = new WhereConditions()
             .Add(VocabularyBookTable.BookName, keyword, WhereOperator.Like);
+        }
 
         var orderBy = new OrderByCondition(VocabularyBookTable.DisplayOrder);
         orderBy.Add(VocabularyBookTable.BookName);

@@ -4,73 +4,73 @@ using Qz.Infra.Database.Input;
 using Ruoyu.Study.Vocabulary.Infra.Database.Entity;
 using Ruoyu.Study.Vocabulary.Infra.Database.Table;
 using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
 
 namespace Ruoyu.Study.Vocabulary.Domain;
 
-public static class VocabularyMeaningService
+internal static class VocabularyMeaningService
 {
-    public static Result<VocabularyMeaning> AddMeaning(string vocabularyId, VocabularyMeaning meaning)
+    internal static Result<VocabularyMeaning> AddOrUpdate(DbEngine db, IDbTransaction tran,
+        string vocabularyId, VocabularyMeaning entity)
     {
-        var db = DbContainer.Get();
-        return db.Executor.Execute(con =>
-        {
-            var voc = VocabularyService.Get(vocabularyId, con);
-            if (voc == null)
-                return Result<VocabularyMeaning>.Fail("Word not found");
+        if(string.IsNullOrWhiteSpace(vocabularyId))
+            throw new ArgumentNullException(nameof(vocabularyId)); 
+        if(entity == null)
+            throw new ArgumentNullException(nameof(entity));
+        if (string.IsNullOrWhiteSpace(entity.BookId))
+            throw new ArgumentNullException("Book Id can not be null");
+        if (string.IsNullOrWhiteSpace(entity.PartOfSpeech))
+            throw new ArgumentNullException("Part of speech can not be null");
 
-            // 1. 与主表同词性/释义冲突
-            if (voc.PartOfSpeech == meaning.PartOfSpeech)
-                return Result<VocabularyMeaning>.Fail("Duplicate meaning exists in main table");
-
-            // 2. 副表同词性冲突
-            if (db.Exist(VocabularyMeaningTable.TableName,
-                    new WhereConditions()
-                        .Add(VocabularyMeaningTable.VocabularyId, vocabularyId)
-                        .Add(VocabularyMeaningTable.PartOfSpeech, meaning.PartOfSpeech),
-                    con))
-                return Result<VocabularyMeaning>.Fail("Part of speech already exists");
-
-            meaning.Id = Guid.NewGuid().ToString();
-            meaning.VocabularyId = vocabularyId;
-            meaning.CreatedAt = meaning.UpdatedAt = DateTime.UtcNow;
-
-            if (db.Insert(meaning, con) != 1)
-                return Result<VocabularyMeaning>.Fail("Insert meaning failed");
-
-            db.Update(VocabularyTable.TableName,
-                new InputValues().Add(VocabularyTable.MultiMeaning, true),
-                new WhereConditions().Add(VocabularyTable.Id, vocabularyId), con);
-
-            return Result<VocabularyMeaning>.Ok(meaning);
-        });
+        var existing = FindExisting(db, tran, 
+            vocabularyId, entity.BookId, entity.PartOfSpeech);
+        return existing == null
+            ? Add(db, tran, vocabularyId, entity)
+            : Update(db, tran, existing, entity);
     }
 
-    public static Result<VocabularyMeaning> UpdateMeaning(VocabularyMeaning meaning)
+    private static VocabularyMeaning FindExisting(DbEngine db, IDbTransaction tran,
+        string vid, string bid, string pos) =>
+        db.Select<VocabularyMeaning>(
+            new WhereConditions()
+                .Add(VocabularyMeaningTable.VocabularyId, vid)
+                .Add(VocabularyMeaningTable.BookId, bid)
+                .Add(VocabularyMeaningTable.PartOfSpeech, pos),
+            null, null, tran).FirstOrDefault();
+
+    private static Result<VocabularyMeaning> Add(DbEngine db, IDbTransaction tran,
+        string vocabularyId, VocabularyMeaning meaning)
     {
-        var db = DbContainer.Get();
-        return db.Executor.Execute(con =>
-        {
-            var existing = db.SelectById<VocabularyMeaning>(meaning.Id, con);
-            if (existing == null)
-                return Result<VocabularyMeaning>.Fail("Meaning not found");
+        meaning.Id = Guid.NewGuid().ToString();
+        meaning.VocabularyId = vocabularyId;
+        meaning.CreatedAt = meaning.UpdatedAt = DateTime.UtcNow;
 
-            var input = new InputValues();
-            if (!string.IsNullOrWhiteSpace(meaning.PartOfSpeech) && meaning.PartOfSpeech != existing.PartOfSpeech)
-                input.Add(VocabularyMeaningTable.PartOfSpeech, meaning.PartOfSpeech);
-            if (!string.IsNullOrWhiteSpace(meaning.Meaning) && meaning.Meaning != existing.Meaning)
-                input.Add(VocabularyMeaningTable.Meaning, meaning.Meaning);
-            if (!string.IsNullOrWhiteSpace(meaning.Example) && meaning.Example != existing.Example)
-                input.Add(VocabularyMeaningTable.Example, meaning.Example);
+        return db.Insert(meaning, null, tran) != 1
+        ? Result<VocabularyMeaning>.Fail("Insert meaning failed")
+        : Result<VocabularyMeaning>.Ok(meaning);
+    }
 
-            if (input.Items.Count == 0)
-                return Result<VocabularyMeaning>.Fail("No changes detected");
+    private static Result<VocabularyMeaning> Update(DbEngine db, IDbTransaction tran, 
+        VocabularyMeaning existing, VocabularyMeaning meaning)
+    {
+        var input = new InputValues();
+        if (!string.IsNullOrWhiteSpace(meaning.PartOfSpeech) && meaning.PartOfSpeech != existing.PartOfSpeech)
+            input.Add(VocabularyMeaningTable.PartOfSpeech, meaning.PartOfSpeech);
+        if (!string.IsNullOrWhiteSpace(meaning.Meaning) && meaning.Meaning != existing.Meaning)
+            input.Add(VocabularyMeaningTable.Meaning, meaning.Meaning);
+        if (!string.IsNullOrWhiteSpace(meaning.Example) && meaning.Example != existing.Example)
+            input.Add(VocabularyMeaningTable.Example, meaning.Example);
 
-            input.Add(VocabularyMeaningTable.UpdatedAt, DateTime.UtcNow);
-            var where = new WhereConditions().Add(VocabularyMeaningTable.Id, meaning.Id);
+        if (input.Items.Count == 0)
+            return Result<VocabularyMeaning>.Ok(existing);
 
-            return db.Update(VocabularyMeaningTable.TableName, input, where, con) == 1
-                ? Result<VocabularyMeaning>.Ok(meaning)
-                : Result<VocabularyMeaning>.Fail("Update failed");
-        });
+        input.Add(VocabularyMeaningTable.UpdatedAt, DateTime.UtcNow);
+        var where = new WhereConditions().Add(VocabularyMeaningTable.Id, meaning.Id);
+
+        return db.Update(VocabularyMeaningTable.TableName, input, where, null, tran) == 1
+            ? Result<VocabularyMeaning>.Ok(meaning)
+            : Result<VocabularyMeaning>.Fail("Update meaning failed");
     }
 }
