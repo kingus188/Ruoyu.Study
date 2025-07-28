@@ -39,6 +39,8 @@ service VocabularyBookGrpcService {
 
   // 按教育阶段获取年级（去重）
   rpc GetGradesByEducationLevel(StringRequest) returns (StringList);
+
+  rpc GetBookWords(IdRequest) returns (VocabularyDtoList);
 }
 
 // ========== 请求消息 ==========

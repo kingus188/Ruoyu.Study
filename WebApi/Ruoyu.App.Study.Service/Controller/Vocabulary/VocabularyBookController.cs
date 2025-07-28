@@ -135,4 +135,8 @@ public class VocabularyBookController(IGrpcClientFactory grpcFactory) : Controll
         Ok((await _client.GetGradesByEducationLevelAsync(new StringRequest { Value = educationLevel })).Items.ToList());
 
     #endregion
+
+    [HttpGet("{bookId}/Words")]
+    public async Task<IActionResult> GetWords(string bookId)
+        => Ok(await _client.GetBookWordsAsync(new IdRequest { Id = bookId }));
 }

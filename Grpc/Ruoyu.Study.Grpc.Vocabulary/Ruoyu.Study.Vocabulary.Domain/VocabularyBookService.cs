@@ -1,5 +1,6 @@
 ﻿using Qz.Infra.Database;
 using Qz.Infra.Database.Condition;
+using Qz.Infra.Database.Convert;
 using Qz.Infra.Database.Input;
 using Qz.Infra.Database.Params;
 using Ruoyu.Study.Vocabulary.Infra.Database.Entity;
@@ -7,6 +8,7 @@ using Ruoyu.Study.Vocabulary.Infra.Database.Table;
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 
 namespace Ruoyu.Study.Vocabulary.Domain;
 
@@ -210,6 +212,22 @@ public static class VocabularyBookService
         columns.AddGroupBy(VocabularyBookTable.Grade);
         return db.Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
     }
+
+    public static List<Infra.Database.Entity.Vocabulary> GetWords(string id)
+    {
+        var join = new JoinConditions(VocabularyTable.TableName, VocabularyTable.Id,
+            VocabularyMeaningTable.TableName, VocabularyMeaningTable.VocabularyId);
+        var where = new WhereConditions().Add(VocabularyMeaningTable.BookId, id);
+        var orderBy = new OrderByCondition(VocabularyTable.Word);
+
+        var db = DbContainer.Get();
+        var words = db.Select(DbConverter.ToEntity<Infra.Database.Entity.Vocabulary>,
+            join.GetTableName(db.Executor.SqlBuilder), where, orderBy);
+
+        return words.GroupBy(v => v.Word).Select(g => g.First()).ToList();
+    }
+
+    /**********************************************************/
 
     private static VocabularyBook Get(string id, IDbConnection con)
         => DbContainer.Get().SelectById<VocabularyBook>(id, con);

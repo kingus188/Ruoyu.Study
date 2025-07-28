@@ -172,6 +172,27 @@ public class VocabularyBookServiceImpl : VocabularyBookGrpcService.VocabularyBoo
     }
 
     #endregion
+
+    public override async Task<VocabularyDtoList> GetBookWords(IdRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.Id))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "BookId is required"));
+
+        try
+        {
+            var words = await Task.Run(() =>
+                Domain.VocabularyBookService.GetWords(request.Id));
+
+            return new VocabularyDtoList
+            {
+                Words = { words.Select(e => e.ToDto()) }
+            };
+        }
+        catch (Exception ex)
+        {
+            throw new RpcException(new Status(StatusCode.Internal, ex.Message));
+        }
+    }
 }
 
 // ---------- 内部扩展方法 ----------

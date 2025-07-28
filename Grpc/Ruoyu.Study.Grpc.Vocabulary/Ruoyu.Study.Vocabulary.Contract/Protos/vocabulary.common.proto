@@ -58,6 +58,10 @@ message VocabularyBookDto {
   string icon_url         = 10; // 封面图URL
 }
 
+message VocabularyDtoList {
+	repeated VocabularyDto words = 1;
+}
+
 // 书籍列表响应
 message VocabularyBookDtoList {
   repeated VocabularyBookDto books = 1;  // 书籍列表
