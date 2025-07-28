@@ -27,9 +27,10 @@ message StringList {
 message VocabularyMeaningDto {
   string id        = 1; // 为空表示新增
   string vocabulary_id = 2;
-  string part_of_speech = 3;
-  string meaning   = 4;
-  string example   = 5;
+  string book_id = 3;
+  string part_of_speech = 4;
+  string meaning   = 5;
+  string example   = 6;
 }
 
 // 词汇数据模型
@@ -37,11 +38,7 @@ message VocabularyDto {
   string id = 1; // 为空表示新增
   string word = 2;
   string phonetic = 3;
-  string part_of_speech = 4;
-  string meaning = 5;
-  string example = 6;
-  bool multi_meaning = 7;
-  repeated VocabularyMeaningDto meanings = 8;
+  repeated VocabularyMeaningDto meanings = 4;
 }
 
 // 书籍DTO

@@ -31,6 +31,7 @@ internal static class Convertor
         {
             Id = dto.Id,
             VocabularyId = dto.VocabularyId,
+            BookId = dto.BookId,
             PartOfSpeech = dto.PartOfSpeech,
             Meaning = dto.Meaning,
             Example = dto.Example
