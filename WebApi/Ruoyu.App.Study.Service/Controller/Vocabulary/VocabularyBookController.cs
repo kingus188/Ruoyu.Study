@@ -12,10 +12,8 @@ namespace Ruoyu.App.Study.Service.Controller.Vocabulary;
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = Ruoyu.App.Service.Roles.RuoyuRoles.Assistants)]
 public class VocabularyBookController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
-    private readonly VocabularyBookGrpcService.VocabularyBookGrpcServiceClient _bookClient
+    private readonly VocabularyBookGrpcService.VocabularyBookGrpcServiceClient _client
         = grpcFactory.Get<VocabularyBookGrpcService.VocabularyBookGrpcServiceClient>(VocabularyController.GrpcServiceName);
-    private readonly VocabularyBookEntryGrpcService.VocabularyBookEntryGrpcServiceClient _entryClient
-        = grpcFactory.Get<VocabularyBookEntryGrpcService.VocabularyBookEntryGrpcServiceClient>(VocabularyController.GrpcServiceName);
 
     #region 基础增改查
 
@@ -27,7 +25,7 @@ public class VocabularyBookController(IGrpcClientFactory grpcFactory) : Controll
         if (request == null || string.IsNullOrWhiteSpace(request.BookName))
             return BadRequest("Invalid book data");
 
-        var response = await _bookClient.AddAsync(request);
+        var response = await _client.AddAsync(request);
         if (response == null)
             return StatusCode(StatusCodes.Status500InternalServerError);
 
@@ -43,7 +41,7 @@ public class VocabularyBookController(IGrpcClientFactory grpcFactory) : Controll
         if (request == null || string.IsNullOrWhiteSpace(request.Id))
             return BadRequest("Invalid book data");
 
-        var response = await _bookClient.UpdateAsync(request);
+        var response = await _client.UpdateAsync(request);
         return response.Success ? Ok(true) : BadRequest(response.ErrorMessage);
     }
 
@@ -54,7 +52,7 @@ public class VocabularyBookController(IGrpcClientFactory grpcFactory) : Controll
         if (string.IsNullOrWhiteSpace(id))
             return BadRequest("Invalid ID");
 
-        var response = await _bookClient.GetAsync(new IdRequest { Id = id });
+        var response = await _client.GetAsync(new IdRequest { Id = id });
         return response != null ? Ok(response) : NotFound();
     }
 
@@ -72,7 +70,7 @@ public class VocabularyBookController(IGrpcClientFactory grpcFactory) : Controll
         if (string.IsNullOrWhiteSpace(keyword))
             return BadRequest("Keyword required");
 
-        var response = await _bookClient.SearchAsync(new SearchBookRequest
+        var response = await _client.SearchAsync(new SearchBookRequest
         {
             Keyword = keyword,
             Page = page,
@@ -100,7 +98,7 @@ public class VocabularyBookController(IGrpcClientFactory grpcFactory) : Controll
         if (!string.IsNullOrWhiteSpace(grade))
             request.Grade = grade;
 
-        var response = await _bookClient.GetByCategoryAsync(request);
+        var response = await _client.GetByCategoryAsync(request);
         return Ok(response.Books.ToList());
     }
 
@@ -108,7 +106,7 @@ public class VocabularyBookController(IGrpcClientFactory grpcFactory) : Controll
     [ProducesResponseType(typeof(List<VocabularyBookDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> All()
     {
-        var response = await _bookClient.GetAllAsync(new Empty());
+        var response = await _client.GetAllAsync(new Empty());
         return Ok(response.Books.ToList());
     }
 
@@ -119,75 +117,22 @@ public class VocabularyBookController(IGrpcClientFactory grpcFactory) : Controll
     [HttpGet("AllCategories")]
     [ProducesResponseType(typeof(List<string>), StatusCodes.Status200OK)]
     public async Task<IActionResult> AllCategories() =>
-        Ok((await _bookClient.GetAllCategoriesAsync(new Empty())).Items.ToList());
+        Ok((await _client.GetAllCategoriesAsync(new Empty())).Items.ToList());
 
     [HttpGet("AllEducationLevels")]
     [ProducesResponseType(typeof(List<string>), StatusCodes.Status200OK)]
     public async Task<IActionResult> AllEducationLevels() =>
-        Ok((await _bookClient.GetAllEducationLevelsAsync(new Empty())).Items.ToList());
+        Ok((await _client.GetAllEducationLevelsAsync(new Empty())).Items.ToList());
 
     [HttpGet("AllGrades")]
     [ProducesResponseType(typeof(List<string>), StatusCodes.Status200OK)]
     public async Task<IActionResult> AllGrades() =>
-        Ok((await _bookClient.GetAllGradesAsync(new Empty())).Items.ToList());
+        Ok((await _client.GetAllGradesAsync(new Empty())).Items.ToList());
 
     [HttpGet("GradesByEducationLevel")]
     [ProducesResponseType(typeof(List<string>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GradesByEducationLevel([FromQuery] string educationLevel) =>
-        Ok((await _bookClient.GetGradesByEducationLevelAsync(new StringRequest { Value = educationLevel })).Items.ToList());
-
-    #endregion
-
-    #region 单词条目管理
-
-    [HttpPost("AddWord")]
-    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
-    public async Task<IActionResult> AddWord([FromBody] BookEntryDto request)
-    {
-        if (string.IsNullOrWhiteSpace(request.BookId) || string.IsNullOrWhiteSpace(request.WordId))
-            return BadRequest("Invalid entry data");
-
-        var response = await _entryClient.AddWordAsync(request);
-        return response.Success ? Ok(true) : Conflict(response.ErrorMessage);
-    }
-
-    [HttpPost("RemoveWord")]
-    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
-    public async Task<IActionResult> RemoveWord([FromBody] BookEntryDto request)
-    {
-        if (string.IsNullOrWhiteSpace(request.BookId) || string.IsNullOrWhiteSpace(request.WordId))
-            return BadRequest("Invalid entry data");
-
-        var response = await _entryClient.RemoveWordAsync(request);
-        return response.Success ? Ok(true) : Conflict(response.ErrorMessage);
-    }
-
-    [HttpPost("UpdateWordSort")]
-    [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
-    public async Task<IActionResult> UpdateWordSort([FromBody] BookEntryDto request)
-    {
-        if (string.IsNullOrWhiteSpace(request.BookId) || string.IsNullOrWhiteSpace(request.WordId))
-            return BadRequest("Invalid entry data");
-
-        var response = await _entryClient.UpdateWordSortAsync(request);
-        return response.Success ? Ok(true) : Conflict(response.ErrorMessage);
-    }
-
-    [HttpGet("{bookId}/Words")]
-    [ProducesResponseType(typeof(List<VocabularyDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetWords(string bookId)
-    {
-        var response = await _entryClient.GetWordsAsync(new IdRequest { Id = bookId });
-        return Ok(response.Words.ToList());
-    }
-
-    [HttpGet("{wordId}/Books")]
-    [ProducesResponseType(typeof(List<VocabularyBookDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetBooks(string wordId)
-    {
-        var response = await _entryClient.GetBooksAsync(new IdRequest { Id = wordId });
-        return Ok(response.Books.ToList());
-    }
+        Ok((await _client.GetGradesByEducationLevelAsync(new StringRequest { Value = educationLevel })).Items.ToList());
 
     #endregion
 }
