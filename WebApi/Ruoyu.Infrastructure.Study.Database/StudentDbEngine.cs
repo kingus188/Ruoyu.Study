@@ -16,7 +16,8 @@ public class StudentDbEngine : DbEngine
             new(typeof(TaskInfoTable)),
             new(typeof(TaskPrintCacheTable)),
             new(typeof(TaskTable)),
-            new(typeof(TaskUploadCacheTable))
+            new(typeof(TaskUploadCacheTable)),
+            new(typeof(VocabularyTable))
         })
     {
     }
