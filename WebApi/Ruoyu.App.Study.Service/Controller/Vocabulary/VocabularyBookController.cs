@@ -9,7 +9,7 @@ namespace Ruoyu.App.Study.Service.Controller.Vocabulary;
 
 [ApiController]
 [Route("[controller]")]
-[Microsoft.AspNetCore.Authorization.Authorize(Roles = Ruoyu.App.Service.Roles.RuoyuRoles.Assistants)]
+[Microsoft.AspNetCore.Authorization.Authorize(Roles = App.Service.Roles.RuoyuRoles.AllUser)]
 public class VocabularyBookController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
     private readonly VocabularyBookGrpcService.VocabularyBookGrpcServiceClient _client
@@ -18,6 +18,7 @@ public class VocabularyBookController(IGrpcClientFactory grpcFactory) : Controll
     #region 基础增改查
 
     [HttpPost("Add")]
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles = App.Service.Roles.RuoyuRoles.Assistants)]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Add([FromBody] VocabularyBookDto request)
@@ -35,6 +36,7 @@ public class VocabularyBookController(IGrpcClientFactory grpcFactory) : Controll
     }
 
     [HttpPost("Update")]
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles = App.Service.Roles.RuoyuRoles.Assistants)]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     public async Task<IActionResult> Update([FromBody] VocabularyBookDto request)
     {

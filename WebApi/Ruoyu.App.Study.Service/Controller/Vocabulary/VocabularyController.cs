@@ -9,7 +9,7 @@ namespace Ruoyu.App.Study.Service.Controller.Vocabulary;
 
 [ApiController]
 [Route("[controller]")]
-[Microsoft.AspNetCore.Authorization.Authorize(Roles = Ruoyu.App.Service.Roles.RuoyuRoles.Assistants)]
+[Microsoft.AspNetCore.Authorization.Authorize(Roles = App.Service.Roles.RuoyuRoles.AllUser)]
 public class VocabularyController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
     internal const string GrpcServiceName = "vocabulary";
@@ -71,6 +71,7 @@ public class VocabularyController(IGrpcClientFactory grpcFactory) : ControllerBa
     }
 
     [HttpPost("AddOrUpdate")]
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles = App.Service.Roles.RuoyuRoles.Assistants)]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     public async Task<IActionResult> AddOrUpdate([FromBody] AddOrUpdateRequest request)
     {
