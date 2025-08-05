@@ -165,8 +165,7 @@ public static class VocabularyBookService
         var where = new WhereConditions().IsNotNull(VocabularyBookTable.Category);
         var orderBy = new OrderByCondition(VocabularyBookTable.Category);
         var columns = new ColumnParam();
-        columns.AddSelect(VocabularyBookTable.Category);
-        columns.AddGroupBy(VocabularyBookTable.Category);
+        columns.AddSelect(VocabularyBookTable.Category, null, null, null, true);
         return db.Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
     }
 
@@ -179,8 +178,7 @@ public static class VocabularyBookService
         var where = new WhereConditions().IsNotNull(VocabularyBookTable.EducationLevel);
         var orderBy = new OrderByCondition(VocabularyBookTable.EducationLevel);
         var columns = new ColumnParam();
-        columns.AddSelect(VocabularyBookTable.EducationLevel);
-        columns.AddGroupBy(VocabularyBookTable.EducationLevel);
+        columns.AddSelect(VocabularyBookTable.EducationLevel, null, null, null, true);
         return db.Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
     }
 
@@ -193,8 +191,7 @@ public static class VocabularyBookService
         var where = new WhereConditions().IsNotNull(VocabularyBookTable.Grade);
         var orderBy = new OrderByCondition(VocabularyBookTable.Grade);
         var columns = new ColumnParam();
-        columns.AddSelect(VocabularyBookTable.Grade);
-        columns.AddGroupBy(VocabularyBookTable.Grade);
+        columns.AddSelect(VocabularyBookTable.Grade, null, null, null, true);
         return db.Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
     }
 
@@ -208,8 +205,7 @@ public static class VocabularyBookService
         where.Add(VocabularyBookTable.EducationLevel, educationLevel);
         var orderBy = new OrderByCondition(VocabularyBookTable.Grade);
         var columns = new ColumnParam();
-        columns.AddSelect(VocabularyBookTable.Grade);
-        columns.AddGroupBy(VocabularyBookTable.Grade);
+        columns.AddSelect(VocabularyBookTable.Grade, null, null, null, true);
         return db.Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
     }
 
