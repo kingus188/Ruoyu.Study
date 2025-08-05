@@ -7,7 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Ruoyu.Domain.Study;
+namespace Ruoyu.Domain.Study.Student;
 
 /// <summary>
 /// 词汇领域服务，提供学生词汇学习的核心业务逻辑
@@ -163,7 +163,7 @@ public static class VocabularyService
         var where = new WhereConditions().Add(VocabularyTable.BookId, bookId);
 
         // 1. 查询该书下所有已导入的词汇
-        var allRecords = dbEngine.Select<VocabularyEntity>(where, null, null, null);
+        var allRecords = dbEngine.Select<VocabularyEntity>(where, null);
 
         // 2. 统计指标
         var imported = allRecords.Count;
@@ -173,7 +173,6 @@ public static class VocabularyService
         return new VocabularyProgress
         {
             BookId = bookId,
-            TotalInBook = 0, // 由调用方决定（如从外部服务获取）
             Imported = imported,
             Due = due,
             Mastered = mastered
@@ -258,20 +257,14 @@ public static class VocabularyService
 }
 
 /// <summary>
-/// 词汇学习进度统计（领域模型，非 DTO）
+/// 词汇学习进度统计
 /// </summary>
 public class VocabularyProgress
 {
     public string BookId { get; set; }
-    public int TotalInBook { get; set; }  // 书中总词数（由调用方填充）
     public int Imported { get; set; }     // 已导入数量
     public int Due { get; set; }          // 待复习数量
     public int Mastered { get; set; }     // 掌握数量
-
-    /// <summary>
-    /// 导入进度（0.0 ~ 1.0）
-    /// </summary>
-    public double ImportRate => TotalInBook > 0 ? (double)Imported / TotalInBook : 0;
 
     /// <summary>
     /// 复习完成率（基于待复习）
