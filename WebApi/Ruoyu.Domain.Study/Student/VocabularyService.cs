@@ -59,7 +59,7 @@ public static class VocabularyService
                     BookId = bookId,
                     WordId = wordId,
                     AddedAt = now,
-                    NextReview = now.AddDays(1),// 首次复习：1天后
+                    NextReview = now.AddDays(-1),// 加入后就可马上复习
                     ReviewCount = 0,
                     CorrectCount = 0,
                     LastReview = null
