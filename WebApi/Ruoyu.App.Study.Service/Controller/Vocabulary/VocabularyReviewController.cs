@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using Grpc.Core;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.GrpcBase.Client;
 using Qz.Infra.WebApi.Controller.Base;
@@ -20,8 +21,11 @@ namespace Ruoyu.App.Study.Service.Controller.Vocabulary;
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
 public class VocabularyReviewController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
-    private readonly VocabularyBookGrpcService.VocabularyBookGrpcServiceClient _client
+    private readonly VocabularyBookGrpcService.VocabularyBookGrpcServiceClient _bookClient
         = grpcFactory.Get<VocabularyBookGrpcService.VocabularyBookGrpcServiceClient>(VocabularyController.GrpcServiceName);
+
+    private readonly VocabularyGrpcService.VocabularyGrpcServiceClient _client
+        = grpcFactory.Get<VocabularyGrpcService.VocabularyGrpcServiceClient>(VocabularyController.GrpcServiceName);
 
     /// <summary>
     /// 导入单词到指定单词书
@@ -36,7 +40,7 @@ public class VocabularyReviewController(IGrpcClientFactory grpcFactory) : Contro
 
         return await this.RunAsync(this.IfMyStudent(stu, () =>
         {
-            var bookWordsResponse = _client.GetBookWords(new IdRequest { Id = bookId });
+            var bookWordsResponse = _bookClient.GetBookWords(new IdRequest { Id = bookId });
             if (bookWordsResponse?.Words == null || !bookWordsResponse.Words.Any())
                 return NotFound("Vocabulary book not found or empty");
             var dbEngine = StudentDb.Get(stu);
@@ -117,5 +121,26 @@ public class VocabularyReviewController(IGrpcClientFactory grpcFactory) : Contro
             var bookIds = VocabularyService.GetSelectedBookIds(dbEngine);
             return Ok(bookIds);
         }));
+    }
+
+    /// <summary>根据单词+书生成四选一题目</summary>
+    [HttpGet("Question")]
+    [ProducesResponseType(typeof(QuestionResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetQuestion(
+        [FromQuery] string wordId,
+        [FromQuery] string bookId)
+    {
+        if (string.IsNullOrWhiteSpace(wordId) || string.IsNullOrWhiteSpace(bookId))
+            return BadRequest("wordId and bookId are required");
+
+        try
+        {
+            var response = await _client.GetQuestionAsync(new GetQuestionRequest { WordId = wordId, BookId = bookId });
+            return Ok(response);
+        }
+        catch (RpcException ex)
+        {
+            return StatusCode(StatusCodes.Status500InternalServerError, ex.Status.Detail);
+        }
     }
 }

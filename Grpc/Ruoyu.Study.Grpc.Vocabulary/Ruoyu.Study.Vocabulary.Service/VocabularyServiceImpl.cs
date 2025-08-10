@@ -1,6 +1,9 @@
 ﻿using Grpc.Core;
+using Qz.Infra.Database;
 using Ruoyu.Study.Vocabulary.Contract.Protos;
+using Ruoyu.Study.Vocabulary.Domain;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -18,7 +21,7 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
 
         try
         {
-            var (word, meanings) = await Task.Run(() => Domain.VocabularyService.GetDetail(request.WordId, request.BookId));
+            var (word, meanings) = await Task.Run(() => VocabularyService.GetDetail(request.WordId, request.BookId));
             var dto = word.ToDto();
             dto.Meanings.AddRange(meanings.Select(m => m.ToDto()));
             return dto;
@@ -43,7 +46,7 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
 
             return await Task.Run(() =>
             {
-                var entities = Domain.VocabularyService.Search(
+                var entities = VocabularyService.Search(
                     request.Keyword,
                     out var totalPages,
                     out var totalCount,
@@ -73,7 +76,7 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
         try
         {
             var result = await Task.Run(() =>
-                Domain.VocabularyService.AddOrUpdate(request.Word.ToEntity(), request.Meaning.ToEntity()));
+                VocabularyService.AddOrUpdate(request.Word.ToEntity(), request.Meaning.ToEntity()));
 
             return new BoolResponse
             {
@@ -85,5 +88,42 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
         {
             throw new RpcException(new Status(StatusCode.Internal, ex.Message));
         }
+    }
+
+    public override async Task<QuestionResponse> GetQuestion(GetQuestionRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.WordId) || string.IsNullOrWhiteSpace(request.BookId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "WordId and BookId are required"));
+
+        var db = DbContainer.Get();
+        return await Task.Run(() =>
+        {
+            return db.Executor.Execute(con =>
+            {
+                // 1. 用已有的 GetDetail 拿到目标单词及所有释义
+                var (word, meanings) = VocabularyService.GetDetail(db, con, 
+                    request.WordId, request.BookId);
+                var correctMeaning = meanings.FirstOrDefault()
+                                     ?? throw new RpcException(new Status(StatusCode.NotFound, "Meaning not found"));
+
+                // 2. 用已有的 GetDistractorMeanings 拿干扰释义
+                var distractors = VocabularyMeaningService.GetDistractorMeanings(db, con,
+                    request.WordId, request.BookId);
+
+                // 3. 组装选项
+                var options = new List<OptionDto>
+                {
+                    new OptionDto { Meaning = correctMeaning.Meaning, IsCorrect = true }
+                };
+                options.AddRange(distractors.Select(d => new OptionDto { Meaning = d.Meaning, IsCorrect = false }));
+                options = options.OrderBy(_ => Guid.NewGuid()).ToList();
+
+                return new QuestionResponse
+                {
+                    Word = word.Word,
+                    Options = { options }
+                };
+            });
+        });
     }
 }

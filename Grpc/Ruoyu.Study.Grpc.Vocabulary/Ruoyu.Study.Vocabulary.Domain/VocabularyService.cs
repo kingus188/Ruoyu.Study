@@ -17,17 +17,20 @@ public static class VocabularyService
         string vocabularyId, string bookId)
     {
         var db = DbContainer.Get();
-        return db.Executor.Execute(con =>
-        {
-            var word = db.SelectById<Infra.Database.Entity.Vocabulary>(vocabularyId, con)
-                ?? throw new KeyNotFoundException("Word not found");
-            var meanings = db.Select<VocabularyMeaning>(
-                new WhereConditions()
+        return db.Executor.Execute(con => GetDetail(db, con, vocabularyId, bookId));
+    }
+
+    public static (Infra.Database.Entity.Vocabulary word, List<VocabularyMeaning> meanings) GetDetail(DbEngine db, IDbConnection con,
+        string vocabularyId, string bookId)
+    {
+        var word = db.SelectById<Infra.Database.Entity.Vocabulary>(vocabularyId, con)
+                   ?? throw new KeyNotFoundException("Word not found");
+        var meanings = db.Select<VocabularyMeaning>(
+            new WhereConditions()
                 .Add(VocabularyMeaningTable.VocabularyId, vocabularyId)
                 .Add(VocabularyMeaningTable.BookId, bookId),
-                new OrderByCondition(VocabularyMeaningTable.PartOfSpeech), con);
-            return (word, meanings);
-        });
+            new OrderByCondition(VocabularyMeaningTable.PartOfSpeech), con);
+        return (word, meanings);
     }
 
     public static List<Infra.Database.Entity.Vocabulary> Search(string keyword, 
