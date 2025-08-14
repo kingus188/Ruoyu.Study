@@ -1,0 +1,17 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+	<LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ZXing.Net.Bindings.SkiaSharp" Version="0.16.21" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\QuantumZhou\GrpcBase.Core\Qz.Infra.GrpcBase.Core\Qz.Infra.GrpcBase.Core.csproj" />
+    <ProjectReference Include="..\Ruoyu.QrCodeGenerator.Contract\Ruoyu.QrCodeGenerator.Contract.csproj" />
+  </ItemGroup>
+
+</Project>
