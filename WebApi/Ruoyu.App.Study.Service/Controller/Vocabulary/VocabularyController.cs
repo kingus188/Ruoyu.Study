@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Database.Model;
 using Qz.Infra.GrpcBase.Client;
 using Ruoyu.Study.Vocabulary.Contract.Protos;
+using VocabularyGrpc = Ruoyu.Study.Vocabulary.Contract.Protos.VocabularyGrpcService.VocabularyGrpcServiceClient;
 
 namespace Ruoyu.App.Study.Service.Controller.Vocabulary;
 
@@ -12,9 +13,7 @@ namespace Ruoyu.App.Study.Service.Controller.Vocabulary;
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = App.Service.Roles.RuoyuRoles.AllUser)]
 public class VocabularyController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
-    internal const string GrpcServiceName = "vocabulary";
-    private readonly VocabularyGrpcService.VocabularyGrpcServiceClient _client
-        = grpcFactory.Get<VocabularyGrpcService.VocabularyGrpcServiceClient>(GrpcServiceName);
+    private readonly VocabularyGrpc _client = grpcFactory.Get<VocabularyGrpc>(ServiceEnv.GrpcNames.Vocabulary);
 
     /// <summary>获取单个词汇</summary>
     [HttpGet("Detail")]

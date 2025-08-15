@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\Ruoyu.Core\WebApi.Common\Ruoyu.Domain\Ruoyu.Domain.csproj" />
+    <ProjectReference Include="..\..\Grpc\Ruoyu.Grpc.QrCodeGenerator\Ruoyu.QrCodeGenerator.Contract\Ruoyu.QrCodeGenerator.Contract.csproj" />
     <ProjectReference Include="..\Ruoyu.App.Study.Dto\Ruoyu.App.Study.Dto.csproj" />
     <ProjectReference Include="..\Ruoyu.Infrastructure.Study.Database\Ruoyu.Infrastructure.Study.Database.csproj" />
     <ProjectReference Include="..\Ruoyu.Infrastructure.Study.Tools\Ruoyu.Infrastructure.Study.Tools.csproj" />

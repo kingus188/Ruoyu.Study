@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Model;
+using Qz.Infra.GrpcBase.Client;
 using Qz.Infra.WebApi.Controller.Base;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
@@ -12,14 +13,17 @@ using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using Ruoyu.Infrastructure.Study.Tools;
+using QrCodeGenerator = Ruoyu.QrGenerator.Contract.Protos.QrService.QrServiceClient;
 
 namespace Ruoyu.App.Study.Service.Controller;
 
 [ApiController]
 [Route("[controller]")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
-public class TaskController : ControllerBase
+public class TaskController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
+    private readonly QrCodeGenerator _qrGenerator = grpcFactory.Get<QrCodeGenerator>(ServiceEnv.GrpcNames.QrCodeGenerator);
+
     [HttpPost("New")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     public async Task<IActionResult> New([FromBody] NewTaskDto request, [FromQuery] string stu)
@@ -80,7 +84,7 @@ public class TaskController : ControllerBase
         {
             return dbEngine.Executor.Transaction(tran =>
             {
-                var data = TaskService.GetPrintImage(dbEngine, tran,
+                var data = TaskService.GetPrintImage(_qrGenerator, dbEngine, tran,
                     QuestionLibraryDb.GetQuestionDb, id);
 
                 return Ok(data);

@@ -4,16 +4,23 @@ using Ruoyu.Domain.Study;
 
 namespace Ruoyu.App.Study.Service;
 
-public static class ServiceEnv
+internal static class ServiceEnv
 {
-    public static string DataFolder { get; private set; }
+    private static string DataFolder { get; set; }
 
-    public static void SetDataFolder(string dataFolder)
+    internal static void SetDataFolder(string dataFolder)
     {
         DataFolder = dataFolder;
 
         InitStudentDb();
         InitQuestionLibDb();
+    }
+
+    // same in appsettings
+    internal static class GrpcNames
+    {
+        internal const string Vocabulary = "vocabulary";
+        internal const string QrCodeGenerator = "grgenerator";
     }
 
     private static void InitStudentDb()

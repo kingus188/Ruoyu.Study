@@ -1,4 +1,6 @@
-﻿using Qz.Infra.Database.Condition;
+﻿using Google.Protobuf;
+using Qz.Infra.Database;
+using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Convert;
 using Qz.Infra.Database.Input;
 using Ruoyu.Infrastructure.Study.Database;
@@ -6,10 +8,12 @@ using Ruoyu.Infrastructure.Study.Database.Entity.Question;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using Ruoyu.Infrastructure.Study.Tools;
+using Ruoyu.QrGenerator.Contract.Protos;
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
+using QrCodeGenerator = Ruoyu.QrGenerator.Contract.Protos.QrService.QrServiceClient;
 
 namespace Ruoyu.Domain.Study;
 
@@ -82,10 +86,21 @@ public static partial class TaskService
         return result;
     }
 
-    public static List<byte[]> GetPrintImage(StudentDbEngine stuDb, IDbTransaction stuDbTran,
+    public static List<byte[]> GetPrintImage(QrCodeGenerator qrCodeGenerator,
+        StudentDbEngine stuDb, IDbTransaction stuDbTran,
         GetQuestionDb getLibDb, string taskId)
     {
-        return CreateTaskPrintCache(stuDb, stuDbTran, getLibDb, taskId);
+        var where = new WhereConditions();
+        where.Add($"{TaskTable.TableName}.{TaskTable.TaskId}", taskId);
+        var orderBy = new OrderByCondition(TaskTable.ItemId);
+        var taskViewItems = stuDb.Select(DbConverter.ToEntity<TaskItemView>, TaskItemView.JoinTable, where, orderBy, null, stuDbTran);
+        if (taskViewItems is not { Count: > 0 })
+        {
+            return null;
+        }
+
+        var images = GenerateImage(qrCodeGenerator, getLibDb, taskViewItems);
+        return images;
     }
 
     public static List<byte[]> GetPrintImage(StudentDbEngine dbEngine, string taskId)
@@ -157,23 +172,8 @@ public static partial class TaskService
 
     #region Private
 
-    private static List<byte[]> CreateTaskPrintCache(StudentDbEngine dbEngin, IDbTransaction tran,
-        GetQuestionDb getLibDb, string taskId)
-    {
-        var where = new WhereConditions();
-        where.Add($"{TaskTable.TableName}.{TaskTable.TaskId}", taskId);
-        var orderBy = new OrderByCondition(TaskTable.ItemId);
-        var taskViewItems = dbEngin.Select(DbConverter.ToEntity<TaskItemView>, TaskItemView.JoinTable, where, orderBy, null, tran);
-        if (taskViewItems is not { Count: > 0 })
-        {
-            return null;
-        }
-
-        var images = GenerateImage(getLibDb, taskViewItems);
-        return images;
-    }
-
-    private static List<byte[]> GenerateImage(GetQuestionDb getLibDb,
+    private static List<byte[]> GenerateImage(QrCodeGenerator qrCodeGenerator,
+        GetQuestionDb getLibDb,
         List<TaskItemView> tasks)
     {
         var dbEngine = getLibDb(tasks[0].Subject, tasks[0].Grade);
@@ -187,7 +187,12 @@ public static partial class TaskService
                 if (question != null)
                 {
                     var taskRecordId = task.ItemId.ToString().PadLeft(5, '0');
-                    var qrCodeImg = QrCode.Generate(taskRecordId);
+                    var qrCodeImg = qrCodeGenerator.GenerateQr(new GenerateQrRequest
+                    {
+                        Data = taskRecordId,
+                        Width = 100,
+                        Height = 100
+                    }).Bytes.ToByteArray();
                     var idImg = ImageTool.StringToImage(taskRecordId);
                     var combineImg = ImageTool.CombineImagesToA4Proportional(qrCodeImg, idImg, question.Picture, 96);
                     result.Add(combineImg);

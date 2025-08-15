@@ -10,6 +10,8 @@ using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study.Student;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Study.Vocabulary.Contract.Protos;
+using VocabularyBookGrpc = Ruoyu.Study.Vocabulary.Contract.Protos.VocabularyBookGrpcService.VocabularyBookGrpcServiceClient;
+using VocabularyGrpc = Ruoyu.Study.Vocabulary.Contract.Protos.VocabularyGrpcService.VocabularyGrpcServiceClient;
 
 namespace Ruoyu.App.Study.Service.Controller.Vocabulary;
 
@@ -21,11 +23,8 @@ namespace Ruoyu.App.Study.Service.Controller.Vocabulary;
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
 public class VocabularyReviewController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
-    private readonly VocabularyBookGrpcService.VocabularyBookGrpcServiceClient _bookClient
-        = grpcFactory.Get<VocabularyBookGrpcService.VocabularyBookGrpcServiceClient>(VocabularyController.GrpcServiceName);
-
-    private readonly VocabularyGrpcService.VocabularyGrpcServiceClient _client
-        = grpcFactory.Get<VocabularyGrpcService.VocabularyGrpcServiceClient>(VocabularyController.GrpcServiceName);
+    private readonly VocabularyBookGrpc _bookClient = grpcFactory.Get<VocabularyBookGrpc>(ServiceEnv.GrpcNames.Vocabulary);
+    private readonly VocabularyGrpc _client = grpcFactory.Get<VocabularyGrpc>(ServiceEnv.GrpcNames.Vocabulary);
 
     /// <summary>
     /// 导入单词到指定单词书

@@ -101,3 +101,5 @@ yarn-error.log*
 /Quantum.Framework/packages
 /Quantum.Framework/*.vspx
 *.DotSettings
+/Grpc/Ruoyu.Grpc.QrCodeGenerator/Ruoyu.QrCodeGenerator.Host/.config
+/Grpc/Ruoyu.Grpc.QrCodeGenerator/Ruoyu.QrCodeGenerator.Host/Properties/PublishProfiles/*.pubxml

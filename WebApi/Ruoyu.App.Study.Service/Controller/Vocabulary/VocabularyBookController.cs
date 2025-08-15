@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Database.Model;
 using Qz.Infra.GrpcBase.Client;
 using Ruoyu.Study.Vocabulary.Contract.Protos;
+using VocabularyBookGrpc = Ruoyu.Study.Vocabulary.Contract.Protos.VocabularyBookGrpcService.VocabularyBookGrpcServiceClient;
 
 namespace Ruoyu.App.Study.Service.Controller.Vocabulary;
 
@@ -12,8 +13,7 @@ namespace Ruoyu.App.Study.Service.Controller.Vocabulary;
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = App.Service.Roles.RuoyuRoles.AllUser)]
 public class VocabularyBookController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
-    private readonly VocabularyBookGrpcService.VocabularyBookGrpcServiceClient _client
-        = grpcFactory.Get<VocabularyBookGrpcService.VocabularyBookGrpcServiceClient>(VocabularyController.GrpcServiceName);
+    private readonly VocabularyBookGrpc _client = grpcFactory.Get<VocabularyBookGrpc>(ServiceEnv.GrpcNames.Vocabulary);
 
     #region 基础增改查
 
