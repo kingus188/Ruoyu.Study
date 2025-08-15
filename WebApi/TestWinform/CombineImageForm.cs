@@ -1,43 +1,51 @@
-﻿using Ruoyu.Infrastructure.Study.Tools;
+﻿using Microsoft.Extensions.DependencyInjection;
+using Qz.Infra.GrpcBase.Client;
+using Ruoyu.Infrastructure.Study.Tools;
+using Ruoyu.QrGenerator.Contract.Protos;
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
 using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.IO;
 using System.Windows.Forms;
 
-namespace TestWinform
+namespace TestWinform;
+
+public partial class CombineImageForm : Form
 {
-    public partial class CombineImageForm : Form
+    private readonly QrService.QrServiceClient _qrServiceClient;
+
+    public CombineImageForm()
     {
-        public CombineImageForm()
-        {
-            InitializeComponent();
-        }
+        InitializeComponent();
 
-        private void button1_Click(object sender, EventArgs e)
+        _qrServiceClient =
+            Program.ServiceProvider?.GetService<IGrpcClientFactory>().Get<QrService.QrServiceClient>("qrgenerator")
+                                  ?? throw new InvalidOperationException("gRPC client not found");
+    }
+
+    private void button1_Click(object sender, EventArgs e)
+    {
+        using var dialog = new OpenFileDialog();
+        if (dialog.ShowDialog() == DialogResult.OK)
         {
-            using var dialog = new OpenFileDialog();
-            if(dialog.ShowDialog() == DialogResult.OK)
+            var qr = _qrServiceClient.GenerateQr(new GenerateQrRequest
             {
-                var qrBytes = QrCode.Generate("241203033808861", 100, 100);
-                var qrStr = ImageTool.ToBase64(qrBytes);
+                Data = "2412030fadfadfadf",
+                Height = 100,
+                Width = 100
+            });
+            var qrStr = qr.Bytes.ToBase64();
 
-                var codeBytes = ImageTool.StringToImage("241203033808861");
-                var codeStr = ImageTool.ToBase64(codeBytes);
+            var codeBytes = ImageTool.StringToImage("2412030fadfadfadf");
+            var codeStr = ImageTool.ToBase64(codeBytes);
 
-                var imageBytes = File.ReadAllBytes(dialog.FileName);
+            var imageBytes = File.ReadAllBytes(dialog.FileName);
 
-                var combine = ImageTool.CombineImagesToA4Proportional(qrBytes, codeBytes, imageBytes, 200);
-                var basr64 = ImageTool.ToBase64(combine);
+            var combine = ImageTool.CombineImagesToA4Proportional(qr.Bytes.ToByteArray(), codeBytes, imageBytes, 200);
+            var basr64 = ImageTool.ToBase64(combine);
 
-                using var ms = new MemoryStream(combine);
-                var img = Image.FromStream(ms);
-                pictureBox1.Image = img;
-            }
+            using var ms = new MemoryStream(combine);
+            var img = Image.FromStream(ms);
+            pictureBox1.Image = img;
         }
     }
 }

@@ -1,4 +1,7 @@
-﻿namespace TestWinform
+﻿using System.Drawing;
+using System.Windows.Forms;
+
+namespace TestWinform
 {
     partial class CombineImageForm
     {
