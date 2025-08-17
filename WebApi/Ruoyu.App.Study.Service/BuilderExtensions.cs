@@ -18,8 +18,15 @@ public static class BuilderExtensions
         var dataPath = configuration.GetEncryptedValue("DataPath", "Value");
         ServiceEnv.SetDataFolder(dataPath);
         var executor = new SQLiteExecutor(dataPath, "User.db");
-        var studyDbEngine = new StudyDbEngine(executor);
-        DbContainer.Add(studyDbEngine);
+        var dbEngine = new StudyDbEngine(executor);
+        DbContainer.Add(dbEngine);
+
+        // db update
+        dbEngine.Drop("VocabularyTable");
+        dbEngine.Drop("VocabularyMeaningTable");
+        dbEngine.Drop("VocabularyBookTable");
+        dbEngine.Drop("VocabularyBookEntryTable");
+        dbEngine.Drop("ReviewMistakeTable");
 
         return services
             .AddRuoyuService(configuration, EnumSubjectExt.ToDictionary, executor)

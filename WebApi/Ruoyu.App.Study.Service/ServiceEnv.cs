@@ -20,7 +20,7 @@ internal static class ServiceEnv
     internal static class GrpcNames
     {
         internal const string Vocabulary = "vocabulary";
-        internal const string QrCodeGenerator = "grgenerator";
+        internal const string QrCodeGenerator = "qrgenerator";
     }
 
     private static void InitStudentDb()

@@ -11,5 +11,5 @@ ENV LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu
 WORKDIR /app
 COPY . .
 EXPOSE 8001
-VOLUME /app/Data
+VOLUME /app/data
 ENTRYPOINT ["dotnet", "Ruoyu.Distribution.WebApi.dll"]
