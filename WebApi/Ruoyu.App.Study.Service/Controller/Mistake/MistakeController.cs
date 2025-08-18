@@ -15,7 +15,7 @@ using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using Ruoyu.Infrastructure.Study.Tools;
 
-namespace Ruoyu.App.Study.Service.Controller;
+namespace Ruoyu.App.Study.Service.Controller.Mistake;
 
 [ApiController]
 [Route("[controller]")]

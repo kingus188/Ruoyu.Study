@@ -5,7 +5,7 @@ using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Controller.Base;
 using Ruoyu.Domain.Study;
 
-namespace Ruoyu.App.Study.Service.Controller;
+namespace Ruoyu.App.Study.Service.Controller.Mistake;
 
 partial class MistakeController
 {

@@ -10,7 +10,7 @@ using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Tools;
 
-namespace Ruoyu.App.Study.Service.Controller;
+namespace Ruoyu.App.Study.Service.Controller.StudentTask;
 
 [ApiController]
 [Route("Task/Cache")]

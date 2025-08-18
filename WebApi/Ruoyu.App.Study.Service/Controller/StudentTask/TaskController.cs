@@ -15,7 +15,7 @@ using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using Ruoyu.Infrastructure.Study.Tools;
 using QrCodeGenerator = Ruoyu.QrGenerator.Contract.Protos.QrService.QrServiceClient;
 
-namespace Ruoyu.App.Study.Service.Controller;
+namespace Ruoyu.App.Study.Service.Controller.StudentTask;
 
 [ApiController]
 [Route("[controller]")]
