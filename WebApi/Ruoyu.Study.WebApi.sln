@@ -81,6 +81,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Lib", "Lib", "{8CA031B5-487
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Grpc", "Grpc", "{02EA681E-C7D8-13C7-8484-4AC65E1B71E8}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Qz.Grpc.Image.Contract", "..\..\Qz.Infra.Services\Qz.Infra.Grpc.Image\Qz.Grpc.Image.Contract\Qz.Grpc.Image.Contract.csproj", "{D4C7842E-A523-B1BC-48D5-E2B261C72AA6}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -195,6 +197,10 @@ Global
 		{AC1C4A9A-B095-AA6E-450A-EE2B631DAB2E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{AC1C4A9A-B095-AA6E-450A-EE2B631DAB2E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{AC1C4A9A-B095-AA6E-450A-EE2B631DAB2E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D4C7842E-A523-B1BC-48D5-E2B261C72AA6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D4C7842E-A523-B1BC-48D5-E2B261C72AA6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D4C7842E-A523-B1BC-48D5-E2B261C72AA6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D4C7842E-A523-B1BC-48D5-E2B261C72AA6}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -232,6 +238,7 @@ Global
 		{AC1C4A9A-B095-AA6E-450A-EE2B631DAB2E} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 		{8CA031B5-4875-422D-AEE9-35482B1C6ED5} = {9D8B718B-6FD6-4821-A876-0566F74C8B10}
 		{02EA681E-C7D8-13C7-8484-4AC65E1B71E8} = {28989948-03F8-42E8-88D8-7D1620FD48AB}
+		{D4C7842E-A523-B1BC-48D5-E2B261C72AA6} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {73990CCB-8587-44E4-9748-7FB5FCD37562}
