@@ -40,7 +40,7 @@ public partial class CombineImageForm : Form
             });
             //var qrStr = qr.Bytes.ToBase64();
 
-            var textImg = _imageServiceClient.TextToImage(
+            var textImg = _imageServiceClient.FromText(
                 new TextRequest
                 {
                     Text = "2412030fadfadfadf",
@@ -66,10 +66,25 @@ public partial class CombineImageForm : Form
                     Offset = new Qz.GrpcImage.Contract.Protos.Point { X = 100, Y = textImg.Height } 
                 }
             };
-            var combine = _imageServiceClient.MergeImages(new MergeRequest { Layers = { layers } });
+            var combine = _imageServiceClient.Merge(new MergeRequest { Layers = { layers } });
             //var basr64 = ImageTool.ToBase64(combine);
 
-            using var ms = new MemoryStream(combine.Value.ToArray());
+            var compress = _imageServiceClient.Compress(
+                new CompressRequest
+                {
+                    Image = combine.Value,
+                    MaxSide = (uint)(combine.Width / 2)
+                });
+
+            var rotate = _imageServiceClient.Rotate(
+                new RotateRequest
+                {
+                    Image = compress.Value,
+                    Angle = 90,
+                    Clockwise = true,
+                });
+
+            using var ms = new MemoryStream(rotate.Value.ToArray());
             var img = Image.FromStream(ms);
             pictureBox1.Image = img;
         }
