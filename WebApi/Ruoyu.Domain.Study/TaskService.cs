@@ -1,5 +1,4 @@
-﻿using Google.Protobuf;
-using Qz.Infra.Database;
+﻿using Qz.GrpcImage.Contract.Protos;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Convert;
 using Qz.Infra.Database.Input;
@@ -7,12 +6,12 @@ using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Question;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
-using Ruoyu.Infrastructure.Study.Tools;
 using Ruoyu.QrGenerator.Contract.Protos;
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
+using ImageOperator = Qz.GrpcImage.Contract.Protos.ImageService.ImageServiceClient;
 using QrCodeGenerator = Ruoyu.QrGenerator.Contract.Protos.QrService.QrServiceClient;
 
 namespace Ruoyu.Domain.Study;
@@ -86,7 +85,8 @@ public static partial class TaskService
         return result;
     }
 
-    public static List<byte[]> GetPrintImage(QrCodeGenerator qrCodeGenerator,
+    public static List<byte[]> GetPrintImage(
+        QrCodeGenerator qrCodeGenerator, ImageOperator imageOperator,
         StudentDbEngine stuDb, IDbTransaction stuDbTran,
         GetQuestionDb getLibDb, string taskId)
     {
@@ -99,7 +99,7 @@ public static partial class TaskService
             return null;
         }
 
-        var images = GenerateImage(qrCodeGenerator, getLibDb, taskViewItems);
+        var images = GenerateImage(qrCodeGenerator, imageOperator, getLibDb, taskViewItems);
         return images;
     }
 
@@ -172,10 +172,20 @@ public static partial class TaskService
 
     #region Private
 
-    private static List<byte[]> GenerateImage(QrCodeGenerator qrCodeGenerator,
+    private static List<byte[]> GenerateImage(
+        QrCodeGenerator qrCodeGenerator, ImageOperator imageOperator, 
         GetQuestionDb getLibDb,
         List<TaskItemView> tasks)
     {
+        const int dpi = 96;
+        // Define A4 width in pixels at DPI.
+        const float mmToInch = 1 / 25.4f;
+        // A4 size in pixels
+        const int a4WidthPx = (int)(210 * mmToInch * dpi);
+        const int a4HeightPx = (int)(297 * mmToInch * dpi);
+        // Define margins in pixels (assuming 10mm margins all around).
+        const int a4MarginPx = (int)(10 * mmToInch * dpi);
+
         var dbEngine = getLibDb(tasks[0].Subject, tasks[0].Grade);
         // TODO : performance
         var result = new List<byte[]>();
@@ -192,10 +202,33 @@ public static partial class TaskService
                         Data = taskRecordId,
                         Width = 100,
                         Height = 100
-                    }).Bytes.ToByteArray();
-                    var idImg = ImageTool.StringToImage(taskRecordId);
-                    var combineImg = ImageTool.CombineImagesToA4Proportional(qrCodeImg, idImg, question.Picture, 96);
-                    result.Add(combineImg);
+                    });
+                    var idImg = imageOperator.FromText(new TextRequest
+                    {
+                        Text = taskRecordId,
+                        FontSize = 24
+                    });
+
+                    var layers = new List<Layer>
+                    {
+                        new() { Image = qrCodeImg.Bytes },
+                        new() { Image = idImg.Value, Offset = new Point { X = 100 } },
+                        new()
+                        {
+                            Image = Google.Protobuf.ByteString.CopyFrom(question.Picture),
+                            CanScale = true,
+                            Offset = new Point { X = 100, Y = idImg.Height }
+                        }
+                    };
+                    var combineImg = imageOperator.Merge(
+                        new MergeRequest 
+                        { 
+                            Layers = { layers },
+                            Width = a4WidthPx,
+                            Height = a4HeightPx,
+                            Margin = a4MarginPx
+                        });
+                    result.Add(combineImg.Value.ToArray());
                 }
             }
         });

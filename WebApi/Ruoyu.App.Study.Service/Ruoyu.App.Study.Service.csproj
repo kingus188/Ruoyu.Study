@@ -9,6 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\QuantumZhou\Database\Qz.Infra.Database.SQLite\Qz.Infra.Database.SQLite.csproj" />
     <ProjectReference Include="..\..\..\QuantumZhou\GrpcBase.Core\Qz.Infra.GrpcBase.Client\Qz.Infra.GrpcBase.Client.csproj" />
+    <ProjectReference Include="..\..\..\Qz.Infra.Services\Qz.Infra.Grpc.Image\Qz.Grpc.Image.Contract\Qz.Grpc.Image.Contract.csproj" />
     <ProjectReference Include="..\..\..\Ruoyu.Core\WebApi.Common\Ruoyu.App.Service\Ruoyu.App.Service.csproj" />
     <ProjectReference Include="..\..\Grpc\Ruoyu.Study.Grpc.Vocabulary\Ruoyu.Study.Vocabulary.Contract\Ruoyu.Study.Vocabulary.Contract.csproj" />
     <ProjectReference Include="..\Ruoyu.App.Study.Dto\Ruoyu.App.Study.Dto.csproj" />

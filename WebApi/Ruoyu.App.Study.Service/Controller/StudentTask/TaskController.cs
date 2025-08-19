@@ -14,6 +14,7 @@ using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using Ruoyu.Infrastructure.Study.Tools;
 using QrCodeGenerator = Ruoyu.QrGenerator.Contract.Protos.QrService.QrServiceClient;
+using ImageOperator = Qz.GrpcImage.Contract.Protos.ImageService.ImageServiceClient;
 
 namespace Ruoyu.App.Study.Service.Controller.StudentTask;
 
@@ -22,7 +23,11 @@ namespace Ruoyu.App.Study.Service.Controller.StudentTask;
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
 public class TaskController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
-    private readonly QrCodeGenerator _qrGenerator = grpcFactory.Get<QrCodeGenerator>(ServiceEnv.GrpcNames.QrCodeGenerator);
+    private readonly QrCodeGenerator _qrGenerator
+        = grpcFactory.Get<QrCodeGenerator>(ServiceEnv.GrpcNames.QrCodeGenerator);
+
+    private readonly ImageOperator _imageOperator
+        = grpcFactory.Get<ImageOperator>(ServiceEnv.GrpcNames.Image);
 
     [HttpPost("New")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
@@ -84,7 +89,8 @@ public class TaskController(IGrpcClientFactory grpcFactory) : ControllerBase
         {
             return dbEngine.Executor.Transaction(tran =>
             {
-                var data = TaskService.GetPrintImage(_qrGenerator, dbEngine, tran,
+                var data = TaskService.GetPrintImage(_qrGenerator, _imageOperator, 
+                    dbEngine, tran,
                     QuestionLibraryDb.GetQuestionDb, id);
 
                 return Ok(data);

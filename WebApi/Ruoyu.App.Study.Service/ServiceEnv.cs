@@ -21,6 +21,7 @@ internal static class ServiceEnv
     {
         internal const string Vocabulary = "vocabulary";
         internal const string QrCodeGenerator = "qrgenerator";
+        internal const string Image = "image";
     }
 
     private static void InitStudentDb()
