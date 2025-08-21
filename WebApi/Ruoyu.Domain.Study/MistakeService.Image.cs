@@ -1,4 +1,5 @@
-﻿using Qz.Infra.Database.Condition;
+﻿using Google.Protobuf;
+using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Input;
 using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
@@ -7,12 +8,14 @@ using Ruoyu.Infrastructure.Study.Model;
 using Ruoyu.Infrastructure.Study.Tools;
 using System;
 using System.Data;
+using ImageOperator = Qz.GrpcImage.Contract.Protos.ImageService.ImageServiceClient;
 
 namespace Ruoyu.Domain.Study;
 
 partial class MistakeService
 {
-    public static byte[] RotateImage(StudentDbEngine dbEngine, string mistakeId, bool clockwise)
+    public static byte[] RotateImage(StudentDbEngine dbEngine, ImageOperator imageOperator, 
+        string mistakeId, bool clockwise)
     {
         return dbEngine.Executor.Execute(con =>
         {
@@ -22,7 +25,12 @@ partial class MistakeService
                 return null;
             }
 
-            var image = ImageTool.Rotate(mistake.Source, clockwise, 90);
+            var image = imageOperator.Rotate(new Qz.GrpcImage.Contract.Protos.RotateRequest
+            {
+                Image = ByteString.CopyFrom(mistake.Source),
+                Clockwise = clockwise,
+                Angle = 90
+            }).Value.ToByteArray();
 
             var input = new InputValues();
             input.Add(MistakeTable.Source, image);

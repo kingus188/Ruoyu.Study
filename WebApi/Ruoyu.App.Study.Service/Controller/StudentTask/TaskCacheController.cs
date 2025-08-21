@@ -4,11 +4,11 @@ using Qz.Infra.WebApi.Controller.Base;
 using Qz.Infra.WebApi.Dto;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
+using Ruoyu.App.Study.Service.Common;
 using Ruoyu.App.Study.Service.Controller.Base;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
-using Ruoyu.Infrastructure.Study.Tools;
 
 namespace Ruoyu.App.Study.Service.Controller.StudentTask;
 

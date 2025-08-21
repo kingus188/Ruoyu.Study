@@ -1,10 +1,9 @@
 ﻿using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.Processing;
-using System;
-using System.IO;
+using ImageOperator = Qz.GrpcImage.Contract.Protos.ImageService.ImageServiceClient;
 
-namespace Ruoyu.Infrastructure.Study.Tools;
+namespace Ruoyu.App.Study.Service.Common;
 
 public static class ThumbnailImage
 {

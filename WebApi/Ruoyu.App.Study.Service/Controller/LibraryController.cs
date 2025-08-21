@@ -7,12 +7,12 @@ using Qz.Infra.Database.Params;
 using Qz.Infra.WebApi.Controller.Base;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
+using Ruoyu.App.Study.Service.Common;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Question;
 using Ruoyu.Infrastructure.Study.Database.Tables.Question;
-using Ruoyu.Infrastructure.Study.Tools;
 
 namespace Ruoyu.App.Study.Service.Controller;
 

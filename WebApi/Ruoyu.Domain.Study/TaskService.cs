@@ -228,7 +228,7 @@ public static partial class TaskService
                             Height = a4HeightPx,
                             Margin = a4MarginPx
                         });
-                    result.Add(combineImg.Value.ToArray());
+                    result.Add(combineImg.Value.ToByteArray());
                 }
             }
         });

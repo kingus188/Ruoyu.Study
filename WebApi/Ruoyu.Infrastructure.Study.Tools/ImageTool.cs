@@ -1,8 +1,4 @@
-﻿using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Png;
-using SixLabors.ImageSharp.Processing;
-using System;
-using System.IO;
+﻿using System;
 
 namespace Ruoyu.Infrastructure.Study.Tools;
 
@@ -40,20 +36,5 @@ public static class ImageTool
         }
 
         return Convert.ToBase64String(imageData);
-    }
-
-    public static byte[] Rotate(byte[] imageBytes, bool clockwise, float angle)
-    {
-        using var inputStream = new MemoryStream(imageBytes);
-        using var image = Image.Load(inputStream);
-        if (!clockwise)
-        {
-            angle = -angle;
-        }
-        image.Mutate(x => x.Rotate(angle));
-
-        using var outputStream = new MemoryStream();
-        image.Save(outputStream, new PngEncoder());
-        return outputStream.ToArray();
     }
 }

@@ -4,24 +4,29 @@ using Qz.Infra.Database.Condition;
 using Qz.Infra.WebApi.Controller.Base;
 using Qz.Infra.WebApi.Dto;
 using Ruoyu.App.Study.Dto;
+using Ruoyu.App.Study.Service.Common;
 using Ruoyu.App.Study.Service.Controller.Base;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using Ruoyu.Infrastructure.Study.Tools;
+using ImageOperator = Qz.GrpcImage.Contract.Protos.ImageService.ImageServiceClient;
 
 namespace Ruoyu.App.Study.Service.Controller.Mistake;
 
 partial class MistakeController
 {
+    private readonly ImageOperator _imageOperator
+        = grpcFactory.Get<ImageOperator>(ServiceEnv.GrpcNames.Image);
+
     [HttpPost("Img/TurnLeft")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     public async Task<IActionResult> TurnLeft([FromBody] StringPayload request, [FromQuery] string stu)
     {
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
-            var image = MistakeService.RotateImage(dbEngine, request.Value, false);
+            var image = MistakeService.RotateImage(dbEngine, _imageOperator, request.Value, false);
             return image == null
                 ? StatusCode(StatusCodes.Status404NotFound, "Not found")
                 : Ok(ImageTool.ToBase64(ThumbnailImage.Compress2M1280(image)));
@@ -34,7 +39,7 @@ partial class MistakeController
     {
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
-            var image = MistakeService.RotateImage(dbEngine, request.Value, true);
+            var image = MistakeService.RotateImage(dbEngine, _imageOperator, request.Value, true);
             return image == null
                 ? StatusCode(StatusCodes.Status404NotFound)
                 : Ok(ImageTool.ToBase64(ThumbnailImage.Compress2M1280(image)));

@@ -1,4 +1,5 @@
 ﻿using Ruoyu.App.Study.Dto;
+using Ruoyu.App.Study.Service.Common;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Database.Entity;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;

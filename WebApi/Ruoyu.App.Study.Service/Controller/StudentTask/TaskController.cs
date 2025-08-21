@@ -6,6 +6,7 @@ using Qz.Infra.GrpcBase.Client;
 using Qz.Infra.WebApi.Controller.Base;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
+using Ruoyu.App.Study.Service.Common;
 using Ruoyu.App.Study.Service.Controller.Base;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.App.Study.Service.Database;
@@ -13,8 +14,8 @@ using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using Ruoyu.Infrastructure.Study.Tools;
-using QrCodeGenerator = Ruoyu.QrGenerator.Contract.Protos.QrService.QrServiceClient;
 using ImageOperator = Qz.GrpcImage.Contract.Protos.ImageService.ImageServiceClient;
+using QrCodeGenerator = Ruoyu.QrGenerator.Contract.Protos.QrService.QrServiceClient;
 
 namespace Ruoyu.App.Study.Service.Controller.StudentTask;
 
