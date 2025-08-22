@@ -4,6 +4,7 @@ using Qz.Infra.Auth.WebApi.Controller.Base;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Model;
 using Qz.Infra.Database.Params;
+using Qz.Infra.GrpcBase.Client;
 using Qz.Infra.WebApi.Controller.Base;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
@@ -13,13 +14,17 @@ using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Question;
 using Ruoyu.Infrastructure.Study.Database.Tables.Question;
+using ImageService = Qz.GrpcImage.Contract.Protos.ImageService.ImageServiceClient;
 
 namespace Ruoyu.App.Study.Service.Controller;
 
 [ApiController]
 [Route("[controller]")]
-public class LibraryController : ControllerBase
+public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
+    private readonly ImageService _imageService
+        = grpcFactory.Get<ImageService>(ServiceEnv.GrpcNames.Image);
+
     [HttpPost("Commit")]
     [Authorize(Roles = RuoyuRoles.Assistants)]
     public async Task<ActionResult<QuestionDto>> Commit([FromBody] AddQuestionDto request, [FromQuery] int grade, [FromQuery] int subject)
@@ -35,7 +40,7 @@ public class LibraryController : ControllerBase
         return await this.RunTypeAsync(this.WithMyUserId(userId =>
         {
             var entity = new QuestionService(subject, grade).Add(userId, request.ToEntity());
-            return entity.ToDto();
+            return entity.ToDto(image => ThumbnailImage.Compress2M1280(image, _imageService));
         }));
     }
 
@@ -64,7 +69,7 @@ public class LibraryController : ControllerBase
             var result = dbEngine.PageSelect<QuestionEntity>(null, orderBy, pageParam, out var totalPages, out var totalCount);
             return new PageResult<QuestionDto>
             {
-                Items = result.Select(p => p.ToDto(ThumbnailImage.Compress05M360)).ToList(),
+                Items = result.Select(p => p.ToDto(image => ThumbnailImage.Compress05M360(image, _imageService))).ToList(),
                 PageNumber = request.PageNumber,
                 TotalPage = totalPages,
                 TotalCount = totalCount
@@ -84,7 +89,7 @@ public class LibraryController : ControllerBase
         return await this.RunTypeAsync(() =>
         {
             var dbEngine = QuestionLibraryDb.GetQuestionDb(subject, grade);
-            return dbEngine.SelectById<QuestionEntity>(id).ToDto();
+            return dbEngine.SelectById<QuestionEntity>(id).ToDto(image => ThumbnailImage.Compress2M1280(image, _imageService));
         });
     }
 }

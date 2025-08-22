@@ -1,7 +1,5 @@
-﻿using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Processing;
-using ImageOperator = Qz.GrpcImage.Contract.Protos.ImageService.ImageServiceClient;
+﻿using Google.Protobuf;
+using Qz.GrpcImage.Contract.Protos;
 
 namespace Ruoyu.App.Study.Service.Common;
 
@@ -11,67 +9,33 @@ public static class ThumbnailImage
     private const int _1M = 1 * 1024 * 1024;
     private const int _2M = 2 * _1M;
 
-    public static byte[] Compress05M360(byte[] imageData)
+    public static byte[] Compress05M360(byte[] imageData, ImageService.ImageServiceClient imageService)
     {
-        return Compress(imageData, _05M, 360);
+        return imageService.Compress(new CompressRequest
+        {
+            Image = ByteString.CopyFrom(imageData),
+            MaxSide = 360,
+            MaxBytes = _05M
+        }).Value.ToByteArray();
     }
 
-    public static byte[] Compress1M720(byte[] imageData)
+    public static byte[] Compress1M720(byte[] imageData, ImageService.ImageServiceClient imageService)
     {
-        return Compress(imageData, _2M, 720);
+        return imageService.Compress(new CompressRequest
+        {
+            Image = ByteString.CopyFrom(imageData),
+            MaxSide = 720,
+            MaxBytes = _2M
+        }).Value.ToByteArray();
     }
 
-    public static byte[] Compress2M1280(byte[] imageData)
+    public static byte[] Compress2M1280(byte[] imageData, ImageService.ImageServiceClient imageService)
     {
-        return Compress(imageData, _2M, 1280);
-    }
-
-    private static byte[] Compress(byte[] imageData, 
-        int targetSizeInBytes = 50 * 1024, // 50K
-        int sizeLimitPx = 100)
-    {
-        if(imageData == null 
-            || imageData.Length < 1)
+        return imageService.Compress(new CompressRequest
         {
-            return null;
-        }
-
-        // 检查是否需要按比例缩小图像
-        using var image = Image.Load(imageData);
-        if (image.Width > sizeLimitPx || image.Height > sizeLimitPx)
-        {
-            var ratio = Math.Min((float)sizeLimitPx / image.Width, (float)sizeLimitPx / image.Height);
-            var newWidth = (int)(image.Width * ratio);
-            var newHeight = (int)(image.Height * ratio);
-            image.Mutate(ctx => ctx.Resize(newWidth, newHeight));
-        }
-
-        // 首先尝试以最高质量保存调整尺寸后的图像
-        using var ms = new MemoryStream();
-        var encoder = new JpegEncoder { Quality = 100 };
-        image.Save(ms, encoder);
-        if (ms.Length <= targetSizeInBytes)
-        {
-            return ms.ToArray();
-        }
-
-        // 如果不满足，尝试估算一个初始质量值
-        var sizeRatio = (double)targetSizeInBytes / ms.Length;
-        var estimatedQuality = (int)Math.Sqrt(sizeRatio) * 90;
-        estimatedQuality = Math.Max(10, Math.Min(estimatedQuality, 100));
-
-        // 逐级降低质量确保满足文件大小要求
-        while (ms.Length > targetSizeInBytes && encoder.Quality > 10)
-        {
-            ms.SetLength(0);
-            encoder = new JpegEncoder { Quality = estimatedQuality };
-            image.Save(ms, encoder);
-            
-            // 下次降低5个点质量
-            estimatedQuality -= 5;
-        }
-
-        // 返回最终压缩后的图像数据
-        return ms.ToArray();
+            Image = ByteString.CopyFrom(imageData),
+            MaxSide = 1280,
+            MaxBytes = _2M
+        }).Value.ToByteArray();
     }
 }

@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Qz.Infra.GrpcBase.Client;
 using Qz.Infra.WebApi.Controller.Base;
 using Qz.Infra.WebApi.Dto;
 using Ruoyu.App.Service.Roles;
@@ -9,14 +10,18 @@ using Ruoyu.App.Study.Service.Controller.Base;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
+using ImageService = Qz.GrpcImage.Contract.Protos.ImageService.ImageServiceClient;
 
 namespace Ruoyu.App.Study.Service.Controller.StudentTask;
 
 [ApiController]
 [Route("Task/Cache")]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
-public class TaskCacheController : ControllerBase
+public class TaskCacheController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
+    private readonly ImageService _imageService
+        = grpcFactory.Get<ImageService>(ServiceEnv.GrpcNames.Image);
+
     [HttpGet]
     [ProducesResponseType(typeof(List<TaskUploadCacheDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(string stu)
@@ -24,7 +29,7 @@ public class TaskCacheController : ControllerBase
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
             var entities = dbEngine.Select<TaskUploadCacheEntity>(null, null);
-            return Ok(entities?.Select(p => p.ToDto(ThumbnailImage.Compress1M720)));
+            return Ok(entities?.Select(p => p.ToDto(image => ThumbnailImage.Compress1M720(image, _imageService))));
         }));
     }
 

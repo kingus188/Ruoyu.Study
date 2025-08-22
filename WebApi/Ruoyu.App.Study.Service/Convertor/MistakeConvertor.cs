@@ -1,5 +1,4 @@
 ﻿using Ruoyu.App.Study.Dto;
-using Ruoyu.App.Study.Service.Common;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Database.Entity;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
@@ -70,14 +69,8 @@ internal static class MistakeConvertor
             Date = entity.Date,
             Pass = entity.Pass,
             Action = entity.Action,
-            Comments = entity.Comments
+            Comments = entity.Comments,
+            // No image
         };
-    }
-
-    internal static MistakeProcessLogDto ToDto(this MistakeProcessLogEntity entity)
-    {
-        var dto = entity.ToListDto();
-        dto.Image = ImageTool.ToBase64(ThumbnailImage.Compress2M1280(entity.Image));
-        return dto;
     }
 }

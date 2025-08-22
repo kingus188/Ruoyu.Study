@@ -14,8 +14,8 @@ using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using Ruoyu.Infrastructure.Study.Tools;
-using ImageOperator = Qz.GrpcImage.Contract.Protos.ImageService.ImageServiceClient;
-using QrCodeGenerator = Ruoyu.QrGenerator.Contract.Protos.QrService.QrServiceClient;
+using ImageService = Qz.GrpcImage.Contract.Protos.ImageService.ImageServiceClient;
+using QrCodeService = Ruoyu.QrGenerator.Contract.Protos.QrService.QrServiceClient;
 
 namespace Ruoyu.App.Study.Service.Controller.StudentTask;
 
@@ -24,11 +24,11 @@ namespace Ruoyu.App.Study.Service.Controller.StudentTask;
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
 public class TaskController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
-    private readonly QrCodeGenerator _qrGenerator
-        = grpcFactory.Get<QrCodeGenerator>(ServiceEnv.GrpcNames.QrCodeGenerator);
+    private readonly QrCodeService _qrService
+        = grpcFactory.Get<QrCodeService>(ServiceEnv.GrpcNames.QrCodeGenerator);
 
-    private readonly ImageOperator _imageOperator
-        = grpcFactory.Get<ImageOperator>(ServiceEnv.GrpcNames.Image);
+    private readonly ImageService _imageService
+        = grpcFactory.Get<ImageService>(ServiceEnv.GrpcNames.Image);
 
     [HttpPost("New")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
@@ -78,7 +78,7 @@ public class TaskController(IGrpcClientFactory grpcFactory) : ControllerBase
             var where = new WhereConditions();
             where.Add(TaskTable.TaskId, id);
             var items = dbEngine.Select<TaskItemEntity>(where, null);
-            return Ok(items.Select(p => p.ToDto(ThumbnailImage.Compress1M720)).ToList());
+            return Ok(items.Select(p => p.ToDto(image => ThumbnailImage.Compress1M720(image, _imageService))).ToList());
         }));
     }
 
@@ -90,7 +90,7 @@ public class TaskController(IGrpcClientFactory grpcFactory) : ControllerBase
         {
             return dbEngine.Executor.Transaction(tran =>
             {
-                var data = TaskService.GetPrintImage(_qrGenerator, _imageOperator, 
+                var data = TaskService.GetPrintImage(_qrService, _imageService, 
                     dbEngine, tran,
                     QuestionLibraryDb.GetQuestionDb, id);
 
@@ -106,7 +106,8 @@ public class TaskController(IGrpcClientFactory grpcFactory) : ControllerBase
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
             var data = TaskService.GetPrintImage(dbEngine, id);
-            return Ok(data.Select( p => ImageTool.ToBase64(ThumbnailImage.Compress1M720(p))).ToArray());
+            var images = data.Select(image => ThumbnailImage.Compress1M720(image, _imageService));
+            return Ok(images.Select(ImageTool.ToBase64).ToArray());
         }));
     }
 

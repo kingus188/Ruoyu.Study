@@ -15,6 +15,7 @@ using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
+using ImageService = Qz.GrpcImage.Contract.Protos.ImageService.ImageServiceClient;
 
 namespace Ruoyu.App.Study.Service.Controller.Mistake;
 
@@ -23,6 +24,9 @@ namespace Ruoyu.App.Study.Service.Controller.Mistake;
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.AllUser)]
 public partial class MistakeController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
+    private readonly ImageService _imageService
+        = grpcFactory.Get<ImageService>(ServiceEnv.GrpcNames.Image);
+
     [HttpPost("Commit")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
@@ -107,7 +111,7 @@ public partial class MistakeController(IGrpcClientFactory grpcFactory) : Control
             };
 
             var ret = dbEngine.PageSelect<MistakeEntity>(where, orderBy, pageParam, out var _, out var _);
-            return Ok(ret.Select(p => p.ToDto(ThumbnailImage.Compress05M360)).ToList());
+            return Ok(ret.Select(p => p.ToDto(image => ThumbnailImage.Compress05M360(image, _imageService))).ToList());
         }));
     }
 
@@ -125,8 +129,8 @@ public partial class MistakeController(IGrpcClientFactory grpcFactory) : Control
             var mistake = dbEngine?.Select<MistakeEntity>(where, null)?.FirstOrDefault();
 
             var mistakeDto = mistake?.ToDto(compress 
-                ? ThumbnailImage.Compress2M1280 
-                : (source) => source);
+                ? image => ThumbnailImage.Compress2M1280(image, _imageService) 
+                : image => image);
             return mistakeDto == null ? NotFound() : Ok(mistakeDto);
         }));
     }

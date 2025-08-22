@@ -11,25 +11,21 @@ using Ruoyu.Domain.Study;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using Ruoyu.Infrastructure.Study.Tools;
-using ImageOperator = Qz.GrpcImage.Contract.Protos.ImageService.ImageServiceClient;
 
 namespace Ruoyu.App.Study.Service.Controller.Mistake;
 
 partial class MistakeController
 {
-    private readonly ImageOperator _imageOperator
-        = grpcFactory.Get<ImageOperator>(ServiceEnv.GrpcNames.Image);
-
     [HttpPost("Img/TurnLeft")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     public async Task<IActionResult> TurnLeft([FromBody] StringPayload request, [FromQuery] string stu)
     {
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
-            var image = MistakeService.RotateImage(dbEngine, _imageOperator, request.Value, false);
+            var image = MistakeService.RotateImage(dbEngine, _imageService, request.Value, false);
             return image == null
                 ? StatusCode(StatusCodes.Status404NotFound, "Not found")
-                : Ok(ImageTool.ToBase64(ThumbnailImage.Compress2M1280(image)));
+                : Ok(ImageTool.ToBase64(ThumbnailImage.Compress2M1280(image, _imageService)));
         }));
     }
 
@@ -39,10 +35,10 @@ partial class MistakeController
     {
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
-            var image = MistakeService.RotateImage(dbEngine, _imageOperator, request.Value, true);
+            var image = MistakeService.RotateImage(dbEngine, _imageService, request.Value, true);
             return image == null
                 ? StatusCode(StatusCodes.Status404NotFound)
-                : Ok(ImageTool.ToBase64(ThumbnailImage.Compress2M1280(image)));
+                : Ok(ImageTool.ToBase64(ThumbnailImage.Compress2M1280(image, _imageService)));
         }));
     }
 
@@ -53,7 +49,7 @@ partial class MistakeController
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
             var log = MistakeService.EnhanceImage(dbEngine, request.MistakeId, request.ProcessLogId);
-            return log == null ? StatusCode(StatusCodes.Status404NotFound) : Ok(log.ToDto());
+            return log == null ? StatusCode(StatusCodes.Status404NotFound) : Ok(ToDto(log));
         }));
     }
 
@@ -64,7 +60,7 @@ partial class MistakeController
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
             var log = MistakeService.EraseHandWrite(dbEngine, request.MistakeId, request.ProcessLogId);
-            return log == null ? StatusCode(StatusCodes.Status404NotFound) : Ok(log.ToDto());
+            return log == null ? StatusCode(StatusCodes.Status404NotFound) : Ok(ToDto(log));
         }));
     }
 
@@ -75,7 +71,7 @@ partial class MistakeController
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
             var log = MistakeService.UploadImageLog(dbEngine, request.MistakeId, request.ImageData);
-            return log == null ? StatusCode(StatusCodes.Status404NotFound) : Ok(log.ToDto());
+            return log == null ? StatusCode(StatusCodes.Status404NotFound) : Ok(ToDto(log));
         }));
     }
 
@@ -109,7 +105,7 @@ partial class MistakeController
                 return NotFound();
             }
 
-            return Ok(log.ToDto());
+            return Ok(ToDto(log));
         }));
     }
 
@@ -133,5 +129,12 @@ partial class MistakeController
             var ret = MistakeService.DeclineImage(dbEngine, request.MistakeId, request.ProcessLogId);
             return ret ? Ok(true) : StatusCode(StatusCodes.Status404NotFound);
         }));
+    }
+
+    private MistakeProcessLogDto ToDto(MistakeProcessLogEntity entity)
+    {
+        var dto = entity.ToListDto();
+        dto.Image = ImageTool.ToBase64(ThumbnailImage.Compress2M1280(entity.Image, _imageService));
+        return dto;
     }
 }
