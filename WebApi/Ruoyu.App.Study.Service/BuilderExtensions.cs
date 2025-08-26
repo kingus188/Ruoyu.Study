@@ -21,7 +21,7 @@ public static class BuilderExtensions
         var dbEngine = new StudyDbEngine(executor);
         DbContainer.Add(dbEngine);
 
-        // db update
+        // TODO: db update
         dbEngine.Drop("VocabularyTable");
         dbEngine.Drop("VocabularyMeaningTable");
         dbEngine.Drop("VocabularyBookTable");

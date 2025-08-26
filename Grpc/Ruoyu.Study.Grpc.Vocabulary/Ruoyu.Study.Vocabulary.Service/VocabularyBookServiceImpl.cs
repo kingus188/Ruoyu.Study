@@ -180,9 +180,7 @@ public class VocabularyBookServiceImpl : VocabularyBookGrpcService.VocabularyBoo
 
         try
         {
-            var words = await Task.Run(() =>
-                Domain.VocabularyBookService.GetWords(request.Id));
-
+            var words = await Task.Run(() => VocabularyBookService.GetWords(request.Id));
             return new VocabularyDtoList
             {
                 Words = { words.Select(e => e.ToDto()) }
