@@ -92,10 +92,20 @@ public static class VocabularyService
             .Add(VocabularyTable.BookId, bookId)
             .Add(VocabularyTable.NextReview, now, WhereOperator.LessEqual);
 
-        var orderBy = new OrderByCondition(VocabularyTable.NextReview);
-        var page = new PageParam { PageNumber = 1, PageSize = count };
+        var columns = new[] { 
+            VocabularyTable.WordId,
+            VocabularyTable.AddedAt,
+            VocabularyTable.NextReview, 
+            VocabularyTable.ReviewCount, 
+            VocabularyTable.CorrectCount 
+        };
+        var randomColumn = columns[new Random().Next(columns.Length)];
+        var randomDirection = new Random().Next(2) == 0;
+        var orderBy = new OrderByCondition(randomColumn, randomDirection);
 
-        return dbEngine.PageSelect<VocabularyEntity>(where, orderBy, page, out _, out _);
+        var page = new PageParam { PageNumber = 1, PageSize = count };
+        var candidates = dbEngine.PageSelect<VocabularyEntity>(where, orderBy, page, out _, out _);
+        return candidates.OrderBy(_ => Guid.NewGuid()).ToList();
     }
 
     /// <summary>
@@ -152,7 +162,7 @@ public static class VocabularyService
     /// <param name="dbEngine">学生数据库引擎</param>
     /// <param name="bookId">单词书ID</param>
     /// <returns>学习进度数据（非 DTO，领域内使用）</returns>
-    public static VocabularyProgress GetProgress(StudentDbEngine dbEngine, string bookId)
+    public static VocabularyStatus GetProgress(StudentDbEngine dbEngine, string bookId)
     {
         if (dbEngine == null)
             throw new ArgumentNullException(nameof(dbEngine));
@@ -170,7 +180,7 @@ public static class VocabularyService
         var due = allRecords.Count(e => e.NextReview <= now);
         var mastered = CalculateMasteredCount(allRecords); // 掌握标准：正确率 > 80% 且复习 >= 3 次
 
-        return new VocabularyProgress
+        return new VocabularyStatus
         {
             BookId = bookId,
             Imported = imported,
@@ -257,9 +267,9 @@ public static class VocabularyService
 }
 
 /// <summary>
-/// 词汇学习进度统计
+/// 词汇学习进度状态统计
 /// </summary>
-public class VocabularyProgress
+public class VocabularyStatus
 {
     public string BookId { get; set; }
     public int Imported { get; set; }     // 已导入数量

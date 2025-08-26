@@ -96,14 +96,14 @@ public class VocabularyReviewController(IGrpcClientFactory grpcFactory) : Contro
     /// 获取某单词书的学习进度
     /// </summary>
     [HttpGet("Progress")]
-    [ProducesResponseType(typeof(VocabularyProgress), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(VocabularyStatus), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetProgress([FromQuery] string bookId, [FromQuery] string stu)
     {
         return await this.RunAsync(this.IfMyStudent(stu, () =>
         {
             var dbEngine = StudentDb.Get(stu);
-            var progress = VocabularyService.GetProgress(dbEngine, bookId);
-            return Ok(progress);
+            var status = VocabularyService.GetProgress(dbEngine, bookId);
+            return Ok(status);
         }));
     }
 
