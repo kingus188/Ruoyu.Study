@@ -127,32 +127,54 @@ public static class VocabularyService
 
         return dbEngine.Executor.Transaction(tran =>
         {
-            // 1. 使用 (bookId, wordId) 定位词汇记录
-            var where = new WhereConditions()
+            var vocEntity = dbEngine.Select<VocabularyEntity>(new WhereConditions()
                 .Add(VocabularyTable.BookId, bookId)
-                .Add(VocabularyTable.WordId, wordId);
-
-            var entity = dbEngine.Select<VocabularyEntity>(where, null, null, tran).FirstOrDefault();
-            if (entity == null)
+                .Add(VocabularyTable.WordId, wordId), null, null, tran).FirstOrDefault();
+            if (vocEntity == null)
                 return false; // 记录尚未导入，无法复习
 
-            // 2. 更新复习统计
-            entity.ReviewCount++;
+            // 更新复习统计
+            vocEntity.ReviewCount++;
             if (isCorrect)
-                entity.CorrectCount++;
+                vocEntity.CorrectCount++;
 
-            entity.LastReview = DateTime.UtcNow;
+            vocEntity.LastReview = DateTime.UtcNow;
 
-            // 3. 根据记忆算法更新下次复习时间
-            entity.NextReview = CalculateNextReviewInterval(
-                entity.ReviewCount,
-                entity.CorrectCount,
-                entity.LastReview.Value
+            // 根据记忆算法更新下次复习时间
+            vocEntity.NextReview = CalculateNextReviewInterval(
+                vocEntity.ReviewCount,
+                vocEntity.CorrectCount,
+                vocEntity.LastReview.Value
             );
 
-            // 4. 更新数据库
-            var updateCount = dbEngine.Update(entity, null, tran);
-            return updateCount > 0;
+            // 更新数据库
+            var statDate = vocEntity.LastReview.Value.Date;
+            var dailyEntity = dbEngine.Select<VocabularyDailyEntity>(new WhereConditions()
+                .Add(VocabularyDailyTable.BookId, bookId)
+                .Add(VocabularyDailyTable.Date, statDate), null, null, tran).FirstOrDefault();
+            bool logAdded;
+            if(dailyEntity == null)
+            {
+                dailyEntity = new VocabularyDailyEntity
+                {
+                    BookId = bookId,
+                    Date = statDate,
+                    CorrectCount = isCorrect ? 1 : 0,
+                    ReviewCount = 1
+                };
+                logAdded = dbEngine.Insert(dailyEntity, null, tran) == 1;
+            }
+            else
+            {
+                if(isCorrect)
+                {
+                    dailyEntity.CorrectCount++;
+                }
+                dailyEntity.ReviewCount++;
+                logAdded = dbEngine.Update(dailyEntity, null, tran) == 1;
+            }
+
+            return logAdded && dbEngine.Update(vocEntity, null, tran) == 1;
         });
     }
 
@@ -169,14 +191,14 @@ public static class VocabularyService
         if (string.IsNullOrEmpty(bookId))
             throw new ArgumentException("BookId cannot be null or empty.", nameof(bookId));
 
-        var now = DateTime.UtcNow;
-        var where = new WhereConditions().Add(VocabularyTable.BookId, bookId);
+        // 查询该书下所有已导入的词汇
+        var allRecords = dbEngine.Select<VocabularyEntity>(new WhereConditions().Add(VocabularyTable.BookId, bookId), null);
+        var allLog = dbEngine.Select<VocabularyDailyEntity>(new WhereConditions().Add(VocabularyDailyTable.BookId, bookId), null);
 
-        // 1. 查询该书下所有已导入的词汇
-        var allRecords = dbEngine.Select<VocabularyEntity>(where, null);
-
-        // 2. 统计指标
+        // 统计指标
         var imported = allRecords.Count;
+        var learned = allRecords.Count(e => e.LastReview.HasValue);
+        var now = DateTime.UtcNow;
         var due = allRecords.Count(e => e.NextReview <= now);
         var mastered = CalculateMasteredCount(allRecords); // 掌握标准：正确率 > 80% 且复习 >= 3 次
 
@@ -184,8 +206,10 @@ public static class VocabularyService
         {
             BookId = bookId,
             Imported = imported,
+            Learned = learned,
             Due = due,
-            Mastered = mastered
+            Mastered = mastered,
+            Daily = allLog
         };
     }
 
@@ -272,12 +296,31 @@ public static class VocabularyService
 public class VocabularyStatus
 {
     public string BookId { get; set; }
-    public int Imported { get; set; }     // 已导入数量
-    public int Due { get; set; }          // 待复习数量
-    public int Mastered { get; set; }     // 掌握数量
+
+    /// <summary>
+    /// 已导入数量
+    /// </summary>
+    public int Imported { get; set; }
+    
+    /// <summary>
+    /// 已学习数量（至少复习过一次）
+    /// </summary>
+    public int Learned { get; set; }
+
+    /// <summary>
+    /// 待复习数量
+    /// </summary>
+    public int Due { get; set; }
+
+    /// <summary>
+    /// 掌握数量
+    /// </summary>
+    public int Mastered { get; set; }
 
     /// <summary>
     /// 复习完成率（基于待复习）
     /// </summary>
     public double ReviewCompletionRate => Imported > 0 ? 1 - (double)Due / Imported : 0;
+
+    public List<VocabularyDailyEntity> Daily { get; set; }
 }
