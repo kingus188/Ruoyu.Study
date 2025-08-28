@@ -1,6 +1,6 @@
 ﻿using Qz.Infra.Database.SQLite;
 using Ruoyu.App.Study.Service.Database;
-using Ruoyu.Domain.Study;
+using Ruoyu.Domain.Study.QuestionBank;
 
 namespace Ruoyu.App.Study.Service;
 
@@ -49,9 +49,6 @@ internal static class ServiceEnv
             return new SQLiteExecutor(folder, dbName);
         };
 
-        QuestionService.GetQuestionDb += (subjectId, grade) =>
-        {
-            return QuestionLibraryDb.GetQuestionDb(subjectId, grade);
-        };
+        QuestionService.GetQuestionDb += QuestionLibraryDb.GetQuestionDb;
     }
 }

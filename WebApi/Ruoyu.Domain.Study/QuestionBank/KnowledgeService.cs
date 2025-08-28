@@ -7,7 +7,7 @@ using Ruoyu.Infrastructure.Study.Database.Tables.Study;
 using System;
 using System.Collections.Generic;
 
-namespace Ruoyu.Domain.Study;
+namespace Ruoyu.Domain.Study.QuestionBank;
 
 public static class KnowledgeService
 {

@@ -11,7 +11,7 @@ using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Common;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.App.Study.Service.Database;
-using Ruoyu.Domain.Study;
+using Ruoyu.Domain.Study.QuestionBank;
 using Ruoyu.Infrastructure.Study.Database.Entity.Question;
 using Ruoyu.Infrastructure.Study.Database.Tables.Question;
 using ImageService = Qz.GrpcImage.Contract.Protos.ImageService.ImageServiceClient;

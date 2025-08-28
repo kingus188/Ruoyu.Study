@@ -9,9 +9,12 @@ public static class VocabularyDailyTable
     public const string TableName = "VocabularyDailyTable";
 
     [DbPrimaryKeyString(Length = 36)]
+    public const string Id = "Id";
+
+    [DbColumnString(Length = 36)]
     public const string BookId = "bookId";
 
-    [DbColumn(Type = DbType.Date)]
+    [DbColumnString(Length = 10)]
     public const string Date = "date";
 
     [DbColumn(Type = DbType.Int32)]

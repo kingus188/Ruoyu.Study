@@ -148,8 +148,9 @@ public static class VocabularyService
             );
 
             // 更新数据库
-            var statDate = vocEntity.LastReview.Value.Date;
-            var dailyEntity = dbEngine.Select<VocabularyDailyEntity>(new WhereConditions()
+            var statDate = vocEntity.LastReview.Value.Date.ToString("yyyy-MM-dd");
+            var dailyEntity = dbEngine.Select<VocabularyDailyEntity>(
+                new WhereConditions()
                 .Add(VocabularyDailyTable.BookId, bookId)
                 .Add(VocabularyDailyTable.Date, statDate), null, null, tran).FirstOrDefault();
             bool logAdded;
@@ -157,6 +158,7 @@ public static class VocabularyService
             {
                 dailyEntity = new VocabularyDailyEntity
                 {
+                    Id = Guid.NewGuid().ToString(),
                     BookId = bookId,
                     Date = statDate,
                     CorrectCount = isCorrect ? 1 : 0,
@@ -193,7 +195,9 @@ public static class VocabularyService
 
         // 查询该书下所有已导入的词汇
         var allRecords = dbEngine.Select<VocabularyEntity>(new WhereConditions().Add(VocabularyTable.BookId, bookId), null);
-        var allLog = dbEngine.Select<VocabularyDailyEntity>(new WhereConditions().Add(VocabularyDailyTable.BookId, bookId), null);
+        var allLog = dbEngine.Select<VocabularyDailyEntity>(
+            new WhereConditions().Add(VocabularyDailyTable.BookId, bookId), 
+            new OrderByCondition(VocabularyDailyTable.Date, true));
 
         // 统计指标
         var imported = allRecords.Count;

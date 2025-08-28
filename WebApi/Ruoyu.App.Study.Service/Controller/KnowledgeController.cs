@@ -9,7 +9,7 @@ using Qz.Infra.WebApi.Dto;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Convertor;
-using Ruoyu.Domain.Study;
+using Ruoyu.Domain.Study.QuestionBank;
 using System.Net;
 
 namespace Ruoyu.App.Study.Service.Controller;

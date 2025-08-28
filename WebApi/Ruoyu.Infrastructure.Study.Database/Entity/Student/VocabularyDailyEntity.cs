@@ -1,6 +1,5 @@
 ﻿using Qz.Infra.Database.Entity;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
-using System;
 
 namespace Ruoyu.Infrastructure.Study.Database.Entity.Student;
 
@@ -10,17 +9,20 @@ namespace Ruoyu.Infrastructure.Study.Database.Entity.Student;
 [MapTable(Name = VocabularyDailyTable.TableName)]
 public class VocabularyDailyEntity
 {
+    [MapColumn(Name = VocabularyDailyTable.Id, PrimaryKey = true)]
+    public string Id { get; set; }
+
     /// <summary>
     /// 所属单词书 ID
     /// </summary>
-    [MapColumn(Name = VocabularyDailyTable.BookId, PrimaryKey = true)]
+    [MapColumn(Name = VocabularyDailyTable.BookId)]
     public string BookId { get; set; }
 
     /// <summary>
     /// 统计日期
     /// </summary>
     [MapColumn(Name = VocabularyDailyTable.Date)]
-    public DateTime Date { get; set; }
+    public string Date { get; set; }
 
     /// <summary>
     /// 当日复习次数

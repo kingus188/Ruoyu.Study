@@ -1,6 +1,7 @@
 ﻿using Google.Protobuf;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Input;
+using Ruoyu.Domain.Study.QuestionBank;
 using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;

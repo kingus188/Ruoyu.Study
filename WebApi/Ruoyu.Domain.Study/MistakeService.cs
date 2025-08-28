@@ -48,7 +48,7 @@ public static partial class MistakeService
     {
         return dbEngine.Executor.Execute(con =>
         {
-            var where = WhereConditions.Create<MistakeEntity>(mistakeId, out var tableName);
+            var where = WhereConditions.ById<MistakeEntity>(mistakeId, out var tableName);
             var entity = dbEngine.Select<MistakeEntity>(where, null, con).FirstOrDefault();
             if(entity == null)
             {
@@ -70,7 +70,7 @@ public static partial class MistakeService
     {
         return dbEngine.Executor.Execute(con =>
         {
-            var where = WhereConditions.Create<MistakeEntity>(updateEntity.Id, out var tableName);
+            var where = WhereConditions.ById<MistakeEntity>(updateEntity.Id, out var tableName);
             var existMistake = dbEngine.Select<MistakeEntity>(where, null, con).FirstOrDefault();
             if (existMistake == null || existMistake.Archived())
             {
