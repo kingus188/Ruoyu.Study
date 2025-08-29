@@ -10,7 +10,7 @@ namespace Ruoyu.Domain.Study.QuestionBank;
 public class QuestionKnowledgeService(int subject, int grade) : QuestionServiceBase(subject, grade)
 {
     /// <summary>
-    /// 给题目批量打知识点（幂等：先删后插）
+    /// 给题目批量打知识点
     /// </summary>
     public int TagKnowledge(string questionId, IList<(string knowledgeId, double weight)> tags)
     {

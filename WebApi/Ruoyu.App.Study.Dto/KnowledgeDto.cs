@@ -17,3 +17,9 @@ public class KnowledgeDto : AddKnowledgeDto
 {
     public string Id { get; set; }
 }
+
+public class KnowledgeTagDto
+{
+    public string KnowledgeId { get; set; }
+    public double Weight { get; set; }
+}

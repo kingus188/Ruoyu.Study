@@ -5,14 +5,8 @@ using System.Collections.Generic;
 
 namespace Ruoyu.Infrastructure.Study.Database;
 
-public class QuestionDbEngine : DbEngine
+public class QuestionDbEngine(DbExecutor executor) : DbEngine(executor, new List<TableDefine>
 {
-    public QuestionDbEngine(DbExecutor executor)
-        : base(executor, new List<TableDefine>
-        {
-            new(typeof(QuestionTable)),
-            new(typeof(QuestionKnowledgeTable)),
-        })
-    {
-    }
-}
+    new(typeof(QuestionTable)),
+    new(typeof(QuestionKnowledgeTable)),
+});

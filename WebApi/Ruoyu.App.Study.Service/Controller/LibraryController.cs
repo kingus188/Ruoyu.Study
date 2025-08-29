@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Qz.Infra.Auth.WebApi.Controller.Base;
+using Qz.Infra.Database;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Model;
 using Qz.Infra.Database.Params;
@@ -26,8 +27,11 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
         = grpcFactory.Get<ImageService>(ServiceEnv.GrpcNames.Image);
 
     [HttpPost("Commit")]
-    [Authorize(Roles = RuoyuRoles.Assistants)]
-    public async Task<ActionResult<QuestionDto>> Commit([FromBody] AddQuestionDto request, [FromQuery] int grade, [FromQuery] int subject)
+    [Authorize(Roles = RuoyuRoles.Teachers)]
+    public async Task<ActionResult<QuestionDto>> Commit(
+        [FromBody] AddQuestionDto request, 
+        [FromQuery] int grade, 
+        [FromQuery] int subject)
     {
         if (grade < 1 
             || subject < 1 
@@ -45,8 +49,11 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
     }
 
     [HttpPost("Query")]
-    [Authorize(Roles = RuoyuRoles.Assistants)]
-    public async Task<ActionResult<PageResult<QuestionDto>>> Query([FromBody] QueryQuestionDto request, [FromQuery] int grade, [FromQuery] int subject)
+    [Authorize(Roles = RuoyuRoles.Teachers)]
+    public async Task<ActionResult<PageResult<QuestionDto>>> Query(
+        [FromBody] QueryQuestionDto request, 
+        [FromQuery] int grade, 
+        [FromQuery] int subject)
     {
         if (grade < 1 
             || subject < 1 
@@ -77,9 +84,148 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
         });
     }
 
+    /// <summary>
+    /// 给题目批量打知识点
+    /// </summary>
+    [HttpPost("Tag/Add/{id}")]
+    [Authorize(Roles = RuoyuRoles.Teachers)]
+    public async Task<ActionResult<int>> TagKnowledge(
+        [FromRoute] string id,
+        [FromQuery] int grade,
+        [FromQuery] int subject,
+        [FromBody] List<KnowledgeTagDto> tags)
+    {
+        if (grade < 1 || subject < 1 ||
+            string.IsNullOrWhiteSpace(id) ||
+            tags == null || tags.Count == 0)
+            return BadRequest();
+
+        return await this.RunTypeAsync(() =>
+        {
+            var svc = new QuestionKnowledgeService(subject, grade);
+            var pairs = tags.Select(t => (t.KnowledgeId, t.Weight)).ToList();
+            return svc.TagKnowledge(id, pairs);
+        });
+    }
+
+    /// <summary>
+    /// 移除题目的所有知识点
+    /// </summary>
+    [HttpPost("Tag/Remove/{id}")]
+    [Authorize(Roles = RuoyuRoles.Teachers)]
+    public async Task<ActionResult<bool>> RemoveAllTags(
+        [FromRoute] string id,
+        [FromQuery] int grade,
+        [FromQuery] int subject)
+    {
+        if (grade < 1 || subject < 1 || string.IsNullOrWhiteSpace(id))
+            return BadRequest();
+
+        return await this.RunTypeAsync(() =>
+        {
+            var svc = new QuestionKnowledgeService(subject, grade);
+            return svc.RemoveAllTags(id);
+        });
+    }
+
+    /// <summary>
+    /// 根据题目 ID 查询关联的全部知识点
+    /// </summary>
+    [HttpGet("Tag/{id}")]
+    [Authorize(Roles = RuoyuRoles.Teachers)]
+    public async Task<ActionResult<List<KnowledgeDto>>> GetTags(
+        [FromRoute] string id,
+        [FromQuery] int grade,
+        [FromQuery] int subject)
+    {
+        if (grade < 1 || subject < 1 || string.IsNullOrWhiteSpace(id))
+            return BadRequest();
+
+        return await this.RunTypeAsync(() =>
+        {
+            // 1. 取出题目-知识点关联表
+            var qkService = new QuestionKnowledgeService(subject, grade);
+            var qkList = qkService.GetByQuestion(id);
+            if (qkList.Count == 0) return [];
+
+            // 2. 根据 knowledgeId 批量查知识点详情
+            var ids = qkList.Select(x => x.KnowledgeId).ToList();
+            return KnowledgeService.Get(DbContainer.Get(), ids).Select(p => p.ToDto()).ToList();
+        });
+    }
+
+    /// <summary>
+    /// 根据知识点 id 分页查询题目
+    /// </summary>
+    [HttpGet("Tag/With/{knowledgeId}")]
+    [Authorize(Roles = RuoyuRoles.Teachers)]
+    public async Task<ActionResult<PageResult<QuestionDto>>> GetQuestionsByKnowledge(
+        [FromRoute] string knowledgeId,
+        [FromQuery] int grade,
+        [FromQuery] int subject,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20)
+    {
+        if (grade < 1 || subject < 1 ||
+            string.IsNullOrWhiteSpace(knowledgeId) ||
+            pageNumber < 1 || pageSize < 1 || pageSize > 50)
+        {
+            return BadRequest();
+        }
+
+        return await this.RunTypeAsync(() =>
+        {
+            var qkService = new QuestionKnowledgeService(subject, grade);
+            var questionIds = qkService.GetQuestionsByKnowledge(knowledgeId);
+
+            if (questionIds.Count == 0)
+            {
+                return new PageResult<QuestionDto>
+                {
+                    Items = [],
+                    PageNumber = pageNumber,
+                    TotalPage = 0,
+                    TotalCount = 0
+                };
+            }
+
+            // 分页
+            var totalCount = questionIds.Count;
+            var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+            var pagedIds = questionIds
+                           .Skip((pageNumber - 1) * pageSize)
+                           .Take(pageSize)
+                           .ToList();
+
+            // 取题目实体
+            var dbEngine = QuestionLibraryDb.GetQuestionDb(subject, grade);
+            var orderBy = new OrderByCondition(QuestionTable.CreatedAt, true);
+            var where = new WhereConditions()
+                        .In(QuestionTable.Id, pagedIds);
+            var questions = dbEngine.Select<QuestionEntity>(where, orderBy);
+
+            // 转 DTO
+            var items = questions
+                        .Select(q => q.ToDto(img =>
+                                    ThumbnailImage.Compress2M1280(img, _imageService)))
+                        .ToList();
+
+            return new PageResult<QuestionDto>
+            {
+                Items = items,
+                PageNumber = pageNumber,
+                TotalPage = totalPages,
+                TotalCount = totalCount
+            };
+        });
+    }
+
     [HttpGet]
     [Authorize(Roles = RuoyuRoles.AllUser)]
-    public async Task<ActionResult<QuestionDto>> Get([FromQuery] int grade, [FromQuery] int subject, [FromQuery] string id)
+    public async Task<ActionResult<QuestionDto>> Get(
+        [FromQuery] int grade, 
+        [FromQuery] int subject, 
+        [FromQuery] string id)
     {
         if(grade < 1 || subject < 1 || string.IsNullOrEmpty(id))
         {
@@ -89,7 +235,9 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
         return await this.RunTypeAsync(() =>
         {
             var dbEngine = QuestionLibraryDb.GetQuestionDb(subject, grade);
-            return dbEngine.SelectById<QuestionEntity>(id).ToDto(image => ThumbnailImage.Compress2M1280(image, _imageService));
+            return dbEngine.SelectById<QuestionEntity>(id)
+                .ToDto(image => 
+                    ThumbnailImage.Compress2M1280(image, _imageService));
         });
     }
 }

@@ -99,6 +99,11 @@ public static class KnowledgeService
         return dbEngine.SelectById<KnowledgeEntity>(id);
     }
 
+    public static List<KnowledgeEntity> Get(DbEngine dbEngine, List<string> ids)
+    {
+        return dbEngine.Select<KnowledgeEntity>(new WhereConditions().In(KnowledgeTable.Id, ids), null);
+    }
+
     public static bool Exist(DbEngine dbEngine, string name)
     {
         var where = new WhereConditions();

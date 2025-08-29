@@ -16,10 +16,11 @@ namespace Ruoyu.App.Study.Service.Controller;
 
 [ApiController]
 [Route("[controller]")]
-[Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.Assistants)]
+[Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.Teachers)]
 public class KnowledgeController : ControllerBase
 {
     [HttpPost("Add")]
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.Assistants)]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Add([FromBody] AddKnowledgeDto request)
@@ -45,6 +46,7 @@ public class KnowledgeController : ControllerBase
     }
 
     [HttpPost("Delete")]
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.Assistants)]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete([FromBody] StringPayload request)
@@ -73,6 +75,7 @@ public class KnowledgeController : ControllerBase
     }
 
     [HttpPost("Update")]
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles = RuoyuRoles.Assistants)]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(string), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update([FromBody] KnowledgeDto request)
