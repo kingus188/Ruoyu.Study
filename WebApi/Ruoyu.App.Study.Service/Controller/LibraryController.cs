@@ -21,13 +21,13 @@ namespace Ruoyu.App.Study.Service.Controller;
 
 [ApiController]
 [Route("[controller]")]
+[Authorize(Roles = RuoyuRoles.Teachers)]
 public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
     private readonly ImageService _imageService
         = grpcFactory.Get<ImageService>(ServiceEnv.GrpcNames.Image);
 
     [HttpPost("Commit")]
-    [Authorize(Roles = RuoyuRoles.Teachers)]
     public async Task<ActionResult<QuestionDto>> Commit(
         [FromBody] AddQuestionDto request, 
         [FromQuery] int grade, 
@@ -49,7 +49,6 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
     }
 
     [HttpPost("Query")]
-    [Authorize(Roles = RuoyuRoles.Teachers)]
     public async Task<ActionResult<PageResult<QuestionDto>>> Query(
         [FromBody] QueryQuestionDto request, 
         [FromQuery] int grade, 
@@ -88,7 +87,6 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
     /// 给题目批量打知识点
     /// </summary>
     [HttpPost("Tag/Add/{id}")]
-    [Authorize(Roles = RuoyuRoles.Teachers)]
     public async Task<ActionResult<int>> TagKnowledge(
         [FromRoute] string id,
         [FromQuery] int grade,
@@ -104,7 +102,7 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
         {
             var svc = new QuestionKnowledgeService(subject, grade);
             var pairs = tags.Select(t => (t.KnowledgeId, t.Weight)).ToList();
-            return svc.TagKnowledge(id, pairs);
+            return svc.Tag(id, pairs);
         });
     }
 
@@ -112,7 +110,6 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
     /// 移除题目的所有知识点
     /// </summary>
     [HttpPost("Tag/Remove/{id}")]
-    [Authorize(Roles = RuoyuRoles.Teachers)]
     public async Task<ActionResult<bool>> RemoveAllTags(
         [FromRoute] string id,
         [FromQuery] int grade,
@@ -132,7 +129,6 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
     /// 根据题目 ID 查询关联的全部知识点
     /// </summary>
     [HttpGet("Tag/{id}")]
-    [Authorize(Roles = RuoyuRoles.Teachers)]
     public async Task<ActionResult<List<KnowledgeDto>>> GetTags(
         [FromRoute] string id,
         [FromQuery] int grade,
@@ -158,7 +154,6 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
     /// 根据知识点 id 分页查询题目
     /// </summary>
     [HttpGet("Tag/With/{knowledgeId}")]
-    [Authorize(Roles = RuoyuRoles.Teachers)]
     public async Task<ActionResult<PageResult<QuestionDto>>> GetQuestionsByKnowledge(
         [FromRoute] string knowledgeId,
         [FromQuery] int grade,
@@ -176,7 +171,7 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
         return await this.RunTypeAsync(() =>
         {
             var qkService = new QuestionKnowledgeService(subject, grade);
-            var questionIds = qkService.GetQuestionsByKnowledge(knowledgeId);
+            var questionIds = qkService.GetQuestionsByTag(knowledgeId);
 
             if (questionIds.Count == 0)
             {

@@ -12,18 +12,38 @@ public class QuestionKnowledgeService(int subject, int grade) : QuestionServiceB
     /// <summary>
     /// 给题目批量打知识点
     /// </summary>
-    public int TagKnowledge(string questionId, IList<(string knowledgeId, double weight)> tags)
+    /// <summary>
+    /// 给题目批量打知识点（仅保留与题目 grade/subject 匹配的知识点）
+    /// </summary>
+    public int Tag(string questionId, IList<(string knowledgeId, double weight)> tags)
     {
         if (string.IsNullOrWhiteSpace(questionId) || tags == null || tags.Count == 0)
             return 0;
 
         var db = GetDbEngine();
 
-        // 1. 查出该题已有知识点，避免重复
+        /* 1. 题目必须存在 */
+        if (!db.Exist(QuestionTable.TableName, new WhereConditions(QuestionTable.Id, questionId))) return 0;
+
+        /* 2. 一次性把将要绑定的知识点全部查出来 */
+        var ids = tags.Select(t => t.knowledgeId).Distinct().ToList();
+        var tagEntities = KnowledgeService.Get(db, ids)
+            .ToDictionary(k => k.Id, StringComparer.OrdinalIgnoreCase);
+
+        /* 3. 过滤：知识点必须与题目的 grade/subject 一致 */
+        var validTags = tags.Where(t =>
+                tagEntities.TryGetValue(t.knowledgeId, out var k) &&
+                k.Grade == Grade &&
+                k.Subject == Subject)
+            .ToList();
+
+        if (validTags.Count == 0) return 0;
+
+        /* 4. 去重：已有绑定关系不再插入 */
         var existing = GetByQuestion(questionId)
             .ToDictionary(x => x.KnowledgeId, StringComparer.OrdinalIgnoreCase);
 
-        var toInsert = tags
+        var toInsert = validTags
             .Where(t => !existing.ContainsKey(t.knowledgeId))
             .Select(t => new QuestionKnowledgeEntity
             {
@@ -35,6 +55,8 @@ public class QuestionKnowledgeService(int subject, int grade) : QuestionServiceB
             .ToList();
 
         if (toInsert.Count == 0) return 0;
+
+        /* 5. 事务批量插入 */
         return db.Executor.Transaction(tran => db.Insert(toInsert, 100, null, tran));
     }
 
@@ -59,7 +81,7 @@ public class QuestionKnowledgeService(int subject, int grade) : QuestionServiceB
     /// <summary>
     /// 根据知识点反查题目 Id
     /// </summary>
-    public List<string> GetQuestionsByKnowledge(string knowledgeId)
+    public List<string> GetQuestionsByTag(string knowledgeId)
     {
         var where = new WhereConditions(QuestionKnowledgeTable.KnowledgeId, knowledgeId);
         return GetDbEngine()
