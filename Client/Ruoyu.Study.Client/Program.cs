@@ -44,6 +44,7 @@ internal static class Program
         mainForm.Init(loginForm.LoginStatus);
         mainForm.DisableTokenMenu();
         mainForm.SetTitle("JZ");
+        mainForm.Version = "1.0.0";
 #if !DEBUG
             mainForm.WindowState = FormWindowState.Maximized;
 #endif
