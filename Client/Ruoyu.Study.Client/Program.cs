@@ -1,4 +1,4 @@
-using Qz.Infra.Auth.WebApi.Client.Dto;
+Ôªøusing Qz.Infra.Auth.WebApi.Client.Dto;
 using Qz.Infra.Auth.WinForms.Base;
 using System;
 using System.Collections.Generic;
@@ -19,7 +19,7 @@ internal static class Program
         Application.SetHighDpiMode(HighDpiMode.SystemAware);
 
         var loginForm = new LoginForm();
-        loginForm.Text = @"µ«¬º";
+        loginForm.Text = @"ÁôªÂΩï";
 #if DEBUG
         loginForm.ServerAddress = "https://jz.quantumzhou.com/api";
         loginForm.ServerAddress = "https://test.jz.quantumzhou.com/api";
@@ -28,7 +28,7 @@ internal static class Program
         loginForm.SetDefaultValue("Parent", "qwe123");
 #else
             loginForm.ServerAddress = "https://jz.quantumzhou.com/api";
-            loginForm.SetDefaultValue("”√ªß√˚", "√‹¬Î", false);
+            loginForm.SetDefaultValue("Áî®Êà∑Âêç", "ÂØÜÁ†Å", false);
             loginForm.DisableServerAddress();
 #endif
         loginForm.DisableLoginMethod();
