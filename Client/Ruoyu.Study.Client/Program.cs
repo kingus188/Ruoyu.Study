@@ -18,7 +18,7 @@ internal static class Program
         Application.SetCompatibleTextRenderingDefault(false);
         Application.SetHighDpiMode(HighDpiMode.SystemAware);
 
-        var loginForm = new LoginForm();
+        var loginForm = new SigninForm();
         loginForm.Text = @"登录";
 #if DEBUG
         loginForm.ServerAddress = "https://jz.quantumzhou.com/api";
