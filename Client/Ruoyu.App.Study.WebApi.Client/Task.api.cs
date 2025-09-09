@@ -10,36 +10,36 @@ public static class TaskApi
     public static string New(string stu, NewTaskDto data)
     {
         var ret = WebApiClient.Instance.PostWithToken<NewTaskDto, string>($"Task/New?stu={stu}", data);
-        return ret.Item2;
+        return ret.Data;
     }
 
     public static string Commit(string stu, TaskCommitDto data)
     {
         var ret = WebApiClient.Instance.PostWithToken($"Task/Commit?stu={stu}", data);
-        return ret.Item2;
+        return ret.Data;
     }
 
     public static List<TaskInfoDto> Unfinished(string stu)
     {
         var ret = WebApiClient.Instance.GetWithToken<List<TaskInfoDto>>($"Task/Unfinished?stu={stu}");
-        return ret.Item2;
+        return ret.Data;
     }
 
     public static List<TaskItemDto> Detail(string stu, string taskId)
     {
         var ret = WebApiClient.Instance.GetWithToken<List<TaskItemDto>>($"Task/Detail?id={taskId}&stu={stu}");
-        return ret.Item2;
+        return ret.Data;
     }
 
     public static List<string> Print(string stu, string taskId)
     {
         var ret = WebApiClient.Instance.GetWithToken<string[]>($"Task/Print?id={taskId}&stu={stu}");
-        return ret.Item2.ToList();
+        return ret.Data.ToList();
     }
 
     public static List<string> PrintMistake(string stu, string taskId)
     {
         var ret = WebApiClient.Instance.GetWithToken<string[]>($"Task/Print/Mistake?id={taskId}&stu={stu}");
-        return ret.Item2.ToList();
+        return ret.Data.ToList();
     }
 }

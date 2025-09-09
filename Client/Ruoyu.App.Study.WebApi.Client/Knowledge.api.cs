@@ -9,30 +9,30 @@ public static class Knowledge
     public static bool Add(AddKnowledgeDto data)
     {
         var ret = WebApiClient.Instance.PostWithToken<AddKnowledgeDto, bool>($"Knowledge/Add", data);
-        return ret.Item2;
+        return ret.Data;
     }
 
     public static bool Update(KnowledgeDto data)
     {
         var ret = WebApiClient.Instance.PostWithToken<AddKnowledgeDto, bool>($"Knowledge/Update", data);
-        return ret.Item2;
+        return ret.Data;
     }
 
     public static KnowledgeDto Get(string id)
     {
         var ret = WebApiClient.Instance.GetWithToken<KnowledgeDto>($"Knowledge/{id}");
-        return ret.Item2;
+        return ret.Data;
     }
 
     public static List<KnowledgeDto> Search(string name)
     {
         var ret = WebApiClient.Instance.GetWithToken<List<KnowledgeDto>>($"Knowledge?name={name}");
-        return ret.Item2;
+        return ret.Data;
     }
 
     public static List<KnowledgeDto> Sub(string id)
     {
         var ret = WebApiClient.Instance.GetWithToken<List<KnowledgeDto>>($"Knowledge/sub/{id}");
-        return ret.Item2;
+        return ret.Data;
     }
 }

@@ -29,14 +29,14 @@ public static class MistakeImageApi
     {
         var ret = WebApiClient.Instance.PostWithToken<object, List<MistakeProcessLogDto>>($"Mistake/Img/Logs?stu={stu}",
             new { Value = mistakeId });
-        return ret.Item2;
+        return ret.Data;
     }
 
     public static MistakeProcessLogDto LogDetail(string logId, string stu)
     {
         var ret = WebApiClient.Instance.PostWithToken<object, MistakeProcessLogDto>($"Mistake/Img/Logs/Detail?stu={stu}",
             new { Value = logId });
-        return ret.Item2;
+        return ret.Data;
     }
 
     public static MistakeProcessLogDto Upload(string mistakeId, byte[] image, string stu)
@@ -47,33 +47,33 @@ public static class MistakeImageApi
                 MistakeId = mistakeId,
                 ImageData = Convert.ToBase64String(image)
             });
-        return ret.Item2;
+        return ret.Data;
     }
 
     public static MistakeProcessLogDto Enhance(MistakeImgLogDto dto, string stu)
     {
         var ret = WebApiClient.Instance.PostWithToken<MistakeImgLogDto, MistakeProcessLogDto>($"Mistake/Img/Enhance?stu={stu}", dto);
-        return ret.Item2;
+        return ret.Data;
     }
 
     public static MistakeProcessLogDto Erase(MistakeImgLogDto dto, string stu)
     {
         var ret = WebApiClient.Instance.PostWithToken<MistakeImgLogDto, MistakeProcessLogDto>($"Mistake/Img/Erase?stu={stu}", dto);
-        return ret.Item2;
+        return ret.Data;
     }
 
     public static string TurnLeft(string mistakeId, string stu)
     {
         var ret = WebApiClient.Instance.PostWithToken<object, string>($"Mistake/Img/TurnLeft?stu={stu}",
             new { Value = mistakeId });
-        return ret.Item2;
+        return ret.Data;
     }
 
     public static string TurnRight(string mistakeId, string stu)
     {
         var ret = WebApiClient.Instance.PostWithToken<object, string>($"Mistake/Img/TurnRight?stu={stu}",
             new { Value = mistakeId });
-        return ret.Item2;
+        return ret.Data;
     }
 
     public static bool Accept(string logId, string mistakeId, string stu)
@@ -84,6 +84,6 @@ public static class MistakeImageApi
                 ProcessLogId = logId,
                 MistakeId = mistakeId,
             });
-        return ret.Item2;
+        return ret.Data;
     }
 }
