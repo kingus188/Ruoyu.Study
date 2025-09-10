@@ -18,45 +18,43 @@ internal static class Program
         Application.SetCompatibleTextRenderingDefault(false);
         Application.SetHighDpiMode(HighDpiMode.SystemAware);
 
-        var loginForm = new SignInForm();
-        loginForm.Text = @"登录";
+        var signInForm = new SignInForm();
+        signInForm.Text = @"登录";
 #if DEBUG
-        loginForm.ServerAddress = "https://jz.quantumzhou.com/api";
-        loginForm.ServerAddress = "https://test.jz.quantumzhou.com/api";
-        //loginForm.ServerAddress = "http://localhost:8001";
-        loginForm.SetDefaultValue("TestTeacher", "qwe123");
-        loginForm.SetDefaultValue("Parent", "qwe123");
+        signInForm.ServerAddress = "https://jz.quantumzhou.com/api";
+        signInForm.ServerAddress = "https://test.jz.quantumzhou.com/api";
+        //signInForm.ServerAddress = "http://localhost:8001";
+        signInForm.SetDefaultUserInfo("TestTeacher", "qwe123");
+        signInForm.SetDefaultUserInfo("Parent", "qwe123");
 #else
-            loginForm.ServerAddress = "https://jz.quantumzhou.com/api";
-            loginForm.SetDefaultValue("用户名", "密码", false);
-            loginForm.DisableServerAddress();
+        signInForm.ServerAddress = "https://jz.quantumzhou.com/api";
+        signInForm.DisableServerAddress();
 #endif
-        loginForm.DisableLoginMethod();
-        loginForm.CheckApiVersion = "1.0.0";
-        if (loginForm.ShowDialog() != DialogResult.OK 
-            || loginForm.LoginStatus == null 
-            || loginForm.LoginStatus.Authenticated == false) 
+        signInForm.DisableSignInMethod();
+        signInForm.CheckApiVersion = "1.0.0";
+
+        if (signInForm.Execute() == false) 
         { 
             return; 
         }
 
         var mainForm = new MainForm();
-        mainForm.Init(loginForm.LoginStatus);
+        mainForm.Init(signInForm.UserStatus);
         mainForm.DisableTokenMenu();
         mainForm.SetTitle("JZ");
         mainForm.Version = "1.0.0";
 #if !DEBUG
             mainForm.WindowState = FormWindowState.Maximized;
 #endif
-        mainForm.OnGetControl += role => GetControls(role, loginForm.LoginStatus);
+        mainForm.OnGetControl += role => GetControls(role, signInForm.UserStatus);
         Application.Run(mainForm);
     }
 
-    private static Dictionary<string, Control> GetControls(string role, LoginStatus loginStatus)
+    private static Dictionary<string, Control> GetControls(string role, UserStatus userStatus)
     {
         var ret = new Dictionary<string, Control>();
         var uclMain = new UclMain();
-        uclMain.Init(loginStatus);
+        uclMain.Init(userStatus);
         ret.Add(role, uclMain);
         return ret;
     }

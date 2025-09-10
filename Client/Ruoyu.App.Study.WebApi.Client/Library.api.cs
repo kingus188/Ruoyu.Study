@@ -14,13 +14,13 @@ public static class LibraryApi
 
     public static PageResultDto<QuestionDto> Query(int grade, int subject, QueryQuestionDto request)
     {
-        var ret = WebApiClient.Instance.PostWithToken<QueryQuestionDto, PageResultDto<QuestionDto>>($"Library/Query?grade={grade}&subject={subject}", request);
+        var ret = WebApiClient.Instance.PostWithToken<PageResultDto<QuestionDto>>($"Library/Query?grade={grade}&subject={subject}", request);
         return ret.Data;
     }
 
     public static QuestionDto Commit(int grade, int subject, AddQuestionDto request)
     {
-        var ret = WebApiClient.Instance.PostWithToken<AddQuestionDto, QuestionDto>($"Library/Commit?grade={grade}&subject={subject}", request);
+        var ret = WebApiClient.Instance.PostWithToken<QuestionDto>($"Library/Commit?grade={grade}&subject={subject}", request);
         return ret.Data;
     }
 }

@@ -13,7 +13,7 @@ namespace Ruoyu.Study.Client.Controls;
 
 public partial class UclQuestion : UserControl, IBusinessControl
 {
-    private LoginStatus _loginStatus;
+    private UserStatus _userStatus;
     private StuInfoDto _stuInfo;
     private int _subject;
 
@@ -27,9 +27,9 @@ public partial class UclQuestion : UserControl, IBusinessControl
         InitializeComponent();
     }
 
-    public void Init(LoginStatus loginStatus, StuInfoDto stuInfo, int subject)
+    public void Init(UserStatus userStatus, StuInfoDto stuInfo, int subject)
     {
-        _loginStatus = loginStatus;
+        _userStatus = userStatus;
         _stuInfo = stuInfo;
         _subject = subject;
 
@@ -67,7 +67,7 @@ public partial class UclQuestion : UserControl, IBusinessControl
     private void btn_Function_Click(object sender, EventArgs e)
     {
         if (_selected.Count <= 0) return;
-        if (!_loginStatus.IsTeacher()) return;
+        if (!_userStatus.IsTeacher()) return;
 
         using var form = new TaskDetailsForm();
         form.Init(_selected, _stuInfo, _subject);

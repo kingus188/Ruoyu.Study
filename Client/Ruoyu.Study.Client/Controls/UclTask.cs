@@ -12,7 +12,7 @@ namespace Ruoyu.Study.Client.Controls;
 
 public partial class UclTask : UserControl, IBusinessControl
 {
-    private LoginStatus _loginStatus;
+    private UserStatus _userStatus;
     private StuInfoDto _stuInfo;
     private int _subject;
 
@@ -34,14 +34,14 @@ public partial class UclTask : UserControl, IBusinessControl
         }
     }
 
-    public void Init(LoginStatus loginStatus, StuInfoDto stuInfo, int subject)
+    public void Init(UserStatus userStatus, StuInfoDto stuInfo, int subject)
     {
-        _loginStatus = loginStatus;
+        _userStatus = userStatus;
         _stuInfo = stuInfo;
         _subject = subject;
         ClearAll();
 
-        if(_loginStatus.IsTeacher() == false)
+        if(_userStatus.IsTeacher() == false)
         {
             btn_Delete.Visible = false;
         }
@@ -60,7 +60,7 @@ public partial class UclTask : UserControl, IBusinessControl
 
     private void btn_Delete_Click(object sender, EventArgs e)
     {
-        if (!_loginStatus.IsTeacher()) { return; }
+        if (!_userStatus.IsTeacher()) { return; }
 
         if (SelectedTask == null) return;
 
@@ -98,11 +98,11 @@ public partial class UclTask : UserControl, IBusinessControl
             return;
         }
 
-        if (_loginStatus.IsTeacher())
+        if (_userStatus.IsTeacher())
         {
             TeacherTaskItem(selected);
         }
-        else if (_loginStatus.IsParent())
+        else if (_userStatus.IsParent())
         {
             ParentsTaskItem(selected);
         }
@@ -148,7 +148,7 @@ public partial class UclTask : UserControl, IBusinessControl
         form.ButtonFunctionText = @"错误";
         form.ButtonSourceText = @"原题";
         form.ButtonOkText = @"正确";
-        form.ShowTaskItem(_subject, _stuInfo, _loginStatus, taskItem);
+        form.ShowTaskItem(_subject, _stuInfo, _userStatus, taskItem);
         if (form.ShowDialog() != DialogResult.OK) return;
 
         TaskTeacherApi.Grading(_stuInfo.Id, form.GetDataSourceItem<TaskGradingDto>());
@@ -161,7 +161,7 @@ public partial class UclTask : UserControl, IBusinessControl
         form.ButtonFunctionText = @"上传";
         form.ButtonSourceText = @"原题";
         form.ButtonOkText = @"提交";
-        form.ShowTaskItem(_subject, _stuInfo, _loginStatus, taskItem);
+        form.ShowTaskItem(_subject, _stuInfo, _userStatus, taskItem);
         if (form.ShowDialog() != DialogResult.OK) return;
 
         var message = TaskApi.Commit(_stuInfo.Id, form.GetDataSourceItem<TaskCommitDto>());

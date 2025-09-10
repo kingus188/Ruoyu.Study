@@ -5,5 +5,5 @@ namespace Ruoyu.Study.Client.Base;
 
 internal interface IBusinessControl
 {
-    void Init(LoginStatus loginStatus, StuInfoDto stuInfo, int subject);
+    void Init(UserStatus userStatus, StuInfoDto stuInfo, int subject);
 }

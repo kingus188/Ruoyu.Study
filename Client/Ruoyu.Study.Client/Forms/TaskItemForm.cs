@@ -13,7 +13,7 @@ public partial class TaskItemForm : ImageFormBase
 {
     private int _subject;
     private StuInfoDto _student;
-    private LoginStatus _loginStatus;
+    private UserStatus _userStatus;
     private TaskItemDto _taskItem;
 
     public TaskItemForm()
@@ -47,11 +47,11 @@ public partial class TaskItemForm : ImageFormBase
 
     private void btn_Function_Click(object sender, EventArgs e)
     {
-        if(_loginStatus.IsTeacher())
+        if(_userStatus.IsTeacher())
         {
             TaskIsWrong();
         }
-        else if(_loginStatus.IsParent())
+        else if(_userStatus.IsParent())
         {
             OpenImageFileDialog();
         }
@@ -66,11 +66,11 @@ public partial class TaskItemForm : ImageFormBase
 
     private void btn_Ok_Click(object sender, EventArgs e)
     {
-        if (_loginStatus.IsTeacher())
+        if (_userStatus.IsTeacher())
         {
             TaskIsPass();
         }
-        else if (_loginStatus.IsParent())
+        else if (_userStatus.IsParent())
         {
             CommitTask();
         }
@@ -166,11 +166,11 @@ public partial class TaskItemForm : ImageFormBase
         this.Text = $@"{stu.Name} - {SubjectApi.GetSubjectName(subject)} - {taskItem.ItemId}";
     }
 
-    public void ShowTaskItem(int subject, StuInfoDto student, LoginStatus loginStatus, TaskItemDto taskItem)
+    public void ShowTaskItem(int subject, StuInfoDto student, UserStatus userStatus, TaskItemDto taskItem)
     {
         _subject = subject;
         _student = student;
-        _loginStatus = loginStatus;
+        _userStatus = userStatus;
         _taskItem = taskItem;
 
         SetTitle(subject, student, taskItem);
@@ -185,11 +185,11 @@ public partial class TaskItemForm : ImageFormBase
             this.textBox.Text = taskItem.Feedback;
         }
 
-        if(_loginStatus.IsParent())
+        if(_userStatus.IsParent())
         {
             ShowImageByBase64String(taskItem.ResultImg);
         }
-        else if (_loginStatus.IsTeacher())
+        else if (_userStatus.IsTeacher())
         {
             if(!string.IsNullOrEmpty(taskItem.ResultImg))
             {

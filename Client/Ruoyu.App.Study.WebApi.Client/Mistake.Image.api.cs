@@ -27,21 +27,21 @@ public static class MistakeImageApi
 
     public static List<MistakeProcessLogDto> Logs(string mistakeId, string stu)
     {
-        var ret = WebApiClient.Instance.PostWithToken<object, List<MistakeProcessLogDto>>($"Mistake/Img/Logs?stu={stu}",
+        var ret = WebApiClient.Instance.PostWithToken<List<MistakeProcessLogDto>>($"Mistake/Img/Logs?stu={stu}",
             new { Value = mistakeId });
         return ret.Data;
     }
 
     public static MistakeProcessLogDto LogDetail(string logId, string stu)
     {
-        var ret = WebApiClient.Instance.PostWithToken<object, MistakeProcessLogDto>($"Mistake/Img/Logs/Detail?stu={stu}",
+        var ret = WebApiClient.Instance.PostWithToken<MistakeProcessLogDto>($"Mistake/Img/Logs/Detail?stu={stu}",
             new { Value = logId });
         return ret.Data;
     }
 
     public static MistakeProcessLogDto Upload(string mistakeId, byte[] image, string stu)
     {
-        var ret = WebApiClient.Instance.PostWithToken<MistakeImgUploadDto, MistakeProcessLogDto>($"Mistake/Img/Upload?stu={stu}",
+        var ret = WebApiClient.Instance.PostWithToken<MistakeProcessLogDto>($"Mistake/Img/Upload?stu={stu}",
             new MistakeImgUploadDto
             {
                 MistakeId = mistakeId,
@@ -52,33 +52,33 @@ public static class MistakeImageApi
 
     public static MistakeProcessLogDto Enhance(MistakeImgLogDto dto, string stu)
     {
-        var ret = WebApiClient.Instance.PostWithToken<MistakeImgLogDto, MistakeProcessLogDto>($"Mistake/Img/Enhance?stu={stu}", dto);
+        var ret = WebApiClient.Instance.PostWithToken<MistakeProcessLogDto>($"Mistake/Img/Enhance?stu={stu}", dto);
         return ret.Data;
     }
 
     public static MistakeProcessLogDto Erase(MistakeImgLogDto dto, string stu)
     {
-        var ret = WebApiClient.Instance.PostWithToken<MistakeImgLogDto, MistakeProcessLogDto>($"Mistake/Img/Erase?stu={stu}", dto);
+        var ret = WebApiClient.Instance.PostWithToken<MistakeProcessLogDto>($"Mistake/Img/Erase?stu={stu}", dto);
         return ret.Data;
     }
 
     public static string TurnLeft(string mistakeId, string stu)
     {
-        var ret = WebApiClient.Instance.PostWithToken<object, string>($"Mistake/Img/TurnLeft?stu={stu}",
+        var ret = WebApiClient.Instance.PostWithToken<string>($"Mistake/Img/TurnLeft?stu={stu}",
             new { Value = mistakeId });
         return ret.Data;
     }
 
     public static string TurnRight(string mistakeId, string stu)
     {
-        var ret = WebApiClient.Instance.PostWithToken<object, string>($"Mistake/Img/TurnRight?stu={stu}",
+        var ret = WebApiClient.Instance.PostWithToken<string>($"Mistake/Img/TurnRight?stu={stu}",
             new { Value = mistakeId });
         return ret.Data;
     }
 
     public static bool Accept(string logId, string mistakeId, string stu)
     {
-        var ret = WebApiClient.Instance.PostWithToken<MistakeImgLogDto, bool>($"Mistake/Img/Accept?stu={stu}",
+        var ret = WebApiClient.Instance.PostWithToken<bool>($"Mistake/Img/Accept?stu={stu}",
             new MistakeImgLogDto
             {
                 ProcessLogId = logId,

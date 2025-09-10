@@ -14,7 +14,7 @@ public partial class UclMain : UserControl
 {
     private readonly List<UserControl> _businessControls = [];
     private readonly int _subject = 1;
-    private LoginStatus _loginStatus;
+    private UserStatus _userStatus;
 
     public UclMain()
     {
@@ -22,18 +22,18 @@ public partial class UclMain : UserControl
         tabControl.Controls.Clear();
     }
 
-    public void Init(LoginStatus loginStatus)
+    public void Init(UserStatus userStatus)
     {
-        _loginStatus = loginStatus;
+        _userStatus = userStatus;
 
-        if(_loginStatus.IsTeacher())
+        if(_userStatus.IsTeacher())
         {
             AddTablePage("查阅错题", new UclMistake());
             AddTablePage("批改作业", new UclTask());
             AddTablePage("题库管理", new UclQuestion());
             AddTablePage("知识点管理", new UclKnowledge());
         }
-        else if(_loginStatus.IsParent())
+        else if(_userStatus.IsParent())
         {
             AddTablePage("错题管理", new UclMistake());
             AddTablePage("提交作业", new UclTask());
@@ -65,7 +65,7 @@ public partial class UclMain : UserControl
         {
             if (control is IBusinessControl table)
             {
-                table.Init(_loginStatus, stu, _subject);
+                table.Init(_userStatus, stu, _subject);
             }
         }
     }

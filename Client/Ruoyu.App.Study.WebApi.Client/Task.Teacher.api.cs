@@ -7,13 +7,13 @@ public static class TaskTeacherApi
 {
     public static bool Grading(string stu, TaskGradingDto data)
     {
-        var ret = WebApiClient.Instance.PostWithToken<TaskGradingDto, bool>($"Task/Teacher/Grading?stu={stu}", data);
+        var ret = WebApiClient.Instance.PostWithToken<bool>($"Task/Teacher/Grading?stu={stu}", data);
         return ret.Data;
     }
 
     public static bool Delete(string stu, string taskId)
     {
-        var ret = WebApiClient.Instance.PostWithToken<object, bool>($"Task/Teacher/Delete?stu={stu}", new { Value = taskId });
+        var ret = WebApiClient.Instance.PostWithToken<bool>($"Task/Teacher/Delete?stu={stu}", new { Value = taskId });
         return ret.Data;
     }
 }

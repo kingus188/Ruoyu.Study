@@ -8,13 +8,13 @@ public static class Knowledge
 {
     public static bool Add(AddKnowledgeDto data)
     {
-        var ret = WebApiClient.Instance.PostWithToken<AddKnowledgeDto, bool>($"Knowledge/Add", data);
+        var ret = WebApiClient.Instance.PostWithToken<bool>($"Knowledge/Add", data);
         return ret.Data;
     }
 
     public static bool Update(KnowledgeDto data)
     {
-        var ret = WebApiClient.Instance.PostWithToken<AddKnowledgeDto, bool>($"Knowledge/Update", data);
+        var ret = WebApiClient.Instance.PostWithToken<bool>($"Knowledge/Update", data);
         return ret.Data;
     }
 

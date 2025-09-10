@@ -9,7 +9,7 @@ public static class TaskApi
 {
     public static string New(string stu, NewTaskDto data)
     {
-        var ret = WebApiClient.Instance.PostWithToken<NewTaskDto, string>($"Task/New?stu={stu}", data);
+        var ret = WebApiClient.Instance.PostWithToken<string>($"Task/New?stu={stu}", data);
         return ret.Data;
     }
 
