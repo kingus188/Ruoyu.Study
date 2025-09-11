@@ -13,16 +13,11 @@ public static class Roles
 
     public static bool IsTeacher(string role)
     {
-        return role is (Roles.Teacher or Roles.Assistant or Roles.Consultant);
+        return role is Teacher or Consultant;
     }
 
-    public static bool IsTeacher(this UserStatus loginStatus)
+    public static bool IsParent(string role)
     {
-        return IsTeacher(loginStatus.Role);
-    }
-
-    public static bool IsParent(this UserStatus loginStatus)
-    {
-        return loginStatus.Role is Roles.Parents;
+        return role is Roles.Parents;
     }
 }

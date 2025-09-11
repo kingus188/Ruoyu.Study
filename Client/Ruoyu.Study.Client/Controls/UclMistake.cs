@@ -13,7 +13,7 @@ namespace Ruoyu.Study.Client.Controls;
 
 public partial class UclMistake : UserControl, IBusinessControl
 {
-    private UserStatus _userStatus;
+    private string _role;
     private StuInfoDto _stuInfo;
     private int _subject;
 
@@ -30,22 +30,22 @@ public partial class UclMistake : UserControl, IBusinessControl
         InitializeComponent();
     }
 
-    public void Init(UserStatus userStatus, StuInfoDto stuInfo, int subject)
+    public void Init(string role, StuInfoDto stuInfo, int subject)
     {
-        _userStatus = userStatus;
+        _role = role;
         _stuInfo = stuInfo;
         _subject = subject;
 
         _queryCondition.SubjectId = _subject;
 
-        if (_userStatus.IsTeacher())
+        if (Roles.IsTeacher(role))
         {
             SetQueryArchived(true);
             cbx_Archived.Visible = false;
             btn_Function.Text = @"已选";
             btn_Delete.Visible = false;
         }
-        else if (_userStatus.IsParent())
+        else if (Roles.IsParent(role))
         {
             SetQueryArchived(false);
             btn_Function.Text = @"上传错题";
@@ -122,11 +122,11 @@ public partial class UclMistake : UserControl, IBusinessControl
 
         var mistake = MistakeApi.Detail(selected.Id, _stuInfo.Id, true);
 
-        if (_userStatus.IsTeacher())
+        if (Roles.IsTeacher(_role))
         {
             TeacherCheckMistake(mistake);
         }
-        else if (_userStatus.IsParent())
+        else if (Roles.IsParent(_role))
         {
             ParentUpdateMistake(mistake);
         }
@@ -134,11 +134,11 @@ public partial class UclMistake : UserControl, IBusinessControl
 
     private void btn_Function_Click(object sender, EventArgs e)
     {
-        if (_userStatus.IsTeacher())
+        if (Roles.IsTeacher(_role))
         {
             TeacherCreateTask();
         }
-        else if (_userStatus.IsParent())
+        else if (Roles.IsParent(_role))
         {
             ParentAddMistake();
         }
@@ -146,7 +146,7 @@ public partial class UclMistake : UserControl, IBusinessControl
 
     private void btn_Delete_Click(object sender, EventArgs e)
     {
-        if(!_userStatus.IsParent()) { return; }
+        if(!Roles.IsParent(_role)) { return; }
         if (this.dataGridView.SelectedRows.Count <= 0
             || this.dataGridView.SelectedRows[0].DataBoundItem is not MistakeDto selected)
         {
@@ -193,7 +193,7 @@ public partial class UclMistake : UserControl, IBusinessControl
     private void TeacherCreateTask()
     {
         if (_selected.Count <= 0) return;
-        if (!_userStatus.IsTeacher()) return;
+        if (!Roles.IsTeacher(_role)) return;
 
         using var form = new TaskDetailsForm();
         form.Init(_selected, _stuInfo, _subject);
@@ -206,7 +206,7 @@ public partial class UclMistake : UserControl, IBusinessControl
 
     private void TeacherCheckMistake(MistakeDto mistake)
     {
-        if (mistake == null || !_userStatus.IsTeacher())
+        if (mistake == null || !Roles.IsTeacher(_role))
         {
             MessageBox.Show(@"无效操作");
             return;
@@ -233,7 +233,7 @@ public partial class UclMistake : UserControl, IBusinessControl
 
     private void ParentUpdateMistake(MistakeDto mistake)
     {
-        if (mistake == null || _userStatus.IsTeacher())
+        if (mistake == null || Roles.IsTeacher(_role))
         {
             MessageBox.Show(@"无效操作");
             return;
@@ -258,7 +258,7 @@ public partial class UclMistake : UserControl, IBusinessControl
 
     private void ParentAddMistake()
     {
-        if (_userStatus.IsTeacher()) return;
+        if (Roles.IsTeacher(_role)) return;
         using var form = new ShowImageForm();
         form.SetTitle(_subject, _stuInfo.Grade, _stuInfo);
         form.OpenImageFileDialog();

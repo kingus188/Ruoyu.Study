@@ -12,7 +12,7 @@ namespace Ruoyu.Study.Client.Controls;
 
 public partial class UclTask : UserControl, IBusinessControl
 {
-    private UserStatus _userStatus;
+    private string _role;
     private StuInfoDto _stuInfo;
     private int _subject;
 
@@ -34,14 +34,14 @@ public partial class UclTask : UserControl, IBusinessControl
         }
     }
 
-    public void Init(UserStatus userStatus, StuInfoDto stuInfo, int subject)
+    public void Init(string role, StuInfoDto stuInfo, int subject)
     {
-        _userStatus = userStatus;
+        _role = role;
         _stuInfo = stuInfo;
         _subject = subject;
         ClearAll();
 
-        if(_userStatus.IsTeacher() == false)
+        if(Roles.IsTeacher(_role) == false)
         {
             btn_Delete.Visible = false;
         }
@@ -60,7 +60,7 @@ public partial class UclTask : UserControl, IBusinessControl
 
     private void btn_Delete_Click(object sender, EventArgs e)
     {
-        if (!_userStatus.IsTeacher()) { return; }
+        if (!Roles.IsTeacher(_role)) { return; }
 
         if (SelectedTask == null) return;
 
@@ -98,11 +98,11 @@ public partial class UclTask : UserControl, IBusinessControl
             return;
         }
 
-        if (_userStatus.IsTeacher())
+        if (Roles.IsTeacher(_role))
         {
             TeacherTaskItem(selected);
         }
-        else if (_userStatus.IsParent())
+        else if (Roles.IsParent(_role))
         {
             ParentsTaskItem(selected);
         }
@@ -148,7 +148,7 @@ public partial class UclTask : UserControl, IBusinessControl
         form.ButtonFunctionText = @"错误";
         form.ButtonSourceText = @"原题";
         form.ButtonOkText = @"正确";
-        form.ShowTaskItem(_subject, _stuInfo, _userStatus, taskItem);
+        form.ShowTaskItem(_subject, _stuInfo, _role, taskItem);
         if (form.ShowDialog() != DialogResult.OK) return;
 
         TaskTeacherApi.Grading(_stuInfo.Id, form.GetDataSourceItem<TaskGradingDto>());
@@ -161,7 +161,7 @@ public partial class UclTask : UserControl, IBusinessControl
         form.ButtonFunctionText = @"上传";
         form.ButtonSourceText = @"原题";
         form.ButtonOkText = @"提交";
-        form.ShowTaskItem(_subject, _stuInfo, _userStatus, taskItem);
+        form.ShowTaskItem(_subject, _stuInfo, _role, taskItem);
         if (form.ShowDialog() != DialogResult.OK) return;
 
         var message = TaskApi.Commit(_stuInfo.Id, form.GetDataSourceItem<TaskCommitDto>());

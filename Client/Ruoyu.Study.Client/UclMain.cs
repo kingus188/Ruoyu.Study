@@ -1,5 +1,4 @@
-﻿using Qz.Infra.Auth.WebApi.Client.Dto;
-using Ruoyu.App.Dto;
+﻿using Ruoyu.App.Dto;
 using Ruoyu.App.Study.WebApi.Client;
 using Ruoyu.Client.Base.Api;
 using Ruoyu.Study.Client.Base;
@@ -14,26 +13,25 @@ public partial class UclMain : UserControl
 {
     private readonly List<UserControl> _businessControls = [];
     private readonly int _subject = 1;
-    private UserStatus _userStatus;
+    private readonly string _role;
 
-    public UclMain()
+    public UclMain(string role = "")
     {
         InitializeComponent();
         tabControl.Controls.Clear();
+        _role = role;
     }
 
-    public void Init(UserStatus userStatus)
+    public void Init()
     {
-        _userStatus = userStatus;
-
-        if(_userStatus.IsTeacher())
+        if(Roles.IsTeacher(_role))
         {
             AddTablePage("查阅错题", new UclMistake());
             AddTablePage("批改作业", new UclTask());
             AddTablePage("题库管理", new UclQuestion());
             AddTablePage("知识点管理", new UclKnowledge());
         }
-        else if(_userStatus.IsParent())
+        else if(Roles.IsParent(_role))
         {
             AddTablePage("错题管理", new UclMistake());
             AddTablePage("提交作业", new UclTask());
@@ -65,7 +63,7 @@ public partial class UclMain : UserControl
         {
             if (control is IBusinessControl table)
             {
-                table.Init(_userStatus, stu, _subject);
+                table.Init(_role, stu, _subject);
             }
         }
     }

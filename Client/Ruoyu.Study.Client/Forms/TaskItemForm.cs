@@ -13,7 +13,7 @@ public partial class TaskItemForm : ImageFormBase
 {
     private int _subject;
     private StuInfoDto _student;
-    private UserStatus _userStatus;
+    private string _role;
     private TaskItemDto _taskItem;
 
     public TaskItemForm()
@@ -47,11 +47,11 @@ public partial class TaskItemForm : ImageFormBase
 
     private void btn_Function_Click(object sender, EventArgs e)
     {
-        if(_userStatus.IsTeacher())
+        if(Roles.IsTeacher(_role))
         {
             TaskIsWrong();
         }
-        else if(_userStatus.IsParent())
+        else if(Roles.IsParent(_role))
         {
             OpenImageFileDialog();
         }
@@ -66,11 +66,11 @@ public partial class TaskItemForm : ImageFormBase
 
     private void btn_Ok_Click(object sender, EventArgs e)
     {
-        if (_userStatus.IsTeacher())
+        if (Roles.IsTeacher(_role))
         {
             TaskIsPass();
         }
-        else if (_userStatus.IsParent())
+        else if (Roles.IsParent(_role))
         {
             CommitTask();
         }
@@ -166,11 +166,11 @@ public partial class TaskItemForm : ImageFormBase
         this.Text = $@"{stu.Name} - {SubjectApi.GetSubjectName(subject)} - {taskItem.ItemId}";
     }
 
-    public void ShowTaskItem(int subject, StuInfoDto student, UserStatus userStatus, TaskItemDto taskItem)
+    public void ShowTaskItem(int subject, StuInfoDto student, string role, TaskItemDto taskItem)
     {
         _subject = subject;
         _student = student;
-        _userStatus = userStatus;
+        _role = role;
         _taskItem = taskItem;
 
         SetTitle(subject, student, taskItem);
@@ -185,11 +185,11 @@ public partial class TaskItemForm : ImageFormBase
             this.textBox.Text = taskItem.Feedback;
         }
 
-        if(_userStatus.IsParent())
+        if(Roles.IsParent(_role))
         {
             ShowImageByBase64String(taskItem.ResultImg);
         }
-        else if (_userStatus.IsTeacher())
+        else if (Roles.IsTeacher(_role))
         {
             if(!string.IsNullOrEmpty(taskItem.ResultImg))
             {

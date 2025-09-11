@@ -33,29 +33,19 @@ internal static class Program
         signInForm.DisableSignInMethod();
         signInForm.CheckApiVersion = "1.0.0";
 
-        if (signInForm.Execute() == false) 
-        { 
-            return; 
+        if (signInForm.Try() == false)
+        {
+            return;
         }
 
-        var mainForm = new MainForm();
-        mainForm.Init(signInForm.UserStatus);
+        var mainForm = new MainForm(signInForm.UserStatus);
         mainForm.DisableTokenMenu();
         mainForm.SetTitle("JZ");
-        mainForm.Version = "1.0.0";
+        mainForm.ClientVersion = "1.0.0";
 #if !DEBUG
             mainForm.WindowState = FormWindowState.Maximized;
 #endif
-        mainForm.OnGetControl += role => GetControls(role, signInForm.UserStatus);
+        mainForm.AddProvider(new ControlProvider());
         Application.Run(mainForm);
-    }
-
-    private static Dictionary<string, Control> GetControls(string role, UserStatus userStatus)
-    {
-        var ret = new Dictionary<string, Control>();
-        var uclMain = new UclMain();
-        uclMain.Init(userStatus);
-        ret.Add(role, uclMain);
-        return ret;
     }
 }
