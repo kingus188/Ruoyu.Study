@@ -1,7 +1,8 @@
 ﻿using Qz.Infra.Auth.WinForms.Base;
-using Ruoyu.Study.Client;
 using System.Collections.Generic;
 using System.Windows.Forms;
+
+namespace Ruoyu.Study.Client;
 
 public class ControlProvider : IControlProvider
 {
