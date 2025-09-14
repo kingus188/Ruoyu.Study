@@ -1,7 +1,5 @@
-﻿using Qz.Infra.Auth.WebApi.Client.Dto;
-using Qz.Infra.Auth.WinForms.Base;
+﻿using Qz.Infra.Auth.WinForms.Base;
 using System;
-using System.Collections.Generic;
 using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client;
@@ -25,7 +23,7 @@ internal static class Program
         signInForm.ServerAddress = "https://test.jz.quantumzhou.com/api";
         //signInForm.ServerAddress = "http://localhost:8001";
         signInForm.SetDefaultUserInfo("TestTeacher", "qwe123");
-        signInForm.SetDefaultUserInfo("Parent", "qwe123");
+        //signInForm.SetDefaultUserInfo("Parent", "qwe123");
 #else
         signInForm.ServerAddress = "https://jz.quantumzhou.com/api";
         signInForm.DisableServerAddress();

@@ -12,7 +12,7 @@ public class ControlProvider : IControlProvider
         ucl.Init();
         var controls = new List<KeyValuePair<string, Control>>
         {
-            new(role, ucl)
+            new(string.Empty, ucl)
         };
         return controls;
     }

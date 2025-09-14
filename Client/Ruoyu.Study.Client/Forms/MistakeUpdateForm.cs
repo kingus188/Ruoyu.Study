@@ -20,9 +20,9 @@ public partial class MistakeUpdateForm : ImageFormBase
         InitializeComponent();
     }
 
-    protected override void SetMinMaxSize()
+    protected override void SetMinSize()
     {
-        base.SetMinMaxSize();
+        base.SetMinSize();
         MinimumSize = new Size(534, 193);
     }
 

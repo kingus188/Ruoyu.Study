@@ -21,9 +21,9 @@ public partial class ShowImageForm : ImageFormBase
         set => this.btn_Ok.Text = value;
     }
 
-    protected override void SetMinMaxSize()
+    protected override void SetMinSize()
     {
-        base.SetMinMaxSize();
+        base.SetMinSize();
         MinimumSize = new System.Drawing.Size(200, 150);
     }
 

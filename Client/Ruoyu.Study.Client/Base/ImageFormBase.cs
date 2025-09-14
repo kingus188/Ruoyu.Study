@@ -9,6 +9,8 @@ namespace Ruoyu.Study.Client.Base;
 public class ImageFormBase : Form
 {
     #region Fields
+    private readonly Size _autoMaxSize = new(2048, 1152);
+
     private Panel _contentPanel;
     private PictureBox _pictureBox;
 
@@ -66,9 +68,8 @@ public class ImageFormBase : Form
         throw new EntryPointNotFoundException();
     }
 
-    protected virtual void SetMinMaxSize()
+    protected virtual void SetMinSize()
     {
-        MaximumSize = new Size(1280, 960);
         MinimumSize = new Size(280, 150);
     }
 
@@ -88,7 +89,7 @@ public class ImageFormBase : Form
 
     protected void ShowImage(byte[] bytes)
     {
-        SetMinMaxSize();
+        SetMinSize();
 
         var pal = GetContentPanel();
         var picBox = GetPictureBox();
@@ -126,7 +127,7 @@ public class ImageFormBase : Form
         else
         {
             var height = Height + (picBox.Height - pal.Height);
-            Height = height > MaximumSize.Height ? MaximumSize.Height : height;
+            Height = height > _autoMaxSize.Height ? _autoMaxSize.Height : height;
         }
 
         if (pal.Width > picBox.Width)
@@ -137,7 +138,7 @@ public class ImageFormBase : Form
         else
         {
             var width = Width + (picBox.Width - pal.Width);
-            Width = width > MaximumSize.Width ? MaximumSize.Width : width;
+            Width = width > _autoMaxSize.Width ? _autoMaxSize.Width : width;
         }
     }
 

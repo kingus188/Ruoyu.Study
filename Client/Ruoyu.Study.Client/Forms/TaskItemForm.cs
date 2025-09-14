@@ -1,5 +1,4 @@
-﻿using Qz.Infra.Auth.WebApi.Client.Dto;
-using Ruoyu.App.Dto;
+﻿using Ruoyu.App.Dto;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.WebApi.Client;
 using Ruoyu.Client.Base.Api;
@@ -39,9 +38,9 @@ public partial class TaskItemForm : ImageFormBase
         set => this.btn_Ok.Text = value;
     }
 
-    protected override void SetMinMaxSize()
+    protected override void SetMinSize()
     {
-        base.SetMinMaxSize();
+        base.SetMinSize();
         MinimumSize = new System.Drawing.Size(275, 200);
     }
 
@@ -198,8 +197,17 @@ public partial class TaskItemForm : ImageFormBase
             else
             {
                 this.pal_Bottom.Visible = false;
-                var question = LibraryApi.Get(_student.Grade, _subject, _taskItem.LibraryId);
-                ShowImageByBase64String(question.Picture);
+                try
+                {
+                    var question = LibraryApi.Get(_student.Grade, _subject, _taskItem.LibraryId);
+                    ShowImageByBase64String(question.Picture);
+                }
+                catch
+                {
+                    MessageBox.Show("获取题库信息失败");
+                    DialogResult = DialogResult.Cancel;
+                    this.Close();
+                }
             }
         }
     }

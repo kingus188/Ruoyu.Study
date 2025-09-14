@@ -10,9 +10,9 @@ public partial class QuestionUploadForm : ImageFormBase
         InitializeComponent();
     }
 
-    protected override void SetMinMaxSize()
+    protected override void SetMinSize()
     {
-        base.SetMinMaxSize();
+        base.SetMinSize();
         MinimumSize = new System.Drawing.Size(300, 210);
     }
 
