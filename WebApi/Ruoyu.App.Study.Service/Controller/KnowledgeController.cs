@@ -173,4 +173,29 @@ public class KnowledgeController : ControllerBase
             };
         });
     }
+
+    [HttpGet("Filter")]
+    public async Task<ActionResult<PageResult<KnowledgeDto>>> GetByGradeAndSubject(
+        [FromQuery] string grade, 
+        [FromQuery] string subject, 
+        [FromQuery] int pageNum = 1,
+        [FromQuery] int pageSize = 10)
+    {
+        if (pageNum < 1 || pageSize < 1)
+        {
+            return BadRequest();
+        }
+
+        return await this.RunTypeAsync(() =>
+        {
+            var entities = KnowledgeService.GetByGradeAndSubject(grade, subject, pageNum, pageSize, out var totalPages, out var totalCount);
+            return new PageResult<KnowledgeDto>
+            {
+                Items = entities.Select(p => p.ToDto()).ToList(),
+                PageNumber = pageNum,
+                TotalPage = totalPages,
+                TotalCount = totalCount
+            };
+        });
+    }
 }

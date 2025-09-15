@@ -132,4 +132,25 @@ public static class KnowledgeService
         var pageParam = new PageParam { PageNumber = pageNumber, PageSize = pageSize };
         return DbContainer.Get().PageSelect<KnowledgeEntity>(where, null, pageParam, out totalPages, out totalCount);
     }
+
+    public static List<KnowledgeEntity> GetByGradeAndSubject(string grade, string subject,
+        int pageNumber, int pageSize, out int totalPages, out int totalCount)
+    {
+        if (string.IsNullOrWhiteSpace(grade) && string.IsNullOrWhiteSpace(subject))
+        {
+            return GetAll(pageNumber, pageSize, out totalPages, out totalCount);
+        }
+
+        var where = new WhereConditions();
+        if (!string.IsNullOrWhiteSpace(grade))
+        {
+            where.Add(KnowledgeTable.Grade, grade);
+        }
+        if (!string.IsNullOrWhiteSpace(subject))
+        {
+            where.Add(KnowledgeTable.Subject, subject);
+        }
+        var pageParam = new PageParam { PageNumber = pageNumber, PageSize = pageSize };
+        return DbContainer.Get().PageSelect<KnowledgeEntity>(where, null, pageParam, out totalPages, out totalCount);
+    }
 }
