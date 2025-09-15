@@ -21,9 +21,9 @@ internal static class Program
 #if DEBUG
         signInForm.ServerAddress = "https://jz.quantumzhou.com/api";
         signInForm.ServerAddress = "https://test.jz.quantumzhou.com/api";
-        //signInForm.ServerAddress = "http://localhost:8001";
+        signInForm.ServerAddress = "http://localhost:8001";
         signInForm.SetDefaultUserInfo("TestTeacher", "qwe123");
-        //signInForm.SetDefaultUserInfo("Parent", "qwe123");
+        signInForm.SetDefaultUserInfo("Parent", "qwe123");
 #else
         signInForm.ServerAddress = "https://jz.quantumzhou.com/api";
         signInForm.DisableServerAddress();

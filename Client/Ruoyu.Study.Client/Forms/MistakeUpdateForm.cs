@@ -138,30 +138,12 @@ public partial class MistakeUpdateForm : ImageFormBase
         Close();
     }
 
-    private void btn_Comments_Click(object sender, System.EventArgs e)
+    private void btn_InfoUpdate_Click(object sender, System.EventArgs e)
     {
-        using var form = new CommentsForm();
-        form.ButtonOkText = @"修改";
-        if(!string.IsNullOrEmpty(_mistake.Comments))
+        using var form = new MistakeInfoUpdateForm(_stuInfo, _mistake);
+        if(form.ShowDialog(this) == DialogResult.OK)
         {
-            form.Value = _mistake.Comments;
-        }
-
-        if (form.ShowDialog(this) != DialogResult.OK) return;
-
-        var dto = new MistakeDto
-        {
-            Id = _mistake.Id,
-            Comments = form.Value
-        };
-        var success = MistakeApi.Update(_stuInfo.Id, dto);
-        if(success)
-        {
-            _mistake.Comments = dto.Comments;
-        }
-        else
-        {
-            MessageBox.Show(@"更新失败");
+            _mistake = form.Mistake;
         }
     }
 
