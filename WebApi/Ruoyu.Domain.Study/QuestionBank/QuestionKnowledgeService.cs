@@ -1,4 +1,5 @@
-﻿using Qz.Infra.Database.Condition;
+﻿using Qz.Infra.Database;
+using Qz.Infra.Database.Condition;
 using Ruoyu.Infrastructure.Study.Database.Entity.Question;
 using Ruoyu.Infrastructure.Study.Database.Tables.Question;
 using System;
@@ -27,7 +28,7 @@ public class QuestionKnowledgeService(int subject, int grade) : QuestionServiceB
 
         /* 2. 一次性把将要绑定的知识点全部查出来 */
         var ids = tags.Select(t => t.knowledgeId).Distinct().ToList();
-        var tagEntities = KnowledgeService.Get(db, ids)
+        var tagEntities = KnowledgeService.Get(DbContainer.Get(), ids)
             .ToDictionary(k => k.Id, StringComparer.OrdinalIgnoreCase);
 
         /* 3. 过滤：知识点必须与题目的 grade/subject 一致 */
