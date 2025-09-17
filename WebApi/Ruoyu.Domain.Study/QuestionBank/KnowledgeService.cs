@@ -127,10 +127,8 @@ public static class KnowledgeService
 
     public static List<KnowledgeEntity> GetAll(int pageNumber, int pageSize, out int totalPages, out int totalCount)
     {
-        var where = new WhereConditions()
-            .IsNull(KnowledgeTable.ParentId);
         var pageParam = new PageParam { PageNumber = pageNumber, PageSize = pageSize };
-        return DbContainer.Get().PageSelect<KnowledgeEntity>(where, null, pageParam, out totalPages, out totalCount);
+        return DbContainer.Get().PageSelect<KnowledgeEntity>(null, null, pageParam, out totalPages, out totalCount);
     }
 
     public static List<KnowledgeEntity> GetByGradeAndSubject(string grade, string subject,

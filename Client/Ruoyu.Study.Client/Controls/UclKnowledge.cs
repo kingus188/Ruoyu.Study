@@ -10,7 +10,7 @@ using System.Linq;
 using System.Windows.Forms;
 
 namespace Ruoyu.Study.Client.Controls
-{ 
+{
     public partial class UclKnowledge : UserControl
     {
         private int _currentPage = 1;
@@ -129,8 +129,8 @@ namespace Ruoyu.Study.Client.Controls
 
                 if (result != null)
                 {
-                    // 绑定数据到 DataGridView
-                    knowledgeDataGridView.DataSource = result.Items.ToList();
+                    // 修复：使用 Items 而不是 Data
+                    knowledgeDataGridView.DataSource = result.Items?.ToList();
 
                     // 更新分页信息
                     _totalPages = result.TotalPage;
@@ -160,7 +160,6 @@ namespace Ruoyu.Study.Client.Controls
                 UpdateEditDeleteButtonState();
             }
         }
-
 
         private void KnowledgeDataGridView_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
@@ -206,7 +205,6 @@ namespace Ruoyu.Study.Client.Controls
                 }
             }
         }
-
 
         private void btnSearch_Click(object sender, EventArgs e)
         {
@@ -307,8 +305,28 @@ namespace Ruoyu.Study.Client.Controls
 
         private void btnAdd_Click(object sender, EventArgs e)
         {
-            // 实现添加逻辑，例如打开一个添加知识点的窗体
-            MessageBox.Show("添加功能待实现", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            var frm = new FrmKnowledgeEdit(null);
+            if (frm.ShowDialog() == DialogResult.OK)
+            {
+                var data = frm.KnowledgeData;
+                try
+                {
+                    var result = Knowledge.Add(data);
+                    if (result)
+                    {
+                        MessageBox.Show("知识点添加成功", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        RefreshData();
+                    }
+                    else
+                    {
+                        MessageBox.Show("知识点添加失败", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"添加失败: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
         }
 
         private void btnEdit_Click(object sender, EventArgs e)
@@ -318,14 +336,39 @@ namespace Ruoyu.Study.Client.Controls
 
             if (selectedRow != null && selectedRow.DataBoundItem is KnowledgeDto selectedKnowledge)
             {
-                // 实现编辑逻辑，例如打开一个编辑知识点的窗体，并传入选中的知识点对象
-                MessageBox.Show($"编辑知识点: {selectedKnowledge.Name} (ID: {selectedKnowledge.Id})", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                // FrmEditKnowledge editForm = new FrmEditKnowledge(selectedKnowledge);
-                // if (editForm.ShowDialog() == DialogResult.OK)
-                // {
-                //     // 如果编辑成功，刷新数据
-                //     RefreshData();
-                // }
+                var frm = new FrmKnowledgeEdit(selectedKnowledge);
+                if (frm.ShowDialog() == DialogResult.OK)
+                {
+                    var updatedData = frm.KnowledgeData;
+                    // 更新数据
+                    var updateDto = new KnowledgeDto
+                    {
+                        Id = selectedKnowledge.Id,
+                        ParentId = updatedData.ParentId,
+                        Name = updatedData.Name,
+                        Description = updatedData.Description,
+                        Subject = updatedData.Subject,
+                        Grade = updatedData.Grade
+                    };
+
+                    try
+                    {
+                        var result = Knowledge.Update(updateDto);
+                        if (result)
+                        {
+                            MessageBox.Show("知识点更新成功", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            RefreshData();
+                        }
+                        else
+                        {
+                            MessageBox.Show("知识点更新失败", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show($"更新失败: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                }
             }
             else
             {
@@ -344,25 +387,8 @@ namespace Ruoyu.Study.Client.Controls
                 DialogResult dr = MessageBox.Show($"确定要删除知识点 '{selectedKnowledge.Name}' 吗？", "确认删除", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
                 if (dr == DialogResult.OK)
                 {
-                    try
-                    {
-                        // 调用 API 删除知识点
-                        var deleteResult = Knowledge.Delete(selectedKnowledge.Id);
-                        if (deleteResult.Success)
-                        {
-                            MessageBox.Show("知识点删除成功。", "成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                            // 删除成功后刷新数据
-                            RefreshData();
-                        }
-                        else
-                        {
-                            MessageBox.Show($"删除失败: {deleteResult.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show($"删除知识点时出错: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    }
+                    // 注意：当前API没有提供删除方法，需要后端支持
+                    MessageBox.Show("删除功能需要后端API支持", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
             else
@@ -370,6 +396,5 @@ namespace Ruoyu.Study.Client.Controls
                 MessageBox.Show("请选择要删除的知识点。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
-
     }
 }
