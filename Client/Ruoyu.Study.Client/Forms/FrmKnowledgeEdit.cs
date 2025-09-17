@@ -1,4 +1,4 @@
-﻿using Ruoyu.App.Study.Dto;
+using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Dto;
 using Ruoyu.Client.Base.Api;
 using Qz.Infra.Auth.WebApi.Client;
@@ -182,18 +182,34 @@ namespace Ruoyu.Study.Client.Forms
                 return;
             }
 
+            // 验证年级选择
+            if (cmbGrade.SelectedValue == null || !(cmbGrade.SelectedValue is int gradeId) || gradeId <= 0)
+            {
+                MessageBox.Show("请选择有效的年级。", "输入错误", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                cmbGrade.Focus();
+                return;
+            }
+
+            // 验证科目选择
+            if (cmbSubject.SelectedValue == null || !(cmbSubject.SelectedValue is int subjectId) || subjectId <= 0)
+            {
+                MessageBox.Show("请选择有效的科目。", "输入错误", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                cmbSubject.Focus();
+                return;
+            }
+
             // 获取年级和科目选择
             int? grade = null;
             int? subject = null;
             
-            if (cmbGrade.SelectedValue != null && cmbGrade.SelectedValue is int gradeId && gradeId > 0)
+            if (cmbGrade.SelectedValue != null && cmbGrade.SelectedValue is int gradeIdValue && gradeIdValue > 0)
             {
-                grade = gradeId;
+                grade = gradeIdValue;
             }
             
-            if (cmbSubject.SelectedValue != null && cmbSubject.SelectedValue is int subjectId && subjectId > 0)
+            if (cmbSubject.SelectedValue != null && cmbSubject.SelectedValue is int subjectIdValue && subjectIdValue > 0)
             {
-                subject = subjectId;
+                subject = subjectIdValue;
             }
 
             // 更新 KnowledgeData 对象
