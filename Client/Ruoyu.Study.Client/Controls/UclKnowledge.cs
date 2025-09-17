@@ -40,6 +40,8 @@ namespace Ruoyu.Study.Client.Controls
 
             // 设置 DataGridView 的 CellFormatting 事件处理器
             knowledgeDataGridView.CellFormatting += KnowledgeDataGridView_CellFormatting;
+            // 绑定完成后隐藏不需要显示的列
+            knowledgeDataGridView.DataBindingComplete += KnowledgeDataGridView_DataBindingComplete;
         }
 
         private void LoadGradeComboBox()
@@ -203,6 +205,19 @@ namespace Ruoyu.Study.Client.Controls
                     //     e.FormattingApplied = true;
                     // }
                 }
+            }
+        }
+
+        private void KnowledgeDataGridView_DataBindingComplete(object sender, DataGridViewBindingCompleteEventArgs e)
+        {
+            // 隐藏不需要展示的列
+            if (knowledgeDataGridView.Columns.Contains("Id"))
+            {
+                knowledgeDataGridView.Columns["Id"].Visible = false;
+            }
+            if (knowledgeDataGridView.Columns.Contains("ParentId"))
+            {
+                knowledgeDataGridView.Columns["ParentId"].Visible = false;
             }
         }
 
