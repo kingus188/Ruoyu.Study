@@ -88,9 +88,9 @@
             // 
             this.lblPageInfo.AutoEllipsis = true;
             this.lblPageInfo.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.lblPageInfo.Location = new System.Drawing.Point(570, 85);
+            this.lblPageInfo.Location = new System.Drawing.Point(610, 85);
             this.lblPageInfo.Name = "lblPageInfo";
-            this.lblPageInfo.Size = new System.Drawing.Size(210, 17);
+            this.lblPageInfo.Size = new System.Drawing.Size(170, 17);
             this.lblPageInfo.TabIndex = 15;
             this.lblPageInfo.Text = "分页信息";
             this.lblPageInfo.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
@@ -98,6 +98,7 @@
             // lblPageSize
             // 
             this.lblPageSize.AutoSize = true;
+            this.lblPageSize.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.lblPageSize.Location = new System.Drawing.Point(320, 90);
             this.lblPageSize.Name = "lblPageSize";
             this.lblPageSize.Size = new System.Drawing.Size(68, 17);
@@ -106,6 +107,7 @@
             // 
             // cmbPageSize
             // 
+            this.cmbPageSize.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.cmbPageSize.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cmbPageSize.FormattingEnabled = true;
             this.cmbPageSize.Items.AddRange(new object[] {
@@ -121,6 +123,7 @@
             // 
             // btnLastPage
             // 
+            this.btnLastPage.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.btnLastPage.Location = new System.Drawing.Point(565, 80);
             this.btnLastPage.Name = "btnLastPage";
             this.btnLastPage.Size = new System.Drawing.Size(40, 30);
@@ -131,6 +134,7 @@
             // 
             // btnNextPage
             // 
+            this.btnNextPage.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.btnNextPage.Location = new System.Drawing.Point(520, 80);
             this.btnNextPage.Name = "btnNextPage";
             this.btnNextPage.Size = new System.Drawing.Size(40, 30);
@@ -141,6 +145,7 @@
             // 
             // btnPrevPage
             // 
+            this.btnPrevPage.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.btnPrevPage.Location = new System.Drawing.Point(270, 80);
             this.btnPrevPage.Name = "btnPrevPage";
             this.btnPrevPage.Size = new System.Drawing.Size(40, 30);
@@ -151,6 +156,7 @@
             // 
             // btnFirstPage
             // 
+            this.btnFirstPage.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.btnFirstPage.Location = new System.Drawing.Point(225, 80);
             this.btnFirstPage.Name = "btnFirstPage";
             this.btnFirstPage.Size = new System.Drawing.Size(40, 30);
