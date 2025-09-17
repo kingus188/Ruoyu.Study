@@ -30,6 +30,8 @@
         {
             this.panelTop = new System.Windows.Forms.Panel();
             this.lblPageInfo = new System.Windows.Forms.Label();
+            this.lblPageSize = new System.Windows.Forms.Label();
+            this.cmbPageSize = new System.Windows.Forms.ComboBox();
             this.btnLastPage = new System.Windows.Forms.Button();
             this.btnNextPage = new System.Windows.Forms.Button();
             this.btnPrevPage = new System.Windows.Forms.Button();
@@ -58,6 +60,8 @@
             // 
             // panelTop
             // 
+            this.panelTop.Controls.Add(this.cmbPageSize);
+            this.panelTop.Controls.Add(this.lblPageSize);
             this.panelTop.Controls.Add(this.lblPageInfo);
             this.panelTop.Controls.Add(this.btnLastPage);
             this.panelTop.Controls.Add(this.btnNextPage);
@@ -82,16 +86,42 @@
             // 
             // lblPageInfo
             // 
-            this.lblPageInfo.AutoSize = true;
-            this.lblPageInfo.Location = new System.Drawing.Point(320, 85);
+            this.lblPageInfo.AutoEllipsis = true;
+            this.lblPageInfo.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.lblPageInfo.Location = new System.Drawing.Point(570, 85);
             this.lblPageInfo.Name = "lblPageInfo";
-            this.lblPageInfo.Size = new System.Drawing.Size(56, 17);
+            this.lblPageInfo.Size = new System.Drawing.Size(210, 17);
             this.lblPageInfo.TabIndex = 15;
             this.lblPageInfo.Text = "分页信息";
+            this.lblPageInfo.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            // 
+            // lblPageSize
+            // 
+            this.lblPageSize.AutoSize = true;
+            this.lblPageSize.Location = new System.Drawing.Point(320, 90);
+            this.lblPageSize.Name = "lblPageSize";
+            this.lblPageSize.Size = new System.Drawing.Size(68, 17);
+            this.lblPageSize.TabIndex = 16;
+            this.lblPageSize.Text = "每页数量:";
+            // 
+            // cmbPageSize
+            // 
+            this.cmbPageSize.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cmbPageSize.FormattingEnabled = true;
+            this.cmbPageSize.Items.AddRange(new object[] {
+            "10",
+            "20",
+            "50",
+            "100"});
+            this.cmbPageSize.Location = new System.Drawing.Point(390, 86);
+            this.cmbPageSize.Name = "cmbPageSize";
+            this.cmbPageSize.Size = new System.Drawing.Size(60, 25);
+            this.cmbPageSize.TabIndex = 17;
+            this.cmbPageSize.SelectedIndexChanged += new System.EventHandler(this.cmbPageSize_SelectedIndexChanged);
             // 
             // btnLastPage
             // 
-            this.btnLastPage.Location = new System.Drawing.Point(520, 80);
+            this.btnLastPage.Location = new System.Drawing.Point(565, 80);
             this.btnLastPage.Name = "btnLastPage";
             this.btnLastPage.Size = new System.Drawing.Size(40, 30);
             this.btnLastPage.TabIndex = 14;
@@ -101,7 +131,7 @@
             // 
             // btnNextPage
             // 
-            this.btnNextPage.Location = new System.Drawing.Point(475, 80);
+            this.btnNextPage.Location = new System.Drawing.Point(520, 80);
             this.btnNextPage.Name = "btnNextPage";
             this.btnNextPage.Size = new System.Drawing.Size(40, 30);
             this.btnNextPage.TabIndex = 13;
@@ -332,6 +362,8 @@
         private System.Windows.Forms.Button btnPrevPage;
         private System.Windows.Forms.Button btnFirstPage;
         private System.Windows.Forms.Label lblPageInfo;
+        private System.Windows.Forms.Label lblPageSize;
+        private System.Windows.Forms.ComboBox cmbPageSize;
         private System.Windows.Forms.DataGridViewTextBoxColumn Id;
         private System.Windows.Forms.DataGridViewTextBoxColumn ParentId;
         private System.Windows.Forms.DataGridViewTextBoxColumn KnowledgeName;

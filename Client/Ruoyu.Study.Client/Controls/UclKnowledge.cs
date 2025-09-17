@@ -27,6 +27,7 @@ namespace Ruoyu.Study.Client.Controls
         {
             InitializeComponent();
             InitializeCustomComponents(); // 初始化自定义组件
+            InitializePaginationUi();
             RefreshData(); // 初始化加载数据
         }
 
@@ -42,6 +43,24 @@ namespace Ruoyu.Study.Client.Controls
             knowledgeDataGridView.CellFormatting += KnowledgeDataGridView_CellFormatting;
             // 绑定完成后隐藏不需要显示的列
             knowledgeDataGridView.DataBindingComplete += KnowledgeDataGridView_DataBindingComplete;
+        }
+
+        private void InitializePaginationUi()
+        {
+            // 设置默认分页大小选项与选中项
+            try
+            {
+                if (cmbPageSize != null)
+                {
+                    var defaultIndex = 1; // 对应 20
+                    if (cmbPageSize.Items.Count == 0)
+                    {
+                        cmbPageSize.Items.AddRange(new object[] { "10", "20", "50", "100" });
+                    }
+                    cmbPageSize.SelectedIndex = defaultIndex;
+                }
+            }
+            catch { /* ignore UI init exceptions */ }
         }
 
         private void LoadGradeComboBox()
@@ -110,41 +129,48 @@ namespace Ruoyu.Study.Client.Controls
         {
             try
             {
-                PageResultDto<KnowledgeDto> result = null;
-
-                // 根据是否有查询条件选择调用哪个 API
-                if (!string.IsNullOrEmpty(_searchName) || !string.IsNullOrEmpty(_searchGrade) || !string.IsNullOrEmpty(_searchSubject))
+                // 优先按名称模糊查询（该接口不分页）
+                if (!string.IsNullOrWhiteSpace(_searchName))
                 {
-                    // 调用带过滤条件的 API
-                    result = Knowledge.GetByGradeAndSubject(
-                        string.IsNullOrEmpty(_searchGrade) ? null : _searchGrade,
-                        string.IsNullOrEmpty(_searchSubject) ? null : _searchSubject,
-                        _currentPage,
-                        _pageSize
-                    );
-                }
-                else
-                {
-                    // 调用查询所有知识点的 API
-                    result = Knowledge.All(_currentPage, _pageSize);
-                }
-
-                if (result != null)
-                {
-                    // 修复：使用 Items 而不是 Data
-                    knowledgeDataGridView.DataSource = result.Items?.ToList();
-
-                    // 更新分页信息
-                    _totalPages = result.TotalPage;
-                    lblPageInfo.Text = $"第 {_currentPage} 页，共 {_totalPages} 页 (总计 {result.TotalCount} 条)";
-                }
-                else
-                {
-                    // 处理 API 返回 null 的情况
-                    knowledgeDataGridView.DataSource = new List<KnowledgeDto>();
-                    lblPageInfo.Text = "第 1 页，共 0 页 (总计 0 条)";
-                    _totalPages = 0;
+                    var list = Knowledge.Search(_searchName.Trim()) ?? new List<KnowledgeDto>();
+                    knowledgeDataGridView.DataSource = list;
+                    _totalPages = 1;
                     _currentPage = 1;
+                    lblPageInfo.Text = $"第 1 页，共 1 页 (总计 {list.Count} 条)";
+                }
+                else
+                {
+                    PageResultDto<KnowledgeDto> result = null;
+
+                    // 其次按年级/科目过滤（分页接口）
+                    if (!string.IsNullOrEmpty(_searchGrade) || !string.IsNullOrEmpty(_searchSubject))
+                    {
+                        result = Knowledge.GetByGradeAndSubject(
+                            string.IsNullOrEmpty(_searchGrade) ? null : _searchGrade,
+                            string.IsNullOrEmpty(_searchSubject) ? null : _searchSubject,
+                            _currentPage,
+                            _pageSize
+                        );
+                    }
+                    else
+                    {
+                        // 默认分页查询全部
+                        result = Knowledge.All(_currentPage, _pageSize);
+                    }
+
+                    if (result != null)
+                    {
+                        knowledgeDataGridView.DataSource = result.Items?.ToList();
+                        _totalPages = result.TotalPage;
+                        lblPageInfo.Text = $"第 {_currentPage} 页，共 {_totalPages} 页 (总计 {result.TotalCount} 条)";
+                    }
+                    else
+                    {
+                        knowledgeDataGridView.DataSource = new List<KnowledgeDto>();
+                        lblPageInfo.Text = "第 1 页，共 0 页 (总计 0 条)";
+                        _totalPages = 0;
+                        _currentPage = 1;
+                    }
                 }
             }
             catch (Exception ex)
@@ -295,6 +321,17 @@ namespace Ruoyu.Study.Client.Controls
             if (_totalPages > 0 && _currentPage < _totalPages)
             {
                 _currentPage = _totalPages;
+                RefreshData();
+            }
+        }
+
+        private void cmbPageSize_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (cmbPageSize?.SelectedItem is string sizeText && int.TryParse(sizeText, out var size))
+            {
+                // 后端 All 接口要求 pageSize >= 10
+                _pageSize = Math.Max(10, size);
+                _currentPage = 1;
                 RefreshData();
             }
         }
