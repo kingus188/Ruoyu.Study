@@ -1,7 +1,6 @@
 ﻿using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Input;
 using Ruoyu.Infrastructure.Study.Database;
-using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using System;
 
@@ -57,6 +56,7 @@ partial class TaskService
                 && taskItem.IsCorrect.Value == isCorrect 
                 && string.IsNullOrEmpty(comments))
             {
+                // 无任何修改不需要更新数据库
                 return (true, string.Empty);
             }
 
@@ -66,27 +66,12 @@ partial class TaskService
             input.Add(TaskTable.GradingDate, DateTime.UtcNow);
             var updated = dbEngine.Update(TaskTable.TableName, input, where, null, tran);
 
-            if(isCorrect)
+            if(updated != 1)
             {
-                // 已经做对，就不需要执行后面的逻辑
-                return (updated == 1, string.Empty);
+                throw new InvalidOperationException();
             }
 
-            // 执行到这里，首先说明这次没有作对
-            if (taskItem.IsCorrect is false)
-            { 
-                // 如果之前已经批改这道题为做错了，这次就不需要添加重做任务了
-                return (updated == 1, string.Empty); 
-            }
-
-            // 如果做错了，或者将之前的记录从正确修改为错误，就自动重新再做
-            var taskEntity = new TaskItemEntity
-            {
-                TaskId = taskItem.TaskId,
-                LibraryId = taskItem.LibraryId
-            };
-            var added = dbEngine.Insert(taskEntity, null, tran);
-            return (updated == 1 && added == 1, string.Empty);
+            return (true, string.Empty);
         });
     }
 }

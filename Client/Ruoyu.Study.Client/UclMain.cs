@@ -28,13 +28,16 @@ public partial class UclMain : UserControl
         {
             AddTablePage("查阅错题", new UclMistake());
             AddTablePage("批改作业", new UclTask());
-            AddTablePage("题库管理", new UclQuestion());
-            AddTablePage("知识点管理", new UclKnowledge());
+            AddTablePage("题库搜索", new UclQuestion());
         }
         else if(Roles.IsParent(_role))
         {
             AddTablePage("错题管理", new UclMistake());
             AddTablePage("提交作业", new UclTask());
+        }
+        else if(Roles.IsAssistant(_role))
+        {
+            AddTablePage("知识点管理", new UclKnowledge());
         }
 
         var stu = StudentApi.Get();

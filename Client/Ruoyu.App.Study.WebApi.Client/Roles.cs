@@ -1,6 +1,4 @@
-﻿using Qz.Infra.Auth.WebApi.Client.Dto;
-
-namespace Ruoyu.App.Study.WebApi.Client;
+﻿namespace Ruoyu.App.Study.WebApi.Client;
 
 public static class Roles
 {
@@ -10,6 +8,11 @@ public static class Roles
     public const string Parents = "Parents";
     public const string Student = "Student";
     public const string Administrator = "Administrator";
+
+    public static bool IsAssistant(string role)
+    {
+        return role is Assistant;
+    }
 
     public static bool IsTeacher(string role)
     {
