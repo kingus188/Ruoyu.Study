@@ -30,7 +30,7 @@
         {
             this.tableLayoutPanel1 = new System.Windows.Forms.TableLayoutPanel();
             this.label1 = new System.Windows.Forms.Label();
-            this.txtParentId = new System.Windows.Forms.TextBox();
+            this.cmbParentKnowledge = new System.Windows.Forms.ComboBox();
             this.label2 = new System.Windows.Forms.Label();
             this.txtName = new System.Windows.Forms.TextBox();
             this.label3 = new System.Windows.Forms.Label();
@@ -52,7 +52,7 @@
             this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 100F));
             this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
             this.tableLayoutPanel1.Controls.Add(this.label1, 0, 0);
-            this.tableLayoutPanel1.Controls.Add(this.txtParentId, 1, 0);
+            this.tableLayoutPanel1.Controls.Add(this.cmbParentKnowledge, 1, 0);
             this.tableLayoutPanel1.Controls.Add(this.label2, 0, 1);
             this.tableLayoutPanel1.Controls.Add(this.txtName, 1, 1);
             this.tableLayoutPanel1.Controls.Add(this.label3, 0, 2);
@@ -83,15 +83,19 @@
             this.label1.Name = "label1";
             this.label1.Size = new System.Drawing.Size(53, 12);
             this.label1.TabIndex = 0;
-            this.label1.Text = "父级ID:";
+            this.label1.Text = "父级知识点:";
             //
-            // txtParentId
+            // cmbParentKnowledge
             //
-            this.txtParentId.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
-            this.txtParentId.Location = new System.Drawing.Point(103, 4);
-            this.txtParentId.Name = "txtParentId";
-            this.txtParentId.Size = new System.Drawing.Size(294, 21);
-            this.txtParentId.TabIndex = 1; // Tab order
+            this.cmbParentKnowledge.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this.cmbParentKnowledge.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.SuggestAppend;
+            this.cmbParentKnowledge.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
+            this.cmbParentKnowledge.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDown;
+            this.cmbParentKnowledge.FormattingEnabled = true;
+            this.cmbParentKnowledge.Location = new System.Drawing.Point(103, 4);
+            this.cmbParentKnowledge.Name = "cmbParentKnowledge";
+            this.cmbParentKnowledge.Size = new System.Drawing.Size(294, 20);
+            this.cmbParentKnowledge.TabIndex = 1; // Tab order
             //
             // label2
             //
@@ -231,7 +235,7 @@
 
         private System.Windows.Forms.TableLayoutPanel tableLayoutPanel1;
         private System.Windows.Forms.Label label1;
-        private System.Windows.Forms.TextBox txtParentId;
+        private System.Windows.Forms.ComboBox cmbParentKnowledge;
         private System.Windows.Forms.Label label2;
         private System.Windows.Forms.TextBox txtName;
         private System.Windows.Forms.Label label3;

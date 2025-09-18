@@ -1,6 +1,7 @@
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Dto;
 using Ruoyu.Client.Base.Api;
+using Ruoyu.App.Study.WebApi.Client;
 using Qz.Infra.Auth.WebApi.Client;
 using System;
 using System.Collections.Generic;
@@ -17,6 +18,10 @@ namespace Ruoyu.Study.Client.Forms
         // 缓存年级和科目数据
         private List<GradeItemDto> _allGrades;
         private List<SubjectDto> _allSubjects;
+        
+        // 缓存知识点搜索结果
+        private List<KnowledgeDto> _searchResults = new List<KnowledgeDto>();
+        private string _selectedParentId = "";
 
         // 构造函数，根据传入的 dto 决定是编辑还是添加
         public FrmKnowledgeEdit(KnowledgeDto dtoToEdit)
@@ -25,19 +30,25 @@ namespace Ruoyu.Study.Client.Forms
             
             // 初始化下拉框数据
             InitializeComboBoxes();
+            
+            // 初始化父节点搜索功能
+            InitializeParentKnowledgeSearch();
 
             if (dtoToEdit != null)
             {
                 // 编辑模式
                 this.Text = "编辑知识点";
                 // 将传入的 dto 数据填充到控件中
-                txtParentId.Text = dtoToEdit.ParentId;
+                _selectedParentId = dtoToEdit.ParentId ?? "";
                 txtName.Text = dtoToEdit.Name ?? "";
                 txtDescription.Text = dtoToEdit.Description ?? "";
                 
                 // 设置年级和科目选择
                 SetGradeSelection(dtoToEdit.Grade);
                 SetSubjectSelection(dtoToEdit.Subject);
+                
+                // 设置父节点选择
+                SetParentKnowledgeSelection(dtoToEdit.ParentId);
 
                 // 创建一个副本用于编辑，避免直接修改原始数据
                 KnowledgeData = new AddKnowledgeDto
@@ -55,6 +66,124 @@ namespace Ruoyu.Study.Client.Forms
                 this.Text = "添加知识点";
                 // 初始化为空或默认值
                 KnowledgeData = new AddKnowledgeDto();
+            }
+        }
+
+        /// <summary>
+        /// 初始化父节点搜索功能
+        /// </summary>
+        private void InitializeParentKnowledgeSearch()
+        {
+            // 设置ComboBox的显示和值成员
+            cmbParentKnowledge.DisplayMember = "Name";
+            cmbParentKnowledge.ValueMember = "Id";
+            
+            // 添加空选项
+            var emptyOption = new KnowledgeDto { Id = "", Name = "无父节点（根节点）" };
+            _searchResults.Add(emptyOption);
+            cmbParentKnowledge.DataSource = _searchResults;
+            
+            // 绑定事件
+            cmbParentKnowledge.TextChanged += CmbParentKnowledge_TextChanged;
+            cmbParentKnowledge.SelectedIndexChanged += CmbParentKnowledge_SelectedIndexChanged;
+        }
+
+        /// <summary>
+        /// 父节点搜索框文本变化事件
+        /// </summary>
+        private void CmbParentKnowledge_TextChanged(object sender, EventArgs e)
+        {
+            var searchText = cmbParentKnowledge.Text.Trim();
+            
+            if (string.IsNullOrEmpty(searchText))
+            {
+                // 如果搜索文本为空，显示空选项
+                var emptyOption = new KnowledgeDto { Id = "", Name = "无父节点（根节点）" };
+                _searchResults.Clear();
+                _searchResults.Add(emptyOption);
+                cmbParentKnowledge.DataSource = null;
+                cmbParentKnowledge.DataSource = _searchResults;
+                cmbParentKnowledge.SelectedIndex = 0;
+                return;
+            }
+            
+            if (searchText.Length < 2)
+            {
+                return; // 至少输入2个字符才开始搜索
+            }
+            
+            try
+            {
+                // 调用API搜索知识点
+                var results = Knowledge.Search(searchText);
+                if (results != null && results.Count > 0)
+                {
+                    _searchResults.Clear();
+                    // 添加空选项
+                    var emptyOption = new KnowledgeDto { Id = "", Name = "无父节点（根节点）" };
+                    _searchResults.Add(emptyOption);
+                    // 添加搜索结果
+                    _searchResults.AddRange(results);
+                    
+                    cmbParentKnowledge.DataSource = null;
+                    cmbParentKnowledge.DataSource = _searchResults;
+                    cmbParentKnowledge.DroppedDown = true; // 自动打开下拉列表
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"搜索知识点时出错: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        /// <summary>
+        /// 父节点选择变化事件
+        /// </summary>
+        private void CmbParentKnowledge_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (cmbParentKnowledge.SelectedItem is KnowledgeDto selectedKnowledge)
+            {
+                _selectedParentId = selectedKnowledge.Id ?? "";
+            }
+        }
+
+        /// <summary>
+        /// 设置父节点选择
+        /// </summary>
+        private void SetParentKnowledgeSelection(string parentId)
+        {
+            if (string.IsNullOrEmpty(parentId))
+            {
+                cmbParentKnowledge.SelectedIndex = 0; // 选择空选项
+                return;
+            }
+            
+            try
+            {
+                // 根据ID获取知识点信息
+                var knowledge = Knowledge.Get(parentId);
+                if (knowledge != null)
+                {
+                    // 在搜索结果中查找并选择
+                    var found = _searchResults.FirstOrDefault(k => k.Id == parentId);
+                    if (found != null)
+                    {
+                        cmbParentKnowledge.SelectedItem = found;
+                    }
+                    else
+                    {
+                        // 如果不在当前搜索结果中，添加到列表并选择
+                        _searchResults.Add(knowledge);
+                        cmbParentKnowledge.DataSource = null;
+                        cmbParentKnowledge.DataSource = _searchResults;
+                        cmbParentKnowledge.SelectedItem = knowledge;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"获取父节点信息时出错: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                cmbParentKnowledge.SelectedIndex = 0; // 选择空选项
             }
         }
 
@@ -213,7 +342,7 @@ namespace Ruoyu.Study.Client.Forms
             }
 
             // 更新 KnowledgeData 对象
-            KnowledgeData.ParentId = txtParentId.Text.Trim();
+            KnowledgeData.ParentId = _selectedParentId;
             KnowledgeData.Name = txtName.Text.Trim();
             KnowledgeData.Description = txtDescription.Text.Trim();
             KnowledgeData.Grade = grade;
