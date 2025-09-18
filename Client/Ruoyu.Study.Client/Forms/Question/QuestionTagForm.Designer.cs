@@ -47,7 +47,6 @@ namespace Ruoyu.Study.Client.Forms.Question
             this.labelSearch = new System.Windows.Forms.Label();
             this.panelMain.SuspendLayout();
             this.panelRight.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)this.numericWeight).BeginInit();
             this.panelBottom.SuspendLayout();
             this.panelSearch.SuspendLayout();
             this.SuspendLayout();
@@ -77,11 +76,8 @@ namespace Ruoyu.Study.Client.Forms.Question
             // 
             // panelRight
             // 
-            this.panelRight.Controls.Add(this.btnEditWeight);
             this.panelRight.Controls.Add(this.btnRemoveTag);
             this.panelRight.Controls.Add(this.btnAddTag);
-            this.panelRight.Controls.Add(this.numericWeight);
-            this.panelRight.Controls.Add(this.labelWeight);
             this.panelRight.Controls.Add(this.cmbKnowledge);
             this.panelRight.Controls.Add(this.labelKnowledge);
             this.panelRight.Dock = System.Windows.Forms.DockStyle.Right;
@@ -89,16 +85,6 @@ namespace Ruoyu.Study.Client.Forms.Question
             this.panelRight.Name = "panelRight";
             this.panelRight.Size = new System.Drawing.Size(180, 300);
             this.panelRight.TabIndex = 1;
-            // 
-            // btnEditWeight
-            // 
-            this.btnEditWeight.Location = new System.Drawing.Point(10, 200);
-            this.btnEditWeight.Name = "btnEditWeight";
-            this.btnEditWeight.Size = new System.Drawing.Size(160, 23);
-            this.btnEditWeight.TabIndex = 6;
-            this.btnEditWeight.Text = "编辑权重";
-            this.btnEditWeight.UseVisualStyleBackColor = true;
-            this.btnEditWeight.Click += new System.EventHandler(this.btnEditWeight_Click);
             // 
             // btnRemoveTag
             // 
@@ -119,43 +105,6 @@ namespace Ruoyu.Study.Client.Forms.Question
             this.btnAddTag.Text = "添加标签";
             this.btnAddTag.UseVisualStyleBackColor = true;
             this.btnAddTag.Click += new System.EventHandler(this.btnAddTag_Click);
-            // 
-            // numericWeight
-            // 
-            this.numericWeight.DecimalPlaces = 1;
-            this.numericWeight.Increment = new decimal(new int[] {
-            1,
-            0,
-            0,
-            65536});
-            this.numericWeight.Location = new System.Drawing.Point(10, 110);
-            this.numericWeight.Maximum = new decimal(new int[] {
-            10,
-            0,
-            0,
-            0});
-            this.numericWeight.Minimum = new decimal(new int[] {
-            1,
-            0,
-            0,
-            65536});
-            this.numericWeight.Name = "numericWeight";
-            this.numericWeight.Size = new System.Drawing.Size(160, 23);
-            this.numericWeight.TabIndex = 3;
-            this.numericWeight.Value = new decimal(new int[] {
-            1,
-            0,
-            0,
-            0});
-            // 
-            // labelWeight
-            // 
-            this.labelWeight.AutoSize = true;
-            this.labelWeight.Location = new System.Drawing.Point(10, 90);
-            this.labelWeight.Name = "labelWeight";
-            this.labelWeight.Size = new System.Drawing.Size(44, 17);
-            this.labelWeight.TabIndex = 2;
-            this.labelWeight.Text = "权重:";
             // 
             // cmbKnowledge
             // 
@@ -267,7 +216,6 @@ namespace Ruoyu.Study.Client.Forms.Question
             this.panelMain.ResumeLayout(false);
             this.panelRight.ResumeLayout(false);
             this.panelRight.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)this.numericWeight).EndInit();
             this.panelBottom.ResumeLayout(false);
             this.panelBottom.PerformLayout();
             this.panelSearch.ResumeLayout(false);
@@ -280,11 +228,8 @@ namespace Ruoyu.Study.Client.Forms.Question
         private System.Windows.Forms.Panel panelMain;
         private System.Windows.Forms.ListBox listBoxTags;
         private System.Windows.Forms.Panel panelRight;
-        private System.Windows.Forms.Button btnEditWeight;
         private System.Windows.Forms.Button btnRemoveTag;
         private System.Windows.Forms.Button btnAddTag;
-        private System.Windows.Forms.NumericUpDown numericWeight;
-        private System.Windows.Forms.Label labelWeight;
         private System.Windows.Forms.ComboBox cmbKnowledge;
         private System.Windows.Forms.Label labelKnowledge;
         private System.Windows.Forms.Panel panelBottom;

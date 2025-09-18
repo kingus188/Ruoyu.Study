@@ -251,9 +251,6 @@ public partial class UclQuestion : UserControl, IBusinessControl
 
         try
         {
-            // 添加调试信息
-            MessageBox.Show($"准备打开标签管理界面\n题目ID: {selectedQuestion.Id}\n年级: {_stuInfo.Grade}\n学科: {_subject}", "调试信息", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            
             using var form = new QuestionTagForm(selectedQuestion, _stuInfo.Grade, _subject);
             if (form.ShowDialog() == DialogResult.OK)
             {

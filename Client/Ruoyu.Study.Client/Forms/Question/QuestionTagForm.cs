@@ -143,15 +143,20 @@ public partial class QuestionTagForm : Form
                 return;
             }
 
-            var newTag = new QuestionKnowledgeTag
+            // 使用简化的权重设置对话框
+            var weight = ShowWeightInputDialog(selectedKnowledge.Name);
+            if (weight.HasValue)
             {
-                KnowledgeId = selectedKnowledge.Id,
-                KnowledgeName = selectedKnowledge.Name,
-                Weight = 1.0
-            };
+                var newTag = new QuestionKnowledgeTag
+                {
+                    KnowledgeId = selectedKnowledge.Id,
+                    KnowledgeName = selectedKnowledge.Name,
+                    Weight = weight.Value
+                };
 
-            _currentTags.Add(newTag);
-            RefreshTagsList();
+                _currentTags.Add(newTag);
+                RefreshTagsList();
+            }
         }
         else
         {
@@ -172,21 +177,64 @@ public partial class QuestionTagForm : Form
         }
     }
 
-    private void btnEditWeight_Click(object sender, EventArgs e)
+    /// <summary>
+    /// 显示权重输入对话框
+    /// </summary>
+    private double? ShowWeightInputDialog(string knowledgeName)
     {
-        if (listBoxTags.SelectedItem is QuestionKnowledgeTag selectedTag)
+        using var inputForm = new Form
         {
-            using var form = new WeightEditForm(selectedTag);
-            if (form.ShowDialog() == DialogResult.OK)
-            {
-                selectedTag.Weight = form.Weight;
-                RefreshTagsList();
-            }
-        }
-        else
+            Text = "设置权重",
+            Size = new System.Drawing.Size(300, 150),
+            StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false,
+            MinimizeBox = false
+        };
+
+        var label = new Label
         {
-            MessageBox.Show("请选择要编辑权重的标签", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Text = $"为知识点 \"{knowledgeName}\" 设置权重 (1.0-10.0):",
+            Location = new System.Drawing.Point(10, 20),
+            Size = new System.Drawing.Size(260, 40)
+        };
+
+        var numericUpDown = new NumericUpDown
+        {
+            DecimalPlaces = 1,
+            Minimum = 1.0m,
+            Maximum = 10.0m,
+            Value = 1.0m,
+            Location = new System.Drawing.Point(10, 60),
+            Size = new System.Drawing.Size(100, 23)
+        };
+
+        var btnOK = new Button
+        {
+            Text = "确定",
+            DialogResult = DialogResult.OK,
+            Location = new System.Drawing.Point(120, 90),
+            Size = new System.Drawing.Size(75, 23)
+        };
+
+        var btnCancel = new Button
+        {
+            Text = "取消",
+            DialogResult = DialogResult.Cancel,
+            Location = new System.Drawing.Point(200, 90),
+            Size = new System.Drawing.Size(75, 23)
+        };
+
+        inputForm.Controls.AddRange(new Control[] { label, numericUpDown, btnOK, btnCancel });
+        inputForm.AcceptButton = btnOK;
+        inputForm.CancelButton = btnCancel;
+
+        if (inputForm.ShowDialog() == DialogResult.OK)
+        {
+            return (double)numericUpDown.Value;
         }
+
+        return null;
     }
 
     private void btnSave_Click(object sender, EventArgs e)
@@ -251,7 +299,15 @@ public partial class QuestionTagForm : Form
 
     private void listBoxTags_DoubleClick(object sender, EventArgs e)
     {
-        btnEditWeight_Click(sender, e);
+        if (listBoxTags.SelectedItem is QuestionKnowledgeTag selectedTag)
+        {
+            var newWeight = ShowWeightInputDialog(selectedTag.KnowledgeName);
+            if (newWeight.HasValue)
+            {
+                selectedTag.Weight = newWeight.Value;
+                RefreshTagsList();
+            }
+        }
     }
 }
 
