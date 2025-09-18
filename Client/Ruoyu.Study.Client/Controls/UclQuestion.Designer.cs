@@ -31,6 +31,9 @@
             pal_Top = new System.Windows.Forms.Panel();
             btn_New = new System.Windows.Forms.Button();
             btn_Query = new System.Windows.Forms.Button();
+            txtKnowledgeSearch = new System.Windows.Forms.TextBox();
+            btnKnowledgeSearch = new System.Windows.Forms.Button();
+            btnKnowledgeTags = new System.Windows.Forms.Button();
             dataGridView = new System.Windows.Forms.DataGridView();
             pal_Bottom = new System.Windows.Forms.Panel();
             pal_Page = new System.Windows.Forms.Panel();
@@ -47,6 +50,9 @@
             // 
             // pal_Top
             // 
+            pal_Top.Controls.Add(btnKnowledgeTags);
+            pal_Top.Controls.Add(btnKnowledgeSearch);
+            pal_Top.Controls.Add(txtKnowledgeSearch);
             pal_Top.Controls.Add(btn_Function);
             pal_Top.Controls.Add(btn_New);
             pal_Top.Controls.Add(btn_Query);
@@ -162,6 +168,34 @@
             btn_Function.UseVisualStyleBackColor = true;
             btn_Function.Click += btn_Function_Click;
             // 
+            // txtKnowledgeSearch
+            // 
+            txtKnowledgeSearch.Location = new System.Drawing.Point(255, 12);
+            txtKnowledgeSearch.Name = "txtKnowledgeSearch";
+            txtKnowledgeSearch.Size = new System.Drawing.Size(150, 23);
+            txtKnowledgeSearch.TabIndex = 3;
+            txtKnowledgeSearch.PlaceholderText = "搜索知识点...";
+            // 
+            // btnKnowledgeSearch
+            // 
+            btnKnowledgeSearch.Location = new System.Drawing.Point(411, 12);
+            btnKnowledgeSearch.Name = "btnKnowledgeSearch";
+            btnKnowledgeSearch.Size = new System.Drawing.Size(75, 23);
+            btnKnowledgeSearch.TabIndex = 4;
+            btnKnowledgeSearch.Text = "按知识点查询";
+            btnKnowledgeSearch.UseVisualStyleBackColor = true;
+            btnKnowledgeSearch.Click += btnKnowledgeSearch_Click;
+            // 
+            // btnKnowledgeTags
+            // 
+            btnKnowledgeTags.Location = new System.Drawing.Point(492, 12);
+            btnKnowledgeTags.Name = "btnKnowledgeTags";
+            btnKnowledgeTags.Size = new System.Drawing.Size(75, 23);
+            btnKnowledgeTags.TabIndex = 5;
+            btnKnowledgeTags.Text = "知识点标签";
+            btnKnowledgeTags.UseVisualStyleBackColor = true;
+            btnKnowledgeTags.Click += btnKnowledgeTags_Click;
+            // 
             // UclQuestion
             // 
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 17F);
@@ -192,5 +226,8 @@
         private System.Windows.Forms.Button btn_Next;
         private System.Windows.Forms.Button btn_New;
         private System.Windows.Forms.Button btn_Function;
+        private System.Windows.Forms.TextBox txtKnowledgeSearch;
+        private System.Windows.Forms.Button btnKnowledgeSearch;
+        private System.Windows.Forms.Button btnKnowledgeTags;
     }
 }

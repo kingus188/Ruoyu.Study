@@ -21,6 +21,7 @@ public partial class UclQuestion : UserControl, IBusinessControl
     private PageResultDto<QuestionDto> _currentPageData;
 
     private readonly Dictionary<string, QuestionDto> _selected = [];
+    private string _currentKnowledgeId = "";
 
     public UclQuestion()
     {
@@ -44,14 +45,14 @@ public partial class UclQuestion : UserControl, IBusinessControl
 
     private void btn_New_Click(object sender, EventArgs e)
     {
-        using var form = new ShowImageForm();
+        using var form = new QuestionUploadForm();
         form.Text = $@"{SubjectApi.GetSubjectName(_subject)} - {GradeApi.GetGradeName(_stuInfo.Grade)}";
-        form.OpenImageFileDialog();
-        if (form.ShowDialogImage() != DialogResult.OK) return;
+        if (form.ShowDialog() != DialogResult.OK) return;
 
         var dto = new AddQuestionDto
         {
-            Picture = form.ImageBase64
+            Picture = form.ImageBase64,
+            Content = form.Content
         };
         var result = LibraryApi.Commit(_stuInfo.Grade, _subject, dto);
         if (result == null)
@@ -60,6 +61,7 @@ public partial class UclQuestion : UserControl, IBusinessControl
         }
         else
         {
+            MessageBox.Show(@"题目上传成功");
             Query();
         }
     }
@@ -155,5 +157,111 @@ public partial class UclQuestion : UserControl, IBusinessControl
     {
         var count = _selected.Count > 0 ? $"({_selected.Count})" : string.Empty;
         btn_Function.Text = $@"已选{count}";
+    }
+
+    /// <summary>
+    /// 按知识点查询按钮点击事件
+    /// </summary>
+    private void btnKnowledgeSearch_Click(object sender, EventArgs e)
+    {
+        var searchText = txtKnowledgeSearch.Text.Trim();
+        if (string.IsNullOrEmpty(searchText))
+        {
+            MessageBox.Show("请输入知识点搜索关键词", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        try
+        {
+            // 搜索知识点
+            var knowledgeList = Knowledge.Search(searchText);
+            if (knowledgeList == null || knowledgeList.Count == 0)
+            {
+                MessageBox.Show("未找到匹配的知识点", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            // 如果只有一个知识点，直接查询
+            if (knowledgeList.Count == 1)
+            {
+                _currentKnowledgeId = knowledgeList[0].Id;
+                QueryByKnowledge();
+            }
+            else
+            {
+                // 使用简化的选择方式 - 直接显示第一个匹配项
+                var selectedKnowledge = knowledgeList.FirstOrDefault();
+                if (selectedKnowledge != null)
+                {
+                    _currentKnowledgeId = selectedKnowledge.Id;
+                    QueryByKnowledge();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"搜索知识点时出错: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    /// <summary>
+    /// 知识点标签管理按钮点击事件
+    /// </summary>
+    private void btnKnowledgeTags_Click(object sender, EventArgs e)
+    {
+        if (dataGridView.SelectedRows.Count <= 0)
+        {
+            MessageBox.Show("请先选择要管理标签的题目", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        var selectedQuestion = dataGridView.SelectedRows[0].DataBoundItem as QuestionDto;
+        if (selectedQuestion == null) return;
+
+        try
+        {
+            // 简化标签管理 - 直接显示当前标签信息
+            var currentTags = LibraryApi.GetTags(_stuInfo.Grade, _subject, selectedQuestion.Id);
+            var tagNames = currentTags?.Select(t => t.Name).ToList() ?? new List<string>();
+            
+            var message = tagNames.Count > 0 
+                ? $"当前题目的知识点标签：\n{string.Join("\n", tagNames)}"
+                : "当前题目暂无知识点标签";
+                
+            MessageBox.Show(message, "知识点标签信息", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"获取知识点标签时出错: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    /// <summary>
+    /// 根据知识点ID查询题目
+    /// </summary>
+    private void QueryByKnowledge()
+    {
+        if (string.IsNullOrEmpty(_currentKnowledgeId))
+        {
+            Query(); // 回退到普通查询
+            return;
+        }
+
+        try
+        {
+            var response = LibraryApi.GetQuestionsByKnowledge(_stuInfo.Grade, _subject, _currentKnowledgeId, 1, PageSize);
+            if (response?.Items == null || response.Items.Count < 1)
+            {
+                MessageBox.Show("该知识点下暂无题目", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            _currentPageData = response;
+            ShowQuestions(_currentPageData);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"查询知识点相关题目时出错: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 }

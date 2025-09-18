@@ -10,6 +10,11 @@ public partial class QuestionUploadForm : ImageFormBase
         InitializeComponent();
     }
 
+    /// <summary>
+    /// 获取题目内容文本
+    /// </summary>
+    public string Content => txt_Content.Text.Trim();
+
     protected override void SetMinSize()
     {
         base.SetMinSize();
