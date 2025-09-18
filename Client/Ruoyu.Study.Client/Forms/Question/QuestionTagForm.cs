@@ -30,10 +30,59 @@ public partial class QuestionTagForm : Form
         try
         {
             // 加载当前年级和学科的知识点
-            var allKnowledge = Knowledge.Search("");
-            _allKnowledge = allKnowledge?.Where(k => k.Grade == _grade && k.Subject == _subject).ToList() ?? new List<KnowledgeDto>();
+            LoadKnowledgeData();
 
             // 加载当前题目的知识点标签
+            LoadCurrentTags();
+
+            BindData();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"加载数据时出错: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            DialogResult = DialogResult.Cancel;
+            Close();
+        }
+    }
+
+    /// <summary>
+    /// 加载知识点数据
+    /// </summary>
+    private void LoadKnowledgeData()
+    {
+        try
+        {
+            // 使用分页查询获取所有知识点
+            var pageResult = Knowledge.GetByGradeAndSubject(_grade.ToString(), _subject.ToString(), 1, 1000);
+            _allKnowledge = pageResult?.Items?.ToList() ?? new List<KnowledgeDto>();
+            
+            // 如果分页查询没有结果，尝试使用Search方法
+            if (_allKnowledge.Count == 0)
+            {
+                var searchResult = Knowledge.Search("");
+                _allKnowledge = searchResult?.Where(k => k.Grade == _grade && k.Subject == _subject).ToList() ?? new List<KnowledgeDto>();
+            }
+
+            // 如果还是没有结果，显示调试信息
+            if (_allKnowledge.Count == 0)
+            {
+                MessageBox.Show($"未找到年级{_grade}学科{_subject}的知识点数据。请确保已创建相关知识点。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"加载知识点数据时出错: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            _allKnowledge = new List<KnowledgeDto>();
+        }
+    }
+
+    /// <summary>
+    /// 加载当前题目的标签
+    /// </summary>
+    private void LoadCurrentTags()
+    {
+        try
+        {
             var currentTags = LibraryApi.GetTags(_grade, _subject, _question.Id);
             _currentTags = currentTags?.Select(t => new QuestionKnowledgeTag 
             { 
@@ -48,14 +97,12 @@ public partial class QuestionTagForm : Form
                 KnowledgeName = t.KnowledgeName, 
                 Weight = t.Weight 
             }).ToList();
-
-            BindData();
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"加载数据时出错: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            DialogResult = DialogResult.Cancel;
-            Close();
+            MessageBox.Show($"加载题目标签时出错: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            _currentTags = new List<QuestionKnowledgeTag>();
+            _originalTags = new List<QuestionKnowledgeTag>();
         }
     }
 
@@ -65,9 +112,7 @@ public partial class QuestionTagForm : Form
         RefreshTagsList();
 
         // 绑定知识点到下拉框
-        cmbKnowledge.DisplayMember = "Name";
-        cmbKnowledge.ValueMember = "Id";
-        cmbKnowledge.DataSource = _allKnowledge;
+        RefreshKnowledgeComboBox(_allKnowledge);
     }
 
     private void UpdateTagCount()
@@ -184,13 +229,24 @@ public partial class QuestionTagForm : Form
         var searchText = txtSearch.Text.Trim();
         if (string.IsNullOrEmpty(searchText))
         {
-            cmbKnowledge.DataSource = _allKnowledge;
+            RefreshKnowledgeComboBox(_allKnowledge);
         }
         else
         {
             var filtered = _allKnowledge.Where(k => k.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase)).ToList();
-            cmbKnowledge.DataSource = filtered;
+            RefreshKnowledgeComboBox(filtered);
         }
+    }
+
+    /// <summary>
+    /// 刷新知识点下拉框
+    /// </summary>
+    private void RefreshKnowledgeComboBox(List<KnowledgeDto> knowledgeList)
+    {
+        cmbKnowledge.DataSource = null;
+        cmbKnowledge.DisplayMember = "Name";
+        cmbKnowledge.ValueMember = "Id";
+        cmbKnowledge.DataSource = knowledgeList;
     }
 
     private void listBoxTags_DoubleClick(object sender, EventArgs e)
