@@ -61,7 +61,7 @@ public partial class UclMain : UserControl
 
     private void cbx_MyStudent_SelectedIndexChanged(object sender, EventArgs e)
     {
-        if (cbx_MyStudent.SelectedItem is not StuInfoDto stu)
+        if (cbx_MyStudent.SelectedItem is not StuInfoDto)
         {
             return;
         }
@@ -77,7 +77,7 @@ public partial class UclMain : UserControl
     {
         if (cbx_Subject.SelectedItem is StudentSubjectDto selectedSubject)
         {
-            _subject = selectedSubject.SubjectId;
+            _subject = selectedSubject.Id;
         }
         else if (cbx_Subject.SelectedItem is SubjectDto subjectDto)
         {
@@ -132,7 +132,7 @@ public partial class UclMain : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"加载学生学科信息时出错: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(@$"加载学生学科信息时出错: {ex.Message}", @"错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
             // 设置默认学科
             var defaultSubjects = new List<SubjectDto> 
             { 
