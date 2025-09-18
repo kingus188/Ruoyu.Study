@@ -165,10 +165,31 @@ public partial class UclQuestion : UserControl, IBusinessControl
     /// </summary>
     private void btnKnowledgeSearch_Click(object sender, EventArgs e)
     {
+        SearchKnowledgeAndQuery();
+    }
+
+    /// <summary>
+    /// 知识点搜索文本框回车事件
+    /// </summary>
+    private void txtKnowledgeSearch_KeyPress(object sender, KeyPressEventArgs e)
+    {
+        if (e.KeyChar == (char)Keys.Enter)
+        {
+            e.Handled = true;
+            SearchKnowledgeAndQuery();
+        }
+    }
+
+    /// <summary>
+    /// 搜索知识点并查询题目
+    /// </summary>
+    private void SearchKnowledgeAndQuery()
+    {
         var searchText = txtKnowledgeSearch.Text.Trim();
         if (string.IsNullOrEmpty(searchText))
         {
             MessageBox.Show("请输入知识点搜索关键词", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            txtKnowledgeSearch.Focus();
             return;
         }
 
@@ -182,16 +203,24 @@ public partial class UclQuestion : UserControl, IBusinessControl
                 return;
             }
 
-            // 如果只有一个知识点，直接查询
-            if (knowledgeList.Count == 1)
+            // 过滤当前年级和学科的知识点
+            var filteredKnowledge = knowledgeList.Where(k => k.Grade == _stuInfo.Grade && k.Subject == _subject).ToList();
+            if (filteredKnowledge.Count == 0)
             {
-                _currentKnowledgeId = knowledgeList[0].Id;
+                MessageBox.Show("未找到匹配当前年级和学科的知识点", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            // 如果只有一个知识点，直接查询
+            if (filteredKnowledge.Count == 1)
+            {
+                _currentKnowledgeId = filteredKnowledge[0].Id;
                 QueryByKnowledge();
             }
             else
             {
                 // 使用简化的选择方式 - 直接显示第一个匹配项
-                var selectedKnowledge = knowledgeList.FirstOrDefault();
+                var selectedKnowledge = filteredKnowledge.FirstOrDefault();
                 if (selectedKnowledge != null)
                 {
                     _currentKnowledgeId = selectedKnowledge.Id;

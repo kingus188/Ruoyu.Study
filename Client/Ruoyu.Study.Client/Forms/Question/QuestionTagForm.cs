@@ -30,8 +30,8 @@ public partial class QuestionTagForm : Form
         try
         {
             // 加载当前年级和学科的知识点
-            _allKnowledge = Knowledge.Search("").Where(k => k.Grade == _grade && k.Subject == _subject).ToList();
-            if (_allKnowledge == null) _allKnowledge = new List<KnowledgeDto>();
+            var allKnowledge = Knowledge.Search("");
+            _allKnowledge = allKnowledge?.Where(k => k.Grade == _grade && k.Subject == _subject).ToList() ?? new List<KnowledgeDto>();
 
             // 加载当前题目的知识点标签
             var currentTags = LibraryApi.GetTags(_grade, _subject, _question.Id);
@@ -196,14 +196,3 @@ public partial class QuestionTagForm : Form
     }
 }
 
-/// <summary>
-/// 题目知识点标签内部类
-/// </summary>
-public class QuestionKnowledgeTag
-{
-    public string KnowledgeId { get; set; }
-    public string KnowledgeName { get; set; }
-    public double Weight { get; set; }
-    
-    public string DisplayText => $"{KnowledgeName} (权重: {Weight:F1})";
-}

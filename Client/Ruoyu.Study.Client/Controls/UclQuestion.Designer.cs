@@ -89,6 +89,7 @@
             txtKnowledgeSearch.PlaceholderText = "搜索知识点...";
             txtKnowledgeSearch.Size = new System.Drawing.Size(150, 23);
             txtKnowledgeSearch.TabIndex = 3;
+            txtKnowledgeSearch.KeyPress += txtKnowledgeSearch_KeyPress;
             // 
             // btn_Function
             // 
