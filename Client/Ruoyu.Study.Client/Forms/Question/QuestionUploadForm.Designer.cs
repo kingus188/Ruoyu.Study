@@ -1,4 +1,4 @@
-﻿namespace Ruoyu.Study.Client.Forms
+namespace Ruoyu.Study.Client.Forms.Question
 {
     partial class QuestionUploadForm
     {

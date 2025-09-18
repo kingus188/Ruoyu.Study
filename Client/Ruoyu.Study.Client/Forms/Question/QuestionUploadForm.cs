@@ -1,7 +1,7 @@
-﻿using Ruoyu.Study.Client.Base;
+using Ruoyu.Study.Client.Base;
 using System.Windows.Forms;
 
-namespace Ruoyu.Study.Client.Forms;
+namespace Ruoyu.Study.Client.Forms.Question;
 
 public partial class QuestionUploadForm : ImageFormBase
 {

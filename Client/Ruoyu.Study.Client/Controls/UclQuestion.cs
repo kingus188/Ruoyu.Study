@@ -4,7 +4,7 @@ using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.WebApi.Client;
 using Ruoyu.Client.Base.Api;
 using Ruoyu.Study.Client.Base;
-using Ruoyu.Study.Client.Forms;
+using Ruoyu.Study.Client.Forms.Question;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -221,19 +221,17 @@ public partial class UclQuestion : UserControl, IBusinessControl
 
         try
         {
-            // 简化标签管理 - 直接显示当前标签信息
-            var currentTags = LibraryApi.GetTags(_stuInfo.Grade, _subject, selectedQuestion.Id);
-            var tagNames = currentTags?.Select(t => t.Name).ToList() ?? new List<string>();
-            
-            var message = tagNames.Count > 0 
-                ? $"当前题目的知识点标签：\n{string.Join("\n", tagNames)}"
-                : "当前题目暂无知识点标签";
-                
-            MessageBox.Show(message, "知识点标签信息", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            using var form = new QuestionTagForm(selectedQuestion, _stuInfo.Grade, _subject);
+            if (form.ShowDialog() == DialogResult.OK)
+            {
+                MessageBox.Show("知识点标签更新成功", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                // 刷新当前页面
+                Query();
+            }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"获取知识点标签时出错: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show($"管理知识点标签时出错: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
