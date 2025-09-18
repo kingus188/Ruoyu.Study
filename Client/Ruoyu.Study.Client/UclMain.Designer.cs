@@ -33,6 +33,7 @@ namespace Ruoyu.Study.Client
         {
             pal_Top = new Panel();
             cbx_MyStudent = new ComboBox();
+            cbx_Subject = new ComboBox();
             tabControl = new TabControl();
             tabPage1 = new TabPage();
             tabPage2 = new TabPage();
@@ -42,6 +43,7 @@ namespace Ruoyu.Study.Client
             // 
             // pal_Top
             // 
+            pal_Top.Controls.Add(cbx_Subject);
             pal_Top.Controls.Add(cbx_MyStudent);
             pal_Top.Dock = DockStyle.Top;
             pal_Top.Location = new Point(0, 0);
@@ -59,6 +61,16 @@ namespace Ruoyu.Study.Client
             cbx_MyStudent.Size = new Size(121, 25);
             cbx_MyStudent.TabIndex = 0;
             cbx_MyStudent.SelectedIndexChanged += cbx_MyStudent_SelectedIndexChanged;
+            // 
+            // cbx_Subject
+            // 
+            cbx_Subject.DropDownStyle = ComboBoxStyle.DropDownList;
+            cbx_Subject.FormattingEnabled = true;
+            cbx_Subject.Location = new Point(150, 12);
+            cbx_Subject.Name = "cbx_Subject";
+            cbx_Subject.Size = new Size(121, 25);
+            cbx_Subject.TabIndex = 1;
+            cbx_Subject.SelectedIndexChanged += cbx_Subject_SelectedIndexChanged;
             // 
             // tabControl
             // 
@@ -109,6 +121,7 @@ namespace Ruoyu.Study.Client
 
         private Panel pal_Top;
         private ComboBox cbx_MyStudent;
+        private ComboBox cbx_Subject;
         private TabControl tabControl;
         private TabPage tabPage1;
         private TabPage tabPage2;
