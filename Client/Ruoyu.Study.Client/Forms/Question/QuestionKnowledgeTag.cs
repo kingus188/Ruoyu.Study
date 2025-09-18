@@ -7,9 +7,8 @@ public class QuestionKnowledgeTag
 {
     public string KnowledgeId { get; set; }
     public string KnowledgeName { get; set; }
-    public double Weight { get; set; }
     
-    public string DisplayText => $"{KnowledgeName} (权重: {Weight:F1})";
+    public string DisplayText => KnowledgeName;
     
     /// <summary>
     /// 重写ToString方法，确保ListBox正确显示

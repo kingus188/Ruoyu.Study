@@ -87,15 +87,13 @@ public partial class QuestionTagForm : Form
             _currentTags = currentTags?.Select(t => new QuestionKnowledgeTag 
             { 
                 KnowledgeId = t.Id, 
-                KnowledgeName = t.Name, 
-                Weight = 1.0 
+                KnowledgeName = t.Name
             }).ToList() ?? new List<QuestionKnowledgeTag>();
 
             _originalTags = _currentTags.Select(t => new QuestionKnowledgeTag 
             { 
                 KnowledgeId = t.KnowledgeId, 
-                KnowledgeName = t.KnowledgeName, 
-                Weight = t.Weight 
+                KnowledgeName = t.KnowledgeName
             }).ToList();
         }
         catch (Exception ex)
@@ -125,35 +123,19 @@ public partial class QuestionTagForm : Form
     /// </summary>
     private void RefreshTagsList()
     {
-        // 保存当前选中的项目ID
-        string selectedKnowledgeId = null;
-        if (listBoxTags.SelectedItem is QuestionKnowledgeTag selectedItem)
-        {
-            selectedKnowledgeId = selectedItem.KnowledgeId;
-        }
-        
-        // 完全清空ListBox
+        // 先清空数据源
         listBoxTags.DataSource = null;
         listBoxTags.Items.Clear();
         
-        // 手动添加项目，确保正确显示
-        foreach (var tag in _currentTags)
-        {
-            listBoxTags.Items.Add(tag);
-        }
+        // 重新设置显示属性
+        listBoxTags.DisplayMember = "DisplayText";
+        listBoxTags.ValueMember = "KnowledgeId";
         
-        // 尝试恢复选中状态
-        if (!string.IsNullOrEmpty(selectedKnowledgeId))
-        {
-            for (int i = 0; i < listBoxTags.Items.Count; i++)
-            {
-                if (listBoxTags.Items[i] is QuestionKnowledgeTag item && item.KnowledgeId == selectedKnowledgeId)
-                {
-                    listBoxTags.SelectedIndex = i;
-                    break;
-                }
-            }
-        }
+        // 重新绑定数据源
+        listBoxTags.DataSource = _currentTags;
+        
+        // 强制刷新显示
+        listBoxTags.Refresh();
         
         UpdateTagCount();
     }
@@ -169,20 +151,15 @@ public partial class QuestionTagForm : Form
                 return;
             }
 
-            // 使用简化的权重设置对话框
-            var weight = ShowWeightInputDialog(selectedKnowledge.Name);
-            if (weight.HasValue)
+            // 直接添加标签
+            var newTag = new QuestionKnowledgeTag
             {
-                var newTag = new QuestionKnowledgeTag
-                {
-                    KnowledgeId = selectedKnowledge.Id,
-                    KnowledgeName = selectedKnowledge.Name,
-                    Weight = weight.Value
-                };
+                KnowledgeId = selectedKnowledge.Id,
+                KnowledgeName = selectedKnowledge.Name
+            };
 
-                _currentTags.Add(newTag);
-                RefreshTagsList();
-            }
+            _currentTags.Add(newTag);
+            RefreshTagsList();
         }
         else
         {
@@ -203,78 +180,6 @@ public partial class QuestionTagForm : Form
         }
     }
 
-    /// <summary>
-    /// 显示权重输入对话框
-    /// </summary>
-    private double? ShowWeightInputDialog(string knowledgeName)
-    {
-        using var inputForm = new Form
-        {
-            Text = "设置权重",
-            Size = new System.Drawing.Size(350, 180),
-            StartPosition = FormStartPosition.CenterParent,
-            FormBorderStyle = FormBorderStyle.FixedDialog,
-            MaximizeBox = false,
-            MinimizeBox = false
-        };
-
-        var label = new Label
-        {
-            Text = $"为知识点 \"{knowledgeName}\" 设置权重",
-            Location = new System.Drawing.Point(15, 20),
-            Size = new System.Drawing.Size(320, 20),
-            Font = new System.Drawing.Font("Microsoft YaHei UI", 9F, System.Drawing.FontStyle.Regular)
-        };
-
-        var labelRange = new Label
-        {
-            Text = "权重范围: 1.0 - 10.0",
-            Location = new System.Drawing.Point(15, 45),
-            Size = new System.Drawing.Size(320, 15),
-            Font = new System.Drawing.Font("Microsoft YaHei UI", 8F, System.Drawing.FontStyle.Regular),
-            ForeColor = System.Drawing.Color.Gray
-        };
-
-        var numericUpDown = new NumericUpDown
-        {
-            DecimalPlaces = 1,
-            Minimum = 1.0m,
-            Maximum = 10.0m,
-            Value = 1.0m,
-            Location = new System.Drawing.Point(15, 70),
-            Size = new System.Drawing.Size(120, 25),
-            Font = new System.Drawing.Font("Microsoft YaHei UI", 9F, System.Drawing.FontStyle.Regular)
-        };
-
-        var btnOK = new Button
-        {
-            Text = "确定",
-            DialogResult = DialogResult.OK,
-            Location = new System.Drawing.Point(150, 110),
-            Size = new System.Drawing.Size(80, 30),
-            Font = new System.Drawing.Font("Microsoft YaHei UI", 9F, System.Drawing.FontStyle.Regular)
-        };
-
-        var btnCancel = new Button
-        {
-            Text = "取消",
-            DialogResult = DialogResult.Cancel,
-            Location = new System.Drawing.Point(240, 110),
-            Size = new System.Drawing.Size(80, 30),
-            Font = new System.Drawing.Font("Microsoft YaHei UI", 9F, System.Drawing.FontStyle.Regular)
-        };
-
-        inputForm.Controls.AddRange(new Control[] { label, labelRange, numericUpDown, btnOK, btnCancel });
-        inputForm.AcceptButton = btnOK;
-        inputForm.CancelButton = btnCancel;
-
-        if (inputForm.ShowDialog() == DialogResult.OK)
-        {
-            return (double)numericUpDown.Value;
-        }
-
-        return null;
-    }
 
     private void btnSave_Click(object sender, EventArgs e)
     {
@@ -289,7 +194,7 @@ public partial class QuestionTagForm : Form
                 var tags = _currentTags.Select(t => new KnowledgeTagDto
                 {
                     KnowledgeId = t.KnowledgeId,
-                    Weight = t.Weight
+                    Weight = 1.0 // 使用默认权重
                 }).ToList();
 
                 LibraryApi.TagKnowledge(_grade, _subject, _question.Id, tags);
@@ -338,15 +243,7 @@ public partial class QuestionTagForm : Form
 
     private void listBoxTags_DoubleClick(object sender, EventArgs e)
     {
-        if (listBoxTags.SelectedItem is QuestionKnowledgeTag selectedTag)
-        {
-            var newWeight = ShowWeightInputDialog(selectedTag.KnowledgeName);
-            if (newWeight.HasValue)
-            {
-                selectedTag.Weight = newWeight.Value;
-                RefreshTagsList();
-            }
-        }
+        // 双击功能已移除
     }
 }
 
