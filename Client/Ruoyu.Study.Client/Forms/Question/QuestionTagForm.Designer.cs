@@ -31,11 +31,8 @@ namespace Ruoyu.Study.Client.Forms.Question
             this.panelMain = new System.Windows.Forms.Panel();
             this.listBoxTags = new System.Windows.Forms.ListBox();
             this.panelRight = new System.Windows.Forms.Panel();
-            this.btnEditWeight = new System.Windows.Forms.Button();
             this.btnRemoveTag = new System.Windows.Forms.Button();
             this.btnAddTag = new System.Windows.Forms.Button();
-            this.numericWeight = new System.Windows.Forms.NumericUpDown();
-            this.labelWeight = new System.Windows.Forms.Label();
             this.cmbKnowledge = new System.Windows.Forms.ComboBox();
             this.labelKnowledge = new System.Windows.Forms.Label();
             this.panelBottom = new System.Windows.Forms.Panel();

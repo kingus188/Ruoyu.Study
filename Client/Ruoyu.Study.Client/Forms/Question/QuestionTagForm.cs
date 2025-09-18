@@ -125,10 +125,20 @@ public partial class QuestionTagForm : Form
     /// </summary>
     private void RefreshTagsList()
     {
+        // 先清空数据源
         listBoxTags.DataSource = null;
+        listBoxTags.Items.Clear();
+        
+        // 重新设置显示属性
         listBoxTags.DisplayMember = "DisplayText";
         listBoxTags.ValueMember = "KnowledgeId";
+        
+        // 重新绑定数据源
         listBoxTags.DataSource = _currentTags;
+        
+        // 强制刷新显示
+        listBoxTags.Refresh();
+        
         UpdateTagCount();
     }
 
@@ -185,7 +195,7 @@ public partial class QuestionTagForm : Form
         using var inputForm = new Form
         {
             Text = "设置权重",
-            Size = new System.Drawing.Size(300, 150),
+            Size = new System.Drawing.Size(350, 180),
             StartPosition = FormStartPosition.CenterParent,
             FormBorderStyle = FormBorderStyle.FixedDialog,
             MaximizeBox = false,
@@ -194,9 +204,19 @@ public partial class QuestionTagForm : Form
 
         var label = new Label
         {
-            Text = $"为知识点 \"{knowledgeName}\" 设置权重 (1.0-10.0):",
-            Location = new System.Drawing.Point(10, 20),
-            Size = new System.Drawing.Size(260, 40)
+            Text = $"为知识点 \"{knowledgeName}\" 设置权重",
+            Location = new System.Drawing.Point(15, 20),
+            Size = new System.Drawing.Size(320, 20),
+            Font = new System.Drawing.Font("Microsoft YaHei UI", 9F, System.Drawing.FontStyle.Regular)
+        };
+
+        var labelRange = new Label
+        {
+            Text = "权重范围: 1.0 - 10.0",
+            Location = new System.Drawing.Point(15, 45),
+            Size = new System.Drawing.Size(320, 15),
+            Font = new System.Drawing.Font("Microsoft YaHei UI", 8F, System.Drawing.FontStyle.Regular),
+            ForeColor = System.Drawing.Color.Gray
         };
 
         var numericUpDown = new NumericUpDown
@@ -205,27 +225,30 @@ public partial class QuestionTagForm : Form
             Minimum = 1.0m,
             Maximum = 10.0m,
             Value = 1.0m,
-            Location = new System.Drawing.Point(10, 60),
-            Size = new System.Drawing.Size(100, 23)
+            Location = new System.Drawing.Point(15, 70),
+            Size = new System.Drawing.Size(120, 25),
+            Font = new System.Drawing.Font("Microsoft YaHei UI", 9F, System.Drawing.FontStyle.Regular)
         };
 
         var btnOK = new Button
         {
             Text = "确定",
             DialogResult = DialogResult.OK,
-            Location = new System.Drawing.Point(120, 90),
-            Size = new System.Drawing.Size(75, 23)
+            Location = new System.Drawing.Point(150, 110),
+            Size = new System.Drawing.Size(80, 30),
+            Font = new System.Drawing.Font("Microsoft YaHei UI", 9F, System.Drawing.FontStyle.Regular)
         };
 
         var btnCancel = new Button
         {
             Text = "取消",
             DialogResult = DialogResult.Cancel,
-            Location = new System.Drawing.Point(200, 90),
-            Size = new System.Drawing.Size(75, 23)
+            Location = new System.Drawing.Point(240, 110),
+            Size = new System.Drawing.Size(80, 30),
+            Font = new System.Drawing.Font("Microsoft YaHei UI", 9F, System.Drawing.FontStyle.Regular)
         };
 
-        inputForm.Controls.AddRange(new Control[] { label, numericUpDown, btnOK, btnCancel });
+        inputForm.Controls.AddRange(new Control[] { label, labelRange, numericUpDown, btnOK, btnCancel });
         inputForm.AcceptButton = btnOK;
         inputForm.CancelButton = btnCancel;
 
