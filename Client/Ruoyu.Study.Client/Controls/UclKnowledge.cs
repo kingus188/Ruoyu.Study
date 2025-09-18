@@ -43,6 +43,8 @@ public partial class UclKnowledge : UserControl
         knowledgeDataGridView.CellFormatting += KnowledgeDataGridView_CellFormatting;
         // 绑定完成后隐藏不需要显示的列
         knowledgeDataGridView.DataBindingComplete += KnowledgeDataGridView_DataBindingComplete;
+        // 添加双击编辑功能
+        knowledgeDataGridView.CellDoubleClick += KnowledgeDataGridView_CellDoubleClick;
     }
 
     private void InitializePaginationUi()
@@ -410,6 +412,19 @@ public partial class UclKnowledge : UserControl
         else
         {
             MessageBox.Show(@"请选择要编辑的知识点。", @"提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    /// <summary>
+    /// DataGrid双击事件处理 - 进入编辑模式
+    /// </summary>
+    private void KnowledgeDataGridView_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
+    {
+        // 确保点击的是数据行而不是标题行
+        if (e.RowIndex >= 0)
+        {
+            // 直接调用编辑按钮的点击事件
+            btnEdit_Click(sender, e);
         }
     }
 }

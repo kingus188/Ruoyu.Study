@@ -119,6 +119,8 @@ namespace Ruoyu.Study.Client.Forms
                     
                     // 绑定数据到ComboBox
                     cmbParentKnowledge.DataSource = null;
+                    cmbParentKnowledge.DisplayMember = "Name";
+                    cmbParentKnowledge.ValueMember = "Id";
                     cmbParentKnowledge.DataSource = _searchResults;
                     
                     // 切换到选择模式
@@ -190,6 +192,8 @@ namespace Ruoyu.Study.Client.Forms
                     
                     // 绑定数据并选择
                     cmbParentKnowledge.DataSource = null;
+                    cmbParentKnowledge.DisplayMember = "Name";
+                    cmbParentKnowledge.ValueMember = "Id";
                     cmbParentKnowledge.DataSource = _searchResults;
                     cmbParentKnowledge.SelectedItem = knowledge;
                     
