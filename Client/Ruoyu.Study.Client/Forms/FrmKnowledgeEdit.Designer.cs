@@ -30,6 +30,9 @@
         {
             this.tableLayoutPanel1 = new System.Windows.Forms.TableLayoutPanel();
             this.label1 = new System.Windows.Forms.Label();
+            this.panelParentSearch = new System.Windows.Forms.Panel();
+            this.txtParentSearch = new System.Windows.Forms.TextBox();
+            this.btnSearchParent = new System.Windows.Forms.Button();
             this.cmbParentKnowledge = new System.Windows.Forms.ComboBox();
             this.label2 = new System.Windows.Forms.Label();
             this.txtName = new System.Windows.Forms.TextBox();
@@ -52,7 +55,7 @@
             this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 100F));
             this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
             this.tableLayoutPanel1.Controls.Add(this.label1, 0, 0);
-            this.tableLayoutPanel1.Controls.Add(this.cmbParentKnowledge, 1, 0);
+            this.tableLayoutPanel1.Controls.Add(this.panelParentSearch, 1, 0);
             this.tableLayoutPanel1.Controls.Add(this.label2, 0, 1);
             this.tableLayoutPanel1.Controls.Add(this.txtName, 1, 1);
             this.tableLayoutPanel1.Controls.Add(this.label3, 0, 2);
@@ -85,17 +88,46 @@
             this.label1.TabIndex = 0;
             this.label1.Text = "父级知识点:";
             //
+            // panelParentSearch
+            //
+            this.panelParentSearch.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this.panelParentSearch.Controls.Add(this.txtParentSearch);
+            this.panelParentSearch.Controls.Add(this.btnSearchParent);
+            this.panelParentSearch.Controls.Add(this.cmbParentKnowledge);
+            this.panelParentSearch.Location = new System.Drawing.Point(103, 0);
+            this.panelParentSearch.Name = "panelParentSearch";
+            this.panelParentSearch.Size = new System.Drawing.Size(294, 30);
+            this.panelParentSearch.TabIndex = 1;
+            //
+            // txtParentSearch
+            //
+            this.txtParentSearch.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+            this.txtParentSearch.Location = new System.Drawing.Point(0, 4);
+            this.txtParentSearch.Name = "txtParentSearch";
+            this.txtParentSearch.Size = new System.Drawing.Size(200, 21);
+            this.txtParentSearch.TabIndex = 0;
+            //
+            // btnSearchParent
+            //
+            this.btnSearchParent.Anchor = System.Windows.Forms.AnchorStyles.Right;
+            this.btnSearchParent.Location = new System.Drawing.Point(206, 3);
+            this.btnSearchParent.Name = "btnSearchParent";
+            this.btnSearchParent.Size = new System.Drawing.Size(40, 23);
+            this.btnSearchParent.TabIndex = 1;
+            this.btnSearchParent.Text = "查询";
+            this.btnSearchParent.UseVisualStyleBackColor = true;
+            this.btnSearchParent.Click += new System.EventHandler(this.btnSearchParent_Click);
+            //
             // cmbParentKnowledge
             //
             this.cmbParentKnowledge.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
-            this.cmbParentKnowledge.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.SuggestAppend;
-            this.cmbParentKnowledge.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
-            this.cmbParentKnowledge.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDown;
+            this.cmbParentKnowledge.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cmbParentKnowledge.FormattingEnabled = true;
-            this.cmbParentKnowledge.Location = new System.Drawing.Point(103, 4);
+            this.cmbParentKnowledge.Location = new System.Drawing.Point(0, 4);
             this.cmbParentKnowledge.Name = "cmbParentKnowledge";
-            this.cmbParentKnowledge.Size = new System.Drawing.Size(294, 20);
-            this.cmbParentKnowledge.TabIndex = 1; // Tab order
+            this.cmbParentKnowledge.Size = new System.Drawing.Size(246, 20);
+            this.cmbParentKnowledge.TabIndex = 2;
+            this.cmbParentKnowledge.Visible = false;
             //
             // label2
             //
@@ -235,6 +267,9 @@
 
         private System.Windows.Forms.TableLayoutPanel tableLayoutPanel1;
         private System.Windows.Forms.Label label1;
+        private System.Windows.Forms.Panel panelParentSearch;
+        private System.Windows.Forms.TextBox txtParentSearch;
+        private System.Windows.Forms.Button btnSearchParent;
         private System.Windows.Forms.ComboBox cmbParentKnowledge;
         private System.Windows.Forms.Label label2;
         private System.Windows.Forms.TextBox txtName;

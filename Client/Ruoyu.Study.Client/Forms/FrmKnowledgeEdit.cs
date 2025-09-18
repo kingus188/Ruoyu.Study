@@ -78,38 +78,27 @@ namespace Ruoyu.Study.Client.Forms
             cmbParentKnowledge.DisplayMember = "Name";
             cmbParentKnowledge.ValueMember = "Id";
             
-            // 添加空选项
-            var emptyOption = new KnowledgeDto { Id = "", Name = "无父节点（根节点）" };
-            _searchResults.Add(emptyOption);
-            cmbParentKnowledge.DataSource = _searchResults;
+            // 初始状态显示搜索框
+            txtParentSearch.Visible = true;
+            btnSearchParent.Visible = true;
+            cmbParentKnowledge.Visible = false;
             
             // 绑定事件
-            cmbParentKnowledge.TextChanged += CmbParentKnowledge_TextChanged;
             cmbParentKnowledge.SelectedIndexChanged += CmbParentKnowledge_SelectedIndexChanged;
         }
 
         /// <summary>
-        /// 父节点搜索框文本变化事件
+        /// 查询父节点按钮点击事件
         /// </summary>
-        private void CmbParentKnowledge_TextChanged(object sender, EventArgs e)
+        private void btnSearchParent_Click(object sender, EventArgs e)
         {
-            var searchText = cmbParentKnowledge.Text.Trim();
+            var searchText = txtParentSearch.Text.Trim();
             
             if (string.IsNullOrEmpty(searchText))
             {
-                // 如果搜索文本为空，显示空选项
-                var emptyOption = new KnowledgeDto { Id = "", Name = "无父节点（根节点）" };
-                _searchResults.Clear();
-                _searchResults.Add(emptyOption);
-                cmbParentKnowledge.DataSource = null;
-                cmbParentKnowledge.DataSource = _searchResults;
-                cmbParentKnowledge.SelectedIndex = 0;
+                MessageBox.Show("请输入搜索关键词", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                txtParentSearch.Focus();
                 return;
-            }
-            
-            if (searchText.Length < 2)
-            {
-                return; // 至少输入2个字符才开始搜索
             }
             
             try
@@ -124,10 +113,23 @@ namespace Ruoyu.Study.Client.Forms
                     _searchResults.Add(emptyOption);
                     // 添加搜索结果
                     _searchResults.AddRange(results);
+                    // 添加重新搜索选项
+                    var researchOption = new KnowledgeDto { Id = "RESEARCH", Name = "重新搜索..." };
+                    _searchResults.Add(researchOption);
                     
+                    // 绑定数据到ComboBox
                     cmbParentKnowledge.DataSource = null;
                     cmbParentKnowledge.DataSource = _searchResults;
-                    cmbParentKnowledge.DroppedDown = true; // 自动打开下拉列表
+                    
+                    // 切换到选择模式
+                    txtParentSearch.Visible = false;
+                    btnSearchParent.Visible = false;
+                    cmbParentKnowledge.Visible = true;
+                    cmbParentKnowledge.Focus();
+                }
+                else
+                {
+                    MessageBox.Show("未找到匹配的知识点", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
             catch (Exception ex)
@@ -144,6 +146,16 @@ namespace Ruoyu.Study.Client.Forms
             if (cmbParentKnowledge.SelectedItem is KnowledgeDto selectedKnowledge)
             {
                 _selectedParentId = selectedKnowledge.Id ?? "";
+                
+                // 如果选择了"重新搜索"选项，切换回搜索模式
+                if (selectedKnowledge.Id == "RESEARCH")
+                {
+                    txtParentSearch.Text = "";
+                    txtParentSearch.Visible = true;
+                    btnSearchParent.Visible = true;
+                    cmbParentKnowledge.Visible = false;
+                    txtParentSearch.Focus();
+                }
             }
         }
 
@@ -154,7 +166,11 @@ namespace Ruoyu.Study.Client.Forms
         {
             if (string.IsNullOrEmpty(parentId))
             {
-                cmbParentKnowledge.SelectedIndex = 0; // 选择空选项
+                // 显示搜索框，不选择任何父节点
+                txtParentSearch.Text = "";
+                txtParentSearch.Visible = true;
+                btnSearchParent.Visible = true;
+                cmbParentKnowledge.Visible = false;
                 return;
             }
             
@@ -164,26 +180,33 @@ namespace Ruoyu.Study.Client.Forms
                 var knowledge = Knowledge.Get(parentId);
                 if (knowledge != null)
                 {
-                    // 在搜索结果中查找并选择
-                    var found = _searchResults.FirstOrDefault(k => k.Id == parentId);
-                    if (found != null)
-                    {
-                        cmbParentKnowledge.SelectedItem = found;
-                    }
-                    else
-                    {
-                        // 如果不在当前搜索结果中，添加到列表并选择
-                        _searchResults.Add(knowledge);
-                        cmbParentKnowledge.DataSource = null;
-                        cmbParentKnowledge.DataSource = _searchResults;
-                        cmbParentKnowledge.SelectedItem = knowledge;
-                    }
+                    // 准备搜索结果
+                    _searchResults.Clear();
+                    var emptyOption = new KnowledgeDto { Id = "", Name = "无父节点（根节点）" };
+                    _searchResults.Add(emptyOption);
+                    _searchResults.Add(knowledge);
+                    var researchOption = new KnowledgeDto { Id = "RESEARCH", Name = "重新搜索..." };
+                    _searchResults.Add(researchOption);
+                    
+                    // 绑定数据并选择
+                    cmbParentKnowledge.DataSource = null;
+                    cmbParentKnowledge.DataSource = _searchResults;
+                    cmbParentKnowledge.SelectedItem = knowledge;
+                    
+                    // 切换到选择模式
+                    txtParentSearch.Visible = false;
+                    btnSearchParent.Visible = false;
+                    cmbParentKnowledge.Visible = true;
                 }
             }
             catch (Exception ex)
             {
                 MessageBox.Show($"获取父节点信息时出错: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                cmbParentKnowledge.SelectedIndex = 0; // 选择空选项
+                // 显示搜索框
+                txtParentSearch.Text = "";
+                txtParentSearch.Visible = true;
+                btnSearchParent.Visible = true;
+                cmbParentKnowledge.Visible = false;
             }
         }
 
