@@ -10,4 +10,12 @@ public class QuestionKnowledgeTag
     public double Weight { get; set; }
     
     public string DisplayText => $"{KnowledgeName} (权重: {Weight:F1})";
+    
+    /// <summary>
+    /// 重写ToString方法，确保ListBox正确显示
+    /// </summary>
+    public override string ToString()
+    {
+        return DisplayText;
+    }
 }

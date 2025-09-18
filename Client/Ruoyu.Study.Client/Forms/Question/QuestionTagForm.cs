@@ -125,19 +125,35 @@ public partial class QuestionTagForm : Form
     /// </summary>
     private void RefreshTagsList()
     {
-        // 先清空数据源
+        // 保存当前选中的项目ID
+        string selectedKnowledgeId = null;
+        if (listBoxTags.SelectedItem is QuestionKnowledgeTag selectedItem)
+        {
+            selectedKnowledgeId = selectedItem.KnowledgeId;
+        }
+        
+        // 完全清空ListBox
         listBoxTags.DataSource = null;
         listBoxTags.Items.Clear();
         
-        // 重新设置显示属性
-        listBoxTags.DisplayMember = "DisplayText";
-        listBoxTags.ValueMember = "KnowledgeId";
+        // 手动添加项目，确保正确显示
+        foreach (var tag in _currentTags)
+        {
+            listBoxTags.Items.Add(tag);
+        }
         
-        // 重新绑定数据源
-        listBoxTags.DataSource = _currentTags;
-        
-        // 强制刷新显示
-        listBoxTags.Refresh();
+        // 尝试恢复选中状态
+        if (!string.IsNullOrEmpty(selectedKnowledgeId))
+        {
+            for (int i = 0; i < listBoxTags.Items.Count; i++)
+            {
+                if (listBoxTags.Items[i] is QuestionKnowledgeTag item && item.KnowledgeId == selectedKnowledgeId)
+                {
+                    listBoxTags.SelectedIndex = i;
+                    break;
+                }
+            }
+        }
         
         UpdateTagCount();
     }
