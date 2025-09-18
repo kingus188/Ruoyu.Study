@@ -38,6 +38,7 @@ public partial class UclMain : UserControl
         else if(Roles.IsAssistant(_role))
         {
             AddTablePage("知识点管理", new UclKnowledge());
+            AddTablePage("题库管理", new UclQuestion());
         }
 
         var stu = StudentApi.Get();
