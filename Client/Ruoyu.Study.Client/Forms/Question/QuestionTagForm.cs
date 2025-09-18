@@ -62,21 +62,29 @@ public partial class QuestionTagForm : Form
     private void BindData()
     {
         // 绑定当前标签到列表
-        listBoxTags.DisplayMember = "DisplayText";
-        listBoxTags.ValueMember = "KnowledgeId";
-        listBoxTags.DataSource = _currentTags;
+        RefreshTagsList();
 
         // 绑定知识点到下拉框
         cmbKnowledge.DisplayMember = "Name";
         cmbKnowledge.ValueMember = "Id";
         cmbKnowledge.DataSource = _allKnowledge;
-
-        UpdateTagCount();
     }
 
     private void UpdateTagCount()
     {
         lblTagCount.Text = $"当前标签数量: {_currentTags.Count}";
+    }
+
+    /// <summary>
+    /// 刷新标签列表显示
+    /// </summary>
+    private void RefreshTagsList()
+    {
+        listBoxTags.DataSource = null;
+        listBoxTags.DisplayMember = "DisplayText";
+        listBoxTags.ValueMember = "KnowledgeId";
+        listBoxTags.DataSource = _currentTags;
+        UpdateTagCount();
     }
 
     private void btnAddTag_Click(object sender, EventArgs e)
@@ -98,9 +106,7 @@ public partial class QuestionTagForm : Form
             };
 
             _currentTags.Add(newTag);
-            listBoxTags.DataSource = null;
-            listBoxTags.DataSource = _currentTags;
-            UpdateTagCount();
+            RefreshTagsList();
         }
         else
         {
@@ -113,9 +119,7 @@ public partial class QuestionTagForm : Form
         if (listBoxTags.SelectedItem is QuestionKnowledgeTag selectedTag)
         {
             _currentTags.Remove(selectedTag);
-            listBoxTags.DataSource = null;
-            listBoxTags.DataSource = _currentTags;
-            UpdateTagCount();
+            RefreshTagsList();
         }
         else
         {
@@ -131,8 +135,7 @@ public partial class QuestionTagForm : Form
             if (form.ShowDialog() == DialogResult.OK)
             {
                 selectedTag.Weight = form.Weight;
-                listBoxTags.DataSource = null;
-                listBoxTags.DataSource = _currentTags;
+                RefreshTagsList();
             }
         }
         else
