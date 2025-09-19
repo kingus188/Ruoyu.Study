@@ -8,6 +8,7 @@ using Qz.Infra.WebApi.Controller.Base;
 using Qz.Infra.WebApi.Dto;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
+using Ruoyu.App.Study.Service.Common;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.Domain.Study.QuestionBank;
 using System.Net;
@@ -176,17 +177,12 @@ public class KnowledgeController : ControllerBase
 
     [HttpGet("Filter")]
     public async Task<ActionResult<PageResult<KnowledgeDto>>> GetByGradeAndSubject(
-        [FromQuery] string grade, 
-        [FromQuery] string subject, 
+        [FromQuery] int grade, 
+        [FromQuery] int subject, 
         [FromQuery] int pageNum = 1,
         [FromQuery] int pageSize = 10)
     {
-        if (!int.TryParse(grade, out var gradeId) || !int.TryParse(subject, out var subjectId))
-        {
-            return BadRequest("Grade and subject must be valid integers");
-        }
-        
-        var validationResult = ValidationHelper.ValidateGradeAndSubject(gradeId, subjectId);
+        var validationResult = ValidationHelper.ValidateGradeAndSubject(grade, subject);
         if (validationResult != null) return validationResult;
 
         if (pageNum < 1 || pageSize < 1)

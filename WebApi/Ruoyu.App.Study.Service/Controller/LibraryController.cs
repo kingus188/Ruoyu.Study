@@ -7,10 +7,8 @@ using Qz.Infra.Database.Model;
 using Qz.Infra.Database.Params;
 using Qz.Infra.GrpcBase.Client;
 using Qz.Infra.WebApi.Controller.Base;
-using Ruoyu.App.Service.Injection;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
-using Ruoyu.App.Study.Service.Common;
 using Ruoyu.App.Study.Service.Common;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.App.Study.Service.Database;
@@ -28,70 +26,6 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
 {
     private readonly ImageService _imageService
         = grpcFactory.Get<ImageService>(ServiceEnv.GrpcNames.Image);
-
-    // Validation methods moved to ValidationHelper class for reuse across controllers
-
-    /// <summary>
-    /// Validates question ID parameter
-    /// </summary>
-    /// <param name="id">Question ID to validate</param>
-    /// <returns>ActionResult with validation errors or null if validation passes</returns>
-    private ActionResult ValidateQuestionId(string id)
-    {
-        if (string.IsNullOrWhiteSpace(id))
-        {
-            return BadRequest("Question ID is required");
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Validates pagination parameters
-    /// </summary>
-    /// <param name="pageNumber">Page number to validate</param>
-    /// <param name="pageSize">Page size to validate</param>
-    /// <param name="maxPageSize">Maximum page size allowed (default 30)</param>
-    /// <returns>ActionResult with validation errors or null if validation passes</returns>
-    private ActionResult ValidatePagination(int pageNumber, int pageSize, int maxPageSize = 30)
-    {
-        if (pageNumber < 1)
-        {
-            return BadRequest("Page number must be greater than 0");
-        }
-        
-        if (pageSize < 1)
-        {
-            return BadRequest("Page size must be greater than 0");
-        }
-        
-        if (pageSize > maxPageSize)
-        {
-            return BadRequest($"Page size cannot exceed {maxPageSize}");
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Validates tag list parameters
-    /// </summary>
-    /// <param name="tags">Tag list to validate</param>
-    /// <returns>ActionResult with validation errors or null if validation passes</returns>
-    private ActionResult ValidateTags(List<KnowledgeTagDto> tags)
-    {
-        if (tags == null)
-        {
-            return BadRequest("Tags list is required");
-        }
-        
-        if (tags.Count == 0)
-        {
-            return BadRequest("At least one tag must be provided");
-        }
-
-        return null;
-    }
 
     [HttpPost("Commit")]
     public async Task<ActionResult<QuestionDto>> Commit(
@@ -133,7 +67,7 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
             return BadRequest("Request body is required");
         }
         
-        validationResult = ValidatePagination(request.PageNumber, request.PageSize, 30);
+        validationResult = ValidationHelper.ValidatePage30(request.PageNumber, request.PageSize);
         if (validationResult != null) return validationResult;
 
         return await this.RunTypeAsync(() =>
@@ -169,11 +103,11 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
         var validationResult = ValidationHelper.ValidateGradeAndSubject(grade, subject);
         if (validationResult != null) return validationResult;
         
-        validationResult = ValidateQuestionId(id);
+        validationResult = ValidationHelper.ValidateQuestionId(id);
         if (validationResult != null) return validationResult;
-        
-        validationResult = ValidateTags(tags);
-        if (validationResult != null) return validationResult;
+
+        if (tags == null || tags.Count == 0)
+            return BadRequest("At least one tag must be provided");
 
         return await this.RunTypeAsync(() =>
         {
@@ -195,7 +129,7 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
         var validationResult = ValidationHelper.ValidateGradeAndSubject(grade, subject);
         if (validationResult != null) return validationResult;
         
-        validationResult = ValidateQuestionId(id);
+        validationResult = ValidationHelper.ValidateQuestionId(id);
         if (validationResult != null) return validationResult;
 
         return await this.RunTypeAsync(() =>
@@ -217,7 +151,7 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
         var validationResult = ValidationHelper.ValidateGradeAndSubject(grade, subject);
         if (validationResult != null) return validationResult;
         
-        validationResult = ValidateQuestionId(id);
+        validationResult = ValidationHelper.ValidateQuestionId(id);
         if (validationResult != null) return validationResult;
 
         return await this.RunTypeAsync(() =>
@@ -244,7 +178,7 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 20)
     {
-        var validationResult = ValidateGradeAndSubject(grade, subject);
+        var validationResult = ValidationHelper.ValidateGradeAndSubject(grade, subject);
         if (validationResult != null) return validationResult;
         
         if (string.IsNullOrWhiteSpace(knowledgeId))
@@ -252,7 +186,7 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
             return BadRequest("Knowledge ID is required");
         }
         
-        validationResult = ValidatePagination(pageNumber, pageSize, 50);
+        validationResult = ValidationHelper.ValidatePage30(pageNumber, pageSize);
         if (validationResult != null) return validationResult;
 
         return await this.RunTypeAsync(() =>
@@ -309,7 +243,7 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
         [FromQuery] int subject, 
         [FromQuery] string id)
     {
-        var validationResult = ValidateGradeAndSubject(grade, subject);
+        var validationResult = ValidationHelper.ValidateGradeAndSubject(grade, subject);
         if (validationResult != null) return validationResult;
         
         if (string.IsNullOrEmpty(id))
