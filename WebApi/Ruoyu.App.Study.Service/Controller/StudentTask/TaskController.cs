@@ -39,6 +39,9 @@ public class TaskController(IGrpcClientFactory grpcFactory) : ControllerBase
             var subject = request.Subject;
             var grade = stuEntity.Grade;
 
+            var validationResult = ValidationHelper.ValidateGradeAndSubject(grade, subject);
+            if (validationResult != null) return validationResult;
+
             var taskInfo = request.Questions.Select(p => new KeyValuePair<string, string>(p, null)).ToList();
 
             var taskId = TaskService.New(studentDbEngine,

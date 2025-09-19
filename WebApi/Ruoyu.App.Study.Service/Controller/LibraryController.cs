@@ -11,6 +11,7 @@ using Ruoyu.App.Service.Injection;
 using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Common;
+using Ruoyu.App.Study.Service.Common;
 using Ruoyu.App.Study.Service.Convertor;
 using Ruoyu.App.Study.Service.Database;
 using Ruoyu.Domain.Study.QuestionBank;
@@ -28,40 +29,7 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
     private readonly ImageService _imageService
         = grpcFactory.Get<ImageService>(ServiceEnv.GrpcNames.Image);
 
-    /// <summary>
-    /// Validates grade and subject parameters
-    /// </summary>
-    /// <param name="grade">Grade parameter to validate</param>
-    /// <param name="subject">Subject parameter to validate</param>
-    /// <returns>ActionResult with validation errors or null if validation passes</returns>
-    private ActionResult ValidateGradeAndSubject(int grade, int subject)
-    {
-        // Validate grade against system-defined grades
-        var allGrades = GradeController.All();
-        if (grade < 1)
-        {
-            return BadRequest("Grade must be greater than 0");
-        }
-        
-        var validGrades = allGrades.Value.Select(g => g.Id).ToList();
-        if (!validGrades.Contains(grade))
-        {
-            return BadRequest($"Grade must be one of the valid grades: {string.Join(", ", validGrades)}");
-        }
-        
-        if (subject < 1)
-        {
-            return BadRequest("Subject must be greater than 0");
-        }
-        
-        // Check if subject exists in the system
-        if (!SubjectProvider.GetAll().ContainsKey(subject))
-        {
-            return BadRequest("Subject is not valid");
-        }
-
-        return null;
-    }
+    // Validation methods moved to ValidationHelper class for reuse across controllers
 
     /// <summary>
     /// Validates question ID parameter
@@ -131,7 +99,7 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
         [FromQuery] int grade, 
         [FromQuery] int subject)
     {
-        var validationResult = ValidateGradeAndSubject(grade, subject);
+        var validationResult = ValidationHelper.ValidateGradeAndSubject(grade, subject);
         if (validationResult != null) return validationResult;
         
         if (request == null)
@@ -157,7 +125,7 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
         [FromQuery] int grade, 
         [FromQuery] int subject)
     {
-        var validationResult = ValidateGradeAndSubject(grade, subject);
+        var validationResult = ValidationHelper.ValidateGradeAndSubject(grade, subject);
         if (validationResult != null) return validationResult;
         
         if (request == null)
@@ -198,7 +166,7 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
         [FromQuery] int subject,
         [FromBody] List<KnowledgeTagDto> tags)
     {
-        var validationResult = ValidateGradeAndSubject(grade, subject);
+        var validationResult = ValidationHelper.ValidateGradeAndSubject(grade, subject);
         if (validationResult != null) return validationResult;
         
         validationResult = ValidateQuestionId(id);
@@ -224,7 +192,7 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
         [FromQuery] int grade,
         [FromQuery] int subject)
     {
-        var validationResult = ValidateGradeAndSubject(grade, subject);
+        var validationResult = ValidationHelper.ValidateGradeAndSubject(grade, subject);
         if (validationResult != null) return validationResult;
         
         validationResult = ValidateQuestionId(id);
@@ -246,7 +214,7 @@ public class LibraryController(IGrpcClientFactory grpcFactory) : ControllerBase
         [FromQuery] int grade,
         [FromQuery] int subject)
     {
-        var validationResult = ValidateGradeAndSubject(grade, subject);
+        var validationResult = ValidationHelper.ValidateGradeAndSubject(grade, subject);
         if (validationResult != null) return validationResult;
         
         validationResult = ValidateQuestionId(id);

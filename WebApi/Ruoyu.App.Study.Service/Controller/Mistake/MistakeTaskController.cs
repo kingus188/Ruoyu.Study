@@ -13,6 +13,9 @@ partial class MistakeController
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
     public async Task<IActionResult> Redo([FromBody] CreateRedoMistakeTaskDto request, [FromQuery] string stu)
     {
+        var validationResult = ValidationHelper.ValidateGradeAndSubject(request.Grade, request.SubjectId);
+        if (validationResult != null) return validationResult;
+
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
             var taskInfo = MistakeService.GetTaskInfoByFrequency(dbEngine,

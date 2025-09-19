@@ -181,9 +181,17 @@ public class KnowledgeController : ControllerBase
         [FromQuery] int pageNum = 1,
         [FromQuery] int pageSize = 10)
     {
+        if (!int.TryParse(grade, out var gradeId) || !int.TryParse(subject, out var subjectId))
+        {
+            return BadRequest("Grade and subject must be valid integers");
+        }
+        
+        var validationResult = ValidationHelper.ValidateGradeAndSubject(gradeId, subjectId);
+        if (validationResult != null) return validationResult;
+
         if (pageNum < 1 || pageSize < 1)
         {
-            return BadRequest();
+            return BadRequest("Page number and size must be greater than 0");
         }
 
         return await this.RunTypeAsync(() =>
