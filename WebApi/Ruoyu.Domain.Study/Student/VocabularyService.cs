@@ -88,23 +88,41 @@ public static class VocabularyService
             throw new ArgumentException("Count must be greater than zero.", nameof(count));
 
         var now = DateTime.UtcNow;
-        var where = new WhereConditions()
+        var page = new PageParam { PageNumber = 1, PageSize = count };
+
+        // 1. 原始查询条件：待复习单词
+        var primaryWhere = new WhereConditions()
             .Add(VocabularyTable.BookId, bookId)
             .Add(VocabularyTable.NextReview, now, WhereOperator.LessEqual);
 
-        var columns = new[] { 
+        // 2. 准备排序逻辑（保持原始逻辑不变）
+        var columns = new[] {
             VocabularyTable.WordId,
             VocabularyTable.AddedAt,
-            VocabularyTable.NextReview, 
-            VocabularyTable.ReviewCount, 
-            VocabularyTable.CorrectCount 
+            VocabularyTable.NextReview,
+            VocabularyTable.ReviewCount,
+            VocabularyTable.CorrectCount
         };
-        var randomColumn = columns[new Random().Next(columns.Length)];
-        var randomDirection = new Random().Next(2) == 0;
+        var random = new Random();
+        var randomColumn = columns[random.Next(columns.Length)];
+        var randomDirection = random.Next(2) == 0;
         var orderBy = new OrderByCondition(randomColumn, randomDirection);
 
-        var page = new PageParam { PageNumber = 1, PageSize = count };
-        var candidates = dbEngine.PageSelect<VocabularyEntity>(where, orderBy, page, out _, out _);
+        // 3. 执行主要查询
+        var candidates = dbEngine.PageSelect<VocabularyEntity>(primaryWhere, orderBy, page, out _, out _);
+
+        // 4. 降级处理：如果主要查询无结果，则放宽条件查询
+        if (!candidates.Any())
+        {
+            // 降级查询条件：仅 BookId
+            var fallbackWhere = new WhereConditions()
+                .Add(VocabularyTable.BookId, bookId);
+
+            // 使用与主要查询相同的排序逻辑
+            candidates = dbEngine.PageSelect<VocabularyEntity>(fallbackWhere, orderBy, page, out _, out _);
+        }
+
+        // 5. 应用最终的随机打乱（保持原始逻辑不变）
         return candidates.OrderBy(_ => Guid.NewGuid()).ToList();
     }
 
