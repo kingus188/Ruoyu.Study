@@ -11,7 +11,6 @@ namespace Ruoyu.Study.Client.Forms;
 public partial class MistakeInfoUpdateForm : Form
 {
     private readonly StuInfoDto _stuInfo;
-    private readonly MistakeDto _originalMistake; // 这个对象将被直接修改
 
     private List<StudentSubjectDto> _subjectList;
     private List<GradeItemDto> _gradeList;
@@ -21,12 +20,12 @@ public partial class MistakeInfoUpdateForm : Form
     /// 无论用户是否进行了更改并提交成功，此属性都返回原始对象的实例。
     /// 如果更新成功，该实例的属性已被修改。
     /// </summary>
-    public MistakeDto Mistake => _originalMistake; // 直接返回原始对象
+    public MistakeDto Mistake { get; }
 
     public MistakeInfoUpdateForm(StuInfoDto stuInfo, MistakeDto mistake)
     {
         _stuInfo = stuInfo ?? throw new ArgumentNullException(nameof(stuInfo));
-        _originalMistake = mistake ?? throw new ArgumentNullException(nameof(mistake));
+        Mistake = mistake ?? throw new ArgumentNullException(nameof(mistake));
 
         InitializeComponent();
         LoadData();
@@ -78,11 +77,11 @@ public partial class MistakeInfoUpdateForm : Form
 
         // 5. 恢复选中状态
         // 注意：SelectedValue 需要与 ValueMember 对应的类型匹配
-        comboSubject.SelectedValue = _originalMistake.SubjectId;
-        comboGrade.SelectedValue = _originalMistake.Grade;
+        comboSubject.SelectedValue = Mistake.SubjectId;
+        comboGrade.SelectedValue = Mistake.Grade;
 
         // 6. 恢复备注
-        txtComments.Text = _originalMistake.Comments ?? string.Empty;
+        txtComments.Text = Mistake.Comments ?? string.Empty;
 
         // 7. 默认选中第一项（理论上 SelectedValue 已处理，但作为兜底）
         if (comboSubject.SelectedIndex == -1 && comboSubject.Items.Count > 0) comboSubject.SelectedIndex = 0;
@@ -101,9 +100,9 @@ public partial class MistakeInfoUpdateForm : Form
         try
         {
             // 3. 记录原始值，用于判断是否有更改
-            var originalSubjectId = _originalMistake.SubjectId;
-            var originalGradeId = _originalMistake.Grade;
-            var originalComments = _originalMistake.Comments ?? string.Empty;
+            var originalSubjectId = Mistake.SubjectId;
+            var originalGradeId = Mistake.Grade;
+            var originalComments = Mistake.Comments ?? string.Empty;
 
             // 4. 直接修改 _originalMistake 对象的属性
             if (comboSubject.SelectedValue != null)
@@ -111,7 +110,7 @@ public partial class MistakeInfoUpdateForm : Form
                 var newSubjectId = (int)comboSubject.SelectedValue;
                 if (newSubjectId != originalSubjectId)
                 {
-                    _originalMistake.SubjectId = newSubjectId;
+                    Mistake.SubjectId = newSubjectId;
                 }
             }
 
@@ -120,21 +119,34 @@ public partial class MistakeInfoUpdateForm : Form
                 var newGradeId = (int)comboGrade.SelectedValue;
                 if (newGradeId != originalGradeId)
                 {
-                    _originalMistake.Grade = newGradeId;
+                    Mistake.Grade = newGradeId;
                 }
             }
 
             var newComments = txtComments.Text.Trim();
             if (newComments != originalComments)
             {
-                _originalMistake.Comments = string.IsNullOrEmpty(newComments) ? null : newComments;
+                Mistake.Comments = string.IsNullOrEmpty(newComments) ? null : newComments;
             }
 
+            var updatedMistake = new MistakeDto { Id = Mistake.Id };
             // 5. 检查是否有实际更改
-            var hasChanges =
-                _originalMistake.SubjectId != originalSubjectId ||
-                _originalMistake.Grade != originalGradeId ||
-                (_originalMistake.Comments ?? string.Empty) != originalComments;
+            var hasChanges = false;
+            if(Mistake.SubjectId != originalSubjectId)
+            {
+                updatedMistake.SubjectId = Mistake.SubjectId;
+                hasChanges = true;
+            }
+            if(Mistake.Grade != originalGradeId)
+            {
+                updatedMistake.Grade = Mistake.Grade;
+                hasChanges = true;
+            }
+            if ((Mistake.Comments ?? string.Empty) != originalComments)
+            {
+                updatedMistake.Comments = Mistake.Comments ?? string.Empty;
+                hasChanges = true;
+            }
 
             // 6. 如果没有更改，则直接关闭
             if (!hasChanges)
@@ -145,7 +157,7 @@ public partial class MistakeInfoUpdateForm : Form
             }
 
             // 7. 调用 API 更新 (提交修改后的 _originalMistake 对象)
-            var isSuccess = MistakeApi.Update(_stuInfo.Id, _originalMistake);
+            var isSuccess = MistakeApi.Update(_stuInfo.Id, updatedMistake);
 
             if (isSuccess)
             {
