@@ -1,0 +1,82 @@
+syntax = "proto3";
+
+package ruoyu.study.library.v1;
+
+option csharp_namespace = "Ruoyu.Study.Library.Contract.Protos";
+
+// === 通用请求信息 ===
+message IdRequest {
+  string id = 1;
+}
+
+message StringRequest {
+  string value = 1; // 通用的字符串参数
+}
+
+// === 响应信息 ===
+message BoolResponse {
+  bool success = 1;
+  optional string error_message = 2;
+}
+
+// 字符串列表响应：
+message StringList {
+  repeated string items = 1;
+}
+
+// 图书分类DTO
+message LibraryCategoryDto {
+  string id = 1; // 为空表示新增
+  string name = 2; // 分类名称
+  string description = 3; // 描述
+  string parent_id = 4; // 父分类ID
+  int32 display_order = 5; // 显示顺序
+  bool status = 6; // 状态：true=启用，false=禁用
+  string icon_url = 7; // 图标URL
+}
+
+// 图书DTO
+message LibraryBookDto {
+  string id = 1; // 为空表示新增
+  string title = 2; // 书名
+  string author = 3; // 作者
+  string isbn = 4; // ISBN
+  string publisher = 5; // 出版社
+  string publish_date = 6; // 出版日期
+  string description = 7; // 描述
+  string category_id = 8; // 分类ID
+  string cover_url = 9; // 封面URL
+  int32 page_count = 10; // 页数
+  string language = 11; // 语言
+  string status = 12; // 状态：available, borrowed, reserved, maintenance
+  string location = 13; // 存放位置
+  int32 display_order = 14; // 显示顺序
+  bool is_active = 15; // 是否启用
+}
+
+// 借阅记录DTO
+message LibraryBorrowRecordDto {
+  string id = 1; // 为空表示新增
+  string book_id = 2; // 图书ID
+  string user_id = 3; // 用户ID
+  string borrow_date = 4; // 借阅日期
+  string due_date = 5; // 应还日期
+  string return_date = 6; // 实际归还日期
+  string status = 7; // 状态：borrowed, returned, overdue, lost
+  string notes = 8; // 备注
+}
+
+// 图书列表响应
+message LibraryBookDtoList {
+  repeated LibraryBookDto books = 1; // 图书列表
+}
+
+// 分类列表响应
+message LibraryCategoryDtoList {
+  repeated LibraryCategoryDto categories = 1; // 分类列表
+}
+
+// 借阅记录列表响应
+message LibraryBorrowRecordDtoList {
+  repeated LibraryBorrowRecordDto records = 1; // 借阅记录列表
+}
