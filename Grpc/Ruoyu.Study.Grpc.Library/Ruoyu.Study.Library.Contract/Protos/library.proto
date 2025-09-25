@@ -7,109 +7,122 @@ import "Protos/library.common.proto";
 option csharp_namespace = "Ruoyu.Study.Library.Contract.Protos";
 
 service LibraryGrpcService {  
-  // === 图书管理 ===
-  // 获取图书详情
-  rpc GetBook(IdRequest) returns (LibraryBookDto);
+  // === 题目管理 ===
+  // 获取题目详情
+  rpc GetQuestion(GetQuestionRequest) returns (QuestionDto);
   
-  // 搜索图书
-  rpc SearchBooks(SearchBooksRequest) returns (LibraryBookPageResult);
+  // 搜索题目
+  rpc SearchQuestions(SearchQuestionsRequest) returns (QuestionPageResult);
 
-  // 添加或更新图书
-  rpc AddOrUpdateBook(AddOrUpdateBookRequest) returns (BoolResponse);
+  // 添加或更新题目
+  rpc AddOrUpdateQuestion(AddOrUpdateQuestionRequest) returns (BoolResponse);
 
-  // 删除图书
-  rpc DeleteBook(IdRequest) returns (BoolResponse);
+  // 删除题目
+  rpc DeleteQuestion(IdRequest) returns (BoolResponse);
 
-  // 获取图书列表
-  rpc GetBooks(GetBooksRequest) returns (LibraryBookDtoList);
+  // 获取题目列表
+  rpc GetQuestions(GetQuestionsRequest) returns (QuestionDtoList);
 
-  // === 分类管理 ===
-  // 获取分类详情
-  rpc GetCategory(IdRequest) returns (LibraryCategoryDto);
+  // === 知识点管理 ===
+  // 获取知识点详情
+  rpc GetKnowledge(IdRequest) returns (KnowledgeDto);
   
-  // 获取所有分类
-  rpc GetAllCategories(GetAllCategoriesRequest) returns (LibraryCategoryDtoList);
+  // 获取所有知识点
+  rpc GetAllKnowledges(GetAllKnowledgesRequest) returns (KnowledgeDtoList);
 
-  // 添加或更新分类
-  rpc AddOrUpdateCategory(AddOrUpdateCategoryRequest) returns (BoolResponse);
+  // 添加或更新知识点
+  rpc AddOrUpdateKnowledge(AddOrUpdateKnowledgeRequest) returns (BoolResponse);
 
-  // 删除分类
-  rpc DeleteCategory(IdRequest) returns (BoolResponse);
+  // 删除知识点
+  rpc DeleteKnowledge(IdRequest) returns (BoolResponse);
 
-  // === 借阅管理 ===
-  // 借阅图书
-  rpc BorrowBook(BorrowBookRequest) returns (BoolResponse);
+  // 根据年级和学科获取知识点
+  rpc GetKnowledgesByGradeAndSubject(GetKnowledgesByGradeAndSubjectRequest) returns (KnowledgeDtoList);
 
-  // 归还图书
-  rpc ReturnBook(ReturnBookRequest) returns (BoolResponse);
+  // === 题目知识点关联管理 ===
+  // 给题目批量打知识点
+  rpc BatchTagKnowledge(BatchTagKnowledgeRequest) returns (BoolResponse);
 
-  // 获取借阅记录
-  rpc GetBorrowRecords(GetBorrowRecordsRequest) returns (LibraryBorrowRecordDtoList);
+  // 获取题目的知识点
+  rpc GetQuestionKnowledges(GetQuestionKnowledgesRequest) returns (QuestionKnowledgeDtoList);
 
-  // 获取用户借阅历史
-  rpc GetUserBorrowHistory(GetUserBorrowHistoryRequest) returns (LibraryBorrowRecordDtoList);
+  // 根据知识点获取题目
+  rpc GetQuestionsByKnowledge(GetQuestionsByKnowledgeRequest) returns (QuestionPageResult);
 }
 
-// === 图书相关请求 ===
-message AddOrUpdateBookRequest {
-  LibraryBookDto book = 1;
+// === 题目相关请求 ===
+message GetQuestionRequest {
+  string question_id = 1; // 题目ID
+  int32 subject = 2;      // 学科
+  int32 grade = 3;        // 年级
 }
 
-message SearchBooksRequest {
-  string keyword = 1;   // 搜索关键字 (书名、作者、ISBN)
-  string category_id = 2; // 分类ID
-  string status = 3;    // 状态筛选
-  int32 page = 4;       // 页码 (默认1)
-  int32 size = 5;       // 每页数量 (默认20)
+message AddOrUpdateQuestionRequest {
+  QuestionDto question = 1;
+  int32 subject = 2;      // 学科
+  int32 grade = 3;        // 年级
 }
 
-message GetBooksRequest {
-  string category_id = 1; // 分类ID
-  string status = 2;    // 状态筛选
-  int32 page = 4;       // 页码 (默认1)
-  int32 size = 5;       // 每页数量 (默认20)
+message SearchQuestionsRequest {
+  string keyword = 1;     // 搜索关键字 (题目内容)
+  int32 level = 2;        // 难度等级筛选
+  int32 type = 3;         // 题目类型筛选
+  int32 subject = 4;      // 学科
+  int32 grade = 5;        // 年级
+  int32 page = 6;         // 页码 (默认1)
+  int32 size = 7;         // 每页数量 (默认20)
+}
+
+message GetQuestionsRequest {
+  int32 level = 1;        // 难度等级筛选
+  int32 type = 2;         // 题目类型筛选
+  int32 subject = 3;      // 学科
+  int32 grade = 4;        // 年级
+  int32 page = 5;         // 页码 (默认1)
+  int32 size = 6;         // 每页数量 (默认20)
 }
 
 // 分页响应结构
-message LibraryBookPageResult {
-  repeated LibraryBookDto items = 1;  // 当前页的图书列表
-  int32 total_page = 2;             // 总页数
-  int32 total_count = 3;             // 总记录数
+message QuestionPageResult {
+  repeated QuestionDto items = 1;  // 当前页的题目列表
+  int32 total_page = 2;           // 总页数
+  int32 total_count = 3;          // 总记录数
 }
 
-// === 分类相关请求 ===
-message AddOrUpdateCategoryRequest {
-  LibraryCategoryDto category = 1;
+// === 知识点相关请求 ===
+message AddOrUpdateKnowledgeRequest {
+  KnowledgeDto knowledge = 1;
 }
 
-message GetAllCategoriesRequest {
-  string parent_id = 1; // 父分类ID，为空获取所有顶级分类
+message GetAllKnowledgesRequest {
+  string parent_id = 1; // 父知识点ID，为空获取所有顶级知识点
 }
 
-// === 借阅相关请求 ===
-message BorrowBookRequest {
-  string book_id = 1;   // 图书ID
-  string user_id = 2;   // 用户ID
-  int32 days = 3;       // 借阅天数
-  string notes = 4;     // 备注
-}
-
-message ReturnBookRequest {
-  string record_id = 1; // 借阅记录ID
-  string notes = 2;     // 归还备注
-}
-
-message GetBorrowRecordsRequest {
-  string book_id = 1;   // 图书ID
-  string user_id = 2;   // 用户ID
-  string status = 3;    // 状态筛选
-  int32 page = 4;       // 页码
-  int32 size = 5;       // 每页数量
-}
-
-message GetUserBorrowHistoryRequest {
-  string user_id = 1;   // 用户ID
-  string status = 2;    // 状态筛选
+message GetKnowledgesByGradeAndSubjectRequest {
+  int32 subject = 1;    // 学科
+  int32 grade = 2;      // 年级
   int32 page = 3;       // 页码
   int32 size = 4;       // 每页数量
+}
+
+// === 题目知识点关联相关请求 ===
+message BatchTagKnowledgeRequest {
+  repeated string question_ids = 1; // 题目ID列表
+  string knowledge_id = 2;          // 知识点ID
+  int32 subject = 3;                // 学科
+  int32 grade = 4;                  // 年级
+}
+
+message GetQuestionKnowledgesRequest {
+  string question_id = 1; // 题目ID
+  int32 subject = 2;      // 学科
+  int32 grade = 3;        // 年级
+}
+
+message GetQuestionsByKnowledgeRequest {
+  string knowledge_id = 1; // 知识点ID
+  int32 subject = 2;       // 学科
+  int32 grade = 3;         // 年级
+  int32 page = 4;          // 页码
+  int32 size = 5;          // 每页数量
 }

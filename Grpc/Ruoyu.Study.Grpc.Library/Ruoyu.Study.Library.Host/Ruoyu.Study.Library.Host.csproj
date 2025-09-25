@@ -1,18 +1,24 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
+    <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
 	<LangVersion>latest</LangVersion>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Ruoyu.Study.Library.Service\Ruoyu.Study.Library.Service.csproj" />
+    <None Remove="Dockerfile" />
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="appsettings.json">
+    <Content Include="Dockerfile">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\QuantumZhou\Database\Qz.Infra.Database.SQLite\Qz.Infra.Database.SQLite.csproj" />
+    <ProjectReference Include="..\Ruoyu.Study.Library.Service\Ruoyu.Study.Library.Service.csproj" />
   </ItemGroup>
 
 </Project>

@@ -24,59 +24,59 @@ message StringList {
   repeated string items = 1;
 }
 
-// 图书分类DTO
-message LibraryCategoryDto {
+// 知识点DTO
+message KnowledgeDto {
   string id = 1; // 为空表示新增
-  string name = 2; // 分类名称
-  string description = 3; // 描述
-  string parent_id = 4; // 父分类ID
-  int32 display_order = 5; // 显示顺序
-  bool status = 6; // 状态：true=启用，false=禁用
-  string icon_url = 7; // 图标URL
+  string parent_id = 2; // 父知识点ID
+  string name = 3; // 知识点名称
+  string description = 4; // 描述
+  string created_by = 5; // 创建者
+  string created_at = 6; // 创建时间
+  bool is_referenced = 7; // 是否被引用
+  int32 subject = 8; // 学科 (1=语文, 2=数学, 3=英语, 4=物理, 5=化学, 6=生物, 7=历史, 8=地理, 9=政治)
+  int32 grade = 9; // 年级 (1-12)
+  string updated_by = 10; // 更新者
+  string updated_at = 11; // 更新时间
 }
 
-// 图书DTO
-message LibraryBookDto {
+// 题目DTO
+message QuestionDto {
   string id = 1; // 为空表示新增
-  string title = 2; // 书名
-  string author = 3; // 作者
-  string isbn = 4; // ISBN
-  string publisher = 5; // 出版社
-  string publish_date = 6; // 出版日期
-  string description = 7; // 描述
-  string category_id = 8; // 分类ID
-  string cover_url = 9; // 封面URL
-  int32 page_count = 10; // 页数
-  string language = 11; // 语言
-  string status = 12; // 状态：available, borrowed, reserved, maintenance
-  string location = 13; // 存放位置
-  int32 display_order = 14; // 显示顺序
-  bool is_active = 15; // 是否启用
+  string created_at = 2; // 创建时间
+  string updated_at = 3; // 更新时间
+  int32 level = 4; // 难度等级 (1-5)
+  int32 type = 5; // 题目类型 (1=选择题, 2=填空题, 3=解答题, 4=判断题)
+  int32 width = 6; // 图片宽度
+  int32 height = 7; // 图片高度
+  bytes picture = 8; // 题目图片
+  string content = 9; // 题目内容
+  string user_id = 10; // 创建者ID
+  string student_id = 11; // 学生ID
+  string mistake_id = 12; // 关联错题ID
+  int32 subject = 13; // 学科
+  int32 grade = 14; // 年级
 }
 
-// 借阅记录DTO
-message LibraryBorrowRecordDto {
+// 题目知识点关联DTO
+message QuestionKnowledgeDto {
   string id = 1; // 为空表示新增
-  string book_id = 2; // 图书ID
-  string user_id = 3; // 用户ID
-  string borrow_date = 4; // 借阅日期
-  string due_date = 5; // 应还日期
-  string return_date = 6; // 实际归还日期
-  string status = 7; // 状态：borrowed, returned, overdue, lost
-  string notes = 8; // 备注
+  string question_id = 2; // 题目ID
+  string knowledge_id = 3; // 知识点ID
+  int32 subject = 4; // 学科
+  int32 grade = 5; // 年级
 }
 
-// 图书列表响应
-message LibraryBookDtoList {
-  repeated LibraryBookDto books = 1; // 图书列表
+// 题目列表响应
+message QuestionDtoList {
+  repeated QuestionDto questions = 1; // 题目列表
 }
 
-// 分类列表响应
-message LibraryCategoryDtoList {
-  repeated LibraryCategoryDto categories = 1; // 分类列表
+// 知识点列表响应
+message KnowledgeDtoList {
+  repeated KnowledgeDto knowledges = 1; // 知识点列表
 }
 
-// 借阅记录列表响应
-message LibraryBorrowRecordDtoList {
-  repeated LibraryBorrowRecordDto records = 1; // 借阅记录列表
+// 题目知识点关联列表响应
+message QuestionKnowledgeDtoList {
+  repeated QuestionKnowledgeDto relations = 1; // 关联列表
 }
