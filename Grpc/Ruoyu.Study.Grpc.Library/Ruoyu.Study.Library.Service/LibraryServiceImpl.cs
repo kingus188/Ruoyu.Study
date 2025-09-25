@@ -1,3 +1,4 @@
+using Qz.Infra.Database;
 using Qz.Infra.GrpcBase.Core;
 using Ruoyu.Study.Library.Contract.Protos;
 using Ruoyu.Study.Library.Domain;
@@ -16,37 +17,62 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
     {
         try
         {
-            var question = QuestionService.GetDetail(request.QuestionId, request.Subject, request.Grade);
+            var db = QuestionLibraryDb.GetQuestionDb(request.Subject, request.Grade);
+            var question = db.SelectById<Infra.Database.Entity.Question>(request.QuestionId);
+            if (question == null)
+            {
+                throw new GrpcException("Question not found");
+            }
             var dto = ConvertToQuestionDto(question);
             return Task.FromResult(dto);
         }
-        catch (KeyNotFoundException)
+        catch (Exception ex)
         {
-            throw new GrpcException("Question not found");
+            throw new GrpcException(ex.Message);
         }
     }
 
     public override Task<QuestionPageResult> SearchQuestions(SearchQuestionsRequest request, GrpcContext context)
     {
-        var questions = QuestionService.Search(
-            request.Keyword, 
-            request.Level, 
-            request.Type, 
-            request.Subject, 
-            request.Grade,
-            out var totalPages, 
-            out var totalCount, 
-            request.Page, 
-            request.Size);
-
-        var result = new QuestionPageResult
+        try
         {
-            Items = { questions.Select(ConvertToQuestionDto) },
-            TotalPage = totalPages,
-            TotalCount = totalCount
-        };
+            var db = QuestionLibraryDb.GetQuestionDb(request.Subject, request.Grade);
+            var where = new Qz.Infra.Database.Condition.WhereConditions();
+            
+            if (!string.IsNullOrWhiteSpace(request.Keyword))
+            {
+                where.Add(QuestionTable.Content, request.Keyword, Qz.Infra.Database.Condition.WhereOperator.Like);
+            }
+            
+            if (request.Level > 0)
+            {
+                where.Add(QuestionTable.Level, request.Level);
+            }
+            
+            if (request.Type > 0)
+            {
+                where.Add(QuestionTable.Type, request.Type);
+            }
 
-        return Task.FromResult(result);
+            var orderBy = new Qz.Infra.Database.Condition.OrderByCondition(QuestionTable.CreatedAt, Qz.Infra.Database.Condition.OrderDirection.Desc);
+            var pageParam = new Qz.Infra.Database.Params.PageParam { PageNumber = request.Page, PageSize = request.Size };
+
+            var questions = db.PageSelect<Infra.Database.Entity.Question>(
+                where, orderBy, pageParam, out var totalPages, out var totalCount);
+
+            var result = new QuestionPageResult
+            {
+                Items = { questions.Select(ConvertToQuestionDto) },
+                TotalPage = totalPages,
+                TotalCount = totalCount
+            };
+
+            return Task.FromResult(result);
+        }
+        catch (Exception ex)
+        {
+            throw new GrpcException(ex.Message);
+        }
     }
 
     public override Task<BoolResponse> AddOrUpdateQuestion(AddOrUpdateQuestionRequest request, GrpcContext context)
@@ -58,7 +84,8 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
             // TODO: 实现从context获取userId的逻辑
             var userId = "system"; // 临时使用默认值
             
-            var result = QuestionService.Add(userId, question, request.Subject, request.Grade);
+            var service = new QuestionService(request.Subject, request.Grade);
+            var result = service.Add(userId, question);
             return Task.FromResult(new BoolResponse { Success = result != null, ErrorMessage = result == null ? "Failed to add question" : null });
         }
         catch (Exception ex)
@@ -75,41 +102,61 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
 
     public override Task<QuestionDtoList> GetQuestions(GetQuestionsRequest request, GrpcContext context)
     {
-        var questions = QuestionService.GetQuestions(
-            request.Level, 
-            request.Type, 
-            request.Subject, 
-            request.Grade,
-            out var totalPages, 
-            out var totalCount, 
-            request.Page, 
-            request.Size);
-
-        var result = new QuestionDtoList
+        try
         {
-            Questions = { questions.Select(ConvertToQuestionDto) }
-        };
+            var db = QuestionLibraryDb.GetQuestionDb(request.Subject, request.Grade);
+            var where = new Qz.Infra.Database.Condition.WhereConditions();
+            
+            if (request.Level > 0)
+            {
+                where.Add(QuestionTable.Level, request.Level);
+            }
+            
+            if (request.Type > 0)
+            {
+                where.Add(QuestionTable.Type, request.Type);
+            }
 
-        return Task.FromResult(result);
+            var orderBy = new Qz.Infra.Database.Condition.OrderByCondition(QuestionTable.CreatedAt, Qz.Infra.Database.Condition.OrderDirection.Desc);
+            var pageParam = new Qz.Infra.Database.Params.PageParam { PageNumber = request.Page, PageSize = request.Size };
+
+            var questions = db.PageSelect<Infra.Database.Entity.Question>(
+                where, orderBy, pageParam, out var totalPages, out var totalCount);
+
+            var result = new QuestionDtoList
+            {
+                Questions = { questions.Select(ConvertToQuestionDto) }
+            };
+
+            return Task.FromResult(result);
+        }
+        catch (Exception ex)
+        {
+            throw new GrpcException(ex.Message);
+        }
     }
 
     public override Task<KnowledgeDto> GetKnowledge(IdRequest request, GrpcContext context)
     {
         try
         {
-            var knowledge = KnowledgeService.GetDetail(request.Id);
+            var knowledge = KnowledgeService.Get(DbContainer.Get(), request.Id);
+            if (knowledge == null)
+            {
+                throw new GrpcException("Knowledge not found");
+            }
             var dto = ConvertToKnowledgeDto(knowledge);
             return Task.FromResult(dto);
         }
-        catch (KeyNotFoundException)
+        catch (Exception ex)
         {
-            throw new GrpcException("Knowledge not found");
+            throw new GrpcException(ex.Message);
         }
     }
 
     public override Task<KnowledgeDtoList> GetAllKnowledges(GetAllKnowledgesRequest request, GrpcContext context)
     {
-        var knowledges = KnowledgeService.GetAllKnowledges(request.ParentId);
+        var knowledges = KnowledgeService.GetChildren(request.ParentId);
         var result = new KnowledgeDtoList
         {
             Knowledges = { knowledges.Select(ConvertToKnowledgeDto) }
@@ -123,8 +170,31 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         try
         {
             var knowledge = ConvertFromKnowledgeDto(request.Knowledge);
-            var result = KnowledgeService.AddOrUpdate(knowledge);
-            return Task.FromResult(new BoolResponse { Success = result.Success, ErrorMessage = result.Error });
+            // 从context中获取userId，这里暂时使用默认值
+            // TODO: 实现从context获取userId的逻辑
+            var userId = "system"; // 临时使用默认值
+            
+            bool success;
+            if (string.IsNullOrEmpty(knowledge.Id))
+            {
+                // 新增
+                success = KnowledgeService.Add(knowledge, userId, out var isDuplicate);
+                if (isDuplicate)
+                {
+                    return Task.FromResult(new BoolResponse { Success = false, ErrorMessage = "Knowledge already exists" });
+                }
+            }
+            else
+            {
+                // 更新
+                success = KnowledgeService.Update(knowledge, userId, out var isReferenced);
+                if (isReferenced)
+                {
+                    return Task.FromResult(new BoolResponse { Success = false, ErrorMessage = "Knowledge is referenced and cannot be updated" });
+                }
+            }
+            
+            return Task.FromResult(new BoolResponse { Success = success, ErrorMessage = success ? null : "Operation failed" });
         }
         catch (Exception ex)
         {
@@ -134,8 +204,19 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
 
     public override Task<BoolResponse> DeleteKnowledge(IdRequest request, GrpcContext context)
     {
-        var result = KnowledgeService.Delete(request.Id);
-        return Task.FromResult(new BoolResponse { Success = result.Success, ErrorMessage = result.Error });
+        try
+        {
+            var success = KnowledgeService.Delete(request.Id, out var isReferenced);
+            if (isReferenced)
+            {
+                return Task.FromResult(new BoolResponse { Success = false, ErrorMessage = "Knowledge is referenced and cannot be deleted" });
+            }
+            return Task.FromResult(new BoolResponse { Success = success, ErrorMessage = success ? null : "Delete failed" });
+        }
+        catch (Exception ex)
+        {
+            return Task.FromResult(new BoolResponse { Success = false, ErrorMessage = ex.Message });
+        }
     }
 
     public override Task<KnowledgeDtoList> GetKnowledgesByGradeAndSubject(GetKnowledgesByGradeAndSubjectRequest request, GrpcContext context)
@@ -221,6 +302,58 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         };
 
         return Task.FromResult(result);
+    }
+
+    public override Task<BoolResponse> RemoveAllQuestionKnowledges(RemoveAllQuestionKnowledgesRequest request, GrpcContext context)
+    {
+        try
+        {
+            var service = new QuestionKnowledgeService(request.Subject, request.Grade);
+            var success = service.RemoveAllTags(request.QuestionId);
+            return Task.FromResult(new BoolResponse { Success = success, ErrorMessage = success ? null : "Failed to remove all question knowledges" });
+        }
+        catch (Exception ex)
+        {
+            return Task.FromResult(new BoolResponse { Success = false, ErrorMessage = ex.Message });
+        }
+    }
+
+    public override Task<KnowledgeDtoList> GetKnowledgeByNameLike(GetKnowledgeByNameLikeRequest request, GrpcContext context)
+    {
+        try
+        {
+            var knowledges = KnowledgeService.GetLike(request.Name);
+            var result = new KnowledgeDtoList
+            {
+                Knowledges = { knowledges.Select(ConvertToKnowledgeDto) }
+            };
+
+            return Task.FromResult(result);
+        }
+        catch (Exception ex)
+        {
+            throw new GrpcException(ex.Message);
+        }
+    }
+
+    public override Task<KnowledgePageResult> GetAllKnowledgesWithPaging(GetAllKnowledgesWithPagingRequest request, GrpcContext context)
+    {
+        try
+        {
+            var knowledges = KnowledgeService.GetAll(request.Page, request.Size, out var totalPages, out var totalCount);
+            var result = new KnowledgePageResult
+            {
+                Items = { knowledges.Select(ConvertToKnowledgeDto) },
+                TotalPage = totalPages,
+                TotalCount = totalCount
+            };
+
+            return Task.FromResult(result);
+        }
+        catch (Exception ex)
+        {
+            throw new GrpcException(ex.Message);
+        }
     }
 
     /**********************************************************************/

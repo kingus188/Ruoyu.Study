@@ -48,6 +48,15 @@ service LibraryGrpcService {
 
   // 根据知识点获取题目
   rpc GetQuestionsByKnowledge(GetQuestionsByKnowledgeRequest) returns (QuestionPageResult);
+
+  // 移除题目的所有知识点
+  rpc RemoveAllQuestionKnowledges(RemoveAllQuestionKnowledgesRequest) returns (BoolResponse);
+
+  // 根据名称搜索知识点
+  rpc GetKnowledgeByNameLike(GetKnowledgeByNameLikeRequest) returns (KnowledgeDtoList);
+
+  // 获取所有知识点（分页）
+  rpc GetAllKnowledgesWithPaging(GetAllKnowledgesWithPagingRequest) returns (KnowledgePageResult);
 }
 
 // === 题目相关请求 ===
@@ -125,4 +134,27 @@ message GetQuestionsByKnowledgeRequest {
   int32 grade = 3;         // 年级
   int32 page = 4;          // 页码
   int32 size = 5;          // 每页数量
+}
+
+// === 新增的请求消息 ===
+message RemoveAllQuestionKnowledgesRequest {
+  string question_id = 1; // 题目ID
+  int32 subject = 2;      // 学科
+  int32 grade = 3;        // 年级
+}
+
+message GetKnowledgeByNameLikeRequest {
+  string name = 1; // 知识点名称（支持模糊搜索）
+}
+
+message GetAllKnowledgesWithPagingRequest {
+  int32 page = 1; // 页码
+  int32 size = 2; // 每页数量
+}
+
+// 知识点分页响应结构
+message KnowledgePageResult {
+  repeated KnowledgeDto items = 1;  // 当前页的知识点列表
+  int32 total_page = 2;            // 总页数
+  int32 total_count = 3;           // 总记录数
 }

@@ -1,104 +1,16 @@
-using Qz.Infra.Database;
-using Qz.Infra.Database.Condition;
-using Qz.Infra.Database.Input;
-using Qz.Infra.Database.Params;
 using Ruoyu.Study.Library.Infra.Database;
 using Ruoyu.Study.Library.Infra.Database.Entity;
 using Ruoyu.Study.Library.Infra.Database.Table;
 using System;
-using System.Collections.Generic;
-using System.Data;
-using System.Linq;
 
 namespace Ruoyu.Study.Library.Domain;
 
-public static class QuestionService
+public class QuestionService(int subject, int grade)
 {
-    public static Infra.Database.Entity.Question GetDetail(string questionId, int subject, int grade)
-    {
-        var db = GetQuestionDb(subject, grade);
-        return db.Executor.Execute(con => GetDetail(db, con, questionId));
-    }
+    public int Subject { get; private init; } = subject;
+    public int Grade { get; private init; } = grade;
 
-    public static Infra.Database.Entity.Question GetDetail(QuestionDbEngine db, IDbConnection con, string questionId)
-    {
-        var question = db.SelectById<Infra.Database.Entity.Question>(questionId, con)
-                        ?? throw new KeyNotFoundException("Question not found");
-        return question;
-    }
-
-    public static List<Infra.Database.Entity.Question> Search(string keyword, int level, int type, int subject, int grade,
-        out int totalPages, out int totalCount, 
-        int page = 1, int size = 20)
-    {
-        var db = GetQuestionDb(subject, grade);
-        return db.Executor.Execute(con => Search(db, con, keyword, level, type, out totalPages, out totalCount, page, size));
-    }
-
-    public static List<Infra.Database.Entity.Question> Search(QuestionDbEngine db, IDbConnection con, string keyword, int level, int type,
-        out int totalPages, out int totalCount, 
-        int page = 1, int size = 20)
-    {
-        WhereConditions where = new WhereConditions();
-        
-        if (!string.IsNullOrWhiteSpace(keyword))
-        {
-            where.Add(QuestionTable.Content, keyword, WhereOperator.Like);
-        }
-        
-        if (level > 0)
-        {
-            where.Add(QuestionTable.Level, level);
-        }
-        
-        if (type > 0)
-        {
-            where.Add(QuestionTable.Type, type);
-        }
-
-        var orderBy = new OrderByCondition(QuestionTable.CreatedAt, OrderDirection.Desc);
-
-        return db.PageSelect<Infra.Database.Entity.Question>(
-            where, orderBy,
-            new PageParam { PageNumber = page, PageSize = size },
-            out totalPages, out totalCount, con
-        );
-    }
-
-    public static List<Infra.Database.Entity.Question> GetQuestions(int level, int type, int subject, int grade,
-        out int totalPages, out int totalCount, 
-        int page = 1, int size = 20)
-    {
-        var db = GetQuestionDb(subject, grade);
-        return db.Executor.Execute(con => GetQuestions(db, con, level, type, out totalPages, out totalCount, page, size));
-    }
-
-    public static List<Infra.Database.Entity.Question> GetQuestions(QuestionDbEngine db, IDbConnection con, int level, int type,
-        out int totalPages, out int totalCount, 
-        int page = 1, int size = 20)
-    {
-        WhereConditions where = new WhereConditions();
-        
-        if (level > 0)
-        {
-            where.Add(QuestionTable.Level, level);
-        }
-        
-        if (type > 0)
-        {
-            where.Add(QuestionTable.Type, type);
-        }
-
-        var orderBy = new OrderByCondition(QuestionTable.CreatedAt, OrderDirection.Desc);
-
-        return db.PageSelect<Infra.Database.Entity.Question>(
-            where, orderBy,
-            new PageParam { PageNumber = page, PageSize = size },
-            out totalPages, out totalCount, con
-        );
-    }
-
-    public static Infra.Database.Entity.Question Add(string userId, Infra.Database.Entity.Question entity, int subject, int grade)
+    public Infra.Database.Entity.Question Add(string userId, Infra.Database.Entity.Question entity)
     {
         if (entity == null 
             || entity.Picture == null && string.IsNullOrEmpty(entity.Content))
@@ -109,17 +21,24 @@ public static class QuestionService
         entity.Id = Guid.NewGuid().ToString();
         entity.CreatedAt = DateTime.UtcNow;
         entity.UserId = userId;
-        entity.Subject = subject;
-        entity.Grade = grade;
+        entity.Subject = Subject;
+        entity.Grade = Grade;
         
-        var db = GetQuestionDb(subject, grade);
+        var db = GetDbEngine();
         return db.Insert(entity) == 1 ? entity : null;
     }
 
     /**********************************************************************/
 
-    private static QuestionDbEngine GetQuestionDb(int subject, int grade)
+    private QuestionDbEngine GetDbEngine()
     {
-        return QuestionLibraryDb.GetQuestionDb(subject, grade);
+        if (Subject == 0 || Grade == 0)
+            throw new InvalidOperationException($"{nameof(Subject)} and {nameof(Grade)} not set");
+
+        var dbEngine = QuestionLibraryDb.GetQuestionDb(Subject, Grade);
+        if (dbEngine == null)
+            throw new Exception("Create question DB failed.");
+
+        return dbEngine;
     }
 }
