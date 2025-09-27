@@ -1,3 +1,5 @@
+using Google.Protobuf;
+using Grpc.Core;
 using Qz.Infra.Database;
 using Qz.Infra.GrpcBase.Core;
 using Ruoyu.Study.Library.Contract.Protos;
@@ -6,6 +8,7 @@ using Ruoyu.Study.Library.Infra.Database;
 using Ruoyu.Study.Library.Infra.Database.Table;
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -13,7 +16,7 @@ namespace Ruoyu.Study.Library.Service;
 
 public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
 {
-    public override Task<QuestionDto> GetQuestion(GetQuestionRequest request, GrpcContext context)
+    public override Task<QuestionDto> GetQuestion(GetQuestionRequest request, ServerCallContext context)
     {
         try
         {
@@ -21,18 +24,18 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
             var question = db.SelectById<Infra.Database.Entity.Question>(request.QuestionId);
             if (question == null)
             {
-                throw new GrpcException("Question not found");
+                throw new RpcException(new Status(StatusCode.NotFound, "Question not found"));
             }
             var dto = ConvertToQuestionDto(question);
             return Task.FromResult(dto);
         }
         catch (Exception ex)
         {
-            throw new GrpcException(ex.Message);
+            throw new RpcException(new Status(StatusCode.Internal, ex.Message));
         }
     }
 
-    public override Task<QuestionPageResult> SearchQuestions(SearchQuestionsRequest request, GrpcContext context)
+    public override Task<QuestionPageResult> SearchQuestions(SearchQuestionsRequest request, ServerCallContext context)
     {
         try
         {
@@ -54,7 +57,7 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
                 where.Add(QuestionTable.Type, request.Type);
             }
 
-            var orderBy = new Qz.Infra.Database.Condition.OrderByCondition(QuestionTable.CreatedAt, Qz.Infra.Database.Condition.OrderDirection.Desc);
+            var orderBy = new Qz.Infra.Database.Condition.OrderByCondition(QuestionTable.CreatedAt, true);
             var pageParam = new Qz.Infra.Database.Params.PageParam { PageNumber = request.Page, PageSize = request.Size };
 
             var questions = db.PageSelect<Infra.Database.Entity.Question>(
@@ -71,11 +74,11 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         }
         catch (Exception ex)
         {
-            throw new GrpcException(ex.Message);
+            throw new RpcException(new Status(StatusCode.Internal, ex.Message));
         }
     }
 
-    public override Task<BoolResponse> AddOrUpdateQuestion(AddOrUpdateQuestionRequest request, GrpcContext context)
+    public override Task<BoolResponse> AddOrUpdateQuestion(AddOrUpdateQuestionRequest request, ServerCallContext context)
     {
         try
         {
@@ -94,13 +97,13 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         }
     }
 
-    public override Task<BoolResponse> DeleteQuestion(IdRequest request, GrpcContext context)
+    public override Task<BoolResponse> DeleteQuestion(IdRequest request, ServerCallContext context)
     {
         // WebApi中的QuestionService没有Delete方法，这里返回不支持
         return Task.FromResult(new BoolResponse { Success = false, ErrorMessage = "Delete operation not supported" });
     }
 
-    public override Task<QuestionDtoList> GetQuestions(GetQuestionsRequest request, GrpcContext context)
+    public override Task<QuestionDtoList> GetQuestions(GetQuestionsRequest request, ServerCallContext context)
     {
         try
         {
@@ -117,7 +120,7 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
                 where.Add(QuestionTable.Type, request.Type);
             }
 
-            var orderBy = new Qz.Infra.Database.Condition.OrderByCondition(QuestionTable.CreatedAt, Qz.Infra.Database.Condition.OrderDirection.Desc);
+            var orderBy = new Qz.Infra.Database.Condition.OrderByCondition(QuestionTable.CreatedAt, true);
             var pageParam = new Qz.Infra.Database.Params.PageParam { PageNumber = request.Page, PageSize = request.Size };
 
             var questions = db.PageSelect<Infra.Database.Entity.Question>(
@@ -132,29 +135,29 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         }
         catch (Exception ex)
         {
-            throw new GrpcException(ex.Message);
+            throw new RpcException(new Status(StatusCode.Internal, ex.Message));
         }
     }
 
-    public override Task<KnowledgeDto> GetKnowledge(IdRequest request, GrpcContext context)
+    public override Task<KnowledgeDto> GetKnowledge(IdRequest request, ServerCallContext context)
     {
         try
         {
             var knowledge = KnowledgeService.Get(DbContainer.Get(), request.Id);
             if (knowledge == null)
             {
-                throw new GrpcException("Knowledge not found");
+                throw new RpcException(new Status(StatusCode.NotFound, "Knowledge not found"));
             }
             var dto = ConvertToKnowledgeDto(knowledge);
             return Task.FromResult(dto);
         }
         catch (Exception ex)
         {
-            throw new GrpcException(ex.Message);
+            throw new RpcException(new Status(StatusCode.Internal, ex.Message));
         }
     }
 
-    public override Task<KnowledgeDtoList> GetAllKnowledges(GetAllKnowledgesRequest request, GrpcContext context)
+    public override Task<KnowledgeDtoList> GetAllKnowledges(GetAllKnowledgesRequest request, ServerCallContext context)
     {
         var knowledges = KnowledgeService.GetChildren(request.ParentId);
         var result = new KnowledgeDtoList
@@ -165,7 +168,7 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         return Task.FromResult(result);
     }
 
-    public override Task<BoolResponse> AddOrUpdateKnowledge(AddOrUpdateKnowledgeRequest request, GrpcContext context)
+    public override Task<BoolResponse> AddOrUpdateKnowledge(AddOrUpdateKnowledgeRequest request, ServerCallContext context)
     {
         try
         {
@@ -202,7 +205,7 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         }
     }
 
-    public override Task<BoolResponse> DeleteKnowledge(IdRequest request, GrpcContext context)
+    public override Task<BoolResponse> DeleteKnowledge(IdRequest request, ServerCallContext context)
     {
         try
         {
@@ -219,7 +222,7 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         }
     }
 
-    public override Task<KnowledgeDtoList> GetKnowledgesByGradeAndSubject(GetKnowledgesByGradeAndSubjectRequest request, GrpcContext context)
+    public override Task<KnowledgeDtoList> GetKnowledgesByGradeAndSubject(GetKnowledgesByGradeAndSubjectRequest request, ServerCallContext context)
     {
         var knowledges = KnowledgeService.GetByGradeAndSubject(
             request.Grade, 
@@ -237,7 +240,7 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         return Task.FromResult(result);
     }
 
-    public override Task<BoolResponse> BatchTagKnowledge(BatchTagKnowledgeRequest request, GrpcContext context)
+    public override Task<BoolResponse> BatchTagKnowledge(BatchTagKnowledgeRequest request, ServerCallContext context)
     {
         try
         {
@@ -253,7 +256,7 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         }
     }
 
-    public override Task<QuestionKnowledgeDtoList> GetQuestionKnowledges(GetQuestionKnowledgesRequest request, GrpcContext context)
+    public override Task<QuestionKnowledgeDtoList> GetQuestionKnowledges(GetQuestionKnowledgesRequest request, ServerCallContext context)
     {
         var service = new QuestionKnowledgeService(request.Subject, request.Grade);
         var relations = service.GetByQuestion(request.QuestionId);
@@ -265,7 +268,7 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         return Task.FromResult(result);
     }
 
-    public override Task<QuestionPageResult> GetQuestionsByKnowledge(GetQuestionsByKnowledgeRequest request, GrpcContext context)
+    public override Task<QuestionPageResult> GetQuestionsByKnowledge(GetQuestionsByKnowledgeRequest request, ServerCallContext context)
     {
         var service = new QuestionKnowledgeService(request.Subject, request.Grade);
         var questionIds = service.GetQuestionsByTag(request.KnowledgeId);
@@ -291,8 +294,8 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         // 获取题目实体
         var db = QuestionLibraryDb.GetQuestionDb(request.Subject, request.Grade);
         var where = new Qz.Infra.Database.Condition.WhereConditions().In(QuestionTable.Id, pagedIds);
-        var orderBy = new Qz.Infra.Database.Condition.OrderByCondition(QuestionTable.CreatedAt, Qz.Infra.Database.Condition.OrderDirection.Desc);
-        var questions = db.Select<Infra.Database.Entity.Question>(where, orderBy, null);
+        var orderBy = new Qz.Infra.Database.Condition.OrderByCondition(QuestionTable.CreatedAt, true);
+        var questions = db.Select<Infra.Database.Entity.Question>(where, orderBy, (IDbConnection)null);
 
         var result = new QuestionPageResult
         {
@@ -304,7 +307,7 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         return Task.FromResult(result);
     }
 
-    public override Task<BoolResponse> RemoveAllQuestionKnowledges(RemoveAllQuestionKnowledgesRequest request, GrpcContext context)
+    public override Task<BoolResponse> RemoveAllQuestionKnowledges(RemoveAllQuestionKnowledgesRequest request, ServerCallContext context)
     {
         try
         {
@@ -318,7 +321,7 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         }
     }
 
-    public override Task<KnowledgeDtoList> GetKnowledgeByNameLike(GetKnowledgeByNameLikeRequest request, GrpcContext context)
+    public override Task<KnowledgeDtoList> GetKnowledgeByNameLike(GetKnowledgeByNameLikeRequest request, ServerCallContext context)
     {
         try
         {
@@ -332,11 +335,11 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         }
         catch (Exception ex)
         {
-            throw new GrpcException(ex.Message);
+            throw new RpcException(new Status(StatusCode.Internal, ex.Message));
         }
     }
 
-    public override Task<KnowledgePageResult> GetAllKnowledgesWithPaging(GetAllKnowledgesWithPagingRequest request, GrpcContext context)
+    public override Task<KnowledgePageResult> GetAllKnowledgesWithPaging(GetAllKnowledgesWithPagingRequest request, ServerCallContext context)
     {
         try
         {
@@ -352,7 +355,7 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         }
         catch (Exception ex)
         {
-            throw new GrpcException(ex.Message);
+            throw new RpcException(new Status(StatusCode.Internal, ex.Message));
         }
     }
 
@@ -369,7 +372,7 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
             Type = question.Type,
             Width = question.Width,
             Height = question.Height,
-            Picture = question.Picture ?? new byte[0],
+            Picture = ByteString.CopyFrom(question.Picture ?? new byte[0]),
             Content = question.Content ?? "",
             UserId = question.UserId ?? "",
             StudentId = question.StudentId ?? "",

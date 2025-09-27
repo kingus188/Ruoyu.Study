@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\QuantumZhou\Database\Qz.Infra.Database\Qz.Infra.Database.csproj" />
+    <ProjectReference Include="..\..\..\..\QuantumZhou\Auth.Service\Qz.Infra.Auth.UserDb\Qz.Infra.Auth.UserDb.csproj" />
   </ItemGroup>
 
 </Project>

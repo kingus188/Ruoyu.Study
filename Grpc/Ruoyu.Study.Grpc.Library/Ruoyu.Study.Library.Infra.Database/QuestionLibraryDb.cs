@@ -2,11 +2,11 @@ using Qz.Infra.Database;
 
 namespace Ruoyu.Study.Library.Infra.Database;
 
-internal static class QuestionLibraryDb
+public static class QuestionLibraryDb
 {
-    internal static event CreateQuestionDbExecutorHandler CreateExecutor;
+    public static event CreateQuestionDbExecutorHandler CreateExecutor;
 
-    internal static QuestionDbEngine GetQuestionDb(int subjectId, int grade)
+    public static QuestionDbEngine GetQuestionDb(int subjectId, int grade)
     {
         var key = $"Q-{subjectId}-{grade}";
         var dbEngine = DbContainer.Get(key);
@@ -21,4 +21,4 @@ internal static class QuestionLibraryDb
     }
 }
 
-internal delegate DbExecutor CreateQuestionDbExecutorHandler(int subject, int grade);
+public delegate DbExecutor CreateQuestionDbExecutorHandler(int subject, int grade);

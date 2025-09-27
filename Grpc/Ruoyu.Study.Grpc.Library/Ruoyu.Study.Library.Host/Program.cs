@@ -14,7 +14,7 @@ var executor = new SQLiteExecutor(sqlConfig, "Library.db");
 DbContainer.Add(new LibraryDbEngine(executor));
 
 // 注册题目数据库创建事件
-QuestionLibraryDb.CreateExecutor = (subject, grade) => new SQLiteExecutor(sqlConfig, $"Question-{subject}-{grade}.db");
+QuestionLibraryDb.CreateExecutor += (subject, grade) => new SQLiteExecutor(sqlConfig, $"Question-{subject}-{grade}.db");
 
 // 一行注册所有服务（自动包含状态服务）
 builder.Services.AddGrpcServices(config, executor,
