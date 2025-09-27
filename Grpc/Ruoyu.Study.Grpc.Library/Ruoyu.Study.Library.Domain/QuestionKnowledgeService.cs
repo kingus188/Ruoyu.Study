@@ -9,10 +9,16 @@ using System.Linq;
 
 namespace Ruoyu.Study.Library.Domain;
 
-public class QuestionKnowledgeService(int subject, int grade)
+public class QuestionKnowledgeService
 {
-    public int Subject { get; private init; } = subject;
-    public int Grade { get; private init; } = grade;
+    public int Subject { get; }
+    public int Grade { get; }
+
+    public QuestionKnowledgeService(int subject, int grade)
+    {
+        Subject = subject;
+        Grade = grade;
+    }
 
     /// <summary>
     /// 给题目批量打知识点（仅保留与题目 grade/subject 匹配的知识点）

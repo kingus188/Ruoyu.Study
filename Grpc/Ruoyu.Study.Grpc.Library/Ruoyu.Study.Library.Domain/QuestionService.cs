@@ -5,10 +5,16 @@ using System;
 
 namespace Ruoyu.Study.Library.Domain;
 
-public class QuestionService(int subject, int grade)
+public class QuestionService
 {
-    public int Subject { get; private init; } = subject;
-    public int Grade { get; private init; } = grade;
+    public int Subject { get; }
+    public int Grade { get; }
+
+    public QuestionService(int subject, int grade)
+    {
+        Subject = subject;
+        Grade = grade;
+    }
 
     public Infra.Database.Entity.Question Add(string userId, Infra.Database.Entity.Question entity)
     {
