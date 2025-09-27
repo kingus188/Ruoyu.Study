@@ -73,7 +73,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Qz.Infra.Auth.Jwt", "..\..\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Study.Vocabulary.Contract", "..\Grpc\Ruoyu.Study.Grpc.Vocabulary\Ruoyu.Study.Vocabulary.Contract\Ruoyu.Study.Vocabulary.Contract.csproj", "{F296F443-900D-6DBE-9239-2C411AA448BF}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.QrCodeGenerator.Contract", "..\Grpc\Ruoyu.Grpc.QrCodeGenerator\Ruoyu.QrCodeGenerator.Contract\Ruoyu.QrCodeGenerator.Contract.csproj", "{AC1C4A9A-B095-AA6E-450A-EE2B631DAB2E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Qz.Grpc.QrCode.Contract", "..\..\Qz.Infra.Services\Qz.Infra.Grpc.QrCode\Qz.Grpc.QrCode.Contract\Qz.Grpc.QrCode.Contract.csproj", "{AC1C4A9A-B095-AA6E-450A-EE2B631DAB2E}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Lib", "Lib", "{8CA031B5-4875-422D-AEE9-35482B1C6ED5}"
 EndProject

@@ -6,13 +6,13 @@ using Ruoyu.Infrastructure.Study.Database;
 using Ruoyu.Infrastructure.Study.Database.Entity.Question;
 using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
-using Ruoyu.QrGenerator.Contract.Protos;
+using Qz.Grpc.QrCode.Contract.Protos;
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using ImageOperator = Qz.GrpcImage.Contract.Protos.ImageService.ImageServiceClient;
-using QrCodeGenerator = Ruoyu.QrGenerator.Contract.Protos.QrService.QrServiceClient;
+using QrCodeGenerator = Qz.Grpc.QrCode.Contract.Protos.QrService.QrServiceClient;
 
 namespace Ruoyu.Domain.Study;
 

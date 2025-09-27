@@ -15,7 +15,7 @@ using Ruoyu.Infrastructure.Study.Database.Entity.Student;
 using Ruoyu.Infrastructure.Study.Database.Tables.Student;
 using Ruoyu.Infrastructure.Study.Tools;
 using ImageService = Qz.GrpcImage.Contract.Protos.ImageService.ImageServiceClient;
-using QrCodeService = Ruoyu.QrGenerator.Contract.Protos.QrService.QrServiceClient;
+using QrCodeService = Qz.Grpc.QrCode.Contract.Protos.QrService.QrServiceClient;
 
 namespace Ruoyu.App.Study.Service.Controller.StudentTask;
 

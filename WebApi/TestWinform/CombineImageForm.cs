@@ -2,7 +2,7 @@
 using Qz.GrpcImage.Contract.Protos;
 using Qz.Infra.GrpcBase.Client;
 using Ruoyu.Infrastructure.Study.Tools;
-using Ruoyu.QrGenerator.Contract.Protos;
+using Qz.Grpc.QrCode.Contract.Protos;
 using System;
 using System.Collections.Generic;
 using System.Drawing;

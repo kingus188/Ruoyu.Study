@@ -29,7 +29,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\QuantumZhou\GrpcBase.Core\Qz.Infra.GrpcBase.Client\Qz.Infra.GrpcBase.Client.csproj" />
     <ProjectReference Include="..\..\..\Qz.Infra.Services\Qz.Infra.Grpc.Image\Qz.Grpc.Image.Contract\Qz.Grpc.Image.Contract.csproj" />
-    <ProjectReference Include="..\..\Grpc\Ruoyu.Grpc.QrCodeGenerator\Ruoyu.QrCodeGenerator.Contract\Ruoyu.QrCodeGenerator.Contract.csproj" />
+    <ProjectReference Include="..\..\..\Qz.Infra.Services\Qz.Infra.Grpc.QrCode\Qz.Grpc.QrCode.Contract\Qz.Grpc.QrCode.Contract.csproj" />
     <ProjectReference Include="..\Ruoyu.Infrastructure.Study.Tools\Ruoyu.Infrastructure.Study.Tools.csproj" />
   </ItemGroup>
 
