@@ -82,14 +82,19 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
     {
         try
         {
+            if (string.IsNullOrWhiteSpace(request.UserId))
+            {
+                throw new RpcException(new Status(StatusCode.InvalidArgument, "User ID is required"));
+            }
+
             var question = ConvertFromQuestionDto(request.Question);
-            // 从context中获取userId，这里暂时使用默认值
-            // TODO: 实现从context获取userId的逻辑
-            var userId = "system"; // 临时使用默认值
-            
             var service = new QuestionService(request.Subject, request.Grade);
-            var result = service.Add(userId, question);
+            var result = service.Add(request.UserId, question);
             return Task.FromResult(new BoolResponse { Success = result != null, ErrorMessage = result == null ? "Failed to add question" : null });
+        }
+        catch (RpcException)
+        {
+            throw; // 重新抛出RpcException
         }
         catch (Exception ex)
         {
@@ -172,16 +177,18 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
     {
         try
         {
+            if (string.IsNullOrWhiteSpace(request.UserId))
+            {
+                throw new RpcException(new Status(StatusCode.InvalidArgument, "User ID is required"));
+            }
+
             var knowledge = ConvertFromKnowledgeDto(request.Knowledge);
-            // 从context中获取userId，这里暂时使用默认值
-            // TODO: 实现从context获取userId的逻辑
-            var userId = "system"; // 临时使用默认值
             
             bool success;
             if (string.IsNullOrEmpty(knowledge.Id))
             {
                 // 新增
-                success = KnowledgeService.Add(knowledge, userId, out var isDuplicate);
+                success = KnowledgeService.Add(knowledge, request.UserId, out var isDuplicate);
                 if (isDuplicate)
                 {
                     return Task.FromResult(new BoolResponse { Success = false, ErrorMessage = "Knowledge already exists" });
@@ -190,7 +197,7 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
             else
             {
                 // 更新
-                success = KnowledgeService.Update(knowledge, userId, out var isReferenced);
+                success = KnowledgeService.Update(knowledge, request.UserId, out var isReferenced);
                 if (isReferenced)
                 {
                     return Task.FromResult(new BoolResponse { Success = false, ErrorMessage = "Knowledge is referenced and cannot be updated" });
@@ -198,6 +205,10 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
             }
             
             return Task.FromResult(new BoolResponse { Success = success, ErrorMessage = success ? null : "Operation failed" });
+        }
+        catch (RpcException)
+        {
+            throw; // 重新抛出RpcException
         }
         catch (Exception ex)
         {
@@ -244,11 +255,30 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
     {
         try
         {
+            if (string.IsNullOrWhiteSpace(request.UserId))
+            {
+                throw new RpcException(new Status(StatusCode.InvalidArgument, "User ID is required"));
+            }
+
             var service = new QuestionKnowledgeService(request.Subject, request.Grade);
-            var tags = request.QuestionIds.Select(id => (request.KnowledgeId, 1.0)).ToList();
-            var result = service.Tag(request.QuestionIds.FirstOrDefault(), tags);
+            var tags = new List<(string knowledgeId, double weight)> { (request.KnowledgeId, 1.0) };
             
-            return Task.FromResult(new BoolResponse { Success = result > 0, ErrorMessage = result > 0 ? null : "Failed to tag knowledge" });
+            // 修复：循环处理所有题目ID，而不是只处理第一个
+            int totalSuccess = 0;
+            foreach (var questionId in request.QuestionIds)
+            {
+                var result = service.Tag(questionId, tags);
+                if (result > 0) totalSuccess++;
+            }
+            
+            return Task.FromResult(new BoolResponse { 
+                Success = totalSuccess > 0, 
+                ErrorMessage = totalSuccess > 0 ? null : "Failed to tag knowledge to any question" 
+            });
+        }
+        catch (RpcException)
+        {
+            throw; // 重新抛出RpcException
         }
         catch (Exception ex)
         {
@@ -262,7 +292,7 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         var relations = service.GetByQuestion(request.QuestionId);
         var result = new QuestionKnowledgeDtoList
         {
-            Relations = { relations.Select(ConvertToQuestionKnowledgeDto) }
+            Relations = { relations.Select(r => ConvertToQuestionKnowledgeDto(r, request.Subject, request.Grade)) }
         };
 
         return Task.FromResult(result);
@@ -435,15 +465,15 @@ public class LibraryServiceImpl : LibraryGrpcService.LibraryGrpcServiceBase
         };
     }
 
-    private static QuestionKnowledgeDto ConvertToQuestionKnowledgeDto(Infra.Database.Entity.QuestionKnowledge relation)
+    private static QuestionKnowledgeDto ConvertToQuestionKnowledgeDto(Infra.Database.Entity.QuestionKnowledge relation, int subject, int grade)
     {
         return new QuestionKnowledgeDto
         {
             Id = relation.Id,
             QuestionId = relation.QuestionId,
             KnowledgeId = relation.KnowledgeId,
-            Subject = 0, // 从context中获取
-            Grade = 0    // 从context中获取
+            Subject = subject,
+            Grade = grade
         };
     }
 }

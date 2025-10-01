@@ -70,6 +70,7 @@ message AddOrUpdateQuestionRequest {
   QuestionDto question = 1;
   int32 subject = 2;      // 学科
   int32 grade = 3;        // 年级
+  string user_id = 4;     // 用户ID
 }
 
 message SearchQuestionsRequest {
@@ -101,6 +102,7 @@ message QuestionPageResult {
 // === 知识点相关请求 ===
 message AddOrUpdateKnowledgeRequest {
   KnowledgeDto knowledge = 1;
+  string user_id = 2;     // 用户ID
 }
 
 message GetAllKnowledgesRequest {
@@ -120,6 +122,7 @@ message BatchTagKnowledgeRequest {
   string knowledge_id = 2;          // 知识点ID
   int32 subject = 3;                // 学科
   int32 grade = 4;                  // 年级
+  string user_id = 5;               // 用户ID
 }
 
 message GetQuestionKnowledgesRequest {
