@@ -58,7 +58,8 @@ public class QuestionKnowledgeService(int subject, int grade) : QuestionServiceB
         if (toInsert.Count == 0) return 0;
 
         /* 5. 事务批量插入 */
-        return db.Executor.Transaction(tran => db.Insert(toInsert, 100, null, tran));
+        // 修复：移除多余的null参数，使用正确的Insert方法签名
+        return db.Executor.Transaction(tran => db.Insert(toInsert, 100, tran));
     }
 
     /// <summary>

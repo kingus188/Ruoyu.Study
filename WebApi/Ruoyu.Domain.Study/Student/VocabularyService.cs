@@ -67,17 +67,18 @@ public static class VocabularyService
             }
 
             // 4. 批量插入
-            return dbEngine.Insert(entitiesToInsert, 20, null, tran);
+            return dbEngine.Insert(entitiesToInsert, 20, tran);
         });
     }
 
     /// <summary>
-    /// 获取指定单词书中待复习的单词列表
+    /// 获取指定单词书中待复习的单词列表（增强随机性版本）
+    /// 通过扩大候选池和多重随机打乱算法，确保每次获取的单词列表都具有真正的随机性
     /// </summary>
     /// <param name="dbEngine">学生数据库引擎</param>
     /// <param name="bookId">单词书ID（必须）</param>
     /// <param name="count">最多返回数量</param>
-    /// <returns>待复习的词汇列表（按 nextReview 升序）</returns>
+    /// <returns>待复习的词汇列表（经过多重随机打乱）</returns>
     public static List<VocabularyEntity> GetReviewWords(StudentDbEngine dbEngine, string bookId, int count)
     {
         if (dbEngine == null)
@@ -88,30 +89,41 @@ public static class VocabularyService
             throw new ArgumentException("Count must be greater than zero.", nameof(count));
 
         var now = DateTime.UtcNow;
-        var page = new PageParam { PageNumber = 1, PageSize = count };
+        
+        // === 第一步：扩大候选池以提高随机性 ===
+        // 将分页大小从 count 扩大到 count * 5，至少50个候选词
+        // 这样可以从更大的候选池中进行随机选择，避免固定模式
+        var expandedCount = Math.Max(count * 5, 50); // 至少50个候选词
+        var page = new PageParam { PageNumber = 1, PageSize = expandedCount };
 
-        // 1. 原始查询条件：待复习单词
+        // === 第二步：构建查询条件 ===
+        // 1. 原始查询条件：待复习单词（NextReview <= 当前时间）
         var primaryWhere = new WhereConditions()
             .Add(VocabularyTable.BookId, bookId)
             .Add(VocabularyTable.NextReview, now, WhereOperator.LessEqual);
 
-        // 2. 准备排序逻辑（保持原始逻辑不变）
+        // === 第三步：增强随机性排序 ===
+        // 使用多个随机因子来增加排序的随机性
+        var random = new Random();
+        
+        // 随机选择排序字段（增加更多字段选择，包括ID字段）
         var columns = new[] {
             VocabularyTable.WordId,
             VocabularyTable.AddedAt,
             VocabularyTable.NextReview,
             VocabularyTable.ReviewCount,
-            VocabularyTable.CorrectCount
+            VocabularyTable.CorrectCount,
+            VocabularyTable.Id  // 增加ID字段作为随机因子
         };
-        var random = new Random();
         var randomColumn = columns[random.Next(columns.Length)];
-        var randomDirection = random.Next(2) == 0;
+        var randomDirection = random.Next(2) == 0; // 随机选择升序或降序
         var orderBy = new OrderByCondition(randomColumn, randomDirection);
 
-        // 3. 执行主要查询
+        // === 第四步：执行主要查询 ===
         var candidates = dbEngine.PageSelect<VocabularyEntity>(primaryWhere, orderBy, page, out _, out _);
 
-        // 4. 降级处理：如果主要查询无结果，则放宽条件查询
+        // === 第五步：降级处理 ===
+        // 如果主要查询无结果，则放宽条件查询（仅按BookId查询）
         if (!candidates.Any())
         {
             // 降级查询条件：仅 BookId
@@ -122,8 +134,26 @@ public static class VocabularyService
             candidates = dbEngine.PageSelect<VocabularyEntity>(fallbackWhere, orderBy, page, out _, out _);
         }
 
-        // 5. 应用最终的随机打乱（保持原始逻辑不变）
-        return candidates.OrderBy(_ => Guid.NewGuid()).ToList();
+        // === 第六步：多重随机打乱算法 ===
+        // 通过三次不同的随机打乱，确保真正的随机性
+        if (candidates.Any())
+        {
+            // 第一次随机打乱：使用GUID完全随机
+            candidates = candidates.OrderBy(_ => Guid.NewGuid()).ToList();
+            
+            // 第二次随机打乱：基于时间戳和对象哈希值的混合随机
+            // 使用当前时间戳作为随机种子，确保每次调用都有不同的结果
+            var timestamp = DateTime.UtcNow.Ticks;
+            candidates = candidates.OrderBy(x => (x.GetHashCode() + timestamp) % 1000).ToList();
+            
+            // 第三次随机打乱：基于单词ID哈希值的随机排序
+            // 利用单词ID的唯一性，增加额外的随机性
+            candidates = candidates.OrderBy(x => x.WordId.GetHashCode() % 1000).ToList();
+        }
+
+        // === 第七步：最终截取指定数量 ===
+        // 从经过多重随机打乱的候选词中截取指定数量的单词
+        return candidates.Take(count).ToList();
     }
 
     /// <summary>

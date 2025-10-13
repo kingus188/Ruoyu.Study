@@ -51,7 +51,8 @@ public static partial class TaskService
                 AssignedDate = now
             };
 
-            dbEngine.Insert(list, 50, null, tran);
+            // 修复：移除多余的null参数，使用正确的Insert方法签名
+            dbEngine.Insert(list, 50, tran);
             dbEngine.Insert(taskInfo, null, tran);
 
             return taskId;
