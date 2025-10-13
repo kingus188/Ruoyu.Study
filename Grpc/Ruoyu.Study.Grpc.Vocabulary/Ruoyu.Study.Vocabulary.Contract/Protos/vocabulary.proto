@@ -44,7 +44,7 @@ message VocabularyPageResult {
 message GetQuestionRequest {
   string word_id = 1;
   string book_id = 2;
-  bool chinese_to_english = 3;  // false=英语选中文(默认), true=中文选英语
+  optional bool chinese_to_english = 3;  // 可选参数：false=英语选中文, true=中文选英语。不传则智能决定
 }
 
 message QuestionResponse {

@@ -106,8 +106,21 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
                 var correctMeaning = meanings.FirstOrDefault()
                                      ?? throw new RpcException(new Status(StatusCode.NotFound, "Meaning not found"));
 
-                // 3. 根据chinese_to_english参数决定题目类型
+                // 2. 智能决定题目类型（如果前端没有指定，则使用智能算法）
+                bool useChineseQuestion;
                 if (request.ChineseToEnglish)
+                {
+                    // 前端明确指定了题目类型
+                    useChineseQuestion = request.ChineseToEnglish;
+                }
+                else
+                {
+                    // 使用智能算法决定题目类型
+                    useChineseQuestion = QuestionSessionService.ShouldUseChineseQuestion(request.WordId, request.BookId);
+                }
+
+                // 3. 根据决定的题目类型生成题目
+                if (useChineseQuestion)
                 {
                     // 中文选英语：题目是中文释义，选项是英语单词
                     var distractorWords = VocabularyService.GetDistractorWords(db, con, request.WordId, request.BookId);
@@ -144,4 +157,5 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
             });
         });
     }
+
 }
