@@ -4,28 +4,28 @@ package ruoyu.study.vocabulary.v1;
 
 option csharp_namespace = "Ruoyu.Study.Vocabulary.Contract.Protos";
 
-// === ÇëÇóÏûÏ¢ ===
+// === è¯·æ±‚ä¿¡æ¯ ===
 message IdRequest {
   string id = 1;
 }
 
 message StringRequest {
-  string value = 1; // Í¨ÓÃµ¥×Ö·û´®²ÎÊı
+  string value = 1; // é€šç”¨çš„å­—ç¬¦ä¸²å‚æ•°
 }
 
-// === ÏìÓ¦ÏûÏ¢ ===
+// === å“åº”ä¿¡æ¯ ===
 message BoolResponse {
   bool success = 1;
   optional string error_message = 2;
 }
 
-// ×Ö·û´®ÁĞ±í£¨¸´ÓÃ£©
+// å­—ç¬¦ä¸²åˆ—è¡¨ï¼ˆå»é‡ï¼‰
 message StringList {
   repeated string items = 1;
 }
 
 message VocabularyMeaningDto {
-  string id        = 1; // Îª¿Õ±íÊ¾ĞÂÔö
+  string id        = 1; // ä¸ºç©ºè¡¨ç¤ºæ–°å¢
   string vocabulary_id = 2;
   string book_id = 3;
   string part_of_speech = 4;
@@ -33,33 +33,33 @@ message VocabularyMeaningDto {
   string example   = 6;
 }
 
-// ´Ê»ãÊı¾İÄ£ĞÍ
+// è¯æ±‡æ•°æ®ä¼ è¾“æ¨¡å‹
 message VocabularyDto {
-  string id = 1; // Îª¿Õ±íÊ¾ĞÂÔö
+  string id = 1; // ä¸ºç©ºè¡¨ç¤ºæ–°å¢
   string word = 2;
   string phonetic = 3;
   repeated VocabularyMeaningDto meanings = 4;
 }
 
-// Êé¼®DTO
+// ä¹¦ç±DTO
 message VocabularyBookDto {
-  string id               = 1;  // Ö÷¼ü
-  string book_name        = 2;  // ÊéÃû£¨±ØĞè£©
-  string description      = 3;  // ÃèÊö
-  string category         = 4;  // ·ÖÀà±êÇ©
-  string education_level  = 5;  // ½ÌÓı½×¶Î
-  string grade            = 6;  // Äê¼¶
-  string publisher        = 7;  // ³ö°æÉç/°æ±¾
-  int32  display_order    = 8;  // Õ¹Ê¾ÅÅĞò
-  bool   status           = 9;  // ×´Ì¬£ºtrue=Õı³££¬false=ÏÂÏß
-  string icon_url         = 10; // ·âÃæÍ¼URL
+  string id               = 1;  // ä¸»é”®
+  string book_name        = 2;  // ä¹¦ç±åç§°ï¼ˆå¿…å¡«ï¼‰
+  string description      = 3;  // æè¿°
+  string category         = 4;  // åˆ†ç±»æ ‡ç­¾
+  string education_level  = 5;  // æ•™è‚²é˜¶æ®µ
+  string grade            = 6;  // å¹´çº§
+  string publisher        = 7;  // å‡ºç‰ˆç¤¾/ç‰ˆæœ¬
+  int32  display_order    = 8;  // å±•ç¤ºé¡ºåº
+  bool   status           = 9;  // çŠ¶æ€ï¼štrue=æ­£å¸¸ï¼Œfalse=ä¸‹çº¿
+  string icon_url         = 10; // å°é¢å›¾URL
 }
 
 message VocabularyDtoList {
 	repeated VocabularyDto words = 1;
 }
 
-// Êé¼®ÁĞ±íÏìÓ¦
+// ä¹¦ç±åˆ—è¡¨å“åº”
 message VocabularyBookDtoList {
-  repeated VocabularyBookDto books = 1;  // Êé¼®ÁĞ±í
+  repeated VocabularyBookDto books = 1;  // ä¹¦ç±åˆ—è¡¨
 }

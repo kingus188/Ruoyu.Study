@@ -106,23 +106,41 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
                 var correctMeaning = meanings.FirstOrDefault()
                                      ?? throw new RpcException(new Status(StatusCode.NotFound, "Meaning not found"));
 
-                // 2. 用已有的 GetDistractorMeanings 拿干扰释义
-                var distractors = VocabularyMeaningService.GetDistractorMeanings(db, con,
-                    request.WordId, request.BookId);
-
-                // 3. 组装选项
-                var options = new List<OptionDto>
+                // 3. 根据chinese_to_english参数决定题目类型
+                if (request.ChineseToEnglish)
                 {
-                    new OptionDto { Meaning = correctMeaning.Meaning, IsCorrect = true }
-                };
-                options.AddRange(distractors.Select(d => new OptionDto { Meaning = d.Meaning, IsCorrect = false }));
-                options = options.OrderBy(_ => Guid.NewGuid()).ToList();
+                    // 中文选英语：题目是中文释义，选项是英语单词
+                    var distractorWords = VocabularyService.GetDistractorWords(db, con, request.WordId, request.BookId);
+                    var options = new List<OptionDto>
+                    {
+                        new OptionDto { Meaning = word.Word, IsCorrect = true }
+                    };
+                    options.AddRange(distractorWords.Select(w => new OptionDto { Meaning = w.Word, IsCorrect = false }));
+                    options = options.OrderBy(_ => Guid.NewGuid()).ToList();
 
-                return new QuestionResponse
+                    return new QuestionResponse
+                    {
+                        Word = correctMeaning.Meaning,
+                        Options = { options }
+                    };
+                }
+                else
                 {
-                    Word = word.Word,
-                    Options = { options }
-                };
+                    // 英语选中文：题目是英语单词，选项是中文释义
+                    var distractorMeanings = VocabularyService.GetDistractorMeanings(db, con, request.WordId, request.BookId);
+                    var options = new List<OptionDto>
+                    {
+                        new OptionDto { Meaning = correctMeaning.Meaning, IsCorrect = true }
+                    };
+                    options.AddRange(distractorMeanings.Select(d => new OptionDto { Meaning = d.Meaning, IsCorrect = false }));
+                    options = options.OrderBy(_ => Guid.NewGuid()).ToList();
+
+                    return new QuestionResponse
+                    {
+                        Word = word.Word,
+                        Options = { options }
+                    };
+                }
             });
         });
     }

@@ -7,57 +7,57 @@ import "Protos/vocabulary.common.proto";
 
 option csharp_namespace = "Ruoyu.Study.Vocabulary.Contract.Protos";
 
-// === Êé¼®¹ÜÀí·şÎñ ===
+// === ä¹¦ç±ç®¡ç†æœåŠ¡ ===
 service VocabularyBookGrpcService {
-  // Ìí¼Ó´Ê»ãÊé
+  // æ–°å¢å•è¯æœ¬
   rpc Add(VocabularyBookDto) returns (BoolResponse);
 
-  // ¸üĞÂ´Ê»ãÊé
+  // æ›´æ–°å•è¯æœ¬
   rpc Update(VocabularyBookDto) returns (BoolResponse);
 
-  // »ñÈ¡µ¥¸ö´Ê»ãÊé
+  // è·å–å•ä¸ªå•è¯æœ¬
   rpc Get(IdRequest) returns (VocabularyBookDto);
 
-  // ËÑË÷´Ê»ãÊé
+  // æœç´¢å•è¯æœ¬
   rpc Search(SearchBookRequest) returns (VocabularyBookPageResult);
 
-  // °´·ÖÀà»ñÈ¡Êé¼®
+  // æŒ‰åˆ†ç±»è·å–ä¹¦ç±
   rpc GetByCategory(GetByCategoryRequest) returns (VocabularyBookDtoList);
 
-  // »ñÈ¡ËùÓĞµ¥´Ê±¾£¨ÎŞ·ÖÒ³£©
+  // è·å–æ‰€æœ‰å•è¯æœ¬ï¼ˆæ— åˆ†é¡µï¼‰
   rpc GetAll(google.protobuf.Empty) returns (VocabularyBookDtoList);
 
 
-  // ËùÓĞ·ÖÀà±êÇ©£¨È¥ÖØ£©
+  // æ‰€æœ‰åˆ†ç±»æ ‡ç­¾ï¼ˆå»é‡ï¼‰
   rpc GetAllCategories(google.protobuf.Empty) returns (StringList);
 
-  // ËùÓĞ½ÌÓı½×¶Î£¨È¥ÖØ£©
+  // æ‰€æœ‰æ•™è‚²é˜¶æ®µï¼ˆå»é‡ï¼‰
   rpc GetAllEducationLevels(google.protobuf.Empty) returns (StringList);
 
-  // ËùÓĞÄê¼¶£¨È¥ÖØ£©
+  // æ‰€æœ‰å¹´çº§ï¼ˆå»é‡ï¼‰
   rpc GetAllGrades(google.protobuf.Empty) returns (StringList);
 
-  // °´½ÌÓı½×¶Î»ñÈ¡Äê¼¶£¨È¥ÖØ£©
+  // æŒ‰æ•™è‚²é˜¶æ®µè·å–å¹´çº§ï¼ˆå»é‡ï¼‰
   rpc GetGradesByEducationLevel(StringRequest) returns (StringList);
 
   rpc GetBookWords(IdRequest) returns (VocabularyDtoList);
 }
 
-// ========== ÇëÇóÏûÏ¢ ==========
+// ========== è¯·æ±‚ä¿¡æ¯ ==========
 message SearchBookRequest {
-  string keyword = 1;   // ËÑË÷¹Ø¼ü´Ê
-  int32 page = 2;       // Ò³Âë
-  int32 size = 3;       // Ã¿Ò³ÊıÁ¿
+  string keyword = 1;   // æœç´¢å…³é”®è¯
+  int32 page = 2;       // é¡µç 
+  int32 size = 3;       // æ¯é¡µæ•°é‡
 }
 
 message GetByCategoryRequest {
-  string category = 1;   // ·ÖÀà
-  optional string grade = 2; // Äê¼¶£¨¿ÉÑ¡£©
+  string category = 1;   // åˆ†ç±»
+  optional string grade = 2; // å¹´çº§ï¼ˆå¯é€‰ï¼‰
 }
 
-// ========== ÏìÓ¦ÏûÏ¢ ==========
+// ========== å“åº”ä¿¡æ¯ ==========
 message VocabularyBookPageResult {
-  repeated VocabularyBookDto items = 1;  // Êé¼®ÁĞ±í
-  int32 total_page = 2;                  // ×ÜÒ³Êı
-  int32 total_count = 3;                 // ×Ü¼ÇÂ¼Êı
+  repeated VocabularyBookDto items = 1;  // ä¹¦ç±åˆ—è¡¨
+  int32 total_page = 2;                  // æ€»é¡µæ•°
+  int32 total_count = 3;                 // æ€»è®°å½•æ•°
 }

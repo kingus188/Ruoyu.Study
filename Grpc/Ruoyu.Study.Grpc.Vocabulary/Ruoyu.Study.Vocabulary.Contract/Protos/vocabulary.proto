@@ -7,10 +7,10 @@ import "Protos/vocabulary.common.proto";
 option csharp_namespace = "Ruoyu.Study.Vocabulary.Contract.Protos";
 
 service VocabularyGrpcService {  
-  // »ñÈ¡µ¥¸ö´Ê»ã
+  // è·å–å•ä¸ªè¯æ±‡
   rpc Get(GetDetailRequest) returns (VocabularyDto);
   
-  // ËÑË÷´Ê»ã
+  // æœç´¢è¯æ±‡
   rpc Search(SearchRequest) returns (VocabularyPageResult);
 
   rpc AddOrUpdate(AddOrUpdateRequest) returns (BoolResponse);
@@ -19,8 +19,8 @@ service VocabularyGrpcService {
 }
 
 message GetDetailRequest {
-  string word_id = 1;  // µ¥´ÊÖ÷¼ü
-  string book_id = 2;  // µ¥´ÊÊéÖ÷¼ü
+  string word_id = 1;  // è¯æ±‡ID
+  string book_id = 2;  // è¯æ±‡æœ¬ID
 }
 
 message AddOrUpdateRequest {
@@ -29,26 +29,27 @@ message AddOrUpdateRequest {
 }
 
 message SearchRequest {
-  string keyword = 1;   // ËÑË÷¹Ø¼ü´Ê (±ØĞè)
-  int32 page = 2;       // Ò³Âë (Ä¬ÈÏ1)
-  int32 size = 3;       // Ã¿Ò³ÊıÁ¿ (Ä¬ÈÏ20)
+  string keyword = 1;   // æœç´¢å…³é”®è¯ (å¯é€‰)
+  int32 page = 2;       // é¡µç  (é»˜è®¤1)
+  int32 size = 3;       // æ¯é¡µæ•°é‡ (é»˜è®¤20)
 }
 
-// ·ÖÒ³ÏìÓ¦½á¹¹
+// åˆ†é¡µå“åº”ç»“æ„
 message VocabularyPageResult {
-  repeated VocabularyDto items = 1;  // µ±Ç°Ò³µÄ´Ê»ãÁĞ±í
-  int32 total_page = 2;             // ×ÜÒ³Êı
-  int32 total_count = 3;             // ×Ü¼ÇÂ¼Êı
+  repeated VocabularyDto items = 1;  // å½“å‰é¡µçš„è¯æ±‡åˆ—è¡¨
+  int32 total_page = 2;             // æ€»é¡µæ•°
+  int32 total_count = 3;             // æ€»è®°å½•æ•°
 }
 
 message GetQuestionRequest {
   string word_id = 1;
   string book_id = 2;
+  bool chinese_to_english = 3;  // false=è‹±è¯­é€‰ä¸­æ–‡(é»˜è®¤), true=ä¸­æ–‡é€‰è‹±è¯­
 }
 
 message QuestionResponse {
-  string word = 1;                       // Ìâ¸Éµ¥´Ê
-  repeated OptionDto options = 2;        // ËÄ¸öÑ¡Ïî
+  string word = 1;                       // è¦æµ‹è¯•çš„å•è¯
+  repeated OptionDto options = 2;        // å››ä¸ªé€‰é¡¹
 }
 
 message OptionDto {

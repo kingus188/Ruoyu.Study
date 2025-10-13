@@ -1,5 +1,6 @@
 ﻿using Qz.Infra.Database;
 using Qz.Infra.Database.Condition;
+using Qz.Infra.Database.Convert;
 using Qz.Infra.Database.Input;
 using Qz.Infra.Database.Params;
 using Ruoyu.Study.Vocabulary.Infra.Database.Entity;
@@ -133,4 +134,62 @@ public static class VocabularyService
         return db.Select<Infra.Database.Entity.Vocabulary>(
             new WhereConditions().Add(VocabularyTable.Word, word), null, null, tran).FirstOrDefault();
     }
+
+    /// <summary>
+    /// 获取干扰释义（从VocabularyMeaningService中提取的逻辑）
+    /// </summary>
+    public static List<VocabularyMeaning> GetDistractorMeanings(DbEngine db, IDbConnection con,
+        string wordId, string bookId, int count = 3)
+    {
+        const int pageSize = 100;
+        if(count > pageSize)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count));
+        }
+
+        // 固定按 wordId 升序 / 降序 随机
+        var orderBy = new OrderByCondition(VocabularyMeaningTable.VocabularyId, Guid.NewGuid().GetHashCode() % 2 == 0);
+
+        // 先按固定顺序取 100 条
+        var page = db.PageSelect<VocabularyMeaning>(
+            new WhereConditions()
+                .Add(VocabularyMeaningTable.BookId, bookId)
+                .Add(VocabularyMeaningTable.VocabularyId, wordId, WhereOperator.NotEqual),
+            orderBy,
+            new PageParam { PageNumber = 1, PageSize = 100 },
+            out _, out _, con);
+
+        // 内存随机挑选 count 条
+        return page.OrderBy(_ => Guid.NewGuid()).Take(count).ToList();
+    }
+
+    /// <summary>
+    /// 获取干扰单词（根据选择的单词获取其他单词作为干扰选项）
+    /// </summary>
+    public static List<Infra.Database.Entity.Vocabulary> GetDistractorWords(DbEngine db, IDbConnection con,
+        string wordId, string bookId, int count = 3)
+    {
+        const int pageSize = 100;
+        if(count > pageSize)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count));
+        }
+
+        // 直接查询Vocabulary表，排除当前单词
+        var where = new WhereConditions()
+            .Add(VocabularyTable.Id, wordId, WhereOperator.NotEqual);
+        
+        // 固定按单词升序 / 降序 随机
+        var orderBy = new OrderByCondition(VocabularyTable.Word, Guid.NewGuid().GetHashCode() % 2 == 0);
+
+        // 先按固定顺序取 100 条
+        var page = db.PageSelect<Infra.Database.Entity.Vocabulary>(
+            where, orderBy,
+            new PageParam { PageNumber = 1, PageSize = 100 },
+            out _, out _, con);
+
+        // 内存随机挑选 count 条
+        return page.OrderBy(_ => Guid.NewGuid()).Take(count).ToList();
+    }
+
 }
