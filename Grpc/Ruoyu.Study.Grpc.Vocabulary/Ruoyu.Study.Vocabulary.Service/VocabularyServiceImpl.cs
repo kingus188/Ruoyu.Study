@@ -115,8 +115,8 @@ public class VocabularyServiceImpl : VocabularyGrpcService.VocabularyGrpcService
                 }
                 else
                 {
-                    // 使用智能算法决定题目类型
-                    useChineseQuestion = QuestionSessionService.ShouldUseChineseQuestion(request.WordId, request.BookId);
+                    // 使用智能算法决定题目类型（基于书籍，而不是单词）
+                    useChineseQuestion = QuestionSessionService.ShouldUseChineseQuestion(request.BookId);
                 }
 
                 // 3. 根据决定的题目类型生成题目

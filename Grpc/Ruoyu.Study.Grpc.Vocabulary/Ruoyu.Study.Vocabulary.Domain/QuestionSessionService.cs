@@ -11,14 +11,13 @@ public static class QuestionSessionService
     private static readonly ConcurrentDictionary<string, QuestionSession> _sessions = new();
 
     /// <summary>
-    /// 智能决定是否使用中文题目（确保10次中3-5次是中文题目）
+    /// 智能决定是否使用中文题目（确保10次中3-4次是中文题目，且分布均匀）
     /// </summary>
-    /// <param name="wordId">单词ID</param>
     /// <param name="bookId">书籍ID</param>
     /// <returns>true=中文选英语, false=英语选中文</returns>
-    public static bool ShouldUseChineseQuestion(string wordId, string bookId)
+    public static bool ShouldUseChineseQuestion(string bookId)
     {
-        var sessionKey = GetSessionKey(wordId, bookId);
+        var sessionKey = GetSessionKey(bookId);
         var session = GetOrCreateSession(sessionKey);
         
         // 如果已经达到10题，重置会话
@@ -27,28 +26,43 @@ public static class QuestionSessionService
             session.Reset();
         }
         
-        // 计算当前中文题目比例
-        var chineseRatio = session.TotalQuestions > 0 ? (double)session.ChineseQuestions / session.TotalQuestions : 0;
-        var remainingQuestions = 10 - session.TotalQuestions;
-        var remainingChineseSlots = Math.Max(0, 5 - session.ChineseQuestions);
+        var totalQuestions = session.TotalQuestions;
+        var chineseQuestions = session.ChineseQuestions;
+        var remainingQuestions = 10 - totalQuestions;
+        var remainingChineseSlots = 4 - chineseQuestions; // 最多4次中文题
         
-        // 决策逻辑：
-        // 1. 如果中文题目比例 < 30% 且还有中文题目配额，优先出中文题
-        // 2. 如果中文题目比例 >= 50%，优先出英文题
-        // 3. 其他情况随机决定，但偏向英文题
         bool shouldUseChinese;
-        if (chineseRatio < 0.3 && remainingChineseSlots > 0)
+        
+        // 决策逻辑：确保10次中有3-4次中文题，且分布均匀
+        if (totalQuestions == 0)
         {
-            shouldUseChinese = true; // 出中文题
+            // 第一题：随机决定，但避免固定模式
+            shouldUseChinese = new Random().Next(100) < 35; // 35%概率中文题
         }
-        else if (chineseRatio >= 0.5)
+        else if (chineseQuestions >= 4)
         {
-            shouldUseChinese = false; // 出英文题
+            // 已经有4次中文题了，剩下的都是英文题
+            shouldUseChinese = false;
+        }
+        else if (remainingChineseSlots > remainingQuestions)
+        {
+            // 剩余题目不足以完成中文题配额，必须出中文题
+            shouldUseChinese = true;
+        }
+        else if (chineseQuestions < 3 && remainingQuestions <= 3)
+        {
+            // 还没到3次中文题，但剩余题目不多了，必须出中文题
+            shouldUseChinese = true;
         }
         else
         {
-            // 随机决定，但偏向英文题
-            shouldUseChinese = new Random().NextDouble() < 0.3;
+            // 根据当前进度动态调整概率，避免前几题都是中文
+            var targetRatio = 0.35; // 目标比例35% (3.5/10)
+            var currentRatio = (double)chineseQuestions / totalQuestions;
+            
+            // 如果当前比例低于目标，增加中文题概率；否则降低
+            var probability = currentRatio < targetRatio ? 0.45 : 0.25;
+            shouldUseChinese = new Random().NextDouble() < probability;
         }
         
         // 记录题目类型
@@ -57,9 +71,9 @@ public static class QuestionSessionService
         return shouldUseChinese;
     }
 
-    private static string GetSessionKey(string wordId, string bookId)
+    private static string GetSessionKey(string bookId)
     {
-        return $"question_session_{wordId}_{bookId}";
+        return $"question_session_{bookId}";
     }
 
     private static QuestionSession GetOrCreateSession(string sessionKey)
