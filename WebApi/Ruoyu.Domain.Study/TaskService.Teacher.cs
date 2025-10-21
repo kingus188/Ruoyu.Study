@@ -42,11 +42,11 @@ partial class TaskService
     }
 
     public static (bool, string) Grading(StudentDbEngine dbEngine, string taskId, long itemId, 
-        bool isCorrect, string comments)
+        bool isCorrect, string comments, byte[] gradingImage = null)
     {
-        return dbEngine.Executor.Transaction(tran =>
+        return dbEngine.Executor.Execute(con =>
         {
-            var taskItem = GetTaskItem(out var where, dbEngine, taskId, itemId, null, tran);
+            var taskItem = GetTaskItem(out var where, dbEngine, taskId, itemId, con);
             if (taskItem == null)
             {
                 return (false, "Can not find task item");
@@ -54,7 +54,8 @@ partial class TaskService
 
             if (taskItem.IsCorrect.HasValue
                 && taskItem.IsCorrect.Value == isCorrect 
-                && string.IsNullOrEmpty(comments))
+                && string.IsNullOrEmpty(comments)
+                && gradingImage == null)
             {
                 // 无任何修改不需要更新数据库
                 return (true, string.Empty);
@@ -64,8 +65,12 @@ partial class TaskService
             input.Add(TaskTable.IsCorrect, isCorrect);
             input.Add(TaskTable.Feedback, comments);
             input.Add(TaskTable.GradingDate, DateTime.UtcNow);
-            var updated = dbEngine.Update(TaskTable.TableName, input, where, null, tran);
-
+            if (gradingImage != null)
+            {
+                input.Add(TaskTable.GradingImg, gradingImage);
+            }
+            
+            var updated = dbEngine.Update(TaskTable.TableName, input, where, con);
             if(updated != 1)
             {
                 throw new InvalidOperationException();

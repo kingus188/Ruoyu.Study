@@ -6,6 +6,7 @@ using Ruoyu.App.Service.Roles;
 using Ruoyu.App.Study.Dto;
 using Ruoyu.App.Study.Service.Controller.Base;
 using Ruoyu.Domain.Study;
+using Ruoyu.Infrastructure.Study.Tools;
 
 namespace Ruoyu.App.Study.Service.Controller.StudentTask;
 
@@ -22,7 +23,13 @@ public class TaskTeacherController : ControllerBase
     {
         return await this.RunAsync(this.IfMyStudent(stu, dbEngine =>
         {
-            var result = TaskService.Grading(dbEngine, request.TaskId, request.ItemId, request.IsCorrect, request.Comments);
+            byte[] gradingImage = null;
+            if (!string.IsNullOrEmpty(request.GradingImageData))
+            {
+                gradingImage = ImageTool.FromBase64(request.GradingImageData);
+            }
+            
+            var result = TaskService.Grading(dbEngine, request.TaskId, request.ItemId, request.IsCorrect, request.Comments, gradingImage);
             return result.Item1 ? Ok(true) : StatusCode(StatusCodes.Status409Conflict, result.Item2);
         }));
     }

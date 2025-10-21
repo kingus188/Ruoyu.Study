@@ -36,6 +36,8 @@ public class TaskItemDto : TaskCommitDto
     public DateTime? GradingDate { get; set; }
 
     public string Feedback { get; set; }
+
+    public string GradingImage { get; set; }
 }
 
 public class TaskCommitDto
@@ -58,6 +60,8 @@ public class TaskGradingDto
     public bool IsCorrect { get; set; }
 
     public string Comments { get; set; }
+
+    public string GradingImageData { get; set; }
 }
 
 public class TaskQueryImageDto

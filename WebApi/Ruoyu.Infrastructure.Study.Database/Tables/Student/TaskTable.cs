@@ -40,4 +40,7 @@ public static class TaskTable
 
     [DbColumnString(Length = 3000, AllowUnicode = true, AllowEmpty = true)]
     public const string Feedback = "feeback";
+
+    [DbColumnBinary(AllowEmpty = true)]
+    public const string GradingImg = "gradingImg";
 }

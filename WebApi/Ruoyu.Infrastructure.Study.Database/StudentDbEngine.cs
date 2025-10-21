@@ -18,8 +18,4 @@ public class StudentDbEngine(DbExecutor executor) : DbEngine(executor, new List<
     new(typeof(VocabularyTable))
     })
 {
-    public void UpdateTable()
-    {
-
-    }
 }

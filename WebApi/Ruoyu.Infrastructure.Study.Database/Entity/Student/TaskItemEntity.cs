@@ -37,4 +37,7 @@ public class TaskItemEntity
 
     [MapColumn(Name = TaskTable.Feedback)]
     public string? Feedback { get; set; }
+
+    [MapColumn(Name = TaskTable.GradingImg)]
+    public byte[]? GradingImg { get; set; }
 }
