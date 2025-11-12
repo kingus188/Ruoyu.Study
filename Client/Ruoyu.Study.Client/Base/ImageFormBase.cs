@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -13,6 +13,7 @@ public class ImageFormBase : Form
 
     private Panel _contentPanel;
     private PictureBox _pictureBox;
+    private ContextMenuStrip _contextMenuStrip;
 
     private byte[] _imageBytes;
     protected object DataSourceItemObj;
@@ -62,10 +63,88 @@ public class ImageFormBase : Form
         foreach(var item in pal.Controls)
         {
             if (item is not PictureBox picBox) continue;
+            _pictureBox = picBox;
+            InitializeContextMenu();
             return picBox;
         }
 
         throw new EntryPointNotFoundException();
+    }
+
+    private void InitializeContextMenu()
+    {
+        if (_pictureBox == null) return;
+        
+        // 创建新的上下文菜单
+        _contextMenuStrip = new ContextMenuStrip();
+        var saveMenuItem = new ToolStripMenuItem("保存图片(Save Image)", null, SaveImageMenuItem_Click);
+        _contextMenuStrip.Items.Add(saveMenuItem);
+        
+        // 显式设置右键菜单
+        _pictureBox.ContextMenuStrip = _contextMenuStrip;
+        
+        // 移除之前可能存在的事件处理器，避免重复绑定
+        _pictureBox.MouseDown -= PictureBox_MouseDown;
+        // 添加右键点击事件
+        _pictureBox.MouseDown += PictureBox_MouseDown;
+        
+        // 确保图片框允许右键操作
+        _pictureBox.Enabled = true;
+    }
+    
+    private void PictureBox_MouseDown(object sender, MouseEventArgs e)
+    {        if (e.Button == MouseButtons.Right)
+        {            // 直接显示上下文菜单
+            _contextMenuStrip.Show(_pictureBox, e.Location);
+        }
+    }
+
+    private void SaveImageMenuItem_Click(object sender, EventArgs e)
+    {
+        SaveImageToFile();
+    }
+
+    private void SaveImageToFile()
+    {
+        if (_imageBytes == null || _imageBytes.Length == 0)
+        {
+            MessageBox.Show("没有可保存的图片");
+            return;
+        }
+
+        using var saveFileDialog = new SaveFileDialog();
+        saveFileDialog.Filter = "JPEG图片(*.jpg)|*.jpg|PNG图片(*.png)|*.png|BMP图片(*.bmp)|*.bmp|所有文件(*.*)|*.*";
+        saveFileDialog.DefaultExt = ".jpg";
+        saveFileDialog.AddExtension = true;
+        
+        // 设置默认文件名
+        string defaultFileName = "错题图片";
+        if (DataSourceItemObj is {}) 
+        {
+            var typeName = DataSourceItemObj.GetType().Name;
+            if (typeName.Contains("Mistake"))
+            {
+                defaultFileName = "错题";
+            }
+            else if (typeName.Contains("Question"))
+            {
+                defaultFileName = "题目";
+            }
+        }
+        saveFileDialog.FileName = defaultFileName;
+        
+        if (saveFileDialog.ShowDialog(this) == DialogResult.OK)
+        {
+            try
+            {
+                File.WriteAllBytes(saveFileDialog.FileName, _imageBytes);
+                MessageBox.Show($"图片已成功保存到:\n{saveFileDialog.FileName}");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"保存图片失败:\n{ex.Message}");
+            }
+        }
     }
 
     protected virtual void SetMinSize()
@@ -110,6 +189,13 @@ public class ImageFormBase : Form
         picBox.Height = picBox.Image.Height;
         picBox.Width = picBox.Image.Width;
 
+        // 确保图片框允许右键菜单，并在ShowImage方法中显式设置
+        picBox.ContextMenuStrip = null;
+        InitializeContextMenu();
+        
+        // 确保图片框的AllowDrop属性不会干扰右键操作
+        picBox.AllowDrop = false;
+        
         _imageBytes = bytes;
         SetFormSize(pal, picBox);
     }
