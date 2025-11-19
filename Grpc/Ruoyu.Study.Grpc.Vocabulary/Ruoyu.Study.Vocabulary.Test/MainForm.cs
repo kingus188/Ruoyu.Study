@@ -309,12 +309,23 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             // 在详情控件中显示数据
             vocabularyBookDetailControl.SetBookData(result);
             
-            // 如果tabPage4中没有这个控件，则添加它
+            // 设置详情控件的Dock和位置，确保它不会覆盖vocabularyBookManager
+            vocabularyBookDetailControl.Dock = DockStyle.Fill;
+            
+            // 移除列表控件（如果存在），但保留vocabularyBookManager
+            if (tabPage4.Controls.Contains(vocabularyBookListControl))
+            {
+                tabPage4.Controls.Remove(vocabularyBookListControl);
+            }
+            
+            // 如果tabPage4中没有详情控件，则添加它
             if (!tabPage4.Controls.Contains(vocabularyBookDetailControl))
             {
-                tabPage4.Controls.Clear();
                 tabPage4.Controls.Add(vocabularyBookDetailControl);
             }
+            
+            // 确保vocabularyBookManager始终在最顶部
+            vocabularyBookManager.BringToFront();
             
             ShowResult(JsonConvert.SerializeObject(result, Formatting.Indented));
             ShowStatus("成功");
@@ -349,12 +360,23 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             // 在列表控件中显示数据
             vocabularyBookListControl.SetDataSource(result);
             
-            // 如果tabPage4中没有这个控件，则添加它
+            // 设置列表控件的Dock和位置，确保它不会覆盖vocabularyBookManager
+            vocabularyBookListControl.Dock = DockStyle.Fill;
+            
+            // 移除详情控件（如果存在），但保留vocabularyBookManager
+            if (tabPage4.Controls.Contains(vocabularyBookDetailControl))
+            {
+                tabPage4.Controls.Remove(vocabularyBookDetailControl);
+            }
+            
+            // 如果tabPage4中没有列表控件，则添加它
             if (!tabPage4.Controls.Contains(vocabularyBookListControl))
             {
-                tabPage4.Controls.Clear();
                 tabPage4.Controls.Add(vocabularyBookListControl);
             }
+            
+            // 确保vocabularyBookManager始终在最顶部
+            vocabularyBookManager.BringToFront();
             
             ShowResult(JsonConvert.SerializeObject(result, Formatting.Indented));
             ShowStatus("成功");
@@ -377,12 +399,23 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             // 在列表控件中显示数据
             vocabularyBookListControl.SetDataSource(result);
             
-            // 如果tabPage4中没有这个控件，则添加它
+            // 设置列表控件的Dock和位置，确保它不会覆盖vocabularyBookManager
+            vocabularyBookListControl.Dock = DockStyle.Fill;
+            
+            // 移除详情控件（如果存在），但保留vocabularyBookManager
+            if (tabPage4.Controls.Contains(vocabularyBookDetailControl))
+            {
+                tabPage4.Controls.Remove(vocabularyBookDetailControl);
+            }
+            
+            // 如果tabPage4中没有列表控件，则添加它
             if (!tabPage4.Controls.Contains(vocabularyBookListControl))
             {
-                tabPage4.Controls.Clear();
                 tabPage4.Controls.Add(vocabularyBookListControl);
             }
+            
+            // 确保vocabularyBookManager始终在最顶部
+            vocabularyBookManager.BringToFront();
             
             ShowResult(JsonConvert.SerializeObject(result, Formatting.Indented));
             ShowStatus("成功");
