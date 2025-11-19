@@ -27,32 +27,35 @@ partial class MainForm
     /// 使用代码编辑器修改此方法的内容。
     /// </summary>
     private void InitializeComponent()
-    {
-        this.tabControl1 = new System.Windows.Forms.TabControl();
-        this.tabPage1 = new System.Windows.Forms.TabPage();
-        this.btnGetVocabulary = new System.Windows.Forms.Button();
-        this.label3 = new System.Windows.Forms.Label();
-        this.txtBookId = new System.Windows.Forms.TextBox();
-        this.label2 = new System.Windows.Forms.Label();
-        this.txtWordId = new System.Windows.Forms.TextBox();
-        this.tabPage2 = new System.Windows.Forms.TabPage();
-        this.btnSearchVocabulary = new System.Windows.Forms.Button();
-        this.nudSearchSize = new System.Windows.Forms.NumericUpDown();
-        this.label8 = new System.Windows.Forms.Label();
-        this.nudSearchPage = new System.Windows.Forms.NumericUpDown();
-        this.label7 = new System.Windows.Forms.Label();
-        this.txtSearchKeyword = new System.Windows.Forms.TextBox();
-        this.label6 = new System.Windows.Forms.Label();
-        this.tabPage3 = new System.Windows.Forms.TabPage();
-        this.btnGetQuestion = new System.Windows.Forms.Button();
-        this.chkChineseToEnglish = new System.Windows.Forms.CheckBox();
-        this.label5 = new System.Windows.Forms.Label();
-        this.txtQuestionBookId = new System.Windows.Forms.TextBox();
-        this.label4 = new System.Windows.Forms.Label();
-        this.txtQuestionWordId = new System.Windows.Forms.TextBox();
-        this.label1 = new System.Windows.Forms.Label();
-        this.txtStatus = new System.Windows.Forms.TextBox();
-        this.rtbResult = new System.Windows.Forms.RichTextBox();
+        {
+            this.tabControl1 = new System.Windows.Forms.TabControl();
+            this.tabPage1 = new System.Windows.Forms.TabPage();
+            this.btnGetVocabulary = new System.Windows.Forms.Button();
+            this.label3 = new System.Windows.Forms.Label();
+            this.txtBookId = new System.Windows.Forms.TextBox();
+            this.label2 = new System.Windows.Forms.Label();
+            this.txtWordId = new System.Windows.Forms.TextBox();
+            this.tabPage2 = new System.Windows.Forms.TabPage();
+            this.btnSearchVocabulary = new System.Windows.Forms.Button();
+            this.nudSearchSize = new System.Windows.Forms.NumericUpDown();
+            this.label8 = new System.Windows.Forms.Label();
+            this.nudSearchPage = new System.Windows.Forms.NumericUpDown();
+            this.label7 = new System.Windows.Forms.Label();
+            this.txtSearchKeyword = new System.Windows.Forms.TextBox();
+            this.label6 = new System.Windows.Forms.Label();
+            this.tabPage3 = new System.Windows.Forms.TabPage();
+            this.btnGetQuestion = new System.Windows.Forms.Button();
+            this.chkChineseToEnglish = new System.Windows.Forms.CheckBox();
+            this.label5 = new System.Windows.Forms.Label();
+            this.txtQuestionBookId = new System.Windows.Forms.TextBox();
+            this.label4 = new System.Windows.Forms.Label();
+            this.txtQuestionWordId = new System.Windows.Forms.TextBox();
+            this.label1 = new System.Windows.Forms.Label();
+            this.txtStatus = new System.Windows.Forms.TextBox();
+            this.rtbResult = new System.Windows.Forms.RichTextBox();
+            this.tabPage4 = new System.Windows.Forms.TabPage();
+            // 单词本管理相关的旧按钮控件实例化已移除
+            // 单词本管理相关的旧控件实例化已移除
         this.tabControl1.SuspendLayout();
         this.tabPage1.SuspendLayout();
         this.tabPage2.SuspendLayout();
@@ -66,6 +69,7 @@ partial class MainForm
         this.tabControl1.Controls.Add(this.tabPage1);
         this.tabControl1.Controls.Add(this.tabPage2);
         this.tabControl1.Controls.Add(this.tabPage3);
+        this.tabControl1.Controls.Add(this.tabPage4);
         this.tabControl1.Dock = System.Windows.Forms.DockStyle.Top;
         this.tabControl1.Location = new System.Drawing.Point(0, 0);
         this.tabControl1.Name = "tabControl1";
@@ -225,6 +229,18 @@ partial class MainForm
         this.tabPage3.Text = "获取题目(GetQuestion)";
         this.tabPage3.UseVisualStyleBackColor = true;
         // 
+        // tabPage4
+        // 
+        // vocabularyBookManager将在InitializeUserControls方法中手动添加
+        this.tabPage4.Location = new System.Drawing.Point(4, 22);
+        this.tabPage4.Name = "tabPage4";
+        this.tabPage4.Padding = new System.Windows.Forms.Padding(3);
+        this.tabPage4.Size = new System.Drawing.Size(792, 124);
+        this.tabPage4.TabIndex = 3;
+        this.tabPage4.Text = "单词本管理";
+        this.tabPage4.UseVisualStyleBackColor = true;
+        // vocabularyBookManager将在InitializeUserControls方法中手动添加
+        // 
         // btnGetQuestion
         // 
         this.btnGetQuestion.Location = new System.Drawing.Point(300, 80);
@@ -234,6 +250,8 @@ partial class MainForm
         this.btnGetQuestion.Text = "获取题目";
         this.btnGetQuestion.UseVisualStyleBackColor = true;
         this.btnGetQuestion.Click += new System.EventHandler(this.btnGetQuestion_Click);
+        // 
+        // 单词本管理相关的控件定义已移除，改用用户控件实现
         // 
         // chkChineseToEnglish
         // 
@@ -355,4 +373,8 @@ partial class MainForm
     private System.Windows.Forms.Label label1;
     private System.Windows.Forms.TextBox txtStatus;
     private System.Windows.Forms.RichTextBox rtbResult;
+    private System.Windows.Forms.TabPage tabPage4;
+    private Ruoyu.Study.Vocabulary.Test.Controls.VocabularyBookManager vocabularyBookManager;
+    private Ruoyu.Study.Vocabulary.Test.Controls.VocabularyBookListControl vocabularyBookListControl;
+    private Ruoyu.Study.Vocabulary.Test.Controls.VocabularyBookDetailControl vocabularyBookDetailControl;
 }

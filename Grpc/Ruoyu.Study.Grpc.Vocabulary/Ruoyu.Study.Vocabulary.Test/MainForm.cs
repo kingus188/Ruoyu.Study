@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Vocabulary.Contract.Protos;
+using Ruoyu.Study.Vocabulary.Test.Controls;
 using System;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Newtonsoft.Json;
 
 namespace Ruoyu.Study.Grpc.Vocabulary.Test
 {
@@ -17,13 +19,51 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             VocabularyBookGrpcService.VocabularyBookGrpcServiceClient vocabularyBookClient,
             ILogger<MainForm> logger)
         {
-            InitializeComponent();
+            // 先赋值，确保_logger不为null
             _vocabularyClient = vocabularyClient;
             _vocabularyBookClient = vocabularyBookClient;
             _logger = logger;
             
-            txtStatus.Text = "客户端初始化成功";
-            _logger.LogInformation("gRPC clients initialized successfully");
+            try
+            {
+                _logger?.LogInformation("开始InitializeComponent");
+                InitializeComponent();
+                
+                _logger?.LogInformation("开始初始化用户控件");
+                // 初始化用户控件
+                InitializeUserControls();
+                
+                txtStatus.Text = "客户端初始化成功";
+                _logger?.LogInformation("gRPC clients initialized successfully");
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "初始化MainForm时发生错误");
+                // 输出到控制台以便在终端中看到
+                Console.WriteLine($"初始化错误: {ex.Message}");
+                Console.WriteLine($"堆栈跟踪: {ex.StackTrace}");
+                throw; // 重新抛出异常
+            }
+        }
+        
+        private void InitializeUserControls()
+        {
+            // 初始化单词本管理控件
+            vocabularyBookManager = new VocabularyBookManager();
+            vocabularyBookManager.OnGetAllBooksRequested += async (sender, e) => await HandleGetAllBooksAsync();
+            vocabularyBookManager.OnGetBookRequested += async (sender, e) => await HandleGetBookAsync(e.BookId);
+            vocabularyBookManager.OnSearchBooksRequested += async (sender, e) => await HandleSearchBooksAsync(e.Keyword, e.Page, e.Size);
+            
+            // 将控件添加到tabPage4
+            tabPage4.Controls.Add(vocabularyBookManager);
+            
+            // 初始化单词本列表控件
+            vocabularyBookListControl = new VocabularyBookListControl();
+            vocabularyBookListControl.Dock = DockStyle.Fill;
+            
+            // 初始化单词本详情控件
+            vocabularyBookDetailControl = new VocabularyBookDetailControl();
+            vocabularyBookDetailControl.Dock = DockStyle.Fill;
         }
 
     #region 词汇服务测试方法
@@ -214,6 +254,155 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
     private void btnGetQuestion_Click(object sender, EventArgs e)
     {
         _ = TestGetQuestionAsync();
+    }
+    
+    #region 单词本管理事件处理
+    
+    private async Task HandleGetAllBooksAsync()
+    {
+        await TestGetAllBooksAsync();
+    }
+    
+    private async Task HandleGetBookAsync(string bookId)
+    {
+        // 保存当前bookId以便在TestGetBookAsync中使用
+        if (tabPage4.Controls.Contains(vocabularyBookDetailControl))
+        {
+            vocabularyBookDetailControl.ClearData();
+        }
+        
+        await TestGetBookAsync(bookId);
+    }
+    
+    private async Task HandleSearchBooksAsync(string keyword, int page, int size)
+    {
+        await TestSearchBooksAsync(keyword, page, size);
+    }
+    
+    #endregion
+
+    #endregion
+
+    #region Book Test Methods
+    
+    private async Task TestGetBookAsync()
+    {
+        await TestGetBookAsync(string.Empty);
+    }
+    
+    private async Task TestGetBookAsync(string bookId)
+    {
+        try
+        {
+            ShowStatus("正在获取单词本...");
+            var id = string.IsNullOrEmpty(bookId) ? "" : bookId;
+            if (string.IsNullOrEmpty(id))
+            {
+                ShowResult("请输入单词本ID");
+                ShowStatus("失败");
+                return;
+            }
+
+            // 使用服务客户端的方法参数类型推断
+            var result = await _vocabularyBookClient.GetAsync(new() { Id = id });
+            
+            // 在详情控件中显示数据
+            vocabularyBookDetailControl.SetBookData(result);
+            
+            // 如果tabPage4中没有这个控件，则添加它
+            if (!tabPage4.Controls.Contains(vocabularyBookDetailControl))
+            {
+                tabPage4.Controls.Clear();
+                tabPage4.Controls.Add(vocabularyBookDetailControl);
+            }
+            
+            ShowResult(JsonConvert.SerializeObject(result, Formatting.Indented));
+            ShowStatus("成功");
+        }
+        catch (Exception ex)
+        {
+            ShowResult($"获取单词本失败: {ex.Message}");
+            ShowStatus("失败");
+        }
+    }
+
+    private async Task TestSearchBooksAsync()
+    {
+        await TestSearchBooksAsync(string.Empty, 1, 10);
+    }
+    
+    private async Task TestSearchBooksAsync(string keyword, int page, int size)
+    {
+        try
+        {
+            ShowStatus("正在搜索单词本...");
+            var searchKeyword = string.IsNullOrEmpty(keyword) ? "" : keyword;
+            
+            // 使用服务客户端的方法参数类型推断
+            var result = await _vocabularyBookClient.SearchAsync(new()
+            {
+                Keyword = searchKeyword,
+                Page = page,
+                Size = size
+            });
+            
+            // 在列表控件中显示数据
+            vocabularyBookListControl.SetDataSource(result);
+            
+            // 如果tabPage4中没有这个控件，则添加它
+            if (!tabPage4.Controls.Contains(vocabularyBookListControl))
+            {
+                tabPage4.Controls.Clear();
+                tabPage4.Controls.Add(vocabularyBookListControl);
+            }
+            
+            ShowResult(JsonConvert.SerializeObject(result, Formatting.Indented));
+            ShowStatus("成功");
+        }
+        catch (Exception ex)
+        {
+            ShowResult($"搜索单词本失败: {ex.Message}");
+            ShowStatus("失败");
+        }
+    }
+
+    private async Task TestGetAllBooksAsync()
+    {
+        try
+        {
+            ShowStatus("正在获取所有单词本...");
+            // 使用服务客户端的方法参数类型推断
+            var result = await _vocabularyBookClient.GetAllAsync(new());
+            
+            // 在列表控件中显示数据
+            vocabularyBookListControl.SetDataSource(result);
+            
+            // 如果tabPage4中没有这个控件，则添加它
+            if (!tabPage4.Controls.Contains(vocabularyBookListControl))
+            {
+                tabPage4.Controls.Clear();
+                tabPage4.Controls.Add(vocabularyBookListControl);
+            }
+            
+            ShowResult(JsonConvert.SerializeObject(result, Formatting.Indented));
+            ShowStatus("成功");
+        }
+        catch (Exception ex)
+        {
+            ShowResult($"获取所有单词本失败: {ex.Message}");
+            ShowStatus("失败");
+        }
+    }
+
+    private void ShowStatus(string status)
+    {
+        txtStatus.Text = status;
+    }
+
+    private void ShowResult(string result)
+    {
+        rtbResult.Clear();
+        rtbResult.Text = result;
     }
 
     #endregion
