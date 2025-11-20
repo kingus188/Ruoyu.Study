@@ -53,6 +53,12 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             vocabularyBookManager.OnGetAllBooksRequested += async (sender, e) => await HandleGetAllBooksAsync();
             vocabularyBookManager.OnGetBookRequested += async (sender, e) => await HandleGetBookAsync(e.BookId);
             vocabularyBookManager.OnSearchBooksRequested += async (sender, e) => await HandleSearchBooksAsync(e.Keyword, e.Page, e.Size);
+            vocabularyBookManager.OnAddBookRequested += async (sender, e) => await HandleAddBookAsync(e.Book);
+            vocabularyBookManager.OnUpdateBookRequested += async (sender, e) => await HandleUpdateBookAsync(e.Book);
+            
+            // 设置单词本管理控件的停靠和位置
+            vocabularyBookManager.Dock = DockStyle.Top;
+            vocabularyBookManager.Height = 150; // 设置合适的高度
             
             // 将控件添加到tabPage4
             tabPage4.Controls.Add(vocabularyBookManager);
@@ -64,6 +70,32 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             // 初始化单词本详情控件
             vocabularyBookDetailControl = new VocabularyBookDetailControl();
             vocabularyBookDetailControl.Dock = DockStyle.Fill;
+            
+            // 初始化TabPage4的布局面板
+            InitializeTabPage4Layout();
+        }
+        
+        private void InitializeTabPage4Layout()
+        {
+            // 设置控件的层级关系和停靠
+            vocabularyBookManager.Dock = DockStyle.Top;
+            vocabularyBookManager.Height = 150;
+            
+            // 设置列表控件和详情控件的停靠
+            vocabularyBookListControl.Dock = DockStyle.Fill;
+            vocabularyBookDetailControl.Dock = DockStyle.Fill;
+            
+            // 添加控件到tabPage4
+            tabPage4.Controls.Add(vocabularyBookDetailControl);
+            tabPage4.Controls.Add(vocabularyBookListControl);
+            tabPage4.Controls.Add(vocabularyBookManager);
+            
+            // 确保控件顺序正确
+            vocabularyBookManager.BringToFront();
+            
+            // 初始时隐藏列表和详情控件
+            vocabularyBookListControl.Visible = false;
+            vocabularyBookDetailControl.Visible = false;
         }
 
     #region 词汇服务测试方法
@@ -279,6 +311,16 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
         await TestSearchBooksAsync(keyword, page, size);
     }
     
+    private async Task HandleAddBookAsync(VocabularyBookDto book)
+    {
+        await TestAddBookAsync(book);
+    }
+    
+    private async Task HandleUpdateBookAsync(VocabularyBookDto book)
+    {
+        await TestUpdateBookAsync(book);
+    }
+    
     #endregion
 
     #endregion
@@ -399,22 +441,12 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             // 在列表控件中显示数据
             vocabularyBookListControl.SetDataSource(result);
             
-            // 设置列表控件的Dock和位置，确保它不会覆盖vocabularyBookManager
-            vocabularyBookListControl.Dock = DockStyle.Fill;
+            // 显示列表控件
+            vocabularyBookListControl.Visible = true;
+            vocabularyBookDetailControl.Visible = false;
             
-            // 移除详情控件（如果存在），但保留vocabularyBookManager
-            if (tabPage4.Controls.Contains(vocabularyBookDetailControl))
-            {
-                tabPage4.Controls.Remove(vocabularyBookDetailControl);
-            }
-            
-            // 如果tabPage4中没有列表控件，则添加它
-            if (!tabPage4.Controls.Contains(vocabularyBookListControl))
-            {
-                tabPage4.Controls.Add(vocabularyBookListControl);
-            }
-            
-            // 确保vocabularyBookManager始终在最顶部
+            // 确保控件层级正确
+            vocabularyBookListControl.BringToFront();
             vocabularyBookManager.BringToFront();
             
             ShowResult(JsonConvert.SerializeObject(result, Formatting.Indented));
@@ -423,6 +455,64 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
         catch (Exception ex)
         {
             ShowResult($"获取所有单词本失败: {ex.Message}");
+            ShowStatus("失败");
+        }
+    }
+    
+    // 添加单词本的方法
+    private async Task TestAddBookAsync(VocabularyBookDto bookDto)
+    {
+        try
+        {
+            ShowStatus("正在添加单词本...");
+            
+            var result = await _vocabularyBookClient.AddAsync(bookDto);
+            
+            if (result.Success)
+            {
+                ShowResult("单词本添加成功");
+                ShowStatus("成功");
+                // 添加成功后刷新列表
+                await TestGetAllBooksAsync();
+            }
+            else
+            {
+                ShowResult($"单词本添加失败: {result.Message}");
+                ShowStatus("失败");
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowResult($"添加单词本失败: {ex.Message}");
+            ShowStatus("失败");
+        }
+    }
+    
+    // 更新单词本的方法
+    private async Task TestUpdateBookAsync(VocabularyBookDto bookDto)
+    {
+        try
+        {
+            ShowStatus("正在更新单词本...");
+            
+            var result = await _vocabularyBookClient.UpdateAsync(bookDto);
+            
+            if (result.Success)
+            {
+                ShowResult("单词本更新成功");
+                ShowStatus("成功");
+                // 更新成功后刷新列表
+                await TestGetAllBooksAsync();
+            }
+            else
+            {
+                ShowResult($"单词本更新失败: {result.Message}");
+                ShowStatus("失败");
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowResult($"更新单词本失败: {ex.Message}");
             ShowStatus("失败");
         }
     }

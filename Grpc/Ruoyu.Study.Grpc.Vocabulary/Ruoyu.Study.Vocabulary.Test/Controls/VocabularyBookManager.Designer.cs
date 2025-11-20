@@ -33,6 +33,8 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             this.btnGetAllBooks = new System.Windows.Forms.Button();
             this.btnGetBook = new System.Windows.Forms.Button();
             this.btnSearchBooks = new System.Windows.Forms.Button();
+            this.btnAddBook = new System.Windows.Forms.Button();
+            this.btnUpdateBook = new System.Windows.Forms.Button();
             this.panelGetBook = new System.Windows.Forms.TableLayoutPanel();
             this.txtBookIdForGet = new System.Windows.Forms.TextBox();
             this.labelGetBookId = new System.Windows.Forms.Label();
@@ -70,13 +72,17 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // 
             // panelButtons
             // 
-            this.panelButtons.ColumnCount = 3;
-            this.panelButtons.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 33.33333F));
-            this.panelButtons.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 33.33333F));
-            this.panelButtons.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 33.33333F));
+            this.panelButtons.ColumnCount = 5;
+            this.panelButtons.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20F));
+            this.panelButtons.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20F));
+            this.panelButtons.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20F));
+            this.panelButtons.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20F));
+            this.panelButtons.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20F));
             this.panelButtons.Controls.Add(this.btnGetAllBooks, 0, 0);
             this.panelButtons.Controls.Add(this.btnGetBook, 1, 0);
             this.panelButtons.Controls.Add(this.btnSearchBooks, 2, 0);
+            this.panelButtons.Controls.Add(this.btnAddBook, 3, 0);
+            this.panelButtons.Controls.Add(this.btnUpdateBook, 4, 0);
             this.panelButtons.Dock = System.Windows.Forms.DockStyle.Fill;
             this.panelButtons.Location = new System.Drawing.Point(3, 3);
             this.panelButtons.Name = "panelButtons";
@@ -110,13 +116,35 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // btnSearchBooks
             // 
             this.btnSearchBooks.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.btnSearchBooks.Location = new System.Drawing.Point(527, 3);
+            this.btnSearchBooks.Location = new System.Drawing.Point(319, 3);
             this.btnSearchBooks.Name = "btnSearchBooks";
-            this.btnSearchBooks.Size = new System.Drawing.Size(264, 48);
+            this.btnSearchBooks.Size = new System.Drawing.Size(152, 48);
             this.btnSearchBooks.TabIndex = 2;
             this.btnSearchBooks.Text = "搜索单词本";
             this.btnSearchBooks.UseVisualStyleBackColor = true;
             this.btnSearchBooks.Click += new System.EventHandler(this.btnSearchBooks_Click);
+            // 
+            // btnAddBook
+            // 
+            this.btnAddBook.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.btnAddBook.Location = new System.Drawing.Point(477, 3);
+            this.btnAddBook.Name = "btnAddBook";
+            this.btnAddBook.Size = new System.Drawing.Size(152, 48);
+            this.btnAddBook.TabIndex = 3;
+            this.btnAddBook.Text = "添加单词本";
+            this.btnAddBook.UseVisualStyleBackColor = true;
+            this.btnAddBook.Click += new System.EventHandler(this.btnAddBook_Click);
+            // 
+            // btnUpdateBook
+            // 
+            this.btnUpdateBook.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.btnUpdateBook.Location = new System.Drawing.Point(635, 3);
+            this.btnUpdateBook.Name = "btnUpdateBook";
+            this.btnUpdateBook.Size = new System.Drawing.Size(156, 48);
+            this.btnUpdateBook.TabIndex = 4;
+            this.btnUpdateBook.Text = "更新单词本";
+            this.btnUpdateBook.UseVisualStyleBackColor = true;
+            this.btnUpdateBook.Click += new System.EventHandler(this.btnUpdateBook_Click);
             // 
             // panelGetBook
             // 
@@ -257,6 +285,8 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
         private System.Windows.Forms.Button btnGetAllBooks;
         private System.Windows.Forms.Button btnGetBook;
         private System.Windows.Forms.Button btnSearchBooks;
+        private System.Windows.Forms.Button btnAddBook;
+        private System.Windows.Forms.Button btnUpdateBook;
         private System.Windows.Forms.TableLayoutPanel panelGetBook;
         private System.Windows.Forms.Label labelGetBookId;
         private System.Windows.Forms.TextBox txtBookIdForGet;
