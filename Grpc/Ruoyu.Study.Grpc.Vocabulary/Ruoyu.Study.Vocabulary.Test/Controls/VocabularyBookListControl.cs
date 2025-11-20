@@ -1,4 +1,5 @@
 using System.Windows.Forms;
+using Ruoyu.Study.Vocabulary.Contract.Protos;
 
 namespace Ruoyu.Study.Vocabulary.Test.Controls
 {
@@ -29,7 +30,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             
             dgvBooks.Columns.Add(new DataGridViewTextBoxColumn
             {
-                DataPropertyName = "Name",
+                DataPropertyName = "BookName",
                 HeaderText = "名称",
                 FillWeight = 30
             });
@@ -44,7 +45,14 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
 
         public void SetDataSource(object dataSource)
         {
-            dgvBooks.DataSource = dataSource;
+            if (dataSource is VocabularyBookPageResult pageResult)
+            {
+                dgvBooks.DataSource = pageResult.Items;
+            }
+            else
+            {
+                dgvBooks.DataSource = dataSource;
+            }
         }
 
         public void ClearDataSource()

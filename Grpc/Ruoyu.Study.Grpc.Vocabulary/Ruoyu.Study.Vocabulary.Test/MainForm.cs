@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Vocabulary.Contract.Protos;
 using Ruoyu.Study.Vocabulary.Test.Controls;
+using Ruoyu.Study.Vocabulary.Test.Forms;
 using System;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -77,25 +78,14 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
         
         private void InitializeTabPage4Layout()
         {
-            // 设置控件的层级关系和停靠
-            vocabularyBookManager.Dock = DockStyle.Top;
-            vocabularyBookManager.Height = 150;
+            // 清除所有控件
+            tabPage4.Controls.Clear();
             
-            // 设置列表控件和详情控件的停靠
-            vocabularyBookListControl.Dock = DockStyle.Fill;
-            vocabularyBookDetailControl.Dock = DockStyle.Fill;
-            
-            // 添加控件到tabPage4
-            tabPage4.Controls.Add(vocabularyBookDetailControl);
-            tabPage4.Controls.Add(vocabularyBookListControl);
+            // 只添加功能按钮控件到tabPage4
             tabPage4.Controls.Add(vocabularyBookManager);
+            vocabularyBookManager.Dock = DockStyle.Fill;
             
-            // 确保控件顺序正确
-            vocabularyBookManager.BringToFront();
-            
-            // 初始时隐藏列表和详情控件
-            vocabularyBookListControl.Visible = false;
-            vocabularyBookDetailControl.Visible = false;
+            // 不再在tabPage4中显示列表和详情控件，它们将在弹出窗口中显示
         }
 
     #region 词汇服务测试方法
@@ -348,26 +338,11 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             // 使用服务客户端的方法参数类型推断
             var result = await _vocabularyBookClient.GetAsync(new() { Id = id });
             
-            // 在详情控件中显示数据
-            vocabularyBookDetailControl.SetBookData(result);
-            
-            // 设置详情控件的Dock和位置，确保它不会覆盖vocabularyBookManager
-            vocabularyBookDetailControl.Dock = DockStyle.Fill;
-            
-            // 移除列表控件（如果存在），但保留vocabularyBookManager
-            if (tabPage4.Controls.Contains(vocabularyBookListControl))
+            // 使用弹出窗口显示详情
+            using (var resultForm = new VocabularyBookResultForm())
             {
-                tabPage4.Controls.Remove(vocabularyBookListControl);
+                resultForm.ShowBookDetail(result);
             }
-            
-            // 如果tabPage4中没有详情控件，则添加它
-            if (!tabPage4.Controls.Contains(vocabularyBookDetailControl))
-            {
-                tabPage4.Controls.Add(vocabularyBookDetailControl);
-            }
-            
-            // 确保vocabularyBookManager始终在最顶部
-            vocabularyBookManager.BringToFront();
             
             ShowResult(JsonConvert.SerializeObject(result, Formatting.Indented));
             ShowStatus("成功");
@@ -399,26 +374,11 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
                 Size = size
             });
             
-            // 在列表控件中显示数据
-            vocabularyBookListControl.SetDataSource(result);
-            
-            // 设置列表控件的Dock和位置，确保它不会覆盖vocabularyBookManager
-            vocabularyBookListControl.Dock = DockStyle.Fill;
-            
-            // 移除详情控件（如果存在），但保留vocabularyBookManager
-            if (tabPage4.Controls.Contains(vocabularyBookDetailControl))
+            // 使用弹出窗口显示列表
+            using (var resultForm = new VocabularyBookResultForm())
             {
-                tabPage4.Controls.Remove(vocabularyBookDetailControl);
+                resultForm.ShowBookList(result);
             }
-            
-            // 如果tabPage4中没有列表控件，则添加它
-            if (!tabPage4.Controls.Contains(vocabularyBookListControl))
-            {
-                tabPage4.Controls.Add(vocabularyBookListControl);
-            }
-            
-            // 确保vocabularyBookManager始终在最顶部
-            vocabularyBookManager.BringToFront();
             
             ShowResult(JsonConvert.SerializeObject(result, Formatting.Indented));
             ShowStatus("成功");
@@ -438,16 +398,11 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             // 使用服务客户端的方法参数类型推断
             var result = await _vocabularyBookClient.GetAllAsync(new());
             
-            // 在列表控件中显示数据
-            vocabularyBookListControl.SetDataSource(result);
-            
-            // 显示列表控件
-            vocabularyBookListControl.Visible = true;
-            vocabularyBookDetailControl.Visible = false;
-            
-            // 确保控件层级正确
-            vocabularyBookListControl.BringToFront();
-            vocabularyBookManager.BringToFront();
+            // 使用弹出窗口显示列表
+            using (var resultForm = new VocabularyBookResultForm())
+            {
+                resultForm.ShowBookList(result);
+            }
             
             ShowResult(JsonConvert.SerializeObject(result, Formatting.Indented));
             ShowStatus("成功");
