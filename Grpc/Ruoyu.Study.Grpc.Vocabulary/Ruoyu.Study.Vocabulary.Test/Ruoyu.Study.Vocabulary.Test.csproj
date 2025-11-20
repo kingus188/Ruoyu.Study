@@ -15,7 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Ruoyu.Study.Vocabulary.Contract\Ruoyu.Study.Vocabulary.Contract.csproj" />
-    <ProjectReference Include="c:\Code\QuantumZhou\GrpcBase.Core\Qz.Infra.GrpcBase.Client\Qz.Infra.GrpcBase.Client.csproj" />
+    <ProjectReference Include="..\..\..\..\QuantumZhou\GrpcBase.Core\Qz.Infra.GrpcBase.Client\Qz.Infra.GrpcBase.Client.csproj" />
   </ItemGroup>
   
   <ItemGroup>

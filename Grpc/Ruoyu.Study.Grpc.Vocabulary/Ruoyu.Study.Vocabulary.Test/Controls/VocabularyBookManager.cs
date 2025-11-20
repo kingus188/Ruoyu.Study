@@ -47,7 +47,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             var book = new VocabularyBookDto
             {
                 Id = Guid.NewGuid().ToString(),
-                Name = "新单词本",
+                BookName = "新单词本",
                 Description = "这是一个新创建的单词本"
             };
             
@@ -65,7 +65,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
                 var book = new VocabularyBookDto
                 {
                     Id = bookId,
-                    Name = "更新后的单词本",
+                    BookName = "更新后的单词本",
                     Description = "这是一个更新后的单词本"
                 };
                 

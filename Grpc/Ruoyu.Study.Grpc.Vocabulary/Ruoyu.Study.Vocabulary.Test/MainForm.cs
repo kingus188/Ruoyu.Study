@@ -12,7 +12,7 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
     {
         private readonly VocabularyGrpcService.VocabularyGrpcServiceClient _vocabularyClient;
         private readonly VocabularyBookGrpcService.VocabularyBookGrpcServiceClient _vocabularyBookClient;
-        private readonly ILogger<MainForm> _logger;
+        private readonly ILogger<MainForm>? _logger;
 
         public MainForm(
             VocabularyGrpcService.VocabularyGrpcServiceClient vocabularyClient,
@@ -477,7 +477,7 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             }
             else
             {
-                ShowResult($"单词本添加失败: {result.Message}");
+                ShowResult($"单词本添加失败: {result.ErrorMessage}");
                 ShowStatus("失败");
             }
         }
@@ -506,7 +506,7 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             }
             else
             {
-                ShowResult($"单词本更新失败: {result.Message}");
+                ShowResult($"单词本更新失败: {result.ErrorMessage}");
                 ShowStatus("失败");
             }
         }
