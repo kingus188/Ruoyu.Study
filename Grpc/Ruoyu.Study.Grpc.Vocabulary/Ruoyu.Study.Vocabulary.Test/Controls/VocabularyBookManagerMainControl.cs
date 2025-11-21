@@ -16,8 +16,61 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
         public VocabularyBookManagerMainControl()
         {
             InitializeComponent();
-            InitializeSubControls();
+            // 配置响应式布局
+            ConfigureResponsiveLayout();
             WireUpEvents();
+            SetViewMode(ViewMode.List); // 默认显示列表
+        }
+
+        private void ConfigureResponsiveLayout()
+        {
+            // 确保TableLayoutPanel填满整个控件
+            this.Dock = DockStyle.Fill;
+            tableLayoutPanel.Dock = DockStyle.Fill;
+            
+            // 配置行样式以支持响应式布局
+            tableLayoutPanel.RowStyles.Clear();
+            // 操作控件行 - 固定高度
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 80F));
+            // 列表控件行 - 比例填充，初始为100%
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            // 详情控件行 - 比例填充，初始为0%
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 0F));
+            
+            // 配置列样式 - 填充整个宽度
+            tableLayoutPanel.ColumnStyles.Clear();
+            tableLayoutPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            
+            // 将控件添加到TableLayoutPanel
+            if (bookOperationControl != null)
+            {
+                bookOperationControl.Dock = DockStyle.Fill;
+                tableLayoutPanel.Controls.Add(bookOperationControl, 0, 0);
+            }
+            
+            if (bookListControl != null)
+            {
+                bookListControl.Dock = DockStyle.Fill;
+                tableLayoutPanel.Controls.Add(bookListControl, 0, 1);
+            }
+            
+            if (bookDetailControl != null)
+            {
+                bookDetailControl.Dock = DockStyle.Fill;
+                tableLayoutPanel.Controls.Add(bookDetailControl, 0, 2);
+                // 初始时详情区域为只读模式
+                bookDetailControl.SetReadOnly(true);
+            }
+            
+            // 添加大小改变事件处理
+            this.SizeChanged += OnSizeChanged;
+        }
+        
+        private void OnSizeChanged(object? sender, EventArgs e)
+        {
+            // 确保控件在大小改变时正确显示
+            // 刷新TableLayoutPanel布局
+            tableLayoutPanel.Refresh();
         }
 
         // 设置单词本详情数据
@@ -55,53 +108,69 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             }
         }
 
-        private void InitializeSubControls()
-        {
-            // 将子控件添加到TableLayoutPanel中
-            tableLayoutPanel.Controls.Add(bookOperationControl, 0, 0);
-            tableLayoutPanel.Controls.Add(bookListControl, 0, 1);
-            tableLayoutPanel.Controls.Add(bookDetailControl, 0, 2);
-            
-            // 设置子控件的Dock属性
-            bookOperationControl.Dock = DockStyle.Fill;
-            bookListControl.Dock = DockStyle.Fill;
-            bookDetailControl.Dock = DockStyle.Fill;
-            
-            // 初始时详情区域为只读模式
-            bookDetailControl.SetReadOnly(true);
-        }
-
         private void WireUpEvents()
         {
             // 连接操作控件的事件
             if (bookOperationControl != null)
             {
-                // GetAllBooks 不需要特殊处理参数
-                bookOperationControl.OnGetAllBooksRequested += (sender, e) => OnGetAllBooksRequested?.Invoke(sender, e);
+                // GetAllBooks - 使用搜索事件并设置默认分页参数
+                bookOperationControl.OnGetAllBooksRequested += (sender, e) => 
+                {
+                    // 使用搜索事件获取全部单词本，设置默认分页参数
+                    OnSearchBooksRequested?.Invoke(sender, new SearchBooksEventArgs(string.Empty, 1, 10));
+                };
                 
-                // GetBook - 需要转换事件参数
+                // GetBook - 需要转换事件参数，支持分页
                 bookOperationControl.OnGetBookRequested += (sender, e) => 
                 {
-                    // 提取bookId并创建我们自己的BookIdEventArgs
+                    // 提取bookId和分页参数
                     var bookId = e.GetType().GetProperty("BookId")?.GetValue(e) as string;
+                    int page = 1;
+                    int pageSize = 10;
+                    
+                    try
+                    {
+                        page = Convert.ToInt32(e.GetType().GetProperty("Page")?.GetValue(e) ?? 1);
+                        pageSize = Convert.ToInt32(e.GetType().GetProperty("PageSize")?.GetValue(e) ?? 10);
+                    }
+                    catch { }
+                    
                     if (!string.IsNullOrEmpty(bookId))
                     {
-                        OnGetBookRequested?.Invoke(sender, new BookIdEventArgs(bookId));
+                        // 获取单个单词本
+                        OnGetBookRequested?.Invoke(sender, new BookIdEventArgs(bookId, page, pageSize));
+                    }
+                    else
+                    {
+                        // 如果没有指定ID，则获取全部（带分页）
+                        OnSearchBooksRequested?.Invoke(sender, new SearchBooksEventArgs(string.Empty, page, pageSize));
                     }
                 };
                 
-                // SearchBooks - 需要转换事件参数
+                // SearchBooks - 适配新的弹窗交互
                 bookOperationControl.OnSearchBooksRequested += (sender, e) => 
                 {
                     // 提取搜索参数并创建我们自己的SearchBooksEventArgs
-                    var keyword = e.GetType().GetProperty("Keyword")?.GetValue(e) as string;
-                    var page = Convert.ToInt32(e.GetType().GetProperty("Page")?.GetValue(e));
-                    var size = Convert.ToInt32(e.GetType().GetProperty("Size")?.GetValue(e));
+                    string keyword = string.Empty;
+                    int page = 1;
+                    int size = 10;
                     
-                    OnSearchBooksRequested?.Invoke(sender, new SearchBooksEventArgs(keyword ?? "", page, size));
+                    try
+                    {
+                        keyword = e.GetType().GetProperty("Keyword")?.GetValue(e) as string ?? string.Empty;
+                        page = Convert.ToInt32(e.GetType().GetProperty("Page")?.GetValue(e) ?? 1);
+                        size = Convert.ToInt32(e.GetType().GetProperty("Size")?.GetValue(e) ?? 10);
+                    }
+                    catch { }
+                    
+                    // 验证参数
+                    if (page < 1) page = 1;
+                    if (size < 1 || size > 100) size = 10;
+                    
+                    OnSearchBooksRequested?.Invoke(sender, new SearchBooksEventArgs(keyword, page, size));
                 };
                 
-                // AddBook - 需要转换事件参数
+                // AddBook - 适配新的弹窗交互
                 bookOperationControl.OnAddBookRequested += (sender, e) => 
                 {
                     // 提取book并创建我们自己的AddBookEventArgs
@@ -109,10 +178,12 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
                     if (book != null)
                     {
                         OnAddBookRequested?.Invoke(sender, new AddBookEventArgs(book));
+                        // 添加成功后刷新列表
+                        RefreshBookList();
                     }
                 };
                 
-                // UpdateBook - 需要转换事件参数
+                // UpdateBook - 适配新的弹窗交互
                 bookOperationControl.OnUpdateBookRequested += (sender, e) => 
                 {
                     // 提取book并创建我们自己的UpdateBookEventArgs
@@ -120,6 +191,8 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
                     if (book != null)
                     {
                         OnUpdateBookRequested?.Invoke(sender, new UpdateBookEventArgs(book));
+                        // 更新成功后刷新列表
+                        RefreshBookList();
                     }
                 };
             }
@@ -135,15 +208,45 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
         private void OnBookSelectionChanged(object? sender, EventArgs e)
         {
             var selectedBook = bookListControl.GetSelectedBook();
-            if (selectedBook != null && bookDetailControl != null)
+            if (selectedBook != null)
             {
                 // 显示选中的单词本详情
-                bookDetailControl.SetBookData(selectedBook);
+                if (bookDetailControl != null)
+                {
+                    bookDetailControl.SetBookData(selectedBook);
+                }
+                
+                // 将选中的单词本传递给操作控件
+                if (bookOperationControl != null)
+                {
+                    bookOperationControl.SelectedBook = selectedBook;
+                }
+                
                 // 触发选中变更事件，供外部使用
                 BookSelected?.Invoke(this, new BookSelectedEventArgs(selectedBook));
             }
         }
 
+        // 设置搜索结果数据（支持分页）
+        public void SetSearchResults(IEnumerable<VocabularyBookDto> books, int totalCount, int currentPage, int pageSize)
+        {
+            // 确保处于列表视图模式
+            SetViewMode(ViewMode.List);
+            
+            // 显示搜索结果到列表
+            if (bookListControl != null)
+            {
+                bookListControl.SetBooks(books, totalCount, currentPage, pageSize);
+            }
+        }
+        
+        // 刷新单词本列表
+        public void RefreshBookList(int page = 1, int pageSize = 10)
+        {
+            // 触发搜索事件，获取最新的单词本列表
+            OnSearchBooksRequested?.Invoke(this, new SearchBooksEventArgs(string.Empty, page, pageSize));
+        }
+        
         // 公共方法，供外部使用
         public void SetBooksDataSource(IEnumerable<VocabularyBookDto> books)
         {
@@ -175,11 +278,17 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
                     // 显示列表，隐藏详情
                     bookListControl.Visible = true;
                     bookDetailControl.Visible = false;
+                    // 确保列表控件占据所有可用空间
+                    tableLayoutPanel.RowStyles[1].Height = 100F;
+                    tableLayoutPanel.RowStyles[2].Height = 0F;
                     break;
                 case ViewMode.Detail:
                     // 显示详情，隐藏列表
                     bookListControl.Visible = false;
                     bookDetailControl.Visible = true;
+                    // 确保详情控件占据所有可用空间
+                    tableLayoutPanel.RowStyles[1].Height = 0F;
+                    tableLayoutPanel.RowStyles[2].Height = 100F;
                     break;
             }
         }
@@ -208,10 +317,14 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
     public class BookIdEventArgs : EventArgs
     {
         public string BookId { get; }
+        public int Page { get; }
+        public int PageSize { get; }
         
-        public BookIdEventArgs(string bookId)
+        public BookIdEventArgs(string bookId, int page = 1, int pageSize = 10)
         {
             BookId = bookId;
+            Page = page;
+            PageSize = pageSize;
         }
     }
     
