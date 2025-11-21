@@ -70,11 +70,11 @@ partial class MainForm
         this.tabControl1.Controls.Add(this.tabPage2);
         this.tabControl1.Controls.Add(this.tabPage3);
         this.tabControl1.Controls.Add(this.tabPage4);
-        this.tabControl1.Dock = System.Windows.Forms.DockStyle.Top;
+        this.tabControl1.Dock = System.Windows.Forms.DockStyle.Fill;
         this.tabControl1.Location = new System.Drawing.Point(0, 0);
         this.tabControl1.Name = "tabControl1";
         this.tabControl1.SelectedIndex = 0;
-        this.tabControl1.Size = new System.Drawing.Size(800, 150);
+        this.tabControl1.Size = new System.Drawing.Size(800, 440);
         this.tabControl1.TabIndex = 0;
         // 
         // tabPage1
@@ -235,7 +235,7 @@ partial class MainForm
         this.tabPage4.Location = new System.Drawing.Point(4, 22);
         this.tabPage4.Name = "tabPage4";
         this.tabPage4.Padding = new System.Windows.Forms.Padding(3);
-        this.tabPage4.Size = new System.Drawing.Size(792, 124);
+        this.tabPage4.Size = new System.Drawing.Size(792, 350); // 增加tabPage4的高度以显示按钮和Grid
         this.tabPage4.TabIndex = 3;
         this.tabPage4.Text = "单词本管理";
         this.tabPage4.UseVisualStyleBackColor = true;
@@ -297,8 +297,8 @@ partial class MainForm
         // 
         // label1
         // 
-        this.label1.AutoSize = true;
-        this.label1.Location = new System.Drawing.Point(10, 160);
+        this.label1.Dock = System.Windows.Forms.DockStyle.Bottom;
+        this.label1.Location = new System.Drawing.Point(0, 435);
         this.label1.Name = "label1";
         this.label1.Size = new System.Drawing.Size(41, 12);
         this.label1.TabIndex = 1;
@@ -306,31 +306,33 @@ partial class MainForm
         // 
         // txtStatus
         // 
-        this.txtStatus.Location = new System.Drawing.Point(55, 155);
+        this.txtStatus.Dock = System.Windows.Forms.DockStyle.Bottom;
+        this.txtStatus.Location = new System.Drawing.Point(0, 440);
         this.txtStatus.Name = "txtStatus";
         this.txtStatus.ReadOnly = true;
-        this.txtStatus.Size = new System.Drawing.Size(735, 21);
+        this.txtStatus.Size = new System.Drawing.Size(800, 21);
         this.txtStatus.TabIndex = 2;
         // 
         // rtbResult
         // 
-        this.rtbResult.Dock = System.Windows.Forms.DockStyle.Bottom;
-        this.rtbResult.Location = new System.Drawing.Point(0, 180);
+        // 不再使用rtbResult显示JSON，将其移除
+        this.rtbResult.Location = new System.Drawing.Point(0, 0);
         this.rtbResult.Name = "rtbResult";
         this.rtbResult.ReadOnly = true;
-        this.rtbResult.Size = new System.Drawing.Size(800, 270);
+        this.rtbResult.Size = new System.Drawing.Size(0, 0);
         this.rtbResult.TabIndex = 3;
         this.rtbResult.Text = "";
+        this.rtbResult.Visible = false;
         // 
         // MainForm
         // 
         this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 12F);
         this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-        this.ClientSize = new System.Drawing.Size(800, 450);
-        this.Controls.Add(this.rtbResult);
+        this.ClientSize = new System.Drawing.Size(800, 460);
         this.Controls.Add(this.txtStatus);
         this.Controls.Add(this.label1);
         this.Controls.Add(this.tabControl1);
+        // 不再将rtbResult添加到Controls集合中
         this.Name = "MainForm";
         this.Text = "词汇服务测试程序";
         this.tabControl1.ResumeLayout(false);
@@ -374,7 +376,5 @@ partial class MainForm
     private System.Windows.Forms.TextBox txtStatus;
     private System.Windows.Forms.RichTextBox rtbResult;
     private System.Windows.Forms.TabPage tabPage4;
-    private Ruoyu.Study.Vocabulary.Test.Controls.VocabularyBookManager vocabularyBookManager;
-    private Ruoyu.Study.Vocabulary.Test.Controls.VocabularyBookListControl vocabularyBookListControl;
-    private Ruoyu.Study.Vocabulary.Test.Controls.VocabularyBookDetailControl vocabularyBookDetailControl;
+    private Ruoyu.Study.Vocabulary.Test.Controls.VocabularyBookManagerMainControl vocabularyBookManagerMainControl;
 }

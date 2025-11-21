@@ -14,6 +14,11 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
         private readonly VocabularyGrpcService.VocabularyGrpcServiceClient _vocabularyClient;
         private readonly VocabularyBookGrpcService.VocabularyBookGrpcServiceClient _vocabularyBookClient;
         private readonly ILogger<MainForm>? _logger;
+        
+        // 结果显示相关字段
+        private TabPage? tabPageResult;
+        
+        // 单词本管理主控件在Designer.cs中定义
 
         public MainForm(
             VocabularyGrpcService.VocabularyGrpcServiceClient vocabularyClient,
@@ -49,31 +54,212 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
         
         private void InitializeUserControls()
         {
-            // 初始化单词本管理控件
-            vocabularyBookManager = new VocabularyBookManager();
-            vocabularyBookManager.OnGetAllBooksRequested += async (sender, e) => await HandleGetAllBooksAsync();
-            vocabularyBookManager.OnGetBookRequested += async (sender, e) => await HandleGetBookAsync(e.BookId);
-            vocabularyBookManager.OnSearchBooksRequested += async (sender, e) => await HandleSearchBooksAsync(e.Keyword, e.Page, e.Size);
-            vocabularyBookManager.OnAddBookRequested += async (sender, e) => await HandleAddBookAsync(e.Book);
-            vocabularyBookManager.OnUpdateBookRequested += async (sender, e) => await HandleUpdateBookAsync(e.Book);
+            // 初始化结果显示TabPage
+            InitializeResultTab();
             
-            // 设置单词本管理控件的停靠和位置
-            vocabularyBookManager.Dock = DockStyle.Top;
-            vocabularyBookManager.Height = 150; // 设置合适的高度
+            // 重新组织所有TabPage的布局
+            ReorganizeTabPageLayouts();
             
-            // 将控件添加到tabPage4
-            tabPage4.Controls.Add(vocabularyBookManager);
+            // 初始化新的单词本管理主控件
+            vocabularyBookManagerMainControl = new VocabularyBookManagerMainControl();
             
-            // 初始化单词本列表控件
-            vocabularyBookListControl = new VocabularyBookListControl();
-            vocabularyBookListControl.Dock = DockStyle.Fill;
-            
-            // 初始化单词本详情控件
-            vocabularyBookDetailControl = new VocabularyBookDetailControl();
-            vocabularyBookDetailControl.Dock = DockStyle.Fill;
+            // 连接主控件的事件到对应的处理方法
+            vocabularyBookManagerMainControl.OnGetAllBooksRequested += async (sender, e) => await HandleGetAllBooksAsync();
+            vocabularyBookManagerMainControl.OnGetBookRequested += async (sender, e) => await HandleGetBookAsync(e.BookId);
+            vocabularyBookManagerMainControl.OnSearchBooksRequested += async (sender, e) => await HandleSearchBooksAsync(e.Keyword, e.Page, e.Size);
+            vocabularyBookManagerMainControl.OnAddBookRequested += async (sender, e) => await HandleAddBookAsync(e.Book);
+            vocabularyBookManagerMainControl.OnUpdateBookRequested += async (sender, e) => await HandleUpdateBookAsync(e.Book);
             
             // 初始化TabPage4的布局面板
             InitializeTabPage4Layout();
+        }
+        
+        private void InitializeResultTab()
+        {
+            // 创建结果显示标签页
+            tabPageResult = new TabPage("操作结果");
+            
+            // 创建RichTextBox用于显示结果
+            rtbResult = new RichTextBox();
+            rtbResult.Dock = DockStyle.Fill;
+            rtbResult.ReadOnly = true;
+            rtbResult.ScrollBars = RichTextBoxScrollBars.Both;
+            rtbResult.WordWrap = false;
+            rtbResult.Font = new System.Drawing.Font("Consolas", 10f);
+            
+            // 添加到标签页
+            tabPageResult.Controls.Add(rtbResult);
+            
+            // 添加标签页到TabControl
+            tabControl1.TabPages.Add(tabPageResult);
+        }
+        
+        private void ReorganizeTabPageLayouts()
+        {
+            // 重新组织TabPage1（获取词汇）
+            ReorganizeGetVocabularyLayout();
+            
+            // 重新组织TabPage2（搜索词汇）
+            ReorganizeSearchVocabularyLayout();
+            
+            // 重新组织TabPage3（获取题目）
+            ReorganizeGetQuestionLayout();
+        }
+        
+        private void ReorganizeGetVocabularyLayout()
+        {
+            // 清空TabPage但保留原始控件引用
+            var originalControls = new List<Control>();
+            foreach (Control control in tabPage1.Controls)
+            {   
+                originalControls.Add(control);
+            }
+            tabPage1.Controls.Clear();
+            
+            // 创建表格布局面板
+            TableLayoutPanel tableLayoutPanel = new TableLayoutPanel();
+            tableLayoutPanel.Dock = DockStyle.Fill;
+            tableLayoutPanel.ColumnCount = 2;
+            tableLayoutPanel.RowCount = 3;
+            tableLayoutPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tableLayoutPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            tableLayoutPanel.Padding = new Padding(10);
+            tableLayoutPanel.CellBorderStyle = TableLayoutPanelCellBorderStyle.Single;
+            
+            // 添加原始控件到表格布局
+            tableLayoutPanel.Controls.Add(label2, 0, 0);
+            tableLayoutPanel.Controls.Add(txtWordId, 1, 0);
+            tableLayoutPanel.Controls.Add(label3, 0, 1);
+            tableLayoutPanel.Controls.Add(txtBookId, 1, 1);
+            tableLayoutPanel.Controls.Add(btnGetVocabulary, 0, 2);
+            tableLayoutPanel.SetColumnSpan(btnGetVocabulary, 2);
+            btnGetVocabulary.Anchor = AnchorStyles.Left;
+            
+            // 添加表格布局到tabPage1
+            tabPage1.Controls.Add(tableLayoutPanel);
+        }
+        
+        private void ReorganizeSearchVocabularyLayout()
+        {
+            // 清空TabPage但保留原始控件引用
+            var originalControls = new List<Control>();
+            foreach (Control control in tabPage2.Controls)
+            {   
+                originalControls.Add(control);
+            }
+            tabPage2.Controls.Clear();
+            
+            // 创建表格布局面板
+            TableLayoutPanel tableLayoutPanel = new TableLayoutPanel();
+            tableLayoutPanel.Dock = DockStyle.Fill;
+            tableLayoutPanel.ColumnCount = 2;
+            tableLayoutPanel.RowCount = 4;
+            tableLayoutPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tableLayoutPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            tableLayoutPanel.Padding = new Padding(10);
+            tableLayoutPanel.CellBorderStyle = TableLayoutPanelCellBorderStyle.Single;
+            
+            // 添加关键词标签
+            Label labelKeyword = new Label();
+            labelKeyword.Text = "关键词: ";
+            tableLayoutPanel.Controls.Add(labelKeyword, 0, 0);
+            
+            // 添加关键词输入框
+            txtSearchKeyword.Dock = DockStyle.Fill;
+            tableLayoutPanel.Controls.Add(txtSearchKeyword, 1, 0);
+            
+            // 添加页码标签
+            Label labelPage = new Label();
+            labelPage.Text = "页码: ";
+            tableLayoutPanel.Controls.Add(labelPage, 0, 1);
+            
+            // 添加页码输入框
+            nudSearchPage.Dock = DockStyle.Left;
+            nudSearchPage.Width = 100;
+            tableLayoutPanel.Controls.Add(nudSearchPage, 1, 1);
+            
+            // 添加每页大小标签
+            Label labelSize = new Label();
+            labelSize.Text = "每页大小: ";
+            tableLayoutPanel.Controls.Add(labelSize, 0, 2);
+            
+            // 添加每页大小输入框
+            nudSearchSize.Dock = DockStyle.Left;
+            nudSearchSize.Width = 100;
+            tableLayoutPanel.Controls.Add(nudSearchSize, 1, 2);
+            
+            // 添加按钮
+            tableLayoutPanel.Controls.Add(btnSearchVocabulary, 0, 3);
+            tableLayoutPanel.SetColumnSpan(btnSearchVocabulary, 2);
+            btnSearchVocabulary.Anchor = AnchorStyles.Left;
+            
+            // 添加表格布局到tabPage2
+            tabPage2.Controls.Add(tableLayoutPanel);
+        }
+        
+        private void ReorganizeGetQuestionLayout()
+        {
+            // 清空TabPage但保留原始控件引用
+            var originalControls = new List<Control>();
+            foreach (Control control in tabPage3.Controls)
+            {   
+                originalControls.Add(control);
+            }
+            tabPage3.Controls.Clear();
+            
+            // 创建表格布局面板
+            TableLayoutPanel tableLayoutPanel = new TableLayoutPanel();
+            tableLayoutPanel.Dock = DockStyle.Fill;
+            tableLayoutPanel.ColumnCount = 2;
+            tableLayoutPanel.RowCount = 5;
+            tableLayoutPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tableLayoutPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            tableLayoutPanel.Padding = new Padding(10);
+            tableLayoutPanel.CellBorderStyle = TableLayoutPanelCellBorderStyle.Single;
+            
+            // 添加原始控件到表格布局
+            tableLayoutPanel.Controls.Add(label4, 0, 0);
+            tableLayoutPanel.Controls.Add(txtQuestionWordId, 1, 0);
+            tableLayoutPanel.Controls.Add(label5, 0, 1);
+            tableLayoutPanel.Controls.Add(txtQuestionBookId, 1, 1);
+            tableLayoutPanel.Controls.Add(chkChineseToEnglish, 0, 2);
+            tableLayoutPanel.SetColumnSpan(chkChineseToEnglish, 2);
+            
+            // 添加题目数量选择器
+            Label labelQuestionCount = new Label();
+            labelQuestionCount.Text = "题目数量：";
+            
+            NumericUpDown nudQuestionCount = new NumericUpDown();
+            nudQuestionCount.Minimum = 1;
+            nudQuestionCount.Maximum = 100;
+            nudQuestionCount.Value = 10;
+            nudQuestionCount.Width = 60;
+            
+            tableLayoutPanel.Controls.Add(labelQuestionCount, 0, 3);
+            tableLayoutPanel.Controls.Add(nudQuestionCount, 1, 3);
+            
+            // 添加按钮
+            tableLayoutPanel.Controls.Add(btnGetQuestion, 0, 4);
+            tableLayoutPanel.SetColumnSpan(btnGetQuestion, 2);
+            btnGetQuestion.Anchor = AnchorStyles.Left;
+            
+            // 保存nudQuestionCount以供后续使用
+            this.Tag = nudQuestionCount;
+            
+            // 添加表格布局到tabPage3
+            tabPage3.Controls.Add(tableLayoutPanel);
         }
         
         private void InitializeTabPage4Layout()
@@ -81,11 +267,9 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             // 清除所有控件
             tabPage4.Controls.Clear();
             
-            // 只添加功能按钮控件到tabPage4
-            tabPage4.Controls.Add(vocabularyBookManager);
-            vocabularyBookManager.Dock = DockStyle.Fill;
-            
-            // 不再在tabPage4中显示列表和详情控件，它们将在弹出窗口中显示
+            // 直接添加新的单词本管理主控件到tabPage4
+            vocabularyBookManagerMainControl.Dock = DockStyle.Fill;
+            tabPage4.Controls.Add(vocabularyBookManagerMainControl);
         }
 
     #region 词汇服务测试方法
@@ -103,23 +287,24 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
                 return;
             }
 
-            _logger.LogInformation("Testing Get vocabulary: WordId={WordId}, BookId={BookId}", wordId, bookId);
+            _logger?.LogInformation("Testing Get vocabulary: WordId={WordId}, BookId={BookId}", wordId, bookId);
             txtStatus.Text = "正在获取词汇信息...";
 
             var request = new GetDetailRequest { WordId = wordId, BookId = bookId };
             var response = await _vocabularyClient.GetAsync(request);
 
             txtStatus.Text = $"获取词汇成功: {response.Word}";
-            _logger.LogInformation("Get vocabulary successful: Word={Word}, MeaningsCount={MeaningsCount}", 
+            _logger?.LogInformation("Get vocabulary successful: Word={Word}, MeaningsCount={MeaningsCount}", 
                 response.Word, response.Meanings.Count);
 
             // 显示结果
-            DisplayVocabularyResponse(response);
+            string jsonResponse = JsonConvert.SerializeObject(response, Newtonsoft.Json.Formatting.Indented);
+            ShowResult(jsonResponse, false);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Get vocabulary failed");
-            ShowMessageBox($"获取词汇失败: {ex.Message}", "错误");
+            _logger?.LogError(ex, "Get vocabulary failed");
+            ShowResult($"获取词汇失败: {ex.Message}", true);
             txtStatus.Text = "获取词汇失败";
         }
     }
@@ -132,7 +317,7 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             var page = (int)nudSearchPage.Value;
             var size = (int)nudSearchSize.Value;
 
-            _logger.LogInformation("Testing Search vocabulary: Keyword={Keyword}, Page={Page}, Size={Size}", 
+            _logger?.LogInformation("Testing Search vocabulary: Keyword={Keyword}, Page={Page}, Size={Size}", 
                 keyword, page, size);
             txtStatus.Text = "正在搜索词汇...";
 
@@ -140,16 +325,17 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             var response = await _vocabularyClient.SearchAsync(request);
 
             txtStatus.Text = $"搜索词汇成功: 找到 {response.TotalCount} 个结果，共 {response.TotalPage} 页";
-            _logger.LogInformation("Search vocabulary successful: TotalCount={TotalCount}, TotalPage={TotalPage}", 
+            _logger?.LogInformation("Search vocabulary successful: TotalCount={TotalCount}, TotalPage={TotalPage}", 
                 response.TotalCount, response.TotalPage);
 
             // 显示搜索结果
-            DisplaySearchResults(response);
+            string jsonSearchResponse = JsonConvert.SerializeObject(response, Newtonsoft.Json.Formatting.Indented);
+            ShowResult(jsonSearchResponse, false);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Search vocabulary failed");
-            ShowMessageBox($"搜索词汇失败: {ex.Message}", "错误");
+            _logger?.LogError(ex, "Search vocabulary failed");
+            ShowResult($"搜索词汇失败: {ex.Message}", true);
             txtStatus.Text = "搜索词汇失败";
         }
     }
@@ -168,7 +354,7 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
                 return;
             }
 
-            _logger.LogInformation("Testing GetQuestion: WordId={WordId}, BookId={BookId}, ChineseToEnglish={ChineseToEnglish}", 
+            _logger?.LogInformation("Testing GetQuestion: WordId={WordId}, BookId={BookId}, ChineseToEnglish={ChineseToEnglish}", 
                 wordId, bookId, chineseToEnglish);
             txtStatus.Text = "正在获取题目...";
 
@@ -181,16 +367,17 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             var response = await _vocabularyClient.GetQuestionAsync(request);
 
             txtStatus.Text = "获取题目成功";
-            _logger.LogInformation("GetQuestion successful: Word={Word}, OptionsCount={OptionsCount}", 
+            _logger?.LogInformation("GetQuestion successful: Word={Word}, OptionsCount={OptionsCount}", 
                 response.Word, response.Options.Count);
 
             // 显示题目结果
-            DisplayQuestionResponse(response);
+            string jsonQuestionResponse = JsonConvert.SerializeObject(response, Newtonsoft.Json.Formatting.Indented);
+            ShowResult(jsonQuestionResponse, false);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "GetQuestion failed");
-            ShowMessageBox($"获取题目失败: {ex.Message}", "错误");
+            _logger?.LogError(ex, "GetQuestion failed");
+            ShowResult($"获取题目失败: {ex.Message}", true);
             txtStatus.Text = "获取题目失败";
         }
     }
@@ -198,6 +385,13 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
     #endregion
 
     #region 辅助方法
+    
+    // 更新单词本列表控件以显示获取的单词本信息
+    private void UpdateVocabularyBookList(IEnumerable<VocabularyBookDto> books) {
+        if (vocabularyBookManagerMainControl != null) {
+            vocabularyBookManagerMainControl.SetBooksDataSource(books);
+        }
+    }
 
     private void DisplayVocabularyResponse(VocabularyDto vocabulary)
     {
@@ -288,10 +482,8 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
     private async Task HandleGetBookAsync(string bookId)
     {
         // 保存当前bookId以便在TestGetBookAsync中使用
-        if (tabPage4.Controls.Contains(vocabularyBookDetailControl))
-        {
-            vocabularyBookDetailControl.ClearData();
-        }
+        // 使用主控件来清除数据
+        vocabularyBookManagerMainControl.ClearAllData();
         
         await TestGetBookAsync(bookId);
     }
@@ -317,6 +509,20 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
 
     #region Book Test Methods
     
+    // 更新单词本列表控件布局
+    private void UpdateBookListControl()
+    {
+        // 使用新的主控件，不需要切换布局
+        // 主控件内部会处理列表的显示
+    }
+    
+    // 更新单词本详情控件布局
+    private void UpdateBookDetailControl()
+    {
+        // 使用新的主控件，不需要切换布局
+        // 主控件内部会处理详情的显示
+    }
+    
     private async Task TestGetBookAsync()
     {
         await TestGetBookAsync(string.Empty);
@@ -330,27 +536,21 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             var id = string.IsNullOrEmpty(bookId) ? "" : bookId;
             if (string.IsNullOrEmpty(id))
             {
-                ShowResult("请输入单词本ID");
-                ShowStatus("失败");
+                ShowStatus("失败：请输入单词本ID");
                 return;
             }
 
             // 使用服务客户端的方法参数类型推断
             var result = await _vocabularyBookClient.GetAsync(new() { Id = id });
             
-            // 使用弹出窗口显示详情
-            using (var resultForm = new VocabularyBookResultForm())
-            {
-                resultForm.ShowBookDetail(result);
-            }
+            // 调用主控件的方法来更新详情显示
+            vocabularyBookManagerMainControl.SetBookDetail(result);
             
-            ShowResult(JsonConvert.SerializeObject(result, Formatting.Indented));
             ShowStatus("成功");
         }
         catch (Exception ex)
         {
-            ShowResult($"获取单词本失败: {ex.Message}");
-            ShowStatus("失败");
+            ShowStatus($"失败：获取单词本失败: {ex.Message}");
         }
     }
 
@@ -374,19 +574,14 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
                 Size = size
             });
             
-            // 使用弹出窗口显示列表
-            using (var resultForm = new VocabularyBookResultForm())
-            {
-                resultForm.ShowBookList(result);
-            }
+            // 调用主控件的方法来更新列表显示
+            vocabularyBookManagerMainControl.SetBookListDataSource(result);
             
-            ShowResult(JsonConvert.SerializeObject(result, Formatting.Indented));
             ShowStatus("成功");
         }
         catch (Exception ex)
         {
-            ShowResult($"搜索单词本失败: {ex.Message}");
-            ShowStatus("失败");
+            ShowStatus($"失败：搜索单词本失败: {ex.Message}");
         }
     }
 
@@ -398,19 +593,14 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             // 使用服务客户端的方法参数类型推断
             var result = await _vocabularyBookClient.GetAllAsync(new());
             
-            // 使用弹出窗口显示列表
-            using (var resultForm = new VocabularyBookResultForm())
-            {
-                resultForm.ShowBookList(result);
-            }
+            // 调用主控件的方法来更新列表显示
+            vocabularyBookManagerMainControl.SetBookListDataSource(result);
             
-            ShowResult(JsonConvert.SerializeObject(result, Formatting.Indented));
             ShowStatus("成功");
         }
         catch (Exception ex)
         {
-            ShowResult($"获取所有单词本失败: {ex.Message}");
-            ShowStatus("失败");
+            ShowStatus($"失败：获取所有单词本失败: {ex.Message}");
         }
     }
     
@@ -425,21 +615,18 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             
             if (result.Success)
             {
-                ShowResult("单词本添加成功");
-                ShowStatus("成功");
+                ShowStatus("成功：单词本添加成功");
                 // 添加成功后刷新列表
                 await TestGetAllBooksAsync();
             }
             else
             {
-                ShowResult($"单词本添加失败: {result.ErrorMessage}");
-                ShowStatus("失败");
+                ShowStatus($"失败：单词本添加失败: {result.ErrorMessage}");
             }
         }
         catch (Exception ex)
         {
-            ShowResult($"添加单词本失败: {ex.Message}");
-            ShowStatus("失败");
+            ShowStatus($"失败：添加单词本失败: {ex.Message}");
         }
     }
     
@@ -454,33 +641,59 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             
             if (result.Success)
             {
-                ShowResult("单词本更新成功");
-                ShowStatus("成功");
+                ShowStatus("成功：单词本更新成功");
                 // 更新成功后刷新列表
                 await TestGetAllBooksAsync();
             }
             else
             {
-                ShowResult($"单词本更新失败: {result.ErrorMessage}");
-                ShowStatus("失败");
+                ShowStatus($"失败：单词本更新失败: {result.ErrorMessage}");
             }
         }
         catch (Exception ex)
         {
-            ShowResult($"更新单词本失败: {ex.Message}");
-            ShowStatus("失败");
+            ShowStatus($"失败：更新单词本失败: {ex.Message}");
         }
     }
 
     private void ShowStatus(string status)
-    {
-        txtStatus.Text = status;
-    }
+        {
+            txtStatus.Text = status;
+            _logger?.LogInformation(status);
+            
+            // 同时在结果区域显示状态信息
+            if (rtbResult != null && !rtbResult.IsDisposed)
+            {
+                rtbResult.SelectionColor = Color.Blue;
+                rtbResult.AppendText($"\n[状态] {status}");
+                rtbResult.ScrollToCaret();
+            }
+        }
 
-    private void ShowResult(string result)
+    private void ShowResult(string message, bool isError = false)
     {
-        rtbResult.Clear();
-        rtbResult.Text = result;
+        if (rtbResult != null && tabPageResult != null)
+        {
+            // 在结果区域显示消息
+            rtbResult.Clear();
+            if (isError)
+            {
+                rtbResult.SelectionColor = Color.Red;
+            }
+            else
+            {
+                rtbResult.SelectionColor = Color.Black;
+            }
+            rtbResult.AppendText(message);
+            
+            // 切换到结果标签页
+            tabControl1.SelectedTab = tabPageResult;
+        }
+        else
+        {
+            // 如果结果控件还未初始化，使用MessageBox作为备用
+            MessageBox.Show(message, isError ? "错误" : "信息");
+        }
     }
 
     #endregion
