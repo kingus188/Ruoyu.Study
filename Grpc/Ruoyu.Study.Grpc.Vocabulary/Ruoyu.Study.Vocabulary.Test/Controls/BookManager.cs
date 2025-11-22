@@ -1,0 +1,161 @@
+using System;
+using System.Collections.Generic;
+using System.Windows.Forms;
+using Ruoyu.Study.Vocabulary.Contract.Protos;
+
+namespace Ruoyu.Study.Vocabulary.Test.Controls
+{
+    public partial class BookManager : UserControl
+    {
+        private int currentPage = 1;
+        private int pageSize = 20;
+        private int totalRecords = 0;
+        private List<VocabularyBookDto> books = new List<VocabularyBookDto>();
+
+        // 定义事件用于与主窗口通信
+        public event EventHandler OnRefreshRequested = delegate { };
+        public event EventHandler<SearchBooksEventArgs> OnSearchBooksRequested = delegate { };
+
+        // 搜索事件参数类
+        public class SearchBooksEventArgs : EventArgs
+        {
+            public string Keyword { get; }
+            public int Page { get; }
+            public int Size { get; }
+
+            public SearchBooksEventArgs(string keyword, int page, int size)
+            {
+                Keyword = keyword;
+                Page = page;
+                Size = size;
+            }
+        }
+
+        public BookManager()
+        {
+            InitializeComponent();
+            // 延迟加载数据，等主窗口连接事件后再触发
+            this.Load += BookManager_Load;
+        }
+
+        private void BookManager_Load(object sender, EventArgs e)
+        {
+            LoadBooks();
+        }
+
+
+
+        private async void LoadBooks()
+        {
+            try
+            {
+                // 触发刷新事件，让主窗口处理数据加载
+                OnRefreshRequested?.Invoke(this, EventArgs.Empty);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"加载数据失败: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void UpdateDataGridView()
+        {
+            var pageBooks = GetPageData();
+            dgvBooks.DataSource = null;
+            dgvBooks.DataSource = pageBooks;
+        }
+
+        private List<VocabularyBookDto> GetPageData()
+        {
+            int startIndex = (currentPage - 1) * pageSize;
+            int endIndex = Math.Min(startIndex + pageSize, books.Count);
+            
+            return books.GetRange(startIndex, endIndex - startIndex);
+        }
+
+        private void UpdatePageInfo()
+        {
+            int totalPages = (int)Math.Ceiling((double)totalRecords / pageSize);
+            lblPageInfo.Text = $"第 {currentPage} 页，共 {totalPages} 页，共 {totalRecords} 条记录";
+        }
+
+        private void UpdatePaginationButtons()
+        {
+            int totalPages = (int)Math.Ceiling((double)totalRecords / pageSize);
+            
+            btnFirst.Enabled = currentPage > 1;
+            btnPrevious.Enabled = currentPage > 1;
+            btnNext.Enabled = currentPage < totalPages;
+            btnLast.Enabled = currentPage < totalPages;
+        }
+
+        private void BtnFirst_Click(object sender, EventArgs e)
+        {
+            if (currentPage != 1)
+            {
+                currentPage = 1;
+                UpdateDataGridView();
+                UpdatePageInfo();
+                UpdatePaginationButtons();
+            }
+        }
+
+        private void BtnPrevious_Click(object sender, EventArgs e)
+        {
+            if (currentPage > 1)
+            {
+                currentPage--;
+                UpdateDataGridView();
+                UpdatePageInfo();
+                UpdatePaginationButtons();
+            }
+        }
+
+        private void BtnNext_Click(object sender, EventArgs e)
+        {
+            int totalPages = (int)Math.Ceiling((double)totalRecords / pageSize);
+            if (currentPage < totalPages)
+            {
+                currentPage++;
+                UpdateDataGridView();
+                UpdatePageInfo();
+                UpdatePaginationButtons();
+            }
+        }
+
+        private void BtnLast_Click(object sender, EventArgs e)
+        {
+            int totalPages = (int)Math.Ceiling((double)totalRecords / pageSize);
+            if (currentPage != totalPages)
+            {
+                currentPage = totalPages;
+                UpdateDataGridView();
+                UpdatePageInfo();
+                UpdatePaginationButtons();
+            }
+        }
+
+        private void BtnRefresh_Click(object sender, EventArgs e)
+        {
+            LoadBooks();
+        }
+
+        // 公共方法，供主窗口调用来设置数据
+        public void SetBooksData(List<VocabularyBookDto> bookList, int totalCount)
+        {
+            books = bookList ?? new List<VocabularyBookDto>();
+            totalRecords = totalCount;
+            currentPage = 1; // 重置到第一页
+            
+            UpdateDataGridView();
+            UpdatePageInfo();
+            UpdatePaginationButtons();
+        }
+
+        // 公共方法，供主窗口调用来添加搜索功能
+        public void SearchBooks(string keyword)
+        {
+            OnSearchBooksRequested?.Invoke(this, new SearchBooksEventArgs(keyword, currentPage, pageSize));
+        }
+    }
+}

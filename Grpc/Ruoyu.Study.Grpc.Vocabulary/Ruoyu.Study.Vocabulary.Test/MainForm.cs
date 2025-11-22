@@ -60,15 +60,12 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             // 重新组织所有TabPage的布局
             ReorganizeTabPageLayouts();
             
-            // 初始化新的单词本管理主控件
-            vocabularyBookManagerMainControl = new VocabularyBookManagerMainControl();
+            // 初始化新的BookManager控件
+            bookManager = new BookManager();
             
-            // 连接主控件的事件到对应的处理方法
-            vocabularyBookManagerMainControl.OnGetAllBooksRequested += async (sender, e) => await HandleGetAllBooksAsync();
-            vocabularyBookManagerMainControl.OnGetBookRequested += async (sender, e) => await HandleGetBookAsync(e.BookId);
-            vocabularyBookManagerMainControl.OnSearchBooksRequested += async (sender, e) => await HandleSearchBooksAsync(e.Keyword, e.Page, e.Size);
-            vocabularyBookManagerMainControl.OnAddBookRequested += async (sender, e) => await HandleAddBookAsync(e.Book);
-            vocabularyBookManagerMainControl.OnUpdateBookRequested += async (sender, e) => await HandleUpdateBookAsync(e.Book);
+            // 连接BookManager的事件到对应的处理方法
+            bookManager.OnRefreshRequested += async (sender, e) => await HandleBookManagerRefreshAsync();
+            bookManager.OnSearchBooksRequested += async (sender, e) => await HandleBookManagerSearchAsync(e.Keyword, e.Page, e.Size);
             
             // 初始化TabPage4的布局面板
             InitializeTabPage4Layout();
@@ -267,9 +264,17 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             // 清除所有控件
             tabPage4.Controls.Clear();
             
-            // 直接添加新的单词本管理主控件到tabPage4
-            vocabularyBookManagerMainControl.Dock = DockStyle.Fill;
-            tabPage4.Controls.Add(vocabularyBookManagerMainControl);
+            // 创建容器面板，为分页控件留出顶部空间
+            Panel containerPanel = new Panel();
+            containerPanel.Dock = DockStyle.Fill;
+            containerPanel.Padding = new Padding(0, 10, 0, 0); // 顶部留出10像素空间
+            
+            // 添加BookManager控件到容器面板
+            bookManager.Dock = DockStyle.Fill;
+            containerPanel.Controls.Add(bookManager);
+            
+            // 将容器面板添加到tabPage4
+            tabPage4.Controls.Add(containerPanel);
         }
 
     #region 词汇服务测试方法
@@ -388,9 +393,7 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
     
     // 更新单词本列表控件以显示获取的单词本信息
     private void UpdateVocabularyBookList(IEnumerable<VocabularyBookDto> books) {
-        if (vocabularyBookManagerMainControl != null) {
-            vocabularyBookManagerMainControl.SetBooksDataSource(books);
-        }
+        // BookManager控件会自动处理数据加载，这里不需要额外操作
     }
 
     private void DisplayVocabularyResponse(VocabularyDto vocabulary)
@@ -482,10 +485,62 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
     private async Task HandleGetBookAsync(string bookId)
     {
         // 保存当前bookId以便在TestGetBookAsync中使用
-        // 使用主控件来清除数据
-        vocabularyBookManagerMainControl.ClearAllData();
+        // BookManager控件会自动处理数据加载
         
         await TestGetBookAsync(bookId);
+    }
+
+    private async Task HandleBookManagerRefreshAsync()
+    {
+        try
+        {
+            ShowStatus("正在刷新单词本数据...");
+            
+            // 获取所有单词本数据
+            var result = await _vocabularyBookClient.GetAllAsync(new());
+            
+            // 设置数据到BookManager控件
+            if (bookManager != null)
+            {
+                bookManager.SetBooksData(result.Books.ToList(), result.Books.Count);
+            }
+            
+            ShowStatus("单词本数据刷新成功");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus($"刷新单词本数据失败: {ex.Message}");
+            MessageBox.Show($"刷新数据失败: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private async Task HandleBookManagerSearchAsync(string keyword, int page, int size)
+    {
+        try
+        {
+            ShowStatus($"正在搜索单词本: {keyword}");
+            
+            // 搜索单词本
+            var result = await _vocabularyBookClient.SearchAsync(new()
+            {
+                Keyword = keyword,
+                Page = page,
+                Size = size
+            });
+            
+            // 设置数据到BookManager控件
+            if (bookManager != null)
+            {
+                bookManager.SetBooksData(result.Items.ToList(), result.TotalCount);
+            }
+            
+            ShowStatus($"搜索完成，找到 {result.TotalCount} 条记录");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus($"搜索单词本失败: {ex.Message}");
+            MessageBox.Show($"搜索失败: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
     
     private async Task HandleSearchBooksAsync(string keyword, int page, int size)
@@ -573,8 +628,7 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
                 Size = size
             });
             
-            // 调用主控件的方法来更新列表显示
-            vocabularyBookManagerMainControl.SetBookListDataSource(result);
+            // BookManager控件会自动处理数据加载
             
             ShowStatus("成功");
         }
@@ -592,8 +646,7 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             // 使用服务客户端的方法参数类型推断
             var result = await _vocabularyBookClient.GetAllAsync(new());
             
-            // 调用主控件的方法来更新列表显示
-            vocabularyBookManagerMainControl.SetBookListDataSource(result);
+            // BookManager控件会自动处理数据加载
             
             ShowStatus("成功");
         }

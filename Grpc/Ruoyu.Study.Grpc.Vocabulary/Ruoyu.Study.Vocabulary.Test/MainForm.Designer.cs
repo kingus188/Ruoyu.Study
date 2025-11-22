@@ -27,325 +27,343 @@ partial class MainForm
     /// 使用代码编辑器修改此方法的内容。
     /// </summary>
     private void InitializeComponent()
-        {
-            this.tabControl1 = new System.Windows.Forms.TabControl();
-            this.tabPage1 = new System.Windows.Forms.TabPage();
-            this.btnGetVocabulary = new System.Windows.Forms.Button();
-            this.label3 = new System.Windows.Forms.Label();
-            this.txtBookId = new System.Windows.Forms.TextBox();
-            this.label2 = new System.Windows.Forms.Label();
-            this.txtWordId = new System.Windows.Forms.TextBox();
-            this.tabPage2 = new System.Windows.Forms.TabPage();
-            this.btnSearchVocabulary = new System.Windows.Forms.Button();
-            this.nudSearchSize = new System.Windows.Forms.NumericUpDown();
-            this.label8 = new System.Windows.Forms.Label();
-            this.nudSearchPage = new System.Windows.Forms.NumericUpDown();
-            this.label7 = new System.Windows.Forms.Label();
-            this.txtSearchKeyword = new System.Windows.Forms.TextBox();
-            this.label6 = new System.Windows.Forms.Label();
-            this.tabPage3 = new System.Windows.Forms.TabPage();
-            this.btnGetQuestion = new System.Windows.Forms.Button();
-            this.chkChineseToEnglish = new System.Windows.Forms.CheckBox();
-            this.label5 = new System.Windows.Forms.Label();
-            this.txtQuestionBookId = new System.Windows.Forms.TextBox();
-            this.label4 = new System.Windows.Forms.Label();
-            this.txtQuestionWordId = new System.Windows.Forms.TextBox();
-            this.label1 = new System.Windows.Forms.Label();
-            this.txtStatus = new System.Windows.Forms.TextBox();
-            this.rtbResult = new System.Windows.Forms.RichTextBox();
-            this.tabPage4 = new System.Windows.Forms.TabPage();
-            // 单词本管理相关的旧按钮控件实例化已移除
-            // 单词本管理相关的旧控件实例化已移除
-        this.tabControl1.SuspendLayout();
-        this.tabPage1.SuspendLayout();
-        this.tabPage2.SuspendLayout();
-        ((System.ComponentModel.ISupportInitialize)(this.nudSearchSize)).BeginInit();
-        ((System.ComponentModel.ISupportInitialize)(this.nudSearchPage)).BeginInit();
-        this.tabPage3.SuspendLayout();
-        this.SuspendLayout();
+    {
+        tabControl1 = new TabControl();
+        tabPage1 = new TabPage();
+        btnGetVocabulary = new Button();
+        label3 = new Label();
+        txtBookId = new TextBox();
+        label2 = new Label();
+        txtWordId = new TextBox();
+        tabPage2 = new TabPage();
+        btnSearchVocabulary = new Button();
+        nudSearchSize = new NumericUpDown();
+        label8 = new Label();
+        nudSearchPage = new NumericUpDown();
+        label7 = new Label();
+        txtSearchKeyword = new TextBox();
+        label6 = new Label();
+        tabPage3 = new TabPage();
+        btnGetQuestion = new Button();
+        chkChineseToEnglish = new CheckBox();
+        label5 = new Label();
+        txtQuestionBookId = new TextBox();
+        label4 = new Label();
+        txtQuestionWordId = new TextBox();
+        tabPage4 = new TabPage();
+        label1 = new Label();
+        txtStatus = new TextBox();
+        rtbResult = new RichTextBox();
+        tabControl1.SuspendLayout();
+        tabPage1.SuspendLayout();
+        tabPage2.SuspendLayout();
+        ((System.ComponentModel.ISupportInitialize)nudSearchSize).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)nudSearchPage).BeginInit();
+        tabPage3.SuspendLayout();
+        SuspendLayout();
         // 
         // tabControl1
         // 
-        this.tabControl1.Controls.Add(this.tabPage1);
-        this.tabControl1.Controls.Add(this.tabPage2);
-        this.tabControl1.Controls.Add(this.tabPage3);
-        this.tabControl1.Controls.Add(this.tabPage4);
-        this.tabControl1.Dock = System.Windows.Forms.DockStyle.Fill;
-        this.tabControl1.Location = new System.Drawing.Point(0, 0);
-        this.tabControl1.Name = "tabControl1";
-        this.tabControl1.SelectedIndex = 0;
-        this.tabControl1.Size = new System.Drawing.Size(800, 440);
-        this.tabControl1.TabIndex = 0;
+        tabControl1.Controls.Add(tabPage1);
+        tabControl1.Controls.Add(tabPage2);
+        tabControl1.Controls.Add(tabPage3);
+        tabControl1.Controls.Add(tabPage4);
+        tabControl1.Dock = DockStyle.Fill;
+        tabControl1.Location = new Point(0, 0);
+        tabControl1.Margin = new Padding(4, 4, 4, 4);
+        tabControl1.Name = "tabControl1";
+        tabControl1.SelectedIndex = 0;
+        tabControl1.Size = new Size(933, 612);
+        tabControl1.TabIndex = 0;
         // 
         // tabPage1
         // 
-        this.tabPage1.Controls.Add(this.btnGetVocabulary);
-        this.tabPage1.Controls.Add(this.label3);
-        this.tabPage1.Controls.Add(this.txtBookId);
-        this.tabPage1.Controls.Add(this.label2);
-        this.tabPage1.Controls.Add(this.txtWordId);
-        this.tabPage1.Location = new System.Drawing.Point(4, 22);
-        this.tabPage1.Name = "tabPage1";
-        this.tabPage1.Padding = new System.Windows.Forms.Padding(3);
-        this.tabPage1.Size = new System.Drawing.Size(792, 124);
-        this.tabPage1.TabIndex = 0;
-        this.tabPage1.Text = "获取词汇(Get)";
-        this.tabPage1.UseVisualStyleBackColor = true;
+        tabPage1.Controls.Add(btnGetVocabulary);
+        tabPage1.Controls.Add(label3);
+        tabPage1.Controls.Add(txtBookId);
+        tabPage1.Controls.Add(label2);
+        tabPage1.Controls.Add(txtWordId);
+        tabPage1.Location = new Point(4, 26);
+        tabPage1.Margin = new Padding(4, 4, 4, 4);
+        tabPage1.Name = "tabPage1";
+        tabPage1.Padding = new Padding(4, 4, 4, 4);
+        tabPage1.Size = new Size(925, 582);
+        tabPage1.TabIndex = 0;
+        tabPage1.Text = "获取词汇(Get)";
+        tabPage1.UseVisualStyleBackColor = true;
         // 
         // btnGetVocabulary
         // 
-        this.btnGetVocabulary.Location = new System.Drawing.Point(300, 60);
-        this.btnGetVocabulary.Name = "btnGetVocabulary";
-        this.btnGetVocabulary.Size = new System.Drawing.Size(100, 30);
-        this.btnGetVocabulary.TabIndex = 4;
-        this.btnGetVocabulary.Text = "获取词汇";
-        this.btnGetVocabulary.UseVisualStyleBackColor = true;
-        this.btnGetVocabulary.Click += new System.EventHandler(this.btnGetVocabulary_Click);
+        btnGetVocabulary.Location = new Point(350, 85);
+        btnGetVocabulary.Margin = new Padding(4, 4, 4, 4);
+        btnGetVocabulary.Name = "btnGetVocabulary";
+        btnGetVocabulary.Size = new Size(117, 42);
+        btnGetVocabulary.TabIndex = 4;
+        btnGetVocabulary.Text = "获取词汇";
+        btnGetVocabulary.UseVisualStyleBackColor = true;
+        btnGetVocabulary.Click += btnGetVocabulary_Click;
         // 
         // label3
         // 
-        this.label3.AutoSize = true;
-        this.label3.Location = new System.Drawing.Point(20, 70);
-        this.label3.Name = "label3";
-        this.label3.Size = new System.Drawing.Size(65, 12);
-        this.label3.TabIndex = 3;
-        this.label3.Text = "单词本ID：";
+        label3.AutoSize = true;
+        label3.Location = new Point(23, 99);
+        label3.Margin = new Padding(4, 0, 4, 0);
+        label3.Name = "label3";
+        label3.Size = new Size(69, 17);
+        label3.TabIndex = 3;
+        label3.Text = "单词本ID：";
         // 
         // txtBookId
         // 
-        this.txtBookId.Location = new System.Drawing.Point(90, 65);
-        this.txtBookId.Name = "txtBookId";
-        this.txtBookId.Size = new System.Drawing.Size(200, 21);
-        this.txtBookId.TabIndex = 2;
+        txtBookId.Location = new Point(105, 92);
+        txtBookId.Margin = new Padding(4, 4, 4, 4);
+        txtBookId.Name = "txtBookId";
+        txtBookId.Size = new Size(233, 23);
+        txtBookId.TabIndex = 2;
         // 
         // label2
         // 
-        this.label2.AutoSize = true;
-        this.label2.Location = new System.Drawing.Point(20, 30);
-        this.label2.Name = "label2";
-        this.label2.Size = new System.Drawing.Size(49, 12);
-        this.label2.TabIndex = 1;
-        this.label2.Text = "单词ID：";
+        label2.AutoSize = true;
+        label2.Location = new Point(23, 42);
+        label2.Margin = new Padding(4, 0, 4, 0);
+        label2.Name = "label2";
+        label2.Size = new Size(57, 17);
+        label2.TabIndex = 1;
+        label2.Text = "单词ID：";
         // 
         // txtWordId
         // 
-        this.txtWordId.Location = new System.Drawing.Point(90, 25);
-        this.txtWordId.Name = "txtWordId";
-        this.txtWordId.Size = new System.Drawing.Size(200, 21);
-        this.txtWordId.TabIndex = 0;
+        txtWordId.Location = new Point(105, 35);
+        txtWordId.Margin = new Padding(4, 4, 4, 4);
+        txtWordId.Name = "txtWordId";
+        txtWordId.Size = new Size(233, 23);
+        txtWordId.TabIndex = 0;
         // 
         // tabPage2
         // 
-        this.tabPage2.Controls.Add(this.btnSearchVocabulary);
-        this.tabPage2.Controls.Add(this.nudSearchSize);
-        this.tabPage2.Controls.Add(this.label8);
-        this.tabPage2.Controls.Add(this.nudSearchPage);
-        this.tabPage2.Controls.Add(this.label7);
-        this.tabPage2.Controls.Add(this.txtSearchKeyword);
-        this.tabPage2.Controls.Add(this.label6);
-        this.tabPage2.Location = new System.Drawing.Point(4, 22);
-        this.tabPage2.Name = "tabPage2";
-        this.tabPage2.Padding = new System.Windows.Forms.Padding(3);
-        this.tabPage2.Size = new System.Drawing.Size(792, 124);
-        this.tabPage2.TabIndex = 1;
-        this.tabPage2.Text = "搜索词汇(Search)";
-        this.tabPage2.UseVisualStyleBackColor = true;
+        tabPage2.Controls.Add(btnSearchVocabulary);
+        tabPage2.Controls.Add(nudSearchSize);
+        tabPage2.Controls.Add(label8);
+        tabPage2.Controls.Add(nudSearchPage);
+        tabPage2.Controls.Add(label7);
+        tabPage2.Controls.Add(txtSearchKeyword);
+        tabPage2.Controls.Add(label6);
+        tabPage2.Location = new Point(4, 26);
+        tabPage2.Margin = new Padding(4, 4, 4, 4);
+        tabPage2.Name = "tabPage2";
+        tabPage2.Padding = new Padding(4, 4, 4, 4);
+        tabPage2.Size = new Size(925, 593);
+        tabPage2.TabIndex = 1;
+        tabPage2.Text = "搜索词汇(Search)";
+        tabPage2.UseVisualStyleBackColor = true;
         // 
         // btnSearchVocabulary
         // 
-        this.btnSearchVocabulary.Location = new System.Drawing.Point(300, 80);
-        this.btnSearchVocabulary.Name = "btnSearchVocabulary";
-        this.btnSearchVocabulary.Size = new System.Drawing.Size(100, 30);
-        this.btnSearchVocabulary.TabIndex = 6;
-        this.btnSearchVocabulary.Text = "搜索词汇";
-        this.btnSearchVocabulary.UseVisualStyleBackColor = true;
-        this.btnSearchVocabulary.Click += new System.EventHandler(this.btnSearchVocabulary_Click);
+        btnSearchVocabulary.Location = new Point(350, 113);
+        btnSearchVocabulary.Margin = new Padding(4, 4, 4, 4);
+        btnSearchVocabulary.Name = "btnSearchVocabulary";
+        btnSearchVocabulary.Size = new Size(117, 42);
+        btnSearchVocabulary.TabIndex = 6;
+        btnSearchVocabulary.Text = "搜索词汇";
+        btnSearchVocabulary.UseVisualStyleBackColor = true;
+        btnSearchVocabulary.Click += btnSearchVocabulary_Click;
         // 
         // nudSearchSize
         // 
-        this.nudSearchSize.Location = new System.Drawing.Point(230, 85);
-        this.nudSearchSize.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
-        this.nudSearchSize.Name = "nudSearchSize";
-        this.nudSearchSize.Size = new System.Drawing.Size(60, 21);
-        this.nudSearchSize.TabIndex = 5;
-        this.nudSearchSize.Value = new decimal(new int[] { 20, 0, 0, 0 });
+        nudSearchSize.Location = new Point(268, 120);
+        nudSearchSize.Margin = new Padding(4, 4, 4, 4);
+        nudSearchSize.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
+        nudSearchSize.Name = "nudSearchSize";
+        nudSearchSize.Size = new Size(70, 23);
+        nudSearchSize.TabIndex = 5;
+        nudSearchSize.Value = new decimal(new int[] { 20, 0, 0, 0 });
         // 
         // label8
         // 
-        this.label8.AutoSize = true;
-        this.label8.Location = new System.Drawing.Point(190, 90);
-        this.label8.Name = "label8";
-        this.label8.Size = new System.Drawing.Size(41, 12);
-        this.label8.TabIndex = 4;
-        this.label8.Text = "每页：";
+        label8.AutoSize = true;
+        label8.Location = new Point(222, 128);
+        label8.Margin = new Padding(4, 0, 4, 0);
+        label8.Name = "label8";
+        label8.Size = new Size(44, 17);
+        label8.TabIndex = 4;
+        label8.Text = "每页：";
         // 
         // nudSearchPage
         // 
-        this.nudSearchPage.Location = new System.Drawing.Point(120, 85);
-        this.nudSearchPage.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
-        this.nudSearchPage.Name = "nudSearchPage";
-        this.nudSearchPage.Size = new System.Drawing.Size(60, 21);
-        this.nudSearchPage.TabIndex = 3;
-        this.nudSearchPage.Value = new decimal(new int[] { 1, 0, 0, 0 });
+        nudSearchPage.Location = new Point(140, 120);
+        nudSearchPage.Margin = new Padding(4, 4, 4, 4);
+        nudSearchPage.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
+        nudSearchPage.Name = "nudSearchPage";
+        nudSearchPage.Size = new Size(70, 23);
+        nudSearchPage.TabIndex = 3;
+        nudSearchPage.Value = new decimal(new int[] { 1, 0, 0, 0 });
         // 
         // label7
         // 
-        this.label7.AutoSize = true;
-        this.label7.Location = new System.Drawing.Point(80, 90);
-        this.label7.Name = "label7";
-        this.label7.Size = new System.Drawing.Size(41, 12);
-        this.label7.TabIndex = 2;
-        this.label7.Text = "页码：";
+        label7.AutoSize = true;
+        label7.Location = new Point(93, 128);
+        label7.Margin = new Padding(4, 0, 4, 0);
+        label7.Name = "label7";
+        label7.Size = new Size(44, 17);
+        label7.TabIndex = 2;
+        label7.Text = "页码：";
         // 
         // txtSearchKeyword
         // 
-        this.txtSearchKeyword.Location = new System.Drawing.Point(80, 30);
-        this.txtSearchKeyword.Name = "txtSearchKeyword";
-        this.txtSearchKeyword.Size = new System.Drawing.Size(200, 21);
-        this.txtSearchKeyword.TabIndex = 1;
+        txtSearchKeyword.Location = new Point(93, 42);
+        txtSearchKeyword.Margin = new Padding(4, 4, 4, 4);
+        txtSearchKeyword.Name = "txtSearchKeyword";
+        txtSearchKeyword.Size = new Size(233, 23);
+        txtSearchKeyword.TabIndex = 1;
         // 
         // label6
         // 
-        this.label6.AutoSize = true;
-        this.label6.Location = new System.Drawing.Point(20, 35);
-        this.label6.Name = "label6";
-        this.label6.Size = new System.Drawing.Size(65, 12);
-        this.label6.TabIndex = 0;
-        this.label6.Text = "搜索关键词：";
+        label6.AutoSize = true;
+        label6.Location = new Point(23, 50);
+        label6.Margin = new Padding(4, 0, 4, 0);
+        label6.Name = "label6";
+        label6.Size = new Size(80, 17);
+        label6.TabIndex = 0;
+        label6.Text = "搜索关键词：";
         // 
         // tabPage3
         // 
-        this.tabPage3.Controls.Add(this.btnGetQuestion);
-        this.tabPage3.Controls.Add(this.chkChineseToEnglish);
-        this.tabPage3.Controls.Add(this.label5);
-        this.tabPage3.Controls.Add(this.txtQuestionBookId);
-        this.tabPage3.Controls.Add(this.label4);
-        this.tabPage3.Controls.Add(this.txtQuestionWordId);
-        this.tabPage3.Location = new System.Drawing.Point(4, 22);
-        this.tabPage3.Name = "tabPage3";
-        this.tabPage3.Padding = new System.Windows.Forms.Padding(3);
-        this.tabPage3.Size = new System.Drawing.Size(792, 124);
-        this.tabPage3.TabIndex = 2;
-        this.tabPage3.Text = "获取题目(GetQuestion)";
-        this.tabPage3.UseVisualStyleBackColor = true;
-        // 
-        // tabPage4
-        // 
-        // vocabularyBookManager将在InitializeUserControls方法中手动添加
-        this.tabPage4.Location = new System.Drawing.Point(4, 22);
-        this.tabPage4.Name = "tabPage4";
-        this.tabPage4.Padding = new System.Windows.Forms.Padding(3);
-        this.tabPage4.Size = new System.Drawing.Size(792, 350); // 增加tabPage4的高度以显示按钮和Grid
-        this.tabPage4.TabIndex = 3;
-        this.tabPage4.Text = "单词本管理";
-        this.tabPage4.UseVisualStyleBackColor = true;
-        // vocabularyBookManager将在InitializeUserControls方法中手动添加
+        tabPage3.Controls.Add(btnGetQuestion);
+        tabPage3.Controls.Add(chkChineseToEnglish);
+        tabPage3.Controls.Add(label5);
+        tabPage3.Controls.Add(txtQuestionBookId);
+        tabPage3.Controls.Add(label4);
+        tabPage3.Controls.Add(txtQuestionWordId);
+        tabPage3.Location = new Point(4, 26);
+        tabPage3.Margin = new Padding(4, 4, 4, 4);
+        tabPage3.Name = "tabPage3";
+        tabPage3.Padding = new Padding(4, 4, 4, 4);
+        tabPage3.Size = new Size(925, 593);
+        tabPage3.TabIndex = 2;
+        tabPage3.Text = "获取题目(GetQuestion)";
+        tabPage3.UseVisualStyleBackColor = true;
         // 
         // btnGetQuestion
         // 
-        this.btnGetQuestion.Location = new System.Drawing.Point(300, 80);
-        this.btnGetQuestion.Name = "btnGetQuestion";
-        this.btnGetQuestion.Size = new System.Drawing.Size(100, 30);
-        this.btnGetQuestion.TabIndex = 5;
-        this.btnGetQuestion.Text = "获取题目";
-        this.btnGetQuestion.UseVisualStyleBackColor = true;
-        this.btnGetQuestion.Click += new System.EventHandler(this.btnGetQuestion_Click);
-        // 
-        // 单词本管理相关的控件定义已移除，改用用户控件实现
+        btnGetQuestion.Location = new Point(350, 113);
+        btnGetQuestion.Margin = new Padding(4, 4, 4, 4);
+        btnGetQuestion.Name = "btnGetQuestion";
+        btnGetQuestion.Size = new Size(117, 42);
+        btnGetQuestion.TabIndex = 5;
+        btnGetQuestion.Text = "获取题目";
+        btnGetQuestion.UseVisualStyleBackColor = true;
+        btnGetQuestion.Click += btnGetQuestion_Click;
         // 
         // chkChineseToEnglish
         // 
-        this.chkChineseToEnglish.AutoSize = true;
-        this.chkChineseToEnglish.Location = new System.Drawing.Point(90, 85);
-        this.chkChineseToEnglish.Name = "chkChineseToEnglish";
-        this.chkChineseToEnglish.Size = new System.Drawing.Size(114, 16);
-        this.chkChineseToEnglish.TabIndex = 4;
-        this.chkChineseToEnglish.Text = "中文选英文(反向)";
-        this.chkChineseToEnglish.UseVisualStyleBackColor = true;
+        chkChineseToEnglish.AutoSize = true;
+        chkChineseToEnglish.Location = new Point(105, 120);
+        chkChineseToEnglish.Margin = new Padding(4, 4, 4, 4);
+        chkChineseToEnglish.Name = "chkChineseToEnglish";
+        chkChineseToEnglish.Size = new Size(119, 21);
+        chkChineseToEnglish.TabIndex = 4;
+        chkChineseToEnglish.Text = "中文选英文(反向)";
+        chkChineseToEnglish.UseVisualStyleBackColor = true;
         // 
         // label5
         // 
-        this.label5.AutoSize = true;
-        this.label5.Location = new System.Drawing.Point(20, 55);
-        this.label5.Name = "label5";
-        this.label5.Size = new System.Drawing.Size(65, 12);
-        this.label5.TabIndex = 3;
-        this.label5.Text = "单词本ID：";
+        label5.AutoSize = true;
+        label5.Location = new Point(23, 78);
+        label5.Margin = new Padding(4, 0, 4, 0);
+        label5.Name = "label5";
+        label5.Size = new Size(69, 17);
+        label5.TabIndex = 3;
+        label5.Text = "单词本ID：";
         // 
         // txtQuestionBookId
         // 
-        this.txtQuestionBookId.Location = new System.Drawing.Point(90, 50);
-        this.txtQuestionBookId.Name = "txtQuestionBookId";
-        this.txtQuestionBookId.Size = new System.Drawing.Size(200, 21);
-        this.txtQuestionBookId.TabIndex = 2;
+        txtQuestionBookId.Location = new Point(105, 71);
+        txtQuestionBookId.Margin = new Padding(4, 4, 4, 4);
+        txtQuestionBookId.Name = "txtQuestionBookId";
+        txtQuestionBookId.Size = new Size(233, 23);
+        txtQuestionBookId.TabIndex = 2;
         // 
         // label4
         // 
-        this.label4.AutoSize = true;
-        this.label4.Location = new System.Drawing.Point(20, 20);
-        this.label4.Name = "label4";
-        this.label4.Size = new System.Drawing.Size(49, 12);
-        this.label4.TabIndex = 1;
-        this.label4.Text = "单词ID：";
+        label4.AutoSize = true;
+        label4.Location = new Point(23, 28);
+        label4.Margin = new Padding(4, 0, 4, 0);
+        label4.Name = "label4";
+        label4.Size = new Size(57, 17);
+        label4.TabIndex = 1;
+        label4.Text = "单词ID：";
         // 
         // txtQuestionWordId
         // 
-        this.txtQuestionWordId.Location = new System.Drawing.Point(90, 15);
-        this.txtQuestionWordId.Name = "txtQuestionWordId";
-        this.txtQuestionWordId.Size = new System.Drawing.Size(200, 21);
-        this.txtQuestionWordId.TabIndex = 0;
+        txtQuestionWordId.Location = new Point(105, 21);
+        txtQuestionWordId.Margin = new Padding(4, 4, 4, 4);
+        txtQuestionWordId.Name = "txtQuestionWordId";
+        txtQuestionWordId.Size = new Size(233, 23);
+        txtQuestionWordId.TabIndex = 0;
+        // 
+        // tabPage4
+        // 
+        tabPage4.Location = new Point(4, 26);
+        tabPage4.Margin = new Padding(4, 4, 4, 4);
+        tabPage4.Name = "tabPage4";
+        tabPage4.Padding = new Padding(4, 4, 4, 4);
+        tabPage4.Size = new Size(925, 593);
+        tabPage4.TabIndex = 3;
+        tabPage4.Text = "单词本管理";
+        tabPage4.UseVisualStyleBackColor = true;
         // 
         // label1
         // 
-        this.label1.Dock = System.Windows.Forms.DockStyle.Bottom;
-        this.label1.Location = new System.Drawing.Point(0, 435);
-        this.label1.Name = "label1";
-        this.label1.Size = new System.Drawing.Size(41, 12);
-        this.label1.TabIndex = 1;
-        this.label1.Text = "状态：";
+        label1.Dock = DockStyle.Bottom;
+        label1.Location = new Point(0, 635);
+        label1.Margin = new Padding(4, 0, 4, 0);
+        label1.Name = "label1";
+        label1.Size = new Size(933, 17);
+        label1.TabIndex = 1;
+        label1.Text = "状态：";
         // 
         // txtStatus
         // 
-        this.txtStatus.Dock = System.Windows.Forms.DockStyle.Bottom;
-        this.txtStatus.Location = new System.Drawing.Point(0, 440);
-        this.txtStatus.Name = "txtStatus";
-        this.txtStatus.ReadOnly = true;
-        this.txtStatus.Size = new System.Drawing.Size(800, 21);
-        this.txtStatus.TabIndex = 2;
+        txtStatus.Dock = DockStyle.Bottom;
+        txtStatus.Location = new Point(0, 612);
+        txtStatus.Margin = new Padding(4, 4, 4, 4);
+        txtStatus.Name = "txtStatus";
+        txtStatus.ReadOnly = true;
+        txtStatus.Size = new Size(933, 23);
+        txtStatus.TabIndex = 2;
         // 
         // rtbResult
         // 
-        // 不再使用rtbResult显示JSON，将其移除
-        this.rtbResult.Location = new System.Drawing.Point(0, 0);
-        this.rtbResult.Name = "rtbResult";
-        this.rtbResult.ReadOnly = true;
-        this.rtbResult.Size = new System.Drawing.Size(0, 0);
-        this.rtbResult.TabIndex = 3;
-        this.rtbResult.Text = "";
-        this.rtbResult.Visible = false;
+        rtbResult.Location = new Point(0, 0);
+        rtbResult.Name = "rtbResult";
+        rtbResult.ReadOnly = true;
+        rtbResult.Size = new Size(0, 0);
+        rtbResult.TabIndex = 3;
+        rtbResult.Text = "";
+        rtbResult.Visible = false;
         // 
         // MainForm
         // 
-        this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 12F);
-        this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-        this.ClientSize = new System.Drawing.Size(800, 460);
-        this.Controls.Add(this.txtStatus);
-        this.Controls.Add(this.label1);
-        this.Controls.Add(this.tabControl1);
-        // 不再将rtbResult添加到Controls集合中
-        this.Name = "MainForm";
-        this.Text = "词汇服务测试程序";
-        this.tabControl1.ResumeLayout(false);
-        this.tabPage1.ResumeLayout(false);
-        this.tabPage1.PerformLayout();
-        this.tabPage2.ResumeLayout(false);
-        this.tabPage2.PerformLayout();
-        ((System.ComponentModel.ISupportInitialize)(this.nudSearchSize)).EndInit();
-        ((System.ComponentModel.ISupportInitialize)(this.nudSearchPage)).EndInit();
-        this.tabPage3.ResumeLayout(false);
-        this.tabPage3.PerformLayout();
-        this.ResumeLayout(false);
-        this.PerformLayout();
+        AutoScaleDimensions = new SizeF(7F, 17F);
+        AutoScaleMode = AutoScaleMode.Font;
+        ClientSize = new Size(933, 652);
+        Controls.Add(tabControl1);
+        Controls.Add(txtStatus);
+        Controls.Add(label1);
+        Margin = new Padding(4, 4, 4, 4);
+        Name = "MainForm";
+        Text = "词汇服务测试程序";
+        tabControl1.ResumeLayout(false);
+        tabPage1.ResumeLayout(false);
+        tabPage1.PerformLayout();
+        tabPage2.ResumeLayout(false);
+        tabPage2.PerformLayout();
+        ((System.ComponentModel.ISupportInitialize)nudSearchSize).EndInit();
+        ((System.ComponentModel.ISupportInitialize)nudSearchPage).EndInit();
+        tabPage3.ResumeLayout(false);
+        tabPage3.PerformLayout();
+        ResumeLayout(false);
+        PerformLayout();
     }
 
     #endregion
@@ -376,5 +394,5 @@ partial class MainForm
     private System.Windows.Forms.TextBox txtStatus;
     private System.Windows.Forms.RichTextBox rtbResult;
     private System.Windows.Forms.TabPage tabPage4;
-    private Ruoyu.Study.Vocabulary.Test.Controls.VocabularyBookManagerMainControl vocabularyBookManagerMainControl;
+    private Ruoyu.Study.Vocabulary.Test.Controls.BookManager bookManager;
 }
