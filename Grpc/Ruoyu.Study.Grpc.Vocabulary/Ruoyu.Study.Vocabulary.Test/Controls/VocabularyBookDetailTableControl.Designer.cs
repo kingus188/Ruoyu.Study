@@ -28,25 +28,25 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
         /// <summary>
         private void InitializeComponent()
         {
-            tableLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
-            label1 = new System.Windows.Forms.Label();
-            txtId = new System.Windows.Forms.TextBox();
-            label2 = new System.Windows.Forms.Label();
-            txtBookName = new System.Windows.Forms.TextBox();
-            label3 = new System.Windows.Forms.Label();
-            txtDescription = new System.Windows.Forms.TextBox();
-            label4 = new System.Windows.Forms.Label();
-            txtCreatedTime = new System.Windows.Forms.TextBox();
-            label5 = new System.Windows.Forms.Label();
-            txtUpdatedTime = new System.Windows.Forms.TextBox();
+            tableLayoutPanel = new TableLayoutPanel();
+            label1 = new Label();
+            txtId = new TextBox();
+            label2 = new Label();
+            txtBookName = new TextBox();
+            label3 = new Label();
+            txtDescription = new TextBox();
+            label4 = new Label();
+            txtCreatedTime = new TextBox();
+            label5 = new Label();
+            txtUpdatedTime = new TextBox();
             tableLayoutPanel.SuspendLayout();
             SuspendLayout();
             // 
             // tableLayoutPanel
             // 
             tableLayoutPanel.ColumnCount = 2;
-            tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 100F));
-            tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            tableLayoutPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 78F));
+            tableLayoutPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             tableLayoutPanel.Controls.Add(label1, 0, 0);
             tableLayoutPanel.Controls.Add(txtId, 1, 0);
             tableLayoutPanel.Controls.Add(label2, 0, 1);
@@ -57,119 +57,130 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             tableLayoutPanel.Controls.Add(txtCreatedTime, 1, 3);
             tableLayoutPanel.Controls.Add(label5, 0, 4);
             tableLayoutPanel.Controls.Add(txtUpdatedTime, 1, 4);
-            tableLayoutPanel.Dock = System.Windows.Forms.DockStyle.Fill;
-            tableLayoutPanel.Location = new System.Drawing.Point(0, 0);
+            tableLayoutPanel.Dock = DockStyle.Fill;
+            tableLayoutPanel.Location = new Point(0, 0);
+            tableLayoutPanel.Margin = new Padding(2, 3, 2, 3);
             tableLayoutPanel.Name = "tableLayoutPanel";
             tableLayoutPanel.RowCount = 5;
-            tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 40F));
-            tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 40F));
-            tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 40F));
-            tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 40F));
-            tableLayoutPanel.Size = new System.Drawing.Size(800, 450);
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
+            tableLayoutPanel.Size = new Size(622, 382);
             tableLayoutPanel.TabIndex = 0;
             // 
             // label1
             // 
-            label1.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            label1.Anchor = AnchorStyles.Left;
             label1.AutoSize = true;
-            label1.Location = new System.Drawing.Point(3, 10);
+            label1.Location = new Point(2, 8);
+            label1.Margin = new Padding(2, 0, 2, 0);
             label1.Name = "label1";
-            label1.Size = new System.Drawing.Size(26, 20);
+            label1.Size = new Size(21, 17);
             label1.TabIndex = 0;
             label1.Text = "ID";
             // 
             // txtId
             // 
-            txtId.Dock = System.Windows.Forms.DockStyle.Fill;
-            txtId.Location = new System.Drawing.Point(103, 3);
+            txtId.Dock = DockStyle.Fill;
+            txtId.Location = new Point(80, 3);
+            txtId.Margin = new Padding(2, 3, 2, 3);
             txtId.Name = "txtId";
             txtId.ReadOnly = true;
-            txtId.Size = new System.Drawing.Size(694, 27);
+            txtId.Size = new Size(540, 23);
             txtId.TabIndex = 1;
             // 
             // label2
             // 
-            label2.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            label2.Anchor = AnchorStyles.Left;
             label2.AutoSize = true;
-            label2.Location = new System.Drawing.Point(3, 50);
+            label2.Location = new Point(2, 42);
+            label2.Margin = new Padding(2, 0, 2, 0);
             label2.Name = "label2";
-            label2.Size = new System.Drawing.Size(69, 20);
+            label2.Size = new Size(32, 17);
             label2.TabIndex = 2;
             label2.Text = "名称";
             // 
             // txtBookName
             // 
-            txtBookName.Dock = System.Windows.Forms.DockStyle.Fill;
-            txtBookName.Location = new System.Drawing.Point(103, 43);
+            txtBookName.Dock = DockStyle.Fill;
+            txtBookName.Location = new Point(80, 37);
+            txtBookName.Margin = new Padding(2, 3, 2, 3);
             txtBookName.Name = "txtBookName";
-            txtBookName.Size = new System.Drawing.Size(694, 27);
+            txtBookName.Size = new Size(540, 23);
             txtBookName.TabIndex = 3;
             // 
             // label3
             // 
-            label3.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Top;
             label3.AutoSize = true;
-            label3.Location = new System.Drawing.Point(3, 83);
+            label3.Location = new Point(2, 68);
+            label3.Margin = new Padding(2, 0, 2, 0);
             label3.Name = "label3";
-            label3.Size = new System.Drawing.Size(69, 20);
+            label3.Size = new Size(32, 17);
             label3.TabIndex = 4;
             label3.Text = "描述";
             // 
             // txtDescription
             // 
-            txtDescription.Dock = System.Windows.Forms.DockStyle.Fill;
-            txtDescription.Location = new System.Drawing.Point(103, 83);
+            txtDescription.Dock = DockStyle.Fill;
+            txtDescription.Location = new Point(80, 71);
+            txtDescription.Margin = new Padding(2, 3, 2, 3);
             txtDescription.Multiline = true;
             txtDescription.Name = "txtDescription";
-            txtDescription.Size = new System.Drawing.Size(694, 244);
+            txtDescription.Size = new Size(540, 240);
             txtDescription.TabIndex = 5;
             // 
             // label4
             // 
-            label4.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            label4.Anchor = AnchorStyles.Left;
             label4.AutoSize = true;
-            label4.Location = new System.Drawing.Point(3, 340);
+            label4.Location = new Point(2, 322);
+            label4.Margin = new Padding(2, 0, 2, 0);
             label4.Name = "label4";
-            label4.Size = new System.Drawing.Size(69, 20);
+            label4.Size = new Size(56, 17);
             label4.TabIndex = 6;
             label4.Text = "创建时间";
             // 
             // txtCreatedTime
             // 
-            txtCreatedTime.Dock = System.Windows.Forms.DockStyle.Fill;
-            txtCreatedTime.Location = new System.Drawing.Point(103, 333);
+            txtCreatedTime.Dock = DockStyle.Fill;
+            txtCreatedTime.Location = new Point(80, 317);
+            txtCreatedTime.Margin = new Padding(2, 3, 2, 3);
             txtCreatedTime.Name = "txtCreatedTime";
             txtCreatedTime.ReadOnly = true;
-            txtCreatedTime.Size = new System.Drawing.Size(694, 27);
+            txtCreatedTime.Size = new Size(540, 23);
             txtCreatedTime.TabIndex = 7;
             // 
             // label5
             // 
-            label5.Anchor = System.Windows.Forms.AnchorStyles.Left;
+            label5.Anchor = AnchorStyles.Left;
             label5.AutoSize = true;
-            label5.Location = new System.Drawing.Point(3, 380);
+            label5.Location = new Point(2, 356);
+            label5.Margin = new Padding(2, 0, 2, 0);
             label5.Name = "label5";
-            label5.Size = new System.Drawing.Size(69, 20);
+            label5.Size = new Size(56, 17);
             label5.TabIndex = 8;
             label5.Text = "更新时间";
             // 
             // txtUpdatedTime
             // 
-            txtUpdatedTime.Dock = System.Windows.Forms.DockStyle.Fill;
-            txtUpdatedTime.Location = new System.Drawing.Point(103, 373);
+            txtUpdatedTime.Dock = DockStyle.Fill;
+            txtUpdatedTime.Location = new Point(80, 351);
+            txtUpdatedTime.Margin = new Padding(2, 3, 2, 3);
             txtUpdatedTime.Name = "txtUpdatedTime";
             txtUpdatedTime.ReadOnly = true;
-            txtUpdatedTime.Size = new System.Drawing.Size(694, 27);
+            txtUpdatedTime.Size = new Size(540, 23);
             txtUpdatedTime.TabIndex = 9;
             // 
             // VocabularyBookDetailTableControl
             // 
-            AutoScaleDimensions = new System.Drawing.SizeF(9F, 20F);
-            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            AutoScaleDimensions = new SizeF(7F, 17F);
+            AutoScaleMode = AutoScaleMode.Font;
             Controls.Add(tableLayoutPanel);
+            Margin = new Padding(2, 3, 2, 3);
             Name = "VocabularyBookDetailTableControl";
-            Size = new System.Drawing.Size(800, 450);
+            Size = new Size(622, 382);
             tableLayoutPanel.ResumeLayout(false);
             tableLayoutPanel.PerformLayout();
             ResumeLayout(false);

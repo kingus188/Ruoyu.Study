@@ -28,23 +28,23 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
         /// </summary>
         private void InitializeComponent()
         {
-            tableLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
-            panelButtons = new System.Windows.Forms.TableLayoutPanel();
-            btnGetAllBooks = new System.Windows.Forms.Button();
-            btnGetBook = new System.Windows.Forms.Button();
-            btnSearchBooks = new System.Windows.Forms.Button();
-            btnAddBook = new System.Windows.Forms.Button();
-            btnUpdateBook = new System.Windows.Forms.Button();
-            tableLayoutPanelSearch = new System.Windows.Forms.TableLayoutPanel();
-            label1 = new System.Windows.Forms.Label();
-            txtBookSearchKeyword = new System.Windows.Forms.TextBox();
-            label2 = new System.Windows.Forms.Label();
-            nudBookSearchPage = new System.Windows.Forms.NumericUpDown();
-            label3 = new System.Windows.Forms.Label();
-            nudBookSearchSize = new System.Windows.Forms.NumericUpDown();
-            tableLayoutPanelGetBook = new System.Windows.Forms.TableLayoutPanel();
-            label4 = new System.Windows.Forms.Label();
-            txtBookIdForGet = new System.Windows.Forms.TextBox();
+            tableLayoutPanel = new TableLayoutPanel();
+            panelButtons = new TableLayoutPanel();
+            btnGetAllBooks = new Button();
+            btnGetBook = new Button();
+            btnSearchBooks = new Button();
+            btnAddBook = new Button();
+            btnUpdateBook = new Button();
+            tableLayoutPanelSearch = new TableLayoutPanel();
+            label1 = new Label();
+            txtBookSearchKeyword = new TextBox();
+            label2 = new Label();
+            nudBookSearchPage = new NumericUpDown();
+            label3 = new Label();
+            nudBookSearchSize = new NumericUpDown();
+            tableLayoutPanelGetBook = new TableLayoutPanel();
+            label4 = new Label();
+            txtBookIdForGet = new TextBox();
             tableLayoutPanel.SuspendLayout();
             panelButtons.SuspendLayout();
             tableLayoutPanelSearch.SuspendLayout();
@@ -56,47 +56,50 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // tableLayoutPanel
             // 
             tableLayoutPanel.ColumnCount = 1;
-            tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            tableLayoutPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             tableLayoutPanel.Controls.Add(panelButtons, 0, 0);
             tableLayoutPanel.Controls.Add(tableLayoutPanelSearch, 0, 1);
             tableLayoutPanel.Controls.Add(tableLayoutPanelGetBook, 0, 2);
-            tableLayoutPanel.Dock = System.Windows.Forms.DockStyle.Fill;
-            tableLayoutPanel.Location = new System.Drawing.Point(0, 0);
+            tableLayoutPanel.Dock = DockStyle.Fill;
+            tableLayoutPanel.Location = new Point(0, 0);
+            tableLayoutPanel.Margin = new Padding(2, 3, 2, 3);
             tableLayoutPanel.Name = "tableLayoutPanel";
             tableLayoutPanel.RowCount = 3;
-            tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 60F));
-            tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 40F));
-            tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 40F));
-            tableLayoutPanel.Size = new System.Drawing.Size(622, 140);
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 51F));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 34F));
+            tableLayoutPanel.Size = new Size(484, 119);
             tableLayoutPanel.TabIndex = 0;
             // 
             // panelButtons
             // 
             panelButtons.ColumnCount = 5;
-            panelButtons.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20F));
-            panelButtons.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20F));
-            panelButtons.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20F));
-            panelButtons.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20F));
-            panelButtons.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 20F));
+            panelButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));
+            panelButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));
+            panelButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));
+            panelButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));
+            panelButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));
             panelButtons.Controls.Add(btnGetAllBooks, 0, 0);
             panelButtons.Controls.Add(btnGetBook, 1, 0);
             panelButtons.Controls.Add(btnSearchBooks, 2, 0);
             panelButtons.Controls.Add(btnAddBook, 3, 0);
             panelButtons.Controls.Add(btnUpdateBook, 4, 0);
-            panelButtons.Dock = System.Windows.Forms.DockStyle.Fill;
-            panelButtons.Location = new System.Drawing.Point(3, 3);
+            panelButtons.Dock = DockStyle.Fill;
+            panelButtons.Location = new Point(2, 3);
+            panelButtons.Margin = new Padding(2, 3, 2, 3);
             panelButtons.Name = "panelButtons";
             panelButtons.RowCount = 1;
-            panelButtons.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            panelButtons.Size = new System.Drawing.Size(616, 54);
+            panelButtons.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            panelButtons.Size = new Size(480, 45);
             panelButtons.TabIndex = 0;
             // 
             // btnGetAllBooks
             // 
-            btnGetAllBooks.Dock = System.Windows.Forms.DockStyle.Fill;
-            btnGetAllBooks.Location = new System.Drawing.Point(3, 3);
+            btnGetAllBooks.Dock = DockStyle.Fill;
+            btnGetAllBooks.Location = new Point(2, 3);
+            btnGetAllBooks.Margin = new Padding(2, 3, 2, 3);
             btnGetAllBooks.Name = "btnGetAllBooks";
-            btnGetAllBooks.Size = new System.Drawing.Size(117, 48);
+            btnGetAllBooks.Size = new Size(92, 39);
             btnGetAllBooks.TabIndex = 0;
             btnGetAllBooks.Text = "获取所有单词本";
             btnGetAllBooks.UseVisualStyleBackColor = true;
@@ -104,10 +107,11 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // 
             // btnGetBook
             // 
-            btnGetBook.Dock = System.Windows.Forms.DockStyle.Fill;
-            btnGetBook.Location = new System.Drawing.Point(126, 3);
+            btnGetBook.Dock = DockStyle.Fill;
+            btnGetBook.Location = new Point(98, 3);
+            btnGetBook.Margin = new Padding(2, 3, 2, 3);
             btnGetBook.Name = "btnGetBook";
-            btnGetBook.Size = new System.Drawing.Size(117, 48);
+            btnGetBook.Size = new Size(92, 39);
             btnGetBook.TabIndex = 1;
             btnGetBook.Text = "获取单词本";
             btnGetBook.UseVisualStyleBackColor = true;
@@ -115,10 +119,11 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // 
             // btnSearchBooks
             // 
-            btnSearchBooks.Dock = System.Windows.Forms.DockStyle.Fill;
-            btnSearchBooks.Location = new System.Drawing.Point(249, 3);
+            btnSearchBooks.Dock = DockStyle.Fill;
+            btnSearchBooks.Location = new Point(194, 3);
+            btnSearchBooks.Margin = new Padding(2, 3, 2, 3);
             btnSearchBooks.Name = "btnSearchBooks";
-            btnSearchBooks.Size = new System.Drawing.Size(117, 48);
+            btnSearchBooks.Size = new Size(92, 39);
             btnSearchBooks.TabIndex = 2;
             btnSearchBooks.Text = "搜索单词本";
             btnSearchBooks.UseVisualStyleBackColor = true;
@@ -126,10 +131,11 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // 
             // btnAddBook
             // 
-            btnAddBook.Dock = System.Windows.Forms.DockStyle.Fill;
-            btnAddBook.Location = new System.Drawing.Point(372, 3);
+            btnAddBook.Dock = DockStyle.Fill;
+            btnAddBook.Location = new Point(290, 3);
+            btnAddBook.Margin = new Padding(2, 3, 2, 3);
             btnAddBook.Name = "btnAddBook";
-            btnAddBook.Size = new System.Drawing.Size(117, 48);
+            btnAddBook.Size = new Size(92, 39);
             btnAddBook.TabIndex = 3;
             btnAddBook.Text = "添加单词本";
             btnAddBook.UseVisualStyleBackColor = true;
@@ -137,10 +143,11 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // 
             // btnUpdateBook
             // 
-            btnUpdateBook.Dock = System.Windows.Forms.DockStyle.Fill;
-            btnUpdateBook.Location = new System.Drawing.Point(495, 3);
+            btnUpdateBook.Dock = DockStyle.Fill;
+            btnUpdateBook.Location = new Point(386, 3);
+            btnUpdateBook.Margin = new Padding(2, 3, 2, 3);
             btnUpdateBook.Name = "btnUpdateBook";
-            btnUpdateBook.Size = new System.Drawing.Size(118, 48);
+            btnUpdateBook.Size = new Size(92, 39);
             btnUpdateBook.TabIndex = 4;
             btnUpdateBook.Text = "更新单词本";
             btnUpdateBook.UseVisualStyleBackColor = true;
@@ -149,128 +156,139 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // tableLayoutPanelSearch
             // 
             tableLayoutPanelSearch.ColumnCount = 6;
-            tableLayoutPanelSearch.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 70F));
-            tableLayoutPanelSearch.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50F));
-            tableLayoutPanelSearch.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 40F));
-            tableLayoutPanelSearch.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 60F));
-            tableLayoutPanelSearch.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 40F));
-            tableLayoutPanelSearch.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 60F));
+            tableLayoutPanelSearch.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 54F));
+            tableLayoutPanelSearch.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+            tableLayoutPanelSearch.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 31F));
+            tableLayoutPanelSearch.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 47F));
+            tableLayoutPanelSearch.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 31F));
+            tableLayoutPanelSearch.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 47F));
             tableLayoutPanelSearch.Controls.Add(label1, 0, 0);
             tableLayoutPanelSearch.Controls.Add(txtBookSearchKeyword, 1, 0);
             tableLayoutPanelSearch.Controls.Add(label2, 2, 0);
             tableLayoutPanelSearch.Controls.Add(nudBookSearchPage, 3, 0);
             tableLayoutPanelSearch.Controls.Add(label3, 4, 0);
             tableLayoutPanelSearch.Controls.Add(nudBookSearchSize, 5, 0);
-            tableLayoutPanelSearch.Dock = System.Windows.Forms.DockStyle.Fill;
-            tableLayoutPanelSearch.Location = new System.Drawing.Point(3, 63);
+            tableLayoutPanelSearch.Dock = DockStyle.Fill;
+            tableLayoutPanelSearch.Location = new Point(2, 54);
+            tableLayoutPanelSearch.Margin = new Padding(2, 3, 2, 3);
             tableLayoutPanelSearch.Name = "tableLayoutPanelSearch";
             tableLayoutPanelSearch.RowCount = 1;
-            tableLayoutPanelSearch.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            tableLayoutPanelSearch.Size = new System.Drawing.Size(616, 34);
+            tableLayoutPanelSearch.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            tableLayoutPanelSearch.Size = new Size(480, 28);
             tableLayoutPanelSearch.TabIndex = 1;
             // 
             // label1
             // 
             label1.AutoSize = true;
-            label1.Dock = System.Windows.Forms.DockStyle.Fill;
-            label1.Location = new System.Drawing.Point(3, 0);
+            label1.Dock = DockStyle.Fill;
+            label1.Location = new Point(2, 0);
+            label1.Margin = new Padding(2, 0, 2, 0);
             label1.Name = "label1";
-            label1.Size = new System.Drawing.Size(64, 34);
+            label1.Size = new Size(50, 28);
             label1.TabIndex = 0;
             label1.Text = "关键词:";
-            label1.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            label1.TextAlign = ContentAlignment.MiddleRight;
             // 
             // txtBookSearchKeyword
             // 
-            txtBookSearchKeyword.Dock = System.Windows.Forms.DockStyle.Fill;
-            txtBookSearchKeyword.Location = new System.Drawing.Point(73, 3);
+            txtBookSearchKeyword.Dock = DockStyle.Fill;
+            txtBookSearchKeyword.Location = new Point(56, 3);
+            txtBookSearchKeyword.Margin = new Padding(2, 3, 2, 3);
             txtBookSearchKeyword.Name = "txtBookSearchKeyword";
-            txtBookSearchKeyword.Size = new System.Drawing.Size(336, 27);
+            txtBookSearchKeyword.Size = new Size(266, 23);
             txtBookSearchKeyword.TabIndex = 1;
             // 
             // label2
             // 
             label2.AutoSize = true;
-            label2.Dock = System.Windows.Forms.DockStyle.Fill;
-            label2.Location = new System.Drawing.Point(415, 0);
+            label2.Dock = DockStyle.Fill;
+            label2.Location = new Point(326, 0);
+            label2.Margin = new Padding(2, 0, 2, 0);
             label2.Name = "label2";
-            label2.Size = new System.Drawing.Size(34, 34);
+            label2.Size = new Size(27, 28);
             label2.TabIndex = 2;
             label2.Text = "页:";
-            label2.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            label2.TextAlign = ContentAlignment.MiddleRight;
             // 
             // nudBookSearchPage
             // 
-            nudBookSearchPage.Dock = System.Windows.Forms.DockStyle.Fill;
-            nudBookSearchPage.Location = new System.Drawing.Point(455, 3);
+            nudBookSearchPage.Dock = DockStyle.Fill;
+            nudBookSearchPage.Location = new Point(357, 3);
+            nudBookSearchPage.Margin = new Padding(2, 3, 2, 3);
             nudBookSearchPage.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             nudBookSearchPage.Name = "nudBookSearchPage";
-            nudBookSearchPage.Size = new System.Drawing.Size(54, 27);
+            nudBookSearchPage.Size = new Size(43, 23);
             nudBookSearchPage.TabIndex = 3;
             nudBookSearchPage.Value = new decimal(new int[] { 1, 0, 0, 0 });
             // 
             // label3
             // 
             label3.AutoSize = true;
-            label3.Dock = System.Windows.Forms.DockStyle.Fill;
-            label3.Location = new System.Drawing.Point(515, 0);
+            label3.Dock = DockStyle.Fill;
+            label3.Location = new Point(404, 0);
+            label3.Margin = new Padding(2, 0, 2, 0);
             label3.Name = "label3";
-            label3.Size = new System.Drawing.Size(34, 34);
+            label3.Size = new Size(27, 28);
             label3.TabIndex = 4;
             label3.Text = "大小:";
-            label3.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            label3.TextAlign = ContentAlignment.MiddleRight;
             // 
             // nudBookSearchSize
             // 
-            nudBookSearchSize.Dock = System.Windows.Forms.DockStyle.Fill;
-            nudBookSearchSize.Location = new System.Drawing.Point(555, 3);
+            nudBookSearchSize.Dock = DockStyle.Fill;
+            nudBookSearchSize.Location = new Point(435, 3);
+            nudBookSearchSize.Margin = new Padding(2, 3, 2, 3);
             nudBookSearchSize.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             nudBookSearchSize.Name = "nudBookSearchSize";
-            nudBookSearchSize.Size = new System.Drawing.Size(58, 27);
+            nudBookSearchSize.Size = new Size(43, 23);
             nudBookSearchSize.TabIndex = 5;
             nudBookSearchSize.Value = new decimal(new int[] { 10, 0, 0, 0 });
             // 
             // tableLayoutPanelGetBook
             // 
             tableLayoutPanelGetBook.ColumnCount = 2;
-            tableLayoutPanelGetBook.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 70F));
-            tableLayoutPanelGetBook.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            tableLayoutPanelGetBook.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 54F));
+            tableLayoutPanelGetBook.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             tableLayoutPanelGetBook.Controls.Add(label4, 0, 0);
             tableLayoutPanelGetBook.Controls.Add(txtBookIdForGet, 1, 0);
-            tableLayoutPanelGetBook.Dock = System.Windows.Forms.DockStyle.Fill;
-            tableLayoutPanelGetBook.Location = new System.Drawing.Point(3, 103);
+            tableLayoutPanelGetBook.Dock = DockStyle.Fill;
+            tableLayoutPanelGetBook.Location = new Point(2, 88);
+            tableLayoutPanelGetBook.Margin = new Padding(2, 3, 2, 3);
             tableLayoutPanelGetBook.Name = "tableLayoutPanelGetBook";
             tableLayoutPanelGetBook.RowCount = 1;
-            tableLayoutPanelGetBook.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            tableLayoutPanelGetBook.Size = new System.Drawing.Size(616, 34);
+            tableLayoutPanelGetBook.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            tableLayoutPanelGetBook.Size = new Size(480, 28);
             tableLayoutPanelGetBook.TabIndex = 2;
             // 
             // label4
             // 
             label4.AutoSize = true;
-            label4.Dock = System.Windows.Forms.DockStyle.Fill;
-            label4.Location = new System.Drawing.Point(3, 0);
+            label4.Dock = DockStyle.Fill;
+            label4.Location = new Point(2, 0);
+            label4.Margin = new Padding(2, 0, 2, 0);
             label4.Name = "label4";
-            label4.Size = new System.Drawing.Size(64, 34);
+            label4.Size = new Size(50, 28);
             label4.TabIndex = 0;
             label4.Text = "单词本ID:";
-            label4.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            label4.TextAlign = ContentAlignment.MiddleRight;
             // 
             // txtBookIdForGet
             // 
-            txtBookIdForGet.Dock = System.Windows.Forms.DockStyle.Fill;
-            txtBookIdForGet.Location = new System.Drawing.Point(73, 3);
+            txtBookIdForGet.Dock = DockStyle.Fill;
+            txtBookIdForGet.Location = new Point(56, 3);
+            txtBookIdForGet.Margin = new Padding(2, 3, 2, 3);
             txtBookIdForGet.Name = "txtBookIdForGet";
-            txtBookIdForGet.Size = new System.Drawing.Size(540, 27);
+            txtBookIdForGet.Size = new Size(422, 23);
             txtBookIdForGet.TabIndex = 1;
             // 
             // VocabularyBookOperationControl
             // 
-            AutoScaleDimensions = new System.Drawing.SizeF(9F, 20F);
-            AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            AutoScaleDimensions = new SizeF(7F, 17F);
+            AutoScaleMode = AutoScaleMode.Font;
             Controls.Add(tableLayoutPanel);
+            Margin = new Padding(2, 3, 2, 3);
             Name = "VocabularyBookOperationControl";
-            Size = new System.Drawing.Size(622, 140);
+            Size = new Size(484, 119);
             tableLayoutPanel.ResumeLayout(false);
             panelButtons.ResumeLayout(false);
             tableLayoutPanelSearch.ResumeLayout(false);
