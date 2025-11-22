@@ -543,10 +543,9 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             // 使用服务客户端的方法参数类型推断
             var result = await _vocabularyBookClient.GetAsync(new() { Id = id });
             
-            // 调用主控件的方法来更新详情显示
-            vocabularyBookManagerMainControl.SetBookDetail(result);
+            // 移除对SetBookDetail的调用，因为现在使用弹窗实现详情查看
             
-            ShowStatus("成功");
+            ShowStatus("成功：已获取单词本");
         }
         catch (Exception ex)
         {

@@ -31,7 +31,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             TableLayoutPanel tableLayoutPanel = new TableLayoutPanel();
             tableLayoutPanel.Dock = DockStyle.Fill;
             tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F)); // DataGridView行
-            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));  // 分页控件行
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 45F));  // 分页控件行，增加高度
             tableLayoutPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             
             // 将现有的DataGridView添加到TableLayoutPanel
@@ -42,12 +42,19 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             Label lblPagination = new Label();
             lblPagination.Dock = DockStyle.Fill;
             lblPagination.TextAlign = ContentAlignment.MiddleCenter;
+            lblPagination.BackColor = System.Drawing.Color.LightGray;
+            lblPagination.BorderStyle = BorderStyle.FixedSingle;
+            lblPagination.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             lblPagination.Name = "lblPagination";
+            lblPagination.Text = "暂无数据"; // 设置默认文本
             tableLayoutPanel.Controls.Add(lblPagination, 0, 1);
             
             // 清除当前控件并添加TableLayoutPanel
             this.Controls.Clear();
             this.Controls.Add(tableLayoutPanel);
+            
+            // 初始化分页信息
+            UpdatePaginationInfo();
         }
         
         // 获取和设置当前页码
@@ -77,8 +84,15 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             Label? lblPagination = this.Controls.Find("lblPagination", true).FirstOrDefault() as Label;
             if (lblPagination != null)
             {
-                int totalPages = (_totalCount + _pageSize - 1) / _pageSize;
-                lblPagination.Text = $"第 {_currentPage} 页，共 {totalPages} 页，总记录数：{_totalCount}";
+                if (_totalCount == 0)
+                {
+                    lblPagination.Text = "暂无数据";
+                }
+                else
+                {
+                    int totalPages = (_totalCount + _pageSize - 1) / _pageSize;
+                    lblPagination.Text = $"第 {_currentPage} 页，共 {totalPages} 页，总记录数：{_totalCount}，每页 {_pageSize} 条";
+                }
             }
         }
 
