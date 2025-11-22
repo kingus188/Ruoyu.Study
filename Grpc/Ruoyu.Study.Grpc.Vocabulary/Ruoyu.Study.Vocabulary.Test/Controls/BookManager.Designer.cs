@@ -19,6 +19,8 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
         private System.Windows.Forms.Button btnNext;
         private System.Windows.Forms.Button btnLast;
         private System.Windows.Forms.Button btnAddBook;
+        private System.Windows.Forms.ComboBox cmbPageSize;
+        private System.Windows.Forms.Label lblPageSize;
 
         /// <summary> 
         /// 清理所有正在使用的资源。
@@ -56,6 +58,8 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             btnPrevious = new Button();
             btnNext = new Button();
             btnLast = new Button();
+            cmbPageSize = new ComboBox();
+            lblPageSize = new Label();
             tableLayoutPanel.SuspendLayout();
             headerPanel.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvBooks).BeginInit();
@@ -146,6 +150,8 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // 
             // paginationPanel
             // 
+            paginationPanel.Controls.Add(cmbPageSize);
+            paginationPanel.Controls.Add(lblPageSize);
             paginationPanel.Controls.Add(lblPageInfo);
             paginationPanel.Controls.Add(btnFirst);
             paginationPanel.Controls.Add(btnPrevious);
@@ -158,6 +164,27 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             paginationPanel.Padding = new Padding(10, 10, 10, 10);
             paginationPanel.Size = new Size(925, 52);
             paginationPanel.TabIndex = 2;
+            // 
+            // cmbPageSize
+            // 
+            cmbPageSize.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbPageSize.FormattingEnabled = true;
+            cmbPageSize.Items.AddRange(new object[] { "10", "20", "50", "100" });
+            cmbPageSize.Location = new Point(300, 12);
+            cmbPageSize.Name = "cmbPageSize";
+            cmbPageSize.Size = new Size(60, 25);
+            cmbPageSize.TabIndex = 11;
+            cmbPageSize.SelectedIndexChanged += cmbPageSize_SelectedIndexChanged;
+            // 
+            // lblPageSize
+            // 
+            lblPageSize.AutoSize = true;
+            lblPageSize.Location = new Point(230, 15);
+            lblPageSize.Margin = new Padding(4, 0, 4, 0);
+            lblPageSize.Name = "lblPageSize";
+            lblPageSize.Size = new Size(59, 17);
+            lblPageSize.TabIndex = 10;
+            lblPageSize.Text = "每页数量:";
             // 
             // lblPageInfo
             // 

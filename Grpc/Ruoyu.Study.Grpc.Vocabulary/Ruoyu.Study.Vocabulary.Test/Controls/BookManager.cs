@@ -47,8 +47,40 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
         public BookManager()
         {
             InitializeComponent();
+            // 初始化分页大小下拉框
+            InitializePageSizeComboBox();
             // 延迟加载数据，等主窗口连接事件后再触发
             this.Load += BookManager_Load;
+        }
+
+        private void InitializePageSizeComboBox()
+        {
+            if (cmbPageSize != null)
+            {
+                // 设置默认选项
+                cmbPageSize.Items.Clear();
+                cmbPageSize.Items.AddRange(new object[] { "10", "20", "50", "100" });
+                
+                // 设置默认选中项为20
+                switch (pageSize)
+                {
+                    case 10:
+                        cmbPageSize.SelectedIndex = 0;
+                        break;
+                    case 20:
+                        cmbPageSize.SelectedIndex = 1;
+                        break;
+                    case 50:
+                        cmbPageSize.SelectedIndex = 2;
+                        break;
+                    case 100:
+                        cmbPageSize.SelectedIndex = 3;
+                        break;
+                    default:
+                        cmbPageSize.SelectedIndex = 1; // 默认选中20
+                        break;
+                }
+            }
         }
 
         private void BookManager_Load(object sender, EventArgs e)
@@ -165,6 +197,19 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
                     // 添加成功后自动刷新列表
                     LoadBooks();
                 }
+            }
+        }
+
+        private void cmbPageSize_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (cmbPageSize?.SelectedItem is string sizeText && int.TryParse(sizeText, out int size))
+            {
+                // 更新页大小
+                pageSize = size;
+                // 重置到第一页
+                currentPage = 1;
+                // 重新加载数据
+                LoadBooks();
             }
         }
 
