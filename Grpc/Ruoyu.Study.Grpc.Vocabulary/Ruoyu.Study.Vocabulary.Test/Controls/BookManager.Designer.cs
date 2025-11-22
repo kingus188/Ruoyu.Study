@@ -18,6 +18,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
         private System.Windows.Forms.Button btnPrevious;
         private System.Windows.Forms.Button btnNext;
         private System.Windows.Forms.Button btnLast;
+        private System.Windows.Forms.Button btnAddBook;
 
         /// <summary> 
         /// 清理所有正在使用的资源。
@@ -44,6 +45,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             headerPanel = new Panel();
             lblTitle = new Label();
             btnRefresh = new Button();
+            btnAddBook = new Button();
             dgvBooks = new DataGridView();
             paginationPanel = new Panel();
             
@@ -82,6 +84,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // 
             headerPanel.Controls.Add(lblTitle);
             headerPanel.Controls.Add(btnRefresh);
+            headerPanel.Controls.Add(btnAddBook);
             headerPanel.Dock = DockStyle.Fill;
             headerPanel.Location = new Point(4, 4);
             headerPanel.Margin = new Padding(4, 4, 4, 4);
@@ -104,7 +107,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // btnRefresh
             // 
             btnRefresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnRefresh.Location = new Point(831, 10);
+            btnRefresh.Location = new Point(741, 10);
             btnRefresh.Margin = new Padding(4, 4, 4, 4);
             btnRefresh.Name = "btnRefresh";
             btnRefresh.Size = new Size(80, 30);
@@ -112,6 +115,18 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             btnRefresh.Text = "刷新";
             btnRefresh.UseVisualStyleBackColor = true;
             btnRefresh.Click += BtnRefresh_Click;
+            // 
+            // btnAddBook
+            // 
+            btnAddBook.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnAddBook.Location = new Point(831, 10);
+            btnAddBook.Margin = new Padding(4, 4, 4, 4);
+            btnAddBook.Name = "btnAddBook";
+            btnAddBook.Size = new Size(80, 30);
+            btnAddBook.TabIndex = 6;
+            btnAddBook.Text = "新增";
+            btnAddBook.UseVisualStyleBackColor = true;
+            btnAddBook.Click += BtnAddBook_Click;
             // 
             // dgvBooks
             // 

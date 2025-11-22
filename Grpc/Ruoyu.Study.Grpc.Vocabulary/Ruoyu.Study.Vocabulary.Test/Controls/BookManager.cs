@@ -15,6 +15,8 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
         // 定义事件用于与主窗口通信
         public event EventHandler OnRefreshRequested = delegate { };
         public event EventHandler<SearchBooksEventArgs> OnSearchBooksRequested = delegate { };
+        public event EventHandler<AddBookEventArgs> OnAddBookRequested = delegate { };
+        public event EventHandler<AddBookEventArgs> OnAddBookConfirmed = delegate { };
 
         // 搜索事件参数类
         public class SearchBooksEventArgs : EventArgs
@@ -28,6 +30,17 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
                 Keyword = keyword;
                 Page = page;
                 Size = size;
+            }
+        }
+
+        // 添加单词本事件参数类
+        public class AddBookEventArgs : EventArgs
+        {
+            public VocabularyBookDto Book { get; }
+
+            public AddBookEventArgs(VocabularyBookDto book)
+            {
+                Book = book;
             }
         }
 
@@ -138,6 +151,21 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
         private void BtnRefresh_Click(object sender, EventArgs e)
         {
             LoadBooks();
+        }
+
+        private void BtnAddBook_Click(object sender, EventArgs e)
+        {
+            using (var addDialog = new AddBookDialog())
+            {
+                if (addDialog.ShowDialog() == DialogResult.OK && addDialog.IsConfirmed)
+                {
+                    // 触发添加单词本事件
+                    OnAddBookRequested?.Invoke(this, new AddBookEventArgs(addDialog.Book));
+                    OnAddBookConfirmed?.Invoke(this, new AddBookEventArgs(addDialog.Book));
+                    // 添加成功后自动刷新列表
+                    LoadBooks();
+                }
+            }
         }
 
         // 公共方法，供主窗口调用来设置数据
