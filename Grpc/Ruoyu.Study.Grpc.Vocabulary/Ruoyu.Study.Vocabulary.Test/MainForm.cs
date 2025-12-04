@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Qz.Infra.GrpcBase.Client;
 using Ruoyu.Study.Vocabulary.Contract.Protos;
 using Ruoyu.Study.Vocabulary.Test.Controls;
 using Ruoyu.Study.Vocabulary.Test.Forms;
@@ -14,6 +15,7 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
         private readonly VocabularyGrpcService.VocabularyGrpcServiceClient _vocabularyClient;
         private readonly VocabularyBookGrpcService.VocabularyBookGrpcServiceClient _vocabularyBookClient;
         private readonly ILogger<MainForm>? _logger;
+        private readonly IGrpcClientFactory _grpcClientFactory;
         
         // 结果显示相关字段
         private TabPage? tabPageResult;
@@ -23,12 +25,14 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
         public MainForm(
             VocabularyGrpcService.VocabularyGrpcServiceClient vocabularyClient,
             VocabularyBookGrpcService.VocabularyBookGrpcServiceClient vocabularyBookClient,
-            ILogger<MainForm> logger)
+            ILogger<MainForm> logger,
+            IGrpcClientFactory grpcClientFactory)
         {
             // 先赋值，确保_logger不为null
             _vocabularyClient = vocabularyClient;
             _vocabularyBookClient = vocabularyBookClient;
             _logger = logger;
+            _grpcClientFactory = grpcClientFactory;
             
             try
             {
@@ -61,7 +65,7 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             ReorganizeTabPageLayouts();
             
             // 初始化新的BookManager控件
-            bookManager = new BookManager();
+            bookManager = new BookManager(_grpcClientFactory);
             
             // 连接BookManager的事件到对应的处理方法
             bookManager.OnRefreshRequested += async (sender, e) => await HandleBookManagerRefreshAsync();

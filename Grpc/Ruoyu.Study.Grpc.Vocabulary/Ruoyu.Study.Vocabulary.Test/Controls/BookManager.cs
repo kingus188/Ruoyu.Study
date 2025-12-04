@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using Ruoyu.Study.Vocabulary.Contract.Protos;
+using Qz.Infra.GrpcBase.Client;
 
 namespace Ruoyu.Study.Vocabulary.Test.Controls
 {
@@ -11,6 +12,8 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
         private int pageSize = 20;
         private int totalRecords = 0;
         private List<VocabularyBookDto> books = new List<VocabularyBookDto>();
+
+        private readonly IGrpcClientFactory _grpcClientFactory;
 
         // 定义事件用于与主窗口通信
         public event EventHandler OnRefreshRequested = delegate { };
@@ -44,8 +47,9 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             }
         }
 
-        public BookManager()
+        public BookManager(IGrpcClientFactory grpcClientFactory = null)
         {
+            _grpcClientFactory = grpcClientFactory;
             InitializeComponent();
             // 初始化分页大小下拉框
             InitializePageSizeComboBox();
@@ -187,7 +191,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
 
         private void BtnAddBook_Click(object sender, EventArgs e)
         {
-            using (var addDialog = new AddBookDialog())
+            using (var addDialog = new AddBookDialog(_grpcClientFactory))
             {
                 if (addDialog.ShowDialog() == DialogResult.OK && addDialog.IsConfirmed)
                 {

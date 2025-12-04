@@ -1,243 +1,29 @@
-using System;
-using System.Windows.Forms;
-using Google.Protobuf.WellKnownTypes;
+using Qz.Infra.GrpcBase.Client;
 using Ruoyu.Study.Vocabulary.Contract.Protos;
 
 namespace Ruoyu.Study.Vocabulary.Test.Controls
 {
     public partial class AddBookDialog : Form
     {
-        private TextBox txtBookName;
-        private TextBox txtDescription;
-        private ComboBox cmbCategory;
-        private ComboBox cmbEducationLevel;
-        private ComboBox cmbGrade;
-        private ComboBox cmbStatus;
-        private Button btnSave;
-        private Button btnCancel;
-        private TableLayoutPanel mainLayout;
-        private GroupBox bookInfoGroup;
-        private TableLayoutPanel bookInfoLayout;
-        private Label lblBookName;
-        private Label lblDescription;
-        private Label lblCategory;
-        private Label lblEducationLevel;
-        private Label lblGrade;
-        private Label lblStatus;
-
+        private readonly VocabularyBookGrpcService.VocabularyBookGrpcServiceClient _client;
+        
         public VocabularyBookDto Book { get; private set; }
         public bool IsConfirmed { get; private set; }
 
-        public AddBookDialog()
+        public AddBookDialog() : this(null)
         {
-            InitializeComponent();
-            LoadComboBoxData();
         }
 
-        private void InitializeComponent()
+        public AddBookDialog(IGrpcClientFactory grpcClientFactory)
         {
-            this.Text = "新增单词本";
-            this.Size = new System.Drawing.Size(500, 400);
-            this.StartPosition = FormStartPosition.CenterParent;
-            this.FormBorderStyle = FormBorderStyle.FixedDialog;
-            this.MaximizeBox = false;
-            this.MinimizeBox = false;
-
-            // 初始化控件
-            mainLayout = new TableLayoutPanel
+            // 如果提供了gRPC客户端工厂，则创建客户端
+            if (grpcClientFactory != null)
             {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(20, 20, 20, 20),
-                RowCount = 2,
-                ColumnCount = 1
-            };
-
-            // 设置行高：内容区域自适应，按钮区域固定高度
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60F));
-
-            // 书籍信息分组
-            bookInfoGroup = new GroupBox
-            {
-                Text = "单词本信息",
-                Dock = DockStyle.Fill,
-                Font = new System.Drawing.Font("Microsoft Sans Serif", 10F, System.Drawing.FontStyle.Bold)
-            };
-
-            // 书籍信息布局
-            bookInfoLayout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(15, 15, 15, 15),
-                RowCount = 6,
-                ColumnCount = 2,
-                BackColor = System.Drawing.Color.White
-            };
-
-            // 设置列宽：标签列30%，输入列70%
-            bookInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30F));
-            bookInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 70F));
-
-            // 设置行高：每行等高
-            for (int i = 0; i < 6; i++)
-            {
-                bookInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 16.67F));
+                _client = grpcClientFactory.Get<VocabularyBookGrpcService.VocabularyBookGrpcServiceClient>("vocabulary");
             }
-
-            // 初始化标签和输入控件
-            lblBookName = new Label
-            {
-                Text = "单词本名称：",
-                Anchor = AnchorStyles.Right | AnchorStyles.Top,
-                TextAlign = System.Drawing.ContentAlignment.MiddleRight,
-                Margin = new Padding(0, 10, 10, 0)
-            };
-
-            txtBookName = new TextBox
-            {
-                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top,
-                Font = new System.Drawing.Font("Microsoft Sans Serif", 10F),
-                Margin = new Padding(0, 5, 0, 5)
-            };
-
-            lblDescription = new Label
-            {
-                Text = "描述：",
-                Anchor = AnchorStyles.Right | AnchorStyles.Top,
-                TextAlign = System.Drawing.ContentAlignment.MiddleRight,
-                Margin = new Padding(0, 10, 10, 0)
-            };
-
-            txtDescription = new TextBox
-            {
-                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top,
-                Multiline = true,
-                Font = new System.Drawing.Font("Microsoft Sans Serif", 10F),
-                Margin = new Padding(0, 5, 0, 5),
-                Height = 60,
-                ScrollBars = ScrollBars.Vertical
-            };
-
-            lblCategory = new Label
-            {
-                Text = "分类：",
-                Anchor = AnchorStyles.Right | AnchorStyles.Top,
-                TextAlign = System.Drawing.ContentAlignment.MiddleRight,
-                Margin = new Padding(0, 10, 10, 0)
-            };
-
-            cmbCategory = new ComboBox
-            {
-                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top,
-                Font = new System.Drawing.Font("Microsoft Sans Serif", 10F),
-                Margin = new Padding(0, 5, 0, 5),
-                DropDownStyle = ComboBoxStyle.DropDownList
-            };
-
-            lblEducationLevel = new Label
-            {
-                Text = "教育阶段：",
-                Anchor = AnchorStyles.Right | AnchorStyles.Top,
-                TextAlign = System.Drawing.ContentAlignment.MiddleRight,
-                Margin = new Padding(0, 10, 10, 0)
-            };
-
-            cmbEducationLevel = new ComboBox
-            {
-                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top,
-                Font = new System.Drawing.Font("Microsoft Sans Serif", 10F),
-                Margin = new Padding(0, 5, 0, 5),
-                DropDownStyle = ComboBoxStyle.DropDownList
-            };
-
-            lblGrade = new Label
-            {
-                Text = "年级：",
-                Anchor = AnchorStyles.Right | AnchorStyles.Top,
-                TextAlign = System.Drawing.ContentAlignment.MiddleRight,
-                Margin = new Padding(0, 10, 10, 0)
-            };
-
-            cmbGrade = new ComboBox
-            {
-                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top,
-                Font = new System.Drawing.Font("Microsoft Sans Serif", 10F),
-                Margin = new Padding(0, 5, 0, 5),
-                DropDownStyle = ComboBoxStyle.DropDownList
-            };
-
-            lblStatus = new Label
-            {
-                Text = "状态：",
-                Anchor = AnchorStyles.Right | AnchorStyles.Top,
-                TextAlign = System.Drawing.ContentAlignment.MiddleRight,
-                Margin = new Padding(0, 10, 10, 0)
-            };
-
-            cmbStatus = new ComboBox
-            {
-                Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top,
-                Font = new System.Drawing.Font("Microsoft Sans Serif", 10F),
-                Margin = new Padding(0, 5, 0, 5),
-                DropDownStyle = ComboBoxStyle.DropDownList
-            };
-
-            // 按钮区域
-            var buttonPanel = new Panel
-            {
-                Dock = DockStyle.Fill,
-                Padding = new Padding(0, 10, 0, 0)
-            };
-
-            btnSave = new Button
-            {
-                Text = "保存",
-                Size = new System.Drawing.Size(100, 35),
-                Location = new System.Drawing.Point(280, 10),
-                BackColor = System.Drawing.Color.FromArgb(0, 123, 255),
-                ForeColor = System.Drawing.Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new System.Drawing.Font("Microsoft Sans Serif", 10F, System.Drawing.FontStyle.Bold)
-            };
-
-            btnCancel = new Button
-            {
-                Text = "取消",
-                Size = new System.Drawing.Size(100, 35),
-                Location = new System.Drawing.Point(390, 10),
-                BackColor = System.Drawing.Color.FromArgb(108, 117, 125),
-                ForeColor = System.Drawing.Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new System.Drawing.Font("Microsoft Sans Serif", 10F, System.Drawing.FontStyle.Bold)
-            };
-
-            // 添加控件到布局
-            bookInfoLayout.Controls.Add(lblBookName, 0, 0);
-            bookInfoLayout.Controls.Add(txtBookName, 1, 0);
-            bookInfoLayout.Controls.Add(lblDescription, 0, 1);
-            bookInfoLayout.Controls.Add(txtDescription, 1, 1);
-            bookInfoLayout.Controls.Add(lblCategory, 0, 2);
-            bookInfoLayout.Controls.Add(cmbCategory, 1, 2);
-            bookInfoLayout.Controls.Add(lblEducationLevel, 0, 3);
-            bookInfoLayout.Controls.Add(cmbEducationLevel, 1, 3);
-            bookInfoLayout.Controls.Add(lblGrade, 0, 4);
-            bookInfoLayout.Controls.Add(cmbGrade, 1, 4);
-            bookInfoLayout.Controls.Add(lblStatus, 0, 5);
-            bookInfoLayout.Controls.Add(cmbStatus, 1, 5);
-
-            bookInfoGroup.Controls.Add(bookInfoLayout);
-            buttonPanel.Controls.Add(btnSave);
-            buttonPanel.Controls.Add(btnCancel);
-
-            mainLayout.Controls.Add(bookInfoGroup, 0, 0);
-            mainLayout.Controls.Add(buttonPanel, 0, 1);
-
-            this.Controls.Add(mainLayout);
-
-            // 绑定事件
-            btnSave.Click += BtnSave_Click;
-            btnCancel.Click += BtnCancel_Click;
-            cmbEducationLevel.SelectedIndexChanged += CmbEducationLevel_SelectedIndexChanged;
+            
+            InitializeComponent();
+            LoadComboBoxData();
         }
 
         private void LoadComboBoxData()
@@ -295,7 +81,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             UpdateGradeComboBox();
         }
 
-        private void BtnSave_Click(object? sender, EventArgs e)
+        private async void BtnSave_Click(object? sender, EventArgs e)
         {
             if (ValidateInput())
             {
@@ -313,9 +99,58 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
                     Status = cmbStatus.SelectedItem?.ToString() == "启用"
                 };
 
-                IsConfirmed = true;
-                this.DialogResult = DialogResult.OK;
-                this.Close();
+                // 默认认为操作是成功的
+                bool operationSuccess = true;
+                string errorMessage = "";
+
+                // 如果有gRPC客户端，则调用远程服务添加单词本
+                if (_client != null)
+                {
+                    try
+                    {
+                        var response = await _client.AddAsync(Book);
+                        if (!response.Success)
+                        {
+                            operationSuccess = false;
+                            errorMessage = response.ErrorMessage;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        operationSuccess = false;
+                        errorMessage = ex.Message;
+                    }
+                }
+                else
+                {
+                    // 如果客户端未初始化，显示错误信息
+                    operationSuccess = false;
+                    errorMessage = "gRPC客户端未初始化，无法添加单词本";
+                }
+
+                // 根据操作结果进行处理
+                if (operationSuccess)
+                {
+                    // 显示具体的添加结果
+                    string resultMessage = $"单词本添加成功！\n\n" +
+                                         $"ID: {Book.Id}\n" +
+                                         $"名称: {Book.BookName}\n" +
+                                         $"分类: {Book.Category}\n" +
+                                         $"教育阶段: {Book.EducationLevel}\n" +
+                                         $"年级: {Book.Grade}\n" +
+                                         $"状态: {(Book.Status ? "启用" : "禁用")}\n" +
+                                         $"描述: {Book.Description}";
+                    
+                    MessageBox.Show(resultMessage, "添加成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    
+                    IsConfirmed = true;
+                    this.DialogResult = DialogResult.OK;
+                    this.Close();
+                }
+                else
+                {
+                    MessageBox.Show($"添加单词本失败：{errorMessage}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
             }
         }
 
