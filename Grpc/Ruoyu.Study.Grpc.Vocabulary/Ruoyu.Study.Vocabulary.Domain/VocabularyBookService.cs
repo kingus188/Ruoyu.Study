@@ -1,4 +1,4 @@
-﻿using Qz.Infra.Database;
+using Qz.Infra.Database;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Convert;
 using Qz.Infra.Database.Input;
@@ -221,6 +221,37 @@ public static class VocabularyBookService
             join.GetTableName(db.Executor.SqlBuilder), where, orderBy);
 
         return words.GroupBy(v => v.Word).Select(g => g.First()).ToList();
+    }
+
+    /// <summary>
+    /// 删除单词本
+    /// </summary>
+    public static Result<bool> Delete(string id)
+    {
+        var db = DbContainer.Get();
+        using var con = db.Executor.GetConnection();
+        try
+        {
+            con.Open();
+
+            // 检查单词本是否存在
+            if (Get(id, con) == null)
+                return Result<bool>.Fail("Book not found");
+
+            // 删除单词本
+            var where = new WhereConditions().Add(VocabularyBookTable.Id, id);
+            return db.Delete(VocabularyBookTable.TableName, where, con) == 1
+                ? Result<bool>.Ok(true)
+                : Result<bool>.Fail("Database delete failed");
+        }
+        catch (Exception ex)
+        {
+            return Result<bool>.Fail(ex.Message);
+        }
+        finally
+        {
+            con.Close();
+        }
     }
 
     /**********************************************************/

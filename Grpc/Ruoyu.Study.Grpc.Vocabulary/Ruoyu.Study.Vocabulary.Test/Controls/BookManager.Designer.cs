@@ -312,6 +312,20 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
                 DataPropertyName = "Status",
                 Width = 80
             });
+
+            // 添加删除按钮列
+            dgvBooks.Columns.Add(new DataGridViewButtonColumn
+            {
+                Name = "Delete",
+                HeaderText = "操作",
+                Text = "删除",
+                UseColumnTextForButtonValue = true,
+                Width = 80,
+                FlatStyle = FlatStyle.Flat
+            });
+
+            // 为删除按钮添加点击事件
+            dgvBooks.CellContentClick += dgvBooks_CellContentClick;
         }
 
         #endregion

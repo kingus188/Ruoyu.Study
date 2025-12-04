@@ -41,6 +41,9 @@ service VocabularyBookGrpcService {
   rpc GetGradesByEducationLevel(StringRequest) returns (StringList);
 
   rpc GetBookWords(IdRequest) returns (VocabularyDtoList);
+  
+  // 删除单词本
+  rpc Delete(IdRequest) returns (BoolResponse);
 }
 
 // ========== 请求信息 ==========

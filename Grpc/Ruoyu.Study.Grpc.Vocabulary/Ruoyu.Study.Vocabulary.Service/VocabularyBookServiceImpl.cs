@@ -1,4 +1,4 @@
-﻿using Google.Protobuf.WellKnownTypes;
+using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Ruoyu.Study.Vocabulary.Contract.Protos;
 using Ruoyu.Study.Vocabulary.Domain;
@@ -184,6 +184,27 @@ public class VocabularyBookServiceImpl : VocabularyBookGrpcService.VocabularyBoo
             return new VocabularyDtoList
             {
                 Words = { words.Select(e => e.ToDto()) }
+            };
+        }
+        catch (Exception ex)
+        {
+            throw new RpcException(new Status(StatusCode.Internal, ex.Message));
+        }
+    }
+
+    public override async Task<BoolResponse> Delete(IdRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.Id))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Id is required"));
+
+        try
+        {
+            var result = await Task.Run(() => VocabularyBookService.Delete(request.Id));
+
+            return new BoolResponse
+            {
+                Success = result.Success,
+                ErrorMessage = result.Success ? "" : result.Error ?? "Delete failed"
             };
         }
         catch (Exception ex)
