@@ -20,12 +20,9 @@ public static class VocabularyBookService
     public static Result<VocabularyBook> Add(VocabularyBook entity)
     {
         var db = DbContainer.Get();
-        using var con = db.Executor.GetConnection();
-        try
+        return db.Executor.Execute(con =>
         {
-            con.Open();
-
-            if (Exists(entity.BookName, con))
+            if (Exists(entity.BookName, con, null))
                 return Result<VocabularyBook>.Fail("Book name already exists");
 
             entity.Id = Guid.NewGuid().ToString();
@@ -35,15 +32,7 @@ public static class VocabularyBookService
             return db.Insert(entity, con) == 1
                 ? Result<VocabularyBook>.Ok(entity)
                 : Result<VocabularyBook>.Fail("Database insert failed");
-        }
-        catch (Exception ex)
-        {
-            return Result<VocabularyBook>.Fail(ex.Message);
-        }
-        finally
-        {
-            con.Close();
-        }
+        });
     }
 
     /// <summary>
@@ -54,7 +43,7 @@ public static class VocabularyBookService
         var db = DbContainer.Get();
         return db.Executor.Execute(con =>
         {
-            var existing = Get(entity.Id, con);
+            var existing = Get(entity.Id, con, null);
             if (existing == null)
                 return Result<VocabularyBook>.Fail("Book not found");
 
@@ -62,7 +51,7 @@ public static class VocabularyBookService
             if (!string.IsNullOrWhiteSpace(entity.BookName) &&
                 !string.Equals(entity.BookName, existing.BookName, StringComparison.OrdinalIgnoreCase))
             {
-                if (Exists(entity.BookName, con))
+                if (Exists(entity.BookName, con, null))
                     return Result<VocabularyBook>.Fail("Book name already exists");
             }
 
@@ -111,7 +100,7 @@ public static class VocabularyBookService
     /// 根据主键查询
     /// </summary>
     public static VocabularyBook Get(string id)
-        => Get(id, null);
+        => Get(id, null, null);
 
     /// <summary>
     /// 关键字分页搜索
@@ -229,40 +218,57 @@ public static class VocabularyBookService
     public static Result<bool> Delete(string id)
     {
         var db = DbContainer.Get();
-        using var con = db.Executor.GetConnection();
-        try
+        return db.Executor.Transaction(tran =>
         {
-            con.Open();
-
             // 检查单词本是否存在
-            if (Get(id, con) == null)
+            if (Get(id, null, tran) == null)
                 return Result<bool>.Fail("Book not found");
 
-            // 删除单词本
-            var where = new WhereConditions().Add(VocabularyBookTable.Id, id);
-            return db.Delete(VocabularyBookTable.TableName, where, con) == 1
+            // 1. 获取当前单词本下所有的单词释义记录
+            var meaningWhere = new WhereConditions().Add(VocabularyMeaningTable.BookId, id);
+            var meanings = db.Select<VocabularyMeaning>(meaningWhere, null, null, tran);
+
+            // 2. 删除当前单词本下的所有单词释义
+            db.Delete(VocabularyMeaningTable.TableName, meaningWhere, null, tran);
+
+            // 3. 收集当前单词本中出现的所有单词ID
+            var vocabularyIds = meanings.Select(m => m.VocabularyId).Distinct().ToList();
+
+            // 4. 对于每个单词，检查是否还有其他单词本引用
+            foreach (var vocabId in vocabularyIds)
+            {
+                // 检查这个单词是否还有其他单词本引用
+                var otherMeaningWhere = new WhereConditions()
+                    .Add(VocabularyMeaningTable.VocabularyId, vocabId)
+                    .Add(VocabularyMeaningTable.BookId, id, WhereOperator.NotEqual);
+                
+                // 如果没有其他引用，则删除这个单词
+                if (!db.Exist(VocabularyMeaningTable.TableName, otherMeaningWhere, null, tran))
+                {
+                    var vocabWhere = new WhereConditions().Add(VocabularyTable.Id, vocabId);
+                    db.Delete(VocabularyTable.TableName, vocabWhere, null, tran);
+                }
+            }
+
+            // 5. 最后删除单词本
+            var bookWhere = new WhereConditions().Add(VocabularyBookTable.Id, id);
+            var deleteCount = db.Delete(VocabularyBookTable.TableName, bookWhere, null, tran);
+
+            return deleteCount == 1
                 ? Result<bool>.Ok(true)
                 : Result<bool>.Fail("Database delete failed");
-        }
-        catch (Exception ex)
-        {
-            return Result<bool>.Fail(ex.Message);
-        }
-        finally
-        {
-            con.Close();
-        }
+        });
     }
 
     /**********************************************************/
 
-    private static VocabularyBook Get(string id, IDbConnection con)
-        => DbContainer.Get().SelectById<VocabularyBook>(id, con);
+    private static VocabularyBook Get(string id, IDbConnection con, IDbTransaction tran)
+        => DbContainer.Get().SelectById<VocabularyBook>(id, con, tran);
 
-    private static bool Exists(string bookName, IDbConnection con)
+    private static bool Exists(string bookName, IDbConnection con, IDbTransaction tran)
     {
         var where = new WhereConditions()
                     .Add(VocabularyBookTable.BookName, bookName);
-        return DbContainer.Get().Exist(VocabularyBookTable.TableName, where, con);
+        return DbContainer.Get().Exist(VocabularyBookTable.TableName, where, con, tran);
     }
 }
