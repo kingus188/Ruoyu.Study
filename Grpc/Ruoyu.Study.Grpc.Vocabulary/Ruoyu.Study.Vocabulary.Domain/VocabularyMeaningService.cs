@@ -1,11 +1,9 @@
 ﻿using Qz.Infra.Database;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Input;
-using Qz.Infra.Database.Params;
 using Ruoyu.Study.Vocabulary.Infra.Database.Entity;
 using Ruoyu.Study.Vocabulary.Infra.Database.Table;
 using System;
-using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 

@@ -1,6 +1,5 @@
 ﻿using Qz.Infra.Database;
 using Qz.Infra.Database.Condition;
-using Qz.Infra.Database.Convert;
 using Qz.Infra.Database.Input;
 using Qz.Infra.Database.Params;
 using Ruoyu.Study.Vocabulary.Infra.Database.Entity;

@@ -150,12 +150,11 @@ public static class VocabularyBookService
     /// </summary>
     public static List<string> GetAllCategories()
     {
-        var db = DbContainer.Get();
         var where = new WhereConditions().IsNotNull(VocabularyBookTable.Category);
         var orderBy = new OrderByCondition(VocabularyBookTable.Category);
         var columns = new ColumnParam();
         columns.AddSelect(VocabularyBookTable.Category, null, null, null, true);
-        return db.Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
+        return DbContainer.Get().Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
     }
 
     /// <summary>
@@ -163,12 +162,11 @@ public static class VocabularyBookService
     /// </summary>
     public static List<string> GetAllEducationLevels()
     {
-        var db = DbContainer.Get();
         var where = new WhereConditions().IsNotNull(VocabularyBookTable.EducationLevel);
         var orderBy = new OrderByCondition(VocabularyBookTable.EducationLevel);
         var columns = new ColumnParam();
         columns.AddSelect(VocabularyBookTable.EducationLevel, null, null, null, true);
-        return db.Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
+        return DbContainer.Get().Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
     }
 
     /// <summary>
@@ -176,12 +174,11 @@ public static class VocabularyBookService
     /// </summary>
     public static List<string> GetAllGrades()
     {
-        var db = DbContainer.Get();
         var where = new WhereConditions().IsNotNull(VocabularyBookTable.Grade);
         var orderBy = new OrderByCondition(VocabularyBookTable.Grade);
         var columns = new ColumnParam();
         columns.AddSelect(VocabularyBookTable.Grade, null, null, null, true);
-        return db.Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
+        return DbContainer.Get().Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
     }
 
     /// <summary>
@@ -189,13 +186,12 @@ public static class VocabularyBookService
     /// </summary>
     public static List<string> GetGradesByEducationLevel(string educationLevel)
     {
-        var db = DbContainer.Get();
         var where = new WhereConditions().IsNotNull(VocabularyBookTable.Grade);
         where.Add(VocabularyBookTable.EducationLevel, educationLevel);
         var orderBy = new OrderByCondition(VocabularyBookTable.Grade);
         var columns = new ColumnParam();
         columns.AddSelect(VocabularyBookTable.Grade, null, null, null, true);
-        return db.Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
+        return DbContainer.Get().Select(p => p[0].ToString(), VocabularyBookTable.TableName, where, orderBy, columns);
     }
 
     public static List<Infra.Database.Entity.Vocabulary> GetWords(string id)
