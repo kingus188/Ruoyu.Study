@@ -235,46 +235,49 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             OnSearchBooksRequested?.Invoke(this, new SearchBooksEventArgs(keyword, currentPage, pageSize));
         }
 
-        // 数据网格视图单元格内容点击事件
-        private async void dgvBooks_CellContentClick(object sender, DataGridViewCellEventArgs e)
+        // 删除按钮点击事件
+        private async void BtnDeleteBook_Click(object sender, EventArgs e)
         {
-            // 检查是否点击了删除按钮列
-            if (e.ColumnIndex == dgvBooks.Columns["Delete"].Index && e.RowIndex >= 0)
+            // 检查是否有选中的行
+            if (dgvBooks.SelectedRows.Count == 0)
             {
-                // 获取当前行
-                var row = dgvBooks.Rows[e.RowIndex];
-                if (row.DataBoundItem is VocabularyBookDto book)
+                MessageBox.Show("请先选择要删除的单词本", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            // 获取选中的行
+            var selectedRow = dgvBooks.SelectedRows[0];
+            if (selectedRow.DataBoundItem is VocabularyBookDto book)
+            {
+                // 显示确认对话框
+                var result = MessageBox.Show(
+                    $"确定要删除单词本 '{book.BookName}' 吗？",
+                    "删除确认",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning);
+
+                if (result == DialogResult.Yes)
                 {
-                    // 显示确认对话框
-                    var result = MessageBox.Show(
-                        $"确定要删除单词本 '{book.BookName}' 吗？",
-                        "删除确认",
-                        MessageBoxButtons.YesNo,
-                        MessageBoxIcon.Warning);
-
-                    if (result == DialogResult.Yes)
+                    try
                     {
-                        try
-                        {
-                            // 调用gRPC服务删除单词本
-                            var client = _grpcClientFactory.Get<VocabularyBookGrpcService.VocabularyBookGrpcServiceClient>("vocabulary");
-                            var response = await client.DeleteAsync(new IdRequest { Id = book.Id });
+                        // 调用gRPC服务删除单词本
+                        var client = _grpcClientFactory.Get<VocabularyBookGrpcService.VocabularyBookGrpcServiceClient>("vocabulary");
+                        var response = await client.DeleteAsync(new IdRequest { Id = book.Id });
 
-                            if (response.Success)
-                            {
-                                MessageBox.Show("删除成功", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                                // 删除成功后自动刷新列表
-                                LoadBooks();
-                            }
-                            else
-                            {
-                                MessageBox.Show($"删除失败: {response.ErrorMessage}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                            }
-                        }
-                        catch (Exception ex)
+                        if (response.Success)
                         {
-                            MessageBox.Show($"删除失败: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                            MessageBox.Show("删除成功", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            // 删除成功后自动刷新列表
+                            LoadBooks();
                         }
+                        else
+                        {
+                            MessageBox.Show($"删除失败: {response.ErrorMessage}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show($"删除失败: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     }
                 }
             }

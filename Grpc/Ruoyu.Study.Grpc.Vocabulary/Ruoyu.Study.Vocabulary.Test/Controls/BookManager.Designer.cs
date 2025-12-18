@@ -11,6 +11,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
         private System.Windows.Forms.Panel headerPanel;
         private System.Windows.Forms.Label lblTitle;
         private System.Windows.Forms.Button btnRefresh;
+        private System.Windows.Forms.Button btnDeleteBook;
         private System.Windows.Forms.DataGridView dgvBooks;
         private System.Windows.Forms.Panel paginationPanel;
         private System.Windows.Forms.Label lblPageInfo;
@@ -47,6 +48,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             headerPanel = new Panel();
             lblTitle = new Label();
             btnRefresh = new Button();
+            btnDeleteBook = new Button();
             btnAddBook = new Button();
             dgvBooks = new DataGridView();
             paginationPanel = new Panel();
@@ -88,6 +90,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // 
             headerPanel.Controls.Add(lblTitle);
             headerPanel.Controls.Add(btnRefresh);
+            headerPanel.Controls.Add(btnDeleteBook);
             headerPanel.Controls.Add(btnAddBook);
             headerPanel.Dock = DockStyle.Fill;
             headerPanel.Location = new Point(4, 4);
@@ -111,7 +114,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // btnRefresh
             // 
             btnRefresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnRefresh.Location = new Point(741, 10);
+            btnRefresh.Location = new Point(651, 10);
             btnRefresh.Margin = new Padding(4, 4, 4, 4);
             btnRefresh.Name = "btnRefresh";
             btnRefresh.Size = new Size(80, 30);
@@ -120,6 +123,18 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             btnRefresh.UseVisualStyleBackColor = true;
             btnRefresh.Click += BtnRefresh_Click;
             // 
+            // btnDeleteBook
+            // 
+            btnDeleteBook.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnDeleteBook.Location = new Point(741, 10);
+            btnDeleteBook.Margin = new Padding(4, 4, 4, 4);
+            btnDeleteBook.Name = "btnDeleteBook";
+            btnDeleteBook.Size = new Size(80, 30);
+            btnDeleteBook.TabIndex = 6;
+            btnDeleteBook.Text = "删除";
+            btnDeleteBook.UseVisualStyleBackColor = true;
+            btnDeleteBook.Click += BtnDeleteBook_Click;
+            // 
             // btnAddBook
             // 
             btnAddBook.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -127,7 +142,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             btnAddBook.Margin = new Padding(4, 4, 4, 4);
             btnAddBook.Name = "btnAddBook";
             btnAddBook.Size = new Size(80, 30);
-            btnAddBook.TabIndex = 6;
+            btnAddBook.TabIndex = 7;
             btnAddBook.Text = "新增";
             btnAddBook.UseVisualStyleBackColor = true;
             btnAddBook.Click += BtnAddBook_Click;
@@ -312,20 +327,6 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
                 DataPropertyName = "Status",
                 Width = 80
             });
-
-            // 添加删除按钮列
-            dgvBooks.Columns.Add(new DataGridViewButtonColumn
-            {
-                Name = "Delete",
-                HeaderText = "操作",
-                Text = "删除",
-                UseColumnTextForButtonValue = true,
-                Width = 80,
-                FlatStyle = FlatStyle.Flat
-            });
-
-            // 为删除按钮添加点击事件
-            dgvBooks.CellContentClick += dgvBooks_CellContentClick;
         }
 
         #endregion
