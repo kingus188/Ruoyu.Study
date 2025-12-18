@@ -65,7 +65,7 @@ namespace Ruoyu.Study.Grpc.Vocabulary.Test
             ReorganizeTabPageLayouts();
             
             // 初始化新的BookManager控件
-            bookManager = new BookManager(_grpcClientFactory);
+            bookManager = new CtlBookManager(_grpcClientFactory);
             
             // 连接BookManager的事件到对应的处理方法
             bookManager.OnRefreshRequested += async (sender, e) => await HandleBookManagerRefreshAsync();

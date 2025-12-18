@@ -394,5 +394,5 @@ partial class MainForm
     private System.Windows.Forms.TextBox txtStatus;
     private System.Windows.Forms.RichTextBox rtbResult;
     private System.Windows.Forms.TabPage tabPage4;
-    private Ruoyu.Study.Vocabulary.Test.Controls.BookManager bookManager;
+    private Ruoyu.Study.Vocabulary.Test.Controls.CtlBookManager bookManager;
 }

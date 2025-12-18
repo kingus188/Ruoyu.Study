@@ -3,18 +3,18 @@ using Ruoyu.Study.Vocabulary.Contract.Protos;
 
 namespace Ruoyu.Study.Vocabulary.Test.Forms
 {
-    public partial class AddBookDialog : Form
+    public partial class FrmBookAttribute : Form
     {
         private readonly VocabularyBookGrpcService.VocabularyBookGrpcServiceClient _client;
         
         public VocabularyBookDto Book { get; private set; }
         public bool IsConfirmed { get; private set; }
 
-        public AddBookDialog() : this(null)
+        public FrmBookAttribute() : this(null)
         {
         }
 
-        public AddBookDialog(IGrpcClientFactory grpcClientFactory)
+        public FrmBookAttribute(IGrpcClientFactory grpcClientFactory)
         {
             // 如果提供了gRPC客户端工厂，则创建客户端
             if (grpcClientFactory != null)

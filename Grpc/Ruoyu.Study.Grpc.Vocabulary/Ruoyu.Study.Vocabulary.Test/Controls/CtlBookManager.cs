@@ -7,7 +7,7 @@ using Ruoyu.Study.Vocabulary.Test.Forms;
 
 namespace Ruoyu.Study.Vocabulary.Test.Controls
 {
-    public partial class BookManager : UserControl
+    public partial class CtlBookManager : UserControl
     {
         private int currentPage = 1;
         private int pageSize = 20;
@@ -48,7 +48,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             }
         }
 
-        public BookManager(IGrpcClientFactory grpcClientFactory = null)
+        public CtlBookManager(IGrpcClientFactory grpcClientFactory = null)
         {
             _grpcClientFactory = grpcClientFactory;
             InitializeComponent();
@@ -192,7 +192,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
 
         private void BtnAddBook_Click(object sender, EventArgs e)
         {
-            using (var addDialog = new AddBookDialog(_grpcClientFactory))
+            using (var addDialog = new FrmBookAttribute(_grpcClientFactory))
             {
                 if (addDialog.ShowDialog() == DialogResult.OK && addDialog.IsConfirmed)
                 {

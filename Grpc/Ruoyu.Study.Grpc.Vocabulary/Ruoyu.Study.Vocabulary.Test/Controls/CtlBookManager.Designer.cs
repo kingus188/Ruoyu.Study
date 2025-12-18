@@ -1,6 +1,6 @@
 namespace Ruoyu.Study.Vocabulary.Test.Controls
 {
-    partial class BookManager
+    partial class CtlBookManager
     {
         /// <summary> 
         /// 必需的设计器变量。

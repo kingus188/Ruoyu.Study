@@ -1,6 +1,6 @@
 namespace Ruoyu.Study.Vocabulary.Test.Forms
 {
-    partial class AddBookDialog
+    partial class FrmBookAttribute
     {
         /// <summary>
         /// Required designer variable.
@@ -294,7 +294,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             btnCancel.UseVisualStyleBackColor = false;
             btnCancel.Click += BtnCancel_Click;
             // 
-            // AddBookDialog
+            // FrmBookAttribute
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
@@ -303,7 +303,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
-            Name = "AddBookDialog";
+            Name = "FrmBookAttribute";
             StartPosition = FormStartPosition.CenterParent;
             Text = "新增单词本";
             mainLayout.ResumeLayout(false);
