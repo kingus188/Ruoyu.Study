@@ -1,4 +1,4 @@
-namespace Ruoyu.Study.Vocabulary.Test.Controls
+namespace Ruoyu.Study.Vocabulary.Test.Forms
 {
     partial class AddBookDialog
     {
@@ -61,7 +61,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             mainLayout.Dock = DockStyle.Fill;
             mainLayout.Location = new Point(0, 0);
             mainLayout.Name = "mainLayout";
-            mainLayout.Padding = new Padding(20, 20, 20, 20);
+            mainLayout.Padding = new Padding(20);
             mainLayout.RowCount = 2;
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60F));
@@ -101,7 +101,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             bookInfoLayout.Dock = DockStyle.Fill;
             bookInfoLayout.Location = new Point(3, 19);
             bookInfoLayout.Name = "bookInfoLayout";
-            bookInfoLayout.Padding = new Padding(15, 15, 15, 15);
+            bookInfoLayout.Padding = new Padding(15);
             bookInfoLayout.RowCount = 6;
             bookInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 16.66667F));
             bookInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 16.66667F));

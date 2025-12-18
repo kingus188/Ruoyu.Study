@@ -48,7 +48,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             // 
             btnConfirm.Anchor = AnchorStyles.Top | AnchorStyles.Bottom;
             btnConfirm.Location = new Point(55, 4);
-            btnConfirm.Margin = new Padding(4, 4, 4, 4);
+            btnConfirm.Margin = new Padding(4);
             btnConfirm.Name = "btnConfirm";
             btnConfirm.Size = new Size(88, 26);
             btnConfirm.TabIndex = 0;
@@ -60,7 +60,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             // 
             btnCancel.Anchor = AnchorStyles.Top | AnchorStyles.Bottom;
             btnCancel.Location = new Point(253, 4);
-            btnCancel.Margin = new Padding(4, 4, 4, 4);
+            btnCancel.Margin = new Padding(4);
             btnCancel.Name = "btnCancel";
             btnCancel.Size = new Size(88, 26);
             btnCancel.TabIndex = 1;
@@ -109,7 +109,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             txtId.Dock = DockStyle.Fill;
             txtId.Enabled = false;
             txtId.Location = new Point(94, 4);
-            txtId.Margin = new Padding(4, 4, 4, 4);
+            txtId.Margin = new Padding(4);
             txtId.Name = "txtId";
             txtId.Size = new Size(298, 23);
             txtId.TabIndex = 5;
@@ -118,7 +118,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             // 
             txtBookName.Dock = DockStyle.Fill;
             txtBookName.Location = new Point(94, 46);
-            txtBookName.Margin = new Padding(4, 4, 4, 4);
+            txtBookName.Margin = new Padding(4);
             txtBookName.Name = "txtBookName";
             txtBookName.Size = new Size(298, 23);
             txtBookName.TabIndex = 6;
@@ -127,7 +127,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             // 
             txtDescription.Dock = DockStyle.Fill;
             txtDescription.Location = new Point(94, 88);
-            txtDescription.Margin = new Padding(4, 4, 4, 4);
+            txtDescription.Margin = new Padding(4);
             txtDescription.Multiline = true;
             txtDescription.Name = "txtDescription";
             txtDescription.Size = new Size(298, 77);
@@ -141,7 +141,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             tableLayoutPanel1.Controls.Add(tableLayoutPanel2, 0, 1);
             tableLayoutPanel1.Dock = DockStyle.Fill;
             tableLayoutPanel1.Location = new Point(0, 0);
-            tableLayoutPanel1.Margin = new Padding(4, 4, 4, 4);
+            tableLayoutPanel1.Margin = new Padding(4);
             tableLayoutPanel1.Name = "tableLayoutPanel1";
             tableLayoutPanel1.RowCount = 2;
             tableLayoutPanel1.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
@@ -162,7 +162,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             tableLayoutPanel3.Controls.Add(txtDescription, 1, 2);
             tableLayoutPanel3.Dock = DockStyle.Fill;
             tableLayoutPanel3.Location = new Point(4, 4);
-            tableLayoutPanel3.Margin = new Padding(4, 4, 4, 4);
+            tableLayoutPanel3.Margin = new Padding(4);
             tableLayoutPanel3.Name = "tableLayoutPanel3";
             tableLayoutPanel3.RowCount = 3;
             tableLayoutPanel3.RowStyles.Add(new RowStyle(SizeType.Absolute, 42F));
@@ -180,7 +180,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             tableLayoutPanel2.Controls.Add(btnCancel, 1, 0);
             tableLayoutPanel2.Dock = DockStyle.Fill;
             tableLayoutPanel2.Location = new Point(4, 179);
-            tableLayoutPanel2.Margin = new Padding(4, 4, 4, 4);
+            tableLayoutPanel2.Margin = new Padding(4);
             tableLayoutPanel2.Name = "tableLayoutPanel2";
             tableLayoutPanel2.RowCount = 1;
             tableLayoutPanel2.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
@@ -194,7 +194,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             ClientSize = new Size(404, 217);
             Controls.Add(tableLayoutPanel1);
             FormBorderStyle = FormBorderStyle.FixedDialog;
-            Margin = new Padding(4, 4, 4, 4);
+            Margin = new Padding(4);
             MaximizeBox = false;
             MinimizeBox = false;
             Name = "VocabularyBookEditForm";

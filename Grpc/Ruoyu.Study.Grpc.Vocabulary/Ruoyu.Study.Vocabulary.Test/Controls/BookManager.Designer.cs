@@ -52,16 +52,13 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             btnAddBook = new Button();
             dgvBooks = new DataGridView();
             paginationPanel = new Panel();
-            
-            // 初始化DataGridView列
-            InitializeDataGridViewColumns();
+            cmbPageSize = new ComboBox();
+            lblPageSize = new Label();
             lblPageInfo = new Label();
             btnFirst = new Button();
             btnPrevious = new Button();
             btnNext = new Button();
             btnLast = new Button();
-            cmbPageSize = new ComboBox();
-            lblPageSize = new Label();
             tableLayoutPanel.SuspendLayout();
             headerPanel.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvBooks).BeginInit();
@@ -77,13 +74,13 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             tableLayoutPanel.Controls.Add(paginationPanel, 0, 2);
             tableLayoutPanel.Dock = DockStyle.Fill;
             tableLayoutPanel.Location = new Point(0, 0);
-            tableLayoutPanel.Margin = new Padding(4, 4, 4, 4);
+            tableLayoutPanel.Margin = new Padding(4);
             tableLayoutPanel.Name = "tableLayoutPanel";
             tableLayoutPanel.RowCount = 3;
-            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 60F));  // 标题栏高度
-            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F)); // DataGridView占剩余空间
-            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 60F)); // 分页栏高度
-            tableLayoutPanel.Size = new Size(933, 785);
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 60F));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 60F));
+            tableLayoutPanel.Size = new Size(933, 498);
             tableLayoutPanel.TabIndex = 0;
             // 
             // headerPanel
@@ -94,9 +91,9 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             headerPanel.Controls.Add(btnAddBook);
             headerPanel.Dock = DockStyle.Fill;
             headerPanel.Location = new Point(4, 4);
-            headerPanel.Margin = new Padding(4, 4, 4, 4);
+            headerPanel.Margin = new Padding(4);
             headerPanel.Name = "headerPanel";
-            headerPanel.Padding = new Padding(10, 10, 10, 10);
+            headerPanel.Padding = new Padding(10);
             headerPanel.Size = new Size(925, 52);
             headerPanel.TabIndex = 0;
             // 
@@ -115,7 +112,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // 
             btnRefresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnRefresh.Location = new Point(651, 10);
-            btnRefresh.Margin = new Padding(4, 4, 4, 4);
+            btnRefresh.Margin = new Padding(4);
             btnRefresh.Name = "btnRefresh";
             btnRefresh.Size = new Size(80, 30);
             btnRefresh.TabIndex = 5;
@@ -127,7 +124,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // 
             btnDeleteBook.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnDeleteBook.Location = new Point(741, 10);
-            btnDeleteBook.Margin = new Padding(4, 4, 4, 4);
+            btnDeleteBook.Margin = new Padding(4);
             btnDeleteBook.Name = "btnDeleteBook";
             btnDeleteBook.Size = new Size(80, 30);
             btnDeleteBook.TabIndex = 6;
@@ -139,7 +136,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // 
             btnAddBook.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnAddBook.Location = new Point(831, 10);
-            btnAddBook.Margin = new Padding(4, 4, 4, 4);
+            btnAddBook.Margin = new Padding(4);
             btnAddBook.Name = "btnAddBook";
             btnAddBook.Size = new Size(80, 30);
             btnAddBook.TabIndex = 7;
@@ -154,13 +151,13 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             dgvBooks.AllowUserToOrderColumns = true;
             dgvBooks.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dgvBooks.Dock = DockStyle.Fill;
-            dgvBooks.Location = new Point(4, 69);
-            dgvBooks.Margin = new Padding(4, 4, 4, 4);
+            dgvBooks.Location = new Point(4, 64);
+            dgvBooks.Margin = new Padding(4);
             dgvBooks.Name = "dgvBooks";
             dgvBooks.ReadOnly = true;
             dgvBooks.RowHeadersVisible = false;
             dgvBooks.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvBooks.Size = new Size(925, 626);
+            dgvBooks.Size = new Size(925, 370);
             dgvBooks.TabIndex = 1;
             // 
             // paginationPanel
@@ -173,10 +170,10 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             paginationPanel.Controls.Add(btnNext);
             paginationPanel.Controls.Add(btnLast);
             paginationPanel.Dock = DockStyle.Fill;
-            paginationPanel.Location = new Point(4, 725);
-            paginationPanel.Margin = new Padding(4, 4, 4, 4);
+            paginationPanel.Location = new Point(4, 442);
+            paginationPanel.Margin = new Padding(4);
             paginationPanel.Name = "paginationPanel";
-            paginationPanel.Padding = new Padding(10, 10, 10, 10);
+            paginationPanel.Padding = new Padding(10);
             paginationPanel.Size = new Size(925, 52);
             paginationPanel.TabIndex = 2;
             // 
@@ -215,7 +212,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // 
             btnFirst.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnFirst.Location = new Point(595, 10);
-            btnFirst.Margin = new Padding(4, 4, 4, 4);
+            btnFirst.Margin = new Padding(4);
             btnFirst.Name = "btnFirst";
             btnFirst.Size = new Size(60, 30);
             btnFirst.TabIndex = 6;
@@ -227,7 +224,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // 
             btnPrevious.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnPrevious.Location = new Point(663, 10);
-            btnPrevious.Margin = new Padding(4, 4, 4, 4);
+            btnPrevious.Margin = new Padding(4);
             btnPrevious.Name = "btnPrevious";
             btnPrevious.Size = new Size(60, 30);
             btnPrevious.TabIndex = 7;
@@ -239,7 +236,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // 
             btnNext.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnNext.Location = new Point(731, 10);
-            btnNext.Margin = new Padding(4, 4, 4, 4);
+            btnNext.Margin = new Padding(4);
             btnNext.Name = "btnNext";
             btnNext.Size = new Size(60, 30);
             btnNext.TabIndex = 8;
@@ -251,7 +248,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             // 
             btnLast.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnLast.Location = new Point(799, 10);
-            btnLast.Margin = new Padding(4, 4, 4, 4);
+            btnLast.Margin = new Padding(4);
             btnLast.Name = "btnLast";
             btnLast.Size = new Size(60, 30);
             btnLast.TabIndex = 9;
@@ -264,9 +261,9 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
             Controls.Add(tableLayoutPanel);
-            Margin = new Padding(4, 4, 4, 4);
+            Margin = new Padding(4);
             Name = "BookManager";
-            Size = new Size(933, 785);
+            Size = new Size(933, 498);
             tableLayoutPanel.ResumeLayout(false);
             headerPanel.ResumeLayout(false);
             headerPanel.PerformLayout();

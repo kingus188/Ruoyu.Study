@@ -1,7 +1,7 @@
 using Qz.Infra.GrpcBase.Client;
 using Ruoyu.Study.Vocabulary.Contract.Protos;
 
-namespace Ruoyu.Study.Vocabulary.Test.Controls
+namespace Ruoyu.Study.Vocabulary.Test.Forms
 {
     public partial class AddBookDialog : Form
     {

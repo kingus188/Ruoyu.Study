@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 using Ruoyu.Study.Vocabulary.Contract.Protos;
 using Qz.Infra.GrpcBase.Client;
+using Ruoyu.Study.Vocabulary.Test.Forms;
 
 namespace Ruoyu.Study.Vocabulary.Test.Controls
 {
