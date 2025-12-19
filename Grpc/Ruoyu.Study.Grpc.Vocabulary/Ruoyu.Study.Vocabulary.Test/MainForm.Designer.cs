@@ -70,10 +70,10 @@ partial class MainForm
         tabControl1.Controls.Add(tabPage4);
         tabControl1.Dock = DockStyle.Fill;
         tabControl1.Location = new Point(0, 0);
-        tabControl1.Margin = new Padding(4, 4, 4, 4);
+        tabControl1.Margin = new Padding(5, 5, 5, 5);
         tabControl1.Name = "tabControl1";
         tabControl1.SelectedIndex = 0;
-        tabControl1.Size = new Size(933, 612);
+        tabControl1.Size = new Size(1200, 542);
         tabControl1.TabIndex = 0;
         // 
         // tabPage1
@@ -83,21 +83,21 @@ partial class MainForm
         tabPage1.Controls.Add(txtBookId);
         tabPage1.Controls.Add(label2);
         tabPage1.Controls.Add(txtWordId);
-        tabPage1.Location = new Point(4, 26);
-        tabPage1.Margin = new Padding(4, 4, 4, 4);
+        tabPage1.Location = new Point(4, 29);
+        tabPage1.Margin = new Padding(5, 5, 5, 5);
         tabPage1.Name = "tabPage1";
-        tabPage1.Padding = new Padding(4, 4, 4, 4);
-        tabPage1.Size = new Size(925, 582);
+        tabPage1.Padding = new Padding(5, 5, 5, 5);
+        tabPage1.Size = new Size(1192, 509);
         tabPage1.TabIndex = 0;
         tabPage1.Text = "获取词汇(Get)";
         tabPage1.UseVisualStyleBackColor = true;
         // 
         // btnGetVocabulary
         // 
-        btnGetVocabulary.Location = new Point(350, 85);
-        btnGetVocabulary.Margin = new Padding(4, 4, 4, 4);
+        btnGetVocabulary.Location = new Point(450, 100);
+        btnGetVocabulary.Margin = new Padding(5, 5, 5, 5);
         btnGetVocabulary.Name = "btnGetVocabulary";
-        btnGetVocabulary.Size = new Size(117, 42);
+        btnGetVocabulary.Size = new Size(150, 49);
         btnGetVocabulary.TabIndex = 4;
         btnGetVocabulary.Text = "获取词汇";
         btnGetVocabulary.UseVisualStyleBackColor = true;
@@ -106,37 +106,37 @@ partial class MainForm
         // label3
         // 
         label3.AutoSize = true;
-        label3.Location = new Point(23, 99);
-        label3.Margin = new Padding(4, 0, 4, 0);
+        label3.Location = new Point(30, 116);
+        label3.Margin = new Padding(5, 0, 5, 0);
         label3.Name = "label3";
-        label3.Size = new Size(69, 17);
+        label3.Size = new Size(84, 20);
         label3.TabIndex = 3;
         label3.Text = "单词本ID：";
         // 
         // txtBookId
         // 
-        txtBookId.Location = new Point(105, 92);
-        txtBookId.Margin = new Padding(4, 4, 4, 4);
+        txtBookId.Location = new Point(135, 108);
+        txtBookId.Margin = new Padding(5, 5, 5, 5);
         txtBookId.Name = "txtBookId";
-        txtBookId.Size = new Size(233, 23);
+        txtBookId.Size = new Size(298, 27);
         txtBookId.TabIndex = 2;
         // 
         // label2
         // 
         label2.AutoSize = true;
-        label2.Location = new Point(23, 42);
-        label2.Margin = new Padding(4, 0, 4, 0);
+        label2.Location = new Point(30, 49);
+        label2.Margin = new Padding(5, 0, 5, 0);
         label2.Name = "label2";
-        label2.Size = new Size(57, 17);
+        label2.Size = new Size(69, 20);
         label2.TabIndex = 1;
         label2.Text = "单词ID：";
         // 
         // txtWordId
         // 
-        txtWordId.Location = new Point(105, 35);
-        txtWordId.Margin = new Padding(4, 4, 4, 4);
+        txtWordId.Location = new Point(135, 41);
+        txtWordId.Margin = new Padding(5, 5, 5, 5);
         txtWordId.Name = "txtWordId";
-        txtWordId.Size = new Size(233, 23);
+        txtWordId.Size = new Size(298, 27);
         txtWordId.TabIndex = 0;
         // 
         // tabPage2
@@ -148,21 +148,21 @@ partial class MainForm
         tabPage2.Controls.Add(label7);
         tabPage2.Controls.Add(txtSearchKeyword);
         tabPage2.Controls.Add(label6);
-        tabPage2.Location = new Point(4, 26);
-        tabPage2.Margin = new Padding(4, 4, 4, 4);
+        tabPage2.Location = new Point(4, 29);
+        tabPage2.Margin = new Padding(5, 5, 5, 5);
         tabPage2.Name = "tabPage2";
-        tabPage2.Padding = new Padding(4, 4, 4, 4);
-        tabPage2.Size = new Size(925, 593);
+        tabPage2.Padding = new Padding(5, 5, 5, 5);
+        tabPage2.Size = new Size(1192, 687);
         tabPage2.TabIndex = 1;
         tabPage2.Text = "搜索词汇(Search)";
         tabPage2.UseVisualStyleBackColor = true;
         // 
         // btnSearchVocabulary
         // 
-        btnSearchVocabulary.Location = new Point(350, 113);
-        btnSearchVocabulary.Margin = new Padding(4, 4, 4, 4);
+        btnSearchVocabulary.Location = new Point(450, 133);
+        btnSearchVocabulary.Margin = new Padding(5, 5, 5, 5);
         btnSearchVocabulary.Name = "btnSearchVocabulary";
-        btnSearchVocabulary.Size = new Size(117, 42);
+        btnSearchVocabulary.Size = new Size(150, 49);
         btnSearchVocabulary.TabIndex = 6;
         btnSearchVocabulary.Text = "搜索词汇";
         btnSearchVocabulary.UseVisualStyleBackColor = true;
@@ -170,59 +170,59 @@ partial class MainForm
         // 
         // nudSearchSize
         // 
-        nudSearchSize.Location = new Point(268, 120);
-        nudSearchSize.Margin = new Padding(4, 4, 4, 4);
+        nudSearchSize.Location = new Point(345, 141);
+        nudSearchSize.Margin = new Padding(5, 5, 5, 5);
         nudSearchSize.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
         nudSearchSize.Name = "nudSearchSize";
-        nudSearchSize.Size = new Size(70, 23);
+        nudSearchSize.Size = new Size(90, 27);
         nudSearchSize.TabIndex = 5;
         nudSearchSize.Value = new decimal(new int[] { 20, 0, 0, 0 });
         // 
         // label8
         // 
         label8.AutoSize = true;
-        label8.Location = new Point(222, 128);
-        label8.Margin = new Padding(4, 0, 4, 0);
+        label8.Location = new Point(285, 151);
+        label8.Margin = new Padding(5, 0, 5, 0);
         label8.Name = "label8";
-        label8.Size = new Size(44, 17);
+        label8.Size = new Size(54, 20);
         label8.TabIndex = 4;
         label8.Text = "每页：";
         // 
         // nudSearchPage
         // 
-        nudSearchPage.Location = new Point(140, 120);
-        nudSearchPage.Margin = new Padding(4, 4, 4, 4);
+        nudSearchPage.Location = new Point(180, 141);
+        nudSearchPage.Margin = new Padding(5, 5, 5, 5);
         nudSearchPage.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
         nudSearchPage.Name = "nudSearchPage";
-        nudSearchPage.Size = new Size(70, 23);
+        nudSearchPage.Size = new Size(90, 27);
         nudSearchPage.TabIndex = 3;
         nudSearchPage.Value = new decimal(new int[] { 1, 0, 0, 0 });
         // 
         // label7
         // 
         label7.AutoSize = true;
-        label7.Location = new Point(93, 128);
-        label7.Margin = new Padding(4, 0, 4, 0);
+        label7.Location = new Point(120, 151);
+        label7.Margin = new Padding(5, 0, 5, 0);
         label7.Name = "label7";
-        label7.Size = new Size(44, 17);
+        label7.Size = new Size(54, 20);
         label7.TabIndex = 2;
         label7.Text = "页码：";
         // 
         // txtSearchKeyword
         // 
-        txtSearchKeyword.Location = new Point(93, 42);
-        txtSearchKeyword.Margin = new Padding(4, 4, 4, 4);
+        txtSearchKeyword.Location = new Point(120, 49);
+        txtSearchKeyword.Margin = new Padding(5, 5, 5, 5);
         txtSearchKeyword.Name = "txtSearchKeyword";
-        txtSearchKeyword.Size = new Size(233, 23);
+        txtSearchKeyword.Size = new Size(298, 27);
         txtSearchKeyword.TabIndex = 1;
         // 
         // label6
         // 
         label6.AutoSize = true;
-        label6.Location = new Point(23, 50);
-        label6.Margin = new Padding(4, 0, 4, 0);
+        label6.Location = new Point(30, 59);
+        label6.Margin = new Padding(5, 0, 5, 0);
         label6.Name = "label6";
-        label6.Size = new Size(80, 17);
+        label6.Size = new Size(99, 20);
         label6.TabIndex = 0;
         label6.Text = "搜索关键词：";
         // 
@@ -234,21 +234,21 @@ partial class MainForm
         tabPage3.Controls.Add(txtQuestionBookId);
         tabPage3.Controls.Add(label4);
         tabPage3.Controls.Add(txtQuestionWordId);
-        tabPage3.Location = new Point(4, 26);
-        tabPage3.Margin = new Padding(4, 4, 4, 4);
+        tabPage3.Location = new Point(4, 29);
+        tabPage3.Margin = new Padding(5, 5, 5, 5);
         tabPage3.Name = "tabPage3";
-        tabPage3.Padding = new Padding(4, 4, 4, 4);
-        tabPage3.Size = new Size(925, 593);
+        tabPage3.Padding = new Padding(5, 5, 5, 5);
+        tabPage3.Size = new Size(1192, 687);
         tabPage3.TabIndex = 2;
         tabPage3.Text = "获取题目(GetQuestion)";
         tabPage3.UseVisualStyleBackColor = true;
         // 
         // btnGetQuestion
         // 
-        btnGetQuestion.Location = new Point(350, 113);
-        btnGetQuestion.Margin = new Padding(4, 4, 4, 4);
+        btnGetQuestion.Location = new Point(450, 133);
+        btnGetQuestion.Margin = new Padding(5, 5, 5, 5);
         btnGetQuestion.Name = "btnGetQuestion";
-        btnGetQuestion.Size = new Size(117, 42);
+        btnGetQuestion.Size = new Size(150, 49);
         btnGetQuestion.TabIndex = 5;
         btnGetQuestion.Text = "获取题目";
         btnGetQuestion.UseVisualStyleBackColor = true;
@@ -257,10 +257,10 @@ partial class MainForm
         // chkChineseToEnglish
         // 
         chkChineseToEnglish.AutoSize = true;
-        chkChineseToEnglish.Location = new Point(105, 120);
-        chkChineseToEnglish.Margin = new Padding(4, 4, 4, 4);
+        chkChineseToEnglish.Location = new Point(135, 141);
+        chkChineseToEnglish.Margin = new Padding(5, 5, 5, 5);
         chkChineseToEnglish.Name = "chkChineseToEnglish";
-        chkChineseToEnglish.Size = new Size(119, 21);
+        chkChineseToEnglish.Size = new Size(146, 24);
         chkChineseToEnglish.TabIndex = 4;
         chkChineseToEnglish.Text = "中文选英文(反向)";
         chkChineseToEnglish.UseVisualStyleBackColor = true;
@@ -268,46 +268,46 @@ partial class MainForm
         // label5
         // 
         label5.AutoSize = true;
-        label5.Location = new Point(23, 78);
-        label5.Margin = new Padding(4, 0, 4, 0);
+        label5.Location = new Point(30, 92);
+        label5.Margin = new Padding(5, 0, 5, 0);
         label5.Name = "label5";
-        label5.Size = new Size(69, 17);
+        label5.Size = new Size(84, 20);
         label5.TabIndex = 3;
         label5.Text = "单词本ID：";
         // 
         // txtQuestionBookId
         // 
-        txtQuestionBookId.Location = new Point(105, 71);
-        txtQuestionBookId.Margin = new Padding(4, 4, 4, 4);
+        txtQuestionBookId.Location = new Point(135, 84);
+        txtQuestionBookId.Margin = new Padding(5, 5, 5, 5);
         txtQuestionBookId.Name = "txtQuestionBookId";
-        txtQuestionBookId.Size = new Size(233, 23);
+        txtQuestionBookId.Size = new Size(298, 27);
         txtQuestionBookId.TabIndex = 2;
         // 
         // label4
         // 
         label4.AutoSize = true;
-        label4.Location = new Point(23, 28);
-        label4.Margin = new Padding(4, 0, 4, 0);
+        label4.Location = new Point(30, 33);
+        label4.Margin = new Padding(5, 0, 5, 0);
         label4.Name = "label4";
-        label4.Size = new Size(57, 17);
+        label4.Size = new Size(69, 20);
         label4.TabIndex = 1;
         label4.Text = "单词ID：";
         // 
         // txtQuestionWordId
         // 
-        txtQuestionWordId.Location = new Point(105, 21);
-        txtQuestionWordId.Margin = new Padding(4, 4, 4, 4);
+        txtQuestionWordId.Location = new Point(135, 25);
+        txtQuestionWordId.Margin = new Padding(5, 5, 5, 5);
         txtQuestionWordId.Name = "txtQuestionWordId";
-        txtQuestionWordId.Size = new Size(233, 23);
+        txtQuestionWordId.Size = new Size(298, 27);
         txtQuestionWordId.TabIndex = 0;
         // 
         // tabPage4
         // 
-        tabPage4.Location = new Point(4, 26);
-        tabPage4.Margin = new Padding(4, 4, 4, 4);
+        tabPage4.Location = new Point(4, 29);
+        tabPage4.Margin = new Padding(5, 5, 5, 5);
         tabPage4.Name = "tabPage4";
-        tabPage4.Padding = new Padding(4, 4, 4, 4);
-        tabPage4.Size = new Size(925, 593);
+        tabPage4.Padding = new Padding(5, 5, 5, 5);
+        tabPage4.Size = new Size(1192, 687);
         tabPage4.TabIndex = 3;
         tabPage4.Text = "单词本管理";
         tabPage4.UseVisualStyleBackColor = true;
@@ -315,21 +315,21 @@ partial class MainForm
         // label1
         // 
         label1.Dock = DockStyle.Bottom;
-        label1.Location = new Point(0, 635);
-        label1.Margin = new Padding(4, 0, 4, 0);
+        label1.Location = new Point(0, 569);
+        label1.Margin = new Padding(5, 0, 5, 0);
         label1.Name = "label1";
-        label1.Size = new Size(933, 17);
+        label1.Size = new Size(1200, 20);
         label1.TabIndex = 1;
         label1.Text = "状态：";
         // 
         // txtStatus
         // 
         txtStatus.Dock = DockStyle.Bottom;
-        txtStatus.Location = new Point(0, 612);
-        txtStatus.Margin = new Padding(4, 4, 4, 4);
+        txtStatus.Location = new Point(0, 542);
+        txtStatus.Margin = new Padding(5, 5, 5, 5);
         txtStatus.Name = "txtStatus";
         txtStatus.ReadOnly = true;
-        txtStatus.Size = new Size(933, 23);
+        txtStatus.Size = new Size(1200, 27);
         txtStatus.TabIndex = 2;
         // 
         // rtbResult
@@ -344,13 +344,13 @@ partial class MainForm
         // 
         // MainForm
         // 
-        AutoScaleDimensions = new SizeF(7F, 17F);
+        AutoScaleDimensions = new SizeF(9F, 20F);
         AutoScaleMode = AutoScaleMode.Font;
-        ClientSize = new Size(933, 652);
+        ClientSize = new Size(1200, 589);
         Controls.Add(tabControl1);
         Controls.Add(txtStatus);
         Controls.Add(label1);
-        Margin = new Padding(4, 4, 4, 4);
+        Margin = new Padding(5, 5, 5, 5);
         Name = "MainForm";
         Text = "词汇服务测试程序";
         tabControl1.ResumeLayout(false);
