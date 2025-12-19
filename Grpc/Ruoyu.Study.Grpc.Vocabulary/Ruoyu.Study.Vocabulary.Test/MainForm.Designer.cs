@@ -30,15 +30,18 @@ partial class MainForm
     {
         tabControl1 = new TabControl();
         tabPage1 = new TabPage();
+        tabPageResult = new TabPage();
         label1 = new Label();
         txtStatus = new TextBox();
         rtbResult = new RichTextBox();
         tabControl1.SuspendLayout();
+        tabPageResult.SuspendLayout();
         SuspendLayout();
         // 
         // tabControl1
         // 
         tabControl1.Controls.Add(tabPage1);
+        tabControl1.Controls.Add(tabPageResult);
         tabControl1.Dock = DockStyle.Fill;
         tabControl1.Location = new Point(0, 0);
         tabControl1.Margin = new Padding(5);
@@ -57,6 +60,18 @@ partial class MainForm
         tabPage1.TabIndex = 3;
         tabPage1.Text = "单词本管理";
         tabPage1.UseVisualStyleBackColor = true;
+        // 
+        // tabPageResult
+        // 
+        tabPageResult.Controls.Add(rtbResult);
+        tabPageResult.Location = new Point(4, 29);
+        tabPageResult.Margin = new Padding(5);
+        tabPageResult.Name = "tabPageResult";
+        tabPageResult.Padding = new Padding(5);
+        tabPageResult.Size = new Size(1192, 509);
+        tabPageResult.TabIndex = 4;
+        tabPageResult.Text = "操作结果";
+        tabPageResult.UseVisualStyleBackColor = true;
         // 
         // label1
         // 
@@ -80,13 +95,16 @@ partial class MainForm
         // 
         // rtbResult
         // 
-        rtbResult.Location = new Point(0, 0);
+        rtbResult.Dock = DockStyle.Fill;
+        rtbResult.Font = new Font("Consolas", 10F);
+        rtbResult.Location = new Point(5, 5);
         rtbResult.Name = "rtbResult";
         rtbResult.ReadOnly = true;
-        rtbResult.Size = new Size(0, 0);
-        rtbResult.TabIndex = 3;
+        rtbResult.ScrollBars = RichTextBoxScrollBars.Both;
+        rtbResult.Size = new Size(1182, 499);
+        rtbResult.TabIndex = 0;
         rtbResult.Text = "";
-        rtbResult.Visible = false;
+        rtbResult.WordWrap = false;
         // 
         // MainForm
         // 
@@ -100,6 +118,7 @@ partial class MainForm
         Name = "MainForm";
         Text = "词汇服务测试程序";
         tabControl1.ResumeLayout(false);
+        tabPageResult.ResumeLayout(false);
         ResumeLayout(false);
         PerformLayout();
     }
@@ -131,4 +150,5 @@ partial class MainForm
     private System.Windows.Forms.Label label1;
     private System.Windows.Forms.TextBox txtStatus;
     private System.Windows.Forms.RichTextBox rtbResult;
+    private System.Windows.Forms.TabPage tabPageResult;
 }
