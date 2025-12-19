@@ -56,6 +56,8 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
             InitializePageSizeComboBox();
             // 延迟加载数据，等主窗口连接事件后再触发
             this.Load += BookManager_Load;
+            // 添加DataGridView双击事件处理
+            dgvBooks.CellDoubleClick += DgvBooks_CellDoubleClick;
         }
 
         private void InitializePageSizeComboBox()
@@ -201,6 +203,25 @@ namespace Ruoyu.Study.Vocabulary.Test.Controls
                     OnAddBookConfirmed?.Invoke(this, new AddBookEventArgs(addDialog.Book));
                     // 添加成功后自动刷新列表
                     LoadBooks();
+                }
+            }
+        }
+
+        private void DgvBooks_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
+        {
+            // 确保点击的是有效行
+            if (e.RowIndex >= 0 && dgvBooks.Rows[e.RowIndex].DataBoundItem is VocabularyBookDto book)
+            {
+                // 打开编辑窗体
+                using (var editDialog = new FrmBookAttribute(_grpcClientFactory, book))
+                {
+                    if (editDialog.ShowDialog() == DialogResult.OK && editDialog.IsConfirmed)
+                    {
+                        // 触发添加或更新事件（这里可以考虑添加单独的更新事件）
+                        OnAddBookConfirmed?.Invoke(this, new AddBookEventArgs(editDialog.Book));
+                        // 更新成功后自动刷新列表
+                        LoadBooks();
+                    }
                 }
             }
         }

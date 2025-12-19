@@ -64,8 +64,8 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             mainLayout.Padding = new Padding(20);
             mainLayout.RowCount = 2;
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60F));
-            mainLayout.Size = new Size(484, 361);
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 70F));
+            mainLayout.Size = new Size(580, 420);
             mainLayout.TabIndex = 0;
             // 
             // bookInfoGroup
@@ -75,7 +75,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             bookInfoGroup.Font = new Font("Microsoft Sans Serif", 10F, FontStyle.Bold);
             bookInfoGroup.Location = new Point(23, 23);
             bookInfoGroup.Name = "bookInfoGroup";
-            bookInfoGroup.Size = new Size(438, 255);
+            bookInfoGroup.Size = new Size(534, 304);
             bookInfoGroup.TabIndex = 0;
             bookInfoGroup.TabStop = false;
             bookInfoGroup.Text = "单词本信息";
@@ -84,8 +84,8 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             // 
             bookInfoLayout.BackColor = Color.White;
             bookInfoLayout.ColumnCount = 2;
-            bookInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30F));
-            bookInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 70F));
+            bookInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));
+            bookInfoLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 80F));
             bookInfoLayout.Controls.Add(lblBookName, 0, 0);
             bookInfoLayout.Controls.Add(txtBookName, 1, 0);
             bookInfoLayout.Controls.Add(lblDescription, 0, 1);
@@ -101,25 +101,26 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             bookInfoLayout.Dock = DockStyle.Fill;
             bookInfoLayout.Location = new Point(3, 19);
             bookInfoLayout.Name = "bookInfoLayout";
-            bookInfoLayout.Padding = new Padding(15);
+            bookInfoLayout.Padding = new Padding(20);
             bookInfoLayout.RowCount = 6;
-            bookInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 16.66667F));
-            bookInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 16.66667F));
-            bookInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 16.66667F));
-            bookInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 16.66667F));
-            bookInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 16.66667F));
-            bookInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 16.66667F));
-            bookInfoLayout.Size = new Size(432, 233);
+            bookInfoLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
+            bookInfoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+            bookInfoLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
+            bookInfoLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
+            bookInfoLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
+            bookInfoLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
+            bookInfoLayout.Size = new Size(528, 282);
             bookInfoLayout.TabIndex = 0;
             // 
             // lblBookName
             // 
             lblBookName.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblBookName.AutoSize = true;
-            lblBookName.Location = new Point(27, 15);
-            lblBookName.Margin = new Padding(0, 0, 10, 0);
+            lblBookName.Font = new Font("Microsoft Sans Serif", 10F);
+            lblBookName.Location = new Point(66, 17);
+            lblBookName.Margin = new Padding(0, 5, 10, 5);
             lblBookName.Name = "lblBookName";
-            lblBookName.Size = new Size(98, 17);
+            lblBookName.Size = new Size(93, 17);
             lblBookName.TabIndex = 0;
             lblBookName.Text = "单词本名称：";
             lblBookName.TextAlign = ContentAlignment.MiddleRight;
@@ -128,20 +129,22 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             // 
             txtBookName.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             txtBookName.Font = new Font("Microsoft Sans Serif", 10F);
-            txtBookName.Location = new Point(138, 20);
-            txtBookName.Margin = new Padding(3, 5, 3, 5);
+            txtBookName.Location = new Point(122, 17);
+            txtBookName.Margin = new Padding(5, 5, 0, 5);
             txtBookName.Name = "txtBookName";
-            txtBookName.Size = new Size(276, 23);
+            txtBookName.Size = new Size(383, 23);
             txtBookName.TabIndex = 1;
+            txtBookName.TabStop = true;
             // 
             // lblDescription
             // 
             lblDescription.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblDescription.AutoSize = true;
-            lblDescription.Location = new Point(72, 48);
-            lblDescription.Margin = new Padding(0, 0, 10, 0);
+            lblDescription.Font = new Font("Microsoft Sans Serif", 10F);
+            lblDescription.Location = new Point(106, 62);
+            lblDescription.Margin = new Padding(0, 5, 10, 0);
             lblDescription.Name = "lblDescription";
-            lblDescription.Size = new Size(53, 17);
+            lblDescription.Size = new Size(43, 17);
             lblDescription.TabIndex = 2;
             lblDescription.Text = "描述：";
             lblDescription.TextAlign = ContentAlignment.MiddleRight;
@@ -150,22 +153,24 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             // 
             txtDescription.Dock = DockStyle.Fill;
             txtDescription.Font = new Font("Microsoft Sans Serif", 10F);
-            txtDescription.Location = new Point(138, 53);
-            txtDescription.Margin = new Padding(3, 5, 3, 5);
+            txtDescription.Location = new Point(122, 62);
+            txtDescription.Margin = new Padding(5, 5, 0, 5);
             txtDescription.Multiline = true;
             txtDescription.Name = "txtDescription";
             txtDescription.ScrollBars = ScrollBars.Vertical;
-            txtDescription.Size = new Size(276, 23);
+            txtDescription.Size = new Size(383, 96);
             txtDescription.TabIndex = 3;
+            txtDescription.TabStop = true;
             // 
             // lblCategory
             // 
             lblCategory.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblCategory.AutoSize = true;
-            lblCategory.Location = new Point(72, 81);
-            lblCategory.Margin = new Padding(0, 0, 10, 0);
+            lblCategory.Font = new Font("Microsoft Sans Serif", 10F);
+            lblCategory.Location = new Point(106, 162);
+            lblCategory.Margin = new Padding(0, 5, 10, 5);
             lblCategory.Name = "lblCategory";
-            lblCategory.Size = new Size(53, 17);
+            lblCategory.Size = new Size(43, 17);
             lblCategory.TabIndex = 4;
             lblCategory.Text = "分类：";
             lblCategory.TextAlign = ContentAlignment.MiddleRight;
@@ -176,20 +181,22 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             cmbCategory.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbCategory.Font = new Font("Microsoft Sans Serif", 10F);
             cmbCategory.FormattingEnabled = true;
-            cmbCategory.Location = new Point(138, 86);
-            cmbCategory.Margin = new Padding(3, 5, 3, 5);
+            cmbCategory.Location = new Point(122, 162);
+            cmbCategory.Margin = new Padding(5, 5, 0, 5);
             cmbCategory.Name = "cmbCategory";
-            cmbCategory.Size = new Size(276, 24);
+            cmbCategory.Size = new Size(383, 24);
             cmbCategory.TabIndex = 5;
+            cmbCategory.TabStop = true;
             // 
             // lblEducationLevel
             // 
             lblEducationLevel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblEducationLevel.AutoSize = true;
-            lblEducationLevel.Location = new Point(42, 114);
-            lblEducationLevel.Margin = new Padding(0, 0, 10, 0);
+            lblEducationLevel.Font = new Font("Microsoft Sans Serif", 10F);
+            lblEducationLevel.Location = new Point(76, 212);
+            lblEducationLevel.Margin = new Padding(0, 5, 10, 5);
             lblEducationLevel.Name = "lblEducationLevel";
-            lblEducationLevel.Size = new Size(83, 17);
+            lblEducationLevel.Size = new Size(73, 17);
             lblEducationLevel.TabIndex = 6;
             lblEducationLevel.Text = "教育阶段：";
             lblEducationLevel.TextAlign = ContentAlignment.MiddleRight;
@@ -200,21 +207,23 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             cmbEducationLevel.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbEducationLevel.Font = new Font("Microsoft Sans Serif", 10F);
             cmbEducationLevel.FormattingEnabled = true;
-            cmbEducationLevel.Location = new Point(138, 119);
-            cmbEducationLevel.Margin = new Padding(3, 5, 3, 5);
+            cmbEducationLevel.Location = new Point(122, 212);
+            cmbEducationLevel.Margin = new Padding(5, 5, 0, 5);
             cmbEducationLevel.Name = "cmbEducationLevel";
-            cmbEducationLevel.Size = new Size(276, 24);
+            cmbEducationLevel.Size = new Size(383, 24);
             cmbEducationLevel.TabIndex = 7;
+            cmbEducationLevel.TabStop = true;
             cmbEducationLevel.SelectedIndexChanged += CmbEducationLevel_SelectedIndexChanged;
             // 
             // lblGrade
             // 
             lblGrade.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblGrade.AutoSize = true;
-            lblGrade.Location = new Point(72, 147);
-            lblGrade.Margin = new Padding(0, 0, 10, 0);
+            lblGrade.Font = new Font("Microsoft Sans Serif", 10F);
+            lblGrade.Location = new Point(106, 262);
+            lblGrade.Margin = new Padding(0, 5, 10, 5);
             lblGrade.Name = "lblGrade";
-            lblGrade.Size = new Size(53, 17);
+            lblGrade.Size = new Size(43, 17);
             lblGrade.TabIndex = 8;
             lblGrade.Text = "年级：";
             lblGrade.TextAlign = ContentAlignment.MiddleRight;
@@ -225,20 +234,22 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             cmbGrade.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbGrade.Font = new Font("Microsoft Sans Serif", 10F);
             cmbGrade.FormattingEnabled = true;
-            cmbGrade.Location = new Point(138, 152);
-            cmbGrade.Margin = new Padding(3, 5, 3, 5);
+            cmbGrade.Location = new Point(122, 262);
+            cmbGrade.Margin = new Padding(5, 5, 0, 5);
             cmbGrade.Name = "cmbGrade";
-            cmbGrade.Size = new Size(276, 24);
+            cmbGrade.Size = new Size(383, 24);
             cmbGrade.TabIndex = 9;
+            cmbGrade.TabStop = true;
             // 
             // lblStatus
             // 
             lblStatus.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblStatus.AutoSize = true;
-            lblStatus.Location = new Point(72, 180);
-            lblStatus.Margin = new Padding(0, 0, 10, 0);
+            lblStatus.Font = new Font("Microsoft Sans Serif", 10F);
+            lblStatus.Location = new Point(106, 312);
+            lblStatus.Margin = new Padding(0, 5, 10, 5);
             lblStatus.Name = "lblStatus";
-            lblStatus.Size = new Size(53, 17);
+            lblStatus.Size = new Size(43, 17);
             lblStatus.TabIndex = 10;
             lblStatus.Text = "状态：";
             lblStatus.TextAlign = ContentAlignment.MiddleRight;
@@ -249,32 +260,34 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             cmbStatus.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbStatus.Font = new Font("Microsoft Sans Serif", 10F);
             cmbStatus.FormattingEnabled = true;
-            cmbStatus.Location = new Point(138, 187);
-            cmbStatus.Margin = new Padding(3, 5, 3, 5);
+            cmbStatus.Location = new Point(122, 312);
+            cmbStatus.Margin = new Padding(5, 5, 0, 5);
             cmbStatus.Name = "cmbStatus";
-            cmbStatus.Size = new Size(276, 24);
+            cmbStatus.Size = new Size(383, 24);
             cmbStatus.TabIndex = 11;
+            cmbStatus.TabStop = true;
             // 
             // buttonPanel
             // 
             buttonPanel.Controls.Add(btnSave);
             buttonPanel.Controls.Add(btnCancel);
             buttonPanel.Dock = DockStyle.Fill;
-            buttonPanel.Location = new Point(23, 284);
+            buttonPanel.Location = new Point(23, 333);
             buttonPanel.Name = "buttonPanel";
-            buttonPanel.Padding = new Padding(0, 10, 0, 0);
-            buttonPanel.Size = new Size(438, 54);
+            buttonPanel.Padding = new Padding(0, 10, 20, 0);
+            buttonPanel.Size = new Size(534, 64);
             buttonPanel.TabIndex = 1;
             // 
             // btnSave
             // 
-            btnSave.BackColor = Color.FromArgb(0, 123, 255);
+            btnSave.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnSave.BackColor = Color.FromArgb(40, 167, 69);
             btnSave.FlatStyle = FlatStyle.Flat;
             btnSave.Font = new Font("Microsoft Sans Serif", 10F, FontStyle.Bold);
             btnSave.ForeColor = Color.White;
-            btnSave.Location = new Point(258, 10);
+            btnSave.Location = new Point(324, 10);
             btnSave.Name = "btnSave";
-            btnSave.Size = new Size(80, 35);
+            btnSave.Size = new Size(100, 40);
             btnSave.TabIndex = 0;
             btnSave.Text = "保存";
             btnSave.UseVisualStyleBackColor = false;
@@ -282,13 +295,14 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             // 
             // btnCancel
             // 
+            btnCancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnCancel.BackColor = Color.FromArgb(108, 117, 125);
             btnCancel.FlatStyle = FlatStyle.Flat;
             btnCancel.Font = new Font("Microsoft Sans Serif", 10F, FontStyle.Bold);
             btnCancel.ForeColor = Color.White;
-            btnCancel.Location = new Point(344, 10);
+            btnCancel.Location = new Point(430, 10);
             btnCancel.Name = "btnCancel";
-            btnCancel.Size = new Size(80, 35);
+            btnCancel.Size = new Size(100, 40);
             btnCancel.TabIndex = 1;
             btnCancel.Text = "取消";
             btnCancel.UseVisualStyleBackColor = false;
@@ -298,7 +312,7 @@ namespace Ruoyu.Study.Vocabulary.Test.Forms
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(484, 361);
+            ClientSize = new Size(580, 420);
             Controls.Add(mainLayout);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
