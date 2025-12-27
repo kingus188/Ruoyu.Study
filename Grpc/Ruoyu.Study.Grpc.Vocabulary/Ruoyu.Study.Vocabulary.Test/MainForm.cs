@@ -60,24 +60,50 @@ public partial class MainForm : Form
 
         // 初始化单词本管理页面布局
         InitializeBookManagerLayout();
+
+        // 加载单词本列表到下拉框
+        LoadBooksToList();
     }
 
     private void InitializeBookManagerLayout()
     {
-        // 清除所有控件
-        tabPage1.Controls.Clear();
-
-        // 创建容器面板，为分页控件留出顶部空间
-        Panel containerPanel = new Panel();
-        containerPanel.Dock = DockStyle.Fill;
-        containerPanel.Padding = new Padding(0, 10, 0, 0); // 顶部留出10像素空间
-
-        // 添加BookManager控件到容器面板
+        // 将BookManager控件添加到tabPage1
         bookManager.Dock = DockStyle.Fill;
-        containerPanel.Controls.Add(bookManager);
+        tabPage1.Controls.Add(bookManager);
+    }
 
-        // 将容器面板添加到tabPage1
-        tabPage1.Controls.Add(containerPanel);
+    private async void LoadBooksToList()
+    {
+        try
+        {
+            ShowStatus("正在加载单词本列表...");
+            
+            // 调用gRPC服务获取所有单词本
+            var response = await _vocabularyBookClient.GetAllAsync(new Google.Protobuf.WellKnownTypes.Empty());
+            
+            // 清空下拉框并添加数据
+            cmbBookId.Items.Clear();
+            foreach (var book in response.Books)
+            {
+                cmbBookId.Items.Add(new { Id = book.Id, Name = book.BookName });
+            }
+            
+            // 设置显示的文本和值
+            cmbBookId.DisplayMember = "Name";
+            cmbBookId.ValueMember = "Id";
+            
+            // 默认选中第一个单词本
+            if (cmbBookId.Items.Count > 0)
+            {
+                cmbBookId.SelectedIndex = 0;
+            }
+            
+            ShowStatus("单词本列表加载完成");
+        } catch (Exception ex)
+        {
+            ShowStatus("加载单词本列表失败: " + ex.Message);
+            MessageBox.Show("加载单词本列表失败: " + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     #region 单词本管理事件处理
@@ -150,6 +176,112 @@ public partial class MainForm : Form
             rtbResult.SelectionColor = Color.Blue;
             rtbResult.AppendText($"\n[状态] {status}");
             rtbResult.ScrollToCaret();
+        }
+    }
+
+    private async void btnAddOrUpdateWord_Click(object sender, EventArgs e)
+    {
+        try
+        {
+            // 验证必填字段
+            if (string.IsNullOrWhiteSpace(txtWord.Text))
+            {
+                MessageBox.Show("请输入单词拼写", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(txtMeaning.Text))
+            {
+                MessageBox.Show("请输入单词词义", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(txtPartOfSpeech.Text))
+            {
+                MessageBox.Show("请输入单词词性", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            if (cmbBookId.SelectedItem == null)
+            {
+                MessageBox.Show("请选择单词本", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            // 获取选中的单词本ID
+            var selectedBook = cmbBookId.SelectedItem as dynamic;
+            var bookId = selectedBook.Id;
+
+            // 创建请求对象
+            var request = new AddOrUpdateRequest
+            {
+                Word = new VocabularyDto
+                {
+                    Word = txtWord.Text.Trim(),
+                    Phonetic = txtPhonetic.Text.Trim()
+                },
+                Meaning = new VocabularyMeaningDto
+                {
+                    BookId = bookId,
+                    PartOfSpeech = txtPartOfSpeech.Text.Trim(),
+                    Meaning = txtMeaning.Text.Trim(),
+                    Example = txtExample.Text.Trim()
+                }
+            };
+
+            ShowStatus("正在添加/修改单词...");
+
+            // 调用gRPC服务
+            var result = await _vocabularyClient.AddOrUpdateAsync(request);
+
+            // 显示结果
+            rtbResult.Clear();
+            if (result.Success)
+            {
+                rtbResult.SelectionColor = Color.Green;
+                rtbResult.AppendText($"操作成功！\n\n");
+                rtbResult.SelectionColor = Color.Black;
+                rtbResult.AppendText($"单词: {txtWord.Text.Trim()}\n");
+                if (!string.IsNullOrWhiteSpace(txtPhonetic.Text))
+                {
+                    rtbResult.AppendText($"音标: {txtPhonetic.Text.Trim()}\n");
+                }
+                rtbResult.AppendText($"词性: {txtPartOfSpeech.Text.Trim()}\n");
+                rtbResult.AppendText($"词义: {txtMeaning.Text.Trim()}\n");
+                if (!string.IsNullOrWhiteSpace(txtExample.Text))
+                {
+                    rtbResult.AppendText($"例句: {txtExample.Text.Trim()}\n");
+                }
+            }
+            else
+            {
+                rtbResult.SelectionColor = Color.Red;
+                rtbResult.AppendText($"操作失败！\n");
+                rtbResult.SelectionColor = Color.Black;
+                rtbResult.AppendText($"服务返回失败状态");
+            }
+
+            if (result.Success)
+            {
+                ShowStatus("单词添加/修改成功");
+            }
+            else
+            {
+                ShowStatus("单词添加/修改失败: 服务返回失败状态");
+            }
+
+            // 切换到结果标签页
+            tabControl1.SelectedTab = tabPageResult;
+
+        }
+        catch (Exception ex)
+        {
+            ShowStatus($"操作失败: {ex.Message}");
+            rtbResult.Clear();
+            rtbResult.SelectionColor = Color.Red;
+            rtbResult.AppendText($"操作失败: {ex.Message}\n\n");
+            rtbResult.AppendText($"堆栈跟踪: {ex.StackTrace}");
+            tabControl1.SelectedTab = tabPageResult;
         }
     }
 
