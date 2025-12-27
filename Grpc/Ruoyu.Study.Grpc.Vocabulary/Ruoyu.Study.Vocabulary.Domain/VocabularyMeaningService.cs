@@ -1,4 +1,4 @@
-﻿using Qz.Infra.Database;
+using Qz.Infra.Database;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Input;
 using Ruoyu.Study.Vocabulary.Infra.Database.Entity;
@@ -22,6 +22,8 @@ public static class VocabularyMeaningService
             throw new ArgumentNullException($"Book Id can not be null");
         if (string.IsNullOrWhiteSpace(entity.PartOfSpeech))
             throw new ArgumentNullException($"Part of speech can not be null");
+        if (string.IsNullOrWhiteSpace(entity.Meaning))
+            throw new ArgumentNullException($"Meaning can not be null");
 
         var existing = FindExisting(db, tran, 
             vocabularyId, entity.BookId, entity.PartOfSpeech);
@@ -58,21 +60,35 @@ public static class VocabularyMeaningService
         VocabularyMeaning existing, VocabularyMeaning meaning)
     {
         var input = new InputValues();
+        
+        // 先更新existing对象的属性
         if (!string.IsNullOrWhiteSpace(meaning.PartOfSpeech) && meaning.PartOfSpeech != existing.PartOfSpeech)
+        {
             input.Add(VocabularyMeaningTable.PartOfSpeech, meaning.PartOfSpeech);
+            existing.PartOfSpeech = meaning.PartOfSpeech;
+        }
         if (!string.IsNullOrWhiteSpace(meaning.Meaning) && meaning.Meaning != existing.Meaning)
+        {
             input.Add(VocabularyMeaningTable.Meaning, meaning.Meaning);
+            existing.Meaning = meaning.Meaning;
+        }
         if (!string.IsNullOrWhiteSpace(meaning.Example) && meaning.Example != existing.Example)
+        {
             input.Add(VocabularyMeaningTable.Example, meaning.Example);
+            existing.Example = meaning.Example;
+        }
 
         if (input.Items.Count == 0)
             return Result<VocabularyMeaning>.Ok(existing);
 
-        input.Add(VocabularyMeaningTable.UpdatedAt, DateTime.UtcNow);
-        var where = new WhereConditions().Add(VocabularyMeaningTable.Id, meaning.Id);
+        // 更新更新时间
+        existing.UpdatedAt = DateTime.UtcNow;
+        input.Add(VocabularyMeaningTable.UpdatedAt, existing.UpdatedAt);
+        
+        var where = new WhereConditions().Add(VocabularyMeaningTable.Id, existing.Id);
 
         return db.Update(VocabularyMeaningTable.TableName, input, where, null, tran) == 1
-            ? Result<VocabularyMeaning>.Ok(meaning)
+            ? Result<VocabularyMeaning>.Ok(existing)
             : Result<VocabularyMeaning>.Fail("Update meaning failed");
     }
 }

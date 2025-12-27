@@ -1,4 +1,4 @@
-﻿using Qz.Infra.Database;
+using Qz.Infra.Database;
 using Qz.Infra.Database.Condition;
 using Qz.Infra.Database.Input;
 using Qz.Infra.Database.Params;
@@ -92,27 +92,34 @@ public static class VocabularyService
         Infra.Database.Entity.Vocabulary existing, Infra.Database.Entity.Vocabulary entity)
     {
         var input = new InputValues();
+        
+        // 在添加到input的同时更新existing对象的属性
         if (!string.IsNullOrWhiteSpace(entity.Word)
             && entity.Word != existing.Word)
         {
             if (FindSameWord(db, tran, entity.Word) != null)
                 throw new Exception("Word already exists");
             input.Add(VocabularyTable.Word, entity.Word);
+            existing.Word = entity.Word;
         }
         if (!string.IsNullOrWhiteSpace(entity.Phonetic)
             && entity.Phonetic != existing.Phonetic)
         {
             input.Add(VocabularyTable.Phonetic, entity.Phonetic);
+            existing.Phonetic = entity.Phonetic;
         }
         if (input.Items.Count == 0)
         {
-            return Result<Infra.Database.Entity.Vocabulary>.Ok(entity);
+            return Result<Infra.Database.Entity.Vocabulary>.Ok(existing);
         }
-        input.Add(VocabularyTable.UpdatedAt, DateTime.UtcNow);
+        
+        // 更新更新时间
+        existing.UpdatedAt = DateTime.UtcNow;
+        input.Add(VocabularyTable.UpdatedAt, existing.UpdatedAt);
 
-        var where = new WhereConditions().Add(VocabularyTable.Id, entity.Id);
+        var where = new WhereConditions().Add(VocabularyTable.Id, existing.Id);
         return db.Update(VocabularyTable.TableName, input, where, null, tran) == 1
-            ? Result<Infra.Database.Entity.Vocabulary>.Ok(entity)
+            ? Result<Infra.Database.Entity.Vocabulary>.Ok(existing)
             : throw new Exception("Update failed");
     }
 
