@@ -28,6 +28,11 @@ public partial class CtlWordManager : UserControl
         await LoadBooksToList();
     }
 
+    private async void btnRefreshBooks_Click(object sender, EventArgs e)
+    {
+        await LoadBooksToList();
+    }
+
     private async Task LoadBooksToList()
     {
         try
