@@ -1,0 +1,286 @@
+syntax = "proto3";
+
+package ruoyu.study.student.v1;
+
+import "Protos/student.common.proto";
+import "google/protobuf/empty.proto";
+
+option csharp_namespace = "Ruoyu.Study.Student.Contract.Protos";
+
+// 学生学习服务 - 管理学生个人学习数据
+service StudentLearningGrpcService {
+  
+  // ========== 学生档案管理 ==========
+  // 创建学生档案
+  rpc CreateStudentProfile(CreateStudentProfileRequest) returns (StudentProfileDto);
+  
+  // 更新学生档案
+  rpc UpdateStudentProfile(UpdateStudentProfileRequest) returns (BoolResponse);
+  
+  // 获取学生档案
+  rpc GetStudentProfile(IdRequest) returns (StudentProfileDto);
+  
+  // 根据分数段获取学生分类
+  rpc GetStudentLevel(GetStudentLevelRequest) returns (StudentLevelResponse);
+  
+  // ========== 个人词汇学习管理 ==========
+  // 导入单词到学生个人词库
+  rpc ImportVocabulary(ImportVocabularyRequest) returns (ImportVocabularyResponse);
+  
+  // 获取学生待复习的单词列表
+  rpc GetReviewWords(GetReviewWordsRequest) returns (VocabularyListResponse);
+  
+  // 记录单词复习结果
+  rpc RecordReview(RecordReviewRequest) returns (BoolResponse);
+  
+  // 获取学生学习进度统计
+  rpc GetLearningProgress(GetLearningProgressRequest) returns (LearningProgressDto);
+  
+  // 获取学生已选择的单词书列表
+  rpc GetSelectedBooks(IdRequest) returns (BookIdListResponse);
+  
+  // 更新单词掌握程度
+  rpc UpdateMasteryLevel(UpdateMasteryLevelRequest) returns (BoolResponse);
+  
+  // ========== 打卡系统 ==========
+  // 创建每日打卡任务
+  rpc CreateDailyCheckIn(CreateDailyCheckInRequest) returns (DailyCheckInDto);
+  
+  // 记录打卡完成
+  rpc CompleteCheckIn(CompleteCheckInRequest) returns (BoolResponse);
+  
+  // 获取连续打卡天数
+  rpc GetConsecutiveDays(IdRequest) returns (ConsecutiveDaysResponse);
+  
+  // 获取打卡日历
+  rpc GetCheckInCalendar(GetCheckInCalendarRequest) returns (CheckInCalendarResponse);
+  
+  // 获取今日打卡状态
+  rpc GetTodayCheckInStatus(IdRequest) returns (TodayCheckInStatusResponse);
+  
+  // ========== 学习统计 ==========
+  // 获取学习统计概览
+  rpc GetLearningStats(IdRequest) returns (LearningStatsResponse);
+  
+  // 获取词汇学习历史
+  rpc GetVocabularyLearningHistory(GetVocabularyLearningHistoryRequest) returns (VocabularyLearningHistoryResponse);
+}
+
+// ========== 学生档案相关 ==========
+message CreateStudentProfileRequest {
+  string name = 1;
+  int32 grade = 2;
+  int32 current_score = 3;
+}
+
+message UpdateStudentProfileRequest {
+  string student_id = 1;
+  string name = 2;
+  int32 grade = 3;
+  int32 current_score = 4;
+}
+
+message GetStudentLevelRequest {
+  int32 score = 1;
+}
+
+message StudentLevelResponse {
+  StudentLevel level = 1;
+  string level_name = 2;
+}
+
+message StudentProfileDto {
+  string id = 1;
+  string name = 2;
+  int32 grade = 3;
+  int32 current_score = 4;
+  StudentLevel level = 5;
+  string created_at = 6;
+  string updated_at = 7;
+}
+
+// ========== 词汇学习相关 ==========
+message ImportVocabularyRequest {
+  string student_id = 1;
+  string book_id = 2;
+  repeated string word_ids = 3;
+}
+
+message ImportVocabularyResponse {
+  int32 imported_count = 1;
+  int32 skipped_count = 2;
+}
+
+message GetReviewWordsRequest {
+  string student_id = 1;
+  string book_id = 2;
+  int32 count = 3;
+}
+
+message RecordReviewRequest {
+  string student_id = 1;
+  string book_id = 2;
+  string word_id = 3;
+  bool is_correct = 4;
+}
+
+message GetLearningProgressRequest {
+  string student_id = 1;
+  string book_id = 2;
+}
+
+message LearningProgressDto {
+  string book_id = 1;
+  int32 imported = 2;
+  int32 learned = 3;
+  int32 due = 4;
+  int32 mastered = 5;
+  double completion_rate = 6;
+  repeated DailyStat daily_stats = 7;
+}
+
+message DailyStat {
+  string date = 1;
+  int32 review_count = 2;
+  int32 correct_count = 3;
+}
+
+message BookIdListResponse {
+  repeated string book_ids = 1;
+}
+
+message UpdateMasteryLevelRequest {
+  string student_id = 1;
+  string book_id = 2;
+  string word_id = 3;
+  MasteryLevel level = 4;
+}
+
+message VocabularyListResponse {
+  repeated StudentVocabularyDto words = 1;
+}
+
+message StudentVocabularyDto {
+  string id = 1;
+  string word_id = 2;
+  string word = 3;
+  string book_id = 4;
+  int32 review_count = 5;
+  int32 correct_count = 6;
+  string next_review = 7;
+  string last_review = 8;
+  MasteryLevel mastery_level = 9;
+}
+
+// ========== 打卡相关 ==========
+message CreateDailyCheckInRequest {
+  string student_id = 1;
+  string date = 2;  // yyyy-MM-dd，为空则使用今天
+}
+
+message DailyCheckInDto {
+  string check_in_id = 1;
+  string student_id = 2;
+  string date = 3;
+  repeated CheckInItem items = 4;
+  bool is_completed = 5;
+  string created_at = 6;
+}
+
+message CheckInItem {
+  string item_id = 1;
+  CheckInItemType type = 2;
+  string word_id = 3;
+  string word = 4;
+  bool is_completed = 5;
+  string completed_at = 6;
+}
+
+message CompleteCheckInRequest {
+  string check_in_id = 1;
+  string item_id = 2;
+}
+
+message ConsecutiveDaysResponse {
+  int32 consecutive_days = 1;
+  int32 total_check_ins = 2;
+  int32 longest_streak = 3;
+}
+
+message GetCheckInCalendarRequest {
+  string student_id = 1;
+  int32 year = 2;
+  int32 month = 3;
+}
+
+message CheckInCalendarResponse {
+  repeated CheckInDay days = 1;
+}
+
+message CheckInDay {
+  string date = 1;
+  bool is_checked_in = 2;
+  bool is_completed = 3;
+  int32 completed_items = 4;
+  int32 total_items = 5;
+}
+
+message TodayCheckInStatusResponse {
+  bool has_check_in = 1;
+  bool is_completed = 2;
+  int32 completed_items = 3;
+  int32 total_items = 4;
+  string check_in_id = 5;
+}
+
+// ========== 学习统计相关 ==========
+message LearningStatsResponse {
+  string student_id = 1;
+  int32 total_vocabulary = 2;
+  int32 mastered_vocabulary = 3;
+  int32 total_check_ins = 4;
+  int32 consecutive_days = 5;
+  double average_accuracy = 6;
+  repeated BookStat book_stats = 7;
+}
+
+message BookStat {
+  string book_id = 1;
+  string book_name = 2;
+  int32 total_words = 3;
+  int32 learned_words = 4;
+  int32 mastered_words = 5;
+  double progress_percentage = 6;
+}
+
+message GetVocabularyLearningHistoryRequest {
+  string student_id = 1;
+  string book_id = 2;
+  string word_id = 3;
+  PageRequest page = 4;
+}
+
+message VocabularyLearningHistoryResponse {
+  repeated VocabularyLearningRecord records = 1;
+  PageMeta page_meta = 2;
+}
+
+message VocabularyLearningHistoryItem {
+  string id = 1;
+  string word_id = 2;
+  string word = 3;
+  int32 review_count = 4;
+  int32 correct_count = 5;
+  string first_learned_at = 6;
+  string last_reviewed_at = 7;
+  MasteryLevel mastery_level = 8;
+}
+
+message VocabularyLearningRecord {
+  string id = 1;
+  string word_id = 2;
+  string word = 3;
+  bool is_correct = 4;
+  string reviewed_at = 5;
+  int32 review_count_at_time = 6;
+}
