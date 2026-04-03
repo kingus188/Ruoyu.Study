@@ -11,8 +11,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Ruoyu.Study.QuestionBank.Contract\Ruoyu.Study.QuestionBank.Contract.csproj" />
-    <ProjectReference Include="..\Ruoyu.Study.QuestionBank.Database\Ruoyu.Study.QuestionBank.Database.csproj" />
+    <ProjectReference Include="..\Contract\Ruoyu.Study.QuestionBank.Contract.csproj" />
+    <ProjectReference Include="..\Database\Ruoyu.Study.QuestionBank.Database.csproj" />
   </ItemGroup>
 
 </Project>
