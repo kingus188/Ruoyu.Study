@@ -16,7 +16,7 @@ public interface IMistakeService
     Task<Mistake?> GetAsync(string id);
     Task<Mistake?> GetByStudentAsync(string id, string studentId);
     Task<(List<Mistake> items, int totalPages, int totalCount)> SearchAsync(
-        string studentId, int? subject, int? grade, int? type, int page, int size);
+        string studentId, int? subject, int? grade, int? type, DateTime? startDate, DateTime? endDate, int page, int size);
     Task<bool> UpdateAsync(Mistake entity);
     Task<bool> DeleteAsync(string id);
     Task<bool> ArchiveAsync(string id);
@@ -54,7 +54,7 @@ public class MistakeService : IMistakeService
     }
 
     public async Task<(List<Mistake> items, int totalPages, int totalCount)> SearchAsync(
-        string studentId, int? subject, int? grade, int? type, int page, int size)
+        string studentId, int? subject, int? grade, int? type, DateTime? startDate, DateTime? endDate, int page, int size)
     {
         var query = _dbContext.Mistakes.Where(m => m.StudentId == studentId && !m.IsArchived);
 
@@ -71,6 +71,16 @@ public class MistakeService : IMistakeService
         if (type.HasValue && type.Value > 0)
         {
             query = query.Where(m => m.Type == type.Value);
+        }
+
+        if (startDate.HasValue)
+        {
+            query = query.Where(m => m.Date >= startDate.Value);
+        }
+
+        if (endDate.HasValue)
+        {
+            query = query.Where(m => m.Date <= endDate.Value);
         }
 
         var totalCount = await query.CountAsync();

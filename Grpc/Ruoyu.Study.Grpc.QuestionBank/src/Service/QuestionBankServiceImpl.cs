@@ -370,11 +370,25 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
     public override async Task<MistakePageResult> GetMistakeList(GetMistakeListRequest request, ServerCallContext context)
     {
+        DateTime? startDate = null;
+        DateTime? endDate = null;
+
+        if (!string.IsNullOrEmpty(request.StartDate) && DateTime.TryParse(request.StartDate, out var parsedStart))
+        {
+            startDate = parsedStart;
+        }
+
+        if (!string.IsNullOrEmpty(request.EndDate) && DateTime.TryParse(request.EndDate, out var parsedEnd))
+        {
+            endDate = parsedEnd;
+        }
+
         var result = await _mistakeService.SearchAsync(
             request.StudentId,
             request.Subject > 0 ? request.Subject : null,
             request.Grade > 0 ? request.Grade : null,
             (int)request.Type > 0 ? (int?)request.Type : null,
+            startDate, endDate,
             request.Page, request.Size);
 
         return new MistakePageResult

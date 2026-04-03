@@ -36,20 +36,22 @@ public class QuestionBankDbContext : DbContext
         modelBuilder.Entity<Question>(entity =>
         {
             entity.HasIndex(e => new { e.Subject, e.Grade });
+            entity.HasIndex(e => new { e.Subject, e.Grade, e.Level });
+            entity.HasIndex(e => new { e.Subject, e.Grade, e.Type });
             entity.HasIndex(e => e.MistakeId);
             entity.HasIndex(e => e.CreatedAt);
-            entity.HasIndex(e => e.Level);
-            entity.HasIndex(e => e.Type);
-            entity.HasIndex(e => e.PicturePaths);
+            entity.HasIndex(e => e.UserId);
         });
 
         // Mistake 配置
         modelBuilder.Entity<Mistake>(entity =>
         {
             entity.HasIndex(e => e.StudentId);
-            entity.HasIndex(e => new { e.StudentId, e.Subject, e.Grade });
+            entity.HasIndex(e => new { e.StudentId, e.Subject, e.Grade, e.IsArchived });
             entity.HasIndex(e => e.Type);
             entity.HasIndex(e => e.IsArchived);
+            entity.HasIndex(e => e.Date);
+            entity.HasIndex(e => e.CreatedAt);
         });
 
         // QuestionKnowledge 配置
@@ -72,7 +74,7 @@ public class QuestionBankDbContext : DbContext
         // ProcessLog 配置
         modelBuilder.Entity<ProcessLog>(entity =>
         {
-            entity.HasIndex(e => e.MistakeId);
+            entity.HasIndex(e => new { e.MistakeId, e.CreatedAt });
             entity.HasIndex(e => e.CreatedAt);
 
             entity.HasOne(e => e.Mistake)
