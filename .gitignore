@@ -103,3 +103,4 @@ yarn-error.log*
 *.DotSettings
 /Grpc/Ruoyu.Grpc.QrCodeGenerator/Ruoyu.QrCodeGenerator.Host/.config
 /Grpc/Ruoyu.Grpc.QrCodeGenerator/Ruoyu.QrCodeGenerator.Host/Properties/PublishProfiles/*.pubxml
+.claude
