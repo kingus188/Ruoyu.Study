@@ -1,0 +1,487 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Grpc.Core;
+using Mapster;
+using Ruoyu.Study.QuestionBank.Contract.Protos;
+using Ruoyu.Study.QuestionBank.Database.Entity;
+using Ruoyu.Study.QuestionBank.Domain.Services;
+
+namespace Ruoyu.Study.QuestionBank.Service;
+
+public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcServiceBase
+{
+    private readonly IQuestionService _questionService;
+    private readonly IKnowledgeService _knowledgeService;
+    private readonly IMistakeService _mistakeService;
+    private readonly IQuestionKnowledgeService _questionKnowledgeService;
+    private readonly IProcessLogService _processLogService;
+
+    public QuestionBankServiceImpl(
+        IQuestionService questionService,
+        IKnowledgeService knowledgeService,
+        IMistakeService mistakeService,
+        IQuestionKnowledgeService questionKnowledgeService,
+        IProcessLogService processLogService)
+    {
+        _questionService = questionService;
+        _knowledgeService = knowledgeService;
+        _mistakeService = mistakeService;
+        _questionKnowledgeService = questionKnowledgeService;
+        _processLogService = processLogService;
+    }
+
+    #region Question Operations
+
+    public override async Task<QuestionDto> GetQuestion(GetQuestionRequest request, ServerCallContext context)
+    {
+        var question = await _questionService.GetAsync(request.QuestionId);
+        if (question == null)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, "Question not found"));
+        }
+        return question.Adapt<QuestionDto>();
+    }
+
+    public override async Task<QuestionPageResult> SearchQuestions(SearchQuestionsRequest request, ServerCallContext context)
+    {
+        var result = await _questionService.SearchAsync(
+            string.IsNullOrWhiteSpace(request.Keyword) ? null : request.Keyword,
+            request.Level > 0 ? request.Level : null,
+            request.Type > 0 ? request.Type : null,
+            request.Subject, request.Grade, request.Page, request.Size);
+
+        return new QuestionPageResult
+        {
+            Items = { result.items.Adapt<List<QuestionDto>>() },
+            TotalPage = result.totalPages,
+            TotalCount = result.totalCount
+        };
+    }
+
+    public override async Task<BoolResponse> AddOrUpdateQuestion(AddOrUpdateQuestionRequest request, ServerCallContext context)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(request.UserId))
+            {
+                throw new RpcException(new Status(StatusCode.InvalidArgument, "User ID is required"));
+            }
+
+            var question = request.Question.Adapt<Question>();
+            var result = await _questionService.AddAsync(request.UserId, question, request.Subject, request.Grade);
+            return new BoolResponse { Success = result != null, ErrorMessage = result == null ? "Failed to add question" : null };
+        }
+        catch (RpcException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return new BoolResponse { Success = false, ErrorMessage = ex.Message };
+        }
+    }
+
+    public override async Task<BoolResponse> DeleteQuestion(IdRequest request, ServerCallContext context)
+    {
+        var success = await _questionService.DeleteAsync(request.Id);
+        return new BoolResponse { Success = success, ErrorMessage = success ? null : "Delete failed" };
+    }
+
+    public override async Task<QuestionDtoList> GetQuestions(GetQuestionsRequest request, ServerCallContext context)
+    {
+        var result = await _questionService.SearchAsync(
+            null,
+            request.Level > 0 ? request.Level : null,
+            request.Type > 0 ? request.Type : null,
+            request.Subject, request.Grade, request.Page, request.Size);
+
+        return new QuestionDtoList
+        {
+            Questions = { result.items.Adapt<List<QuestionDto>>() }
+        };
+    }
+
+    #endregion
+
+    #region Knowledge Operations
+
+    public override async Task<KnowledgeDto> GetKnowledge(IdRequest request, ServerCallContext context)
+    {
+        var knowledge = await _knowledgeService.GetAsync(request.Id);
+        if (knowledge == null)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, "Knowledge not found"));
+        }
+        return knowledge.Adapt<KnowledgeDto>();
+    }
+
+    public override async Task<KnowledgeDtoList> GetAllKnowledges(GetAllKnowledgesRequest request, ServerCallContext context)
+    {
+        var knowledges = await _knowledgeService.GetChildrenAsync(
+            string.IsNullOrEmpty(request.ParentId) ? null : request.ParentId);
+
+        return new KnowledgeDtoList
+        {
+            Knowledges = { knowledges.Adapt<List<KnowledgeDto>>() }
+        };
+    }
+
+    public override async Task<BoolResponse> AddOrUpdateKnowledge(AddOrUpdateKnowledgeRequest request, ServerCallContext context)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(request.UserId))
+            {
+                throw new RpcException(new Status(StatusCode.InvalidArgument, "User ID is required"));
+            }
+
+            var knowledge = request.Knowledge.Adapt<Knowledge>();
+
+            bool success;
+            if (string.IsNullOrEmpty(knowledge.Id))
+            {
+                var result = await _knowledgeService.AddAsync(knowledge, request.UserId);
+                success = result.success;
+                if (result.isDuplicate)
+                {
+                    return new BoolResponse { Success = false, ErrorMessage = "Knowledge already exists" };
+                }
+            }
+            else
+            {
+                var result = await _knowledgeService.UpdateAsync(knowledge, request.UserId);
+                success = result.success;
+                if (result.isReferenced)
+                {
+                    return new BoolResponse { Success = false, ErrorMessage = "Knowledge is referenced and cannot be updated" };
+                }
+            }
+
+            return new BoolResponse { Success = success, ErrorMessage = success ? null : "Operation failed" };
+        }
+        catch (RpcException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return new BoolResponse { Success = false, ErrorMessage = ex.Message };
+        }
+    }
+
+    public override async Task<BoolResponse> DeleteKnowledge(IdRequest request, ServerCallContext context)
+    {
+        try
+        {
+            var result = await _knowledgeService.DeleteAsync(request.Id);
+            if (result.isReferenced)
+            {
+                return new BoolResponse { Success = false, ErrorMessage = "Knowledge is referenced and cannot be deleted" };
+            }
+            return new BoolResponse { Success = result.success, ErrorMessage = result.success ? null : "Delete failed" };
+        }
+        catch (Exception ex)
+        {
+            return new BoolResponse { Success = false, ErrorMessage = ex.Message };
+        }
+    }
+
+    public override async Task<KnowledgeDtoList> GetKnowledgesByGradeAndSubject(GetKnowledgesByGradeAndSubjectRequest request, ServerCallContext context)
+    {
+        var result = await _knowledgeService.GetByGradeAndSubjectAsync(
+            request.Grade, request.Subject, request.Page, request.Size);
+
+        return new KnowledgeDtoList
+        {
+            Knowledges = { result.items.Adapt<List<KnowledgeDto>>() }
+        };
+    }
+
+    public override async Task<KnowledgeDtoList> GetKnowledgeByNameLike(GetKnowledgeByNameLikeRequest request, ServerCallContext context)
+    {
+        var knowledges = await _knowledgeService.GetLikeAsync(request.Name);
+        return new KnowledgeDtoList
+        {
+            Knowledges = { knowledges.Adapt<List<KnowledgeDto>>() }
+        };
+    }
+
+    public override async Task<KnowledgePageResult> GetAllKnowledgesWithPaging(GetAllKnowledgesWithPagingRequest request, ServerCallContext context)
+    {
+        var result = await _knowledgeService.GetAllAsync(request.Page, request.Size);
+        return new KnowledgePageResult
+        {
+            Items = { result.items.Adapt<List<KnowledgeDto>>() },
+            TotalPage = result.totalPages,
+            TotalCount = result.totalCount
+        };
+    }
+
+    #endregion
+
+    #region Question-Knowledge Relations
+
+    public override async Task<BoolResponse> BatchTagKnowledge(BatchTagKnowledgeRequest request, ServerCallContext context)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(request.UserId))
+            {
+                throw new RpcException(new Status(StatusCode.InvalidArgument, "User ID is required"));
+            }
+
+            var tags = new List<(string knowledgeId, double weight)> { (request.KnowledgeId, 1.0) };
+
+            int totalSuccess = 0;
+            foreach (var questionId in request.QuestionIds)
+            {
+                var result = await _questionKnowledgeService.TagAsync(questionId, tags, request.Subject, request.Grade);
+                if (result > 0) totalSuccess++;
+            }
+
+            return new BoolResponse
+            {
+                Success = totalSuccess > 0,
+                ErrorMessage = totalSuccess > 0 ? null : "Failed to tag knowledge to any question"
+            };
+        }
+        catch (RpcException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return new BoolResponse { Success = false, ErrorMessage = ex.Message };
+        }
+    }
+
+    public override async Task<QuestionKnowledgeDtoList> GetQuestionKnowledges(GetQuestionKnowledgesRequest request, ServerCallContext context)
+    {
+        var relations = await _questionKnowledgeService.GetByQuestionAsync(request.QuestionId);
+        return new QuestionKnowledgeDtoList
+        {
+            Relations = { relations.Adapt<List<QuestionKnowledgeDto>>() }
+        };
+    }
+
+    public override async Task<QuestionPageResult> GetQuestionsByKnowledge(GetQuestionsByKnowledgeRequest request, ServerCallContext context)
+    {
+        var questionIds = await _questionKnowledgeService.GetQuestionsByTagAsync(request.KnowledgeId);
+
+        if (questionIds.Count == 0)
+        {
+            return new QuestionPageResult
+            {
+                Items = { },
+                TotalPage = 0,
+                TotalCount = 0
+            };
+        }
+
+        var totalCount = questionIds.Count;
+        var totalPages = (int)Math.Ceiling(totalCount / (double)request.Size);
+        var pagedIds = questionIds
+                       .Skip((request.Page - 1) * request.Size)
+                       .Take(request.Size)
+                       .ToList();
+
+        var questions = await _questionService.GetByIdsAsync(pagedIds);
+
+        return new QuestionPageResult
+        {
+            Items = { questions.Adapt<List<QuestionDto>>() },
+            TotalPage = totalPages,
+            TotalCount = totalCount
+        };
+    }
+
+    public override async Task<BoolResponse> RemoveAllQuestionKnowledges(RemoveAllQuestionKnowledgesRequest request, ServerCallContext context)
+    {
+        try
+        {
+            var success = await _questionKnowledgeService.RemoveAllTagsAsync(request.QuestionId);
+            return new BoolResponse { Success = success, ErrorMessage = success ? null : "Failed to remove all question knowledges" };
+        }
+        catch (Exception ex)
+        {
+            return new BoolResponse { Success = false, ErrorMessage = ex.Message };
+        }
+    }
+
+    #endregion
+
+    #region Mistake Operations
+
+    public override async Task<MistakeDto> AddMistake(AddMistakeRequest request, ServerCallContext context)
+    {
+        var mistake = new Mistake
+        {
+            StudentId = request.StudentId,
+            Subject = request.Subject,
+            Grade = request.Grade,
+            Content = request.Content,
+            CorrectAnswer = request.CorrectAnswer,
+            StudentAnswer = request.StudentAnswer,
+            Comments = request.Comments,
+            LibraryId = string.IsNullOrEmpty(request.LibraryId) ? null : request.LibraryId
+        };
+
+        var result = await _mistakeService.AddAsync(mistake);
+        if (result == null)
+        {
+            throw new RpcException(new Status(StatusCode.Internal, "Failed to add mistake"));
+        }
+
+        return result.Adapt<MistakeDto>();
+    }
+
+    public override async Task<BoolResponse> UpdateMistake(UpdateMistakeRequest request, ServerCallContext context)
+    {
+        var mistake = new Mistake
+        {
+            Id = request.MistakeId,
+            Content = request.Content,
+            CorrectAnswer = request.CorrectAnswer,
+            StudentAnswer = request.StudentAnswer,
+            Comments = request.Comments
+        };
+
+        var success = await _mistakeService.UpdateAsync(mistake);
+        return new BoolResponse { Success = success, ErrorMessage = success ? null : "Update failed" };
+    }
+
+    public override async Task<BoolResponse> DeleteMistake(IdRequest request, ServerCallContext context)
+    {
+        var success = await _mistakeService.DeleteAsync(request.Id);
+        return new BoolResponse { Success = success, ErrorMessage = success ? null : "Delete failed" };
+    }
+
+    public override async Task<MistakeDto> GetMistake(GetMistakeRequest request, ServerCallContext context)
+    {
+        var mistake = await _mistakeService.GetByStudentAsync(request.MistakeId, request.StudentId);
+        if (mistake == null)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, "Mistake not found"));
+        }
+        return mistake.Adapt<MistakeDto>();
+    }
+
+    public override async Task<MistakePageResult> GetMistakeList(GetMistakeListRequest request, ServerCallContext context)
+    {
+        var result = await _mistakeService.SearchAsync(
+            request.StudentId,
+            request.Subject > 0 ? request.Subject : null,
+            request.Grade > 0 ? request.Grade : null,
+            (int)request.Type > 0 ? (int?)request.Type : null,
+            request.Page, request.Size);
+
+        return new MistakePageResult
+        {
+            Items = { result.items.Adapt<List<MistakeDto>>() },
+            PageMeta = new PageMeta
+            {
+                Page = request.Page,
+                Size = request.Size,
+                TotalCount = result.totalCount,
+                TotalPages = result.totalPages
+            }
+        };
+    }
+
+    #endregion
+
+    #region Mistake Analysis
+
+    public override async Task<MistakeTypeResponse> AnalyzeMistakeType(AnalyzeMistakeRequest request, ServerCallContext context)
+    {
+        // 简单的分析逻辑 - 实际项目中可以调用 AI 服务
+        var type = (MistakeType)0; // Unspecified
+        var typeName = "未分类";
+        var reason = "无法分析";
+
+        if (!string.IsNullOrEmpty(request.Content) && !string.IsNullOrEmpty(request.CorrectAnswer))
+        {
+            if (request.Content.Contains("计算") || request.StudentAnswer != request.CorrectAnswer)
+            {
+                type = (MistakeType)2; // Calculation
+                typeName = "计算错误";
+                reason = "题目涉及计算过程，学生答案与正确答案不符";
+            }
+            else if (request.Content.Contains("理解") || request.Content.Contains("意思"))
+            {
+                type = (MistakeType)1; // Comprehension
+                typeName = "理解错误";
+                reason = "学生对题目意思理解有偏差";
+            }
+            else
+            {
+                type = (MistakeType)5; // Other
+                typeName = "其他错误";
+                reason = "需要进一步分析";
+            }
+        }
+
+        return new MistakeTypeResponse
+        {
+            Type = type,
+            TypeName = typeName,
+            AnalysisReason = reason
+        };
+    }
+
+    public override async Task<KnowledgeListResponse> GetMistakeKnowledges(IdRequest request, ServerCallContext context)
+    {
+        // 获取错题关联的知识点
+        var relations = await _questionKnowledgeService.GetByQuestionAsync(request.Id);
+        var knowledgeIds = relations.Select(r => r.KnowledgeId).ToList();
+
+        if (knowledgeIds.Count == 0)
+        {
+            return new KnowledgeListResponse { Knowledges = { } };
+        }
+
+        var knowledges = await _knowledgeService.GetAsync(knowledgeIds);
+        return new KnowledgeListResponse
+        {
+            Knowledges = { knowledges.Adapt<List<KnowledgeDto>>() }
+        };
+    }
+
+    public override async Task<BoolResponse> LogMistakeProcess(LogMistakeProcessRequest request, ServerCallContext context)
+    {
+        try
+        {
+            await _processLogService.AddAsync(
+                request.MistakeId,
+                (int)request.Action,
+                request.Details);
+            return new BoolResponse { Success = true };
+        }
+        catch (Exception ex)
+        {
+            return new BoolResponse { Success = false, ErrorMessage = ex.Message };
+        }
+    }
+
+    public override async Task<ProcessLogListResponse> GetMistakeProcessHistory(IdRequest request, ServerCallContext context)
+    {
+        var logs = await _processLogService.GetByMistakeAsync(request.Id);
+        var result = new ProcessLogListResponse();
+        foreach (var log in logs)
+        {
+            result.Logs.Add(new ProcessLogDto
+            {
+                Id = log.Id,
+                MistakeId = log.MistakeId,
+                Action = (ProcessAction)log.Action,
+                Details = log.Details ?? "",
+                CreatedAt = log.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")
+            });
+        }
+        return result;
+    }
+
+    #endregion
+}

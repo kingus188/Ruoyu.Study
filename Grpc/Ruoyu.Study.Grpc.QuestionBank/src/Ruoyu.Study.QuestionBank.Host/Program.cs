@@ -1,0 +1,102 @@
+using FluentValidation;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Ruoyu.Study.QuestionBank.Database;
+using Ruoyu.Study.QuestionBank.Database.Oss;
+using Ruoyu.Study.QuestionBank.Domain.Services;
+using Ruoyu.Study.QuestionBank.Service;
+using Ruoyu.Study.QuestionBank.Service.Mapping;
+using Ruoyu.Study.QuestionBank.Service.Validation;
+
+var builder = WebApplication.CreateBuilder(args);
+var config = builder.Configuration;
+
+// 注册 Mapster 映射配置
+MappingConfig.RegisterMappings();
+
+// 获取数据库连接字符串
+var connectionString = config.GetConnectionString("Default") ?? "Host=localhost;Database=ruoyu_study_questionbank;Username=postgres;Password=postgres";
+
+// 注册 EF Core DbContext
+builder.Services.AddDbContext<QuestionBankDbContext>(options =>
+    options.UseNpgsql(connectionString));
+
+// 注册 MinIO OSS 服务
+var ossOptions = new OssOptions
+{
+    Endpoint = config["Oss:Endpoint"] ?? "localhost:9000",
+    AccessKey = config["Oss:AccessKey"] ?? "minioadmin",
+    SecretKey = config["Oss:SecretKey"] ?? "minioadmin",
+    BucketName = config["Oss:BucketName"] ?? "ruoyu-study"
+};
+builder.Services.AddSingleton<IOssService>(new MinioOssService(
+    ossOptions.Endpoint,
+    ossOptions.AccessKey,
+    ossOptions.SecretKey,
+    ossOptions.BucketName));
+
+// 注册领域服务
+builder.Services.AddScoped<IKnowledgeService, KnowledgeService>();
+builder.Services.AddScoped<IQuestionService, QuestionService>();
+builder.Services.AddScoped<IMistakeService, MistakeService>();
+builder.Services.AddScoped<IQuestionKnowledgeService, QuestionKnowledgeService>();
+builder.Services.AddScoped<IProcessLogService, ProcessLogService>();
+builder.Services.AddScoped<IOssQuestionService, OssQuestionService>();
+builder.Services.AddScoped<IOssMistakeService, OssMistakeService>();
+
+// 注入 IMemoryCache 到 KnowledgeService
+builder.Services.AddScoped<KnowledgeService>(sp =>
+{
+    var dbContext = sp.GetRequiredService<QuestionBankDbContext>();
+    var cache = sp.GetRequiredService<IMemoryCache>();
+    return new KnowledgeService(dbContext, cache);
+});
+
+// 注册 gRPC 服务
+builder.Services.AddGrpc(options =>
+{
+    options.EnableDetailedErrors = true;
+});
+
+// 注册 FluentValidation 验证器
+builder.Services.AddValidatorsFromAssemblyContaining<QuestionValidator>();
+
+// 注册内存缓存
+builder.Services.AddMemoryCache(options =>
+{
+    options.SizeLimit = 1024;
+});
+
+// 添加 Swagger
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc("v1", new() { Title = "QuestionBank gRPC API", Version = "v1" });
+});
+
+var app = builder.Build();
+
+// 自动创建数据库和表
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<QuestionBankDbContext>();
+    dbContext.Database.EnsureCreated();
+}
+
+// 配置 Swagger
+app.UseSwagger();
+app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "QuestionBank gRPC API v1"));
+
+// 启用 gRPC-Web
+app.UseGrpcWeb();
+
+// 映射 gRPC 端点
+app.MapGrpcService<QuestionBankServiceImpl>();
+
+// 健康检查端点
+app.MapGet("/health", () => "Healthy");
+
+app.Run();

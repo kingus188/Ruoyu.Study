@@ -1,0 +1,166 @@
+syntax = "proto3";
+
+package ruoyu.study.questionbank.v1;
+
+option csharp_namespace = "Ruoyu.Study.QuestionBank.Contract.Protos";
+
+// ========== 通用枚举 ==========
+enum MistakeType {
+  MISTAKE_TYPE_UNSPECIFIED = 0;
+  MISTAKE_TYPE_COMPREHENSION = 1;  // 理解错误
+  MISTAKE_TYPE_CALCULATION = 2;    // 计算错误
+  MISTAKE_TYPE_MEMORY = 3;         // 记忆错误
+  MISTAKE_TYPE_CONCEPT = 4;        // 概念混淆
+  MISTAKE_TYPE_OTHER = 5;          // 其他
+}
+
+enum ProcessAction {
+  PROCESS_ACTION_UNSPECIFIED = 0;
+  PROCESS_ACTION_CREATED = 1;
+  PROCESS_ACTION_ANALYZED = 2;
+  PROCESS_ACTION_PRACTICED = 3;
+  PROCESS_ACTION_MASTERED = 4;
+  PROCESS_ACTION_ARCHIVED = 5;
+}
+
+// ========== 通用请求/响应 ==========
+message IdRequest {
+  string id = 1;
+}
+
+message BoolResponse {
+  bool success = 1;
+  optional string error_message = 2;
+}
+
+message PageMeta {
+  int32 page = 1;
+  int32 size = 2;
+  int32 total_count = 3;
+  int32 total_pages = 4;
+}
+
+// ========== 知识点 DTO ==========
+message KnowledgeDto {
+  string id = 1;
+  string parent_id = 2;
+  string name = 3;
+  string description = 4;
+  string created_by = 5;
+  string created_at = 6;
+  bool is_referenced = 7;
+  int32 subject = 8;
+  int32 grade = 9;
+  string updated_by = 10;
+  string updated_at = 11;
+}
+
+// ========== 题目 DTO ==========
+message QuestionDto {
+  string id = 1;
+  string created_at = 2;
+  string updated_at = 3;
+  int32 level = 4;
+  int32 type = 5;
+  int32 width = 6;
+  int32 height = 7;
+  repeated bytes pictures = 8;     // 支持多张图片
+  repeated string picture_paths = 9;  // 图片存储路径列表 (JSON array)
+  string content = 10;
+  string user_id = 11;
+  string student_id = 12;
+  string mistake_id = 13;
+  int32 subject = 14;
+  int32 grade = 15;
+}
+
+// ========== 错题 DTO ==========
+message MistakeDto {
+  string id = 1;
+  string student_id = 2;
+  int32 subject = 3;
+  int32 grade = 4;
+  string date = 5;
+  repeated bytes thumbs = 6;              // 支持多张缩略图
+  repeated string thumb_paths = 7;        // 缩略图存储路径列表
+  repeated string image_paths = 10;      // 原图路径列表 (JSON array)
+  string content = 8;
+  string correct_answer = 9;
+  string student_answer = 11;
+  MistakeType type = 12;
+  string library_id = 13;
+  string comments = 14;
+  bool is_archived = 15;
+}
+
+// ========== 题目-知识点关联 DTO ==========
+message QuestionKnowledgeDto {
+  string id = 1;
+  string question_id = 2;
+  string knowledge_id = 3;
+  double weight = 4;
+  int32 subject = 5;
+  int32 grade = 6;
+}
+
+// ========== 列表响应 ==========
+message QuestionDtoList {
+  repeated QuestionDto questions = 1;
+}
+
+message KnowledgeDtoList {
+  repeated KnowledgeDto knowledges = 1;
+}
+
+message MistakeDtoList {
+  repeated MistakeDto mistakes = 1;
+}
+
+message QuestionKnowledgeDtoList {
+  repeated QuestionKnowledgeDto relations = 1;
+}
+
+message StringList {
+  repeated string items = 1;
+}
+
+// ========== 分页响应 ==========
+message QuestionPageResult {
+  repeated QuestionDto items = 1;
+  int32 total_page = 2;
+  int32 total_count = 3;
+}
+
+message KnowledgePageResult {
+  repeated KnowledgeDto items = 1;
+  int32 total_page = 2;
+  int32 total_count = 3;
+}
+
+message MistakePageResult {
+  repeated MistakeDto items = 1;
+  PageMeta page_meta = 2;
+}
+
+// ========== 生词相关 ==========
+message ExtractedWord {
+  string word = 1;
+  string part_of_speech = 2;
+  string meaning = 3;
+  int32 frequency = 4;
+  double confidence = 5;
+}
+
+message SourceSentence {
+  string sentence = 1;
+  string source = 2;
+  string context = 3;
+}
+
+message ProcessLogDto {
+  string id = 1;
+  string mistake_id = 2;
+  ProcessAction action = 3;
+  string details = 4;
+  string created_at = 5;
+}
