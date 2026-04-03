@@ -3,6 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
 	<LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
   </PropertyGroup>
 
   <ItemGroup>
@@ -14,7 +15,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\..\QuantumZhou\Auth.Service\Qz.Infra.Auth.UserDb\Qz.Infra.Auth.UserDb.csproj" />
   </ItemGroup>
 
 </Project>

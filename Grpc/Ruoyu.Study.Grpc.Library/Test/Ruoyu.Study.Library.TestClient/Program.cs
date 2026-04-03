@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Qz.Infra.GrpcBase.Client;
 using System;
 using System.Windows.Forms;
 

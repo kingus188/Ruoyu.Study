@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Qz.Infra.GrpcBase.Client;
 using Ruoyu.Study.Library.Contract.Protos;
 using System;
 using System.Collections.Generic;
@@ -24,9 +23,9 @@ public partial class LibraryTestClientForm : Form
         _logger = logger;
         
         // 从工厂获取 gRPC 客户端
-        var factory = Program.ServiceProvider?.GetService<IGrpcClientFactory>();
+        var factory = Program.ServiceProvider?.GetService<ILibraryGrpcClientFactory>();
         if (factory == null)
-            throw new InvalidOperationException("IGrpcClientFactory service not found");
+            throw new InvalidOperationException("ILibraryGrpcClientFactory service not found");
         _client = factory.Get<LibraryGrpcService.LibraryGrpcServiceClient>("library");
         
         InitializeComponent();

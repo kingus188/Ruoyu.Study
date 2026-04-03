@@ -56,10 +56,10 @@ public static class MappingConfig
             .Map(dest => dest.Subject, src => MapZeroToNull(src.Subject))
             .Map(dest => dest.Grade, src => MapZeroToNull(src.Grade))
             .Map(dest => dest.UpdatedBy, src => MapEmptyString(src.UpdatedBy))
-            .Ignore(dest => dest.CreatedAt)
-            .Ignore(dest => dest.CreatedBy)
-            .Ignore(dest => dest.Children)
-            .Ignore(dest => dest.QuestionKnowledges);
+            .Ignore(nameof(KnowledgeDto.CreatedBy))
+            .Ignore(nameof(KnowledgeDto.CreatedAt))
+            .Ignore(nameof(Knowledge.Children))
+            .Ignore(nameof(Knowledge.QuestionKnowledges));
 
         // QuestionKnowledge 映射
         TypeAdapterConfig<QuestionKnowledge, QuestionKnowledgeDto>.NewConfig()

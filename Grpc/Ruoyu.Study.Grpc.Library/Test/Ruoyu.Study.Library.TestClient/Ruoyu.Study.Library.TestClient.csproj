@@ -11,6 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Grpc.Net.Client" Version="2.71.0" />
     <PackageReference Include="Microsoft.Extensions.Configuration" Version="9.0.10" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="9.0.10" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="9.0.10" />
@@ -20,7 +21,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Ruoyu.Study.Library.Contract\Ruoyu.Study.Library.Contract.csproj" />
-    <ProjectReference Include="..\..\..\..\..\QuantumZhou\GrpcBase.Core\Qz.Infra.GrpcBase.Client\Qz.Infra.GrpcBase.Client.csproj" />
   </ItemGroup>
 
   <ItemGroup>
