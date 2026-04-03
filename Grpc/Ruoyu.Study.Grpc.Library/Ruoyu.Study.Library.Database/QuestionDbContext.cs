@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using Ruoyu.Study.Library.Infra.Database.Entity;
+using Ruoyu.Study.Library.Database.Entity;
 
-namespace Ruoyu.Study.Library.Infra.Database;
+namespace Ruoyu.Study.Library.Database;
 
 public class QuestionDbContext : DbContext
 {

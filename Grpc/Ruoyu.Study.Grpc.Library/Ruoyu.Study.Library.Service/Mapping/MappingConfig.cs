@@ -3,7 +3,7 @@ using System.Linq;
 using Google.Protobuf;
 using Mapster;
 using Ruoyu.Study.Library.Contract.Protos;
-using Ruoyu.Study.Library.Infra.Database.Entity;
+using Ruoyu.Study.Library.Database.Entity;
 
 namespace Ruoyu.Study.Library.Service.Mapping;
 

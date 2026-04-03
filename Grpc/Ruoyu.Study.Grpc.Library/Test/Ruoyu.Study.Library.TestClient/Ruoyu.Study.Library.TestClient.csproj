@@ -19,8 +19,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Ruoyu.Study.Library.Contract\Ruoyu.Study.Library.Contract.csproj" />
-    <ProjectReference Include="..\..\..\..\QuantumZhou\GrpcBase.Core\Qz.Infra.GrpcBase.Client\Qz.Infra.GrpcBase.Client.csproj" />
+    <ProjectReference Include="..\..\Ruoyu.Study.Library.Contract\Ruoyu.Study.Library.Contract.csproj" />
+    <ProjectReference Include="..\..\..\..\..\QuantumZhou\GrpcBase.Core\Qz.Infra.GrpcBase.Client\Qz.Infra.GrpcBase.Client.csproj" />
   </ItemGroup>
 
   <ItemGroup>

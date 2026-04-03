@@ -2,7 +2,7 @@ using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Ruoyu.Study.Library.Infra.Database.Entity;
+namespace Ruoyu.Study.Library.Database.Entity;
 
 [Table("question_knowledge")]
 public class QuestionKnowledge

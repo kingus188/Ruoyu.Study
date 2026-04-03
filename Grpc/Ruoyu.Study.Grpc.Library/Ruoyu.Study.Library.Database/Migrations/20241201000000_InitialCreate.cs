@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Ruoyu.Study.Library.Infra.Database.Migrations
+namespace Ruoyu.Study.Library.Database.Migrations
 {
     public partial class InitialCreate : Migration
     {

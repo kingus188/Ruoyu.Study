@@ -10,7 +10,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Ruoyu.Study.Library.Infra.Database\Ruoyu.Study.Library.Infra.Database.csproj" />
+    <ProjectReference Include="..\Ruoyu.Study.Library.Database\Ruoyu.Study.Library.Database.csproj" />
   </ItemGroup>
 
 </Project>

@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Ruoyu.Study.Library.Infra.Database;
-using Ruoyu.Study.Library.Infra.Database.Entity;
+using Ruoyu.Study.Library.Database;
+using Ruoyu.Study.Library.Database.Entity;
 
 namespace Ruoyu.Study.Library.Domain;
 

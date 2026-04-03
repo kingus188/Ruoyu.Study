@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Ruoyu.Study.Library.Infra.Database;
+namespace Ruoyu.Study.Library.Database;
 
 public interface IQuestionDbContextFactory
 {

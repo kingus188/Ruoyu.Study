@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Ruoyu.Study.Library.Infra.Database;
-using Ruoyu.Study.Library.Infra.Database.Entity;
+using Microsoft.Extensions.Caching.Memory;
+using Ruoyu.Study.Library.Database;
+using Ruoyu.Study.Library.Database.Entity;
 
 namespace Ruoyu.Study.Library.Domain;
 
@@ -25,10 +26,13 @@ public interface IKnowledgeService
 public class KnowledgeService : IKnowledgeService
 {
     private readonly LibraryDbContext _dbContext;
+    private readonly IMemoryCache? _cache;
+    private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
 
-    public KnowledgeService(LibraryDbContext dbContext)
+    public KnowledgeService(LibraryDbContext dbContext, IMemoryCache? cache = null)
     {
         _dbContext = dbContext;
+        _cache = cache;
     }
 
     public async Task<(bool success, bool isDuplicate)> AddAsync(Knowledge entity, string userId)
@@ -128,6 +132,14 @@ public class KnowledgeService : IKnowledgeService
 
     public async Task<List<Knowledge>> GetChildrenAsync(string? parentId)
     {
+        var cacheKey = $"knowledge_children_{parentId ?? "root"}";
+
+        if (_cache != null && !string.IsNullOrEmpty(parentId))
+        {
+            if (_cache.TryGetValue(cacheKey, out List<Knowledge>? cached))
+                return cached ?? new List<Knowledge>();
+        }
+
         var query = _dbContext.Knowledges.AsQueryable();
 
         if (string.IsNullOrEmpty(parentId))
@@ -139,11 +151,26 @@ public class KnowledgeService : IKnowledgeService
             query = query.Where(k => k.ParentId == parentId);
         }
 
-        return await query.ToListAsync();
+        var result = await query.ToListAsync();
+
+        if (_cache != null && !string.IsNullOrEmpty(parentId))
+        {
+            _cache.Set(cacheKey, result, CacheDuration);
+        }
+
+        return result;
     }
 
     public async Task<(List<Knowledge> items, int totalPages, int totalCount)> GetAllAsync(int pageNumber, int pageSize)
     {
+        var cacheKey = $"knowledge_all_{pageNumber}_{pageSize}";
+
+        if (_cache != null)
+        {
+            if (_cache.TryGetValue(cacheKey, out List<Knowledge>? cached))
+                return (cached ?? new List<Knowledge>(), 0, 0);
+        }
+
         var totalCount = await _dbContext.Knowledges.CountAsync();
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
@@ -152,12 +179,25 @@ public class KnowledgeService : IKnowledgeService
             .Take(pageSize)
             .ToListAsync();
 
+        if (_cache != null)
+        {
+            _cache.Set(cacheKey, items, CacheDuration);
+        }
+
         return (items, totalPages, totalCount);
     }
 
     public async Task<(List<Knowledge> items, int totalPages, int totalCount)> GetByGradeAndSubjectAsync(
         int grade, int subject, int pageNumber, int pageSize)
     {
+        var cacheKey = $"knowledge_gs_{grade}_{subject}_{pageNumber}_{pageSize}";
+
+        if (_cache != null)
+        {
+            if (_cache.TryGetValue(cacheKey, out List<Knowledge>? cached))
+                return (cached ?? new List<Knowledge>(), 0, 0);
+        }
+
         var query = _dbContext.Knowledges
             .Where(k => k.Grade == grade && k.Subject == subject);
 
@@ -168,6 +208,11 @@ public class KnowledgeService : IKnowledgeService
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
+
+        if (_cache != null)
+        {
+            _cache.Set(cacheKey, items, CacheDuration);
+        }
 
         return (items, totalPages, totalCount);
     }

@@ -1,11 +1,11 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Ruoyu.Study.Library.Infra.Database;
+using Ruoyu.Study.Library.Database;
 
 #nullable disable
 
-namespace Ruoyu.Study.Library.Infra.Database.Migrations
+namespace Ruoyu.Study.Library.Database.Migrations
 {
     [DbContext(typeof(LibraryDbContext))]
     partial class LibraryDbContextModelSnapshot : ModelSnapshot
@@ -15,7 +15,7 @@ namespace Ruoyu.Study.Library.Infra.Database.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "8.0.0");
 
-            modelBuilder.Entity("Ruoyu.Study.Library.Infra.Database.Entity.Knowledge", b =>
+            modelBuilder.Entity("Ruoyu.Study.Library.Database.Entity.Knowledge", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("TEXT")
@@ -74,9 +74,9 @@ namespace Ruoyu.Study.Library.Infra.Database.Migrations
                     b.ToTable("knowledge");
                 });
 
-            modelBuilder.Entity("Ruoyu.Study.Library.Infra.Database.Entity.Knowledge", b =>
+            modelBuilder.Entity("Ruoyu.Study.Library.Database.Entity.Knowledge", b =>
                 {
-                    b.HasOne("Ruoyu.Study.Library.Infra.Database.Entity.Knowledge", "Parent")
+                    b.HasOne("Ruoyu.Study.Library.Database.Entity.Knowledge", "Parent")
                         .WithMany("Children")
                         .HasForeignKey("ParentId")
                         .OnDelete(DeleteBehavior.Restrict);
@@ -84,7 +84,7 @@ namespace Ruoyu.Study.Library.Infra.Database.Migrations
                     b.Navigation("Parent");
                 });
 
-            modelBuilder.Entity("Ruoyu.Study.Library.Infra.Database.Entity.Knowledge", b =>
+            modelBuilder.Entity("Ruoyu.Study.Library.Database.Entity.Knowledge", b =>
                 {
                     b.Navigation("Children");
                 });
