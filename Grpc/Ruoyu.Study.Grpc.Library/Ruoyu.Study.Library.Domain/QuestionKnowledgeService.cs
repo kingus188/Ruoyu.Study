@@ -1,58 +1,72 @@
-using Qz.Infra.Database;
-using Qz.Infra.Database.Condition;
-using Ruoyu.Study.Library.Infra.Database;
-using Ruoyu.Study.Library.Infra.Database.Entity;
-using Ruoyu.Study.Library.Infra.Database.Table;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Ruoyu.Study.Library.Infra.Database;
+using Ruoyu.Study.Library.Infra.Database.Entity;
 
 namespace Ruoyu.Study.Library.Domain;
 
-public class QuestionKnowledgeService
+public interface IQuestionKnowledgeService
 {
-    public int Subject { get; }
-    public int Grade { get; }
+    Task<int> TagAsync(string questionId, IList<(string knowledgeId, double weight)> tags, int subject, int grade);
+    Task<bool> RemoveAllTagsAsync(string questionId, int subject, int grade);
+    Task<List<QuestionKnowledge>> GetByQuestionAsync(string questionId, int subject, int grade);
+    Task<List<string>> GetQuestionsByTagAsync(string knowledgeId, int subject, int grade);
+}
 
-    public QuestionKnowledgeService(int subject, int grade)
+public class QuestionKnowledgeService : IQuestionKnowledgeService
+{
+    private readonly IQuestionDbContextFactory _dbContextFactory;
+    private readonly IKnowledgeService _knowledgeService;
+
+    public QuestionKnowledgeService(IQuestionDbContextFactory dbContextFactory, IKnowledgeService knowledgeService)
     {
-        Subject = subject;
-        Grade = grade;
+        _dbContextFactory = dbContextFactory;
+        _knowledgeService = knowledgeService;
     }
 
-    /// <summary>
-    /// 给题目批量打知识点（仅保留与题目 grade/subject 匹配的知识点）
-    /// </summary>
-    public int Tag(string questionId, IList<(string knowledgeId, double weight)> tags)
+    private QuestionDbContext GetDbContext(int subject, int grade)
+    {
+        return _dbContextFactory.Create(subject, grade);
+    }
+
+    public async Task<int> TagAsync(string questionId, IList<(string knowledgeId, double weight)> tags, int subject, int grade)
     {
         if (string.IsNullOrWhiteSpace(questionId) || tags == null || tags.Count == 0)
             return 0;
 
-        var db = GetDbEngine();
+        using var dbContext = GetDbContext(subject, grade);
 
-        /* 1. 题目必须存在 */
-        if (!db.Exist(QuestionTable.TableName, new WhereConditions(QuestionTable.Id, questionId))) return 0;
+        // 1. 题目必须存在
+        var questionExists = await dbContext.Questions.AnyAsync(q => q.Id == questionId);
+        if (!questionExists) return 0;
 
-        /* 2. 一次性把将要绑定的知识点全部查出来 */
+        // 2. 一次性把将要绑定的知识点全部查出来
         var ids = tags.Select(t => t.knowledgeId).Distinct().ToList();
-        var tagEntities = KnowledgeService.Get(DbContainer.Get(), ids)
-            .ToDictionary(k => k.Id, StringComparer.OrdinalIgnoreCase);
+        var tagEntities = await _knowledgeService.GetAsync(ids);
+        var tagDict = tagEntities.ToDictionary(k => k.Id, StringComparer.OrdinalIgnoreCase);
 
-        /* 3. 过滤：知识点必须与题目的 grade/subject 一致 */
+        // 3. 过滤：知识点必须与题目的 grade/subject 一致
         var validTags = tags.Where(t =>
-                tagEntities.TryGetValue(t.knowledgeId, out var k) &&
-                k.Grade == Grade &&
-                k.Subject == Subject)
+                tagDict.TryGetValue(t.knowledgeId, out var k) &&
+                k.Grade == grade &&
+                k.Subject == subject)
             .ToList();
 
         if (validTags.Count == 0) return 0;
 
-        /* 4. 去重：已有绑定关系不再插入 */
-        var existing = GetByQuestion(questionId)
-            .ToDictionary(x => x.KnowledgeId, StringComparer.OrdinalIgnoreCase);
+        // 4. 去重：已有绑定关系不再插入
+        var existing = await dbContext.QuestionKnowledges
+            .Where(qk => qk.QuestionId == questionId)
+            .Select(qk => qk.KnowledgeId)
+            .ToListAsync();
+
+        var existingSet = new HashSet<string>(existing, StringComparer.OrdinalIgnoreCase);
 
         var toInsert = validTags
-            .Where(t => !existing.ContainsKey(t.knowledgeId))
+            .Where(t => !existingSet.Contains(t.knowledgeId))
             .Select(t => new QuestionKnowledge
             {
                 Id = Guid.NewGuid().ToString(),
@@ -64,52 +78,41 @@ public class QuestionKnowledgeService
 
         if (toInsert.Count == 0) return 0;
 
-        /* 5. 事务批量插入 */
-        return db.Executor.Transaction(tran => db.Insert(toInsert, 100, tran));
+        // 5. 批量插入
+        dbContext.QuestionKnowledges.AddRange(toInsert);
+        return await dbContext.SaveChangesAsync();
     }
 
-    /// <summary>
-    /// 移除题目所有知识点
-    /// </summary>
-    public bool RemoveAllTags(string questionId)
+    public async Task<bool> RemoveAllTagsAsync(string questionId, int subject, int grade)
     {
-        var where = new WhereConditions(QuestionKnowledgeTable.QuestionId, questionId);
-        return GetDbEngine().Delete(QuestionKnowledgeTable.TableName, where) >= 0;
+        using var dbContext = GetDbContext(subject, grade);
+
+        var relations = await dbContext.QuestionKnowledges
+            .Where(qk => qk.QuestionId == questionId)
+            .ToListAsync();
+
+        if (relations.Count == 0) return true;
+
+        dbContext.QuestionKnowledges.RemoveRange(relations);
+        await dbContext.SaveChangesAsync();
+        return true;
     }
 
-    /// <summary>
-    /// 根据题目取知识点
-    /// </summary>
-    public List<QuestionKnowledge> GetByQuestion(string questionId)
+    public async Task<List<QuestionKnowledge>> GetByQuestionAsync(string questionId, int subject, int grade)
     {
-        var where = new WhereConditions(QuestionKnowledgeTable.QuestionId, questionId);
-        return GetDbEngine().Select<QuestionKnowledge>(where, null);
+        using var dbContext = GetDbContext(subject, grade);
+        return await dbContext.QuestionKnowledges
+            .Where(qk => qk.QuestionId == questionId)
+            .ToListAsync();
     }
 
-    /// <summary>
-    /// 根据知识点反查题目 Id
-    /// </summary>
-    public List<string> GetQuestionsByTag(string knowledgeId)
+    public async Task<List<string>> GetQuestionsByTagAsync(string knowledgeId, int subject, int grade)
     {
-        var where = new WhereConditions(QuestionKnowledgeTable.KnowledgeId, knowledgeId);
-        return GetDbEngine()
-               .Select<QuestionKnowledge>(where, null)
-               .Select(e => e.QuestionId)
-               .Distinct()
-               .ToList();
-    }
-
-    /**********************************************************************/
-
-    private QuestionDbEngine GetDbEngine()
-    {
-        if (Subject == 0 || Grade == 0)
-            throw new InvalidOperationException($"{nameof(Subject)} and {nameof(Grade)} not set");
-
-        var dbEngine = QuestionLibraryDb.GetQuestionDb(Subject, Grade);
-        if (dbEngine == null)
-            throw new Exception("Create question DB failed.");
-
-        return dbEngine;
+        using var dbContext = GetDbContext(subject, grade);
+        return await dbContext.QuestionKnowledges
+            .Where(qk => qk.KnowledgeId == knowledgeId)
+            .Select(qk => qk.QuestionId)
+            .Distinct()
+            .ToListAsync();
     }
 }

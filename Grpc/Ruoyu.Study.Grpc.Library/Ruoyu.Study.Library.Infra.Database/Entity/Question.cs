@@ -1,51 +1,55 @@
-using Qz.Infra.Database.Entity;
-using Ruoyu.Study.Library.Infra.Database.Table;
 using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Ruoyu.Study.Library.Infra.Database.Entity;
 
-[MapTable(Name = QuestionTable.TableName)]
+[Table("question")]
 public class Question
 {
-    [MapColumn(Name = QuestionTable.Id, PrimaryKey = true)]
-    public string Id { get; set; }
+    [Key]
+    [Column("id")]
+    public string Id { get; set; } = Guid.NewGuid().ToString();
 
-    [MapColumn(Name = QuestionTable.CreatedAt)]
-    public DateTime CreatedAt { get; set; }
+    [Column("created_at")]
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    [MapColumn(Name = QuestionTable.UpdatedAt)]
-    public DateTime UpdatedAt { get; set; }
+    [Column("updated_at")]
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
-    [MapColumn(Name = QuestionTable.Level)]
+    [Column("level")]
     public int Level { get; set; }
 
-    [MapColumn(Name = QuestionTable.Type)]
+    [Column("type")]
     public int Type { get; set; }
 
-    [MapColumn(Name = QuestionTable.Width)]
+    [Column("width")]
     public int Width { get; set; }
 
-    [MapColumn(Name = QuestionTable.Height)]
+    [Column("height")]
     public int Height { get; set; }
 
-    [MapColumn(Name = QuestionTable.Picture)]
-    public byte[] Picture { get; set; }
+    [Column("picture")]
+    public byte[]? Picture { get; set; }
 
-    [MapColumn(Name = QuestionTable.Content)]
-    public string Content { get; set; }
+    [Column("content")]
+    public string? Content { get; set; }
 
-    [MapColumn(Name = QuestionTable.UserId)]
-    public string UserId { get; set; }
+    [Column("user_id")]
+    public string? UserId { get; set; }
 
-    [MapColumn(Name = QuestionTable.StudentId)]
-    public string StudentId { get; set; }
+    [Column("student_id")]
+    public string? StudentId { get; set; }
 
-    [MapColumn(Name = QuestionTable.MistakeId)]
-    public string MistakeId { get; set; }
+    [Column("mistake_id")]
+    public string? MistakeId { get; set; }
 
-    [MapColumn(Name = QuestionTable.Subject)]
+    [Column("subject")]
     public int Subject { get; set; }
 
-    [MapColumn(Name = QuestionTable.Grade)]
+    [Column("grade")]
     public int Grade { get; set; }
+
+    public virtual ICollection<QuestionKnowledge> QuestionKnowledges { get; set; } = new List<QuestionKnowledge>();
 }

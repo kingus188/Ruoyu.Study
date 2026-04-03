@@ -1,146 +1,174 @@
-using Qz.Infra.Database;
-using Qz.Infra.Database.Condition;
-using Qz.Infra.Database.Input;
-using Qz.Infra.Database.Params;
-using Ruoyu.Study.Library.Infra.Database.Entity;
-using Ruoyu.Study.Library.Infra.Database.Table;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Ruoyu.Study.Library.Infra.Database;
+using Ruoyu.Study.Library.Infra.Database.Entity;
 
 namespace Ruoyu.Study.Library.Domain;
 
-public static class KnowledgeService
+public interface IKnowledgeService
 {
-    public static bool Add(Infra.Database.Entity.Knowledge entity, string userId, out bool isDuplicate)
+    Task<(bool success, bool isDuplicate)> AddAsync(Knowledge entity, string userId);
+    Task<(bool success, bool isReferenced)> DeleteAsync(string id);
+    Task<(bool success, bool isReferenced)> UpdateAsync(Knowledge entity, string userId);
+    Task<Knowledge?> GetAsync(string id);
+    Task<List<Knowledge>> GetAsync(List<string> ids);
+    Task<bool> ExistAsync(string name);
+    Task<List<Knowledge>> GetLikeAsync(string name);
+    Task<List<Knowledge>> GetChildrenAsync(string? parentId);
+    Task<(List<Knowledge> items, int totalPages, int totalCount)> GetAllAsync(int pageNumber, int pageSize);
+    Task<(List<Knowledge> items, int totalPages, int totalCount)> GetByGradeAndSubjectAsync(int grade, int subject, int pageNumber, int pageSize);
+}
+
+public class KnowledgeService : IKnowledgeService
+{
+    private readonly LibraryDbContext _dbContext;
+
+    public KnowledgeService(LibraryDbContext dbContext)
     {
-        var dbEngine = DbContainer.Get();
-        isDuplicate = Exist(dbEngine, entity.Name);
+        _dbContext = dbContext;
+    }
+
+    public async Task<(bool success, bool isDuplicate)> AddAsync(Knowledge entity, string userId)
+    {
+        var isDuplicate = await ExistAsync(entity.Name);
         if (isDuplicate)
         {
-            return false;
+            return (false, true);
         }
 
         entity.Id = Guid.NewGuid().ToString();
         entity.CreatedBy = userId;
         entity.CreatedAt = DateTime.UtcNow;
-        return dbEngine.Insert(entity) == 1;
+
+        _dbContext.Knowledges.Add(entity);
+        await _dbContext.SaveChangesAsync();
+        return (true, false);
     }
 
-    public static bool Delete(string id, out bool isReferenced)
+    public async Task<(bool success, bool isReferenced)> DeleteAsync(string id)
     {
-        isReferenced = false;
-
-        var dbEngine = DbContainer.Get();
-        var existedEntity = Get(dbEngine, id);
-        if(existedEntity == null)
-        {
-            return false;
-        }
-        isReferenced = existedEntity.IsReferenced;
-        if(isReferenced)
-        {
-            return false;
-        }
-
-        return dbEngine.Delete<Infra.Database.Entity.Knowledge>(existedEntity.Id) == 1;
-    }
-
-    public static bool Update(Infra.Database.Entity.Knowledge entity, string userId, out bool isReferenced)
-    {
-        isReferenced = false;
-
-        var dbEngine = DbContainer.Get();
-        var existedEntity = Get(dbEngine, entity.Id);
+        var existedEntity = await GetAsync(id);
         if (existedEntity == null)
         {
-            return false;
-        }
-        isReferenced = existedEntity.IsReferenced;
-        if (isReferenced)
-        {
-            return false;
+            return (false, false);
         }
 
-        var input = new InputValues();
-        if(entity.ParentId != existedEntity.ParentId)
+        if (existedEntity.IsReferenced)
         {
-            input.Add(KnowledgeTable.ParentId, entity.ParentId);
+            return (false, true);
         }
+
+        _dbContext.Knowledges.Remove(existedEntity);
+        await _dbContext.SaveChangesAsync();
+        return (true, false);
+    }
+
+    public async Task<(bool success, bool isReferenced)> UpdateAsync(Knowledge entity, string userId)
+    {
+        var existedEntity = await GetAsync(entity.Id);
+        if (existedEntity == null)
+        {
+            return (false, false);
+        }
+
+        if (existedEntity.IsReferenced)
+        {
+            return (false, true);
+        }
+
+        // 只更新有变化的字段
+        if (entity.ParentId != existedEntity.ParentId)
+            existedEntity.ParentId = entity.ParentId;
+
         if (!string.IsNullOrEmpty(entity.Name) && entity.Name != existedEntity.Name)
-        {
-            input.Add(KnowledgeTable.Name, entity.Name); 
-        }
-        if(entity.Description != existedEntity.Description)
-        {
-            input.Add(KnowledgeTable.Description, entity.Description);
-        }
-        if(entity.Subject != existedEntity.Subject)
-        {
-            input.Add(KnowledgeTable.Subject, entity.Subject);
-        }
+            existedEntity.Name = entity.Name;
+
+        if (entity.Description != existedEntity.Description)
+            existedEntity.Description = entity.Description;
+
+        if (entity.Subject != existedEntity.Subject)
+            existedEntity.Subject = entity.Subject;
+
         if (entity.Grade != existedEntity.Grade)
+            existedEntity.Grade = entity.Grade;
+
+        existedEntity.UpdatedBy = userId;
+        existedEntity.UpdatedAt = DateTime.UtcNow;
+
+        await _dbContext.SaveChangesAsync();
+        return (true, false);
+    }
+
+    public async Task<Knowledge?> GetAsync(string id)
+    {
+        return await _dbContext.Knowledges.FindAsync(id);
+    }
+
+    public async Task<List<Knowledge>> GetAsync(List<string> ids)
+    {
+        return await _dbContext.Knowledges
+            .Where(k => ids.Contains(k.Id))
+            .ToListAsync();
+    }
+
+    public async Task<bool> ExistAsync(string name)
+    {
+        return await _dbContext.Knowledges.AnyAsync(k => k.Name == name);
+    }
+
+    public async Task<List<Knowledge>> GetLikeAsync(string name)
+    {
+        return await _dbContext.Knowledges
+            .Where(k => EF.Functions.Like(k.Name, $"%{name}%"))
+            .ToListAsync();
+    }
+
+    public async Task<List<Knowledge>> GetChildrenAsync(string? parentId)
+    {
+        var query = _dbContext.Knowledges.AsQueryable();
+
+        if (string.IsNullOrEmpty(parentId))
         {
-            input.Add(KnowledgeTable.Grade, entity.Grade);
+            query = query.Where(k => k.ParentId == null);
         }
-        if(input.Items.Count < 1)
+        else
         {
-            return false;
+            query = query.Where(k => k.ParentId == parentId);
         }
 
-        input.Add(KnowledgeTable.UpdatedBy, userId);
-        input.Add(KnowledgeTable.UpdatedAt, DateTime.UtcNow);
-        var where = new WhereConditions();
-        where.Add(KnowledgeTable.Id, entity.Id);
-        return dbEngine.Update(KnowledgeTable.TableName, input, where) == 1;
+        return await query.ToListAsync();
     }
 
-    public static Infra.Database.Entity.Knowledge Get(DbEngine dbEngine, string id)
+    public async Task<(List<Knowledge> items, int totalPages, int totalCount)> GetAllAsync(int pageNumber, int pageSize)
     {
-        return dbEngine.SelectById<Infra.Database.Entity.Knowledge>(id);
+        var totalCount = await _dbContext.Knowledges.CountAsync();
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        var items = await _dbContext.Knowledges
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return (items, totalPages, totalCount);
     }
 
-    public static List<Infra.Database.Entity.Knowledge> Get(DbEngine dbEngine, List<string> ids)
+    public async Task<(List<Knowledge> items, int totalPages, int totalCount)> GetByGradeAndSubjectAsync(
+        int grade, int subject, int pageNumber, int pageSize)
     {
-        return dbEngine.Select<Infra.Database.Entity.Knowledge>(new WhereConditions().In(KnowledgeTable.Id, ids), null);
+        var query = _dbContext.Knowledges
+            .Where(k => k.Grade == grade && k.Subject == subject);
+
+        var totalCount = await query.CountAsync();
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        var items = await query
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return (items, totalPages, totalCount);
     }
-
-    public static bool Exist(DbEngine dbEngine, string name)
-    {
-        var where = new WhereConditions();
-        where.Add(KnowledgeTable.Name, name);
-        return dbEngine.Exist(KnowledgeTable.TableName, where);
-    }
-
-    public static List<Infra.Database.Entity.Knowledge> GetLike(string name)
-    {
-        var where = new WhereConditions();
-        where.Add(KnowledgeTable.Name, name, WhereOperator.Like);
-        return DbContainer.Get().Select<Infra.Database.Entity.Knowledge>(where, null);
-    }
-
-    public static List<Infra.Database.Entity.Knowledge> GetChildren(string id)
-    {
-        var where = new WhereConditions();
-        where.Add(KnowledgeTable.ParentId, id);
-        return DbContainer.Get().Select<Infra.Database.Entity.Knowledge>(where, null);
-    }
-
-    public static List<Infra.Database.Entity.Knowledge> GetAll(int pageNumber, int pageSize, out int totalPages, out int totalCount)
-    {
-        var pageParam = new PageParam { PageNumber = pageNumber, PageSize = pageSize };
-        return DbContainer.Get().PageSelect<Infra.Database.Entity.Knowledge>(null, null, pageParam, out totalPages, out totalCount);
-    }
-
-    public static List<Infra.Database.Entity.Knowledge> GetByGradeAndSubject(int grade, int subject,
-        int pageNumber, int pageSize, out int totalPages, out int totalCount)
-    {
-        var where = new WhereConditions()
-            .Add(KnowledgeTable.Grade, grade)
-            .Add(KnowledgeTable.Subject, subject);
-
-        var pageParam = new PageParam { PageNumber = pageNumber, PageSize = pageSize };
-        return DbContainer.Get().PageSelect<Infra.Database.Entity.Knowledge>(where, null, pageParam, out totalPages, out totalCount);
-    }
-
 }

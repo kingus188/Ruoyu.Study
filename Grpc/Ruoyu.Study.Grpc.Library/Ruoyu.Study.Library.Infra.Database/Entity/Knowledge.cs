@@ -1,42 +1,52 @@
-using Qz.Infra.Database.Entity;
-using Ruoyu.Study.Library.Infra.Database.Table;
 using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Ruoyu.Study.Library.Infra.Database.Entity;
 
-[MapTable(Name = KnowledgeTable.TableName)]
+[Table("knowledge")]
 public class Knowledge
 {
-    [MapColumn(Name = KnowledgeTable.Id, PrimaryKey = true)]
-    public string Id { get; set; }
+    [Key]
+    [Column("id")]
+    public string Id { get; set; } = Guid.NewGuid().ToString();
 
-    [MapColumn(Name = KnowledgeTable.ParentId)]
-    public string ParentId { get; set; }
+    [Column("parent_id")]
+    public string? ParentId { get; set; }
 
-    [MapColumn(Name = KnowledgeTable.Name)]
-    public string Name { get; set; }
+    [Column("name")]
+    [Required]
+    public string Name { get; set; } = string.Empty;
 
-    [MapColumn(Name = KnowledgeTable.Description)]
-    public string Description { get; set; }
+    [Column("description")]
+    public string? Description { get; set; }
 
-    [MapColumn(Name = KnowledgeTable.CreatedBy)]
-    public string CreatedBy { get; set; }
+    [Column("created_by")]
+    public string? CreatedBy { get; set; }
 
-    [MapColumn(Name = KnowledgeTable.CreatedAt)]
-    public DateTime CreatedAt { get; set; }
+    [Column("created_at")]
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    [MapColumn(Name = KnowledgeTable.IsReferenced)]
+    [Column("is_referenced")]
     public bool IsReferenced { get; set; }
 
-    [MapColumn(Name = KnowledgeTable.Subject)]
+    [Column("subject")]
     public int? Subject { get; set; }
 
-    [MapColumn(Name = KnowledgeTable.Grade)]
+    [Column("grade")]
     public int? Grade { get; set; }
 
-    [MapColumn(Name = KnowledgeTable.UpdatedBy)]
-    public string UpdatedBy { get; set; }
+    [Column("updated_by")]
+    public string? UpdatedBy { get; set; }
 
-    [MapColumn(Name = KnowledgeTable.UpdatedAt)]
+    [Column("updated_at")]
     public DateTime? UpdatedAt { get; set; }
+
+    [ForeignKey("ParentId")]
+    public virtual Knowledge? Parent { get; set; }
+
+    public virtual ICollection<Knowledge> Children { get; set; } = new List<Knowledge>();
+
+    public virtual ICollection<QuestionKnowledge> QuestionKnowledges { get; set; } = new List<QuestionKnowledge>();
 }

@@ -1,20 +1,30 @@
-using Qz.Infra.Database.Entity;
-using Ruoyu.Study.Library.Infra.Database.Table;
+using System;
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Ruoyu.Study.Library.Infra.Database.Entity;
 
-[MapTable(Name = QuestionKnowledgeTable.TableName)]
+[Table("question_knowledge")]
 public class QuestionKnowledge
 {
-    [MapColumn(Name = QuestionKnowledgeTable.Id, PrimaryKey = true)]
-    public string Id { get; set; }
+    [Key]
+    [Column("id")]
+    public string Id { get; set; } = Guid.NewGuid().ToString();
 
-    [MapColumn(Name = QuestionKnowledgeTable.QuestionId)]
-    public string QuestionId { get; set; }
+    [Column("question_id")]
+    [Required]
+    public string QuestionId { get; set; } = string.Empty;
 
-    [MapColumn(Name = QuestionKnowledgeTable.KnowledgeId)]
-    public string KnowledgeId { get; set; }
+    [Column("knowledge_id")]
+    [Required]
+    public string KnowledgeId { get; set; } = string.Empty;
 
-    [MapColumn(Name = QuestionKnowledgeTable.Weight)]
-    public double Weight { get; set; }
+    [Column("weight")]
+    public double Weight { get; set; } = 1.0;
+
+    [ForeignKey("QuestionId")]
+    public virtual Question Question { get; set; } = null!;
+
+    [ForeignKey("KnowledgeId")]
+    public virtual Knowledge Knowledge { get; set; } = null!;
 }

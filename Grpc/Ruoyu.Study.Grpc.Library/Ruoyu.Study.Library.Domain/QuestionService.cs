@@ -1,50 +1,105 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using Ruoyu.Study.Library.Infra.Database;
 using Ruoyu.Study.Library.Infra.Database.Entity;
-using Ruoyu.Study.Library.Infra.Database.Table;
-using System;
 
 namespace Ruoyu.Study.Library.Domain;
 
-public class QuestionService
+public interface IQuestionService
 {
-    public int Subject { get; }
-    public int Grade { get; }
+    Task<Question?> AddAsync(string userId, Question entity, int subject, int grade);
+    Task<Question?> GetAsync(string id, int subject, int grade);
+    Task<(List<Question> items, int totalPages, int totalCount)> SearchAsync(string? keyword, int? level, int? type, int subject, int grade, int page, int size);
+    Task<List<Question>> GetByIdsAsync(List<string> ids, int subject, int grade);
+}
 
-    public QuestionService(int subject, int grade)
+public class QuestionService : IQuestionService
+{
+    private readonly IQuestionDbContextFactory _dbContextFactory;
+
+    public QuestionService(IQuestionDbContextFactory dbContextFactory)
     {
-        Subject = subject;
-        Grade = grade;
+        _dbContextFactory = dbContextFactory;
     }
 
-    public Infra.Database.Entity.Question Add(string userId, Infra.Database.Entity.Question entity)
+    private QuestionDbContext GetDbContext(int subject, int grade)
     {
-        if (entity == null 
-            || entity.Picture == null && string.IsNullOrEmpty(entity.Content))
+        return _dbContextFactory.Create(subject, grade);
+    }
+
+    public async Task<Question?> AddAsync(string userId, Question entity, int subject, int grade)
+    {
+        if (entity == null || (entity.Picture == null && string.IsNullOrEmpty(entity.Content)))
         {
             throw new ArgumentNullException(nameof(entity));
         }
 
+        using var dbContext = GetDbContext(subject, grade);
+
         entity.Id = Guid.NewGuid().ToString();
         entity.CreatedAt = DateTime.UtcNow;
+        entity.UpdatedAt = DateTime.UtcNow;
         entity.UserId = userId;
-        entity.Subject = Subject;
-        entity.Grade = Grade;
-        
-        var db = GetDbEngine();
-        return db.Insert(entity) == 1 ? entity : null;
+        entity.Subject = subject;
+        entity.Grade = grade;
+
+        dbContext.Questions.Add(entity);
+        await dbContext.SaveChangesAsync();
+        return entity;
     }
 
-    /**********************************************************************/
-
-    private QuestionDbEngine GetDbEngine()
+    public async Task<Question?> GetAsync(string id, int subject, int grade)
     {
-        if (Subject == 0 || Grade == 0)
-            throw new InvalidOperationException($"{nameof(Subject)} and {nameof(Grade)} not set");
+        using var dbContext = GetDbContext(subject, grade);
+        return await dbContext.Questions.FindAsync(id);
+    }
 
-        var dbEngine = QuestionLibraryDb.GetQuestionDb(Subject, Grade);
-        if (dbEngine == null)
-            throw new Exception("Create question DB failed.");
+    public async Task<(List<Question> items, int totalPages, int totalCount)> SearchAsync(
+        string? keyword, int? level, int? type,
+        int subject, int grade, int page, int size)
+    {
+        using var dbContext = GetDbContext(subject, grade);
 
-        return dbEngine;
+        var query = dbContext.Questions.AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            query = query.Where(q => q.Content != null && EF.Functions.Like(q.Content, $"%{keyword}%"));
+        }
+
+        if (level.HasValue && level.Value > 0)
+        {
+            query = query.Where(q => q.Level == level.Value);
+        }
+
+        if (type.HasValue && type.Value > 0)
+        {
+            query = query.Where(q => q.Type == type.Value);
+        }
+
+        query = query.Where(q => q.Subject == subject && q.Grade == grade);
+
+        var totalCount = await query.CountAsync();
+        var totalPages = (int)Math.Ceiling(totalCount / (double)size);
+
+        var items = await query
+            .OrderByDescending(q => q.CreatedAt)
+            .Skip((page - 1) * size)
+            .Take(size)
+            .ToListAsync();
+
+        return (items, totalPages, totalCount);
+    }
+
+    public async Task<List<Question>> GetByIdsAsync(List<string> ids, int subject, int grade)
+    {
+        using var dbContext = GetDbContext(subject, grade);
+        return await dbContext.Questions
+            .Where(q => ids.Contains(q.Id))
+            .OrderByDescending(q => q.CreatedAt)
+            .ToListAsync();
     }
 }
