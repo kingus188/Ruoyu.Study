@@ -81,16 +81,14 @@ message MistakeDto {
   int32 subject = 3;
   int32 grade = 4;
   string date = 5;
-  repeated bytes thumbs = 6;              // 支持多张缩略图
-  repeated string thumb_paths = 7;        // 缩略图存储路径列表
-  repeated string image_paths = 10;      // 原图路径列表 (JSON array)
-  string content = 8;
-  string correct_answer = 9;
-  string student_answer = 11;
-  MistakeType type = 12;
-  string library_id = 13;
-  string comments = 14;
-  bool is_archived = 15;
+  repeated string image_paths = 6;      // 原图路径列表 (JSON array)
+  string content = 7;
+  string correct_answer = 8;
+  string student_answer = 9;
+  MistakeType type = 10;
+  string library_id = 11;
+  string comments = 12;
+  bool is_archived = 13;
 }
 
 // ========== 题目-知识点关联 DTO ==========

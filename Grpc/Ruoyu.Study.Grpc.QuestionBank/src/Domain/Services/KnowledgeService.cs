@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -36,7 +37,7 @@ public class KnowledgeService : IKnowledgeService
         _cache = cache;
     }
 
-    private static void InvalidateCache() => _cacheVersion++;
+    private static void InvalidateCache() => Interlocked.Increment(ref _cacheVersion);
 
     public async Task<(bool success, bool isDuplicate)> AddAsync(Knowledge entity, string userId)
     {

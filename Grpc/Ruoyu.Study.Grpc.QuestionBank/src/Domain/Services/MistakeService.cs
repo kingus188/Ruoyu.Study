@@ -152,16 +152,6 @@ public interface IOssMistakeService
     Task<List<string>> UploadImagesAsync(IEnumerable<(Stream stream, string fileName, string contentType)> images);
 
     /// <summary>
-    /// 上传缩略图
-    /// </summary>
-    Task<string> UploadThumbAsync(Stream stream, string fileName, string contentType);
-
-    /// <summary>
-    /// 上传多张缩略图
-    /// </summary>
-    Task<List<string>> UploadThumbsAsync(IEnumerable<(Stream stream, string fileName, string contentType)> thumbs);
-
-    /// <summary>
     /// 下载图片
     /// </summary>
     Task<Stream> DownloadImageAsync(string path);
@@ -209,16 +199,6 @@ public class OssMistakeService : IOssMistakeService
     public async Task<List<string>> UploadImagesAsync(IEnumerable<(Stream stream, string fileName, string contentType)> images)
     {
         return await _ossService.UploadManyAsync(images, OssBucket.Mistakes);
-    }
-
-    public async Task<string> UploadThumbAsync(Stream stream, string fileName, string contentType)
-    {
-        return await _ossService.UploadAsync(stream, fileName, contentType, OssBucket.Thumbs);
-    }
-
-    public async Task<List<string>> UploadThumbsAsync(IEnumerable<(Stream stream, string fileName, string contentType)> thumbs)
-    {
-        return await _ossService.UploadManyAsync(thumbs, OssBucket.Thumbs);
     }
 
     public async Task<Stream> DownloadImageAsync(string path)

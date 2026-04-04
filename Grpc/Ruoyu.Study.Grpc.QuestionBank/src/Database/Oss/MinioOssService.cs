@@ -12,7 +12,6 @@ public enum OssBucket
 {
     Mistakes,   // 错题图片
     Questions,  // 题目图片
-    Thumbs      // 缩略图
 }
 
 public interface IOssService
@@ -236,7 +235,6 @@ public class MinioOssService : IOssService
         {
             OssBucket.Mistakes => "mistakes",
             OssBucket.Questions => "questions",
-            OssBucket.Thumbs => "thumbs",
             _ => "others"
         };
 

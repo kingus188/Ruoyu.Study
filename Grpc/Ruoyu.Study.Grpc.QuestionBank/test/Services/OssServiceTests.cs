@@ -174,22 +174,6 @@ public class OssMistakeServiceTests
     }
 
     [Fact]
-    public async Task UploadThumbAsync_UploadsToThumbsBucket()
-    {
-        // Arrange
-        var stream = new MemoryStream(new byte[] { 1 });
-        _mockOssService.Setup(x => x.UploadAsync(stream, "thumb.jpg", "image/jpeg", OssBucket.Thumbs))
-            .ReturnsAsync("thumbs/path/thumb.jpg");
-
-        // Act
-        var result = await _ossMistakeService.UploadThumbAsync(stream, "thumb.jpg", "image/jpeg");
-
-        // Assert
-        Assert.Equal("thumbs/path/thumb.jpg", result);
-        _mockOssService.Verify(x => x.UploadAsync(stream, "thumb.jpg", "image/jpeg", OssBucket.Thumbs), Times.Once);
-    }
-
-    [Fact]
     public async Task UploadImagesAsync_Batch_UploadsToMistakesBucket()
     {
         // Arrange
@@ -206,24 +190,6 @@ public class OssMistakeServiceTests
 
         // Assert
         Assert.Equal(2, result.Count);
-    }
-
-    [Fact]
-    public async Task UploadThumbsAsync_Batch_UploadsToThumbsBucket()
-    {
-        // Arrange
-        var thumbs = new List<(Stream, string, string)>
-        {
-            (new MemoryStream(new byte[] { 1 }), "t1.jpg", "image/jpeg")
-        };
-        var expected = new List<string> { "thumbs/t1.jpg" };
-        _mockOssService.Setup(x => x.UploadManyAsync(thumbs, OssBucket.Thumbs)).ReturnsAsync(expected);
-
-        // Act
-        var result = await _ossMistakeService.UploadThumbsAsync(thumbs);
-
-        // Assert
-        Assert.Single(result);
     }
 
     [Fact]

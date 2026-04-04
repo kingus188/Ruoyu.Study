@@ -67,7 +67,6 @@ public static class MappingConfig
             .Map(dest => dest.Subject, src => src.Subject)
             .Map(dest => dest.Grade, src => src.Grade)
             .Map(dest => dest.Date, src => src.Date.ToString("yyyy-MM-dd HH:mm:ss"))
-            .Map(dest => dest.ThumbPaths, src => src.ThumbPathList)
             .Map(dest => dest.ImagePaths, src => src.ImagePathList)
             .Map(dest => dest.Content, src => src.Content ?? "")
             .Map(dest => dest.CorrectAnswer, src => src.CorrectAnswer ?? "")

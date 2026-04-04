@@ -101,22 +101,21 @@ public class QuestionKnowledgeService : IQuestionKnowledgeService
         _dbContext.QuestionKnowledges.RemoveRange(relations);
         await _dbContext.SaveChangesAsync();
 
-        // 检查每个受影响的知识点是否还有其他题目关联，若无则取消引用标记
-        foreach (var knowledgeId in affectedKnowledgeIds)
+        // 批量查找已经没有题目关联的知识点（一次查询解决 N+1）
+        var orphanedIds = await _dbContext.Knowledges
+            .Where(k => affectedKnowledgeIds.Contains(k.Id))
+            .Where(k => !_dbContext.QuestionKnowledges.Any(qk => qk.KnowledgeId == k.Id))
+            .Select(k => k.Id)
+            .ToListAsync();
+
+        // 原子性批量更新：避免竞态条件
+        if (orphanedIds.Count > 0)
         {
-            var stillReferenced = await _dbContext.QuestionKnowledges
-                .AnyAsync(qk => qk.KnowledgeId == knowledgeId);
-            if (!stillReferenced)
-            {
-                var knowledge = await _dbContext.Knowledges.FindAsync(knowledgeId);
-                if (knowledge != null)
-                {
-                    knowledge.IsReferenced = false;
-                }
-            }
+            await _dbContext.Knowledges
+                .Where(k => orphanedIds.Contains(k.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(k => k.IsReferenced, false));
         }
 
-        await _dbContext.SaveChangesAsync();
         return true;
     }
 

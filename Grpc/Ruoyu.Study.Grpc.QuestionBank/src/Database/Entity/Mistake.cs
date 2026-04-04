@@ -28,9 +28,6 @@ public class Mistake
     [Column("image_paths")]
     public string? ImagePaths { get; set; }
 
-    [Column("thumb_paths")]
-    public string? ThumbPaths { get; set; }
-
     [Column("content")]
     public string? Content { get; set; }
 
@@ -67,14 +64,5 @@ public class Mistake
             ? new List<string>()
             : System.Text.Json.JsonSerializer.Deserialize<List<string>>(ImagePaths) ?? new List<string>();
         set => ImagePaths = System.Text.Json.JsonSerializer.Serialize(value);
-    }
-
-    [NotMapped]
-    public List<string> ThumbPathList
-    {
-        get => string.IsNullOrEmpty(ThumbPaths)
-            ? new List<string>()
-            : System.Text.Json.JsonSerializer.Deserialize<List<string>>(ThumbPaths) ?? new List<string>();
-        set => ThumbPaths = System.Text.Json.JsonSerializer.Serialize(value);
     }
 }

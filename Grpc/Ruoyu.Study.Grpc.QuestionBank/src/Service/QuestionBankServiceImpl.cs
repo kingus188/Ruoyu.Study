@@ -72,6 +72,9 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
     public override async Task<BoolResponse> AddOrUpdateQuestion(AddOrUpdateQuestionRequest request, ServerCallContext context)
     {
+        List<string>? uploadedPaths = null;
+        List<(Stream stream, string fileName, string contentType)>? streams = null;
+
         try
         {
             if (string.IsNullOrWhiteSpace(request.UserId))
@@ -84,14 +87,14 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
             // 处理图片上传到 OSS
             if (request.Pictures.Count > 0)
             {
-                var picturesWithMeta = request.Pictures.Select((bytes, idx) =>
+                streams = request.Pictures.Select((bytes, idx) =>
                 {
                     var stream = new MemoryStream(bytes.ToByteArray());
                     return ((Stream)stream, $"q_{Guid.NewGuid():N}_{idx}.jpg", "image/jpeg");
                 }).ToList();
 
-                var paths = await _ossQuestionService.UploadPicturesAsync(picturesWithMeta);
-                question.PicturePathList = paths; // 使用 setter 触发序列化
+                uploadedPaths = await _ossQuestionService.UploadPicturesAsync(streams);
+                question.PicturePathList = uploadedPaths;
             }
 
             // 判断是新增还是更新
@@ -126,7 +129,22 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
         }
         catch (Exception ex)
         {
+            // 补偿：DB写入失败时删除已上传的OSS文件
+            if (uploadedPaths != null && uploadedPaths.Count > 0)
+            {
+                await _ossQuestionService.DeletePicturesAsync(uploadedPaths);
+            }
             return new BoolResponse { Success = false, ErrorMessage = ex.Message };
+        }
+        finally
+        {
+            if (streams != null)
+            {
+                foreach (var (stream, _, _) in streams)
+                {
+                    stream.Dispose();
+                }
+            }
         }
     }
 
@@ -371,40 +389,69 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
     public override async Task<MistakeDto> AddMistake(AddMistakeRequest request, ServerCallContext context)
     {
-        var mistake = new Mistake
-        {
-            StudentId = request.StudentId,
-            Subject = request.Subject,
-            Grade = request.Grade,
-            Content = request.Content,
-            CorrectAnswer = request.CorrectAnswer,
-            StudentAnswer = request.StudentAnswer,
-            Comments = request.Comments,
-            LibraryId = string.IsNullOrEmpty(request.LibraryId) ? null : request.LibraryId
-        };
+        List<string>? uploadedPaths = null;
+        List<(Stream stream, string fileName, string contentType)>? streams = null;
 
-        // 上传图片到 OSS
-        if (request.Images.Count > 0)
+        try
         {
-            var imagesWithMeta = request.Images.Select((bytes, idx) =>
+            var mistake = new Mistake
             {
-                var stream = new MemoryStream(bytes.ToByteArray());
-                return ((Stream)stream, $"m_{Guid.NewGuid():N}_{idx}.jpg", "image/jpeg");
-            }).ToList();
+                StudentId = request.StudentId,
+                Subject = request.Subject,
+                Grade = request.Grade,
+                Content = request.Content,
+                CorrectAnswer = request.CorrectAnswer,
+                StudentAnswer = request.StudentAnswer,
+                Comments = request.Comments,
+                LibraryId = string.IsNullOrEmpty(request.LibraryId) ? null : request.LibraryId
+            };
 
-            var paths = await _ossMistakeService.UploadImagesAsync(imagesWithMeta);
-            mistake.ImagePathList = paths; // 使用 setter 触发序列化
+            // 上传图片到 OSS
+            if (request.Images.Count > 0)
+            {
+                streams = request.Images.Select((bytes, idx) =>
+                {
+                    var stream = new MemoryStream(bytes.ToByteArray());
+                    return ((Stream)stream, $"m_{Guid.NewGuid():N}_{idx}.jpg", "image/jpeg");
+                }).ToList();
+
+                uploadedPaths = await _ossMistakeService.UploadImagesAsync(streams);
+                mistake.ImagePathList = uploadedPaths;
+            }
+
+            var result = await _mistakeService.AddAsync(mistake);
+            if (result == null)
+            {
+                throw new RpcException(new Status(StatusCode.Internal, "Failed to add mistake"));
+            }
+
+            var dto = result.Adapt<MistakeDto>();
+            ConvertMistakeImagePathsToUrls(dto);
+            return dto;
         }
-
-        var result = await _mistakeService.AddAsync(mistake);
-        if (result == null)
+        catch (RpcException)
         {
-            throw new RpcException(new Status(StatusCode.Internal, "Failed to add mistake"));
+            throw;
         }
-
-        var dto = result.Adapt<MistakeDto>();
-        ConvertMistakeImagePathsToUrls(dto);
-        return dto;
+        catch (Exception)
+        {
+            // 补偿：DB写入失败时删除已上传的OSS文件
+            if (uploadedPaths != null && uploadedPaths.Count > 0)
+            {
+                await _ossMistakeService.DeleteImagesAsync(uploadedPaths);
+            }
+            throw;
+        }
+        finally
+        {
+            if (streams != null)
+            {
+                foreach (var (stream, _, _) in streams)
+                {
+                    stream.Dispose();
+                }
+            }
+        }
     }
 
     public override async Task<BoolResponse> UpdateMistake(UpdateMistakeRequest request, ServerCallContext context)
@@ -415,48 +462,69 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
             return new BoolResponse { Success = false, ErrorMessage = "Mistake not found" };
         }
 
-        existing.Content = request.Content;
-        existing.CorrectAnswer = request.CorrectAnswer;
-        existing.StudentAnswer = request.StudentAnswer;
-        existing.Comments = request.Comments;
-        existing.UpdatedAt = DateTime.UtcNow;
+        var oldImagePaths = existing.ImagePathList;
+        List<string>? newUploadedPaths = null;
+        List<(Stream stream, string fileName, string contentType)>? streams = null;
 
-        // 更新图片：先删除旧图片
-        if (request.Images.Count > 0)
+        try
         {
-            if (existing.ImagePathList.Count > 0)
+            existing.Content = request.Content;
+            existing.CorrectAnswer = request.CorrectAnswer;
+            existing.StudentAnswer = request.StudentAnswer;
+            existing.Comments = request.Comments;
+            existing.UpdatedAt = DateTime.UtcNow;
+
+            // 更新图片：先上传新图片，DB写入成功后再删除旧图片
+            if (request.Images.Count > 0)
             {
-                await _ossMistakeService.DeleteImagesAsync(existing.ImagePathList);
+                streams = request.Images.Select((bytes, idx) =>
+                {
+                    var stream = new MemoryStream(bytes.ToByteArray());
+                    return ((Stream)stream, $"m_{Guid.NewGuid():N}_{idx}.jpg", "image/jpeg");
+                }).ToList();
+
+                newUploadedPaths = await _ossMistakeService.UploadImagesAsync(streams);
+                existing.ImagePathList = newUploadedPaths;
             }
 
-            var imagesWithMeta = request.Images.Select((bytes, idx) =>
+            var success = await _mistakeService.UpdateAsync(existing);
+
+            // DB写入成功后删除旧图片
+            if (success && oldImagePaths.Count > 0)
             {
-                var stream = new MemoryStream(bytes.ToByteArray());
-                return ((Stream)stream, $"m_{Guid.NewGuid():N}_{idx}.jpg", "image/jpeg");
-            }).ToList();
+                await _ossMistakeService.DeleteImagesAsync(oldImagePaths);
+            }
 
-            var paths = await _ossMistakeService.UploadImagesAsync(imagesWithMeta);
-            existing.ImagePathList = paths;
+            return new BoolResponse { Success = success, ErrorMessage = success ? null : "Update failed" };
         }
-
-        var success = await _mistakeService.UpdateAsync(existing);
-        return new BoolResponse { Success = success, ErrorMessage = success ? null : "Update failed" };
+        catch (Exception)
+        {
+            // 补偿：DB写入失败时删除新上传的OSS文件
+            if (newUploadedPaths != null && newUploadedPaths.Count > 0)
+            {
+                await _ossMistakeService.DeleteImagesAsync(newUploadedPaths);
+            }
+            throw;
+        }
+        finally
+        {
+            if (streams != null)
+            {
+                foreach (var (stream, _, _) in streams)
+                {
+                    stream.Dispose();
+                }
+            }
+        }
     }
 
     public override async Task<BoolResponse> DeleteMistake(IdRequest request, ServerCallContext context)
     {
-        // 先获取错题以提取图片和缩略图路径
+        // 先获取错题以提取图片路径
         var mistake = await _mistakeService.GetAsync(request.Id);
-        if (mistake != null)
+        if (mistake != null && mistake.ImagePathList.Count > 0)
         {
-            if (mistake.ImagePathList.Count > 0)
-            {
-                await _ossMistakeService.DeleteImagesAsync(mistake.ImagePathList);
-            }
-            if (mistake.ThumbPathList.Count > 0)
-            {
-                await _ossMistakeService.DeleteImagesAsync(mistake.ThumbPathList);
-            }
+            await _ossMistakeService.DeleteImagesAsync(mistake.ImagePathList);
         }
 
         var success = await _mistakeService.DeleteAsync(request.Id);
@@ -625,12 +693,6 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
             var urls = _ossMistakeService.GetImageUrls(dto.ImagePaths);
             dto.ImagePaths.Clear();
             dto.ImagePaths.Add(urls);
-        }
-        if (dto.ThumbPaths.Count > 0)
-        {
-            var urls = _ossMistakeService.GetImageUrls(dto.ThumbPaths);
-            dto.ThumbPaths.Clear();
-            dto.ThumbPaths.Add(urls);
         }
     }
 
