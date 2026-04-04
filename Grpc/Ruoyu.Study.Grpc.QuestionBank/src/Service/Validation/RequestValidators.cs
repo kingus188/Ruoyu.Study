@@ -1,5 +1,6 @@
 using FluentValidation;
 using Ruoyu.Study.QuestionBank.Database.Entity;
+using Ruoyu.Study.QuestionBank.Contract.Protos;
 
 namespace Ruoyu.Study.QuestionBank.Service.Validation;
 
@@ -37,5 +38,20 @@ public class MistakeValidator : AbstractValidator<Mistake>
 
         RuleFor(x => x.Grade)
             .GreaterThan(0).WithMessage("年级必须大于0");
+    }
+}
+
+public class KnowledgeValidator : AbstractValidator<Knowledge>
+{
+    public KnowledgeValidator()
+    {
+        RuleFor(x => x.Subject)
+            .GreaterThan(0).WithMessage("学科必须大于0");
+
+        RuleFor(x => x.Grade)
+            .GreaterThan(0).WithMessage("年级必须大于0");
+
+        RuleFor(x => x.Name)
+            .NotEmpty().WithMessage("知识点名称不能为空");
     }
 }

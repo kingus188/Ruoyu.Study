@@ -1,3 +1,4 @@
+using System;
 using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
@@ -18,20 +19,26 @@ var config = builder.Configuration;
 // 注册 Mapster 映射配置
 MappingConfig.RegisterMappings();
 
-// 获取数据库连接字符串
-var connectionString = config.GetConnectionString("Default") ?? "Host=localhost;Database=ruoyu_study_questionbank;Username=postgres;Password=postgres";
+// 获取数据库连接字符串（缺失则直接终止启动）
+var connectionString = config.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("数据库连接字符串 'Default' 未配置，请检查 appsettings.json 或环境变量。");
 
 // 注册 EF Core DbContext
 builder.Services.AddDbContext<QuestionBankDbContext>(options =>
     options.UseNpgsql(connectionString));
 
-// 注册 MinIO OSS 服务
+// 注册 MinIO OSS 服务（缺失关键配置则直接终止启动）
+var ossEndpoint = config["Oss:Endpoint"] ?? throw new InvalidOperationException("OSS Endpoint 未配置，请检查 appsettings.json 或环境变量。");
+var ossAccessKey = config["Oss:AccessKey"] ?? throw new InvalidOperationException("OSS AccessKey 未配置，请检查 appsettings.json 或环境变量。");
+var ossSecretKey = config["Oss:SecretKey"] ?? throw new InvalidOperationException("OSS SecretKey 未配置，请检查 appsettings.json 或环境变量。");
+var ossBucketName = config["Oss:BucketName"] ?? throw new InvalidOperationException("OSS BucketName 未配置，请检查 appsettings.json 或环境变量。");
+
 var ossOptions = new OssOptions
 {
-    Endpoint = config["Oss:Endpoint"] ?? "localhost:9000",
-    AccessKey = config["Oss:AccessKey"] ?? "minioadmin",
-    SecretKey = config["Oss:SecretKey"] ?? "minioadmin",
-    BucketName = config["Oss:BucketName"] ?? "ruoyu-study"
+    Endpoint = ossEndpoint,
+    AccessKey = ossAccessKey,
+    SecretKey = ossSecretKey,
+    BucketName = ossBucketName
 };
 builder.Services.AddSingleton<IOssService>(new MinioOssService(
     ossOptions.Endpoint,
@@ -56,18 +63,20 @@ builder.Services.AddScoped<KnowledgeService>(sp =>
 });
 builder.Services.AddScoped<IKnowledgeService>(sp => sp.GetRequiredService<KnowledgeService>());
 
-// 注册 gRPC 服务（含验证拦截器）
+// 注册 gRPC 服务（含验证拦截器和全局异常拦截器）
 builder.Services.AddGrpc(options =>
 {
     options.EnableDetailedErrors = true;
     options.Interceptors.Add<GrpcValidationInterceptor>();
+    options.Interceptors.Add<GrpcExceptionInterceptor>();
 });
 
 // 注册 FluentValidation 验证器
 builder.Services.AddValidatorsFromAssemblyContaining<QuestionValidator>();
 
-// 注册 gRPC 验证拦截器
+// 注册 gRPC 拦截器
 builder.Services.AddScoped<GrpcValidationInterceptor>();
+builder.Services.AddScoped<GrpcExceptionInterceptor>();
 
 // 注册内存缓存
 builder.Services.AddMemoryCache(options =>
@@ -84,11 +93,11 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
-// 自动创建数据库和表
+// 自动执行数据库迁移
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<QuestionBankDbContext>();
-    dbContext.Database.EnsureCreated();
+    dbContext.Database.Migrate();
 }
 
 // MinIO 连通性检测

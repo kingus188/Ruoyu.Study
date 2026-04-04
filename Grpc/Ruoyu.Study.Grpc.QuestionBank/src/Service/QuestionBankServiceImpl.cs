@@ -8,6 +8,7 @@ using Mapster;
 using Ruoyu.Study.QuestionBank.Contract.Protos;
 using Ruoyu.Study.QuestionBank.Database.Entity;
 using Ruoyu.Study.QuestionBank.Domain.Services;
+using Ruoyu.Study.QuestionBank.Service.Validation;
 
 namespace Ruoyu.Study.QuestionBank.Service;
 
@@ -84,9 +85,11 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
             var question = request.Question.Adapt<Question>();
 
-            // 处理图片上传到 OSS
+            // 安全校验：图片大小和格式
             if (request.Pictures.Count > 0)
             {
+                ImageValidationHelper.ValidateImages(request.Pictures);
+
                 streams = request.Pictures.Select((bytes, idx) =>
                 {
                     var stream = new MemoryStream(bytes.ToByteArray());
@@ -406,9 +409,11 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
                 LibraryId = string.IsNullOrEmpty(request.LibraryId) ? null : request.LibraryId
             };
 
-            // 上传图片到 OSS
+            // 安全校验：图片大小和格式
             if (request.Images.Count > 0)
             {
+                ImageValidationHelper.ValidateImages(request.Images);
+
                 streams = request.Images.Select((bytes, idx) =>
                 {
                     var stream = new MemoryStream(bytes.ToByteArray());
@@ -474,9 +479,11 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
             existing.Comments = request.Comments;
             existing.UpdatedAt = DateTime.UtcNow;
 
-            // 更新图片：先上传新图片，DB写入成功后再删除旧图片
+            // 安全校验：图片大小和格式
             if (request.Images.Count > 0)
             {
+                ImageValidationHelper.ValidateImages(request.Images);
+
                 streams = request.Images.Select((bytes, idx) =>
                 {
                     var stream = new MemoryStream(bytes.ToByteArray());
