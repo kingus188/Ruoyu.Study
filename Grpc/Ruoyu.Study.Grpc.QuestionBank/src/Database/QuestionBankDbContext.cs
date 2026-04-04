@@ -22,7 +22,7 @@ public class QuestionBankDbContext : DbContext
         // Knowledge 配置
         modelBuilder.Entity<Knowledge>(entity =>
         {
-            entity.HasIndex(e => e.Name).IsUnique();
+            entity.HasIndex(e => new { e.Subject, e.Grade, e.Name }).IsUnique();
             entity.HasIndex(e => new { e.Subject, e.Grade });
             entity.HasIndex(e => e.ParentId);
 

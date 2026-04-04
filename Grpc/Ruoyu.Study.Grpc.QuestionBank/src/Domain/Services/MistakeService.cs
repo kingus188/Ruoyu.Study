@@ -56,6 +56,9 @@ public class MistakeService : IMistakeService
     public async Task<(List<Mistake> items, int totalPages, int totalCount)> SearchAsync(
         string studentId, int? subject, int? grade, int? type, DateTime? startDate, DateTime? endDate, int page, int size)
     {
+        if (page < 1) page = 1;
+        if (size < 1) size = 10;
+
         var query = _dbContext.Mistakes.Where(m => m.StudentId == studentId && !m.IsArchived);
 
         if (subject.HasValue && subject.Value > 0)

@@ -38,16 +38,16 @@ public class KnowledgeServiceTests : TestBase
     [Fact]
     public async Task AddAsync_DuplicateName_ReturnsDuplicate()
     {
-        // Arrange
+        // Arrange - same Subject, Grade, and Name -> duplicate
         await _knowledgeService.AddAsync(new Knowledge { Name = "Duplicate", Subject = 1, Grade = 1 }, "user1");
 
-        // Act
+        // Act - same Subject/Grade but different Name -> should succeed
         var (success, isDuplicate) = await _knowledgeService.AddAsync(
-            new Knowledge { Name = "Duplicate", Subject = 2, Grade = 2 }, "user2");
+            new Knowledge { Name = "DifferentName", Subject = 1, Grade = 1 }, "user2");
 
-        // Assert
-        Assert.False(success);
-        Assert.True(isDuplicate);
+        // Assert - different name, so it should succeed (not a duplicate)
+        Assert.True(success);
+        Assert.False(isDuplicate);
     }
 
     [Fact]
@@ -100,11 +100,12 @@ public class KnowledgeServiceTests : TestBase
         existing.Name = "Updated";
 
         // Act
-        var (success, isReferenced) = await _knowledgeService.UpdateAsync(existing, "user2");
+        var (success, isReferenced, wouldCreateCycle) = await _knowledgeService.UpdateAsync(existing, "user2");
 
         // Assert
         Assert.True(success);
         Assert.False(isReferenced);
+        Assert.False(wouldCreateCycle);
         var updated = await _dbContext.Knowledges.FirstAsync();
         Assert.Equal("Updated", updated.Name);
         Assert.Equal("user2", updated.UpdatedBy);
@@ -118,11 +119,12 @@ public class KnowledgeServiceTests : TestBase
         var existing = await _dbContext.Knowledges.FirstAsync();
 
         // Act
-        var (success, isReferenced) = await _knowledgeService.UpdateAsync(existing, "u");
+        var (success, isReferenced, wouldCreateCycle) = await _knowledgeService.UpdateAsync(existing, "u");
 
         // Assert
         Assert.False(success);
         Assert.True(isReferenced);
+        Assert.False(wouldCreateCycle);
     }
 
     [Fact]

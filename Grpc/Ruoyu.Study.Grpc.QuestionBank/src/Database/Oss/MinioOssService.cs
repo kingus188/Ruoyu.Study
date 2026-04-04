@@ -61,6 +61,11 @@ public interface IOssService
     /// 批量获取预签名URL
     /// </summary>
     List<string> GetPresignedUrls(IEnumerable<string> objectPaths, int expirySeconds = 3600);
+
+    /// <summary>
+    /// 检查 MinIO 连接是否正常
+    /// </summary>
+    Task<bool> CheckConnectivityAsync();
 }
 
 public class MinioOssService : IOssService
@@ -199,6 +204,19 @@ public class MinioOssService : IOssService
     public List<string> GetPresignedUrls(IEnumerable<string> objectPaths, int expirySeconds = 3600)
     {
         return objectPaths.Select(p => GetPresignedUrl(p, expirySeconds)).ToList();
+    }
+
+    public async Task<bool> CheckConnectivityAsync()
+    {
+        try
+        {
+            var beArgs = new BucketExistsArgs().WithBucket(_bucketName);
+            return await _minioClient.BucketExistsAsync(beArgs);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private async Task EnsureBucketExistsAsync()

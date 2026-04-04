@@ -152,6 +152,7 @@ message UpdateMistakeRequest {
   string correct_answer = 3;
   string student_answer = 4;
   string comments = 5;
+  repeated bytes images = 6;      // 支持更新图片
 }
 
 message GetMistakeRequest {

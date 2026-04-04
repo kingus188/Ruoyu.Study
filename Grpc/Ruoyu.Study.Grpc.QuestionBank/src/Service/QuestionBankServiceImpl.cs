@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Grpc.Core;
@@ -17,19 +18,26 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
     private readonly IMistakeService _mistakeService;
     private readonly IQuestionKnowledgeService _questionKnowledgeService;
     private readonly IProcessLogService _processLogService;
+    private readonly IOssQuestionService _ossQuestionService;
+    private readonly IOssMistakeService _ossMistakeService;
 
     public QuestionBankServiceImpl(
         IQuestionService questionService,
         IKnowledgeService knowledgeService,
         IMistakeService mistakeService,
         IQuestionKnowledgeService questionKnowledgeService,
-        IProcessLogService processLogService)
+        IProcessLogService processLogService,
+        IOssQuestionService ossQuestionService,
+        IOssMistakeService ossMistakeService)
     {
         _questionService = questionService;
         _knowledgeService = knowledgeService;
         _mistakeService = mistakeService;
         _questionKnowledgeService = questionKnowledgeService;
         _processLogService = processLogService;
+        _ossQuestionService = ossQuestionService;
+        _ossMistakeService = ossMistakeService;
+        _ossQuestionService = ossQuestionService;
     }
 
     #region Question Operations
@@ -70,6 +78,43 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
             }
 
             var question = request.Question.Adapt<Question>();
+
+            // 处理图片上传到 OSS
+            if (request.Pictures.Count > 0)
+            {
+                var picturesWithMeta = request.Pictures.Select((bytes, idx) =>
+                {
+                    var stream = new MemoryStream(bytes.ToByteArray());
+                    return ((Stream)stream, $"q_{Guid.NewGuid():N}_{idx}.jpg", "image/jpeg");
+                }).ToList();
+
+                var paths = await _ossQuestionService.UploadPicturesAsync(picturesWithMeta);
+                question.PicturePathList = paths; // 使用 setter 触发序列化
+            }
+
+            // 判断是新增还是更新
+            if (!string.IsNullOrWhiteSpace(question.Id))
+            {
+                var existing = await _questionService.GetAsync(question.Id);
+                if (existing != null)
+                {
+                    existing.Content = question.Content;
+                    existing.Level = question.Level;
+                    existing.Type = question.Type;
+                    existing.Grade = question.Grade;
+                    existing.Subject = question.Subject;
+                    existing.StudentId = question.StudentId;
+                    existing.MistakeId = question.MistakeId;
+                    existing.UpdatedAt = DateTime.UtcNow;
+                    if (question.PicturePathList.Count > 0)
+                    {
+                        existing.PicturePathList = question.PicturePathList;
+                    }
+                    await _questionService.UpdateAsync(existing);
+                    return new BoolResponse { Success = true };
+                }
+            }
+
             var result = await _questionService.AddAsync(request.UserId, question, request.Subject, request.Grade);
             return new BoolResponse { Success = result != null, ErrorMessage = result == null ? "Failed to add question" : null };
         }
@@ -156,6 +201,10 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
                 if (result.isReferenced)
                 {
                     return new BoolResponse { Success = false, ErrorMessage = "Knowledge is referenced and cannot be updated" };
+                }
+                if (result.wouldCreateCycle)
+                {
+                    return new BoolResponse { Success = false, ErrorMessage = "Cannot update: would create circular parent reference" };
                 }
             }
 
@@ -328,6 +377,19 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
             LibraryId = string.IsNullOrEmpty(request.LibraryId) ? null : request.LibraryId
         };
 
+        // 上传图片到 OSS
+        if (request.Images.Count > 0)
+        {
+            var imagesWithMeta = request.Images.Select((bytes, idx) =>
+            {
+                var stream = new MemoryStream(bytes.ToByteArray());
+                return ((Stream)stream, $"m_{Guid.NewGuid():N}_{idx}.jpg", "image/jpeg");
+            }).ToList();
+
+            var paths = await _ossMistakeService.UploadImagesAsync(imagesWithMeta);
+            mistake.ImagePathList = paths; // 使用 setter 触发序列化
+        }
+
         var result = await _mistakeService.AddAsync(mistake);
         if (result == null)
         {
@@ -339,16 +401,32 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
     public override async Task<BoolResponse> UpdateMistake(UpdateMistakeRequest request, ServerCallContext context)
     {
-        var mistake = new Mistake
+        var existing = await _mistakeService.GetAsync(request.MistakeId);
+        if (existing == null)
         {
-            Id = request.MistakeId,
-            Content = request.Content,
-            CorrectAnswer = request.CorrectAnswer,
-            StudentAnswer = request.StudentAnswer,
-            Comments = request.Comments
-        };
+            return new BoolResponse { Success = false, ErrorMessage = "Mistake not found" };
+        }
 
-        var success = await _mistakeService.UpdateAsync(mistake);
+        existing.Content = request.Content;
+        existing.CorrectAnswer = request.CorrectAnswer;
+        existing.StudentAnswer = request.StudentAnswer;
+        existing.Comments = request.Comments;
+        existing.UpdatedAt = DateTime.UtcNow;
+
+        // 更新图片
+        if (request.Images.Count > 0)
+        {
+            var imagesWithMeta = request.Images.Select((bytes, idx) =>
+            {
+                var stream = new MemoryStream(bytes.ToByteArray());
+                return ((Stream)stream, $"m_{Guid.NewGuid():N}_{idx}.jpg", "image/jpeg");
+            }).ToList();
+
+            var paths = await _ossMistakeService.UploadImagesAsync(imagesWithMeta);
+            existing.ImagePathList = paths;
+        }
+
+        var success = await _mistakeService.UpdateAsync(existing);
         return new BoolResponse { Success = success, ErrorMessage = success ? null : "Update failed" };
     }
 

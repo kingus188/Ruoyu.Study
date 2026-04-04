@@ -14,6 +14,7 @@ public interface IQuestionService
 {
     Task<Question?> AddAsync(string userId, Question entity, int subject, int grade);
     Task<Question?> GetAsync(string id);
+    Task<bool> UpdateAsync(Question entity);
     Task<(List<Question> items, int totalPages, int totalCount)> SearchAsync(string? keyword, int? level, int? type, int subject, int grade, int page, int size);
     Task<List<Question>> GetByIdsAsync(List<string> ids);
     Task<bool> DeleteAsync(string id);
@@ -52,10 +53,32 @@ public class QuestionService : IQuestionService
         return await _dbContext.Questions.FindAsync(id);
     }
 
+    public async Task<bool> UpdateAsync(Question entity)
+    {
+        var existing = await _dbContext.Questions.FindAsync(entity.Id);
+        if (existing == null) return false;
+
+        existing.Content = entity.Content;
+        existing.Level = entity.Level;
+        existing.Type = entity.Type;
+        existing.Grade = entity.Grade;
+        existing.Subject = entity.Subject;
+        existing.StudentId = entity.StudentId;
+        existing.MistakeId = entity.MistakeId;
+        existing.UpdatedAt = DateTime.UtcNow;
+        existing.PicturePaths = entity.PicturePaths;
+
+        await _dbContext.SaveChangesAsync();
+        return true;
+    }
+
     public async Task<(List<Question> items, int totalPages, int totalCount)> SearchAsync(
         string? keyword, int? level, int? type,
         int subject, int grade, int page, int size)
     {
+        if (page < 1) page = 1;
+        if (size < 1) size = 10;
+
         var query = _dbContext.Questions.AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(keyword))

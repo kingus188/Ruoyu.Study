@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Ruoyu.Study.QuestionBank.Database;
 using Ruoyu.Study.QuestionBank.Database.Oss;
 using Ruoyu.Study.QuestionBank.Domain.Services;
@@ -39,7 +40,6 @@ builder.Services.AddSingleton<IOssService>(new MinioOssService(
     ossOptions.BucketName));
 
 // 注册领域服务
-builder.Services.AddScoped<IKnowledgeService, KnowledgeService>();
 builder.Services.AddScoped<IQuestionService, QuestionService>();
 builder.Services.AddScoped<IMistakeService, MistakeService>();
 builder.Services.AddScoped<IQuestionKnowledgeService, QuestionKnowledgeService>();
@@ -47,22 +47,27 @@ builder.Services.AddScoped<IProcessLogService, ProcessLogService>();
 builder.Services.AddScoped<IOssQuestionService, OssQuestionService>();
 builder.Services.AddScoped<IOssMistakeService, OssMistakeService>();
 
-// 注入 IMemoryCache 到 KnowledgeService
+// 注入 IMemoryCache 到 KnowledgeService（使用工厂覆盖接口绑定，确保缓存生效）
 builder.Services.AddScoped<KnowledgeService>(sp =>
 {
     var dbContext = sp.GetRequiredService<QuestionBankDbContext>();
     var cache = sp.GetRequiredService<IMemoryCache>();
     return new KnowledgeService(dbContext, cache);
 });
+builder.Services.AddScoped<IKnowledgeService>(sp => sp.GetRequiredService<KnowledgeService>());
 
-// 注册 gRPC 服务
+// 注册 gRPC 服务（含验证拦截器）
 builder.Services.AddGrpc(options =>
 {
     options.EnableDetailedErrors = true;
+    options.Interceptors.Add<GrpcValidationInterceptor>();
 });
 
 // 注册 FluentValidation 验证器
 builder.Services.AddValidatorsFromAssemblyContaining<QuestionValidator>();
+
+// 注册 gRPC 验证拦截器
+builder.Services.AddScoped<GrpcValidationInterceptor>();
 
 // 注册内存缓存
 builder.Services.AddMemoryCache(options =>
@@ -84,6 +89,22 @@ using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<QuestionBankDbContext>();
     dbContext.Database.EnsureCreated();
+}
+
+// MinIO 连通性检测
+using (var scope = app.Services.CreateScope())
+{
+    var ossService = scope.ServiceProvider.GetRequiredService<IOssService>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    var connected = await ossService.CheckConnectivityAsync();
+    if (connected)
+    {
+        logger.LogInformation("MinIO 连接正常");
+    }
+    else
+    {
+        logger.LogWarning("MinIO 连接失败，请检查 OSS 配置和 MinIO 服务状态");
+    }
 }
 
 // 配置 Swagger

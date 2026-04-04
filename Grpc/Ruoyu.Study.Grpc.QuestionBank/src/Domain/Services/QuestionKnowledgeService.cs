@@ -71,9 +71,19 @@ public class QuestionKnowledgeService : IQuestionKnowledgeService
 
         if (toInsert.Count == 0) return 0;
 
-        // 5. 批量插入
+        // 5. 标记知识点为已引用
+        foreach (var tag in toInsert)
+        {
+            if (tagDict.TryGetValue(tag.KnowledgeId, out var knowledge))
+            {
+                knowledge.IsReferenced = true;
+            }
+        }
+
+        // 6. 批量插入
         _dbContext.QuestionKnowledges.AddRange(toInsert);
-        return await _dbContext.SaveChangesAsync();
+        await _dbContext.SaveChangesAsync();
+        return toInsert.Count;
     }
 
     public async Task<bool> RemoveAllTagsAsync(string questionId)
