@@ -49,7 +49,9 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
         {
             throw new RpcException(new Status(StatusCode.NotFound, "Question not found"));
         }
-        return question.Adapt<QuestionDto>();
+        var dto = question.Adapt<QuestionDto>();
+        ConvertQuestionPicturePathsToUrls(dto);
+        return dto;
     }
 
     public override async Task<QuestionPageResult> SearchQuestions(SearchQuestionsRequest request, ServerCallContext context)
@@ -62,7 +64,7 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
         return new QuestionPageResult
         {
-            Items = { result.items.Adapt<List<QuestionDto>>() },
+            Items = { ConvertQuestionPicturePathsToUrls(result.items.Adapt<List<QuestionDto>>()) },
             TotalPage = result.totalPages,
             TotalCount = result.totalCount
         };
@@ -130,6 +132,13 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
     public override async Task<BoolResponse> DeleteQuestion(IdRequest request, ServerCallContext context)
     {
+        // 先获取题目以提取图片路径
+        var question = await _questionService.GetAsync(request.Id);
+        if (question != null && question.PicturePathList.Count > 0)
+        {
+            await _ossQuestionService.DeletePicturesAsync(question.PicturePathList);
+        }
+
         var success = await _questionService.DeleteAsync(request.Id);
         return new BoolResponse { Success = success, ErrorMessage = success ? null : "Delete failed" };
     }
@@ -144,7 +153,7 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
         return new QuestionDtoList
         {
-            Questions = { result.items.Adapt<List<QuestionDto>>() }
+            Questions = { ConvertQuestionPicturePathsToUrls(result.items.Adapt<List<QuestionDto>>()) }
         };
     }
 
@@ -317,9 +326,12 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
     public override async Task<QuestionPageResult> GetQuestionsByKnowledge(GetQuestionsByKnowledgeRequest request, ServerCallContext context)
     {
-        var questionIds = await _questionKnowledgeService.GetQuestionsByTagAsync(request.KnowledgeId);
+        var page = request.Page < 1 ? 1 : request.Page;
+        var size = request.Size < 1 ? 10 : request.Size;
 
-        if (questionIds.Count == 0)
+        var (questionIds, totalCount) = await _questionKnowledgeService.GetQuestionsByTagAsync(request.KnowledgeId, page, size);
+
+        if (totalCount == 0)
         {
             return new QuestionPageResult
             {
@@ -329,18 +341,12 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
             };
         }
 
-        var totalCount = questionIds.Count;
-        var totalPages = (int)Math.Ceiling(totalCount / (double)request.Size);
-        var pagedIds = questionIds
-                       .Skip((request.Page - 1) * request.Size)
-                       .Take(request.Size)
-                       .ToList();
-
-        var questions = await _questionService.GetByIdsAsync(pagedIds);
+        var totalPages = (int)Math.Ceiling(totalCount / (double)size);
+        var questions = await _questionService.GetByIdsAsync(questionIds);
 
         return new QuestionPageResult
         {
-            Items = { questions.Adapt<List<QuestionDto>>() },
+            Items = { ConvertQuestionPicturePathsToUrls(questions.Adapt<List<QuestionDto>>()) },
             TotalPage = totalPages,
             TotalCount = totalCount
         };
@@ -396,7 +402,9 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
             throw new RpcException(new Status(StatusCode.Internal, "Failed to add mistake"));
         }
 
-        return result.Adapt<MistakeDto>();
+        var dto = result.Adapt<MistakeDto>();
+        ConvertMistakeImagePathsToUrls(dto);
+        return dto;
     }
 
     public override async Task<BoolResponse> UpdateMistake(UpdateMistakeRequest request, ServerCallContext context)
@@ -413,9 +421,14 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
         existing.Comments = request.Comments;
         existing.UpdatedAt = DateTime.UtcNow;
 
-        // 更新图片
+        // 更新图片：先删除旧图片
         if (request.Images.Count > 0)
         {
+            if (existing.ImagePathList.Count > 0)
+            {
+                await _ossMistakeService.DeleteImagesAsync(existing.ImagePathList);
+            }
+
             var imagesWithMeta = request.Images.Select((bytes, idx) =>
             {
                 var stream = new MemoryStream(bytes.ToByteArray());
@@ -432,6 +445,20 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
     public override async Task<BoolResponse> DeleteMistake(IdRequest request, ServerCallContext context)
     {
+        // 先获取错题以提取图片和缩略图路径
+        var mistake = await _mistakeService.GetAsync(request.Id);
+        if (mistake != null)
+        {
+            if (mistake.ImagePathList.Count > 0)
+            {
+                await _ossMistakeService.DeleteImagesAsync(mistake.ImagePathList);
+            }
+            if (mistake.ThumbPathList.Count > 0)
+            {
+                await _ossMistakeService.DeleteImagesAsync(mistake.ThumbPathList);
+            }
+        }
+
         var success = await _mistakeService.DeleteAsync(request.Id);
         return new BoolResponse { Success = success, ErrorMessage = success ? null : "Delete failed" };
     }
@@ -443,7 +470,9 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
         {
             throw new RpcException(new Status(StatusCode.NotFound, "Mistake not found"));
         }
-        return mistake.Adapt<MistakeDto>();
+        var dto = mistake.Adapt<MistakeDto>();
+        ConvertMistakeImagePathsToUrls(dto);
+        return dto;
     }
 
     public override async Task<MistakePageResult> GetMistakeList(GetMistakeListRequest request, ServerCallContext context)
@@ -471,7 +500,7 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
         return new MistakePageResult
         {
-            Items = { result.items.Adapt<List<MistakeDto>>() },
+            Items = { ConvertMistakeImagePathsToUrls(result.items.Adapt<List<MistakeDto>>()) },
             PageMeta = new PageMeta
             {
                 Page = request.Page,
@@ -573,6 +602,54 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
             });
         }
         return result;
+    }
+
+    #endregion
+
+    #region Helpers
+
+    private void ConvertQuestionPicturePathsToUrls(QuestionDto dto)
+    {
+        if (dto.PicturePaths.Count > 0)
+        {
+            var urls = _ossQuestionService.GetPictureUrls(dto.PicturePaths);
+            dto.PicturePaths.Clear();
+            dto.PicturePaths.Add(urls);
+        }
+    }
+
+    private void ConvertMistakeImagePathsToUrls(MistakeDto dto)
+    {
+        if (dto.ImagePaths.Count > 0)
+        {
+            var urls = _ossMistakeService.GetImageUrls(dto.ImagePaths);
+            dto.ImagePaths.Clear();
+            dto.ImagePaths.Add(urls);
+        }
+        if (dto.ThumbPaths.Count > 0)
+        {
+            var urls = _ossMistakeService.GetImageUrls(dto.ThumbPaths);
+            dto.ThumbPaths.Clear();
+            dto.ThumbPaths.Add(urls);
+        }
+    }
+
+    private List<QuestionDto> ConvertQuestionPicturePathsToUrls(List<QuestionDto> dtos)
+    {
+        foreach (var dto in dtos)
+        {
+            ConvertQuestionPicturePathsToUrls(dto);
+        }
+        return dtos;
+    }
+
+    private List<MistakeDto> ConvertMistakeImagePathsToUrls(List<MistakeDto> dtos)
+    {
+        foreach (var dto in dtos)
+        {
+            ConvertMistakeImagePathsToUrls(dto);
+        }
+        return dtos;
     }
 
     #endregion
