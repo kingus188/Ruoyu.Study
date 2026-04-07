@@ -11,9 +11,7 @@ public class QuestionBankDbContext : DbContext
 
     public DbSet<Knowledge> Knowledges { get; set; } = null!;
     public DbSet<Question> Questions { get; set; } = null!;
-    public DbSet<Mistake> Mistakes { get; set; } = null!;
     public DbSet<QuestionKnowledge> QuestionKnowledges { get; set; } = null!;
-    public DbSet<ProcessLog> ProcessLogs { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -43,17 +41,6 @@ public class QuestionBankDbContext : DbContext
             entity.HasIndex(e => e.UserId);
         });
 
-        // Mistake 配置
-        modelBuilder.Entity<Mistake>(entity =>
-        {
-            entity.HasIndex(e => e.StudentId);
-            entity.HasIndex(e => new { e.StudentId, e.Subject, e.Grade, e.IsArchived });
-            entity.HasIndex(e => e.Type);
-            entity.HasIndex(e => e.IsArchived);
-            entity.HasIndex(e => e.Date);
-            entity.HasIndex(e => e.CreatedAt);
-        });
-
         // QuestionKnowledge 配置
         modelBuilder.Entity<QuestionKnowledge>(entity =>
         {
@@ -68,18 +55,6 @@ public class QuestionBankDbContext : DbContext
             entity.HasOne(e => e.Knowledge)
                   .WithMany(k => k.QuestionKnowledges)
                   .HasForeignKey(e => e.KnowledgeId)
-                  .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        // ProcessLog 配置
-        modelBuilder.Entity<ProcessLog>(entity =>
-        {
-            entity.HasIndex(e => new { e.MistakeId, e.CreatedAt });
-            entity.HasIndex(e => e.CreatedAt);
-
-            entity.HasOne(e => e.Mistake)
-                  .WithMany()
-                  .HasForeignKey(e => e.MistakeId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
     }

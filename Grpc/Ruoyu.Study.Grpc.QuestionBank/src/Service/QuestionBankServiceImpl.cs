@@ -16,28 +16,18 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 {
     private readonly IQuestionService _questionService;
     private readonly IKnowledgeService _knowledgeService;
-    private readonly IMistakeService _mistakeService;
     private readonly IQuestionKnowledgeService _questionKnowledgeService;
-    private readonly IProcessLogService _processLogService;
     private readonly IOssQuestionService _ossQuestionService;
-    private readonly IOssMistakeService _ossMistakeService;
 
     public QuestionBankServiceImpl(
         IQuestionService questionService,
         IKnowledgeService knowledgeService,
-        IMistakeService mistakeService,
         IQuestionKnowledgeService questionKnowledgeService,
-        IProcessLogService processLogService,
-        IOssQuestionService ossQuestionService,
-        IOssMistakeService ossMistakeService)
+        IOssQuestionService ossQuestionService)
     {
         _questionService = questionService;
         _knowledgeService = knowledgeService;
-        _mistakeService = mistakeService;
         _questionKnowledgeService = questionKnowledgeService;
-        _processLogService = processLogService;
-        _ossQuestionService = ossQuestionService;
-        _ossMistakeService = ossMistakeService;
         _ossQuestionService = ossQuestionService;
     }
 
@@ -388,299 +378,6 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
     #endregion
 
-    #region Mistake Operations
-
-    public override async Task<MistakeDto> AddMistake(AddMistakeRequest request, ServerCallContext context)
-    {
-        List<string>? uploadedPaths = null;
-        List<(Stream stream, string fileName, string contentType)>? streams = null;
-
-        try
-        {
-            var mistake = new Mistake
-            {
-                StudentId = request.StudentId,
-                Subject = request.Subject,
-                Grade = request.Grade,
-                Content = request.Content,
-                CorrectAnswer = request.CorrectAnswer,
-                StudentAnswer = request.StudentAnswer,
-                Comments = request.Comments,
-                LibraryId = string.IsNullOrEmpty(request.LibraryId) ? null : request.LibraryId
-            };
-
-            // 安全校验：图片大小和格式
-            if (request.Images.Count > 0)
-            {
-                ImageValidationHelper.ValidateImages(request.Images);
-
-                streams = request.Images.Select((bytes, idx) =>
-                {
-                    var stream = new MemoryStream(bytes.ToByteArray());
-                    return ((Stream)stream, $"m_{Guid.NewGuid():N}_{idx}.jpg", "image/jpeg");
-                }).ToList();
-
-                uploadedPaths = await _ossMistakeService.UploadImagesAsync(streams);
-                mistake.ImagePathList = uploadedPaths;
-            }
-
-            var result = await _mistakeService.AddAsync(mistake);
-            if (result == null)
-            {
-                throw new RpcException(new Status(StatusCode.Internal, "Failed to add mistake"));
-            }
-
-            var dto = result.Adapt<MistakeDto>();
-            ConvertMistakeImagePathsToUrls(dto);
-            return dto;
-        }
-        catch (RpcException)
-        {
-            throw;
-        }
-        catch (Exception)
-        {
-            // 补偿：DB写入失败时删除已上传的OSS文件
-            if (uploadedPaths != null && uploadedPaths.Count > 0)
-            {
-                await _ossMistakeService.DeleteImagesAsync(uploadedPaths);
-            }
-            throw;
-        }
-        finally
-        {
-            if (streams != null)
-            {
-                foreach (var (stream, _, _) in streams)
-                {
-                    stream.Dispose();
-                }
-            }
-        }
-    }
-
-    public override async Task<BoolResponse> UpdateMistake(UpdateMistakeRequest request, ServerCallContext context)
-    {
-        var existing = await _mistakeService.GetAsync(request.MistakeId);
-        if (existing == null)
-        {
-            return new BoolResponse { Success = false, ErrorMessage = "Mistake not found" };
-        }
-
-        var oldImagePaths = existing.ImagePathList;
-        List<string>? newUploadedPaths = null;
-        List<(Stream stream, string fileName, string contentType)>? streams = null;
-
-        try
-        {
-            existing.Content = request.Content;
-            existing.CorrectAnswer = request.CorrectAnswer;
-            existing.StudentAnswer = request.StudentAnswer;
-            existing.Comments = request.Comments;
-            existing.UpdatedAt = DateTime.UtcNow;
-
-            // 安全校验：图片大小和格式
-            if (request.Images.Count > 0)
-            {
-                ImageValidationHelper.ValidateImages(request.Images);
-
-                streams = request.Images.Select((bytes, idx) =>
-                {
-                    var stream = new MemoryStream(bytes.ToByteArray());
-                    return ((Stream)stream, $"m_{Guid.NewGuid():N}_{idx}.jpg", "image/jpeg");
-                }).ToList();
-
-                newUploadedPaths = await _ossMistakeService.UploadImagesAsync(streams);
-                existing.ImagePathList = newUploadedPaths;
-            }
-
-            var success = await _mistakeService.UpdateAsync(existing);
-
-            // DB写入成功后删除旧图片
-            if (success && oldImagePaths.Count > 0)
-            {
-                await _ossMistakeService.DeleteImagesAsync(oldImagePaths);
-            }
-
-            return new BoolResponse { Success = success, ErrorMessage = success ? null : "Update failed" };
-        }
-        catch (Exception)
-        {
-            // 补偿：DB写入失败时删除新上传的OSS文件
-            if (newUploadedPaths != null && newUploadedPaths.Count > 0)
-            {
-                await _ossMistakeService.DeleteImagesAsync(newUploadedPaths);
-            }
-            throw;
-        }
-        finally
-        {
-            if (streams != null)
-            {
-                foreach (var (stream, _, _) in streams)
-                {
-                    stream.Dispose();
-                }
-            }
-        }
-    }
-
-    public override async Task<BoolResponse> DeleteMistake(IdRequest request, ServerCallContext context)
-    {
-        // 先获取错题以提取图片路径
-        var mistake = await _mistakeService.GetAsync(request.Id);
-        if (mistake != null && mistake.ImagePathList.Count > 0)
-        {
-            await _ossMistakeService.DeleteImagesAsync(mistake.ImagePathList);
-        }
-
-        var success = await _mistakeService.DeleteAsync(request.Id);
-        return new BoolResponse { Success = success, ErrorMessage = success ? null : "Delete failed" };
-    }
-
-    public override async Task<MistakeDto> GetMistake(GetMistakeRequest request, ServerCallContext context)
-    {
-        var mistake = await _mistakeService.GetByStudentAsync(request.MistakeId, request.StudentId);
-        if (mistake == null)
-        {
-            throw new RpcException(new Status(StatusCode.NotFound, "Mistake not found"));
-        }
-        var dto = mistake.Adapt<MistakeDto>();
-        ConvertMistakeImagePathsToUrls(dto);
-        return dto;
-    }
-
-    public override async Task<MistakePageResult> GetMistakeList(GetMistakeListRequest request, ServerCallContext context)
-    {
-        DateTime? startDate = null;
-        DateTime? endDate = null;
-
-        if (!string.IsNullOrEmpty(request.StartDate) && DateTime.TryParse(request.StartDate, out var parsedStart))
-        {
-            startDate = parsedStart;
-        }
-
-        if (!string.IsNullOrEmpty(request.EndDate) && DateTime.TryParse(request.EndDate, out var parsedEnd))
-        {
-            endDate = parsedEnd;
-        }
-
-        var result = await _mistakeService.SearchAsync(
-            request.StudentId,
-            request.Subject > 0 ? request.Subject : null,
-            request.Grade > 0 ? request.Grade : null,
-            (int)request.Type > 0 ? (int?)request.Type : null,
-            startDate, endDate,
-            request.Page, request.Size);
-
-        return new MistakePageResult
-        {
-            Items = { ConvertMistakeImagePathsToUrls(result.items.Adapt<List<MistakeDto>>()) },
-            PageMeta = new PageMeta
-            {
-                Page = request.Page,
-                Size = request.Size,
-                TotalCount = result.totalCount,
-                TotalPages = result.totalPages
-            }
-        };
-    }
-
-    #endregion
-
-    #region Mistake Analysis
-
-    public override async Task<MistakeTypeResponse> AnalyzeMistakeType(AnalyzeMistakeRequest request, ServerCallContext context)
-    {
-        // 简单的分析逻辑 - 实际项目中可以调用 AI 服务
-        var type = (MistakeType)0; // Unspecified
-        var typeName = "未分类";
-        var reason = "无法分析";
-
-        if (!string.IsNullOrEmpty(request.Content) && !string.IsNullOrEmpty(request.CorrectAnswer))
-        {
-            if (request.Content.Contains("计算") || request.StudentAnswer != request.CorrectAnswer)
-            {
-                type = (MistakeType)2; // Calculation
-                typeName = "计算错误";
-                reason = "题目涉及计算过程，学生答案与正确答案不符";
-            }
-            else if (request.Content.Contains("理解") || request.Content.Contains("意思"))
-            {
-                type = (MistakeType)1; // Comprehension
-                typeName = "理解错误";
-                reason = "学生对题目意思理解有偏差";
-            }
-            else
-            {
-                type = (MistakeType)5; // Other
-                typeName = "其他错误";
-                reason = "需要进一步分析";
-            }
-        }
-
-        return new MistakeTypeResponse
-        {
-            Type = type,
-            TypeName = typeName,
-            AnalysisReason = reason
-        };
-    }
-
-    public override async Task<KnowledgeListResponse> GetMistakeKnowledges(IdRequest request, ServerCallContext context)
-    {
-        // 获取错题关联的知识点
-        var relations = await _questionKnowledgeService.GetByQuestionAsync(request.Id);
-        var knowledgeIds = relations.Select(r => r.KnowledgeId).ToList();
-
-        if (knowledgeIds.Count == 0)
-        {
-            return new KnowledgeListResponse { Knowledges = { } };
-        }
-
-        var knowledges = await _knowledgeService.GetAsync(knowledgeIds);
-        return new KnowledgeListResponse
-        {
-            Knowledges = { knowledges.Adapt<List<KnowledgeDto>>() }
-        };
-    }
-
-    public override async Task<BoolResponse> LogMistakeProcess(LogMistakeProcessRequest request, ServerCallContext context)
-    {
-        try
-        {
-            await _processLogService.AddAsync(
-                request.MistakeId,
-                (int)request.Action,
-                request.Details);
-            return new BoolResponse { Success = true };
-        }
-        catch (Exception ex)
-        {
-            return new BoolResponse { Success = false, ErrorMessage = ex.Message };
-        }
-    }
-
-    public override async Task<ProcessLogListResponse> GetMistakeProcessHistory(IdRequest request, ServerCallContext context)
-    {
-        var logs = await _processLogService.GetByMistakeAsync(request.Id);
-        var result = new ProcessLogListResponse();
-        foreach (var log in logs)
-        {
-            result.Logs.Add(new ProcessLogDto
-            {
-                Id = log.Id,
-                MistakeId = log.MistakeId,
-                Action = (ProcessAction)log.Action,
-                Details = log.Details ?? "",
-                CreatedAt = log.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")
-            });
-        }
-        return result;
-    }
-
-    #endregion
-
     #region Helpers
 
     private void ConvertQuestionPicturePathsToUrls(QuestionDto dto)
@@ -693,30 +390,11 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
         }
     }
 
-    private void ConvertMistakeImagePathsToUrls(MistakeDto dto)
-    {
-        if (dto.ImagePaths.Count > 0)
-        {
-            var urls = _ossMistakeService.GetImageUrls(dto.ImagePaths);
-            dto.ImagePaths.Clear();
-            dto.ImagePaths.Add(urls);
-        }
-    }
-
     private List<QuestionDto> ConvertQuestionPicturePathsToUrls(List<QuestionDto> dtos)
     {
         foreach (var dto in dtos)
         {
             ConvertQuestionPicturePathsToUrls(dto);
-        }
-        return dtos;
-    }
-
-    private List<MistakeDto> ConvertMistakeImagePathsToUrls(List<MistakeDto> dtos)
-    {
-        foreach (var dto in dtos)
-        {
-            ConvertMistakeImagePathsToUrls(dto);
         }
         return dtos;
     }

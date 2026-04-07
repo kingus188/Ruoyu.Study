@@ -26,21 +26,6 @@ public class QuestionValidator : AbstractValidator<Question>
     }
 }
 
-public class MistakeValidator : AbstractValidator<Mistake>
-{
-    public MistakeValidator()
-    {
-        RuleFor(x => x.StudentId)
-            .NotEmpty().WithMessage("学生ID不能为空");
-
-        RuleFor(x => x.Subject)
-            .GreaterThan(0).WithMessage("学科必须大于0");
-
-        RuleFor(x => x.Grade)
-            .GreaterThan(0).WithMessage("年级必须大于0");
-    }
-}
-
 public class KnowledgeValidator : AbstractValidator<Knowledge>
 {
     public KnowledgeValidator()

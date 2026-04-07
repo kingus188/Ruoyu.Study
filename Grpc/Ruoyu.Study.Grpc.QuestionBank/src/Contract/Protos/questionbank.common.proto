@@ -4,25 +4,6 @@ package ruoyu.study.questionbank.v1;
 
 option csharp_namespace = "Ruoyu.Study.QuestionBank.Contract.Protos";
 
-// ========== 通用枚举 ==========
-enum MistakeType {
-  MISTAKE_TYPE_UNSPECIFIED = 0;
-  MISTAKE_TYPE_COMPREHENSION = 1;  // 理解错误
-  MISTAKE_TYPE_CALCULATION = 2;    // 计算错误
-  MISTAKE_TYPE_MEMORY = 3;         // 记忆错误
-  MISTAKE_TYPE_CONCEPT = 4;        // 概念混淆
-  MISTAKE_TYPE_OTHER = 5;          // 其他
-}
-
-enum ProcessAction {
-  PROCESS_ACTION_UNSPECIFIED = 0;
-  PROCESS_ACTION_CREATED = 1;
-  PROCESS_ACTION_ANALYZED = 2;
-  PROCESS_ACTION_PRACTICED = 3;
-  PROCESS_ACTION_MASTERED = 4;
-  PROCESS_ACTION_ARCHIVED = 5;
-}
-
 // ========== 通用请求/响应 ==========
 message IdRequest {
   string id = 1;
@@ -74,23 +55,6 @@ message QuestionDto {
   int32 grade = 15;
 }
 
-// ========== 错题 DTO ==========
-message MistakeDto {
-  string id = 1;
-  string student_id = 2;
-  int32 subject = 3;
-  int32 grade = 4;
-  string date = 5;
-  repeated string image_paths = 6;      // 原图路径列表 (JSON array)
-  string content = 7;
-  string correct_answer = 8;
-  string student_answer = 9;
-  MistakeType type = 10;
-  string library_id = 11;
-  string comments = 12;
-  bool is_archived = 13;
-}
-
 // ========== 题目-知识点关联 DTO ==========
 message QuestionKnowledgeDto {
   string id = 1;
@@ -108,10 +72,6 @@ message QuestionDtoList {
 
 message KnowledgeDtoList {
   repeated KnowledgeDto knowledges = 1;
-}
-
-message MistakeDtoList {
-  repeated MistakeDto mistakes = 1;
 }
 
 message QuestionKnowledgeDtoList {
@@ -135,11 +95,6 @@ message KnowledgePageResult {
   int32 total_count = 3;
 }
 
-message MistakePageResult {
-  repeated MistakeDto items = 1;
-  PageMeta page_meta = 2;
-}
-
 // ========== 生词相关 ==========
 message ExtractedWord {
   string word = 1;
@@ -153,12 +108,4 @@ message SourceSentence {
   string sentence = 1;
   string source = 2;
   string context = 3;
-}
-
-message ProcessLogDto {
-  string id = 1;
-  string mistake_id = 2;
-  ProcessAction action = 3;
-  string details = 4;
-  string created_at = 5;
 }

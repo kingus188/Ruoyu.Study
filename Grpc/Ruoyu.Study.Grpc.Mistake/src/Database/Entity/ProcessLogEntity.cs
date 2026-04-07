@@ -2,10 +2,10 @@ using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Ruoyu.Study.QuestionBank.Database.Entity;
+namespace Ruoyu.Study.Mistake.Database.Entity;
 
 [Table("process_log")]
-public class ProcessLog
+public class ProcessLogEntity
 {
     [Key]
     [Column("id")]
@@ -25,5 +25,5 @@ public class ProcessLog
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     [ForeignKey("MistakeId")]
-    public virtual Mistake Mistake { get; set; } = null!;
+    public virtual MistakeEntity Mistake { get; set; } = null!;
 }

@@ -60,44 +60,14 @@ public static class MappingConfig
             .Ignore(nameof(Knowledge.Children))
             .Ignore(nameof(Knowledge.QuestionKnowledges));
 
-        // Mistake 映射
-        TypeAdapterConfig<Mistake, MistakeDto>.NewConfig()
-            .Map(dest => dest.Id, src => src.Id)
-            .Map(dest => dest.StudentId, src => src.StudentId)
-            .Map(dest => dest.Subject, src => src.Subject)
-            .Map(dest => dest.Grade, src => src.Grade)
-            .Map(dest => dest.Date, src => src.Date.ToString("yyyy-MM-dd HH:mm:ss"))
-            .Map(dest => dest.ImagePaths, src => src.ImagePathList)
-            .Map(dest => dest.Content, src => src.Content ?? "")
-            .Map(dest => dest.CorrectAnswer, src => src.CorrectAnswer ?? "")
-            .Map(dest => dest.StudentAnswer, src => src.StudentAnswer ?? "")
-            .Map(dest => dest.Type, src => (MistakeType)src.Type)
-            .Map(dest => dest.LibraryId, src => src.LibraryId ?? "")
-            .Map(dest => dest.Comments, src => src.Comments ?? "")
-            .Map(dest => dest.IsArchived, src => src.IsArchived);
-
-        TypeAdapterConfig<MistakeDto, Mistake>.NewConfig()
-            .Map(dest => dest.Id, src => src.Id)
-            .Map(dest => dest.StudentId, src => src.StudentId)
-            .Map(dest => dest.Subject, src => src.Subject)
-            .Map(dest => dest.Grade, src => src.Grade)
-            .Map(dest => dest.Content, src => src.Content)
-            .Map(dest => dest.CorrectAnswer, src => src.CorrectAnswer)
-            .Map(dest => dest.StudentAnswer, src => src.StudentAnswer)
-            .Map(dest => dest.Type, src => (int)src.Type)
-            .Map(dest => dest.LibraryId, src => string.IsNullOrEmpty(src.LibraryId) ? null : src.LibraryId)
-            .Map(dest => dest.Comments, src => src.Comments)
-            .Map(dest => dest.IsArchived, src => src.IsArchived)
-            .Ignore(dest => dest.CreatedAt)
-            .Ignore(dest => dest.UpdatedAt)
-            .Ignore(dest => dest.Date);
-
         // QuestionKnowledge 映射
         TypeAdapterConfig<QuestionKnowledge, QuestionKnowledgeDto>.NewConfig()
             .Map(dest => dest.Id, src => src.Id)
             .Map(dest => dest.QuestionId, src => src.QuestionId)
             .Map(dest => dest.KnowledgeId, src => src.KnowledgeId)
-            .Map(dest => dest.Weight, src => src.Weight);
+            .Map(dest => dest.Weight, src => src.Weight)
+            .Map(dest => dest.Subject, src => src.Knowledge.Subject)
+            .Map(dest => dest.Grade, src => src.Knowledge.Grade);
     }
 
     private static string MapNullableDateTime(DateTime? dateTime)

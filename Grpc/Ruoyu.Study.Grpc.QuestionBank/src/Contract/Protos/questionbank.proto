@@ -29,19 +29,6 @@ service QuestionBankGrpcService {
   rpc GetQuestionKnowledges(GetQuestionKnowledgesRequest) returns (QuestionKnowledgeDtoList);
   rpc GetQuestionsByKnowledge(GetQuestionsByKnowledgeRequest) returns (QuestionPageResult);
   rpc RemoveAllQuestionKnowledges(RemoveAllQuestionKnowledgesRequest) returns (BoolResponse);
-
-  // === 错题管理 ===
-  rpc AddMistake(AddMistakeRequest) returns (MistakeDto);
-  rpc UpdateMistake(UpdateMistakeRequest) returns (BoolResponse);
-  rpc DeleteMistake(IdRequest) returns (BoolResponse);
-  rpc GetMistake(GetMistakeRequest) returns (MistakeDto);
-  rpc GetMistakeList(GetMistakeListRequest) returns (MistakePageResult);
-
-  // === 错题分析 ===
-  rpc AnalyzeMistakeType(AnalyzeMistakeRequest) returns (MistakeTypeResponse);
-  rpc GetMistakeKnowledges(IdRequest) returns (KnowledgeListResponse);
-  rpc LogMistakeProcess(LogMistakeProcessRequest) returns (BoolResponse);
-  rpc GetMistakeProcessHistory(IdRequest) returns (ProcessLogListResponse);
 }
 
 // ========== 题目请求 ==========
@@ -131,70 +118,4 @@ message RemoveAllQuestionKnowledgesRequest {
   string question_id = 1;
   int32 subject = 2;
   int32 grade = 3;
-}
-
-// ========== 错题请求 ==========
-message AddMistakeRequest {
-  string student_id = 1;
-  int32 subject = 2;
-  int32 grade = 3;
-  repeated bytes images = 4;   // 支持多张图片（多页排版）
-  string content = 5;
-  string correct_answer = 6;
-  string student_answer = 7;
-  string comments = 8;
-  string library_id = 9;
-}
-
-message UpdateMistakeRequest {
-  string mistake_id = 1;
-  string content = 2;
-  string correct_answer = 3;
-  string student_answer = 4;
-  string comments = 5;
-  repeated bytes images = 6;      // 支持更新图片
-}
-
-message GetMistakeRequest {
-  string mistake_id = 1;
-  string student_id = 2;
-}
-
-message GetMistakeListRequest {
-  string student_id = 1;
-  int32 subject = 2;
-  int32 grade = 3;
-  MistakeType type = 4;
-  int32 page = 5;
-  int32 size = 6;
-  string start_date = 7;
-  string end_date = 8;
-}
-
-message AnalyzeMistakeRequest {
-  string mistake_id = 1;
-  string content = 2;
-  string correct_answer = 3;
-  string student_answer = 4;
-}
-
-message MistakeTypeResponse {
-  MistakeType type = 1;
-  string type_name = 2;
-  string analysis_reason = 3;
-}
-
-message LogMistakeProcessRequest {
-  string mistake_id = 1;
-  string student_id = 2;
-  ProcessAction action = 3;
-  string details = 4;
-}
-
-message ProcessLogListResponse {
-  repeated ProcessLogDto logs = 1;
-}
-
-message KnowledgeListResponse {
-  repeated KnowledgeDto knowledges = 1;
 }

@@ -48,11 +48,8 @@ builder.Services.AddSingleton<IOssService>(new MinioOssService(
 
 // 注册领域服务
 builder.Services.AddScoped<IQuestionService, QuestionService>();
-builder.Services.AddScoped<IMistakeService, MistakeService>();
 builder.Services.AddScoped<IQuestionKnowledgeService, QuestionKnowledgeService>();
-builder.Services.AddScoped<IProcessLogService, ProcessLogService>();
 builder.Services.AddScoped<IOssQuestionService, OssQuestionService>();
-builder.Services.AddScoped<IOssMistakeService, OssMistakeService>();
 
 // 注入 IMemoryCache 到 KnowledgeService（使用工厂覆盖接口绑定，确保缓存生效）
 builder.Services.AddScoped<KnowledgeService>(sp =>
