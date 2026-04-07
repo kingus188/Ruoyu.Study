@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package ruoyu.study.auth.v1;
+
+option csharp_namespace = "Ruoyu.Study.Auth.Contract.Protos";
+
+// ========== 身份认证服务 ==========
+service AuthGrpcService {
+  // 用户登录（账密模式）
+  rpc LoginByPassword(LoginByPasswordRequest) returns (LoginResponse);
+
+  // 用户登录（验证码模式）
+  rpc LoginBySms(LoginBySmsRequest) returns (LoginResponse);
+}
+
+// ========== 登录请求 ==========
+message LoginByPasswordRequest {
+  string username = 1;
+  string password = 2;
+  string client_type = 3;  // App, Web, ThirdParty
+}
+
+message LoginBySmsRequest {
+  string phone = 1;
+  string code = 2;
+  string client_type = 3;
+}
+
+// ========== 登录响应 ==========
+message LoginResponse {
+  bool success = 1;
+  string message = 2;
+  string token = 3;        // JWT 字符串
+  int64 expires_at = 4;    // 过期时间戳（秒）
+  UserInfo user_info = 5;
+}
+
+message UserInfo {
+  string user_id = 1;
+  string username = 2;
+  string phone = 3;
+  string client_type = 4;
+  string auth_method = 5;  // Password, Sms, WeChat, OAuth2
+}
