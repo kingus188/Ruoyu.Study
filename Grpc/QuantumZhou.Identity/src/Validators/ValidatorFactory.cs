@@ -1,8 +1,5 @@
-namespace Ruoyu.Study.Auth.Validators;
+namespace QuantumZhou.Identity.Validators;
 
-/// <summary>
-/// 验证器工厂 - 根据 grant_type 自动路由到对应的验证器
-/// </summary>
 public class ValidatorFactory
 {
     private readonly IEnumerable<IIdentityValidator> _validators;

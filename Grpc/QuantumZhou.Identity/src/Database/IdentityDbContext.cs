@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using Ruoyu.Study.Auth.Database.Entity;
+using QuantumZhou.Identity.Database.Entity;
 
-namespace Ruoyu.Study.Auth.Database;
+namespace QuantumZhou.Identity.Database;
 
 public class IdentityDbContext : DbContext
 {
@@ -23,7 +23,6 @@ public class IdentityDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-        // User entity
         modelBuilder.Entity<UserEntity>(entity =>
         {
             entity.ToTable("users");
@@ -39,7 +38,6 @@ public class IdentityDbContext : DbContext
             entity.HasIndex(e => e.Phone).IsUnique();
         });
 
-        // Role entity
         modelBuilder.Entity<RoleEntity>(entity =>
         {
             entity.ToTable("roles");
@@ -50,7 +48,6 @@ public class IdentityDbContext : DbContext
             entity.HasIndex(e => e.Name).IsUnique();
         });
 
-        // Permission entity
         modelBuilder.Entity<PermissionEntity>(entity =>
         {
             entity.ToTable("permissions");
@@ -61,7 +58,6 @@ public class IdentityDbContext : DbContext
             entity.HasIndex(e => e.Name).IsUnique();
         });
 
-        // RolePermission entity
         modelBuilder.Entity<RolePermissionEntity>(entity =>
         {
             entity.ToTable("role_permissions");
@@ -73,7 +69,6 @@ public class IdentityDbContext : DbContext
             entity.HasOne(e => e.Permission).WithMany().HasForeignKey(e => e.PermissionId);
         });
 
-        // UserRole entity
         modelBuilder.Entity<UserRoleEntity>(entity =>
         {
             entity.ToTable("user_roles");
@@ -85,7 +80,6 @@ public class IdentityDbContext : DbContext
             entity.HasOne(e => e.Role).WithMany(r => r.UserRoles).HasForeignKey(e => e.RoleId);
         });
 
-        // UserClaim entity
         modelBuilder.Entity<UserClaimEntity>(entity =>
         {
             entity.ToTable("user_claims");
@@ -97,7 +91,6 @@ public class IdentityDbContext : DbContext
             entity.HasOne(e => e.User).WithMany(u => u.Claims).HasForeignKey(e => e.UserId);
         });
 
-        // UserLogin entity (for external login mapping like WeChat)
         modelBuilder.Entity<UserLoginEntity>(entity =>
         {
             entity.ToTable("user_logins");
@@ -110,7 +103,6 @@ public class IdentityDbContext : DbContext
             entity.HasIndex(e => new { e.LoginProvider, e.ProviderKey }).IsUnique();
         });
 
-        // RefreshToken entity
         modelBuilder.Entity<RefreshTokenEntity>(entity =>
         {
             entity.ToTable("refresh_tokens");
@@ -125,7 +117,6 @@ public class IdentityDbContext : DbContext
             entity.HasIndex(e => e.Token).IsUnique();
         });
 
-        // AppRegistration entity (for gateway authentication)
         modelBuilder.Entity<AppRegistrationEntity>(entity =>
         {
             entity.ToTable("app_registrations");

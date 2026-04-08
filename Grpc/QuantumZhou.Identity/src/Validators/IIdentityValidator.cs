@@ -1,28 +1,13 @@
-using Ruoyu.Study.Auth.Database.Entity;
+using QuantumZhou.Identity.Database.Entity;
 
-namespace Ruoyu.Study.Auth.Validators;
+namespace QuantumZhou.Identity.Validators;
 
-/// <summary>
-/// 身份验证器接口 - 策略模式
-/// </summary>
 public interface IIdentityValidator
 {
-    /// <summary>
-    /// 验证方式标识
-    /// </summary>
     string GrantType { get; }
-
-    /// <summary>
-    /// 验证凭证并返回本地用户
-    /// </summary>
-    /// <param name="request">验证请求参数</param>
-    /// <returns>验证结果</returns>
     Task<ValidationResult> ValidateAsync(ValidationRequest request);
 }
 
-/// <summary>
-/// 验证请求
-/// </summary>
 public class ValidationRequest
 {
     public string GrantType { get; set; } = string.Empty;
@@ -38,9 +23,6 @@ public class ValidationRequest
     public string? ClientType { get; set; }
 }
 
-/// <summary>
-/// 验证结果
-/// </summary>
 public class ValidationResult
 {
     public bool IsSuccess { get; set; }

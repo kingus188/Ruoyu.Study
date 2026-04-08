@@ -1,13 +1,10 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
-using Ruoyu.Study.Auth.Database;
+using QuantumZhou.Identity.Database;
 
-namespace Ruoyu.Study.Auth.Validators;
+namespace QuantumZhou.Identity.Validators;
 
-/// <summary>
-/// 账密验证器
-/// </summary>
 public class PasswordValidator : IIdentityValidator
 {
     private readonly IdentityDbContext _dbContext;
@@ -34,7 +31,6 @@ public class PasswordValidator : IIdentityValidator
             return ValidationResult.Failure("用户不存在");
         }
 
-        // 验证密码Hash
         if (!VerifyPasswordHash(request.Password, user.PasswordHash))
         {
             return ValidationResult.Failure("用户名或密码错误");
@@ -45,7 +41,6 @@ public class PasswordValidator : IIdentityValidator
 
     private static bool VerifyPasswordHash(string password, string storedHash)
     {
-        // 简单的 SHA256 哈希验证，实际生产环境应使用 BCrypt 或 Argon2
         using var sha256 = SHA256.Create();
         var hashedBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(password));
         var hashedPassword = Convert.ToBase64String(hashedBytes);

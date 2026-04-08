@@ -1,4 +1,4 @@
-namespace Ruoyu.Study.Auth.Database.Entity;
+namespace QuantumZhou.Identity.Database.Entity;
 
 public class UserRoleEntity
 {

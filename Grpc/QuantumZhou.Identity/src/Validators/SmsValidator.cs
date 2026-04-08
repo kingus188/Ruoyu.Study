@@ -1,11 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using Ruoyu.Study.Auth.Database;
+using QuantumZhou.Identity.Database;
 
-namespace Ruoyu.Study.Auth.Validators;
+namespace QuantumZhou.Identity.Validators;
 
-/// <summary>
-/// 短信验证码验证器
-/// </summary>
 public class SmsValidator : IIdentityValidator
 {
     private readonly IdentityDbContext _dbContext;
@@ -25,8 +22,6 @@ public class SmsValidator : IIdentityValidator
         }
 
         // TODO: 从Redis缓存中验证短信验证码
-        // 这里简化处理，实际应该验证Redis中的验证码是否正确且未过期
-        // 模拟验证：验证码 "123456" 固定有效
         if (request.Code != "123456")
         {
             return ValidationResult.Failure("验证码错误或已过期");

@@ -8,12 +8,12 @@ using Grpc.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using QuantumZhou.Identity.Contract.Protos;
-using Ruoyu.Study.Auth.Database;
-using Ruoyu.Study.Auth.Database.Entity;
-using Ruoyu.Study.Auth.Domain;
-using Ruoyu.Study.Auth.Validators;
+using QuantumZhou.Identity.Database;
+using QuantumZhou.Identity.Database.Entity;
+using QuantumZhou.Identity.Domain;
+using QuantumZhou.Identity.Validators;
 
-namespace Ruoyu.Study.Auth.Service;
+namespace QuantumZhou.Identity.Service;
 
 public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 {
@@ -40,12 +40,8 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         _validatorFactory = validatorFactory;
     }
 
-    /// <summary>
-    /// 统一的 Token 获取接口 (OAuth2 grant_type 模式)
-    /// </summary>
     public override async Task<TokenResponse> GetToken(GetTokenRequest request, ServerCallContext context)
     {
-        // 1. 验证网关 AppId/AppSecret
         if (!string.IsNullOrEmpty(request.AppId))
         {
             var appValidation = await ValidateGatewayAsync(request.AppId, request.AppSecret);
@@ -59,7 +55,6 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             }
         }
 
-        // 2. 验证 grant_type
         if (!_validatorFactory.IsSupportedGrantType(request.GrantType))
         {
             return new TokenResponse
@@ -69,7 +64,6 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             };
         }
 
-        // 3. 获取对应的验证器并验证
         var validator = _validatorFactory.GetValidator(request.GrantType)!;
         var validationRequest = new ValidationRequest
         {
@@ -96,10 +90,8 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 
         var user = validationResult.User!;
 
-        // 4. 解析用户的所有 Claims (角色 + 权限)
         var claims = await _claimsResolver.ResolveAsync(user, request.Scope);
 
-        // 5. 添加客户端类型和认证方式
         claims.Add(new Claim("client_type", request.ClientType ?? "Web"));
         claims.Add(new Claim("auth_method", validationResult.AuthMethod ?? request.GrantType));
         if (!string.IsNullOrEmpty(request.Scope))
@@ -107,26 +99,21 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             claims.Add(new Claim("scope", request.Scope));
         }
 
-        // 6. 生成 JWT 访问令牌
         var accessToken = GenerateJwtToken(claims, _jwtOptions.TokenExpirationHours);
         var expiresAt = DateTimeOffset.UtcNow.AddHours(_jwtOptions.TokenExpirationHours).ToUnixTimeSeconds();
 
-        // 7. 如果是密码或短信登录，生成刷新令牌
         string? refreshToken = null;
         if (request.GrantType == "password" || request.GrantType == "sms" || request.GrantType == "wechat_code")
         {
             refreshToken = await GenerateRefreshTokenAsync(user);
         }
 
-        // 8. 如果是刷新令牌模式，吊销旧刷新令牌
         if (request.GrantType == "refresh_token" && !string.IsNullOrEmpty(request.RefreshToken))
         {
             await RevokeRefreshTokenInternalAsync(request.RefreshToken);
-            // 生成新的刷新令牌
             refreshToken = await GenerateRefreshTokenAsync(user);
         }
 
-        // 9. 获取用户的角色和权限列表
         var roles = claims.Where(c => c.Type == ClaimTypes.Role).Select(c => c.Value).ToList();
         var permissions = claims.Where(c => c.Type == "Permission").Select(c => c.Value).ToList();
 
@@ -152,9 +139,6 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         };
     }
 
-    /// <summary>
-    /// 注册业务系统回调 (用于动态注入权限)
-    /// </summary>
     public override async Task<RegisterCallbackResponse> RegisterCallback(RegisterCallbackRequest request, ServerCallContext context)
     {
         if (string.IsNullOrEmpty(request.AppId) || string.IsNullOrEmpty(request.AppSecret))
@@ -171,23 +155,14 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 
         if (app == null)
         {
-            return new RegisterCallbackResponse
-            {
-                Success = false,
-                Message = "AppId 未注册"
-            };
+            return new RegisterCallbackResponse { Success = false, Message = "AppId 未注册" };
         }
 
         if (app.AppSecret != request.AppSecret)
         {
-            return new RegisterCallbackResponse
-            {
-                Success = false,
-                Message = "AppSecret 错误"
-            };
+            return new RegisterCallbackResponse { Success = false, Message = "AppSecret 错误" };
         }
 
-        // 更新回调地址和过期时间
         app.CallbackUrl = request.CallbackUrl;
         app.ExpiresAt = DateTime.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : 3600);
         await _dbContext.SaveChangesAsync();
@@ -200,9 +175,6 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         };
     }
 
-    /// <summary>
-    /// 吊销刷新令牌
-    /// </summary>
     public override async Task<BoolResponse> RevokeRefreshToken(RevokeRefreshTokenRequest request, ServerCallContext context)
     {
         if (string.IsNullOrEmpty(request.RefreshToken))
@@ -214,9 +186,6 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         return new BoolResponse { Success = success };
     }
 
-    /// <summary>
-    /// 验证网关身份
-    /// </summary>
     private async Task<ValidationResult> ValidateGatewayAsync(string appId, string? appSecret)
     {
         if (string.IsNullOrEmpty(appSecret))
@@ -224,9 +193,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             return ValidationResult.Failure("缺少 AppSecret");
         }
 
-        var app = await _dbContext.AppRegistrations
-            .FirstOrDefaultAsync(a => a.AppId == appId);
-
+        var app = await _dbContext.AppRegistrations.FirstOrDefaultAsync(a => a.AppId == appId);
         if (app == null)
         {
             return ValidationResult.Failure("AppId 未注册");
@@ -250,9 +217,6 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         return ValidationResult.Success(null!, "Gateway");
     }
 
-    /// <summary>
-    /// 生成刷新令牌
-    /// </summary>
     private async Task<string> GenerateRefreshTokenAsync(UserEntity user)
     {
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
@@ -268,42 +232,28 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 
         _dbContext.RefreshTokens.Add(refreshToken);
         await _dbContext.SaveChangesAsync();
-
         return token;
     }
 
-    /// <summary>
-    /// 吊销刷新令牌
-    /// </summary>
     private async Task<bool> RevokeRefreshTokenInternalAsync(string token)
     {
-        var refreshToken = await _dbContext.RefreshTokens
-            .FirstOrDefaultAsync(r => r.Token == token);
-
-        if (refreshToken == null)
-        {
-            return false;
-        }
+        var refreshToken = await _dbContext.RefreshTokens.FirstOrDefaultAsync(r => r.Token == token);
+        if (refreshToken == null) return false;
 
         refreshToken.IsRevoked = true;
         await _dbContext.SaveChangesAsync();
         return true;
     }
 
-    /// <summary>
-    /// 生成 JWT 令牌
-    /// </summary>
     private string GenerateJwtToken(List<Claim> claims, int expirationHours)
     {
         var credentials = new SigningCredentials(_rsaKey, SecurityAlgorithms.RsaSha256);
-
         var token = new JwtSecurityToken(
             issuer: _jwtOptions.Issuer,
             audience: _jwtOptions.Audience,
             claims: claims,
             expires: DateTime.UtcNow.AddHours(expirationHours),
             signingCredentials: credentials);
-
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }

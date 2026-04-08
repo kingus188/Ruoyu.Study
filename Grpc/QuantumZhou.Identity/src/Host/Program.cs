@@ -3,10 +3,10 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using Ruoyu.Study.Auth.Database;
-using Ruoyu.Study.Auth.Domain;
-using Ruoyu.Study.Auth.Service;
-using Ruoyu.Study.Auth.Validators;
+using QuantumZhou.Identity.Database;
+using QuantumZhou.Identity.Domain;
+using QuantumZhou.Identity.Service;
+using QuantumZhou.Identity.Validators;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,10 +16,7 @@ builder.Services.AddDbContext<IdentityDbContext>(options =>
 
 // ========== 2. 启动时在内存中生成 RSA 密钥对 ==========
 var rsa = RSA.Create(2048);
-var rsaKey = new RsaSecurityKey(rsa)
-{
-    KeyId = Guid.NewGuid().ToString()
-};
+var rsaKey = new RsaSecurityKey(rsa) { KeyId = Guid.NewGuid().ToString() };
 builder.Services.AddSingleton(rsaKey);
 
 // ========== 3. 配置 JWT 选项 ==========
@@ -74,13 +71,10 @@ app.MapGet("/.well-known/jwks", (RsaSecurityKey key) =>
     return Results.Ok(new { keys = new[] { jwk } });
 });
 
-// 健康检查端点
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTimeOffset.UtcNow }));
 
-// gRPC 端点
 app.MapGrpcService<AuthServiceImpl>();
 
-// HTTP 根端点
 app.MapGet("/", () => "QuantumZhou.Identity Service - Identity Provider");
 
 app.Run();

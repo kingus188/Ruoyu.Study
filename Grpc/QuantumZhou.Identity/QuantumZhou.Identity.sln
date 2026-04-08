@@ -3,17 +3,19 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Study.Auth.Contract", "src\Contract\Ruoyu.Study.Auth.Contract.csproj", "{A1B2C3D4-E5F6-7890-ABCD-EF1234567A01}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuantumZhou.Identity.Contract", "src\Contract\QuantumZhou.Identity.Contract.csproj", "{A1B2C3D4-E5F6-7890-ABCD-EF1234567A01}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Study.Auth.Database", "src\Database\Ruoyu.Study.Auth.Database.csproj", "{B1B2C3D4-E5F6-7890-ABCD-EF1234567B01}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuantumZhou.Identity.Database", "src\Database\QuantumZhou.Identity.Database.csproj", "{B1B2C3D4-E5F6-7890-ABCD-EF1234567B01}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Study.Auth.Domain", "src\Domain\Ruoyu.Study.Auth.Domain.csproj", "{C1B2C3D4-E5F6-7890-ABCD-EF1234567C01}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuantumZhou.Identity.Domain", "src\Domain\QuantumZhou.Identity.Domain.csproj", "{C1B2C3D4-E5F6-7890-ABCD-EF1234567C01}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Study.Auth.Validators", "src\Validators\Ruoyu.Study.Auth.Validators.csproj", "{D1B2C3D4-E5F6-7890-ABCD-EF1234567D01}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuantumZhou.Identity.Validators", "src\Validators\QuantumZhou.Identity.Validators.csproj", "{D1B2C3D4-E5F6-7890-ABCD-EF1234567D01}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Study.Auth.Service", "src\Service\Ruoyu.Study.Auth.Service.csproj", "{D4E5F6A7-B8C9-0123-DEF0-2345678A012}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuantumZhou.Identity.Service", "src\Service\QuantumZhou.Identity.Service.csproj", "{D4E5F6A7-B8C9-0123-DEF0-2345678A012}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ruoyu.Study.Auth.Host", "src\Host\Ruoyu.Study.Auth.Host.csproj", "{E5F6A7B8-C9D0-1234-EF01-3456789A012}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuantumZhou.Identity.Host", "src\Host\QuantumZhou.Identity.Host.csproj", "{E5F6A7B8-C9D0-1234-EF01-3456789A012}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuantumZhou.Identity.Tests", "test\QuantumZhou.Identity.Tests.csproj", "{F1B2C3D4-E5F6-7890-ABCD-EF1234567F01}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -45,5 +47,9 @@ Global
 		{E5F6A7B8-C9D0-1234-EF01-3456789A012}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E5F6A7B8-C9D0-1234-EF01-3456789A012}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E5F6A7B8-C9D0-1234-EF01-3456789A012}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F1B2C3D4-E5F6-7890-ABCD-EF1234567F01}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F1B2C3D4-E5F6-7890-ABCD-EF1234567F01}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F1B2C3D4-E5F6-7890-ABCD-EF1234567F01}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F1B2C3D4-E5F6-7890-ABCD-EF1234567F01}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

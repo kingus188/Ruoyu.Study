@@ -1,11 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using Ruoyu.Study.Auth.Database;
+using QuantumZhou.Identity.Database;
 
-namespace Ruoyu.Study.Auth.Validators;
+namespace QuantumZhou.Identity.Validators;
 
-/// <summary>
-/// 刷新令牌验证器
-/// </summary>
 public class RefreshTokenValidator : IIdentityValidator
 {
     private readonly IdentityDbContext _dbContext;

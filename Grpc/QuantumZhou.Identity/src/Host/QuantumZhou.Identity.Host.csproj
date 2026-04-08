@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Service\Ruoyu.Study.Auth.Service.csproj" />
+    <ProjectReference Include="..\Service\QuantumZhou.Identity.Service.csproj" />
   </ItemGroup>
 
   <ItemGroup>
