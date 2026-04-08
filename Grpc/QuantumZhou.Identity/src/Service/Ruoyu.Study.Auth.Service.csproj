@@ -4,10 +4,14 @@
     <PackageReference Include="Grpc.AspNetCore" Version="2.62.0" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="7.5.1" />
     <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="7.5.1" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.4" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Contract\Ruoyu.Study.Auth.Contract.csproj" />
+    <ProjectReference Include="..\Database\Ruoyu.Study.Auth.Database.csproj" />
+    <ProjectReference Include="..\Domain\Ruoyu.Study.Auth.Domain.csproj" />
+    <ProjectReference Include="..\Validators\Ruoyu.Study.Auth.Validators.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
