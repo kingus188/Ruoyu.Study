@@ -1,6 +1,6 @@
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
 using QuantumZhou.Identity.Validators;
@@ -10,14 +10,7 @@ namespace QuantumZhou.Identity.Tests.Validators;
 
 public class PasswordValidatorTests
 {
-    private static string ComputePasswordHash(string password)
-    {
-        using var sha256 = SHA256.Create();
-        var hashedBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(password));
-        return Convert.ToBase64String(hashedBytes);
-    }
-
-    private static string GetTestPasswordHash() => ComputePasswordHash("password");
+    private static string GetTestPasswordHash() => PasswordHasher.HashPassword("password");
 
     private IdentityDbContext CreateInMemoryContext()
     {
@@ -26,6 +19,8 @@ public class PasswordValidatorTests
             .Options;
         return new IdentityDbContext(options);
     }
+
+    private static ILogger<PasswordValidator> CreateLogger() => NullLogger<PasswordValidator>.Instance;
 
     [Fact]
     public async Task ValidateAsync_WithValidCredentials_ReturnsSuccess()
@@ -42,7 +37,7 @@ public class PasswordValidatorTests
         context.Users.Add(user);
         await context.SaveChangesAsync();
 
-        var validator = new PasswordValidator(context);
+        var validator = new PasswordValidator(context, CreateLogger());
 
         // Act
         var result = await validator.ValidateAsync(new ValidationRequest
@@ -74,7 +69,7 @@ public class PasswordValidatorTests
         context.Users.Add(user);
         await context.SaveChangesAsync();
 
-        var validator = new PasswordValidator(context);
+        var validator = new PasswordValidator(context, CreateLogger());
 
         // Act
         var result = await validator.ValidateAsync(new ValidationRequest
@@ -94,7 +89,7 @@ public class PasswordValidatorTests
     {
         // Arrange
         var context = CreateInMemoryContext();
-        var validator = new PasswordValidator(context);
+        var validator = new PasswordValidator(context, CreateLogger());
 
         // Act
         var result = await validator.ValidateAsync(new ValidationRequest
@@ -114,7 +109,7 @@ public class PasswordValidatorTests
     {
         // Arrange
         var context = CreateInMemoryContext();
-        var validator = new PasswordValidator(context);
+        var validator = new PasswordValidator(context, CreateLogger());
 
         // Act
         var result = await validator.ValidateAsync(new ValidationRequest
@@ -144,7 +139,7 @@ public class PasswordValidatorTests
         context.Users.Add(user);
         await context.SaveChangesAsync();
 
-        var validator = new PasswordValidator(context);
+        var validator = new PasswordValidator(context, CreateLogger());
 
         // Act
         var result = await validator.ValidateAsync(new ValidationRequest

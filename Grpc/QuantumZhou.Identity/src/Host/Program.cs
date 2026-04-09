@@ -1,5 +1,3 @@
-using System;
-using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -14,12 +12,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<IdentityDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 
-// ========== 2. 启动时在内存中生成 RSA 密钥对 ==========
-var rsa = RSA.Create(2048);
-var rsaKey = new RsaSecurityKey(rsa) { KeyId = Guid.NewGuid().ToString() };
-builder.Services.AddSingleton(rsaKey);
+// ========== 2. 配置 HttpClient (用于回调服务) ==========
+builder.Services.AddHttpClient("Callback");
 
-// ========== 3. 配置 JWT 选项 ==========
+// ========== 3. 注册密钥管理器 (缺陷2修复 - 持久化RSA密钥) ==========
+builder.Services.AddSingleton<IKeyManager, KeyManager>();
+
+// ========== 4. 配置 JWT 选项 ==========
 var jwtOptions = new JwtOptions
 {
     Issuer = builder.Configuration["Jwt:Issuer"] ?? "QuantumZhou.Identity",
@@ -28,17 +27,20 @@ var jwtOptions = new JwtOptions
 };
 builder.Services.AddSingleton(jwtOptions);
 
-// ========== 4. 配置刷新令牌选项 ==========
+// ========== 5. 配置刷新令牌选项 ==========
 var refreshTokenOptions = new RefreshTokenOptions
 {
     RefreshTokenExpirationDays = int.Parse(builder.Configuration["RefreshToken:ExpirationDays"] ?? "7")
 };
 builder.Services.AddSingleton(refreshTokenOptions);
 
-// ========== 5. 注册 Claims 解析器 ==========
+// ========== 6. 注册 Claims 解析器 ==========
 builder.Services.AddScoped<ClaimsResolver>();
 
-// ========== 6. 注册验证器 (策略模式) ==========
+// ========== 7. 注册回调服务 (缺陷1修复 - 动态注入) ==========
+builder.Services.AddScoped<ICallbackService, CallbackService>();
+
+// ========== 8. 注册验证器 (策略模式) ==========
 builder.Services.AddScoped<PasswordValidator>();
 builder.Services.AddScoped<SmsValidator>();
 builder.Services.AddScoped<WechatValidator>();
@@ -52,20 +54,24 @@ builder.Services.AddScoped<ValidatorFactory>(sp =>
         sp.GetRequiredService<WechatValidator>(),
         sp.GetRequiredService<RefreshTokenValidator>()
     };
-    return new ValidatorFactory(validators);
+    return new ValidatorFactory(validators, sp.GetRequiredService<ILogger<ValidatorFactory>>());
 });
 
-// ========== 7. 配置 gRPC 服务 ==========
+// ========== 9. 注册后台清理服务 (缺陷4修复) ==========
+builder.Services.AddHostedService<CleanupWorker>();
+
+// ========== 10. 配置 gRPC 服务 ==========
 builder.Services.AddGrpc();
 
-// ========== 8. 注册 Auth 服务实现 ==========
+// ========== 11. 注册 Auth 服务实现 ==========
 builder.Services.AddScoped<AuthServiceImpl>();
 
 var app = builder.Build();
 
-// ========== 9. 暴露 JWKS 公钥发现接口 ==========
-app.MapGet("/.well-known/jwks", (RsaSecurityKey key) =>
+// ========== 12. 暴露 JWKS 公钥发现接口 ==========
+app.MapGet("/.well-known/jwks", (IKeyManager keyManager) =>
 {
+    var key = keyManager.GetCurrentKey();
     var jwk = JsonWebKeyConverter.ConvertFromRSASecurityKey(key);
     jwk.Use = "sig";
     return Results.Ok(new { keys = new[] { jwk } });

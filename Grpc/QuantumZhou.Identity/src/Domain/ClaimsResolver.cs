@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
 
@@ -9,10 +10,12 @@ namespace QuantumZhou.Identity.Domain;
 public class ClaimsResolver
 {
     private readonly IdentityDbContext _dbContext;
+    private readonly ILogger<ClaimsResolver> _logger;
 
-    public ClaimsResolver(IdentityDbContext dbContext)
+    public ClaimsResolver(IdentityDbContext dbContext, ILogger<ClaimsResolver> logger)
     {
         _dbContext = dbContext;
+        _logger = logger;
     }
 
     public async Task<List<Claim>> ResolveAsync(UserEntity user, string? scope = null)
@@ -52,6 +55,9 @@ public class ClaimsResolver
         {
             claims.Add(new Claim(claim.ClaimType, claim.ClaimValue));
         }
+
+        _logger.LogDebug("Resolved {Count} claims for user {UserId}, scope={Scope}",
+            claims.Count, user.Id, scope ?? "N/A");
 
         return claims;
     }

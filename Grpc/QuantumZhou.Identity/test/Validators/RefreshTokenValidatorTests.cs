@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
 using QuantumZhou.Identity.Validators;
@@ -15,6 +17,8 @@ public class RefreshTokenValidatorTests
             .Options;
         return new IdentityDbContext(options);
     }
+
+    private static ILogger<RefreshTokenValidator> CreateLogger() => NullLogger<RefreshTokenValidator>.Instance;
 
     [Fact]
     public async Task ValidateAsync_WithValidToken_ReturnsSuccess()
@@ -42,7 +46,7 @@ public class RefreshTokenValidatorTests
         context.RefreshTokens.Add(refreshToken);
         await context.SaveChangesAsync();
 
-        var validator = new RefreshTokenValidator(context);
+        var validator = new RefreshTokenValidator(context, CreateLogger());
 
         // Act
         var result = await validator.ValidateAsync(new ValidationRequest
@@ -61,7 +65,7 @@ public class RefreshTokenValidatorTests
     {
         // Arrange
         var context = CreateInMemoryContext();
-        var validator = new RefreshTokenValidator(context);
+        var validator = new RefreshTokenValidator(context, CreateLogger());
 
         // Act
         var result = await validator.ValidateAsync(new ValidationRequest
@@ -101,7 +105,7 @@ public class RefreshTokenValidatorTests
         context.RefreshTokens.Add(refreshToken);
         await context.SaveChangesAsync();
 
-        var validator = new RefreshTokenValidator(context);
+        var validator = new RefreshTokenValidator(context, CreateLogger());
 
         // Act
         var result = await validator.ValidateAsync(new ValidationRequest
@@ -141,7 +145,7 @@ public class RefreshTokenValidatorTests
         context.RefreshTokens.Add(refreshToken);
         await context.SaveChangesAsync();
 
-        var validator = new RefreshTokenValidator(context);
+        var validator = new RefreshTokenValidator(context, CreateLogger());
 
         // Act
         var result = await validator.ValidateAsync(new ValidationRequest

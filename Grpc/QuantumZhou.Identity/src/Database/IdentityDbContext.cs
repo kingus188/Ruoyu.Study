@@ -18,6 +18,7 @@ public class IdentityDbContext : DbContext
     public DbSet<RefreshTokenEntity> RefreshTokens => Set<RefreshTokenEntity>();
     public DbSet<AppRegistrationEntity> AppRegistrations => Set<AppRegistrationEntity>();
     public DbSet<RolePermissionEntity> RolePermissions => Set<RolePermissionEntity>();
+    public DbSet<SecurityKeyEntity> SecurityKeys => Set<SecurityKeyEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -130,6 +131,23 @@ public class IdentityDbContext : DbContext
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
             entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
             entity.HasIndex(e => e.AppId).IsUnique();
+        });
+
+        modelBuilder.Entity<SecurityKeyEntity>(entity =>
+        {
+            entity.ToTable("security_keys");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.KeyId).HasColumnName("key_id").HasMaxLength(100);
+            entity.Property(e => e.PublicKeyExponent).HasColumnName("public_key_exponent").HasMaxLength(256);
+            entity.Property(e => e.PublicKeyModulus).HasColumnName("public_key_modulus").HasMaxLength(2048);
+            entity.Property(e => e.EncryptedPrivateKeyExponent).HasColumnName("encrypted_private_key_exponent").HasMaxLength(4096);
+            entity.Property(e => e.EncryptedPrivateKeyParams).HasColumnName("encrypted_private_key_params").HasMaxLength(4096);
+            entity.Property(e => e.EncryptionSalt).HasColumnName("encryption_salt").HasMaxLength(256);
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
+            entity.Property(e => e.IsActive).HasColumnName("is_active");
+            entity.HasIndex(e => e.KeyId).IsUnique();
         });
     }
 }

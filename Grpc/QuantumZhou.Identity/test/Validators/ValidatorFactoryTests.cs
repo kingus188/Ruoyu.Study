@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using QuantumZhou.Identity.Validators;
 using Xunit;
 
@@ -5,6 +7,8 @@ namespace QuantumZhou.Identity.Tests.Validators;
 
 public class ValidatorFactoryTests
 {
+    private static ILogger<ValidatorFactory> CreateLogger() => NullLogger<ValidatorFactory>.Instance;
+
     [Fact]
     public void GetSupportedGrantTypes_ReturnsAllRegisteredTypes()
     {
@@ -15,7 +19,7 @@ public class ValidatorFactoryTests
             new MockValidator("sms"),
             new MockValidator("refresh_token")
         };
-        var factory = new ValidatorFactory(validators);
+        var factory = new ValidatorFactory(validators, CreateLogger());
 
         // Act
         var types = factory.GetSupportedGrantTypes().ToList();
@@ -31,7 +35,7 @@ public class ValidatorFactoryTests
     {
         // Arrange
         var validators = new IIdentityValidator[] { new MockValidator("password") };
-        var factory = new ValidatorFactory(validators);
+        var factory = new ValidatorFactory(validators, CreateLogger());
 
         // Act & Assert
         Assert.True(factory.IsSupportedGrantType("password"));
@@ -42,7 +46,7 @@ public class ValidatorFactoryTests
     {
         // Arrange
         var validators = new IIdentityValidator[] { new MockValidator("password") };
-        var factory = new ValidatorFactory(validators);
+        var factory = new ValidatorFactory(validators, CreateLogger());
 
         // Act & Assert
         Assert.False(factory.IsSupportedGrantType("invalid"));
@@ -53,7 +57,7 @@ public class ValidatorFactoryTests
     {
         // Arrange
         var validators = new IIdentityValidator[] { new MockValidator("password") };
-        var factory = new ValidatorFactory(validators);
+        var factory = new ValidatorFactory(validators, CreateLogger());
 
         // Act
         var validator = factory.GetValidator("password");
@@ -68,7 +72,7 @@ public class ValidatorFactoryTests
     {
         // Arrange
         var validators = new IIdentityValidator[] { new MockValidator("password") };
-        var factory = new ValidatorFactory(validators);
+        var factory = new ValidatorFactory(validators, CreateLogger());
 
         // Act
         var validator = factory.GetValidator("invalid");

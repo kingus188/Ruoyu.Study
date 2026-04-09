@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
 using QuantumZhou.Identity.Domain;
@@ -15,6 +17,8 @@ public class ClaimsResolverTests
             .Options;
         return new IdentityDbContext(options);
     }
+
+    private static ILogger<ClaimsResolver> CreateLogger() => NullLogger<ClaimsResolver>.Instance;
 
     [Fact]
     public async Task ResolveAsync_ReturnsBasicClaims()
@@ -33,7 +37,7 @@ public class ClaimsResolverTests
         context.Users.Add(user);
         await context.SaveChangesAsync();
 
-        var resolver = new ClaimsResolver(context);
+        var resolver = new ClaimsResolver(context, CreateLogger());
 
         // Act
         var claims = await resolver.ResolveAsync(user);
@@ -65,7 +69,7 @@ public class ClaimsResolverTests
         context.UserRoles.Add(userRole);
         await context.SaveChangesAsync();
 
-        var resolver = new ClaimsResolver(context);
+        var resolver = new ClaimsResolver(context, CreateLogger());
 
         // Act
         var claims = await resolver.ResolveAsync(user);
@@ -98,7 +102,7 @@ public class ClaimsResolverTests
         context.UserRoles.Add(userRole);
         await context.SaveChangesAsync();
 
-        var resolver = new ClaimsResolver(context);
+        var resolver = new ClaimsResolver(context, CreateLogger());
 
         // Act
         var claims = await resolver.ResolveAsync(user);
@@ -131,7 +135,7 @@ public class ClaimsResolverTests
         context.UserClaims.Add(customClaim);
         await context.SaveChangesAsync();
 
-        var resolver = new ClaimsResolver(context);
+        var resolver = new ClaimsResolver(context, CreateLogger());
 
         // Act
         var claims = await resolver.ResolveAsync(user);
