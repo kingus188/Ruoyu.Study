@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using QuantumZhou.Identity.Database;
 
-namespace QuantumZhou.Identity.Validators;
+namespace QuantumZhou.Identity.Domain.Validators;
 
 public class SmsValidator : IIdentityValidator
 {
@@ -32,7 +32,6 @@ public class SmsValidator : IIdentityValidator
             return ValidationResult.Failure("Wrong or expired verification code");
         }
 
-        // Find account by phone number via UserLoginEntity
         var userLogin = await _dbContext.UserLogins
             .FirstOrDefaultAsync(l => l.ProviderName == "Sms" && l.ProviderUserId == request.Phone);
 

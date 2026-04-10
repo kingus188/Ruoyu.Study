@@ -2,7 +2,7 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using Microsoft.Extensions.Logging;
 
-namespace QuantumZhou.Identity.Service;
+namespace QuantumZhou.Identity.Domain;
 
 public interface ICallbackService
 {

@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using QuantumZhou.Identity.Validators;
+using QuantumZhou.Identity.Domain.Validators;
 using Xunit;
 
-namespace QuantumZhou.Identity.Tests.Validators;
+namespace QuantumZhou.Identity.Tests;
 
 public class ValidatorFactoryTests
 {

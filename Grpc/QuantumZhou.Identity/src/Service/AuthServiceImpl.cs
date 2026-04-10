@@ -13,7 +13,7 @@ using QuantumZhou.Identity.Contract.Protos;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
 using QuantumZhou.Identity.Domain;
-using QuantumZhou.Identity.Validators;
+using QuantumZhou.Identity.Domain.Validators;
 
 namespace QuantumZhou.Identity.Service;
 

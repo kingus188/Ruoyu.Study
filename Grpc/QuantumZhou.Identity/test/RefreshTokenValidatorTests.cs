@@ -3,14 +3,14 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
-using QuantumZhou.Identity.Validators;
+using QuantumZhou.Identity.Domain.Validators;
 using Xunit;
 
-namespace QuantumZhou.Identity.Tests.Validators;
+namespace QuantumZhou.Identity.Tests;
 
 public class RefreshTokenValidatorTests
 {
-    private IdentityDbContext CreateInMemoryContext()
+    private static IdentityDbContext CreateInMemoryContext()
     {
         var options = new DbContextOptionsBuilder<IdentityDbContext>()
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())

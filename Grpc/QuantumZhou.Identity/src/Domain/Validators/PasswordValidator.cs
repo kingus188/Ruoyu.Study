@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
 
-namespace QuantumZhou.Identity.Validators;
+namespace QuantumZhou.Identity.Domain.Validators;
 
 public class PasswordValidator : IIdentityValidator
 {
@@ -58,16 +58,10 @@ public class PasswordValidator : IIdentityValidator
     }
 }
 
-/// <summary>
-/// Utility for hashing passwords using BCrypt.
-/// </summary>
 public static class PasswordHasher
 {
     private const int WorkFactor = 11;
 
-    /// <summary>
-    /// Hashes a password using BCrypt.
-    /// </summary>
     public static string HashPassword(string password)
     {
         return BCrypt.Net.BCrypt.HashPassword(password, WorkFactor);

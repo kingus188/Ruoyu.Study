@@ -7,7 +7,7 @@ using Microsoft.IdentityModel.Tokens;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
 
-namespace QuantumZhou.Identity.Service;
+namespace QuantumZhou.Identity.Domain;
 
 public interface IKeyManager
 {
@@ -38,8 +38,6 @@ public class KeyManager : IKeyManager
         {
             throw new InvalidOperationException("RSA_MASTER_KEY environment variable must be set for production deployment");
         }
-        // Use HKDF to derive a consistent 256-bit key from the provided master key
-        // Signature: DeriveKey(HashAlgorithmName, byte[] ikm, int outputSize, byte[]? salt, byte[]? info)
         return HKDF.DeriveKey(
             HashAlgorithmName.SHA256,
             Encoding.UTF8.GetBytes(envKey),
@@ -110,7 +108,6 @@ public class KeyManager : IKeyManager
             using var rsa = RSA.Create(2048);
             var parameters = rsa.ExportParameters(true);
 
-            // Encrypt private key components before storage
             var (encryptedD, encryptedPq, salt) = EncryptPrivateKey(parameters.D!, parameters.P!, parameters.Q!);
 
             var keyEntity = new SecurityKeyEntity
@@ -147,8 +144,6 @@ public class KeyManager : IKeyManager
         var salt = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
         var saltBytes = Convert.FromBase64String(salt);
 
-        // Derive encryption key from master key + salt using HKDF
-        // Signature: DeriveKey(HashAlgorithmName, byte[] ikm, int outputSize, byte[]? salt, byte[]? info)
         var encryptKey = HKDF.DeriveKey(
             HashAlgorithmName.SHA256,
             _masterKey,
@@ -160,13 +155,11 @@ public class KeyManager : IKeyManager
         var nonce = RandomNumberGenerator.GetBytes(AesGcm.NonceByteSizes.MaxSize);
         var tagSize = AesGcm.TagByteSizes.MaxSize;
 
-        // Encrypt D
         var dCiphertext = new byte[d.Length];
         var dTag = new byte[tagSize];
         aes.Encrypt(nonce, d, dCiphertext, dTag);
         var encryptedD = Convert.ToBase64String(nonce.Concat(dTag).Concat(dCiphertext).ToArray());
 
-        // Encrypt P and Q together
         var pq = new byte[p.Length + q.Length];
         Buffer.BlockCopy(p, 0, pq, 0, p.Length);
         Buffer.BlockCopy(q, 0, pq, p.Length, q.Length);
@@ -181,7 +174,6 @@ public class KeyManager : IKeyManager
     private RSAParameters DecryptPrivateKey(string encryptedD, string encryptedPq, string salt)
     {
         var saltBytes = Convert.FromBase64String(salt);
-        // Signature: DeriveKey(HashAlgorithmName, byte[] ikm, int outputSize, byte[]? salt, byte[]? info)
         var encryptKey = HKDF.DeriveKey(
             HashAlgorithmName.SHA256,
             _masterKey,
@@ -191,7 +183,6 @@ public class KeyManager : IKeyManager
 
         using var aes = new AesGcm(encryptKey, AesGcm.NonceByteSizes.MaxSize);
 
-        // Decrypt D
         var dCiphertextBytes = Convert.FromBase64String(encryptedD);
         var nonceSize = AesGcm.NonceByteSizes.MaxSize;
         var tagSize = AesGcm.TagByteSizes.MaxSize;
@@ -201,7 +192,6 @@ public class KeyManager : IKeyManager
         var d = new byte[dCiphertext.Length];
         aes.Decrypt(nonce, dCiphertext, dTag, d);
 
-        // Decrypt P and Q
         var pqCiphertextBytes = Convert.FromBase64String(encryptedPq);
         var pqNonce = pqCiphertextBytes.AsSpan(0, nonceSize);
         var pqTag = pqCiphertextBytes.AsSpan(nonceSize, tagSize);

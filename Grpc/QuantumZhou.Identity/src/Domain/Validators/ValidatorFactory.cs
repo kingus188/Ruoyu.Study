@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace QuantumZhou.Identity.Validators;
+namespace QuantumZhou.Identity.Domain.Validators;
 
 public class ValidatorFactory
 {

@@ -4,14 +4,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using QuantumZhou.Identity.Database;
 
-namespace QuantumZhou.Identity.Service;
+namespace QuantumZhou.Identity.Domain;
 
-/// <summary>
-/// Background service that periodically cleans up expired data:
-/// - Revoked or expired refresh tokens
-/// - Expired app callback registrations
-/// - Expired RSA keys
-/// </summary>
 public class CleanupWorker : BackgroundService
 {
     private readonly IServiceProvider _serviceProvider;
@@ -66,8 +60,11 @@ public class CleanupWorker : BackgroundService
 
         if (expiredAppRegistrations.Count > 0)
         {
-            dbContext.AppRegistrations.RemoveRange(expiredAppRegistrations);
-            _logger.LogInformation("Deleted {Count} expired app registrations", expiredAppRegistrations.Count);
+            foreach (var registration in expiredAppRegistrations)
+            {
+                registration.IsActive = false;
+            }
+            _logger.LogInformation("Deactivated {Count} expired app registrations", expiredAppRegistrations.Count);
         }
 
         var expiredKeys = await dbContext.SecurityKeys

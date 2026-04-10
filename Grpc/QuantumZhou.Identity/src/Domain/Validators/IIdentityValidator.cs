@@ -1,6 +1,6 @@
 using QuantumZhou.Identity.Database.Entity;
 
-namespace QuantumZhou.Identity.Validators;
+namespace QuantumZhou.Identity.Domain.Validators;
 
 public interface IIdentityValidator
 {

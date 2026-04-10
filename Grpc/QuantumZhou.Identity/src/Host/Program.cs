@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Domain;
+using QuantumZhou.Identity.Domain.Validators;
 using QuantumZhou.Identity.Service;
-using QuantumZhou.Identity.Validators;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -82,5 +82,12 @@ app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = Dat
 app.MapGrpcService<AuthServiceImpl>();
 
 app.MapGet("/", () => "QuantumZhou.Identity Service - Identity Provider");
+
+// ========== 13. 自动建表 (CodeFirst) ==========
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+    db.Database.EnsureCreated();
+}
 
 app.Run();

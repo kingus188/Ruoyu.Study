@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using QuantumZhou.Identity.Database;
 
-namespace QuantumZhou.Identity.Validators;
+namespace QuantumZhou.Identity.Domain.Validators;
 
 public class RefreshTokenValidator : IIdentityValidator
 {
