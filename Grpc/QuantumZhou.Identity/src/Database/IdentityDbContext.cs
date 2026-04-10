@@ -9,87 +9,37 @@ public class IdentityDbContext : DbContext
     {
     }
 
-    public DbSet<UserEntity> Users => Set<UserEntity>();
-    public DbSet<RoleEntity> Roles => Set<RoleEntity>();
-    public DbSet<PermissionEntity> Permissions => Set<PermissionEntity>();
-    public DbSet<UserRoleEntity> UserRoles => Set<UserRoleEntity>();
-    public DbSet<UserClaimEntity> UserClaims => Set<UserClaimEntity>();
+    public DbSet<AccountEntity> Accounts => Set<AccountEntity>();
+    public DbSet<PasswordCredentialEntity> PasswordCredentials => Set<PasswordCredentialEntity>();
     public DbSet<UserLoginEntity> UserLogins => Set<UserLoginEntity>();
     public DbSet<RefreshTokenEntity> RefreshTokens => Set<RefreshTokenEntity>();
     public DbSet<AppRegistrationEntity> AppRegistrations => Set<AppRegistrationEntity>();
-    public DbSet<RolePermissionEntity> RolePermissions => Set<RolePermissionEntity>();
     public DbSet<SecurityKeyEntity> SecurityKeys => Set<SecurityKeyEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        modelBuilder.Entity<UserEntity>(entity =>
+        modelBuilder.Entity<AccountEntity>(entity =>
         {
-            entity.ToTable("users");
+            entity.ToTable("accounts");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.IsActive).HasColumnName("is_active");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.Property(e => e.Remark).HasColumnName("remark").HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<PasswordCredentialEntity>(entity =>
+        {
+            entity.ToTable("password_credentials");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.AccountId).HasColumnName("account_id");
             entity.Property(e => e.Username).HasColumnName("username").HasMaxLength(100);
             entity.Property(e => e.PasswordHash).HasColumnName("password_hash").HasMaxLength(256);
-            entity.Property(e => e.Phone).HasColumnName("phone").HasMaxLength(20);
-            entity.Property(e => e.Email).HasColumnName("email").HasMaxLength(256);
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
-            entity.Property(e => e.IsActive).HasColumnName("is_active");
             entity.HasIndex(e => e.Username).IsUnique();
-            entity.HasIndex(e => e.Phone).IsUnique();
-        });
-
-        modelBuilder.Entity<RoleEntity>(entity =>
-        {
-            entity.ToTable("roles");
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Id).HasColumnName("id");
-            entity.Property(e => e.Name).HasColumnName("name").HasMaxLength(100);
-            entity.Property(e => e.Description).HasColumnName("description").HasMaxLength(500);
-            entity.HasIndex(e => e.Name).IsUnique();
-        });
-
-        modelBuilder.Entity<PermissionEntity>(entity =>
-        {
-            entity.ToTable("permissions");
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Id).HasColumnName("id");
-            entity.Property(e => e.Name).HasColumnName("name").HasMaxLength(100);
-            entity.Property(e => e.Description).HasColumnName("description").HasMaxLength(500);
-            entity.HasIndex(e => e.Name).IsUnique();
-        });
-
-        modelBuilder.Entity<RolePermissionEntity>(entity =>
-        {
-            entity.ToTable("role_permissions");
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Id).HasColumnName("id");
-            entity.Property(e => e.RoleId).HasColumnName("role_id");
-            entity.Property(e => e.PermissionId).HasColumnName("permission_id");
-            entity.HasOne(e => e.Role).WithMany(r => r.RolePermissions).HasForeignKey(e => e.RoleId);
-            entity.HasOne(e => e.Permission).WithMany().HasForeignKey(e => e.PermissionId);
-        });
-
-        modelBuilder.Entity<UserRoleEntity>(entity =>
-        {
-            entity.ToTable("user_roles");
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Id).HasColumnName("id");
-            entity.Property(e => e.UserId).HasColumnName("user_id");
-            entity.Property(e => e.RoleId).HasColumnName("role_id");
-            entity.HasOne(e => e.User).WithMany(u => u.UserRoles).HasForeignKey(e => e.UserId);
-            entity.HasOne(e => e.Role).WithMany(r => r.UserRoles).HasForeignKey(e => e.RoleId);
-        });
-
-        modelBuilder.Entity<UserClaimEntity>(entity =>
-        {
-            entity.ToTable("user_claims");
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Id).HasColumnName("id");
-            entity.Property(e => e.UserId).HasColumnName("user_id");
-            entity.Property(e => e.ClaimType).HasColumnName("claim_type").HasMaxLength(100);
-            entity.Property(e => e.ClaimValue).HasColumnName("claim_value").HasMaxLength(500);
-            entity.HasOne(e => e.User).WithMany(u => u.Claims).HasForeignKey(e => e.UserId);
         });
 
         modelBuilder.Entity<UserLoginEntity>(entity =>
@@ -97,11 +47,10 @@ public class IdentityDbContext : DbContext
             entity.ToTable("user_logins");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id");
-            entity.Property(e => e.UserId).HasColumnName("user_id");
-            entity.Property(e => e.LoginProvider).HasColumnName("login_provider").HasMaxLength(100);
-            entity.Property(e => e.ProviderKey).HasColumnName("provider_key").HasMaxLength(256);
-            entity.HasOne(e => e.User).WithMany(u => u.Logins).HasForeignKey(e => e.UserId);
-            entity.HasIndex(e => new { e.LoginProvider, e.ProviderKey }).IsUnique();
+            entity.Property(e => e.AccountId).HasColumnName("account_id");
+            entity.Property(e => e.ProviderName).HasColumnName("provider_name").HasMaxLength(100);
+            entity.Property(e => e.ProviderUserId).HasColumnName("provider_user_id").HasMaxLength(256);
+            entity.HasIndex(e => new { e.ProviderName, e.ProviderUserId }).IsUnique();
         });
 
         modelBuilder.Entity<RefreshTokenEntity>(entity =>
@@ -109,13 +58,12 @@ public class IdentityDbContext : DbContext
             entity.ToTable("refresh_tokens");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id");
-            entity.Property(e => e.UserId).HasColumnName("user_id");
-            entity.Property(e => e.Token).HasColumnName("token").HasMaxLength(256);
+            entity.Property(e => e.AccountId).HasColumnName("account_id");
+            entity.Property(e => e.TokenValue).HasColumnName("token_value").HasMaxLength(256);
             entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
             entity.Property(e => e.IsRevoked).HasColumnName("is_revoked");
-            entity.HasOne(e => e.User).WithMany(u => u.RefreshTokens).HasForeignKey(e => e.UserId);
-            entity.HasIndex(e => e.Token).IsUnique();
+            entity.HasIndex(e => e.TokenValue).IsUnique();
         });
 
         modelBuilder.Entity<AppRegistrationEntity>(entity =>
@@ -129,7 +77,7 @@ public class IdentityDbContext : DbContext
             entity.Property(e => e.CallbackUrl).HasColumnName("callback_url").HasMaxLength(500);
             entity.Property(e => e.IsActive).HasColumnName("is_active");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
-            entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
+            entity.Property(e => e.CallbackExpiresAt).HasColumnName("callback_expires_at");
             entity.HasIndex(e => e.AppId).IsUnique();
         });
 

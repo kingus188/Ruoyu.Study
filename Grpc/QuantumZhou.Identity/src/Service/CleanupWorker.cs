@@ -6,6 +6,12 @@ using QuantumZhou.Identity.Database;
 
 namespace QuantumZhou.Identity.Service;
 
+/// <summary>
+/// Background service that periodically cleans up expired data:
+/// - Revoked or expired refresh tokens
+/// - Expired app callback registrations
+/// - Expired RSA keys
+/// </summary>
 public class CleanupWorker : BackgroundService
 {
     private readonly IServiceProvider _serviceProvider;
@@ -20,7 +26,7 @@ public class CleanupWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("清理后台服务已启动");
+        _logger.LogInformation("Cleanup background service started");
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -30,7 +36,7 @@ public class CleanupWorker : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "清理任务执行失败");
+                _logger.LogError(ex, "Cleanup task failed");
             }
 
             await Task.Delay(_interval, stoppingToken);
@@ -39,7 +45,7 @@ public class CleanupWorker : BackgroundService
 
     private async Task CleanupExpiredDataAsync(CancellationToken cancellationToken)
     {
-        _logger.LogInformation("开始清理过期数据...");
+        _logger.LogInformation("Starting cleanup of expired data...");
 
         using var scope = _serviceProvider.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
@@ -51,17 +57,17 @@ public class CleanupWorker : BackgroundService
         if (expiredRefreshTokens.Count > 0)
         {
             dbContext.RefreshTokens.RemoveRange(expiredRefreshTokens);
-            _logger.LogInformation("删除 {Count} 条过期刷新令牌", expiredRefreshTokens.Count);
+            _logger.LogInformation("Deleted {Count} expired refresh tokens", expiredRefreshTokens.Count);
         }
 
         var expiredAppRegistrations = await dbContext.AppRegistrations
-            .Where(a => a.ExpiresAt.HasValue && a.ExpiresAt < DateTime.UtcNow)
+            .Where(a => a.CallbackExpiresAt.HasValue && a.CallbackExpiresAt < DateTime.UtcNow)
             .ToListAsync(cancellationToken);
 
         if (expiredAppRegistrations.Count > 0)
         {
             dbContext.AppRegistrations.RemoveRange(expiredAppRegistrations);
-            _logger.LogInformation("删除 {Count} 条过期应用注册", expiredAppRegistrations.Count);
+            _logger.LogInformation("Deleted {Count} expired app registrations", expiredAppRegistrations.Count);
         }
 
         var expiredKeys = await dbContext.SecurityKeys
@@ -71,10 +77,10 @@ public class CleanupWorker : BackgroundService
         if (expiredKeys.Count > 0)
         {
             dbContext.SecurityKeys.RemoveRange(expiredKeys);
-            _logger.LogInformation("删除 {Count} 条过期 RSA 密钥", expiredKeys.Count);
+            _logger.LogInformation("Deleted {Count} expired RSA keys", expiredKeys.Count);
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        _logger.LogInformation("清理任务完成");
+        _logger.LogInformation("Cleanup task completed");
     }
 }

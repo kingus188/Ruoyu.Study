@@ -1,24 +1,38 @@
 namespace QuantumZhou.Identity.Database.Entity;
 
+/// <summary>
+/// RSA key pair for signing JWTs.
+/// Private key is encrypted with master key (RSA_MASTER_KEY) before storage.
+/// Public key is exposed via /.well-known/jwks for downstream services to verify JWTs.
+/// </summary>
 public class SecurityKeyEntity
 {
     public Guid Id { get; set; }
+
+    /// <summary>Unique key identifier (used as kid in JWKS).</summary>
     public string KeyId { get; set; } = string.Empty;
+
+    /// <summary>RSA public key exponent (Base64). Used in JWKS.</summary>
     public string PublicKeyExponent { get; set; } = string.Empty;
+
+    /// <summary>RSA public key modulus (Base64). Used in JWKS.</summary>
     public string PublicKeyModulus { get; set; } = string.Empty;
-    /// <summary>
-    /// 用 AES-GCM 加密后的私钥指数 (D)
-    /// </summary>
+
+    /// <summary>AES-GCM encrypted RSA private key exponent D (Base64).</summary>
     public string EncryptedPrivateKeyExponent { get; set; } = string.Empty;
-    /// <summary>
-    /// 用 AES-GCM 加密后的私钥模数 (P, Q 合并)
-    /// </summary>
+
+    /// <summary>AES-GCM encrypted RSA private key params P, Q combined (Base64).</summary>
     public string EncryptedPrivateKeyParams { get; set; } = string.Empty;
-    /// <summary>
-    /// AES-GCM 加密用的盐值 (stored as part of nonce)
-    /// </summary>
+
+    /// <summary>AES-GCM encryption salt (Base64).</summary>
     public string EncryptionSalt { get; set; } = string.Empty;
+
+    /// <summary>When this key was created.</summary>
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>When this key expires. New key is generated automatically.</summary>
     public DateTime ExpiresAt { get; set; }
+
+    /// <summary>Whether this is the currently active key for signing.</summary>
     public bool IsActive { get; set; } = true;
 }

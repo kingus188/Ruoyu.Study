@@ -21,27 +21,35 @@ public class SmsValidator : IIdentityValidator
     {
         if (string.IsNullOrEmpty(request.Phone) || string.IsNullOrEmpty(request.Code))
         {
-            _logger.LogWarning("短信验证失败: 手机号或验证码为空");
-            return ValidationResult.Failure("手机号或验证码不能为空");
+            _logger.LogWarning("SMS validation failed: phone or code is empty");
+            return ValidationResult.Failure("Phone or code cannot be empty");
         }
 
-        // TODO: 从Redis缓存中验证短信验证码
+        // TODO: Verify SMS code from Redis cache
         if (request.Code != "123456")
         {
-            _logger.LogWarning("短信验证失败: 验证码错误或已过期, Phone={Phone}", request.Phone);
-            return ValidationResult.Failure("验证码错误或已过期");
+            _logger.LogWarning("SMS validation failed: wrong or expired code, Phone={Phone}", request.Phone);
+            return ValidationResult.Failure("Wrong or expired verification code");
         }
 
-        var user = await _dbContext.Users
-            .FirstOrDefaultAsync(u => u.Phone == request.Phone && u.IsActive);
+        // Find account by phone number via UserLoginEntity
+        var userLogin = await _dbContext.UserLogins
+            .FirstOrDefaultAsync(l => l.ProviderName == "Sms" && l.ProviderUserId == request.Phone);
 
-        if (user == null)
+        if (userLogin == null)
         {
-            _logger.LogWarning("短信验证失败: 该手机号未注册, Phone={Phone}", request.Phone);
-            return ValidationResult.Failure("该手机号未注册");
+            _logger.LogWarning("SMS validation failed: phone not registered, Phone={Phone}", request.Phone);
+            return ValidationResult.Failure("Phone number not registered");
         }
 
-        _logger.LogInformation("短信验证成功: Phone={Phone}", request.Phone);
-        return ValidationResult.Success(user, "Sms");
+        var account = await _dbContext.Accounts.FirstOrDefaultAsync(a => a.Id == userLogin.AccountId);
+        if (account == null || !account.IsActive)
+        {
+            _logger.LogWarning("SMS validation failed: account disabled, Phone={Phone}", request.Phone);
+            return ValidationResult.Failure("Account is disabled");
+        }
+
+        _logger.LogInformation("SMS validated successfully: Phone={Phone}", request.Phone);
+        return ValidationResult.Success(account, "Sms");
     }
 }

@@ -27,14 +27,23 @@ public class PasswordValidatorTests
     {
         // Arrange
         var context = CreateInMemoryContext();
-        var user = new UserEntity
+        var account = new AccountEntity
         {
             Id = Guid.NewGuid(),
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+        context.Accounts.Add(account);
+
+        var credential = new PasswordCredentialEntity
+        {
+            Id = Guid.NewGuid(),
+            AccountId = account.Id,
             Username = "testuser",
             PasswordHash = GetTestPasswordHash(),
-            IsActive = true
+            CreatedAt = DateTime.UtcNow
         };
-        context.Users.Add(user);
+        context.PasswordCredentials.Add(credential);
         await context.SaveChangesAsync();
 
         var validator = new PasswordValidator(context, CreateLogger());
@@ -50,8 +59,8 @@ public class PasswordValidatorTests
         // Assert
         Assert.True(result.IsSuccess);
         Assert.Equal("Password", result.AuthMethod);
-        Assert.NotNull(result.User);
-        Assert.Equal("testuser", result.User.Username);
+        Assert.NotNull(result.Account);
+        Assert.Equal(account.Id, result.Account.Id);
     }
 
     [Fact]
@@ -59,14 +68,23 @@ public class PasswordValidatorTests
     {
         // Arrange
         var context = CreateInMemoryContext();
-        var user = new UserEntity
+        var account = new AccountEntity
         {
             Id = Guid.NewGuid(),
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+        context.Accounts.Add(account);
+
+        var credential = new PasswordCredentialEntity
+        {
+            Id = Guid.NewGuid(),
+            AccountId = account.Id,
             Username = "testuser",
             PasswordHash = GetTestPasswordHash(),
-            IsActive = true
+            CreatedAt = DateTime.UtcNow
         };
-        context.Users.Add(user);
+        context.PasswordCredentials.Add(credential);
         await context.SaveChangesAsync();
 
         var validator = new PasswordValidator(context, CreateLogger());
@@ -81,7 +99,7 @@ public class PasswordValidatorTests
 
         // Assert
         Assert.False(result.IsSuccess);
-        Assert.Equal("用户名或密码错误", result.ErrorMessage);
+        Assert.Equal("Wrong username or password", result.ErrorMessage);
     }
 
     [Fact]
@@ -101,7 +119,7 @@ public class PasswordValidatorTests
 
         // Assert
         Assert.False(result.IsSuccess);
-        Assert.Equal("用户不存在", result.ErrorMessage);
+        Assert.Equal("User not found", result.ErrorMessage);
     }
 
     [Fact]
@@ -121,22 +139,31 @@ public class PasswordValidatorTests
 
         // Assert
         Assert.False(result.IsSuccess);
-        Assert.Equal("用户名或密码不能为空", result.ErrorMessage);
+        Assert.Equal("Username or password cannot be empty", result.ErrorMessage);
     }
 
     [Fact]
-    public async Task ValidateAsync_WithInactiveUser_ReturnsFailure()
+    public async Task ValidateAsync_WithInactiveAccount_ReturnsFailure()
     {
         // Arrange
         var context = CreateInMemoryContext();
-        var user = new UserEntity
+        var account = new AccountEntity
         {
             Id = Guid.NewGuid(),
+            IsActive = false, // Inactive
+            CreatedAt = DateTime.UtcNow
+        };
+        context.Accounts.Add(account);
+
+        var credential = new PasswordCredentialEntity
+        {
+            Id = Guid.NewGuid(),
+            AccountId = account.Id,
             Username = "inactiveuser",
             PasswordHash = GetTestPasswordHash(),
-            IsActive = false
+            CreatedAt = DateTime.UtcNow
         };
-        context.Users.Add(user);
+        context.PasswordCredentials.Add(credential);
         await context.SaveChangesAsync();
 
         var validator = new PasswordValidator(context, CreateLogger());
@@ -151,6 +178,6 @@ public class PasswordValidatorTests
 
         // Assert
         Assert.False(result.IsSuccess);
-        Assert.Equal("用户不存在", result.ErrorMessage);
+        Assert.Equal("Account is disabled", result.ErrorMessage);
     }
 }

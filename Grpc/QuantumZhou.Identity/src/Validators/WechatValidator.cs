@@ -21,34 +21,40 @@ public class WechatValidator : IIdentityValidator
     {
         if (string.IsNullOrEmpty(request.WechatCode))
         {
-            _logger.LogWarning("微信验证失败: 授权码为空");
-            return ValidationResult.Failure("微信授权码不能为空");
+            _logger.LogWarning("WeChat validation failed: code is empty");
+            return ValidationResult.Failure("WeChat code cannot be empty");
         }
 
         var openId = await GetWechatOpenIdAsync(request.WechatCode);
         if (string.IsNullOrEmpty(openId))
         {
-            _logger.LogWarning("微信验证失败: 获取OpenId失败");
-            return ValidationResult.Failure("微信授权失败");
+            _logger.LogWarning("WeChat validation failed: failed to get OpenId");
+            return ValidationResult.Failure("WeChat authentication failed");
         }
 
         var userLogin = await _dbContext.UserLogins
-            .Include(l => l.User)
-            .FirstOrDefaultAsync(l => l.LoginProvider == "WeChat" && l.ProviderKey == openId);
+            .FirstOrDefaultAsync(l => l.ProviderName == "WeChat" && l.ProviderUserId == openId);
 
-        if (userLogin == null || !userLogin.User.IsActive)
+        if (userLogin == null)
         {
-            _logger.LogWarning("微信验证失败: 该微信未绑定有效账户, OpenId={OpenId}", openId);
-            return ValidationResult.Failure("该微信未绑定有效账户");
+            _logger.LogWarning("WeChat validation failed: WeChat not bound to any account, OpenId={OpenId}", openId);
+            return ValidationResult.Failure("WeChat is not bound to any account");
         }
 
-        _logger.LogInformation("微信验证成功: OpenId={OpenId}, UserId={UserId}", openId, userLogin.User.Id);
-        return ValidationResult.Success(userLogin.User, "WeChat");
+        var account = await _dbContext.Accounts.FirstOrDefaultAsync(a => a.Id == userLogin.AccountId);
+        if (account == null || !account.IsActive)
+        {
+            _logger.LogWarning("WeChat validation failed: account not found or disabled, OpenId={OpenId}", openId);
+            return ValidationResult.Failure("Account is disabled");
+        }
+
+        _logger.LogInformation("WeChat validated successfully: OpenId={OpenId}, AccountId={AccountId}", openId, account.Id);
+        return ValidationResult.Success(account, "WeChat");
     }
 
     private Task<string?> GetWechatOpenIdAsync(string code)
     {
-        // TODO: 调用微信接口 https://api.weixin.qq.com/sns/jscode2session
+        // TODO: Call WeChat API https://api.weixin.qq.com/sns/jscode2session
         return Task.FromResult<string?>($"wechat_openid_{code}");
     }
 }

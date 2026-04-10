@@ -21,39 +21,39 @@ public class RefreshTokenValidator : IIdentityValidator
     {
         if (string.IsNullOrEmpty(request.RefreshToken))
         {
-            _logger.LogWarning("刷新令牌验证失败: 令牌为空");
-            return ValidationResult.Failure("刷新令牌不能为空");
+            _logger.LogWarning("Refresh token validation failed: token is empty");
+            return ValidationResult.Failure("Refresh token cannot be empty");
         }
 
         var refreshToken = await _dbContext.RefreshTokens
-            .Include(r => r.User)
-            .FirstOrDefaultAsync(r => r.Token == request.RefreshToken);
+            .FirstOrDefaultAsync(r => r.TokenValue == request.RefreshToken);
 
         if (refreshToken == null)
         {
-            _logger.LogWarning("刷新令牌验证失败: 令牌无效");
-            return ValidationResult.Failure("刷新令牌无效");
+            _logger.LogWarning("Refresh token validation failed: invalid token");
+            return ValidationResult.Failure("Invalid refresh token");
         }
 
         if (refreshToken.IsRevoked)
         {
-            _logger.LogWarning("刷新令牌验证失败: 令牌已撤销, UserId={UserId}", refreshToken.UserId);
-            return ValidationResult.Failure("刷新令牌已撤销");
+            _logger.LogWarning("Refresh token validation failed: token revoked, AccountId={AccountId}", refreshToken.AccountId);
+            return ValidationResult.Failure("Refresh token has been revoked");
         }
 
         if (refreshToken.ExpiresAt < DateTime.UtcNow)
         {
-            _logger.LogWarning("刷新令牌验证失败: 令牌已过期, UserId={UserId}", refreshToken.UserId);
-            return ValidationResult.Failure("刷新令牌已过期");
+            _logger.LogWarning("Refresh token validation failed: token expired, AccountId={AccountId}", refreshToken.AccountId);
+            return ValidationResult.Failure("Refresh token has expired");
         }
 
-        if (!refreshToken.User.IsActive)
+        var account = await _dbContext.Accounts.FirstOrDefaultAsync(a => a.Id == refreshToken.AccountId);
+        if (account == null || !account.IsActive)
         {
-            _logger.LogWarning("刷新令牌验证失败: 用户已禁用, UserId={UserId}", refreshToken.UserId);
-            return ValidationResult.Failure("用户已被禁用");
+            _logger.LogWarning("Refresh token validation failed: account not found or disabled, AccountId={AccountId}", refreshToken.AccountId);
+            return ValidationResult.Failure("Account is disabled");
         }
 
-        _logger.LogInformation("刷新令牌验证成功: UserId={UserId}", refreshToken.UserId);
-        return ValidationResult.Success(refreshToken.User, "RefreshToken");
+        _logger.LogInformation("Refresh token validated successfully: AccountId={AccountId}", refreshToken.AccountId);
+        return ValidationResult.Success(account, "RefreshToken");
     }
 }

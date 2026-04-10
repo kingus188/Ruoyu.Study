@@ -52,31 +52,31 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
     {
         AppRegistrationEntity? app = null;
 
-        // 1. 验证网关 AppId/AppSecret
+        // 1. Validate gateway AppId/AppSecret
         if (!string.IsNullOrEmpty(request.AppId))
         {
             var appValidation = await ValidateGatewayAsync(request.AppId, request.AppSecret);
             if (!appValidation.IsSuccess)
             {
-                _logger.LogWarning("网关验证失败: AppId={AppId}, Reason={Reason}", request.AppId, appValidation.ErrorMessage);
+                _logger.LogWarning("Gateway validation failed: AppId={AppId}, Reason={Reason}", request.AppId, appValidation.ErrorMessage);
                 return new TokenResponse { Success = false, Message = appValidation.ErrorMessage };
             }
 
             app = await _dbContext.AppRegistrations.FirstOrDefaultAsync(a => a.AppId == request.AppId);
         }
 
-        // 2. 验证 grant_type
+        // 2. Validate grant_type
         if (!_validatorFactory.IsSupportedGrantType(request.GrantType))
         {
-            _logger.LogWarning("不支持的 grant_type: {GrantType}", request.GrantType);
+            _logger.LogWarning("Unsupported grant_type: {GrantType}", request.GrantType);
             return new TokenResponse
             {
                 Success = false,
-                Message = $"不支持的 grant_type: {request.GrantType}"
+                Message = $"Unsupported grant_type: {request.GrantType}"
             };
         }
 
-        // 3. 获取对应的验证器并验证
+        // 3. Get validator and authenticate
         var validator = _validatorFactory.GetValidator(request.GrantType)!;
         var validationResult = await validator.ValidateAsync(new ValidationRequest
         {
@@ -93,14 +93,27 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 
         if (!validationResult.IsSuccess)
         {
-            _logger.LogWarning("身份验证失败: GrantType={GrantType}, Reason={Reason}", request.GrantType, validationResult.ErrorMessage);
+            _logger.LogWarning("Authentication failed: GrantType={GrantType}, Reason={Reason}", request.GrantType, validationResult.ErrorMessage);
             return new TokenResponse { Success = false, Message = validationResult.ErrorMessage };
         }
 
-        var user = validationResult.User!;
+        var account = validationResult.Account!;
 
-        // 4. 解析基础 Claims
-        var claims = await _claimsResolver.ResolveAsync(user, request.Scope);
+        // 4. Get display name from credentials
+        string? displayName = null;
+        if (request.GrantType == "password")
+        {
+            var credential = await _dbContext.PasswordCredentials
+                .FirstOrDefaultAsync(c => c.AccountId == account.Id);
+            displayName = credential?.Username;
+        }
+        else if (request.GrantType == "wechat_code")
+        {
+            displayName = $"WeChat_{account.Id.ToString()[..8]}";
+        }
+
+        // 5. Resolve basic claims (permissions come from callback, not database)
+        var claims = _claimsResolver.ResolveBasicClaims(account, displayName);
 
         claims.Add(new Claim("client_type", request.ClientType ?? "Web"));
         claims.Add(new Claim("auth_method", validationResult.AuthMethod ?? request.GrantType));
@@ -109,19 +122,19 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             claims.Add(new Claim("scope", request.Scope));
         }
 
-        // 5. 调用业务系统回调获取扩展 Claims（缺陷1修复 - 降级处理）
+        // 6. Fetch external claims from business service callback (with graceful degradation)
         if (app?.CallbackUrl != null && _callbackService != null)
         {
             try
             {
                 var externalClaims = await _callbackService.FetchExternalClaimsAsync(
                     app.CallbackUrl,
-                    user.Id.ToString(),
+                    account.Id.ToString(),
                     request.Scope ?? string.Empty);
 
                 if (externalClaims.Count > 0)
                 {
-                    _logger.LogInformation("从回调获取 {Count} 个扩展 Claims: AppId={AppId}", externalClaims.Count, app.AppId);
+                    _logger.LogInformation("Fetched {Count} external claims from callback: AppId={AppId}", externalClaims.Count, app.AppId);
                     foreach (var claim in externalClaims)
                     {
                         claims.Add(claim);
@@ -129,56 +142,56 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
                 }
                 else
                 {
-                    _logger.LogDebug("回调未返回扩展 Claims，继续使用基础 Claims: AppId={AppId}", app.AppId);
+                    _logger.LogDebug("Callback returned no external claims, continuing with basic claims: AppId={AppId}", app.AppId);
                 }
             }
             catch (Exception ex)
             {
-                // 回调失败时降级处理，不影响 token 生成
-                _logger.LogWarning(ex, "回调请求异常，继续使用基础 Claims: AppId={AppId}, Url={Url}",
+                // Graceful degradation: continue with basic claims if callback fails
+                _logger.LogWarning(ex, "Callback request failed, continuing with basic claims: AppId={AppId}, Url={Url}",
                     app.AppId, app.CallbackUrl);
             }
         }
 
-        // 6. 生成 JWT
+        // 7. Generate JWT
         var rsaKey = _keyManager.GetCurrentKey();
         var accessToken = GenerateJwtToken(claims, rsaKey, _jwtOptions.TokenExpirationHours);
         var expiresAt = DateTimeOffset.UtcNow.AddHours(_jwtOptions.TokenExpirationHours).ToUnixTimeSeconds();
 
-        // 7. 生成刷新令牌
+        // 8. Generate refresh token
         string? refreshToken = null;
         if (request.GrantType is "password" or "sms" or "wechat_code")
         {
-            refreshToken = await GenerateRefreshTokenAsync(user);
+            refreshToken = await GenerateRefreshTokenAsync(account);
         }
 
         if (request.GrantType == "refresh_token" && !string.IsNullOrEmpty(request.RefreshToken))
         {
             await RevokeRefreshTokenInternalAsync(request.RefreshToken);
-            refreshToken = await GenerateRefreshTokenAsync(user);
+            refreshToken = await GenerateRefreshTokenAsync(account);
         }
 
         var roles = claims.Where(c => c.Type == ClaimTypes.Role).Select(c => c.Value).ToList();
         var permissions = claims.Where(c => c.Type == "Permission").Select(c => c.Value).ToList();
 
         _logger.LogInformation(
-            "Token issued: UserId={UserId}, GrantType={GrantType}, AppId={AppId}",
-            user.Id, request.GrantType, request.AppId ?? "N/A");
+            "Token issued: AccountId={AccountId}, GrantType={GrantType}, AppId={AppId}",
+            account.Id, request.GrantType, request.AppId ?? "N/A");
 
         return new TokenResponse
         {
             Success = true,
-            Message = "登录成功",
+            Message = "Login successful",
             AccessToken = accessToken,
             RefreshToken = refreshToken ?? string.Empty,
             ExpiresIn = _jwtOptions.TokenExpirationHours * 3600,
             ExpiresAt = expiresAt,
             UserInfo = new UserInfo
             {
-                UserId = user.Id.ToString(),
-                Username = user.Username,
-                Phone = user.Phone ?? string.Empty,
-                Email = user.Email ?? string.Empty,
+                UserId = account.Id.ToString(),
+                Username = displayName ?? string.Empty,
+                Phone = string.Empty,
+                Email = string.Empty,
                 ClientType = request.ClientType ?? "Web",
                 AuthMethod = validationResult.AuthMethod ?? request.GrantType,
                 Roles = { roles },
@@ -191,30 +204,30 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
     {
         if (string.IsNullOrEmpty(request.AppId) || string.IsNullOrEmpty(request.AppSecret))
         {
-            return new RegisterCallbackResponse { Success = false, Message = "AppId 和 AppSecret 不能为空" };
+            return new RegisterCallbackResponse { Success = false, Message = "AppId and AppSecret are required" };
         }
 
         var app = await _dbContext.AppRegistrations.FirstOrDefaultAsync(a => a.AppId == request.AppId);
         if (app == null)
         {
-            return new RegisterCallbackResponse { Success = false, Message = "AppId 未注册" };
+            return new RegisterCallbackResponse { Success = false, Message = "AppId not registered" };
         }
 
         if (!FixedTimeEquals(app.AppSecret, request.AppSecret))
         {
-            _logger.LogWarning("Callback注册失败: AppId={AppId}, Reason=AppSecret错误", request.AppId);
-            return new RegisterCallbackResponse { Success = false, Message = "AppSecret 错误" };
+            _logger.LogWarning("Callback registration failed: AppId={AppId}, Reason=AppSecret mismatch", request.AppId);
+            return new RegisterCallbackResponse { Success = false, Message = "AppSecret mismatch" };
         }
 
         app.CallbackUrl = request.CallbackUrl;
-        app.ExpiresAt = DateTime.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : 3600);
+        app.CallbackExpiresAt = DateTime.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : 3600);
         await _dbContext.SaveChangesAsync();
 
         return new RegisterCallbackResponse
         {
             Success = true,
-            Message = "注册成功",
-            ExpiresAt = new DateTimeOffset(app.ExpiresAt.Value).ToUnixTimeSeconds()
+            Message = "Registered successfully",
+            ExpiresAt = new DateTimeOffset(app.CallbackExpiresAt.Value).ToUnixTimeSeconds()
         };
     }
 
@@ -233,28 +246,28 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
     {
         if (string.IsNullOrEmpty(appSecret))
         {
-            return ValidationResult.Failure("缺少 AppSecret");
+            return ValidationResult.Failure("AppSecret is required");
         }
 
         var app = await _dbContext.AppRegistrations.FirstOrDefaultAsync(a => a.AppId == appId);
         if (app == null)
         {
-            return ValidationResult.Failure("AppId 未注册");
+            return ValidationResult.Failure("AppId not registered");
         }
 
         if (!app.IsActive)
         {
-            return ValidationResult.Failure("App 已禁用");
+            return ValidationResult.Failure("App is disabled");
         }
 
-        if (app.ExpiresAt.HasValue && app.ExpiresAt < DateTime.UtcNow)
+        if (app.CallbackExpiresAt.HasValue && app.CallbackExpiresAt < DateTime.UtcNow)
         {
-            return ValidationResult.Failure("App 注册已过期");
+            return ValidationResult.Failure("App registration has expired");
         }
 
         if (!FixedTimeEquals(app.AppSecret, appSecret))
         {
-            return ValidationResult.Failure("AppSecret 错误");
+            return ValidationResult.Failure("AppSecret mismatch");
         }
 
         return ValidationResult.Success(null!, "Gateway");
@@ -269,14 +282,14 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         return CryptographicOperations.FixedTimeEquals(bytesA, bytesB);
     }
 
-    private async Task<string> GenerateRefreshTokenAsync(UserEntity user)
+    private async Task<string> GenerateRefreshTokenAsync(AccountEntity account)
     {
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
         var refreshToken = new RefreshTokenEntity
         {
             Id = Guid.NewGuid(),
-            UserId = user.Id,
-            Token = token,
+            AccountId = account.Id,
+            TokenValue = token,
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(_refreshTokenOptions.RefreshTokenExpirationDays),
             IsRevoked = false
@@ -289,7 +302,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 
     private async Task<bool> RevokeRefreshTokenInternalAsync(string token)
     {
-        var refreshToken = await _dbContext.RefreshTokens.FirstOrDefaultAsync(r => r.Token == token);
+        var refreshToken = await _dbContext.RefreshTokens.FirstOrDefaultAsync(r => r.TokenValue == token);
         if (refreshToken == null) return false;
 
         refreshToken.IsRevoked = true;

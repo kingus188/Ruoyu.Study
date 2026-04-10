@@ -25,20 +25,19 @@ public class RefreshTokenValidatorTests
     {
         // Arrange
         var context = CreateInMemoryContext();
-        var user = new UserEntity
+        var account = new AccountEntity
         {
             Id = Guid.NewGuid(),
-            Username = "testuser",
-            PasswordHash = "hash",
-            IsActive = true
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
         };
-        context.Users.Add(user);
+        context.Accounts.Add(account);
 
         var refreshToken = new RefreshTokenEntity
         {
             Id = Guid.NewGuid(),
-            UserId = user.Id,
-            Token = "valid_refresh_token",
+            AccountId = account.Id,
+            TokenValue = "valid_refresh_token",
             ExpiresAt = DateTime.UtcNow.AddDays(7),
             CreatedAt = DateTime.UtcNow,
             IsRevoked = false
@@ -58,6 +57,8 @@ public class RefreshTokenValidatorTests
         // Assert
         Assert.True(result.IsSuccess);
         Assert.Equal("RefreshToken", result.AuthMethod);
+        Assert.NotNull(result.Account);
+        Assert.Equal(account.Id, result.Account.Id);
     }
 
     [Fact]
@@ -76,7 +77,7 @@ public class RefreshTokenValidatorTests
 
         // Assert
         Assert.False(result.IsSuccess);
-        Assert.Equal("刷新令牌无效", result.ErrorMessage);
+        Assert.Equal("Invalid refresh token", result.ErrorMessage);
     }
 
     [Fact]
@@ -84,20 +85,19 @@ public class RefreshTokenValidatorTests
     {
         // Arrange
         var context = CreateInMemoryContext();
-        var user = new UserEntity
+        var account = new AccountEntity
         {
             Id = Guid.NewGuid(),
-            Username = "testuser",
-            PasswordHash = "hash",
-            IsActive = true
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
         };
-        context.Users.Add(user);
+        context.Accounts.Add(account);
 
         var refreshToken = new RefreshTokenEntity
         {
             Id = Guid.NewGuid(),
-            UserId = user.Id,
-            Token = "revoked_token",
+            AccountId = account.Id,
+            TokenValue = "revoked_token",
             ExpiresAt = DateTime.UtcNow.AddDays(7),
             CreatedAt = DateTime.UtcNow,
             IsRevoked = true
@@ -116,7 +116,7 @@ public class RefreshTokenValidatorTests
 
         // Assert
         Assert.False(result.IsSuccess);
-        Assert.Equal("刷新令牌已撤销", result.ErrorMessage);
+        Assert.Equal("Refresh token has been revoked", result.ErrorMessage);
     }
 
     [Fact]
@@ -124,20 +124,19 @@ public class RefreshTokenValidatorTests
     {
         // Arrange
         var context = CreateInMemoryContext();
-        var user = new UserEntity
+        var account = new AccountEntity
         {
             Id = Guid.NewGuid(),
-            Username = "testuser",
-            PasswordHash = "hash",
-            IsActive = true
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
         };
-        context.Users.Add(user);
+        context.Accounts.Add(account);
 
         var refreshToken = new RefreshTokenEntity
         {
             Id = Guid.NewGuid(),
-            UserId = user.Id,
-            Token = "expired_token",
+            AccountId = account.Id,
+            TokenValue = "expired_token",
             ExpiresAt = DateTime.UtcNow.AddDays(-1), // Expired
             CreatedAt = DateTime.UtcNow.AddDays(-8),
             IsRevoked = false
@@ -156,6 +155,45 @@ public class RefreshTokenValidatorTests
 
         // Assert
         Assert.False(result.IsSuccess);
-        Assert.Equal("刷新令牌已过期", result.ErrorMessage);
+        Assert.Equal("Refresh token has expired", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WithInactiveAccount_ReturnsFailure()
+    {
+        // Arrange
+        var context = CreateInMemoryContext();
+        var account = new AccountEntity
+        {
+            Id = Guid.NewGuid(),
+            IsActive = false, // Inactive
+            CreatedAt = DateTime.UtcNow
+        };
+        context.Accounts.Add(account);
+
+        var refreshToken = new RefreshTokenEntity
+        {
+            Id = Guid.NewGuid(),
+            AccountId = account.Id,
+            TokenValue = "valid_token",
+            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            CreatedAt = DateTime.UtcNow,
+            IsRevoked = false
+        };
+        context.RefreshTokens.Add(refreshToken);
+        await context.SaveChangesAsync();
+
+        var validator = new RefreshTokenValidator(context, CreateLogger());
+
+        // Act
+        var result = await validator.ValidateAsync(new ValidationRequest
+        {
+            GrantType = "refresh_token",
+            RefreshToken = "valid_token"
+        });
+
+        // Assert
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Account is disabled", result.ErrorMessage);
     }
 }

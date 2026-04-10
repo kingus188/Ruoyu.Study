@@ -27,13 +27,13 @@ public class ValidationResult
 {
     public bool IsSuccess { get; set; }
     public string? ErrorMessage { get; set; }
-    public UserEntity? User { get; set; }
+    public AccountEntity? Account { get; set; }
     public string? AuthMethod { get; set; }
 
-    public static ValidationResult Success(UserEntity user, string authMethod) => new()
+    public static ValidationResult Success(AccountEntity account, string authMethod) => new()
     {
         IsSuccess = true,
-        User = user,
+        Account = account,
         AuthMethod = authMethod
     };
 

@@ -1,9 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using QuantumZhou.Identity.Database;
-
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using QuantumZhou.Identity.Database;
+using QuantumZhou.Identity.Database.Entity;
 
 namespace QuantumZhou.Identity.Validators;
 
@@ -24,27 +22,34 @@ public class PasswordValidator : IIdentityValidator
     {
         if (string.IsNullOrEmpty(request.Username) || string.IsNullOrEmpty(request.Password))
         {
-            _logger.LogWarning("密码验证失败: 用户名或密码为空");
-            return ValidationResult.Failure("用户名或密码不能为空");
+            _logger.LogWarning("Password validation failed: username or password is empty");
+            return ValidationResult.Failure("Username or password cannot be empty");
         }
 
-        var user = await _dbContext.Users
-            .FirstOrDefaultAsync(u => u.Username == request.Username && u.IsActive);
+        var credential = await _dbContext.PasswordCredentials
+            .FirstOrDefaultAsync(c => c.Username == request.Username);
 
-        if (user == null)
+        if (credential == null)
         {
-            _logger.LogWarning("密码验证失败: 用户不存在或已禁用, Username={Username}", request.Username);
-            return ValidationResult.Failure("用户不存在");
+            _logger.LogWarning("Password validation failed: username not found, Username={Username}", request.Username);
+            return ValidationResult.Failure("User not found");
         }
 
-        if (!VerifyPasswordHash(request.Password, user.PasswordHash))
+        var account = await _dbContext.Accounts.FirstOrDefaultAsync(a => a.Id == credential.AccountId);
+        if (account == null || !account.IsActive)
         {
-            _logger.LogWarning("密码验证失败: 密码错误, Username={Username}", request.Username);
-            return ValidationResult.Failure("用户名或密码错误");
+            _logger.LogWarning("Password validation failed: account not found or disabled, Username={Username}", request.Username);
+            return ValidationResult.Failure("Account is disabled");
         }
 
-        _logger.LogInformation("密码验证成功: Username={Username}", request.Username);
-        return ValidationResult.Success(user, "Password");
+        if (!VerifyPasswordHash(request.Password, credential.PasswordHash))
+        {
+            _logger.LogWarning("Password validation failed: wrong password, Username={Username}", request.Username);
+            return ValidationResult.Failure("Wrong username or password");
+        }
+
+        _logger.LogInformation("Password validated successfully: Username={Username}", request.Username);
+        return ValidationResult.Success(account, "Password");
     }
 
     private static bool VerifyPasswordHash(string password, string storedHash)
@@ -54,14 +59,14 @@ public class PasswordValidator : IIdentityValidator
 }
 
 /// <summary>
-/// 密码哈希工具类
+/// Utility for hashing passwords using BCrypt.
 /// </summary>
 public static class PasswordHasher
 {
     private const int WorkFactor = 11;
 
     /// <summary>
-    /// 对密码进行哈希处理
+    /// Hashes a password using BCrypt.
     /// </summary>
     public static string HashPassword(string password)
     {
