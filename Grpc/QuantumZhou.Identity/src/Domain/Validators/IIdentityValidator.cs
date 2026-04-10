@@ -17,10 +17,8 @@ public class ValidationRequest
     public string? Code { get; set; }
     public string? WechatCode { get; set; }
     public string? RefreshToken { get; set; }
-    public string? Scope { get; set; }
     public string? AppId { get; set; }
     public string? AppSecret { get; set; }
-    public string? ClientType { get; set; }
 }
 
 public class ValidationResult

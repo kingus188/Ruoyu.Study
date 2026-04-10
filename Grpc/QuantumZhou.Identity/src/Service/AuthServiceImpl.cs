@@ -78,17 +78,36 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 
         // 3. Get validator and authenticate
         var validator = _validatorFactory.GetValidator(request.GrantType)!;
+
+        // Extract credentials from oneof
+        string? username = null, password = null, phone = null, code = null, wechatCode = null, refreshToken = null;
+        switch (request.CredentialCase)
+        {
+            case GetTokenRequest.CredentialOneofCase.Password:
+                username = request.Password.Username;
+                password = request.Password.Password;
+                break;
+            case GetTokenRequest.CredentialOneofCase.Sms:
+                phone = request.Sms.Phone;
+                code = request.Sms.Code;
+                break;
+            case GetTokenRequest.CredentialOneofCase.Wechat:
+                wechatCode = request.Wechat.Code;
+                break;
+            case GetTokenRequest.CredentialOneofCase.RefreshToken:
+                refreshToken = request.RefreshToken.RefreshToken;
+                break;
+        }
+
         var validationResult = await validator.ValidateAsync(new ValidationRequest
         {
             GrantType = request.GrantType,
-            Username = request.Username,
-            Password = request.Password,
-            Phone = request.Phone,
-            Code = request.Code,
-            WechatCode = request.WechatCode,
-            RefreshToken = request.RefreshToken,
-            Scope = request.Scope,
-            ClientType = request.ClientType
+            Username = username,
+            Password = password,
+            Phone = phone,
+            Code = code,
+            WechatCode = wechatCode,
+            RefreshToken = refreshToken
         });
 
         if (!validationResult.IsSuccess)
@@ -115,12 +134,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         // 5. Resolve basic claims (permissions come from callback, not database)
         var claims = _claimsResolver.ResolveBasicClaims(account, displayName);
 
-        claims.Add(new Claim("client_type", request.ClientType ?? "Web"));
         claims.Add(new Claim("auth_method", validationResult.AuthMethod ?? request.GrantType));
-        if (!string.IsNullOrEmpty(request.Scope))
-        {
-            claims.Add(new Claim("scope", request.Scope));
-        }
 
         // 6. Fetch external claims from business service callback (with graceful degradation)
         if (app?.CallbackUrl != null && _callbackService != null)
@@ -129,8 +143,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             {
                 var externalClaims = await _callbackService.FetchExternalClaimsAsync(
                     app.CallbackUrl,
-                    account.Id.ToString(),
-                    request.Scope ?? string.Empty);
+                    account.Id.ToString());
 
                 if (externalClaims.Count > 0)
                 {
@@ -159,16 +172,16 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         var expiresAt = DateTimeOffset.UtcNow.AddHours(_jwtOptions.TokenExpirationHours).ToUnixTimeSeconds();
 
         // 8. Generate refresh token
-        string? refreshToken = null;
+        string? newRefreshToken = null;
         if (request.GrantType is "password" or "sms" or "wechat_code")
         {
-            refreshToken = await GenerateRefreshTokenAsync(account);
+            newRefreshToken = await GenerateRefreshTokenAsync(account);
         }
 
-        if (request.GrantType == "refresh_token" && !string.IsNullOrEmpty(request.RefreshToken))
+        if (request.GrantType == "refresh_token" && !string.IsNullOrEmpty(refreshToken))
         {
-            await RevokeRefreshTokenInternalAsync(request.RefreshToken);
-            refreshToken = await GenerateRefreshTokenAsync(account);
+            await RevokeRefreshTokenInternalAsync(refreshToken);
+            newRefreshToken = await GenerateRefreshTokenAsync(account);
         }
 
         var roles = claims.Where(c => c.Type == ClaimTypes.Role).Select(c => c.Value).ToList();
@@ -183,7 +196,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             Success = true,
             Message = "Login successful",
             AccessToken = accessToken,
-            RefreshToken = refreshToken ?? string.Empty,
+            RefreshToken = newRefreshToken ?? string.Empty,
             ExpiresIn = _jwtOptions.TokenExpirationHours * 3600,
             ExpiresAt = expiresAt,
             UserInfo = new UserInfo
@@ -192,7 +205,6 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
                 Username = displayName ?? string.Empty,
                 Phone = string.Empty,
                 Email = string.Empty,
-                ClientType = request.ClientType ?? "Web",
                 AuthMethod = validationResult.AuthMethod ?? request.GrantType,
                 Roles = { roles },
                 Permissions = { permissions }

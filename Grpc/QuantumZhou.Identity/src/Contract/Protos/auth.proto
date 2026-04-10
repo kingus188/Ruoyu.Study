@@ -19,16 +19,38 @@ service AuthGrpcService {
 // ========== 统一 Token 请求 (OAuth2 grant_type 模式) ==========
 message GetTokenRequest {
   string grant_type = 1;           // password | sms | wechat_code | refresh_token
-  string username = 2;             // grant_type=password 时使用
-  string password = 3;             // grant_type=password 时使用
-  string phone = 4;                // grant_type=sms 时使用
-  string code = 5;                  // grant_type=sms 时使用 (短信验证码)
-  string wechat_code = 6;          // grant_type=wechat_code 时使用
-  string refresh_token = 7;        // grant_type=refresh_token 时使用
-  string scope = 8;                // 业务作用域，如 "study_system"
-  string app_id = 9;                // 网关应用ID
-  string app_secret = 10;           // 网关应用密钥
-  string client_type = 11;         // App, Web, ThirdParty
+  string app_id = 9;               // 网关应用ID
+  string app_secret = 10;          // 网关应用密钥
+
+  // 使用 oneof，新增登录方式只需添加新的 credential 类型
+  oneof credential {
+    PasswordCredential password = 20;
+    SmsCredential sms = 21;
+    WeChatCredential wechat = 22;
+    RefreshTokenCredential refresh_token = 23;
+  }
+}
+
+// ========== 密码登录凭据 ==========
+message PasswordCredential {
+  string username = 1;
+  string password = 2;
+}
+
+// ========== 短信登录凭据 ==========
+message SmsCredential {
+  string phone = 1;
+  string code = 2;
+}
+
+// ========== 微信登录凭据 ==========
+message WeChatCredential {
+  string code = 1;
+}
+
+// ========== 刷新令牌凭据 ==========
+message RefreshTokenCredential {
+  string refresh_token = 1;
 }
 
 // ========== Token 响应 ==========

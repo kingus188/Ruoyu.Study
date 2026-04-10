@@ -6,7 +6,7 @@ namespace QuantumZhou.Identity.Domain;
 
 public interface ICallbackService
 {
-    Task<List<Claim>> FetchExternalClaimsAsync(string callbackUrl, string userId, string scope);
+    Task<List<Claim>> FetchExternalClaimsAsync(string callbackUrl, string userId);
 }
 
 public class CallbackService : ICallbackService
@@ -21,14 +21,14 @@ public class CallbackService : ICallbackService
         _logger = logger;
     }
 
-    public async Task<List<Claim>> FetchExternalClaimsAsync(string callbackUrl, string userId, string scope)
+    public async Task<List<Claim>> FetchExternalClaimsAsync(string callbackUrl, string userId)
     {
         try
         {
             using var client = _httpClientFactory.CreateClient("Callback");
             client.Timeout = TimeSpan.FromSeconds(TimeoutSeconds);
 
-            var requestBody = new { user_id = userId, scope = scope };
+            var requestBody = new { user_id = userId };
             var response = await client.PostAsJsonAsync(callbackUrl, requestBody);
 
             if (!response.IsSuccessStatusCode)
