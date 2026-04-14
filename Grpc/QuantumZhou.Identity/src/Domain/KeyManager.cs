@@ -108,7 +108,8 @@ public class KeyManager : IKeyManager
             using var rsa = RSA.Create(2048);
             var parameters = rsa.ExportParameters(true);
 
-            var (encryptedD, encryptedPq, salt) = EncryptPrivateKey(parameters.D!, parameters.P!, parameters.Q!);
+            var pkcs8 = rsa.ExportPkcs8PrivateKey();
+            var (encryptedKey, salt) = EncryptPrivateKey(pkcs8);
 
             var keyEntity = new SecurityKeyEntity
             {
@@ -116,8 +117,8 @@ public class KeyManager : IKeyManager
                 KeyId = Guid.NewGuid().ToString(),
                 PublicKeyExponent = Convert.ToBase64String(parameters.Exponent!),
                 PublicKeyModulus = Convert.ToBase64String(parameters.Modulus!),
-                EncryptedPrivateKeyExponent = encryptedD,
-                EncryptedPrivateKeyParams = encryptedPq,
+                EncryptedPrivateKeyExponent = string.Empty, // Unused in new PKCS8 format
+                EncryptedPrivateKeyParams = encryptedKey,
                 EncryptionSalt = salt,
                 CreatedAt = DateTime.UtcNow,
                 ExpiresAt = DateTime.UtcNow.AddDays(30),
@@ -139,7 +140,7 @@ public class KeyManager : IKeyManager
         }
     }
 
-    private (string encryptedD, string encryptedPq, string salt) EncryptPrivateKey(byte[] d, byte[] p, byte[] q)
+    private (string encryptedKey, string salt) EncryptPrivateKey(byte[] pkcs8PrivateKey)
     {
         var salt = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
         var saltBytes = Convert.FromBase64String(salt);
@@ -155,23 +156,16 @@ public class KeyManager : IKeyManager
         var nonce = RandomNumberGenerator.GetBytes(AesGcm.NonceByteSizes.MaxSize);
         var tagSize = AesGcm.TagByteSizes.MaxSize;
 
-        var dCiphertext = new byte[d.Length];
-        var dTag = new byte[tagSize];
-        aes.Encrypt(nonce, d, dCiphertext, dTag);
-        var encryptedD = Convert.ToBase64String(nonce.Concat(dTag).Concat(dCiphertext).ToArray());
+        var ciphertext = new byte[pkcs8PrivateKey.Length];
+        var tag = new byte[tagSize];
+        aes.Encrypt(nonce, pkcs8PrivateKey, ciphertext, tag);
 
-        var pq = new byte[p.Length + q.Length];
-        Buffer.BlockCopy(p, 0, pq, 0, p.Length);
-        Buffer.BlockCopy(q, 0, pq, p.Length, q.Length);
-        var pqCiphertext = new byte[pq.Length];
-        var pqTag = new byte[tagSize];
-        aes.Encrypt(nonce, pq, pqCiphertext, pqTag);
-        var encryptedPq = Convert.ToBase64String(nonce.Concat(pqTag).Concat(pqCiphertext).ToArray());
+        var encryptedKey = Convert.ToBase64String(nonce.Concat(tag).Concat(ciphertext).ToArray());
 
-        return (encryptedD, encryptedPq, salt);
+        return (encryptedKey, salt);
     }
 
-    private RSAParameters DecryptPrivateKey(string encryptedD, string encryptedPq, string salt)
+    private byte[] DecryptPrivateKey(string encryptedKey, string salt)
     {
         var saltBytes = Convert.FromBase64String(salt);
         var encryptKey = HKDF.DeriveKey(
@@ -183,50 +177,29 @@ public class KeyManager : IKeyManager
 
         using var aes = new AesGcm(encryptKey, AesGcm.NonceByteSizes.MaxSize);
 
-        var dCiphertextBytes = Convert.FromBase64String(encryptedD);
+        var ciphertextBytes = Convert.FromBase64String(encryptedKey);
         var nonceSize = AesGcm.NonceByteSizes.MaxSize;
         var tagSize = AesGcm.TagByteSizes.MaxSize;
-        var nonce = dCiphertextBytes.AsSpan(0, nonceSize);
-        var dTag = dCiphertextBytes.AsSpan(nonceSize, tagSize);
-        var dCiphertext = dCiphertextBytes.AsSpan(nonceSize + tagSize);
-        var d = new byte[dCiphertext.Length];
-        aes.Decrypt(nonce, dCiphertext, dTag, d);
 
-        var pqCiphertextBytes = Convert.FromBase64String(encryptedPq);
-        var pqNonce = pqCiphertextBytes.AsSpan(0, nonceSize);
-        var pqTag = pqCiphertextBytes.AsSpan(nonceSize, tagSize);
-        var pqCiphertext = pqCiphertextBytes.AsSpan(nonceSize + tagSize);
-        var pq = new byte[pqCiphertext.Length];
-        aes.Decrypt(pqNonce, pqCiphertext, pqTag, pq);
+        var nonce = ciphertextBytes.AsSpan(0, nonceSize);
+        var tag = ciphertextBytes.AsSpan(nonceSize, tagSize);
+        var ciphertext = ciphertextBytes.AsSpan(nonceSize + tagSize);
 
-        var pLength = pq.Length / 2;
-        var p = pq.AsSpan(0, pLength).ToArray();
-        var q = pq.AsSpan(pLength).ToArray();
+        var plaintext = new byte[ciphertext.Length];
+        aes.Decrypt(nonce, ciphertext, tag, plaintext);
 
-        return new RSAParameters
-        {
-            D = d,
-            P = p,
-            Q = q
-        };
+        return plaintext;
     }
 
     private RsaSecurityKey LoadKeyFromEntity(SecurityKeyEntity entity)
     {
-        var privateParams = DecryptPrivateKey(
-            entity.EncryptedPrivateKeyExponent,
+        var pkcs8PrivateKey = DecryptPrivateKey(
             entity.EncryptedPrivateKeyParams,
             entity.EncryptionSalt);
 
-        var parameters = new RSAParameters
-        {
-            Exponent = Convert.FromBase64String(entity.PublicKeyExponent),
-            Modulus = Convert.FromBase64String(entity.PublicKeyModulus),
-            D = privateParams.D,
-            P = privateParams.P,
-            Q = privateParams.Q
-        };
+        var rsa = RSA.Create();
+        rsa.ImportPkcs8PrivateKey(pkcs8PrivateKey, out _);
 
-        return new RsaSecurityKey(parameters) { KeyId = entity.KeyId };
+        return new RsaSecurityKey(rsa) { KeyId = entity.KeyId };
     }
 }
