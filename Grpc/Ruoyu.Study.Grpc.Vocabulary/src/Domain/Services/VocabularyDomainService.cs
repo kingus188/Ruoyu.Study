@@ -59,7 +59,7 @@ public class VocabularyDomainService
             {
                 var check = await _vocabularyRepository.GetByWordAsync(vocabulary.Word);
                 if (check != null && check.Id != existingVoc.Id)
-                    throw new Exception($"单词 '{vocabulary.Word}' 已存在。");
+                    throw new InvalidOperationException($"单词 '{vocabulary.Word}' 已存在。");
                 existingVoc.Word = vocabulary.Word;
                 updated = true;
             }

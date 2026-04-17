@@ -23,7 +23,7 @@ public class UnitOfWork : IUnitOfWork
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
         {
-            throw new Exception("违反了唯一性约束，可能尝试插入了重复的单词或数据。", ex);
+            throw new InvalidOperationException("违反了唯一性约束，可能尝试插入了重复的单词或数据。", ex);
         }
     }
 }
