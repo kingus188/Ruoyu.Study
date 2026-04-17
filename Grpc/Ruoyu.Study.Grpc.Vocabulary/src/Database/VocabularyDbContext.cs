@@ -16,5 +16,9 @@ public class VocabularyDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        
+        modelBuilder.Entity<VocabularyEntity>()
+            .HasIndex(v => v.Word)
+            .IsUnique();
     }
 }
