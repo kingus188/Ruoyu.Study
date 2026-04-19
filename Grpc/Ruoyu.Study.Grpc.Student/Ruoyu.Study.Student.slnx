@@ -1,0 +1,21 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Contract/">
+    <Project Path="src/Contract/Ruoyu.Study.Student.Contract.csproj" />
+  </Folder>
+  <Folder Name="/src/Database/">
+    <Project Path="src/Database/Ruoyu.Study.Student.Database.csproj" />
+  </Folder>
+  <Folder Name="/src/Domain/">
+    <Project Path="src/Domain/Ruoyu.Study.Student.Domain.csproj" />
+  </Folder>
+  <Folder Name="/src/Host/">
+    <Project Path="src/Host/Ruoyu.Study.Student.Host.csproj" />
+  </Folder>
+  <Folder Name="/src/Service/">
+    <Project Path="src/Service/Ruoyu.Study.Student.Service.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Ruoyu.Study.Student.Domain.Tests.csproj" />
+  </Folder>
+</Solution>
