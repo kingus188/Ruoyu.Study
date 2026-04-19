@@ -16,7 +16,6 @@ public static class MappingConfig
             .Map(dest => dest.CreatedAt, src => src.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss"))
             .Map(dest => dest.UpdatedAt, src => src.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss"))
             .Map(dest => dest.PicturePaths, src => src.PicturePathList)
-            .Map(dest => dest.Content, src => src.Content ?? "")
             .Map(dest => dest.UserId, src => src.UserId ?? "")
             .Map(dest => dest.StudentId, src => src.StudentId ?? "")
             .Map(dest => dest.MistakeId, src => src.MistakeId ?? "");
@@ -24,13 +23,18 @@ public static class MappingConfig
         TypeAdapterConfig<QuestionDto, Question>.NewConfig()
             .Map(dest => dest.Id, src => src.Id)
             .Map(dest => dest.PicturePaths, src => System.Text.Json.JsonSerializer.Serialize(src.PicturePaths))
-            .Map(dest => dest.Content, src => src.Content)
             .Map(dest => dest.UserId, src => src.UserId)
             .Map(dest => dest.StudentId, src => src.StudentId)
             .Map(dest => dest.MistakeId, src => string.IsNullOrEmpty(src.MistakeId) ? null : src.MistakeId)
             .Ignore(dest => dest.CreatedAt)
             .Ignore(dest => dest.UpdatedAt)
             .Ignore(dest => dest.QuestionKnowledges);
+
+        // QuestionContent 映射
+        TypeAdapterConfig<QuestionContentDto, QuestionContent>.NewConfig()
+            .Map(dest => dest.Content, src => src.Content)
+            .Map(dest => dest.CorrectAnswer, src => src.CorrectAnswer)
+            .Map(dest => dest.Analysis, src => src.Analysis);
 
         // Knowledge 映射
         TypeAdapterConfig<Knowledge, KnowledgeDto>.NewConfig()

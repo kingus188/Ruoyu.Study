@@ -35,12 +35,12 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
     public override async Task<QuestionDto> GetQuestion(GetQuestionRequest request, ServerCallContext context)
     {
-        var question = await _questionService.GetAsync(request.QuestionId);
-        if (question == null)
+        var result = await _questionService.GetAsync(request.QuestionId);
+        if (result == null)
         {
             throw new RpcException(new Status(StatusCode.NotFound, "Question not found"));
         }
-        var dto = question.Adapt<QuestionDto>();
+        var dto = MapToQuestionDto(result.Value.question, result.Value.content);
         ConvertQuestionPicturePathsToUrls(dto);
         return dto;
     }
@@ -53,9 +53,12 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
             request.Type > 0 ? request.Type : null,
             request.Subject, request.Grade, request.Page, request.Size);
 
+        var dtos = result.items.Select(item => MapToQuestionDto(item.Question, item.Content)).ToList();
+        ConvertQuestionPicturePathsToUrls(dtos);
+
         return new QuestionPageResult
         {
-            Items = { ConvertQuestionPicturePathsToUrls(result.items.Adapt<List<QuestionDto>>()) },
+            Items = { dtos },
             TotalPage = result.totalPages,
             TotalCount = result.totalCount
         };
@@ -74,8 +77,13 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
             }
 
             var question = request.Question.Adapt<Question>();
+            var content = new QuestionContent
+            {
+                Content = request.Content?.Content,
+                CorrectAnswer = request.Content?.CorrectAnswer,
+                Analysis = request.Content?.Analysis
+            };
 
-            // 安全校验：图片大小和格式
             if (request.Pictures.Count > 0)
             {
                 ImageValidationHelper.ValidateImages(request.Pictures);
@@ -90,31 +98,47 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
                 question.PicturePathList = uploadedPaths;
             }
 
-            // 判断是新增还是更新
             if (!string.IsNullOrWhiteSpace(question.Id))
             {
                 var existing = await _questionService.GetAsync(question.Id);
                 if (existing != null)
                 {
-                    existing.Content = question.Content;
-                    existing.Level = question.Level;
-                    existing.Type = question.Type;
-                    existing.Grade = question.Grade;
-                    existing.Subject = question.Subject;
-                    existing.StudentId = question.StudentId;
-                    existing.MistakeId = question.MistakeId;
-                    existing.UpdatedAt = DateTime.UtcNow;
+                    var existingQuestion = existing.Value.question;
+                    existingQuestion.Level = question.Level;
+                    existingQuestion.Type = question.Type;
+                    existingQuestion.Grade = question.Grade;
+                    existingQuestion.Subject = question.Subject;
+                    existingQuestion.StudentId = question.StudentId;
+                    existingQuestion.MistakeId = question.MistakeId;
+                    existingQuestion.UpdatedAt = DateTime.UtcNow;
                     if (question.PicturePathList.Count > 0)
                     {
-                        existing.PicturePathList = question.PicturePathList;
+                        existingQuestion.PicturePathList = question.PicturePathList;
                     }
-                    await _questionService.UpdateAsync(existing);
+
+                    var existingContent = existing.Value.content;
+                    if (content.Content != null || content.CorrectAnswer != null || content.Analysis != null)
+                    {
+                        if (existingContent != null)
+                        {
+                            existingContent.Content = content.Content ?? existingContent.Content;
+                            existingContent.CorrectAnswer = content.CorrectAnswer ?? existingContent.CorrectAnswer;
+                            existingContent.Analysis = content.Analysis ?? existingContent.Analysis;
+                        }
+                        content.QuestionId = question.Id;
+                    }
+                    else
+                    {
+                        content = existingContent;
+                    }
+
+                    await _questionService.UpdateAsync(existingQuestion, content);
                     return new BoolResponse { Success = true };
                 }
             }
 
-            var result = await _questionService.AddAsync(request.UserId, question, request.Subject, request.Grade);
-            return new BoolResponse { Success = result != null, ErrorMessage = result == null ? "Failed to add question" : null };
+            var result = await _questionService.AddAsync(request.UserId, question, content, request.Subject, request.Grade);
+            return new BoolResponse { Success = result.question != null, ErrorMessage = result.question == null ? "Failed to add question" : null };
         }
         catch (RpcException)
         {
@@ -122,7 +146,6 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
         }
         catch (Exception ex)
         {
-            // 补偿：DB写入失败时删除已上传的OSS文件
             if (uploadedPaths != null && uploadedPaths.Count > 0)
             {
                 await _ossQuestionService.DeletePicturesAsync(uploadedPaths);
@@ -143,11 +166,10 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
     public override async Task<BoolResponse> DeleteQuestion(IdRequest request, ServerCallContext context)
     {
-        // 先获取题目以提取图片路径
         var question = await _questionService.GetAsync(request.Id);
-        if (question != null && question.PicturePathList.Count > 0)
+        if (question != null && question.Value.question.PicturePathList.Count > 0)
         {
-            await _ossQuestionService.DeletePicturesAsync(question.PicturePathList);
+            await _ossQuestionService.DeletePicturesAsync(question.Value.question.PicturePathList);
         }
 
         var success = await _questionService.DeleteAsync(request.Id);
@@ -162,9 +184,12 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
             request.Type > 0 ? request.Type : null,
             request.Subject, request.Grade, request.Page, request.Size);
 
+        var dtos = result.items.Select(item => MapToQuestionDto(item.Question, item.Content)).ToList();
+        ConvertQuestionPicturePathsToUrls(dtos);
+
         return new QuestionDtoList
         {
-            Questions = { ConvertQuestionPicturePathsToUrls(result.items.Adapt<List<QuestionDto>>()) }
+            Questions = { dtos }
         };
     }
 
@@ -355,9 +380,12 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
         var totalPages = (int)Math.Ceiling(totalCount / (double)size);
         var questions = await _questionService.GetByIdsAsync(questionIds);
 
+        var dtos = questions.Select(item => MapToQuestionDto(item.Question, item.Content)).ToList();
+        ConvertQuestionPicturePathsToUrls(dtos);
+
         return new QuestionPageResult
         {
-            Items = { ConvertQuestionPicturePathsToUrls(questions.Adapt<List<QuestionDto>>()) },
+            Items = { dtos },
             TotalPage = totalPages,
             TotalCount = totalCount
         };
@@ -379,6 +407,18 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
     #endregion
 
     #region Helpers
+
+    private QuestionDto MapToQuestionDto(Question question, QuestionContent? content)
+    {
+        var dto = question.Adapt<QuestionDto>();
+        if (content != null)
+        {
+            dto.Content = content.Content ?? string.Empty;
+            dto.CorrectAnswer = content.CorrectAnswer ?? string.Empty;
+            dto.Analysis = content.Analysis ?? string.Empty;
+        }
+        return dto;
+    }
 
     private void ConvertQuestionPicturePathsToUrls(QuestionDto dto)
     {

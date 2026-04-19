@@ -33,9 +33,6 @@ public class Question
     [Column("picture_paths")]
     public string? PicturePaths { get; set; }
 
-    [Column("content")]
-    public string? Content { get; set; }
-
     [Column("user_id")]
     public string? UserId { get; set; }
 

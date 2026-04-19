@@ -11,6 +11,7 @@ public class QuestionBankDbContext : DbContext
 
     public DbSet<Knowledge> Knowledges { get; set; } = null!;
     public DbSet<Question> Questions { get; set; } = null!;
+    public DbSet<QuestionContent> QuestionContents { get; set; } = null!;
     public DbSet<QuestionKnowledge> QuestionKnowledges { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -39,6 +40,17 @@ public class QuestionBankDbContext : DbContext
             entity.HasIndex(e => e.MistakeId);
             entity.HasIndex(e => e.CreatedAt);
             entity.HasIndex(e => e.UserId);
+
+            entity.HasOne<QuestionContent>()
+                  .WithOne(c => c.Question)
+                  .HasForeignKey<QuestionContent>(c => c.QuestionId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // QuestionContent 配置
+        modelBuilder.Entity<QuestionContent>(entity =>
+        {
+            entity.HasIndex(e => e.QuestionId);
         });
 
         // QuestionKnowledge 配置

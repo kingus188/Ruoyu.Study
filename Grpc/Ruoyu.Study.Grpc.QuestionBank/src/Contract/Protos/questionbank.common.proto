@@ -36,6 +36,13 @@ message KnowledgeDto {
   string updated_at = 11;
 }
 
+// ========== 题目内容 DTO ==========
+message QuestionContentDto {
+  string content = 1;
+  string correct_answer = 2;
+  string analysis = 3;
+}
+
 // ========== 题目 DTO ==========
 message QuestionDto {
   string id = 1;
@@ -45,14 +52,16 @@ message QuestionDto {
   int32 type = 5;
   int32 width = 6;
   int32 height = 7;
-  repeated bytes pictures = 8;     // 支持多张图片
+  repeated bytes pictures = 8;     // 支持多图片
   repeated string picture_paths = 9;  // 图片存储路径列表 (JSON array)
-  string content = 10;
   string user_id = 11;
   string student_id = 12;
   string mistake_id = 13;
   int32 subject = 14;
   int32 grade = 15;
+  string content = 16;
+  string correct_answer = 17;
+  string analysis = 18;
 }
 
 // ========== 题目-知识点关联 DTO ==========

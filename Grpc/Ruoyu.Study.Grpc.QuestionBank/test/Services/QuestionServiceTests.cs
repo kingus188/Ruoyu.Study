@@ -16,127 +16,133 @@ public class QuestionServiceTests : TestBase
     [Fact]
     public async Task AddAsync_ValidQuestion_ReturnsQuestion()
     {
-        // Arrange
         var question = new Question
         {
-            Content = "Test question content",
             Subject = 1,
             Grade = 1,
             Level = 1,
             Type = 1
         };
+        var content = new QuestionContent
+        {
+            Content = "Test question content"
+        };
 
-        // Act
-        var result = await _questionService.AddAsync("user123", question, 1, 1);
+        var (resultQuestion, resultContent) = await _questionService.AddAsync("user123", question, content, 1, 1);
 
-        // Assert
-        Assert.NotNull(result);
-        Assert.NotEmpty(result.Id);
-        Assert.Equal("Test question content", result.Content);
-        Assert.Equal("user123", result.UserId);
-        Assert.Equal(1, result.Subject);
-        Assert.Equal(1, result.Grade);
+        Assert.NotNull(resultQuestion);
+        Assert.NotEmpty(resultQuestion.Id);
+        Assert.NotNull(resultContent);
+        Assert.Equal("Test question content", resultContent.Content);
+        Assert.Equal("user123", resultQuestion.UserId);
+        Assert.Equal(1, resultQuestion.Subject);
+        Assert.Equal(1, resultQuestion.Grade);
     }
 
     [Fact]
     public async Task AddAsync_WithPictures_StoresPicturePaths()
     {
-        // Arrange
         var question = new Question
         {
-            Content = "Question with pictures",
             Subject = 1,
             Grade = 1,
             PicturePathList = new List<string> { "path1.jpg", "path2.jpg" }
         };
+        var content = new QuestionContent
+        {
+            Content = "Question with pictures"
+        };
 
-        // Act
-        var result = await _questionService.AddAsync("user123", question, 1, 1);
+        var (resultQuestion, resultContent) = await _questionService.AddAsync("user123", question, content, 1, 1);
 
-        // Assert
-        Assert.NotNull(result);
-        Assert.Equal(2, result.PicturePathList.Count);
-        Assert.Contains("path1.jpg", result.PicturePathList);
-        Assert.Contains("path2.jpg", result.PicturePathList);
+        Assert.NotNull(resultQuestion);
+        Assert.Equal(2, resultQuestion.PicturePathList.Count);
+        Assert.Contains("path1.jpg", resultQuestion.PicturePathList);
+        Assert.Contains("path2.jpg", resultQuestion.PicturePathList);
     }
 
     [Fact]
-    public async Task GetAsync_ExistingQuestion_ReturnsQuestion()
+    public async Task GetAsync_ExistingQuestion_ReturnsQuestionWithContent()
     {
-        // Arrange
-        var question = new Question
-        {
-            Content = "Get test",
-            Subject = 1,
-            Grade = 1
-        };
-        var added = await _questionService.AddAsync("user", question, 1, 1);
+        var question = new Question { Subject = 1, Grade = 1 };
+        var content = new QuestionContent { Content = "Get test" };
+        var added = await _questionService.AddAsync("user", question, content, 1, 1);
 
-        // Act
-        var result = await _questionService.GetAsync(added.Id);
+        var result = await _questionService.GetAsync(added.question.Id);
 
-        // Assert
         Assert.NotNull(result);
-        Assert.Equal(added.Id, result.Id);
-        Assert.Equal("Get test", result.Content);
+        Assert.Equal(added.question.Id, result.Value.question.Id);
+        Assert.Equal("Get test", result.Value.content?.Content);
     }
 
     [Fact]
     public async Task GetAsync_NonExistingQuestion_ReturnsNull()
     {
-        // Act
         var result = await _questionService.GetAsync("non-existing-id");
 
-        // Assert
         Assert.Null(result);
     }
 
     [Fact]
     public async Task SearchAsync_BySubjectAndGrade_ReturnsMatchingQuestions()
     {
-        // Arrange
-        await _questionService.AddAsync("user", new Question { Content = "Q1", Subject = 1, Grade = 1 }, 1, 1);
-        await _questionService.AddAsync("user", new Question { Content = "Q2", Subject = 1, Grade = 2 }, 1, 2);
-        await _questionService.AddAsync("user", new Question { Content = "Q3", Subject = 2, Grade = 1 }, 2, 1);
+        var q1Content = new QuestionContent { Content = "Q1" };
+        var q2Content = new QuestionContent { Content = "Q2" };
+        var q3Content = new QuestionContent { Content = "Q3" };
+        
+        await _questionService.AddAsync("user", new Question { Subject = 1, Grade = 1 }, q1Content, 1, 1);
+        await _questionService.AddAsync("user", new Question { Subject = 1, Grade = 2 }, q2Content, 1, 2);
+        await _questionService.AddAsync("user", new Question { Subject = 2, Grade = 1 }, q3Content, 2, 1);
 
-        // Act
         var result = await _questionService.SearchAsync(null, null, null, 1, 1, 1, 10);
 
-        // Assert
         Assert.Equal(1, result.totalCount);
         Assert.Single(result.items);
-        Assert.Equal("Q1", result.items[0].Content);
+        Assert.Equal("Q1", result.items[0].Content?.Content);
     }
 
     [Fact]
     public async Task SearchAsync_ByLevel_ReturnsMatchingQuestions()
     {
-        // Arrange
-        await _questionService.AddAsync("user", new Question { Content = "Easy", Subject = 1, Grade = 1, Level = 1 }, 1, 1);
-        await _questionService.AddAsync("user", new Question { Content = "Hard", Subject = 1, Grade = 1, Level = 5 }, 1, 1);
+        var easyContent = new QuestionContent { Content = "Easy" };
+        var hardContent = new QuestionContent { Content = "Hard" };
+        
+        await _questionService.AddAsync("user", new Question { Subject = 1, Grade = 1, Level = 1 }, easyContent, 1, 1);
+        await _questionService.AddAsync("user", new Question { Subject = 1, Grade = 1, Level = 5 }, hardContent, 1, 1);
 
-        // Act
         var result = await _questionService.SearchAsync(null, 5, null, 1, 1, 1, 10);
 
-        // Assert
         Assert.Equal(1, result.totalCount);
-        Assert.Equal("Hard", result.items[0].Content);
+        Assert.Equal("Hard", result.items[0].Content?.Content);
+    }
+
+    [Fact]
+    public async Task SearchAsync_ByKeyword_ReturnsMatchingQuestions()
+    {
+        var mathContent = new QuestionContent { Content = "What is 2+2 in mathematics?" };
+        var scienceContent = new QuestionContent { Content = "Explain photosynthesis" };
+        
+        await _questionService.AddAsync("user", new Question { Subject = 1, Grade = 1 }, mathContent, 1, 1);
+        await _questionService.AddAsync("user", new Question { Subject = 1, Grade = 1 }, scienceContent, 1, 1);
+
+        var result = await _questionService.SearchAsync("mathematics", null, null, 1, 1, 1, 10);
+
+        Assert.Equal(1, result.totalCount);
+        Assert.Contains("mathematics", result.items[0].Content?.Content);
     }
 
     [Fact]
     public async Task SearchAsync_Pagination_Works()
     {
-        // Arrange
         for (int i = 0; i < 15; i++)
         {
-            await _questionService.AddAsync("user", new Question { Content = $"Q{i}", Subject = 1, Grade = 1 }, 1, 1);
+            var content = new QuestionContent { Content = $"Q{i}" };
+            await _questionService.AddAsync("user", new Question { Subject = 1, Grade = 1 }, content, 1, 1);
         }
 
-        // Act
         var page1 = await _questionService.SearchAsync(null, null, null, 1, 1, 1, 10);
         var page2 = await _questionService.SearchAsync(null, null, null, 1, 1, 2, 10);
 
-        // Assert
         Assert.Equal(15, page1.totalCount);
         Assert.Equal(2, page1.totalPages);
         Assert.Equal(10, page1.items.Count);
@@ -146,26 +152,61 @@ public class QuestionServiceTests : TestBase
     [Fact]
     public async Task DeleteAsync_ExistingQuestion_ReturnsTrue()
     {
-        // Arrange
-        var question = new Question { Content = "ToDelete", Subject = 1, Grade = 1 };
-        var added = await _questionService.AddAsync("user", question, 1, 1);
+        var question = new Question { Subject = 1, Grade = 1 };
+        var content = new QuestionContent { Content = "ToDelete" };
+        var added = await _questionService.AddAsync("user", question, content, 1, 1);
 
-        // Act
-        var result = await _questionService.DeleteAsync(added.Id);
+        var result = await _questionService.DeleteAsync(added.question.Id);
 
-        // Assert
         Assert.True(result);
-        var deleted = await _questionService.GetAsync(added.Id);
+        var deleted = await _questionService.GetAsync(added.question.Id);
         Assert.Null(deleted);
     }
 
     [Fact]
     public async Task DeleteAsync_NonExistingQuestion_ReturnsFalse()
     {
-        // Act
         var result = await _questionService.DeleteAsync("non-existing");
 
-        // Assert
         Assert.False(result);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ExistingQuestion_UpdatesSuccessfully()
+    {
+        var question = new Question { Subject = 1, Grade = 1, Level = 1 };
+        var content = new QuestionContent { Content = "Original content", CorrectAnswer = "A" };
+        var added = await _questionService.AddAsync("user", question, content, 1, 1);
+
+        var updateQuestion = new Question { Id = added.question.Id, Level = 3, Subject = 1, Grade = 1 };
+        var updateContent = new QuestionContent { QuestionId = added.question.Id, Content = "Updated content", CorrectAnswer = "B" };
+
+        var result = await _questionService.UpdateAsync(updateQuestion, updateContent);
+
+        Assert.True(result);
+        var retrieved = await _questionService.GetAsync(added.question.Id);
+        Assert.NotNull(retrieved);
+        Assert.Equal(3, retrieved.Value.question.Level);
+        Assert.Equal("Updated content", retrieved.Value.content?.Content);
+        Assert.Equal("B", retrieved.Value.content?.CorrectAnswer);
+    }
+
+    [Fact]
+    public async Task GetByIdsAsync_MultipleIds_ReturnsAllQuestions()
+    {
+        var q1 = new Question { Subject = 1, Grade = 1 };
+        var c1 = new QuestionContent { Content = "First" };
+        var q2 = new Question { Subject = 1, Grade = 1 };
+        var c2 = new QuestionContent { Content = "Second" };
+        
+        var added1 = await _questionService.AddAsync("user", q1, c1, 1, 1);
+        var added2 = await _questionService.AddAsync("user", q2, c2, 1, 1);
+
+        var ids = new List<string> { added1.question.Id, added2.question.Id };
+        var result = await _questionService.GetByIdsAsync(ids);
+
+        Assert.Equal(2, result.Count);
+        Assert.Contains(result, x => x.Content?.Content == "First");
+        Assert.Contains(result, x => x.Content?.Content == "Second");
     }
 }

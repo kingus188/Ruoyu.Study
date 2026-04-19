@@ -21,8 +21,9 @@ public class QuestionKnowledgeServiceTests : TestBase
 
     private async Task<(Question q, Knowledge k)> SetupQuestionAndKnowledge()
     {
-        var question = new Question { Content = "Test", Subject = 1, Grade = 1 };
-        var q = await _questionService.AddAsync("user", question, 1, 1);
+        var question = new Question { Subject = 1, Grade = 1 };
+        var content = new QuestionContent { Content = "Test" };
+        var (q, _) = await _questionService.AddAsync("user", question, content, 1, 1);
 
         var knowledge = new Knowledge { Name = "TestKnowledge", Subject = 1, Grade = 1 };
         await _knowledgeService.AddAsync(knowledge, "user");
@@ -110,8 +111,9 @@ public class QuestionKnowledgeServiceTests : TestBase
     public async Task TagAsync_MultipleKnowledges_InsertsAll()
     {
         // Arrange
-        var question = new Question { Content = "MultiTagTest", Subject = 1, Grade = 1 };
-        var q = await _questionService.AddAsync("user", question, 1, 1);
+        var question = new Question { Subject = 1, Grade = 1 };
+        var content = new QuestionContent { Content = "MultiTagTest" };
+        var (q, _) = await _questionService.AddAsync("user", question, content, 1, 1);
 
         await _knowledgeService.AddAsync(new Knowledge { Name = "K1", Subject = 1, Grade = 1 }, "u");
         await _knowledgeService.AddAsync(new Knowledge { Name = "K2", Subject = 1, Grade = 1 }, "u");

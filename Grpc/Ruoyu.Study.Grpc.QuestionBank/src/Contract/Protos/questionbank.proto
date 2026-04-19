@@ -40,10 +40,11 @@ message GetQuestionRequest {
 
 message AddOrUpdateQuestionRequest {
   QuestionDto question = 1;
-  int32 subject = 2;
-  int32 grade = 3;
-  string user_id = 4;
-  repeated bytes pictures = 5;  // 多张图片
+  QuestionContentDto content = 2;
+  int32 subject = 3;
+  int32 grade = 4;
+  string user_id = 5;
+  repeated bytes pictures = 6;  // 多张图片
 }
 
 message SearchQuestionsRequest {
