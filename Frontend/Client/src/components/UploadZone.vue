@@ -1,0 +1,291 @@
+<template>
+  <div
+    class="upload-zone"
+    :class="{ dragging: isDragging }"
+    @click="handleZoneClick"
+    @dragover.prevent="handleDragOver"
+    @dragleave="handleDragLeave"
+    @drop.prevent="handleDrop"
+  >
+    <input
+      ref="fileInputRef"
+      type="file"
+      accept="image/*"
+      capture="environment"
+      class="file-input"
+      @change="handleFileChange"
+    />
+
+    <Transition name="fade-slide">
+      <div v-if="!previewUrl" class="upload-content">
+        <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <div class="upload-text">
+          点击上传或拍照
+          <span class="upload-hint">支持 JPG、PNG 格式</span>
+        </div>
+      </div>
+    </Transition>
+
+    <Transition name="fade">
+      <div v-if="previewUrl" class="preview-container">
+        <img :src="previewUrl" alt="预览" class="preview-image" />
+        <button class="remove-btn" @click.stop="removeImage" title="移除图片">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#78716c" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </Transition>
+  </div>
+</template>
+
+<script setup>
+import { ref, watch } from 'vue'
+import { useAuth } from '@/composables/useAuth'
+
+const emit = defineEmits(['upload-success'])
+
+const { isLoggedIn, showLoginDialog, showLogin } = useAuth()
+const fileInputRef = ref(null)
+const previewUrl = ref(null)
+const isDragging = ref(false)
+
+const pendingFileAction = ref(null)
+
+watch(showLoginDialog, (newVal) => {
+  if (!newVal && isLoggedIn.value && pendingFileAction.value) {
+    pendingFileAction.value()
+    pendingFileAction.value = null
+  }
+})
+
+const handleZoneClick = (e) => {
+  if (!previewUrl.value) {
+    if (!isLoggedIn.value) {
+      showLogin()
+      pendingFileAction.value = () => {
+        fileInputRef.value?.click()
+      }
+    } else {
+      fileInputRef.value?.click()
+    }
+  }
+}
+
+const handleDragOver = () => {
+  isDragging.value = true
+}
+
+const handleDragLeave = () => {
+  isDragging.value = false
+}
+
+const handleDrop = (e) => {
+  isDragging.value = false
+  const files = e.dataTransfer.files
+  if (files.length > 0 && files[0].type.startsWith('image/')) {
+    if (!isLoggedIn.value) {
+      showLogin()
+      pendingFileAction.value = () => {
+        displayPreview(files[0])
+      }
+    } else {
+      displayPreview(files[0])
+    }
+  }
+}
+
+const handleFileChange = (e) => {
+  const file = e.target.files[0]
+  if (file && file.type.startsWith('image/')) {
+    displayPreview(file)
+  }
+}
+
+const displayPreview = (file) => {
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    previewUrl.value = e.target.result
+    emit('upload-success', file)
+  }
+  reader.readAsDataURL(file)
+}
+
+const removeImage = () => {
+  previewUrl.value = null
+  if (fileInputRef.value) {
+    fileInputRef.value.value = ''
+  }
+}
+</script>
+
+<style scoped>
+.upload-zone {
+  position: relative;
+  width: min(320px, 85vw);
+  height: min(420px, 65vh);
+  border: 1px dashed #d6d3d1;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #ffffff 0%, #fafaf9 100%);
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  overflow: hidden;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.upload-zone.dragging {
+  border-color: #78716c;
+  background: #f5f5f4;
+  transform: scale(1.02);
+}
+
+@media (hover: none) {
+  .upload-zone:active {
+    transform: scale(0.98);
+    background: #f5f5f4;
+  }
+}
+
+@media (hover: hover) {
+  .upload-zone:hover {
+    border-color: #a8a29e;
+    transform: translateY(-4px);
+    box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.05);
+  }
+}
+
+.file-input {
+  display: none;
+}
+
+.upload-content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 32px;
+}
+
+.upload-icon {
+  width: 56px;
+  height: 56px;
+  stroke: #a8a29e;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (min-width: 768px) {
+  .upload-icon {
+    width: 64px;
+    height: 64px;
+  }
+}
+
+.upload-zone:hover .upload-icon {
+  stroke: #78716c;
+  transform: translateY(-2px);
+}
+
+.upload-text {
+  text-align: center;
+  color: #78716c;
+  font-size: 14px;
+  line-height: 1.8;
+  font-weight: 400;
+  transition: color 0.3s ease;
+}
+
+.upload-zone:hover .upload-text {
+  color: #57534e;
+}
+
+.upload-hint {
+  display: block;
+  font-size: 12px;
+  color: #a8a29e;
+  margin-top: 6px;
+}
+
+.preview-container {
+  position: absolute;
+  inset: 0;
+  padding: 12px;
+}
+
+.preview-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.remove-btn {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 36px;
+  height: 36px;
+  background: rgba(255, 255, 255, 0.95);
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transform: scale(1);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+@media (min-width: 768px) {
+  .remove-btn {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  .preview-container:hover .remove-btn {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.remove-btn:active {
+  transform: scale(0.9);
+  background: #fff;
+}
+
+.fade-slide-enter-active,
+.fade-slide-leave-active {
+  transition: all 0.3s ease;
+}
+
+.fade-slide-enter-from {
+  opacity: 0;
+  transform: scale(0.9);
+}
+
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: scale(0.9);
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+</style>

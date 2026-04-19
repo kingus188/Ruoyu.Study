@@ -1,0 +1,42 @@
+<template>
+  <header class="brand-header">
+    <h1 class="brand-title brand-name">若愚智析</h1>
+    <p class="brand-subtitle">RuoYu ZhiXi</p>
+  </header>
+</template>
+
+<style scoped>
+.brand-header {
+  position: absolute;
+  top: max(32px, 8vh);
+  left: 0;
+  right: 0;
+  text-align: center;
+  padding: 0 20px;
+}
+
+.brand-name {
+  font-family: 'Noto Serif SC', serif;
+  letter-spacing: 0.2em;
+}
+
+.brand-title {
+  font-size: 16px;
+  color: #44403c;
+  font-weight: 600;
+}
+
+@media (min-width: 768px) {
+  .brand-title {
+    font-size: 18px;
+  }
+}
+
+.brand-subtitle {
+  font-size: 10px;
+  color: #a8a29e;
+  margin-top: 4px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+}
+</style>
