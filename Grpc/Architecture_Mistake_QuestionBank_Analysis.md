@@ -1,48 +1,38 @@
-# 错题与题库服务架构分析与设计指南
+# 错题与题库服务架构待解决问题清单
 
-## 背景问题
-在当前的 `Ruoyu.Study.Grpc.Mistake` 服务的实体 `MistakeEntity.cs` 中，包含了 `Content`（题目内容）、`CorrectAnswer`（正确答案）、`StudentAnswer`（学生答案）等字段，并设置了 `[MaxLength(500)]` 的限制。
+经过对现有代码库的全面审核，`Mistake` 和 `QuestionBank` 服务的核心数据库表已经成功完成了垂直拆表（Vertical Split），且完全剥离了错题服务中冗余的长文本字段。
 
-## 分析 1：字段长度的必要性与局限
-- **长度 500 的局限性**：在教育场景下，特别是解答题、语文英语阅读或包含 LaTeX 数学公式、Markdown 排版的文本，500 个字符的限制极易被突破。同时 OCR 识别的冗余字符也会占用大量空间。
-- **改进建议**：对于长文本字段，应该移除 `[MaxLength]` 限制，使其映射为无限制的文本字段（如 `nvarchar(max)` 或 `text`），以防止插入截断或异常。
+在移除了“SourceType 区分”和“工作流实现”这两个暂不考虑的业务需求后，目前代码库中**真正的架构隐患与技术债**集中在以下几点：
 
-## 分析 2：微服务边界与野生题目处理工作流 (Mistake vs QuestionBank)
+## 1. 分布式文件管理的事务一致性问题 (严重)
+- **问题描述**：在目前的架构中，业务数据存放在关系型数据库（PostgreSQL），而图片文件存放在对象存储（MinIO）。两者的操作没有实现事务一致性保障。
+- **具体表现**：
+  - **脏数据残留**：在 `MistakeDomainService.UploadMistakeAsync` 中，系统先调用 `_ossService.UploadAsync` 上传了图片，然后再调用 `_unitOfWork.SaveChangesAsync()`。如果数据库保存失败（如字段超长、网络抖动），上传到 MinIO 的图片将永远成为无法追踪的“孤儿文件”，长期占用存储空间。
+  - **误删风险**：在 `DeleteMistakeAsync` 和 `UpdateMistakeAsync` 中，系统先调用了 `_ossService.DeleteManyAsync` 删除图片，然后再保存数据库。如果数据库删除失败回滚，会导致记录还在，但对应的物理图片已经永久丢失（404）。
+  - **QuestionBank 漏删**：`QuestionService.DeleteAsync` 目前仅删除了数据库记录，**完全没有**清理关联的 MinIO 图片。
+- **Action Item**：
+  - **短期修复**：调整执行顺序，对于“删除操作”，必须等数据库 `SaveChanges` 成功后再异步清理 OSS 文件；对于“新增操作”，如果 `SaveChanges` 失败，在 `catch` 块中捕获异常并补偿删除刚上传的 OSS 文件。
+  - **长期架构**：引入“发件箱模式 (Outbox Pattern)”或后台定时清理任务（通过比对 OSS 文件与 DB 记录）来彻底解决孤儿文件问题。
 
-**核心业务决策：所有学生上传的题目，首先作为“野生错题”进入 Mistake 服务，处于初始状态。必须经过系统自动处理（AI匹配）或人工介入处理后，才能成为正式错题，或与 QuestionBank 中的标准题目进行关联。**
+## 2. 实体模型 (Entity) 的约束与映射性能问题
+- **问题描述**：Entity 类的定义过于宽泛，缺少必要的数据库级约束，且部分映射属性存在性能隐患。
+- **具体表现**：
+  - **缺乏长度约束**：`MistakeEntity` 和 `Question` 中的关键外键关联字段（如 `StudentId`, `UserId` 等 `string` 类型）均未配置 `[MaxLength(36)]` 或 `[MaxLength(50)]` 约束。这会导致 EF Core 默认生成 `text` 或 `nvarchar(max)` 类型的列，严重影响索引效率。
+  - **JSON 序列化性能陷阱**：在 `Question.cs` 中，`PicturePathList` 被设计为一个 `[NotMapped]` 的属性，其 `get` 访问器每次被调用时都会执行 `JsonSerializer.Deserialize`。如果在列表查询或循环映射 DTO 时高频访问该属性，会产生极大的 CPU 开销和内存分配（GC 压力）。
+- **Action Item**：
+  - 为所有 `string` 类型的标识符字段补充 `[MaxLength]` 约束。
+  - 移除实体中的动态 JSON 反序列化属性，改在 Repository 仓储层或 Service 的 DTO 映射层进行统一的、一次性的转换处理。
 
-基于上述业务决策，**强烈建议 `Mistake` 和 `QuestionBank` 保持为两个独立的微服务**。
+## 3. 跨服务调用的主键类型不一致
+- **问题描述**：微服务之间的数据关联（主键与外键）在类型设计上出现了割裂。
+- **具体表现**：
+  - `Mistake` 服务的实体主键使用的是强类型的 `Guid`。
+  - `QuestionBank` 服务的实体主键使用的是 `string`（虽然内部赋值也是 `Guid.NewGuid().ToString()`）。
+  - 这导致在跨服务传递参数（如 `QuestionId` 存入错题表，或 `MistakeId` 存入题库表）时，需要不断地进行 `Guid.Parse()` 或 `.ToString()` 转换，不仅增加了代码的冗余度，也在序列化和数据库层面造成了隐性的性能损耗。
+- **Action Item**：
+  - 统一全系统的主键策略：建议在微服务架构下统一采用 `string`（存储 UUID 或雪花算法 ID）作为主键定义，或者统一使用强类型的 `Guid`。
 
-### 为什么必须保持分离？
-1. **数据质量隔离**：学生刚上传的野生题目通常包含 OCR 识别错误、排版混乱、甚至无意义的废弃图片。Mistake 服务作为缓冲层，吸收这些“脏数据”；而 QuestionBank 作为基础设施，必须保持数据的高质量和结构化。如果合并，题库表将被大量垃圾数据污染。
-2. **生命周期不同**：Mistake 管理的是“用户行为状态机”（上传 -> 待处理 -> 已关联 -> 已消灭）；QuestionBank 管理的是“静态内容资产”（录入 -> 审核 -> 检索）。
-
-### 推荐的架构工作流 (Workflow)
-
-#### 阶段 1：数据摄入 (Ingestion)
-- 学生上传题目。
-- **Mistake 服务**创建错题记录：
-  - `Status` = `Pending` (初始待处理状态)。
-  - `OriginalImages` = 存储学生上传的原始图片素材（包括题目本身、学生的作答过程、老师批改的痕迹等，通常直接拍照上传）。如果是多张图片，可存储为 JSON 数组或逗号分隔的字符串。
-  - `QuestionId` = `null` (暂无关联)。
-  - **(关键点)**：此处绝对不定义 `Content` 和 `CorrectAnswer` 字段。错题服务在初始阶段只负责记录“学生上传的图像素材”。
-
-#### 阶段 2：处理与净化 (Processing)
-- **自动匹配**：后台服务识别 `OriginalImages` 中的文字，调用 `QuestionBank` 的检索接口。若相似度极高，则找到对应的 `QuestionId`。
-- **人工转正**：若为全新题目，教师或运营人员根据图片素材在后台录入完整的题目排版和标准答案。随后调用 `QuestionBank` 的接口，将其作为一道新题录入题库，生成新的 `QuestionId`。
-
-#### 阶段 3：状态流转 (Resolution)
-- **Mistake 服务**更新原错题记录：
-  - 填入确定的 `QuestionId`。
-  - `Status` 更新为 `Processed` (已处理) 或 `Associated` (已关联)。
-  - **(架构优化)**：因为错题服务从一开始就没有设计 `Content` 和 `CorrectAnswer`，所以无需清理逻辑。所有的题干和正确答案天然且唯一地存在于 QuestionBank 服务中。
-
-### 最终的数据库架构建议 (性能与扩展性优先)
-
-#### 1. 题库微服务 (Question Service) - 垂直拆表
-- **`Question` 表 (核心检索表)**：存储 `Id`, `Subject`, `Grade`, `Type`, `DifficultyLevel`, `SourceType` (官方/私有)。
-- **`QuestionContent` 表 (内容详情表)**：存储 `QuestionId`, `Content` (题干), `CorrectAnswer` (标准答案), `Analysis` (解析) 等无长度限制的长文本。
-
-#### 2. 错题微服务 (Mistake Service) - 状态机核心
-- **`Mistake` 表 (核心检索表)**：存储 `Id`, `StudentId`, `QuestionId` (可空), `Subject`, `Status`, `MistakeType`。体积小，查询极快。
-- **`MistakeDetail` 表 (错题详情表)**：存储 `MistakeId`, `OriginalImages` (原始上传图片素材), `Comments`。完全剥离标准题干与标准答案，甚至不再需要单独的文字版学生答案字段。
+## 4. 并发更新控制缺失
+- **问题描述**：核心实体缺乏乐观并发控制（Optimistic Concurrency Control）机制。
+- **具体表现**：`MistakeEntity` 和 `Question` 实体都没有配置并发令牌（如 `[ConcurrencyCheck]` 或 `RowVersion`）。当多个教师同时编辑同一道题，或者系统自动匹配任务与人工审核同时更新同一道错题的状态时，会发生“最后一次写入胜出（Last Write Wins）”的数据覆盖问题。
+- **Action Item**：为核心实体引入并发控制字段，确保数据更新的安全性。

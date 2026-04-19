@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 using Ruoyu.Study.QuestionBank.Database;
 using Ruoyu.Study.QuestionBank.Database.Entity;
 
@@ -12,266 +10,164 @@ namespace Ruoyu.Study.QuestionBank.Domain.Services;
 
 public interface IKnowledgeService
 {
-    Task<(bool success, bool isDuplicate)> AddAsync(Knowledge entity, string userId);
-    Task<(bool success, bool isReferenced)> DeleteAsync(string id);
-    Task<(bool success, bool isReferenced, bool wouldCreateCycle)> UpdateAsync(Knowledge entity, string userId);
-    Task<Knowledge?> GetAsync(string id);
-    Task<List<Knowledge>> GetAsync(List<string> ids);
-    Task<bool> ExistAsync(string name, int subject, int grade);
-    Task<List<Knowledge>> GetLikeAsync(string name);
+    Task<(List<Knowledge> items, int totalPages, int totalCount)> GetAllAsync(int page, int size);
     Task<List<Knowledge>> GetChildrenAsync(string? parentId);
-    Task<(List<Knowledge> items, int totalPages, int totalCount)> GetAllAsync(int pageNumber, int pageSize);
-    Task<(List<Knowledge> items, int totalPages, int totalCount)> GetByGradeAndSubjectAsync(int grade, int subject, int pageNumber, int pageSize);
+    Task<(bool success, bool isDuplicate)> AddAsync(Knowledge knowledge, string userId);
+    Task<(bool success, bool isReferenced, bool wouldCreateCycle)> UpdateAsync(Knowledge knowledge, string userId);
+    Task<(bool success, bool isReferenced)> DeleteAsync(string id);
+    Task<List<Knowledge>> GetLikeAsync(string name);
+    Task<Knowledge?> GetAsync(string id);
+    Task<(List<Knowledge> items, int totalPages, int totalCount)> GetByGradeAndSubjectAsync(int grade, int subject, int page, int size);
 }
 
 public class KnowledgeService : IKnowledgeService
 {
     private readonly QuestionBankDbContext _dbContext;
-    private readonly IMemoryCache? _cache;
-    private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
-    private static int _cacheVersion = 0;
 
-    public KnowledgeService(QuestionBankDbContext dbContext, IMemoryCache? cache = null)
+    public KnowledgeService(QuestionBankDbContext dbContext)
     {
         _dbContext = dbContext;
-        _cache = cache;
     }
 
-    private static void InvalidateCache() => Interlocked.Increment(ref _cacheVersion);
-
-    public async Task<(bool success, bool isDuplicate)> AddAsync(Knowledge entity, string userId)
+    public async Task<(List<Knowledge> items, int totalPages, int totalCount)> GetAllAsync(int page, int size)
     {
-        var isDuplicate = await ExistAsync(entity.Name, entity.Subject ?? 0, entity.Grade ?? 0);
-        if (isDuplicate)
+        if (page < 1) page = 1;
+        if (size < 1) size = 10;
+
+        var query = _dbContext.Knowledges.AsQueryable();
+        var totalCount = await query.CountAsync();
+        var totalPages = (int)Math.Ceiling(totalCount / (double)size);
+
+        var items = await query
+            .OrderBy(k => k.Name)
+            .Skip((page - 1) * size)
+            .Take(size)
+            .ToListAsync();
+
+        return (items, totalPages, totalCount);
+    }
+
+    public async Task<List<Knowledge>> GetChildrenAsync(string? parentId)
+    {
+        Guid? pid = string.IsNullOrEmpty(parentId) ? (Guid?)null : Guid.Parse(parentId);
+
+        var query = _dbContext.Knowledges.AsQueryable();
+        if (pid.HasValue)
+        {
+            query = query.Where(k => k.ParentId == pid.Value);
+        }
+        else
+        {
+            query = query.Where(k => k.ParentId == null);
+        }
+
+        return await query.OrderBy(k => k.Name).ToListAsync();
+    }
+
+    public async Task<(bool success, bool isDuplicate)> AddAsync(Knowledge knowledge, string userId)
+    {
+        if (await _dbContext.Knowledges.AnyAsync(k => k.Name == knowledge.Name))
         {
             return (false, true);
         }
 
-        entity.Id = Guid.NewGuid().ToString();
-        entity.CreatedBy = userId;
-        entity.CreatedAt = DateTime.UtcNow;
-
-        _dbContext.Knowledges.Add(entity);
+        knowledge.CreatedBy = userId;
+        knowledge.CreatedAt = DateTime.UtcNow;
+        await _dbContext.Knowledges.AddAsync(knowledge);
         await _dbContext.SaveChangesAsync();
-        InvalidateCache();
         return (true, false);
+    }
+
+    public async Task<(bool success, bool isReferenced, bool wouldCreateCycle)> UpdateAsync(Knowledge knowledge, string userId)
+    {
+        var existing = await _dbContext.Knowledges.FindAsync(knowledge.Id);
+        if (existing == null) return (false, false, false);
+
+        if (existing.IsReferenced) return (false, true, false);
+        if (knowledge.ParentId.HasValue)
+        {
+            var parent = await _dbContext.Knowledges.FindAsync(knowledge.ParentId.Value);
+            if (parent != null)
+            {
+                if (WouldCreateCycle(knowledge.Id, knowledge.ParentId.Value, parent))
+                {
+                    return (false, false, true);
+                }
+            }
+        }
+
+        existing.Name = knowledge.Name;
+        existing.ParentId = knowledge.ParentId;
+        existing.Description = knowledge.Description;
+        existing.Subject = knowledge.Subject;
+        existing.Grade = knowledge.Grade;
+        existing.UpdatedBy = userId;
+        existing.UpdatedAt = DateTime.UtcNow;
+
+        await _dbContext.SaveChangesAsync();
+        return (true, false, false);
     }
 
     public async Task<(bool success, bool isReferenced)> DeleteAsync(string id)
     {
-        var existedEntity = await GetAsync(id);
-        if (existedEntity == null)
-        {
-            return (false, false);
-        }
+        var knowledge = await _dbContext.Knowledges.FindAsync(Guid.Parse(id));
+        if (knowledge == null) return (false, false);
+        if (knowledge.IsReferenced) return (false, true);
 
-        if (existedEntity.IsReferenced)
-        {
-            return (false, true);
-        }
-
-        _dbContext.Knowledges.Remove(existedEntity);
+        _dbContext.Knowledges.Remove(knowledge);
         await _dbContext.SaveChangesAsync();
-        InvalidateCache();
         return (true, false);
-    }
-
-    public async Task<(bool success, bool isReferenced, bool wouldCreateCycle)> UpdateAsync(Knowledge entity, string userId)
-    {
-        var existedEntity = await GetAsync(entity.Id);
-        if (existedEntity == null)
-        {
-            return (false, false, false);
-        }
-
-        if (existedEntity.IsReferenced)
-        {
-            return (false, true, false);
-        }
-
-        // 检查循环引用：若要更新 ParentId，检测是否会导致循环
-        if (entity.ParentId != existedEntity.ParentId && !string.IsNullOrEmpty(entity.ParentId))
-        {
-            if (entity.ParentId == entity.Id)
-            {
-                return (false, false, true); // 自己不能作为自己的父级
-            }
-
-            // 递归向上查找祖先节点，判断是否包含当前节点
-            if (await WouldCreateCycleAsync(entity.Id, entity.ParentId))
-            {
-                return (false, false, true);
-            }
-
-            existedEntity.ParentId = entity.ParentId;
-        }
-
-        if (!string.IsNullOrEmpty(entity.Name) && entity.Name != existedEntity.Name)
-            existedEntity.Name = entity.Name;
-
-        if (entity.Description != existedEntity.Description)
-            existedEntity.Description = entity.Description;
-
-        if (entity.Subject != existedEntity.Subject)
-            existedEntity.Subject = entity.Subject;
-
-        if (entity.Grade != existedEntity.Grade)
-            existedEntity.Grade = entity.Grade;
-
-        existedEntity.UpdatedBy = userId;
-        existedEntity.UpdatedAt = DateTime.UtcNow;
-
-        await _dbContext.SaveChangesAsync();
-        InvalidateCache();
-        return (true, false, false);
-    }
-
-    /// <summary>
-    /// 检测将 childId 的父级设置为 parentId 是否会创建循环引用。
-    /// 通过递归向上遍历祖先链，判断是否包含 childId 自身。
-    /// </summary>
-    private async Task<bool> WouldCreateCycleAsync(string childId, string parentId)
-    {
-        var current = parentId;
-        var visited = new HashSet<string>();
-
-        while (!string.IsNullOrEmpty(current))
-        {
-            if (current == childId)
-                return true; // 发现循环
-
-            if (!visited.Add(current))
-                return true; // 已访问过，防止异常数据
-
-            var node = await _dbContext.Knowledges
-                .AsNoTracking()
-                .Where(k => k.Id == current)
-                .Select(k => new { k.Id, k.ParentId })
-                .FirstOrDefaultAsync();
-
-            if (node == null)
-                return false; // 父级不存在，安全
-
-            current = node.ParentId;
-        }
-
-        return false;
-    }
-
-    public async Task<Knowledge?> GetAsync(string id)
-    {
-        return await _dbContext.Knowledges.FindAsync(id);
-    }
-
-    public async Task<List<Knowledge>> GetAsync(List<string> ids)
-    {
-        return await _dbContext.Knowledges
-            .Where(k => ids.Contains(k.Id))
-            .ToListAsync();
-    }
-
-    public async Task<bool> ExistAsync(string name, int subject, int grade)
-    {
-        return await _dbContext.Knowledges.AnyAsync(k => k.Name == name && k.Subject == subject && k.Grade == grade);
     }
 
     public async Task<List<Knowledge>> GetLikeAsync(string name)
     {
         return await _dbContext.Knowledges
             .Where(k => EF.Functions.ILike(k.Name, $"%{name}%"))
+            .OrderBy(k => k.Name)
             .ToListAsync();
     }
 
-    public async Task<List<Knowledge>> GetChildrenAsync(string? parentId)
+    public async Task<Knowledge?> GetAsync(string id)
     {
-        var cacheKey = $"knowledge_v{_cacheVersion}_children_{parentId ?? "root"}";
-
-        if (_cache != null && !string.IsNullOrEmpty(parentId))
-        {
-            if (_cache.TryGetValue(cacheKey, out List<Knowledge>? cached))
-                return cached ?? new List<Knowledge>();
-        }
-
-        var query = _dbContext.Knowledges.AsQueryable();
-
-        if (string.IsNullOrEmpty(parentId))
-        {
-            query = query.Where(k => k.ParentId == null);
-        }
-        else
-        {
-            query = query.Where(k => k.ParentId == parentId);
-        }
-
-        var result = await query.ToListAsync();
-
-        if (_cache != null && !string.IsNullOrEmpty(parentId))
-        {
-            _cache.Set(cacheKey, result, CacheDuration);
-        }
-
-        return result;
+        return await _dbContext.Knowledges.FindAsync(Guid.Parse(id));
     }
 
-    public async Task<(List<Knowledge> items, int totalPages, int totalCount)> GetAllAsync(int pageNumber, int pageSize)
+    public async Task<(List<Knowledge> items, int totalPages, int totalCount)> GetByGradeAndSubjectAsync(int grade, int subject, int page, int size)
     {
-        if (pageNumber < 1) pageNumber = 1;
-        if (pageSize < 1) pageSize = 10;
-
-        var cacheKey = $"knowledge_v{_cacheVersion}_all_{pageNumber}_{pageSize}";
-
-        if (_cache != null)
-        {
-            if (_cache.TryGetValue(cacheKey, out List<Knowledge>? cached))
-                return (cached ?? new List<Knowledge>(), 0, 0);
-        }
-
-        var totalCount = await _dbContext.Knowledges.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
-
-        var items = await _dbContext.Knowledges
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync();
-
-        if (_cache != null)
-        {
-            _cache.Set(cacheKey, items, CacheDuration);
-        }
-
-        return (items, totalPages, totalCount);
-    }
-
-    public async Task<(List<Knowledge> items, int totalPages, int totalCount)> GetByGradeAndSubjectAsync(
-        int grade, int subject, int pageNumber, int pageSize)
-    {
-        if (pageNumber < 1) pageNumber = 1;
-        if (pageSize < 1) pageSize = 10;
-
-        var cacheKey = $"knowledge_v{_cacheVersion}_gs_{grade}_{subject}_{pageNumber}_{pageSize}";
-
-        if (_cache != null)
-        {
-            if (_cache.TryGetValue(cacheKey, out List<Knowledge>? cached))
-                return (cached ?? new List<Knowledge>(), 0, 0);
-        }
+        if (page < 1) page = 1;
+        if (size < 1) size = 10;
 
         var query = _dbContext.Knowledges
             .Where(k => k.Grade == grade && k.Subject == subject);
 
         var totalCount = await query.CountAsync();
-        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+        var totalPages = (int)Math.Ceiling(totalCount / (double)size);
 
         var items = await query
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
+            .OrderBy(k => k.Name)
+            .Skip((page - 1) * size)
+            .Take(size)
             .ToListAsync();
 
-        if (_cache != null)
+        return (items, totalPages, totalCount);
+    }
+
+    private static bool WouldCreateCycle(Guid targetId, Guid parentId, Knowledge parent)
+    {
+        if (parentId == targetId) return true;
+
+        var visited = new HashSet<Guid>();
+        var current = parent;
+
+        while (current.ParentId.HasValue)
         {
-            _cache.Set(cacheKey, items, CacheDuration);
+            if (!visited.Add(current.Id)) break;
+            if (current.ParentId.Value == targetId) return true;
+
+            current = current.Parent;
+            if (current == null) break;
         }
 
-        return (items, totalPages, totalCount);
+        return false;
     }
 }

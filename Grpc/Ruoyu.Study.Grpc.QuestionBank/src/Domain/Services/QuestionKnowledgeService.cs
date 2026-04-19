@@ -10,11 +10,11 @@ namespace Ruoyu.Study.QuestionBank.Domain.Services;
 
 public interface IQuestionKnowledgeService
 {
-    Task<int> TagAsync(string questionId, IList<(string knowledgeId, double weight)> tags, int subject, int grade);
-    Task<bool> RemoveAllTagsAsync(string questionId);
-    Task<List<QuestionKnowledge>> GetByQuestionAsync(string questionId);
-    Task<List<string>> GetQuestionsByTagAsync(string knowledgeId);
-    Task<(List<string> questionIds, int totalCount)> GetQuestionsByTagAsync(string knowledgeId, int page, int size);
+    Task<int> TagAsync(Guid questionId, IList<(Guid knowledgeId, double weight)> tags, int subject, int grade);
+    Task<bool> RemoveAllTagsAsync(Guid questionId);
+    Task<List<QuestionKnowledge>> GetByQuestionAsync(Guid questionId);
+    Task<List<Guid>> GetQuestionsByTagAsync(Guid knowledgeId);
+    Task<(List<Guid> questionIds, int totalCount)> GetQuestionsByTagAsync(Guid knowledgeId, int page, int size);
 }
 
 public class QuestionKnowledgeService : IQuestionKnowledgeService
@@ -26,23 +26,20 @@ public class QuestionKnowledgeService : IQuestionKnowledgeService
         _dbContext = dbContext;
     }
 
-    public async Task<int> TagAsync(string questionId, IList<(string knowledgeId, double weight)> tags, int subject, int grade)
+    public async Task<int> TagAsync(Guid questionId, IList<(Guid knowledgeId, double weight)> tags, int subject, int grade)
     {
-        if (string.IsNullOrWhiteSpace(questionId) || tags == null || tags.Count == 0)
+        if (tags == null || tags.Count == 0)
             return 0;
 
-        // 1. 题目必须存在
         var questionExists = await _dbContext.Questions.AnyAsync(q => q.Id == questionId);
         if (!questionExists) return 0;
 
-        // 2. 一次性把将要绑定的知识点全部查出来
         var ids = tags.Select(t => t.knowledgeId).Distinct().ToList();
         var tagEntities = await _dbContext.Knowledges
             .Where(k => ids.Contains(k.Id))
             .ToListAsync();
-        var tagDict = tagEntities.ToDictionary(k => k.Id, StringComparer.OrdinalIgnoreCase);
+        var tagDict = tagEntities.ToDictionary(k => k.Id);
 
-        // 3. 过滤：知识点必须与题目的 grade/subject 一致
         var validTags = tags.Where(t =>
                 tagDict.TryGetValue(t.knowledgeId, out var k) &&
                 k.Grade == grade &&
@@ -51,19 +48,18 @@ public class QuestionKnowledgeService : IQuestionKnowledgeService
 
         if (validTags.Count == 0) return 0;
 
-        // 4. 去重：已有绑定关系不再插入
         var existing = await _dbContext.QuestionKnowledges
             .Where(qk => qk.QuestionId == questionId)
             .Select(qk => qk.KnowledgeId)
             .ToListAsync();
 
-        var existingSet = new HashSet<string>(existing, StringComparer.OrdinalIgnoreCase);
+        var existingSet = new HashSet<Guid>(existing);
 
         var toInsert = validTags
             .Where(t => !existingSet.Contains(t.knowledgeId))
             .Select(t => new QuestionKnowledge
             {
-                Id = Guid.NewGuid().ToString(),
+                Id = Guid.NewGuid(),
                 QuestionId = questionId,
                 KnowledgeId = t.knowledgeId,
                 Weight = t.weight
@@ -72,7 +68,6 @@ public class QuestionKnowledgeService : IQuestionKnowledgeService
 
         if (toInsert.Count == 0) return 0;
 
-        // 5. 标记知识点为已引用
         foreach (var tag in toInsert)
         {
             if (tagDict.TryGetValue(tag.KnowledgeId, out var knowledge))
@@ -81,13 +76,12 @@ public class QuestionKnowledgeService : IQuestionKnowledgeService
             }
         }
 
-        // 6. 批量插入
         _dbContext.QuestionKnowledges.AddRange(toInsert);
         await _dbContext.SaveChangesAsync();
         return toInsert.Count;
     }
 
-    public async Task<bool> RemoveAllTagsAsync(string questionId)
+    public async Task<bool> RemoveAllTagsAsync(Guid questionId)
     {
         var relations = await _dbContext.QuestionKnowledges
             .Where(qk => qk.QuestionId == questionId)
@@ -95,20 +89,17 @@ public class QuestionKnowledgeService : IQuestionKnowledgeService
 
         if (relations.Count == 0) return true;
 
-        // 收集待检查的 KnowledgeId（去重）
         var affectedKnowledgeIds = relations.Select(r => r.KnowledgeId).Distinct().ToList();
 
         _dbContext.QuestionKnowledges.RemoveRange(relations);
         await _dbContext.SaveChangesAsync();
 
-        // 批量查找已经没有题目关联的知识点（一次查询解决 N+1）
         var orphanedIds = await _dbContext.Knowledges
             .Where(k => affectedKnowledgeIds.Contains(k.Id))
             .Where(k => !_dbContext.QuestionKnowledges.Any(qk => qk.KnowledgeId == k.Id))
             .Select(k => k.Id)
             .ToListAsync();
 
-        // 原子性批量更新：避免竞态条件
         if (orphanedIds.Count > 0)
         {
             await _dbContext.Knowledges
@@ -119,14 +110,14 @@ public class QuestionKnowledgeService : IQuestionKnowledgeService
         return true;
     }
 
-    public async Task<List<QuestionKnowledge>> GetByQuestionAsync(string questionId)
+    public async Task<List<QuestionKnowledge>> GetByQuestionAsync(Guid questionId)
     {
         return await _dbContext.QuestionKnowledges
             .Where(qk => qk.QuestionId == questionId)
             .ToListAsync();
     }
 
-    public async Task<List<string>> GetQuestionsByTagAsync(string knowledgeId)
+    public async Task<List<Guid>> GetQuestionsByTagAsync(Guid knowledgeId)
     {
         return await _dbContext.QuestionKnowledges
             .Where(qk => qk.KnowledgeId == knowledgeId)
@@ -135,7 +126,7 @@ public class QuestionKnowledgeService : IQuestionKnowledgeService
             .ToListAsync();
     }
 
-    public async Task<(List<string> questionIds, int totalCount)> GetQuestionsByTagAsync(string knowledgeId, int page, int size)
+    public async Task<(List<Guid> questionIds, int totalCount)> GetQuestionsByTagAsync(Guid knowledgeId, int page, int size)
     {
         if (page < 1) page = 1;
         if (size < 1) size = 10;

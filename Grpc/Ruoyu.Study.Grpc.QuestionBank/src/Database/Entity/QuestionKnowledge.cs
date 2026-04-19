@@ -9,15 +9,15 @@ public class QuestionKnowledge
 {
     [Key]
     [Column("id")]
-    public string Id { get; set; } = Guid.NewGuid().ToString();
+    public Guid Id { get; set; } = Guid.NewGuid();
 
     [Column("question_id")]
     [Required]
-    public string QuestionId { get; set; } = string.Empty;
+    public Guid QuestionId { get; set; }
 
     [Column("knowledge_id")]
     [Required]
-    public string KnowledgeId { get; set; } = string.Empty;
+    public Guid KnowledgeId { get; set; }
 
     [Column("weight")]
     public double Weight { get; set; } = 1.0;

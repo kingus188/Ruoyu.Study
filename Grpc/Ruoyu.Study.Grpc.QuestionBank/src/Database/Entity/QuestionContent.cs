@@ -9,7 +9,7 @@ public class QuestionContent
 {
     [Key]
     [Column("question_id")]
-    public string QuestionId { get; set; } = string.Empty;
+    public Guid QuestionId { get; set; }
 
     [Column("content")]
     public string? Content { get; set; }

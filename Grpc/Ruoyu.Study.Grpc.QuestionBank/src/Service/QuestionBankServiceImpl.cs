@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Grpc.Core;
 using Mapster;
@@ -35,7 +36,7 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
     public override async Task<QuestionDto> GetQuestion(GetQuestionRequest request, ServerCallContext context)
     {
-        var result = await _questionService.GetAsync(request.QuestionId);
+        var result = await _questionService.GetAsync(Guid.Parse(request.QuestionId));
         if (result == null)
         {
             throw new RpcException(new Status(StatusCode.NotFound, "Question not found"));
@@ -76,13 +77,15 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
                 throw new RpcException(new Status(StatusCode.InvalidArgument, "User ID is required"));
             }
 
-            var question = request.Question.Adapt<Question>();
+            var question = new Question();
             var content = new QuestionContent
             {
                 Content = request.Content?.Content,
                 CorrectAnswer = request.Content?.CorrectAnswer,
                 Analysis = request.Content?.Analysis
             };
+
+            List<string> picturePaths = new List<string>();
 
             if (request.Pictures.Count > 0)
             {
@@ -95,49 +98,30 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
                 }).ToList();
 
                 uploadedPaths = await _ossQuestionService.UploadPicturesAsync(streams);
-                question.PicturePathList = uploadedPaths;
+                picturePaths = uploadedPaths;
             }
 
-            if (!string.IsNullOrWhiteSpace(question.Id))
+            if (!string.IsNullOrWhiteSpace(request.Question.Id))
             {
-                var existing = await _questionService.GetAsync(question.Id);
+                var questionId = Guid.Parse(request.Question.Id);
+                var existing = await _questionService.GetAsync(questionId);
                 if (existing != null)
                 {
                     var existingQuestion = existing.Value.question;
-                    existingQuestion.Level = question.Level;
-                    existingQuestion.Type = question.Type;
-                    existingQuestion.Grade = question.Grade;
-                    existingQuestion.Subject = question.Subject;
-                    existingQuestion.StudentId = question.StudentId;
-                    existingQuestion.MistakeId = question.MistakeId;
+                    existingQuestion.Level = request.Question.Level;
+                    existingQuestion.Type = request.Question.Type;
+                    existingQuestion.Grade = request.Grade;
+                    existingQuestion.Subject = request.Subject;
+                    existingQuestion.StudentId = request.Question.StudentId;
+                    existingQuestion.MistakeId = request.Question.MistakeId;
                     existingQuestion.UpdatedAt = DateTime.UtcNow;
-                    if (question.PicturePathList.Count > 0)
-                    {
-                        existingQuestion.PicturePathList = question.PicturePathList;
-                    }
 
-                    var existingContent = existing.Value.content;
-                    if (content.Content != null || content.CorrectAnswer != null || content.Analysis != null)
-                    {
-                        if (existingContent != null)
-                        {
-                            existingContent.Content = content.Content ?? existingContent.Content;
-                            existingContent.CorrectAnswer = content.CorrectAnswer ?? existingContent.CorrectAnswer;
-                            existingContent.Analysis = content.Analysis ?? existingContent.Analysis;
-                        }
-                        content.QuestionId = question.Id;
-                    }
-                    else
-                    {
-                        content = existingContent;
-                    }
-
-                    await _questionService.UpdateAsync(existingQuestion, content);
+                    await _questionService.UpdateAsync(existingQuestion, content, picturePaths.Count > 0 ? picturePaths : null);
                     return new BoolResponse { Success = true };
                 }
             }
 
-            var result = await _questionService.AddAsync(request.UserId, question, content, request.Subject, request.Grade);
+            var result = await _questionService.AddAsync(request.UserId, question, content, picturePaths, request.Subject, request.Grade);
             return new BoolResponse { Success = result.question != null, ErrorMessage = result.question == null ? "Failed to add question" : null };
         }
         catch (RpcException)
@@ -166,13 +150,27 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
     public override async Task<BoolResponse> DeleteQuestion(IdRequest request, ServerCallContext context)
     {
-        var question = await _questionService.GetAsync(request.Id);
-        if (question != null && question.Value.question.PicturePathList.Count > 0)
+        var question = await _questionService.GetAsync(Guid.Parse(request.Id));
+        if (question == null)
         {
-            await _ossQuestionService.DeletePicturesAsync(question.Value.question.PicturePathList);
+            return new BoolResponse { Success = false, ErrorMessage = "Question not found" };
         }
 
-        var success = await _questionService.DeleteAsync(request.Id);
+        var picturePaths = !string.IsNullOrEmpty(question.Value.question.PicturePaths)
+            ? JsonSerializer.Deserialize<List<string>>(question.Value.question.PicturePaths) ?? new List<string>()
+            : new List<string>();
+
+        var success = await _questionService.DeleteAsync(Guid.Parse(request.Id));
+
+        if (success && picturePaths.Count > 0)
+        {
+            _ = Task.Run(async () =>
+            {
+                try { await _ossQuestionService.DeletePicturesAsync(picturePaths); }
+                catch { }
+            });
+        }
+
         return new BoolResponse { Success = success, ErrorMessage = success ? null : "Delete failed" };
     }
 
@@ -230,7 +228,7 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
             var knowledge = request.Knowledge.Adapt<Knowledge>();
 
             bool success;
-            if (string.IsNullOrEmpty(knowledge.Id))
+            if (string.IsNullOrEmpty(knowledge.Id.ToString()) || knowledge.Id == Guid.Empty)
             {
                 var result = await _knowledgeService.AddAsync(knowledge, request.UserId);
                 success = result.success;
@@ -326,12 +324,14 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
                 throw new RpcException(new Status(StatusCode.InvalidArgument, "User ID is required"));
             }
 
-            var tags = new List<(string knowledgeId, double weight)> { (request.KnowledgeId, 1.0) };
+            var knowledgeId = Guid.Parse(request.KnowledgeId);
+            var tags = new List<(Guid knowledgeId, double weight)> { (knowledgeId, 1.0) };
 
             int totalSuccess = 0;
-            foreach (var questionId in request.QuestionIds)
+            foreach (var qIdStr in request.QuestionIds)
             {
-                var result = await _questionKnowledgeService.TagAsync(questionId, tags, request.Subject, request.Grade);
+                var qId = Guid.Parse(qIdStr);
+                var result = await _questionKnowledgeService.TagAsync(qId, tags, request.Subject, request.Grade);
                 if (result > 0) totalSuccess++;
             }
 
@@ -353,7 +353,7 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
 
     public override async Task<QuestionKnowledgeDtoList> GetQuestionKnowledges(GetQuestionKnowledgesRequest request, ServerCallContext context)
     {
-        var relations = await _questionKnowledgeService.GetByQuestionAsync(request.QuestionId);
+        var relations = await _questionKnowledgeService.GetByQuestionAsync(Guid.Parse(request.QuestionId));
         return new QuestionKnowledgeDtoList
         {
             Relations = { relations.Adapt<List<QuestionKnowledgeDto>>() }
@@ -365,7 +365,7 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
         var page = request.Page < 1 ? 1 : request.Page;
         var size = request.Size < 1 ? 10 : request.Size;
 
-        var (questionIds, totalCount) = await _questionKnowledgeService.GetQuestionsByTagAsync(request.KnowledgeId, page, size);
+        var (questionIds, totalCount) = await _questionKnowledgeService.GetQuestionsByTagAsync(Guid.Parse(request.KnowledgeId), page, size);
 
         if (totalCount == 0)
         {
@@ -395,7 +395,7 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
     {
         try
         {
-            var success = await _questionKnowledgeService.RemoveAllTagsAsync(request.QuestionId);
+            var success = await _questionKnowledgeService.RemoveAllTagsAsync(Guid.Parse(request.QuestionId));
             return new BoolResponse { Success = success, ErrorMessage = success ? null : "Failed to remove all question knowledges" };
         }
         catch (Exception ex)
@@ -411,11 +411,17 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
     private QuestionDto MapToQuestionDto(Question question, QuestionContent? content)
     {
         var dto = question.Adapt<QuestionDto>();
+        dto.Id = question.Id.ToString();
         if (content != null)
         {
             dto.Content = content.Content ?? string.Empty;
             dto.CorrectAnswer = content.CorrectAnswer ?? string.Empty;
             dto.Analysis = content.Analysis ?? string.Empty;
+        }
+        if (!string.IsNullOrEmpty(question.PicturePaths))
+        {
+            var paths = JsonSerializer.Deserialize<List<string>>(question.PicturePaths) ?? new List<string>();
+            dto.PicturePaths.AddRange(paths);
         }
         return dto;
     }
@@ -424,9 +430,9 @@ public class QuestionBankServiceImpl : QuestionBankGrpcService.QuestionBankGrpcS
     {
         if (dto.PicturePaths.Count > 0)
         {
-            var urls = _ossQuestionService.GetPictureUrls(dto.PicturePaths);
+            var urls = _ossQuestionService.GetPictureUrls(dto.PicturePaths.ToList());
             dto.PicturePaths.Clear();
-            dto.PicturePaths.Add(urls);
+            dto.PicturePaths.AddRange(urls);
         }
     }
 

@@ -37,7 +37,6 @@ public class QuestionBankDbContext : DbContext
             entity.HasIndex(e => new { e.Subject, e.Grade });
             entity.HasIndex(e => new { e.Subject, e.Grade, e.Level });
             entity.HasIndex(e => new { e.Subject, e.Grade, e.Type });
-            entity.HasIndex(e => e.MistakeId);
             entity.HasIndex(e => e.CreatedAt);
             entity.HasIndex(e => e.UserId);
 

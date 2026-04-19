@@ -10,13 +10,13 @@ public class Question
 {
     [Key]
     [Column("id")]
-    public string Id { get; set; } = Guid.NewGuid().ToString();
+    public Guid Id { get; set; } = Guid.NewGuid();
 
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     [Column("updated_at")]
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; set; }
 
     [Column("level")]
     public int Level { get; set; }
@@ -34,12 +34,15 @@ public class Question
     public string? PicturePaths { get; set; }
 
     [Column("user_id")]
+    [MaxLength(36)]
     public string? UserId { get; set; }
 
     [Column("student_id")]
+    [MaxLength(36)]
     public string? StudentId { get; set; }
 
     [Column("mistake_id")]
+    [MaxLength(36)]
     public string? MistakeId { get; set; }
 
     [Column("subject")]
@@ -48,14 +51,6 @@ public class Question
     [Column("grade")]
     public int Grade { get; set; }
 
+    [ForeignKey("Id")]
     public virtual ICollection<QuestionKnowledge> QuestionKnowledges { get; set; } = new List<QuestionKnowledge>();
-
-    [NotMapped]
-    public List<string> PicturePathList
-    {
-        get => string.IsNullOrEmpty(PicturePaths)
-            ? new List<string>()
-            : System.Text.Json.JsonSerializer.Deserialize<List<string>>(PicturePaths) ?? new List<string>();
-        set => PicturePaths = System.Text.Json.JsonSerializer.Serialize(value);
-    }
 }

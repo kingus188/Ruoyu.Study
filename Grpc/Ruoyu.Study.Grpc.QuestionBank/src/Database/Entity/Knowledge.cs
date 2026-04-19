@@ -10,10 +10,10 @@ public class Knowledge
 {
     [Key]
     [Column("id")]
-    public string Id { get; set; } = Guid.NewGuid().ToString();
+    public Guid Id { get; set; } = Guid.NewGuid();
 
     [Column("parent_id")]
-    public string? ParentId { get; set; }
+    public Guid? ParentId { get; set; }
 
     [Column("name")]
     [Required]
@@ -24,6 +24,7 @@ public class Knowledge
     public string? Description { get; set; }
 
     [Column("created_by")]
+    [MaxLength(36)]
     public string? CreatedBy { get; set; }
 
     [Column("created_at")]
@@ -39,6 +40,7 @@ public class Knowledge
     public int? Grade { get; set; }
 
     [Column("updated_by")]
+    [MaxLength(36)]
     public string? UpdatedBy { get; set; }
 
     [Column("updated_at")]

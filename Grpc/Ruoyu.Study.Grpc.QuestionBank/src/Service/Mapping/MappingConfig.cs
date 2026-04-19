@@ -12,22 +12,21 @@ public static class MappingConfig
     {
         // Question 映射
         TypeAdapterConfig<Question, QuestionDto>.NewConfig()
-            .Map(dest => dest.Id, src => src.Id)
+            .Map(dest => dest.Id, src => src.Id.ToString())
             .Map(dest => dest.CreatedAt, src => src.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss"))
             .Map(dest => dest.UpdatedAt, src => src.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss"))
-            .Map(dest => dest.PicturePaths, src => src.PicturePathList)
             .Map(dest => dest.UserId, src => src.UserId ?? "")
             .Map(dest => dest.StudentId, src => src.StudentId ?? "")
             .Map(dest => dest.MistakeId, src => src.MistakeId ?? "");
 
         TypeAdapterConfig<QuestionDto, Question>.NewConfig()
-            .Map(dest => dest.Id, src => src.Id)
-            .Map(dest => dest.PicturePaths, src => System.Text.Json.JsonSerializer.Serialize(src.PicturePaths))
+            .Map(dest => dest.Id, src => string.IsNullOrEmpty(src.Id) ? Guid.Empty : Guid.Parse(src.Id))
             .Map(dest => dest.UserId, src => src.UserId)
             .Map(dest => dest.StudentId, src => src.StudentId)
             .Map(dest => dest.MistakeId, src => string.IsNullOrEmpty(src.MistakeId) ? null : src.MistakeId)
             .Ignore(dest => dest.CreatedAt)
             .Ignore(dest => dest.UpdatedAt)
+            .Ignore(dest => dest.PicturePaths)
             .Ignore(dest => dest.QuestionKnowledges);
 
         // QuestionContent 映射
@@ -38,8 +37,8 @@ public static class MappingConfig
 
         // Knowledge 映射
         TypeAdapterConfig<Knowledge, KnowledgeDto>.NewConfig()
-            .Map(dest => dest.Id, src => src.Id)
-            .Map(dest => dest.ParentId, src => src.ParentId ?? "")
+            .Map(dest => dest.Id, src => src.Id.ToString())
+            .Map(dest => dest.ParentId, src => src.ParentId.HasValue ? src.ParentId.Value.ToString() : "")
             .Map(dest => dest.Name, src => src.Name)
             .Map(dest => dest.Description, src => src.Description ?? "")
             .Map(dest => dest.CreatedBy, src => src.CreatedBy ?? "")
@@ -51,8 +50,8 @@ public static class MappingConfig
             .Map(dest => dest.UpdatedAt, src => MapNullableDateTime(src.UpdatedAt));
 
         TypeAdapterConfig<KnowledgeDto, Knowledge>.NewConfig()
-            .Map(dest => dest.Id, src => src.Id)
-            .Map(dest => dest.ParentId, src => src.ParentId)
+            .Map(dest => dest.Id, src => string.IsNullOrEmpty(src.Id) ? Guid.Empty : Guid.Parse(src.Id))
+            .Map(dest => dest.ParentId, src => string.IsNullOrEmpty(src.ParentId) ? (Guid?)null : Guid.Parse(src.ParentId))
             .Map(dest => dest.Name, src => src.Name)
             .Map(dest => dest.Description, src => src.Description)
             .Map(dest => dest.IsReferenced, src => src.IsReferenced)
@@ -61,14 +60,15 @@ public static class MappingConfig
             .Map(dest => dest.UpdatedBy, src => src.UpdatedBy)
             .Ignore(nameof(KnowledgeDto.CreatedBy))
             .Ignore(nameof(KnowledgeDto.CreatedAt))
-            .Ignore(nameof(Knowledge.Children))
-            .Ignore(nameof(Knowledge.QuestionKnowledges));
+            .Ignore(dest => dest.CreatedAt)
+            .Ignore(dest => dest.Children)
+            .Ignore(dest => dest.QuestionKnowledges);
 
         // QuestionKnowledge 映射
         TypeAdapterConfig<QuestionKnowledge, QuestionKnowledgeDto>.NewConfig()
-            .Map(dest => dest.Id, src => src.Id)
-            .Map(dest => dest.QuestionId, src => src.QuestionId)
-            .Map(dest => dest.KnowledgeId, src => src.KnowledgeId)
+            .Map(dest => dest.Id, src => src.Id.ToString())
+            .Map(dest => dest.QuestionId, src => src.QuestionId.ToString())
+            .Map(dest => dest.KnowledgeId, src => src.KnowledgeId.ToString())
             .Map(dest => dest.Weight, src => src.Weight)
             .Map(dest => dest.Subject, src => src.Knowledge.Subject)
             .Map(dest => dest.Grade, src => src.Knowledge.Grade);

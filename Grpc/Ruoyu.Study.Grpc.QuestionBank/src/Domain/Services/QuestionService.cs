@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Ruoyu.Study.QuestionBank.Database;
@@ -12,12 +13,12 @@ namespace Ruoyu.Study.QuestionBank.Domain.Services;
 
 public interface IQuestionService
 {
-    Task<(Question question, QuestionContent? content)> AddAsync(string userId, Question entity, QuestionContent? content, int subject, int grade);
-    Task<(Question question, QuestionContent? content)?> GetAsync(string id);
-    Task<bool> UpdateAsync(Question entity, QuestionContent? content);
+    Task<(Question question, QuestionContent? content)> AddAsync(string userId, Question entity, QuestionContent? content, List<string> picturePaths, int subject, int grade);
+    Task<(Question question, QuestionContent? content)?> GetAsync(Guid id);
+    Task<bool> UpdateAsync(Question entity, QuestionContent? content, List<string>? picturePaths = null);
     Task<(List<QuestionWithContent> items, int totalPages, int totalCount)> SearchAsync(string? keyword, int? level, int? type, int subject, int grade, int page, int size);
-    Task<List<QuestionWithContent>> GetByIdsAsync(List<string> ids);
-    Task<bool> DeleteAsync(string id);
+    Task<List<QuestionWithContent>> GetByIdsAsync(List<Guid> ids);
+    Task<bool> DeleteAsync(Guid id);
 }
 
 public class QuestionService : IQuestionService
@@ -29,19 +30,23 @@ public class QuestionService : IQuestionService
         _dbContext = dbContext;
     }
 
-    public async Task<(Question question, QuestionContent? content)> AddAsync(string userId, Question entity, QuestionContent? content, int subject, int grade)
+    public async Task<(Question question, QuestionContent? content)> AddAsync(string userId, Question entity, QuestionContent? content, List<string> picturePaths, int subject, int grade)
     {
-        if (entity == null || (entity.PicturePathList.Count == 0 && string.IsNullOrEmpty(content?.Content)))
+        if (entity == null || (picturePaths.Count == 0 && string.IsNullOrEmpty(content?.Content)))
         {
             throw new ArgumentNullException(nameof(entity));
         }
 
-        entity.Id = Guid.NewGuid().ToString();
+        entity.Id = Guid.NewGuid();
         entity.CreatedAt = DateTime.UtcNow;
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UserId = userId;
         entity.Subject = subject;
         entity.Grade = grade;
+        if (picturePaths.Count > 0)
+        {
+            entity.PicturePaths = JsonSerializer.Serialize(picturePaths);
+        }
 
         _dbContext.Questions.Add(entity);
 
@@ -55,7 +60,7 @@ public class QuestionService : IQuestionService
         return (entity, content);
     }
 
-    public async Task<(Question question, QuestionContent? content)?> GetAsync(string id)
+    public async Task<(Question question, QuestionContent? content)?> GetAsync(Guid id)
     {
         var question = await _dbContext.Questions.FindAsync(id);
         if (question == null) return null;
@@ -64,7 +69,7 @@ public class QuestionService : IQuestionService
         return (question, content);
     }
 
-    public async Task<bool> UpdateAsync(Question entity, QuestionContent? content)
+    public async Task<bool> UpdateAsync(Question entity, QuestionContent? content, List<string>? picturePaths = null)
     {
         var existing = await _dbContext.Questions.FindAsync(entity.Id);
         if (existing == null) return false;
@@ -76,7 +81,10 @@ public class QuestionService : IQuestionService
         existing.StudentId = entity.StudentId;
         existing.MistakeId = entity.MistakeId;
         existing.UpdatedAt = DateTime.UtcNow;
-        existing.PicturePaths = entity.PicturePaths;
+        if (picturePaths != null)
+        {
+            existing.PicturePaths = picturePaths.Count == 0 ? null : JsonSerializer.Serialize(picturePaths);
+        }
 
         var existingContent = await _dbContext.QuestionContents.FindAsync(entity.Id);
         if (content != null)
@@ -88,9 +96,9 @@ public class QuestionService : IQuestionService
             }
             else
             {
-                existingContent.Content = content.Content;
-                existingContent.CorrectAnswer = content.CorrectAnswer;
-                existingContent.Analysis = content.Analysis;
+                existingContent.Content = content.Content ?? existingContent.Content;
+                existingContent.CorrectAnswer = content.CorrectAnswer ?? existingContent.CorrectAnswer;
+                existingContent.Analysis = content.Analysis ?? existingContent.Analysis;
             }
         }
 
@@ -113,11 +121,11 @@ public class QuestionService : IQuestionService
         {
             var contentQuery = _dbContext.QuestionContents.AsQueryable();
             var keywordLower = keyword.ToLower();
-            var contentIds = contentQuery
+            var matchedContentQuestionIds = contentQuery
                 .Where(c => c.Content != null && c.Content.ToLower().Contains(keywordLower))
                 .Select(c => c.QuestionId);
 
-            query = query.Where(q => contentIds.Contains(q.Id));
+            query = query.Where(q => matchedContentQuestionIds.Contains(q.Id));
         }
 
         if (level.HasValue && level.Value > 0)
@@ -146,8 +154,9 @@ public class QuestionService : IQuestionService
             .Where(q => questionIds.Contains(q.Id))
             .ToListAsync();
 
+        var contentQIds = questionIds;
         var contents = await _dbContext.QuestionContents
-            .Where(c => questionIds.Contains(c.QuestionId))
+            .Where(c => contentQIds.Contains(c.QuestionId))
             .ToListAsync();
 
         var items = questions.Select(q => new QuestionWithContent
@@ -159,7 +168,7 @@ public class QuestionService : IQuestionService
         return (items, totalPages, totalCount);
     }
 
-    public async Task<List<QuestionWithContent>> GetByIdsAsync(List<string> ids)
+    public async Task<List<QuestionWithContent>> GetByIdsAsync(List<Guid> ids)
     {
         var questions = await _dbContext.Questions
             .Where(q => ids.Contains(q.Id))
@@ -176,7 +185,7 @@ public class QuestionService : IQuestionService
         }).ToList();
     }
 
-    public async Task<bool> DeleteAsync(string id)
+    public async Task<bool> DeleteAsync(Guid id)
     {
         var question = await _dbContext.Questions.FindAsync(id);
         if (question == null) return false;
@@ -191,6 +200,13 @@ public class QuestionWithContent
 {
     public Question Question { get; set; } = null!;
     public QuestionContent? Content { get; set; }
+
+    public List<string> GetPicturePaths()
+    {
+        if (string.IsNullOrEmpty(Question.PicturePaths))
+            return new List<string>();
+        return JsonSerializer.Deserialize<List<string>>(Question.PicturePaths) ?? new List<string>();
+    }
 }
 
 /// <summary>

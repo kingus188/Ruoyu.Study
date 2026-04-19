@@ -48,17 +48,9 @@ builder.Services.AddSingleton<IOssService>(new MinioOssService(
 
 // 注册领域服务
 builder.Services.AddScoped<IQuestionService, QuestionService>();
+builder.Services.AddScoped<IKnowledgeService, KnowledgeService>();
 builder.Services.AddScoped<IQuestionKnowledgeService, QuestionKnowledgeService>();
 builder.Services.AddScoped<IOssQuestionService, OssQuestionService>();
-
-// 注入 IMemoryCache 到 KnowledgeService（使用工厂覆盖接口绑定，确保缓存生效）
-builder.Services.AddScoped<KnowledgeService>(sp =>
-{
-    var dbContext = sp.GetRequiredService<QuestionBankDbContext>();
-    var cache = sp.GetRequiredService<IMemoryCache>();
-    return new KnowledgeService(dbContext, cache);
-});
-builder.Services.AddScoped<IKnowledgeService>(sp => sp.GetRequiredService<KnowledgeService>());
 
 // 注册 gRPC 服务（含验证拦截器和全局异常拦截器）
 builder.Services.AddGrpc(options =>
