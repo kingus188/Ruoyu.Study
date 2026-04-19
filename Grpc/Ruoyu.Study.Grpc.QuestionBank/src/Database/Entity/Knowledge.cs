@@ -44,6 +44,7 @@ public class Knowledge
     public string? UpdatedBy { get; set; }
 
     [Column("updated_at")]
+    [ConcurrencyCheck]
     public DateTime? UpdatedAt { get; set; }
 
     [ForeignKey("ParentId")]
