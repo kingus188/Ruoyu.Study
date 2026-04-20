@@ -59,6 +59,7 @@ public class CheckInDomainService
         item.IsCompleted = true;
         item.CompletedAt = DateTime.UtcNow;
         await _repository.UpdateItemAsync(item);
+        await _unitOfWork.SaveChangesAsync();
 
         var uncompletedCount = await _repository.GetUncompletedItemCountAsync(checkInId);
         if (uncompletedCount == 0)
@@ -68,10 +69,10 @@ public class CheckInDomainService
             {
                 checkIn.IsCompleted = true;
                 await _repository.UpdateAsync(checkIn);
+                await _unitOfWork.SaveChangesAsync();
             }
         }
 
-        await _unitOfWork.SaveChangesAsync();
         return true;
     }
 

@@ -1,7 +1,7 @@
 using Grpc.Core;
 using Mapster;
 using Ruoyu.Study.Student.Contract.Protos;
-using Ruoyu.Study.Student.Database.Entities;
+using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Services;
 
 namespace Ruoyu.Study.Student.Service;
@@ -26,8 +26,8 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Name is required"));
 
-        var entity = await _profileService.CreateAsync(request.Name, request.Grade, request.CurrentScore);
-        return entity.Adapt<StudentProfileDto>();
+        var model = await _profileService.CreateAsync(request.Name, request.Grade, request.CurrentScore);
+        return model.Adapt<StudentProfileDto>();
     }
 
     public override async Task<BoolResponse> UpdateStudentProfile(UpdateStudentProfileRequest request, ServerCallContext context)
@@ -89,7 +89,7 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
             Items = { items.Select(i => new CheckInItem
             {
                 ItemId = i.Id.ToString(),
-                Type = (CheckInItemType)i.Type,
+                Type = (Contract.Protos.CheckInItemType)i.Type,
                 IsCompleted = i.IsCompleted,
                 CompletedAt = i.CompletedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? ""
             })}

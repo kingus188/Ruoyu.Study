@@ -39,7 +39,6 @@ public class CheckInRepository : ICheckInRepository
             Id = m.Id,
             CheckInId = m.CheckInId,
             Type = m.Type,
-            WordId = m.WordId,
             IsCompleted = m.IsCompleted,
             CompletedAt = m.CompletedAt
         }).ToList();
@@ -65,7 +64,7 @@ public class CheckInRepository : ICheckInRepository
 
     public async Task<CheckInModel?> GetByIdAsync(Guid id)
     {
-        var entity = await _dbContext.CheckIns.FindAsync(id);
+        var entity = await _dbContext.CheckIns.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id);
         if (entity == null) return null;
 
         return new CheckInModel
@@ -88,7 +87,6 @@ public class CheckInRepository : ICheckInRepository
             Id = entity.Id,
             CheckInId = entity.CheckInId,
             Type = entity.Type,
-            WordId = entity.WordId,
             IsCompleted = entity.IsCompleted,
             CompletedAt = entity.CompletedAt
         };
@@ -138,7 +136,6 @@ public class CheckInRepository : ICheckInRepository
             Id = e.Id,
             CheckInId = e.CheckInId,
             Type = e.Type,
-            WordId = e.WordId,
             IsCompleted = e.IsCompleted,
             CompletedAt = e.CompletedAt
         }).ToList();
@@ -155,7 +152,6 @@ public class CheckInRepository : ICheckInRepository
             Id = e.Id,
             CheckInId = e.CheckInId,
             Type = e.Type,
-            WordId = e.WordId,
             IsCompleted = e.IsCompleted,
             CompletedAt = e.CompletedAt
         }).ToList();
@@ -167,6 +163,7 @@ public class CheckInRepository : ICheckInRepository
         if (entity == null) return false;
 
         entity.IsCompleted = model.IsCompleted;
+        _dbContext.Entry(entity).State = EntityState.Modified;
         return true;
     }
 
@@ -177,6 +174,7 @@ public class CheckInRepository : ICheckInRepository
 
         entity.IsCompleted = model.IsCompleted;
         entity.CompletedAt = model.CompletedAt;
+        _dbContext.Entry(entity).State = EntityState.Modified;
         return true;
     }
 

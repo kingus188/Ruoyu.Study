@@ -25,9 +25,9 @@ public class StudentDbContext : DbContext
         modelBuilder.Entity<CheckInEntity>(entity =>
         {
             entity.HasIndex(e => new { e.StudentId, e.Date }).IsUnique();
-            entity.HasOne<CheckInItemEntity>()
-                  .WithOne()
-                  .HasForeignKey<CheckInItemEntity>(d => d.CheckInId)
+            entity.HasMany<CheckInItemEntity>()
+                  .WithOne(i => i.CheckIn)
+                  .HasForeignKey(i => i.CheckInId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
 
