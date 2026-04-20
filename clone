@@ -1,0 +1,7 @@
+read -p "Enter Git repository URL: " REPO_URL && sudo docker run --rm -it \
+  --user 1000:1000 \
+  -w /app \
+  -v $(pwd):/app \
+  --entrypoint /bin/sh \
+  alpine/git:latest \
+  -c "git clone $REPO_URL ."
