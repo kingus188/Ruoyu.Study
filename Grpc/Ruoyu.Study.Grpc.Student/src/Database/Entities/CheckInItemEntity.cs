@@ -19,10 +19,6 @@ public class CheckInItemEntity
     [Column("type")]
     public int Type { get; set; }
 
-    [Column("word_id")]
-    [MaxLength(36)]
-    public string? WordId { get; set; }
-
     [Column("is_completed")]
     public bool IsCompleted { get; set; }
 

@@ -10,10 +10,8 @@ public class StudentDbContext : DbContext
     }
 
     public DbSet<StudentProfileEntity> StudentProfiles { get; set; } = null!;
-    public DbSet<StudentVocabularyEntity> StudentVocabularies { get; set; } = null!;
     public DbSet<CheckInEntity> CheckIns { get; set; } = null!;
     public DbSet<CheckInItemEntity> CheckInItems { get; set; } = null!;
-    public DbSet<VocabularyDailyStatEntity> VocabularyDailyStats { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -22,12 +20,6 @@ public class StudentDbContext : DbContext
         modelBuilder.Entity<StudentProfileEntity>(entity =>
         {
             entity.HasIndex(e => e.Name);
-        });
-
-        modelBuilder.Entity<StudentVocabularyEntity>(entity =>
-        {
-            entity.HasIndex(e => new { e.StudentId, e.BookId, e.WordId }).IsUnique();
-            entity.HasIndex(e => new { e.StudentId, e.BookId, e.NextReview });
         });
 
         modelBuilder.Entity<CheckInEntity>(entity =>
@@ -42,11 +34,6 @@ public class StudentDbContext : DbContext
         modelBuilder.Entity<CheckInItemEntity>(entity =>
         {
             entity.HasIndex(e => e.CheckInId);
-        });
-
-        modelBuilder.Entity<VocabularyDailyStatEntity>(entity =>
-        {
-            entity.HasIndex(e => new { e.StudentId, e.BookId, e.Date }).IsUnique();
         });
     }
 }

@@ -16,7 +16,6 @@ public class CheckInItemModel
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid CheckInId { get; set; }
     public int Type { get; set; }
-    public string? WordId { get; set; }
     public bool IsCompleted { get; set; }
     public DateTime? CompletedAt { get; set; }
 }

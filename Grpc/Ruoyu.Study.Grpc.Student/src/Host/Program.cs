@@ -14,13 +14,10 @@ builder.Services.AddDbContext<StudentDbContext>(options =>
 });
 
 builder.Services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
-builder.Services.AddScoped<IStudentVocabularyRepository, StudentVocabularyRepository>();
 builder.Services.AddScoped<ICheckInRepository, CheckInRepository>();
-builder.Services.AddScoped<IVocabularyDailyStatRepository, VocabularyDailyStatRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 builder.Services.AddScoped<StudentProfileDomainService>();
-builder.Services.AddScoped<VocabularyLearningDomainService>();
 builder.Services.AddScoped<CheckInDomainService>();
 
 builder.Services.AddGrpc();

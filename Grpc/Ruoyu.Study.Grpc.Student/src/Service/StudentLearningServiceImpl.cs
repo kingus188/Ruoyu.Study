@@ -9,16 +9,13 @@ namespace Ruoyu.Study.Student.Service;
 public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLearningGrpcServiceBase
 {
     private readonly StudentProfileDomainService _profileService;
-    private readonly VocabularyLearningDomainService _vocabularyService;
     private readonly CheckInDomainService _checkInService;
 
     public StudentLearningServiceImpl(
         StudentProfileDomainService profileService,
-        VocabularyLearningDomainService vocabularyService,
         CheckInDomainService checkInService)
     {
         _profileService = profileService;
-        _vocabularyService = vocabularyService;
         _checkInService = checkInService;
     }
 
@@ -68,95 +65,6 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
 
     #endregion
 
-    #region 词汇学习管理
-
-    public override async Task<ImportVocabularyResponse> ImportVocabulary(ImportVocabularyRequest request, ServerCallContext context)
-    {
-        if (string.IsNullOrWhiteSpace(request.StudentId) || string.IsNullOrWhiteSpace(request.BookId))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId and BookId are required"));
-
-        var (imported, skipped) = await _vocabularyService.ImportVocabularyAsync(
-            request.StudentId, request.BookId, request.WordIds.ToList());
-
-        return new ImportVocabularyResponse
-        {
-            ImportedCount = imported,
-            SkippedCount = skipped
-        };
-    }
-
-    public override async Task<VocabularyListResponse> GetReviewWords(GetReviewWordsRequest request, ServerCallContext context)
-    {
-        if (string.IsNullOrWhiteSpace(request.StudentId) || string.IsNullOrWhiteSpace(request.BookId))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId and BookId are required"));
-
-        if (request.Size > 100) request.Size = 100;
-
-        var words = await _vocabularyService.GetReviewWordsAsync(request.StudentId, request.BookId, request.Count);
-
-        return new VocabularyListResponse
-        {
-            Words = { words.Select(w => w.Adapt<StudentVocabularyDto>()) }
-        };
-    }
-
-    public override async Task<BoolResponse> RecordReview(RecordReviewRequest request, ServerCallContext context)
-    {
-        if (string.IsNullOrWhiteSpace(request.StudentId) ||
-            string.IsNullOrWhiteSpace(request.BookId) ||
-            string.IsNullOrWhiteSpace(request.WordId))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId, BookId and WordId are required"));
-
-        var result = await _vocabularyService.RecordReviewAsync(
-            request.StudentId, request.BookId, request.WordId, request.IsCorrect);
-
-        return new BoolResponse { Success = result };
-    }
-
-    public override async Task<LearningProgressDto> GetLearningProgress(GetLearningProgressRequest request, ServerCallContext context)
-    {
-        if (string.IsNullOrWhiteSpace(request.StudentId) || string.IsNullOrWhiteSpace(request.BookId))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId and BookId are required"));
-
-        var progress = await _vocabularyService.GetLearningProgressAsync(request.StudentId, request.BookId);
-
-        return new LearningProgressDto
-        {
-            BookId = progress.BookId,
-            Imported = progress.Imported,
-            Learned = progress.Learned,
-            Due = progress.Due,
-            Mastered = progress.Mastered,
-            CompletionRate = progress.CompletionRate
-        };
-    }
-
-    public override async Task<BookIdListResponse> GetSelectedBooks(IdRequest request, ServerCallContext context)
-    {
-        if (string.IsNullOrWhiteSpace(request.Id))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "Id is required"));
-
-        var bookIds = await _vocabularyService.GetSelectedBookIdsAsync(request.Id);
-
-        return new BookIdListResponse { BookIds = { bookIds } };
-    }
-
-    public override async Task<BoolResponse> UpdateMasteryLevel(UpdateMasteryLevelRequest request, ServerCallContext context)
-    {
-        if (string.IsNullOrWhiteSpace(request.StudentId) ||
-            string.IsNullOrWhiteSpace(request.BookId) ||
-            string.IsNullOrWhiteSpace(request.WordId))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId, BookId and WordId are required"));
-
-        var result = await _vocabularyService.UpdateMasteryLevelAsync(
-            request.StudentId, request.BookId, request.WordId,
-            (Domain.Services.MasteryLevel)request.Level);
-
-        return new BoolResponse { Success = result };
-    }
-
-    #endregion
-
     #region 打卡系统
 
     public override async Task<DailyCheckInDto> CreateDailyCheckIn(CreateDailyCheckInRequest request, ServerCallContext context)
@@ -182,7 +90,6 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
             {
                 ItemId = i.Id.ToString(),
                 Type = (CheckInItemType)i.Type,
-                WordId = i.WordId ?? "",
                 IsCompleted = i.IsCompleted,
                 CompletedAt = i.CompletedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? ""
             })}
@@ -261,50 +168,14 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         if (string.IsNullOrWhiteSpace(request.Id))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Id is required"));
 
-        var bookIds = await _vocabularyService.GetSelectedBookIdsAsync(request.Id);
-        var bookStats = new List<BookStat>();
-        int totalVocabulary = 0;
-        int masteredVocabulary = 0;
-
-        foreach (var bookId in bookIds)
-        {
-            var progress = await _vocabularyService.GetLearningProgressAsync(request.Id, bookId);
-            totalVocabulary += progress.Imported;
-            masteredVocabulary += progress.Mastered;
-
-            bookStats.Add(new BookStat
-            {
-                BookId = bookId,
-                TotalWords = progress.Imported,
-                LearnedWords = progress.Learned,
-                MasteredWords = progress.Mastered,
-                ProgressPercentage = progress.CompletionRate * 100
-            });
-        }
-
         var (consecutiveDays, totalCheckIns, _) = await _checkInService.GetConsecutiveDaysAsync(request.Id);
-
-        double averageAccuracy = 0;
-        if (totalVocabulary > 0)
-        {
-            averageAccuracy = 0.85;
-        }
 
         return new LearningStatsResponse
         {
             StudentId = request.Id,
-            TotalVocabulary = totalVocabulary,
-            MasteredVocabulary = masteredVocabulary,
             TotalCheckIns = totalCheckIns,
-            ConsecutiveDays = consecutiveDays,
-            AverageAccuracy = averageAccuracy,
-            BookStats = { bookStats }
+            ConsecutiveDays = consecutiveDays
         };
-    }
-
-    public override Task<VocabularyLearningHistoryResponse> GetVocabularyLearningHistory(GetVocabularyLearningHistoryRequest request, ServerCallContext context)
-    {
-        return Task.FromResult(new VocabularyLearningHistoryResponse());
     }
 
     #endregion
