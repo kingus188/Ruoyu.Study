@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-IMAGE_NAME="redis:7.4-alpine"
+IMAGE_NAME="redis:8.4.2-alpine3.22"
 CONTAINER_NAME="ruoyu-redis"
 VOLUME_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/data"
 REDIS_PASSWORD="redis123"
