@@ -1,8 +1,10 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
+using QuantumZhou.Identity.Database.Repositories;
+using QuantumZhou.Identity.Domain.Services.Sms;
 using QuantumZhou.Identity.Domain.Validators;
 using Xunit;
 
@@ -10,46 +12,27 @@ namespace QuantumZhou.Identity.Tests.Domain.Validators;
 
 public class SmsValidatorTests
 {
-    private static IdentityDbContext CreateInMemoryContext()
-    {
-        var options = new DbContextOptionsBuilder<IdentityDbContext>()
-            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
-            .Options;
-        return new IdentityDbContext(options);
-    }
-
     private static ILogger<SmsValidator> CreateLogger() => NullLogger<SmsValidator>.Instance;
 
     [Fact]
     public async Task ValidateAsync_WithValidSmsCode_ReturnsSuccess()
     {
-        var context = CreateInMemoryContext();
         var accountId = Guid.NewGuid();
-        var account = new AccountEntity
-        {
-            Id = accountId,
-            IsActive = true,
-            CreatedAt = DateTime.UtcNow
-        };
-        context.Accounts.Add(account);
+        var account = new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTime.UtcNow };
 
-        var userLogin = new UserLoginEntity
-        {
-            Id = Guid.NewGuid(),
-            AccountId = accountId,
-            ProviderName = IdentityConstants.AuthMethodSms,
-            ProviderUserId = "13800138000"
-        };
-        context.UserLogins.Add(userLogin);
-        await context.SaveChangesAsync();
+        var accountRepoMock = new Mock<IAccountRepository>();
+        accountRepoMock.Setup(r => r.GetByLoginProviderAsync(IdentityConstants.AuthMethodSms, "13800138000")).ReturnsAsync(account);
 
-        var validator = new SmsValidator(context, CreateLogger());
+        var otpMock = new Mock<IOtpService>();
+        otpMock.Setup(o => o.VerifyAsync("13800138000", "valid_code")).ReturnsAsync(true);
+
+        var validator = new SmsValidator(accountRepoMock.Object, otpMock.Object, CreateLogger());
 
         var result = await validator.ValidateAsync(new ValidationRequest
         {
             GrantType = IdentityConstants.GrantTypeSms,
             Phone = "13800138000",
-            Code = "123456"
+            Code = "valid_code"
         });
 
         Assert.True(result.IsSuccess);
@@ -60,8 +43,11 @@ public class SmsValidatorTests
     [Fact]
     public async Task ValidateAsync_WithWrongSmsCode_ReturnsFailure()
     {
-        var context = CreateInMemoryContext();
-        var validator = new SmsValidator(context, CreateLogger());
+        var otpMock = new Mock<IOtpService>();
+        otpMock.Setup(o => o.VerifyAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(false);
+        var accountRepoMock = new Mock<IAccountRepository>();
+
+        var validator = new SmsValidator(accountRepoMock.Object, otpMock.Object, CreateLogger());
 
         var result = await validator.ValidateAsync(new ValidationRequest
         {
@@ -77,8 +63,9 @@ public class SmsValidatorTests
     [Fact]
     public async Task ValidateAsync_WithEmptyPhoneOrCode_ReturnsFailure()
     {
-        var context = CreateInMemoryContext();
-        var validator = new SmsValidator(context, CreateLogger());
+        var otpMock = new Mock<IOtpService>();
+        var accountRepoMock = new Mock<IAccountRepository>();
+        var validator = new SmsValidator(accountRepoMock.Object, otpMock.Object, CreateLogger());
 
         var result = await validator.ValidateAsync(new ValidationRequest
         {
@@ -94,14 +81,19 @@ public class SmsValidatorTests
     [Fact]
     public async Task ValidateAsync_WithUnregisteredPhone_ReturnsFailure()
     {
-        var context = CreateInMemoryContext();
-        var validator = new SmsValidator(context, CreateLogger());
+        var accountRepoMock = new Mock<IAccountRepository>();
+        accountRepoMock.Setup(r => r.GetByLoginProviderAsync(IdentityConstants.AuthMethodSms, "13800138000")).ReturnsAsync((AccountEntity?)null);
+
+        var otpMock = new Mock<IOtpService>();
+        otpMock.Setup(o => o.VerifyAsync("13800138000", "valid_code")).ReturnsAsync(true);
+
+        var validator = new SmsValidator(accountRepoMock.Object, otpMock.Object, CreateLogger());
 
         var result = await validator.ValidateAsync(new ValidationRequest
         {
             GrantType = IdentityConstants.GrantTypeSms,
             Phone = "13800138000",
-            Code = "123456"
+            Code = "valid_code"
         });
 
         Assert.False(result.IsSuccess);
@@ -111,33 +103,22 @@ public class SmsValidatorTests
     [Fact]
     public async Task ValidateAsync_WithInactiveAccount_ReturnsFailure()
     {
-        var context = CreateInMemoryContext();
         var accountId = Guid.NewGuid();
-        var account = new AccountEntity
-        {
-            Id = accountId,
-            IsActive = false,
-            CreatedAt = DateTime.UtcNow
-        };
-        context.Accounts.Add(account);
+        var account = new AccountEntity { Id = accountId, IsActive = false, CreatedAt = DateTime.UtcNow };
 
-        var userLogin = new UserLoginEntity
-        {
-            Id = Guid.NewGuid(),
-            AccountId = accountId,
-            ProviderName = IdentityConstants.AuthMethodSms,
-            ProviderUserId = "13800138000"
-        };
-        context.UserLogins.Add(userLogin);
-        await context.SaveChangesAsync();
+        var accountRepoMock = new Mock<IAccountRepository>();
+        accountRepoMock.Setup(r => r.GetByLoginProviderAsync(IdentityConstants.AuthMethodSms, "13800138000")).ReturnsAsync(account);
 
-        var validator = new SmsValidator(context, CreateLogger());
+        var otpMock = new Mock<IOtpService>();
+        otpMock.Setup(o => o.VerifyAsync("13800138000", "valid_code")).ReturnsAsync(true);
+
+        var validator = new SmsValidator(accountRepoMock.Object, otpMock.Object, CreateLogger());
 
         var result = await validator.ValidateAsync(new ValidationRequest
         {
             GrantType = IdentityConstants.GrantTypeSms,
             Phone = "13800138000",
-            Code = "123456"
+            Code = "valid_code"
         });
 
         Assert.False(result.IsSuccess);
@@ -147,8 +128,9 @@ public class SmsValidatorTests
     [Fact]
     public void GrantType_ReturnsSms()
     {
-        var context = CreateInMemoryContext();
-        var validator = new SmsValidator(context, CreateLogger());
+        var otpMock = new Mock<IOtpService>();
+        var accountRepoMock = new Mock<IAccountRepository>();
+        var validator = new SmsValidator(accountRepoMock.Object, otpMock.Object, CreateLogger());
 
         Assert.Equal(IdentityConstants.GrantTypeSms, validator.GrantType);
     }

@@ -270,9 +270,19 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             return ValidationResult.Failure("App registration has expired");
         }
 
-        if (!FixedTimeEquals(app.AppSecret, appSecret))
+        if (!string.IsNullOrEmpty(app.AppSecretHash))
         {
-            return ValidationResult.Failure("AppSecret mismatch");
+            if (!BCrypt.Net.BCrypt.Verify(appSecret, app.AppSecretHash))
+            {
+                return ValidationResult.Failure("AppSecret mismatch");
+            }
+        }
+        else
+        {
+            if (!FixedTimeEquals(app.AppSecret, appSecret))
+            {
+                return ValidationResult.Failure("AppSecret mismatch");
+            }
         }
 
         return ValidationResult.Success(null!, "Gateway");

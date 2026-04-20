@@ -1,17 +1,20 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using QuantumZhou.Identity.Database;
+using QuantumZhou.Identity.Database.Repositories;
+using QuantumZhou.Identity.Domain.Services.WeChat;
 
 namespace QuantumZhou.Identity.Domain.Validators;
 
 public class WechatValidator : IIdentityValidator
 {
-    private readonly IdentityDbContext _dbContext;
+    private readonly IAccountRepository _accountRepository;
+    private readonly IWechatApiClient _wechatApiClient;
     private readonly ILogger<WechatValidator> _logger;
 
-    public WechatValidator(IdentityDbContext dbContext, ILogger<WechatValidator> logger)
+    public WechatValidator(IAccountRepository accountRepository, IWechatApiClient wechatApiClient, ILogger<WechatValidator> logger)
     {
-        _dbContext = dbContext;
+        _accountRepository = accountRepository;
+        _wechatApiClient = wechatApiClient;
         _logger = logger;
     }
 
@@ -25,24 +28,23 @@ public class WechatValidator : IIdentityValidator
             return ValidationResult.Failure("WeChat code cannot be empty");
         }
 
-        var openId = await GetWechatOpenIdAsync(request.WechatCode);
+        var openId = await _wechatApiClient.CodeToSessionAsync(request.WechatCode);
         if (string.IsNullOrEmpty(openId))
         {
             _logger.LogWarning("WeChat validation failed: failed to get OpenId");
             return ValidationResult.Failure("WeChat authentication failed");
         }
 
-        var userLogin = await _dbContext.UserLogins
-            .FirstOrDefaultAsync(l => l.ProviderName == IdentityConstants.AuthMethodWechat && l.ProviderUserId == openId);
+        var account = await _accountRepository.GetByLoginProviderAsync(
+            IdentityConstants.AuthMethodWechat, openId);
 
-        if (userLogin == null)
+        if (account == null)
         {
             _logger.LogWarning("WeChat validation failed: WeChat not bound to any account, OpenId={OpenId}", openId);
             return ValidationResult.Failure("WeChat is not bound to any account");
         }
 
-        var account = await _dbContext.Accounts.FirstOrDefaultAsync(a => a.Id == userLogin.AccountId);
-        if (account == null || !account.IsActive)
+        if (!account.IsActive)
         {
             _logger.LogWarning("WeChat validation failed: account not found or disabled, OpenId={OpenId}", openId);
             return ValidationResult.Failure("Account is disabled");
@@ -50,11 +52,5 @@ public class WechatValidator : IIdentityValidator
 
         _logger.LogInformation("WeChat validated successfully: OpenId={OpenId}, AccountId={AccountId}", openId, account.Id);
         return ValidationResult.Success(account, IdentityConstants.AuthMethodWechat);
-    }
-
-    private Task<string?> GetWechatOpenIdAsync(string code)
-    {
-        // TODO: Call WeChat API https://api.weixin.qq.com/sns/jscode2session
-        return Task.FromResult<string?>($"wechat_openid_{code}");
     }
 }

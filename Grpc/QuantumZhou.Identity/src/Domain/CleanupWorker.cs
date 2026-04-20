@@ -3,18 +3,21 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using QuantumZhou.Identity.Database;
+using QuantumZhou.Identity.Database.Repositories;
 
 namespace QuantumZhou.Identity.Domain;
 
 public class CleanupWorker : BackgroundService
 {
     private readonly IServiceProvider _serviceProvider;
+    private readonly IKeyManager _keyManager;
     private readonly ILogger<CleanupWorker> _logger;
     private readonly TimeSpan _interval = TimeSpan.FromHours(IdentityConstants.CleanupIntervalHours);
 
-    public CleanupWorker(IServiceProvider serviceProvider, ILogger<CleanupWorker> logger)
+    public CleanupWorker(IServiceProvider serviceProvider, IKeyManager keyManager, ILogger<CleanupWorker> logger)
     {
         _serviceProvider = serviceProvider;
+        _keyManager = keyManager;
         _logger = logger;
     }
 
@@ -42,42 +45,38 @@ public class CleanupWorker : BackgroundService
         _logger.LogInformation("Starting cleanup of expired data...");
 
         using var scope = _serviceProvider.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        var refreshTokenRepo = scope.ServiceProvider.GetRequiredService<IRefreshTokenRepository>();
+        var appRegRepo = scope.ServiceProvider.GetRequiredService<IAppRegistrationRepository>();
+        var securityKeyRepo = scope.ServiceProvider.GetRequiredService<ISecurityKeyRepository>();
 
-        var expiredRefreshTokens = await dbContext.RefreshTokens
-            .Where(r => r.IsRevoked || r.ExpiresAt < DateTime.UtcNow)
-            .ToListAsync(cancellationToken);
-
-        if (expiredRefreshTokens.Count > 0)
+        var deletedTokens = await refreshTokenRepo.RemoveExpiredAndRevokedAsync();
+        if (deletedTokens > 0)
         {
-            dbContext.RefreshTokens.RemoveRange(expiredRefreshTokens);
-            _logger.LogInformation("Deleted {Count} expired refresh tokens", expiredRefreshTokens.Count);
+            _logger.LogInformation("Deleted {Count} expired/revoked refresh tokens", deletedTokens);
         }
 
-        var expiredAppRegistrations = await dbContext.AppRegistrations
-            .Where(a => a.CallbackExpiresAt.HasValue && a.CallbackExpiresAt < DateTime.UtcNow)
+        var expiredApps = await scope.ServiceProvider.GetRequiredService<IdentityDbContext>()
+            .AppRegistrations
+            .Where(a => a.CallbackExpiresAt.HasValue && a.CallbackExpiresAt < DateTime.UtcNow && a.IsActive)
             .ToListAsync(cancellationToken);
 
-        if (expiredAppRegistrations.Count > 0)
+        if (expiredApps.Count > 0)
         {
-            foreach (var registration in expiredAppRegistrations)
+            foreach (var registration in expiredApps)
             {
                 registration.IsActive = false;
             }
-            _logger.LogInformation("Deactivated {Count} expired app registrations", expiredAppRegistrations.Count);
+            await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().SaveChangesAsync(cancellationToken);
+            _logger.LogInformation("Deactivated {Count} expired app registrations", expiredApps.Count);
         }
 
-        var expiredKeys = await dbContext.SecurityKeys
-            .Where(k => k.ExpiresAt < DateTime.UtcNow && !k.IsActive)
-            .ToListAsync(cancellationToken);
+        await securityKeyRepo.RemoveExpiredInactiveAsync();
 
-        if (expiredKeys.Count > 0)
+        if (_keyManager.NeedsKeyRotation())
         {
-            dbContext.SecurityKeys.RemoveRange(expiredKeys);
-            _logger.LogInformation("Deleted {Count} expired RSA keys", expiredKeys.Count);
+            _keyManager.RotateKey();
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
         _logger.LogInformation("Cleanup task completed");
     }
 }

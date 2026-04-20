@@ -1,17 +1,23 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using QuantumZhou.Identity.Database;
+using QuantumZhou.Identity.Database.Repositories;
+using QuantumZhou.Identity.Domain.Services.Sms;
 
 namespace QuantumZhou.Identity.Domain.Validators;
 
 public class SmsValidator : IIdentityValidator
 {
-    private readonly IdentityDbContext _dbContext;
+    private readonly IAccountRepository _accountRepository;
+    private readonly IOtpService _otpService;
     private readonly ILogger<SmsValidator> _logger;
 
-    public SmsValidator(IdentityDbContext dbContext, ILogger<SmsValidator> logger)
+    public SmsValidator(
+        IAccountRepository accountRepository,
+        IOtpService otpService,
+        ILogger<SmsValidator> logger)
     {
-        _dbContext = dbContext;
+        _accountRepository = accountRepository;
+        _otpService = otpService;
         _logger = logger;
     }
 
@@ -25,24 +31,23 @@ public class SmsValidator : IIdentityValidator
             return ValidationResult.Failure("Phone or code cannot be empty");
         }
 
-        // TODO: Verify SMS code from Redis cache
-        if (request.Code != "123456")
+        var verified = await _otpService.VerifyAsync(request.Phone, request.Code);
+        if (!verified)
         {
             _logger.LogWarning("SMS validation failed: wrong or expired code, Phone={Phone}", request.Phone);
             return ValidationResult.Failure("Wrong or expired verification code");
         }
 
-        var userLogin = await _dbContext.UserLogins
-            .FirstOrDefaultAsync(l => l.ProviderName == IdentityConstants.AuthMethodSms && l.ProviderUserId == request.Phone);
+        var account = await _accountRepository.GetByLoginProviderAsync(
+            IdentityConstants.AuthMethodSms, request.Phone);
 
-        if (userLogin == null)
+        if (account == null)
         {
             _logger.LogWarning("SMS validation failed: phone not registered, Phone={Phone}", request.Phone);
             return ValidationResult.Failure("Phone number not registered");
         }
 
-        var account = await _dbContext.Accounts.FirstOrDefaultAsync(a => a.Id == userLogin.AccountId);
-        if (account == null || !account.IsActive)
+        if (!account.IsActive)
         {
             _logger.LogWarning("SMS validation failed: account disabled, Phone={Phone}", request.Phone);
             return ValidationResult.Failure("Account is disabled");

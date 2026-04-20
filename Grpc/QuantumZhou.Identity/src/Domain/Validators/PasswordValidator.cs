@@ -1,18 +1,26 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using QuantumZhou.Identity.Database;
-using QuantumZhou.Identity.Database.Entity;
+using QuantumZhou.Identity.Database.Repositories;
+using QuantumZhou.Identity.Domain.Services;
 
 namespace QuantumZhou.Identity.Domain.Validators;
 
 public class PasswordValidator : IIdentityValidator
 {
-    private readonly IdentityDbContext _dbContext;
+    private readonly IPasswordCredentialRepository _passwordCredentialRepository;
+    private readonly IAccountRepository _accountRepository;
+    private readonly IPasswordHasher _passwordHasher;
     private readonly ILogger<PasswordValidator> _logger;
 
-    public PasswordValidator(IdentityDbContext dbContext, ILogger<PasswordValidator> logger)
+    public PasswordValidator(
+        IPasswordCredentialRepository passwordCredentialRepository,
+        IAccountRepository accountRepository,
+        IPasswordHasher passwordHasher,
+        ILogger<PasswordValidator> logger)
     {
-        _dbContext = dbContext;
+        _passwordCredentialRepository = passwordCredentialRepository;
+        _accountRepository = accountRepository;
+        _passwordHasher = passwordHasher;
         _logger = logger;
     }
 
@@ -26,8 +34,7 @@ public class PasswordValidator : IIdentityValidator
             return ValidationResult.Failure("Username or password cannot be empty");
         }
 
-        var credential = await _dbContext.PasswordCredentials
-            .FirstOrDefaultAsync(c => c.Username == request.Username);
+        var credential = await _passwordCredentialRepository.GetByUsernameAsync(request.Username);
 
         if (credential == null)
         {
@@ -35,14 +42,14 @@ public class PasswordValidator : IIdentityValidator
             return ValidationResult.Failure("Wrong username or password");
         }
 
-        var account = await _dbContext.Accounts.FirstOrDefaultAsync(a => a.Id == credential.AccountId);
+        var account = await _accountRepository.GetByIdAsync(credential.AccountId);
         if (account == null || !account.IsActive)
         {
             _logger.LogWarning("Password validation failed: account not found or disabled, Username={Username}", request.Username);
             return ValidationResult.Failure("Account is disabled");
         }
 
-        if (!VerifyPasswordHash(request.Password, credential.PasswordHash))
+        if (!_passwordHasher.VerifyPassword(request.Password, credential.PasswordHash))
         {
             _logger.LogWarning("Password validation failed: wrong password, Username={Username}", request.Username);
             return ValidationResult.Failure("Wrong username or password");
@@ -50,20 +57,5 @@ public class PasswordValidator : IIdentityValidator
 
         _logger.LogInformation("Password validated successfully: Username={Username}", request.Username);
         return ValidationResult.Success(account, IdentityConstants.AuthMethodPassword, credential.Username);
-    }
-
-    private static bool VerifyPasswordHash(string password, string storedHash)
-    {
-        return BCrypt.Net.BCrypt.Verify(password, storedHash);
-    }
-}
-
-public static class PasswordHasher
-{
-    private const int WorkFactor = IdentityConstants.BCryptWorkFactor;
-
-    public static string HashPassword(string password)
-    {
-        return BCrypt.Net.BCrypt.HashPassword(password, WorkFactor);
     }
 }

@@ -60,12 +60,11 @@ public class IdentityDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.AccountId).HasColumnName("account_id");
-            entity.Property(e => e.TokenValue).HasColumnName("token_value").HasMaxLength(IdentityConstants.MaxTokenValueLength);
+            entity.Property(e => e.TokenValue).HasColumnName("token_value").HasMaxLength(IdentityConstants.MaxRefreshTokenLength);
             entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
-            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
             entity.Property(e => e.IsRevoked).HasColumnName("is_revoked");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
             entity.HasIndex(e => e.TokenValue).IsUnique();
-            entity.HasIndex(e => e.AccountId);
         });
 
         modelBuilder.Entity<AppRegistrationEntity>(entity =>
@@ -75,6 +74,7 @@ public class IdentityDbContext : DbContext
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.AppId).HasColumnName("app_id").HasMaxLength(IdentityConstants.MaxAppIdLength);
             entity.Property(e => e.AppSecret).HasColumnName("app_secret").HasMaxLength(IdentityConstants.MaxAppSecretLength);
+            entity.Property(e => e.AppSecretHash).HasColumnName("app_secret_hash").HasMaxLength(IdentityConstants.MaxPasswordHashLength);
             entity.Property(e => e.AppName).HasColumnName("app_name").HasMaxLength(IdentityConstants.MaxAppNameLength);
             entity.Property(e => e.CallbackUrl).HasColumnName("callback_url").HasMaxLength(IdentityConstants.MaxCallbackUrlLength);
             entity.Property(e => e.IsActive).HasColumnName("is_active");

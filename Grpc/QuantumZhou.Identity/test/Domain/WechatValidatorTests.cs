@@ -1,8 +1,10 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
+using QuantumZhou.Identity.Database.Repositories;
+using QuantumZhou.Identity.Domain.Services.WeChat;
 using QuantumZhou.Identity.Domain.Validators;
 using Xunit;
 
@@ -10,45 +12,26 @@ namespace QuantumZhou.Identity.Tests.Domain.Validators;
 
 public class WechatValidatorTests
 {
-    private static IdentityDbContext CreateInMemoryContext()
-    {
-        var options = new DbContextOptionsBuilder<IdentityDbContext>()
-            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
-            .Options;
-        return new IdentityDbContext(options);
-    }
-
     private static ILogger<WechatValidator> CreateLogger() => NullLogger<WechatValidator>.Instance;
 
     [Fact]
     public async Task ValidateAsync_WithValidWechatCode_ReturnsSuccess()
     {
-        var context = CreateInMemoryContext();
         var accountId = Guid.NewGuid();
-        var account = new AccountEntity
-        {
-            Id = accountId,
-            IsActive = true,
-            CreatedAt = DateTime.UtcNow
-        };
-        context.Accounts.Add(account);
+        var account = new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTime.UtcNow };
 
-        var userLogin = new UserLoginEntity
-        {
-            Id = Guid.NewGuid(),
-            AccountId = accountId,
-            ProviderName = IdentityConstants.AuthMethodWechat,
-            ProviderUserId = "wechat_openid_test_code"
-        };
-        context.UserLogins.Add(userLogin);
-        await context.SaveChangesAsync();
+        var accountRepoMock = new Mock<IAccountRepository>();
+        accountRepoMock.Setup(r => r.GetByLoginProviderAsync(IdentityConstants.AuthMethodWechat, "test_openid")).ReturnsAsync(account);
 
-        var validator = new WechatValidator(context, CreateLogger());
+        var wechatMock = new Mock<IWechatApiClient>();
+        wechatMock.Setup(w => w.CodeToSessionAsync("valid_code")).ReturnsAsync("test_openid");
+
+        var validator = new WechatValidator(accountRepoMock.Object, wechatMock.Object, CreateLogger());
 
         var result = await validator.ValidateAsync(new ValidationRequest
         {
             GrantType = IdentityConstants.GrantTypeWechat,
-            WechatCode = "test_code"
+            WechatCode = "valid_code"
         });
 
         Assert.True(result.IsSuccess);
@@ -59,8 +42,9 @@ public class WechatValidatorTests
     [Fact]
     public async Task ValidateAsync_WithEmptyWechatCode_ReturnsFailure()
     {
-        var context = CreateInMemoryContext();
-        var validator = new WechatValidator(context, CreateLogger());
+        var wechatMock = new Mock<IWechatApiClient>();
+        var accountRepoMock = new Mock<IAccountRepository>();
+        var validator = new WechatValidator(accountRepoMock.Object, wechatMock.Object, CreateLogger());
 
         var result = await validator.ValidateAsync(new ValidationRequest
         {
@@ -75,8 +59,13 @@ public class WechatValidatorTests
     [Fact]
     public async Task ValidateAsync_WithUnboundWechat_ReturnsFailure()
     {
-        var context = CreateInMemoryContext();
-        var validator = new WechatValidator(context, CreateLogger());
+        var accountRepoMock = new Mock<IAccountRepository>();
+        accountRepoMock.Setup(r => r.GetByLoginProviderAsync(IdentityConstants.AuthMethodWechat, "unbound_openid")).ReturnsAsync((AccountEntity?)null);
+
+        var wechatMock = new Mock<IWechatApiClient>();
+        wechatMock.Setup(w => w.CodeToSessionAsync("unbound_code")).ReturnsAsync("unbound_openid");
+
+        var validator = new WechatValidator(accountRepoMock.Object, wechatMock.Object, CreateLogger());
 
         var result = await validator.ValidateAsync(new ValidationRequest
         {
@@ -91,32 +80,21 @@ public class WechatValidatorTests
     [Fact]
     public async Task ValidateAsync_WithInactiveAccount_ReturnsFailure()
     {
-        var context = CreateInMemoryContext();
         var accountId = Guid.NewGuid();
-        var account = new AccountEntity
-        {
-            Id = accountId,
-            IsActive = false,
-            CreatedAt = DateTime.UtcNow
-        };
-        context.Accounts.Add(account);
+        var account = new AccountEntity { Id = accountId, IsActive = false, CreatedAt = DateTime.UtcNow };
 
-        var userLogin = new UserLoginEntity
-        {
-            Id = Guid.NewGuid(),
-            AccountId = accountId,
-            ProviderName = IdentityConstants.AuthMethodWechat,
-            ProviderUserId = "wechat_openid_test_code"
-        };
-        context.UserLogins.Add(userLogin);
-        await context.SaveChangesAsync();
+        var accountRepoMock = new Mock<IAccountRepository>();
+        accountRepoMock.Setup(r => r.GetByLoginProviderAsync(IdentityConstants.AuthMethodWechat, "test_openid")).ReturnsAsync(account);
 
-        var validator = new WechatValidator(context, CreateLogger());
+        var wechatMock = new Mock<IWechatApiClient>();
+        wechatMock.Setup(w => w.CodeToSessionAsync("valid_code")).ReturnsAsync("test_openid");
+
+        var validator = new WechatValidator(accountRepoMock.Object, wechatMock.Object, CreateLogger());
 
         var result = await validator.ValidateAsync(new ValidationRequest
         {
             GrantType = IdentityConstants.GrantTypeWechat,
-            WechatCode = "test_code"
+            WechatCode = "valid_code"
         });
 
         Assert.False(result.IsSuccess);
@@ -124,10 +102,30 @@ public class WechatValidatorTests
     }
 
     [Fact]
+    public async Task ValidateAsync_WithFailedWechatApi_ReturnsFailure()
+    {
+        var wechatMock = new Mock<IWechatApiClient>();
+        wechatMock.Setup(w => w.CodeToSessionAsync(It.IsAny<string>())).ReturnsAsync((string?)null);
+        var accountRepoMock = new Mock<IAccountRepository>();
+
+        var validator = new WechatValidator(accountRepoMock.Object, wechatMock.Object, CreateLogger());
+
+        var result = await validator.ValidateAsync(new ValidationRequest
+        {
+            GrantType = IdentityConstants.GrantTypeWechat,
+            WechatCode = "invalid_code"
+        });
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("WeChat authentication failed", result.ErrorMessage);
+    }
+
+    [Fact]
     public void GrantType_ReturnsWechatCode()
     {
-        var context = CreateInMemoryContext();
-        var validator = new WechatValidator(context, CreateLogger());
+        var wechatMock = new Mock<IWechatApiClient>();
+        var accountRepoMock = new Mock<IAccountRepository>();
+        var validator = new WechatValidator(accountRepoMock.Object, wechatMock.Object, CreateLogger());
 
         Assert.Equal(IdentityConstants.GrantTypeWechat, validator.GrantType);
     }

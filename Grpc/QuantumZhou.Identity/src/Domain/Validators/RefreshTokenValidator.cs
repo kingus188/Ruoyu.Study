@@ -1,17 +1,19 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using QuantumZhou.Identity.Database;
+using QuantumZhou.Identity.Database.Repositories;
 
 namespace QuantumZhou.Identity.Domain.Validators;
 
 public class RefreshTokenValidator : IIdentityValidator
 {
-    private readonly IdentityDbContext _dbContext;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAccountRepository _accountRepository;
     private readonly ILogger<RefreshTokenValidator> _logger;
 
-    public RefreshTokenValidator(IdentityDbContext dbContext, ILogger<RefreshTokenValidator> logger)
+    public RefreshTokenValidator(IRefreshTokenRepository refreshTokenRepository, IAccountRepository accountRepository, ILogger<RefreshTokenValidator> logger)
     {
-        _dbContext = dbContext;
+        _refreshTokenRepository = refreshTokenRepository;
+        _accountRepository = accountRepository;
         _logger = logger;
     }
 
@@ -25,8 +27,7 @@ public class RefreshTokenValidator : IIdentityValidator
             return ValidationResult.Failure("Refresh token cannot be empty");
         }
 
-        var refreshToken = await _dbContext.RefreshTokens
-            .FirstOrDefaultAsync(r => r.TokenValue == request.RefreshToken);
+        var refreshToken = await _refreshTokenRepository.GetByTokenValueAsync(request.RefreshToken);
 
         if (refreshToken == null)
         {
@@ -46,7 +47,7 @@ public class RefreshTokenValidator : IIdentityValidator
             return ValidationResult.Failure("Refresh token has expired");
         }
 
-        var account = await _dbContext.Accounts.FirstOrDefaultAsync(a => a.Id == refreshToken.AccountId);
+        var account = await _accountRepository.GetByIdAsync(refreshToken.AccountId);
         if (account == null || !account.IsActive)
         {
             _logger.LogWarning("Refresh token validation failed: account not found or disabled, AccountId={AccountId}", refreshToken.AccountId);

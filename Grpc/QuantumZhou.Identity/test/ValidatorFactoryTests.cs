@@ -12,7 +12,6 @@ public class ValidatorFactoryTests
     [Fact]
     public void GetSupportedGrantTypes_ReturnsAllRegisteredTypes()
     {
-        // Arrange
         var validators = new IIdentityValidator[]
         {
             new MockValidator("password"),
@@ -21,10 +20,8 @@ public class ValidatorFactoryTests
         };
         var factory = new ValidatorFactory(validators, CreateLogger());
 
-        // Act
         var types = factory.GetSupportedGrantTypes().ToList();
 
-        // Assert
         Assert.Contains("password", types);
         Assert.Contains("sms", types);
         Assert.Contains("refresh_token", types);
@@ -33,52 +30,41 @@ public class ValidatorFactoryTests
     [Fact]
     public void IsSupportedGrantType_WithValidType_ReturnsTrue()
     {
-        // Arrange
         var validators = new IIdentityValidator[] { new MockValidator("password") };
         var factory = new ValidatorFactory(validators, CreateLogger());
 
-        // Act & Assert
         Assert.True(factory.IsSupportedGrantType("password"));
     }
 
     [Fact]
     public void IsSupportedGrantType_WithInvalidType_ReturnsFalse()
     {
-        // Arrange
         var validators = new IIdentityValidator[] { new MockValidator("password") };
         var factory = new ValidatorFactory(validators, CreateLogger());
 
-        // Act & Assert
         Assert.False(factory.IsSupportedGrantType("invalid"));
     }
 
     [Fact]
     public void GetValidator_WithValidType_ReturnsValidator()
     {
-        // Arrange
         var validators = new IIdentityValidator[] { new MockValidator("password") };
         var factory = new ValidatorFactory(validators, CreateLogger());
 
-        // Act
         var validator = factory.GetValidator("password");
 
-        // Assert
         Assert.NotNull(validator);
         Assert.Equal("password", validator.GrantType);
     }
 
     [Fact]
-    public void GetValidator_WithInvalidType_ReturnsNull()
+    public void GetValidator_WithInvalidType_ThrowsKeyNotFoundException()
     {
-        // Arrange
         var validators = new IIdentityValidator[] { new MockValidator("password") };
         var factory = new ValidatorFactory(validators, CreateLogger());
 
-        // Act
-        var validator = factory.GetValidator("invalid");
-
-        // Assert
-        Assert.Null(validator);
+        var ex = Assert.Throws<KeyNotFoundException>(() => factory.GetValidator("invalid"));
+        Assert.Contains("invalid", ex.Message);
     }
 
     private class MockValidator : IIdentityValidator

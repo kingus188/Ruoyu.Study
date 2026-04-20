@@ -1,11 +1,11 @@
 using System.Security.Cryptography;
 using System.Text;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
+using QuantumZhou.Identity.Database.Repositories;
 
 namespace QuantumZhou.Identity.Domain;
 
@@ -13,6 +13,7 @@ public interface IKeyManager
 {
     RsaSecurityKey GetCurrentKey();
     bool NeedsKeyRotation();
+    void RotateKey();
 }
 
 public class KeyManager : IKeyManager
@@ -57,49 +58,37 @@ public class KeyManager : IKeyManager
     public bool NeedsKeyRotation()
     {
         using var scope = _scopeFactory.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-        var keyEntity = dbContext.SecurityKeys
-            .OrderByDescending(k => k.CreatedAt)
-            .FirstOrDefault();
+        var keyRepo = scope.ServiceProvider.GetRequiredService<ISecurityKeyRepository>();
+        var keyEntity = keyRepo.GetLatestKeyAsync().Result;
 
         if (keyEntity == null) return true;
 
         return keyEntity.ExpiresAt < DateTime.UtcNow;
     }
 
-    private RsaSecurityKey LoadOrCreateKey()
-    {
-        using var scope = _scopeFactory.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-        var keyEntity = dbContext.SecurityKeys
-            .Where(k => k.IsActive && k.ExpiresAt > DateTime.UtcNow)
-            .OrderByDescending(k => k.CreatedAt)
-            .FirstOrDefault();
-
-        if (keyEntity != null)
-        {
-            _logger.LogInformation("从数据库加载 RSA 密钥，KeyId: {KeyId}", keyEntity.KeyId);
-            return LoadKeyFromEntity(keyEntity);
-        }
-
-        return GenerateAndSaveNewKey(scope);
-    }
-
-    private RsaSecurityKey GenerateAndSaveNewKey(IServiceScope scope)
+    public void RotateKey()
     {
         lock (_keyLock)
         {
-            var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-            var existingKey = dbContext.SecurityKeys
-                .Where(k => k.IsActive && k.ExpiresAt > DateTime.UtcNow)
-                .FirstOrDefault();
+            using var scope = _scopeFactory.CreateScope();
+            var keyRepo = scope.ServiceProvider.GetRequiredService<ISecurityKeyRepository>();
+            var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+            var existingKey = keyRepo.GetActiveKeyAsync().Result;
+
+            if (existingKey != null && existingKey.ExpiresAt > DateTime.UtcNow.AddDays(IdentityConstants.KeyRotationDays / 2))
+            {
+                _logger.LogDebug("Active key still has sufficient lifetime, skipping rotation");
+                return;
+            }
+
+            _logger.LogInformation("Rotating RSA key pair");
 
             if (existingKey != null)
             {
-                return LoadKeyFromEntity(existingKey);
+                existingKey.IsActive = false;
+                unitOfWork.SaveChangesAsync().Wait();
             }
-
-            _logger.LogInformation("生成新的 RSA 密钥对");
 
             using var rsa = RSA.Create(2048);
             var parameters = rsa.ExportParameters(true);
@@ -121,10 +110,71 @@ public class KeyManager : IKeyManager
                 IsActive = true
             };
 
-            dbContext.SecurityKeys.Add(keyEntity);
-            dbContext.SaveChanges();
+            keyRepo.AddAsync(keyEntity).Wait();
 
-            _logger.LogInformation("RSA 私钥已加密存储，KeyId: {KeyId}", keyEntity.KeyId);
+            _logger.LogInformation("RSA key rotated, new KeyId: {KeyId}", keyEntity.KeyId);
+
+            var key = new RsaSecurityKey(parameters)
+            {
+                KeyId = keyEntity.KeyId
+            };
+
+            _currentKey = key;
+        }
+    }
+
+    private RsaSecurityKey LoadOrCreateKey()
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var keyRepo = scope.ServiceProvider.GetRequiredService<ISecurityKeyRepository>();
+        var keyEntity = keyRepo.GetActiveKeyAsync().Result;
+
+        if (keyEntity != null)
+        {
+            _logger.LogInformation("Loaded RSA key from database, KeyId: {KeyId}", keyEntity.KeyId);
+            return LoadKeyFromEntity(keyEntity);
+        }
+
+        return GenerateAndSaveNewKey(scope);
+    }
+
+    private RsaSecurityKey GenerateAndSaveNewKey(IServiceScope scope)
+    {
+        lock (_keyLock)
+        {
+            var keyRepo = scope.ServiceProvider.GetRequiredService<ISecurityKeyRepository>();
+            var existingKey = keyRepo.GetActiveKeyAsync().Result;
+
+            if (existingKey != null)
+            {
+                return LoadKeyFromEntity(existingKey);
+            }
+
+            _logger.LogInformation("Generating new RSA key pair");
+
+            using var rsa = RSA.Create(2048);
+            var parameters = rsa.ExportParameters(true);
+
+            var pkcs8 = rsa.ExportPkcs8PrivateKey();
+            var (encryptedKey, salt) = EncryptPrivateKey(pkcs8);
+
+            var keyEntity = new SecurityKeyEntity
+            {
+                Id = Guid.NewGuid(),
+                KeyId = Guid.NewGuid().ToString(),
+                PublicKeyExponent = Convert.ToBase64String(parameters.Exponent!),
+                PublicKeyModulus = Convert.ToBase64String(parameters.Modulus!),
+                EncryptedPrivateKeyExponent = string.Empty,
+                EncryptedPrivateKeyParams = encryptedKey,
+                EncryptionSalt = salt,
+                CreatedAt = DateTime.UtcNow,
+                ExpiresAt = DateTime.UtcNow.AddDays(IdentityConstants.KeyRotationDays),
+                IsActive = true
+            };
+
+            keyRepo.AddAsync(keyEntity).Wait();
+
+            _logger.LogInformation("RSA private key encrypted and saved, KeyId: {KeyId}", keyEntity.KeyId);
 
             var key = new RsaSecurityKey(parameters)
             {

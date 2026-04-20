@@ -2,23 +2,27 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using QuantumZhou.Identity.Database;
+using QuantumZhou.Identity.Database.Repositories;
 using QuantumZhou.Identity.Domain;
 using QuantumZhou.Identity.Domain.Validators;
+using QuantumZhou.Identity.Domain.Services;
+using QuantumZhou.Identity.Domain.Services.Sms;
+using QuantumZhou.Identity.Domain.Services.WeChat;
 using QuantumZhou.Identity.Service;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ========== 1. 配置数据库 ==========
+// ========== 1. Database ==========
 builder.Services.AddDbContext<IdentityDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 
-// ========== 2. 配置 HttpClient (用于回调服务) ==========
+// ========== 2. HttpClient for Callback ==========
 builder.Services.AddHttpClient("Callback");
 
-// ========== 3. 注册密钥管理器 (缺陷2修复 - 持久化RSA密钥) ==========
+// ========== 3. RSA Key Manager ==========
 builder.Services.AddSingleton<IKeyManager, KeyManager>();
 
-// ========== 4. 配置 JWT 选项 ==========
+// ========== 4. JWT Options ==========
 var jwtOptions = new JwtOptions
 {
     Issuer = builder.Configuration["Jwt:Issuer"] ?? "QuantumZhou.Identity",
@@ -28,7 +32,14 @@ var jwtOptions = new JwtOptions
 jwtOptions.Validate();
 builder.Services.AddSingleton(jwtOptions);
 
-// ========== 5. 配置刷新令牌选项 ==========
+// ========== 5. Password Hasher ==========
+builder.Services.AddSingleton(new PasswordHasherOptions
+{
+    WorkFactor = int.Parse(builder.Configuration["PasswordHasher:WorkFactor"] ?? "11")
+});
+builder.Services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
+
+// ========== 6. Refresh Token Options ==========
 var refreshTokenOptions = new RefreshTokenOptions
 {
     RefreshTokenExpirationDays = int.Parse(builder.Configuration["RefreshToken:ExpirationDays"] ?? "7")
@@ -36,53 +47,90 @@ var refreshTokenOptions = new RefreshTokenOptions
 refreshTokenOptions.Validate();
 builder.Services.AddSingleton(refreshTokenOptions);
 
-// ========== 6. 注册 Claims 解析器 ==========
+// ========== 7. Claims Resolver ==========
 builder.Services.AddScoped<ClaimsResolver>();
 
-// ========== 7. 注册回调服务 (缺陷1修复 - 动态注入) ==========
+// ========== 8. Callback Service ==========
 builder.Services.AddScoped<ICallbackService, CallbackService>();
 
-// ========== 8. 注册验证器 (策略模式) ==========
-builder.Services.AddScoped<PasswordValidator>();
-builder.Services.AddScoped<SmsValidator>();
-builder.Services.AddScoped<WechatValidator>();
-builder.Services.AddScoped<RefreshTokenValidator>();
-builder.Services.AddScoped<ValidatorFactory>(sp =>
+// ========== 9. SMS OTP Services ==========
+var smsOptions = new SmsOptions
 {
-    var validators = new IIdentityValidator[]
-    {
-        sp.GetRequiredService<PasswordValidator>(),
-        sp.GetRequiredService<SmsValidator>(),
-        sp.GetRequiredService<WechatValidator>(),
-        sp.GetRequiredService<RefreshTokenValidator>()
-    };
-    return new ValidatorFactory(validators, sp.GetRequiredService<ILogger<ValidatorFactory>>());
+    OtpTtlSeconds = int.Parse(builder.Configuration["Sms:OtpTtlSeconds"] ?? "300"),
+    MaxAttempts = int.Parse(builder.Configuration["Sms:MaxAttempts"] ?? "5"),
+    LockoutSeconds = int.Parse(builder.Configuration["Sms:LockoutSeconds"] ?? "600")
+};
+builder.Services.AddSingleton(smsOptions);
+builder.Services.AddSingleton<IOtpService, InMemoryOtpService>();
+builder.Services.AddSingleton<ISmsSender, LoggingSmsSender>();
+
+// ========== 10. WeChat API Client ==========
+var wechatOptions = new WechatOptions
+{
+    AppId = builder.Configuration["WeChat:AppId"] ?? string.Empty,
+    AppSecret = builder.Configuration["WeChat:AppSecret"] ?? string.Empty,
+    ApiBaseUrl = builder.Configuration["WeChat:ApiBaseUrl"] ?? "https://api.weixin.qq.com"
+};
+builder.Services.AddSingleton(wechatOptions);
+builder.Services.AddHttpClient<IWechatApiClient, WechatApiClient>(client =>
+{
+    client.BaseAddress = new Uri(wechatOptions.ApiBaseUrl);
+    client.Timeout = TimeSpan.FromSeconds(10);
 });
 
-// ========== 9. 注册后台清理服务 (缺陷4修复) ==========
+// ========== 11. Repository Layer ==========
+builder.Services.AddScoped<IAccountRepository, AccountRepository>();
+builder.Services.AddScoped<IPasswordCredentialRepository, PasswordCredentialRepository>();
+builder.Services.AddScoped<IUserLoginRepository, UserLoginRepository>();
+builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+builder.Services.AddScoped<IAppRegistrationRepository, AppRegistrationRepository>();
+builder.Services.AddScoped<ISecurityKeyRepository, SecurityKeyRepository>();
+builder.Services.AddScoped<IUnitOfWork, EfCoreUnitOfWork>();
+
+// ========== 12. Validators (Auto-registered) ==========
+builder.Services.AddScoped<IIdentityValidator, PasswordValidator>();
+builder.Services.AddScoped<IIdentityValidator, SmsValidator>();
+builder.Services.AddScoped<IIdentityValidator, WechatValidator>();
+builder.Services.AddScoped<IIdentityValidator, RefreshTokenValidator>();
+
+// ========== 13. Validator Factory (auto-builds dictionary from injected validators) ==========
+builder.Services.AddScoped<ValidatorFactory>();
+
+// ========== 14. Background Cleanup Service ==========
 builder.Services.AddHostedService<CleanupWorker>();
 
-// ========== 10. 配置 gRPC 服务 ==========
+// ========== 15. gRPC ==========
 builder.Services.AddGrpc();
 
-// ========== 11. 配置健康检查 ==========
+// ========== 16. Health Checks ==========
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<IdentityDbContext>("database");
 
-// ========== 12. 注册 Auth 服务实现 ==========
+// ========== 17. Auth Service ==========
 builder.Services.AddScoped<AuthServiceImpl>();
 
 var app = builder.Build();
 
-// ========== 13. 暴露健康检查接口 ==========
+// ========== 18. Health Check Endpoint ==========
 app.MapHealthChecks("/health");
 
-// ========== 14. 暴露 JWKS 公钥发现接口 ==========
+// ========== 19. JWKS Discovery ==========
 app.MapGet("/.well-known/jwks", (IKeyManager keyManager) =>
 {
     var key = keyManager.GetCurrentKey();
-    var jwk = JsonWebKeyConverter.ConvertFromRSASecurityKey(key);
-    jwk.Use = "sig";
+    var rsa = key.Rsa ?? throw new InvalidOperationException("Key is not RSA");
+    var parameters = rsa.ExportParameters(false);
+
+    var jwk = new
+    {
+        kty = "RSA",
+        use = "sig",
+        kid = key.KeyId,
+        alg = "RS256",
+        n = Base64UrlEncoder.Encode(parameters.Modulus!),
+        e = Base64UrlEncoder.Encode(parameters.Exponent!)
+    };
+
     return Results.Ok(new { keys = new[] { jwk } });
 });
 
@@ -90,11 +138,11 @@ app.MapGrpcService<AuthServiceImpl>();
 
 app.MapGet("/", () => "QuantumZhou.Identity Service - Identity Provider");
 
-// ========== 15. 自动建表 (CodeFirst) ==========
+// ========== 20. Database Migration ==========
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-    db.Database.EnsureCreated();
+    db.Database.Migrate();
 }
 
 app.Run();

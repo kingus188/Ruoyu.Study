@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
+using QuantumZhou.Identity.Database.Repositories;
 using QuantumZhou.Identity.Domain.Validators;
 using Xunit;
 
@@ -21,13 +23,13 @@ public class RefreshTokenValidatorTests
     private static ILogger<RefreshTokenValidator> CreateLogger() => NullLogger<RefreshTokenValidator>.Instance;
 
     [Fact]
-    public async Task ValidateAsync_WithValidToken_ReturnsSuccess()
+    public async Task ValidateAsync_WithValidRefreshToken_ReturnsSuccess()
     {
-        // Arrange
         var context = CreateInMemoryContext();
+        var accountId = Guid.NewGuid();
         var account = new AccountEntity
         {
-            Id = Guid.NewGuid(),
+            Id = accountId,
             IsActive = true,
             CreatedAt = DateTime.UtcNow
         };
@@ -36,58 +38,41 @@ public class RefreshTokenValidatorTests
         var refreshToken = new RefreshTokenEntity
         {
             Id = Guid.NewGuid(),
-            AccountId = account.Id,
+            AccountId = accountId,
             TokenValue = "valid_refresh_token",
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            IsRevoked = false,
             CreatedAt = DateTime.UtcNow,
-            IsRevoked = false
         };
         context.RefreshTokens.Add(refreshToken);
         await context.SaveChangesAsync();
 
-        var validator = new RefreshTokenValidator(context, CreateLogger());
+        var refreshTokenRepoMock = new Mock<IRefreshTokenRepository>();
+        refreshTokenRepoMock.Setup(r => r.GetByTokenValueAsync("valid_refresh_token")).ReturnsAsync(refreshToken);
+        var accountRepoMock = new Mock<IAccountRepository>();
+        accountRepoMock.Setup(r => r.GetByIdAsync(accountId)).ReturnsAsync(account);
 
-        // Act
+        var validator = new RefreshTokenValidator(refreshTokenRepoMock.Object, accountRepoMock.Object, CreateLogger());
+
         var result = await validator.ValidateAsync(new ValidationRequest
         {
-            GrantType = "refresh_token",
+            GrantType = IdentityConstants.GrantTypeRefreshToken,
             RefreshToken = "valid_refresh_token"
         });
 
-        // Assert
         Assert.True(result.IsSuccess);
-        Assert.Equal("RefreshToken", result.AuthMethod);
-        Assert.NotNull(result.Account);
-        Assert.Equal(account.Id, result.Account.Id);
+        Assert.Equal(IdentityConstants.AuthMethodRefreshToken, result.AuthMethod);
+        Assert.Equal(accountId, result.Account!.Id);
     }
 
     [Fact]
-    public async Task ValidateAsync_WithInvalidToken_ReturnsFailure()
+    public async Task ValidateAsync_WithExpiredRefreshToken_ReturnsFailure()
     {
-        // Arrange
         var context = CreateInMemoryContext();
-        var validator = new RefreshTokenValidator(context, CreateLogger());
-
-        // Act
-        var result = await validator.ValidateAsync(new ValidationRequest
-        {
-            GrantType = "refresh_token",
-            RefreshToken = "invalid_token"
-        });
-
-        // Assert
-        Assert.False(result.IsSuccess);
-        Assert.Equal("Invalid refresh token", result.ErrorMessage);
-    }
-
-    [Fact]
-    public async Task ValidateAsync_WithRevokedToken_ReturnsFailure()
-    {
-        // Arrange
-        var context = CreateInMemoryContext();
+        var accountId = Guid.NewGuid();
         var account = new AccountEntity
         {
-            Id = Guid.NewGuid(),
+            Id = accountId,
             IsActive = true,
             CreatedAt = DateTime.UtcNow
         };
@@ -96,77 +81,41 @@ public class RefreshTokenValidatorTests
         var refreshToken = new RefreshTokenEntity
         {
             Id = Guid.NewGuid(),
-            AccountId = account.Id,
-            TokenValue = "revoked_token",
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            AccountId = accountId,
+            TokenValue = "expired_refresh_token",
+            ExpiresAt = DateTime.UtcNow.AddHours(-1),
+            IsRevoked = false,
             CreatedAt = DateTime.UtcNow,
-            IsRevoked = true
         };
         context.RefreshTokens.Add(refreshToken);
         await context.SaveChangesAsync();
 
-        var validator = new RefreshTokenValidator(context, CreateLogger());
+        var refreshTokenRepoMock = new Mock<IRefreshTokenRepository>();
+        refreshTokenRepoMock.Setup(r => r.GetByTokenValueAsync("expired_refresh_token")).ReturnsAsync(refreshToken);
+        var accountRepoMock = new Mock<IAccountRepository>();
+        accountRepoMock.Setup(r => r.GetByIdAsync(accountId)).ReturnsAsync(account);
 
-        // Act
+        var validator = new RefreshTokenValidator(refreshTokenRepoMock.Object, accountRepoMock.Object, CreateLogger());
+
         var result = await validator.ValidateAsync(new ValidationRequest
         {
-            GrantType = "refresh_token",
-            RefreshToken = "revoked_token"
+            GrantType = IdentityConstants.GrantTypeRefreshToken,
+            RefreshToken = "expired_refresh_token"
         });
 
-        // Assert
-        Assert.False(result.IsSuccess);
-        Assert.Equal("Refresh token has been revoked", result.ErrorMessage);
-    }
-
-    [Fact]
-    public async Task ValidateAsync_WithExpiredToken_ReturnsFailure()
-    {
-        // Arrange
-        var context = CreateInMemoryContext();
-        var account = new AccountEntity
-        {
-            Id = Guid.NewGuid(),
-            IsActive = true,
-            CreatedAt = DateTime.UtcNow
-        };
-        context.Accounts.Add(account);
-
-        var refreshToken = new RefreshTokenEntity
-        {
-            Id = Guid.NewGuid(),
-            AccountId = account.Id,
-            TokenValue = "expired_token",
-            ExpiresAt = DateTime.UtcNow.AddDays(-1), // Expired
-            CreatedAt = DateTime.UtcNow.AddDays(-8),
-            IsRevoked = false
-        };
-        context.RefreshTokens.Add(refreshToken);
-        await context.SaveChangesAsync();
-
-        var validator = new RefreshTokenValidator(context, CreateLogger());
-
-        // Act
-        var result = await validator.ValidateAsync(new ValidationRequest
-        {
-            GrantType = "refresh_token",
-            RefreshToken = "expired_token"
-        });
-
-        // Assert
         Assert.False(result.IsSuccess);
         Assert.Equal("Refresh token has expired", result.ErrorMessage);
     }
 
     [Fact]
-    public async Task ValidateAsync_WithInactiveAccount_ReturnsFailure()
+    public async Task ValidateAsync_WithRevokedRefreshToken_ReturnsFailure()
     {
-        // Arrange
         var context = CreateInMemoryContext();
+        var accountId = Guid.NewGuid();
         var account = new AccountEntity
         {
-            Id = Guid.NewGuid(),
-            IsActive = false, // Inactive
+            Id = accountId,
+            IsActive = true,
             CreatedAt = DateTime.UtcNow
         };
         context.Accounts.Add(account);
@@ -174,26 +123,122 @@ public class RefreshTokenValidatorTests
         var refreshToken = new RefreshTokenEntity
         {
             Id = Guid.NewGuid(),
-            AccountId = account.Id,
-            TokenValue = "valid_token",
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            AccountId = accountId,
+            TokenValue = "revoked_refresh_token",
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            IsRevoked = true,
             CreatedAt = DateTime.UtcNow,
-            IsRevoked = false
         };
         context.RefreshTokens.Add(refreshToken);
         await context.SaveChangesAsync();
 
-        var validator = new RefreshTokenValidator(context, CreateLogger());
+        var refreshTokenRepoMock = new Mock<IRefreshTokenRepository>();
+        refreshTokenRepoMock.Setup(r => r.GetByTokenValueAsync("revoked_refresh_token")).ReturnsAsync(refreshToken);
+        var accountRepoMock = new Mock<IAccountRepository>();
+        accountRepoMock.Setup(r => r.GetByIdAsync(accountId)).ReturnsAsync(account);
 
-        // Act
+        var validator = new RefreshTokenValidator(refreshTokenRepoMock.Object, accountRepoMock.Object, CreateLogger());
+
         var result = await validator.ValidateAsync(new ValidationRequest
         {
-            GrantType = "refresh_token",
-            RefreshToken = "valid_token"
+            GrantType = IdentityConstants.GrantTypeRefreshToken,
+            RefreshToken = "revoked_refresh_token"
         });
 
-        // Assert
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Refresh token has been revoked", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WithEmptyRefreshToken_ReturnsFailure()
+    {
+        var context = CreateInMemoryContext();
+        var refreshTokenRepoMock = new Mock<IRefreshTokenRepository>();
+        var accountRepoMock = new Mock<IAccountRepository>();
+
+        var validator = new RefreshTokenValidator(refreshTokenRepoMock.Object, accountRepoMock.Object, CreateLogger());
+
+        var result = await validator.ValidateAsync(new ValidationRequest
+        {
+            GrantType = IdentityConstants.GrantTypeRefreshToken,
+            RefreshToken = ""
+        });
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Refresh token cannot be empty", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WithNonexistentRefreshToken_ReturnsFailure()
+    {
+        var context = CreateInMemoryContext();
+        var refreshTokenRepoMock = new Mock<IRefreshTokenRepository>();
+        refreshTokenRepoMock.Setup(r => r.GetByTokenValueAsync(It.IsAny<string>())).ReturnsAsync((RefreshTokenEntity?)null);
+        var accountRepoMock = new Mock<IAccountRepository>();
+
+        var validator = new RefreshTokenValidator(refreshTokenRepoMock.Object, accountRepoMock.Object, CreateLogger());
+
+        var result = await validator.ValidateAsync(new ValidationRequest
+        {
+            GrantType = IdentityConstants.GrantTypeRefreshToken,
+            RefreshToken = "nonexistent_token"
+        });
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Invalid refresh token", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WithInactiveAccount_ReturnsFailure()
+    {
+        var context = CreateInMemoryContext();
+        var accountId = Guid.NewGuid();
+        var account = new AccountEntity
+        {
+            Id = accountId,
+            IsActive = false,
+            CreatedAt = DateTime.UtcNow
+        };
+        context.Accounts.Add(account);
+
+        var refreshToken = new RefreshTokenEntity
+        {
+            Id = Guid.NewGuid(),
+            AccountId = accountId,
+            TokenValue = "valid_refresh_token",
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            IsRevoked = false,
+            CreatedAt = DateTime.UtcNow,
+        };
+        context.RefreshTokens.Add(refreshToken);
+        await context.SaveChangesAsync();
+
+        var refreshTokenRepoMock = new Mock<IRefreshTokenRepository>();
+        refreshTokenRepoMock.Setup(r => r.GetByTokenValueAsync("valid_refresh_token")).ReturnsAsync(refreshToken);
+        var accountRepoMock = new Mock<IAccountRepository>();
+        accountRepoMock.Setup(r => r.GetByIdAsync(accountId)).ReturnsAsync(account);
+
+        var validator = new RefreshTokenValidator(refreshTokenRepoMock.Object, accountRepoMock.Object, CreateLogger());
+
+        var result = await validator.ValidateAsync(new ValidationRequest
+        {
+            GrantType = IdentityConstants.GrantTypeRefreshToken,
+            RefreshToken = "valid_refresh_token"
+        });
+
         Assert.False(result.IsSuccess);
         Assert.Equal("Account is disabled", result.ErrorMessage);
+    }
+
+    [Fact]
+    public void GrantType_ReturnsRefreshToken()
+    {
+        var context = CreateInMemoryContext();
+        var refreshTokenRepoMock = new Mock<IRefreshTokenRepository>();
+        var accountRepoMock = new Mock<IAccountRepository>();
+
+        var validator = new RefreshTokenValidator(refreshTokenRepoMock.Object, accountRepoMock.Object, CreateLogger());
+
+        Assert.Equal(IdentityConstants.GrantTypeRefreshToken, validator.GrantType);
     }
 }

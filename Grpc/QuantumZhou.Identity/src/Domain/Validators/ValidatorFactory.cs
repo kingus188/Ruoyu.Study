@@ -4,31 +4,30 @@ namespace QuantumZhou.Identity.Domain.Validators;
 
 public class ValidatorFactory
 {
-    private readonly IEnumerable<IIdentityValidator> _validators;
-    private readonly Dictionary<string, IIdentityValidator> _validatorMap;
+    private readonly IReadOnlyDictionary<string, IIdentityValidator> _validators;
     private readonly ILogger<ValidatorFactory> _logger;
 
     public ValidatorFactory(IEnumerable<IIdentityValidator> validators, ILogger<ValidatorFactory> logger)
     {
-        _validators = validators;
-        _validatorMap = _validators.ToDictionary(v => v.GrantType, v => v);
         _logger = logger;
-        _logger.LogInformation("ValidatorFactory initialized with grant types: {GrantTypes}",
-            string.Join(", ", _validatorMap.Keys));
+        _validators = validators.ToDictionary(v => v.GrantType);
+
+        var registeredTypes = string.Join(", ", _validators.Keys);
+        _logger.LogInformation("ValidatorFactory initialized with grant types: {GrantTypes}", registeredTypes);
     }
 
-    public IIdentityValidator? GetValidator(string grantType)
+    public IIdentityValidator GetValidator(string grantType)
     {
-        return _validatorMap.GetValueOrDefault(grantType);
+        if (!_validators.TryGetValue(grantType, out var validator))
+        {
+            _logger.LogWarning("No validator found for grant type: {GrantType}, available: {AvailableTypes}",
+                grantType, string.Join(", ", _validators.Keys));
+            throw new KeyNotFoundException($"No validator registered for grant type: {grantType}");
+        }
+        return validator;
     }
 
-    public bool IsSupportedGrantType(string grantType)
-    {
-        return _validatorMap.ContainsKey(grantType);
-    }
+    public bool IsSupportedGrantType(string grantType) => _validators.ContainsKey(grantType);
 
-    public IEnumerable<string> GetSupportedGrantTypes()
-    {
-        return _validatorMap.Keys;
-    }
+    public IEnumerable<string> GetSupportedGrantTypes() => _validators.Keys;
 }
