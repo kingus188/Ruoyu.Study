@@ -42,14 +42,8 @@ public class KeyManager : IKeyManager
             HashAlgorithmName.SHA256,
             Encoding.UTF8.GetBytes(envKey),
             32,
-            Encoding.UTF8.GetBytes("QuantumZhou.Identity.KeyProtection"),
-            Encoding.UTF8.GetBytes("RSA-Private-Key-Encryption"));
-    }
-
-    private IdentityDbContext CreateDbContext()
-    {
-        var scope = _scopeFactory.CreateScope();
-        return scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+            Encoding.UTF8.GetBytes(IdentityConstants.MasterKeyInfo),
+            Encoding.UTF8.GetBytes(IdentityConstants.KeyProtectionLabel));
     }
 
     public RsaSecurityKey GetCurrentKey()
@@ -62,7 +56,8 @@ public class KeyManager : IKeyManager
 
     public bool NeedsKeyRotation()
     {
-        using var dbContext = CreateDbContext();
+        using var scope = _scopeFactory.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
         var keyEntity = dbContext.SecurityKeys
             .OrderByDescending(k => k.CreatedAt)
             .FirstOrDefault();
@@ -74,7 +69,8 @@ public class KeyManager : IKeyManager
 
     private RsaSecurityKey LoadOrCreateKey()
     {
-        using var dbContext = CreateDbContext();
+        using var scope = _scopeFactory.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
         var keyEntity = dbContext.SecurityKeys
             .Where(k => k.IsActive && k.ExpiresAt > DateTime.UtcNow)
             .OrderByDescending(k => k.CreatedAt)
@@ -86,14 +82,14 @@ public class KeyManager : IKeyManager
             return LoadKeyFromEntity(keyEntity);
         }
 
-        return GenerateAndSaveNewKey();
+        return GenerateAndSaveNewKey(scope);
     }
 
-    private RsaSecurityKey GenerateAndSaveNewKey()
+    private RsaSecurityKey GenerateAndSaveNewKey(IServiceScope scope)
     {
         lock (_keyLock)
         {
-            using var dbContext = CreateDbContext();
+            var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
             var existingKey = dbContext.SecurityKeys
                 .Where(k => k.IsActive && k.ExpiresAt > DateTime.UtcNow)
                 .FirstOrDefault();
@@ -117,11 +113,11 @@ public class KeyManager : IKeyManager
                 KeyId = Guid.NewGuid().ToString(),
                 PublicKeyExponent = Convert.ToBase64String(parameters.Exponent!),
                 PublicKeyModulus = Convert.ToBase64String(parameters.Modulus!),
-                EncryptedPrivateKeyExponent = string.Empty, // Unused in new PKCS8 format
+                EncryptedPrivateKeyExponent = string.Empty,
                 EncryptedPrivateKeyParams = encryptedKey,
                 EncryptionSalt = salt,
                 CreatedAt = DateTime.UtcNow,
-                ExpiresAt = DateTime.UtcNow.AddDays(30),
+                ExpiresAt = DateTime.UtcNow.AddDays(IdentityConstants.KeyRotationDays),
                 IsActive = true
             };
 
@@ -150,7 +146,7 @@ public class KeyManager : IKeyManager
             _masterKey,
             32,
             saltBytes,
-            Encoding.UTF8.GetBytes("RSA-Private-Key-Encrypt"));
+            Encoding.UTF8.GetBytes(IdentityConstants.KeyEncryptLabel));
 
         using var aes = new AesGcm(encryptKey, AesGcm.NonceByteSizes.MaxSize);
         var nonce = RandomNumberGenerator.GetBytes(AesGcm.NonceByteSizes.MaxSize);
@@ -173,7 +169,7 @@ public class KeyManager : IKeyManager
             _masterKey,
             32,
             saltBytes,
-            Encoding.UTF8.GetBytes("RSA-Private-Key-Encrypt"));
+            Encoding.UTF8.GetBytes(IdentityConstants.KeyEncryptLabel));
 
         using var aes = new AesGcm(encryptKey, AesGcm.NonceByteSizes.MaxSize);
 

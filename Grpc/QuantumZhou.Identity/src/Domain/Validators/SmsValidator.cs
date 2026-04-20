@@ -15,7 +15,7 @@ public class SmsValidator : IIdentityValidator
         _logger = logger;
     }
 
-    public string GrantType => "sms";
+    public string GrantType => IdentityConstants.GrantTypeSms;
 
     public async Task<ValidationResult> ValidateAsync(ValidationRequest request)
     {
@@ -33,7 +33,7 @@ public class SmsValidator : IIdentityValidator
         }
 
         var userLogin = await _dbContext.UserLogins
-            .FirstOrDefaultAsync(l => l.ProviderName == "Sms" && l.ProviderUserId == request.Phone);
+            .FirstOrDefaultAsync(l => l.ProviderName == IdentityConstants.AuthMethodSms && l.ProviderUserId == request.Phone);
 
         if (userLogin == null)
         {
@@ -49,6 +49,6 @@ public class SmsValidator : IIdentityValidator
         }
 
         _logger.LogInformation("SMS validated successfully: Phone={Phone}", request.Phone);
-        return ValidationResult.Success(account, "Sms");
+        return ValidationResult.Success(account, IdentityConstants.AuthMethodSms);
     }
 }

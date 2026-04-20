@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Security.Claims;
 using Microsoft.Extensions.Logging;
+using QuantumZhou.Identity.Database;
 
 namespace QuantumZhou.Identity.Domain;
 
@@ -13,7 +14,7 @@ public class CallbackService : ICallbackService
 {
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<CallbackService> _logger;
-    private const int TimeoutSeconds = 2;
+    private const int TimeoutSeconds = IdentityConstants.CallbackTimeoutSeconds;
 
     public CallbackService(IHttpClientFactory httpClientFactory, ILogger<CallbackService> logger)
     {
@@ -57,7 +58,7 @@ public class CallbackService : ICallbackService
             {
                 foreach (var permission in result.Permissions)
                 {
-                    claims.Add(new Claim("Permission", permission));
+                    claims.Add(new Claim(IdentityConstants.ClaimPermission, permission));
                 }
             }
 
@@ -85,7 +86,7 @@ public class CallbackService : ICallbackService
     }
 }
 
-public class CallbackResponse
+public record CallbackResponse
 {
     public List<string>? Roles { get; set; }
     public List<string>? Permissions { get; set; }

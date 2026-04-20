@@ -15,7 +15,7 @@ public class WechatValidator : IIdentityValidator
         _logger = logger;
     }
 
-    public string GrantType => "wechat_code";
+    public string GrantType => IdentityConstants.GrantTypeWechat;
 
     public async Task<ValidationResult> ValidateAsync(ValidationRequest request)
     {
@@ -33,7 +33,7 @@ public class WechatValidator : IIdentityValidator
         }
 
         var userLogin = await _dbContext.UserLogins
-            .FirstOrDefaultAsync(l => l.ProviderName == "WeChat" && l.ProviderUserId == openId);
+            .FirstOrDefaultAsync(l => l.ProviderName == IdentityConstants.AuthMethodWechat && l.ProviderUserId == openId);
 
         if (userLogin == null)
         {
@@ -49,7 +49,7 @@ public class WechatValidator : IIdentityValidator
         }
 
         _logger.LogInformation("WeChat validated successfully: OpenId={OpenId}, AccountId={AccountId}", openId, account.Id);
-        return ValidationResult.Success(account, "WeChat");
+        return ValidationResult.Success(account, IdentityConstants.AuthMethodWechat);
     }
 
     private Task<string?> GetWechatOpenIdAsync(string code)

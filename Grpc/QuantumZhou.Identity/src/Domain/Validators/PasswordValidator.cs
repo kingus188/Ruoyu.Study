@@ -16,7 +16,7 @@ public class PasswordValidator : IIdentityValidator
         _logger = logger;
     }
 
-    public string GrantType => "password";
+    public string GrantType => IdentityConstants.GrantTypePassword;
 
     public async Task<ValidationResult> ValidateAsync(ValidationRequest request)
     {
@@ -32,7 +32,7 @@ public class PasswordValidator : IIdentityValidator
         if (credential == null)
         {
             _logger.LogWarning("Password validation failed: username not found, Username={Username}", request.Username);
-            return ValidationResult.Failure("User not found");
+            return ValidationResult.Failure("Wrong username or password");
         }
 
         var account = await _dbContext.Accounts.FirstOrDefaultAsync(a => a.Id == credential.AccountId);
@@ -49,7 +49,7 @@ public class PasswordValidator : IIdentityValidator
         }
 
         _logger.LogInformation("Password validated successfully: Username={Username}", request.Username);
-        return ValidationResult.Success(account, "Password");
+        return ValidationResult.Success(account, IdentityConstants.AuthMethodPassword, credential.Username);
     }
 
     private static bool VerifyPasswordHash(string password, string storedHash)
@@ -60,7 +60,7 @@ public class PasswordValidator : IIdentityValidator
 
 public static class PasswordHasher
 {
-    private const int WorkFactor = 11;
+    private const int WorkFactor = IdentityConstants.BCryptWorkFactor;
 
     public static string HashPassword(string password)
     {

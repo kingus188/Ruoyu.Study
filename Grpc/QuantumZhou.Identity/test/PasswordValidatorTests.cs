@@ -58,7 +58,7 @@ public class PasswordValidatorTests
 
         // Assert
         Assert.True(result.IsSuccess);
-        Assert.Equal("Password", result.AuthMethod);
+        Assert.Equal(IdentityConstants.AuthMethodPassword, result.AuthMethod);
         Assert.NotNull(result.Account);
         Assert.Equal(account.Id, result.Account.Id);
     }
@@ -119,7 +119,7 @@ public class PasswordValidatorTests
 
         // Assert
         Assert.False(result.IsSuccess);
-        Assert.Equal("User not found", result.ErrorMessage);
+        Assert.Equal("Wrong username or password", result.ErrorMessage);
     }
 
     [Fact]

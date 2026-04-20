@@ -10,7 +10,7 @@ public class CleanupWorker : BackgroundService
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<CleanupWorker> _logger;
-    private readonly TimeSpan _interval = TimeSpan.FromHours(24);
+    private readonly TimeSpan _interval = TimeSpan.FromHours(IdentityConstants.CleanupIntervalHours);
 
     public CleanupWorker(IServiceProvider serviceProvider, ILogger<CleanupWorker> logger)
     {

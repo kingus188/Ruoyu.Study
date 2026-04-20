@@ -25,6 +25,7 @@ var jwtOptions = new JwtOptions
     Audience = builder.Configuration["Jwt:Audience"] ?? "QuantumZhou.microservices",
     TokenExpirationHours = int.Parse(builder.Configuration["Jwt:TokenExpirationHours"] ?? "2")
 };
+jwtOptions.Validate();
 builder.Services.AddSingleton(jwtOptions);
 
 // ========== 5. 配置刷新令牌选项 ==========
@@ -32,6 +33,7 @@ var refreshTokenOptions = new RefreshTokenOptions
 {
     RefreshTokenExpirationDays = int.Parse(builder.Configuration["RefreshToken:ExpirationDays"] ?? "7")
 };
+refreshTokenOptions.Validate();
 builder.Services.AddSingleton(refreshTokenOptions);
 
 // ========== 6. 注册 Claims 解析器 ==========
@@ -63,12 +65,19 @@ builder.Services.AddHostedService<CleanupWorker>();
 // ========== 10. 配置 gRPC 服务 ==========
 builder.Services.AddGrpc();
 
-// ========== 11. 注册 Auth 服务实现 ==========
+// ========== 11. 配置健康检查 ==========
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<IdentityDbContext>("database");
+
+// ========== 12. 注册 Auth 服务实现 ==========
 builder.Services.AddScoped<AuthServiceImpl>();
 
 var app = builder.Build();
 
-// ========== 12. 暴露 JWKS 公钥发现接口 ==========
+// ========== 13. 暴露健康检查接口 ==========
+app.MapHealthChecks("/health");
+
+// ========== 14. 暴露 JWKS 公钥发现接口 ==========
 app.MapGet("/.well-known/jwks", (IKeyManager keyManager) =>
 {
     var key = keyManager.GetCurrentKey();
@@ -77,13 +86,11 @@ app.MapGet("/.well-known/jwks", (IKeyManager keyManager) =>
     return Results.Ok(new { keys = new[] { jwk } });
 });
 
-app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTimeOffset.UtcNow }));
-
 app.MapGrpcService<AuthServiceImpl>();
 
 app.MapGet("/", () => "QuantumZhou.Identity Service - Identity Provider");
 
-// ========== 13. 自动建表 (CodeFirst) ==========
+// ========== 15. 自动建表 (CodeFirst) ==========
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();

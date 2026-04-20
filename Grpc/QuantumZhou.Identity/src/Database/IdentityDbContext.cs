@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using QuantumZhou.Identity.Database.Entity;
-
 namespace QuantumZhou.Identity.Database;
 
 public class IdentityDbContext : DbContext
@@ -27,7 +26,7 @@ public class IdentityDbContext : DbContext
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.IsActive).HasColumnName("is_active");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
-            entity.Property(e => e.Remark).HasColumnName("remark").HasMaxLength(500);
+            entity.Property(e => e.Remark).HasColumnName("remark").HasMaxLength(IdentityConstants.MaxRemarkLength);
         });
 
         modelBuilder.Entity<PasswordCredentialEntity>(entity =>
@@ -36,10 +35,11 @@ public class IdentityDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.AccountId).HasColumnName("account_id");
-            entity.Property(e => e.Username).HasColumnName("username").HasMaxLength(100);
-            entity.Property(e => e.PasswordHash).HasColumnName("password_hash").HasMaxLength(256);
+            entity.Property(e => e.Username).HasColumnName("username").HasMaxLength(IdentityConstants.MaxUsernameLength);
+            entity.Property(e => e.PasswordHash).HasColumnName("password_hash").HasMaxLength(IdentityConstants.MaxPasswordHashLength);
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
             entity.HasIndex(e => e.Username).IsUnique();
+            entity.HasIndex(e => e.AccountId);
         });
 
         modelBuilder.Entity<UserLoginEntity>(entity =>
@@ -48,9 +48,10 @@ public class IdentityDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.AccountId).HasColumnName("account_id");
-            entity.Property(e => e.ProviderName).HasColumnName("provider_name").HasMaxLength(100);
-            entity.Property(e => e.ProviderUserId).HasColumnName("provider_user_id").HasMaxLength(256);
+            entity.Property(e => e.ProviderName).HasColumnName("provider_name").HasMaxLength(IdentityConstants.MaxProviderNameLength);
+            entity.Property(e => e.ProviderUserId).HasColumnName("provider_user_id").HasMaxLength(IdentityConstants.MaxProviderUserIdLength);
             entity.HasIndex(e => new { e.ProviderName, e.ProviderUserId }).IsUnique();
+            entity.HasIndex(e => e.AccountId);
         });
 
         modelBuilder.Entity<RefreshTokenEntity>(entity =>
@@ -59,11 +60,12 @@ public class IdentityDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.AccountId).HasColumnName("account_id");
-            entity.Property(e => e.TokenValue).HasColumnName("token_value").HasMaxLength(256);
+            entity.Property(e => e.TokenValue).HasColumnName("token_value").HasMaxLength(IdentityConstants.MaxTokenValueLength);
             entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
             entity.Property(e => e.IsRevoked).HasColumnName("is_revoked");
             entity.HasIndex(e => e.TokenValue).IsUnique();
+            entity.HasIndex(e => e.AccountId);
         });
 
         modelBuilder.Entity<AppRegistrationEntity>(entity =>
@@ -71,10 +73,10 @@ public class IdentityDbContext : DbContext
             entity.ToTable("app_registrations");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id");
-            entity.Property(e => e.AppId).HasColumnName("app_id").HasMaxLength(100);
-            entity.Property(e => e.AppSecret).HasColumnName("app_secret").HasMaxLength(256);
-            entity.Property(e => e.AppName).HasColumnName("app_name").HasMaxLength(200);
-            entity.Property(e => e.CallbackUrl).HasColumnName("callback_url").HasMaxLength(500);
+            entity.Property(e => e.AppId).HasColumnName("app_id").HasMaxLength(IdentityConstants.MaxAppIdLength);
+            entity.Property(e => e.AppSecret).HasColumnName("app_secret").HasMaxLength(IdentityConstants.MaxAppSecretLength);
+            entity.Property(e => e.AppName).HasColumnName("app_name").HasMaxLength(IdentityConstants.MaxAppNameLength);
+            entity.Property(e => e.CallbackUrl).HasColumnName("callback_url").HasMaxLength(IdentityConstants.MaxCallbackUrlLength);
             entity.Property(e => e.IsActive).HasColumnName("is_active");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
             entity.Property(e => e.CallbackExpiresAt).HasColumnName("callback_expires_at");
@@ -86,12 +88,12 @@ public class IdentityDbContext : DbContext
             entity.ToTable("security_keys");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id");
-            entity.Property(e => e.KeyId).HasColumnName("key_id").HasMaxLength(100);
-            entity.Property(e => e.PublicKeyExponent).HasColumnName("public_key_exponent").HasMaxLength(256);
-            entity.Property(e => e.PublicKeyModulus).HasColumnName("public_key_modulus").HasMaxLength(2048);
-            entity.Property(e => e.EncryptedPrivateKeyExponent).HasColumnName("encrypted_private_key_exponent").HasMaxLength(4096);
-            entity.Property(e => e.EncryptedPrivateKeyParams).HasColumnName("encrypted_private_key_params").HasMaxLength(4096);
-            entity.Property(e => e.EncryptionSalt).HasColumnName("encryption_salt").HasMaxLength(256);
+            entity.Property(e => e.KeyId).HasColumnName("key_id").HasMaxLength(IdentityConstants.MaxKeyNameLength);
+            entity.Property(e => e.PublicKeyExponent).HasColumnName("public_key_exponent").HasMaxLength(IdentityConstants.MaxEncryptedKeyLength);
+            entity.Property(e => e.PublicKeyModulus).HasColumnName("public_key_modulus").HasMaxLength(IdentityConstants.MaxPublicKeyModulusLength);
+            entity.Property(e => e.EncryptedPrivateKeyExponent).HasColumnName("encrypted_private_key_exponent").HasMaxLength(IdentityConstants.MaxEncryptedKeyLength);
+            entity.Property(e => e.EncryptedPrivateKeyParams).HasColumnName("encrypted_private_key_params").HasMaxLength(IdentityConstants.MaxEncryptedKeyLength);
+            entity.Property(e => e.EncryptionSalt).HasColumnName("encryption_salt").HasMaxLength(IdentityConstants.MaxEncryptionSaltLength);
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
             entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
             entity.Property(e => e.IsActive).HasColumnName("is_active");

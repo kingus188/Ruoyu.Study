@@ -118,15 +118,8 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 
         var account = validationResult.Account!;
 
-        // 4. Get display name from credentials
-        string? displayName = null;
-        if (request.GrantType == "password")
-        {
-            var credential = await _dbContext.PasswordCredentials
-                .FirstOrDefaultAsync(c => c.AccountId == account.Id);
-            displayName = credential?.Username;
-        }
-        else if (request.GrantType == "wechat_code")
+        string? displayName = validationResult.DisplayName;
+        if (string.IsNullOrEmpty(displayName) && request.GrantType == IdentityConstants.GrantTypeWechat)
         {
             displayName = $"WeChat_{account.Id.ToString()[..8]}";
         }
@@ -134,7 +127,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         // 5. Resolve basic claims (permissions come from callback, not database)
         var claims = _claimsResolver.ResolveBasicClaims(account, displayName);
 
-        claims.Add(new Claim("auth_method", validationResult.AuthMethod ?? request.GrantType));
+        claims.Add(new Claim(IdentityConstants.ClaimAuthMethod, validationResult.AuthMethod ?? request.GrantType));
 
         // 6. Fetch external claims from business service callback (with graceful degradation)
         if (app?.CallbackUrl != null && _callbackService != null)
@@ -173,19 +166,19 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 
         // 8. Generate refresh token
         string? newRefreshToken = null;
-        if (request.GrantType is "password" or "sms" or "wechat_code")
+        if (request.GrantType is IdentityConstants.GrantTypePassword or IdentityConstants.GrantTypeSms or IdentityConstants.GrantTypeWechat)
         {
             newRefreshToken = await GenerateRefreshTokenAsync(account);
         }
 
-        if (request.GrantType == "refresh_token" && !string.IsNullOrEmpty(refreshToken))
+        if (request.GrantType == IdentityConstants.GrantTypeRefreshToken && !string.IsNullOrEmpty(refreshToken))
         {
             await RevokeRefreshTokenInternalAsync(refreshToken);
             newRefreshToken = await GenerateRefreshTokenAsync(account);
         }
 
         var roles = claims.Where(c => c.Type == ClaimTypes.Role).Select(c => c.Value).ToList();
-        var permissions = claims.Where(c => c.Type == "Permission").Select(c => c.Value).ToList();
+        var permissions = claims.Where(c => c.Type == IdentityConstants.ClaimPermission).Select(c => c.Value).ToList();
 
         _logger.LogInformation(
             "Token issued: AccountId={AccountId}, GrantType={GrantType}, AppId={AppId}",
@@ -232,7 +225,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         }
 
         app.CallbackUrl = request.CallbackUrl;
-        app.CallbackExpiresAt = DateTime.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : 3600);
+        app.CallbackExpiresAt = DateTime.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : IdentityConstants.DefaultCallbackTtlSeconds);
         await _dbContext.SaveChangesAsync();
 
         return new RegisterCallbackResponse
@@ -329,7 +322,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             issuer: _jwtOptions.Issuer,
             audience: _jwtOptions.Audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddHours(expirationHours),
+            expires: DateTimeOffset.UtcNow.AddHours(expirationHours).UtcDateTime,
             signingCredentials: credentials);
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
@@ -340,9 +333,33 @@ public class JwtOptions
     public string Issuer { get; set; } = "QuantumZhou.Identity";
     public string Audience { get; set; } = "QuantumZhou.microservices";
     public int TokenExpirationHours { get; set; } = 2;
+
+    public void Validate()
+    {
+        if (TokenExpirationHours <= 0)
+        {
+            throw new InvalidOperationException("TokenExpirationHours must be a positive number");
+        }
+        if (string.IsNullOrEmpty(Issuer))
+        {
+            throw new InvalidOperationException("Jwt Issuer cannot be empty");
+        }
+        if (string.IsNullOrEmpty(Audience))
+        {
+            throw new InvalidOperationException("Jwt Audience cannot be empty");
+        }
+    }
 }
 
 public class RefreshTokenOptions
 {
     public int RefreshTokenExpirationDays { get; set; } = 7;
+
+    public void Validate()
+    {
+        if (RefreshTokenExpirationDays <= 0)
+        {
+            throw new InvalidOperationException("RefreshTokenExpirationDays must be a positive number");
+        }
+    }
 }

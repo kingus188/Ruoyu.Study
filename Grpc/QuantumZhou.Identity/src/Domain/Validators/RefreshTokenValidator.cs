@@ -15,7 +15,7 @@ public class RefreshTokenValidator : IIdentityValidator
         _logger = logger;
     }
 
-    public string GrantType => "refresh_token";
+    public string GrantType => IdentityConstants.GrantTypeRefreshToken;
 
     public async Task<ValidationResult> ValidateAsync(ValidationRequest request)
     {
@@ -54,6 +54,6 @@ public class RefreshTokenValidator : IIdentityValidator
         }
 
         _logger.LogInformation("Refresh token validated successfully: AccountId={AccountId}", refreshToken.AccountId);
-        return ValidationResult.Success(account, "RefreshToken");
+        return ValidationResult.Success(account, IdentityConstants.AuthMethodRefreshToken);
     }
 }

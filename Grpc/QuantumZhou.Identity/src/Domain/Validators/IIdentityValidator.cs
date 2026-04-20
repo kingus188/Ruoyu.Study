@@ -27,12 +27,14 @@ public class ValidationResult
     public string? ErrorMessage { get; set; }
     public AccountEntity? Account { get; set; }
     public string? AuthMethod { get; set; }
+    public string? DisplayName { get; set; }
 
-    public static ValidationResult Success(AccountEntity account, string authMethod) => new()
+    public static ValidationResult Success(AccountEntity account, string authMethod, string? displayName = null) => new()
     {
         IsSuccess = true,
         Account = account,
-        AuthMethod = authMethod
+        AuthMethod = authMethod,
+        DisplayName = displayName
     };
 
     public static ValidationResult Failure(string message) => new()

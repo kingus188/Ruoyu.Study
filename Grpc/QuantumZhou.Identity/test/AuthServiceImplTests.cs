@@ -168,7 +168,7 @@ public class AuthServiceImplTests
         Assert.NotEmpty(response.AccessToken);
         Assert.NotEmpty(response.RefreshToken);
         Assert.Equal("testuser", response.UserInfo.Username);
-        Assert.Equal("Password", response.UserInfo.AuthMethod);
+        Assert.Equal(IdentityConstants.AuthMethodPassword, response.UserInfo.AuthMethod);
     }
 
     [Fact]
@@ -255,7 +255,7 @@ public class AuthServiceImplTests
 
         // Assert
         Assert.False(response.Success);
-        Assert.Equal("User not found", response.Message);
+        Assert.Equal("Wrong username or password", response.Message);
     }
 
     [Fact]
