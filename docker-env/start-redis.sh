@@ -1,15 +1,10 @@
 #!/bin/bash
 set -e
 
-
 IMAGE_NAME="redis:7.4-alpine"
 CONTAINER_NAME="ruoyu-redis"
-HOST_PORT="6379"
-CONTAINER_PORT="6379"
 VOLUME_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/data"
-
 REDIS_PASSWORD="redis123"
-
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."; docker stop "$CONTAINER_NAME"
@@ -24,12 +19,12 @@ docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   -e TZ=Asia/Shanghai \
-  -p "${HOST_PORT}:${CONTAINER_PORT}" \
+  -p 6379:6379 \
   -v "${VOLUME_PATH}":/data \
   "$IMAGE_NAME" redis-server --requirepass "${REDIS_PASSWORD}"
 
 echo "${CONTAINER_NAME} started"
-echo "-> Port: ${HOST_PORT}:${CONTAINER_PORT}"
+echo "-> Port: 6379"
 echo "-> Password: ${REDIS_PASSWORD}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Real-time Logs ==="; docker logs -f -t "$CONTAINER_NAME"

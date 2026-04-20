@@ -1,7 +1,6 @@
 #!/bin/bash
 set -e
 
-
 IMAGE_NAME="minio/minio:RELEASE.2025-04-23T18-30-43Z"
 CONTAINER_NAME="ruoyu-minio"
 API_PORT="9000"
