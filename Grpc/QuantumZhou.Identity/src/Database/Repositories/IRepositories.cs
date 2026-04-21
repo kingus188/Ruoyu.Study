@@ -9,11 +9,13 @@ public interface IAccountRepository
     Task<AccountEntity?> GetByPasswordCredentialUsernameAsync(string username);
     Task AddAsync(AccountEntity account);
     Task<AccountEntity> CreateDefaultAccountAsync();
+    Task UpdateAsync(AccountEntity account);
 }
 
 public interface IPasswordCredentialRepository
 {
     Task<PasswordCredentialEntity?> GetByUsernameAsync(string username);
+    Task<PasswordCredentialEntity?> GetByAccountIdAsync(Guid accountId);
     Task AddAsync(PasswordCredentialEntity credential);
     Task<bool> ExistsByUsernameAsync(string username);
 }

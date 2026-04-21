@@ -26,11 +26,6 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
     private readonly ICallbackService? _callbackService;
     private readonly AuthMetrics _authMetrics;
     private readonly ILogger<AuthServiceImpl> _logger;
-    private readonly IPasswordPolicy _passwordPolicy;
-    private readonly IPasswordHasher _passwordHasher;
-    private readonly IAccountRepository _accountRepository;
-    private readonly IPasswordCredentialRepository _passwordCredentialRepository;
-    private readonly IUnitOfWork _unitOfWork;
 
     public AuthServiceImpl(
         IKeyManager keyManager,
@@ -42,12 +37,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         ValidatorFactory validatorFactory,
         ICallbackService? callbackService,
         AuthMetrics authMetrics,
-        ILogger<AuthServiceImpl> logger,
-        IPasswordPolicy passwordPolicy,
-        IPasswordHasher passwordHasher,
-        IAccountRepository accountRepository,
-        IPasswordCredentialRepository passwordCredentialRepository,
-        IUnitOfWork unitOfWork)
+        ILogger<AuthServiceImpl> logger)
     {
         _keyManager = keyManager;
         _tokenService = tokenService;
@@ -59,11 +49,6 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         _callbackService = callbackService;
         _authMetrics = authMetrics;
         _logger = logger;
-        _passwordPolicy = passwordPolicy;
-        _passwordHasher = passwordHasher;
-        _accountRepository = accountRepository;
-        _passwordCredentialRepository = passwordCredentialRepository;
-        _unitOfWork = unitOfWork;
     }
 
     public override async Task<TokenResponse> GetToken(GetTokenRequest request, ServerCallContext context)
@@ -337,63 +322,4 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         await _dbContext.SaveChangesAsync();
         return true;
     }
-
-    public override async Task<CreateUserResponse> CreatePasswordUser(CreatePasswordUserRequest request, ServerCallContext context)
-    {
-        var gatewayValidation = await ValidateGatewayAsync(request.AppId, request.AppSecret);
-        if (!gatewayValidation.IsSuccess)
-        {
-            return new CreateUserResponse { Success = false, Message = gatewayValidation.ErrorMessage };
-        }
-
-        if (string.IsNullOrEmpty(request.Username) || string.IsNullOrEmpty(request.Password))
-        {
-            return new CreateUserResponse { Success = false, Message = "Username and password are required" };
-        }
-
-        if (!_passwordPolicy.Validate(request.Password, out var policyError))
-        {
-            return new CreateUserResponse { Success = false, Message = policyError };
-        }
-
-        if (await _passwordCredentialRepository.ExistsByUsernameAsync(request.Username))
-        {
-            return new CreateUserResponse { Success = false, Message = "Username already exists" };
-        }
-
-        var account = new AccountEntity
-        {
-            Id = Guid.NewGuid(),
-            IsActive = true,
-            CreatedAt = DateTime.UtcNow,
-            Remark = request.Remark
-        };
-        await _accountRepository.AddAsync(account);
-
-        var credential = new PasswordCredentialEntity
-        {
-            Id = Guid.NewGuid(),
-            AccountId = account.Id,
-            Username = request.Username,
-            PasswordHash = _passwordHasher.HashPassword(request.Password),
-            CreatedAt = DateTime.UtcNow
-        };
-        await _passwordCredentialRepository.AddAsync(credential);
-
-        await _unitOfWork.SaveChangesAsync();
-
-        _logger.LogInformation("New password user created: UserId={UserId}, Username={Username}, CreatedBy={AppId}",
-            account.Id, request.Username, request.AppId);
-
-        _authMetrics.RecordAccountCreation("admin_create");
-
-        return new CreateUserResponse
-        {
-            Success = true,
-            Message = "User created successfully",
-            UserId = account.Id.ToString(),
-            Username = request.Username
-        };
-    }
-
 }

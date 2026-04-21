@@ -51,6 +51,12 @@ public class AccountRepository : IAccountRepository
         _dbContext.Accounts.Add(account);
         return Task.FromResult(account);
     }
+
+    public Task UpdateAsync(AccountEntity account)
+    {
+        _dbContext.Accounts.Update(account);
+        return Task.CompletedTask;
+    }
 }
 
 public class PasswordCredentialRepository : IPasswordCredentialRepository
@@ -66,6 +72,12 @@ public class PasswordCredentialRepository : IPasswordCredentialRepository
     {
         return await _dbContext.PasswordCredentials
             .FirstOrDefaultAsync(c => c.Username == username);
+    }
+
+    public async Task<PasswordCredentialEntity?> GetByAccountIdAsync(Guid accountId)
+    {
+        return await _dbContext.PasswordCredentials
+            .FirstOrDefaultAsync(c => c.AccountId == accountId);
     }
 
     public Task AddAsync(PasswordCredentialEntity credential)

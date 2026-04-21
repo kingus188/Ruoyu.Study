@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <Protobuf Include="Protos\auth.proto" GrpcServices="Server" />
+    <Protobuf Include="Protos\admin.proto" GrpcServices="Server;Client" />
   </ItemGroup>
 
 </Project>

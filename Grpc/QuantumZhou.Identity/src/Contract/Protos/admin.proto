@@ -1,0 +1,84 @@
+syntax = "proto3";
+
+package quantumzhou.identity.v1;
+
+option csharp_namespace = "QuantumZhou.Identity.Contract.Protos";
+
+// ========== Admin Management Service ==========
+service AdminGrpcService {
+  // Create password user (admin only)
+  rpc CreatePasswordUser(CreatePasswordUserRequest) returns (CreateUserResponse);
+
+  // Get user info by username
+  rpc GetUserByUsername(GetUserByUsernameRequest) returns (GetUserResponse);
+
+  // Update user remark
+  rpc UpdateUserRemark(UpdateUserRemarkRequest) returns (AdminBoolResponse);
+
+  // Set user active status (enable/disable)
+  rpc SetUserActiveStatus(SetUserActiveStatusRequest) returns (AdminBoolResponse);
+}
+
+// ========== Get User By Username Request ==========
+message GetUserByUsernameRequest {
+  string app_id = 1;                // 管理员网关 AppId
+  string app_secret = 2;            // 管理员网关 AppSecret
+  string username = 3;              // 要查询的用户名
+}
+
+// ========== User Detail Info ==========
+message UserDetailInfo {
+  string user_id = 1;
+  string username = 2;
+  bool is_active = 3;
+  string remark = 4;
+  int64 created_at = 5;             // 创建时间戳 (Unix seconds)
+  string display_name = 6;
+}
+
+// ========== Get User Response ==========
+message GetUserResponse {
+  bool success = 1;
+  string message = 2;
+  UserDetailInfo user = 3;
+}
+
+// ========== Update User Remark Request ==========
+message UpdateUserRemarkRequest {
+  string app_id = 1;                // 管理员网关 AppId
+  string app_secret = 2;            // 管理员网关 AppSecret
+  string user_id = 3;               // 用户 ID
+  string remark = 4;                // 新备注
+}
+
+// ========== Set User Active Status Request ==========
+message SetUserActiveStatusRequest {
+  string app_id = 1;                // 管理员网关 AppId
+  string app_secret = 2;            // 管理员网关 AppSecret
+  string user_id = 3;               // 用户 ID
+  bool is_active = 4;               // 是否启用
+}
+
+// ========== Admin Bool Response ==========
+message AdminBoolResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// ========== Create Password User Request (Admin Only) ==========
+message CreatePasswordUserRequest {
+  string app_id = 1;                // 管理员网关 AppId
+  string app_secret = 2;            // 管理员网关 AppSecret  
+  string username = 3;              // 新用户名
+  string password = 4;              // 用户密码
+  string display_name = 5;          // 显示名称（可选）
+  string remark = 6;                // 管理员备注（可选）
+}
+
+// ========== Create User Response ==========
+message CreateUserResponse {
+  bool success = 1;
+  string message = 2;
+  string user_id = 3;               // 新创建的用户 ID
+  string username = 4;
+}
