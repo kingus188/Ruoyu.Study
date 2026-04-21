@@ -12,11 +12,8 @@ public class AppRegistrationEntity
     /// <summary>Unique identifier for the business service.</summary>
     public string AppId { get; set; } = string.Empty;
 
-    /// <summary>Secret key for authenticating requests (legacy plaintext, kept for migration).</summary>
-    public string AppSecret { get; set; } = string.Empty;
-
-    /// <summary>BCrypt hash of AppSecret. Used for validation after migration.</summary>
-    public string? AppSecretHash { get; set; }
+    /// <summary>BCrypt hash of AppSecret. Used for validation.</summary>
+    public string AppSecretHash { get; set; } = string.Empty;
 
     /// <summary>Display name of the business service (e.g., "OrderService", "StudySystem").</summary>
     public string AppName { get; set; } = string.Empty;

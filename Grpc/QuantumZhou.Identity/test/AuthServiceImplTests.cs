@@ -62,7 +62,7 @@ public class AuthServiceImplTests
         {
             Id = Guid.NewGuid(),
             AppId = appId,
-            AppSecret = appSecret,
+            AppSecretHash = BCrypt.Net.BCrypt.HashPassword(appSecret),
             AppName = "Test App",
             IsActive = true,
             CreatedAt = DateTime.UtcNow
@@ -242,7 +242,7 @@ public class AuthServiceImplTests
     {
         var context = CreateInMemoryContext();
 
-        var app = new AppRegistrationEntity { Id = Guid.NewGuid(), AppId = "valid_app_id", AppSecret = "valid_secret", AppName = "Valid App", CallbackUrl = "http://valid.example.com/callback", IsActive = true, CreatedAt = DateTime.UtcNow };
+        var app = new AppRegistrationEntity { Id = Guid.NewGuid(), AppId = "valid_app_id", AppSecretHash = BCrypt.Net.BCrypt.HashPassword("valid_secret"), AppName = "Valid App", CallbackUrl = "http://valid.example.com/callback", IsActive = true, CreatedAt = DateTime.UtcNow };
         context.AppRegistrations.Add(app);
         await context.SaveChangesAsync();
 

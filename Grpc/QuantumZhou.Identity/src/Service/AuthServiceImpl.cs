@@ -215,7 +215,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             return new RegisterCallbackResponse { Success = false, Message = "AppId not registered" };
         }
 
-        if (!FixedTimeEquals(app.AppSecret, request.AppSecret))
+        if (!BCrypt.Net.BCrypt.Verify(request.AppSecret, app.AppSecretHash))
         {
             _logger.LogWarning("Callback registration failed: AppId={AppId}, Reason=AppSecret mismatch", request.AppId);
             return new RegisterCallbackResponse { Success = false, Message = "AppSecret mismatch" };
@@ -267,31 +267,12 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             return ValidationResult.Failure("App registration has expired");
         }
 
-        if (!string.IsNullOrEmpty(app.AppSecretHash))
+        if (!BCrypt.Net.BCrypt.Verify(appSecret, app.AppSecretHash))
         {
-            if (!BCrypt.Net.BCrypt.Verify(appSecret, app.AppSecretHash))
-            {
-                return ValidationResult.Failure("AppSecret mismatch");
-            }
-        }
-        else
-        {
-            if (!FixedTimeEquals(app.AppSecret, appSecret))
-            {
-                return ValidationResult.Failure("AppSecret mismatch");
-            }
+            return ValidationResult.Failure("AppSecret mismatch");
         }
 
         return ValidationResult.Success(new AccountEntity { Id = Guid.Empty }, "Gateway");
-    }
-
-    private static bool FixedTimeEquals(string a, string b)
-    {
-        if (a == null || b == null)
-            return false;
-        var bytesA = Encoding.UTF8.GetBytes(a);
-        var bytesB = Encoding.UTF8.GetBytes(b);
-        return CryptographicOperations.FixedTimeEquals(bytesA, bytesB);
     }
 
     private async Task<string> GenerateRefreshTokenAsync(AccountEntity account)
