@@ -26,6 +26,12 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
     private readonly ICallbackService? _callbackService;
     private readonly AuthMetrics _authMetrics;
     private readonly ILogger<AuthServiceImpl> _logger;
+    private readonly AdminAppOptions _adminAppOptions;
+    private readonly IPasswordPolicy _passwordPolicy;
+    private readonly IPasswordHasher _passwordHasher;
+    private readonly IAccountRepository _accountRepository;
+    private readonly IPasswordCredentialRepository _passwordCredentialRepository;
+    private readonly IUnitOfWork _unitOfWork;
 
     public AuthServiceImpl(
         IKeyManager keyManager,
@@ -37,7 +43,13 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         ValidatorFactory validatorFactory,
         ICallbackService? callbackService,
         AuthMetrics authMetrics,
-        ILogger<AuthServiceImpl> logger)
+        ILogger<AuthServiceImpl> logger,
+        AdminAppOptions adminAppOptions,
+        IPasswordPolicy passwordPolicy,
+        IPasswordHasher passwordHasher,
+        IAccountRepository accountRepository,
+        IPasswordCredentialRepository passwordCredentialRepository,
+        IUnitOfWork unitOfWork)
     {
         _keyManager = keyManager;
         _tokenService = tokenService;
@@ -49,6 +61,12 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         _callbackService = callbackService;
         _authMetrics = authMetrics;
         _logger = logger;
+        _adminAppOptions = adminAppOptions;
+        _passwordPolicy = passwordPolicy;
+        _passwordHasher = passwordHasher;
+        _accountRepository = accountRepository;
+        _passwordCredentialRepository = passwordCredentialRepository;
+        _unitOfWork = unitOfWork;
     }
 
     public override async Task<TokenResponse> GetToken(GetTokenRequest request, ServerCallContext context)
@@ -269,6 +287,15 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         if (string.IsNullOrEmpty(appSecret))
         {
             return ValidationResult.Failure("AppSecret is required");
+        }
+
+        if (appId == _adminAppOptions.AppId)
+        {
+            if (appSecret == _adminAppOptions.AppSecret)
+            {
+                _logger.LogDebug("Admin app validated from configuration: AppId={AppId}", appId);
+                return ValidationResult.Success(new AccountEntity { Id = Guid.Empty }, "Gateway");
+            }
         }
 
         var app = await _dbContext.AppRegistrations.FirstOrDefaultAsync(a => a.AppId == appId);

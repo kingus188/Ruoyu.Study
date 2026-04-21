@@ -31,6 +31,7 @@ public class AuthServiceImplTests
 
     private static JwtOptions CreateJwtOptions() => new() { Issuer = "TestIssuer", Audience = "TestAudience", TokenExpirationHours = 2 };
     private static RefreshTokenOptions CreateRefreshTokenOptions() => new() { RefreshTokenExpirationDays = 7 };
+    private static AdminAppOptions CreateAdminAppOptions() => new() { AppId = "testapp", AppSecret = "testsecret" };
 
     private static Mock<IKeyManager> CreateMockKeyManager()
     {
@@ -128,6 +129,7 @@ public class AuthServiceImplTests
             callbackService, 
             CreateAuthMetrics(), 
             CreateLogger(),
+            CreateAdminAppOptions(),
             CreatePasswordPolicy(),
             CreatePasswordHasher(),
             CreateAccountRepoMock().Object,
@@ -168,6 +170,7 @@ public class AuthServiceImplTests
             null, 
             CreateAuthMetrics(), 
             CreateLogger(),
+            CreateAdminAppOptions(),
             CreatePasswordPolicy(),
             CreatePasswordHasher(),
             CreateAccountRepoMock().Object,
@@ -218,6 +221,7 @@ public class AuthServiceImplTests
             null, 
             CreateAuthMetrics(), 
             CreateLogger(),
+            CreateAdminAppOptions(),
             CreatePasswordPolicy(),
             CreatePasswordHasher(),
             CreateAccountRepoMock().Object,
@@ -259,6 +263,7 @@ public class AuthServiceImplTests
             null,
             CreateAuthMetrics(),
             CreateLogger(),
+            CreateAdminAppOptions(),
             CreatePasswordPolicy(),
             CreatePasswordHasher(),
             accountRepoMock.Object,
@@ -306,6 +311,7 @@ public class AuthServiceImplTests
             null,
             CreateAuthMetrics(),
             CreateLogger(),
+            CreateAdminAppOptions(),
             CreatePasswordPolicy(),
             CreatePasswordHasher(),
             accountRepoMock.Object,
@@ -353,6 +359,7 @@ public class AuthServiceImplTests
             null,
             CreateAuthMetrics(),
             CreateLogger(),
+            CreateAdminAppOptions(),
             CreatePasswordPolicy(),
             CreatePasswordHasher(),
             accountRepoMock.Object,

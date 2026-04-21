@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Grpc.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -7,6 +8,7 @@ using QuantumZhou.Identity.Database.Entity;
 using QuantumZhou.Identity.Database.Repositories;
 using QuantumZhou.Identity.Domain;
 using QuantumZhou.Identity.Domain.Services;
+using QuantumZhou.Identity.Domain.Validators;
 
 namespace QuantumZhou.Identity.Service;
 
@@ -20,6 +22,7 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
     private readonly IPasswordCredentialRepository _passwordCredentialRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly AuthMetrics _authMetrics;
+    private readonly AdminAppOptions _adminAppOptions;
 
     public AdminServiceImpl(
         IdentityDbContext dbContext,
@@ -29,7 +32,8 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
         IAccountRepository accountRepository,
         IPasswordCredentialRepository passwordCredentialRepository,
         IUnitOfWork unitOfWork,
-        AuthMetrics authMetrics)
+        AuthMetrics authMetrics,
+        AdminAppOptions adminAppOptions)
     {
         _dbContext = dbContext;
         _logger = logger;
@@ -39,6 +43,7 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
         _passwordCredentialRepository = passwordCredentialRepository;
         _unitOfWork = unitOfWork;
         _authMetrics = authMetrics;
+        _adminAppOptions = adminAppOptions;
     }
 
     public override async Task<CreateUserResponse> CreatePasswordUser(CreatePasswordUserRequest request, ServerCallContext context)
@@ -196,11 +201,61 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
         return new AdminBoolResponse { Success = true, Message = $"User {(request.IsActive ? "enabled" : "disabled")} successfully" };
     }
 
+    public override async Task<CreateAppRegistrationResponse> CreateAppRegistration(CreateAppRegistrationRequest request, ServerCallContext context)
+    {
+        var gatewayValidation = await ValidateGatewayAsync(request.AppId, request.AppSecret);
+        if (!gatewayValidation.IsSuccess)
+        {
+            return new CreateAppRegistrationResponse { Success = false, Message = gatewayValidation.ErrorMessage };
+        }
+
+        if (string.IsNullOrWhiteSpace(request.AppName))
+        {
+            return new CreateAppRegistrationResponse { Success = false, Message = "AppName is required" };
+        }
+
+        var newAppId = Guid.NewGuid().ToString("N");
+        var newAppSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
+        var appRegistration = new AppRegistrationEntity
+        {
+            Id = Guid.NewGuid(),
+            AppId = newAppId,
+            AppSecretHash = BCrypt.Net.BCrypt.HashPassword(newAppSecret),
+            AppName = request.AppName,
+            CallbackUrl = request.CallbackUrl,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _dbContext.AppRegistrations.AddAsync(appRegistration);
+        await _dbContext.SaveChangesAsync();
+
+        _logger.LogInformation("New app registration created: AppId={AppId}, AppName={AppName}", newAppId, request.AppName);
+
+        return new CreateAppRegistrationResponse
+        {
+            Success = true,
+            Message = "App registration created successfully. Save the AppSecret securely - it will not be shown again.",
+            NewAppId = newAppId,
+            NewAppSecret = newAppSecret
+        };
+    }
+
     private async Task<ValidationResult> ValidateGatewayAsync(string appId, string? appSecret)
     {
         if (string.IsNullOrEmpty(appSecret))
         {
             return ValidationResult.Failure("AppSecret is required");
+        }
+
+        if (appId == _adminAppOptions.AppId)
+        {
+            if (appSecret == _adminAppOptions.AppSecret)
+            {
+                _logger.LogDebug("Admin app validated from configuration: AppId={AppId}", appId);
+                return ValidationResult.Success(new AccountEntity { Id = Guid.Empty }, "Gateway");
+            }
         }
 
         var app = await _dbContext.AppRegistrations.FirstOrDefaultAsync(a => a.AppId == appId);

@@ -86,6 +86,8 @@ public class RegistrationIntegrationTests : IAsyncLifetime
 
         services.AddLogging();
 
+        services.AddSingleton(new AdminAppOptions { AppId = "testapp", AppSecret = "testsecret" });
+
         _serviceProvider = services.BuildServiceProvider();
 
         _dbContext = _serviceProvider.GetRequiredService<IdentityDbContext>();
@@ -131,6 +133,7 @@ public class RegistrationIntegrationTests : IAsyncLifetime
         var passwordCredentialRepository = scope.ServiceProvider.GetRequiredService<IPasswordCredentialRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        var adminAppOptions = scope.ServiceProvider.GetRequiredService<AdminAppOptions>();
 
         return new AuthServiceImpl(
             keyManager,
@@ -143,11 +146,37 @@ public class RegistrationIntegrationTests : IAsyncLifetime
             null,
             authMetrics,
             logger,
+            adminAppOptions,
             passwordPolicy,
             passwordHasher,
             accountRepository,
             passwordCredentialRepository,
             unitOfWork);
+    }
+
+    private AdminServiceImpl CreateAdminService(out IServiceScope scope)
+    {
+        scope = _serviceProvider!.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        var authMetrics = _serviceProvider.GetRequiredService<AuthMetrics>();
+        var logger = NullLogger<AdminServiceImpl>.Instance;
+        var passwordPolicy = scope.ServiceProvider.GetRequiredService<IPasswordPolicy>();
+        var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+        var accountRepository = scope.ServiceProvider.GetRequiredService<IAccountRepository>();
+        var passwordCredentialRepository = scope.ServiceProvider.GetRequiredService<IPasswordCredentialRepository>();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var adminAppOptions = scope.ServiceProvider.GetRequiredService<AdminAppOptions>();
+
+        return new AdminServiceImpl(
+            dbContext,
+            logger,
+            passwordPolicy,
+            passwordHasher,
+            accountRepository,
+            passwordCredentialRepository,
+            unitOfWork,
+            authMetrics,
+            adminAppOptions);
     }
 
     private IKeyManager CreateMockKeyManager()
@@ -239,7 +268,7 @@ public class RegistrationIntegrationTests : IAsyncLifetime
         var appSecret = "test_secret_admin";
         await SeedAppRegistrationAsync(appId, appSecret);
 
-        var service = CreateService(out var scope);
+        var adminService = CreateAdminService(out var scope);
 
         var username = $"newuser_{Guid.NewGuid():N}";
         var password = "SecurePassword123!";
@@ -252,7 +281,7 @@ public class RegistrationIntegrationTests : IAsyncLifetime
             Remark = "Created by integration test"
         };
 
-        var response = await service.CreatePasswordUser(request, CreateServerCallContext());
+        var response = await adminService.CreatePasswordUser(request, CreateServerCallContext());
 
         Assert.True(response.Success, $"Admin create user failed: {response.Message}");
         Assert.NotEmpty(response.UserId);
@@ -300,7 +329,7 @@ public class RegistrationIntegrationTests : IAsyncLifetime
         _dbContext.PasswordCredentials.Add(credential);
         await _dbContext.SaveChangesAsync();
 
-        var service = CreateService(out var scope);
+        var adminService = CreateAdminService(out var scope);
 
         var request = new CreatePasswordUserRequest
         {
@@ -310,7 +339,7 @@ public class RegistrationIntegrationTests : IAsyncLifetime
             Password = "AnotherPassword123!"
         };
 
-        var response = await service.CreatePasswordUser(request, CreateServerCallContext());
+        var response = await adminService.CreatePasswordUser(request, CreateServerCallContext());
 
         Assert.False(response.Success);
         Assert.Contains("already exists", response.Message);
@@ -323,7 +352,7 @@ public class RegistrationIntegrationTests : IAsyncLifetime
         var appSecret = "test_secret_weak";
         await SeedAppRegistrationAsync(appId, appSecret);
 
-        var service = CreateService(out var scope);
+        var adminService = CreateAdminService(out var scope);
 
         var username = $"weakuser_{Guid.NewGuid():N}";
         var request = new CreatePasswordUserRequest
@@ -334,7 +363,7 @@ public class RegistrationIntegrationTests : IAsyncLifetime
             Password = "123"
         };
 
-        var response = await service.CreatePasswordUser(request, CreateServerCallContext());
+        var response = await adminService.CreatePasswordUser(request, CreateServerCallContext());
 
         Assert.False(response.Success);
     }

@@ -17,6 +17,9 @@ service AdminGrpcService {
 
   // Set user active status (enable/disable)
   rpc SetUserActiveStatus(SetUserActiveStatusRequest) returns (AdminBoolResponse);
+
+  // Create new app registration (admin only)
+  rpc CreateAppRegistration(CreateAppRegistrationRequest) returns (CreateAppRegistrationResponse);
 }
 
 // ========== Get User By Username Request ==========
@@ -81,4 +84,20 @@ message CreateUserResponse {
   string message = 2;
   string user_id = 3;               // 新创建的用户 ID
   string username = 4;
+}
+
+// ========== Create App Registration Request ==========
+message CreateAppRegistrationRequest {
+  string app_id = 1;                // 管理员网关 AppId
+  string app_secret = 2;            // 管理员网关 AppSecret
+  string app_name = 3;              // 业务系统名称（显示用）
+  string callback_url = 4;          // 业务系统回调 URL（可选）
+}
+
+// ========== Create App Registration Response ==========
+message CreateAppRegistrationResponse {
+  bool success = 1;
+  string message = 2;
+  string new_app_id = 3;            // 自动生成的 AppId
+  string new_app_secret = 4;        // 明文 AppSecret（仅返回一次）
 }

@@ -79,6 +79,8 @@ public class AuthServiceImplIntegrationTests : IAsyncLifetime
 
         services.AddLogging(builder => builder.AddConsole());
 
+        services.AddSingleton(new AdminAppOptions { AppId = "testapp", AppSecret = "testsecret" });
+
         _serviceProvider = services.BuildServiceProvider();
 
         _dbContext = _serviceProvider.GetRequiredService<IdentityDbContext>();
@@ -118,8 +120,9 @@ public class AuthServiceImplIntegrationTests : IAsyncLifetime
         var accountRepository = scope.ServiceProvider.GetRequiredService<IAccountRepository>();
         var passwordCredentialRepository = scope.ServiceProvider.GetRequiredService<IPasswordCredentialRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var adminAppOptions = scope.ServiceProvider.GetRequiredService<AdminAppOptions>();
 
-        return new AuthServiceImpl(keyManager, tokenService, jwtOptions, refreshTokenOptions, dbContext, claimsResolver, validatorFactory, null, authMetrics, logger, passwordPolicy, passwordHasher, accountRepository, passwordCredentialRepository, unitOfWork);
+        return new AuthServiceImpl(keyManager, tokenService, jwtOptions, refreshTokenOptions, dbContext, claimsResolver, validatorFactory, null, authMetrics, logger, adminAppOptions, passwordPolicy, passwordHasher, accountRepository, passwordCredentialRepository, unitOfWork);
     }
 
     private IKeyManager CreateMockKeyManager()

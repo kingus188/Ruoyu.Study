@@ -118,6 +118,19 @@ builder.Services.AddHttpClient<IWechatApiClient, WechatApiClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 
+// ========== 11.5. Admin App Credentials ==========
+var adminAppOptions = new AdminAppOptions
+{
+    AppId = Environment.GetEnvironmentVariable("ADMIN_APP_ID")
+        ?? builder.Configuration["AdminApp:AppId"]
+        ?? string.Empty,
+    AppSecret = Environment.GetEnvironmentVariable("ADMIN_APP_SECRET")
+        ?? builder.Configuration["AdminApp:AppSecret"]
+        ?? string.Empty
+};
+adminAppOptions.Validate();
+builder.Services.AddSingleton(adminAppOptions);
+
 // ========== 12. Repository Layer ==========
 builder.Services.AddScoped<IAccountRepository, AccountRepository>();
 builder.Services.AddScoped<IPasswordCredentialRepository, PasswordCredentialRepository>();
@@ -159,6 +172,9 @@ builder.Services.AddHealthChecks()
 // ========== 18. Auth Service ==========
 builder.Services.AddScoped<AuthServiceImpl>();
 
+// ========== 18.5. Admin Service ==========
+builder.Services.AddScoped<AdminServiceImpl>();
+
 // ========== 18. Auth Metrics ==========
 builder.Services.AddSingleton<AuthMetrics>();
 
@@ -174,6 +190,8 @@ app.Lifetime.ApplicationStopping.Register(() =>
 {
     app.Logger.LogInformation("Graceful shutdown initiated. Waiting for requests to complete...");
 });
+
+app.Logger.LogInformation("Admin App configured: AppId={AppId}", app.Services.GetRequiredService<AdminAppOptions>().AppId);
 
 // ========== 18. Health Check Endpoint ==========
 app.MapHealthChecks("/health");
@@ -199,6 +217,8 @@ app.MapGet("/.well-known/jwks", (IKeyManager keyManager) =>
 });
 
 app.MapGrpcService<AuthServiceImpl>();
+
+app.MapGrpcService<AdminServiceImpl>();
 
 app.MapGet("/", () => "QuantumZhou.Identity Service - Identity Provider");
 
