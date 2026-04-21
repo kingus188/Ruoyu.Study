@@ -129,6 +129,9 @@ builder.Services.AddScoped<IOtpRepository, OtpRepository>();
 builder.Services.AddScoped<ILoginAttemptRepository, LoginAttemptRepository>();
 builder.Services.AddScoped<IUnitOfWork, EfCoreUnitOfWork>();
 
+// ========== 12.5. Password Policy ==========
+builder.Services.AddSingleton<IPasswordPolicy, DefaultPasswordPolicy>();
+
 // ========== 13. Validators (Auto-registered) ==========
 builder.Services.AddScoped<IIdentityValidator, PasswordValidator>();
 builder.Services.AddScoped<IIdentityValidator, SmsValidator>();

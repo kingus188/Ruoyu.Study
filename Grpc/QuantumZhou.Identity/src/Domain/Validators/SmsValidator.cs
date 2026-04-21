@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using QuantumZhou.Identity.Database;
+using QuantumZhou.Identity.Database.Entity;
 using QuantumZhou.Identity.Database.Repositories;
 using QuantumZhou.Identity.Domain.Services.Sms;
 
@@ -9,16 +10,25 @@ public class SmsValidator : IIdentityValidator
 {
     private readonly IAccountRepository _accountRepository;
     private readonly IOtpService _otpService;
+    private readonly IUserLoginRepository _userLoginRepository;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<SmsValidator> _logger;
+    private readonly AuthMetrics _authMetrics;
 
     public SmsValidator(
         IAccountRepository accountRepository,
         IOtpService otpService,
-        ILogger<SmsValidator> logger)
+        IUserLoginRepository userLoginRepository,
+        IUnitOfWork unitOfWork,
+        ILogger<SmsValidator> logger,
+        AuthMetrics authMetrics)
     {
         _accountRepository = accountRepository;
         _otpService = otpService;
+        _userLoginRepository = userLoginRepository;
+        _unitOfWork = unitOfWork;
         _logger = logger;
+        _authMetrics = authMetrics;
     }
 
     public string GrantType => IdentityConstants.GrantTypeSms;
@@ -43,8 +53,27 @@ public class SmsValidator : IIdentityValidator
 
         if (account == null)
         {
-            _logger.LogWarning("SMS validation failed: phone not registered, Phone={Phone}", request.Phone);
-            return ValidationResult.Failure("Phone number not registered");
+            account = new AccountEntity
+            {
+                Id = Guid.NewGuid(),
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow
+            };
+            await _accountRepository.AddAsync(account);
+
+            var userLogin = new UserLoginEntity
+            {
+                Id = Guid.NewGuid(),
+                AccountId = account.Id,
+                ProviderName = IdentityConstants.AuthMethodSms,
+                ProviderUserId = request.Phone
+            };
+            await _userLoginRepository.AddAsync(userLogin);
+
+            await _unitOfWork.SaveChangesAsync();
+
+            _authMetrics.RecordAccountCreation("auto_register_sms");
+            _logger.LogInformation("Auto-registered new SMS user: Phone={Phone}, AccountId={AccountId}", request.Phone, account.Id);
         }
 
         if (!account.IsActive)

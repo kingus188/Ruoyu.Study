@@ -113,8 +113,13 @@ public class AuthServiceImplIntegrationTests : IAsyncLifetime
         var validatorFactory = scope.ServiceProvider.GetRequiredService<ValidatorFactory>();
         var authMetrics = _serviceProvider.GetRequiredService<AuthMetrics>();
         var logger = NullLogger<AuthServiceImpl>.Instance;
+        var passwordPolicy = scope.ServiceProvider.GetRequiredService<IPasswordPolicy>();
+        var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+        var accountRepository = scope.ServiceProvider.GetRequiredService<IAccountRepository>();
+        var passwordCredentialRepository = scope.ServiceProvider.GetRequiredService<IPasswordCredentialRepository>();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
-        return new AuthServiceImpl(keyManager, tokenService, jwtOptions, refreshTokenOptions, dbContext, claimsResolver, validatorFactory, null, authMetrics, logger);
+        return new AuthServiceImpl(keyManager, tokenService, jwtOptions, refreshTokenOptions, dbContext, claimsResolver, validatorFactory, null, authMetrics, logger, passwordPolicy, passwordHasher, accountRepository, passwordCredentialRepository, unitOfWork);
     }
 
     private IKeyManager CreateMockKeyManager()

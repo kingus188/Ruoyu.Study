@@ -4,6 +4,7 @@ using Moq;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
 using QuantumZhou.Identity.Database.Repositories;
+using QuantumZhou.Identity.Domain;
 using QuantumZhou.Identity.Domain.Services.Sms;
 using QuantumZhou.Identity.Domain.Validators;
 using Xunit;
@@ -14,6 +15,34 @@ public class SmsValidatorTests
 {
     private static ILogger<SmsValidator> CreateLogger() => NullLogger<SmsValidator>.Instance;
 
+    private static Mock<IOtpService> CreateOtpServiceMock(bool verified = true)
+    {
+        var mock = new Mock<IOtpService>();
+        mock.Setup(o => o.VerifyAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(verified);
+        return mock;
+    }
+
+    private static Mock<IUserLoginRepository> CreateUserLoginRepoMock()
+    {
+        var mock = new Mock<IUserLoginRepository>();
+        return mock;
+    }
+
+    private static Mock<IUnitOfWork> CreateUnitOfWorkMock()
+    {
+        var mock = new Mock<IUnitOfWork>();
+        mock.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        return mock;
+    }
+
+    private static AuthMetrics CreateAuthMetrics()
+    {
+        var meterFactory = new Mock<System.Diagnostics.Metrics.IMeterFactory>();
+        var meter = new System.Diagnostics.Metrics.Meter("QuantumZhou.Identity");
+        meterFactory.Setup(m => m.Create(It.IsAny<System.Diagnostics.Metrics.MeterOptions>())).Returns(meter);
+        return new AuthMetrics(meterFactory.Object);
+    }
+
     [Fact]
     public async Task ValidateAsync_WithValidSmsCode_ReturnsSuccess()
     {
@@ -23,10 +52,13 @@ public class SmsValidatorTests
         var accountRepoMock = new Mock<IAccountRepository>();
         accountRepoMock.Setup(r => r.GetByLoginProviderAsync(IdentityConstants.AuthMethodSms, "13800138000")).ReturnsAsync(account);
 
-        var otpMock = new Mock<IOtpService>();
-        otpMock.Setup(o => o.VerifyAsync("13800138000", "valid_code")).ReturnsAsync(true);
-
-        var validator = new SmsValidator(accountRepoMock.Object, otpMock.Object, CreateLogger());
+        var validator = new SmsValidator(
+            accountRepoMock.Object,
+            CreateOtpServiceMock(verified: true).Object,
+            CreateUserLoginRepoMock().Object,
+            CreateUnitOfWorkMock().Object,
+            CreateLogger(),
+            CreateAuthMetrics());
 
         var result = await validator.ValidateAsync(new ValidationRequest
         {
@@ -43,11 +75,15 @@ public class SmsValidatorTests
     [Fact]
     public async Task ValidateAsync_WithWrongSmsCode_ReturnsFailure()
     {
-        var otpMock = new Mock<IOtpService>();
-        otpMock.Setup(o => o.VerifyAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync(false);
         var accountRepoMock = new Mock<IAccountRepository>();
 
-        var validator = new SmsValidator(accountRepoMock.Object, otpMock.Object, CreateLogger());
+        var validator = new SmsValidator(
+            accountRepoMock.Object,
+            CreateOtpServiceMock(verified: false).Object,
+            CreateUserLoginRepoMock().Object,
+            CreateUnitOfWorkMock().Object,
+            CreateLogger(),
+            CreateAuthMetrics());
 
         var result = await validator.ValidateAsync(new ValidationRequest
         {
@@ -63,9 +99,14 @@ public class SmsValidatorTests
     [Fact]
     public async Task ValidateAsync_WithEmptyPhoneOrCode_ReturnsFailure()
     {
-        var otpMock = new Mock<IOtpService>();
         var accountRepoMock = new Mock<IAccountRepository>();
-        var validator = new SmsValidator(accountRepoMock.Object, otpMock.Object, CreateLogger());
+        var validator = new SmsValidator(
+            accountRepoMock.Object,
+            CreateOtpServiceMock().Object,
+            CreateUserLoginRepoMock().Object,
+            CreateUnitOfWorkMock().Object,
+            CreateLogger(),
+            CreateAuthMetrics());
 
         var result = await validator.ValidateAsync(new ValidationRequest
         {
@@ -79,15 +120,29 @@ public class SmsValidatorTests
     }
 
     [Fact]
-    public async Task ValidateAsync_WithUnregisteredPhone_ReturnsFailure()
+    public async Task ValidateAsync_WithUnregisteredPhone_AutoRegistersAndReturnsSuccess()
     {
         var accountRepoMock = new Mock<IAccountRepository>();
         accountRepoMock.Setup(r => r.GetByLoginProviderAsync(IdentityConstants.AuthMethodSms, "13800138000")).ReturnsAsync((AccountEntity?)null);
 
-        var otpMock = new Mock<IOtpService>();
-        otpMock.Setup(o => o.VerifyAsync("13800138000", "valid_code")).ReturnsAsync(true);
+        AccountEntity? createdAccount = null;
+        accountRepoMock.Setup(r => r.AddAsync(It.IsAny<AccountEntity>()))
+            .Callback<AccountEntity>(a => createdAccount = a);
 
-        var validator = new SmsValidator(accountRepoMock.Object, otpMock.Object, CreateLogger());
+        UserLoginEntity? createdUserLogin = null;
+        var userLoginRepoMock = CreateUserLoginRepoMock();
+        userLoginRepoMock.Setup(r => r.AddAsync(It.IsAny<UserLoginEntity>()))
+            .Callback<UserLoginEntity>(ul => createdUserLogin = ul);
+
+        var uowMock = CreateUnitOfWorkMock();
+
+        var validator = new SmsValidator(
+            accountRepoMock.Object,
+            CreateOtpServiceMock(verified: true).Object,
+            userLoginRepoMock.Object,
+            uowMock.Object,
+            CreateLogger(),
+            CreateAuthMetrics());
 
         var result = await validator.ValidateAsync(new ValidationRequest
         {
@@ -96,8 +151,18 @@ public class SmsValidatorTests
             Code = "valid_code"
         });
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal("Phone number not registered", result.ErrorMessage);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(IdentityConstants.AuthMethodSms, result.AuthMethod);
+        Assert.NotNull(result.Account);
+        Assert.NotNull(createdAccount);
+        Assert.True(createdAccount.IsActive);
+        Assert.NotNull(createdUserLogin);
+        Assert.Equal(IdentityConstants.AuthMethodSms, createdUserLogin.ProviderName);
+        Assert.Equal("13800138000", createdUserLogin.ProviderUserId);
+        Assert.Equal(createdAccount.Id, createdUserLogin.AccountId);
+        Assert.Equal(createdAccount.Id, result.Account.Id);
+
+        uowMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -109,10 +174,13 @@ public class SmsValidatorTests
         var accountRepoMock = new Mock<IAccountRepository>();
         accountRepoMock.Setup(r => r.GetByLoginProviderAsync(IdentityConstants.AuthMethodSms, "13800138000")).ReturnsAsync(account);
 
-        var otpMock = new Mock<IOtpService>();
-        otpMock.Setup(o => o.VerifyAsync("13800138000", "valid_code")).ReturnsAsync(true);
-
-        var validator = new SmsValidator(accountRepoMock.Object, otpMock.Object, CreateLogger());
+        var validator = new SmsValidator(
+            accountRepoMock.Object,
+            CreateOtpServiceMock(verified: true).Object,
+            CreateUserLoginRepoMock().Object,
+            CreateUnitOfWorkMock().Object,
+            CreateLogger(),
+            CreateAuthMetrics());
 
         var result = await validator.ValidateAsync(new ValidationRequest
         {
@@ -128,9 +196,14 @@ public class SmsValidatorTests
     [Fact]
     public void GrantType_ReturnsSms()
     {
-        var otpMock = new Mock<IOtpService>();
         var accountRepoMock = new Mock<IAccountRepository>();
-        var validator = new SmsValidator(accountRepoMock.Object, otpMock.Object, CreateLogger());
+        var validator = new SmsValidator(
+            accountRepoMock.Object,
+            CreateOtpServiceMock().Object,
+            CreateUserLoginRepoMock().Object,
+            CreateUnitOfWorkMock().Object,
+            CreateLogger(),
+            CreateAuthMetrics());
 
         Assert.Equal(IdentityConstants.GrantTypeSms, validator.GrantType);
     }

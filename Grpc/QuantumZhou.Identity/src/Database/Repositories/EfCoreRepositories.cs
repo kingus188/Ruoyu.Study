@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
 
 namespace QuantumZhou.Identity.Database.Repositories;
@@ -92,6 +93,12 @@ public class UserLoginRepository : IUserLoginRepository
     {
         return await _dbContext.UserLogins
             .FirstOrDefaultAsync(l => l.ProviderName == providerName && l.ProviderUserId == providerUserId);
+    }
+
+    public async Task<UserLoginEntity?> GetBySmsPhoneAsync(string phone)
+    {
+        return await _dbContext.UserLogins
+            .FirstOrDefaultAsync(l => l.ProviderName == IdentityConstants.AuthMethodSms && l.ProviderUserId == phone);
     }
 
     public Task AddAsync(UserLoginEntity userLogin)
