@@ -34,7 +34,7 @@ public class CallbackService : ICallbackService
 
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogWarning("回调请求失败: {Url}, StatusCode: {StatusCode}", callbackUrl, response.StatusCode);
+                _logger.LogWarning("Callback request failed: {Url}, StatusCode: {StatusCode}", callbackUrl, response.StatusCode);
                 return new List<Claim>();
             }
 
@@ -70,17 +70,17 @@ public class CallbackService : ICallbackService
                 }
             }
 
-            _logger.LogInformation("成功从 {Url} 获取 {Count} 个扩展 Claims", callbackUrl, claims.Count);
+            _logger.LogInformation("Successfully retrieved {Count} extended claims from {Url}", claims.Count, callbackUrl);
             return claims;
         }
         catch (TaskCanceledException)
         {
-            _logger.LogWarning("回调请求超时: {Url}", callbackUrl);
+            _logger.LogWarning("Callback request timed out: {Url}", callbackUrl);
             return new List<Claim>();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "回调请求异常: {Url}", callbackUrl);
+            _logger.LogError(ex, "Callback request exception: {Url}", callbackUrl);
             return new List<Claim>();
         }
     }

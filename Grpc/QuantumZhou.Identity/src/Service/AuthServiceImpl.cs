@@ -1,7 +1,5 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Text;
 using Grpc.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -10,6 +8,7 @@ using QuantumZhou.Identity.Contract.Protos;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
 using QuantumZhou.Identity.Domain;
+using QuantumZhou.Identity.Domain.Services;
 using QuantumZhou.Identity.Domain.Validators;
 
 namespace QuantumZhou.Identity.Service;
@@ -17,36 +16,43 @@ namespace QuantumZhou.Identity.Service;
 public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 {
     private readonly IKeyManager _keyManager;
+    private readonly ITokenService _tokenService;
     private readonly JwtOptions _jwtOptions;
     private readonly RefreshTokenOptions _refreshTokenOptions;
     private readonly IdentityDbContext _dbContext;
     private readonly ClaimsResolver _claimsResolver;
     private readonly ValidatorFactory _validatorFactory;
     private readonly ICallbackService? _callbackService;
+    private readonly AuthMetrics _authMetrics;
     private readonly ILogger<AuthServiceImpl> _logger;
 
     public AuthServiceImpl(
         IKeyManager keyManager,
+        ITokenService tokenService,
         JwtOptions jwtOptions,
         RefreshTokenOptions refreshTokenOptions,
         IdentityDbContext dbContext,
         ClaimsResolver claimsResolver,
         ValidatorFactory validatorFactory,
         ICallbackService? callbackService,
+        AuthMetrics authMetrics,
         ILogger<AuthServiceImpl> logger)
     {
         _keyManager = keyManager;
+        _tokenService = tokenService;
         _jwtOptions = jwtOptions;
         _refreshTokenOptions = refreshTokenOptions;
         _dbContext = dbContext;
         _claimsResolver = claimsResolver;
         _validatorFactory = validatorFactory;
         _callbackService = callbackService;
+        _authMetrics = authMetrics;
         _logger = logger;
     }
 
     public override async Task<TokenResponse> GetToken(GetTokenRequest request, ServerCallContext context)
     {
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         AppRegistrationEntity? app = null;
 
         // 1. Validate gateway AppId/AppSecret
@@ -55,6 +61,9 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             var appValidation = await ValidateGatewayAsync(request.AppId, request.AppSecret);
             if (!appValidation.IsSuccess)
             {
+                stopwatch.Stop();
+                _authMetrics.RecordLoginFailure(request.GrantType, "gateway_validation_failed");
+                _authMetrics.RecordLoginDuration(stopwatch.Elapsed.TotalMilliseconds, request.GrantType);
                 _logger.LogWarning("Gateway validation failed: AppId={AppId}, Reason={Reason}", request.AppId, appValidation.ErrorMessage);
                 return new TokenResponse { Success = false, Message = appValidation.ErrorMessage };
             }
@@ -65,6 +74,9 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         // 2. Validate grant_type
         if (!_validatorFactory.IsSupportedGrantType(request.GrantType))
         {
+            stopwatch.Stop();
+            _authMetrics.RecordLoginFailure(request.GrantType, "unsupported_grant_type");
+            _authMetrics.RecordLoginDuration(stopwatch.Elapsed.TotalMilliseconds, request.GrantType);
             _logger.LogWarning("Unsupported grant_type: {GrantType}", request.GrantType);
             return new TokenResponse
             {
@@ -109,6 +121,9 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 
         if (!validationResult.IsSuccess)
         {
+            stopwatch.Stop();
+            _authMetrics.RecordLoginFailure(request.GrantType, validationResult.ErrorMessage ?? "authentication_failed");
+            _authMetrics.RecordLoginDuration(stopwatch.Elapsed.TotalMilliseconds, request.GrantType);
             _logger.LogWarning("Authentication failed: GrantType={GrantType}, Reason={Reason}", request.GrantType, validationResult.ErrorMessage);
             return new TokenResponse { Success = false, Message = validationResult.ErrorMessage };
         }
@@ -158,7 +173,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 
         // 7. Generate JWT
         var rsaKey = _keyManager.GetCurrentKey();
-        var accessToken = GenerateJwtToken(claims, rsaKey, _jwtOptions.TokenExpirationHours);
+        var accessToken = _tokenService.GenerateJwtToken(claims, rsaKey, _jwtOptions.TokenExpirationHours);
         var expiresAt = DateTimeOffset.UtcNow.AddHours(_jwtOptions.TokenExpirationHours).ToUnixTimeSeconds();
 
         // 8. Generate refresh token
@@ -176,6 +191,10 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 
         var roles = claims.Where(c => c.Type == ClaimTypes.Role).Select(c => c.Value).ToList();
         var permissions = claims.Where(c => c.Type == IdentityConstants.ClaimPermission).Select(c => c.Value).ToList();
+
+        stopwatch.Stop();
+        _authMetrics.RecordLoginSuccess(request.GrantType);
+        _authMetrics.RecordLoginDuration(stopwatch.Elapsed.TotalMilliseconds, request.GrantType);
 
         _logger.LogInformation(
             "Token issued: AccountId={AccountId}, GrantType={GrantType}, AppId={AppId}",
@@ -303,15 +322,4 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         return true;
     }
 
-    private string GenerateJwtToken(List<Claim> claims, RsaSecurityKey key, int expirationHours)
-    {
-        var credentials = new SigningCredentials(key, SecurityAlgorithms.RsaSha256);
-        var token = new JwtSecurityToken(
-            issuer: _jwtOptions.Issuer,
-            audience: _jwtOptions.Audience,
-            claims: claims,
-            expires: DateTimeOffset.UtcNow.AddHours(expirationHours).UtcDateTime,
-            signingCredentials: credentials);
-        return new JwtSecurityTokenHandler().WriteToken(token);
-    }
 }

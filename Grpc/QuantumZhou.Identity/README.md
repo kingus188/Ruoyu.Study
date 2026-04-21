@@ -23,6 +23,7 @@ dotnet run
 
 - .NET 8 SDK
 - PostgreSQL（默认连接字符串见 `appsettings.json`）
+- 环境变量 `DB_PASSWORD`（用于 PostgreSQL 数据库密码，生产环境必须设置）
 - 环境变量 `RSA_MASTER_KEY`（用于 RSA 私钥加密，生产环境必须设置）
 
 ## 项目结构

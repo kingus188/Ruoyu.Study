@@ -18,12 +18,15 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="8.0.4" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.4" />
     <PackageReference Include="Grpc.Core.Testing" Version="2.46.6" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="3.8.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.4" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\src\Database\QuantumZhou.Identity.Database.csproj" />
     <ProjectReference Include="..\src\Domain\QuantumZhou.Identity.Domain.csproj" />
     <ProjectReference Include="..\src\Service\QuantumZhou.Identity.Service.csproj" />
+    <ProjectReference Include="..\src\Host\QuantumZhou.Identity.Host.csproj" />
   </ItemGroup>
 
 </Project>

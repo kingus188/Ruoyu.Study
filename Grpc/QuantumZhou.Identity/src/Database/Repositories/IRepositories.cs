@@ -38,6 +38,7 @@ public interface IAppRegistrationRepository
 {
     Task<AppRegistrationEntity?> GetByAppIdAsync(string appId);
     Task AddAsync(AppRegistrationEntity app);
+    Task<int> DeactivateExpiredCallbacksAsync(DateTime utcNow);
 }
 
 public interface ISecurityKeyRepository
@@ -47,6 +48,21 @@ public interface ISecurityKeyRepository
     Task AddAsync(SecurityKeyEntity key);
     Task RemoveRangeAsync(IEnumerable<SecurityKeyEntity> keys);
     Task RemoveExpiredInactiveAsync();
+}
+
+public interface IOtpRepository
+{
+    Task<OtpEntity?> GetByPhoneAsync(string phone);
+    Task AddAsync(OtpEntity otp);
+    Task RemoveAsync(OtpEntity otp);
+}
+
+public interface ILoginAttemptRepository
+{
+    Task<LoginAttemptEntity?> GetByUsernameAsync(string username);
+    Task AddAsync(LoginAttemptEntity loginAttempt);
+    Task RemoveAsync(LoginAttemptEntity loginAttempt);
+    Task RemoveExpiredAsync(DateTimeOffset cutoff);
 }
 
 public interface IUnitOfWork

@@ -37,7 +37,10 @@ public class KeyManager : IKeyManager
         var envKey = Environment.GetEnvironmentVariable("RSA_MASTER_KEY");
         if (string.IsNullOrEmpty(envKey))
         {
-            throw new InvalidOperationException("RSA_MASTER_KEY environment variable must be set for production deployment");
+            throw new InvalidOperationException(
+                "RSA_MASTER_KEY environment variable is not set. " +
+                "This is required for production deployment to encrypt RSA private keys. " +
+                "Generate a secure key with: openssl rand -base64 32");
         }
         return HKDF.DeriveKey(
             HashAlgorithmName.SHA256,
@@ -134,7 +137,6 @@ public class KeyManager : IKeyManager
             KeyId = Guid.NewGuid().ToString(),
             PublicKeyExponent = Convert.ToBase64String(parameters.Exponent!),
             PublicKeyModulus = Convert.ToBase64String(parameters.Modulus!),
-            EncryptedPrivateKeyExponent = string.Empty,
             EncryptedPrivateKeyParams = encryptedKey,
             EncryptionSalt = salt,
             CreatedAt = DateTime.UtcNow,
@@ -155,6 +157,9 @@ public class KeyManager : IKeyManager
         return key;
     }
 
+    private const int AesNonceSize = 12;
+    private const int AesTagSize = 16;
+
     private (string encryptedKey, string salt) EncryptPrivateKey(byte[] pkcs8PrivateKey)
     {
         var salt = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
@@ -167,12 +172,11 @@ public class KeyManager : IKeyManager
             saltBytes,
             Encoding.UTF8.GetBytes(IdentityConstants.KeyEncryptLabel));
 
-        using var aes = new AesGcm(encryptKey, AesGcm.NonceByteSizes.MaxSize);
-        var nonce = RandomNumberGenerator.GetBytes(AesGcm.NonceByteSizes.MaxSize);
-        var tagSize = AesGcm.TagByteSizes.MaxSize;
+        using var aes = new AesGcm(encryptKey, AesTagSize);
+        var nonce = RandomNumberGenerator.GetBytes(AesNonceSize);
 
         var ciphertext = new byte[pkcs8PrivateKey.Length];
-        var tag = new byte[tagSize];
+        var tag = new byte[AesTagSize];
         aes.Encrypt(nonce, pkcs8PrivateKey, ciphertext, tag);
 
         var encryptedKey = Convert.ToBase64String(nonce.Concat(tag).Concat(ciphertext).ToArray());
@@ -190,15 +194,13 @@ public class KeyManager : IKeyManager
             saltBytes,
             Encoding.UTF8.GetBytes(IdentityConstants.KeyEncryptLabel));
 
-        using var aes = new AesGcm(encryptKey, AesGcm.NonceByteSizes.MaxSize);
+        using var aes = new AesGcm(encryptKey, AesTagSize);
 
         var ciphertextBytes = Convert.FromBase64String(encryptedKey);
-        var nonceSize = AesGcm.NonceByteSizes.MaxSize;
-        var tagSize = AesGcm.TagByteSizes.MaxSize;
 
-        var nonce = ciphertextBytes.AsSpan(0, nonceSize);
-        var tag = ciphertextBytes.AsSpan(nonceSize, tagSize);
-        var ciphertext = ciphertextBytes.AsSpan(nonceSize + tagSize);
+        var nonce = ciphertextBytes.AsSpan(0, AesNonceSize);
+        var tag = ciphertextBytes.AsSpan(AesNonceSize, AesTagSize);
+        var ciphertext = ciphertextBytes.AsSpan(AesNonceSize + AesTagSize);
 
         var plaintext = new byte[ciphertext.Length];
         aes.Decrypt(nonce, ciphertext, tag, plaintext);

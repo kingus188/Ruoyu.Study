@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Repositories;
 using QuantumZhou.Identity.Domain;
@@ -11,9 +13,31 @@ using QuantumZhou.Identity.Service;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// ========== OpenTelemetry & Metrics ==========
+builder.Services.AddOpenTelemetry()
+    .WithMetrics(metrics =>
+    {
+        metrics.AddAspNetCoreInstrumentation()
+               .AddRuntimeInstrumentation()
+               .AddPrometheusExporter();
+    })
+    .WithTracing(tracing =>
+    {
+        tracing.AddAspNetCoreInstrumentation()
+               .AddHttpClientInstrumentation()
+               .AddSource("QuantumZhou.Identity");
+    });
+
 // ========== 1. Database ==========
+var connectionStringTemplate = builder.Configuration.GetConnectionString("Default") 
+    ?? "Host=localhost;Port=5432;Database=quantumzhou_identity;Username=postgres";
+var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD");
+var connectionString = dbPassword != null 
+    ? $"{connectionStringTemplate};Password={dbPassword}"
+    : connectionStringTemplate;
+
 builder.Services.AddDbContext<IdentityDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+    options.UseNpgsql(connectionString));
 
 // ========== 2. HttpClient for Callback ==========
 builder.Services.AddHttpClient("Callback");
@@ -31,7 +55,10 @@ var jwtOptions = new JwtOptions
 jwtOptions.Validate();
 builder.Services.AddSingleton(jwtOptions);
 
-// ========== 5. Password Hasher ==========
+// ========== 5. Token Service ==========
+builder.Services.AddSingleton<ITokenService, JwtTokenService>();
+
+// ========== 6. Password Hasher ==========
 builder.Services.AddSingleton(new PasswordHasherOptions
 {
     WorkFactor = int.Parse(builder.Configuration["PasswordHasher:WorkFactor"] ?? "11")
@@ -60,10 +87,17 @@ var smsOptions = new SmsOptions
     LockoutSeconds = int.Parse(builder.Configuration["Sms:LockoutSeconds"] ?? "600")
 };
 builder.Services.AddSingleton(smsOptions);
-builder.Services.AddSingleton<IOtpService, InMemoryOtpService>();
+if (!string.IsNullOrWhiteSpace(connectionString))
+{
+    builder.Services.AddScoped<IOtpService, DbOtpService>();
+}
+else
+{
+    builder.Services.AddSingleton<IOtpService, InMemoryOtpService>();
+}
 builder.Services.AddSingleton<ISmsSender, LoggingSmsSender>();
 
-// ========== 10. WeChat API Client ==========
+// ========== 11. WeChat API Client ==========
 var wechatOptions = new WechatOptions
 {
     AppId = builder.Configuration["WeChat:AppId"] ?? string.Empty,
@@ -77,43 +111,52 @@ builder.Services.AddHttpClient<IWechatApiClient, WechatApiClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 
-// ========== 11. Repository Layer ==========
+// ========== 12. Repository Layer ==========
 builder.Services.AddScoped<IAccountRepository, AccountRepository>();
 builder.Services.AddScoped<IPasswordCredentialRepository, PasswordCredentialRepository>();
 builder.Services.AddScoped<IUserLoginRepository, UserLoginRepository>();
 builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 builder.Services.AddScoped<IAppRegistrationRepository, AppRegistrationRepository>();
 builder.Services.AddScoped<ISecurityKeyRepository, SecurityKeyRepository>();
+builder.Services.AddScoped<IOtpRepository, OtpRepository>();
+builder.Services.AddScoped<ILoginAttemptRepository, LoginAttemptRepository>();
 builder.Services.AddScoped<IUnitOfWork, EfCoreUnitOfWork>();
 
-// ========== 12. Validators (Auto-registered) ==========
+// ========== 13. Validators (Auto-registered) ==========
 builder.Services.AddScoped<IIdentityValidator, PasswordValidator>();
 builder.Services.AddScoped<IIdentityValidator, SmsValidator>();
 builder.Services.AddScoped<IIdentityValidator, WechatValidator>();
 builder.Services.AddScoped<IIdentityValidator, RefreshTokenValidator>();
 
-// ========== 13. Validator Factory (auto-builds dictionary from injected validators) ==========
+// ========== 14. Validator Factory (auto-builds dictionary from injected validators) ==========
 builder.Services.AddScoped<ValidatorFactory>();
 
-// ========== 14. Background Cleanup Service ==========
+// ========== 15. Background Cleanup Service ==========
 builder.Services.AddHostedService<CleanupWorker>();
 
 // ========== 15. gRPC ==========
-builder.Services.AddGrpc();
+builder.Services.AddGrpc(options =>
+{
+    options.Interceptors.Add<RateLimitingInterceptor>();
+    options.Interceptors.Add<ExceptionHandlingInterceptor>();
+});
 
 // ========== 16. Health Checks ==========
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<IdentityDbContext>("database");
 
-// ========== 17. Auth Service ==========
+// ========== 18. Auth Service ==========
 builder.Services.AddScoped<AuthServiceImpl>();
+
+// ========== 18. Auth Metrics ==========
+builder.Services.AddSingleton<AuthMetrics>();
 
 var app = builder.Build();
 
 // ========== 18. Health Check Endpoint ==========
 app.MapHealthChecks("/health");
 
-// ========== 19. JWKS Discovery ==========
+// ========== 21. JWKS Discovery ==========
 app.MapGet("/.well-known/jwks", (IKeyManager keyManager) =>
 {
     var key = keyManager.GetCurrentKey();
@@ -141,7 +184,15 @@ app.MapGet("/", () => "QuantumZhou.Identity Service - Identity Provider");
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-    db.Database.EnsureCreated();
+    var pendingMigrations = db.Database.GetPendingMigrations();
+    if (pendingMigrations.Any())
+    {
+        app.Logger.LogInformation("Applying {Count} pending migrations...", pendingMigrations.Count());
+        db.Database.Migrate();
+    }
 }
+
+// ========== 23. Prometheus Metrics Endpoint ==========
+app.MapPrometheusScrapingEndpoint();
 
 app.Run();

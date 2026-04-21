@@ -1,103 +1,134 @@
-# 数据库设计
+# Database Design
 
-## 表结构概览
+## Table Overview
 
-| 表名 | 说明 |
+| Table Name | Description |
 |---|---|
-| `accounts` | 用户账户主表 |
-| `password_credentials` | 用户名/密码凭据 |
-| `user_logins` | 外部登录绑定（微信、短信等） |
-| `refresh_tokens` | 刷新令牌（支持吊销） |
-| `app_registrations` | 业务系统注册与回调配置 |
-| `security_keys` | RSA 密钥对（私钥 AES-GCM 加密存储） |
+| `accounts` | User account master table |
+| `password_credentials` | Username/password credentials |
+| `user_logins` | External login bindings (WeChat, SMS, etc.) |
+| `refresh_tokens` | Refresh tokens (supports revocation) |
+| `app_registrations` | Business system registration and callback configuration |
+| `security_keys` | RSA key pairs (private key encrypted with AES-GCM) |
+| `otps` | One-time password records for SMS login |
+| `login_attempts` | Login attempt tracking and lockout records |
 
-## 实体详情
+## Entity Details
 
 ### accounts
 
-用户账户主表，仅包含通用身份属性，凭据信息存储在独立表中。
+User account master table, containing only generic identity attributes. Credential information is stored in separate tables.
 
-| 字段 | 类型 | 说明 |
+| Field | Type | Description |
 |---|---|---|
-| `id` | UUID | 主键 |
-| `is_active` | boolean | 账户是否激活 |
-| `created_at` | timestamp | 创建时间 |
-| `remark` | varchar(500) | 管理备注 |
+| `id` | UUID | Primary key |
+| `is_active` | boolean | Whether the account is active |
+| `created_at` | timestamp | Creation time |
+| `remark` | varchar(500) | Admin remark |
 
 ### password_credentials
 
-用户名/密码凭据表，支持一个账户绑定多个用户名。
+Username/password credential table, supports multiple usernames bound to one account.
 
-| 字段 | 类型 | 说明 |
+| Field | Type | Description |
 |---|---|---|
-| `id` | UUID | 主键 |
-| `account_id` | UUID | 关联账户 |
-| `username` | varchar(100) | 用户名（唯一） |
-| `password_hash` | varchar(256) | BCrypt 密码哈希 |
-| `created_at` | timestamp | 创建时间 |
+| `id` | UUID | Primary key |
+| `account_id` | UUID | Associated account |
+| `username` | varchar(100) | Username (unique) |
+| `password_hash` | varchar(256) | BCrypt password hash |
+| `created_at` | timestamp | Creation time |
 
-索引：`username`（唯一），`account_id`
+Indexes: `username` (unique), `account_id`
 
 ### user_logins
 
-外部登录绑定表，用于微信、短信等第三方登录方式。
+External login binding table, used for third-party login methods such as WeChat and SMS.
 
-| 字段 | 类型 | 说明 |
+| Field | Type | Description |
 |---|---|---|
-| `id` | UUID | 主键 |
-| `account_id` | UUID | 关联账户 |
-| `provider_name` | varchar(100) | 提供商名称（如 WeChat、Sms） |
-| `provider_user_id` | varchar(256) | 提供商用户标识（如 OpenId、手机号） |
+| `id` | UUID | Primary key |
+| `account_id` | UUID | Associated account |
+| `provider_name` | varchar(100) | Provider name (e.g., WeChat, Sms) |
+| `provider_user_id` | varchar(256) | Provider user identifier (e.g., OpenId, phone number) |
 
-索引：`(provider_name, provider_user_id)`（唯一），`account_id`
+Indexes: `(provider_name, provider_user_id)` (unique), `account_id`
 
 ### refresh_tokens
 
-刷新令牌表，存储随机字符串（非 JWT），支持吊销和过期清理。
+Refresh token table, stores random strings (not JWT), supports revocation and expiration cleanup.
 
-| 字段 | 类型 | 说明 |
+| Field | Type | Description |
 |---|---|---|
-| `id` | UUID | 主键 |
-| `account_id` | UUID | 关联账户 |
-| `token_value` | varchar(128) | 令牌值（Base64 随机字符串） |
-| `expires_at` | timestamp | 过期时间 |
-| `is_revoked` | boolean | 是否已吊销 |
-| `created_at` | timestamp | 创建时间 |
+| `id` | UUID | Primary key |
+| `account_id` | UUID | Associated account |
+| `token_value` | varchar(128) | Token value (Base64 random string) |
+| `expires_at` | timestamp | Expiration time |
+| `is_revoked` | boolean | Whether revoked |
+| `created_at` | timestamp | Creation time |
 
-索引：`token_value`（唯一）
+Indexes: `token_value` (unique)
 
 ### app_registrations
 
-业务系统注册表，支持动态回调权限注入。
+Business system registration table, supports dynamic callback permission injection.
 
-| 字段 | 类型 | 说明 |
+| Field | Type | Description |
 |---|---|---|
-| `id` | UUID | 主键 |
-| `app_id` | varchar(100) | 应用标识（唯一） |
-| `app_secret_hash` | varchar(256) | BCrypt 哈希后的应用密钥 |
-| `app_name` | varchar(200) | 应用名称 |
-| `callback_url` | varchar(500) | 权限回调地址 |
-| `is_active` | boolean | 是否激活 |
-| `created_at` | timestamp | 创建时间 |
-| `callback_expires_at` | timestamp | 回调注册过期时间 |
+| `id` | UUID | Primary key |
+| `app_id` | varchar(100) | Application identifier (unique) |
+| `app_secret_hash` | varchar(256) | BCrypt hashed application secret |
+| `app_name` | varchar(200) | Application name |
+| `callback_url` | varchar(500) | Permission callback URL |
+| `is_active` | boolean | Whether active |
+| `created_at` | timestamp | Creation time |
+| `callback_expires_at` | timestamp | Callback registration expiration time |
 
-索引：`app_id`（唯一）
+Indexes: `app_id` (unique)
 
 ### security_keys
 
-RSA 密钥对存储表，私钥使用 AES-GCM 加密后存储。
+RSA key pair storage table, private key is encrypted with AES-GCM before storage.
 
-| 字段 | 类型 | 说明 |
+| Field | Type | Description |
 |---|---|---|
-| `id` | UUID | 主键 |
-| `key_id` | varchar(100) | 密钥标识（JWKS 的 kid） |
-| `public_key_exponent` | varchar(4096) | RSA 公钥指数（Base64） |
-| `public_key_modulus` | varchar(2048) | RSA 公钥模数（Base64） |
-| `encrypted_private_key_exponent` | varchar(4096) | 加密后的私钥指数（AES-GCM） |
-| `encrypted_private_key_params` | varchar(4096) | 加密后的私钥参数 P、Q（AES-GCM） |
-| `encryption_salt` | varchar(256) | AES-GCM 加密盐值 |
-| `created_at` | timestamp | 创建时间 |
-| `expires_at` | timestamp | 过期时间 |
-| `is_active` | boolean | 是否为当前签名密钥 |
+| `id` | UUID | Primary key |
+| `key_id` | varchar(100) | Key identifier (kid in JWKS) |
+| `public_key_exponent` | varchar(4096) | RSA public key exponent (Base64) |
+| `public_key_modulus` | varchar(2048) | RSA public key modulus (Base64) |
+| `encrypted_private_key_params` | varchar(4096) | Encrypted private key parameters P, Q (AES-GCM) |
+| `encryption_salt` | varchar(256) | AES-GCM encryption salt |
+| `created_at` | timestamp | Creation time |
+| `expires_at` | timestamp | Expiration time |
+| `is_active` | boolean | Whether this is the current signing key |
 
-索引：`key_id`（唯一）
+Indexes: `key_id` (unique)
+
+### otps
+
+One-time password records for SMS login.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | UUID | Primary key |
+| `phone` | varchar(20) | Phone number |
+| `code` | varchar(10) | OTP code |
+| `expires_at` | timestamp | Expiration time |
+| `attempts` | integer | Number of verification attempts |
+| `lockout_until` | timestamp | Lockout expiration time |
+| `created_at` | timestamp | Creation time |
+
+Indexes: `phone`
+
+### login_attempts
+
+Login attempt tracking and account lockout records.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | UUID | Primary key |
+| `username` | varchar(100) | Username or phone number |
+| `last_attempt_at` | timestamp | Last attempt time |
+| `failed_attempts` | integer | Consecutive failed attempts |
+| `lockout_until` | timestamp | Lockout expiration time (null if not locked) |
+
+Indexes: `username` (unique)

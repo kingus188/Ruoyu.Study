@@ -16,6 +16,20 @@ public class PasswordValidatorTests
 
     private static ILogger<PasswordValidator> CreateLogger() => NullLogger<PasswordValidator>.Instance;
 
+    private static Mock<ILoginAttemptRepository> CreateLoginAttemptRepoMock()
+    {
+        var mock = new Mock<ILoginAttemptRepository>();
+        mock.Setup(r => r.GetByUsernameAsync(It.IsAny<string>())).ReturnsAsync((LoginAttemptEntity?)null);
+        return mock;
+    }
+
+    private static Mock<IUnitOfWork> CreateUnitOfWorkMock()
+    {
+        var mock = new Mock<IUnitOfWork>();
+        mock.Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        return mock;
+    }
+
     [Fact]
     public async Task ValidateAsync_WithValidCredentials_ReturnsSuccess()
     {
@@ -27,7 +41,13 @@ public class PasswordValidatorTests
         var accountRepoMock = new Mock<IAccountRepository>();
         accountRepoMock.Setup(r => r.GetByIdAsync(account.Id)).ReturnsAsync(account);
 
-        var validator = new PasswordValidator(passwordRepoMock.Object, accountRepoMock.Object, CreatePasswordHasher(), CreateLogger());
+        var validator = new PasswordValidator(
+            passwordRepoMock.Object,
+            accountRepoMock.Object,
+            CreateLoginAttemptRepoMock().Object,
+            CreateUnitOfWorkMock().Object,
+            CreatePasswordHasher(),
+            CreateLogger());
 
         var result = await validator.ValidateAsync(new ValidationRequest { GrantType = "password", Username = "testuser", Password = "password" });
 
@@ -48,7 +68,13 @@ public class PasswordValidatorTests
         var accountRepoMock = new Mock<IAccountRepository>();
         accountRepoMock.Setup(r => r.GetByIdAsync(account.Id)).ReturnsAsync(account);
 
-        var validator = new PasswordValidator(passwordRepoMock.Object, accountRepoMock.Object, CreatePasswordHasher(), CreateLogger());
+        var validator = new PasswordValidator(
+            passwordRepoMock.Object,
+            accountRepoMock.Object,
+            CreateLoginAttemptRepoMock().Object,
+            CreateUnitOfWorkMock().Object,
+            CreatePasswordHasher(),
+            CreateLogger());
 
         var result = await validator.ValidateAsync(new ValidationRequest { GrantType = "password", Username = "testuser", Password = "wrongpassword" });
 
@@ -63,7 +89,13 @@ public class PasswordValidatorTests
         passwordRepoMock.Setup(r => r.GetByUsernameAsync(It.IsAny<string>())).ReturnsAsync((PasswordCredentialEntity?)null);
         var accountRepoMock = new Mock<IAccountRepository>();
 
-        var validator = new PasswordValidator(passwordRepoMock.Object, accountRepoMock.Object, CreatePasswordHasher(), CreateLogger());
+        var validator = new PasswordValidator(
+            passwordRepoMock.Object,
+            accountRepoMock.Object,
+            CreateLoginAttemptRepoMock().Object,
+            CreateUnitOfWorkMock().Object,
+            CreatePasswordHasher(),
+            CreateLogger());
 
         var result = await validator.ValidateAsync(new ValidationRequest { GrantType = "password", Username = "nonexistent", Password = "password" });
 
@@ -76,7 +108,13 @@ public class PasswordValidatorTests
     {
         var passwordRepoMock = new Mock<IPasswordCredentialRepository>();
         var accountRepoMock = new Mock<IAccountRepository>();
-        var validator = new PasswordValidator(passwordRepoMock.Object, accountRepoMock.Object, CreatePasswordHasher(), CreateLogger());
+        var validator = new PasswordValidator(
+            passwordRepoMock.Object,
+            accountRepoMock.Object,
+            CreateLoginAttemptRepoMock().Object,
+            CreateUnitOfWorkMock().Object,
+            CreatePasswordHasher(),
+            CreateLogger());
 
         var result = await validator.ValidateAsync(new ValidationRequest { GrantType = "password", Username = "", Password = "" });
 
@@ -95,11 +133,52 @@ public class PasswordValidatorTests
         var accountRepoMock = new Mock<IAccountRepository>();
         accountRepoMock.Setup(r => r.GetByIdAsync(account.Id)).ReturnsAsync(account);
 
-        var validator = new PasswordValidator(passwordRepoMock.Object, accountRepoMock.Object, CreatePasswordHasher(), CreateLogger());
+        var validator = new PasswordValidator(
+            passwordRepoMock.Object,
+            accountRepoMock.Object,
+            CreateLoginAttemptRepoMock().Object,
+            CreateUnitOfWorkMock().Object,
+            CreatePasswordHasher(),
+            CreateLogger());
 
         var result = await validator.ValidateAsync(new ValidationRequest { GrantType = "password", Username = "inactiveuser", Password = "password" });
 
         Assert.False(result.IsSuccess);
         Assert.Equal("Account is disabled", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WithLockedAccount_ReturnsFailure()
+    {
+        var account = new AccountEntity { Id = Guid.NewGuid(), IsActive = true, CreatedAt = DateTime.UtcNow };
+        var credential = new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = account.Id, Username = "lockeduser", PasswordHash = CreatePasswordHasher().HashPassword("password"), CreatedAt = DateTime.UtcNow };
+
+        var passwordRepoMock = new Mock<IPasswordCredentialRepository>();
+        passwordRepoMock.Setup(r => r.GetByUsernameAsync("lockeduser")).ReturnsAsync(credential);
+        var accountRepoMock = new Mock<IAccountRepository>();
+        accountRepoMock.Setup(r => r.GetByIdAsync(account.Id)).ReturnsAsync(account);
+
+        var loginAttemptRepoMock = new Mock<ILoginAttemptRepository>();
+        loginAttemptRepoMock.Setup(r => r.GetByUsernameAsync("lockeduser")).ReturnsAsync(new LoginAttemptEntity
+        {
+            Id = Guid.NewGuid(),
+            Username = "lockeduser",
+            FailedAttempts = 5,
+            LockoutUntil = DateTimeOffset.UtcNow.AddMinutes(10),
+            LastAttemptAt = DateTimeOffset.UtcNow
+        });
+
+        var validator = new PasswordValidator(
+            passwordRepoMock.Object,
+            accountRepoMock.Object,
+            loginAttemptRepoMock.Object,
+            CreateUnitOfWorkMock().Object,
+            CreatePasswordHasher(),
+            CreateLogger());
+
+        var result = await validator.ValidateAsync(new ValidationRequest { GrantType = "password", Username = "lockeduser", Password = "password" });
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("locked", result.ErrorMessage, StringComparison.OrdinalIgnoreCase);
     }
 }

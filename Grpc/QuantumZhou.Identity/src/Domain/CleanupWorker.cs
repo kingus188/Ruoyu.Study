@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -48,6 +47,7 @@ public class CleanupWorker : BackgroundService
         var refreshTokenRepo = scope.ServiceProvider.GetRequiredService<IRefreshTokenRepository>();
         var appRegRepo = scope.ServiceProvider.GetRequiredService<IAppRegistrationRepository>();
         var securityKeyRepo = scope.ServiceProvider.GetRequiredService<ISecurityKeyRepository>();
+        var loginAttemptRepo = scope.ServiceProvider.GetRequiredService<ILoginAttemptRepository>();
 
         var deletedTokens = await refreshTokenRepo.RemoveExpiredAndRevokedAsync();
         if (deletedTokens > 0)
@@ -55,22 +55,16 @@ public class CleanupWorker : BackgroundService
             _logger.LogInformation("Deleted {Count} expired/revoked refresh tokens", deletedTokens);
         }
 
-        var expiredApps = await scope.ServiceProvider.GetRequiredService<IdentityDbContext>()
-            .AppRegistrations
-            .Where(a => a.CallbackExpiresAt.HasValue && a.CallbackExpiresAt < DateTime.UtcNow && a.IsActive)
-            .ToListAsync(cancellationToken);
-
-        if (expiredApps.Count > 0)
+        var deactivatedApps = await appRegRepo.DeactivateExpiredCallbacksAsync(DateTime.UtcNow);
+        if (deactivatedApps > 0)
         {
-            foreach (var registration in expiredApps)
-            {
-                registration.IsActive = false;
-            }
-            await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().SaveChangesAsync(cancellationToken);
-            _logger.LogInformation("Deactivated {Count} expired app registrations", expiredApps.Count);
+            _logger.LogInformation("Deactivated {Count} expired app registrations", deactivatedApps);
         }
 
         await securityKeyRepo.RemoveExpiredInactiveAsync();
+
+        var lockoutCleanupCutoff = DateTimeOffset.UtcNow.AddDays(-1);
+        await loginAttemptRepo.RemoveExpiredAsync(lockoutCleanupCutoff);
 
         if (_keyManager.NeedsKeyRotation())
         {

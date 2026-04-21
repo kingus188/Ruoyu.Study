@@ -14,6 +14,8 @@ public class IdentityDbContext : DbContext
     public DbSet<RefreshTokenEntity> RefreshTokens => Set<RefreshTokenEntity>();
     public DbSet<AppRegistrationEntity> AppRegistrations => Set<AppRegistrationEntity>();
     public DbSet<SecurityKeyEntity> SecurityKeys => Set<SecurityKeyEntity>();
+    public DbSet<OtpEntity> Otps => Set<OtpEntity>();
+    public DbSet<LoginAttemptEntity> LoginAttempts => Set<LoginAttemptEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -90,13 +92,38 @@ public class IdentityDbContext : DbContext
             entity.Property(e => e.KeyId).HasColumnName("key_id").HasMaxLength(IdentityConstants.MaxKeyNameLength);
             entity.Property(e => e.PublicKeyExponent).HasColumnName("public_key_exponent").HasMaxLength(IdentityConstants.MaxEncryptedKeyLength);
             entity.Property(e => e.PublicKeyModulus).HasColumnName("public_key_modulus").HasMaxLength(IdentityConstants.MaxPublicKeyModulusLength);
-            entity.Property(e => e.EncryptedPrivateKeyExponent).HasColumnName("encrypted_private_key_exponent").HasMaxLength(IdentityConstants.MaxEncryptedKeyLength);
             entity.Property(e => e.EncryptedPrivateKeyParams).HasColumnName("encrypted_private_key_params").HasMaxLength(IdentityConstants.MaxEncryptedKeyLength);
             entity.Property(e => e.EncryptionSalt).HasColumnName("encryption_salt").HasMaxLength(IdentityConstants.MaxEncryptionSaltLength);
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
             entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
             entity.Property(e => e.IsActive).HasColumnName("is_active");
             entity.HasIndex(e => e.KeyId).IsUnique();
+        });
+
+        modelBuilder.Entity<OtpEntity>(entity =>
+        {
+            entity.ToTable("otps");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.Phone).HasColumnName("phone").HasMaxLength(20);
+            entity.Property(e => e.Code).HasColumnName("code").HasMaxLength(10);
+            entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
+            entity.Property(e => e.Attempts).HasColumnName("attempts");
+            entity.Property(e => e.LockoutUntil).HasColumnName("lockout_until");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.HasIndex(e => e.Phone);
+        });
+
+        modelBuilder.Entity<LoginAttemptEntity>(entity =>
+        {
+            entity.ToTable("login_attempts");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.Username).HasColumnName("username").HasMaxLength(IdentityConstants.MaxUsernameLength);
+            entity.Property(e => e.LastAttemptAt).HasColumnName("last_attempt_at");
+            entity.Property(e => e.FailedAttempts).HasColumnName("failed_attempts");
+            entity.Property(e => e.LockoutUntil).HasColumnName("lockout_until");
+            entity.HasIndex(e => e.Username).IsUnique();
         });
     }
 }

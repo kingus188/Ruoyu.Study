@@ -174,6 +174,23 @@ public class AppRegistrationRepository : IAppRegistrationRepository
         _dbContext.AppRegistrations.Add(app);
         return Task.CompletedTask;
     }
+
+    public async Task<int> DeactivateExpiredCallbacksAsync(DateTime utcNow)
+    {
+        var expiredApps = await _dbContext.AppRegistrations
+            .Where(a => a.CallbackExpiresAt.HasValue && a.CallbackExpiresAt < utcNow && a.IsActive)
+            .ToListAsync();
+
+        if (expiredApps.Count == 0) return 0;
+
+        foreach (var registration in expiredApps)
+        {
+            registration.IsActive = false;
+        }
+
+        await _dbContext.SaveChangesAsync();
+        return expiredApps.Count;
+    }
 }
 
 public class SecurityKeyRepository : ISecurityKeyRepository
@@ -223,6 +240,74 @@ public class SecurityKeyRepository : ISecurityKeyRepository
 
         _dbContext.SecurityKeys.RemoveRange(keysToRemove);
         await _dbContext.SaveChangesAsync();
+    }
+}
+
+public class OtpRepository : IOtpRepository
+{
+    private readonly IdentityDbContext _dbContext;
+
+    public OtpRepository(IdentityDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public async Task<OtpEntity?> GetByPhoneAsync(string phone)
+    {
+        return await _dbContext.Otps.FirstOrDefaultAsync(o => o.Phone == phone);
+    }
+
+    public Task AddAsync(OtpEntity otp)
+    {
+        _dbContext.Otps.Add(otp);
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveAsync(OtpEntity otp)
+    {
+        _dbContext.Otps.Remove(otp);
+        return Task.CompletedTask;
+    }
+}
+
+public class LoginAttemptRepository : ILoginAttemptRepository
+{
+    private readonly IdentityDbContext _dbContext;
+
+    public LoginAttemptRepository(IdentityDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public async Task<LoginAttemptEntity?> GetByUsernameAsync(string username)
+    {
+        return await _dbContext.LoginAttempts
+            .FirstOrDefaultAsync(l => l.Username == username);
+    }
+
+    public Task AddAsync(LoginAttemptEntity loginAttempt)
+    {
+        _dbContext.LoginAttempts.Add(loginAttempt);
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveAsync(LoginAttemptEntity loginAttempt)
+    {
+        _dbContext.LoginAttempts.Remove(loginAttempt);
+        return Task.CompletedTask;
+    }
+
+    public async Task RemoveExpiredAsync(DateTimeOffset cutoff)
+    {
+        var expired = await _dbContext.LoginAttempts
+            .Where(l => l.LastAttemptAt < cutoff)
+            .ToListAsync();
+
+        if (expired.Count > 0)
+        {
+            _dbContext.LoginAttempts.RemoveRange(expired);
+            await _dbContext.SaveChangesAsync();
+        }
     }
 }
 

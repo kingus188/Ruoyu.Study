@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Security.Cryptography;
 using Grpc.Core;
 using Grpc.Core.Testing;
@@ -41,6 +42,25 @@ public class AuthServiceImplTests
 
     private static ILogger<AuthServiceImpl> CreateLogger() => NullLogger<AuthServiceImpl>.Instance;
     private static IPasswordHasher CreatePasswordHasher() => new BCryptPasswordHasher(new PasswordHasherOptions());
+    private static Mock<ILoginAttemptRepository> CreateLoginAttemptRepoMock()
+    {
+        var mock = new Mock<ILoginAttemptRepository>();
+        mock.Setup(r => r.GetByUsernameAsync(It.IsAny<string>())).ReturnsAsync((LoginAttemptEntity?)null);
+        return mock;
+    }
+    private static Mock<IUnitOfWork> CreateUnitOfWorkMock()
+    {
+        var mock = new Mock<IUnitOfWork>();
+        mock.Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        return mock;
+    }
+    private static AuthMetrics CreateAuthMetrics()
+    {
+        var meterFactory = new Mock<System.Diagnostics.Metrics.IMeterFactory>();
+        var meter = new System.Diagnostics.Metrics.Meter("QuantumZhou.Identity");
+        meterFactory.Setup(m => m.Create(It.IsAny<System.Diagnostics.Metrics.MeterOptions>())).Returns(meter);
+        return new AuthMetrics(meterFactory.Object);
+    }
 
     private static ServerCallContext CreateMockServerCallContext() =>
         TestServerCallContext.Create(
@@ -69,12 +89,19 @@ public class AuthServiceImplTests
         });
     }
 
+    private static Mock<ITokenService> CreateMockTokenService()
+    {
+        var mock = new Mock<ITokenService>();
+        mock.Setup(t => t.GenerateJwtToken(It.IsAny<List<Claim>>(), It.IsAny<RsaSecurityKey>(), It.IsAny<int>())).Returns("mock_jwt_token");
+        return mock;
+    }
+
     private static AuthServiceImpl CreateService(IdentityDbContext context, ICallbackService? callbackService = null)
     {
         var validators = Array.Empty<IIdentityValidator>();
         var factory = new ValidatorFactory(validators, NullLogger<ValidatorFactory>.Instance);
         var claimsResolver = new ClaimsResolver(NullLogger<ClaimsResolver>.Instance);
-        return new AuthServiceImpl(CreateMockKeyManager().Object, CreateJwtOptions(), CreateRefreshTokenOptions(), context, claimsResolver, factory, callbackService, CreateLogger());
+        return new AuthServiceImpl(CreateMockKeyManager().Object, CreateMockTokenService().Object, CreateJwtOptions(), CreateRefreshTokenOptions(), context, claimsResolver, factory, callbackService, CreateAuthMetrics(), CreateLogger());
     }
 
     [Fact]
@@ -95,11 +122,11 @@ public class AuthServiceImplTests
         var passwordRepoMock = new Mock<IPasswordCredentialRepository>();
         passwordRepoMock.Setup(r => r.GetByUsernameAsync("testuser")).ReturnsAsync(new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = accountId, Username = "testuser", PasswordHash = passwordHash, CreatedAt = DateTime.UtcNow });
 
-        var validators = new IIdentityValidator[] { new PasswordValidator(passwordRepoMock.Object, accountRepoMock.Object, hasher, NullLogger<PasswordValidator>.Instance) };
+        var validators = new IIdentityValidator[] { new PasswordValidator(passwordRepoMock.Object, accountRepoMock.Object, CreateLoginAttemptRepoMock().Object, CreateUnitOfWorkMock().Object, hasher, NullLogger<PasswordValidator>.Instance) };
         var factory = new ValidatorFactory(validators, NullLogger<ValidatorFactory>.Instance);
         var claimsResolver = new ClaimsResolver(NullLogger<ClaimsResolver>.Instance);
 
-        var service = new AuthServiceImpl(CreateMockKeyManager().Object, CreateJwtOptions(), CreateRefreshTokenOptions(), context, claimsResolver, factory, null, CreateLogger());
+        var service = new AuthServiceImpl(CreateMockKeyManager().Object, CreateMockTokenService().Object, CreateJwtOptions(), CreateRefreshTokenOptions(), context, claimsResolver, factory, null, CreateAuthMetrics(), CreateLogger());
 
         var request = new GetTokenRequest { GrantType = "password", AppId = "testapp", AppSecret = "testsecret", Password = new PasswordCredential { Username = "testuser", Password = "correctpassword" } };
 
@@ -130,11 +157,11 @@ public class AuthServiceImplTests
         var passwordRepoMock = new Mock<IPasswordCredentialRepository>();
         passwordRepoMock.Setup(r => r.GetByUsernameAsync("testuser")).ReturnsAsync(new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = accountId, Username = "testuser", PasswordHash = passwordHash, CreatedAt = DateTime.UtcNow });
 
-        var validators = new IIdentityValidator[] { new PasswordValidator(passwordRepoMock.Object, accountRepoMock.Object, hasher, NullLogger<PasswordValidator>.Instance) };
+        var validators = new IIdentityValidator[] { new PasswordValidator(passwordRepoMock.Object, accountRepoMock.Object, CreateLoginAttemptRepoMock().Object, CreateUnitOfWorkMock().Object, hasher, NullLogger<PasswordValidator>.Instance) };
         var factory = new ValidatorFactory(validators, NullLogger<ValidatorFactory>.Instance);
         var claimsResolver = new ClaimsResolver(NullLogger<ClaimsResolver>.Instance);
 
-        var service = new AuthServiceImpl(CreateMockKeyManager().Object, CreateJwtOptions(), CreateRefreshTokenOptions(), context, claimsResolver, factory, null, CreateLogger());
+        var service = new AuthServiceImpl(CreateMockKeyManager().Object, CreateMockTokenService().Object, CreateJwtOptions(), CreateRefreshTokenOptions(), context, claimsResolver, factory, null, CreateAuthMetrics(), CreateLogger());
 
         var request = new GetTokenRequest { GrantType = "password", AppId = "testapp", AppSecret = "testsecret", Password = new PasswordCredential { Username = "testuser", Password = "wrongpassword" } };
 
@@ -156,11 +183,11 @@ public class AuthServiceImplTests
         var accountRepoMock = new Mock<IAccountRepository>();
 
         var hasher = CreatePasswordHasher();
-        var validators = new IIdentityValidator[] { new PasswordValidator(passwordRepoMock.Object, accountRepoMock.Object, hasher, NullLogger<PasswordValidator>.Instance) };
+        var validators = new IIdentityValidator[] { new PasswordValidator(passwordRepoMock.Object, accountRepoMock.Object, CreateLoginAttemptRepoMock().Object, CreateUnitOfWorkMock().Object, hasher, NullLogger<PasswordValidator>.Instance) };
         var factory = new ValidatorFactory(validators, NullLogger<ValidatorFactory>.Instance);
         var claimsResolver = new ClaimsResolver(NullLogger<ClaimsResolver>.Instance);
 
-        var service = new AuthServiceImpl(CreateMockKeyManager().Object, CreateJwtOptions(), CreateRefreshTokenOptions(), context, claimsResolver, factory, null, CreateLogger());
+        var service = new AuthServiceImpl(CreateMockKeyManager().Object, CreateMockTokenService().Object, CreateJwtOptions(), CreateRefreshTokenOptions(), context, claimsResolver, factory, null, CreateAuthMetrics(), CreateLogger());
 
         var request = new GetTokenRequest { GrantType = "password", AppId = "testapp", AppSecret = "testsecret", Password = new PasswordCredential { Username = "nonexistent", Password = "password" } };
 
@@ -188,11 +215,11 @@ public class AuthServiceImplTests
         var passwordRepoMock = new Mock<IPasswordCredentialRepository>();
         passwordRepoMock.Setup(r => r.GetByUsernameAsync("inactiveuser")).ReturnsAsync(new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = accountId, Username = "inactiveuser", PasswordHash = passwordHash, CreatedAt = DateTime.UtcNow });
 
-        var validators = new IIdentityValidator[] { new PasswordValidator(passwordRepoMock.Object, accountRepoMock.Object, hasher, NullLogger<PasswordValidator>.Instance) };
+        var validators = new IIdentityValidator[] { new PasswordValidator(passwordRepoMock.Object, accountRepoMock.Object, CreateLoginAttemptRepoMock().Object, CreateUnitOfWorkMock().Object, hasher, NullLogger<PasswordValidator>.Instance) };
         var factory = new ValidatorFactory(validators, NullLogger<ValidatorFactory>.Instance);
         var claimsResolver = new ClaimsResolver(NullLogger<ClaimsResolver>.Instance);
 
-        var service = new AuthServiceImpl(CreateMockKeyManager().Object, CreateJwtOptions(), CreateRefreshTokenOptions(), context, claimsResolver, factory, null, CreateLogger());
+        var service = new AuthServiceImpl(CreateMockKeyManager().Object, CreateMockTokenService().Object, CreateJwtOptions(), CreateRefreshTokenOptions(), context, claimsResolver, factory, null, CreateAuthMetrics(), CreateLogger());
 
         var request = new GetTokenRequest { GrantType = "password", AppId = "testapp", AppSecret = "testsecret", Password = new PasswordCredential { Username = "inactiveuser", Password = "password" } };
 
@@ -224,7 +251,7 @@ public class AuthServiceImplTests
         var factory = new ValidatorFactory(validators, NullLogger<ValidatorFactory>.Instance);
         var claimsResolver = new ClaimsResolver(NullLogger<ClaimsResolver>.Instance);
 
-        var service = new AuthServiceImpl(CreateMockKeyManager().Object, CreateJwtOptions(), CreateRefreshTokenOptions(), context, claimsResolver, factory, null, CreateLogger());
+        var service = new AuthServiceImpl(CreateMockKeyManager().Object, CreateMockTokenService().Object, CreateJwtOptions(), CreateRefreshTokenOptions(), context, claimsResolver, factory, null, CreateAuthMetrics(), CreateLogger());
 
         var request = new GetTokenRequest { GrantType = "refresh_token", AppId = "testapp", AppSecret = "testsecret", RefreshToken = new RefreshTokenCredential { RefreshToken = "valid_refresh_token" } };
 

@@ -18,9 +18,6 @@ public class SecurityKeyEntity
     /// <summary>RSA public key modulus (Base64). Used in JWKS.</summary>
     public string PublicKeyModulus { get; set; } = string.Empty;
 
-    /// <summary>AES-GCM encrypted RSA private key exponent D (Base64).</summary>
-    public string EncryptedPrivateKeyExponent { get; set; } = string.Empty;
-
     /// <summary>AES-GCM encrypted RSA private key params P, Q combined (Base64).</summary>
     public string EncryptedPrivateKeyParams { get; set; } = string.Empty;
 
