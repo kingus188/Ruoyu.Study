@@ -152,7 +152,6 @@ public class RefreshTokenValidatorTests
     [Fact]
     public async Task ValidateAsync_WithEmptyRefreshToken_ReturnsFailure()
     {
-        var context = CreateInMemoryContext();
         var refreshTokenRepoMock = new Mock<IRefreshTokenRepository>();
         var accountRepoMock = new Mock<IAccountRepository>();
 
@@ -171,7 +170,6 @@ public class RefreshTokenValidatorTests
     [Fact]
     public async Task ValidateAsync_WithNonexistentRefreshToken_ReturnsFailure()
     {
-        var context = CreateInMemoryContext();
         var refreshTokenRepoMock = new Mock<IRefreshTokenRepository>();
         refreshTokenRepoMock.Setup(r => r.GetByTokenValueAsync(It.IsAny<string>())).ReturnsAsync((RefreshTokenEntity?)null);
         var accountRepoMock = new Mock<IAccountRepository>();
@@ -191,7 +189,6 @@ public class RefreshTokenValidatorTests
     [Fact]
     public async Task ValidateAsync_WithInactiveAccount_ReturnsFailure()
     {
-        var context = CreateInMemoryContext();
         var accountId = Guid.NewGuid();
         var account = new AccountEntity
         {
@@ -199,7 +196,6 @@ public class RefreshTokenValidatorTests
             IsActive = false,
             CreatedAt = DateTime.UtcNow
         };
-        context.Accounts.Add(account);
 
         var refreshToken = new RefreshTokenEntity
         {
@@ -210,8 +206,6 @@ public class RefreshTokenValidatorTests
             IsRevoked = false,
             CreatedAt = DateTime.UtcNow,
         };
-        context.RefreshTokens.Add(refreshToken);
-        await context.SaveChangesAsync();
 
         var refreshTokenRepoMock = new Mock<IRefreshTokenRepository>();
         refreshTokenRepoMock.Setup(r => r.GetByTokenValueAsync("valid_refresh_token")).ReturnsAsync(refreshToken);
@@ -233,7 +227,6 @@ public class RefreshTokenValidatorTests
     [Fact]
     public void GrantType_ReturnsRefreshToken()
     {
-        var context = CreateInMemoryContext();
         var refreshTokenRepoMock = new Mock<IRefreshTokenRepository>();
         var accountRepoMock = new Mock<IAccountRepository>();
 

@@ -1,10 +1,7 @@
-using System;
-using System.Collections.Generic;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using System.Threading.Tasks;
 using Grpc.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -77,7 +74,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         }
 
         // 3. Get validator and authenticate
-        var validator = _validatorFactory.GetValidator(request.GrantType)!;
+        var validator = _validatorFactory.GetValidator(request.GrantType);
 
         // Extract credentials from oneof
         string? username = null, password = null, phone = null, code = null, wechatCode = null, refreshToken = null;
@@ -285,7 +282,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             }
         }
 
-        return ValidationResult.Success(null!, "Gateway");
+        return ValidationResult.Success(new AccountEntity { Id = Guid.Empty }, "Gateway");
     }
 
     private static bool FixedTimeEquals(string a, string b)

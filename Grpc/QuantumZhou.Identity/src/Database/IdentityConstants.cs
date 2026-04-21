@@ -18,7 +18,6 @@ public static class IdentityConstants
     public const string GrantTypeWechat = "wechat_code";
     public const string GrantTypeRefreshToken = "refresh_token";
 
-    public const string AuthMethodGateway = "Gateway";
     public const string AuthMethodPassword = "Password";
     public const string AuthMethodSms = "Sms";
     public const string AuthMethodWechat = "WeChat";
@@ -36,7 +35,6 @@ public static class IdentityConstants
     public const int MaxKeyNameLength = 100;
     public const int MaxProviderNameLength = 100;
     public const int MaxProviderUserIdLength = 256;
-    public const int MaxTokenValueLength = 128;
     public const int MaxRefreshTokenLength = 128;
     public const int MaxAppNameLength = 200;
     public const int MaxPublicKeyModulusLength = 2048;

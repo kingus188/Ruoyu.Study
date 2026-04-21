@@ -33,13 +33,13 @@ public class AccountRepository : IAccountRepository
         return await _dbContext.Accounts.FirstOrDefaultAsync(a => a.Id == credential.AccountId);
     }
 
-    public async Task AddAsync(AccountEntity account)
+    public Task AddAsync(AccountEntity account)
     {
         _dbContext.Accounts.Add(account);
-        await _dbContext.SaveChangesAsync();
+        return Task.CompletedTask;
     }
 
-    public async Task<AccountEntity> CreateDefaultAccountAsync()
+    public Task<AccountEntity> CreateDefaultAccountAsync()
     {
         var account = new AccountEntity
         {
@@ -48,8 +48,7 @@ public class AccountRepository : IAccountRepository
             CreatedAt = DateTime.UtcNow
         };
         _dbContext.Accounts.Add(account);
-        await _dbContext.SaveChangesAsync();
-        return account;
+        return Task.FromResult(account);
     }
 }
 
@@ -68,10 +67,10 @@ public class PasswordCredentialRepository : IPasswordCredentialRepository
             .FirstOrDefaultAsync(c => c.Username == username);
     }
 
-    public async Task AddAsync(PasswordCredentialEntity credential)
+    public Task AddAsync(PasswordCredentialEntity credential)
     {
         _dbContext.PasswordCredentials.Add(credential);
-        await _dbContext.SaveChangesAsync();
+        return Task.CompletedTask;
     }
 
     public async Task<bool> ExistsByUsernameAsync(string username)
@@ -95,16 +94,16 @@ public class UserLoginRepository : IUserLoginRepository
             .FirstOrDefaultAsync(l => l.ProviderName == providerName && l.ProviderUserId == providerUserId);
     }
 
-    public async Task AddAsync(UserLoginEntity userLogin)
+    public Task AddAsync(UserLoginEntity userLogin)
     {
         _dbContext.UserLogins.Add(userLogin);
-        await _dbContext.SaveChangesAsync();
+        return Task.CompletedTask;
     }
 
-    public async Task RemoveAsync(UserLoginEntity userLogin)
+    public Task RemoveAsync(UserLoginEntity userLogin)
     {
         _dbContext.UserLogins.Remove(userLogin);
-        await _dbContext.SaveChangesAsync();
+        return Task.CompletedTask;
     }
 
     public async Task<List<UserLoginEntity>> GetByAccountIdAsync(Guid accountId)
@@ -130,16 +129,16 @@ public class RefreshTokenRepository : IRefreshTokenRepository
             .FirstOrDefaultAsync(r => r.TokenValue == tokenValue);
     }
 
-    public async Task AddAsync(RefreshTokenEntity refreshToken)
+    public Task AddAsync(RefreshTokenEntity refreshToken)
     {
         _dbContext.RefreshTokens.Add(refreshToken);
-        await _dbContext.SaveChangesAsync();
+        return Task.CompletedTask;
     }
 
-    public async Task RemoveRangeAsync(IEnumerable<RefreshTokenEntity> tokens)
+    public Task RemoveRangeAsync(IEnumerable<RefreshTokenEntity> tokens)
     {
         _dbContext.RefreshTokens.RemoveRange(tokens);
-        await _dbContext.SaveChangesAsync();
+        return Task.CompletedTask;
     }
 
     public async Task<int> RemoveExpiredAndRevokedAsync()
@@ -170,10 +169,10 @@ public class AppRegistrationRepository : IAppRegistrationRepository
         return await _dbContext.AppRegistrations.FirstOrDefaultAsync(a => a.AppId == appId);
     }
 
-    public async Task AddAsync(AppRegistrationEntity app)
+    public Task AddAsync(AppRegistrationEntity app)
     {
         _dbContext.AppRegistrations.Add(app);
-        await _dbContext.SaveChangesAsync();
+        return Task.CompletedTask;
     }
 }
 
@@ -201,16 +200,16 @@ public class SecurityKeyRepository : ISecurityKeyRepository
             .FirstOrDefaultAsync();
     }
 
-    public async Task AddAsync(SecurityKeyEntity key)
+    public Task AddAsync(SecurityKeyEntity key)
     {
         _dbContext.SecurityKeys.Add(key);
-        await _dbContext.SaveChangesAsync();
+        return Task.CompletedTask;
     }
 
-    public async Task RemoveRangeAsync(IEnumerable<SecurityKeyEntity> keys)
+    public Task RemoveRangeAsync(IEnumerable<SecurityKeyEntity> keys)
     {
         _dbContext.SecurityKeys.RemoveRange(keys);
-        await _dbContext.SaveChangesAsync();
+        return Task.CompletedTask;
     }
 
     public async Task RemoveExpiredInactiveAsync()

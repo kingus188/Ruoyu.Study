@@ -90,36 +90,7 @@ public class KeyManager : IKeyManager
                 unitOfWork.SaveChangesAsync().Wait();
             }
 
-            using var rsa = RSA.Create(2048);
-            var parameters = rsa.ExportParameters(true);
-
-            var pkcs8 = rsa.ExportPkcs8PrivateKey();
-            var (encryptedKey, salt) = EncryptPrivateKey(pkcs8);
-
-            var keyEntity = new SecurityKeyEntity
-            {
-                Id = Guid.NewGuid(),
-                KeyId = Guid.NewGuid().ToString(),
-                PublicKeyExponent = Convert.ToBase64String(parameters.Exponent!),
-                PublicKeyModulus = Convert.ToBase64String(parameters.Modulus!),
-                EncryptedPrivateKeyExponent = string.Empty,
-                EncryptedPrivateKeyParams = encryptedKey,
-                EncryptionSalt = salt,
-                CreatedAt = DateTime.UtcNow,
-                ExpiresAt = DateTime.UtcNow.AddDays(IdentityConstants.KeyRotationDays),
-                IsActive = true
-            };
-
-            keyRepo.AddAsync(keyEntity).Wait();
-
-            _logger.LogInformation("RSA key rotated, new KeyId: {KeyId}", keyEntity.KeyId);
-
-            var key = new RsaSecurityKey(parameters)
-            {
-                KeyId = keyEntity.KeyId
-            };
-
-            _currentKey = key;
+            _currentKey = GenerateAndSaveKey(keyRepo, "RSA key rotated");
         }
     }
 
@@ -135,55 +106,53 @@ public class KeyManager : IKeyManager
             return LoadKeyFromEntity(keyEntity);
         }
 
-        return GenerateAndSaveNewKey(scope);
-    }
-
-    private RsaSecurityKey GenerateAndSaveNewKey(IServiceScope scope)
-    {
         lock (_keyLock)
         {
-            var keyRepo = scope.ServiceProvider.GetRequiredService<ISecurityKeyRepository>();
             var existingKey = keyRepo.GetActiveKeyAsync().Result;
-
             if (existingKey != null)
             {
                 return LoadKeyFromEntity(existingKey);
             }
 
-            _logger.LogInformation("Generating new RSA key pair");
-
-            using var rsa = RSA.Create(2048);
-            var parameters = rsa.ExportParameters(true);
-
-            var pkcs8 = rsa.ExportPkcs8PrivateKey();
-            var (encryptedKey, salt) = EncryptPrivateKey(pkcs8);
-
-            var keyEntity = new SecurityKeyEntity
-            {
-                Id = Guid.NewGuid(),
-                KeyId = Guid.NewGuid().ToString(),
-                PublicKeyExponent = Convert.ToBase64String(parameters.Exponent!),
-                PublicKeyModulus = Convert.ToBase64String(parameters.Modulus!),
-                EncryptedPrivateKeyExponent = string.Empty,
-                EncryptedPrivateKeyParams = encryptedKey,
-                EncryptionSalt = salt,
-                CreatedAt = DateTime.UtcNow,
-                ExpiresAt = DateTime.UtcNow.AddDays(IdentityConstants.KeyRotationDays),
-                IsActive = true
-            };
-
-            keyRepo.AddAsync(keyEntity).Wait();
-
-            _logger.LogInformation("RSA private key encrypted and saved, KeyId: {KeyId}", keyEntity.KeyId);
-
-            var key = new RsaSecurityKey(parameters)
-            {
-                KeyId = keyEntity.KeyId
-            };
-
-            _currentKey = key;
-            return key;
+            return GenerateAndSaveKey(keyRepo, "Generating new RSA key pair");
         }
+    }
+
+    private RsaSecurityKey GenerateAndSaveKey(ISecurityKeyRepository keyRepo, string logMessage)
+    {
+        _logger.LogInformation(logMessage);
+
+        using var rsa = RSA.Create(2048);
+        var parameters = rsa.ExportParameters(true);
+
+        var pkcs8 = rsa.ExportPkcs8PrivateKey();
+        var (encryptedKey, salt) = EncryptPrivateKey(pkcs8);
+
+        var keyEntity = new SecurityKeyEntity
+        {
+            Id = Guid.NewGuid(),
+            KeyId = Guid.NewGuid().ToString(),
+            PublicKeyExponent = Convert.ToBase64String(parameters.Exponent!),
+            PublicKeyModulus = Convert.ToBase64String(parameters.Modulus!),
+            EncryptedPrivateKeyExponent = string.Empty,
+            EncryptedPrivateKeyParams = encryptedKey,
+            EncryptionSalt = salt,
+            CreatedAt = DateTime.UtcNow,
+            ExpiresAt = DateTime.UtcNow.AddDays(IdentityConstants.KeyRotationDays),
+            IsActive = true
+        };
+
+        keyRepo.AddAsync(keyEntity).Wait();
+
+        _logger.LogInformation("RSA private key encrypted and saved, KeyId: {KeyId}", keyEntity.KeyId);
+
+        var key = new RsaSecurityKey(parameters)
+        {
+            KeyId = keyEntity.KeyId
+        };
+
+        _currentKey = key;
+        return key;
     }
 
     private (string encryptedKey, string salt) EncryptPrivateKey(byte[] pkcs8PrivateKey)
