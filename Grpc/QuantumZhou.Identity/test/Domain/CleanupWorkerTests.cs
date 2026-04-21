@@ -68,7 +68,7 @@ public class CleanupWorkerTests
         var serviceProviderMock = CreateMockServiceProvider(refreshTokenRepoMock, appRegRepoMock, securityKeyRepoMock, loginAttemptRepoMock);
         var scopeFactoryMock = CreateMockScopeFactory(serviceProviderMock);
         var keyManagerMock = new Mock<IKeyManager>();
-        keyManagerMock.Setup(k => k.NeedsKeyRotation()).Returns(false);
+        keyManagerMock.Setup(k => k.NeedsKeyRotationAsync()).ReturnsAsync(false);
 
         var worker = new CleanupWorker(serviceProviderMock.Object, keyManagerMock.Object, NullLogger<CleanupWorker>.Instance);
 
@@ -100,7 +100,7 @@ public class CleanupWorkerTests
         var serviceProviderMock = CreateMockServiceProvider(refreshTokenRepoMock, appRegRepoMock, securityKeyRepoMock, loginAttemptRepoMock);
         var scopeFactoryMock = CreateMockScopeFactory(serviceProviderMock);
         var keyManagerMock = new Mock<IKeyManager>();
-        keyManagerMock.Setup(k => k.NeedsKeyRotation()).Returns(false);
+        keyManagerMock.Setup(k => k.NeedsKeyRotationAsync()).ReturnsAsync(false);
 
         var worker = new CleanupWorker(serviceProviderMock.Object, keyManagerMock.Object, NullLogger<CleanupWorker>.Instance);
 
@@ -132,7 +132,7 @@ public class CleanupWorkerTests
         var serviceProviderMock = CreateMockServiceProvider(refreshTokenRepoMock, appRegRepoMock, securityKeyRepoMock, loginAttemptRepoMock);
         var scopeFactoryMock = CreateMockScopeFactory(serviceProviderMock);
         var keyManagerMock = new Mock<IKeyManager>();
-        keyManagerMock.Setup(k => k.NeedsKeyRotation()).Returns(false);
+        keyManagerMock.Setup(k => k.NeedsKeyRotationAsync()).ReturnsAsync(false);
 
         var worker = new CleanupWorker(serviceProviderMock.Object, keyManagerMock.Object, NullLogger<CleanupWorker>.Instance);
 
@@ -164,7 +164,7 @@ public class CleanupWorkerTests
         var serviceProviderMock = CreateMockServiceProvider(refreshTokenRepoMock, appRegRepoMock, securityKeyRepoMock, loginAttemptRepoMock);
         var scopeFactoryMock = CreateMockScopeFactory(serviceProviderMock);
         var keyManagerMock = new Mock<IKeyManager>();
-        keyManagerMock.Setup(k => k.NeedsKeyRotation()).Returns(false);
+        keyManagerMock.Setup(k => k.NeedsKeyRotationAsync()).ReturnsAsync(false);
 
         var worker = new CleanupWorker(serviceProviderMock.Object, keyManagerMock.Object, NullLogger<CleanupWorker>.Instance);
 
@@ -196,8 +196,8 @@ public class CleanupWorkerTests
         var serviceProviderMock = CreateMockServiceProvider(refreshTokenRepoMock, appRegRepoMock, securityKeyRepoMock, loginAttemptRepoMock);
         var scopeFactoryMock = CreateMockScopeFactory(serviceProviderMock);
         var keyManagerMock = new Mock<IKeyManager>();
-        keyManagerMock.Setup(k => k.NeedsKeyRotation()).Returns(true);
-        keyManagerMock.Setup(k => k.RotateKey());
+        keyManagerMock.Setup(k => k.NeedsKeyRotationAsync()).ReturnsAsync(true);
+        keyManagerMock.Setup(k => k.RotateKeyAsync()).Returns(Task.CompletedTask);
 
         var worker = new CleanupWorker(serviceProviderMock.Object, keyManagerMock.Object, NullLogger<CleanupWorker>.Instance);
 
@@ -208,8 +208,8 @@ public class CleanupWorkerTests
         await Task.Delay(200);
         await worker.StopAsync(CancellationToken.None);
 
-        keyManagerMock.Verify(k => k.NeedsKeyRotation(), Times.AtLeastOnce);
-        keyManagerMock.Verify(k => k.RotateKey(), Times.AtLeastOnce);
+        keyManagerMock.Verify(k => k.NeedsKeyRotationAsync(), Times.AtLeastOnce);
+        keyManagerMock.Verify(k => k.RotateKeyAsync(), Times.AtLeastOnce);
     }
 
     [Fact]
@@ -230,7 +230,7 @@ public class CleanupWorkerTests
         var serviceProviderMock = CreateMockServiceProvider(refreshTokenRepoMock, appRegRepoMock, securityKeyRepoMock, loginAttemptRepoMock);
         var scopeFactoryMock = CreateMockScopeFactory(serviceProviderMock);
         var keyManagerMock = new Mock<IKeyManager>();
-        keyManagerMock.Setup(k => k.NeedsKeyRotation()).Returns(false);
+        keyManagerMock.Setup(k => k.NeedsKeyRotationAsync()).ReturnsAsync(false);
 
         var worker = new CleanupWorker(serviceProviderMock.Object, keyManagerMock.Object, NullLogger<CleanupWorker>.Instance);
 
@@ -241,8 +241,8 @@ public class CleanupWorkerTests
         await Task.Delay(200);
         await worker.StopAsync(CancellationToken.None);
 
-        keyManagerMock.Verify(k => k.NeedsKeyRotation(), Times.AtLeastOnce);
-        keyManagerMock.Verify(k => k.RotateKey(), Times.Never);
+        keyManagerMock.Verify(k => k.NeedsKeyRotationAsync(), Times.AtLeastOnce);
+        keyManagerMock.Verify(k => k.RotateKeyAsync(), Times.Never);
     }
 
     [Fact]

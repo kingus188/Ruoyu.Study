@@ -92,7 +92,7 @@ public class KeyManagerTests
     }
 
     [Fact]
-    public void GetCurrentKey_WhenKeyExists_ReturnsRsaSecurityKey()
+    public async Task GetCurrentKey_WhenKeyExists_ReturnsRsaSecurityKey()
     {
         SetEnvironmentMasterKey();
 
@@ -104,6 +104,7 @@ public class KeyManagerTests
         var logger = NullLogger<KeyManager>.Instance;
 
         var keyManager = new KeyManager(scopeFactoryMock.Object, logger);
+        await keyManager.InitializationCompleted;
 
         var key = keyManager.GetCurrentKey();
 
@@ -113,7 +114,7 @@ public class KeyManagerTests
     }
 
     [Fact]
-    public void GetCurrentKey_WhenNoKeyExists_GeneratesNewKey()
+    public async Task GetCurrentKey_WhenNoKeyExists_GeneratesNewKey()
     {
         SetEnvironmentMasterKey();
 
@@ -128,6 +129,7 @@ public class KeyManagerTests
         var logger = NullLogger<KeyManager>.Instance;
 
         var keyManager = new KeyManager(scopeFactoryMock.Object, logger);
+        await keyManager.InitializationCompleted;
 
         var key = keyManager.GetCurrentKey();
 
@@ -138,7 +140,7 @@ public class KeyManagerTests
     }
 
     [Fact]
-    public void NeedsKeyRotation_WhenKeyExpired_ReturnsTrue()
+    public async Task NeedsKeyRotation_WhenKeyExpired_ReturnsTrue()
     {
         SetEnvironmentMasterKey();
 
@@ -151,12 +153,13 @@ public class KeyManagerTests
         var logger = NullLogger<KeyManager>.Instance;
 
         var keyManager = new KeyManager(scopeFactoryMock.Object, logger);
+        await keyManager.InitializationCompleted;
 
-        Assert.True(keyManager.NeedsKeyRotation());
+        Assert.True(await keyManager.NeedsKeyRotationAsync());
     }
 
     [Fact]
-    public void NeedsKeyRotation_WhenKeyNotExpired_ReturnsFalse()
+    public async Task NeedsKeyRotation_WhenKeyNotExpired_ReturnsFalse()
     {
         SetEnvironmentMasterKey();
 
@@ -169,12 +172,13 @@ public class KeyManagerTests
         var logger = NullLogger<KeyManager>.Instance;
 
         var keyManager = new KeyManager(scopeFactoryMock.Object, logger);
+        await keyManager.InitializationCompleted;
 
-        Assert.False(keyManager.NeedsKeyRotation());
+        Assert.False(await keyManager.NeedsKeyRotationAsync());
     }
 
     [Fact]
-    public void NeedsKeyRotation_WhenNoKeyExists_ReturnsTrue()
+    public async Task NeedsKeyRotation_WhenNoKeyExists_ReturnsTrue()
     {
         SetEnvironmentMasterKey();
 
@@ -190,12 +194,13 @@ public class KeyManagerTests
         var logger = NullLogger<KeyManager>.Instance;
 
         var keyManager = new KeyManager(scopeFactoryMock.Object, logger);
+        await keyManager.InitializationCompleted;
 
-        Assert.True(keyManager.NeedsKeyRotation());
+        Assert.True(await keyManager.NeedsKeyRotationAsync());
     }
 
     [Fact]
-    public void RotateKey_WhenActiveKeyHasSufficientLifetime_SkipsRotation()
+    public async Task RotateKey_WhenActiveKeyHasSufficientLifetime_SkipsRotation()
     {
         SetEnvironmentMasterKey();
 
@@ -208,16 +213,17 @@ public class KeyManagerTests
         var logger = NullLogger<KeyManager>.Instance;
 
         var keyManager = new KeyManager(scopeFactoryMock.Object, logger);
+        await keyManager.InitializationCompleted;
         var originalKeyId = keyManager.GetCurrentKey().KeyId;
 
-        keyManager.RotateKey();
+        await keyManager.RotateKeyAsync();
 
         Assert.Equal(originalKeyId, keyManager.GetCurrentKey().KeyId);
         keyRepoMock.Verify(r => r.AddAsync(It.IsAny<SecurityKeyEntity>()), Times.Never);
     }
 
     [Fact]
-    public void RotateKey_WhenKeyNeedsRotation_GeneratesNewKey()
+    public async Task RotateKey_WhenKeyNeedsRotation_GeneratesNewKey()
     {
         SetEnvironmentMasterKey();
 
@@ -235,8 +241,9 @@ public class KeyManagerTests
         var logger = NullLogger<KeyManager>.Instance;
 
         var keyManager = new KeyManager(scopeFactoryMock.Object, logger);
+        await keyManager.InitializationCompleted;
 
-        keyManager.RotateKey();
+        await keyManager.RotateKeyAsync();
 
         var newKey = keyManager.GetCurrentKey();
         Assert.NotNull(newKey);
@@ -245,7 +252,7 @@ public class KeyManagerTests
     }
 
     [Fact]
-    public void RotateKey_DeactivatesOldKey()
+    public async Task RotateKey_DeactivatesOldKey()
     {
         SetEnvironmentMasterKey();
 
@@ -263,8 +270,9 @@ public class KeyManagerTests
         var logger = NullLogger<KeyManager>.Instance;
 
         var keyManager = new KeyManager(scopeFactoryMock.Object, logger);
+        await keyManager.InitializationCompleted;
 
-        keyManager.RotateKey();
+        await keyManager.RotateKeyAsync();
 
         Assert.False(oldKey.IsActive);
         unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.AtLeastOnce);

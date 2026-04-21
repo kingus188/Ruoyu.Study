@@ -14,16 +14,25 @@ public class CallbackService : ICallbackService
 {
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<CallbackService> _logger;
+    private readonly CallbackUrlValidator _urlValidator;
     private const int TimeoutSeconds = IdentityConstants.CallbackTimeoutSeconds;
 
-    public CallbackService(IHttpClientFactory httpClientFactory, ILogger<CallbackService> logger)
+    public CallbackService(IHttpClientFactory httpClientFactory, ILogger<CallbackService> logger, CallbackUrlValidator? urlValidator = null)
     {
         _httpClientFactory = httpClientFactory;
         _logger = logger;
+        _urlValidator = urlValidator ?? new CallbackUrlValidator();
     }
 
     public async Task<List<Claim>> FetchExternalClaimsAsync(string callbackUrl, string userId)
     {
+        var urlValidation = _urlValidator.Validate(callbackUrl);
+        if (!urlValidation.IsValid)
+        {
+            _logger.LogWarning("Callback URL validation failed: {Url}, Reason={Reason}", callbackUrl, urlValidation.ErrorMessage);
+            return new List<Claim>();
+        }
+
         try
         {
             using var client = _httpClientFactory.CreateClient("Callback");

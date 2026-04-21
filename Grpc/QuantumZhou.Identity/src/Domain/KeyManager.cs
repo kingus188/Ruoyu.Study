@@ -12,8 +12,9 @@ namespace QuantumZhou.Identity.Domain;
 public interface IKeyManager
 {
     RsaSecurityKey GetCurrentKey();
-    bool NeedsKeyRotation();
-    void RotateKey();
+    Task<bool> NeedsKeyRotationAsync();
+    Task RotateKeyAsync();
+    Task InitializationCompleted { get; }
 }
 
 public class KeyManager : IKeyManager
@@ -21,15 +22,39 @@ public class KeyManager : IKeyManager
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<KeyManager> _logger;
     private readonly byte[] _masterKey;
-    private RsaSecurityKey _currentKey;
+    private RsaSecurityKey? _currentKey;
     private readonly object _keyLock = new();
+    private readonly TaskCompletionSource<bool> _initializationTcs;
+
+    public Task InitializationCompleted => _initializationTcs.Task;
 
     public KeyManager(IServiceScopeFactory scopeFactory, ILogger<KeyManager> logger)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
         _masterKey = GetMasterKey();
-        _currentKey = LoadOrCreateKey();
+        _initializationTcs = new TaskCompletionSource<bool>();
+        
+        _ = InitializeAsync();
+    }
+
+    private async Task InitializeAsync()
+    {
+        try
+        {
+            var key = await LoadOrCreateKeyAsync();
+            lock (_keyLock)
+            {
+                _currentKey = key;
+            }
+            _initializationTcs.SetResult(true);
+            _logger.LogInformation("KeyManager initialization completed");
+        }
+        catch (Exception ex)
+        {
+            _initializationTcs.SetException(ex);
+            _logger.LogError(ex, "KeyManager initialization failed");
+        }
     }
 
     private static byte[] GetMasterKey()
@@ -52,56 +77,62 @@ public class KeyManager : IKeyManager
 
     public RsaSecurityKey GetCurrentKey()
     {
+        if (_currentKey == null)
+        {
+            throw new InvalidOperationException("KeyManager is not initialized yet");
+        }
+        
         lock (_keyLock)
         {
-            return _currentKey;
+            return _currentKey!;
         }
     }
 
-    public bool NeedsKeyRotation()
+    public async Task<bool> NeedsKeyRotationAsync()
     {
         using var scope = _scopeFactory.CreateScope();
         var keyRepo = scope.ServiceProvider.GetRequiredService<ISecurityKeyRepository>();
-        var keyEntity = keyRepo.GetLatestKeyAsync().Result;
+        var keyEntity = await keyRepo.GetLatestKeyAsync();
 
         if (keyEntity == null) return true;
 
         return keyEntity.ExpiresAt < DateTime.UtcNow;
     }
 
-    public void RotateKey()
-    {
-        lock (_keyLock)
-        {
-            using var scope = _scopeFactory.CreateScope();
-            var keyRepo = scope.ServiceProvider.GetRequiredService<ISecurityKeyRepository>();
-            var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-
-            var existingKey = keyRepo.GetActiveKeyAsync().Result;
-
-            if (existingKey != null && existingKey.ExpiresAt > DateTime.UtcNow.AddDays(IdentityConstants.KeyRotationDays / 2))
-            {
-                _logger.LogDebug("Active key still has sufficient lifetime, skipping rotation");
-                return;
-            }
-
-            _logger.LogInformation("Rotating RSA key pair");
-
-            if (existingKey != null)
-            {
-                existingKey.IsActive = false;
-                unitOfWork.SaveChangesAsync().Wait();
-            }
-
-            _currentKey = GenerateAndSaveKey(keyRepo, "RSA key rotated");
-        }
-    }
-
-    private RsaSecurityKey LoadOrCreateKey()
+    public async Task RotateKeyAsync()
     {
         using var scope = _scopeFactory.CreateScope();
         var keyRepo = scope.ServiceProvider.GetRequiredService<ISecurityKeyRepository>();
-        var keyEntity = keyRepo.GetActiveKeyAsync().Result;
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+        var existingKey = await keyRepo.GetActiveKeyAsync();
+
+        if (existingKey != null && existingKey.ExpiresAt > DateTime.UtcNow.AddDays(IdentityConstants.KeyRotationDays / 2))
+        {
+            _logger.LogDebug("Active key still has sufficient lifetime, skipping rotation");
+            return;
+        }
+
+        _logger.LogInformation("Rotating RSA key pair");
+
+        if (existingKey != null)
+        {
+            existingKey.IsActive = false;
+            await unitOfWork.SaveChangesAsync();
+        }
+
+        var newKey = await GenerateAndSaveKeyAsync(keyRepo, "RSA key rotated");
+        lock (_keyLock)
+        {
+            _currentKey = newKey;
+        }
+    }
+
+    private async Task<RsaSecurityKey> LoadOrCreateKeyAsync()
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var keyRepo = scope.ServiceProvider.GetRequiredService<ISecurityKeyRepository>();
+        var keyEntity = await keyRepo.GetActiveKeyAsync();
 
         if (keyEntity != null)
         {
@@ -109,19 +140,16 @@ public class KeyManager : IKeyManager
             return LoadKeyFromEntity(keyEntity);
         }
 
-        lock (_keyLock)
+        var activeKey = await keyRepo.GetActiveKeyAsync();
+        if (activeKey != null)
         {
-            var existingKey = keyRepo.GetActiveKeyAsync().Result;
-            if (existingKey != null)
-            {
-                return LoadKeyFromEntity(existingKey);
-            }
-
-            return GenerateAndSaveKey(keyRepo, "Generating new RSA key pair");
+            return LoadKeyFromEntity(activeKey);
         }
+
+        return await GenerateAndSaveKeyAsync(keyRepo, "Generating new RSA key pair");
     }
 
-    private RsaSecurityKey GenerateAndSaveKey(ISecurityKeyRepository keyRepo, string logMessage)
+    private async Task<RsaSecurityKey> GenerateAndSaveKeyAsync(ISecurityKeyRepository keyRepo, string logMessage)
     {
         _logger.LogInformation(logMessage);
 
@@ -144,7 +172,7 @@ public class KeyManager : IKeyManager
             IsActive = true
         };
 
-        keyRepo.AddAsync(keyEntity).Wait();
+        await keyRepo.AddAsync(keyEntity);
 
         _logger.LogInformation("RSA private key encrypted and saved, KeyId: {KeyId}", keyEntity.KeyId);
 
@@ -153,7 +181,6 @@ public class KeyManager : IKeyManager
             KeyId = keyEntity.KeyId
         };
 
-        _currentKey = key;
         return key;
     }
 

@@ -66,9 +66,9 @@ public class CleanupWorker : BackgroundService
         var lockoutCleanupCutoff = DateTimeOffset.UtcNow.AddDays(-1);
         await loginAttemptRepo.RemoveExpiredAsync(lockoutCleanupCutoff);
 
-        if (_keyManager.NeedsKeyRotation())
+        if (await _keyManager.NeedsKeyRotationAsync())
         {
-            _keyManager.RotateKey();
+            await _keyManager.RotateKeyAsync();
         }
 
         _logger.LogInformation("Cleanup task completed");

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
+using Polly;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Repositories;
 using QuantumZhou.Identity.Domain;
@@ -37,7 +38,13 @@ var connectionString = dbPassword != null
     : connectionStringTemplate;
 
 builder.Services.AddDbContext<IdentityDbContext>(options =>
-    options.UseNpgsql(connectionString));
+    options.UseNpgsql(connectionString, npgsqlOptions =>
+    {
+        npgsqlOptions.EnableRetryOnFailure(
+            maxRetryCount: 3,
+            maxRetryDelay: TimeSpan.FromSeconds(4),
+            errorCodesToAdd: null);
+    }));
 
 // ========== 2. HttpClient for Callback ==========
 builder.Services.AddHttpClient("Callback");
@@ -137,6 +144,7 @@ builder.Services.AddHostedService<CleanupWorker>();
 // ========== 15. gRPC ==========
 builder.Services.AddGrpc(options =>
 {
+    options.Interceptors.Add<CorrelationIdInterceptor>();
     options.Interceptors.Add<RateLimitingInterceptor>();
     options.Interceptors.Add<ExceptionHandlingInterceptor>();
 });
@@ -152,6 +160,17 @@ builder.Services.AddScoped<AuthServiceImpl>();
 builder.Services.AddSingleton<AuthMetrics>();
 
 var app = builder.Build();
+
+var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
+lifetime.ApplicationStopping.Register(() =>
+{
+    app.Logger.LogInformation("Application is shutting down...");
+});
+
+app.Lifetime.ApplicationStopping.Register(() =>
+{
+    app.Logger.LogInformation("Graceful shutdown initiated. Waiting for requests to complete...");
+});
 
 // ========== 18. Health Check Endpoint ==========
 app.MapHealthChecks("/health");

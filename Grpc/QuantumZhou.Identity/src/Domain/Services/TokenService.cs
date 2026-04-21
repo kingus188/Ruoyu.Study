@@ -23,11 +23,14 @@ public class JwtTokenService : ITokenService
     {
         var credentials = new SigningCredentials(key, SecurityAlgorithms.RsaSha256);
         var token = new JwtSecurityToken(
-            issuer: _jwtOptions.Issuer,
-            audience: _jwtOptions.Audience,
-            claims: claims,
-            expires: DateTimeOffset.UtcNow.AddHours(expirationHours).UtcDateTime,
-            signingCredentials: credentials);
+            new JwtHeader(credentials),
+            new JwtPayload(
+                issuer: _jwtOptions.Issuer,
+                audience: _jwtOptions.Audience,
+                claims: claims,
+                notBefore: null,
+                expires: DateTimeOffset.UtcNow.AddHours(expirationHours).UtcDateTime));
+        
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }
