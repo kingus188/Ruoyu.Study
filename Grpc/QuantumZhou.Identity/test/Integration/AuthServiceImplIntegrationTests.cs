@@ -1,14 +1,11 @@
 using System.IdentityModel.Tokens.Jwt;
-using System.Net.Http;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Text;
 using Grpc.Core;
 using Grpc.Core.Testing;
-using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.IdentityModel.Tokens;
 using Moq;
@@ -20,42 +17,39 @@ using QuantumZhou.Identity.Domain;
 using QuantumZhou.Identity.Domain.Services;
 using QuantumZhou.Identity.Domain.Validators;
 using QuantumZhou.Identity.Service;
-using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace QuantumZhou.Identity.Tests.Integration;
 
 public class AuthServiceImplIntegrationTests : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres;
+    private SqliteConnection? _connection;
     private IdentityDbContext? _dbContext;
     private ServiceProvider? _serviceProvider;
 
-    public AuthServiceImplIntegrationTests()
+    public Task InitializeAsync()
     {
-        _postgres = new PostgreSqlBuilder()
-            .WithDatabase("quantumzhou_identity_test")
-            .WithUsername("postgres")
-            .WithPassword("testpassword")
-            .WithPortBinding(5432, true)
-            .Build();
-    }
-
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync();
+        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection.Open();
 
         var services = new ServiceCollection();
 
         services.AddDbContext<IdentityDbContext>(options =>
-            options.UseNpgsql(_postgres.GetConnectionString()));
+            options.UseSqlite(_connection));
 
         services.AddSingleton(new JwtOptions { Issuer = "TestIssuer", Audience = "TestAudience", TokenExpirationHours = 2 });
         services.AddSingleton(new RefreshTokenOptions { RefreshTokenExpirationDays = 7 });
         services.AddSingleton(new PasswordHasherOptions { WorkFactor = 4 });
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddSingleton<ITokenService, JwtTokenService>();
+        services.AddSingleton<IPasswordPolicy, DefaultPasswordPolicy>();
         services.AddHttpClient();
+
+        var meterFactory = new Mock<System.Diagnostics.Metrics.IMeterFactory>();
+        var meter = new System.Diagnostics.Metrics.Meter("TestMeter");
+        meterFactory.Setup(m => m.Create(It.IsAny<System.Diagnostics.Metrics.MeterOptions>())).Returns(meter);
+        services.AddSingleton(meterFactory);
+        services.AddSingleton(new AuthMetrics(meterFactory.Object));
 
         services.AddScoped<IAccountRepository, AccountRepository>();
         services.AddScoped<IPasswordCredentialRepository, PasswordCredentialRepository>();
@@ -71,22 +65,20 @@ public class AuthServiceImplIntegrationTests : IAsyncLifetime
         services.AddScoped<ClaimsResolver>();
         services.AddScoped<ICallbackService, CallbackService>();
 
-        var meterFactory = new Mock<System.Diagnostics.Metrics.IMeterFactory>();
-        var meter = new System.Diagnostics.Metrics.Meter("TestMeter");
-        meterFactory.Setup(m => m.Create(It.IsAny<System.Diagnostics.Metrics.MeterOptions>())).Returns(meter);
-        services.AddSingleton(meterFactory);
-        services.AddSingleton(new AuthMetrics(meterFactory.Object));
-
-        services.AddLogging(builder => builder.AddConsole());
+        services.AddLogging();
 
         _serviceProvider = services.BuildServiceProvider();
 
         _dbContext = _serviceProvider.GetRequiredService<IdentityDbContext>();
-        await _dbContext.Database.EnsureCreatedAsync();
+        _dbContext.Database.EnsureCreated();
+
+        return Task.CompletedTask;
     }
 
     public async Task DisposeAsync()
     {
+        _lastScope?.Dispose();
+
         if (_dbContext != null)
         {
             await _dbContext.Database.EnsureDeletedAsync();
@@ -98,20 +90,27 @@ public class AuthServiceImplIntegrationTests : IAsyncLifetime
             await _serviceProvider.DisposeAsync();
         }
 
-        await _postgres.DisposeAsync();
+        if (_connection != null)
+        {
+            await _connection.CloseAsync();
+            await _connection.DisposeAsync();
+        }
     }
+
+    private IServiceScope? _lastScope;
 
     private AuthServiceImpl CreateService()
     {
-        using var scope = _serviceProvider!.CreateScope();
+        var scope = _serviceProvider!.CreateScope();
+        _lastScope = scope;
         var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
         var keyManager = CreateMockKeyManager();
-        var tokenService = new JwtTokenService(_serviceProvider.GetRequiredService<JwtOptions>());
-        var jwtOptions = _serviceProvider.GetRequiredService<JwtOptions>();
-        var refreshTokenOptions = _serviceProvider.GetRequiredService<RefreshTokenOptions>();
+        var tokenService = new JwtTokenService(scope.ServiceProvider.GetRequiredService<JwtOptions>());
+        var jwtOptions = scope.ServiceProvider.GetRequiredService<JwtOptions>();
+        var refreshTokenOptions = scope.ServiceProvider.GetRequiredService<RefreshTokenOptions>();
         var claimsResolver = scope.ServiceProvider.GetRequiredService<ClaimsResolver>();
         var validatorFactory = scope.ServiceProvider.GetRequiredService<ValidatorFactory>();
-        var authMetrics = _serviceProvider.GetRequiredService<AuthMetrics>();
+        var authMetrics = scope.ServiceProvider.GetRequiredService<AuthMetrics>();
         var logger = NullLogger<AuthServiceImpl>.Instance;
         var passwordPolicy = scope.ServiceProvider.GetRequiredService<IPasswordPolicy>();
         var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
