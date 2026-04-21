@@ -138,11 +138,11 @@ app.MapGrpcService<AuthServiceImpl>();
 
 app.MapGet("/", () => "QuantumZhou.Identity Service - Identity Provider");
 
-// ========== 20. Database Migration ==========
+// ========== 20. Database Initialization ==========
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-    db.Database.Migrate();
+    db.Database.EnsureCreated();
 }
 
 app.Run();
