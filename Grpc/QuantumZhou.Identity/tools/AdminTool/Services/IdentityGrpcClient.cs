@@ -7,6 +7,7 @@ namespace AdminTool.Services;
 
 public class IdentityGrpcClient : IDisposable
 {
+    private readonly object _lock = new object();
     private GrpcChannel? _channel;
     private AdminGrpcService.AdminGrpcServiceClient? _adminClient;
     private AuthGrpcService.AuthGrpcServiceClient? _authClient;
@@ -15,27 +16,48 @@ public class IdentityGrpcClient : IDisposable
     public string ServerAddress { get; private set; } = string.Empty;
     public string AppId { get; set; } = string.Empty;
     public string AppSecret { get; set; } = string.Empty;
-    public bool IsConnected => _channel != null && _adminClient != null && _authClient != null;
+    public bool IsConnected
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _channel != null && _adminClient != null && _authClient != null && !_disposed;
+            }
+        }
+    }
 
     public void Connect(string address)
     {
-        Dispose();
-        ServerAddress = address;
-
-        var options = new GrpcChannelOptions
+        lock (_lock)
         {
-            MaxReceiveMessageSize = 16 * 1024 * 1024,
-            MaxSendMessageSize = 16 * 1024 * 1024
-        };
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(IdentityGrpcClient));
 
-        _channel = GrpcChannel.ForAddress(address, options);
-        _adminClient = new AdminGrpcService.AdminGrpcServiceClient(_channel);
-        _authClient = new AuthGrpcService.AuthGrpcServiceClient(_channel);
+            DisposeInternal();
+            ServerAddress = address;
+
+            var options = new GrpcChannelOptions
+            {
+                MaxReceiveMessageSize = 16 * 1024 * 1024,
+                MaxSendMessageSize = 16 * 1024 * 1024
+            };
+
+            _channel = GrpcChannel.ForAddress(address, options);
+            _adminClient = new AdminGrpcService.AdminGrpcServiceClient(_channel);
+            _authClient = new AuthGrpcService.AuthGrpcServiceClient(_channel);
+        }
     }
 
     public async Task<(bool success, string message)> TestConnectionAsync()
     {
-        if (_adminClient == null)
+        AdminGrpcService.AdminGrpcServiceClient? client;
+        lock (_lock)
+        {
+            client = _adminClient;
+        }
+
+        if (client == null)
             return (false, "未连接到服务");
 
         try
@@ -47,7 +69,7 @@ public class IdentityGrpcClient : IDisposable
                 Username = "__test_connection__"
             };
 
-            var response = await _adminClient.GetUserByUsernameAsync(request);
+            var response = await client.GetUserByUsernameAsync(request);
 
             if (!response.Success && response.Message.Contains("Gateway"))
                 return (false, $"凭据验证失败: {response.Message}");
@@ -71,89 +93,171 @@ public class IdentityGrpcClient : IDisposable
     public async Task<(bool success, string message, string? userId, string? username)> CreatePasswordUserAsync(
         string username, string password, string displayName, string remark)
     {
-        EnsureConnected();
+        var client = EnsureConnected();
 
-        var request = new CreatePasswordUserRequest
+        try
         {
-            AppId = AppId,
-            AppSecret = AppSecret,
-            Username = username,
-            Password = password,
-            DisplayName = displayName ?? string.Empty,
-            Remark = remark ?? string.Empty
-        };
+            var request = new CreatePasswordUserRequest
+            {
+                AppId = AppId,
+                AppSecret = AppSecret,
+                Username = username,
+                Password = password,
+                DisplayName = displayName ?? string.Empty,
+                Remark = remark ?? string.Empty
+            };
 
-        var response = await _adminClient!.CreatePasswordUserAsync(request);
-        return (response.Success, response.Message, response.UserId, response.Username);
+            var response = await client.CreatePasswordUserAsync(request);
+            return (response.Success, response.Message, response.UserId, response.Username);
+        }
+        catch (Grpc.Core.RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.Unavailable)
+        {
+            return (false, "无法连接到服务，请检查地址和端口", null, null);
+        }
+        catch (Grpc.Core.RpcException ex)
+        {
+            return (false, $"gRPC 错误: {ex.Status.Detail}", null, null);
+        }
+        catch (Exception ex)
+        {
+            return (false, $"创建用户失败: {ex.Message}", null, null);
+        }
     }
 
     public async Task<(bool success, string message, UserDetailInfo? user)> GetUserByUsernameAsync(string username)
     {
-        EnsureConnected();
+        var client = EnsureConnected();
 
-        var request = new GetUserByUsernameRequest
+        try
         {
-            AppId = AppId,
-            AppSecret = AppSecret,
-            Username = username
-        };
+            var request = new GetUserByUsernameRequest
+            {
+                AppId = AppId,
+                AppSecret = AppSecret,
+                Username = username
+            };
 
-        var response = await _adminClient!.GetUserByUsernameAsync(request);
-        return (response.Success, response.Message, response.User);
+            var response = await client.GetUserByUsernameAsync(request);
+            return (response.Success, response.Message, response.User);
+        }
+        catch (Grpc.Core.RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.Unavailable)
+        {
+            return (false, "无法连接到服务，请检查地址和端口", null);
+        }
+        catch (Grpc.Core.RpcException ex)
+        {
+            return (false, $"gRPC 错误: {ex.Status.Detail}", null);
+        }
+        catch (Exception ex)
+        {
+            return (false, $"查询用户失败: {ex.Message}", null);
+        }
     }
 
     public async Task<(bool success, string message)> UpdateUserRemarkAsync(string userId, string remark)
     {
-        EnsureConnected();
+        var client = EnsureConnected();
 
-        var request = new UpdateUserRemarkRequest
+        try
         {
-            AppId = AppId,
-            AppSecret = AppSecret,
-            UserId = userId,
-            Remark = remark
-        };
+            var request = new UpdateUserRemarkRequest
+            {
+                AppId = AppId,
+                AppSecret = AppSecret,
+                UserId = userId,
+                Remark = remark
+            };
 
-        var response = await _adminClient!.UpdateUserRemarkAsync(request);
-        return (response.Success, response.Message);
+            var response = await client.UpdateUserRemarkAsync(request);
+            return (response.Success, response.Message);
+        }
+        catch (Grpc.Core.RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.Unavailable)
+        {
+            return (false, "无法连接到服务，请检查地址和端口");
+        }
+        catch (Grpc.Core.RpcException ex)
+        {
+            return (false, $"gRPC 错误: {ex.Status.Detail}");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"更新备注失败: {ex.Message}");
+        }
     }
 
     public async Task<(bool success, string message)> SetUserActiveStatusAsync(string userId, bool isActive)
     {
-        EnsureConnected();
+        var client = EnsureConnected();
 
-        var request = new SetUserActiveStatusRequest
+        try
         {
-            AppId = AppId,
-            AppSecret = AppSecret,
-            UserId = userId,
-            IsActive = isActive
-        };
+            var request = new SetUserActiveStatusRequest
+            {
+                AppId = AppId,
+                AppSecret = AppSecret,
+                UserId = userId,
+                IsActive = isActive
+            };
 
-        var response = await _adminClient!.SetUserActiveStatusAsync(request);
-        return (response.Success, response.Message);
+            var response = await client.SetUserActiveStatusAsync(request);
+            return (response.Success, response.Message);
+        }
+        catch (Grpc.Core.RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.Unavailable)
+        {
+            return (false, "无法连接到服务，请检查地址和端口");
+        }
+        catch (Grpc.Core.RpcException ex)
+        {
+            return (false, $"gRPC 错误: {ex.Status.Detail}");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"更新状态失败: {ex.Message}");
+        }
     }
 
     public async Task<(bool success, string message, string? newAppId, string? newAppSecret)> CreateAppRegistrationAsync(
         string appName, string? callbackUrl)
     {
-        EnsureConnected();
+        var client = EnsureConnected();
 
-        var request = new CreateAppRegistrationRequest
+        try
         {
-            AppId = AppId,
-            AppSecret = AppSecret,
-            AppName = appName,
-            CallbackUrl = callbackUrl ?? string.Empty
-        };
+            var request = new CreateAppRegistrationRequest
+            {
+                AppId = AppId,
+                AppSecret = AppSecret,
+                AppName = appName,
+                CallbackUrl = callbackUrl ?? string.Empty
+            };
 
-        var response = await _adminClient!.CreateAppRegistrationAsync(request);
-        return (response.Success, response.Message, response.NewAppId, response.NewAppSecret);
+            var response = await client.CreateAppRegistrationAsync(request);
+            return (response.Success, response.Message, response.NewAppId, response.NewAppSecret);
+        }
+        catch (Grpc.Core.RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.Unavailable)
+        {
+            return (false, "无法连接到服务，请检查地址和端口", null, null);
+        }
+        catch (Grpc.Core.RpcException ex)
+        {
+            return (false, $"gRPC 错误: {ex.Status.Detail}", null, null);
+        }
+        catch (Exception ex)
+        {
+            return (false, $"创建应用失败: {ex.Message}", null, null);
+        }
     }
 
     public async Task<(bool success, string message)> RevokeRefreshTokenAsync(string refreshToken)
     {
-        EnsureConnected();
+        AuthGrpcService.AuthGrpcServiceClient? client;
+        lock (_lock)
+        {
+            client = _authClient;
+        }
+
+        if (client == null)
+            return (false, "未连接到服务");
 
         try
         {
@@ -162,7 +266,7 @@ public class IdentityGrpcClient : IDisposable
                 RefreshToken = refreshToken
             };
 
-            var response = await _authClient!.RevokeRefreshTokenAsync(request);
+            var response = await client.RevokeRefreshTokenAsync(request);
             return (response.Success, response.Success ? "Refresh token revoked successfully" : "Failed to revoke refresh token");
         }
         catch (Grpc.Core.RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.Unavailable)
@@ -182,7 +286,14 @@ public class IdentityGrpcClient : IDisposable
     public async Task<(bool success, string message, long expiresAt)> RegisterCallbackAsync(
         string appId, string appSecret, string callbackUrl, int ttlSeconds)
     {
-        EnsureConnected();
+        AuthGrpcService.AuthGrpcServiceClient? client;
+        lock (_lock)
+        {
+            client = _authClient;
+        }
+
+        if (client == null)
+            return (false, "未连接到服务", 0);
 
         try
         {
@@ -194,7 +305,7 @@ public class IdentityGrpcClient : IDisposable
                 TtlSeconds = ttlSeconds
             };
 
-            var response = await _authClient!.RegisterCallbackAsync(request);
+            var response = await client.RegisterCallbackAsync(request);
             return (response.Success, response.Message, response.ExpiresAt);
         }
         catch (Grpc.Core.RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.Unavailable)
@@ -211,19 +322,34 @@ public class IdentityGrpcClient : IDisposable
         }
     }
 
-    private void EnsureConnected()
+    private AdminGrpcService.AdminGrpcServiceClient EnsureConnected()
     {
-        if (_adminClient == null || _authClient == null)
-            throw new InvalidOperationException("未连接到服务，请先连接");
+        AdminGrpcService.AdminGrpcServiceClient? client;
+        lock (_lock)
+        {
+            client = _adminClient;
+            if (client == null || _disposed)
+                throw new InvalidOperationException("未连接到服务，请先连接");
+        }
+        return client;
+    }
+
+    private void DisposeInternal()
+    {
+        _channel?.Dispose();
+        _channel = null;
+        _adminClient = null;
+        _authClient = null;
     }
 
     public void Dispose()
     {
         if (_disposed) return;
-        _channel?.Dispose();
-        _channel = null;
-        _adminClient = null;
-        _authClient = null;
-        _disposed = true;
+        lock (_lock)
+        {
+            if (_disposed) return;
+            DisposeInternal();
+            _disposed = true;
+        }
     }
 }

@@ -175,7 +175,7 @@ public class AppRegistrationForm : Form
 
         if (string.IsNullOrEmpty(appName))
         {
-            MessageBox.Show("应用名称不能为空", "验证失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiHelper.ShowWarning("应用名称不能为空", "验证失败");
             return;
         }
 
@@ -194,19 +194,19 @@ public class AppRegistrationForm : Form
                 _btnCopyAppId.Enabled = true;
                 _btnCopyAppSecret.Enabled = true;
 
-                MessageBox.Show("应用注册创建成功！\n\n请务必复制保存 AppSecret，它仅显示一次！", "成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiHelper.ShowSuccess("应用注册创建成功！\n\n请务必复制保存 AppSecret，它仅显示一次！");
 
                 _txtAppName.Clear();
                 _txtCallbackUrl.Clear();
             }
             else
             {
-                MessageBox.Show(message, "创建失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiHelper.ShowError(message, "创建失败");
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"操作异常: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            UiHelper.ShowError($"操作异常: {ex.Message}");
         }
         finally
         {
@@ -219,7 +219,7 @@ public class AppRegistrationForm : Form
     {
         if (string.IsNullOrEmpty(text) || text == "-") return;
         Clipboard.SetText(text);
-        MessageBox.Show("已复制到剪贴板", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        UiHelper.ShowSuccess("已复制到剪贴板");
     }
 
     private void ClearResult()

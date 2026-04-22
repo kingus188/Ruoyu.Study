@@ -43,7 +43,6 @@ public class UserManagementForm : Form
         Size = new Size(860, 620);
         BackColor = UITheme.Background;
 
-        // Card 1: 创建用户
         var cardCreate = new Panel
         {
             BackColor = Color.White,
@@ -95,7 +94,6 @@ public class UserManagementForm : Form
 
         Controls.Add(cardCreate);
 
-        // Card 2: 查询用户
         var cardQuery = new Panel
         {
             BackColor = Color.White,
@@ -128,7 +126,6 @@ public class UserManagementForm : Form
 
         Controls.Add(cardQuery);
 
-        // Card 3: 用户详情
         var cardDetails = new Panel
         {
             BackColor = Color.White,
@@ -227,7 +224,7 @@ public class UserManagementForm : Form
 
         if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
         {
-            MessageBox.Show("用户名和密码不能为空", "验证失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiHelper.ShowWarning("用户名和密码不能为空", "验证失败");
             return;
         }
 
@@ -240,7 +237,7 @@ public class UserManagementForm : Form
 
             if (success)
             {
-                MessageBox.Show($"用户创建成功！\n用户ID: {userId}\n用户名: {createdUsername}", "成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiHelper.ShowSuccess($"用户创建成功！\n用户ID: {userId}\n用户名: {createdUsername}");
                 _txtNewUsername.Clear();
                 _txtNewPassword.Clear();
                 _txtNewDisplayName.Clear();
@@ -248,12 +245,12 @@ public class UserManagementForm : Form
             }
             else
             {
-                MessageBox.Show(message, "创建失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiHelper.ShowError(message, "创建失败");
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"操作异常: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            UiHelper.ShowError($"操作异常: {ex.Message}");
         }
         finally
         {
@@ -267,7 +264,7 @@ public class UserManagementForm : Form
         var username = _txtQueryUsername.Text.Trim();
         if (string.IsNullOrEmpty(username))
         {
-            MessageBox.Show("请输入用户名", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            UiHelper.ShowWarning("请输入用户名");
             return;
         }
 
@@ -296,12 +293,12 @@ public class UserManagementForm : Form
             else
             {
                 ClearUserDetails();
-                MessageBox.Show(message, "未找到", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiHelper.ShowWarning(message, "未找到");
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"查询异常: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            UiHelper.ShowError($"查询异常: {ex.Message}");
         }
         finally
         {
@@ -325,17 +322,17 @@ public class UserManagementForm : Form
 
             if (success)
             {
-                MessageBox.Show("备注更新成功", "成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiHelper.ShowSuccess("备注更新成功");
                 _currentUser.Remark = remark;
             }
             else
             {
-                MessageBox.Show(message, "更新失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiHelper.ShowError(message, "更新失败");
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"更新异常: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            UiHelper.ShowError($"更新异常: {ex.Message}");
         }
         finally
         {
@@ -351,8 +348,8 @@ public class UserManagementForm : Form
         var newStatus = !_currentUser.IsActive;
         var actionText = newStatus ? "启用" : "禁用";
 
-        var result = MessageBox.Show($"确定要{actionText}用户 \"{_currentUser.Username}\" 吗？", "确认", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-        if (result != DialogResult.Yes) return;
+        if (MessageBox.Show($"确定要{actionText}用户 \"{_currentUser.Username}\" 吗？", "确认", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            return;
 
         _btnToggleStatus.Enabled = false;
         _btnToggleStatus.Text = "处理中...";
@@ -363,7 +360,7 @@ public class UserManagementForm : Form
 
             if (success)
             {
-                MessageBox.Show($"用户已{actionText}", "成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                UiHelper.ShowSuccess($"用户已{actionText}");
                 _currentUser.IsActive = newStatus;
                 UpdateStatusBadge(newStatus);
                 _btnToggleStatus.Text = newStatus ? "禁用用户" : "启用用户";
@@ -371,12 +368,12 @@ public class UserManagementForm : Form
             }
             else
             {
-                MessageBox.Show(message, "操作失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                UiHelper.ShowError(message, "操作失败");
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"操作异常: {ex.Message}", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            UiHelper.ShowError($"操作异常: {ex.Message}");
         }
         finally
         {

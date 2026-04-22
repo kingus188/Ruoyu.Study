@@ -1,21 +1,18 @@
 using System;
 using System.Windows.Forms;
+using AdminTool.Configuration;
 using AdminTool.Forms;
-using Microsoft.Extensions.Configuration;
 
 namespace AdminTool;
 
 static class Program
 {
-    public static IConfiguration Configuration { get; private set; } = null!;
+    public static AppSettings Settings { get; set; } = null!;
 
     [STAThread]
     static void Main()
     {
-        Configuration = new ConfigurationBuilder()
-            .SetBasePath(AppContext.BaseDirectory)
-            .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
-            .Build();
+        Settings = SettingsManager.Load();
 
         ApplicationConfiguration.Initialize();
         Application.Run(new LoginForm());

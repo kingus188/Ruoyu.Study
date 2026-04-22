@@ -1,9 +1,38 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 
 namespace AdminTool.Helpers
 {
+    internal static class FontCache
+    {
+        private static readonly List<Font> _fonts = new List<Font>();
+        private static readonly object _lock = new object();
+
+        public static Font Create(string familyName, float size, FontStyle style = FontStyle.Regular)
+        {
+            var font = new Font(familyName, size, style);
+            lock (_lock)
+            {
+                _fonts.Add(font);
+            }
+            return font;
+        }
+
+        public static void DisposeAll()
+        {
+            lock (_lock)
+            {
+                foreach (var font in _fonts)
+                {
+                    font.Dispose();
+                }
+                _fonts.Clear();
+            }
+        }
+    }
+
     public static class UITheme
     {
         public static readonly Color PrimaryDark = Color.FromArgb(45, 55, 72);
@@ -21,12 +50,25 @@ namespace AdminTool.Helpers
         public static readonly Color Border = Color.FromArgb(226, 232, 240);
         public static readonly Color InputFocusBorder = Accent;
 
-        public static readonly Font TitleFont = new Font("Microsoft YaHei", 16, FontStyle.Bold);
-        public static readonly Font SubTitleFont = new Font("Microsoft YaHei", 14, FontStyle.Bold);
-        public static readonly Font BodyFont = new Font("Microsoft YaHei", 12, FontStyle.Regular);
-        public static readonly Font LabelFont = new Font("Microsoft YaHei", 11, FontStyle.Regular);
-        public static readonly Font SmallFont = new Font("Microsoft YaHei", 10, FontStyle.Regular);
-        public static readonly Font MonoFont = new Font("Consolas", 12, FontStyle.Regular);
+        private static Font? _titleFont;
+        private static Font? _subTitleFont;
+        private static Font? _bodyFont;
+        private static Font? _labelFont;
+        private static Font? _smallFont;
+        private static Font? _monoFont;
+        private static readonly object _fontLock = new object();
+
+        public static Font TitleFont => _titleFont ??= FontCache.Create("Microsoft YaHei", 16, FontStyle.Bold);
+        public static Font SubTitleFont => _subTitleFont ??= FontCache.Create("Microsoft YaHei", 14, FontStyle.Bold);
+        public static Font BodyFont => _bodyFont ??= FontCache.Create("Microsoft YaHei", 12, FontStyle.Regular);
+        public static Font LabelFont => _labelFont ??= FontCache.Create("Microsoft YaHei", 11, FontStyle.Regular);
+        public static Font SmallFont => _smallFont ??= FontCache.Create("Microsoft YaHei", 10, FontStyle.Regular);
+        public static Font MonoFont => _monoFont ??= FontCache.Create("Consolas", 12, FontStyle.Regular);
+
+        public static void DisposeResources()
+        {
+            FontCache.DisposeAll();
+        }
 
         public static Button CreatePrimaryButton(string text)
         {
@@ -123,7 +165,7 @@ namespace AdminTool.Helpers
                 Text = text,
                 BackColor = backColor,
                 ForeColor = foreColor,
-                Font = new Font("Microsoft YaHei", 9, FontStyle.Bold),
+                Font = FontCache.Create("Microsoft YaHei", 9, FontStyle.Bold),
                 AutoSize = true,
                 TextAlign = ContentAlignment.MiddleCenter,
                 Padding = new Padding(6, 2, 6, 2),

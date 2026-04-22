@@ -120,7 +120,7 @@ public class TokenManagementForm : Form
 
         if (string.IsNullOrEmpty(token))
         {
-            MessageBox.Show("请输入刷新令牌", "验证失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiHelper.ShowWarning("请输入刷新令牌", "验证失败");
             return;
         }
 

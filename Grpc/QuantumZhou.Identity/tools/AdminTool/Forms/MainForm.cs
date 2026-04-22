@@ -13,10 +13,13 @@ public class MainForm : Form
     private Label _lblStatus = null!;
     private Button? _selectedNavButton;
     private Panel? _selectedNavBorder;
+    private Form? _currentChildForm;
+    private Pen? _sidebarPen;
 
     public MainForm(IdentityGrpcClient grpcClient)
     {
         _grpcClient = grpcClient;
+        _sidebarPen = new Pen(Color.FromArgb(220, 220, 220));
         InitializeComponent();
         UpdateStatusBar();
     }
@@ -28,7 +31,6 @@ public class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = UITheme.Background;
 
-        // Top header
         var headerPanel = new Panel
         {
             Dock = DockStyle.Top,
@@ -62,18 +64,13 @@ public class MainForm : Form
 
         Controls.Add(headerPanel);
 
-        // Left sidebar
         var sidePanel = new Panel
         {
             Dock = DockStyle.Left,
             Width = 200,
             BackColor = UITheme.CardBackground
         };
-        sidePanel.Paint += (s, e) =>
-        {
-            using var pen = new Pen(Color.FromArgb(220, 220, 220));
-            e.Graphics.DrawLine(pen, sidePanel.Width - 1, 0, sidePanel.Width - 1, sidePanel.Height);
-        };
+        sidePanel.Paint += SidePanel_Paint;
 
         var lblNav = new Label
         {
@@ -119,7 +116,6 @@ public class MainForm : Form
 
         Controls.Add(sidePanel);
 
-        // Content area
         var contentWrapper = new Panel
         {
             Dock = DockStyle.Fill,
@@ -137,7 +133,6 @@ public class MainForm : Form
         contentWrapper.Controls.Add(_contentPanel);
         Controls.Add(contentWrapper);
 
-        // Status strip
         var statusStrip = new StatusStrip
         {
             BackColor = UITheme.Background
@@ -151,9 +146,16 @@ public class MainForm : Form
         statusStrip.Items.Add(new ToolStripControlHost(_lblStatus));
         Controls.Add(statusStrip);
 
-        // Select first nav button by default and show user management
         SetSelectedNavButton(btnUsers);
         ShowForm(new UserManagementForm(_grpcClient));
+    }
+
+    private void SidePanel_Paint(object? sender, PaintEventArgs e)
+    {
+        if (_sidebarPen != null && sender is Panel sidePanel)
+        {
+            e.Graphics.DrawLine(_sidebarPen, sidePanel.Width - 1, 0, sidePanel.Width - 1, sidePanel.Height);
+        }
     }
 
     private Button CreateNavButton(string text, int top)
@@ -188,7 +190,6 @@ public class MainForm : Form
 
     private void SetSelectedNavButton(Button btn)
     {
-        // Reset previous selection
         if (_selectedNavBorder != null)
         {
             if (_selectedNavButton?.Parent != null)
@@ -203,7 +204,6 @@ public class MainForm : Form
             _selectedNavButton.BackColor = Color.White;
         }
 
-        // Set new selection
         _selectedNavButton = btn;
         btn.BackColor = Color.FromArgb(235, 245, 255);
 
@@ -222,6 +222,9 @@ public class MainForm : Form
 
     private void ShowForm(Form form)
     {
+        _currentChildForm?.Dispose();
+        _currentChildForm = form;
+
         _contentPanel.Controls.Clear();
         form.TopLevel = false;
         form.FormBorderStyle = FormBorderStyle.None;
@@ -237,7 +240,10 @@ public class MainForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        _currentChildForm?.Dispose();
+        _sidebarPen?.Dispose();
         _grpcClient?.Dispose();
+        UITheme.DisposeResources();
         base.OnFormClosing(e);
     }
 }

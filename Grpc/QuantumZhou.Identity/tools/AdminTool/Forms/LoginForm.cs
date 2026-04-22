@@ -1,12 +1,10 @@
 using System;
 using System.Drawing;
-using System.IO;
-using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using AdminTool.Configuration;
 using AdminTool.Helpers;
 using AdminTool.Services;
-using Microsoft.Extensions.Configuration;
 
 namespace AdminTool.Forms;
 
@@ -163,10 +161,10 @@ public class LoginForm : Form
 
     private void LoadConfiguration()
     {
-        var config = Program.Configuration;
-        _txtServerAddress.Text = config["Connection:ServerAddress"] ?? "http://localhost:5001";
-        _txtAppId.Text = config["AdminCredentials:AppId"] ?? "";
-        _txtAppSecret.Text = config["AdminCredentials:AppSecret"] ?? "";
+        var settings = Program.Settings;
+        _txtServerAddress.Text = settings.Connection.ServerAddress;
+        _txtAppId.Text = settings.AdminCredentials.AppId;
+        _txtAppSecret.Text = settings.AdminCredentials.AppSecret;
     }
 
     private async void BtnConnect_Click(object? sender, EventArgs e)
@@ -214,6 +212,10 @@ public class LoginForm : Form
                 ShowStatus(message, Color.Red);
             }
         }
+        catch (ObjectDisposedException)
+        {
+            ShowStatus("客户端已释放，请重启应用", Color.Red);
+        }
         catch (Exception ex)
         {
             ShowStatus($"连接异常: {ex.Message}", Color.Red);
@@ -229,19 +231,28 @@ public class LoginForm : Form
     {
         try
         {
-            var configPath = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
-            var config = new
+            var settings = new AppSettings
             {
-                Connection = new { ServerAddress = _txtServerAddress.Text.Trim() },
-                AdminCredentials = new
+                Connection = new ConnectionSettings
+                {
+                    ServerAddress = _txtServerAddress.Text.Trim()
+                },
+                AdminCredentials = new AdminCredentialsSettings
                 {
                     AppId = _txtAppId.Text.Trim(),
                     AppSecret = _txtAppSecret.Text.Trim()
                 }
             };
 
-            var json = JsonSerializer.Serialize(config, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(configPath, json);
+            var error = SettingsManager.Validate(settings);
+            if (!string.IsNullOrEmpty(error))
+            {
+                ShowStatus(error, Color.Red);
+                return;
+            }
+
+            SettingsManager.Save(settings);
+            Program.Settings = settings;
             ShowStatus("配置已保存", Color.Green);
         }
         catch (Exception ex)

@@ -162,25 +162,25 @@ public class CallbackManagementForm : Form
 
         if (string.IsNullOrEmpty(appId))
         {
-            MessageBox.Show("AppId 不能为空", "验证失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiHelper.ShowWarning("AppId 不能为空", "验证失败");
             return;
         }
 
         if (string.IsNullOrEmpty(appSecret))
         {
-            MessageBox.Show("AppSecret 不能为空", "验证失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiHelper.ShowWarning("AppSecret 不能为空", "验证失败");
             return;
         }
 
         if (string.IsNullOrEmpty(callbackUrl))
         {
-            MessageBox.Show("回调URL 不能为空", "验证失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiHelper.ShowWarning("回调URL 不能为空", "验证失败");
             return;
         }
 
         if (!int.TryParse(ttlText, out var ttlSeconds) || ttlSeconds <= 0)
         {
-            MessageBox.Show("TTL 必须是大于0的整数", "验证失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            UiHelper.ShowWarning("TTL 必须是大于0的整数", "验证失败");
             return;
         }
 
