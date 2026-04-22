@@ -113,6 +113,14 @@ public class AuthServiceImplTests
         return mock;
     }
 
+    private static GatewayValidationService CreateGatewayValidator(IdentityDbContext context)
+    {
+        return new GatewayValidationService(
+            context,
+            CreateAdminAppOptions(),
+            NullLogger<GatewayValidationService>.Instance);
+    }
+
     private static AuthServiceImpl CreateService(IdentityDbContext context, ICallbackService? callbackService = null)
     {
         var validators = Array.Empty<IIdentityValidator>();
@@ -129,7 +137,7 @@ public class AuthServiceImplTests
             callbackService, 
             CreateAuthMetrics(), 
             CreateLogger(),
-            CreateAdminAppOptions(),
+            CreateGatewayValidator(context),
             CreatePasswordPolicy(),
             CreatePasswordHasher(),
             CreateAccountRepoMock().Object,
@@ -170,7 +178,7 @@ public class AuthServiceImplTests
             null, 
             CreateAuthMetrics(), 
             CreateLogger(),
-            CreateAdminAppOptions(),
+            CreateGatewayValidator(context),
             CreatePasswordPolicy(),
             CreatePasswordHasher(),
             CreateAccountRepoMock().Object,
@@ -221,7 +229,7 @@ public class AuthServiceImplTests
             null, 
             CreateAuthMetrics(), 
             CreateLogger(),
-            CreateAdminAppOptions(),
+            CreateGatewayValidator(context),
             CreatePasswordPolicy(),
             CreatePasswordHasher(),
             CreateAccountRepoMock().Object,
@@ -263,7 +271,7 @@ public class AuthServiceImplTests
             null,
             CreateAuthMetrics(),
             CreateLogger(),
-            CreateAdminAppOptions(),
+            CreateGatewayValidator(context),
             CreatePasswordPolicy(),
             CreatePasswordHasher(),
             accountRepoMock.Object,
@@ -311,7 +319,7 @@ public class AuthServiceImplTests
             null,
             CreateAuthMetrics(),
             CreateLogger(),
-            CreateAdminAppOptions(),
+            CreateGatewayValidator(context),
             CreatePasswordPolicy(),
             CreatePasswordHasher(),
             accountRepoMock.Object,
@@ -359,7 +367,7 @@ public class AuthServiceImplTests
             null,
             CreateAuthMetrics(),
             CreateLogger(),
-            CreateAdminAppOptions(),
+            CreateGatewayValidator(context),
             CreatePasswordPolicy(),
             CreatePasswordHasher(),
             accountRepoMock.Object,

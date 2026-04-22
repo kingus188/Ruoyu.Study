@@ -75,11 +75,20 @@ public class KeyManager : IKeyManager
             Encoding.UTF8.GetBytes(IdentityConstants.KeyProtectionLabel));
     }
 
+    public async Task<RsaSecurityKey> GetCurrentKeyAsync()
+    {
+        await _initializationTcs.Task;
+        lock (_keyLock)
+        {
+            return _currentKey!;
+        }
+    }
+
     public RsaSecurityKey GetCurrentKey()
     {
         if (_currentKey == null)
         {
-            throw new InvalidOperationException("KeyManager is not initialized yet");
+            throw new InvalidOperationException("KeyManager is not initialized yet. Await InitializationCompleted before calling this method.");
         }
         
         lock (_keyLock)
@@ -138,12 +147,6 @@ public class KeyManager : IKeyManager
         {
             _logger.LogInformation("Loaded RSA key from database, KeyId: {KeyId}", keyEntity.KeyId);
             return LoadKeyFromEntity(keyEntity);
-        }
-
-        var activeKey = await keyRepo.GetActiveKeyAsync();
-        if (activeKey != null)
-        {
-            return LoadKeyFromEntity(activeKey);
         }
 
         return await GenerateAndSaveKeyAsync(keyRepo, "Generating new RSA key pair");

@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using Grpc.Core;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using QuantumZhou.Identity.Contract.Protos;
 using QuantumZhou.Identity.Database;
@@ -22,7 +21,7 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
     private readonly IPasswordCredentialRepository _passwordCredentialRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly AuthMetrics _authMetrics;
-    private readonly AdminAppOptions _adminAppOptions;
+    private readonly GatewayValidationService _gatewayValidator;
 
     public AdminServiceImpl(
         IdentityDbContext dbContext,
@@ -33,7 +32,7 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
         IPasswordCredentialRepository passwordCredentialRepository,
         IUnitOfWork unitOfWork,
         AuthMetrics authMetrics,
-        AdminAppOptions adminAppOptions)
+        GatewayValidationService gatewayValidator)
     {
         _dbContext = dbContext;
         _logger = logger;
@@ -43,12 +42,12 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
         _passwordCredentialRepository = passwordCredentialRepository;
         _unitOfWork = unitOfWork;
         _authMetrics = authMetrics;
-        _adminAppOptions = adminAppOptions;
+        _gatewayValidator = gatewayValidator;
     }
 
     public override async Task<CreateUserResponse> CreatePasswordUser(CreatePasswordUserRequest request, ServerCallContext context)
     {
-        var gatewayValidation = await ValidateGatewayAsync(request.AppId, request.AppSecret);
+        var gatewayValidation = await _gatewayValidator.ValidateAsync(request.AppId, request.AppSecret);
         if (!gatewayValidation.IsSuccess)
         {
             return new CreateUserResponse { Success = false, Message = gatewayValidation.ErrorMessage };
@@ -106,7 +105,7 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
 
     public override async Task<GetUserResponse> GetUserByUsername(GetUserByUsernameRequest request, ServerCallContext context)
     {
-        var gatewayValidation = await ValidateGatewayAsync(request.AppId, request.AppSecret);
+        var gatewayValidation = await _gatewayValidator.ValidateAsync(request.AppId, request.AppSecret);
         if (!gatewayValidation.IsSuccess)
         {
             return new GetUserResponse { Success = false, Message = gatewayValidation.ErrorMessage };
@@ -147,7 +146,7 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
 
     public override async Task<AdminBoolResponse> UpdateUserRemark(UpdateUserRemarkRequest request, ServerCallContext context)
     {
-        var gatewayValidation = await ValidateGatewayAsync(request.AppId, request.AppSecret);
+        var gatewayValidation = await _gatewayValidator.ValidateAsync(request.AppId, request.AppSecret);
         if (!gatewayValidation.IsSuccess)
         {
             return new AdminBoolResponse { Success = false, Message = gatewayValidation.ErrorMessage };
@@ -175,7 +174,7 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
 
     public override async Task<AdminBoolResponse> SetUserActiveStatus(SetUserActiveStatusRequest request, ServerCallContext context)
     {
-        var gatewayValidation = await ValidateGatewayAsync(request.AppId, request.AppSecret);
+        var gatewayValidation = await _gatewayValidator.ValidateAsync(request.AppId, request.AppSecret);
         if (!gatewayValidation.IsSuccess)
         {
             return new AdminBoolResponse { Success = false, Message = gatewayValidation.ErrorMessage };
@@ -203,7 +202,7 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
 
     public override async Task<CreateAppRegistrationResponse> CreateAppRegistration(CreateAppRegistrationRequest request, ServerCallContext context)
     {
-        var gatewayValidation = await ValidateGatewayAsync(request.AppId, request.AppSecret);
+        var gatewayValidation = await _gatewayValidator.ValidateAsync(request.AppId, request.AppSecret);
         if (!gatewayValidation.IsSuccess)
         {
             return new CreateAppRegistrationResponse { Success = false, Message = gatewayValidation.ErrorMessage };
@@ -240,45 +239,5 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
             NewAppId = newAppId,
             NewAppSecret = newAppSecret
         };
-    }
-
-    private async Task<ValidationResult> ValidateGatewayAsync(string appId, string? appSecret)
-    {
-        if (string.IsNullOrEmpty(appSecret))
-        {
-            return ValidationResult.Failure("AppSecret is required");
-        }
-
-        if (appId == _adminAppOptions.AppId)
-        {
-            if (appSecret == _adminAppOptions.AppSecret)
-            {
-                _logger.LogDebug("Admin app validated from configuration: AppId={AppId}", appId);
-                return ValidationResult.Success(new AccountEntity { Id = Guid.Empty }, "Gateway");
-            }
-        }
-
-        var app = await _dbContext.AppRegistrations.FirstOrDefaultAsync(a => a.AppId == appId);
-        if (app == null)
-        {
-            return ValidationResult.Failure("AppId not registered");
-        }
-
-        if (!app.IsActive)
-        {
-            return ValidationResult.Failure("App is disabled");
-        }
-
-        if (app.CallbackExpiresAt.HasValue && app.CallbackExpiresAt < DateTime.UtcNow)
-        {
-            return ValidationResult.Failure("App registration has expired");
-        }
-
-        if (!BCrypt.Net.BCrypt.Verify(appSecret, app.AppSecretHash))
-        {
-            return ValidationResult.Failure("AppSecret mismatch");
-        }
-
-        return ValidationResult.Success(new AccountEntity { Id = Guid.Empty }, "Gateway");
     }
 }

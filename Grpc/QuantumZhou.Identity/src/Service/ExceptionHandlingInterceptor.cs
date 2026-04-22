@@ -26,7 +26,7 @@ public class ExceptionHandlingInterceptor : Interceptor
         {
             throw new RpcException(new Status(StatusCode.FailedPrecondition, ex.Message));
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             throw new RpcException(new Status(StatusCode.Internal, "An internal error occurred."));
         }

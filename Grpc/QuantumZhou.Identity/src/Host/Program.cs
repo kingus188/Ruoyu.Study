@@ -134,10 +134,23 @@ builder.Services.AddScoped<IOtpRepository, OtpRepository>();
 builder.Services.AddScoped<ILoginAttemptRepository, LoginAttemptRepository>();
 builder.Services.AddScoped<IUnitOfWork, EfCoreUnitOfWork>();
 
+// ========== 12.5. Gateway Validation Service ==========
+builder.Services.AddScoped<GatewayValidationService>();
+
 // ========== 12.5. Password Policy ==========
 builder.Services.AddSingleton<IPasswordPolicy, DefaultPasswordPolicy>();
 
-// ========== 13. Validators (Auto-registered) ==========
+// ========== 13. Rate Limiting Options ==========
+var rateLimitingOptions = new RateLimitingOptions
+{
+    PermitLimitPerClient = int.Parse(builder.Configuration["RateLimiting:PermitLimitPerClient"] ?? "20"),
+    WindowSeconds = int.Parse(builder.Configuration["RateLimiting:WindowSeconds"] ?? "60"),
+    CleanupIntervalSeconds = int.Parse(builder.Configuration["RateLimiting:CleanupIntervalSeconds"] ?? "300")
+};
+builder.Services.AddSingleton(rateLimitingOptions);
+builder.Services.AddSingleton<RateLimitingInterceptor>();
+
+// ========== 14. Validators (Auto-registered) ==========
 builder.Services.AddScoped<IIdentityValidator, PasswordValidator>();
 builder.Services.AddScoped<IIdentityValidator, SmsValidator>();
 builder.Services.AddScoped<IIdentityValidator, WechatValidator>();
@@ -149,12 +162,14 @@ builder.Services.AddScoped<ValidatorFactory>();
 // ========== 15. Background Cleanup Service ==========
 builder.Services.AddHostedService<CleanupWorker>();
 
-// ========== 15. gRPC ==========
+// ========== 16. gRPC ==========
 builder.Services.AddGrpc(options =>
 {
     options.Interceptors.Add<CorrelationIdInterceptor>();
     options.Interceptors.Add<RateLimitingInterceptor>();
     options.Interceptors.Add<ExceptionHandlingInterceptor>();
+    options.MaxReceiveMessageSize = int.Parse(builder.Configuration["Grpc:MaxReceiveMessageSize"] ?? "4194304");
+    options.MaxSendMessageSize = int.Parse(builder.Configuration["Grpc:MaxSendMessageSize"] ?? "4194304");
 });
 
 // ========== 16. Health Checks ==========
@@ -184,8 +199,11 @@ app.Lifetime.ApplicationStopping.Register(() =>
 });
 
 app.Logger.LogInformation("Admin App configured: AppId={AppId}", app.Services.GetRequiredService<AdminAppOptions>().AppId);
-app.Logger.LogInformation("Admin App credentials: AppSecret={AppSecret}", app.Services.GetRequiredService<AdminAppOptions>().AppSecret);
-app.Logger.LogInformation("Admin credentials saved to: {CredentialsPath}", Path.Combine(AppContext.BaseDirectory, "admin-credentials", "credentials.json"));
+
+// ========== Wait for KeyManager initialization before accepting requests ==========
+var keyManager = app.Services.GetRequiredService<IKeyManager>();
+await keyManager.InitializationCompleted;
+app.Logger.LogInformation("KeyManager initialization verified");
 
 // ========== 18. Health Check Endpoint ==========
 app.MapHealthChecks("/health");
@@ -217,15 +235,23 @@ app.MapGrpcService<AdminServiceImpl>();
 app.MapGet("/", () => "QuantumZhou.Identity Service - Identity Provider");
 
 // ========== 20. Database Initialization ==========
-using (var scope = app.Services.CreateScope())
+var autoMigrate = bool.Parse(builder.Configuration["Database:AutoMigrate"] ?? "true");
+if (autoMigrate)
 {
-    var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-    var pendingMigrations = db.Database.GetPendingMigrations();
-    if (pendingMigrations.Any())
+    using (var scope = app.Services.CreateScope())
     {
-        app.Logger.LogInformation("Applying {Count} pending migrations...", pendingMigrations.Count());
-        db.Database.Migrate();
+        var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        var pendingMigrations = db.Database.GetPendingMigrations();
+        if (pendingMigrations.Any())
+        {
+            app.Logger.LogInformation("Applying {Count} pending migrations...", pendingMigrations.Count());
+            db.Database.Migrate();
+        }
     }
+}
+else
+{
+    app.Logger.LogWarning("Auto database migration is disabled. Ensure migrations are applied manually before starting the service.");
 }
 
 // ========== 23. Prometheus Metrics Endpoint ==========

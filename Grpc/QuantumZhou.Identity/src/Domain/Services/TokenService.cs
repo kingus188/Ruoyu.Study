@@ -21,6 +21,7 @@ public class JwtTokenService : ITokenService
 
     public string GenerateJwtToken(List<Claim> claims, RsaSecurityKey key, int expirationHours)
     {
+        var now = DateTimeOffset.UtcNow;
         var credentials = new SigningCredentials(key, SecurityAlgorithms.RsaSha256);
         var token = new JwtSecurityToken(
             new JwtHeader(credentials),
@@ -28,8 +29,8 @@ public class JwtTokenService : ITokenService
                 issuer: _jwtOptions.Issuer,
                 audience: _jwtOptions.Audience,
                 claims: claims,
-                notBefore: null,
-                expires: DateTimeOffset.UtcNow.AddHours(expirationHours).UtcDateTime));
+                notBefore: now.UtcDateTime,
+                expires: now.AddHours(expirationHours).UtcDateTime));
         
         return new JwtSecurityTokenHandler().WriteToken(token);
     }

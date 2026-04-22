@@ -133,7 +133,7 @@ public class RegistrationIntegrationTests : IAsyncLifetime
         var passwordCredentialRepository = scope.ServiceProvider.GetRequiredService<IPasswordCredentialRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-        var adminAppOptions = scope.ServiceProvider.GetRequiredService<AdminAppOptions>();
+        var gatewayValidator = new GatewayValidationService(dbContext, scope.ServiceProvider.GetRequiredService<AdminAppOptions>(), NullLogger<GatewayValidationService>.Instance);
 
         return new AuthServiceImpl(
             keyManager,
@@ -146,7 +146,7 @@ public class RegistrationIntegrationTests : IAsyncLifetime
             null,
             authMetrics,
             logger,
-            adminAppOptions,
+            gatewayValidator,
             passwordPolicy,
             passwordHasher,
             accountRepository,
@@ -165,7 +165,7 @@ public class RegistrationIntegrationTests : IAsyncLifetime
         var accountRepository = scope.ServiceProvider.GetRequiredService<IAccountRepository>();
         var passwordCredentialRepository = scope.ServiceProvider.GetRequiredService<IPasswordCredentialRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-        var adminAppOptions = scope.ServiceProvider.GetRequiredService<AdminAppOptions>();
+        var gatewayValidator = new GatewayValidationService(dbContext, scope.ServiceProvider.GetRequiredService<AdminAppOptions>(), NullLogger<GatewayValidationService>.Instance);
 
         return new AdminServiceImpl(
             dbContext,
@@ -176,7 +176,7 @@ public class RegistrationIntegrationTests : IAsyncLifetime
             passwordCredentialRepository,
             unitOfWork,
             authMetrics,
-            adminAppOptions);
+            gatewayValidator);
     }
 
     private IKeyManager CreateMockKeyManager()

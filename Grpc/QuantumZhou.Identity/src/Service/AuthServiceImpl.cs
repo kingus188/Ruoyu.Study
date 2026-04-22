@@ -26,7 +26,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
     private readonly ICallbackService? _callbackService;
     private readonly AuthMetrics _authMetrics;
     private readonly ILogger<AuthServiceImpl> _logger;
-    private readonly AdminAppOptions _adminAppOptions;
+    private readonly GatewayValidationService _gatewayValidator;
     private readonly IPasswordPolicy _passwordPolicy;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IAccountRepository _accountRepository;
@@ -44,7 +44,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         ICallbackService? callbackService,
         AuthMetrics authMetrics,
         ILogger<AuthServiceImpl> logger,
-        AdminAppOptions adminAppOptions,
+        GatewayValidationService gatewayValidator,
         IPasswordPolicy passwordPolicy,
         IPasswordHasher passwordHasher,
         IAccountRepository accountRepository,
@@ -61,7 +61,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         _callbackService = callbackService;
         _authMetrics = authMetrics;
         _logger = logger;
-        _adminAppOptions = adminAppOptions;
+        _gatewayValidator = gatewayValidator;
         _passwordPolicy = passwordPolicy;
         _passwordHasher = passwordHasher;
         _accountRepository = accountRepository;
@@ -74,10 +74,9 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         AppRegistrationEntity? app = null;
 
-        // 1. Validate gateway AppId/AppSecret
         if (!string.IsNullOrEmpty(request.AppId))
         {
-            var appValidation = await ValidateGatewayAsync(request.AppId, request.AppSecret);
+            var appValidation = await _gatewayValidator.ValidateAsync(request.AppId, request.AppSecret);
             if (!appValidation.IsSuccess)
             {
                 stopwatch.Stop();
@@ -90,7 +89,6 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             app = await _dbContext.AppRegistrations.FirstOrDefaultAsync(a => a.AppId == request.AppId);
         }
 
-        // 2. Validate grant_type
         if (!_validatorFactory.IsSupportedGrantType(request.GrantType))
         {
             stopwatch.Stop();
@@ -104,10 +102,8 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             };
         }
 
-        // 3. Get validator and authenticate
         var validator = _validatorFactory.GetValidator(request.GrantType);
 
-        // Extract credentials from oneof
         string? username = null, password = null, phone = null, code = null, wechatCode = null, refreshToken = null;
         switch (request.CredentialCase)
         {
@@ -155,12 +151,10 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             displayName = $"WeChat_{account.Id.ToString()[..8]}";
         }
 
-        // 5. Resolve basic claims (permissions come from callback, not database)
         var claims = _claimsResolver.ResolveBasicClaims(account, displayName);
 
         claims.Add(new Claim(IdentityConstants.ClaimAuthMethod, validationResult.AuthMethod ?? request.GrantType));
 
-        // 6. Fetch external claims from business service callback (with graceful degradation)
         if (app?.CallbackUrl != null && _callbackService != null)
         {
             try
@@ -184,18 +178,15 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             }
             catch (Exception ex)
             {
-                // Graceful degradation: continue with basic claims if callback fails
                 _logger.LogWarning(ex, "Callback request failed, continuing with basic claims: AppId={AppId}, Url={Url}",
                     app.AppId, app.CallbackUrl);
             }
         }
 
-        // 7. Generate JWT
         var rsaKey = _keyManager.GetCurrentKey();
         var accessToken = _tokenService.GenerateJwtToken(claims, rsaKey, _jwtOptions.TokenExpirationHours);
         var expiresAt = DateTimeOffset.UtcNow.AddHours(_jwtOptions.TokenExpirationHours).ToUnixTimeSeconds();
 
-        // 8. Generate refresh token
         string? newRefreshToken = null;
         if (request.GrantType is IdentityConstants.GrantTypePassword or IdentityConstants.GrantTypeSms or IdentityConstants.GrantTypeWechat)
         {
@@ -280,46 +271,6 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 
         var success = await RevokeRefreshTokenInternalAsync(request.RefreshToken);
         return new BoolResponse { Success = success };
-    }
-
-    private async Task<ValidationResult> ValidateGatewayAsync(string appId, string? appSecret)
-    {
-        if (string.IsNullOrEmpty(appSecret))
-        {
-            return ValidationResult.Failure("AppSecret is required");
-        }
-
-        if (appId == _adminAppOptions.AppId)
-        {
-            if (appSecret == _adminAppOptions.AppSecret)
-            {
-                _logger.LogDebug("Admin app validated from configuration: AppId={AppId}", appId);
-                return ValidationResult.Success(new AccountEntity { Id = Guid.Empty }, "Gateway");
-            }
-        }
-
-        var app = await _dbContext.AppRegistrations.FirstOrDefaultAsync(a => a.AppId == appId);
-        if (app == null)
-        {
-            return ValidationResult.Failure("AppId not registered");
-        }
-
-        if (!app.IsActive)
-        {
-            return ValidationResult.Failure("App is disabled");
-        }
-
-        if (app.CallbackExpiresAt.HasValue && app.CallbackExpiresAt < DateTime.UtcNow)
-        {
-            return ValidationResult.Failure("App registration has expired");
-        }
-
-        if (!BCrypt.Net.BCrypt.Verify(appSecret, app.AppSecretHash))
-        {
-            return ValidationResult.Failure("AppSecret mismatch");
-        }
-
-        return ValidationResult.Success(new AccountEntity { Id = Guid.Empty }, "Gateway");
     }
 
     private async Task<string> GenerateRefreshTokenAsync(AccountEntity account)

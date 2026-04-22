@@ -38,7 +38,7 @@ public static class IdentityConstants
     public const int MaxKeyNameLength = 100;
     public const int MaxProviderNameLength = 100;
     public const int MaxProviderUserIdLength = 256;
-    public const int MaxRefreshTokenLength = 128;
+    public const int MaxRefreshTokenLength = 256;
     public const int MaxAppNameLength = 200;
     public const int MaxPublicKeyModulusLength = 2048;
     public const int MaxEncryptedKeyLength = 4096;

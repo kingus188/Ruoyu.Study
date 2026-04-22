@@ -56,7 +56,7 @@ public class DbOtpService : IOtpService
 
         await smsSender.SendAsync(phone, code);
 
-        _logger.LogInformation("OTP generated for Phone={Phone}, TTL={Ttl}s", phone, _options.OtpTtlSeconds);
+        _logger.LogInformation("OTP generated and sent for Phone={Phone}, TTL={Ttl}s", phone, _options.OtpTtlSeconds);
 
         return code;
     }
