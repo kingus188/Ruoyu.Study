@@ -129,9 +129,9 @@ const removeImage = () => {
   position: relative;
   width: min(320px, 85vw);
   height: min(420px, 65vh);
-  border: 1px dashed #d6d3d1;
+  border: 1px dashed #dddad6;
   border-radius: 20px;
-  background: linear-gradient(135deg, #ffffff 0%, #fafaf9 100%);
+  background: linear-gradient(145deg, #ffffff 0%, #fafaf9 60%, #f5f5f4 100%);
   transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
   overflow: hidden;
@@ -140,9 +140,9 @@ const removeImage = () => {
 }
 
 .upload-zone.dragging {
-  border-color: #78716c;
+  border-color: #a8a29e;
   background: #f5f5f4;
-  transform: scale(1.02);
+  transform: scale(1.03);
 }
 
 @media (hover: none) {
@@ -154,9 +154,9 @@ const removeImage = () => {
 
 @media (hover: hover) {
   .upload-zone:hover {
-    border-color: #a8a29e;
+    border-color: #c4bfb9;
     transform: translateY(-4px);
-    box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 16px 40px -12px rgba(68, 64, 60, 0.06);
   }
 }
 
@@ -179,6 +179,8 @@ const removeImage = () => {
   width: 56px;
   height: 56px;
   stroke: #a8a29e;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -190,8 +192,8 @@ const removeImage = () => {
 }
 
 .upload-zone:hover .upload-icon {
-  stroke: #78716c;
-  transform: translateY(-2px);
+  stroke: #8c857e;
+  transform: translateY(-3px);
 }
 
 .upload-text {
@@ -224,7 +226,7 @@ const removeImage = () => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 12px;
+  border-radius: 16px;
 }
 
 .remove-btn {
@@ -245,7 +247,7 @@ const removeImage = () => {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 8px rgba(68, 64, 60, 0.1);
 }
 
 @media (min-width: 768px) {
@@ -259,6 +261,11 @@ const removeImage = () => {
   }
 }
 
+.remove-btn:hover {
+  transform: scale(1.1);
+  box-shadow: 0 4px 12px rgba(68, 64, 60, 0.1);
+}
+
 .remove-btn:active {
   transform: scale(0.9);
   background: #fff;
@@ -266,7 +273,7 @@ const removeImage = () => {
 
 .fade-slide-enter-active,
 .fade-slide-leave-active {
-  transition: all 0.3s ease;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .fade-slide-enter-from {
@@ -281,7 +288,7 @@ const removeImage = () => {
 
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.3s ease;
+  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .fade-enter-from,

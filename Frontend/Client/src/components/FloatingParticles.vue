@@ -48,10 +48,10 @@ const particleStyle = (particle) => ({
   position: absolute;
   width: 3px;
   height: 3px;
-  background: #d6d3d1;
+  background: #e0ddd9;
   border-radius: 50%;
-  opacity: 0.25;
-  animation: float 20s infinite ease-in-out;
+  opacity: 0.1;
+  animation: float 20s infinite cubic-bezier(0.45, 0.05, 0.55, 0.95);
 }
 
 @keyframes float {
@@ -59,10 +59,10 @@ const particleStyle = (particle) => ({
     transform: translateY(0) translateX(0);
   }
   33% {
-    transform: translateY(-20px) translateX(15px);
+    transform: translateY(-12px) translateX(8px);
   }
   66% {
-    transform: translateY(15px) translateX(-15px);
+    transform: translateY(8px) translateX(-8px);
   }
 }
 </style>

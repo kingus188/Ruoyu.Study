@@ -162,7 +162,7 @@ const handleLogin = async () => {
 .login-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(68, 64, 60, 0.4);
+  background: rgba(68, 64, 60, 0.35);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   z-index: 50;
@@ -184,13 +184,13 @@ const handleLogin = async () => {
   border-radius: 24px 24px 0 0;
   padding: 24px 24px 40px;
   position: relative;
-  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 -8px 32px rgba(68, 64, 60, 0.08);
 }
 
 @media (min-width: 768px) {
   .login-drawer {
     border-radius: 24px;
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 20px 48px -10px rgba(68, 64, 60, 0.1);
   }
 }
 
@@ -203,7 +203,7 @@ const handleLogin = async () => {
 }
 
 .modal-enter-active .login-drawer {
-  animation: drawerSlideIn 0.5s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  animation: drawerSlideIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 .modal-leave-active .login-drawer {
@@ -212,7 +212,7 @@ const handleLogin = async () => {
 
 @media (min-width: 768px) {
   .modal-enter-active .login-drawer {
-    animation: drawerScaleIn 0.5s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+    animation: drawerScaleIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
   }
   .modal-leave-active .login-drawer {
     animation: drawerScaleOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
@@ -308,13 +308,13 @@ const handleLogin = async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.3s;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   color: #78716c;
 }
 
 .close-btn:hover {
   background: #e7e5e4;
-  transform: rotate(90deg);
+  transform: rotate(90deg) scale(1.1);
 }
 
 .login-header {
@@ -337,7 +337,7 @@ const handleLogin = async () => {
 
 .context-tip {
   background: #f5f5f4;
-  border-left: 3px solid #a8a29e;
+  border-left: 3px solid #c4bfb9;
   padding: 12px 16px;
   margin-bottom: 24px;
   border-radius: 0 8px 8px 0;
@@ -370,14 +370,14 @@ const handleLogin = async () => {
   font-size: 15px;
   color: #44403c;
   background: #fafaf9;
-  transition: all 0.3s;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   outline: none;
 }
 
 .input-field:focus {
   border-color: #d6d3d1;
   background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(168, 162, 158, 0.1);
+  box-shadow: 0 0 0 3px rgba(168, 162, 158, 0.08);
 }
 
 .input-field::placeholder {
@@ -402,7 +402,7 @@ const handleLogin = async () => {
   font-size: 14px;
   color: #57534e;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   white-space: nowrap;
   font-weight: 500;
 }
@@ -427,7 +427,7 @@ const handleLogin = async () => {
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   margin-top: 8px;
   letter-spacing: 0.05em;
 }
@@ -435,7 +435,7 @@ const handleLogin = async () => {
 .submit-btn:hover:not(:disabled) {
   background: #57534e;
   transform: translateY(-2px);
-  box-shadow: 0 10px 20px -5px rgba(68, 64, 60, 0.3);
+  box-shadow: 0 10px 24px -5px rgba(68, 64, 60, 0.2);
 }
 
 .submit-btn:active:not(:disabled) {
