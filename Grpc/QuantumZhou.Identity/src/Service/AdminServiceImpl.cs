@@ -99,7 +99,8 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
             Success = true,
             Message = "User created successfully",
             UserId = account.Id.ToString(),
-            Username = request.Username
+            Username = request.Username,
+            DisplayName = request.DisplayName ?? request.Username
         };
     }
 

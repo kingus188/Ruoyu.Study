@@ -84,6 +84,7 @@ message CreateUserResponse {
   string message = 2;
   string user_id = 3;               // 新创建的用户 ID
   string username = 4;
+  string display_name = 5;
 }
 
 // ========== Create App Registration Request ==========

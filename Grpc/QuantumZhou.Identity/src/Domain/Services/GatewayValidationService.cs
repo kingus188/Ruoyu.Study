@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
 using QuantumZhou.Identity.Domain.Validators;
+using System.Security.Cryptography;
 
 namespace QuantumZhou.Identity.Domain.Services;
 
@@ -31,7 +32,10 @@ public class GatewayValidationService
 
         if (appId == _adminAppOptions.AppId)
         {
-            if (appSecret == _adminAppOptions.AppSecret)
+            var secretBytes = System.Text.Encoding.UTF8.GetBytes(appSecret);
+            var expectedBytes = System.Text.Encoding.UTF8.GetBytes(_adminAppOptions.AppSecret);
+            if (secretBytes.Length == expectedBytes.Length && 
+                CryptographicOperations.FixedTimeEquals(secretBytes, expectedBytes))
             {
                 _logger.LogDebug("Admin app validated from configuration: AppId={AppId}", appId);
                 return ValidationResult.Success(new AccountEntity { Id = Guid.Empty }, "Gateway");

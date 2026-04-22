@@ -257,4 +257,40 @@ else
 // ========== 23. Prometheus Metrics Endpoint ==========
 app.MapPrometheusScrapingEndpoint();
 
+// ========== JWKS Rate Limiting ==========
+var jwksRateLimiter = new System.Threading.RateLimiting.FixedWindowRateLimiter(
+    new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+    {
+        PermitLimit = 60,
+        Window = TimeSpan.FromSeconds(60),
+        QueueProcessingOrder = System.Threading.RateLimiting.QueueProcessingOrder.OldestFirst,
+        QueueLimit = 0
+    });
+
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path == "/.well-known/jwks")
+    {
+        var lease = await jwksRateLimiter.AcquireAsync(permitCount: 1, context.RequestAborted);
+        if (!lease.IsAcquired)
+        {
+            context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            await context.Response.WriteAsync("Too many requests to JWKS endpoint. Please try again later.");
+            return;
+        }
+        try
+        {
+            await next(context);
+        }
+        finally
+        {
+            lease.Dispose();
+        }
+    }
+    else
+    {
+        await next(context);
+    }
+});
+
 app.Run();
