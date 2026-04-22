@@ -119,15 +119,7 @@ builder.Services.AddHttpClient<IWechatApiClient, WechatApiClient>(client =>
 });
 
 // ========== 11.5. Admin App Credentials ==========
-var adminAppOptions = new AdminAppOptions
-{
-    AppId = Environment.GetEnvironmentVariable("ADMIN_APP_ID")
-        ?? builder.Configuration["AdminApp:AppId"]
-        ?? string.Empty,
-    AppSecret = Environment.GetEnvironmentVariable("ADMIN_APP_SECRET")
-        ?? builder.Configuration["AdminApp:AppSecret"]
-        ?? string.Empty
-};
+var adminAppOptions = AdminAppOptions.LoadFromEnvironmentOrGenerate();
 adminAppOptions.Validate();
 builder.Services.AddSingleton(adminAppOptions);
 
@@ -192,6 +184,8 @@ app.Lifetime.ApplicationStopping.Register(() =>
 });
 
 app.Logger.LogInformation("Admin App configured: AppId={AppId}", app.Services.GetRequiredService<AdminAppOptions>().AppId);
+app.Logger.LogInformation("Admin App credentials: AppSecret={AppSecret}", app.Services.GetRequiredService<AdminAppOptions>().AppSecret);
+app.Logger.LogInformation("Admin credentials saved to: {CredentialsPath}", Path.Combine(AppContext.BaseDirectory, "admin-credentials", "credentials.json"));
 
 // ========== 18. Health Check Endpoint ==========
 app.MapHealthChecks("/health");
