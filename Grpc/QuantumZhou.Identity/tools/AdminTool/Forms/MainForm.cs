@@ -101,6 +101,22 @@ public class MainForm : Form
         };
         sidePanel.Controls.Add(btnApps);
 
+        var btnCallbacks = CreateNavButton("回调管理", 156);
+        btnCallbacks.Click += (s, e) =>
+        {
+            SetSelectedNavButton(btnCallbacks);
+            ShowForm(new CallbackManagementForm(_grpcClient));
+        };
+        sidePanel.Controls.Add(btnCallbacks);
+
+        var btnTokens = CreateNavButton("令牌管理", 204);
+        btnTokens.Click += (s, e) =>
+        {
+            SetSelectedNavButton(btnTokens);
+            ShowForm(new TokenManagementForm(_grpcClient));
+        };
+        sidePanel.Controls.Add(btnTokens);
+
         Controls.Add(sidePanel);
 
         // Content area

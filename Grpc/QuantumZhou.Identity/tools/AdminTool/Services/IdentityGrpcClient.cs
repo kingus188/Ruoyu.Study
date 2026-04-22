@@ -9,12 +9,13 @@ public class IdentityGrpcClient : IDisposable
 {
     private GrpcChannel? _channel;
     private AdminGrpcService.AdminGrpcServiceClient? _adminClient;
+    private AuthGrpcService.AuthGrpcServiceClient? _authClient;
     private bool _disposed;
 
     public string ServerAddress { get; private set; } = string.Empty;
     public string AppId { get; set; } = string.Empty;
     public string AppSecret { get; set; } = string.Empty;
-    public bool IsConnected => _channel != null && _adminClient != null;
+    public bool IsConnected => _channel != null && _adminClient != null && _authClient != null;
 
     public void Connect(string address)
     {
@@ -29,6 +30,7 @@ public class IdentityGrpcClient : IDisposable
 
         _channel = GrpcChannel.ForAddress(address, options);
         _adminClient = new AdminGrpcService.AdminGrpcServiceClient(_channel);
+        _authClient = new AuthGrpcService.AuthGrpcServiceClient(_channel);
     }
 
     public async Task<(bool success, string message)> TestConnectionAsync()
@@ -149,9 +151,69 @@ public class IdentityGrpcClient : IDisposable
         return (response.Success, response.Message, response.NewAppId, response.NewAppSecret);
     }
 
+    public async Task<(bool success, string message)> RevokeRefreshTokenAsync(string refreshToken)
+    {
+        EnsureConnected();
+
+        try
+        {
+            var request = new RevokeRefreshTokenRequest
+            {
+                RefreshToken = refreshToken
+            };
+
+            var response = await _authClient!.RevokeRefreshTokenAsync(request);
+            return (response.Success, response.Success ? "Refresh token revoked successfully" : "Failed to revoke refresh token");
+        }
+        catch (Grpc.Core.RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.Unavailable)
+        {
+            return (false, "无法连接到服务，请检查地址和端口");
+        }
+        catch (Grpc.Core.RpcException ex)
+        {
+            return (false, $"gRPC 错误: {ex.Status.Detail}");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"撤销刷新令牌失败: {ex.Message}");
+        }
+    }
+
+    public async Task<(bool success, string message, long expiresAt)> RegisterCallbackAsync(
+        string appId, string appSecret, string callbackUrl, int ttlSeconds)
+    {
+        EnsureConnected();
+
+        try
+        {
+            var request = new RegisterCallbackRequest
+            {
+                AppId = appId,
+                AppSecret = appSecret,
+                CallbackUrl = callbackUrl,
+                TtlSeconds = ttlSeconds
+            };
+
+            var response = await _authClient!.RegisterCallbackAsync(request);
+            return (response.Success, response.Message, response.ExpiresAt);
+        }
+        catch (Grpc.Core.RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.Unavailable)
+        {
+            return (false, "无法连接到服务，请检查地址和端口", 0);
+        }
+        catch (Grpc.Core.RpcException ex)
+        {
+            return (false, $"gRPC 错误: {ex.Status.Detail}", 0);
+        }
+        catch (Exception ex)
+        {
+            return (false, $"注册回调失败: {ex.Message}", 0);
+        }
+    }
+
     private void EnsureConnected()
     {
-        if (_adminClient == null)
+        if (_adminClient == null || _authClient == null)
             throw new InvalidOperationException("未连接到服务，请先连接");
     }
 
@@ -161,6 +223,7 @@ public class IdentityGrpcClient : IDisposable
         _channel?.Dispose();
         _channel = null;
         _adminClient = null;
+        _authClient = null;
         _disposed = true;
     }
 }
