@@ -1,8 +1,10 @@
 using System;
+using System.Drawing;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using AdminTool.Helpers;
 using AdminTool.Services;
 using Microsoft.Extensions.Configuration;
 
@@ -27,99 +29,134 @@ public class LoginForm : Form
     private void InitializeComponent()
     {
         Text = "QuantumZhou Identity 管理工具 - 连接配置";
-        Size = new System.Drawing.Size(500, 350);
+        Size = new Size(520, 420);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
+        BackColor = UITheme.Background;
+
+        var topPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 80,
+            BackColor = UITheme.PrimaryDark
+        };
+
+        var lblBrand = new Label
+        {
+            Text = "QuantumZhou Identity",
+            Font = UITheme.TitleFont,
+            ForeColor = Color.White,
+            AutoSize = false,
+            Size = new Size(440, 30),
+            Location = new Point(40, 15),
+            TextAlign = System.Drawing.ContentAlignment.MiddleCenter
+        };
+
+        var lblSubBrand = new Label
+        {
+            Text = "管理工具",
+            Font = UITheme.SubTitleFont,
+            ForeColor = Color.FromArgb(200, 200, 200),
+            AutoSize = false,
+            Size = new Size(440, 24),
+            Location = new Point(40, 45),
+            TextAlign = System.Drawing.ContentAlignment.MiddleCenter
+        };
+
+        topPanel.Controls.Add(lblBrand);
+        topPanel.Controls.Add(lblSubBrand);
+
+        var cardPanel = new Panel
+        {
+            BackColor = Color.White,
+            BorderStyle = BorderStyle.FixedSingle,
+            Padding = new Padding(24),
+            Location = new Point(40, 100),
+            Size = new Size(440, 280)
+        };
 
         var lblTitle = new Label
         {
             Text = "服务连接配置",
-            Font = new System.Drawing.Font("Microsoft YaHei", 14, System.Drawing.FontStyle.Bold),
-            Location = new System.Drawing.Point(20, 20),
-            Size = new System.Drawing.Size(200, 30)
+            Font = UITheme.SubTitleFont,
+            ForeColor = UITheme.TextPrimary,
+            Location = new Point(24, 16),
+            AutoSize = true
         };
 
         var lblServer = new Label
         {
-            Text = "服务地址:",
-            Location = new System.Drawing.Point(20, 70),
-            Size = new System.Drawing.Size(80, 23)
+            Text = "服务地址",
+            Location = new Point(24, 56),
+            Size = new Size(70, 28),
+            TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         };
 
-        _txtServerAddress = new TextBox
-        {
-            Location = new System.Drawing.Point(110, 67),
-            Size = new System.Drawing.Size(340, 23),
-            Text = "http://localhost:5001"
-        };
+        _txtServerAddress = UITheme.CreateTextBox();
+        _txtServerAddress.Location = new Point(100, 53);
+        _txtServerAddress.Size = new Size(300, 28);
+        _txtServerAddress.Text = "http://localhost:5001";
 
         var lblAppId = new Label
         {
-            Text = "App ID:",
-            Location = new System.Drawing.Point(20, 110),
-            Size = new System.Drawing.Size(80, 23)
+            Text = "App ID",
+            Location = new Point(24, 96),
+            Size = new Size(70, 28),
+            TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         };
 
-        _txtAppId = new TextBox
-        {
-            Location = new System.Drawing.Point(110, 107),
-            Size = new System.Drawing.Size(340, 23)
-        };
+        _txtAppId = UITheme.CreateTextBox();
+        _txtAppId.Location = new Point(100, 93);
+        _txtAppId.Size = new Size(300, 28);
 
         var lblAppSecret = new Label
         {
-            Text = "App Secret:",
-            Location = new System.Drawing.Point(20, 150),
-            Size = new System.Drawing.Size(80, 23)
+            Text = "App Secret",
+            Location = new Point(24, 136),
+            Size = new Size(70, 28),
+            TextAlign = System.Drawing.ContentAlignment.MiddleLeft
         };
 
-        _txtAppSecret = new TextBox
-        {
-            Location = new System.Drawing.Point(110, 147),
-            Size = new System.Drawing.Size(340, 23),
-            UseSystemPasswordChar = true
-        };
+        _txtAppSecret = UITheme.CreateTextBox();
+        _txtAppSecret.Location = new Point(100, 133);
+        _txtAppSecret.Size = new Size(300, 28);
+        _txtAppSecret.UseSystemPasswordChar = true;
 
-        _btnConnect = new Button
-        {
-            Text = "连接并登录",
-            Location = new System.Drawing.Point(110, 200),
-            Size = new System.Drawing.Size(120, 35),
-            BackColor = System.Drawing.Color.SteelBlue,
-            ForeColor = System.Drawing.Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
+        _btnConnect = UITheme.CreatePrimaryButton("连接并登录");
+        _btnConnect.Location = new Point(100, 180);
+        _btnConnect.Size = new Size(120, 36);
         _btnConnect.Click += BtnConnect_Click;
 
-        _btnSaveConfig = new Button
-        {
-            Text = "保存配置",
-            Location = new System.Drawing.Point(250, 200),
-            Size = new System.Drawing.Size(120, 35)
-        };
+        _btnSaveConfig = UITheme.CreateSecondaryButton("保存配置");
+        _btnSaveConfig.Location = new Point(240, 180);
+        _btnSaveConfig.Size = new Size(120, 36);
         _btnSaveConfig.Click += BtnSaveConfig_Click;
 
         _lblStatus = new Label
         {
             Text = "",
-            Location = new System.Drawing.Point(20, 260),
-            Size = new System.Drawing.Size(440, 40),
-            ForeColor = System.Drawing.Color.Gray,
+            Location = new Point(24, 230),
+            Size = new Size(390, 30),
+            Font = UITheme.SmallFont,
+            ForeColor = UITheme.TextSecondary,
             AutoSize = false
         };
 
-        Controls.Add(lblTitle);
-        Controls.Add(lblServer);
-        Controls.Add(_txtServerAddress);
-        Controls.Add(lblAppId);
-        Controls.Add(_txtAppId);
-        Controls.Add(lblAppSecret);
-        Controls.Add(_txtAppSecret);
-        Controls.Add(_btnConnect);
-        Controls.Add(_btnSaveConfig);
-        Controls.Add(_lblStatus);
+        cardPanel.Controls.Add(lblTitle);
+        cardPanel.Controls.Add(lblServer);
+        cardPanel.Controls.Add(_txtServerAddress);
+        cardPanel.Controls.Add(lblAppId);
+        cardPanel.Controls.Add(_txtAppId);
+        cardPanel.Controls.Add(lblAppSecret);
+        cardPanel.Controls.Add(_txtAppSecret);
+        cardPanel.Controls.Add(_btnConnect);
+        cardPanel.Controls.Add(_btnSaveConfig);
+        cardPanel.Controls.Add(_lblStatus);
+
+        Controls.Add(cardPanel);
+        Controls.Add(topPanel);
 
         _grpcClient = new IdentityGrpcClient();
     }
@@ -140,19 +177,19 @@ public class LoginForm : Form
 
         if (string.IsNullOrEmpty(address))
         {
-            ShowStatus("请输入服务地址", System.Drawing.Color.Red);
+            ShowStatus("请输入服务地址", Color.Red);
             return;
         }
 
         if (string.IsNullOrEmpty(appId) || string.IsNullOrEmpty(appSecret))
         {
-            ShowStatus("请输入 AppId 和 AppSecret", System.Drawing.Color.Red);
+            ShowStatus("请输入 AppId 和 AppSecret", Color.Red);
             return;
         }
 
         _btnConnect.Enabled = false;
         _btnConnect.Text = "连接中...";
-        ShowStatus("正在连接服务...", System.Drawing.Color.Gray);
+        ShowStatus("正在连接服务...", Color.Gray);
 
         try
         {
@@ -164,7 +201,7 @@ public class LoginForm : Form
 
             if (success)
             {
-                ShowStatus("连接成功！", System.Drawing.Color.Green);
+                ShowStatus("连接成功！", Color.Green);
                 await Task.Delay(500);
 
                 var mainForm = new MainForm(_grpcClient);
@@ -174,12 +211,12 @@ public class LoginForm : Form
             }
             else
             {
-                ShowStatus(message, System.Drawing.Color.Red);
+                ShowStatus(message, Color.Red);
             }
         }
         catch (Exception ex)
         {
-            ShowStatus($"连接异常: {ex.Message}", System.Drawing.Color.Red);
+            ShowStatus($"连接异常: {ex.Message}", Color.Red);
         }
         finally
         {
@@ -205,15 +242,15 @@ public class LoginForm : Form
 
             var json = JsonSerializer.Serialize(config, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(configPath, json);
-            ShowStatus("配置已保存", System.Drawing.Color.Green);
+            ShowStatus("配置已保存", Color.Green);
         }
         catch (Exception ex)
         {
-            ShowStatus($"保存失败: {ex.Message}", System.Drawing.Color.Red);
+            ShowStatus($"保存失败: {ex.Message}", Color.Red);
         }
     }
 
-    private void ShowStatus(string message, System.Drawing.Color color)
+    private void ShowStatus(string message, Color color)
     {
         _lblStatus.Text = message;
         _lblStatus.ForeColor = color;

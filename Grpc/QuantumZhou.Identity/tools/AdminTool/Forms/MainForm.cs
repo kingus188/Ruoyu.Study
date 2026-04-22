@@ -1,5 +1,7 @@
 using System;
+using System.Drawing;
 using System.Windows.Forms;
+using AdminTool.Helpers;
 using AdminTool.Services;
 
 namespace AdminTool.Forms;
@@ -9,6 +11,8 @@ public class MainForm : Form
     private readonly IdentityGrpcClient _grpcClient;
     private Panel _contentPanel = null!;
     private Label _lblStatus = null!;
+    private Button? _selectedNavButton;
+    private Panel? _selectedNavBorder;
 
     public MainForm(IdentityGrpcClient grpcClient)
     {
@@ -20,98 +24,184 @@ public class MainForm : Form
     private void InitializeComponent()
     {
         Text = "QuantumZhou Identity 管理工具";
-        Size = new System.Drawing.Size(900, 650);
+        Size = new Size(1000, 700);
         StartPosition = FormStartPosition.CenterScreen;
+        BackColor = UITheme.Background;
 
-        var menuStrip = new MenuStrip();
+        // Top header
+        var headerPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 56,
+            BackColor = UITheme.PrimaryDark
+        };
 
-        var menuFile = new ToolStripMenuItem("文件(&F)");
-        var menuExit = new ToolStripMenuItem("退出(&X)", null, (s, e) => Close());
-        menuFile.DropDownItems.Add(menuExit);
+        var lblTitle = new Label
+        {
+            Text = "QuantumZhou Identity 管理工具",
+            Font = new Font(UITheme.BodyFont.FontFamily, UITheme.BodyFont.Size + 2, FontStyle.Regular),
+            ForeColor = Color.White,
+            Location = new Point(20, 16),
+            AutoSize = true
+        };
+        headerPanel.Controls.Add(lblTitle);
 
-        var menuManagement = new ToolStripMenuItem("管理(&M)");
-        var menuUsers = new ToolStripMenuItem("用户管理(&U)", null, (s, e) => ShowForm(new UserManagementForm(_grpcClient)));
-        var menuApps = new ToolStripMenuItem("应用注册(&A)", null, (s, e) => ShowForm(new AppRegistrationForm(_grpcClient)));
-        menuManagement.DropDownItems.Add(menuUsers);
-        menuManagement.DropDownItems.Add(menuApps);
+        var statusIndicator = UITheme.CreateStatusIndicator(true);
+        statusIndicator.Location = new Point(750, 18);
+        headerPanel.Controls.Add(statusIndicator);
 
-        var menuHelp = new ToolStripMenuItem("帮助(&H)");
-        var menuAbout = new ToolStripMenuItem("关于(&A)", null, (s, e) => MessageBox.Show("QuantumZhou Identity 管理工具 v1.0", "关于", MessageBoxButtons.OK, MessageBoxIcon.Information));
-        menuHelp.DropDownItems.Add(menuAbout);
+        var lblConnection = new Label
+        {
+            Text = $"已连接: {_grpcClient.ServerAddress}",
+            Font = UITheme.BodyFont,
+            ForeColor = Color.White,
+            Location = new Point(770, 18),
+            AutoSize = true
+        };
+        headerPanel.Controls.Add(lblConnection);
 
-        menuStrip.Items.Add(menuFile);
-        menuStrip.Items.Add(menuManagement);
-        menuStrip.Items.Add(menuHelp);
+        Controls.Add(headerPanel);
 
-        MainMenuStrip = menuStrip;
-        Controls.Add(menuStrip);
-
+        // Left sidebar
         var sidePanel = new Panel
         {
             Dock = DockStyle.Left,
-            Width = 180,
-            BackColor = System.Drawing.Color.FromArgb(240, 240, 240),
-            Padding = new Padding(10)
+            Width = 200,
+            BackColor = UITheme.CardBackground
+        };
+        sidePanel.Paint += (s, e) =>
+        {
+            using var pen = new Pen(Color.FromArgb(220, 220, 220));
+            e.Graphics.DrawLine(pen, sidePanel.Width - 1, 0, sidePanel.Width - 1, sidePanel.Height);
         };
 
         var lblNav = new Label
         {
             Text = "功能导航",
-            Font = new System.Drawing.Font("Microsoft YaHei", 12, System.Drawing.FontStyle.Bold),
-            Dock = DockStyle.Top,
-            Height = 30
+            Font = UITheme.SubTitleFont,
+            ForeColor = UITheme.TextPrimary,
+            Location = new Point(16, 16),
+            AutoSize = true
         };
         sidePanel.Controls.Add(lblNav);
 
-        var btnUsers = new Button
+        var btnUsers = CreateNavButton("用户管理", 60);
+        btnUsers.Click += (s, e) =>
         {
-            Text = "用户管理",
-            Dock = DockStyle.Top,
-            Height = 40,
-            Margin = new Padding(0, 10, 0, 5),
-            FlatStyle = FlatStyle.Flat,
-            BackColor = System.Drawing.Color.SteelBlue,
-            ForeColor = System.Drawing.Color.White
+            SetSelectedNavButton(btnUsers);
+            ShowForm(new UserManagementForm(_grpcClient));
         };
-        btnUsers.Click += (s, e) => ShowForm(new UserManagementForm(_grpcClient));
         sidePanel.Controls.Add(btnUsers);
-        btnUsers.BringToFront();
 
-        var btnApps = new Button
+        var btnApps = CreateNavButton("应用注册", 108);
+        btnApps.Click += (s, e) =>
         {
-            Text = "应用注册",
-            Dock = DockStyle.Top,
-            Height = 40,
-            Margin = new Padding(0, 5, 0, 5),
-            FlatStyle = FlatStyle.Flat,
-            BackColor = System.Drawing.Color.SteelBlue,
-            ForeColor = System.Drawing.Color.White
+            SetSelectedNavButton(btnApps);
+            ShowForm(new AppRegistrationForm(_grpcClient));
         };
-        btnApps.Click += (s, e) => ShowForm(new AppRegistrationForm(_grpcClient));
         sidePanel.Controls.Add(btnApps);
-        btnApps.BringToFront();
 
         Controls.Add(sidePanel);
+
+        // Content area
+        var contentWrapper = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UITheme.Background,
+            Padding = new Padding(20)
+        };
 
         _contentPanel = new Panel
         {
             Dock = DockStyle.Fill,
+            BackColor = Color.White,
             BorderStyle = BorderStyle.FixedSingle,
-            Padding = new Padding(10)
+            Padding = new Padding(16)
         };
-        Controls.Add(_contentPanel);
+        contentWrapper.Controls.Add(_contentPanel);
+        Controls.Add(contentWrapper);
 
-        var statusStrip = new StatusStrip();
+        // Status strip
+        var statusStrip = new StatusStrip
+        {
+            BackColor = UITheme.Background
+        };
         _lblStatus = new Label
         {
             Text = $"已连接: {_grpcClient.ServerAddress}",
-            ForeColor = System.Drawing.Color.Green,
+            ForeColor = UITheme.TextSecondary,
             AutoSize = true
         };
         statusStrip.Items.Add(new ToolStripControlHost(_lblStatus));
         Controls.Add(statusStrip);
 
+        // Select first nav button by default and show user management
+        SetSelectedNavButton(btnUsers);
         ShowForm(new UserManagementForm(_grpcClient));
+    }
+
+    private Button CreateNavButton(string text, int top)
+    {
+        var btn = new Button
+        {
+            Text = text,
+            Location = new Point(0, top),
+            Size = new Size(200, 48),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Color.White,
+            ForeColor = UITheme.TextPrimary,
+            Font = UITheme.BodyFont,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(16, 0, 0, 0)
+        };
+        btn.FlatAppearance.BorderSize = 0;
+
+        btn.MouseEnter += (s, e) =>
+        {
+            if (btn != _selectedNavButton)
+                btn.BackColor = UITheme.Background;
+        };
+        btn.MouseLeave += (s, e) =>
+        {
+            if (btn != _selectedNavButton)
+                btn.BackColor = Color.White;
+        };
+
+        return btn;
+    }
+
+    private void SetSelectedNavButton(Button btn)
+    {
+        // Reset previous selection
+        if (_selectedNavBorder != null)
+        {
+            if (_selectedNavButton?.Parent != null)
+            {
+                _selectedNavButton.Parent.Controls.Remove(_selectedNavBorder);
+            }
+            _selectedNavBorder.Dispose();
+            _selectedNavBorder = null;
+        }
+        if (_selectedNavButton != null)
+        {
+            _selectedNavButton.BackColor = Color.White;
+        }
+
+        // Set new selection
+        _selectedNavButton = btn;
+        btn.BackColor = Color.FromArgb(235, 245, 255);
+
+        if (btn.Parent != null)
+        {
+            _selectedNavBorder = new Panel
+            {
+                BackColor = UITheme.Accent,
+                Size = new Size(3, btn.Height),
+                Location = new Point(btn.Left, btn.Top)
+            };
+            btn.Parent.Controls.Add(_selectedNavBorder);
+            _selectedNavBorder.BringToFront();
+        }
     }
 
     private void ShowForm(Form form)

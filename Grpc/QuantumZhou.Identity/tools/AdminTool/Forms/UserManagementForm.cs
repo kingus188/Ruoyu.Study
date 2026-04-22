@@ -1,6 +1,8 @@
 using System;
+using System.Drawing;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using AdminTool.Helpers;
 using AdminTool.Services;
 using QuantumZhou.Identity.Contract.Protos;
 
@@ -21,7 +23,7 @@ public class UserManagementForm : Form
 
     private Label _lblUserId = null!;
     private Label _lblUsername = null!;
-    private Label _lblIsActive = null!;
+    private Panel _pnlStatusBadge = null!;
     private Label _lblCreatedAt = null!;
     private TextBox _txtRemark = null!;
     private Button _btnUpdateRemark = null!;
@@ -38,123 +40,182 @@ public class UserManagementForm : Form
     private void InitializeComponent()
     {
         Text = "用户管理";
-        Size = new System.Drawing.Size(820, 580);
+        Size = new Size(860, 620);
+        BackColor = UITheme.Background;
 
-        var grpCreate = new GroupBox
+        // Card 1: 创建用户
+        var cardCreate = new Panel
         {
-            Text = "创建用户",
-            Location = new System.Drawing.Point(20, 20),
-            Size = new System.Drawing.Size(760, 160)
+            BackColor = Color.White,
+            BorderStyle = BorderStyle.FixedSingle,
+            Location = new Point(12, 12),
+            Size = new Size(820, 170)
         };
 
-        grpCreate.Controls.Add(new Label { Text = "用户名:", Location = new System.Drawing.Point(20, 30), Size = new System.Drawing.Size(70, 23) });
-        _txtNewUsername = new TextBox { Location = new System.Drawing.Point(90, 27), Size = new System.Drawing.Size(180, 23) };
-        grpCreate.Controls.Add(_txtNewUsername);
-
-        grpCreate.Controls.Add(new Label { Text = "密码:", Location = new System.Drawing.Point(290, 30), Size = new System.Drawing.Size(50, 23) });
-        _txtNewPassword = new TextBox { Location = new System.Drawing.Point(340, 27), Size = new System.Drawing.Size(180, 23), UseSystemPasswordChar = true };
-        grpCreate.Controls.Add(_txtNewPassword);
-
-        grpCreate.Controls.Add(new Label { Text = "显示名称:", Location = new System.Drawing.Point(20, 65), Size = new System.Drawing.Size(70, 23) });
-        _txtNewDisplayName = new TextBox { Location = new System.Drawing.Point(90, 62), Size = new System.Drawing.Size(180, 23) };
-        grpCreate.Controls.Add(_txtNewDisplayName);
-
-        grpCreate.Controls.Add(new Label { Text = "备注:", Location = new System.Drawing.Point(290, 65), Size = new System.Drawing.Size(50, 23) });
-        _txtNewRemark = new TextBox { Location = new System.Drawing.Point(340, 62), Size = new System.Drawing.Size(400, 23) };
-        grpCreate.Controls.Add(_txtNewRemark);
-
-        _btnCreateUser = new Button
+        var lblCreateTitle = new Label
         {
             Text = "创建用户",
-            Location = new System.Drawing.Point(90, 105),
-            Size = new System.Drawing.Size(120, 35),
-            BackColor = System.Drawing.Color.SteelBlue,
-            ForeColor = System.Drawing.Color.White,
-            FlatStyle = FlatStyle.Flat
+            Font = UITheme.SubTitleFont,
+            ForeColor = UITheme.TextPrimary,
+            Location = new Point(16, 12),
+            AutoSize = true
         };
+        cardCreate.Controls.Add(lblCreateTitle);
+
+        cardCreate.Controls.Add(new Label { Text = "用户名", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(16, 48), AutoSize = true });
+        _txtNewUsername = UITheme.CreateTextBox();
+        _txtNewUsername.Location = new Point(80, 45);
+        _txtNewUsername.Size = new Size(180, 28);
+        cardCreate.Controls.Add(_txtNewUsername);
+
+        cardCreate.Controls.Add(new Label { Text = "密码", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(280, 48), AutoSize = true });
+        _txtNewPassword = UITheme.CreateTextBox();
+        _txtNewPassword.Location = new Point(340, 45);
+        _txtNewPassword.Size = new Size(180, 28);
+        _txtNewPassword.UseSystemPasswordChar = true;
+        cardCreate.Controls.Add(_txtNewPassword);
+
+        cardCreate.Controls.Add(new Label { Text = "显示名称", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(16, 88), AutoSize = true });
+        _txtNewDisplayName = UITheme.CreateTextBox();
+        _txtNewDisplayName.Location = new Point(80, 85);
+        _txtNewDisplayName.Size = new Size(180, 28);
+        cardCreate.Controls.Add(_txtNewDisplayName);
+
+        cardCreate.Controls.Add(new Label { Text = "备注", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(280, 88), AutoSize = true });
+        _txtNewRemark = UITheme.CreateTextBox();
+        _txtNewRemark.Location = new Point(340, 85);
+        _txtNewRemark.Size = new Size(460, 28);
+        cardCreate.Controls.Add(_txtNewRemark);
+
+        _btnCreateUser = UITheme.CreatePrimaryButton("创建用户");
+        _btnCreateUser.Location = new Point(80, 125);
+        _btnCreateUser.Size = new Size(120, 36);
         _btnCreateUser.Click += BtnCreateUser_Click;
-        grpCreate.Controls.Add(_btnCreateUser);
+        cardCreate.Controls.Add(_btnCreateUser);
 
-        Controls.Add(grpCreate);
+        Controls.Add(cardCreate);
 
-        var grpQuery = new GroupBox
+        // Card 2: 查询用户
+        var cardQuery = new Panel
+        {
+            BackColor = Color.White,
+            BorderStyle = BorderStyle.FixedSingle,
+            Location = new Point(12, 200),
+            Size = new Size(820, 80)
+        };
+
+        var lblQueryTitle = new Label
         {
             Text = "查询用户",
-            Location = new System.Drawing.Point(20, 200),
-            Size = new System.Drawing.Size(760, 70)
+            Font = UITheme.SubTitleFont,
+            ForeColor = UITheme.TextPrimary,
+            Location = new Point(16, 8),
+            AutoSize = true
         };
+        cardQuery.Controls.Add(lblQueryTitle);
 
-        grpQuery.Controls.Add(new Label { Text = "用户名:", Location = new System.Drawing.Point(20, 30), Size = new System.Drawing.Size(70, 23) });
-        _txtQueryUsername = new TextBox { Location = new System.Drawing.Point(90, 27), Size = new System.Drawing.Size(250, 23) };
-        grpQuery.Controls.Add(_txtQueryUsername);
+        cardQuery.Controls.Add(new Label { Text = "用户名", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(16, 40), AutoSize = true });
+        _txtQueryUsername = UITheme.CreateTextBox();
+        _txtQueryUsername.Location = new Point(80, 37);
+        _txtQueryUsername.Size = new Size(250, 28);
+        cardQuery.Controls.Add(_txtQueryUsername);
 
-        _btnQuery = new Button
-        {
-            Text = "查询",
-            Location = new System.Drawing.Point(360, 25),
-            Size = new System.Drawing.Size(100, 30),
-            BackColor = System.Drawing.Color.SteelBlue,
-            ForeColor = System.Drawing.Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
+        _btnQuery = UITheme.CreatePrimaryButton("查询");
+        _btnQuery.Location = new Point(350, 35);
+        _btnQuery.Size = new Size(100, 32);
         _btnQuery.Click += BtnQuery_Click;
-        grpQuery.Controls.Add(_btnQuery);
+        cardQuery.Controls.Add(_btnQuery);
 
-        Controls.Add(grpQuery);
+        Controls.Add(cardQuery);
 
-        var grpDetails = new GroupBox
+        // Card 3: 用户详情
+        var cardDetails = new Panel
+        {
+            BackColor = Color.White,
+            BorderStyle = BorderStyle.FixedSingle,
+            Location = new Point(12, 300),
+            Size = new Size(820, 270)
+        };
+
+        var lblDetailsTitle = new Label
         {
             Text = "用户详情",
-            Location = new System.Drawing.Point(20, 290),
-            Size = new System.Drawing.Size(760, 230)
+            Font = UITheme.SubTitleFont,
+            ForeColor = UITheme.TextPrimary,
+            Location = new Point(16, 12),
+            AutoSize = true
         };
+        cardDetails.Controls.Add(lblDetailsTitle);
 
-        int y = 30;
-        grpDetails.Controls.Add(new Label { Text = "用户ID:", Location = new System.Drawing.Point(20, y), Size = new System.Drawing.Size(70, 23) });
-        _lblUserId = new Label { Text = "-", Location = new System.Drawing.Point(90, y), Size = new System.Drawing.Size(400, 23), AutoSize = false };
-        grpDetails.Controls.Add(_lblUserId);
+        int y = 52;
+        int labelX = 16;
+        int valueX = 100;
+        int rowHeight = 36;
 
-        y += 30;
-        grpDetails.Controls.Add(new Label { Text = "用户名:", Location = new System.Drawing.Point(20, y), Size = new System.Drawing.Size(70, 23) });
-        _lblUsername = new Label { Text = "-", Location = new System.Drawing.Point(90, y), Size = new System.Drawing.Size(200, 23) };
-        grpDetails.Controls.Add(_lblUsername);
+        cardDetails.Controls.Add(new Label { Text = "用户ID", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(labelX, y), AutoSize = true });
+        _lblUserId = new Label { Text = "-", Font = UITheme.BodyFont, ForeColor = UITheme.TextPrimary, Location = new Point(valueX, y), Size = new Size(400, 24), AutoSize = false };
+        cardDetails.Controls.Add(_lblUserId);
+        y += rowHeight;
 
-        grpDetails.Controls.Add(new Label { Text = "状态:", Location = new System.Drawing.Point(310, y), Size = new System.Drawing.Size(50, 23) });
-        _lblIsActive = new Label { Text = "-", Location = new System.Drawing.Point(360, y), Size = new System.Drawing.Size(100, 23) };
-        grpDetails.Controls.Add(_lblIsActive);
+        cardDetails.Controls.Add(new Label { Text = "用户名", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(labelX, y), AutoSize = true });
+        _lblUsername = new Label { Text = "-", Font = UITheme.BodyFont, ForeColor = UITheme.TextPrimary, Location = new Point(valueX, y), Size = new Size(200, 24), AutoSize = false };
+        cardDetails.Controls.Add(_lblUsername);
+        y += rowHeight;
 
-        y += 30;
-        grpDetails.Controls.Add(new Label { Text = "创建时间:", Location = new System.Drawing.Point(20, y), Size = new System.Drawing.Size(70, 23) });
-        _lblCreatedAt = new Label { Text = "-", Location = new System.Drawing.Point(90, y), Size = new System.Drawing.Size(300, 23) };
-        grpDetails.Controls.Add(_lblCreatedAt);
-
-        y += 35;
-        grpDetails.Controls.Add(new Label { Text = "备注:", Location = new System.Drawing.Point(20, y), Size = new System.Drawing.Size(70, 23) });
-        _txtRemark = new TextBox { Location = new System.Drawing.Point(90, y), Size = new System.Drawing.Size(450, 23), Enabled = false };
-        grpDetails.Controls.Add(_txtRemark);
-
-        _btnUpdateRemark = new Button
+        cardDetails.Controls.Add(new Label { Text = "状态", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(labelX, y), AutoSize = true });
+        _pnlStatusBadge = new Panel
         {
-            Text = "更新备注",
-            Location = new System.Drawing.Point(560, y - 2),
-            Size = new System.Drawing.Size(90, 28),
-            Enabled = false
+            Location = new Point(valueX, y),
+            Size = new Size(100, 24),
+            BackColor = Color.Transparent
         };
-        _btnUpdateRemark.Click += BtnUpdateRemark_Click;
-        grpDetails.Controls.Add(_btnUpdateRemark);
+        cardDetails.Controls.Add(_pnlStatusBadge);
+        y += rowHeight;
 
-        y += 40;
+        cardDetails.Controls.Add(new Label { Text = "创建时间", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(labelX, y), AutoSize = true });
+        _lblCreatedAt = new Label { Text = "-", Font = UITheme.BodyFont, ForeColor = UITheme.TextPrimary, Location = new Point(valueX, y), Size = new Size(300, 24), AutoSize = false };
+        cardDetails.Controls.Add(_lblCreatedAt);
+        y += rowHeight;
+
+        cardDetails.Controls.Add(new Label { Text = "备注", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(labelX, y), AutoSize = true });
+        _txtRemark = UITheme.CreateTextBox();
+        _txtRemark.Location = new Point(valueX, y);
+        _txtRemark.Size = new Size(450, 28);
+        _txtRemark.Enabled = false;
+        cardDetails.Controls.Add(_txtRemark);
+
+        _btnUpdateRemark = UITheme.CreateSecondaryButton("更新备注");
+        _btnUpdateRemark.Location = new Point(560, y - 2);
+        _btnUpdateRemark.Size = new Size(100, 32);
+        _btnUpdateRemark.Enabled = false;
+        _btnUpdateRemark.Click += BtnUpdateRemark_Click;
+        cardDetails.Controls.Add(_btnUpdateRemark);
+        y += rowHeight + 8;
+
         _btnToggleStatus = new Button
         {
             Text = "启用/禁用",
-            Location = new System.Drawing.Point(90, y),
-            Size = new System.Drawing.Size(120, 35),
-            Enabled = false
+            Font = UITheme.BodyFont,
+            FlatStyle = FlatStyle.Flat,
+            Size = new Size(120, 36),
+            Location = new Point(valueX, y),
+            Enabled = false,
+            Cursor = Cursors.Hand
         };
+        _btnToggleStatus.FlatAppearance.BorderSize = 0;
         _btnToggleStatus.Click += BtnToggleStatus_Click;
-        grpDetails.Controls.Add(_btnToggleStatus);
+        cardDetails.Controls.Add(_btnToggleStatus);
 
-        Controls.Add(grpDetails);
+        Controls.Add(cardDetails);
+    }
+
+    private void UpdateStatusBadge(bool isActive)
+    {
+        _pnlStatusBadge.Controls.Clear();
+        var badge = isActive
+            ? UITheme.CreateBadge("启用", UITheme.Success, Color.White)
+            : UITheme.CreateBadge("禁用", UITheme.Error, Color.White);
+        _pnlStatusBadge.Controls.Add(badge);
     }
 
     private async void BtnCreateUser_Click(object? sender, EventArgs e)
@@ -222,14 +283,15 @@ public class UserManagementForm : Form
                 _currentUser = user;
                 _lblUserId.Text = user.UserId;
                 _lblUsername.Text = user.Username;
-                _lblIsActive.Text = user.IsActive ? "启用" : "禁用";
-                _lblIsActive.ForeColor = user.IsActive ? System.Drawing.Color.Green : System.Drawing.Color.Red;
+                UpdateStatusBadge(user.IsActive);
                 _lblCreatedAt.Text = DateTimeOffset.FromUnixTimeSeconds(user.CreatedAt).LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss");
                 _txtRemark.Text = user.Remark;
                 _txtRemark.Enabled = true;
                 _btnUpdateRemark.Enabled = true;
                 _btnToggleStatus.Enabled = true;
                 _btnToggleStatus.Text = user.IsActive ? "禁用用户" : "启用用户";
+                _btnToggleStatus.BackColor = user.IsActive ? UITheme.Error : UITheme.Success;
+                _btnToggleStatus.ForeColor = Color.White;
             }
             else
             {
@@ -303,9 +365,9 @@ public class UserManagementForm : Form
             {
                 MessageBox.Show($"用户已{actionText}", "成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 _currentUser.IsActive = newStatus;
-                _lblIsActive.Text = newStatus ? "启用" : "禁用";
-                _lblIsActive.ForeColor = newStatus ? System.Drawing.Color.Green : System.Drawing.Color.Red;
+                UpdateStatusBadge(newStatus);
                 _btnToggleStatus.Text = newStatus ? "禁用用户" : "启用用户";
+                _btnToggleStatus.BackColor = newStatus ? UITheme.Error : UITheme.Success;
             }
             else
             {
@@ -327,13 +389,16 @@ public class UserManagementForm : Form
         _currentUser = null;
         _lblUserId.Text = "-";
         _lblUsername.Text = "-";
-        _lblIsActive.Text = "-";
-        _lblIsActive.ForeColor = System.Drawing.Color.Black;
+        _pnlStatusBadge.Controls.Clear();
+        var defaultBadge = UITheme.CreateBadge("-", UITheme.TextSecondary, Color.White);
+        _pnlStatusBadge.Controls.Add(defaultBadge);
         _lblCreatedAt.Text = "-";
         _txtRemark.Clear();
         _txtRemark.Enabled = false;
         _btnUpdateRemark.Enabled = false;
         _btnToggleStatus.Enabled = false;
         _btnToggleStatus.Text = "启用/禁用";
+        _btnToggleStatus.BackColor = SystemColors.Control;
+        _btnToggleStatus.ForeColor = SystemColors.ControlText;
     }
 }

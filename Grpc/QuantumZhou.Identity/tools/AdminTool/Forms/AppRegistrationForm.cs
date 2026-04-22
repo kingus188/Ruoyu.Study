@@ -1,6 +1,8 @@
 using System;
+using System.Drawing;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using AdminTool.Helpers;
 using AdminTool.Services;
 
 namespace AdminTool.Forms;
@@ -27,83 +29,143 @@ public class AppRegistrationForm : Form
     private void InitializeComponent()
     {
         Text = "应用注册管理";
-        Size = new System.Drawing.Size(820, 500);
+        Size = new Size(860, 540);
+        BackColor = UITheme.Background;
 
-        var grpCreate = new GroupBox
+        var cardCreate = new Panel
+        {
+            BackColor = Color.White,
+            BorderStyle = BorderStyle.FixedSingle,
+            Location = new Point(12, 12),
+            Size = new Size(820, 160)
+        };
+
+        var lblCreateTitle = new Label
         {
             Text = "创建应用注册",
-            Location = new System.Drawing.Point(20, 20),
-            Size = new System.Drawing.Size(760, 160)
+            Font = UITheme.SubTitleFont,
+            Location = new Point(16, 12),
+            AutoSize = true
         };
+        cardCreate.Controls.Add(lblCreateTitle);
 
-        grpCreate.Controls.Add(new Label { Text = "应用名称:", Location = new System.Drawing.Point(20, 35), Size = new System.Drawing.Size(80, 23) });
-        _txtAppName = new TextBox { Location = new System.Drawing.Point(100, 32), Size = new System.Drawing.Size(300, 23) };
-        grpCreate.Controls.Add(_txtAppName);
+        cardCreate.Controls.Add(new Label { Text = "应用名称", Location = new Point(16, 48), AutoSize = true });
+        _txtAppName = UITheme.CreateTextBox();
+        _txtAppName.Location = new Point(100, 45);
+        _txtAppName.Size = new Size(300, 28);
+        cardCreate.Controls.Add(_txtAppName);
 
-        grpCreate.Controls.Add(new Label { Text = "回调URL:", Location = new System.Drawing.Point(20, 75), Size = new System.Drawing.Size(80, 23) });
-        _txtCallbackUrl = new TextBox { Location = new System.Drawing.Point(100, 72), Size = new System.Drawing.Size(500, 23) };
-        grpCreate.Controls.Add(_txtCallbackUrl);
+        cardCreate.Controls.Add(new Label { Text = "回调URL", Location = new Point(16, 88), AutoSize = true });
+        _txtCallbackUrl = UITheme.CreateTextBox();
+        _txtCallbackUrl.Location = new Point(100, 85);
+        _txtCallbackUrl.Size = new Size(500, 28);
+        cardCreate.Controls.Add(_txtCallbackUrl);
 
-        _btnCreate = new Button
-        {
-            Text = "创建应用",
-            Location = new System.Drawing.Point(100, 110),
-            Size = new System.Drawing.Size(120, 35),
-            BackColor = System.Drawing.Color.SteelBlue,
-            ForeColor = System.Drawing.Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
+        _btnCreate = UITheme.CreatePrimaryButton("创建应用");
+        _btnCreate.Location = new Point(100, 115);
+        _btnCreate.Size = new Size(120, 36);
         _btnCreate.Click += BtnCreate_Click;
-        grpCreate.Controls.Add(_btnCreate);
+        cardCreate.Controls.Add(_btnCreate);
 
-        Controls.Add(grpCreate);
+        Controls.Add(cardCreate);
 
-        var grpResult = new GroupBox
+        var cardResult = new Panel
+        {
+            BackColor = Color.White,
+            BorderStyle = BorderStyle.FixedSingle,
+            Location = new Point(12, 190),
+            Size = new Size(820, 260)
+        };
+
+        var lblResultTitle = new Label
         {
             Text = "创建结果（请妥善保存，AppSecret 仅显示一次）",
-            Location = new System.Drawing.Point(20, 200),
-            Size = new System.Drawing.Size(760, 200)
+            Font = UITheme.SubTitleFont,
+            Location = new Point(16, 12),
+            ForeColor = UITheme.Warning,
+            AutoSize = true
         };
+        cardResult.Controls.Add(lblResultTitle);
 
-        grpResult.Controls.Add(new Label { Text = "App ID:", Location = new System.Drawing.Point(20, 40), Size = new System.Drawing.Size(80, 23), Font = new System.Drawing.Font("Microsoft YaHei", 9, System.Drawing.FontStyle.Bold) });
-        _lblResultAppId = new Label { Text = "-", Location = new System.Drawing.Point(100, 40), Size = new System.Drawing.Size(500, 23), AutoSize = false };
-        grpResult.Controls.Add(_lblResultAppId);
-
-        _btnCopyAppId = new Button
+        var lblAppId = new Label
         {
-            Text = "复制",
-            Location = new System.Drawing.Point(620, 37),
-            Size = new System.Drawing.Size(80, 28),
-            Enabled = false
+            Text = "App ID:",
+            Location = new Point(16, 50),
+            Font = new Font(UITheme.LabelFont, FontStyle.Bold),
+            AutoSize = true
         };
+        cardResult.Controls.Add(lblAppId);
+
+        var pnlAppId = new Panel
+        {
+            Location = new Point(100, 47),
+            Size = new Size(520, 28),
+            BackColor = Color.FromArgb(247, 250, 252),
+            BorderStyle = BorderStyle.FixedSingle
+        };
+        _lblResultAppId = new Label
+        {
+            Text = "-",
+            Font = UITheme.MonoFont,
+            ForeColor = UITheme.TextPrimary,
+            Dock = DockStyle.Fill,
+            Padding = new Padding(4, 4, 0, 0)
+        };
+        pnlAppId.Controls.Add(_lblResultAppId);
+        cardResult.Controls.Add(pnlAppId);
+
+        _btnCopyAppId = UITheme.CreateSecondaryButton("复制");
+        _btnCopyAppId.Location = new Point(640, 45);
+        _btnCopyAppId.Size = new Size(80, 32);
+        _btnCopyAppId.Enabled = false;
         _btnCopyAppId.Click += (s, e) => CopyToClipboard(_lblResultAppId.Text);
-        grpResult.Controls.Add(_btnCopyAppId);
+        cardResult.Controls.Add(_btnCopyAppId);
 
-        grpResult.Controls.Add(new Label { Text = "App Secret:", Location = new System.Drawing.Point(20, 85), Size = new System.Drawing.Size(80, 23), Font = new System.Drawing.Font("Microsoft YaHei", 9, System.Drawing.FontStyle.Bold) });
-        _lblResultAppSecret = new Label { Text = "-", Location = new System.Drawing.Point(100, 85), Size = new System.Drawing.Size(500, 23), AutoSize = false, ForeColor = System.Drawing.Color.Red };
-        grpResult.Controls.Add(_lblResultAppSecret);
-
-        _btnCopyAppSecret = new Button
+        var lblAppSecret = new Label
         {
-            Text = "复制",
-            Location = new System.Drawing.Point(620, 82),
-            Size = new System.Drawing.Size(80, 28),
-            Enabled = false
+            Text = "App Secret:",
+            Location = new Point(16, 95),
+            Font = new Font(UITheme.LabelFont, FontStyle.Bold),
+            AutoSize = true
         };
+        cardResult.Controls.Add(lblAppSecret);
+
+        var pnlAppSecret = new Panel
+        {
+            Location = new Point(100, 92),
+            Size = new Size(520, 28),
+            BackColor = Color.FromArgb(254, 252, 232),
+            BorderStyle = BorderStyle.FixedSingle
+        };
+        _lblResultAppSecret = new Label
+        {
+            Text = "-",
+            Font = UITheme.MonoFont,
+            ForeColor = UITheme.Error,
+            Dock = DockStyle.Fill,
+            Padding = new Padding(4, 4, 0, 0)
+        };
+        pnlAppSecret.Controls.Add(_lblResultAppSecret);
+        cardResult.Controls.Add(pnlAppSecret);
+
+        _btnCopyAppSecret = UITheme.CreateSecondaryButton("复制");
+        _btnCopyAppSecret.Location = new Point(640, 90);
+        _btnCopyAppSecret.Size = new Size(80, 32);
+        _btnCopyAppSecret.Enabled = false;
         _btnCopyAppSecret.Click += (s, e) => CopyToClipboard(_lblResultAppSecret.Text);
-        grpResult.Controls.Add(_btnCopyAppSecret);
+        cardResult.Controls.Add(_btnCopyAppSecret);
 
         var lblWarning = new Label
         {
             Text = "警告: AppSecret 仅在此显示一次，请务必复制保存！",
-            Location = new System.Drawing.Point(20, 130),
-            Size = new System.Drawing.Size(500, 23),
-            ForeColor = System.Drawing.Color.Red,
-            Font = new System.Drawing.Font("Microsoft YaHei", 9, System.Drawing.FontStyle.Bold)
+            Location = new Point(16, 145),
+            Font = new Font(UITheme.LabelFont, FontStyle.Bold),
+            ForeColor = UITheme.Error,
+            AutoSize = true
         };
-        grpResult.Controls.Add(lblWarning);
+        cardResult.Controls.Add(lblWarning);
 
-        Controls.Add(grpResult);
+        Controls.Add(cardResult);
     }
 
     private async void BtnCreate_Click(object? sender, EventArgs e)
