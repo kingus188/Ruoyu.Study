@@ -1,11 +1,12 @@
 #!/bin/bash
 set -e
 
-IMAGE_NAME="postgres:17-alpine"
+IMAGE_NAME="postgres:15.17-alpine3.22"
 CONTAINER_NAME="ruoyu-postgres"
 VOLUME_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/data"
 DB_USER="postgres"
 DB_PASS="postgres"
+HOST_PORT=5432
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."; docker stop "$CONTAINER_NAME"
@@ -19,7 +20,7 @@ mkdir -p "${VOLUME_PATH}"
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
-  -p 5432:5432 \
+  -p ${HOST_PORT}:5432 \
   -e POSTGRES_USER="${DB_USER}" \
   -e POSTGRES_PASSWORD="${DB_PASS}" \
   -e TZ=Asia/Shanghai \
@@ -27,7 +28,7 @@ docker run -d \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
-echo "-> Port: 5432"
+echo "-> Port: ${HOST_PORT}"
 echo "-> User: ${DB_USER}"
 echo "-> Password: ${DB_PASS}"
 echo "-> Image: ${IMAGE_NAME}"
