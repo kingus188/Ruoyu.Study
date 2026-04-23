@@ -1,17 +1,16 @@
 #!/bin/bash
 set -e
 
-SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GRPC_PORT="5001"
 HTTP_PORT="5002"
 DATA_DIR="$SCRIPT_DIR/data"
 IMAGE_NAME="quantumzhou.identity:20260422"
 CONTAINER_NAME="xxx.identity"
 
-if [ ! -d "$DATA_DIR" ]; then
-    mkdir -p "$DATA_DIR/master-key"
-    mkdir -p "$DATA_DIR/admin-credentials"
-fi
+mkdir -p "$DATA_DIR/master-key"
+mkdir -p "$DATA_DIR/admin-credentials"
+chown -R 1000:1000 "$DATA_DIR"
 
 DB_HOST="10.13.13.5"
 DB_PORT="5432"
@@ -43,8 +42,8 @@ docker run -d \
   -e ASPNETCORE_URLS="http://+:${HTTP_PORT}" \
   -e ConnectionStrings__Default="${CONNECTION_STRING}" \
   -e DB_PASSWORD="${DB_PASS}" \
-  -v "$(pwd)/$DATA_DIR/master-key:/app/master-key" \
-  -v "$(pwd)/$DATA_DIR/admin-credentials:/app/admin-credentials" \
+  -v "${DATA_DIR}/master-key:/app/master-key" \
+  -v "${DATA_DIR}/admin-credentials:/app/admin-credentials" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"

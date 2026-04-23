@@ -5,8 +5,6 @@ EXPOSE 5002
 
 ENV ASPNETCORE_URLS=http://+:5001
 
-RUN useradd --create-home --shell /bin/bash appuser
-
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
@@ -25,9 +23,7 @@ RUN dotnet publish "QuantumZhou.Identity.Host.csproj" -c $BUILD_CONFIGURATION -o
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
-RUN mkdir -p /app/master-key /app/admin-credentials \
- && chown -R appuser:appuser /app
-USER appuser
+RUN mkdir -p /app/master-key /app/admin-credentials
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:5002/health || exit 1
