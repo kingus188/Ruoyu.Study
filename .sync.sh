@@ -18,7 +18,7 @@ DOCKER_CMD="docker run --rm -it --user $RUN_UID:$RUN_GID -e HOME=/app -w /app -v
 if [ -d "$DIR/.git" ]; then
     echo "   [Info] Resetting local changes and pulling latest..."
     eval "$DOCKER_CMD \"git config --local credential.helper store && git config --local --add safe.directory /app && git reset --hard HEAD && git clean -fd && git pull\""
-    chmod +x "$DIR/sync.sh"
+    chmod +x "$DIR/.sync.sh"
 else
     echo "   [Error] Not a git repository. Please clone first."
     exit 1
