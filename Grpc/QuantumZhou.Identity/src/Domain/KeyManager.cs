@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
@@ -8,6 +9,12 @@ using QuantumZhou.Identity.Database.Entity;
 using QuantumZhou.Identity.Database.Repositories;
 
 namespace QuantumZhou.Identity.Domain;
+
+public class MasterKeyInfo
+{
+    public string EncodedKey { get; set; } = string.Empty;
+    public DateTime GeneratedAt { get; set; }
+}
 
 public interface IKeyManager
 {
@@ -25,6 +32,8 @@ public class KeyManager : IKeyManager
     private RsaSecurityKey? _currentKey;
     private readonly object _keyLock = new();
     private readonly TaskCompletionSource<bool> _initializationTcs;
+    private readonly string _masterKeyDirectory;
+    private readonly string _masterKeyFilePath;
 
     public Task InitializationCompleted => _initializationTcs.Task;
 
@@ -32,6 +41,14 @@ public class KeyManager : IKeyManager
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _masterKeyDirectory = Path.Combine(AppContext.BaseDirectory, "master-key");
+        _masterKeyFilePath = Path.Combine(_masterKeyDirectory, "master-key.json");
+
+        if (!Directory.Exists(_masterKeyDirectory))
+        {
+            Directory.CreateDirectory(_masterKeyDirectory);
+        }
+
         _masterKey = GetMasterKey();
         _initializationTcs = new TaskCompletionSource<bool>();
         
@@ -57,22 +74,62 @@ public class KeyManager : IKeyManager
         }
     }
 
-    private static byte[] GetMasterKey()
+    private byte[] GetMasterKey()
     {
-        var envKey = Environment.GetEnvironmentVariable("RSA_MASTER_KEY");
-        if (string.IsNullOrEmpty(envKey))
+        var existingKey = ReadMasterKeyFile();
+        if (existingKey != null)
         {
-            throw new InvalidOperationException(
-                "RSA_MASTER_KEY environment variable is not set. " +
-                "This is required for production deployment to encrypt RSA private keys. " +
-                "Generate a secure key with: openssl rand -base64 32");
+            _logger.LogInformation("Loaded existing RSA master key from file");
+            return existingKey;
         }
-        return HKDF.DeriveKey(
-            HashAlgorithmName.SHA256,
-            Encoding.UTF8.GetBytes(envKey),
-            32,
-            Encoding.UTF8.GetBytes(IdentityConstants.MasterKeyInfo),
-            Encoding.UTF8.GetBytes(IdentityConstants.KeyProtectionLabel));
+
+        _logger.LogInformation("No RSA master key file found, generating new one");
+        var newKey = GenerateAndSaveMasterKey();
+        return newKey;
+    }
+
+    private byte[]? ReadMasterKeyFile()
+    {
+        if (!File.Exists(_masterKeyFilePath))
+        {
+            return null;
+        }
+
+        try
+        {
+            var json = File.ReadAllText(_masterKeyFilePath);
+            var info = JsonSerializer.Deserialize<MasterKeyInfo>(json);
+            if (info == null || string.IsNullOrEmpty(info.EncodedKey))
+            {
+                return null;
+            }
+            return Convert.FromBase64String(info.EncodedKey);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private byte[] GenerateAndSaveMasterKey()
+    {
+        var keyBytes = new byte[32];
+        using (var rng = RandomNumberGenerator.Create())
+        {
+            rng.GetBytes(keyBytes);
+        }
+
+        var info = new MasterKeyInfo
+        {
+            EncodedKey = Convert.ToBase64String(keyBytes),
+            GeneratedAt = DateTime.UtcNow
+        };
+
+        var json = JsonSerializer.Serialize(info, new JsonSerializerOptions { WriteIndented = true });
+        File.WriteAllText(_masterKeyFilePath, json);
+
+        _logger.LogInformation("New RSA master key generated and saved to {Path}", _masterKeyFilePath);
+        return keyBytes;
     }
 
     public async Task<RsaSecurityKey> GetCurrentKeyAsync()
@@ -145,11 +202,36 @@ public class KeyManager : IKeyManager
 
         if (keyEntity != null)
         {
-            _logger.LogInformation("Loaded RSA key from database, KeyId: {KeyId}", keyEntity.KeyId);
-            return LoadKeyFromEntity(keyEntity);
+            try
+            {
+                _logger.LogInformation("Loaded RSA key from database, KeyId: {KeyId}", keyEntity.KeyId);
+                return LoadKeyFromEntity(keyEntity);
+            }
+            catch (CryptographicException ex)
+            {
+                _logger.LogWarning(ex, "Failed to decrypt RSA key from database. Master key may have been lost. Re-encrypting with new key pair.");
+                await ForceRegenerateKeyAsync(keyRepo, keyEntity);
+                _logger.LogInformation("RSA key re-encrypted. All clients must re-authenticate.");
+                var freshEntity = await keyRepo.GetActiveKeyAsync();
+                return LoadKeyFromEntity(freshEntity!);
+            }
         }
 
         return await GenerateAndSaveKeyAsync(keyRepo, "Generating new RSA key pair");
+    }
+
+    private async Task ForceRegenerateKeyAsync(ISecurityKeyRepository keyRepo, SecurityKeyEntity oldEntity)
+    {
+        oldEntity.IsActive = false;
+        using var scope = _scopeFactory.CreateScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        await unitOfWork.SaveChangesAsync();
+
+        var newKey = await GenerateAndSaveKeyAsync(keyRepo, "Master key lost - generating new RSA key pair");
+        lock (_keyLock)
+        {
+            _currentKey = newKey;
+        }
     }
 
     private async Task<RsaSecurityKey> GenerateAndSaveKeyAsync(ISecurityKeyRepository keyRepo, string logMessage)

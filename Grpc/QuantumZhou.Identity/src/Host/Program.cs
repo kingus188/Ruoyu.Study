@@ -193,10 +193,6 @@ lifetime.ApplicationStopping.Register(() =>
     app.Logger.LogInformation("Application is shutting down...");
 });
 
-app.Lifetime.ApplicationStopping.Register(() =>
-{
-    app.Logger.LogInformation("Graceful shutdown initiated. Waiting for requests to complete...");
-});
 
 app.Logger.LogInformation("Admin App configured: AppId={AppId}", app.Services.GetRequiredService<AdminAppOptions>().AppId);
 
@@ -207,6 +203,42 @@ app.Logger.LogInformation("KeyManager initialization verified");
 
 // ========== 18. Health Check Endpoint ==========
 app.MapHealthChecks("/health");
+
+// ========== JWKS Rate Limiting ==========
+var jwksRateLimiter = new System.Threading.RateLimiting.FixedWindowRateLimiter(
+    new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+    {
+        PermitLimit = 60,
+        Window = TimeSpan.FromSeconds(60),
+        QueueProcessingOrder = System.Threading.RateLimiting.QueueProcessingOrder.OldestFirst,
+        QueueLimit = 0
+    });
+
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path == "/.well-known/jwks")
+    {
+        var lease = await jwksRateLimiter.AcquireAsync(permitCount: 1, context.RequestAborted);
+        if (!lease.IsAcquired)
+        {
+            context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            await context.Response.WriteAsync("Too many requests to JWKS endpoint. Please try again later.");
+            return;
+        }
+        try
+        {
+            await next(context);
+        }
+        finally
+        {
+            lease.Dispose();
+        }
+    }
+    else
+    {
+        await next(context);
+    }
+});
 
 // ========== 21. JWKS Discovery ==========
 app.MapGet("/.well-known/jwks", (IKeyManager keyManager) =>
@@ -256,41 +288,5 @@ else
 
 // ========== 23. Prometheus Metrics Endpoint ==========
 app.MapPrometheusScrapingEndpoint();
-
-// ========== JWKS Rate Limiting ==========
-var jwksRateLimiter = new System.Threading.RateLimiting.FixedWindowRateLimiter(
-    new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
-    {
-        PermitLimit = 60,
-        Window = TimeSpan.FromSeconds(60),
-        QueueProcessingOrder = System.Threading.RateLimiting.QueueProcessingOrder.OldestFirst,
-        QueueLimit = 0
-    });
-
-app.Use(async (context, next) =>
-{
-    if (context.Request.Path == "/.well-known/jwks")
-    {
-        var lease = await jwksRateLimiter.AcquireAsync(permitCount: 1, context.RequestAborted);
-        if (!lease.IsAcquired)
-        {
-            context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-            await context.Response.WriteAsync("Too many requests to JWKS endpoint. Please try again later.");
-            return;
-        }
-        try
-        {
-            await next(context);
-        }
-        finally
-        {
-            lease.Dispose();
-        }
-    }
-    else
-    {
-        await next(context);
-    }
-});
 
 app.Run();
