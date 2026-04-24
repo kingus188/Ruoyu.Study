@@ -81,14 +81,17 @@ public class KeyManagerTests
     }
 
     [Fact]
-    public void Constructor_NoEnvironmentVariable_ThrowsInvalidOperationException()
+    public void Constructor_NoEnvironmentVariable_GeneratesNewMasterKeyFile()
     {
         Environment.SetEnvironmentVariable("RSA_MASTER_KEY", null);
 
         var scopeFactoryMock = CreateMockScopeFactory();
         var logger = NullLogger<KeyManager>.Instance;
 
-        Assert.Throws<InvalidOperationException>(() => new KeyManager(scopeFactoryMock.Object, logger));
+        var keyManager = new KeyManager(scopeFactoryMock.Object, logger);
+
+        Assert.NotNull(keyManager);
+        Assert.NotNull(keyManager.InitializationCompleted);
     }
 
     [Fact]

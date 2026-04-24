@@ -38,21 +38,40 @@ builder.Services.AddOpenTelemetry()
     });
 
 // ========== 1. Database ==========
-var connectionStringTemplate = builder.Configuration.GetConnectionString("Default") 
-    ?? "Host=localhost;Port=5432;Database=quantumzhou_identity;Username=postgres";
-var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD");
-var connectionString = dbPassword != null 
-    ? $"{connectionStringTemplate};Password={dbPassword}"
-    : connectionStringTemplate;
+var dbProvider = builder.Configuration["Database:Provider"] ?? "SQLite";
+var connectionString = dbProvider.Equals("PostgreSQL", StringComparison.OrdinalIgnoreCase)
+    ? builder.Configuration.GetConnectionString("PostgreSQL") 
+        ?? "Host=localhost;Port=5432;Database=quantumzhou_identity;Username=postgres"
+    : builder.Configuration.GetConnectionString("Default") 
+        ?? "Data Source=quantumzhou_identity.db";
+
+// Add password for PostgreSQL if available via environment variable
+if (dbProvider.Equals("PostgreSQL", StringComparison.OrdinalIgnoreCase))
+{
+    var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD");
+    if (dbPassword != null && !connectionString.Contains("Password="))
+    {
+        connectionString = $"{connectionString};Password={dbPassword}";
+    }
+}
 
 builder.Services.AddDbContext<IdentityDbContext>(options =>
-    options.UseNpgsql(connectionString, npgsqlOptions =>
+{
+    if (dbProvider.Equals("PostgreSQL", StringComparison.OrdinalIgnoreCase))
     {
-        npgsqlOptions.EnableRetryOnFailure(
-            maxRetryCount: 3,
-            maxRetryDelay: TimeSpan.FromSeconds(4),
-            errorCodesToAdd: null);
-    }));
+        options.UseNpgsql(connectionString, npgsqlOptions =>
+        {
+            npgsqlOptions.EnableRetryOnFailure(
+                maxRetryCount: 3,
+                maxRetryDelay: TimeSpan.FromSeconds(4),
+                errorCodesToAdd: null);
+        });
+    }
+    else
+    {
+        options.UseSqlite(connectionString);
+    }
+});
 
 // ========== 2. HttpClient for Callback ==========
 builder.Services.AddHttpClient("Callback");

@@ -38,7 +38,8 @@ docker run -d \
   -p "${PORT}:5001" \
   -e TZ=Asia/Shanghai \
   -e ASPNETCORE_URLS="http://+:5001" \
-  -e ConnectionStrings__Default="${CONNECTION_STRING}" \
+  -e Database__Provider="PostgreSQL" \
+  -e ConnectionStrings__PostgreSQL="${CONNECTION_STRING}" \
   -e DB_PASSWORD="${DB_PASS}" \
   -v "${DATA_DIR}/master-key:/app/master-key" \
   -v "${DATA_DIR}/admin-credentials:/app/admin-credentials" \

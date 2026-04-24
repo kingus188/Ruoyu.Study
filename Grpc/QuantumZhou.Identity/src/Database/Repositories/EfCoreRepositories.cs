@@ -318,9 +318,8 @@ public class LoginAttemptRepository : ILoginAttemptRepository
 
     public async Task RemoveExpiredAsync(DateTimeOffset cutoff)
     {
-        var expired = await _dbContext.LoginAttempts
-            .Where(l => l.LastAttemptAt < cutoff)
-            .ToListAsync();
+        var all = await _dbContext.LoginAttempts.ToListAsync();
+        var expired = all.Where(l => l.LastAttemptAt < cutoff).ToList();
 
         if (expired.Count > 0)
         {

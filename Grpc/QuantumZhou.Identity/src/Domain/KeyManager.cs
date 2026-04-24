@@ -76,6 +76,19 @@ public class KeyManager : IKeyManager
 
     private byte[] GetMasterKey()
     {
+        var envMasterKey = Environment.GetEnvironmentVariable("RSA_MASTER_KEY");
+        if (!string.IsNullOrEmpty(envMasterKey))
+        {
+            var derivedKey = HKDF.DeriveKey(
+                HashAlgorithmName.SHA256,
+                Encoding.UTF8.GetBytes(envMasterKey),
+                32,
+                Encoding.UTF8.GetBytes(IdentityConstants.MasterKeyInfo),
+                Encoding.UTF8.GetBytes(IdentityConstants.KeyProtectionLabel));
+            _logger.LogInformation("Using RSA master key from environment variable");
+            return derivedKey;
+        }
+
         var existingKey = ReadMasterKeyFile();
         if (existingKey != null)
         {
@@ -261,7 +274,13 @@ public class KeyManager : IKeyManager
 
         _logger.LogInformation("RSA private key encrypted and saved, KeyId: {KeyId}", keyEntity.KeyId);
 
-        var key = new RsaSecurityKey(parameters)
+        var newRsa = RSA.Create();
+        newRsa.ImportParameters(new RSAParameters
+        {
+            Modulus = parameters.Modulus,
+            Exponent = parameters.Exponent
+        });
+        var key = new RsaSecurityKey(newRsa)
         {
             KeyId = keyEntity.KeyId
         };
