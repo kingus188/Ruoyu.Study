@@ -2,7 +2,8 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PORT="5001"
+GRPC_PORT="5001"
+HTTP_PORT="5002"
 DATA_DIR="$SCRIPT_DIR/data"
 IMAGE_NAME="quantumzhou.identity:20260424"
 CONTAINER_NAME="ruoyu-identity"
@@ -35,18 +36,18 @@ fi
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
-  -p "${PORT}:5001" \
+  -p "${GRPC_PORT}:5001" \
+  -p "${HTTP_PORT}:5002" \
   -e TZ=Asia/Shanghai \
-  -e ASPNETCORE_URLS="http://+:5001" \
   -e Database__Provider="PostgreSQL" \
   -e ConnectionStrings__PostgreSQL="${CONNECTION_STRING}" \
-  -e DB_PASSWORD="${DB_PASS}" \
   -v "${DATA_DIR}/master-key:/app/master-key" \
   -v "${DATA_DIR}/admin-credentials:/app/admin-credentials" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
-echo "-> Port: ${PORT}"
+echo "-> gRPC Port: ${GRPC_PORT}"
+echo "-> HTTP Port: ${HTTP_PORT}"
 echo "-> DB: ${DB_HOST}:${DB_PORT}/${DB_NAME}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Real-time Logs ==="
