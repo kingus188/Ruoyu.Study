@@ -23,7 +23,9 @@ RUN dotnet publish "QuantumZhou.Identity.Host.csproj" -c $BUILD_CONFIGURATION -o
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
-RUN mkdir -p /app/master-key /app/admin-credentials
+RUN mkdir -p /app/master-key /app/admin-credentials && \
+    chown -R app:app /app/master-key /app/admin-credentials && \
+    chmod -R 755 /app/master-key /app/admin-credentials
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:5002/health || exit 1
