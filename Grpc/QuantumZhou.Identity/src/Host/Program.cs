@@ -196,12 +196,45 @@ lifetime.ApplicationStopping.Register(() =>
 
 app.Logger.LogInformation("Admin App configured: AppId={AppId}", app.Services.GetRequiredService<AdminAppOptions>().AppId);
 
+// ========== 18. Database Initialization (must happen before KeyManager) ==========
+var autoMigrate = bool.Parse(builder.Configuration["Database:AutoMigrate"] ?? "true");
+if (autoMigrate)
+{
+    using (var scope = app.Services.CreateScope())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        try
+        {
+            var pendingMigrations = db.Database.GetPendingMigrations();
+            if (pendingMigrations.Any())
+            {
+                app.Logger.LogInformation("Applying {Count} pending migrations...", pendingMigrations.Count());
+                db.Database.Migrate();
+            }
+            else
+            {
+                app.Logger.LogInformation("No pending migrations. Ensuring database exists...");
+                db.Database.EnsureCreated();
+            }
+        }
+        catch (Exception ex)
+        {
+            app.Logger.LogError(ex, "Database initialization failed");
+            throw;
+        }
+    }
+}
+else
+{
+    app.Logger.LogWarning("Auto database migration is disabled. Ensure migrations are applied manually before starting the service.");
+}
+
 // ========== Wait for KeyManager initialization before accepting requests ==========
 var keyManager = app.Services.GetRequiredService<IKeyManager>();
 await keyManager.InitializationCompleted;
 app.Logger.LogInformation("KeyManager initialization verified");
 
-// ========== 18. Health Check Endpoint ==========
+// ========== 19. Health Check Endpoint ==========
 app.MapHealthChecks("/health");
 
 // ========== JWKS Rate Limiting ==========
@@ -265,26 +298,6 @@ app.MapGrpcService<AuthServiceImpl>();
 app.MapGrpcService<AdminServiceImpl>();
 
 app.MapGet("/", () => "QuantumZhou.Identity Service - Identity Provider");
-
-// ========== 20. Database Initialization ==========
-var autoMigrate = bool.Parse(builder.Configuration["Database:AutoMigrate"] ?? "true");
-if (autoMigrate)
-{
-    using (var scope = app.Services.CreateScope())
-    {
-        var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-        var pendingMigrations = db.Database.GetPendingMigrations();
-        if (pendingMigrations.Any())
-        {
-            app.Logger.LogInformation("Applying {Count} pending migrations...", pendingMigrations.Count());
-            db.Database.Migrate();
-        }
-    }
-}
-else
-{
-    app.Logger.LogWarning("Auto database migration is disabled. Ensure migrations are applied manually before starting the service.");
-}
 
 // ========== 23. Prometheus Metrics Endpoint ==========
 app.MapPrometheusScrapingEndpoint();
