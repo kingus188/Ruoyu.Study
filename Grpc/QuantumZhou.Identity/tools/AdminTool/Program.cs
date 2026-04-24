@@ -12,6 +12,8 @@ static class Program
     [STAThread]
     static void Main()
     {
+        AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
+
         Settings = SettingsManager.Load();
 
         ApplicationConfiguration.Initialize();

@@ -20,6 +20,7 @@ public class LoginForm : Form
 
     public LoginForm()
     {
+        Logger.Info("LoginForm initialized");
         InitializeComponent();
         LoadConfiguration();
     }
@@ -165,6 +166,7 @@ public class LoginForm : Form
         _txtServerAddress.Text = settings.Connection.ServerAddress;
         _txtAppId.Text = settings.AdminCredentials.AppId;
         _txtAppSecret.Text = settings.AdminCredentials.AppSecret;
+        Logger.Info($"Configuration loaded: Server={_txtServerAddress.Text}, AppId={_txtAppId.Text}");
     }
 
     private async void BtnConnect_Click(object? sender, EventArgs e)
@@ -172,6 +174,8 @@ public class LoginForm : Form
         var address = _txtServerAddress.Text.Trim();
         var appId = _txtAppId.Text.Trim();
         var appSecret = _txtAppSecret.Text.Trim();
+
+        Logger.Info($"Attempting to connect: Address={address}, AppId={appId}");
 
         if (string.IsNullOrEmpty(address))
         {
@@ -199,6 +203,7 @@ public class LoginForm : Form
 
             if (success)
             {
+                Logger.Info("Connection successful, opening main form");
                 ShowStatus("连接成功！", Color.Green);
                 await Task.Delay(500);
 
@@ -209,15 +214,18 @@ public class LoginForm : Form
             }
             else
             {
+                Logger.Warn($"Connection failed: {message}");
                 ShowStatus(message, Color.Red);
             }
         }
-        catch (ObjectDisposedException)
+        catch (ObjectDisposedException ex)
         {
+            Logger.Error("Client was disposed during connect", ex);
             ShowStatus("客户端已释放，请重启应用", Color.Red);
         }
         catch (Exception ex)
         {
+            Logger.Error($"Unexpected connect error: {ex.Message}", ex);
             ShowStatus($"连接异常: {ex.Message}", Color.Red);
         }
         finally
@@ -253,10 +261,12 @@ public class LoginForm : Form
 
             SettingsManager.Save(settings);
             Program.Settings = settings;
+            Logger.Info("Configuration saved");
             ShowStatus("配置已保存", Color.Green);
         }
         catch (Exception ex)
         {
+            Logger.Error($"Failed to save config: {ex.Message}", ex);
             ShowStatus($"保存失败: {ex.Message}", Color.Red);
         }
     }
@@ -270,6 +280,7 @@ public class LoginForm : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         _grpcClient?.Dispose();
+        Logger.Info("LoginForm closing");
         base.OnFormClosing(e);
     }
 }
