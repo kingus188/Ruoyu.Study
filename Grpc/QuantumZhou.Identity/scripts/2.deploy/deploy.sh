@@ -2,11 +2,10 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GRPC_PORT="5001"
-HTTP_PORT="5002"
+PORT="5001"
 DATA_DIR="$SCRIPT_DIR/data"
-IMAGE_NAME="quantumzhou.identity:20260422"
-CONTAINER_NAME="xxx.identity"
+IMAGE_NAME="quantumzhou.identity:20260424"
+CONTAINER_NAME="ruoyu-identity"
 
 mkdir -p "$DATA_DIR/master-key"
 mkdir -p "$DATA_DIR/admin-credentials"
@@ -14,7 +13,7 @@ chown -R 1000:1000 "$DATA_DIR"
 
 DB_HOST="10.13.13.5"
 DB_PORT="5432"
-DB_NAME="xxx_identity"
+DB_NAME="ruoyu_identity"
 DB_USER="postgres"
 DB_PASS="postgres"
 
@@ -36,10 +35,9 @@ fi
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
-  -p "${GRPC_PORT}:${GRPC_PORT}" \
-  -p "${HTTP_PORT}:${HTTP_PORT}" \
+  -p "${PORT}:5001" \
   -e TZ=Asia/Shanghai \
-  -e ASPNETCORE_URLS="http://+:${HTTP_PORT}" \
+  -e ASPNETCORE_URLS="http://+:5001" \
   -e ConnectionStrings__Default="${CONNECTION_STRING}" \
   -e DB_PASSWORD="${DB_PASS}" \
   -v "${DATA_DIR}/master-key:/app/master-key" \
@@ -47,8 +45,7 @@ docker run -d \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
-echo "-> gRPC port: ${GRPC_PORT}"
-echo "-> HTTP port: ${HTTP_PORT}"
+echo "-> Port: ${PORT}"
 echo "-> DB: ${DB_HOST}:${DB_PORT}/${DB_NAME}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Real-time Logs ==="
