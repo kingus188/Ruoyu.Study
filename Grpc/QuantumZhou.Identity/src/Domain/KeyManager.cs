@@ -275,11 +275,7 @@ public class KeyManager : IKeyManager
         _logger.LogInformation("RSA private key encrypted and saved, KeyId: {KeyId}", keyEntity.KeyId);
 
         var newRsa = RSA.Create();
-        newRsa.ImportParameters(new RSAParameters
-        {
-            Modulus = parameters.Modulus,
-            Exponent = parameters.Exponent
-        });
+        newRsa.ImportParameters(parameters);
         var key = new RsaSecurityKey(newRsa)
         {
             KeyId = keyEntity.KeyId

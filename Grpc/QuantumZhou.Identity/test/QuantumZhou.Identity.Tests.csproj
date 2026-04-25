@@ -7,6 +7,8 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
   </PropertyGroup>
 
   <ItemGroup>
@@ -28,7 +30,15 @@
     <ProjectReference Include="..\src\Database\QuantumZhou.Identity.Database.csproj" />
     <ProjectReference Include="..\src\Domain\QuantumZhou.Identity.Domain.csproj" />
     <ProjectReference Include="..\src\Service\QuantumZhou.Identity.Service.csproj" />
-    <ProjectReference Include="..\src\Host\QuantumZhou.Identity.Host.csproj" />
+    <ProjectReference Include="..\src\Host\QuantumZhou.Identity.Host.csproj">
+      <ReferenceOutputAssembly>true</ReferenceOutputAssembly>
+      <ExcludeAssets>buildTransitive</ExcludeAssets>
+    </ProjectReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="obj\**\*.AssemblyInfo.cs" />
+    <Compile Remove="obj\**\*.AssemblyAttributes.cs" />
   </ItemGroup>
 
 </Project>
