@@ -25,93 +25,135 @@ public class TokenManagementForm : Form
     private void InitializeComponent()
     {
         Text = "刷新令牌管理";
-        Size = new Size(860, 580);
         BackColor = UITheme.Background;
+        AutoScaleMode = AutoScaleMode.Font;
+        AutoScaleDimensions = new SizeF(96F, 96F);
+        Padding = new Padding(12);
+
+        var mainLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            BackColor = UITheme.Background
+        };
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
 
         var cardRevoke = new Panel
         {
             BackColor = Color.White,
             BorderStyle = BorderStyle.FixedSingle,
-            Location = new Point(12, 12),
-            Size = new Size(820, 260)
+            Dock = DockStyle.Fill,
+            Padding = new Padding(16),
+            Margin = new Padding(0, 0, 0, 8)
         };
+
+        var revokeLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 3,
+            RowCount = 4,
+            BackColor = Color.White
+        };
+        revokeLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130F));
+        revokeLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        revokeLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130F));
+        revokeLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+        revokeLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
+        revokeLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        revokeLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
 
         var lblTitle = new Label
         {
             Text = "刷新令牌管理",
             Font = UITheme.SubTitleFont,
             ForeColor = UITheme.TextPrimary,
-            Location = new Point(16, 12),
-            AutoSize = true
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft
         };
-        cardRevoke.Controls.Add(lblTitle);
+        revokeLayout.SetColumnSpan(lblTitle, 3);
+        revokeLayout.Controls.Add(lblTitle, 0, 0);
 
         var lblDescription = new Label
         {
             Text = "刷新令牌（Refresh Token）用于获取新的访问令牌。吊销令牌将使该刷新令牌立即失效，用户需要重新登录。",
             Font = UITheme.SmallFont,
             ForeColor = UITheme.TextSecondary,
-            Location = new Point(16, 42),
-            Size = new Size(780, 40),
-            AutoSize = false
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft
         };
-        cardRevoke.Controls.Add(lblDescription);
+        revokeLayout.SetColumnSpan(lblDescription, 3);
+        revokeLayout.Controls.Add(lblDescription, 0, 1);
 
-        cardRevoke.Controls.Add(new Label { Text = "刷新令牌", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(16, 95), AutoSize = true });
+        revokeLayout.Controls.Add(new Label { Text = "刷新令牌", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 2);
         _txtRefreshToken = UITheme.CreateTextBox();
-        _txtRefreshToken.Location = new Point(16, 118);
-        _txtRefreshToken.Size = new Size(780, 80);
+        _txtRefreshToken.Dock = DockStyle.Fill;
         _txtRefreshToken.Multiline = true;
         _txtRefreshToken.ScrollBars = ScrollBars.Vertical;
-        cardRevoke.Controls.Add(_txtRefreshToken);
+        _txtRefreshToken.Margin = new Padding(4, 4, 8, 4);
+        revokeLayout.SetColumnSpan(_txtRefreshToken, 2);
+        revokeLayout.Controls.Add(_txtRefreshToken, 1, 2);
 
         _btnRevoke = UITheme.CreatePrimaryButton("吊销令牌");
-        _btnRevoke.Location = new Point(16, 210);
         _btnRevoke.Size = new Size(120, 36);
         _btnRevoke.Click += BtnRevoke_Click;
-        cardRevoke.Controls.Add(_btnRevoke);
+        revokeLayout.Controls.Add(_btnRevoke, 0, 3);
 
         _lblResult = new Label
         {
             Text = "",
             Font = UITheme.BodyFont,
-            Location = new Point(156, 216),
-            Size = new Size(640, 28),
-            AutoSize = false
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft
         };
-        cardRevoke.Controls.Add(_lblResult);
+        revokeLayout.SetColumnSpan(_lblResult, 2);
+        revokeLayout.Controls.Add(_lblResult, 1, 3);
 
-        Controls.Add(cardRevoke);
+        cardRevoke.Controls.Add(revokeLayout);
+        mainLayout.Controls.Add(cardRevoke, 0, 0);
 
         var cardLog = new Panel
         {
             BackColor = Color.White,
             BorderStyle = BorderStyle.FixedSingle,
-            Location = new Point(12, 290),
-            Size = new Size(820, 250)
+            Dock = DockStyle.Fill,
+            Padding = new Padding(16)
         };
+
+        var logLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            BackColor = Color.White
+        };
+        logLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+        logLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         var lblLogTitle = new Label
         {
             Text = "操作日志",
             Font = UITheme.SubTitleFont,
             ForeColor = UITheme.TextPrimary,
-            Location = new Point(16, 12),
-            AutoSize = true
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft
         };
-        cardLog.Controls.Add(lblLogTitle);
+        logLayout.Controls.Add(lblLogTitle, 0, 0);
 
         _lstLog = new ListBox
         {
-            Location = new Point(16, 42),
-            Size = new Size(788, 190),
+            Dock = DockStyle.Fill,
             Font = UITheme.MonoFont,
             BorderStyle = BorderStyle.FixedSingle,
             IntegralHeight = false
         };
-        cardLog.Controls.Add(_lstLog);
+        logLayout.Controls.Add(_lstLog, 0, 1);
 
-        Controls.Add(cardLog);
+        cardLog.Controls.Add(logLayout);
+        mainLayout.Controls.Add(cardLog, 0, 1);
+
+        Controls.Add(mainLayout);
     }
 
     private async void BtnRevoke_Click(object? sender, EventArgs e)

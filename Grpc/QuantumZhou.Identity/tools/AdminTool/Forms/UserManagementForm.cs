@@ -40,154 +40,217 @@ public class UserManagementForm : Form
     private void InitializeComponent()
     {
         Text = "用户管理";
-        Size = new Size(860, 620);
         BackColor = UITheme.Background;
+        AutoScaleMode = AutoScaleMode.Font;
+        AutoScaleDimensions = new SizeF(96F, 96F);
+        Padding = new Padding(12);
+
+        var mainLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3,
+            BackColor = UITheme.Background
+        };
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 200F));
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 100F));
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         var cardCreate = new Panel
         {
             BackColor = Color.White,
             BorderStyle = BorderStyle.FixedSingle,
-            Location = new Point(12, 12),
-            Size = new Size(820, 170)
+            Dock = DockStyle.Fill,
+            Padding = new Padding(16),
+            Margin = new Padding(0, 0, 0, 8)
         };
+
+        var createLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 6,
+            RowCount = 4,
+            BackColor = Color.White
+        };
+        createLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 70F));
+        createLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33F));
+        createLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 60F));
+        createLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33F));
+        createLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 50F));
+        createLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34F));
+        createLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+        createLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
+        createLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
+        createLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
 
         var lblCreateTitle = new Label
         {
             Text = "创建用户",
             Font = UITheme.SubTitleFont,
             ForeColor = UITheme.TextPrimary,
-            Location = new Point(16, 12),
-            AutoSize = true
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft
         };
-        cardCreate.Controls.Add(lblCreateTitle);
+        createLayout.SetColumnSpan(lblCreateTitle, 6);
+        createLayout.Controls.Add(lblCreateTitle, 0, 0);
 
-        cardCreate.Controls.Add(new Label { Text = "用户名", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(16, 48), AutoSize = true });
+        createLayout.Controls.Add(new Label { Text = "用户名", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 1);
         _txtNewUsername = UITheme.CreateTextBox();
-        _txtNewUsername.Location = new Point(80, 45);
-        _txtNewUsername.Size = new Size(180, 28);
-        cardCreate.Controls.Add(_txtNewUsername);
+        _txtNewUsername.Dock = DockStyle.Fill;
+        _txtNewUsername.Margin = new Padding(4, 6, 8, 6);
+        createLayout.Controls.Add(_txtNewUsername, 1, 1);
 
-        cardCreate.Controls.Add(new Label { Text = "密码", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(280, 48), AutoSize = true });
+        createLayout.Controls.Add(new Label { Text = "密码", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 2, 1);
         _txtNewPassword = UITheme.CreateTextBox();
-        _txtNewPassword.Location = new Point(340, 45);
-        _txtNewPassword.Size = new Size(180, 28);
+        _txtNewPassword.Dock = DockStyle.Fill;
         _txtNewPassword.UseSystemPasswordChar = true;
-        cardCreate.Controls.Add(_txtNewPassword);
+        _txtNewPassword.Margin = new Padding(4, 6, 4, 6);
+        createLayout.Controls.Add(_txtNewPassword, 3, 1);
 
-        cardCreate.Controls.Add(new Label { Text = "显示名称", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(16, 88), AutoSize = true });
+        createLayout.Controls.Add(new Label { Text = "显示名称", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 2);
         _txtNewDisplayName = UITheme.CreateTextBox();
-        _txtNewDisplayName.Location = new Point(80, 85);
-        _txtNewDisplayName.Size = new Size(180, 28);
-        cardCreate.Controls.Add(_txtNewDisplayName);
+        _txtNewDisplayName.Dock = DockStyle.Fill;
+        _txtNewDisplayName.Margin = new Padding(4, 6, 8, 6);
+        createLayout.Controls.Add(_txtNewDisplayName, 1, 2);
 
-        cardCreate.Controls.Add(new Label { Text = "备注", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(280, 88), AutoSize = true });
+        createLayout.Controls.Add(new Label { Text = "备注", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 2, 2);
         _txtNewRemark = UITheme.CreateTextBox();
-        _txtNewRemark.Location = new Point(340, 85);
-        _txtNewRemark.Size = new Size(460, 28);
-        cardCreate.Controls.Add(_txtNewRemark);
+        _txtNewRemark.Dock = DockStyle.Fill;
+        _txtNewRemark.Margin = new Padding(4, 6, 4, 6);
+        createLayout.SetColumnSpan(_txtNewRemark, 3);
+        createLayout.Controls.Add(_txtNewRemark, 3, 2);
 
         _btnCreateUser = UITheme.CreatePrimaryButton("创建用户");
-        _btnCreateUser.Location = new Point(80, 125);
         _btnCreateUser.Size = new Size(120, 36);
         _btnCreateUser.Click += BtnCreateUser_Click;
-        cardCreate.Controls.Add(_btnCreateUser);
+        createLayout.SetColumnSpan(_btnCreateUser, 2);
+        createLayout.Controls.Add(_btnCreateUser, 0, 3);
 
-        Controls.Add(cardCreate);
+        cardCreate.Controls.Add(createLayout);
+        mainLayout.Controls.Add(cardCreate, 0, 0);
 
         var cardQuery = new Panel
         {
             BackColor = Color.White,
             BorderStyle = BorderStyle.FixedSingle,
-            Location = new Point(12, 200),
-            Size = new Size(820, 80)
+            Dock = DockStyle.Fill,
+            Padding = new Padding(16),
+            Margin = new Padding(0, 0, 0, 8)
         };
+
+        var queryLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 4,
+            RowCount = 2,
+            BackColor = Color.White
+        };
+        queryLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 70F));
+        queryLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+        queryLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110F));
+        queryLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+        queryLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+        queryLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
 
         var lblQueryTitle = new Label
         {
             Text = "查询用户",
             Font = UITheme.SubTitleFont,
             ForeColor = UITheme.TextPrimary,
-            Location = new Point(16, 8),
-            AutoSize = true
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft
         };
-        cardQuery.Controls.Add(lblQueryTitle);
+        queryLayout.SetColumnSpan(lblQueryTitle, 4);
+        queryLayout.Controls.Add(lblQueryTitle, 0, 0);
 
-        cardQuery.Controls.Add(new Label { Text = "用户名", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(16, 40), AutoSize = true });
+        queryLayout.Controls.Add(new Label { Text = "用户名", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 1);
         _txtQueryUsername = UITheme.CreateTextBox();
-        _txtQueryUsername.Location = new Point(80, 37);
-        _txtQueryUsername.Size = new Size(250, 28);
-        cardQuery.Controls.Add(_txtQueryUsername);
+        _txtQueryUsername.Dock = DockStyle.Fill;
+        _txtQueryUsername.Margin = new Padding(4, 6, 8, 6);
+        queryLayout.Controls.Add(_txtQueryUsername, 1, 1);
 
         _btnQuery = UITheme.CreatePrimaryButton("查询");
-        _btnQuery.Location = new Point(350, 35);
         _btnQuery.Size = new Size(100, 32);
         _btnQuery.Click += BtnQuery_Click;
-        cardQuery.Controls.Add(_btnQuery);
+        queryLayout.Controls.Add(_btnQuery, 2, 1);
 
-        Controls.Add(cardQuery);
+        cardQuery.Controls.Add(queryLayout);
+        mainLayout.Controls.Add(cardQuery, 0, 1);
 
         var cardDetails = new Panel
         {
             BackColor = Color.White,
             BorderStyle = BorderStyle.FixedSingle,
-            Location = new Point(12, 300),
-            Size = new Size(820, 270)
+            Dock = DockStyle.Fill,
+            Padding = new Padding(16)
         };
+
+        var detailsLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 4,
+            RowCount = 6,
+            BackColor = Color.White
+        };
+        detailsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80F));
+        detailsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60F));
+        detailsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110F));
+        detailsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40F));
+        detailsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+        detailsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+        detailsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+        detailsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+        detailsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
+        detailsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
 
         var lblDetailsTitle = new Label
         {
             Text = "用户详情",
             Font = UITheme.SubTitleFont,
             ForeColor = UITheme.TextPrimary,
-            Location = new Point(16, 12),
-            AutoSize = true
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft
         };
-        cardDetails.Controls.Add(lblDetailsTitle);
+        detailsLayout.SetColumnSpan(lblDetailsTitle, 4);
+        detailsLayout.Controls.Add(lblDetailsTitle, 0, 0);
 
-        int y = 52;
-        int labelX = 16;
-        int valueX = 100;
-        int rowHeight = 36;
+        detailsLayout.Controls.Add(new Label { Text = "用户ID", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 1);
+        _lblUserId = new Label { Text = "-", Font = UITheme.BodyFont, ForeColor = UITheme.TextPrimary, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+        detailsLayout.SetColumnSpan(_lblUserId, 3);
+        detailsLayout.Controls.Add(_lblUserId, 1, 1);
 
-        cardDetails.Controls.Add(new Label { Text = "用户ID", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(labelX, y), AutoSize = true });
-        _lblUserId = new Label { Text = "-", Font = UITheme.BodyFont, ForeColor = UITheme.TextPrimary, Location = new Point(valueX, y), Size = new Size(400, 24), AutoSize = false };
-        cardDetails.Controls.Add(_lblUserId);
-        y += rowHeight;
+        detailsLayout.Controls.Add(new Label { Text = "用户名", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 2);
+        _lblUsername = new Label { Text = "-", Font = UITheme.BodyFont, ForeColor = UITheme.TextPrimary, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+        detailsLayout.SetColumnSpan(_lblUsername, 3);
+        detailsLayout.Controls.Add(_lblUsername, 1, 2);
 
-        cardDetails.Controls.Add(new Label { Text = "用户名", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(labelX, y), AutoSize = true });
-        _lblUsername = new Label { Text = "-", Font = UITheme.BodyFont, ForeColor = UITheme.TextPrimary, Location = new Point(valueX, y), Size = new Size(200, 24), AutoSize = false };
-        cardDetails.Controls.Add(_lblUsername);
-        y += rowHeight;
-
-        cardDetails.Controls.Add(new Label { Text = "状态", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(labelX, y), AutoSize = true });
+        detailsLayout.Controls.Add(new Label { Text = "状态", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 3);
         _pnlStatusBadge = new Panel
         {
-            Location = new Point(valueX, y),
-            Size = new Size(100, 24),
-            BackColor = Color.Transparent
+            Dock = DockStyle.Fill,
+            BackColor = Color.Transparent,
+            Margin = new Padding(4, 4, 0, 4)
         };
-        cardDetails.Controls.Add(_pnlStatusBadge);
-        y += rowHeight;
+        detailsLayout.SetColumnSpan(_pnlStatusBadge, 3);
+        detailsLayout.Controls.Add(_pnlStatusBadge, 1, 3);
 
-        cardDetails.Controls.Add(new Label { Text = "创建时间", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(labelX, y), AutoSize = true });
-        _lblCreatedAt = new Label { Text = "-", Font = UITheme.BodyFont, ForeColor = UITheme.TextPrimary, Location = new Point(valueX, y), Size = new Size(300, 24), AutoSize = false };
-        cardDetails.Controls.Add(_lblCreatedAt);
-        y += rowHeight;
+        detailsLayout.Controls.Add(new Label { Text = "创建时间", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 4);
+        _lblCreatedAt = new Label { Text = "-", Font = UITheme.BodyFont, ForeColor = UITheme.TextPrimary, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+        detailsLayout.SetColumnSpan(_lblCreatedAt, 3);
+        detailsLayout.Controls.Add(_lblCreatedAt, 1, 4);
 
-        cardDetails.Controls.Add(new Label { Text = "备注", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Location = new Point(labelX, y), AutoSize = true });
+        detailsLayout.Controls.Add(new Label { Text = "备注", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 5);
         _txtRemark = UITheme.CreateTextBox();
-        _txtRemark.Location = new Point(valueX, y);
-        _txtRemark.Size = new Size(450, 28);
+        _txtRemark.Dock = DockStyle.Fill;
         _txtRemark.Enabled = false;
-        cardDetails.Controls.Add(_txtRemark);
+        _txtRemark.Margin = new Padding(4, 6, 8, 6);
+        detailsLayout.Controls.Add(_txtRemark, 1, 5);
 
         _btnUpdateRemark = UITheme.CreateSecondaryButton("更新备注");
-        _btnUpdateRemark.Location = new Point(560, y - 2);
         _btnUpdateRemark.Size = new Size(100, 32);
         _btnUpdateRemark.Enabled = false;
         _btnUpdateRemark.Click += BtnUpdateRemark_Click;
-        cardDetails.Controls.Add(_btnUpdateRemark);
-        y += rowHeight + 8;
+        detailsLayout.Controls.Add(_btnUpdateRemark, 2, 5);
 
         _btnToggleStatus = new Button
         {
@@ -195,15 +258,19 @@ public class UserManagementForm : Form
             Font = UITheme.BodyFont,
             FlatStyle = FlatStyle.Flat,
             Size = new Size(120, 36),
-            Location = new Point(valueX, y),
             Enabled = false,
-            Cursor = Cursors.Hand
+            Cursor = Cursors.Hand,
+            Dock = DockStyle.Fill,
+            Margin = new Padding(4, 4, 0, 4)
         };
         _btnToggleStatus.FlatAppearance.BorderSize = 0;
         _btnToggleStatus.Click += BtnToggleStatus_Click;
-        cardDetails.Controls.Add(_btnToggleStatus);
+        detailsLayout.Controls.Add(_btnToggleStatus, 3, 5);
 
-        Controls.Add(cardDetails);
+        cardDetails.Controls.Add(detailsLayout);
+        mainLayout.Controls.Add(cardDetails, 0, 2);
+
+        Controls.Add(mainLayout);
     }
 
     private void UpdateStatusBadge(bool isActive)
@@ -212,6 +279,7 @@ public class UserManagementForm : Form
         var badge = isActive
             ? UITheme.CreateBadge("启用", UITheme.Success, Color.White)
             : UITheme.CreateBadge("禁用", UITheme.Error, Color.White);
+        badge.Dock = DockStyle.Left;
         _pnlStatusBadge.Controls.Add(badge);
     }
 
@@ -388,6 +456,7 @@ public class UserManagementForm : Form
         _lblUsername.Text = "-";
         _pnlStatusBadge.Controls.Clear();
         var defaultBadge = UITheme.CreateBadge("-", UITheme.TextSecondary, Color.White);
+        defaultBadge.Dock = DockStyle.Left;
         _pnlStatusBadge.Controls.Add(defaultBadge);
         _lblCreatedAt.Text = "-";
         _txtRemark.Clear();

@@ -27,94 +27,144 @@ public class MainForm : Form
     private void InitializeComponent()
     {
         Text = "QuantumZhou Identity 管理工具";
-        Size = new Size(1000, 700);
+        Size = new Size(1100, 760);
+        MinimumSize = new Size(900, 600);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = UITheme.Background;
+        AutoScaleMode = AutoScaleMode.Font;
+        AutoScaleDimensions = new SizeF(96F, 96F);
+
+        var mainLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 3
+        };
+        mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 220F));
+        mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60F));
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
 
         var headerPanel = new Panel
         {
-            Dock = DockStyle.Top,
-            Height = 56,
+            Dock = DockStyle.Fill,
             BackColor = UITheme.PrimaryDark
         };
+
+        var headerLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 3,
+            RowCount = 1,
+            BackColor = UITheme.PrimaryDark
+        };
+        headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 16F));
+        headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
         var lblTitle = new Label
         {
             Text = "QuantumZhou Identity 管理工具",
             Font = new Font(UITheme.BodyFont.FontFamily, UITheme.BodyFont.Size + 2, FontStyle.Regular),
             ForeColor = Color.White,
-            Location = new Point(20, 16),
-            AutoSize = true
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Margin = new Padding(20, 0, 0, 0)
         };
-        headerPanel.Controls.Add(lblTitle);
+        headerLayout.Controls.Add(lblTitle, 0, 0);
 
         var statusIndicator = UITheme.CreateStatusIndicator(true);
-        statusIndicator.Location = new Point(750, 18);
-        headerPanel.Controls.Add(statusIndicator);
+        statusIndicator.Dock = DockStyle.Fill;
+        statusIndicator.Margin = new Padding(0, 22, 0, 22);
+        headerLayout.Controls.Add(statusIndicator, 1, 0);
 
         var lblConnection = new Label
         {
             Text = $"已连接: {_grpcClient.ServerAddress}",
             Font = UITheme.BodyFont,
             ForeColor = Color.White,
-            Location = new Point(770, 18),
-            AutoSize = true
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            AutoSize = true,
+            Margin = new Padding(4, 0, 20, 0)
         };
-        headerPanel.Controls.Add(lblConnection);
+        headerLayout.Controls.Add(lblConnection, 2, 0);
 
-        Controls.Add(headerPanel);
+        headerPanel.Controls.Add(headerLayout);
+        mainLayout.SetColumnSpan(headerPanel, 2);
+        mainLayout.Controls.Add(headerPanel, 0, 0);
 
         var sidePanel = new Panel
         {
-            Dock = DockStyle.Left,
-            Width = 200,
-            BackColor = UITheme.CardBackground
+            Dock = DockStyle.Fill,
+            BackColor = UITheme.CardBackground,
+            Padding = new Padding(0, 16, 0, 0)
         };
         sidePanel.Paint += SidePanel_Paint;
+
+        var sideLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 6,
+            BackColor = UITheme.CardBackground
+        };
+        sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
+        sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+        sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+        sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+        sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+        sideLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         var lblNav = new Label
         {
             Text = "功能导航",
             Font = UITheme.SubTitleFont,
             ForeColor = UITheme.TextPrimary,
-            Location = new Point(16, 16),
-            AutoSize = true
+            Dock = DockStyle.Fill,
+            Margin = new Padding(16, 0, 0, 8)
         };
-        sidePanel.Controls.Add(lblNav);
+        sideLayout.Controls.Add(lblNav, 0, 0);
 
-        var btnUsers = CreateNavButton("用户管理", 60);
+        var btnUsers = CreateNavButton("用户管理");
+        btnUsers.Dock = DockStyle.Fill;
         btnUsers.Click += (s, e) =>
         {
             SetSelectedNavButton(btnUsers);
             ShowForm(new UserManagementForm(_grpcClient));
         };
-        sidePanel.Controls.Add(btnUsers);
+        sideLayout.Controls.Add(btnUsers, 0, 1);
 
-        var btnApps = CreateNavButton("应用注册", 108);
+        var btnApps = CreateNavButton("应用注册");
+        btnApps.Dock = DockStyle.Fill;
         btnApps.Click += (s, e) =>
         {
             SetSelectedNavButton(btnApps);
             ShowForm(new AppRegistrationForm(_grpcClient));
         };
-        sidePanel.Controls.Add(btnApps);
+        sideLayout.Controls.Add(btnApps, 0, 2);
 
-        var btnCallbacks = CreateNavButton("回调管理", 156);
+        var btnCallbacks = CreateNavButton("回调管理");
+        btnCallbacks.Dock = DockStyle.Fill;
         btnCallbacks.Click += (s, e) =>
         {
             SetSelectedNavButton(btnCallbacks);
             ShowForm(new CallbackManagementForm(_grpcClient));
         };
-        sidePanel.Controls.Add(btnCallbacks);
+        sideLayout.Controls.Add(btnCallbacks, 0, 3);
 
-        var btnTokens = CreateNavButton("令牌管理", 204);
+        var btnTokens = CreateNavButton("令牌管理");
+        btnTokens.Dock = DockStyle.Fill;
         btnTokens.Click += (s, e) =>
         {
             SetSelectedNavButton(btnTokens);
             ShowForm(new TokenManagementForm(_grpcClient));
         };
-        sidePanel.Controls.Add(btnTokens);
+        sideLayout.Controls.Add(btnTokens, 0, 4);
 
-        Controls.Add(sidePanel);
+        sidePanel.Controls.Add(sideLayout);
+        mainLayout.Controls.Add(sidePanel, 0, 1);
 
         var contentWrapper = new Panel
         {
@@ -131,11 +181,12 @@ public class MainForm : Form
             Padding = new Padding(16)
         };
         contentWrapper.Controls.Add(_contentPanel);
-        Controls.Add(contentWrapper);
+        mainLayout.Controls.Add(contentWrapper, 1, 1);
 
         var statusStrip = new StatusStrip
         {
-            BackColor = UITheme.Background
+            BackColor = UITheme.Background,
+            Dock = DockStyle.Fill
         };
         _lblStatus = new Label
         {
@@ -144,7 +195,10 @@ public class MainForm : Form
             AutoSize = true
         };
         statusStrip.Items.Add(new ToolStripControlHost(_lblStatus));
-        Controls.Add(statusStrip);
+        mainLayout.SetColumnSpan(statusStrip, 2);
+        mainLayout.Controls.Add(statusStrip, 0, 2);
+
+        Controls.Add(mainLayout);
 
         SetSelectedNavButton(btnUsers);
         ShowForm(new UserManagementForm(_grpcClient));
@@ -158,19 +212,19 @@ public class MainForm : Form
         }
     }
 
-    private Button CreateNavButton(string text, int top)
+    private Button CreateNavButton(string text)
     {
         var btn = new Button
         {
             Text = text,
-            Location = new Point(0, top),
-            Size = new Size(200, 48),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.White,
             ForeColor = UITheme.TextPrimary,
             Font = UITheme.BodyFont,
             TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(16, 0, 0, 0)
+            Padding = new Padding(16, 0, 0, 0),
+            Margin = new Padding(0),
+            Height = 48
         };
         btn.FlatAppearance.BorderSize = 0;
 
