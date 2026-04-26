@@ -26,7 +26,7 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Name is required"));
 
-        var model = await _profileService.CreateAsync(request.Name, request.Grade, request.CurrentScore);
+        var model = await _profileService.CreateAsync(request.Name, request.Grade);
         return model.Adapt<StudentProfileDto>();
     }
 
@@ -35,7 +35,7 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         if (string.IsNullOrWhiteSpace(request.StudentId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
 
-        var result = await _profileService.UpdateAsync(Guid.Parse(request.StudentId), request.Name, request.Grade, request.CurrentScore);
+        var result = await _profileService.UpdateAsync(Guid.Parse(request.StudentId), request.Name, request.Grade);
         return new BoolResponse { Success = result };
     }
 
@@ -51,16 +51,28 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         return result.Adapt<StudentProfileDto>();
     }
 
-    public override async Task<StudentLevelResponse> GetStudentLevel(GetStudentLevelRequest request, ServerCallContext context)
+    public override Task<StudentLevelResponse> GetStudentLevel(GetStudentLevelRequest request, ServerCallContext context)
     {
-        var level = StudentProfileDomainService.CalculateLevel(request.Score);
-        var levelName = StudentProfileDomainService.GetLevelName(level);
-
-        return new StudentLevelResponse
+        var level = request.Score switch
         {
-            Level = (Contract.Protos.StudentLevel)level,
-            LevelName = levelName
+            >= 120 => Contract.Protos.StudentLevel.High,
+            >= 90 => Contract.Protos.StudentLevel.Medium,
+            _ => Contract.Protos.StudentLevel.Low
         };
+
+        var levelName = level switch
+        {
+            Contract.Protos.StudentLevel.Low => "低分段",
+            Contract.Protos.StudentLevel.Medium => "中分段",
+            Contract.Protos.StudentLevel.High => "高分段",
+            _ => "未知"
+        };
+
+        return Task.FromResult(new StudentLevelResponse
+        {
+            Level = level,
+            LevelName = levelName
+        });
     }
 
     #endregion

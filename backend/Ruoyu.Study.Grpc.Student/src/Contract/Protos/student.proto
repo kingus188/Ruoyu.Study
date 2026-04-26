@@ -60,14 +60,12 @@ service StudentLearningGrpcService {
 message CreateStudentProfileRequest {
   string name = 1;
   int32 grade = 2;
-  int32 current_score = 3;
 }
 
 message UpdateStudentProfileRequest {
   string student_id = 1;
   string name = 2;
   int32 grade = 3;
-  int32 current_score = 4;
 }
 
 message GetStudentLevelRequest {
@@ -83,10 +81,8 @@ message StudentProfileDto {
   string id = 1;
   string name = 2;
   int32 grade = 3;
-  int32 current_score = 4;
-  StudentLevel level = 5;
-  string created_at = 6;
-  string updated_at = 7;
+  string created_at = 4;
+  string updated_at = 5;
 }
 
 // ========== CheckIn Messages ==========

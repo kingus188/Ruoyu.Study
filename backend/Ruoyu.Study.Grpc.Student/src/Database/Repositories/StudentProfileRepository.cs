@@ -25,8 +25,6 @@ public class StudentProfileRepository : IStudentProfileRepository
             Id = model.Id,
             Name = model.Name,
             Grade = model.Grade,
-            CurrentScore = model.CurrentScore,
-            Level = model.Level,
             CreatedAt = model.CreatedAt,
             UpdatedAt = model.UpdatedAt
         };
@@ -43,8 +41,6 @@ public class StudentProfileRepository : IStudentProfileRepository
             Id = entity.Id,
             Name = entity.Name,
             Grade = entity.Grade,
-            CurrentScore = entity.CurrentScore,
-            Level = entity.Level,
             CreatedAt = entity.CreatedAt,
             UpdatedAt = entity.UpdatedAt
         };
@@ -57,8 +53,6 @@ public class StudentProfileRepository : IStudentProfileRepository
 
         entity.Name = model.Name;
         entity.Grade = model.Grade;
-        entity.CurrentScore = model.CurrentScore;
-        entity.Level = model.Level;
         entity.UpdatedAt = model.UpdatedAt;
         return true;
     }

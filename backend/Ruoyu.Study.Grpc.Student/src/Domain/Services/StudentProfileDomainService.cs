@@ -16,15 +16,13 @@ public class StudentProfileDomainService
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<StudentProfileModel> CreateAsync(string name, int grade, int currentScore)
+    public async Task<StudentProfileModel> CreateAsync(string name, int grade)
     {
         var model = new StudentProfileModel
         {
             Id = Guid.NewGuid(),
             Name = name,
             Grade = grade,
-            CurrentScore = currentScore,
-            Level = (int)CalculateLevel(currentScore),
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -34,15 +32,13 @@ public class StudentProfileDomainService
         return model;
     }
 
-    public async Task<bool> UpdateAsync(Guid id, string name, int grade, int currentScore)
+    public async Task<bool> UpdateAsync(Guid id, string name, int grade)
     {
         var exist = await _repository.GetByIdAsync(id);
         if (exist == null) return false;
 
         exist.Name = name;
         exist.Grade = grade;
-        exist.CurrentScore = currentScore;
-        exist.Level = (int)CalculateLevel(currentScore);
         exist.UpdatedAt = DateTime.UtcNow;
 
         await _repository.UpdateAsync(exist);
@@ -53,26 +49,5 @@ public class StudentProfileDomainService
     public async Task<StudentProfileModel?> GetByIdAsync(Guid id)
     {
         return await _repository.GetByIdAsync(id);
-    }
-
-    public static StudentLevel CalculateLevel(int score)
-    {
-        return score switch
-        {
-            >= 120 => StudentLevel.High,
-            >= 90 => StudentLevel.Medium,
-            _ => StudentLevel.Low
-        };
-    }
-
-    public static string GetLevelName(StudentLevel level)
-    {
-        return level switch
-        {
-            StudentLevel.Low => "低分段",
-            StudentLevel.Medium => "中分段",
-            StudentLevel.High => "高分段",
-            _ => "未知"
-        };
     }
 }

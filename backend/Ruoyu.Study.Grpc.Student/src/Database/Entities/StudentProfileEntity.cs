@@ -19,12 +19,6 @@ public class StudentProfileEntity
     [Column("grade")]
     public int Grade { get; set; }
 
-    [Column("current_score")]
-    public int CurrentScore { get; set; }
-
-    [Column("level")]
-    public int Level { get; set; }
-
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
