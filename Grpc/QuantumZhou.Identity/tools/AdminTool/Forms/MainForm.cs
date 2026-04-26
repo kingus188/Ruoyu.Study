@@ -12,14 +12,14 @@ public class MainForm : Form
     private Panel _contentPanel = null!;
     private Label _lblStatus = null!;
     private Button? _selectedNavButton;
-    private Panel? _selectedNavBorder;
+    private Panel? _selectedNavIndicator;
     private Form? _currentChildForm;
     private Pen? _sidebarPen;
 
     public MainForm(IdentityGrpcClient grpcClient)
     {
         _grpcClient = grpcClient;
-        _sidebarPen = new Pen(Color.FromArgb(220, 220, 220));
+        _sidebarPen = new Pen(UITheme.Border);
         InitializeComponent();
         UpdateStatusBar();
     }
@@ -27,8 +27,8 @@ public class MainForm : Form
     private void InitializeComponent()
     {
         Text = "QuantumZhou Identity 管理工具";
-        Size = new Size(1200, 800);
-        MinimumSize = new Size(960, 640);
+        Size = new Size(1280, 840);
+        MinimumSize = new Size(1024, 700);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = UITheme.Background;
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -37,12 +37,15 @@ public class MainForm : Form
         var statusStrip = new StatusStrip
         {
             BackColor = UITheme.Background,
-            Dock = DockStyle.Bottom
+            Dock = DockStyle.Bottom,
+            Height = 28,
+            Padding = new Padding(8, 4, 8, 4)
         };
         _lblStatus = new Label
         {
             Text = $"已连接: {_grpcClient.ServerAddress}",
             ForeColor = UITheme.TextSecondary,
+            Font = UITheme.SmallFont,
             AutoSize = true
         };
         statusStrip.Items.Add(new ToolStripControlHost(_lblStatus));
@@ -52,29 +55,29 @@ public class MainForm : Form
         {
             BackColor = UITheme.PrimaryDark,
             Dock = DockStyle.Top,
-            Height = 64
+            Height = 60
         };
 
         var lblTitle = new Label
         {
             Text = "QuantumZhou Identity 管理工具",
-            Font = new Font(UITheme.BodyFont.FontFamily, UITheme.BodyFont.Size + 2, FontStyle.Regular),
+            Font = new Font(UITheme.BodyFont.FontFamily, 14, FontStyle.Regular),
             ForeColor = Color.White,
             AutoSize = true,
-            Location = new Point(24, 20)
+            Location = new Point(20, 18)
         };
 
         var statusIndicator = UITheme.CreateStatusIndicator(true);
-        statusIndicator.Location = new Point(headerPanel.Width - 320, 26);
+        statusIndicator.Location = new Point(headerPanel.Width - 280, 24);
         statusIndicator.Anchor = AnchorStyles.Right;
 
         var lblConnection = new Label
         {
             Text = $"已连接: {_grpcClient.ServerAddress}",
-            Font = UITheme.BodyFont,
-            ForeColor = Color.White,
+            Font = UITheme.SmallFont,
+            ForeColor = Color.FromArgb(200, 210, 230),
             AutoSize = true,
-            Location = new Point(headerPanel.Width - 300, 22),
+            Location = new Point(headerPanel.Width - 260, 20),
             Anchor = AnchorStyles.Right
         };
 
@@ -92,53 +95,47 @@ public class MainForm : Form
 
         var sidePanel = new Panel
         {
-            BackColor = UITheme.CardBackground,
+            BackColor = UITheme.SidebarBg,
             Dock = DockStyle.Left,
-            Width = 220
+            Width = 240,
+            Padding = new Padding(0, 16, 0, 16)
         };
         sidePanel.Paint += SidePanel_Paint;
 
         var lblNav = new Label
         {
             Text = "功能导航",
-            Font = UITheme.SubTitleFont,
-            ForeColor = UITheme.TextPrimary,
+            Font = new Font(UITheme.LabelFont.FontFamily, 10, FontStyle.Bold),
+            ForeColor = UITheme.TextMuted,
             AutoSize = true,
-            Location = new Point(20, 20)
+            Location = new Point(20, 8),
+            Margin = new Padding(0, 0, 0, 8)
         };
         sidePanel.Controls.Add(lblNav);
 
-        var btnUsers = CreateNavButton("用户管理", 60);
-        btnUsers.Click += (s, e) =>
+        var navItems = new[]
         {
-            SetSelectedNavButton(btnUsers);
-            ShowForm(new UserManagementForm(_grpcClient));
+            ("👤 用户管理", typeof(UserManagementForm)),
+            ("📱 应用注册", typeof(AppRegistrationForm)),
+            ("🔗 回调管理", typeof(CallbackManagementForm)),
+            ("🔑 令牌管理", typeof(TokenManagementForm))
         };
-        sidePanel.Controls.Add(btnUsers);
 
-        var btnApps = CreateNavButton("应用注册", 116);
-        btnApps.Click += (s, e) =>
+        int navTop = 40;
+        foreach (var (text, formType) in navItems)
         {
-            SetSelectedNavButton(btnApps);
-            ShowForm(new AppRegistrationForm(_grpcClient));
-        };
-        sidePanel.Controls.Add(btnApps);
-
-        var btnCallbacks = CreateNavButton("回调管理", 172);
-        btnCallbacks.Click += (s, e) =>
-        {
-            SetSelectedNavButton(btnCallbacks);
-            ShowForm(new CallbackManagementForm(_grpcClient));
-        };
-        sidePanel.Controls.Add(btnCallbacks);
-
-        var btnTokens = CreateNavButton("令牌管理", 228);
-        btnTokens.Click += (s, e) =>
-        {
-            SetSelectedNavButton(btnTokens);
-            ShowForm(new TokenManagementForm(_grpcClient));
-        };
-        sidePanel.Controls.Add(btnTokens);
+            var btn = CreateNavButton(text, navTop);
+            btn.Tag = formType;
+            btn.Click += (s, e) =>
+            {
+                SetSelectedNavButton(btn);
+                var form = (Form?)Activator.CreateInstance(formType, _grpcClient);
+                if (form != null)
+                    ShowForm(form);
+            };
+            sidePanel.Controls.Add(btn);
+            navTop += 52;
+        }
 
         mainContainer.Controls.Add(sidePanel);
 
@@ -146,13 +143,20 @@ public class MainForm : Form
         {
             Dock = DockStyle.Fill,
             BackColor = UITheme.Background,
-            Padding = new Padding(16),
+            Padding = new Padding(20),
             AutoScroll = true
         };
         mainContainer.Controls.Add(_contentPanel);
 
-        SetSelectedNavButton(btnUsers);
-        ShowForm(new UserManagementForm(_grpcClient));
+        if (sidePanel.Controls.Count > 1)
+        {
+            var firstBtn = sidePanel.Controls[1] as Button;
+            if (firstBtn != null)
+            {
+                SetSelectedNavButton(firstBtn);
+                ShowForm(new UserManagementForm(_grpcClient));
+            }
+        }
     }
 
     private void SidePanel_Paint(object? sender, PaintEventArgs e)
@@ -169,26 +173,27 @@ public class MainForm : Form
         {
             Text = text,
             FlatStyle = FlatStyle.Flat,
-            BackColor = Color.White,
+            BackColor = Color.Transparent,
             ForeColor = UITheme.TextPrimary,
-            Font = UITheme.BodyFont,
+            Font = new Font(UITheme.BodyFont.FontFamily, 12, FontStyle.Regular),
             TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(20, 0, 0, 0),
-            Location = new Point(0, top),
-            Size = new Size(220, 48),
-            Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top
+            Padding = new Padding(16, 0, 0, 0),
+            Location = new Point(12, top),
+            Size = new Size(216, 44),
+            Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top,
+            Cursor = Cursors.Hand
         };
         btn.FlatAppearance.BorderSize = 0;
 
         btn.MouseEnter += (s, e) =>
         {
             if (btn != _selectedNavButton)
-                btn.BackColor = UITheme.Background;
+                btn.BackColor = UITheme.SidebarHover;
         };
         btn.MouseLeave += (s, e) =>
         {
             if (btn != _selectedNavButton)
-                btn.BackColor = Color.White;
+                btn.BackColor = Color.Transparent;
         };
 
         return btn;
@@ -196,33 +201,36 @@ public class MainForm : Form
 
     private void SetSelectedNavButton(Button btn)
     {
-        if (_selectedNavBorder != null)
+        if (_selectedNavIndicator != null)
         {
             if (_selectedNavButton?.Parent != null)
             {
-                _selectedNavButton.Parent.Controls.Remove(_selectedNavBorder);
+                _selectedNavButton.Parent.Controls.Remove(_selectedNavIndicator);
             }
-            _selectedNavBorder.Dispose();
-            _selectedNavBorder = null;
+            _selectedNavIndicator.Dispose();
+            _selectedNavIndicator = null;
         }
         if (_selectedNavButton != null)
         {
-            _selectedNavButton.BackColor = Color.White;
+            _selectedNavButton.BackColor = Color.Transparent;
+            _selectedNavButton.ForeColor = UITheme.TextPrimary;
         }
 
         _selectedNavButton = btn;
-        btn.BackColor = Color.FromArgb(235, 245, 255);
+        btn.BackColor = UITheme.SidebarSelected;
+        btn.ForeColor = UITheme.Accent;
 
         if (btn.Parent != null)
         {
-            _selectedNavBorder = new Panel
+            _selectedNavIndicator = new Panel
             {
                 BackColor = UITheme.Accent,
-                Size = new Size(4, btn.Height),
-                Location = new Point(btn.Left, btn.Top)
+                Size = new Size(3, btn.Height - 8),
+                Location = new Point(btn.Left, btn.Top + 4)
             };
-            btn.Parent.Controls.Add(_selectedNavBorder);
-            _selectedNavBorder.BringToFront();
+            UITheme.SetRoundedRegion(_selectedNavIndicator, 2);
+            btn.Parent.Controls.Add(_selectedNavIndicator);
+            _selectedNavIndicator.BringToFront();
         }
     }
 
@@ -248,6 +256,7 @@ public class MainForm : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         _currentChildForm?.Dispose();
+        _selectedNavIndicator?.Dispose();
         _sidebarPen?.Dispose();
         _grpcClient?.Dispose();
         UITheme.DisposeResources();

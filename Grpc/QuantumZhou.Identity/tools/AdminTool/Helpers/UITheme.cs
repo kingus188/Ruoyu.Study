@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 namespace AdminTool.Helpers
@@ -35,20 +36,29 @@ namespace AdminTool.Helpers
 
     public static class UITheme
     {
-        public static readonly Color PrimaryDark = Color.FromArgb(45, 55, 72);
-        public static readonly Color Primary = Color.FromArgb(74, 85, 104);
-        public static readonly Color Accent = Color.FromArgb(49, 130, 206);
-        public static readonly Color AccentHover = Color.FromArgb(66, 153, 225);
-        public static readonly Color AccentActive = Color.FromArgb(43, 108, 176);
-        public static readonly Color Success = Color.FromArgb(56, 161, 105);
-        public static readonly Color Warning = Color.FromArgb(214, 158, 46);
-        public static readonly Color Error = Color.FromArgb(229, 62, 62);
-        public static readonly Color Background = Color.FromArgb(247, 250, 252);
+        public static readonly Color PrimaryDark = Color.FromArgb(30, 41, 59);
+        public static readonly Color Primary = Color.FromArgb(51, 65, 85);
+        public static readonly Color Accent = Color.FromArgb(59, 130, 246);
+        public static readonly Color AccentHover = Color.FromArgb(37, 99, 235);
+        public static readonly Color AccentActive = Color.FromArgb(29, 78, 216);
+        public static readonly Color AccentLight = Color.FromArgb(239, 246, 255);
+        public static readonly Color Success = Color.FromArgb(34, 197, 94);
+        public static readonly Color SuccessLight = Color.FromArgb(240, 253, 244);
+        public static readonly Color Warning = Color.FromArgb(245, 158, 11);
+        public static readonly Color WarningLight = Color.FromArgb(255, 251, 235);
+        public static readonly Color Error = Color.FromArgb(239, 68, 68);
+        public static readonly Color ErrorLight = Color.FromArgb(254, 242, 242);
+        public static readonly Color Background = Color.FromArgb(248, 250, 252);
         public static readonly Color CardBackground = Color.White;
-        public static readonly Color TextPrimary = Color.FromArgb(26, 32, 44);
-        public static readonly Color TextSecondary = Color.FromArgb(113, 128, 150);
+        public static readonly Color TextPrimary = Color.FromArgb(15, 23, 42);
+        public static readonly Color TextSecondary = Color.FromArgb(100, 116, 139);
+        public static readonly Color TextMuted = Color.FromArgb(148, 163, 184);
         public static readonly Color Border = Color.FromArgb(226, 232, 240);
+        public static readonly Color BorderLight = Color.FromArgb(241, 245, 249);
         public static readonly Color InputFocusBorder = Accent;
+        public static readonly Color SidebarBg = Color.FromArgb(255, 255, 255);
+        public static readonly Color SidebarHover = Color.FromArgb(248, 250, 252);
+        public static readonly Color SidebarSelected = Color.FromArgb(239, 246, 255);
 
         private static Font? _titleFont;
         private static Font? _subTitleFont;
@@ -58,12 +68,12 @@ namespace AdminTool.Helpers
         private static Font? _monoFont;
         private static readonly object _fontLock = new object();
 
-        public static Font TitleFont => _titleFont ??= FontCache.Create("Microsoft YaHei", 20, FontStyle.Bold);
-        public static Font SubTitleFont => _subTitleFont ??= FontCache.Create("Microsoft YaHei", 16, FontStyle.Bold);
-        public static Font BodyFont => _bodyFont ??= FontCache.Create("Microsoft YaHei", 14, FontStyle.Regular);
-        public static Font LabelFont => _labelFont ??= FontCache.Create("Microsoft YaHei", 13, FontStyle.Regular);
-        public static Font SmallFont => _smallFont ??= FontCache.Create("Microsoft YaHei", 12, FontStyle.Regular);
-        public static Font MonoFont => _monoFont ??= FontCache.Create("Consolas", 14, FontStyle.Regular);
+        public static Font TitleFont => _titleFont ??= FontCache.Create("Microsoft YaHei", 22, FontStyle.Bold);
+        public static Font SubTitleFont => _subTitleFont ??= FontCache.Create("Microsoft YaHei", 15, FontStyle.Bold);
+        public static Font BodyFont => _bodyFont ??= FontCache.Create("Microsoft YaHei", 13, FontStyle.Regular);
+        public static Font LabelFont => _labelFont ??= FontCache.Create("Microsoft YaHei", 12, FontStyle.Regular);
+        public static Font SmallFont => _smallFont ??= FontCache.Create("Microsoft YaHei", 11, FontStyle.Regular);
+        public static Font MonoFont => _monoFont ??= FontCache.Create("Consolas", 13, FontStyle.Regular);
 
         public static void DisposeResources()
         {
@@ -78,13 +88,14 @@ namespace AdminTool.Helpers
                 BackColor = Accent,
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
-                Font = BodyFont,
-                Size = new Size(120, 42),
-                Cursor = Cursors.Hand
+                Font = new Font(BodyFont.FontFamily, 12, FontStyle.Regular),
+                Size = new Size(120, 40),
+                Cursor = Cursors.Hand,
+                Margin = new Padding(4)
             };
             btn.FlatAppearance.BorderSize = 0;
             btn.FlatAppearance.BorderColor = Accent;
-            ApplyHoverEffect(btn, Accent, AccentHover);
+            ApplyHoverEffect(btn, Accent, AccentHover, AccentActive);
             return btn;
         }
 
@@ -96,13 +107,14 @@ namespace AdminTool.Helpers
                 BackColor = Color.White,
                 ForeColor = Primary,
                 FlatStyle = FlatStyle.Flat,
-                Font = BodyFont,
-                Size = new Size(120, 42),
-                Cursor = Cursors.Hand
+                Font = new Font(BodyFont.FontFamily, 12, FontStyle.Regular),
+                Size = new Size(120, 40),
+                Cursor = Cursors.Hand,
+                Margin = new Padding(4)
             };
             btn.FlatAppearance.BorderSize = 1;
             btn.FlatAppearance.BorderColor = Border;
-            ApplyHoverEffect(btn, Color.White, Background);
+            ApplyHoverEffect(btn, Color.White, Background, Color.FromArgb(241, 245, 249));
             return btn;
         }
 
@@ -114,13 +126,32 @@ namespace AdminTool.Helpers
                 BackColor = Error,
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
-                Font = BodyFont,
-                Size = new Size(120, 42),
-                Cursor = Cursors.Hand
+                Font = new Font(BodyFont.FontFamily, 12, FontStyle.Regular),
+                Size = new Size(120, 40),
+                Cursor = Cursors.Hand,
+                Margin = new Padding(4)
             };
             btn.FlatAppearance.BorderSize = 0;
             btn.FlatAppearance.BorderColor = Error;
-            ApplyHoverEffect(btn, Error, Color.FromArgb(245, 101, 101));
+            ApplyHoverEffect(btn, Error, Color.FromArgb(220, 38, 38), Color.FromArgb(185, 28, 28));
+            return btn;
+        }
+
+        public static Button CreateGhostButton(string text)
+        {
+            var btn = new Button
+            {
+                Text = text,
+                BackColor = Color.Transparent,
+                ForeColor = TextSecondary,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font(BodyFont.FontFamily, 12, FontStyle.Regular),
+                Size = new Size(120, 40),
+                Cursor = Cursors.Hand,
+                Margin = new Padding(4)
+            };
+            btn.FlatAppearance.BorderSize = 0;
+            ApplyHoverEffect(btn, Color.Transparent, Color.FromArgb(241, 245, 249), Color.FromArgb(226, 232, 240));
             return btn;
         }
 
@@ -132,7 +163,9 @@ namespace AdminTool.Helpers
                 ForeColor = TextPrimary,
                 Font = BodyFont,
                 Size = new Size(220, 36),
-                BorderStyle = BorderStyle.FixedSingle
+                BorderStyle = BorderStyle.FixedSingle,
+                Padding = new Padding(8, 4, 8, 4),
+                Margin = new Padding(4)
             };
             ApplyFocusEffect(txt, Border, InputFocusBorder);
             return txt;
@@ -143,17 +176,32 @@ namespace AdminTool.Helpers
             var panel = new Panel
             {
                 BackColor = CardBackground,
-                BorderStyle = BorderStyle.FixedSingle,
-                Padding = new Padding(16),
+                BorderStyle = BorderStyle.None,
+                Padding = new Padding(24),
+                Margin = new Padding(0, 0, 0, 16),
                 Size = new Size(400, 300)
             };
             panel.Paint += (sender, e) =>
             {
-                using (var pen = new Pen(Border, 1))
-                {
-                    var rect = new Rectangle(0, 0, panel.Width - 1, panel.Height - 1);
-                    e.Graphics.DrawRectangle(pen, rect);
-                }
+                DrawRoundedBorder(e.Graphics, panel.ClientRectangle, Border, 1, 8);
+                DrawCardShadow(e.Graphics, panel.ClientRectangle, 8);
+            };
+            return panel;
+        }
+
+        public static Panel CreateModernCard()
+        {
+            var panel = new Panel
+            {
+                BackColor = CardBackground,
+                BorderStyle = BorderStyle.None,
+                Padding = new Padding(24),
+                Margin = new Padding(0, 0, 0, 16)
+            };
+            panel.Paint += (sender, e) =>
+            {
+                DrawRoundedBorder(e.Graphics, panel.ClientRectangle, Border, 1, 12);
+                DrawCardShadow(e.Graphics, panel.ClientRectangle, 12);
             };
             return panel;
         }
@@ -165,10 +213,10 @@ namespace AdminTool.Helpers
                 Text = text,
                 BackColor = backColor,
                 ForeColor = foreColor,
-                Font = FontCache.Create("Microsoft YaHei", 9, FontStyle.Bold),
+                Font = FontCache.Create("Microsoft YaHei", 10, FontStyle.Bold),
                 AutoSize = true,
                 TextAlign = ContentAlignment.MiddleCenter,
-                Padding = new Padding(6, 2, 6, 2),
+                Padding = new Padding(8, 3, 8, 3),
                 Margin = new Padding(4)
             };
             return lbl;
@@ -178,19 +226,27 @@ namespace AdminTool.Helpers
         {
             var panel = new Panel
             {
-                Size = new Size(12, 12),
-                BackColor = isActive ? Success : Error,
+                Size = new Size(10, 10),
+                BackColor = Color.Transparent,
                 BorderStyle = BorderStyle.None
             };
             panel.Paint += (sender, e) =>
             {
-                using (var brush = new SolidBrush(panel.BackColor))
-                {
-                    e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                    e.Graphics.FillEllipse(brush, 0, 0, panel.Width - 1, panel.Height - 1);
-                }
+                using var brush = new SolidBrush(isActive ? Success : Error);
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                e.Graphics.FillEllipse(brush, 1, 1, panel.Width - 3, panel.Height - 3);
+                using var pen = new Pen(isActive ? Color.FromArgb(34, 197, 94) : Color.FromArgb(239, 68, 68), 1);
+                e.Graphics.DrawEllipse(pen, 1, 1, panel.Width - 3, panel.Height - 3);
             };
             return panel;
+        }
+
+        public static void ApplyHoverEffect(Button btn, Color normal, Color hover, Color active)
+        {
+            btn.MouseEnter += (sender, e) => btn.BackColor = hover;
+            btn.MouseLeave += (sender, e) => btn.BackColor = normal;
+            btn.MouseDown += (sender, e) => btn.BackColor = active;
+            btn.MouseUp += (sender, e) => btn.BackColor = hover;
         }
 
         public static void ApplyHoverEffect(Button btn, Color normal, Color hover)
@@ -204,10 +260,68 @@ namespace AdminTool.Helpers
             txt.Enter += (sender, e) =>
             {
                 txt.BackColor = Color.White;
+                txt.BorderStyle = BorderStyle.FixedSingle;
             };
             txt.Leave += (sender, e) =>
             {
                 txt.BackColor = Color.White;
+                txt.BorderStyle = BorderStyle.FixedSingle;
+            };
+        }
+
+        public static void DrawRoundedBorder(Graphics g, Rectangle rect, Color color, int thickness, int radius)
+        {
+            using var path = GetRoundedRect(rect, radius);
+            using var pen = new Pen(color, thickness);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.DrawPath(pen, path);
+        }
+
+        public static void DrawRoundedRect(Graphics g, Rectangle rect, Color color, int radius)
+        {
+            using var path = GetRoundedRect(rect, radius);
+            using var brush = new SolidBrush(color);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.FillPath(brush, path);
+        }
+
+        public static void DrawCardShadow(Graphics g, Rectangle rect, int radius)
+        {
+            var shadowRect = new Rectangle(rect.X + 2, rect.Y + 2, rect.Width - 4, rect.Height - 4);
+            using var path = GetRoundedRect(shadowRect, radius);
+            for (int i = 0; i < 3; i++)
+            {
+                int alpha = 12 - i * 3;
+                using var pen = new Pen(Color.FromArgb(alpha, 0, 0, 0), 1);
+                var inflateRect = Rectangle.Inflate(shadowRect, i, i);
+                using var shadowPath = GetRoundedRect(inflateRect, radius + i);
+                g.DrawPath(pen, shadowPath);
+            }
+        }
+
+        public static GraphicsPath GetRoundedRect(Rectangle rect, int radius)
+        {
+            var path = new GraphicsPath();
+            int diameter = radius * 2;
+            var arc = new Rectangle(rect.Location, new Size(diameter, diameter));
+
+            path.AddArc(arc, 180, 90);
+            arc.X = rect.Right - diameter;
+            path.AddArc(arc, 270, 90);
+            arc.Y = rect.Bottom - diameter;
+            path.AddArc(arc, 0, 90);
+            arc.X = rect.Left;
+            path.AddArc(arc, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
+        public static void SetRoundedRegion(Control control, int radius)
+        {
+            control.Region = new Region(GetRoundedRect(new Rectangle(0, 0, control.Width, control.Height), radius));
+            control.SizeChanged += (s, e) =>
+            {
+                control.Region = new Region(GetRoundedRect(new Rectangle(0, 0, control.Width, control.Height), radius));
             };
         }
     }

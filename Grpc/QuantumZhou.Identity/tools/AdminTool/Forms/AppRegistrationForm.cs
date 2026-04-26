@@ -32,7 +32,7 @@ public class AppRegistrationForm : Form
         BackColor = UITheme.Background;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScroll = true;
-        Padding = new Padding(16);
+        Padding = new Padding(20);
 
         var rootPanel = new TableLayoutPanel
         {
@@ -43,61 +43,51 @@ public class AppRegistrationForm : Form
             Padding = new Padding(0)
         };
         rootPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 220F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 240F));
         rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 320F));
 
-        // Card: Create App
-        var cardCreate = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle,
-            Padding = new Padding(20)
-        };
+        var cardCreate = UITheme.CreateModernCard();
+        cardCreate.Dock = DockStyle.Fill;
+        cardCreate.Padding = new Padding(24);
 
         var createInner = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 4,
             RowCount = 3,
-            BackColor = Color.White
+            BackColor = UITheme.CardBackground
         };
         createInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80F));
         createInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
         createInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80F));
         createInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
         createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
-        createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
-        createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
+        createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
+        createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
 
-        var lblCreateTitle = new Label
-        {
-            Text = "创建应用注册",
-            Font = UITheme.SubTitleFont,
-            ForeColor = UITheme.TextPrimary,
-            AutoSize = true,
-            Dock = DockStyle.Fill
-        };
+        var lblCreateTitle = UiHelper.CreateFormTitle("📱 创建应用注册");
         createInner.SetColumnSpan(lblCreateTitle, 4);
         createInner.Controls.Add(lblCreateTitle, 0, 0);
 
-        var lblAppName = new Label { Text = "应用名称", Font = UITheme.LabelFont, AutoSize = true, Dock = DockStyle.Fill };
+        var lblAppName = new Label { Text = "应用名称", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
         createInner.Controls.Add(lblAppName, 0, 1);
 
         _txtAppName = UITheme.CreateTextBox();
         _txtAppName.Dock = DockStyle.Fill;
+        _txtAppName.Margin = new Padding(0, 4, 8, 4);
         createInner.Controls.Add(_txtAppName, 1, 1);
 
-        var lblCallbackUrl = new Label { Text = "回调URL", Font = UITheme.LabelFont, AutoSize = true, Dock = DockStyle.Fill };
+        var lblCallbackUrl = new Label { Text = "回调URL", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
         createInner.Controls.Add(lblCallbackUrl, 2, 1);
 
         _txtCallbackUrl = UITheme.CreateTextBox();
         _txtCallbackUrl.Dock = DockStyle.Fill;
+        _txtCallbackUrl.Margin = new Padding(0, 4, 0, 4);
         createInner.Controls.Add(_txtCallbackUrl, 3, 1);
 
         _btnCreate = UITheme.CreatePrimaryButton("创建应用");
         _btnCreate.Dock = DockStyle.Left;
-        _btnCreate.Size = new Size(140, 42);
+        _btnCreate.Size = new Size(140, 40);
         _btnCreate.Click += BtnCreate_Click;
         createInner.Controls.Add(_btnCreate, 0, 2);
         createInner.SetColumnSpan(_btnCreate, 2);
@@ -105,30 +95,25 @@ public class AppRegistrationForm : Form
         cardCreate.Controls.Add(createInner);
         rootPanel.Controls.Add(cardCreate, 0, 0);
 
-        // Card: Result
-        var cardResult = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle,
-            Padding = new Padding(20),
-            Margin = new Padding(0, 16, 0, 0)
-        };
+        var cardResult = UITheme.CreateModernCard();
+        cardResult.Dock = DockStyle.Fill;
+        cardResult.Padding = new Padding(24);
+        cardResult.Margin = new Padding(0, 16, 0, 0);
 
         var resultInner = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 3,
             RowCount = 5,
-            BackColor = Color.White
+            BackColor = UITheme.CardBackground
         };
         resultInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100F));
         resultInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         resultInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100F));
         resultInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
-        resultInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
-        resultInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
-        resultInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
+        resultInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+        resultInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+        resultInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
         resultInner.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         var lblResultTitle = new Label
@@ -146,18 +131,22 @@ public class AppRegistrationForm : Form
         {
             Text = "App ID:",
             Font = new Font(UITheme.LabelFont, FontStyle.Bold),
+            ForeColor = UITheme.TextPrimary,
             AutoSize = true,
-            Dock = DockStyle.Fill
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 8, 0, 0)
         };
         resultInner.Controls.Add(lblAppId, 0, 1);
 
         var pnlAppId = new Panel
         {
             Dock = DockStyle.Fill,
-            BackColor = Color.FromArgb(247, 250, 252),
-            BorderStyle = BorderStyle.FixedSingle,
-            Padding = new Padding(6, 8, 6, 8)
+            BackColor = UITheme.AccentLight,
+            BorderStyle = BorderStyle.None,
+            Padding = new Padding(8, 8, 8, 8),
+            Margin = new Padding(0, 4, 8, 4)
         };
+        UITheme.SetRoundedRegion(pnlAppId, 8);
         _lblResultAppId = new Label
         {
             Text = "-",
@@ -179,18 +168,22 @@ public class AppRegistrationForm : Form
         {
             Text = "App Secret:",
             Font = new Font(UITheme.LabelFont, FontStyle.Bold),
+            ForeColor = UITheme.TextPrimary,
             AutoSize = true,
-            Dock = DockStyle.Fill
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 8, 0, 0)
         };
         resultInner.Controls.Add(lblAppSecret, 0, 2);
 
         var pnlAppSecret = new Panel
         {
             Dock = DockStyle.Fill,
-            BackColor = Color.FromArgb(254, 252, 232),
-            BorderStyle = BorderStyle.FixedSingle,
-            Padding = new Padding(6, 8, 6, 8)
+            BackColor = UITheme.WarningLight,
+            BorderStyle = BorderStyle.None,
+            Padding = new Padding(8, 8, 8, 8),
+            Margin = new Padding(0, 4, 8, 4)
         };
+        UITheme.SetRoundedRegion(pnlAppSecret, 8);
         _lblResultAppSecret = new Label
         {
             Text = "-",
@@ -210,11 +203,12 @@ public class AppRegistrationForm : Form
 
         var lblWarning = new Label
         {
-            Text = "警告: AppSecret 仅在此显示一次，请务必复制保存！",
+            Text = "⚠️ 警告: AppSecret 仅在此显示一次，请务必复制保存！",
             Font = new Font(UITheme.LabelFont, FontStyle.Bold),
             ForeColor = UITheme.Error,
             AutoSize = true,
-            Dock = DockStyle.Fill
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 8, 0, 0)
         };
         resultInner.SetColumnSpan(lblWarning, 3);
         resultInner.Controls.Add(lblWarning, 0, 3);

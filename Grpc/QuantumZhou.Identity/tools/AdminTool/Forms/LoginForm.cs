@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using AdminTool.Configuration;
@@ -27,9 +28,9 @@ public class LoginForm : Form
 
     private void InitializeComponent()
     {
-        Text = "QuantumZhou Identity 管理工具 - 连接配置";
-        Size = new Size(560, 520);
-        MinimumSize = new Size(460, 440);
+        Text = "QuantumZhou Identity 管理工具";
+        Size = new Size(520, 600);
+        MinimumSize = new Size(480, 520);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.Sizable;
         MaximizeBox = true;
@@ -37,45 +38,82 @@ public class LoginForm : Form
         BackColor = UITheme.Background;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScroll = true;
+        Padding = new Padding(20);
 
-        var topPanel = new Panel
+        var rootPanel = new TableLayoutPanel
         {
-            BackColor = UITheme.PrimaryDark,
-            Dock = DockStyle.Top,
-            Height = 80
+            Dock = DockStyle.Fill,
+            BackColor = UITheme.Background,
+            ColumnCount = 1,
+            RowCount = 3,
+            Padding = new Padding(0)
         };
+        rootPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 100F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
+
+        var headerPanel = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UITheme.Background,
+            Padding = new Padding(0, 16, 0, 8)
+        };
+
+        var iconPanel = UiHelper.CreateIconPanel("🔐", UITheme.AccentLight, UITheme.Accent, 56);
+        iconPanel.Location = new Point((headerPanel.Width - iconPanel.Width) / 2, 0);
+        iconPanel.Anchor = AnchorStyles.Top;
 
         var lblBrand = new Label
         {
             Text = "QuantumZhou Identity",
             Font = UITheme.TitleFont,
-            ForeColor = Color.White,
+            ForeColor = UITheme.TextPrimary,
             AutoSize = true,
-            Location = new Point(0, 16),
+            Location = new Point(0, 64),
         };
 
         var lblSubBrand = new Label
         {
-            Text = "管理工具",
-            Font = UITheme.SubTitleFont,
-            ForeColor = Color.FromArgb(200, 200, 200),
+            Text = "管理工具登录",
+            Font = UITheme.BodyFont,
+            ForeColor = UITheme.TextSecondary,
             AutoSize = true,
-            Location = new Point(0, 50),
+            Location = new Point(0, 96),
         };
 
-        topPanel.Controls.Add(lblSubBrand);
-        topPanel.Controls.Add(lblBrand);
-        CenterLabelInPanel(topPanel, lblBrand, 16);
-        CenterLabelInPanel(topPanel, lblSubBrand, 50);
-
-        var cardPanel = new Panel
+        headerPanel.Controls.Add(iconPanel);
+        headerPanel.Controls.Add(lblSubBrand);
+        headerPanel.Controls.Add(lblBrand);
+        CenterLabelInPanel(headerPanel, lblBrand, 64);
+        CenterLabelInPanel(headerPanel, lblSubBrand, 96);
+        iconPanel.Left = (headerPanel.Width - iconPanel.Width) / 2;
+        headerPanel.Layout += (s, e) =>
         {
-            BackColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle,
-            Location = new Point(20, 96),
-            Size = new Size(500, 380),
-            Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top,
+            iconPanel.Left = (headerPanel.Width - iconPanel.Width) / 2;
         };
+
+        rootPanel.Controls.Add(headerPanel, 0, 0);
+
+        var cardPanel = UITheme.CreateModernCard();
+        cardPanel.Dock = DockStyle.Fill;
+        cardPanel.Margin = new Padding(8, 0, 8, 0);
+        cardPanel.Padding = new Padding(28, 24, 28, 24);
+
+        var cardLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 9,
+            BackColor = UITheme.CardBackground
+        };
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32F));
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72F));
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72F));
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72F));
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         var lblTitle = new Label
         {
@@ -83,56 +121,33 @@ public class LoginForm : Form
             Font = UITheme.SubTitleFont,
             ForeColor = UITheme.TextPrimary,
             AutoSize = true,
-            Location = new Point(24, 16)
+            Dock = DockStyle.Fill
         };
+        cardLayout.Controls.Add(lblTitle, 0, 0);
 
-        var lblServer = new Label
+        cardLayout.Controls.Add(CreateInputGroup("服务地址", "http://localhost:5001", out _txtServerAddress, false), 0, 1);
+        cardLayout.Controls.Add(CreateInputGroup("App ID", "", out _txtAppId, false), 0, 2);
+        cardLayout.Controls.Add(CreateInputGroup("App Secret", "", out _txtAppSecret, true), 0, 3);
+
+        var buttonPanel = new FlowLayoutPanel
         {
-            Text = "服务地址",
-            AutoSize = true,
-            Location = new Point(24, 60)
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            BackColor = UITheme.CardBackground,
+            Margin = new Padding(0, 8, 0, 0)
         };
-
-        _txtServerAddress = UITheme.CreateTextBox();
-        _txtServerAddress.Text = "http://localhost:5001";
-        _txtServerAddress.Location = new Point(24, 82);
-        _txtServerAddress.Size = new Size(450, 28);
-        _txtServerAddress.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-
-        var lblAppId = new Label
-        {
-            Text = "App ID",
-            AutoSize = true,
-            Location = new Point(24, 126)
-        };
-
-        _txtAppId = UITheme.CreateTextBox();
-        _txtAppId.Location = new Point(24, 148);
-        _txtAppId.Size = new Size(450, 28);
-        _txtAppId.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-
-        var lblAppSecret = new Label
-        {
-            Text = "App Secret",
-            AutoSize = true,
-            Location = new Point(24, 192)
-        };
-
-        _txtAppSecret = UITheme.CreateTextBox();
-        _txtAppSecret.UseSystemPasswordChar = true;
-        _txtAppSecret.Location = new Point(24, 214);
-        _txtAppSecret.Size = new Size(450, 28);
-        _txtAppSecret.Anchor = AnchorStyles.Left | AnchorStyles.Right;
 
         _btnConnect = UITheme.CreatePrimaryButton("连接并登录");
-        _btnConnect.Location = new Point(24, 264);
         _btnConnect.Size = new Size(140, 40);
         _btnConnect.Click += BtnConnect_Click;
+        buttonPanel.Controls.Add(_btnConnect);
 
         _btnSaveConfig = UITheme.CreateSecondaryButton("保存配置");
-        _btnSaveConfig.Location = new Point(180, 264);
-        _btnSaveConfig.Size = new Size(140, 40);
+        _btnSaveConfig.Size = new Size(120, 40);
         _btnSaveConfig.Click += BtnSaveConfig_Click;
+        buttonPanel.Controls.Add(_btnSaveConfig);
+
+        cardLayout.Controls.Add(buttonPanel, 0, 4);
 
         _lblStatus = new Label
         {
@@ -140,19 +155,66 @@ public class LoginForm : Form
             Font = UITheme.SmallFont,
             ForeColor = UITheme.TextSecondary,
             AutoSize = true,
-            Location = new Point(24, 324)
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 8, 0, 0)
         };
+        cardLayout.Controls.Add(_lblStatus, 0, 5);
 
-        cardPanel.Controls.AddRange(new Control[] {
-            lblTitle, lblServer, _txtServerAddress,
-            lblAppId, _txtAppId, lblAppSecret, _txtAppSecret,
-            _btnConnect, _btnSaveConfig, _lblStatus
-        });
+        cardPanel.Controls.Add(cardLayout);
+        rootPanel.Controls.Add(cardPanel, 0, 1);
 
-        Controls.Add(cardPanel);
-        Controls.Add(topPanel);
+        var footerPanel = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UITheme.Background
+        };
+        var lblFooter = new Label
+        {
+            Text = "QuantumZhou Identity Admin Tool",
+            Font = UITheme.SmallFont,
+            ForeColor = UITheme.TextMuted,
+            AutoSize = true,
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleCenter
+        };
+        footerPanel.Controls.Add(lblFooter);
+        rootPanel.Controls.Add(footerPanel, 0, 2);
+
+        Controls.Add(rootPanel);
 
         _grpcClient = new IdentityGrpcClient();
+    }
+
+    private Panel CreateInputGroup(string label, string placeholder, out TextBox textBox, bool isPassword)
+    {
+        var panel = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UITheme.CardBackground
+        };
+
+        var lbl = new Label
+        {
+            Text = label,
+            Font = UITheme.LabelFont,
+            ForeColor = UITheme.TextSecondary,
+            AutoSize = true,
+            Location = new Point(0, 4)
+        };
+        panel.Controls.Add(lbl);
+
+        textBox = UITheme.CreateTextBox();
+        textBox.Text = placeholder;
+        textBox.Location = new Point(0, 28);
+        textBox.Size = new Size(panel.Width, 36);
+        textBox.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
+        if (isPassword)
+        {
+            textBox.UseSystemPasswordChar = true;
+        }
+        panel.Controls.Add(textBox);
+
+        return panel;
     }
 
     private void CenterLabelInPanel(Panel panel, Label label, int y)
@@ -183,19 +245,19 @@ public class LoginForm : Form
 
         if (string.IsNullOrEmpty(address))
         {
-            ShowStatus("请输入服务地址", Color.Red);
+            ShowStatus("请输入服务地址", UITheme.Error);
             return;
         }
 
         if (string.IsNullOrEmpty(appId) || string.IsNullOrEmpty(appSecret))
         {
-            ShowStatus("请输入 AppId 和 AppSecret", Color.Red);
+            ShowStatus("请输入 AppId 和 AppSecret", UITheme.Error);
             return;
         }
 
         _btnConnect.Enabled = false;
         _btnConnect.Text = "连接中...";
-        ShowStatus("正在连接服务...", Color.Gray);
+        ShowStatus("正在连接服务...", UITheme.TextSecondary);
 
         try
         {
@@ -208,7 +270,7 @@ public class LoginForm : Form
             if (success)
             {
                 Logger.Info("Connection successful, opening main form");
-                ShowStatus("连接成功！", Color.Green);
+                ShowStatus("连接成功！", UITheme.Success);
                 await Task.Delay(500);
 
                 var mainForm = new MainForm(_grpcClient);
@@ -219,18 +281,18 @@ public class LoginForm : Form
             else
             {
                 Logger.Warn($"Connection failed: {message}");
-                ShowStatus(message, Color.Red);
+                ShowStatus(message, UITheme.Error);
             }
         }
         catch (ObjectDisposedException ex)
         {
             Logger.Error("Client was disposed during connect", ex);
-            ShowStatus("客户端已释放，请重启应用", Color.Red);
+            ShowStatus("客户端已释放，请重启应用", UITheme.Error);
         }
         catch (Exception ex)
         {
             Logger.Error($"Unexpected connect error: {ex.Message}", ex);
-            ShowStatus($"连接异常: {ex.Message}", Color.Red);
+            ShowStatus($"连接异常: {ex.Message}", UITheme.Error);
         }
         finally
         {
@@ -259,19 +321,19 @@ public class LoginForm : Form
             var error = SettingsManager.Validate(settings);
             if (!string.IsNullOrEmpty(error))
             {
-                ShowStatus(error, Color.Red);
+                ShowStatus(error, UITheme.Error);
                 return;
             }
 
             SettingsManager.Save(settings);
             Program.Settings = settings;
             Logger.Info("Configuration saved");
-            ShowStatus("配置已保存", Color.Green);
+            ShowStatus("配置已保存", UITheme.Success);
         }
         catch (Exception ex)
         {
             Logger.Error($"Failed to save config: {ex.Message}", ex);
-            ShowStatus($"保存失败: {ex.Message}", Color.Red);
+            ShowStatus($"保存失败: {ex.Message}", UITheme.Error);
         }
     }
 

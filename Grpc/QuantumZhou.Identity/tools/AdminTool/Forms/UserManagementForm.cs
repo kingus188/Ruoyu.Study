@@ -43,7 +43,7 @@ public class UserManagementForm : Form
         BackColor = UITheme.Background;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScroll = true;
-        Padding = new Padding(16);
+        Padding = new Padding(20);
 
         var rootPanel = new TableLayoutPanel
         {
@@ -54,78 +54,70 @@ public class UserManagementForm : Form
             Padding = new Padding(0)
         };
         rootPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 240F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 130F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 340F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 260F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 140F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 360F));
 
-        // Card: Create User
-        var cardCreate = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle,
-            Padding = new Padding(20)
-        };
+        var cardCreate = UITheme.CreateModernCard();
+        cardCreate.Dock = DockStyle.Fill;
+        cardCreate.Padding = new Padding(24);
 
         var createInner = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 4,
             RowCount = 4,
-            BackColor = Color.White
+            BackColor = UITheme.CardBackground
         };
         createInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80F));
         createInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
         createInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80F));
         createInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-        createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
-        createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
-        createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
-        createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
+        createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 32F));
+        createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
+        createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
+        createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
 
-        var lblCreateTitle = new Label
-        {
-            Text = "创建用户",
-            Font = UITheme.SubTitleFont,
-            ForeColor = UITheme.TextPrimary,
-            AutoSize = true,
-            Dock = DockStyle.Fill
-        };
+        var lblCreateTitle = UiHelper.CreateFormTitle("👤 创建用户");
         createInner.SetColumnSpan(lblCreateTitle, 4);
         createInner.Controls.Add(lblCreateTitle, 0, 0);
 
-        var lblUsername = new Label { Text = "用户名", Font = UITheme.LabelFont, AutoSize = true, Dock = DockStyle.Fill };
+        var lblUsername = new Label { Text = "用户名", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
         createInner.Controls.Add(lblUsername, 0, 1);
 
         _txtNewUsername = UITheme.CreateTextBox();
         _txtNewUsername.Dock = DockStyle.Fill;
+        _txtNewUsername.Margin = new Padding(0, 4, 8, 4);
         createInner.Controls.Add(_txtNewUsername, 1, 1);
 
-        var lblPassword = new Label { Text = "密码", Font = UITheme.LabelFont, AutoSize = true, Dock = DockStyle.Fill };
+        var lblPassword = new Label { Text = "密码", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
         createInner.Controls.Add(lblPassword, 2, 1);
 
         _txtNewPassword = UITheme.CreateTextBox();
         _txtNewPassword.UseSystemPasswordChar = true;
         _txtNewPassword.Dock = DockStyle.Fill;
+        _txtNewPassword.Margin = new Padding(0, 4, 0, 4);
         createInner.Controls.Add(_txtNewPassword, 3, 1);
 
-        var lblDisplayName = new Label { Text = "显示名称", Font = UITheme.LabelFont, AutoSize = true, Dock = DockStyle.Fill };
+        var lblDisplayName = new Label { Text = "显示名称", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
         createInner.Controls.Add(lblDisplayName, 0, 2);
 
         _txtNewDisplayName = UITheme.CreateTextBox();
         _txtNewDisplayName.Dock = DockStyle.Fill;
+        _txtNewDisplayName.Margin = new Padding(0, 4, 8, 4);
         createInner.Controls.Add(_txtNewDisplayName, 1, 2);
 
-        var lblRemark = new Label { Text = "备注", Font = UITheme.LabelFont, AutoSize = true, Dock = DockStyle.Fill };
+        var lblRemark = new Label { Text = "备注", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
         createInner.Controls.Add(lblRemark, 2, 2);
 
         _txtNewRemark = UITheme.CreateTextBox();
         _txtNewRemark.Dock = DockStyle.Fill;
+        _txtNewRemark.Margin = new Padding(0, 4, 0, 4);
         createInner.Controls.Add(_txtNewRemark, 3, 2);
 
         _btnCreateUser = UITheme.CreatePrimaryButton("创建用户");
         _btnCreateUser.Dock = DockStyle.Left;
-        _btnCreateUser.Size = new Size(140, 42);
+        _btnCreateUser.Size = new Size(140, 40);
         _btnCreateUser.Click += BtnCreateUser_Click;
         createInner.Controls.Add(_btnCreateUser, 0, 3);
         createInner.SetColumnSpan(_btnCreateUser, 2);
@@ -133,45 +125,34 @@ public class UserManagementForm : Form
         cardCreate.Controls.Add(createInner);
         rootPanel.Controls.Add(cardCreate, 0, 0);
 
-        // Card: Query User
-        var cardQuery = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle,
-            Padding = new Padding(20),
-            Margin = new Padding(0, 16, 0, 0)
-        };
+        var cardQuery = UITheme.CreateModernCard();
+        cardQuery.Dock = DockStyle.Fill;
+        cardQuery.Padding = new Padding(24);
+        cardQuery.Margin = new Padding(0, 16, 0, 0);
 
         var queryInner = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 3,
             RowCount = 2,
-            BackColor = Color.White
+            BackColor = UITheme.CardBackground
         };
         queryInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80F));
         queryInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         queryInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140F));
-        queryInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
-        queryInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
+        queryInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 32F));
+        queryInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
 
-        var lblQueryTitle = new Label
-        {
-            Text = "查询用户",
-            Font = UITheme.SubTitleFont,
-            ForeColor = UITheme.TextPrimary,
-            AutoSize = true,
-            Dock = DockStyle.Fill
-        };
+        var lblQueryTitle = UiHelper.CreateFormTitle("🔍 查询用户");
         queryInner.SetColumnSpan(lblQueryTitle, 3);
         queryInner.Controls.Add(lblQueryTitle, 0, 0);
 
-        var lblQueryUsername = new Label { Text = "用户名", Font = UITheme.LabelFont, AutoSize = true, Dock = DockStyle.Fill };
+        var lblQueryUsername = new Label { Text = "用户名", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
         queryInner.Controls.Add(lblQueryUsername, 0, 1);
 
         _txtQueryUsername = UITheme.CreateTextBox();
         _txtQueryUsername.Dock = DockStyle.Fill;
+        _txtQueryUsername.Margin = new Padding(0, 4, 8, 4);
         queryInner.Controls.Add(_txtQueryUsername, 1, 1);
 
         _btnQuery = UITheme.CreatePrimaryButton("查询");
@@ -182,79 +163,69 @@ public class UserManagementForm : Form
         cardQuery.Controls.Add(queryInner);
         rootPanel.Controls.Add(cardQuery, 0, 1);
 
-        // Card: User Details
-        var cardDetails = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle,
-            Padding = new Padding(20),
-            Margin = new Padding(0, 16, 0, 0)
-        };
+        var cardDetails = UITheme.CreateModernCard();
+        cardDetails.Dock = DockStyle.Fill;
+        cardDetails.Padding = new Padding(24);
+        cardDetails.Margin = new Padding(0, 16, 0, 0);
 
         var detailsInner = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 4,
             RowCount = 6,
-            BackColor = Color.White
+            BackColor = UITheme.CardBackground
         };
         detailsInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100F));
         detailsInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
         detailsInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140F));
         detailsInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140F));
-        detailsInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
-        detailsInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-        detailsInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-        detailsInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-        detailsInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-        detailsInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
+        detailsInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 32F));
+        detailsInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
+        detailsInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
+        detailsInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
+        detailsInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
+        detailsInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
 
-        var lblDetailsTitle = new Label
-        {
-            Text = "用户详情",
-            Font = UITheme.SubTitleFont,
-            ForeColor = UITheme.TextPrimary,
-            AutoSize = true,
-            Dock = DockStyle.Fill
-        };
+        var lblDetailsTitle = UiHelper.CreateFormTitle("📋 用户详情");
         detailsInner.SetColumnSpan(lblDetailsTitle, 4);
         detailsInner.Controls.Add(lblDetailsTitle, 0, 0);
 
-        var lblUserId = new Label { Text = "用户ID", Font = UITheme.LabelFont, AutoSize = true, Dock = DockStyle.Fill };
+        var lblUserId = new Label { Text = "用户ID", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
         detailsInner.Controls.Add(lblUserId, 0, 1);
 
-        _lblUserId = new Label { Text = "-", Font = UITheme.BodyFont, ForeColor = UITheme.TextPrimary, AutoSize = true, Dock = DockStyle.Fill };
+        _lblUserId = new Label { Text = "-", Font = UITheme.BodyFont, ForeColor = UITheme.TextPrimary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
         detailsInner.Controls.Add(_lblUserId, 1, 1);
 
-        var lblUsernameVal = new Label { Text = "用户名", Font = UITheme.LabelFont, AutoSize = true, Dock = DockStyle.Fill };
+        var lblUsernameVal = new Label { Text = "用户名", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
         detailsInner.Controls.Add(lblUsernameVal, 0, 2);
 
-        _lblUsername = new Label { Text = "-", Font = UITheme.BodyFont, ForeColor = UITheme.TextPrimary, AutoSize = true, Dock = DockStyle.Fill };
+        _lblUsername = new Label { Text = "-", Font = UITheme.BodyFont, ForeColor = UITheme.TextPrimary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
         detailsInner.Controls.Add(_lblUsername, 1, 2);
 
-        var lblStatus = new Label { Text = "状态", Font = UITheme.LabelFont, AutoSize = true, Dock = DockStyle.Fill };
+        var lblStatus = new Label { Text = "状态", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
         detailsInner.Controls.Add(lblStatus, 0, 3);
 
         _pnlStatusBadge = new Panel
         {
             Dock = DockStyle.Fill,
-            BackColor = Color.Transparent
+            BackColor = Color.Transparent,
+            Margin = new Padding(0, 4, 0, 4)
         };
         detailsInner.Controls.Add(_pnlStatusBadge, 1, 3);
 
-        var lblCreatedAt = new Label { Text = "创建时间", Font = UITheme.LabelFont, AutoSize = true, Dock = DockStyle.Fill };
+        var lblCreatedAt = new Label { Text = "创建时间", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
         detailsInner.Controls.Add(lblCreatedAt, 0, 4);
 
-        _lblCreatedAt = new Label { Text = "-", Font = UITheme.BodyFont, ForeColor = UITheme.TextPrimary, AutoSize = true, Dock = DockStyle.Fill };
+        _lblCreatedAt = new Label { Text = "-", Font = UITheme.BodyFont, ForeColor = UITheme.TextPrimary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
         detailsInner.Controls.Add(_lblCreatedAt, 1, 4);
 
-        var lblRemarkVal = new Label { Text = "备注", Font = UITheme.LabelFont, AutoSize = true, Dock = DockStyle.Fill };
+        var lblRemarkVal = new Label { Text = "备注", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
         detailsInner.Controls.Add(lblRemarkVal, 0, 5);
 
         _txtRemark = UITheme.CreateTextBox();
         _txtRemark.Dock = DockStyle.Fill;
         _txtRemark.Enabled = false;
+        _txtRemark.Margin = new Padding(0, 4, 8, 4);
         detailsInner.Controls.Add(_txtRemark, 1, 5);
 
         _btnUpdateRemark = UITheme.CreateSecondaryButton("更新备注");
@@ -263,16 +234,9 @@ public class UserManagementForm : Form
         _btnUpdateRemark.Click += BtnUpdateRemark_Click;
         detailsInner.Controls.Add(_btnUpdateRemark, 2, 5);
 
-        _btnToggleStatus = new Button
-        {
-            Text = "启用/禁用",
-            Font = UITheme.BodyFont,
-            FlatStyle = FlatStyle.Flat,
-            Dock = DockStyle.Fill,
-            Enabled = false,
-            Cursor = Cursors.Hand
-        };
-        _btnToggleStatus.FlatAppearance.BorderSize = 0;
+        _btnToggleStatus = UITheme.CreateDangerButton("启用/禁用");
+        _btnToggleStatus.Dock = DockStyle.Fill;
+        _btnToggleStatus.Enabled = false;
         _btnToggleStatus.Click += BtnToggleStatus_Click;
         detailsInner.Controls.Add(_btnToggleStatus, 3, 5);
 
@@ -286,9 +250,10 @@ public class UserManagementForm : Form
     {
         _pnlStatusBadge.Controls.Clear();
         var badge = isActive
-            ? UITheme.CreateBadge("启用", UITheme.Success, Color.White)
-            : UITheme.CreateBadge("禁用", UITheme.Error, Color.White);
-        badge.Dock = DockStyle.Fill;
+            ? UITheme.CreateBadge("✓ 启用", UITheme.Success, Color.White)
+            : UITheme.CreateBadge("✕ 禁用", UITheme.Error, Color.White);
+        badge.Dock = DockStyle.Left;
+        badge.Margin = new Padding(0, 6, 0, 6);
         _pnlStatusBadge.Controls.Add(badge);
     }
 
@@ -464,8 +429,9 @@ public class UserManagementForm : Form
         _lblUserId.Text = "-";
         _lblUsername.Text = "-";
         _pnlStatusBadge.Controls.Clear();
-        var defaultBadge = UITheme.CreateBadge("-", UITheme.TextSecondary, Color.White);
-        defaultBadge.Dock = DockStyle.Fill;
+        var defaultBadge = UITheme.CreateBadge("-", UITheme.TextMuted, Color.White);
+        defaultBadge.Dock = DockStyle.Left;
+        defaultBadge.Margin = new Padding(0, 6, 0, 6);
         _pnlStatusBadge.Controls.Add(defaultBadge);
         _lblCreatedAt.Text = "-";
         _txtRemark.Clear();
@@ -473,7 +439,7 @@ public class UserManagementForm : Form
         _btnUpdateRemark.Enabled = false;
         _btnToggleStatus.Enabled = false;
         _btnToggleStatus.Text = "启用/禁用";
-        _btnToggleStatus.BackColor = SystemColors.Control;
-        _btnToggleStatus.ForeColor = SystemColors.ControlText;
+        _btnToggleStatus.BackColor = UITheme.Error;
+        _btnToggleStatus.ForeColor = Color.White;
     }
 }
