@@ -1,6 +1,7 @@
 using Grpc.Core;
 using Grpc.Net.Client;
 using QuantumZhou.Identity.Contract.Protos;
+using Ruoyu.Study.Student.Contract.Protos;
 using WebApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,18 +25,28 @@ builder.Services.AddSingleton(sp =>
     return new AuthGrpcService.AuthGrpcServiceClient(channel);
 });
 
+builder.Services.AddSingleton(sp =>
+{
+    var grpcUrl = builder.Configuration["StudentService:GrpcUrl"] ?? "http://localhost:5005";
+    var channel = GrpcChannel.ForAddress(grpcUrl);
+    return new StudentLearningGrpcService.StudentLearningGrpcServiceClient(channel);
+});
+
 var app = builder.Build();
 
 app.UseCors();
 
-app.MapPost("/api/auth/sms-login", async (SmsLoginRequest request, AuthGrpcService.AuthGrpcServiceClient client) =>
+app.MapPost("/api/auth/sms-login", async (
+    SmsLoginRequest request,
+    AuthGrpcService.AuthGrpcServiceClient authClient,
+    StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient) =>
 {
     if (string.IsNullOrWhiteSpace(request.Phone) || string.IsNullOrWhiteSpace(request.Code))
     {
         return Results.BadRequest(new LoginResponse
         {
             Success = false,
-            Message = "Phone and code are required"
+            Message = "手机号和验证码不能为空"
         });
     }
 
@@ -51,7 +62,7 @@ app.MapPost("/api/auth/sms-login", async (SmsLoginRequest request, AuthGrpcServi
             }
         };
 
-        var response = await client.GetTokenAsync(grpcRequest);
+        var response = await authClient.GetTokenAsync(grpcRequest);
 
         if (!response.Success)
         {
@@ -62,7 +73,7 @@ app.MapPost("/api/auth/sms-login", async (SmsLoginRequest request, AuthGrpcServi
             });
         }
 
-        return Results.Ok(new LoginResponse
+        var loginResult = new LoginResponse
         {
             Success = true,
             Message = response.Message,
@@ -76,7 +87,37 @@ app.MapPost("/api/auth/sms-login", async (SmsLoginRequest request, AuthGrpcServi
                 Username = response.UserInfo.Username,
                 AuthMethod = response.UserInfo.AuthMethod
             }
-        });
+        };
+
+        try
+        {
+            var userId = response.UserInfo?.UserId ?? string.Empty;
+            var studentResponse = await studentClient.GetStudentsByUserIdAsync(
+                new GetStudentsByUserIdRequest { UserId = userId });
+
+            if (studentResponse.Profiles.Count == 0)
+            {
+                loginResult.HasStudent = false;
+                loginResult.Students = [];
+            }
+            else
+            {
+                loginResult.HasStudent = true;
+                loginResult.Students = studentResponse.Profiles.Select(p => new StudentInfo
+                {
+                    Id = p.Id,
+                    Name = p.Name,
+                    Grade = p.Grade
+                }).ToList();
+            }
+        }
+        catch (RpcException)
+        {
+            loginResult.HasStudent = false;
+            loginResult.Students = [];
+        }
+
+        return Results.Ok(loginResult);
     }
     catch (RpcException)
     {

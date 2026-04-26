@@ -155,7 +155,7 @@ const handleLogin = async () => {
     await login({ phone: phone.value, code: code.value })
     hideLogin()
   } catch (error) {
-    errorMessage.value = error.message || 'Login failed'
+    errorMessage.value = error.message || '登录失败'
   } finally {
     isSubmitting.value = false
   }

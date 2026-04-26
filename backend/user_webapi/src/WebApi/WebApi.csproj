@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\QuantumZhou.Identity\src\Contract\QuantumZhou.Identity.Contract.csproj" />
+    <ProjectReference Include="..\..\..\Ruoyu.Study.Grpc.Student\src\Contract\Ruoyu.Study.Student.Contract.csproj" />
   </ItemGroup>
 
 </Project>

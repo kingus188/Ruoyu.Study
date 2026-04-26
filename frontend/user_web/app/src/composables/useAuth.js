@@ -4,6 +4,8 @@ const isLoggedIn = ref(false)
 const showLoginDialog = ref(false)
 const userInfo = ref(null)
 const authToken = ref(null)
+const students = ref([])
+const hasStudent = ref(true)
 
 export function useAuth() {
   const login = async (credentials) => {
@@ -19,12 +21,14 @@ export function useAuth() {
     const data = await response.json()
 
     if (!data.success) {
-      throw new Error(data.message || 'Login failed')
+      throw new Error(data.message || '登录失败')
     }
 
     isLoggedIn.value = true
     authToken.value = data.accessToken
     userInfo.value = data.userInfo
+    students.value = data.students || []
+    hasStudent.value = data.hasStudent !== false
     return data
   }
 
@@ -32,6 +36,8 @@ export function useAuth() {
     isLoggedIn.value = false
     userInfo.value = null
     authToken.value = null
+    students.value = []
+    hasStudent.value = true
   }
 
   const showLogin = () => {
@@ -46,6 +52,8 @@ export function useAuth() {
     isLoggedIn,
     userInfo,
     authToken,
+    students,
+    hasStudent,
     showLoginDialog,
     login,
     logout,
