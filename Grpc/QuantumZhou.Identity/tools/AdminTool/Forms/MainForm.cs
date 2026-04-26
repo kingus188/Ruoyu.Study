@@ -9,17 +9,11 @@ namespace AdminTool.Forms;
 public class MainForm : Form
 {
     private readonly IdentityGrpcClient _grpcClient;
-    private Panel _contentPanel = null!;
     private Label _lblStatus = null!;
-    private Button? _selectedNavButton;
-    private Panel? _selectedNavIndicator;
-    private Form? _currentChildForm;
-    private Pen? _sidebarPen;
 
     public MainForm(IdentityGrpcClient grpcClient)
     {
         _grpcClient = grpcClient;
-        _sidebarPen = new Pen(UITheme.Border);
         InitializeComponent();
         UpdateStatusBar();
     }
@@ -27,225 +21,217 @@ public class MainForm : Form
     private void InitializeComponent()
     {
         Text = "QuantumZhou Identity 管理工具";
-        Size = new Size(1280, 840);
-        MinimumSize = new Size(1024, 700);
+        Size = new Size(900, 640);
+        MinimumSize = new Size(720, 520);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = UITheme.Background;
         AutoScaleMode = AutoScaleMode.Dpi;
-        WindowState = FormWindowState.Maximized;
+        MaximizeBox = false;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        Padding = new Padding(24);
 
-        var statusStrip = new StatusStrip
+        var rootPanel = new TableLayoutPanel
         {
+            Dock = DockStyle.Fill,
             BackColor = UITheme.Background,
-            Dock = DockStyle.Bottom,
-            Height = 28,
-            Padding = new Padding(8, 4, 8, 4)
+            ColumnCount = 1,
+            RowCount = 4,
+            Padding = new Padding(0)
+        };
+        rootPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 80F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+
+        var headerPanel = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UITheme.Background
+        };
+
+        var iconPanel = UiHelper.CreateIconPanel("🔐", UITheme.AccentLight, UITheme.Accent, 56);
+        iconPanel.Dock = DockStyle.Left;
+        iconPanel.Margin = new Padding(0, 0, 16, 0);
+
+        var titlePanel = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UITheme.Background
+        };
+
+        var lblTitle = new Label
+        {
+            Text = "QuantumZhou Identity",
+            Font = UITheme.TitleFont,
+            ForeColor = UITheme.TextPrimary,
+            AutoSize = true,
+            Dock = DockStyle.Top
+        };
+        var lblSubTitle = new Label
+        {
+            Text = "管理控制台",
+            Font = UITheme.BodyFont,
+            ForeColor = UITheme.TextSecondary,
+            AutoSize = true,
+            Dock = DockStyle.Top,
+            Margin = new Padding(0, 4, 0, 0)
+        };
+        titlePanel.Controls.Add(lblSubTitle);
+        titlePanel.Controls.Add(lblTitle);
+
+        headerPanel.Controls.Add(titlePanel);
+        headerPanel.Controls.Add(iconPanel);
+        rootPanel.Controls.Add(headerPanel, 0, 0);
+
+        var divider = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UITheme.Border,
+            Height = 1,
+            Margin = new Padding(0, 8, 0, 8)
+        };
+        rootPanel.Controls.Add(divider, 0, 1);
+
+        var cardsPanel = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UITheme.Background,
+            ColumnCount = 2,
+            RowCount = 2,
+            Padding = new Padding(0),
+            Margin = new Padding(0, 8, 0, 0)
+        };
+        cardsPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+        cardsPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+        cardsPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+        cardsPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+
+        cardsPanel.Controls.Add(CreateNavCard("👤 用户管理", "创建、查询和管理系统用户", UITheme.Accent, () => OpenModal(new UserManagementForm(_grpcClient))), 0, 0);
+        cardsPanel.Controls.Add(CreateNavCard("📱 应用注册", "注册新应用并获取凭证", UITheme.Success, () => OpenModal(new AppRegistrationForm(_grpcClient))), 1, 0);
+        cardsPanel.Controls.Add(CreateNavCard("🔗 回调管理", "注册和管理回调URL", UITheme.Warning, () => OpenModal(new CallbackManagementForm(_grpcClient))), 0, 1);
+        cardsPanel.Controls.Add(CreateNavCard("🔑 令牌管理", "吊销刷新令牌", UITheme.Error, () => OpenModal(new TokenManagementForm(_grpcClient))), 1, 1);
+
+        rootPanel.Controls.Add(cardsPanel, 0, 2);
+
+        var statusPanel = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UITheme.Background,
+            Height = 36
         };
         _lblStatus = new Label
         {
             Text = $"已连接: {_grpcClient.ServerAddress}",
             ForeColor = UITheme.TextSecondary,
             Font = UITheme.SmallFont,
-            AutoSize = true
+            AutoSize = true,
+            Dock = DockStyle.Left,
+            TextAlign = ContentAlignment.MiddleLeft
         };
-        statusStrip.Items.Add(new ToolStripControlHost(_lblStatus));
-        Controls.Add(statusStrip);
+        var statusIndicator = UITheme.CreateStatusIndicator(true);
+        statusIndicator.Dock = DockStyle.Left;
+        statusIndicator.Margin = new Padding(0, 10, 8, 10);
+        statusPanel.Controls.Add(_lblStatus);
+        statusPanel.Controls.Add(statusIndicator);
+        rootPanel.Controls.Add(statusPanel, 0, 3);
 
-        var headerPanel = new Panel
+        Controls.Add(rootPanel);
+    }
+
+    private Panel CreateNavCard(string title, string description, Color accentColor, Action onClick)
+    {
+        var card = new Panel
         {
-            BackColor = UITheme.PrimaryDark,
-            Dock = DockStyle.Top,
-            Height = 60
+            BackColor = UITheme.CardBackground,
+            Dock = DockStyle.Fill,
+            Padding = new Padding(20),
+            Margin = new Padding(8),
+            Cursor = Cursors.Hand
         };
+        card.Paint += (sender, e) =>
+        {
+            UITheme.DrawRoundedBorder(e.Graphics, card.ClientRectangle, UITheme.Border, 1, 12);
+            UITheme.DrawCardShadow(e.Graphics, card.ClientRectangle, 12);
+        };
+
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3,
+            BackColor = UITheme.CardBackground
+        };
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        var accentBar = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = accentColor,
+            Height = 4,
+            Margin = new Padding(0, 0, 0, 12)
+        };
+        layout.Controls.Add(accentBar, 0, 0);
 
         var lblTitle = new Label
         {
-            Text = "QuantumZhou Identity 管理工具",
-            Font = new Font(UITheme.BodyFont.FontFamily, 14, FontStyle.Regular),
-            ForeColor = Color.White,
-            AutoSize = true,
-            Location = new Point(20, 18)
-        };
-
-        var statusIndicator = UITheme.CreateStatusIndicator(true);
-        statusIndicator.Location = new Point(headerPanel.Width - 280, 24);
-        statusIndicator.Anchor = AnchorStyles.Right;
-
-        var lblConnection = new Label
-        {
-            Text = $"已连接: {_grpcClient.ServerAddress}",
-            Font = UITheme.SmallFont,
-            ForeColor = Color.FromArgb(200, 210, 230),
-            AutoSize = true,
-            Location = new Point(headerPanel.Width - 260, 20),
-            Anchor = AnchorStyles.Right
-        };
-
-        headerPanel.Controls.Add(lblTitle);
-        headerPanel.Controls.Add(statusIndicator);
-        headerPanel.Controls.Add(lblConnection);
-        Controls.Add(headerPanel);
-
-        var mainContainer = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = UITheme.Background
-        };
-        Controls.Add(mainContainer);
-
-        var sidePanel = new Panel
-        {
-            BackColor = UITheme.SidebarBg,
-            Dock = DockStyle.Left,
-            Width = 240,
-            Padding = new Padding(0, 16, 0, 16)
-        };
-        sidePanel.Paint += SidePanel_Paint;
-
-        var lblNav = new Label
-        {
-            Text = "功能导航",
-            Font = new Font(UITheme.LabelFont.FontFamily, 10, FontStyle.Bold),
-            ForeColor = UITheme.TextMuted,
-            AutoSize = true,
-            Location = new Point(20, 8),
-            Margin = new Padding(0, 0, 0, 8)
-        };
-        sidePanel.Controls.Add(lblNav);
-
-        var navItems = new[]
-        {
-            ("👤 用户管理", typeof(UserManagementForm)),
-            ("📱 应用注册", typeof(AppRegistrationForm)),
-            ("🔗 回调管理", typeof(CallbackManagementForm)),
-            ("🔑 令牌管理", typeof(TokenManagementForm))
-        };
-
-        int navTop = 40;
-        foreach (var (text, formType) in navItems)
-        {
-            var btn = CreateNavButton(text, navTop);
-            btn.Tag = formType;
-            btn.Click += (s, e) =>
-            {
-                SetSelectedNavButton(btn);
-                var form = (Form?)Activator.CreateInstance(formType, _grpcClient);
-                if (form != null)
-                    ShowForm(form);
-            };
-            sidePanel.Controls.Add(btn);
-            navTop += 52;
-        }
-
-        mainContainer.Controls.Add(sidePanel);
-
-        _contentPanel = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = UITheme.Background,
-            Padding = new Padding(20),
-            AutoScroll = true
-        };
-        mainContainer.Controls.Add(_contentPanel);
-
-        if (sidePanel.Controls.Count > 1)
-        {
-            var firstBtn = sidePanel.Controls[1] as Button;
-            if (firstBtn != null)
-            {
-                SetSelectedNavButton(firstBtn);
-                ShowForm(new UserManagementForm(_grpcClient));
-            }
-        }
-    }
-
-    private void SidePanel_Paint(object? sender, PaintEventArgs e)
-    {
-        if (_sidebarPen != null && sender is Panel sidePanel)
-        {
-            e.Graphics.DrawLine(_sidebarPen, sidePanel.Width - 1, 0, sidePanel.Width - 1, sidePanel.Height);
-        }
-    }
-
-    private Button CreateNavButton(string text, int top)
-    {
-        var btn = new Button
-        {
-            Text = text,
-            FlatStyle = FlatStyle.Flat,
-            BackColor = Color.Transparent,
+            Text = title,
+            Font = UITheme.SubTitleFont,
             ForeColor = UITheme.TextPrimary,
-            Font = new Font(UITheme.BodyFont.FontFamily, 12, FontStyle.Regular),
-            TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(16, 0, 0, 0),
-            Location = new Point(12, top),
-            Size = new Size(216, 44),
-            Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top,
-            Cursor = Cursors.Hand
+            AutoSize = true,
+            Dock = DockStyle.Fill
         };
-        btn.FlatAppearance.BorderSize = 0;
+        layout.Controls.Add(lblTitle, 0, 1);
 
-        btn.MouseEnter += (s, e) =>
+        var lblDesc = new Label
         {
-            if (btn != _selectedNavButton)
-                btn.BackColor = UITheme.SidebarHover;
+            Text = description,
+            Font = UITheme.LabelFont,
+            ForeColor = UITheme.TextSecondary,
+            AutoSize = true,
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 8, 0, 0)
         };
-        btn.MouseLeave += (s, e) =>
+        layout.Controls.Add(lblDesc, 0, 2);
+
+        card.Controls.Add(layout);
+
+        card.MouseEnter += (s, e) =>
         {
-            if (btn != _selectedNavButton)
-                btn.BackColor = Color.Transparent;
+            card.BackColor = UITheme.SidebarHover;
+            foreach (Control c in card.Controls) c.BackColor = UITheme.SidebarHover;
         };
-
-        return btn;
-    }
-
-    private void SetSelectedNavButton(Button btn)
-    {
-        if (_selectedNavIndicator != null)
+        card.MouseLeave += (s, e) =>
         {
-            if (_selectedNavButton?.Parent != null)
+            card.BackColor = UITheme.CardBackground;
+            foreach (Control c in card.Controls) c.BackColor = UITheme.CardBackground;
+        };
+        card.Click += (s, e) => onClick();
+        foreach (Control c in layout.Controls)
+        {
+            c.Click += (s, e) => onClick();
+            c.MouseEnter += (s, e) =>
             {
-                _selectedNavButton.Parent.Controls.Remove(_selectedNavIndicator);
-            }
-            _selectedNavIndicator.Dispose();
-            _selectedNavIndicator = null;
-        }
-        if (_selectedNavButton != null)
-        {
-            _selectedNavButton.BackColor = Color.Transparent;
-            _selectedNavButton.ForeColor = UITheme.TextPrimary;
-        }
-
-        _selectedNavButton = btn;
-        btn.BackColor = UITheme.SidebarSelected;
-        btn.ForeColor = UITheme.Accent;
-
-        if (btn.Parent != null)
-        {
-            _selectedNavIndicator = new Panel
-            {
-                BackColor = UITheme.Accent,
-                Size = new Size(3, btn.Height - 8),
-                Location = new Point(btn.Left, btn.Top + 4)
+                card.BackColor = UITheme.SidebarHover;
+                foreach (Control cc in card.Controls) cc.BackColor = UITheme.SidebarHover;
             };
-            UITheme.SetRoundedRegion(_selectedNavIndicator, 2);
-            btn.Parent.Controls.Add(_selectedNavIndicator);
-            _selectedNavIndicator.BringToFront();
+            c.MouseLeave += (s, e) =>
+            {
+                card.BackColor = UITheme.CardBackground;
+                foreach (Control cc in card.Controls) cc.BackColor = UITheme.CardBackground;
+            };
         }
+
+        return card;
     }
 
-    private void ShowForm(Form form)
+    private void OpenModal(Form form)
     {
-        _currentChildForm?.Dispose();
-        _currentChildForm = form;
-
-        _contentPanel.Controls.Clear();
-        form.TopLevel = false;
-        form.FormBorderStyle = FormBorderStyle.None;
-        form.Dock = DockStyle.Fill;
-        form.AutoScroll = true;
-        _contentPanel.Controls.Add(form);
-        form.Show();
+        form.StartPosition = FormStartPosition.CenterParent;
+        form.ShowDialog(this);
+        form.Dispose();
     }
 
     private void UpdateStatusBar()
@@ -255,9 +241,6 @@ public class MainForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        _currentChildForm?.Dispose();
-        _selectedNavIndicator?.Dispose();
-        _sidebarPen?.Dispose();
         _grpcClient?.Dispose();
         UITheme.DisposeResources();
         base.OnFormClosing(e);

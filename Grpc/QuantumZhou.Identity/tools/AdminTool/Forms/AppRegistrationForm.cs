@@ -29,26 +29,48 @@ public class AppRegistrationForm : Form
     private void InitializeComponent()
     {
         Text = "应用注册管理";
+        Size = new Size(720, 560);
+        MinimumSize = new Size(560, 440);
+        StartPosition = FormStartPosition.CenterParent;
         BackColor = UITheme.Background;
         AutoScaleMode = AutoScaleMode.Dpi;
-        AutoScroll = true;
-        Padding = new Padding(20);
+        MaximizeBox = false;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        Padding = new Padding(24);
 
         var rootPanel = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             BackColor = UITheme.Background,
             ColumnCount = 1,
-            RowCount = 2,
+            RowCount = 3,
             Padding = new Padding(0)
         };
         rootPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 240F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 320F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 180F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        var headerPanel = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UITheme.Background
+        };
+        var lblHeader = new Label
+        {
+            Text = "📱 应用注册",
+            Font = UITheme.SubTitleFont,
+            ForeColor = UITheme.TextPrimary,
+            AutoSize = true,
+            Dock = DockStyle.Left,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        headerPanel.Controls.Add(lblHeader);
+        rootPanel.Controls.Add(headerPanel, 0, 0);
 
         var cardCreate = UITheme.CreateModernCard();
         cardCreate.Dock = DockStyle.Fill;
-        cardCreate.Padding = new Padding(24);
+        cardCreate.Padding = new Padding(20);
 
         var createInner = new TableLayoutPanel
         {
@@ -65,7 +87,7 @@ public class AppRegistrationForm : Form
         createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
         createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
 
-        var lblCreateTitle = UiHelper.CreateFormTitle("📱 创建应用注册");
+        var lblCreateTitle = UiHelper.CreateFormTitle("创建应用注册");
         createInner.SetColumnSpan(lblCreateTitle, 4);
         createInner.Controls.Add(lblCreateTitle, 0, 0);
 
@@ -93,12 +115,12 @@ public class AppRegistrationForm : Form
         createInner.SetColumnSpan(_btnCreate, 2);
 
         cardCreate.Controls.Add(createInner);
-        rootPanel.Controls.Add(cardCreate, 0, 0);
+        rootPanel.Controls.Add(cardCreate, 0, 1);
 
         var cardResult = UITheme.CreateModernCard();
         cardResult.Dock = DockStyle.Fill;
-        cardResult.Padding = new Padding(24);
-        cardResult.Margin = new Padding(0, 16, 0, 0);
+        cardResult.Padding = new Padding(20);
+        cardResult.Margin = new Padding(0, 12, 0, 0);
 
         var resultInner = new TableLayoutPanel
         {
@@ -214,7 +236,7 @@ public class AppRegistrationForm : Form
         resultInner.Controls.Add(lblWarning, 0, 3);
 
         cardResult.Controls.Add(resultInner);
-        rootPanel.Controls.Add(cardResult, 0, 1);
+        rootPanel.Controls.Add(cardResult, 0, 2);
 
         Controls.Add(rootPanel);
     }

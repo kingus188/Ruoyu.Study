@@ -28,26 +28,48 @@ public class CallbackManagementForm : Form
     private void InitializeComponent()
     {
         Text = "回调URL管理";
+        Size = new Size(720, 520);
+        MinimumSize = new Size(560, 400);
+        StartPosition = FormStartPosition.CenterParent;
         BackColor = UITheme.Background;
         AutoScaleMode = AutoScaleMode.Dpi;
-        AutoScroll = true;
-        Padding = new Padding(20);
+        MaximizeBox = false;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        Padding = new Padding(24);
 
         var rootPanel = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             BackColor = UITheme.Background,
             ColumnCount = 1,
-            RowCount = 2,
+            RowCount = 3,
             Padding = new Padding(0)
         };
         rootPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 340F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 220F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 280F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        var headerPanel = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UITheme.Background
+        };
+        var lblHeader = new Label
+        {
+            Text = "🔗 回调URL管理",
+            Font = UITheme.SubTitleFont,
+            ForeColor = UITheme.TextPrimary,
+            AutoSize = true,
+            Dock = DockStyle.Left,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        headerPanel.Controls.Add(lblHeader);
+        rootPanel.Controls.Add(headerPanel, 0, 0);
 
         var cardRegister = UITheme.CreateModernCard();
         cardRegister.Dock = DockStyle.Fill;
-        cardRegister.Padding = new Padding(24);
+        cardRegister.Padding = new Padding(20);
 
         var registerInner = new TableLayoutPanel
         {
@@ -66,7 +88,7 @@ public class CallbackManagementForm : Form
         registerInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
         registerInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
 
-        var lblTitle = UiHelper.CreateFormTitle("🔗 回调URL注册");
+        var lblTitle = UiHelper.CreateFormTitle("回调URL注册");
         registerInner.SetColumnSpan(lblTitle, 4);
         registerInner.Controls.Add(lblTitle, 0, 0);
 
@@ -117,12 +139,12 @@ public class CallbackManagementForm : Form
         registerInner.SetColumnSpan(_btnRegister, 2);
 
         cardRegister.Controls.Add(registerInner);
-        rootPanel.Controls.Add(cardRegister, 0, 0);
+        rootPanel.Controls.Add(cardRegister, 0, 1);
 
         var cardResult = UITheme.CreateModernCard();
         cardResult.Dock = DockStyle.Fill;
-        cardResult.Padding = new Padding(24);
-        cardResult.Margin = new Padding(0, 16, 0, 0);
+        cardResult.Padding = new Padding(20);
+        cardResult.Margin = new Padding(0, 12, 0, 0);
 
         var resultInner = new TableLayoutPanel
         {
@@ -149,7 +171,7 @@ public class CallbackManagementForm : Form
         resultInner.Controls.Add(_lblResult, 0, 1);
 
         cardResult.Controls.Add(resultInner);
-        rootPanel.Controls.Add(cardResult, 0, 1);
+        rootPanel.Controls.Add(cardResult, 0, 2);
 
         Controls.Add(rootPanel);
     }

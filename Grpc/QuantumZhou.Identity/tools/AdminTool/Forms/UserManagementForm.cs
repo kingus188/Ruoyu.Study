@@ -40,27 +40,49 @@ public class UserManagementForm : Form
     private void InitializeComponent()
     {
         Text = "用户管理";
+        Size = new Size(760, 640);
+        MinimumSize = new Size(600, 520);
+        StartPosition = FormStartPosition.CenterParent;
         BackColor = UITheme.Background;
         AutoScaleMode = AutoScaleMode.Dpi;
-        AutoScroll = true;
-        Padding = new Padding(20);
+        MaximizeBox = false;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        Padding = new Padding(24);
 
         var rootPanel = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             BackColor = UITheme.Background,
             ColumnCount = 1,
-            RowCount = 3,
+            RowCount = 4,
             Padding = new Padding(0)
         };
         rootPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 260F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 200F));
         rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 140F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 360F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+        var headerPanel = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UITheme.Background
+        };
+        var lblHeader = new Label
+        {
+            Text = "👤 用户管理",
+            Font = UITheme.SubTitleFont,
+            ForeColor = UITheme.TextPrimary,
+            AutoSize = true,
+            Dock = DockStyle.Left,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        headerPanel.Controls.Add(lblHeader);
+        rootPanel.Controls.Add(headerPanel, 0, 0);
 
         var cardCreate = UITheme.CreateModernCard();
         cardCreate.Dock = DockStyle.Fill;
-        cardCreate.Padding = new Padding(24);
+        cardCreate.Padding = new Padding(20);
 
         var createInner = new TableLayoutPanel
         {
@@ -78,7 +100,7 @@ public class UserManagementForm : Form
         createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
         createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
 
-        var lblCreateTitle = UiHelper.CreateFormTitle("👤 创建用户");
+        var lblCreateTitle = UiHelper.CreateFormTitle("创建用户");
         createInner.SetColumnSpan(lblCreateTitle, 4);
         createInner.Controls.Add(lblCreateTitle, 0, 0);
 
@@ -123,12 +145,12 @@ public class UserManagementForm : Form
         createInner.SetColumnSpan(_btnCreateUser, 2);
 
         cardCreate.Controls.Add(createInner);
-        rootPanel.Controls.Add(cardCreate, 0, 0);
+        rootPanel.Controls.Add(cardCreate, 0, 1);
 
         var cardQuery = UITheme.CreateModernCard();
         cardQuery.Dock = DockStyle.Fill;
-        cardQuery.Padding = new Padding(24);
-        cardQuery.Margin = new Padding(0, 16, 0, 0);
+        cardQuery.Padding = new Padding(20);
+        cardQuery.Margin = new Padding(0, 12, 0, 0);
 
         var queryInner = new TableLayoutPanel
         {
@@ -143,7 +165,7 @@ public class UserManagementForm : Form
         queryInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 32F));
         queryInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
 
-        var lblQueryTitle = UiHelper.CreateFormTitle("🔍 查询用户");
+        var lblQueryTitle = UiHelper.CreateFormTitle("查询用户");
         queryInner.SetColumnSpan(lblQueryTitle, 3);
         queryInner.Controls.Add(lblQueryTitle, 0, 0);
 
@@ -161,12 +183,12 @@ public class UserManagementForm : Form
         queryInner.Controls.Add(_btnQuery, 2, 1);
 
         cardQuery.Controls.Add(queryInner);
-        rootPanel.Controls.Add(cardQuery, 0, 1);
+        rootPanel.Controls.Add(cardQuery, 0, 2);
 
         var cardDetails = UITheme.CreateModernCard();
         cardDetails.Dock = DockStyle.Fill;
-        cardDetails.Padding = new Padding(24);
-        cardDetails.Margin = new Padding(0, 16, 0, 0);
+        cardDetails.Padding = new Padding(20);
+        cardDetails.Margin = new Padding(0, 12, 0, 0);
 
         var detailsInner = new TableLayoutPanel
         {
@@ -186,7 +208,7 @@ public class UserManagementForm : Form
         detailsInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
         detailsInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
 
-        var lblDetailsTitle = UiHelper.CreateFormTitle("📋 用户详情");
+        var lblDetailsTitle = UiHelper.CreateFormTitle("用户详情");
         detailsInner.SetColumnSpan(lblDetailsTitle, 4);
         detailsInner.Controls.Add(lblDetailsTitle, 0, 0);
 
@@ -241,7 +263,7 @@ public class UserManagementForm : Form
         detailsInner.Controls.Add(_btnToggleStatus, 3, 5);
 
         cardDetails.Controls.Add(detailsInner);
-        rootPanel.Controls.Add(cardDetails, 0, 2);
+        rootPanel.Controls.Add(cardDetails, 0, 3);
 
         Controls.Add(rootPanel);
     }
