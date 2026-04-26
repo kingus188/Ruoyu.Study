@@ -60,6 +60,8 @@
               {{ submitText }}
             </button>
 
+            <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
+
             <div class="login-footer">
               <p class="login-footer-text">
                 未注册手机号将自动创建账户<br>
@@ -84,6 +86,7 @@ const code = ref('')
 const isCountingDown = ref(false)
 const countdown = ref(0)
 const isSubmitting = ref(false)
+const errorMessage = ref('')
 
 const countdownText = computed(() => {
   return isCountingDown.value ? `${countdown.value}s` : '获取验证码'
@@ -146,12 +149,13 @@ const handleLogin = async () => {
   }
 
   isSubmitting.value = true
+  errorMessage.value = ''
 
   try {
     await login({ phone: phone.value, code: code.value })
     hideLogin()
   } catch (error) {
-    console.error('Login failed:', error)
+    errorMessage.value = error.message || 'Login failed'
   } finally {
     isSubmitting.value = false
   }
@@ -445,6 +449,13 @@ const handleLogin = async () => {
 .submit-btn:disabled {
   opacity: 0.8;
   cursor: not-allowed;
+}
+
+.error-message {
+  color: #dc2626;
+  font-size: 13px;
+  text-align: center;
+  margin-top: 12px;
 }
 
 .login-footer {
