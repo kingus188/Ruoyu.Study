@@ -28,6 +28,15 @@ public class StudentProfileDomainServiceTests : TestBase
     }
 
     [Fact]
+    public async Task CreateAsync_MultipleUsers_CreatesProfileWithAllMappings()
+    {
+        var userIds = new List<string> { "user-001", "user-002", "user-003" };
+        var profile = await _service.CreateAsync("Test Student", 9, userIds);
+
+        Assert.Equal(3, profile.UserIds.Count);
+    }
+
+    [Fact]
     public async Task GetByIdAsync_ExistingId_ReturnsProfileWithUserIds()
     {
         var userIds = new List<string> { "user-001", "user-002" };
@@ -40,6 +49,14 @@ public class StudentProfileDomainServiceTests : TestBase
         Assert.Equal(2, retrieved.UserIds.Count);
         Assert.Contains("user-001", retrieved.UserIds);
         Assert.Contains("user-002", retrieved.UserIds);
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_NonExistentId_ReturnsNull()
+    {
+        var result = await _service.GetByIdAsync(Guid.NewGuid());
+
+        Assert.Null(result);
     }
 
     [Fact]
@@ -86,5 +103,13 @@ public class StudentProfileDomainServiceTests : TestBase
         var updated = await _service.GetByIdAsync(created.Id);
         Assert.NotNull(updated);
         Assert.Contains("user-001", updated.UserIds);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_NonExistentProfile_ReturnsFalse()
+    {
+        var success = await _service.UpdateAsync(Guid.NewGuid(), "Name", 9);
+
+        Assert.False(success);
     }
 }

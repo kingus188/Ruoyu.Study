@@ -4,11 +4,10 @@ using System.Linq;
 using System.Threading.Tasks;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
-using Ruoyu.Study.Student.Domain.Services;
 
 namespace Ruoyu.Study.Student.Domain.Services;
 
-public class CheckInDomainService
+internal class CheckInDomainService
 {
     private readonly ICheckInRepository _repository;
     private readonly IUnitOfWork _unitOfWork;
@@ -24,7 +23,7 @@ public class CheckInDomainService
         var checkDate = date?.Date ?? DateTime.UtcNow.Date;
         var checkDateStr = checkDate.ToString("yyyy-MM-dd");
 
-        var exist = await _repository.GetByStudentAndDateAsync(studentId, checkDateStr);
+        var exist = await _repository.GetByStudentAndDateAsync(studentId, checkDateStr).ConfigureAwait(false);
         if (exist != null) return exist;
 
         var checkIn = new CheckInModel
@@ -36,7 +35,7 @@ public class CheckInDomainService
             CreatedAt = DateTime.UtcNow
         };
 
-        await _repository.AddAsync(checkIn);
+        await _repository.AddAsync(checkIn).ConfigureAwait(false);
 
         var items = new List<CheckInItemModel>
         {
@@ -45,31 +44,31 @@ public class CheckInDomainService
             new() { Id = Guid.NewGuid(), CheckInId = checkIn.Id, Type = (int)CheckInItemType.Recitation, IsCompleted = false }
         };
 
-        await _repository.AddRangeAsync(items);
-        await _unitOfWork.SaveChangesAsync();
+        await _repository.AddRangeAsync(items).ConfigureAwait(false);
+        await _unitOfWork.SaveChangesAsync().ConfigureAwait(false);
 
         return checkIn;
     }
 
     public async Task<bool> CompleteCheckInAsync(Guid checkInId, Guid itemId)
     {
-        var item = await _repository.GetItemByIdAsync(itemId);
+        var item = await _repository.GetItemByIdAsync(itemId).ConfigureAwait(false);
         if (item == null || item.CheckInId != checkInId) return false;
 
         item.IsCompleted = true;
         item.CompletedAt = DateTime.UtcNow;
-        await _repository.UpdateItemAsync(item);
-        await _unitOfWork.SaveChangesAsync();
+        await _repository.UpdateItemAsync(item).ConfigureAwait(false);
+        await _unitOfWork.SaveChangesAsync().ConfigureAwait(false);
 
-        var uncompletedCount = await _repository.GetUncompletedItemCountAsync(checkInId);
+        var uncompletedCount = await _repository.GetUncompletedItemCountAsync(checkInId).ConfigureAwait(false);
         if (uncompletedCount == 0)
         {
-            var checkIn = await _repository.GetByIdAsync(checkInId);
+            var checkIn = await _repository.GetByIdAsync(checkInId).ConfigureAwait(false);
             if (checkIn != null)
             {
                 checkIn.IsCompleted = true;
-                await _repository.UpdateAsync(checkIn);
-                await _unitOfWork.SaveChangesAsync();
+                await _repository.UpdateAsync(checkIn).ConfigureAwait(false);
+                await _unitOfWork.SaveChangesAsync().ConfigureAwait(false);
             }
         }
 
@@ -78,7 +77,7 @@ public class CheckInDomainService
 
     public async Task<(int consecutiveDays, int totalCheckIns, int longestStreak)> GetConsecutiveDaysAsync(string studentId)
     {
-        var checkIns = await _repository.GetCompletedByStudentAsync(studentId);
+        var checkIns = await _repository.GetCompletedByStudentAsync(studentId).ConfigureAwait(false);
         if (!checkIns.Any()) return (0, 0, 0);
 
         var totalCheckIns = checkIns.Count;
@@ -124,12 +123,12 @@ public class CheckInDomainService
         var startDate = new DateTime(year, month, 1).ToString("yyyy-MM-dd");
         var endDate = new DateTime(year, month, DateTime.DaysInMonth(year, month)).ToString("yyyy-MM-dd");
 
-        var checkIns = await _repository.GetByStudentMonthAsync(studentId, startDate, endDate);
+        var checkIns = await _repository.GetByStudentMonthAsync(studentId, startDate, endDate).ConfigureAwait(false);
         var checkInDict = checkIns.ToDictionary(c => c.Date);
 
         var checkInIds = checkIns.Select(c => c.Id).ToList();
         var items = checkInIds.Any()
-            ? await _repository.GetItemsByCheckInIdsAsync(checkInIds)
+            ? await _repository.GetItemsByCheckInIdsAsync(checkInIds).ConfigureAwait(false)
             : new List<CheckInItemModel>();
         var itemsByCheckIn = items.GroupBy(i => i.CheckInId).ToDictionary(g => g.Key, g => g.ToList());
 
@@ -162,10 +161,10 @@ public class CheckInDomainService
     public async Task<TodayCheckInStatus> GetTodayCheckInStatusAsync(string studentId)
     {
         var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
-        var checkIn = await _repository.GetByStudentAndDateAsync(studentId, today);
+        var checkIn = await _repository.GetByStudentAndDateAsync(studentId, today).ConfigureAwait(false);
         if (checkIn == null) return new TodayCheckInStatus { HasCheckIn = false };
 
-        var items = await _repository.GetItemsByCheckInIdAsync(checkIn.Id);
+        var items = await _repository.GetItemsByCheckInIdAsync(checkIn.Id).ConfigureAwait(false);
 
         return new TodayCheckInStatus
         {
@@ -179,28 +178,10 @@ public class CheckInDomainService
 
     public async Task<(CheckInModel? checkIn, List<CheckInItemModel> items)> GetCheckInDetailAsync(Guid checkInId)
     {
-        var checkIn = await _repository.GetByIdAsync(checkInId);
+        var checkIn = await _repository.GetByIdAsync(checkInId).ConfigureAwait(false);
         if (checkIn == null) return (null, new List<CheckInItemModel>());
 
-        var items = await _repository.GetItemsByCheckInIdAsync(checkInId);
+        var items = await _repository.GetItemsByCheckInIdAsync(checkInId).ConfigureAwait(false);
         return (checkIn, items);
     }
-}
-
-public class CheckInDayInfo
-{
-    public string Date { get; set; } = string.Empty;
-    public bool IsCheckedIn { get; set; }
-    public bool IsCompleted { get; set; }
-    public int CompletedItems { get; set; }
-    public int TotalItems { get; set; }
-}
-
-public class TodayCheckInStatus
-{
-    public bool HasCheckIn { get; set; }
-    public Guid CheckInId { get; set; }
-    public bool IsCompleted { get; set; }
-    public int CompletedItems { get; set; }
-    public int TotalItems { get; set; }
 }

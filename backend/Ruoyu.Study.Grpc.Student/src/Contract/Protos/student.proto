@@ -27,15 +27,15 @@ message PageMeta {
 }
 
 enum StudentLevel {
-  LOW = 0;
-  MEDIUM = 1;
-  HIGH = 2;
+  LOW = 0;      // Score < 90
+  MEDIUM = 1;   // 90 <= Score < 120
+  HIGH = 2;     // Score >= 120
 }
 
 enum CheckInItemType {
-  SPELLING = 0;
-  MEANING = 1;
-  RECITATION = 2;
+  SPELLING = 0;    // Word spelling
+  MEANING = 1;     // Chinese meaning
+  RECITATION = 2;  // Original text recitation
 }
 
 // ========== Service Definition ==========

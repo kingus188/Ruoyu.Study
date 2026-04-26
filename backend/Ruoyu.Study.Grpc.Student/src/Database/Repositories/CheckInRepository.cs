@@ -1,16 +1,11 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Database.Entities;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 
 namespace Ruoyu.Study.Student.Database.Repositories;
 
-public class CheckInRepository : ICheckInRepository
+internal class CheckInRepository : ICheckInRepository
 {
     private readonly StudentDbContext _dbContext;
 
@@ -29,7 +24,7 @@ public class CheckInRepository : ICheckInRepository
             IsCompleted = model.IsCompleted,
             CreatedAt = model.CreatedAt
         };
-        await _dbContext.CheckIns.AddAsync(entity);
+        await _dbContext.CheckIns.AddAsync(entity).ConfigureAwait(false);
     }
 
     public async Task AddRangeAsync(List<CheckInItemModel> models)
@@ -42,13 +37,13 @@ public class CheckInRepository : ICheckInRepository
             IsCompleted = m.IsCompleted,
             CompletedAt = m.CompletedAt
         }).ToList();
-        await _dbContext.CheckInItems.AddRangeAsync(entities);
+        await _dbContext.CheckInItems.AddRangeAsync(entities).ConfigureAwait(false);
     }
 
     public async Task<CheckInModel?> GetByStudentAndDateAsync(string studentId, string date)
     {
         var entity = await _dbContext.CheckIns
-            .FirstOrDefaultAsync(c => c.StudentId == studentId && c.Date == date);
+            .FirstOrDefaultAsync(c => c.StudentId == studentId && c.Date == date).ConfigureAwait(false);
 
         if (entity == null) return null;
 
@@ -64,7 +59,7 @@ public class CheckInRepository : ICheckInRepository
 
     public async Task<CheckInModel?> GetByIdAsync(Guid id)
     {
-        var entity = await _dbContext.CheckIns.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id);
+        var entity = await _dbContext.CheckIns.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id).ConfigureAwait(false);
         if (entity == null) return null;
 
         return new CheckInModel
@@ -79,7 +74,7 @@ public class CheckInRepository : ICheckInRepository
 
     public async Task<CheckInItemModel?> GetItemByIdAsync(Guid itemId)
     {
-        var entity = await _dbContext.CheckInItems.FindAsync(itemId);
+        var entity = await _dbContext.CheckInItems.FindAsync(itemId).ConfigureAwait(false);
         if (entity == null) return null;
 
         return new CheckInItemModel
@@ -97,7 +92,7 @@ public class CheckInRepository : ICheckInRepository
         var entities = await _dbContext.CheckIns
             .Where(c => c.StudentId == studentId && c.IsCompleted)
             .OrderByDescending(c => c.Date)
-            .ToListAsync();
+            .ToListAsync().ConfigureAwait(false);
 
         return entities.Select(e => new CheckInModel
         {
@@ -113,7 +108,7 @@ public class CheckInRepository : ICheckInRepository
     {
         var entities = await _dbContext.CheckIns
             .Where(c => c.StudentId == studentId && c.Date.CompareTo(startDate) >= 0 && c.Date.CompareTo(endDate) <= 0)
-            .ToListAsync();
+            .ToListAsync().ConfigureAwait(false);
 
         return entities.Select(e => new CheckInModel
         {
@@ -129,7 +124,7 @@ public class CheckInRepository : ICheckInRepository
     {
         var entities = await _dbContext.CheckInItems
             .Where(i => checkInIds.Contains(i.CheckInId))
-            .ToListAsync();
+            .ToListAsync().ConfigureAwait(false);
 
         return entities.Select(e => new CheckInItemModel
         {
@@ -145,7 +140,7 @@ public class CheckInRepository : ICheckInRepository
     {
         var entities = await _dbContext.CheckInItems
             .Where(i => i.CheckInId == checkInId)
-            .ToListAsync();
+            .ToListAsync().ConfigureAwait(false);
 
         return entities.Select(e => new CheckInItemModel
         {
@@ -159,7 +154,7 @@ public class CheckInRepository : ICheckInRepository
 
     public async Task<bool> UpdateAsync(CheckInModel model)
     {
-        var entity = await _dbContext.CheckIns.FindAsync(model.Id);
+        var entity = await _dbContext.CheckIns.FindAsync(model.Id).ConfigureAwait(false);
         if (entity == null) return false;
 
         entity.IsCompleted = model.IsCompleted;
@@ -169,7 +164,7 @@ public class CheckInRepository : ICheckInRepository
 
     public async Task<bool> UpdateItemAsync(CheckInItemModel model)
     {
-        var entity = await _dbContext.CheckInItems.FindAsync(model.Id);
+        var entity = await _dbContext.CheckInItems.FindAsync(model.Id).ConfigureAwait(false);
         if (entity == null) return false;
 
         entity.IsCompleted = model.IsCompleted;
@@ -181,6 +176,6 @@ public class CheckInRepository : ICheckInRepository
     public async Task<int> GetUncompletedItemCountAsync(Guid checkInId)
     {
         return await _dbContext.CheckInItems
-            .CountAsync(i => i.CheckInId == checkInId && !i.IsCompleted);
+            .CountAsync(i => i.CheckInId == checkInId && !i.IsCompleted).ConfigureAwait(false);
     }
 }

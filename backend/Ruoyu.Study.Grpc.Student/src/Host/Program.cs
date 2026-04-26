@@ -28,6 +28,9 @@ MappingConfig.Configure();
 builder.Services.AddGrpc();
 builder.Services.AddGrpcHealthChecks();
 
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<StudentDbContext>("studentdb");
+
 var app = builder.Build();
 
 app.MapGrpcService<StudentLearningServiceImpl>();

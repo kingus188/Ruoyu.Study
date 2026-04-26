@@ -7,7 +7,7 @@ using Ruoyu.Study.Student.Domain.Repositories;
 
 namespace Ruoyu.Study.Student.Domain.Services;
 
-public class StudentUserMappingDomainService
+internal class StudentUserMappingDomainService
 {
     private readonly IStudentUserMappingRepository _mappingRepository;
     private readonly IStudentProfileRepository _profileRepository;
@@ -25,53 +25,57 @@ public class StudentUserMappingDomainService
 
     public async Task<bool> LinkUserAsync(Guid studentId, string userId)
     {
-        var profile = await _profileRepository.GetByIdAsync(studentId);
+        var profile = await _profileRepository.GetByIdAsync(studentId).ConfigureAwait(false);
         if (profile == null) return false;
 
-        var exists = await _mappingRepository.ExistsAsync(studentId, userId);
+        var exists = await _mappingRepository.ExistsAsync(studentId, userId).ConfigureAwait(false);
         if (exists) return true;
 
         await _mappingRepository.AddAsync(new StudentUserMappingModel
         {
             StudentId = studentId,
             UserId = userId
-        });
-        await _unitOfWork.SaveChangesAsync();
+        }).ConfigureAwait(false);
+        await _unitOfWork.SaveChangesAsync().ConfigureAwait(false);
         return true;
     }
 
     public async Task<bool> UnlinkUserAsync(Guid studentId, string userId)
     {
-        var profile = await _profileRepository.GetByIdAsync(studentId);
+        var profile = await _profileRepository.GetByIdAsync(studentId).ConfigureAwait(false);
         if (profile == null) return false;
 
-        var exists = await _mappingRepository.ExistsAsync(studentId, userId);
+        var exists = await _mappingRepository.ExistsAsync(studentId, userId).ConfigureAwait(false);
         if (!exists) return false;
 
-        var count = await _mappingRepository.CountByStudentIdAsync(studentId);
+        var count = await _mappingRepository.CountByStudentIdAsync(studentId).ConfigureAwait(false);
         if (count <= 1) return false;
 
-        await _mappingRepository.DeleteAsync(studentId, userId);
-        await _unitOfWork.SaveChangesAsync();
+        await _mappingRepository.DeleteAsync(studentId, userId).ConfigureAwait(false);
+        await _unitOfWork.SaveChangesAsync().ConfigureAwait(false);
         return true;
     }
 
     public async Task<List<string>> GetUserIdsByStudentIdAsync(Guid studentId)
     {
-        var mappings = await _mappingRepository.GetByStudentIdAsync(studentId);
+        var mappings = await _mappingRepository.GetByStudentIdAsync(studentId).ConfigureAwait(false);
         return mappings.Select(m => m.UserId).ToList();
     }
 
     public async Task<List<StudentProfileModel>> GetStudentsByUserIdAsync(string userId)
     {
-        var mappings = await _mappingRepository.GetByUserIdAsync(userId);
+        var mappings = await _mappingRepository.GetByUserIdAsync(userId).ConfigureAwait(false);
         var profiles = new List<StudentProfileModel>();
 
         foreach (var mapping in mappings)
         {
-            var profile = await _profileRepository.GetByIdAsync(mapping.StudentId);
+            var profile = await _profileRepository.GetByIdAsync(mapping.StudentId).ConfigureAwait(false);
             if (profile != null)
+            {
+                var userMappings = await _mappingRepository.GetByStudentIdAsync(mapping.StudentId).ConfigureAwait(false);
+                profile.UserIds = userMappings.Select(m => m.UserId).ToList();
                 profiles.Add(profile);
+            }
         }
 
         return profiles;

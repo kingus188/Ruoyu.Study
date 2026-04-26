@@ -23,6 +23,16 @@ public class StudentDbContext : DbContext
             entity.HasIndex(e => e.Name);
         });
 
+        modelBuilder.Entity<StudentUserMappingEntity>(entity =>
+        {
+            entity.HasKey(e => new { e.StudentId, e.UserId });
+            entity.HasIndex(e => e.UserId);
+            entity.HasOne(e => e.Student)
+                  .WithMany()
+                  .HasForeignKey(e => e.StudentId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<CheckInEntity>(entity =>
         {
             entity.HasIndex(e => new { e.StudentId, e.Date }).IsUnique();
@@ -35,12 +45,6 @@ public class StudentDbContext : DbContext
         modelBuilder.Entity<CheckInItemEntity>(entity =>
         {
             entity.HasIndex(e => e.CheckInId);
-        });
-
-        modelBuilder.Entity<StudentUserMappingEntity>(entity =>
-        {
-            entity.HasKey(e => new { e.StudentId, e.UserId });
-            entity.HasIndex(e => e.UserId);
         });
     }
 }

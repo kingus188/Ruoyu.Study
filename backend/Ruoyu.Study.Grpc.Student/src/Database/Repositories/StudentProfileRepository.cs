@@ -1,15 +1,11 @@
-using System;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Database.Entities;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 
 namespace Ruoyu.Study.Student.Database.Repositories;
 
-public class StudentProfileRepository : IStudentProfileRepository
+internal class StudentProfileRepository : IStudentProfileRepository
 {
     private readonly StudentDbContext _dbContext;
 
@@ -28,12 +24,12 @@ public class StudentProfileRepository : IStudentProfileRepository
             CreatedAt = model.CreatedAt,
             UpdatedAt = model.UpdatedAt
         };
-        await _dbContext.StudentProfiles.AddAsync(entity);
+        await _dbContext.StudentProfiles.AddAsync(entity).ConfigureAwait(false);
     }
 
     public async Task<StudentProfileModel?> GetByIdAsync(Guid id)
     {
-        var entity = await _dbContext.StudentProfiles.FindAsync(id);
+        var entity = await _dbContext.StudentProfiles.FindAsync(id).ConfigureAwait(false);
         if (entity == null) return null;
 
         return new StudentProfileModel
@@ -48,7 +44,7 @@ public class StudentProfileRepository : IStudentProfileRepository
 
     public async Task<bool> UpdateAsync(StudentProfileModel model)
     {
-        var entity = await _dbContext.StudentProfiles.FindAsync(model.Id);
+        var entity = await _dbContext.StudentProfiles.FindAsync(model.Id).ConfigureAwait(false);
         if (entity == null) return false;
 
         entity.Name = model.Name;

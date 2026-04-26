@@ -6,7 +6,7 @@ using Ruoyu.Study.Student.Domain.Services;
 
 namespace Ruoyu.Study.Student.Service;
 
-public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLearningGrpcServiceBase
+internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLearningGrpcServiceBase
 {
     private readonly StudentProfileDomainService _profileService;
     private readonly StudentUserMappingDomainService _mappingService;
@@ -22,8 +22,6 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         _checkInService = checkInService;
     }
 
-    #region Student Profile Management
-
     public override async Task<StudentProfileDto> CreateStudentProfile(CreateStudentProfileRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.Name))
@@ -32,7 +30,7 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         if (request.UserIds.Count == 0)
             throw new RpcException(new Status(StatusCode.InvalidArgument, "At least one user ID is required"));
 
-        var model = await _profileService.CreateAsync(request.Name, request.Grade, request.UserIds.ToList());
+        var model = await _profileService.CreateAsync(request.Name, request.Grade, request.UserIds.ToList()).ConfigureAwait(false);
         return model.Adapt<StudentProfileDto>();
     }
 
@@ -42,7 +40,7 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
             throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
 
         var userIds = request.UserIds.Count > 0 ? request.UserIds.ToList() : null;
-        var result = await _profileService.UpdateAsync(Guid.Parse(request.StudentId), request.Name, request.Grade, userIds);
+        var result = await _profileService.UpdateAsync(Guid.Parse(request.StudentId), request.Name, request.Grade, userIds).ConfigureAwait(false);
         return new BoolResponse { Success = result };
     }
 
@@ -51,7 +49,7 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         if (string.IsNullOrWhiteSpace(request.Id))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Id is required"));
 
-        var result = await _profileService.GetByIdAsync(Guid.Parse(request.Id));
+        var result = await _profileService.GetByIdAsync(Guid.Parse(request.Id)).ConfigureAwait(false);
         if (result == null)
             throw new RpcException(new Status(StatusCode.NotFound, "Student not found"));
 
@@ -82,10 +80,6 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         });
     }
 
-    #endregion
-
-    #region Student-User Mapping Management
-
     public override async Task<BoolResponse> LinkUserToStudent(LinkUserToStudentRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.StudentId))
@@ -94,7 +88,7 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         if (string.IsNullOrWhiteSpace(request.UserId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "UserId is required"));
 
-        var result = await _mappingService.LinkUserAsync(Guid.Parse(request.StudentId), request.UserId);
+        var result = await _mappingService.LinkUserAsync(Guid.Parse(request.StudentId), request.UserId).ConfigureAwait(false);
         return new BoolResponse { Success = result };
     }
 
@@ -106,7 +100,7 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         if (string.IsNullOrWhiteSpace(request.UserId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "UserId is required"));
 
-        var result = await _mappingService.UnlinkUserAsync(Guid.Parse(request.StudentId), request.UserId);
+        var result = await _mappingService.UnlinkUserAsync(Guid.Parse(request.StudentId), request.UserId).ConfigureAwait(false);
         if (!result)
             throw new RpcException(new Status(StatusCode.FailedPrecondition, "Cannot unlink: student must have at least one user, or mapping does not exist"));
 
@@ -118,7 +112,7 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         if (string.IsNullOrWhiteSpace(request.UserId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "UserId is required"));
 
-        var profiles = await _mappingService.GetStudentsByUserIdAsync(request.UserId);
+        var profiles = await _mappingService.GetStudentsByUserIdAsync(request.UserId).ConfigureAwait(false);
         return new StudentProfileListDto
         {
             Profiles = { profiles.Select(p => p.Adapt<StudentProfileDto>()) }
@@ -130,13 +124,9 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         if (string.IsNullOrWhiteSpace(request.Id))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Id is required"));
 
-        var userIds = await _mappingService.GetUserIdsByStudentIdAsync(Guid.Parse(request.Id));
+        var userIds = await _mappingService.GetUserIdsByStudentIdAsync(Guid.Parse(request.Id)).ConfigureAwait(false);
         return new UserIdListResponse { UserIds = { userIds } };
     }
-
-    #endregion
-
-    #region Check-In System
 
     public override async Task<DailyCheckInDto> CreateDailyCheckIn(CreateDailyCheckInRequest request, ServerCallContext context)
     {
@@ -147,8 +137,8 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         if (!string.IsNullOrEmpty(request.Date))
             date = DateTime.Parse(request.Date);
 
-        var checkIn = await _checkInService.CreateDailyCheckInAsync(request.StudentId, date);
-        var (ci, items) = await _checkInService.GetCheckInDetailAsync(checkIn.Id);
+        var checkIn = await _checkInService.CreateDailyCheckInAsync(request.StudentId, date).ConfigureAwait(false);
+        var (ci, items) = await _checkInService.GetCheckInDetailAsync(checkIn.Id).ConfigureAwait(false);
 
         return new DailyCheckInDto
         {
@@ -173,7 +163,7 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
             throw new RpcException(new Status(StatusCode.InvalidArgument, "CheckInId and ItemId are required"));
 
         var result = await _checkInService.CompleteCheckInAsync(
-            Guid.Parse(request.CheckInId), Guid.Parse(request.ItemId));
+            Guid.Parse(request.CheckInId), Guid.Parse(request.ItemId)).ConfigureAwait(false);
 
         return new BoolResponse { Success = result };
     }
@@ -183,7 +173,7 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         if (string.IsNullOrWhiteSpace(request.Id))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Id is required"));
 
-        var (consecutive, total, longest) = await _checkInService.GetConsecutiveDaysAsync(request.Id);
+        var (consecutive, total, longest) = await _checkInService.GetConsecutiveDaysAsync(request.Id).ConfigureAwait(false);
 
         return new ConsecutiveDaysResponse
         {
@@ -198,7 +188,7 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         if (string.IsNullOrWhiteSpace(request.StudentId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
 
-        var days = await _checkInService.GetCheckInCalendarAsync(request.StudentId, request.Year, request.Month);
+        var days = await _checkInService.GetCheckInCalendarAsync(request.StudentId, request.Year, request.Month).ConfigureAwait(false);
 
         return new CheckInCalendarResponse
         {
@@ -218,7 +208,7 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         if (string.IsNullOrWhiteSpace(request.Id))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Id is required"));
 
-        var status = await _checkInService.GetTodayCheckInStatusAsync(request.Id);
+        var status = await _checkInService.GetTodayCheckInStatusAsync(request.Id).ConfigureAwait(false);
 
         return new TodayCheckInStatusResponse
         {
@@ -230,16 +220,12 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         };
     }
 
-    #endregion
-
-    #region Learning Stats
-
     public override async Task<LearningStatsResponse> GetLearningStats(IdRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.Id))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Id is required"));
 
-        var (consecutiveDays, totalCheckIns, _) = await _checkInService.GetConsecutiveDaysAsync(request.Id);
+        var (consecutiveDays, totalCheckIns, _) = await _checkInService.GetConsecutiveDaysAsync(request.Id).ConfigureAwait(false);
 
         return new LearningStatsResponse
         {
@@ -248,6 +234,4 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
             ConsecutiveDays = consecutiveDays
         };
     }
-
-    #endregion
 }

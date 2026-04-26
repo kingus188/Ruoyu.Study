@@ -118,4 +118,15 @@ public class StudentUserMappingDomainServiceTests : TestBase
 
         Assert.Empty(students);
     }
+
+    [Fact]
+    public async Task GetStudentsByUserIdAsync_ReturnsProfilesWithUserIds()
+    {
+        await _profileService.CreateAsync("Student 1", 9, new List<string> { "user-001", "user-002" });
+
+        var students = await _service.GetStudentsByUserIdAsync("user-001");
+
+        Assert.Single(students);
+        Assert.Equal(2, students[0].UserIds.Count);
+    }
 }

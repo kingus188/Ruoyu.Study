@@ -1,16 +1,11 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Database.Entities;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 
 namespace Ruoyu.Study.Student.Database.Repositories;
 
-public class StudentUserMappingRepository : IStudentUserMappingRepository
+internal class StudentUserMappingRepository : IStudentUserMappingRepository
 {
     private readonly StudentDbContext _dbContext;
 
@@ -26,7 +21,7 @@ public class StudentUserMappingRepository : IStudentUserMappingRepository
             StudentId = model.StudentId,
             UserId = model.UserId
         };
-        await _dbContext.StudentUserMappings.AddAsync(entity);
+        await _dbContext.StudentUserMappings.AddAsync(entity).ConfigureAwait(false);
     }
 
     public async Task AddRangeAsync(List<StudentUserMappingModel> models)
@@ -36,13 +31,13 @@ public class StudentUserMappingRepository : IStudentUserMappingRepository
             StudentId = m.StudentId,
             UserId = m.UserId
         }).ToList();
-        await _dbContext.StudentUserMappings.AddRangeAsync(entities);
+        await _dbContext.StudentUserMappings.AddRangeAsync(entities).ConfigureAwait(false);
     }
 
     public async Task<bool> DeleteAsync(Guid studentId, string userId)
     {
         var entity = await _dbContext.StudentUserMappings
-            .FirstOrDefaultAsync(m => m.StudentId == studentId && m.UserId == userId);
+            .FirstOrDefaultAsync(m => m.StudentId == studentId && m.UserId == userId).ConfigureAwait(false);
         if (entity == null) return false;
 
         _dbContext.StudentUserMappings.Remove(entity);
@@ -53,7 +48,7 @@ public class StudentUserMappingRepository : IStudentUserMappingRepository
     {
         var entities = await _dbContext.StudentUserMappings
             .Where(m => m.StudentId == studentId)
-            .ToListAsync();
+            .ToListAsync().ConfigureAwait(false);
 
         return entities.Select(e => new StudentUserMappingModel
         {
@@ -66,7 +61,7 @@ public class StudentUserMappingRepository : IStudentUserMappingRepository
     {
         var entities = await _dbContext.StudentUserMappings
             .Where(m => m.UserId == userId)
-            .ToListAsync();
+            .ToListAsync().ConfigureAwait(false);
 
         return entities.Select(e => new StudentUserMappingModel
         {
@@ -78,20 +73,20 @@ public class StudentUserMappingRepository : IStudentUserMappingRepository
     public async Task<bool> ExistsAsync(Guid studentId, string userId)
     {
         return await _dbContext.StudentUserMappings
-            .AnyAsync(m => m.StudentId == studentId && m.UserId == userId);
+            .AnyAsync(m => m.StudentId == studentId && m.UserId == userId).ConfigureAwait(false);
     }
 
     public async Task<int> CountByStudentIdAsync(Guid studentId)
     {
         return await _dbContext.StudentUserMappings
-            .CountAsync(m => m.StudentId == studentId);
+            .CountAsync(m => m.StudentId == studentId).ConfigureAwait(false);
     }
 
     public async Task DeleteByStudentIdAsync(Guid studentId)
     {
         var entities = await _dbContext.StudentUserMappings
             .Where(m => m.StudentId == studentId)
-            .ToListAsync();
+            .ToListAsync().ConfigureAwait(false);
 
         _dbContext.StudentUserMappings.RemoveRange(entities);
     }

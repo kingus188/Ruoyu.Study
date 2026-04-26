@@ -1,4 +1,3 @@
-using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -16,4 +15,7 @@ public class StudentUserMappingEntity
     [Required]
     [MaxLength(36)]
     public string UserId { get; set; } = string.Empty;
+
+    [ForeignKey("StudentId")]
+    public StudentProfileEntity Student { get; set; } = null!;
 }

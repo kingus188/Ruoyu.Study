@@ -1,4 +1,3 @@
-using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -13,7 +12,6 @@ public class CheckInItemEntity
 
     [Column("check_in_id")]
     [Required]
-    [MaxLength(36)]
     public Guid CheckInId { get; set; }
 
     [Column("type")]
@@ -26,5 +24,5 @@ public class CheckInItemEntity
     public DateTime? CompletedAt { get; set; }
 
     [ForeignKey("CheckInId")]
-    public virtual CheckInEntity CheckIn { get; set; } = null!;
+    public CheckInEntity CheckIn { get; set; } = null!;
 }

@@ -4,7 +4,7 @@ using Ruoyu.Study.Student.Domain.Models;
 
 namespace Ruoyu.Study.Student.Service.Mapping;
 
-public static class MappingConfig
+internal static class MappingConfig
 {
     public static void Configure()
     {
