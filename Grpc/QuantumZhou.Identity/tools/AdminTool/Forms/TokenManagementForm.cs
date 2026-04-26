@@ -26,134 +26,138 @@ public class TokenManagementForm : Form
     {
         Text = "刷新令牌管理";
         BackColor = UITheme.Background;
-        AutoScaleMode = AutoScaleMode.Font;
-        AutoScaleDimensions = new SizeF(96F, 96F);
-        Padding = new Padding(12);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScroll = true;
+        Padding = new Padding(16);
 
-        var mainLayout = new TableLayoutPanel
+        var rootPanel = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
+            BackColor = UITheme.Background,
             ColumnCount = 1,
             RowCount = 2,
-            BackColor = UITheme.Background
+            Padding = new Padding(0)
         };
-        mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
-        mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+        rootPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 280F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
+        // Card: Revoke Token
         var cardRevoke = new Panel
         {
+            Dock = DockStyle.Fill,
             BackColor = Color.White,
             BorderStyle = BorderStyle.FixedSingle,
-            Dock = DockStyle.Fill,
-            Padding = new Padding(16),
-            Margin = new Padding(0, 0, 0, 8)
+            Padding = new Padding(20)
         };
 
-        var revokeLayout = new TableLayoutPanel
+        var revokeInner = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 3,
             RowCount = 4,
             BackColor = Color.White
         };
-        revokeLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130F));
-        revokeLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        revokeLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130F));
-        revokeLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
-        revokeLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-        revokeLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        revokeLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
+        revokeInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100F));
+        revokeInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        revokeInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140F));
+        revokeInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+        revokeInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+        revokeInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 80F));
+        revokeInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
 
         var lblTitle = new Label
         {
             Text = "刷新令牌管理",
             Font = UITheme.SubTitleFont,
             ForeColor = UITheme.TextPrimary,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
+            AutoSize = true,
+            Dock = DockStyle.Fill
         };
-        revokeLayout.SetColumnSpan(lblTitle, 3);
-        revokeLayout.Controls.Add(lblTitle, 0, 0);
+        revokeInner.SetColumnSpan(lblTitle, 3);
+        revokeInner.Controls.Add(lblTitle, 0, 0);
 
         var lblDescription = new Label
         {
             Text = "刷新令牌（Refresh Token）用于获取新的访问令牌。吊销令牌将使该刷新令牌立即失效，用户需要重新登录。",
-            Font = UITheme.SmallFont,
+            Font = UITheme.LabelFont,
             ForeColor = UITheme.TextSecondary,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
+            AutoSize = true,
+            Dock = DockStyle.Fill
         };
-        revokeLayout.SetColumnSpan(lblDescription, 3);
-        revokeLayout.Controls.Add(lblDescription, 0, 1);
+        revokeInner.SetColumnSpan(lblDescription, 3);
+        revokeInner.Controls.Add(lblDescription, 0, 1);
 
-        revokeLayout.Controls.Add(new Label { Text = "刷新令牌", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 2);
+        var lblRefreshToken = new Label { Text = "刷新令牌", Font = UITheme.LabelFont, AutoSize = true, Dock = DockStyle.Fill };
+        revokeInner.Controls.Add(lblRefreshToken, 0, 2);
+
         _txtRefreshToken = UITheme.CreateTextBox();
-        _txtRefreshToken.Dock = DockStyle.Fill;
         _txtRefreshToken.Multiline = true;
         _txtRefreshToken.ScrollBars = ScrollBars.Vertical;
-        _txtRefreshToken.Margin = new Padding(4, 4, 8, 4);
-        revokeLayout.SetColumnSpan(_txtRefreshToken, 2);
-        revokeLayout.Controls.Add(_txtRefreshToken, 1, 2);
+        _txtRefreshToken.Dock = DockStyle.Fill;
+        revokeInner.Controls.Add(_txtRefreshToken, 1, 2);
 
         _btnRevoke = UITheme.CreatePrimaryButton("吊销令牌");
-        _btnRevoke.Size = new Size(120, 36);
+        _btnRevoke.Dock = DockStyle.Fill;
         _btnRevoke.Click += BtnRevoke_Click;
-        revokeLayout.Controls.Add(_btnRevoke, 0, 3);
+        revokeInner.Controls.Add(_btnRevoke, 2, 2);
 
         _lblResult = new Label
         {
             Text = "",
             Font = UITheme.BodyFont,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
+            AutoSize = true,
+            Dock = DockStyle.Fill
         };
-        revokeLayout.SetColumnSpan(_lblResult, 2);
-        revokeLayout.Controls.Add(_lblResult, 1, 3);
+        revokeInner.SetColumnSpan(_lblResult, 2);
+        revokeInner.Controls.Add(_lblResult, 1, 3);
 
-        cardRevoke.Controls.Add(revokeLayout);
-        mainLayout.Controls.Add(cardRevoke, 0, 0);
+        cardRevoke.Controls.Add(revokeInner);
+        rootPanel.Controls.Add(cardRevoke, 0, 0);
 
+        // Card: Log
         var cardLog = new Panel
         {
+            Dock = DockStyle.Fill,
             BackColor = Color.White,
             BorderStyle = BorderStyle.FixedSingle,
-            Dock = DockStyle.Fill,
-            Padding = new Padding(16)
+            Padding = new Padding(20),
+            Margin = new Padding(0, 16, 0, 0)
         };
 
-        var logLayout = new TableLayoutPanel
+        var logInner = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
             RowCount = 2,
             BackColor = Color.White
         };
-        logLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
-        logLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        logInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+        logInner.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         var lblLogTitle = new Label
         {
             Text = "操作日志",
             Font = UITheme.SubTitleFont,
             ForeColor = UITheme.TextPrimary,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
+            AutoSize = true,
+            Dock = DockStyle.Fill
         };
-        logLayout.Controls.Add(lblLogTitle, 0, 0);
+        logInner.Controls.Add(lblLogTitle, 0, 0);
 
         _lstLog = new ListBox
         {
-            Dock = DockStyle.Fill,
             Font = UITheme.MonoFont,
             BorderStyle = BorderStyle.FixedSingle,
-            IntegralHeight = false
+            IntegralHeight = false,
+            Dock = DockStyle.Fill
         };
-        logLayout.Controls.Add(_lstLog, 0, 1);
+        logInner.Controls.Add(_lstLog, 0, 1);
 
-        cardLog.Controls.Add(logLayout);
-        mainLayout.Controls.Add(cardLog, 0, 1);
+        cardLog.Controls.Add(logInner);
+        rootPanel.Controls.Add(cardLog, 0, 1);
 
-        Controls.Add(mainLayout);
+        Controls.Add(rootPanel);
     }
 
     private async void BtnRevoke_Click(object? sender, EventArgs e)

@@ -16,8 +16,8 @@ static class Program
 
         Settings = SettingsManager.Load();
 
+        Application.SetHighDpiMode(HighDpiMode.DpiUnawareGdiScaled);
         ApplicationConfiguration.Initialize();
-        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.Run(new LoginForm());
     }
 }

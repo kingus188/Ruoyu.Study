@@ -58,12 +58,12 @@ namespace AdminTool.Helpers
         private static Font? _monoFont;
         private static readonly object _fontLock = new object();
 
-        public static Font TitleFont => _titleFont ??= FontCache.Create("Microsoft YaHei", 16, FontStyle.Bold);
-        public static Font SubTitleFont => _subTitleFont ??= FontCache.Create("Microsoft YaHei", 14, FontStyle.Bold);
-        public static Font BodyFont => _bodyFont ??= FontCache.Create("Microsoft YaHei", 12, FontStyle.Regular);
-        public static Font LabelFont => _labelFont ??= FontCache.Create("Microsoft YaHei", 11, FontStyle.Regular);
-        public static Font SmallFont => _smallFont ??= FontCache.Create("Microsoft YaHei", 10, FontStyle.Regular);
-        public static Font MonoFont => _monoFont ??= FontCache.Create("Consolas", 12, FontStyle.Regular);
+        public static Font TitleFont => _titleFont ??= FontCache.Create("Microsoft YaHei", 20, FontStyle.Bold);
+        public static Font SubTitleFont => _subTitleFont ??= FontCache.Create("Microsoft YaHei", 16, FontStyle.Bold);
+        public static Font BodyFont => _bodyFont ??= FontCache.Create("Microsoft YaHei", 14, FontStyle.Regular);
+        public static Font LabelFont => _labelFont ??= FontCache.Create("Microsoft YaHei", 13, FontStyle.Regular);
+        public static Font SmallFont => _smallFont ??= FontCache.Create("Microsoft YaHei", 12, FontStyle.Regular);
+        public static Font MonoFont => _monoFont ??= FontCache.Create("Consolas", 14, FontStyle.Regular);
 
         public static void DisposeResources()
         {
@@ -79,7 +79,7 @@ namespace AdminTool.Helpers
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
                 Font = BodyFont,
-                Size = new Size(100, 36),
+                Size = new Size(120, 42),
                 Cursor = Cursors.Hand
             };
             btn.FlatAppearance.BorderSize = 0;
@@ -97,7 +97,7 @@ namespace AdminTool.Helpers
                 ForeColor = Primary,
                 FlatStyle = FlatStyle.Flat,
                 Font = BodyFont,
-                Size = new Size(100, 36),
+                Size = new Size(120, 42),
                 Cursor = Cursors.Hand
             };
             btn.FlatAppearance.BorderSize = 1;
@@ -115,7 +115,7 @@ namespace AdminTool.Helpers
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
                 Font = BodyFont,
-                Size = new Size(100, 36),
+                Size = new Size(120, 42),
                 Cursor = Cursors.Hand
             };
             btn.FlatAppearance.BorderSize = 0;
@@ -131,7 +131,7 @@ namespace AdminTool.Helpers
                 BackColor = Color.White,
                 ForeColor = TextPrimary,
                 Font = BodyFont,
-                Size = new Size(220, 32),
+                Size = new Size(220, 36),
                 BorderStyle = BorderStyle.FixedSingle
             };
             ApplyFocusEffect(txt, Border, InputFocusBorder);

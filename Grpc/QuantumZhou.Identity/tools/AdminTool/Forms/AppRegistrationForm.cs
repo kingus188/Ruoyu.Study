@@ -30,197 +30,199 @@ public class AppRegistrationForm : Form
     {
         Text = "应用注册管理";
         BackColor = UITheme.Background;
-        AutoScaleMode = AutoScaleMode.Font;
-        AutoScaleDimensions = new SizeF(96F, 96F);
-        Padding = new Padding(12);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScroll = true;
+        Padding = new Padding(16);
 
-        var mainLayout = new TableLayoutPanel
+        var rootPanel = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
+            BackColor = UITheme.Background,
             ColumnCount = 1,
             RowCount = 2,
-            BackColor = UITheme.Background
+            Padding = new Padding(0)
         };
-        mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 200F));
-        mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        rootPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 220F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 320F));
 
+        // Card: Create App
         var cardCreate = new Panel
         {
+            Dock = DockStyle.Fill,
             BackColor = Color.White,
             BorderStyle = BorderStyle.FixedSingle,
-            Dock = DockStyle.Fill,
-            Padding = new Padding(16),
-            Margin = new Padding(0, 0, 0, 8)
+            Padding = new Padding(20)
         };
 
-        var createLayout = new TableLayoutPanel
+        var createInner = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 4,
-            RowCount = 4,
+            RowCount = 3,
             BackColor = Color.White
         };
-        createLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80F));
-        createLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-        createLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80F));
-        createLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-        createLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
-        createLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-        createLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-        createLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
+        createInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80F));
+        createInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+        createInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80F));
+        createInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+        createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+        createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
+        createInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
 
         var lblCreateTitle = new Label
         {
             Text = "创建应用注册",
             Font = UITheme.SubTitleFont,
             ForeColor = UITheme.TextPrimary,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
+            AutoSize = true,
+            Dock = DockStyle.Fill
         };
-        createLayout.SetColumnSpan(lblCreateTitle, 4);
-        createLayout.Controls.Add(lblCreateTitle, 0, 0);
+        createInner.SetColumnSpan(lblCreateTitle, 4);
+        createInner.Controls.Add(lblCreateTitle, 0, 0);
 
-        createLayout.Controls.Add(new Label { Text = "应用名称", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 1);
+        var lblAppName = new Label { Text = "应用名称", Font = UITheme.LabelFont, AutoSize = true, Dock = DockStyle.Fill };
+        createInner.Controls.Add(lblAppName, 0, 1);
+
         _txtAppName = UITheme.CreateTextBox();
         _txtAppName.Dock = DockStyle.Fill;
-        _txtAppName.Margin = new Padding(4, 6, 8, 6);
-        createLayout.Controls.Add(_txtAppName, 1, 1);
+        createInner.Controls.Add(_txtAppName, 1, 1);
 
-        createLayout.Controls.Add(new Label { Text = "回调URL", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 2, 1);
+        var lblCallbackUrl = new Label { Text = "回调URL", Font = UITheme.LabelFont, AutoSize = true, Dock = DockStyle.Fill };
+        createInner.Controls.Add(lblCallbackUrl, 2, 1);
+
         _txtCallbackUrl = UITheme.CreateTextBox();
         _txtCallbackUrl.Dock = DockStyle.Fill;
-        _txtCallbackUrl.Margin = new Padding(4, 6, 4, 6);
-        createLayout.SetColumnSpan(_txtCallbackUrl, 2);
-        createLayout.Controls.Add(_txtCallbackUrl, 3, 1);
+        createInner.Controls.Add(_txtCallbackUrl, 3, 1);
 
         _btnCreate = UITheme.CreatePrimaryButton("创建应用");
-        _btnCreate.Size = new Size(120, 36);
+        _btnCreate.Dock = DockStyle.Left;
+        _btnCreate.Size = new Size(140, 42);
         _btnCreate.Click += BtnCreate_Click;
-        createLayout.SetColumnSpan(_btnCreate, 2);
-        createLayout.Controls.Add(_btnCreate, 0, 3);
+        createInner.Controls.Add(_btnCreate, 0, 2);
+        createInner.SetColumnSpan(_btnCreate, 2);
 
-        cardCreate.Controls.Add(createLayout);
-        mainLayout.Controls.Add(cardCreate, 0, 0);
+        cardCreate.Controls.Add(createInner);
+        rootPanel.Controls.Add(cardCreate, 0, 0);
 
+        // Card: Result
         var cardResult = new Panel
         {
+            Dock = DockStyle.Fill,
             BackColor = Color.White,
             BorderStyle = BorderStyle.FixedSingle,
-            Dock = DockStyle.Fill,
-            Padding = new Padding(16)
+            Padding = new Padding(20),
+            Margin = new Padding(0, 16, 0, 0)
         };
 
-        var resultLayout = new TableLayoutPanel
+        var resultInner = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 4,
+            ColumnCount = 3,
             RowCount = 5,
             BackColor = Color.White
         };
-        resultLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90F));
-        resultLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        resultLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90F));
-        resultLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90F));
-        resultLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
-        resultLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-        resultLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-        resultLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-        resultLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        resultInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100F));
+        resultInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        resultInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100F));
+        resultInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+        resultInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
+        resultInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
+        resultInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
+        resultInner.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         var lblResultTitle = new Label
         {
             Text = "创建结果（请妥善保存，AppSecret 仅显示一次）",
             Font = UITheme.SubTitleFont,
             ForeColor = UITheme.Warning,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
+            AutoSize = true,
+            Dock = DockStyle.Fill
         };
-        resultLayout.SetColumnSpan(lblResultTitle, 4);
-        resultLayout.Controls.Add(lblResultTitle, 0, 0);
+        resultInner.SetColumnSpan(lblResultTitle, 3);
+        resultInner.Controls.Add(lblResultTitle, 0, 0);
 
         var lblAppId = new Label
         {
             Text = "App ID:",
             Font = new Font(UITheme.LabelFont, FontStyle.Bold),
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
+            AutoSize = true,
+            Dock = DockStyle.Fill
         };
-        resultLayout.Controls.Add(lblAppId, 0, 1);
+        resultInner.Controls.Add(lblAppId, 0, 1);
 
         var pnlAppId = new Panel
         {
             Dock = DockStyle.Fill,
             BackColor = Color.FromArgb(247, 250, 252),
             BorderStyle = BorderStyle.FixedSingle,
-            Margin = new Padding(4, 4, 8, 4)
+            Padding = new Padding(6, 8, 6, 8)
         };
         _lblResultAppId = new Label
         {
             Text = "-",
             Font = UITheme.MonoFont,
             ForeColor = UITheme.TextPrimary,
-            Dock = DockStyle.Fill,
-            Padding = new Padding(4, 4, 0, 0)
+            AutoSize = true,
+            Dock = DockStyle.Fill
         };
         pnlAppId.Controls.Add(_lblResultAppId);
-        resultLayout.SetColumnSpan(pnlAppId, 2);
-        resultLayout.Controls.Add(pnlAppId, 1, 1);
+        resultInner.Controls.Add(pnlAppId, 1, 1);
 
         _btnCopyAppId = UITheme.CreateSecondaryButton("复制");
-        _btnCopyAppId.Size = new Size(80, 32);
+        _btnCopyAppId.Dock = DockStyle.Fill;
         _btnCopyAppId.Enabled = false;
         _btnCopyAppId.Click += (s, e) => CopyToClipboard(_lblResultAppId.Text);
-        resultLayout.Controls.Add(_btnCopyAppId, 3, 1);
+        resultInner.Controls.Add(_btnCopyAppId, 2, 1);
 
         var lblAppSecret = new Label
         {
             Text = "App Secret:",
             Font = new Font(UITheme.LabelFont, FontStyle.Bold),
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
+            AutoSize = true,
+            Dock = DockStyle.Fill
         };
-        resultLayout.Controls.Add(lblAppSecret, 0, 2);
+        resultInner.Controls.Add(lblAppSecret, 0, 2);
 
         var pnlAppSecret = new Panel
         {
             Dock = DockStyle.Fill,
             BackColor = Color.FromArgb(254, 252, 232),
             BorderStyle = BorderStyle.FixedSingle,
-            Margin = new Padding(4, 4, 8, 4)
+            Padding = new Padding(6, 8, 6, 8)
         };
         _lblResultAppSecret = new Label
         {
             Text = "-",
             Font = UITheme.MonoFont,
             ForeColor = UITheme.Error,
-            Dock = DockStyle.Fill,
-            Padding = new Padding(4, 4, 0, 0)
+            AutoSize = true,
+            Dock = DockStyle.Fill
         };
         pnlAppSecret.Controls.Add(_lblResultAppSecret);
-        resultLayout.SetColumnSpan(pnlAppSecret, 2);
-        resultLayout.Controls.Add(pnlAppSecret, 1, 2);
+        resultInner.Controls.Add(pnlAppSecret, 1, 2);
 
         _btnCopyAppSecret = UITheme.CreateSecondaryButton("复制");
-        _btnCopyAppSecret.Size = new Size(80, 32);
+        _btnCopyAppSecret.Dock = DockStyle.Fill;
         _btnCopyAppSecret.Enabled = false;
         _btnCopyAppSecret.Click += (s, e) => CopyToClipboard(_lblResultAppSecret.Text);
-        resultLayout.Controls.Add(_btnCopyAppSecret, 3, 2);
+        resultInner.Controls.Add(_btnCopyAppSecret, 2, 2);
 
         var lblWarning = new Label
         {
             Text = "警告: AppSecret 仅在此显示一次，请务必复制保存！",
             Font = new Font(UITheme.LabelFont, FontStyle.Bold),
             ForeColor = UITheme.Error,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
+            AutoSize = true,
+            Dock = DockStyle.Fill
         };
-        resultLayout.SetColumnSpan(lblWarning, 4);
-        resultLayout.Controls.Add(lblWarning, 0, 3);
+        resultInner.SetColumnSpan(lblWarning, 3);
+        resultInner.Controls.Add(lblWarning, 0, 3);
 
-        cardResult.Controls.Add(resultLayout);
-        mainLayout.Controls.Add(cardResult, 0, 1);
+        cardResult.Controls.Add(resultInner);
+        rootPanel.Controls.Add(cardResult, 0, 1);
 
-        Controls.Add(mainLayout);
+        Controls.Add(rootPanel);
     }
 
     private async void BtnCreate_Click(object? sender, EventArgs e)

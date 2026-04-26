@@ -29,48 +29,29 @@ public class LoginForm : Form
     {
         Text = "QuantumZhou Identity 管理工具 - 连接配置";
         Size = new Size(560, 520);
-        MinimumSize = new Size(480, 420);
+        MinimumSize = new Size(460, 440);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.Sizable;
         MaximizeBox = true;
         MinimizeBox = true;
         BackColor = UITheme.Background;
-        AutoScaleMode = AutoScaleMode.Font;
-        AutoScaleDimensions = new SizeF(96F, 96F);
-        Padding = new Padding(20);
-
-        var mainLayout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 2,
-            BackColor = UITheme.Background
-        };
-        mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 80F));
-        mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScroll = true;
 
         var topPanel = new Panel
         {
-            Dock = DockStyle.Fill,
-            BackColor = UITheme.PrimaryDark
+            BackColor = UITheme.PrimaryDark,
+            Dock = DockStyle.Top,
+            Height = 80
         };
-
-        var topLayout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 2
-        };
-        topLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 55F));
-        topLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 45F));
 
         var lblBrand = new Label
         {
             Text = "QuantumZhou Identity",
             Font = UITheme.TitleFont,
             ForeColor = Color.White,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.BottomCenter
+            AutoSize = true,
+            Location = new Point(0, 16),
         };
 
         var lblSubBrand = new Label
@@ -78,135 +59,109 @@ public class LoginForm : Form
             Text = "管理工具",
             Font = UITheme.SubTitleFont,
             ForeColor = Color.FromArgb(200, 200, 200),
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.TopCenter
+            AutoSize = true,
+            Location = new Point(0, 50),
         };
 
-        topLayout.Controls.Add(lblBrand, 0, 0);
-        topLayout.Controls.Add(lblSubBrand, 0, 1);
-        topPanel.Controls.Add(topLayout);
-        mainLayout.Controls.Add(topPanel, 0, 0);
+        topPanel.Controls.Add(lblSubBrand);
+        topPanel.Controls.Add(lblBrand);
+        CenterLabelInPanel(topPanel, lblBrand, 16);
+        CenterLabelInPanel(topPanel, lblSubBrand, 50);
 
         var cardPanel = new Panel
         {
             BackColor = Color.White,
             BorderStyle = BorderStyle.FixedSingle,
-            Dock = DockStyle.Fill,
-            Padding = new Padding(24),
-            Margin = new Padding(0, 20, 0, 0)
+            Location = new Point(20, 96),
+            Size = new Size(500, 380),
+            Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top,
         };
-
-        var cardLayout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 3,
-            RowCount = 6,
-            BackColor = Color.White
-        };
-        cardLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80F));
-        cardLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        cardLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120F));
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32F));
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         var lblTitle = new Label
         {
             Text = "服务连接配置",
             Font = UITheme.SubTitleFont,
             ForeColor = UITheme.TextPrimary,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
+            AutoSize = true,
+            Location = new Point(24, 16)
         };
-        cardLayout.SetColumnSpan(lblTitle, 3);
-        cardLayout.Controls.Add(lblTitle, 0, 0);
 
         var lblServer = new Label
         {
             Text = "服务地址",
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
+            AutoSize = true,
+            Location = new Point(24, 60)
         };
-        cardLayout.Controls.Add(lblServer, 0, 1);
 
         _txtServerAddress = UITheme.CreateTextBox();
-        _txtServerAddress.Dock = DockStyle.Fill;
         _txtServerAddress.Text = "http://localhost:5001";
-        _txtServerAddress.Margin = new Padding(4, 6, 4, 6);
-        cardLayout.SetColumnSpan(_txtServerAddress, 2);
-        cardLayout.Controls.Add(_txtServerAddress, 1, 1);
+        _txtServerAddress.Location = new Point(24, 82);
+        _txtServerAddress.Size = new Size(450, 28);
+        _txtServerAddress.Anchor = AnchorStyles.Left | AnchorStyles.Right;
 
         var lblAppId = new Label
         {
             Text = "App ID",
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
+            AutoSize = true,
+            Location = new Point(24, 126)
         };
-        cardLayout.Controls.Add(lblAppId, 0, 2);
 
         _txtAppId = UITheme.CreateTextBox();
-        _txtAppId.Dock = DockStyle.Fill;
-        _txtAppId.Margin = new Padding(4, 6, 4, 6);
-        cardLayout.SetColumnSpan(_txtAppId, 2);
-        cardLayout.Controls.Add(_txtAppId, 1, 2);
+        _txtAppId.Location = new Point(24, 148);
+        _txtAppId.Size = new Size(450, 28);
+        _txtAppId.Anchor = AnchorStyles.Left | AnchorStyles.Right;
 
         var lblAppSecret = new Label
         {
             Text = "App Secret",
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
+            AutoSize = true,
+            Location = new Point(24, 192)
         };
-        cardLayout.Controls.Add(lblAppSecret, 0, 3);
 
         _txtAppSecret = UITheme.CreateTextBox();
-        _txtAppSecret.Dock = DockStyle.Fill;
         _txtAppSecret.UseSystemPasswordChar = true;
-        _txtAppSecret.Margin = new Padding(4, 6, 4, 6);
-        cardLayout.SetColumnSpan(_txtAppSecret, 2);
-        cardLayout.Controls.Add(_txtAppSecret, 1, 3);
-
-        var buttonPanel = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.LeftToRight,
-            BackColor = Color.White,
-            Margin = new Padding(0, 8, 0, 0)
-        };
+        _txtAppSecret.Location = new Point(24, 214);
+        _txtAppSecret.Size = new Size(450, 28);
+        _txtAppSecret.Anchor = AnchorStyles.Left | AnchorStyles.Right;
 
         _btnConnect = UITheme.CreatePrimaryButton("连接并登录");
-        _btnConnect.Size = new Size(120, 36);
+        _btnConnect.Location = new Point(24, 264);
+        _btnConnect.Size = new Size(140, 40);
         _btnConnect.Click += BtnConnect_Click;
-        buttonPanel.Controls.Add(_btnConnect);
 
         _btnSaveConfig = UITheme.CreateSecondaryButton("保存配置");
-        _btnSaveConfig.Size = new Size(120, 36);
-        _btnSaveConfig.Margin = new Padding(12, 0, 0, 0);
+        _btnSaveConfig.Location = new Point(180, 264);
+        _btnSaveConfig.Size = new Size(140, 40);
         _btnSaveConfig.Click += BtnSaveConfig_Click;
-        buttonPanel.Controls.Add(_btnSaveConfig);
-
-        cardLayout.SetColumnSpan(buttonPanel, 2);
-        cardLayout.Controls.Add(buttonPanel, 1, 4);
 
         _lblStatus = new Label
         {
             Text = "",
-            Dock = DockStyle.Fill,
             Font = UITheme.SmallFont,
             ForeColor = UITheme.TextSecondary,
-            TextAlign = ContentAlignment.TopLeft
+            AutoSize = true,
+            Location = new Point(24, 324)
         };
-        cardLayout.SetColumnSpan(_lblStatus, 3);
-        cardLayout.Controls.Add(_lblStatus, 0, 5);
 
-        cardPanel.Controls.Add(cardLayout);
-        mainLayout.Controls.Add(cardPanel, 0, 1);
+        cardPanel.Controls.AddRange(new Control[] {
+            lblTitle, lblServer, _txtServerAddress,
+            lblAppId, _txtAppId, lblAppSecret, _txtAppSecret,
+            _btnConnect, _btnSaveConfig, _lblStatus
+        });
 
-        Controls.Add(mainLayout);
+        Controls.Add(cardPanel);
+        Controls.Add(topPanel);
 
         _grpcClient = new IdentityGrpcClient();
+    }
+
+    private void CenterLabelInPanel(Panel panel, Label label, int y)
+    {
+        panel.Layout += (s, e) =>
+        {
+            label.Left = (panel.Width - label.PreferredWidth) / 2;
+            label.Top = y;
+        };
     }
 
     private void LoadConfiguration()

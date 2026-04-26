@@ -27,166 +27,17 @@ public class MainForm : Form
     private void InitializeComponent()
     {
         Text = "QuantumZhou Identity 管理工具";
-        Size = new Size(1100, 760);
-        MinimumSize = new Size(900, 600);
+        Size = new Size(1200, 800);
+        MinimumSize = new Size(960, 640);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = UITheme.Background;
-        AutoScaleMode = AutoScaleMode.Font;
-        AutoScaleDimensions = new SizeF(96F, 96F);
-
-        var mainLayout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 2,
-            RowCount = 3
-        };
-        mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 220F));
-        mainLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 60F));
-        mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
-
-        var headerPanel = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = UITheme.PrimaryDark
-        };
-
-        var headerLayout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 3,
-            RowCount = 1,
-            BackColor = UITheme.PrimaryDark
-        };
-        headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 16F));
-        headerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-
-        var lblTitle = new Label
-        {
-            Text = "QuantumZhou Identity 管理工具",
-            Font = new Font(UITheme.BodyFont.FontFamily, UITheme.BodyFont.Size + 2, FontStyle.Regular),
-            ForeColor = Color.White,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft,
-            Margin = new Padding(20, 0, 0, 0)
-        };
-        headerLayout.Controls.Add(lblTitle, 0, 0);
-
-        var statusIndicator = UITheme.CreateStatusIndicator(true);
-        statusIndicator.Dock = DockStyle.Fill;
-        statusIndicator.Margin = new Padding(0, 22, 0, 22);
-        headerLayout.Controls.Add(statusIndicator, 1, 0);
-
-        var lblConnection = new Label
-        {
-            Text = $"已连接: {_grpcClient.ServerAddress}",
-            Font = UITheme.BodyFont,
-            ForeColor = Color.White,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft,
-            AutoSize = true,
-            Margin = new Padding(4, 0, 20, 0)
-        };
-        headerLayout.Controls.Add(lblConnection, 2, 0);
-
-        headerPanel.Controls.Add(headerLayout);
-        mainLayout.SetColumnSpan(headerPanel, 2);
-        mainLayout.Controls.Add(headerPanel, 0, 0);
-
-        var sidePanel = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = UITheme.CardBackground,
-            Padding = new Padding(0, 16, 0, 0)
-        };
-        sidePanel.Paint += SidePanel_Paint;
-
-        var sideLayout = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 6,
-            BackColor = UITheme.CardBackground
-        };
-        sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
-        sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
-        sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
-        sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
-        sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
-        sideLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-
-        var lblNav = new Label
-        {
-            Text = "功能导航",
-            Font = UITheme.SubTitleFont,
-            ForeColor = UITheme.TextPrimary,
-            Dock = DockStyle.Fill,
-            Margin = new Padding(16, 0, 0, 8)
-        };
-        sideLayout.Controls.Add(lblNav, 0, 0);
-
-        var btnUsers = CreateNavButton("用户管理");
-        btnUsers.Dock = DockStyle.Fill;
-        btnUsers.Click += (s, e) =>
-        {
-            SetSelectedNavButton(btnUsers);
-            ShowForm(new UserManagementForm(_grpcClient));
-        };
-        sideLayout.Controls.Add(btnUsers, 0, 1);
-
-        var btnApps = CreateNavButton("应用注册");
-        btnApps.Dock = DockStyle.Fill;
-        btnApps.Click += (s, e) =>
-        {
-            SetSelectedNavButton(btnApps);
-            ShowForm(new AppRegistrationForm(_grpcClient));
-        };
-        sideLayout.Controls.Add(btnApps, 0, 2);
-
-        var btnCallbacks = CreateNavButton("回调管理");
-        btnCallbacks.Dock = DockStyle.Fill;
-        btnCallbacks.Click += (s, e) =>
-        {
-            SetSelectedNavButton(btnCallbacks);
-            ShowForm(new CallbackManagementForm(_grpcClient));
-        };
-        sideLayout.Controls.Add(btnCallbacks, 0, 3);
-
-        var btnTokens = CreateNavButton("令牌管理");
-        btnTokens.Dock = DockStyle.Fill;
-        btnTokens.Click += (s, e) =>
-        {
-            SetSelectedNavButton(btnTokens);
-            ShowForm(new TokenManagementForm(_grpcClient));
-        };
-        sideLayout.Controls.Add(btnTokens, 0, 4);
-
-        sidePanel.Controls.Add(sideLayout);
-        mainLayout.Controls.Add(sidePanel, 0, 1);
-
-        var contentWrapper = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = UITheme.Background,
-            Padding = new Padding(20)
-        };
-
-        _contentPanel = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle,
-            Padding = new Padding(16)
-        };
-        contentWrapper.Controls.Add(_contentPanel);
-        mainLayout.Controls.Add(contentWrapper, 1, 1);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        WindowState = FormWindowState.Maximized;
 
         var statusStrip = new StatusStrip
         {
             BackColor = UITheme.Background,
-            Dock = DockStyle.Fill
+            Dock = DockStyle.Bottom
         };
         _lblStatus = new Label
         {
@@ -195,10 +46,110 @@ public class MainForm : Form
             AutoSize = true
         };
         statusStrip.Items.Add(new ToolStripControlHost(_lblStatus));
-        mainLayout.SetColumnSpan(statusStrip, 2);
-        mainLayout.Controls.Add(statusStrip, 0, 2);
+        Controls.Add(statusStrip);
 
-        Controls.Add(mainLayout);
+        var headerPanel = new Panel
+        {
+            BackColor = UITheme.PrimaryDark,
+            Dock = DockStyle.Top,
+            Height = 64
+        };
+
+        var lblTitle = new Label
+        {
+            Text = "QuantumZhou Identity 管理工具",
+            Font = new Font(UITheme.BodyFont.FontFamily, UITheme.BodyFont.Size + 2, FontStyle.Regular),
+            ForeColor = Color.White,
+            AutoSize = true,
+            Location = new Point(24, 20)
+        };
+
+        var statusIndicator = UITheme.CreateStatusIndicator(true);
+        statusIndicator.Location = new Point(headerPanel.Width - 320, 26);
+        statusIndicator.Anchor = AnchorStyles.Right;
+
+        var lblConnection = new Label
+        {
+            Text = $"已连接: {_grpcClient.ServerAddress}",
+            Font = UITheme.BodyFont,
+            ForeColor = Color.White,
+            AutoSize = true,
+            Location = new Point(headerPanel.Width - 300, 22),
+            Anchor = AnchorStyles.Right
+        };
+
+        headerPanel.Controls.Add(lblTitle);
+        headerPanel.Controls.Add(statusIndicator);
+        headerPanel.Controls.Add(lblConnection);
+        Controls.Add(headerPanel);
+
+        var mainContainer = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UITheme.Background
+        };
+        Controls.Add(mainContainer);
+
+        var sidePanel = new Panel
+        {
+            BackColor = UITheme.CardBackground,
+            Dock = DockStyle.Left,
+            Width = 220
+        };
+        sidePanel.Paint += SidePanel_Paint;
+
+        var lblNav = new Label
+        {
+            Text = "功能导航",
+            Font = UITheme.SubTitleFont,
+            ForeColor = UITheme.TextPrimary,
+            AutoSize = true,
+            Location = new Point(20, 20)
+        };
+        sidePanel.Controls.Add(lblNav);
+
+        var btnUsers = CreateNavButton("用户管理", 60);
+        btnUsers.Click += (s, e) =>
+        {
+            SetSelectedNavButton(btnUsers);
+            ShowForm(new UserManagementForm(_grpcClient));
+        };
+        sidePanel.Controls.Add(btnUsers);
+
+        var btnApps = CreateNavButton("应用注册", 116);
+        btnApps.Click += (s, e) =>
+        {
+            SetSelectedNavButton(btnApps);
+            ShowForm(new AppRegistrationForm(_grpcClient));
+        };
+        sidePanel.Controls.Add(btnApps);
+
+        var btnCallbacks = CreateNavButton("回调管理", 172);
+        btnCallbacks.Click += (s, e) =>
+        {
+            SetSelectedNavButton(btnCallbacks);
+            ShowForm(new CallbackManagementForm(_grpcClient));
+        };
+        sidePanel.Controls.Add(btnCallbacks);
+
+        var btnTokens = CreateNavButton("令牌管理", 228);
+        btnTokens.Click += (s, e) =>
+        {
+            SetSelectedNavButton(btnTokens);
+            ShowForm(new TokenManagementForm(_grpcClient));
+        };
+        sidePanel.Controls.Add(btnTokens);
+
+        mainContainer.Controls.Add(sidePanel);
+
+        _contentPanel = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = UITheme.Background,
+            Padding = new Padding(16),
+            AutoScroll = true
+        };
+        mainContainer.Controls.Add(_contentPanel);
 
         SetSelectedNavButton(btnUsers);
         ShowForm(new UserManagementForm(_grpcClient));
@@ -212,7 +163,7 @@ public class MainForm : Form
         }
     }
 
-    private Button CreateNavButton(string text)
+    private Button CreateNavButton(string text, int top)
     {
         var btn = new Button
         {
@@ -222,9 +173,10 @@ public class MainForm : Form
             ForeColor = UITheme.TextPrimary,
             Font = UITheme.BodyFont,
             TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(16, 0, 0, 0),
-            Margin = new Padding(0),
-            Height = 48
+            Padding = new Padding(20, 0, 0, 0),
+            Location = new Point(0, top),
+            Size = new Size(220, 48),
+            Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top
         };
         btn.FlatAppearance.BorderSize = 0;
 
@@ -266,7 +218,7 @@ public class MainForm : Form
             _selectedNavBorder = new Panel
             {
                 BackColor = UITheme.Accent,
-                Size = new Size(3, btn.Height),
+                Size = new Size(4, btn.Height),
                 Location = new Point(btn.Left, btn.Top)
             };
             btn.Parent.Controls.Add(_selectedNavBorder);
@@ -283,6 +235,7 @@ public class MainForm : Form
         form.TopLevel = false;
         form.FormBorderStyle = FormBorderStyle.None;
         form.Dock = DockStyle.Fill;
+        form.AutoScroll = true;
         _contentPanel.Controls.Add(form);
         form.Show();
     }
