@@ -4,6 +4,7 @@ using Ruoyu.Study.Student.Database.Repositories;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
 using Ruoyu.Study.Student.Service;
+using Ruoyu.Study.Student.Service.Mapping;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,10 +16,14 @@ builder.Services.AddDbContext<StudentDbContext>(options =>
 
 builder.Services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
 builder.Services.AddScoped<ICheckInRepository, CheckInRepository>();
+builder.Services.AddScoped<IStudentUserMappingRepository, StudentUserMappingRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 builder.Services.AddScoped<StudentProfileDomainService>();
+builder.Services.AddScoped<StudentUserMappingDomainService>();
 builder.Services.AddScoped<CheckInDomainService>();
+
+MappingConfig.Configure();
 
 builder.Services.AddGrpc();
 builder.Services.AddGrpcHealthChecks();

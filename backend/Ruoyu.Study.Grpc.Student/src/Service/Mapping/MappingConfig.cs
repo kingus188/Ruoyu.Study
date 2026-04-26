@@ -11,6 +11,7 @@ public static class MappingConfig
         TypeAdapterConfig<StudentProfileModel, StudentProfileDto>.NewConfig()
             .Map(dest => dest.Id, src => src.Id.ToString())
             .Map(dest => dest.CreatedAt, src => src.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss"))
-            .Map(dest => dest.UpdatedAt, src => src.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss"));
+            .Map(dest => dest.UpdatedAt, src => src.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss"))
+            .Map(dest => dest.UserIds, src => src.UserIds);
     }
 }

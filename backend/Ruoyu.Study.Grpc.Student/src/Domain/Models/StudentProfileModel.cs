@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Ruoyu.Study.Student.Domain.Models;
 
@@ -9,4 +10,5 @@ public class StudentProfileModel
     public int Grade { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; }
+    public List<string> UserIds { get; set; } = new();
 }

@@ -13,6 +13,7 @@ public class TestBase : IDisposable
     protected StudentDbContext _dbContext;
     protected IStudentProfileRepository _profileRepository;
     protected ICheckInRepository _checkInRepository;
+    protected IStudentUserMappingRepository _mappingRepository;
     protected IUnitOfWork _unitOfWork;
 
     public TestBase()
@@ -27,6 +28,7 @@ public class TestBase : IDisposable
 
         _profileRepository = new StudentProfileRepository(_dbContext);
         _checkInRepository = new CheckInRepository(_dbContext);
+        _mappingRepository = new StudentUserMappingRepository(_dbContext);
         _unitOfWork = new UnitOfWork(_dbContext);
     }
 

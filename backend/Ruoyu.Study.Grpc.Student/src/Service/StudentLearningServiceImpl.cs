@@ -9,24 +9,30 @@ namespace Ruoyu.Study.Student.Service;
 public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLearningGrpcServiceBase
 {
     private readonly StudentProfileDomainService _profileService;
+    private readonly StudentUserMappingDomainService _mappingService;
     private readonly CheckInDomainService _checkInService;
 
     public StudentLearningServiceImpl(
         StudentProfileDomainService profileService,
+        StudentUserMappingDomainService mappingService,
         CheckInDomainService checkInService)
     {
         _profileService = profileService;
+        _mappingService = mappingService;
         _checkInService = checkInService;
     }
 
-    #region 学生档案管理
+    #region Student Profile Management
 
     public override async Task<StudentProfileDto> CreateStudentProfile(CreateStudentProfileRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Name is required"));
 
-        var model = await _profileService.CreateAsync(request.Name, request.Grade);
+        if (request.UserIds.Count == 0)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "At least one user ID is required"));
+
+        var model = await _profileService.CreateAsync(request.Name, request.Grade, request.UserIds.ToList());
         return model.Adapt<StudentProfileDto>();
     }
 
@@ -35,7 +41,8 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
         if (string.IsNullOrWhiteSpace(request.StudentId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
 
-        var result = await _profileService.UpdateAsync(Guid.Parse(request.StudentId), request.Name, request.Grade);
+        var userIds = request.UserIds.Count > 0 ? request.UserIds.ToList() : null;
+        var result = await _profileService.UpdateAsync(Guid.Parse(request.StudentId), request.Name, request.Grade, userIds);
         return new BoolResponse { Success = result };
     }
 
@@ -62,10 +69,10 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
 
         var levelName = level switch
         {
-            Contract.Protos.StudentLevel.Low => "低分段",
-            Contract.Protos.StudentLevel.Medium => "中分段",
-            Contract.Protos.StudentLevel.High => "高分段",
-            _ => "未知"
+            Contract.Protos.StudentLevel.Low => "Low",
+            Contract.Protos.StudentLevel.Medium => "Medium",
+            Contract.Protos.StudentLevel.High => "High",
+            _ => "Unknown"
         };
 
         return Task.FromResult(new StudentLevelResponse
@@ -77,7 +84,59 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
 
     #endregion
 
-    #region 打卡系统
+    #region Student-User Mapping Management
+
+    public override async Task<BoolResponse> LinkUserToStudent(LinkUserToStudentRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        if (string.IsNullOrWhiteSpace(request.UserId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "UserId is required"));
+
+        var result = await _mappingService.LinkUserAsync(Guid.Parse(request.StudentId), request.UserId);
+        return new BoolResponse { Success = result };
+    }
+
+    public override async Task<BoolResponse> UnlinkUserFromStudent(UnlinkUserFromStudentRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        if (string.IsNullOrWhiteSpace(request.UserId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "UserId is required"));
+
+        var result = await _mappingService.UnlinkUserAsync(Guid.Parse(request.StudentId), request.UserId);
+        if (!result)
+            throw new RpcException(new Status(StatusCode.FailedPrecondition, "Cannot unlink: student must have at least one user, or mapping does not exist"));
+
+        return new BoolResponse { Success = true };
+    }
+
+    public override async Task<StudentProfileListDto> GetStudentsByUserId(GetStudentsByUserIdRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.UserId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "UserId is required"));
+
+        var profiles = await _mappingService.GetStudentsByUserIdAsync(request.UserId);
+        return new StudentProfileListDto
+        {
+            Profiles = { profiles.Select(p => p.Adapt<StudentProfileDto>()) }
+        };
+    }
+
+    public override async Task<UserIdListResponse> GetUsersByStudentId(IdRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.Id))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Id is required"));
+
+        var userIds = await _mappingService.GetUserIdsByStudentIdAsync(Guid.Parse(request.Id));
+        return new UserIdListResponse { UserIds = { userIds } };
+    }
+
+    #endregion
+
+    #region Check-In System
 
     public override async Task<DailyCheckInDto> CreateDailyCheckIn(CreateDailyCheckInRequest request, ServerCallContext context)
     {
@@ -173,7 +232,7 @@ public class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLear
 
     #endregion
 
-    #region 学习统计
+    #region Learning Stats
 
     public override async Task<LearningStatsResponse> GetLearningStats(IdRequest request, ServerCallContext context)
     {

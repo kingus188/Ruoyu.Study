@@ -12,6 +12,7 @@ public class StudentDbContext : DbContext
     public DbSet<StudentProfileEntity> StudentProfiles { get; set; } = null!;
     public DbSet<CheckInEntity> CheckIns { get; set; } = null!;
     public DbSet<CheckInItemEntity> CheckInItems { get; set; } = null!;
+    public DbSet<StudentUserMappingEntity> StudentUserMappings { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -34,6 +35,12 @@ public class StudentDbContext : DbContext
         modelBuilder.Entity<CheckInItemEntity>(entity =>
         {
             entity.HasIndex(e => e.CheckInId);
+        });
+
+        modelBuilder.Entity<StudentUserMappingEntity>(entity =>
+        {
+            entity.HasKey(e => new { e.StudentId, e.UserId });
+            entity.HasIndex(e => e.UserId);
         });
     }
 }

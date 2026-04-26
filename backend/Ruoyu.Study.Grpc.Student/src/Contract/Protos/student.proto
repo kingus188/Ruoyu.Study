@@ -2,8 +2,6 @@ syntax = "proto3";
 
 package ruoyu.study.student.v1;
 
-import "google/protobuf/empty.proto";
-
 option csharp_namespace = "Ruoyu.Study.Student.Contract.Protos";
 
 // ========== Common Types ==========
@@ -42,17 +40,26 @@ enum CheckInItemType {
 
 // ========== Service Definition ==========
 service StudentLearningGrpcService {
+  // Student Profile Management
   rpc CreateStudentProfile(CreateStudentProfileRequest) returns (StudentProfileDto);
   rpc UpdateStudentProfile(UpdateStudentProfileRequest) returns (BoolResponse);
   rpc GetStudentProfile(IdRequest) returns (StudentProfileDto);
   rpc GetStudentLevel(GetStudentLevelRequest) returns (StudentLevelResponse);
 
+  // Student-User Mapping Management
+  rpc LinkUserToStudent(LinkUserToStudentRequest) returns (BoolResponse);
+  rpc UnlinkUserFromStudent(UnlinkUserFromStudentRequest) returns (BoolResponse);
+  rpc GetStudentsByUserId(GetStudentsByUserIdRequest) returns (StudentProfileListDto);
+  rpc GetUsersByStudentId(IdRequest) returns (UserIdListResponse);
+
+  // Daily Check-In
   rpc CreateDailyCheckIn(CreateDailyCheckInRequest) returns (DailyCheckInDto);
   rpc CompleteCheckIn(CompleteCheckInRequest) returns (BoolResponse);
   rpc GetConsecutiveDays(IdRequest) returns (ConsecutiveDaysResponse);
   rpc GetCheckInCalendar(GetCheckInCalendarRequest) returns (CheckInCalendarResponse);
   rpc GetTodayCheckInStatus(IdRequest) returns (TodayCheckInStatusResponse);
 
+  // Learning Stats
   rpc GetLearningStats(IdRequest) returns (LearningStatsResponse);
 }
 
@@ -60,12 +67,14 @@ service StudentLearningGrpcService {
 message CreateStudentProfileRequest {
   string name = 1;
   int32 grade = 2;
+  repeated string user_ids = 3;
 }
 
 message UpdateStudentProfileRequest {
   string student_id = 1;
   string name = 2;
   int32 grade = 3;
+  repeated string user_ids = 4;
 }
 
 message GetStudentLevelRequest {
@@ -83,6 +92,30 @@ message StudentProfileDto {
   int32 grade = 3;
   string created_at = 4;
   string updated_at = 5;
+  repeated string user_ids = 6;
+}
+
+message StudentProfileListDto {
+  repeated StudentProfileDto profiles = 1;
+}
+
+// ========== Student-User Mapping Messages ==========
+message LinkUserToStudentRequest {
+  string student_id = 1;
+  string user_id = 2;
+}
+
+message UnlinkUserFromStudentRequest {
+  string student_id = 1;
+  string user_id = 2;
+}
+
+message GetStudentsByUserIdRequest {
+  string user_id = 1;
+}
+
+message UserIdListResponse {
+  repeated string user_ids = 1;
 }
 
 // ========== CheckIn Messages ==========

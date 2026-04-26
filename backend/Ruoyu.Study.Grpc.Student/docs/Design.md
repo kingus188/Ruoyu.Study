@@ -70,7 +70,20 @@ Host --> Service --> Domain --> Contract
 | CreatedAt | DateTime | | 记录创建时间戳 |
 | UpdatedAt | DateTime | 并发检查 | 最后更新时间戳 |
 
-### 2.2 打卡 (Check-In)
+### 2.2 学生用户关联 (Student User Mapping)
+
+| 字段 | 类型 | 约束 | 描述 |
+|-------|------|-------------|-------------|
+| StudentId | GUID | 主键, 外键 | 学生唯一标识符 |
+| UserId | string | 主键, 最大 36 字符 | 平台用户唯一标识符（来源于 QuantumZhou.Identity） |
+
+**说明**：
+- 该表实现学生与用户的**多对多**归属关系
+- 一个学生可以关联多个用户
+- 一个用户可以关联多个学生
+- 学生必须至少关联一个用户
+
+### 2.3 打卡 (Check-In)
 
 | 字段 | 类型 | 约束 | 描述 |
 |-------|------|-------------|-------------|
@@ -82,7 +95,7 @@ Host --> Service --> Domain --> Contract
 
 **唯一约束**: (StudentId, Date)
 
-### 2.3 打卡项目 (Check-In Item)
+### 2.4 打卡项目 (Check-In Item)
 
 | 字段 | 类型 | 约束 | 描述 |
 |-------|------|-------------|-------------|
@@ -92,10 +105,12 @@ Host --> Service --> Domain --> Contract
 | IsCompleted | bool | | 该项目是否已完成 |
 | CompletedAt | DateTime? | | 完成时间戳 |
 
-### 2.4 实体关系
+### 2.5 实体关系
 
 - 一个学生档案可以有多个打卡记录（一对多）
 - 一个打卡记录包含三个打卡项目（一对多，级联删除）
+- 一个学生档案可以关联多个用户（多对多，通过 StudentUserMapping 表）
+- 一个用户可以关联多个学生档案（多对多，通过 StudentUserMapping 表）
 
 ---
 
@@ -105,22 +120,68 @@ Host --> Service --> Domain --> Contract
 
 ```protobuf
 service StudentLearningGrpcService {
+  // Student Profile Management
   rpc CreateStudentProfile(CreateStudentProfileRequest) returns (StudentProfileDto);
   rpc UpdateStudentProfile(UpdateStudentProfileRequest) returns (BoolResponse);
   rpc GetStudentProfile(IdRequest) returns (StudentProfileDto);
   rpc GetStudentLevel(GetStudentLevelRequest) returns (StudentLevelResponse);
 
+  // Student-User Mapping Management
+  rpc LinkUserToStudent(LinkUserToStudentRequest) returns (BoolResponse);
+  rpc UnlinkUserFromStudent(UnlinkUserFromStudentRequest) returns (BoolResponse);
+  rpc GetStudentsByUserId(GetStudentsByUserIdRequest) returns (StudentProfileListDto);
+  rpc GetUsersByStudentId(IdRequest) returns (UserIdListResponse);
+
+  // Daily Check-In
   rpc CreateDailyCheckIn(CreateDailyCheckInRequest) returns (DailyCheckInDto);
   rpc CompleteCheckIn(CompleteCheckInRequest) returns (BoolResponse);
   rpc GetConsecutiveDays(IdRequest) returns (ConsecutiveDaysResponse);
   rpc GetCheckInCalendar(GetCheckInCalendarRequest) returns (CheckInCalendarResponse);
   rpc GetTodayCheckInStatus(IdRequest) returns (TodayCheckInStatusResponse);
 
+  // Learning Stats
   rpc GetLearningStats(IdRequest) returns (LearningStatsResponse);
 }
 ```
 
-### 3.2 枚举定义
+### 3.2 消息定义（新增）
+
+```protobuf
+// Student Profile with associated user IDs
+message StudentProfileDto {
+  string id = 1;
+  string name = 2;
+  int32 grade = 3;
+  repeated string user_ids = 4;    // Associated user IDs from QuantumZhou.Identity
+  string created_at = 5;
+  string updated_at = 6;
+}
+
+message StudentProfileListDto {
+  repeated StudentProfileDto profiles = 1;
+}
+
+// Student-User Mapping Requests
+message LinkUserToStudentRequest {
+  string student_id = 1;
+  string user_id = 2;
+}
+
+message UnlinkUserFromStudentRequest {
+  string student_id = 1;
+  string user_id = 2;
+}
+
+message GetStudentsByUserIdRequest {
+  string user_id = 1;
+}
+
+message UserIdListResponse {
+  repeated string user_ids = 1;
+}
+```
+
+### 3.3 枚举定义
 
 ```protobuf
 enum StudentLevel {
@@ -158,9 +219,16 @@ enum CheckInItemType {
 ### 5.1 单元测试覆盖
 
 - **StudentProfileDomainService**
-  - 使用有效数据创建档案
-  - 通过 ID 查询档案
-  - 更新档案
+  - 使用有效数据创建档案并关联用户
+  - 通过 ID 查询档案（包含关联用户）
+  - 更新档案及用户关联
+  - 查询用户下的学生列表
+
+- **StudentUserMappingDomainService**
+  - 关联用户到学生
+  - 解除用户与学生的关联
+  - 查询学生的关联用户列表
+  - 阻止解除最后一个用户关联
 
 - **CheckInDomainService**
   - 创建每日打卡并自动生成项目
@@ -196,3 +264,4 @@ enum CheckInItemType {
 |---------|------|--------|---------|
 | 1.0 | 2026-04-26 | 架构团队 | 初始设计文档 |
 | 1.1 | 2026-04-26 | 架构团队 | 学生档案表移除 CurrentScore 和 Level 字段 |
+| 1.2 | 2026-04-26 | 架构团队 | 引入学生用户关联表及多对多归属关系，用户ID来源于 QuantumZhou.Identity |
