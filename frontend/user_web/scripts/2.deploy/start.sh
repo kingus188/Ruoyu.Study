@@ -2,9 +2,9 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-HTTP_PORT="80"
-IMAGE_NAME="ruoyu.study.client:20260426"
-CONTAINER_NAME="ruoyu-study-client"
+HTTP_PORT="1080"
+IMAGE_NAME="ruoyu.study.web.client:20260426"
+CONTAINER_NAME="ruoyu-study-web-client"
 
 WEBAPI_HOST="10.13.13.5"
 WEBAPI_PORT="5003"
