@@ -4,14 +4,13 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using Ruoyu.Study.Student.Admin.Desktop.Services;
-using Ruoyu.Study.Student.Database.Entities;
 
 namespace Ruoyu.Study.Student.Admin.Desktop.Forms;
 
 internal class AddStudentForm : Form
 {
     private readonly AdminStudentService _service;
-    private readonly StudentProfileEntity? _existingEntity;
+    private readonly StudentProfileInfo? _existingProfile;
     private readonly List<string> _existingUserIds;
     private readonly bool _isEditMode;
 
@@ -21,12 +20,12 @@ internal class AddStudentForm : Form
     private readonly List<TextBox> _userIdTextBoxes = new();
     private readonly Button _saveButton;
 
-    public AddStudentForm(AdminStudentService service, StudentProfileEntity? existingEntity = null, List<string>? existingUserIds = null)
+    public AddStudentForm(AdminStudentService service, StudentProfileInfo? existingProfile = null, List<string>? existingUserIds = null)
     {
         _service = service;
-        _existingEntity = existingEntity;
+        _existingProfile = existingProfile;
         _existingUserIds = existingUserIds ?? new List<string>();
-        _isEditMode = existingEntity != null;
+        _isEditMode = existingProfile != null;
 
         Text = _isEditMode ? "Edit Student" : "Add Student";
         Size = new Size(500, 450);
@@ -113,8 +112,8 @@ internal class AddStudentForm : Form
 
         if (_isEditMode)
         {
-            _nameTextBox.Text = _existingEntity!.Name;
-            _gradeComboBox.SelectedIndex = Math.Clamp(_existingEntity.Grade - 1, 0, 11);
+            _nameTextBox.Text = _existingProfile!.Name;
+            _gradeComboBox.SelectedIndex = Math.Clamp(_existingProfile.Grade - 1, 0, 11);
             foreach (var uid in _existingUserIds)
                 AddUserIdRow(uid);
         }
@@ -185,7 +184,7 @@ internal class AddStudentForm : Form
             if (_isEditMode)
             {
                 var success = await _service.UpdateStudentAsync(
-                    _existingEntity!.Id,
+                    _existingProfile!.Id,
                     _nameTextBox.Text.Trim(),
                     _gradeComboBox.SelectedIndex + 1,
                     userIds).ConfigureAwait(true);

@@ -44,6 +44,8 @@ service StudentLearningGrpcService {
   rpc CreateStudentProfile(CreateStudentProfileRequest) returns (StudentProfileDto);
   rpc UpdateStudentProfile(UpdateStudentProfileRequest) returns (BoolResponse);
   rpc GetStudentProfile(IdRequest) returns (StudentProfileDto);
+  rpc DeleteStudentProfile(IdRequest) returns (BoolResponse);
+  rpc ListStudentProfiles(ListStudentProfilesRequest) returns (ListStudentProfilesResponse);
   rpc GetStudentLevel(GetStudentLevelRequest) returns (StudentLevelResponse);
 
   // Student-User Mapping Management
@@ -97,6 +99,20 @@ message StudentProfileDto {
 
 message StudentProfileListDto {
   repeated StudentProfileDto profiles = 1;
+}
+
+message ListStudentProfilesRequest {
+  string name_filter = 1;
+  int32 grade_filter = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message ListStudentProfilesResponse {
+  repeated StudentProfileDto profiles = 1;
+  int32 total_count = 2;
+  int32 total_page = 3;
+  int32 current_page = 4;
 }
 
 // ========== Student-User Mapping Messages ==========

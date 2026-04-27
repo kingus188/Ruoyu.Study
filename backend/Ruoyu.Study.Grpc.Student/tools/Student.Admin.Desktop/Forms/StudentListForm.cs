@@ -205,11 +205,12 @@ internal class StudentListForm : Form
         var id = GetSelectedStudentId();
         if (id == null) return;
 
-        var userIds = await _service.GetUserIdsByStudentIdAsync(id.Value).ConfigureAwait(true);
-        var entity = await _service.GetStudentByIdAsync(id.Value).ConfigureAwait(true);
-        if (entity == null) return;
+        var profile = await _service.GetStudentByIdAsync(id.Value).ConfigureAwait(true);
+        if (profile == null) return;
 
-        using var form = new AddStudentForm(_service, entity, userIds);
+        var userIds = await _service.GetUserIdsByStudentIdAsync(id.Value).ConfigureAwait(true);
+
+        using var form = new AddStudentForm(_service, profile, userIds);
         if (form.ShowDialog(this) == DialogResult.OK)
             await LoadDataAsync();
     }

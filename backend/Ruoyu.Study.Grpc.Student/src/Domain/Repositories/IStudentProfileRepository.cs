@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Ruoyu.Study.Student.Domain.Models;
 
@@ -9,4 +10,6 @@ public interface IStudentProfileRepository
     Task AddAsync(StudentProfileModel model);
     Task<StudentProfileModel?> GetByIdAsync(Guid id);
     Task<bool> UpdateAsync(StudentProfileModel model);
+    Task<bool> DeleteAsync(Guid id);
+    Task<(List<StudentProfileModel> Items, int TotalCount)> ListAsync(string? nameFilter, int? gradeFilter, int page, int pageSize);
 }

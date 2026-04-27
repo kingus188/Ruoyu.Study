@@ -52,4 +52,43 @@ internal class StudentProfileRepository : IStudentProfileRepository
         entity.UpdatedAt = model.UpdatedAt;
         return true;
     }
+
+    public async Task<bool> DeleteAsync(Guid id)
+    {
+        var entity = await _dbContext.StudentProfiles.FindAsync(id).ConfigureAwait(false);
+        if (entity == null) return false;
+
+        _dbContext.StudentProfiles.Remove(entity);
+        return true;
+    }
+
+    public async Task<(List<StudentProfileModel> Items, int TotalCount)> ListAsync(string? nameFilter, int? gradeFilter, int page, int pageSize)
+    {
+        var query = _dbContext.StudentProfiles.AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(nameFilter))
+            query = query.Where(s => s.Name.Contains(nameFilter));
+
+        if (gradeFilter.HasValue)
+            query = query.Where(s => s.Grade == gradeFilter.Value);
+
+        var totalCount = await query.CountAsync().ConfigureAwait(false);
+
+        var entities = await query
+            .OrderByDescending(s => s.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync().ConfigureAwait(false);
+
+        var items = entities.Select(e => new StudentProfileModel
+        {
+            Id = e.Id,
+            Name = e.Name,
+            Grade = e.Grade,
+            CreatedAt = e.CreatedAt,
+            UpdatedAt = e.UpdatedAt
+        }).ToList();
+
+        return (items, totalCount);
+    }
 }

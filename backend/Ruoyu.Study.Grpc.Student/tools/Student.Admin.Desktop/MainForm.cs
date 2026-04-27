@@ -28,7 +28,7 @@ internal class MainForm : Form
             {
                 new ToolStripMenuItem("File", null, (s, e) => Application.Exit()),
                 new ToolStripMenuItem("Help", null, (s, e) => MessageBox.Show(
-                    "Student Learning Management System v1.0\n\nDirect database management tool for administrators.",
+                    "Student Learning Management System v1.0\n\ngRPC admin client for student management.",
                     "About", MessageBoxButtons.OK, MessageBoxIcon.Information))
             }
         };
@@ -71,7 +71,7 @@ internal class MainForm : Form
 
         _connectionStatus = new ToolStripStatusLabel
         {
-            Text = "Checking database connection...",
+            Text = "Checking gRPC connection...",
             Spring = true,
             TextAlign = ContentAlignment.MiddleLeft
         };
@@ -98,9 +98,11 @@ internal class MainForm : Form
 
     private async void MainForm_Load(object? sender, EventArgs e)
     {
-        var connected = await _service.TestConnectionAsync().ConfigureAwait(true);
-        _connectionStatus.Text = connected ? "Status: Connected to database" : "Status: Database connection failed";
-        _connectionStatus.ForeColor = connected ? Color.Green : Color.Red;
+        var (success, message) = await _service.TestConnectionAsync().ConfigureAwait(true);
+        _connectionStatus.Text = success
+            ? $"Status: Connected to {_service.ServerAddress}"
+            : $"Status: Connection failed - {message}";
+        _connectionStatus.ForeColor = success ? Color.Green : Color.Red;
     }
 
     private void BtnStudentManagement_Click(object? sender, EventArgs e)

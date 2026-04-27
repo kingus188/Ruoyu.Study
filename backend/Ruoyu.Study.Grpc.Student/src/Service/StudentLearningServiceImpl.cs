@@ -56,6 +56,38 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         return result.Adapt<StudentProfileDto>();
     }
 
+    public override async Task<BoolResponse> DeleteStudentProfile(IdRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.Id))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Id is required"));
+
+        var result = await _profileService.DeleteAsync(Guid.Parse(request.Id)).ConfigureAwait(false);
+        return new BoolResponse { Success = result };
+    }
+
+    public override async Task<ListStudentProfilesResponse> ListStudentProfiles(ListStudentProfilesRequest request, ServerCallContext context)
+    {
+        int? gradeFilter = request.GradeFilter > 0 ? request.GradeFilter : null;
+        var page = request.Page > 0 ? request.Page : 1;
+        var pageSize = request.PageSize > 0 ? request.PageSize : 20;
+
+        var (items, totalCount) = await _profileService.ListAsync(
+            string.IsNullOrWhiteSpace(request.NameFilter) ? null : request.NameFilter,
+            gradeFilter,
+            page,
+            pageSize).ConfigureAwait(false);
+
+        var response = new ListStudentProfilesResponse
+        {
+            TotalCount = totalCount,
+            TotalPage = (int)Math.Ceiling((double)totalCount / pageSize),
+            CurrentPage = page
+        };
+
+        response.Profiles.AddRange(items.Select(p => p.Adapt<StudentProfileDto>()));
+        return response;
+    }
+
     public override Task<StudentLevelResponse> GetStudentLevel(GetStudentLevelRequest request, ServerCallContext context)
     {
         var level = request.Score switch
