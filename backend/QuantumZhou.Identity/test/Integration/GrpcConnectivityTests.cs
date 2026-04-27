@@ -40,25 +40,6 @@ public class GrpcConnectivityTests : IClassFixture<GrpcServerFixture>
     }
 
     [Fact]
-    public async Task AdminGrpcService_CanConnectAndReceiveResponse()
-    {
-        var channel = _fixture.CreateChannel();
-        var client = new AdminGrpcService.AdminGrpcServiceClient(channel);
-
-        var request = new GetUserByUsernameRequest
-        {
-            AppId = "nonexistent",
-            AppSecret = "nonexistent",
-            Username = "__test_connection__"
-        };
-
-        var response = await client.GetUserByUsernameAsync(request);
-
-        Assert.NotNull(response);
-        Assert.False(response.Success);
-    }
-
-    [Fact]
     public async Task HealthCheckEndpoint_ReturnsHealthy()
     {
         using var http = _fixture.CreateHttpClient();
@@ -79,64 +60,6 @@ public class GrpcConnectivityTests : IClassFixture<GrpcServerFixture>
         Assert.Contains("keys", content);
     }
 
-    [Fact]
-    public async Task FullAdminWorkflow_CreateUser_GetUser_UpdateRemark_Login()
-    {
-        var (appId, appSecret) = _fixture.AdminCredentials;
-        var channel = _fixture.CreateChannel();
-        var adminClient = new AdminGrpcService.AdminGrpcServiceClient(channel);
-        var authClient = new AuthGrpcService.AuthGrpcServiceClient(channel);
-
-        var username = $"e2e_user_{Guid.NewGuid():N}";
-        var password = "E2eTest123!@#";
-
-        var createResponse = await adminClient.CreatePasswordUserAsync(new CreatePasswordUserRequest
-        {
-            AppId = appId,
-            AppSecret = appSecret,
-            Username = username,
-            Password = password,
-            DisplayName = "E2E Test User",
-            Remark = "Created by E2E test"
-        });
-
-        Assert.True(createResponse.Success, $"Create user failed: {createResponse.Message}");
-        Assert.NotEmpty(createResponse.UserId);
-        Assert.Equal(username, createResponse.Username);
-
-        var getResponse = await adminClient.GetUserByUsernameAsync(new GetUserByUsernameRequest
-        {
-            AppId = appId,
-            AppSecret = appSecret,
-            Username = username
-        });
-
-        Assert.True(getResponse.Success, $"Get user failed: {getResponse.Message}");
-        Assert.Equal(username, getResponse.User.Username);
-        Assert.Equal("Created by E2E test", getResponse.User.Remark);
-
-        var updateResponse = await adminClient.UpdateUserRemarkAsync(new UpdateUserRemarkRequest
-        {
-            AppId = appId,
-            AppSecret = appSecret,
-            UserId = createResponse.UserId,
-            Remark = "Updated by E2E test"
-        });
-
-        Assert.True(updateResponse.Success, $"Update remark failed: {updateResponse.Message}");
-
-        var loginResponse = await authClient.GetTokenAsync(new GetTokenRequest
-        {
-            GrantType = "password",
-            AppId = appId,
-            AppSecret = appSecret,
-            Password = new PasswordCredential { Username = username, Password = password }
-        });
-
-        Assert.True(loginResponse.Success, $"Login failed: {loginResponse.Message}");
-        Assert.NotEmpty(loginResponse.AccessToken);
-        Assert.NotEmpty(loginResponse.RefreshToken);
-    }
 }
 
 public class GrpcServerFixture : IAsyncLifetime

@@ -10,19 +10,28 @@ using QuantumZhou.Identity.Domain.Validators;
 using QuantumZhou.Identity.Domain.Services;
 using QuantumZhou.Identity.Domain.Services.Sms;
 using QuantumZhou.Identity.Domain.Services.WeChat;
+using QuantumZhou.Identity.Host;
 using QuantumZhou.Identity.Service;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var grpcPort = builder.Configuration.GetValue<int?>("Endpoints:Grpc") ?? 5001;
+var httpPort = builder.Configuration.GetValue<int?>("Endpoints:Http") ?? 5002;
+var adminApiPort = builder.Configuration.GetValue<int?>("Endpoints:AdminApi") ?? 5010;
+
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.ListenAnyIP(5001, listenOptions =>
+    options.ListenAnyIP(grpcPort, listenOptions =>
     {
         listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http2;
     });
-    options.ListenAnyIP(5002, listenOptions =>
+    options.ListenAnyIP(httpPort, listenOptions =>
     {
         listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1AndHttp2;
+    });
+    options.ListenAnyIP(adminApiPort, listenOptions =>
+    {
+        listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
     });
 });
 
@@ -207,11 +216,27 @@ builder.Services.AddGrpc(options =>
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<IdentityDbContext>("database");
 
+var adminWebOrigins = builder.Configuration.GetSection("AdminWeb:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AdminWeb", policy =>
+    {
+        if (adminWebOrigins.Length == 0)
+        {
+            policy.AllowAnyOrigin()
+                .AllowAnyHeader()
+                .AllowAnyMethod();
+            return;
+        }
+
+        policy.WithOrigins(adminWebOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
+
 // ========== 18. Auth Service ==========
 builder.Services.AddScoped<AuthServiceImpl>();
-
-// ========== 18.5. Admin Service ==========
-builder.Services.AddScoped<AdminServiceImpl>();
 
 // ========== 18. Auth Metrics ==========
 builder.Services.AddSingleton<AuthMetrics>();
@@ -226,6 +251,7 @@ lifetime.ApplicationStopping.Register(() =>
 
 
 app.Logger.LogInformation("Admin App configured: AppId={AppId}", app.Services.GetRequiredService<AdminAppOptions>().AppId);
+app.Logger.LogInformation("Service endpoints configured: gRPC={GrpcPort}, HTTP={HttpPort}, AdminApi={AdminApiPort}", grpcPort, httpPort, adminApiPort);
 
 // ========== 18. Database Initialization (must happen before KeyManager) ==========
 var autoMigrate = bool.Parse(builder.Configuration["Database:AutoMigrate"] ?? "true");
@@ -266,6 +292,8 @@ await keyManager.InitializationCompleted;
 app.Logger.LogInformation("KeyManager initialization verified");
 
 // ========== 19. Health Check Endpoint ==========
+app.UseCors("AdminWeb");
+
 app.MapHealthChecks("/health");
 
 // ========== JWKS Rate Limiting ==========
@@ -326,7 +354,7 @@ app.MapGet("/.well-known/jwks", (IKeyManager keyManager) =>
 
 app.MapGrpcService<AuthServiceImpl>();
 
-app.MapGrpcService<AdminServiceImpl>();
+app.MapAdminApi(adminApiPort);
 
 app.MapGet("/", () => "QuantumZhou.Identity Service - Identity Provider");
 

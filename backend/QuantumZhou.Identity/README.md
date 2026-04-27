@@ -21,6 +21,7 @@ dotnet run
 服务默认监听：
 - gRPC: `http://0.0.0.0:5001`
 - HTTP: `http://0.0.0.0:5002`
+- Admin API: `http://0.0.0.0:5010`
 
 ### Docker 部署
 
@@ -44,15 +45,15 @@ dotnet run
 
 ```
 src/
-  Contract/         - gRPC Proto 定义（auth.proto, admin.proto）
+  Contract/         - gRPC Proto 定义（auth.proto）
   Database/         - EF Core 数据访问层（实体、DbContext、仓储）
   Domain/           - 领域层（验证器、密钥管理、Token 服务、指标收集）
-  Service/          - gRPC 服务实现（AuthServiceImpl, AdminServiceImpl）
+  Service/          - gRPC 服务实现（AuthServiceImpl）
   Host/             - ASP.NET Core 宿主与启动配置
 test/               - 单元测试与集成测试
 docs/               - 设计文档
 scripts/            - 构建和部署脚本
-tools/              - 管理工具（AdminTool）
+admin_web/          - Vue 3 + Vite 管理控制台
 ```
 
 ## 核心架构
@@ -81,7 +82,7 @@ sequenceDiagram
 - **纯内部 gRPC 服务**：不直接暴露公网，通过网关层调用
 - **零代码引用隔离**：业务微服务无需引用 Identity 程序集，仅通过 `/.well-known/jwks` 拉取公钥
 - **动态回调权限注入**：业务系统可注册回调接口，Identity 在签发 Token 时动态获取业务权限并注入 JWT
-- **管理接口**：提供独立的管理员接口（AdminGrpcService），支持用户管理、应用注册等操作
+- **管理接口**：管理员能力统一通过独立端口的 Web Admin API 提供，支持用户管理、应用注册、回调管理和令牌吊销
 
 ## 支持的认证方式
 
@@ -122,18 +123,6 @@ sequenceDiagram
 | `GetToken` | 统一 Token 获取接口（支持多种 grant_type） |
 | `RegisterCallback` | 业务系统注册回调 |
 | `RevokeRefreshToken` | 吊销刷新令牌 |
-
-### AdminGrpcService（管理服务）
-
-定义文件：`src/Contract/Protos/admin.proto`
-
-| 方法 | 说明 |
-|---|---|
-| `CreatePasswordUser` | 创建密码用户（管理员专用） |
-| `GetUserByUsername` | 根据用户名获取用户信息 |
-| `UpdateUserRemark` | 更新用户备注 |
-| `SetUserActiveStatus` | 设置用户启用/禁用状态 |
-| `CreateAppRegistration` | 创建新的应用注册 |
 
 ## 安全特性
 
@@ -213,12 +202,19 @@ Prometheus 指标端点：`/metrics`
 
 ## 管理工具
 
-项目提供 Windows 桌面管理工具（AdminTool），位于 `tools/AdminTool/` 目录，支持：
+项目提供基于 Vue 3 + Vite 的 Web 管理控制台，位于 `admin_web/` 目录，并通过独立端口的 Admin API 访问后端，支持：
 
 - 用户管理（创建、查询、启用/禁用）
 - 应用注册管理
 - Token 管理
 - 回调地址管理
+
+开发模式下：
+
+- 后端 Admin API 默认地址：`http://localhost:5010`
+- 前端开发服务器默认地址：`http://localhost:5173`
+- 管理端请求头需要携带 `X-Admin-AppId` 和 `X-Admin-AppSecret`
+- 管理端不再提供单独的 gRPC 接口
 
 ## 开发与测试
 
