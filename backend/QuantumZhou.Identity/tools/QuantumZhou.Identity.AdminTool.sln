@@ -1,9 +1,10 @@
-
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.0.31903.59
+# Visual Studio Version 18
+VisualStudioVersion = 18.5.11716.220 stable
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AdminTool", "AdminTool\AdminTool.csproj", "{A1B2C3D4-E5F6-7890-ABCD-EF1234567A99}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuantumZhou.Identity.Contract", "..\src\Contract\QuantumZhou.Identity.Contract.csproj", "{D6659726-7909-9E7C-99DE-2EE38D187CE7}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -15,5 +16,15 @@ Global
 		{A1B2C3D4-E5F6-7890-ABCD-EF1234567A99}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A1B2C3D4-E5F6-7890-ABCD-EF1234567A99}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A1B2C3D4-E5F6-7890-ABCD-EF1234567A99}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D6659726-7909-9E7C-99DE-2EE38D187CE7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D6659726-7909-9E7C-99DE-2EE38D187CE7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D6659726-7909-9E7C-99DE-2EE38D187CE7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D6659726-7909-9E7C-99DE-2EE38D187CE7}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {0437FC60-8932-459B-851D-E7A33402D6CA}
 	EndGlobalSection
 EndGlobal
