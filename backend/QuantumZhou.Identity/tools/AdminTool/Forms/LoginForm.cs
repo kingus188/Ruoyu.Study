@@ -29,8 +29,8 @@ public class LoginForm : Form
     private void InitializeComponent()
     {
         Text = "QuantumZhou Identity 管理工具";
-        Size = new Size(560, 640);
-        MinimumSize = new Size(480, 520);
+        Size = UITheme.Scale(new Size(560, 640));
+        MinimumSize = UITheme.Scale(new Size(480, 520));
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.Sizable;
         MaximizeBox = true;
@@ -38,7 +38,7 @@ public class LoginForm : Form
         BackColor = UITheme.Background;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScroll = true;
-        Padding = new Padding(24);
+        Padding = UITheme.Scale(new Padding(24));
 
         var rootPanel = new TableLayoutPanel
         {
@@ -49,20 +49,20 @@ public class LoginForm : Form
             Padding = new Padding(0)
         };
         rootPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 100F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(100)));
         rootPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 40F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(40)));
 
         var headerPanel = new Panel
         {
             Dock = DockStyle.Fill,
             BackColor = UITheme.Background,
-            Padding = new Padding(0, 16, 0, 8)
+            Padding = new Padding(0, UITheme.Scale(16), 0, UITheme.Scale(8))
         };
 
-        var iconPanel = UiHelper.CreateIconPanel("🔐", UITheme.AccentLight, UITheme.Accent, 56);
+        var iconPanel = UiHelper.CreateIconPanel("🔐", UITheme.AccentLight, UITheme.Accent, UITheme.Scale(56));
         iconPanel.Dock = DockStyle.Top;
-        iconPanel.Margin = new Padding(0, 0, 0, 12);
+        iconPanel.Margin = new Padding(0, 0, 0, UITheme.Scale(12));
 
         var lblBrand = new Label
         {
@@ -82,7 +82,7 @@ public class LoginForm : Form
             AutoSize = true,
             Dock = DockStyle.Top,
             TextAlign = ContentAlignment.MiddleCenter,
-            Margin = new Padding(0, 4, 0, 0)
+            Margin = new Padding(0, UITheme.Scale(4), 0, 0)
         };
 
         var brandPanel = new Panel { Dock = DockStyle.Fill, BackColor = UITheme.Background };
@@ -95,8 +95,8 @@ public class LoginForm : Form
 
         var cardPanel = UITheme.CreateModernCard();
         cardPanel.Dock = DockStyle.Fill;
-        cardPanel.Margin = new Padding(8, 0, 8, 0);
-        cardPanel.Padding = new Padding(28, 24, 28, 24);
+        cardPanel.Margin = UITheme.Scale(new Padding(8, 0, 8, 0));
+        cardPanel.Padding = UITheme.Scale(new Padding(28, 24, 28, 24));
 
         var cardLayout = new TableLayoutPanel
         {
@@ -105,12 +105,12 @@ public class LoginForm : Form
             RowCount = 7,
             BackColor = UITheme.CardBackground
         };
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32F));
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72F));
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72F));
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72F));
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
-        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(32F)));
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(72F)));
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(72F)));
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(72F)));
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(56F)));
+        cardLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(36F)));
         cardLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         var lblTitle = new Label
@@ -132,16 +132,16 @@ public class LoginForm : Form
             Dock = DockStyle.Fill,
             FlowDirection = FlowDirection.LeftToRight,
             BackColor = UITheme.CardBackground,
-            Margin = new Padding(0, 8, 0, 0)
+            Margin = new Padding(0, UITheme.Scale(8), 0, 0)
         };
 
         _btnConnect = UITheme.CreatePrimaryButton("连接并登录");
-        _btnConnect.Size = new Size(140, 40);
+        _btnConnect.Size = UITheme.Scale(new Size(140, 40));
         _btnConnect.Click += BtnConnect_Click;
         buttonPanel.Controls.Add(_btnConnect);
 
         _btnSaveConfig = UITheme.CreateSecondaryButton("保存配置");
-        _btnSaveConfig.Size = new Size(120, 40);
+        _btnSaveConfig.Size = UITheme.Scale(new Size(120, 40));
         _btnSaveConfig.Click += BtnSaveConfig_Click;
         buttonPanel.Controls.Add(_btnSaveConfig);
 
@@ -154,7 +154,7 @@ public class LoginForm : Form
             ForeColor = UITheme.TextSecondary,
             AutoSize = true,
             Dock = DockStyle.Fill,
-            Margin = new Padding(0, 8, 0, 0)
+            Margin = new Padding(0, UITheme.Scale(8), 0, 0)
         };
         cardLayout.Controls.Add(_lblStatus, 0, 5);
 
@@ -198,14 +198,14 @@ public class LoginForm : Form
             ForeColor = UITheme.TextSecondary,
             AutoSize = true,
             Dock = DockStyle.Top,
-            Margin = new Padding(0, 4, 0, 4)
+            Margin = new Padding(0, UITheme.Scale(4), 0, UITheme.Scale(4))
         };
         panel.Controls.Add(lbl);
 
         textBox = UITheme.CreateTextBox();
         textBox.Text = placeholder;
         textBox.Dock = DockStyle.Top;
-        textBox.Height = 36;
+        textBox.Height = UITheme.Scale(36);
         if (isPassword)
         {
             textBox.UseSystemPasswordChar = true;

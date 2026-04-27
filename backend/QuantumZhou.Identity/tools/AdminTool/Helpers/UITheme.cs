@@ -68,12 +68,25 @@ namespace AdminTool.Helpers
         private static Font? _monoFont;
         private static readonly object _fontLock = new object();
 
-        public static Font TitleFont => _titleFont ??= FontCache.Create("Microsoft YaHei", 22, FontStyle.Bold);
-        public static Font SubTitleFont => _subTitleFont ??= FontCache.Create("Microsoft YaHei", 15, FontStyle.Bold);
-        public static Font BodyFont => _bodyFont ??= FontCache.Create("Microsoft YaHei", 13, FontStyle.Regular);
-        public static Font LabelFont => _labelFont ??= FontCache.Create("Microsoft YaHei", 12, FontStyle.Regular);
-        public static Font SmallFont => _smallFont ??= FontCache.Create("Microsoft YaHei", 11, FontStyle.Regular);
-        public static Font MonoFont => _monoFont ??= FontCache.Create("Consolas", 13, FontStyle.Regular);
+        private static float GetDpiScale()
+        {
+            using var g = Graphics.FromHwnd(IntPtr.Zero);
+            return g.DpiX / 96f;
+        }
+
+        public static float DpiScale { get; } = GetDpiScale();
+
+        public static int Scale(int value) => (int)(value * DpiScale);
+        public static float Scale(float value) => value * DpiScale;
+        public static Size Scale(Size size) => new Size((int)(size.Width * DpiScale), (int)(size.Height * DpiScale));
+        public static Padding Scale(Padding padding) => new Padding((int)(padding.Left * DpiScale), (int)(padding.Top * DpiScale), (int)(padding.Right * DpiScale), (int)(padding.Bottom * DpiScale));
+
+        public static Font TitleFont => _titleFont ??= FontCache.Create("Microsoft YaHei", Scale(22), FontStyle.Bold);
+        public static Font SubTitleFont => _subTitleFont ??= FontCache.Create("Microsoft YaHei", Scale(15), FontStyle.Bold);
+        public static Font BodyFont => _bodyFont ??= FontCache.Create("Microsoft YaHei", Scale(13), FontStyle.Regular);
+        public static Font LabelFont => _labelFont ??= FontCache.Create("Microsoft YaHei", Scale(12), FontStyle.Regular);
+        public static Font SmallFont => _smallFont ??= FontCache.Create("Microsoft YaHei", Scale(11), FontStyle.Regular);
+        public static Font MonoFont => _monoFont ??= FontCache.Create("Consolas", Scale(13), FontStyle.Regular);
 
         public static void DisposeResources()
         {

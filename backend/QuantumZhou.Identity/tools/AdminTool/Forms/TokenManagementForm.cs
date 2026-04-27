@@ -25,14 +25,14 @@ public class TokenManagementForm : Form
     private void InitializeComponent()
     {
         Text = "刷新令牌管理";
-        Size = new Size(720, 520);
-        MinimumSize = new Size(560, 400);
+        Size = UITheme.Scale(new Size(720, 520));
+        MinimumSize = UITheme.Scale(new Size(560, 400));
         StartPosition = FormStartPosition.CenterParent;
         BackColor = UITheme.Background;
         AutoScaleMode = AutoScaleMode.Dpi;
-        MaximizeBox = false;
+        MaximizeBox = true;
         FormBorderStyle = FormBorderStyle.Sizable;
-        Padding = new Padding(24);
+        Padding = UITheme.Scale(new Padding(24));
 
         var rootPanel = new TableLayoutPanel
         {
@@ -43,8 +43,8 @@ public class TokenManagementForm : Form
             Padding = new Padding(0)
         };
         rootPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 220F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(48F)));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(220F)));
         rootPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         var headerPanel = new Panel
@@ -66,7 +66,7 @@ public class TokenManagementForm : Form
 
         var cardRevoke = UITheme.CreateModernCard();
         cardRevoke.Dock = DockStyle.Fill;
-        cardRevoke.Padding = new Padding(20);
+        cardRevoke.Padding = UITheme.Scale(new Padding(20));
 
         var revokeInner = new TableLayoutPanel
         {
@@ -75,13 +75,13 @@ public class TokenManagementForm : Form
             RowCount = 4,
             BackColor = UITheme.CardBackground
         };
-        revokeInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100F));
+        revokeInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UITheme.Scale(100F)));
         revokeInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        revokeInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140F));
-        revokeInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 32F));
-        revokeInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
-        revokeInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 90F));
-        revokeInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 50F));
+        revokeInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UITheme.Scale(140F)));
+        revokeInner.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(32F)));
+        revokeInner.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(36F)));
+        revokeInner.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(90F)));
+        revokeInner.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(50F)));
 
         var lblTitle = UiHelper.CreateFormTitle("刷新令牌管理");
         revokeInner.SetColumnSpan(lblTitle, 3);
@@ -91,14 +91,14 @@ public class TokenManagementForm : Form
         revokeInner.SetColumnSpan(lblDescription, 3);
         revokeInner.Controls.Add(lblDescription, 0, 1);
 
-        var lblRefreshToken = new Label { Text = "刷新令牌", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
+        var lblRefreshToken = new Label { Text = "刷新令牌", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, UITheme.Scale(8), 0, 0) };
         revokeInner.Controls.Add(lblRefreshToken, 0, 2);
 
         _txtRefreshToken = UITheme.CreateTextBox();
         _txtRefreshToken.Multiline = true;
         _txtRefreshToken.ScrollBars = ScrollBars.Vertical;
         _txtRefreshToken.Dock = DockStyle.Fill;
-        _txtRefreshToken.Margin = new Padding(0, 4, 8, 4);
+        _txtRefreshToken.Margin = new Padding(0, UITheme.Scale(4), UITheme.Scale(8), UITheme.Scale(4));
         revokeInner.Controls.Add(_txtRefreshToken, 1, 2);
 
         _btnRevoke = UITheme.CreateDangerButton("吊销令牌");
@@ -112,7 +112,7 @@ public class TokenManagementForm : Form
             Font = UITheme.BodyFont,
             AutoSize = true,
             Dock = DockStyle.Fill,
-            Margin = new Padding(0, 8, 0, 0)
+            Margin = new Padding(0, UITheme.Scale(8), 0, 0)
         };
         revokeInner.SetColumnSpan(_lblResult, 2);
         revokeInner.Controls.Add(_lblResult, 1, 3);
@@ -122,8 +122,8 @@ public class TokenManagementForm : Form
 
         var cardLog = UITheme.CreateModernCard();
         cardLog.Dock = DockStyle.Fill;
-        cardLog.Padding = new Padding(20);
-        cardLog.Margin = new Padding(0, 12, 0, 0);
+        cardLog.Padding = UITheme.Scale(new Padding(20));
+        cardLog.Margin = new Padding(0, UITheme.Scale(12), 0, 0);
 
         var logInner = new TableLayoutPanel
         {
@@ -132,7 +132,7 @@ public class TokenManagementForm : Form
             RowCount = 2,
             BackColor = UITheme.CardBackground
         };
-        logInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 32F));
+        logInner.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(32F)));
         logInner.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         var lblLogTitle = UiHelper.CreateFormTitle("操作日志");
@@ -146,7 +146,7 @@ public class TokenManagementForm : Form
             Dock = DockStyle.Fill,
             BackColor = UITheme.Background,
             ForeColor = UITheme.TextPrimary,
-            Margin = new Padding(0, 8, 0, 0)
+            Margin = new Padding(0, UITheme.Scale(8), 0, 0)
         };
         logInner.Controls.Add(_lstLog, 0, 1);
 

@@ -28,14 +28,14 @@ public class CallbackManagementForm : Form
     private void InitializeComponent()
     {
         Text = "回调URL管理";
-        Size = new Size(720, 520);
-        MinimumSize = new Size(560, 400);
+        Size = UITheme.Scale(new Size(720, 520));
+        MinimumSize = UITheme.Scale(new Size(560, 400));
         StartPosition = FormStartPosition.CenterParent;
         BackColor = UITheme.Background;
         AutoScaleMode = AutoScaleMode.Dpi;
-        MaximizeBox = false;
+        MaximizeBox = true;
         FormBorderStyle = FormBorderStyle.Sizable;
-        Padding = new Padding(24);
+        Padding = UITheme.Scale(new Padding(24));
 
         var rootPanel = new TableLayoutPanel
         {
@@ -46,8 +46,8 @@ public class CallbackManagementForm : Form
             Padding = new Padding(0)
         };
         rootPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 280F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(48F)));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(280F)));
         rootPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         var headerPanel = new Panel
@@ -69,7 +69,7 @@ public class CallbackManagementForm : Form
 
         var cardRegister = UITheme.CreateModernCard();
         cardRegister.Dock = DockStyle.Fill;
-        cardRegister.Padding = new Padding(20);
+        cardRegister.Padding = UITheme.Scale(new Padding(20));
 
         var registerInner = new TableLayoutPanel
         {
@@ -78,15 +78,15 @@ public class CallbackManagementForm : Form
             RowCount = 5,
             BackColor = UITheme.CardBackground
         };
-        registerInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80F));
+        registerInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UITheme.Scale(80F)));
         registerInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-        registerInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100F));
+        registerInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, UITheme.Scale(100F)));
         registerInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-        registerInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 32F));
-        registerInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
-        registerInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
-        registerInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
-        registerInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
+        registerInner.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(32F)));
+        registerInner.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(36F)));
+        registerInner.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(56F)));
+        registerInner.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(56F)));
+        registerInner.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(56F)));
 
         var lblTitle = UiHelper.CreateFormTitle("回调URL注册");
         registerInner.SetColumnSpan(lblTitle, 4);
@@ -96,44 +96,44 @@ public class CallbackManagementForm : Form
         registerInner.SetColumnSpan(lblDescription, 4);
         registerInner.Controls.Add(lblDescription, 0, 1);
 
-        var lblAppId = new Label { Text = "AppId", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
+        var lblAppId = new Label { Text = "AppId", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, UITheme.Scale(8), 0, 0) };
         registerInner.Controls.Add(lblAppId, 0, 2);
 
         _txtAppId = UITheme.CreateTextBox();
         _txtAppId.Dock = DockStyle.Fill;
-        _txtAppId.Margin = new Padding(0, 4, 8, 4);
+        _txtAppId.Margin = new Padding(0, UITheme.Scale(4), UITheme.Scale(8), UITheme.Scale(4));
         registerInner.Controls.Add(_txtAppId, 1, 2);
 
-        var lblAppSecret = new Label { Text = "AppSecret", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
+        var lblAppSecret = new Label { Text = "AppSecret", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, UITheme.Scale(8), 0, 0) };
         registerInner.Controls.Add(lblAppSecret, 2, 2);
 
         _txtAppSecret = UITheme.CreateTextBox();
         _txtAppSecret.UseSystemPasswordChar = true;
         _txtAppSecret.Dock = DockStyle.Fill;
-        _txtAppSecret.Margin = new Padding(0, 4, 0, 4);
+        _txtAppSecret.Margin = new Padding(0, UITheme.Scale(4), 0, UITheme.Scale(4));
         registerInner.Controls.Add(_txtAppSecret, 3, 2);
 
-        var lblCallbackUrl = new Label { Text = "回调URL", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
+        var lblCallbackUrl = new Label { Text = "回调URL", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, UITheme.Scale(8), 0, 0) };
         registerInner.Controls.Add(lblCallbackUrl, 0, 3);
 
         _txtCallbackUrl = UITheme.CreateTextBox();
         _txtCallbackUrl.Dock = DockStyle.Fill;
-        _txtCallbackUrl.Margin = new Padding(0, 4, 0, 4);
+        _txtCallbackUrl.Margin = new Padding(0, UITheme.Scale(4), 0, UITheme.Scale(4));
         registerInner.SetColumnSpan(_txtCallbackUrl, 3);
         registerInner.Controls.Add(_txtCallbackUrl, 1, 3);
 
-        var lblTtl = new Label { Text = "TTL (秒)", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
+        var lblTtl = new Label { Text = "TTL (秒)", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, UITheme.Scale(8), 0, 0) };
         registerInner.Controls.Add(lblTtl, 0, 4);
 
         _txtTtl = UITheme.CreateTextBox();
         _txtTtl.Text = "3600";
         _txtTtl.Dock = DockStyle.Fill;
-        _txtTtl.Margin = new Padding(0, 4, 8, 4);
+        _txtTtl.Margin = new Padding(0, UITheme.Scale(4), UITheme.Scale(8), UITheme.Scale(4));
         registerInner.Controls.Add(_txtTtl, 1, 4);
 
         _btnRegister = UITheme.CreatePrimaryButton("注册回调");
         _btnRegister.Dock = DockStyle.Left;
-        _btnRegister.Size = new Size(140, 40);
+        _btnRegister.Size = UITheme.Scale(new Size(140, 40));
         _btnRegister.Click += BtnRegister_Click;
         registerInner.Controls.Add(_btnRegister, 2, 4);
         registerInner.SetColumnSpan(_btnRegister, 2);
@@ -143,8 +143,8 @@ public class CallbackManagementForm : Form
 
         var cardResult = UITheme.CreateModernCard();
         cardResult.Dock = DockStyle.Fill;
-        cardResult.Padding = new Padding(20);
-        cardResult.Margin = new Padding(0, 12, 0, 0);
+        cardResult.Padding = UITheme.Scale(new Padding(20));
+        cardResult.Margin = new Padding(0, UITheme.Scale(12), 0, 0);
 
         var resultInner = new TableLayoutPanel
         {
@@ -153,7 +153,7 @@ public class CallbackManagementForm : Form
             RowCount = 2,
             BackColor = UITheme.CardBackground
         };
-        resultInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 32F));
+        resultInner.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(32F)));
         resultInner.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         var lblResultTitle = UiHelper.CreateFormTitle("注册结果");
@@ -166,7 +166,7 @@ public class CallbackManagementForm : Form
             ForeColor = UITheme.TextSecondary,
             AutoSize = true,
             Dock = DockStyle.Fill,
-            Margin = new Padding(0, 8, 0, 0)
+            Margin = new Padding(0, UITheme.Scale(8), 0, 0)
         };
         resultInner.Controls.Add(_lblResult, 0, 1);
 

@@ -10,9 +10,9 @@ WORKDIR /src
 
 COPY . .
 
-RUN dotnet restore "Ruoyu.Study.Student.slnx"
+RUN dotnet restore "Ruoyu.Study.Student.sln"
 
-RUN dotnet build "Ruoyu.Study.Student.slnx" -c $BUILD_CONFIGURATION
+RUN dotnet build "Ruoyu.Study.Student.sln" -c $BUILD_CONFIGURATION
 
 FROM build AS publish
 ARG BUILD_CONFIGURATION=Release

@@ -21,14 +21,14 @@ public class MainForm : Form
     private void InitializeComponent()
     {
         Text = "QuantumZhou Identity 管理工具";
-        Size = new Size(900, 640);
-        MinimumSize = new Size(720, 520);
+        Size = UITheme.Scale(new Size(900, 640));
+        MinimumSize = UITheme.Scale(new Size(720, 520));
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = UITheme.Background;
         AutoScaleMode = AutoScaleMode.Dpi;
-        MaximizeBox = false;
+        MaximizeBox = true;
         FormBorderStyle = FormBorderStyle.Sizable;
-        Padding = new Padding(24);
+        Padding = UITheme.Scale(new Padding(24));
 
         var rootPanel = new TableLayoutPanel
         {
@@ -39,10 +39,10 @@ public class MainForm : Form
             Padding = new Padding(0)
         };
         rootPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 80F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(80F)));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(24F)));
         rootPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 36F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(36F)));
 
         var headerPanel = new Panel
         {
@@ -50,9 +50,9 @@ public class MainForm : Form
             BackColor = UITheme.Background
         };
 
-        var iconPanel = UiHelper.CreateIconPanel("🔐", UITheme.AccentLight, UITheme.Accent, 56);
+        var iconPanel = UiHelper.CreateIconPanel("🔐", UITheme.AccentLight, UITheme.Accent, UITheme.Scale(56));
         iconPanel.Dock = DockStyle.Left;
-        iconPanel.Margin = new Padding(0, 0, 16, 0);
+        iconPanel.Margin = new Padding(0, 0, UITheme.Scale(16), 0);
 
         var titlePanel = new Panel
         {
@@ -75,7 +75,7 @@ public class MainForm : Form
             ForeColor = UITheme.TextSecondary,
             AutoSize = true,
             Dock = DockStyle.Top,
-            Margin = new Padding(0, 4, 0, 0)
+            Margin = new Padding(0, UITheme.Scale(4), 0, 0)
         };
         titlePanel.Controls.Add(lblSubTitle);
         titlePanel.Controls.Add(lblTitle);
@@ -89,7 +89,7 @@ public class MainForm : Form
             Dock = DockStyle.Fill,
             BackColor = UITheme.Border,
             Height = 1,
-            Margin = new Padding(0, 8, 0, 8)
+            Margin = new Padding(0, UITheme.Scale(8), 0, UITheme.Scale(8))
         };
         rootPanel.Controls.Add(divider, 0, 1);
 
@@ -100,7 +100,7 @@ public class MainForm : Form
             ColumnCount = 2,
             RowCount = 2,
             Padding = new Padding(0),
-            Margin = new Padding(0, 8, 0, 0)
+            Margin = new Padding(0, UITheme.Scale(8), 0, 0)
         };
         cardsPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
         cardsPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
@@ -118,7 +118,7 @@ public class MainForm : Form
         {
             Dock = DockStyle.Fill,
             BackColor = UITheme.Background,
-            Height = 36
+            Height = UITheme.Scale(36)
         };
         _lblStatus = new Label
         {
@@ -131,7 +131,7 @@ public class MainForm : Form
         };
         var statusIndicator = UITheme.CreateStatusIndicator(true);
         statusIndicator.Dock = DockStyle.Left;
-        statusIndicator.Margin = new Padding(0, 10, 8, 10);
+        statusIndicator.Margin = new Padding(0, UITheme.Scale(10), UITheme.Scale(8), UITheme.Scale(10));
         statusPanel.Controls.Add(_lblStatus);
         statusPanel.Controls.Add(statusIndicator);
         rootPanel.Controls.Add(statusPanel, 0, 3);
@@ -145,14 +145,14 @@ public class MainForm : Form
         {
             BackColor = UITheme.CardBackground,
             Dock = DockStyle.Fill,
-            Padding = new Padding(20),
-            Margin = new Padding(8),
+            Padding = UITheme.Scale(new Padding(20)),
+            Margin = UITheme.Scale(new Padding(8)),
             Cursor = Cursors.Hand
         };
         card.Paint += (sender, e) =>
         {
-            UITheme.DrawRoundedBorder(e.Graphics, card.ClientRectangle, UITheme.Border, 1, 12);
-            UITheme.DrawCardShadow(e.Graphics, card.ClientRectangle, 12);
+            UITheme.DrawRoundedBorder(e.Graphics, card.ClientRectangle, UITheme.Border, 1, UITheme.Scale(12));
+            UITheme.DrawCardShadow(e.Graphics, card.ClientRectangle, UITheme.Scale(12));
         };
 
         var layout = new TableLayoutPanel
@@ -162,16 +162,16 @@ public class MainForm : Form
             RowCount = 3,
             BackColor = UITheme.CardBackground
         };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28F));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(28F)));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, UITheme.Scale(48F)));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         var accentBar = new Panel
         {
             Dock = DockStyle.Fill,
             BackColor = accentColor,
-            Height = 4,
-            Margin = new Padding(0, 0, 0, 12)
+            Height = UITheme.Scale(4),
+            Margin = new Padding(0, 0, 0, UITheme.Scale(12))
         };
         layout.Controls.Add(accentBar, 0, 0);
 
@@ -192,7 +192,7 @@ public class MainForm : Form
             ForeColor = UITheme.TextSecondary,
             AutoSize = true,
             Dock = DockStyle.Fill,
-            Margin = new Padding(0, 8, 0, 0)
+            Margin = new Padding(0, UITheme.Scale(8), 0, 0)
         };
         layout.Controls.Add(lblDesc, 0, 2);
 
