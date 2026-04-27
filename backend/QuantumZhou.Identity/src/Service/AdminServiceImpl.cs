@@ -19,6 +19,7 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
     private readonly IPasswordHasher _passwordHasher;
     private readonly IAccountRepository _accountRepository;
     private readonly IPasswordCredentialRepository _passwordCredentialRepository;
+    private readonly IUserLoginRepository _userLoginRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly AuthMetrics _authMetrics;
     private readonly GatewayValidationService _gatewayValidator;
@@ -30,6 +31,7 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
         IPasswordHasher passwordHasher,
         IAccountRepository accountRepository,
         IPasswordCredentialRepository passwordCredentialRepository,
+        IUserLoginRepository userLoginRepository,
         IUnitOfWork unitOfWork,
         AuthMetrics authMetrics,
         GatewayValidationService gatewayValidator)
@@ -40,6 +42,7 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
         _passwordHasher = passwordHasher;
         _accountRepository = accountRepository;
         _passwordCredentialRepository = passwordCredentialRepository;
+        _userLoginRepository = userLoginRepository;
         _unitOfWork = unitOfWork;
         _authMetrics = authMetrics;
         _gatewayValidator = gatewayValidator;
@@ -141,6 +144,49 @@ public class AdminServiceImpl : AdminGrpcService.AdminGrpcServiceBase
                 Remark = account.Remark ?? string.Empty,
                 CreatedAt = new DateTimeOffset(account.CreatedAt).ToUnixTimeSeconds(),
                 DisplayName = credential.Username
+            }
+        };
+    }
+
+    public override async Task<GetUserResponse> GetUserByPhone(GetUserByPhoneRequest request, ServerCallContext context)
+    {
+        var gatewayValidation = await _gatewayValidator.ValidateAsync(request.AppId, request.AppSecret);
+        if (!gatewayValidation.IsSuccess)
+        {
+            return new GetUserResponse { Success = false, Message = gatewayValidation.ErrorMessage };
+        }
+
+        if (string.IsNullOrEmpty(request.Phone))
+        {
+            return new GetUserResponse { Success = false, Message = "Phone is required" };
+        }
+
+        var userLogin = await _userLoginRepository.GetBySmsPhoneAsync(request.Phone);
+        if (userLogin == null)
+        {
+            return new GetUserResponse { Success = false, Message = "User not found by phone" };
+        }
+
+        var account = await _accountRepository.GetByIdAsync(userLogin.AccountId);
+        if (account == null)
+        {
+            return new GetUserResponse { Success = false, Message = "Account not found" };
+        }
+
+        var credential = await _passwordCredentialRepository.GetByAccountIdAsync(account.Id);
+
+        return new GetUserResponse
+        {
+            Success = true,
+            Message = "User found",
+            User = new UserDetailInfo
+            {
+                UserId = account.Id.ToString(),
+                Username = credential?.Username ?? request.Phone,
+                IsActive = account.IsActive,
+                Remark = account.Remark ?? string.Empty,
+                CreatedAt = new DateTimeOffset(account.CreatedAt).ToUnixTimeSeconds(),
+                DisplayName = credential?.Username ?? request.Phone
             }
         };
     }

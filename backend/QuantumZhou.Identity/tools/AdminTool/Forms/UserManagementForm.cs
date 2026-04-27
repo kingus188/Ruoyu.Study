@@ -21,6 +21,9 @@ public class UserManagementForm : Form
     private TextBox _txtQueryUsername = null!;
     private Button _btnQuery = null!;
 
+    private TextBox _txtQueryPhone = null!;
+    private Button _btnQueryByPhone = null!;
+
     private Label _lblUserId = null!;
     private Label _lblUsername = null!;
     private Panel _pnlStatusBadge = null!;
@@ -40,8 +43,8 @@ public class UserManagementForm : Form
     private void InitializeComponent()
     {
         Text = "用户管理";
-        Size = new Size(760, 640);
-        MinimumSize = new Size(600, 520);
+        Size = new Size(760, 700);
+        MinimumSize = new Size(600, 580);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = UITheme.Background;
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -60,7 +63,7 @@ public class UserManagementForm : Form
         rootPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
         rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 200F));
-        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 140F));
+        rootPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 196F));
         rootPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         var headerPanel = new Panel
@@ -156,13 +159,14 @@ public class UserManagementForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 3,
-            RowCount = 2,
+            RowCount = 3,
             BackColor = UITheme.CardBackground
         };
         queryInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80F));
         queryInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         queryInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140F));
         queryInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 32F));
+        queryInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
         queryInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 56F));
 
         var lblQueryTitle = UiHelper.CreateFormTitle("查询用户");
@@ -181,6 +185,19 @@ public class UserManagementForm : Form
         _btnQuery.Dock = DockStyle.Fill;
         _btnQuery.Click += BtnQuery_Click;
         queryInner.Controls.Add(_btnQuery, 2, 1);
+
+        var lblQueryPhone = new Label { Text = "手机号", Font = UITheme.LabelFont, ForeColor = UITheme.TextSecondary, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0) };
+        queryInner.Controls.Add(lblQueryPhone, 0, 2);
+
+        _txtQueryPhone = UITheme.CreateTextBox();
+        _txtQueryPhone.Dock = DockStyle.Fill;
+        _txtQueryPhone.Margin = new Padding(0, 4, 8, 4);
+        queryInner.Controls.Add(_txtQueryPhone, 1, 2);
+
+        _btnQueryByPhone = UITheme.CreatePrimaryButton("查询");
+        _btnQueryByPhone.Dock = DockStyle.Fill;
+        _btnQueryByPhone.Click += BtnQueryByPhone_Click;
+        queryInner.Controls.Add(_btnQueryByPhone, 2, 2);
 
         cardQuery.Controls.Add(queryInner);
         rootPanel.Controls.Add(cardQuery, 0, 2);
@@ -368,6 +385,54 @@ public class UserManagementForm : Form
         {
             _btnQuery.Enabled = true;
             _btnQuery.Text = "查询";
+        }
+    }
+
+    private async void BtnQueryByPhone_Click(object? sender, EventArgs e)
+    {
+        var phone = _txtQueryPhone.Text.Trim();
+        if (string.IsNullOrEmpty(phone))
+        {
+            UiHelper.ShowWarning("请输入手机号");
+            return;
+        }
+
+        _btnQueryByPhone.Enabled = false;
+        _btnQueryByPhone.Text = "查询中...";
+
+        try
+        {
+            var (success, message, user) = await _grpcClient.GetUserByPhoneAsync(phone);
+
+            if (success && user != null)
+            {
+                _currentUser = user;
+                _lblUserId.Text = user.UserId;
+                _lblUsername.Text = user.Username;
+                UpdateStatusBadge(user.IsActive);
+                _lblCreatedAt.Text = DateTimeOffset.FromUnixTimeSeconds(user.CreatedAt).LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss");
+                _txtRemark.Text = user.Remark;
+                _txtRemark.Enabled = true;
+                _btnUpdateRemark.Enabled = true;
+                _btnToggleStatus.Enabled = true;
+                _btnToggleStatus.Text = user.IsActive ? "禁用用户" : "启用用户";
+                _btnToggleStatus.BackColor = user.IsActive ? UITheme.Error : UITheme.Success;
+                _btnToggleStatus.ForeColor = Color.White;
+            }
+            else
+            {
+                ClearUserDetails();
+                UiHelper.ShowWarning(message, "未找到");
+            }
+        }
+        catch (Exception ex)
+        {
+            UiHelper.ShowError($"查询异常: {ex.Message}");
+        }
+        finally
+        {
+            _btnQueryByPhone.Enabled = true;
+            _btnQueryByPhone.Text = "查询";
         }
     }
 

@@ -1,61 +1,77 @@
 <template>
-  <div
-    class="upload-zone"
-    :class="{ dragging: isDragging }"
-    @click="handleZoneClick"
-    @dragover.prevent="handleDragOver"
-    @dragleave="handleDragLeave"
-    @drop.prevent="handleDrop"
-  >
-    <input
-      ref="fileInputRef"
-      type="file"
-      accept="image/*"
-      capture="environment"
-      class="file-input"
-      @change="handleFileChange"
-    />
+  <div class="upload-zone-wrapper">
+    <div
+      class="upload-zone"
+      :class="{ dragging: isDragging }"
+      @click="handleZoneClick"
+      @dragover.prevent="handleDragOver"
+      @dragleave="handleDragLeave"
+      @drop.prevent="handleDrop"
+    >
+      <input
+        ref="fileInputRef"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        class="file-input"
+        @change="handleFileChange"
+      />
 
-    <Transition name="fade-slide">
-      <div v-if="!previewUrl" class="upload-content">
-        <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-          <polyline points="17 8 12 3 7 8"/>
-          <line x1="12" y1="3" x2="12" y2="15"/>
-        </svg>
-        <div class="upload-text">
-          点击上传或拍照
-          <span class="upload-hint">支持 JPG、PNG 格式</span>
+      <Transition name="fade-slide">
+        <div v-if="!previewUrl" class="upload-content">
+          <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <div class="upload-text">
+            点击上传或拍照
+            <span class="upload-hint">支持 JPG、PNG 格式</span>
+          </div>
         </div>
-      </div>
-    </Transition>
+      </Transition>
+
+      <Transition name="fade">
+        <div v-if="previewUrl" class="preview-container">
+          <img :src="previewUrl" alt="预览" class="preview-image" />
+          <button class="remove-btn" @click.stop="removeImage" title="移除图片">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#78716c" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+      </Transition>
+    </div>
 
     <Transition name="fade">
-      <div v-if="previewUrl" class="preview-container">
-        <img :src="previewUrl" alt="预览" class="preview-image" />
-        <button class="remove-btn" @click.stop="removeImage" title="移除图片">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#78716c" stroke-width="2">
-            <line x1="18" y1="6" x2="6" y2="18"/>
-            <line x1="6" y1="6" x2="18" y2="18"/>
-          </svg>
-        </button>
+      <div v-if="showStudentHint" class="student-hint" @click="handleSwitchStudent">
+        <span>为 <strong>{{ selectedStudent.name }}</strong> 上传错题</span>
+        <svg class="switch-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
       </div>
     </Transition>
   </div>
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, watch, computed } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 
-const emit = defineEmits(['upload-success'])
+const emit = defineEmits(['upload-success', 'need-select-student'])
 
-const { isLoggedIn, showLoginDialog, showLogin } = useAuth()
+const { isLoggedIn, showLoginDialog, showLogin, students, selectedStudent, openStudentSelector } = useAuth()
 const fileInputRef = ref(null)
 const previewUrl = ref(null)
 const isDragging = ref(false)
 
 const pendingFileAction = ref(null)
+const pendingFile = ref(null)
+
+const showStudentHint = computed(() => {
+  return isLoggedIn.value && students.value.length > 1 && selectedStudent.value && !previewUrl.value
+})
 
 watch(showLoginDialog, (newVal) => {
   if (!newVal && isLoggedIn.value && pendingFileAction.value) {
@@ -92,10 +108,10 @@ const handleDrop = (e) => {
     if (!isLoggedIn.value) {
       showLogin()
       pendingFileAction.value = () => {
-        displayPreview(files[0])
+        processFile(files[0])
       }
     } else {
-      displayPreview(files[0])
+      processFile(files[0])
     }
   }
 }
@@ -103,8 +119,17 @@ const handleDrop = (e) => {
 const handleFileChange = (e) => {
   const file = e.target.files[0]
   if (file && file.type.startsWith('image/')) {
-    displayPreview(file)
+    processFile(file)
   }
+}
+
+const processFile = (file) => {
+  if (students.value.length > 1 && !selectedStudent.value) {
+    pendingFile.value = file
+    emit('need-select-student')
+    return
+  }
+  displayPreview(file)
 }
 
 const displayPreview = (file) => {
@@ -122,6 +147,17 @@ const removeImage = () => {
     fileInputRef.value.value = ''
   }
 }
+
+const handleSwitchStudent = () => {
+  openStudentSelector()
+}
+
+watch(selectedStudent, (newVal) => {
+  if (newVal && pendingFile.value) {
+    displayPreview(pendingFile.value)
+    pendingFile.value = null
+  }
+})
 </script>
 
 <style scoped>
@@ -294,5 +330,44 @@ const removeImage = () => {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+
+.upload-zone-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.student-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #78716c;
+  cursor: pointer;
+  padding: 6px 14px;
+  background: #f5f5f4;
+  border-radius: 20px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  user-select: none;
+}
+
+.student-hint:hover {
+  background: #e7e5e4;
+  color: #57534e;
+}
+
+.student-hint strong {
+  color: #44403c;
+  font-weight: 600;
+}
+
+.switch-icon {
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.student-hint:hover .switch-icon {
+  transform: translateY(2px);
 }
 </style>

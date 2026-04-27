@@ -164,6 +164,7 @@ public class RegistrationIntegrationTests : IAsyncLifetime
         var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
         var accountRepository = scope.ServiceProvider.GetRequiredService<IAccountRepository>();
         var passwordCredentialRepository = scope.ServiceProvider.GetRequiredService<IPasswordCredentialRepository>();
+        var userLoginRepository = scope.ServiceProvider.GetRequiredService<IUserLoginRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         var gatewayValidator = new GatewayValidationService(dbContext, scope.ServiceProvider.GetRequiredService<AdminAppOptions>(), NullLogger<GatewayValidationService>.Instance);
 
@@ -174,6 +175,7 @@ public class RegistrationIntegrationTests : IAsyncLifetime
             passwordHasher,
             accountRepository,
             passwordCredentialRepository,
+            userLoginRepository,
             unitOfWork,
             authMetrics,
             gatewayValidator);

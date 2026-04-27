@@ -195,6 +195,39 @@ public class IdentityGrpcClient : IDisposable
         }
     }
 
+    public async Task<(bool success, string message, UserDetailInfo? user)> GetUserByPhoneAsync(string phone)
+    {
+        var client = EnsureConnected();
+
+        try
+        {
+            var request = new GetUserByPhoneRequest
+            {
+                AppId = AppId,
+                AppSecret = AppSecret,
+                Phone = phone
+            };
+
+            var response = await client.GetUserByPhoneAsync(request);
+            return (response.Success, response.Message, response.User);
+        }
+        catch (Grpc.Core.RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.Unavailable)
+        {
+            Logger.Error($"GetUserByPhone unavailable: {ex.Status.Detail}");
+            return (false, "无法连接到服务，请检查地址和端口", null);
+        }
+        catch (Grpc.Core.RpcException ex)
+        {
+            Logger.Error($"GetUserByPhone gRPC error: {ex.Status.Detail}");
+            return (false, $"gRPC 错误: {ex.Status.Detail}", null);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error($"GetUserByPhone unexpected error: {ex.Message}", ex);
+            return (false, $"查询用户失败: {ex.Message}", null);
+        }
+    }
+
     public async Task<(bool success, string message)> UpdateUserRemarkAsync(string userId, string remark)
     {
         var client = EnsureConnected();

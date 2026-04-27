@@ -12,6 +12,9 @@ service AdminGrpcService {
   // Get user info by username
   rpc GetUserByUsername(GetUserByUsernameRequest) returns (GetUserResponse);
 
+  // Get user info by phone number
+  rpc GetUserByPhone(GetUserByPhoneRequest) returns (GetUserResponse);
+
   // Update user remark
   rpc UpdateUserRemark(UpdateUserRemarkRequest) returns (AdminBoolResponse);
 
@@ -27,6 +30,13 @@ message GetUserByUsernameRequest {
   string app_id = 1;                // 管理员网关 AppId
   string app_secret = 2;            // 管理员网关 AppSecret
   string username = 3;              // 要查询的用户名
+}
+
+// ========== Get User By Phone Request ==========
+message GetUserByPhoneRequest {
+  string app_id = 1;                // 管理员网关 AppId
+  string app_secret = 2;            // 管理员网关 AppSecret
+  string phone = 3;                 // 要查询的手机号
 }
 
 // ========== User Detail Info ==========

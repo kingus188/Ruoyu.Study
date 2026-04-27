@@ -2,8 +2,12 @@
   <div class="app-container">
     <FloatingParticles />
     <BrandHeader />
-    <UploadZone @upload-success="handleUploadSuccess" />
+    <UploadZone
+      @upload-success="handleUploadSuccess"
+      @need-select-student="openStudentSelector"
+    />
     <LoginDialog />
+    <StudentSelector @confirm="handleStudentSelected" />
 
     <Transition name="toast">
       <div v-if="showNoStudentTip" class="no-student-tip">
@@ -30,9 +34,10 @@ import FloatingParticles from './components/FloatingParticles.vue'
 import BrandHeader from './components/BrandHeader.vue'
 import UploadZone from './components/UploadZone.vue'
 import LoginDialog from './components/LoginDialog.vue'
+import StudentSelector from './components/StudentSelector.vue'
 import { useAuth } from './composables/useAuth'
 
-const { isLoggedIn, hasStudent } = useAuth()
+const { isLoggedIn, hasStudent, openStudentSelector } = useAuth()
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
 
@@ -51,6 +56,10 @@ const dismissTip = () => {
 
 const handleUploadSuccess = (file) => {
   console.log('Upload success:', file)
+}
+
+const handleStudentSelected = (student) => {
+  console.log('Selected student:', student)
 }
 </script>
 
