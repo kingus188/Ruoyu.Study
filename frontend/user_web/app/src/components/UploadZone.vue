@@ -1,49 +1,122 @@
 <template>
   <div class="upload-zone-wrapper">
-    <div
-      class="upload-zone"
-      :class="{ dragging: isDragging }"
-      @click="handleZoneClick"
-      @dragover.prevent="handleDragOver"
-      @dragleave="handleDragLeave"
-      @drop.prevent="handleDrop"
-    >
-      <input
-        ref="fileInputRef"
-        type="file"
-        accept="image/*"
-        capture="environment"
-        class="file-input"
-        @change="handleFileChange"
-      />
+    <!-- 空状态：上传区域 -->
+    <Transition name="fade" mode="out-in">
+      <div v-if="imageList.length === 0" class="upload-zone-empty">
+        <div
+          class="upload-zone"
+          :class="{ dragging: isDragging }"
+          @click="handleZoneClick"
+          @dragover.prevent="handleDragOver"
+          @dragleave="handleDragLeave"
+          @drop.prevent="handleDrop"
+        >
+          <input
+            ref="fileInputRef"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            class="file-input"
+            multiple
+            @change="handleFileChange"
+          />
 
-      <Transition name="fade-slide">
-        <div v-if="!previewUrl" class="upload-content">
-          <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="17 8 12 3 7 8"/>
-            <line x1="12" y1="3" x2="12" y2="15"/>
-          </svg>
-          <div class="upload-text">
-            点击上传或拍照
-            <span class="upload-hint">支持 JPG、PNG 格式</span>
+          <div class="upload-content">
+            <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <div class="upload-text">
+              点击上传或拍照
+              <span class="upload-hint">支持 JPG、PNG 格式，最多 9 张</span>
+            </div>
           </div>
         </div>
-      </Transition>
+      </div>
 
-      <Transition name="fade">
-        <div v-if="previewUrl" class="preview-container">
-          <img :src="previewUrl" alt="预览" class="preview-image" />
-          <button class="remove-btn" @click.stop="removeImage" title="移除图片">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#78716c" stroke-width="2">
-              <line x1="18" y1="6" x2="6" y2="18"/>
-              <line x1="6" y1="6" x2="18" y2="18"/>
+      <!-- 有图片：缩略图网格 + 继续添加 -->
+      <div v-else class="upload-preview-panel">
+        <div class="preview-grid">
+          <div
+            v-for="(item, index) in imageList"
+            :key="item.id"
+            class="preview-item"
+            :class="{ uploading: item.status === 'uploading', success: item.status === 'success', error: item.status === 'error' }"
+          >
+            <img :src="item.previewUrl" alt="预览" class="preview-thumb" />
+            <button
+              v-if="item.status !== 'uploading'"
+              class="preview-remove"
+              @click="removeImage(index)"
+              title="移除"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="18" y1="6" x2="6" y2="18"/>
+                <line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+            <div v-if="item.status === 'uploading'" class="upload-progress">
+              <div class="progress-ring">
+                <svg width="32" height="32" viewBox="0 0 32 32">
+                  <circle cx="16" cy="16" r="12" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+                  <circle
+                    cx="16" cy="16" r="12" fill="none" stroke="#ffffff"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-dasharray="75.4"
+                    :stroke-dashoffset="75.4 - (75.4 * item.progress / 100)"
+                    transform="rotate(-90 16 16)"
+                  />
+                </svg>
+              </div>
+            </div>
+            <div v-if="item.status === 'success'" class="status-badge success">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+            </div>
+            <div v-if="item.status === 'error'" class="status-badge error">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="12" y1="8" x2="12" y2="12"/>
+                <line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- 继续添加按钮 -->
+          <div
+            v-if="imageList.length < MAX_COUNT"
+            class="preview-item add-more"
+            @click="handleAddMore"
+          >
+            <svg class="add-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
-          </button>
+            <span class="add-text">添加</span>
+          </div>
         </div>
-      </Transition>
-    </div>
 
+        <div class="upload-actions">
+          <div class="count-hint">
+            <span :class="{ warning: imageList.length >= MAX_COUNT }">{{ imageList.length }} / {{ MAX_COUNT }}</span>
+          </div>
+          <div class="action-buttons">
+            <button class="btn-secondary" @click="clearAll">清空</button>
+            <button
+              class="btn-primary"
+              :disabled="!canUpload || isUploading"
+              @click="startUpload"
+            >
+              {{ uploadButtonText }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Transition>
+
+    <!-- 学生切换提示 -->
     <Transition name="fade">
       <div v-if="showStudentHint" class="student-hint" @click="handleSwitchStudent">
         <span>为 <strong>{{ selectedStudent.name }}</strong> 上传错题</span>
@@ -52,6 +125,17 @@
         </svg>
       </div>
     </Transition>
+
+    <!-- 隐藏的文件输入（用于继续添加） -->
+    <input
+      ref="addMoreInputRef"
+      type="file"
+      accept="image/*"
+      capture="environment"
+      class="file-input"
+      multiple
+      @change="handleAddMoreChange"
+    />
   </div>
 </template>
 
@@ -62,15 +146,31 @@ import { useAuth } from '@/composables/useAuth'
 const emit = defineEmits(['upload-success', 'need-select-student'])
 
 const { isLoggedIn, showLoginDialog, showLogin, students, selectedStudent, openStudentSelector } = useAuth()
+
+const MAX_COUNT = 9
 const fileInputRef = ref(null)
-const previewUrl = ref(null)
+const addMoreInputRef = ref(null)
 const isDragging = ref(false)
 
 const pendingFileAction = ref(null)
-const pendingFile = ref(null)
+const pendingFiles = ref([])
+
+const imageList = ref([])
+const isUploading = ref(false)
 
 const showStudentHint = computed(() => {
-  return isLoggedIn.value && students.value.length > 1 && selectedStudent.value && !previewUrl.value
+  return isLoggedIn.value && students.value.length > 1 && selectedStudent.value && imageList.value.length === 0
+})
+
+const canUpload = computed(() => {
+  return imageList.value.length > 0 && imageList.value.some(item => item.status === 'pending')
+})
+
+const uploadButtonText = computed(() => {
+  if (isUploading.value) return '上传中...'
+  const pendingCount = imageList.value.filter(item => item.status === 'pending').length
+  if (pendingCount === 0) return '已全部上传'
+  return `上传 ${pendingCount} 张图片`
 })
 
 watch(showLoginDialog, (newVal) => {
@@ -80,17 +180,44 @@ watch(showLoginDialog, (newVal) => {
   }
 })
 
-const handleZoneClick = (e) => {
-  if (!previewUrl.value) {
-    if (!isLoggedIn.value) {
-      showLogin()
-      pendingFileAction.value = () => {
-        fileInputRef.value?.click()
-      }
-    } else {
+watch(selectedStudent, (newVal) => {
+  if (newVal && pendingFiles.value.length > 0) {
+    processFiles(pendingFiles.value)
+    pendingFiles.value = []
+  }
+})
+
+const generateId = () => Math.random().toString(36).slice(2, 10)
+
+const createImageItem = (file) => {
+  return new Promise((resolve) => {
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      resolve({
+        id: generateId(),
+        file,
+        previewUrl: e.target.result,
+        status: 'pending',
+        progress: 0,
+      })
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
+const handleZoneClick = () => {
+  if (!isLoggedIn.value) {
+    showLogin()
+    pendingFileAction.value = () => {
       fileInputRef.value?.click()
     }
+  } else {
+    fileInputRef.value?.click()
   }
+}
+
+const handleAddMore = () => {
+  addMoreInputRef.value?.click()
 }
 
 const handleDragOver = () => {
@@ -103,64 +230,130 @@ const handleDragLeave = () => {
 
 const handleDrop = (e) => {
   isDragging.value = false
-  const files = e.dataTransfer.files
-  if (files.length > 0 && files[0].type.startsWith('image/')) {
+  const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'))
+  if (files.length > 0) {
     if (!isLoggedIn.value) {
       showLogin()
       pendingFileAction.value = () => {
-        processFile(files[0])
+        handleFiles(files)
       }
     } else {
-      processFile(files[0])
+      handleFiles(files)
     }
   }
 }
 
 const handleFileChange = (e) => {
-  const file = e.target.files[0]
-  if (file && file.type.startsWith('image/')) {
-    processFile(file)
+  const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/'))
+  if (files.length > 0) {
+    handleFiles(files)
   }
+  e.target.value = ''
 }
 
-const processFile = (file) => {
+const handleAddMoreChange = (e) => {
+  const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/'))
+  if (files.length > 0) {
+    handleFiles(files)
+  }
+  e.target.value = ''
+}
+
+const handleFiles = async (files) => {
   if (students.value.length > 1 && !selectedStudent.value) {
-    pendingFile.value = file
+    pendingFiles.value = files
     emit('need-select-student')
     return
   }
-  displayPreview(file)
+  await processFiles(files)
 }
 
-const displayPreview = (file) => {
-  const reader = new FileReader()
-  reader.onload = (e) => {
-    previewUrl.value = e.target.result
-    emit('upload-success', file)
+const processFiles = async (files) => {
+  const remainingSlots = MAX_COUNT - imageList.value.length
+  if (remainingSlots <= 0) {
+    showToast(`最多只能上传 ${MAX_COUNT} 张图片`)
+    return
   }
-  reader.readAsDataURL(file)
+
+  const filesToProcess = files.slice(0, remainingSlots)
+  if (files.length > remainingSlots) {
+    showToast(`已超出限制，仅添加前 ${remainingSlots} 张图片`)
+  }
+
+  const newItems = await Promise.all(filesToProcess.map(createImageItem))
+  imageList.value.push(...newItems)
 }
 
-const removeImage = () => {
-  previewUrl.value = null
-  if (fileInputRef.value) {
-    fileInputRef.value.value = ''
+const removeImage = (index) => {
+  imageList.value.splice(index, 1)
+}
+
+const clearAll = () => {
+  imageList.value = []
+}
+
+const startUpload = async () => {
+  if (isUploading.value) return
+  isUploading.value = true
+
+  const pendingItems = imageList.value.filter(item => item.status === 'pending')
+
+  for (const item of pendingItems) {
+    item.status = 'uploading'
+    item.progress = 0
+
+    try {
+      await simulateUpload(item)
+      item.status = 'success'
+      item.progress = 100
+      emit('upload-success', item.file)
+    } catch (error) {
+      item.status = 'error'
+      item.progress = 0
+    }
   }
+
+  isUploading.value = false
+}
+
+const simulateUpload = (item) => {
+  return new Promise((resolve, reject) => {
+    const interval = setInterval(() => {
+      item.progress += Math.random() * 30 + 10
+      if (item.progress >= 100) {
+        item.progress = 100
+        clearInterval(interval)
+        resolve()
+      }
+    }, 200)
+  })
+}
+
+const showToast = (message) => {
+  // 简单的全局提示，可以后续替换为更完善的 toast 系统
+  alert(message)
 }
 
 const handleSwitchStudent = () => {
   openStudentSelector()
 }
-
-watch(selectedStudent, (newVal) => {
-  if (newVal && pendingFile.value) {
-    displayPreview(pendingFile.value)
-    pendingFile.value = null
-  }
-})
 </script>
 
 <style scoped>
+.upload-zone-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(360px, 90vw);
+}
+
+.upload-zone-empty {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
 .upload-zone {
   position: relative;
   width: min(320px, 85vw);
@@ -252,93 +445,226 @@ watch(selectedStudent, (newVal) => {
   margin-top: 6px;
 }
 
-.preview-container {
-  position: absolute;
-  inset: 0;
-  padding: 12px;
+/* 预览面板 */
+.upload-preview-panel {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.preview-image {
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.preview-item {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #f5f5f4;
+  border: 1.5px solid #e7e5e4;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.preview-item.uploading {
+  opacity: 0.8;
+}
+
+.preview-item.success {
+  border-color: #86efac;
+}
+
+.preview-item.error {
+  border-color: #fca5a5;
+}
+
+.preview-thumb {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 16px;
+  display: block;
 }
 
-.remove-btn {
+.preview-remove {
   position: absolute;
-  top: 20px;
-  right: 20px;
-  width: 36px;
-  height: 36px;
-  background: rgba(255, 255, 255, 0.95);
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  background: rgba(68, 64, 60, 0.6);
   border: none;
   border-radius: 50%;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
+  color: #ffffff;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  padding: 0;
+}
+
+.preview-item:hover .preview-remove {
   opacity: 1;
   transform: scale(1);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 2px 8px rgba(68, 64, 60, 0.1);
 }
 
-@media (min-width: 768px) {
-  .remove-btn {
-    opacity: 0;
-    transform: scale(0.8);
-  }
-  .preview-container:hover .remove-btn {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.remove-btn:hover {
+.preview-remove:hover {
+  background: rgba(68, 64, 60, 0.85);
   transform: scale(1.1);
-  box-shadow: 0 4px 12px rgba(68, 64, 60, 0.1);
 }
 
-.remove-btn:active {
-  transform: scale(0.9);
-  background: #fff;
-}
-
-.fade-slide-enter-active,
-.fade-slide-leave-active {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.fade-slide-enter-from {
-  opacity: 0;
+.preview-remove:active {
   transform: scale(0.9);
 }
 
-.fade-slide-leave-to {
-  opacity: 0;
-  transform: scale(0.9);
+/* 上传进度 */
+.upload-progress {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(68, 64, 60, 0.35);
+  backdrop-filter: blur(2px);
 }
 
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+.progress-ring {
+  animation: pulse 1.5s ease-in-out infinite;
 }
 
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
 }
 
-.upload-zone-wrapper {
+/* 状态徽章 */
+.status-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.status-badge.success {
+  background: #22c55e;
+  color: #ffffff;
+}
+
+.status-badge.error {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+/* 继续添加 */
+.add-more {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  border: 1.5px dashed #d6d3d1;
+  background: #fafaf9;
 }
 
+.add-more:hover {
+  border-color: #a8a29e;
+  background: #f5f5f4;
+}
+
+.add-icon {
+  color: #a8a29e;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.add-more:hover .add-icon {
+  color: #78716c;
+}
+
+.add-text {
+  font-size: 12px;
+  color: #a8a29e;
+}
+
+.add-more:hover .add-text {
+  color: #78716c;
+}
+
+/* 操作栏 */
+.upload-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 4px;
+}
+
+.count-hint {
+  text-align: center;
+  font-size: 12px;
+  color: #a8a29e;
+}
+
+.count-hint .warning {
+  color: #dc2626;
+  font-weight: 500;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.btn-secondary,
+.btn-primary {
+  height: 44px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: none;
+  flex: 1;
+  letter-spacing: 0.02em;
+}
+
+.btn-secondary {
+  background: #f5f5f4;
+  color: #57534e;
+  border: 1px solid #e7e5e4;
+}
+
+.btn-secondary:hover {
+  background: #e7e5e4;
+}
+
+.btn-primary {
+  background: #44403c;
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #57534e;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -5px rgba(68, 64, 60, 0.2);
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 学生提示 */
 .student-hint {
   display: flex;
   align-items: center;
@@ -369,5 +695,31 @@ watch(selectedStudent, (newVal) => {
 
 .student-hint:hover .switch-icon {
   transform: translateY(2px);
+}
+
+/* 动画 */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.fade-slide-enter-active,
+.fade-slide-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fade-slide-enter-from {
+  opacity: 0;
+  transform: scale(0.9);
+}
+
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: scale(0.9);
 }
 </style>
