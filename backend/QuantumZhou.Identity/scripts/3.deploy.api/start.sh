@@ -8,6 +8,8 @@ GRPC_PORT=5001
 HTTP_PORT=5002
 ADMIN_API_PORT=5010
 
+WEB_URL="${WEB_URL:-http://localhost:5173}"
+
 DB_HOST="10.13.13.5"
 DB_PORT="5432"
 DB_NAME="ruoyu_identity"
@@ -40,6 +42,7 @@ docker run -d \
     -e Endpoints__AdminApi=5010 \
     -e Database__Provider="PostgreSQL" \
     -e ConnectionStrings__PostgreSQL="${CONNECTION_STRING}" \
+    -e AdminWeb__AllowedOrigins__0="${WEB_URL}" \
     -v "${DATA_DIR}/master-key:/app/master-key" \
     -v "${DATA_DIR}/admin-credentials:/app/admin-credentials" \
     "$API_IMAGE"
@@ -49,3 +52,4 @@ echo "API Service Started"
 echo "  gRPC Port: ${GRPC_PORT}"
 echo "  HTTP Port: ${HTTP_PORT}"
 echo "  Admin API Port: ${ADMIN_API_PORT}"
+echo "  Allowed Web Origin: ${WEB_URL}"
