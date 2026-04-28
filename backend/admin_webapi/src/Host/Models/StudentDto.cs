@@ -4,6 +4,6 @@ internal sealed record StudentDto(
     string Id,
     string Name,
     int Grade,
-    IReadOnlyList<string> UserIds,
+    IReadOnlyList<string> IdentityAccountIds,
     long CreatedAt,
     long UpdatedAt);

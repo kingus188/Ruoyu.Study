@@ -24,6 +24,7 @@ internal static class AdminApi
 
         group.MapGet("/users", GetUsersAsync);
         group.MapPost("/users", CreateUserAsync);
+        group.MapPost("/users/phone", CreatePhoneUserAsync);
         group.MapPatch("/users/{userId:guid}/remark", UpdateUserRemarkAsync);
         group.MapPatch("/users/{userId:guid}/status", UpdateUserStatusAsync);
 
@@ -180,6 +181,54 @@ internal static class AdminApi
             account.Id.ToString(),
             credential.Username,
             request.DisplayName?.Trim() ?? credential.Username,
+            account.IsActive,
+            account.Remark ?? string.Empty,
+            new DateTimeOffset(account.CreatedAt).ToUnixTimeSeconds()));
+    }
+
+    private static async Task<Results<Ok<AdminCreateUserResponse>, BadRequest<AdminApiErrorResponse>>> CreatePhoneUserAsync(
+        AdminCreatePhoneUserRequest request,
+        IAccountRepository accountRepository,
+        IUserLoginRepository userLoginRepository,
+        IUnitOfWork unitOfWork,
+        ILoggerFactory loggerFactory)
+    {
+        if (string.IsNullOrWhiteSpace(request.Phone))
+            return TypedResults.BadRequest(new AdminApiErrorResponse("Phone number is required."));
+
+        var phone = request.Phone.Trim();
+        var existingLogin = await userLoginRepository.GetBySmsPhoneAsync(phone);
+        if (existingLogin != null)
+            return TypedResults.BadRequest(new AdminApiErrorResponse("Phone number already registered."));
+
+        var account = new AccountEntity
+        {
+            Id = Guid.NewGuid(),
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+            Remark = request.Remark?.Trim()
+        };
+        await accountRepository.AddAsync(account);
+
+        var userLogin = new UserLoginEntity
+        {
+            Id = Guid.NewGuid(),
+            AccountId = account.Id,
+            ProviderName = IdentityConstants.AuthMethodSms,
+            ProviderUserId = phone
+        };
+        await userLoginRepository.AddAsync(userLogin);
+        await unitOfWork.SaveChangesAsync();
+
+        loggerFactory.CreateLogger("AdminApi").LogInformation(
+            "Phone user created from Admin API: AccountId={AccountId}, Phone={Phone}",
+            account.Id,
+            phone);
+
+        return TypedResults.Ok(new AdminCreateUserResponse(
+            account.Id.ToString(),
+            phone,
+            request.DisplayName?.Trim() ?? phone,
             account.IsActive,
             account.Remark ?? string.Empty,
             new DateTimeOffset(account.CreatedAt).ToUnixTimeSeconds()));
@@ -355,6 +404,8 @@ internal sealed record AdminUserListItemResponse(
     string DisplayName);
 
 internal sealed record AdminCreateUserRequest(string Username, string Password, string? DisplayName, string? Remark);
+
+internal sealed record AdminCreatePhoneUserRequest(string Phone, string? DisplayName, string? Remark);
 
 internal sealed record AdminCreateUserResponse(
     string UserId,

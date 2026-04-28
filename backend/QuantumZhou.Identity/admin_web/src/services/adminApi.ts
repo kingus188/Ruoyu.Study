@@ -39,6 +39,12 @@ export interface AdminCreateUserRequest {
   remark?: string
 }
 
+export interface AdminCreatePhoneUserRequest {
+  phone: string
+  displayName?: string
+  remark?: string
+}
+
 export interface AdminCreateAppRequest {
   appName: string
   callbackUrl?: string
@@ -76,6 +82,11 @@ class AdminApiClient {
 
   async createUser(payload: AdminCreateUserRequest) {
     const response = await this.client.post<AdminUser>('/api/admin/users', payload)
+    return response.data
+  }
+
+  async createPhoneUser(payload: AdminCreatePhoneUserRequest) {
+    const response = await this.client.post<AdminUser>('/api/admin/users/phone', payload)
     return response.data
   }
 

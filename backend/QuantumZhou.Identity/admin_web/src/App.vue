@@ -56,6 +56,12 @@ const createUserForm = reactive({
   remark: '',
 })
 
+const createPhoneUserForm = reactive({
+  phone: '',
+  displayName: '',
+  remark: '',
+})
+
 const createAppForm = reactive({
   appName: '',
   callbackUrl: '',
@@ -79,6 +85,7 @@ const isConnecting = ref(false)
 const loadingUsers = ref(false)
 const loadingApps = ref(false)
 const creatingUser = ref(false)
+const creatingPhoneUser = ref(false)
 const creatingApp = ref(false)
 const savingCallback = ref(false)
 const revokingToken = ref(false)
@@ -200,6 +207,26 @@ async function handleCreateUser() {
     ElMessage.error(`创建用户失败：${getErrorMessage(error)}`)
   } finally {
     creatingUser.value = false
+  }
+}
+
+async function handleCreatePhoneUser() {
+  if (!client.value) {
+    return
+  }
+
+  creatingPhoneUser.value = true
+  try {
+    await client.value.createPhoneUser(createPhoneUserForm)
+    ElMessage.success('手机号账号创建成功。')
+    createPhoneUserForm.phone = ''
+    createPhoneUserForm.displayName = ''
+    createPhoneUserForm.remark = ''
+    await loadUsers()
+  } catch (error) {
+    ElMessage.error(`创建手机号账号失败：${getErrorMessage(error)}`)
+  } finally {
+    creatingPhoneUser.value = false
   }
 }
 
@@ -406,6 +433,28 @@ onMounted(() => {
               </el-form-item>
               <el-button type="primary" :loading="creatingUser" :disabled="!isConnected" @click="handleCreateUser">
                 创建用户
+              </el-button>
+            </el-form>
+          </el-card>
+
+          <el-card shadow="never">
+            <template #header>
+              <div class="panel-header">
+                <span>创建手机号账号</span>
+              </div>
+            </template>
+            <el-form label-position="top">
+              <el-form-item label="手机号">
+                <el-input v-model="createPhoneUserForm.phone" placeholder="请输入手机号" />
+              </el-form-item>
+              <el-form-item label="显示名称">
+                <el-input v-model="createPhoneUserForm.displayName" />
+              </el-form-item>
+              <el-form-item label="备注">
+                <el-input v-model="createPhoneUserForm.remark" type="textarea" :rows="3" />
+              </el-form-item>
+              <el-button type="primary" :loading="creatingPhoneUser" :disabled="!isConnected" @click="handleCreatePhoneUser">
+                创建手机号账号
               </el-button>
             </el-form>
           </el-card>

@@ -26,11 +26,11 @@ internal static class StudentAdminApi
         students.MapPut("{studentId:guid}", UpdateStudentAsync);
         students.MapDelete("{studentId:guid}", DeleteStudentAsync);
 
-        students.MapGet("{studentId:guid}/users", GetUsersByStudentIdAsync);
-        students.MapPost("{studentId:guid}/users", LinkUserToStudentAsync);
-        students.MapDelete("{studentId:guid}/users/{userId}", UnlinkUserFromStudentAsync);
+        students.MapGet("{studentId:guid}/accounts", GetIdentityAccountsByStudentIdAsync);
+        students.MapPost("{studentId:guid}/accounts", LinkIdentityAccountToStudentAsync);
+        students.MapDelete("{studentId:guid}/accounts/{accountId:guid}", UnlinkIdentityAccountFromStudentAsync);
 
-        group.MapGet("users/{userId}/students", GetStudentsByUserIdAsync);
+        group.MapGet("accounts/{accountId:guid}/students", GetStudentsByIdentityAccountIdAsync);
     }
 
     private static async ValueTask<object?> ValidateRequestAsync(
@@ -53,6 +53,8 @@ internal static class StudentAdminApi
 
         return await next(context);
     }
+
+    private static bool IsValidGuid(string value) => Guid.TryParse(value, out _);
 
     private static async Task<Ok<PagedResponse<StudentDto>>> ListStudentsAsync(
         string? name,
@@ -92,10 +94,14 @@ internal static class StudentAdminApi
         if (string.IsNullOrWhiteSpace(request.Name))
             return TypedResults.BadRequest(new ErrorResponse("Name is required."));
 
-        if (request.UserIds == null || request.UserIds.Count == 0)
-            return TypedResults.BadRequest(new ErrorResponse("At least one user ID is required."));
+        if (request.IdentityAccountIds == null || request.IdentityAccountIds.Count == 0)
+            return TypedResults.BadRequest(new ErrorResponse("At least one Identity Account ID is required."));
 
-        var model = await profileService.CreateAsync(request.Name.Trim(), request.Grade, request.UserIds).ConfigureAwait(false);
+        var invalidIds = request.IdentityAccountIds.Where(id => !IsValidGuid(id)).ToList();
+        if (invalidIds.Count > 0)
+            return TypedResults.BadRequest(new ErrorResponse($"Invalid Identity Account ID format: {string.Join(", ", invalidIds)}"));
+
+        var model = await profileService.CreateAsync(request.Name.Trim(), request.Grade, request.IdentityAccountIds).ConfigureAwait(false);
         return TypedResults.Ok(ToDto(model));
     }
 
@@ -107,7 +113,14 @@ internal static class StudentAdminApi
         if (string.IsNullOrWhiteSpace(request.Name))
             return TypedResults.BadRequest(new ErrorResponse("Name is required."));
 
-        var result = await profileService.UpdateAsync(studentId, request.Name.Trim(), request.Grade, request.UserIds).ConfigureAwait(false);
+        if (request.IdentityAccountIds != null)
+        {
+            var invalidIds = request.IdentityAccountIds.Where(id => !IsValidGuid(id)).ToList();
+            if (invalidIds.Count > 0)
+                return TypedResults.BadRequest(new ErrorResponse($"Invalid Identity Account ID format: {string.Join(", ", invalidIds)}"));
+        }
+
+        var result = await profileService.UpdateAsync(studentId, request.Name.Trim(), request.Grade, request.IdentityAccountIds).ConfigureAwait(false);
         if (!result)
             return TypedResults.NotFound(new ErrorResponse("Student not found."));
 
@@ -125,49 +138,49 @@ internal static class StudentAdminApi
         return TypedResults.Ok(new OperationResponse(true, "Student deleted."));
     }
 
-    private static async Task<Ok<IReadOnlyList<string>>> GetUsersByStudentIdAsync(
+    private static async Task<Ok<IReadOnlyList<string>>> GetIdentityAccountsByStudentIdAsync(
         Guid studentId,
         StudentUserMappingDomainService mappingService)
     {
-        var userIds = await mappingService.GetUserIdsByStudentIdAsync(studentId).ConfigureAwait(false);
-        return TypedResults.Ok((IReadOnlyList<string>)userIds);
+        var accountIds = await mappingService.GetUserIdsByStudentIdAsync(studentId).ConfigureAwait(false);
+        return TypedResults.Ok((IReadOnlyList<string>)accountIds);
     }
 
-    private static async Task<Results<Ok<OperationResponse>, NotFound<ErrorResponse>, BadRequest<ErrorResponse>>> LinkUserToStudentAsync(
+    private static async Task<Results<Ok<OperationResponse>, NotFound<ErrorResponse>, BadRequest<ErrorResponse>>> LinkIdentityAccountToStudentAsync(
         Guid studentId,
         LinkUserRequest request,
         StudentUserMappingDomainService mappingService)
     {
-        if (string.IsNullOrWhiteSpace(request.UserId))
-            return TypedResults.BadRequest(new ErrorResponse("User ID is required."));
+        if (string.IsNullOrWhiteSpace(request.IdentityAccountId))
+            return TypedResults.BadRequest(new ErrorResponse("Identity Account ID is required."));
 
-        var result = await mappingService.LinkUserAsync(studentId, request.UserId).ConfigureAwait(false);
+        if (!IsValidGuid(request.IdentityAccountId))
+            return TypedResults.BadRequest(new ErrorResponse("Invalid Identity Account ID format. Must be a valid GUID."));
+
+        var result = await mappingService.LinkUserAsync(studentId, request.IdentityAccountId).ConfigureAwait(false);
         if (!result)
-            return TypedResults.NotFound(new ErrorResponse("Student not found or user already linked."));
+            return TypedResults.NotFound(new ErrorResponse("Student not found or account already linked."));
 
-        return TypedResults.Ok(new OperationResponse(true, "User linked to student successfully."));
+        return TypedResults.Ok(new OperationResponse(true, "Identity account linked to student successfully."));
     }
 
-    private static async Task<Results<Ok<OperationResponse>, NotFound<ErrorResponse>, BadRequest<ErrorResponse>>> UnlinkUserFromStudentAsync(
+    private static async Task<Results<Ok<OperationResponse>, NotFound<ErrorResponse>, BadRequest<ErrorResponse>>> UnlinkIdentityAccountFromStudentAsync(
         Guid studentId,
-        string userId,
+        Guid accountId,
         StudentUserMappingDomainService mappingService)
     {
-        if (string.IsNullOrWhiteSpace(userId))
-            return TypedResults.BadRequest(new ErrorResponse("User ID is required."));
-
-        var result = await mappingService.UnlinkUserAsync(studentId, userId).ConfigureAwait(false);
+        var result = await mappingService.UnlinkUserAsync(studentId, accountId.ToString()).ConfigureAwait(false);
         if (!result)
-            return TypedResults.NotFound(new ErrorResponse("Student/mapping not found, or student must have at least one linked user."));
+            return TypedResults.NotFound(new ErrorResponse("Student/mapping not found, or student must have at least one linked account."));
 
-        return TypedResults.Ok(new OperationResponse(true, "User unlinked from student."));
+        return TypedResults.Ok(new OperationResponse(true, "Identity account unlinked from student."));
     }
 
-    private static async Task<Ok<IReadOnlyList<StudentDto>>> GetStudentsByUserIdAsync(
-        string userId,
+    private static async Task<Ok<IReadOnlyList<StudentDto>>> GetStudentsByIdentityAccountIdAsync(
+        Guid accountId,
         StudentUserMappingDomainService mappingService)
     {
-        var profiles = await mappingService.GetStudentsByUserIdAsync(userId).ConfigureAwait(false);
+        var profiles = await mappingService.GetStudentsByUserIdAsync(accountId.ToString()).ConfigureAwait(false);
         var dtos = profiles.Select(ToDto).ToList();
         return TypedResults.Ok((IReadOnlyList<StudentDto>)dtos);
     }
