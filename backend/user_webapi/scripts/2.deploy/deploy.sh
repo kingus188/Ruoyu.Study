@@ -2,12 +2,12 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-HTTP_PORT="5003"
-IMAGE_NAME="ruoyu.study.webapi:20260426"
+IMAGE_NAME="ruoyu.study.webapi:$(date +%Y%m%d)"
 CONTAINER_NAME="ruoyu-webapi"
+HTTP_PORT="5003"
 
-IDENTITY_GRPC_URL="http://10.13.13.5:5001"
-STUDENT_GRPC_URL="http://10.13.13.5:5005"
+IDENTITY_GRPC_URL="http://host.docker.internal:5001"
+STUDENT_GRPC_URL="http://host.docker.internal:5005"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
@@ -21,6 +21,7 @@ fi
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
+  --add-host=host.docker.internal:host-gateway \
   -p "${HTTP_PORT}:5003" \
   -e TZ=Asia/Shanghai \
   -e IdentityService__GrpcUrl="${IDENTITY_GRPC_URL}" \
