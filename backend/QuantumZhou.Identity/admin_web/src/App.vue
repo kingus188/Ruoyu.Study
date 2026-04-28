@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   createAdminApiClient,
@@ -9,11 +9,40 @@ import {
   type AdminUser,
 } from './services/adminApi'
 
-const connectionForm = reactive<AdminConnectionSettings>({
-  baseUrl: 'http://localhost:5010',
-  appId: '',
-  appSecret: '',
-})
+const STORAGE_KEY = 'quantumzhou-admin-credentials'
+
+function loadSavedCredentials(): AdminConnectionSettings {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY)
+    if (saved) {
+      const parsed = JSON.parse(saved) as AdminConnectionSettings
+      if (parsed.baseUrl && parsed.appId && parsed.appSecret) {
+        return parsed
+      }
+    }
+  } catch {
+    localStorage.removeItem(STORAGE_KEY)
+  }
+  return {
+    baseUrl: window.location.origin.replace(/:\d+$/, ':5010'),
+    appId: '',
+    appSecret: '',
+  }
+}
+
+function saveCredentials(settings: AdminConnectionSettings) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
+  } catch {
+    ElMessage.warning('无法保存凭据到本地存储。')
+  }
+}
+
+function clearSavedCredentials() {
+  localStorage.removeItem(STORAGE_KEY)
+}
+
+const connectionForm = reactive<AdminConnectionSettings>(loadSavedCredentials())
 
 const userFilters = reactive({
   username: '',
@@ -83,7 +112,8 @@ async function connect() {
     await nextClient.testConnection()
     client.value = nextClient
     isConnected.value = true
-    ElMessage.success('连接成功。')
+    saveCredentials(connectionForm)
+    ElMessage.success('连接成功，凭据已保存。')
     await Promise.all([loadUsers(), loadApps()])
   } catch (error) {
     isConnected.value = false
@@ -91,6 +121,26 @@ async function connect() {
     ElMessage.error(`连接失败：${getErrorMessage(error)}`)
   } finally {
     isConnecting.value = false
+  }
+}
+
+async function handleClearCredentials() {
+  try {
+    await ElMessageBox.confirm(
+      '确定要清除已保存的凭据吗？清除后需要重新输入。',
+      '确认清除',
+      {
+        confirmButtonText: '确认',
+        cancelButtonText: '取消',
+        type: 'warning',
+      },
+    )
+    clearSavedCredentials()
+    connectionForm.appId = ''
+    connectionForm.appSecret = ''
+    ElMessage.success('已清除保存的凭据。')
+  } catch {
+    // 用户取消
   }
 }
 
@@ -182,7 +232,7 @@ async function handleToggleUserStatus(row: AdminUser) {
 
   try {
     await ElMessageBox.confirm(
-      `确定要${row.isActive ? '禁用' : '启用'}用户“${row.username}”吗？`,
+      `确定要${row.isActive ? '禁用' : '启用'}用户"${row.username}"吗？`,
       '确认操作',
       {
         confirmButtonText: '确认',
@@ -276,6 +326,13 @@ function handlePageSizeChange(nextPageSize: number) {
   page.value = 1
   void loadUsers()
 }
+
+onMounted(() => {
+  const saved = loadSavedCredentials()
+  if (saved.appId && saved.appSecret) {
+    connect()
+  }
+})
 </script>
 
 <template>
@@ -297,9 +354,14 @@ function handlePageSizeChange(nextPageSize: number) {
       <template #header>
         <div class="panel-header">
           <span>连接配置</span>
-          <el-button type="primary" :loading="isConnecting" @click="connect">
-            {{ isConnected ? '重新连接' : '连接' }}
-          </el-button>
+          <div class="header-actions">
+            <el-button type="danger" text @click="handleClearCredentials">
+              清除凭据
+            </el-button>
+            <el-button type="primary" :loading="isConnecting" @click="connect">
+              {{ isConnected ? '重新连接' : '连接' }}
+            </el-button>
+          </div>
         </div>
       </template>
 
