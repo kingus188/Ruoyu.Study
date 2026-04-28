@@ -90,8 +90,37 @@ code {
 
 .split-layout {
   display: grid;
-  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  grid-template-columns: 340px minmax(0, 1fr);
   gap: 20px;
+  align-items: start;
+}
+
+.create-forms-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.create-card .el-textarea__inner {
+  min-height: 48px;
+}
+
+.table-card {
+  min-height: 500px;
+}
+
+.split-layout > .el-card:last-child {
+  min-height: 0;
+}
+
+.split-layout .el-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.split-layout .el-card .el-card__body {
+  flex: 1;
+  overflow: auto;
 }
 
 .filter-bar {
@@ -135,6 +164,10 @@ code {
   .split-layout,
   .callback-grid {
     grid-template-columns: 1fr;
+  }
+
+  .split-layout {
+    align-items: stretch;
   }
 }
 

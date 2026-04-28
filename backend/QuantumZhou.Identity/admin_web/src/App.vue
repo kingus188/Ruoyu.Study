@@ -48,13 +48,11 @@ const userFilters = reactive({
 const createUserForm = reactive({
   username: '',
   password: '',
-  displayName: '',
   remark: '',
 })
 
 const createPhoneUserForm = reactive({
   phone: '',
-  displayName: '',
   remark: '',
 })
 
@@ -182,7 +180,6 @@ async function handleCreateUser() {
     ElMessage.success('User created successfully.')
     createUserForm.username = ''
     createUserForm.password = ''
-    createUserForm.displayName = ''
     createUserForm.remark = ''
     await loadUsers()
   } catch (error) {
@@ -200,7 +197,6 @@ async function handleCreatePhoneUser() {
     await client.value.createPhoneUser(createPhoneUserForm)
     ElMessage.success('Phone account created successfully.')
     createPhoneUserForm.phone = ''
-    createPhoneUserForm.displayName = ''
     createPhoneUserForm.remark = ''
     await loadUsers()
   } catch (error) {
@@ -373,50 +369,46 @@ onMounted(() => {
     <el-tabs v-model="activeTab" class="panel" stretch>
       <el-tab-pane label="User Management" name="users">
         <div class="split-layout">
-          <el-card shadow="never">
-            <template #header>
-              <div class="panel-header"><span>Create User</span></div>
-            </template>
-            <el-form label-position="top">
-              <el-form-item label="Username">
-                <el-input v-model="createUserForm.username" />
-              </el-form-item>
-              <el-form-item label="Password">
-                <el-input v-model="createUserForm.password" show-password />
-              </el-form-item>
-              <el-form-item label="Display Name">
-                <el-input v-model="createUserForm.displayName" />
-              </el-form-item>
-              <el-form-item label="Remark">
-                <el-input v-model="createUserForm.remark" type="textarea" :rows="3" />
-              </el-form-item>
-              <el-button type="primary" :loading="creatingUser" :disabled="!isConnected" @click="handleCreateUser">
-                Create User
-              </el-button>
-            </el-form>
-          </el-card>
+          <div class="create-forms-stack">
+            <el-card shadow="never" class="create-card">
+              <template #header>
+                <div class="panel-header"><span>Create User</span></div>
+              </template>
+              <el-form label-position="top" size="default">
+                <el-form-item label="Username">
+                  <el-input v-model="createUserForm.username" />
+                </el-form-item>
+                <el-form-item label="Password">
+                  <el-input v-model="createUserForm.password" show-password />
+                </el-form-item>
+                <el-form-item label="Remark">
+                  <el-input v-model="createUserForm.remark" type="textarea" :rows="2" />
+                </el-form-item>
+                <el-button type="primary" :loading="creatingUser" :disabled="!isConnected" @click="handleCreateUser">
+                  Create User
+                </el-button>
+              </el-form>
+            </el-card>
 
-          <el-card shadow="never">
-            <template #header>
-              <div class="panel-header"><span>Create Phone Account</span></div>
-            </template>
-            <el-form label-position="top">
-              <el-form-item label="Phone Number">
-                <el-input v-model="createPhoneUserForm.phone" placeholder="Enter phone number" />
-              </el-form-item>
-              <el-form-item label="Display Name">
-                <el-input v-model="createPhoneUserForm.displayName" />
-              </el-form-item>
-              <el-form-item label="Remark">
-                <el-input v-model="createPhoneUserForm.remark" type="textarea" :rows="3" />
-              </el-form-item>
-              <el-button type="primary" :loading="creatingPhoneUser" :disabled="!isConnected" @click="handleCreatePhoneUser">
-                Create Phone Account
-              </el-button>
-            </el-form>
-          </el-card>
+            <el-card shadow="never" class="create-card">
+              <template #header>
+                <div class="panel-header"><span>Create Phone Account</span></div>
+              </template>
+              <el-form label-position="top" size="default">
+                <el-form-item label="Phone Number">
+                  <el-input v-model="createPhoneUserForm.phone" placeholder="Enter phone number" />
+                </el-form-item>
+                <el-form-item label="Remark">
+                  <el-input v-model="createPhoneUserForm.remark" type="textarea" :rows="2" />
+                </el-form-item>
+                <el-button type="primary" :loading="creatingPhoneUser" :disabled="!isConnected" @click="handleCreatePhoneUser">
+                  Create Phone Account
+                </el-button>
+              </el-form>
+            </el-card>
+          </div>
 
-          <el-card shadow="never">
+          <el-card shadow="never" class="table-card">
             <template #header>
               <div class="panel-header">
                 <span>User List</span>
