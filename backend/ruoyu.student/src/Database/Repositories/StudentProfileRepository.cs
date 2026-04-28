@@ -5,7 +5,7 @@ using Ruoyu.Study.Student.Domain.Repositories;
 
 namespace Ruoyu.Study.Student.Database.Repositories;
 
-internal class StudentProfileRepository : IStudentProfileRepository
+public class StudentProfileRepository : IStudentProfileRepository
 {
     private readonly StudentDbContext _dbContext;
 

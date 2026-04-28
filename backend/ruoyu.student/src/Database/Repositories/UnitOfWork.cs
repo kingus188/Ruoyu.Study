@@ -3,7 +3,7 @@ using Ruoyu.Study.Student.Domain.Repositories;
 
 namespace Ruoyu.Study.Student.Database.Repositories;
 
-internal class UnitOfWork : IUnitOfWork
+public class UnitOfWork : IUnitOfWork
 {
     private readonly StudentDbContext _dbContext;
 

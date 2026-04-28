@@ -7,7 +7,7 @@ using Ruoyu.Study.Student.Domain.Repositories;
 
 namespace Ruoyu.Study.Student.Domain.Services;
 
-internal class StudentProfileDomainService
+public class StudentProfileDomainService
 {
     private readonly IStudentProfileRepository _repository;
     private readonly IStudentUserMappingRepository _mappingRepository;

@@ -5,7 +5,7 @@ using Ruoyu.Study.Student.Domain.Repositories;
 
 namespace Ruoyu.Study.Student.Database.Repositories;
 
-internal class CheckInRepository : ICheckInRepository
+public class CheckInRepository : ICheckInRepository
 {
     private readonly StudentDbContext _dbContext;
 

@@ -5,7 +5,7 @@ using Ruoyu.Study.Student.Domain.Repositories;
 
 namespace Ruoyu.Study.Student.Database.Repositories;
 
-internal class StudentUserMappingRepository : IStudentUserMappingRepository
+public class StudentUserMappingRepository : IStudentUserMappingRepository
 {
     private readonly StudentDbContext _dbContext;
 
