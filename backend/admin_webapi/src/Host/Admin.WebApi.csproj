@@ -9,13 +9,19 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.4" />
+    <PackageReference Include="Google.Protobuf" Version="3.25.2" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.59.0" />
+    <PackageReference Include="Grpc.Tools" Version="2.60.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\ruoyu.student\src\Database\Ruoyu.Study.Student.Database.csproj" />
-    <ProjectReference Include="..\..\..\ruoyu.student\src\Domain\Ruoyu.Study.Student.Domain.csproj" />
+    <Protobuf Include="..\..\..\ruoyu.student\src\Contract\Protos\student.proto" GrpcServices="Client">
+      <Link>Protos\student.proto</Link>
+    </Protobuf>
   </ItemGroup>
 
 </Project>
