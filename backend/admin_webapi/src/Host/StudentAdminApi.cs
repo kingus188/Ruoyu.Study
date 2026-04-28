@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Admin.WebApi.Models;
 using Grpc.Core;
-using Ruoyu.Study.Student.Contract.Protos;
+using sproto = Ruoyu.Study.Student.Contract.Protos;
 
 namespace Admin.WebApi;
 
@@ -61,14 +61,14 @@ internal static class StudentAdminApi
         int? grade,
         int? page,
         int? pageSize,
-        StudentManagementGrpcService.StudentManagementGrpcClient grpcClient)
+        sproto.StudentManagementGrpcService.StudentManagementGrpcServiceClient grpcClient)
     {
         try
         {
             var normalizedPage = page.GetValueOrDefault(1) < 1 ? 1 : page.GetValueOrDefault(1);
             var normalizedPageSize = Math.Clamp(pageSize.GetValueOrDefault(20), 1, 100);
 
-            var request = new ListStudentsRequest
+            var request = new sproto.ListStudentsRequest
             {
                 Name = name ?? "",
                 Grade = grade.GetValueOrDefault(),
@@ -89,11 +89,11 @@ internal static class StudentAdminApi
 
     private static async Task<Results<Ok<StudentDto>, NotFound<ErrorResponse>, BadRequest<ErrorResponse>>> GetStudentAsync(
         Guid studentId,
-        StudentManagementGrpcService.StudentManagementGrpcClient grpcClient)
+        sproto.StudentManagementGrpcService.StudentManagementGrpcServiceClient grpcClient)
     {
         try
         {
-            var request = new GetStudentRequest { StudentId = studentId.ToString() };
+            var request = new sproto.GetStudentRequest { StudentId = studentId.ToString() };
             var response = await grpcClient.GetStudentAsync(request).ConfigureAwait(false);
             return TypedResults.Ok(ToDto(response));
         }
@@ -108,8 +108,8 @@ internal static class StudentAdminApi
     }
 
     private static async Task<Results<Ok<StudentDto>, BadRequest<ErrorResponse>>> CreateStudentAsync(
-        CreateStudentRequest request,
-        StudentManagementGrpcService.StudentManagementGrpcClient grpcClient)
+        Models.CreateStudentRequest request,
+        sproto.StudentManagementGrpcService.StudentManagementGrpcServiceClient grpcClient)
     {
         try
         {
@@ -123,7 +123,7 @@ internal static class StudentAdminApi
             if (invalidIds.Count > 0)
                 return TypedResults.BadRequest(new ErrorResponse($"Invalid Identity Account ID format: {string.Join(", ", invalidIds)}"));
 
-            var grpcRequest = new CreateStudentRequest
+            var grpcRequest = new sproto.CreateStudentRequest
             {
                 Name = request.Name.Trim(),
                 Grade = request.Grade,
@@ -141,15 +141,15 @@ internal static class StudentAdminApi
 
     private static async Task<Results<Ok<OperationResponse>, NotFound<ErrorResponse>, BadRequest<ErrorResponse>>> UpdateStudentAsync(
         Guid studentId,
-        UpdateStudentRequest request,
-        StudentManagementGrpcService.StudentManagementGrpcClient grpcClient)
+        Models.UpdateStudentRequest request,
+        sproto.StudentManagementGrpcService.StudentManagementGrpcServiceClient grpcClient)
     {
         try
         {
             if (string.IsNullOrWhiteSpace(request.Name))
                 return TypedResults.BadRequest(new ErrorResponse("Name is required."));
 
-            var grpcRequest = new UpdateStudentRequest
+            var grpcRequest = new sproto.UpdateStudentRequest
             {
                 StudentId = studentId.ToString(),
                 Name = request.Name.Trim(),
@@ -179,11 +179,11 @@ internal static class StudentAdminApi
 
     private static async Task<Results<Ok<OperationResponse>, NotFound<ErrorResponse>, BadRequest<ErrorResponse>>> DeleteStudentAsync(
         Guid studentId,
-        StudentManagementGrpcService.StudentManagementGrpcClient grpcClient)
+        sproto.StudentManagementGrpcService.StudentManagementGrpcServiceClient grpcClient)
     {
         try
         {
-            var request = new DeleteStudentRequest { StudentId = studentId.ToString() };
+            var request = new sproto.DeleteStudentRequest { StudentId = studentId.ToString() };
             var response = await grpcClient.DeleteStudentAsync(request).ConfigureAwait(false);
 
             if (!response.Success)
@@ -199,9 +199,9 @@ internal static class StudentAdminApi
 
     private static async Task<Ok<IReadOnlyList<string>>> GetIdentityAccountsByStudentIdAsync(
         Guid studentId,
-        StudentManagementGrpcService.StudentManagementGrpcClient grpcClient)
+        sproto.StudentManagementGrpcService.StudentManagementGrpcServiceClient grpcClient)
     {
-        var request = new GetAccountsByStudentIdRequest { StudentId = studentId.ToString() };
+        var request = new sproto.GetAccountsByStudentIdRequest { StudentId = studentId.ToString() };
         var response = await grpcClient.GetIdentityAccountsByStudentIdAsync(request).ConfigureAwait(false);
         return TypedResults.Ok((IReadOnlyList<string>)response.AccountIds.ToList());
     }
@@ -209,7 +209,7 @@ internal static class StudentAdminApi
     private static async Task<Results<Ok<OperationResponse>, NotFound<ErrorResponse>, BadRequest<ErrorResponse>>> LinkIdentityAccountToStudentAsync(
         Guid studentId,
         LinkUserRequest request,
-        StudentManagementGrpcService.StudentManagementGrpcClient grpcClient)
+        sproto.StudentManagementGrpcService.StudentManagementGrpcServiceClient grpcClient)
     {
         try
         {
@@ -219,7 +219,7 @@ internal static class StudentAdminApi
             if (!IsValidGuid(request.IdentityAccountId))
                 return TypedResults.BadRequest(new ErrorResponse("Invalid Identity Account ID format. Must be a valid GUID."));
 
-            var grpcRequest = new LinkAccountRequest
+            var grpcRequest = new sproto.LinkAccountRequest
             {
                 StudentId = studentId.ToString(),
                 IdentityAccountId = request.IdentityAccountId
@@ -241,11 +241,11 @@ internal static class StudentAdminApi
     private static async Task<Results<Ok<OperationResponse>, NotFound<ErrorResponse>, BadRequest<ErrorResponse>>> UnlinkIdentityAccountFromStudentAsync(
         Guid studentId,
         Guid accountId,
-        StudentManagementGrpcService.StudentManagementGrpcClient grpcClient)
+        sproto.StudentManagementGrpcService.StudentManagementGrpcServiceClient grpcClient)
     {
         try
         {
-            var request = new UnlinkAccountRequest
+            var request = new sproto.UnlinkAccountRequest
             {
                 StudentId = studentId.ToString(),
                 AccountId = accountId.ToString()
@@ -266,15 +266,15 @@ internal static class StudentAdminApi
 
     private static async Task<Ok<IReadOnlyList<StudentDto>>> GetStudentsByIdentityAccountIdAsync(
         Guid accountId,
-        StudentManagementGrpcService.StudentManagementGrpcClient grpcClient)
+        sproto.StudentManagementGrpcService.StudentManagementGrpcServiceClient grpcClient)
     {
-        var request = new GetStudentsByAccountIdRequest { AccountId = accountId.ToString() };
+        var request = new sproto.GetStudentsByAccountIdRequest { AccountId = accountId.ToString() };
         var response = await grpcClient.GetStudentsByIdentityAccountIdAsync(request).ConfigureAwait(false);
         var dtos = response.Students.Select(ToDto).ToList();
         return TypedResults.Ok((IReadOnlyList<StudentDto>)dtos);
     }
 
-    private static StudentDto ToDto(Ruoyu.Study.Student.Contract.Protos.StudentDto model) => new(
+    private static StudentDto ToDto(sproto.StudentDto model) => new(
         model.Id,
         model.Name,
         model.Grade,
