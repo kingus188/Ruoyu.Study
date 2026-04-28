@@ -10,13 +10,13 @@ WORKDIR /src
 
 COPY . .
 
-RUN dotnet restore "Admin.WebApi.sln"
+RUN dotnet restore "admin_webapi/Admin.WebApi.sln"
 
-RUN dotnet build "Admin.WebApi.sln" -c $BUILD_CONFIGURATION
+RUN dotnet build "admin_webapi/Admin.WebApi.sln" -c $BUILD_CONFIGURATION
 
 FROM build AS publish
 ARG BUILD_CONFIGURATION=Release
-WORKDIR "/src/src/Host"
+WORKDIR "/src/admin_webapi/src/Host"
 RUN dotnet publish "Admin.WebApi.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
 
 FROM base AS final
