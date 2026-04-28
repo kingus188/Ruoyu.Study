@@ -6,11 +6,6 @@ PROJECT_DIR="$SCRIPT_DIR/../.."
 DATE=$(date +%Y%m%d)
 IMAGE_NAME="admin.webapi:${DATE}"
 
-echo "Preparing gRPC proto dependencies..."
-mkdir -p "$PROJECT_DIR/src/Host/Protos"
-cp "$PROJECT_DIR/../../ruoyu.student/src/Contract/Protos/student.proto" \
-   "$PROJECT_DIR/src/Host/Protos/student.proto"
-
 IMAGE_EXISTS=$(docker images -q "$IMAGE_NAME" 2>/dev/null)
 
 if [ -n "$IMAGE_EXISTS" ]; then
@@ -26,9 +21,6 @@ echo "Building image: $IMAGE_NAME"
 docker build -f "$SCRIPT_DIR/Dockerfile" -t "$IMAGE_NAME" "$PROJECT_DIR"
 
 echo "Image built: $IMAGE_NAME"
-
-echo "Cleaning up temporary files..."
-rm -rf "$PROJECT_DIR/src/Host/Protos"
 
 echo "Cleaning build cache..."
 docker builder prune -af --force
