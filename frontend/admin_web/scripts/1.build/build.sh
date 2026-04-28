@@ -4,7 +4,7 @@ set -e
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 PROJECT_DIR="$SCRIPT_DIR/../../app"
 DATE=$(date +%Y%m%d)
-IMAGE_NAME="ruoyu.study.student.admin.web:${DATE}"
+IMAGE_NAME="ruoyu.study.admin.web:${DATE}"
 
 IMAGE_EXISTS=$(docker images -q "$IMAGE_NAME" 2>/dev/null)
 

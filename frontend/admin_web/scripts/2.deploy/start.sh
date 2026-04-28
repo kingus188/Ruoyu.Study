@@ -2,9 +2,9 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-HTTP_PORT="8090"
-IMAGE_NAME="ruoyu.study.student.admin.web:$(date +%Y%m%d)"
-CONTAINER_NAME="ruoyu-study-student-admin-web"
+HTTP_PORT="8091"
+IMAGE_NAME="ruoyu.study.admin.web:20260428"
+CONTAINER_NAME="ruoyu-study-admin-web"
 NGINX_CONF="$SCRIPT_DIR/nginx.conf"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
