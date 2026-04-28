@@ -4,53 +4,44 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   createIdentityAdminApiClient,
   getIdentityErrorMessage,
-  type IdentityConnectionSettings,
+  type IdentityCredentials,
   type IdentityUser,
 } from './services/identityApi'
 import {
   createStudentAdminApiClient,
   getStudentErrorMessage,
-  type StudentConnectionSettings,
+  type StudentCredentials,
   type StudentDto,
 } from './services/studentAdminApi'
 
 const IDENTITY_STORAGE_KEY = 'student-admin-identity-credentials'
 const STUDENT_STORAGE_KEY = 'student-admin-student-credentials'
 
-function loadSavedCredentials(key: string, defaultPort: string) {
+function loadSavedCredentials(key: string): { appId: string; appSecret: string } {
   try {
     const saved = localStorage.getItem(key)
     if (saved) {
-      const parsed = JSON.parse(saved) as { baseUrl: string; appId: string; appSecret: string }
-      if (parsed.baseUrl && parsed.appId && parsed.appSecret) {
-        return parsed
-      }
+      const parsed = JSON.parse(saved) as { appId: string; appSecret: string }
+      if (parsed.appId && parsed.appSecret) return parsed
     }
   } catch {
     localStorage.removeItem(key)
   }
-  return {
-    baseUrl: window.location.origin.replace(/:\d+$/, `:${defaultPort}`),
-    appId: '',
-    appSecret: '',
-  }
+  return { appId: '', appSecret: '' }
 }
 
-function saveCredentials(key: string, settings: { baseUrl: string; appId: string; appSecret: string }) {
+function saveCredentials(key: string, creds: { appId: string; appSecret: string }) {
   try {
-    localStorage.setItem(key, JSON.stringify(settings))
+    localStorage.setItem(key, JSON.stringify(creds))
   } catch {
     ElMessage.warning('Cannot save credentials to local storage.')
   }
 }
 
-const identityForm = reactive<IdentityConnectionSettings>(loadSavedCredentials(IDENTITY_STORAGE_KEY, '5010'))
-const studentForm = reactive<StudentConnectionSettings>(loadSavedCredentials(STUDENT_STORAGE_KEY, '5020'))
+const identityCreds = reactive<IdentityCredentials>(loadSavedCredentials(IDENTITY_STORAGE_KEY))
+const studentCreds = reactive<StudentCredentials>(loadSavedCredentials(STUDENT_STORAGE_KEY))
 
-const studentFilters = reactive({
-  name: '',
-})
-
+const studentFilters = reactive({ name: '' })
 const identityPhoneSearch = ref('')
 
 const createStudentForm = reactive({
@@ -71,7 +62,6 @@ const linkAccountForm = reactive({
   visible: false,
   studentId: '',
   studentName: '',
-  searchPhone: '',
   selectedAccountId: '',
 })
 
@@ -94,19 +84,20 @@ const identityUserTotal = ref(0)
 const studentTotal = ref(0)
 const studentPage = ref(1)
 const studentPageSize = ref(20)
+
 const identityClient = ref<ReturnType<typeof createIdentityAdminApiClient> | null>(null)
 const studentClient = ref<ReturnType<typeof createStudentAdminApiClient> | null>(null)
 
-const availableIdentityAccounts = computed(() => {
-  return identityUsers.value
+const availableIdentityAccounts = computed(() =>
+  identityUsers.value
     .filter(u => u.phone || u.username)
     .map(u => ({
       userId: u.userId,
       label: u.phone ? `${u.phone}${u.username ? ` (${u.username})` : ''}` : u.username,
       phone: u.phone,
       username: u.username,
-    }))
-})
+    })),
+)
 
 function formatDate(timestamp?: number | null) {
   if (!timestamp) return '-'
@@ -114,19 +105,19 @@ function formatDate(timestamp?: number | null) {
 }
 
 async function connectIdentity() {
-  if (!identityForm.baseUrl || !identityForm.appId || !identityForm.appSecret) {
-    ElMessage.warning('Please fill in Identity API URL, AppId and AppSecret.')
+  if (!identityCreds.appId || !identityCreds.appSecret) {
+    ElMessage.warning('Please enter Identity AppId and AppSecret.')
     return
   }
 
   connectingIdentity.value = true
   try {
-    const client = createIdentityAdminApiClient(identityForm)
+    const client = createIdentityAdminApiClient(identityCreds)
     await client.testConnection()
     identityClient.value = client
     identityConnected.value = true
-    saveCredentials(IDENTITY_STORAGE_KEY, identityForm)
-    ElMessage.success('Identity API connected.')
+    saveCredentials(IDENTITY_STORAGE_KEY, identityCreds)
+    ElMessage.success('Identity service connected.')
     await loadIdentityUsers()
   } catch (error) {
     identityConnected.value = false
@@ -138,18 +129,18 @@ async function connectIdentity() {
 }
 
 async function connectStudent() {
-  if (!studentForm.baseUrl || !studentForm.appId || !studentForm.appSecret) {
-    ElMessage.warning('Please fill in Student API URL, AppId and AppSecret.')
+  if (!studentCreds.appId || !studentCreds.appSecret) {
+    ElMessage.warning('Please enter Student Admin AppId and AppSecret.')
     return
   }
 
   connectingStudent.value = true
   try {
-    const client = createStudentAdminApiClient(studentForm)
+    const client = createStudentAdminApiClient(studentCreds)
     await client.testConnection()
     studentClient.value = client
     studentConnected.value = true
-    saveCredentials(STUDENT_STORAGE_KEY, studentForm)
+    saveCredentials(STUDENT_STORAGE_KEY, studentCreds)
     ElMessage.success('Student Admin API connected.')
     await loadStudents()
   } catch (error) {
@@ -158,6 +149,29 @@ async function connectStudent() {
     ElMessage.error(`Connection failed: ${getStudentErrorMessage(error)}`)
   } finally {
     connectingStudent.value = false
+  }
+}
+
+async function handleClearAllCredentials() {
+  try {
+    await ElMessageBox.confirm(
+      'Clear all saved credentials? You will need to re-enter them.',
+      'Confirm Clear',
+      { confirmButtonText: 'Confirm', cancelButtonText: 'Cancel', type: 'warning' },
+    )
+    localStorage.removeItem(IDENTITY_STORAGE_KEY)
+    localStorage.removeItem(STUDENT_STORAGE_KEY)
+    identityCreds.appId = ''
+    identityCreds.appSecret = ''
+    studentCreds.appId = ''
+    studentCreds.appSecret = ''
+    identityClient.value = null
+    studentClient.value = null
+    identityConnected.value = false
+    studentConnected.value = false
+    ElMessage.success('All credentials cleared.')
+  } catch {
+    // cancelled
   }
 }
 
@@ -288,11 +302,8 @@ function openLinkAccountDialog(row: StudentDto) {
   linkAccountForm.visible = true
   linkAccountForm.studentId = row.id
   linkAccountForm.studentName = row.name
-  linkAccountForm.searchPhone = ''
   linkAccountForm.selectedAccountId = ''
-  if (!identityUsers.value.length && identityConnected.value) {
-    loadIdentityUsers()
-  }
+  if (!identityUsers.value.length && identityConnected.value) loadIdentityUsers()
 }
 
 async function handleLinkAccount() {
@@ -355,14 +366,10 @@ function handleStudentPageSizeChange(size: number) {
 }
 
 onMounted(() => {
-  const savedIdentity = loadSavedCredentials(IDENTITY_STORAGE_KEY, '5010')
-  const savedStudent = loadSavedCredentials(STUDENT_STORAGE_KEY, '5020')
-  if (savedIdentity.appId && savedIdentity.appSecret) {
-    connectIdentity()
-  }
-  if (savedStudent.appId && savedStudent.appSecret) {
-    connectStudent()
-  }
+  const savedIdentity = loadSavedCredentials(IDENTITY_STORAGE_KEY)
+  const savedStudent = loadSavedCredentials(STUDENT_STORAGE_KEY)
+  if (savedIdentity.appId && savedIdentity.appSecret) connectIdentity()
+  if (savedStudent.appId && savedStudent.appSecret) connectStudent()
 })
 </script>
 
@@ -389,8 +396,9 @@ onMounted(() => {
     <el-card shadow="never" class="panel">
       <template #header>
         <div class="panel-header">
-          <span>Connection Configuration</span>
+          <span>Authentication</span>
           <div class="header-actions">
+            <el-button type="danger" text @click="handleClearAllCredentials">Clear All</el-button>
             <el-button type="primary" :loading="connectingIdentity" @click="connectIdentity">
               {{ identityConnected ? 'Reconnect Identity' : 'Connect Identity' }}
             </el-button>
@@ -403,27 +411,21 @@ onMounted(() => {
 
       <el-form label-position="top" class="connection-grid">
         <div>
-          <h4 style="margin: 0 0 12px; color: #4f46e5;">Identity Service (port 5010)</h4>
-          <el-form-item label="API URL">
-            <el-input v-model="identityForm.baseUrl" placeholder="http://localhost:5010" />
+          <h4 style="margin: 0 0 12px; color: #4f46e5;">Identity Service</h4>
+          <el-form-item label="Admin AppId">
+            <el-input v-model="identityCreds.appId" placeholder="Enter Identity AppId" />
           </el-form-item>
-          <el-form-item label="AppId">
-            <el-input v-model="identityForm.appId" placeholder="Enter AppId" />
-          </el-form-item>
-          <el-form-item label="AppSecret">
-            <el-input v-model="identityForm.appSecret" show-password placeholder="Enter AppSecret" />
+          <el-form-item label="Admin AppSecret">
+            <el-input v-model="identityCreds.appSecret" show-password placeholder="Enter Identity AppSecret" />
           </el-form-item>
         </div>
         <div>
-          <h4 style="margin: 0 0 12px; color: #059669;">Student Admin API (port 5020)</h4>
-          <el-form-item label="API URL">
-            <el-input v-model="studentForm.baseUrl" placeholder="http://localhost:5020" />
+          <h4 style="margin: 0 0 12px; color: #059669;">Student Admin API</h4>
+          <el-form-item label="Admin AppId">
+            <el-input v-model="studentCreds.appId" placeholder="Enter Student AppId" />
           </el-form-item>
-          <el-form-item label="AppId">
-            <el-input v-model="studentForm.appId" placeholder="Enter AppId" />
-          </el-form-item>
-          <el-form-item label="AppSecret">
-            <el-input v-model="studentForm.appSecret" show-password placeholder="Enter AppSecret" />
+          <el-form-item label="Admin AppSecret">
+            <el-input v-model="studentCreds.appSecret" show-password placeholder="Enter Student AppSecret" />
           </el-form-item>
         </div>
       </el-form>
@@ -433,11 +435,7 @@ onMounted(() => {
       <el-tab-pane label="Student Management" name="students">
         <div class="split-layout">
           <el-card shadow="never">
-            <template #header>
-              <div class="panel-header">
-                <span>Create Student</span>
-              </div>
-            </template>
+            <template #header><div class="panel-header"><span>Create Student</span></div></template>
             <el-form label-position="top">
               <el-form-item label="Student Name">
                 <el-input v-model="createStudentForm.name" placeholder="Enter student name" />
@@ -448,8 +446,7 @@ onMounted(() => {
               <el-form-item label="Link Identity Accounts">
                 <el-select
                   v-model="createStudentForm.selectedAccountIds"
-                  multiple
-                  filterable
+                  multiple filterable
                   placeholder="Search by phone/username..."
                   :disabled="!identityConnected"
                   style="width: 100%"
@@ -462,13 +459,11 @@ onMounted(() => {
                   />
                 </el-select>
                 <div v-if="!identityConnected" style="color: #909399; font-size: 12px; margin-top: 4px;">
-                  Connect to Identity service to browse accounts
+                  Connect to Identity service to browse accounts.
                 </div>
               </el-form-item>
               <el-button
-                type="primary"
-                :loading="creatingStudent"
-                :disabled="!studentConnected"
+                type="primary" :loading="creatingStudent" :disabled="!studentConnected"
                 @click="handleCreateStudent"
               >
                 Create Student
@@ -496,10 +491,7 @@ onMounted(() => {
                 <template #default="{ row }">
                   <div class="account-tags">
                     <el-tag
-                      v-for="accountId in row.identityAccountIds"
-                      :key="accountId"
-                      size="small"
-                      type="info"
+                      v-for="accountId in row.identityAccountIds" :key="accountId" size="small" type="info"
                     >
                       {{ getAccountLabel(accountId) }}
                     </el-tag>
@@ -523,11 +515,8 @@ onMounted(() => {
 
             <div class="pagination-bar">
               <el-pagination
-                background
-                layout="total, sizes, prev, pager, next"
-                :total="studentTotal"
-                :page-size="studentPageSize"
-                :current-page="studentPage"
+                background layout="total, sizes, prev, pager, next"
+                :total="studentTotal" :page-size="studentPageSize" :current-page="studentPage"
                 :page-sizes="[10, 20, 50, 100]"
                 @current-change="handleStudentPageChange"
                 @size-change="handleStudentPageSizeChange"
@@ -580,26 +569,16 @@ onMounted(() => {
     <!-- Edit Student Dialog -->
     <el-dialog v-model="editStudentForm.visible" title="Edit Student" width="560px" destroy-on-close>
       <el-form label-position="top">
-        <el-form-item label="Student Name">
-          <el-input v-model="editStudentForm.name" />
-        </el-form-item>
-        <el-form-item label="Grade">
-          <el-input-number v-model="editStudentForm.grade" :min="1" :max="12" />
-        </el-form-item>
+        <el-form-item label="Student Name"><el-input v-model="editStudentForm.name" /></el-form-item>
+        <el-form-item label="Grade"><el-input-number v-model="editStudentForm.grade" :min="1" :max="12" /></el-form-item>
         <el-form-item label="Linked Identity Accounts">
           <el-select
-            v-model="editStudentForm.selectedAccountIds"
-            multiple
-            filterable
-            placeholder="Search by phone/username..."
-            :disabled="!identityConnected"
-            style="width: 100%"
+            v-model="editStudentForm.selectedAccountIds" multiple filterable
+            placeholder="Search by phone/username..." :disabled="!identityConnected" style="width: 100%"
           >
             <el-option
-              v-for="acc in availableIdentityAccounts"
-              :key="acc.userId"
-              :label="acc.label"
-              :value="acc.userId"
+              v-for="acc in availableIdentityAccounts" :key="acc.userId"
+              :label="acc.label" :value="acc.userId"
             />
           </el-select>
         </el-form-item>
@@ -614,21 +593,16 @@ onMounted(() => {
     <el-dialog v-model="linkAccountForm.visible" :title="`Link Account to: ${linkAccountForm.studentName}`" width="500px" destroy-on-close>
       <el-form label-position="top">
         <el-alert type="info" :closable="false" style="margin-bottom: 16px;">
-          Select an Identity account to link with this student. The account must exist in the Identity service.
+          Select an Identity account to link with this student.
         </el-alert>
         <el-form-item label="Select Identity Account">
           <el-select
-            v-model="linkAccountForm.selectedAccountId"
-            filterable
-            placeholder="Type to search accounts..."
-            :disabled="!identityConnected"
-            style="width: 100%"
+            v-model="linkAccountForm.selectedAccountId" filterable
+            placeholder="Type to search accounts..." :disabled="!identityConnected" style="width: 100%"
           >
             <el-option
-              v-for="acc in availableIdentityAccounts"
-              :key="acc.userId"
-              :label="acc.label"
-              :value="acc.userId"
+              v-for="acc in availableIdentityAccounts" :key="acc.userId"
+              :label="acc.label" :value="acc.userId"
             />
           </el-select>
         </el-form-item>

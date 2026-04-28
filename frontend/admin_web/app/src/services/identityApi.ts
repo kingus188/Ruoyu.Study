@@ -1,7 +1,6 @@
 import axios, { type AxiosInstance } from 'axios'
 
-export interface IdentityConnectionSettings {
-  baseUrl: string
+export interface IdentityCredentials {
   appId: string
   appSecret: string
 }
@@ -26,39 +25,34 @@ export interface IdentityUser {
 class IdentityAdminApiClient {
   private client: AxiosInstance
 
-  constructor(settings: IdentityConnectionSettings) {
+  constructor(credentials: IdentityCredentials) {
     this.client = axios.create({
-      baseURL: settings.baseUrl.replace(/\/$/, ''),
       timeout: 15000,
       headers: {
-        'X-Admin-AppId': settings.appId,
-        'X-Admin-AppSecret': settings.appSecret,
+        'X-Admin-AppId': credentials.appId,
+        'X-Admin-AppSecret': credentials.appSecret,
       },
     })
   }
 
   async testConnection(): Promise<void> {
-    await this.client.get('/api/admin/apps')
+    await this.client.get('/api/identity/admin/apps')
   }
 
   async getUsers(params: { username?: string; phone?: string; page?: number; pageSize?: number }) {
-    const response = await this.client.get<IdentityPagedResponse<IdentityUser>>('/api/admin/users', { params })
+    const response = await this.client.get<IdentityPagedResponse<IdentityUser>>('/api/identity/admin/users', { params })
     return response.data
   }
 }
 
-export function createIdentityAdminApiClient(settings: IdentityConnectionSettings) {
-  return new IdentityAdminApiClient(settings)
+export function createIdentityAdminApiClient(credentials: IdentityCredentials) {
+  return new IdentityAdminApiClient(credentials)
 }
 
 export function getIdentityErrorMessage(error: unknown) {
   if (axios.isAxiosError(error)) {
     return (error.response?.data as { message?: string } | undefined)?.message ?? error.message
   }
-
-  if (error instanceof Error) {
-    return error.message
-  }
-
+  if (error instanceof Error) return error.message
   return 'Unknown error occurred.'
 }

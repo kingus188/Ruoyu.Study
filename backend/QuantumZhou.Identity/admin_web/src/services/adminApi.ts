@@ -1,7 +1,6 @@
 import axios, { type AxiosInstance } from 'axios'
 
-export interface AdminConnectionSettings {
-  baseUrl: string
+export interface AdminCredentials {
   appId: string
   appSecret: string
 }
@@ -60,13 +59,12 @@ export interface AdminUpdateCallbackRequest {
 class AdminApiClient {
   private client: AxiosInstance
 
-  constructor(settings: AdminConnectionSettings) {
+  constructor(credentials: AdminCredentials) {
     this.client = axios.create({
-      baseURL: settings.baseUrl.replace(/\/$/, ''),
       timeout: 15000,
       headers: {
-        'X-Admin-AppId': settings.appId,
-        'X-Admin-AppSecret': settings.appSecret,
+        'X-Admin-AppId': credentials.appId,
+        'X-Admin-AppSecret': credentials.appSecret,
       },
     })
   }
@@ -123,8 +121,8 @@ class AdminApiClient {
   }
 }
 
-export function createAdminApiClient(settings: AdminConnectionSettings) {
-  return new AdminApiClient(settings)
+export function createAdminApiClient(credentials: AdminCredentials) {
+  return new AdminApiClient(credentials)
 }
 
 export function getErrorMessage(error: unknown) {
@@ -136,5 +134,5 @@ export function getErrorMessage(error: unknown) {
     return error.message
   }
 
-  return '发生未知错误。'
+  return 'Unknown error occurred.'
 }
