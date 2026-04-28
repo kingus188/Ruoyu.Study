@@ -19,9 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Protobuf Include="..\..\..\ruoyu.student\src\Contract\Protos\student.proto" GrpcServices="Client">
-      <Link>Protos\student.proto</Link>
-    </Protobuf>
+    <Protobuf Include="Protos\student.proto" GrpcServices="Client" />
   </ItemGroup>
 
 </Project>
