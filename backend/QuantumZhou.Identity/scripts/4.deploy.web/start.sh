@@ -1,7 +1,6 @@
 #!/bin/bash
 set -e
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WEB_IMAGE="quantumzhou.identity.admin.web:20260428"
 WEB_CONTAINER="quantumzhou-identity-admin-web"
 WEB_PORT=8090
