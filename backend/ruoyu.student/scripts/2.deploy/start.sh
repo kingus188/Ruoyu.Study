@@ -3,12 +3,8 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GRPC_PORT="5005"
-DATA_DIR="$SCRIPT_DIR/data"
 IMAGE_NAME="ruoyu.study.student:20260426"
 CONTAINER_NAME="ruoyu-student"
-
-mkdir -p "$DATA_DIR"
-chown -R 1000:1000 "$DATA_DIR"
 
 DB_HOST="10.13.13.5"
 DB_PORT="5432"
