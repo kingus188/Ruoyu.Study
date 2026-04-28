@@ -17,10 +17,13 @@ if [ -n "$IMAGE_EXISTS" ]; then
     echo "Existing image removed."
 fi
 
-echo "Building image: $IMAGE_NAME"
+echo "=========================================="
+echo "Building API Image: $IMAGE_NAME"
+echo "=========================================="
+
 docker build -f "$SCRIPT_DIR/Dockerfile" -t "$IMAGE_NAME" "$PROJECT_DIR"
 
-echo "Image built: $IMAGE_NAME"
+echo "API image built: $IMAGE_NAME"
 
 echo "Cleaning build cache..."
 docker builder prune -af --force

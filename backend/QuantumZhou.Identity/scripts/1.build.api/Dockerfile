@@ -2,8 +2,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
 WORKDIR /app
 EXPOSE 5001
 EXPOSE 5002
-
-ENV ASPNETCORE_URLS=http://+:5001
+EXPOSE 5010
 
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
@@ -28,6 +27,6 @@ RUN mkdir -p /app/master-key /app/admin-credentials && \
     chmod -R 755 /app/master-key /app/admin-credentials
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:5002/health || exit 1
+  CMD wget --no-verbose --tries=1 --spider http://localhost:5010/health || exit 1
 
 ENTRYPOINT ["dotnet", "QuantumZhou.Identity.Host.dll"]
