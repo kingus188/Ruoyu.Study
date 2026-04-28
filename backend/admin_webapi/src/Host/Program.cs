@@ -1,5 +1,7 @@
 using Admin.WebApi;
 using Admin.WebApi.Models;
+using Grpc.Net.ClientFactory;
+using Ruoyu.Study.Student.Contract.Protos;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,7 +16,7 @@ builder.WebHost.ConfigureKestrel(options =>
 });
 
 builder.Services.AddSingleton(new AdminCredentials(adminAppId, adminAppSecret));
-builder.Services.AddGrpcClient<StudentManagementGrpcService.StudentManagementGrpcClient>(options =>
+builder.Services.AddGrpcClient<StudentManagementGrpcService.StudentManagementGrpcServiceClient>(options =>
 {
     options.Address = new Uri(grpcServiceAddress);
 });
