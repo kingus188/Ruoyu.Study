@@ -3,8 +3,8 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HTTP_PORT="5006"
-IMAGE_NAME="admin.webapi:20260428"
-CONTAINER_NAME="admin-webapi"
+IMAGE_NAME="ruoyu.admin.webapi:20260428"
+CONTAINER_NAME="ruoyu-admin-webapi"
 GRPC_HOST_PORT="5005"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
