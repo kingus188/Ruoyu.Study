@@ -5,20 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HTTP_PORT="8090"
 IMAGE_NAME="ruoyu.study.student.admin.web:$(date +%Y%m%d)"
 CONTAINER_NAME="ruoyu-study-student-admin-web"
-
-IDENTITY_API_HOST="${IDENTITY_API_HOST:-10.13.13.5}"
-IDENTITY_API_PORT="${IDENTITY_API_PORT:-5010}"
-STUDENT_ADMIN_API_HOST="${STUDENT_ADMIN_API_HOST:-10.13.13.5}"
-STUDENT_ADMIN_API_PORT="${STUDENT_ADMIN_API_PORT:-5020}"
-
-NGINX_CONF_TEMPLATE="$SCRIPT_DIR/../1.build/nginx.conf"
-NGINX_CONF_TEMP="$SCRIPT_DIR/nginx.conf.tmp"
-
-cp "$NGINX_CONF_TEMPLATE" "$NGINX_CONF_TEMP"
-sed -i "s/__IDENTITY_API_HOST__/${IDENTITY_API_HOST}/g" "$NGINX_CONF_TEMP"
-sed -i "s/__IDENTITY_API_PORT__/${IDENTITY_API_PORT}/g" "$NGINX_CONF_TEMP"
-sed -i "s/__STUDENT_ADMIN_API_HOST__/${STUDENT_ADMIN_API_HOST}/g" "$NGINX_CONF_TEMP"
-sed -i "s/__STUDENT_ADMIN_API_PORT__/${STUDENT_ADMIN_API_PORT}/g" "$NGINX_CONF_TEMP"
+NGINX_CONF="$SCRIPT_DIR/nginx.conf"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
@@ -32,15 +19,15 @@ fi
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
+  --add-host=host.docker.internal:host-gateway \
   -p "${HTTP_PORT}:80" \
   -e TZ=Asia/Shanghai \
-  -v "$NGINX_CONF_TEMP:/etc/nginx/nginx.conf:ro" \
+  -v "$NGINX_CONF:/etc/nginx/nginx.conf:ro" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
 echo "-> HTTP port: ${HTTP_PORT}"
-echo "-> Identity API: ${IDENTITY_API_HOST}:${IDENTITY_API_PORT}"
-echo "-> Student Admin API: ${STUDENT_ADMIN_API_HOST}:${STUDENT_ADMIN_API_PORT}"
+echo "-> Config: ${NGINX_CONF}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Real-time Logs ==="
 docker logs -f -t "$CONTAINER_NAME"

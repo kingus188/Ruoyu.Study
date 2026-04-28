@@ -3,18 +3,9 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HTTP_PORT="1080"
-IMAGE_NAME="ruoyu.study.web.client:20260426"
+IMAGE_NAME="ruoyu.study.client:$(date +%Y%m%d)"
 CONTAINER_NAME="ruoyu-study-web-client"
-
-WEBAPI_HOST="10.13.13.5"
-WEBAPI_PORT="5003"
-
-NGINX_CONF_TEMPLATE="$SCRIPT_DIR/../1.build/nginx.conf"
-NGINX_CONF_TEMP="$SCRIPT_DIR/nginx.conf.tmp"
-
-cp "$NGINX_CONF_TEMPLATE" "$NGINX_CONF_TEMP"
-sed -i "s/__WEBAPI_HOST__/${WEBAPI_HOST}/g" "$NGINX_CONF_TEMP"
-sed -i "s/__WEBAPI_PORT__/${WEBAPI_PORT}/g" "$NGINX_CONF_TEMP"
+NGINX_CONF="$SCRIPT_DIR/nginx.conf"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
@@ -28,14 +19,15 @@ fi
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
+  --add-host=host.docker.internal:host-gateway \
   -p "${HTTP_PORT}:80" \
   -e TZ=Asia/Shanghai \
-  -v "$NGINX_CONF_TEMP:/etc/nginx/nginx.conf:ro" \
+  -v "$NGINX_CONF:/etc/nginx/nginx.conf:ro" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
 echo "-> HTTP port: ${HTTP_PORT}"
-echo "-> WebAPI: ${WEBAPI_HOST}:${WEBAPI_PORT}"
+echo "-> Config: ${NGINX_CONF}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Real-time Logs ==="
 docker logs -f -t "$CONTAINER_NAME"
