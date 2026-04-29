@@ -26,6 +26,8 @@ const isConnected = ref(false)
 
 const client = createAdminApiClient()
 
+const appTitle = (window as any).__APP_TITLE__ || 'quantumzhou-identity'
+
 async function loadUsers() {
   loadingUsers.value = true
   try {
@@ -249,7 +251,7 @@ onMounted(async () => {
     <header class="hero">
       <div>
         <p class="eyebrow">QuantumZhou.Identity</p>
-        <h1>quantumzhou-identity</h1>
+        <h1>{{ appTitle }}</h1>
         <p class="hero-description">
           Manage users, app registrations, callbacks, and revoke refresh tokens.
         </p>

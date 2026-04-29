@@ -371,6 +371,8 @@ app.MapWhen(context =>
                 {
                     var content = await File.ReadAllTextAsync(filePath);
                     content = content.Replace("__APP_TITLE__", appTitle);
+                    // Inject global variable for Vue app to read at runtime
+                    content = content.Replace("</head>", $"<script>window.__APP_TITLE__ = '{appTitle.Replace("'", "\\'")}';</script></head>");
                     context.Response.ContentType = "text/html; charset=utf-8";
                     await context.Response.WriteAsync(content);
                     return;
