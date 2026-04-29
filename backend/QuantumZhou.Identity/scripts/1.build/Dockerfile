@@ -1,9 +1,9 @@
 # ========== Stage 1: Build Frontend ==========
 FROM node:20-alpine AS frontend-build
 WORKDIR /app
-COPY admin_web/package*.json ./
+COPY admin_frontend/package*.json ./
 RUN npm ci
-COPY admin_web/ ./
+COPY admin_frontend/ ./
 RUN npm run build
 
 # ========== Stage 2: Build & Publish Backend ==========
@@ -12,8 +12,8 @@ ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 COPY . .
 RUN dotnet restore "QuantumZhou.Identity.sln"
-COPY --from=frontend-build /app/dist ./src/Host/wwwroot
-RUN dotnet publish "src/Host/QuantumZhou.Identity.Host.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
+COPY --from=frontend-build /app/dist ./backend/Host/wwwroot
+RUN dotnet publish "backend/Host/QuantumZhou.Identity.Host.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
 
 # ========== Stage 3: Runtime ==========
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final

@@ -249,7 +249,7 @@ onMounted(async () => {
     <header class="hero">
       <div>
         <p class="eyebrow">QuantumZhou.Identity</p>
-        <h1>Admin Console</h1>
+        <h1>quantumzhou-identity</h1>
         <p class="hero-description">
           Manage users, app registrations, callbacks, and revoke refresh tokens.
         </p>
