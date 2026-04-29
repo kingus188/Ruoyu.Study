@@ -32,6 +32,7 @@ docker run -d \
     -p "${GRPC_PORT}:5001" \
     -p "${HTTP_PORT}:5002" \
     -e TZ=Asia/Shanghai \
+    -e APP_TITLE="${CONTAINER_NAME}" \
     -e Endpoints__Grpc=5001 \
     -e Endpoints__Http=5002 \
     -e Database__Provider="PostgreSQL" \

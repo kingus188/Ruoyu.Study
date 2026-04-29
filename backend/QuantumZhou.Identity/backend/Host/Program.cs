@@ -349,6 +349,7 @@ app.MapAdminApi();
 app.MapPrometheusScrapingEndpoint();
 
 // ========== Static files & SPA for Admin Web (HTTP port only) ==========
+var appTitle = builder.Configuration["APP_TITLE"] ?? "QuantumZhou.Identity";
 app.MapWhen(context =>
     context.Connection.LocalPort == httpPort &&
     !context.Request.Path.StartsWithSegments("/api") &&
@@ -358,6 +359,26 @@ app.MapWhen(context =>
     adminApp =>
     {
         adminApp.UseDefaultFiles();
+
+        // Inject app title from APP_TITLE env var into index.html at runtime
+        adminApp.Use(async (context, next) =>
+        {
+            if (context.Request.Path == "/index.html")
+            {
+                var wwwroot = app.Environment.WebRootPath;
+                var filePath = Path.Combine(wwwroot, "index.html");
+                if (File.Exists(filePath))
+                {
+                    var content = await File.ReadAllTextAsync(filePath);
+                    content = content.Replace("__APP_TITLE__", appTitle);
+                    context.Response.ContentType = "text/html; charset=utf-8";
+                    await context.Response.WriteAsync(content);
+                    return;
+                }
+            }
+            await next();
+        });
+
         adminApp.UseStaticFiles();
 
         // SPA fallback for Vue Router history mode
