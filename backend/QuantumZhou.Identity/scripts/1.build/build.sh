@@ -18,12 +18,12 @@ if [ -n "$IMAGE_EXISTS" ]; then
 fi
 
 echo "=========================================="
-echo "Building API Image: $IMAGE_NAME"
+echo "Building Unified Image: $IMAGE_NAME"
 echo "=========================================="
 
 docker build -f "$SCRIPT_DIR/Dockerfile" -t "$IMAGE_NAME" "$PROJECT_DIR"
 
-echo "API image built: $IMAGE_NAME"
+echo "Unified image built: $IMAGE_NAME"
 
 echo "Cleaning build cache..."
 docker builder prune -af --force

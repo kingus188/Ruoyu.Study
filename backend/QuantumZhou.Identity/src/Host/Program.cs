@@ -294,6 +294,28 @@ app.Logger.LogInformation("KeyManager initialization verified");
 // ========== 19. Health Check Endpoint ==========
 app.UseCors("AdminWeb");
 
+// ========== Static files & SPA for Admin Web (port 5010 only) ==========
+app.MapWhen(context => context.Connection.LocalPort == adminApiPort, adminApp =>
+{
+    adminApp.UseDefaultFiles();
+    adminApp.UseStaticFiles();
+
+    // SPA fallback: non-API, non-health routes return index.html
+    adminApp.MapWhen(context =>
+        !context.Request.Path.StartsWithSegments("/api") &&
+        !context.Request.Path.StartsWithSegments("/.well-known") &&
+        !context.Request.Path.StartsWithSegments("/health"),
+        spaApp =>
+        {
+            spaApp.Use(async (context, next) =>
+            {
+                context.Request.Path = "/index.html";
+                await next();
+            });
+            spaApp.UseStaticFiles();
+        });
+});
+
 app.MapHealthChecks("/health");
 
 // ========== JWKS Rate Limiting ==========
