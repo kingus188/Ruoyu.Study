@@ -6,7 +6,7 @@ IMAGE="quantumzhou.identity:$(date +%Y%m%d)"
 CONTAINER_NAME="quantumzhou-identity"
 
 GRPC_PORT=5001
-HTTP_PORT=5002
+HTTP_PORT=8090
 
 DB_HOST="10.13.13.5"
 DB_PORT="5432"
@@ -15,7 +15,6 @@ DB_USER="postgres"
 DB_PASS="postgres"
 CONNECTION_STRING="Host=${DB_HOST};Port=${DB_PORT};Database=${DB_NAME};Username=${DB_USER};Password=${DB_PASS};"
 
-# Stop and remove existing container
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     docker stop "$CONTAINER_NAME"
 fi
@@ -23,12 +22,10 @@ if [ -n "$(docker ps -aq --filter "name=^/${CONTAINER_NAME}$")" ]; then
     docker rm "$CONTAINER_NAME"
 fi
 
-# Data directories
 DATA_DIR="$SCRIPT_DIR/data"
 mkdir -p "$DATA_DIR/master-key"
 chown -R 1000:1000 "$DATA_DIR" 2>/dev/null || true
 
-# Run single container with all services
 docker run -d \
     --name "$CONTAINER_NAME" \
     --restart unless-stopped \
