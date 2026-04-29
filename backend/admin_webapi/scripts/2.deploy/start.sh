@@ -6,6 +6,8 @@ HTTP_PORT="5006"
 IMAGE_NAME="ruoyu.admin.webapi:20260428"
 CONTAINER_NAME="ruoyu-admin-webapi"
 GRPC_HOST_PORT="5005"
+ADMIN_APP_ID="student-admin"
+ADMIN_APP_SECRET="student-admin-secret"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
@@ -22,12 +24,15 @@ docker run -d \
   --add-host=host.docker.internal:host-gateway \
   -p "${HTTP_PORT}:5006" \
   -e TZ=Asia/Shanghai \
+  -e AdminApi__AppId="${ADMIN_APP_ID}" \
+  -e AdminApi__AppSecret="${ADMIN_APP_SECRET}" \
   -e GrpcService__Address="http://host.docker.internal:${GRPC_HOST_PORT}" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
 echo "-> HTTP Port: ${HTTP_PORT}"
 echo "-> gRPC Service: host.docker.internal:${GRPC_HOST_PORT}"
+echo "-> Admin Credentials: AppId=${ADMIN_APP_ID}, AppSecret=${ADMIN_APP_SECRET}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Real-time Logs ==="
 docker logs -f -t "$CONTAINER_NAME"
