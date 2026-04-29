@@ -58,9 +58,9 @@ public class PasswordPolicyTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    public void Validate_WithEmptyPassword_ReturnsFailure(string password)
+    public void Validate_WithEmptyPassword_ReturnsFailure(string? password)
     {
-        var result = _policy.Validate(password, out var errorMessage);
+        var result = _policy.Validate(password!, out var errorMessage);
 
         Assert.False(result);
         Assert.Contains("cannot be empty", errorMessage);

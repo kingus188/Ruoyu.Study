@@ -118,12 +118,12 @@ public class RegistrationIntegrationTests : IAsyncLifetime
     {
         scope = _serviceProvider!.CreateScope();
         var keyManager = CreateMockKeyManager();
-        var tokenService = new JwtTokenService(_serviceProvider.GetRequiredService<JwtOptions>());
-        var jwtOptions = _serviceProvider.GetRequiredService<JwtOptions>();
-        var refreshTokenOptions = _serviceProvider.GetRequiredService<RefreshTokenOptions>();
+        var tokenService = new JwtTokenService(_serviceProvider!.GetRequiredService<JwtOptions>());
+        var jwtOptions = _serviceProvider!.GetRequiredService<JwtOptions>();
+        var refreshTokenOptions = _serviceProvider!.GetRequiredService<RefreshTokenOptions>();
         var claimsResolver = scope.ServiceProvider.GetRequiredService<ClaimsResolver>();
         var validatorFactory = scope.ServiceProvider.GetRequiredService<ValidatorFactory>();
-        var authMetrics = _serviceProvider.GetRequiredService<AuthMetrics>();
+        var authMetrics = _serviceProvider!.GetRequiredService<AuthMetrics>();
         var logger = NullLogger<AuthServiceImpl>.Instance;
         var passwordPolicy = scope.ServiceProvider.GetRequiredService<IPasswordPolicy>();
         var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
