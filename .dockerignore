@@ -1,0 +1,14 @@
+.git
+.gitignore
+.claude
+.trae
+node_modules
+**/bin
+**/obj
+**/node_modules
+**/wwwroot
+dist
+.vs
+*.user
+*.suo
+.sync.sh
