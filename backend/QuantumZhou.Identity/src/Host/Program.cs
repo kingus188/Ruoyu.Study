@@ -349,18 +349,19 @@ app.MapAdminApi();
 app.MapPrometheusScrapingEndpoint();
 
 // ========== Static files & SPA for Admin Web (HTTP port only) ==========
-app.MapWhen(context => context.Connection.LocalPort == httpPort, adminApp =>
-{
-    adminApp.UseDefaultFiles();
-    adminApp.UseStaticFiles();
+app.MapWhen(context =>
+    context.Connection.LocalPort == httpPort &&
+    !context.Request.Path.StartsWithSegments("/api") &&
+    !context.Request.Path.StartsWithSegments("/.well-known") &&
+    !context.Request.Path.StartsWithSegments("/health") &&
+    !context.Request.Path.StartsWithSegments("/metrics"),
+    adminApp =>
+    {
+        adminApp.UseDefaultFiles();
+        adminApp.UseStaticFiles();
 
-    // SPA fallback: non-system routes → index.html
-    adminApp.MapWhen(context =>
-        !context.Request.Path.StartsWithSegments("/api") &&
-        !context.Request.Path.StartsWithSegments("/.well-known") &&
-        !context.Request.Path.StartsWithSegments("/health") &&
-        !context.Request.Path.StartsWithSegments("/metrics"),
-        spaApp =>
+        // SPA fallback for Vue Router history mode
+        adminApp.MapWhen(_ => true, spaApp =>
         {
             spaApp.Use(async (context, next) =>
             {
@@ -368,12 +369,7 @@ app.MapWhen(context => context.Connection.LocalPort == httpPort, adminApp =>
                 await next();
             });
             spaApp.UseStaticFiles();
-            spaApp.Run(async context =>
-            {
-                context.Response.ContentType = "text/plain";
-                await context.Response.WriteAsync("QuantumZhou.Identity Service - Identity Provider");
-            });
         });
-});
+    });
 
 app.Run();
