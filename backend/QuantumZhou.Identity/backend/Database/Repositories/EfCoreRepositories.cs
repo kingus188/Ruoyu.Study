@@ -194,6 +194,12 @@ public class AppRegistrationRepository : IAppRegistrationRepository
         return Task.CompletedTask;
     }
 
+    public Task DeleteAsync(AppRegistrationEntity app)
+    {
+        _dbContext.AppRegistrations.Remove(app);
+        return Task.CompletedTask;
+    }
+
     public async Task<int> DeactivateExpiredCallbacksAsync(DateTime utcNow)
     {
         var expiredApps = await _dbContext.AppRegistrations

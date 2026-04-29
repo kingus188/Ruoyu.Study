@@ -27,6 +27,8 @@ internal static class AdminApi
         group.MapGet("/apps", GetAppsAsync);
         group.MapPost("/apps", CreateAppAsync);
         group.MapPut("/apps/{appId}/callback", UpdateCallbackAsync);
+        group.MapDelete("/apps/{appId}", DeleteAppAsync);
+        group.MapPost("/apps/{appId}/reset-secret", ResetAppSecretAsync);
 
         group.MapPost("/tokens/revoke", RevokeRefreshTokenAsync);
     }
@@ -333,6 +335,46 @@ internal static class AdminApi
         await unitOfWork.SaveChangesAsync();
 
         return TypedResults.Ok(new AdminOperationResponse(true, "回调配置已更新。"));
+    }
+
+    private static async Task<Results<Ok<AdminOperationResponse>, NotFound<AdminApiErrorResponse>>> DeleteAppAsync(
+        string appId,
+        IAppRegistrationRepository appRegistrationRepository,
+        IUnitOfWork unitOfWork)
+    {
+        var app = await appRegistrationRepository.GetByAppIdAsync(appId);
+        if (app == null)
+        {
+            return TypedResults.NotFound(new AdminApiErrorResponse("应用不存在。"));
+        }
+
+        await appRegistrationRepository.DeleteAsync(app);
+        await unitOfWork.SaveChangesAsync();
+
+        return TypedResults.Ok(new AdminOperationResponse(true, "应用已删除。"));
+    }
+
+    private static async Task<Results<Ok<AdminCreateAppResponse>, NotFound<AdminApiErrorResponse>>> ResetAppSecretAsync(
+        string appId,
+        IAppRegistrationRepository appRegistrationRepository,
+        IUnitOfWork unitOfWork)
+    {
+        var app = await appRegistrationRepository.GetByAppIdAsync(appId);
+        if (app == null)
+        {
+            return TypedResults.NotFound(new AdminApiErrorResponse("应用不存在。"));
+        }
+
+        var newAppSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        app.AppSecretHash = BCrypt.Net.BCrypt.HashPassword(newAppSecret);
+        await unitOfWork.SaveChangesAsync();
+
+        return TypedResults.Ok(new AdminCreateAppResponse(
+            app.AppId,
+            newAppSecret,
+            app.AppName,
+            app.CallbackUrl ?? string.Empty,
+            app.CallbackExpiresAt.HasValue ? new DateTimeOffset(app.CallbackExpiresAt.Value).ToUnixTimeSeconds() : null));
     }
 
     private static async Task<Results<Ok<AdminOperationResponse>, BadRequest<AdminApiErrorResponse>>> RevokeRefreshTokenAsync(

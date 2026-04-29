@@ -13,8 +13,10 @@ using Xunit;
 
 namespace QuantumZhou.Identity.Tests.Domain;
 
-public class KeyManagerTests
+public class KeyManagerTests : IDisposable
 {
+    private string? _previousMasterKey;
+    private bool _envVarSet;
     private static Mock<IServiceScopeFactory> CreateMockScopeFactory(
         Mock<ISecurityKeyRepository>? keyRepoMock = null,
         Mock<IUnitOfWork>? unitOfWorkMock = null)
@@ -36,9 +38,11 @@ public class KeyManagerTests
         return scopeFactoryMock;
     }
 
-    private static void SetEnvironmentMasterKey()
+    private void SetEnvironmentMasterKey()
     {
+        _previousMasterKey = Environment.GetEnvironmentVariable("RSA_MASTER_KEY");
         Environment.SetEnvironmentVariable("RSA_MASTER_KEY", "test_master_key_for_unit_tests_only_32bytes!");
+        _envVarSet = true;
     }
 
     private const int AesNonceSize = 12;
@@ -279,6 +283,26 @@ public class KeyManagerTests
 
         Assert.False(oldKey.IsActive);
         unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+    }
+
+    public void Dispose()
+    {
+        if (_envVarSet)
+        {
+            Environment.SetEnvironmentVariable("RSA_MASTER_KEY", _previousMasterKey);
+        }
+
+        // Clean up master key file left by Constructor_NoEnvironmentVariable_GeneratesNewMasterKeyFile
+        var masterKeyDir = Path.Combine(AppContext.BaseDirectory, "master-key");
+        var masterKeyFile = Path.Combine(masterKeyDir, "master-key.json");
+        if (File.Exists(masterKeyFile))
+        {
+            try { File.Delete(masterKeyFile); } catch { }
+        }
+        if (Directory.Exists(masterKeyDir))
+        {
+            try { Directory.Delete(masterKeyDir); } catch { }
+        }
     }
 
     private static SecurityKeyEntity CreateTestSecurityKeyEntity(bool expired = false, int expiresInDays = 30)

@@ -63,11 +63,13 @@ public class GrpcConnectivityTests : IClassFixture<GrpcServerFixture>
 public class GrpcServerFixture : IAsyncLifetime
 {
     private WebApplicationFactory<Program>? _factory;
+    private string? _previousMasterKey;
 
     public async Task InitializeAsync()
     {
         AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
 
+        _previousMasterKey = Environment.GetEnvironmentVariable("RSA_MASTER_KEY");
         Environment.SetEnvironmentVariable("RSA_MASTER_KEY", "test-master-key-for-e2e-testing-only");
 
         var dbPath = Path.Combine(Path.GetTempPath(), $"identity_test_{Guid.NewGuid():N}.db");
@@ -106,6 +108,6 @@ public class GrpcServerFixture : IAsyncLifetime
     public async Task DisposeAsync()
     {
         _factory?.Dispose();
-        Environment.SetEnvironmentVariable("RSA_MASTER_KEY", null);
+        Environment.SetEnvironmentVariable("RSA_MASTER_KEY", _previousMasterKey);
     }
 }

@@ -107,6 +107,21 @@ class AdminApiClient {
     await this.client.put(`/api/admin/apps/${appId}/callback`, payload)
   }
 
+  async deleteApp(appId: string) {
+    await this.client.delete(`/api/admin/apps/${appId}`)
+  }
+
+  async resetAppSecret(appId: string) {
+    const response = await this.client.post<{
+      appId: string
+      appSecret: string
+      appName: string
+      callbackUrl: string
+      callbackExpiresAt: number | null
+    }>(`/api/admin/apps/${appId}/reset-secret`)
+    return response.data
+  }
+
   async revokeRefreshToken(refreshToken: string) {
     await this.client.post('/api/admin/tokens/revoke', { refreshToken })
   }
