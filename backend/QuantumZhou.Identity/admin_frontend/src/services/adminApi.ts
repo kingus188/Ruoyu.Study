@@ -51,13 +51,48 @@ export interface AdminUpdateCallbackRequest {
   isActive: boolean
 }
 
+export interface ConnectionConfig {
+  serviceUrl: string
+  appId: string
+  appSecret: string
+}
+
+const STORAGE_KEY = 'qz_identity_admin_config'
+
 class AdminApiClient {
   private client: AxiosInstance
+  private _appId = ''
+  private _appSecret = ''
 
   constructor() {
     this.client = axios.create({
       timeout: 15000,
     })
+
+    this.client.interceptors.request.use((config) => {
+      if (this._appId) {
+        config.headers['X-Admin-AppId'] = this._appId
+      }
+      if (this._appSecret) {
+        config.headers['X-Admin-AppSecret'] = this._appSecret
+      }
+      return config
+    })
+  }
+
+  configure(config: ConnectionConfig) {
+    const baseUrl = config.serviceUrl.replace(/\/+$/, '')
+    this.client.defaults.baseURL = baseUrl
+    this._appId = config.appId
+    this._appSecret = config.appSecret
+  }
+
+  getConnectionConfig(): ConnectionConfig {
+    return {
+      serviceUrl: this.client.defaults.baseURL || '',
+      appId: this._appId,
+      appSecret: this._appSecret,
+    }
   }
 
   async testConnection(): Promise<void> {
@@ -133,7 +168,14 @@ export function createAdminApiClient() {
 
 export function getErrorMessage(error: unknown) {
   if (axios.isAxiosError(error)) {
-    return (error.response?.data as { message?: string } | undefined)?.message ?? error.message
+    const data = error.response?.data as { message?: string } | undefined
+    if (data?.message) {
+      return data.message
+    }
+    if (error.response?.status === 401) {
+      return 'Authentication failed. Please check your AppId and AppSecret.'
+    }
+    return error.message
   }
 
   if (error instanceof Error) {
@@ -141,4 +183,30 @@ export function getErrorMessage(error: unknown) {
   }
 
   return 'Unknown error occurred.'
+}
+
+export function saveConnectionConfig(config: ConnectionConfig) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(config))
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadConnectionConfig(): ConnectionConfig | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return null
+    return JSON.parse(raw) as ConnectionConfig
+  } catch {
+    return null
+  }
+}
+
+export function clearConnectionConfig() {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // ignore storage errors
+  }
 }

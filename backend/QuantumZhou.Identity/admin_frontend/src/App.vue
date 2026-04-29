@@ -16,10 +16,14 @@ import {
   Unlock,
   EditPen,
   Menu,
+  SwitchButton,
 } from '@element-plus/icons-vue'
 import {
   createAdminApiClient,
   getErrorMessage,
+  saveConnectionConfig,
+  loadConnectionConfig,
+  clearConnectionConfig,
   type AdminApp,
   type AdminUser,
 } from './services/adminApi'
@@ -43,10 +47,17 @@ const secretDialogTitle = ref('')
 const resettingSecret = ref(false)
 const deletingApp = ref(false)
 const isConnected = ref(false)
+const connectingIdentity = ref(false)
 const sidebarOpen = ref(false)
 const lastRefreshTime = ref('')
 
 const client = createAdminApiClient()
+
+const connectionForm = reactive({
+  serviceUrl: '',
+  appId: '',
+  appSecret: '',
+})
 
 const navItems = [
   { key: 'users', label: 'User Management', icon: User },
@@ -133,6 +144,54 @@ const selectedApp = computed(() => apps.value.find((item) => item.appId === call
 function formatDate(timestamp?: number | null) {
   if (!timestamp) return '-'
   return new Date(timestamp * 1000).toLocaleString()
+}
+
+async function handleConnect() {
+  if (!connectionForm.serviceUrl) {
+    ElMessage.warning('Please enter the Identity Service URL.')
+    return
+  }
+  if (!connectionForm.appId) {
+    ElMessage.warning('Please enter the AppId.')
+    return
+  }
+  if (!connectionForm.appSecret) {
+    ElMessage.warning('Please enter the AppSecret.')
+    return
+  }
+
+  connectingIdentity.value = true
+  try {
+    client.configure({
+      serviceUrl: connectionForm.serviceUrl,
+      appId: connectionForm.appId,
+      appSecret: connectionForm.appSecret,
+    })
+    await client.testConnection()
+    isConnected.value = true
+    saveConnectionConfig({
+      serviceUrl: connectionForm.serviceUrl,
+      appId: connectionForm.appId,
+      appSecret: connectionForm.appSecret,
+    })
+    ElMessage.success('Connected to Identity Service successfully.')
+    await Promise.all([loadUsers(), loadApps()])
+  } catch (error) {
+    isConnected.value = false
+    ElMessage.error(`Connection failed: ${getErrorMessage(error)}`)
+  } finally {
+    connectingIdentity.value = false
+  }
+}
+
+function handleDisconnect() {
+  isConnected.value = false
+  users.value = []
+  apps.value = []
+  userTotal.value = 0
+  clearConnectionConfig()
+  connectionForm.appSecret = ''
+  ElMessage.info('Disconnected from Identity Service.')
 }
 
 async function handleCreateUser() {
@@ -351,14 +410,13 @@ async function refreshAll() {
   ElMessage.success('Data refreshed.')
 }
 
-onMounted(async () => {
-  try {
-    await client.testConnection()
-    isConnected.value = true
-    await Promise.all([loadUsers(), loadApps()])
-  } catch (error) {
-    isConnected.value = false
-    ElMessage.error(`Connection failed: ${getErrorMessage(error)}`)
+onMounted(() => {
+  const saved = loadConnectionConfig()
+  if (saved) {
+    connectionForm.serviceUrl = saved.serviceUrl
+    connectionForm.appId = saved.appId
+    connectionForm.appSecret = saved.appSecret
+    void handleConnect()
   }
 })
 </script>
@@ -397,7 +455,7 @@ onMounted(async () => {
           <button class="mobile-toggle" @click="sidebarOpen = !sidebarOpen">
             <el-icon size="20"><Menu /></el-icon>
           </button>
-          <span class="header-breadcrumb">{{ currentNavLabel }}</span>
+          <span class="header-breadcrumb">{{ isConnected ? currentNavLabel : 'Connect to Service' }}</span>
         </div>
         <div class="header-actions">
           <el-button
@@ -411,353 +469,421 @@ onMounted(async () => {
             <span class="status-dot" />
             {{ isConnected ? 'Connected' : 'Disconnected' }}
           </div>
+          <el-button
+            v-if="isConnected"
+            :icon="SwitchButton"
+            circle
+            size="small"
+            type="danger"
+            @click="handleDisconnect"
+          />
         </div>
       </header>
 
       <!-- Content Area -->
       <main class="content-area">
-        <!-- Stats Overview -->
-        <div class="stats-grid">
-          <div class="stat-card">
-            <div class="stat-icon blue">
-              <el-icon size="24"><User /></el-icon>
-            </div>
-            <div class="stat-content">
-              <div class="stat-value">{{ users.length }}</div>
-              <div class="stat-label">Total Users</div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon green">
-              <el-icon size="24"><Unlock /></el-icon>
-            </div>
-            <div class="stat-content">
-              <div class="stat-value">{{ activeUsersCount }}</div>
-              <div class="stat-label">Active Users</div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon orange">
-              <el-icon size="24"><Connection /></el-icon>
-            </div>
-            <div class="stat-content">
-              <div class="stat-value">{{ apps.length }}</div>
-              <div class="stat-label">Registered Apps</div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon purple">
-              <el-icon size="24"><Link /></el-icon>
-            </div>
-            <div class="stat-content">
-              <div class="stat-value">{{ activeAppsCount }}</div>
-              <div class="stat-label">Active Apps</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- User Management -->
-        <div v-if="activeTab === 'users'">
-          <div class="split-layout">
-            <div class="create-forms-stack">
-              <el-card shadow="never" class="create-card">
-                <template #header>
-                  <div class="panel-header">
-                    <span><el-icon style="margin-right: 6px; vertical-align: middle"><Plus /></el-icon>Create User</span>
-                  </div>
-                </template>
-                <el-form label-position="top" size="default">
-                  <el-form-item label="Username">
-                    <el-input v-model="createUserForm.username" placeholder="Enter username">
-                      <template #prefix><el-icon><User /></el-icon></template>
-                    </el-input>
-                  </el-form-item>
-                  <el-form-item label="Password">
-                    <el-input v-model="createUserForm.password" show-password placeholder="Enter password">
-                      <template #prefix><el-icon><Lock /></el-icon></template>
-                    </el-input>
-                  </el-form-item>
-                  <el-form-item label="Remark">
-                    <el-input v-model="createUserForm.remark" type="textarea" :rows="2" placeholder="Optional remark" />
-                  </el-form-item>
-                  <el-button
-                    type="primary"
-                    :icon="Plus"
-                    :loading="creatingUser"
-                    :disabled="!isConnected"
-                    @click="handleCreateUser"
-                  >
-                    Create User
-                  </el-button>
-                </el-form>
-              </el-card>
-
-              <el-card shadow="never" class="create-card">
-                <template #header>
-                  <div class="panel-header">
-                    <span><el-icon style="margin-right: 6px; vertical-align: middle"><Plus /></el-icon>Create Phone Account</span>
-                  </div>
-                </template>
-                <el-form label-position="top" size="default">
-                  <el-form-item label="Phone Number">
-                    <el-input v-model="createPhoneUserForm.phone" placeholder="Enter phone number">
-                      <template #prefix><el-icon><User /></el-icon></template>
-                    </el-input>
-                  </el-form-item>
-                  <el-form-item label="Remark">
-                    <el-input v-model="createPhoneUserForm.remark" type="textarea" :rows="2" placeholder="Optional remark" />
-                  </el-form-item>
-                  <el-button
-                    type="primary"
-                    :icon="Plus"
-                    :loading="creatingPhoneUser"
-                    :disabled="!isConnected"
-                    @click="handleCreatePhoneUser"
-                  >
-                    Create Phone Account
-                  </el-button>
-                </el-form>
-              </el-card>
-            </div>
-
-            <el-card shadow="never" class="table-card">
-              <template #header>
-                <div class="panel-header">
-                  <span>User List</span>
-                  <el-button :disabled="!isConnected" :icon="RefreshRight" @click="loadUsers">Refresh</el-button>
-                </div>
-              </template>
-
-              <div class="filter-bar">
-                <el-input v-model="userFilters.username" placeholder="Search by username" clearable>
-                  <template #prefix><el-icon><Search /></el-icon></template>
-                </el-input>
-                <el-input v-model="userFilters.phone" placeholder="Search by phone" clearable>
-                  <template #prefix><el-icon><Search /></el-icon></template>
-                </el-input>
-                <el-button type="primary" :icon="Search" :disabled="!isConnected" @click="loadUsers">Search</el-button>
-              </div>
-
-              <el-table :data="users" v-loading="loadingUsers" empty-text="No users found" style="width: 100%">
-                <el-table-column prop="username" label="Username" min-width="140" />
-                <el-table-column prop="phone" label="Phone" min-width="140" />
-                <el-table-column label="Status" width="100">
-                  <template #default="{ row }">
-                    <el-tag :type="row.isActive ? 'success' : 'danger'" size="small" effect="light">
-                      <el-icon style="margin-right: 4px; vertical-align: middle"><component :is="row.isActive ? Unlock : Lock" /></el-icon>
-                      {{ row.isActive ? 'Active' : 'Disabled' }}
-                    </el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="remark" label="Remark" min-width="180" show-overflow-tooltip />
-                <el-table-column label="Created" min-width="180">
-                  <template #default="{ row }">{{ formatDate(row.createdAt) }}</template>
-                </el-table-column>
-                <el-table-column label="Actions" width="200" fixed="right">
-                  <template #default="{ row }">
-                    <div class="table-actions">
-                      <el-button link type="primary" :icon="EditPen" @click="handleUpdateRemark(row)">Remark</el-button>
-                      <el-divider direction="vertical" />
-                      <el-button link :type="row.isActive ? 'danger' : 'success'" @click="handleToggleUserStatus(row)">
-                        {{ row.isActive ? 'Disable' : 'Enable' }}
-                      </el-button>
-                    </div>
-                  </template>
-                </el-table-column>
-              </el-table>
-
-              <div class="pagination-bar">
-                <el-pagination
-                  background
-                  layout="total, sizes, prev, pager, next"
-                  :total="userTotal"
-                  :page-size="pageSize"
-                  :current-page="page"
-                  :page-sizes="[10, 20, 50, 100]"
-                  @current-change="handlePageChange"
-                  @size-change="handlePageSizeChange"
-                />
-              </div>
-            </el-card>
-          </div>
-        </div>
-
-        <!-- App Registration -->
-        <div v-if="activeTab === 'apps'">
-          <div class="split-layout">
-            <el-card shadow="never">
-              <template #header>
-                <div class="panel-header">
-                  <span><el-icon style="margin-right: 6px; vertical-align: middle"><Plus /></el-icon>Create App</span>
-                </div>
-              </template>
-              <el-form label-position="top">
-                <el-form-item label="App Name">
-                  <el-input v-model="createAppForm.appName" placeholder="Enter app name">
-                    <template #prefix><el-icon><Connection /></el-icon></template>
-                  </el-input>
-                </el-form-item>
-                <el-form-item label="Initial Callback URL">
-                  <el-input v-model="createAppForm.callbackUrl" placeholder="Optional">
-                    <template #prefix><el-icon><Link /></el-icon></template>
-                  </el-input>
-                </el-form-item>
-                <el-form-item label="Callback TTL (seconds)">
-                  <el-input-number v-model="createAppForm.ttlSeconds" :min="1" :step="300" style="width: 100%" />
-                </el-form-item>
-                <el-button
-                  type="primary"
-                  :icon="Plus"
-                  :loading="creatingApp"
-                  :disabled="!isConnected"
-                  @click="handleCreateApp"
-                >
-                  Create App
-                </el-button>
-              </el-form>
-            </el-card>
-
-            <el-card shadow="never">
-              <template #header>
-                <div class="panel-header">
-                  <span>App List</span>
-                  <el-button :disabled="!isConnected" :icon="RefreshRight" @click="loadApps">Refresh</el-button>
-                </div>
-              </template>
-
-              <el-table :data="apps" v-loading="loadingApps" empty-text="No apps registered" style="width: 100%">
-                <el-table-column prop="appName" label="App Name" min-width="160" />
-                <el-table-column prop="appId" label="AppId" min-width="220" show-overflow-tooltip />
-                <el-table-column prop="callbackUrl" label="Callback URL" min-width="220" show-overflow-tooltip />
-                <el-table-column label="Status" width="100">
-                  <template #default="{ row }">
-                    <el-tag :type="row.isActive ? 'success' : 'danger'" size="small" effect="light">
-                      {{ row.isActive ? 'Active' : 'Disabled' }}
-                    </el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column label="Callback Expires" min-width="180">
-                  <template #default="{ row }">{{ formatDate(row.callbackExpiresAt) }}</template>
-                </el-table-column>
-                <el-table-column label="Actions" width="260" fixed="right">
-                  <template #default="{ row }">
-                    <div class="table-actions">
-                      <el-button link type="primary" :icon="Setting" @click="fillCallbackForm(row)">Configure</el-button>
-                      <el-divider direction="vertical" />
-                      <el-button link type="warning" :loading="resettingSecret" @click="handleResetSecret(row)">
-                        Reset
-                      </el-button>
-                      <el-divider direction="vertical" />
-                      <el-button link type="danger" :loading="deletingApp" @click="handleDeleteApp(row)">
-                        <el-icon><Delete /></el-icon>
-                      </el-button>
-                    </div>
-                  </template>
-                </el-table-column>
-              </el-table>
-            </el-card>
-          </div>
-        </div>
-
-        <!-- Callback Management -->
-        <div v-if="activeTab === 'callbacks'">
-          <el-card shadow="never">
+        <!-- Connection Configuration (shown when not connected) -->
+        <div v-if="!isConnected" class="connection-panel-wrapper">
+          <el-card shadow="never" class="connection-card">
             <template #header>
               <div class="panel-header">
-                <span><el-icon style="margin-right: 6px; vertical-align: middle"><Link /></el-icon>Callback Configuration</span>
-                <el-button :disabled="!isConnected" :icon="RefreshRight" @click="loadApps">Refresh Apps</el-button>
+                <span><el-icon style="margin-right: 6px; vertical-align: middle"><Connection /></el-icon>Connect to Identity Service</span>
               </div>
             </template>
 
-            <el-form label-position="top" class="callback-grid">
-              <el-form-item label="Select App">
-                <el-select v-model="callbackForm.appId" placeholder="Select an app" style="width: 100%">
-                  <el-option
-                    v-for="app in apps"
-                    :key="app.appId"
-                    :label="`${app.appName} (${app.appId})`"
-                    :value="app.appId"
-                  />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="Callback URL">
-                <el-input v-model="callbackForm.callbackUrl" placeholder="Leave empty to clear callback config">
-                  <template #prefix><el-icon><Link /></el-icon></template>
-                </el-input>
-              </el-form-item>
-              <el-form-item label="TTL (seconds)">
-                <el-input-number v-model="callbackForm.ttlSeconds" :min="1" :step="300" style="width: 100%" />
-              </el-form-item>
-              <el-form-item label="App Status">
-                <el-switch
-                  v-model="callbackForm.isActive"
-                  active-text="Active"
-                  inactive-text="Disabled"
-                  inline-prompt
-                  style="--el-switch-on-color: #10b981; --el-switch-off-color: #ef4444"
-                />
-              </el-form-item>
-            </el-form>
-
-            <el-alert v-if="selectedApp" type="info" :closable="false" show-icon>
-              <template #title>
-                <strong>Selected: {{ selectedApp.appName }}</strong>
-              </template>
-              Current callback: {{ selectedApp.callbackUrl || 'Not configured' }}, expires: {{ formatDate(selectedApp.callbackExpiresAt) }}
-            </el-alert>
-
-            <div class="callback-actions">
-              <el-button
-                type="primary"
-                :icon="Setting"
-                :loading="savingCallback"
-                :disabled="!isConnected"
-                @click="handleSaveCallback"
-              >
-                Save Callback Config
-              </el-button>
-            </div>
-          </el-card>
-        </div>
-
-        <!-- Token Management -->
-        <div v-if="activeTab === 'tokens'">
-          <el-card shadow="never" class="token-panel">
-            <template #header>
-              <div class="panel-header">
-                <span><el-icon style="margin-right: 6px; vertical-align: middle"><Key /></el-icon>Revoke Refresh Token</span>
-              </div>
-            </template>
             <el-alert
-              title="Security Warning"
-              type="warning"
+              type="info"
               :closable="false"
               show-icon
               style="margin-bottom: 20px"
             >
-              Revoking a refresh token will immediately invalidate it. The user will need to re-authenticate.
+              <template #title>
+                Enter the Identity Service URL and an App's credentials (AppId + AppSecret) to connect. The app must be registered and active in the Identity Service.
+              </template>
             </el-alert>
-            <el-form label-position="top">
-              <el-form-item label="Refresh Token">
+
+            <el-form label-position="top" size="default">
+              <el-form-item label="Service URL">
                 <el-input
-                  v-model="tokenForm.refreshToken"
-                  type="textarea"
-                  :rows="4"
-                  placeholder="Paste the refresh token to revoke"
-                />
+                  v-model="connectionForm.serviceUrl"
+                  placeholder="http://localhost:5002"
+                  :disabled="connectingIdentity"
+                >
+                  <template #prefix><el-icon><Link /></el-icon></template>
+                </el-input>
+              </el-form-item>
+              <el-form-item label="AppId">
+                <el-input
+                  v-model="connectionForm.appId"
+                  placeholder="Enter your AppId"
+                  :disabled="connectingIdentity"
+                >
+                  <template #prefix><el-icon><Key /></el-icon></template>
+                </el-input>
+              </el-form-item>
+              <el-form-item label="AppSecret">
+                <el-input
+                  v-model="connectionForm.appSecret"
+                  show-password
+                  placeholder="Enter your AppSecret"
+                  :disabled="connectingIdentity"
+                >
+                  <template #prefix><el-icon><Lock /></el-icon></template>
+                </el-input>
               </el-form-item>
               <el-button
-                type="danger"
-                :icon="Delete"
-                :loading="revokingToken"
-                :disabled="!isConnected"
-                @click="handleRevokeToken"
+                type="primary"
+                :icon="Connection"
+                :loading="connectingIdentity"
+                style="width: 100%"
+                @click="handleConnect"
               >
-                Revoke Token
+                {{ connectingIdentity ? 'Connecting...' : 'Connect' }}
               </el-button>
             </el-form>
           </el-card>
         </div>
+
+        <!-- Connected Content -->
+        <template v-if="isConnected">
+          <!-- Stats Overview -->
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-icon blue">
+                <el-icon size="24"><User /></el-icon>
+              </div>
+              <div class="stat-content">
+                <div class="stat-value">{{ users.length }}</div>
+                <div class="stat-label">Total Users</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon green">
+                <el-icon size="24"><Unlock /></el-icon>
+              </div>
+              <div class="stat-content">
+                <div class="stat-value">{{ activeUsersCount }}</div>
+                <div class="stat-label">Active Users</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon orange">
+                <el-icon size="24"><Connection /></el-icon>
+              </div>
+              <div class="stat-content">
+                <div class="stat-value">{{ apps.length }}</div>
+                <div class="stat-label">Registered Apps</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon purple">
+                <el-icon size="24"><Link /></el-icon>
+              </div>
+              <div class="stat-content">
+                <div class="stat-value">{{ activeAppsCount }}</div>
+                <div class="stat-label">Active Apps</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- User Management -->
+          <div v-if="activeTab === 'users'">
+            <div class="split-layout">
+              <div class="create-forms-stack">
+                <el-card shadow="never" class="create-card">
+                  <template #header>
+                    <div class="panel-header">
+                      <span><el-icon style="margin-right: 6px; vertical-align: middle"><Plus /></el-icon>Create User</span>
+                    </div>
+                  </template>
+                  <el-form label-position="top" size="default">
+                    <el-form-item label="Username">
+                      <el-input v-model="createUserForm.username" placeholder="Enter username">
+                        <template #prefix><el-icon><User /></el-icon></template>
+                      </el-input>
+                    </el-form-item>
+                    <el-form-item label="Password">
+                      <el-input v-model="createUserForm.password" show-password placeholder="Enter password">
+                        <template #prefix><el-icon><Lock /></el-icon></template>
+                      </el-input>
+                    </el-form-item>
+                    <el-form-item label="Remark">
+                      <el-input v-model="createUserForm.remark" type="textarea" :rows="2" placeholder="Optional remark" />
+                    </el-form-item>
+                    <el-button
+                      type="primary"
+                      :icon="Plus"
+                      :loading="creatingUser"
+                      @click="handleCreateUser"
+                    >
+                      Create User
+                    </el-button>
+                  </el-form>
+                </el-card>
+
+                <el-card shadow="never" class="create-card">
+                  <template #header>
+                    <div class="panel-header">
+                      <span><el-icon style="margin-right: 6px; vertical-align: middle"><Plus /></el-icon>Create Phone Account</span>
+                    </div>
+                  </template>
+                  <el-form label-position="top" size="default">
+                    <el-form-item label="Phone Number">
+                      <el-input v-model="createPhoneUserForm.phone" placeholder="Enter phone number">
+                        <template #prefix><el-icon><User /></el-icon></template>
+                      </el-input>
+                    </el-form-item>
+                    <el-form-item label="Remark">
+                      <el-input v-model="createPhoneUserForm.remark" type="textarea" :rows="2" placeholder="Optional remark" />
+                    </el-form-item>
+                    <el-button
+                      type="primary"
+                      :icon="Plus"
+                      :loading="creatingPhoneUser"
+                      @click="handleCreatePhoneUser"
+                    >
+                      Create Phone Account
+                    </el-button>
+                  </el-form>
+                </el-card>
+              </div>
+
+              <el-card shadow="never" class="table-card">
+                <template #header>
+                  <div class="panel-header">
+                    <span>User List</span>
+                    <el-button :icon="RefreshRight" @click="loadUsers">Refresh</el-button>
+                  </div>
+                </template>
+
+                <div class="filter-bar">
+                  <el-input v-model="userFilters.username" placeholder="Search by username" clearable>
+                    <template #prefix><el-icon><Search /></el-icon></template>
+                  </el-input>
+                  <el-input v-model="userFilters.phone" placeholder="Search by phone" clearable>
+                    <template #prefix><el-icon><Search /></el-icon></template>
+                  </el-input>
+                  <el-button type="primary" :icon="Search" @click="loadUsers">Search</el-button>
+                </div>
+
+                <el-table :data="users" v-loading="loadingUsers" empty-text="No users found" style="width: 100%">
+                  <el-table-column prop="username" label="Username" min-width="140" />
+                  <el-table-column prop="phone" label="Phone" min-width="140" />
+                  <el-table-column label="Status" width="100">
+                    <template #default="{ row }">
+                      <el-tag :type="row.isActive ? 'success' : 'danger'" size="small" effect="light">
+                        <el-icon style="margin-right: 4px; vertical-align: middle"><component :is="row.isActive ? Unlock : Lock" /></el-icon>
+                        {{ row.isActive ? 'Active' : 'Disabled' }}
+                      </el-tag>
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="remark" label="Remark" min-width="180" show-overflow-tooltip />
+                  <el-table-column label="Created" min-width="180">
+                    <template #default="{ row }">{{ formatDate(row.createdAt) }}</template>
+                  </el-table-column>
+                  <el-table-column label="Actions" width="200" fixed="right">
+                    <template #default="{ row }">
+                      <div class="table-actions">
+                        <el-button link type="primary" :icon="EditPen" @click="handleUpdateRemark(row)">Remark</el-button>
+                        <el-divider direction="vertical" />
+                        <el-button link :type="row.isActive ? 'danger' : 'success'" @click="handleToggleUserStatus(row)">
+                          {{ row.isActive ? 'Disable' : 'Enable' }}
+                        </el-button>
+                      </div>
+                    </template>
+                  </el-table-column>
+                </el-table>
+
+                <div class="pagination-bar">
+                  <el-pagination
+                    background
+                    layout="total, sizes, prev, pager, next"
+                    :total="userTotal"
+                    :page-size="pageSize"
+                    :current-page="page"
+                    :page-sizes="[10, 20, 50, 100]"
+                    @current-change="handlePageChange"
+                    @size-change="handlePageSizeChange"
+                  />
+                </div>
+              </el-card>
+            </div>
+          </div>
+
+          <!-- App Registration -->
+          <div v-if="activeTab === 'apps'">
+            <div class="split-layout">
+              <el-card shadow="never">
+                <template #header>
+                  <div class="panel-header">
+                    <span><el-icon style="margin-right: 6px; vertical-align: middle"><Plus /></el-icon>Create App</span>
+                  </div>
+                </template>
+                <el-form label-position="top">
+                  <el-form-item label="App Name">
+                    <el-input v-model="createAppForm.appName" placeholder="Enter app name">
+                      <template #prefix><el-icon><Connection /></el-icon></template>
+                    </el-input>
+                  </el-form-item>
+                  <el-form-item label="Initial Callback URL">
+                    <el-input v-model="createAppForm.callbackUrl" placeholder="Optional">
+                      <template #prefix><el-icon><Link /></el-icon></template>
+                    </el-input>
+                  </el-form-item>
+                  <el-form-item label="Callback TTL (seconds)">
+                    <el-input-number v-model="createAppForm.ttlSeconds" :min="1" :step="300" style="width: 100%" />
+                  </el-form-item>
+                  <el-button
+                    type="primary"
+                    :icon="Plus"
+                    :loading="creatingApp"
+                    @click="handleCreateApp"
+                  >
+                    Create App
+                  </el-button>
+                </el-form>
+              </el-card>
+
+              <el-card shadow="never">
+                <template #header>
+                  <div class="panel-header">
+                    <span>App List</span>
+                    <el-button :icon="RefreshRight" @click="loadApps">Refresh</el-button>
+                  </div>
+                </template>
+
+                <el-table :data="apps" v-loading="loadingApps" empty-text="No apps registered" style="width: 100%">
+                  <el-table-column prop="appName" label="App Name" min-width="160" />
+                  <el-table-column prop="appId" label="AppId" min-width="220" show-overflow-tooltip />
+                  <el-table-column prop="callbackUrl" label="Callback URL" min-width="220" show-overflow-tooltip />
+                  <el-table-column label="Status" width="100">
+                    <template #default="{ row }">
+                      <el-tag :type="row.isActive ? 'success' : 'danger'" size="small" effect="light">
+                        {{ row.isActive ? 'Active' : 'Disabled' }}
+                      </el-tag>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="Callback Expires" min-width="180">
+                    <template #default="{ row }">{{ formatDate(row.callbackExpiresAt) }}</template>
+                  </el-table-column>
+                  <el-table-column label="Actions" width="260" fixed="right">
+                    <template #default="{ row }">
+                      <div class="table-actions">
+                        <el-button link type="primary" :icon="Setting" @click="fillCallbackForm(row)">Configure</el-button>
+                        <el-divider direction="vertical" />
+                        <el-button link type="warning" :loading="resettingSecret" @click="handleResetSecret(row)">
+                          Reset
+                        </el-button>
+                        <el-divider direction="vertical" />
+                        <el-button link type="danger" :loading="deletingApp" @click="handleDeleteApp(row)">
+                          <el-icon><Delete /></el-icon>
+                        </el-button>
+                      </div>
+                    </template>
+                  </el-table-column>
+                </el-table>
+              </el-card>
+            </div>
+          </div>
+
+          <!-- Callback Management -->
+          <div v-if="activeTab === 'callbacks'">
+            <el-card shadow="never">
+              <template #header>
+                <div class="panel-header">
+                  <span><el-icon style="margin-right: 6px; vertical-align: middle"><Link /></el-icon>Callback Configuration</span>
+                  <el-button :icon="RefreshRight" @click="loadApps">Refresh Apps</el-button>
+                </div>
+              </template>
+
+              <el-form label-position="top" class="callback-grid">
+                <el-form-item label="Select App">
+                  <el-select v-model="callbackForm.appId" placeholder="Select an app" style="width: 100%">
+                    <el-option
+                      v-for="app in apps"
+                      :key="app.appId"
+                      :label="`${app.appName} (${app.appId})`"
+                      :value="app.appId"
+                    />
+                  </el-select>
+                </el-form-item>
+                <el-form-item label="Callback URL">
+                  <el-input v-model="callbackForm.callbackUrl" placeholder="Leave empty to clear callback config">
+                    <template #prefix><el-icon><Link /></el-icon></template>
+                  </el-input>
+                </el-form-item>
+                <el-form-item label="TTL (seconds)">
+                  <el-input-number v-model="callbackForm.ttlSeconds" :min="1" :step="300" style="width: 100%" />
+                </el-form-item>
+                <el-form-item label="App Status">
+                  <el-switch
+                    v-model="callbackForm.isActive"
+                    active-text="Active"
+                    inactive-text="Disabled"
+                    inline-prompt
+                    style="--el-switch-on-color: #10b981; --el-switch-off-color: #ef4444"
+                  />
+                </el-form-item>
+              </el-form>
+
+              <el-alert v-if="selectedApp" type="info" :closable="false" show-icon>
+                <template #title>
+                  <strong>Selected: {{ selectedApp.appName }}</strong>
+                </template>
+                Current callback: {{ selectedApp.callbackUrl || 'Not configured' }}, expires: {{ formatDate(selectedApp.callbackExpiresAt) }}
+              </el-alert>
+
+              <div class="callback-actions">
+                <el-button
+                  type="primary"
+                  :icon="Setting"
+                  :loading="savingCallback"
+                  @click="handleSaveCallback"
+                >
+                  Save Callback Config
+                </el-button>
+              </div>
+            </el-card>
+          </div>
+
+          <!-- Token Management -->
+          <div v-if="activeTab === 'tokens'">
+            <el-card shadow="never" class="token-panel">
+              <template #header>
+                <div class="panel-header">
+                  <span><el-icon style="margin-right: 6px; vertical-align: middle"><Key /></el-icon>Revoke Refresh Token</span>
+                </div>
+              </template>
+              <el-alert
+                title="Security Warning"
+                type="warning"
+                :closable="false"
+                show-icon
+                style="margin-bottom: 20px"
+              >
+                Revoking a refresh token will immediately invalidate it. The user will need to re-authenticate.
+              </el-alert>
+              <el-form label-position="top">
+                <el-form-item label="Refresh Token">
+                  <el-input
+                    v-model="tokenForm.refreshToken"
+                    type="textarea"
+                    :rows="4"
+                    placeholder="Paste the refresh token to revoke"
+                  />
+                </el-form-item>
+                <el-button
+                  type="danger"
+                  :icon="Delete"
+                  :loading="revokingToken"
+                  @click="handleRevokeToken"
+                >
+                  Revoke Token
+                </el-button>
+              </el-form>
+            </el-card>
+          </div>
+        </template>
       </main>
     </div>
 

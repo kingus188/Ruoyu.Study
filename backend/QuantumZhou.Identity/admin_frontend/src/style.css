@@ -556,3 +556,16 @@ code {
     font-size: 16px;
   }
 }
+
+.connection-panel-wrapper {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 60vh;
+  padding-top: 80px;
+}
+
+.connection-card {
+  width: 480px;
+  max-width: 100%;
+}

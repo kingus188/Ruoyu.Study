@@ -18,6 +18,28 @@ internal static class AdminApi
     {
         var group = app.MapGroup(AdminGroupPath);
 
+        group.AddEndpointFilter(async (efiContext, next) =>
+        {
+            var httpContext = efiContext.HttpContext;
+            var appId = httpContext.Request.Headers["X-Admin-AppId"].FirstOrDefault();
+            var appSecret = httpContext.Request.Headers["X-Admin-AppSecret"].FirstOrDefault();
+
+            if (string.IsNullOrEmpty(appId) || string.IsNullOrEmpty(appSecret))
+            {
+                return Results.Json(new { message = "X-Admin-AppId and X-Admin-AppSecret headers are required." }, statusCode: 401);
+            }
+
+            var validationService = httpContext.RequestServices.GetRequiredService<GatewayValidationService>();
+            var result = await validationService.ValidateAsync(appId, appSecret);
+
+            if (!result.IsSuccess)
+            {
+                return Results.Json(new { message = $"Admin authentication failed: {result.ErrorMessage}" }, statusCode: 401);
+            }
+
+            return await next(efiContext);
+        });
+
         group.MapGet("/users", GetUsersAsync);
         group.MapPost("/users", CreateUserAsync);
         group.MapPost("/users/phone", CreatePhoneUserAsync);
