@@ -5,40 +5,55 @@ import {
   createAdminApiClient,
   getErrorMessage,
   type AdminApp,
-  type AdminCredentials,
   type AdminUser,
 } from './services/adminApi'
 
-const STORAGE_KEY = 'quantumzhou-admin-credentials'
+const activeTab = ref('users')
+const loadingUsers = ref(false)
+const loadingApps = ref(false)
+const creatingUser = ref(false)
+const creatingPhoneUser = ref(false)
+const creatingApp = ref(false)
+const savingCallback = ref(false)
+const revokingToken = ref(false)
+const users = ref<AdminUser[]>([])
+const apps = ref<AdminApp[]>([])
+const userTotal = ref(0)
+const page = ref(1)
+const pageSize = ref(20)
+const latestCreatedAppSecret = ref('')
+const isConnected = ref(false)
 
-function loadSavedCredentials(): AdminCredentials {
+const client = createAdminApiClient()
+
+async function loadUsers() {
+  loadingUsers.value = true
   try {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    if (saved) {
-      const parsed = JSON.parse(saved) as AdminCredentials
-      if (parsed.appId && parsed.appSecret) {
-        return parsed
-      }
-    }
-  } catch {
-    localStorage.removeItem(STORAGE_KEY)
+    const response = await client.getUsers({
+      username: userFilters.username || undefined,
+      phone: userFilters.phone || undefined,
+      page: page.value,
+      pageSize: pageSize.value,
+    })
+    users.value = response.items
+    userTotal.value = response.total
+  } catch (error) {
+    ElMessage.error(`Failed to load users: ${getErrorMessage(error)}`)
+  } finally {
+    loadingUsers.value = false
   }
-  return { appId: '', appSecret: '' }
 }
 
-function saveCredentials(credentials: AdminCredentials) {
+async function loadApps() {
+  loadingApps.value = true
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(credentials))
-  } catch {
-    ElMessage.warning('Cannot save credentials to local storage.')
+    apps.value = await client.getApps()
+  } catch (error) {
+    ElMessage.error(`Failed to load apps: ${getErrorMessage(error)}`)
+  } finally {
+    loadingApps.value = false
   }
 }
-
-function clearSavedCredentials() {
-  localStorage.removeItem(STORAGE_KEY)
-}
-
-const credentials = reactive<AdminCredentials>(loadSavedCredentials())
 
 const userFilters = reactive({
   username: '',
@@ -73,24 +88,6 @@ const tokenForm = reactive({
   refreshToken: '',
 })
 
-const activeTab = ref('users')
-const isConnected = ref(false)
-const isConnecting = ref(false)
-const loadingUsers = ref(false)
-const loadingApps = ref(false)
-const creatingUser = ref(false)
-const creatingPhoneUser = ref(false)
-const creatingApp = ref(false)
-const savingCallback = ref(false)
-const revokingToken = ref(false)
-const users = ref<AdminUser[]>([])
-const apps = ref<AdminApp[]>([])
-const userTotal = ref(0)
-const page = ref(1)
-const pageSize = ref(20)
-const latestCreatedAppSecret = ref('')
-const client = ref<ReturnType<typeof createAdminApiClient> | null>(null)
-
 const selectedApp = computed(() => apps.value.find((item) => item.appId === callbackForm.appId) ?? null)
 
 function formatDate(timestamp?: number | null) {
@@ -98,85 +95,10 @@ function formatDate(timestamp?: number | null) {
   return new Date(timestamp * 1000).toLocaleString()
 }
 
-async function connect() {
-  if (!credentials.appId || !credentials.appSecret) {
-    ElMessage.warning('Please enter AppId and AppSecret.')
-    return
-  }
-
-  isConnecting.value = true
-  try {
-    const nextClient = createAdminApiClient(credentials)
-    await nextClient.testConnection()
-    client.value = nextClient
-    isConnected.value = true
-    saveCredentials(credentials)
-    ElMessage.success('Connected successfully.')
-    await Promise.all([loadUsers(), loadApps()])
-  } catch (error) {
-    isConnected.value = false
-    client.value = null
-    ElMessage.error(`Connection failed: ${getErrorMessage(error)}`)
-  } finally {
-    isConnecting.value = false
-  }
-}
-
-async function handleClearCredentials() {
-  try {
-    await ElMessageBox.confirm(
-      'Are you sure you want to clear saved credentials?',
-      'Confirm Clear',
-      { confirmButtonText: 'Confirm', cancelButtonText: 'Cancel', type: 'warning' },
-    )
-    clearSavedCredentials()
-    credentials.appId = ''
-    credentials.appSecret = ''
-    ElMessage.success('Credentials cleared.')
-  } catch {
-    // cancelled
-  }
-}
-
-async function loadUsers() {
-  if (!client.value) return
-
-  loadingUsers.value = true
-  try {
-    const response = await client.value.getUsers({
-      username: userFilters.username || undefined,
-      phone: userFilters.phone || undefined,
-      page: page.value,
-      pageSize: pageSize.value,
-    })
-    users.value = response.items
-    userTotal.value = response.total
-  } catch (error) {
-    ElMessage.error(`Failed to load users: ${getErrorMessage(error)}`)
-  } finally {
-    loadingUsers.value = false
-  }
-}
-
-async function loadApps() {
-  if (!client.value) return
-
-  loadingApps.value = true
-  try {
-    apps.value = await client.value.getApps()
-  } catch (error) {
-    ElMessage.error(`Failed to load apps: ${getErrorMessage(error)}`)
-  } finally {
-    loadingApps.value = false
-  }
-}
-
 async function handleCreateUser() {
-  if (!client.value) return
-
   creatingUser.value = true
   try {
-    await client.value.createUser(createUserForm)
+    await client.createUser(createUserForm)
     ElMessage.success('User created successfully.')
     createUserForm.username = ''
     createUserForm.password = ''
@@ -190,11 +112,9 @@ async function handleCreateUser() {
 }
 
 async function handleCreatePhoneUser() {
-  if (!client.value) return
-
   creatingPhoneUser.value = true
   try {
-    await client.value.createPhoneUser(createPhoneUserForm)
+    await client.createPhoneUser(createPhoneUserForm)
     ElMessage.success('Phone account created successfully.')
     createPhoneUserForm.phone = ''
     createPhoneUserForm.remark = ''
@@ -207,15 +127,13 @@ async function handleCreatePhoneUser() {
 }
 
 async function handleUpdateRemark(row: AdminUser) {
-  if (!client.value) return
-
   try {
     const result = await ElMessageBox.prompt('Enter new remark', 'Update Remark', {
       inputValue: row.remark,
       confirmButtonText: 'Save',
       cancelButtonText: 'Cancel',
     })
-    await client.value.updateUserRemark(row.userId, result.value)
+    await client.updateUserRemark(row.userId, result.value)
     ElMessage.success('Remark updated.')
     await loadUsers()
   } catch (error) {
@@ -226,15 +144,13 @@ async function handleUpdateRemark(row: AdminUser) {
 }
 
 async function handleToggleUserStatus(row: AdminUser) {
-  if (!client.value) return
-
   try {
     await ElMessageBox.confirm(
       `Are you sure you want to ${row.isActive ? 'disable' : 'enable'} user "${row.username}"?`,
       'Confirm Action',
       { confirmButtonText: 'Confirm', cancelButtonText: 'Cancel', type: 'warning' },
     )
-    await client.value.updateUserStatus(row.userId, !row.isActive)
+    await client.updateUserStatus(row.userId, !row.isActive)
     ElMessage.success('User status updated.')
     await loadUsers()
   } catch (error) {
@@ -245,11 +161,9 @@ async function handleToggleUserStatus(row: AdminUser) {
 }
 
 async function handleCreateApp() {
-  if (!client.value) return
-
   creatingApp.value = true
   try {
-    const result = await client.value.createApp(createAppForm)
+    const result = await client.createApp(createAppForm)
     latestCreatedAppSecret.value = result.appSecret
     ElMessage.success('App created. Please save the AppSecret immediately.')
     createAppForm.appName = ''
@@ -272,14 +186,14 @@ function fillCallbackForm(app: AdminApp) {
 }
 
 async function handleSaveCallback() {
-  if (!client.value || !callbackForm.appId) {
+  if (!callbackForm.appId) {
     ElMessage.warning('Please select an app first.')
     return
   }
 
   savingCallback.value = true
   try {
-    await client.value.updateCallback(callbackForm.appId, callbackForm)
+    await client.updateCallback(callbackForm.appId, callbackForm)
     ElMessage.success('Callback configuration saved.')
     await loadApps()
   } catch (error) {
@@ -290,14 +204,14 @@ async function handleSaveCallback() {
 }
 
 async function handleRevokeToken() {
-  if (!client.value || !tokenForm.refreshToken) {
+  if (!tokenForm.refreshToken) {
     ElMessage.warning('Please enter a refresh token.')
     return
   }
 
   revokingToken.value = true
   try {
-    await client.value.revokeRefreshToken(tokenForm.refreshToken)
+    await client.revokeRefreshToken(tokenForm.refreshToken)
     ElMessage.success('Refresh token revoked.')
     tokenForm.refreshToken = ''
   } catch (error) {
@@ -318,10 +232,14 @@ function handlePageSizeChange(nextPageSize: number) {
   void loadUsers()
 }
 
-onMounted(() => {
-  const saved = loadSavedCredentials()
-  if (saved.appId && saved.appSecret) {
-    connect()
+onMounted(async () => {
+  try {
+    await client.testConnection()
+    isConnected.value = true
+    await Promise.all([loadUsers(), loadApps()])
+  } catch (error) {
+    isConnected.value = false
+    ElMessage.error(`Connection failed: ${getErrorMessage(error)}`)
   }
 })
 </script>
@@ -336,35 +254,10 @@ onMounted(() => {
           Manage users, app registrations, callbacks, and revoke refresh tokens.
         </p>
       </div>
-      <el-tag :type="isConnected ? 'success' : 'info'" size="large">
+      <el-tag :type="isConnected ? 'success' : 'danger'" size="large">
         {{ isConnected ? 'Connected' : 'Disconnected' }}
       </el-tag>
     </header>
-
-    <el-card shadow="never" class="panel">
-      <template #header>
-        <div class="panel-header">
-          <span>Authentication</span>
-          <div class="header-actions">
-            <el-button type="danger" text @click="handleClearCredentials">
-              Clear Credentials
-            </el-button>
-            <el-button type="primary" :loading="isConnecting" @click="connect">
-              {{ isConnected ? 'Reconnect' : 'Connect' }}
-            </el-button>
-          </div>
-        </div>
-      </template>
-
-      <el-form label-position="top" class="connection-grid">
-        <el-form-item label="Admin AppId">
-          <el-input v-model="credentials.appId" placeholder="Enter AppId" />
-        </el-form-item>
-        <el-form-item label="Admin AppSecret">
-          <el-input v-model="credentials.appSecret" placeholder="Enter AppSecret" show-password />
-        </el-form-item>
-      </el-form>
-    </el-card>
 
     <el-tabs v-model="activeTab" class="panel" stretch>
       <el-tab-pane label="User Management" name="users">

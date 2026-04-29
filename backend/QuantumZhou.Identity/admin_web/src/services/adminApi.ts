@@ -1,10 +1,5 @@
 import axios, { type AxiosInstance } from 'axios'
 
-export interface AdminCredentials {
-  appId: string
-  appSecret: string
-}
-
 export interface AdminPagedResponse<T> {
   items: T[]
   total: number
@@ -59,13 +54,9 @@ export interface AdminUpdateCallbackRequest {
 class AdminApiClient {
   private client: AxiosInstance
 
-  constructor(credentials: AdminCredentials) {
+  constructor() {
     this.client = axios.create({
       timeout: 15000,
-      headers: {
-        'X-Admin-AppId': credentials.appId,
-        'X-Admin-AppSecret': credentials.appSecret,
-      },
     })
   }
 
@@ -121,8 +112,8 @@ class AdminApiClient {
   }
 }
 
-export function createAdminApiClient(credentials: AdminCredentials) {
-  return new AdminApiClient(credentials)
+export function createAdminApiClient() {
+  return new AdminApiClient()
 }
 
 export function getErrorMessage(error: unknown) {

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
 using QuantumZhou.Identity.Database.Repositories;
+using QuantumZhou.Identity.Domain;
 using QuantumZhou.Identity.Domain.Services;
 using QuantumZhou.Identity.Domain.Validators;
 
@@ -12,15 +13,10 @@ namespace QuantumZhou.Identity.Host;
 internal static class AdminApi
 {
     private const string AdminGroupPath = "/api/admin";
-    private const string AdminAppIdHeader = "X-Admin-AppId";
-    private const string AdminAppSecretHeader = "X-Admin-AppSecret";
 
-    public static void MapAdminApi(this WebApplication app, int adminApiPort)
+    public static void MapAdminApi(this WebApplication app)
     {
         var group = app.MapGroup(AdminGroupPath);
-
-        group.AddEndpointFilterFactory((_, next) => invocationContext =>
-            ValidateAdminRequestAsync(invocationContext, next, adminApiPort));
 
         group.MapGet("/users", GetUsersAsync);
         group.MapPost("/users", CreateUserAsync);
@@ -33,34 +29,6 @@ internal static class AdminApi
         group.MapPut("/apps/{appId}/callback", UpdateCallbackAsync);
 
         group.MapPost("/tokens/revoke", RevokeRefreshTokenAsync);
-    }
-
-    private static async ValueTask<object?> ValidateAdminRequestAsync(
-        EndpointFilterInvocationContext context,
-        EndpointFilterDelegate next,
-        int adminApiPort)
-    {
-        var httpContext = context.HttpContext;
-        if (httpContext.Connection.LocalPort != adminApiPort)
-        {
-            return TypedResults.NotFound();
-        }
-
-        var appId = httpContext.Request.Headers[AdminAppIdHeader].ToString();
-        var appSecret = httpContext.Request.Headers[AdminAppSecretHeader].ToString();
-        if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
-        {
-            return TypedResults.Unauthorized();
-        }
-
-        var gatewayValidator = httpContext.RequestServices.GetRequiredService<GatewayValidationService>();
-        var validation = await gatewayValidator.ValidateAsync(appId, appSecret);
-        if (!validation.IsSuccess)
-        {
-            return TypedResults.Json(new AdminApiErrorResponse(validation.ErrorMessage ?? "管理员凭据无效"), statusCode: StatusCodes.Status401Unauthorized);
-        }
-
-        return await next(context);
     }
 
     private static async Task<Ok<AdminPagedResponse<AdminUserListItemResponse>>> GetUsersAsync(

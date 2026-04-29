@@ -31,8 +31,6 @@ public class AuthServiceImplTests
 
     private static JwtOptions CreateJwtOptions() => new() { Issuer = "TestIssuer", Audience = "TestAudience", TokenExpirationHours = 2 };
     private static RefreshTokenOptions CreateRefreshTokenOptions() => new() { RefreshTokenExpirationDays = 7 };
-    private static AdminAppOptions CreateAdminAppOptions() => new() { AppId = "testapp", AppSecret = "testsecret" };
-
     private static Mock<IKeyManager> CreateMockKeyManager()
     {
         var mock = new Mock<IKeyManager>();
@@ -117,7 +115,6 @@ public class AuthServiceImplTests
     {
         return new GatewayValidationService(
             context,
-            CreateAdminAppOptions(),
             NullLogger<GatewayValidationService>.Instance);
     }
 

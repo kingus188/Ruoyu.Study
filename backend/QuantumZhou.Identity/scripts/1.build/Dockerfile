@@ -19,15 +19,14 @@ RUN dotnet publish "src/Host/QuantumZhou.Identity.Host.csproj" -c $BUILD_CONFIGU
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
 WORKDIR /app
 COPY --from=backend-build /app/publish .
-RUN mkdir -p /app/master-key /app/admin-credentials && \
-    chown -R app:app /app/master-key /app/admin-credentials && \
-    chmod -R 755 /app/master-key /app/admin-credentials
+RUN mkdir -p /app/master-key && \
+    chown -R app:app /app/master-key && \
+    chmod -R 755 /app/master-key
 
 EXPOSE 5001
 EXPOSE 5002
-EXPOSE 5010
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:5010/health || exit 1
+  CMD wget --no-verbose --tries=1 --spider http://localhost:5002/health || exit 1
 
 ENTRYPOINT ["dotnet", "QuantumZhou.Identity.Host.dll"]

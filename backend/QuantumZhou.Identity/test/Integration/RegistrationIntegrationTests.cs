@@ -86,8 +86,6 @@ public class RegistrationIntegrationTests : IAsyncLifetime
 
         services.AddLogging();
 
-        services.AddSingleton(new AdminAppOptions { AppId = "testapp", AppSecret = "testsecret" });
-
         _serviceProvider = services.BuildServiceProvider();
 
         _dbContext = _serviceProvider.GetRequiredService<IdentityDbContext>();
@@ -133,7 +131,7 @@ public class RegistrationIntegrationTests : IAsyncLifetime
         var passwordCredentialRepository = scope.ServiceProvider.GetRequiredService<IPasswordCredentialRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-        var gatewayValidator = new GatewayValidationService(dbContext, scope.ServiceProvider.GetRequiredService<AdminAppOptions>(), NullLogger<GatewayValidationService>.Instance);
+        var gatewayValidator = new GatewayValidationService(dbContext, NullLogger<GatewayValidationService>.Instance);
 
         return new AuthServiceImpl(
             keyManager,

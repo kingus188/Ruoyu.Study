@@ -17,7 +17,6 @@ var builder = WebApplication.CreateBuilder(args);
 
 var grpcPort = builder.Configuration.GetValue<int?>("Endpoints:Grpc") ?? 5001;
 var httpPort = builder.Configuration.GetValue<int?>("Endpoints:Http") ?? 5002;
-var adminApiPort = builder.Configuration.GetValue<int?>("Endpoints:AdminApi") ?? 5010;
 
 builder.WebHost.ConfigureKestrel(options =>
 {
@@ -28,10 +27,6 @@ builder.WebHost.ConfigureKestrel(options =>
     options.ListenAnyIP(httpPort, listenOptions =>
     {
         listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1AndHttp2;
-    });
-    options.ListenAnyIP(adminApiPort, listenOptions =>
-    {
-        listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
     });
 });
 
@@ -158,11 +153,6 @@ builder.Services.AddHttpClient<IWechatApiClient, WechatApiClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 
-// ========== 11.5. Admin App Credentials ==========
-var adminAppOptions = AdminAppOptions.LoadFromEnvironmentOrGenerate();
-adminAppOptions.Validate();
-builder.Services.AddSingleton(adminAppOptions);
-
 // ========== 12. Repository Layer ==========
 builder.Services.AddScoped<IAccountRepository, AccountRepository>();
 builder.Services.AddScoped<IPasswordCredentialRepository, PasswordCredentialRepository>();
@@ -250,8 +240,7 @@ lifetime.ApplicationStopping.Register(() =>
 });
 
 
-app.Logger.LogInformation("Admin App configured: AppId={AppId}", app.Services.GetRequiredService<AdminAppOptions>().AppId);
-app.Logger.LogInformation("Service endpoints configured: gRPC={GrpcPort}, HTTP={HttpPort}, AdminApi={AdminApiPort}", grpcPort, httpPort, adminApiPort);
+app.Logger.LogInformation("Service endpoints configured: gRPC={GrpcPort}, HTTP={HttpPort}", grpcPort, httpPort);
 
 // ========== 18. Database Initialization (must happen before KeyManager) ==========
 var autoMigrate = bool.Parse(builder.Configuration["Database:AutoMigrate"] ?? "true");
@@ -294,28 +283,6 @@ app.Logger.LogInformation("KeyManager initialization verified");
 // ========== 19. Health Check Endpoint ==========
 app.UseCors("AdminWeb");
 
-// ========== Static files & SPA for Admin Web (port 5010 only) ==========
-app.MapWhen(context => context.Connection.LocalPort == adminApiPort, adminApp =>
-{
-    adminApp.UseDefaultFiles();
-    adminApp.UseStaticFiles();
-
-    // SPA fallback: non-API, non-health routes return index.html
-    adminApp.MapWhen(context =>
-        !context.Request.Path.StartsWithSegments("/api") &&
-        !context.Request.Path.StartsWithSegments("/.well-known") &&
-        !context.Request.Path.StartsWithSegments("/health"),
-        spaApp =>
-        {
-            spaApp.Use(async (context, next) =>
-            {
-                context.Request.Path = "/index.html";
-                await next();
-            });
-            spaApp.UseStaticFiles();
-        });
-});
-
 app.MapHealthChecks("/health");
 
 // ========== JWKS Rate Limiting ==========
@@ -354,7 +321,7 @@ app.Use(async (context, next) =>
     }
 });
 
-// ========== 21. JWKS Discovery ==========
+// ========== JWKS Discovery ==========
 app.MapGet("/.well-known/jwks", (IKeyManager keyManager) =>
 {
     var key = keyManager.GetCurrentKey();
@@ -376,11 +343,27 @@ app.MapGet("/.well-known/jwks", (IKeyManager keyManager) =>
 
 app.MapGrpcService<AuthServiceImpl>();
 
-app.MapAdminApi(adminApiPort);
+app.MapAdminApi();
 
+// ========== Prometheus Metrics Endpoint ==========
+app.MapPrometheusScrapingEndpoint();
+
+// ========== Static files for Admin Web ==========
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+// Fallback when wwwroot does not contain index.html
 app.MapGet("/", () => "QuantumZhou.Identity Service - Identity Provider");
 
-// ========== 23. Prometheus Metrics Endpoint ==========
-app.MapPrometheusScrapingEndpoint();
+// SPA fallback for Vue Router history mode (all non-API routes → index.html)
+app.MapWhen(_ => true, spaApp =>
+{
+    spaApp.Use(async (context, next) =>
+    {
+        context.Request.Path = "/index.html";
+        await next();
+    });
+    spaApp.UseStaticFiles();
+});
 
 app.Run();

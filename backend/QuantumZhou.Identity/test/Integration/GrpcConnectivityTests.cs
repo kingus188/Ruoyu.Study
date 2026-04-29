@@ -3,9 +3,7 @@ using Grpc.Core;
 using Grpc.Net.Client;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
 using QuantumZhou.Identity.Contract.Protos;
-using QuantumZhou.Identity.Domain;
 using Xunit;
 
 namespace QuantumZhou.Identity.Tests.Integration;
@@ -65,7 +63,6 @@ public class GrpcConnectivityTests : IClassFixture<GrpcServerFixture>
 public class GrpcServerFixture : IAsyncLifetime
 {
     private WebApplicationFactory<Program>? _factory;
-    public (string AppId, string AppSecret) AdminCredentials { get; private set; }
 
     public async Task InitializeAsync()
     {
@@ -86,15 +83,6 @@ public class GrpcServerFixture : IAsyncLifetime
             });
 
         _factory.CreateClient();
-
-        AdminCredentials = await GetAdminCredentialsAsync();
-    }
-
-    private async Task<(string AppId, string AppSecret)> GetAdminCredentialsAsync()
-    {
-        using var scope = _factory!.Services.CreateScope();
-        var adminOptions = scope.ServiceProvider.GetRequiredService<AdminAppOptions>();
-        return (adminOptions.AppId, adminOptions.AppSecret);
     }
 
     public HttpClient CreateHttpClient()

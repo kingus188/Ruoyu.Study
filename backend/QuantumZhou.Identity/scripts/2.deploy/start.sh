@@ -7,7 +7,6 @@ CONTAINER_NAME="quantumzhou-identity"
 
 GRPC_PORT=5001
 HTTP_PORT=5002
-ADMIN_PORT=5010
 
 DB_HOST="10.13.13.5"
 DB_PORT="5432"
@@ -26,7 +25,7 @@ fi
 
 # Data directories
 DATA_DIR="$SCRIPT_DIR/data"
-mkdir -p "$DATA_DIR/master-key" "$DATA_DIR/admin-credentials"
+mkdir -p "$DATA_DIR/master-key"
 chown -R 1000:1000 "$DATA_DIR" 2>/dev/null || true
 
 # Run single container with all services
@@ -35,21 +34,17 @@ docker run -d \
     --restart unless-stopped \
     -p "${GRPC_PORT}:5001" \
     -p "${HTTP_PORT}:5002" \
-    -p "${ADMIN_PORT}:5010" \
     -e TZ=Asia/Shanghai \
     -e Endpoints__Grpc=5001 \
     -e Endpoints__Http=5002 \
-    -e Endpoints__AdminApi=5010 \
     -e Database__Provider="PostgreSQL" \
     -e ConnectionStrings__PostgreSQL="${CONNECTION_STRING}" \
     -v "${DATA_DIR}/master-key:/app/master-key" \
-    -v "${DATA_DIR}/admin-credentials:/app/admin-credentials" \
     "$IMAGE"
 
 echo ""
 echo "QuantumZhou.Identity Unified Service Started"
-echo "  gRPC Port:      ${GRPC_PORT}"
-echo "  HTTP Port:      ${HTTP_PORT}"
-echo "  Admin/Web Port: ${ADMIN_PORT}"
+echo "  gRPC Port: ${GRPC_PORT}"
+echo "  HTTP Port: ${HTTP_PORT} (API + JWKS + Admin Web)"
 echo "=== Real-time Logs ==="
 docker logs -f -t "$CONTAINER_NAME"
