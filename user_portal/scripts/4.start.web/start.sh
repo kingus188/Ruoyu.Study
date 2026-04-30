@@ -3,6 +3,7 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WEB_HTTP_PORT="1080"
+API_HTTP_PORT="5003"
 IMAGE_NAME="ruoyu.user.web:$(date +%Y%m%d)"
 CONTAINER_NAME="ruoyu-user-web"
 
@@ -25,7 +26,7 @@ docker run -d \
 
 echo "${CONTAINER_NAME} started"
 echo "-> HTTP Port: ${WEB_HTTP_PORT} -> 80 (nginx)"
-echo "-> API Proxy: /api/* -> http://host.docker.internal:5003"
+echo "-> API Proxy: /api/* -> http://host.docker.internal:${API_HTTP_PORT}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Real-time Logs ==="
 docker logs -f -t "$CONTAINER_NAME"
