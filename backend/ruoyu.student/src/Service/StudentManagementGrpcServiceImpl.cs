@@ -1,5 +1,6 @@
 using Grpc.Core;
 using Ruoyu.Study.Student.Contract.Protos;
+using DomainModels = Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Services;
 
 namespace Ruoyu.Study.Student.Service;
@@ -22,6 +23,9 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Name is required"));
 
+        if (request.Grade == Grade.Unspecified)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Grade is required"));
+
         if (request.IdentityAccountIds.Count == 0)
             throw new RpcException(new Status(StatusCode.InvalidArgument, "At least one Identity Account ID is required"));
 
@@ -31,7 +35,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
 
         var model = await _profileService.CreateAsync(
             request.Name.Trim(),
-            request.Grade,
+            (DomainModels.Grade)request.Grade,
             request.IdentityAccountIds.ToList()).ConfigureAwait(false);
 
         return ToDto(model);
@@ -66,7 +70,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
             userIds = request.IdentityAccountIds.ToList();
         }
 
-        var result = await _profileService.UpdateAsync(studentId, request.Name.Trim(), request.Grade, userIds).ConfigureAwait(false);
+        var result = await _profileService.UpdateAsync(studentId, request.Name.Trim(), (DomainModels.Grade)request.Grade, userIds).ConfigureAwait(false);
 
         return new BoolResponse { Success = result, ErrorMessage = result ? "" : "Student not found" };
     }
@@ -87,7 +91,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         var pageSize = Math.Clamp(request.PageSize > 0 ? request.PageSize : 20, 1, 100);
 
         var nameFilter = string.IsNullOrWhiteSpace(request.Name) ? null : request.Name;
-        var gradeFilter = request.Grade > 0 ? request.Grade : (int?)null;
+        DomainModels.Grade? gradeFilter = request.Grade != Grade.Unspecified ? (DomainModels.Grade)request.Grade : null;
 
         var (items, totalCount) = await _profileService.ListAsync(nameFilter, gradeFilter, page, pageSize).ConfigureAwait(false);
 
@@ -146,11 +150,11 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         return new StudentListResponse { Students = { profiles.Select(ToDto) } };
     }
 
-    private static StudentDto ToDto(Ruoyu.Study.Student.Domain.Models.StudentProfileModel model) => new()
+    private static StudentDto ToDto(DomainModels.StudentProfileModel model) => new()
     {
         Id = model.Id.ToString(),
         Name = model.Name,
-        Grade = model.Grade,
+        Grade = (Grade)model.Grade,
         IdentityAccountIds = { model.UserIds },
         CreatedAt = new DateTimeOffset(model.CreatedAt).ToUnixTimeSeconds(),
         UpdatedAt = new DateTimeOffset(model.UpdatedAt).ToUnixTimeSeconds()

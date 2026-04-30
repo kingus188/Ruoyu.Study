@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Services;
 using Xunit;
 
@@ -20,7 +21,7 @@ public class StudentUserMappingDomainServiceTests : TestBase
 
     private async Task<Guid> CreateTestProfileAsync()
     {
-        var profile = await _profileService.CreateAsync("Test Student", 9, new List<string> { "user-001" });
+        var profile = await _profileService.CreateAsync("Test Student", Grade.Middle3, new List<string> { "user-001" });
         return profile.Id;
     }
 
@@ -101,8 +102,8 @@ public class StudentUserMappingDomainServiceTests : TestBase
     [Fact]
     public async Task GetStudentsByUserIdAsync_ReturnsAllStudentProfiles()
     {
-        var profile1 = await _profileService.CreateAsync("Student 1", 9, new List<string> { "user-001" });
-        var profile2 = await _profileService.CreateAsync("Student 2", 10, new List<string> { "user-001" });
+        var profile1 = await _profileService.CreateAsync("Student 1", Grade.Middle3, new List<string> { "user-001" });
+        var profile2 = await _profileService.CreateAsync("Student 2", Grade.High1, new List<string> { "user-001" });
 
         var students = await _service.GetStudentsByUserIdAsync("user-001");
 
@@ -122,7 +123,7 @@ public class StudentUserMappingDomainServiceTests : TestBase
     [Fact]
     public async Task GetStudentsByUserIdAsync_ReturnsProfilesWithUserIds()
     {
-        await _profileService.CreateAsync("Student 1", 9, new List<string> { "user-001", "user-002" });
+        await _profileService.CreateAsync("Student 1", Grade.Middle3, new List<string> { "user-001", "user-002" });
 
         var students = await _service.GetStudentsByUserIdAsync("user-001");
 

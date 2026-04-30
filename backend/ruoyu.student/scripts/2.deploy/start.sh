@@ -2,7 +2,7 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GRPC_PORT="5005"
+GRPC_PORT="10892"
 IMAGE_NAME="ruoyu.study.student:20260426"
 CONTAINER_NAME="ruoyu-student"
 

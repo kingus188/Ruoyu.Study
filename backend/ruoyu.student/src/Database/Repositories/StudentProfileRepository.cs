@@ -20,7 +20,7 @@ public class StudentProfileRepository : IStudentProfileRepository
         {
             Id = model.Id,
             Name = model.Name,
-            Grade = model.Grade,
+            Grade = (int)model.Grade,
             CreatedAt = model.CreatedAt,
             UpdatedAt = model.UpdatedAt
         };
@@ -36,7 +36,7 @@ public class StudentProfileRepository : IStudentProfileRepository
         {
             Id = entity.Id,
             Name = entity.Name,
-            Grade = entity.Grade,
+            Grade = (Grade)entity.Grade,
             CreatedAt = entity.CreatedAt,
             UpdatedAt = entity.UpdatedAt
         };
@@ -48,7 +48,7 @@ public class StudentProfileRepository : IStudentProfileRepository
         if (entity == null) return false;
 
         entity.Name = model.Name;
-        entity.Grade = model.Grade;
+        entity.Grade = (int)model.Grade;
         entity.UpdatedAt = model.UpdatedAt;
         return true;
     }
@@ -62,7 +62,7 @@ public class StudentProfileRepository : IStudentProfileRepository
         return true;
     }
 
-    public async Task<(List<StudentProfileModel> Items, int TotalCount)> ListAsync(string? nameFilter, int? gradeFilter, int page, int pageSize)
+    public async Task<(List<StudentProfileModel> Items, int TotalCount)> ListAsync(string? nameFilter, Grade? gradeFilter, int page, int pageSize)
     {
         var query = _dbContext.StudentProfiles.AsQueryable();
 
@@ -70,7 +70,7 @@ public class StudentProfileRepository : IStudentProfileRepository
             query = query.Where(s => s.Name.Contains(nameFilter));
 
         if (gradeFilter.HasValue)
-            query = query.Where(s => s.Grade == gradeFilter.Value);
+            query = query.Where(s => s.Grade == (int)gradeFilter.Value);
 
         var totalCount = await query.CountAsync().ConfigureAwait(false);
 
@@ -84,7 +84,7 @@ public class StudentProfileRepository : IStudentProfileRepository
         {
             Id = e.Id,
             Name = e.Name,
-            Grade = e.Grade,
+            Grade = (Grade)e.Grade,
             CreatedAt = e.CreatedAt,
             UpdatedAt = e.UpdatedAt
         }).ToList();

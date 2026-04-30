@@ -11,5 +11,5 @@ public interface IStudentProfileRepository
     Task<StudentProfileModel?> GetByIdAsync(Guid id);
     Task<bool> UpdateAsync(StudentProfileModel model);
     Task<bool> DeleteAsync(Guid id);
-    Task<(List<StudentProfileModel> Items, int TotalCount)> ListAsync(string? nameFilter, int? gradeFilter, int page, int pageSize);
+    Task<(List<StudentProfileModel> Items, int TotalCount)> ListAsync(string? nameFilter, Grade? gradeFilter, int page, int pageSize);
 }

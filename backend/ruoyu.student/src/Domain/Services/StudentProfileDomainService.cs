@@ -23,7 +23,7 @@ public class StudentProfileDomainService
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<StudentProfileModel> CreateAsync(string name, int grade, List<string> userIds)
+    public async Task<StudentProfileModel> CreateAsync(string name, Grade grade, List<string> userIds)
     {
         var model = new StudentProfileModel
         {
@@ -48,7 +48,7 @@ public class StudentProfileDomainService
         return model;
     }
 
-    public async Task<bool> UpdateAsync(Guid id, string name, int grade, List<string>? userIds = null)
+    public async Task<bool> UpdateAsync(Guid id, string name, Grade grade, List<string>? userIds = null)
     {
         var exist = await _repository.GetByIdAsync(id).ConfigureAwait(false);
         if (exist == null) return false;
@@ -98,7 +98,7 @@ public class StudentProfileDomainService
         return true;
     }
 
-    public async Task<(List<StudentProfileModel> Items, int TotalCount)> ListAsync(string? nameFilter, int? gradeFilter, int page, int pageSize)
+    public async Task<(List<StudentProfileModel> Items, int TotalCount)> ListAsync(string? nameFilter, Grade? gradeFilter, int page, int pageSize)
     {
         var (items, totalCount) = await _repository.ListAsync(nameFilter, gradeFilter, page, pageSize).ConfigureAwait(false);
 
