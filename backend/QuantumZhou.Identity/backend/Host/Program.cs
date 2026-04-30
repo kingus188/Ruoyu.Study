@@ -440,6 +440,7 @@ app.MapGet("/.well-known/jwks", (IKeyManager keyManager) =>
 app.MapGrpcService<AuthServiceImpl>();
 
 app.MapAdminApi();
+app.MapGatewayApi();
 
 // ========== Prometheus Metrics Endpoint ==========
 app.MapPrometheusScrapingEndpoint();

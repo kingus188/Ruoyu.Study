@@ -19,8 +19,7 @@ mkdir -p "${VOLUME_PATH}"
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
-  -e TZ=Asia/Shanghai \
-  -p ${HOST_PORT}:6379 \
+  -p "${HOST_PORT}":6379 \
   -v "${VOLUME_PATH}":/data \
   "$IMAGE_NAME" redis-server --requirepass "${REDIS_PASSWORD}"
 
