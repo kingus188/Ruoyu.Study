@@ -14,6 +14,8 @@ DB_NAME="ruoyu_identity"
 DB_USER="postgres"
 DB_PASS="postgres"
 CONNECTION_STRING="Host=${DB_HOST};Port=${DB_PORT};Database=${DB_NAME};Username=${DB_USER};Password=${DB_PASS};"
+ADMIN_USERNAME="admin"
+ADMIN_PASSWORD=""
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     docker stop "$CONTAINER_NAME"
@@ -26,6 +28,11 @@ DATA_DIR="$SCRIPT_DIR/data"
 mkdir -p "$DATA_DIR/master-key"
 chown -R 1000:1000 "$DATA_DIR" 2>/dev/null || true
 
+if [ -z "$ADMIN_PASSWORD" ]; then
+    echo "Please set ADMIN_PASSWORD in start.sh before deployment."
+    exit 1
+fi
+
 docker run -d \
     --name "$CONTAINER_NAME" \
     --restart unless-stopped \
@@ -35,6 +42,9 @@ docker run -d \
     -e APP_TITLE="${CONTAINER_NAME}" \
     -e Database__Provider="PostgreSQL" \
     -e ConnectionStrings__PostgreSQL="${CONNECTION_STRING}" \
+    -e AdminWeb__AdminUsernames__0="${ADMIN_USERNAME}" \
+    -e AdminBootstrap__Username="${ADMIN_USERNAME}" \
+    -e AdminBootstrap__Password="${ADMIN_PASSWORD}" \
     -v "${DATA_DIR}/master-key:/app/master-key" \
     "$IMAGE"
 

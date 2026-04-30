@@ -1,6 +1,10 @@
+using System.Security.Claims;
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
 using QuantumZhou.Identity.Database.Repositories;
@@ -18,41 +22,112 @@ internal static class AdminApi
     {
         var group = app.MapGroup(AdminGroupPath);
 
-        group.AddEndpointFilter(async (efiContext, next) =>
+        group.MapPost("/session/login", LoginAsync).AllowAnonymous();
+        group.MapGet("/session/me", GetCurrentSessionAsync).RequireAuthorization("AdminSession");
+        group.MapPost("/session/logout", (Delegate)LogoutAsync).RequireAuthorization("AdminSession");
+
+        var protectedGroup = group.MapGroup(string.Empty)
+            .RequireAuthorization("AdminSession");
+
+        protectedGroup.MapGet("/users", GetUsersAsync);
+        protectedGroup.MapPost("/users", CreateUserAsync);
+        protectedGroup.MapPost("/users/phone", CreatePhoneUserAsync);
+        protectedGroup.MapPatch("/users/{userId:guid}/remark", UpdateUserRemarkAsync);
+        protectedGroup.MapPatch("/users/{userId:guid}/status", UpdateUserStatusAsync);
+
+        protectedGroup.MapGet("/apps", GetAppsAsync);
+        protectedGroup.MapPost("/apps", CreateAppAsync);
+        protectedGroup.MapPut("/apps/{appId}/callback", UpdateCallbackAsync);
+        protectedGroup.MapDelete("/apps/{appId}", DeleteAppAsync);
+        protectedGroup.MapPost("/apps/{appId}/reset-secret", ResetAppSecretAsync);
+
+        protectedGroup.MapPost("/tokens/revoke", RevokeRefreshTokenAsync);
+    }
+
+    private static async Task<IResult> LoginAsync(
+        AdminLoginRequest request,
+        HttpContext httpContext,
+        ValidatorFactory validatorFactory,
+        IOptions<AdminWebOptions> adminWebOptions)
+    {
+        if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
         {
-            var httpContext = efiContext.HttpContext;
-            var appId = httpContext.Request.Headers["X-Admin-AppId"].FirstOrDefault();
-            var appSecret = httpContext.Request.Headers["X-Admin-AppSecret"].FirstOrDefault();
+            return Results.BadRequest(new AdminApiErrorResponse("用户名和密码不能为空。"));
+        }
 
-            if (string.IsNullOrEmpty(appId) || string.IsNullOrEmpty(appSecret))
-            {
-                return Results.Json(new { message = "X-Admin-AppId and X-Admin-AppSecret headers are required." }, statusCode: 401);
-            }
-
-            var validationService = httpContext.RequestServices.GetRequiredService<GatewayValidationService>();
-            var result = await validationService.ValidateAsync(appId, appSecret);
-
-            if (!result.IsSuccess)
-            {
-                return Results.Json(new { message = $"Admin authentication failed: {result.ErrorMessage}" }, statusCode: 401);
-            }
-
-            return await next(efiContext);
+        var validator = validatorFactory.GetValidator(IdentityConstants.GrantTypePassword);
+        var result = await validator.ValidateAsync(new ValidationRequest
+        {
+            GrantType = IdentityConstants.GrantTypePassword,
+            Username = request.Username.Trim(),
+            Password = request.Password
         });
 
-        group.MapGet("/users", GetUsersAsync);
-        group.MapPost("/users", CreateUserAsync);
-        group.MapPost("/users/phone", CreatePhoneUserAsync);
-        group.MapPatch("/users/{userId:guid}/remark", UpdateUserRemarkAsync);
-        group.MapPatch("/users/{userId:guid}/status", UpdateUserStatusAsync);
+        if (!result.IsSuccess || result.Account == null)
+        {
+            return Results.Json(new { message = result.ErrorMessage ?? "登录失败。" }, statusCode: StatusCodes.Status401Unauthorized);
+        }
 
-        group.MapGet("/apps", GetAppsAsync);
-        group.MapPost("/apps", CreateAppAsync);
-        group.MapPut("/apps/{appId}/callback", UpdateCallbackAsync);
-        group.MapDelete("/apps/{appId}", DeleteAppAsync);
-        group.MapPost("/apps/{appId}/reset-secret", ResetAppSecretAsync);
+        var username = result.DisplayName ?? request.Username.Trim();
+        if (!IsAdminUsernameAllowed(username, adminWebOptions.Value))
+        {
+            return Results.Json(new { message = "当前账号未被授予管理后台访问权限。" }, statusCode: StatusCodes.Status403Forbidden);
+        }
 
-        group.MapPost("/tokens/revoke", RevokeRefreshTokenAsync);
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, result.Account.Id.ToString()),
+            new(ClaimTypes.Name, username),
+            new("admin_access", "true")
+        };
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        var principal = new ClaimsPrincipal(identity);
+
+        await httpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            principal,
+            new AuthenticationProperties
+            {
+                IsPersistent = request.RememberMe,
+                AllowRefresh = true,
+                ExpiresUtc = DateTimeOffset.UtcNow.AddHours(request.RememberMe ? 7 * 24 : 12)
+            });
+
+        return Results.Ok(new AdminSessionResponse(
+            result.Account.Id.ToString(),
+            username,
+            true,
+            AdminUsernamesConfigured: adminWebOptions.Value.AdminUsernames.Length > 0));
+    }
+
+    private static Ok<AdminSessionResponse> GetCurrentSessionAsync(
+        ClaimsPrincipal user,
+        IOptions<AdminWebOptions> adminWebOptions)
+    {
+        var accountId = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var username = user.Identity?.Name ?? string.Empty;
+        return TypedResults.Ok(new AdminSessionResponse(
+            accountId,
+            username,
+            true,
+            adminWebOptions.Value.AdminUsernames.Length > 0));
+    }
+
+    private static async Task<IResult> LogoutAsync(HttpContext httpContext)
+    {
+        await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        return TypedResults.Ok(new AdminOperationResponse(true, "已退出登录。"));
+    }
+
+    private static bool IsAdminUsernameAllowed(string username, AdminWebOptions options)
+    {
+        if (options.AdminUsernames.Length == 0)
+        {
+            return true;
+        }
+
+        return options.AdminUsernames.Any(item =>
+            string.Equals(item?.Trim(), username, StringComparison.OrdinalIgnoreCase));
     }
 
     private static async Task<Ok<AdminPagedResponse<AdminUserListItemResponse>>> GetUsersAsync(
@@ -423,6 +498,14 @@ internal static class AdminApi
 }
 
 internal sealed record AdminApiErrorResponse(string Message);
+
+internal sealed record AdminLoginRequest(string Username, string Password, bool RememberMe);
+
+internal sealed record AdminSessionResponse(
+    string AccountId,
+    string Username,
+    bool IsAuthenticated,
+    bool AdminUsernamesConfigured);
 
 internal sealed record AdminPagedResponse<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
 

@@ -51,52 +51,39 @@ export interface AdminUpdateCallbackRequest {
   isActive: boolean
 }
 
-export interface ConnectionConfig {
-  serviceUrl: string
-  appId: string
-  appSecret: string
+export interface AdminSession {
+  accountId: string
+  username: string
+  isAuthenticated: boolean
+  adminUsernamesConfigured: boolean
 }
-
-const STORAGE_KEY = 'qz_identity_admin_config'
 
 class AdminApiClient {
   private client: AxiosInstance
-  private _appId = ''
-  private _appSecret = ''
 
   constructor() {
     this.client = axios.create({
       timeout: 15000,
+      withCredentials: true,
     })
-
-    this.client.interceptors.request.use((config) => {
-      if (this._appId) {
-        config.headers['X-Admin-AppId'] = this._appId
-      }
-      if (this._appSecret) {
-        config.headers['X-Admin-AppSecret'] = this._appSecret
-      }
-      return config
-    })
-  }
-
-  configure(config: ConnectionConfig) {
-    const baseUrl = config.serviceUrl.replace(/\/+$/, '')
-    this.client.defaults.baseURL = baseUrl
-    this._appId = config.appId
-    this._appSecret = config.appSecret
-  }
-
-  getConnectionConfig(): ConnectionConfig {
-    return {
-      serviceUrl: this.client.defaults.baseURL || '',
-      appId: this._appId,
-      appSecret: this._appSecret,
-    }
   }
 
   async testConnection(): Promise<void> {
-    await this.client.get<AdminApp[]>('/api/admin/apps')
+    await this.getCurrentSession()
+  }
+
+  async login(payload: { username: string; password: string; rememberMe: boolean }) {
+    const response = await this.client.post<AdminSession>('/api/admin/session/login', payload)
+    return response.data
+  }
+
+  async getCurrentSession() {
+    const response = await this.client.get<AdminSession>('/api/admin/session/me')
+    return response.data
+  }
+
+  async logout() {
+    await this.client.post('/api/admin/session/logout')
   }
 
   async getUsers(params: { username?: string; phone?: string; page?: number; pageSize?: number }) {
@@ -173,7 +160,10 @@ export function getErrorMessage(error: unknown) {
       return data.message
     }
     if (error.response?.status === 401) {
-      return 'Authentication failed. Please check your AppId and AppSecret.'
+      return '登录状态无效，请重新登录。'
+    }
+    if (error.response?.status === 403) {
+      return '当前账号没有管理后台访问权限。'
     }
     return error.message
   }
@@ -183,30 +173,4 @@ export function getErrorMessage(error: unknown) {
   }
 
   return 'Unknown error occurred.'
-}
-
-export function saveConnectionConfig(config: ConnectionConfig) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(config))
-  } catch {
-    // ignore storage errors
-  }
-}
-
-export function loadConnectionConfig(): ConnectionConfig | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-    return JSON.parse(raw) as ConnectionConfig
-  } catch {
-    return null
-  }
-}
-
-export function clearConnectionConfig() {
-  try {
-    localStorage.removeItem(STORAGE_KEY)
-  } catch {
-    // ignore storage errors
-  }
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import axios from 'axios'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -21,10 +22,8 @@ import {
 import {
   createAdminApiClient,
   getErrorMessage,
-  saveConnectionConfig,
-  loadConnectionConfig,
-  clearConnectionConfig,
   type AdminApp,
+  type AdminSession,
   type AdminUser,
 } from './services/adminApi'
 
@@ -47,17 +46,19 @@ const showSecretDialog = ref(false)
 const secretDialogTitle = ref('')
 const resettingSecret = ref(false)
 const deletingApp = ref(false)
-const isConnected = ref(false)
-const connectingIdentity = ref(false)
+const isAuthenticated = ref(false)
+const checkingSession = ref(true)
+const loggingIn = ref(false)
 const sidebarOpen = ref(false)
+const session = ref<AdminSession | null>(null)
 const lastRefreshTime = ref('')
 
 const client = createAdminApiClient()
 
-const connectionForm = reactive({
-  serviceUrl: '',
-  appId: '',
-  appSecret: '',
+const loginForm = reactive({
+  username: '',
+  password: '',
+  rememberMe: true,
 })
 
 const navItems = [
@@ -68,44 +69,9 @@ const navItems = [
 ]
 
 const currentNavLabel = computed(() => navItems.find((n) => n.key === activeTab.value)?.label ?? '')
-
 const activeUsersCount = computed(() => users.value.filter((u) => u.isActive).length)
 const activeAppsCount = computed(() => apps.value.filter((a) => a.isActive).length)
-
-function updateRefreshTime() {
-  lastRefreshTime.value = new Date().toLocaleTimeString()
-}
-
-async function loadUsers() {
-  loadingUsers.value = true
-  try {
-    const response = await client.getUsers({
-      username: userFilters.username || undefined,
-      phone: userFilters.phone || undefined,
-      page: page.value,
-      pageSize: pageSize.value,
-    })
-    users.value = response.items
-    userTotal.value = response.total
-    updateRefreshTime()
-  } catch (error) {
-    ElMessage.error(`Failed to load users: ${getErrorMessage(error)}`)
-  } finally {
-    loadingUsers.value = false
-  }
-}
-
-async function loadApps() {
-  loadingApps.value = true
-  try {
-    apps.value = await client.getApps()
-    updateRefreshTime()
-  } catch (error) {
-    ElMessage.error(`Failed to load apps: ${getErrorMessage(error)}`)
-  } finally {
-    loadingApps.value = false
-  }
-}
+const showWhitelistWarning = computed(() => session.value?.adminUsernamesConfigured === false)
 
 const userFilters = reactive({
   username: '',
@@ -142,57 +108,122 @@ const tokenForm = reactive({
 
 const selectedApp = computed(() => apps.value.find((item) => item.appId === callbackForm.appId) ?? null)
 
-function formatDate(timestamp?: number | null) {
-  if (!timestamp) return '-'
-  return new Date(timestamp * 1000).toLocaleString()
+function updateRefreshTime() {
+  lastRefreshTime.value = new Date().toLocaleTimeString()
 }
 
-async function handleConnect() {
-  if (!connectionForm.serviceUrl) {
-    ElMessage.warning('Please enter the Identity Service URL.')
-    return
-  }
-  if (!connectionForm.appId) {
-    ElMessage.warning('Please enter the AppId.')
-    return
-  }
-  if (!connectionForm.appSecret) {
-    ElMessage.warning('Please enter the AppSecret.')
-    return
-  }
-
-  connectingIdentity.value = true
-  try {
-    client.configure({
-      serviceUrl: connectionForm.serviceUrl,
-      appId: connectionForm.appId,
-      appSecret: connectionForm.appSecret,
-    })
-    await client.testConnection()
-    isConnected.value = true
-    saveConnectionConfig({
-      serviceUrl: connectionForm.serviceUrl,
-      appId: connectionForm.appId,
-      appSecret: connectionForm.appSecret,
-    })
-    ElMessage.success('Connected to Identity Service successfully.')
-    await Promise.all([loadUsers(), loadApps()])
-  } catch (error) {
-    isConnected.value = false
-    ElMessage.error(`Connection failed: ${getErrorMessage(error)}`)
-  } finally {
-    connectingIdentity.value = false
-  }
-}
-
-function handleDisconnect() {
-  isConnected.value = false
+function resetAdminState() {
+  isAuthenticated.value = false
+  session.value = null
   users.value = []
   apps.value = []
   userTotal.value = 0
-  clearConnectionConfig()
-  connectionForm.appSecret = ''
-  ElMessage.info('Disconnected from Identity Service.')
+  page.value = 1
+  activeTab.value = 'users'
+  callbackForm.appId = ''
+  callbackForm.callbackUrl = ''
+  callbackForm.ttlSeconds = 3600
+  callbackForm.isActive = true
+  tokenForm.refreshToken = ''
+  sidebarOpen.value = false
+}
+
+function isUnauthorized(error: unknown) {
+  return axios.isAxiosError(error) && error.response?.status === 401
+}
+
+function handleApiError(prefix: string, error: unknown) {
+  if (isUnauthorized(error)) {
+    resetAdminState()
+    ElMessage.error('登录状态已失效，请重新登录。')
+    return
+  }
+
+  ElMessage.error(`${prefix}: ${getErrorMessage(error)}`)
+}
+
+async function restoreSession() {
+  checkingSession.value = true
+  try {
+    session.value = await client.getCurrentSession()
+    isAuthenticated.value = true
+    await Promise.all([loadUsers(), loadApps()])
+  } catch (error) {
+    if (!isUnauthorized(error)) {
+      ElMessage.error(`会话检查失败: ${getErrorMessage(error)}`)
+    }
+    resetAdminState()
+  } finally {
+    checkingSession.value = false
+  }
+}
+
+async function handleLogin() {
+  if (!loginForm.username || !loginForm.password) {
+    ElMessage.warning('请输入用户名和密码。')
+    return
+  }
+
+  loggingIn.value = true
+  try {
+    session.value = await client.login(loginForm)
+    isAuthenticated.value = true
+    ElMessage.success('登录成功。')
+    await Promise.all([loadUsers(), loadApps()])
+  } catch (error) {
+    resetAdminState()
+    ElMessage.error(`登录失败: ${getErrorMessage(error)}`)
+  } finally {
+    loggingIn.value = false
+  }
+}
+
+async function handleLogout() {
+  try {
+    await client.logout()
+  } catch {
+    // ignore logout errors and clear local state
+  } finally {
+    resetAdminState()
+    loginForm.password = ''
+    ElMessage.info('已退出登录。')
+  }
+}
+
+async function loadUsers() {
+  loadingUsers.value = true
+  try {
+    const response = await client.getUsers({
+      username: userFilters.username || undefined,
+      phone: userFilters.phone || undefined,
+      page: page.value,
+      pageSize: pageSize.value,
+    })
+    users.value = response.items
+    userTotal.value = response.total
+    updateRefreshTime()
+  } catch (error) {
+    handleApiError('Failed to load users', error)
+  } finally {
+    loadingUsers.value = false
+  }
+}
+
+async function loadApps() {
+  loadingApps.value = true
+  try {
+    apps.value = await client.getApps()
+    updateRefreshTime()
+  } catch (error) {
+    handleApiError('Failed to load apps', error)
+  } finally {
+    loadingApps.value = false
+  }
+}
+
+function formatDate(timestamp?: number | null) {
+  if (!timestamp) return '-'
+  return new Date(timestamp * 1000).toLocaleString()
 }
 
 async function handleCreateUser() {
@@ -209,7 +240,7 @@ async function handleCreateUser() {
     createUserForm.remark = ''
     await loadUsers()
   } catch (error) {
-    ElMessage.error(`Failed to create user: ${getErrorMessage(error)}`)
+    handleApiError('Failed to create user', error)
   } finally {
     creatingUser.value = false
   }
@@ -228,7 +259,7 @@ async function handleCreatePhoneUser() {
     createPhoneUserForm.remark = ''
     await loadUsers()
   } catch (error) {
-    ElMessage.error(`Failed to create phone user: ${getErrorMessage(error)}`)
+    handleApiError('Failed to create phone user', error)
   } finally {
     creatingPhoneUser.value = false
   }
@@ -246,7 +277,7 @@ async function handleUpdateRemark(row: AdminUser) {
     await loadUsers()
   } catch (error) {
     if (error !== 'cancel' && error !== 'close') {
-      ElMessage.error(`Failed to update remark: ${getErrorMessage(error)}`)
+      handleApiError('Failed to update remark', error)
     }
   }
 }
@@ -263,7 +294,7 @@ async function handleToggleUserStatus(row: AdminUser) {
     await loadUsers()
   } catch (error) {
     if (error !== 'cancel' && error !== 'close') {
-      ElMessage.error(`Failed to update status: ${getErrorMessage(error)}`)
+      handleApiError('Failed to update status', error)
     }
   }
 }
@@ -285,7 +316,7 @@ async function handleCreateApp() {
     createAppForm.ttlSeconds = 3600
     await loadApps()
   } catch (error) {
-    ElMessage.error(`Failed to create app: ${getErrorMessage(error)}`)
+    handleApiError('Failed to create app', error)
   } finally {
     creatingApp.value = false
   }
@@ -304,7 +335,7 @@ async function handleDeleteApp(row: AdminApp) {
     await loadApps()
   } catch (error) {
     if (error !== 'cancel' && error !== 'close') {
-      ElMessage.error(`Failed to delete app: ${getErrorMessage(error)}`)
+      handleApiError('Failed to delete app', error)
     }
   } finally {
     deletingApp.value = false
@@ -327,7 +358,7 @@ async function handleResetSecret(row: AdminApp) {
     await loadApps()
   } catch (error) {
     if (error !== 'cancel' && error !== 'close') {
-      ElMessage.error(`Failed to reset secret: ${getErrorMessage(error)}`)
+      handleApiError('Failed to reset secret', error)
     }
   } finally {
     resettingSecret.value = false
@@ -371,7 +402,7 @@ async function handleSaveCallback() {
     ElMessage.success('Callback configuration saved.')
     await loadApps()
   } catch (error) {
-    ElMessage.error(`Failed to save callback: ${getErrorMessage(error)}`)
+    handleApiError('Failed to save callback', error)
   } finally {
     savingCallback.value = false
   }
@@ -389,7 +420,7 @@ async function handleRevokeToken() {
     ElMessage.success('Refresh token revoked.')
     tokenForm.refreshToken = ''
   } catch (error) {
-    ElMessage.error(`Revocation failed: ${getErrorMessage(error)}`)
+    handleApiError('Revocation failed', error)
   } finally {
     revokingToken.value = false
   }
@@ -413,19 +444,59 @@ async function refreshAll() {
 
 onMounted(() => {
   document.title = appTitle.value
-  const saved = loadConnectionConfig()
-  if (saved) {
-    connectionForm.serviceUrl = saved.serviceUrl
-    connectionForm.appId = saved.appId
-    connectionForm.appSecret = saved.appSecret
-    void handleConnect()
-  }
+  void restoreSession()
 })
 </script>
 
 <template>
-  <div class="admin-layout">
-    <!-- Sidebar -->
+  <div v-if="checkingSession" class="auth-page">
+    <el-card shadow="never" class="auth-card">
+      <div class="auth-loading">Checking admin session...</div>
+    </el-card>
+  </div>
+
+  <div v-else-if="!isAuthenticated" class="auth-page">
+    <el-card shadow="never" class="auth-card">
+      <template #header>
+        <div class="panel-header">
+          <span><el-icon style="margin-right: 6px; vertical-align: middle"><Lock /></el-icon>Admin Sign In</span>
+        </div>
+      </template>
+
+      <el-alert type="info" :closable="false" show-icon style="margin-bottom: 20px">
+        <template #title>
+          管理后台已切换为同源登录态模式。请直接使用后台账号登录，不再需要填写 AppId 或 AppSecret。
+        </template>
+      </el-alert>
+
+      <el-form label-position="top" @submit.prevent="handleLogin">
+        <el-form-item label="Username">
+          <el-input v-model="loginForm.username" placeholder="Enter admin username" :disabled="loggingIn">
+            <template #prefix><el-icon><User /></el-icon></template>
+          </el-input>
+        </el-form-item>
+        <el-form-item label="Password">
+          <el-input
+            v-model="loginForm.password"
+            show-password
+            placeholder="Enter password"
+            :disabled="loggingIn"
+            @keyup.enter="handleLogin"
+          >
+            <template #prefix><el-icon><Lock /></el-icon></template>
+          </el-input>
+        </el-form-item>
+        <el-checkbox v-model="loginForm.rememberMe" :disabled="loggingIn" style="margin-bottom: 20px">
+          Remember me for 7 days
+        </el-checkbox>
+        <el-button type="primary" :icon="Lock" :loading="loggingIn" style="width: 100%" @click="handleLogin">
+          {{ loggingIn ? 'Signing In...' : 'Sign In' }}
+        </el-button>
+      </el-form>
+    </el-card>
+  </div>
+
+  <div v-else class="admin-layout">
     <aside class="sidebar" :class="{ open: sidebarOpen }">
       <div class="sidebar-header">
         <div class="sidebar-logo">QZ</div>
@@ -444,110 +515,36 @@ onMounted(() => {
         </div>
       </nav>
       <div class="sidebar-footer">
-        <div>QuantumZhou.Identity</div>
-        <div style="margin-top: 4px; opacity: 0.7">v1.0.0</div>
+        <div>{{ session?.username || 'Admin' }}</div>
+        <div style="margin-top: 4px; opacity: 0.7">{{ lastRefreshTime ? `Last sync ${lastRefreshTime}` : 'Session active' }}</div>
       </div>
     </aside>
 
-    <!-- Main Content -->
     <div class="main-content">
-      <!-- Top Header -->
       <header class="top-header">
         <div style="display: flex; align-items: center; gap: 12px">
           <button class="mobile-toggle" @click="sidebarOpen = !sidebarOpen">
             <el-icon size="20"><Menu /></el-icon>
           </button>
-          <span class="header-breadcrumb">{{ isConnected ? currentNavLabel : 'Connect to Service' }}</span>
+          <span class="header-breadcrumb">{{ currentNavLabel }}</span>
         </div>
         <div class="header-actions">
-          <el-button
-            v-if="isConnected"
-            :icon="RefreshRight"
-            circle
-            size="small"
-            @click="refreshAll"
-          />
-          <div class="status-badge" :class="isConnected ? 'connected' : 'disconnected'">
+          <el-button :icon="RefreshRight" circle size="small" @click="refreshAll" />
+          <div class="status-badge connected">
             <span class="status-dot" />
-            {{ isConnected ? 'Connected' : 'Disconnected' }}
+            {{ session?.username || 'Authenticated' }}
           </div>
-          <el-button
-            v-if="isConnected"
-            :icon="SwitchButton"
-            circle
-            size="small"
-            type="danger"
-            @click="handleDisconnect"
-          />
+          <el-button :icon="SwitchButton" circle size="small" type="danger" @click="handleLogout" />
         </div>
       </header>
 
-      <!-- Content Area -->
       <main class="content-area">
-        <!-- Connection Configuration (shown when not connected) -->
-        <div v-if="!isConnected" class="connection-panel-wrapper">
-          <el-card shadow="never" class="connection-card">
-            <template #header>
-              <div class="panel-header">
-                <span><el-icon style="margin-right: 6px; vertical-align: middle"><Connection /></el-icon>Connect to Identity Service</span>
-              </div>
-            </template>
+        <el-alert v-if="showWhitelistWarning" type="warning" :closable="false" show-icon style="margin-bottom: 20px">
+          <template #title>
+            当前后端尚未配置 `AdminWeb:AdminUsernames` 白名单，任何有效的密码账号都可以登录管理后台。建议尽快收紧部署配置。
+          </template>
+        </el-alert>
 
-            <el-alert
-              type="info"
-              :closable="false"
-              show-icon
-              style="margin-bottom: 20px"
-            >
-              <template #title>
-                Enter the Identity Service URL and an App's credentials (AppId + AppSecret) to connect. The app must be registered and active in the Identity Service.
-              </template>
-            </el-alert>
-
-            <el-form label-position="top" size="default">
-              <el-form-item label="Service URL">
-                <el-input
-                  v-model="connectionForm.serviceUrl"
-                  placeholder="http://localhost:5002"
-                  :disabled="connectingIdentity"
-                >
-                  <template #prefix><el-icon><Link /></el-icon></template>
-                </el-input>
-              </el-form-item>
-              <el-form-item label="AppId">
-                <el-input
-                  v-model="connectionForm.appId"
-                  placeholder="Enter your AppId"
-                  :disabled="connectingIdentity"
-                >
-                  <template #prefix><el-icon><Key /></el-icon></template>
-                </el-input>
-              </el-form-item>
-              <el-form-item label="AppSecret">
-                <el-input
-                  v-model="connectionForm.appSecret"
-                  show-password
-                  placeholder="Enter your AppSecret"
-                  :disabled="connectingIdentity"
-                >
-                  <template #prefix><el-icon><Lock /></el-icon></template>
-                </el-input>
-              </el-form-item>
-              <el-button
-                type="primary"
-                :icon="Connection"
-                :loading="connectingIdentity"
-                style="width: 100%"
-                @click="handleConnect"
-              >
-                {{ connectingIdentity ? 'Connecting...' : 'Connect' }}
-              </el-button>
-            </el-form>
-          </el-card>
-        </div>
-
-        <!-- Connected Content -->
-        <template v-if="isConnected">
           <!-- Stats Overview -->
           <div class="stats-grid">
             <div class="stat-card">
@@ -885,7 +882,6 @@ onMounted(() => {
               </el-form>
             </el-card>
           </div>
-        </template>
       </main>
     </div>
 

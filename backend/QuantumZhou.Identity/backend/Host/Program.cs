@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using Polly;
 using QuantumZhou.Identity.Database;
+using QuantumZhou.Identity.Database.Entity;
 using QuantumZhou.Identity.Database.Repositories;
 using QuantumZhou.Identity.Domain;
 using QuantumZhou.Identity.Domain.Validators;
@@ -207,6 +209,8 @@ builder.Services.AddHealthChecks()
     .AddDbContextCheck<IdentityDbContext>("database");
 
 var adminWebOrigins = builder.Configuration.GetSection("AdminWeb:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+builder.Services.Configure<AdminWebOptions>(builder.Configuration.GetSection(AdminWebOptions.SectionName));
+builder.Services.Configure<AdminBootstrapOptions>(builder.Configuration.GetSection(AdminBootstrapOptions.SectionName));
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AdminWeb", policy =>
@@ -224,6 +228,48 @@ builder.Services.AddCors(options =>
             .AllowAnyMethod();
     });
 });
+
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "qz_admin_session";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.SlidingExpiration = true;
+        options.ExpireTimeSpan = TimeSpan.FromHours(12);
+        options.Events = new CookieAuthenticationEvents
+        {
+            OnRedirectToLogin = context =>
+            {
+                if (context.Request.Path.StartsWithSegments("/api/admin"))
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return Task.CompletedTask;
+                }
+
+                context.Response.Redirect(context.RedirectUri);
+                return Task.CompletedTask;
+            },
+            OnRedirectToAccessDenied = context =>
+            {
+                if (context.Request.Path.StartsWithSegments("/api/admin"))
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return Task.CompletedTask;
+                }
+
+                context.Response.Redirect(context.RedirectUri);
+                return Task.CompletedTask;
+            }
+        };
+    });
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy("AdminSession", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireClaim("admin_access", "true");
+    });
 
 // ========== 18. Auth Service ==========
 builder.Services.AddScoped<AuthServiceImpl>();
@@ -249,6 +295,9 @@ if (autoMigrate)
     using (var scope = app.Services.CreateScope())
     {
         var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        var adminBootstrapOptions = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<AdminBootstrapOptions>>().Value;
+        var passwordPolicy = scope.ServiceProvider.GetRequiredService<IPasswordPolicy>();
+        var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
         try
         {
             var pendingMigrations = db.Database.GetPendingMigrations();
@@ -261,6 +310,51 @@ if (autoMigrate)
             {
                 app.Logger.LogInformation("No pending migrations. Ensuring database exists...");
                 db.Database.EnsureCreated();
+            }
+
+            var adminUsername = adminBootstrapOptions.Username.Trim();
+            var adminPassword = adminBootstrapOptions.Password;
+            if (!string.IsNullOrWhiteSpace(adminUsername) || !string.IsNullOrWhiteSpace(adminPassword))
+            {
+                if (string.IsNullOrWhiteSpace(adminUsername) || string.IsNullOrWhiteSpace(adminPassword))
+                {
+                    throw new InvalidOperationException("AdminBootstrap.Username and AdminBootstrap.Password must both be configured.");
+                }
+
+                if (!passwordPolicy.Validate(adminPassword, out var passwordError))
+                {
+                    throw new InvalidOperationException($"Admin bootstrap password is invalid: {passwordError}");
+                }
+
+                var existingCredential = await db.PasswordCredentials
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(item => item.Username == adminUsername);
+
+                if (existingCredential == null)
+                {
+                    var account = new AccountEntity
+                    {
+                        Id = Guid.NewGuid(),
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow,
+                        Remark = "Bootstrap admin account"
+                    };
+                    db.Accounts.Add(account);
+                    db.PasswordCredentials.Add(new PasswordCredentialEntity
+                    {
+                        Id = Guid.NewGuid(),
+                        AccountId = account.Id,
+                        Username = adminUsername,
+                        PasswordHash = passwordHasher.HashPassword(adminPassword),
+                        CreatedAt = DateTime.UtcNow
+                    });
+                    await db.SaveChangesAsync();
+                    app.Logger.LogInformation("Bootstrap admin account created: Username={Username}", adminUsername);
+                }
+                else
+                {
+                    app.Logger.LogInformation("Bootstrap admin account already exists: Username={Username}", adminUsername);
+                }
             }
         }
         catch (Exception ex)
@@ -282,6 +376,8 @@ app.Logger.LogInformation("KeyManager initialization verified");
 
 // ========== 19. Health Check Endpoint ==========
 app.UseCors("AdminWeb");
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 
