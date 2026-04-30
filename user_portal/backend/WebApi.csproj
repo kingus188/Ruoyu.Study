@@ -2,14 +2,15 @@
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\QuantumZhou.Identity\src\Contract\QuantumZhou.Identity.Contract.csproj" />
-    <ProjectReference Include="..\..\..\Ruoyu.Study.Grpc.Student\src\Contract\Ruoyu.Study.Student.Contract.csproj" />
+    <ProjectReference Include="..\..\backend\QuantumZhou.Identity\backend\Contract\QuantumZhou.Identity.Contract.csproj" />
+    <ProjectReference Include="..\..\backend\ruoyu.student\src\Contract\Ruoyu.Study.Student.Contract.csproj" />
   </ItemGroup>
 
 </Project>

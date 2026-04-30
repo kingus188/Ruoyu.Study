@@ -2,10 +2,11 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-HTTP_PORT="1080"
-IMAGE_NAME="ruoyu.study.client:$(date +%Y%m%d)"
-CONTAINER_NAME="ruoyu-study-web-client"
-NGINX_CONF="$SCRIPT_DIR/nginx.conf"
+USER_HTTP_PORT="1080"
+IMAGE_NAME="ruoyu-user-portal:$(date +%Y%m%d)"
+CONTAINER_NAME="ruoyu-user-portal"
+IDENTITY_GRPC_PORT="5001"
+STUDENT_GRPC_PORT="5005"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
@@ -20,14 +21,16 @@ docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   --add-host=host.docker.internal:host-gateway \
-  -p "${HTTP_PORT}:80" \
+  -p "${USER_HTTP_PORT}:5003" \
   -e TZ=Asia/Shanghai \
-  -v "$NGINX_CONF:/etc/nginx/nginx.conf:ro" \
+  -e IdentityService__GrpcUrl="http://host.docker.internal:${IDENTITY_GRPC_PORT}" \
+  -e StudentService__GrpcUrl="http://host.docker.internal:${STUDENT_GRPC_PORT}" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
-echo "-> HTTP port: ${HTTP_PORT}"
-echo "-> Config: ${NGINX_CONF}"
+echo "-> HTTP Port: ${USER_HTTP_PORT}"
+echo "-> Identity gRPC: host.docker.internal:${IDENTITY_GRPC_PORT}"
+echo "-> Student gRPC: host.docker.internal:${STUDENT_GRPC_PORT}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Real-time Logs ==="
 docker logs -f -t "$CONTAINER_NAME"

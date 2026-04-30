@@ -29,7 +29,7 @@ builder.Services.AddSingleton(sp =>
 {
     var grpcUrl = builder.Configuration["StudentService:GrpcUrl"] ?? "http://localhost:5005";
     var channel = GrpcChannel.ForAddress(grpcUrl);
-    return new StudentLearningGrpcService.StudentLearningGrpcServiceClient(channel);
+    return new StudentManagementGrpcService.StudentManagementGrpcServiceClient(channel);
 });
 
 var app = builder.Build();
@@ -39,7 +39,7 @@ app.UseCors();
 app.MapPost("/api/auth/sms-login", async (
     SmsLoginRequest request,
     AuthGrpcService.AuthGrpcServiceClient authClient,
-    StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient) =>
+    StudentManagementGrpcService.StudentManagementGrpcServiceClient studentClient) =>
 {
     if (string.IsNullOrWhiteSpace(request.Phone) || string.IsNullOrWhiteSpace(request.Code))
     {
@@ -92,10 +92,10 @@ app.MapPost("/api/auth/sms-login", async (
         try
         {
             var userId = response.UserInfo?.UserId ?? string.Empty;
-            var studentResponse = await studentClient.GetStudentsByUserIdAsync(
-                new GetStudentsByUserIdRequest { UserId = userId });
+            var studentResponse = await studentClient.GetStudentsByIdentityAccountIdAsync(
+                new GetStudentsByAccountIdRequest { AccountId = userId });
 
-            if (studentResponse.Profiles.Count == 0)
+            if (studentResponse.Students.Count == 0)
             {
                 loginResult.HasStudent = false;
                 loginResult.Students = [];
@@ -103,11 +103,11 @@ app.MapPost("/api/auth/sms-login", async (
             else
             {
                 loginResult.HasStudent = true;
-                loginResult.Students = studentResponse.Profiles.Select(p => new StudentInfo
+                loginResult.Students = studentResponse.Students.Select(p => new StudentInfo
                 {
                     Id = p.Id,
                     Name = p.Name,
-                    Grade = p.Grade
+                    Grade = (int)p.Grade
                 }).ToList();
             }
         }
@@ -124,6 +124,31 @@ app.MapPost("/api/auth/sms-login", async (
         return Results.StatusCode(StatusCodes.Status502BadGateway);
     }
 });
+
+var wwwrootPath = Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
+if (Directory.Exists(wwwrootPath))
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+
+    // Serve the SPA entry for non-API routes so deep links still work.
+    app.MapWhen(
+        context => !context.Request.Path.StartsWithSegments("/api") &&
+                   !context.Request.Path.StartsWithSegments("/health"),
+        spaApp =>
+        {
+            spaApp.Use(async (context, next) =>
+            {
+                context.Request.Path = "/index.html";
+                await next();
+            });
+            spaApp.UseStaticFiles();
+        });
+}
+else
+{
+    app.MapGet("/", () => "User WebApi is running.");
+}
 
 app.MapGet("/health", () => Results.Ok("healthy"));
 

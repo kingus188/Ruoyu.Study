@@ -202,47 +202,7 @@
 - 所有项目必须使用**最新**的语言版本
 - 在 `.csproj` 文件中设置：`<LangVersion>latest</LangVersion>`
 
-### 4.2 命名规范
-
-#### 类命名
-- 类名**必须**简单且简短，避免冗长描述性前缀/后缀
-- 去掉不必要的上下文重复词（如项目名、模块名等已由命名空间表达的信息）
-- ✅ 正确：`RegistryEntry`、`ConfigSnapshot`、`HeartbeatService`
-- ❌ 错误：`EngineRegistryEntry`、`InMemoryConfigSnapshot`、`EngineHeartbeatService`
-- 文件名与类名匹配，同样保持简短
-
-#### 方法命名
-- 方法名**优先**使用 `private` 可见性
-- 仅在确实需要跨类访问时才提升为 `internal`
-- **禁止**使用 `public`，除非类型实现了必须公开的接口或被外部程序集引用
-- 可见性优先级：`private` > `internal` > `public`
-
-#### 命名原则
-- **最小暴露**：不必要 public 就不要 public，function 优先 private，实在需要才 internal
-- **职责单一**：每个类只做一件事，如果类承担了多个职责应拆分
-- **简洁优先**：名称应传达意图但不冗余，上下文由命名空间提供
-
-```csharp
-// ✅ Correct: Simple, short, minimal visibility
-namespace MPS.Agent.Engine.Services;
-
-internal class HeartbeatService : BackgroundService
-{
-    private static int DetectPort() { ... }
-    private async Task RegisterIfNeededAsync() { ... }
-}
-
-// ❌ Incorrect: Redundant prefix, unnecessary public
-namespace MPS.Agent.Engine.Services;
-
-public class EngineHeartbeatService : BackgroundService
-{
-    public static int DetectListeningPort() { ... }
-    public async Task RegisterIfNeededAsync() { ... }
-}
-```
-
-### 4.3 代码风格
+### 4.2 代码风格
 
 #### 命名空间声明
 - **必须**使用文件作用域命名空间（分号结尾），**禁止**使用块式大括号
@@ -259,7 +219,7 @@ public class EngineHeartbeatService : BackgroundService
 - 文件名应与类名匹配
 - 使用一致的命名约定
 
-### 4.4 注释和字符串
+### 4.3 注释和字符串
 - 所有注释**必须**使用**英文**
 - 所有输出/显示的字符串字面量**必须**使用**英文**
 - 代码注释和输出消息中**禁止**出现中文字符
@@ -273,12 +233,12 @@ var agent = new AgentService();
 var agent = new AgentService();
 ```
 
-### 4.5 可空引用类型
+### 4.4 可空引用类型
 - 所有新项目**必须**启用可空引用类型
 - 在 `.csproj` 中设置：`<Nullable>enable</Nullable>`
 - 正确处理可空警告，避免不必要的 `!` 操作符
 
-### 4.6 异步编程
+### 4.5 异步编程
 - 异步方法**必须**使用 `Async` 后缀命名
 - 避免使用 `async void`，除非是事件处理程序
 - 优先使用 `Task` 而不是 `ValueTask`（除非性能关键）
@@ -422,10 +382,6 @@ public async Task GetUserAsync_InvalidId_ThrowsNotFoundException()
 - [ ] 无未使用的 using 语句
 - [ ] 启用了可空引用类型
 - [ ] 异步方法命名正确
-- [ ] 类名简短无冗余前缀
-- [ ] 文件名与类名匹配且简短
-- [ ] 可见性最小化（private 优先，internal 次之，public 仅必要时）
-- [ ] 每个类职责单一
 
 ### 8.4 测试合规性
 - [ ] 所有单元测试通过
