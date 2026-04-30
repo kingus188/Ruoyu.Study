@@ -7,7 +7,7 @@ PORTAL_DIR="$REPO_ROOT/user_portal"
 IDENTITY_CONTRACT_DIR="$REPO_ROOT/backend/QuantumZhou.Identity/backend/Contract"
 STUDENT_CONTRACT_DIR="$REPO_ROOT/backend/ruoyu.student/src/Contract"
 DATE=$(date +%Y%m%d)
-IMAGE_NAME="ruoyu-user-portal:${DATE}"
+IMAGE_NAME="ruoyu.user:${DATE}"
 
 if [ ! -f "$PORTAL_DIR/UserPortal.sln" ]; then
     echo "Error: UserPortal.sln not found under build context: $PORTAL_DIR"

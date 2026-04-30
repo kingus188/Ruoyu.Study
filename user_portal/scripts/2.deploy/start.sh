@@ -3,10 +3,10 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 USER_HTTP_PORT="1080"
-IMAGE_NAME="ruoyu-user-portal:$(date +%Y%m%d)"
-CONTAINER_NAME="ruoyu-user-portal"
-IDENTITY_GRPC_PORT="5001"
-STUDENT_GRPC_PORT="5005"
+IMAGE_NAME="ruoyu.user:$(date +%Y%m%d)"
+CONTAINER_NAME="ruoyu-user"
+IDENTITY_GRPC_PORT="10890"
+STUDENT_GRPC_PORT="10892"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
