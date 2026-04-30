@@ -4,18 +4,23 @@
       v-for="particle in particles"
       :key="particle.id"
       class="particle"
+      :class="{ paused: isPaused }"
       :style="particleStyle(particle)"
     />
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 
 const particles = ref([])
+const isPaused = ref(false)
 
 const isMobile = window.matchMedia('(pointer: coarse)').matches
 const particleCount = isMobile ? 8 : 15
+
+let visibilityHandler = null
+let reduceMotionQuery = null
 
 onMounted(() => {
   particles.value = Array.from({ length: particleCount }, (_, i) => ({
@@ -25,6 +30,31 @@ onMounted(() => {
     delay: Math.random() * 20,
     duration: 15 + Math.random() * 10,
   }))
+
+  // 页面不可见时暂停动画（节省 GPU/电池）
+  visibilityHandler = () => {
+    isPaused.value = document.hidden
+  }
+  document.addEventListener('visibilitychange', visibilityHandler)
+
+  // 用户开启「减少动效」时暂停
+  reduceMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+  if (reduceMotionQuery.matches) {
+    isPaused.value = true
+  }
+  reduceMotionQuery.addEventListener('change', (e) => {
+    if (e.matches) isPaused.value = true
+    else isPaused.value = false
+  })
+})
+
+onUnmounted(() => {
+  if (visibilityHandler) {
+    document.removeEventListener('visibilitychange', visibilityHandler)
+  }
+  if (reduceMotionQuery) {
+    reduceMotionQuery.removeEventListener('change', () => {})
+  }
 })
 
 const particleStyle = (particle) => ({
@@ -32,6 +62,7 @@ const particleStyle = (particle) => ({
   top: `${particle.top}%`,
   animationDelay: `${particle.delay}s`,
   animationDuration: `${particle.duration}s`,
+  willChange: 'transform',
 })
 </script>
 
@@ -52,6 +83,10 @@ const particleStyle = (particle) => ({
   border-radius: 50%;
   opacity: 0.1;
   animation: float 20s infinite cubic-bezier(0.45, 0.05, 0.55, 0.95);
+}
+
+.particle.paused {
+  animation-play-state: paused;
 }
 
 @keyframes float {

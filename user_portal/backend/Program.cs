@@ -21,14 +21,48 @@ builder.Services.AddCors(options =>
 builder.Services.AddSingleton(sp =>
 {
     var grpcUrl = builder.Configuration["IdentityService:GrpcUrl"] ?? "http://localhost:5001";
-    var channel = GrpcChannel.ForAddress(grpcUrl);
+    var logger = sp.GetRequiredService<ILogger<Program>>();
+    logger.LogInformation("Connecting to Identity gRPC: {Url}", grpcUrl);
+
+    var handler = new SocketsHttpHandler
+    {
+        ConnectTimeout = TimeSpan.FromSeconds(5),
+        MaxConnectionsPerServer = 10,
+        PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        EnableMultipleHttp2Connections = true,
+    };
+
+    var channel = GrpcChannel.ForAddress(grpcUrl, new GrpcChannelOptions
+    {
+        HttpHandler = handler,
+        MaxRetryAttempts = 3,
+    });
+
     return new AuthGrpcService.AuthGrpcServiceClient(channel);
 });
 
 builder.Services.AddSingleton(sp =>
 {
     var grpcUrl = builder.Configuration["StudentService:GrpcUrl"] ?? "http://localhost:5005";
-    var channel = GrpcChannel.ForAddress(grpcUrl);
+    var logger = sp.GetRequiredService<ILogger<Program>>();
+    logger.LogInformation("Connecting to Student gRPC: {Url}", grpcUrl);
+
+    var handler = new SocketsHttpHandler
+    {
+        ConnectTimeout = TimeSpan.FromSeconds(5),
+        MaxConnectionsPerServer = 10,
+        PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        EnableMultipleHttp2Connections = true,
+    };
+
+    var channel = GrpcChannel.ForAddress(grpcUrl, new GrpcChannelOptions
+    {
+        HttpHandler = handler,
+        MaxRetryAttempts = 3,
+    });
+
     return new StudentManagementGrpcService.StudentManagementGrpcServiceClient(channel);
 });
 
@@ -39,7 +73,9 @@ app.UseCors();
 app.MapPost("/api/auth/sms-login", async (
     SmsLoginRequest request,
     AuthGrpcService.AuthGrpcServiceClient authClient,
-    StudentManagementGrpcService.StudentManagementGrpcServiceClient studentClient) =>
+    StudentManagementGrpcService.StudentManagementGrpcServiceClient studentClient,
+    CancellationToken cancellationToken,
+    ILogger<Program> logger) =>
 {
     if (string.IsNullOrWhiteSpace(request.Phone) || string.IsNullOrWhiteSpace(request.Code))
     {
@@ -62,7 +98,7 @@ app.MapPost("/api/auth/sms-login", async (
             }
         };
 
-        var response = await authClient.GetTokenAsync(grpcRequest);
+        var response = await authClient.GetTokenAsync(grpcRequest, cancellationToken: cancellationToken);
 
         if (!response.Success)
         {
@@ -93,7 +129,8 @@ app.MapPost("/api/auth/sms-login", async (
         {
             var userId = response.UserInfo?.UserId ?? string.Empty;
             var studentResponse = await studentClient.GetStudentsByIdentityAccountIdAsync(
-                new GetStudentsByAccountIdRequest { AccountId = userId });
+                new GetStudentsByAccountIdRequest { AccountId = userId },
+                cancellationToken: cancellationToken);
 
             if (studentResponse.Students.Count == 0)
             {
@@ -111,16 +148,18 @@ app.MapPost("/api/auth/sms-login", async (
                 }).ToList();
             }
         }
-        catch (RpcException)
+        catch (RpcException ex)
         {
+            logger.LogWarning(ex, "学生服务查询失败, UserId: {UserId}", response.UserInfo?.UserId ?? "unknown");
             loginResult.HasStudent = false;
             loginResult.Students = [];
         }
 
         return Results.Ok(loginResult);
     }
-    catch (RpcException)
+    catch (RpcException ex)
     {
+        logger.LogError(ex, "身份服务调用失败, Phone: {Phone}", request.Phone);
         return Results.StatusCode(StatusCodes.Status502BadGateway);
     }
 });

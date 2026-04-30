@@ -16,7 +16,7 @@
 }
 
 .brand-name {
-  font-family: 'Noto Serif SC', serif;
+  font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
   letter-spacing: 0.2em;
 }
 

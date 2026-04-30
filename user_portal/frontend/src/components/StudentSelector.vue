@@ -292,7 +292,7 @@ const formatMeta = (student) => {
 }
 
 .selector-title {
-  font-family: 'Noto Serif SC', serif;
+  font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
   font-size: 22px;
   color: #44403c;
   margin-bottom: 8px;
