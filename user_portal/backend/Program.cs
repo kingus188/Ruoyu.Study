@@ -125,30 +125,7 @@ app.MapPost("/api/auth/sms-login", async (
     }
 });
 
-var wwwrootPath = Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
-if (Directory.Exists(wwwrootPath))
-{
-    app.UseDefaultFiles();
-    app.UseStaticFiles();
-
-    // Serve the SPA entry for non-API routes so deep links still work.
-    app.MapWhen(
-        context => !context.Request.Path.StartsWithSegments("/api") &&
-                   !context.Request.Path.StartsWithSegments("/health"),
-        spaApp =>
-        {
-            spaApp.Use(async (context, next) =>
-            {
-                context.Request.Path = "/index.html";
-                await next();
-            });
-            spaApp.UseStaticFiles();
-        });
-}
-else
-{
-    app.MapGet("/", () => "User WebApi is running.");
-}
+app.MapGet("/", () => "User WebApi is running.");
 
 app.MapGet("/health", () => Results.Ok("healthy"));
 
