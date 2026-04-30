@@ -5,8 +5,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 IMAGE="quantumzhou.identity:$(date +%Y%m%d)"
 CONTAINER_NAME="quantumzhou-identity"
 
-GRPC_PORT=5001
-HTTP_PORT=8090
+GRPC_PORT=10890
+HTTP_PORT=10891
 
 DB_HOST="10.13.13.5"
 DB_PORT="5432"
@@ -33,8 +33,6 @@ docker run -d \
     -p "${HTTP_PORT}:5002" \
     -e TZ=Asia/Shanghai \
     -e APP_TITLE="${CONTAINER_NAME}" \
-    -e Endpoints__Grpc=5001 \
-    -e Endpoints__Http=5002 \
     -e Database__Provider="PostgreSQL" \
     -e ConnectionStrings__PostgreSQL="${CONNECTION_STRING}" \
     -v "${DATA_DIR}/master-key:/app/master-key" \

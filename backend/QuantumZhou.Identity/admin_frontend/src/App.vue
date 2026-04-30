@@ -28,6 +28,7 @@ import {
   type AdminUser,
 } from './services/adminApi'
 
+const appTitle = ref((window as any).__APP_TITLE__ || 'Identity Admin')
 const activeTab = ref('users')
 const loadingUsers = ref(false)
 const loadingApps = ref(false)
@@ -411,6 +412,7 @@ async function refreshAll() {
 }
 
 onMounted(() => {
+  document.title = appTitle.value
   const saved = loadConnectionConfig()
   if (saved) {
     connectionForm.serviceUrl = saved.serviceUrl
@@ -427,7 +429,7 @@ onMounted(() => {
     <aside class="sidebar" :class="{ open: sidebarOpen }">
       <div class="sidebar-header">
         <div class="sidebar-logo">QZ</div>
-        <span class="sidebar-title">Identity Admin</span>
+        <span class="sidebar-title">{{ appTitle }}</span>
       </div>
       <nav class="sidebar-nav">
         <div
