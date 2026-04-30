@@ -146,13 +146,16 @@ internal static class AdminApi
 
         normalizedPageSize = Math.Min(normalizedPageSize, 100);
 
+        var searchTerm = username?.Trim();
+
         var query = dbContext.Accounts
             .AsNoTracking()
             .Where(account =>
-                (string.IsNullOrWhiteSpace(username) ||
+                (string.IsNullOrWhiteSpace(searchTerm) ||
                  dbContext.PasswordCredentials.Any(credential =>
                      credential.AccountId == account.Id &&
-                     EF.Functions.Like(credential.Username, $"%{username}%"))) &&
+                     EF.Functions.Like(credential.Username, $"%{searchTerm}%")) ||
+                 EF.Functions.Like(account.Remark, $"%{searchTerm}%")) &&
                 (string.IsNullOrWhiteSpace(phone) ||
                  dbContext.UserLogins.Any(login =>
                      login.AccountId == account.Id &&
@@ -182,14 +185,21 @@ internal static class AdminApi
             })
             .ToListAsync();
 
-        var items = users.Select(user => new AdminUserListItemResponse(
-            user.Id.ToString(),
-            user.Username ?? user.Phone ?? string.Empty,
-            user.Phone ?? string.Empty,
-            user.IsActive,
-            user.Remark ?? string.Empty,
-            new DateTimeOffset(user.CreatedAt).ToUnixTimeSeconds(),
-            user.Username ?? user.Phone ?? string.Empty))
+        var items = users.Select(user =>
+        {
+            var name = user.Username ?? user.Phone ?? string.Empty;
+            var displayName = !string.IsNullOrWhiteSpace(user.Username)
+                ? user.Username
+                : (!string.IsNullOrWhiteSpace(user.Phone) ? user.Phone : user.Id.ToString()[..8]);
+            return new AdminUserListItemResponse(
+                user.Id.ToString(),
+                name,
+                user.Phone ?? string.Empty,
+                user.IsActive,
+                user.Remark ?? string.Empty,
+                new DateTimeOffset(user.CreatedAt).ToUnixTimeSeconds(),
+                displayName);
+        })
             .ToList();
 
         return TypedResults.Ok(new AdminPagedResponse<AdminUserListItemResponse>(items, total, normalizedPage, normalizedPageSize));
