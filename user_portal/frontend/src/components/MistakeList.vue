@@ -218,7 +218,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 
-const { selectedStudent } = useAuth()
+const { selectedStudent, apiFetch } = useAuth()
 
 const mistakeList = ref([])
 const isLoading = ref(false)
@@ -304,11 +304,20 @@ const loadMistakes = async () => {
     if (sortBy.value) params.append('sort', sortBy.value)
     if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
 
-    const response = await fetch(`/api/mistake/list?${params}`)
+    const response = await apiFetch(`/api/mistake/list?${params}`)
     const result = await response.json()
 
     if (result.success) {
-      mistakeList.value = result.data || []
+      mistakeList.value = (result.data || []).map(item => ({
+        ...item,
+        thumbnailUrl: item.thumbnailUrl || item.imageUrl,
+        imageCount: item.imageCount || 0,
+        subject: item.subjectName || item.subject,
+        knowledgePoint: item.knowledgePoint || null,
+        description: item.description || null,
+        grade: item.gradeName || item.grade,
+        errorType: item.errorTypeName || null,
+      }))
       totalCount.value = result.total || 0
       totalPages.value = result.totalPages || 0
     } else {
@@ -339,7 +348,7 @@ const executeDelete = async () => {
   if (!deleteTarget.value) return
   isDeleting.value = true
   try {
-    const response = await fetch(`/api/mistake/${deleteTarget.value.id}?studentId=${selectedStudent.value?.id || ''}`, {
+    const response = await apiFetch(`/api/mistake/${deleteTarget.value.id}?studentId=${selectedStudent.value?.id || ''}`, {
       method: 'DELETE',
     })
     const result = await response.json()

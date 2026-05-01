@@ -140,7 +140,15 @@ const sendCode = async () => {
     }
   }, 1000)
 
-  console.log('Sending code to:', phone.value)
+  try {
+    await fetch('/api/auth/send-sms-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: phone.value })
+    })
+  } catch (error) {
+    console.error('发送验证码失败:', error)
+  }
 }
 
 const handleLogin = async () => {

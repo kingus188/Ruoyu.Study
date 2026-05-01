@@ -54,6 +54,11 @@ export function useAuth() {
     students.value = data.students || []
     hasStudent.value = data.hasStudent !== false
     initSelectedStudent()
+
+    if (data.accessToken) {
+      localStorage.setItem('authToken', data.accessToken)
+    }
+
     return data
   }
 
@@ -65,6 +70,7 @@ export function useAuth() {
     hasStudent.value = true
     selectedStudent.value = null
     localStorage.removeItem(LAST_SELECTED_STUDENT_KEY)
+    localStorage.removeItem('authToken')
   }
 
   const showLogin = () => {
@@ -90,6 +96,28 @@ export function useAuth() {
     showStudentSelector.value = false
   }
 
+  const apiFetch = async (url, options = {}) => {
+    const token = authToken.value || localStorage.getItem('authToken')
+    const headers = {
+      ...options.headers,
+    }
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
+    if (!(options.body instanceof FormData)) {
+      headers['Content-Type'] = headers['Content-Type'] || 'application/json'
+    }
+    return fetch(url, { ...options, headers })
+  }
+
+  const restoreSession = () => {
+    const token = localStorage.getItem('authToken')
+    if (token) {
+      authToken.value = token
+      isLoggedIn.value = true
+    }
+  }
+
   return {
     isLoggedIn,
     userInfo,
@@ -107,5 +135,7 @@ export function useAuth() {
     openStudentSelector,
     closeStudentSelector,
     initSelectedStudent,
+    apiFetch,
+    restoreSession,
   }
 }

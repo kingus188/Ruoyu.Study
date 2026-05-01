@@ -96,10 +96,12 @@ import LoginDialog from './components/LoginDialog.vue'
 import StudentSelector from './components/StudentSelector.vue'
 import { useAuth } from './composables/useAuth'
 
-const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin } = useAuth()
+const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession } = useAuth()
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
 const currentTab = ref('upload')
+
+restoreSession()
 
 const showStudentBar = computed(() => {
   return isLoggedIn.value && selectedStudent.value

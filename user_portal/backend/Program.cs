@@ -1,6 +1,7 @@
 using Grpc.Core;
 using Grpc.Net.Client;
 using QuantumZhou.Identity.Contract.Protos;
+using Ruoyu.Study.Mistake.Components.Oss;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.Student.Contract.Protos;
 using WebApi.Models;
@@ -91,9 +92,33 @@ builder.Services.AddSingleton(sp =>
     return new MistakeGrpcService.MistakeGrpcServiceClient(channel);
 });
 
+builder.Services.AddSingleton<IOssService>(sp =>
+{
+    var ossOptions = builder.Configuration.GetSection("Oss").Get<OssOptions>() ?? new OssOptions();
+    return new S3OssService(
+        ossOptions.Endpoint,
+        ossOptions.AccessKey,
+        ossOptions.SecretKey,
+        ossOptions.BucketName);
+});
+
 var app = builder.Build();
 
 app.UseCors();
+
+app.MapPost("/api/auth/send-sms-code", (
+    SmsSendCodeRequest request,
+    ILogger<Program> logger) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Phone) || request.Phone.Length != 11)
+    {
+        return Results.BadRequest(new { success = false, message = "手机号格式不正确" });
+    }
+
+    logger.LogInformation("发送短信验证码请求, Phone: {Phone}", request.Phone);
+
+    return Results.Ok(new { success = true, message = "验证码已发送" });
+});
 
 app.MapPost("/api/auth/sms-login", async (
     SmsLoginRequest request,
@@ -381,6 +406,7 @@ app.MapDelete("/api/mistake/{id}", async (
 app.MapGet("/api/mistake/list", async (
     HttpContext httpContext,
     MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
+    IOssService ossService,
     CancellationToken cancellationToken,
     ILogger<Program> logger) =>
 {
@@ -395,42 +421,184 @@ app.MapGet("/api/mistake/list", async (
     }
 
     var page = int.TryParse(httpContext.Request.Query["page"], out var p) ? p : 1;
-    var size = int.TryParse(httpContext.Request.Query["size"], out var sz) ? sz : 20;
+    var pageSize = int.TryParse(httpContext.Request.Query["pageSize"], out var ps) ? ps : 10;
+    if (pageSize <= 0) pageSize = 10;
+    if (pageSize > 50) pageSize = 50;
+
+    var subjectStr = httpContext.Request.Query["subject"].ToString();
+    var gradeStr = httpContext.Request.Query["grade"].ToString();
+
+    var subjectVal = Mappings.NameToSubject(subjectStr);
+    var gradeVal = Mappings.NameToGrade(gradeStr);
 
     try
     {
-        var grpcResponse = await mistakeClient.GetMistakeListAsync(new GetMistakeListRequest
+        var grpcRequest = new GetMistakeListRequest
         {
             StudentId = studentId,
             Page = page,
-            Size = size,
-        }, cancellationToken: cancellationToken);
-
-        var result = new MistakeListResponse
-        {
-            Success = true,
-            TotalCount = grpcResponse.PageMeta?.TotalCount ?? 0,
-            Page = grpcResponse.PageMeta?.Page ?? page,
-            Size = grpcResponse.PageMeta?.Size ?? size,
+            Size = pageSize,
         };
+        if (subjectVal > 0) grpcRequest.Subject = subjectVal;
+        if (gradeVal > 0) grpcRequest.Grade = gradeVal;
 
-        foreach (var item in grpcResponse.Items)
+        var grpcResponse = await mistakeClient.GetMistakeListAsync(grpcRequest, cancellationToken: cancellationToken);
+
+        var totalCount = grpcResponse.PageMeta?.TotalCount ?? 0;
+        var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
+
+        var items = new List<MistakeItem>();
+
+        var detailTasks = grpcResponse.Items.Select(async item =>
         {
-            result.Items.Add(new MistakeItem
+            var mistakeItem = new MistakeItem
             {
                 Id = item.Id,
                 Status = (int)item.Status,
                 CreatedAt = item.CreatedAt,
                 Subject = item.Subject,
+                SubjectName = Mappings.SubjectToName(item.Subject),
                 Grade = item.Grade,
-            });
-        }
+                GradeName = Mappings.GradeToName(item.Grade),
+                Type = item.Type,
+                ErrorTypeName = Mappings.ErrorTypeToName(item.Type),
+            };
 
-        return Results.Ok(result);
+            try
+            {
+                var detailResponse = await mistakeClient.GetMistakeAsync(new GetMistakeRequest
+                {
+                    MistakeId = item.Id,
+                    StudentId = studentId,
+                }, cancellationToken: cancellationToken);
+
+                var images = detailResponse.Detail?.OriginalImages ?? [];
+                mistakeItem.ImageCount = images.Count;
+
+                if (images.Count > 0)
+                {
+                    try
+                    {
+                        var presignedUrl = await ossService.GetPresignedUrlAsync(images[0], 3600);
+                        mistakeItem.ThumbnailUrl = presignedUrl;
+                        mistakeItem.ImageUrl = presignedUrl;
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.LogDebug(ex, "生成预签名URL失败, Path: {Path}", images[0]);
+                    }
+                }
+
+                mistakeItem.Description = detailResponse.Detail?.Comments;
+            }
+            catch (RpcException ex)
+            {
+                logger.LogDebug(ex, "获取错题详情失败, Id: {Id}", item.Id);
+            }
+
+            return mistakeItem;
+        }).ToList();
+
+        var detailResults = await Task.WhenAll(detailTasks);
+        items.AddRange(detailResults);
+
+        return Results.Ok(new MistakeListResponse
+        {
+            Success = true,
+            Total = totalCount,
+            TotalPages = totalPages,
+            Page = page,
+            PageSize = pageSize,
+            Data = items,
+        });
     }
     catch (RpcException ex)
     {
         logger.LogError(ex, "错题列表查询失败, StudentId: {StudentId}", studentId);
+        return Results.StatusCode(StatusCodes.Status502BadGateway);
+    }
+});
+
+app.MapGet("/api/mistake/{id}", async (
+    string id,
+    HttpContext httpContext,
+    MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
+    IOssService ossService,
+    CancellationToken cancellationToken,
+    ILogger<Program> logger) =>
+{
+    var studentId = httpContext.Request.Query["studentId"].ToString();
+
+    try
+    {
+        var grpcRequest = new GetMistakeRequest
+        {
+            MistakeId = id,
+        };
+        if (!string.IsNullOrWhiteSpace(studentId))
+        {
+            grpcRequest.StudentId = studentId;
+        }
+
+        var grpcResponse = await mistakeClient.GetMistakeAsync(grpcRequest, cancellationToken: cancellationToken);
+
+        if (grpcResponse.Mistake == null)
+        {
+            return Results.Ok(new MistakeDetailResponse
+            {
+                Success = false,
+                Message = "错题不存在"
+            });
+        }
+
+        var mistake = grpcResponse.Mistake;
+        var detail = grpcResponse.Detail;
+
+        var imageUrls = new List<string>();
+        if (detail?.OriginalImages.Count > 0)
+        {
+            try
+            {
+                imageUrls = await ossService.GetPresignedUrlsAsync(detail.OriginalImages, 3600);
+            }
+            catch (Exception ex)
+            {
+                logger.LogDebug(ex, "批量生成预签名URL失败");
+            }
+        }
+
+        return Results.Ok(new MistakeDetailResponse
+        {
+            Success = true,
+            Data = new MistakeDetailItem
+            {
+                Id = mistake.Id,
+                Status = (int)mistake.Status,
+                StatusName = Mappings.StatusToName((int)mistake.Status),
+                CreatedAt = mistake.CreatedAt,
+                Subject = mistake.Subject,
+                SubjectName = Mappings.SubjectToName(mistake.Subject),
+                Grade = mistake.Grade,
+                GradeName = Mappings.GradeToName(mistake.Grade),
+                Type = mistake.Type,
+                ErrorTypeName = Mappings.ErrorTypeToName(mistake.Type),
+                ImageUrls = imageUrls,
+                ImageCount = imageUrls.Count,
+                Description = detail?.Comments,
+            }
+        });
+    }
+    catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
+    {
+        return Results.Ok(new MistakeDetailResponse
+        {
+            Success = false,
+            Message = "错题不存在或无权操作"
+        });
+    }
+    catch (RpcException ex)
+    {
+        logger.LogError(ex, "错题详情查询失败, Id: {Id}", id);
         return Results.StatusCode(StatusCodes.Status502BadGateway);
     }
 });

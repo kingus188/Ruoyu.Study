@@ -6,6 +6,11 @@ public class SmsLoginRequest
     public string Code { get; set; } = string.Empty;
 }
 
+public class SmsSendCodeRequest
+{
+    public string Phone { get; set; } = string.Empty;
+}
+
 public class LoginResponse
 {
     public bool Success { get; set; }
@@ -59,10 +64,11 @@ public class MistakeListResponse
 {
     public bool Success { get; set; }
     public string Message { get; set; } = string.Empty;
-    public int TotalCount { get; set; }
+    public int Total { get; set; }
+    public int TotalPages { get; set; }
     public int Page { get; set; }
-    public int Size { get; set; }
-    public List<MistakeItem> Items { get; set; } = new();
+    public int PageSize { get; set; }
+    public List<MistakeItem> Data { get; set; } = new();
 }
 
 public class MistakeItem
@@ -71,7 +77,41 @@ public class MistakeItem
     public int Status { get; set; }
     public string CreatedAt { get; set; } = string.Empty;
     public int Subject { get; set; }
+    public string SubjectName { get; set; } = string.Empty;
     public int Grade { get; set; }
+    public string GradeName { get; set; } = string.Empty;
+    public int Type { get; set; }
+    public string ErrorTypeName { get; set; } = string.Empty;
+    public string? ThumbnailUrl { get; set; }
+    public string? ImageUrl { get; set; }
+    public int ImageCount { get; set; }
+    public string? Description { get; set; }
+    public string? KnowledgePoint { get; set; }
+}
+
+public class MistakeDetailResponse
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public MistakeDetailItem? Data { get; set; }
+}
+
+public class MistakeDetailItem
+{
+    public string Id { get; set; } = string.Empty;
+    public int Status { get; set; }
+    public string StatusName { get; set; } = string.Empty;
+    public string CreatedAt { get; set; } = string.Empty;
+    public int Subject { get; set; }
+    public string SubjectName { get; set; } = string.Empty;
+    public int Grade { get; set; }
+    public string GradeName { get; set; } = string.Empty;
+    public int Type { get; set; }
+    public string ErrorTypeName { get; set; } = string.Empty;
+    public List<string> ImageUrls { get; set; } = new();
+    public int ImageCount { get; set; }
+    public string? Description { get; set; }
+    public string? KnowledgePoint { get; set; }
 }
 
 public class CheckImagesRequest
@@ -91,4 +131,64 @@ public class ImageExistenceResultItem
     public bool Exists { get; set; }
     public string MistakeId { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
+}
+
+public static class Mappings
+{
+    private static readonly Dictionary<int, string> SubjectMap = new()
+    {
+        [1] = "数学", [2] = "语文", [3] = "英语", [4] = "物理",
+        [5] = "化学", [6] = "生物", [7] = "历史", [8] = "地理", [9] = "政治",
+    };
+
+    private static readonly Dictionary<string, int> SubjectReverseMap = new()
+    {
+        ["数学"] = 1, ["语文"] = 2, ["英语"] = 3, ["物理"] = 4,
+        ["化学"] = 5, ["生物"] = 6, ["历史"] = 7, ["地理"] = 8, ["政治"] = 9,
+    };
+
+    private static readonly Dictionary<int, string> GradeMap = new()
+    {
+        [1] = "一年级", [2] = "二年级", [3] = "三年级",
+        [4] = "四年级", [5] = "五年级", [6] = "六年级",
+        [7] = "初一", [8] = "初二", [9] = "初三",
+        [10] = "高一", [11] = "高二", [12] = "高三",
+    };
+
+    private static readonly Dictionary<string, int> GradeReverseMap = new()
+    {
+        ["一年级"] = 1, ["二年级"] = 2, ["三年级"] = 3,
+        ["四年级"] = 4, ["五年级"] = 5, ["六年级"] = 6,
+        ["初一"] = 7, ["初二"] = 8, ["初三"] = 9,
+        ["高一"] = 10, ["高二"] = 11, ["高三"] = 12,
+    };
+
+    private static readonly Dictionary<int, string> ErrorTypeMap = new()
+    {
+        [1] = "计算错误", [2] = "概念混淆", [3] = "审题不清",
+        [4] = "方法错误", [5] = "粗心大意",
+    };
+
+    private static readonly Dictionary<int, string> StatusMap = new()
+    {
+        [1] = "待处理", [2] = "已处理",
+    };
+
+    public static string SubjectToName(int subject) =>
+        SubjectMap.GetValueOrDefault(subject, "其他");
+
+    public static int NameToSubject(string? name) =>
+        name is not null && SubjectReverseMap.TryGetValue(name, out var v) ? v : 0;
+
+    public static string GradeToName(int grade) =>
+        GradeMap.GetValueOrDefault(grade, "其他");
+
+    public static int NameToGrade(string? name) =>
+        name is not null && GradeReverseMap.TryGetValue(name, out var v) ? v : 0;
+
+    public static string ErrorTypeToName(int type) =>
+        ErrorTypeMap.GetValueOrDefault(type, "其他");
+
+    public static string StatusToName(int status) =>
+        StatusMap.GetValueOrDefault(status, "未知");
 }

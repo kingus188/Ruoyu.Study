@@ -231,7 +231,7 @@ import { computeImageHashes } from '@/composables/useImageFingerprint'
 
 const emit = defineEmits(['upload-success', 'need-select-student'])
 
-const { isLoggedIn, showLoginDialog, showLogin, students, selectedStudent, openStudentSelector } = useAuth()
+const { isLoggedIn, showLoginDialog, showLogin, students, selectedStudent, openStudentSelector, apiFetch } = useAuth()
 
 const MAX_COUNT = 9
 const fileInputRef = ref(null)
@@ -441,9 +441,8 @@ const checkDuplicates = async (items) => {
     }
 
     // 调用后端预检接口
-    const response = await fetch('/api/mistake/check-images', {
+    const response = await apiFetch('/api/mistake/check-images', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         studentId: selectedStudent.value.id,
         imageHashes: hashes
@@ -515,7 +514,7 @@ const deleteMistake = async () => {
 
   try {
     const studentId = selectedStudent.value?.id || ''
-    const response = await fetch(`/api/mistake/${uploadedMistakeId.value}?studentId=${studentId}`, {
+    const response = await apiFetch(`/api/mistake/${uploadedMistakeId.value}?studentId=${studentId}`, {
       method: 'DELETE',
     })
     const result = await response.json()
@@ -550,7 +549,7 @@ const startUpload = async () => {
   }
 
   try {
-    const response = await fetch('/api/mistake/upload', {
+    const response = await apiFetch('/api/mistake/upload', {
       method: 'POST',
       body: formData,
     })
