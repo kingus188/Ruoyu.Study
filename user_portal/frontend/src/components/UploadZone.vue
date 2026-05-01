@@ -103,7 +103,14 @@
             <span :class="{ warning: imageList.length >= MAX_COUNT }">{{ imageList.length }} / {{ MAX_COUNT }}</span>
           </div>
           <div class="action-buttons">
-            <button class="btn-secondary" @click="clearAll">清空</button>
+            <button
+              class="btn-secondary"
+              :class="{ 'btn-danger': uploadedMistakeId }"
+              :disabled="isDeleting"
+              @click="clearAll"
+            >
+              {{ uploadedMistakeId ? (isDeleting ? '删除中...' : '删除') : '清空' }}
+            </button>
             <button
               class="btn-primary"
               :disabled="!canUpload || isUploading"
@@ -157,17 +164,20 @@ const pendingFiles = ref([])
 
 const imageList = ref([])
 const isUploading = ref(false)
+const uploadedMistakeId = ref(null)
+const isDeleting = ref(false)
 
 const showStudentHint = computed(() => {
   return isLoggedIn.value && students.value.length > 1 && selectedStudent.value && imageList.value.length === 0
 })
 
 const canUpload = computed(() => {
-  return imageList.value.length > 0 && imageList.value.some(item => item.status === 'pending')
+  return imageList.value.length > 0 && imageList.value.some(item => item.status === 'pending') && !uploadedMistakeId.value
 })
 
 const uploadButtonText = computed(() => {
   if (isUploading.value) return '上传中...'
+  if (uploadedMistakeId.value) return '已上传'
   const pendingCount = imageList.value.filter(item => item.status === 'pending').length
   if (pendingCount === 0) return '已全部上传'
   return `上传 ${pendingCount} 张图片`
@@ -288,8 +298,37 @@ const removeImage = (index) => {
   imageList.value.splice(index, 1)
 }
 
-const clearAll = () => {
+const clearAll = async () => {
+  if (uploadedMistakeId.value) {
+    await deleteMistake()
+    return
+  }
   imageList.value = []
+}
+
+const deleteMistake = async () => {
+  if (!uploadedMistakeId.value || isDeleting.value) return
+  isDeleting.value = true
+
+  try {
+    const studentId = selectedStudent.value?.id || ''
+    const response = await fetch(`/api/mistake/${uploadedMistakeId.value}?studentId=${studentId}`, {
+      method: 'DELETE',
+    })
+    const result = await response.json()
+
+    if (result.success) {
+      uploadedMistakeId.value = null
+      imageList.value = []
+      showToast('已删除')
+    } else {
+      showToast(result.message || '删除失败')
+    }
+  } catch (error) {
+    showToast('网络错误，请稍后重试')
+  }
+
+  isDeleting.value = false
 }
 
 const startUpload = async () => {
@@ -298,35 +337,48 @@ const startUpload = async () => {
 
   const pendingItems = imageList.value.filter(item => item.status === 'pending')
 
+  const formData = new FormData()
+  formData.append('studentId', selectedStudent.value?.id || '')
+
   for (const item of pendingItems) {
+    formData.append('images', item.file)
     item.status = 'uploading'
     item.progress = 0
+  }
 
-    try {
-      await simulateUpload(item)
-      item.status = 'success'
-      item.progress = 100
-      emit('upload-success', item.file)
-    } catch (error) {
+  try {
+    const response = await fetch('/api/mistake/upload', {
+      method: 'POST',
+      body: formData,
+    })
+
+    const result = await response.json()
+
+    if (result.success) {
+      for (const item of pendingItems) {
+        item.status = 'success'
+        item.progress = 100
+      }
+      uploadedMistakeId.value = result.mistakeId
+      for (const item of pendingItems) {
+        emit('upload-success', item.file)
+      }
+    } else {
+      for (const item of pendingItems) {
+        item.status = 'error'
+        item.progress = 0
+      }
+      showToast(result.message || '上传失败')
+    }
+  } catch (error) {
+    for (const item of pendingItems) {
       item.status = 'error'
       item.progress = 0
     }
+    showToast('网络错误，请稍后重试')
   }
 
   isUploading.value = false
-}
-
-const simulateUpload = (item) => {
-  return new Promise((resolve, reject) => {
-    const interval = setInterval(() => {
-      item.progress += Math.random() * 30 + 10
-      if (item.progress >= 100) {
-        item.progress = 100
-        clearInterval(interval)
-        resolve()
-      }
-    }, 200)
-  })
 }
 
 const showToast = (message) => {
@@ -646,6 +698,17 @@ const handleSwitchStudent = () => {
 
 .btn-secondary:hover {
   background: #e7e5e4;
+}
+
+.btn-secondary.btn-danger {
+  background: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.btn-secondary.btn-danger:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
 }
 
 .btn-primary {

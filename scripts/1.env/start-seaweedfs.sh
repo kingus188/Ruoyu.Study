@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-IMAGE_NAME="chrislusf/seaweedfs:latest"
+IMAGE_NAME="chrislusf/seaweedfs:4.21"
 CONTAINER_NAME="ruoyu-seaweedfs"
 #S3_PORT="8333"
 #MASTER_PORT="9333"
