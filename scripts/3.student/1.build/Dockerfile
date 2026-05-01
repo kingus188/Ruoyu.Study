@@ -6,9 +6,13 @@ ENV ASPNETCORE_URLS=http://+:5005
 
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
-WORKDIR /src
+WORKDIR /build
 
-COPY . .
+# 复制学生项目文件
+COPY backend/ruoyu.student .
+
+# 复制共享项目（解决 ProjectReference 找不到问题）
+COPY backend/shared /shared/
 
 RUN dotnet restore "Ruoyu.Study.Student.sln"
 
@@ -16,7 +20,7 @@ RUN dotnet build "Ruoyu.Study.Student.sln" -c $BUILD_CONFIGURATION
 
 FROM build AS publish
 ARG BUILD_CONFIGURATION=Release
-WORKDIR "/src/src/Host"
+WORKDIR "/build/src/Host"
 RUN dotnet publish "Ruoyu.Study.Student.Host.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
 
 FROM base AS final

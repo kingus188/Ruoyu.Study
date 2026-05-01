@@ -2,13 +2,13 @@
 set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-PROJECT_DIR="$SCRIPT_DIR/../../../backend/ruoyu.student"
+PROJECT_DIR="$SCRIPT_DIR/../../../"
 IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.study.student:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-student"
 
-if [ ! -f "$PROJECT_DIR/Ruoyu.Study.Student.sln" ]; then
-    echo "Error: Ruoyu.Study.Student.sln not found at $PROJECT_DIR"
+if [ ! -f "$PROJECT_DIR/backend/ruoyu.student/Ruoyu.Study.Student.sln" ]; then
+    echo "Error: Ruoyu.Study.Student.sln not found at $PROJECT_DIR/backend/ruoyu.student"
     exit 1
 fi
 
