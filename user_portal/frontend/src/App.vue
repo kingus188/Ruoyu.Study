@@ -61,6 +61,7 @@
         <UploadZone
           @upload-success="handleUploadSuccess"
           @need-select-student="openStudentSelector"
+          @view-mistake-list="switchToListTab"
         />
       </div>
       <div v-else key="list" class="tab-panel tab-panel-list">
@@ -143,6 +144,14 @@ const handleStudentSelected = (student) => {
 }
 
 const handleListTabClick = () => {
+  if (!isLoggedIn.value) {
+    showLogin()
+    return
+  }
+  currentTab.value = 'list'
+}
+
+const switchToListTab = () => {
   if (!isLoggedIn.value) {
     showLogin()
     return
