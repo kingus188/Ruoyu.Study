@@ -87,6 +87,7 @@ public class MistakeItem
     public int ImageCount { get; set; }
     public string? Description { get; set; }
     public string? KnowledgePoint { get; set; }
+    public List<string> ThumbnailUrls { get; set; } = new();
 }
 
 public class MistakeDetailResponse
@@ -109,6 +110,7 @@ public class MistakeDetailItem
     public int Type { get; set; }
     public string ErrorTypeName { get; set; } = string.Empty;
     public List<string> ImageUrls { get; set; } = new();
+    public List<string> ThumbnailUrls { get; set; } = new();
     public int ImageCount { get; set; }
     public string? Description { get; set; }
     public string? KnowledgePoint { get; set; }

@@ -5,6 +5,7 @@ using Ruoyu.Study.Mistake.Components.Oss;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.Student.Contract.Protos;
 using WebApi.Models;
+using WebApi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -101,6 +102,9 @@ builder.Services.AddSingleton<IOssService>(sp =>
         ossOptions.SecretKey,
         ossOptions.BucketName);
 });
+
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<ThumbnailService>();
 
 var app = builder.Build();
 
@@ -406,7 +410,6 @@ app.MapDelete("/api/mistake/{id}", async (
 app.MapGet("/api/mistake/list", async (
     HttpContext httpContext,
     MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
-    IOssService ossService,
     CancellationToken cancellationToken,
     ILogger<Program> logger) =>
 {
@@ -477,16 +480,11 @@ app.MapGet("/api/mistake/list", async (
 
                 if (images.Count > 0)
                 {
-                    try
-                    {
-                        var presignedUrl = await ossService.GetPresignedUrlAsync(images[0], 3600);
-                        mistakeItem.ThumbnailUrl = presignedUrl;
-                        mistakeItem.ImageUrl = presignedUrl;
-                    }
-                    catch (Exception ex)
-                    {
-                        logger.LogDebug(ex, "生成预签名URL失败, Path: {Path}", images[0]);
-                    }
+                    mistakeItem.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(images[0])}&size=thumbnail";
+                    mistakeItem.ImageUrl = $"/api/image?path={Uri.EscapeDataString(images[0])}&size=medium";
+                    mistakeItem.ThumbnailUrls = images
+                        .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=thumbnail")
+                        .ToList();
                 }
 
                 mistakeItem.Description = detailResponse.Detail?.Comments;
@@ -523,7 +521,6 @@ app.MapGet("/api/mistake/{id}", async (
     string id,
     HttpContext httpContext,
     MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
-    IOssService ossService,
     CancellationToken cancellationToken,
     ILogger<Program> logger) =>
 {
@@ -555,16 +552,15 @@ app.MapGet("/api/mistake/{id}", async (
         var detail = grpcResponse.Detail;
 
         var imageUrls = new List<string>();
+        var thumbnailUrls = new List<string>();
         if (detail?.OriginalImages.Count > 0)
         {
-            try
-            {
-                imageUrls = await ossService.GetPresignedUrlsAsync(detail.OriginalImages, 3600);
-            }
-            catch (Exception ex)
-            {
-                logger.LogDebug(ex, "批量生成预签名URL失败");
-            }
+            imageUrls = detail.OriginalImages
+                .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
+                .ToList();
+            thumbnailUrls = detail.OriginalImages
+                .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=thumbnail")
+                .ToList();
         }
 
         return Results.Ok(new MistakeDetailResponse
@@ -583,6 +579,7 @@ app.MapGet("/api/mistake/{id}", async (
                 Type = mistake.Type,
                 ErrorTypeName = Mappings.ErrorTypeToName(mistake.Type),
                 ImageUrls = imageUrls,
+                ThumbnailUrls = thumbnailUrls,
                 ImageCount = imageUrls.Count,
                 Description = detail?.Comments,
             }
@@ -603,8 +600,70 @@ app.MapGet("/api/mistake/{id}", async (
     }
 });
 
+app.MapGet("/api/image", async (
+    HttpContext httpContext,
+    IOssService ossService,
+    ThumbnailService thumbnailService,
+    CancellationToken cancellationToken,
+    ILogger<Program> logger) =>
+{
+    var objectPath = httpContext.Request.Query["path"].ToString();
+    if (string.IsNullOrWhiteSpace(objectPath))
+    {
+        return Results.BadRequest(new { message = "缺少图片路径" });
+    }
+
+    if (objectPath.Contains("..") || objectPath.StartsWith("/") || objectPath.StartsWith("\\"))
+    {
+        return Results.BadRequest(new { message = "非法路径" });
+    }
+
+    var sizeStr = httpContext.Request.Query["size"].ToString().ToLowerInvariant();
+    var size = sizeStr switch
+    {
+        "thumbnail" or "thumb" or "t" => ImageSize.Thumbnail,
+        "medium" or "m" => ImageSize.Medium,
+        _ => ImageSize.Full,
+    };
+
+    try
+    {
+        var stream = await ossService.DownloadAsync(objectPath);
+
+        if (size == ImageSize.Full)
+        {
+            var fullContentType = GetContentType(objectPath);
+            httpContext.Response.Headers.CacheControl = "public, max-age=3600";
+            httpContext.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            return Results.Stream(stream, fullContentType);
+        }
+
+        var (thumbData, thumbContentType) = await thumbnailService.GenerateThumbnailAsync(stream, objectPath, size);
+        httpContext.Response.Headers.CacheControl = "public, max-age=7200";
+        httpContext.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return Results.Bytes(thumbData, thumbContentType);
+    }
+    catch (Exception ex)
+    {
+        logger.LogWarning(ex, "图片下载失败, Path: {Path}", objectPath);
+        return Results.NotFound();
+    }
+});
+
 app.MapGet("/", () => "User WebApi is running.");
 
 app.MapGet("/health", () => Results.Ok("healthy"));
+
+static string GetContentType(string objectPath)
+{
+    var ext = Path.GetExtension(objectPath).ToLowerInvariant();
+    return ext switch
+    {
+        ".png" => "image/png",
+        ".gif" => "image/gif",
+        ".webp" => "image/webp",
+        _ => "image/jpeg",
+    };
+}
 
 app.Run();

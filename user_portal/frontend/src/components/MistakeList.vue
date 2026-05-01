@@ -188,22 +188,75 @@
                 <line x1="6" y1="6" x2="18" y2="18"/>
               </svg>
             </button>
-            <div v-if="selectedMistake" class="detail-content">
-              <div class="detail-image-wrapper">
+
+            <div v-if="detailLoading" class="detail-loading">
+              <div class="spinner"></div>
+              <span>加载中...</span>
+            </div>
+
+            <div v-else-if="detailData" class="detail-content">
+              <div class="detail-image-wrapper" v-if="detailData.imageUrls && detailData.imageUrls.length > 0">
+                <img :src="detailData.imageUrls[currentImageIndex]" alt="错题图片" loading="lazy" />
+                <div v-if="detailData.imageUrls.length > 1" class="image-nav-overlay">
+                  <button class="nav-btn prev" @click="prevImage">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="15 18 9 12 15 6"/>
+                    </svg>
+                  </button>
+                  <span class="image-counter">{{ currentImageIndex + 1 }} / {{ detailData.imageUrls.length }}</span>
+                  <button class="nav-btn next" @click="nextImage">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="9 18 15 12 9 6"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div v-if="detailData.thumbnailUrls && detailData.thumbnailUrls.length > 1" class="thumbnail-strip">
+                <div
+                  v-for="(thumb, idx) in detailData.thumbnailUrls"
+                  :key="idx"
+                  class="thumbnail-item"
+                  :class="{ active: idx === currentImageIndex }"
+                  @click="currentImageIndex = idx"
+                >
+                  <img :src="thumb" alt="缩略图" loading="lazy" />
+                </div>
+              </div>
+
+              <div class="detail-info">
+                <div class="detail-header">
+                  <span class="detail-subject" :class="getSubjectClass(detailData.subject)">
+                    {{ detailData.subject }}
+                  </span>
+                  <span class="detail-time">{{ formatTime(detailData.createdAt) }}</span>
+                </div>
+                <h3 class="detail-knowledge">{{ detailData.knowledgePoint || '未识别知识点' }}</h3>
+                <p class="detail-desc">{{ detailData.description || '暂无描述' }}</p>
+                <div class="detail-tags">
+                  <span v-if="detailData.grade" class="tag">{{ detailData.grade }}</span>
+                  <span v-if="detailData.errorType" class="tag">{{ detailData.errorType }}</span>
+                  <span v-if="detailData.statusName" class="tag">{{ detailData.statusName }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div v-else class="detail-fallback">
+              <div class="detail-image-wrapper" v-if="selectedMistake?.imageUrl">
                 <img :src="selectedMistake.imageUrl" alt="错题大图" />
               </div>
               <div class="detail-info">
                 <div class="detail-header">
-                  <span class="detail-subject" :class="getSubjectClass(selectedMistake.subject)">
-                    {{ selectedMistake.subject }}
+                  <span class="detail-subject" :class="getSubjectClass(selectedMistake?.subject)">
+                    {{ selectedMistake?.subject }}
                   </span>
-                  <span class="detail-time">{{ formatTime(selectedMistake.createdAt) }}</span>
+                  <span class="detail-time">{{ formatTime(selectedMistake?.createdAt) }}</span>
                 </div>
-                <h3 class="detail-knowledge">{{ selectedMistake.knowledgePoint || '未识别知识点' }}</h3>
-                <p class="detail-desc">{{ selectedMistake.description || '暂无描述' }}</p>
+                <h3 class="detail-knowledge">{{ selectedMistake?.knowledgePoint || '未识别知识点' }}</h3>
+                <p class="detail-desc">{{ selectedMistake?.description || '暂无描述' }}</p>
                 <div class="detail-tags">
-                  <span v-if="selectedMistake.grade" class="tag">{{ selectedMistake.grade }}</span>
-                  <span v-if="selectedMistake.errorType" class="tag">{{ selectedMistake.errorType }}</span>
+                  <span v-if="selectedMistake?.grade" class="tag">{{ selectedMistake.grade }}</span>
+                  <span v-if="selectedMistake?.errorType" class="tag">{{ selectedMistake.errorType }}</span>
                 </div>
               </div>
             </div>
@@ -237,6 +290,9 @@ const showDeleteConfirm = ref(false)
 const deleteTarget = ref(null)
 const showDetail = ref(false)
 const selectedMistake = ref(null)
+const detailLoading = ref(false)
+const detailData = ref(null)
+const currentImageIndex = ref(0)
 
 const subjectOptions = ['数学', '语文', '英语', '物理', '化学', '生物', '历史', '地理', '政治']
 const gradeOptions = ['一年级', '二年级', '三年级', '四年级', '五年级', '六年级', '初一', '初二', '初三', '高一', '高二', '高三']
@@ -365,16 +421,50 @@ const executeDelete = async () => {
   }
 }
 
-const openDetail = (item) => {
+const openDetail = async (item) => {
   selectedMistake.value = item
   showDetail.value = true
+  detailLoading.value = true
+  detailData.value = null
+  currentImageIndex.value = 0
   document.body.style.overflow = 'hidden'
+
+  try {
+    const params = new URLSearchParams()
+    if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
+    const response = await apiFetch(`/api/mistake/${item.id}?${params}`)
+    const result = await response.json()
+    if (result.success && result.data) {
+      detailData.value = {
+        ...result.data,
+        subject: result.data.subjectName || result.data.subject,
+        grade: result.data.gradeName || result.data.grade,
+        errorType: result.data.errorTypeName || null,
+      }
+    }
+  } catch (error) {
+    console.error('Failed to load detail:', error)
+  } finally {
+    detailLoading.value = false
+  }
 }
 
 const closeDetail = () => {
   showDetail.value = false
   selectedMistake.value = null
+  detailData.value = null
+  currentImageIndex.value = 0
   document.body.style.overflow = ''
+}
+
+const prevImage = () => {
+  if (!detailData.value?.imageUrls) return
+  currentImageIndex.value = (currentImageIndex.value - 1 + detailData.value.imageUrls.length) % detailData.value.imageUrls.length
+}
+
+const nextImage = () => {
+  if (!detailData.value?.imageUrls) return
+  currentImageIndex.value = (currentImageIndex.value + 1) % detailData.value.imageUrls.length
 }
 
 const getSubjectClass = (subject) => {
@@ -975,12 +1065,109 @@ const formatTime = (dateStr) => {
   overflow: hidden;
   background: #f5f5f4;
   margin-bottom: 16px;
+  position: relative;
 }
 
 .detail-image-wrapper img {
   width: 100%;
   height: auto;
   display: block;
+}
+
+.image-nav-overlay {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 14px;
+  background: rgba(68, 64, 60, 0.7);
+  backdrop-filter: blur(8px);
+  border-radius: 100px;
+}
+
+.nav-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  transition: all 0.2s ease;
+}
+
+.nav-btn:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.image-counter {
+  font-size: 13px;
+  color: #ffffff;
+  font-weight: 500;
+  min-width: 40px;
+  text-align: center;
+}
+
+.thumbnail-strip {
+  display: flex;
+  gap: 8px;
+  padding: 12px 4px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.thumbnail-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.thumbnail-item {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: all 0.2s ease;
+  opacity: 0.6;
+}
+
+.thumbnail-item:hover {
+  opacity: 0.85;
+}
+
+.thumbnail-item.active {
+  border-color: #44403c;
+  opacity: 1;
+}
+
+.thumbnail-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.detail-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 20px;
+  gap: 12px;
+  color: #a8a29e;
+  font-size: 13px;
+}
+
+.detail-fallback .detail-image-wrapper,
+.detail-fallback .detail-info {
+  /* same styles as detail-content */
 }
 
 .detail-info {
