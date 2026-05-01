@@ -348,7 +348,7 @@ const handleListTabClick = () => {
 }
 
 .tab-panel-upload {
-  margin-top: 0;
+  margin-top: 52px;
 }
 
 .tab-panel-list {

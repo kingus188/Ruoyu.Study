@@ -1,5 +1,6 @@
 using Grpc.Core;
 using Grpc.Net.Client;
+using Microsoft.AspNetCore.Http.Features;
 using QuantumZhou.Identity.Contract.Protos;
 using Ruoyu.Study.Mistake.Components.Oss;
 using Ruoyu.Study.Mistake.Contract.Protos;
@@ -88,6 +89,8 @@ builder.Services.AddSingleton(sp =>
     {
         HttpHandler = handler,
         MaxRetryAttempts = 3,
+        MaxSendMessageSize = 50 * 1024 * 1024,
+        MaxReceiveMessageSize = 50 * 1024 * 1024,
     });
 
     return new MistakeGrpcService.MistakeGrpcServiceClient(channel);
@@ -105,6 +108,16 @@ builder.Services.AddSingleton<IOssService>(sp =>
 
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<ThumbnailService>();
+
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 50 * 1024 * 1024;
+});
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 50 * 1024 * 1024;
+});
 
 var app = builder.Build();
 
@@ -318,7 +331,20 @@ app.MapPost("/api/mistake/upload", async (
     CancellationToken cancellationToken,
     ILogger<Program> logger) =>
 {
-    var form = await httpContext.Request.ReadFormAsync(cancellationToken);
+    IFormCollection form;
+    try
+    {
+        form = await httpContext.Request.ReadFormAsync(cancellationToken);
+    }
+    catch (Exception ex) when (ex is InvalidDataException or IOException)
+    {
+        logger.LogWarning(ex, "上传表单读取失败，可能超出大小限制");
+        return Results.BadRequest(new MistakeUploadResponse
+        {
+            Success = false,
+            Message = "上传数据过大，请减少图片数量或压缩后重试"
+        });
+    }
 
     var studentId = form["studentId"].ToString();
     if (string.IsNullOrWhiteSpace(studentId))
@@ -392,10 +418,15 @@ app.MapPost("/api/mistake/upload", async (
     }
     catch (RpcException ex)
     {
-        logger.LogError(ex, "错题上传服务调用失败, StudentId: {StudentId}", studentId);
-        return Results.StatusCode(StatusCodes.Status502BadGateway);
+        logger.LogError(ex, "错题上传服务调用失败, StudentId: {StudentId}, StatusCode: {StatusCode}, Detail: {Detail}",
+            studentId, ex.StatusCode, ex.Status.Detail);
+        return Results.Json(new MistakeUploadResponse
+        {
+            Success = false,
+            Message = $"错题服务暂不可用 ({ex.StatusCode})"
+        }, statusCode: StatusCodes.Status502BadGateway);
     }
-});
+}).WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(50 * 1024 * 1024));
 
 app.MapPost("/api/mistake/check-images", async (
     CheckImagesRequest request,
