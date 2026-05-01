@@ -268,17 +268,22 @@ app.MapGet("/api/auth/me", async (
         var jsonBytes = Convert.FromBase64String(payload.Replace('-', '+').Replace('_', '/'));
         var claims = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(jsonBytes);
 
-        var userId = claims?.GetValueOrDefault("sub")?.ToString()
-                     ?? claims?.GetValueOrDefault("userId")?.ToString()
-                     ?? claims?.GetValueOrDefault("user_id")?.ToString();
+        var userId = ExtractClaim(claims, "sub")
+                     ?? ExtractClaim(claims, "userId")
+                     ?? ExtractClaim(claims, "user_id")
+                     ?? ExtractClaim(claims, "nameid")
+                     ?? ExtractClaim(claims, "nameidentifier")
+                     ?? ExtractClaim(claims, "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier");
 
         if (string.IsNullOrWhiteSpace(userId))
         {
+            logger.LogWarning("JWT 负载解析失败，无法提取 userId。负载中的 claims: {Claims}",
+                claims != null ? string.Join(", ", claims.Keys) : "null");
             return Results.Unauthorized();
         }
 
-        var username = claims?.GetValueOrDefault("username")?.ToString()
-                       ?? claims?.GetValueOrDefault("name")?.ToString()
+        var username = ExtractClaim(claims, "username")
+                       ?? ExtractClaim(claims, "name")
                        ?? string.Empty;
 
         var loginResult = new LoginResponse
@@ -830,6 +835,24 @@ app.MapGet("/api/image", async (
 app.MapGet("/", () => "User WebApi is running.");
 
 app.MapGet("/health", () => Results.Ok("healthy"));
+
+static string? ExtractClaim(Dictionary<string, object>? claims, string key)
+{
+    if (claims == null || !claims.TryGetValue(key, out var value) || value == null)
+        return null;
+
+    if (value is System.Text.Json.JsonElement jsonElement)
+    {
+        return jsonElement.ValueKind switch
+        {
+            System.Text.Json.JsonValueKind.String => jsonElement.GetString(),
+            System.Text.Json.JsonValueKind.Number => jsonElement.GetRawText(),
+            _ => jsonElement.ToString()
+        };
+    }
+
+    return value.ToString();
+}
 
 static string GetContentType(string objectPath)
 {

@@ -12,6 +12,24 @@ const showStudentSelector = ref(false)
 const LAST_SELECTED_STUDENT_KEY = 'lastSelectedStudentId'
 const USER_DATA_KEY = 'userData'
 
+const decodeJwtPayload = (token) => {
+  try {
+    const parts = token.split('.')
+    if (parts.length < 2) return null
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const decoded = atob(base64)
+    return JSON.parse(decoded)
+  } catch {
+    return null
+  }
+}
+
+const isTokenExpired = (token) => {
+  const payload = decodeJwtPayload(token)
+  if (!payload || !payload.exp) return false
+  return Date.now() >= payload.exp * 1000
+}
+
 const saveUserData = () => {
   const data = {
     userInfo: userInfo.value,
@@ -124,6 +142,14 @@ export function useAuth() {
 
   const apiFetch = async (url, options = {}) => {
     const token = authToken.value || localStorage.getItem('authToken')
+
+    if (!token || isTokenExpired(token)) {
+      isLoggedIn.value = false
+      authToken.value = null
+      localStorage.removeItem('authToken')
+      throw new Error('登录已过期，请重新登录')
+    }
+
     const headers = {
       ...options.headers,
     }
@@ -133,18 +159,37 @@ export function useAuth() {
     if (!(options.body instanceof FormData)) {
       headers['Content-Type'] = headers['Content-Type'] || 'application/json'
     }
-    return fetch(url, { ...options, headers })
+
+    const response = await fetch(url, { ...options, headers })
+
+    if (response.status === 401) {
+      isLoggedIn.value = false
+      authToken.value = null
+      localStorage.removeItem('authToken')
+      localStorage.removeItem(USER_DATA_KEY)
+      throw new Error('登录已过期，请重新登录')
+    }
+
+    return response
   }
 
   const restoreSession = async () => {
     const token = localStorage.getItem('authToken')
     if (!token) return
 
+    if (isTokenExpired(token)) {
+      localStorage.removeItem('authToken')
+      localStorage.removeItem(USER_DATA_KEY)
+      authToken.value = null
+      return
+    }
+
     authToken.value = token
 
     const loaded = loadUserData()
     if (loaded) {
       initSelectedStudent()
+      isLoggedIn.value = true
     }
 
     try {
@@ -155,26 +200,14 @@ export function useAuth() {
       if (response.ok) {
         const data = await response.json()
         if (data.success) {
-          isLoggedIn.value = true
           userInfo.value = data.userInfo
           students.value = data.students || []
           hasStudent.value = data.hasStudent !== false
           initSelectedStudent()
           saveUserData()
-        } else {
-          logout()
-        }
-      } else if (response.status === 401) {
-        logout()
-      } else {
-        if (loaded) {
-          isLoggedIn.value = true
         }
       }
     } catch {
-      if (loaded) {
-        isLoggedIn.value = true
-      }
     }
   }
 
