@@ -8,7 +8,7 @@ NETWORK_NAME="ruoyu-net"
 
 #API_HTTP_PORT="5003"
 
-IDENTITY_GRPC_HOST="quantumzhou-identity"
+IDENTITY_GRPC_HOST="ruoyu-identity"
 IDENTITY_GRPC_PORT="5001"
 STUDENT_GRPC_HOST="ruoyu-student"
 STUDENT_GRPC_PORT="5005"

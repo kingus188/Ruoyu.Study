@@ -5,7 +5,7 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 PROJECT_DIR="$SCRIPT_DIR/../../../backend/QuantumZhou.Identity"
 IMAGE_TAG="20260501"
 IMAGE_NAME="quantumzhou.identity:${IMAGE_TAG}"
-CONTAINER_NAME="quantumzhou-identity"
+CONTAINER_NAME="ruoyu-identity"
 
 if [ ! -f "$PROJECT_DIR/QuantumZhou.Identity.sln" ]; then
     echo "Error: QuantumZhou.Identity.sln not found at $PROJECT_DIR"

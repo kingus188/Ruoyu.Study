@@ -8,7 +8,7 @@ NETWORK_NAME="ruoyu-net"
 
 ADMIN_HTTP_PORT="10901"
 
-IDENTITY_HTTP_HOST="quantumzhou-identity"
+IDENTITY_HTTP_HOST="ruoyu-identity"
 IDENTITY_HTTP_PORT="5002"
 STUDENT_GRPC_HOST="ruoyu-student"
 STUDENT_GRPC_PORT="5005"
