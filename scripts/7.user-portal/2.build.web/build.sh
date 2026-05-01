@@ -4,12 +4,22 @@ set -e
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 PORTAL_DIR="$REPO_ROOT/user_portal"
-DATE=$(date +%Y%m%d)
-IMAGE_NAME="ruoyu.user.web:${DATE}"
+IMAGE_TAG="20260501"
+IMAGE_NAME="ruoyu.user.web:${IMAGE_TAG}"
+CONTAINER_NAME="ruoyu-user-web"
 
 if [ ! -f "$PORTAL_DIR/frontend/package.json" ]; then
     echo "Error: frontend/package.json not found: $PORTAL_DIR"
     exit 1
+fi
+
+if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
+    echo "Container is already running, stopping it..."
+    docker stop "$CONTAINER_NAME"
+fi
+if [ -n "$(docker ps -aq --filter "name=^/${CONTAINER_NAME}$")" ]; then
+    echo "Removing old container..."
+    docker rm "$CONTAINER_NAME"
 fi
 
 IMAGE_EXISTS=$(docker images -q "$IMAGE_NAME" 2>/dev/null)

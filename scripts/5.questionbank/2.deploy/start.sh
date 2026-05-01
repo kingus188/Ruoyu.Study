@@ -1,11 +1,12 @@
 #!/bin/bash
 set -e
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GRPC_PORT="10894"
-IMAGE_NAME="ruoyu.study.questionbank:$(date +%Y%m%d)"
+IMAGE_TAG="20260501"
+IMAGE_NAME="ruoyu.study.questionbank:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-questionbank"
 NETWORK_NAME="ruoyu-net"
+
+GRPC_PORT="10894"
 
 DB_HOST="ruoyu-postgres"
 DB_PORT="5432"

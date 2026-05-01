@@ -1,8 +1,8 @@
 #!/bin/bash
 set -e
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-IMAGE="quantumzhou.identity:$(date +%Y%m%d)"
+IMAGE_TAG="20260501"
+IMAGE="quantumzhou.identity:${IMAGE_TAG}"
 CONTAINER_NAME="quantumzhou-identity"
 NETWORK_NAME="ruoyu-net"
 
@@ -18,6 +18,8 @@ CONNECTION_STRING="Host=${DB_HOST};Port=${DB_PORT};Database=${DB_NAME};Username=
 ADMIN_USERNAME="admin"
 ADMIN_PASSWORD=""
 
+DATA_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/data"
+
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
@@ -27,7 +29,6 @@ if [ -n "$(docker ps -aq --filter "name=^/${CONTAINER_NAME}$")" ]; then
     docker rm "$CONTAINER_NAME"
 fi
 
-DATA_DIR="$SCRIPT_DIR/data"
 mkdir -p "$DATA_DIR/master-key"
 chown -R 1000:1000 "$DATA_DIR" 2>/dev/null || true
 

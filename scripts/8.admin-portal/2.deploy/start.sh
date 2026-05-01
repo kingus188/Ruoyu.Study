@@ -1,11 +1,12 @@
 #!/bin/bash
 set -e
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ADMIN_HTTP_PORT="10901"
-IMAGE_NAME="ruoyu.admin:$(date +%Y%m%d)"
+IMAGE_TAG="20260501"
+IMAGE_NAME="ruoyu.admin:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-admin"
 NETWORK_NAME="ruoyu-net"
+
+ADMIN_HTTP_PORT="10901"
 
 IDENTITY_HTTP_HOST="quantumzhou-identity"
 IDENTITY_HTTP_PORT="5002"

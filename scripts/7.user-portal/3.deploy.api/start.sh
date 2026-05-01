@@ -1,11 +1,12 @@
 #!/bin/bash
 set -e
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-API_HTTP_PORT="5003"
-IMAGE_NAME="ruoyu.user.api:$(date +%Y%m%d)"
+IMAGE_TAG="20260501"
+IMAGE_NAME="ruoyu.user.api:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-user-api"
 NETWORK_NAME="ruoyu-net"
+
+API_HTTP_PORT="5003"
 
 IDENTITY_GRPC_HOST="quantumzhou-identity"
 IDENTITY_GRPC_PORT="5001"

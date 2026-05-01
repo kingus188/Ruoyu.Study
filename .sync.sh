@@ -19,6 +19,8 @@ if [ -d "$DIR/.git" ]; then
     echo "   [Info] Resetting local changes and pulling latest..."
     eval "$DOCKER_CMD \"git config --local credential.helper store && git config --local --add safe.directory /app && git reset --hard HEAD && git clean -fd -e .git-credentials && git pull\""
     chmod +x "$DIR/.sync.sh"
+    echo "   [Info] Setting execute permissions on build scripts..."
+    find "$DIR/scripts" -name "build.sh" -exec chmod +x {} \;
 else
     echo "   [Error] Not a git repository. Please clone first."
     exit 1
