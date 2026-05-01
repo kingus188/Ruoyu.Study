@@ -52,6 +52,14 @@ public class StudentOpenSubjectDomainService
     }
 
     /// <summary>
+    /// 清空学生的所有开放学科
+    /// </summary>
+    public async Task ClearStudentSubjectsAsync(Guid studentId)
+    {
+        await _repository.DeleteByStudentIdAsync(studentId);
+    }
+
+    /// <summary>
     /// 检查学生对指定学科是否有当前有效的权限
     /// </summary>
     public async Task<bool> HasActiveSubjectAsync(Guid studentId, int subject)

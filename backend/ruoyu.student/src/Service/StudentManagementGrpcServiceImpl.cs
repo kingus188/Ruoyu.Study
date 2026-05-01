@@ -3,6 +3,7 @@ using Ruoyu.Study.Student.Contract.Protos;
 using DomainModels = Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
+using Ruoyu.Study.Shared.Constants;
 
 namespace Ruoyu.Study.Student.Service;
 
@@ -179,8 +180,8 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
             {
                 Id = s.Id.ToString(),
                 Subject = s.Subject,
-                OpenStartDate = s.OpenStartDate.ToString("yyyy-MM-dd"),
-                OpenEndDate = s.OpenEndDate?.ToString("yyyy-MM-dd") ?? "",
+                OpenStartDate = s.OpenStartDate.ToString(SubjectConstants.DateFormat),
+                OpenEndDate = s.OpenEndDate?.ToString(SubjectConstants.DateFormat) ?? "",
                 IsActive = s.IsActiveOn(currentDate)
             }).ToList() }
         };
@@ -192,7 +193,11 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid student_id format"));
 
         if (request.Subjects.Count == 0)
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "At least one subject is required"));
+        {
+            await _openSubjectService.ClearStudentSubjectsAsync(studentId).ConfigureAwait(false);
+            await _unitOfWork.SaveChangesAsync().ConfigureAwait(false);
+            return new BoolResponse { Success = true };
+        }
 
         var parsedSubjects = new List<(int subject, DateOnly startDate, DateOnly? endDate)>();
         foreach (var item in request.Subjects)

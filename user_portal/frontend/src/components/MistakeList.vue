@@ -195,9 +195,18 @@
             </div>
 
             <div v-else-if="detailData" class="detail-content">
-              <div class="detail-image-wrapper" v-if="detailData.imageUrls && detailData.imageUrls.length > 0">
+              <div class="detail-image-wrapper" v-if="detailData.imageUrls && detailData.imageUrls.length > 0" @click="openImagePreview">
                 <img :src="detailData.imageUrls[currentImageIndex]" alt="错题图片" loading="lazy" />
-                <div v-if="detailData.imageUrls.length > 1" class="image-nav-overlay">
+                <div class="image-zoom-hint">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"/>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                    <line x1="11" y1="8" x2="11" y2="14"/>
+                    <line x1="8" y1="11" x2="14" y2="11"/>
+                  </svg>
+                  <span>查看原图</span>
+                </div>
+                <div v-if="detailData.imageUrls.length > 1" class="image-nav-overlay" @click.stop>
                   <button class="nav-btn prev" @click="prevImage">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <polyline points="15 18 9 12 15 6"/>
@@ -242,8 +251,17 @@
             </div>
 
             <div v-else class="detail-fallback">
-              <div class="detail-image-wrapper" v-if="selectedMistake?.imageUrl">
+              <div class="detail-image-wrapper" v-if="selectedMistake?.imageUrl" @click="openImagePreview">
                 <img :src="selectedMistake.imageUrl" alt="错题大图" />
+                <div class="image-zoom-hint">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"/>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                    <line x1="11" y1="8" x2="11" y2="14"/>
+                    <line x1="8" y1="11" x2="14" y2="11"/>
+                  </svg>
+                  <span>查看原图</span>
+                </div>
               </div>
               <div class="detail-info">
                 <div class="detail-header">
@@ -264,12 +282,20 @@
         </div>
       </Transition>
     </Teleport>
+
+    <!-- 图片全屏预览 -->
+    <ImagePreview
+      v-model:visible="showImagePreview"
+      v-model:index="currentImageIndex"
+      :image-urls="previewImageUrls"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
+import ImagePreview from './ImagePreview.vue'
 
 const { selectedStudent, apiFetch } = useAuth()
 
@@ -293,6 +319,9 @@ const selectedMistake = ref(null)
 const detailLoading = ref(false)
 const detailData = ref(null)
 const currentImageIndex = ref(0)
+const showImagePreview = ref(false)
+const previewImageUrls = ref([])
+const previewInitialIndex = ref(0)
 
 const subjectOptions = ['数学', '语文', '英语', '物理', '化学', '生物', '历史', '地理', '政治']
 const gradeOptions = ['一年级', '二年级', '三年级', '四年级', '五年级', '六年级', '初一', '初二', '初三', '高一', '高二', '高三']
@@ -465,6 +494,15 @@ const prevImage = () => {
 const nextImage = () => {
   if (!detailData.value?.imageUrls) return
   currentImageIndex.value = (currentImageIndex.value + 1) % detailData.value.imageUrls.length
+}
+
+const openImagePreview = () => {
+  const urls = detailData.value?.imageUrls
+    || (selectedMistake.value?.imageUrl ? [selectedMistake.value.imageUrl] : [])
+  if (!urls.length) return
+  previewImageUrls.value = urls
+  previewInitialIndex.value = currentImageIndex.value
+  showImagePreview.value = true
 }
 
 const getSubjectClass = (subject) => {
@@ -1079,6 +1117,41 @@ const formatTime = (dateStr) => {
   width: 100%;
   height: auto;
   display: block;
+  cursor: zoom-in;
+  transition: transform 0.3s ease;
+}
+
+.detail-image-wrapper:hover img {
+  transform: scale(1.02);
+}
+
+.image-zoom-hint {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  background: rgba(68, 64, 60, 0.65);
+  backdrop-filter: blur(8px);
+  border-radius: 8px;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.detail-image-wrapper:hover .image-zoom-hint {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .image-zoom-hint {
+    opacity: 1;
+  }
 }
 
 .image-nav-overlay {
