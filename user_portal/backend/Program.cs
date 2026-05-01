@@ -218,6 +218,100 @@ app.MapPost("/api/auth/sms-login", async (
     }
 });
 
+app.MapGet("/api/auth/me", async (
+    HttpContext httpContext,
+    StudentManagementGrpcService.StudentManagementGrpcServiceClient studentClient,
+    CancellationToken cancellationToken,
+    ILogger<Program> logger) =>
+{
+    var authHeader = httpContext.Request.Headers.Authorization.ToString();
+    if (string.IsNullOrWhiteSpace(authHeader) || !authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+    {
+        return Results.Unauthorized();
+    }
+
+    var token = authHeader["Bearer ".Length..].Trim();
+    if (string.IsNullOrWhiteSpace(token))
+    {
+        return Results.Unauthorized();
+    }
+
+    try
+    {
+        var parts = token.Split('.');
+        if (parts.Length < 2)
+        {
+            return Results.Unauthorized();
+        }
+
+        var payload = parts[1];
+        var padding = payload.Length % 4;
+        if (padding > 0) payload += new string('=', 4 - padding);
+        var jsonBytes = Convert.FromBase64String(payload.Replace('-', '+').Replace('_', '/'));
+        var claims = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(jsonBytes);
+
+        var userId = claims?.GetValueOrDefault("sub")?.ToString()
+                     ?? claims?.GetValueOrDefault("userId")?.ToString()
+                     ?? claims?.GetValueOrDefault("user_id")?.ToString();
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var username = claims?.GetValueOrDefault("username")?.ToString()
+                       ?? claims?.GetValueOrDefault("name")?.ToString()
+                       ?? string.Empty;
+
+        var loginResult = new LoginResponse
+        {
+            Success = true,
+            UserInfo = new WebApi.Models.UserInfo
+            {
+                UserId = userId,
+                Username = username,
+                AuthMethod = "Token"
+            }
+        };
+
+        try
+        {
+            var studentResponse = await studentClient.GetStudentsByIdentityAccountIdAsync(
+                new GetStudentsByAccountIdRequest { AccountId = userId },
+                cancellationToken: cancellationToken);
+
+            if (studentResponse.Students.Count == 0)
+            {
+                loginResult.HasStudent = false;
+                loginResult.Students = [];
+            }
+            else
+            {
+                loginResult.HasStudent = true;
+                loginResult.Students = studentResponse.Students.Select(p => new StudentInfo
+                {
+                    Id = p.Id,
+                    Name = p.Name,
+                    Grade = (int)p.Grade
+                }).ToList();
+            }
+        }
+        catch (RpcException ex)
+        {
+            logger.LogWarning(ex, "学生服务查询失败, UserId: {UserId}", userId);
+            loginResult.HasStudent = false;
+            loginResult.Students = [];
+        }
+
+        return Results.Ok(loginResult);
+    }
+    catch (Exception ex)
+    {
+        logger.LogWarning(ex, "Token 解析失败");
+        return Results.Unauthorized();
+    }
+});
+
 app.MapPost("/api/mistake/upload", async (
     HttpContext httpContext,
     MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,

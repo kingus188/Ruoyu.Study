@@ -186,16 +186,6 @@
       </div>
     </Transition>
 
-    <!-- 学生切换提示 -->
-    <Transition name="fade">
-      <div v-if="showStudentHint" class="student-hint" @click="handleSwitchStudent">
-        <span>为 <strong>{{ selectedStudent.name }}</strong> 上传错题</span>
-        <svg class="switch-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="6 9 12 15 18 9"/>
-        </svg>
-      </div>
-    </Transition>
-
     <!-- 隐藏的文件输入（用于继续添加） -->
     <input
       ref="addMoreInputRef"
@@ -231,7 +221,7 @@ import { computeImageHashes } from '@/composables/useImageFingerprint'
 
 const emit = defineEmits(['upload-success', 'need-select-student'])
 
-const { isLoggedIn, showLoginDialog, showLogin, students, selectedStudent, openStudentSelector, apiFetch } = useAuth()
+const { isLoggedIn, showLoginDialog, showLogin, students, selectedStudent, apiFetch } = useAuth()
 
 const MAX_COUNT = 9
 const fileInputRef = ref(null)
@@ -252,10 +242,6 @@ const toastVisible = ref(false)
 const toastMessage = ref('')
 const toastType = ref('info')
 let toastTimer = null
-
-const showStudentHint = computed(() => {
-  return isLoggedIn.value && students.value.length > 1 && selectedStudent.value && imageList.value.length === 0
-})
 
 const canUpload = computed(() => {
   return imageList.value.length > 0 && imageList.value.some(item => item.status === 'pending') && !uploadedMistakeId.value
@@ -418,15 +404,31 @@ const processFiles = async (files) => {
   await checkDuplicates(newItems)
 }
 
-const checkDuplicates = async (items) => {
-  if (!selectedStudent.value?.id || items.length === 0) return
+const findReactiveItem = (id) => imageList.value.find(i => i.id === id)
+
+const setItemsPending = (ids) => {
+  for (const id of ids) {
+    const ri = findReactiveItem(id)
+    if (ri) ri.status = 'pending'
+  }
+}
+
+const checkDuplicates = async (rawItems) => {
+  const itemIds = rawItems.map(i => i.id)
+
+  if (itemIds.length === 0) return
+
+  if (!selectedStudent.value?.id) {
+    setItemsPending(itemIds)
+    return
+  }
 
   isChecking.value = true
 
   try {
-    const hashes = await computeImageHashes(items.map(i => i.file))
+    const files = rawItems.map(i => i.file)
+    const hashes = await computeImageHashes(files)
 
-    // 同批次去重检测
     const seenHashes = new Map()
     const batchDuplicates = new Set()
     for (let i = 0; i < hashes.length; i++) {
@@ -440,7 +442,6 @@ const checkDuplicates = async (items) => {
       }
     }
 
-    // 调用后端预检接口
     const response = await apiFetch('/api/mistake/check-images', {
       method: 'POST',
       body: JSON.stringify({
@@ -450,47 +451,45 @@ const checkDuplicates = async (items) => {
     })
 
     if (!response.ok) {
-      // 预检失败，全部设为 pending，不影响上传
-      for (const item of items) {
-        item.status = 'pending'
-      }
+      setItemsPending(itemIds)
       return
     }
 
     const result = await response.json()
     const serverResults = result.results || []
 
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i]
-      item.hash = hashes[i]
+    let dupCount = 0
+    for (let i = 0; i < rawItems.length; i++) {
+      const ri = findReactiveItem(rawItems[i].id)
+      if (!ri) continue
+
+      ri.hash = hashes[i]
 
       if (batchDuplicates.has(i)) {
-        item.status = 'duplicate'
-        item.duplicateHint = '同批次重复'
+        ri.status = 'duplicate'
+        ri.duplicateHint = '同批次重复'
+        dupCount++
         continue
       }
 
       const serverResult = serverResults[i]
       if (serverResult && serverResult.exists) {
-        item.status = 'duplicate'
+        ri.status = 'duplicate'
         const createdAt = serverResult.createdAt
           ? new Date(serverResult.createdAt).toLocaleDateString('zh-CN')
           : ''
-        item.duplicateHint = createdAt ? `已存在于 ${createdAt}` : '已存在于错题本'
+        ri.duplicateHint = createdAt ? `已存在于 ${createdAt}` : '已存在于错题本'
+        dupCount++
       } else {
-        item.status = 'pending'
+        ri.status = 'pending'
       }
     }
 
-    const dupCount = items.filter(i => i.status === 'duplicate').length
     if (dupCount > 0) {
       showToast(`${dupCount} 张图片已存在于错题本中`, 'warning', 4000)
     }
   } catch (error) {
-    // 预检出错，全部设为 pending，不影响上传
-    for (const item of items) {
-      item.status = 'pending'
-    }
+    setItemsPending(itemIds)
   } finally {
     isChecking.value = false
   }
@@ -602,10 +601,6 @@ const startUpload = async () => {
   }
 
   isUploading.value = false
-}
-
-const handleSwitchStudent = () => {
-  openStudentSelector()
 }
 </script>
 
@@ -1108,38 +1103,6 @@ const handleSwitchStudent = () => {
 }
 
 /* 学生提示 */
-.student-hint {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: #78716c;
-  cursor: pointer;
-  padding: 6px 14px;
-  background: #f5f5f4;
-  border-radius: 20px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  user-select: none;
-}
-
-.student-hint:hover {
-  background: #e7e5e4;
-  color: #57534e;
-}
-
-.student-hint strong {
-  color: #44403c;
-  font-weight: 600;
-}
-
-.switch-icon {
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.student-hint:hover .switch-icon {
-  transform: translateY(2px);
-}
-
 /* Toast 提示 */
 .toast-message {
   position: fixed;

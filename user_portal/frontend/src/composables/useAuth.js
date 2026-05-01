@@ -10,6 +10,30 @@ const selectedStudent = ref(null)
 const showStudentSelector = ref(false)
 
 const LAST_SELECTED_STUDENT_KEY = 'lastSelectedStudentId'
+const USER_DATA_KEY = 'userData'
+
+const saveUserData = () => {
+  const data = {
+    userInfo: userInfo.value,
+    students: students.value,
+    hasStudent: hasStudent.value,
+  }
+  localStorage.setItem(USER_DATA_KEY, JSON.stringify(data))
+}
+
+const loadUserData = () => {
+  try {
+    const raw = localStorage.getItem(USER_DATA_KEY)
+    if (!raw) return false
+    const data = JSON.parse(raw)
+    if (data.userInfo) userInfo.value = data.userInfo
+    if (data.students) students.value = data.students
+    if (data.hasStudent !== undefined) hasStudent.value = data.hasStudent
+    return !!data.userInfo
+  } catch {
+    return false
+  }
+}
 
 const initSelectedStudent = () => {
   if (students.value.length === 0) {
@@ -58,6 +82,7 @@ export function useAuth() {
     if (data.accessToken) {
       localStorage.setItem('authToken', data.accessToken)
     }
+    saveUserData()
 
     return data
   }
@@ -71,6 +96,7 @@ export function useAuth() {
     selectedStudent.value = null
     localStorage.removeItem(LAST_SELECTED_STUDENT_KEY)
     localStorage.removeItem('authToken')
+    localStorage.removeItem(USER_DATA_KEY)
   }
 
   const showLogin = () => {
@@ -110,11 +136,34 @@ export function useAuth() {
     return fetch(url, { ...options, headers })
   }
 
-  const restoreSession = () => {
+  const restoreSession = async () => {
     const token = localStorage.getItem('authToken')
-    if (token) {
-      authToken.value = token
-      isLoggedIn.value = true
+    if (!token) return
+
+    authToken.value = token
+    isLoggedIn.value = true
+
+    const loaded = loadUserData()
+    if (loaded) {
+      initSelectedStudent()
+    }
+
+    try {
+      const response = await fetch('/api/auth/me', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success) {
+          userInfo.value = data.userInfo
+          students.value = data.students || []
+          hasStudent.value = data.hasStudent !== false
+          initSelectedStudent()
+          saveUserData()
+        }
+      }
+    } catch {
+      // 网络不可用时仍使用本地缓存数据
     }
   }
 
