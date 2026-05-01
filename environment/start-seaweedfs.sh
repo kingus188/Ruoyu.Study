@@ -7,9 +7,12 @@ S3_PORT="8333"
 MASTER_PORT="9333"
 FILER_PORT="8888"
 VOLUME_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/data"
+NETWORK_NAME="ruoyu-net"
 
 S3_ACCESS_KEY="seaweedfs_admin"
 S3_SECRET_KEY="seaweedfs_admin"
+
+docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."; docker stop "$CONTAINER_NAME"
@@ -23,6 +26,7 @@ mkdir -p "${VOLUME_PATH}"
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
+  --network "$NETWORK_NAME" \
   -e TZ=Asia/Shanghai \
   -p "${S3_PORT}:8333" \
   -p "${MASTER_PORT}:9333" \
@@ -37,5 +41,6 @@ echo "-> Master UI port: ${MASTER_PORT}"
 echo "-> Filer UI port: ${FILER_PORT}"
 echo "-> AccessKey: ${S3_ACCESS_KEY}"
 echo "-> SecretKey: ${S3_SECRET_KEY}"
+echo "-> Network: ${NETWORK_NAME}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Real-time Logs ==="; docker logs -f -t "$CONTAINER_NAME"

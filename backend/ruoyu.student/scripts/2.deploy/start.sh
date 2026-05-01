@@ -3,20 +3,19 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GRPC_PORT="10892"
-IMAGE_NAME="ruoyu.study.student:20260426"
+IMAGE_NAME="ruoyu.study.student:$(date +%Y%m%d)"
 CONTAINER_NAME="ruoyu-student"
+NETWORK_NAME="ruoyu-net"
 
-DB_HOST="10.13.13.5"
+DB_HOST="ruoyu-postgres"
 DB_PORT="5432"
 DB_NAME="ruoyu_study_student"
 DB_USER="postgres"
 DB_PASS="postgres"
 
-CONNECTION_STRING="Host=${DB_HOST};"
-CONNECTION_STRING="${CONNECTION_STRING}Port=${DB_PORT};"
-CONNECTION_STRING="${CONNECTION_STRING}Database=${DB_NAME};"
-CONNECTION_STRING="${CONNECTION_STRING}Username=${DB_USER};"
-CONNECTION_STRING="${CONNECTION_STRING}Password=${DB_PASS};"
+CONNECTION_STRING="Host=${DB_HOST};Port=${DB_PORT};Database=${DB_NAME};Username=${DB_USER};Password=${DB_PASS};"
+
+docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
@@ -30,6 +29,7 @@ fi
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
+  --network "$NETWORK_NAME" \
   -p "${GRPC_PORT}:5005" \
   -e TZ=Asia/Shanghai \
   -e ConnectionStrings__StudentDb="${CONNECTION_STRING}" \
@@ -38,6 +38,7 @@ docker run -d \
 echo "${CONTAINER_NAME} started"
 echo "-> gRPC Port: ${GRPC_PORT}"
 echo "-> DB: ${DB_HOST}:${DB_PORT}/${DB_NAME}"
+echo "-> Network: ${NETWORK_NAME}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Real-time Logs ==="
 docker logs -f -t "$CONTAINER_NAME"

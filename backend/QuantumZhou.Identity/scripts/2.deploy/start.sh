@@ -4,11 +4,12 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 IMAGE="quantumzhou.identity:$(date +%Y%m%d)"
 CONTAINER_NAME="quantumzhou-identity"
+NETWORK_NAME="ruoyu-net"
 
 GRPC_PORT=10890
 HTTP_PORT=10891
 
-DB_HOST="10.13.13.5"
+DB_HOST="ruoyu-postgres"
 DB_PORT="5432"
 DB_NAME="ruoyu_identity"
 DB_USER="postgres"
@@ -16,6 +17,8 @@ DB_PASS="postgres"
 CONNECTION_STRING="Host=${DB_HOST};Port=${DB_PORT};Database=${DB_NAME};Username=${DB_USER};Password=${DB_PASS};"
 ADMIN_USERNAME="admin"
 ADMIN_PASSWORD=""
+
+docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     docker stop "$CONTAINER_NAME"
@@ -36,6 +39,7 @@ fi
 docker run -d \
     --name "$CONTAINER_NAME" \
     --restart unless-stopped \
+    --network "$NETWORK_NAME" \
     -p "${GRPC_PORT}:5001" \
     -p "${HTTP_PORT}:5002" \
     -e TZ=Asia/Shanghai \
@@ -52,5 +56,7 @@ echo ""
 echo "QuantumZhou.Identity Unified Service Started"
 echo "  gRPC Port: ${GRPC_PORT}"
 echo "  HTTP Port: ${HTTP_PORT} (API + JWKS + Admin Web)"
+echo "  Network: ${NETWORK_NAME}"
+echo "  DB: ${DB_HOST}:${DB_PORT}/${DB_NAME}"
 echo "=== Real-time Logs ==="
 docker logs -f -t "$CONTAINER_NAME"
