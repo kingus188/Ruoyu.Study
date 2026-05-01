@@ -329,7 +329,6 @@ const formatMeta = (student) => {
 
 .student-card:hover {
   border-color: #d6d3d1;
-  transform: translateY(-2px);
   box-shadow: 0 8px 20px -6px rgba(68, 64, 60, 0.06);
 }
 

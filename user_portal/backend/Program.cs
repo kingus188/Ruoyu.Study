@@ -218,7 +218,8 @@ app.MapPost("/api/auth/sms-login", async (
                 {
                     Id = p.Id,
                     Name = p.Name,
-                    Grade = (int)p.Grade
+                    Grade = (int)p.Grade,
+                    GradeName = Mappings.GradeToName((int)p.Grade)
                 }).ToList();
             }
         }
@@ -317,7 +318,8 @@ app.MapGet("/api/auth/me", async (
                 {
                     Id = p.Id,
                     Name = p.Name,
-                    Grade = (int)p.Grade
+                    Grade = (int)p.Grade,
+                    GradeName = Mappings.GradeToName((int)p.Grade)
                 }).ToList();
             }
         }

@@ -36,6 +36,7 @@ public class StudentInfo
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public int Grade { get; set; }
+    public string GradeName { get; set; } = string.Empty;
 }
 
 public class DuplicateImageInfoItem
