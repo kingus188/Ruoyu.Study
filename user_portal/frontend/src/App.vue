@@ -7,13 +7,8 @@
     <Transition name="fade">
       <div v-if="showStudentBar" class="current-student-bar" @click="handleStudentBarClick">
         <div class="student-bar-content">
-          <div class="student-avatar-mini">
-            {{ avatarText }}
-          </div>
           <div class="student-bar-info">
-            <span class="student-bar-label">正在为</span>
             <span class="student-bar-name">{{ selectedStudent.name }}</span>
-            <span v-if="studentMeta" class="student-bar-meta">{{ studentMeta }}</span>
           </div>
           <div v-if="canSwitch" class="student-bar-action">
             <span>切换</span>
@@ -70,20 +65,6 @@ const showStudentBar = computed(() => {
 
 const canSwitch = computed(() => {
   return students.value.length > 1
-})
-
-const avatarText = computed(() => {
-  const name = selectedStudent.value?.name
-  if (!name) return '?'
-  return name.slice(0, 1)
-})
-
-const studentMeta = computed(() => {
-  if (!selectedStudent.value) return ''
-  const parts = []
-  if (selectedStudent.value.grade) parts.push(selectedStudent.value.grade)
-  if (selectedStudent.value.school) parts.push(selectedStudent.value.school)
-  return parts.join(' · ')
 })
 
 const handleStudentBarClick = () => {
@@ -188,33 +169,10 @@ const handleStudentSelected = (student) => {
   transform: scale(0.98);
 }
 
-.student-avatar-mini {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #f5f5f4;
-  border: 1.5px solid #e7e5e4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: 600;
-  color: #57534e;
-  flex-shrink: 0;
-}
-
 .student-bar-info {
   display: flex;
   align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
   min-width: 0;
-}
-
-.student-bar-label {
-  font-size: 12px;
-  color: #a8a29e;
-  white-space: nowrap;
 }
 
 .student-bar-name {
@@ -222,15 +180,6 @@ const handleStudentSelected = (student) => {
   font-weight: 600;
   color: #44403c;
   white-space: nowrap;
-}
-
-.student-bar-meta {
-  font-size: 11px;
-  color: #a8a29e;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 120px;
 }
 
 .student-bar-action {
@@ -271,23 +220,8 @@ const handleStudentSelected = (student) => {
     gap: 12px;
   }
 
-  .student-avatar-mini {
-    width: 32px;
-    height: 32px;
-    font-size: 14px;
-  }
-
-  .student-bar-label {
-    font-size: 13px;
-  }
-
   .student-bar-name {
     font-size: 14px;
-  }
-
-  .student-bar-meta {
-    font-size: 12px;
-    max-width: 160px;
   }
 
   .student-bar-action {
