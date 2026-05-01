@@ -3,11 +3,11 @@ set -e
 
 IMAGE_TAG="20260501"
 IMAGE="quantumzhou.identity:${IMAGE_TAG}"
-CONTAINER_NAME="quantumzhou-identity"
+CONTAINER_NAME="ruoyu-identity"
 NETWORK_NAME="ruoyu-net"
 
 #GRPC_PORT=10890
-#HTTP_PORT=10891
+HTTP_PORT=10891
 
 DB_HOST="ruoyu-postgres"
 DB_PORT="5432"
@@ -16,7 +16,7 @@ DB_USER="postgres"
 DB_PASS="postgres"
 CONNECTION_STRING="Host=${DB_HOST};Port=${DB_PORT};Database=${DB_NAME};Username=${DB_USER};Password=${DB_PASS};"
 ADMIN_USERNAME="admin"
-ADMIN_PASSWORD=""
+ADMIN_PASSWORD="Qwer1234"
 
 DATA_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/data"
 
@@ -41,6 +41,7 @@ docker run -d \
     --name "$CONTAINER_NAME" \
     --restart unless-stopped \
     --network "$NETWORK_NAME" \
+    -p "${HTTP_PORT}:5002" \
     -e TZ=Asia/Shanghai \
     -e APP_TITLE="${CONTAINER_NAME}" \
     -e Database__Provider="PostgreSQL" \
@@ -53,6 +54,7 @@ docker run -d \
 
 echo ""
 echo "QuantumZhou.Identity Unified Service Started"
+echo "  HTTP Port: ${HTTP_PORT} (Admin Web)"
 echo "  Network: ${NETWORK_NAME}"
 echo "  DB: ${DB_HOST}:${DB_PORT}/${DB_NAME}"
 echo "=== Real-time Logs ==="
