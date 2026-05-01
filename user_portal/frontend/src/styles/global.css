@@ -30,6 +30,15 @@ body {
   gap: 0;
 }
 
+@media (min-width: 768px) {
+  .app-container {
+    justify-content: center;
+    padding-top: 0;
+    padding-bottom: 0;
+    gap: 8px;
+  }
+}
+
 @supports (padding-bottom: env(safe-area-inset-bottom)) {
   body {
     padding-bottom: env(safe-area-inset-bottom);

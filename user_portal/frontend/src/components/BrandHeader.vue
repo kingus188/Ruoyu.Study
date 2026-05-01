@@ -12,6 +12,12 @@
   margin-bottom: 16px;
 }
 
+@media (min-width: 768px) {
+  .brand-header {
+    margin-bottom: 8px;
+  }
+}
+
 .brand-name {
   font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
   letter-spacing: 0.2em;

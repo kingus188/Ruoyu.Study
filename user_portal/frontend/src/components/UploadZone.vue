@@ -15,7 +15,6 @@
             ref="fileInputRef"
             type="file"
             accept="image/*"
-            capture="environment"
             class="file-input"
             multiple
             @change="handleFileChange"
@@ -29,7 +28,8 @@
             </svg>
             <div class="upload-text">
               点击上传或拍照
-              <span class="upload-hint">支持 JPG、PNG 格式，最多 9 张</span>
+              <span class="upload-hint">最多 9 张</span>
+              <span class="upload-hint desktop-only">支持 JPG、PNG 格式</span>
             </div>
           </div>
         </div>
@@ -232,7 +232,6 @@
       ref="addMoreInputRef"
       type="file"
       accept="image/*"
-      capture="environment"
       class="file-input"
       multiple
       @change="handleAddMoreChange"
@@ -809,6 +808,16 @@ const startUpload = async () => {
   font-size: 12px;
   color: #a8a29e;
   margin-top: 6px;
+}
+
+.desktop-only {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .desktop-only {
+    display: block;
+  }
 }
 
 /* 预览面板 */

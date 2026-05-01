@@ -362,6 +362,13 @@ const switchToListTab = () => {
   margin-top: 24px;
 }
 
+@media (min-width: 768px) {
+  .tab-panel-upload,
+  .tab-panel-list {
+    margin-top: 0;
+  }
+}
+
 /* 动画 */
 .toast-enter-active {
   animation: toastIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
