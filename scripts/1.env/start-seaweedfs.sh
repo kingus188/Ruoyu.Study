@@ -3,9 +3,9 @@ set -e
 
 IMAGE_NAME="chrislusf/seaweedfs:latest"
 CONTAINER_NAME="ruoyu-seaweedfs"
-S3_PORT="8333"
-MASTER_PORT="9333"
-FILER_PORT="8888"
+#S3_PORT="8333"
+#MASTER_PORT="9333"
+#FILER_PORT="8888"
 VOLUME_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/data"
 NETWORK_NAME="ruoyu-net"
 
@@ -28,19 +28,13 @@ docker run -d \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
   -e TZ=Asia/Shanghai \
-  -p "${S3_PORT}:8333" \
-  -p "${MASTER_PORT}:9333" \
-  -p "${FILER_PORT}:8888" \
   -v "${VOLUME_PATH}":/data \
   --entrypoint /bin/sh \
   "$IMAGE_NAME" -c "echo '{\"identities\":[{\"name\":\"anonymous\",\"actions\":[\"Read\"]},{\"name\":\"admin\",\"credentials\":[{\"accessKey\":\"${S3_ACCESS_KEY}\",\"secretKey\":\"${S3_SECRET_KEY}\"}],\"actions\":[\"Admin\",\"Read\",\"List\",\"Tagging\",\"Write\"]}]}' > /etc/seaweedfs/s3.json && weed server -s3 -s3.config=/etc/seaweedfs/s3.json -dir=/data"
 
 echo "${CONTAINER_NAME} started"
-echo "-> S3 API port: ${S3_PORT}"
-echo "-> Master UI port: ${MASTER_PORT}"
-echo "-> Filer UI port: ${FILER_PORT}"
+echo "-> Network: ${NETWORK_NAME}"
 echo "-> AccessKey: ${S3_ACCESS_KEY}"
 echo "-> SecretKey: ${S3_SECRET_KEY}"
-echo "-> Network: ${NETWORK_NAME}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Real-time Logs ==="; docker logs -f -t "$CONTAINER_NAME"

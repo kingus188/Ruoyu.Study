@@ -6,7 +6,7 @@ IMAGE_NAME="ruoyu.user.api:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-user-api"
 NETWORK_NAME="ruoyu-net"
 
-API_HTTP_PORT="5003"
+#API_HTTP_PORT="5003"
 
 IDENTITY_GRPC_HOST="quantumzhou-identity"
 IDENTITY_GRPC_PORT="5001"
@@ -31,7 +31,6 @@ docker run -d \
   --cpus="2" \
   --memory="512m" \
   --memory-reservation="256m" \
-  -p "${API_HTTP_PORT}:5003" \
   -e TZ=Asia/Shanghai \
   -e ASPNETCORE_ENVIRONMENT=Production \
   -e IdentityService__GrpcUrl="http://${IDENTITY_GRPC_HOST}:${IDENTITY_GRPC_PORT}" \
@@ -39,7 +38,6 @@ docker run -d \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
-echo "-> HTTP Port: ${API_HTTP_PORT}"
 echo "-> Network: ${NETWORK_NAME}"
 echo "-> Identity gRPC: ${IDENTITY_GRPC_HOST}:${IDENTITY_GRPC_PORT}"
 echo "-> Student gRPC: ${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}"

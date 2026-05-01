@@ -6,8 +6,8 @@ IMAGE="quantumzhou.identity:${IMAGE_TAG}"
 CONTAINER_NAME="quantumzhou-identity"
 NETWORK_NAME="ruoyu-net"
 
-GRPC_PORT=10890
-HTTP_PORT=10891
+#GRPC_PORT=10890
+#HTTP_PORT=10891
 
 DB_HOST="ruoyu-postgres"
 DB_PORT="5432"
@@ -41,8 +41,6 @@ docker run -d \
     --name "$CONTAINER_NAME" \
     --restart unless-stopped \
     --network "$NETWORK_NAME" \
-    -p "${GRPC_PORT}:5001" \
-    -p "${HTTP_PORT}:5002" \
     -e TZ=Asia/Shanghai \
     -e APP_TITLE="${CONTAINER_NAME}" \
     -e Database__Provider="PostgreSQL" \
@@ -55,8 +53,6 @@ docker run -d \
 
 echo ""
 echo "QuantumZhou.Identity Unified Service Started"
-echo "  gRPC Port: ${GRPC_PORT}"
-echo "  HTTP Port: ${HTTP_PORT} (API + JWKS + Admin Web)"
 echo "  Network: ${NETWORK_NAME}"
 echo "  DB: ${DB_HOST}:${DB_PORT}/${DB_NAME}"
 echo "=== Real-time Logs ==="

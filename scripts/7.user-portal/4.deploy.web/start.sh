@@ -6,8 +6,7 @@ IMAGE_NAME="ruoyu.user.web:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-user-web"
 NETWORK_NAME="ruoyu-net"
 
-WEB_HTTP_PORT="1080"
-API_HTTP_PORT="5003"
+WEB_HTTP_PORT="8001"
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 
@@ -34,7 +33,7 @@ docker run -d \
 echo "${CONTAINER_NAME} started"
 echo "-> HTTP Port: ${WEB_HTTP_PORT} -> 80 (nginx)"
 echo "-> Network: ${NETWORK_NAME}"
-echo "-> API Proxy: /api/* -> ruoyu-user-api:${API_HTTP_PORT}"
+echo "-> API Proxy: /api/* -> ruoyu-user-api:5003"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Recent Logs ==="
 docker logs --tail 50 "$CONTAINER_NAME"

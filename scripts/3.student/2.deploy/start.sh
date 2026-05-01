@@ -6,7 +6,7 @@ IMAGE_NAME="ruoyu.study.student:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-student"
 NETWORK_NAME="ruoyu-net"
 
-GRPC_PORT="10892"
+#GRPC_PORT="10892"
 
 DB_HOST="ruoyu-postgres"
 DB_PORT="5432"
@@ -31,13 +31,11 @@ docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
-  -p "${GRPC_PORT}:5005" \
   -e TZ=Asia/Shanghai \
   -e ConnectionStrings__StudentDb="${CONNECTION_STRING}" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
-echo "-> gRPC Port: ${GRPC_PORT}"
 echo "-> DB: ${DB_HOST}:${DB_PORT}/${DB_NAME}"
 echo "-> Network: ${NETWORK_NAME}"
 echo "-> Image: ${IMAGE_NAME}"

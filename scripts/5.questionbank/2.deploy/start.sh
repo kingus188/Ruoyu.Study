@@ -6,7 +6,7 @@ IMAGE_NAME="ruoyu.study.questionbank:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-questionbank"
 NETWORK_NAME="ruoyu-net"
 
-GRPC_PORT="10894"
+#GRPC_PORT="10894"
 
 DB_HOST="ruoyu-postgres"
 DB_PORT="5432"
@@ -36,7 +36,6 @@ docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
-  -p "${GRPC_PORT}:5007" \
   -e TZ=Asia/Shanghai \
   -e ASPNETCORE_URLS="http://+:5007" \
   -e ConnectionStrings__Default="${CONNECTION_STRING}" \
@@ -47,7 +46,6 @@ docker run -d \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
-echo "-> gRPC Port: ${GRPC_PORT}"
 echo "-> DB: ${DB_HOST}:${DB_PORT}/${DB_NAME}"
 echo "-> OSS: ${OSS_ENDPOINT}"
 echo "-> Network: ${NETWORK_NAME}"

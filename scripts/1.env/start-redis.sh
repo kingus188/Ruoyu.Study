@@ -5,7 +5,7 @@ IMAGE_NAME="redis:8.4.2-alpine3.22"
 CONTAINER_NAME="ruoyu-redis"
 VOLUME_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/data"
 REDIS_PASSWORD="redis123"
-HOST_PORT=6379
+#HOST_PORT=6379
 NETWORK_NAME="ruoyu-net"
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
@@ -23,13 +23,11 @@ docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
-  -p "${HOST_PORT}":6379 \
   -v "${VOLUME_PATH}":/data \
   "$IMAGE_NAME" redis-server --requirepass "${REDIS_PASSWORD}"
 
 echo "${CONTAINER_NAME} started"
-echo "-> Port: ${HOST_PORT}"
-echo "-> Password: ${REDIS_PASSWORD}"
 echo "-> Network: ${NETWORK_NAME}"
+echo "-> Password: ${REDIS_PASSWORD}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Real-time Logs ==="; docker logs -f -t "$CONTAINER_NAME"
