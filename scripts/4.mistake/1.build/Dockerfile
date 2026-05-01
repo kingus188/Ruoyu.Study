@@ -1,7 +1,7 @@
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
 WORKDIR /app
 EXPOSE 5006
-ENV ASPNETCORE_URLS=http://+:5006
+EXPOSE 5007
 
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
@@ -23,6 +23,6 @@ WORKDIR /app
 COPY --from=publish /app/publish .
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:5006/ || exit 1
+  CMD wget --no-verbose --tries=1 --spider http://localhost:5007/ || exit 1
 
 ENTRYPOINT ["dotnet", "Ruoyu.Study.Mistake.Host.dll"]

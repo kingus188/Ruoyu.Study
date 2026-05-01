@@ -37,7 +37,8 @@ docker run -d \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
   -e TZ=Asia/Shanghai \
-  -e ASPNETCORE_URLS="http://+:5006" \
+  -e Endpoints__Grpc="5006" \
+  -e Endpoints__Http="5007" \
   -e ConnectionStrings__Default="${CONNECTION_STRING}" \
   -e Oss__Endpoint="${OSS_ENDPOINT}" \
   -e Oss__AccessKey="${OSS_ACCESS_KEY}" \
