@@ -790,6 +790,8 @@ app.MapGet("/api/image", async (
     ILogger<Program> logger) =>
 {
     var objectPath = httpContext.Request.Query["path"].ToString();
+    logger.LogInformation(">>> /api/image 请求进入, Path: {Path}, RawQs: {RawQs}", objectPath, httpContext.Request.QueryString);
+
     if (string.IsNullOrWhiteSpace(objectPath))
     {
         return Results.BadRequest(new { message = "缺少图片路径" });
@@ -813,7 +815,7 @@ app.MapGet("/api/image", async (
     {
         stream = await ossService.DownloadAsync(objectPath);
         var streamLength = stream.Length;
-        logger.LogDebug("OSS 下载完成, Path: {Path}, StreamLength: {StreamLength}", objectPath, streamLength);
+        logger.LogInformation("OSS 下载完成, Path: {Path}, StreamLength: {StreamLength}", objectPath, streamLength);
 
         if (streamLength == 0)
         {

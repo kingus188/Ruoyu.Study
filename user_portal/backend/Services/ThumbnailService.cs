@@ -54,7 +54,7 @@ public class ThumbnailService
         await sourceStream.CopyToAsync(bufferMs);
         var imageData = bufferMs.ToArray();
 
-        _logger.LogDebug("ThumbnailService 缓冲完成, Path: {Path}, DataSize: {DataSize}, Header: {Header}",
+        _logger.LogInformation("ThumbnailService 缓冲完成, Path: {Path}, DataSize: {DataSize}, Header: {Header}",
             objectPath, imageData.Length,
             imageData.Length >= 8 ? Convert.ToHexString(imageData[..8]) : Convert.ToHexString(imageData));
 
@@ -90,7 +90,7 @@ public class ThumbnailService
             SlidingExpiration = CacheDuration,
         });
 
-        _logger.LogDebug("Generated thumbnail: {Path} → {Size} ({Width}x{Height})",
+        _logger.LogInformation("Generated thumbnail: {Path} → {Size} ({Width}x{Height})",
             objectPath, size, targetWidth, targetHeight);
 
         return thumbnailResult;

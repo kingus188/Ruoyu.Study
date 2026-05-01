@@ -36,6 +36,20 @@ enum Grade {
   GRADE_HIGH_3 = 12;
 }
 
+// ========== Subject Enum ==========
+enum Subject {
+  SUBJECT_UNSPECIFIED = 0;
+  CHINESE = 1;      // 语文
+  MATHEMATICS = 2;  // 数学
+  ENGLISH = 3;      // 英语
+  PHYSICS = 4;      // 物理
+  CHEMISTRY = 5;    // 化学
+  BIOLOGY = 6;      // 生物
+  HISTORY = 7;      // 历史
+  GEOGRAPHY = 8;    // 地理
+  POLITICS = 9;     // 政治
+}
+
 // ========== Service Definition ==========
 service StudentLearningGrpcService {
   // Daily Check-In
@@ -62,6 +76,11 @@ service StudentManagementGrpcService {
   rpc LinkIdentityAccountToStudent(LinkAccountRequest) returns (BoolResponse);
   rpc UnlinkIdentityAccountFromStudent(UnlinkAccountRequest) returns (BoolResponse);
   rpc GetStudentsByIdentityAccountId(GetStudentsByAccountIdRequest) returns (StudentListResponse);
+
+  // Open Subjects Management
+  rpc GetStudentOpenSubjects(GetStudentOpenSubjectsRequest) returns (OpenSubjectsResponse);
+  rpc SetStudentOpenSubjects(SetOpenSubjectsRequest) returns (BoolResponse);
+  rpc GetAvailableSubjects(Empty) returns (AvailableSubjectsResponse);
 }
 
 // ========== CheckIn Messages ==========
@@ -199,4 +218,45 @@ message GetStudentsByAccountIdRequest {
 
 message StudentListResponse {
   repeated StudentDto students = 1;
+}
+
+// ========== Open Subjects Messages ==========
+message Empty {}
+
+message OpenSubjectDto {
+  string id = 1;
+  int32 subject = 2;
+  string open_start_date = 3;
+  string open_end_date = 4;
+  bool is_active = 5;
+}
+
+message OpenSubjectItem {
+  int32 subject = 1;
+  string open_start_date = 2;
+  string open_end_date = 3;
+}
+
+message GetStudentOpenSubjectsRequest {
+  string student_id = 1;
+  bool active_only = 2;
+}
+
+message SetOpenSubjectsRequest {
+  string student_id = 1;
+  repeated OpenSubjectItem subjects = 2;
+}
+
+message OpenSubjectsResponse {
+  repeated OpenSubjectDto subjects = 1;
+}
+
+message SubjectOption {
+  int32 value = 1;
+  string name = 2;
+  string display_name = 3;
+}
+
+message AvailableSubjectsResponse {
+  repeated SubjectOption subjects = 1;
 }

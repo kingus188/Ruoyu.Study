@@ -24,11 +24,13 @@ builder.Services.AddDbContext<StudentDbContext>(options =>
 builder.Services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
 builder.Services.AddScoped<ICheckInRepository, CheckInRepository>();
 builder.Services.AddScoped<IStudentUserMappingRepository, StudentUserMappingRepository>();
+builder.Services.AddScoped<IStudentOpenSubjectRepository, StudentOpenSubjectRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 builder.Services.AddScoped<CheckInDomainService>();
 builder.Services.AddScoped<StudentProfileDomainService>();
 builder.Services.AddScoped<StudentUserMappingDomainService>();
+builder.Services.AddScoped<StudentOpenSubjectDomainService>();
 
 builder.Services.AddGrpc();
 builder.Services.AddGrpcHealthChecks();

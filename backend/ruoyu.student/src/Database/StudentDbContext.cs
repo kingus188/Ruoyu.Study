@@ -13,6 +13,7 @@ public class StudentDbContext : DbContext
     public DbSet<CheckInEntity> CheckIns { get; set; } = null!;
     public DbSet<CheckInItemEntity> CheckInItems { get; set; } = null!;
     public DbSet<StudentUserMappingEntity> StudentUserMappings { get; set; } = null!;
+    public DbSet<StudentOpenSubjectEntity> StudentOpenSubjects { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -45,6 +46,16 @@ public class StudentDbContext : DbContext
         modelBuilder.Entity<CheckInItemEntity>(entity =>
         {
             entity.HasIndex(e => e.CheckInId);
+        });
+
+        modelBuilder.Entity<StudentOpenSubjectEntity>(entity =>
+        {
+            entity.HasIndex(e => new { e.StudentId, e.Subject }).IsUnique();
+            entity.HasIndex(e => new { e.StudentId, e.OpenStartDate, e.OpenEndDate });
+            entity.HasOne(e => e.Student)
+                  .WithMany()
+                  .HasForeignKey(e => e.StudentId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
