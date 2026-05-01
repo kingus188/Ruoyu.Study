@@ -3,7 +3,6 @@ WORKDIR /src
 
 COPY user_portal/UserPortal.sln .
 COPY user_portal/backend/WebApi.csproj ./backend/
-# Keep cross-repo contract paths at /backend/... so project references resolve exactly as on disk.
 COPY backend/QuantumZhou.Identity/backend/Contract/QuantumZhou.Identity.Contract.csproj /backend/QuantumZhou.Identity/backend/Contract/
 COPY backend/ruoyu.student/src/Contract/Ruoyu.Study.Student.Contract.csproj /backend/ruoyu.student/src/Contract/
 RUN dotnet restore "UserPortal.sln"

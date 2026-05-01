@@ -8,7 +8,7 @@ DATE=$(date +%Y%m%d)
 IMAGE_NAME="ruoyu.user.web:${DATE}"
 
 if [ ! -f "$PORTAL_DIR/frontend/package.json" ]; then
-    echo "Error: frontend/package.json not found: $PORTAL_DIR/frontend"
+    echo "Error: frontend/package.json not found: $PORTAL_DIR"
     exit 1
 fi
 

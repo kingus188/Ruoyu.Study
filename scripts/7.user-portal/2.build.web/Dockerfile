@@ -7,6 +7,6 @@ RUN npm run build
 
 FROM nginx:1.30.0-alpine AS final
 COPY --from=frontend-build /app/dist /usr/share/nginx/html
-COPY user_portal/scripts/2.build.web/nginx.conf /etc/nginx/nginx.conf
+COPY scripts/7.user-portal/2.build.web/nginx.conf /etc/nginx/nginx.conf
 
 EXPOSE 80

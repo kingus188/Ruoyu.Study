@@ -2,9 +2,14 @@
 set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-PROJECT_DIR="$SCRIPT_DIR/../.."
+PROJECT_DIR="$SCRIPT_DIR/../../../backend/Ruoyu.Study.Grpc.Vocabulary"
 DATE=$(date +%Y%m%d)
-IMAGE_NAME="quantumzhou.identity:${DATE}"
+IMAGE_NAME="ruoyu.study.vocabulary:${DATE}"
+
+if [ ! -f "$PROJECT_DIR/Ruoyu.Study.Grpc.Vocabulary.sln" ]; then
+    echo "Error: Ruoyu.Study.Grpc.Vocabulary.sln not found at $PROJECT_DIR"
+    exit 1
+fi
 
 IMAGE_EXISTS=$(docker images -q "$IMAGE_NAME" 2>/dev/null)
 
@@ -17,13 +22,10 @@ if [ -n "$IMAGE_EXISTS" ]; then
     echo "Existing image removed."
 fi
 
-echo "=========================================="
-echo "Building Unified Image: $IMAGE_NAME"
-echo "=========================================="
-
+echo "Building image: $IMAGE_NAME"
 docker build -f "$SCRIPT_DIR/Dockerfile" -t "$IMAGE_NAME" "$PROJECT_DIR"
 
-echo "Unified image built: $IMAGE_NAME"
+echo "Image built: $IMAGE_NAME"
 
 echo "Cleaning build cache..."
 docker builder prune -af --force

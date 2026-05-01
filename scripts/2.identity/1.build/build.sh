@@ -2,9 +2,14 @@
 set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-PROJECT_DIR="$SCRIPT_DIR/../.."
+PROJECT_DIR="$SCRIPT_DIR/../../../backend/QuantumZhou.Identity"
 DATE=$(date +%Y%m%d)
-IMAGE_NAME="ruoyu.study.student:${DATE}"
+IMAGE_NAME="quantumzhou.identity:${DATE}"
+
+if [ ! -f "$PROJECT_DIR/QuantumZhou.Identity.sln" ]; then
+    echo "Error: QuantumZhou.Identity.sln not found at $PROJECT_DIR"
+    exit 1
+fi
 
 IMAGE_EXISTS=$(docker images -q "$IMAGE_NAME" 2>/dev/null)
 
@@ -17,10 +22,13 @@ if [ -n "$IMAGE_EXISTS" ]; then
     echo "Existing image removed."
 fi
 
-echo "Building image: $IMAGE_NAME"
+echo "=========================================="
+echo "Building Unified Image: $IMAGE_NAME"
+echo "=========================================="
+
 docker build -f "$SCRIPT_DIR/Dockerfile" -t "$IMAGE_NAME" "$PROJECT_DIR"
 
-echo "Image built: $IMAGE_NAME"
+echo "Unified image built: $IMAGE_NAME"
 
 echo "Cleaning build cache..."
 docker builder prune -af --force

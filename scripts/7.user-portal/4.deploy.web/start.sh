@@ -8,7 +8,6 @@ IMAGE_NAME="ruoyu.user.web:$(date +%Y%m%d)"
 CONTAINER_NAME="ruoyu-user-web"
 NETWORK_NAME="ruoyu-net"
 
-# 确保 Docker 网络存在
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
