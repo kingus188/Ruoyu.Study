@@ -808,9 +808,10 @@ app.MapGet("/api/image", async (
         _ => ImageSize.Full,
     };
 
+    Stream? stream = null;
     try
     {
-        var stream = await ossService.DownloadAsync(objectPath);
+        stream = await ossService.DownloadAsync(objectPath);
 
         if (size == ImageSize.Full)
         {
@@ -821,13 +822,18 @@ app.MapGet("/api/image", async (
         }
 
         var (thumbData, thumbContentType) = await thumbnailService.GenerateThumbnailAsync(stream, objectPath, size);
+        await stream.DisposeAsync();
         httpContext.Response.Headers.CacheControl = "public, max-age=7200";
         httpContext.Response.Headers["X-Content-Type-Options"] = "nosniff";
         return Results.Bytes(thumbData, thumbContentType);
     }
     catch (Exception ex)
     {
-        logger.LogWarning(ex, "图片下载失败, Path: {Path}", objectPath);
+        if (stream != null)
+        {
+            await stream.DisposeAsync();
+        }
+        logger.LogWarning(ex, "图片加载失败, Path: {Path}, Size: {Size}", objectPath, sizeStr);
         return Results.NotFound();
     }
 });

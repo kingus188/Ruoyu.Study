@@ -779,16 +779,23 @@ const formatTime = (dateStr) => {
   justify-content: center;
   color: #a8a29e;
   transition: all 0.2s ease;
-  opacity: 0;
-}
-
-.mistake-card:hover .delete-btn {
   opacity: 1;
 }
 
 .delete-btn:hover {
   background: #fef2f2;
   color: #dc2626;
+}
+
+/* PC端：hover时显示删除按钮，保持界面整洁 */
+@media (hover: hover) {
+  .delete-btn {
+    opacity: 0;
+  }
+
+  .mistake-card:hover .delete-btn {
+    opacity: 1;
+  }
 }
 
 /* 空状态 */

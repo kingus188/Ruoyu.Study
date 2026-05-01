@@ -50,14 +50,19 @@ public class ThumbnailService
 
         var targetWidth = SizeMap[size];
 
-        using var image = await Image.LoadAsync(sourceStream);
+        using var bufferMs = new MemoryStream();
+        await sourceStream.CopyToAsync(bufferMs);
+        var imageData = bufferMs.ToArray();
+
+        using var image = await Image.LoadAsync(new MemoryStream(imageData));
 
         if (image.Width <= targetWidth)
         {
-            using var ms = new MemoryStream();
-            await sourceStream.CopyToAsync(ms);
-            var result = (ms.ToArray(), GetContentType(objectPath));
-            _cache.Set(cacheKey, result, CacheDuration);
+            var result = (imageData, GetContentType(objectPath));
+            _cache.Set(cacheKey, result, new MemoryCacheEntryOptions
+            {
+                SlidingExpiration = CacheDuration,
+            });
             return result;
         }
 
