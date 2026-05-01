@@ -7,12 +7,9 @@
 
 <style scoped>
 .brand-header {
-  position: absolute;
-  top: max(32px, 8vh);
-  left: 0;
-  right: 0;
   text-align: center;
   padding: 0 20px;
+  margin-bottom: 16px;
 }
 
 .brand-name {

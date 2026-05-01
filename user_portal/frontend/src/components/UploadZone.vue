@@ -538,39 +538,87 @@ const startUpload = async () => {
 
   const pendingItems = imageList.value.filter(item => item.status === 'pending')
 
-  const formData = new FormData()
-  formData.append('studentId', selectedStudent.value?.id || '')
-
   for (const item of pendingItems) {
-    formData.append('images', item.file)
     item.status = 'uploading'
     item.progress = 0
   }
 
+  const partIds = []
+  const partIndexMap = new Map()
+  let failedCount = 0
+
+  for (let i = 0; i < pendingItems.length; i++) {
+    const item = pendingItems[i]
+    try {
+      const formData = new FormData()
+      formData.append('image', item.file)
+
+      const response = await apiFetch('/api/mistake/upload-part', {
+        method: 'POST',
+        body: formData,
+      })
+
+      if (!response.ok) {
+        const errResult = await response.json().catch(() => ({}))
+        item.status = 'error'
+        item.progress = 0
+        failedCount++
+        continue
+      }
+
+      const result = await response.json()
+      partIds.push(result.partId)
+      partIndexMap.set(result.partId, i)
+      item.progress = 100
+    } catch (error) {
+      item.status = 'error'
+      item.progress = 0
+      failedCount++
+    }
+  }
+
+  if (partIds.length === 0) {
+    showToast('所有图片上传失败，请重试', 'warning', 3000)
+    isUploading.value = false
+    return
+  }
+
   try {
-    const response = await apiFetch('/api/mistake/upload', {
+    const commitResponse = await apiFetch('/api/mistake/upload', {
       method: 'POST',
-      body: formData,
+      body: JSON.stringify({
+        studentId: selectedStudent.value?.id || '',
+        partIds: partIds,
+      }),
     })
 
-    const result = await response.json()
+    const commitResult = await commitResponse.json()
 
-    if (result.success) {
+    if (commitResult.success) {
       for (const item of pendingItems) {
-        item.status = 'success'
-        item.progress = 100
+        if (item.status === 'uploading') {
+          item.status = 'success'
+          item.progress = 100
+        }
       }
-      uploadedMistakeId.value = result.mistakeId
+      uploadedMistakeId.value = commitResult.mistakeId
       for (const item of pendingItems) {
-        emit('upload-success', item.file)
+        if (item.status === 'success') {
+          emit('upload-success', item.file)
+        }
       }
-      showToast(`成功上传 ${pendingItems.length} 张图片`, 'success', 3000)
+      const successCount = pendingItems.filter(i => i.status === 'success').length
+      if (failedCount > 0) {
+        showToast(`${successCount} 张上传成功，${failedCount} 张失败`, 'warning', 4000)
+      } else {
+        showToast(`成功上传 ${successCount} 张图片`, 'success', 3000)
+      }
     } else {
-      // 处理服务端返回的重复信息
-      if (result.duplicates && result.duplicates.length > 0) {
-        for (const dup of result.duplicates) {
-          const item = pendingItems[dup.imageIndex]
-          if (item) {
+      if (commitResult.duplicates && commitResult.duplicates.length > 0) {
+        for (const dup of commitResult.duplicates) {
+          const idx = partIndexMap.get(partIds[dup.imageIndex])
+          if (idx !== undefined) {
+            const item = pendingItems[idx]
             item.status = 'duplicate'
             const createdAt = dup.createdAt
               ? new Date(dup.createdAt).toLocaleDateString('zh-CN')
@@ -578,26 +626,30 @@ const startUpload = async () => {
             item.duplicateHint = createdAt ? `已存在于 ${createdAt}` : '已存在于错题本'
           }
         }
-        const remainingPending = pendingItems.filter(i => i.status === 'uploading')
-        for (const item of remainingPending) {
+        const remainingUploading = pendingItems.filter(i => i.status === 'uploading')
+        for (const item of remainingUploading) {
           item.status = 'pending'
           item.progress = 0
         }
         showToast('部分图片已存在于错题本中，请移除后重试', 'warning', 4000)
       } else {
         for (const item of pendingItems) {
-          item.status = 'error'
-          item.progress = 0
+          if (item.status === 'uploading') {
+            item.status = 'error'
+            item.progress = 0
+          }
         }
-        showToast(result.message || '上传失败', 'warning', 3000)
+        showToast(commitResult.message || '上传失败', 'warning', 3000)
       }
     }
   } catch (error) {
     for (const item of pendingItems) {
-      item.status = 'error'
-      item.progress = 0
+      if (item.status === 'uploading') {
+        item.status = 'error'
+        item.progress = 0
+      }
     }
-    showToast('网络错误，请稍后重试', 'warning', 3000)
+    showToast('提交失败，请稍后重试', 'warning', 3000)
   }
 
   isUploading.value = false

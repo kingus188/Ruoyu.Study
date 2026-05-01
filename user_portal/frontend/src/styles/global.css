@@ -25,8 +25,9 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   position: relative;
-  padding-top: max(180px, calc(8vh + 140px));
+  padding-top: max(24px, 4vh);
   padding-bottom: 40px;
+  gap: 0;
 }
 
 @supports (padding-bottom: env(safe-area-inset-bottom)) {

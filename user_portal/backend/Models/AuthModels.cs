@@ -116,6 +116,12 @@ public class MistakeDetailItem
     public string? KnowledgePoint { get; set; }
 }
 
+public class MistakeUploadCommitRequest
+{
+    public string StudentId { get; set; } = string.Empty;
+    public List<string> PartIds { get; set; } = new();
+}
+
 public class CheckImagesRequest
 {
     public string StudentId { get; set; } = string.Empty;

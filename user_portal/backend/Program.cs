@@ -8,6 +8,8 @@ using Ruoyu.Study.Student.Contract.Protos;
 using WebApi.Models;
 using WebApi.Services;
 
+AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddCors(options =>
@@ -89,8 +91,8 @@ builder.Services.AddSingleton(sp =>
     {
         HttpHandler = handler,
         MaxRetryAttempts = 3,
-        MaxSendMessageSize = 50 * 1024 * 1024,
-        MaxReceiveMessageSize = 50 * 1024 * 1024,
+        MaxSendMessageSize = 100 * 1024 * 1024,
+        MaxReceiveMessageSize = 100 * 1024 * 1024,
     });
 
     return new MistakeGrpcService.MistakeGrpcServiceClient(channel);
@@ -111,13 +113,16 @@ builder.Services.AddSingleton<ThumbnailService>();
 
 builder.Services.Configure<FormOptions>(options =>
 {
-    options.MultipartBodyLengthLimit = 50 * 1024 * 1024;
+    options.MultipartBodyLengthLimit = 20 * 1024 * 1024;
 });
 
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.Limits.MaxRequestBodySize = 50 * 1024 * 1024;
+    options.Limits.MaxRequestBodySize = 20 * 1024 * 1024;
 });
+
+var uploadTempDir = Path.Combine(Path.GetTempPath(), "ruoyu_mistake_upload");
+Directory.CreateDirectory(uploadTempDir);
 
 var app = builder.Build();
 
@@ -325,29 +330,52 @@ app.MapGet("/api/auth/me", async (
     }
 });
 
-app.MapPost("/api/mistake/upload", async (
+app.MapPost("/api/mistake/upload-part", async (
     HttpContext httpContext,
-    MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
-    CancellationToken cancellationToken,
     ILogger<Program> logger) =>
 {
     IFormCollection form;
     try
     {
-        form = await httpContext.Request.ReadFormAsync(cancellationToken);
+        form = await httpContext.Request.ReadFormAsync();
     }
     catch (Exception ex) when (ex is InvalidDataException or IOException)
     {
-        logger.LogWarning(ex, "上传表单读取失败，可能超出大小限制");
-        return Results.BadRequest(new MistakeUploadResponse
-        {
-            Success = false,
-            Message = "上传数据过大，请减少图片数量或压缩后重试"
-        });
+        logger.LogWarning(ex, "上传片段读取失败");
+        return Results.BadRequest(new { success = false, message = "图片数据读取失败" });
     }
 
-    var studentId = form["studentId"].ToString();
-    if (string.IsNullOrWhiteSpace(studentId))
+    var file = form.Files.FirstOrDefault();
+    if (file == null || file.Length == 0)
+    {
+        return Results.BadRequest(new { success = false, message = "缺少图片文件" });
+    }
+
+    if (file.Length > 15 * 1024 * 1024)
+    {
+        return Results.BadRequest(new { success = false, message = "单张图片不能超过15MB" });
+    }
+
+    var partId = Guid.NewGuid().ToString("N");
+    var tempPath = Path.Combine(uploadTempDir, $"{partId}.tmp");
+
+    using (var stream = File.Create(tempPath))
+    {
+        await file.CopyToAsync(stream);
+    }
+
+    logger.LogDebug("Upload part saved: {PartId}, Size: {Size}", partId, file.Length);
+
+    return Results.Ok(new { partId, size = file.Length });
+}).WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(20 * 1024 * 1024));
+
+app.MapPost("/api/mistake/upload", async (
+    MistakeUploadCommitRequest request,
+    MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
+    CancellationToken cancellationToken,
+    ILogger<Program> logger) =>
+{
+    if (string.IsNullOrWhiteSpace(request.StudentId))
     {
         return Results.BadRequest(new MistakeUploadResponse
         {
@@ -356,8 +384,7 @@ app.MapPost("/api/mistake/upload", async (
         });
     }
 
-    var files = form.Files.ToList();
-    if (files.Count == 0)
+    if (request.PartIds == null || request.PartIds.Count == 0)
     {
         return Results.BadRequest(new MistakeUploadResponse
         {
@@ -367,30 +394,48 @@ app.MapPost("/api/mistake/upload", async (
     }
 
     var imageBytesList = new List<Google.Protobuf.ByteString>();
-    foreach (var file in files)
-    {
-        if (file.Length == 0) continue;
-
-        using var stream = file.OpenReadStream();
-        var buffer = new byte[file.Length];
-        await stream.ReadExactlyAsync(buffer, 0, buffer.Length);
-        imageBytesList.Add(Google.Protobuf.ByteString.CopyFrom(buffer));
-    }
-
-    if (imageBytesList.Count == 0)
-    {
-        return Results.BadRequest(new MistakeUploadResponse
-        {
-            Success = false,
-            Message = "图片内容为空"
-        });
-    }
+    var tempPaths = new List<string>();
 
     try
     {
+        foreach (var partId in request.PartIds)
+        {
+            if (!partId.All(c => char.IsLetterOrDigit(c)))
+            {
+                return Results.BadRequest(new MistakeUploadResponse
+                {
+                    Success = false,
+                    Message = "无效的上传片段标识"
+                });
+            }
+
+            var tempPath = Path.Combine(uploadTempDir, $"{partId}.tmp");
+            if (!File.Exists(tempPath))
+            {
+                return Results.BadRequest(new MistakeUploadResponse
+                {
+                    Success = false,
+                    Message = "上传片段已过期，请重新上传图片"
+                });
+            }
+
+            tempPaths.Add(tempPath);
+            var bytes = await File.ReadAllBytesAsync(tempPath);
+            imageBytesList.Add(Google.Protobuf.ByteString.CopyFrom(bytes));
+        }
+
+        if (imageBytesList.Count == 0)
+        {
+            return Results.BadRequest(new MistakeUploadResponse
+            {
+                Success = false,
+                Message = "图片内容为空"
+            });
+        }
+
         var grpcRequest = new UploadMistakeRequest
         {
-            StudentId = studentId,
+            StudentId = request.StudentId,
         };
         grpcRequest.Images.AddRange(imageBytesList);
 
@@ -419,14 +464,21 @@ app.MapPost("/api/mistake/upload", async (
     catch (RpcException ex)
     {
         logger.LogError(ex, "错题上传服务调用失败, StudentId: {StudentId}, StatusCode: {StatusCode}, Detail: {Detail}",
-            studentId, ex.StatusCode, ex.Status.Detail);
+            request.StudentId, ex.StatusCode, ex.Status.Detail);
         return Results.Json(new MistakeUploadResponse
         {
             Success = false,
             Message = $"错题服务暂不可用 ({ex.StatusCode})"
         }, statusCode: StatusCodes.Status502BadGateway);
     }
-}).WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(50 * 1024 * 1024));
+    finally
+    {
+        foreach (var tempPath in tempPaths)
+        {
+            try { File.Delete(tempPath); } catch { }
+        }
+    }
+});
 
 app.MapPost("/api/mistake/check-images", async (
     CheckImagesRequest request,

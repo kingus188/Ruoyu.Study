@@ -1,54 +1,58 @@
 <template>
   <div class="app-container">
     <FloatingParticles />
-    <BrandHeader />
 
-    <!-- 当前操作学生提示 -->
-    <Transition name="fade">
-      <div v-if="showStudentBar" class="current-student-bar" @click="handleStudentBarClick">
-        <div class="student-bar-content">
-          <div class="student-bar-info">
-            <span class="student-bar-name">{{ selectedStudent.name }}</span>
-          </div>
-          <div v-if="canSwitch" class="student-bar-action">
-            <span>切换</span>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <polyline points="9 18 15 12 9 6"/>
-            </svg>
+    <!-- 顶部区域：品牌 + 学生切换 + 标签导航 -->
+    <div class="top-header-area">
+      <BrandHeader />
+
+      <!-- 当前操作学生提示 -->
+      <Transition name="fade">
+        <div v-if="showStudentBar" class="current-student-bar" @click="handleStudentBarClick">
+          <div class="student-bar-content">
+            <div class="student-bar-info">
+              <span class="student-bar-name">{{ selectedStudent.name }}</span>
+            </div>
+            <div v-if="canSwitch" class="student-bar-action">
+              <span>切换</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="9 18 15 12 9 6"/>
+              </svg>
+            </div>
           </div>
         </div>
-      </div>
-    </Transition>
+      </Transition>
 
-    <!-- 页面标签导航 -->
-    <div class="page-tabs">
-      <button
-        class="tab-btn"
-        :class="{ active: currentTab === 'upload' }"
-        @click="currentTab = 'upload'"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-          <polyline points="17 8 12 3 7 8"/>
-          <line x1="12" y1="3" x2="12" y2="15"/>
-        </svg>
-        <span>上传</span>
-      </button>
-      <button
-        class="tab-btn"
-        :class="{ active: currentTab === 'list' }"
-        @click="handleListTabClick"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="8" y1="6" x2="21" y2="6"/>
-          <line x1="8" y1="12" x2="21" y2="12"/>
-          <line x1="8" y1="18" x2="21" y2="18"/>
-          <line x1="3" y1="6" x2="3.01" y2="6"/>
-          <line x1="3" y1="12" x2="3.01" y2="12"/>
-          <line x1="3" y1="18" x2="3.01" y2="18"/>
-        </svg>
-        <span>错题本</span>
-      </button>
+      <!-- 页面标签导航 -->
+      <div class="page-tabs">
+        <button
+          class="tab-btn"
+          :class="{ active: currentTab === 'upload' }"
+          @click="currentTab = 'upload'"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <span>上传</span>
+        </button>
+        <button
+          class="tab-btn"
+          :class="{ active: currentTab === 'list' }"
+          @click="handleListTabClick"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="8" y1="6" x2="21" y2="6"/>
+            <line x1="8" y1="12" x2="21" y2="12"/>
+            <line x1="8" y1="18" x2="21" y2="18"/>
+            <line x1="3" y1="6" x2="3.01" y2="6"/>
+            <line x1="3" y1="12" x2="3.01" y2="12"/>
+            <line x1="3" y1="18" x2="3.01" y2="18"/>
+          </svg>
+          <span>错题本</span>
+        </button>
+      </div>
     </div>
 
     <!-- 页面内容 -->
@@ -186,12 +190,17 @@ const handleListTabClick = () => {
   color: #78350f;
 }
 
+/* 顶部区域容器 */
+.top-header-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
 /* 当前学生提示条 */
 .current-student-bar {
-  position: absolute;
-  top: max(80px, calc(8vh + 48px));
-  left: 50%;
-  transform: translateX(-50%);
+  margin-bottom: 12px;
   z-index: 10;
   padding: 0 16px;
   width: 100%;
@@ -263,10 +272,6 @@ const handleListTabClick = () => {
 }
 
 @media (min-width: 768px) {
-  .current-student-bar {
-    top: max(88px, calc(8vh + 52px));
-  }
-
   .student-bar-content {
     padding: 10px 20px;
     gap: 12px;
@@ -284,11 +289,7 @@ const handleListTabClick = () => {
 
 /* 页面标签导航 */
 .page-tabs {
-  position: absolute;
-  top: max(124px, calc(8vh + 92px));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
+  position: relative;
   display: flex;
   gap: 8px;
   padding: 4px;
@@ -298,12 +299,7 @@ const handleListTabClick = () => {
   border: 1px solid rgba(231, 229, 228, 0.6);
   border-radius: 14px;
   box-shadow: 0 2px 12px rgba(68, 64, 60, 0.04);
-}
-
-@media (min-width: 768px) {
-  .page-tabs {
-    top: max(136px, calc(8vh + 100px));
-  }
+  z-index: 10;
 }
 
 .tab-btn {
@@ -348,11 +344,11 @@ const handleListTabClick = () => {
 }
 
 .tab-panel-upload {
-  margin-top: 52px;
+  margin-top: 24px;
 }
 
 .tab-panel-list {
-  margin-top: 8px;
+  margin-top: 24px;
 }
 
 /* 动画 */

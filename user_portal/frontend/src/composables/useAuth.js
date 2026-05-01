@@ -141,7 +141,6 @@ export function useAuth() {
     if (!token) return
 
     authToken.value = token
-    isLoggedIn.value = true
 
     const loaded = loadUserData()
     if (loaded) {
@@ -152,18 +151,30 @@ export function useAuth() {
       const response = await fetch('/api/auth/me', {
         headers: { 'Authorization': `Bearer ${token}` }
       })
+
       if (response.ok) {
         const data = await response.json()
         if (data.success) {
+          isLoggedIn.value = true
           userInfo.value = data.userInfo
           students.value = data.students || []
           hasStudent.value = data.hasStudent !== false
           initSelectedStudent()
           saveUserData()
+        } else {
+          logout()
+        }
+      } else if (response.status === 401) {
+        logout()
+      } else {
+        if (loaded) {
+          isLoggedIn.value = true
         }
       }
     } catch {
-      // 网络不可用时仍使用本地缓存数据
+      if (loaded) {
+        isLoggedIn.value = true
+      }
     }
   }
 
