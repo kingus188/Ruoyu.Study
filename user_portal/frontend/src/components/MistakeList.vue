@@ -195,86 +195,94 @@
             </div>
 
             <div v-else-if="detailData" class="detail-content">
-              <div class="detail-image-wrapper" v-if="detailData.imageUrls && detailData.imageUrls.length > 0" @click="openImagePreview">
-                <img :src="detailData.imageUrls[currentImageIndex]" alt="错题图片" loading="lazy" />
-                <div class="image-zoom-hint">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="11" cy="11" r="8"/>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                    <line x1="11" y1="8" x2="11" y2="14"/>
-                    <line x1="8" y1="11" x2="14" y2="11"/>
-                  </svg>
-                  <span>查看原图</span>
-                </div>
-                <div v-if="detailData.imageUrls.length > 1" class="image-nav-overlay" @click.stop>
-                  <button class="nav-btn prev" @click="prevImage">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polyline points="15 18 9 12 15 6"/>
-                    </svg>
-                  </button>
-                  <span class="image-counter">{{ currentImageIndex + 1 }} / {{ detailData.imageUrls.length }}</span>
-                  <button class="nav-btn next" @click="nextImage">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polyline points="9 18 15 12 9 6"/>
-                    </svg>
-                  </button>
-                </div>
-              </div>
+              <div class="detail-main">
+                <div class="detail-image-section" v-if="detailData.imageUrls && detailData.imageUrls.length > 0">
+                  <div class="detail-image-wrapper" @click="openImagePreview">
+                    <img :src="detailData.imageUrls[currentImageIndex]" alt="错题图片" loading="lazy" />
+                    <div class="image-zoom-hint">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"/>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                        <line x1="11" y1="8" x2="11" y2="14"/>
+                        <line x1="8" y1="11" x2="14" y2="11"/>
+                      </svg>
+                      <span>查看原图</span>
+                    </div>
+                    <div v-if="detailData.imageUrls.length > 1" class="image-nav-overlay" @click.stop>
+                      <button class="nav-btn prev" @click="prevImage">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <polyline points="15 18 9 12 15 6"/>
+                        </svg>
+                      </button>
+                      <span class="image-counter">{{ currentImageIndex + 1 }} / {{ detailData.imageUrls.length }}</span>
+                      <button class="nav-btn next" @click="nextImage">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <polyline points="9 18 15 12 9 6"/>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
 
-              <div v-if="detailData.thumbnailUrls && detailData.thumbnailUrls.length > 1" class="thumbnail-strip">
-                <div
-                  v-for="(thumb, idx) in detailData.thumbnailUrls"
-                  :key="idx"
-                  class="thumbnail-item"
-                  :class="{ active: idx === currentImageIndex }"
-                  @click="currentImageIndex = idx"
-                >
-                  <img :src="thumb" alt="缩略图" loading="lazy" />
+                  <div v-if="detailData.thumbnailUrls && detailData.thumbnailUrls.length > 1" class="thumbnail-strip">
+                    <div
+                      v-for="(thumb, idx) in detailData.thumbnailUrls"
+                      :key="idx"
+                      class="thumbnail-item"
+                      :class="{ active: idx === currentImageIndex }"
+                      @click="currentImageIndex = idx"
+                    >
+                      <img :src="thumb" alt="缩略图" loading="lazy" />
+                    </div>
+                  </div>
                 </div>
-              </div>
 
-              <div class="detail-info">
-                <div class="detail-header">
-                  <span class="detail-subject" :class="getSubjectClass(detailData.subject)">
-                    {{ detailData.subject }}
-                  </span>
-                  <span class="detail-time">{{ formatTime(detailData.createdAt) }}</span>
-                </div>
-                <h3 class="detail-knowledge">{{ detailData.knowledgePoint || '未识别知识点' }}</h3>
-                <p class="detail-desc">{{ detailData.description || '暂无描述' }}</p>
-                <div class="detail-tags">
-                  <span v-if="detailData.grade" class="tag">{{ detailData.grade }}</span>
-                  <span v-if="detailData.errorType" class="tag">{{ detailData.errorType }}</span>
-                  <span v-if="detailData.statusName" class="tag">{{ detailData.statusName }}</span>
+                <div class="detail-info">
+                  <div class="detail-header">
+                    <span class="detail-subject" :class="getSubjectClass(detailData.subject)">
+                      {{ detailData.subject }}
+                    </span>
+                    <span class="detail-time">{{ formatTime(detailData.createdAt) }}</span>
+                  </div>
+                  <h3 class="detail-knowledge">{{ detailData.knowledgePoint || '未识别知识点' }}</h3>
+                  <p class="detail-desc">{{ detailData.description || '暂无描述' }}</p>
+                  <div class="detail-tags">
+                    <span v-if="detailData.grade" class="tag">{{ detailData.grade }}</span>
+                    <span v-if="detailData.errorType" class="tag">{{ detailData.errorType }}</span>
+                    <span v-if="detailData.statusName" class="tag">{{ detailData.statusName }}</span>
+                  </div>
                 </div>
               </div>
             </div>
 
             <div v-else class="detail-fallback">
-              <div class="detail-image-wrapper" v-if="selectedMistake?.imageUrl" @click="openImagePreview">
-                <img :src="selectedMistake.imageUrl" alt="错题大图" />
-                <div class="image-zoom-hint">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="11" cy="11" r="8"/>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                    <line x1="11" y1="8" x2="11" y2="14"/>
-                    <line x1="8" y1="11" x2="14" y2="11"/>
-                  </svg>
-                  <span>查看原图</span>
+              <div class="detail-main">
+                <div class="detail-image-section" v-if="selectedMistake?.imageUrl">
+                  <div class="detail-image-wrapper" @click="openImagePreview">
+                    <img :src="selectedMistake.imageUrl" alt="错题大图" />
+                    <div class="image-zoom-hint">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"/>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                        <line x1="11" y1="8" x2="11" y2="14"/>
+                        <line x1="8" y1="11" x2="14" y2="11"/>
+                      </svg>
+                      <span>查看原图</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <div class="detail-info">
-                <div class="detail-header">
-                  <span class="detail-subject" :class="getSubjectClass(selectedMistake?.subject)">
-                    {{ selectedMistake?.subject }}
-                  </span>
-                  <span class="detail-time">{{ formatTime(selectedMistake?.createdAt) }}</span>
-                </div>
-                <h3 class="detail-knowledge">{{ selectedMistake?.knowledgePoint || '未识别知识点' }}</h3>
-                <p class="detail-desc">{{ selectedMistake?.description || '暂无描述' }}</p>
-                <div class="detail-tags">
-                  <span v-if="selectedMistake?.grade" class="tag">{{ selectedMistake.grade }}</span>
-                  <span v-if="selectedMistake?.errorType" class="tag">{{ selectedMistake.errorType }}</span>
+                <div class="detail-info">
+                  <div class="detail-header">
+                    <span class="detail-subject" :class="getSubjectClass(selectedMistake?.subject)">
+                      {{ selectedMistake?.subject }}
+                    </span>
+                    <span class="detail-time">{{ formatTime(selectedMistake?.createdAt) }}</span>
+                  </div>
+                  <h3 class="detail-knowledge">{{ selectedMistake?.knowledgePoint || '未识别知识点' }}</h3>
+                  <p class="detail-desc">{{ selectedMistake?.description || '暂无描述' }}</p>
+                  <div class="detail-tags">
+                    <span v-if="selectedMistake?.grade" class="tag">{{ selectedMistake.grade }}</span>
+                    <span v-if="selectedMistake?.errorType" class="tag">{{ selectedMistake.errorType }}</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1059,6 +1067,7 @@ const formatTime = (dateStr) => {
 @media (min-width: 768px) {
   .detail-overlay {
     align-items: center;
+    padding: 24px;
   }
 }
 
@@ -1077,7 +1086,15 @@ const formatTime = (dateStr) => {
 @media (min-width: 768px) {
   .detail-drawer {
     border-radius: 20px;
-    max-height: 80vh;
+    max-height: 90vh;
+  }
+}
+
+@media (min-width: 1024px) {
+  .detail-drawer {
+    max-width: 1100px;
+    padding: 0;
+    overflow: hidden;
   }
 }
 
@@ -1096,12 +1113,51 @@ const formatTime = (dateStr) => {
   justify-content: center;
   color: #78716c;
   transition: all 0.3s ease;
-  z-index: 2;
+  z-index: 10;
 }
 
 .detail-close:hover {
   background: #e7e5e4;
   transform: rotate(90deg) scale(1.1);
+}
+
+@media (min-width: 1024px) {
+  .detail-close {
+    top: 20px;
+    right: 20px;
+    width: 36px;
+    height: 36px;
+    background: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  }
+}
+
+.detail-main {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 1024px) {
+  .detail-main {
+    flex-direction: row;
+    height: 90vh;
+    max-height: 800px;
+  }
+}
+
+.detail-image-section {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 1024px) {
+  .detail-image-section {
+    flex: 1.4;
+    background: #fafaf9;
+    justify-content: center;
+    padding: 32px;
+    min-height: 0;
+  }
 }
 
 .detail-image-wrapper {
@@ -1113,6 +1169,17 @@ const formatTime = (dateStr) => {
   position: relative;
 }
 
+@media (min-width: 1024px) {
+  .detail-image-wrapper {
+    border-radius: 20px;
+    margin-bottom: 20px;
+    max-height: calc(90vh - 140px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
 .detail-image-wrapper img {
   width: 100%;
   height: auto;
@@ -1121,8 +1188,23 @@ const formatTime = (dateStr) => {
   transition: transform 0.3s ease;
 }
 
+@media (min-width: 1024px) {
+  .detail-image-wrapper img {
+    max-height: calc(90vh - 140px);
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+  }
+}
+
 .detail-image-wrapper:hover img {
   transform: scale(1.02);
+}
+
+@media (min-width: 1024px) {
+  .detail-image-wrapper:hover img {
+    transform: scale(1.01);
+  }
 }
 
 .image-zoom-hint {
@@ -1207,6 +1289,13 @@ const formatTime = (dateStr) => {
   display: none;
 }
 
+@media (min-width: 1024px) {
+  .thumbnail-strip {
+    justify-content: center;
+    padding: 8px 0 0;
+  }
+}
+
 .thumbnail-item {
   width: 56px;
   height: 56px;
@@ -1217,6 +1306,14 @@ const formatTime = (dateStr) => {
   border: 2px solid transparent;
   transition: all 0.2s ease;
   opacity: 0.6;
+}
+
+@media (min-width: 1024px) {
+  .thumbnail-item {
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
+  }
 }
 
 .thumbnail-item:hover {
@@ -1254,11 +1351,28 @@ const formatTime = (dateStr) => {
   padding: 0 4px;
 }
 
+@media (min-width: 1024px) {
+  .detail-info {
+    flex: 1;
+    padding: 40px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    overflow-y: auto;
+  }
+}
+
 .detail-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 12px;
+}
+
+@media (min-width: 1024px) {
+  .detail-header {
+    margin-bottom: 20px;
+  }
 }
 
 .detail-subject {
@@ -1269,9 +1383,23 @@ const formatTime = (dateStr) => {
   font-weight: 500;
 }
 
+@media (min-width: 1024px) {
+  .detail-subject {
+    padding: 6px 16px;
+    font-size: 14px;
+    border-radius: 12px;
+  }
+}
+
 .detail-time {
   font-size: 13px;
   color: #a8a29e;
+}
+
+@media (min-width: 1024px) {
+  .detail-time {
+    font-size: 14px;
+  }
 }
 
 .detail-knowledge {
@@ -1282,6 +1410,14 @@ const formatTime = (dateStr) => {
   line-height: 1.4;
 }
 
+@media (min-width: 1024px) {
+  .detail-knowledge {
+    font-size: 22px;
+    margin-bottom: 16px;
+    line-height: 1.35;
+  }
+}
+
 .detail-desc {
   font-size: 14px;
   color: #78716c;
@@ -1289,10 +1425,30 @@ const formatTime = (dateStr) => {
   margin-bottom: 16px;
 }
 
+@media (min-width: 1024px) {
+  .detail-desc {
+    font-size: 15px;
+    line-height: 1.7;
+    margin-bottom: 24px;
+  }
+}
+
 .detail-tags {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+@media (min-width: 1024px) {
+  .detail-tags {
+    gap: 10px;
+  }
+
+  .detail-tags .tag {
+    padding: 5px 14px;
+    font-size: 13px;
+    border-radius: 10px;
+  }
 }
 
 /* 列表动画 */
