@@ -54,6 +54,10 @@ public class ThumbnailService
         await sourceStream.CopyToAsync(bufferMs);
         var imageData = bufferMs.ToArray();
 
+        _logger.LogDebug("ThumbnailService 缓冲完成, Path: {Path}, DataSize: {DataSize}, Header: {Header}",
+            objectPath, imageData.Length,
+            imageData.Length >= 8 ? Convert.ToHexString(imageData[..8]) : Convert.ToHexString(imageData));
+
         using var image = await Image.LoadAsync(new MemoryStream(imageData));
 
         if (image.Width <= targetWidth)

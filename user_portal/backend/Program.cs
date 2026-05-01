@@ -812,6 +812,25 @@ app.MapGet("/api/image", async (
     try
     {
         stream = await ossService.DownloadAsync(objectPath);
+        var streamLength = stream.Length;
+        logger.LogDebug("OSS 下载完成, Path: {Path}, StreamLength: {StreamLength}", objectPath, streamLength);
+
+        if (streamLength == 0)
+        {
+            logger.LogWarning("OSS 返回空流, Path: {Path}", objectPath);
+            await stream.DisposeAsync();
+            return Results.NotFound();
+        }
+
+        if (streamLength < 16)
+        {
+            var peek = new byte[streamLength];
+            await stream.ReadAsync(peek, 0, peek.Length);
+            var hex = Convert.ToHexString(peek);
+            logger.LogWarning("OSS 返回数据过小, Path: {Path}, Length: {Length}, Hex: {Hex}", objectPath, streamLength, hex);
+            await stream.DisposeAsync();
+            return Results.NotFound();
+        }
 
         if (size == ImageSize.Full)
         {
