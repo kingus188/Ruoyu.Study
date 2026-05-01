@@ -17,7 +17,7 @@
 
           <div class="student-list">
             <div
-              v-for="student in students"
+              v-for="student in sortedStudents"
               :key="student.id"
               class="student-card"
               :class="{ active: selectedId === student.id }"
@@ -35,16 +35,25 @@
                   {{ formatMeta(student) }}
                 </div>
               </div>
-              <div class="check-icon" :class="{ visible: selectedId === student.id }">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                  <polyline points="20 6 9 17 4 12"/>
-                </svg>
+              <div class="card-actions">
+                <button
+                  v-if="!isDefault(student)"
+                  class="set-default-btn"
+                  @click.stop="handleSetDefault(student)"
+                >
+                  设为默认
+                </button>
+                <div class="check-icon" :class="{ visible: selectedId === student.id }">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                </div>
               </div>
             </div>
           </div>
 
           <button class="confirm-btn" :disabled="!selectedId" @click="handleConfirm">
-            确认上传
+            确认选择
           </button>
         </div>
       </div>
@@ -53,14 +62,24 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 
 const emit = defineEmits(['confirm', 'cancel'])
 
-const { students, selectedStudent, showStudentSelector, closeStudentSelector, selectStudent } = useAuth()
+const { students, selectedStudent, showStudentSelector, closeStudentSelector, selectStudent, setDefaultStudent } = useAuth()
 
 const selectedId = ref(null)
+
+const sortedStudents = computed(() => {
+  const list = [...students.value]
+  list.sort((a, b) => {
+    const aDefault = a.isDefault ? 1 : 0
+    const bDefault = b.isDefault ? 1 : 0
+    return bDefault - aDefault
+  })
+  return list
+})
 
 watch(showStudentSelector, (newVal) => {
   if (newVal) {
@@ -95,6 +114,10 @@ const handleSelect = (student) => {
   selectedId.value = student.id
 }
 
+const handleSetDefault = (student) => {
+  setDefaultStudent(student.id)
+}
+
 const handleConfirm = () => {
   const student = students.value.find(s => s.id === selectedId.value)
   if (student) {
@@ -115,7 +138,7 @@ const getAvatarText = (name) => {
 }
 
 const isDefault = (student) => {
-  return selectedStudent.value?.id === student.id
+  return student.isDefault
 }
 
 const formatMeta = (student) => {
@@ -405,6 +428,38 @@ const formatMeta = (student) => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.set-default-btn {
+  font-size: 12px;
+  color: #78716c;
+  background: transparent;
+  border: 1px solid #d6d3d1;
+  border-radius: 8px;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  opacity: 0;
+  transform: translateX(4px);
+  white-space: nowrap;
+}
+
+.student-card:hover .set-default-btn {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.set-default-btn:hover {
+  color: #44403c;
+  border-color: #44403c;
+  background: #f5f5f4;
 }
 
 .check-icon {

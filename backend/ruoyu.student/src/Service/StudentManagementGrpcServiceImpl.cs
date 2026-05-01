@@ -158,6 +158,19 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         return new StudentListResponse { Students = { profiles.Select(ToDto) } };
     }
 
+    public override async Task<BoolResponse> SetDefaultStudent(SetDefaultStudentRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.StudentId) || !Guid.TryParse(request.StudentId, out var studentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid student_id format"));
+
+        if (string.IsNullOrWhiteSpace(request.IdentityAccountId) || !Guid.TryParse(request.IdentityAccountId, out _))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid identity_account_id format"));
+
+        var result = await _mappingService.SetDefaultStudentAsync(studentId, request.IdentityAccountId).ConfigureAwait(false);
+
+        return new BoolResponse { Success = result, ErrorMessage = result ? "" : "Student-user mapping not found" };
+    }
+
     public override async Task<OpenSubjectsResponse> GetStudentOpenSubjects(GetStudentOpenSubjectsRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.StudentId) || !Guid.TryParse(request.StudentId, out var studentId))
@@ -255,6 +268,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         Grade = (Grade)model.Grade,
         IdentityAccountIds = { model.UserIds },
         CreatedAt = new DateTimeOffset(model.CreatedAt).ToUnixTimeSeconds(),
-        UpdatedAt = new DateTimeOffset(model.UpdatedAt).ToUnixTimeSeconds()
+        UpdatedAt = new DateTimeOffset(model.UpdatedAt).ToUnixTimeSeconds(),
+        IsDefault = model.IsDefault
     };
 }

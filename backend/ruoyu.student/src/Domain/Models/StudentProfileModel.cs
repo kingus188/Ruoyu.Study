@@ -11,4 +11,5 @@ public class StudentProfileModel
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; }
     public List<string> UserIds { get; set; } = new();
+    public bool IsDefault { get; set; }
 }

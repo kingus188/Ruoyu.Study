@@ -16,6 +16,9 @@ public class StudentUserMappingEntity
     [MaxLength(36)]
     public string UserId { get; set; } = string.Empty;
 
+    [Column("is_default")]
+    public bool IsDefault { get; set; } = false;
+
     [ForeignKey("StudentId")]
     public StudentProfileEntity Student { get; set; } = null!;
 }

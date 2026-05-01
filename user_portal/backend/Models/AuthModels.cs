@@ -37,6 +37,7 @@ public class StudentInfo
     public string Name { get; set; } = string.Empty;
     public int Grade { get; set; }
     public string GradeName { get; set; } = string.Empty;
+    public bool IsDefault { get; set; }
 }
 
 public class DuplicateImageInfoItem
@@ -140,6 +141,11 @@ public class ImageExistenceResultItem
     public bool Exists { get; set; }
     public string MistakeId { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
+}
+
+public class SetDefaultStudentRequest
+{
+    public string StudentId { get; set; } = string.Empty;
 }
 
 public static class Mappings

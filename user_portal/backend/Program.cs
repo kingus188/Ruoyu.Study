@@ -219,7 +219,8 @@ app.MapPost("/api/auth/sms-login", async (
                     Id = p.Id,
                     Name = p.Name,
                     Grade = (int)p.Grade,
-                    GradeName = Mappings.GradeToName((int)p.Grade)
+                    GradeName = Mappings.GradeToName((int)p.Grade),
+                    IsDefault = p.IsDefault
                 }).ToList();
             }
         }
@@ -319,7 +320,8 @@ app.MapGet("/api/auth/me", async (
                     Id = p.Id,
                     Name = p.Name,
                     Grade = (int)p.Grade,
-                    GradeName = Mappings.GradeToName((int)p.Grade)
+                    GradeName = Mappings.GradeToName((int)p.Grade),
+                    IsDefault = p.IsDefault
                 }).ToList();
             }
         }
@@ -331,6 +333,78 @@ app.MapGet("/api/auth/me", async (
         }
 
         return Results.Ok(loginResult);
+    }
+    catch (Exception ex)
+    {
+        logger.LogWarning(ex, "Token 解析失败");
+        return Results.Unauthorized();
+    }
+});
+
+app.MapPost("/api/student/set-default", async (
+    WebApi.Models.SetDefaultStudentRequest request,
+    HttpContext httpContext,
+    StudentManagementGrpcService.StudentManagementGrpcServiceClient studentClient,
+    CancellationToken cancellationToken,
+    ILogger<Program> logger) =>
+{
+    var authHeader = httpContext.Request.Headers.Authorization.ToString();
+    if (string.IsNullOrWhiteSpace(authHeader) || !authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+    {
+        return Results.Unauthorized();
+    }
+
+    var token = authHeader["Bearer ".Length..].Trim();
+    if (string.IsNullOrWhiteSpace(token))
+    {
+        return Results.Unauthorized();
+    }
+
+    if (string.IsNullOrWhiteSpace(request.StudentId))
+    {
+        return Results.BadRequest(new { success = false, message = "缺少学生ID" });
+    }
+
+    try
+    {
+        var parts = token.Split('.');
+        if (parts.Length < 2)
+        {
+            return Results.Unauthorized();
+        }
+
+        var payload = parts[1];
+        var padding = payload.Length % 4;
+        if (padding > 0) payload += new string('=', 4 - padding);
+        var jsonBytes = Convert.FromBase64String(payload.Replace('-', '+').Replace('_', '/'));
+        var claims = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(jsonBytes);
+
+        var userId = ExtractClaim(claims, "sub")
+                     ?? ExtractClaim(claims, "userId")
+                     ?? ExtractClaim(claims, "user_id")
+                     ?? ExtractClaim(claims, "nameid")
+                     ?? ExtractClaim(claims, "nameidentifier")
+                     ?? ExtractClaim(claims, "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier");
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var grpcRequest = new Ruoyu.Study.Student.Contract.Protos.SetDefaultStudentRequest
+        {
+            StudentId = request.StudentId,
+            IdentityAccountId = userId
+        };
+
+        var grpcResponse = await studentClient.SetDefaultStudentAsync(grpcRequest, cancellationToken: cancellationToken);
+
+        return Results.Ok(new { success = grpcResponse.Success, message = grpcResponse.Success ? "设置成功" : grpcResponse.ErrorMessage });
+    }
+    catch (RpcException ex)
+    {
+        logger.LogError(ex, "设置默认学生失败, StudentId: {StudentId}", request.StudentId);
+        return Results.StatusCode(StatusCodes.Status502BadGateway);
     }
     catch (Exception ex)
     {

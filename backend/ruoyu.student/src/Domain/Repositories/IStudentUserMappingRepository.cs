@@ -15,4 +15,7 @@ public interface IStudentUserMappingRepository
     Task<bool> ExistsAsync(Guid studentId, string userId);
     Task<int> CountByStudentIdAsync(Guid studentId);
     Task DeleteByStudentIdAsync(Guid studentId);
+    Task SetDefaultAsync(Guid studentId, string userId);
+    Task ClearDefaultByUserIdAsync(string userId);
+    Task<StudentUserMappingModel?> GetDefaultByUserIdAsync(string userId);
 }

@@ -174,6 +174,10 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnName("user_id")
                         .HasColumnOrder(1);
 
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_default");
+
                     b.HasKey("StudentId", "UserId");
 
                     b.HasIndex("UserId");

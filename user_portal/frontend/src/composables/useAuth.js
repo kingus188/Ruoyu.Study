@@ -11,6 +11,7 @@ const showStudentSelector = ref(false)
 
 const LAST_SELECTED_STUDENT_KEY = 'lastSelectedStudentId'
 const USER_DATA_KEY = 'userData'
+const defaultStudentId = ref(null)
 
 const decodeJwtPayload = (token) => {
   try {
@@ -56,10 +57,18 @@ const loadUserData = () => {
 const initSelectedStudent = () => {
   if (students.value.length === 0) {
     selectedStudent.value = null
+    defaultStudentId.value = null
     return
   }
   if (students.value.length === 1) {
     selectedStudent.value = students.value[0]
+    defaultStudentId.value = students.value[0].id
+    return
+  }
+  const defaultStu = students.value.find(s => s.isDefault)
+  if (defaultStu) {
+    selectedStudent.value = defaultStu
+    defaultStudentId.value = defaultStu.id
     return
   }
   const lastId = localStorage.getItem(LAST_SELECTED_STUDENT_KEY)
@@ -67,10 +76,48 @@ const initSelectedStudent = () => {
     const found = students.value.find(s => s.id === lastId)
     if (found) {
       selectedStudent.value = found
+      defaultStudentId.value = null
       return
     }
   }
   selectedStudent.value = students.value[0]
+  defaultStudentId.value = null
+}
+
+const setDefaultStudent = async (studentId) => {
+  if (studentId) {
+    const prevId = defaultStudentId.value
+    defaultStudentId.value = studentId
+
+    const student = students.value.find(s => s.id === studentId)
+    if (student) {
+      students.value.forEach(s => { s.isDefault = s.id === studentId })
+    }
+
+    try {
+      const token = authToken.value || localStorage.getItem('authToken')
+      const response = await fetch('/api/student/set-default', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ studentId })
+      })
+
+      const data = await response.json()
+
+      if (!data.success) {
+        defaultStudentId.value = prevId
+        students.value.forEach(s => { s.isDefault = s.id === prevId })
+      }
+    } catch {
+      defaultStudentId.value = prevId
+      students.value.forEach(s => { s.isDefault = s.id === prevId })
+    }
+  } else {
+    defaultStudentId.value = null
+  }
 }
 
 export function useAuth() {
@@ -112,6 +159,7 @@ export function useAuth() {
     students.value = []
     hasStudent.value = true
     selectedStudent.value = null
+    defaultStudentId.value = null
     localStorage.removeItem(LAST_SELECTED_STUDENT_KEY)
     localStorage.removeItem('authToken')
     localStorage.removeItem(USER_DATA_KEY)
@@ -220,11 +268,13 @@ export function useAuth() {
     selectedStudent,
     showLoginDialog,
     showStudentSelector,
+    defaultStudentId,
     login,
     logout,
     showLogin,
     hideLogin,
     selectStudent,
+    setDefaultStudent,
     openStudentSelector,
     closeStudentSelector,
     initSelectedStudent,

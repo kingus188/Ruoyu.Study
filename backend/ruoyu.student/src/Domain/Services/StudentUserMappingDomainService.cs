@@ -74,10 +74,22 @@ public class StudentUserMappingDomainService
             {
                 var userMappings = await _mappingRepository.GetByStudentIdAsync(mapping.StudentId).ConfigureAwait(false);
                 profile.UserIds = userMappings.Select(m => m.UserId).ToList();
+                profile.IsDefault = mapping.IsDefault;
                 profiles.Add(profile);
             }
         }
 
         return profiles;
+    }
+
+    public async Task<bool> SetDefaultStudentAsync(Guid studentId, string userId)
+    {
+        var exists = await _mappingRepository.ExistsAsync(studentId, userId).ConfigureAwait(false);
+        if (!exists) return false;
+
+        await _mappingRepository.ClearDefaultByUserIdAsync(userId).ConfigureAwait(false);
+        await _mappingRepository.SetDefaultAsync(studentId, userId).ConfigureAwait(false);
+        await _unitOfWork.SaveChangesAsync().ConfigureAwait(false);
+        return true;
     }
 }

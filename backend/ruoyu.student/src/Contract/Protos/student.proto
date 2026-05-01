@@ -76,6 +76,7 @@ service StudentManagementGrpcService {
   rpc LinkIdentityAccountToStudent(LinkAccountRequest) returns (BoolResponse);
   rpc UnlinkIdentityAccountFromStudent(UnlinkAccountRequest) returns (BoolResponse);
   rpc GetStudentsByIdentityAccountId(GetStudentsByAccountIdRequest) returns (StudentListResponse);
+  rpc SetDefaultStudent(SetDefaultStudentRequest) returns (BoolResponse);
 
   // Open Subjects Management
   rpc GetStudentOpenSubjects(GetStudentOpenSubjectsRequest) returns (OpenSubjectsResponse);
@@ -157,6 +158,7 @@ message StudentDto {
   repeated string identity_account_ids = 4;
   int64 created_at = 5;
   int64 updated_at = 6;
+  bool is_default = 7;
 }
 
 message CreateStudentRequest {
@@ -259,4 +261,9 @@ message SubjectOption {
 
 message AvailableSubjectsResponse {
   repeated SubjectOption subjects = 1;
+}
+
+message SetDefaultStudentRequest {
+  string student_id = 1;
+  string identity_account_id = 2;
 }

@@ -19,7 +19,8 @@ public class StudentUserMappingRepository : IStudentUserMappingRepository
         var entity = new StudentUserMappingEntity
         {
             StudentId = model.StudentId,
-            UserId = model.UserId
+            UserId = model.UserId,
+            IsDefault = model.IsDefault
         };
         await _dbContext.StudentUserMappings.AddAsync(entity).ConfigureAwait(false);
     }
@@ -29,7 +30,8 @@ public class StudentUserMappingRepository : IStudentUserMappingRepository
         var entities = models.Select(m => new StudentUserMappingEntity
         {
             StudentId = m.StudentId,
-            UserId = m.UserId
+            UserId = m.UserId,
+            IsDefault = m.IsDefault
         }).ToList();
         await _dbContext.StudentUserMappings.AddRangeAsync(entities).ConfigureAwait(false);
     }
@@ -53,7 +55,8 @@ public class StudentUserMappingRepository : IStudentUserMappingRepository
         return entities.Select(e => new StudentUserMappingModel
         {
             StudentId = e.StudentId,
-            UserId = e.UserId
+            UserId = e.UserId,
+            IsDefault = e.IsDefault
         }).ToList();
     }
 
@@ -61,12 +64,15 @@ public class StudentUserMappingRepository : IStudentUserMappingRepository
     {
         var entities = await _dbContext.StudentUserMappings
             .Where(m => m.UserId == userId)
+            .OrderByDescending(m => m.IsDefault)
+            .ThenBy(m => m.StudentId)
             .ToListAsync().ConfigureAwait(false);
 
         return entities.Select(e => new StudentUserMappingModel
         {
             StudentId = e.StudentId,
-            UserId = e.UserId
+            UserId = e.UserId,
+            IsDefault = e.IsDefault
         }).ToList();
     }
 
@@ -89,5 +95,42 @@ public class StudentUserMappingRepository : IStudentUserMappingRepository
             .ToListAsync().ConfigureAwait(false);
 
         _dbContext.StudentUserMappings.RemoveRange(entities);
+    }
+
+    public async Task SetDefaultAsync(Guid studentId, string userId)
+    {
+        var entity = await _dbContext.StudentUserMappings
+            .FirstOrDefaultAsync(m => m.StudentId == studentId && m.UserId == userId).ConfigureAwait(false);
+        if (entity != null)
+        {
+            entity.IsDefault = true;
+        }
+    }
+
+    public async Task ClearDefaultByUserIdAsync(string userId)
+    {
+        var entities = await _dbContext.StudentUserMappings
+            .Where(m => m.UserId == userId && m.IsDefault)
+            .ToListAsync().ConfigureAwait(false);
+
+        foreach (var entity in entities)
+        {
+            entity.IsDefault = false;
+        }
+    }
+
+    public async Task<StudentUserMappingModel?> GetDefaultByUserIdAsync(string userId)
+    {
+        var entity = await _dbContext.StudentUserMappings
+            .FirstOrDefaultAsync(m => m.UserId == userId && m.IsDefault).ConfigureAwait(false);
+
+        if (entity == null) return null;
+
+        return new StudentUserMappingModel
+        {
+            StudentId = entity.StudentId,
+            UserId = entity.UserId,
+            IsDefault = entity.IsDefault
+        };
     }
 }
