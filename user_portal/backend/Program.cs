@@ -101,6 +101,8 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddSingleton<IOssService>(sp =>
 {
     var ossOptions = builder.Configuration.GetSection("Oss").Get<OssOptions>() ?? new OssOptions();
+    var ossLogger = sp.GetRequiredService<ILogger<Program>>();
+    ossLogger.LogInformation("OSS 配置: Endpoint={Endpoint}, Bucket={Bucket}", ossOptions.Endpoint, ossOptions.BucketName);
     return new S3OssService(
         ossOptions.Endpoint,
         ossOptions.AccessKey,
@@ -813,13 +815,20 @@ app.MapGet("/api/image", async (
     Stream? stream = null;
     try
     {
+        var exists = await ossService.ObjectExistsAsync(objectPath);
+        if (!exists)
+        {
+            logger.LogWarning("OSS 对象不存在, Path: {Path}", objectPath);
+            return Results.NotFound();
+        }
+
         stream = await ossService.DownloadAsync(objectPath);
         var streamLength = stream.Length;
         logger.LogInformation("OSS 下载完成, Path: {Path}, StreamLength: {StreamLength}", objectPath, streamLength);
 
         if (streamLength == 0)
         {
-            logger.LogWarning("OSS 返回空流, Path: {Path}", objectPath);
+            logger.LogWarning("OSS 返回空流但对象存在, Path: {Path}", objectPath);
             await stream.DisposeAsync();
             return Results.NotFound();
         }

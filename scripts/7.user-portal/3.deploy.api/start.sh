@@ -13,7 +13,7 @@ STUDENT_GRPC_PORT="5005"
 MISTAKE_GRPC_HOST="ruoyu-mistake"
 MISTAKE_GRPC_PORT="5006"
 
-OSS_ENDPOINT="seaweedfs:8333"
+OSS_ENDPOINT="ruoyu-seaweedfs:8333"
 OSS_ACCESS_KEY="seaweedfs_admin"
 OSS_SECRET_KEY="seaweedfs_admin"
 OSS_BUCKET_NAME="ruoyu-study"
