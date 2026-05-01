@@ -20,10 +20,50 @@
       </div>
     </Transition>
 
-    <UploadZone
-      @upload-success="handleUploadSuccess"
-      @need-select-student="openStudentSelector"
-    />
+    <!-- 页面标签导航 -->
+    <div class="page-tabs">
+      <button
+        class="tab-btn"
+        :class="{ active: currentTab === 'upload' }"
+        @click="currentTab = 'upload'"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <span>上传</span>
+      </button>
+      <button
+        class="tab-btn"
+        :class="{ active: currentTab === 'list' }"
+        @click="handleListTabClick"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="8" y1="6" x2="21" y2="6"/>
+          <line x1="8" y1="12" x2="21" y2="12"/>
+          <line x1="8" y1="18" x2="21" y2="18"/>
+          <line x1="3" y1="6" x2="3.01" y2="6"/>
+          <line x1="3" y1="12" x2="3.01" y2="12"/>
+          <line x1="3" y1="18" x2="3.01" y2="18"/>
+        </svg>
+        <span>错题本</span>
+      </button>
+    </div>
+
+    <!-- 页面内容 -->
+    <Transition name="fade-slide" mode="out-in">
+      <div v-if="currentTab === 'upload'" key="upload" class="tab-panel tab-panel-upload">
+        <UploadZone
+          @upload-success="handleUploadSuccess"
+          @need-select-student="openStudentSelector"
+        />
+      </div>
+      <div v-else key="list" class="tab-panel tab-panel-list">
+        <MistakeList />
+      </div>
+    </Transition>
+
     <LoginDialog />
     <StudentSelector @confirm="handleStudentSelected" />
 
@@ -51,13 +91,15 @@ import { ref, watch, computed } from 'vue'
 import FloatingParticles from './components/FloatingParticles.vue'
 import BrandHeader from './components/BrandHeader.vue'
 import UploadZone from './components/UploadZone.vue'
+import MistakeList from './components/MistakeList.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import StudentSelector from './components/StudentSelector.vue'
 import { useAuth } from './composables/useAuth'
 
-const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector } = useAuth()
+const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin } = useAuth()
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
+const currentTab = ref('upload')
 
 const showStudentBar = computed(() => {
   return isLoggedIn.value && selectedStudent.value
@@ -92,6 +134,14 @@ const handleUploadSuccess = (file) => {
 
 const handleStudentSelected = (student) => {
   console.log('Selected student:', student)
+}
+
+const handleListTabClick = () => {
+  if (!isLoggedIn.value) {
+    showLogin()
+    return
+  }
+  currentTab.value = 'list'
 }
 </script>
 
@@ -230,6 +280,79 @@ const handleStudentSelected = (student) => {
   }
 }
 
+/* 页面标签导航 */
+.page-tabs {
+  position: absolute;
+  top: max(124px, calc(8vh + 92px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  gap: 8px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(231, 229, 228, 0.6);
+  border-radius: 14px;
+  box-shadow: 0 2px 12px rgba(68, 64, 60, 0.04);
+}
+
+@media (min-width: 768px) {
+  .page-tabs {
+    top: max(136px, calc(8vh + 100px));
+  }
+}
+
+.tab-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: none;
+  background: transparent;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #78716c;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+}
+
+.tab-btn:hover {
+  color: #57534e;
+  background: rgba(245, 245, 244, 0.6);
+}
+
+.tab-btn.active {
+  background: #44403c;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(68, 64, 60, 0.15);
+}
+
+.tab-btn svg {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 页面内容面板 */
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 0 16px;
+}
+
+.tab-panel-upload {
+  margin-top: 0;
+}
+
+.tab-panel-list {
+  margin-top: 8px;
+}
+
 /* 动画 */
 .toast-enter-active {
   animation: toastIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
@@ -247,6 +370,21 @@ const handleStudentSelected = (student) => {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+
+.fade-slide-enter-active,
+.fade-slide-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fade-slide-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
 }
 
 @keyframes toastIn {
