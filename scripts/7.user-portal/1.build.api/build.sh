@@ -6,6 +6,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 PORTAL_DIR="$REPO_ROOT/user_portal"
 IDENTITY_CONTRACT_DIR="$REPO_ROOT/backend/QuantumZhou.Identity/backend/Contract"
 STUDENT_CONTRACT_DIR="$REPO_ROOT/backend/ruoyu.student/src/Contract"
+MISTAKE_CONTRACT_DIR="$REPO_ROOT/backend/ruoyu.mistake/src/Contract"
+MISTAKE_COMPONENTS_DIR="$REPO_ROOT/backend/ruoyu.mistake/src/Components"
 IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.user.api:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-user-api"
@@ -23,6 +25,16 @@ fi
 
 if [ ! -f "$STUDENT_CONTRACT_DIR/Ruoyu.Study.Student.Contract.csproj" ]; then
     echo "Error: Student contract project not found: $STUDENT_CONTRACT_DIR"
+    exit 1
+fi
+
+if [ ! -f "$MISTAKE_CONTRACT_DIR/Ruoyu.Study.Mistake.Contract.csproj" ]; then
+    echo "Error: Mistake contract project not found: $MISTAKE_CONTRACT_DIR"
+    exit 1
+fi
+
+if [ ! -f "$MISTAKE_COMPONENTS_DIR/Ruoyu.Study.Mistake.Components.csproj" ]; then
+    echo "Error: Mistake components project not found: $MISTAKE_COMPONENTS_DIR"
     exit 1
 fi
 

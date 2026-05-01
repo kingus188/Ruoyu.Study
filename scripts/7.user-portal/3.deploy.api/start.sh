@@ -6,12 +6,17 @@ IMAGE_NAME="ruoyu.user.api:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-user-api"
 NETWORK_NAME="ruoyu-net"
 
-#API_HTTP_PORT="5003"
-
 IDENTITY_GRPC_HOST="ruoyu-identity"
 IDENTITY_GRPC_PORT="5001"
 STUDENT_GRPC_HOST="ruoyu-student"
 STUDENT_GRPC_PORT="5005"
+MISTAKE_GRPC_HOST="ruoyu-mistake"
+MISTAKE_GRPC_PORT="5006"
+
+OSS_ENDPOINT="seaweedfs:8333"
+OSS_ACCESS_KEY="seaweedfs_admin"
+OSS_SECRET_KEY="seaweedfs_admin"
+OSS_BUCKET_NAME="ruoyu-study"
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 
@@ -35,12 +40,19 @@ docker run -d \
   -e ASPNETCORE_ENVIRONMENT=Production \
   -e IdentityService__GrpcUrl="http://${IDENTITY_GRPC_HOST}:${IDENTITY_GRPC_PORT}" \
   -e StudentService__GrpcUrl="http://${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}" \
+  -e MistakeService__GrpcUrl="http://${MISTAKE_GRPC_HOST}:${MISTAKE_GRPC_PORT}" \
+  -e Oss__Endpoint="${OSS_ENDPOINT}" \
+  -e Oss__AccessKey="${OSS_ACCESS_KEY}" \
+  -e Oss__SecretKey="${OSS_SECRET_KEY}" \
+  -e Oss__BucketName="${OSS_BUCKET_NAME}" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
 echo "-> Network: ${NETWORK_NAME}"
 echo "-> Identity gRPC: ${IDENTITY_GRPC_HOST}:${IDENTITY_GRPC_PORT}"
 echo "-> Student gRPC: ${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}"
+echo "-> Mistake gRPC: ${MISTAKE_GRPC_HOST}:${MISTAKE_GRPC_PORT}"
+echo "-> OSS Endpoint: ${OSS_ENDPOINT} / Bucket: ${OSS_BUCKET_NAME}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Recent Logs ==="
 docker logs --tail 50 "$CONTAINER_NAME"
