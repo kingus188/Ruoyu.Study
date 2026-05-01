@@ -13,7 +13,6 @@
 
           <div class="selector-header">
             <h2 class="selector-title">选择学生</h2>
-            <p class="selector-subtitle">为哪位学生上传错题？</p>
           </div>
 
           <div class="student-list">
@@ -121,7 +120,8 @@ const isDefault = (student) => {
 
 const formatMeta = (student) => {
   const parts = []
-  if (student.grade) parts.push(student.grade)
+  if (student.gradeName) parts.push(student.gradeName)
+  else if (student.grade) parts.push(student.grade)
   if (student.school) parts.push(student.school)
   return parts.join(' · ') || '暂无信息'
 }
