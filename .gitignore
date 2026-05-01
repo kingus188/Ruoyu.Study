@@ -108,3 +108,6 @@ yarn-error.log*
 node_modules
 dist
 .trae
+
+# Windows null device artifact (Git Bash treats "nul" as regular file)
+nul
