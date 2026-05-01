@@ -247,17 +247,76 @@ app.MapPost("/api/mistake/upload", async (
 
         var grpcResponse = await mistakeClient.UploadMistakeAsync(grpcRequest, cancellationToken: cancellationToken);
 
-        return Results.Ok(new MistakeUploadResponse
+        var response = new MistakeUploadResponse
         {
-            Success = true,
-            Message = "上传成功",
+            Success = grpcResponse.Success,
+            Message = grpcResponse.Success ? "上传成功" : "部分图片已存在于错题本中",
             MistakeId = grpcResponse.Mistake?.Id ?? string.Empty,
             ImageCount = grpcResponse.Detail?.OriginalImages.Count ?? 0
-        });
+        };
+
+        foreach (var dup in grpcResponse.Duplicates)
+        {
+            response.Duplicates.Add(new DuplicateImageInfoItem
+            {
+                ImageIndex = dup.ImageIndex,
+                MistakeId = dup.MistakeId,
+                CreatedAt = dup.CreatedAt
+            });
+        }
+
+        return Results.Ok(response);
     }
     catch (RpcException ex)
     {
         logger.LogError(ex, "错题上传服务调用失败, StudentId: {StudentId}", studentId);
+        return Results.StatusCode(StatusCodes.Status502BadGateway);
+    }
+});
+
+app.MapPost("/api/mistake/check-images", async (
+    CheckImagesRequest request,
+    MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
+    CancellationToken cancellationToken,
+    ILogger<Program> logger) =>
+{
+    if (string.IsNullOrWhiteSpace(request.StudentId))
+    {
+        return Results.BadRequest(new { message = "缺少学生ID" });
+    }
+
+    if (request.ImageHashes == null || request.ImageHashes.Count == 0)
+    {
+        return Results.BadRequest(new { message = "缺少图片哈希" });
+    }
+
+    try
+    {
+        var grpcRequest = new CheckImagesExistRequest
+        {
+            StudentId = request.StudentId,
+        };
+        grpcRequest.ImageHashes.AddRange(request.ImageHashes);
+
+        var grpcResponse = await mistakeClient.CheckImagesExistAsync(grpcRequest, cancellationToken: cancellationToken);
+
+        var response = new CheckImagesResponse();
+        foreach (var r in grpcResponse.Results)
+        {
+            response.Results.Add(new ImageExistenceResultItem
+            {
+                ImageIndex = r.ImageIndex,
+                Exists = r.Exists,
+                MistakeId = r.MistakeId,
+                CreatedAt = r.CreatedAt
+            });
+        }
+
+        return Results.Ok(response);
+    }
+    catch (RpcException ex)
+    {
+        logger.LogError(ex, "图片预检服务调用失败, StudentId: {StudentId}", request.StudentId);
         return Results.StatusCode(StatusCodes.Status502BadGateway);
     }
 });

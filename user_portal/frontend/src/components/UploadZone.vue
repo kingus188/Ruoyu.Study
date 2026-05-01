@@ -42,7 +42,13 @@
             v-for="(item, index) in imageList"
             :key="item.id"
             class="preview-item"
-            :class="{ uploading: item.status === 'uploading', success: item.status === 'success', error: item.status === 'error' }"
+            :class="{
+              uploading: item.status === 'uploading',
+              success: item.status === 'success',
+              error: item.status === 'error',
+              duplicate: item.status === 'duplicate',
+              checking: item.status === 'checking'
+            }"
           >
             <img :src="item.previewUrl" alt="预览" class="preview-thumb" />
             <button
@@ -56,6 +62,14 @@
                 <line x1="6" y1="6" x2="18" y2="18"/>
               </svg>
             </button>
+
+            <!-- 正在校验 -->
+            <div v-if="item.status === 'checking'" class="status-overlay checking">
+              <div class="spinner"></div>
+              <span class="overlay-text">校验中</span>
+            </div>
+
+            <!-- 上传进度 -->
             <div v-if="item.status === 'uploading'" class="upload-progress">
               <div class="progress-ring">
                 <svg width="32" height="32" viewBox="0 0 32 32">
@@ -71,11 +85,28 @@
                 </svg>
               </div>
             </div>
+
+            <!-- 重复标记 -->
+            <div v-if="item.status === 'duplicate'" class="status-overlay duplicate">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="8" x2="12" y2="12"/>
+                <line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              <span class="overlay-text">已存在</span>
+            </div>
+            <div v-if="item.status === 'duplicate'" class="duplicate-hint">
+              {{ item.duplicateHint }}
+            </div>
+
+            <!-- 成功标记 -->
             <div v-if="item.status === 'success'" class="status-badge success">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                 <polyline points="20 6 9 17 4 12"/>
               </svg>
             </div>
+
+            <!-- 错误标记 -->
             <div v-if="item.status === 'error'" class="status-badge error">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                 <line x1="12" y1="8" x2="12" y2="12"/>
@@ -96,12 +127,36 @@
             </svg>
             <span class="add-text">添加</span>
           </div>
+
+          <!-- 已满9张时的占位提示 -->
+          <div
+            v-else
+            class="preview-item limit-reached"
+            @click="showLimitToast"
+          >
+            <svg class="limit-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="12"/>
+              <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <span class="limit-text">已满</span>
+          </div>
+        </div>
+
+        <!-- 数量进度条 -->
+        <div class="count-bar-wrapper">
+          <div class="count-bar-track">
+            <div class="count-bar-fill" :style="{ width: (imageList.length / MAX_COUNT * 100) + '%' }"></div>
+          </div>
+          <div class="count-bar-label">
+            <span class="count-current">{{ imageList.length }}</span>
+            <span class="count-separator">/</span>
+            <span class="count-max">{{ MAX_COUNT }}</span>
+            <span v-if="imageList.length >= MAX_COUNT" class="count-full-tag">已达上限</span>
+          </div>
         </div>
 
         <div class="upload-actions">
-          <div class="count-hint">
-            <span :class="{ warning: imageList.length >= MAX_COUNT }">{{ imageList.length }} / {{ MAX_COUNT }}</span>
-          </div>
           <div class="action-buttons">
             <button
               class="btn-secondary"
@@ -113,11 +168,19 @@
             </button>
             <button
               class="btn-primary"
-              :disabled="!canUpload || isUploading"
+              :disabled="!canUpload || isUploading || hasDuplicates || isChecking"
               @click="startUpload"
             >
               {{ uploadButtonText }}
             </button>
+          </div>
+          <div v-if="hasDuplicates" class="duplicate-banner">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="12"/>
+              <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <span>存在重复图片，请移除标记为「已存在」的图片后再上传</span>
           </div>
         </div>
       </div>
@@ -143,12 +206,28 @@
       multiple
       @change="handleAddMoreChange"
     />
+
+    <!-- 轻量 Toast 提示 -->
+    <Transition name="toast">
+      <div v-if="toastVisible" class="toast-message" :class="toastType">
+        <svg v-if="toastType === 'warning'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <svg v-else-if="toastType === 'success'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+        <span>{{ toastMessage }}</span>
+      </div>
+    </Transition>
   </div>
 </template>
 
 <script setup>
 import { ref, watch, computed } from 'vue'
 import { useAuth } from '@/composables/useAuth'
+import { computeImageHashes } from '@/composables/useImageFingerprint'
 
 const emit = defineEmits(['upload-success', 'need-select-student'])
 
@@ -164,8 +243,15 @@ const pendingFiles = ref([])
 
 const imageList = ref([])
 const isUploading = ref(false)
+const isChecking = ref(false)
 const uploadedMistakeId = ref(null)
 const isDeleting = ref(false)
+
+// Toast 状态
+const toastVisible = ref(false)
+const toastMessage = ref('')
+const toastType = ref('info')
+let toastTimer = null
 
 const showStudentHint = computed(() => {
   return isLoggedIn.value && students.value.length > 1 && selectedStudent.value && imageList.value.length === 0
@@ -175,7 +261,12 @@ const canUpload = computed(() => {
   return imageList.value.length > 0 && imageList.value.some(item => item.status === 'pending') && !uploadedMistakeId.value
 })
 
+const hasDuplicates = computed(() => {
+  return imageList.value.some(item => item.status === 'duplicate')
+})
+
 const uploadButtonText = computed(() => {
+  if (isChecking.value) return '校验中...'
   if (isUploading.value) return '上传中...'
   if (uploadedMistakeId.value) return '已上传'
   const pendingCount = imageList.value.filter(item => item.status === 'pending').length
@@ -207,12 +298,28 @@ const createImageItem = (file) => {
         id: generateId(),
         file,
         previewUrl: e.target.result,
-        status: 'pending',
+        status: 'checking',
         progress: 0,
+        hash: null,
+        duplicateHint: '',
       })
     }
     reader.readAsDataURL(file)
   })
+}
+
+const showToast = (message, type = 'info', duration = 3000) => {
+  toastMessage.value = message
+  toastType.value = type
+  toastVisible.value = true
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => {
+    toastVisible.value = false
+  }, duration)
+}
+
+const showLimitToast = () => {
+  showToast(`最多只能上传 ${MAX_COUNT} 张图片，请先删除部分图片`, 'warning', 4000)
 }
 
 const handleZoneClick = () => {
@@ -227,6 +334,10 @@ const handleZoneClick = () => {
 }
 
 const handleAddMore = () => {
+  if (imageList.value.length >= MAX_COUNT) {
+    showLimitToast()
+    return
+  }
   addMoreInputRef.value?.click()
 }
 
@@ -281,17 +392,109 @@ const handleFiles = async (files) => {
 const processFiles = async (files) => {
   const remainingSlots = MAX_COUNT - imageList.value.length
   if (remainingSlots <= 0) {
-    showToast(`最多只能上传 ${MAX_COUNT} 张图片`)
+    showLimitToast()
     return
   }
 
   const filesToProcess = files.slice(0, remainingSlots)
-  if (files.length > remainingSlots) {
-    showToast(`已超出限制，仅添加前 ${remainingSlots} 张图片`)
+  const skippedCount = files.length - filesToProcess.length
+
+  if (skippedCount > 0) {
+    if (imageList.value.length === 0) {
+      showToast(`一次最多上传 ${MAX_COUNT} 张图片，已自动选取前 ${MAX_COUNT} 张`, 'warning', 4000)
+    } else {
+      showToast(`已达到 ${MAX_COUNT} 张上限，仅添加 ${filesToProcess.length} 张，跳过 ${skippedCount} 张`, 'warning', 4000)
+    }
+  } else {
+    if (filesToProcess.length > 1) {
+      showToast(`已添加 ${filesToProcess.length} 张图片`, 'success', 2000)
+    }
   }
 
   const newItems = await Promise.all(filesToProcess.map(createImageItem))
   imageList.value.push(...newItems)
+
+  // 计算哈希并预检
+  await checkDuplicates(newItems)
+}
+
+const checkDuplicates = async (items) => {
+  if (!selectedStudent.value?.id || items.length === 0) return
+
+  isChecking.value = true
+
+  try {
+    const hashes = await computeImageHashes(items.map(i => i.file))
+
+    // 同批次去重检测
+    const seenHashes = new Map()
+    const batchDuplicates = new Set()
+    for (let i = 0; i < hashes.length; i++) {
+      const h = hashes[i]
+      if (seenHashes.has(h)) {
+        batchDuplicates.add(i)
+        const firstIdx = seenHashes.get(h)
+        if (!batchDuplicates.has(firstIdx)) batchDuplicates.add(firstIdx)
+      } else {
+        seenHashes.set(h, i)
+      }
+    }
+
+    // 调用后端预检接口
+    const response = await fetch('/api/mistake/check-images', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        studentId: selectedStudent.value.id,
+        imageHashes: hashes
+      })
+    })
+
+    if (!response.ok) {
+      // 预检失败，全部设为 pending，不影响上传
+      for (const item of items) {
+        item.status = 'pending'
+      }
+      return
+    }
+
+    const result = await response.json()
+    const serverResults = result.results || []
+
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]
+      item.hash = hashes[i]
+
+      if (batchDuplicates.has(i)) {
+        item.status = 'duplicate'
+        item.duplicateHint = '同批次重复'
+        continue
+      }
+
+      const serverResult = serverResults[i]
+      if (serverResult && serverResult.exists) {
+        item.status = 'duplicate'
+        const createdAt = serverResult.createdAt
+          ? new Date(serverResult.createdAt).toLocaleDateString('zh-CN')
+          : ''
+        item.duplicateHint = createdAt ? `已存在于 ${createdAt}` : '已存在于错题本'
+      } else {
+        item.status = 'pending'
+      }
+    }
+
+    const dupCount = items.filter(i => i.status === 'duplicate').length
+    if (dupCount > 0) {
+      showToast(`${dupCount} 张图片已存在于错题本中`, 'warning', 4000)
+    }
+  } catch (error) {
+    // 预检出错，全部设为 pending，不影响上传
+    for (const item of items) {
+      item.status = 'pending'
+    }
+  } finally {
+    isChecking.value = false
+  }
 }
 
 const removeImage = (index) => {
@@ -320,19 +523,19 @@ const deleteMistake = async () => {
     if (result.success) {
       uploadedMistakeId.value = null
       imageList.value = []
-      showToast('已删除')
+      showToast('已删除', 'success', 2000)
     } else {
-      showToast(result.message || '删除失败')
+      showToast(result.message || '删除失败', 'warning', 3000)
     }
   } catch (error) {
-    showToast('网络错误，请稍后重试')
+    showToast('网络错误，请稍后重试', 'warning', 3000)
   }
 
   isDeleting.value = false
 }
 
 const startUpload = async () => {
-  if (isUploading.value) return
+  if (isUploading.value || hasDuplicates.value) return
   isUploading.value = true
 
   const pendingItems = imageList.value.filter(item => item.status === 'pending')
@@ -363,27 +566,43 @@ const startUpload = async () => {
       for (const item of pendingItems) {
         emit('upload-success', item.file)
       }
+      showToast(`成功上传 ${pendingItems.length} 张图片`, 'success', 3000)
     } else {
-      for (const item of pendingItems) {
-        item.status = 'error'
-        item.progress = 0
+      // 处理服务端返回的重复信息
+      if (result.duplicates && result.duplicates.length > 0) {
+        for (const dup of result.duplicates) {
+          const item = pendingItems[dup.imageIndex]
+          if (item) {
+            item.status = 'duplicate'
+            const createdAt = dup.createdAt
+              ? new Date(dup.createdAt).toLocaleDateString('zh-CN')
+              : ''
+            item.duplicateHint = createdAt ? `已存在于 ${createdAt}` : '已存在于错题本'
+          }
+        }
+        const remainingPending = pendingItems.filter(i => i.status === 'uploading')
+        for (const item of remainingPending) {
+          item.status = 'pending'
+          item.progress = 0
+        }
+        showToast('部分图片已存在于错题本中，请移除后重试', 'warning', 4000)
+      } else {
+        for (const item of pendingItems) {
+          item.status = 'error'
+          item.progress = 0
+        }
+        showToast(result.message || '上传失败', 'warning', 3000)
       }
-      showToast(result.message || '上传失败')
     }
   } catch (error) {
     for (const item of pendingItems) {
       item.status = 'error'
       item.progress = 0
     }
-    showToast('网络错误，请稍后重试')
+    showToast('网络错误，请稍后重试', 'warning', 3000)
   }
 
   isUploading.value = false
-}
-
-const showToast = (message) => {
-  // 简单的全局提示，可以后续替换为更完善的 toast 系统
-  alert(message)
 }
 
 const handleSwitchStudent = () => {
@@ -533,6 +752,14 @@ const handleSwitchStudent = () => {
   border-color: #fca5a5;
 }
 
+.preview-item.duplicate {
+  border-color: #fca5a5;
+}
+
+.preview-item.checking {
+  border-color: #d6d3d1;
+}
+
 .preview-thumb {
   width: 100%;
   height: 100%;
@@ -558,6 +785,7 @@ const handleSwitchStudent = () => {
   transform: scale(0.8);
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   padding: 0;
+  z-index: 2;
 }
 
 .preview-item:hover .preview-remove {
@@ -574,6 +802,64 @@ const handleSwitchStudent = () => {
   transform: scale(0.9);
 }
 
+/* 状态遮罩 */
+.status-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  backdrop-filter: blur(2px);
+  z-index: 1;
+}
+
+.status-overlay.checking {
+  background: rgba(68, 64, 60, 0.25);
+  color: #ffffff;
+}
+
+.status-overlay.duplicate {
+  background: rgba(220, 38, 38, 0.55);
+  color: #ffffff;
+}
+
+.overlay-text {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* 重复提示 */
+.duplicate-hint {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 4px 6px;
+  background: rgba(220, 38, 38, 0.8);
+  color: #ffffff;
+  font-size: 10px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 1;
+}
+
 /* 上传进度 */
 .upload-progress {
   position: absolute;
@@ -583,6 +869,7 @@ const handleSwitchStudent = () => {
   justify-content: center;
   background: rgba(68, 64, 60, 0.35);
   backdrop-filter: blur(2px);
+  z-index: 1;
 }
 
 .progress-ring {
@@ -605,6 +892,7 @@ const handleSwitchStudent = () => {
   display: flex;
   align-items: center;
   justify-content: center;
+  z-index: 1;
 }
 
 .status-badge.success {
@@ -653,23 +941,98 @@ const handleSwitchStudent = () => {
   color: #78716c;
 }
 
+/* 已满提示 */
+.limit-reached {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  border: 1.5px dashed #fecaca;
+  background: #fef2f2;
+}
+
+.limit-reached:hover {
+  background: #fee2e2;
+}
+
+.limit-icon {
+  color: #f87171;
+}
+
+.limit-text {
+  font-size: 12px;
+  color: #f87171;
+  font-weight: 500;
+}
+
+/* 数量进度条 */
+.count-bar-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px;
+}
+
+.count-bar-track {
+  flex: 1;
+  height: 6px;
+  background: #f5f5f4;
+  border-radius: 100px;
+  overflow: hidden;
+}
+
+.count-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #a8a29e, #57534e);
+  border-radius: 100px;
+  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.count-bar-fill.full {
+  background: linear-gradient(90deg, #f87171, #dc2626);
+}
+
+.count-bar-label {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #78716c;
+  white-space: nowrap;
+}
+
+.count-current {
+  color: #44403c;
+  font-weight: 600;
+}
+
+.count-separator {
+  color: #a8a29e;
+}
+
+.count-max {
+  color: #a8a29e;
+}
+
+.count-full-tag {
+  margin-left: 6px;
+  padding: 2px 8px;
+  background: #fef2f2;
+  color: #dc2626;
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 100px;
+}
+
 /* 操作栏 */
 .upload-actions {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 0 4px;
-}
-
-.count-hint {
-  text-align: center;
-  font-size: 12px;
-  color: #a8a29e;
-}
-
-.count-hint .warning {
-  color: #dc2626;
-  font-weight: 500;
 }
 
 .action-buttons {
@@ -727,6 +1090,24 @@ const handleSwitchStudent = () => {
   cursor: not-allowed;
 }
 
+/* 重复提示横幅 */
+.duplicate-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  font-size: 12px;
+  color: #991b1b;
+}
+
+.duplicate-banner svg {
+  flex-shrink: 0;
+  color: #dc2626;
+}
+
 /* 学生提示 */
 .student-hint {
   display: flex;
@@ -760,6 +1141,43 @@ const handleSwitchStudent = () => {
   transform: translateY(2px);
 }
 
+/* Toast 提示 */
+.toast-message {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  z-index: 1000;
+  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.12);
+  max-width: 90vw;
+  white-space: nowrap;
+}
+
+.toast-message.warning {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.toast-message.success {
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+
+.toast-message.info {
+  background: #f5f5f4;
+  color: #44403c;
+  border: 1px solid #e7e5e4;
+}
+
 /* 动画 */
 .fade-enter-active,
 .fade-leave-active {
@@ -784,5 +1202,35 @@ const handleSwitchStudent = () => {
 .fade-slide-leave-to {
   opacity: 0;
   transform: scale(0.9);
+}
+
+.toast-enter-active {
+  animation: toastIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.toast-leave-active {
+  animation: toastOut 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+@keyframes toastOut {
+  from {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-20px);
+  }
 }
 </style>

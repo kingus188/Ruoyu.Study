@@ -33,12 +33,20 @@ public class StudentInfo
     public int Grade { get; set; }
 }
 
+public class DuplicateImageInfoItem
+{
+    public int ImageIndex { get; set; }
+    public string MistakeId { get; set; } = string.Empty;
+    public string CreatedAt { get; set; } = string.Empty;
+}
+
 public class MistakeUploadResponse
 {
     public bool Success { get; set; }
     public string Message { get; set; } = string.Empty;
     public string MistakeId { get; set; } = string.Empty;
     public int ImageCount { get; set; }
+    public List<DuplicateImageInfoItem> Duplicates { get; set; } = new();
 }
 
 public class MistakeDeleteResponse
@@ -64,4 +72,23 @@ public class MistakeItem
     public string CreatedAt { get; set; } = string.Empty;
     public int Subject { get; set; }
     public int Grade { get; set; }
+}
+
+public class CheckImagesRequest
+{
+    public string StudentId { get; set; } = string.Empty;
+    public List<string> ImageHashes { get; set; } = new();
+}
+
+public class CheckImagesResponse
+{
+    public List<ImageExistenceResultItem> Results { get; set; } = new();
+}
+
+public class ImageExistenceResultItem
+{
+    public int ImageIndex { get; set; }
+    public bool Exists { get; set; }
+    public string MistakeId { get; set; } = string.Empty;
+    public string CreatedAt { get; set; } = string.Empty;
 }
