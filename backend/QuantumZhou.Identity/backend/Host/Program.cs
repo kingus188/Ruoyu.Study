@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using OpenTelemetry.Metrics;
@@ -164,6 +165,9 @@ builder.Services.AddScoped<IAppRegistrationRepository, AppRegistrationRepository
 builder.Services.AddScoped<ISecurityKeyRepository, SecurityKeyRepository>();
 builder.Services.AddScoped<IOtpRepository, OtpRepository>();
 builder.Services.AddScoped<ILoginAttemptRepository, LoginAttemptRepository>();
+builder.Services.AddScoped<ILoginHistoryRepository, LoginHistoryRepository>();
+builder.Services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<IUnitOfWork, EfCoreUnitOfWork>();
 
 // ========== 12.5. Gateway Validation Service ==========
@@ -263,12 +267,30 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                 return Task.CompletedTask;
             }
         };
+    })
+    .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtOptions.Issuer,
+            ValidAudience = jwtOptions.Audience,
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
     });
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("AdminSession", policy =>
     {
         policy.RequireAuthenticatedUser();
         policy.RequireClaim("admin_access", "true");
+    })
+    .AddPolicy("UserProfile", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme);
     });
 
 // ========== 18. Auth Service ==========
@@ -304,13 +326,9 @@ if (autoMigrate)
             if (pendingMigrations.Any())
             {
                 app.Logger.LogInformation("Applying {Count} pending migrations...", pendingMigrations.Count());
-                db.Database.Migrate();
             }
-            else
-            {
-                app.Logger.LogInformation("No pending migrations. Ensuring database exists...");
-                db.Database.EnsureCreated();
-            }
+
+            db.Database.Migrate();
 
             var adminUsername = adminBootstrapOptions.Username.Trim();
             var adminPassword = adminBootstrapOptions.Password;
@@ -373,6 +391,15 @@ else
 var keyManager = app.Services.GetRequiredService<IKeyManager>();
 await keyManager.InitializationCompleted;
 app.Logger.LogInformation("KeyManager initialization verified");
+
+// ========== Configure JWT Bearer signing key resolver after KeyManager is ready ==========
+var jwtBearerOptions = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<JwtBearerOptions>>();
+var bearerOptions = jwtBearerOptions.Get(JwtBearerDefaults.AuthenticationScheme);
+bearerOptions.TokenValidationParameters.IssuerSigningKeyResolver = (_, _, _, _) =>
+{
+    var key = keyManager.GetCurrentKey();
+    return new SecurityKey[] { key };
+};
 
 // ========== 19. Health Check Endpoint ==========
 app.UseCors("AdminWeb");
@@ -441,6 +468,7 @@ app.MapGrpcService<AuthServiceImpl>();
 
 app.MapAdminApi();
 app.MapGatewayApi();
+app.MapProfileApi();
 
 // ========== Prometheus Metrics Endpoint ==========
 app.MapPrometheusScrapingEndpoint();

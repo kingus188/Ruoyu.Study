@@ -35,6 +35,7 @@ public static class IdentityConstants
     public const int MaxAppSecretLength = 256;
     public const int MaxCallbackUrlLength = 500;
     public const int MaxRemarkLength = 500;
+    public const int MaxNicknameLength = 100;
     public const int MaxKeyNameLength = 100;
     public const int MaxProviderNameLength = 100;
     public const int MaxProviderUserIdLength = 256;
@@ -45,4 +46,17 @@ public static class IdentityConstants
     public const int MaxEncryptionSaltLength = 256;
 
     public const int DefaultCallbackTtlSeconds = 3600;
+
+    public const int MaxClientIpLength = 64;
+    public const int MaxAuthMethodLength = 50;
+    public const int MaxEventTypeLength = 50;
+    public const int MaxUserAgentLength = 512;
+    public const int MaxFailureReasonLength = 500;
+    public const int MaxAuditActionLength = 100;
+    public const int MaxAuditTargetTypeLength = 100;
+    public const int MaxAuditDescriptionLength = 1000;
+    public const int MaxSnapshotLength = 4096;
+
+    public const int LoginHistoryRetentionDays = 90;
+    public const int AuditLogRetentionDays = 365;
 }

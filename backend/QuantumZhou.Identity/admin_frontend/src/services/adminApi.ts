@@ -13,6 +13,7 @@ export interface AdminUser {
   phone: string
   isActive: boolean
   remark: string
+  nickname: string | null
   createdAt: number
   displayName: string
 }
@@ -31,12 +32,14 @@ export interface AdminCreateUserRequest {
   password: string
   displayName?: string
   remark?: string
+  nickname?: string
 }
 
 export interface AdminCreatePhoneUserRequest {
   phone: string
   displayName?: string
   remark?: string
+  nickname?: string
 }
 
 export interface AdminCreateAppRequest {
@@ -103,6 +106,10 @@ class AdminApiClient {
 
   async updateUserRemark(userId: string, remark: string) {
     await this.client.patch(`/api/admin/users/${userId}/remark`, { remark })
+  }
+
+  async updateUserNickname(userId: string, nickname: string) {
+    await this.client.patch(`/api/admin/users/${userId}/nickname`, { nickname })
   }
 
   async updateUserStatus(userId: string, isActive: boolean) {

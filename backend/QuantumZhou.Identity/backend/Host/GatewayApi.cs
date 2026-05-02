@@ -133,6 +133,7 @@ internal static class GatewayApi
                 account.Id,
                 account.IsActive,
                 account.Remark,
+                account.Nickname,
                 account.CreatedAt,
                 Username = dbContext.PasswordCredentials
                     .Where(credential => credential.AccountId == account.Id)
@@ -149,15 +150,18 @@ internal static class GatewayApi
             .Select(user =>
             {
                 var name = user.Username ?? user.Phone ?? string.Empty;
-                var displayName = !string.IsNullOrWhiteSpace(user.Username)
-                    ? user.Username
-                    : (!string.IsNullOrWhiteSpace(user.Phone) ? user.Phone : user.Id.ToString()[..8]);
+                var displayName = !string.IsNullOrWhiteSpace(user.Nickname)
+                    ? user.Nickname
+                    : (!string.IsNullOrWhiteSpace(user.Username)
+                        ? user.Username
+                        : (!string.IsNullOrWhiteSpace(user.Phone) ? user.Phone : user.Id.ToString()[..8]));
                 return new AdminUserListItemResponse(
                     user.Id.ToString(),
                     name,
                     user.Phone ?? string.Empty,
                     user.IsActive,
                     user.Remark ?? string.Empty,
+                    user.Nickname,
                     new DateTimeOffset(user.CreatedAt).ToUnixTimeSeconds(),
                     displayName);
             })

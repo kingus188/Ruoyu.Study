@@ -67,6 +67,9 @@ public class RegistrationIntegrationTests : IAsyncLifetime
         services.AddScoped<IAppRegistrationRepository, AppRegistrationRepository>();
         services.AddScoped<IOtpRepository, OtpRepository>();
         services.AddScoped<ILoginAttemptRepository, LoginAttemptRepository>();
+        services.AddScoped<ILoginHistoryRepository, LoginHistoryRepository>();
+        services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+        services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IUnitOfWork, EfCoreUnitOfWork>();
 
         services.AddScoped<IIdentityValidator, PasswordValidator>();
@@ -132,6 +135,7 @@ public class RegistrationIntegrationTests : IAsyncLifetime
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
         var gatewayValidator = new GatewayValidationService(dbContext, NullLogger<GatewayValidationService>.Instance);
+        var auditService = scope.ServiceProvider.GetRequiredService<IAuditService>();
 
         return new AuthServiceImpl(
             keyManager,
@@ -149,7 +153,8 @@ public class RegistrationIntegrationTests : IAsyncLifetime
             passwordHasher,
             accountRepository,
             passwordCredentialRepository,
-            unitOfWork);
+            unitOfWork,
+            auditService);
     }
 
     private IKeyManager CreateMockKeyManager()

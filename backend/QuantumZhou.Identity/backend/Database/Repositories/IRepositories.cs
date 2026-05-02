@@ -69,6 +69,20 @@ public interface ILoginAttemptRepository
     Task RemoveExpiredAsync(DateTimeOffset cutoff);
 }
 
+public interface ILoginHistoryRepository
+{
+    Task AddAsync(LoginHistoryEntity loginHistory);
+    Task<List<LoginHistoryEntity>> GetByAccountIdAsync(Guid accountId, int pageSize, int skip);
+    Task<int> RemoveOlderThanAsync(DateTimeOffset cutoff);
+}
+
+public interface IAuditLogRepository
+{
+    Task AddAsync(AuditLogEntity auditLog);
+    Task<List<AuditLogEntity>> QueryAsync(string? action, string? targetType, string? targetId, Guid? actorId, int pageSize, int skip);
+    Task<int> RemoveOlderThanAsync(DateTimeOffset cutoff);
+}
+
 public interface IUnitOfWork
 {
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

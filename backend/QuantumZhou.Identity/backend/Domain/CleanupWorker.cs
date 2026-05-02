@@ -48,6 +48,8 @@ public class CleanupWorker : BackgroundService
         var appRegRepo = scope.ServiceProvider.GetRequiredService<IAppRegistrationRepository>();
         var securityKeyRepo = scope.ServiceProvider.GetRequiredService<ISecurityKeyRepository>();
         var loginAttemptRepo = scope.ServiceProvider.GetRequiredService<ILoginAttemptRepository>();
+        var loginHistoryRepo = scope.ServiceProvider.GetRequiredService<ILoginHistoryRepository>();
+        var auditLogRepo = scope.ServiceProvider.GetRequiredService<IAuditLogRepository>();
 
         var deletedTokens = await refreshTokenRepo.RemoveExpiredAndRevokedAsync();
         if (deletedTokens > 0)
@@ -65,6 +67,20 @@ public class CleanupWorker : BackgroundService
 
         var lockoutCleanupCutoff = DateTimeOffset.UtcNow.AddDays(-1);
         await loginAttemptRepo.RemoveExpiredAsync(lockoutCleanupCutoff);
+
+        var loginHistoryCutoff = DateTimeOffset.UtcNow.AddDays(-IdentityConstants.LoginHistoryRetentionDays);
+        var deletedHistories = await loginHistoryRepo.RemoveOlderThanAsync(loginHistoryCutoff);
+        if (deletedHistories > 0)
+        {
+            _logger.LogInformation("Deleted {Count} old login history records", deletedHistories);
+        }
+
+        var auditLogCutoff = DateTimeOffset.UtcNow.AddDays(-IdentityConstants.AuditLogRetentionDays);
+        var deletedLogs = await auditLogRepo.RemoveOlderThanAsync(auditLogCutoff);
+        if (deletedLogs > 0)
+        {
+            _logger.LogInformation("Deleted {Count} old audit log records", deletedLogs);
+        }
 
         if (await _keyManager.NeedsKeyRotationAsync())
         {

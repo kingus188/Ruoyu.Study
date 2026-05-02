@@ -32,6 +32,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
     private readonly IAccountRepository _accountRepository;
     private readonly IPasswordCredentialRepository _passwordCredentialRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IAuditService _auditService;
 
     public AuthServiceImpl(
         IKeyManager keyManager,
@@ -49,7 +50,8 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         IPasswordHasher passwordHasher,
         IAccountRepository accountRepository,
         IPasswordCredentialRepository passwordCredentialRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IAuditService auditService)
     {
         _keyManager = keyManager;
         _tokenService = tokenService;
@@ -67,6 +69,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         _accountRepository = accountRepository;
         _passwordCredentialRepository = passwordCredentialRepository;
         _unitOfWork = unitOfWork;
+        _auditService = auditService;
     }
 
     public override async Task<TokenResponse> GetToken(GetTokenRequest request, ServerCallContext context)
@@ -83,6 +86,8 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
                 _authMetrics.RecordLoginFailure(request.GrantType, "gateway_validation_failed");
                 _authMetrics.RecordLoginDuration(stopwatch.Elapsed.TotalMilliseconds, request.GrantType);
                 _logger.LogWarning("Gateway validation failed: AppId={AppId}, Reason={Reason}", request.AppId, appValidation.ErrorMessage);
+                await _auditService.RecordLoginAsync(null, "unknown", request.GrantType, "login_failure",
+                    context.GetClientIp(), context.GetUserAgent(), appValidation.ErrorMessage, request.AppId, context.GetCorrelationId());
                 return new TokenResponse { Success = false, Message = appValidation.ErrorMessage };
             }
 
@@ -95,6 +100,8 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             _authMetrics.RecordLoginFailure(request.GrantType, "unsupported_grant_type");
             _authMetrics.RecordLoginDuration(stopwatch.Elapsed.TotalMilliseconds, request.GrantType);
             _logger.LogWarning("Unsupported grant_type: {GrantType}", request.GrantType);
+            await _auditService.RecordLoginAsync(null, "unknown", request.GrantType, "login_failure",
+                context.GetClientIp(), context.GetUserAgent(), "unsupported_grant_type", null, context.GetCorrelationId());
             return new TokenResponse
             {
                 Success = false,
@@ -140,13 +147,20 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             _authMetrics.RecordLoginFailure(request.GrantType, validationResult.ErrorMessage ?? "authentication_failed");
             _authMetrics.RecordLoginDuration(stopwatch.Elapsed.TotalMilliseconds, request.GrantType);
             _logger.LogWarning("Authentication failed: GrantType={GrantType}, Reason={Reason}", request.GrantType, validationResult.ErrorMessage);
+            var failedUsername = username ?? phone ?? wechatCode ?? "unknown";
+            await _auditService.RecordLoginAsync(validationResult.Account?.Id, failedUsername, request.GrantType, "login_failure",
+                context.GetClientIp(), context.GetUserAgent(), validationResult.ErrorMessage, request.AppId, context.GetCorrelationId());
             return new TokenResponse { Success = false, Message = validationResult.ErrorMessage };
         }
 
         var account = validationResult.Account!;
 
         string? displayName = validationResult.DisplayName;
-        if (string.IsNullOrEmpty(displayName) && request.GrantType == IdentityConstants.GrantTypeWechat)
+        if (!string.IsNullOrWhiteSpace(account.Nickname))
+        {
+            displayName = account.Nickname;
+        }
+        else if (string.IsNullOrEmpty(displayName) && request.GrantType == IdentityConstants.GrantTypeWechat)
         {
             displayName = $"WeChat_{account.Id.ToString()[..8]}";
         }
@@ -209,6 +223,17 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         _logger.LogInformation(
             "Token issued: AccountId={AccountId}, GrantType={GrantType}, AppId={AppId}",
             account.Id, request.GrantType, request.AppId ?? "N/A");
+
+        var clientIp = context.GetClientIp();
+        await _auditService.RecordLoginAsync(account.Id, displayName ?? account.Id.ToString(), request.GrantType, "login_success",
+            clientIp, context.GetUserAgent(), null, request.AppId, context.GetCorrelationId());
+
+        account.LastLoginAt = DateTime.UtcNow;
+        account.LastLoginIp = clientIp;
+        account.LastLoginMethod = validationResult.AuthMethod ?? request.GrantType;
+        account.TotalLoginCount++;
+        await _accountRepository.UpdateAsync(account);
+        await _unitOfWork.SaveChangesAsync();
 
         return new TokenResponse
         {

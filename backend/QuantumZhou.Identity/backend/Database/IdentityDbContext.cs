@@ -16,6 +16,8 @@ public class IdentityDbContext : DbContext
     public DbSet<SecurityKeyEntity> SecurityKeys => Set<SecurityKeyEntity>();
     public DbSet<OtpEntity> Otps => Set<OtpEntity>();
     public DbSet<LoginAttemptEntity> LoginAttempts => Set<LoginAttemptEntity>();
+    public DbSet<LoginHistoryEntity> LoginHistories => Set<LoginHistoryEntity>();
+    public DbSet<AuditLogEntity> AuditLogs => Set<AuditLogEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -29,6 +31,11 @@ public class IdentityDbContext : DbContext
             entity.Property(e => e.IsActive).HasColumnName("is_active");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
             entity.Property(e => e.Remark).HasColumnName("remark").HasMaxLength(IdentityConstants.MaxRemarkLength);
+            entity.Property(e => e.Nickname).HasColumnName("nickname").HasMaxLength(IdentityConstants.MaxNicknameLength);
+            entity.Property(e => e.LastLoginAt).HasColumnName("last_login_at");
+            entity.Property(e => e.LastLoginIp).HasColumnName("last_login_ip").HasMaxLength(IdentityConstants.MaxClientIpLength);
+            entity.Property(e => e.LastLoginMethod).HasColumnName("last_login_method").HasMaxLength(IdentityConstants.MaxAuthMethodLength);
+            entity.Property(e => e.TotalLoginCount).HasColumnName("total_login_count");
         });
 
         modelBuilder.Entity<PasswordCredentialEntity>(entity =>
@@ -124,6 +131,48 @@ public class IdentityDbContext : DbContext
             entity.Property(e => e.FailedAttempts).HasColumnName("failed_attempts");
             entity.Property(e => e.LockoutUntil).HasColumnName("lockout_until");
             entity.HasIndex(e => e.Username).IsUnique();
+        });
+
+        modelBuilder.Entity<LoginHistoryEntity>(entity =>
+        {
+            entity.ToTable("login_histories");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.AccountId).HasColumnName("account_id");
+            entity.Property(e => e.Username).HasColumnName("username").HasMaxLength(IdentityConstants.MaxUsernameLength);
+            entity.Property(e => e.AuthMethod).HasColumnName("auth_method").HasMaxLength(IdentityConstants.MaxAuthMethodLength);
+            entity.Property(e => e.EventType).HasColumnName("event_type").HasMaxLength(IdentityConstants.MaxEventTypeLength);
+            entity.Property(e => e.ClientIp).HasColumnName("client_ip").HasMaxLength(IdentityConstants.MaxClientIpLength);
+            entity.Property(e => e.UserAgent).HasColumnName("user_agent").HasMaxLength(IdentityConstants.MaxUserAgentLength);
+            entity.Property(e => e.FailureReason).HasColumnName("failure_reason").HasMaxLength(IdentityConstants.MaxFailureReasonLength);
+            entity.Property(e => e.AppId).HasColumnName("app_id").HasMaxLength(IdentityConstants.MaxAppIdLength);
+            entity.Property(e => e.CorrelationId).HasColumnName("correlation_id").HasMaxLength(64);
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.HasIndex(e => e.AccountId);
+            entity.HasIndex(e => e.CreatedAt);
+            entity.HasIndex(e => e.ClientIp);
+        });
+
+        modelBuilder.Entity<AuditLogEntity>(entity =>
+        {
+            entity.ToTable("audit_logs");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.Action).HasColumnName("action").HasMaxLength(IdentityConstants.MaxAuditActionLength);
+            entity.Property(e => e.TargetType).HasColumnName("target_type").HasMaxLength(IdentityConstants.MaxAuditTargetTypeLength);
+            entity.Property(e => e.TargetId).HasColumnName("target_id").HasMaxLength(64);
+            entity.Property(e => e.ActorId).HasColumnName("actor_id");
+            entity.Property(e => e.ActorName).HasColumnName("actor_name").HasMaxLength(IdentityConstants.MaxUsernameLength);
+            entity.Property(e => e.BeforeSnapshot).HasColumnName("before_snapshot").HasMaxLength(IdentityConstants.MaxSnapshotLength);
+            entity.Property(e => e.AfterSnapshot).HasColumnName("after_snapshot").HasMaxLength(IdentityConstants.MaxSnapshotLength);
+            entity.Property(e => e.Description).HasColumnName("description").HasMaxLength(IdentityConstants.MaxAuditDescriptionLength);
+            entity.Property(e => e.ClientIp).HasColumnName("client_ip").HasMaxLength(IdentityConstants.MaxClientIpLength);
+            entity.Property(e => e.CorrelationId).HasColumnName("correlation_id").HasMaxLength(64);
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.HasIndex(e => new { e.TargetType, e.TargetId, e.CreatedAt });
+            entity.HasIndex(e => new { e.ActorId, e.CreatedAt });
+            entity.HasIndex(e => new { e.Action, e.CreatedAt });
+            entity.HasIndex(e => e.CreatedAt);
         });
     }
 }

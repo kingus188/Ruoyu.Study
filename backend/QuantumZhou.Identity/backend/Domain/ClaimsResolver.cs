@@ -38,6 +38,11 @@ public class ClaimsResolver
             claims.Add(new Claim(ClaimTypes.Name, displayName));
         }
 
+        if (!string.IsNullOrEmpty(account.Nickname))
+        {
+            claims.Add(new Claim("nickname", account.Nickname));
+        }
+
         _logger.LogDebug("Resolved {Count} basic claims for account {AccountId}",
             claims.Count, account.Id);
 

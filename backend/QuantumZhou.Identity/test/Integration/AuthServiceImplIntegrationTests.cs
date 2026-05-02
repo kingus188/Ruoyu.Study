@@ -56,6 +56,9 @@ public class AuthServiceImplIntegrationTests : IAsyncLifetime
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IAppRegistrationRepository, AppRegistrationRepository>();
         services.AddScoped<ILoginAttemptRepository, LoginAttemptRepository>();
+        services.AddScoped<ILoginHistoryRepository, LoginHistoryRepository>();
+        services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+        services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IOtpRepository, OtpRepository>();
         services.AddScoped<IUnitOfWork, EfCoreUnitOfWork>();
 
@@ -118,8 +121,9 @@ public class AuthServiceImplIntegrationTests : IAsyncLifetime
         var passwordCredentialRepository = scope.ServiceProvider.GetRequiredService<IPasswordCredentialRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         var gatewayValidator = new GatewayValidationService(dbContext, NullLogger<GatewayValidationService>.Instance);
+        var auditService = scope.ServiceProvider.GetRequiredService<IAuditService>();
 
-        return new AuthServiceImpl(keyManager, tokenService, jwtOptions, refreshTokenOptions, dbContext, claimsResolver, validatorFactory, null, authMetrics, logger, gatewayValidator, passwordPolicy, passwordHasher, accountRepository, passwordCredentialRepository, unitOfWork);
+        return new AuthServiceImpl(keyManager, tokenService, jwtOptions, refreshTokenOptions, dbContext, claimsResolver, validatorFactory, null, authMetrics, logger, gatewayValidator, passwordPolicy, passwordHasher, accountRepository, passwordCredentialRepository, unitOfWork, auditService);
     }
 
     private IKeyManager CreateMockKeyManager()

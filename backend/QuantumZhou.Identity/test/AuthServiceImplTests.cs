@@ -69,6 +69,15 @@ public class AuthServiceImplTests
         mock.Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
         return mock;
     }
+    private static Mock<IAuditService> CreateAuditServiceMock()
+    {
+        var mock = new Mock<IAuditService>();
+        mock.Setup(a => a.RecordLoginAsync(It.IsAny<Guid?>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>()))
+            .Returns(Task.CompletedTask);
+        mock.Setup(a => a.RecordActionAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<object?>(), It.IsAny<object?>()))
+            .Returns(Task.CompletedTask);
+        return mock;
+    }
     private static AuthMetrics CreateAuthMetrics()
     {
         var meterFactory = new Mock<System.Diagnostics.Metrics.IMeterFactory>();
@@ -123,6 +132,7 @@ public class AuthServiceImplTests
         var validators = Array.Empty<IIdentityValidator>();
         var factory = new ValidatorFactory(validators, NullLogger<ValidatorFactory>.Instance);
         var claimsResolver = new ClaimsResolver(NullLogger<ClaimsResolver>.Instance);
+        var auditServiceMock = CreateAuditServiceMock();
         return new AuthServiceImpl(
             CreateMockKeyManager().Object, 
             CreateMockTokenService().Object, 
@@ -139,7 +149,8 @@ public class AuthServiceImplTests
             CreatePasswordHasher(),
             CreateAccountRepoMock().Object,
             CreatePasswordCredentialRepoMock().Object,
-            CreateUnitOfWorkMock().Object);
+            CreateUnitOfWorkMock().Object,
+            auditServiceMock.Object);
     }
 
     [Fact]
@@ -180,7 +191,8 @@ public class AuthServiceImplTests
             CreatePasswordHasher(),
             CreateAccountRepoMock().Object,
             passwordRepoMock.Object,
-            CreateUnitOfWorkMock().Object);
+            CreateUnitOfWorkMock().Object,
+            CreateAuditServiceMock().Object);
 
         var request = new GetTokenRequest { GrantType = "password", AppId = "testapp", AppSecret = "testsecret", Password = new PasswordCredential { Username = "testuser", Password = "correctpassword" } };
 
@@ -231,7 +243,8 @@ public class AuthServiceImplTests
             CreatePasswordHasher(),
             CreateAccountRepoMock().Object,
             passwordRepoMock.Object,
-            CreateUnitOfWorkMock().Object);
+            CreateUnitOfWorkMock().Object,
+            CreateAuditServiceMock().Object);
 
         var request = new GetTokenRequest { GrantType = "password", AppId = "testapp", AppSecret = "testsecret", Password = new PasswordCredential { Username = "testuser", Password = "wrongpassword" } };
 
@@ -273,7 +286,8 @@ public class AuthServiceImplTests
             CreatePasswordHasher(),
             accountRepoMock.Object,
             passwordRepoMock.Object,
-            CreateUnitOfWorkMock().Object);
+            CreateUnitOfWorkMock().Object,
+            CreateAuditServiceMock().Object);
 
         var request = new GetTokenRequest { GrantType = "password", AppId = "testapp", AppSecret = "testsecret", Password = new PasswordCredential { Username = "nonexistent", Password = "password" } };
 
@@ -321,7 +335,8 @@ public class AuthServiceImplTests
             CreatePasswordHasher(),
             accountRepoMock.Object,
             passwordRepoMock.Object,
-            CreateUnitOfWorkMock().Object);
+            CreateUnitOfWorkMock().Object,
+            CreateAuditServiceMock().Object);
 
         var request = new GetTokenRequest { GrantType = "password", AppId = "testapp", AppSecret = "testsecret", Password = new PasswordCredential { Username = "inactiveuser", Password = "password" } };
 
@@ -369,7 +384,8 @@ public class AuthServiceImplTests
             CreatePasswordHasher(),
             accountRepoMock.Object,
             CreatePasswordCredentialRepoMock().Object,
-            CreateUnitOfWorkMock().Object);
+            CreateUnitOfWorkMock().Object,
+            CreateAuditServiceMock().Object);
 
         var request = new GetTokenRequest { GrantType = "refresh_token", AppId = "testapp", AppSecret = "testsecret", RefreshToken = new RefreshTokenCredential { RefreshToken = "valid_refresh_token" } };
 

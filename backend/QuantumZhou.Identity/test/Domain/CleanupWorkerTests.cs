@@ -15,7 +15,9 @@ public class CleanupWorkerTests
         Mock<IRefreshTokenRepository>? refreshTokenRepoMock = null,
         Mock<IAppRegistrationRepository>? appRegRepoMock = null,
         Mock<ISecurityKeyRepository>? securityKeyRepoMock = null,
-        Mock<ILoginAttemptRepository>? loginAttemptRepoMock = null)
+        Mock<ILoginAttemptRepository>? loginAttemptRepoMock = null,
+        Mock<ILoginHistoryRepository>? loginHistoryRepoMock = null,
+        Mock<IAuditLogRepository>? auditLogRepoMock = null)
     {
         var serviceProviderMock = new Mock<IServiceProvider>();
 
@@ -31,6 +33,12 @@ public class CleanupWorkerTests
         serviceProviderMock
             .Setup(sp => sp.GetService(typeof(ILoginAttemptRepository)))
             .Returns((loginAttemptRepoMock ?? new Mock<ILoginAttemptRepository>()).Object);
+        serviceProviderMock
+            .Setup(sp => sp.GetService(typeof(ILoginHistoryRepository)))
+            .Returns((loginHistoryRepoMock ?? new Mock<ILoginHistoryRepository>()).Object);
+        serviceProviderMock
+            .Setup(sp => sp.GetService(typeof(IAuditLogRepository)))
+            .Returns((auditLogRepoMock ?? new Mock<IAuditLogRepository>()).Object);
 
         return serviceProviderMock;
     }

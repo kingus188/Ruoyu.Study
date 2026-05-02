@@ -17,4 +17,15 @@ public class AccountEntity
 
     /// <summary>Admin remark for identifying the account purpose or owner.</summary>
     public string? Remark { get; set; }
+
+    /// <summary>User-defined display name / nickname.</summary>
+    public string? Nickname { get; set; }
+
+    public DateTime? LastLoginAt { get; set; }
+
+    public string? LastLoginIp { get; set; }
+
+    public string? LastLoginMethod { get; set; }
+
+    public int TotalLoginCount { get; set; }
 }
