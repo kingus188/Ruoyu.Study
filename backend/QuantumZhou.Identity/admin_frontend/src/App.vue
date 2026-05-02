@@ -45,10 +45,10 @@ const loginForm = reactive({
 })
 
 const navItems = [
-  { key: 'users', label: 'User Management', icon: '👤' },
-  { key: 'apps', label: 'App Registration', icon: '🧩' },
-  { key: 'callbacks', label: 'Callback Management', icon: '🔗' },
-  { key: 'tokens', label: 'Token Management', icon: '🗝️' },
+  { key: 'users', label: 'User Management' },
+  { key: 'apps', label: 'App Registration' },
+  { key: 'callbacks', label: 'Callback Management' },
+  { key: 'tokens', label: 'Token Management' },
 ]
 
 const currentNavLabel = computed(() => navItems.find((n) => n.key === activeTab.value)?.label ?? '')
@@ -467,13 +467,12 @@ onMounted(() => {
   <div v-else-if="!isAuthenticated" class="auth-page">
     <div class="auth-card">
       <div class="auth-card-header">
-        <span>🔐 Admin Sign In</span>
+        <span>Admin Sign In</span>
       </div>
       <div class="auth-card-body">
         <div class="form-group">
           <label>Username</label>
           <div class="input-wrap">
-            <span class="icon">👤</span>
             <input
               v-model="loginForm.username"
               type="text"
@@ -487,7 +486,6 @@ onMounted(() => {
         <div class="form-group">
           <label>Password</label>
           <div class="input-wrap">
-            <span class="icon">🔒</span>
             <input
               v-model="loginForm.password"
               type="password"
@@ -504,7 +502,7 @@ onMounted(() => {
         </label>
 
         <button class="btn btn-primary" :disabled="loggingIn" @click="handleLogin">
-          {{ loggingIn ? 'Signing In...' : '🔐 Sign In' }}
+          {{ loggingIn ? 'Signing In...' : 'Sign In' }}
         </button>
       </div>
     </div>
@@ -524,7 +522,6 @@ onMounted(() => {
           :class="{ active: activeTab === item.key }"
           @click="activeTab = item.key; sidebarOpen = false"
         >
-          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">{{ item.icon }}</span>
           <span>{{ item.label }}</span>
         </div>
       </nav>
@@ -543,12 +540,12 @@ onMounted(() => {
           <span class="header-breadcrumb">{{ currentNavLabel }}</span>
         </div>
         <div class="header-actions">
-          <button class="icon-btn" @click="refreshAll">🔄</button>
+          <button class="icon-btn" @click="refreshAll">Refresh</button>
           <div class="status-badge connected">
             <span class="status-dot" />
             {{ session?.username || 'Authenticated' }}
           </div>
-          <button class="icon-btn" style="color:var(--danger-color)" @click="handleLogout">🚪</button>
+          <button class="icon-btn" style="color:var(--danger-color)" @click="handleLogout">Logout</button>
         </div>
       </header>
 
@@ -560,28 +557,24 @@ onMounted(() => {
         <!-- Stats Overview -->
         <div class="stats-grid">
           <div class="stat-card">
-            <div class="stat-icon blue">👤</div>
             <div class="stat-content">
               <div class="stat-value">{{ users.length }}</div>
               <div class="stat-label">Total Users</div>
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon green">🔓</div>
             <div class="stat-content">
               <div class="stat-value">{{ activeUsersCount }}</div>
               <div class="stat-label">Active Users</div>
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon orange">🧩</div>
             <div class="stat-content">
               <div class="stat-value">{{ apps.length }}</div>
               <div class="stat-label">Registered Apps</div>
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon purple">🔗</div>
             <div class="stat-content">
               <div class="stat-value">{{ activeAppsCount }}</div>
               <div class="stat-label">Active Apps</div>
@@ -594,48 +587,45 @@ onMounted(() => {
           <div class="split-layout">
             <div class="create-forms-stack">
               <div class="card create-card">
-                <div class="card-header">➕ Create User</div>
-                <div class="card-body">
-                  <div class="form-group">
-                    <label>Username</label>
-                    <div class="input-wrap">
-                      <span class="icon">👤</span>
-                      <input v-model="createUserForm.username" type="text" placeholder="Enter username">
-                    </div>
+                <div class="card-header">Create User</div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label>Username</label>
+                  <div class="input-wrap">
+                    <input v-model="createUserForm.username" type="text" placeholder="Enter username">
                   </div>
-                  <div class="form-group">
-                    <label>Password</label>
-                    <div class="input-wrap">
-                      <span class="icon">🔒</span>
-                      <input v-model="createUserForm.password" type="password" placeholder="Enter password">
-                    </div>
+                </div>
+                <div class="form-group">
+                  <label>Password</label>
+                  <div class="input-wrap">
+                    <input v-model="createUserForm.password" type="password" placeholder="Enter password">
                   </div>
+                </div>
                   <div class="form-group">
                     <label>Remark</label>
                     <textarea v-model="createUserForm.remark" class="input" rows="2" placeholder="Optional remark" />
                   </div>
                   <button class="btn btn-primary btn-small" :disabled="creatingUser" @click="handleCreateUser">
-                    {{ creatingUser ? 'Creating...' : '➕ Create User' }}
+                    {{ creatingUser ? 'Creating...' : 'Create User' }}
                   </button>
                 </div>
               </div>
 
               <div class="card create-card">
-                <div class="card-header">➕ Create Phone Account</div>
-                <div class="card-body">
-                  <div class="form-group">
-                    <label>Phone Number</label>
-                    <div class="input-wrap">
-                      <span class="icon">📱</span>
-                      <input v-model="createPhoneUserForm.phone" type="text" placeholder="Enter phone number">
-                    </div>
+                <div class="card-header">Create Phone Account</div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label>Phone Number</label>
+                  <div class="input-wrap">
+                    <input v-model="createPhoneUserForm.phone" type="text" placeholder="Enter phone number">
                   </div>
+                </div>
                   <div class="form-group">
                     <label>Remark</label>
                     <textarea v-model="createPhoneUserForm.remark" class="input" rows="2" placeholder="Optional remark" />
                   </div>
                   <button class="btn btn-primary btn-small" :disabled="creatingPhoneUser" @click="handleCreatePhoneUser">
-                    {{ creatingPhoneUser ? 'Creating...' : '➕ Create Phone Account' }}
+                    {{ creatingPhoneUser ? 'Creating...' : 'Create Phone Account' }}
                   </button>
                 </div>
               </div>
@@ -644,19 +634,17 @@ onMounted(() => {
             <div class="card table-card">
               <div class="card-header">
                 <span>User List</span>
-                <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff" @click="loadUsers">🔄 Refresh</button>
+                <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff" @click="loadUsers">Refresh</button>
               </div>
               <div class="card-body">
                 <div class="filter-bar">
                   <div class="input-wrap" style="width:180px">
-                    <span class="icon">🔍</span>
                     <input v-model="userFilters.username" type="text" placeholder="Search by username">
                   </div>
                   <div class="input-wrap" style="width:180px">
-                    <span class="icon">🔍</span>
                     <input v-model="userFilters.phone" type="text" placeholder="Search by phone">
                   </div>
-                  <button class="btn btn-primary btn-small" @click="loadUsers">🔍 Search</button>
+                  <button class="btn btn-primary btn-small" @click="loadUsers">Search</button>
                 </div>
 
                 <table v-if="!loadingUsers" class="data-table" style="width:100%">
@@ -676,14 +664,14 @@ onMounted(() => {
                       <td>{{ user.phone || '-' }}</td>
                       <td>
                         <span class="tag" :class="user.isActive ? 'tag-success' : 'tag-danger'">
-                          {{ user.isActive ? '● Active' : '● Disabled' }}
+                          {{ user.isActive ? 'Active' : 'Disabled' }}
                         </span>
                       </td>
                       <td>{{ user.remark || '-' }}</td>
                       <td>{{ formatDate(user.createdAt) }}</td>
                       <td>
                         <div class="table-actions">
-                          <button class="btn btn-link btn-small" @click="handleUpdateRemark(user)">✏️ Remark</button>
+                          <button class="btn btn-link btn-small" @click="handleUpdateRemark(user)">Remark</button>
                           <button
                             class="btn btn-link btn-small"
                             :class="user.isActive ? 'btn-link-danger' : ''"
@@ -724,19 +712,17 @@ onMounted(() => {
         <div v-if="activeTab === 'apps'">
           <div class="split-layout">
             <div class="card create-card">
-              <div class="card-header">➕ Create App</div>
+              <div class="card-header">Create App</div>
               <div class="card-body">
                 <div class="form-group">
                   <label>App Name</label>
                   <div class="input-wrap">
-                    <span class="icon">🧩</span>
                     <input v-model="createAppForm.appName" type="text" placeholder="Enter app name">
                   </div>
                 </div>
                 <div class="form-group">
                   <label>Initial Callback URL</label>
                   <div class="input-wrap">
-                    <span class="icon">🔗</span>
                     <input v-model="createAppForm.callbackUrl" type="text" placeholder="Optional">
                   </div>
                 </div>
@@ -747,7 +733,7 @@ onMounted(() => {
                   </div>
                 </div>
                 <button class="btn btn-primary btn-small" :disabled="creatingApp" @click="handleCreateApp">
-                  {{ creatingApp ? 'Creating...' : '➕ Create App' }}
+                  {{ creatingApp ? 'Creating...' : 'Create App' }}
                 </button>
               </div>
             </div>
@@ -755,7 +741,7 @@ onMounted(() => {
             <div class="card table-card">
               <div class="card-header">
                 <span>App List</span>
-                <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff" @click="loadApps">🔄 Refresh</button>
+                <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff" @click="loadApps">Refresh</button>
               </div>
               <div class="card-body">
                 <table v-if="!loadingApps" class="data-table" style="width:100%">
@@ -782,9 +768,9 @@ onMounted(() => {
                       <td>{{ formatDate(app.callbackExpiresAt) }}</td>
                       <td>
                         <div class="table-actions">
-                          <button class="btn btn-link btn-small" @click="fillCallbackForm(app)">⚙️ Configure</button>
+                          <button class="btn btn-link btn-small" @click="fillCallbackForm(app)">Configure</button>
                           <button class="btn btn-link btn-link-warning btn-small" :disabled="resettingSecret" @click="handleResetSecret(app)">Reset</button>
-                          <button class="btn btn-link btn-link-danger btn-small" :disabled="deletingApp" @click="handleDeleteApp(app)">🗑️</button>
+                          <button class="btn btn-link btn-link-danger btn-small" :disabled="deletingApp" @click="handleDeleteApp(app)">Delete</button>
                         </div>
                       </td>
                     </tr>
@@ -803,8 +789,8 @@ onMounted(() => {
         <div v-if="activeTab === 'callbacks'">
           <div class="card">
             <div class="card-header">
-              <span>🔗 Callback Configuration</span>
-              <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff" @click="loadApps">🔄 Refresh Apps</button>
+              <span>Callback Configuration</span>
+              <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff" @click="loadApps">Refresh Apps</button>
             </div>
             <div class="card-body">
               <div class="callback-grid">
@@ -822,7 +808,6 @@ onMounted(() => {
                 <div class="form-group">
                   <label>Callback URL</label>
                   <div class="input-wrap">
-                    <span class="icon">🔗</span>
                     <input v-model="callbackForm.callbackUrl" type="text" placeholder="Leave empty to clear callback config">
                   </div>
                 </div>
@@ -851,7 +836,7 @@ onMounted(() => {
 
               <div class="callback-actions">
                 <button class="btn btn-primary btn-small" :disabled="savingCallback" @click="handleSaveCallback">
-                  {{ savingCallback ? 'Saving...' : '⚙️ Save Callback Config' }}
+                  {{ savingCallback ? 'Saving...' : 'Save Callback Config' }}
                 </button>
               </div>
             </div>
@@ -861,7 +846,7 @@ onMounted(() => {
         <!-- Token Management -->
         <div v-if="activeTab === 'tokens'">
           <div class="card token-panel">
-            <div class="card-header">🗝️ Revoke Refresh Token</div>
+            <div class="card-header">Revoke Refresh Token</div>
             <div class="card-body">
               <div class="alert alert-warning" style="margin-bottom:16px">
                 <strong>Security Warning</strong><br>
@@ -872,7 +857,7 @@ onMounted(() => {
                 <textarea v-model="tokenForm.refreshToken" class="input" rows="4" placeholder="Paste the refresh token to revoke" />
               </div>
               <button class="btn btn-danger btn-small" :disabled="revokingToken" @click="handleRevokeToken">
-                {{ revokingToken ? 'Revoking...' : '🗑️ Revoke Token' }}
+                {{ revokingToken ? 'Revoking...' : 'Revoke Token' }}
               </button>
             </div>
           </div>
@@ -891,7 +876,7 @@ onMounted(() => {
           <code class="secret-text">{{ latestCreatedAppSecret }}</code>
         </div>
         <div class="dialog-footer">
-          <button class="btn btn-primary btn-small" @click="copySecret(latestCreatedAppSecret)">📋 Copy Secret</button>
+          <button class="btn btn-primary btn-small" @click="copySecret(latestCreatedAppSecret)">Copy Secret</button>
           <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff" @click="showSecretDialog = false">Close</button>
         </div>
       </div>

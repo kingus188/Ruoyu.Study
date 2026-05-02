@@ -7,19 +7,15 @@
       </div>
       <nav class="sidebar-nav">
         <div class="nav-item">
-          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">👤</span>
           <span>User Management</span>
         </div>
         <div class="nav-item active">
-          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">🧩</span>
           <span>App Registration</span>
         </div>
         <div class="nav-item">
-          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">🔗</span>
           <span>Callback Management</span>
         </div>
         <div class="nav-item">
-          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">🗝️</span>
           <span>Token Management</span>
         </div>
       </nav>
@@ -38,40 +34,36 @@
           <span class="header-breadcrumb">App Registration</span>
         </div>
         <div class="header-actions">
-          <button class="icon-btn">🔄</button>
+          <button class="icon-btn">Refresh</button>
           <div class="status-badge connected">
             <span class="status-dot"></span>
             admin
           </div>
-          <button class="icon-btn" style="color:var(--danger-color)">🚪</button>
+          <button class="icon-btn" style="color:var(--danger-color)">Logout</button>
         </div>
       </header>
 
       <main class="content-area">
         <div class="stats-grid">
           <div class="stat-card">
-            <div class="stat-icon blue">👤</div>
             <div class="stat-content">
               <div class="stat-value">42</div>
               <div class="stat-label">Total Users</div>
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon green">🔓</div>
             <div class="stat-content">
               <div class="stat-value">38</div>
               <div class="stat-label">Active Users</div>
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon orange">🧩</div>
             <div class="stat-content">
               <div class="stat-value">5</div>
               <div class="stat-label">Registered Apps</div>
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon purple">🔗</div>
             <div class="stat-content">
               <div class="stat-value">4</div>
               <div class="stat-label">Active Apps</div>
@@ -81,19 +73,17 @@
 
         <div class="split-layout">
           <div class="card">
-            <div class="card-header">➕ Create App</div>
+            <div class="card-header">Create App</div>
             <div class="card-body">
               <div class="form-group">
                 <label>App Name</label>
                 <div class="input-wrap">
-                  <span class="icon">🧩</span>
                   <input type="text" placeholder="Enter app name">
                 </div>
               </div>
               <div class="form-group">
                 <label>Initial Callback URL</label>
                 <div class="input-wrap">
-                  <span class="icon">🔗</span>
                   <input type="text" placeholder="Optional">
                 </div>
               </div>
@@ -103,14 +93,14 @@
                   <input type="number" value="3600" style="padding-left:8px">
                 </div>
               </div>
-              <button class="btn btn-primary btn-small">➕ Create App</button>
+              <button class="btn btn-primary btn-small">Create App</button>
             </div>
           </div>
 
           <div class="card table-card">
             <div class="card-header">
               <span>App List</span>
-              <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff">🔄 Refresh</button>
+              <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff">Refresh</button>
             </div>
             <div class="card-body">
               <table class="data-table">
@@ -137,9 +127,9 @@
                     <td>{{ app.callbackExpiresAt }}</td>
                     <td>
                       <div class="table-actions">
-                        <button class="btn btn-link btn-small">⚙️ Configure</button>
+                        <button class="btn btn-link btn-small">Configure</button>
                         <button class="btn btn-link btn-link-warning btn-small">Reset</button>
-                        <button class="btn btn-link btn-link-danger btn-small">🗑️</button>
+                        <button class="btn btn-link btn-link-danger btn-small">Delete</button>
                       </div>
                     </td>
                   </tr>

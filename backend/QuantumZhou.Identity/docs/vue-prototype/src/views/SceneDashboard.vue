@@ -7,19 +7,15 @@
       </div>
       <nav class="sidebar-nav">
         <div class="nav-item active">
-          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">👤</span>
           <span>User Management</span>
         </div>
         <div class="nav-item">
-          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">🧩</span>
           <span>App Registration</span>
         </div>
         <div class="nav-item">
-          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">🔗</span>
           <span>Callback Management</span>
         </div>
         <div class="nav-item">
-          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">🗝️</span>
           <span>Token Management</span>
         </div>
       </nav>
@@ -38,12 +34,12 @@
           <span class="header-breadcrumb">User Management</span>
         </div>
         <div class="header-actions">
-          <button class="icon-btn">🔄</button>
+          <button class="icon-btn">Refresh</button>
           <div class="status-badge connected">
             <span class="status-dot"></span>
             admin
           </div>
-          <button class="icon-btn" style="color:var(--danger-color)">🚪</button>
+          <button class="icon-btn" style="color:var(--danger-color)">Logout</button>
         </div>
       </header>
 
@@ -54,28 +50,24 @@
 
         <div class="stats-grid">
           <div class="stat-card">
-            <div class="stat-icon blue">👤</div>
             <div class="stat-content">
               <div class="stat-value">42</div>
               <div class="stat-label">Total Users</div>
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon green">🔓</div>
             <div class="stat-content">
               <div class="stat-value">38</div>
               <div class="stat-label">Active Users</div>
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon orange">🧩</div>
             <div class="stat-content">
               <div class="stat-value">5</div>
               <div class="stat-label">Registered Apps</div>
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon purple">🔗</div>
             <div class="stat-content">
               <div class="stat-value">4</div>
               <div class="stat-label">Active Apps</div>
@@ -86,19 +78,17 @@
         <div class="split-layout">
           <div class="create-forms-stack">
             <div class="card">
-              <div class="card-header">➕ Create User</div>
+              <div class="card-header">Create User</div>
               <div class="card-body">
                 <div class="form-group">
                   <label>Username</label>
                   <div class="input-wrap">
-                    <span class="icon">👤</span>
                     <input type="text" placeholder="Enter username">
                   </div>
                 </div>
                 <div class="form-group">
                   <label>Password</label>
                   <div class="input-wrap">
-                    <span class="icon">🔒</span>
                     <input type="password" placeholder="Enter password">
                   </div>
                 </div>
@@ -106,17 +96,16 @@
                   <label>Remark</label>
                   <textarea class="input" rows="2" placeholder="Optional remark"></textarea>
                 </div>
-                <button class="btn btn-primary btn-small">➕ Create User</button>
+                <button class="btn btn-primary btn-small">Create User</button>
               </div>
             </div>
 
             <div class="card">
-              <div class="card-header">➕ Create Phone Account</div>
+              <div class="card-header">Create Phone Account</div>
               <div class="card-body">
                 <div class="form-group">
                   <label>Phone Number</label>
                   <div class="input-wrap">
-                    <span class="icon">📱</span>
                     <input type="text" placeholder="Enter phone number">
                   </div>
                 </div>
@@ -124,7 +113,7 @@
                   <label>Remark</label>
                   <textarea class="input" rows="2" placeholder="Optional remark"></textarea>
                 </div>
-                <button class="btn btn-primary btn-small">➕ Create Phone Account</button>
+                <button class="btn btn-primary btn-small">Create Phone Account</button>
               </div>
             </div>
           </div>
@@ -132,19 +121,17 @@
           <div class="card table-card">
             <div class="card-header">
               <span>User List</span>
-              <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff">🔄 Refresh</button>
+              <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff">Refresh</button>
             </div>
             <div class="card-body">
               <div class="filter-bar">
                 <div class="input-wrap" style="width:180px">
-                  <span class="icon">🔍</span>
                   <input type="text" placeholder="Search by username">
                 </div>
                 <div class="input-wrap" style="width:180px">
-                  <span class="icon">🔍</span>
                   <input type="text" placeholder="Search by phone">
                 </div>
-                <button class="btn btn-primary btn-small">🔍 Search</button>
+                <button class="btn btn-primary btn-small">Search</button>
               </div>
 
               <table class="data-table">
@@ -164,14 +151,14 @@
                     <td>{{ user.phone || '-' }}</td>
                     <td>
                       <span class="tag" :class="user.isActive ? 'tag-success' : 'tag-danger'">
-                        {{ user.isActive ? '● Active' : '● Disabled' }}
+                        {{ user.isActive ? 'Active' : 'Disabled' }}
                       </span>
                     </td>
                     <td>{{ user.remark || '-' }}</td>
                     <td>{{ user.createdAt }}</td>
                     <td>
                       <div class="table-actions">
-                        <button class="btn btn-link btn-small">✏️ Remark</button>
+                        <button class="btn btn-link btn-small">Remark</button>
                         <button
                           class="btn btn-link btn-small"
                           :class="user.isActive ? 'btn-link-danger' : ''"
@@ -186,11 +173,11 @@
               </table>
 
               <div class="pagination-bar">
-                <button class="page-btn" disabled>‹</button>
+                <button class="page-btn" disabled>&lt;</button>
                 <button class="page-btn active">1</button>
                 <button class="page-btn">2</button>
                 <button class="page-btn">3</button>
-                <button class="page-btn">›</button>
+                <button class="page-btn">&gt;</button>
               </div>
             </div>
           </div>

@@ -18,7 +18,6 @@
         :class="{ active: currentScene === scene.id }"
         @click="currentScene = scene.id"
       >
-        <span class="scene-btn-icon">{{ scene.icon }}</span>
         {{ scene.name }}
       </button>
     </div>
@@ -48,12 +47,12 @@ import SceneDialogs from './views/SceneDialogs.vue'
 const currentScene = ref('dashboard')
 
 const scenes = [
-  { id: 'login', name: '登录页面', icon: '🔐' },
-  { id: 'dashboard', name: '用户管理', icon: '👤' },
-  { id: 'apps', name: '应用注册', icon: '🧩' },
-  { id: 'callbacks', name: '回调管理', icon: '🔗' },
-  { id: 'tokens', name: '令牌管理', icon: '🗝️' },
-  { id: 'dialogs', name: '弹窗合集', icon: '💬' },
+  { id: 'login', name: '登录页面' },
+  { id: 'dashboard', name: '用户管理' },
+  { id: 'apps', name: '应用注册' },
+  { id: 'callbacks', name: '回调管理' },
+  { id: 'tokens', name: '令牌管理' },
+  { id: 'dialogs', name: '弹窗合集' },
 ]
 </script>
 
@@ -143,10 +142,6 @@ const scenes = [
   background: #4f46e5;
   border-color: #4f46e5;
   color: #ffffff;
-}
-
-.scene-btn-icon {
-  font-size: 14px;
 }
 
 .preview-area {

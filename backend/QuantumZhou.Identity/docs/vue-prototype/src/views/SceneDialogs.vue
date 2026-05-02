@@ -17,7 +17,7 @@
               <code class="secret-text">a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6</code>
             </div>
             <div class="dialog-footer">
-              <button class="btn btn-primary btn-small">📋 Copy Secret</button>
+              <button class="btn btn-primary btn-small">Copy Secret</button>
               <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff">Close</button>
             </div>
           </div>
