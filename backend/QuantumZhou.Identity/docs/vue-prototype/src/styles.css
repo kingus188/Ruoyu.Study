@@ -685,18 +685,21 @@ textarea.input:focus { outline: none; border-color: var(--primary-color); }
 
 .data-table th {
   text-align: left;
-  padding: 8px;
+  padding: 10px 12px;
   font-size: 12px;
-  font-weight: 600;
-  color: #374151;
+  font-weight: 500;
+  color: #6b7280;
   background: #f9fafb;
   border-bottom: 1px solid var(--border-color);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .data-table td {
-  padding: 8px;
+  padding: 10px 12px;
   border-bottom: 1px solid #f3f4f6;
   vertical-align: middle;
+  color: #374151;
 }
 
 .data-table tr:hover { background: #f9fafb; }
