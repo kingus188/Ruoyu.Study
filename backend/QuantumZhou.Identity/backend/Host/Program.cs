@@ -321,6 +321,65 @@ if (autoMigrate)
         var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
         try
         {
+            try
+            {
+                var connection = db.Database.GetDbConnection();
+                await connection.OpenAsync();
+
+                try
+                {
+                    var missingColumns = new List<(string Table, string Column, string Definition)>
+                    {
+                        ("accounts", "nickname", "TEXT"),
+                    };
+
+                    foreach (var (table, column, definition) in missingColumns)
+                    {
+                        bool columnExists = false;
+                        using (var cmd = connection.CreateCommand())
+                        {
+                            cmd.CommandText = $"SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = CURRENT_SCHEMA() AND table_name = '{table}' AND column_name = '{column}'";
+                            var r = await cmd.ExecuteScalarAsync();
+                            columnExists = r != null && Convert.ToInt64(r) > 0;
+                        }
+
+                        if (!columnExists)
+                        {
+                            bool tableExists = false;
+                            using (var cmd = connection.CreateCommand())
+                            {
+                                cmd.CommandText = $"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA() AND table_name = '{table}'";
+                                var r = await cmd.ExecuteScalarAsync();
+                                tableExists = r != null && Convert.ToInt64(r) > 0;
+                            }
+
+                            if (tableExists)
+                            {
+                                try
+                                {
+                                    using var cmd = connection.CreateCommand();
+                                    cmd.CommandText = $"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {definition}";
+                                    await cmd.ExecuteNonQueryAsync();
+                                    app.Logger.LogInformation("Reconciled missing column: {Table}.{Column}", table, column);
+                                }
+                                catch (Exception colEx)
+                                {
+                                    app.Logger.LogWarning(colEx, "Column {Table}.{Column} may already exist, skipping", table, column);
+                                }
+                            }
+                        }
+                    }
+                }
+                finally
+                {
+                    await connection.CloseAsync();
+                }
+            }
+            catch (Exception reconEx)
+            {
+                app.Logger.LogWarning(reconEx, "Schema reconciliation check skipped");
+            }
+
             var pendingMigrations = db.Database.GetPendingMigrations().ToList();
             if (pendingMigrations.Any())
             {
@@ -357,7 +416,7 @@ if (autoMigrate)
 
                             if (hasAccounts)
                             {
-                                app.Logger.LogInformation("Database has existing tables but no migration history. Stamping initial migration and reconciling schema...");
+                                app.Logger.LogInformation("Database has existing tables but no migration history. Stamping initial migration...");
 
                                 var initialMigrationId = pendingMigrations.First();
                                 if (initialMigrationId.Contains("InitialCreate"))
@@ -375,38 +434,6 @@ if (autoMigrate)
                                     }
 
                                     app.Logger.LogInformation("Stamped initial migration: {MigrationId}", initialMigrationId);
-
-                                    var missingColumns = new List<(string Table, string Column, string Definition)>
-                                    {
-                                        ("accounts", "nickname", "TEXT"),
-                                    };
-
-                                    foreach (var (table, column, definition) in missingColumns)
-                                    {
-                                        bool columnExists = false;
-                                        using (var cmd = connection.CreateCommand())
-                                        {
-                                            cmd.CommandText = $"SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = CURRENT_SCHEMA() AND table_name = '{table}' AND column_name = '{column}'";
-                                            var r = await cmd.ExecuteScalarAsync();
-                                            columnExists = r != null && Convert.ToInt64(r) > 0;
-                                        }
-
-                                        if (!columnExists)
-                                        {
-                                            try
-                                            {
-                                                using var cmd = connection.CreateCommand();
-                                                cmd.CommandText = $"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {definition}";
-                                                await cmd.ExecuteNonQueryAsync();
-                                                app.Logger.LogInformation("Added missing column: {Table}.{Column}", table, column);
-                                            }
-                                            catch (Exception colEx)
-                                            {
-                                                app.Logger.LogWarning(colEx, "Column {Table}.{Column} may already exist, skipping", table, column);
-                                            }
-                                        }
-                                    }
-
                                     pendingMigrations = db.Database.GetPendingMigrations().ToList();
                                 }
                             }
