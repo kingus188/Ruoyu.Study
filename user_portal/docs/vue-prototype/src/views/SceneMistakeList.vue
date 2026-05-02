@@ -76,7 +76,6 @@ import AppLayout from '../components/AppLayout.vue'
 }
 
 .tab-panel-list {
-  margin-top: 20px;
 }
 
 .mistake-list-panel {

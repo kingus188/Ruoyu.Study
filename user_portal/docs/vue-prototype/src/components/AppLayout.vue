@@ -71,7 +71,7 @@ defineProps({
   position: relative;
   padding-top: max(48px, 8vh);
   padding-bottom: 40px;
-  gap: 0;
+  gap: 20px;
   background-color: #fafaf9;
   background-image:
     radial-gradient(ellipse at 50% 50%, rgba(245, 243, 240, 0.5) 0%, transparent 70%);

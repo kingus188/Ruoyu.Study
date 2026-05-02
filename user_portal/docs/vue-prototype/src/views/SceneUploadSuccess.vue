@@ -47,7 +47,6 @@ import AppLayout from '../components/AppLayout.vue'
 }
 
 .tab-panel-upload {
-  margin-top: 24px;
 }
 
 .upload-success-panel {

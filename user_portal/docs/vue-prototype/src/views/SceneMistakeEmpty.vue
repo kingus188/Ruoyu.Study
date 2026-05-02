@@ -31,7 +31,6 @@ import AppLayout from '../components/AppLayout.vue'
 }
 
 .tab-panel-list {
-  margin-top: 20px;
   width: 100%;
   max-width: min(400px, 92vw);
 }
