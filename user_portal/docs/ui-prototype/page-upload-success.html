@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>上传页 - 成功状态 | 若愚智析</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background-color: #fafaf9;
+      background-image: radial-gradient(ellipse at 50% 50%, rgba(245, 243, 240, 0.5) 0%, transparent 70%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .app-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 100vh;
+      padding-top: max(24px, 4vh);
+      padding-bottom: 40px;
+    }
+    @media (min-width: 768px) { .app-container { justify-content: center; padding-top: 0; } }
+
+    /* 品牌头部 */
+    .brand-header { text-align: center; padding: 0 20px; margin-bottom: 16px; }
+    .brand-name { font-family: 'Noto Serif SC', serif; font-size: 16px; color: #44403c; font-weight: 600; letter-spacing: 0.2em; }
+    .brand-subtitle { font-size: 10px; color: #a8a29e; margin-top: 4px; letter-spacing: 0.25em; text-transform: uppercase; }
+    @media (min-width: 768px) { .brand-header { margin-bottom: 8px; } .brand-name { font-size: 18px; } }
+
+    /* 当前学生条 */
+    .current-student-bar { margin-bottom: 12px; padding: 0 16px; width: 100%; display: flex; justify-content: center; }
+    .student-bar-content {
+      display: flex; align-items: center; gap: 10px; padding: 8px 16px;
+      background: rgba(255,255,255,0.85); backdrop-filter: blur(12px);
+      border: 1px solid rgba(231,229,228,0.6); border-radius: 100px;
+      box-shadow: 0 2px 12px rgba(68,64,60,0.06); max-width: min(360px,85vw);
+    }
+    .student-bar-name { font-size: 13px; font-weight: 600; color: #44403c; }
+    .student-bar-action { display: flex; align-items: center; gap: 2px; margin-left: 4px; padding: 3px 10px; background: #f5f5f4; border-radius: 100px; font-size: 11px; color: #78716c; font-weight: 500; }
+
+    /* 页面标签 */
+    .page-tabs { display: flex; gap: 8px; padding: 4px; background: rgba(255,255,255,0.8); backdrop-filter: blur(12px); border: 1px solid rgba(231,229,228,0.6); border-radius: 14px; box-shadow: 0 2px 12px rgba(68,64,60,0.04); z-index: 10; }
+    .tab-btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 0; width: 96px; border: none; background: transparent; border-radius: 10px; font-size: 13px; font-weight: 500; color: #78716c; cursor: pointer; transition: all 0.3s; white-space: nowrap; }
+    .tab-btn:hover { color: #57534e; background: rgba(245,245,244,0.6); }
+    .tab-btn.active { background: #44403c; color: #ffffff; box-shadow: 0 2px 8px rgba(68,64,60,0.15); }
+
+    /* 上传成功状态 */
+    .tab-panel { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 0 16px; margin-top: 24px; }
+    @media (min-width: 768px) { .tab-panel { margin-top: 0; } }
+
+    .upload-zone-wrapper { display: flex; flex-direction: column; align-items: center; gap: 16px; width: min(360px,90vw); }
+
+    .upload-success-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+      padding: 40px 24px;
+      text-align: center;
+      width: 100%;
+    }
+
+    .success-ring {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #86efac 0%, #22c55e 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 32px -8px rgba(34, 197, 94, 0.4);
+      animation: successPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    .success-check {
+      color: #ffffff;
+      stroke-dasharray: 30;
+      stroke-dashoffset: 30;
+      animation: drawCheck 0.4s ease forwards 0.3s;
+    }
+
+    @keyframes successPop {
+      from { transform: scale(0.5); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes drawCheck {
+      to { stroke-dashoffset: 0; }
+    }
+
+    .success-content {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .success-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: #1c1917;
+      margin: 0;
+    }
+
+    .success-desc {
+      font-size: 14px;
+      color: #78716c;
+      margin: 0;
+      line-height: 1.6;
+    }
+
+    .success-desc strong {
+      color: #22c55e;
+      font-weight: 600;
+    }
+
+    .success-actions {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+      margin-top: 8px;
+    }
+
+    .success-actions .btn-secondary,
+    .success-actions .btn-primary {
+      flex: 1;
+      height: 44px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      letter-spacing: 0.02em;
+    }
+
+    .success-actions .btn-secondary {
+      background: #f5f5f4;
+      color: #57534e;
+      border: 1px solid #e7e5e4;
+    }
+
+    .success-actions .btn-secondary:hover {
+      background: #e7e5e4;
+    }
+
+    .success-actions .btn-primary {
+      background: #44403c;
+      color: #ffffff;
+    }
+
+    .success-actions .btn-primary:hover {
+      background: #57534e;
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px -5px rgba(68, 64, 60, 0.2);
+    }
+
+    /* 返回链接 */
+    .back-link { position: fixed; top: 16px; left: 16px; display: flex; align-items: center; gap: 6px; padding: 8px 14px; background: rgba(255,255,255,0.9); backdrop-filter: blur(8px); border: 1px solid #e7e5e4; border-radius: 10px; font-size: 13px; color: #57534e; text-decoration: none; z-index: 100; transition: all 0.2s ease; }
+    .back-link:hover { background: #f5f5f4; }
+    .scene-tag { position: fixed; top: 16px; right: 16px; padding: 6px 14px; background: #f0fdf4; color: #15803d; border-radius: 100px; font-size: 12px; font-weight: 500; z-index: 100; border: 1px solid #86efac; }
+
+    /* 浮动粒子 */
+    .floating-particles { position: absolute; width: 100%; height: 100%; pointer-events: none; overflow: hidden; top: 0; left: 0; }
+    .particle { position: absolute; width: 3px; height: 3px; background: #e0ddd9; border-radius: 50%; opacity: 0.1; animation: float 20s infinite cubic-bezier(0.45,0.05,0.55,0.95); }
+    @keyframes float { 0%,100% { transform: translateY(0) translateX(0); } 33% { transform: translateY(-12px) translateX(8px); } 66% { transform: translateY(8px) translateX(-8px); } }
+  </style>
+</head>
+<body>
+  <a href="index.html" class="back-link">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+    返回导航
+  </a>
+  <div class="scene-tag">上传页 · 成功状态</div>
+
+  <div class="app-container">
+    <div class="floating-particles">
+      <div class="particle" style="left:10%;top:20%;animation-delay:0s;animation-duration:18s"></div>
+      <div class="particle" style="left:30%;top:60%;animation-delay:3s;animation-duration:22s"></div>
+      <div class="particle" style="left:50%;top:30%;animation-delay:7s;animation-duration:16s"></div>
+      <div class="particle" style="left:70%;top:80%;animation-delay:12s;animation-duration:20s"></div>
+      <div class="particle" style="left:90%;top:40%;animation-delay:5s;animation-duration:19s"></div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;align-items:center;width:100%;">
+      <header class="brand-header">
+        <h1 class="brand-name">若愚智析</h1>
+        <p class="brand-subtitle">RuoYu ZhiXi</p>
+      </header>
+
+      <div class="current-student-bar">
+        <div class="student-bar-content">
+          <span class="student-bar-name">张小明</span>
+          <div class="student-bar-action">
+            <span>切换</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-tabs">
+        <button class="tab-btn active">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>上传</span>
+        </button>
+        <button class="tab-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          <span>错题本</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="tab-panel">
+      <div class="upload-zone-wrapper">
+        <div class="upload-success-state">
+          <div class="success-illustration">
+            <div class="success-ring">
+              <svg class="success-check" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+            </div>
+          </div>
+          <div class="success-content">
+            <h3 class="success-title">上传完成</h3>
+            <p class="success-desc">
+              成功上传 <strong>5</strong> 张图片至错题本
+            </p>
+          </div>
+          <div class="success-actions">
+            <button class="btn-secondary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              继续上传
+            </button>
+            <button class="btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="8" y1="6" x2="21" y2="6"/>
+                <line x1="8" y1="12" x2="21" y2="12"/>
+                <line x1="8" y1="18" x2="21" y2="18"/>
+                <line x1="3" y1="6" x2="3.01" y2="6"/>
+                <line x1="3" y1="12" x2="3.01" y2="12"/>
+                <line x1="3" y1="18" x2="3.01" y2="18"/>
+              </svg>
+              查看错题本
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
