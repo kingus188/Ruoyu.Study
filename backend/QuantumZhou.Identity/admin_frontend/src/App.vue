@@ -36,6 +36,10 @@ const sidebarOpen = ref(false)
 const session = ref<AdminSession | null>(null)
 const lastRefreshTime = ref('')
 
+const showCreateUserDialog = ref(false)
+const showCreatePhoneUserDialog = ref(false)
+const showCreateAppDialog = ref(false)
+
 const client = createAdminApiClient()
 
 const loginForm = reactive({
@@ -125,6 +129,38 @@ function resetAdminState() {
   callbackForm.isActive = true
   tokenForm.refreshToken = ''
   sidebarOpen.value = false
+}
+
+function resetCreateUserForm() {
+  createUserForm.username = ''
+  createUserForm.password = ''
+  createUserForm.remark = ''
+}
+
+function resetCreatePhoneUserForm() {
+  createPhoneUserForm.phone = ''
+  createPhoneUserForm.remark = ''
+}
+
+function resetCreateAppForm() {
+  createAppForm.appName = ''
+  createAppForm.callbackUrl = ''
+  createAppForm.ttlSeconds = 3600
+}
+
+function openCreateUserDialog() {
+  resetCreateUserForm()
+  showCreateUserDialog.value = true
+}
+
+function openCreatePhoneUserDialog() {
+  resetCreatePhoneUserForm()
+  showCreatePhoneUserDialog.value = true
+}
+
+function openCreateAppDialog() {
+  resetCreateAppForm()
+  showCreateAppDialog.value = true
 }
 
 function isUnauthorized(error: unknown) {
@@ -238,9 +274,8 @@ async function handleCreateUser() {
       remark: createUserForm.remark || undefined,
     })
     ElMessage.success('用户创建成功')
-    createUserForm.username = ''
-    createUserForm.password = ''
-    createUserForm.remark = ''
+    showCreateUserDialog.value = false
+    resetCreateUserForm()
     await loadUsers()
   } catch (error) {
     handleApiError('创建用户失败', error)
@@ -262,8 +297,8 @@ async function handleCreatePhoneUser() {
       remark: createPhoneUserForm.remark || undefined,
     })
     ElMessage.success('手机账号创建成功')
-    createPhoneUserForm.phone = ''
-    createPhoneUserForm.remark = ''
+    showCreatePhoneUserDialog.value = false
+    resetCreatePhoneUserForm()
     await loadUsers()
   } catch (error) {
     handleApiError('创建手机账号失败', error)
@@ -327,9 +362,8 @@ async function handleCreateApp() {
       ttlSeconds: createAppForm.ttlSeconds,
     })
     ElMessage.success('应用创建成功')
-    createAppForm.appName = ''
-    createAppForm.callbackUrl = ''
-    createAppForm.ttlSeconds = 3600
+    showCreateAppDialog.value = false
+    resetCreateAppForm()
     latestCreatedAppSecret.value = result.appSecret
     secretDialogTitle.value = 'App Created Successfully'
     showSecretDialog.value = true
@@ -684,166 +718,126 @@ onMounted(() => {
             <h1 class="page-title">User Management</h1>
             <p class="page-subtitle">Manage system users and phone accounts</p>
           </div>
-          <div class="split-layout">
-            <div class="create-forms-stack">
-              <div class="card create-card">
-                <div class="card-header">Create User</div>
-                <div class="card-body">
-                  <div class="form-group">
-                    <label>Username</label>
-                    <div class="input-wrap">
-                      <input v-model="createUserForm.username" type="text" placeholder="Enter username">
-                    </div>
-                  </div>
-                  <div class="form-group">
-                    <label>Password</label>
-                    <div class="input-wrap">
-                      <input v-model="createUserForm.password" type="password" placeholder="Enter password">
-                    </div>
-                  </div>
-                  <div class="form-group">
-                    <label>Remark</label>
-                    <textarea v-model="createUserForm.remark" class="input" rows="2" placeholder="Optional remark" />
-                  </div>
-                  <button class="btn btn-primary btn-small" :disabled="creatingUser" @click="handleCreateUser">
-                    <svg v-if="creatingUser" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite">
-                      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-                    </svg>
-                    {{ creatingUser ? 'Creating...' : 'Create User' }}
-                  </button>
-                </div>
-              </div>
-
-              <div class="card create-card">
-                <div class="card-header">Create Phone Account</div>
-                <div class="card-body">
-                  <div class="form-group">
-                    <label>Phone Number</label>
-                    <div class="input-wrap">
-                      <input v-model="createPhoneUserForm.phone" type="text" placeholder="Enter phone number">
-                    </div>
-                  </div>
-                  <div class="form-group">
-                    <label>Remark</label>
-                    <textarea v-model="createPhoneUserForm.remark" class="input" rows="2" placeholder="Optional remark" />
-                  </div>
-                  <button class="btn btn-primary btn-small" :disabled="creatingPhoneUser" @click="handleCreatePhoneUser">
-                    <svg v-if="creatingPhoneUser" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite">
-                      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-                    </svg>
-                    {{ creatingPhoneUser ? 'Creating...' : 'Create Phone Account' }}
-                  </button>
-                </div>
+          <div class="card table-card">
+            <div class="card-header">
+              <span>User List</span>
+              <div class="card-header-actions">
+                <button class="btn btn-primary btn-small" @click="openCreateUserDialog">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
+                  Add User
+                </button>
+                <button class="btn btn-secondary btn-small" @click="openCreatePhoneUserDialog">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
+                  Add Phone
+                </button>
+                <button class="btn btn-secondary btn-small" @click="loadUsers">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="23 4 23 10 17 10" />
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                  </svg>
+                  Refresh
+                </button>
               </div>
             </div>
-
-            <div class="card table-card">
-              <div class="card-header">
-                <span>User List</span>
-                <div class="card-header-actions">
-                  <button class="btn btn-secondary btn-small" @click="loadUsers">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polyline points="23 4 23 10 17 10" />
-                      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                    </svg>
-                    Refresh
-                  </button>
+            <div class="card-body">
+              <div class="filter-bar">
+                <div class="input-wrap" style="width:200px">
+                  <input v-model="userFilters.username" type="text" placeholder="Search by username">
                 </div>
-              </div>
-              <div class="card-body">
-                <div class="filter-bar">
-                  <div class="input-wrap" style="width:200px">
-                    <input v-model="userFilters.username" type="text" placeholder="Search by username">
-                  </div>
-                  <div class="input-wrap" style="width:200px">
-                    <input v-model="userFilters.phone" type="text" placeholder="Search by phone">
-                  </div>
-                  <button class="btn btn-primary btn-small" @click="loadUsers">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <circle cx="11" cy="11" r="8" />
-                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                    </svg>
-                    Search
-                  </button>
+                <div class="input-wrap" style="width:200px">
+                  <input v-model="userFilters.phone" type="text" placeholder="Search by phone">
                 </div>
-
-                <table v-if="!loadingUsers" class="data-table" style="width:100%">
-                  <thead>
-                    <tr>
-                      <th>Username</th>
-                      <th>Phone</th>
-                      <th>Status</th>
-                      <th>Remark</th>
-                      <th>Created</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="user in users" :key="user.userId">
-                      <td>
-                        <div style="display:flex;align-items:center;gap:8px">
-                          <div class="sidebar-footer-avatar" style="width:28px;height:28px;font-size:10px">{{ getInitials(user.username) }}</div>
-                          <span style="font-weight:500">{{ user.username }}</span>
-                        </div>
-                      </td>
-                      <td>{{ user.phone || '-' }}</td>
-                      <td>
-                        <span class="tag" :class="user.isActive ? 'tag-success' : 'tag-danger'">
-                          {{ user.isActive ? 'Active' : 'Disabled' }}
-                        </span>
-                      </td>
-                      <td>{{ user.remark || '-' }}</td>
-                      <td>{{ formatDate(user.createdAt) }}</td>
-                      <td>
-                        <div class="table-actions">
-                          <button class="btn btn-link btn-small" @click="handleUpdateRemark(user)">Remark</button>
-                          <button class="btn btn-link btn-small" :class="user.isActive ? 'btn-link-danger' : ''" :style="!user.isActive ? 'color:var(--success-color)' : ''" @click="handleToggleUserStatus(user)">
-                            {{ user.isActive ? 'Disable' : 'Enable' }}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                    <tr v-if="users.length === 0">
-                      <td colspan="6">
-                        <div class="empty-state">
-                          <div class="empty-state-icon">
-                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                              <circle cx="9" cy="7" r="4" />
-                              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                            </svg>
-                          </div>
-                          <div class="empty-state-text">No users found</div>
-                        </div>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-                <div v-else class="empty-state">
-                  <svg class="spinner" viewBox="0 0 50 50" style="width:40px;height:40px;margin-bottom:12px">
-                    <circle cx="25" cy="25" r="20" fill="none" stroke="var(--primary-color)" stroke-width="4" stroke-linecap="round" stroke-dasharray="80" stroke-dashoffset="60">
-                      <animateTransform attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="1s" repeatCount="indefinite" />
-                    </circle>
+                <button class="btn btn-primary btn-small" @click="loadUsers">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
                   </svg>
-                  <div class="empty-state-text">Loading users...</div>
-                </div>
+                  Search
+                </button>
+              </div>
 
-                <div class="pagination-bar">
-                  <button class="page-btn" :disabled="page <= 1" @click="handlePageChange(page - 1)">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polyline points="15 18 9 12 15 6" />
-                    </svg>
-                  </button>
-                  <button v-for="p in [1, 2, 3]" :key="p" class="page-btn" :class="{ active: page === p }" @click="handlePageChange(p)">
-                    {{ p }}
-                  </button>
-                  <button class="page-btn" @click="handlePageChange(page + 1)">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polyline points="9 18 15 12 9 6" />
-                    </svg>
-                  </button>
-                </div>
+              <table v-if="!loadingUsers" class="data-table" style="width:100%">
+                <thead>
+                  <tr>
+                    <th>Username</th>
+                    <th>Phone</th>
+                    <th>Status</th>
+                    <th>Remark</th>
+                    <th>Created</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="user in users" :key="user.userId">
+                    <td>
+                      <div style="display:flex;align-items:center;gap:8px">
+                        <div class="sidebar-footer-avatar" style="width:28px;height:28px;font-size:10px">{{ getInitials(user.username) }}</div>
+                        <span style="font-weight:500">{{ user.username }}</span>
+                      </div>
+                    </td>
+                    <td>{{ user.phone || '-' }}</td>
+                    <td>
+                      <span class="tag" :class="user.isActive ? 'tag-success' : 'tag-danger'">
+                        {{ user.isActive ? 'Active' : 'Disabled' }}
+                      </span>
+                    </td>
+                    <td>{{ user.remark || '-' }}</td>
+                    <td>{{ formatDate(user.createdAt) }}</td>
+                    <td>
+                      <div class="table-actions">
+                        <button class="btn btn-link btn-small" @click="handleUpdateRemark(user)">Remark</button>
+                        <button class="btn btn-link btn-small" :class="user.isActive ? 'btn-link-danger' : ''" :style="!user.isActive ? 'color:var(--success-color)' : ''" @click="handleToggleUserStatus(user)">
+                          {{ user.isActive ? 'Disable' : 'Enable' }}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr v-if="users.length === 0">
+                    <td colspan="6">
+                      <div class="empty-state">
+                        <div class="empty-state-icon">
+                          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                          </svg>
+                        </div>
+                        <div class="empty-state-text">No users found</div>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <div v-else class="empty-state">
+                <svg class="spinner" viewBox="0 0 50 50" style="width:40px;height:40px;margin-bottom:12px">
+                  <circle cx="25" cy="25" r="20" fill="none" stroke="var(--primary-color)" stroke-width="4" stroke-linecap="round" stroke-dasharray="80" stroke-dashoffset="60">
+                    <animateTransform attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="1s" repeatCount="indefinite" />
+                  </circle>
+                </svg>
+                <div class="empty-state-text">Loading users...</div>
+              </div>
+
+              <div class="pagination-bar">
+                <button class="page-btn" :disabled="page <= 1" @click="handlePageChange(page - 1)">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="15 18 9 12 15 6" />
+                  </svg>
+                </button>
+                <button v-for="p in [1, 2, 3]" :key="p" class="page-btn" :class="{ active: page === p }" @click="handlePageChange(p)">
+                  {{ p }}
+                </button>
+                <button class="page-btn" @click="handlePageChange(page + 1)">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="9 18 15 12 9 6" />
+                  </svg>
+                </button>
               </div>
             </div>
           </div>
@@ -855,116 +849,91 @@ onMounted(() => {
             <h1 class="page-title">App Registration</h1>
             <p class="page-subtitle">Register and manage OAuth applications</p>
           </div>
-          <div class="split-layout">
-            <div class="card create-card">
-              <div class="card-header">Create App</div>
-              <div class="card-body">
-                <div class="form-group">
-                  <label>App Name</label>
-                  <div class="input-wrap">
-                    <input v-model="createAppForm.appName" type="text" placeholder="Enter app name">
-                  </div>
-                </div>
-                <div class="form-group">
-                  <label>Initial Callback URL</label>
-                  <div class="input-wrap">
-                    <input v-model="createAppForm.callbackUrl" type="text" placeholder="Optional">
-                  </div>
-                </div>
-                <div class="form-group">
-                  <label>Callback TTL (seconds)</label>
-                  <div class="input-wrap">
-                    <input v-model.number="createAppForm.ttlSeconds" type="number" min="1" step="300" style="padding-left:8px">
-                  </div>
-                </div>
-                <button class="btn btn-primary btn-small" :disabled="creatingApp" @click="handleCreateApp">
-                  <svg v-if="creatingApp" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite">
-                    <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+          <div class="card table-card">
+            <div class="card-header">
+              <span>App List</span>
+              <div class="card-header-actions">
+                <button class="btn btn-primary btn-small" @click="openCreateAppDialog">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
                   </svg>
-                  {{ creatingApp ? 'Creating...' : 'Create App' }}
+                  Add App
+                </button>
+                <button class="btn btn-secondary btn-small" @click="loadApps">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="23 4 23 10 17 10" />
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                  </svg>
+                  Refresh
                 </button>
               </div>
             </div>
-
-            <div class="card table-card">
-              <div class="card-header">
-                <span>App List</span>
-                <div class="card-header-actions">
-                  <button class="btn btn-secondary btn-small" @click="loadApps">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polyline points="23 4 23 10 17 10" />
-                      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                    </svg>
-                    Refresh
-                  </button>
-                </div>
-              </div>
-              <div class="card-body">
-                <table v-if="!loadingApps" class="data-table" style="width:100%">
-                  <thead>
-                    <tr>
-                      <th>App Name</th>
-                      <th>AppId</th>
-                      <th>Callback URL</th>
-                      <th>Status</th>
-                      <th>Callback Expires</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="app in apps" :key="app.appId">
-                      <td>
-                        <div style="display:flex;align-items:center;gap:8px">
-                          <div class="stat-icon primary" style="width:28px;height:28px">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                              <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
-                              <line x1="8" y1="21" x2="16" y2="21" />
-                              <line x1="12" y1="17" x2="12" y2="21" />
-                            </svg>
-                          </div>
-                          <span style="font-weight:500">{{ app.appName }}</span>
+            <div class="card-body">
+              <table v-if="!loadingApps" class="data-table" style="width:100%">
+                <thead>
+                  <tr>
+                    <th>App Name</th>
+                    <th>AppId</th>
+                    <th>Callback URL</th>
+                    <th>Status</th>
+                    <th>Callback Expires</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="app in apps" :key="app.appId">
+                    <td>
+                      <div style="display:flex;align-items:center;gap:8px">
+                        <div class="stat-icon primary" style="width:28px;height:28px">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                            <line x1="8" y1="21" x2="16" y2="21" />
+                            <line x1="12" y1="17" x2="12" y2="21" />
+                          </svg>
                         </div>
-                      </td>
-                      <td><code style="font-size:12px;background:#f8fafc;padding:2px 6px;border-radius:4px">{{ app.appId }}</code></td>
-                      <td>{{ app.callbackUrl || '-' }}</td>
-                      <td>
-                        <span class="tag" :class="app.isActive ? 'tag-success' : 'tag-danger'">
-                          {{ app.isActive ? 'Active' : 'Disabled' }}
-                        </span>
-                      </td>
-                      <td>{{ formatDate(app.callbackExpiresAt) }}</td>
-                      <td>
-                        <div class="table-actions">
-                          <button class="btn btn-link btn-small" @click="fillCallbackForm(app)">Configure</button>
-                          <button class="btn btn-link btn-link-warning btn-small" :disabled="resettingSecret" @click="handleResetSecret(app)">Reset</button>
-                          <button class="btn btn-link btn-link-danger btn-small" :disabled="deletingApp" @click="handleDeleteApp(app)">Delete</button>
+                        <span style="font-weight:500">{{ app.appName }}</span>
+                      </div>
+                    </td>
+                    <td><code style="font-size:12px;background:#f8fafc;padding:2px 6px;border-radius:4px">{{ app.appId }}</code></td>
+                    <td>{{ app.callbackUrl || '-' }}</td>
+                    <td>
+                      <span class="tag" :class="app.isActive ? 'tag-success' : 'tag-danger'">
+                        {{ app.isActive ? 'Active' : 'Disabled' }}
+                      </span>
+                    </td>
+                    <td>{{ formatDate(app.callbackExpiresAt) }}</td>
+                    <td>
+                      <div class="table-actions">
+                        <button class="btn btn-link btn-small" @click="fillCallbackForm(app)">Configure</button>
+                        <button class="btn btn-link btn-link-warning btn-small" :disabled="resettingSecret" @click="handleResetSecret(app)">Reset</button>
+                        <button class="btn btn-link btn-link-danger btn-small" :disabled="deletingApp" @click="handleDeleteApp(app)">Delete</button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr v-if="apps.length === 0">
+                    <td colspan="6">
+                      <div class="empty-state">
+                        <div class="empty-state-icon">
+                          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                            <line x1="8" y1="21" x2="16" y2="21" />
+                            <line x1="12" y1="17" x2="12" y2="21" />
+                          </svg>
                         </div>
-                      </td>
-                    </tr>
-                    <tr v-if="apps.length === 0">
-                      <td colspan="6">
-                        <div class="empty-state">
-                          <div class="empty-state-icon">
-                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                              <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
-                              <line x1="8" y1="21" x2="16" y2="21" />
-                              <line x1="12" y1="17" x2="12" y2="21" />
-                            </svg>
-                          </div>
-                          <div class="empty-state-text">No apps registered</div>
-                        </div>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-                <div v-else class="empty-state">
-                  <svg class="spinner" viewBox="0 0 50 50" style="width:40px;height:40px;margin-bottom:12px">
-                    <circle cx="25" cy="25" r="20" fill="none" stroke="var(--primary-color)" stroke-width="4" stroke-linecap="round" stroke-dasharray="80" stroke-dashoffset="60">
-                      <animateTransform attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="1s" repeatCount="indefinite" />
-                    </circle>
-                  </svg>
-                  <div class="empty-state-text">Loading apps...</div>
-                </div>
+                        <div class="empty-state-text">No apps registered</div>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <div v-else class="empty-state">
+                <svg class="spinner" viewBox="0 0 50 50" style="width:40px;height:40px;margin-bottom:12px">
+                  <circle cx="25" cy="25" r="20" fill="none" stroke="var(--primary-color)" stroke-width="4" stroke-linecap="round" stroke-dasharray="80" stroke-dashoffset="60">
+                    <animateTransform attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="1s" repeatCount="indefinite" />
+                  </circle>
+                </svg>
+                <div class="empty-state-text">Loading apps...</div>
               </div>
             </div>
           </div>
@@ -1084,6 +1053,134 @@ onMounted(() => {
           </div>
         </div>
       </main>
+    </div>
+
+    <!-- Create User Dialog -->
+    <div v-if="showCreateUserDialog" class="dialog-overlay" @click.self="showCreateUserDialog = false">
+      <div class="dialog" style="width:440px">
+        <div class="dialog-header">
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="stat-icon primary" style="width:32px;height:32px">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+            </div>
+            Create New User
+          </div>
+        </div>
+        <div class="dialog-body">
+          <div class="form-group">
+            <label>Username</label>
+            <div class="input-wrap">
+              <input v-model="createUserForm.username" type="text" placeholder="Enter username" @keyup.enter="handleCreateUser">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <div class="input-wrap">
+              <input v-model="createUserForm.password" type="password" placeholder="Enter password" @keyup.enter="handleCreateUser">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Remark</label>
+            <textarea v-model="createUserForm.remark" class="input" rows="2" placeholder="Optional remark" />
+          </div>
+        </div>
+        <div class="dialog-footer">
+          <button class="btn btn-primary btn-small" :disabled="creatingUser" @click="handleCreateUser">
+            <svg v-if="creatingUser" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite">
+              <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+            </svg>
+            {{ creatingUser ? 'Creating...' : 'Create User' }}
+          </button>
+          <button class="btn btn-secondary btn-small" @click="showCreateUserDialog = false">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Create Phone User Dialog -->
+    <div v-if="showCreatePhoneUserDialog" class="dialog-overlay" @click.self="showCreatePhoneUserDialog = false">
+      <div class="dialog" style="width:440px">
+        <div class="dialog-header">
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="stat-icon success" style="width:32px;height:32px">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+              </svg>
+            </div>
+            Create Phone Account
+          </div>
+        </div>
+        <div class="dialog-body">
+          <div class="form-group">
+            <label>Phone Number</label>
+            <div class="input-wrap">
+              <input v-model="createPhoneUserForm.phone" type="text" placeholder="Enter phone number" @keyup.enter="handleCreatePhoneUser">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Remark</label>
+            <textarea v-model="createPhoneUserForm.remark" class="input" rows="2" placeholder="Optional remark" />
+          </div>
+        </div>
+        <div class="dialog-footer">
+          <button class="btn btn-primary btn-small" :disabled="creatingPhoneUser" @click="handleCreatePhoneUser">
+            <svg v-if="creatingPhoneUser" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite">
+              <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+            </svg>
+            {{ creatingPhoneUser ? 'Creating...' : 'Create Phone Account' }}
+          </button>
+          <button class="btn btn-secondary btn-small" @click="showCreatePhoneUserDialog = false">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Create App Dialog -->
+    <div v-if="showCreateAppDialog" class="dialog-overlay" @click.self="showCreateAppDialog = false">
+      <div class="dialog" style="width:440px">
+        <div class="dialog-header">
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="stat-icon warning" style="width:32px;height:32px">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                <line x1="8" y1="21" x2="16" y2="21" />
+                <line x1="12" y1="17" x2="12" y2="21" />
+              </svg>
+            </div>
+            Create New App
+          </div>
+        </div>
+        <div class="dialog-body">
+          <div class="form-group">
+            <label>App Name</label>
+            <div class="input-wrap">
+              <input v-model="createAppForm.appName" type="text" placeholder="Enter app name" @keyup.enter="handleCreateApp">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Initial Callback URL</label>
+            <div class="input-wrap">
+              <input v-model="createAppForm.callbackUrl" type="text" placeholder="Optional">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Callback TTL (seconds)</label>
+            <div class="input-wrap">
+              <input v-model.number="createAppForm.ttlSeconds" type="number" min="1" step="300" style="padding-left:8px">
+            </div>
+          </div>
+        </div>
+        <div class="dialog-footer">
+          <button class="btn btn-primary btn-small" :disabled="creatingApp" @click="handleCreateApp">
+            <svg v-if="creatingApp" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite">
+              <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+            </svg>
+            {{ creatingApp ? 'Creating...' : 'Create App' }}
+          </button>
+          <button class="btn btn-secondary btn-small" @click="showCreateAppDialog = false">Cancel</button>
+        </div>
+      </div>
     </div>
 
     <!-- Secret Dialog -->

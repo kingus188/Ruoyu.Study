@@ -91,6 +91,7 @@ const drawerRef = ref(null)
 const isDragging = ref(false)
 const startY = ref(0)
 const currentTranslateY = ref(0)
+const rafId = ref(null)
 const DRAG_THRESHOLD = 80
 
 const phone = ref('')
@@ -140,8 +141,13 @@ const handleTouchStart = (e) => {
   isDragging.value = true
   startY.value = e.touches[0].clientY
   currentTranslateY.value = 0
+  if (rafId.value) {
+    cancelAnimationFrame(rafId.value)
+    rafId.value = null
+  }
   if (drawerRef.value) {
-    drawerRef.value.style.transition = 'transform 0.05s linear'
+    drawerRef.value.style.transition = 'none'
+    drawerRef.value.style.willChange = 'transform'
   }
 }
 
@@ -149,25 +155,35 @@ const handleTouchMove = (e) => {
   if (!isDragging.value) return
   const deltaY = e.touches[0].clientY - startY.value
   if (deltaY > 0) {
-    const resistance = 0.6
+    const resistance = 0.55
     currentTranslateY.value = deltaY * resistance
-    if (drawerRef.value) {
-      drawerRef.value.style.transform = `translateY(${currentTranslateY.value}px)`
-    }
+    if (rafId.value) cancelAnimationFrame(rafId.value)
+    rafId.value = requestAnimationFrame(() => {
+      if (drawerRef.value) {
+        drawerRef.value.style.transform = `translateY(${currentTranslateY.value}px)`
+      }
+    })
   }
 }
 
 const handleTouchEnd = () => {
   if (!isDragging.value) return
   isDragging.value = false
+  if (rafId.value) {
+    cancelAnimationFrame(rafId.value)
+    rafId.value = null
+  }
   if (drawerRef.value) {
-    drawerRef.value.style.transition = 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
-    drawerRef.value.style.transform = ''
+    drawerRef.value.style.willChange = ''
+    if (currentTranslateY.value > DRAG_THRESHOLD) {
+      drawerRef.value.style.transition = 'transform 0.35s cubic-bezier(0.4, 0, 0.2, 1)'
+      drawerRef.value.style.transform = `translateY(${window.innerHeight}px)`
+      setTimeout(() => hideLogin(), 300)
+    } else {
+      drawerRef.value.style.transition = 'transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)'
+      drawerRef.value.style.transform = 'translateY(0px)'
+    }
   }
-  if (currentTranslateY.value > DRAG_THRESHOLD) {
-    hideLogin()
-  }
-  currentTranslateY.value = 0
 }
 
 const sendCode = async () => {
