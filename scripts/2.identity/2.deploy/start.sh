@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-IMAGE_TAG="20260501"
+IMAGE_TAG="20260502"
 IMAGE="quantumzhou.identity:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-identity"
 NETWORK_NAME="ruoyu-net"

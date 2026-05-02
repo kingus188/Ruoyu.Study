@@ -3,7 +3,7 @@ set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 PROJECT_DIR="$SCRIPT_DIR/../../../backend/QuantumZhou.Identity"
-IMAGE_TAG="20260501"
+IMAGE_TAG="20260502"
 IMAGE_NAME="quantumzhou.identity:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-identity"
 

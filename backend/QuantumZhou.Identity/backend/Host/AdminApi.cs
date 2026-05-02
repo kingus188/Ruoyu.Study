@@ -73,7 +73,7 @@ internal static class AdminApi
     {
         if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
         {
-            return Results.BadRequest(new AdminApiErrorResponse("用户名和密码不能为空。"));
+            return Results.BadRequest(new AdminApiErrorResponse("Username and password cannot be empty."));
         }
 
         var validator = validatorFactory.GetValidator(IdentityConstants.GrantTypePassword);
@@ -88,7 +88,7 @@ internal static class AdminApi
         {
             await auditService.RecordLoginAsync(null, request.Username.Trim(), "admin_login", "login_failure",
                 GetClientIp(httpContext), httpContext.Request.Headers.UserAgent, result.ErrorMessage);
-            return Results.Json(new { message = result.ErrorMessage ?? "登录失败。" }, statusCode: StatusCodes.Status401Unauthorized);
+            return Results.Json(new { message = result.ErrorMessage ?? "Login failed." }, statusCode: StatusCodes.Status401Unauthorized);
         }
 
         var username = result.DisplayName ?? request.Username.Trim();
@@ -96,7 +96,7 @@ internal static class AdminApi
         {
             await auditService.RecordLoginAsync(result.Account.Id, username, "admin_login", "login_failure",
                 GetClientIp(httpContext), httpContext.Request.Headers.UserAgent, "admin_access_denied");
-            return Results.Json(new { message = "当前账号未被授予管理后台访问权限。" }, statusCode: StatusCodes.Status403Forbidden);
+            return Results.Json(new { message = "This account is not authorized for admin access." }, statusCode: StatusCodes.Status403Forbidden);
         }
 
         var claims = new List<Claim>
@@ -146,8 +146,8 @@ internal static class AdminApi
         var (actorId, actorName) = GetAdminIdentity(user);
         await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         await auditService.RecordActionAsync("admin_logout", "Session", actorId?.ToString() ?? "unknown",
-            actorId, actorName, "管理员退出登录", GetClientIp(httpContext));
-        return TypedResults.Ok(new AdminOperationResponse(true, "已退出登录。"));
+            actorId, actorName, "Admin logged out", GetClientIp(httpContext));
+        return TypedResults.Ok(new AdminOperationResponse(true, "Logged out successfully."));
     }
 
     private static bool IsAdminUsernameAllowed(string username, AdminWebOptions options)
@@ -254,7 +254,7 @@ internal static class AdminApi
     {
         if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
         {
-            return TypedResults.BadRequest(new AdminApiErrorResponse("用户名和密码不能为空。"));
+            return TypedResults.BadRequest(new AdminApiErrorResponse("Username and password cannot be empty."));
         }
 
         if (!passwordPolicy.Validate(request.Password, out var policyError))
@@ -264,7 +264,7 @@ internal static class AdminApi
 
         if (await passwordCredentialRepository.ExistsByUsernameAsync(request.Username))
         {
-            return TypedResults.BadRequest(new AdminApiErrorResponse("用户名已存在。"));
+            return TypedResults.BadRequest(new AdminApiErrorResponse("Username already exists."));
         }
 
         var account = new AccountEntity
@@ -295,7 +295,7 @@ internal static class AdminApi
 
         var (actorId, actorName) = GetAdminIdentity(user);
         await auditService.RecordActionAsync("account_created", "Account", account.Id.ToString(),
-            actorId, actorName, $"管理员创建用户: {credential.Username}", GetClientIp(httpContext),
+            actorId, actorName, $"Admin created user: {credential.Username}", GetClientIp(httpContext),
             after: new { account.Id, account.IsActive, account.Remark, Username = credential.Username });
 
         return TypedResults.Ok(new AdminCreateUserResponse(
@@ -353,7 +353,7 @@ internal static class AdminApi
 
         var (actorId, actorName) = GetAdminIdentity(user);
         await auditService.RecordActionAsync("account_created", "Account", account.Id.ToString(),
-            actorId, actorName, $"管理员创建手机用户: {phone}", GetClientIp(httpContext),
+            actorId, actorName, $"Admin created phone user: {phone}", GetClientIp(httpContext),
             after: new { account.Id, account.IsActive, Phone = phone });
 
         return TypedResults.Ok(new AdminCreateUserResponse(
@@ -375,14 +375,14 @@ internal static class AdminApi
         var account = await accountRepository.GetByIdAsync(userId);
         if (account == null)
         {
-            return TypedResults.NotFound(new AdminApiErrorResponse("用户不存在。"));
+            return TypedResults.NotFound(new AdminApiErrorResponse("User not found."));
         }
 
         account.Remark = request.Remark?.Trim();
         await accountRepository.UpdateAsync(account);
         await unitOfWork.SaveChangesAsync();
 
-        return TypedResults.Ok(new AdminOperationResponse(true, "备注已更新。"));
+        return TypedResults.Ok(new AdminOperationResponse(true, "Remark updated."));
     }
 
     private static async Task<Results<Ok<AdminOperationResponse>, NotFound<AdminApiErrorResponse>>> UpdateUserNicknameAsync(
@@ -394,14 +394,14 @@ internal static class AdminApi
         var account = await accountRepository.GetByIdAsync(userId);
         if (account == null)
         {
-            return TypedResults.NotFound(new AdminApiErrorResponse("用户不存在。"));
+            return TypedResults.NotFound(new AdminApiErrorResponse("User not found."));
         }
 
         account.Nickname = string.IsNullOrWhiteSpace(request.Nickname) ? null : request.Nickname.Trim();
         await accountRepository.UpdateAsync(account);
         await unitOfWork.SaveChangesAsync();
 
-        return TypedResults.Ok(new AdminOperationResponse(true, "昵称已更新。"));
+        return TypedResults.Ok(new AdminOperationResponse(true, "Nickname updated."));
     }
 
     private static async Task<Results<Ok<AdminOperationResponse>, NotFound<AdminApiErrorResponse>>> UpdateUserStatusAsync(
@@ -416,7 +416,7 @@ internal static class AdminApi
         var account = await accountRepository.GetByIdAsync(userId);
         if (account == null)
         {
-            return TypedResults.NotFound(new AdminApiErrorResponse("用户不存在。"));
+            return TypedResults.NotFound(new AdminApiErrorResponse("User not found."));
         }
 
         var beforeStatus = account.IsActive;
@@ -429,12 +429,12 @@ internal static class AdminApi
             request.IsActive ? "account_enabled" : "account_disabled",
             "Account", account.Id.ToString(),
             actorId, actorName,
-            request.IsActive ? $"管理员启用用户: {userId}" : $"管理员禁用用户: {userId}",
+            request.IsActive ? $"Admin enabled user: {userId}" : $"Admin disabled user: {userId}",
             GetClientIp(httpContext),
             before: new { IsActive = beforeStatus },
             after: new { IsActive = request.IsActive });
 
-        return TypedResults.Ok(new AdminOperationResponse(true, request.IsActive ? "用户已启用。" : "用户已禁用。"));
+        return TypedResults.Ok(new AdminOperationResponse(true, request.IsActive ? "User enabled." : "User disabled."));
     }
 
     private static async Task<Ok<IReadOnlyList<AdminAppListItemResponse>>> GetAppsAsync(IdentityDbContext dbContext)
@@ -472,7 +472,7 @@ internal static class AdminApi
     {
         if (string.IsNullOrWhiteSpace(request.AppName))
         {
-            return TypedResults.BadRequest(new AdminApiErrorResponse("应用名称不能为空。"));
+            return TypedResults.BadRequest(new AdminApiErrorResponse("App name cannot be empty."));
         }
 
         var newAppId = Guid.NewGuid().ToString("N");
@@ -512,7 +512,7 @@ internal static class AdminApi
         var app = await appRegistrationRepository.GetByAppIdAsync(appId);
         if (app == null)
         {
-            return TypedResults.NotFound(new AdminApiErrorResponse("应用不存在。"));
+            return TypedResults.NotFound(new AdminApiErrorResponse("App not found."));
         }
 
         if (string.IsNullOrWhiteSpace(request.CallbackUrl))
@@ -529,7 +529,7 @@ internal static class AdminApi
         app.IsActive = request.IsActive;
         await unitOfWork.SaveChangesAsync();
 
-        return TypedResults.Ok(new AdminOperationResponse(true, "回调配置已更新。"));
+        return TypedResults.Ok(new AdminOperationResponse(true, "Callback configuration updated."));
     }
 
     private static async Task<Results<Ok<AdminOperationResponse>, NotFound<AdminApiErrorResponse>>> DeleteAppAsync(
@@ -543,7 +543,7 @@ internal static class AdminApi
         var app = await appRegistrationRepository.GetByAppIdAsync(appId);
         if (app == null)
         {
-            return TypedResults.NotFound(new AdminApiErrorResponse("应用不存在。"));
+            return TypedResults.NotFound(new AdminApiErrorResponse("App not found."));
         }
 
         await appRegistrationRepository.DeleteAsync(app);
@@ -551,9 +551,9 @@ internal static class AdminApi
 
         var (actorId, actorName) = GetAdminIdentity(user);
         await auditService.RecordActionAsync("app_deleted", "AppRegistration", appId,
-            actorId, actorName, $"管理员删除应用: {app.AppName}", GetClientIp(httpContext));
+            actorId, actorName, $"Admin deleted app: {app.AppName}", GetClientIp(httpContext));
 
-        return TypedResults.Ok(new AdminOperationResponse(true, "应用已删除。"));
+        return TypedResults.Ok(new AdminOperationResponse(true, "App deleted."));
     }
 
     private static async Task<Results<Ok<AdminCreateAppResponse>, NotFound<AdminApiErrorResponse>>> ResetAppSecretAsync(
@@ -567,7 +567,7 @@ internal static class AdminApi
         var app = await appRegistrationRepository.GetByAppIdAsync(appId);
         if (app == null)
         {
-            return TypedResults.NotFound(new AdminApiErrorResponse("应用不存在。"));
+            return TypedResults.NotFound(new AdminApiErrorResponse("App not found."));
         }
 
         var newAppSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
@@ -576,7 +576,7 @@ internal static class AdminApi
 
         var (actorId, actorName) = GetAdminIdentity(user);
         await auditService.RecordActionAsync("app_secret_reset", "AppRegistration", appId,
-            actorId, actorName, $"管理员重置应用密钥: {app.AppName}", GetClientIp(httpContext));
+            actorId, actorName, $"Admin reset app secret: {app.AppName}", GetClientIp(httpContext));
 
         return TypedResults.Ok(new AdminCreateAppResponse(
             app.AppId,
@@ -596,13 +596,13 @@ internal static class AdminApi
     {
         if (string.IsNullOrWhiteSpace(request.RefreshToken))
         {
-            return TypedResults.BadRequest(new AdminApiErrorResponse("刷新令牌不能为空。"));
+            return TypedResults.BadRequest(new AdminApiErrorResponse("Refresh token cannot be empty."));
         }
 
         var refreshToken = await refreshTokenRepository.GetByTokenValueAsync(request.RefreshToken.Trim());
         if (refreshToken == null)
         {
-            return TypedResults.BadRequest(new AdminApiErrorResponse("刷新令牌不存在。"));
+            return TypedResults.BadRequest(new AdminApiErrorResponse("Refresh token not found."));
         }
 
         refreshToken.IsRevoked = true;
@@ -610,9 +610,9 @@ internal static class AdminApi
 
         var (actorId, actorName) = GetAdminIdentity(user);
         await auditService.RecordActionAsync("refresh_token_revoked", "RefreshToken", refreshToken.AccountId.ToString(),
-            actorId, actorName, "管理员吊销刷新令牌", GetClientIp(httpContext));
+            actorId, actorName, "Admin revoked refresh token", GetClientIp(httpContext));
 
-        return TypedResults.Ok(new AdminOperationResponse(true, "刷新令牌已吊销。"));
+        return TypedResults.Ok(new AdminOperationResponse(true, "Refresh token revoked."));
     }
 
     private static async Task<Ok<AdminPagedResponse<AdminLoginHistoryItemResponse>>> GetUserLoginHistoryAsync(

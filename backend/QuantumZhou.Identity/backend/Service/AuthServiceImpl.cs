@@ -1,9 +1,8 @@
+using System.Diagnostics;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Grpc.Core;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Microsoft.IdentityModel.Tokens;
 using QuantumZhou.Identity.Contract.Protos;
 using QuantumZhou.Identity.Database;
 using QuantumZhou.Identity.Database.Entity;
@@ -20,7 +19,8 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
     private readonly ITokenService _tokenService;
     private readonly JwtOptions _jwtOptions;
     private readonly RefreshTokenOptions _refreshTokenOptions;
-    private readonly IdentityDbContext _dbContext;
+    private readonly IAppRegistrationRepository _appRegistrationRepository;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly ClaimsResolver _claimsResolver;
     private readonly ValidatorFactory _validatorFactory;
     private readonly ICallbackService? _callbackService;
@@ -39,7 +39,8 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         ITokenService tokenService,
         JwtOptions jwtOptions,
         RefreshTokenOptions refreshTokenOptions,
-        IdentityDbContext dbContext,
+        IAppRegistrationRepository appRegistrationRepository,
+        IRefreshTokenRepository refreshTokenRepository,
         ClaimsResolver claimsResolver,
         ValidatorFactory validatorFactory,
         ICallbackService? callbackService,
@@ -57,7 +58,8 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         _tokenService = tokenService;
         _jwtOptions = jwtOptions;
         _refreshTokenOptions = refreshTokenOptions;
-        _dbContext = dbContext;
+        _appRegistrationRepository = appRegistrationRepository;
+        _refreshTokenRepository = refreshTokenRepository;
         _claimsResolver = claimsResolver;
         _validatorFactory = validatorFactory;
         _callbackService = callbackService;
@@ -74,144 +76,51 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 
     public override async Task<TokenResponse> GetToken(GetTokenRequest request, ServerCallContext context)
     {
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        AppRegistrationEntity? app = null;
+        var stopwatch = Stopwatch.StartNew();
 
-        if (!string.IsNullOrEmpty(request.AppId))
-        {
-            var appValidation = await _gatewayValidator.ValidateAsync(request.AppId, request.AppSecret);
-            if (!appValidation.IsSuccess)
-            {
-                stopwatch.Stop();
-                _authMetrics.RecordLoginFailure(request.GrantType, "gateway_validation_failed");
-                _authMetrics.RecordLoginDuration(stopwatch.Elapsed.TotalMilliseconds, request.GrantType);
-                _logger.LogWarning("Gateway validation failed: AppId={AppId}, Reason={Reason}", request.AppId, appValidation.ErrorMessage);
-                await _auditService.RecordLoginAsync(null, "unknown", request.GrantType, "login_failure",
-                    context.GetClientIp(), context.GetUserAgent(), appValidation.ErrorMessage, request.AppId, context.GetCorrelationId());
-                return new TokenResponse { Success = false, Message = appValidation.ErrorMessage };
-            }
-
-            app = await _dbContext.AppRegistrations.FirstOrDefaultAsync(a => a.AppId == request.AppId);
-        }
+        var gatewayResult = await ValidateGatewayAsync(request, context, stopwatch);
+        if (gatewayResult.IsFailed)
+            return gatewayResult.Response!;
 
         if (!_validatorFactory.IsSupportedGrantType(request.GrantType))
-        {
-            stopwatch.Stop();
-            _authMetrics.RecordLoginFailure(request.GrantType, "unsupported_grant_type");
-            _authMetrics.RecordLoginDuration(stopwatch.Elapsed.TotalMilliseconds, request.GrantType);
-            _logger.LogWarning("Unsupported grant_type: {GrantType}", request.GrantType);
-            await _auditService.RecordLoginAsync(null, "unknown", request.GrantType, "login_failure",
-                context.GetClientIp(), context.GetUserAgent(), "unsupported_grant_type", null, context.GetCorrelationId());
-            return new TokenResponse
-            {
-                Success = false,
-                Message = $"Unsupported grant_type: {request.GrantType}"
-            };
-        }
+            return await CreateFailureResponseAsync(stopwatch, request.GrantType, "unsupported_grant_type",
+                $"Unsupported grant_type: {request.GrantType}", "unknown", context);
 
         var validator = _validatorFactory.GetValidator(request.GrantType);
-
-        string? username = null, password = null, phone = null, code = null, wechatCode = null, refreshToken = null;
-        switch (request.CredentialCase)
-        {
-            case GetTokenRequest.CredentialOneofCase.Password:
-                username = request.Password.Username;
-                password = request.Password.Password;
-                break;
-            case GetTokenRequest.CredentialOneofCase.Sms:
-                phone = request.Sms.Phone;
-                code = request.Sms.Code;
-                break;
-            case GetTokenRequest.CredentialOneofCase.Wechat:
-                wechatCode = request.Wechat.Code;
-                break;
-            case GetTokenRequest.CredentialOneofCase.RefreshToken:
-                refreshToken = request.RefreshToken.RefreshToken;
-                break;
-        }
+        var credential = ExtractCredential(request);
 
         var validationResult = await validator.ValidateAsync(new ValidationRequest
         {
             GrantType = request.GrantType,
-            Username = username,
-            Password = password,
-            Phone = phone,
-            Code = code,
-            WechatCode = wechatCode,
-            RefreshToken = refreshToken
+            Username = credential.Username,
+            Password = credential.Password,
+            Phone = credential.Phone,
+            Code = credential.Code,
+            WechatCode = credential.WechatCode,
+            RefreshToken = credential.RefreshToken
         });
 
         if (!validationResult.IsSuccess)
         {
-            stopwatch.Stop();
-            _authMetrics.RecordLoginFailure(request.GrantType, validationResult.ErrorMessage ?? "authentication_failed");
-            _authMetrics.RecordLoginDuration(stopwatch.Elapsed.TotalMilliseconds, request.GrantType);
-            _logger.LogWarning("Authentication failed: GrantType={GrantType}, Reason={Reason}", request.GrantType, validationResult.ErrorMessage);
-            var failedUsername = username ?? phone ?? wechatCode ?? "unknown";
-            await _auditService.RecordLoginAsync(validationResult.Account?.Id, failedUsername, request.GrantType, "login_failure",
-                context.GetClientIp(), context.GetUserAgent(), validationResult.ErrorMessage, request.AppId, context.GetCorrelationId());
-            return new TokenResponse { Success = false, Message = validationResult.ErrorMessage };
+            var failedUsername = credential.Username ?? credential.Phone ?? credential.WechatCode ?? "unknown";
+            return await CreateFailureResponseAsync(stopwatch, request.GrantType,
+                validationResult.ErrorMessage ?? "authentication_failed", validationResult.ErrorMessage, failedUsername, context, request.AppId);
         }
 
         var account = validationResult.Account!;
+        var displayName = ResolveDisplayName(account, validationResult.DisplayName, request.GrantType);
+        var claims = BuildClaims(account, displayName, validationResult.AuthMethod ?? request.GrantType);
 
-        string? displayName = validationResult.DisplayName;
-        if (!string.IsNullOrWhiteSpace(account.Nickname))
+        if (gatewayResult.App?.CallbackUrl != null && _callbackService != null)
         {
-            displayName = account.Nickname;
-        }
-        else if (string.IsNullOrEmpty(displayName) && request.GrantType == IdentityConstants.GrantTypeWechat)
-        {
-            displayName = $"WeChat_{account.Id.ToString()[..8]}";
-        }
-
-        var claims = _claimsResolver.ResolveBasicClaims(account, displayName);
-
-        claims.Add(new Claim(IdentityConstants.ClaimAuthMethod, validationResult.AuthMethod ?? request.GrantType));
-
-        if (app?.CallbackUrl != null && _callbackService != null)
-        {
-            try
-            {
-                var externalClaims = await _callbackService.FetchExternalClaimsAsync(
-                    app.CallbackUrl,
-                    account.Id.ToString());
-
-                if (externalClaims.Count > 0)
-                {
-                    _logger.LogInformation("Fetched {Count} external claims from callback: AppId={AppId}", externalClaims.Count, app.AppId);
-                    foreach (var claim in externalClaims)
-                    {
-                        claims.Add(claim);
-                    }
-                }
-                else
-                {
-                    _logger.LogDebug("Callback returned no external claims, continuing with basic claims: AppId={AppId}", app.AppId);
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Callback request failed, continuing with basic claims: AppId={AppId}, Url={Url}",
-                    app.AppId, app.CallbackUrl);
-            }
+            await EnrichClaimsFromCallbackAsync(claims, gatewayResult.App, account);
         }
 
         var rsaKey = _keyManager.GetCurrentKey();
         var accessToken = _tokenService.GenerateJwtToken(claims, rsaKey, _jwtOptions.TokenExpirationHours);
         var expiresAt = DateTimeOffset.UtcNow.AddHours(_jwtOptions.TokenExpirationHours).ToUnixTimeSeconds();
 
-        string? newRefreshToken = null;
-        if (request.GrantType is IdentityConstants.GrantTypePassword or IdentityConstants.GrantTypeSms or IdentityConstants.GrantTypeWechat)
-        {
-            newRefreshToken = await GenerateRefreshTokenAsync(account);
-        }
-
-        if (request.GrantType == IdentityConstants.GrantTypeRefreshToken && !string.IsNullOrEmpty(refreshToken))
-        {
-            await RevokeRefreshTokenInternalAsync(refreshToken);
-            newRefreshToken = await GenerateRefreshTokenAsync(account);
-        }
+        var newRefreshToken = await HandleRefreshTokenAsync(request.GrantType, credential.RefreshToken, account);
 
         var roles = claims.Where(c => c.Type == ClaimTypes.Role).Select(c => c.Value).ToList();
         var permissions = claims.Where(c => c.Type == IdentityConstants.ClaimPermission).Select(c => c.Value).ToList();
@@ -228,12 +137,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         await _auditService.RecordLoginAsync(account.Id, displayName ?? account.Id.ToString(), request.GrantType, "login_success",
             clientIp, context.GetUserAgent(), null, request.AppId, context.GetCorrelationId());
 
-        account.LastLoginAt = DateTime.UtcNow;
-        account.LastLoginIp = clientIp;
-        account.LastLoginMethod = validationResult.AuthMethod ?? request.GrantType;
-        account.TotalLoginCount++;
-        await _accountRepository.UpdateAsync(account);
-        await _unitOfWork.SaveChangesAsync();
+        await UpdateAccountLoginInfoAsync(account, clientIp, validationResult.AuthMethod ?? request.GrantType);
 
         return new TokenResponse
         {
@@ -263,7 +167,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             return new RegisterCallbackResponse { Success = false, Message = "AppId and AppSecret are required" };
         }
 
-        var app = await _dbContext.AppRegistrations.FirstOrDefaultAsync(a => a.AppId == request.AppId);
+        var app = await _appRegistrationRepository.GetByAppIdAsync(request.AppId);
         if (app == null)
         {
             return new RegisterCallbackResponse { Success = false, Message = "AppId not registered" };
@@ -277,7 +181,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 
         app.CallbackUrl = request.CallbackUrl;
         app.CallbackExpiresAt = DateTime.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : IdentityConstants.DefaultCallbackTtlSeconds);
-        await _dbContext.SaveChangesAsync();
+        await _unitOfWork.SaveChangesAsync();
 
         return new RegisterCallbackResponse
         {
@@ -298,6 +202,124 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         return new BoolResponse { Success = success };
     }
 
+    private async Task<GatewayValidationResult> ValidateGatewayAsync(GetTokenRequest request, ServerCallContext context, Stopwatch stopwatch)
+    {
+        if (string.IsNullOrEmpty(request.AppId))
+        {
+            return GatewayValidationResult.Ok(null);
+        }
+
+        var appValidation = await _gatewayValidator.ValidateAsync(request.AppId, request.AppSecret);
+        if (!appValidation.IsSuccess)
+        {
+            stopwatch.Stop();
+            _authMetrics.RecordLoginFailure(request.GrantType, "gateway_validation_failed");
+            _authMetrics.RecordLoginDuration(stopwatch.Elapsed.TotalMilliseconds, request.GrantType);
+            _logger.LogWarning("Gateway validation failed: AppId={AppId}, Reason={Reason}", request.AppId, appValidation.ErrorMessage);
+            await _auditService.RecordLoginAsync(null, "unknown", request.GrantType, "login_failure",
+                context.GetClientIp(), context.GetUserAgent(), appValidation.ErrorMessage, request.AppId, context.GetCorrelationId());
+            return GatewayValidationResult.Fail(new TokenResponse { Success = false, Message = appValidation.ErrorMessage });
+        }
+
+        var app = await _appRegistrationRepository.GetByAppIdAsync(request.AppId);
+        return GatewayValidationResult.Ok(app);
+    }
+
+    private static CredentialInfo ExtractCredential(GetTokenRequest request)
+    {
+        return request.CredentialCase switch
+        {
+            GetTokenRequest.CredentialOneofCase.Password => new CredentialInfo { Username = request.Password.Username, Password = request.Password.Password },
+            GetTokenRequest.CredentialOneofCase.Sms => new CredentialInfo { Phone = request.Sms.Phone, Code = request.Sms.Code },
+            GetTokenRequest.CredentialOneofCase.Wechat => new CredentialInfo { WechatCode = request.Wechat.Code },
+            GetTokenRequest.CredentialOneofCase.RefreshToken => new CredentialInfo { RefreshToken = request.RefreshToken.RefreshToken },
+            _ => new CredentialInfo()
+        };
+    }
+
+    private static string? ResolveDisplayName(AccountEntity account, string? validationResultDisplayName, string grantType)
+    {
+        if (!string.IsNullOrWhiteSpace(account.Nickname))
+            return account.Nickname;
+
+        if (!string.IsNullOrEmpty(validationResultDisplayName))
+            return validationResultDisplayName;
+
+        if (grantType == IdentityConstants.GrantTypeWechat)
+            return $"WeChat_{account.Id.ToString()[..8]}";
+
+        return null;
+    }
+
+    private List<Claim> BuildClaims(AccountEntity account, string? displayName, string authMethod)
+    {
+        var claims = _claimsResolver.ResolveBasicClaims(account, displayName);
+        claims.Add(new Claim(IdentityConstants.ClaimAuthMethod, authMethod));
+        return claims;
+    }
+
+    private async Task EnrichClaimsFromCallbackAsync(List<Claim> claims, AppRegistrationEntity app, AccountEntity account)
+    {
+        try
+        {
+            var externalClaims = await _callbackService!.FetchExternalClaimsAsync(
+                app.CallbackUrl!, account.Id.ToString());
+
+            if (externalClaims.Count > 0)
+            {
+                _logger.LogInformation("Fetched {Count} external claims from callback: AppId={AppId}", externalClaims.Count, app.AppId);
+                claims.AddRange(externalClaims);
+            }
+            else
+            {
+                _logger.LogDebug("Callback returned no external claims, continuing with basic claims: AppId={AppId}", app.AppId);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Callback request failed, continuing with basic claims: AppId={AppId}, Url={Url}",
+                app.AppId, app.CallbackUrl);
+        }
+    }
+
+    private async Task<string?> HandleRefreshTokenAsync(string grantType, string? existingRefreshToken, AccountEntity account)
+    {
+        if (grantType is IdentityConstants.GrantTypePassword or IdentityConstants.GrantTypeSms or IdentityConstants.GrantTypeWechat)
+        {
+            return await GenerateRefreshTokenAsync(account);
+        }
+
+        if (grantType == IdentityConstants.GrantTypeRefreshToken && !string.IsNullOrEmpty(existingRefreshToken))
+        {
+            await RevokeRefreshTokenInternalAsync(existingRefreshToken);
+            return await GenerateRefreshTokenAsync(account);
+        }
+
+        return null;
+    }
+
+    private async Task UpdateAccountLoginInfoAsync(AccountEntity account, string? clientIp, string authMethod)
+    {
+        account.LastLoginAt = DateTime.UtcNow;
+        account.LastLoginIp = clientIp;
+        account.LastLoginMethod = authMethod;
+        account.TotalLoginCount++;
+        await _accountRepository.UpdateAsync(account);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    private async Task<TokenResponse> CreateFailureResponseAsync(Stopwatch stopwatch, string grantType,
+        string failureReason, string? userMessage, string username, ServerCallContext context, string? appId = null)
+    {
+        stopwatch.Stop();
+        _authMetrics.RecordLoginFailure(grantType, failureReason);
+        _authMetrics.RecordLoginDuration(stopwatch.Elapsed.TotalMilliseconds, grantType);
+        _logger.LogWarning("Authentication failed: GrantType={GrantType}, Reason={Reason}", grantType, failureReason);
+        await _auditService.RecordLoginAsync(null, username, grantType, "login_failure",
+            context.GetClientIp(), context.GetUserAgent(), failureReason, appId, context.GetCorrelationId());
+        return new TokenResponse { Success = false, Message = userMessage ?? failureReason };
+    }
+
     private async Task<string> GenerateRefreshTokenAsync(AccountEntity account)
     {
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
@@ -311,18 +333,34 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             IsRevoked = false
         };
 
-        _dbContext.RefreshTokens.Add(refreshToken);
-        await _dbContext.SaveChangesAsync();
+        await _refreshTokenRepository.AddAsync(refreshToken);
+        await _unitOfWork.SaveChangesAsync();
         return token;
     }
 
     private async Task<bool> RevokeRefreshTokenInternalAsync(string token)
     {
-        var refreshToken = await _dbContext.RefreshTokens.FirstOrDefaultAsync(r => r.TokenValue == token);
+        var refreshToken = await _refreshTokenRepository.GetByTokenValueAsync(token);
         if (refreshToken == null) return false;
 
         refreshToken.IsRevoked = true;
-        await _dbContext.SaveChangesAsync();
+        await _unitOfWork.SaveChangesAsync();
         return true;
+    }
+
+    private sealed record GatewayValidationResult(TokenResponse? Response, AppRegistrationEntity? App, bool IsFailed)
+    {
+        public static GatewayValidationResult Ok(AppRegistrationEntity? app) => new(null, app, false);
+        public static GatewayValidationResult Fail(TokenResponse response) => new(response, null, true);
+    }
+
+    private sealed class CredentialInfo
+    {
+        public string? Username { get; set; }
+        public string? Password { get; set; }
+        public string? Phone { get; set; }
+        public string? Code { get; set; }
+        public string? WechatCode { get; set; }
+        public string? RefreshToken { get; set; }
     }
 }

@@ -133,8 +133,9 @@ public class RegistrationIntegrationTests : IAsyncLifetime
         var accountRepository = scope.ServiceProvider.GetRequiredService<IAccountRepository>();
         var passwordCredentialRepository = scope.ServiceProvider.GetRequiredService<IPasswordCredentialRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-        var dbContext = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-        var gatewayValidator = new GatewayValidationService(dbContext, NullLogger<GatewayValidationService>.Instance);
+        var appRegRepository = scope.ServiceProvider.GetRequiredService<IAppRegistrationRepository>();
+        var refreshTokenRepository = scope.ServiceProvider.GetRequiredService<IRefreshTokenRepository>();
+        var gatewayValidator = new GatewayValidationService(appRegRepository, NullLogger<GatewayValidationService>.Instance);
         var auditService = scope.ServiceProvider.GetRequiredService<IAuditService>();
 
         return new AuthServiceImpl(
@@ -142,7 +143,8 @@ public class RegistrationIntegrationTests : IAsyncLifetime
             tokenService,
             jwtOptions,
             refreshTokenOptions,
-            dbContext,
+            appRegRepository,
+            refreshTokenRepository,
             claimsResolver,
             validatorFactory,
             null,

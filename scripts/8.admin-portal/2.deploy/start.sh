@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-IMAGE_TAG="20260501"
+IMAGE_TAG="20260502"
 IMAGE_NAME="ruoyu.admin:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-admin"
 NETWORK_NAME="ruoyu-net"
@@ -10,6 +10,8 @@ ADMIN_HTTP_PORT="10901"
 
 IDENTITY_HTTP_HOST="ruoyu-identity"
 IDENTITY_HTTP_PORT="5002"
+IDENTITY_APP_ID=""
+IDENTITY_APP_SECRET=""
 STUDENT_GRPC_HOST="ruoyu-student"
 STUDENT_GRPC_PORT="5005"
 
@@ -33,6 +35,8 @@ docker run -d \
   -e APP_TITLE="${CONTAINER_NAME}" \
   -e StudentGrpcService__Address="http://${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}" \
   -e IdentityService__Address="http://${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}" \
+  -e IdentityService__AppId="${IDENTITY_APP_ID}" \
+  -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"

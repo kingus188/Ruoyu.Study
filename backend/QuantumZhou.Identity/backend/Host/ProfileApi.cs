@@ -61,14 +61,14 @@ internal static class ProfileApi
 
         if (request.Nickname is not null && request.Nickname.Trim().Length > IdentityConstants.MaxNicknameLength)
         {
-            return TypedResults.BadRequest(new AdminApiErrorResponse($"昵称长度不能超过{IdentityConstants.MaxNicknameLength}个字符。"));
+            return TypedResults.BadRequest(new AdminApiErrorResponse($"Nickname cannot exceed {IdentityConstants.MaxNicknameLength} characters."));
         }
 
         account.Nickname = string.IsNullOrWhiteSpace(request.Nickname) ? null : request.Nickname.Trim();
         await accountRepository.UpdateAsync(account);
         await unitOfWork.SaveChangesAsync();
 
-        return TypedResults.Ok(new AdminOperationResponse(true, "昵称已更新。"));
+        return TypedResults.Ok(new AdminOperationResponse(true, "Nickname updated."));
     }
 
     private static Guid? GetAccountId(ClaimsPrincipal user)

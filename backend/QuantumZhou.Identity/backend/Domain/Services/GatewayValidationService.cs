@@ -1,21 +1,20 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using QuantumZhou.Identity.Database;
-using QuantumZhou.Identity.Database.Entity;
+using QuantumZhou.Identity.Database.Repositories;
 using QuantumZhou.Identity.Domain.Validators;
 
 namespace QuantumZhou.Identity.Domain.Services;
 
 public class GatewayValidationService
 {
-    private readonly IdentityDbContext _dbContext;
+    private readonly IAppRegistrationRepository _appRegistrationRepository;
     private readonly ILogger<GatewayValidationService> _logger;
 
     public GatewayValidationService(
-        IdentityDbContext dbContext,
+        IAppRegistrationRepository appRegistrationRepository,
         ILogger<GatewayValidationService> logger)
     {
-        _dbContext = dbContext;
+        _appRegistrationRepository = appRegistrationRepository;
         _logger = logger;
     }
 
@@ -26,7 +25,7 @@ public class GatewayValidationService
             return ValidationResult.Failure("AppSecret is required");
         }
 
-        var app = await _dbContext.AppRegistrations.FirstOrDefaultAsync(a => a.AppId == appId);
+        var app = await _appRegistrationRepository.GetByAppIdAsync(appId);
         if (app == null)
         {
             return ValidationResult.Failure("AppId not registered");
@@ -47,6 +46,6 @@ public class GatewayValidationService
             return ValidationResult.Failure("AppSecret mismatch");
         }
 
-        return ValidationResult.Success(new AccountEntity { Id = Guid.Empty }, "Gateway");
+        return ValidationResult.Success(new Database.Entity.AccountEntity { Id = Guid.Empty }, "Gateway");
     }
 }

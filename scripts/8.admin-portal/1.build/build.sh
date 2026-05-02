@@ -5,9 +5,11 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 PORTAL_DIR="$REPO_ROOT/admin_portal"
 STUDENT_CONTRACT_DIR="$REPO_ROOT/backend/ruoyu.student/src/Contract"
-IMAGE_TAG="20260501"
+IMAGE_TAG="20260502"
 IMAGE_NAME="ruoyu.admin:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-admin"
+
+SHARED_DIR="$REPO_ROOT/backend/shared/src/Ruoyu.Study.Shared"
 
 if [ ! -f "$PORTAL_DIR/AdminPortal.sln" ]; then
     echo "Error: AdminPortal.sln not found under build context: $PORTAL_DIR"
@@ -18,6 +20,12 @@ fi
 if [ ! -f "$STUDENT_CONTRACT_DIR/Ruoyu.Study.Student.Contract.csproj" ]; then
     echo "Error: Student contract project not found: $STUDENT_CONTRACT_DIR"
     echo "The Docker build context must include backend/ruoyu.student."
+    exit 1
+fi
+
+if [ ! -f "$SHARED_DIR/Ruoyu.Study.Shared.csproj" ]; then
+    echo "Error: Shared project not found: $SHARED_DIR"
+    echo "The Docker build context must include backend/shared."
     exit 1
 fi
 
