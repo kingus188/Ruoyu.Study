@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Management - Identity Admin</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="admin-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">QZ</div>
+        <span class="sidebar-title">Identity Admin</span>
+      </div>
+      <nav class="sidebar-nav">
+        <a class="nav-item active" href="dashboard.html">
+          <span class="nav-icon">👤</span>
+          <span>User Management</span>
+        </a>
+        <a class="nav-item" href="apps.html">
+          <span class="nav-icon">🧩</span>
+          <span>App Registration</span>
+        </a>
+        <a class="nav-item" href="callbacks.html">
+          <span class="nav-icon">🔗</span>
+          <span>Callback Management</span>
+        </a>
+        <a class="nav-item" href="tokens.html">
+          <span class="nav-icon">🗝️</span>
+          <span>Token Management</span>
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <div>admin</div>
+        <div style="margin-top:4px;opacity:.7">Last sync 14:32:05</div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-content">
+      <header class="top-header">
+        <span class="header-breadcrumb">User Management</span>
+        <div class="header-actions">
+          <button class="icon-btn">🔄</button>
+          <div class="status-badge">
+            <span class="status-dot"></span>
+            admin
+          </div>
+          <button class="icon-btn">🚪</button>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <!-- Warning Banner -->
+        <div class="alert alert-warning" style="margin-bottom:16px">
+          当前后端尚未配置 <code>AdminWeb:AdminUsernames</code> 白名单，任何有效的密码账号都可以登录管理后台。建议尽快收紧部署配置。
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon blue">👤</div>
+            <div class="stat-content">
+              <div class="stat-value">42</div>
+              <div class="stat-label">Total Users</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon green">🔓</div>
+            <div class="stat-content">
+              <div class="stat-value">38</div>
+              <div class="stat-label">Active Users</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon orange">🧩</div>
+            <div class="stat-content">
+              <div class="stat-value">5</div>
+              <div class="stat-label">Registered Apps</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon purple">🔗</div>
+            <div class="stat-content">
+              <div class="stat-value">4</div>
+              <div class="stat-label">Active Apps</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- User Management -->
+        <div class="split-layout">
+          <!-- Create Forms -->
+          <div class="create-forms-stack">
+            <div class="card">
+              <div class="card-header">
+                <span>➕ Create User</span>
+              </div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label>Username</label>
+                  <div class="input-wrap">
+                    <span class="icon">👤</span>
+                    <input type="text" placeholder="Enter username">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Password</label>
+                  <div class="input-wrap">
+                    <span class="icon">🔒</span>
+                    <input type="password" placeholder="Enter password">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Remark</label>
+                  <textarea class="input" rows="2" placeholder="Optional remark"></textarea>
+                </div>
+                <button class="btn btn-primary btn-small">➕ Create User</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span>➕ Create Phone Account</span>
+              </div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label>Phone Number</label>
+                  <div class="input-wrap">
+                    <span class="icon">📱</span>
+                    <input type="text" placeholder="Enter phone number">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Remark</label>
+                  <textarea class="input" rows="2" placeholder="Optional remark"></textarea>
+                </div>
+                <button class="btn btn-primary btn-small">➕ Create Phone Account</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- User Table -->
+          <div class="card table-card">
+            <div class="card-header">
+              <span>User List</span>
+              <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff">🔄 Refresh</button>
+            </div>
+            <div class="card-body">
+              <div class="filter-bar">
+                <div class="input-wrap">
+                  <span class="icon">🔍</span>
+                  <input type="text" placeholder="Search by username">
+                </div>
+                <div class="input-wrap">
+                  <span class="icon">🔍</span>
+                  <input type="text" placeholder="Search by phone">
+                </div>
+                <button class="btn btn-primary btn-small">🔍 Search</button>
+              </div>
+
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Username</th>
+                    <th>Phone</th>
+                    <th>Status</th>
+                    <th>Remark</th>
+                    <th>Created</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>alice</td>
+                    <td>13800138000</td>
+                    <td><span class="tag tag-success">● Active</span></td>
+                    <td>System admin</td>
+                    <td>2025/4/12 09:30</td>
+                    <td>
+                      <div class="table-actions">
+                        <button class="btn btn-link btn-small">✏️ Remark</button>
+                        <button class="btn btn-link btn-link-danger btn-small">Disable</button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>bob</td>
+                    <td>-</td>
+                    <td><span class="tag tag-success">● Active</span></td>
+                    <td>Developer account</td>
+                    <td>2025/4/10 14:22</td>
+                    <td>
+                      <div class="table-actions">
+                        <button class="btn btn-link btn-small">✏️ Remark</button>
+                        <button class="btn btn-link btn-link-danger btn-small">Disable</button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>charlie</td>
+                    <td>13900139000</td>
+                    <td><span class="tag tag-danger">● Disabled</span></td>
+                    <td>Temporarily locked</td>
+                    <td>2025/4/8 11:15</td>
+                    <td>
+                      <div class="table-actions">
+                        <button class="btn btn-link btn-small">✏️ Remark</button>
+                        <button class="btn btn-link btn-small" style="color:var(--success-color)">Enable</button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>david</td>
+                    <td>-</td>
+                    <td><span class="tag tag-success">● Active</span></td>
+                    <td>QA tester</td>
+                    <td>2025/4/5 16:45</td>
+                    <td>
+                      <div class="table-actions">
+                        <button class="btn btn-link btn-small">✏️ Remark</button>
+                        <button class="btn btn-link btn-link-danger btn-small">Disable</button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>eve</td>
+                    <td>13700137000</td>
+                    <td><span class="tag tag-success">● Active</span></td>
+                    <td>-</td>
+                    <td>2025/4/1 08:00</td>
+                    <td>
+                      <div class="table-actions">
+                        <button class="btn btn-link btn-small">✏️ Remark</button>
+                        <button class="btn btn-link btn-link-danger btn-small">Disable</button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="pagination-bar">
+                <button class="page-btn" disabled>‹</button>
+                <button class="page-btn active">1</button>
+                <button class="page-btn">2</button>
+                <button class="page-btn">3</button>
+                <button class="page-btn">›</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

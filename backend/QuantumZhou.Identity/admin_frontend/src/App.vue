@@ -62,10 +62,10 @@ const loginForm = reactive({
 })
 
 const navItems = [
-  { key: 'users', label: 'User Management', icon: User },
-  { key: 'apps', label: 'App Registration', icon: Connection },
-  { key: 'callbacks', label: 'Callback Management', icon: Link },
-  { key: 'tokens', label: 'Token Management', icon: Key },
+  { key: 'users', label: 'User Management', icon: '👤' },
+  { key: 'apps', label: 'App Registration', icon: '🧩' },
+  { key: 'callbacks', label: 'Callback Management', icon: '🔗' },
+  { key: 'tokens', label: 'Token Management', icon: '🗝️' },
 ]
 
 const currentNavLabel = computed(() => navItems.find((n) => n.key === activeTab.value)?.label ?? '')
@@ -160,18 +160,24 @@ async function restoreSession() {
 
 async function handleLogin() {
   if (!loginForm.username || !loginForm.password) {
-    ElMessage.warning('请输入用户名和密码。')
+    ElMessage.warning('请输入用户名和密码')
     return
   }
 
   loggingIn.value = true
   try {
-    session.value = await client.login(loginForm)
+    await client.adminLogin({
+      username: loginForm.username,
+      password: loginForm.password,
+      rememberMe: loginForm.rememberMe,
+    })
+    session.value = await client.getCurrentSession()
     isAuthenticated.value = true
-    ElMessage.success('登录成功。')
+    loginForm.username = ''
+    loginForm.password = ''
+    ElMessage.success('登录成功')
     await Promise.all([loadUsers(), loadApps()])
   } catch (error) {
-    resetAdminState()
     ElMessage.error(`登录失败: ${getErrorMessage(error)}`)
   } finally {
     loggingIn.value = false
@@ -180,30 +186,28 @@ async function handleLogin() {
 
 async function handleLogout() {
   try {
-    await client.logout()
+    await client.adminLogout()
+    ElMessage.success('已退出登录')
   } catch {
-    // ignore logout errors and clear local state
-  } finally {
-    resetAdminState()
-    loginForm.password = ''
-    ElMessage.info('已退出登录。')
+    // ignore
   }
+  resetAdminState()
 }
 
 async function loadUsers() {
   loadingUsers.value = true
   try {
-    const response = await client.getUsers({
+    const result = await client.listUsers({
       username: userFilters.username || undefined,
       phone: userFilters.phone || undefined,
       page: page.value,
       pageSize: pageSize.value,
     })
-    users.value = response.items
-    userTotal.value = response.total
+    users.value = result.users
+    userTotal.value = result.total
     updateRefreshTime()
   } catch (error) {
-    handleApiError('Failed to load users', error)
+    handleApiError('加载用户列表失败', error)
   } finally {
     loadingUsers.value = false
   }
@@ -212,35 +216,35 @@ async function loadUsers() {
 async function loadApps() {
   loadingApps.value = true
   try {
-    apps.value = await client.getApps()
+    apps.value = await client.listApps()
     updateRefreshTime()
   } catch (error) {
-    handleApiError('Failed to load apps', error)
+    handleApiError('加载应用列表失败', error)
   } finally {
     loadingApps.value = false
   }
 }
 
-function formatDate(timestamp?: number | null) {
-  if (!timestamp) return '-'
-  return new Date(timestamp * 1000).toLocaleString()
-}
-
 async function handleCreateUser() {
   if (!createUserForm.username || !createUserForm.password) {
-    ElMessage.warning('Please enter username and password.')
+    ElMessage.warning('请输入用户名和密码')
     return
   }
+
   creatingUser.value = true
   try {
-    await client.createUser(createUserForm)
-    ElMessage.success('User created successfully.')
+    await client.createUser({
+      username: createUserForm.username,
+      password: createUserForm.password,
+      remark: createUserForm.remark || undefined,
+    })
+    ElMessage.success('用户创建成功')
     createUserForm.username = ''
     createUserForm.password = ''
     createUserForm.remark = ''
     await loadUsers()
   } catch (error) {
-    handleApiError('Failed to create user', error)
+    handleApiError('创建用户失败', error)
   } finally {
     creatingUser.value = false
   }
@@ -248,161 +252,173 @@ async function handleCreateUser() {
 
 async function handleCreatePhoneUser() {
   if (!createPhoneUserForm.phone) {
-    ElMessage.warning('Please enter phone number.')
+    ElMessage.warning('请输入手机号')
     return
   }
+
   creatingPhoneUser.value = true
   try {
-    await client.createPhoneUser(createPhoneUserForm)
-    ElMessage.success('Phone account created successfully.')
+    await client.createPhoneUser({
+      phone: createPhoneUserForm.phone,
+      remark: createPhoneUserForm.remark || undefined,
+    })
+    ElMessage.success('手机账号创建成功')
     createPhoneUserForm.phone = ''
     createPhoneUserForm.remark = ''
     await loadUsers()
   } catch (error) {
-    handleApiError('Failed to create phone user', error)
+    handleApiError('创建手机账号失败', error)
   } finally {
     creatingPhoneUser.value = false
   }
 }
 
-async function handleUpdateRemark(row: AdminUser) {
+async function handleToggleUserStatus(user: AdminUser) {
+  const action = user.isActive ? '禁用' : '启用'
   try {
-    const result = await ElMessageBox.prompt('Enter new remark', 'Update Remark', {
-      inputValue: row.remark,
-      confirmButtonText: 'Save',
-      cancelButtonText: 'Cancel',
-    })
-    await client.updateUserRemark(row.userId, result.value)
-    ElMessage.success('Remark updated.')
+    await ElMessageBox.confirm(
+      `确定要${action}用户 "${user.username}" 吗？`,
+      'Confirm Action',
+      { confirmButtonText: '确认', cancelButtonText: '取消', type: 'warning' }
+    )
+  } catch {
+    return
+  }
+
+  try {
+    await client.toggleUserStatus(user.id)
+    ElMessage.success(`用户已${action}`)
     await loadUsers()
   } catch (error) {
-    if (error !== 'cancel' && error !== 'close') {
-      handleApiError('Failed to update remark', error)
-    }
+    handleApiError(`${action}用户失败`, error)
   }
 }
 
-async function handleToggleUserStatus(row: AdminUser) {
+async function handleUpdateRemark(user: AdminUser) {
   try {
-    await ElMessageBox.confirm(
-      `Are you sure you want to ${row.isActive ? 'disable' : 'enable'} user "${row.username}"?`,
-      'Confirm Action',
-      { confirmButtonText: 'Confirm', cancelButtonText: 'Cancel', type: 'warning' },
+    const { value } = await ElMessageBox.prompt(
+      'Enter new remark',
+      'Update Remark',
+      {
+        confirmButtonText: 'Save',
+        cancelButtonText: 'Cancel',
+        inputValue: user.remark || '',
+        inputValidator: (val) => val.length <= 200 || 'Remark must be less than 200 characters',
+      }
     )
-    await client.updateUserStatus(row.userId, !row.isActive)
-    ElMessage.success('User status updated.')
+    await client.updateUserRemark(user.id, value)
+    ElMessage.success('备注更新成功')
     await loadUsers()
-  } catch (error) {
-    if (error !== 'cancel' && error !== 'close') {
-      handleApiError('Failed to update status', error)
-    }
+  } catch (e: any) {
+    if (e !== 'cancel') handleApiError('更新备注失败', e)
   }
 }
 
 async function handleCreateApp() {
   if (!createAppForm.appName) {
-    ElMessage.warning('Please enter app name.')
+    ElMessage.warning('请输入应用名称')
     return
   }
+
   creatingApp.value = true
   try {
-    const result = await client.createApp(createAppForm)
-    latestCreatedAppSecret.value = result.appSecret
-    secretDialogTitle.value = 'App Created Successfully'
-    showSecretDialog.value = true
-    ElMessage.success('App created. Please save the AppSecret immediately.')
+    const result = await client.createApp({
+      appName: createAppForm.appName,
+      callbackUrl: createAppForm.callbackUrl || undefined,
+      ttlSeconds: createAppForm.ttlSeconds,
+    })
+    ElMessage.success('应用创建成功')
     createAppForm.appName = ''
     createAppForm.callbackUrl = ''
     createAppForm.ttlSeconds = 3600
+    latestCreatedAppSecret.value = result.appSecret
+    secretDialogTitle.value = 'App Created Successfully'
+    showSecretDialog.value = true
     await loadApps()
   } catch (error) {
-    handleApiError('Failed to create app', error)
+    handleApiError('创建应用失败', error)
   } finally {
     creatingApp.value = false
   }
 }
 
-async function handleDeleteApp(row: AdminApp) {
+async function handleResetSecret(app: AdminApp) {
   try {
     await ElMessageBox.confirm(
-      `Are you sure you want to delete app "${row.appName}" (${row.appId})? This action cannot be undone.`,
-      'Delete App',
-      { confirmButtonText: 'Delete', cancelButtonText: 'Cancel', type: 'warning' },
-    )
-    deletingApp.value = true
-    await client.deleteApp(row.appId)
-    ElMessage.success('App deleted.')
-    await loadApps()
-  } catch (error) {
-    if (error !== 'cancel' && error !== 'close') {
-      handleApiError('Failed to delete app', error)
-    }
-  } finally {
-    deletingApp.value = false
-  }
-}
-
-async function handleResetSecret(row: AdminApp) {
-  try {
-    await ElMessageBox.confirm(
-      `Are you sure you want to reset the secret for "${row.appName}" (${row.appId})? The current secret will become invalid immediately.`,
+      `确定要重置应用 "${app.appName}" (${app.appId}) 的 Secret 吗？当前 Secret 将立即失效。`,
       'Reset AppSecret',
-      { confirmButtonText: 'Reset', cancelButtonText: 'Cancel', type: 'warning' },
+      { confirmButtonText: 'Reset', cancelButtonText: 'Cancel', type: 'warning' }
     )
-    resettingSecret.value = true
-    const result = await client.resetAppSecret(row.appId)
+  } catch {
+    return
+  }
+
+  resettingSecret.value = true
+  try {
+    const result = await client.resetAppSecret(app.appId)
     latestCreatedAppSecret.value = result.appSecret
     secretDialogTitle.value = 'AppSecret Reset Successfully'
     showSecretDialog.value = true
-    ElMessage.success('AppSecret reset successfully.')
+    ElMessage.success('Secret 重置成功')
     await loadApps()
   } catch (error) {
-    if (error !== 'cancel' && error !== 'close') {
-      handleApiError('Failed to reset secret', error)
-    }
+    handleApiError('重置 Secret 失败', error)
   } finally {
     resettingSecret.value = false
   }
 }
 
-async function copySecret(text: string) {
+async function handleDeleteApp(app: AdminApp) {
   try {
-    await navigator.clipboard.writeText(text)
-    ElMessage.success('Secret copied to clipboard.')
+    await ElMessageBox.confirm(
+      `确定要删除应用 "${app.appName}" (${app.appId}) 吗？此操作不可撤销。`,
+      'Delete App',
+      { confirmButtonText: 'Delete', cancelButtonText: 'Cancel', type: 'warning' }
+    )
   } catch {
-    const textarea = document.createElement('textarea')
-    textarea.value = text
-    textarea.style.position = 'fixed'
-    textarea.style.opacity = '0'
-    document.body.appendChild(textarea)
-    textarea.select()
-    document.execCommand('copy')
-    document.body.removeChild(textarea)
-    ElMessage.success('Secret copied to clipboard.')
+    return
+  }
+
+  deletingApp.value = true
+  try {
+    await client.deleteApp(app.appId)
+    ElMessage.success('应用已删除')
+    await loadApps()
+  } catch (error) {
+    handleApiError('删除应用失败', error)
+  } finally {
+    deletingApp.value = false
   }
 }
 
 function fillCallbackForm(app: AdminApp) {
   callbackForm.appId = app.appId
-  callbackForm.callbackUrl = app.callbackUrl
-  callbackForm.ttlSeconds = 3600
+  callbackForm.callbackUrl = app.callbackUrl || ''
+  callbackForm.ttlSeconds = app.callbackExpiresAt
+    ? Math.max(1, Math.floor((new Date(app.callbackExpiresAt).getTime() - Date.now()) / 1000))
+    : 3600
   callbackForm.isActive = app.isActive
   activeTab.value = 'callbacks'
 }
 
 async function handleSaveCallback() {
   if (!callbackForm.appId) {
-    ElMessage.warning('Please select an app first.')
+    ElMessage.warning('请选择一个应用')
     return
   }
 
   savingCallback.value = true
   try {
-    await client.updateCallback(callbackForm.appId, callbackForm)
-    ElMessage.success('Callback configuration saved.')
+    await client.updateAppCallback({
+      appId: callbackForm.appId,
+      callbackUrl: callbackForm.callbackUrl || undefined,
+      ttlSeconds: callbackForm.ttlSeconds,
+      isActive: callbackForm.isActive,
+    })
+    ElMessage.success('回调配置保存成功')
     await loadApps()
   } catch (error) {
-    handleApiError('Failed to save callback', error)
+    handleApiError('保存回调配置失败', error)
   } finally {
     savingCallback.value = false
   }
@@ -410,91 +426,112 @@ async function handleSaveCallback() {
 
 async function handleRevokeToken() {
   if (!tokenForm.refreshToken) {
-    ElMessage.warning('Please enter a refresh token.')
+    ElMessage.warning('请输入要吊销的 Refresh Token')
     return
   }
 
   revokingToken.value = true
   try {
     await client.revokeRefreshToken(tokenForm.refreshToken)
-    ElMessage.success('Refresh token revoked.')
+    ElMessage.success('Token 吊销成功')
     tokenForm.refreshToken = ''
   } catch (error) {
-    handleApiError('Revocation failed', error)
+    handleApiError('吊销 Token 失败', error)
   } finally {
     revokingToken.value = false
   }
 }
 
-function handlePageChange(nextPage: number) {
-  page.value = nextPage
-  void loadUsers()
+function handlePageChange(newPage: number) {
+  page.value = newPage
+  loadUsers()
 }
 
-function handlePageSizeChange(nextPageSize: number) {
-  pageSize.value = nextPageSize
+function handlePageSizeChange(newSize: number) {
+  pageSize.value = newSize
   page.value = 1
-  void loadUsers()
+  loadUsers()
 }
 
-async function refreshAll() {
-  await Promise.all([loadUsers(), loadApps()])
-  ElMessage.success('Data refreshed.')
+function refreshAll() {
+  Promise.all([loadUsers(), loadApps()])
+}
+
+function formatDate(dateStr: string | null | undefined): string {
+  if (!dateStr) return '-'
+  try {
+    const d = new Date(dateStr)
+    return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  } catch {
+    return dateStr
+  }
+}
+
+function copySecret(secret: string) {
+  navigator.clipboard.writeText(secret).then(() => {
+    ElMessage.success('已复制到剪贴板')
+  })
 }
 
 onMounted(() => {
-  document.title = appTitle.value
-  void restoreSession()
+  restoreSession()
 })
 </script>
 
 <template>
   <div v-if="checkingSession" class="auth-page">
-    <el-card shadow="never" class="auth-card">
-      <div class="auth-loading">Checking admin session...</div>
-    </el-card>
+    <div class="auth-card">
+      <div class="auth-card-header">Checking session...</div>
+      <div class="auth-card-body">
+        <div class="auth-loading">Verifying login status, please wait...</div>
+      </div>
+    </div>
   </div>
 
   <div v-else-if="!isAuthenticated" class="auth-page">
-    <el-card shadow="never" class="auth-card">
-      <template #header>
-        <div class="panel-header">
-          <span><el-icon style="margin-right: 6px; vertical-align: middle"><Lock /></el-icon>Admin Sign In</span>
+    <div class="auth-card">
+      <div class="auth-card-header">
+        <span>🔐 Admin Sign In</span>
+      </div>
+      <div class="auth-card-body">
+        <div class="form-group">
+          <label>Username</label>
+          <div class="input-wrap">
+            <span class="icon">👤</span>
+            <input
+              v-model="loginForm.username"
+              type="text"
+              placeholder="Enter admin username"
+              :disabled="loggingIn"
+              @keyup.enter="handleLogin"
+            >
+          </div>
         </div>
-      </template>
 
-      <el-alert type="info" :closable="false" show-icon style="margin-bottom: 16px">
-        <template #title>
-          管理后台已切换为同源登录态模式。请直接使用后台账号登录，不再需要填写 AppId 或 AppSecret。
-        </template>
-      </el-alert>
+        <div class="form-group">
+          <label>Password</label>
+          <div class="input-wrap">
+            <span class="icon">🔒</span>
+            <input
+              v-model="loginForm.password"
+              type="password"
+              placeholder="Enter password"
+              :disabled="loggingIn"
+              @keyup.enter="handleLogin"
+            >
+          </div>
+        </div>
 
-      <el-form label-position="top" size="small" @submit.prevent="handleLogin">
-        <el-form-item label="Username">
-          <el-input v-model="loginForm.username" placeholder="Enter admin username" :disabled="loggingIn" size="small">
-            <template #prefix><el-icon><User /></el-icon></template>
-          </el-input>
-        </el-form-item>
-        <el-form-item label="Password">
-          <el-input
-            v-model="loginForm.password"
-            show-password
-            placeholder="Enter password"
-            :disabled="loggingIn"
-            size="small"
-            @keyup.enter="handleLogin"
-          >
-            <template #prefix><el-icon><Lock /></el-icon></template>
-          </el-input>
-        </el-form-item>
-        <el-checkbox v-model="loginForm.rememberMe" :disabled="loggingIn" size="small" style="margin-bottom: 16px">
-          Remember me for 7 days
-        </el-checkbox>
-        <el-button type="primary" :icon="Lock" :loading="loggingIn" size="small" style="width: 100%" @click="handleLogin">
-          {{ loggingIn ? 'Signing In...' : 'Sign In' }}
-        </el-button>
-      </el-form>
-    </el-card>
+        <label class="checkbox-wrap">
+          <input v-model="loginForm.rememberMe" type="checkbox" :disabled="loggingIn">
+          <span>Remember me for 7 days</span>
+        </label>
+
+        <button class="btn btn-primary" :disabled="loggingIn" @click="handleLogin">
+          {{ loggingIn ? 'Signing In...' : '🔐 Sign In' }}
+        </button>
+      </div>
+    </div>
   </div>
 
   <div v-else class="admin-layout">
@@ -511,7 +548,7 @@ onMounted(() => {
           :class="{ active: activeTab === item.key }"
           @click="activeTab = item.key; sidebarOpen = false"
         >
-          <el-icon><component :is="item.icon" /></el-icon>
+          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">{{ item.icon }}</span>
           <span>{{ item.label }}</span>
         </div>
       </nav>
@@ -525,60 +562,50 @@ onMounted(() => {
       <header class="top-header">
         <div style="display: flex; align-items: center; gap: 10px">
           <button class="mobile-toggle" @click="sidebarOpen = !sidebarOpen">
-            <el-icon size="18"><Menu /></el-icon>
+            <span style="font-size:18px">☰</span>
           </button>
           <span class="header-breadcrumb">{{ currentNavLabel }}</span>
         </div>
         <div class="header-actions">
-          <el-button :icon="RefreshRight" circle size="small" @click="refreshAll" />
+          <button class="icon-btn" @click="refreshAll">🔄</button>
           <div class="status-badge connected">
             <span class="status-dot" />
             {{ session?.username || 'Authenticated' }}
           </div>
-          <el-button :icon="SwitchButton" circle size="small" type="danger" @click="handleLogout" />
+          <button class="icon-btn" style="color:var(--danger-color)" @click="handleLogout">🚪</button>
         </div>
       </header>
 
       <main class="content-area">
-        <el-alert v-if="showWhitelistWarning" type="warning" :closable="false" show-icon style="margin-bottom: 16px">
-          <template #title>
-            当前后端尚未配置 `AdminWeb:AdminUsernames` 白名单，任何有效的密码账号都可以登录管理后台。建议尽快收紧部署配置。
-          </template>
-        </el-alert>
+        <div v-if="showWhitelistWarning" class="alert alert-warning" style="margin-bottom:16px">
+          当前后端尚未配置 <code>AdminWeb:AdminUsernames</code> 白名单，任何有效的密码账号都可以登录管理后台。建议尽快收紧部署配置。
+        </div>
 
         <!-- Stats Overview -->
         <div class="stats-grid">
           <div class="stat-card">
-            <div class="stat-icon blue">
-              <el-icon size="20"><User /></el-icon>
-            </div>
+            <div class="stat-icon blue">👤</div>
             <div class="stat-content">
               <div class="stat-value">{{ users.length }}</div>
               <div class="stat-label">Total Users</div>
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon green">
-              <el-icon size="20"><Unlock /></el-icon>
-            </div>
+            <div class="stat-icon green">🔓</div>
             <div class="stat-content">
               <div class="stat-value">{{ activeUsersCount }}</div>
               <div class="stat-label">Active Users</div>
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon orange">
-              <el-icon size="20"><Connection /></el-icon>
-            </div>
+            <div class="stat-icon orange">🧩</div>
             <div class="stat-content">
               <div class="stat-value">{{ apps.length }}</div>
               <div class="stat-label">Registered Apps</div>
             </div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon purple">
-              <el-icon size="20"><Link /></el-icon>
-            </div>
+            <div class="stat-icon purple">🔗</div>
             <div class="stat-content">
               <div class="stat-value">{{ activeAppsCount }}</div>
               <div class="stat-label">Active Apps</div>
@@ -590,323 +617,308 @@ onMounted(() => {
         <div v-if="activeTab === 'users'">
           <div class="split-layout">
             <div class="create-forms-stack">
-              <el-card shadow="never" class="create-card">
-                <template #header>
-                  <div class="panel-header">
-                    <span><el-icon style="margin-right: 6px; vertical-align: middle"><Plus /></el-icon>Create User</span>
+              <div class="card create-card">
+                <div class="card-header">➕ Create User</div>
+                <div class="card-body">
+                  <div class="form-group">
+                    <label>Username</label>
+                    <div class="input-wrap">
+                      <span class="icon">👤</span>
+                      <input v-model="createUserForm.username" type="text" placeholder="Enter username">
+                    </div>
                   </div>
-                </template>
-                <el-form class="compact-form" label-position="top" size="small">
-                  <el-form-item label="Username">
-                    <el-input v-model="createUserForm.username" placeholder="Enter username" size="small">
-                      <template #prefix><el-icon><User /></el-icon></template>
-                    </el-input>
-                  </el-form-item>
-                  <el-form-item label="Password">
-                    <el-input v-model="createUserForm.password" show-password placeholder="Enter password" size="small">
-                      <template #prefix><el-icon><Lock /></el-icon></template>
-                    </el-input>
-                  </el-form-item>
-                  <el-form-item label="Remark">
-                    <el-input v-model="createUserForm.remark" type="textarea" :rows="2" placeholder="Optional remark" size="small" />
-                  </el-form-item>
-                  <el-button
-                    type="primary"
-                    size="small"
-                    :icon="Plus"
-                    :loading="creatingUser"
-                    @click="handleCreateUser"
-                  >
-                    Create User
-                  </el-button>
-                </el-form>
-              </el-card>
+                  <div class="form-group">
+                    <label>Password</label>
+                    <div class="input-wrap">
+                      <span class="icon">🔒</span>
+                      <input v-model="createUserForm.password" type="password" placeholder="Enter password">
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label>Remark</label>
+                    <textarea v-model="createUserForm.remark" class="input" rows="2" placeholder="Optional remark" />
+                  </div>
+                  <button class="btn btn-primary btn-small" :disabled="creatingUser" @click="handleCreateUser">
+                    {{ creatingUser ? 'Creating...' : '➕ Create User' }}
+                  </button>
+                </div>
+              </div>
 
-              <el-card shadow="never" class="create-card">
-                <template #header>
-                  <div class="panel-header">
-                    <span><el-icon style="margin-right: 6px; vertical-align: middle"><Plus /></el-icon>Create Phone Account</span>
+              <div class="card create-card">
+                <div class="card-header">➕ Create Phone Account</div>
+                <div class="card-body">
+                  <div class="form-group">
+                    <label>Phone Number</label>
+                    <div class="input-wrap">
+                      <span class="icon">📱</span>
+                      <input v-model="createPhoneUserForm.phone" type="text" placeholder="Enter phone number">
+                    </div>
                   </div>
-                </template>
-                <el-form class="compact-form" label-position="top" size="small">
-                  <el-form-item label="Phone Number">
-                    <el-input v-model="createPhoneUserForm.phone" placeholder="Enter phone number" size="small">
-                      <template #prefix><el-icon><User /></el-icon></template>
-                    </el-input>
-                  </el-form-item>
-                  <el-form-item label="Remark">
-                    <el-input v-model="createPhoneUserForm.remark" type="textarea" :rows="2" placeholder="Optional remark" size="small" />
-                  </el-form-item>
-                  <el-button
-                    type="primary"
-                    size="small"
-                    :icon="Plus"
-                    :loading="creatingPhoneUser"
-                    @click="handleCreatePhoneUser"
-                  >
-                    Create Phone Account
-                  </el-button>
-                </el-form>
-              </el-card>
+                  <div class="form-group">
+                    <label>Remark</label>
+                    <textarea v-model="createPhoneUserForm.remark" class="input" rows="2" placeholder="Optional remark" />
+                  </div>
+                  <button class="btn btn-primary btn-small" :disabled="creatingPhoneUser" @click="handleCreatePhoneUser">
+                    {{ creatingPhoneUser ? 'Creating...' : '➕ Create Phone Account' }}
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <el-card shadow="never" class="table-card">
-              <template #header>
-                <div class="panel-header">
-                  <span>User List</span>
-                  <el-button size="small" :icon="RefreshRight" @click="loadUsers">Refresh</el-button>
+            <div class="card table-card">
+              <div class="card-header">
+                <span>User List</span>
+                <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff" @click="loadUsers">🔄 Refresh</button>
+              </div>
+              <div class="card-body">
+                <div class="filter-bar">
+                  <div class="input-wrap" style="width:180px">
+                    <span class="icon">🔍</span>
+                    <input v-model="userFilters.username" type="text" placeholder="Search by username">
+                  </div>
+                  <div class="input-wrap" style="width:180px">
+                    <span class="icon">🔍</span>
+                    <input v-model="userFilters.phone" type="text" placeholder="Search by phone">
+                  </div>
+                  <button class="btn btn-primary btn-small" @click="loadUsers">🔍 Search</button>
                 </div>
-              </template>
 
-              <div class="filter-bar">
-                <el-input v-model="userFilters.username" placeholder="Search by username" clearable size="small">
-                  <template #prefix><el-icon><Search /></el-icon></template>
-                </el-input>
-                <el-input v-model="userFilters.phone" placeholder="Search by phone" clearable size="small">
-                  <template #prefix><el-icon><Search /></el-icon></template>
-                </el-input>
-                <el-button type="primary" size="small" :icon="Search" @click="loadUsers">Search</el-button>
+                <table v-if="!loadingUsers" class="data-table" style="width:100%">
+                  <thead>
+                    <tr>
+                      <th>Username</th>
+                      <th>Phone</th>
+                      <th>Status</th>
+                      <th>Remark</th>
+                      <th>Created</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="user in users" :key="user.id">
+                      <td>{{ user.username }}</td>
+                      <td>{{ user.phone || '-' }}</td>
+                      <td>
+                        <span class="tag" :class="user.isActive ? 'tag-success' : 'tag-danger'">
+                          {{ user.isActive ? '● Active' : '● Disabled' }}
+                        </span>
+                      </td>
+                      <td>{{ user.remark || '-' }}</td>
+                      <td>{{ formatDate(user.createdAt) }}</td>
+                      <td>
+                        <div class="table-actions">
+                          <button class="btn btn-link btn-small" @click="handleUpdateRemark(user)">✏️ Remark</button>
+                          <button
+                            class="btn btn-link btn-small"
+                            :class="user.isActive ? 'btn-link-danger' : ''"
+                            :style="!user.isActive ? 'color:var(--success-color)' : ''"
+                            @click="handleToggleUserStatus(user)"
+                          >
+                            {{ user.isActive ? 'Disable' : 'Enable' }}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                    <tr v-if="users.length === 0">
+                      <td colspan="6" style="text-align:center;color:var(--text-secondary);padding:24px">No users found</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div v-else style="text-align:center;padding:40px;color:var(--text-secondary)">Loading...</div>
+
+                <div class="pagination-bar">
+                  <button class="page-btn" :disabled="page <= 1" @click="handlePageChange(page - 1)">‹</button>
+                  <button
+                    v-for="p in [1, 2, 3]"
+                    :key="p"
+                    class="page-btn"
+                    :class="{ active: page === p }"
+                    @click="handlePageChange(p)"
+                  >
+                    {{ p }}
+                  </button>
+                  <button class="page-btn" @click="handlePageChange(page + 1)">›</button>
+                </div>
               </div>
-
-              <el-table :data="users" v-loading="loadingUsers" empty-text="No users found" class="data-table" size="small" style="width: 100%">
-                <el-table-column prop="username" label="Username" min-width="140" />
-                <el-table-column prop="phone" label="Phone" min-width="140" />
-                <el-table-column label="Status" width="100">
-                  <template #default="{ row }">
-                    <el-tag :type="row.isActive ? 'success' : 'danger'" size="small" effect="light">
-                      <el-icon style="margin-right: 4px; vertical-align: middle"><component :is="row.isActive ? Unlock : Lock" /></el-icon>
-                      {{ row.isActive ? 'Active' : 'Disabled' }}
-                    </el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="remark" label="Remark" min-width="180" show-overflow-tooltip />
-                <el-table-column label="Created" min-width="160">
-                  <template #default="{ row }">{{ formatDate(row.createdAt) }}</template>
-                </el-table-column>
-                <el-table-column label="Actions" width="180" fixed="right">
-                  <template #default="{ row }">
-                    <div class="table-actions">
-                      <el-button link type="primary" size="small" :icon="EditPen" @click="handleUpdateRemark(row)">Remark</el-button>
-                      <el-button link :type="row.isActive ? 'danger' : 'success'" size="small" @click="handleToggleUserStatus(row)">
-                        {{ row.isActive ? 'Disable' : 'Enable' }}
-                      </el-button>
-                    </div>
-                  </template>
-                </el-table-column>
-              </el-table>
-
-              <div class="pagination-bar">
-                <el-pagination
-                  background
-                  layout="total, sizes, prev, pager, next"
-                  :total="userTotal"
-                  :page-size="pageSize"
-                  :current-page="page"
-                  :page-sizes="[10, 20, 50, 100]"
-                  size="small"
-                  @current-change="handlePageChange"
-                  @size-change="handlePageSizeChange"
-                />
-              </div>
-            </el-card>
+            </div>
           </div>
         </div>
 
         <!-- App Registration -->
         <div v-if="activeTab === 'apps'">
           <div class="split-layout">
-            <el-card shadow="never" class="create-card">
-              <template #header>
-                <div class="panel-header">
-                  <span><el-icon style="margin-right: 6px; vertical-align: middle"><Plus /></el-icon>Create App</span>
+            <div class="card create-card">
+              <div class="card-header">➕ Create App</div>
+              <div class="card-body">
+                <div class="form-group">
+                  <label>App Name</label>
+                  <div class="input-wrap">
+                    <span class="icon">🧩</span>
+                    <input v-model="createAppForm.appName" type="text" placeholder="Enter app name">
+                  </div>
                 </div>
-              </template>
-              <el-form class="compact-form" label-position="top" size="small">
-                <el-form-item label="App Name">
-                  <el-input v-model="createAppForm.appName" placeholder="Enter app name" size="small">
-                    <template #prefix><el-icon><Connection /></el-icon></template>
-                  </el-input>
-                </el-form-item>
-                <el-form-item label="Initial Callback URL">
-                  <el-input v-model="createAppForm.callbackUrl" placeholder="Optional" size="small">
-                    <template #prefix><el-icon><Link /></el-icon></template>
-                  </el-input>
-                </el-form-item>
-                <el-form-item label="Callback TTL (seconds)">
-                  <el-input-number v-model="createAppForm.ttlSeconds" :min="1" :step="300" size="small" style="width: 100%" />
-                </el-form-item>
-                <el-button
-                  type="primary"
-                  size="small"
-                  :icon="Plus"
-                  :loading="creatingApp"
-                  @click="handleCreateApp"
-                >
-                  Create App
-                </el-button>
-              </el-form>
-            </el-card>
-
-            <el-card shadow="never" class="table-card">
-              <template #header>
-                <div class="panel-header">
-                  <span>App List</span>
-                  <el-button size="small" :icon="RefreshRight" @click="loadApps">Refresh</el-button>
+                <div class="form-group">
+                  <label>Initial Callback URL</label>
+                  <div class="input-wrap">
+                    <span class="icon">🔗</span>
+                    <input v-model="createAppForm.callbackUrl" type="text" placeholder="Optional">
+                  </div>
                 </div>
-              </template>
+                <div class="form-group">
+                  <label>Callback TTL (seconds)</label>
+                  <div class="input-wrap">
+                    <input v-model.number="createAppForm.ttlSeconds" type="number" min="1" step="300" style="padding-left:8px">
+                  </div>
+                </div>
+                <button class="btn btn-primary btn-small" :disabled="creatingApp" @click="handleCreateApp">
+                  {{ creatingApp ? 'Creating...' : '➕ Create App' }}
+                </button>
+              </div>
+            </div>
 
-              <el-table :data="apps" v-loading="loadingApps" empty-text="No apps registered" class="data-table" size="small" style="width: 100%">
-                <el-table-column prop="appName" label="App Name" min-width="160" />
-                <el-table-column prop="appId" label="AppId" min-width="200" show-overflow-tooltip />
-                <el-table-column prop="callbackUrl" label="Callback URL" min-width="200" show-overflow-tooltip />
-                <el-table-column label="Status" width="90">
-                  <template #default="{ row }">
-                    <el-tag :type="row.isActive ? 'success' : 'danger'" size="small" effect="light">
-                      {{ row.isActive ? 'Active' : 'Disabled' }}
-                    </el-tag>
-                  </template>
-                </el-table-column>
-                <el-table-column label="Callback Expires" min-width="160">
-                  <template #default="{ row }">{{ formatDate(row.callbackExpiresAt) }}</template>
-                </el-table-column>
-                <el-table-column label="Actions" width="220" fixed="right">
-                  <template #default="{ row }">
-                    <div class="table-actions">
-                      <el-button link type="primary" size="small" :icon="Setting" @click="fillCallbackForm(row)">Configure</el-button>
-                      <el-button link type="warning" size="small" :loading="resettingSecret" @click="handleResetSecret(row)">
-                        Reset
-                      </el-button>
-                      <el-button link type="danger" size="small" :loading="deletingApp" @click="handleDeleteApp(row)">
-                        <el-icon><Delete /></el-icon>
-                      </el-button>
-                    </div>
-                  </template>
-                </el-table-column>
-              </el-table>
-            </el-card>
+            <div class="card table-card">
+              <div class="card-header">
+                <span>App List</span>
+                <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff" @click="loadApps">🔄 Refresh</button>
+              </div>
+              <div class="card-body">
+                <table v-if="!loadingApps" class="data-table" style="width:100%">
+                  <thead>
+                    <tr>
+                      <th>App Name</th>
+                      <th>AppId</th>
+                      <th>Callback URL</th>
+                      <th>Status</th>
+                      <th>Callback Expires</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="app in apps" :key="app.appId">
+                      <td>{{ app.appName }}</td>
+                      <td>{{ app.appId }}</td>
+                      <td>{{ app.callbackUrl || '-' }}</td>
+                      <td>
+                        <span class="tag" :class="app.isActive ? 'tag-success' : 'tag-danger'">
+                          {{ app.isActive ? 'Active' : 'Disabled' }}
+                        </span>
+                      </td>
+                      <td>{{ formatDate(app.callbackExpiresAt) }}</td>
+                      <td>
+                        <div class="table-actions">
+                          <button class="btn btn-link btn-small" @click="fillCallbackForm(app)">⚙️ Configure</button>
+                          <button class="btn btn-link btn-link-warning btn-small" :disabled="resettingSecret" @click="handleResetSecret(app)">Reset</button>
+                          <button class="btn btn-link btn-link-danger btn-small" :disabled="deletingApp" @click="handleDeleteApp(app)">🗑️</button>
+                        </div>
+                      </td>
+                    </tr>
+                    <tr v-if="apps.length === 0">
+                      <td colspan="6" style="text-align:center;color:var(--text-secondary);padding:24px">No apps registered</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div v-else style="text-align:center;padding:40px;color:var(--text-secondary)">Loading...</div>
+              </div>
+            </div>
           </div>
         </div>
 
         <!-- Callback Management -->
         <div v-if="activeTab === 'callbacks'">
-          <el-card shadow="never">
-            <template #header>
-              <div class="panel-header">
-                <span><el-icon style="margin-right: 6px; vertical-align: middle"><Link /></el-icon>Callback Configuration</span>
-                <el-button size="small" :icon="RefreshRight" @click="loadApps">Refresh Apps</el-button>
-              </div>
-            </template>
-
-            <el-form label-position="top" class="callback-grid compact-form" size="small">
-              <el-form-item label="Select App">
-                <el-select v-model="callbackForm.appId" placeholder="Select an app" size="small" style="width: 100%">
-                  <el-option
-                    v-for="app in apps"
-                    :key="app.appId"
-                    :label="`${app.appName} (${app.appId})`"
-                    :value="app.appId"
-                  />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="Callback URL">
-                <el-input v-model="callbackForm.callbackUrl" placeholder="Leave empty to clear callback config" size="small">
-                  <template #prefix><el-icon><Link /></el-icon></template>
-                </el-input>
-              </el-form-item>
-              <el-form-item label="TTL (seconds)">
-                <el-input-number v-model="callbackForm.ttlSeconds" :min="1" :step="300" size="small" style="width: 100%" />
-              </el-form-item>
-              <el-form-item label="App Status">
-                <el-switch
-                  v-model="callbackForm.isActive"
-                  active-text="Active"
-                  inactive-text="Disabled"
-                  inline-prompt
-                  size="small"
-                  style="--el-switch-on-color: #10b981; --el-switch-off-color: #ef4444"
-                />
-              </el-form-item>
-            </el-form>
-
-            <el-alert v-if="selectedApp" type="info" :closable="false" show-icon style="margin-top: 12px">
-              <template #title>
-                <strong>Selected: {{ selectedApp.appName }}</strong>
-              </template>
-              Current callback: {{ selectedApp.callbackUrl || 'Not configured' }}, expires: {{ formatDate(selectedApp.callbackExpiresAt) }}
-            </el-alert>
-
-            <div class="callback-actions">
-              <el-button
-                type="primary"
-                size="small"
-                :icon="Setting"
-                :loading="savingCallback"
-                @click="handleSaveCallback"
-              >
-                Save Callback Config
-              </el-button>
+          <div class="card">
+            <div class="card-header">
+              <span>🔗 Callback Configuration</span>
+              <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff" @click="loadApps">🔄 Refresh Apps</button>
             </div>
-          </el-card>
+            <div class="card-body">
+              <div class="callback-grid">
+                <div class="form-group">
+                  <label>Select App</label>
+                  <div class="select-wrap">
+                    <select v-model="callbackForm.appId">
+                      <option value="">Select an app</option>
+                      <option v-for="app in apps" :key="app.appId" :value="app.appId">
+                        {{ app.appName }} ({{ app.appId }})
+                      </option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Callback URL</label>
+                  <div class="input-wrap">
+                    <span class="icon">🔗</span>
+                    <input v-model="callbackForm.callbackUrl" type="text" placeholder="Leave empty to clear callback config">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>TTL (seconds)</label>
+                  <div class="input-wrap">
+                    <input v-model.number="callbackForm.ttlSeconds" type="number" min="1" step="300" style="padding-left:8px">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>App Status</label>
+                  <div class="switch-wrap">
+                    <label class="switch">
+                      <input v-model="callbackForm.isActive" type="checkbox">
+                      <span class="slider" />
+                    </label>
+                    <span>{{ callbackForm.isActive ? 'Active' : 'Disabled' }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="selectedApp" class="alert alert-info" style="margin-top:12px">
+                <strong>Selected: {{ selectedApp.appName }}</strong><br>
+                Current callback: {{ selectedApp.callbackUrl || 'Not configured' }}, expires: {{ formatDate(selectedApp.callbackExpiresAt) }}
+              </div>
+
+              <div class="callback-actions">
+                <button class="btn btn-primary btn-small" :disabled="savingCallback" @click="handleSaveCallback">
+                  {{ savingCallback ? 'Saving...' : '⚙️ Save Callback Config' }}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Token Management -->
         <div v-if="activeTab === 'tokens'">
-          <el-card shadow="never" class="token-panel">
-            <template #header>
-              <div class="panel-header">
-                <span><el-icon style="margin-right: 6px; vertical-align: middle"><Key /></el-icon>Revoke Refresh Token</span>
+          <div class="card token-panel">
+            <div class="card-header">🗝️ Revoke Refresh Token</div>
+            <div class="card-body">
+              <div class="alert alert-warning" style="margin-bottom:16px">
+                <strong>Security Warning</strong><br>
+                Revoking a refresh token will immediately invalidate it. The user will need to re-authenticate.
               </div>
-            </template>
-            <el-alert
-              title="Security Warning"
-              type="warning"
-              :closable="false"
-              show-icon
-              style="margin-bottom: 16px"
-            >
-              Revoking a refresh token will immediately invalidate it. The user will need to re-authenticate.
-            </el-alert>
-            <el-form class="compact-form" label-position="top" size="small">
-              <el-form-item label="Refresh Token">
-                <el-input
-                  v-model="tokenForm.refreshToken"
-                  type="textarea"
-                  :rows="4"
-                  placeholder="Paste the refresh token to revoke"
-                  size="small"
-                />
-              </el-form-item>
-              <el-button
-                type="danger"
-                size="small"
-                :icon="Delete"
-                :loading="revokingToken"
-                @click="handleRevokeToken"
-              >
-                Revoke Token
-              </el-button>
-            </el-form>
-          </el-card>
+              <div class="form-group">
+                <label>Refresh Token</label>
+                <textarea v-model="tokenForm.refreshToken" class="input" rows="4" placeholder="Paste the refresh token to revoke" />
+              </div>
+              <button class="btn btn-danger btn-small" :disabled="revokingToken" @click="handleRevokeToken">
+                {{ revokingToken ? 'Revoking...' : '🗑️ Revoke Token' }}
+              </button>
+            </div>
+          </div>
         </div>
       </main>
     </div>
 
     <!-- Secret Dialog -->
-    <el-dialog v-model="showSecretDialog" :title="secretDialogTitle" width="520px" :close-on-click-modal="false" class="compact-dialog">
-      <el-alert type="warning" show-icon :closable="false">
-        <template #title>
-          AppSecret is shown only once. Please copy and save it in a secure location.
-        </template>
-      </el-alert>
-      <div class="secret-dialog-body">
-        <code class="secret-text">{{ latestCreatedAppSecret }}</code>
+    <div v-if="showSecretDialog" class="dialog-overlay" @click.self="showSecretDialog = false">
+      <div class="dialog">
+        <div class="dialog-header">{{ secretDialogTitle }}</div>
+        <div class="dialog-body">
+          <div class="alert alert-warning" style="margin-bottom:12px">
+            AppSecret is shown only once. Please copy and save it in a secure location.
+          </div>
+          <code class="secret-text">{{ latestCreatedAppSecret }}</code>
+        </div>
+        <div class="dialog-footer">
+          <button class="btn btn-primary btn-small" @click="copySecret(latestCreatedAppSecret)">📋 Copy Secret</button>
+          <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff" @click="showSecretDialog = false">Close</button>
+        </div>
       </div>
-      <template #footer>
-        <el-button type="primary" size="small" :icon="CopyDocument" @click="copySecret(latestCreatedAppSecret)">
-          Copy Secret
-        </el-button>
-        <el-button size="small" @click="showSecretDialog = false">Close</el-button>
-      </template>
-    </el-dialog>
+    </div>
   </div>
 </template>

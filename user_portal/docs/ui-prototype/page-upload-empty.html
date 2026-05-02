@@ -6,30 +6,116 @@
   <title>上传页 - 空状态 | 若愚智析</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
+
+    html, body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, 'Noto Sans SC', sans-serif;
-      background-color: #fafaf9;
-      background-image: radial-gradient(ellipse at 50% 50%, rgba(245, 243, 240, 0.5) 0%, transparent 70%);
-      min-height: 100vh;
-      min-height: 100dvh;
-      overflow-x: hidden;
-      width: 100%;
+      background: #e7e5e4;
+      height: 100vh;
+      overflow: hidden;
     }
+
+    /* ========== 设备切换器 ========== */
+    .device-switcher {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 48px;
+      background: #292524;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      z-index: 1000;
+      padding: 0 16px;
+    }
+    .device-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border: 1px solid #57534e;
+      background: transparent;
+      border-radius: 8px;
+      color: #a8a29e;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .device-btn:hover { border-color: #78716c; color: #d6d3d1; }
+    .device-btn.active { background: #44403c; border-color: #44403c; color: #ffffff; }
+    .device-label { font-size: 12px; color: #78716c; margin-left: 8px; }
+
+    /* ========== 设备框架 ========== */
+    .preview-area {
+      position: fixed;
+      top: 48px; left: 0; right: 0; bottom: 0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 24px;
+      overflow: auto;
+    }
+
+    .device-frame {
+      background: #fafaf9;
+      position: relative;
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      overflow: hidden;
+    }
+
+    /* 手机模式 */
+    .device-frame.mobile {
+      width: 375px;
+      height: 812px;
+      border-radius: 40px;
+      border: 12px solid #1c1917;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    }
+    .device-frame.mobile::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 50%; transform: translateX(-50%);
+      width: 150px; height: 28px;
+      background: #1c1917;
+      border-radius: 0 0 20px 20px;
+      z-index: 10;
+    }
+
+    /* PC模式 */
+    .device-frame.desktop {
+      width: 100%;
+      height: 100%;
+      border-radius: 0;
+      border: none;
+      box-shadow: none;
+      max-width: 1280px;
+    }
+    .device-frame.desktop::before { display: none; }
+
+    /* 内部滚动容器 */
+    .device-content {
+      width: 100%; height: 100%;
+      overflow-y: auto;
+      overflow-x: hidden;
+      position: relative;
+    }
+    .device-frame.mobile .device-content {
+      border-radius: 28px;
+    }
+    .device-frame.mobile .device-content::-webkit-scrollbar { width: 0; }
+
+    /* ========== 页面样式 ========== */
     .app-container {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: flex-start;
-      min-height: 100vh;
-      min-height: 100dvh;
+      min-height: 100%;
       position: relative;
       padding-top: max(24px, 4vh);
       padding-bottom: 40px;
       gap: 0;
     }
-    @media (min-width: 768px) {
-      .app-container { justify-content: center; padding-top: 0; padding-bottom: 0; gap: 8px; }
-    }
+    .desktop .app-container { justify-content: center; padding-top: 0; padding-bottom: 0; gap: 8px; }
 
     /* 品牌头部 */
     .brand-header {
@@ -51,10 +137,8 @@
       letter-spacing: 0.25em;
       text-transform: uppercase;
     }
-    @media (min-width: 768px) {
-      .brand-header { margin-bottom: 8px; }
-      .brand-name { font-size: 18px; }
-    }
+    .desktop .brand-header { margin-bottom: 8px; }
+    .desktop .brand-name { font-size: 18px; }
 
     /* 当前学生条 */
     .current-student-bar {
@@ -140,7 +224,7 @@
 
     /* 上传区域 */
     .tab-panel { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 0 16px; margin-top: 24px; }
-    @media (min-width: 768px) { .tab-panel { margin-top: 0; } }
+    .desktop .tab-panel { margin-top: 0; }
 
     .upload-zone-wrapper {
       display: flex;
@@ -188,7 +272,7 @@
       stroke: #8c857e;
       transform: translateY(-3px);
     }
-    @media (min-width: 768px) { .upload-icon { width: 64px; height: 64px; } }
+    .desktop .upload-icon { width: 64px; height: 64px; }
     .upload-text {
       text-align: center;
       color: #78716c;
@@ -205,7 +289,7 @@
       margin-top: 6px;
     }
     .desktop-only { display: none; }
-    @media (min-width: 768px) { .desktop-only { display: block; } }
+    .desktop .desktop-only { display: block; }
 
     /* 浮动粒子 */
     .floating-particles {
@@ -235,7 +319,7 @@
     /* 返回链接 */
     .back-link {
       position: fixed;
-      top: 16px;
+      top: 64px;
       left: 16px;
       display: flex;
       align-items: center;
@@ -256,7 +340,7 @@
     /* 场景标签 */
     .scene-tag {
       position: fixed;
-      top: 16px;
+      top: 64px;
       right: 16px;
       padding: 6px 14px;
       background: #f0fdf4;
@@ -270,6 +354,106 @@
   </style>
 </head>
 <body>
+  <!-- 设备切换器 -->
+  <div class="device-switcher">
+    <button class="device-btn active" data-device="mobile" onclick="switchDevice('mobile')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+      手机
+    </button>
+    <button class="device-btn" data-device="desktop" onclick="switchDevice('desktop')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      PC
+    </button>
+    <span class="device-label">点击切换预览设备</span>
+  </div>
+
+  <!-- 预览区域 -->
+  <div class="preview-area">
+    <div class="device-frame mobile" id="deviceFrame">
+      <div class="device-content">
+        <div class="app-container">
+          <!-- 浮动粒子背景 -->
+          <div class="floating-particles">
+            <div class="particle" style="left:10%;top:20%;animation-delay:0s;animation-duration:18s"></div>
+            <div class="particle" style="left:30%;top:60%;animation-delay:3s;animation-duration:22s"></div>
+            <div class="particle" style="left:50%;top:30%;animation-delay:7s;animation-duration:16s"></div>
+            <div class="particle" style="left:70%;top:80%;animation-delay:12s;animation-duration:20s"></div>
+            <div class="particle" style="left:90%;top:40%;animation-delay:5s;animation-duration:19s"></div>
+            <div class="particle" style="left:20%;top:90%;animation-delay:9s;animation-duration:21s"></div>
+            <div class="particle" style="left:60%;top:10%;animation-delay:15s;animation-duration:17s"></div>
+            <div class="particle" style="left:80%;top:70%;animation-delay:2s;animation-duration:23s"></div>
+          </div>
+
+          <!-- 顶部区域 -->
+          <div style="display:flex;flex-direction:column;align-items:center;width:100%;">
+            <header class="brand-header">
+              <h1 class="brand-name">若愚智析</h1>
+              <p class="brand-subtitle">RuoYu ZhiXi</p>
+            </header>
+
+            <!-- 当前学生提示条 -->
+            <div class="current-student-bar">
+              <div class="student-bar-content">
+                <div style="display:flex;align-items:center;min-width:0;">
+                  <span class="student-bar-name">张小明</span>
+                </div>
+                <div class="student-bar-action">
+                  <span>切换</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <!-- 页面标签导航 -->
+            <div class="page-tabs">
+              <button class="tab-btn active">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+                <span>上传</span>
+              </button>
+              <button class="tab-btn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="8" y1="6" x2="21" y2="6"/>
+                  <line x1="8" y1="12" x2="21" y2="12"/>
+                  <line x1="8" y1="18" x2="21" y2="18"/>
+                  <line x1="3" y1="6" x2="3.01" y2="6"/>
+                  <line x1="3" y1="12" x2="3.01" y2="12"/>
+                  <line x1="3" y1="18" x2="3.01" y2="18"/>
+                </svg>
+                <span>错题本</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 页面内容 -->
+          <div class="tab-panel">
+            <div class="upload-zone-wrapper">
+              <div class="upload-zone">
+                <div class="upload-content">
+                  <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                  </svg>
+                  <div class="upload-text">
+                    点击上传或拍照
+                    <span class="upload-hint">最多 9 张</span>
+                    <span class="upload-hint desktop-only">支持 JPG、PNG 格式</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <a href="index.html" class="back-link">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <polyline points="15 18 9 12 15 6"/>
@@ -278,84 +462,18 @@
   </a>
   <div class="scene-tag">上传页 · 空状态</div>
 
-  <div class="app-container">
-    <!-- 浮动粒子背景 -->
-    <div class="floating-particles">
-      <div class="particle" style="left:10%;top:20%;animation-delay:0s;animation-duration:18s"></div>
-      <div class="particle" style="left:30%;top:60%;animation-delay:3s;animation-duration:22s"></div>
-      <div class="particle" style="left:50%;top:30%;animation-delay:7s;animation-duration:16s"></div>
-      <div class="particle" style="left:70%;top:80%;animation-delay:12s;animation-duration:20s"></div>
-      <div class="particle" style="left:90%;top:40%;animation-delay:5s;animation-duration:19s"></div>
-      <div class="particle" style="left:20%;top:90%;animation-delay:9s;animation-duration:21s"></div>
-      <div class="particle" style="left:60%;top:10%;animation-delay:15s;animation-duration:17s"></div>
-      <div class="particle" style="left:80%;top:70%;animation-delay:2s;animation-duration:23s"></div>
-    </div>
+  <script>
+    function switchDevice(device) {
+      const frame = document.getElementById('deviceFrame');
+      const btns = document.querySelectorAll('.device-btn');
 
-    <!-- 顶部区域 -->
-    <div style="display:flex;flex-direction:column;align-items:center;width:100%;">
-      <header class="brand-header">
-        <h1 class="brand-name">若愚智析</h1>
-        <p class="brand-subtitle">RuoYu ZhiXi</p>
-      </header>
+      btns.forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.device === device);
+      });
 
-      <!-- 当前学生提示条 -->
-      <div class="current-student-bar">
-        <div class="student-bar-content">
-          <div style="display:flex;align-items:center;min-width:0;">
-            <span class="student-bar-name">张小明</span>
-          </div>
-          <div class="student-bar-action">
-            <span>切换</span>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <polyline points="9 18 15 12 9 6"/>
-            </svg>
-          </div>
-        </div>
-      </div>
-
-      <!-- 页面标签导航 -->
-      <div class="page-tabs">
-        <button class="tab-btn active">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="17 8 12 3 7 8"/>
-            <line x1="12" y1="3" x2="12" y2="15"/>
-          </svg>
-          <span>上传</span>
-        </button>
-        <button class="tab-btn">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="8" y1="6" x2="21" y2="6"/>
-            <line x1="8" y1="12" x2="21" y2="12"/>
-            <line x1="8" y1="18" x2="21" y2="18"/>
-            <line x1="3" y1="6" x2="3.01" y2="6"/>
-            <line x1="3" y1="12" x2="3.01" y2="12"/>
-            <line x1="3" y1="18" x2="3.01" y2="18"/>
-          </svg>
-          <span>错题本</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- 页面内容 -->
-    <div class="tab-panel">
-      <div class="upload-zone-wrapper">
-        <div class="upload-zone">
-          <div class="upload-content">
-            <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="17 8 12 3 7 8"/>
-              <line x1="12" y1="3" x2="12" y2="15"/>
-            </svg>
-            <div class="upload-text">
-              点击上传或拍照
-              <span class="upload-hint">最多 9 张</span>
-              <span class="upload-hint desktop-only">支持 JPG、PNG 格式</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
+      frame.classList.remove('mobile', 'desktop');
+      frame.classList.add(device);
+    }
+  </script>
 </body>
 </html>

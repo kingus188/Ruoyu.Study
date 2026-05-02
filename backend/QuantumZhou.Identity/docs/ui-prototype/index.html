@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QuantumZhou.Identity - Admin UI Prototype</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .prototype-index {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 48px 24px;
+    }
+    .prototype-header {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+    .prototype-header .logo-mark {
+      width: 56px;
+      height: 56px;
+      background: var(--primary-color);
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 700;
+      font-size: 22px;
+      margin-bottom: 16px;
+    }
+    .prototype-header h1 {
+      font-size: 30px;
+      margin: 0 0 8px;
+      letter-spacing: -0.5px;
+    }
+    .prototype-header p {
+      color: var(--text-secondary);
+      margin: 0;
+      font-size: 15px;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin: 32px 0 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .scene-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .scene-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 22px;
+      text-decoration: none;
+      color: inherit;
+      transition: box-shadow .15s ease, transform .15s ease, border-color .15s ease;
+      display: flex;
+      flex-direction: column;
+    }
+    .scene-card:hover {
+      box-shadow: 0 4px 16px rgba(0,0,0,.08);
+      transform: translateY(-2px);
+      border-color: #c7d2fe;
+    }
+    .scene-card-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .scene-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .scene-icon.blue { background: #dbeafe; }
+    .scene-icon.green { background: #d1fae5; }
+    .scene-icon.orange { background: #ffedd5; }
+    .scene-icon.purple { background: #f3e8ff; }
+    .scene-icon.red { background: #fee2e2; }
+    .scene-icon.gray { background: #f3f4f6; }
+    .scene-card h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .scene-card p {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      flex: 1;
+    }
+    .scene-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .scene-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: var(--primary-light);
+      color: var(--primary-color);
+    }
+    .scene-tag.auth { background: #dbeafe; color: #1d4ed8; }
+    .scene-tag.main { background: #d1fae5; color: #065f46; }
+    .scene-tag.overlay { background: #f3e8ff; color: #7c3aed; }
+    .scene-link-hint {
+      font-size: 12px;
+      color: var(--primary-color);
+      font-weight: 500;
+      opacity: 0;
+      transition: opacity .15s;
+    }
+    .scene-card:hover .scene-link-hint {
+      opacity: 1;
+    }
+    .prototype-footer {
+      text-align: center;
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+    .prototype-footer code {
+      background: #f3f4f6;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+    @media (max-width: 640px) {
+      .scene-grid { grid-template-columns: 1fr; }
+      .prototype-header h1 { font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="prototype-index">
+    <header class="prototype-header">
+      <div class="logo-mark">QZ</div>
+      <h1>QuantumZhou.Identity 界面原型</h1>
+      <p>Admin 管理后台各场景静态页面预览与交互设计沟通</p>
+    </header>
+
+    <div class="section-title">认证与核心页面</div>
+    <div class="scene-grid">
+      <a class="scene-card" href="login.html">
+        <div class="scene-card-header">
+          <div class="scene-icon blue">🔐</div>
+          <h3>登录页面</h3>
+        </div>
+        <p>管理员登录界面，包含用户名密码输入、记住我选项，以及同源登录态模式提示。</p>
+        <div class="scene-meta">
+          <span class="scene-tag auth">Auth</span>
+          <span class="scene-link-hint">点击预览 →</span>
+        </div>
+      </a>
+
+      <a class="scene-card" href="dashboard.html">
+        <div class="scene-card-header">
+          <div class="scene-icon green">📊</div>
+          <h3>仪表盘 / 用户管理</h3>
+        </div>
+        <p>登录后的主界面，顶部统计卡片展示用户/应用数据，左侧创建用户表单，右侧用户列表含筛选和分页。</p>
+        <div class="scene-meta">
+          <span class="scene-tag main">Main</span>
+          <span class="scene-link-hint">点击预览 →</span>
+        </div>
+      </a>
+    </div>
+
+    <div class="section-title">功能模块</div>
+    <div class="scene-grid">
+      <a class="scene-card" href="apps.html">
+        <div class="scene-card-header">
+          <div class="scene-icon orange">🧩</div>
+          <h3>应用注册管理</h3>
+        </div>
+        <p>业务系统注册列表，支持创建新应用、配置回调地址、重置 AppSecret、删除应用等操作。</p>
+        <div class="scene-meta">
+          <span class="scene-tag main">Main</span>
+          <span class="scene-link-hint">点击预览 →</span>
+        </div>
+      </a>
+
+      <a class="scene-card" href="callbacks.html">
+        <div class="scene-card-header">
+          <div class="scene-icon purple">🔗</div>
+          <h3>回调地址管理</h3>
+        </div>
+        <p>为已注册应用配置回调 URL、设置 TTL 有效期、切换应用启用/禁用状态。</p>
+        <div class="scene-meta">
+          <span class="scene-tag main">Main</span>
+          <span class="scene-link-hint">点击预览 →</span>
+        </div>
+      </a>
+
+      <a class="scene-card" href="tokens.html">
+        <div class="scene-card-header">
+          <div class="scene-icon red">🗝️</div>
+          <h3>令牌管理</h3>
+        </div>
+        <p>安全操作界面，支持粘贴并吊销刷新令牌，包含安全风险提示。</p>
+        <div class="scene-meta">
+          <span class="scene-tag main">Main</span>
+          <span class="scene-link-hint">点击预览 →</span>
+        </div>
+      </a>
+    </div>
+
+    <div class="section-title">交互组件</div>
+    <div class="scene-grid">
+      <a class="scene-card" href="dialogs.html">
+        <div class="scene-card-header">
+          <div class="scene-icon gray">💬</div>
+          <h3>弹窗场景合集</h3>
+        </div>
+        <p>汇总系统中所有弹窗：AppSecret 展示（仅一次）、确认操作、编辑备注、删除应用、重置 Secret 确认等。</p>
+        <div class="scene-meta">
+          <span class="scene-tag overlay">Overlay</span>
+          <span class="scene-link-hint">点击预览 →</span>
+        </div>
+      </a>
+    </div>
+
+    <footer class="prototype-footer">
+      <p>静态原型用于设计沟通，所有数据均为模拟数据 · 本地访问 <code>http://localhost:8080</code></p>
+    </footer>
+  </div>
+</body>
+</html>

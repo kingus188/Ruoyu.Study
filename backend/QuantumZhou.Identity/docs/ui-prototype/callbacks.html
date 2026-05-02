@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Callback Management - Identity Admin</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">QZ</div>
+        <span class="sidebar-title">Identity Admin</span>
+      </div>
+      <nav class="sidebar-nav">
+        <a class="nav-item" href="dashboard.html">
+          <span class="nav-icon">👤</span>
+          <span>User Management</span>
+        </a>
+        <a class="nav-item" href="apps.html">
+          <span class="nav-icon">🧩</span>
+          <span>App Registration</span>
+        </a>
+        <a class="nav-item active" href="callbacks.html">
+          <span class="nav-icon">🔗</span>
+          <span>Callback Management</span>
+        </a>
+        <a class="nav-item" href="tokens.html">
+          <span class="nav-icon">🗝️</span>
+          <span>Token Management</span>
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <div>admin</div>
+        <div style="margin-top:4px;opacity:.7">Last sync 14:38:22</div>
+      </div>
+    </aside>
+
+    <div class="main-content">
+      <header class="top-header">
+        <span class="header-breadcrumb">Callback Management</span>
+        <div class="header-actions">
+          <button class="icon-btn">🔄</button>
+          <div class="status-badge"><span class="status-dot"></span>admin</div>
+          <button class="icon-btn">🚪</button>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <div class="card">
+          <div class="card-header">
+            <span>🔗 Callback Configuration</span>
+            <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff">🔄 Refresh Apps</button>
+          </div>
+          <div class="card-body">
+            <div class="callback-grid">
+              <div class="form-group">
+                <label>Select App</label>
+                <div class="select-wrap">
+                  <select>
+                    <option>CRM System (a1b2c3d4...)</option>
+                    <option>ERP Portal (b2c3d4e5...)</option>
+                    <option>Mobile App (c3d4e5f6...)</option>
+                    <option>BI Dashboard (d4e5f6a7...)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Callback URL</label>
+                <div class="input-wrap">
+                  <span class="icon">🔗</span>
+                  <input type="text" value="https://crm.example.com/auth/callback" placeholder="Leave empty to clear callback config">
+                </div>
+              </div>
+              <div class="form-group">
+                <label>TTL (seconds)</label>
+                <div class="input-wrap">
+                  <input type="number" value="3600" style="padding-left:8px">
+                </div>
+              </div>
+              <div class="form-group">
+                <label>App Status</label>
+                <div class="switch-wrap">
+                  <label class="switch">
+                    <input type="checkbox" checked>
+                    <span class="slider"></span>
+                  </label>
+                  <span>Active</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="alert alert-info" style="margin-top:12px">
+              <strong>Selected: CRM System</strong><br>
+              Current callback: https://crm.example.com/auth/callback, expires: 2025/5/2 14:35
+            </div>
+
+            <div style="margin-top:14px">
+              <button class="btn btn-primary btn-small">⚙️ Save Callback Config</button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

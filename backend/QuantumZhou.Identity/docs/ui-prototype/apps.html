@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App Registration - Identity Admin</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">QZ</div>
+        <span class="sidebar-title">Identity Admin</span>
+      </div>
+      <nav class="sidebar-nav">
+        <a class="nav-item" href="dashboard.html">
+          <span class="nav-icon">👤</span>
+          <span>User Management</span>
+        </a>
+        <a class="nav-item active" href="apps.html">
+          <span class="nav-icon">🧩</span>
+          <span>App Registration</span>
+        </a>
+        <a class="nav-item" href="callbacks.html">
+          <span class="nav-icon">🔗</span>
+          <span>Callback Management</span>
+        </a>
+        <a class="nav-item" href="tokens.html">
+          <span class="nav-icon">🗝️</span>
+          <span>Token Management</span>
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <div>admin</div>
+        <div style="margin-top:4px;opacity:.7">Last sync 14:35:12</div>
+      </div>
+    </aside>
+
+    <div class="main-content">
+      <header class="top-header">
+        <span class="header-breadcrumb">App Registration</span>
+        <div class="header-actions">
+          <button class="icon-btn">🔄</button>
+          <div class="status-badge"><span class="status-dot"></span>admin</div>
+          <button class="icon-btn">🚪</button>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <div class="split-layout">
+          <!-- Create App Form -->
+          <div class="card create-card">
+            <div class="card-header">
+              <span>➕ Create App</span>
+            </div>
+            <div class="card-body">
+              <div class="form-group">
+                <label>App Name</label>
+                <div class="input-wrap">
+                  <span class="icon">🧩</span>
+                  <input type="text" placeholder="Enter app name">
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Initial Callback URL</label>
+                <div class="input-wrap">
+                  <span class="icon">🔗</span>
+                  <input type="text" placeholder="Optional">
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Callback TTL (seconds)</label>
+                <div class="input-wrap">
+                  <input type="number" value="3600" style="padding-left:8px">
+                </div>
+              </div>
+              <button class="btn btn-primary btn-small">➕ Create App</button>
+            </div>
+          </div>
+
+          <!-- App Table -->
+          <div class="card table-card">
+            <div class="card-header">
+              <span>App List</span>
+              <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff">🔄 Refresh</button>
+            </div>
+            <div class="card-body">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>App Name</th>
+                    <th>AppId</th>
+                    <th>Callback URL</th>
+                    <th>Status</th>
+                    <th>Callback Expires</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>CRM System</td>
+                    <td>a1b2c3d4e5f6789012345678</td>
+                    <td>https://crm.example.com/auth/callback</td>
+                    <td><span class="tag tag-success">Active</span></td>
+                    <td>2025/5/2 14:35</td>
+                    <td>
+                      <div class="table-actions">
+                        <button class="btn btn-link btn-small">⚙️ Configure</button>
+                        <button class="btn btn-link btn-link-warning btn-small">Reset</button>
+                        <button class="btn btn-link btn-link-danger btn-small">🗑️</button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>ERP Portal</td>
+                    <td>b2c3d4e5f6a7890123456789</td>
+                    <td>https://erp.example.com/api/callback</td>
+                    <td><span class="tag tag-success">Active</span></td>
+                    <td>2025/5/1 10:00</td>
+                    <td>
+                      <div class="table-actions">
+                        <button class="btn btn-link btn-small">⚙️ Configure</button>
+                        <button class="btn btn-link btn-link-warning btn-small">Reset</button>
+                        <button class="btn btn-link btn-link-danger btn-small">🗑️</button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Mobile App</td>
+                    <td>c3d4e5f6a7b8901234567890</td>
+                    <td>-</td>
+                    <td><span class="tag tag-danger">Disabled</span></td>
+                    <td>-</td>
+                    <td>
+                      <div class="table-actions">
+                        <button class="btn btn-link btn-small">⚙️ Configure</button>
+                        <button class="btn btn-link btn-link-warning btn-small">Reset</button>
+                        <button class="btn btn-link btn-link-danger btn-small">🗑️</button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>BI Dashboard</td>
+                    <td>d4e5f6a7b8c9012345678901</td>
+                    <td>https://bi.example.com/webhook</td>
+                    <td><span class="tag tag-success">Active</span></td>
+                    <td>2025/5/3 08:00</td>
+                    <td>
+                      <div class="table-actions">
+                        <button class="btn btn-link btn-small">⚙️ Configure</button>
+                        <button class="btn btn-link btn-link-warning btn-small">Reset</button>
+                        <button class="btn btn-link btn-link-danger btn-small">🗑️</button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

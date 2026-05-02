@@ -6,23 +6,106 @@
   <title>学生选择器 | 若愚智析</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
+
+    html, body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-      background-color: #fafaf9;
-      background-image: radial-gradient(ellipse at 50% 50%, rgba(245, 243, 240, 0.5) 0%, transparent 70%);
-      min-height: 100vh;
-      overflow-x: hidden;
+      background: #e7e5e4;
+      height: 100vh;
+      overflow: hidden;
     }
+
+    /* ========== 设备切换器 ========== */
+    .device-switcher {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 48px;
+      background: #292524;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      z-index: 1000;
+      padding: 0 16px;
+    }
+    .device-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border: 1px solid #57534e;
+      background: transparent;
+      border-radius: 8px;
+      color: #a8a29e;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .device-btn:hover { border-color: #78716c; color: #d6d3d1; }
+    .device-btn.active { background: #44403c; border-color: #44403c; color: #ffffff; }
+    .device-label { font-size: 12px; color: #78716c; margin-left: 8px; }
+
+    /* ========== 设备框架 ========== */
+    .preview-area {
+      position: fixed;
+      top: 48px; left: 0; right: 0; bottom: 0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 24px;
+      overflow: auto;
+    }
+    .device-frame {
+      background: #fafaf9;
+      position: relative;
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      overflow: hidden;
+    }
+    .device-frame.mobile {
+      width: 375px;
+      height: 812px;
+      border-radius: 40px;
+      border: 12px solid #1c1917;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    }
+    .device-frame.mobile::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 50%; transform: translateX(-50%);
+      width: 150px; height: 28px;
+      background: #1c1917;
+      border-radius: 0 0 20px 20px;
+      z-index: 10;
+    }
+    .device-frame.desktop {
+      width: 100%;
+      height: 100%;
+      border-radius: 0;
+      border: none;
+      box-shadow: none;
+      max-width: 1280px;
+    }
+    .device-frame.desktop::before { display: none; }
+    .device-content {
+      width: 100%; height: 100%;
+      overflow-y: auto;
+      overflow-x: hidden;
+      position: relative;
+    }
+    .device-frame.mobile .device-content {
+      border-radius: 28px;
+    }
+    .device-frame.mobile .device-content::-webkit-scrollbar { width: 0; }
+
     .app-container {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: flex-start;
-      min-height: 100vh;
+      min-height: 100%;
       padding-top: max(24px, 4vh);
       padding-bottom: 40px;
     }
-    @media (min-width: 768px) { .app-container { justify-content: center; padding-top: 0; } }
+    .desktop .app-container { justify-content: center; padding-top: 0; }
 
     /* 品牌头部 */
     .brand-header { text-align: center; padding: 0 20px; margin-bottom: 16px; }
@@ -73,7 +156,7 @@
       align-items: flex-end;
       justify-content: center;
     }
-    @media (min-width: 768px) { .selector-overlay { align-items: center; } }
+    .desktop .selector-overlay { align-items: center; }
 
     .selector-drawer {
       width: 100%; max-width: 420px; background: #ffffff;
@@ -83,9 +166,7 @@
       box-shadow: 0 -8px 32px rgba(68, 64, 60, 0.08);
       animation: drawerSlideIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
     }
-    @media (min-width: 768px) {
-      .selector-drawer { border-radius: 24px; box-shadow: 0 20px 48px -10px rgba(68, 64, 60, 0.1); animation: drawerScaleIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
-    }
+    .desktop .selector-drawer { border-radius: 24px; box-shadow: 0 20px 48px -10px rgba(68, 64, 60, 0.1); animation: drawerScaleIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
 
     @keyframes drawerSlideIn { from { transform: translateY(100%); } to { transform: translateY(0); } }
     @keyframes drawerScaleIn { from { transform: scale(0.9) translateY(20px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
@@ -156,7 +237,7 @@
     .confirm-btn:hover { background: #57534e; transform: translateY(-2px); box-shadow: 0 10px 24px -5px rgba(68, 64, 60, 0.2); }
 
     /* 返回链接 */
-    .back-link { position: fixed; top: 16px; left: 16px; display: flex; align-items: center; gap: 6px; padding: 8px 14px; background: rgba(255,255,255,0.9); backdrop-filter: blur(8px); border: 1px solid #e7e5e4; border-radius: 10px; font-size: 13px; color: #57534e; text-decoration: none; z-index: 100; transition: all 0.2s ease; }
+    .back-link { position: fixed; top: 64px; left: 16px; display: flex; align-items: center; gap: 6px; padding: 8px 14px; background: rgba(255,255,255,0.9); backdrop-filter: blur(8px); border: 1px solid #e7e5e4; border-radius: 10px; font-size: 13px; color: #57534e; text-decoration: none; z-index: 100; transition: all 0.2s ease; }
     .back-link:hover { background: #f5f5f4; }
     .scene-tag { position: fixed; top: 16px; right: 16px; padding: 6px 14px; background: #eff6ff; color: #1d4ed8; border-radius: 100px; font-size: 12px; font-weight: 500; z-index: 100; border: 1px solid #bfdbfe; }
 
@@ -167,6 +248,24 @@
   </style>
 </head>
 <body>
+  <!-- 设备切换器 -->
+  <div class="device-switcher">
+    <button class="device-btn active" data-device="mobile" onclick="switchDevice('mobile')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+      手机
+    </button>
+    <button class="device-btn" data-device="desktop" onclick="switchDevice('desktop')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      PC
+    </button>
+    <span class="device-label">点击切换预览设备</span>
+  </div>
+
+  <!-- 预览区域 -->
+  <div class="preview-area">
+    <div class="device-frame mobile" id="deviceFrame">
+      <div class="device-content">
+
   <a href="index.html" class="back-link">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
     返回导航
@@ -296,6 +395,18 @@
 
       <button class="confirm-btn">确认选择</button>
     </div>
+      </div>
+    </div>
   </div>
+
+  <script>
+    function switchDevice(device) {
+      const frame = document.getElementById('deviceFrame');
+      const btns = document.querySelectorAll('.device-btn');
+      btns.forEach(btn => btn.classList.toggle('active', btn.dataset.device === device));
+      frame.classList.remove('mobile', 'desktop');
+      frame.classList.add(device);
+    }
+  </script>
 </body>
 </html>
