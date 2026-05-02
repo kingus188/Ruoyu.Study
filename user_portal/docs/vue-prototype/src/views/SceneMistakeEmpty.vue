@@ -81,9 +81,5 @@ import AppLayout from '../components/AppLayout.vue'
   box-shadow: 0 8px 20px -5px rgba(68, 64, 60, 0.2);
 }
 
-@container device (min-width: 768px) {
-  .tab-panel-list {
-    margin-top: 0;
-  }
-}
+
 </style>

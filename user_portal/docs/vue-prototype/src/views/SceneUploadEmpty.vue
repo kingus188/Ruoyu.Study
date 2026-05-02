@@ -101,10 +101,6 @@ import AppLayout from '../components/AppLayout.vue'
 }
 
 @container device (min-width: 768px) {
-  .tab-panel-upload {
-    margin-top: 0;
-  }
-
   .upload-icon {
     width: 64px;
     height: 64px;

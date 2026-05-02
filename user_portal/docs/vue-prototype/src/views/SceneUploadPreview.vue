@@ -393,9 +393,5 @@ import AppLayout from '../components/AppLayout.vue'
   color: #dc2626;
 }
 
-@container device (min-width: 768px) {
-  .tab-panel-upload {
-    margin-top: 0;
-  }
-}
+
 </style>

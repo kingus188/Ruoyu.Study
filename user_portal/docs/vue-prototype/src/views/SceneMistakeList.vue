@@ -248,10 +248,6 @@ import AppLayout from '../components/AppLayout.vue'
 }
 
 @container device (min-width: 768px) {
-  .tab-panel-list {
-    margin-top: 0;
-  }
-
   .mistake-cards {
     display: grid;
     grid-template-columns: repeat(2, 1fr);

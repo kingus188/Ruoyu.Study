@@ -187,10 +187,10 @@ defineProps({
 
 @container device (min-width: 768px) {
   .app-container {
-    justify-content: center;
-    padding-top: 0;
-    padding-bottom: 0;
-    gap: 8px;
+    justify-content: flex-start;
+    padding-top: 32px;
+    padding-bottom: 40px;
+    gap: 24px;
   }
 
   .student-bar-content {
