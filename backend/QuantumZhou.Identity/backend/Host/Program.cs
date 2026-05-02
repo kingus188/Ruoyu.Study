@@ -321,10 +321,69 @@ if (autoMigrate)
         var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
         try
         {
-            var pendingMigrations = db.Database.GetPendingMigrations();
+            var pendingMigrations = db.Database.GetPendingMigrations().ToList();
             if (pendingMigrations.Any())
             {
-                app.Logger.LogInformation("Applying {Count} pending migrations...", pendingMigrations.Count());
+                var appliedMigrations = db.Database.GetAppliedMigrations();
+                if (!appliedMigrations.Any())
+                {
+                    try
+                    {
+                        var connection = db.Database.GetDbConnection();
+                        await connection.OpenAsync();
+
+                        try
+                        {
+                            bool hasAccounts = false;
+
+                            using (var cmd = connection.CreateCommand())
+                            {
+                                cmd.CommandText = "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'accounts'";
+                                var result = await cmd.ExecuteScalarAsync();
+                                hasAccounts = result != null && Convert.ToInt64(result) > 0;
+                            }
+
+                            if (!hasAccounts)
+                            {
+                                try
+                                {
+                                    using var cmd = connection.CreateCommand();
+                                    cmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='accounts'";
+                                    var result = await cmd.ExecuteScalarAsync();
+                                    hasAccounts = result != null && Convert.ToInt64(result) > 0;
+                                }
+                                catch { }
+                            }
+
+                            if (hasAccounts)
+                            {
+                                app.Logger.LogInformation("Database has existing tables but no migration history. Stamping initial migration...");
+                                var initialMigrationId = pendingMigrations.First();
+                                if (initialMigrationId.Contains("InitialCreate"))
+                                {
+                                    using var cmd = connection.CreateCommand();
+                                    cmd.CommandText = $"INSERT INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ('{initialMigrationId}', '8.0.4')";
+                                    await cmd.ExecuteNonQueryAsync();
+                                    app.Logger.LogInformation("Stamped initial migration: {MigrationId}", initialMigrationId);
+                                    pendingMigrations = db.Database.GetPendingMigrations().ToList();
+                                }
+                            }
+                        }
+                        finally
+                        {
+                            await connection.CloseAsync();
+                        }
+                    }
+                    catch (Exception stampEx)
+                    {
+                        app.Logger.LogWarning(stampEx, "Could not check/stamp existing migrations, proceeding with normal migration");
+                    }
+                }
+
+                if (pendingMigrations.Any())
+                {
+                    app.Logger.LogInformation("Applying {Count} pending migrations...", pendingMigrations.Count);
+                }
             }
 
             db.Database.Migrate();
