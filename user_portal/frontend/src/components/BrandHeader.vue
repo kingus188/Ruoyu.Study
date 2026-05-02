@@ -1,7 +1,7 @@
 <template>
   <header class="brand-header">
-    <h1 class="brand-title brand-name">若愚智析</h1>
-    <p class="brand-subtitle">RuoYu ZhiXi</p>
+    <h1 class="brand-title brand-name">若愚智库</h1>
+    <p class="brand-subtitle">RuoYu ZhiKu</p>
   </header>
 </template>
 
