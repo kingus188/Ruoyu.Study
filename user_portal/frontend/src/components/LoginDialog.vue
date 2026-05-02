@@ -2,8 +2,14 @@
   <Teleport to="body">
     <Transition name="modal">
       <div v-if="showLoginDialog" class="login-overlay" @click="handleOverlayClick">
-        <div class="login-drawer" @click.stop>
-          <div class="drawer-handle" />
+        <div ref="drawerRef" class="login-drawer" @click.stop>
+          <div
+            class="drawer-handle"
+            @touchstart.passive="handleTouchStart"
+            @touchmove.passive="handleTouchMove"
+            @touchend="handleTouchEnd"
+            @touchcancel="handleTouchEnd"
+          />
           <button class="close-btn" @click="hideLogin">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="18" y1="6" x2="6" y2="18"/>
@@ -81,6 +87,12 @@ import { useAuth } from '@/composables/useAuth'
 
 const { showLoginDialog, hideLogin, login } = useAuth()
 
+const drawerRef = ref(null)
+const isDragging = ref(false)
+const startY = ref(0)
+const currentTranslateY = ref(0)
+const DRAG_THRESHOLD = 80
+
 const phone = ref('')
 const code = ref('')
 const isCountingDown = ref(false)
@@ -122,6 +134,40 @@ const handleOverlayClick = (e) => {
   if (e.target === e.currentTarget) {
     hideLogin()
   }
+}
+
+const handleTouchStart = (e) => {
+  isDragging.value = true
+  startY.value = e.touches[0].clientY
+  currentTranslateY.value = 0
+  if (drawerRef.value) {
+    drawerRef.value.style.transition = 'transform 0.05s linear'
+  }
+}
+
+const handleTouchMove = (e) => {
+  if (!isDragging.value) return
+  const deltaY = e.touches[0].clientY - startY.value
+  if (deltaY > 0) {
+    const resistance = 0.6
+    currentTranslateY.value = deltaY * resistance
+    if (drawerRef.value) {
+      drawerRef.value.style.transform = `translateY(${currentTranslateY.value}px)`
+    }
+  }
+}
+
+const handleTouchEnd = () => {
+  if (!isDragging.value) return
+  isDragging.value = false
+  if (drawerRef.value) {
+    drawerRef.value.style.transition = 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+    drawerRef.value.style.transform = ''
+  }
+  if (currentTranslateY.value > DRAG_THRESHOLD) {
+    hideLogin()
+  }
+  currentTranslateY.value = 0
 }
 
 const sendCode = async () => {
@@ -299,9 +345,15 @@ const handleLogin = async () => {
   background: #e7e5e4;
   border-radius: 2px;
   margin: 0 auto 24px;
+  touch-action: pan-y;
+  cursor: grab;
 }
 
-@media (min-width: 768px) {
+.drawer-handle:active {
+  cursor: grabbing;
+}
+
+@media (hover: hover) and (pointer: fine) {
   .drawer-handle {
     display: none;
   }

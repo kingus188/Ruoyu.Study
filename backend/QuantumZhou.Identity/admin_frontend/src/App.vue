@@ -45,10 +45,26 @@ const loginForm = reactive({
 })
 
 const navItems = [
-  { key: 'users', label: 'User Management' },
-  { key: 'apps', label: 'App Registration' },
-  { key: 'callbacks', label: 'Callback Management' },
-  { key: 'tokens', label: 'Token Management' },
+  {
+    key: 'users',
+    label: 'User Management',
+    icon: 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+  },
+  {
+    key: 'apps',
+    label: 'App Registration',
+    icon: 'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z',
+  },
+  {
+    key: 'callbacks',
+    label: 'Callback Management',
+    icon: 'M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z',
+  },
+  {
+    key: 'tokens',
+    label: 'Token Management',
+    icon: 'M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
+  },
 ]
 
 const currentNavLabel = computed(() => navItems.find((n) => n.key === activeTab.value)?.label ?? '')
@@ -457,6 +473,10 @@ function copySecret(secret: string) {
   })
 }
 
+function getInitials(name: string): string {
+  return name ? name.substring(0, 2).toUpperCase() : 'A'
+}
+
 onMounted(() => {
   restoreSession()
 })
@@ -465,9 +485,19 @@ onMounted(() => {
 <template>
   <div v-if="checkingSession" class="auth-page">
     <div class="auth-card">
-      <div class="auth-card-header">Checking session...</div>
+      <div class="auth-card-header">
+        <div class="sidebar-logo" style="width:36px;height:36px;font-size:14px">QZ</div>
+        {{ appTitle }}
+      </div>
       <div class="auth-card-body">
-        <div class="auth-loading">Verifying login status, please wait...</div>
+        <div class="auth-loading">
+          <svg class="spinner" viewBox="0 0 50 50" style="width:32px;height:32px;margin-bottom:12px">
+            <circle cx="25" cy="25" r="20" fill="none" stroke="var(--primary-color)" stroke-width="4" stroke-linecap="round" stroke-dasharray="80" stroke-dashoffset="60">
+              <animateTransform attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="1s" repeatCount="indefinite" />
+            </circle>
+          </svg>
+          <div>Verifying login status, please wait...</div>
+        </div>
       </div>
     </div>
   </div>
@@ -475,32 +505,31 @@ onMounted(() => {
   <div v-else-if="!isAuthenticated" class="auth-page">
     <div class="auth-card">
       <div class="auth-card-header">
-        <span>Admin Sign In</span>
+        <div class="sidebar-logo" style="width:36px;height:36px;font-size:14px">QZ</div>
+        Welcome Back
       </div>
       <div class="auth-card-body">
+        <div class="auth-subtitle">Sign in to your admin account to continue</div>
+
         <div class="form-group">
           <label>Username</label>
           <div class="input-wrap">
-            <input
-              v-model="loginForm.username"
-              type="text"
-              placeholder="Enter admin username"
-              :disabled="loggingIn"
-              @keyup.enter="handleLogin"
-            >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--text-muted);margin-right:8px;flex-shrink:0">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            <input v-model="loginForm.username" type="text" placeholder="Enter admin username" :disabled="loggingIn" @keyup.enter="handleLogin">
           </div>
         </div>
 
         <div class="form-group">
           <label>Password</label>
           <div class="input-wrap">
-            <input
-              v-model="loginForm.password"
-              type="password"
-              placeholder="Enter password"
-              :disabled="loggingIn"
-              @keyup.enter="handleLogin"
-            >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--text-muted);margin-right:8px;flex-shrink:0">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            <input v-model="loginForm.password" type="password" placeholder="Enter password" :disabled="loggingIn" @keyup.enter="handleLogin">
           </div>
         </div>
 
@@ -510,6 +539,9 @@ onMounted(() => {
         </label>
 
         <button class="btn btn-primary" :disabled="loggingIn" @click="handleLogin">
+          <svg v-if="loggingIn" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite">
+            <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+          </svg>
           {{ loggingIn ? 'Signing In...' : 'Sign In' }}
         </button>
       </div>
@@ -523,66 +555,122 @@ onMounted(() => {
         <span class="sidebar-title">{{ appTitle }}</span>
       </div>
       <nav class="sidebar-nav">
-        <div
-          v-for="item in navItems"
-          :key="item.key"
-          class="nav-item"
-          :class="{ active: activeTab === item.key }"
-          @click="activeTab = item.key; sidebarOpen = false"
-        >
+        <div class="nav-section">Main</div>
+        <div v-for="item in navItems" :key="item.key" class="nav-item" :class="{ active: activeTab === item.key }" @click="activeTab = item.key; sidebarOpen = false">
+          <span class="nav-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path :d="item.icon" />
+            </svg>
+          </span>
           <span>{{ item.label }}</span>
         </div>
       </nav>
       <div class="sidebar-footer">
-        <div>{{ session?.username || 'Admin' }}</div>
-        <div style="margin-top: 4px; opacity: 0.7">{{ lastRefreshTime ? `Last sync ${lastRefreshTime}` : 'Session active' }}</div>
+        <div class="sidebar-footer-user">
+          <div class="sidebar-footer-avatar">{{ getInitials(session?.username || 'A') }}</div>
+          <div class="sidebar-footer-info">
+            <div class="sidebar-footer-name">{{ session?.username || 'Admin' }}</div>
+            <div class="sidebar-footer-status">{{ lastRefreshTime ? `Last sync ${lastRefreshTime}` : 'Session active' }}</div>
+          </div>
+        </div>
       </div>
     </aside>
 
     <div class="main-content">
       <header class="top-header">
-        <div style="display: flex; align-items: center; gap: 10px">
+        <div class="header-left">
           <button class="mobile-toggle" @click="sidebarOpen = !sidebarOpen">
-            <span style="font-size:18px">☰</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
           </button>
           <span class="header-breadcrumb">{{ currentNavLabel }}</span>
         </div>
         <div class="header-actions">
-          <button class="icon-btn" @click="refreshAll">Refresh</button>
+          <button class="icon-btn" @click="refreshAll">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="23 4 23 10 17 10" />
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+            </svg>
+            Refresh
+          </button>
           <div class="status-badge connected">
             <span class="status-dot" />
             {{ session?.username || 'Authenticated' }}
           </div>
-          <button class="icon-btn" style="color:var(--danger-color)" @click="handleLogout">Logout</button>
+          <button class="icon-btn" style="color:var(--danger-color)" @click="handleLogout">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            Logout
+          </button>
         </div>
       </header>
 
       <main class="content-area">
-        <div v-if="showWhitelistWarning" class="alert alert-warning" style="margin-bottom:16px">
-          当前后端尚未配置 <code>AdminWeb:AdminUsernames</code> 白名单，任何有效的密码账号都可以登录管理后台。建议尽快收紧部署配置。
+        <div v-if="showWhitelistWarning" class="alert alert-warning" style="margin-bottom:20px">
+          <svg class="alert-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <div>
+            <strong>Security Warning</strong><br>
+            当前后端尚未配置 <code>AdminWeb:AdminUsernames</code> 白名单，任何有效的密码账号都可以登录管理后台。建议尽快收紧部署配置。
+          </div>
         </div>
 
         <!-- Stats Overview -->
         <div class="stats-grid">
-          <div class="stat-card">
+          <div class="stat-card primary">
+            <div class="stat-icon primary">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </div>
             <div class="stat-content">
               <div class="stat-value">{{ users.length }}</div>
               <div class="stat-label">Total Users</div>
             </div>
           </div>
-          <div class="stat-card">
+          <div class="stat-card success">
+            <div class="stat-icon success">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+              </svg>
+            </div>
             <div class="stat-content">
               <div class="stat-value">{{ activeUsersCount }}</div>
               <div class="stat-label">Active Users</div>
             </div>
           </div>
-          <div class="stat-card">
+          <div class="stat-card warning">
+            <div class="stat-icon warning">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                <line x1="8" y1="21" x2="16" y2="21" />
+                <line x1="12" y1="17" x2="12" y2="21" />
+              </svg>
+            </div>
             <div class="stat-content">
               <div class="stat-value">{{ apps.length }}</div>
               <div class="stat-label">Registered Apps</div>
             </div>
           </div>
-          <div class="stat-card">
+          <div class="stat-card info">
+            <div class="stat-icon info">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+              </svg>
+            </div>
             <div class="stat-content">
               <div class="stat-value">{{ activeAppsCount }}</div>
               <div class="stat-label">Active Apps</div>
@@ -592,28 +680,35 @@ onMounted(() => {
 
         <!-- User Management -->
         <div v-if="activeTab === 'users'">
+          <div class="page-header">
+            <h1 class="page-title">User Management</h1>
+            <p class="page-subtitle">Manage system users and phone accounts</p>
+          </div>
           <div class="split-layout">
             <div class="create-forms-stack">
               <div class="card create-card">
                 <div class="card-header">Create User</div>
-              <div class="card-body">
-                <div class="form-group">
-                  <label>Username</label>
-                  <div class="input-wrap">
-                    <input v-model="createUserForm.username" type="text" placeholder="Enter username">
+                <div class="card-body">
+                  <div class="form-group">
+                    <label>Username</label>
+                    <div class="input-wrap">
+                      <input v-model="createUserForm.username" type="text" placeholder="Enter username">
+                    </div>
                   </div>
-                </div>
-                <div class="form-group">
-                  <label>Password</label>
-                  <div class="input-wrap">
-                    <input v-model="createUserForm.password" type="password" placeholder="Enter password">
+                  <div class="form-group">
+                    <label>Password</label>
+                    <div class="input-wrap">
+                      <input v-model="createUserForm.password" type="password" placeholder="Enter password">
+                    </div>
                   </div>
-                </div>
                   <div class="form-group">
                     <label>Remark</label>
                     <textarea v-model="createUserForm.remark" class="input" rows="2" placeholder="Optional remark" />
                   </div>
                   <button class="btn btn-primary btn-small" :disabled="creatingUser" @click="handleCreateUser">
+                    <svg v-if="creatingUser" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite">
+                      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+                    </svg>
                     {{ creatingUser ? 'Creating...' : 'Create User' }}
                   </button>
                 </div>
@@ -621,18 +716,21 @@ onMounted(() => {
 
               <div class="card create-card">
                 <div class="card-header">Create Phone Account</div>
-              <div class="card-body">
-                <div class="form-group">
-                  <label>Phone Number</label>
-                  <div class="input-wrap">
-                    <input v-model="createPhoneUserForm.phone" type="text" placeholder="Enter phone number">
+                <div class="card-body">
+                  <div class="form-group">
+                    <label>Phone Number</label>
+                    <div class="input-wrap">
+                      <input v-model="createPhoneUserForm.phone" type="text" placeholder="Enter phone number">
+                    </div>
                   </div>
-                </div>
                   <div class="form-group">
                     <label>Remark</label>
                     <textarea v-model="createPhoneUserForm.remark" class="input" rows="2" placeholder="Optional remark" />
                   </div>
                   <button class="btn btn-primary btn-small" :disabled="creatingPhoneUser" @click="handleCreatePhoneUser">
+                    <svg v-if="creatingPhoneUser" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite">
+                      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+                    </svg>
                     {{ creatingPhoneUser ? 'Creating...' : 'Create Phone Account' }}
                   </button>
                 </div>
@@ -642,17 +740,31 @@ onMounted(() => {
             <div class="card table-card">
               <div class="card-header">
                 <span>User List</span>
-                <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff" @click="loadUsers">Refresh</button>
+                <div class="card-header-actions">
+                  <button class="btn btn-secondary btn-small" @click="loadUsers">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="23 4 23 10 17 10" />
+                      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                    </svg>
+                    Refresh
+                  </button>
+                </div>
               </div>
               <div class="card-body">
                 <div class="filter-bar">
-                  <div class="input-wrap" style="width:180px">
+                  <div class="input-wrap" style="width:200px">
                     <input v-model="userFilters.username" type="text" placeholder="Search by username">
                   </div>
-                  <div class="input-wrap" style="width:180px">
+                  <div class="input-wrap" style="width:200px">
                     <input v-model="userFilters.phone" type="text" placeholder="Search by phone">
                   </div>
-                  <button class="btn btn-primary btn-small" @click="loadUsers">Search</button>
+                  <button class="btn btn-primary btn-small" @click="loadUsers">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="11" cy="11" r="8" />
+                      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    Search
+                  </button>
                 </div>
 
                 <table v-if="!loadingUsers" class="data-table" style="width:100%">
@@ -668,7 +780,12 @@ onMounted(() => {
                   </thead>
                   <tbody>
                     <tr v-for="user in users" :key="user.userId">
-                      <td>{{ user.username }}</td>
+                      <td>
+                        <div style="display:flex;align-items:center;gap:8px">
+                          <div class="sidebar-footer-avatar" style="width:28px;height:28px;font-size:10px">{{ getInitials(user.username) }}</div>
+                          <span style="font-weight:500">{{ user.username }}</span>
+                        </div>
+                      </td>
                       <td>{{ user.phone || '-' }}</td>
                       <td>
                         <span class="tag" :class="user.isActive ? 'tag-success' : 'tag-danger'">
@@ -680,36 +797,52 @@ onMounted(() => {
                       <td>
                         <div class="table-actions">
                           <button class="btn btn-link btn-small" @click="handleUpdateRemark(user)">Remark</button>
-                          <button
-                            class="btn btn-link btn-small"
-                            :class="user.isActive ? 'btn-link-danger' : ''"
-                            :style="!user.isActive ? 'color:var(--success-color)' : ''"
-                            @click="handleToggleUserStatus(user)"
-                          >
+                          <button class="btn btn-link btn-small" :class="user.isActive ? 'btn-link-danger' : ''" :style="!user.isActive ? 'color:var(--success-color)' : ''" @click="handleToggleUserStatus(user)">
                             {{ user.isActive ? 'Disable' : 'Enable' }}
                           </button>
                         </div>
                       </td>
                     </tr>
                     <tr v-if="users.length === 0">
-                      <td colspan="6" style="text-align:center;color:var(--text-secondary);padding:24px">No users found</td>
+                      <td colspan="6">
+                        <div class="empty-state">
+                          <div class="empty-state-icon">
+                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                              <circle cx="9" cy="7" r="4" />
+                              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                            </svg>
+                          </div>
+                          <div class="empty-state-text">No users found</div>
+                        </div>
+                      </td>
                     </tr>
                   </tbody>
                 </table>
-                <div v-else style="text-align:center;padding:40px;color:var(--text-secondary)">Loading...</div>
+                <div v-else class="empty-state">
+                  <svg class="spinner" viewBox="0 0 50 50" style="width:40px;height:40px;margin-bottom:12px">
+                    <circle cx="25" cy="25" r="20" fill="none" stroke="var(--primary-color)" stroke-width="4" stroke-linecap="round" stroke-dasharray="80" stroke-dashoffset="60">
+                      <animateTransform attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="1s" repeatCount="indefinite" />
+                    </circle>
+                  </svg>
+                  <div class="empty-state-text">Loading users...</div>
+                </div>
 
                 <div class="pagination-bar">
-                  <button class="page-btn" :disabled="page <= 1" @click="handlePageChange(page - 1)">‹</button>
-                  <button
-                    v-for="p in [1, 2, 3]"
-                    :key="p"
-                    class="page-btn"
-                    :class="{ active: page === p }"
-                    @click="handlePageChange(p)"
-                  >
+                  <button class="page-btn" :disabled="page <= 1" @click="handlePageChange(page - 1)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="15 18 9 12 15 6" />
+                    </svg>
+                  </button>
+                  <button v-for="p in [1, 2, 3]" :key="p" class="page-btn" :class="{ active: page === p }" @click="handlePageChange(p)">
                     {{ p }}
                   </button>
-                  <button class="page-btn" @click="handlePageChange(page + 1)">›</button>
+                  <button class="page-btn" @click="handlePageChange(page + 1)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                  </button>
                 </div>
               </div>
             </div>
@@ -718,6 +851,10 @@ onMounted(() => {
 
         <!-- App Registration -->
         <div v-if="activeTab === 'apps'">
+          <div class="page-header">
+            <h1 class="page-title">App Registration</h1>
+            <p class="page-subtitle">Register and manage OAuth applications</p>
+          </div>
           <div class="split-layout">
             <div class="card create-card">
               <div class="card-header">Create App</div>
@@ -741,6 +878,9 @@ onMounted(() => {
                   </div>
                 </div>
                 <button class="btn btn-primary btn-small" :disabled="creatingApp" @click="handleCreateApp">
+                  <svg v-if="creatingApp" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite">
+                    <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+                  </svg>
                   {{ creatingApp ? 'Creating...' : 'Create App' }}
                 </button>
               </div>
@@ -749,7 +889,15 @@ onMounted(() => {
             <div class="card table-card">
               <div class="card-header">
                 <span>App List</span>
-                <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff" @click="loadApps">Refresh</button>
+                <div class="card-header-actions">
+                  <button class="btn btn-secondary btn-small" @click="loadApps">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="23 4 23 10 17 10" />
+                      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                    </svg>
+                    Refresh
+                  </button>
+                </div>
               </div>
               <div class="card-body">
                 <table v-if="!loadingApps" class="data-table" style="width:100%">
@@ -765,8 +913,19 @@ onMounted(() => {
                   </thead>
                   <tbody>
                     <tr v-for="app in apps" :key="app.appId">
-                      <td>{{ app.appName }}</td>
-                      <td>{{ app.appId }}</td>
+                      <td>
+                        <div style="display:flex;align-items:center;gap:8px">
+                          <div class="stat-icon primary" style="width:28px;height:28px">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                              <line x1="8" y1="21" x2="16" y2="21" />
+                              <line x1="12" y1="17" x2="12" y2="21" />
+                            </svg>
+                          </div>
+                          <span style="font-weight:500">{{ app.appName }}</span>
+                        </div>
+                      </td>
+                      <td><code style="font-size:12px;background:#f8fafc;padding:2px 6px;border-radius:4px">{{ app.appId }}</code></td>
                       <td>{{ app.callbackUrl || '-' }}</td>
                       <td>
                         <span class="tag" :class="app.isActive ? 'tag-success' : 'tag-danger'">
@@ -783,11 +942,29 @@ onMounted(() => {
                       </td>
                     </tr>
                     <tr v-if="apps.length === 0">
-                      <td colspan="6" style="text-align:center;color:var(--text-secondary);padding:24px">No apps registered</td>
+                      <td colspan="6">
+                        <div class="empty-state">
+                          <div class="empty-state-icon">
+                            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                              <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                              <line x1="8" y1="21" x2="16" y2="21" />
+                              <line x1="12" y1="17" x2="12" y2="21" />
+                            </svg>
+                          </div>
+                          <div class="empty-state-text">No apps registered</div>
+                        </div>
+                      </td>
                     </tr>
                   </tbody>
                 </table>
-                <div v-else style="text-align:center;padding:40px;color:var(--text-secondary)">Loading...</div>
+                <div v-else class="empty-state">
+                  <svg class="spinner" viewBox="0 0 50 50" style="width:40px;height:40px;margin-bottom:12px">
+                    <circle cx="25" cy="25" r="20" fill="none" stroke="var(--primary-color)" stroke-width="4" stroke-linecap="round" stroke-dasharray="80" stroke-dashoffset="60">
+                      <animateTransform attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="1s" repeatCount="indefinite" />
+                    </circle>
+                  </svg>
+                  <div class="empty-state-text">Loading apps...</div>
+                </div>
               </div>
             </div>
           </div>
@@ -795,10 +972,22 @@ onMounted(() => {
 
         <!-- Callback Management -->
         <div v-if="activeTab === 'callbacks'">
+          <div class="page-header">
+            <h1 class="page-title">Callback Management</h1>
+            <p class="page-subtitle">Configure OAuth callback URLs and expiration settings</p>
+          </div>
           <div class="card">
             <div class="card-header">
               <span>Callback Configuration</span>
-              <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff" @click="loadApps">Refresh Apps</button>
+              <div class="card-header-actions">
+                <button class="btn btn-secondary btn-small" @click="loadApps">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="23 4 23 10 17 10" />
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                  </svg>
+                  Refresh Apps
+                </button>
+              </div>
             </div>
             <div class="card-body">
               <div class="callback-grid">
@@ -832,18 +1021,28 @@ onMounted(() => {
                       <input v-model="callbackForm.isActive" type="checkbox">
                       <span class="slider" />
                     </label>
-                    <span>{{ callbackForm.isActive ? 'Active' : 'Disabled' }}</span>
+                    <span style="font-size:13px;font-weight:500">{{ callbackForm.isActive ? 'Active' : 'Disabled' }}</span>
                   </div>
                 </div>
               </div>
 
-              <div v-if="selectedApp" class="alert alert-info" style="margin-top:12px">
-                <strong>Selected: {{ selectedApp.appName }}</strong><br>
-                Current callback: {{ selectedApp.callbackUrl || 'Not configured' }}, expires: {{ formatDate(selectedApp.callbackExpiresAt) }}
+              <div v-if="selectedApp" class="alert alert-info" style="margin-top:16px">
+                <svg class="alert-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="16" x2="12" y2="12" />
+                  <line x1="12" y1="8" x2="12.01" y2="8" />
+                </svg>
+                <div>
+                  <strong>Selected: {{ selectedApp.appName }}</strong><br>
+                  Current callback: {{ selectedApp.callbackUrl || 'Not configured' }}, expires: {{ formatDate(selectedApp.callbackExpiresAt) }}
+                </div>
               </div>
 
               <div class="callback-actions">
                 <button class="btn btn-primary btn-small" :disabled="savingCallback" @click="handleSaveCallback">
+                  <svg v-if="savingCallback" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite">
+                    <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+                  </svg>
                   {{ savingCallback ? 'Saving...' : 'Save Callback Config' }}
                 </button>
               </div>
@@ -853,18 +1052,32 @@ onMounted(() => {
 
         <!-- Token Management -->
         <div v-if="activeTab === 'tokens'">
+          <div class="page-header">
+            <h1 class="page-title">Token Management</h1>
+            <p class="page-subtitle">Manage and revoke refresh tokens</p>
+          </div>
           <div class="card token-panel">
             <div class="card-header">Revoke Refresh Token</div>
             <div class="card-body">
               <div class="alert alert-warning" style="margin-bottom:16px">
-                <strong>Security Warning</strong><br>
-                Revoking a refresh token will immediately invalidate it. The user will need to re-authenticate.
+                <svg class="alert-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                  <line x1="12" y1="9" x2="12" y2="13" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+                <div>
+                  <strong>Security Warning</strong><br>
+                  Revoking a refresh token will immediately invalidate it. The user will need to re-authenticate.
+                </div>
               </div>
               <div class="form-group">
                 <label>Refresh Token</label>
                 <textarea v-model="tokenForm.refreshToken" class="input" rows="4" placeholder="Paste the refresh token to revoke" />
               </div>
               <button class="btn btn-danger btn-small" :disabled="revokingToken" @click="handleRevokeToken">
+                <svg v-if="revokingToken" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation:spin 1s linear infinite">
+                  <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+                </svg>
                 {{ revokingToken ? 'Revoking...' : 'Revoke Token' }}
               </button>
             </div>
@@ -879,15 +1092,33 @@ onMounted(() => {
         <div class="dialog-header">{{ secretDialogTitle }}</div>
         <div class="dialog-body">
           <div class="alert alert-warning" style="margin-bottom:12px">
-            AppSecret is shown only once. Please copy and save it in a secure location.
+            <svg class="alert-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+              <line x1="12" y1="9" x2="12" y2="13" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <div>AppSecret is shown only once. Please copy and save it in a secure location.</div>
           </div>
           <code class="secret-text">{{ latestCreatedAppSecret }}</code>
         </div>
         <div class="dialog-footer">
-          <button class="btn btn-primary btn-small" @click="copySecret(latestCreatedAppSecret)">Copy Secret</button>
-          <button class="btn btn-small" style="border:1px solid var(--border-color);background:#fff" @click="showSecretDialog = false">Close</button>
+          <button class="btn btn-primary btn-small" @click="copySecret(latestCreatedAppSecret)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+            Copy Secret
+          </button>
+          <button class="btn btn-secondary btn-small" @click="showSecretDialog = false">Close</button>
         </div>
       </div>
     </div>
   </div>
 </template>
+
+<style>
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+</style>
