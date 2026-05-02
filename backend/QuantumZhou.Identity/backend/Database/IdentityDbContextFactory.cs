@@ -8,7 +8,7 @@ public class IdentityDbContextFactory : IDesignTimeDbContextFactory<IdentityDbCo
     public IdentityDbContext CreateDbContext(string[] args)
     {
         var optionsBuilder = new DbContextOptionsBuilder<IdentityDbContext>();
-        optionsBuilder.UseSqlite("Data Source=quantumzhou_identity.db");
+        optionsBuilder.UseNpgsql("Host=localhost;Database=quantumzhou_identity;Username=postgres;Password=postgres");
 
         return new IdentityDbContext(optionsBuilder.Options);
     }
