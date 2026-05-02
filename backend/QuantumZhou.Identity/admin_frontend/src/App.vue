@@ -3,23 +3,6 @@ import axios from 'axios'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  User,
-  Connection,
-  Link,
-  Key,
-  CopyDocument,
-  RefreshRight,
-  Search,
-  Plus,
-  Delete,
-  Setting,
-  Lock,
-  Unlock,
-  EditPen,
-  Menu,
-  SwitchButton,
-} from '@element-plus/icons-vue'
-import {
   createAdminApiClient,
   getErrorMessage,
   type AdminApp,
@@ -166,7 +149,7 @@ async function handleLogin() {
 
   loggingIn.value = true
   try {
-    await client.adminLogin({
+    await client.login({
       username: loginForm.username,
       password: loginForm.password,
       rememberMe: loginForm.rememberMe,
@@ -186,7 +169,7 @@ async function handleLogin() {
 
 async function handleLogout() {
   try {
-    await client.adminLogout()
+    await client.logout()
     ElMessage.success('已退出登录')
   } catch {
     // ignore
@@ -197,13 +180,13 @@ async function handleLogout() {
 async function loadUsers() {
   loadingUsers.value = true
   try {
-    const result = await client.listUsers({
+    const result = await client.getUsers({
       username: userFilters.username || undefined,
       phone: userFilters.phone || undefined,
       page: page.value,
       pageSize: pageSize.value,
     })
-    users.value = result.users
+    users.value = result.items
     userTotal.value = result.total
     updateRefreshTime()
   } catch (error) {
@@ -216,7 +199,7 @@ async function loadUsers() {
 async function loadApps() {
   loadingApps.value = true
   try {
-    apps.value = await client.listApps()
+    apps.value = await client.getApps()
     updateRefreshTime()
   } catch (error) {
     handleApiError('加载应用列表失败', error)
@@ -286,7 +269,7 @@ async function handleToggleUserStatus(user: AdminUser) {
   }
 
   try {
-    await client.toggleUserStatus(user.id)
+    await client.updateUserStatus(user.userId, !user.isActive)
     ElMessage.success(`用户已${action}`)
     await loadUsers()
   } catch (error) {
@@ -306,7 +289,7 @@ async function handleUpdateRemark(user: AdminUser) {
         inputValidator: (val) => val.length <= 200 || 'Remark must be less than 200 characters',
       }
     )
-    await client.updateUserRemark(user.id, value)
+    await client.updateUserRemark(user.userId, value)
     ElMessage.success('备注更新成功')
     await loadUsers()
   } catch (e: any) {
@@ -409,8 +392,7 @@ async function handleSaveCallback() {
 
   savingCallback.value = true
   try {
-    await client.updateAppCallback({
-      appId: callbackForm.appId,
+    await client.updateCallback(callbackForm.appId, {
       callbackUrl: callbackForm.callbackUrl || undefined,
       ttlSeconds: callbackForm.ttlSeconds,
       isActive: callbackForm.isActive,
@@ -447,23 +429,17 @@ function handlePageChange(newPage: number) {
   loadUsers()
 }
 
-function handlePageSizeChange(newSize: number) {
-  pageSize.value = newSize
-  page.value = 1
-  loadUsers()
-}
-
 function refreshAll() {
   Promise.all([loadUsers(), loadApps()])
 }
 
-function formatDate(dateStr: string | null | undefined): string {
+function formatDate(dateStr: string | number | null | undefined): string {
   if (!dateStr) return '-'
   try {
     const d = new Date(dateStr)
     return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
   } catch {
-    return dateStr
+    return String(dateStr)
   }
 }
 
@@ -695,7 +671,7 @@ onMounted(() => {
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="user in users" :key="user.id">
+                    <tr v-for="user in users" :key="user.userId">
                       <td>{{ user.username }}</td>
                       <td>{{ user.phone || '-' }}</td>
                       <td>
