@@ -1,41 +1,11 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dialogs - Identity Admin</title>
-  <link rel="stylesheet" href="styles.css">
-  <style>
-    .dialogs-showcase { padding: 40px; max-width: 1200px; margin: 0 auto; }
-    .dialogs-showcase h1 { margin-bottom: 8px; }
-    .dialogs-showcase > p { color: var(--text-secondary); margin-bottom: 32px; }
-    .dialog-preview { margin-bottom: 40px; }
-    .dialog-preview h3 { margin-bottom: 12px; font-size: 15px; }
-    .dialog-preview p { color: var(--text-secondary); font-size: 13px; margin-bottom: 16px; }
-    .dialog-container {
-      position: relative;
-      height: 280px;
-      background: #f0f2f5;
-      border-radius: 8px;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .dialog-container .dialog-overlay {
-      position: absolute;
-    }
-  </style>
-</head>
-<body>
+<template>
   <div class="dialogs-showcase">
-    <h1>弹窗场景合集</h1>
-    <p>以下展示系统中可能出现的各类弹窗和对话框</p>
+    <h1 style="margin:0 0 8px;font-size:22px">弹窗场景合集</h1>
+    <p style="color:var(--text-secondary);margin:0 0 32px;font-size:14px">以下展示系统中可能出现的各类弹窗和对话框</p>
 
-    <!-- Secret Dialog -->
     <div class="dialog-preview">
-      <h3>1. AppSecret 展示弹窗</h3>
-      <p>创建应用或重置 Secret 后显示，提示用户立即保存，仅显示一次</p>
+      <h3 style="margin:0 0 8px;font-size:15px">1. AppSecret 展示弹窗</h3>
+      <p style="color:var(--text-secondary);font-size:13px;margin:0 0 16px">创建应用或重置 Secret 后显示，提示用户立即保存，仅显示一次</p>
       <div class="dialog-container">
         <div class="dialog-overlay" style="position:absolute">
           <div class="dialog">
@@ -55,10 +25,9 @@
       </div>
     </div>
 
-    <!-- Confirm Dialog -->
     <div class="dialog-preview">
-      <h3>2. 确认操作弹窗</h3>
-      <p>禁用用户、删除应用、重置 Secret 等敏感操作前的二次确认</p>
+      <h3 style="margin:0 0 8px;font-size:15px">2. 确认操作弹窗</h3>
+      <p style="color:var(--text-secondary);font-size:13px;margin:0 0 16px">禁用用户、删除应用、重置 Secret 等敏感操作前的二次确认</p>
       <div class="dialog-container">
         <div class="dialog-overlay" style="position:absolute">
           <div class="dialog" style="width:400px">
@@ -75,10 +44,9 @@
       </div>
     </div>
 
-    <!-- Remark Dialog -->
     <div class="dialog-preview">
-      <h3>3. 编辑备注弹窗</h3>
-      <p>点击用户列表中的 "Remark" 按钮后弹出，用于修改用户备注信息</p>
+      <h3 style="margin:0 0 8px;font-size:15px">3. 编辑备注弹窗</h3>
+      <p style="color:var(--text-secondary);font-size:13px;margin:0 0 16px">点击用户列表中的 "Remark" 按钮后弹出，用于修改用户备注信息</p>
       <div class="dialog-container">
         <div class="dialog-overlay" style="position:absolute">
           <div class="dialog" style="width:420px">
@@ -98,10 +66,9 @@
       </div>
     </div>
 
-    <!-- Delete App Dialog -->
     <div class="dialog-preview">
-      <h3>4. 删除应用确认弹窗</h3>
-      <p>删除应用是不可逆操作，弹窗中会强调风险</p>
+      <h3 style="margin:0 0 8px;font-size:15px">4. 删除应用确认弹窗</h3>
+      <p style="color:var(--text-secondary);font-size:13px;margin:0 0 16px">删除应用是不可逆操作，弹窗中会强调风险</p>
       <div class="dialog-container">
         <div class="dialog-overlay" style="position:absolute">
           <div class="dialog" style="width:440px">
@@ -118,10 +85,9 @@
       </div>
     </div>
 
-    <!-- Reset Secret Dialog -->
     <div class="dialog-preview">
-      <h3>5. 重置 Secret 确认弹窗</h3>
-      <p>重置后当前 Secret 立即失效，需要再次展示新的 Secret</p>
+      <h3 style="margin:0 0 8px;font-size:15px">5. 重置 Secret 确认弹窗</h3>
+      <p style="color:var(--text-secondary);font-size:13px;margin:0 0 16px">重置后当前 Secret 立即失效，需要再次展示新的 Secret</p>
       <div class="dialog-container">
         <div class="dialog-overlay" style="position:absolute">
           <div class="dialog" style="width:460px">
@@ -137,10 +103,28 @@
         </div>
       </div>
     </div>
-
-    <div style="text-align:center;margin-top:40px">
-      <a href="index.html" style="color:var(--primary-color);text-decoration:none;font-size:14px">← 返回原型首页</a>
-    </div>
   </div>
-</body>
-</html>
+</template>
+
+<style scoped>
+.dialogs-showcase {
+  padding: 40px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.dialog-preview {
+  margin-bottom: 40px;
+}
+
+.dialog-container {
+  position: relative;
+  height: 280px;
+  background: #f0f2f5;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+</style>

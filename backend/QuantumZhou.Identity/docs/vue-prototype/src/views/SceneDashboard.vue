@@ -1,36 +1,27 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>User Management - Identity Admin</title>
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
+<template>
   <div class="admin-layout">
-    <!-- Sidebar -->
     <aside class="sidebar">
       <div class="sidebar-header">
         <div class="sidebar-logo">QZ</div>
         <span class="sidebar-title">Identity Admin</span>
       </div>
       <nav class="sidebar-nav">
-        <a class="nav-item active" href="dashboard.html">
-          <span class="nav-icon">👤</span>
+        <div class="nav-item active">
+          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">👤</span>
           <span>User Management</span>
-        </a>
-        <a class="nav-item" href="apps.html">
-          <span class="nav-icon">🧩</span>
+        </div>
+        <div class="nav-item">
+          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">🧩</span>
           <span>App Registration</span>
-        </a>
-        <a class="nav-item" href="callbacks.html">
-          <span class="nav-icon">🔗</span>
+        </div>
+        <div class="nav-item">
+          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">🔗</span>
           <span>Callback Management</span>
-        </a>
-        <a class="nav-item" href="tokens.html">
-          <span class="nav-icon">🗝️</span>
+        </div>
+        <div class="nav-item">
+          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">🗝️</span>
           <span>Token Management</span>
-        </a>
+        </div>
       </nav>
       <div class="sidebar-footer">
         <div>admin</div>
@@ -38,27 +29,29 @@
       </div>
     </aside>
 
-    <!-- Main Content -->
     <div class="main-content">
       <header class="top-header">
-        <span class="header-breadcrumb">User Management</span>
+        <div style="display:flex;align-items:center;gap:10px">
+          <button class="mobile-toggle">
+            <span style="font-size:18px">☰</span>
+          </button>
+          <span class="header-breadcrumb">User Management</span>
+        </div>
         <div class="header-actions">
           <button class="icon-btn">🔄</button>
-          <div class="status-badge">
+          <div class="status-badge connected">
             <span class="status-dot"></span>
             admin
           </div>
-          <button class="icon-btn">🚪</button>
+          <button class="icon-btn" style="color:var(--danger-color)">🚪</button>
         </div>
       </header>
 
       <main class="content-area">
-        <!-- Warning Banner -->
         <div class="alert alert-warning" style="margin-bottom:16px">
           当前后端尚未配置 <code>AdminWeb:AdminUsernames</code> 白名单，任何有效的密码账号都可以登录管理后台。建议尽快收紧部署配置。
         </div>
 
-        <!-- Stats -->
         <div class="stats-grid">
           <div class="stat-card">
             <div class="stat-icon blue">👤</div>
@@ -90,14 +83,10 @@
           </div>
         </div>
 
-        <!-- User Management -->
         <div class="split-layout">
-          <!-- Create Forms -->
           <div class="create-forms-stack">
             <div class="card">
-              <div class="card-header">
-                <span>➕ Create User</span>
-              </div>
+              <div class="card-header">➕ Create User</div>
               <div class="card-body">
                 <div class="form-group">
                   <label>Username</label>
@@ -122,9 +111,7 @@
             </div>
 
             <div class="card">
-              <div class="card-header">
-                <span>➕ Create Phone Account</span>
-              </div>
+              <div class="card-header">➕ Create Phone Account</div>
               <div class="card-body">
                 <div class="form-group">
                   <label>Phone Number</label>
@@ -142,7 +129,6 @@
             </div>
           </div>
 
-          <!-- User Table -->
           <div class="card table-card">
             <div class="card-header">
               <span>User List</span>
@@ -150,11 +136,11 @@
             </div>
             <div class="card-body">
               <div class="filter-bar">
-                <div class="input-wrap">
+                <div class="input-wrap" style="width:180px">
                   <span class="icon">🔍</span>
                   <input type="text" placeholder="Search by username">
                 </div>
-                <div class="input-wrap">
+                <div class="input-wrap" style="width:180px">
                   <span class="icon">🔍</span>
                   <input type="text" placeholder="Search by phone">
                 </div>
@@ -173,68 +159,26 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td>alice</td>
-                    <td>13800138000</td>
-                    <td><span class="tag tag-success">● Active</span></td>
-                    <td>System admin</td>
-                    <td>2025/4/12 09:30</td>
+                  <tr v-for="user in users" :key="user.userId">
+                    <td>{{ user.username }}</td>
+                    <td>{{ user.phone || '-' }}</td>
                     <td>
-                      <div class="table-actions">
-                        <button class="btn btn-link btn-small">✏️ Remark</button>
-                        <button class="btn btn-link btn-link-danger btn-small">Disable</button>
-                      </div>
+                      <span class="tag" :class="user.isActive ? 'tag-success' : 'tag-danger'">
+                        {{ user.isActive ? '● Active' : '● Disabled' }}
+                      </span>
                     </td>
-                  </tr>
-                  <tr>
-                    <td>bob</td>
-                    <td>-</td>
-                    <td><span class="tag tag-success">● Active</span></td>
-                    <td>Developer account</td>
-                    <td>2025/4/10 14:22</td>
+                    <td>{{ user.remark || '-' }}</td>
+                    <td>{{ user.createdAt }}</td>
                     <td>
                       <div class="table-actions">
                         <button class="btn btn-link btn-small">✏️ Remark</button>
-                        <button class="btn btn-link btn-link-danger btn-small">Disable</button>
-                      </div>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>charlie</td>
-                    <td>13900139000</td>
-                    <td><span class="tag tag-danger">● Disabled</span></td>
-                    <td>Temporarily locked</td>
-                    <td>2025/4/8 11:15</td>
-                    <td>
-                      <div class="table-actions">
-                        <button class="btn btn-link btn-small">✏️ Remark</button>
-                        <button class="btn btn-link btn-small" style="color:var(--success-color)">Enable</button>
-                      </div>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>david</td>
-                    <td>-</td>
-                    <td><span class="tag tag-success">● Active</span></td>
-                    <td>QA tester</td>
-                    <td>2025/4/5 16:45</td>
-                    <td>
-                      <div class="table-actions">
-                        <button class="btn btn-link btn-small">✏️ Remark</button>
-                        <button class="btn btn-link btn-link-danger btn-small">Disable</button>
-                      </div>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>eve</td>
-                    <td>13700137000</td>
-                    <td><span class="tag tag-success">● Active</span></td>
-                    <td>-</td>
-                    <td>2025/4/1 08:00</td>
-                    <td>
-                      <div class="table-actions">
-                        <button class="btn btn-link btn-small">✏️ Remark</button>
-                        <button class="btn btn-link btn-link-danger btn-small">Disable</button>
+                        <button
+                          class="btn btn-link btn-small"
+                          :class="user.isActive ? 'btn-link-danger' : ''"
+                          :style="!user.isActive ? 'color:var(--success-color)' : ''"
+                        >
+                          {{ user.isActive ? 'Disable' : 'Enable' }}
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -254,5 +198,14 @@
       </main>
     </div>
   </div>
-</body>
-</html>
+</template>
+
+<script setup>
+const users = [
+  { userId: '1', username: 'alice', phone: '13800138000', isActive: true, remark: 'System admin', createdAt: '2025/4/12 09:30' },
+  { userId: '2', username: 'bob', phone: '', isActive: true, remark: 'Developer account', createdAt: '2025/4/10 14:22' },
+  { userId: '3', username: 'charlie', phone: '13900139000', isActive: false, remark: 'Temporarily locked', createdAt: '2025/4/8 11:15' },
+  { userId: '4', username: 'david', phone: '', isActive: true, remark: 'QA tester', createdAt: '2025/4/5 16:45' },
+  { userId: '5', username: 'eve', phone: '13700137000', isActive: true, remark: '', createdAt: '2025/4/1 08:00' },
+]
+</script>

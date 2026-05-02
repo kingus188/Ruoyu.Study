@@ -1,12 +1,4 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Callback Management - Identity Admin</title>
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
+<template>
   <div class="admin-layout">
     <aside class="sidebar">
       <div class="sidebar-header">
@@ -14,22 +6,22 @@
         <span class="sidebar-title">Identity Admin</span>
       </div>
       <nav class="sidebar-nav">
-        <a class="nav-item" href="dashboard.html">
-          <span class="nav-icon">👤</span>
+        <div class="nav-item">
+          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">👤</span>
           <span>User Management</span>
-        </a>
-        <a class="nav-item" href="apps.html">
-          <span class="nav-icon">🧩</span>
+        </div>
+        <div class="nav-item">
+          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">🧩</span>
           <span>App Registration</span>
-        </a>
-        <a class="nav-item active" href="callbacks.html">
-          <span class="nav-icon">🔗</span>
+        </div>
+        <div class="nav-item active">
+          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">🔗</span>
           <span>Callback Management</span>
-        </a>
-        <a class="nav-item" href="tokens.html">
-          <span class="nav-icon">🗝️</span>
+        </div>
+        <div class="nav-item">
+          <span style="font-size:16px;flex-shrink:0;width:18px;text-align:center">🗝️</span>
           <span>Token Management</span>
-        </a>
+        </div>
       </nav>
       <div class="sidebar-footer">
         <div>admin</div>
@@ -39,15 +31,54 @@
 
     <div class="main-content">
       <header class="top-header">
-        <span class="header-breadcrumb">Callback Management</span>
+        <div style="display:flex;align-items:center;gap:10px">
+          <button class="mobile-toggle">
+            <span style="font-size:18px">☰</span>
+          </button>
+          <span class="header-breadcrumb">Callback Management</span>
+        </div>
         <div class="header-actions">
           <button class="icon-btn">🔄</button>
-          <div class="status-badge"><span class="status-dot"></span>admin</div>
-          <button class="icon-btn">🚪</button>
+          <div class="status-badge connected">
+            <span class="status-dot"></span>
+            admin
+          </div>
+          <button class="icon-btn" style="color:var(--danger-color)">🚪</button>
         </div>
       </header>
 
       <main class="content-area">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon blue">👤</div>
+            <div class="stat-content">
+              <div class="stat-value">42</div>
+              <div class="stat-label">Total Users</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon green">🔓</div>
+            <div class="stat-content">
+              <div class="stat-value">38</div>
+              <div class="stat-label">Active Users</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon orange">🧩</div>
+            <div class="stat-content">
+              <div class="stat-value">5</div>
+              <div class="stat-label">Registered Apps</div>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon purple">🔗</div>
+            <div class="stat-content">
+              <div class="stat-value">4</div>
+              <div class="stat-label">Active Apps</div>
+            </div>
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-header">
             <span>🔗 Callback Configuration</span>
@@ -96,7 +127,7 @@
               Current callback: https://crm.example.com/auth/callback, expires: 2025/5/2 14:35
             </div>
 
-            <div style="margin-top:14px">
+            <div class="callback-actions">
               <button class="btn btn-primary btn-small">⚙️ Save Callback Config</button>
             </div>
           </div>
@@ -104,5 +135,4 @@
       </main>
     </div>
   </div>
-</body>
-</html>
+</template>

@@ -1,12 +1,4 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin Sign In - Identity Admin</title>
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
+<template>
   <div class="auth-page">
     <div class="auth-card">
       <div class="auth-card-header">
@@ -25,7 +17,7 @@
           <label>Password</label>
           <div class="input-wrap">
             <span class="icon">🔒</span>
-            <input type="password" placeholder="Enter password" value="password">
+            <input type="password" placeholder="Enter password" value="••••••••">
           </div>
         </div>
 
@@ -38,5 +30,4 @@
       </div>
     </div>
   </div>
-</body>
-</html>
+</template>
