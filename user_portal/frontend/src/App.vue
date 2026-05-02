@@ -50,7 +50,7 @@
             <line x1="3" y1="12" x2="3.01" y2="12"/>
             <line x1="3" y1="18" x2="3.01" y2="18"/>
           </svg>
-          <span>错题本</span>
+          <span>记录</span>
         </button>
       </div>
     </div>
@@ -65,7 +65,7 @@
         />
       </div>
       <div v-else key="list" class="tab-panel tab-panel-list">
-        <MistakeList />
+        <RecordList />
       </div>
     </Transition>
 
@@ -96,7 +96,7 @@ import { ref, watch, computed } from 'vue'
 import FloatingParticles from './components/FloatingParticles.vue'
 import BrandHeader from './components/BrandHeader.vue'
 import UploadZone from './components/UploadZone.vue'
-import MistakeList from './components/MistakeList.vue'
+import RecordList from './components/RecordList.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import StudentSelector from './components/StudentSelector.vue'
 import { useAuth } from './composables/useAuth'
