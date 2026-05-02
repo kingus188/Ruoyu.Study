@@ -75,8 +75,6 @@ defineProps({
   background-color: #fafaf9;
   background-image:
     radial-gradient(ellipse at 50% 50%, rgba(245, 243, 240, 0.5) 0%, transparent 70%);
-  container-type: inline-size;
-  container-name: device;
 }
 
 .top-header-area {
