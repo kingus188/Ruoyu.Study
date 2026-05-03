@@ -16,6 +16,11 @@ DB_PASS="postgres"
 
 CONNECTION_STRING="Host=${DB_HOST};Port=${DB_PORT};Database=${DB_NAME};Username=${DB_USER};Password=${DB_PASS};"
 
+OSS_ENDPOINT="ruoyu-seaweedfs:8333"
+OSS_ACCESS_KEY="seaweedfs_admin"
+OSS_SECRET_KEY="seaweedfs_admin"
+OSS_BUCKET="ruoyu-study"
+
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
@@ -33,10 +38,15 @@ docker run -d \
   --network "$NETWORK_NAME" \
   -e TZ=Asia/Shanghai \
   -e ConnectionStrings__StudentDb="${CONNECTION_STRING}" \
+  -e Oss__Endpoint="${OSS_ENDPOINT}" \
+  -e Oss__AccessKey="${OSS_ACCESS_KEY}" \
+  -e Oss__SecretKey="${OSS_SECRET_KEY}" \
+  -e Oss__BucketName="${OSS_BUCKET}" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
 echo "-> DB: ${DB_HOST}:${DB_PORT}/${DB_NAME}"
+echo "-> OSS: ${OSS_ENDPOINT}"
 echo "-> Network: ${NETWORK_NAME}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Real-time Logs ==="
