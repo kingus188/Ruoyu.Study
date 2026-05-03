@@ -52,9 +52,18 @@
             </div>
           </div>
 
-          <button class="confirm-btn" :disabled="!selectedId" @click="handleConfirm">
-            确认选择
-          </button>
+          <div class="bottom-actions">
+            <button
+              v-if="showSetDefaultAction"
+              class="secondary-btn"
+              @click="handleSetDefaultAndConfirm"
+            >
+              设为默认
+            </button>
+            <button class="confirm-btn" :disabled="!selectedId" @click="handleConfirm">
+              确认选择
+            </button>
+          </div>
         </div>
       </div>
     </Transition>
@@ -70,6 +79,12 @@ const emit = defineEmits(['confirm', 'cancel'])
 const { students, selectedStudent, showStudentSelector, closeStudentSelector, selectStudent, setDefaultStudent } = useAuth()
 
 const selectedId = ref(null)
+
+const showSetDefaultAction = computed(() => {
+  if (!selectedId.value) return false
+  const student = students.value.find(s => s.id === selectedId.value)
+  return student && !student.isDefault
+})
 
 const sortedStudents = computed(() => {
   const list = [...students.value]
@@ -116,6 +131,12 @@ const handleSelect = (student) => {
 
 const handleSetDefault = (student) => {
   setDefaultStudent(student.id)
+}
+
+const handleSetDefaultAndConfirm = () => {
+  if (!selectedId.value) return
+  setDefaultStudent(selectedId.value)
+  handleConfirm()
 }
 
 const handleConfirm = () => {
@@ -462,6 +483,12 @@ const formatMeta = (student) => {
   background: #f5f5f4;
 }
 
+@media (max-width: 767px) {
+  .set-default-btn {
+    display: none;
+  }
+}
+
 .check-icon {
   width: 28px;
   height: 28px;
@@ -482,8 +509,13 @@ const formatMeta = (student) => {
   transform: scale(1);
 }
 
+.bottom-actions {
+  display: flex;
+  gap: 12px;
+}
+
 .confirm-btn {
-  width: 100%;
+  flex: 1;
   height: 48px;
   background: #44403c;
   color: #ffffff;
@@ -509,5 +541,30 @@ const formatMeta = (student) => {
 .confirm-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+.secondary-btn {
+  height: 48px;
+  padding: 0 20px;
+  background: #fafaf9;
+  color: #57534e;
+  border: 1.5px solid #d6d3d1;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.secondary-btn:hover {
+  border-color: #a8a29e;
+  background: #f5f5f4;
+  color: #44403c;
+}
+
+.secondary-btn:active {
+  transform: translateY(0);
 }
 </style>

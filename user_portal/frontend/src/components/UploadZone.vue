@@ -261,7 +261,7 @@ import { computeImageHashes } from '@/composables/useImageFingerprint'
 
 const emit = defineEmits(['upload-success', 'need-select-student', 'view-mistake-list'])
 
-const { isLoggedIn, showLoginDialog, showLogin, students, selectedStudent, apiFetch } = useAuth()
+const { isLoggedIn, showLoginDialog, showLogin, students, selectedStudent, apiFetch, pendingAction } = useAuth()
 
 const MAX_COUNT = 9
 const fileInputRef = ref(null)
@@ -353,7 +353,7 @@ const showLimitToast = () => {
 
 const handleZoneClick = () => {
   if (!isLoggedIn.value) {
-    showLogin()
+    showLogin('upload')
     pendingFileAction.value = () => {
       fileInputRef.value?.click()
     }
@@ -383,7 +383,7 @@ const handleDrop = (e) => {
   const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'))
   if (files.length > 0) {
     if (!isLoggedIn.value) {
-      showLogin()
+      showLogin('upload')
       pendingFileAction.value = () => {
         handleFiles(files)
       }
@@ -485,7 +485,7 @@ const checkDuplicates = async (rawItems) => {
       }
     }
 
-    const response = await apiFetch('/api/mistake/check-images', {
+    const response = await apiFetch('/api/image/check-images', {
       method: 'POST',
       body: JSON.stringify({
         studentId: selectedStudent.value.id,
@@ -561,7 +561,7 @@ const deleteMistake = async () => {
 
   try {
     const studentId = selectedStudent.value?.id || ''
-    const response = await apiFetch(`/api/mistake/${uploadedMistakeId.value}?studentId=${studentId}`, {
+    const response = await apiFetch(`/api/upload-record/${uploadedMistakeId.value}?studentId=${studentId}`, {
       method: 'DELETE',
     })
     const result = await response.json()
@@ -601,7 +601,7 @@ const startUpload = async () => {
       const formData = new FormData()
       formData.append('image', item.file)
 
-      const response = await apiFetch('/api/mistake/upload-part', {
+      const response = await apiFetch('/api/image/upload-part', {
         method: 'POST',
         body: formData,
       })
@@ -632,7 +632,7 @@ const startUpload = async () => {
   }
 
   try {
-    const commitResponse = await apiFetch('/api/mistake/upload', {
+    const commitResponse = await apiFetch('/api/image/upload', {
       method: 'POST',
       body: JSON.stringify({
         studentId: selectedStudent.value?.id || '',
@@ -649,7 +649,7 @@ const startUpload = async () => {
           item.progress = 100
         }
       }
-      uploadedMistakeId.value = commitResult.mistakeId
+      uploadedMistakeId.value = commitResult.uploadRecordId
       for (const item of pendingItems) {
         if (item.status === 'success') {
           emit('upload-success', item.file)
@@ -702,6 +702,16 @@ const startUpload = async () => {
 
   isUploading.value = false
 }
+
+// 暴露方法给父组件，用于登录成功后自动触发上传
+defineExpose({
+  triggerPendingUpload: () => {
+    if (pendingFileAction.value) {
+      pendingFileAction.value()
+      pendingFileAction.value = null
+    }
+  }
+})
 </script>
 
 <style scoped>

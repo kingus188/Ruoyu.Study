@@ -1,6 +1,9 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Moq;
+using Ruoyu.Study.Student.Components.Oss;
 using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Database.Repositories;
 using Ruoyu.Study.Student.Domain.Repositories;
@@ -14,7 +17,11 @@ public class TestBase : IDisposable
     protected IStudentProfileRepository _profileRepository;
     protected ICheckInRepository _checkInRepository;
     protected IStudentUserMappingRepository _mappingRepository;
+    protected IImageUploadRecordRepository _imageUploadRecordRepository;
+    protected IImageFingerprintRepository _imageFingerprintRepository;
     protected IUnitOfWork _unitOfWork;
+    protected Mock<IOssService> _mockOssService;
+    protected Mock<ILogger<ImageUploadDomainService>> _mockImageUploadLogger;
 
     public TestBase()
     {
@@ -29,7 +36,11 @@ public class TestBase : IDisposable
         _profileRepository = new StudentProfileRepository(_dbContext);
         _checkInRepository = new CheckInRepository(_dbContext);
         _mappingRepository = new StudentUserMappingRepository(_dbContext);
+        _imageUploadRecordRepository = new ImageUploadRecordRepository(_dbContext);
+        _imageFingerprintRepository = new ImageFingerprintRepository(_dbContext);
         _unitOfWork = new UnitOfWork(_dbContext);
+        _mockOssService = new Mock<IOssService>();
+        _mockImageUploadLogger = new Mock<ILogger<ImageUploadDomainService>>();
     }
 
     public void Dispose()

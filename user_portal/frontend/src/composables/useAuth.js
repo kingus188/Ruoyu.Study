@@ -8,6 +8,7 @@ const students = ref([])
 const hasStudent = ref(true)
 const selectedStudent = ref(null)
 const showStudentSelector = ref(false)
+const pendingAction = ref(null)
 
 const LAST_SELECTED_STUDENT_KEY = 'lastSelectedStudentId'
 const USER_DATA_KEY = 'userData'
@@ -122,19 +123,29 @@ const setDefaultStudent = async (studentId) => {
 
 export function useAuth() {
   const login = async (credentials) => {
-    const response = await fetch('/api/auth/sms-login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        phone: credentials.phone,
-        code: credentials.code
+    let response
+    try {
+      response = await fetch('/api/auth/sms-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: credentials.phone,
+          code: credentials.code
+        })
       })
-    })
+    } catch (networkError) {
+      throw new Error('网络连接异常，请检查网络后重试')
+    }
 
-    const data = await response.json()
+    let data
+    try {
+      data = await response.json()
+    } catch {
+      throw new Error('服务器响应异常，请稍后重试')
+    }
 
     if (!data.success) {
-      throw new Error(data.message || '登录失败')
+      throw new Error(data.message || '登录失败，请检查验证码后重试')
     }
 
     isLoggedIn.value = true
@@ -165,12 +176,14 @@ export function useAuth() {
     localStorage.removeItem(USER_DATA_KEY)
   }
 
-  const showLogin = () => {
+  const showLogin = (action = null) => {
+    pendingAction.value = action
     showLoginDialog.value = true
   }
 
   const hideLogin = () => {
     showLoginDialog.value = false
+    pendingAction.value = null
   }
 
   const selectStudent = (student) => {
@@ -269,6 +282,7 @@ export function useAuth() {
     showLoginDialog,
     showStudentSelector,
     defaultStudentId,
+    pendingAction,
     login,
     logout,
     showLogin,

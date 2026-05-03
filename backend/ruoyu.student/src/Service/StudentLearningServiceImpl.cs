@@ -1,5 +1,6 @@
 using Grpc.Core;
 using Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Services;
 
 namespace Ruoyu.Study.Student.Service;
@@ -7,10 +8,12 @@ namespace Ruoyu.Study.Student.Service;
 internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLearningGrpcServiceBase
 {
     private readonly CheckInDomainService _checkInService;
+    private readonly ImageUploadDomainService _imageUploadService;
 
-    public StudentLearningServiceImpl(CheckInDomainService checkInService)
+    public StudentLearningServiceImpl(CheckInDomainService checkInService, ImageUploadDomainService imageUploadService)
     {
         _checkInService = checkInService;
+        _imageUploadService = imageUploadService;
     }
 
     public override async Task<DailyCheckInDto> CreateDailyCheckIn(CreateDailyCheckInRequest request, ServerCallContext context)
@@ -117,6 +120,164 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
             StudentId = request.Id,
             TotalCheckIns = totalCheckIns,
             ConsecutiveDays = consecutiveDays
+        };
+    }
+
+    public override async Task<UploadImagesResponse> UploadImages(UploadImagesRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        if (request.Images.Count == 0)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "At least one image is required"));
+
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = request.StudentId,
+            Comments = request.Comments
+        };
+
+        var images = request.Images.Select(b => b.ToByteArray()).ToList();
+
+        var result = await _imageUploadService.UploadImagesAsync(record, images).ConfigureAwait(false);
+
+        return BuildUploadImagesResponse(result);
+    }
+
+    public override async Task<UploadImagesResponse> UploadImagesByPaths(UploadImagesByPathsRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        if (request.StagingPaths.Count == 0)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "At least one staging path is required"));
+
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = request.StudentId,
+            Comments = request.Comments
+        };
+
+        var stagingPaths = request.StagingPaths.ToList();
+
+        var result = await _imageUploadService.UploadImagesFromStagingAsync(record, stagingPaths).ConfigureAwait(false);
+
+        return BuildUploadImagesResponse(result);
+    }
+
+    private static UploadImagesResponse BuildUploadImagesResponse(UploadImagesResult result)
+    {
+        var response = new UploadImagesResponse
+        {
+            Success = result.Success
+        };
+
+        if (result.Success && result.Record != null)
+        {
+            response.Record = MapToUploadRecordDto(result.Record);
+        }
+
+        foreach (var dup in result.Duplicates)
+        {
+            response.Duplicates.Add(new Contract.Protos.DuplicateImageInfo
+            {
+                ImageIndex = dup.ImageIndex,
+                UploadRecordId = dup.UploadRecordId.ToString(),
+                CreatedAt = dup.CreatedAt == DateTime.MinValue ? string.Empty : dup.CreatedAt.ToString("o")
+            });
+        }
+
+        return response;
+    }
+
+    public override async Task<UploadRecordDto> GetUploadRecord(GetUploadRecordRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
+
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        var record = await _imageUploadService.GetUploadRecordAsync(recordId, request.StudentId).ConfigureAwait(false);
+        if (record == null)
+            throw new RpcException(new Status(StatusCode.NotFound, "Upload record not found"));
+
+        return MapToUploadRecordDto(record);
+    }
+
+    public override async Task<UploadRecordsPageResult> GetUploadRecords(GetUploadRecordsRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        var (items, totalCount) = await _imageUploadService.GetUploadRecordsAsync(
+            request.StudentId,
+            (int)request.Status,
+            request.Page,
+            request.PageSize).ConfigureAwait(false);
+
+        var result = new UploadRecordsPageResult
+        {
+            TotalCount = totalCount,
+            Page = request.Page,
+            PageSize = request.PageSize
+        };
+        result.Items.AddRange(items.Select(MapToUploadRecordDto));
+        return result;
+    }
+
+    public override async Task<BoolResponse> DeleteUploadRecord(DeleteUploadRecordRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
+
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        var success = await _imageUploadService.DeleteUploadRecordAsync(recordId, request.StudentId).ConfigureAwait(false);
+
+        return new BoolResponse
+        {
+            Success = success,
+            ErrorMessage = success ? "" : "Upload record not found or currently processing"
+        };
+    }
+
+    public override async Task<CheckImagesExistResponse> CheckImagesExist(CheckImagesExistRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        if (request.ImageHashes.Count == 0)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "At least one image hash is required"));
+
+        var results = await _imageUploadService.CheckImagesExistAsync(request.StudentId, request.ImageHashes.ToList()).ConfigureAwait(false);
+
+        var response = new CheckImagesExistResponse();
+        foreach (var r in results)
+        {
+            response.Items.Add(new ImageExistenceInfo
+            {
+                ImageIndex = r.ImageIndex,
+                Exists = r.Exists,
+                UploadRecordId = r.UploadRecordId.ToString(),
+                CreatedAt = r.CreatedAt == DateTime.MinValue ? string.Empty : r.CreatedAt.ToString("o")
+            });
+        }
+        return response;
+    }
+
+    private static UploadRecordDto MapToUploadRecordDto(ImageUploadRecordModel record)
+    {
+        return new UploadRecordDto
+        {
+            Id = record.Id.ToString(),
+            StudentId = record.StudentId,
+            Status = (Contract.Protos.UploadStatus)record.Status,
+            ImagePaths = { record.ImagePaths },
+            Comments = record.Comments ?? string.Empty,
+            CreatedAt = record.CreatedAt == DateTime.MinValue ? string.Empty : record.CreatedAt.ToString("o"),
+            UpdatedAt = record.UpdatedAt.HasValue ? record.UpdatedAt.Value.ToString("o") : string.Empty
         };
     }
 }

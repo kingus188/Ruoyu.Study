@@ -2,9 +2,9 @@ using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Ruoyu.Study.Mistake.Database.Entities;
+namespace Ruoyu.Study.Student.Database.Entities;
 
-[Table("mistake_image_fingerprint")]
+[Table("image_fingerprint")]
 public class ImageFingerprintEntity
 {
     [Key]
@@ -21,9 +21,9 @@ public class ImageFingerprintEntity
     [MaxLength(36)]
     public string StudentId { get; set; } = string.Empty;
 
-    [Column("mistake_id")]
+    [Column("upload_record_id")]
     [Required]
-    public Guid MistakeId { get; set; }
+    public Guid UploadRecordId { get; set; }
 
     [Column("image_index")]
     public int ImageIndex { get; set; }
@@ -35,6 +35,6 @@ public class ImageFingerprintEntity
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    [ForeignKey("MistakeId")]
-    public virtual MistakeEntity Mistake { get; set; } = null!;
+    [ForeignKey("UploadRecordId")]
+    public virtual ImageUploadRecordEntity UploadRecord { get; set; } = null!;
 }

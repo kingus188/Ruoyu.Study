@@ -43,15 +43,15 @@ public class StudentInfo
 public class DuplicateImageInfoItem
 {
     public int ImageIndex { get; set; }
-    public string MistakeId { get; set; } = string.Empty;
+    public string UploadRecordId { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
 }
 
-public class MistakeUploadResponse
+public class ImageUploadResponse
 {
     public bool Success { get; set; }
     public string Message { get; set; } = string.Empty;
-    public string MistakeId { get; set; } = string.Empty;
+    public string UploadRecordId { get; set; } = string.Empty;
     public int ImageCount { get; set; }
     public List<DuplicateImageInfoItem> Duplicates { get; set; } = new();
 }
@@ -118,7 +118,7 @@ public class MistakeDetailItem
     public string? KnowledgePoint { get; set; }
 }
 
-public class MistakeUploadCommitRequest
+public class ImageUploadCommitRequest
 {
     public string StudentId { get; set; } = string.Empty;
     public List<string> PartIds { get; set; } = new();
@@ -139,13 +139,51 @@ public class ImageExistenceResultItem
 {
     public int ImageIndex { get; set; }
     public bool Exists { get; set; }
-    public string MistakeId { get; set; } = string.Empty;
+    public string UploadRecordId { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
 }
 
 public class SetDefaultStudentRequest
 {
     public string StudentId { get; set; } = string.Empty;
+}
+
+public class UploadRecordListResponse
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public int Total { get; set; }
+    public int TotalPages { get; set; }
+    public int Page { get; set; }
+    public int PageSize { get; set; }
+    public List<UploadRecordItem> Data { get; set; } = new();
+}
+
+public class UploadRecordItem
+{
+    public string Id { get; set; } = string.Empty;
+    public string Status { get; set; } = "processing";
+    public string CreatedAt { get; set; } = string.Empty;
+    public string? ThumbnailUrl { get; set; }
+    public string? ImageUrl { get; set; }
+    public int ImageCount { get; set; }
+    public string? Description { get; set; }
+    public string? FailReason { get; set; }
+    public List<string> ThumbnailUrls { get; set; } = new();
+    public List<string> ImageUrls { get; set; } = new();
+}
+
+public class UploadRecordDetailResponse
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public UploadRecordItem? Data { get; set; }
+}
+
+public class UploadRecordDeleteResponse
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
 }
 
 public static class Mappings
@@ -189,6 +227,22 @@ public static class Mappings
         [1] = "待处理", [2] = "已处理",
     };
 
+    private static readonly Dictionary<int, string> UploadStatusMap = new()
+    {
+        [1] = "processing",
+        [2] = "processing",
+        [3] = "completed",
+        [4] = "failed",
+    };
+
+    private static readonly Dictionary<int, string> UploadStatusLabelMap = new()
+    {
+        [1] = "待系统处理",
+        [2] = "处理中",
+        [3] = "已完成",
+        [4] = "处理失败",
+    };
+
     public static string SubjectToName(int subject) =>
         SubjectMap.GetValueOrDefault(subject, "其他");
 
@@ -206,4 +260,10 @@ public static class Mappings
 
     public static string StatusToName(int status) =>
         StatusMap.GetValueOrDefault(status, "未知");
+
+    public static string UploadStatusToString(int status) =>
+        UploadStatusMap.GetValueOrDefault(status, "processing");
+
+    public static string UploadStatusToLabel(int status) =>
+        UploadStatusLabelMap.GetValueOrDefault(status, "未知");
 }

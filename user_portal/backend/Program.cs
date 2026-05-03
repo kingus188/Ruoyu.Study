@@ -67,6 +67,32 @@ builder.Services.AddSingleton(sp =>
     {
         HttpHandler = handler,
         MaxRetryAttempts = 3,
+        MaxSendMessageSize = 100 * 1024 * 1024,
+        MaxReceiveMessageSize = 100 * 1024 * 1024,
+    });
+
+    return new StudentLearningGrpcService.StudentLearningGrpcServiceClient(channel);
+});
+
+builder.Services.AddSingleton(sp =>
+{
+    var grpcUrl = builder.Configuration["StudentService:GrpcUrl"] ?? "http://localhost:5005";
+    var logger = sp.GetRequiredService<ILogger<Program>>();
+    logger.LogInformation("Connecting to Student Management gRPC: {Url}", grpcUrl);
+
+    var handler = new SocketsHttpHandler
+    {
+        ConnectTimeout = TimeSpan.FromSeconds(5),
+        MaxConnectionsPerServer = 10,
+        PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        EnableMultipleHttp2Connections = true,
+    };
+
+    var channel = GrpcChannel.ForAddress(grpcUrl, new GrpcChannelOptions
+    {
+        HttpHandler = handler,
+        MaxRetryAttempts = 3,
     });
 
     return new StudentManagementGrpcService.StudentManagementGrpcServiceClient(channel);
@@ -122,9 +148,6 @@ builder.WebHost.ConfigureKestrel(options =>
 {
     options.Limits.MaxRequestBodySize = 20 * 1024 * 1024;
 });
-
-var uploadTempDir = Path.Combine(Path.GetTempPath(), "ruoyu_mistake_upload");
-Directory.CreateDirectory(uploadTempDir);
 
 var app = builder.Build();
 
@@ -413,8 +436,9 @@ app.MapPost("/api/student/set-default", async (
     }
 });
 
-app.MapPost("/api/mistake/upload-part", async (
+app.MapPost("/api/image/upload-part", async (
     HttpContext httpContext,
+    IOssService ossService,
     ILogger<Program> logger) =>
 {
     IFormCollection form;
@@ -440,27 +464,34 @@ app.MapPost("/api/mistake/upload-part", async (
     }
 
     var partId = Guid.NewGuid().ToString("N");
-    var tempPath = Path.Combine(uploadTempDir, $"{partId}.tmp");
+    var stagingPath = $"staging/{partId}/upload.jpg";
 
-    using (var stream = File.Create(tempPath))
+    try
     {
-        await file.CopyToAsync(stream);
+        using var stream = file.OpenReadStream();
+        await ossService.UploadAsync(stream, "upload.jpg", file.ContentType ?? "image/jpeg", OssBucket.Mistakes, $"staging/{partId}");
+
+        logger.LogDebug("Upload part saved to OSS: {PartId}, Size: {Size}", partId, file.Length);
+
+        return Results.Ok(new { partId, ossPath = stagingPath, size = file.Length });
     }
-
-    logger.LogDebug("Upload part saved: {PartId}, Size: {Size}", partId, file.Length);
-
-    return Results.Ok(new { partId, size = file.Length });
+    catch (Exception ex)
+    {
+        logger.LogWarning(ex, "上传片段保存到OSS失败, PartId: {PartId}", partId);
+        return Results.BadRequest(new { success = false, message = "图片保存失败，请重试" });
+    }
 }).WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(20 * 1024 * 1024));
 
-app.MapPost("/api/mistake/upload", async (
-    MistakeUploadCommitRequest request,
-    MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
+app.MapPost("/api/image/upload", async (
+    ImageUploadCommitRequest request,
+    StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
+    IOssService ossService,
     CancellationToken cancellationToken,
     ILogger<Program> logger) =>
 {
     if (string.IsNullOrWhiteSpace(request.StudentId))
     {
-        return Results.BadRequest(new MistakeUploadResponse
+        return Results.BadRequest(new ImageUploadResponse
         {
             Success = false,
             Message = "缺少学生ID"
@@ -469,15 +500,14 @@ app.MapPost("/api/mistake/upload", async (
 
     if (request.PartIds == null || request.PartIds.Count == 0)
     {
-        return Results.BadRequest(new MistakeUploadResponse
+        return Results.BadRequest(new ImageUploadResponse
         {
             Success = false,
             Message = "请至少上传一张图片"
         });
     }
 
-    var imageBytesList = new List<Google.Protobuf.ByteString>();
-    var tempPaths = new List<string>();
+    var stagingPaths = new List<string>();
 
     try
     {
@@ -485,51 +515,31 @@ app.MapPost("/api/mistake/upload", async (
         {
             if (!partId.All(c => char.IsLetterOrDigit(c)))
             {
-                return Results.BadRequest(new MistakeUploadResponse
+                return Results.BadRequest(new ImageUploadResponse
                 {
                     Success = false,
                     Message = "无效的上传片段标识"
                 });
             }
 
-            var tempPath = Path.Combine(uploadTempDir, $"{partId}.tmp");
-            if (!File.Exists(tempPath))
-            {
-                return Results.BadRequest(new MistakeUploadResponse
-                {
-                    Success = false,
-                    Message = "上传片段已过期，请重新上传图片"
-                });
-            }
-
-            tempPaths.Add(tempPath);
-            var bytes = await File.ReadAllBytesAsync(tempPath);
-            imageBytesList.Add(Google.Protobuf.ByteString.CopyFrom(bytes));
+            var stagingPath = $"mistakes/staging/{partId}/upload.jpg";
+            stagingPaths.Add(stagingPath);
         }
 
-        if (imageBytesList.Count == 0)
-        {
-            return Results.BadRequest(new MistakeUploadResponse
-            {
-                Success = false,
-                Message = "图片内容为空"
-            });
-        }
-
-        var grpcRequest = new UploadMistakeRequest
+        var grpcRequest = new UploadImagesByPathsRequest
         {
             StudentId = request.StudentId,
         };
-        grpcRequest.Images.AddRange(imageBytesList);
+        grpcRequest.StagingPaths.AddRange(stagingPaths);
 
-        var grpcResponse = await mistakeClient.UploadMistakeAsync(grpcRequest, cancellationToken: cancellationToken);
+        var grpcResponse = await studentClient.UploadImagesByPathsAsync(grpcRequest, cancellationToken: cancellationToken);
 
-        var response = new MistakeUploadResponse
+        var response = new ImageUploadResponse
         {
             Success = grpcResponse.Success,
-            Message = grpcResponse.Success ? "上传成功" : "部分图片已存在于错题本中",
-            MistakeId = grpcResponse.Mistake?.Id ?? string.Empty,
-            ImageCount = grpcResponse.Detail?.OriginalImages.Count ?? 0
+            Message = grpcResponse.Success ? "上传成功" : "部分图片已存在于系统中",
+            UploadRecordId = grpcResponse.Record?.Id ?? string.Empty,
+            ImageCount = grpcResponse.Record?.ImagePaths.Count ?? 0
         };
 
         foreach (var dup in grpcResponse.Duplicates)
@@ -537,7 +547,7 @@ app.MapPost("/api/mistake/upload", async (
             response.Duplicates.Add(new DuplicateImageInfoItem
             {
                 ImageIndex = dup.ImageIndex,
-                MistakeId = dup.MistakeId,
+                UploadRecordId = dup.UploadRecordId,
                 CreatedAt = dup.CreatedAt
             });
         }
@@ -546,26 +556,22 @@ app.MapPost("/api/mistake/upload", async (
     }
     catch (RpcException ex)
     {
-        logger.LogError(ex, "错题上传服务调用失败, StudentId: {StudentId}, StatusCode: {StatusCode}, Detail: {Detail}",
+        logger.LogError(ex, "图片上传服务调用失败, StudentId: {StudentId}, StatusCode: {StatusCode}, Detail: {Detail}",
             request.StudentId, ex.StatusCode, ex.Status.Detail);
-        return Results.Json(new MistakeUploadResponse
+
+        try { await ossService.DeleteManyAsync(stagingPaths); } catch { }
+
+        return Results.Json(new ImageUploadResponse
         {
             Success = false,
-            Message = $"错题服务暂不可用 ({ex.StatusCode})"
+            Message = $"图片上传服务暂不可用 ({ex.StatusCode})"
         }, statusCode: StatusCodes.Status502BadGateway);
-    }
-    finally
-    {
-        foreach (var tempPath in tempPaths)
-        {
-            try { File.Delete(tempPath); } catch { }
-        }
     }
 });
 
-app.MapPost("/api/mistake/check-images", async (
+app.MapPost("/api/image/check-images", async (
     CheckImagesRequest request,
-    MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
+    StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
     CancellationToken cancellationToken,
     ILogger<Program> logger) =>
 {
@@ -587,16 +593,16 @@ app.MapPost("/api/mistake/check-images", async (
         };
         grpcRequest.ImageHashes.AddRange(request.ImageHashes);
 
-        var grpcResponse = await mistakeClient.CheckImagesExistAsync(grpcRequest, cancellationToken: cancellationToken);
+        var grpcResponse = await studentClient.CheckImagesExistAsync(grpcRequest, cancellationToken: cancellationToken);
 
         var response = new CheckImagesResponse();
-        foreach (var r in grpcResponse.Results)
+        foreach (var r in grpcResponse.Items)
         {
             response.Results.Add(new ImageExistenceResultItem
             {
                 ImageIndex = r.ImageIndex,
                 Exists = r.Exists,
-                MistakeId = r.MistakeId,
+                UploadRecordId = r.UploadRecordId,
                 CreatedAt = r.CreatedAt
             });
         }
@@ -606,6 +612,271 @@ app.MapPost("/api/mistake/check-images", async (
     catch (RpcException ex)
     {
         logger.LogError(ex, "图片预检服务调用失败, StudentId: {StudentId}", request.StudentId);
+        return Results.StatusCode(StatusCodes.Status502BadGateway);
+    }
+});
+
+app.MapGet("/api/upload-record/list", async (
+    HttpContext httpContext,
+    StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
+    CancellationToken cancellationToken,
+    ILogger<Program> logger) =>
+{
+    var studentId = httpContext.Request.Query["studentId"].ToString();
+    if (string.IsNullOrWhiteSpace(studentId))
+    {
+        return Results.BadRequest(new UploadRecordListResponse
+        {
+            Success = false,
+            Message = "缺少学生ID"
+        });
+    }
+
+    var page = int.TryParse(httpContext.Request.Query["page"], out var p) ? p : 1;
+    var pageSize = int.TryParse(httpContext.Request.Query["pageSize"], out var ps) ? ps : 10;
+    if (pageSize <= 0) pageSize = 10;
+    if (pageSize > 50) pageSize = 50;
+
+    var category = httpContext.Request.Query["category"].ToString();
+
+    try
+    {
+        var items = new List<UploadRecordItem>();
+        var totalCount = 0;
+
+        if (category == "pending")
+        {
+            var statusList = new[] { 1, 2, 4 };
+            foreach (var statusVal in statusList)
+            {
+                var grpcRequest = new GetUploadRecordsRequest
+                {
+                    StudentId = studentId,
+                    Status = (Ruoyu.Study.Student.Contract.Protos.UploadStatus)statusVal,
+                    Page = 1,
+                    PageSize = 50,
+                };
+
+                var grpcResponse = await studentClient.GetUploadRecordsAsync(grpcRequest, cancellationToken: cancellationToken);
+
+                foreach (var record in grpcResponse.Items)
+                {
+                    var statusStr = Mappings.UploadStatusToString((int)record.Status);
+                    var item = new UploadRecordItem
+                    {
+                        Id = record.Id,
+                        Status = statusStr,
+                        CreatedAt = record.CreatedAt,
+                        ImageCount = record.ImagePaths.Count,
+                        Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
+                        FailReason = record.Status == Ruoyu.Study.Student.Contract.Protos.UploadStatus.Failed ? "图片处理失败，请重新上传" : null,
+                    };
+
+                    if (record.ImagePaths.Count > 0)
+                    {
+                        item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=thumbnail";
+                        item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=medium";
+                        item.ThumbnailUrls = record.ImagePaths
+                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=thumbnail")
+                            .ToList();
+                        item.ImageUrls = record.ImagePaths
+                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
+                            .ToList();
+                    }
+
+                    items.Add(item);
+                }
+
+                totalCount += (int)grpcResponse.TotalCount;
+            }
+
+            items = items.OrderByDescending(i => i.CreatedAt).ToList();
+        }
+        else
+        {
+            var grpcRequest = new GetUploadRecordsRequest
+            {
+                StudentId = studentId,
+                Status = (Ruoyu.Study.Student.Contract.Protos.UploadStatus)0,
+                Page = page,
+                PageSize = pageSize,
+            };
+
+            var grpcResponse = await studentClient.GetUploadRecordsAsync(grpcRequest, cancellationToken: cancellationToken);
+            totalCount = (int)grpcResponse.TotalCount;
+
+            foreach (var record in grpcResponse.Items)
+            {
+                var statusStr = Mappings.UploadStatusToString((int)record.Status);
+                var item = new UploadRecordItem
+                {
+                    Id = record.Id,
+                    Status = statusStr,
+                    CreatedAt = record.CreatedAt,
+                    ImageCount = record.ImagePaths.Count,
+                    Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
+                    FailReason = record.Status == Ruoyu.Study.Student.Contract.Protos.UploadStatus.Failed ? "图片处理失败，请重新上传" : null,
+                };
+
+                if (record.ImagePaths.Count > 0)
+                {
+                    item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=thumbnail";
+                    item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=medium";
+                    item.ThumbnailUrls = record.ImagePaths
+                        .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=thumbnail")
+                        .ToList();
+                    item.ImageUrls = record.ImagePaths
+                        .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
+                        .ToList();
+                }
+
+                items.Add(item);
+            }
+        }
+
+        var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
+
+        return Results.Ok(new UploadRecordListResponse
+        {
+            Success = true,
+            Total = totalCount,
+            TotalPages = totalPages,
+            Page = page,
+            PageSize = pageSize,
+            Data = items,
+        });
+    }
+    catch (RpcException ex)
+    {
+        logger.LogError(ex, "上传记录列表查询失败, StudentId: {StudentId}", studentId);
+        return Results.StatusCode(StatusCodes.Status502BadGateway);
+    }
+});
+
+app.MapGet("/api/upload-record/{id}", async (
+    string id,
+    HttpContext httpContext,
+    StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
+    CancellationToken cancellationToken,
+    ILogger<Program> logger) =>
+{
+    var studentId = httpContext.Request.Query["studentId"].ToString();
+    if (string.IsNullOrWhiteSpace(studentId))
+    {
+        return Results.BadRequest(new UploadRecordDetailResponse
+        {
+            Success = false,
+            Message = "缺少学生ID"
+        });
+    }
+
+    try
+    {
+        var grpcRequest = new GetUploadRecordRequest
+        {
+            RecordId = id,
+            StudentId = studentId,
+        };
+
+        var record = await studentClient.GetUploadRecordAsync(grpcRequest, cancellationToken: cancellationToken);
+
+        if (record == null || string.IsNullOrWhiteSpace(record.Id))
+        {
+            return Results.Ok(new UploadRecordDetailResponse
+            {
+                Success = false,
+                Message = "记录不存在"
+            });
+        }
+
+        var statusStr = Mappings.UploadStatusToString((int)record.Status);
+        var item = new UploadRecordItem
+        {
+            Id = record.Id,
+            Status = statusStr,
+            CreatedAt = record.CreatedAt,
+            ImageCount = record.ImagePaths.Count,
+            Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
+            FailReason = record.Status == Ruoyu.Study.Student.Contract.Protos.UploadStatus.Failed ? "图片处理失败，请重新上传" : null,
+        };
+
+        if (record.ImagePaths.Count > 0)
+        {
+            item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=thumbnail";
+            item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=medium";
+            item.ThumbnailUrls = record.ImagePaths
+                .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=thumbnail")
+                .ToList();
+            item.ImageUrls = record.ImagePaths
+                .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
+                .ToList();
+        }
+
+        return Results.Ok(new UploadRecordDetailResponse
+        {
+            Success = true,
+            Data = item,
+        });
+    }
+    catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
+    {
+        return Results.Ok(new UploadRecordDetailResponse
+        {
+            Success = false,
+            Message = "记录不存在"
+        });
+    }
+    catch (RpcException ex)
+    {
+        logger.LogError(ex, "上传记录详情查询失败, Id: {Id}", id);
+        return Results.StatusCode(StatusCodes.Status502BadGateway);
+    }
+});
+
+app.MapDelete("/api/upload-record/{id}", async (
+    string id,
+    HttpContext httpContext,
+    StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
+    CancellationToken cancellationToken,
+    ILogger<Program> logger) =>
+{
+    var studentId = httpContext.Request.Query["studentId"].ToString();
+    if (string.IsNullOrWhiteSpace(studentId))
+    {
+        return Results.BadRequest(new UploadRecordDeleteResponse
+        {
+            Success = false,
+            Message = "缺少学生ID"
+        });
+    }
+
+    try
+    {
+        var deleteRequest = new DeleteUploadRecordRequest
+        {
+            RecordId = id,
+            StudentId = studentId,
+        };
+
+        await studentClient.DeleteUploadRecordAsync(deleteRequest, cancellationToken: cancellationToken);
+
+        return Results.Ok(new UploadRecordDeleteResponse
+        {
+            Success = true,
+            Message = "删除成功"
+        });
+    }
+    catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
+    {
+        return Results.Ok(new UploadRecordDeleteResponse
+        {
+            Success = false,
+            Message = "记录不存在或无权操作"
+        });
+    }
+    catch (RpcException ex)
+    {
+        logger.LogError(ex, "上传记录删除失败, Id: {Id}", id);
         return Results.StatusCode(StatusCodes.Status502BadGateway);
     }
 });

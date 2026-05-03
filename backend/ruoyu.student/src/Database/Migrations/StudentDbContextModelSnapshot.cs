@@ -87,6 +87,94 @@ namespace Ruoyu.Study.Student.Database.Migrations
                     b.ToTable("check_in_item");
                 });
 
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.ImageFingerprintEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("hash");
+
+                    b.Property<int>("ImageIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("image_index");
+
+                    b.Property<string>("OssPath")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("oss_path");
+
+                    b.Property<string>("StudentId")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("character varying(36)")
+                        .HasColumnName("student_id");
+
+                    b.Property<Guid>("UploadRecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("upload_record_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UploadRecordId");
+
+                    b.HasIndex("Hash", "StudentId");
+
+                    b.ToTable("image_fingerprint");
+                });
+
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.ImageUploadRecordEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Comments")
+                        .HasColumnType("text")
+                        .HasColumnName("comments");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ImagePaths")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("image_paths");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StudentId")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("character varying(36)")
+                        .HasColumnName("student_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("StudentId", "Status");
+
+                    b.ToTable("image_upload_record");
+                });
+
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.StudentOpenSubjectEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -194,6 +282,17 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .IsRequired();
 
                     b.Navigation("CheckIn");
+                });
+
+            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.ImageFingerprintEntity", b =>
+                {
+                    b.HasOne("Ruoyu.Study.Student.Database.Entities.ImageUploadRecordEntity", "UploadRecord")
+                        .WithMany()
+                        .HasForeignKey("UploadRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("UploadRecord");
                 });
 
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.StudentOpenSubjectEntity", b =>

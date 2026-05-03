@@ -227,6 +227,36 @@ public static class DatabaseInitializer
                 CREATE INDEX IF NOT EXISTS IX_student_open_subjects_student_id_open_start_date_open_end_date 
                     ON student_open_subjects (student_id, open_start_date, open_end_date);",
 
+            "image_upload_record" => @"
+                CREATE TABLE IF NOT EXISTS image_upload_record (
+                    id uuid NOT NULL,
+                    student_id character varying(36) NOT NULL,
+                    status integer NOT NULL,
+                    image_paths text NOT NULL DEFAULT '[]',
+                    comments text NULL,
+                    created_at timestamp with time zone NOT NULL,
+                    updated_at timestamp with time zone NULL,
+                    CONSTRAINT PK_image_upload_record PRIMARY KEY (id)
+                );
+                CREATE INDEX IF NOT EXISTS IX_image_upload_record_student_id ON image_upload_record (student_id);
+                CREATE INDEX IF NOT EXISTS IX_image_upload_record_student_id_status ON image_upload_record (student_id, status);",
+
+            "image_fingerprint" => @"
+                CREATE TABLE IF NOT EXISTS image_fingerprint (
+                    id uuid NOT NULL,
+                    hash character varying(64) NOT NULL,
+                    student_id character varying(36) NOT NULL,
+                    upload_record_id uuid NOT NULL,
+                    image_index integer NOT NULL,
+                    oss_path text NOT NULL,
+                    created_at timestamp with time zone NOT NULL,
+                    CONSTRAINT PK_image_fingerprint PRIMARY KEY (id),
+                    CONSTRAINT FK_image_fingerprint_image_upload_record_upload_record_id 
+                        FOREIGN KEY (upload_record_id) REFERENCES image_upload_record(id) ON DELETE CASCADE
+                );
+                CREATE INDEX IF NOT EXISTS IX_image_fingerprint_hash_student_id ON image_fingerprint (hash, student_id);
+                CREATE INDEX IF NOT EXISTS IX_image_fingerprint_upload_record_id ON image_fingerprint (upload_record_id);",
+
             _ => null
         };
     }

@@ -9,6 +9,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Contract\Ruoyu.Study.Student.Contract.csproj" />
+    <ProjectReference Include="..\Components\Ruoyu.Study.Student.Components.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
   </ItemGroup>
 
 </Project>

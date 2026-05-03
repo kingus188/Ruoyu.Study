@@ -50,6 +50,14 @@ enum Subject {
   POLITICS = 9;     // 政治
 }
 
+enum UploadStatus {
+  UPLOAD_STATUS_UNSPECIFIED = 0;
+  PENDING = 1;     // 待处理
+  PROCESSING = 2;  // 处理中
+  COMPLETED = 3;   // 已完成
+  FAILED = 4;      // 处理失败
+}
+
 // ========== Service Definition ==========
 service StudentLearningGrpcService {
   // Daily Check-In
@@ -61,6 +69,14 @@ service StudentLearningGrpcService {
 
   // Learning Stats
   rpc GetLearningStats(IdRequest) returns (LearningStatsResponse);
+
+  // Image Upload
+  rpc UploadImages(UploadImagesRequest) returns (UploadImagesResponse);
+  rpc UploadImagesByPaths(UploadImagesByPathsRequest) returns (UploadImagesResponse);
+  rpc GetUploadRecord(GetUploadRecordRequest) returns (UploadRecordDto);
+  rpc GetUploadRecords(GetUploadRecordsRequest) returns (UploadRecordsPageResult);
+  rpc DeleteUploadRecord(DeleteUploadRecordRequest) returns (BoolResponse);
+  rpc CheckImagesExist(CheckImagesExistRequest) returns (CheckImagesExistResponse);
 }
 
 service StudentManagementGrpcService {
@@ -266,4 +282,80 @@ message AvailableSubjectsResponse {
 message SetDefaultStudentRequest {
   string student_id = 1;
   string identity_account_id = 2;
+}
+
+// ========== Image Upload Messages ==========
+message UploadImagesRequest {
+  string student_id = 1;
+  repeated bytes images = 2;
+  string comments = 3;
+}
+
+message UploadImagesByPathsRequest {
+  string student_id = 1;
+  repeated string staging_paths = 2;
+  string comments = 3;
+}
+
+message UploadImagesResponse {
+  bool success = 1;
+  string error_message = 2;
+  UploadRecordDto record = 3;
+  repeated DuplicateImageInfo duplicates = 4;
+}
+
+message DuplicateImageInfo {
+  int32 image_index = 1;
+  string upload_record_id = 2;
+  string created_at = 3;
+}
+
+message UploadRecordDto {
+  string id = 1;
+  string student_id = 2;
+  UploadStatus status = 3;
+  repeated string image_paths = 4;
+  string comments = 5;
+  string created_at = 6;
+  string updated_at = 7;
+}
+
+message GetUploadRecordRequest {
+  string record_id = 1;
+  string student_id = 2;
+}
+
+message GetUploadRecordsRequest {
+  string student_id = 1;
+  UploadStatus status = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message UploadRecordsPageResult {
+  repeated UploadRecordDto items = 1;
+  int32 total_count = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message DeleteUploadRecordRequest {
+  string record_id = 1;
+  string student_id = 2;
+}
+
+message CheckImagesExistRequest {
+  string student_id = 1;
+  repeated string image_hashes = 2;
+}
+
+message ImageExistenceInfo {
+  int32 image_index = 1;
+  bool exists = 2;
+  string upload_record_id = 3;
+  string created_at = 4;
+}
+
+message CheckImagesExistResponse {
+  repeated ImageExistenceInfo items = 1;
 }

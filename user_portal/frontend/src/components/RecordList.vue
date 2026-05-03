@@ -2,7 +2,22 @@
   <div class="record-list-wrapper">
     <!-- 头部工具栏 -->
     <div class="list-toolbar">
-      <div class="search-box">
+      <!-- 分类筛选栏 -->
+      <div class="category-filter-bar">
+        <button
+          v-for="cat in categoryFilters"
+          :key="cat.value"
+          class="category-btn"
+          :class="{ active: activeCategory === cat.value }"
+          @click="setCategory(cat.value)"
+        >
+          <span class="category-icon">{{ cat.icon }}</span>
+          <span class="category-label">{{ cat.label }}</span>
+        </button>
+      </div>
+
+      <!-- 搜索框：仅在错题本和作业本时显示 -->
+      <div v-if="activeCategory !== 'pending'" class="search-box">
         <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="8"/>
           <line x1="21" y1="21" x2="16.65" y2="16.65"/>
@@ -19,21 +34,6 @@
             <line x1="18" y1="6" x2="6" y2="18"/>
             <line x1="6" y1="6" x2="18" y2="18"/>
           </svg>
-        </button>
-      </div>
-
-      <!-- 分类筛选栏 -->
-      <div class="category-filter-bar">
-        <button
-          v-for="cat in categoryFilters"
-          :key="cat.value"
-          class="category-btn"
-          :class="{ active: activeCategory === cat.value }"
-          @click="setCategory(cat.value)"
-        >
-          <span class="category-icon">{{ cat.icon }}</span>
-          <span class="category-label">{{ cat.label }}</span>
-          <span v-if="cat.value === 'pending' && pendingCount > 0" class="category-badge">{{ pendingCount }}</span>
         </button>
       </div>
     </div>
@@ -423,6 +423,8 @@ onMounted(() => {
   loadRecords()
 })
 
+defineExpose({ refresh: loadRecords })
+
 const showToast = (message, type = 'info', duration = 3000) => {
   toastMessage.value = message
   toastType.value = type
@@ -462,50 +464,89 @@ const goToPage = (page) => {
 const loadRecords = async () => {
   isLoading.value = true
   try {
-    const params = new URLSearchParams({
-      page: currentPage.value.toString(),
-      pageSize: pageSize.value.toString(),
-    })
-    if (searchKeyword.value) params.append('keyword', searchKeyword.value)
-    if (activeCategory.value) {
-      params.append('category', activeCategory.value)
+    if (activeCategory.value === 'pending') {
+      await loadPendingRecords()
+    } else if (activeCategory.value === 'mistake') {
+      await loadMistakeRecords()
+    } else if (activeCategory.value === 'homework') {
+      await loadHomeworkRecords()
     }
-    if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
-
-    const response = await apiFetch(`/api/record/list?${params}`)
-    const result = await response.json()
-
-    if (result.success) {
-      recordList.value = (result.data || []).map(item => ({
-        ...item,
-        thumbnailUrl: item.thumbnailUrl || item.imageUrl,
-        imageCount: item.imageCount || 1,
-        subject: item.subjectName || item.subject,
-        knowledgePoint: item.knowledgePoint || null,
-        description: item.description || null,
-        grade: item.gradeName || item.grade,
-        errorType: item.errorTypeName || null,
-        type: item.type || 'mistake',
-        status: item.status || 'completed',
-        failReason: item.failReason || null,
-        homeworkInfo: item.homeworkInfo || null,
-      }))
-      totalCount.value = result.total || 0
-      totalPages.value = result.totalPages || 0
-    } else {
-      // 使用模拟数据演示新界面
-      recordList.value = getMockRecords()
-      totalCount.value = recordList.value.length
-      totalPages.value = 1
-    }
-  } catch (error) {
-    // 使用模拟数据演示新界面
-    recordList.value = getMockRecords()
-    totalCount.value = recordList.value.length
-    totalPages.value = 1
   } finally {
     isLoading.value = false
   }
+}
+
+const loadPendingRecords = async () => {
+  const params = new URLSearchParams({
+    page: currentPage.value.toString(),
+    pageSize: pageSize.value.toString(),
+    category: 'pending',
+  })
+  if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
+
+  const response = await apiFetch(`/api/upload-record/list?${params}`)
+  const result = await response.json()
+
+  if (result.success) {
+    recordList.value = (result.data || []).map(item => ({
+      ...item,
+      thumbnailUrl: item.thumbnailUrl || item.imageUrl,
+      imageCount: item.imageCount || 1,
+      type: 'upload',
+      subject: null,
+      knowledgePoint: null,
+      grade: null,
+      errorType: null,
+      homeworkInfo: null,
+    }))
+    totalCount.value = result.total || 0
+    totalPages.value = result.totalPages || 0
+  } else {
+    recordList.value = []
+    totalCount.value = 0
+    totalPages.value = 0
+  }
+}
+
+const loadMistakeRecords = async () => {
+  const params = new URLSearchParams({
+    page: currentPage.value.toString(),
+    pageSize: pageSize.value.toString(),
+  })
+  if (searchKeyword.value) params.append('keyword', searchKeyword.value)
+  if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
+
+  const response = await apiFetch(`/api/mistake/list?${params}`)
+  const result = await response.json()
+
+  if (result.success) {
+    recordList.value = (result.data || []).map(item => ({
+      ...item,
+      thumbnailUrl: item.thumbnailUrl || item.imageUrl,
+      imageCount: item.imageCount || 1,
+      subject: item.subjectName || item.subject,
+      knowledgePoint: item.knowledgePoint || null,
+      description: item.description || null,
+      grade: item.gradeName || item.grade,
+      errorType: item.errorTypeName || null,
+      type: 'mistake',
+      status: item.status === 1 ? 'completed' : 'completed',
+      failReason: null,
+      homeworkInfo: null,
+    }))
+    totalCount.value = result.total || 0
+    totalPages.value = result.totalPages || 0
+  } else {
+    recordList.value = []
+    totalCount.value = 0
+    totalPages.value = 0
+  }
+}
+
+const loadHomeworkRecords = async () => {
+  recordList.value = []
+  totalCount.value = 0
+  totalPages.value = 0
 }
 
 // 模拟数据用于演示新界面
@@ -611,7 +652,8 @@ const executeDelete = async () => {
   if (!deleteTarget.value) return
   isDeleting.value = true
   try {
-    const response = await apiFetch(`/api/record/${deleteTarget.value.id}?studentId=${selectedStudent.value?.id || ''}`, {
+    const apiBase = activeCategory.value === 'pending' ? '/api/upload-record' : '/api/mistake'
+    const response = await apiFetch(`${apiBase}/${deleteTarget.value.id}?studentId=${selectedStudent.value?.id || ''}`, {
       method: 'DELETE',
     })
     const result = await response.json()
@@ -625,12 +667,7 @@ const executeDelete = async () => {
       showToast(result.message || '删除失败', 'warning', 3000)
     }
   } catch (error) {
-    // 前端演示模式：直接删除
-    recordList.value = recordList.value.filter(m => m.id !== deleteTarget.value.id)
-    totalCount.value = Math.max(0, totalCount.value - 1)
-    showDeleteConfirm.value = false
-    deleteTarget.value = null
-    showToast('已删除', 'success', 2000)
+    showToast('删除失败，请稍后重试', 'warning', 3000)
   } finally {
     isDeleting.value = false
   }
@@ -658,19 +695,33 @@ const handleReuploadFileChange = async (e) => {
     const formData = new FormData()
     formData.append('image', file)
 
-    const response = await apiFetch(`/api/record/${reuploadTarget.value.id}/reupload?studentId=${selectedStudent.value?.id || ''}`, {
-      method: 'PUT',
+    const response = await apiFetch(`/api/image/upload-part`, {
+      method: 'POST',
       body: formData,
     })
 
-    const result = await response.json()
+    const partResult = await response.json()
+    if (!partResult.partId) {
+      showToast('图片上传失败', 'warning', 3000)
+      return
+    }
+
+    const commitResponse = await apiFetch('/api/image/upload', {
+      method: 'POST',
+      body: JSON.stringify({
+        studentId: selectedStudent.value?.id || '',
+        partIds: [partResult.partId],
+      }),
+    })
+
+    const result = await commitResponse.json()
     if (result.success) {
       const idx = recordList.value.findIndex(r => r.id === reuploadTarget.value.id)
       if (idx !== -1) {
         recordList.value[idx] = {
           ...recordList.value[idx],
           status: 'processing',
-          thumbnailUrl: result.thumbnailUrl || recordList.value[idx].thumbnailUrl,
+          failReason: null,
         }
       }
       showToast('重新上传成功，正在处理中', 'success', 3000)
@@ -678,16 +729,7 @@ const handleReuploadFileChange = async (e) => {
       showToast(result.message || '重新上传失败', 'warning', 3000)
     }
   } catch (error) {
-    // 前端演示模式
-    const idx = recordList.value.findIndex(r => r.id === reuploadTarget.value.id)
-    if (idx !== -1) {
-      recordList.value[idx] = {
-        ...recordList.value[idx],
-        status: 'processing',
-        failReason: null,
-      }
-    }
-    showToast('重新上传成功，正在处理中', 'success', 3000)
+    showToast('重新上传失败，请稍后重试', 'warning', 3000)
   }
 
   showReuploadDialog.value = false
@@ -706,7 +748,13 @@ const openDetail = async (item) => {
   try {
     const params = new URLSearchParams()
     if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
-    const response = await apiFetch(`/api/record/${item.id}?${params}`)
+
+    let apiBase = '/api/mistake'
+    if (item.type === 'upload') {
+      apiBase = '/api/upload-record'
+    }
+
+    const response = await apiFetch(`${apiBase}/${item.id}?${params}`)
     const result = await response.json()
     if (result.success && result.data) {
       detailData.value = {
@@ -714,13 +762,14 @@ const openDetail = async (item) => {
         subject: result.data.subjectName || result.data.subject,
         grade: result.data.gradeName || result.data.grade,
         errorType: result.data.errorTypeName || null,
-        type: result.data.type || 'mistake',
+        type: result.data.type || item.type || 'mistake',
         status: result.data.status || 'completed',
         homeworkInfo: result.data.homeworkInfo || null,
+        imageUrls: result.data.imageUrls || (result.data.imageUrl ? [result.data.imageUrl] : []),
+        thumbnailUrls: result.data.thumbnailUrls || (result.data.thumbnailUrl ? [result.data.thumbnailUrl] : []),
       }
     }
   } catch (error) {
-    // 使用已有数据
   } finally {
     detailLoading.value = false
   }
@@ -765,8 +814,8 @@ const getDetailStatusLabel = () => {
   const record = displayData.value
   if (!record) return ''
   const map = {
-    processing: '处理中',
-    completed: record.type === 'mistake' ? '错题' : '作业',
+    processing: '待系统处理',
+    completed: record.type === 'mistake' ? '错题' : record.type === 'upload' ? '已完成' : '作业',
     failed: '处理失败',
   }
   return map[record.status] || record.status
@@ -899,32 +948,27 @@ const formatDateTime = (dateStr) => {
 /* 分类筛选栏 */
 .category-filter-bar {
   display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
+  gap: 10px;
   padding: 2px;
 }
 
-.category-filter-bar::-webkit-scrollbar {
-  display: none;
-}
-
 .category-btn {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 8px 16px;
-  border: 1px solid #e7e5e4;
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1.5px solid #e7e5e4;
   background: #ffffff;
-  border-radius: 12px;
-  font-size: 13px;
+  border-radius: 14px;
+  font-size: 14px;
   font-weight: 500;
   color: #78716c;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   white-space: nowrap;
-  flex-shrink: 0;
 }
 
 .category-btn:hover {
@@ -941,27 +985,12 @@ const formatDateTime = (dateStr) => {
 }
 
 .category-icon {
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1;
 }
 
-.category-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  background: #fef2f2;
-  color: #dc2626;
-  border-radius: 100px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.category-btn.active .category-badge {
-  background: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
+.category-label {
+  font-size: 14px;
 }
 
 /* 统计 */

@@ -1,0 +1,369 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Ruoyu.Study.Student.Components.Oss;
+using Ruoyu.Study.Student.Domain.Models;
+using Ruoyu.Study.Student.Domain.Repositories;
+
+namespace Ruoyu.Study.Student.Domain.Services;
+
+public enum UploadStatus
+{
+    Pending = 1,
+    Processing = 2,
+    Completed = 3,
+    Failed = 4
+}
+
+public class UploadImagesResult
+{
+    public bool Success { get; set; }
+    public ImageUploadRecordModel? Record { get; set; }
+    public List<DuplicateImageInfo> Duplicates { get; set; } = new();
+}
+
+public class ImageUploadDomainService
+{
+    private readonly IImageUploadRecordRepository _uploadRecordRepository;
+    private readonly IImageFingerprintRepository _imageFingerprintRepository;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IOssService _ossService;
+    private readonly ILogger<ImageUploadDomainService> _logger;
+
+    public ImageUploadDomainService(
+        IImageUploadRecordRepository uploadRecordRepository,
+        IImageFingerprintRepository imageFingerprintRepository,
+        IUnitOfWork unitOfWork,
+        IOssService ossService,
+        ILogger<ImageUploadDomainService> logger)
+    {
+        _uploadRecordRepository = uploadRecordRepository;
+        _imageFingerprintRepository = imageFingerprintRepository;
+        _unitOfWork = unitOfWork;
+        _ossService = ossService;
+        _logger = logger;
+    }
+
+    private static string ComputeSha256Hash(byte[] imageBytes)
+    {
+        var hashBytes = SHA256.HashData(imageBytes);
+        return Convert.ToHexString(hashBytes).ToLowerInvariant();
+    }
+
+    public async Task<UploadImagesResult> UploadImagesAsync(ImageUploadRecordModel record, List<byte[]> images)
+    {
+        if (images != null && images.Count > 0)
+        {
+            var hashes = images.Select(ComputeSha256Hash).ToList();
+
+            var seenHashes = new Dictionary<string, int>();
+            for (int i = 0; i < hashes.Count; i++)
+            {
+                if (seenHashes.TryGetValue(hashes[i], out _))
+                {
+                    return new UploadImagesResult
+                    {
+                        Success = false,
+                        Duplicates = new List<DuplicateImageInfo>
+                        {
+                            new()
+                            {
+                                ImageIndex = i,
+                                UploadRecordId = Guid.Empty,
+                                CreatedAt = DateTime.MinValue
+                            }
+                        }
+                    };
+                }
+                seenHashes[hashes[i]] = i;
+            }
+
+            var existingFingerprints = await _imageFingerprintRepository.GetByHashesAndStudentIdAsync(hashes, record.StudentId);
+            if (existingFingerprints.Count > 0)
+            {
+                var existingHashSet = existingFingerprints.Select(f => f.Hash).ToHashSet();
+                var duplicates = new List<DuplicateImageInfo>();
+                for (int i = 0; i < hashes.Count; i++)
+                {
+                    if (existingHashSet.Contains(hashes[i]))
+                    {
+                        var fp = existingFingerprints.First(f => f.Hash == hashes[i]);
+                        duplicates.Add(new DuplicateImageInfo
+                        {
+                            ImageIndex = i,
+                            UploadRecordId = fp.UploadRecordId,
+                            CreatedAt = fp.CreatedAt
+                        });
+                    }
+                }
+                return new UploadImagesResult
+                {
+                    Success = false,
+                    Duplicates = duplicates
+                };
+            }
+        }
+
+        List<string>? uploadedPaths = null;
+
+        try
+        {
+            record.Id = Guid.NewGuid();
+            record.Status = (int)UploadStatus.Pending;
+            record.CreatedAt = DateTime.UtcNow;
+
+            if (images != null && images.Count > 0)
+            {
+                var folder = BuildOssFolder(record.StudentId, record.Id);
+                var imagePaths = new List<string>();
+                var imageHashes = new List<string>();
+
+                for (int i = 0; i < images.Count; i++)
+                {
+                    var fileName = $"upload_{i}.jpg";
+                    var path = await _ossService.UploadAsync(images[i], fileName, "image/jpeg", OssBucket.Uploads, folder);
+                    imagePaths.Add(path);
+                    imageHashes.Add(ComputeSha256Hash(images[i]));
+                }
+
+                uploadedPaths = imagePaths;
+                record.ImagePaths = imagePaths;
+
+                var fingerprints = new List<ImageFingerprintModel>();
+                for (int i = 0; i < imagePaths.Count; i++)
+                {
+                    fingerprints.Add(new ImageFingerprintModel
+                    {
+                        Id = Guid.NewGuid(),
+                        Hash = imageHashes[i],
+                        StudentId = record.StudentId,
+                        UploadRecordId = record.Id,
+                        ImageIndex = i,
+                        OssPath = imagePaths[i],
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+                await _imageFingerprintRepository.AddRangeAsync(fingerprints);
+            }
+
+            await _uploadRecordRepository.AddAsync(record);
+            await _unitOfWork.SaveChangesAsync();
+
+            return new UploadImagesResult
+            {
+                Success = true,
+                Record = record
+            };
+        }
+        catch
+        {
+            if (uploadedPaths != null && uploadedPaths.Count > 0)
+            {
+                await SafeDeleteOssFilesAsync(uploadedPaths, "UploadImages rollback");
+            }
+            throw;
+        }
+    }
+
+    public async Task<UploadImagesResult> UploadImagesFromStagingAsync(ImageUploadRecordModel record, List<string> stagingPaths)
+    {
+        var imageHashes = new List<string>();
+        foreach (var stagingPath in stagingPaths)
+        {
+            using var stream = await _ossService.DownloadAsync(stagingPath);
+            var bytes = new byte[stream.Length];
+            await stream.ReadAsync(bytes, 0, bytes.Length);
+            imageHashes.Add(ComputeSha256Hash(bytes));
+        }
+
+        var seenHashes = new Dictionary<string, int>();
+        for (int i = 0; i < imageHashes.Count; i++)
+        {
+            if (seenHashes.TryGetValue(imageHashes[i], out _))
+            {
+                await SafeDeleteOssFilesAsync(stagingPaths, "UploadImagesFromStaging batch-dedup rollback");
+                return new UploadImagesResult
+                {
+                    Success = false,
+                    Duplicates = new List<DuplicateImageInfo>
+                    {
+                        new()
+                        {
+                            ImageIndex = i,
+                            UploadRecordId = Guid.Empty,
+                            CreatedAt = DateTime.MinValue
+                        }
+                    }
+                };
+            }
+            seenHashes[imageHashes[i]] = i;
+        }
+
+        var existingFingerprints = await _imageFingerprintRepository.GetByHashesAndStudentIdAsync(imageHashes, record.StudentId);
+        if (existingFingerprints.Count > 0)
+        {
+            await SafeDeleteOssFilesAsync(stagingPaths, "UploadImagesFromStaging dedup-fail rollback");
+            var existingHashSet = existingFingerprints.Select(f => f.Hash).ToHashSet();
+            var duplicates = new List<DuplicateImageInfo>();
+            for (int i = 0; i < imageHashes.Count; i++)
+            {
+                if (existingHashSet.Contains(imageHashes[i]))
+                {
+                    var fp = existingFingerprints.First(f => f.Hash == imageHashes[i]);
+                    duplicates.Add(new DuplicateImageInfo
+                    {
+                        ImageIndex = i,
+                        UploadRecordId = fp.UploadRecordId,
+                        CreatedAt = fp.CreatedAt
+                    });
+                }
+            }
+            return new UploadImagesResult
+            {
+                Success = false,
+                Duplicates = duplicates
+            };
+        }
+
+        List<string>? finalPaths = null;
+
+        try
+        {
+            record.Id = Guid.NewGuid();
+            record.Status = (int)UploadStatus.Pending;
+            record.CreatedAt = DateTime.UtcNow;
+
+            var folder = BuildOssFolder(record.StudentId, record.Id);
+            var movedPaths = new List<string>();
+
+            for (int i = 0; i < stagingPaths.Count; i++)
+            {
+                var destPath = $"uploads/{folder}/upload_{i}.jpg";
+                await _ossService.CopyObjectAsync(stagingPaths[i], destPath);
+                movedPaths.Add(destPath);
+            }
+
+            await SafeDeleteOssFilesAsync(stagingPaths, "UploadImagesFromStaging staging cleanup");
+
+            finalPaths = movedPaths;
+            record.ImagePaths = movedPaths;
+
+            var fingerprints = new List<ImageFingerprintModel>();
+            for (int i = 0; i < movedPaths.Count; i++)
+            {
+                fingerprints.Add(new ImageFingerprintModel
+                {
+                    Id = Guid.NewGuid(),
+                    Hash = imageHashes[i],
+                    StudentId = record.StudentId,
+                    UploadRecordId = record.Id,
+                    ImageIndex = i,
+                    OssPath = movedPaths[i],
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+            await _imageFingerprintRepository.AddRangeAsync(fingerprints);
+
+            await _uploadRecordRepository.AddAsync(record);
+            await _unitOfWork.SaveChangesAsync();
+
+            return new UploadImagesResult
+            {
+                Success = true,
+                Record = record
+            };
+        }
+        catch
+        {
+            if (finalPaths != null && finalPaths.Count > 0)
+            {
+                await SafeDeleteOssFilesAsync(finalPaths, "UploadImagesFromStaging rollback");
+            }
+            throw;
+        }
+    }
+
+    public async Task<ImageUploadRecordModel?> GetUploadRecordAsync(Guid id, string studentId)
+    {
+        return await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
+    }
+
+    public async Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetUploadRecordsAsync(
+        string studentId, int status, int page, int pageSize)
+    {
+        if (page <= 0) page = 1;
+        if (pageSize <= 0) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+
+        return await _uploadRecordRepository.GetListAsync(studentId, status, page, pageSize);
+    }
+
+    public async Task<bool> DeleteUploadRecordAsync(Guid id, string studentId)
+    {
+        var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
+        if (record == null) return false;
+
+        if (record.Status == (int)UploadStatus.Processing) return false;
+
+        await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
+        await _uploadRecordRepository.DeleteAsync(id);
+        await _unitOfWork.SaveChangesAsync();
+
+        if (record.ImagePaths.Count > 0)
+        {
+            await SafeDeleteOssFilesAsync(record.ImagePaths, "DeleteUploadRecord");
+        }
+
+        return true;
+    }
+
+    public async Task<List<ImageExistenceResult>> CheckImagesExistAsync(string studentId, List<string> imageHashes)
+    {
+        var existingFingerprints = await _imageFingerprintRepository.GetByHashesAndStudentIdAsync(imageHashes, studentId);
+        var existingHashSet = existingFingerprints.Select(f => f.Hash).ToHashSet();
+
+        var results = new List<ImageExistenceResult>();
+        for (int i = 0; i < imageHashes.Count; i++)
+        {
+            var exists = existingHashSet.Contains(imageHashes[i]);
+            var fp = exists ? existingFingerprints.First(f => f.Hash == imageHashes[i]) : null;
+            results.Add(new ImageExistenceResult
+            {
+                ImageIndex = i,
+                Exists = exists,
+                UploadRecordId = fp?.UploadRecordId ?? Guid.Empty,
+                CreatedAt = fp?.CreatedAt ?? DateTime.MinValue
+            });
+        }
+        return results;
+    }
+
+    private static string BuildOssFolder(string studentId, Guid recordId)
+    {
+        var now = DateTime.UtcNow;
+        return $"{studentId}/{now.Year}/{now.Month:D2}/{now.Day:D2}/{recordId}";
+    }
+
+    private async Task SafeDeleteOssFileAsync(string objectPath, string operation)
+    {
+        try
+        {
+            await _ossService.DeleteAsync(objectPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to delete OSS file '{ObjectPath}' during '{Operation}'. Manual cleanup may be required.", objectPath, operation);
+        }
+    }
+
+    private async Task SafeDeleteOssFilesAsync(IEnumerable<string> objectPaths, string operation)
+    {
+        foreach (var path in objectPaths)
+        {
+            await SafeDeleteOssFileAsync(path, operation);
+        }
+    }
+}

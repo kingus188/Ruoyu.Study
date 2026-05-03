@@ -1,0 +1,94 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Ruoyu.Study.Student.Database.Entities;
+using Ruoyu.Study.Student.Domain.Models;
+using Ruoyu.Study.Student.Domain.Repositories;
+
+namespace Ruoyu.Study.Student.Database.Repositories;
+
+public class ImageUploadRecordRepository : IImageUploadRecordRepository
+{
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    private readonly StudentDbContext _dbContext;
+
+    public ImageUploadRecordRepository(StudentDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
+
+    public async Task AddAsync(ImageUploadRecordModel model)
+    {
+        var entity = new ImageUploadRecordEntity
+        {
+            Id = model.Id,
+            StudentId = model.StudentId,
+            Status = model.Status,
+            ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions),
+            Comments = model.Comments,
+            CreatedAt = model.CreatedAt,
+            UpdatedAt = model.UpdatedAt
+        };
+        await _dbContext.Set<ImageUploadRecordEntity>().AddAsync(entity).ConfigureAwait(false);
+    }
+
+    public async Task<ImageUploadRecordModel?> GetByIdAsync(Guid id)
+    {
+        var entity = await _dbContext.Set<ImageUploadRecordEntity>().FindAsync(id).ConfigureAwait(false);
+        return entity == null ? null : ToModel(entity);
+    }
+
+    public async Task<ImageUploadRecordModel?> GetByIdAndStudentIdAsync(Guid id, string studentId)
+    {
+        var entity = await _dbContext.Set<ImageUploadRecordEntity>()
+            .FirstOrDefaultAsync(e => e.Id == id && e.StudentId == studentId)
+            .ConfigureAwait(false);
+        return entity == null ? null : ToModel(entity);
+    }
+
+    public async Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetListAsync(
+        string studentId, int status, int page, int pageSize)
+    {
+        var query = _dbContext.Set<ImageUploadRecordEntity>().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(studentId))
+            query = query.Where(e => e.StudentId == studentId);
+
+        if (status > 0)
+            query = query.Where(e => e.Status == status);
+
+        var totalCount = await query.CountAsync().ConfigureAwait(false);
+
+        var entities = await query
+            .OrderByDescending(e => e.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync().ConfigureAwait(false);
+
+        var items = entities.Select(ToModel).ToList();
+        return (items, totalCount);
+    }
+
+    public async Task<bool> DeleteAsync(Guid id)
+    {
+        var entity = await _dbContext.Set<ImageUploadRecordEntity>().FindAsync(id).ConfigureAwait(false);
+        if (entity == null) return false;
+
+        _dbContext.Set<ImageUploadRecordEntity>().Remove(entity);
+        return true;
+    }
+
+    private static ImageUploadRecordModel ToModel(ImageUploadRecordEntity entity)
+    {
+        return new ImageUploadRecordModel
+        {
+            Id = entity.Id,
+            StudentId = entity.StudentId,
+            Status = entity.Status,
+            ImagePaths = JsonSerializer.Deserialize<List<string>>(entity.ImagePaths, JsonOptions) ?? new(),
+            Comments = entity.Comments,
+            CreatedAt = entity.CreatedAt,
+            UpdatedAt = entity.UpdatedAt
+        };
+    }
+}

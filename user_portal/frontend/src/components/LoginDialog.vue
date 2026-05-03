@@ -19,14 +19,14 @@
 
           <div class="login-header">
             <h2 class="login-title">欢迎回来</h2>
-            <p class="login-subtitle">登录后继续上传学习资料</p>
+            <p class="login-subtitle">{{ loginSubtitle }}</p>
           </div>
 
           <div class="context-tip">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
             </svg>
-            <span>您正在上传图片，登录后自动保存到个人中心</span>
+            <span>{{ contextTipText }}</span>
           </div>
 
           <form @submit.prevent="handleLogin">
@@ -66,7 +66,14 @@
               {{ submitText }}
             </button>
 
-            <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
+            <div v-if="errorMessage" class="error-message">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="8" x2="12" y2="12"/>
+                <line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              <span>{{ errorMessage }}</span>
+            </div>
 
             <div class="login-footer">
               <p class="login-footer-text">
@@ -85,7 +92,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 
-const { showLoginDialog, hideLogin, login } = useAuth()
+const { showLoginDialog, hideLogin, login, pendingAction } = useAuth()
 
 const drawerRef = ref(null)
 const isDragging = ref(false)
@@ -107,6 +114,26 @@ const countdownText = computed(() => {
 
 const submitText = computed(() => {
   return isSubmitting.value ? '登录中...' : '登录并继续'
+})
+
+const loginSubtitle = computed(() => {
+  if (pendingAction.value === 'view-list') {
+    return '登录后查看我的学习记录'
+  }
+  if (pendingAction.value === 'upload') {
+    return '登录后开始上传学习资料'
+  }
+  return '登录后继续上传学习资料'
+})
+
+const contextTipText = computed(() => {
+  if (pendingAction.value === 'view-list') {
+    return '您正在查看学习记录，登录后自动跳转到我的页面'
+  }
+  if (pendingAction.value === 'upload') {
+    return '您正在上传图片，登录后自动开始上传'
+  }
+  return '登录后自动保存到个人中心'
 })
 
 const handleEscapeKey = (e) => {
@@ -528,10 +555,18 @@ const handleLogin = async () => {
 }
 
 .error-message {
-  color: #dc2626;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #b45309;
   font-size: 13px;
   text-align: center;
   margin-top: 12px;
+  padding: 10px 14px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
 }
 
 .login-footer {

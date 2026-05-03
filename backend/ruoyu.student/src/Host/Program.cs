@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Ruoyu.Study.Student.Components.Oss;
 using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Database.Repositories;
 using Ruoyu.Study.Student.Domain.Repositories;
@@ -21,18 +22,32 @@ builder.Services.AddDbContext<StudentDbContext>(options =>
     options.UseNpgsql(connectionString);
 });
 
+var ossOptions = builder.Configuration.GetSection("Oss").Get<OssOptions>() ?? new OssOptions();
+builder.Services.AddSingleton<IOssService>(new S3OssService(
+    ossOptions.Endpoint,
+    ossOptions.AccessKey,
+    ossOptions.SecretKey,
+    ossOptions.BucketName));
+
 builder.Services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
 builder.Services.AddScoped<ICheckInRepository, CheckInRepository>();
 builder.Services.AddScoped<IStudentUserMappingRepository, StudentUserMappingRepository>();
 builder.Services.AddScoped<IStudentOpenSubjectRepository, StudentOpenSubjectRepository>();
+builder.Services.AddScoped<IImageUploadRecordRepository, ImageUploadRecordRepository>();
+builder.Services.AddScoped<IImageFingerprintRepository, ImageFingerprintRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 builder.Services.AddScoped<CheckInDomainService>();
 builder.Services.AddScoped<StudentProfileDomainService>();
 builder.Services.AddScoped<StudentUserMappingDomainService>();
 builder.Services.AddScoped<StudentOpenSubjectDomainService>();
+builder.Services.AddScoped<ImageUploadDomainService>();
 
-builder.Services.AddGrpc();
+builder.Services.AddGrpc(options =>
+{
+    options.MaxReceiveMessageSize = 100 * 1024 * 1024;
+    options.MaxSendMessageSize = 100 * 1024 * 1024;
+});
 builder.Services.AddGrpcHealthChecks();
 
 builder.Services.AddHealthChecks()

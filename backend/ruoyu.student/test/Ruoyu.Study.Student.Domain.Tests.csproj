@@ -24,6 +24,7 @@
   <ItemGroup>
     <ProjectReference Include="..\src\Domain\Ruoyu.Study.Student.Domain.csproj" />
     <ProjectReference Include="..\src\Database\Ruoyu.Study.Student.Database.csproj" />
+    <ProjectReference Include="..\src\Components\Ruoyu.Study.Student.Components.csproj" />
   </ItemGroup>
 
 </Project>

@@ -14,6 +14,8 @@ public class StudentDbContext : DbContext
     public DbSet<CheckInItemEntity> CheckInItems { get; set; } = null!;
     public DbSet<StudentUserMappingEntity> StudentUserMappings { get; set; } = null!;
     public DbSet<StudentOpenSubjectEntity> StudentOpenSubjects { get; set; } = null!;
+    public DbSet<ImageUploadRecordEntity> ImageUploadRecords { get; set; } = null!;
+    public DbSet<ImageFingerprintEntity> ImageFingerprints { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -55,6 +57,22 @@ public class StudentDbContext : DbContext
             entity.HasOne(e => e.Student)
                   .WithMany()
                   .HasForeignKey(e => e.StudentId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ImageUploadRecordEntity>(entity =>
+        {
+            entity.HasIndex(e => e.StudentId);
+            entity.HasIndex(e => new { e.StudentId, e.Status });
+        });
+
+        modelBuilder.Entity<ImageFingerprintEntity>(entity =>
+        {
+            entity.HasIndex(e => new { e.Hash, e.StudentId });
+            entity.HasIndex(e => e.UploadRecordId);
+            entity.HasOne(e => e.UploadRecord)
+                  .WithMany()
+                  .HasForeignKey(e => e.UploadRecordId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
     }

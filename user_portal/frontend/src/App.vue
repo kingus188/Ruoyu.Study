@@ -59,13 +59,14 @@
     <Transition name="fade-slide" mode="out-in">
       <div v-if="currentTab === 'upload'" key="upload" class="tab-panel tab-panel-upload">
         <UploadZone
+          ref="uploadZoneRef"
           @upload-success="handleUploadSuccess"
           @need-select-student="openStudentSelector"
           @view-mistake-list="switchToListTab"
         />
       </div>
       <div v-else key="list" class="tab-panel tab-panel-list">
-        <RecordList />
+        <RecordList ref="recordListRef" />
       </div>
     </Transition>
 
@@ -101,10 +102,12 @@ import LoginDialog from './components/LoginDialog.vue'
 import StudentSelector from './components/StudentSelector.vue'
 import { useAuth } from './composables/useAuth'
 
-const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession } = useAuth()
+const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession, pendingAction } = useAuth()
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
 const currentTab = ref('upload')
+const uploadZoneRef = ref(null)
+const recordListRef = ref(null)
 
 restoreSession()
 
@@ -137,6 +140,9 @@ const dismissTip = () => {
 
 const handleUploadSuccess = (file) => {
   console.log('Upload success:', file)
+  if (currentTab.value === 'list' && recordListRef.value) {
+    recordListRef.value.refresh?.()
+  }
 }
 
 const handleStudentSelected = (student) => {
@@ -145,7 +151,7 @@ const handleStudentSelected = (student) => {
 
 const handleListTabClick = () => {
   if (!isLoggedIn.value) {
-    showLogin()
+    showLogin('view-list')
     return
   }
   currentTab.value = 'list'
@@ -153,11 +159,28 @@ const handleListTabClick = () => {
 
 const switchToListTab = () => {
   if (!isLoggedIn.value) {
-    showLogin()
+    showLogin('view-list')
     return
   }
   currentTab.value = 'list'
 }
+
+// 监听登录成功后的意图处理
+watch(isLoggedIn, (newVal) => {
+  if (!newVal) return
+  const action = pendingAction.value
+  if (!action) return
+
+  if (action === 'view-list') {
+    currentTab.value = 'list'
+  } else if (action === 'upload') {
+    currentTab.value = 'upload'
+    // 延迟触发上传，等待组件渲染完成
+    setTimeout(() => {
+      uploadZoneRef.value?.triggerPendingUpload?.()
+    }, 100)
+  }
+})
 </script>
 
 <style>

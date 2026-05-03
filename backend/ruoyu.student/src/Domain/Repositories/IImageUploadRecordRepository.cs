@@ -1,0 +1,16 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Ruoyu.Study.Student.Domain.Models;
+
+namespace Ruoyu.Study.Student.Domain.Repositories;
+
+public interface IImageUploadRecordRepository
+{
+    Task AddAsync(ImageUploadRecordModel model);
+    Task<ImageUploadRecordModel?> GetByIdAsync(Guid id);
+    Task<ImageUploadRecordModel?> GetByIdAndStudentIdAsync(Guid id, string studentId);
+    Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetListAsync(
+        string studentId, int status, int page, int pageSize);
+    Task<bool> DeleteAsync(Guid id);
+}

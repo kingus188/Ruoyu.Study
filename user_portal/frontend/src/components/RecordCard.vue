@@ -115,8 +115,8 @@ const handleImageError = (e) => {
 
 const getStatusLabel = (record) => {
   const map = {
-    processing: '处理中',
-    completed: record.type === 'mistake' ? '错题' : '作业',
+    processing: '待系统处理',
+    completed: record.type === 'mistake' ? '错题' : record.type === 'upload' ? '已完成' : '作业',
     failed: '处理失败',
   }
   return map[record.status] || record.status
@@ -131,8 +131,9 @@ const getStatusTagClass = (record) => {
 }
 
 const getRecordTitle = (record) => {
-  if (record.status === 'processing') return 'AI 识别中...'
+  if (record.status === 'processing') return '待系统处理...'
   if (record.status === 'failed') return record.failReason || '处理失败'
+  if (record.type === 'upload') return '图片已处理完成'
   if (record.type === 'mistake') return record.knowledgePoint || '未识别知识点'
   if (record.type === 'homework') return record.knowledgePoint || '作业'
   return '未知记录'
