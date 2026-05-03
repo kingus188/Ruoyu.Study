@@ -423,8 +423,6 @@ onMounted(() => {
   loadRecords()
 })
 
-defineExpose({ refresh: loadRecords })
-
 const showToast = (message, type = 'info', duration = 3000) => {
   toastMessage.value = message
   toastType.value = type
@@ -475,6 +473,8 @@ const loadRecords = async () => {
     isLoading.value = false
   }
 }
+
+defineExpose({ refresh: loadRecords })
 
 const loadPendingRecords = async () => {
   const params = new URLSearchParams({
