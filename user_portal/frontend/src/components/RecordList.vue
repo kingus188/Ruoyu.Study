@@ -245,8 +245,8 @@
                     <span class="detail-time">{{ formatTime(displayData.createdAt) }}</span>
                   </div>
 
-                  <h3 class="detail-knowledge">{{ displayData.knowledgePoint || '未识别知识点' }}</h3>
-                  <p class="detail-desc">{{ displayData.description || '暂无描述' }}</p>
+                  <h3 class="detail-knowledge">{{ getDetailTitle() }}</h3>
+                  <p class="detail-desc">{{ getDetailDesc() }}</p>
 
                   <!-- 作业详情 -->
                   <div v-if="displayData.type === 'homework' && displayData.homeworkInfo" class="homework-detail">
@@ -278,6 +278,17 @@
                   <div class="detail-tags">
                     <span v-if="displayData.grade" class="tag">{{ displayData.grade }}</span>
                     <span v-if="displayData.errorType" class="tag">{{ displayData.errorType }}</span>
+                    <span v-if="displayData.imageCount" class="tag">{{ displayData.imageCount }} 张图片</span>
+                  </div>
+
+                  <div v-if="activeCategory === 'pending'" class="detail-actions">
+                    <button class="detail-delete-btn" @click="handleDetailDelete">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                      </svg>
+                      删除此记录
+                    </button>
                   </div>
                 </div>
               </div>
@@ -871,6 +882,30 @@ const formatDateTime = (dateStr) => {
     hour: '2-digit',
     minute: '2-digit',
   })
+}
+
+const getDetailTitle = () => {
+  const record = displayData.value
+  if (!record) return ''
+  if (record.status === 'processing') return '图片处理中'
+  if (record.status === 'failed') return record.failReason || '处理失败'
+  if (record.type === 'upload') return '上传记录'
+  return record.knowledgePoint || '未识别知识点'
+}
+
+const getDetailDesc = () => {
+  const record = displayData.value
+  if (!record) return ''
+  if (record.status === 'processing') return '图片正在处理，请稍后查看结果'
+  if (record.status === 'failed') return '图片质量不佳或无法识别，建议重新上传'
+  return record.description || '暂无描述'
+}
+
+const handleDetailDelete = () => {
+  const record = detailData.value || selectedRecord.value
+  if (!record) return
+  closeDetail()
+  confirmDelete(record)
 }
 </script>
 
@@ -1806,6 +1841,32 @@ const formatDateTime = (dateStr) => {
     font-size: 13px;
     border-radius: 10px;
   }
+}
+
+.detail-actions {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #f5f5f4;
+}
+
+.detail-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.detail-delete-btn:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
 }
 
 /* 列表动画 */

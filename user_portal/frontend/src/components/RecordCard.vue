@@ -19,9 +19,9 @@
         </svg>
         <span>{{ record.imageCount }}</span>
       </div>
-      <!-- 处理中遮罩 -->
-      <div v-if="record.status === 'processing'" class="status-overlay processing">
-        <div class="spinner-small"></div>
+      <div v-if="record.status === 'processing'" class="processing-badge">
+        <div class="processing-spinner"></div>
+        <span>处理中</span>
       </div>
     </div>
 
@@ -50,7 +50,6 @@
         </div>
       </div>
 
-      <!-- 操作按钮区 -->
       <div class="card-actions">
         <button
           v-if="record.status === 'failed'"
@@ -65,7 +64,7 @@
           重新上传
         </button>
         <button
-          v-else-if="record.status !== 'processing'"
+          v-else
           class="action-btn view"
           @click.stop="handleViewDetail"
         >
@@ -177,10 +176,6 @@ const formatTime = (dateStr) => {
 
 const handleCardClick = () => {
   if (props.record.status === 'failed') {
-    // 处理失败状态下点击卡片不跳转，由按钮操作
-    return
-  }
-  if (props.record.status === 'processing') {
     return
   }
   emit('view-detail', props.record)
@@ -265,20 +260,26 @@ const handleDelete = () => {
   font-weight: 500;
 }
 
-.status-overlay {
+.processing-badge {
   position: absolute;
-  inset: 0;
+  bottom: 6px;
+  left: 6px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  background: rgba(68, 64, 60, 0.35);
-  backdrop-filter: blur(2px);
+  gap: 4px;
+  padding: 3px 8px;
+  background: rgba(68, 64, 60, 0.75);
+  backdrop-filter: blur(6px);
+  border-radius: 6px;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 500;
 }
 
-.spinner-small {
-  width: 24px;
-  height: 24px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
+.processing-spinner {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
   border-top-color: #ffffff;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -420,9 +421,10 @@ const handleDelete = () => {
   font-weight: 600;
 }
 
-/* 操作按钮 */
 .card-actions {
   display: flex;
+  align-items: center;
+  justify-content: flex-end;
   gap: 8px;
   margin-top: 10px;
 }
@@ -439,7 +441,6 @@ const handleDelete = () => {
   cursor: pointer;
   transition: all 0.2s ease;
   border: none;
-  flex: 1;
 }
 
 .action-btn.view {
@@ -474,21 +475,17 @@ const handleDelete = () => {
   border-color: #fecaca;
 }
 
-/* PC端：hover时显示操作按钮 */
 @media (hover: hover) {
-  .card-actions {
+  .action-btn.delete {
     opacity: 0;
-    transform: translateY(4px);
-    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 0.2s ease;
   }
 
-  .record-card:hover .card-actions {
+  .record-card:hover .action-btn.delete {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
-/* 移动端适配 */
 @media (max-width: 480px) {
   .record-card {
     gap: 12px;
