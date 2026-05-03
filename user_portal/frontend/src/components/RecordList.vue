@@ -33,7 +33,7 @@
         >
           <span class="category-icon">{{ cat.icon }}</span>
           <span class="category-label">{{ cat.label }}</span>
-          <span v-if="cat.value === 'attention' && attentionCount > 0" class="category-badge">{{ attentionCount }}</span>
+          <span v-if="cat.value === 'pending' && pendingCount > 0" class="category-badge">{{ pendingCount }}</span>
         </button>
       </div>
     </div>
@@ -51,6 +51,7 @@
           v-for="item in recordList"
           :key="item.id"
           :record="item"
+          :show-delete="activeCategory === 'pending'"
           @view-detail="openDetail"
           @reupload="handleReupload"
           @delete="confirmDelete"
@@ -64,8 +65,8 @@
           <polyline points="17 8 12 3 7 8"/>
           <line x1="12" y1="3" x2="12" y2="15"/>
         </svg>
-        <p class="empty-title">暂无记录</p>
-        <p class="empty-desc">上传图片后，处理结果将显示在这里</p>
+        <p class="empty-title">{{ emptyStateTitle }}</p>
+        <p class="empty-desc">{{ emptyStateDesc }}</p>
       </div>
 
       <!-- 加载状态 -->
@@ -327,7 +328,7 @@ const pageSize = ref(10)
 const totalPages = ref(0)
 
 const searchKeyword = ref('')
-const activeCategory = ref('attention')
+const activeCategory = ref('pending')
 
 const showDeleteConfirm = ref(false)
 const deleteTarget = ref(null)
@@ -350,15 +351,14 @@ const toastType = ref('info')
 let toastTimer = null
 
 const categoryFilters = [
-  { value: 'attention', label: '需关注', icon: '⚠️' },
-  { value: 'mistake', label: '错题', icon: '✅' },
-  { value: 'homework', label: '作业', icon: '📝' },
-  { value: 'all', label: '全部', icon: '📁' },
+  { value: 'pending', label: '待处理', icon: '⚠️' },
+  { value: 'mistake', label: '错题本', icon: '✅' },
+  { value: 'homework', label: '作业本', icon: '📝' },
 ]
 
-const attentionCount = computed(() => {
+const pendingCount = computed(() => {
   return recordList.value.filter(r =>
-    r.status === 'processing' || r.status === 'failed' || r.type === 'mistake'
+    r.status === 'processing' || r.status === 'failed'
   ).length
 })
 
@@ -392,6 +392,24 @@ const displayThumbnailUrls = computed(() => {
   if (selectedRecord.value?.thumbnailUrl) return [selectedRecord.value.thumbnailUrl]
   if (selectedRecord.value?.imageUrl) return [selectedRecord.value.imageUrl]
   return []
+})
+
+const emptyStateTitle = computed(() => {
+  const map = {
+    pending: '暂无待处理项目',
+    mistake: '暂无错题记录',
+    homework: '暂无作业记录',
+  }
+  return map[activeCategory.value] || '暂无记录'
+})
+
+const emptyStateDesc = computed(() => {
+  const map = {
+    pending: '上传图片后，处理中的项目将显示在这里',
+    mistake: '',
+    homework: '',
+  }
+  return map[activeCategory.value] || ''
 })
 
 let searchTimer = null
@@ -449,7 +467,7 @@ const loadRecords = async () => {
       pageSize: pageSize.value.toString(),
     })
     if (searchKeyword.value) params.append('keyword', searchKeyword.value)
-    if (activeCategory.value && activeCategory.value !== 'all') {
+    if (activeCategory.value) {
       params.append('category', activeCategory.value)
     }
     if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
