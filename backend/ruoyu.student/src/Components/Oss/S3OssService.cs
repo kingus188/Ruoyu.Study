@@ -83,16 +83,17 @@ public class S3OssService : IOssService
 
     public async Task CopyObjectAsync(string sourcePath, string destPath)
     {
-        var copySourceObjectArgs = new CopySourceObjectArgs()
-            .WithBucket(_bucketName)
-            .WithObject(sourcePath);
+        using var stream = await DownloadAsync(sourcePath);
+        await EnsureBucketExistsAsync();
 
-        var copyObjectArgs = new CopyObjectArgs()
+        var putObjectArgs = new PutObjectArgs()
             .WithBucket(_bucketName)
             .WithObject(destPath)
-            .WithCopyObjectSource(copySourceObjectArgs);
+            .WithStreamData(stream)
+            .WithObjectSize(stream.Length)
+            .WithContentType("image/jpeg");
 
-        await _s3Client.CopyObjectAsync(copyObjectArgs);
+        await _s3Client.PutObjectAsync(putObjectArgs);
     }
 
     public async Task<bool> DeleteAsync(string objectPath)
