@@ -136,6 +136,31 @@
       </Transition>
     </Teleport>
 
+    <!-- 删除图片确认对话框 -->
+    <Teleport to="body">
+      <Transition name="modal">
+        <div v-if="showImageDeleteConfirm" class="confirm-overlay" @click="cancelImageDelete">
+          <div class="confirm-dialog" @click.stop>
+            <div class="confirm-icon warning">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="8" x2="12" y2="12"/>
+                <line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+            </div>
+            <h3 class="confirm-title">确认删除</h3>
+            <p class="confirm-desc">{{ deleteImageMessage }}</p>
+            <div class="confirm-actions">
+              <button class="btn-cancel" @click="cancelImageDelete">取消</button>
+              <button class="btn-confirm" :disabled="isDeletingImage" @click="executeImageDelete">
+                {{ isDeletingImage ? '删除中...' : '删除' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
     <!-- 重新上传弹窗 -->
     <Teleport to="body">
       <Transition name="modal">
@@ -359,6 +384,10 @@ const activeCategory = ref('pending')
 
 const showDeleteConfirm = ref(false)
 const deleteTarget = ref(null)
+const showImageDeleteConfirm = ref(false)
+const deleteImageIndex = ref(-1)
+const isDeletingImage = ref(false)
+const deleteImageMessage = ref('')
 const showDetail = ref(false)
 const selectedRecord = ref(null)
 const detailLoading = ref(false)
@@ -917,16 +946,32 @@ const getDetailDesc = () => {
   return record.description || '暂无描述'
 }
 
-const deleteSingleImage = async (imageIndex) => {
+const deleteSingleImage = (imageIndex) => {
   const record = detailData.value || selectedRecord.value
   if (!record) return
 
-  const remaining = displayImageUrls.value.length - imageIndex - 1
-  const msg = remaining > 0
-    ? `确定删除第 ${imageIndex + 1} 张图片？还剩 ${remaining} 张`
-    : '这是最后一张图片，删除后记录将被移除'
+  const totalImages = displayImageUrls.value.length
+  const isLastImage = totalImages === 1
+  const remaining = totalImages - 1
+  deleteImageMessage.value = isLastImage
+    ? '这是最后一张图片，删除后记录将被移除'
+    : `确定删除第 ${imageIndex + 1} 张图片？删除后还剩 ${remaining} 张`
+  deleteImageIndex.value = imageIndex
+  showImageDeleteConfirm.value = true
+}
 
-  if (!window.confirm(msg)) return
+const cancelImageDelete = () => {
+  showImageDeleteConfirm.value = false
+  deleteImageIndex.value = -1
+  deleteImageMessage.value = ''
+}
+
+const executeImageDelete = async () => {
+  const record = detailData.value || selectedRecord.value
+  const imageIndex = deleteImageIndex.value
+  if (!record || imageIndex < 0) return
+
+  isDeletingImage.value = true
 
   try {
     const params = new URLSearchParams()
@@ -939,6 +984,10 @@ const deleteSingleImage = async (imageIndex) => {
     const result = await response.json()
 
     if (result.success) {
+      showImageDeleteConfirm.value = false
+      deleteImageIndex.value = -1
+      deleteImageMessage.value = ''
+
       if (result.recordDeleted) {
         closeDetail()
         recordList.value = recordList.value.filter(r => r.id !== record.id)
@@ -974,6 +1023,8 @@ const deleteSingleImage = async (imageIndex) => {
     }
   } catch (error) {
     showToast('删除失败，请稍后重试', 'warning', 3000)
+  } finally {
+    isDeletingImage.value = false
   }
 }
 
@@ -1655,7 +1706,6 @@ const handleDetailDelete = () => {
   width: 56px;
   height: 56px;
   border-radius: 10px;
-  overflow: hidden;
   flex-shrink: 0;
   cursor: pointer;
   border: 2px solid transparent;
@@ -1684,12 +1734,13 @@ const handleDetailDelete = () => {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  border-radius: inherit;
 }
 
 .thumbnail-delete-btn {
   position: absolute;
-  top: -4px;
-  right: -4px;
+  top: -5px;
+  right: -5px;
   width: 18px;
   height: 18px;
   border-radius: 50%;
@@ -1703,6 +1754,7 @@ const handleDetailDelete = () => {
   opacity: 0;
   transition: all 0.2s ease;
   z-index: 2;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
 
 .thumbnail-item:hover .thumbnail-delete-btn {
