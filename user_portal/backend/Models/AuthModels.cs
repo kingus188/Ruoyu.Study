@@ -169,6 +169,8 @@ public class UploadRecordItem
     public int ImageCount { get; set; }
     public string? Description { get; set; }
     public string? FailReason { get; set; }
+    public string? Comments { get; set; }
+    public string RecordType { get; set; } = "upload";
     public List<string> ThumbnailUrls { get; set; } = new();
     public List<string> ImageUrls { get; set; } = new();
 }
@@ -184,6 +186,55 @@ public class UploadRecordDeleteResponse
 {
     public bool Success { get; set; }
     public string Message { get; set; } = string.Empty;
+}
+
+public class TaskRecordItem
+{
+    public string Id { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string TaskType { get; set; } = "homework";
+    public string Status { get; set; } = "pending";
+    public string? PdfUrl { get; set; }
+    public string CreatedAt { get; set; } = string.Empty;
+    public string? CompletedAt { get; set; }
+    public string? Subject { get; set; }
+    public string? GradeName { get; set; }
+    public string RecordType { get; set; } = "task";
+}
+
+public class PendingListResponse
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public int Total { get; set; }
+    public int TotalPages { get; set; }
+    public int Page { get; set; }
+    public int PageSize { get; set; }
+    public List<PendingItem> Data { get; set; } = new();
+}
+
+public class PendingItem
+{
+    public string RecordType { get; set; } = "upload";
+    public int SortOrder { get; set; }
+    public string Id { get; set; } = string.Empty;
+    public string Status { get; set; } = "processing";
+    public string CreatedAt { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string? Subject { get; set; }
+    public string? GradeName { get; set; }
+    public string? ThumbnailUrl { get; set; }
+    public string? ImageUrl { get; set; }
+    public int ImageCount { get; set; }
+    public List<string> ThumbnailUrls { get; set; } = new();
+    public List<string> ImageUrls { get; set; } = new();
+    public string? FailReason { get; set; }
+    public string? Comments { get; set; }
+    public string? Title { get; set; }
+    public string? TaskType { get; set; }
+    public string? PdfUrl { get; set; }
+    public string? CompletedAt { get; set; }
 }
 
 public static class Mappings
@@ -233,6 +284,7 @@ public static class Mappings
         [2] = "processing",
         [3] = "completed",
         [4] = "failed",
+        [5] = "user_action",
     };
 
     private static readonly Dictionary<int, string> UploadStatusLabelMap = new()
@@ -241,6 +293,7 @@ public static class Mappings
         [2] = "处理中",
         [3] = "已完成",
         [4] = "处理失败",
+        [5] = "待用户处理",
     };
 
     public static string SubjectToName(int subject) =>

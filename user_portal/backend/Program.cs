@@ -616,6 +616,111 @@ app.MapPost("/api/image/check-images", async (
     }
 });
 
+app.MapGet("/api/pending/list", async (
+    HttpContext httpContext,
+    StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
+    CancellationToken cancellationToken,
+    ILogger<Program> logger) =>
+{
+    var studentId = httpContext.Request.Query["studentId"].ToString();
+    if (string.IsNullOrWhiteSpace(studentId))
+    {
+        return Results.BadRequest(new PendingListResponse
+        {
+            Success = false,
+            Message = "缺少学生ID"
+        });
+    }
+
+    var page = int.TryParse(httpContext.Request.Query["page"], out var p) ? p : 1;
+    var pageSize = int.TryParse(httpContext.Request.Query["pageSize"], out var ps) ? ps : 10;
+    if (pageSize <= 0) pageSize = 10;
+    if (pageSize > 50) pageSize = 50;
+
+    try
+    {
+        var items = new List<PendingItem>();
+
+        var taskItems = new List<PendingItem>();
+
+        var statusList = new[] { 1, 2, 3, 4 };
+        foreach (var statusVal in statusList)
+        {
+            var grpcRequest = new GetUploadRecordsRequest
+            {
+                StudentId = studentId,
+                Status = (Ruoyu.Study.Student.Contract.Protos.UploadStatus)statusVal,
+                Page = 1,
+                PageSize = 50,
+            };
+
+            var grpcResponse = await studentClient.GetUploadRecordsAsync(grpcRequest, cancellationToken: cancellationToken);
+
+            foreach (var record in grpcResponse.Items)
+            {
+                var statusStr = Mappings.UploadStatusToString((int)record.Status);
+                var sortOrder = record.Status == Ruoyu.Study.Student.Contract.Protos.UploadStatus.Completed ? 1 : 2;
+
+                var item = new PendingItem
+                {
+                    RecordType = "upload",
+                    SortOrder = 100 + sortOrder,
+                    Id = record.Id,
+                    Status = statusStr,
+                    CreatedAt = record.CreatedAt,
+                    Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
+                    Comments = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
+                    ImageCount = record.ImagePaths.Count,
+                };
+
+                if (record.Status == Ruoyu.Study.Student.Contract.Protos.UploadStatus.Failed)
+                {
+                    item.FailReason = "图片处理失败，请重新上传";
+                }
+
+                if (record.ImagePaths.Count > 0)
+                {
+                    item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=thumbnail";
+                    item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=medium";
+                    item.ThumbnailUrls = record.ImagePaths
+                        .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=thumbnail")
+                        .ToList();
+                    item.ImageUrls = record.ImagePaths
+                        .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
+                        .ToList();
+                }
+
+                items.Add(item);
+            }
+        }
+
+        var allItems = taskItems
+            .Concat(items)
+            .OrderBy(i => i.SortOrder)
+            .ThenByDescending(i => i.CreatedAt)
+            .ToList();
+
+        var totalCount = allItems.Count;
+        var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
+        var pagedItems = allItems.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
+        return Results.Ok(new PendingListResponse
+        {
+            Success = true,
+            Total = totalCount,
+            TotalPages = totalPages,
+            Page = page,
+            PageSize = pageSize,
+            Data = pagedItems,
+        });
+    }
+    catch (RpcException ex)
+    {
+        logger.LogError(ex, "待处理列表查询失败, StudentId: {StudentId}", studentId);
+        return Results.StatusCode(StatusCodes.Status502BadGateway);
+    }
+});
+
 app.MapGet("/api/upload-record/list", async (
     HttpContext httpContext,
     StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,

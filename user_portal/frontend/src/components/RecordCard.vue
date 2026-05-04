@@ -1,10 +1,13 @@
 <template>
   <div
     class="record-card"
-    :class="[`status-${record.status}`, `type-${record.type}`]"
+    :class="[`status-${record.status}`, `type-${record.recordType || record.type}`]"
     @click="handleCardClick"
   >
-    <div class="card-image">
+    <div v-if="isTask" class="card-task-icon" :class="taskIconClass">
+      <span class="task-emoji">{{ taskEmoji }}</span>
+    </div>
+    <div v-else class="card-image">
       <img
         :src="record.thumbnailUrl || placeholderImage"
         alt="记录图片"
@@ -43,16 +46,14 @@
           <span v-if="record.subject" class="tag subject-tag" :class="getSubjectClass(record.subject)">
             {{ record.subject }}
           </span>
-          <span v-if="record.grade" class="tag">{{ record.grade }}</span>
-          <span v-if="record.type === 'homework' && record.homeworkInfo?.score !== undefined" class="tag score-tag">
-            {{ record.homeworkInfo.score }}分
-          </span>
+          <span v-if="record.gradeName || record.grade" class="tag">{{ record.gradeName || record.grade }}</span>
+          <span v-if="isTask && record.taskType" class="tag task-type-tag">{{ taskTypeLabel }}</span>
         </div>
       </div>
 
       <div class="card-actions">
         <button
-          v-if="record.status === 'failed'"
+          v-if="record.status === 'failed' || record.status === 'user_action'"
           class="action-btn reupload"
           @click.stop="handleReupload"
         >
@@ -61,10 +62,32 @@
             <polyline points="17 8 12 3 7 8"/>
             <line x1="12" y1="3" x2="12" y2="15"/>
           </svg>
-          重新上传
+          {{ record.status === 'user_action' ? '重新上传' : '重新上传' }}
         </button>
         <button
-          v-if="showDelete"
+          v-if="isTask && record.pdfUrl"
+          class="action-btn view"
+          @click.stop="handleViewDetail"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+          </svg>
+          查看详情
+        </button>
+        <button
+          v-if="!isTask && record.status !== 'failed' && record.status !== 'user_action'"
+          class="action-btn view"
+          @click.stop="handleViewDetail"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          查看详情
+        </button>
+        <button
+          v-if="showDelete && !isTask"
           class="action-btn delete"
           @click.stop="handleDelete"
         >
@@ -80,7 +103,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed } from 'vue'
 
 const props = defineProps({
   record: {
@@ -97,15 +120,48 @@ const emit = defineEmits(['view-detail', 'reupload', 'delete'])
 
 const placeholderImage = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2288%22 height=%2288%22%3E%3Crect width=%2288%22 height=%2288%22 fill=%22%23f5f5f4%22/%3E%3C/svg%3E'
 
+const isTask = computed(() => {
+  return props.record.recordType === 'task' || props.record.type === 'task'
+})
+
+const taskEmoji = computed(() => {
+  const map = {
+    vocabulary: '📖',
+    homework: '📋',
+  }
+  return map[props.record.taskType] || '📌'
+})
+
+const taskIconClass = computed(() => {
+  const map = {
+    vocabulary: 'vocabulary',
+    homework: 'homework-task',
+  }
+  return map[props.record.taskType] || 'default'
+})
+
+const taskTypeLabel = computed(() => {
+  const map = {
+    vocabulary: '背单词',
+    homework: '作业任务',
+  }
+  return map[props.record.taskType] || '任务'
+})
+
 const handleImageError = (e) => {
   e.target.src = placeholderImage
 }
 
 const getStatusLabel = (record) => {
+  if (record.recordType === 'task' || record.type === 'task') {
+    const map = { pending: '待完成', completed: '已完成' }
+    return map[record.status] || record.status
+  }
   const map = {
     processing: '待系统处理',
-    completed: record.type === 'mistake' ? '错题' : record.type === 'upload' ? '已完成' : '作业',
+    completed: '已完成',
     failed: '处理失败',
+    user_action: '待处理',
   }
   return map[record.status] || record.status
 }
@@ -113,14 +169,21 @@ const getStatusLabel = (record) => {
 const getStatusTagClass = (record) => {
   if (record.status === 'processing') return 'processing'
   if (record.status === 'failed') return 'failed'
+  if (record.status === 'user_action') return 'user_action'
+  if (record.status === 'pending') return 'pending'
+  if (record.recordType === 'task' || record.type === 'task') return 'task'
   if (record.type === 'mistake') return 'mistake'
   if (record.type === 'homework') return 'homework'
   return 'default'
 }
 
 const getRecordTitle = (record) => {
+  if (record.recordType === 'task' || record.type === 'task') {
+    return record.title || taskTypeLabel.value
+  }
   if (record.status === 'processing') return '待系统处理...'
   if (record.status === 'failed') return record.failReason || '处理失败'
+  if (record.status === 'user_action') return record.comments || '需要您处理'
   if (record.type === 'upload') return '图片已处理完成'
   if (record.type === 'mistake') return record.knowledgePoint || '未识别知识点'
   if (record.type === 'homework') return record.knowledgePoint || '作业'
@@ -128,8 +191,12 @@ const getRecordTitle = (record) => {
 }
 
 const getRecordDesc = (record) => {
+  if (record.recordType === 'task' || record.type === 'task') {
+    return record.description || '点击查看详情'
+  }
   if (record.status === 'processing') return '图片正在处理，请稍后查看结果'
   if (record.status === 'failed') return '图片质量不佳或无法识别，建议重新上传'
+  if (record.status === 'user_action') return record.comments || '系统处理遇到问题，需要您重新上传'
   if (record.type === 'homework' && record.homeworkInfo?.teacherComment) {
     return `评语：${record.homeworkInfo.teacherComment}`
   }
@@ -164,9 +231,10 @@ const formatTime = (dateStr) => {
 }
 
 const handleCardClick = () => {
-  if (props.record.status === 'failed') {
-    return
-  }
+  emit('view-detail', props.record)
+}
+
+const handleViewDetail = () => {
   emit('view-detail', props.record)
 }
 
@@ -202,14 +270,26 @@ const handleDelete = () => {
   background: #fafaf9;
 }
 
-.record-card.status-failed {
+.record-card.status-failed,
+.record-card.status-user_action {
   border-color: #fecaca;
   background: #fef2f2;
 }
 
-.record-card.status-failed:hover {
+.record-card.status-failed:hover,
+.record-card.status-user_action:hover {
   border-color: #fca5a5;
   box-shadow: 0 8px 24px -6px rgba(220, 38, 38, 0.08);
+}
+
+.record-card.status-pending {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+}
+
+.record-card.status-pending:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 8px 24px -6px rgba(29, 78, 216, 0.08);
 }
 
 .card-image {
@@ -227,6 +307,36 @@ const handleDelete = () => {
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.card-task-icon {
+  width: 88px;
+  height: 88px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card-task-icon.vocabulary {
+  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+  border: 1px solid #bbf7d0;
+}
+
+.card-task-icon.homework-task {
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  border: 1px solid #bfdbfe;
+}
+
+.card-task-icon.default {
+  background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%);
+  border: 1px solid #e9d5ff;
+}
+
+.task-emoji {
+  font-size: 32px;
+  line-height: 1;
 }
 
 .image-count {
@@ -319,6 +429,21 @@ const handleDelete = () => {
   color: #dc2626;
 }
 
+.status-tag.user_action {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.status-tag.pending {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.status-tag.task {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
 .status-tag.default {
   background: #f5f5f4;
   color: #57534e;
@@ -345,7 +470,8 @@ const handleDelete = () => {
   text-overflow: ellipsis;
 }
 
-.record-card.status-failed .record-title {
+.record-card.status-failed .record-title,
+.record-card.status-user_action .record-title {
   color: #991b1b;
 }
 
@@ -359,7 +485,8 @@ const handleDelete = () => {
   overflow: hidden;
 }
 
-.record-card.status-failed .record-desc {
+.record-card.status-failed .record-desc,
+.record-card.status-user_action .record-desc {
   color: #b91c1c;
 }
 
@@ -387,6 +514,12 @@ const handleDelete = () => {
   border-radius: 6px;
   font-size: 11px;
   color: #78716c;
+}
+
+.task-type-tag {
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 500;
 }
 
 .subject-tag.math { background: #eff6ff; color: #1d4ed8; }
@@ -428,6 +561,16 @@ const handleDelete = () => {
   border: none;
 }
 
+.action-btn.view {
+  background: #f5f5f4;
+  color: #57534e;
+  border: 1px solid #e7e5e4;
+}
+
+.action-btn.view:hover {
+  background: #e7e5e4;
+}
+
 .action-btn.reupload {
   background: #fff7ed;
   color: #c2410c;
@@ -467,10 +610,15 @@ const handleDelete = () => {
     padding: 12px;
   }
 
-  .card-image {
+  .card-image,
+  .card-task-icon {
     width: 76px;
     height: 76px;
     border-radius: 10px;
+  }
+
+  .task-emoji {
+    font-size: 28px;
   }
 
   .record-title {

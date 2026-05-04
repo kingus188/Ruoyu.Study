@@ -192,7 +192,60 @@
 
             <div v-else-if="detailData || selectedRecord" class="detail-content">
               <div class="detail-main">
-                <div class="detail-image-section" v-if="displayImageUrls.length > 0">
+                <!-- Task 类型：PDF 预览 -->
+                <div v-if="isDetailTask" class="detail-task-section">
+                  <div class="task-detail-header">
+                    <div class="task-icon-large">
+                      <span>{{ detailTaskEmoji }}</span>
+                    </div>
+                    <div class="task-meta">
+                      <h3 class="detail-knowledge">{{ displayData.title || '任务详情' }}</h3>
+                      <p class="detail-desc">{{ displayData.description || '' }}</p>
+                    </div>
+                  </div>
+
+                  <div v-if="displayData.pdfUrl" class="pdf-preview-section">
+                    <iframe
+                      :src="displayData.pdfUrl"
+                      class="pdf-iframe"
+                      frameborder="0"
+                    ></iframe>
+                  </div>
+
+                  <div class="task-actions">
+                    <button v-if="displayData.pdfUrl" class="task-action-btn print" @click="printPdf">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 6 2 18 2 18 9"/>
+                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                        <rect x="6" y="14" width="12" height="8"/>
+                      </svg>
+                      打印
+                    </button>
+                    <button v-if="displayData.pdfUrl" class="task-action-btn open" @click="openPdfNewTab">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                        <polyline points="15 3 21 3 21 9"/>
+                        <line x1="10" y1="14" x2="21" y2="3"/>
+                      </svg>
+                      新窗口打开
+                    </button>
+                    <button v-if="displayData.status === 'pending'" class="task-action-btn complete" @click="markTaskComplete">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                      </svg>
+                      标记完成
+                    </button>
+                  </div>
+
+                  <div class="detail-tags" style="margin-top: 16px;">
+                    <span v-if="displayData.subject" class="tag">{{ displayData.subject }}</span>
+                    <span v-if="displayData.gradeName" class="tag">{{ displayData.gradeName }}</span>
+                    <span v-if="displayData.taskType" class="tag">{{ displayData.taskType === 'vocabulary' ? '背单词' : displayData.taskType === 'homework' ? '作业任务' : '任务' }}</span>
+                  </div>
+                </div>
+
+                <!-- Upload 类型：图片预览 -->
+                <div class="detail-image-section" v-if="!isDetailTask && displayImageUrls.length > 0">
                   <div class="detail-image-wrapper" @click="openImagePreview">
                     <img :src="displayImageUrls[currentImageIndex]" alt="记录图片" loading="lazy" />
                     <div v-if="activeCategory === 'pending'" class="image-delete-btn" @click.stop="deleteSingleImage(currentImageIndex)">
@@ -248,7 +301,7 @@
                   </div>
                 </div>
 
-                <div class="detail-info">
+                <div v-if="!isDetailTask" class="detail-info">
                   <div class="detail-header">
                     <div class="detail-tags-row">
                       <span class="detail-status-tag" :class="getDetailStatusClass()">
@@ -412,6 +465,18 @@ const categoryFilters = [
   { value: 'homework', label: '作业本', icon: '📝' },
 ]
 
+const isDetailTask = computed(() => {
+  const record = displayData.value
+  return record && (record.recordType === 'task' || record.type === 'task')
+})
+
+const detailTaskEmoji = computed(() => {
+  const record = displayData.value
+  if (!record) return '📌'
+  const map = { vocabulary: '📖', homework: '📋' }
+  return map[record.taskType] || '📌'
+})
+
 const pendingCount = computed(() => {
   return recordList.value.filter(r =>
     r.status === 'processing' || r.status === 'failed'
@@ -536,24 +601,18 @@ const loadPendingRecords = async () => {
   const params = new URLSearchParams({
     page: currentPage.value.toString(),
     pageSize: pageSize.value.toString(),
-    category: 'pending',
   })
   if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
 
-  const response = await apiFetch(`/api/upload-record/list?${params}`)
+  const response = await apiFetch(`/api/pending/list?${params}`)
   const result = await response.json()
 
   if (result.success) {
     recordList.value = (result.data || []).map(item => ({
       ...item,
+      type: item.recordType || 'upload',
       thumbnailUrl: item.thumbnailUrl || item.imageUrl,
       imageCount: item.imageCount || 1,
-      type: 'upload',
-      subject: null,
-      knowledgePoint: null,
-      grade: null,
-      errorType: null,
-      homeworkInfo: null,
     }))
     totalCount.value = result.total || 0
     totalPages.value = result.totalPages || 0
@@ -1026,6 +1085,40 @@ const executeImageDelete = async () => {
   } finally {
     isDeletingImage.value = false
   }
+}
+
+const printPdf = () => {
+  const record = detailData.value || selectedRecord.value
+  if (!record?.pdfUrl) return
+  const printWindow = window.open(record.pdfUrl, '_blank')
+  if (printWindow) {
+    printWindow.addEventListener('load', () => {
+      printWindow.print()
+    })
+  }
+}
+
+const openPdfNewTab = () => {
+  const record = detailData.value || selectedRecord.value
+  if (!record?.pdfUrl) return
+  window.open(record.pdfUrl, '_blank')
+}
+
+const markTaskComplete = () => {
+  const record = detailData.value || selectedRecord.value
+  if (!record) return
+  const listIdx = recordList.value.findIndex(r => r.id === record.id)
+  if (listIdx !== -1) {
+    recordList.value[listIdx] = {
+      ...recordList.value[listIdx],
+      status: 'completed',
+      completedAt: new Date().toISOString(),
+    }
+  }
+  if (detailData.value) {
+    detailData.value = { ...detailData.value, status: 'completed', completedAt: new Date().toISOString() }
+  }
+  showToast('已标记完成', 'success', 2000)
 }
 
 const handleDetailDelete = () => {
@@ -2065,6 +2158,119 @@ const handleDetailDelete = () => {
 .detail-delete-btn:hover {
   background: #fee2e2;
   border-color: #fca5a5;
+}
+
+.detail-task-section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 8px 4px;
+}
+
+.task-detail-header {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.task-icon-large {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  border: 1px solid #bfdbfe;
+  flex-shrink: 0;
+  font-size: 28px;
+}
+
+.task-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.pdf-preview-section {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #e7e5e4;
+  background: #f5f5f4;
+}
+
+.pdf-iframe {
+  width: 100%;
+  height: 500px;
+  border: none;
+  display: block;
+}
+
+@media (min-width: 1024px) {
+  .pdf-iframe {
+    height: 600px;
+  }
+}
+
+.task-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.task-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+}
+
+.task-action-btn.print {
+  background: #44403c;
+  color: #ffffff;
+}
+
+.task-action-btn.print:hover {
+  background: #57534e;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(68, 64, 60, 0.2);
+}
+
+.task-action-btn.open {
+  background: #f5f5f4;
+  color: #57534e;
+  border: 1px solid #e7e5e4;
+}
+
+.task-action-btn.open:hover {
+  background: #e7e5e4;
+}
+
+.task-action-btn.complete {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.task-action-btn.complete:hover {
+  background: #dcfce7;
+  border-color: #86efac;
+}
+
+@media (max-width: 480px) {
+  .task-action-btn {
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  .pdf-iframe {
+    height: 350px;
+  }
 }
 
 /* 列表动画 */
