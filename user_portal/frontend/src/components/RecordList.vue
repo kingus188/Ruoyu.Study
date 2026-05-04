@@ -939,10 +939,20 @@ const nextImage = () => {
 }
 
 const openImagePreview = () => {
-  const urls = displayImageUrls.value
-  if (!urls.length) return
-  previewImageUrls.value = urls
+  const mediumUrls = displayImageUrls.value
+  if (!mediumUrls.length) return
+  previewImageUrls.value = mediumUrls
   showImagePreview.value = true
+
+  const fullUrls = mediumUrls.map(url => url.replace(/size=medium/, 'size=full'))
+  Promise.all(fullUrls.map(url => new Promise(resolve => {
+    const img = new Image()
+    img.onload = resolve
+    img.onerror = resolve
+    img.src = url
+  }))).then(() => {
+    previewImageUrls.value = fullUrls
+  })
 }
 
 const getDetailStatusClass = () => {

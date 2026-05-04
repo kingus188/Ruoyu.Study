@@ -7,6 +7,7 @@ namespace WebApi.Services;
 
 public enum ImageSize
 {
+    Small,
     Thumbnail,
     Medium,
     Full,
@@ -19,6 +20,7 @@ public class ThumbnailService
 
     private static readonly Dictionary<ImageSize, int> SizeMap = new()
     {
+        [ImageSize.Small] = 100,
         [ImageSize.Thumbnail] = 200,
         [ImageSize.Medium] = 800,
         [ImageSize.Full] = 0,
@@ -81,7 +83,7 @@ public class ThumbnailService
         }));
 
         using var outputMs = new MemoryStream();
-        var encoder = new JpegEncoder { Quality = size == ImageSize.Thumbnail ? 75 : 85 };
+        var encoder = new JpegEncoder { Quality = size == ImageSize.Small ? 70 : size == ImageSize.Thumbnail ? 75 : 85 };
         await image.SaveAsJpegAsync(outputMs, encoder);
 
         var thumbnailResult = (outputMs.ToArray(), "image/jpeg");
