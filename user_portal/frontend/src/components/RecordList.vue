@@ -1,8 +1,6 @@
 <template>
   <div class="record-list-wrapper">
-    <!-- 头部工具栏 -->
     <div class="list-toolbar">
-      <!-- 分类筛选栏 -->
       <div class="category-filter-bar">
         <button
           v-for="cat in categoryFilters"
@@ -16,7 +14,6 @@
         </button>
       </div>
 
-      <!-- 搜索框：仅在错题本和作业本时显示 -->
       <div v-if="activeCategory !== 'pending'" class="search-box">
         <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="8"/>
@@ -38,13 +35,11 @@
       </div>
     </div>
 
-    <!-- 统计信息 -->
     <div class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent" class="stats-student">· {{ selectedStudent.name }}</span>
     </div>
 
-    <!-- 记录列表 -->
     <div class="record-list-container">
       <TransitionGroup name="list">
         <RecordCard
@@ -58,7 +53,6 @@
         />
       </TransitionGroup>
 
-      <!-- 空状态 -->
       <div v-if="recordList.length === 0 && !isLoading" class="empty-state">
         <div class="empty-icon-wrapper">
           <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
@@ -71,14 +65,12 @@
         <p class="empty-desc">{{ emptyStateDesc }}</p>
       </div>
 
-      <!-- 加载状态 -->
       <div v-if="isLoading" class="loading-state">
-        <div class="spinner"></div>
+        <div class="global-spinner"></div>
         <span>加载中...</span>
       </div>
     </div>
 
-    <!-- 分页 -->
     <div v-if="totalPages > 1" class="pagination">
       <button
         class="page-btn"
@@ -113,371 +105,84 @@
       </button>
     </div>
 
-    <!-- 删除确认对话框 -->
-    <Teleport to="body">
-      <Transition name="modal">
-        <div v-if="showDeleteConfirm" class="confirm-overlay" @click="cancelDelete">
-          <div class="confirm-dialog" @click.stop>
-            <div class="confirm-icon warning">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"/>
-                <line x1="12" y1="8" x2="12" y2="12"/>
-                <line x1="12" y1="16" x2="12.01" y2="16"/>
-              </svg>
-            </div>
-            <h3 class="confirm-title">确认删除</h3>
-            <p class="confirm-desc">删除后将无法恢复，是否继续？</p>
-            <div class="confirm-actions">
-              <button class="btn-cancel" @click="cancelDelete">取消</button>
-              <button class="btn-confirm" :disabled="isDeleting" @click="executeDelete">
-                {{ isDeleting ? '删除中...' : '删除' }}
-              </button>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
-
-    <!-- 重新上传弹窗 -->
-    <Teleport to="body">
-      <Transition name="modal">
-        <div v-if="showReuploadDialog" class="confirm-overlay" @click="cancelReupload">
-          <div class="confirm-dialog reupload-dialog" @click.stop>
-            <div class="confirm-icon info">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="17 8 12 3 7 8"/>
-                <line x1="12" y1="3" x2="12" y2="15"/>
-              </svg>
-            </div>
-            <h3 class="confirm-title">重新上传</h3>
-            <p class="confirm-desc">选择新图片替换当前记录，状态将重置为「处理中」</p>
-            <input
-              ref="reuploadInputRef"
-              type="file"
-              accept="image/*"
-              class="file-input"
-              @change="handleReuploadFileChange"
-            />
-            <div class="confirm-actions">
-              <button class="btn-cancel" @click="cancelReupload">取消</button>
-              <button class="btn-primary" @click="triggerReuploadFileSelect">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                  <polyline points="17 8 12 3 7 8"/>
-                  <line x1="12" y1="3" x2="12" y2="15"/>
-                </svg>
-                选择图片
-              </button>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
-
-    <!-- 详情弹窗 -->
-    <BaseDrawer :visible="showDetail" max-width="520px" drawer-class="detail-drawer" @close="closeDetail">
-      <template #header>
-        <button class="detail-close" @click="closeDetail">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="18" y1="6" x2="6" y2="18"/>
-            <line x1="6" y1="6" x2="18" y2="18"/>
-          </svg>
-        </button>
-      </template>
-
-      <div v-if="detailLoading" class="detail-loading">
-        <div class="spinner"></div>
-        <span>加载中...</span>
-      </div>
-
-      <div v-else-if="detailData || selectedRecord" class="detail-content">
-        <div class="detail-main">
-                <!-- Task 类型：PDF 预览 -->
-                <div v-if="isDetailTask" class="detail-task-section">
-                  <div class="task-detail-header">
-                    <div class="task-icon-large">
-                      <span>{{ detailTaskEmoji }}</span>
-                    </div>
-                    <div class="task-meta">
-                      <h3 class="detail-knowledge">{{ displayData.title || '任务详情' }}</h3>
-                      <p class="detail-desc">{{ displayData.description || '' }}</p>
-                    </div>
-                  </div>
-
-                  <div v-if="displayData.pdfUrl" class="pdf-preview-section">
-                    <iframe
-                      :src="displayData.pdfUrl"
-                      class="pdf-iframe"
-                      frameborder="0"
-                    ></iframe>
-                  </div>
-
-                  <div class="task-actions">
-                    <button v-if="displayData.pdfUrl" class="task-action-btn print" @click="printPdf">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="6 9 6 2 18 2 18 9"/>
-                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-                        <rect x="6" y="14" width="12" height="8"/>
-                      </svg>
-                      打印
-                    </button>
-                    <button v-if="displayData.pdfUrl" class="task-action-btn open" @click="openPdfNewTab">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-                        <polyline points="15 3 21 3 21 9"/>
-                        <line x1="10" y1="14" x2="21" y2="3"/>
-                      </svg>
-                      新窗口打开
-                    </button>
-                    <button v-if="displayData.status === 'pending'" class="task-action-btn complete" @click="markTaskComplete">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12"/>
-                      </svg>
-                      标记完成
-                    </button>
-                  </div>
-
-                  <div class="detail-tags" style="margin-top: 16px;">
-                    <span v-if="displayData.subject" class="tag">{{ displayData.subject }}</span>
-                    <span v-if="displayData.gradeName" class="tag">{{ displayData.gradeName }}</span>
-                    <span v-if="displayData.taskType" class="tag">{{ displayData.taskType === 'vocabulary' ? '背单词' : displayData.taskType === 'homework' ? '作业任务' : '任务' }}</span>
-                  </div>
-                </div>
-
-                <!-- Upload 类型：图片预览 -->
-                <div class="detail-image-section" v-if="!isDetailTask && displayImageUrls.length > 0">
-                  <div class="detail-image-wrapper">
-                    <img :src="displayImageUrls[currentImageIndex]" alt="记录图片" loading="lazy" @click="openImagePreview" />
-                    <div v-if="activeCategory === 'pending'" class="image-delete-btn" @click.stop="deleteSingleImage(currentImageIndex)">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="3 6 5 6 21 6"/>
-                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                      </svg>
-                    </div>
-                    <div class="image-zoom-btn" @click.stop="openImagePreview">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="11" cy="11" r="8"/>
-                        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                        <line x1="11" y1="8" x2="11" y2="14"/>
-                        <line x1="8" y1="11" x2="14" y2="11"/>
-                      </svg>
-                    </div>
-                    <div v-if="displayImageUrls.length > 1" class="image-nav-overlay" @click.stop>
-                      <button class="nav-btn prev" @click="prevImage">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                          <polyline points="15 18 9 12 15 6"/>
-                        </svg>
-                      </button>
-                      <span class="image-counter">{{ currentImageIndex + 1 }} / {{ displayImageUrls.length }}</span>
-                      <button class="nav-btn next" @click="nextImage">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                          <polyline points="9 18 15 12 9 6"/>
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div v-if="displayThumbnailUrls.length > 1" ref="thumbnailStrip" class="thumbnail-strip">
-                    <div
-                      v-for="(thumb, idx) in displayThumbnailUrls"
-                      :key="idx"
-                      ref="thumbnailItems"
-                      class="thumbnail-item"
-                      :class="{ active: idx === currentImageIndex }"
-                      @click="currentImageIndex = idx"
-                    >
-                      <img :src="thumb" alt="缩略图" loading="lazy" />
-                      <button
-                        v-if="activeCategory === 'pending'"
-                        class="thumbnail-delete-btn"
-                        @click.stop="deleteSingleImage(idx)"
-                      >
-                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                          <line x1="18" y1="6" x2="6" y2="18"/>
-                          <line x1="6" y1="6" x2="18" y2="18"/>
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div v-if="!isDetailTask" class="detail-info">
-                  <div class="detail-header">
-                    <div class="detail-tags-row">
-                      <span class="detail-status-tag" :class="getDetailStatusClass()">
-                        {{ getDetailStatusLabel() }}
-                      </span>
-                    </div>
-                    <span class="detail-time">{{ formatTime(displayData.createdAt) }}</span>
-                  </div>
-
-                  <div class="detail-meta-list">
-                    <div v-if="displayData.subject" class="detail-meta-item">
-                      <span class="detail-meta-label">学科</span>
-                      <span class="detail-meta-value">{{ displayData.subject }}</span>
-                    </div>
-                    <div v-if="displayData.grade || displayData.gradeName" class="detail-meta-item">
-                      <span class="detail-meta-label">年级</span>
-                      <span class="detail-meta-value">{{ displayData.grade || displayData.gradeName }}</span>
-                    </div>
-                    <div v-if="displayData.knowledgePoint" class="detail-meta-item">
-                      <span class="detail-meta-label">知识点</span>
-                      <span class="detail-meta-value">{{ displayData.knowledgePoint }}</span>
-                    </div>
-                    <div v-if="displayData.errorType" class="detail-meta-item">
-                      <span class="detail-meta-label">错误类型</span>
-                      <span class="detail-meta-value">{{ displayData.errorType }}</span>
-                    </div>
-                  </div>
-
-                  <!-- 作业详情：分数和评语 -->
-                  <div v-if="displayData.homeworkInfo" class="homework-detail">
-                    <div class="homework-score-section">
-                      <div class="score-ring">
-                        <svg width="72" height="72" viewBox="0 0 72 72">
-                          <circle class="score-ring-bg" cx="36" cy="36" r="30"/>
-                          <circle
-                            class="score-ring-fill"
-                            cx="36"
-                            cy="36"
-                            r="30"
-                            :stroke-dasharray="2 * Math.PI * 30"
-                            :stroke-dashoffset="getScoreRingOffset(displayData.homeworkInfo.score)"
-                          />
-                        </svg>
-                        <div class="score-value-absolute">
-                          <span class="score-value">{{ displayData.homeworkInfo.score }}</span>
-                          <span class="score-label">分</span>
-                        </div>
-                      </div>
-                      <div class="score-info">
-                        <span class="score-status" :class="getScoreStatusClass(displayData.homeworkInfo.score)">
-                          {{ getScoreStatusText(displayData.homeworkInfo.score) }}
-                        </span>
-                        <span v-if="displayData.homeworkInfo.correctedAt" class="corrected-time">
-                          批改于 {{ formatDateTime(displayData.homeworkInfo.correctedAt) }}
-                        </span>
-                      </div>
-                    </div>
-                    <div v-if="displayData.homeworkInfo.teacherComment" class="teacher-comment">
-                      <div class="comment-label">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-                        </svg>
-                        老师评语
-                      </div>
-                      <p class="comment-text">{{ displayData.homeworkInfo.teacherComment }}</p>
-                    </div>
-                  </div>
-
-                  <p v-if="displayData.comments" class="detail-comments">{{ displayData.comments }}</p>
-
-                  <div class="detail-tags">
-                    <span v-if="displayData.subject" class="tag">{{ displayData.subject }}</span>
-                    <span v-if="displayData.grade || displayData.gradeName" class="tag">{{ displayData.grade || displayData.gradeName }}</span>
-                    <span v-if="displayData.knowledgePoint" class="tag">{{ displayData.knowledgePoint }}</span>
-                  </div>
-
-                  <div v-if="activeCategory === 'pending'" class="detail-actions">
-                    <button class="detail-delete-btn" @click="handleDetailDelete">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="3 6 5 6 21 6"/>
-                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                      </svg>
-                      删除此记录
-                    </button>
-                  </div>
-                </div>
-              </div>
-      </div>
-    </BaseDrawer>
-
-    <!-- 删除图片确认对话框 -->
-    <Teleport to="body">
-      <Transition name="modal">
-        <div v-if="showImageDeleteConfirm" class="confirm-overlay" style="z-index: 60" @click="cancelImageDelete">
-          <div class="confirm-dialog" @click.stop>
-            <div class="confirm-icon warning">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"/>
-                <line x1="12" y1="8" x2="12" y2="12"/>
-                <line x1="12" y1="16" x2="12.01" y2="16"/>
-              </svg>
-            </div>
-            <h3 class="confirm-title">确认删除</h3>
-            <p class="confirm-desc">{{ deleteImageMessage }}</p>
-            <div class="confirm-actions">
-              <button class="btn-cancel" @click="cancelImageDelete">取消</button>
-              <button class="btn-confirm" :disabled="isDeletingImage" @click="executeImageDelete">
-                {{ isDeletingImage ? '删除中...' : '删除' }}
-              </button>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
-
-    <!-- 图片全屏预览 -->
-    <ImagePreview
-      v-model:visible="showImagePreview"
-      v-model:index="currentImageIndex"
-      :image-urls="previewImageUrls"
+    <ConfirmDialog
+      :visible="showDeleteConfirm"
+      title="确认删除"
+      description="删除后将无法恢复，是否继续？"
+      icon="warning"
+      :confirm-disabled="isDeleting"
+      :confirm-loading-text="'删除中...'"
+      confirm-text="删除"
+      @confirm="executeDelete"
+      @cancel="cancelDelete"
     />
 
-    <!-- Toast 提示 -->
-    <Transition name="toast">
-      <div v-if="toastVisible" class="toast-message" :class="toastType">
-        <svg v-if="toastType === 'warning'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10"/>
-          <line x1="12" y1="8" x2="12" y2="12"/>
-          <line x1="12" y1="16" x2="12.01" y2="16"/>
-        </svg>
-        <svg v-else-if="toastType === 'success'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="20 6 9 17 4 12"/>
-        </svg>
-        <span>{{ toastMessage }}</span>
-      </div>
-    </Transition>
+    <ConfirmDialog
+      :visible="showReuploadDialog"
+      title="重新上传"
+      description="选择新图片替换当前记录，状态将重置为「处理中」"
+      icon="info"
+      confirm-text="选择图片"
+      confirm-btn-class="primary"
+      dialog-class="reupload-dialog"
+      @confirm="triggerReuploadFileSelect"
+      @cancel="cancelReupload"
+    >
+      <template #extra>
+        <input
+          ref="reuploadInputRef"
+          type="file"
+          accept="image/*"
+          class="file-input"
+          @change="handleReuploadFileChange"
+        />
+      </template>
+    </ConfirmDialog>
+
+    <RecordDetail
+      :visible="showDetail"
+      :record="selectedRecord"
+      :detail-data="detailData"
+      :loading="detailLoading"
+      :show-delete="activeCategory === 'pending'"
+      @close="closeDetail"
+      @delete-image="deleteSingleImage"
+      @delete-record="handleDetailDelete"
+      @mark-complete="markTaskComplete"
+      @open-preview="handleOpenPreview"
+    />
+
+    <ConfirmDialog
+      :visible="showImageDeleteConfirm"
+      title="确认删除"
+      :description="deleteImageMessage"
+      icon="warning"
+      :confirm-disabled="isDeletingImage"
+      :confirm-loading-text="'删除中...'"
+      confirm-text="删除"
+      dialog-class="image-delete-dialog"
+      @confirm="executeImageDelete"
+      @cancel="cancelImageDelete"
+    />
+
+    <ImagePreview
+      v-model:visible="showImagePreview"
+      v-model:index="previewImageIndex"
+      :image-urls="previewImageUrls"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
-import type { Student } from '@/types'
+import { useToast } from '@/composables/useToast'
+import type { RecordItem } from '@/types'
 import BaseDrawer from './BaseDrawer.vue'
 import ImagePreview from './ImagePreview.vue'
 import RecordCard from './RecordCard.vue'
-
-interface RecordItem {
-  id: string
-  recordType?: string
-  type?: string
-  status: string
-  taskType?: string
-  thumbnailUrl?: string
-  imageUrl?: string
-  imageCount: number
-  subject?: string
-  grade?: string
-  gradeName?: string
-  comments?: string
-  description?: string
-  knowledgePoint?: string
-  failReason?: string
-  pdfUrl?: string
-  title?: string
-  imageUrls?: string[]
-  thumbnailUrls?: string[]
-  homeworkInfo?: {
-    score: number
-    teacherComment?: string
-    correctedAt?: string
-  }
-  createdAt: string
-  [key: string]: unknown
-}
+import RecordDetail from './RecordDetail.vue'
+import ConfirmDialog from './ConfirmDialog.vue'
 
 interface CategoryFilter {
   value: string
@@ -486,6 +191,7 @@ interface CategoryFilter {
 }
 
 const { selectedStudent, apiFetch } = useAuth()
+const { showToast } = useToast()
 
 const recordList = ref<RecordItem[]>([])
 const isLoading = ref(false)
@@ -508,44 +214,19 @@ const showDetail = ref(false)
 const selectedRecord = ref<RecordItem | null>(null)
 const detailLoading = ref(false)
 const detailData = ref<RecordItem | null>(null)
-const currentImageIndex = ref(0)
 const showImagePreview = ref(false)
 const previewImageUrls = ref<string[]>([])
+const previewImageIndex = ref(0)
 
 const showReuploadDialog = ref(false)
 const reuploadTarget = ref<RecordItem | null>(null)
 const reuploadInputRef = ref<HTMLInputElement | null>(null)
-const thumbnailStrip = ref<HTMLElement | null>(null)
-const thumbnailItems = ref<HTMLElement[]>([])
-
-const toastVisible = ref(false)
-const toastMessage = ref('')
-const toastType = ref<'info' | 'warning' | 'success'>('info')
-let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 const categoryFilters: CategoryFilter[] = [
   { value: 'pending', label: '待处理', icon: '⚠️' },
   { value: 'mistake', label: '错题本', icon: '✅' },
   { value: 'homework', label: '作业本', icon: '📝' },
 ]
-
-const isDetailTask = computed(() => {
-  const record = displayData.value
-  return record && (record.recordType === 'task' || record.type === 'task')
-})
-
-const detailTaskEmoji = computed(() => {
-  const record = displayData.value
-  if (!record) return '📌'
-  const map = { vocabulary: '📖', homework: '📋' }
-  return map[record.taskType as keyof typeof map] || '📌'
-})
-
-const pendingCount = computed(() => {
-  return recordList.value.filter(r =>
-    r.status === 'processing' || r.status === 'failed'
-  ).length
-})
 
 const visiblePages = computed(() => {
   const pages = []
@@ -561,40 +242,22 @@ const visiblePages = computed(() => {
   return pages
 })
 
-const displayData = computed<RecordItem>(() => {
-  return detailData.value || selectedRecord.value || {} as RecordItem
-})
-
-const displayImageUrls = computed(() => {
-  if (detailData.value?.imageUrls) return detailData.value.imageUrls
-  if (selectedRecord.value?.imageUrl) return [selectedRecord.value.imageUrl]
-  return []
-})
-
-const displayThumbnailUrls = computed(() => {
-  if (detailData.value?.thumbnailUrls) return detailData.value.thumbnailUrls
-  if (detailData.value?.imageUrls) return detailData.value.imageUrls
-  if (selectedRecord.value?.thumbnailUrl) return [selectedRecord.value.thumbnailUrl]
-  if (selectedRecord.value?.imageUrl) return [selectedRecord.value.imageUrl]
-  return []
-})
-
 const emptyStateTitle = computed(() => {
-  const map = {
+  const map: Record<string, string> = {
     pending: '暂无待处理项目',
     mistake: '暂无错题记录',
     homework: '暂无作业记录',
   }
-  return map[activeCategory.value as keyof typeof map] || '暂无记录'
+  return map[activeCategory.value] || '暂无记录'
 })
 
 const emptyStateDesc = computed(() => {
-  const map = {
+  const map: Record<string, string> = {
     pending: '上传图片后，处理中的项目将显示在这里',
     mistake: '',
     homework: '',
   }
-  return map[activeCategory.value as keyof typeof map] || ''
+  return map[activeCategory.value] || ''
 })
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null
@@ -607,16 +270,6 @@ watch(selectedStudent, () => {
 onMounted(() => {
   loadRecords()
 })
-
-const showToast = (message: string, type: 'info' | 'warning' | 'success' = 'info', duration = 3000) => {
-  toastMessage.value = message
-  toastType.value = type
-  toastVisible.value = true
-  if (toastTimer) clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => {
-    toastVisible.value = false
-  }, duration)
-}
 
 const setCategory = (category: string) => {
   activeCategory.value = category
@@ -728,95 +381,6 @@ const loadHomeworkRecords = async () => {
   totalPages.value = 0
 }
 
-// 模拟数据用于演示新界面
-const getMockRecords = () => {
-  return [
-    {
-      id: '1',
-      type: 'mistake',
-      status: 'completed',
-      subject: '数学',
-      knowledgePoint: '一元二次方程',
-      description: '判别式计算错误',
-      thumbnailUrl: '',
-      imageCount: 2,
-      createdAt: new Date(Date.now() - 3600000).toISOString(),
-      grade: '初三',
-    },
-    {
-      id: '2',
-      type: 'homework',
-      status: 'completed',
-      subject: '语文',
-      knowledgePoint: '古诗词默写',
-      description: '《静夜思》默写练习',
-      thumbnailUrl: '',
-      imageCount: 1,
-      createdAt: new Date(Date.now() - 86400000).toISOString(),
-      grade: '初二',
-      homeworkInfo: {
-        score: 85,
-        teacherComment: '字迹工整，但有一处错别字需要注意',
-        correctedAt: new Date(Date.now() - 3600000).toISOString(),
-      },
-    },
-    {
-      id: '3',
-      type: 'mistake',
-      status: 'processing',
-      subject: '英语',
-      knowledgePoint: '',
-      description: '',
-      thumbnailUrl: '',
-      imageCount: 1,
-      createdAt: new Date(Date.now() - 1800000).toISOString(),
-      grade: '高一',
-    },
-    {
-      id: '4',
-      type: 'homework',
-      status: 'failed',
-      subject: '物理',
-      knowledgePoint: '',
-      description: '',
-      thumbnailUrl: '',
-      imageCount: 1,
-      createdAt: new Date(Date.now() - 172800000).toISOString(),
-      grade: '高二',
-      failReason: '图片模糊，请重新拍摄',
-    },
-    {
-      id: '5',
-      type: 'mistake',
-      status: 'completed',
-      subject: '化学',
-      knowledgePoint: '氧化还原反应',
-      description: '电子转移方向判断错误',
-      thumbnailUrl: '',
-      imageCount: 1,
-      createdAt: new Date(Date.now() - 259200000).toISOString(),
-      grade: '高一',
-    },
-    {
-      id: '6',
-      type: 'homework',
-      status: 'completed',
-      subject: '数学',
-      knowledgePoint: '函数与导数',
-      description: '课后习题第3章',
-      thumbnailUrl: '',
-      imageCount: 3,
-      createdAt: new Date(Date.now() - 432000000).toISOString(),
-      grade: '高三',
-      homeworkInfo: {
-        score: 92,
-        teacherComment: '解题思路清晰，步骤完整',
-        correctedAt: new Date(Date.now() - 86400000).toISOString(),
-      },
-    },
-  ]
-}
-
 const confirmDelete = (item: RecordItem) => {
   deleteTarget.value = item
   showDeleteConfirm.value = true
@@ -921,7 +485,6 @@ const openDetail = async (item: RecordItem) => {
   showDetail.value = true
   detailLoading.value = true
   detailData.value = null
-  currentImageIndex.value = 0
 
   try {
     const params = new URLSearchParams()
@@ -961,43 +524,14 @@ watch(showDetail, (newVal) => {
   if (!newVal) {
     selectedRecord.value = null
     detailData.value = null
-    currentImageIndex.value = 0
   }
 })
 
-const scrollThumbnailIntoView = (index: number) => {
-  if (!thumbnailStrip.value || !thumbnailItems.value[index]) return
-  const strip = thumbnailStrip.value
-  const item = thumbnailItems.value[index]
-  const stripRect = strip.getBoundingClientRect()
-  const itemRect = item.getBoundingClientRect()
-
-  const itemLeft = itemRect.left - stripRect.left + strip.scrollLeft
-  const itemRight = itemLeft + itemRect.width
-
-  if (itemLeft < strip.scrollLeft) {
-    strip.scrollTo({ left: itemLeft - 8, behavior: 'smooth' })
-  } else if (itemRight > strip.scrollLeft + stripRect.width) {
-    strip.scrollTo({ left: itemRight - stripRect.width + 8, behavior: 'smooth' })
-  }
-}
-
-const prevImage = () => {
-  if (!displayImageUrls.value.length) return
-  currentImageIndex.value = (currentImageIndex.value - 1 + displayImageUrls.value.length) % displayImageUrls.value.length
-  scrollThumbnailIntoView(currentImageIndex.value)
-}
-
-const nextImage = () => {
-  if (!displayImageUrls.value.length) return
-  currentImageIndex.value = (currentImageIndex.value + 1) % displayImageUrls.value.length
-  scrollThumbnailIntoView(currentImageIndex.value)
-}
-
-const openImagePreview = () => {
-  const mediumUrls = displayImageUrls.value
+const handleOpenPreview = (urls: string[], index: number) => {
+  const mediumUrls = urls
   if (!mediumUrls.length) return
   previewImageUrls.value = mediumUrls
+  previewImageIndex.value = index
   showImagePreview.value = true
 
   const fullUrls = mediumUrls.map(url => url.replace(/size=medium/, 'size=full'))
@@ -1011,107 +545,11 @@ const openImagePreview = () => {
   })
 }
 
-const getDetailStatusClass = () => {
-  const record = displayData.value
-  if (!record) return 'default'
-  if (record.status === 'processing') return 'processing'
-  if (record.status === 'failed') return 'failed'
-  if (record.type === 'mistake') return 'mistake'
-  if (record.type === 'homework') return 'homework'
-  return 'default'
-}
-
-const getDetailStatusLabel = () => {
-  const record = displayData.value
-  if (!record) return ''
-  const map = {
-    processing: '待系统处理',
-    completed: record.type === 'mistake' ? '错题' : record.type === 'upload' ? '已完成' : '作业',
-    failed: '处理失败',
-  }
-  return map[record.status as keyof typeof map] || record.status
-}
-
-const getSubjectClass = (subject: string): string => {
-  const map = {
-    '数学': 'math',
-    '语文': 'chinese',
-    '英语': 'english',
-    '物理': 'physics',
-    '化学': 'chemistry',
-    '生物': 'biology',
-    '历史': 'history',
-    '地理': 'geography',
-    '政治': 'politics',
-  }
-  return map[subject as keyof typeof map] || 'default'
-}
-
-const getScoreStatusClass = (score: number): string => {
-  if (score >= 90) return 'excellent'
-  if (score >= 80) return 'good'
-  if (score >= 60) return 'pass'
-  return 'fail'
-}
-
-const getScoreStatusText = (score: number): string => {
-  if (score >= 90) return '优秀'
-  if (score >= 80) return '良好'
-  if (score >= 60) return '及格'
-  return '不及格'
-}
-
-const getScoreRingOffset = (score: number): number => {
-  const circumference = 2 * Math.PI * 30
-  const offset = circumference * (1 - score / 100)
-  return offset
-}
-
-const formatTime = (dateStr: string): string => {
-  if (!dateStr) return ''
-  const date = new Date(dateStr)
-  const now = new Date()
-  const diff = now.getTime() - date.getTime()
-  const day = 24 * 60 * 60 * 1000
-  if (diff < day) return '今天'
-  if (diff < 2 * day) return '昨天'
-  if (diff < 7 * day) return `${Math.floor(diff / day)}天前`
-  return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
-}
-
-const formatDateTime = (dateStr: string): string => {
-  if (!dateStr) return ''
-  const date = new Date(dateStr)
-  return date.toLocaleDateString('zh-CN', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
-const getDetailTitle = () => {
-  const record = displayData.value
-  if (!record) return ''
-  if (record.status === 'processing') return '图片处理中'
-  if (record.status === 'failed') return record.failReason || '处理失败'
-  if (record.type === 'upload') return '上传记录'
-  return record.knowledgePoint || '未识别知识点'
-}
-
-const getDetailDesc = () => {
-  const record = displayData.value
-  if (!record) return ''
-  if (record.status === 'processing') return '图片正在处理，请稍后查看结果'
-  if (record.status === 'failed') return '图片质量不佳或无法识别，建议重新上传'
-  return record.description || '暂无描述'
-}
-
 const deleteSingleImage = (imageIndex: number) => {
   const record = detailData.value || selectedRecord.value
   if (!record) return
 
-  const totalImages = displayImageUrls.value.length
+  const totalImages = (detailData.value?.imageUrls || []).length || (selectedRecord.value?.imageUrl ? 1 : 0)
   const isLastImage = totalImages === 1
   const remaining = totalImages - 1
   deleteImageMessage.value = isLastImage
@@ -1167,9 +605,6 @@ const executeImageDelete = async () => {
             imageCount: newImageUrls.length,
           }
         }
-        if (currentImageIndex.value >= displayImageUrls.value.length) {
-          currentImageIndex.value = Math.max(0, displayImageUrls.value.length - 1)
-        }
         const listIdx = recordList.value.findIndex(r => r.id === record.id)
         if (listIdx !== -1) {
           recordList.value[listIdx] = {
@@ -1189,26 +624,7 @@ const executeImageDelete = async () => {
   }
 }
 
-const printPdf = () => {
-  const record = detailData.value || selectedRecord.value
-  if (!record?.pdfUrl) return
-  const printWindow = window.open(record.pdfUrl, '_blank')
-  if (printWindow) {
-    printWindow.addEventListener('load', () => {
-      printWindow.print()
-    })
-  }
-}
-
-const openPdfNewTab = () => {
-  const record = detailData.value || selectedRecord.value
-  if (!record?.pdfUrl) return
-  window.open(record.pdfUrl, '_blank')
-}
-
-const markTaskComplete = () => {
-  const record = detailData.value || selectedRecord.value
-  if (!record) return
+const markTaskComplete = (record: RecordItem) => {
   const listIdx = recordList.value.findIndex(r => r.id === record.id)
   if (listIdx !== -1) {
     recordList.value[listIdx] = {
@@ -1223,9 +639,7 @@ const markTaskComplete = () => {
   showToast('已标记完成', 'success', 2000)
 }
 
-const handleDetailDelete = () => {
-  const record = detailData.value || selectedRecord.value
-  if (!record) return
+const handleDetailDelete = (record: RecordItem) => {
   closeDetail()
   confirmDelete(record)
 }
@@ -1239,7 +653,6 @@ const handleDetailDelete = () => {
   gap: 16px;
 }
 
-/* 工具栏 */
 .list-toolbar {
   display: flex;
   flex-direction: column;
@@ -1308,7 +721,6 @@ const handleDetailDelete = () => {
   color: #57534e;
 }
 
-/* 分类筛选栏 */
 .category-filter-bar {
   display: flex;
   gap: 8px;
@@ -1357,7 +769,6 @@ const handleDetailDelete = () => {
   font-size: 14px;
 }
 
-/* 统计 */
 .list-stats {
   display: flex;
   align-items: center;
@@ -1378,7 +789,6 @@ const handleDetailDelete = () => {
   color: #78716c;
 }
 
-/* 列表容器 */
 .record-list-container {
   display: flex;
   flex-direction: column;
@@ -1389,7 +799,6 @@ const handleDetailDelete = () => {
   padding-right: 4px;
 }
 
-/* 空状态 */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -1428,7 +837,6 @@ const handleDetailDelete = () => {
   color: #a8a29e;
 }
 
-/* 加载状态 */
 .loading-state {
   display: flex;
   flex-direction: column;
@@ -1440,20 +848,6 @@ const handleDetailDelete = () => {
   font-size: 13px;
 }
 
-.spinner {
-  width: 24px;
-  height: 24px;
-  border: 2px solid #e7e5e4;
-  border-top-color: #a8a29e;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-/* 分页 */
 .pagination {
   display: flex;
   align-items: center;
@@ -1515,952 +909,10 @@ const handleDetailDelete = () => {
   border-color: #44403c;
 }
 
-/* 确认对话框 */
-.confirm-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(68, 64, 60, 0.35);
-  backdrop-filter: blur(12px);
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-}
-
-.confirm-dialog {
-  width: 100%;
-  max-width: 320px;
-  background: #ffffff;
-  border-radius: 20px;
-  padding: 28px;
-  text-align: center;
-  box-shadow: 0 20px 48px -10px rgba(68, 64, 60, 0.1);
-}
-
-.confirm-dialog.reupload-dialog {
-  max-width: 340px;
-}
-
-.confirm-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto 16px;
-}
-
-.confirm-icon.warning {
-  background: #fffbeb;
-  color: #92400e;
-}
-
-.confirm-icon.info {
-  background: #eff6ff;
-  color: #1d4ed8;
-}
-
-.confirm-title {
-  font-size: 17px;
-  font-weight: 600;
-  color: #44403c;
-  margin-bottom: 8px;
-}
-
-.confirm-desc {
-  font-size: 13px;
-  color: #78716c;
-  margin-bottom: 24px;
-  line-height: 1.5;
-}
-
-.confirm-actions {
-  display: flex;
-  gap: 10px;
-}
-
-.btn-cancel,
-.btn-confirm,
-.btn-primary {
-  flex: 1;
-  height: 44px;
-  border-radius: 12px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  border: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
-.btn-cancel {
-  background: #f5f5f4;
-  color: #57534e;
-}
-
-.btn-cancel:hover {
-  background: #e7e5e4;
-}
-
-.btn-confirm {
-  background: #fef2f2;
-  color: #dc2626;
-}
-
-.btn-confirm:hover:not(:disabled) {
-  background: #fee2e2;
-}
-
-.btn-confirm:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.btn-primary {
-  background: #44403c;
-  color: #ffffff;
-}
-
-.btn-primary:hover {
-  background: #57534e;
-  transform: translateY(-1px);
-  box-shadow: 0 8px 20px -5px rgba(68, 64, 60, 0.2);
-}
-
 .file-input {
   display: none;
 }
 
-:deep(.drawer-container.detail-drawer) {
-  max-height: 85vh;
-}
-
-:deep(.drawer-container.detail-drawer .drawer-header) {
-  padding: 12px 12px 0;
-}
-
-:deep(.drawer-container.detail-drawer .drawer-handle) {
-  margin-bottom: 0;
-  border-radius: 100px;
-}
-
-:deep(.drawer-container.detail-drawer .drawer-body) {
-  padding: 12px 20px max(20px, env(safe-area-inset-bottom));
-}
-
-@media (min-width: 768px) {
-  :deep(.drawer-container.detail-drawer) {
-    border-radius: 20px;
-    max-height: 90vh;
-  }
-  :deep(.drawer-container.detail-drawer .drawer-handle) {
-    display: none;
-  }
-}
-
-@media (min-width: 1024px) {
-  :deep(.drawer-overlay) {
-    padding: 24px;
-  }
-  :deep(.drawer-container.detail-drawer) {
-    max-width: 1100px;
-  }
-  :deep(.drawer-container.detail-drawer .drawer-header) {
-    padding: 12px 12px 0;
-  }
-  :deep(.drawer-container.detail-drawer .drawer-body) {
-    padding: 0 20px 20px;
-  }
-}
-
-.detail-close {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(12px);
-  border-radius: 50%;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #78716c;
-  transition: all 0.2s ease;
-  z-index: 10;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-}
-
-.detail-close:hover {
-  background: #ffffff;
-  transform: scale(1.05);
-}
-
-@media (min-width: 1024px) {
-  .detail-close {
-    top: 4px;
-    right: 4px;
-    width: 36px;
-    height: 36px;
-    background: rgba(255, 255, 255, 0.9);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  }
-}
-
-.detail-main {
-  display: flex;
-  flex-direction: column;
-}
-
-@media (min-width: 1024px) {
-  .detail-main {
-    flex-direction: row;
-    height: 90vh;
-    max-height: 800px;
-  }
-}
-
-.detail-image-section {
-  display: flex;
-  flex-direction: column;
-  background: linear-gradient(180deg, #fafaf9 0%, #f5f5f4 100%);
-  border-radius: 16px;
-  padding: 16px;
-  margin-bottom: 16px;
-}
-
-@media (min-width: 1024px) {
-  .detail-image-section {
-    flex: 1.4;
-    background: #fafaf9;
-    justify-content: center;
-    padding: 32px;
-    min-height: 0;
-    margin-bottom: 0;
-    border-radius: 0;
-  }
-}
-
-.detail-image-wrapper {
-  width: 100%;
-  border-radius: 16px;
-  overflow: hidden;
-  background: #f5f5f4;
-  margin-bottom: 16px;
-  position: relative;
-}
-
-@media (min-width: 1024px) {
-  .detail-image-wrapper {
-    border-radius: 20px;
-    margin-bottom: 20px;
-    max-height: calc(90vh - 140px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-}
-
-.detail-image-wrapper img {
-  width: 100%;
-  height: auto;
-  display: block;
-  cursor: zoom-in;
-  transition: transform 0.3s ease;
-}
-
-@media (min-width: 1024px) {
-  .detail-image-wrapper img {
-    max-height: calc(90vh - 140px);
-    width: auto;
-    max-width: 100%;
-    object-fit: contain;
-  }
-}
-
-.detail-image-wrapper:hover img {
-  transform: scale(1.02);
-}
-
-@media (min-width: 1024px) {
-  .detail-image-wrapper:hover img {
-    transform: scale(1.01);
-  }
-}
-
-.image-delete-btn {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: rgba(220, 38, 38, 0.85);
-  backdrop-filter: blur(6px);
-  border: 1.5px solid rgba(255, 255, 255, 0.3);
-  color: #ffffff;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: all 0.2s ease;
-  z-index: 5;
-}
-
-.detail-image-wrapper:hover .image-delete-btn {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .image-delete-btn {
-    opacity: 1;
-  }
-}
-
-.image-delete-btn:hover {
-  background: rgba(185, 28, 28, 0.95);
-  transform: scale(1.1);
-}
-
-.image-nav-overlay {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 14px;
-  background: rgba(68, 64, 60, 0.7);
-  backdrop-filter: blur(8px);
-  border-radius: 100px;
-}
-
-.nav-btn {
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 50%;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ffffff;
-  transition: all 0.2s ease;
-}
-
-.nav-btn:hover {
-  background: rgba(255, 255, 255, 0.35);
-}
-
-.image-counter {
-  font-size: 13px;
-  color: #ffffff;
-  font-weight: 500;
-  min-width: 40px;
-  text-align: center;
-}
-
-.image-zoom-btn {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: rgba(68, 64, 60, 0.75);
-  backdrop-filter: blur(6px);
-  border: 1.5px solid rgba(255, 255, 255, 0.3);
-  color: #ffffff;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: all 0.2s ease;
-  z-index: 5;
-}
-
-.detail-image-wrapper:hover .image-zoom-btn {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .image-zoom-btn {
-    opacity: 1;
-  }
-}
-
-.image-zoom-btn:hover {
-  background: rgba(87, 83, 78, 0.9);
-  transform: scale(1.1);
-}
-
-/* 移动端：删除按钮移到左上角 */
-@media (max-width: 767px) {
-  .image-delete-btn {
-    top: 12px;
-    left: 12px;
-    right: auto;
-  }
-}
-
-.thumbnail-strip {
-  display: flex;
-  gap: 8px;
-  padding: 12px 4px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
-
-.thumbnail-strip::-webkit-scrollbar {
-  display: none;
-}
-
-@media (min-width: 1024px) {
-  .thumbnail-strip {
-    justify-content: center;
-    padding: 8px 0 0;
-  }
-}
-
-.thumbnail-item {
-  position: relative;
-  width: 64px;
-  height: 64px;
-  border-radius: 12px;
-  flex-shrink: 0;
-  cursor: pointer;
-  border: 2px solid transparent;
-  transition: all 0.2s ease;
-  opacity: 0.6;
-}
-
-.thumbnail-item:hover {
-  opacity: 0.85;
-}
-
-.thumbnail-item.active {
-  border-color: #44403c;
-  opacity: 1;
-  box-shadow: 0 0 0 3px rgba(68, 64, 60, 0.1);
-}
-
-.thumbnail-item img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: inherit;
-}
-
-.thumbnail-delete-btn {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #dc2626;
-  border: 1.5px solid #ffffff;
-  color: #ffffff;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: all 0.2s ease;
-  z-index: 2;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
-}
-
-.thumbnail-item:hover .thumbnail-delete-btn {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .thumbnail-delete-btn {
-    opacity: 1;
-  }
-}
-
-.thumbnail-delete-btn:hover {
-  background: #b91c1c;
-  transform: scale(1.15);
-}
-
-.detail-loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 20px;
-  gap: 12px;
-  color: #a8a29e;
-  font-size: 13px;
-}
-
-.detail-info {
-  padding: 0 4px;
-}
-
-@media (min-width: 1024px) {
-  .detail-info {
-    flex: 1;
-    padding: 40px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    overflow-y: auto;
-  }
-}
-
-.detail-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-@media (min-width: 1024px) {
-  .detail-header {
-    margin-bottom: 20px;
-  }
-}
-
-.detail-meta-list {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-@media (min-width: 1024px) {
-  .detail-meta-list {
-    gap: 12px;
-    margin-bottom: 24px;
-  }
-}
-
-.detail-meta-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
-  background: #fafaf9;
-  border-radius: 10px;
-}
-
-@media (min-width: 1024px) {
-  .detail-meta-item {
-    padding: 12px 14px;
-    border-radius: 12px;
-  }
-}
-
-.detail-meta-label {
-  font-size: 11px;
-  color: #a8a29e;
-  font-weight: 500;
-}
-
-.detail-meta-value {
-  font-size: 13px;
-  color: #44403c;
-  font-weight: 600;
-}
-
-@media (min-width: 1024px) {
-  .detail-meta-value {
-    font-size: 14px;
-  }
-}
-
-.detail-tags-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.detail-status-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 12px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.detail-status-tag.processing {
-  background: #f3f4f6;
-  color: #6b7280;
-}
-
-.detail-status-tag.mistake {
-  background: #f0fdf4;
-  color: #15803d;
-}
-
-.detail-status-tag.homework {
-  background: #eff6ff;
-  color: #1d4ed8;
-}
-
-.detail-status-tag.failed {
-  background: #fef2f2;
-  color: #dc2626;
-}
-
-.detail-status-tag.default {
-  background: #f5f5f4;
-  color: #57534e;
-}
-
-.detail-subject {
-  display: inline-block;
-  padding: 4px 12px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.detail-subject.math { background: #eff6ff; color: #1d4ed8; }
-.detail-subject.chinese { background: #fefce8; color: #a16207; }
-.detail-subject.english { background: #f0fdf4; color: #15803d; }
-.detail-subject.physics { background: #fff7ed; color: #c2410c; }
-.detail-subject.chemistry { background: #fdf4ff; color: #a21caf; }
-.detail-subject.biology { background: #ecfdf5; color: #047857; }
-.detail-subject.history { background: #fff1f2; color: #be123c; }
-.detail-subject.geography { background: #f0f9ff; color: #0369a1; }
-.detail-subject.politics { background: #faf5ff; color: #7c3aed; }
-.detail-subject.default { background: #f5f5f4; color: #57534e; }
-
-.detail-time {
-  font-size: 13px;
-  color: #a8a29e;
-}
-
-@media (min-width: 1024px) {
-  .detail-time {
-    font-size: 14px;
-  }
-}
-
-.detail-comments {
-  font-size: 14px;
-  color: #57534e;
-  line-height: 1.6;
-  margin-bottom: 16px;
-}
-
-@media (min-width: 1024px) {
-  .detail-comments {
-    font-size: 15px;
-    line-height: 1.7;
-    margin-bottom: 24px;
-  }
-}
-
-/* 作业详情 */
-.homework-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-bottom: 16px;
-  padding: 16px;
-  background: #fafaf9;
-  border-radius: 16px;
-  border: 1px solid #e7e5e4;
-}
-
-@media (min-width: 1024px) {
-  .homework-detail {
-    margin-bottom: 24px;
-    padding: 20px;
-  }
-}
-
-.homework-score-section {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.score-ring {
-  width: 72px;
-  height: 72px;
-  position: relative;
-  flex-shrink: 0;
-}
-
-.score-ring svg {
-  transform: rotate(-90deg);
-}
-
-.score-ring-bg {
-  fill: none;
-  stroke: #e7e5e4;
-  stroke-width: 5;
-}
-
-.score-ring-fill {
-  fill: none;
-  stroke: #22c55e;
-  stroke-width: 5;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.8s ease;
-}
-
-.score-value-absolute {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.score-value {
-  font-size: 20px;
-  font-weight: 700;
-  color: #15803d;
-  line-height: 1;
-}
-
-.score-label {
-  font-size: 10px;
-  color: #22c55e;
-  font-weight: 500;
-  margin-top: 2px;
-}
-
-.score-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.score-status {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.score-status.excellent { color: #15803d; }
-.score-status.good { color: #1d4ed8; }
-.score-status.pass { color: #a16207; }
-.score-status.fail { color: #dc2626; }
-
-.corrected-time {
-  font-size: 12px;
-  color: #a8a29e;
-}
-
-.teacher-comment {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.comment-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #44403c;
-}
-
-.comment-label svg {
-  color: #a8a29e;
-}
-
-.comment-text {
-  font-size: 14px;
-  color: #57534e;
-  line-height: 1.6;
-  padding: 12px;
-  background: #ffffff;
-  border-radius: 12px;
-  border: 1px solid #e7e5e4;
-}
-
-.detail-tags {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.detail-tags .tag {
-  padding: 4px 12px;
-  background: #f5f5f4;
-  border-radius: 8px;
-  font-size: 12px;
-  color: #78716c;
-}
-
-@media (min-width: 1024px) {
-  .detail-tags {
-    gap: 10px;
-  }
-
-  .detail-tags .tag {
-    padding: 5px 14px;
-    font-size: 13px;
-    border-radius: 10px;
-  }
-}
-
-.detail-actions {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid #f5f5f4;
-}
-
-.detail-delete-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
-  background: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.detail-delete-btn:hover {
-  background: #fee2e2;
-  border-color: #fca5a5;
-}
-
-.detail-task-section {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 8px 4px;
-}
-
-.task-detail-header {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-}
-
-.task-icon-large {
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-  border: 1px solid #bfdbfe;
-  flex-shrink: 0;
-  font-size: 28px;
-}
-
-.task-meta {
-  flex: 1;
-  min-width: 0;
-}
-
-.pdf-preview-section {
-  border-radius: 14px;
-  overflow: hidden;
-  border: 1px solid #e7e5e4;
-  background: #f5f5f4;
-}
-
-.pdf-iframe {
-  width: 100%;
-  height: 500px;
-  border: none;
-  display: block;
-}
-
-@media (min-width: 1024px) {
-  .pdf-iframe {
-    height: 600px;
-  }
-}
-
-.task-actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.task-action-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 18px;
-  border-radius: 12px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  border: none;
-}
-
-.task-action-btn.print {
-  background: #44403c;
-  color: #ffffff;
-}
-
-.task-action-btn.print:hover {
-  background: #57534e;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(68, 64, 60, 0.2);
-}
-
-.task-action-btn.open {
-  background: #f5f5f4;
-  color: #57534e;
-  border: 1px solid #e7e5e4;
-}
-
-.task-action-btn.open:hover {
-  background: #e7e5e4;
-}
-
-.task-action-btn.complete {
-  background: #f0fdf4;
-  color: #15803d;
-  border: 1px solid #bbf7d0;
-}
-
-.task-action-btn.complete:hover {
-  background: #dcfce7;
-  border-color: #86efac;
-}
-
-@media (max-width: 480px) {
-  .task-action-btn {
-    padding: 8px 14px;
-    font-size: 13px;
-  }
-
-  .pdf-iframe {
-    height: 350px;
-  }
-}
-
-/* 列表动画 */
 .list-enter-active,
 .list-leave-active {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -2474,109 +926,5 @@ const handleDetailDelete = () => {
 .list-leave-to {
   opacity: 0;
   transform: translateX(-20px);
-}
-
-/* 弹窗动画 */
-.modal-enter-active .confirm-overlay {
-  animation: overlayFadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.modal-leave-active .confirm-overlay {
-  animation: overlayFadeOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.modal-enter-active .confirm-dialog {
-  animation: dialogScaleIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.modal-leave-active .confirm-dialog {
-  animation: dialogScaleOut 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-@keyframes overlayFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes overlayFadeOut {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
-@keyframes dialogScaleIn {
-  from { transform: scale(0.9); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
-}
-
-@keyframes dialogScaleOut {
-  from { transform: scale(1); opacity: 1; }
-  to { transform: scale(0.9); opacity: 0; }
-}
-
-/* Toast */
-.toast-message {
-  position: fixed;
-  top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 20px;
-  border-radius: 12px;
-  font-size: 13px;
-  font-weight: 500;
-  z-index: 1000;
-  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.12);
-  max-width: 90vw;
-  white-space: nowrap;
-}
-
-.toast-message.warning {
-  background: #fffbeb;
-  color: #92400e;
-  border: 1px solid #fde68a;
-}
-
-.toast-message.success {
-  background: #f0fdf4;
-  color: #166534;
-  border: 1px solid #86efac;
-}
-
-.toast-message.info {
-  background: #f5f5f4;
-  color: #44403c;
-  border: 1px solid #e7e5e4;
-}
-
-.toast-enter-active {
-  animation: toastIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.toast-leave-active {
-  animation: toastOut 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-@keyframes toastIn {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-}
-
-@keyframes toastOut {
-  from {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(-50%) translateY(-20px);
-  }
 }
 </style>

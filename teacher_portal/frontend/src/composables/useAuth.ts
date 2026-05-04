@@ -1,14 +1,15 @@
 import { ref } from 'vue'
+import type { TeacherUserInfo, LoginCredentials, LoginResponse, JwtPayload } from '@/types'
 
 const isLoggedIn = ref(false)
 const showLoginDialog = ref(false)
-const userInfo = ref(null)
-const authToken = ref(null)
+const userInfo = ref<TeacherUserInfo | null>(null)
+const authToken = ref<string | null>(null)
 const isTeacher = ref(false)
 
 const TEACHER_DATA_KEY = 'teacherData'
 
-const decodeJwtPayload = (token) => {
+const decodeJwtPayload = (token: string): JwtPayload | null => {
   try {
     const parts = token.split('.')
     if (parts.length < 2) return null
@@ -20,7 +21,7 @@ const decodeJwtPayload = (token) => {
   }
 }
 
-const isTokenExpired = (token) => {
+const isTokenExpired = (token: string): boolean => {
   const payload = decodeJwtPayload(token)
   if (!payload || !payload.exp) return false
   return Date.now() >= payload.exp * 1000
@@ -34,7 +35,7 @@ const saveTeacherData = () => {
   localStorage.setItem(TEACHER_DATA_KEY, JSON.stringify(data))
 }
 
-const loadTeacherData = () => {
+const loadTeacherData = (): boolean => {
   try {
     const raw = localStorage.getItem(TEACHER_DATA_KEY)
     if (!raw) return false
@@ -48,8 +49,8 @@ const loadTeacherData = () => {
 }
 
 export function useAuth() {
-  const login = async (credentials) => {
-    let response
+  const login = async (credentials: LoginCredentials): Promise<LoginResponse> => {
+    let response: Response
     try {
       response = await fetch('/api/auth/sms-login', {
         method: 'POST',
@@ -59,11 +60,11 @@ export function useAuth() {
           code: credentials.code
         })
       })
-    } catch (networkError) {
+    } catch {
       throw new Error('网络连接异常，请检查网络后重试')
     }
 
-    let data
+    let data: LoginResponse
     try {
       data = await response.json()
     } catch {

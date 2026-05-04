@@ -44,3 +44,118 @@ body {
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+.global-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  z-index: 1000;
+  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.12);
+  max-width: 90vw;
+  white-space: nowrap;
+}
+
+.global-toast.warning {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.global-toast.success {
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+
+.global-toast.info {
+  background: #f5f5f4;
+  color: #44403c;
+  border: 1px solid #e7e5e4;
+}
+
+.global-toast-enter-active {
+  animation: globalToastIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.global-toast-leave-active {
+  animation: globalToastOut 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes globalToastIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+@keyframes globalToastOut {
+  from {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-20px);
+  }
+}
+
+.global-spinner {
+  width: 24px;
+  height: 24px;
+  border: 2px solid #e7e5e4;
+  border-top-color: #a8a29e;
+  border-radius: 50%;
+  animation: globalSpin 0.8s linear infinite;
+}
+
+@keyframes globalSpin {
+  to { transform: rotate(360deg); }
+}
+
+.global-modal-enter-active .global-confirm-overlay {
+  animation: globalOverlayFadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.global-modal-leave-active .global-confirm-overlay {
+  animation: globalOverlayFadeOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.global-modal-enter-active .global-confirm-dialog {
+  animation: globalDialogScaleIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.global-modal-leave-active .global-confirm-dialog {
+  animation: globalDialogScaleOut 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes globalOverlayFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes globalOverlayFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes globalDialogScaleIn {
+  from { transform: scale(0.9); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes globalDialogScaleOut {
+  from { transform: scale(1); opacity: 1; }
+  to { transform: scale(0.9); opacity: 0; }
+}

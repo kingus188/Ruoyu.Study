@@ -2,11 +2,9 @@
   <div class="app-container">
     <FloatingParticles />
 
-    <!-- 顶部区域：品牌 + 学生切换 + 标签导航 -->
     <div class="top-header-area">
       <BrandHeader />
 
-      <!-- 当前操作学生提示 -->
       <Transition name="fade">
         <div v-if="showStudentBar" class="current-student-bar" @click="handleStudentBarClick">
           <div class="student-bar-content">
@@ -23,7 +21,6 @@
         </div>
       </Transition>
 
-      <!-- 页面标签导航 -->
       <div class="page-tabs">
         <button
           class="tab-btn"
@@ -40,7 +37,7 @@
         <button
           class="tab-btn"
           :class="{ active: currentTab === 'list' }"
-          @click="handleListTabClick"
+          @click="switchToListTab"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="8" y1="6" x2="21" y2="6"/>
@@ -55,7 +52,6 @@
       </div>
     </div>
 
-    <!-- 页面内容 -->
     <Transition name="fade-slide" mode="out-in">
       <div v-if="currentTab === 'upload'" key="upload" class="tab-panel tab-panel-upload">
         <UploadZone
@@ -89,6 +85,8 @@
         </button>
       </div>
     </Transition>
+
+    <ToastDisplay />
   </div>
 </template>
 
@@ -101,6 +99,7 @@ import UploadZone from './components/UploadZone.vue'
 import RecordList from './components/RecordList.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import StudentSelector from './components/StudentSelector.vue'
+import ToastDisplay from './components/ToastDisplay.vue'
 import { useAuth } from './composables/useAuth'
 
 const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession, pendingAction } = useAuth()
@@ -140,22 +139,12 @@ const dismissTip = () => {
 }
 
 const handleUploadSuccess = (file: File) => {
-  console.log('Upload success:', file)
   if (currentTab.value === 'list' && recordListRef.value) {
     recordListRef.value.refresh?.()
   }
 }
 
-const handleStudentSelected = (student: Student) => {
-  console.log('Selected student:', student)
-}
-
-const handleListTabClick = () => {
-  if (!isLoggedIn.value) {
-    showLogin('view-list')
-    return
-  }
-  currentTab.value = 'list'
+const handleStudentSelected = (_student: Student) => {
 }
 
 const switchToListTab = () => {
@@ -166,7 +155,6 @@ const switchToListTab = () => {
   currentTab.value = 'list'
 }
 
-// 监听登录成功后的意图处理
 watch(isLoggedIn, (newVal) => {
   if (!newVal) return
   const action = pendingAction.value
@@ -176,7 +164,6 @@ watch(isLoggedIn, (newVal) => {
     currentTab.value = 'list'
   } else if (action === 'upload') {
     currentTab.value = 'upload'
-    // 延迟触发上传，等待组件渲染完成
     setTimeout(() => {
       uploadZoneRef.value?.triggerPendingUpload?.()
     }, 100)
@@ -223,7 +210,6 @@ watch(isLoggedIn, (newVal) => {
   color: #78350f;
 }
 
-/* 顶部区域容器 */
 .top-header-area {
   display: flex;
   flex-direction: column;
@@ -231,7 +217,6 @@ watch(isLoggedIn, (newVal) => {
   width: 100%;
 }
 
-/* 当前学生提示条 */
 .current-student-bar {
   margin-bottom: 12px;
   z-index: 10;
@@ -320,7 +305,6 @@ watch(isLoggedIn, (newVal) => {
   }
 }
 
-/* 页面标签导航 */
 .page-tabs {
   position: relative;
   display: flex;
@@ -369,7 +353,6 @@ watch(isLoggedIn, (newVal) => {
   stroke-linejoin: round;
 }
 
-/* 页面内容面板 */
 .tab-panel {
   display: flex;
   flex-direction: column;
@@ -393,7 +376,6 @@ watch(isLoggedIn, (newVal) => {
   }
 }
 
-/* 动画 */
 .toast-enter-active {
   animation: toastIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }

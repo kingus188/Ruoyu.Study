@@ -1,0 +1,180 @@
+<template>
+  <Teleport to="body">
+    <Transition name="global-modal">
+      <div v-if="visible" class="global-confirm-overlay" @click="handleOverlayClick">
+        <div class="global-confirm-dialog" :class="dialogClass" @click.stop>
+          <div v-if="icon" class="confirm-icon" :class="iconType">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <template v-if="icon === 'warning'">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="8" x2="12" y2="12"/>
+                <line x1="12" y1="16" x2="12.01" y2="16"/>
+              </template>
+              <template v-else-if="icon === 'info'">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </template>
+            </svg>
+          </div>
+          <h3 class="confirm-title">{{ title }}</h3>
+          <p class="confirm-desc">{{ description }}</p>
+          <slot name="extra" />
+          <div class="confirm-actions">
+            <button class="btn-cancel" @click="handleCancel">取消</button>
+            <button class="btn-confirm" :class="confirmBtnClass" :disabled="confirmDisabled" @click="handleConfirm">
+              {{ confirmDisabled ? confirmLoadingText : confirmText }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
+</template>
+
+<script setup lang="ts">
+defineProps<{
+  visible: boolean
+  title: string
+  description: string
+  icon?: 'warning' | 'info' | null
+  iconType?: string
+  confirmText?: string
+  confirmLoadingText?: string
+  confirmDisabled?: boolean
+  confirmBtnClass?: string
+  dialogClass?: string
+}>()
+
+const emit = defineEmits<{
+  confirm: []
+  cancel: []
+}>()
+
+const handleConfirm = () => {
+  emit('confirm')
+}
+
+const handleCancel = () => {
+  emit('cancel')
+}
+
+const handleOverlayClick = (e: MouseEvent) => {
+  if (e.target === e.currentTarget) {
+    emit('cancel')
+  }
+}
+</script>
+
+<style scoped>
+.global-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(68, 64, 60, 0.35);
+  backdrop-filter: blur(12px);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.global-confirm-dialog {
+  width: 100%;
+  max-width: 320px;
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 28px;
+  text-align: center;
+  box-shadow: 0 20px 48px -10px rgba(68, 64, 60, 0.1);
+}
+
+.confirm-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+}
+
+.confirm-icon.warning {
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.confirm-icon.info {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.confirm-title {
+  font-size: 17px;
+  font-weight: 600;
+  color: #44403c;
+  margin-bottom: 8px;
+}
+
+.confirm-desc {
+  font-size: 13px;
+  color: #78716c;
+  margin-bottom: 24px;
+  line-height: 1.5;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.btn-cancel,
+.btn-confirm {
+  flex: 1;
+  height: 44px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.btn-cancel {
+  background: #f5f5f4;
+  color: #57534e;
+}
+
+.btn-cancel:hover {
+  background: #e7e5e4;
+}
+
+.btn-confirm {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.btn-confirm:hover:not(:disabled) {
+  background: #fee2e2;
+}
+
+.btn-confirm:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-confirm.primary {
+  background: #44403c;
+  color: #ffffff;
+}
+
+.btn-confirm.primary:hover:not(:disabled) {
+  background: #57534e;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -5px rgba(68, 64, 60, 0.2);
+}
+</style>

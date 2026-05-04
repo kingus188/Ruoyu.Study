@@ -1,0 +1,12 @@
+FROM node:20-alpine AS frontend-build
+WORKDIR /app
+COPY teacher_portal/frontend/package*json ./
+RUN npm ci
+COPY teacher_portal/frontend/ ./
+RUN npm run build
+
+FROM nginx:1.30.0-alpine AS final
+COPY --from=frontend-build /app/dist /usr/share/nginx/html
+COPY scripts/9.teacher-portal/2.build.web/nginx.conf /etc/nginx/nginx.conf
+
+EXPOSE 80

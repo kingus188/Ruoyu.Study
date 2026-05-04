@@ -58,12 +58,12 @@
             <polyline points="17 8 12 3 7 8"/>
             <line x1="12" y1="3" x2="12" y2="15"/>
           </svg>
-          {{ record.status === 'user_action' ? '重新上传' : '重新上传' }}
+          重新上传
         </button>
         <button
           v-if="isTask && record.pdfUrl"
           class="action-btn view"
-          @click.stop="handleViewDetail"
+          @click.stop="handleCardClick"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
@@ -89,33 +89,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-
-interface RecordItem {
-  id: string
-  recordType?: string
-  type?: string
-  status: string
-  taskType?: string
-  thumbnailUrl?: string
-  imageUrl?: string
-  imageCount: number
-  subject?: string
-  grade?: string
-  gradeName?: string
-  comments?: string
-  description?: string
-  knowledgePoint?: string
-  failReason?: string
-  pdfUrl?: string
-  title?: string
-  homeworkInfo?: {
-    score: number
-    teacherComment?: string
-    correctedAt?: string
-  }
-  createdAt: string
-  [key: string]: unknown
-}
+import type { RecordItem } from '@/types'
+import { formatTime, getSubjectClass, getTaskEmoji, getTaskTypeLabel } from '@/utils/record'
 
 const props = defineProps<{
   record: RecordItem
@@ -134,28 +109,14 @@ const isTask = computed(() => {
   return props.record.recordType === 'task' || props.record.type === 'task'
 })
 
-const taskEmoji = computed(() => {
-  const map = {
-    vocabulary: '📖',
-    homework: '📋',
-  }
-  return map[props.record.taskType as keyof typeof map] || '📌'
-})
+const taskEmoji = computed(() => getTaskEmoji(props.record.taskType))
 
 const taskIconClass = computed(() => {
-  const map = {
+  const map: Record<string, string> = {
     vocabulary: 'vocabulary',
     homework: 'homework-task',
   }
-  return map[props.record.taskType as keyof typeof map] || 'default'
-})
-
-const taskTypeLabel = computed(() => {
-  const map = {
-    vocabulary: '背单词',
-    homework: '作业任务',
-  }
-  return map[props.record.taskType as keyof typeof map] || '任务'
+  return map[props.record.taskType || ''] || 'default'
 })
 
 const handleImageError = (e: Event) => {
@@ -164,16 +125,16 @@ const handleImageError = (e: Event) => {
 
 const getStatusLabel = (record: RecordItem): string => {
   if (record.recordType === 'task' || record.type === 'task') {
-    const map = { pending: '待完成', completed: '已完成' }
-    return map[record.status as keyof typeof map] || record.status
+    const map: Record<string, string> = { pending: '待完成', completed: '已完成' }
+    return map[record.status] || record.status
   }
-  const map = {
+  const map: Record<string, string> = {
     processing: '待系统处理',
     completed: '已完成',
     failed: '处理失败',
     user_action: '待处理',
   }
-  return map[record.status as keyof typeof map] || record.status
+  return map[record.status] || record.status
 }
 
 const getStatusTagClass = (record: RecordItem): string => {
@@ -185,19 +146,6 @@ const getStatusTagClass = (record: RecordItem): string => {
   if (record.type === 'mistake') return 'mistake'
   if (record.type === 'homework') return 'homework'
   return 'default'
-}
-
-const getRecordTitle = (record: RecordItem): string => {
-  if (record.recordType === 'task' || record.type === 'task') {
-    return record.title || taskTypeLabel.value
-  }
-  if (record.status === 'processing') return '待系统处理...'
-  if (record.status === 'failed') return record.failReason || '处理失败'
-  if (record.status === 'user_action') return record.comments || '需要您处理'
-  if (record.type === 'upload') return '图片已处理完成'
-  if (record.type === 'mistake') return record.knowledgePoint || '未识别知识点'
-  if (record.type === 'homework') return record.knowledgePoint || '作业'
-  return '未知记录'
 }
 
 const getRecordDesc = (record: RecordItem): string => {
@@ -213,38 +161,7 @@ const getRecordDesc = (record: RecordItem): string => {
   return record.description || '暂无描述'
 }
 
-const getSubjectClass = (subject: string): string => {
-  const map = {
-    '数学': 'math',
-    '语文': 'chinese',
-    '英语': 'english',
-    '物理': 'physics',
-    '化学': 'chemistry',
-    '生物': 'biology',
-    '历史': 'history',
-    '地理': 'geography',
-    '政治': 'politics',
-  }
-  return map[subject as keyof typeof map] || 'default'
-}
-
-const formatTime = (dateStr: string): string => {
-  if (!dateStr) return ''
-  const date = new Date(dateStr)
-  const now = new Date()
-  const diff = now.getTime() - date.getTime()
-  const day = 24 * 60 * 60 * 1000
-  if (diff < day) return '今天'
-  if (diff < 2 * day) return '昨天'
-  if (diff < 7 * day) return `${Math.floor(diff / day)}天前`
-  return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
-}
-
 const handleCardClick = () => {
-  emit('view-detail', props.record)
-}
-
-const handleViewDetail = () => {
   emit('view-detail', props.record)
 }
 
@@ -426,45 +343,14 @@ const handleDelete = () => {
   font-weight: 600;
 }
 
-.status-tag.processing {
-  background: #f3f4f6;
-  color: #6b7280;
-}
-
-.status-tag.mistake {
-  background: #f0fdf4;
-  color: #15803d;
-}
-
-.status-tag.homework {
-  background: #eff6ff;
-  color: #1d4ed8;
-}
-
-.status-tag.failed {
-  background: #fef2f2;
-  color: #dc2626;
-}
-
-.status-tag.user_action {
-  background: #fff7ed;
-  color: #c2410c;
-}
-
-.status-tag.pending {
-  background: #eff6ff;
-  color: #2563eb;
-}
-
-.status-tag.task {
-  background: #eff6ff;
-  color: #1d4ed8;
-}
-
-.status-tag.default {
-  background: #f5f5f4;
-  color: #57534e;
-}
+.status-tag.processing { background: #f3f4f6; color: #6b7280; }
+.status-tag.mistake { background: #f0fdf4; color: #15803d; }
+.status-tag.homework { background: #eff6ff; color: #1d4ed8; }
+.status-tag.failed { background: #fef2f2; color: #dc2626; }
+.status-tag.user_action { background: #fff7ed; color: #c2410c; }
+.status-tag.pending { background: #eff6ff; color: #2563eb; }
+.status-tag.task { background: #eff6ff; color: #1d4ed8; }
+.status-tag.default { background: #f5f5f4; color: #57534e; }
 
 .upload-time {
   font-size: 11px;
@@ -492,50 +378,6 @@ const handleDelete = () => {
 
 .record-card.status-failed .record-comments {
   color: #991b1b;
-}
-
-.info-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 8px;
-}
-
-.tags {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.tag {
-  padding: 2px 8px;
-  background: #f5f5f4;
-  border-radius: 6px;
-  font-size: 11px;
-  color: #78716c;
-}
-
-.task-type-tag {
-  background: #eff6ff;
-  color: #1d4ed8;
-  font-weight: 500;
-}
-
-.subject-tag.math { background: #eff6ff; color: #1d4ed8; }
-.subject-tag.chinese { background: #fefce8; color: #a16207; }
-.subject-tag.english { background: #f0fdf4; color: #15803d; }
-.subject-tag.physics { background: #fff7ed; color: #c2410c; }
-.subject-tag.chemistry { background: #fdf4ff; color: #a21caf; }
-.subject-tag.biology { background: #ecfdf5; color: #047857; }
-.subject-tag.history { background: #fff1f2; color: #be123c; }
-.subject-tag.geography { background: #f0f9ff; color: #0369a1; }
-.subject-tag.politics { background: #faf5ff; color: #7c3aed; }
-.subject-tag.default { background: #f5f5f4; color: #57534e; }
-
-.score-tag {
-  background: #fefce8;
-  color: #a16207;
-  font-weight: 600;
 }
 
 .card-actions {
@@ -611,10 +453,6 @@ const handleDelete = () => {
 
   .task-emoji {
     font-size: 28px;
-  }
-
-  .record-title {
-    font-size: 13px;
   }
 
   .action-btn {

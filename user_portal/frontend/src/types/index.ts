@@ -33,3 +33,32 @@ export interface JwtPayload {
 }
 
 export type PendingAction = 'view-list' | 'upload' | null
+
+export interface RecordItem {
+  id: string
+  recordType?: string
+  type?: string
+  status: string
+  taskType?: string
+  thumbnailUrl?: string
+  imageUrl?: string
+  imageCount: number
+  subject?: string
+  grade?: string
+  gradeName?: string
+  comments?: string
+  description?: string
+  knowledgePoint?: string
+  failReason?: string
+  pdfUrl?: string
+  title?: string
+  imageUrls?: string[]
+  thumbnailUrls?: string[]
+  homeworkInfo?: {
+    score: number
+    teacherComment?: string
+    correctedAt?: string
+  }
+  createdAt: string
+  [key: string]: unknown
+}

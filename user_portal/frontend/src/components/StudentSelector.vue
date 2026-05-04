@@ -1,12 +1,7 @@
 <template>
   <BaseDrawer :visible="showStudentSelector" @close="handleCancel">
     <template #header>
-      <button class="close-btn" @click="closeStudentSelector">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="18" y1="6" x2="6" y2="18"/>
-          <line x1="6" y1="6" x2="18" y2="18"/>
-        </svg>
-      </button>
+      <CloseButton @click="closeStudentSelector" />
     </template>
 
     <div class="selector-header">
@@ -70,6 +65,7 @@ import { ref, watch, computed } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import type { Student } from '@/types'
 import BaseDrawer from './BaseDrawer.vue'
+import CloseButton from './CloseButton.vue'
 
 const emit = defineEmits<{
   confirm: [student: Student]
@@ -149,28 +145,6 @@ const formatMeta = (student: Student): string => {
 </script>
 
 <style scoped>
-.close-btn {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: #f5f5f4;
-  border-radius: 50%;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  color: #78716c;
-}
-
-.close-btn:hover {
-  background: #e7e5e4;
-  transform: rotate(90deg) scale(1.1);
-}
-
 .selector-header {
   text-align: center;
   margin-bottom: 28px;
