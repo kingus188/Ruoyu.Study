@@ -139,7 +139,7 @@ const taskEmoji = computed(() => {
     vocabulary: '📖',
     homework: '📋',
   }
-  return map[props.record.taskType] || '📌'
+  return map[props.record.taskType as keyof typeof map] || '📌'
 })
 
 const taskIconClass = computed(() => {
@@ -147,7 +147,7 @@ const taskIconClass = computed(() => {
     vocabulary: 'vocabulary',
     homework: 'homework-task',
   }
-  return map[props.record.taskType] || 'default'
+  return map[props.record.taskType as keyof typeof map] || 'default'
 })
 
 const taskTypeLabel = computed(() => {
@@ -155,7 +155,7 @@ const taskTypeLabel = computed(() => {
     vocabulary: '背单词',
     homework: '作业任务',
   }
-  return map[props.record.taskType] || '任务'
+  return map[props.record.taskType as keyof typeof map] || '任务'
 })
 
 const handleImageError = (e: Event) => {
@@ -165,7 +165,7 @@ const handleImageError = (e: Event) => {
 const getStatusLabel = (record: RecordItem): string => {
   if (record.recordType === 'task' || record.type === 'task') {
     const map = { pending: '待完成', completed: '已完成' }
-    return map[record.status] || record.status
+    return map[record.status as keyof typeof map] || record.status
   }
   const map = {
     processing: '待系统处理',
@@ -173,7 +173,7 @@ const getStatusLabel = (record: RecordItem): string => {
     failed: '处理失败',
     user_action: '待处理',
   }
-  return map[record.status] || record.status
+  return map[record.status as keyof typeof map] || record.status
 }
 
 const getStatusTagClass = (record: RecordItem): string => {
@@ -225,14 +225,14 @@ const getSubjectClass = (subject: string): string => {
     '地理': 'geography',
     '政治': 'politics',
   }
-  return map[subject] || 'default'
+  return map[subject as keyof typeof map] || 'default'
 }
 
-const formatTime = (dateStr) => {
+const formatTime = (dateStr: string): string => {
   if (!dateStr) return ''
   const date = new Date(dateStr)
   const now = new Date()
-  const diff = now - date
+  const diff = now.getTime() - date.getTime()
   const day = 24 * 60 * 60 * 1000
   if (diff < day) return '今天'
   if (diff < 2 * day) return '昨天'

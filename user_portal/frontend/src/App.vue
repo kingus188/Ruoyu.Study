@@ -11,7 +11,7 @@
         <div v-if="showStudentBar" class="current-student-bar" @click="handleStudentBarClick">
           <div class="student-bar-content">
             <div class="student-bar-info">
-              <span class="student-bar-name">{{ selectedStudent.name }}</span>
+              <span class="student-bar-name">{{ selectedStudent?.name }}</span>
             </div>
             <div v-if="canSwitch" class="student-bar-action">
               <span>切换</span>

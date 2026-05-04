@@ -257,35 +257,50 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { computeImageHashes } from '@/composables/useImageFingerprint'
 
-const emit = defineEmits(['upload-success', 'need-select-student', 'view-mistake-list'])
+type ImageStatus = 'checking' | 'pending' | 'uploading' | 'success' | 'error' | 'duplicate'
+
+interface ImageItem {
+  id: string
+  file: File
+  previewUrl: string
+  status: ImageStatus
+  progress: number
+  hash: string | null
+  duplicateHint: string
+}
+
+const emit = defineEmits<{
+  'upload-success': [file: File]
+  'need-select-student': []
+  'view-mistake-list': []
+}>()
 
 const { isLoggedIn, showLoginDialog, showLogin, students, selectedStudent, apiFetch, pendingAction } = useAuth()
 
 const MAX_COUNT = 9
-const fileInputRef = ref(null)
-const addMoreInputRef = ref(null)
-const uploadZoneRef = ref(null)
+const fileInputRef = ref<HTMLInputElement | null>(null)
+const addMoreInputRef = ref<HTMLInputElement | null>(null)
+const uploadZoneRef = ref<HTMLElement | null>(null)
 const isDragging = ref(false)
 
-const pendingFileAction = ref(null)
-const pendingFiles = ref([])
+const pendingFileAction = ref<(() => void) | null>(null)
+const pendingFiles = ref<File[]>([])
 
-const imageList = ref([])
+const imageList = ref<ImageItem[]>([])
 const isUploading = ref(false)
 const isChecking = ref(false)
-const uploadedMistakeId = ref(null)
+const uploadedMistakeId = ref<string | null>(null)
 const isDeleting = ref(false)
 
-// Toast 状态
 const toastVisible = ref(false)
 const toastMessage = ref('')
-const toastType = ref('info')
-let toastTimer = null
+const toastType = ref<'info' | 'warning' | 'success'>('info')
+let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 const canUpload = computed(() => {
   return imageList.value.length > 0 && imageList.value.some(item => item.status === 'pending') && !uploadedMistakeId.value
@@ -323,14 +338,14 @@ watch(selectedStudent, (newVal) => {
 
 const generateId = () => Math.random().toString(36).slice(2, 10)
 
-const createImageItem = (file) => {
+const createImageItem = (file: File): Promise<ImageItem> => {
   return new Promise((resolve) => {
     const reader = new FileReader()
     reader.onload = (e) => {
       resolve({
         id: generateId(),
         file,
-        previewUrl: e.target.result,
+        previewUrl: e.target!.result as string,
         status: 'checking',
         progress: 0,
         hash: null,
@@ -341,7 +356,7 @@ const createImageItem = (file) => {
   })
 }
 
-const showToast = (message, type = 'info', duration = 3000) => {
+const showToast = (message: string, type: 'info' | 'warning' | 'success' = 'info', duration = 3000) => {
   toastMessage.value = message
   toastType.value = type
   toastVisible.value = true
@@ -382,7 +397,7 @@ const handleDragLeave = () => {
   isDragging.value = false
 }
 
-const handleZoneMouseMove = (e) => {
+const handleZoneMouseMove = (e: MouseEvent) => {
   const zone = uploadZoneRef.value
   if (!zone) return
   const rect = zone.getBoundingClientRect()
@@ -399,9 +414,9 @@ const handleZoneMouseLeave = () => {
   zone.style.setProperty('--mouse-y', '50%')
 }
 
-const handleDrop = (e) => {
+const handleDrop = (e: DragEvent) => {
   isDragging.value = false
-  const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'))
+  const files = Array.from(e.dataTransfer!.files).filter(f => f.type.startsWith('image/'))
   if (files.length > 0) {
     if (!isLoggedIn.value) {
       showLogin('upload')
@@ -414,23 +429,23 @@ const handleDrop = (e) => {
   }
 }
 
-const handleFileChange = (e) => {
-  const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/'))
+const handleFileChange = (e: Event) => {
+  const files = Array.from((e.target as HTMLInputElement).files || []).filter(f => f.type.startsWith('image/'))
   if (files.length > 0) {
     handleFiles(files)
   }
-  e.target.value = ''
+  ;(e.target as HTMLInputElement).value = ''
 }
 
-const handleAddMoreChange = (e) => {
-  const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/'))
+const handleAddMoreChange = (e: Event) => {
+  const files = Array.from((e.target as HTMLInputElement).files || []).filter(f => f.type.startsWith('image/'))
   if (files.length > 0) {
     handleFiles(files)
   }
-  e.target.value = ''
+  ;(e.target as HTMLInputElement).value = ''
 }
 
-const handleFiles = async (files) => {
+const handleFiles = async (files: File[]) => {
   if (students.value.length > 1 && !selectedStudent.value) {
     pendingFiles.value = files
     emit('need-select-student')
@@ -439,7 +454,7 @@ const handleFiles = async (files) => {
   await processFiles(files)
 }
 
-const processFiles = async (files) => {
+const processFiles = async (files: File[]) => {
   const remainingSlots = MAX_COUNT - imageList.value.length
   if (remainingSlots <= 0) {
     showLimitToast()
@@ -468,16 +483,16 @@ const processFiles = async (files) => {
   await checkDuplicates(newItems)
 }
 
-const findReactiveItem = (id) => imageList.value.find(i => i.id === id)
+const findReactiveItem = (id: string): ImageItem | undefined => imageList.value.find(i => i.id === id)
 
-const setItemsPending = (ids) => {
+const setItemsPending = (ids: string[]) => {
   for (const id of ids) {
     const ri = findReactiveItem(id)
     if (ri) ri.status = 'pending'
   }
 }
 
-const checkDuplicates = async (rawItems) => {
+const checkDuplicates = async (rawItems: ImageItem[]) => {
   const itemIds = rawItems.map(i => i.id)
 
   if (itemIds.length === 0) return
@@ -559,7 +574,7 @@ const checkDuplicates = async (rawItems) => {
   }
 }
 
-const removeImage = (index) => {
+const removeImage = (index: number) => {
   imageList.value.splice(index, 1)
 }
 

@@ -442,16 +442,52 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
+import type { Student } from '@/types'
 import BaseDrawer from './BaseDrawer.vue'
 import ImagePreview from './ImagePreview.vue'
 import RecordCard from './RecordCard.vue'
 
+interface RecordItem {
+  id: string
+  recordType?: string
+  type?: string
+  status: string
+  taskType?: string
+  thumbnailUrl?: string
+  imageUrl?: string
+  imageCount: number
+  subject?: string
+  grade?: string
+  gradeName?: string
+  comments?: string
+  description?: string
+  knowledgePoint?: string
+  failReason?: string
+  pdfUrl?: string
+  title?: string
+  imageUrls?: string[]
+  thumbnailUrls?: string[]
+  homeworkInfo?: {
+    score: number
+    teacherComment?: string
+    correctedAt?: string
+  }
+  createdAt: string
+  [key: string]: unknown
+}
+
+interface CategoryFilter {
+  value: string
+  label: string
+  icon: string
+}
+
 const { selectedStudent, apiFetch } = useAuth()
 
-const recordList = ref([])
+const recordList = ref<RecordItem[]>([])
 const isLoading = ref(false)
 const isDeleting = ref(false)
 const totalCount = ref(0)
@@ -463,32 +499,31 @@ const searchKeyword = ref('')
 const activeCategory = ref('pending')
 
 const showDeleteConfirm = ref(false)
-const deleteTarget = ref(null)
+const deleteTarget = ref<RecordItem | null>(null)
 const showImageDeleteConfirm = ref(false)
 const deleteImageIndex = ref(-1)
 const isDeletingImage = ref(false)
 const deleteImageMessage = ref('')
 const showDetail = ref(false)
-const selectedRecord = ref(null)
+const selectedRecord = ref<RecordItem | null>(null)
 const detailLoading = ref(false)
-const detailData = ref(null)
+const detailData = ref<RecordItem | null>(null)
 const currentImageIndex = ref(0)
 const showImagePreview = ref(false)
-const previewImageUrls = ref([])
+const previewImageUrls = ref<string[]>([])
 
 const showReuploadDialog = ref(false)
-const reuploadTarget = ref(null)
-const reuploadInputRef = ref(null)
-const thumbnailStrip = ref(null)
-const thumbnailItems = ref([])
+const reuploadTarget = ref<RecordItem | null>(null)
+const reuploadInputRef = ref<HTMLInputElement | null>(null)
+const thumbnailStrip = ref<HTMLElement | null>(null)
+const thumbnailItems = ref<HTMLElement[]>([])
 
-// Toast 状态
 const toastVisible = ref(false)
 const toastMessage = ref('')
-const toastType = ref('info')
-let toastTimer = null
+const toastType = ref<'info' | 'warning' | 'success'>('info')
+let toastTimer: ReturnType<typeof setTimeout> | null = null
 
-const categoryFilters = [
+const categoryFilters: CategoryFilter[] = [
   { value: 'pending', label: '待处理', icon: '⚠️' },
   { value: 'mistake', label: '错题本', icon: '✅' },
   { value: 'homework', label: '作业本', icon: '📝' },
@@ -503,7 +538,7 @@ const detailTaskEmoji = computed(() => {
   const record = displayData.value
   if (!record) return '📌'
   const map = { vocabulary: '📖', homework: '📋' }
-  return map[record.taskType] || '📌'
+  return map[record.taskType as keyof typeof map] || '📌'
 })
 
 const pendingCount = computed(() => {
@@ -526,8 +561,8 @@ const visiblePages = computed(() => {
   return pages
 })
 
-const displayData = computed(() => {
-  return detailData.value || selectedRecord.value || {}
+const displayData = computed<RecordItem>(() => {
+  return detailData.value || selectedRecord.value || {} as RecordItem
 })
 
 const displayImageUrls = computed(() => {
@@ -550,7 +585,7 @@ const emptyStateTitle = computed(() => {
     mistake: '暂无错题记录',
     homework: '暂无作业记录',
   }
-  return map[activeCategory.value] || '暂无记录'
+  return map[activeCategory.value as keyof typeof map] || '暂无记录'
 })
 
 const emptyStateDesc = computed(() => {
@@ -559,10 +594,10 @@ const emptyStateDesc = computed(() => {
     mistake: '',
     homework: '',
   }
-  return map[activeCategory.value] || ''
+  return map[activeCategory.value as keyof typeof map] || ''
 })
 
-let searchTimer = null
+let searchTimer: ReturnType<typeof setTimeout> | null = null
 
 watch(selectedStudent, () => {
   currentPage.value = 1
@@ -573,7 +608,7 @@ onMounted(() => {
   loadRecords()
 })
 
-const showToast = (message, type = 'info', duration = 3000) => {
+const showToast = (message: string, type: 'info' | 'warning' | 'success' = 'info', duration = 3000) => {
   toastMessage.value = message
   toastType.value = type
   toastVisible.value = true
@@ -583,7 +618,7 @@ const showToast = (message, type = 'info', duration = 3000) => {
   }, duration)
 }
 
-const setCategory = (category) => {
+const setCategory = (category: string) => {
   activeCategory.value = category
   currentPage.value = 1
   loadRecords()
@@ -603,7 +638,7 @@ const clearSearch = () => {
   loadRecords()
 }
 
-const goToPage = (page) => {
+const goToPage = (page: number) => {
   if (page < 1 || page > totalPages.value) return
   currentPage.value = page
   loadRecords()
@@ -637,7 +672,7 @@ const loadPendingRecords = async () => {
   const result = await response.json()
 
   if (result.success) {
-    recordList.value = (result.data || []).map(item => ({
+    recordList.value = (result.data || []).map((item: RecordItem) => ({
       ...item,
       type: item.recordType || 'upload',
       thumbnailUrl: item.thumbnailUrl || item.imageUrl,
@@ -664,7 +699,7 @@ const loadMistakeRecords = async () => {
   const result = await response.json()
 
   if (result.success) {
-    recordList.value = (result.data || []).map(item => ({
+    recordList.value = (result.data || []).map((item: RecordItem) => ({
       ...item,
       thumbnailUrl: item.thumbnailUrl || item.imageUrl,
       imageCount: item.imageCount || 1,
@@ -674,8 +709,8 @@ const loadMistakeRecords = async () => {
       grade: item.gradeName || item.grade,
       errorType: item.errorTypeName || null,
       type: 'mistake',
-      status: item.status === 1 ? 'completed' : 'completed',
-      failReason: null,
+      status: String(item.status) === '1' ? 'completed' : 'completed',
+      failReason: undefined,
       homeworkInfo: null,
     }))
     totalCount.value = result.total || 0
@@ -782,7 +817,7 @@ const getMockRecords = () => {
   ]
 }
 
-const confirmDelete = (item) => {
+const confirmDelete = (item: RecordItem) => {
   deleteTarget.value = item
   showDeleteConfirm.value = true
 }
@@ -802,7 +837,7 @@ const executeDelete = async () => {
     })
     const result = await response.json()
     if (result.success) {
-      recordList.value = recordList.value.filter(m => m.id !== deleteTarget.value.id)
+      recordList.value = recordList.value.filter(m => m.id !== deleteTarget.value!.id)
       totalCount.value = Math.max(0, totalCount.value - 1)
       showDeleteConfirm.value = false
       deleteTarget.value = null
@@ -817,7 +852,7 @@ const executeDelete = async () => {
   }
 }
 
-const handleReupload = (item) => {
+const handleReupload = (item: RecordItem) => {
   reuploadTarget.value = item
   showReuploadDialog.value = true
 }
@@ -831,8 +866,8 @@ const triggerReuploadFileSelect = () => {
   reuploadInputRef.value?.click()
 }
 
-const handleReuploadFileChange = async (e) => {
-  const file = e.target.files?.[0]
+const handleReuploadFileChange = async (e: Event) => {
+  const file = (e.target as HTMLInputElement).files?.[0]
   if (!file || !reuploadTarget.value) return
 
   try {
@@ -860,12 +895,12 @@ const handleReuploadFileChange = async (e) => {
 
     const result = await commitResponse.json()
     if (result.success) {
-      const idx = recordList.value.findIndex(r => r.id === reuploadTarget.value.id)
+      const idx = recordList.value.findIndex(r => r.id === reuploadTarget.value!.id)
       if (idx !== -1) {
         recordList.value[idx] = {
           ...recordList.value[idx],
           status: 'processing',
-          failReason: null,
+          failReason: undefined,
         }
       }
       showToast('重新上传成功，正在处理中', 'success', 3000)
@@ -878,10 +913,10 @@ const handleReuploadFileChange = async (e) => {
 
   showReuploadDialog.value = false
   reuploadTarget.value = null
-  e.target.value = ''
+  ;(e.target as HTMLInputElement).value = ''
 }
 
-const openDetail = async (item) => {
+const openDetail = async (item: RecordItem) => {
   selectedRecord.value = item
   showDetail.value = true
   detailLoading.value = true
@@ -930,7 +965,7 @@ watch(showDetail, (newVal) => {
   }
 })
 
-const scrollThumbnailIntoView = (index) => {
+const scrollThumbnailIntoView = (index: number) => {
   if (!thumbnailStrip.value || !thumbnailItems.value[index]) return
   const strip = thumbnailStrip.value
   const item = thumbnailItems.value[index]
@@ -994,10 +1029,10 @@ const getDetailStatusLabel = () => {
     completed: record.type === 'mistake' ? '错题' : record.type === 'upload' ? '已完成' : '作业',
     failed: '处理失败',
   }
-  return map[record.status] || record.status
+  return map[record.status as keyof typeof map] || record.status
 }
 
-const getSubjectClass = (subject) => {
+const getSubjectClass = (subject: string): string => {
   const map = {
     '数学': 'math',
     '语文': 'chinese',
@@ -1009,34 +1044,34 @@ const getSubjectClass = (subject) => {
     '地理': 'geography',
     '政治': 'politics',
   }
-  return map[subject] || 'default'
+  return map[subject as keyof typeof map] || 'default'
 }
 
-const getScoreStatusClass = (score) => {
+const getScoreStatusClass = (score: number): string => {
   if (score >= 90) return 'excellent'
   if (score >= 80) return 'good'
   if (score >= 60) return 'pass'
   return 'fail'
 }
 
-const getScoreStatusText = (score) => {
+const getScoreStatusText = (score: number): string => {
   if (score >= 90) return '优秀'
   if (score >= 80) return '良好'
   if (score >= 60) return '及格'
   return '不及格'
 }
 
-const getScoreRingOffset = (score) => {
+const getScoreRingOffset = (score: number): number => {
   const circumference = 2 * Math.PI * 30
   const offset = circumference * (1 - score / 100)
   return offset
 }
 
-const formatTime = (dateStr) => {
+const formatTime = (dateStr: string): string => {
   if (!dateStr) return ''
   const date = new Date(dateStr)
   const now = new Date()
-  const diff = now - date
+  const diff = now.getTime() - date.getTime()
   const day = 24 * 60 * 60 * 1000
   if (diff < day) return '今天'
   if (diff < 2 * day) return '昨天'
@@ -1044,7 +1079,7 @@ const formatTime = (dateStr) => {
   return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
 }
 
-const formatDateTime = (dateStr) => {
+const formatDateTime = (dateStr: string): string => {
   if (!dateStr) return ''
   const date = new Date(dateStr)
   return date.toLocaleDateString('zh-CN', {
@@ -1072,7 +1107,7 @@ const getDetailDesc = () => {
   return record.description || '暂无描述'
 }
 
-const deleteSingleImage = (imageIndex) => {
+const deleteSingleImage = (imageIndex: number) => {
   const record = detailData.value || selectedRecord.value
   if (!record) return
 
@@ -1121,8 +1156,8 @@ const executeImageDelete = async () => {
         showToast('已删除', 'success', 2000)
       } else {
         if (detailData.value) {
-          const newImageUrls = [...detailData.value.imageUrls]
-          const newThumbnailUrls = [...detailData.value.thumbnailUrls]
+          const newImageUrls = [...(detailData.value.imageUrls || [])]
+          const newThumbnailUrls = [...(detailData.value.thumbnailUrls || [])]
           newImageUrls.splice(imageIndex, 1)
           newThumbnailUrls.splice(imageIndex, 1)
           detailData.value = {

@@ -65,16 +65,20 @@
   </BaseDrawer>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import { useAuth } from '@/composables/useAuth'
+import type { Student } from '@/types'
 import BaseDrawer from './BaseDrawer.vue'
 
-const emit = defineEmits(['confirm', 'cancel'])
+const emit = defineEmits<{
+  confirm: [student: Student]
+  cancel: []
+}>()
 
 const { students, selectedStudent, showStudentSelector, closeStudentSelector, selectStudent, setDefaultStudent } = useAuth()
 
-const selectedId = ref(null)
+const selectedId = ref<string | null>(null)
 
 const showSetDefaultAction = computed(() => {
   if (!selectedId.value) return false
@@ -98,11 +102,11 @@ watch(showStudentSelector, (newVal) => {
   }
 })
 
-const handleSelect = (student) => {
+const handleSelect = (student: Student) => {
   selectedId.value = student.id
 }
 
-const handleSetDefault = (student) => {
+const handleSetDefault = (student: Student) => {
   setDefaultStudent(student.id)
 }
 
@@ -126,16 +130,16 @@ const handleCancel = () => {
   emit('cancel')
 }
 
-const getAvatarText = (name) => {
+const getAvatarText = (name: string): string => {
   if (!name) return '?'
   return name.slice(0, 1)
 }
 
-const isDefault = (student) => {
+const isDefault = (student: Student): boolean => {
   return student.isDefault
 }
 
-const formatMeta = (student) => {
+const formatMeta = (student: Student): string => {
   const parts = []
   if (student.gradeName) parts.push(student.gradeName)
   else if (student.grade) parts.push(student.grade)
