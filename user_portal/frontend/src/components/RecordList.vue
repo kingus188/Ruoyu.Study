@@ -139,7 +139,7 @@
     <!-- 删除图片确认对话框 -->
     <Teleport to="body">
       <Transition name="modal">
-        <div v-if="showImageDeleteConfirm" class="confirm-overlay" @click="cancelImageDelete">
+        <div v-if="showImageDeleteConfirm" class="confirm-overlay confirm-overlay--top" @click="cancelImageDelete">
           <div class="confirm-dialog" @click.stop>
             <div class="confirm-icon warning">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1312,6 +1312,10 @@ const handleDetailDelete = () => {
   align-items: center;
   justify-content: center;
   padding: 20px;
+}
+
+.confirm-overlay--top {
+  z-index: 60;
 }
 
 .confirm-dialog {
