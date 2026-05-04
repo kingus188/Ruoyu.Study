@@ -50,15 +50,30 @@
           @touchmove="handleTouchMove"
           @touchend="handleTouchEnd"
         >
-          <img
-            ref="imageRef"
-            :src="currentImageUrl"
-            alt="预览图片"
-            class="preview-image"
-            :style="imageStyle"
-            draggable="false"
-            @load="handleImageLoad"
-          />
+          <div class="preview-image-wrapper">
+            <img
+              v-if="currentThumbnailUrl"
+              :src="currentThumbnailUrl"
+              alt=""
+              class="preview-image preview-image-thumb"
+              :class="{ 'thumb-hidden': isHighResLoaded }"
+              :style="imageStyle"
+              draggable="false"
+            />
+            <img
+              ref="imageRef"
+              :src="currentImageUrl"
+              alt="预览图片"
+              class="preview-image preview-image-highres"
+              :class="{ 'highres-loaded': isHighResLoaded }"
+              :style="imageStyle"
+              draggable="false"
+              @load="handleImageLoad"
+            />
+            <div v-if="isImageLoading" class="image-loading-indicator">
+              <div class="loading-spinner"></div>
+            </div>
+          </div>
         </div>
 
         <div v-if="imageCount > 1" class="preview-nav">
@@ -90,10 +105,12 @@ import { ref, computed, watch } from 'vue'
 const props = withDefaults(defineProps<{
   visible?: boolean
   imageUrls?: string[]
+  thumbnailUrls?: string[]
   initialIndex?: number
 }>(), {
   visible: false,
   imageUrls: () => [],
+  thumbnailUrls: () => [],
   initialIndex: 0,
 })
 
@@ -127,10 +144,17 @@ const isSingleTouch = ref(false)
 const touchStartTime = ref(0)
 
 const isMobile = ref(false)
+const isImageLoading = ref(false)
+const isHighResLoaded = ref(false)
 
 const currentImageUrl = computed(() => {
   if (!props.imageUrls.length) return ''
   return props.imageUrls[Math.max(0, Math.min(currentIndex.value, props.imageUrls.length - 1))]
+})
+
+const currentThumbnailUrl = computed(() => {
+  if (!props.thumbnailUrls.length) return ''
+  return props.thumbnailUrls[Math.max(0, Math.min(currentIndex.value, props.thumbnailUrls.length - 1))]
 })
 
 const imageCount = computed(() => props.imageUrls.length)
@@ -156,9 +180,18 @@ watch(() => props.initialIndex, (val) => {
   currentIndex.value = val
 })
 
-watch(currentIndex, (val) => {
+watch(currentIndex, (val, oldVal) => {
   emit('update:index', val)
   resetTransform()
+  if (val !== oldVal) {
+    isImageLoading.value = true
+    isHighResLoaded.value = false
+  }
+})
+
+watch(currentImageUrl, () => {
+  isImageLoading.value = true
+  isHighResLoaded.value = false
 })
 
 const checkMobile = () => {
@@ -322,6 +355,8 @@ const nextImage = () => {
 }
 
 const handleImageLoad = () => {
+  isImageLoading.value = false
+  isHighResLoaded.value = true
 }
 </script>
 
@@ -412,13 +447,67 @@ const handleImageLoad = () => {
   touch-action: none;
 }
 
+.preview-image-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 90vw;
+  max-height: 80vh;
+}
+
 .preview-image {
   max-width: 90vw;
   max-height: 80vh;
   object-fit: contain;
   user-select: none;
   -webkit-user-drag: none;
-  will-change: transform;
+  will-change: transform, opacity;
+}
+
+.preview-image-thumb {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  filter: blur(8px) brightness(0.7);
+  opacity: 1;
+  transition: opacity 0.5s ease;
+}
+
+.preview-image-thumb.thumb-hidden {
+  opacity: 0;
+}
+
+.preview-image-highres {
+  position: relative;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.preview-image-highres.highres-loaded {
+  opacity: 1;
+}
+
+.image-loading-indicator {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.loading-spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid rgba(255, 255, 255, 0.15);
+  border-top-color: rgba(255, 255, 255, 0.8);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 
 .preview-nav {
@@ -485,8 +574,8 @@ const handleImageLoad = () => {
   opacity: 0;
 }
 
-.preview-enter-from .preview-image,
-.preview-leave-to .preview-image {
+.preview-enter-from .preview-image-wrapper,
+.preview-leave-to .preview-image-wrapper {
   opacity: 0;
   transform: scale(0.85);
 }
@@ -506,8 +595,8 @@ const handleImageLoad = () => {
   transition: opacity 0.35s ease;
 }
 
-.preview-enter-active .preview-image,
-.preview-leave-active .preview-image {
+.preview-enter-active .preview-image-wrapper,
+.preview-leave-active .preview-image-wrapper {
   transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
 }
 

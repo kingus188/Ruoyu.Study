@@ -169,6 +169,7 @@
       v-model:visible="showImagePreview"
       v-model:index="previewImageIndex"
       :image-urls="previewImageUrls"
+      :thumbnail-urls="previewThumbnailUrls"
     />
   </div>
 </template>
@@ -216,6 +217,7 @@ const detailLoading = ref(false)
 const detailData = ref<RecordItem | null>(null)
 const showImagePreview = ref(false)
 const previewImageUrls = ref<string[]>([])
+const previewThumbnailUrls = ref<string[]>([])
 const previewImageIndex = ref(0)
 
 const showReuploadDialog = ref(false)
@@ -530,19 +532,14 @@ watch(showDetail, (newVal) => {
 const handleOpenPreview = (urls: string[], index: number) => {
   const mediumUrls = urls
   if (!mediumUrls.length) return
-  previewImageUrls.value = mediumUrls
-  previewImageIndex.value = index
-  showImagePreview.value = true
 
   const fullUrls = mediumUrls.map(url => url.replace(/size=medium/, 'size=full'))
-  Promise.all(fullUrls.map(url => new Promise(resolve => {
-    const img = new Image()
-    img.onload = resolve
-    img.onerror = resolve
-    img.src = url
-  }))).then(() => {
-    previewImageUrls.value = fullUrls
-  })
+  const thumbUrls = mediumUrls.map(url => url.replace(/size=medium/, 'size=thumbnail'))
+
+  previewThumbnailUrls.value = thumbUrls
+  previewImageUrls.value = fullUrls
+  previewImageIndex.value = index
+  showImagePreview.value = true
 }
 
 const deleteSingleImage = (imageIndex: number) => {
