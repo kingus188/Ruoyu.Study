@@ -1,4 +1,4 @@
-namespace Ruoyu.Study.Shared.Constants;
+namespace Ruoyu.Study.Common.Constants;
 
 public static class SubjectConstants
 {

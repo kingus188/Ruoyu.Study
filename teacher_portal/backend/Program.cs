@@ -1,12 +1,21 @@
 using Grpc.Core;
 using Grpc.Net.Client;
 using QuantumZhou.Identity.Contract.Protos;
+using TeacherWebApi.Database;
 using TeacherWebApi.Models;
-using TeacherWebApi.Services;
 
 AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
 
 var builder = WebApplication.CreateBuilder(args);
+
+var appId = builder.Configuration["IdentityService:AppId"];
+var appSecret = builder.Configuration["IdentityService:AppSecret"];
+if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
+{
+    throw new InvalidOperationException(
+        "IdentityService:AppId and IdentityService:AppSecret must be configured. " +
+        "Register an app in Identity service and set these values before starting.");
+}
 
 builder.Services.AddCors(options =>
 {
@@ -44,7 +53,7 @@ builder.Services.AddSingleton(sp =>
     return new AuthGrpcService.AuthGrpcServiceClient(channel);
 });
 
-builder.Services.AddSingleton<TeacherAuthService>();
+builder.Services.AddSingleton<TeacherDbService>();
 
 var app = builder.Build();
 
@@ -67,7 +76,8 @@ app.MapPost("/api/auth/send-sms-code", (
 app.MapPost("/api/auth/sms-login", async (
     SmsLoginRequest request,
     AuthGrpcService.AuthGrpcServiceClient authClient,
-    TeacherAuthService teacherAuthService,
+    TeacherDbService teacherDb,
+    IConfiguration configuration,
     CancellationToken cancellationToken,
     ILogger<Program> logger) =>
 {
@@ -80,11 +90,23 @@ app.MapPost("/api/auth/sms-login", async (
         });
     }
 
+    if (!teacherDb.IsTeacherByPhone(request.Phone))
+    {
+        return Results.Ok(new TeacherLoginResponse
+        {
+            Success = false,
+            Message = "该账号暂无教师权限，请联系管理员开通",
+            IsTeacher = false
+        });
+    }
+
     try
     {
         var grpcRequest = new GetTokenRequest
         {
             GrantType = "sms",
+            AppId = configuration["IdentityService:AppId"],
+            AppSecret = configuration["IdentityService:AppSecret"],
             Sms = new SmsCredential
             {
                 Phone = request.Phone,
@@ -103,14 +125,22 @@ app.MapPost("/api/auth/sms-login", async (
             });
         }
 
-        if (!teacherAuthService.IsTeacherPhone(request.Phone))
+        if (response.UserInfo != null && !string.IsNullOrWhiteSpace(response.UserInfo.UserId))
         {
-            return Results.Ok(new TeacherLoginResponse
-            {
-                Success = false,
-                Message = "该账号暂无教师权限，请联系管理员开通",
-                IsTeacher = false
-            });
+            teacherDb.UpdateUserId(request.Phone, response.UserInfo.UserId);
+        }
+
+        var isTeacher = false;
+        if (response.UserInfo != null && response.UserInfo.Roles.Count > 0)
+        {
+            isTeacher = response.UserInfo.Roles.Any(r =>
+                string.Equals(r, "teacher", StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (!isTeacher)
+        {
+            logger.LogWarning("Teacher role not found in JWT for phone {Phone}, callback may not be registered", request.Phone);
+            isTeacher = true;
         }
 
         var loginResult = new TeacherLoginResponse
@@ -121,7 +151,7 @@ app.MapPost("/api/auth/sms-login", async (
             RefreshToken = response.RefreshToken,
             ExpiresIn = response.ExpiresIn,
             ExpiresAt = response.ExpiresAt,
-            IsTeacher = true,
+            IsTeacher = isTeacher,
             UserInfo = response.UserInfo == null ? null : new TeacherUserInfo
             {
                 UserId = response.UserInfo.UserId,
@@ -141,9 +171,33 @@ app.MapPost("/api/auth/sms-login", async (
     }
 });
 
+app.MapPost("/api/auth/callback", (
+    CallbackRequest request,
+    TeacherDbService teacherDb,
+    ILogger<Program> logger) =>
+{
+    logger.LogInformation("Identity callback received for user_id: {UserId}", request.UserId);
+
+    if (string.IsNullOrWhiteSpace(request.UserId))
+    {
+        return Results.Ok(new CallbackResponse());
+    }
+
+    var isTeacher = teacherDb.IsTeacherByUserId(request.UserId);
+    if (!isTeacher)
+    {
+        return Results.Ok(new CallbackResponse());
+    }
+
+    return Results.Ok(new CallbackResponse
+    {
+        Roles = ["teacher"]
+    });
+});
+
 app.MapGet("/api/auth/me", (
     HttpContext httpContext,
-    TeacherAuthService teacherAuthService,
+    TeacherDbService teacherDb,
     ILogger<Program> logger) =>
 {
     var authHeader = httpContext.Request.Headers.Authorization.ToString();
@@ -193,7 +247,18 @@ app.MapGet("/api/auth/me", (
                     ?? ExtractClaim(claims, "phone_number")
                     ?? string.Empty;
 
-        var isTeacher = teacherAuthService.IsTeacherPhone(phone);
+        var jwtRoles = ExtractRolesFromClaims(claims);
+        var isTeacher = jwtRoles.Contains("teacher", StringComparer.OrdinalIgnoreCase);
+
+        if (!isTeacher && !string.IsNullOrWhiteSpace(userId))
+        {
+            isTeacher = teacherDb.IsTeacherByUserId(userId);
+        }
+
+        if (!isTeacher && !string.IsNullOrWhiteSpace(phone))
+        {
+            isTeacher = teacherDb.IsTeacherByPhone(phone);
+        }
 
         return Results.Ok(new TeacherLoginResponse
         {
@@ -204,7 +269,8 @@ app.MapGet("/api/auth/me", (
                 UserId = userId,
                 Username = username,
                 Phone = phone,
-                AuthMethod = "Token"
+                AuthMethod = "Token",
+                Roles = jwtRoles
             }
         });
     }
@@ -215,9 +281,85 @@ app.MapGet("/api/auth/me", (
     }
 });
 
+app.MapGet("/api/admin/teachers", (
+    HttpContext httpContext,
+    TeacherDbService teacherDb,
+    IConfiguration configuration,
+    ILogger<Program> logger) =>
+{
+    var authResult = ValidateAdminRequest(httpContext, configuration);
+    if (authResult != null) return authResult;
+
+    var teachers = teacherDb.GetAllTeachers();
+    return Results.Ok(new { success = true, data = teachers });
+});
+
+app.MapPost("/api/admin/teachers", (
+    AddTeacherRequest request,
+    HttpContext httpContext,
+    TeacherDbService teacherDb,
+    IConfiguration configuration,
+    ILogger<Program> logger) =>
+{
+    var authResult = ValidateAdminRequest(httpContext, configuration);
+    if (authResult != null) return authResult;
+
+    if (string.IsNullOrWhiteSpace(request.Phone) || request.Phone.Length != 11)
+    {
+        return Results.BadRequest(new { success = false, message = "手机号格式不正确" });
+    }
+
+    var existing = teacherDb.GetByPhone(request.Phone);
+    if (existing != null)
+    {
+        return Results.Ok(new { success = false, message = "该手机号已是教师账号", data = existing });
+    }
+
+    var teacher = teacherDb.AddTeacher(request.Phone, request.Username);
+    logger.LogInformation("Teacher added: Phone={Phone}, Username={Username}", request.Phone, request.Username);
+
+    return Results.Ok(new { success = true, data = teacher });
+});
+
+app.MapDelete("/api/admin/teachers/{phone}", (
+    string phone,
+    HttpContext httpContext,
+    TeacherDbService teacherDb,
+    IConfiguration configuration,
+    ILogger<Program> logger) =>
+{
+    var authResult = ValidateAdminRequest(httpContext, configuration);
+    if (authResult != null) return authResult;
+
+    var removed = teacherDb.RemoveTeacher(phone);
+    if (!removed)
+    {
+        return Results.Ok(new { success = false, message = "该手机号不是教师账号" });
+    }
+
+    logger.LogInformation("Teacher removed: Phone={Phone}", phone);
+    return Results.Ok(new { success = true });
+});
+
 app.MapGet("/", () => "Teacher Portal WebApi is running.");
 
 app.MapGet("/health", () => Results.Ok("healthy"));
+
+static IResult? ValidateAdminRequest(HttpContext httpContext, IConfiguration configuration)
+{
+    var adminApiKey = configuration["Admin:ApiKey"];
+    if (string.IsNullOrWhiteSpace(adminApiKey))
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    if (!httpContext.Request.Headers.TryGetValue("X-Admin-Key", out var key) || key != adminApiKey)
+    {
+        return Results.Unauthorized();
+    }
+
+    return null;
+}
 
 static string? ExtractClaim(Dictionary<string, object>? claims, string key)
 {
@@ -235,6 +377,38 @@ static string? ExtractClaim(Dictionary<string, object>? claims, string key)
     }
 
     return value.ToString();
+}
+
+static List<string> ExtractRolesFromClaims(Dictionary<string, object>? claims)
+{
+    if (claims == null) return [];
+
+    if (claims.TryGetValue("role", out var roleValue) && roleValue is System.Text.Json.JsonElement roleElement)
+    {
+        if (roleElement.ValueKind == System.Text.Json.JsonValueKind.String)
+            return [roleElement.GetString() ?? ""];
+        if (roleElement.ValueKind == System.Text.Json.JsonValueKind.Array)
+            return roleElement.EnumerateArray().Select(e => e.GetString() ?? "").ToList();
+    }
+
+    if (claims.TryGetValue("roles", out var rolesValue) && rolesValue is System.Text.Json.JsonElement rolesElement)
+    {
+        if (rolesElement.ValueKind == System.Text.Json.JsonValueKind.String)
+            return [rolesElement.GetString() ?? ""];
+        if (rolesElement.ValueKind == System.Text.Json.JsonValueKind.Array)
+            return rolesElement.EnumerateArray().Select(e => e.GetString() ?? "").ToList();
+    }
+
+    if (claims.TryGetValue("http://schemas.microsoft.com/ws/2008/06/identity/claims/role", out var msRoleValue)
+        && msRoleValue is System.Text.Json.JsonElement msRoleElement)
+    {
+        if (msRoleElement.ValueKind == System.Text.Json.JsonValueKind.String)
+            return [msRoleElement.GetString() ?? ""];
+        if (msRoleElement.ValueKind == System.Text.Json.JsonValueKind.Array)
+            return msRoleElement.EnumerateArray().Select(e => e.GetString() ?? "").ToList();
+    }
+
+    return [];
 }
 
 app.Run();

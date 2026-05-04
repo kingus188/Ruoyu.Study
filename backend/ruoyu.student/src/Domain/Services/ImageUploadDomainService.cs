@@ -4,7 +4,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Ruoyu.Study.Student.Components.Oss;
+using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 

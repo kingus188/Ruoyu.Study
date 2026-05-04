@@ -3,7 +3,7 @@ using Ruoyu.Study.Student.Contract.Protos;
 using DomainModels = Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
-using Ruoyu.Study.Shared.Constants;
+using Ruoyu.Study.Common.Constants;
 
 namespace Ruoyu.Study.Student.Service;
 

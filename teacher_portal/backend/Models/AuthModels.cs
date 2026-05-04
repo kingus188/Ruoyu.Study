@@ -31,3 +31,21 @@ public class TeacherUserInfo
     public string AuthMethod { get; set; } = string.Empty;
     public List<string> Roles { get; set; } = [];
 }
+
+public class CallbackRequest
+{
+    public string UserId { get; set; } = string.Empty;
+}
+
+public class CallbackResponse
+{
+    public List<string> Roles { get; set; } = [];
+    public List<string>? Permissions { get; set; }
+    public Dictionary<string, string>? CustomClaims { get; set; }
+}
+
+public class AddTeacherRequest
+{
+    public string Phone { get; set; } = string.Empty;
+    public string? Username { get; set; }
+}

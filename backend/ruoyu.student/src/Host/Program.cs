@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Ruoyu.Study.Student.Components.Oss;
+using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Database.Repositories;
 using Ruoyu.Study.Student.Domain.Repositories;

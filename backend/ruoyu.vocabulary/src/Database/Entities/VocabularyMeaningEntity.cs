@@ -31,4 +31,7 @@ public class VocabularyMeaningEntity
 
     [Column("updated_at")]
     public DateTime UpdatedAt { get; set; }
+
+    [ForeignKey("VocabularyId")]
+    public virtual VocabularyEntity? Vocabulary { get; set; }
 }

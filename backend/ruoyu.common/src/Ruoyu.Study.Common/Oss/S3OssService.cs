@@ -6,25 +6,28 @@ using System.Threading.Tasks;
 using Minio;
 using Minio.DataModel.Args;
 
-namespace Ruoyu.Study.QuestionBank.Database.Oss;
+namespace Ruoyu.Study.Common.Oss;
 
 public enum OssBucket
 {
     Mistakes,
+    Uploads,
     Questions,
 }
 
 public interface IOssService
 {
-    Task<string> UploadAsync(Stream stream, string fileName, string contentType, OssBucket bucket = OssBucket.Questions);
-    Task<string> UploadAsync(byte[] data, string fileName, string contentType, OssBucket bucket = OssBucket.Questions);
-    Task<List<string>> UploadManyAsync(IEnumerable<(Stream stream, string fileName, string contentType)> files, OssBucket bucket = OssBucket.Questions);
+    Task<string> UploadAsync(Stream stream, string fileName, string contentType, OssBucket bucket = OssBucket.Uploads, string? folder = null);
+    Task<string> UploadAsync(byte[] data, string fileName, string contentType, OssBucket bucket = OssBucket.Uploads, string? folder = null);
+    Task<List<string>> UploadManyAsync(IEnumerable<(Stream stream, string fileName, string contentType)> files, OssBucket bucket = OssBucket.Uploads, string? folder = null);
     Task<Stream> DownloadAsync(string objectPath);
     Task<List<Stream>> DownloadManyAsync(IEnumerable<string> objectPaths);
+    Task CopyObjectAsync(string sourcePath, string destPath);
+    Task<bool> ObjectExistsAsync(string objectPath);
     Task<bool> DeleteAsync(string objectPath);
     Task<int> DeleteManyAsync(IEnumerable<string> objectPaths);
-    string GetPresignedUrl(string objectPath, int expirySeconds = 3600);
-    List<string> GetPresignedUrls(IEnumerable<string> objectPaths, int expirySeconds = 3600);
+    Task<string> GetPresignedUrlAsync(string objectPath, int expirySeconds = 3600);
+    Task<List<string>> GetPresignedUrlsAsync(IEnumerable<string> objectPaths, int expirySeconds = 3600);
     Task<bool> CheckConnectivityAsync();
 }
 
@@ -43,9 +46,9 @@ public class S3OssService : IOssService
             .Build();
     }
 
-    public async Task<string> UploadAsync(Stream stream, string fileName, string contentType, OssBucket bucket = OssBucket.Questions)
+    public async Task<string> UploadAsync(Stream stream, string fileName, string contentType, OssBucket bucket = OssBucket.Uploads, string? folder = null)
     {
-        var objectPath = GenerateObjectPath(fileName, bucket);
+        var objectPath = GenerateObjectPath(fileName, bucket, folder);
 
         await EnsureBucketExistsAsync();
 
@@ -61,13 +64,13 @@ public class S3OssService : IOssService
         return objectPath;
     }
 
-    public async Task<string> UploadAsync(byte[] data, string fileName, string contentType, OssBucket bucket = OssBucket.Questions)
+    public async Task<string> UploadAsync(byte[] data, string fileName, string contentType, OssBucket bucket = OssBucket.Uploads, string? folder = null)
     {
         using var stream = new MemoryStream(data);
-        return await UploadAsync(stream, fileName, contentType, bucket);
+        return await UploadAsync(stream, fileName, contentType, bucket, folder);
     }
 
-    public async Task<List<string>> UploadManyAsync(IEnumerable<(Stream stream, string fileName, string contentType)> files, OssBucket bucket = OssBucket.Questions)
+    public async Task<List<string>> UploadManyAsync(IEnumerable<(Stream stream, string fileName, string contentType)> files, OssBucket bucket = OssBucket.Uploads, string? folder = null)
     {
         await EnsureBucketExistsAsync();
 
@@ -76,7 +79,7 @@ public class S3OssService : IOssService
 
         foreach (var (stream, fileName, contentType) in files)
         {
-            var objectPath = GenerateObjectPath($"{index}_{fileName}", bucket);
+            var objectPath = GenerateObjectPath($"{index}_{fileName}", bucket, folder);
 
             var putObjectArgs = new PutObjectArgs()
                 .WithBucket(_bucketName)
@@ -121,6 +124,38 @@ public class S3OssService : IOssService
         return streams;
     }
 
+    public async Task CopyObjectAsync(string sourcePath, string destPath)
+    {
+        using var stream = await DownloadAsync(sourcePath);
+        await EnsureBucketExistsAsync();
+
+        var putObjectArgs = new PutObjectArgs()
+            .WithBucket(_bucketName)
+            .WithObject(destPath)
+            .WithStreamData(stream)
+            .WithObjectSize(stream.Length)
+            .WithContentType("image/jpeg");
+
+        await _s3Client.PutObjectAsync(putObjectArgs);
+    }
+
+    public async Task<bool> ObjectExistsAsync(string objectPath)
+    {
+        try
+        {
+            var statArgs = new StatObjectArgs()
+                .WithBucket(_bucketName)
+                .WithObject(objectPath);
+
+            var stat = await _s3Client.StatObjectAsync(statArgs);
+            return stat != null && stat.Size > 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public async Task<bool> DeleteAsync(string objectPath)
     {
         try
@@ -151,19 +186,24 @@ public class S3OssService : IOssService
         return count;
     }
 
-    public string GetPresignedUrl(string objectPath, int expirySeconds = 3600)
+    public async Task<string> GetPresignedUrlAsync(string objectPath, int expirySeconds = 3600)
     {
         var presignedGetObjectArgs = new PresignedGetObjectArgs()
             .WithBucket(_bucketName)
             .WithObject(objectPath)
             .WithExpiry(expirySeconds);
 
-        return _s3Client.PresignedGetObjectAsync(presignedGetObjectArgs).Result;
+        return await _s3Client.PresignedGetObjectAsync(presignedGetObjectArgs);
     }
 
-    public List<string> GetPresignedUrls(IEnumerable<string> objectPaths, int expirySeconds = 3600)
+    public async Task<List<string>> GetPresignedUrlsAsync(IEnumerable<string> objectPaths, int expirySeconds = 3600)
     {
-        return objectPaths.Select(p => GetPresignedUrl(p, expirySeconds)).ToList();
+        var urls = new List<string>();
+        foreach (var p in objectPaths)
+        {
+            urls.Add(await GetPresignedUrlAsync(p, expirySeconds));
+        }
+        return urls;
     }
 
     public async Task<bool> CheckConnectivityAsync()
@@ -189,16 +229,22 @@ public class S3OssService : IOssService
         }
     }
 
-    private static string GenerateObjectPath(string fileName, OssBucket bucket)
+    private static string GenerateObjectPath(string fileName, OssBucket bucket, string? folder = null)
     {
-        var now = DateTime.UtcNow;
         var prefix = bucket switch
         {
             OssBucket.Mistakes => "mistakes",
+            OssBucket.Uploads => "uploads",
             OssBucket.Questions => "questions",
             _ => "others"
         };
 
+        if (!string.IsNullOrWhiteSpace(folder))
+        {
+            return $"{prefix}/{folder}/{fileName}";
+        }
+
+        var now = DateTime.UtcNow;
         return $"{prefix}/{now.Year}/{now.Month:D2}/{now.Day:D2}/{Guid.NewGuid():N}/{fileName}";
     }
 }
