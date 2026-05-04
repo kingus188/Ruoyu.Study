@@ -521,5 +521,21 @@ const handleImageLoad = () => {
   .preview-hint {
     bottom: 68px;
   }
+
+  .preview-nav {
+    bottom: 16px;
+    padding: 6px 12px;
+    gap: 8px;
+  }
+
+  .nav-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .nav-counter {
+    font-size: 12px;
+    min-width: 36px;
+  }
 }
 </style>

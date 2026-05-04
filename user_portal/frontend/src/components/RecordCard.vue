@@ -381,14 +381,14 @@ const handleDelete = () => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 6px;
 }
 
 .info-header {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  margin-bottom: 8px;
 }
 
 .status-tag {

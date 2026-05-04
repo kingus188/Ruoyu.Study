@@ -1796,7 +1796,7 @@ const handleDetailDelete = () => {
 @media (max-width: 767px) {
   .image-delete-btn {
     top: auto;
-    bottom: 48px;
+    bottom: 56px;
     left: 12px;
     right: auto;
   }
