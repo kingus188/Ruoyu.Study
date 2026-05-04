@@ -176,24 +176,21 @@
     </Teleport>
 
     <!-- 详情弹窗 -->
-    <Teleport to="body">
-      <Transition name="modal">
-        <div v-if="showDetail" class="detail-overlay" @click="closeDetail">
-          <div class="detail-drawer" @click.stop>
-            <button class="detail-close" @click="closeDetail">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="18" y1="6" x2="6" y2="18"/>
-                <line x1="6" y1="6" x2="18" y2="18"/>
-              </svg>
-            </button>
+    <BaseDrawer :visible="showDetail" max-width="520px" drawer-class="detail-drawer" @close="closeDetail">
+      <button class="detail-close" @click="closeDetail">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
 
-            <div v-if="detailLoading" class="detail-loading">
-              <div class="spinner"></div>
-              <span>加载中...</span>
-            </div>
+      <div v-if="detailLoading" class="detail-loading">
+        <div class="spinner"></div>
+        <span>加载中...</span>
+      </div>
 
-            <div v-else-if="detailData || selectedRecord" class="detail-content">
-              <div class="detail-main">
+      <div v-else-if="detailData || selectedRecord" class="detail-content">
+        <div class="detail-main">
                 <!-- Task 类型：PDF 预览 -->
                 <div v-if="isDetailTask" class="detail-task-section">
                   <div class="task-detail-header">
@@ -391,11 +388,8 @@
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
+      </div>
+    </BaseDrawer>
 
     <!-- 删除图片确认对话框 -->
     <Teleport to="body">
@@ -449,6 +443,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
+import BaseDrawer from './BaseDrawer.vue'
 import ImagePreview from './ImagePreview.vue'
 import RecordCard from './RecordCard.vue'
 
@@ -890,7 +885,6 @@ const openDetail = async (item) => {
   detailLoading.value = true
   detailData.value = null
   currentImageIndex.value = 0
-  document.body.style.overflow = 'hidden'
 
   try {
     const params = new URLSearchParams()
@@ -924,11 +918,15 @@ const openDetail = async (item) => {
 
 const closeDetail = () => {
   showDetail.value = false
-  selectedRecord.value = null
-  detailData.value = null
-  currentImageIndex.value = 0
-  document.body.style.overflow = ''
 }
+
+watch(showDetail, (newVal) => {
+  if (!newVal) {
+    selectedRecord.value = null
+    detailData.value = null
+    currentImageIndex.value = 0
+  }
+})
 
 const scrollThumbnailIntoView = (index) => {
   if (!thumbnailStrip.value || !thumbnailItems.value[index]) return
@@ -1601,60 +1599,34 @@ const handleDetailDelete = () => {
   display: none;
 }
 
-/* 详情弹窗 */
-.detail-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(68, 64, 60, 0.35);
-  backdrop-filter: blur(12px);
-  z-index: 50;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
-
-@media (min-width: 768px) {
-  .detail-overlay {
-    align-items: center;
-    padding: 24px;
-  }
-}
-
-.detail-drawer {
-  width: 100%;
-  max-width: 520px;
+:deep(.drawer-container.detail-drawer) {
   max-height: 85vh;
-  background: #ffffff;
-  border-radius: 24px 24px 0 0;
-  padding: 20px;
-  position: relative;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  padding: 20px;
   padding-bottom: max(20px, env(safe-area-inset-bottom));
 }
 
-.detail-drawer::before {
-  content: '';
-  display: block;
-  width: 40px;
-  height: 4px;
-  background: #e7e5e4;
+:deep(.drawer-container.detail-drawer .drawer-handle) {
+  margin-bottom: 16px;
   border-radius: 100px;
-  margin: 0 auto 16px;
 }
 
 @media (min-width: 768px) {
-  .detail-drawer {
+  :deep(.drawer-container.detail-drawer) {
     border-radius: 20px;
     max-height: 90vh;
   }
-  .detail-drawer::before {
+  :deep(.drawer-container.detail-drawer .drawer-handle) {
     display: none;
   }
 }
 
 @media (min-width: 1024px) {
-  .detail-drawer {
+  :deep(.drawer-overlay) {
+    padding: 24px;
+  }
+  :deep(.drawer-container.detail-drawer) {
     max-width: 1100px;
     padding: 0;
     overflow: hidden;
@@ -2469,13 +2441,11 @@ const handleDetailDelete = () => {
 }
 
 /* 弹窗动画 */
-.modal-enter-active .confirm-overlay,
-.modal-enter-active .detail-overlay {
+.modal-enter-active .confirm-overlay {
   animation: overlayFadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
-.modal-leave-active .confirm-overlay,
-.modal-leave-active .detail-overlay {
+.modal-leave-active .confirm-overlay {
   animation: overlayFadeOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
@@ -2485,23 +2455,6 @@ const handleDetailDelete = () => {
 
 .modal-leave-active .confirm-dialog {
   animation: dialogScaleOut 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.modal-enter-active .detail-drawer {
-  animation: drawerSlideIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.modal-leave-active .detail-drawer {
-  animation: drawerSlideOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-@media (min-width: 768px) {
-  .modal-enter-active .detail-drawer {
-    animation: drawerScaleIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-  }
-  .modal-leave-active .detail-drawer {
-    animation: drawerScaleOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-  }
 }
 
 @keyframes overlayFadeIn {
@@ -2522,26 +2475,6 @@ const handleDetailDelete = () => {
 @keyframes dialogScaleOut {
   from { transform: scale(1); opacity: 1; }
   to { transform: scale(0.9); opacity: 0; }
-}
-
-@keyframes drawerSlideIn {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
-}
-
-@keyframes drawerSlideOut {
-  from { transform: translateY(0); }
-  to { transform: translateY(100%); }
-}
-
-@keyframes drawerScaleIn {
-  from { transform: scale(0.9) translateY(20px); opacity: 0; }
-  to { transform: scale(1) translateY(0); opacity: 1; }
-}
-
-@keyframes drawerScaleOut {
-  from { transform: scale(1) translateY(0); opacity: 1; }
-  to { transform: scale(0.9) translateY(20px); opacity: 0; }
 }
 
 /* Toast */

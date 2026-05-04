@@ -1,78 +1,72 @@
 <template>
-  <Teleport to="body">
-    <Transition name="modal">
-      <div v-if="showStudentSelector" class="selector-overlay" @click="handleOverlayClick">
-        <div class="selector-drawer" @click.stop>
-          <div class="drawer-handle" />
-          <button class="close-btn" @click="closeStudentSelector">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="18" y1="6" x2="6" y2="18"/>
-              <line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
+  <BaseDrawer :visible="showStudentSelector" @close="handleCancel">
+    <button class="close-btn" @click="closeStudentSelector">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="18" y1="6" x2="6" y2="18"/>
+        <line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+
+    <div class="selector-header">
+      <h2 class="selector-title">选择学生</h2>
+    </div>
+
+    <div class="student-list">
+      <div
+        v-for="student in sortedStudents"
+        :key="student.id"
+        class="student-card"
+        :class="{ active: selectedId === student.id }"
+        @click="handleSelect(student)"
+      >
+        <div class="student-avatar">
+          {{ getAvatarText(student.name) }}
+        </div>
+        <div class="student-info">
+          <div class="student-name-row">
+            <span class="student-name">{{ student.name }}</span>
+            <span v-if="isDefault(student)" class="default-tag">默认</span>
+          </div>
+          <div class="student-meta">
+            {{ formatMeta(student) }}
+          </div>
+        </div>
+        <div class="card-actions">
+          <button
+            v-if="!isDefault(student)"
+            class="set-default-btn"
+            @click.stop="handleSetDefault(student)"
+          >
+            设为默认
           </button>
-
-          <div class="selector-header">
-            <h2 class="selector-title">选择学生</h2>
-          </div>
-
-          <div class="student-list">
-            <div
-              v-for="student in sortedStudents"
-              :key="student.id"
-              class="student-card"
-              :class="{ active: selectedId === student.id }"
-              @click="handleSelect(student)"
-            >
-              <div class="student-avatar">
-                {{ getAvatarText(student.name) }}
-              </div>
-              <div class="student-info">
-                <div class="student-name-row">
-                  <span class="student-name">{{ student.name }}</span>
-                  <span v-if="isDefault(student)" class="default-tag">默认</span>
-                </div>
-                <div class="student-meta">
-                  {{ formatMeta(student) }}
-                </div>
-              </div>
-              <div class="card-actions">
-                <button
-                  v-if="!isDefault(student)"
-                  class="set-default-btn"
-                  @click.stop="handleSetDefault(student)"
-                >
-                  设为默认
-                </button>
-                <div class="check-icon" :class="{ visible: selectedId === student.id }">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <polyline points="20 6 9 17 4 12"/>
-                  </svg>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="bottom-actions">
-            <button
-              v-if="showSetDefaultAction"
-              class="secondary-btn"
-              @click="handleSetDefaultAndConfirm"
-            >
-              设为默认
-            </button>
-            <button class="confirm-btn" :disabled="!selectedId" @click="handleConfirm">
-              确认选择
-            </button>
+          <div class="check-icon" :class="{ visible: selectedId === student.id }">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
           </div>
         </div>
       </div>
-    </Transition>
-  </Teleport>
+    </div>
+
+    <div class="bottom-actions">
+      <button
+        v-if="showSetDefaultAction"
+        class="secondary-btn"
+        @click="handleSetDefaultAndConfirm"
+      >
+        设为默认
+      </button>
+      <button class="confirm-btn" :disabled="!selectedId" @click="handleConfirm">
+        确认选择
+      </button>
+    </div>
+  </BaseDrawer>
 </template>
 
 <script setup>
-import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
+import { ref, watch, computed } from 'vue'
 import { useAuth } from '@/composables/useAuth'
+import BaseDrawer from './BaseDrawer.vue'
 
 const emit = defineEmits(['confirm', 'cancel'])
 
@@ -99,31 +93,8 @@ const sortedStudents = computed(() => {
 watch(showStudentSelector, (newVal) => {
   if (newVal) {
     selectedId.value = selectedStudent.value?.id || null
-    document.body.style.overflow = 'hidden'
-  } else {
-    document.body.style.overflow = ''
   }
 })
-
-const handleEscapeKey = (e) => {
-  if (e.key === 'Escape' && showStudentSelector.value) {
-    handleCancel()
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('keydown', handleEscapeKey)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('keydown', handleEscapeKey)
-})
-
-const handleOverlayClick = (e) => {
-  if (e.target === e.currentTarget) {
-    handleCancel()
-  }
-}
 
 const handleSelect = (student) => {
   selectedId.value = student.id
@@ -172,142 +143,6 @@ const formatMeta = (student) => {
 </script>
 
 <style scoped>
-.selector-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(68, 64, 60, 0.35);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  z-index: 50;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
-
-@media (min-width: 768px) {
-  .selector-overlay {
-    align-items: center;
-  }
-}
-
-.selector-drawer {
-  width: 100%;
-  max-width: 420px;
-  background: #ffffff;
-  border-radius: 24px 24px 0 0;
-  padding: 24px 24px 40px;
-  position: relative;
-  box-shadow: 0 -8px 32px rgba(68, 64, 60, 0.08);
-}
-
-@media (min-width: 768px) {
-  .selector-drawer {
-    border-radius: 24px;
-    box-shadow: 0 20px 48px -10px rgba(68, 64, 60, 0.1);
-  }
-}
-
-.modal-enter-active .selector-overlay {
-  animation: overlayFadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.modal-leave-active .selector-overlay {
-  animation: overlayFadeOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.modal-enter-active .selector-drawer {
-  animation: drawerSlideIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-.modal-leave-active .selector-drawer {
-  animation: drawerSlideOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-
-@media (min-width: 768px) {
-  .modal-enter-active .selector-drawer {
-    animation: drawerScaleIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-  }
-  .modal-leave-active .selector-drawer {
-    animation: drawerScaleOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-  }
-}
-
-@keyframes overlayFadeIn {
-  from {
-    opacity: 0;
-    visibility: hidden;
-  }
-  to {
-    opacity: 1;
-    visibility: visible;
-  }
-}
-
-@keyframes overlayFadeOut {
-  from {
-    opacity: 1;
-    visibility: visible;
-  }
-  to {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-
-@keyframes drawerSlideIn {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-
-@keyframes drawerSlideOut {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(100%);
-  }
-}
-
-@keyframes drawerScaleIn {
-  from {
-    transform: scale(0.9) translateY(20px);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1) translateY(0);
-    opacity: 1;
-  }
-}
-
-@keyframes drawerScaleOut {
-  from {
-    transform: scale(1) translateY(0);
-    opacity: 1;
-  }
-  to {
-    transform: scale(0.9) translateY(20px);
-    opacity: 0;
-  }
-}
-
-.drawer-handle {
-  width: 40px;
-  height: 4px;
-  background: #e7e5e4;
-  border-radius: 2px;
-  margin: 0 auto 24px;
-}
-
-@media (min-width: 768px) {
-  .drawer-handle {
-    display: none;
-  }
-}
-
 .close-btn {
   position: absolute;
   top: 20px;
