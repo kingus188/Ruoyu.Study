@@ -213,7 +213,7 @@ const getRecordDesc = (record: RecordItem): string => {
   return record.description || '暂无描述'
 }
 
-const getSubjectClass = (subject) => {
+const getSubjectClass = (subject: string): string => {
   const map = {
     '数学': 'math',
     '语文': 'chinese',
