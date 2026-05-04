@@ -195,6 +195,12 @@
                 <div class="detail-image-section" v-if="displayImageUrls.length > 0">
                   <div class="detail-image-wrapper" @click="openImagePreview">
                     <img :src="displayImageUrls[currentImageIndex]" alt="记录图片" loading="lazy" />
+                    <div v-if="activeCategory === 'pending'" class="image-delete-btn" @click.stop="deleteSingleImage(currentImageIndex)">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                      </svg>
+                    </div>
                     <div class="image-zoom-hint">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <circle cx="11" cy="11" r="8"/>
@@ -228,6 +234,16 @@
                       @click="currentImageIndex = idx"
                     >
                       <img :src="thumb" alt="缩略图" loading="lazy" />
+                      <button
+                        v-if="activeCategory === 'pending'"
+                        class="thumbnail-delete-btn"
+                        @click.stop="deleteSingleImage(idx)"
+                      >
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <line x1="18" y1="6" x2="6" y2="18"/>
+                          <line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -901,6 +917,66 @@ const getDetailDesc = () => {
   return record.description || '暂无描述'
 }
 
+const deleteSingleImage = async (imageIndex) => {
+  const record = detailData.value || selectedRecord.value
+  if (!record) return
+
+  const remaining = displayImageUrls.value.length - imageIndex - 1
+  const msg = remaining > 0
+    ? `确定删除第 ${imageIndex + 1} 张图片？还剩 ${remaining} 张`
+    : '这是最后一张图片，删除后记录将被移除'
+
+  if (!window.confirm(msg)) return
+
+  try {
+    const params = new URLSearchParams()
+    if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
+
+    const response = await apiFetch(
+      `/api/upload-record/${record.id}/image/${imageIndex}?${params}`,
+      { method: 'DELETE' }
+    )
+    const result = await response.json()
+
+    if (result.success) {
+      if (result.recordDeleted) {
+        closeDetail()
+        recordList.value = recordList.value.filter(r => r.id !== record.id)
+        totalCount.value = Math.max(0, totalCount.value - 1)
+        showToast('已删除', 'success', 2000)
+      } else {
+        if (detailData.value) {
+          const newImageUrls = [...detailData.value.imageUrls]
+          const newThumbnailUrls = [...detailData.value.thumbnailUrls]
+          newImageUrls.splice(imageIndex, 1)
+          newThumbnailUrls.splice(imageIndex, 1)
+          detailData.value = {
+            ...detailData.value,
+            imageUrls: newImageUrls,
+            thumbnailUrls: newThumbnailUrls,
+            imageCount: newImageUrls.length,
+          }
+        }
+        if (currentImageIndex.value >= displayImageUrls.value.length) {
+          currentImageIndex.value = Math.max(0, displayImageUrls.value.length - 1)
+        }
+        const listIdx = recordList.value.findIndex(r => r.id === record.id)
+        if (listIdx !== -1) {
+          recordList.value[listIdx] = {
+            ...recordList.value[listIdx],
+            imageCount: result.imageCount,
+          }
+        }
+        showToast('图片已删除', 'success', 2000)
+      }
+    } else {
+      showToast(result.message || '删除失败', 'warning', 3000)
+    }
+  } catch (error) {
+    showToast('删除失败，请稍后重试', 'warning', 3000)
+  }
+}
+
 const handleDetailDelete = () => {
   const record = detailData.value || selectedRecord.value
   if (!record) return
@@ -1450,6 +1526,41 @@ const handleDetailDelete = () => {
   }
 }
 
+.image-delete-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(220, 38, 38, 0.85);
+  backdrop-filter: blur(6px);
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: all 0.2s ease;
+  z-index: 5;
+}
+
+.detail-image-wrapper:hover .image-delete-btn {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .image-delete-btn {
+    opacity: 1;
+  }
+}
+
+.image-delete-btn:hover {
+  background: rgba(185, 28, 28, 0.95);
+  transform: scale(1.1);
+}
+
 .image-zoom-hint {
   position: absolute;
   bottom: 12px;
@@ -1540,6 +1651,7 @@ const handleDetailDelete = () => {
 }
 
 .thumbnail-item {
+  position: relative;
   width: 56px;
   height: 56px;
   border-radius: 10px;
@@ -1572,6 +1684,40 @@ const handleDetailDelete = () => {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.thumbnail-delete-btn {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #dc2626;
+  border: 1.5px solid #ffffff;
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: all 0.2s ease;
+  z-index: 2;
+}
+
+.thumbnail-item:hover .thumbnail-delete-btn {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .thumbnail-delete-btn {
+    opacity: 1;
+  }
+}
+
+.thumbnail-delete-btn:hover {
+  background: #b91c1c;
+  transform: scale(1.15);
 }
 
 .detail-loading {

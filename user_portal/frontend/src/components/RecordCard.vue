@@ -64,17 +64,6 @@
           重新上传
         </button>
         <button
-          v-else
-          class="action-btn view"
-          @click.stop="handleViewDetail"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-            <circle cx="12" cy="12" r="3"/>
-          </svg>
-          查看详情
-        </button>
-        <button
           v-if="showDelete"
           class="action-btn delete"
           @click.stop="handleDelete"
@@ -178,10 +167,6 @@ const handleCardClick = () => {
   if (props.record.status === 'failed') {
     return
   }
-  emit('view-detail', props.record)
-}
-
-const handleViewDetail = () => {
   emit('view-detail', props.record)
 }
 
@@ -441,16 +426,6 @@ const handleDelete = () => {
   cursor: pointer;
   transition: all 0.2s ease;
   border: none;
-}
-
-.action-btn.view {
-  background: #f5f5f4;
-  color: #57534e;
-  border: 1px solid #e7e5e4;
-}
-
-.action-btn.view:hover {
-  background: #e7e5e4;
 }
 
 .action-btn.reupload {
