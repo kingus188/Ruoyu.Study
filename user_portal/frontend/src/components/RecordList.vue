@@ -60,11 +60,13 @@
 
       <!-- 空状态 -->
       <div v-if="recordList.length === 0 && !isLoading" class="empty-state">
-        <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-          <polyline points="17 8 12 3 7 8"/>
-          <line x1="12" y1="3" x2="12" y2="15"/>
-        </svg>
+        <div class="empty-icon-wrapper">
+          <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
         <p class="empty-title">{{ emptyStateTitle }}</p>
         <p class="empty-desc">{{ emptyStateDesc }}</p>
       </div>
@@ -311,7 +313,72 @@
                     <span class="detail-time">{{ formatTime(displayData.createdAt) }}</span>
                   </div>
 
+                  <div class="detail-meta-list">
+                    <div v-if="displayData.subject" class="detail-meta-item">
+                      <span class="detail-meta-label">学科</span>
+                      <span class="detail-meta-value">{{ displayData.subject }}</span>
+                    </div>
+                    <div v-if="displayData.grade || displayData.gradeName" class="detail-meta-item">
+                      <span class="detail-meta-label">年级</span>
+                      <span class="detail-meta-value">{{ displayData.grade || displayData.gradeName }}</span>
+                    </div>
+                    <div v-if="displayData.knowledgePoint" class="detail-meta-item">
+                      <span class="detail-meta-label">知识点</span>
+                      <span class="detail-meta-value">{{ displayData.knowledgePoint }}</span>
+                    </div>
+                    <div v-if="displayData.errorType" class="detail-meta-item">
+                      <span class="detail-meta-label">错误类型</span>
+                      <span class="detail-meta-value">{{ displayData.errorType }}</span>
+                    </div>
+                  </div>
+
+                  <!-- 作业详情：分数和评语 -->
+                  <div v-if="displayData.homeworkInfo" class="homework-detail">
+                    <div class="homework-score-section">
+                      <div class="score-ring">
+                        <svg width="72" height="72" viewBox="0 0 72 72">
+                          <circle class="score-ring-bg" cx="36" cy="36" r="30"/>
+                          <circle
+                            class="score-ring-fill"
+                            cx="36"
+                            cy="36"
+                            r="30"
+                            :stroke-dasharray="2 * Math.PI * 30"
+                            :stroke-dashoffset="getScoreRingOffset(displayData.homeworkInfo.score)"
+                          />
+                        </svg>
+                        <div class="score-value-absolute">
+                          <span class="score-value">{{ displayData.homeworkInfo.score }}</span>
+                          <span class="score-label">分</span>
+                        </div>
+                      </div>
+                      <div class="score-info">
+                        <span class="score-status" :class="getScoreStatusClass(displayData.homeworkInfo.score)">
+                          {{ getScoreStatusText(displayData.homeworkInfo.score) }}
+                        </span>
+                        <span v-if="displayData.homeworkInfo.correctedAt" class="corrected-time">
+                          批改于 {{ formatDateTime(displayData.homeworkInfo.correctedAt) }}
+                        </span>
+                      </div>
+                    </div>
+                    <div v-if="displayData.homeworkInfo.teacherComment" class="teacher-comment">
+                      <div class="comment-label">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                        </svg>
+                        老师评语
+                      </div>
+                      <p class="comment-text">{{ displayData.homeworkInfo.teacherComment }}</p>
+                    </div>
+                  </div>
+
                   <p v-if="displayData.comments" class="detail-comments">{{ displayData.comments }}</p>
+
+                  <div class="detail-tags">
+                    <span v-if="displayData.subject" class="tag">{{ displayData.subject }}</span>
+                    <span v-if="displayData.grade || displayData.gradeName" class="tag">{{ displayData.grade || displayData.gradeName }}</span>
+                    <span v-if="displayData.knowledgePoint" class="tag">{{ displayData.knowledgePoint }}</span>
+                  </div>
 
                   <div v-if="activeCategory === 'pending'" class="detail-actions">
                     <button class="detail-delete-btn" @click="handleDetailDelete">
@@ -928,6 +995,12 @@ const getScoreStatusText = (score) => {
   return '不及格'
 }
 
+const getScoreRingOffset = (score) => {
+  const circumference = 2 * Math.PI * 30
+  const offset = circumference * (1 - score / 100)
+  return offset
+}
+
 const formatTime = (dateStr) => {
   if (!dateStr) return ''
   const date = new Date(dateStr)
@@ -1118,6 +1191,12 @@ const handleDetailDelete = () => {
   left: 14px;
   color: #a8a29e;
   pointer-events: none;
+  transition: all 0.3s ease;
+}
+
+.search-box:focus-within .search-icon {
+  color: #78716c;
+  transform: scale(1.1);
 }
 
 .search-input {
@@ -1166,7 +1245,8 @@ const handleDetailDelete = () => {
 /* 分类筛选栏 */
 .category-filter-bar {
   display: flex;
-  gap: 10px;
+  gap: 8px;
+  justify-content: center;
   padding: 2px;
 }
 
@@ -1175,9 +1255,9 @@ const handleDetailDelete = () => {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  flex: 1;
-  min-width: 0;
-  padding: 10px 12px;
+  flex: none;
+  min-width: 100px;
+  padding: 10px 20px;
   border: 1.5px solid #e7e5e4;
   background: #ffffff;
   border-radius: 14px;
@@ -1218,7 +1298,9 @@ const handleDetailDelete = () => {
   gap: 8px;
   font-size: 13px;
   color: #a8a29e;
-  padding: 0 4px;
+  padding: 8px 4px;
+  border-bottom: 1px solid #f0f0ee;
+  margin-bottom: 4px;
 }
 
 .list-stats strong {
@@ -1247,13 +1329,23 @@ const handleDetailDelete = () => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 48px 20px;
+  padding: 64px 20px;
   gap: 16px;
 }
 
+.empty-icon-wrapper {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: #f5f5f4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .empty-icon {
-  width: 48px;
-  height: 48px;
+  width: 40px;
+  height: 40px;
   stroke: #d6d3d1;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -1305,11 +1397,11 @@ const handleDetailDelete = () => {
 }
 
 .page-btn {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border: 1px solid #e7e5e4;
   background: #ffffff;
-  border-radius: 10px;
+  border-radius: 12px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1334,11 +1426,11 @@ const handleDetailDelete = () => {
 }
 
 .page-number {
-  min-width: 36px;
-  height: 36px;
+  min-width: 40px;
+  height: 40px;
   border: 1px solid #e7e5e4;
   background: #ffffff;
-  border-radius: 10px;
+  border-radius: 12px;
   cursor: pointer;
   font-size: 13px;
   color: #57534e;
@@ -1507,12 +1599,26 @@ const handleDetailDelete = () => {
   position: relative;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+
+.detail-drawer::before {
+  content: '';
+  display: block;
+  width: 40px;
+  height: 4px;
+  background: #e7e5e4;
+  border-radius: 100px;
+  margin: 0 auto 16px;
 }
 
 @media (min-width: 768px) {
   .detail-drawer {
     border-radius: 20px;
     max-height: 90vh;
+  }
+  .detail-drawer::before {
+    display: none;
   }
 }
 
@@ -1526,25 +1632,27 @@ const handleDetailDelete = () => {
 
 .detail-close {
   position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 32px;
-  height: 32px;
+  top: 20px;
+  right: 20px;
+  width: 36px;
+  height: 36px;
   border: none;
-  background: #f5f5f4;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(12px);
   border-radius: 50%;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #78716c;
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
   z-index: 10;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .detail-close:hover {
-  background: #e7e5e4;
-  transform: rotate(90deg) scale(1.1);
+  background: #ffffff;
+  transform: scale(1.05);
 }
 
 @media (min-width: 1024px) {
@@ -1574,6 +1682,10 @@ const handleDetailDelete = () => {
 .detail-image-section {
   display: flex;
   flex-direction: column;
+  background: linear-gradient(180deg, #fafaf9 0%, #f5f5f4 100%);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
 }
 
 @media (min-width: 1024px) {
@@ -1583,6 +1695,8 @@ const handleDetailDelete = () => {
     justify-content: center;
     padding: 32px;
     min-height: 0;
+    margin-bottom: 0;
+    border-radius: 0;
   }
 }
 
@@ -1769,22 +1883,14 @@ const handleDetailDelete = () => {
 
 .thumbnail-item {
   position: relative;
-  width: 56px;
-  height: 56px;
-  border-radius: 10px;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
   flex-shrink: 0;
   cursor: pointer;
   border: 2px solid transparent;
   transition: all 0.2s ease;
   opacity: 0.6;
-}
-
-@media (min-width: 1024px) {
-  .thumbnail-item {
-    width: 64px;
-    height: 64px;
-    border-radius: 12px;
-  }
 }
 
 .thumbnail-item:hover {
@@ -1794,6 +1900,7 @@ const handleDetailDelete = () => {
 .thumbnail-item.active {
   border-color: #44403c;
   opacity: 1;
+  box-shadow: 0 0 0 3px rgba(68, 64, 60, 0.1);
 }
 
 .thumbnail-item img {
@@ -1876,6 +1983,54 @@ const handleDetailDelete = () => {
 @media (min-width: 1024px) {
   .detail-header {
     margin-bottom: 20px;
+  }
+}
+
+.detail-meta-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+@media (min-width: 1024px) {
+  .detail-meta-list {
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+}
+
+.detail-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background: #fafaf9;
+  border-radius: 10px;
+}
+
+@media (min-width: 1024px) {
+  .detail-meta-item {
+    padding: 12px 14px;
+    border-radius: 12px;
+  }
+}
+
+.detail-meta-label {
+  font-size: 11px;
+  color: #a8a29e;
+  font-weight: 500;
+}
+
+.detail-meta-value {
+  font-size: 13px;
+  color: #44403c;
+  font-weight: 600;
+}
+
+@media (min-width: 1024px) {
+  .detail-meta-value {
+    font-size: 14px;
   }
 }
 
@@ -1989,30 +2144,52 @@ const handleDetailDelete = () => {
   gap: 16px;
 }
 
-.score-circle {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
-  border: 2px solid #86efac;
+.score-ring {
+  width: 72px;
+  height: 72px;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.score-ring svg {
+  transform: rotate(-90deg);
+}
+
+.score-ring-bg {
+  fill: none;
+  stroke: #e7e5e4;
+  stroke-width: 5;
+}
+
+.score-ring-fill {
+  fill: none;
+  stroke: #22c55e;
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.8s ease;
+}
+
+.score-value-absolute {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
 }
 
 .score-value {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   color: #15803d;
   line-height: 1;
 }
 
 .score-label {
-  font-size: 11px;
+  font-size: 10px;
   color: #22c55e;
   font-weight: 500;
+  margin-top: 2px;
 }
 
 .score-info {

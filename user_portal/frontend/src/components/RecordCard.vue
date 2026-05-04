@@ -33,11 +33,18 @@
         <div class="status-tag" :class="getStatusTagClass(record)">
           {{ getStatusLabel(record) }}
         </div>
-        <span class="upload-time">{{ formatTime(record.createdAt) }}</span>
+      </div>
+      <span class="upload-time">{{ formatTime(record.createdAt) }}</span>
+
+      <div class="info-tags-row">
+        <span v-if="record.subject" class="subject-pill" :class="getSubjectClass(record.subject)">{{ record.subject }}</span>
+        <span v-if="record.grade" class="subject-pill default">{{ record.grade }}</span>
+        <span v-else-if="record.gradeName" class="subject-pill default">{{ record.gradeName }}</span>
       </div>
 
       <div class="info-body">
         <p v-if="record.comments" class="record-comments">{{ record.comments }}</p>
+        <p v-else class="record-comments">{{ getRecordDesc(record) }}</p>
       </div>
 
       <div class="card-actions">
@@ -235,12 +242,14 @@ const handleDelete = () => {
   border-radius: 16px;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  box-shadow: 0 1px 2px rgba(68, 64, 60, 0.04), 0 4px 8px rgba(68, 64, 60, 0.02);
 }
 
 .record-card:hover {
   border-color: #d6d3d1;
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px -6px rgba(68, 64, 60, 0.08);
+  box-shadow: 0 8px 24px -6px rgba(68, 64, 60, 0.08), 0 2px 4px rgba(68, 64, 60, 0.04);
 }
 
 .record-card.status-processing {
@@ -272,9 +281,9 @@ const handleDelete = () => {
 
 .card-image {
   position: relative;
-  width: 88px;
-  height: 88px;
-  border-radius: 12px;
+  width: 96px;
+  height: 96px;
+  border-radius: 14px;
   overflow: hidden;
   flex-shrink: 0;
   background: #f5f5f4;
@@ -285,12 +294,17 @@ const handleDelete = () => {
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: transform 0.3s ease;
+}
+
+.record-card:hover .card-image img {
+  transform: scale(1.03);
 }
 
 .card-task-icon {
-  width: 88px;
-  height: 88px;
-  border-radius: 12px;
+  width: 96px;
+  height: 96px;
+  border-radius: 14px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -373,8 +387,8 @@ const handleDelete = () => {
 .info-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
+  justify-content: flex-start;
+  margin-bottom: 8px;
 }
 
 .status-tag {
@@ -428,9 +442,14 @@ const handleDelete = () => {
 }
 
 .upload-time {
-  font-size: 12px;
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  font-size: 11px;
   color: #a8a29e;
-  flex-shrink: 0;
+  background: rgba(250, 250, 249, 0.8);
+  padding: 2px 6px;
+  border-radius: 6px;
 }
 
 .info-body {
@@ -441,7 +460,7 @@ const handleDelete = () => {
 .record-comments {
   font-size: 13px;
   color: #57534e;
-  line-height: 1.5;
+  line-height: 1.6;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -518,6 +537,10 @@ const handleDelete = () => {
   border: none;
 }
 
+.action-btn:active {
+  transform: scale(0.96);
+}
+
 .action-btn.view {
   background: #f5f5f4;
   color: #57534e;
@@ -550,17 +573,6 @@ const handleDelete = () => {
   border-color: #fecaca;
 }
 
-@media (hover: hover) {
-  .action-btn.delete {
-    opacity: 0;
-    transition: all 0.2s ease;
-  }
-
-  .record-card:hover .action-btn.delete {
-    opacity: 1;
-  }
-}
-
 @media (max-width: 480px) {
   .record-card {
     gap: 12px;
@@ -587,4 +599,40 @@ const handleDelete = () => {
     font-size: 11px;
   }
 }
+
+@media (min-width: 768px) {
+  .card-image,
+  .card-task-icon {
+    width: 108px;
+    height: 108px;
+    border-radius: 16px;
+  }
+}
+
+.info-tags-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.subject-pill {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+}
+
+.subject-pill.math { background: #eff6ff; color: #1d4ed8; border-color: #dbeafe; }
+.subject-pill.chinese { background: #fefce8; color: #a16207; border-color: #fef08a; }
+.subject-pill.english { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
+.subject-pill.physics { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+.subject-pill.chemistry { background: #fdf4ff; color: #a21caf; border-color: #f0abfc; }
+.subject-pill.biology { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.subject-pill.history { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+.subject-pill.geography { background: #f0f9ff; color: #0369a1; border-color: #bae6fd; }
+.subject-pill.politics { background: #faf5ff; color: #7c3aed; border-color: #ddd6fe; }
+.subject-pill.default { background: #f5f5f4; color: #57534e; border-color: #e7e5e4; }
 </style>

@@ -4,12 +4,15 @@
     <Transition name="fade" mode="out-in">
       <div v-if="imageList.length === 0" class="upload-zone-empty">
         <div
+          ref="uploadZoneRef"
           class="upload-zone"
           :class="{ dragging: isDragging }"
           @click="handleZoneClick"
           @dragover.prevent="handleDragOver"
           @dragleave="handleDragLeave"
           @drop.prevent="handleDrop"
+          @mousemove="handleZoneMouseMove"
+          @mouseleave="handleZoneMouseLeave"
         >
           <input
             ref="fileInputRef"
@@ -266,6 +269,7 @@ const { isLoggedIn, showLoginDialog, showLogin, students, selectedStudent, apiFe
 const MAX_COUNT = 9
 const fileInputRef = ref(null)
 const addMoreInputRef = ref(null)
+const uploadZoneRef = ref(null)
 const isDragging = ref(false)
 
 const pendingFileAction = ref(null)
@@ -376,6 +380,23 @@ const handleDragOver = () => {
 
 const handleDragLeave = () => {
   isDragging.value = false
+}
+
+const handleZoneMouseMove = (e) => {
+  const zone = uploadZoneRef.value
+  if (!zone) return
+  const rect = zone.getBoundingClientRect()
+  const x = ((e.clientX - rect.left) / rect.width) * 100
+  const y = ((e.clientY - rect.top) / rect.height) * 100
+  zone.style.setProperty('--mouse-x', `${x}%`)
+  zone.style.setProperty('--mouse-y', `${y}%`)
+}
+
+const handleZoneMouseLeave = () => {
+  const zone = uploadZoneRef.value
+  if (!zone) return
+  zone.style.setProperty('--mouse-x', '50%')
+  zone.style.setProperty('--mouse-y', '50%')
 }
 
 const handleDrop = (e) => {
@@ -733,9 +754,12 @@ defineExpose({
   position: relative;
   width: min(320px, 85vw);
   height: min(420px, 65vh);
-  border: 1px dashed #dddad6;
+  border: 1.5px dashed #dddad6;
   border-radius: 20px;
-  background: linear-gradient(145deg, #ffffff 0%, #fafaf9 60%, #f5f5f4 100%);
+  background:
+    radial-gradient(circle at 20% 80%, rgba(231, 229, 228, 0.4) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(245, 245, 244, 0.6) 0%, transparent 50%),
+    linear-gradient(145deg, #ffffff 0%, #fafaf9 60%, #f5f5f4 100%);
   transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
   overflow: hidden;
@@ -743,10 +767,25 @@ defineExpose({
   user-select: none;
 }
 
+.upload-zone::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(168, 162, 158, 0.08) 0%, transparent 60%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
 .upload-zone.dragging {
   border-color: #a8a29e;
   background: #f5f5f4;
   transform: scale(1.03);
+  box-shadow: 0 0 0 4px rgba(168, 162, 158, 0.1), 0 16px 40px -12px rgba(68, 64, 60, 0.08);
+}
+
+.upload-zone.dragging::before {
+  opacity: 1;
 }
 
 @media (hover: none) {
@@ -761,6 +800,9 @@ defineExpose({
     border-color: #c4bfb9;
     transform: translateY(-4px);
     box-shadow: 0 16px 40px -12px rgba(68, 64, 60, 0.06);
+  }
+  .upload-zone:hover::before {
+    opacity: 1;
   }
 }
 
@@ -797,7 +839,12 @@ defineExpose({
 
 .upload-zone:hover .upload-icon {
   stroke: #8c857e;
-  transform: translateY(-3px);
+  transform: translateY(-4px);
+}
+
+.upload-zone.dragging .upload-icon {
+  stroke: #78716c;
+  transform: translateY(-6px) scale(1.05);
 }
 
 .upload-text {
@@ -810,6 +857,10 @@ defineExpose({
 }
 
 .upload-zone:hover .upload-text {
+  color: #57534e;
+}
+
+.upload-zone.dragging .upload-text {
   color: #57534e;
 }
 
@@ -854,16 +905,23 @@ defineExpose({
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+.preview-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -6px rgba(68, 64, 60, 0.1);
+}
+
 .preview-item.uploading {
   opacity: 0.8;
 }
 
 .preview-item.success {
   border-color: #86efac;
+  box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.1);
 }
 
 .preview-item.error {
   border-color: #fca5a5;
+  box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.1);
 }
 
 .preview-item.duplicate {
@@ -1029,26 +1087,36 @@ defineExpose({
   cursor: pointer;
   border: 1.5px dashed #d6d3d1;
   background: #fafaf9;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .add-more:hover {
   border-color: #a8a29e;
   background: #f5f5f4;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -6px rgba(68, 64, 60, 0.08);
+}
+
+.add-more:active {
+  transform: scale(0.96);
 }
 
 .add-icon {
   color: #a8a29e;
   stroke-linecap: round;
   stroke-linejoin: round;
+  transition: all 0.3s ease;
 }
 
 .add-more:hover .add-icon {
   color: #78716c;
+  transform: scale(1.1);
 }
 
 .add-text {
   font-size: 12px;
   color: #a8a29e;
+  transition: color 0.3s ease;
 }
 
 .add-more:hover .add-text {
@@ -1065,10 +1133,12 @@ defineExpose({
   cursor: pointer;
   border: 1.5px dashed #fecaca;
   background: #fef2f2;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .limit-reached:hover {
   background: #fee2e2;
+  transform: translateY(-2px);
 }
 
 .limit-icon {
@@ -1284,6 +1354,25 @@ defineExpose({
   justify-content: center;
   box-shadow: 0 8px 32px -8px rgba(34, 197, 94, 0.4);
   animation: successPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  position: relative;
+}
+
+.success-ring::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid rgba(34, 197, 94, 0.3);
+  animation: successRipple 1.5s ease-out infinite;
+}
+
+.success-ring::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 1px solid rgba(34, 197, 94, 0.15);
+  animation: successRipple 1.5s ease-out 0.3s infinite;
 }
 
 .success-check {
@@ -1371,6 +1460,17 @@ defineExpose({
   to {
     transform: scale(1);
     opacity: 1;
+  }
+}
+
+@keyframes successRipple {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
   }
 }
 
