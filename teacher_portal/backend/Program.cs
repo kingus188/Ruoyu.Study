@@ -1,6 +1,9 @@
 using Grpc.Core;
 using Grpc.Net.Client;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using QuantumZhou.Identity.Contract.Protos;
+using System.Security.Claims;
 using TeacherWebApi.Database;
 using TeacherWebApi.Models;
 
@@ -16,6 +19,29 @@ if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
         "IdentityService:AppId and IdentityService:AppSecret must be configured. " +
         "Register an app in Identity service and set these values before starting.");
 }
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.Authority = builder.Configuration["IdentityService:Authority"];
+        options.Audience = "QuantumZhou.microservices";
+        options.RequireHttpsMetadata = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = "QuantumZhou.Identity",
+            ValidateAudience = true,
+            ValidAudience = "QuantumZhou.microservices",
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
+        };
+    });
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 
 builder.Services.AddCors(options =>
 {
@@ -59,6 +85,9 @@ var app = builder.Build();
 
 app.UseCors();
 
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapPost("/api/auth/send-sms-code", (
     SmsSendCodeRequest request,
     ILogger<Program> logger) =>
@@ -71,7 +100,7 @@ app.MapPost("/api/auth/send-sms-code", (
     logger.LogInformation("SMS code request for teacher portal, Phone: {Phone}", request.Phone);
 
     return Results.Ok(new { success = true, message = "验证码已发送" });
-});
+}).AllowAnonymous();
 
 app.MapPost("/api/auth/sms-login", async (
     SmsLoginRequest request,
@@ -174,7 +203,7 @@ app.MapPost("/api/auth/sms-login", async (
         logger.LogError(ex, "Identity service call failed, Phone: {Phone}", request.Phone);
         return Results.StatusCode(StatusCodes.Status502BadGateway);
     }
-});
+}).AllowAnonymous();
 
 app.MapPost("/api/auth/callback", (
     CallbackRequest request,
@@ -198,7 +227,7 @@ app.MapPost("/api/auth/callback", (
     {
         Roles = ["teacher"]
     });
-});
+}).AllowAnonymous();
 
 app.MapPost("/api/auth/sso", async (
     HttpContext httpContext,
@@ -283,7 +312,7 @@ app.MapPost("/api/auth/sso", async (
             "<html><body><script>" +
             $"localStorage.setItem('teacherAuthToken', '{accessToken}');" +
             $"localStorage.setItem('teacherRefreshToken', '{newRefreshToken}');" +
-            $"localStorage.setItem('teacherData', JSON.stringify({{userInfo: {userInfoJson}, isTeacher: true}}));" +
+            $"localStorage.setItem('teacherData', JSON.stringify({{userInfo: {userInfoJson}, isTeacher: {isTeacher.ToString().ToLower()}}}));" +
             "window.location.href='/';" +
             "</script></body></html>",
             "text/html");
@@ -297,7 +326,7 @@ app.MapPost("/api/auth/sso", async (
             "</script></body></html>",
             "text/html");
     }
-});
+}).AllowAnonymous();
 
 app.MapGet("/api/auth/check-teacher", (
     HttpContext httpContext,
@@ -317,92 +346,50 @@ app.MapGet("/api/auth/check-teacher", (
         isTeacher = teacherDb.IsTeacherByPhone(phone);
 
     return Results.Ok(new { isTeacher });
-});
+}).AllowAnonymous();
 
 app.MapGet("/api/auth/me", (
     HttpContext httpContext,
     TeacherDbService teacherDb,
     ILogger<Program> logger) =>
 {
-    var authHeader = httpContext.Request.Headers.Authorization.ToString();
-    if (string.IsNullOrWhiteSpace(authHeader) || !authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+    var userId = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrWhiteSpace(userId))
     {
         return Results.Unauthorized();
     }
 
-    var token = authHeader["Bearer ".Length..].Trim();
-    if (string.IsNullOrWhiteSpace(token))
+    var username = httpContext.User.FindFirst(ClaimTypes.Name)?.Value ?? string.Empty;
+    var phone = httpContext.User.FindFirst("phone")?.Value
+                ?? httpContext.User.FindFirst("phone_number")?.Value
+                ?? string.Empty;
+
+    var jwtRoles = httpContext.User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
+    var isTeacher = jwtRoles.Contains("teacher", StringComparer.OrdinalIgnoreCase);
+
+    if (!isTeacher && !string.IsNullOrWhiteSpace(userId))
     {
-        return Results.Unauthorized();
+        isTeacher = teacherDb.IsTeacherByUserId(userId);
     }
 
-    try
+    if (!isTeacher && !string.IsNullOrWhiteSpace(phone))
     {
-        var parts = token.Split('.');
-        if (parts.Length < 2)
-        {
-            return Results.Unauthorized();
-        }
-
-        var payload = parts[1];
-        var padding = payload.Length % 4;
-        if (padding > 0) payload += new string('=', 4 - padding);
-        var jsonBytes = Convert.FromBase64String(payload.Replace('-', '+').Replace('_', '/'));
-        var claims = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(jsonBytes);
-
-        var userId = ExtractClaim(claims, "sub")
-                     ?? ExtractClaim(claims, "userId")
-                     ?? ExtractClaim(claims, "user_id")
-                     ?? ExtractClaim(claims, "nameid")
-                     ?? ExtractClaim(claims, "nameidentifier")
-                     ?? ExtractClaim(claims, "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier");
-
-        if (string.IsNullOrWhiteSpace(userId))
-        {
-            logger.LogWarning("JWT payload parse failed, cannot extract userId");
-            return Results.Unauthorized();
-        }
-
-        var username = ExtractClaim(claims, "username")
-                       ?? ExtractClaim(claims, "name")
-                       ?? string.Empty;
-
-        var phone = ExtractClaim(claims, "phone")
-                    ?? ExtractClaim(claims, "phone_number")
-                    ?? string.Empty;
-
-        var jwtRoles = ExtractRolesFromClaims(claims);
-        var isTeacher = jwtRoles.Contains("teacher", StringComparer.OrdinalIgnoreCase);
-
-        if (!isTeacher && !string.IsNullOrWhiteSpace(userId))
-        {
-            isTeacher = teacherDb.IsTeacherByUserId(userId);
-        }
-
-        if (!isTeacher && !string.IsNullOrWhiteSpace(phone))
-        {
-            isTeacher = teacherDb.IsTeacherByPhone(phone);
-        }
-
-        return Results.Ok(new TeacherLoginResponse
-        {
-            Success = true,
-            IsTeacher = isTeacher,
-            UserInfo = new TeacherUserInfo
-            {
-                UserId = userId,
-                Username = username,
-                Phone = phone,
-                AuthMethod = "Token",
-                Roles = jwtRoles
-            }
-        });
+        isTeacher = teacherDb.IsTeacherByPhone(phone);
     }
-    catch (Exception ex)
+
+    return Results.Ok(new TeacherLoginResponse
     {
-        logger.LogWarning(ex, "Token parse failed");
-        return Results.Unauthorized();
-    }
+        Success = true,
+        IsTeacher = isTeacher,
+        UserInfo = new TeacherUserInfo
+        {
+            UserId = userId,
+            Username = username,
+            Phone = phone,
+            AuthMethod = httpContext.User.FindFirst("auth_method")?.Value ?? "Token",
+            Roles = jwtRoles
+        }
+    });
 });
 
 app.MapGet("/api/admin/teachers", (
@@ -416,7 +403,7 @@ app.MapGet("/api/admin/teachers", (
 
     var teachers = teacherDb.GetAllTeachers();
     return Results.Ok(new { success = true, data = teachers });
-});
+}).AllowAnonymous();
 
 app.MapPost("/api/admin/teachers", (
     AddTeacherRequest request,
@@ -443,7 +430,7 @@ app.MapPost("/api/admin/teachers", (
     logger.LogInformation("Teacher added: Phone={Phone}, Username={Username}", request.Phone, request.Username);
 
     return Results.Ok(new { success = true, data = teacher });
-});
+}).AllowAnonymous();
 
 app.MapDelete("/api/admin/teachers/{phone}", (
     string phone,
@@ -463,11 +450,10 @@ app.MapDelete("/api/admin/teachers/{phone}", (
 
     logger.LogInformation("Teacher removed: Phone={Phone}", phone);
     return Results.Ok(new { success = true });
-});
+}).AllowAnonymous();
 
-app.MapGet("/", () => "Teacher Portal WebApi is running.");
-
-app.MapGet("/health", () => Results.Ok("healthy"));
+app.MapGet("/", () => "Teacher Portal WebApi is running.").AllowAnonymous();
+app.MapGet("/health", () => Results.Ok("healthy")).AllowAnonymous();
 
 static IResult? ValidateAdminRequest(HttpContext httpContext, IConfiguration configuration)
 {
@@ -483,56 +469,6 @@ static IResult? ValidateAdminRequest(HttpContext httpContext, IConfiguration con
     }
 
     return null;
-}
-
-static string? ExtractClaim(Dictionary<string, object>? claims, string key)
-{
-    if (claims == null || !claims.TryGetValue(key, out var value) || value == null)
-        return null;
-
-    if (value is System.Text.Json.JsonElement jsonElement)
-    {
-        return jsonElement.ValueKind switch
-        {
-            System.Text.Json.JsonValueKind.String => jsonElement.GetString(),
-            System.Text.Json.JsonValueKind.Number => jsonElement.GetRawText(),
-            _ => jsonElement.ToString()
-        };
-    }
-
-    return value.ToString();
-}
-
-static List<string> ExtractRolesFromClaims(Dictionary<string, object>? claims)
-{
-    if (claims == null) return [];
-
-    if (claims.TryGetValue("role", out var roleValue) && roleValue is System.Text.Json.JsonElement roleElement)
-    {
-        if (roleElement.ValueKind == System.Text.Json.JsonValueKind.String)
-            return [roleElement.GetString() ?? ""];
-        if (roleElement.ValueKind == System.Text.Json.JsonValueKind.Array)
-            return roleElement.EnumerateArray().Select(e => e.GetString() ?? "").ToList();
-    }
-
-    if (claims.TryGetValue("roles", out var rolesValue) && rolesValue is System.Text.Json.JsonElement rolesElement)
-    {
-        if (rolesElement.ValueKind == System.Text.Json.JsonValueKind.String)
-            return [rolesElement.GetString() ?? ""];
-        if (rolesElement.ValueKind == System.Text.Json.JsonValueKind.Array)
-            return rolesElement.EnumerateArray().Select(e => e.GetString() ?? "").ToList();
-    }
-
-    if (claims.TryGetValue("http://schemas.microsoft.com/ws/2008/06/identity/claims/role", out var msRoleValue)
-        && msRoleValue is System.Text.Json.JsonElement msRoleElement)
-    {
-        if (msRoleElement.ValueKind == System.Text.Json.JsonValueKind.String)
-            return [msRoleElement.GetString() ?? ""];
-        if (msRoleElement.ValueKind == System.Text.Json.JsonValueKind.Array)
-            return msRoleElement.EnumerateArray().Select(e => e.GetString() ?? "").ToList();
-    }
-
-    return [];
 }
 
 app.Run();

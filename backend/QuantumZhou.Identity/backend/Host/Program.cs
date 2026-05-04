@@ -571,6 +571,26 @@ app.Use(async (context, next) =>
     }
 });
 
+// ========== OIDC Discovery ==========
+app.MapGet("/.well-known/openid-configuration", (HttpContext httpContext, IConfiguration configuration) =>
+{
+    var httpPort = configuration.GetValue("Endpoints:Http", 5002);
+    var host = httpContext.Request.Host.Host;
+    var scheme = httpContext.Request.Scheme;
+    var baseUrl = $"{scheme}://{host}:{httpPort}";
+
+    return Results.Ok(new
+    {
+        issuer = "QuantumZhou.Identity",
+        jwks_uri = $"{baseUrl}/.well-known/jwks",
+        token_endpoint = $"{baseUrl}/api/auth/token",
+        response_types_supported = new[] { "token" },
+        subject_types_supported = new[] { "public" },
+        id_token_signing_alg_values_supported = new[] { "RS256" },
+        claims_supported = new[] { "sub", "name", "role", "auth_method", "nickname" }
+    });
+});
+
 // ========== JWKS Discovery ==========
 app.MapGet("/.well-known/jwks", (IKeyManager keyManager) =>
 {

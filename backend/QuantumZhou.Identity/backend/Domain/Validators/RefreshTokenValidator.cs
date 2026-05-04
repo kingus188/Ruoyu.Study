@@ -47,6 +47,14 @@ public class RefreshTokenValidator : IIdentityValidator
             return ValidationResult.Failure("Refresh token has expired");
         }
 
+        if (!string.IsNullOrEmpty(refreshToken.AppId) && refreshToken.AppId != request.AppId)
+        {
+            _logger.LogWarning(
+                "Refresh token validation failed: AppId mismatch, TokenAppId={TokenAppId}, RequestAppId={RequestAppId}, AccountId={AccountId}",
+                refreshToken.AppId, request.AppId, refreshToken.AccountId);
+            return ValidationResult.Failure("Refresh token is not valid for this application");
+        }
+
         var account = await _accountRepository.GetByIdAsync(refreshToken.AccountId);
         if (account == null || !account.IsActive)
         {
@@ -54,7 +62,7 @@ public class RefreshTokenValidator : IIdentityValidator
             return ValidationResult.Failure("Account is disabled");
         }
 
-        _logger.LogInformation("Refresh token validated successfully: AccountId={AccountId}", refreshToken.AccountId);
+        _logger.LogInformation("Refresh token validated successfully: AccountId={AccountId}, AppId={AppId}", refreshToken.AccountId, request.AppId ?? "N/A");
         return ValidationResult.Success(account, IdentityConstants.AuthMethodRefreshToken);
     }
 }

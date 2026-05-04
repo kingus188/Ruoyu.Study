@@ -1,16 +1,42 @@
 using Grpc.Core;
 using Grpc.Net.Client;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.IdentityModel.Tokens;
 using QuantumZhou.Identity.Contract.Protos;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.Student.Contract.Protos;
 using WebApi.Models;
 using WebApi.Services;
+using System.Security.Claims;
 
 AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.Authority = builder.Configuration["IdentityService:Authority"];
+        options.Audience = "QuantumZhou.microservices";
+        options.RequireHttpsMetadata = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = "QuantumZhou.Identity",
+            ValidateAudience = true,
+            ValidAudience = "QuantumZhou.microservices",
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
+        };
+    });
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 
 builder.Services.AddCors(options =>
 {
@@ -153,6 +179,9 @@ var app = builder.Build();
 
 app.UseCors();
 
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapPost("/api/auth/send-sms-code", (
     SmsSendCodeRequest request,
     ILogger<Program> logger) =>
@@ -165,7 +194,7 @@ app.MapPost("/api/auth/send-sms-code", (
     logger.LogInformation("发送短信验证码请求, Phone: {Phone}", request.Phone);
 
     return Results.Ok(new { success = true, message = "验证码已发送" });
-});
+}).AllowAnonymous();
 
 app.MapPost("/api/auth/sms-login", async (
     SmsLoginRequest request,
@@ -261,7 +290,7 @@ app.MapPost("/api/auth/sms-login", async (
         logger.LogError(ex, "身份服务调用失败, Phone: {Phone}", request.Phone);
         return Results.StatusCode(StatusCodes.Status502BadGateway);
     }
-});
+}).AllowAnonymous();
 
 app.MapGet("/api/auth/me", async (
     HttpContext httpContext,
@@ -269,99 +298,57 @@ app.MapGet("/api/auth/me", async (
     CancellationToken cancellationToken,
     ILogger<Program> logger) =>
 {
-    var authHeader = httpContext.Request.Headers.Authorization.ToString();
-    if (string.IsNullOrWhiteSpace(authHeader) || !authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+    var userId = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrWhiteSpace(userId))
     {
         return Results.Unauthorized();
     }
 
-    var token = authHeader["Bearer ".Length..].Trim();
-    if (string.IsNullOrWhiteSpace(token))
+    var username = httpContext.User.FindFirst(ClaimTypes.Name)?.Value ?? string.Empty;
+
+    var loginResult = new LoginResponse
     {
-        return Results.Unauthorized();
-    }
+        Success = true,
+        UserInfo = new WebApi.Models.UserInfo
+        {
+            UserId = userId,
+            Username = username,
+            AuthMethod = httpContext.User.FindFirst("auth_method")?.Value ?? "Token"
+        }
+    };
 
     try
     {
-        var parts = token.Split('.');
-        if (parts.Length < 2)
+        var studentResponse = await studentClient.GetStudentsByIdentityAccountIdAsync(
+            new GetStudentsByAccountIdRequest { AccountId = userId },
+            cancellationToken: cancellationToken);
+
+        if (studentResponse.Students.Count == 0)
         {
-            return Results.Unauthorized();
-        }
-
-        var payload = parts[1];
-        var padding = payload.Length % 4;
-        if (padding > 0) payload += new string('=', 4 - padding);
-        var jsonBytes = Convert.FromBase64String(payload.Replace('-', '+').Replace('_', '/'));
-        var claims = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(jsonBytes);
-
-        var userId = ExtractClaim(claims, "sub")
-                     ?? ExtractClaim(claims, "userId")
-                     ?? ExtractClaim(claims, "user_id")
-                     ?? ExtractClaim(claims, "nameid")
-                     ?? ExtractClaim(claims, "nameidentifier")
-                     ?? ExtractClaim(claims, "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier");
-
-        if (string.IsNullOrWhiteSpace(userId))
-        {
-            logger.LogWarning("JWT 负载解析失败，无法提取 userId。负载中的 claims: {Claims}",
-                claims != null ? string.Join(", ", claims.Keys) : "null");
-            return Results.Unauthorized();
-        }
-
-        var username = ExtractClaim(claims, "username")
-                       ?? ExtractClaim(claims, "name")
-                       ?? string.Empty;
-
-        var loginResult = new LoginResponse
-        {
-            Success = true,
-            UserInfo = new WebApi.Models.UserInfo
-            {
-                UserId = userId,
-                Username = username,
-                AuthMethod = "Token"
-            }
-        };
-
-        try
-        {
-            var studentResponse = await studentClient.GetStudentsByIdentityAccountIdAsync(
-                new GetStudentsByAccountIdRequest { AccountId = userId },
-                cancellationToken: cancellationToken);
-
-            if (studentResponse.Students.Count == 0)
-            {
-                loginResult.HasStudent = false;
-                loginResult.Students = [];
-            }
-            else
-            {
-                loginResult.HasStudent = true;
-                loginResult.Students = studentResponse.Students.Select(p => new StudentInfo
-                {
-                    Id = p.Id,
-                    Name = p.Name,
-                    Grade = (int)p.Grade,
-                    GradeName = Mappings.GradeToName((int)p.Grade),
-                    IsDefault = p.IsDefault
-                }).ToList();
-            }
-        }
-        catch (RpcException ex)
-        {
-            logger.LogWarning(ex, "学生服务查询失败, UserId: {UserId}", userId);
             loginResult.HasStudent = false;
             loginResult.Students = [];
         }
-
-        return Results.Ok(loginResult);
+        else
+        {
+            loginResult.HasStudent = true;
+            loginResult.Students = studentResponse.Students.Select(p => new StudentInfo
+            {
+                Id = p.Id,
+                Name = p.Name,
+                Grade = (int)p.Grade,
+                GradeName = Mappings.GradeToName((int)p.Grade),
+                IsDefault = p.IsDefault
+            }).ToList();
+        }
     }
-    catch (Exception ex)
+    catch (RpcException ex)
     {
-        logger.LogWarning(ex, "Token 解析失败");
-        return Results.Unauthorized();
+        logger.LogWarning(ex, "学生服务查询失败, UserId: {UserId}", userId);
+        loginResult.HasStudent = false;
+        loginResult.Students = [];
     }
+
+    return Results.Ok(loginResult);
 });
 
 app.MapGet("/api/auth/check-teacher", async (
@@ -369,56 +356,26 @@ app.MapGet("/api/auth/check-teacher", async (
     IConfiguration configuration,
     ILogger<Program> logger) =>
 {
-    var authHeader = httpContext.Request.Headers.Authorization.ToString();
-    if (string.IsNullOrWhiteSpace(authHeader) || !authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+    var userId = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
+    var phone = httpContext.User.FindFirst("phone")?.Value
+                ?? httpContext.User.FindFirst("phone_number")?.Value
+                ?? string.Empty;
+
+    if (string.IsNullOrWhiteSpace(userId))
     {
-        return Results.Unauthorized();
+        return Results.Ok(new { isTeacher = false });
     }
 
-    var token = authHeader["Bearer ".Length..].Trim();
-    if (string.IsNullOrWhiteSpace(token))
+    var teacherPortalUrl = configuration["TeacherPortal:Url"] ?? "http://localhost:5004";
+    var adminApiKey = configuration["TeacherPortal:AdminApiKey"] ?? "";
+
+    if (string.IsNullOrWhiteSpace(adminApiKey))
     {
-        return Results.Unauthorized();
+        return Results.Ok(new { isTeacher = false });
     }
 
     try
     {
-        var parts = token.Split('.');
-        if (parts.Length < 2)
-        {
-            return Results.Unauthorized();
-        }
-
-        var payload = parts[1];
-        var padding = payload.Length % 4;
-        if (padding > 0) payload += new string('=', 4 - padding);
-        var jsonBytes = Convert.FromBase64String(payload.Replace('-', '+').Replace('_', '/'));
-        var claims = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(jsonBytes);
-
-        var userId = ExtractClaim(claims, "sub")
-                     ?? ExtractClaim(claims, "userId")
-                     ?? ExtractClaim(claims, "user_id")
-                     ?? ExtractClaim(claims, "nameid")
-                     ?? ExtractClaim(claims, "nameidentifier")
-                     ?? ExtractClaim(claims, "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier");
-
-        var phone = ExtractClaim(claims, "phone")
-                    ?? ExtractClaim(claims, "phone_number")
-                    ?? string.Empty;
-
-        if (string.IsNullOrWhiteSpace(userId))
-        {
-            return Results.Ok(new { isTeacher = false });
-        }
-
-        var teacherPortalUrl = configuration["TeacherPortal:Url"] ?? "http://localhost:5004";
-        var adminApiKey = configuration["TeacherPortal:AdminApiKey"] ?? "";
-
-        if (string.IsNullOrWhiteSpace(adminApiKey))
-        {
-            return Results.Ok(new { isTeacher = false });
-        }
-
         using var httpClient = new HttpClient();
         httpClient.DefaultRequestHeaders.Add("X-Admin-Key", adminApiKey);
         httpClient.Timeout = TimeSpan.FromSeconds(3);
@@ -448,14 +405,8 @@ app.MapPost("/api/student/set-default", async (
     CancellationToken cancellationToken,
     ILogger<Program> logger) =>
 {
-    var authHeader = httpContext.Request.Headers.Authorization.ToString();
-    if (string.IsNullOrWhiteSpace(authHeader) || !authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-    {
-        return Results.Unauthorized();
-    }
-
-    var token = authHeader["Bearer ".Length..].Trim();
-    if (string.IsNullOrWhiteSpace(token))
+    var userId = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrWhiteSpace(userId))
     {
         return Results.Unauthorized();
     }
@@ -467,30 +418,6 @@ app.MapPost("/api/student/set-default", async (
 
     try
     {
-        var parts = token.Split('.');
-        if (parts.Length < 2)
-        {
-            return Results.Unauthorized();
-        }
-
-        var payload = parts[1];
-        var padding = payload.Length % 4;
-        if (padding > 0) payload += new string('=', 4 - padding);
-        var jsonBytes = Convert.FromBase64String(payload.Replace('-', '+').Replace('_', '/'));
-        var claims = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(jsonBytes);
-
-        var userId = ExtractClaim(claims, "sub")
-                     ?? ExtractClaim(claims, "userId")
-                     ?? ExtractClaim(claims, "user_id")
-                     ?? ExtractClaim(claims, "nameid")
-                     ?? ExtractClaim(claims, "nameidentifier")
-                     ?? ExtractClaim(claims, "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier");
-
-        if (string.IsNullOrWhiteSpace(userId))
-        {
-            return Results.Unauthorized();
-        }
-
         var grpcRequest = new Ruoyu.Study.Student.Contract.Protos.SetDefaultStudentRequest
         {
             StudentId = request.StudentId,
@@ -505,11 +432,6 @@ app.MapPost("/api/student/set-default", async (
     {
         logger.LogError(ex, "设置默认学生失败, StudentId: {StudentId}", request.StudentId);
         return Results.StatusCode(StatusCodes.Status502BadGateway);
-    }
-    catch (Exception ex)
-    {
-        logger.LogWarning(ex, "Token 解析失败");
-        return Results.Unauthorized();
     }
 });
 
@@ -1443,24 +1365,6 @@ app.MapGet("/api/image", async (
 app.MapGet("/", () => "User WebApi is running.");
 
 app.MapGet("/health", () => Results.Ok("healthy"));
-
-static string? ExtractClaim(Dictionary<string, object>? claims, string key)
-{
-    if (claims == null || !claims.TryGetValue(key, out var value) || value == null)
-        return null;
-
-    if (value is System.Text.Json.JsonElement jsonElement)
-    {
-        return jsonElement.ValueKind switch
-        {
-            System.Text.Json.JsonValueKind.String => jsonElement.GetString(),
-            System.Text.Json.JsonValueKind.Number => jsonElement.GetRawText(),
-            _ => jsonElement.ToString()
-        };
-    }
-
-    return value.ToString();
-}
 
 static string GetContentType(string objectPath)
 {

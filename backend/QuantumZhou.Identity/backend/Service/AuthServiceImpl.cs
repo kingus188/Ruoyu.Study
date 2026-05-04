@@ -97,7 +97,8 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             Phone = credential.Phone,
             Code = credential.Code,
             WechatCode = credential.WechatCode,
-            RefreshToken = credential.RefreshToken
+            RefreshToken = credential.RefreshToken,
+            AppId = request.AppId
         });
 
         if (!validationResult.IsSuccess)
@@ -120,7 +121,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         var accessToken = _tokenService.GenerateJwtToken(claims, rsaKey, _jwtOptions.TokenExpirationHours);
         var expiresAt = DateTimeOffset.UtcNow.AddHours(_jwtOptions.TokenExpirationHours).ToUnixTimeSeconds();
 
-        var newRefreshToken = await HandleRefreshTokenAsync(request.GrantType, credential.RefreshToken, account);
+        var newRefreshToken = await HandleRefreshTokenAsync(request.GrantType, credential.RefreshToken, account, request.AppId);
 
         var roles = claims.Where(c => c.Type == ClaimTypes.Role).Select(c => c.Value).ToList();
         var permissions = claims.Where(c => c.Type == IdentityConstants.ClaimPermission).Select(c => c.Value).ToList();
@@ -282,17 +283,17 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         }
     }
 
-    private async Task<string?> HandleRefreshTokenAsync(string grantType, string? existingRefreshToken, AccountEntity account)
+    private async Task<string?> HandleRefreshTokenAsync(string grantType, string? existingRefreshToken, AccountEntity account, string? appId)
     {
         if (grantType is IdentityConstants.GrantTypePassword or IdentityConstants.GrantTypeSms or IdentityConstants.GrantTypeWechat)
         {
-            return await GenerateRefreshTokenAsync(account);
+            return await GenerateRefreshTokenAsync(account, appId);
         }
 
         if (grantType == IdentityConstants.GrantTypeRefreshToken && !string.IsNullOrEmpty(existingRefreshToken))
         {
             await RevokeRefreshTokenInternalAsync(existingRefreshToken);
-            return await GenerateRefreshTokenAsync(account);
+            return await GenerateRefreshTokenAsync(account, appId);
         }
 
         return null;
@@ -320,7 +321,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         return new TokenResponse { Success = false, Message = userMessage ?? failureReason };
     }
 
-    private async Task<string> GenerateRefreshTokenAsync(AccountEntity account)
+    private async Task<string> GenerateRefreshTokenAsync(AccountEntity account, string? appId)
     {
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
         var refreshToken = new RefreshTokenEntity
@@ -330,7 +331,8 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             TokenValue = token,
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(_refreshTokenOptions.RefreshTokenExpirationDays),
-            IsRevoked = false
+            IsRevoked = false,
+            AppId = appId
         };
 
         await _refreshTokenRepository.AddAsync(refreshToken);

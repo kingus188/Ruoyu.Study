@@ -73,6 +73,7 @@ public class IdentityDbContext : DbContext
             entity.Property(e => e.ExpiresAt).HasColumnName("expires_at").HasColumnType("timestamptz");
             entity.Property(e => e.IsRevoked).HasColumnName("is_revoked");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasColumnType("timestamptz");
+            entity.Property(e => e.AppId).HasColumnName("app_id").HasMaxLength(IdentityConstants.MaxAppIdLength);
             entity.HasIndex(e => e.TokenValue).IsUnique();
         });
 
