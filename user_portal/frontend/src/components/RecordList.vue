@@ -1705,6 +1705,16 @@ const handleDetailDelete = () => {
   transform: scale(1.1);
 }
 
+/* 移动端：删除按钮移到左下角，避免与右上角关闭按钮重叠 */
+@media (max-width: 767px) {
+  .image-delete-btn {
+    top: auto;
+    bottom: 48px;
+    left: 12px;
+    right: auto;
+  }
+}
+
 .image-zoom-hint {
   position: absolute;
   bottom: 12px;
