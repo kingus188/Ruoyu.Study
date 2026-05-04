@@ -279,10 +279,11 @@
                     </div>
                   </div>
 
-                  <div v-if="displayThumbnailUrls.length > 1" class="thumbnail-strip">
+                  <div v-if="displayThumbnailUrls.length > 1" ref="thumbnailStrip" class="thumbnail-strip">
                     <div
                       v-for="(thumb, idx) in displayThumbnailUrls"
                       :key="idx"
+                      ref="thumbnailItems"
                       class="thumbnail-item"
                       :class="{ active: idx === currentImageIndex }"
                       @click="currentImageIndex = idx"
@@ -481,6 +482,8 @@ const previewImageUrls = ref([])
 const showReuploadDialog = ref(false)
 const reuploadTarget = ref(null)
 const reuploadInputRef = ref(null)
+const thumbnailStrip = ref(null)
+const thumbnailItems = ref([])
 
 // Toast 状态
 const toastVisible = ref(false)
@@ -927,14 +930,33 @@ const closeDetail = () => {
   document.body.style.overflow = ''
 }
 
+const scrollThumbnailIntoView = (index) => {
+  if (!thumbnailStrip.value || !thumbnailItems.value[index]) return
+  const strip = thumbnailStrip.value
+  const item = thumbnailItems.value[index]
+  const stripRect = strip.getBoundingClientRect()
+  const itemRect = item.getBoundingClientRect()
+
+  const itemLeft = itemRect.left - stripRect.left + strip.scrollLeft
+  const itemRight = itemLeft + itemRect.width
+
+  if (itemLeft < strip.scrollLeft) {
+    strip.scrollTo({ left: itemLeft - 8, behavior: 'smooth' })
+  } else if (itemRight > strip.scrollLeft + stripRect.width) {
+    strip.scrollTo({ left: itemRight - stripRect.width + 8, behavior: 'smooth' })
+  }
+}
+
 const prevImage = () => {
   if (!displayImageUrls.value.length) return
   currentImageIndex.value = (currentImageIndex.value - 1 + displayImageUrls.value.length) % displayImageUrls.value.length
+  scrollThumbnailIntoView(currentImageIndex.value)
 }
 
 const nextImage = () => {
   if (!displayImageUrls.value.length) return
   currentImageIndex.value = (currentImageIndex.value + 1) % displayImageUrls.value.length
+  scrollThumbnailIntoView(currentImageIndex.value)
 }
 
 const openImagePreview = () => {
