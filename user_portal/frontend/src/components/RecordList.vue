@@ -256,27 +256,29 @@
                         <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
                       </svg>
                     </div>
-                    <div class="image-zoom-hint">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="11" cy="11" r="8"/>
-                        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                        <line x1="11" y1="8" x2="11" y2="14"/>
-                        <line x1="8" y1="11" x2="14" y2="11"/>
-                      </svg>
-                      <span>查看原图</span>
-                    </div>
-                    <div v-if="displayImageUrls.length > 1" class="image-nav-overlay" @click.stop>
-                      <button class="nav-btn prev" @click="prevImage">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                          <polyline points="15 18 9 12 15 6"/>
+                    <div class="image-bottom-bar" @click.stop>
+                      <div v-if="displayImageUrls.length > 1" class="image-nav-overlay">
+                        <button class="nav-btn prev" @click="prevImage">
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="15 18 9 12 15 6"/>
+                          </svg>
+                        </button>
+                        <span class="image-counter">{{ currentImageIndex + 1 }} / {{ displayImageUrls.length }}</span>
+                        <button class="nav-btn next" @click="nextImage">
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="9 18 15 12 9 6"/>
+                          </svg>
+                        </button>
+                      </div>
+                      <div class="image-zoom-hint">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <circle cx="11" cy="11" r="8"/>
+                          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                          <line x1="11" y1="8" x2="11" y2="14"/>
+                          <line x1="8" y1="11" x2="14" y2="11"/>
                         </svg>
-                      </button>
-                      <span class="image-counter">{{ currentImageIndex + 1 }} / {{ displayImageUrls.length }}</span>
-                      <button class="nav-btn next" @click="nextImage">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                          <polyline points="9 18 15 12 9 6"/>
-                        </svg>
-                      </button>
+                        <span>查看原图</span>
+                      </div>
                     </div>
                   </div>
 
@@ -1792,50 +1794,20 @@ const handleDetailDelete = () => {
   transform: scale(1.1);
 }
 
-/* 移动端：删除按钮移到左下角，避免与右上角关闭按钮重叠 */
-@media (max-width: 767px) {
-  .image-delete-btn {
-    top: auto;
-    bottom: 56px;
-    left: 12px;
-    right: auto;
-  }
-}
-
-.image-zoom-hint {
+/* 移动端：删除按钮移到左上角，避免与底部导航重叠 */
+.image-bottom-bar {
   position: absolute;
   bottom: 12px;
+  left: 12px;
   right: 12px;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px 10px;
-  background: rgba(68, 64, 60, 0.65);
-  backdrop-filter: blur(8px);
-  border-radius: 8px;
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 500;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  pointer-events: none;
-}
-
-.detail-image-wrapper:hover .image-zoom-hint {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .image-zoom-hint {
-    opacity: 1;
-  }
+  justify-content: space-between;
+  gap: 8px;
+  z-index: 5;
 }
 
 .image-nav-overlay {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1869,6 +1841,61 @@ const handleDetailDelete = () => {
   font-weight: 500;
   min-width: 40px;
   text-align: center;
+}
+
+.image-zoom-hint {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  background: rgba(68, 64, 60, 0.65);
+  backdrop-filter: blur(8px);
+  border-radius: 8px;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.detail-image-wrapper:hover .image-zoom-hint {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .image-zoom-hint {
+    opacity: 1;
+  }
+}
+
+/* 移动端：底部栏改为垂直堆叠，避免拥挤 */
+@media (max-width: 767px) {
+  .image-bottom-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
+  }
+
+  .image-nav-overlay {
+    align-self: center;
+    order: 2;
+  }
+
+  .image-zoom-hint {
+    align-self: flex-end;
+    order: 1;
+  }
+
+  .image-delete-btn {
+    top: 12px;
+    left: 12px;
+    right: auto;
+  }
 }
 
 .thumbnail-strip {

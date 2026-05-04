@@ -33,8 +33,8 @@
         <div class="status-tag" :class="getStatusTagClass(record)">
           {{ getStatusLabel(record) }}
         </div>
+        <span class="upload-time">{{ formatTime(record.createdAt) }}</span>
       </div>
-      <span class="upload-time">{{ formatTime(record.createdAt) }}</span>
 
       <div class="info-tags-row">
         <span v-if="record.subject" class="subject-pill" :class="getSubjectClass(record.subject)">{{ record.subject }}</span>
@@ -382,13 +382,13 @@ const handleDelete = () => {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 6px;
+  gap: 4px;
 }
 
 .info-header {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: space-between;
 }
 
 .status-tag {
@@ -442,14 +442,12 @@ const handleDelete = () => {
 }
 
 .upload-time {
-  position: absolute;
-  top: 14px;
-  right: 14px;
   font-size: 11px;
   color: #a8a29e;
   background: rgba(250, 250, 249, 0.8);
   padding: 2px 6px;
   border-radius: 6px;
+  flex-shrink: 0;
 }
 
 .info-body {
