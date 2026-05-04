@@ -1,0 +1,415 @@
+using Grpc.Core;
+using Microsoft.AspNetCore.Mvc;
+using Ruoyu.Study.Student.Contract.Protos;
+using WebApi.Models;
+
+namespace WebApi.Controllers;
+
+[Route("api")]
+[ApiController]
+public class UploadRecordController : ControllerBase
+{
+    private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
+    private readonly ILogger<UploadRecordController> _logger;
+
+    public UploadRecordController(
+        StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
+        ILogger<UploadRecordController> logger)
+    {
+        _studentClient = studentClient;
+        _logger = logger;
+    }
+
+    [HttpGet("pending/list")]
+    public async Task<IActionResult> PendingList(CancellationToken cancellationToken)
+    {
+        var studentId = Request.Query["studentId"].ToString();
+        if (string.IsNullOrWhiteSpace(studentId))
+        {
+            return BadRequest(new PendingListResponse
+            {
+                Success = false,
+                Message = "缺少学生ID"
+            });
+        }
+
+        var page = int.TryParse(Request.Query["page"], out var p) ? p : 1;
+        var pageSize = int.TryParse(Request.Query["pageSize"], out var ps) ? ps : 10;
+        if (pageSize <= 0) pageSize = 10;
+        if (pageSize > 50) pageSize = 50;
+
+        try
+        {
+            var items = new List<PendingItem>();
+
+            var taskItems = new List<PendingItem>();
+
+            var statusList = new[] { 1, 4 };
+            foreach (var statusVal in statusList)
+            {
+                var grpcRequest = new GetUploadRecordsRequest
+                {
+                    StudentId = studentId,
+                    Status = (Ruoyu.Study.Student.Contract.Protos.UploadStatus)statusVal,
+                    Page = page,
+                    PageSize = pageSize,
+                };
+
+                var grpcResponse = await _studentClient.GetUploadRecordsAsync(grpcRequest, cancellationToken: cancellationToken);
+
+                foreach (var record in grpcResponse.Items)
+                {
+                    var statusStr = Mappings.UploadStatusToString((int)record.Status);
+
+                    var item = new PendingItem
+                    {
+                        RecordType = "upload",
+                        SortOrder = statusVal == 4 ? 1 : 2,
+                        Id = record.Id,
+                        Status = statusStr,
+                        CreatedAt = record.CreatedAt,
+                        Comments = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
+                        ImageCount = record.ImagePaths.Count,
+                    };
+
+                    if (record.Status == Ruoyu.Study.Student.Contract.Protos.UploadStatus.Failed)
+                    {
+                        item.FailReason = "图片处理失败，请重新上传";
+                    }
+
+                    if (record.ImagePaths.Count > 0)
+                    {
+                        item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=small";
+                        item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=medium";
+                        item.ThumbnailUrls = record.ImagePaths
+                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
+                            .ToList();
+                        item.ImageUrls = record.ImagePaths
+                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
+                            .ToList();
+                    }
+
+                    items.Add(item);
+                }
+            }
+
+            var allItems = taskItems
+                .Concat(items)
+                .OrderBy(i => i.SortOrder)
+                .ThenByDescending(i => i.CreatedAt)
+                .ToList();
+
+            var totalCount = allItems.Count;
+            var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
+            var pagedItems = allItems.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
+            return Ok(new PendingListResponse
+            {
+                Success = true,
+                Total = totalCount,
+                TotalPages = totalPages,
+                Page = page,
+                PageSize = pageSize,
+                Data = pagedItems,
+            });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "待处理列表查询失败, StudentId: {StudentId}", studentId);
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
+    [HttpGet("upload-record/list")]
+    public async Task<IActionResult> UploadRecordList(CancellationToken cancellationToken)
+    {
+        var studentId = Request.Query["studentId"].ToString();
+        if (string.IsNullOrWhiteSpace(studentId))
+        {
+            return BadRequest(new UploadRecordListResponse
+            {
+                Success = false,
+                Message = "缺少学生ID"
+            });
+        }
+
+        var page = int.TryParse(Request.Query["page"], out var p) ? p : 1;
+        var pageSize = int.TryParse(Request.Query["pageSize"], out var ps) ? ps : 10;
+        if (pageSize <= 0) pageSize = 10;
+        if (pageSize > 50) pageSize = 50;
+
+        var category = Request.Query["category"].ToString();
+
+        try
+        {
+            var items = new List<UploadRecordItem>();
+            var totalCount = 0;
+
+            if (category == "pending")
+            {
+                var statusList = new[] { 1, 2, 4 };
+                foreach (var statusVal in statusList)
+                {
+                    var grpcRequest = new GetUploadRecordsRequest
+                    {
+                        StudentId = studentId,
+                        Status = (Ruoyu.Study.Student.Contract.Protos.UploadStatus)statusVal,
+                        Page = 1,
+                        PageSize = 50,
+                    };
+
+                    var grpcResponse = await _studentClient.GetUploadRecordsAsync(grpcRequest, cancellationToken: cancellationToken);
+
+                    foreach (var record in grpcResponse.Items)
+                    {
+                        var statusStr = Mappings.UploadStatusToString((int)record.Status);
+                        var item = new UploadRecordItem
+                        {
+                            Id = record.Id,
+                            Status = statusStr,
+                            CreatedAt = record.CreatedAt,
+                            ImageCount = record.ImagePaths.Count,
+                            Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
+                            FailReason = record.Status == Ruoyu.Study.Student.Contract.Protos.UploadStatus.Failed ? "图片处理失败，请重新上传" : null,
+                        };
+
+                        if (record.ImagePaths.Count > 0)
+                        {
+                            item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=small";
+                            item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=medium";
+                            item.ThumbnailUrls = record.ImagePaths
+                                .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
+                                .ToList();
+                            item.ImageUrls = record.ImagePaths
+                                .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
+                                .ToList();
+                        }
+
+                        items.Add(item);
+                    }
+
+                    totalCount += (int)grpcResponse.TotalCount;
+                }
+
+                items = items.OrderByDescending(i => i.CreatedAt).ToList();
+            }
+            else
+            {
+                var grpcRequest = new GetUploadRecordsRequest
+                {
+                    StudentId = studentId,
+                    Status = (Ruoyu.Study.Student.Contract.Protos.UploadStatus)0,
+                    Page = page,
+                    PageSize = pageSize,
+                };
+
+                var grpcResponse = await _studentClient.GetUploadRecordsAsync(grpcRequest, cancellationToken: cancellationToken);
+                totalCount = (int)grpcResponse.TotalCount;
+
+                foreach (var record in grpcResponse.Items)
+                {
+                    var statusStr = Mappings.UploadStatusToString((int)record.Status);
+                    var item = new UploadRecordItem
+                    {
+                        Id = record.Id,
+                        Status = statusStr,
+                        CreatedAt = record.CreatedAt,
+                        ImageCount = record.ImagePaths.Count,
+                        Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
+                        FailReason = record.Status == Ruoyu.Study.Student.Contract.Protos.UploadStatus.Failed ? "图片处理失败，请重新上传" : null,
+                    };
+
+                    if (record.ImagePaths.Count > 0)
+                    {
+                        item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=small";
+                        item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=medium";
+                        item.ThumbnailUrls = record.ImagePaths
+                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
+                            .ToList();
+                        item.ImageUrls = record.ImagePaths
+                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
+                            .ToList();
+                    }
+
+                    items.Add(item);
+                }
+            }
+
+            var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
+
+            return Ok(new UploadRecordListResponse
+            {
+                Success = true,
+                Total = totalCount,
+                TotalPages = totalPages,
+                Page = page,
+                PageSize = pageSize,
+                Data = items,
+            });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "上传记录列表查询失败, StudentId: {StudentId}", studentId);
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
+    [HttpGet("upload-record/{id}")]
+    public async Task<IActionResult> GetUploadRecord(string id, CancellationToken cancellationToken)
+    {
+        var studentId = Request.Query["studentId"].ToString();
+        if (string.IsNullOrWhiteSpace(studentId))
+        {
+            return BadRequest(new UploadRecordDetailResponse
+            {
+                Success = false,
+                Message = "缺少学生ID"
+            });
+        }
+
+        try
+        {
+            var grpcRequest = new GetUploadRecordRequest
+            {
+                RecordId = id,
+                StudentId = studentId,
+            };
+
+            var record = await _studentClient.GetUploadRecordAsync(grpcRequest, cancellationToken: cancellationToken);
+
+            if (record == null || string.IsNullOrWhiteSpace(record.Id))
+            {
+                return Ok(new UploadRecordDetailResponse
+                {
+                    Success = false,
+                    Message = "记录不存在"
+                });
+            }
+
+            var statusStr = Mappings.UploadStatusToString((int)record.Status);
+            var item = new UploadRecordItem
+            {
+                Id = record.Id,
+                Status = statusStr,
+                CreatedAt = record.CreatedAt,
+                ImageCount = record.ImagePaths.Count,
+                Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
+                FailReason = record.Status == Ruoyu.Study.Student.Contract.Protos.UploadStatus.Failed ? "图片处理失败，请重新上传" : null,
+            };
+
+            if (record.ImagePaths.Count > 0)
+            {
+                item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=small";
+                item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=medium";
+                item.ThumbnailUrls = record.ImagePaths
+                    .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
+                    .ToList();
+                item.ImageUrls = record.ImagePaths
+                    .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
+                    .ToList();
+            }
+
+            return Ok(new UploadRecordDetailResponse
+            {
+                Success = true,
+                Data = item,
+            });
+        }
+        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
+        {
+            return Ok(new UploadRecordDetailResponse
+            {
+                Success = false,
+                Message = "记录不存在"
+            });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "上传记录详情查询失败, Id: {Id}", id);
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
+    [HttpDelete("upload-record/{id}/image/{imageIndex}")]
+    public async Task<IActionResult> DeleteImageFromRecord(string id, int imageIndex, CancellationToken cancellationToken)
+    {
+        var studentId = Request.Query["studentId"].ToString();
+        if (string.IsNullOrWhiteSpace(studentId))
+        {
+            return BadRequest(new { success = false, message = "缺少学生ID" });
+        }
+
+        try
+        {
+            var grpcRequest = new RemoveImageFromRecordRequest
+            {
+                RecordId = id,
+                StudentId = studentId,
+                ImageIndex = imageIndex,
+            };
+
+            var result = await _studentClient.RemoveImageFromRecordAsync(grpcRequest, cancellationToken: cancellationToken);
+
+            return Ok(new
+            {
+                success = result.Success,
+                message = result.Message,
+                recordDeleted = result.RecordDeleted,
+                imageCount = result.RemainingImageCount,
+            });
+        }
+        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
+        {
+            return Ok(new { success = false, message = "记录不存在或无权操作" });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "删除图片失败, RecordId: {Id}, ImageIndex: {Index}", id, imageIndex);
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
+    [HttpDelete("upload-record/{id}")]
+    public async Task<IActionResult> DeleteUploadRecord(string id, CancellationToken cancellationToken)
+    {
+        var studentId = Request.Query["studentId"].ToString();
+        if (string.IsNullOrWhiteSpace(studentId))
+        {
+            return BadRequest(new UploadRecordDeleteResponse
+            {
+                Success = false,
+                Message = "缺少学生ID"
+            });
+        }
+
+        try
+        {
+            var deleteRequest = new DeleteUploadRecordRequest
+            {
+                RecordId = id,
+                StudentId = studentId,
+            };
+
+            await _studentClient.DeleteUploadRecordAsync(deleteRequest, cancellationToken: cancellationToken);
+
+            return Ok(new UploadRecordDeleteResponse
+            {
+                Success = true,
+                Message = "删除成功"
+            });
+        }
+        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
+        {
+            return Ok(new UploadRecordDeleteResponse
+            {
+                Success = false,
+                Message = "记录不存在或无权操作"
+            });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "上传记录删除失败, Id: {Id}", id);
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+}
