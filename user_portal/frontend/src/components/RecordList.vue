@@ -1664,6 +1664,15 @@ const handleDetailDelete = () => {
   transform: scale(1.05);
 }
 
+@media (max-width: 767px) {
+  .detail-close {
+    top: 12px;
+    right: 12px;
+    width: 32px;
+    height: 32px;
+  }
+}
+
 @media (min-width: 1024px) {
   .detail-close {
     top: 20px;
