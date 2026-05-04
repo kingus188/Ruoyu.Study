@@ -6,6 +6,23 @@
       <BrandHeader />
 
       <Transition name="fade">
+        <button
+          v-if="isLoggedIn && isTeacher"
+          class="teacher-portal-link"
+          @click="navigateToTeacherPortal"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+          </svg>
+          <span>教师端</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </button>
+      </Transition>
+
+      <Transition name="fade">
         <div v-if="showStudentBar" class="current-student-bar" @click="handleStudentBarClick">
           <div class="student-bar-content">
             <div class="student-bar-info">
@@ -102,7 +119,7 @@ import StudentSelector from './components/StudentSelector.vue'
 import ToastDisplay from './components/ToastDisplay.vue'
 import { useAuth } from './composables/useAuth'
 
-const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession, pendingAction } = useAuth()
+const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession, pendingAction, isTeacher, navigateToTeacherPortal } = useAuth()
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
 const currentTab = ref<'upload' | 'list'>('upload')
@@ -215,6 +232,40 @@ watch(isLoggedIn, (newVal) => {
   flex-direction: column;
   align-items: center;
   width: 100%;
+}
+
+.teacher-portal-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 14px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(231, 229, 228, 0.6);
+  border-radius: 100px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #57534e;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 8px rgba(68, 64, 60, 0.04);
+  margin-bottom: 8px;
+}
+
+.teacher-portal-link:hover {
+  background: rgba(255, 255, 255, 0.95);
+  color: #44403c;
+  box-shadow: 0 4px 12px rgba(68, 64, 60, 0.08);
+}
+
+.teacher-portal-link:active {
+  transform: scale(0.97);
+}
+
+.teacher-portal-link svg {
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .current-student-bar {

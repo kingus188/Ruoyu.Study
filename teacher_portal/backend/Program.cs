@@ -139,8 +139,13 @@ app.MapPost("/api/auth/sms-login", async (
 
         if (!isTeacher)
         {
-            logger.LogWarning("Teacher role not found in JWT for phone {Phone}, callback may not be registered", request.Phone);
-            isTeacher = true;
+            logger.LogError("Teacher role not found in JWT for phone {Phone}, callback may not be registered or failed", request.Phone);
+            return Results.Ok(new TeacherLoginResponse
+            {
+                Success = false,
+                Message = "教师权限验证失败，请确认回调服务已正确配置",
+                IsTeacher = false
+            });
         }
 
         var loginResult = new TeacherLoginResponse
@@ -193,6 +198,125 @@ app.MapPost("/api/auth/callback", (
     {
         Roles = ["teacher"]
     });
+});
+
+app.MapPost("/api/auth/sso", async (
+    HttpContext httpContext,
+    AuthGrpcService.AuthGrpcServiceClient authClient,
+    TeacherDbService teacherDb,
+    IConfiguration configuration,
+    ILogger<Program> logger) =>
+{
+    var allowedOrigins = configuration.GetSection("Sso:AllowedOrigins").Get<string[]>()
+        ?? ["http://localhost:5173"];
+    var origin = httpContext.Request.Headers.Origin.ToString();
+    if (!string.IsNullOrWhiteSpace(origin) && !allowedOrigins.Contains(origin))
+    {
+        logger.LogWarning("SSO request rejected from disallowed origin: {Origin}", origin);
+        return Results.Forbid();
+    }
+
+    var refreshToken = httpContext.Request.Form["refreshToken"].ToString();
+    if (string.IsNullOrWhiteSpace(refreshToken))
+    {
+        return Results.BadRequest("Missing refresh token");
+    }
+
+    try
+    {
+        var grpcRequest = new GetTokenRequest
+        {
+            GrantType = "refresh_token",
+            AppId = configuration["IdentityService:AppId"],
+            AppSecret = configuration["IdentityService:AppSecret"],
+            RefreshToken = new RefreshTokenCredential
+            {
+                RefreshToken = refreshToken
+            }
+        };
+
+        var response = await authClient.GetTokenAsync(grpcRequest);
+
+        if (!response.Success)
+        {
+            logger.LogWarning("SSO token exchange failed: {Message}", response.Message);
+            return Results.Content(
+                "<html><body><script>" +
+                "localStorage.removeItem('teacherAuthToken');" +
+                "localStorage.removeItem('teacherRefreshToken');" +
+                "localStorage.removeItem('teacherData');" +
+                "window.location.href='/?sso=failed';" +
+                "</script></body></html>",
+                "text/html");
+        }
+
+        var isTeacher = response.UserInfo?.Roles.Any(r =>
+            string.Equals(r, "teacher", StringComparison.OrdinalIgnoreCase)) ?? false;
+
+        if (!isTeacher)
+        {
+            logger.LogWarning("SSO user {UserId} does not have teacher role", response.UserInfo?.UserId);
+            return Results.Content(
+                "<html><body><script>" +
+                "localStorage.removeItem('teacherAuthToken');" +
+                "localStorage.removeItem('teacherRefreshToken');" +
+                "localStorage.removeItem('teacherData');" +
+                "window.location.href='/?sso=no_permission';" +
+                "</script></body></html>",
+                "text/html");
+        }
+
+        var accessToken = response.AccessToken;
+        var newRefreshToken = response.RefreshToken;
+        var userInfoJson = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            userId = response.UserInfo?.UserId ?? "",
+            username = response.UserInfo?.Username ?? "",
+            phone = "",
+            authMethod = response.UserInfo?.AuthMethod ?? "",
+            roles = response.UserInfo?.Roles.ToList() ?? []
+        });
+
+        logger.LogInformation("SSO login success for user {UserId}", response.UserInfo?.UserId);
+
+        return Results.Content(
+            "<html><body><script>" +
+            $"localStorage.setItem('teacherAuthToken', '{accessToken}');" +
+            $"localStorage.setItem('teacherRefreshToken', '{newRefreshToken}');" +
+            $"localStorage.setItem('teacherData', JSON.stringify({{userInfo: {userInfoJson}, isTeacher: true}}));" +
+            "window.location.href='/';" +
+            "</script></body></html>",
+            "text/html");
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "SSO token exchange error");
+        return Results.Content(
+            "<html><body><script>" +
+            "window.location.href='/?sso=error';" +
+            "</script></body></html>",
+            "text/html");
+    }
+});
+
+app.MapGet("/api/auth/check-teacher", (
+    HttpContext httpContext,
+    TeacherDbService teacherDb,
+    IConfiguration configuration) =>
+{
+    var authResult = ValidateAdminRequest(httpContext, configuration);
+    if (authResult != null) return authResult;
+
+    var userId = httpContext.Request.Query["userId"].ToString();
+    var phone = httpContext.Request.Query["phone"].ToString();
+
+    var isTeacher = false;
+    if (!string.IsNullOrWhiteSpace(userId))
+        isTeacher = teacherDb.IsTeacherByUserId(userId);
+    if (!isTeacher && !string.IsNullOrWhiteSpace(phone))
+        isTeacher = teacherDb.IsTeacherByPhone(phone);
+
+    return Results.Ok(new { isTeacher });
 });
 
 app.MapGet("/api/auth/me", (

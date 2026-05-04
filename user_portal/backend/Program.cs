@@ -2,7 +2,7 @@ using Grpc.Core;
 using Grpc.Net.Client;
 using Microsoft.AspNetCore.Http.Features;
 using QuantumZhou.Identity.Contract.Protos;
-using Ruoyu.Study.Mistake.Components.Oss;
+using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.Student.Contract.Protos;
 using WebApi.Models;
@@ -361,6 +361,83 @@ app.MapGet("/api/auth/me", async (
     {
         logger.LogWarning(ex, "Token 解析失败");
         return Results.Unauthorized();
+    }
+});
+
+app.MapGet("/api/auth/check-teacher", async (
+    HttpContext httpContext,
+    IConfiguration configuration,
+    ILogger<Program> logger) =>
+{
+    var authHeader = httpContext.Request.Headers.Authorization.ToString();
+    if (string.IsNullOrWhiteSpace(authHeader) || !authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+    {
+        return Results.Unauthorized();
+    }
+
+    var token = authHeader["Bearer ".Length..].Trim();
+    if (string.IsNullOrWhiteSpace(token))
+    {
+        return Results.Unauthorized();
+    }
+
+    try
+    {
+        var parts = token.Split('.');
+        if (parts.Length < 2)
+        {
+            return Results.Unauthorized();
+        }
+
+        var payload = parts[1];
+        var padding = payload.Length % 4;
+        if (padding > 0) payload += new string('=', 4 - padding);
+        var jsonBytes = Convert.FromBase64String(payload.Replace('-', '+').Replace('_', '/'));
+        var claims = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(jsonBytes);
+
+        var userId = ExtractClaim(claims, "sub")
+                     ?? ExtractClaim(claims, "userId")
+                     ?? ExtractClaim(claims, "user_id")
+                     ?? ExtractClaim(claims, "nameid")
+                     ?? ExtractClaim(claims, "nameidentifier")
+                     ?? ExtractClaim(claims, "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier");
+
+        var phone = ExtractClaim(claims, "phone")
+                    ?? ExtractClaim(claims, "phone_number")
+                    ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Results.Ok(new { isTeacher = false });
+        }
+
+        var teacherPortalUrl = configuration["TeacherPortal:Url"] ?? "http://localhost:5004";
+        var adminApiKey = configuration["TeacherPortal:AdminApiKey"] ?? "";
+
+        if (string.IsNullOrWhiteSpace(adminApiKey))
+        {
+            return Results.Ok(new { isTeacher = false });
+        }
+
+        using var httpClient = new HttpClient();
+        httpClient.DefaultRequestHeaders.Add("X-Admin-Key", adminApiKey);
+        httpClient.Timeout = TimeSpan.FromSeconds(3);
+
+        var response = await httpClient.GetAsync(
+            $"{teacherPortalUrl}/api/auth/check-teacher?userId={Uri.EscapeDataString(userId)}&phone={Uri.EscapeDataString(phone)}");
+
+        if (response.IsSuccessStatusCode)
+        {
+            var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            return Results.Ok(new { isTeacher = result.GetProperty("isTeacher").GetBoolean() });
+        }
+
+        return Results.Ok(new { isTeacher = false });
+    }
+    catch (Exception ex)
+    {
+        logger.LogWarning(ex, "Check-teacher request failed");
+        return Results.Ok(new { isTeacher = false });
     }
 });
 

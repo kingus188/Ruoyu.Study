@@ -87,6 +87,9 @@ export function useAuth() {
     if (data.accessToken) {
       localStorage.setItem('teacherAuthToken', data.accessToken)
     }
+    if (data.refreshToken) {
+      localStorage.setItem('teacherRefreshToken', data.refreshToken)
+    }
     saveTeacherData()
 
     return data
@@ -98,6 +101,7 @@ export function useAuth() {
     authToken.value = null
     isTeacher.value = false
     localStorage.removeItem('teacherAuthToken')
+    localStorage.removeItem('teacherRefreshToken')
     localStorage.removeItem(TEACHER_DATA_KEY)
   }
 

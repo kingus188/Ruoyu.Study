@@ -10,6 +10,7 @@ const hasStudent = ref(true)
 const selectedStudent = ref<Student | null>(null)
 const showStudentSelector = ref(false)
 const pendingAction = ref<PendingAction>(null)
+const isTeacher = ref(false)
 
 const LAST_SELECTED_STUDENT_KEY = 'lastSelectedStudentId'
 const USER_DATA_KEY = 'userData'
@@ -159,7 +160,12 @@ export function useAuth() {
     if (data.accessToken) {
       localStorage.setItem('authToken', data.accessToken)
     }
+    if (data.refreshToken) {
+      localStorage.setItem('refreshToken', data.refreshToken)
+    }
     saveUserData()
+
+    checkTeacherPermission()
 
     return data
   }
@@ -172,8 +178,10 @@ export function useAuth() {
     hasStudent.value = true
     selectedStudent.value = null
     defaultStudentId.value = null
+    isTeacher.value = false
     localStorage.removeItem(LAST_SELECTED_STUDENT_KEY)
     localStorage.removeItem('authToken')
+    localStorage.removeItem('refreshToken')
     localStorage.removeItem(USER_DATA_KEY)
   }
 
@@ -235,6 +243,52 @@ export function useAuth() {
     return response
   }
 
+  const checkTeacherPermission = async () => {
+    const token = authToken.value || localStorage.getItem('authToken')
+    if (!token) {
+      isTeacher.value = false
+      return
+    }
+
+    try {
+      const response = await fetch('/api/auth/check-teacher', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        isTeacher.value = !!data.isTeacher
+      } else {
+        isTeacher.value = false
+      }
+    } catch {
+      isTeacher.value = false
+    }
+  }
+
+  const navigateToTeacherPortal = () => {
+    const refreshToken = localStorage.getItem('refreshToken')
+    if (!refreshToken) {
+      showLogin()
+      return
+    }
+
+    const teacherPortalUrl = '/teacher/api/auth/sso'
+    const form = document.createElement('form')
+    form.method = 'POST'
+    form.action = teacherPortalUrl
+    form.style.display = 'none'
+
+    const input = document.createElement('input')
+    input.type = 'hidden'
+    input.name = 'refreshToken'
+    input.value = refreshToken
+    form.appendChild(input)
+
+    document.body.appendChild(form)
+    form.submit()
+  }
+
   const restoreSession = async () => {
     const token = localStorage.getItem('authToken')
     if (!token) return
@@ -260,17 +314,19 @@ export function useAuth() {
       })
 
       if (response.ok) {
-        const data = await response.json()
-        if (data.success) {
-          userInfo.value = data.userInfo
-          students.value = data.students || []
-          hasStudent.value = data.hasStudent !== false
-          initSelectedStudent()
-          saveUserData()
+          const data = await response.json()
+          if (data.success) {
+            userInfo.value = data.userInfo
+            students.value = data.students || []
+            hasStudent.value = data.hasStudent !== false
+            initSelectedStudent()
+            saveUserData()
+          }
         }
+
+        checkTeacherPermission()
+      } catch {
       }
-    } catch {
-    }
   }
 
   return {
@@ -284,6 +340,7 @@ export function useAuth() {
     showStudentSelector,
     defaultStudentId,
     pendingAction,
+    isTeacher,
     login,
     logout,
     showLogin,
@@ -294,6 +351,8 @@ export function useAuth() {
     closeStudentSelector,
     initSelectedStudent,
     apiFetch,
+    checkTeacherPermission,
+    navigateToTeacherPortal,
     restoreSession,
   }
 }
