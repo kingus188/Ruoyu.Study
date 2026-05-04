@@ -243,6 +243,28 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         };
     }
 
+    public override async Task<RemoveImageFromRecordResponse> RemoveImageFromRecord(RemoveImageFromRecordRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
+
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        if (request.ImageIndex < 0)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Image index must be non-negative"));
+
+        var result = await _imageUploadService.RemoveImageFromRecordAsync(recordId, request.StudentId, request.ImageIndex).ConfigureAwait(false);
+
+        return new RemoveImageFromRecordResponse
+        {
+            Success = result.Success,
+            Message = result.Message ?? "",
+            RecordDeleted = result.RecordDeleted,
+            RemainingImageCount = result.RemainingImageCount,
+        };
+    }
+
     public override async Task<CheckImagesExistResponse> CheckImagesExist(CheckImagesExistRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.StudentId))

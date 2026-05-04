@@ -25,6 +25,14 @@ public class UploadImagesResult
     public List<DuplicateImageInfo> Duplicates { get; set; } = new();
 }
 
+public class RemoveImageFromRecordResult
+{
+    public bool Success { get; set; }
+    public string? Message { get; set; }
+    public bool RecordDeleted { get; set; }
+    public int RemainingImageCount { get; set; }
+}
+
 public class ImageUploadDomainService
 {
     private readonly IImageUploadRecordRepository _uploadRecordRepository;
@@ -318,6 +326,60 @@ public class ImageUploadDomainService
         }
 
         return true;
+    }
+
+    public async Task<RemoveImageFromRecordResult> RemoveImageFromRecordAsync(Guid id, string studentId, int imageIndex)
+    {
+        var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
+        if (record == null)
+        {
+            return new RemoveImageFromRecordResult { Success = false, Message = "记录不存在" };
+        }
+
+        if (record.Status == (int)UploadStatus.Processing)
+        {
+            return new RemoveImageFromRecordResult { Success = false, Message = "记录正在处理中，无法删除图片" };
+        }
+
+        if (imageIndex < 0 || imageIndex >= record.ImagePaths.Count)
+        {
+            return new RemoveImageFromRecordResult { Success = false, Message = "图片索引无效" };
+        }
+
+        var imagePath = record.ImagePaths[imageIndex];
+
+        if (record.ImagePaths.Count <= 1)
+        {
+            await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
+            await _uploadRecordRepository.DeleteAsync(id);
+            await _unitOfWork.SaveChangesAsync();
+
+            await SafeDeleteOssFileAsync(imagePath, "RemoveImageFromRecord-last-image");
+
+            return new RemoveImageFromRecordResult
+            {
+                Success = true,
+                Message = "已删除最后一张图片，记录已删除",
+                RecordDeleted = true,
+                RemainingImageCount = 0,
+            };
+        }
+
+        record.ImagePaths.RemoveAt(imageIndex);
+        record.UpdatedAt = DateTime.UtcNow;
+        await _imageFingerprintRepository.RemoveByOssPathAsync(imagePath);
+        await _uploadRecordRepository.UpdateAsync(record);
+        await _unitOfWork.SaveChangesAsync();
+
+        await SafeDeleteOssFileAsync(imagePath, "RemoveImageFromRecord");
+
+        return new RemoveImageFromRecordResult
+        {
+            Success = true,
+            Message = "图片已删除",
+            RecordDeleted = false,
+            RemainingImageCount = record.ImagePaths.Count,
+        };
     }
 
     public async Task<List<ImageExistenceResult>> CheckImagesExistAsync(string studentId, List<string> imageHashes)

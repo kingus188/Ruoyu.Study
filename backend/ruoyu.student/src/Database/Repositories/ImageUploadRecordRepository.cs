@@ -78,6 +78,19 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         return true;
     }
 
+    public async Task UpdateAsync(ImageUploadRecordModel model)
+    {
+        var entity = await _dbContext.Set<ImageUploadRecordEntity>().FindAsync(model.Id).ConfigureAwait(false);
+        if (entity == null) return;
+
+        entity.Status = model.Status;
+        entity.ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions);
+        entity.Comments = model.Comments;
+        entity.UpdatedAt = model.UpdatedAt;
+
+        _dbContext.Set<ImageUploadRecordEntity>().Update(entity);
+    }
+
     private static ImageUploadRecordModel ToModel(ImageUploadRecordEntity entity)
     {
         return new ImageUploadRecordModel

@@ -943,7 +943,6 @@ app.MapDelete("/api/upload-record/{id}/image/{imageIndex}", async (
     int imageIndex,
     HttpContext httpContext,
     StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
-    IOssService ossService,
     CancellationToken cancellationToken,
     ILogger<Program> logger) =>
 {
@@ -955,49 +954,22 @@ app.MapDelete("/api/upload-record/{id}/image/{imageIndex}", async (
 
     try
     {
-        var grpcRequest = new GetUploadRecordRequest
+        var grpcRequest = new RemoveImageFromRecordRequest
         {
             RecordId = id,
             StudentId = studentId,
+            ImageIndex = imageIndex,
         };
 
-        var record = await studentClient.GetUploadRecordAsync(grpcRequest, cancellationToken: cancellationToken);
+        var result = await studentClient.RemoveImageFromRecordAsync(grpcRequest, cancellationToken: cancellationToken);
 
-        if (record == null || string.IsNullOrWhiteSpace(record.Id))
+        return Results.Ok(new
         {
-            return Results.Ok(new { success = false, message = "记录不存在" });
-        }
-
-        if (imageIndex < 0 || imageIndex >= record.ImagePaths.Count)
-        {
-            return Results.BadRequest(new { success = false, message = "图片索引无效" });
-        }
-
-        var imagePath = record.ImagePaths[imageIndex];
-
-        try
-        {
-            await ossService.DeleteAsync(imagePath);
-            logger.LogInformation("已删除OSS图片: {Path}", imagePath);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "删除OSS图片失败: {Path}", imagePath);
-        }
-
-        if (record.ImagePaths.Count <= 1)
-        {
-            var deleteRequest = new DeleteUploadRecordRequest
-            {
-                RecordId = id,
-                StudentId = studentId,
-            };
-            await studentClient.DeleteUploadRecordAsync(deleteRequest, cancellationToken: cancellationToken);
-
-            return Results.Ok(new { success = true, message = "已删除最后一张图片，记录已删除", recordDeleted = true, imageCount = 0 });
-        }
-
-        return Results.Ok(new { success = true, message = "图片已删除", recordDeleted = false, imageCount = record.ImagePaths.Count - 1 });
+            success = result.Success,
+            message = result.Message,
+            recordDeleted = result.RecordDeleted,
+            imageCount = result.RemainingImageCount,
+        });
     }
     catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
     {

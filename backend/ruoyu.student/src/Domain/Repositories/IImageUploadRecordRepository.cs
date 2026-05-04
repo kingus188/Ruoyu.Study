@@ -13,4 +13,5 @@ public interface IImageUploadRecordRepository
     Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetListAsync(
         string studentId, int status, int page, int pageSize);
     Task<bool> DeleteAsync(Guid id);
+    Task UpdateAsync(ImageUploadRecordModel model);
 }

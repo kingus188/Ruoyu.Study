@@ -76,6 +76,7 @@ service StudentLearningGrpcService {
   rpc GetUploadRecord(GetUploadRecordRequest) returns (UploadRecordDto);
   rpc GetUploadRecords(GetUploadRecordsRequest) returns (UploadRecordsPageResult);
   rpc DeleteUploadRecord(DeleteUploadRecordRequest) returns (BoolResponse);
+  rpc RemoveImageFromRecord(RemoveImageFromRecordRequest) returns (RemoveImageFromRecordResponse);
   rpc CheckImagesExist(CheckImagesExistRequest) returns (CheckImagesExistResponse);
 }
 
@@ -342,6 +343,19 @@ message UploadRecordsPageResult {
 message DeleteUploadRecordRequest {
   string record_id = 1;
   string student_id = 2;
+}
+
+message RemoveImageFromRecordRequest {
+  string record_id = 1;
+  string student_id = 2;
+  int32 image_index = 3;
+}
+
+message RemoveImageFromRecordResponse {
+  bool success = 1;
+  string message = 2;
+  bool record_deleted = 3;
+  int32 remaining_image_count = 4;
 }
 
 message CheckImagesExistRequest {
