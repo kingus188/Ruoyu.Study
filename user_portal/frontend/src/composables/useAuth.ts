@@ -1,20 +1,21 @@
 import { ref } from 'vue'
+import type { Student, UserInfo, LoginCredentials, LoginResponse, JwtPayload, PendingAction } from '@/types'
 
 const isLoggedIn = ref(false)
 const showLoginDialog = ref(false)
-const userInfo = ref(null)
-const authToken = ref(null)
-const students = ref([])
+const userInfo = ref<UserInfo | null>(null)
+const authToken = ref<string | null>(null)
+const students = ref<Student[]>([])
 const hasStudent = ref(true)
-const selectedStudent = ref(null)
+const selectedStudent = ref<Student | null>(null)
 const showStudentSelector = ref(false)
-const pendingAction = ref(null)
+const pendingAction = ref<PendingAction>(null)
 
 const LAST_SELECTED_STUDENT_KEY = 'lastSelectedStudentId'
 const USER_DATA_KEY = 'userData'
-const defaultStudentId = ref(null)
+const defaultStudentId = ref<string | null>(null)
 
-const decodeJwtPayload = (token) => {
+const decodeJwtPayload = (token: string): JwtPayload | null => {
   try {
     const parts = token.split('.')
     if (parts.length < 2) return null
@@ -26,7 +27,7 @@ const decodeJwtPayload = (token) => {
   }
 }
 
-const isTokenExpired = (token) => {
+const isTokenExpired = (token: string): boolean => {
   const payload = decodeJwtPayload(token)
   if (!payload || !payload.exp) return false
   return Date.now() >= payload.exp * 1000
@@ -41,7 +42,7 @@ const saveUserData = () => {
   localStorage.setItem(USER_DATA_KEY, JSON.stringify(data))
 }
 
-const loadUserData = () => {
+const loadUserData = (): boolean => {
   try {
     const raw = localStorage.getItem(USER_DATA_KEY)
     if (!raw) return false
@@ -85,7 +86,7 @@ const initSelectedStudent = () => {
   defaultStudentId.value = null
 }
 
-const setDefaultStudent = async (studentId) => {
+const setDefaultStudent = async (studentId: string | null) => {
   if (studentId) {
     const prevId = defaultStudentId.value
     defaultStudentId.value = studentId
@@ -122,8 +123,8 @@ const setDefaultStudent = async (studentId) => {
 }
 
 export function useAuth() {
-  const login = async (credentials) => {
-    let response
+  const login = async (credentials: LoginCredentials): Promise<LoginResponse> => {
+    let response: Response
     try {
       response = await fetch('/api/auth/sms-login', {
         method: 'POST',
@@ -133,11 +134,11 @@ export function useAuth() {
           code: credentials.code
         })
       })
-    } catch (networkError) {
+    } catch {
       throw new Error('网络连接异常，请检查网络后重试')
     }
 
-    let data
+    let data: LoginResponse
     try {
       data = await response.json()
     } catch {
@@ -176,7 +177,7 @@ export function useAuth() {
     localStorage.removeItem(USER_DATA_KEY)
   }
 
-  const showLogin = (action = null) => {
+  const showLogin = (action: PendingAction = null) => {
     pendingAction.value = action
     showLoginDialog.value = true
   }
@@ -186,7 +187,7 @@ export function useAuth() {
     pendingAction.value = null
   }
 
-  const selectStudent = (student) => {
+  const selectStudent = (student: Student) => {
     selectedStudent.value = student
     if (student && student.id) {
       localStorage.setItem(LAST_SELECTED_STUDENT_KEY, student.id)
@@ -201,7 +202,7 @@ export function useAuth() {
     showStudentSelector.value = false
   }
 
-  const apiFetch = async (url, options = {}) => {
+  const apiFetch = async (url: string, options: RequestInit = {}): Promise<Response> => {
     const token = authToken.value || localStorage.getItem('authToken')
 
     if (!token || isTokenExpired(token)) {
@@ -211,8 +212,8 @@ export function useAuth() {
       throw new Error('登录已过期，请重新登录')
     }
 
-    const headers = {
-      ...options.headers,
+    const headers: Record<string, string> = {
+      ...(options.headers as Record<string, string> || {}),
     }
     if (token) {
       headers['Authorization'] = `Bearer ${token}`

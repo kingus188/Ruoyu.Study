@@ -84,19 +84,26 @@
   </Teleport>
 </template>
 
-<script setup>
-import { ref, computed, watch, nextTick } from 'vue'
+<script setup lang="ts">
+import { ref, computed, watch } from 'vue'
 
-const props = defineProps({
-  visible: { type: Boolean, default: false },
-  imageUrls: { type: Array, default: () => [] },
-  initialIndex: { type: Number, default: 0 },
+const props = withDefaults(defineProps<{
+  visible?: boolean
+  imageUrls?: string[]
+  initialIndex?: number
+}>(), {
+  visible: false,
+  imageUrls: () => [],
+  initialIndex: 0,
 })
 
-const emit = defineEmits(['update:visible', 'update:index'])
+const emit = defineEmits<{
+  'update:visible': [value: boolean]
+  'update:index': [value: number]
+}>()
 
-const imageContainerRef = ref(null)
-const imageRef = ref(null)
+const imageContainerRef = ref<HTMLElement | null>(null)
+const imageRef = ref<HTMLImageElement | null>(null)
 
 const currentIndex = ref(props.initialIndex)
 const scale = ref(1)
@@ -114,7 +121,7 @@ const dragStartTranslateX = ref(0)
 const dragStartTranslateY = ref(0)
 
 const lastTouchDistance = ref(0)
-const lastTouchCenter = ref({ x: 0, y: 0 })
+const lastTouchCenter = ref<{ x: number; y: number }>({ x: 0, y: 0 })
 const isPinching = ref(false)
 const isSingleTouch = ref(false)
 const touchStartTime = ref(0)
@@ -163,8 +170,8 @@ const close = () => {
   emit('update:visible', false)
 }
 
-const handleOverlayClick = (e) => {
-  if (e.target === e.currentTarget || e.target.classList.contains('preview-backdrop')) {
+const handleOverlayClick = (e: MouseEvent) => {
+  if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains('preview-backdrop')) {
     close()
   }
 }
@@ -187,13 +194,13 @@ const zoomOut = () => {
   }
 }
 
-const handleWheel = (e) => {
+const handleWheel = (e: WheelEvent) => {
   e.preventDefault()
   const delta = e.deltaY > 0 ? -zoomStep : zoomStep
   const newScale = Math.min(maxScale, Math.max(minScale, scale.value + delta))
 
   if (newScale !== scale.value) {
-    const rect = imageContainerRef.value.getBoundingClientRect()
+    const rect = imageContainerRef.value!.getBoundingClientRect()
     const mouseX = e.clientX - rect.left - rect.width / 2
     const mouseY = e.clientY - rect.top - rect.height / 2
 
@@ -209,7 +216,7 @@ const handleWheel = (e) => {
   }
 }
 
-const handleMouseDown = (e) => {
+const handleMouseDown = (e: MouseEvent) => {
   if (e.button !== 0) return
   isDragging.value = true
   dragStartX.value = e.clientX
@@ -218,7 +225,7 @@ const handleMouseDown = (e) => {
   dragStartTranslateY.value = translateY.value
 }
 
-const handleMouseMove = (e) => {
+const handleMouseMove = (e: MouseEvent) => {
   if (!isDragging.value) return
   e.preventDefault()
   const dx = e.clientX - dragStartX.value
@@ -231,20 +238,20 @@ const handleMouseUp = () => {
   isDragging.value = false
 }
 
-const getTouchDistance = (touches) => {
+const getTouchDistance = (touches: TouchList): number => {
   const dx = touches[0].clientX - touches[1].clientX
   const dy = touches[0].clientY - touches[1].clientY
   return Math.sqrt(dx * dx + dy * dy)
 }
 
-const getTouchCenter = (touches) => {
+const getTouchCenter = (touches: TouchList): { x: number; y: number } => {
   return {
     x: (touches[0].clientX + touches[1].clientX) / 2,
     y: (touches[0].clientY + touches[1].clientY) / 2,
   }
 }
 
-const handleTouchStart = (e) => {
+const handleTouchStart = (e: TouchEvent) => {
   if (e.touches.length === 2) {
     isPinching.value = true
     isSingleTouch.value = false
@@ -261,7 +268,7 @@ const handleTouchStart = (e) => {
   }
 }
 
-const handleTouchMove = (e) => {
+const handleTouchMove = (e: TouchEvent) => {
   e.preventDefault()
 
   if (e.touches.length === 2 && isPinching.value) {
@@ -291,7 +298,7 @@ const handleTouchMove = (e) => {
   }
 }
 
-const handleTouchEnd = (e) => {
+const handleTouchEnd = (e: TouchEvent) => {
   if (e.touches.length < 2) {
     isPinching.value = false
   }

@@ -10,17 +10,25 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 
-const particles = ref([])
+interface Particle {
+  id: number
+  left: number
+  top: number
+  delay: number
+  duration: number
+}
+
+const particles = ref<Particle[]>([])
 const isPaused = ref(false)
 
 const isMobile = window.matchMedia('(pointer: coarse)').matches
 const particleCount = isMobile ? 8 : 15
 
-let visibilityHandler = null
-let reduceMotionQuery = null
+let visibilityHandler: (() => void) | null = null
+let reduceMotionQuery: MediaQueryList | null = null
 
 onMounted(() => {
   particles.value = Array.from({ length: particleCount }, (_, i) => ({
@@ -42,7 +50,7 @@ onMounted(() => {
   if (reduceMotionQuery.matches) {
     isPaused.value = true
   }
-  reduceMotionQuery.addEventListener('change', (e) => {
+  reduceMotionQuery.addEventListener('change', (e: MediaQueryListEvent) => {
     if (e.matches) isPaused.value = true
     else isPaused.value = false
   })
@@ -57,7 +65,7 @@ onUnmounted(() => {
   }
 })
 
-const particleStyle = (particle) => ({
+const particleStyle = (particle: Particle): Record<string, string> => ({
   left: `${particle.left}%`,
   top: `${particle.top}%`,
   animationDelay: `${particle.delay}s`,

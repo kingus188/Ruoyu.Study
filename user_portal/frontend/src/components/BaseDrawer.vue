@@ -27,31 +27,24 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted } from 'vue'
 
-const props = defineProps({
-  visible: {
-    type: Boolean,
-    required: true,
-  },
-  maxWidth: {
-    type: String,
-    default: '420px',
-  },
-  drawerClass: {
-    type: String,
-    default: '',
-  },
-})
+const props = defineProps<{
+  visible: boolean
+  maxWidth?: string
+  drawerClass?: string
+}>()
 
-const emit = defineEmits(['close'])
+const emit = defineEmits<{
+  close: []
+}>()
 
-const drawerRef = ref(null)
+const drawerRef = ref<HTMLElement | null>(null)
 const isDragging = ref(false)
 const startY = ref(0)
 const currentTranslateY = ref(0)
-const rafId = ref(null)
+const rafId = ref<number | null>(null)
 const isDragClosing = ref(false)
 const DRAG_THRESHOLD = 80
 
@@ -59,13 +52,13 @@ const close = () => {
   emit('close')
 }
 
-const handleOverlayClick = (e) => {
+const handleOverlayClick = (e: MouseEvent) => {
   if (e.target === e.currentTarget) {
     close()
   }
 }
 
-const handleEscapeKey = (e) => {
+const handleEscapeKey = (e: KeyboardEvent) => {
   if (e.key === 'Escape' && props.visible) {
     close()
   }
@@ -95,7 +88,7 @@ onUnmounted(() => {
   }
 })
 
-const handleTouchStart = (e) => {
+const handleTouchStart = (e: TouchEvent) => {
   isDragging.value = true
   startY.value = e.touches[0].clientY
   currentTranslateY.value = 0
@@ -109,7 +102,7 @@ const handleTouchStart = (e) => {
   }
 }
 
-const handleTouchMove = (e) => {
+const handleTouchMove = (e: TouchEvent) => {
   if (!isDragging.value) return
   const deltaY = e.touches[0].clientY - startY.value
   if (deltaY > 0) {

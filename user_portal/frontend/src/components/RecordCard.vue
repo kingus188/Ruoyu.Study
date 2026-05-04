@@ -87,21 +87,46 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 
-const props = defineProps({
-  record: {
-    type: Object,
-    required: true,
-  },
-  showDelete: {
-    type: Boolean,
-    default: true,
-  },
-})
+interface RecordItem {
+  id: string
+  recordType?: string
+  type?: string
+  status: string
+  taskType?: string
+  thumbnailUrl?: string
+  imageUrl?: string
+  imageCount: number
+  subject?: string
+  grade?: string
+  gradeName?: string
+  comments?: string
+  description?: string
+  knowledgePoint?: string
+  failReason?: string
+  pdfUrl?: string
+  title?: string
+  homeworkInfo?: {
+    score: number
+    teacherComment?: string
+    correctedAt?: string
+  }
+  createdAt: string
+  [key: string]: unknown
+}
 
-const emit = defineEmits(['view-detail', 'reupload', 'delete'])
+const props = defineProps<{
+  record: RecordItem
+  showDelete?: boolean
+}>()
+
+const emit = defineEmits<{
+  'view-detail': [record: RecordItem]
+  'reupload': [record: RecordItem]
+  'delete': [record: RecordItem]
+}>()
 
 const placeholderImage = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2288%22 height=%2288%22%3E%3Crect width=%2288%22 height=%2288%22 fill=%22%23f5f5f4%22/%3E%3C/svg%3E'
 
@@ -133,11 +158,11 @@ const taskTypeLabel = computed(() => {
   return map[props.record.taskType] || '任务'
 })
 
-const handleImageError = (e) => {
-  e.target.src = placeholderImage
+const handleImageError = (e: Event) => {
+  ;(e.target as HTMLImageElement).src = placeholderImage
 }
 
-const getStatusLabel = (record) => {
+const getStatusLabel = (record: RecordItem): string => {
   if (record.recordType === 'task' || record.type === 'task') {
     const map = { pending: '待完成', completed: '已完成' }
     return map[record.status] || record.status
@@ -151,7 +176,7 @@ const getStatusLabel = (record) => {
   return map[record.status] || record.status
 }
 
-const getStatusTagClass = (record) => {
+const getStatusTagClass = (record: RecordItem): string => {
   if (record.status === 'processing') return 'processing'
   if (record.status === 'failed') return 'failed'
   if (record.status === 'user_action') return 'user_action'
@@ -162,7 +187,7 @@ const getStatusTagClass = (record) => {
   return 'default'
 }
 
-const getRecordTitle = (record) => {
+const getRecordTitle = (record: RecordItem): string => {
   if (record.recordType === 'task' || record.type === 'task') {
     return record.title || taskTypeLabel.value
   }
@@ -175,7 +200,7 @@ const getRecordTitle = (record) => {
   return '未知记录'
 }
 
-const getRecordDesc = (record) => {
+const getRecordDesc = (record: RecordItem): string => {
   if (record.recordType === 'task' || record.type === 'task') {
     return record.description || '点击查看详情'
   }

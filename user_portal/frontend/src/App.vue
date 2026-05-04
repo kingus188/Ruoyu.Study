@@ -92,8 +92,9 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, watch, computed } from 'vue'
+import type { Student } from '@/types'
 import FloatingParticles from './components/FloatingParticles.vue'
 import BrandHeader from './components/BrandHeader.vue'
 import UploadZone from './components/UploadZone.vue'
@@ -105,9 +106,9 @@ import { useAuth } from './composables/useAuth'
 const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession, pendingAction } = useAuth()
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
-const currentTab = ref('upload')
-const uploadZoneRef = ref(null)
-const recordListRef = ref(null)
+const currentTab = ref<'upload' | 'list'>('upload')
+const uploadZoneRef = ref<InstanceType<typeof UploadZone> | null>(null)
+const recordListRef = ref<InstanceType<typeof RecordList> | null>(null)
 
 restoreSession()
 
@@ -138,14 +139,14 @@ const dismissTip = () => {
   tipDismissed.value = true
 }
 
-const handleUploadSuccess = (file) => {
+const handleUploadSuccess = (file: File) => {
   console.log('Upload success:', file)
   if (currentTab.value === 'list' && recordListRef.value) {
     recordListRef.value.refresh?.()
   }
 }
 
-const handleStudentSelected = (student) => {
+const handleStudentSelected = (student: Student) => {
   console.log('Selected student:', student)
 }
 
