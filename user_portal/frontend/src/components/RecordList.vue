@@ -1606,7 +1606,7 @@ const handleDetailDelete = () => {
 }
 
 :deep(.drawer-container.detail-drawer .drawer-header) {
-  padding: 20px 20px 0;
+  padding: 12px 12px 0;
 }
 
 :deep(.drawer-container.detail-drawer .drawer-handle) {
@@ -1615,7 +1615,7 @@ const handleDetailDelete = () => {
 }
 
 :deep(.drawer-container.detail-drawer .drawer-body) {
-  padding: 16px 20px max(20px, env(safe-area-inset-bottom));
+  padding: 12px 20px max(20px, env(safe-area-inset-bottom));
 }
 
 @media (min-width: 768px) {
@@ -1636,7 +1636,7 @@ const handleDetailDelete = () => {
     max-width: 1100px;
   }
   :deep(.drawer-container.detail-drawer .drawer-header) {
-    padding: 20px 20px 0;
+    padding: 12px 12px 0;
   }
   :deep(.drawer-container.detail-drawer .drawer-body) {
     padding: 0 20px 20px;
@@ -1645,10 +1645,10 @@ const handleDetailDelete = () => {
 
 .detail-close {
   position: absolute;
-  top: 0;
-  right: 0;
-  width: 36px;
-  height: 36px;
+  top: 4px;
+  right: 4px;
+  width: 32px;
+  height: 32px;
   border: none;
   background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(12px);
@@ -1668,19 +1668,10 @@ const handleDetailDelete = () => {
   transform: scale(1.05);
 }
 
-@media (max-width: 767px) {
-  .detail-close {
-    top: -4px;
-    right: -4px;
-    width: 32px;
-    height: 32px;
-  }
-}
-
 @media (min-width: 1024px) {
   .detail-close {
-    top: 0;
-    right: 0;
+    top: 4px;
+    right: 4px;
     width: 36px;
     height: 36px;
     background: rgba(255, 255, 255, 0.9);

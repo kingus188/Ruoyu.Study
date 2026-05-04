@@ -192,7 +192,7 @@ const handleTouchEnd = () => {
 .drawer-header {
   position: relative;
   flex-shrink: 0;
-  padding: 24px 24px 0;
+  padding: 16px 16px 0;
 }
 
 .drawer-handle {
@@ -200,7 +200,7 @@ const handleTouchEnd = () => {
   height: 4px;
   background: #e7e5e4;
   border-radius: 2px;
-  margin: 12px auto 0;
+  margin: 4px auto 0;
   touch-action: pan-y;
   cursor: grab;
   flex-shrink: 0;
@@ -221,7 +221,7 @@ const handleTouchEnd = () => {
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 24px 24px 40px;
+  padding: 16px 24px 40px;
 }
 
 .modal-enter-active .drawer-overlay {

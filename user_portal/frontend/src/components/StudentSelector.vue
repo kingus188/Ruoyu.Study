@@ -147,8 +147,8 @@ const formatMeta = (student) => {
 <style scoped>
 .close-btn {
   position: absolute;
-  top: 0;
-  right: 0;
+  top: 4px;
+  right: 4px;
   width: 32px;
   height: 32px;
   border: none;
