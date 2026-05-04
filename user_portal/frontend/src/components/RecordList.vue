@@ -136,31 +136,6 @@
       </Transition>
     </Teleport>
 
-    <!-- 删除图片确认对话框 -->
-    <Teleport to="body">
-      <Transition name="modal">
-        <div v-if="showImageDeleteConfirm" class="confirm-overlay confirm-overlay--top" @click="cancelImageDelete">
-          <div class="confirm-dialog" @click.stop>
-            <div class="confirm-icon warning">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"/>
-                <line x1="12" y1="8" x2="12" y2="12"/>
-                <line x1="12" y1="16" x2="12.01" y2="16"/>
-              </svg>
-            </div>
-            <h3 class="confirm-title">确认删除</h3>
-            <p class="confirm-desc">{{ deleteImageMessage }}</p>
-            <div class="confirm-actions">
-              <button class="btn-cancel" @click="cancelImageDelete">取消</button>
-              <button class="btn-confirm" :disabled="isDeletingImage" @click="executeImageDelete">
-                {{ isDeletingImage ? '删除中...' : '删除' }}
-              </button>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
-
     <!-- 重新上传弹窗 -->
     <Teleport to="body">
       <Transition name="modal">
@@ -333,6 +308,31 @@
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <!-- 删除图片确认对话框 -->
+    <Teleport to="body">
+      <Transition name="modal">
+        <div v-if="showImageDeleteConfirm" class="confirm-overlay" style="z-index: 60" @click="cancelImageDelete">
+          <div class="confirm-dialog" @click.stop>
+            <div class="confirm-icon warning">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="8" x2="12" y2="12"/>
+                <line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+            </div>
+            <h3 class="confirm-title">确认删除</h3>
+            <p class="confirm-desc">{{ deleteImageMessage }}</p>
+            <div class="confirm-actions">
+              <button class="btn-cancel" @click="cancelImageDelete">取消</button>
+              <button class="btn-confirm" :disabled="isDeletingImage" @click="executeImageDelete">
+                {{ isDeletingImage ? '删除中...' : '删除' }}
+              </button>
             </div>
           </div>
         </div>
@@ -1312,10 +1312,6 @@ const handleDetailDelete = () => {
   align-items: center;
   justify-content: center;
   padding: 20px;
-}
-
-.confirm-overlay--top {
-  z-index: 60;
 }
 
 .confirm-dialog {
