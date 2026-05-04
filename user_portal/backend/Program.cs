@@ -643,15 +643,15 @@ app.MapGet("/api/pending/list", async (
 
         var taskItems = new List<PendingItem>();
 
-        var statusList = new[] { 1, 2, 3, 4 };
+        var statusList = new[] { 1, 4 };
         foreach (var statusVal in statusList)
         {
             var grpcRequest = new GetUploadRecordsRequest
             {
                 StudentId = studentId,
                 Status = (Ruoyu.Study.Student.Contract.Protos.UploadStatus)statusVal,
-                Page = 1,
-                PageSize = 50,
+                Page = page,
+                PageSize = pageSize,
             };
 
             var grpcResponse = await studentClient.GetUploadRecordsAsync(grpcRequest, cancellationToken: cancellationToken);
@@ -659,16 +659,14 @@ app.MapGet("/api/pending/list", async (
             foreach (var record in grpcResponse.Items)
             {
                 var statusStr = Mappings.UploadStatusToString((int)record.Status);
-                var sortOrder = record.Status == Ruoyu.Study.Student.Contract.Protos.UploadStatus.Completed ? 1 : 2;
 
                 var item = new PendingItem
                 {
                     RecordType = "upload",
-                    SortOrder = 100 + sortOrder,
+                    SortOrder = statusVal == 4 ? 1 : 2,
                     Id = record.Id,
                     Status = statusStr,
                     CreatedAt = record.CreatedAt,
-                    Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
                     Comments = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
                     ImageCount = record.ImagePaths.Count,
                 };

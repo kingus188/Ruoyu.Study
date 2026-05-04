@@ -37,18 +37,7 @@
       </div>
 
       <div class="info-body">
-        <h4 class="record-title">{{ getRecordTitle(record) }}</h4>
-        <p class="record-desc">{{ getRecordDesc(record) }}</p>
-      </div>
-
-      <div class="info-footer">
-        <div class="tags">
-          <span v-if="record.subject" class="tag subject-tag" :class="getSubjectClass(record.subject)">
-            {{ record.subject }}
-          </span>
-          <span v-if="record.gradeName || record.grade" class="tag">{{ record.gradeName || record.grade }}</span>
-          <span v-if="isTask && record.taskType" class="tag task-type-tag">{{ taskTypeLabel }}</span>
-        </div>
+        <p v-if="record.comments" class="record-comments">{{ record.comments }}</p>
       </div>
 
       <div class="card-actions">
@@ -449,24 +438,9 @@ const handleDelete = () => {
   min-width: 0;
 }
 
-.record-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: #44403c;
-  margin-bottom: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.record-card.status-failed .record-title,
-.record-card.status-user_action .record-title {
-  color: #991b1b;
-}
-
-.record-desc {
-  font-size: 12px;
-  color: #78716c;
+.record-comments {
+  font-size: 13px;
+  color: #57534e;
   line-height: 1.5;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -474,14 +448,8 @@ const handleDelete = () => {
   overflow: hidden;
 }
 
-.record-card.status-failed .record-desc,
-.record-card.status-user_action .record-desc {
-  color: #b91c1c;
-}
-
-.record-card.status-processing .record-title,
-.record-card.status-processing .record-desc {
-  color: #78716c;
+.record-card.status-failed .record-comments {
+  color: #991b1b;
 }
 
 .info-footer {
