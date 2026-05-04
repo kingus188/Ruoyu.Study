@@ -177,12 +177,14 @@
 
     <!-- 详情弹窗 -->
     <BaseDrawer :visible="showDetail" max-width="520px" drawer-class="detail-drawer" @close="closeDetail">
-      <button class="detail-close" @click="closeDetail">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="18" y1="6" x2="6" y2="18"/>
-          <line x1="6" y1="6" x2="18" y2="18"/>
-        </svg>
-      </button>
+      <template #header>
+        <button class="detail-close" @click="closeDetail">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </template>
 
       <div v-if="detailLoading" class="detail-loading">
         <div class="spinner"></div>
@@ -1601,15 +1603,19 @@ const handleDetailDelete = () => {
 
 :deep(.drawer-container.detail-drawer) {
   max-height: 85vh;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding: 20px;
-  padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+
+:deep(.drawer-container.detail-drawer .drawer-header) {
+  padding: 20px 20px 0;
 }
 
 :deep(.drawer-container.detail-drawer .drawer-handle) {
-  margin-bottom: 16px;
+  margin-bottom: 0;
   border-radius: 100px;
+}
+
+:deep(.drawer-container.detail-drawer .drawer-body) {
+  padding: 16px 20px max(20px, env(safe-area-inset-bottom));
 }
 
 @media (min-width: 768px) {
@@ -1628,15 +1634,19 @@ const handleDetailDelete = () => {
   }
   :deep(.drawer-container.detail-drawer) {
     max-width: 1100px;
-    padding: 0;
-    overflow: hidden;
+  }
+  :deep(.drawer-container.detail-drawer .drawer-header) {
+    padding: 20px 20px 0;
+  }
+  :deep(.drawer-container.detail-drawer .drawer-body) {
+    padding: 0 20px 20px;
   }
 }
 
 .detail-close {
   position: absolute;
-  top: 20px;
-  right: 20px;
+  top: 0;
+  right: 0;
   width: 36px;
   height: 36px;
   border: none;
@@ -1660,8 +1670,8 @@ const handleDetailDelete = () => {
 
 @media (max-width: 767px) {
   .detail-close {
-    top: 12px;
-    right: 12px;
+    top: -4px;
+    right: -4px;
     width: 32px;
     height: 32px;
   }
@@ -1669,8 +1679,8 @@ const handleDetailDelete = () => {
 
 @media (min-width: 1024px) {
   .detail-close {
-    top: 20px;
-    right: 20px;
+    top: 0;
+    right: 0;
     width: 36px;
     height: 36px;
     background: rgba(255, 255, 255, 0.9);

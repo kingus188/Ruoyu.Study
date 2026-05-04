@@ -8,6 +8,9 @@
           :class="[drawerClass, { 'drag-closing': isDragClosing }]"
           @click.stop
         >
+          <div class="drawer-header">
+            <slot name="header" />
+          </div>
           <div
             class="drawer-handle"
             @touchstart.passive="handleTouchStart"
@@ -15,7 +18,9 @@
             @touchend="handleTouchEnd"
             @touchcancel="handleTouchEnd"
           />
-          <slot />
+          <div class="drawer-body">
+            <slot />
+          </div>
         </div>
       </div>
     </Transition>
@@ -168,11 +173,13 @@ const handleTouchEnd = () => {
 .drawer-container {
   width: 100%;
   max-width: v-bind(maxWidth);
+  max-height: 90vh;
   background: #ffffff;
   border-radius: 24px 24px 0 0;
-  padding: 24px 24px 40px;
   position: relative;
   box-shadow: 0 -8px 32px rgba(68, 64, 60, 0.08);
+  display: flex;
+  flex-direction: column;
 }
 
 @media (min-width: 768px) {
@@ -182,14 +189,21 @@ const handleTouchEnd = () => {
   }
 }
 
+.drawer-header {
+  position: relative;
+  flex-shrink: 0;
+  padding: 24px 24px 0;
+}
+
 .drawer-handle {
   width: 40px;
   height: 4px;
   background: #e7e5e4;
   border-radius: 2px;
-  margin: 0 auto 24px;
+  margin: 12px auto 0;
   touch-action: pan-y;
   cursor: grab;
+  flex-shrink: 0;
 }
 
 .drawer-handle:active {
@@ -200,6 +214,14 @@ const handleTouchEnd = () => {
   .drawer-handle {
     display: none;
   }
+}
+
+.drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 24px 24px 40px;
 }
 
 .modal-enter-active .drawer-overlay {

@@ -1,11 +1,13 @@
 <template>
   <BaseDrawer :visible="showLoginDialog" @close="hideLogin">
-    <button class="close-btn" @click="hideLogin">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <line x1="18" y1="6" x2="6" y2="18"/>
-        <line x1="6" y1="6" x2="18" y2="18"/>
-      </svg>
-    </button>
+    <template #header>
+      <button class="close-btn" @click="hideLogin">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </template>
 
     <div class="login-header">
       <h2 class="login-title">欢迎回来</h2>
@@ -166,8 +168,8 @@ const handleLogin = async () => {
 <style scoped>
 .close-btn {
   position: absolute;
-  top: 20px;
-  right: 20px;
+  top: 0;
+  right: 0;
   width: 32px;
   height: 32px;
   border: none;

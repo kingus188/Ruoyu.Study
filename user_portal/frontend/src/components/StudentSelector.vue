@@ -1,11 +1,13 @@
 <template>
   <BaseDrawer :visible="showStudentSelector" @close="handleCancel">
-    <button class="close-btn" @click="closeStudentSelector">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <line x1="18" y1="6" x2="6" y2="18"/>
-        <line x1="6" y1="6" x2="18" y2="18"/>
-      </svg>
-    </button>
+    <template #header>
+      <button class="close-btn" @click="closeStudentSelector">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </template>
 
     <div class="selector-header">
       <h2 class="selector-title">选择学生</h2>
@@ -145,8 +147,8 @@ const formatMeta = (student) => {
 <style scoped>
 .close-btn {
   position: absolute;
-  top: 20px;
-  right: 20px;
+  top: 0;
+  right: 0;
   width: 32px;
   height: 32px;
   border: none;
