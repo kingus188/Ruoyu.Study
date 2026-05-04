@@ -307,48 +307,11 @@
                       <span class="detail-status-tag" :class="getDetailStatusClass()">
                         {{ getDetailStatusLabel() }}
                       </span>
-                      <span v-if="displayData.subject" class="detail-subject" :class="getSubjectClass(displayData.subject)">
-                        {{ displayData.subject }}
-                      </span>
                     </div>
                     <span class="detail-time">{{ formatTime(displayData.createdAt) }}</span>
                   </div>
 
-                  <h3 class="detail-knowledge">{{ getDetailTitle() }}</h3>
-                  <p class="detail-desc">{{ getDetailDesc() }}</p>
-
-                  <!-- 作业详情 -->
-                  <div v-if="displayData.type === 'homework' && displayData.homeworkInfo" class="homework-detail">
-                    <div class="homework-score-section" v-if="displayData.homeworkInfo.score !== undefined">
-                      <div class="score-circle">
-                        <span class="score-value">{{ displayData.homeworkInfo.score }}</span>
-                        <span class="score-label">分</span>
-                      </div>
-                      <div class="score-info">
-                        <span class="score-status" :class="getScoreStatusClass(displayData.homeworkInfo.score)">
-                          {{ getScoreStatusText(displayData.homeworkInfo.score) }}
-                        </span>
-                        <span v-if="displayData.homeworkInfo.correctedAt" class="corrected-time">
-                          批改于 {{ formatDateTime(displayData.homeworkInfo.correctedAt) }}
-                        </span>
-                      </div>
-                    </div>
-                    <div v-if="displayData.homeworkInfo.teacherComment" class="teacher-comment">
-                      <div class="comment-label">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
-                        </svg>
-                        老师评语
-                      </div>
-                      <p class="comment-text">{{ displayData.homeworkInfo.teacherComment }}</p>
-                    </div>
-                  </div>
-
-                  <div class="detail-tags">
-                    <span v-if="displayData.grade" class="tag">{{ displayData.grade }}</span>
-                    <span v-if="displayData.errorType" class="tag">{{ displayData.errorType }}</span>
-                    <span v-if="displayData.imageCount" class="tag">{{ displayData.imageCount }} 张图片</span>
-                  </div>
+                  <p v-if="displayData.comments" class="detail-comments">{{ displayData.comments }}</p>
 
                   <div v-if="activeCategory === 'pending'" class="detail-actions">
                     <button class="detail-delete-btn" @click="handleDetailDelete">
@@ -1986,31 +1949,15 @@ const handleDetailDelete = () => {
   }
 }
 
-.detail-knowledge {
-  font-size: 16px;
-  font-weight: 600;
-  color: #44403c;
-  margin-bottom: 8px;
-  line-height: 1.4;
-}
-
-@media (min-width: 1024px) {
-  .detail-knowledge {
-    font-size: 22px;
-    margin-bottom: 16px;
-    line-height: 1.35;
-  }
-}
-
-.detail-desc {
+.detail-comments {
   font-size: 14px;
-  color: #78716c;
+  color: #57534e;
   line-height: 1.6;
   margin-bottom: 16px;
 }
 
 @media (min-width: 1024px) {
-  .detail-desc {
+  .detail-comments {
     font-size: 15px;
     line-height: 1.7;
     margin-bottom: 24px;
