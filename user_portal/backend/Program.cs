@@ -164,7 +164,7 @@ app.MapPost("/api/auth/send-sms-code", (
 
     logger.LogInformation("发送短信验证码请求, Phone: {Phone}", request.Phone);
 
-    return Results.Ok(new { success = true, message = "验证码已发�? });
+    return Results.Ok(new { success = true, message = "验证码已发送" });
 });
 
 app.MapPost("/api/auth/sms-login", async (
@@ -179,7 +179,7 @@ app.MapPost("/api/auth/sms-login", async (
         return Results.BadRequest(new LoginResponse
         {
             Success = false,
-            Message = "手机号和验证码不能为�?
+            Message = "手机号和验证码不能为空"
         });
     }
 
@@ -304,7 +304,7 @@ app.MapGet("/api/auth/me", async (
 
         if (string.IsNullOrWhiteSpace(userId))
         {
-            logger.LogWarning("JWT 负载解析失败，无法提�?userId。负载中�?claims: {Claims}",
+            logger.LogWarning("JWT 负载解析失败，无法提取 userId。负载中的 claims: {Claims}",
                 claims != null ? string.Join(", ", claims.Keys) : "null");
             return Results.Unauthorized();
         }
@@ -503,7 +503,7 @@ app.MapPost("/api/image/upload", async (
         return Results.BadRequest(new ImageUploadResponse
         {
             Success = false,
-            Message = "请至少上传一张图�?
+            Message = "请至少上传一张图片"
         });
     }
 
@@ -518,7 +518,7 @@ app.MapPost("/api/image/upload", async (
                 return Results.BadRequest(new ImageUploadResponse
                 {
                     Success = false,
-                    Message = "无效的上传片段标�?
+                    Message = "无效的上传片段标识"
                 });
             }
 
@@ -537,7 +537,7 @@ app.MapPost("/api/image/upload", async (
         var response = new ImageUploadResponse
         {
             Success = grpcResponse.Success,
-            Message = grpcResponse.Success ? "上传成功" : "部分图片已存在于系统�?,
+            Message = grpcResponse.Success ? "上传成功" : "部分图片已存在于系统中",
             UploadRecordId = grpcResponse.Record?.Id ?? string.Empty,
             ImageCount = grpcResponse.Record?.ImagePaths.Count ?? 0
         };
@@ -714,7 +714,7 @@ app.MapGet("/api/pending/list", async (
     }
     catch (RpcException ex)
     {
-        logger.LogError(ex, "待处理列表查询失�? StudentId: {StudentId}", studentId);
+        logger.LogError(ex, "待处理列表查询失败, StudentId: {StudentId}", studentId);
         return Results.StatusCode(StatusCodes.Status502BadGateway);
     }
 });
@@ -888,7 +888,7 @@ app.MapGet("/api/upload-record/{id}", async (
             return Results.Ok(new UploadRecordDetailResponse
             {
                 Success = false,
-                Message = "记录不存�?
+                Message = "记录不存在"
             });
         }
 
@@ -926,7 +926,7 @@ app.MapGet("/api/upload-record/{id}", async (
         return Results.Ok(new UploadRecordDetailResponse
         {
             Success = false,
-            Message = "记录不存�?
+            Message = "记录不存在"
         });
     }
     catch (RpcException ex)
@@ -1058,7 +1058,7 @@ app.MapDelete("/api/mistake/{id}", async (
             return Results.Ok(new MistakeDeleteResponse
             {
                 Success = false,
-                Message = "该错题已归档，无法删�?
+                Message = "该错题已归档，无法删除"
             });
         }
 
@@ -1222,7 +1222,7 @@ app.MapGet("/api/mistake/{id}", async (
             return Results.Ok(new MistakeDetailResponse
             {
                 Success = false,
-                Message = "错题不存�?
+                Message = "错题不存在"
             });
         }
 
@@ -1313,7 +1313,7 @@ app.MapGet("/api/image", async (
         var exists = await ossService.ObjectExistsAsync(objectPath);
         if (!exists)
         {
-            logger.LogWarning("OSS 对象不存�? Path: {Path}", objectPath);
+            logger.LogWarning("OSS 对象不存在, Path: {Path}", objectPath);
             return Results.NotFound();
         }
 
@@ -1323,7 +1323,7 @@ app.MapGet("/api/image", async (
 
         if (streamLength == 0)
         {
-            logger.LogWarning("OSS 返回空流但对象存�? Path: {Path}", objectPath);
+            logger.LogWarning("OSS 返回空流但对象存在, Path: {Path}", objectPath);
             await stream.DisposeAsync();
             return Results.NotFound();
         }
