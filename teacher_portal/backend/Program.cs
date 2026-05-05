@@ -86,7 +86,7 @@ builder.Services.AddSingleton(sp =>
     return new AuthGrpcService.AuthGrpcServiceClient(channel);
 });
 
-builder.Services.AddHttpClient("IdentityGateway", client =>
+builder.Services.AddHttpClient("IdentityService", client =>
 {
     client.Timeout = TimeSpan.FromSeconds(10);
 });

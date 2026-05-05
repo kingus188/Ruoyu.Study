@@ -13,8 +13,6 @@ IDENTITY_HTTP_PORT="5002"
 
 IDENTITY_APP_ID=""
 IDENTITY_APP_SECRET=""
-IDENTITY_GATEWAY_APP_ID=""
-IDENTITY_GATEWAY_APP_SECRET=""
 ADMIN_API_KEY=""
 
 POSTGRES_HOST="ruoyu-postgres"
@@ -63,9 +61,6 @@ docker run -d \
   -e IdentityService__Authority="http://${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
-  -e IdentityGateway__Address="http://${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}" \
-  -e IdentityGateway__AppId="${IDENTITY_GATEWAY_APP_ID}" \
-  -e IdentityGateway__AppSecret="${IDENTITY_GATEWAY_APP_SECRET}" \
   -e Admin__ApiKey="${ADMIN_API_KEY}" \
   "$IMAGE_NAME"
 

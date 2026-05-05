@@ -142,18 +142,18 @@ public class AdminController : ControllerBase
         var authResult = ValidateAdminRequest();
         if (authResult != null) return authResult;
 
-        var gatewayAddress = _configuration["IdentityGateway:Address"];
-        var gatewayAppId = _configuration["IdentityGateway:AppId"];
-        var gatewayAppSecret = _configuration["IdentityGateway:AppSecret"];
+        var gatewayAddress = _configuration["IdentityService:Authority"];
+        var gatewayAppId = _configuration["IdentityService:AppId"];
+        var gatewayAppSecret = _configuration["IdentityService:AppSecret"];
 
         if (string.IsNullOrWhiteSpace(gatewayAddress) || string.IsNullOrWhiteSpace(gatewayAppId) || string.IsNullOrWhiteSpace(gatewayAppSecret))
         {
-            return Ok(new { success = true, data = new List<IdentityUserItem>(), total = 0, message = "IdentityGateway not configured" });
+            return Ok(new { success = true, data = new List<IdentityUserItem>(), total = 0, message = "Identity service not configured" });
         }
 
         try
         {
-            var client = _httpClientFactory.CreateClient("IdentityGateway");
+            var client = _httpClientFactory.CreateClient("IdentityService");
             var normalizedPage = page.GetValueOrDefault(1) < 1 ? 1 : page.GetValueOrDefault(1);
             var normalizedPageSize = Math.Clamp(pageSize.GetValueOrDefault(20), 1, 100);
 
@@ -218,15 +218,15 @@ public class AdminController : ControllerBase
         string? phone = null;
         string? displayName = null;
 
-        var gatewayAddress = _configuration["IdentityGateway:Address"];
-        var gatewayAppId = _configuration["IdentityGateway:AppId"];
-        var gatewayAppSecret = _configuration["IdentityGateway:AppSecret"];
+        var gatewayAddress = _configuration["IdentityService:Authority"];
+        var gatewayAppId = _configuration["IdentityService:AppId"];
+        var gatewayAppSecret = _configuration["IdentityService:AppSecret"];
 
         if (!string.IsNullOrWhiteSpace(gatewayAddress) && !string.IsNullOrWhiteSpace(gatewayAppId) && !string.IsNullOrWhiteSpace(gatewayAppSecret))
         {
             try
             {
-                var client = _httpClientFactory.CreateClient("IdentityGateway");
+                var client = _httpClientFactory.CreateClient("IdentityService");
                 var url = $"{gatewayAddress.TrimEnd('/')}/api/gateway/users/batch";
                 var request = new HttpRequestMessage(HttpMethod.Post, url);
                 request.Headers.Add("X-Admin-AppId", gatewayAppId);
