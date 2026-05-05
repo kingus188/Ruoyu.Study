@@ -2,7 +2,8 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using QuantumZhou.Identity.Database;
@@ -11,69 +12,32 @@ using QuantumZhou.Identity.Database.Repositories;
 using QuantumZhou.Identity.Domain;
 using QuantumZhou.Identity.Domain.Services;
 using QuantumZhou.Identity.Domain.Validators;
+using QuantumZhou.Identity.Host.Models;
 
-namespace QuantumZhou.Identity.Host;
+namespace QuantumZhou.Identity.Host.Controllers;
 
-internal static class AdminApi
+[Route("api/admin")]
+[ApiController]
+public class AdminController : ControllerBase
 {
-    private const string AdminGroupPath = "/api/admin";
+    private readonly ILogger<AdminController> _logger;
 
-    public static void MapAdminApi(this WebApplication app)
+    public AdminController(ILogger<AdminController> logger)
     {
-        var group = app.MapGroup(AdminGroupPath);
-
-        group.MapPost("/session/login", LoginAsync).AllowAnonymous();
-        group.MapGet("/session/me", GetCurrentSessionAsync).RequireAuthorization("AdminSession");
-        group.MapPost("/session/logout", (Delegate)LogoutAsync).RequireAuthorization("AdminSession");
-
-        var protectedGroup = group.MapGroup(string.Empty)
-            .RequireAuthorization("AdminSession");
-
-        protectedGroup.MapGet("/users", GetUsersAsync);
-        protectedGroup.MapPost("/users", CreateUserAsync);
-        protectedGroup.MapPost("/users/phone", CreatePhoneUserAsync);
-        protectedGroup.MapPatch("/users/{userId:guid}/remark", UpdateUserRemarkAsync);
-        protectedGroup.MapPatch("/users/{userId:guid}/nickname", UpdateUserNicknameAsync);
-        protectedGroup.MapPatch("/users/{userId:guid}/status", UpdateUserStatusAsync);
-
-        protectedGroup.MapGet("/apps", GetAppsAsync);
-        protectedGroup.MapPost("/apps", CreateAppAsync);
-        protectedGroup.MapPut("/apps/{appId}/callback", UpdateCallbackAsync);
-        protectedGroup.MapDelete("/apps/{appId}", DeleteAppAsync);
-        protectedGroup.MapPost("/apps/{appId}/reset-secret", ResetAppSecretAsync);
-
-        protectedGroup.MapPost("/tokens/revoke", RevokeRefreshTokenAsync);
-
-        protectedGroup.MapGet("/users/{userId:guid}/login-history", GetUserLoginHistoryAsync);
-        protectedGroup.MapGet("/audit-logs", GetAuditLogsAsync);
+        _logger = logger;
     }
 
-    private static (Guid? ActorId, string? ActorName) GetAdminIdentity(ClaimsPrincipal user)
-    {
-        var idClaim = user.FindFirstValue(ClaimTypes.NameIdentifier);
-        var nameClaim = user.Identity?.Name;
-        var actorId = Guid.TryParse(idClaim, out var id) ? id : (Guid?)null;
-        return (actorId, nameClaim);
-    }
-
-    private static string? GetClientIp(HttpContext httpContext)
-    {
-        var forwarded = httpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-        if (!string.IsNullOrEmpty(forwarded))
-            return forwarded.Split(',')[0].Trim();
-        return httpContext.Connection.RemoteIpAddress?.ToString();
-    }
-
-    private static async Task<IResult> LoginAsync(
-        AdminLoginRequest request,
-        HttpContext httpContext,
-        ValidatorFactory validatorFactory,
-        IOptions<AdminWebOptions> adminWebOptions,
-        IAuditService auditService)
+    [HttpPost("session/login")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Login(
+        [FromBody] AdminLoginRequest request,
+        [FromServices] ValidatorFactory validatorFactory,
+        [FromServices] IOptions<AdminWebOptions> adminWebOptions,
+        [FromServices] IAuditService auditService)
     {
         if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
         {
-            return Results.BadRequest(new AdminApiErrorResponse("Username and password cannot be empty."));
+            return BadRequest(new AdminApiErrorResponse("Username and password cannot be empty."));
         }
 
         var validator = validatorFactory.GetValidator(IdentityConstants.GrantTypePassword);
@@ -87,16 +51,16 @@ internal static class AdminApi
         if (!result.IsSuccess || result.Account == null)
         {
             await auditService.RecordLoginAsync(null, request.Username.Trim(), "admin_login", "login_failure",
-                GetClientIp(httpContext), httpContext.Request.Headers.UserAgent, result.ErrorMessage);
-            return Results.Json(new { message = result.ErrorMessage ?? "Login failed." }, statusCode: StatusCodes.Status401Unauthorized);
+                GetClientIp(), HttpContext.Request.Headers.UserAgent, result.ErrorMessage);
+            return StatusCode(StatusCodes.Status401Unauthorized, new { message = result.ErrorMessage ?? "Login failed." });
         }
 
         var username = result.DisplayName ?? request.Username.Trim();
         if (!IsAdminUsernameAllowed(username, adminWebOptions.Value))
         {
             await auditService.RecordLoginAsync(result.Account.Id, username, "admin_login", "login_failure",
-                GetClientIp(httpContext), httpContext.Request.Headers.UserAgent, "admin_access_denied");
-            return Results.Json(new { message = "This account is not authorized for admin access." }, statusCode: StatusCodes.Status403Forbidden);
+                GetClientIp(), HttpContext.Request.Headers.UserAgent, "admin_access_denied");
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "This account is not authorized for admin access." });
         }
 
         var claims = new List<Claim>
@@ -108,7 +72,7 @@ internal static class AdminApi
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
         var principal = new ClaimsPrincipal(identity);
 
-        await httpContext.SignInAsync(
+        await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
             principal,
             new AuthenticationProperties
@@ -119,54 +83,47 @@ internal static class AdminApi
             });
 
         await auditService.RecordLoginAsync(result.Account.Id, username, "admin_login", "login_success",
-            GetClientIp(httpContext), httpContext.Request.Headers.UserAgent);
+            GetClientIp(), HttpContext.Request.Headers.UserAgent);
 
-        return Results.Ok(new AdminSessionResponse(
+        return Ok(new AdminSessionResponse(
             result.Account.Id.ToString(),
             username,
             true,
             AdminUsernamesConfigured: adminWebOptions.Value.AdminUsernames.Length > 0));
     }
 
-    private static Ok<AdminSessionResponse> GetCurrentSessionAsync(
-        ClaimsPrincipal user,
-        IOptions<AdminWebOptions> adminWebOptions)
+    [HttpGet("session/me")]
+    [Authorize(Policy = "AdminSession")]
+    public IActionResult GetCurrentSession([FromServices] IOptions<AdminWebOptions> adminWebOptions)
     {
-        var accountId = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
-        var username = user.Identity?.Name ?? string.Empty;
-        return TypedResults.Ok(new AdminSessionResponse(
+        var accountId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var username = User.Identity?.Name ?? string.Empty;
+        return Ok(new AdminSessionResponse(
             accountId,
             username,
             true,
             adminWebOptions.Value.AdminUsernames.Length > 0));
     }
 
-    private static async Task<IResult> LogoutAsync(HttpContext httpContext, ClaimsPrincipal user, IAuditService auditService)
+    [HttpPost("session/logout")]
+    [Authorize(Policy = "AdminSession")]
+    public async Task<IActionResult> Logout([FromServices] IAuditService auditService)
     {
-        var (actorId, actorName) = GetAdminIdentity(user);
-        await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        var (actorId, actorName) = GetAdminIdentity();
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         await auditService.RecordActionAsync("admin_logout", "Session", actorId?.ToString() ?? "unknown",
-            actorId, actorName, "Admin logged out", GetClientIp(httpContext));
-        return TypedResults.Ok(new AdminOperationResponse(true, "Logged out successfully."));
+            actorId, actorName, "Admin logged out", GetClientIp());
+        return Ok(new AdminOperationResponse(true, "Logged out successfully."));
     }
 
-    private static bool IsAdminUsernameAllowed(string username, AdminWebOptions options)
-    {
-        if (options.AdminUsernames.Length == 0)
-        {
-            return true;
-        }
-
-        return options.AdminUsernames.Any(item =>
-            string.Equals(item?.Trim(), username, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private static async Task<Ok<AdminPagedResponse<AdminUserListItemResponse>>> GetUsersAsync(
-        string? username,
-        string? phone,
-        int? page,
-        int? pageSize,
-        IdentityDbContext dbContext)
+    [HttpGet("users")]
+    [Authorize(Policy = "AdminSession")]
+    public async Task<IActionResult> GetUsers(
+        [FromQuery] string? username,
+        [FromQuery] string? phone,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        [FromServices] IdentityDbContext dbContext)
     {
         var normalizedPage = page.GetValueOrDefault(1) < 1 ? 1 : page.GetValueOrDefault(1);
         var normalizedPageSize = pageSize.GetValueOrDefault(20);
@@ -237,34 +194,33 @@ internal static class AdminApi
         })
             .ToList();
 
-        return TypedResults.Ok(new AdminPagedResponse<AdminUserListItemResponse>(items, total, normalizedPage, normalizedPageSize));
+        return Ok(new AdminPagedResponse<AdminUserListItemResponse>(items, total, normalizedPage, normalizedPageSize));
     }
 
-    private static async Task<Results<Ok<AdminCreateUserResponse>, BadRequest<AdminApiErrorResponse>>> CreateUserAsync(
-        AdminCreateUserRequest request,
-        ClaimsPrincipal user,
-        HttpContext httpContext,
-        IPasswordPolicy passwordPolicy,
-        IPasswordHasher passwordHasher,
-        IAccountRepository accountRepository,
-        IPasswordCredentialRepository passwordCredentialRepository,
-        IUnitOfWork unitOfWork,
-        IAuditService auditService,
-        ILoggerFactory loggerFactory)
+    [HttpPost("users")]
+    [Authorize(Policy = "AdminSession")]
+    public async Task<IActionResult> CreateUser(
+        [FromBody] AdminCreateUserRequest request,
+        [FromServices] IPasswordPolicy passwordPolicy,
+        [FromServices] IPasswordHasher passwordHasher,
+        [FromServices] IAccountRepository accountRepository,
+        [FromServices] IPasswordCredentialRepository passwordCredentialRepository,
+        [FromServices] IUnitOfWork unitOfWork,
+        [FromServices] IAuditService auditService)
     {
         if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
         {
-            return TypedResults.BadRequest(new AdminApiErrorResponse("Username and password cannot be empty."));
+            return BadRequest(new AdminApiErrorResponse("Username and password cannot be empty."));
         }
 
         if (!passwordPolicy.Validate(request.Password, out var policyError))
         {
-            return TypedResults.BadRequest(new AdminApiErrorResponse(policyError));
+            return BadRequest(new AdminApiErrorResponse(policyError));
         }
 
         if (await passwordCredentialRepository.ExistsByUsernameAsync(request.Username))
         {
-            return TypedResults.BadRequest(new AdminApiErrorResponse("Username already exists."));
+            return BadRequest(new AdminApiErrorResponse("Username already exists."));
         }
 
         var account = new AccountEntity
@@ -288,17 +244,17 @@ internal static class AdminApi
         await passwordCredentialRepository.AddAsync(credential);
         await unitOfWork.SaveChangesAsync();
 
-        loggerFactory.CreateLogger("AdminApi").LogInformation(
+        _logger.LogInformation(
             "User created from Admin API: UserId={UserId}, Username={Username}",
             account.Id,
             credential.Username);
 
-        var (actorId, actorName) = GetAdminIdentity(user);
+        var (actorId, actorName) = GetAdminIdentity();
         await auditService.RecordActionAsync("account_created", "Account", account.Id.ToString(),
-            actorId, actorName, $"Admin created user: {credential.Username}", GetClientIp(httpContext),
+            actorId, actorName, $"Admin created user: {credential.Username}", GetClientIp(),
             after: new { account.Id, account.IsActive, account.Remark, Username = credential.Username });
 
-        return TypedResults.Ok(new AdminCreateUserResponse(
+        return Ok(new AdminCreateUserResponse(
             account.Id.ToString(),
             credential.Username,
             request.DisplayName?.Trim() ?? credential.Username,
@@ -308,23 +264,22 @@ internal static class AdminApi
             new DateTimeOffset(account.CreatedAt).ToUnixTimeSeconds()));
     }
 
-    private static async Task<Results<Ok<AdminCreateUserResponse>, BadRequest<AdminApiErrorResponse>>> CreatePhoneUserAsync(
-        AdminCreatePhoneUserRequest request,
-        ClaimsPrincipal user,
-        HttpContext httpContext,
-        IAccountRepository accountRepository,
-        IUserLoginRepository userLoginRepository,
-        IUnitOfWork unitOfWork,
-        IAuditService auditService,
-        ILoggerFactory loggerFactory)
+    [HttpPost("users/phone")]
+    [Authorize(Policy = "AdminSession")]
+    public async Task<IActionResult> CreatePhoneUser(
+        [FromBody] AdminCreatePhoneUserRequest request,
+        [FromServices] IAccountRepository accountRepository,
+        [FromServices] IUserLoginRepository userLoginRepository,
+        [FromServices] IUnitOfWork unitOfWork,
+        [FromServices] IAuditService auditService)
     {
         if (string.IsNullOrWhiteSpace(request.Phone))
-            return TypedResults.BadRequest(new AdminApiErrorResponse("Phone number is required."));
+            return BadRequest(new AdminApiErrorResponse("Phone number is required."));
 
         var phone = request.Phone.Trim();
         var existingLogin = await userLoginRepository.GetBySmsPhoneAsync(phone);
         if (existingLogin != null)
-            return TypedResults.BadRequest(new AdminApiErrorResponse("Phone number already registered."));
+            return BadRequest(new AdminApiErrorResponse("Phone number already registered."));
 
         var account = new AccountEntity
         {
@@ -346,17 +301,17 @@ internal static class AdminApi
         await userLoginRepository.AddAsync(userLogin);
         await unitOfWork.SaveChangesAsync();
 
-        loggerFactory.CreateLogger("AdminApi").LogInformation(
+        _logger.LogInformation(
             "Phone user created from Admin API: AccountId={AccountId}, Phone={Phone}",
             account.Id,
             phone);
 
-        var (actorId, actorName) = GetAdminIdentity(user);
+        var (actorId, actorName) = GetAdminIdentity();
         await auditService.RecordActionAsync("account_created", "Account", account.Id.ToString(),
-            actorId, actorName, $"Admin created phone user: {phone}", GetClientIp(httpContext),
+            actorId, actorName, $"Admin created phone user: {phone}", GetClientIp(),
             after: new { account.Id, account.IsActive, Phone = phone });
 
-        return TypedResults.Ok(new AdminCreateUserResponse(
+        return Ok(new AdminCreateUserResponse(
             account.Id.ToString(),
             phone,
             request.DisplayName?.Trim() ?? phone,
@@ -366,57 +321,61 @@ internal static class AdminApi
             new DateTimeOffset(account.CreatedAt).ToUnixTimeSeconds()));
     }
 
-    private static async Task<Results<Ok<AdminOperationResponse>, NotFound<AdminApiErrorResponse>>> UpdateUserRemarkAsync(
+    [HttpPatch("users/{userId:guid}/remark")]
+    [Authorize(Policy = "AdminSession")]
+    public async Task<IActionResult> UpdateUserRemark(
         Guid userId,
-        AdminUpdateRemarkRequest request,
-        IAccountRepository accountRepository,
-        IUnitOfWork unitOfWork)
+        [FromBody] AdminUpdateRemarkRequest request,
+        [FromServices] IAccountRepository accountRepository,
+        [FromServices] IUnitOfWork unitOfWork)
     {
         var account = await accountRepository.GetByIdAsync(userId);
         if (account == null)
         {
-            return TypedResults.NotFound(new AdminApiErrorResponse("User not found."));
+            return NotFound(new AdminApiErrorResponse("User not found."));
         }
 
         account.Remark = request.Remark?.Trim();
         await accountRepository.UpdateAsync(account);
         await unitOfWork.SaveChangesAsync();
 
-        return TypedResults.Ok(new AdminOperationResponse(true, "Remark updated."));
+        return Ok(new AdminOperationResponse(true, "Remark updated."));
     }
 
-    private static async Task<Results<Ok<AdminOperationResponse>, NotFound<AdminApiErrorResponse>>> UpdateUserNicknameAsync(
+    [HttpPatch("users/{userId:guid}/nickname")]
+    [Authorize(Policy = "AdminSession")]
+    public async Task<IActionResult> UpdateUserNickname(
         Guid userId,
-        AdminUpdateNicknameRequest request,
-        IAccountRepository accountRepository,
-        IUnitOfWork unitOfWork)
+        [FromBody] AdminUpdateNicknameRequest request,
+        [FromServices] IAccountRepository accountRepository,
+        [FromServices] IUnitOfWork unitOfWork)
     {
         var account = await accountRepository.GetByIdAsync(userId);
         if (account == null)
         {
-            return TypedResults.NotFound(new AdminApiErrorResponse("User not found."));
+            return NotFound(new AdminApiErrorResponse("User not found."));
         }
 
         account.Nickname = string.IsNullOrWhiteSpace(request.Nickname) ? null : request.Nickname.Trim();
         await accountRepository.UpdateAsync(account);
         await unitOfWork.SaveChangesAsync();
 
-        return TypedResults.Ok(new AdminOperationResponse(true, "Nickname updated."));
+        return Ok(new AdminOperationResponse(true, "Nickname updated."));
     }
 
-    private static async Task<Results<Ok<AdminOperationResponse>, NotFound<AdminApiErrorResponse>>> UpdateUserStatusAsync(
+    [HttpPatch("users/{userId:guid}/status")]
+    [Authorize(Policy = "AdminSession")]
+    public async Task<IActionResult> UpdateUserStatus(
         Guid userId,
-        AdminUpdateStatusRequest request,
-        ClaimsPrincipal user,
-        HttpContext httpContext,
-        IAccountRepository accountRepository,
-        IUnitOfWork unitOfWork,
-        IAuditService auditService)
+        [FromBody] AdminUpdateStatusRequest request,
+        [FromServices] IAccountRepository accountRepository,
+        [FromServices] IUnitOfWork unitOfWork,
+        [FromServices] IAuditService auditService)
     {
         var account = await accountRepository.GetByIdAsync(userId);
         if (account == null)
         {
-            return TypedResults.NotFound(new AdminApiErrorResponse("User not found."));
+            return NotFound(new AdminApiErrorResponse("User not found."));
         }
 
         var beforeStatus = account.IsActive;
@@ -424,20 +383,22 @@ internal static class AdminApi
         await accountRepository.UpdateAsync(account);
         await unitOfWork.SaveChangesAsync();
 
-        var (actorId, actorName) = GetAdminIdentity(user);
+        var (actorId, actorName) = GetAdminIdentity();
         await auditService.RecordActionAsync(
             request.IsActive ? "account_enabled" : "account_disabled",
             "Account", account.Id.ToString(),
             actorId, actorName,
             request.IsActive ? $"Admin enabled user: {userId}" : $"Admin disabled user: {userId}",
-            GetClientIp(httpContext),
+            GetClientIp(),
             before: new { IsActive = beforeStatus },
             after: new { IsActive = request.IsActive });
 
-        return TypedResults.Ok(new AdminOperationResponse(true, request.IsActive ? "User enabled." : "User disabled."));
+        return Ok(new AdminOperationResponse(true, request.IsActive ? "User enabled." : "User disabled."));
     }
 
-    private static async Task<Ok<IReadOnlyList<AdminAppListItemResponse>>> GetAppsAsync(IdentityDbContext dbContext)
+    [HttpGet("apps")]
+    [Authorize(Policy = "AdminSession")]
+    public async Task<IActionResult> GetApps([FromServices] IdentityDbContext dbContext)
     {
         var apps = await dbContext.AppRegistrations
             .AsNoTracking()
@@ -462,17 +423,19 @@ internal static class AdminApi
             new DateTimeOffset(app.CreatedAt).ToUnixTimeSeconds()))
             .ToList();
 
-        return TypedResults.Ok((IReadOnlyList<AdminAppListItemResponse>)items);
+        return Ok((IReadOnlyList<AdminAppListItemResponse>)items);
     }
 
-    private static async Task<Results<Ok<AdminCreateAppResponse>, BadRequest<AdminApiErrorResponse>>> CreateAppAsync(
-        AdminCreateAppRequest request,
-        IAppRegistrationRepository appRegistrationRepository,
-        IUnitOfWork unitOfWork)
+    [HttpPost("apps")]
+    [Authorize(Policy = "AdminSession")]
+    public async Task<IActionResult> CreateApp(
+        [FromBody] AdminCreateAppRequest request,
+        [FromServices] IAppRegistrationRepository appRegistrationRepository,
+        [FromServices] IUnitOfWork unitOfWork)
     {
         if (string.IsNullOrWhiteSpace(request.AppName))
         {
-            return TypedResults.BadRequest(new AdminApiErrorResponse("App name cannot be empty."));
+            return BadRequest(new AdminApiErrorResponse("App name cannot be empty."));
         }
 
         var newAppId = Guid.NewGuid().ToString("N");
@@ -495,7 +458,7 @@ internal static class AdminApi
         await appRegistrationRepository.AddAsync(app);
         await unitOfWork.SaveChangesAsync();
 
-        return TypedResults.Ok(new AdminCreateAppResponse(
+        return Ok(new AdminCreateAppResponse(
             app.AppId,
             newAppSecret,
             app.AppName,
@@ -503,16 +466,18 @@ internal static class AdminApi
             app.CallbackExpiresAt.HasValue ? new DateTimeOffset(app.CallbackExpiresAt.Value).ToUnixTimeSeconds() : null));
     }
 
-    private static async Task<Results<Ok<AdminOperationResponse>, NotFound<AdminApiErrorResponse>>> UpdateCallbackAsync(
+    [HttpPut("apps/{appId}/callback")]
+    [Authorize(Policy = "AdminSession")]
+    public async Task<IActionResult> UpdateCallback(
         string appId,
-        AdminUpdateCallbackRequest request,
-        IAppRegistrationRepository appRegistrationRepository,
-        IUnitOfWork unitOfWork)
+        [FromBody] AdminUpdateCallbackRequest request,
+        [FromServices] IAppRegistrationRepository appRegistrationRepository,
+        [FromServices] IUnitOfWork unitOfWork)
     {
         var app = await appRegistrationRepository.GetByAppIdAsync(appId);
         if (app == null)
         {
-            return TypedResults.NotFound(new AdminApiErrorResponse("App not found."));
+            return NotFound(new AdminApiErrorResponse("App not found."));
         }
 
         if (string.IsNullOrWhiteSpace(request.CallbackUrl))
@@ -529,56 +494,56 @@ internal static class AdminApi
         app.IsActive = request.IsActive;
         await unitOfWork.SaveChangesAsync();
 
-        return TypedResults.Ok(new AdminOperationResponse(true, "Callback configuration updated."));
+        return Ok(new AdminOperationResponse(true, "Callback configuration updated."));
     }
 
-    private static async Task<Results<Ok<AdminOperationResponse>, NotFound<AdminApiErrorResponse>>> DeleteAppAsync(
+    [HttpDelete("apps/{appId}")]
+    [Authorize(Policy = "AdminSession")]
+    public async Task<IActionResult> DeleteApp(
         string appId,
-        ClaimsPrincipal user,
-        HttpContext httpContext,
-        IAppRegistrationRepository appRegistrationRepository,
-        IUnitOfWork unitOfWork,
-        IAuditService auditService)
+        [FromServices] IAppRegistrationRepository appRegistrationRepository,
+        [FromServices] IUnitOfWork unitOfWork,
+        [FromServices] IAuditService auditService)
     {
         var app = await appRegistrationRepository.GetByAppIdAsync(appId);
         if (app == null)
         {
-            return TypedResults.NotFound(new AdminApiErrorResponse("App not found."));
+            return NotFound(new AdminApiErrorResponse("App not found."));
         }
 
         await appRegistrationRepository.DeleteAsync(app);
         await unitOfWork.SaveChangesAsync();
 
-        var (actorId, actorName) = GetAdminIdentity(user);
+        var (actorId, actorName) = GetAdminIdentity();
         await auditService.RecordActionAsync("app_deleted", "AppRegistration", appId,
-            actorId, actorName, $"Admin deleted app: {app.AppName}", GetClientIp(httpContext));
+            actorId, actorName, $"Admin deleted app: {app.AppName}", GetClientIp());
 
-        return TypedResults.Ok(new AdminOperationResponse(true, "App deleted."));
+        return Ok(new AdminOperationResponse(true, "App deleted."));
     }
 
-    private static async Task<Results<Ok<AdminCreateAppResponse>, NotFound<AdminApiErrorResponse>>> ResetAppSecretAsync(
+    [HttpPost("apps/{appId}/reset-secret")]
+    [Authorize(Policy = "AdminSession")]
+    public async Task<IActionResult> ResetAppSecret(
         string appId,
-        ClaimsPrincipal user,
-        HttpContext httpContext,
-        IAppRegistrationRepository appRegistrationRepository,
-        IUnitOfWork unitOfWork,
-        IAuditService auditService)
+        [FromServices] IAppRegistrationRepository appRegistrationRepository,
+        [FromServices] IUnitOfWork unitOfWork,
+        [FromServices] IAuditService auditService)
     {
         var app = await appRegistrationRepository.GetByAppIdAsync(appId);
         if (app == null)
         {
-            return TypedResults.NotFound(new AdminApiErrorResponse("App not found."));
+            return NotFound(new AdminApiErrorResponse("App not found."));
         }
 
         var newAppSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         app.AppSecretHash = BCrypt.Net.BCrypt.HashPassword(newAppSecret);
         await unitOfWork.SaveChangesAsync();
 
-        var (actorId, actorName) = GetAdminIdentity(user);
+        var (actorId, actorName) = GetAdminIdentity();
         await auditService.RecordActionAsync("app_secret_reset", "AppRegistration", appId,
-            actorId, actorName, $"Admin reset app secret: {app.AppName}", GetClientIp(httpContext));
+            actorId, actorName, $"Admin reset app secret: {app.AppName}", GetClientIp());
 
-        return TypedResults.Ok(new AdminCreateAppResponse(
+        return Ok(new AdminCreateAppResponse(
             app.AppId,
             newAppSecret,
             app.AppName,
@@ -586,40 +551,42 @@ internal static class AdminApi
             app.CallbackExpiresAt.HasValue ? new DateTimeOffset(app.CallbackExpiresAt.Value).ToUnixTimeSeconds() : null));
     }
 
-    private static async Task<Results<Ok<AdminOperationResponse>, BadRequest<AdminApiErrorResponse>>> RevokeRefreshTokenAsync(
-        AdminRevokeRefreshTokenRequest request,
-        ClaimsPrincipal user,
-        HttpContext httpContext,
-        IRefreshTokenRepository refreshTokenRepository,
-        IUnitOfWork unitOfWork,
-        IAuditService auditService)
+    [HttpPost("tokens/revoke")]
+    [Authorize(Policy = "AdminSession")]
+    public async Task<IActionResult> RevokeRefreshToken(
+        [FromBody] AdminRevokeRefreshTokenRequest request,
+        [FromServices] IRefreshTokenRepository refreshTokenRepository,
+        [FromServices] IUnitOfWork unitOfWork,
+        [FromServices] IAuditService auditService)
     {
         if (string.IsNullOrWhiteSpace(request.RefreshToken))
         {
-            return TypedResults.BadRequest(new AdminApiErrorResponse("Refresh token cannot be empty."));
+            return BadRequest(new AdminApiErrorResponse("Refresh token cannot be empty."));
         }
 
         var refreshToken = await refreshTokenRepository.GetByTokenValueAsync(request.RefreshToken.Trim());
         if (refreshToken == null)
         {
-            return TypedResults.BadRequest(new AdminApiErrorResponse("Refresh token not found."));
+            return BadRequest(new AdminApiErrorResponse("Refresh token not found."));
         }
 
         refreshToken.IsRevoked = true;
         await unitOfWork.SaveChangesAsync();
 
-        var (actorId, actorName) = GetAdminIdentity(user);
+        var (actorId, actorName) = GetAdminIdentity();
         await auditService.RecordActionAsync("refresh_token_revoked", "RefreshToken", refreshToken.AccountId.ToString(),
-            actorId, actorName, "Admin revoked refresh token", GetClientIp(httpContext));
+            actorId, actorName, "Admin revoked refresh token", GetClientIp());
 
-        return TypedResults.Ok(new AdminOperationResponse(true, "Refresh token revoked."));
+        return Ok(new AdminOperationResponse(true, "Refresh token revoked."));
     }
 
-    private static async Task<Ok<AdminPagedResponse<AdminLoginHistoryItemResponse>>> GetUserLoginHistoryAsync(
+    [HttpGet("users/{userId:guid}/login-history")]
+    [Authorize(Policy = "AdminSession")]
+    public async Task<IActionResult> GetUserLoginHistory(
         Guid userId,
-        int? page,
-        int? pageSize,
-        ILoginHistoryRepository loginHistoryRepository)
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        [FromServices] ILoginHistoryRepository loginHistoryRepository)
     {
         var normalizedPage = page.GetValueOrDefault(1) < 1 ? 1 : page.GetValueOrDefault(1);
         var normalizedPageSize = Math.Min(Math.Max(pageSize.GetValueOrDefault(20), 1), 100);
@@ -636,17 +603,19 @@ internal static class AdminApi
             h.AppId,
             h.CreatedAt.ToUnixTimeSeconds())).ToList();
 
-        return TypedResults.Ok(new AdminPagedResponse<AdminLoginHistoryItemResponse>(items, items.Count, normalizedPage, normalizedPageSize));
+        return Ok(new AdminPagedResponse<AdminLoginHistoryItemResponse>(items, items.Count, normalizedPage, normalizedPageSize));
     }
 
-    private static async Task<Ok<AdminPagedResponse<AdminAuditLogItemResponse>>> GetAuditLogsAsync(
-        string? action,
-        string? targetType,
-        string? targetId,
-        Guid? actorId,
-        int? page,
-        int? pageSize,
-        IAuditLogRepository auditLogRepository)
+    [HttpGet("audit-logs")]
+    [Authorize(Policy = "AdminSession")]
+    public async Task<IActionResult> GetAuditLogs(
+        [FromQuery] string? action,
+        [FromQuery] string? targetType,
+        [FromQuery] string? targetId,
+        [FromQuery] Guid? actorId,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        [FromServices] IAuditLogRepository auditLogRepository)
     {
         var normalizedPage = page.GetValueOrDefault(1) < 1 ? 1 : page.GetValueOrDefault(1);
         var normalizedPageSize = Math.Min(Math.Max(pageSize.GetValueOrDefault(20), 1), 100);
@@ -665,90 +634,33 @@ internal static class AdminApi
             l.CorrelationId,
             l.CreatedAt.ToUnixTimeSeconds())).ToList();
 
-        return TypedResults.Ok(new AdminPagedResponse<AdminAuditLogItemResponse>(items, items.Count, normalizedPage, normalizedPageSize));
+        return Ok(new AdminPagedResponse<AdminAuditLogItemResponse>(items, items.Count, normalizedPage, normalizedPageSize));
+    }
+
+    private (Guid? ActorId, string? ActorName) GetAdminIdentity()
+    {
+        var idClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var nameClaim = User.Identity?.Name;
+        var actorId = Guid.TryParse(idClaim, out var id) ? id : (Guid?)null;
+        return (actorId, nameClaim);
+    }
+
+    private string? GetClientIp()
+    {
+        var forwarded = HttpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault();
+        if (!string.IsNullOrEmpty(forwarded))
+            return forwarded.Split(',')[0].Trim();
+        return HttpContext.Connection.RemoteIpAddress?.ToString();
+    }
+
+    private static bool IsAdminUsernameAllowed(string username, AdminWebOptions options)
+    {
+        if (options.AdminUsernames.Length == 0)
+        {
+            return true;
+        }
+
+        return options.AdminUsernames.Any(item =>
+            string.Equals(item?.Trim(), username, StringComparison.OrdinalIgnoreCase));
     }
 }
-
-internal sealed record AdminApiErrorResponse(string Message);
-
-internal sealed record AdminLoginRequest(string Username, string Password, bool RememberMe);
-
-internal sealed record AdminSessionResponse(
-    string AccountId,
-    string Username,
-    bool IsAuthenticated,
-    bool AdminUsernamesConfigured);
-
-internal sealed record AdminPagedResponse<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
-
-internal sealed record AdminUserListItemResponse(
-    string UserId,
-    string Username,
-    string Phone,
-    bool IsActive,
-    string Remark,
-    string? Nickname,
-    long CreatedAt,
-    string DisplayName);
-
-internal sealed record AdminCreateUserRequest(string Username, string Password, string? DisplayName, string? Remark, string? Nickname);
-
-internal sealed record AdminCreatePhoneUserRequest(string Phone, string? DisplayName, string? Remark, string? Nickname);
-
-internal sealed record AdminCreateUserResponse(
-    string UserId,
-    string Username,
-    string DisplayName,
-    bool IsActive,
-    string Remark,
-    string? Nickname,
-    long CreatedAt);
-
-internal sealed record AdminUpdateRemarkRequest(string? Remark);
-
-internal sealed record AdminUpdateNicknameRequest(string? Nickname);
-
-internal sealed record AdminUpdateStatusRequest(bool IsActive);
-
-internal sealed record AdminAppListItemResponse(
-    string AppId,
-    string AppName,
-    string CallbackUrl,
-    long? CallbackExpiresAt,
-    bool IsActive,
-    long CreatedAt);
-
-internal sealed record AdminCreateAppRequest(string AppName, string? CallbackUrl, int TtlSeconds);
-
-internal sealed record AdminCreateAppResponse(
-    string AppId,
-    string AppSecret,
-    string AppName,
-    string CallbackUrl,
-    long? CallbackExpiresAt);
-
-internal sealed record AdminUpdateCallbackRequest(string? CallbackUrl, int TtlSeconds, bool IsActive);
-
-internal sealed record AdminRevokeRefreshTokenRequest(string RefreshToken);
-
-internal sealed record AdminOperationResponse(bool Success, string Message);
-
-internal sealed record AdminLoginHistoryItemResponse(
-    string AuthMethod,
-    string EventType,
-    string ClientIp,
-    string UserAgent,
-    string? FailureReason,
-    string? AppId,
-    long CreatedAt);
-
-internal sealed record AdminAuditLogItemResponse(
-    string Action,
-    string TargetType,
-    string TargetId,
-    string? ActorId,
-    string? ActorName,
-    string? Description,
-    string? ClientIp,
-    string? CorrelationId,
-    long CreatedAt);

@@ -1,6 +1,6 @@
 namespace QuantumZhou.Identity.Host;
 
-internal sealed class AdminWebOptions
+public sealed class AdminWebOptions
 {
     public const string SectionName = "AdminWeb";
 

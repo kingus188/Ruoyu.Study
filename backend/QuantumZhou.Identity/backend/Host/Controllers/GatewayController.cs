@@ -1,34 +1,36 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using QuantumZhou.Identity.Database;
-using QuantumZhou.Identity.Database.Entity;
 using QuantumZhou.Identity.Domain;
 using QuantumZhou.Identity.Domain.Services;
+using QuantumZhou.Identity.Host.Models;
 
-namespace QuantumZhou.Identity.Host;
+namespace QuantumZhou.Identity.Host.Controllers;
 
-internal static class GatewayApi
+[Route("api/gateway")]
+[ApiController]
+public class GatewayController : ControllerBase
 {
-    private const string GatewayGroupPath = "/api/gateway";
     private const string AppIdHeader = "X-Admin-AppId";
     private const string AppSecretHeader = "X-Admin-AppSecret";
 
-    public static void MapGatewayApi(this WebApplication app)
+    private readonly ILogger<GatewayController> _logger;
+
+    public GatewayController(ILogger<GatewayController> logger)
     {
-        var group = app.MapGroup(GatewayGroupPath);
-        group.MapGet("/users/search", SearchUsersAsync);
-        group.MapPost("/users/batch", GetUsersByIdsAsync);
+        _logger = logger;
     }
 
-    private static async Task<IResult> SearchUsersAsync(
-        HttpContext httpContext,
-        string? username,
-        string? phone,
-        int? page,
-        int? pageSize,
-        IdentityDbContext dbContext,
-        GatewayValidationService gatewayValidationService)
+    [HttpGet("users/search")]
+    public async Task<IActionResult> SearchUsers(
+        [FromQuery] string? username,
+        [FromQuery] string? phone,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        [FromServices] IdentityDbContext dbContext,
+        [FromServices] GatewayValidationService gatewayValidationService)
     {
-        var authError = await ValidateGatewayRequestAsync(httpContext, gatewayValidationService);
+        var authError = await ValidateGatewayRequestAsync(gatewayValidationService);
         if (authError != null)
         {
             return authError;
@@ -63,20 +65,20 @@ internal static class GatewayApi
         var total = await query.CountAsync();
         var users = await ProjectUsersAsync(query, dbContext, normalizedPage, normalizedPageSize);
 
-        return TypedResults.Ok(new AdminPagedResponse<AdminUserListItemResponse>(
+        return Ok(new AdminPagedResponse<AdminUserListItemResponse>(
             users,
             total,
             normalizedPage,
             normalizedPageSize));
     }
 
-    private static async Task<IResult> GetUsersByIdsAsync(
-        HttpContext httpContext,
-        IdentityDbContext dbContext,
-        GatewayValidationService gatewayValidationService,
-        List<string>? userIds)
+    [HttpPost("users/batch")]
+    public async Task<IActionResult> GetUsersByIds(
+        [FromBody] List<string>? userIds,
+        [FromServices] IdentityDbContext dbContext,
+        [FromServices] GatewayValidationService gatewayValidationService)
     {
-        var authError = await ValidateGatewayRequestAsync(httpContext, gatewayValidationService);
+        var authError = await ValidateGatewayRequestAsync(gatewayValidationService);
         if (authError != null)
         {
             return authError;
@@ -84,7 +86,7 @@ internal static class GatewayApi
 
         if (userIds == null || userIds.Count == 0)
         {
-            return TypedResults.Ok(new List<AdminUserListItemResponse>());
+            return Ok(new List<AdminUserListItemResponse>());
         }
 
         var orderedUserIds = userIds
@@ -100,7 +102,7 @@ internal static class GatewayApi
 
         if (parsedUserIds.Count == 0)
         {
-            return TypedResults.Ok(new List<AdminUserListItemResponse>());
+            return Ok(new List<AdminUserListItemResponse>());
         }
 
         var query = dbContext.Accounts
@@ -115,11 +117,11 @@ internal static class GatewayApi
             .Select(id => userMap[id])
             .ToList();
 
-        return TypedResults.Ok(orderedUsers);
+        return Ok(orderedUsers);
     }
 
-    private static async Task<List<AdminUserListItemResponse>> ProjectUsersAsync(
-        IQueryable<AccountEntity> query,
+    private async Task<List<AdminUserListItemResponse>> ProjectUsersAsync(
+        IQueryable<Database.Entity.AccountEntity> query,
         IdentityDbContext dbContext,
         int page,
         int pageSize)
@@ -168,26 +170,20 @@ internal static class GatewayApi
             .ToList();
     }
 
-    private static async Task<IResult?> ValidateGatewayRequestAsync(
-        HttpContext httpContext,
-        GatewayValidationService gatewayValidationService)
+    private async Task<IActionResult?> ValidateGatewayRequestAsync(GatewayValidationService gatewayValidationService)
     {
-        var appId = httpContext.Request.Headers[AppIdHeader].FirstOrDefault();
-        var appSecret = httpContext.Request.Headers[AppSecretHeader].FirstOrDefault();
+        var appId = HttpContext.Request.Headers[AppIdHeader].FirstOrDefault();
+        var appSecret = HttpContext.Request.Headers[AppSecretHeader].FirstOrDefault();
 
         if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
         {
-            return Results.Json(
-                new AdminApiErrorResponse("Missing gateway credentials."),
-                statusCode: StatusCodes.Status401Unauthorized);
+            return StatusCode(StatusCodes.Status401Unauthorized, new AdminApiErrorResponse("Missing gateway credentials."));
         }
 
         var validation = await gatewayValidationService.ValidateAsync(appId, appSecret);
         if (!validation.IsSuccess)
         {
-            return Results.Json(
-                new AdminApiErrorResponse(validation.ErrorMessage ?? "Gateway authentication failed."),
-                statusCode: StatusCodes.Status401Unauthorized);
+            return StatusCode(StatusCodes.Status401Unauthorized, new AdminApiErrorResponse(validation.ErrorMessage ?? "Gateway authentication failed."));
         }
 
         return null;

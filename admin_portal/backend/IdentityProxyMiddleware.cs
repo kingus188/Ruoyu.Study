@@ -98,7 +98,7 @@ internal sealed class IdentityProxyMiddleware
     }
 }
 
-internal sealed class IdentityServiceOptions
+public sealed class IdentityServiceOptions
 {
     public const string SectionName = "IdentityService";
 

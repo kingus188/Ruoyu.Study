@@ -292,6 +292,8 @@ builder.Services.AddAuthorizationBuilder()
         policy.AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme);
     });
 
+builder.Services.AddControllers();
+
 // ========== 18. Auth Service ==========
 builder.Services.AddScoped<AuthServiceImpl>();
 
@@ -613,9 +615,7 @@ app.MapGet("/.well-known/jwks", (IKeyManager keyManager) =>
 
 app.MapGrpcService<AuthServiceImpl>();
 
-app.MapAdminApi();
-app.MapGatewayApi();
-app.MapProfileApi();
+app.MapControllers();
 
 // ========== Prometheus Metrics Endpoint ==========
 app.MapPrometheusScrapingEndpoint();

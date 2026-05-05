@@ -49,3 +49,10 @@ public class AddTeacherRequest
     public string Phone { get; set; } = string.Empty;
     public string? Username { get; set; }
 }
+
+public class AddTeacherByUserIdRequest
+{
+    public string UserId { get; set; } = string.Empty;
+    public string? Phone { get; set; }
+    public string? Username { get; set; }
+}

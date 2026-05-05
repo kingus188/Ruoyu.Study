@@ -15,6 +15,11 @@ export default defineConfig({
         target: 'http://localhost:5003',
         changeOrigin: true,
       },
+      '/teacher': {
+        target: 'http://localhost:5004',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/teacher/, ''),
+      },
     },
   },
   build: {

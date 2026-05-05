@@ -2,9 +2,11 @@
   <div class="record-list-wrapper">
     <div class="list-toolbar">
       <div class="category-filter-bar">
+        <div class="category-slider" :style="sliderStyle"></div>
         <button
           v-for="cat in categoryFilters"
           :key="cat.value"
+          :ref="(el: any) => { if (el) categoryBtnRefs[categoryFilters.indexOf(cat)] = el as HTMLButtonElement }"
           class="category-btn"
           :class="{ active: activeCategory === cat.value }"
           @click="setCategory(cat.value)"
@@ -41,34 +43,41 @@
     </div>
 
     <div class="record-list-container">
-      <TransitionGroup name="list">
-        <RecordCard
-          v-for="item in recordList"
-          :key="item.id"
-          :record="item"
-          :show-delete="activeCategory === 'pending'"
-          @view-detail="openDetail"
-          @reupload="handleReupload"
-          @delete="confirmDelete"
-        />
-      </TransitionGroup>
-
-      <div v-if="recordList.length === 0 && !isLoading" class="empty-state">
-        <div class="empty-icon-wrapper">
-          <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="17 8 12 3 7 8"/>
-            <line x1="12" y1="3" x2="12" y2="15"/>
-          </svg>
+      <Transition name="content-fade" mode="out-in">
+        <div v-if="isLoading" key="loading" class="loading-state">
+          <div class="global-spinner"></div>
+          <span>加载中...</span>
         </div>
-        <p class="empty-title">{{ emptyStateTitle }}</p>
-        <p class="empty-desc">{{ emptyStateDesc }}</p>
-      </div>
-
-      <div v-if="isLoading" class="loading-state">
-        <div class="global-spinner"></div>
-        <span>加载中...</span>
-      </div>
+        <div v-else-if="recordList.length === 0" key="empty" class="empty-state">
+          <div class="empty-icon-wrapper">
+            <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <p class="empty-title">{{ emptyStateTitle }}</p>
+          <p class="empty-desc">{{ emptyStateDesc }}</p>
+        </div>
+        <TransitionGroup
+          v-else
+          key="list"
+          name="list"
+          tag="div"
+          class="list-items-wrapper"
+        >
+          <RecordCard
+            v-for="(item, index) in recordList"
+            :key="item.id"
+            :record="item"
+            :show-delete="activeCategory === 'pending'"
+            :style="{ '--stagger-index': index }"
+            @view-detail="openDetail"
+            @reupload="handleReupload"
+            @delete="confirmDelete"
+          />
+        </TransitionGroup>
+      </Transition>
     </div>
 
     <div v-if="totalPages > 1" class="pagination">
@@ -176,7 +185,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
 import type { RecordItem } from '@/types'
@@ -224,12 +233,50 @@ const previewImageIndex = ref(0)
 const showReuploadDialog = ref(false)
 const reuploadTarget = ref<RecordItem | null>(null)
 const reuploadInputRef = ref<HTMLInputElement | null>(null)
+const categoryBtnRefs = ref<HTMLButtonElement[]>([])
+
+const sliderStyle = ref<Record<string, string>>({})
 
 const categoryFilters: CategoryFilter[] = [
   { value: 'pending', label: '待处理', icon: '⚠️' },
   { value: 'mistake', label: '错题本', icon: '✅' },
   { value: 'homework', label: '作业本', icon: '📝' },
 ]
+
+const updateSlider = async () => {
+  await nextTick()
+  const buttons = categoryBtnRefs.value
+  const activeIndex = categoryFilters.findIndex(f => f.value === activeCategory.value)
+  const activeBtn = buttons[activeIndex]
+  if (!activeBtn) return
+  const parent = activeBtn.parentElement
+  if (!parent) return
+  const parentRect = parent.getBoundingClientRect()
+  const btnRect = activeBtn.getBoundingClientRect()
+  sliderStyle.value = {
+    transform: `translateX(${btnRect.left - parentRect.left}px)`,
+    width: `${btnRect.width}px`,
+    height: `${btnRect.height}px`,
+  }
+}
+
+watch(activeCategory, updateSlider, { immediate: true })
+
+let resizeTimer: ReturnType<typeof setTimeout> | null = null
+const handleResize = () => {
+  if (resizeTimer) clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(updateSlider, 100)
+}
+
+onMounted(() => {
+  window.addEventListener('resize', handleResize)
+  loadRecords()
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
+  if (resizeTimer) clearTimeout(resizeTimer)
+})
 
 const visiblePages = computed(() => {
   const pages = []
@@ -270,10 +317,6 @@ watch(selectedStudent, () => {
   loadRecords()
 })
 
-onMounted(() => {
-  loadRecords()
-})
-
 const setCategory = (category: string) => {
   activeCategory.value = category
   currentPage.value = 1
@@ -300,7 +343,10 @@ const goToPage = (page: number) => {
   loadRecords()
 }
 
+const MIN_LOADING_TIME = 250
+
 const loadRecords = async () => {
+  const startTime = Date.now()
   isLoading.value = true
   try {
     if (activeCategory.value === 'pending') {
@@ -309,6 +355,10 @@ const loadRecords = async () => {
       await loadMistakeRecords()
     } else if (activeCategory.value === 'homework') {
       await loadHomeworkRecords()
+    }
+    const elapsed = Date.now() - startTime
+    if (elapsed < MIN_LOADING_TIME) {
+      await new Promise(resolve => setTimeout(resolve, MIN_LOADING_TIME - elapsed))
     }
   } finally {
     isLoading.value = false
@@ -723,7 +773,26 @@ const handleDetailDelete = (record: RecordItem) => {
   display: flex;
   gap: 8px;
   justify-content: center;
-  padding: 2px;
+  padding: 4px;
+  position: relative;
+  background: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(231, 229, 228, 0.6);
+  border-radius: 16px;
+  box-shadow: 0 2px 12px rgba(68, 64, 60, 0.04);
+}
+
+.category-slider {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  background: #44403c;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(68, 64, 60, 0.15);
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
+  z-index: 1;
 }
 
 .category-btn {
@@ -734,28 +803,25 @@ const handleDetailDelete = (record: RecordItem) => {
   flex: none;
   min-width: 100px;
   padding: 10px 20px;
-  border: 1.5px solid #e7e5e4;
-  background: #ffffff;
-  border-radius: 14px;
+  border: none;
+  background: transparent;
+  border-radius: 12px;
   font-size: 14px;
   font-weight: 500;
   color: #78716c;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   white-space: nowrap;
+  position: relative;
+  z-index: 2;
 }
 
 .category-btn:hover {
-  border-color: #d6d3d1;
-  background: #fafaf9;
   color: #57534e;
 }
 
 .category-btn.active {
-  background: #44403c;
   color: #ffffff;
-  border-color: #44403c;
-  box-shadow: 0 2px 8px rgba(68, 64, 60, 0.15);
 }
 
 .category-icon {
@@ -911,18 +977,59 @@ const handleDetailDelete = (record: RecordItem) => {
   display: none;
 }
 
+.list-items-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .list-enter-active,
 .list-leave-active {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .list-enter-from {
   opacity: 0;
-  transform: translateY(12px);
+  transform: translateY(16px) scale(0.98);
 }
 
 .list-leave-to {
   opacity: 0;
-  transform: translateX(-20px);
+  transform: translateY(-12px) scale(0.98);
+}
+
+.list-move {
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.list-enter-active .record-card {
+  animation: cardStaggerIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation-delay: calc(min(var(--stagger-index, 0), 8) * 40ms);
+}
+
+@keyframes cardStaggerIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.content-fade-enter-active,
+.content-fade-leave-active {
+  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.content-fade-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.content-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
 }
 </style>

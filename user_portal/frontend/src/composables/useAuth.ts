@@ -11,6 +11,8 @@ const selectedStudent = ref<Student | null>(null)
 const showStudentSelector = ref(false)
 const pendingAction = ref<PendingAction>(null)
 const isTeacher = ref(false)
+const teacherPortalUrl = ref<string | null>(null)
+const teacherPortalSsoPath = ref<string>('/api/auth/sso')
 
 const LAST_SELECTED_STUDENT_KEY = 'lastSelectedStudentId'
 const USER_DATA_KEY = 'userData'
@@ -266,17 +268,39 @@ export function useAuth() {
     }
   }
 
-  const navigateToTeacherPortal = () => {
+  const fetchTeacherPortalConfig = async () => {
+    if (teacherPortalUrl.value) return
+    try {
+      const response = await fetch('/api/auth/teacher-portal-config')
+      if (response.ok) {
+        const data = await response.json()
+        if (data.url) {
+          teacherPortalUrl.value = data.url
+          teacherPortalSsoPath.value = data.ssoPath || '/api/auth/sso'
+        }
+      }
+    } catch {
+    }
+  }
+
+  const navigateToTeacherPortal = async () => {
     const refreshToken = localStorage.getItem('refreshToken')
     if (!refreshToken) {
       showLogin()
       return
     }
 
-    const teacherPortalUrl = '/teacher/api/auth/sso'
+    await fetchTeacherPortalConfig()
+
+    const baseUrl = teacherPortalUrl.value
+    const ssoPath = teacherPortalSsoPath.value
+    const teacherPortalSsoUrl = baseUrl
+      ? `${baseUrl.replace(/\/$/, '')}${ssoPath}`
+      : `/teacher${ssoPath}`
+
     const form = document.createElement('form')
     form.method = 'POST'
-    form.action = teacherPortalUrl
+    form.action = teacherPortalSsoUrl
     form.style.display = 'none'
 
     const input = document.createElement('input')
