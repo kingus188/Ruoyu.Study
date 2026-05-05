@@ -49,6 +49,8 @@ docker run -d \
     -e AdminWeb__AdminUsernames__0="${ADMIN_USERNAME}" \
     -e AdminBootstrap__Username="${ADMIN_USERNAME}" \
     -e AdminBootstrap__Password="${ADMIN_PASSWORD}" \
+    -e Callback__AllowPrivateAddresses="true" \
+    -e Callback__AllowedDomains__0="ruoyu-teacher-api" \
     -v "${DATA_DIR}/master-key:/app/master-key" \
     "$IMAGE"
 
