@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace TeacherWebApi.Models;
 
 public class SmsLoginRequest
@@ -34,13 +36,19 @@ public class TeacherUserInfo
 
 public class CallbackRequest
 {
+    [JsonPropertyName("user_id")]
     public string UserId { get; set; } = string.Empty;
 }
 
 public class CallbackResponse
 {
+    [JsonPropertyName("roles")]
     public List<string> Roles { get; set; } = [];
+
+    [JsonPropertyName("permissions")]
     public List<string>? Permissions { get; set; }
+
+    [JsonPropertyName("custom_claims")]
     public Dictionary<string, string>? CustomClaims { get; set; }
 }
 
