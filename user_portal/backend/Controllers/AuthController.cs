@@ -205,7 +205,7 @@ public class AuthController : ControllerBase
             return Ok(new { isTeacher = false });
         }
 
-        var teacherPortalUrl = _configuration["TeacherPortal:Url"] ?? "http://localhost:5004";
+        var teacherPortalUrl = _configuration["TeacherPortal:InternalUrl"] ?? "http://localhost:5004";
         var adminApiKey = _configuration["TeacherPortal:AdminApiKey"] ?? "";
 
         if (string.IsNullOrWhiteSpace(adminApiKey))
@@ -241,8 +241,7 @@ public class AuthController : ControllerBase
     [AllowAnonymous]
     public IActionResult GetTeacherPortalConfig()
     {
-        var url = _configuration["TeacherPortal:Url"] ?? "";
         var ssoPath = _configuration["TeacherPortal:SsoPath"] ?? "/api/auth/sso";
-        return Ok(new { url, ssoPath });
+        return Ok(new { url = "", ssoPath });
     }
 }

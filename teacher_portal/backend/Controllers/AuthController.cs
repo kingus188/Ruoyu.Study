@@ -178,6 +178,8 @@ public class AuthController : ControllerBase
             return Forbid();
         }
 
+        var frontendBasePath = ResolveFrontendBasePath();
+
         var refreshToken = HttpContext.Request.Form["refreshToken"].ToString();
         if (string.IsNullOrWhiteSpace(refreshToken))
         {
@@ -207,7 +209,7 @@ public class AuthController : ControllerBase
                     "localStorage.removeItem('teacherAuthToken');" +
                     "localStorage.removeItem('teacherRefreshToken');" +
                     "localStorage.removeItem('teacherData');" +
-                    "window.location.href='/?sso=failed';" +
+                    $"window.location.href='{frontendBasePath}?sso=failed';" +
                     "</script></body></html>",
                     "text/html");
             }
@@ -223,7 +225,7 @@ public class AuthController : ControllerBase
                     "localStorage.removeItem('teacherAuthToken');" +
                     "localStorage.removeItem('teacherRefreshToken');" +
                     "localStorage.removeItem('teacherData');" +
-                    "window.location.href='/?sso=no_permission';" +
+                    $"window.location.href='{frontendBasePath}?sso=no_permission';" +
                     "</script></body></html>",
                     "text/html");
             }
@@ -246,7 +248,7 @@ public class AuthController : ControllerBase
                 $"localStorage.setItem('teacherAuthToken', '{accessToken}');" +
                 $"localStorage.setItem('teacherRefreshToken', '{newRefreshToken}');" +
                 $"localStorage.setItem('teacherData', JSON.stringify({{userInfo: {userInfoJson}, isTeacher: {isTeacher.ToString().ToLower()}}}));" +
-                "window.location.href='/';" +
+                $"window.location.href='{frontendBasePath}';" +
                 "</script></body></html>",
                 "text/html");
         }
@@ -255,7 +257,7 @@ public class AuthController : ControllerBase
             _logger.LogError(ex, "SSO token exchange error");
             return Content(
                 "<html><body><script>" +
-                "window.location.href='/?sso=error';" +
+                $"window.location.href='{frontendBasePath}?sso=error';" +
                 "</script></body></html>",
                 "text/html");
         }
@@ -336,5 +338,22 @@ public class AuthController : ControllerBase
         }
 
         return null;
+    }
+
+    private string ResolveFrontendBasePath()
+    {
+        var referer = HttpContext.Request.Headers.Referer.ToString();
+        if (!string.IsNullOrWhiteSpace(referer) && Uri.TryCreate(referer, UriKind.Absolute, out var refererUri))
+        {
+            var path = refererUri.AbsolutePath;
+            var apiIndex = path.IndexOf("/api/", StringComparison.OrdinalIgnoreCase);
+            if (apiIndex > 0)
+            {
+                return path[..apiIndex].TrimEnd('/') + "/";
+            }
+        }
+
+        var configuredBase = _configuration["Deployment:BasePath"] ?? "/";
+        return configuredBase.TrimEnd('/') + "/";
     }
 }

@@ -9,6 +9,11 @@ const isTeacher = ref(false)
 
 const TEACHER_DATA_KEY = 'teacherData'
 
+function apiUrl(path: string): string {
+  const base = import.meta.env.BASE_URL
+  return `${base}${path}`.replace(/\/\//g, '/')
+}
+
 const decodeJwtPayload = (token: string): JwtPayload | null => {
   try {
     const parts = token.split('.')
@@ -52,7 +57,7 @@ export function useAuth() {
   const login = async (credentials: LoginCredentials): Promise<LoginResponse> => {
     let response: Response
     try {
-      response = await fetch('/api/auth/sms-login', {
+      response = await fetch(apiUrl('api/auth/sms-login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -132,7 +137,7 @@ export function useAuth() {
     }
 
     try {
-      const response = await fetch('/api/auth/me', {
+      const response = await fetch(apiUrl('api/auth/me'), {
         headers: { 'Authorization': `Bearer ${token}` }
       })
 
