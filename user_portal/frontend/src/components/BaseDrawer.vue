@@ -177,6 +177,8 @@ const handleTouchEnd = () => {
 
 @media (min-width: 768px) {
   .drawer-container {
+    width: auto;
+    min-width: 380px;
     border-radius: 24px;
     box-shadow: 0 20px 48px -10px rgba(68, 64, 60, 0.1);
   }

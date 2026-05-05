@@ -23,8 +23,8 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
-        manualChunks: {
-          vue: ['vue'],
+        manualChunks(id) {
+          if (id.includes('node_modules/vue')) return 'vue'
         },
         chunkFileNames: 'assets/js/[name]-[hash].js',
         entryFileNames: 'assets/js/[name]-[hash].js',
