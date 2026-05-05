@@ -19,7 +19,7 @@ POSTGRES_HOST="ruoyu-postgres"
 POSTGRES_PORT="5432"
 POSTGRES_DB="ruoyu_teacher"
 POSTGRES_USER="postgres"
-POSTGRES_PASSWORD=""
+POSTGRES_PASSWORD="postgres"
 
 if [ -z "$IDENTITY_APP_ID" ] || [ -z "$IDENTITY_APP_SECRET" ]; then
     echo "ERROR: IDENTITY_APP_ID and IDENTITY_APP_SECRET must be set."
