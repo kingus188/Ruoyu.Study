@@ -245,7 +245,7 @@ export function useAuth() {
 
   const checkTeacherPermission = async () => {
     const token = authToken.value || localStorage.getItem('authToken')
-    if (!token) {
+    if (!token || isTokenExpired(token)) {
       isTeacher.value = false
       return
     }
@@ -322,9 +322,17 @@ export function useAuth() {
             initSelectedStudent()
             saveUserData()
           }
-        }
 
-        checkTeacherPermission()
+          checkTeacherPermission()
+      } else if (response.status === 401) {
+        localStorage.removeItem('authToken')
+        localStorage.removeItem(USER_DATA_KEY)
+        authToken.value = null
+        isLoggedIn.value = false
+        userInfo.value = null
+        students.value = []
+        isTeacher.value = false
+      }
       } catch {
       }
   }

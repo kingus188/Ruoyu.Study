@@ -8,6 +8,8 @@ NETWORK_NAME="ruoyu-net"
 
 IDENTITY_GRPC_HOST="ruoyu-identity"
 IDENTITY_GRPC_PORT="5001"
+IDENTITY_HTTP_HOST="ruoyu-identity"
+IDENTITY_HTTP_PORT="5002"
 STUDENT_GRPC_HOST="ruoyu-student"
 STUDENT_GRPC_PORT="5005"
 
@@ -51,6 +53,7 @@ docker run -d \
   -e ASPNETCORE_ENVIRONMENT=Production \
   -e Database__Path="/data/teacher.db" \
   -e IdentityService__GrpcUrl="http://${IDENTITY_GRPC_HOST}:${IDENTITY_GRPC_PORT}" \
+  -e IdentityService__Authority="http://${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
   -e Admin__ApiKey="${ADMIN_API_KEY}" \
@@ -60,6 +63,7 @@ docker run -d \
 echo "${CONTAINER_NAME} started"
 echo "-> Network: ${NETWORK_NAME}"
 echo "-> Identity gRPC: ${IDENTITY_GRPC_HOST}:${IDENTITY_GRPC_PORT}"
+echo "-> Identity Authority: ${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}"
 echo "-> Student gRPC: ${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}"
 echo "-> Database: ${DATA_DIR}/teacher.db"
 echo "-> Image: ${IMAGE_NAME}"

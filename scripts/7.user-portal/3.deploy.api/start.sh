@@ -8,6 +8,8 @@ NETWORK_NAME="ruoyu-net"
 
 IDENTITY_GRPC_HOST="ruoyu-identity"
 IDENTITY_GRPC_PORT="5001"
+IDENTITY_HTTP_HOST="ruoyu-identity"
+IDENTITY_HTTP_PORT="5002"
 STUDENT_GRPC_HOST="ruoyu-student"
 STUDENT_GRPC_PORT="5005"
 MISTAKE_GRPC_HOST="ruoyu-mistake"
@@ -39,6 +41,7 @@ docker run -d \
   -e TZ=Asia/Shanghai \
   -e ASPNETCORE_ENVIRONMENT=Production \
   -e IdentityService__GrpcUrl="http://${IDENTITY_GRPC_HOST}:${IDENTITY_GRPC_PORT}" \
+  -e IdentityService__Authority="http://${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}" \
   -e StudentService__GrpcUrl="http://${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}" \
   -e MistakeService__GrpcUrl="http://${MISTAKE_GRPC_HOST}:${MISTAKE_GRPC_PORT}" \
   -e Oss__Endpoint="${OSS_ENDPOINT}" \
@@ -50,6 +53,7 @@ docker run -d \
 echo "${CONTAINER_NAME} started"
 echo "-> Network: ${NETWORK_NAME}"
 echo "-> Identity gRPC: ${IDENTITY_GRPC_HOST}:${IDENTITY_GRPC_PORT}"
+echo "-> Identity Authority: ${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}"
 echo "-> Student gRPC: ${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}"
 echo "-> Mistake gRPC: ${MISTAKE_GRPC_HOST}:${MISTAKE_GRPC_PORT}"
 echo "-> OSS Endpoint: ${OSS_ENDPOINT} / Bucket: ${OSS_BUCKET_NAME}"
