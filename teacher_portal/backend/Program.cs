@@ -1,6 +1,7 @@
 using Grpc.Core;
 using Grpc.Net.Client;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using QuantumZhou.Identity.Contract.Protos;
 using TeacherWebApi.Database;
@@ -53,6 +54,14 @@ builder.Services.AddCors(options =>
     });
 });
 
+var connectionString = builder.Configuration.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("ConnectionStrings:Default is required.");
+
+builder.Services.AddDbContext<TeacherDbContext>(options =>
+{
+    options.UseNpgsql(connectionString);
+});
+
 builder.Services.AddSingleton(sp =>
 {
     var grpcUrl = builder.Configuration["IdentityService:GrpcUrl"] ?? "http://localhost:5001";
@@ -77,11 +86,21 @@ builder.Services.AddSingleton(sp =>
     return new AuthGrpcService.AuthGrpcServiceClient(channel);
 });
 
-builder.Services.AddSingleton<TeacherDbService>();
+builder.Services.AddHttpClient("IdentityGateway", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
 
+builder.Services.AddSingleton<TeacherDbService>();
 builder.Services.AddControllers();
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
+    db.Database.Migrate();
+}
 
 app.UseCors();
 

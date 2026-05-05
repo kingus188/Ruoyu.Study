@@ -15,6 +15,10 @@ IDENTITY_APP_SECRET=""
 STUDENT_GRPC_HOST="ruoyu-student"
 STUDENT_GRPC_PORT="5005"
 
+TEACHER_API_HOST="ruoyu-teacher-api"
+TEACHER_API_PORT="5004"
+TEACHER_ADMIN_API_KEY=""
+
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
@@ -37,12 +41,15 @@ docker run -d \
   -e IdentityService__Address="http://${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
+  -e TeacherPortal__Address="http://${TEACHER_API_HOST}:${TEACHER_API_PORT}" \
+  -e TeacherPortal__AdminApiKey="${TEACHER_ADMIN_API_KEY}" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
 echo "-> HTTP Port: ${ADMIN_HTTP_PORT}"
 echo "-> Student gRPC: ${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}"
 echo "-> Identity HTTP: ${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}"
+echo "-> Teacher Portal: ${TEACHER_API_HOST}:${TEACHER_API_PORT}"
 echo "-> Network: ${NETWORK_NAME}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Real-time Logs ==="

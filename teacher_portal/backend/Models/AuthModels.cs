@@ -56,3 +56,24 @@ public class AddTeacherByUserIdRequest
     public string? Phone { get; set; }
     public string? Username { get; set; }
 }
+
+public record IdentityUserItem(
+    string UserId,
+    string Username,
+    string Phone,
+    string DisplayName,
+    bool IsActive,
+    bool IsTeacher);
+
+public record GatewaySearchResponse(
+    List<GatewayUserItem>? Items,
+    int Total,
+    int Page,
+    int PageSize);
+
+public record GatewayUserItem(
+    string UserId,
+    string Username,
+    string Phone,
+    string DisplayName,
+    bool IsActive);

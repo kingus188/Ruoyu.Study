@@ -1,0 +1,33 @@
+using Microsoft.EntityFrameworkCore;
+using TeacherWebApi.Database.Entity;
+
+namespace TeacherWebApi.Database;
+
+public class TeacherDbContext : DbContext
+{
+    public TeacherDbContext(DbContextOptions<TeacherDbContext> options) : base(options)
+    {
+    }
+
+    public DbSet<TeacherAccount> TeacherAccounts => Set<TeacherAccount>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<TeacherAccount>(entity =>
+        {
+            entity.ToTable("teacher_accounts");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.Phone).HasColumnName("phone");
+            entity.Property(e => e.Username).HasColumnName("username");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
+
+            entity.HasIndex(e => e.Phone).IsUnique();
+            entity.HasIndex(e => e.UserId).IsUnique().HasFilter("user_id IS NOT NULL");
+        });
+    }
+}
