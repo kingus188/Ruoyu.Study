@@ -483,7 +483,7 @@ const openPdfNewTab = () => {
 .image-delete-btn {
   position: absolute;
   top: 12px;
-  right: 12px;
+  left: 12px;
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -595,6 +595,12 @@ const openPdfNewTab = () => {
     top: 12px;
     left: 12px;
     right: auto;
+  }
+
+  .image-zoom-btn {
+    top: 12px;
+    right: 12px;
+    left: auto;
   }
 }
 

@@ -13,13 +13,13 @@ WORKDIR /src
 COPY admin_portal/AdminPortal.sln .
 COPY admin_portal/backend/Admin.WebApi.csproj ./backend/
 COPY backend/ruoyu.student/src/Contract/Ruoyu.Study.Student.Contract.csproj /backend/ruoyu.student/src/Contract/
-COPY backend/shared/src/Ruoyu.Study.Shared/Ruoyu.Study.Shared.csproj /backend/shared/src/Ruoyu.Study.Shared/
+COPY backend/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj /backend/ruoyu.common/src/Ruoyu.Study.Common/
 COPY admin_portal/test/Admin.WebApi.Tests/Admin.WebApi.Tests.csproj ./test/Admin.WebApi.Tests/
 RUN dotnet restore "AdminPortal.sln"
 
 COPY admin_portal/backend/ ./backend/
 COPY backend/ruoyu.student/src/Contract/ /backend/ruoyu.student/src/Contract/
-COPY backend/shared/src/Ruoyu.Study.Shared/ /backend/shared/src/Ruoyu.Study.Shared/
+COPY backend/ruoyu.common/src/Ruoyu.Study.Common/ /backend/ruoyu.common/src/Ruoyu.Study.Common/
 COPY admin_portal/test/ ./test/
 COPY --from=frontend-build /frontend/dist ./backend/wwwroot
 RUN dotnet test "AdminPortal.sln" -c Release --no-restore

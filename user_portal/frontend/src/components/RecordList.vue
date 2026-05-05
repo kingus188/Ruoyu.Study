@@ -170,6 +170,7 @@
       v-model:index="previewImageIndex"
       :image-urls="previewImageUrls"
       :thumbnail-urls="previewThumbnailUrls"
+      :initial-index="previewImageIndex"
     />
   </div>
 </template>

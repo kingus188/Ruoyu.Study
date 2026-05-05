@@ -12,7 +12,7 @@ WORKDIR /build
 COPY backend/ruoyu.student .
 
 # 复制共享项目（解决 ProjectReference 找不到问题）
-COPY backend/shared /shared/
+COPY backend/ruoyu.common /ruoyu.common/
 
 RUN dotnet restore "Ruoyu.Study.Student.sln"
 

@@ -7,7 +7,8 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 
-COPY . .
+COPY backend/Ruoyu.Study.Grpc.Vocabulary .
+COPY backend/ruoyu.common /ruoyu.common/
 
 RUN dotnet restore "Ruoyu.Study.Grpc.Vocabulary.sln"
 

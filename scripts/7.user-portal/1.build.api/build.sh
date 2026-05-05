@@ -7,7 +7,7 @@ PORTAL_DIR="$REPO_ROOT/user_portal"
 IDENTITY_CONTRACT_DIR="$REPO_ROOT/backend/QuantumZhou.Identity/backend/Contract"
 STUDENT_CONTRACT_DIR="$REPO_ROOT/backend/ruoyu.student/src/Contract"
 MISTAKE_CONTRACT_DIR="$REPO_ROOT/backend/ruoyu.mistake/src/Contract"
-MISTAKE_COMPONENTS_DIR="$REPO_ROOT/backend/ruoyu.mistake/src/Components"
+COMMON_DIR="$REPO_ROOT/backend/ruoyu.common/src/Ruoyu.Study.Common"
 IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.user.api:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-user-api"
@@ -33,8 +33,8 @@ if [ ! -f "$MISTAKE_CONTRACT_DIR/Ruoyu.Study.Mistake.Contract.csproj" ]; then
     exit 1
 fi
 
-if [ ! -f "$MISTAKE_COMPONENTS_DIR/Ruoyu.Study.Mistake.Components.csproj" ]; then
-    echo "Error: Mistake components project not found: $MISTAKE_COMPONENTS_DIR"
+if [ ! -f "$COMMON_DIR/Ruoyu.Study.Common.csproj" ]; then
+    echo "Error: Common project not found: $COMMON_DIR"
     exit 1
 fi
 

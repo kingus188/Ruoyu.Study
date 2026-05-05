@@ -9,7 +9,7 @@ IMAGE_TAG="20260502"
 IMAGE_NAME="ruoyu.admin:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-admin"
 
-SHARED_DIR="$REPO_ROOT/backend/shared/src/Ruoyu.Study.Shared"
+COMMON_DIR="$REPO_ROOT/backend/ruoyu.common/src/Ruoyu.Study.Common"
 
 if [ ! -f "$PORTAL_DIR/AdminPortal.sln" ]; then
     echo "Error: AdminPortal.sln not found under build context: $PORTAL_DIR"
@@ -23,9 +23,9 @@ if [ ! -f "$STUDENT_CONTRACT_DIR/Ruoyu.Study.Student.Contract.csproj" ]; then
     exit 1
 fi
 
-if [ ! -f "$SHARED_DIR/Ruoyu.Study.Shared.csproj" ]; then
-    echo "Error: Shared project not found: $SHARED_DIR"
-    echo "The Docker build context must include backend/shared."
+if [ ! -f "$COMMON_DIR/Ruoyu.Study.Common.csproj" ]; then
+    echo "Error: Common project not found: $COMMON_DIR"
+    echo "The Docker build context must include backend/ruoyu.common."
     exit 1
 fi
 

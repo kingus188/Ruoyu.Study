@@ -1,5 +1,5 @@
 <template>
-  <BaseDrawer :visible="showLoginDialog" @close="hideLogin">
+  <BaseDrawer :visible="showLoginDialog" max-width="420px" @close="hideLogin">
     <template #header>
       <CloseButton @click="hideLogin" />
     </template>

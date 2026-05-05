@@ -2,7 +2,8 @@
 set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-PROJECT_DIR="$SCRIPT_DIR/../../../backend/Ruoyu.Study.Grpc.QuestionBank"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+PROJECT_DIR="$REPO_ROOT/backend/Ruoyu.Study.Grpc.QuestionBank"
 IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.study.questionbank:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-questionbank"
@@ -33,7 +34,7 @@ if [ -n "$IMAGE_EXISTS" ]; then
 fi
 
 echo "Building image: $IMAGE_NAME"
-docker build -f "$SCRIPT_DIR/Dockerfile" -t "$IMAGE_NAME" "$PROJECT_DIR"
+docker build -f "$SCRIPT_DIR/Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Image built: $IMAGE_NAME"
 
