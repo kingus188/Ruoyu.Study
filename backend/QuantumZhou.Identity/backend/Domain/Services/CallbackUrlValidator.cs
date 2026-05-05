@@ -5,12 +5,14 @@ namespace QuantumZhou.Identity.Domain;
 public class CallbackUrlValidator
 {
     private readonly HashSet<string> _allowedDomains;
+    private readonly bool _allowPrivateAddresses;
 
-    public CallbackUrlValidator(IEnumerable<string>? allowedDomains = null)
+    public CallbackUrlValidator(IEnumerable<string>? allowedDomains = null, bool allowPrivateAddresses = false)
     {
         _allowedDomains = new HashSet<string>(
             allowedDomains ?? Enumerable.Empty<string>(),
             StringComparer.OrdinalIgnoreCase);
+        _allowPrivateAddresses = allowPrivateAddresses;
     }
 
     public ValidationResult Validate(string callbackUrl)
@@ -27,12 +29,12 @@ public class CallbackUrlValidator
 
         var host = uri.Host;
 
-        if (IPAddress.TryParse(host, out var ipAddress))
+        if (!_allowPrivateAddresses && IPAddress.TryParse(host, out _))
         {
             return ValidationResult.Invalid("Callback URL must use a domain name, not an IP address");
         }
 
-        if (IsPrivateIpAddress(host))
+        if (!_allowPrivateAddresses && IsPrivateIpAddress(host))
         {
             return ValidationResult.Invalid("Callback URL must not resolve to a private/internal IP address");
         }

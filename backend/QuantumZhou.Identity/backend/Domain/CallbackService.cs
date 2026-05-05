@@ -17,11 +17,11 @@ public class CallbackService : ICallbackService
     private readonly CallbackUrlValidator _urlValidator;
     private const int TimeoutSeconds = IdentityConstants.CallbackTimeoutSeconds;
 
-    public CallbackService(IHttpClientFactory httpClientFactory, ILogger<CallbackService> logger, CallbackUrlValidator? urlValidator = null)
+    public CallbackService(IHttpClientFactory httpClientFactory, ILogger<CallbackService> logger, CallbackUrlValidator urlValidator)
     {
         _httpClientFactory = httpClientFactory;
         _logger = logger;
-        _urlValidator = urlValidator ?? new CallbackUrlValidator();
+        _urlValidator = urlValidator;
     }
 
     public async Task<List<Claim>> FetchExternalClaimsAsync(string callbackUrl, string userId)

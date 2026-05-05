@@ -85,4 +85,59 @@ public class CallbackUrlValidatorTests
 
         Assert.False(result.IsValid);
     }
+
+    [Fact]
+    public void Validate_WithAllowPrivateAddresses_AcceptsIpAddress()
+    {
+        var validator = new CallbackUrlValidator(allowPrivateAddresses: true);
+        var result = validator.Validate("http://192.168.1.1/callback");
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_WithAllowPrivateAddresses_AcceptsPrivateDomain()
+    {
+        var validator = new CallbackUrlValidator(allowPrivateAddresses: true);
+        var result = validator.Validate("http://teacher-portal:5004/api/auth/callback");
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_WithAllowPrivateAddresses_AcceptsLocalhost()
+    {
+        var validator = new CallbackUrlValidator(allowPrivateAddresses: true);
+        var result = validator.Validate("http://localhost:5004/api/auth/callback");
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_WithAllowPrivateAddresses_StillRejectsInvalidUrl()
+    {
+        var validator = new CallbackUrlValidator(allowPrivateAddresses: true);
+        var result = validator.Validate("not-a-url");
+
+        Assert.False(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_WithAllowPrivateAddresses_StillRejectsFtpScheme()
+    {
+        var validator = new CallbackUrlValidator(allowPrivateAddresses: true);
+        var result = validator.Validate("ftp://192.168.1.1/callback");
+
+        Assert.False(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_WithAllowPrivateAddresses_StillRejectsDisallowedDomain()
+    {
+        var validator = new CallbackUrlValidator(new[] { "trusted.example.com" }, allowPrivateAddresses: true);
+        var result = validator.Validate("http://untrusted.local/callback");
+
+        Assert.False(result.IsValid);
+        Assert.Contains("not in the allowed domains list", result.ErrorMessage);
+    }
 }

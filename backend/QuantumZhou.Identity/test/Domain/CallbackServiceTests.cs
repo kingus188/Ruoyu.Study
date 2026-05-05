@@ -11,6 +11,7 @@ namespace QuantumZhou.Identity.Tests.Domain;
 public class CallbackServiceTests
 {
     private static ILogger<CallbackService> CreateLogger() => NullLogger<CallbackService>.Instance;
+    private static readonly CallbackUrlValidator _validator = new();
 
     [Fact]
     public async Task FetchExternalClaimsAsync_WithValidResponse_ReturnsClaims()
@@ -25,7 +26,7 @@ public class CallbackServiceTests
         };
 
         var factory = new TestHttpClientFactory(httpClient);
-        var service = new CallbackService(factory, CreateLogger());
+        var service = new CallbackService(factory, CreateLogger(), _validator);
 
         var claims = await service.FetchExternalClaimsAsync("https://example.com/callback", "user123");
 
@@ -42,7 +43,7 @@ public class CallbackServiceTests
         var handler = new MockHttpMessageHandler("{}", HttpStatusCode.InternalServerError);
         var httpClient = new HttpClient(handler);
         var factory = new TestHttpClientFactory(httpClient);
-        var service = new CallbackService(factory, CreateLogger());
+        var service = new CallbackService(factory, CreateLogger(), _validator);
 
         var claims = await service.FetchExternalClaimsAsync("https://example.com/callback", "user123");
 
@@ -55,7 +56,7 @@ public class CallbackServiceTests
         var handler = new MockHttpMessageHandler("{}", HttpStatusCode.OK);
         var httpClient = new HttpClient(handler);
         var factory = new TestHttpClientFactory(httpClient);
-        var service = new CallbackService(factory, CreateLogger());
+        var service = new CallbackService(factory, CreateLogger(), _validator);
 
         var claims = await service.FetchExternalClaimsAsync("invalid-url", "user123");
 
@@ -71,7 +72,7 @@ public class CallbackServiceTests
 
         var httpClient = new HttpClient(handler);
         var factory = new TestHttpClientFactory(httpClient);
-        var service = new CallbackService(factory, CreateLogger());
+        var service = new CallbackService(factory, CreateLogger(), _validator);
 
         var claims = await service.FetchExternalClaimsAsync("https://example.com/callback", "user123");
 
