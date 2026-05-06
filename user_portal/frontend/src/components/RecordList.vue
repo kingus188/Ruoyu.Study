@@ -770,7 +770,7 @@ const handleDetailDelete = (record: RecordItem) => {
 }
 
 .category-filter-bar {
-  display: flex;
+  display: inline-flex;
   gap: 8px;
   justify-content: center;
   padding: 4px;
@@ -781,6 +781,7 @@ const handleDetailDelete = (record: RecordItem) => {
   border: 1px solid rgba(231, 229, 228, 0.6);
   border-radius: 16px;
   box-shadow: 0 2px 12px rgba(68, 64, 60, 0.04);
+  align-self: center;
 }
 
 .category-slider {
