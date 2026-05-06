@@ -139,13 +139,16 @@ public class AuthController : ControllerBase
     [HttpGet("me")]
     public async Task<IActionResult> Me(CancellationToken cancellationToken)
     {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                     ?? User.FindFirst("sub")?.Value;
         if (string.IsNullOrWhiteSpace(userId))
         {
             return Unauthorized();
         }
 
-        var username = User.FindFirst(ClaimTypes.Name)?.Value ?? string.Empty;
+        var username = User.FindFirst(ClaimTypes.Name)?.Value
+                       ?? User.FindFirst("unique_name")?.Value
+                       ?? string.Empty;
 
         var loginResult = new LoginResponse
         {
@@ -195,7 +198,9 @@ public class AuthController : ControllerBase
     [HttpGet("check-teacher")]
     public async Task<IActionResult> CheckTeacher()
     {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                     ?? User.FindFirst("sub")?.Value
+                     ?? string.Empty;
         var phone = User.FindFirst("phone")?.Value
                     ?? User.FindFirst("phone_number")?.Value
                     ?? string.Empty;

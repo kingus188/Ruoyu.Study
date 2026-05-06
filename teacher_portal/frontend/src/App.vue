@@ -81,11 +81,28 @@
         </button>
       </div>
     </Transition>
+
+    <Transition name="toast">
+      <div v-if="showSsoError" class="sso-error-tip">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="15" y1="9" x2="9" y2="15"/>
+          <line x1="9" y1="9" x2="15" y2="15"/>
+        </svg>
+        <span>{{ ssoErrorMessage }}</span>
+        <button class="tip-close" @click="showSsoError = false">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </Transition>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue'
+import { ref, watch, computed, onMounted } from 'vue'
 import type { Student } from '@/types'
 import BrandHeader from './components/BrandHeader.vue'
 import LoginDialog from './components/LoginDialog.vue'
@@ -96,8 +113,30 @@ const { isLoggedIn, userInfo, hasStudent, students, selectedStudent, openStudent
 
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
+const showSsoError = ref(false)
+const ssoErrorMessage = ref('')
 
 restoreSession()
+
+onMounted(() => {
+  const params = new URLSearchParams(window.location.search)
+  const ssoStatus = params.get('sso')
+  if (ssoStatus === 'failed') {
+    ssoErrorMessage.value = '登录状态已过期，请重新登录'
+    showSsoError.value = true
+  } else if (ssoStatus === 'no_permission') {
+    ssoErrorMessage.value = '您没有教师权限，请联系管理员'
+    showSsoError.value = true
+  } else if (ssoStatus === 'error') {
+    ssoErrorMessage.value = '登录过程中发生错误，请重试'
+    showSsoError.value = true
+  }
+  if (ssoStatus) {
+    const url = new URL(window.location.href)
+    url.searchParams.delete('sso')
+    window.history.replaceState({}, '', url.toString())
+  }
+})
 
 const greetingText = computed(() => {
   const hour = new Date().getHours()
@@ -393,6 +432,33 @@ const dismissTip = () => {
 
 .tip-close:hover {
   color: #78350f;
+}
+
+.sso-error-tip {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #991b1b;
+  z-index: 100;
+  box-shadow: 0 8px 24px -6px rgba(153, 27, 27, 0.12);
+  max-width: 90vw;
+}
+
+.sso-error-tip .tip-close {
+  color: #991b1b;
+}
+
+.sso-error-tip .tip-close:hover {
+  color: #7f1d1d;
 }
 
 .fade-enter-active,
