@@ -65,14 +65,13 @@ const emit = defineEmits<{
   cancel: []
 }>()
 
-const { students, selectedStudent, showStudentSelector, closeStudentSelector, selectStudent, setDefaultStudent } = useAuth()
+const { students, selectedStudent, defaultStudentId, showStudentSelector, closeStudentSelector, selectStudent, setDefaultStudent } = useAuth()
 
 const selectedId = ref<string | null>(null)
 
 const showSetDefaultAction = computed(() => {
   if (!selectedId.value) return false
-  const student = students.value.find(s => s.id === selectedId.value)
-  return student && !student.isDefault
+  return selectedId.value !== defaultStudentId.value
 })
 
 const sortedStudents = computed(() => {
