@@ -89,7 +89,7 @@ builder.Services.AddSingleton(sp =>
 
 builder.Services.AddSingleton(sp =>
 {
-    var grpcUrl = builder.Configuration["StudentService:GrpcUrl"] ?? "http://localhost:5002";
+    var grpcUrl = builder.Configuration["StudentService:GrpcUrl"] ?? "http://localhost:5005";
     var logger = sp.GetRequiredService<ILogger<Program>>();
     logger.LogInformation("Connecting to Student gRPC: {Url}", grpcUrl);
 

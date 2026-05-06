@@ -11,6 +11,9 @@ IDENTITY_GRPC_PORT="5001"
 IDENTITY_HTTP_HOST="ruoyu-identity"
 IDENTITY_HTTP_PORT="5002"
 
+STUDENT_GRPC_HOST="ruoyu-student"
+STUDENT_GRPC_PORT="5005"
+
 IDENTITY_APP_ID=""
 IDENTITY_APP_SECRET=""
 ADMIN_API_KEY=""
@@ -61,6 +64,7 @@ docker run -d \
   -e IdentityService__Authority="http://${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
+  -e StudentService__GrpcUrl="http://${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}" \
   -e Admin__ApiKey="${ADMIN_API_KEY}" \
   -e Deployment__BasePath="/teacher" \
   "$IMAGE_NAME"
@@ -69,6 +73,7 @@ echo "${CONTAINER_NAME} started"
 echo "-> Network: ${NETWORK_NAME}"
 echo "-> Identity gRPC: ${IDENTITY_GRPC_HOST}:${IDENTITY_GRPC_PORT}"
 echo "-> Identity Authority: ${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}"
+echo "-> Student gRPC: ${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}"
 echo "-> Database: PostgreSQL ${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}"
 echo "-> Image: ${IMAGE_NAME}"
 echo ""
