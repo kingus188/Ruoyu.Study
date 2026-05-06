@@ -442,6 +442,14 @@ function fillCallbackForm(app: AdminApp) {
   activeTab.value = 'callbacks'
 }
 
+function onAppSelected() {
+  if (!callbackForm.appId) return
+  const app = apps.value.find(a => a.appId === callbackForm.appId)
+  if (app) {
+    fillCallbackForm(app)
+  }
+}
+
 async function handleSaveCallback() {
   if (!callbackForm.appId) {
     ElMessage.warning('请选择一个应用')
@@ -971,7 +979,7 @@ onMounted(() => {
                 <div class="form-group">
                   <label>Select App</label>
                   <div class="select-wrap">
-                    <select v-model="callbackForm.appId">
+                    <select v-model="callbackForm.appId" @change="onAppSelected">
                       <option value="">Select an app</option>
                       <option v-for="app in apps" :key="app.appId" :value="app.appId">
                         {{ app.appName }} ({{ app.appId }})
