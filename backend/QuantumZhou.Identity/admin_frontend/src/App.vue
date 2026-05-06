@@ -985,7 +985,8 @@ onMounted(() => {
                 <div class="form-group">
                   <label>TTL(秒)</label>
                   <div class="input-wrap">
-                    <input v-model.number="callbackForm.ttlSeconds" type="number" min="1" step="300" :disabled="callbackForm.neverExpire" class="input-plain">
+                    <span v-if="callbackForm.neverExpire" class="input-plain input-static">永不过期</span>
+                    <input v-else v-model.number="callbackForm.ttlSeconds" type="number" min="1" step="300" class="input-plain">
                   </div>
                 </div>
                 <div class="form-group">
@@ -1176,7 +1177,8 @@ onMounted(() => {
           <div class="form-group">
             <label>回调TTL(秒)</label>
             <div class="input-wrap">
-              <input v-model.number="createAppForm.ttlSeconds" type="number" min="1" step="300" :disabled="createAppForm.neverExpire" class="input-plain">
+              <span v-if="createAppForm.neverExpire" class="input-plain input-static">永不过期</span>
+              <input v-else v-model.number="createAppForm.ttlSeconds" type="number" min="1" step="300" class="input-plain">
             </div>
           </div>
           <div class="form-group">

@@ -22,20 +22,13 @@
         <div class="student-info">
           <div class="student-name-row">
             <span class="student-name">{{ student.name }}</span>
-            <span v-if="isDefault(student)" class="default-tag">默认</span>
+            <span v-if="student.isDefault" class="default-tag">默认</span>
           </div>
           <div class="student-meta">
             {{ formatMeta(student) }}
           </div>
         </div>
         <div class="card-actions">
-          <button
-            v-if="!isDefault(student)"
-            class="set-default-btn"
-            @click.stop="handleSetDefault(student)"
-          >
-            设为默认
-          </button>
           <div class="check-icon" :class="{ visible: selectedId === student.id }">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="20 6 9 17 4 12"/>
@@ -102,10 +95,6 @@ const handleSelect = (student: Student) => {
   selectedId.value = student.id
 }
 
-const handleSetDefault = (student: Student) => {
-  setDefaultStudent(student.id)
-}
-
 const handleSetDefaultAndConfirm = () => {
   if (!selectedId.value) return
   setDefaultStudent(selectedId.value)
@@ -129,10 +118,6 @@ const handleCancel = () => {
 const getAvatarText = (name: string): string => {
   if (!name) return '?'
   return name.slice(0, 1)
-}
-
-const isDefault = (student: Student): boolean => {
-  return student.isDefault
 }
 
 const formatMeta = (student: Student): string => {
@@ -271,37 +256,6 @@ const formatMeta = (student: Student): string => {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-}
-
-.set-default-btn {
-  font-size: 12px;
-  color: #78716c;
-  background: transparent;
-  border: 1px solid #d6d3d1;
-  border-radius: 8px;
-  padding: 4px 10px;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  opacity: 0;
-  transform: translateX(4px);
-  white-space: nowrap;
-}
-
-.student-card:hover .set-default-btn {
-  opacity: 1;
-  transform: translateX(0);
-}
-
-.set-default-btn:hover {
-  color: #44403c;
-  border-color: #44403c;
-  background: #f5f5f4;
-}
-
-@media (max-width: 767px) {
-  .set-default-btn {
-    display: none;
-  }
 }
 
 .check-icon {

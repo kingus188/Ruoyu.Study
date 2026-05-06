@@ -127,6 +127,15 @@ code {
   padding-left: 8px;
 }
 
+.input-static {
+  flex: 1;
+  font-size: 13px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
 .switch-label {
   font-size: 13px;
   font-weight: 500;
