@@ -6,20 +6,34 @@
       <BrandHeader />
 
       <Transition name="fade">
-        <button
-          v-if="isLoggedIn && isTeacher"
-          class="teacher-portal-link"
-          @click="navigateToTeacherPortal"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
-            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
-          </svg>
-          <span>教师端</span>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <polyline points="9 18 15 12 9 6"/>
-          </svg>
-        </button>
+        <div v-if="isLoggedIn" class="user-actions-bar">
+          <button
+            v-if="isTeacher"
+            class="user-action-btn user-action-primary"
+            @click="navigateToTeacherPortal"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+            </svg>
+            <span>我是老师</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </button>
+          <div v-if="isTeacher" class="user-action-divider"></div>
+          <button
+            class="user-action-btn user-action-secondary"
+            @click="handleLogout"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+            <span>退出登录</span>
+          </button>
+        </div>
       </Transition>
 
       <Transition name="fade">
@@ -119,7 +133,7 @@ import StudentSelector from './components/StudentSelector.vue'
 import ToastDisplay from './components/ToastDisplay.vue'
 import { useAuth } from './composables/useAuth'
 
-const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession, pendingAction, isTeacher, navigateToTeacherPortal } = useAuth()
+const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession, pendingAction, isTeacher, navigateToTeacherPortal, logout } = useAuth()
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
 const currentTab = ref<'upload' | 'list'>('upload')
@@ -127,6 +141,11 @@ const uploadZoneRef = ref<InstanceType<typeof UploadZone> | null>(null)
 const recordListRef = ref<InstanceType<typeof RecordList> | null>(null)
 
 restoreSession()
+
+const handleLogout = () => {
+  logout()
+  currentTab.value = 'upload'
+}
 
 const showStudentBar = computed(() => {
   return isLoggedIn.value && selectedStudent.value
@@ -234,38 +253,74 @@ watch(isLoggedIn, (newVal) => {
   width: 100%;
 }
 
-.teacher-portal-link {
+.user-actions-bar {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px 14px;
+  gap: 0;
+  padding: 4px;
   background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(231, 229, 228, 0.6);
   border-radius: 100px;
-  font-size: 12px;
-  font-weight: 500;
-  color: #57534e;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: 0 2px 8px rgba(68, 64, 60, 0.04);
   margin-bottom: 8px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.teacher-portal-link:hover {
+.user-actions-bar:hover {
   background: rgba(255, 255, 255, 0.95);
-  color: #44403c;
   box-shadow: 0 4px 12px rgba(68, 64, 60, 0.08);
 }
 
-.teacher-portal-link:active {
+.user-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 14px;
+  border: none;
+  background: transparent;
+  border-radius: 100px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+}
+
+.user-action-btn svg {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.user-action-primary {
+  color: #57534e;
+}
+
+.user-action-primary:hover {
+  color: #44403c;
+  background: rgba(245, 245, 244, 0.6);
+}
+
+.user-action-secondary {
+  color: #a8a29e;
+}
+
+.user-action-secondary:hover {
+  color: #78716c;
+  background: rgba(245, 245, 244, 0.6);
+}
+
+.user-action-btn:active {
   transform: scale(0.97);
 }
 
-.teacher-portal-link svg {
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.user-action-divider {
+  width: 1px;
+  height: 16px;
+  background: rgba(231, 229, 228, 0.8);
+  flex-shrink: 0;
 }
 
 .current-student-bar {
