@@ -6,48 +6,42 @@
       <BrandHeader />
 
       <Transition name="fade">
-        <div v-if="isLoggedIn" class="user-actions-bar">
-          <button
-            v-if="isTeacher"
-            class="user-action-btn user-action-primary"
-            @click="navigateToTeacherPortal"
+        <div v-if="isLoggedIn" class="top-bar">
+          <div
+            v-if="selectedStudent"
+            class="top-bar-student"
+            :class="{ clickable: canSwitch }"
+            @click="handleStudentBarClick"
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
-              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+            <span class="top-bar-student-name">{{ selectedStudent?.name }}</span>
+            <svg v-if="canSwitch" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <polyline points="6 9 12 15 18 9"/>
             </svg>
-            <span>我是老师</span>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <polyline points="9 18 15 12 9 6"/>
-            </svg>
-          </button>
-          <div v-if="isTeacher" class="user-action-divider"></div>
-          <button
-            class="user-action-btn user-action-secondary"
-            @click="handleLogout"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-              <polyline points="16 17 21 12 16 7"/>
-              <line x1="21" y1="12" x2="9" y2="12"/>
-            </svg>
-            <span>退出登录</span>
-          </button>
-        </div>
-      </Transition>
-
-      <Transition name="fade">
-        <div v-if="showStudentBar" class="current-student-bar" @click="handleStudentBarClick">
-          <div class="student-bar-content">
-            <div class="student-bar-info">
-              <span class="student-bar-name">{{ selectedStudent?.name }}</span>
-            </div>
-            <div v-if="canSwitch" class="student-bar-action">
-              <span>切换</span>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                <polyline points="9 18 15 12 9 6"/>
+          </div>
+          <div v-else class="top-bar-student top-bar-student--placeholder"></div>
+          <div class="top-bar-actions">
+            <button
+              v-if="isTeacher"
+              class="top-bar-btn top-bar-btn--teacher"
+              @click="navigateToTeacherPortal"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
               </svg>
-            </div>
+              <span>我是老师</span>
+            </button>
+            <button
+              class="top-bar-btn top-bar-btn--logout"
+              @click="handleLogout"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                <polyline points="16 17 21 12 16 7"/>
+                <line x1="21" y1="12" x2="9" y2="12"/>
+              </svg>
+              <span>退出登录</span>
+            </button>
           </div>
         </div>
       </Transition>
@@ -146,10 +140,6 @@ const handleLogout = () => {
   logout()
   currentTab.value = 'upload'
 }
-
-const showStudentBar = computed(() => {
-  return isLoggedIn.value && selectedStudent.value
-})
 
 const canSwitch = computed(() => {
   return students.value.length > 1
@@ -253,11 +243,13 @@ watch(isLoggedIn, (newVal) => {
   width: 100%;
 }
 
-.user-actions-bar {
+.top-bar {
   display: flex;
   align-items: center;
-  gap: 0;
-  padding: 4px;
+  justify-content: space-between;
+  width: calc(100% - 32px);
+  max-width: 480px;
+  padding: 6px 6px 6px 18px;
   background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -265,149 +257,120 @@ watch(isLoggedIn, (newVal) => {
   border-radius: 100px;
   box-shadow: 0 2px 8px rgba(68, 64, 60, 0.04);
   margin-bottom: 8px;
+  gap: 8px;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.user-actions-bar:hover {
+.top-bar:hover {
   background: rgba(255, 255, 255, 0.95);
   box-shadow: 0 4px 12px rgba(68, 64, 60, 0.08);
 }
 
-.user-action-btn {
+.top-bar-student {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 14px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.top-bar-student.clickable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.top-bar-student.clickable:active {
+  opacity: 0.7;
+}
+
+.top-bar-student--placeholder {
+  flex: 1;
+}
+
+.top-bar-student-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #44403c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-bar-student svg {
+  flex-shrink: 0;
+  color: #a8a29e;
+  transition: transform 0.2s ease;
+}
+
+.top-bar-student.clickable:hover svg {
+  color: #78716c;
+  transform: translateY(2px);
+}
+
+.top-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.top-bar-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
   border: none;
   background: transparent;
   border-radius: 100px;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.2s ease;
   white-space: nowrap;
 }
 
-.user-action-btn svg {
+.top-bar-btn svg {
   stroke-linecap: round;
   stroke-linejoin: round;
   flex-shrink: 0;
 }
 
-.user-action-primary {
-  color: #57534e;
-}
-
-.user-action-primary:hover {
-  color: #44403c;
-  background: rgba(245, 245, 244, 0.6);
-}
-
-.user-action-secondary {
-  color: #a8a29e;
-}
-
-.user-action-secondary:hover {
-  color: #78716c;
-  background: rgba(245, 245, 244, 0.6);
-}
-
-.user-action-btn:active {
+.top-bar-btn:active {
   transform: scale(0.97);
 }
 
-.user-action-divider {
-  width: 1px;
-  height: 16px;
-  background: rgba(231, 229, 228, 0.8);
-  flex-shrink: 0;
-}
-
-.current-student-bar {
-  margin-bottom: 12px;
-  z-index: 10;
-  padding: 0 16px;
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.student-bar-content {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 16px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(231, 229, 228, 0.6);
-  border-radius: 100px;
-  box-shadow: 0 2px 12px rgba(68, 64, 60, 0.06);
-  pointer-events: auto;
-  cursor: default;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  max-width: min(360px, 85vw);
-}
-
-.student-bar-content:active {
-  transform: scale(0.98);
-}
-
-.student-bar-info {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.student-bar-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: #44403c;
-  white-space: nowrap;
-}
-
-.student-bar-action {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: 4px;
-  padding: 3px 10px;
-  background: #f5f5f4;
-  border-radius: 100px;
-  font-size: 11px;
-  color: #78716c;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: all 0.2s ease;
-}
-
-.student-bar-content:hover .student-bar-action {
-  background: #e7e5e4;
+.top-bar-btn--teacher {
   color: #57534e;
 }
 
-.student-bar-action svg {
-  transition: transform 0.2s ease;
+.top-bar-btn--teacher:hover {
+  color: #44403c;
+  background: rgba(245, 245, 244, 0.6);
 }
 
-.student-bar-content:hover .student-bar-action svg {
-  transform: translateX(1px);
+.top-bar-btn--logout {
+  color: #a8a29e;
+}
+
+.top-bar-btn--logout:hover {
+  color: #78716c;
+  background: rgba(245, 245, 244, 0.6);
 }
 
 @media (min-width: 768px) {
-  .student-bar-content {
-    padding: 10px 20px;
+  .top-bar {
+    padding: 8px 8px 8px 24px;
+    max-width: 520px;
     gap: 12px;
   }
 
-  .student-bar-name {
+  .top-bar-student-name {
     font-size: 14px;
   }
 
-  .student-bar-action {
-    font-size: 12px;
-    padding: 4px 12px;
+  .top-bar-btn {
+    font-size: 13px;
+    padding: 6px 14px;
   }
 }
 

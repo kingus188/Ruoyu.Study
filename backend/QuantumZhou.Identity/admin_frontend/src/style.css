@@ -441,6 +441,15 @@ code {
   width: 0;
 }
 
+.sidebar.collapsed .sidebar-header {
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebar.collapsed .sidebar-toggle {
+  display: none;
+}
+
 .sidebar-toggle {
   width: 28px;
   height: 28px;
@@ -807,6 +816,11 @@ code {
   flex-wrap: wrap;
 }
 
+.filter-input {
+  flex: 1;
+  min-width: 140px;
+}
+
 /* Data Table */
 .data-table {
   width: 100%;
@@ -840,6 +854,20 @@ code {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.data-table .cell-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--primary-light);
+  color: var(--primary-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 11px;
+  flex-shrink: 0;
 }
 
 .data-table .cell-user-name {
@@ -1160,18 +1188,23 @@ textarea.input:focus {
 }
 
 /* ========== Mobile Toggle ========== */
-.mobile-toggle {
-  display: none;
+.sidebar-toggle-btn {
   background: none;
-  border: none;
+  border: 1px solid var(--border-color);
   cursor: pointer;
-  padding: 6px;
+  padding: 4px;
   color: var(--text-secondary);
   border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
 }
 
-.mobile-toggle:hover {
+.sidebar-toggle-btn:hover {
   background: var(--hover-bg);
+  color: var(--text-primary);
+  border-color: #d1d5db;
 }
 
 /* ========== Sidebar Overlay (mobile) ========== */
@@ -1218,8 +1251,9 @@ textarea.input:focus {
     margin-left: 0;
   }
 
-  .mobile-toggle {
-    display: flex;
+  .sidebar-toggle-btn {
+    border: none;
+    padding: 6px;
   }
 
   .sidebar-toggle {

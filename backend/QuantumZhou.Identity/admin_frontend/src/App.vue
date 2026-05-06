@@ -677,8 +677,11 @@ onMounted(() => {
     <div class="main-content" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
       <header class="top-header">
         <div class="header-left">
-          <button class="mobile-toggle" @click="sidebarOpen = !sidebarOpen">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <button class="sidebar-toggle-btn" @click="sidebarCollapsed ? toggleSidebar() : (sidebarOpen = !sidebarOpen)">
+            <svg v-if="sidebarCollapsed" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+            <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="3" y1="12" x2="21" y2="12" />
               <line x1="3" y1="6" x2="21" y2="6" />
               <line x1="3" y1="18" x2="21" y2="18" />
@@ -733,7 +736,7 @@ onMounted(() => {
           </div>
           <div class="stats-bar-item">
             <span class="stats-bar-value">{{ activeAppsCount }}</span>
-            <span class="stats-bar-label">活跃应用</span>
+            <span class="stats-bar-label">已启用应用</span>
           </div>
         </div>
 
@@ -752,38 +755,30 @@ onMounted(() => {
                     <line x1="12" y1="5" x2="12" y2="19" />
                     <line x1="5" y1="12" x2="19" y2="12" />
                   </svg>
-                  添加用户
+                  添加密码账户
                 </button>
                 <button class="btn btn-secondary btn-small" @click="openCreatePhoneUserDialog">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="12" y1="5" x2="12" y2="19" />
                     <line x1="5" y1="12" x2="19" y2="12" />
                   </svg>
-                  添加手机号
-                </button>
-                <button class="btn btn-secondary btn-small" @click="loadUsers">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="23 4 23 10 17 10" />
-                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                  </svg>
-                  刷新
+                  添加手机账户
                 </button>
               </div>
             </div>
             <div class="card-body">
               <div class="filter-bar">
                 <div class="input-wrap filter-input">
-                  <input v-model="userFilters.username" type="text" placeholder="搜索用户名">
+                  <input v-model="userFilters.username" type="text" placeholder="搜索用户名" @keyup.enter="loadUsers">
                 </div>
                 <div class="input-wrap filter-input">
-                  <input v-model="userFilters.phone" type="text" placeholder="搜索手机号">
+                  <input v-model="userFilters.phone" type="text" placeholder="搜索手机号" @keyup.enter="loadUsers">
                 </div>
-                <button class="btn btn-primary btn-small" @click="loadUsers">
+                <button class="btn btn-secondary btn-small" @click="loadUsers" title="搜索">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="11" cy="11" r="8" />
                     <line x1="21" y1="21" x2="16.65" y2="16.65" />
                   </svg>
-                  搜索
                 </button>
               </div>
 
@@ -802,7 +797,7 @@ onMounted(() => {
                   <tr v-for="user in users" :key="user.userId">
                     <td>
                       <div class="cell-user">
-                        <div class="sidebar-footer-avatar">{{ getInitials(user.username) }}</div>
+                        <div class="cell-avatar">{{ getInitials(user.username) }}</div>
                         <span class="cell-user-name">{{ user.username }}</span>
                       </div>
                     </td>
@@ -886,13 +881,6 @@ onMounted(() => {
                   </svg>
                   添加应用
                 </button>
-                <button class="btn btn-secondary btn-small" @click="loadApps">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="23 4 23 10 17 10" />
-                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                  </svg>
-                  刷新
-                </button>
               </div>
             </div>
             <div class="card-body">
@@ -974,15 +962,6 @@ onMounted(() => {
           <div class="card">
             <div class="card-header">
               <span>回调配置</span>
-              <div class="card-header-actions">
-                <button class="btn btn-secondary btn-small" @click="loadApps">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="23 4 23 10 17 10" />
-                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                  </svg>
-                  刷新应用
-                </button>
-              </div>
             </div>
             <div class="card-body">
               <div class="callback-grid">
@@ -1101,7 +1080,7 @@ onMounted(() => {
               <circle cx="12" cy="7" r="4" />
             </svg>
           </div>
-          创建用户
+          创建密码账户
         </div>
         <div class="dialog-body">
           <div class="form-group">
