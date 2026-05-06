@@ -518,9 +518,32 @@ function formatDate(dateVal: string | number | null | undefined): string {
 }
 
 function copySecret(secret: string) {
-  navigator.clipboard.writeText(secret).then(() => {
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(secret).then(() => {
+      ElMessage.success('已复制到剪贴板')
+    }).catch(() => {
+      fallbackCopy(secret)
+    })
+  } else {
+    fallbackCopy(secret)
+  }
+}
+
+function fallbackCopy(text: string) {
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.style.position = 'fixed'
+  textarea.style.opacity = '0'
+  document.body.appendChild(textarea)
+  textarea.select()
+  try {
+    document.execCommand('copy')
     ElMessage.success('已复制到剪贴板')
-  })
+  } catch {
+    ElMessage.error('复制失败，请手动选择文本复制')
+  } finally {
+    document.body.removeChild(textarea)
+  }
 }
 
 function getInitials(name: string): string {
