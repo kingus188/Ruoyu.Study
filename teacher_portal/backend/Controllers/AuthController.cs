@@ -321,18 +321,24 @@ public class AuthController : ControllerBase
     [HttpGet("me")]
     public async Task<IActionResult> Me(CancellationToken cancellationToken)
     {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                     ?? User.FindFirst("sub")?.Value;
         if (string.IsNullOrWhiteSpace(userId))
         {
             return Unauthorized();
         }
 
-        var username = User.FindFirst(ClaimTypes.Name)?.Value ?? string.Empty;
+        var username = User.FindFirst(ClaimTypes.Name)?.Value
+                       ?? User.FindFirst("unique_name")?.Value
+                       ?? string.Empty;
         var phone = User.FindFirst("phone")?.Value
                     ?? User.FindFirst("phone_number")?.Value
                     ?? string.Empty;
 
-        var jwtRoles = User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
+        var jwtRoles = User.FindAll(ClaimTypes.Role)
+            .Concat(User.FindAll("role"))
+            .Select(c => c.Value)
+            .ToList();
         var isTeacher = jwtRoles.Contains("teacher", StringComparer.OrdinalIgnoreCase);
 
         if (!isTeacher && !string.IsNullOrWhiteSpace(userId))

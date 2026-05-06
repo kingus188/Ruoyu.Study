@@ -24,7 +24,8 @@ public class StudentController : ControllerBase
     [HttpPost("set-default")]
     public async Task<IActionResult> SetDefault([FromBody] Models.SetDefaultStudentRequest request, CancellationToken cancellationToken)
     {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                     ?? User.FindFirst("sub")?.Value;
         if (string.IsNullOrWhiteSpace(userId))
         {
             return Unauthorized();
