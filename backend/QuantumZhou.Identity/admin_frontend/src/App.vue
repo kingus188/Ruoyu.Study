@@ -96,12 +96,14 @@ const createAppForm = reactive({
   appName: '',
   callbackUrl: '',
   ttlSeconds: 3600,
+  neverExpire: false,
 })
 
 const callbackForm = reactive({
   appId: '',
   callbackUrl: '',
   ttlSeconds: 3600,
+  neverExpire: false,
   isActive: true,
 })
 
@@ -126,6 +128,7 @@ function resetAdminState() {
   callbackForm.appId = ''
   callbackForm.callbackUrl = ''
   callbackForm.ttlSeconds = 3600
+  callbackForm.neverExpire = false
   callbackForm.isActive = true
   tokenForm.refreshToken = ''
   sidebarOpen.value = false
@@ -146,6 +149,7 @@ function resetCreateAppForm() {
   createAppForm.appName = ''
   createAppForm.callbackUrl = ''
   createAppForm.ttlSeconds = 3600
+  createAppForm.neverExpire = false
 }
 
 function openCreateUserDialog() {
@@ -359,7 +363,7 @@ async function handleCreateApp() {
     const result = await client.createApp({
       appName: createAppForm.appName,
       callbackUrl: createAppForm.callbackUrl || undefined,
-      ttlSeconds: createAppForm.ttlSeconds,
+      ttlSeconds: createAppForm.neverExpire ? -1 : createAppForm.ttlSeconds,
     })
     ElMessage.success('应用创建成功')
     showCreateAppDialog.value = false
@@ -427,9 +431,13 @@ async function handleDeleteApp(app: AdminApp) {
 function fillCallbackForm(app: AdminApp) {
   callbackForm.appId = app.appId
   callbackForm.callbackUrl = app.callbackUrl || ''
-  callbackForm.ttlSeconds = app.callbackExpiresAt
-    ? Math.max(1, Math.floor((new Date(app.callbackExpiresAt).getTime() - Date.now()) / 1000))
-    : 3600
+  if (!app.callbackExpiresAt) {
+    callbackForm.neverExpire = !!app.callbackUrl
+    callbackForm.ttlSeconds = 3600
+  } else {
+    callbackForm.neverExpire = false
+    callbackForm.ttlSeconds = Math.max(1, Math.floor(app.callbackExpiresAt - Date.now() / 1000))
+  }
   callbackForm.isActive = app.isActive
   activeTab.value = 'callbacks'
 }
@@ -444,7 +452,7 @@ async function handleSaveCallback() {
   try {
     await client.updateCallback(callbackForm.appId, {
       callbackUrl: callbackForm.callbackUrl || undefined,
-      ttlSeconds: callbackForm.ttlSeconds,
+      ttlSeconds: callbackForm.neverExpire ? -1 : callbackForm.ttlSeconds,
       isActive: callbackForm.isActive,
     })
     ElMessage.success('回调配置保存成功')
@@ -902,7 +910,7 @@ onMounted(() => {
                         {{ app.isActive ? 'Active' : 'Disabled' }}
                       </span>
                     </td>
-                    <td>{{ formatDate(app.callbackExpiresAt) }}</td>
+                    <td>{{ app.callbackExpiresAt ? formatDate(app.callbackExpiresAt) : (app.callbackUrl ? '永不过期' : '-') }}</td>
                     <td>
                       <div class="table-actions">
                         <button class="btn btn-link btn-small" @click="fillCallbackForm(app)">Configure</button>
@@ -980,7 +988,17 @@ onMounted(() => {
                 <div class="form-group">
                   <label>TTL (seconds)</label>
                   <div class="input-wrap">
-                    <input v-model.number="callbackForm.ttlSeconds" type="number" min="1" step="300" style="padding-left:8px">
+                    <input v-model.number="callbackForm.ttlSeconds" type="number" min="1" step="300" :disabled="callbackForm.neverExpire" style="padding-left:8px">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>永不过期</label>
+                  <div class="switch-wrap">
+                    <label class="switch">
+                      <input v-model="callbackForm.neverExpire" type="checkbox">
+                      <span class="slider" />
+                    </label>
+                    <span style="font-size:13px;font-weight:500">{{ callbackForm.neverExpire ? '永不过期' : '定时过期' }}</span>
                   </div>
                 </div>
                 <div class="form-group">
@@ -1003,7 +1021,7 @@ onMounted(() => {
                 </svg>
                 <div>
                   <strong>Selected: {{ selectedApp.appName }}</strong><br>
-                  Current callback: {{ selectedApp.callbackUrl || 'Not configured' }}, expires: {{ formatDate(selectedApp.callbackExpiresAt) }}
+                  Current callback: {{ selectedApp.callbackUrl || 'Not configured' }}, expires: {{ selectedApp.callbackExpiresAt ? formatDate(selectedApp.callbackExpiresAt) : '永不过期' }}
                 </div>
               </div>
 
@@ -1167,8 +1185,14 @@ onMounted(() => {
           <div class="form-group">
             <label>Callback TTL (seconds)</label>
             <div class="input-wrap">
-              <input v-model.number="createAppForm.ttlSeconds" type="number" min="1" step="300" style="padding-left:8px">
+              <input v-model.number="createAppForm.ttlSeconds" type="number" min="1" step="300" :disabled="createAppForm.neverExpire" style="padding-left:8px">
             </div>
+          </div>
+          <div class="form-group">
+            <label class="checkbox-wrap">
+              <input v-model="createAppForm.neverExpire" type="checkbox">
+              <span>永不过期</span>
+            </label>
           </div>
         </div>
         <div class="dialog-footer">

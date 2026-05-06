@@ -47,6 +47,8 @@ public static class IdentityConstants
 
     public const int DefaultCallbackTtlSeconds = 3600;
 
+    public const int CallbackTtlNeverExpire = -1;
+
     public const int MaxClientIpLength = 64;
     public const int MaxAuthMethodLength = 50;
     public const int MaxEventTypeLength = 50;

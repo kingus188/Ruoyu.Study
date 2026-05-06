@@ -435,6 +435,28 @@ public class AuthServiceImplTests
     }
 
     [Fact]
+    public async Task RegisterCallbackAsync_WithNeverExpireTtl_SetsCallbackExpiresAtToNull()
+    {
+        var context = CreateInMemoryContext();
+
+        var app = new AppRegistrationEntity { Id = Guid.NewGuid(), AppId = "never_expire_app", AppSecretHash = BCrypt.Net.BCrypt.HashPassword("valid_secret"), AppName = "Never Expire App", CallbackUrl = "http://valid.example.com/callback", IsActive = true, CreatedAt = DateTime.UtcNow };
+        context.AppRegistrations.Add(app);
+        await context.SaveChangesAsync();
+
+        var appRegRepoMock = new Mock<IAppRegistrationRepository>();
+        appRegRepoMock.Setup(r => r.GetByAppIdAsync("never_expire_app")).ReturnsAsync(app);
+        var service = CreateService(context, appRegRepoMock);
+
+        var request = new RegisterCallbackRequest { AppId = "never_expire_app", AppSecret = "valid_secret", CallbackUrl = "http://valid.example.com/callback", TtlSeconds = -1 };
+
+        var response = await service.RegisterCallback(request, CreateMockServerCallContext());
+
+        Assert.True(response.Success);
+        Assert.Null(app.CallbackExpiresAt);
+        Assert.Equal(0, response.ExpiresAt);
+    }
+
+    [Fact]
     public async Task RegisterCallbackAsync_WithMissingAppId_ReturnsFailure()
     {
         var context = CreateInMemoryContext();

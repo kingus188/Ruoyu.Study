@@ -450,7 +450,9 @@ public class AdminController : ControllerBase
             CallbackUrl = string.IsNullOrWhiteSpace(request.CallbackUrl) ? null : request.CallbackUrl.Trim(),
             CallbackExpiresAt = string.IsNullOrWhiteSpace(request.CallbackUrl)
                 ? null
-                : DateTime.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : IdentityConstants.DefaultCallbackTtlSeconds),
+                : (request.TtlSeconds == IdentityConstants.CallbackTtlNeverExpire
+                    ? null
+                    : DateTime.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : IdentityConstants.DefaultCallbackTtlSeconds)),
             IsActive = true,
             CreatedAt = DateTime.UtcNow
         };
@@ -488,7 +490,9 @@ public class AdminController : ControllerBase
         else
         {
             app.CallbackUrl = request.CallbackUrl.Trim();
-            app.CallbackExpiresAt = DateTime.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : IdentityConstants.DefaultCallbackTtlSeconds);
+            app.CallbackExpiresAt = request.TtlSeconds == IdentityConstants.CallbackTtlNeverExpire
+                ? null
+                : DateTime.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : IdentityConstants.DefaultCallbackTtlSeconds);
         }
 
         app.IsActive = request.IsActive;

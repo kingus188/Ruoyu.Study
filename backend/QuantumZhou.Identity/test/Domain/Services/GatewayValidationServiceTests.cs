@@ -112,6 +112,20 @@ public class GatewayValidationServiceTests
     }
 
     [Fact]
+    public async Task ValidateAsync_WithNeverExpireCallback_ReturnsSuccess()
+    {
+        var app = CreateActiveApp();
+        app.CallbackExpiresAt = null;
+        app.CallbackUrl = "http://example.com/callback";
+        var repoMock = CreateAppRegRepoMock(app);
+        var service = new GatewayValidationService(repoMock.Object, CreateLogger());
+
+        var result = await service.ValidateAsync("testapp", "testsecret");
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
     public async Task ValidateAsync_WithWrongAppSecret_ReturnsFailure()
     {
         var app = CreateActiveApp();

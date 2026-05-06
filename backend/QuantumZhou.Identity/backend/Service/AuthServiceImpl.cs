@@ -181,14 +181,16 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         }
 
         app.CallbackUrl = request.CallbackUrl;
-        app.CallbackExpiresAt = DateTime.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : IdentityConstants.DefaultCallbackTtlSeconds);
+        app.CallbackExpiresAt = request.TtlSeconds == IdentityConstants.CallbackTtlNeverExpire
+            ? null
+            : DateTime.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : IdentityConstants.DefaultCallbackTtlSeconds);
         await _unitOfWork.SaveChangesAsync();
 
         return new RegisterCallbackResponse
         {
             Success = true,
             Message = "Registered successfully",
-            ExpiresAt = new DateTimeOffset(app.CallbackExpiresAt.Value).ToUnixTimeSeconds()
+            ExpiresAt = app.CallbackExpiresAt.HasValue ? new DateTimeOffset(app.CallbackExpiresAt.Value).ToUnixTimeSeconds() : 0
         };
     }
 
