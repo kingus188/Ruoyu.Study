@@ -1,13 +1,19 @@
 import { ref } from 'vue'
-import type { TeacherUserInfo, LoginCredentials, LoginResponse, JwtPayload } from '@/types'
+import type { TeacherUserInfo, Student, LoginCredentials, LoginResponse, JwtPayload } from '@/types'
 
 const isLoggedIn = ref(false)
 const showLoginDialog = ref(false)
 const userInfo = ref<TeacherUserInfo | null>(null)
 const authToken = ref<string | null>(null)
 const isTeacher = ref(false)
+const students = ref<Student[]>([])
+const hasStudent = ref(true)
+const selectedStudent = ref<Student | null>(null)
+const showStudentSelector = ref(false)
+const defaultStudentId = ref<string | null>(null)
 
 const TEACHER_DATA_KEY = 'teacherData'
+const LAST_SELECTED_STUDENT_KEY = 'teacherLastSelectedStudentId'
 
 function apiUrl(path: string): string {
   const base = import.meta.env.BASE_URL
@@ -36,6 +42,8 @@ const saveTeacherData = () => {
   const data = {
     userInfo: userInfo.value,
     isTeacher: isTeacher.value,
+    students: students.value,
+    hasStudent: hasStudent.value,
   }
   localStorage.setItem(TEACHER_DATA_KEY, JSON.stringify(data))
 }
@@ -47,9 +55,77 @@ const loadTeacherData = (): boolean => {
     const data = JSON.parse(raw)
     if (data.userInfo) userInfo.value = data.userInfo
     if (data.isTeacher !== undefined) isTeacher.value = data.isTeacher
+    if (data.students) students.value = data.students
+    if (data.hasStudent !== undefined) hasStudent.value = data.hasStudent
     return !!data.userInfo
   } catch {
     return false
+  }
+}
+
+const initSelectedStudent = () => {
+  if (students.value.length === 0) {
+    selectedStudent.value = null
+    defaultStudentId.value = null
+    return
+  }
+  if (students.value.length === 1) {
+    selectedStudent.value = students.value[0]
+    defaultStudentId.value = students.value[0].id
+    return
+  }
+  const defaultStu = students.value.find(s => s.isDefault)
+  if (defaultStu) {
+    selectedStudent.value = defaultStu
+    defaultStudentId.value = defaultStu.id
+    return
+  }
+  const lastId = localStorage.getItem(LAST_SELECTED_STUDENT_KEY)
+  if (lastId) {
+    const found = students.value.find(s => s.id === lastId)
+    if (found) {
+      selectedStudent.value = found
+      defaultStudentId.value = null
+      return
+    }
+  }
+  selectedStudent.value = students.value[0]
+  defaultStudentId.value = null
+}
+
+const setDefaultStudent = async (studentId: string | null) => {
+  if (studentId) {
+    const prevId = defaultStudentId.value
+    defaultStudentId.value = studentId
+
+    const student = students.value.find(s => s.id === studentId)
+    if (student) {
+      students.value.forEach(s => { s.isDefault = s.id === studentId })
+    }
+
+    try {
+      const token = authToken.value || localStorage.getItem('teacherAuthToken')
+      const response = await fetch(apiUrl('api/student/set-default'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ studentId })
+      })
+
+      const data = await response.json()
+
+      if (!data.success) {
+        defaultStudentId.value = prevId
+        students.value.forEach(s => { s.isDefault = s.id === prevId })
+      }
+    } catch {
+      defaultStudentId.value = prevId
+      students.value.forEach(s => { s.isDefault = s.id === prevId })
+    }
+  } else {
+    defaultStudentId.value = null
   }
 }
 
@@ -88,6 +164,9 @@ export function useAuth() {
     authToken.value = data.accessToken
     userInfo.value = data.userInfo
     isTeacher.value = data.isTeacher
+    students.value = data.students || []
+    hasStudent.value = data.hasStudent !== false
+    initSelectedStudent()
 
     if (data.accessToken) {
       localStorage.setItem('teacherAuthToken', data.accessToken)
@@ -105,6 +184,11 @@ export function useAuth() {
     userInfo.value = null
     authToken.value = null
     isTeacher.value = false
+    students.value = []
+    hasStudent.value = true
+    selectedStudent.value = null
+    defaultStudentId.value = null
+    localStorage.removeItem(LAST_SELECTED_STUDENT_KEY)
     localStorage.removeItem('teacherAuthToken')
     localStorage.removeItem('teacherRefreshToken')
     localStorage.removeItem(TEACHER_DATA_KEY)
@@ -116,6 +200,54 @@ export function useAuth() {
 
   const hideLogin = () => {
     showLoginDialog.value = false
+  }
+
+  const selectStudent = (student: Student) => {
+    selectedStudent.value = student
+    if (student && student.id) {
+      localStorage.setItem(LAST_SELECTED_STUDENT_KEY, student.id)
+    }
+  }
+
+  const openStudentSelector = () => {
+    showStudentSelector.value = true
+  }
+
+  const closeStudentSelector = () => {
+    showStudentSelector.value = false
+  }
+
+  const apiFetch = async (url: string, options: RequestInit = {}): Promise<Response> => {
+    const token = authToken.value || localStorage.getItem('teacherAuthToken')
+
+    if (!token || isTokenExpired(token)) {
+      isLoggedIn.value = false
+      authToken.value = null
+      localStorage.removeItem('teacherAuthToken')
+      throw new Error('登录已过期，请重新登录')
+    }
+
+    const headers: Record<string, string> = {
+      ...(options.headers as Record<string, string> || {}),
+    }
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
+    if (!(options.body instanceof FormData)) {
+      headers['Content-Type'] = headers['Content-Type'] || 'application/json'
+    }
+
+    const response = await fetch(url, { ...options, headers })
+
+    if (response.status === 401) {
+      isLoggedIn.value = false
+      authToken.value = null
+      localStorage.removeItem('teacherAuthToken')
+      localStorage.removeItem(TEACHER_DATA_KEY)
+      throw new Error('登录已过期，请重新登录')
+    }
+
+    return response
   }
 
   const restoreSession = async () => {
@@ -133,6 +265,7 @@ export function useAuth() {
 
     const loaded = loadTeacherData()
     if (loaded) {
+      initSelectedStudent()
       isLoggedIn.value = true
     }
 
@@ -146,8 +279,19 @@ export function useAuth() {
         if (data.success) {
           userInfo.value = data.userInfo
           isTeacher.value = data.isTeacher
+          students.value = data.students || []
+          hasStudent.value = data.hasStudent !== false
+          initSelectedStudent()
           saveTeacherData()
         }
+      } else if (response.status === 401) {
+        localStorage.removeItem('teacherAuthToken')
+        localStorage.removeItem(TEACHER_DATA_KEY)
+        authToken.value = null
+        isLoggedIn.value = false
+        userInfo.value = null
+        students.value = []
+        isTeacher.value = false
       }
     } catch {
     }
@@ -158,11 +302,22 @@ export function useAuth() {
     userInfo,
     authToken,
     isTeacher,
+    students,
+    hasStudent,
+    selectedStudent,
     showLoginDialog,
+    showStudentSelector,
+    defaultStudentId,
     login,
     logout,
     showLogin,
     hideLogin,
+    selectStudent,
+    setDefaultStudent,
+    openStudentSelector,
+    closeStudentSelector,
+    initSelectedStudent,
+    apiFetch,
     restoreSession,
   }
 }

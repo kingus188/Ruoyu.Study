@@ -23,6 +23,22 @@ public class TeacherLoginResponse
     public long ExpiresAt { get; set; }
     public TeacherUserInfo? UserInfo { get; set; }
     public bool IsTeacher { get; set; }
+    public List<StudentInfo>? Students { get; set; }
+    public bool HasStudent { get; set; } = true;
+}
+
+public class StudentInfo
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public int Grade { get; set; }
+    public string GradeName { get; set; } = string.Empty;
+    public bool IsDefault { get; set; }
+}
+
+public class SetDefaultStudentRequest
+{
+    public string StudentId { get; set; } = string.Empty;
 }
 
 public class TeacherUserInfo
@@ -85,3 +101,17 @@ public record GatewayUserItem(
     string Phone,
     string DisplayName,
     bool IsActive);
+
+public static class Mappings
+{
+    private static readonly Dictionary<int, string> GradeMap = new()
+    {
+        [1] = "一年级", [2] = "二年级", [3] = "三年级",
+        [4] = "四年级", [5] = "五年级", [6] = "六年级",
+        [7] = "初一", [8] = "初二", [9] = "初三",
+        [10] = "高一", [11] = "高二", [12] = "高三",
+    };
+
+    public static string GradeToName(int grade) =>
+        GradeMap.GetValueOrDefault(grade, "其他");
+}

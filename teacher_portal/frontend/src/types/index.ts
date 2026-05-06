@@ -1,3 +1,12 @@
+export interface Student {
+  id: string
+  name: string
+  grade?: string
+  gradeName?: string
+  school?: string
+  isDefault: boolean
+}
+
 export interface TeacherUserInfo {
   id: string
   phone: string
@@ -17,6 +26,8 @@ export interface LoginResponse {
   refreshToken?: string
   userInfo: TeacherUserInfo
   isTeacher: boolean
+  students: Student[]
+  hasStudent: boolean
 }
 
 export interface JwtPayload {

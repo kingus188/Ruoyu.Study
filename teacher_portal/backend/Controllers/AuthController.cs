@@ -2,6 +2,7 @@ using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using QuantumZhou.Identity.Contract.Protos;
+using Ruoyu.Study.Student.Contract.Protos;
 using System.Security.Claims;
 using TeacherWebApi.Database;
 using TeacherWebApi.Models;
@@ -13,17 +14,20 @@ namespace TeacherWebApi.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly AuthGrpcService.AuthGrpcServiceClient _authClient;
+    private readonly StudentManagementGrpcService.StudentManagementGrpcServiceClient _studentClient;
     private readonly TeacherDbService _teacherDb;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         AuthGrpcService.AuthGrpcServiceClient authClient,
+        StudentManagementGrpcService.StudentManagementGrpcServiceClient studentClient,
         TeacherDbService teacherDb,
         IConfiguration configuration,
         ILogger<AuthController> logger)
     {
         _authClient = authClient;
+        _studentClient = studentClient;
         _teacherDb = teacherDb;
         _configuration = configuration;
         _logger = logger;
@@ -132,6 +136,38 @@ public class AuthController : ControllerBase
                     Roles = response.UserInfo.Roles.ToList()
                 }
             };
+
+            try
+            {
+                var userId = response.UserInfo?.UserId ?? string.Empty;
+                var studentResponse = await _studentClient.GetStudentsByIdentityAccountIdAsync(
+                    new GetStudentsByAccountIdRequest { AccountId = userId },
+                    cancellationToken: cancellationToken);
+
+                if (studentResponse.Students.Count == 0)
+                {
+                    loginResult.HasStudent = false;
+                    loginResult.Students = [];
+                }
+                else
+                {
+                    loginResult.HasStudent = true;
+                    loginResult.Students = studentResponse.Students.Select(p => new StudentInfo
+                    {
+                        Id = p.Id,
+                        Name = p.Name,
+                        Grade = (int)p.Grade,
+                        GradeName = Mappings.GradeToName((int)p.Grade),
+                        IsDefault = p.IsDefault
+                    }).ToList();
+                }
+            }
+            catch (RpcException ex)
+            {
+                _logger.LogWarning(ex, "学生服务查询失败, UserId: {UserId}", response.UserInfo?.UserId ?? "unknown");
+                loginResult.HasStudent = false;
+                loginResult.Students = [];
+            }
 
             return Ok(loginResult);
         }
@@ -283,7 +319,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpGet("me")]
-    public IActionResult Me()
+    public async Task<IActionResult> Me(CancellationToken cancellationToken)
     {
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrWhiteSpace(userId))
@@ -309,7 +345,7 @@ public class AuthController : ControllerBase
             isTeacher = _teacherDb.IsTeacherByPhone(phone);
         }
 
-        return Ok(new TeacherLoginResponse
+        var loginResult = new TeacherLoginResponse
         {
             Success = true,
             IsTeacher = isTeacher,
@@ -321,7 +357,40 @@ public class AuthController : ControllerBase
                 AuthMethod = User.FindFirst("auth_method")?.Value ?? "Token",
                 Roles = jwtRoles
             }
-        });
+        };
+
+        try
+        {
+            var studentResponse = await _studentClient.GetStudentsByIdentityAccountIdAsync(
+                new GetStudentsByAccountIdRequest { AccountId = userId },
+                cancellationToken: cancellationToken);
+
+            if (studentResponse.Students.Count == 0)
+            {
+                loginResult.HasStudent = false;
+                loginResult.Students = [];
+            }
+            else
+            {
+                loginResult.HasStudent = true;
+                loginResult.Students = studentResponse.Students.Select(p => new StudentInfo
+                {
+                    Id = p.Id,
+                    Name = p.Name,
+                    Grade = (int)p.Grade,
+                    GradeName = Mappings.GradeToName((int)p.Grade),
+                    IsDefault = p.IsDefault
+                }).ToList();
+            }
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogWarning(ex, "学生服务查询失败, UserId: {UserId}", userId);
+            loginResult.HasStudent = false;
+            loginResult.Students = [];
+        }
+
+        return Ok(loginResult);
     }
 
     private IActionResult? ValidateAdminRequest()
