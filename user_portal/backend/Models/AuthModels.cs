@@ -284,7 +284,7 @@ public static class Mappings
         [2] = "processing",
         [3] = "completed",
         [4] = "failed",
-        [5] = "user_action",
+        [5] = "returned",
     };
 
     private static readonly Dictionary<int, string> UploadStatusLabelMap = new()
@@ -293,7 +293,7 @@ public static class Mappings
         [2] = "处理中",
         [3] = "已完成",
         [4] = "处理失败",
-        [5] = "待用户处理",
+        [5] = "已退回",
     };
 
     public static string SubjectToName(int subject) =>

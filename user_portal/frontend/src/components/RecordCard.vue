@@ -49,7 +49,7 @@
 
       <div class="card-actions">
         <button
-          v-if="record.status === 'failed' || record.status === 'user_action'"
+          v-if="record.status === 'failed'"
           class="action-btn reupload"
           @click.stop="handleReupload"
         >
@@ -132,7 +132,7 @@ const getStatusLabel = (record: RecordItem): string => {
     processing: '待系统处理',
     completed: '已完成',
     failed: '处理失败',
-    user_action: '待处理',
+    returned: '已退回',
   }
   return map[record.status] || record.status
 }
@@ -140,7 +140,7 @@ const getStatusLabel = (record: RecordItem): string => {
 const getStatusTagClass = (record: RecordItem): string => {
   if (record.status === 'processing') return 'processing'
   if (record.status === 'failed') return 'failed'
-  if (record.status === 'user_action') return 'user_action'
+  if (record.status === 'returned') return 'returned'
   if (record.status === 'pending') return 'pending'
   if (record.recordType === 'task' || record.type === 'task') return 'task'
   if (record.type === 'mistake') return 'mistake'
@@ -154,7 +154,7 @@ const getRecordDesc = (record: RecordItem): string => {
   }
   if (record.status === 'processing') return '图片正在处理，请稍后查看结果'
   if (record.status === 'failed') return '图片质量不佳或无法识别，建议重新上传'
-  if (record.status === 'user_action') return record.comments || '系统处理遇到问题，需要您重新上传'
+  if (record.status === 'returned') return record.comments || '教师已退回此记录，请重新上传'
   if (record.type === 'homework' && record.homeworkInfo?.teacherComment) {
     return `评语：${record.homeworkInfo.teacherComment}`
   }
@@ -200,15 +200,15 @@ const handleDelete = () => {
 }
 
 .record-card.status-failed,
-.record-card.status-user_action {
-  border-color: #fecaca;
-  background: #fef2f2;
+.record-card.status-returned {
+  border-color: #fed7aa;
+  background: #fff7ed;
 }
 
 .record-card.status-failed:hover,
-.record-card.status-user_action:hover {
-  border-color: #fca5a5;
-  box-shadow: 0 8px 24px -6px rgba(220, 38, 38, 0.08);
+.record-card.status-returned:hover {
+  border-color: #fdba74;
+  box-shadow: 0 8px 24px -6px rgba(194, 65, 12, 0.08);
 }
 
 .record-card.status-pending {
@@ -347,7 +347,7 @@ const handleDelete = () => {
 .status-tag.mistake { background: #f0fdf4; color: #15803d; }
 .status-tag.homework { background: #eff6ff; color: #1d4ed8; }
 .status-tag.failed { background: #fef2f2; color: #dc2626; }
-.status-tag.user_action { background: #fff7ed; color: #c2410c; }
+.status-tag.returned { background: #fff7ed; color: #c2410c; }
 .status-tag.pending { background: #eff6ff; color: #2563eb; }
 .status-tag.task { background: #eff6ff; color: #1d4ed8; }
 .status-tag.default { background: #f5f5f4; color: #57534e; }
