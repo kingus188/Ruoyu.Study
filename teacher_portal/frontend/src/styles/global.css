@@ -44,3 +44,16 @@ body {
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+.global-spinner {
+  width: 28px;
+  height: 28px;
+  border: 2.5px solid #e7e5e4;
+  border-top-color: #78716c;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

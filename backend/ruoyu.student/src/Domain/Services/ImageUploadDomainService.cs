@@ -15,7 +15,8 @@ public enum UploadStatus
     Pending = 1,
     Processing = 2,
     Completed = 3,
-    Failed = 4
+    Failed = 4,
+    Returned = 5
 }
 
 public class UploadImagesResult
@@ -401,6 +402,78 @@ public class ImageUploadDomainService
             });
         }
         return results;
+    }
+
+    public async Task<UploadImagesResult> CreateReturnedRecordAsync(string studentId, List<string> imagePaths, string comments)
+    {
+        if (string.IsNullOrWhiteSpace(studentId))
+        {
+            return new UploadImagesResult { Success = false };
+        }
+
+        if (imagePaths == null || imagePaths.Count == 0)
+        {
+            return new UploadImagesResult { Success = false };
+        }
+
+        try
+        {
+            var record = new ImageUploadRecordModel
+            {
+                Id = Guid.NewGuid(),
+                StudentId = studentId,
+                Status = (int)UploadStatus.Returned,
+                ImagePaths = imagePaths,
+                Comments = comments,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            var imageHashes = new List<string>();
+            foreach (var path in imagePaths)
+            {
+                try
+                {
+                    using var stream = await _ossService.DownloadAsync(path);
+                    var bytes = new byte[stream.Length];
+                    await stream.ReadAsync(bytes, 0, bytes.Length);
+                    imageHashes.Add(ComputeSha256Hash(bytes));
+                }
+                catch
+                {
+                    imageHashes.Add(Guid.NewGuid().ToString());
+                }
+            }
+
+            var fingerprints = new List<ImageFingerprintModel>();
+            for (int i = 0; i < imagePaths.Count; i++)
+            {
+                fingerprints.Add(new ImageFingerprintModel
+                {
+                    Id = Guid.NewGuid(),
+                    Hash = imageHashes[i],
+                    StudentId = studentId,
+                    UploadRecordId = record.Id,
+                    ImageIndex = i,
+                    OssPath = imagePaths[i],
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+            await _imageFingerprintRepository.AddRangeAsync(fingerprints);
+
+            await _uploadRecordRepository.AddAsync(record);
+            await _unitOfWork.SaveChangesAsync();
+
+            return new UploadImagesResult
+            {
+                Success = true,
+                Record = record
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to create returned record for student {StudentId}", studentId);
+            return new UploadImagesResult { Success = false };
+        }
     }
 
     private static string BuildOssFolder(string studentId, Guid recordId)

@@ -34,3 +34,30 @@ export interface JwtPayload {
   exp?: number
   [key: string]: unknown
 }
+
+export interface RecordItem {
+  id: string
+  recordType?: string
+  type?: string
+  status: string
+  taskType?: string
+  thumbnailUrl?: string
+  imageUrl?: string
+  imageCount: number
+  subject?: string | number
+  subjectName?: string
+  grade?: string | number
+  gradeName?: string
+  comments?: string
+  description?: string
+  knowledgePoint?: string
+  failReason?: string
+  pdfUrl?: string
+  title?: string
+  imageUrls?: string[]
+  thumbnailUrls?: string[]
+  errorType?: string | number
+  errorTypeName?: string
+  createdAt: string
+  [key: string]: unknown
+}

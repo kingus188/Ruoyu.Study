@@ -72,6 +72,7 @@ const initSelectedStudent = () => {
   if (students.value.length === 1) {
     selectedStudent.value = students.value[0]
     defaultStudentId.value = students.value[0].id
+    students.value[0].isDefault = true
     return
   }
   const defaultStu = students.value.find(s => s.isDefault)

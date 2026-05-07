@@ -1,0 +1,482 @@
+<template>
+  <BaseDrawer :visible="visible" max-width="520px" drawer-class="detail-drawer" @close="handleClose">
+    <template #header>
+      <CloseButton variant="floating" @click="handleClose" />
+    </template>
+
+    <div v-if="loading" class="detail-loading">
+      <div class="global-spinner"></div>
+      <span>加载中...</span>
+    </div>
+
+    <div v-else-if="record" class="detail-content">
+      <div class="detail-header-actions" v-if="showActions">
+        <button class="edit-btn" @click="openEdit">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+            <path d="m15 5 4 4"></path>
+          </svg>
+          编辑
+        </button>
+      </div>
+
+      <div class="detail-main">
+        <div class="detail-image-section" v-if="imageUrls.length > 0">
+          <div class="detail-image-wrapper">
+            <img :src="imageUrls[currentImageIndex]" alt="错题图片" loading="lazy" @click="openImagePreview" />
+            <div class="image-zoom-btn" @click.stop="openImagePreview">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                <line x1="11" y1="8" x2="11" y2="14"></line>
+                <line x1="8" y1="11" x2="14" y2="11"></line>
+              </svg>
+            </div>
+            <div v-if="imageUrls.length > 1" class="image-nav-overlay" @click.stop>
+              <button class="nav-btn prev" @click="prevImage">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+              </button>
+              <span class="image-counter">{{ currentImageIndex + 1 }} / {{ imageUrls.length }}</span>
+              <button class="nav-btn next" @click="nextImage">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div v-if="thumbnailUrls.length > 1" class="thumbnail-strip">
+            <div
+              v-for="(thumb, idx) in thumbnailUrls"
+              :key="idx"
+              class="thumbnail-item"
+              :class="{ active: idx === currentImageIndex }"
+              @click="currentImageIndex = idx"
+            >
+              <img :src="thumb" alt="缩略图" loading="lazy" />
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-info">
+          <div class="detail-header">
+            <div class="detail-tags-row">
+              <span class="detail-status-tag" :class="statusClass">
+                {{ statusLabel }}
+              </span>
+            </div>
+            <span class="detail-time">{{ formatTime(displayRecord.createdAt) }}</span>
+          </div>
+
+          <div class="detail-meta-list">
+            <div v-if="displayRecord.subjectName" class="detail-meta-item">
+              <span class="detail-meta-label">科目</span>
+              <span class="detail-meta-value">{{ displayRecord.subjectName }}</span>
+            </div>
+            <div v-if="displayRecord.gradeName" class="detail-meta-item">
+              <span class="detail-meta-label">年级</span>
+              <span class="detail-meta-value">{{ displayRecord.gradeName }}</span>
+            </div>
+            <div v-if="displayRecord.errorTypeName" class="detail-meta-item">
+              <span class="detail-meta-label">错误类型</span>
+              <span class="detail-meta-value">{{ displayRecord.errorTypeName }}</span>
+            </div>
+          </div>
+
+          <p v-if="displayRecord.description" class="detail-comments">{{ displayRecord.description }}</p>
+        </div>
+      </div>
+    </div>
+  </BaseDrawer>
+
+  <BaseDrawer :visible="showEdit" max-width="520px" drawer-class="edit-drawer" @close="showEdit = false">
+    <MistakeEdit
+      :record="{
+        id: selectedRecord?.id || '',
+        subject: displayRecord?.subject || 0,
+        grade: displayRecord?.grade || 0,
+        type: displayRecord?.type || 0,
+        description: displayRecord?.description || '',
+      }"
+      @save="handleSave"
+      @close="showEdit = false"
+    />
+  </BaseDrawer>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, watch } from 'vue'
+import type { RecordItem } from '@/types'
+import { formatTime } from '@/utils/record'
+import BaseDrawer from './BaseDrawer.vue'
+import CloseButton from './CloseButton.vue'
+import MistakeEdit from './MistakeEdit.vue'
+import { useAuth } from '@/composables/useAuth'
+
+const { selectedStudent, apiFetch } = useAuth()
+
+const props = defineProps<{
+  visible: boolean
+  record: RecordItem | null
+  detailData: RecordItem | null
+  loading: boolean
+}>()
+
+const emit = defineEmits<{
+  close: []
+  refresh: []
+}>()
+
+const currentImageIndex = ref(0)
+const showEdit = ref(false)
+
+const displayRecord = computed<RecordItem>(() => {
+  return props.detailData || props.record || ({} as RecordItem)
+})
+
+const showActions = computed(() => {
+  return selectedStudent.value?.id && displayRecord.value?.id
+})
+
+const imageUrls = computed(() => {
+  if (props.detailData?.imageUrls) return props.detailData.imageUrls
+  if (props.record?.imageUrl) return [props.record.imageUrl]
+  return []
+})
+
+const thumbnailUrls = computed(() => {
+  if (props.detailData?.thumbnailUrls) return props.detailData.thumbnailUrls
+  if (props.detailData?.imageUrls) return props.detailData.imageUrls
+  if (props.record?.thumbnailUrl) return [props.record.thumbnailUrl]
+  if (props.record?.imageUrl) return [props.record.imageUrl]
+  return []
+})
+
+const statusClass = computed(() => {
+  const r = displayRecord.value
+  if (!r) return 'default'
+  if (r.status === '1') return 'pending'
+  if (r.status === '2') return 'completed'
+  return 'default'
+})
+
+const statusLabel = computed(() => {
+  const r = displayRecord.value
+  if (!r) return ''
+  const map: Record<string, string> = {
+    '1': '待处理',
+    '2': '已处理',
+  }
+  return map[r.status] || r.status
+})
+
+watch(() => props.visible, (newVal) => {
+  if (newVal) {
+    currentImageIndex.value = 0
+  }
+})
+
+const handleClose = () => {
+  emit('close')
+}
+
+const openEdit = () => {
+  showEdit.value = true
+}
+
+const handleSave = () => {
+  emit('refresh')
+}
+
+const prevImage = () => {
+  if (!imageUrls.value.length) return
+  currentImageIndex.value = (currentImageIndex.value - 1 + imageUrls.value.length) % imageUrls.value.length
+}
+
+const nextImage = () => {
+  if (!imageUrls.value.length) return
+  currentImageIndex.value = (currentImageIndex.value + 1) % imageUrls.value.length
+}
+
+const openImagePreview = () => {
+  const urls = imageUrls.value
+  if (!urls.length) return
+  window.open(urls[currentImageIndex.value], '_blank')
+}
+</script>
+
+<style scoped>
+:deep(.drawer-container.detail-drawer) {
+  max-height: 85vh;
+}
+
+:deep(.drawer-container.detail-drawer .drawer-header) {
+  padding: 12px 12px 0;
+}
+
+:deep(.drawer-container.detail-drawer .drawer-handle) {
+  margin-bottom: 0;
+  border-radius: 100px;
+}
+
+:deep(.drawer-container.detail-drawer .drawer-body) {
+  padding: 12px 20px max(20px, env(safe-area-inset-bottom));
+}
+
+.detail-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 20px;
+  gap: 12px;
+  color: #a8a29e;
+  font-size: 13px;
+}
+
+.detail-header-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+.edit-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  background: #f5f5f4;
+  border: none;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #57534e;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.edit-btn:hover {
+  background: #e7e5e4;
+  color: #44403c;
+}
+
+.detail-main {
+  display: flex;
+  flex-direction: column;
+}
+
+.detail-image-section {
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #fafaf9 0%, #f5f5f4 100%);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.detail-image-wrapper {
+  width: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #f5f5f4;
+  margin-bottom: 16px;
+  position: relative;
+}
+
+.detail-image-wrapper img {
+  width: 100%;
+  height: auto;
+  display: block;
+  cursor: zoom-in;
+  transition: transform 0.3s ease;
+}
+
+.image-zoom-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(68, 64, 60, 0.75);
+  backdrop-filter: blur(6px);
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: all 0.2s ease;
+  z-index: 5;
+}
+
+.detail-image-wrapper:hover .image-zoom-btn {
+  opacity: 1;
+}
+
+.image-nav-overlay {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 14px;
+  background: rgba(68, 64, 60, 0.7);
+  backdrop-filter: blur(8px);
+  border-radius: 100px;
+}
+
+.nav-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  transition: all 0.2s ease;
+}
+
+.nav-btn:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.image-counter {
+  font-size: 13px;
+  color: #ffffff;
+  font-weight: 500;
+  min-width: 40px;
+  text-align: center;
+}
+
+.thumbnail-strip {
+  display: flex;
+  gap: 8px;
+  padding: 12px 4px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.thumbnail-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.thumbnail-item {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: all 0.2s ease;
+  opacity: 0.6;
+}
+
+.thumbnail-item:hover {
+  opacity: 0.85;
+}
+
+.thumbnail-item.active {
+  border-color: #44403c;
+  opacity: 1;
+  box-shadow: 0 0 0 3px rgba(68, 64, 60, 0.1);
+}
+
+.thumbnail-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.detail-info {
+  padding: 0 4px;
+}
+
+.detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.detail-meta-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.detail-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background: #fafaf9;
+  border-radius: 10px;
+}
+
+.detail-meta-label {
+  font-size: 11px;
+  color: #a8a29e;
+  font-weight: 500;
+}
+
+.detail-meta-value {
+  font-size: 13px;
+  color: #44403c;
+  font-weight: 600;
+}
+
+.detail-tags-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.detail-status-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.detail-status-tag.pending {
+  background: #fff7ed;
+  color: #c2410c;
+}
+.detail-status-tag.completed {
+  background: #f0fdf4;
+  color: #15803d;
+}
+.detail-status-tag.default {
+  background: #f5f5f4;
+  color: #57534e;
+}
+
+.detail-time {
+  font-size: 13px;
+  color: #a8a29e;
+}
+
+.detail-comments {
+  font-size: 14px;
+  color: #57534e;
+  line-height: 1.6;
+  margin-bottom: 16px;
+}
+</style>

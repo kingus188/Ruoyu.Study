@@ -34,6 +34,17 @@
         </div>
       </div>
 
+      <button v-if="selectedStudent" class="mistake-list-btn" @click="showMistakeList = true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="16" y1="13" x2="8" y2="13"/>
+          <line x1="16" y1="17" x2="8" y2="17"/>
+          <polyline points="10 9 9 9 8 9"/>
+        </svg>
+        <span>查看错题本</span>
+      </button>
+
       <button class="logout-btn" @click="logout">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
@@ -65,6 +76,16 @@
     <LoginDialog />
     <StudentSelector @confirm="handleStudentSelected" />
 
+    <BaseDrawer :visible="showMistakeList" max-width="800px" @close="showMistakeList = false">
+      <template #header>
+        <CloseButton @click="showMistakeList = false" />
+      </template>
+      <div class="drawer-header-title">
+        <h2 class="drawer-title">错题本</h2>
+      </div>
+      <RecordList ref="recordListRef" />
+    </BaseDrawer>
+
     <Transition name="toast">
       <div v-if="showNoStudentTip" class="no-student-tip">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -81,6 +102,12 @@
         </button>
       </div>
     </Transition>
+
+    <Transition name="toast">
+      <div v-if="toastVisible" class="toast-message" :class="toastType">
+        {{ toastMessage }}
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -90,12 +117,19 @@ import type { Student } from '@/types'
 import BrandHeader from './components/BrandHeader.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import StudentSelector from './components/StudentSelector.vue'
+import BaseDrawer from './components/BaseDrawer.vue'
+import CloseButton from './components/CloseButton.vue'
+import RecordList from './components/RecordList.vue'
 import { useAuth } from './composables/useAuth'
+import { useToast } from './composables/useToast'
 
 const { isLoggedIn, userInfo, hasStudent, students, selectedStudent, openStudentSelector, showLogin, logout, restoreSession } = useAuth()
+const { toastVisible, toastMessage, toastType } = useToast()
 
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
+const showMistakeList = ref(false)
+const recordListRef = ref<InstanceType<typeof RecordList> | null>(null)
 
 restoreSession()
 
@@ -284,6 +318,34 @@ const dismissTip = () => {
   color: #a8a29e;
 }
 
+.mistake-list-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 48px;
+  background: #44403c;
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  letter-spacing: 0.05em;
+}
+
+.mistake-list-btn:hover {
+  background: #57534e;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -5px rgba(68, 64, 60, 0.2);
+}
+
+.mistake-list-btn:active {
+  transform: translateY(0);
+}
+
 .logout-btn {
   display: flex;
   align-items: center;
@@ -361,23 +423,45 @@ const dismissTip = () => {
   transform: translateY(0);
 }
 
-.no-student-tip {
+.no-student-tip,
+.toast-message {
   position: fixed;
   top: 20px;
   left: 50%;
   transform: translateX(-50%);
-  background: #fffbeb;
-  border: 1px solid #fde68a;
   border-radius: 12px;
   padding: 12px 20px;
   display: flex;
   align-items: center;
   gap: 10px;
   font-size: 13px;
-  color: #92400e;
   z-index: 100;
-  box-shadow: 0 8px 24px -6px rgba(146, 64, 14, 0.12);
+  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.12);
   max-width: 90vw;
+}
+
+.no-student-tip {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.toast-message {
+  background: #ffffff;
+  border: 1px solid #e7e5e4;
+  color: #44403c;
+}
+
+.toast-message.success {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #15803d;
+}
+
+.toast-message.warning {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
 }
 
 .tip-close {
@@ -393,6 +477,18 @@ const dismissTip = () => {
 
 .tip-close:hover {
   color: #78350f;
+}
+
+.drawer-header-title {
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.drawer-title {
+  font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  font-size: 20px;
+  color: #44403c;
+  font-weight: 600;
 }
 
 .fade-enter-active,

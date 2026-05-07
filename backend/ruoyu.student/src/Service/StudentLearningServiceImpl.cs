@@ -289,6 +289,22 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         return response;
     }
 
+    public override async Task<UploadImagesResponse> CreateReturnedRecord(CreateReturnedRecordRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        if (request.ImagePaths.Count == 0)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "At least one image path is required"));
+
+        var result = await _imageUploadService.CreateReturnedRecordAsync(
+            request.StudentId,
+            request.ImagePaths.ToList(),
+            request.Comments).ConfigureAwait(false);
+
+        return BuildUploadImagesResponse(result);
+    }
+
     private static UploadRecordDto MapToUploadRecordDto(ImageUploadRecordModel record)
     {
         return new UploadRecordDto

@@ -56,6 +56,7 @@ enum UploadStatus {
   PROCESSING = 2;  // 处理中
   COMPLETED = 3;   // 已完成
   FAILED = 4;      // 处理失败
+  RETURNED = 5;    // 已退回（教师手动退回）
 }
 
 // ========== Service Definition ==========
@@ -78,6 +79,8 @@ service StudentLearningGrpcService {
   rpc DeleteUploadRecord(DeleteUploadRecordRequest) returns (BoolResponse);
   rpc RemoveImageFromRecord(RemoveImageFromRecordRequest) returns (RemoveImageFromRecordResponse);
   rpc CheckImagesExist(CheckImagesExistRequest) returns (CheckImagesExistResponse);
+  // 创建退回记录（从错题退回为上传记录）
+  rpc CreateReturnedRecord(CreateReturnedRecordRequest) returns (UploadImagesResponse);
 }
 
 service StudentManagementGrpcService {
@@ -372,4 +375,10 @@ message ImageExistenceInfo {
 
 message CheckImagesExistResponse {
   repeated ImageExistenceInfo items = 1;
+}
+
+message CreateReturnedRecordRequest {
+  string student_id = 1;
+  repeated string image_paths = 2;
+  string comments = 3;
 }
