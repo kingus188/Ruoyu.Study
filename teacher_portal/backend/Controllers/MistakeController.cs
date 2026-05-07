@@ -1,6 +1,7 @@
 using Grpc.Core;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.Mistake.Contract.Protos;
+using Ruoyu.Study.Student.Contract.Protos;
 
 namespace TeacherWebApi.Controllers;
 
@@ -9,13 +10,16 @@ namespace TeacherWebApi.Controllers;
 public class MistakeController : ControllerBase
 {
     private readonly MistakeGrpcService.MistakeGrpcServiceClient _mistakeClient;
+    private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentLearningClient;
     private readonly ILogger<MistakeController> _logger;
 
     public MistakeController(
         MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
+        StudentLearningGrpcService.StudentLearningGrpcServiceClient studentLearningClient,
         ILogger<MistakeController> logger)
     {
         _mistakeClient = mistakeClient;
+        _studentLearningClient = studentLearningClient;
         _logger = logger;
     }
 
@@ -259,19 +263,54 @@ public class MistakeController : ControllerBase
 
         try
         {
-            var grpcRequest = new Ruoyu.Study.Mistake.Contract.Protos.ReturnMistakeRequest
+            var getMistakeResponse = await _mistakeClient.GetMistakeAsync(new GetMistakeRequest
+            {
+                MistakeId = id,
+                StudentId = studentId,
+            }, cancellationToken: cancellationToken);
+
+            if (getMistakeResponse.Mistake == null)
+            {
+                return Ok(new MistakeEditResponse
+                {
+                    Success = false,
+                    Message = "错题不存在"
+                });
+            }
+
+            var imagePaths = getMistakeResponse.Detail?.OriginalImages ?? [];
+
+            var createReturnedRequest = new CreateReturnedRecordRequest
+            {
+                StudentId = studentId,
+                Comments = request.ReturnReason ?? ""
+            };
+            createReturnedRequest.ImagePaths.AddRange(imagePaths);
+
+            var studentResult = await _studentLearningClient.CreateReturnedRecordAsync(createReturnedRequest, cancellationToken: cancellationToken);
+            if (!studentResult.Success)
+            {
+                _logger.LogError("Failed to create returned record in Student service for mistake {MistakeId}", id);
+                return Ok(new MistakeEditResponse
+                {
+                    Success = false,
+                    Message = "创建退回记录失败"
+                });
+            }
+
+            var returnMistakeRequest = new Ruoyu.Study.Mistake.Contract.Protos.ReturnMistakeRequest
             {
                 MistakeId = id,
                 StudentId = studentId,
                 ReturnReason = request.ReturnReason ?? ""
             };
 
-            var grpcResponse = await _mistakeClient.ReturnMistakeAsync(grpcRequest, cancellationToken: cancellationToken);
+            var returnResponse = await _mistakeClient.ReturnMistakeAsync(returnMistakeRequest, cancellationToken: cancellationToken);
 
             return Ok(new MistakeEditResponse
             {
-                Success = grpcResponse.Value,
-                Message = grpcResponse.Value ? "退回成功" : "退回失败"
+                Success = returnResponse.Value,
+                Message = returnResponse.Value ? "退回成功" : "退回失败"
             });
         }
         catch (RpcException ex)
