@@ -30,7 +30,7 @@
       </div>
 
       <div class="info-tags-row">
-        <span v-if="record.subject" class="subject-pill" :class="getSubjectClass(record.subject)">{{ record.subject }}</span>
+        <span v-if="record.subject" class="subject-pill" :class="getSubjectClass(String(record.subject))">{{ record.subject }}</span>
         <span v-if="record.gradeName" class="subject-pill default">{{ record.gradeName }}</span>
       </div>
 

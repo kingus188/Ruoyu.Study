@@ -94,10 +94,10 @@
   <BaseDrawer :visible="showEdit" max-width="520px" drawer-class="edit-drawer" @close="showEdit = false">
     <MistakeEdit
       :record="{
-        id: selectedRecord?.id || '',
-        subject: displayRecord?.subject || 0,
-        grade: displayRecord?.grade || 0,
-        type: displayRecord?.type || 0,
+        id: displayRecord?.id || '',
+        subject: Number(displayRecord?.subject) || 0,
+        grade: Number(displayRecord?.grade) || 0,
+        type: Number(displayRecord?.type) || 0,
         description: displayRecord?.description || '',
       }"
       @save="handleSave"
