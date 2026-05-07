@@ -284,6 +284,7 @@ public class AuthController : ControllerBase
                 $"localStorage.setItem('teacherAuthToken', '{accessToken}');" +
                 $"localStorage.setItem('teacherRefreshToken', '{newRefreshToken}');" +
                 $"localStorage.setItem('teacherData', JSON.stringify({{userInfo: {userInfoJson}, isTeacher: {isTeacher.ToString().ToLower()}}}));" +
+                $"localStorage.setItem('refreshToken', '{newRefreshToken}');" +
                 $"window.location.href='{frontendBasePath}';" +
                 "</script></body></html>",
                 "text/html");

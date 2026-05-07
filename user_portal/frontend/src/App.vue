@@ -6,34 +6,42 @@
       <BrandHeader />
 
       <Transition name="fade">
-        <button
-          v-if="isLoggedIn && isTeacher"
-          class="teacher-portal-link"
-          @click="navigateToTeacherPortal"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
-            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
-          </svg>
-          <span>教师端</span>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <polyline points="9 18 15 12 9 6"/>
-          </svg>
-        </button>
-      </Transition>
-
-      <Transition name="fade">
-        <div v-if="showStudentBar" class="current-student-bar" @click="handleStudentBarClick">
-          <div class="student-bar-content">
-            <div class="student-bar-info">
-              <span class="student-bar-name">{{ selectedStudent?.name }}</span>
-            </div>
-            <div v-if="canSwitch" class="student-bar-action">
-              <span>切换</span>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                <polyline points="9 18 15 12 9 6"/>
+        <div v-if="isLoggedIn" class="top-bar">
+          <div
+            v-if="selectedStudent"
+            class="top-bar-student"
+            :class="{ clickable: canSwitch }"
+            @click="handleStudentBarClick"
+          >
+            <span class="top-bar-student-name">{{ selectedStudent?.name }}</span>
+            <svg v-if="canSwitch" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </div>
+          <div v-else class="top-bar-student top-bar-student--placeholder"></div>
+          <div class="top-bar-actions">
+            <button
+              v-if="isTeacher"
+              class="top-bar-btn top-bar-btn--teacher"
+              @click="navigateToTeacherPortal"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
               </svg>
-            </div>
+              <span>我是老师</span>
+            </button>
+            <button
+              class="top-bar-btn top-bar-btn--logout"
+              @click="handleLogout"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                <polyline points="16 17 21 12 16 7"/>
+                <line x1="21" y1="12" x2="9" y2="12"/>
+              </svg>
+              <span>退出登录</span>
+            </button>
           </div>
         </div>
       </Transition>
@@ -119,7 +127,7 @@ import StudentSelector from './components/StudentSelector.vue'
 import ToastDisplay from './components/ToastDisplay.vue'
 import { useAuth } from './composables/useAuth'
 
-const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession, pendingAction, isTeacher, navigateToTeacherPortal } = useAuth()
+const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession, pendingAction, isTeacher, navigateToTeacherPortal, logout } = useAuth()
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
 const currentTab = ref<'upload' | 'list'>('upload')
@@ -128,9 +136,10 @@ const recordListRef = ref<InstanceType<typeof RecordList> | null>(null)
 
 restoreSession()
 
-const showStudentBar = computed(() => {
-  return isLoggedIn.value && selectedStudent.value
-})
+const handleLogout = () => {
+  logout()
+  currentTab.value = 'upload'
+}
 
 const canSwitch = computed(() => {
   return students.value.length > 1
@@ -234,125 +243,134 @@ watch(isLoggedIn, (newVal) => {
   width: 100%;
 }
 
-.teacher-portal-link {
+.top-bar {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px 14px;
+  justify-content: space-between;
+  width: calc(100% - 32px);
+  max-width: 480px;
+  padding: 6px 6px 6px 18px;
   background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(231, 229, 228, 0.6);
   border-radius: 100px;
-  font-size: 12px;
-  font-weight: 500;
-  color: #57534e;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: 0 2px 8px rgba(68, 64, 60, 0.04);
   margin-bottom: 8px;
+  gap: 8px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.teacher-portal-link:hover {
+.top-bar:hover {
   background: rgba(255, 255, 255, 0.95);
-  color: #44403c;
   box-shadow: 0 4px 12px rgba(68, 64, 60, 0.08);
 }
 
-.teacher-portal-link:active {
-  transform: scale(0.97);
-}
-
-.teacher-portal-link svg {
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.current-student-bar {
-  margin-bottom: 12px;
-  z-index: 10;
-  padding: 0 16px;
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.student-bar-content {
+.top-bar-student {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 16px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(231, 229, 228, 0.6);
-  border-radius: 100px;
-  box-shadow: 0 2px 12px rgba(68, 64, 60, 0.06);
-  pointer-events: auto;
-  cursor: default;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  max-width: min(360px, 85vw);
-}
-
-.student-bar-content:active {
-  transform: scale(0.98);
-}
-
-.student-bar-info {
-  display: flex;
-  align-items: center;
+  gap: 4px;
   min-width: 0;
+  flex-shrink: 1;
 }
 
-.student-bar-name {
+.top-bar-student.clickable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.top-bar-student.clickable:active {
+  opacity: 0.7;
+}
+
+.top-bar-student--placeholder {
+  flex: 1;
+}
+
+.top-bar-student-name {
   font-size: 13px;
   font-weight: 600;
   color: #44403c;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.student-bar-action {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: 4px;
-  padding: 3px 10px;
-  background: #f5f5f4;
-  border-radius: 100px;
-  font-size: 11px;
-  color: #78716c;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: all 0.2s ease;
-}
-
-.student-bar-content:hover .student-bar-action {
-  background: #e7e5e4;
-  color: #57534e;
-}
-
-.student-bar-action svg {
+.top-bar-student svg {
+  flex-shrink: 0;
+  color: #a8a29e;
   transition: transform 0.2s ease;
 }
 
-.student-bar-content:hover .student-bar-action svg {
-  transform: translateX(1px);
+.top-bar-student.clickable:hover svg {
+  color: #78716c;
+  transform: translateY(2px);
+}
+
+.top-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.top-bar-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 100px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.top-bar-btn svg {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.top-bar-btn:active {
+  transform: scale(0.97);
+}
+
+.top-bar-btn--teacher {
+  color: #57534e;
+}
+
+.top-bar-btn--teacher:hover {
+  color: #44403c;
+  background: rgba(245, 245, 244, 0.6);
+}
+
+.top-bar-btn--logout {
+  color: #a8a29e;
+}
+
+.top-bar-btn--logout:hover {
+  color: #78716c;
+  background: rgba(245, 245, 244, 0.6);
 }
 
 @media (min-width: 768px) {
-  .student-bar-content {
-    padding: 10px 20px;
+  .top-bar {
+    padding: 8px 8px 8px 24px;
+    max-width: 520px;
     gap: 12px;
   }
 
-  .student-bar-name {
+  .top-bar-student-name {
     font-size: 14px;
   }
 
-  .student-bar-action {
-    font-size: 12px;
-    padding: 4px 12px;
+  .top-bar-btn {
+    font-size: 13px;
+    padding: 6px 14px;
   }
 }
 
