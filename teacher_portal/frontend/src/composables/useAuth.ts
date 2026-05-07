@@ -238,7 +238,7 @@ export function useAuth() {
       headers['Content-Type'] = headers['Content-Type'] || 'application/json'
     }
 
-    const response = await fetch(url, { ...options, headers })
+    const response = await fetch(apiUrl(url), { ...options, headers })
 
     if (response.status === 401) {
       isLoggedIn.value = false
