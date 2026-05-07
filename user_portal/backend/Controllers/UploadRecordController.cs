@@ -45,7 +45,7 @@ public class UploadRecordController : ControllerBase
             var grpcRequest = new GetUploadRecordsRequest
             {
                 StudentId = studentId,
-                Status = Ruoyu.Study.Student.Contract.Protos.UploadStatus.UploadStatusUnspecified,
+                Status = (Ruoyu.Study.Student.Contract.Protos.UploadStatus)0,
                 Page = page,
                 PageSize = pageSize,
             };
