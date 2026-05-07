@@ -287,14 +287,27 @@ public class MistakeController : ControllerBase
             };
             createReturnedRequest.ImagePaths.AddRange(imagePaths);
 
-            var studentResult = await _studentLearningClient.CreateReturnedRecordAsync(createReturnedRequest, cancellationToken: cancellationToken);
-            if (!studentResult.Success)
+            try
             {
-                _logger.LogError("Failed to create returned record in Student service for mistake {MistakeId}", id);
+                var studentResult = await _studentLearningClient.CreateReturnedRecordAsync(createReturnedRequest, cancellationToken: cancellationToken);
+
+                if (!studentResult.Success)
+                {
+                    _logger.LogError("Failed to create returned record in Student service for mistake {MistakeId}", id);
+                    return Ok(new MistakeEditResponse
+                    {
+                        Success = false,
+                        Message = "创建退回记录失败"
+                    });
+                }
+            }
+            catch (RpcException ex)
+            {
+                _logger.LogError(ex, "创建退回记录服务调用失败, Id: {Id}", id);
                 return Ok(new MistakeEditResponse
                 {
                     Success = false,
-                    Message = "创建退回记录失败"
+                    Message = "创建退回记录失败：" + (ex.Status.Detail ?? "学生服务异常")
                 });
             }
 
@@ -310,13 +323,19 @@ public class MistakeController : ControllerBase
             return Ok(new MistakeEditResponse
             {
                 Success = returnResponse.Success,
-                Message = returnResponse.Success ? "退回成功" : "退回失败"
+                Message = returnResponse.Success
+                    ? "退回成功"
+                    : "退回失败：" + (returnResponse.ErrorMessage ?? "错题服务异常")
             });
         }
         catch (RpcException ex)
         {
-            _logger.LogError(ex, "错题退回服务调用失败, Id: {Id}", id);
-            return StatusCode(StatusCodes.Status502BadGateway);
+            _logger.LogError(ex, "获取错题信息服务调用失败, Id: {Id}", id);
+            return Ok(new MistakeEditResponse
+            {
+                Success = false,
+                Message = "获取错题信息失败：" + (ex.Status.Detail ?? "错题服务异常")
+            });
         }
     }
 }

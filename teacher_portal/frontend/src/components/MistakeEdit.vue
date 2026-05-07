@@ -44,6 +44,17 @@
 
       <div class="form-group">
         <label class="form-label">退回原因</label>
+        <div class="return-reason-options">
+          <span
+            v-for="reason in returnReasonOptions"
+            :key="reason"
+            class="reason-chip"
+            :class="{ active: returnReason === reason }"
+            @click="selectReturnReason(reason)"
+          >
+            {{ reason }}
+          </span>
+        </div>
         <textarea v-model="returnReason" class="form-textarea" placeholder="输入退回原因（如：图片模糊、拍摄不完整等）" rows="3"></textarea>
       </div>
     </div>
@@ -90,6 +101,15 @@ const { showToast } = useToast()
 const loading = ref(false)
 const returning = ref(false)
 const returnReason = ref('')
+const returnReasonOptions = [
+  '图片模糊不清',
+  '拍摄不完整',
+  '光线太暗',
+  '字迹潦草',
+  '科目分类错误',
+  '图片重复',
+  '与学习内容无关',
+]
 
 const subjectOptions = {
   1: '数学', 2: '语文', 3: '英语', 4: '物理',
@@ -117,6 +137,10 @@ const form = reactive({
 
 const handleCancel = () => {
   emit('close')
+}
+
+const selectReturnReason = (reason: string) => {
+  returnReason.value = returnReason.value === reason ? '' : reason
 }
 
 const handleSave = async () => {
@@ -259,6 +283,38 @@ const handleReturn = async () => {
 .form-textarea {
   resize: vertical;
   min-height: 80px;
+}
+
+.return-reason-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.reason-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  font-size: 13px;
+  color: #57534e;
+  background: #f5f5f4;
+  border: 1px solid #e7e5e4;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.reason-chip:hover {
+  background: #e7e5e4;
+  border-color: #d6d3d1;
+}
+
+.reason-chip.active {
+  color: #ffffff;
+  background: #44403c;
+  border-color: #44403c;
 }
 
 .divider {
