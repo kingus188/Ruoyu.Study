@@ -188,6 +188,7 @@ const openEdit = () => {
 
 const handleSave = () => {
   emit('refresh')
+  emit('close')
 }
 
 const prevImage = () => {
