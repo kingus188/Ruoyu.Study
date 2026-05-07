@@ -237,8 +237,8 @@ public class MistakeController : ControllerBase
 
             return Ok(new MistakeEditResponse
             {
-                Success = grpcResponse.Value,
-                Message = grpcResponse.Value ? "更新成功" : "更新失败"
+                Success = grpcResponse.Success,
+                Message = grpcResponse.Success ? "更新成功" : "更新失败"
             });
         }
         catch (RpcException ex)
@@ -309,8 +309,8 @@ public class MistakeController : ControllerBase
 
             return Ok(new MistakeEditResponse
             {
-                Success = returnResponse.Value,
-                Message = returnResponse.Value ? "退回成功" : "退回失败"
+                Success = returnResponse.Success,
+                Message = returnResponse.Success ? "退回成功" : "退回失败"
             });
         }
         catch (RpcException ex)

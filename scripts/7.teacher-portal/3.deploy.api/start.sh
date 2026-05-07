@@ -14,6 +14,9 @@ IDENTITY_HTTP_PORT="5002"
 STUDENT_GRPC_HOST="ruoyu-student"
 STUDENT_GRPC_PORT="5005"
 
+MISTAKE_GRPC_HOST="ruoyu-mistake"
+MISTAKE_GRPC_PORT="5006"
+
 IDENTITY_APP_ID=""
 IDENTITY_APP_SECRET=""
 ADMIN_API_KEY=""
@@ -65,6 +68,7 @@ docker run -d \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
   -e StudentService__GrpcUrl="http://${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}" \
+  -e MistakeService__GrpcUrl="http://${MISTAKE_GRPC_HOST}:${MISTAKE_GRPC_PORT}" \
   -e Admin__ApiKey="${ADMIN_API_KEY}" \
   -e Deployment__BasePath="/teacher" \
   "$IMAGE_NAME"
@@ -74,6 +78,7 @@ echo "-> Network: ${NETWORK_NAME}"
 echo "-> Identity gRPC: ${IDENTITY_GRPC_HOST}:${IDENTITY_GRPC_PORT}"
 echo "-> Identity Authority: ${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}"
 echo "-> Student gRPC: ${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}"
+echo "-> Mistake gRPC: ${MISTAKE_GRPC_HOST}:${MISTAKE_GRPC_PORT}"
 echo "-> Database: PostgreSQL ${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}"
 echo "-> Image: ${IMAGE_NAME}"
 echo ""
