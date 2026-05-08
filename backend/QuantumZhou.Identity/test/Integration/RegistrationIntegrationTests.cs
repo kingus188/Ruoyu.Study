@@ -190,7 +190,7 @@ public class RegistrationIntegrationTests : IAsyncLifetime
             AppSecretHash = BCrypt.Net.BCrypt.HashPassword(appSecret),
             AppName = "Test App",
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
         _dbContext!.AppRegistrations.Add(appRegistration);
         await _dbContext.SaveChangesAsync();

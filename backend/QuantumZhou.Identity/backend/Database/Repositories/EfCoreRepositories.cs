@@ -46,7 +46,7 @@ public class AccountRepository : IAccountRepository
         {
             Id = Guid.NewGuid(),
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
         _dbContext.Accounts.Add(account);
         return Task.FromResult(account);
@@ -162,7 +162,7 @@ public class RefreshTokenRepository : IRefreshTokenRepository
 
     public async Task<int> RemoveExpiredAndRevokedAsync()
     {
-        var now = DateTime.UtcNow;
+        var now = DateTimeOffset.UtcNow;
         return await _dbContext.RefreshTokens
             .Where(r => r.IsRevoked || r.ExpiresAt < now)
             .ExecuteDeleteAsync();
@@ -195,7 +195,7 @@ public class AppRegistrationRepository : IAppRegistrationRepository
         return Task.CompletedTask;
     }
 
-    public async Task<int> DeactivateExpiredCallbacksAsync(DateTime utcNow)
+    public async Task<int> DeactivateExpiredCallbacksAsync(DateTimeOffset utcNow)
     {
         var affected = await _dbContext.AppRegistrations
             .Where(a => a.CallbackExpiresAt.HasValue && a.CallbackExpiresAt < utcNow && a.IsActive)
@@ -217,7 +217,7 @@ public class SecurityKeyRepository : ISecurityKeyRepository
     public async Task<SecurityKeyEntity?> GetActiveKeyAsync()
     {
         return await _dbContext.SecurityKeys
-            .Where(k => k.IsActive && k.ExpiresAt > DateTime.UtcNow)
+            .Where(k => k.IsActive && k.ExpiresAt > DateTimeOffset.UtcNow)
             .OrderByDescending(k => k.CreatedAt)
             .FirstOrDefaultAsync();
     }
@@ -243,7 +243,7 @@ public class SecurityKeyRepository : ISecurityKeyRepository
 
     public async Task RemoveExpiredInactiveAsync()
     {
-        var now = DateTime.UtcNow;
+        var now = DateTimeOffset.UtcNow;
         await _dbContext.SecurityKeys
             .Where(k => k.ExpiresAt < now && !k.IsActive)
             .ExecuteDeleteAsync();

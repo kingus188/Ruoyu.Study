@@ -10,6 +10,6 @@ public class ImageUploadRecordModel
     public int Status { get; set; }
     public List<string> ImagePaths { get; set; } = new();
     public string? Comments { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime? UpdatedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? UpdatedAt { get; set; }
 }

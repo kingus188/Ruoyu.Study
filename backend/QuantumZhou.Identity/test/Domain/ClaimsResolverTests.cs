@@ -18,7 +18,7 @@ public class ClaimsResolverTests
         {
             Id = Guid.NewGuid(),
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
 
         var resolver = new ClaimsResolver(CreateLogger());
@@ -39,7 +39,7 @@ public class ClaimsResolverTests
         {
             Id = Guid.NewGuid(),
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
 
         var resolver = new ClaimsResolver(CreateLogger());
@@ -60,7 +60,7 @@ public class ClaimsResolverTests
         {
             Id = Guid.NewGuid(),
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
 
         var resolver = new ClaimsResolver(CreateLogger());

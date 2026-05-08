@@ -58,8 +58,8 @@ public class StudentOpenSubjectRepository : IStudentOpenSubjectRepository
             Subject = s.Subject,
             OpenStartDate = s.OpenStartDate,
             OpenEndDate = s.OpenEndDate,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         }).ToList();
 
         await _dbContext.StudentOpenSubjects.AddRangeAsync(newEntities).ConfigureAwait(false);

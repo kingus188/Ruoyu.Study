@@ -21,7 +21,7 @@ public class CheckInItemEntity
     public bool IsCompleted { get; set; }
 
     [Column("completed_at")]
-    public DateTime? CompletedAt { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
 
     [ForeignKey("CheckInId")]
     public CheckInEntity CheckIn { get; set; } = null!;

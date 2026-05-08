@@ -13,7 +13,7 @@ namespace QuantumZhou.Identity.Domain;
 public class MasterKeyInfo
 {
     public string EncodedKey { get; set; } = string.Empty;
-    public DateTime GeneratedAt { get; set; }
+    public DateTimeOffset GeneratedAt { get; set; }
 }
 
 public interface IKeyManager
@@ -135,7 +135,7 @@ public class KeyManager : IKeyManager
         var info = new MasterKeyInfo
         {
             EncodedKey = Convert.ToBase64String(keyBytes),
-            GeneratedAt = DateTime.UtcNow
+            GeneratedAt = DateTimeOffset.UtcNow
         };
 
         var json = JsonSerializer.Serialize(info, new JsonSerializerOptions { WriteIndented = true });
@@ -175,7 +175,7 @@ public class KeyManager : IKeyManager
 
         if (keyEntity == null) return true;
 
-        return keyEntity.ExpiresAt < DateTime.UtcNow;
+        return keyEntity.ExpiresAt < DateTimeOffset.UtcNow;
     }
 
     public async Task RotateKeyAsync()
@@ -186,7 +186,7 @@ public class KeyManager : IKeyManager
 
         var existingKey = await keyRepo.GetActiveKeyAsync();
 
-        if (existingKey != null && existingKey.ExpiresAt > DateTime.UtcNow.AddDays(IdentityConstants.KeyRotationDays / 2))
+        if (existingKey != null && existingKey.ExpiresAt > DateTimeOffset.UtcNow.AddDays(IdentityConstants.KeyRotationDays / 2))
         {
             _logger.LogDebug("Active key still has sufficient lifetime, skipping rotation");
             return;
@@ -265,8 +265,8 @@ public class KeyManager : IKeyManager
             PublicKeyModulus = Convert.ToBase64String(parameters.Modulus!),
             EncryptedPrivateKeyParams = encryptedKey,
             EncryptionSalt = salt,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(IdentityConstants.KeyRotationDays),
+            CreatedAt = DateTimeOffset.UtcNow,
+            ExpiresAt = DateTimeOffset.UtcNow.AddDays(IdentityConstants.KeyRotationDays),
             IsActive = true
         };
 

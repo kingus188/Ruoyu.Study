@@ -36,7 +36,7 @@ public class TeacherDbService
         if (account != null && (account.UserId == null || account.UserId != userId))
         {
             account.UserId = userId;
-            account.UpdatedAt = DateTime.UtcNow;
+            account.UpdatedAt = DateTimeOffset.UtcNow;
             db.SaveChanges();
         }
     }
@@ -63,8 +63,8 @@ public class TeacherDbService
         {
             Phone = phone,
             Username = username,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         };
         db.TeacherAccounts.Add(account);
         db.SaveChanges();
@@ -87,8 +87,8 @@ public class TeacherDbService
             UserId = userId,
             Phone = phone ?? string.Empty,
             Username = username,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         };
         db.TeacherAccounts.Add(account);
         db.SaveChanges();

@@ -183,14 +183,14 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
         app.CallbackUrl = request.CallbackUrl;
         app.CallbackExpiresAt = request.TtlSeconds == IdentityConstants.CallbackTtlNeverExpire
             ? null
-            : DateTime.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : IdentityConstants.DefaultCallbackTtlSeconds);
+            : DateTimeOffset.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : IdentityConstants.DefaultCallbackTtlSeconds);
         await _unitOfWork.SaveChangesAsync();
 
         return new RegisterCallbackResponse
         {
             Success = true,
             Message = "Registered successfully",
-            ExpiresAt = app.CallbackExpiresAt.HasValue ? new DateTimeOffset(app.CallbackExpiresAt.Value).ToUnixTimeSeconds() : 0
+            ExpiresAt = app.CallbackExpiresAt.HasValue ? app.CallbackExpiresAt.Value.ToUnixTimeSeconds() : 0
         };
     }
 
@@ -303,7 +303,7 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
 
     private async Task UpdateAccountLoginInfoAsync(AccountEntity account, string? clientIp, string authMethod)
     {
-        account.LastLoginAt = DateTime.UtcNow;
+        account.LastLoginAt = DateTimeOffset.UtcNow;
         account.LastLoginIp = clientIp;
         account.LastLoginMethod = authMethod;
         account.TotalLoginCount++;
@@ -331,8 +331,8 @@ public class AuthServiceImpl : AuthGrpcService.AuthGrpcServiceBase
             Id = Guid.NewGuid(),
             AccountId = account.Id,
             TokenValue = token,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(_refreshTokenOptions.RefreshTokenExpirationDays),
+            CreatedAt = DateTimeOffset.UtcNow,
+            ExpiresAt = DateTimeOffset.UtcNow.AddDays(_refreshTokenOptions.RefreshTokenExpirationDays),
             IsRevoked = false,
             AppId = appId
         };

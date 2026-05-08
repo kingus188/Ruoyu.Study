@@ -47,7 +47,7 @@ public class VocabularyDomainService
         if (existingVoc == null)
         {
             vocabulary.Id = Guid.NewGuid().ToString();
-            vocabulary.CreatedAt = DateTime.UtcNow;
+            vocabulary.CreatedAt = DateTimeOffset.UtcNow;
             vocabulary.UpdatedAt = vocabulary.CreatedAt;
             await _vocabularyRepository.AddAsync(vocabulary);
             existingVoc = vocabulary;
@@ -70,7 +70,7 @@ public class VocabularyDomainService
             }
             if (updated)
             {
-                existingVoc.UpdatedAt = DateTime.UtcNow;
+                existingVoc.UpdatedAt = DateTimeOffset.UtcNow;
                 await _vocabularyRepository.UpdateAsync(existingVoc);
             }
         }
@@ -80,7 +80,7 @@ public class VocabularyDomainService
         {
             meaning.Id = Guid.NewGuid().ToString();
             meaning.VocabularyId = existingVoc.Id;
-            meaning.CreatedAt = DateTime.UtcNow;
+            meaning.CreatedAt = DateTimeOffset.UtcNow;
             meaning.UpdatedAt = meaning.CreatedAt;
             await _meaningRepository.AddAsync(meaning);
         }
@@ -89,7 +89,7 @@ public class VocabularyDomainService
             existingMeaning.PartOfSpeech = meaning.PartOfSpeech;
             existingMeaning.Meaning = meaning.Meaning;
             existingMeaning.Example = meaning.Example;
-            existingMeaning.UpdatedAt = DateTime.UtcNow;
+            existingMeaning.UpdatedAt = DateTimeOffset.UtcNow;
             await _meaningRepository.UpdateAsync(existingMeaning);
             meaning = existingMeaning;
         }

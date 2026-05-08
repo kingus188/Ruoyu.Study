@@ -165,7 +165,7 @@ public class AuthServiceImplIntegrationTests : IAsyncLifetime
             AppSecretHash = BCrypt.Net.BCrypt.HashPassword(appSecret),
             AppName = "Test App",
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
         dbContext.AppRegistrations.Add(appRegistration);
 
@@ -174,7 +174,7 @@ public class AuthServiceImplIntegrationTests : IAsyncLifetime
         {
             Id = accountId,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
         dbContext.Accounts.Add(account);
 
@@ -186,7 +186,7 @@ public class AuthServiceImplIntegrationTests : IAsyncLifetime
             AccountId = accountId,
             Username = username,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
         dbContext.PasswordCredentials.Add(passwordCredential);
 
@@ -233,7 +233,7 @@ public class AuthServiceImplIntegrationTests : IAsyncLifetime
             AppSecretHash = BCrypt.Net.BCrypt.HashPassword(appSecret),
             AppName = "Test App",
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
         dbContext.AppRegistrations.Add(appRegistration);
 
@@ -242,7 +242,7 @@ public class AuthServiceImplIntegrationTests : IAsyncLifetime
         {
             Id = accountId,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
         dbContext.Accounts.Add(account);
 
@@ -254,7 +254,7 @@ public class AuthServiceImplIntegrationTests : IAsyncLifetime
             AccountId = accountId,
             Username = username,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
         dbContext.PasswordCredentials.Add(passwordCredential);
 

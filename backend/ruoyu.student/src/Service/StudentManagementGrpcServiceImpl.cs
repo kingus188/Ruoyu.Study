@@ -186,7 +186,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
             subjects = await _openSubjectService.GetAllSubjectsAsync(studentId).ConfigureAwait(false);
         }
 
-        var currentDate = DateOnly.FromDateTime(DateTime.UtcNow);
+        var currentDate = DateOnly.FromDateTime(DateTimeOffset.UtcNow.UtcDateTime);
         return new OpenSubjectsResponse
         {
             Subjects = { subjects.Select(s => new OpenSubjectDto
@@ -267,8 +267,8 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         Name = model.Name,
         Grade = (Grade)model.Grade,
         IdentityAccountIds = { model.UserIds },
-        CreatedAt = new DateTimeOffset(model.CreatedAt).ToUnixTimeSeconds(),
-        UpdatedAt = new DateTimeOffset(model.UpdatedAt).ToUnixTimeSeconds(),
+        CreatedAt = (long)(model.CreatedAt - DateTimeOffset.UnixEpoch).TotalSeconds,
+        UpdatedAt = (long)(model.UpdatedAt - DateTimeOffset.UnixEpoch).TotalSeconds,
         IsDefault = model.IsDefault
     };
 }

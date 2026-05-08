@@ -34,13 +34,13 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
             StudentId = checkIn.StudentId,
             Date = checkIn.Date,
             IsCompleted = checkIn.IsCompleted,
-            CreatedAt = checkIn.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss"),
+            CreatedAt = checkIn.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"),
             Items = { items.Select(i => new CheckInItem
             {
                 ItemId = i.Id.ToString(),
                 Type = (Contract.Protos.CheckInItemType)i.Type,
                 IsCompleted = i.IsCompleted,
-                CompletedAt = i.CompletedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? ""
+                CompletedAt = i.CompletedAt.HasValue ? i.CompletedAt.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'") : ""
             })}
         };
     }
@@ -183,7 +183,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
             {
                 ImageIndex = dup.ImageIndex,
                 UploadRecordId = dup.UploadRecordId.ToString(),
-                CreatedAt = dup.CreatedAt == DateTime.MinValue ? string.Empty : dup.CreatedAt.ToString("o")
+                CreatedAt = dup.CreatedAt == DateTimeOffset.MinValue ? string.Empty : dup.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'")
             });
         }
 
@@ -283,7 +283,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
                 ImageIndex = r.ImageIndex,
                 Exists = r.Exists,
                 UploadRecordId = r.UploadRecordId.ToString(),
-                CreatedAt = r.CreatedAt == DateTime.MinValue ? string.Empty : r.CreatedAt.ToString("o")
+                CreatedAt = r.CreatedAt == DateTimeOffset.MinValue ? string.Empty : r.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'")
             });
         }
         return response;
@@ -314,8 +314,8 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
             Status = (Contract.Protos.UploadStatus)record.Status,
             ImagePaths = { record.ImagePaths },
             Comments = record.Comments ?? string.Empty,
-            CreatedAt = record.CreatedAt == DateTime.MinValue ? string.Empty : record.CreatedAt.ToString("o"),
-            UpdatedAt = record.UpdatedAt.HasValue ? record.UpdatedAt.Value.ToString("o") : string.Empty
+            CreatedAt = record.CreatedAt == DateTimeOffset.MinValue ? string.Empty : record.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"),
+            UpdatedAt = record.UpdatedAt.HasValue ? record.UpdatedAt.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'") : string.Empty
         };
     }
 }

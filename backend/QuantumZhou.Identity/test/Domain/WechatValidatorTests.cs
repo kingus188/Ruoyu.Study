@@ -18,7 +18,7 @@ public class WechatValidatorTests
     public async Task ValidateAsync_WithValidWechatCode_ReturnsSuccess()
     {
         var accountId = Guid.NewGuid();
-        var account = new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTime.UtcNow };
+        var account = new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTimeOffset.UtcNow };
 
         var accountRepoMock = new Mock<IAccountRepository>();
         accountRepoMock.Setup(r => r.GetByLoginProviderAsync(IdentityConstants.AuthMethodWechat, "test_openid")).ReturnsAsync(account);
@@ -81,7 +81,7 @@ public class WechatValidatorTests
     public async Task ValidateAsync_WithInactiveAccount_ReturnsFailure()
     {
         var accountId = Guid.NewGuid();
-        var account = new AccountEntity { Id = accountId, IsActive = false, CreatedAt = DateTime.UtcNow };
+        var account = new AccountEntity { Id = accountId, IsActive = false, CreatedAt = DateTimeOffset.UtcNow };
 
         var accountRepoMock = new Mock<IAccountRepository>();
         accountRepoMock.Setup(r => r.GetByLoginProviderAsync(IdentityConstants.AuthMethodWechat, "test_openid")).ReturnsAsync(account);

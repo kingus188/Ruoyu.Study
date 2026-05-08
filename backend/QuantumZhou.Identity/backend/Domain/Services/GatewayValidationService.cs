@@ -36,7 +36,7 @@ public class GatewayValidationService
             return ValidationResult.Failure("App is disabled");
         }
 
-        if (app.CallbackExpiresAt.HasValue && app.CallbackExpiresAt < DateTime.UtcNow)
+        if (app.CallbackExpiresAt.HasValue && app.CallbackExpiresAt < DateTimeOffset.UtcNow)
         {
             return ValidationResult.Failure("App registration has expired");
         }

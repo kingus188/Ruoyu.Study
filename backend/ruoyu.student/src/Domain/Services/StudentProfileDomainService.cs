@@ -30,8 +30,8 @@ public class StudentProfileDomainService
             Id = Guid.NewGuid(),
             Name = name,
             Grade = grade,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
             UserIds = userIds
         };
 
@@ -55,7 +55,7 @@ public class StudentProfileDomainService
 
         exist.Name = name;
         exist.Grade = grade;
-        exist.UpdatedAt = DateTime.UtcNow;
+        exist.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _repository.UpdateAsync(exist).ConfigureAwait(false);
 

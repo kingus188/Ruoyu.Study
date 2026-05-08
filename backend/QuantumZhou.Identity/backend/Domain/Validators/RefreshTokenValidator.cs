@@ -41,7 +41,7 @@ public class RefreshTokenValidator : IIdentityValidator
             return ValidationResult.Failure("Refresh token has been revoked");
         }
 
-        if (refreshToken.ExpiresAt < DateTime.UtcNow)
+        if (refreshToken.ExpiresAt < DateTimeOffset.UtcNow)
         {
             _logger.LogWarning("Refresh token validation failed: token expired, AccountId={AccountId}", refreshToken.AccountId);
             return ValidationResult.Failure("Refresh token has expired");

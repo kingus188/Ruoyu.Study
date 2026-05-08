@@ -31,7 +31,7 @@ public class RefreshTokenValidatorTests
         {
             Id = accountId,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
         context.Accounts.Add(account);
 
@@ -40,9 +40,9 @@ public class RefreshTokenValidatorTests
             Id = Guid.NewGuid(),
             AccountId = accountId,
             TokenValue = "valid_refresh_token",
-            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            ExpiresAt = DateTimeOffset.UtcNow.AddDays(1),
             IsRevoked = false,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = DateTimeOffset.UtcNow,
         };
         context.RefreshTokens.Add(refreshToken);
         await context.SaveChangesAsync();
@@ -74,7 +74,7 @@ public class RefreshTokenValidatorTests
         {
             Id = accountId,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
         context.Accounts.Add(account);
 
@@ -83,9 +83,9 @@ public class RefreshTokenValidatorTests
             Id = Guid.NewGuid(),
             AccountId = accountId,
             TokenValue = "expired_refresh_token",
-            ExpiresAt = DateTime.UtcNow.AddHours(-1),
+            ExpiresAt = DateTimeOffset.UtcNow.AddHours(-1),
             IsRevoked = false,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = DateTimeOffset.UtcNow,
         };
         context.RefreshTokens.Add(refreshToken);
         await context.SaveChangesAsync();
@@ -116,7 +116,7 @@ public class RefreshTokenValidatorTests
         {
             Id = accountId,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
         context.Accounts.Add(account);
 
@@ -125,9 +125,9 @@ public class RefreshTokenValidatorTests
             Id = Guid.NewGuid(),
             AccountId = accountId,
             TokenValue = "revoked_refresh_token",
-            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            ExpiresAt = DateTimeOffset.UtcNow.AddDays(1),
             IsRevoked = true,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = DateTimeOffset.UtcNow,
         };
         context.RefreshTokens.Add(refreshToken);
         await context.SaveChangesAsync();
@@ -194,7 +194,7 @@ public class RefreshTokenValidatorTests
         {
             Id = accountId,
             IsActive = false,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
 
         var refreshToken = new RefreshTokenEntity
@@ -202,9 +202,9 @@ public class RefreshTokenValidatorTests
             Id = Guid.NewGuid(),
             AccountId = accountId,
             TokenValue = "valid_refresh_token",
-            ExpiresAt = DateTime.UtcNow.AddDays(1),
+            ExpiresAt = DateTimeOffset.UtcNow.AddDays(1),
             IsRevoked = false,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = DateTimeOffset.UtcNow,
         };
 
         var refreshTokenRepoMock = new Mock<IRefreshTokenRepository>();

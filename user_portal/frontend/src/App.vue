@@ -83,7 +83,7 @@
           ref="uploadZoneRef"
           @upload-success="handleUploadSuccess"
           @need-select-student="openStudentSelector"
-          @view-mistake-list="switchToListTab"
+          @view-record-list="switchToListTab"
         />
       </div>
       <div v-else key="list" class="tab-panel tab-panel-list">

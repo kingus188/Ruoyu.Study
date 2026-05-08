@@ -25,8 +25,8 @@ public class AppRegistrationEntity
     public bool IsActive { get; set; } = true;
 
     /// <summary>When this registration was created.</summary>
-    public DateTime CreatedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>When the callback registration expires.</summary>
-    public DateTime? CallbackExpiresAt { get; set; }
+    public DateTimeOffset? CallbackExpiresAt { get; set; }
 }

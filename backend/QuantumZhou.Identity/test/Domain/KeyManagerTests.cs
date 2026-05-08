@@ -320,8 +320,8 @@ public class KeyManagerTests : IDisposable
             PublicKeyModulus = Convert.ToBase64String(parameters.Modulus!),
             EncryptedPrivateKeyParams = encryptedKey,
             EncryptionSalt = salt,
-            CreatedAt = expired ? DateTime.UtcNow.AddDays(-40) : DateTime.UtcNow,
-            ExpiresAt = expired ? DateTime.UtcNow.AddDays(-10) : DateTime.UtcNow.AddDays(expiresInDays),
+            CreatedAt = expired ? DateTimeOffset.UtcNow.AddDays(-40) : DateTimeOffset.UtcNow,
+            ExpiresAt = expired ? DateTimeOffset.UtcNow.AddDays(-10) : DateTimeOffset.UtcNow.AddDays(expiresInDays),
             IsActive = true
         };
     }

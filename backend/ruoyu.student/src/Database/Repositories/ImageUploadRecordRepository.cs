@@ -59,11 +59,12 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
 
         var totalCount = await query.CountAsync().ConfigureAwait(false);
 
-        var entities = await query
+        var allEntities = await query.ToListAsync().ConfigureAwait(false);
+        var entities = allEntities
             .OrderByDescending(e => e.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync().ConfigureAwait(false);
+            .ToList();
 
         var items = entities.Select(ToModel).ToList();
         return (items, totalCount);

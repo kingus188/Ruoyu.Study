@@ -33,7 +33,7 @@ public class ImageFingerprintEntity
     public string OssPath { get; set; } = string.Empty;
 
     [Column("created_at")]
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     [ForeignKey("UploadRecordId")]
     public virtual ImageUploadRecordEntity UploadRecord { get; set; } = null!;

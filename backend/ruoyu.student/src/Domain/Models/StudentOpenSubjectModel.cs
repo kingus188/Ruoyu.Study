@@ -15,9 +15,9 @@ public class StudentOpenSubjectModel
 
     public DateOnly? OpenEndDate { get; set; }
 
-    public DateTime CreatedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 
-    public DateTime UpdatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
 
     /// <summary>
     /// 检查在指定日期是否有效

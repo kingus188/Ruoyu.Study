@@ -57,7 +57,7 @@ public class CleanupWorker : BackgroundService
             _logger.LogInformation("Deleted {Count} expired/revoked refresh tokens", deletedTokens);
         }
 
-        var deactivatedApps = await appRegRepo.DeactivateExpiredCallbacksAsync(DateTime.UtcNow);
+        var deactivatedApps = await appRegRepo.DeactivateExpiredCallbacksAsync(DateTimeOffset.UtcNow);
         if (deactivatedApps > 0)
         {
             _logger.LogInformation("Deactivated {Count} expired app registrations", deactivatedApps);

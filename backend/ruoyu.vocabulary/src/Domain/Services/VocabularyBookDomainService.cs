@@ -63,7 +63,7 @@ public class VocabularyBookDomainService
         if (existing == null)
         {
             book.Id = Guid.NewGuid().ToString();
-            book.CreatedAt = DateTime.UtcNow;
+            book.CreatedAt = DateTimeOffset.UtcNow;
             book.UpdatedAt = book.CreatedAt;
             await _bookRepository.AddAsync(book);
             existing = book;
@@ -79,7 +79,7 @@ public class VocabularyBookDomainService
             existing.DisplayOrder = book.DisplayOrder;
             existing.Status = book.Status;
             existing.IconUrl = book.IconUrl;
-            existing.UpdatedAt = DateTime.UtcNow;
+            existing.UpdatedAt = DateTimeOffset.UtcNow;
             await _bookRepository.UpdateAsync(existing);
         }
         await _unitOfWork.SaveChangesAsync();

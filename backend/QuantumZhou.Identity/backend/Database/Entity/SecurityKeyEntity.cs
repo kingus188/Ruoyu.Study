@@ -25,10 +25,10 @@ public class SecurityKeyEntity
     public string EncryptionSalt { get; set; } = string.Empty;
 
     /// <summary>When this key was created.</summary>
-    public DateTime CreatedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>When this key expires. New key is generated automatically.</summary>
-    public DateTime ExpiresAt { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
 
     /// <summary>Whether this is the currently active key for signing.</summary>
     public bool IsActive { get; set; } = true;

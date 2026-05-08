@@ -164,7 +164,7 @@ public class GatewayController : ControllerBase
                     user.IsActive,
                     user.Remark ?? string.Empty,
                     user.Nickname,
-                    new DateTimeOffset(user.CreatedAt).ToUnixTimeSeconds(),
+                    user.CreatedAt.ToUnixTimeSeconds(),
                     displayName);
             })
             .ToList();

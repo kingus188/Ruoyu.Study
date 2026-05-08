@@ -31,7 +31,7 @@ public class ProfileController : ControllerBase
             account.Id.ToString(),
             account.Nickname,
             account.IsActive,
-            new DateTimeOffset(account.CreatedAt).ToUnixTimeSeconds()));
+            account.CreatedAt.ToUnixTimeSeconds()));
     }
 
     [HttpPatch("nickname")]

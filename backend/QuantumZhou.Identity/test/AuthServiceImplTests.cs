@@ -47,7 +47,7 @@ public class AuthServiceImplTests
     {
         var mock = new Mock<IAccountRepository>();
         mock.Setup(r => r.AddAsync(It.IsAny<AccountEntity>())).Returns(Task.CompletedTask);
-        mock.Setup(r => r.GetByIdAsync(It.IsAny<Guid>())).ReturnsAsync((Guid id) => new AccountEntity { Id = id, IsActive = true, CreatedAt = DateTime.UtcNow });
+        mock.Setup(r => r.GetByIdAsync(It.IsAny<Guid>())).ReturnsAsync((Guid id) => new AccountEntity { Id = id, IsActive = true, CreatedAt = DateTimeOffset.UtcNow });
         return mock;
     }
     private static Mock<IPasswordCredentialRepository> CreatePasswordCredentialRepoMock()
@@ -117,7 +117,7 @@ public class AuthServiceImplTests
             AppSecretHash = BCrypt.Net.BCrypt.HashPassword(appSecret),
             AppName = "Test App",
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         });
     }
 
@@ -233,19 +233,19 @@ public class AuthServiceImplTests
     {
         var context = CreateInMemoryContext();
         var accountId = Guid.NewGuid();
-        context.Accounts.Add(new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTime.UtcNow });
+        context.Accounts.Add(new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTimeOffset.UtcNow });
 
         var passwordHash = CreatePasswordHasher().HashPassword("correctpassword");
-        context.PasswordCredentials.Add(new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = accountId, Username = "testuser", PasswordHash = passwordHash, CreatedAt = DateTime.UtcNow });
+        context.PasswordCredentials.Add(new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = accountId, Username = "testuser", PasswordHash = passwordHash, CreatedAt = DateTimeOffset.UtcNow });
         SetupAppRegistration(context);
         await context.SaveChangesAsync();
 
         var hasher = CreatePasswordHasher();
         var accountRepoMock = new Mock<IAccountRepository>();
-        accountRepoMock.Setup(r => r.GetByIdAsync(accountId)).ReturnsAsync(new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTime.UtcNow });
+        accountRepoMock.Setup(r => r.GetByIdAsync(accountId)).ReturnsAsync(new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTimeOffset.UtcNow });
         accountRepoMock.Setup(r => r.UpdateAsync(It.IsAny<AccountEntity>())).Returns(Task.CompletedTask);
         var passwordRepoMock = new Mock<IPasswordCredentialRepository>();
-        passwordRepoMock.Setup(r => r.GetByUsernameAsync("testuser")).ReturnsAsync(new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = accountId, Username = "testuser", PasswordHash = passwordHash, CreatedAt = DateTime.UtcNow });
+        passwordRepoMock.Setup(r => r.GetByUsernameAsync("testuser")).ReturnsAsync(new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = accountId, Username = "testuser", PasswordHash = passwordHash, CreatedAt = DateTimeOffset.UtcNow });
         var appRegRepoMock = CreateAppRegistrationRepoMock(context);
         var refreshTokenRepoMock = CreateRefreshTokenRepoMock();
 
@@ -267,18 +267,18 @@ public class AuthServiceImplTests
     {
         var context = CreateInMemoryContext();
         var accountId = Guid.NewGuid();
-        context.Accounts.Add(new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTime.UtcNow });
+        context.Accounts.Add(new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTimeOffset.UtcNow });
 
         var passwordHash = CreatePasswordHasher().HashPassword("correctpassword");
-        context.PasswordCredentials.Add(new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = accountId, Username = "testuser", PasswordHash = passwordHash, CreatedAt = DateTime.UtcNow });
+        context.PasswordCredentials.Add(new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = accountId, Username = "testuser", PasswordHash = passwordHash, CreatedAt = DateTimeOffset.UtcNow });
         SetupAppRegistration(context);
         await context.SaveChangesAsync();
 
         var hasher = CreatePasswordHasher();
         var accountRepoMock = new Mock<IAccountRepository>();
-        accountRepoMock.Setup(r => r.GetByIdAsync(accountId)).ReturnsAsync(new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTime.UtcNow });
+        accountRepoMock.Setup(r => r.GetByIdAsync(accountId)).ReturnsAsync(new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTimeOffset.UtcNow });
         var passwordRepoMock = new Mock<IPasswordCredentialRepository>();
-        passwordRepoMock.Setup(r => r.GetByUsernameAsync("testuser")).ReturnsAsync(new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = accountId, Username = "testuser", PasswordHash = passwordHash, CreatedAt = DateTime.UtcNow });
+        passwordRepoMock.Setup(r => r.GetByUsernameAsync("testuser")).ReturnsAsync(new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = accountId, Username = "testuser", PasswordHash = passwordHash, CreatedAt = DateTimeOffset.UtcNow });
         var appRegRepoMock = CreateAppRegistrationRepoMock(context);
         var refreshTokenRepoMock = CreateRefreshTokenRepoMock();
 
@@ -321,18 +321,18 @@ public class AuthServiceImplTests
     {
         var context = CreateInMemoryContext();
         var accountId = Guid.NewGuid();
-        context.Accounts.Add(new AccountEntity { Id = accountId, IsActive = false, CreatedAt = DateTime.UtcNow });
+        context.Accounts.Add(new AccountEntity { Id = accountId, IsActive = false, CreatedAt = DateTimeOffset.UtcNow });
 
         var passwordHash = CreatePasswordHasher().HashPassword("password");
-        context.PasswordCredentials.Add(new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = accountId, Username = "inactiveuser", PasswordHash = passwordHash, CreatedAt = DateTime.UtcNow });
+        context.PasswordCredentials.Add(new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = accountId, Username = "inactiveuser", PasswordHash = passwordHash, CreatedAt = DateTimeOffset.UtcNow });
         SetupAppRegistration(context);
         await context.SaveChangesAsync();
 
         var hasher = CreatePasswordHasher();
         var accountRepoMock = new Mock<IAccountRepository>();
-        accountRepoMock.Setup(r => r.GetByIdAsync(accountId)).ReturnsAsync(new AccountEntity { Id = accountId, IsActive = false, CreatedAt = DateTime.UtcNow });
+        accountRepoMock.Setup(r => r.GetByIdAsync(accountId)).ReturnsAsync(new AccountEntity { Id = accountId, IsActive = false, CreatedAt = DateTimeOffset.UtcNow });
         var passwordRepoMock = new Mock<IPasswordCredentialRepository>();
-        passwordRepoMock.Setup(r => r.GetByUsernameAsync("inactiveuser")).ReturnsAsync(new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = accountId, Username = "inactiveuser", PasswordHash = passwordHash, CreatedAt = DateTime.UtcNow });
+        passwordRepoMock.Setup(r => r.GetByUsernameAsync("inactiveuser")).ReturnsAsync(new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = accountId, Username = "inactiveuser", PasswordHash = passwordHash, CreatedAt = DateTimeOffset.UtcNow });
         var appRegRepoMock = CreateAppRegistrationRepoMock(context);
         var refreshTokenRepoMock = CreateRefreshTokenRepoMock();
 
@@ -351,9 +351,9 @@ public class AuthServiceImplTests
     {
         var context = CreateInMemoryContext();
         var accountId = Guid.NewGuid();
-        context.Accounts.Add(new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTime.UtcNow });
+        context.Accounts.Add(new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTimeOffset.UtcNow });
 
-        var refreshToken = new RefreshTokenEntity { Id = Guid.NewGuid(), AccountId = accountId, TokenValue = "valid_refresh_token", ExpiresAt = DateTime.UtcNow.AddDays(1), IsRevoked = false, CreatedAt = DateTime.UtcNow };
+        var refreshToken = new RefreshTokenEntity { Id = Guid.NewGuid(), AccountId = accountId, TokenValue = "valid_refresh_token", ExpiresAt = DateTimeOffset.UtcNow.AddDays(1), IsRevoked = false, CreatedAt = DateTimeOffset.UtcNow };
         context.RefreshTokens.Add(refreshToken);
 
         SetupAppRegistration(context);
@@ -363,7 +363,7 @@ public class AuthServiceImplTests
         refreshTokenRepoMock.Setup(r => r.GetByTokenValueAsync("valid_refresh_token")).ReturnsAsync(refreshToken);
         refreshTokenRepoMock.Setup(r => r.AddAsync(It.IsAny<RefreshTokenEntity>())).Returns(Task.CompletedTask);
         var accountRepoMock = new Mock<IAccountRepository>();
-        accountRepoMock.Setup(r => r.GetByIdAsync(accountId)).ReturnsAsync(new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTime.UtcNow });
+        accountRepoMock.Setup(r => r.GetByIdAsync(accountId)).ReturnsAsync(new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTimeOffset.UtcNow });
         accountRepoMock.Setup(r => r.UpdateAsync(It.IsAny<AccountEntity>())).Returns(Task.CompletedTask);
         var appRegRepoMock = CreateAppRegistrationRepoMock(context);
 
@@ -418,7 +418,7 @@ public class AuthServiceImplTests
     {
         var context = CreateInMemoryContext();
 
-        var app = new AppRegistrationEntity { Id = Guid.NewGuid(), AppId = "valid_app_id", AppSecretHash = BCrypt.Net.BCrypt.HashPassword("valid_secret"), AppName = "Valid App", CallbackUrl = "http://valid.example.com/callback", IsActive = true, CreatedAt = DateTime.UtcNow };
+        var app = new AppRegistrationEntity { Id = Guid.NewGuid(), AppId = "valid_app_id", AppSecretHash = BCrypt.Net.BCrypt.HashPassword("valid_secret"), AppName = "Valid App", CallbackUrl = "http://valid.example.com/callback", IsActive = true, CreatedAt = DateTimeOffset.UtcNow };
         context.AppRegistrations.Add(app);
         await context.SaveChangesAsync();
 
@@ -439,7 +439,7 @@ public class AuthServiceImplTests
     {
         var context = CreateInMemoryContext();
 
-        var app = new AppRegistrationEntity { Id = Guid.NewGuid(), AppId = "never_expire_app", AppSecretHash = BCrypt.Net.BCrypt.HashPassword("valid_secret"), AppName = "Never Expire App", CallbackUrl = "http://valid.example.com/callback", IsActive = true, CreatedAt = DateTime.UtcNow };
+        var app = new AppRegistrationEntity { Id = Guid.NewGuid(), AppId = "never_expire_app", AppSecretHash = BCrypt.Net.BCrypt.HashPassword("valid_secret"), AppName = "Never Expire App", CallbackUrl = "http://valid.example.com/callback", IsActive = true, CreatedAt = DateTimeOffset.UtcNow };
         context.AppRegistrations.Add(app);
         await context.SaveChangesAsync();
 
@@ -474,7 +474,7 @@ public class AuthServiceImplTests
     public async Task RegisterCallbackAsync_WithWrongAppSecret_ReturnsFailure()
     {
         var context = CreateInMemoryContext();
-        var app = new AppRegistrationEntity { Id = Guid.NewGuid(), AppId = "valid_app_id", AppSecretHash = BCrypt.Net.BCrypt.HashPassword("valid_secret"), AppName = "Valid App", IsActive = true, CreatedAt = DateTime.UtcNow };
+        var app = new AppRegistrationEntity { Id = Guid.NewGuid(), AppId = "valid_app_id", AppSecretHash = BCrypt.Net.BCrypt.HashPassword("valid_secret"), AppName = "Valid App", IsActive = true, CreatedAt = DateTimeOffset.UtcNow };
         context.AppRegistrations.Add(app);
         await context.SaveChangesAsync();
 
@@ -495,9 +495,9 @@ public class AuthServiceImplTests
     {
         var context = CreateInMemoryContext();
         var accountId = Guid.NewGuid();
-        context.Accounts.Add(new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTime.UtcNow });
+        context.Accounts.Add(new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTimeOffset.UtcNow });
 
-        var refreshToken = new RefreshTokenEntity { Id = Guid.NewGuid(), AccountId = accountId, TokenValue = "token_to_revoke", ExpiresAt = DateTime.UtcNow.AddDays(1), IsRevoked = false, CreatedAt = DateTime.UtcNow };
+        var refreshToken = new RefreshTokenEntity { Id = Guid.NewGuid(), AccountId = accountId, TokenValue = "token_to_revoke", ExpiresAt = DateTimeOffset.UtcNow.AddDays(1), IsRevoked = false, CreatedAt = DateTimeOffset.UtcNow };
         context.RefreshTokens.Add(refreshToken);
         await context.SaveChangesAsync();
 
