@@ -148,9 +148,9 @@ const handleTouchEnd = () => {
 .drawer-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(68, 64, 60, 0.35);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(41, 37, 36, 0.32);
+  backdrop-filter: blur(16px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
   z-index: 50;
   display: flex;
   align-items: flex-end;
@@ -167,10 +167,10 @@ const handleTouchEnd = () => {
   width: 100%;
   max-width: v-bind(maxWidth);
   max-height: 90vh;
-  background: #ffffff;
-  border-radius: 24px 24px 0 0;
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   position: relative;
-  box-shadow: 0 -8px 32px rgba(68, 64, 60, 0.08);
+  box-shadow: 0 -8px 32px rgba(41, 37, 36, 0.06);
   display: flex;
   flex-direction: column;
 }
@@ -179,8 +179,8 @@ const handleTouchEnd = () => {
   .drawer-container {
     width: auto;
     min-width: 380px;
-    border-radius: 24px;
-    box-shadow: 0 20px 48px -10px rgba(68, 64, 60, 0.1);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-elevated);
   }
 }
 
@@ -193,7 +193,7 @@ const handleTouchEnd = () => {
 .drawer-handle {
   width: 40px;
   height: 4px;
-  background: #e7e5e4;
+  background: var(--color-border);
   border-radius: 2px;
   margin: 4px auto 0;
   touch-action: pan-y;
@@ -220,19 +220,19 @@ const handleTouchEnd = () => {
 }
 
 .modal-enter-active .drawer-overlay {
-  animation: overlayFadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: overlayFadeIn 0.4s var(--ease-out-expo) forwards;
 }
 
 .modal-leave-active .drawer-overlay {
-  animation: overlayFadeOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: overlayFadeOut 0.4s var(--ease-out-expo) forwards;
 }
 
 .modal-enter-active .drawer-container {
-  animation: drawerSlideIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: drawerSlideIn 0.5s var(--ease-out-expo) forwards;
 }
 
 .modal-leave-active .drawer-container {
-  animation: drawerSlideOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: drawerSlideOut 0.4s var(--ease-out-expo) forwards;
 }
 
 .modal-leave-active .drawer-container.drag-closing {
@@ -241,10 +241,10 @@ const handleTouchEnd = () => {
 
 @media (min-width: 768px) {
   .modal-enter-active .drawer-container {
-    animation: drawerScaleIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    animation: drawerScaleIn 0.5s var(--ease-out-expo) forwards;
   }
   .modal-leave-active .drawer-container {
-    animation: drawerScaleOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    animation: drawerScaleOut 0.4s var(--ease-out-expo) forwards;
   }
 }
 
@@ -290,7 +290,7 @@ const handleTouchEnd = () => {
 
 @keyframes drawerScaleIn {
   from {
-    transform: scale(0.9) translateY(20px);
+    transform: scale(0.92) translateY(20px);
     opacity: 0;
   }
   to {
@@ -305,7 +305,7 @@ const handleTouchEnd = () => {
     opacity: 1;
   }
   to {
-    transform: scale(0.9) translateY(20px);
+    transform: scale(0.92) translateY(20px);
     opacity: 0;
   }
 }

@@ -261,19 +261,27 @@ const close = () => {
   width: 40px;
   height: 40px;
   border: none;
-  background: rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-radius: 50%;
   color: #ffffff;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease;
+  transition: all 0.25s var(--ease-out-expo);
 }
 
-.viewer-close:hover {
+.viewer-close:active {
+  transform: scale(0.9);
   background: rgba(255, 255, 255, 0.25);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .viewer-close:hover {
+    background: rgba(255, 255, 255, 0.25);
+  }
 }
 
 .viewer-body {
@@ -319,23 +327,31 @@ const close = () => {
   width: 44px;
   height: 44px;
   border: none;
-  background: rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-radius: 50%;
   color: #ffffff;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease;
+  transition: all 0.25s var(--ease-out-expo);
 }
 
-.viewer-nav:hover:not(:disabled) {
+.viewer-nav:active:not(:disabled) {
+  transform: scale(0.9);
   background: rgba(255, 255, 255, 0.3);
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .viewer-nav:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.25);
+  }
+}
+
 .viewer-nav:disabled {
-  opacity: 0.3;
+  opacity: 0.25;
   cursor: not-allowed;
 }
 
@@ -349,9 +365,13 @@ const close = () => {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.4);
-  transition: all 0.3s ease;
+  background: rgba(255, 255, 255, 0.35);
+  transition: all 0.3s var(--ease-out-expo);
   cursor: pointer;
+}
+
+.viewer-dot:active {
+  transform: scale(0.85);
 }
 
 .viewer-dot.active {
@@ -360,11 +380,11 @@ const close = () => {
 }
 
 .viewer-enter-active {
-  animation: viewerIn 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: viewerIn 0.35s var(--ease-out-expo) forwards;
 }
 
 .viewer-leave-active {
-  animation: viewerOut 0.25s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: viewerOut 0.3s var(--ease-out-expo) forwards;
 }
 
 @keyframes viewerIn {

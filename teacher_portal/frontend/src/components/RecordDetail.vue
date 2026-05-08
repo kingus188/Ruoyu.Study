@@ -11,6 +11,13 @@
 
     <div v-else-if="record" class="detail-content">
       <div class="detail-header-actions" v-if="showActions">
+        <div class="detail-badge">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+          <span>教师视图</span>
+        </div>
         <button class="edit-btn" @click="openEdit">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
@@ -241,14 +248,28 @@ const openImagePreview = () => {
   justify-content: center;
   padding: 48px 20px;
   gap: 12px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   font-size: 13px;
 }
 
 .detail-header-actions {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 12px;
+}
+
+.detail-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  background: var(--color-brand);
+  color: #ffffff;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
 }
 
 .edit-btn {
@@ -256,19 +277,25 @@ const openImagePreview = () => {
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  background: #f5f5f4;
+  background: var(--color-surface-subtle);
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   font-size: 13px;
   font-weight: 500;
-  color: #57534e;
+  color: var(--color-text-secondary);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.25s var(--ease-out-expo);
 }
 
-.edit-btn:hover {
-  background: #e7e5e4;
-  color: #44403c;
+.edit-btn:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .edit-btn:hover {
+    background: var(--color-border);
+    color: var(--color-text-primary);
+  }
 }
 
 .detail-main {
@@ -279,17 +306,17 @@ const openImagePreview = () => {
 .detail-image-section {
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, #fafaf9 0%, #f5f5f4 100%);
-  border-radius: 16px;
+  background: linear-gradient(180deg, var(--color-surface) 0%, var(--color-surface-subtle) 100%);
+  border-radius: var(--radius-lg);
   padding: 16px;
   margin-bottom: 16px;
 }
 
 .detail-image-wrapper {
   width: 100%;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  background: #f5f5f4;
+  background: var(--color-surface-subtle);
   margin-bottom: 16px;
   position: relative;
 }
@@ -299,7 +326,7 @@ const openImagePreview = () => {
   height: auto;
   display: block;
   cursor: zoom-in;
-  transition: transform 0.3s ease;
+  transition: transform 0.4s var(--ease-out-expo);
 }
 
 .image-zoom-btn {
@@ -309,15 +336,16 @@ const openImagePreview = () => {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: rgba(68, 64, 60, 0.75);
-  backdrop-filter: blur(6px);
-  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  background: rgba(41, 37, 36, 0.7);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
   color: #ffffff;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease;
+  transition: all 0.25s var(--ease-out-expo);
   z-index: 5;
 }
 
@@ -331,9 +359,15 @@ const openImagePreview = () => {
   }
 }
 
-.image-zoom-btn:hover {
-  background: rgba(68, 64, 60, 0.9);
-  transform: scale(1.05);
+.image-zoom-btn:active {
+  transform: scale(0.92);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .image-zoom-btn:hover {
+    background: rgba(41, 37, 36, 0.85);
+    transform: scale(1.08);
+  }
 }
 
 .image-nav-overlay {
@@ -345,27 +379,35 @@ const openImagePreview = () => {
   align-items: center;
   gap: 12px;
   padding: 6px 14px;
-  background: rgba(68, 64, 60, 0.7);
-  backdrop-filter: blur(8px);
-  border-radius: 100px;
+  background: rgba(41, 37, 36, 0.65);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: var(--radius-full);
 }
 
 .nav-btn {
   width: 36px;
   height: 36px;
   border: none;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.15);
   border-radius: 50%;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #ffffff;
-  transition: all 0.2s ease;
+  transition: all 0.25s var(--ease-out-expo);
 }
 
-.nav-btn:hover {
-  background: rgba(255, 255, 255, 0.35);
+.nav-btn:active {
+  transform: scale(0.9);
+  background: rgba(255, 255, 255, 0.3);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav-btn:hover {
+    background: rgba(255, 255, 255, 0.3);
+  }
 }
 
 .image-counter {
@@ -374,6 +416,7 @@ const openImagePreview = () => {
   font-weight: 500;
   min-width: 40px;
   text-align: center;
+  letter-spacing: 0.05em;
 }
 
 .thumbnail-strip {
@@ -393,22 +436,28 @@ const openImagePreview = () => {
   position: relative;
   width: 64px;
   height: 64px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   flex-shrink: 0;
   cursor: pointer;
   border: 2px solid transparent;
-  transition: all 0.2s ease;
-  opacity: 0.6;
+  transition: all 0.3s var(--ease-out-expo);
+  opacity: 0.55;
 }
 
-.thumbnail-item:hover {
-  opacity: 0.85;
+.thumbnail-item:active {
+  transform: scale(0.94);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .thumbnail-item:hover {
+    opacity: 0.85;
+  }
 }
 
 .thumbnail-item.active {
-  border-color: #44403c;
+  border-color: var(--color-brand);
   opacity: 1;
-  box-shadow: 0 0 0 3px rgba(68, 64, 60, 0.1);
+  box-shadow: 0 0 0 3px rgba(61, 56, 51, 0.08);
 }
 
 .thumbnail-item img {
@@ -426,7 +475,7 @@ const openImagePreview = () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
   flex-wrap: wrap;
   gap: 8px;
 }
@@ -441,21 +490,24 @@ const openImagePreview = () => {
 .detail-meta-item {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
-  background: #fafaf9;
-  border-radius: 10px;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-subtle);
 }
 
 .detail-meta-label {
   font-size: 11px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .detail-meta-value {
-  font-size: 13px;
-  color: #44403c;
+  font-size: 14px;
+  color: var(--color-text-primary);
   font-weight: 600;
 }
 
@@ -469,35 +521,36 @@ const openImagePreview = () => {
   display: inline-flex;
   align-items: center;
   padding: 4px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
   font-weight: 600;
 }
 
 .detail-status-tag.pending {
-  background: #fff7ed;
-  color: #c2410c;
+  background: var(--color-accent-orange-bg);
+  color: var(--color-accent-orange);
 }
 
 .detail-status-tag.completed {
-  background: #f0fdf4;
-  color: #15803d;
+  background: var(--color-accent-green-bg);
+  color: var(--color-accent-green);
 }
 
 .detail-status-tag.default {
-  background: #f5f5f4;
-  color: #57534e;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
 }
 
 .detail-time {
   font-size: 13px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
+  font-weight: 500;
 }
 
 .detail-comments {
   font-size: 14px;
-  color: #57534e;
-  line-height: 1.6;
+  color: var(--color-text-secondary);
+  line-height: 1.7;
   margin-bottom: 16px;
 }
 </style>

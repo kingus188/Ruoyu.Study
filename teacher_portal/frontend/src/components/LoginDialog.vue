@@ -248,9 +248,9 @@ const handleLogin = async () => {
 .login-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(68, 64, 60, 0.35);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(41, 37, 36, 0.32);
+  backdrop-filter: blur(16px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
   z-index: 50;
   display: flex;
   align-items: flex-end;
@@ -266,42 +266,42 @@ const handleLogin = async () => {
 .login-drawer {
   width: 100%;
   max-width: 420px;
-  background: #ffffff;
-  border-radius: 24px 24px 0 0;
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   padding: 24px 24px 40px;
   position: relative;
-  box-shadow: 0 -8px 32px rgba(68, 64, 60, 0.08);
+  box-shadow: 0 -8px 32px rgba(41, 37, 36, 0.06);
 }
 
 @media (min-width: 768px) {
   .login-drawer {
-    border-radius: 24px;
-    box-shadow: 0 20px 48px -10px rgba(68, 64, 60, 0.1);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-elevated);
   }
 }
 
 .modal-enter-active .login-overlay {
-  animation: overlayFadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: overlayFadeIn 0.4s var(--ease-out-expo) forwards;
 }
 
 .modal-leave-active .login-overlay {
-  animation: overlayFadeOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: overlayFadeOut 0.4s var(--ease-out-expo) forwards;
 }
 
 .modal-enter-active .login-drawer {
-  animation: drawerSlideIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: drawerSlideIn 0.5s var(--ease-out-expo) forwards;
 }
 
 .modal-leave-active .login-drawer {
-  animation: drawerSlideOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: drawerSlideOut 0.4s var(--ease-out-expo) forwards;
 }
 
 @media (min-width: 768px) {
   .modal-enter-active .login-drawer {
-    animation: drawerScaleIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    animation: drawerScaleIn 0.5s var(--ease-out-expo) forwards;
   }
   .modal-leave-active .login-drawer {
-    animation: drawerScaleOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    animation: drawerScaleOut 0.4s var(--ease-out-expo) forwards;
   }
 }
 
@@ -326,19 +326,19 @@ const handleLogin = async () => {
 }
 
 @keyframes drawerScaleIn {
-  from { transform: scale(0.9) translateY(20px); opacity: 0; }
+  from { transform: scale(0.92) translateY(20px); opacity: 0; }
   to { transform: scale(1) translateY(0); opacity: 1; }
 }
 
 @keyframes drawerScaleOut {
   from { transform: scale(1) translateY(0); opacity: 1; }
-  to { transform: scale(0.9) translateY(20px); opacity: 0; }
+  to { transform: scale(0.92) translateY(20px); opacity: 0; }
 }
 
 .drawer-handle {
   width: 40px;
   height: 4px;
-  background: #e7e5e4;
+  background: var(--color-border);
   border-radius: 2px;
   margin: 0 auto 24px;
   touch-action: pan-y;
@@ -362,19 +362,25 @@ const handleLogin = async () => {
   width: 32px;
   height: 32px;
   border: none;
-  background: #f5f5f4;
+  background: var(--color-surface-subtle);
   border-radius: 50%;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  color: #78716c;
+  transition: all 0.3s var(--ease-out-expo);
+  color: var(--color-text-tertiary);
 }
 
-.close-btn:hover {
-  background: #e7e5e4;
-  transform: rotate(90deg) scale(1.1);
+.close-btn:active {
+  transform: scale(0.9);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .close-btn:hover {
+    background: var(--color-border);
+    transform: rotate(90deg) scale(1.1);
+  }
 }
 
 .login-header {
@@ -383,26 +389,26 @@ const handleLogin = async () => {
 }
 
 .login-title {
-  font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
   font-size: 22px;
-  color: #44403c;
+  color: var(--color-text-primary);
   margin-bottom: 8px;
   font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .login-subtitle {
   font-size: 13px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
 }
 
 .context-tip {
-  background: #f5f5f4;
-  border-left: 3px solid #c4bfb9;
+  background: var(--color-surface-subtle);
+  border-left: 3px solid var(--color-brand-lighter);
   padding: 12px 16px;
   margin-bottom: 24px;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   font-size: 13px;
-  color: #78716c;
+  color: var(--color-text-tertiary);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -416,7 +422,7 @@ const handleLogin = async () => {
 .input-label {
   display: block;
   font-size: 13px;
-  color: #57534e;
+  color: var(--color-text-secondary);
   margin-bottom: 8px;
   font-weight: 500;
 }
@@ -424,24 +430,24 @@ const handleLogin = async () => {
 .input-field {
   width: 100%;
   height: 48px;
-  border: 1px solid #e7e5e4;
-  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   padding: 0 16px;
   font-size: 15px;
-  color: #44403c;
-  background: #fafaf9;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  transition: all 0.3s var(--ease-out-expo);
   outline: none;
 }
 
 .input-field:focus {
-  border-color: #d6d3d1;
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(168, 162, 158, 0.08);
+  border-color: var(--color-border-hover);
+  background: var(--color-surface-elevated);
+  box-shadow: 0 0 0 3px rgba(168, 162, 158, 0.06);
 }
 
 .input-field::placeholder {
-  color: #a8a29e;
+  color: var(--color-text-muted);
 }
 
 .verify-row {
@@ -456,20 +462,28 @@ const handleLogin = async () => {
 .verify-btn {
   height: 48px;
   padding: 0 20px;
-  border: 1px solid #d6d3d1;
-  background: #ffffff;
-  border-radius: 12px;
+  border: 1px solid var(--color-border-hover);
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-md);
   font-size: 14px;
-  color: #57534e;
+  color: var(--color-text-secondary);
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.25s var(--ease-out-expo);
   white-space: nowrap;
   font-weight: 500;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.verify-btn:hover:not(:disabled) {
-  border-color: #a8a29e;
-  background: #fafaf9;
+.verify-btn:active:not(:disabled) {
+  transform: scale(0.97);
+  background: var(--color-surface-subtle);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .verify-btn:hover:not(:disabled) {
+    border-color: var(--color-brand-lighter);
+    background: var(--color-surface-subtle);
+  }
 }
 
 .verify-btn:disabled {
@@ -480,26 +494,31 @@ const handleLogin = async () => {
 .submit-btn {
   width: 100%;
   height: 48px;
-  background: #44403c;
+  background: var(--color-brand);
   color: #ffffff;
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.35s var(--ease-out-expo);
   margin-top: 8px;
-  letter-spacing: 0.05em;
-}
-
-.submit-btn:hover:not(:disabled) {
-  background: #57534e;
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px -5px rgba(68, 64, 60, 0.2);
+  letter-spacing: 0.02em;
+  box-shadow: 0 1px 2px rgba(41, 37, 36, 0.08);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .submit-btn:active:not(:disabled) {
-  transform: translateY(0);
+  transform: scale(0.97);
+  box-shadow: var(--shadow-active);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .submit-btn:hover:not(:disabled) {
+    background: var(--color-brand-light);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-hover);
+  }
 }
 
 .submit-btn:disabled {
@@ -517,21 +536,22 @@ const handleLogin = async () => {
   text-align: center;
   margin-top: 12px;
   padding: 10px 14px;
-  background: #fffbeb;
+  background: rgba(255, 251, 235, 0.9);
   border: 1px solid #fde68a;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
+  backdrop-filter: blur(8px);
 }
 
 .login-footer {
   text-align: center;
   margin-top: 24px;
   padding-top: 20px;
-  border-top: 1px solid #f5f5f4;
+  border-top: 1px solid var(--color-border-subtle);
 }
 
 .login-footer-text {
   font-size: 12px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   line-height: 1.6;
 }
 </style>

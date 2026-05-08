@@ -84,26 +84,27 @@ const handleCardClick = () => {
   display: flex;
   gap: 14px;
   padding: 14px;
-  background: #ffffff;
-  border: 1px solid #e7e5e4;
-  border-radius: 16px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.35s var(--ease-out-expo);
   position: relative;
-  box-shadow: 0 1px 2px rgba(68, 64, 60, 0.04), 0 4px 8px rgba(68, 64, 60, 0.02);
+  box-shadow: var(--shadow-rest);
   -webkit-tap-highlight-color: transparent;
 }
 
 .record-card:active {
   transform: scale(0.985);
+  box-shadow: var(--shadow-active);
   transition-duration: 0.1s;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .record-card:hover {
-    border-color: #d6d3d1;
+    border-color: var(--color-border-hover);
     transform: translateY(-2px);
-    box-shadow: 0 8px 24px -6px rgba(68, 64, 60, 0.08), 0 2px 4px rgba(68, 64, 60, 0.04);
+    box-shadow: var(--shadow-hover);
   }
 }
 
@@ -111,10 +112,10 @@ const handleCardClick = () => {
   position: relative;
   width: 88px;
   height: 88px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   flex-shrink: 0;
-  background: #f5f5f4;
+  background: var(--color-surface-subtle);
 }
 
 .card-image img {
@@ -122,12 +123,12 @@ const handleCardClick = () => {
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.3s ease;
+  transition: transform 0.4s var(--ease-out-expo);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .record-card:hover .card-image img {
-    transform: scale(1.03);
+    transform: scale(1.04);
   }
 }
 
@@ -137,11 +138,12 @@ const handleCardClick = () => {
   right: 6px;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 2px 6px;
-  background: rgba(68, 64, 60, 0.7);
-  backdrop-filter: blur(4px);
-  border-radius: 6px;
+  gap: 3px;
+  padding: 3px 7px;
+  background: rgba(41, 37, 36, 0.65);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border-radius: var(--radius-sm);
   color: #ffffff;
   font-size: 11px;
   font-weight: 500;
@@ -153,13 +155,14 @@ const handleCardClick = () => {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 4px;
+  gap: 6px;
 }
 
 .info-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
 }
 
 .status-tag {
@@ -167,22 +170,23 @@ const handleCardClick = () => {
   align-items: center;
   gap: 4px;
   padding: 3px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 600;
 }
 
-.status-tag.pending { background: #fff7ed; color: #c2410c; }
-.status-tag.completed { background: #f0fdf4; color: #15803d; }
-.status-tag.default { background: #f5f5f4; color: #57534e; }
+.status-tag.pending { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); }
+.status-tag.completed { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
+.status-tag.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); }
 
 .upload-time {
   font-size: 11px;
-  color: #a8a29e;
-  background: rgba(250, 250, 249, 0.8);
-  padding: 2px 6px;
-  border-radius: 6px;
+  color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
   flex-shrink: 0;
+  font-weight: 500;
 }
 
 .info-body {
@@ -192,13 +196,14 @@ const handleCardClick = () => {
 
 .error-type {
   font-size: 12px;
-  color: #78716c;
+  color: var(--color-text-tertiary);
   margin-bottom: 4px;
+  font-weight: 500;
 }
 
 .record-comments {
   font-size: 13px;
-  color: #57534e;
+  color: var(--color-text-secondary);
   line-height: 1.6;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -210,12 +215,11 @@ const handleCardClick = () => {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-  margin-bottom: 8px;
 }
 
 .subject-pill {
-  padding: 2px 8px;
-  border-radius: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -231,7 +235,7 @@ const handleCardClick = () => {
 .subject-pill.history { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
 .subject-pill.geography { background: #f0f9ff; color: #0369a1; border-color: #bae6fd; }
 .subject-pill.politics { background: #faf5ff; color: #7c3aed; border-color: #ddd6fe; }
-.subject-pill.default { background: #f5f5f4; color: #57534e; border-color: #e7e5e4; }
+.subject-pill.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); border-color: var(--color-border); }
 
 @media (max-width: 380px) {
   .record-card {
@@ -250,7 +254,7 @@ const handleCardClick = () => {
   .card-image {
     width: 108px;
     height: 108px;
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
   }
 }
 </style>

@@ -23,14 +23,15 @@
     <div v-if="isLoggedIn" class="teacher-content">
       <div class="welcome-card">
         <div class="welcome-icon">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-            <circle cx="12" cy="7" r="4"/>
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+            <line x1="8" y1="21" x2="16" y2="21"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
           </svg>
         </div>
         <div class="welcome-text">
           <h2 class="welcome-title">{{ greetingText }}，{{ userInfo?.username || '老师' }}</h2>
-          <p class="welcome-subtitle">教师端功能开发中，敬请期待</p>
+          <p class="welcome-subtitle">教师工作台</p>
         </div>
       </div>
 
@@ -60,15 +61,16 @@
 
     <div v-else class="login-prompt">
       <div class="prompt-icon">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-          <circle cx="12" cy="7" r="4"/>
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+          <line x1="8" y1="21" x2="16" y2="21"/>
+          <line x1="12" y1="17" x2="12" y2="21"/>
         </svg>
       </div>
       <h2 class="prompt-title">教师登录</h2>
       <p class="prompt-desc">请登录以访问教师功能</p>
       <button class="login-prompt-btn" @click="showLogin()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
           <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
         </svg>
@@ -242,20 +244,18 @@ const dismissTip = () => {
   align-items: center;
   gap: 10px;
   padding: 8px 16px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(231, 229, 228, 0.6);
-  border-radius: 100px;
-  box-shadow: 0 2px 12px rgba(68, 64, 60, 0.06);
+  background: var(--color-brand);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-full);
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.15);
   pointer-events: auto;
   cursor: default;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-expo);
   max-width: min(360px, 85vw);
 }
 
 .student-bar-content:active {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 .student-bar-info {
@@ -267,36 +267,38 @@ const dismissTip = () => {
 .student-bar-name {
   font-size: 13px;
   font-weight: 600;
-  color: #44403c;
+  color: #ffffff;
   white-space: nowrap;
 }
 
 .student-bar-action {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   margin-left: 4px;
   padding: 3px 10px;
-  background: #f5f5f4;
-  border-radius: 100px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-full);
   font-size: 11px;
-  color: #78716c;
+  color: rgba(255, 255, 255, 0.85);
   font-weight: 500;
   white-space: nowrap;
-  transition: all 0.2s ease;
-}
-
-.student-bar-content:hover .student-bar-action {
-  background: #e7e5e4;
-  color: #57534e;
+  transition: all 0.25s var(--ease-out-expo);
 }
 
 .student-bar-action svg {
-  transition: transform 0.2s ease;
+  transition: transform 0.25s var(--ease-out-expo);
 }
 
-.student-bar-content:hover .student-bar-action svg {
-  transform: translateX(1px);
+@media (hover: hover) and (pointer: fine) {
+  .student-bar-content:hover .student-bar-action {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+  }
+
+  .student-bar-content:hover .student-bar-action svg {
+    transform: translateX(2px);
+  }
 }
 
 @media (min-width: 768px) {
@@ -325,39 +327,41 @@ const dismissTip = () => {
 }
 
 .welcome-card {
-  background: #ffffff;
-  border: 1px solid rgba(231, 229, 228, 0.6);
-  border-radius: 16px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
   padding: 20px;
   display: flex;
   align-items: center;
   gap: 16px;
-  box-shadow: 0 2px 12px rgba(68, 64, 60, 0.04);
+  box-shadow: var(--shadow-rest);
 }
 
 .welcome-icon {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  background: #f5f5f4;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #57534e;
+  color: #ffffff;
   flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
 }
 
 .welcome-title {
-  font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
   font-size: 16px;
-  color: #44403c;
+  color: var(--color-text-primary);
   font-weight: 600;
   margin-bottom: 4px;
+  letter-spacing: -0.01em;
 }
 
 .welcome-subtitle {
   font-size: 13px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
+  line-height: 1.5;
 }
 
 .mistake-list-btn {
@@ -367,34 +371,42 @@ const dismissTip = () => {
   gap: 10px;
   width: 100%;
   height: 52px;
-  background: #44403c;
+  background: var(--color-brand);
   color: #ffffff;
   border: none;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  letter-spacing: 0.05em;
+  transition: all 0.35s var(--ease-out-expo);
+  letter-spacing: 0.02em;
   -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 1px 2px rgba(41, 37, 36, 0.08);
 }
 
 .mistake-list-btn:active {
   transform: scale(0.97);
+  box-shadow: var(--shadow-active);
   transition-duration: 0.1s;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .mistake-list-btn:hover {
-    background: #57534e;
+    background: var(--color-brand-light);
     transform: translateY(-2px);
-    box-shadow: 0 10px 24px -5px rgba(68, 64, 60, 0.2);
+    box-shadow: var(--shadow-hover);
   }
 }
 
 .btn-arrow {
   margin-left: auto;
-  opacity: 0.6;
+  opacity: 0.5;
+  transition: transform 0.25s var(--ease-out-expo), opacity 0.25s ease;
+}
+
+.mistake-list-btn:active .btn-arrow {
+  transform: translateX(3px);
+  opacity: 0.8;
 }
 
 .logout-btn {
@@ -404,26 +416,28 @@ const dismissTip = () => {
   gap: 8px;
   width: 100%;
   height: 44px;
-  background: #ffffff;
-  border: 1px solid #e7e5e4;
-  border-radius: 12px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   font-size: 14px;
-  color: #78716c;
+  color: var(--color-text-tertiary);
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-expo);
   -webkit-tap-highlight-color: transparent;
 }
 
 .logout-btn:active {
-  background: #f5f5f4;
+  background: var(--color-surface-subtle);
+  border-color: var(--color-border-hover);
+  color: var(--color-text-secondary);
   transition-duration: 0.1s;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .logout-btn:hover {
-    background: #fafaf9;
-    border-color: #d6d3d1;
-    color: #57534e;
+    background: var(--color-surface);
+    border-color: var(--color-border-hover);
+    color: var(--color-text-secondary);
   }
 }
 
@@ -437,21 +451,22 @@ const dismissTip = () => {
 }
 
 .prompt-icon {
-  color: #a8a29e;
+  color: var(--color-text-muted);
   margin-bottom: 8px;
 }
 
 .prompt-title {
-  font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
   font-size: 20px;
-  color: #44403c;
+  color: var(--color-text-primary);
   font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .prompt-desc {
   font-size: 13px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   margin-bottom: 8px;
+  line-height: 1.5;
 }
 
 .login-prompt-btn {
@@ -461,28 +476,30 @@ const dismissTip = () => {
   gap: 8px;
   height: 48px;
   padding: 0 32px;
-  background: #44403c;
+  background: var(--color-brand);
   color: #ffffff;
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  letter-spacing: 0.05em;
+  transition: all 0.35s var(--ease-out-expo);
+  letter-spacing: 0.02em;
   -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 1px 2px rgba(41, 37, 36, 0.08);
 }
 
 .login-prompt-btn:active {
   transform: scale(0.97);
+  box-shadow: var(--shadow-active);
   transition-duration: 0.1s;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .login-prompt-btn:hover {
-    background: #57534e;
+    background: var(--color-brand-light);
     transform: translateY(-2px);
-    box-shadow: 0 10px 24px -5px rgba(68, 64, 60, 0.2);
+    box-shadow: var(--shadow-hover);
   }
 }
 
@@ -492,37 +509,38 @@ const dismissTip = () => {
   top: 20px;
   left: 50%;
   transform: translateX(-50%);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 12px 20px;
   display: flex;
   align-items: center;
   gap: 10px;
   font-size: 13px;
   z-index: 100;
-  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-elevated);
   max-width: 90vw;
+  backdrop-filter: blur(12px);
 }
 
 .no-student-tip {
-  background: #fffbeb;
+  background: rgba(255, 251, 235, 0.95);
   border: 1px solid #fde68a;
   color: #92400e;
 }
 
 .toast-message {
-  background: #ffffff;
-  border: 1px solid #e7e5e4;
-  color: #44403c;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-primary);
 }
 
 .toast-message.success {
-  background: #f0fdf4;
+  background: rgba(240, 253, 244, 0.95);
   border-color: #bbf7d0;
   color: #15803d;
 }
 
 .toast-message.warning {
-  background: #fffbeb;
+  background: rgba(255, 251, 235, 0.95);
   border-color: #fde68a;
   color: #92400e;
 }
@@ -531,15 +549,17 @@ const dismissTip = () => {
   background: none;
   border: none;
   cursor: pointer;
-  color: #92400e;
+  color: currentColor;
   padding: 2px;
   display: flex;
   align-items: center;
   flex-shrink: 0;
+  opacity: 0.6;
+  transition: opacity 0.2s ease;
 }
 
 .tip-close:hover {
-  color: #78350f;
+  opacity: 1;
 }
 
 .drawer-header-title {
@@ -548,10 +568,10 @@ const dismissTip = () => {
 }
 
 .drawer-title {
-  font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
   font-size: 20px;
-  color: #44403c;
+  color: var(--color-text-primary);
   font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .sso-error-tip {
@@ -559,9 +579,9 @@ const dismissTip = () => {
   top: 20px;
   left: 50%;
   transform: translateX(-50%);
-  background: #fef2f2;
+  background: rgba(254, 242, 242, 0.95);
   border: 1px solid #fecaca;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 12px 20px;
   display: flex;
   align-items: center;
@@ -569,21 +589,18 @@ const dismissTip = () => {
   font-size: 13px;
   color: #991b1b;
   z-index: 100;
-  box-shadow: 0 8px 24px -6px rgba(153, 27, 27, 0.12);
+  box-shadow: 0 8px 24px -6px rgba(153, 27, 27, 0.1);
   max-width: 90vw;
+  backdrop-filter: blur(12px);
 }
 
 .sso-error-tip .tip-close {
   color: #991b1b;
 }
 
-.sso-error-tip .tip-close:hover {
-  color: #7f1d1d;
-}
-
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 0.3s var(--ease-out-expo);
 }
 
 .fade-enter-from,
@@ -592,32 +609,32 @@ const dismissTip = () => {
 }
 
 .toast-enter-active {
-  animation: toastIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: toastIn 0.45s var(--ease-out-expo) forwards;
 }
 
 .toast-leave-active {
-  animation: toastOut 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: toastOut 0.3s var(--ease-out-expo) forwards;
 }
 
 @keyframes toastIn {
   from {
     opacity: 0;
-    transform: translateX(-50%) translateY(-20px);
+    transform: translateX(-50%) translateY(-16px) scale(0.96);
   }
   to {
     opacity: 1;
-    transform: translateX(-50%) translateY(0);
+    transform: translateX(-50%) translateY(0) scale(1);
   }
 }
 
 @keyframes toastOut {
   from {
     opacity: 1;
-    transform: translateX(-50%) translateY(0);
+    transform: translateX(-50%) translateY(0) scale(1);
   }
   to {
     opacity: 0;
-    transform: translateX(-50%) translateY(-20px);
+    transform: translateX(-50%) translateY(-12px) scale(0.98);
   }
 }
 </style>

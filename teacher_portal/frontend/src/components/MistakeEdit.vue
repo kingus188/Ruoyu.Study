@@ -1,6 +1,13 @@
 <template>
   <div class="mistake-edit">
     <div class="edit-header">
+      <div class="edit-header-badge">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+        </svg>
+        <span>教师批改</span>
+      </div>
       <h3 class="edit-title">编辑错题</h3>
     </div>
 
@@ -239,14 +246,29 @@ const handleReturn = async () => {
 
 .edit-header {
   padding: 0 20px 16px;
-  border-bottom: 1px solid #f0f0ee;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.edit-header-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  background: var(--color-brand);
+  color: #ffffff;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  margin-bottom: 8px;
 }
 
 .edit-title {
   margin: 0;
   font-size: 18px;
   font-weight: 600;
-  color: #44403c;
+  color: var(--color-text-primary);
+  letter-spacing: -0.01em;
 }
 
 .edit-form {
@@ -266,16 +288,16 @@ const handleReturn = async () => {
   margin-bottom: 8px;
   font-size: 14px;
   font-weight: 500;
-  color: #57534e;
+  color: var(--color-text-secondary);
 }
 
 .danger-label {
-  color: #dc2626;
+  color: var(--color-accent-red);
 }
 
 .return-hint {
   font-size: 12px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   margin: 0 0 10px;
   line-height: 1.5;
 }
@@ -285,19 +307,19 @@ const handleReturn = async () => {
   width: 100%;
   padding: 10px 14px;
   font-size: 16px;
-  color: #44403c;
-  background: #ffffff;
-  border: 1px solid #e7e5e4;
-  border-radius: 10px;
-  transition: all 0.2s ease;
+  color: var(--color-text-primary);
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  transition: all 0.25s var(--ease-out-expo);
   outline: none;
   box-sizing: border-box;
 }
 
 .form-select:focus,
 .form-textarea:focus {
-  border-color: #a8a29e;
-  box-shadow: 0 0 0 3px rgba(168, 162, 158, 0.1);
+  border-color: var(--color-border-hover);
+  box-shadow: 0 0 0 3px rgba(168, 162, 158, 0.08);
 }
 
 .form-textarea {
@@ -317,30 +339,36 @@ const handleReturn = async () => {
   align-items: center;
   padding: 8px 14px;
   font-size: 13px;
-  color: #57534e;
-  background: #f5f5f4;
-  border: 1px solid #e7e5e4;
-  border-radius: 20px;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.25s var(--ease-out-expo);
   user-select: none;
   -webkit-user-select: none;
 }
 
-.reason-chip:hover {
-  background: #e7e5e4;
-  border-color: #d6d3d1;
+.reason-chip:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .reason-chip:hover {
+    background: var(--color-border);
+    border-color: var(--color-border-hover);
+  }
 }
 
 .reason-chip.active {
   color: #ffffff;
-  background: #44403c;
-  border-color: #44403c;
+  background: var(--color-brand);
+  border-color: var(--color-brand);
 }
 
 .divider {
   height: 1px;
-  background: #f0f0ee;
+  background: var(--color-border-subtle);
   margin: 24px 0;
 }
 
@@ -348,8 +376,8 @@ const handleReturn = async () => {
   flex-shrink: 0;
   padding: 16px 20px;
   padding-bottom: max(20px, env(safe-area-inset-bottom));
-  border-top: 1px solid #f0f0ee;
-  background: #ffffff;
+  border-top: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-elevated);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -363,37 +391,53 @@ const handleReturn = async () => {
 .btn {
   height: 48px;
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.25s var(--ease-out-expo);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .btn-cancel {
   flex: 0 0 auto;
   padding: 0 24px;
-  background: #f5f5f4;
-  color: #57534e;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
 }
 
-.btn-cancel:hover {
-  background: #e7e5e4;
+.btn-cancel:active {
+  background: var(--color-border);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-cancel:hover {
+    background: var(--color-border);
+  }
 }
 
 .btn-save {
   flex: 1;
-  background: #44403c;
+  background: var(--color-brand);
   color: #ffffff;
+  box-shadow: 0 1px 2px rgba(41, 37, 36, 0.08);
 }
 
-.btn-save:hover:not(:disabled) {
-  background: #57534e;
-  transform: translateY(-1px);
+.btn-save:active:not(:disabled) {
+  transform: scale(0.97);
+  box-shadow: var(--shadow-active);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-save:hover:not(:disabled) {
+    background: var(--color-brand-light);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-hover);
+  }
 }
 
 .btn-save:disabled {
@@ -403,14 +447,22 @@ const handleReturn = async () => {
 
 .btn-return {
   width: 100%;
-  background: #ffffff;
-  color: #dc2626;
+  background: var(--color-surface-elevated);
+  color: var(--color-accent-red);
   border: 1.5px solid #fecaca;
 }
 
-.btn-return:hover:not(:disabled) {
-  background: #fef2f2;
+.btn-return:active:not(:disabled) {
+  transform: scale(0.97);
+  background: var(--color-accent-red-bg);
   border-color: #fca5a5;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-return:hover:not(:disabled) {
+    background: var(--color-accent-red-bg);
+    border-color: #fca5a5;
+  }
 }
 
 .btn-return:disabled {

@@ -23,6 +23,13 @@
     </div>
 
     <div class="list-stats">
+      <div class="list-badge">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>教师端</span>
+      </div>
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条错题</span>
       <span v-if="selectedStudent" class="stats-student">· {{ selectedStudent.name }}</span>
     </div>
@@ -275,13 +282,13 @@ watch(showDetail, (newVal) => {
 .search-icon {
   position: absolute;
   left: 14px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   pointer-events: none;
-  transition: all 0.3s ease;
+  transition: all 0.3s var(--ease-out-expo);
 }
 
 .search-box:focus-within .search-icon {
-  color: #78716c;
+  color: var(--color-text-tertiary);
   transform: scale(1.1);
 }
 
@@ -289,22 +296,22 @@ watch(showDetail, (newVal) => {
   width: 100%;
   height: 44px;
   padding: 0 40px;
-  border: 1px solid #e7e5e4;
-  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   font-size: 16px;
-  color: #44403c;
-  background: #ffffff;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  color: var(--color-text-primary);
+  background: var(--color-surface-elevated);
+  transition: all 0.3s var(--ease-out-expo);
   outline: none;
 }
 
 .search-input:focus {
-  border-color: #d6d3d1;
-  box-shadow: 0 0 0 3px rgba(168, 162, 158, 0.08);
+  border-color: var(--color-border-hover);
+  box-shadow: 0 0 0 3px rgba(168, 162, 158, 0.06);
 }
 
 .search-input::placeholder {
-  color: #a8a29e;
+  color: var(--color-text-muted);
 }
 
 .search-clear {
@@ -313,39 +320,58 @@ watch(showDetail, (newVal) => {
   width: 28px;
   height: 28px;
   border: none;
-  background: #f5f5f4;
+  background: var(--color-surface-subtle);
   border-radius: 50%;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #78716c;
-  transition: all 0.2s ease;
+  color: var(--color-text-tertiary);
+  transition: all 0.25s var(--ease-out-expo);
 }
 
-.search-clear:hover {
-  background: #e7e5e4;
-  color: #57534e;
+.search-clear:active {
+  transform: scale(0.9);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .search-clear:hover {
+    background: var(--color-border);
+    color: var(--color-text-secondary);
+  }
 }
 
 .list-stats {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   font-size: 13px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   padding: 8px 4px;
-  border-bottom: 1px solid #f0f0ee;
+  border-bottom: 1px solid var(--color-border-subtle);
   margin-bottom: 4px;
 }
 
+.list-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background: var(--color-brand);
+  color: #ffffff;
+  border-radius: var(--radius-full);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
 .list-stats strong {
-  color: #44403c;
+  color: var(--color-text-primary);
   font-weight: 600;
 }
 
 .stats-student {
-  color: #78716c;
+  color: var(--color-text-tertiary);
 }
 
 .record-list-container {
@@ -371,7 +397,7 @@ watch(showDetail, (newVal) => {
   width: 80px;
   height: 80px;
   border-radius: 50%;
-  background: #f5f5f4;
+  background: var(--color-surface-subtle);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -380,14 +406,14 @@ watch(showDetail, (newVal) => {
 .empty-icon {
   width: 40px;
   height: 40px;
-  stroke: #d6d3d1;
+  stroke: var(--color-border-hover);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .empty-title {
   font-size: 15px;
-  color: #78716c;
+  color: var(--color-text-tertiary);
   font-weight: 500;
 }
 
@@ -398,7 +424,7 @@ watch(showDetail, (newVal) => {
   justify-content: center;
   padding: 48px 20px;
   gap: 12px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   font-size: 13px;
 }
 
@@ -416,25 +442,28 @@ watch(showDetail, (newVal) => {
   gap: 6px;
   height: 44px;
   padding: 0 18px;
-  border: 1px solid #e7e5e4;
-  background: #ffffff;
-  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-md);
   cursor: pointer;
-  color: #57534e;
+  color: var(--color-text-secondary);
   font-size: 14px;
   font-weight: 500;
-  transition: all 0.2s ease;
+  transition: all 0.25s var(--ease-out-expo);
   -webkit-tap-highlight-color: transparent;
-}
-
-.page-btn:hover:not(:disabled) {
-  border-color: #d6d3d1;
-  background: #f5f5f4;
 }
 
 .page-btn:active:not(:disabled) {
   transform: scale(0.97);
-  transition-duration: 0.1s;
+  background: var(--color-surface-subtle);
+  border-color: var(--color-border-hover);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .page-btn:hover:not(:disabled) {
+    border-color: var(--color-border-hover);
+    background: var(--color-surface-subtle);
+  }
 }
 
 .page-btn:disabled {
@@ -457,13 +486,13 @@ watch(showDetail, (newVal) => {
   align-items: center;
   gap: 4px;
   font-size: 14px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   min-width: 56px;
   justify-content: center;
 }
 
 .page-current {
-  color: #44403c;
+  color: var(--color-text-primary);
   font-weight: 600;
 }
 
@@ -472,7 +501,7 @@ watch(showDetail, (newVal) => {
 }
 
 .page-total {
-  color: #78716c;
+  color: var(--color-text-tertiary);
 }
 
 .list-items-wrapper {
@@ -483,7 +512,7 @@ watch(showDetail, (newVal) => {
 
 .list-enter-active,
 .list-leave-active {
-  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.4s var(--ease-out-expo);
 }
 
 .list-enter-from {
@@ -497,12 +526,12 @@ watch(showDetail, (newVal) => {
 }
 
 .list-move {
-  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.45s var(--ease-out-expo);
 }
 
 .list-enter-active .record-card {
-  animation: cardStaggerIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) both;
-  animation-delay: calc(min(var(--stagger-index, 0), 8) * 40ms);
+  animation: cardStaggerIn 0.45s var(--ease-out-expo) both;
+  animation-delay: calc(min(var(--stagger-index, 0), 8) * 50ms);
 }
 
 @keyframes cardStaggerIn {
@@ -518,7 +547,7 @@ watch(showDetail, (newVal) => {
 
 .content-fade-enter-active,
 .content-fade-leave-active {
-  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.4s var(--ease-out-expo);
 }
 
 .content-fade-enter-from {
