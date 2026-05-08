@@ -18,5 +18,5 @@ public class PasswordCredentialEntity
     public string PasswordHash { get; set; } = string.Empty;
 
     /// <summary>When this credential was created.</summary>
-    public DateTime CreatedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }

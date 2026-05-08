@@ -20,7 +20,7 @@ public class StudentOpenSubjectDomainService
     /// </summary>
     public async Task<List<StudentOpenSubjectModel>> GetActiveSubjectsAsync(Guid studentId, DateOnly? currentDate = null)
     {
-        var date = currentDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var date = currentDate ?? DateOnly.FromDateTime(DateTimeOffset.UtcNow.UtcDateTime);
         return await _repository.GetActiveByStudentIdAsync(studentId, date);
     }
 
@@ -44,8 +44,8 @@ public class StudentOpenSubjectDomainService
             Subject = s.subject,
             OpenStartDate = s.startDate,
             OpenEndDate = s.endDate,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         }).ToList();
 
         await _repository.UpsertBatchAsync(studentId, models);
@@ -64,7 +64,7 @@ public class StudentOpenSubjectDomainService
     /// </summary>
     public async Task<bool> HasActiveSubjectAsync(Guid studentId, int subject)
     {
-        var currentDate = DateOnly.FromDateTime(DateTime.UtcNow);
+        var currentDate = DateOnly.FromDateTime(DateTimeOffset.UtcNow.UtcDateTime);
         var activeSubjects = await _repository.GetActiveByStudentIdAsync(studentId, currentDate);
         return activeSubjects.Any(s => s.Subject == subject);
     }

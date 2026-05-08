@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace Ruoyu.Study.Vocabulary.Domain.Models;
 
@@ -14,6 +14,6 @@ public class VocabularyBookModel
     public int DisplayOrder { get; set; }
     public bool Status { get; set; }
     public string? IconUrl { get; set; }
-    public DateTime CreatedAt { get; set; }
-    public DateTime UpdatedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
 }

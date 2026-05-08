@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace Ruoyu.Study.Vocabulary.Domain.Models;
 
@@ -10,6 +10,6 @@ public class VocabularyMeaningModel
     public string? PartOfSpeech { get; set; }
     public string Meaning { get; set; } = string.Empty;
     public string? Example { get; set; }
-    public DateTime CreatedAt { get; set; }
-    public DateTime UpdatedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
 }

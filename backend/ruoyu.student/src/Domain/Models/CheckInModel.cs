@@ -8,7 +8,7 @@ public class CheckInModel
     public string StudentId { get; set; } = string.Empty;
     public string Date { get; set; } = string.Empty;
     public bool IsCompleted { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 public class CheckInItemModel
@@ -17,5 +17,5 @@ public class CheckInItemModel
     public Guid CheckInId { get; set; }
     public int Type { get; set; }
     public bool IsCompleted { get; set; }
-    public DateTime? CompletedAt { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
 }

@@ -11,14 +11,14 @@ public class ImageFingerprintModel
     public Guid UploadRecordId { get; set; }
     public int ImageIndex { get; set; }
     public string OssPath { get; set; } = string.Empty;
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 public class DuplicateImageInfo
 {
     public int ImageIndex { get; set; }
     public Guid UploadRecordId { get; set; }
-    public DateTime CreatedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 public class ImageExistenceResult
@@ -26,5 +26,5 @@ public class ImageExistenceResult
     public int ImageIndex { get; set; }
     public bool Exists { get; set; }
     public Guid UploadRecordId { get; set; }
-    public DateTime CreatedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }

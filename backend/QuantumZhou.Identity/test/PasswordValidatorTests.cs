@@ -33,8 +33,8 @@ public class PasswordValidatorTests
     [Fact]
     public async Task ValidateAsync_WithValidCredentials_ReturnsSuccess()
     {
-        var account = new AccountEntity { Id = Guid.NewGuid(), IsActive = true, CreatedAt = DateTime.UtcNow };
-        var credential = new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = account.Id, Username = "testuser", PasswordHash = CreatePasswordHasher().HashPassword("password"), CreatedAt = DateTime.UtcNow };
+        var account = new AccountEntity { Id = Guid.NewGuid(), IsActive = true, CreatedAt = DateTimeOffset.UtcNow };
+        var credential = new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = account.Id, Username = "testuser", PasswordHash = CreatePasswordHasher().HashPassword("password"), CreatedAt = DateTimeOffset.UtcNow };
 
         var passwordRepoMock = new Mock<IPasswordCredentialRepository>();
         passwordRepoMock.Setup(r => r.GetByUsernameAsync("testuser")).ReturnsAsync(credential);
@@ -60,8 +60,8 @@ public class PasswordValidatorTests
     [Fact]
     public async Task ValidateAsync_WithInvalidPassword_ReturnsFailure()
     {
-        var account = new AccountEntity { Id = Guid.NewGuid(), IsActive = true, CreatedAt = DateTime.UtcNow };
-        var credential = new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = account.Id, Username = "testuser", PasswordHash = CreatePasswordHasher().HashPassword("password"), CreatedAt = DateTime.UtcNow };
+        var account = new AccountEntity { Id = Guid.NewGuid(), IsActive = true, CreatedAt = DateTimeOffset.UtcNow };
+        var credential = new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = account.Id, Username = "testuser", PasswordHash = CreatePasswordHasher().HashPassword("password"), CreatedAt = DateTimeOffset.UtcNow };
 
         var passwordRepoMock = new Mock<IPasswordCredentialRepository>();
         passwordRepoMock.Setup(r => r.GetByUsernameAsync("testuser")).ReturnsAsync(credential);
@@ -125,8 +125,8 @@ public class PasswordValidatorTests
     [Fact]
     public async Task ValidateAsync_WithInactiveAccount_ReturnsFailure()
     {
-        var account = new AccountEntity { Id = Guid.NewGuid(), IsActive = false, CreatedAt = DateTime.UtcNow };
-        var credential = new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = account.Id, Username = "inactiveuser", PasswordHash = CreatePasswordHasher().HashPassword("password"), CreatedAt = DateTime.UtcNow };
+        var account = new AccountEntity { Id = Guid.NewGuid(), IsActive = false, CreatedAt = DateTimeOffset.UtcNow };
+        var credential = new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = account.Id, Username = "inactiveuser", PasswordHash = CreatePasswordHasher().HashPassword("password"), CreatedAt = DateTimeOffset.UtcNow };
 
         var passwordRepoMock = new Mock<IPasswordCredentialRepository>();
         passwordRepoMock.Setup(r => r.GetByUsernameAsync("inactiveuser")).ReturnsAsync(credential);
@@ -150,8 +150,8 @@ public class PasswordValidatorTests
     [Fact]
     public async Task ValidateAsync_WithLockedAccount_ReturnsFailure()
     {
-        var account = new AccountEntity { Id = Guid.NewGuid(), IsActive = true, CreatedAt = DateTime.UtcNow };
-        var credential = new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = account.Id, Username = "lockeduser", PasswordHash = CreatePasswordHasher().HashPassword("password"), CreatedAt = DateTime.UtcNow };
+        var account = new AccountEntity { Id = Guid.NewGuid(), IsActive = true, CreatedAt = DateTimeOffset.UtcNow };
+        var credential = new PasswordCredentialEntity { Id = Guid.NewGuid(), AccountId = account.Id, Username = "lockeduser", PasswordHash = CreatePasswordHasher().HashPassword("password"), CreatedAt = DateTimeOffset.UtcNow };
 
         var passwordRepoMock = new Mock<IPasswordCredentialRepository>();
         passwordRepoMock.Setup(r => r.GetByUsernameAsync("lockeduser")).ReturnsAsync(credential);

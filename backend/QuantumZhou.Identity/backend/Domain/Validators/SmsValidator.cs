@@ -63,7 +63,7 @@ public class SmsValidator : IIdentityValidator
             {
                 Id = Guid.NewGuid(),
                 IsActive = true,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTimeOffset.UtcNow
             };
             await _accountRepository.AddAsync(account);
 

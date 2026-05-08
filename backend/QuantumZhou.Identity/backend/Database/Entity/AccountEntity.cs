@@ -13,7 +13,7 @@ public class AccountEntity
     public bool IsActive { get; set; } = true;
 
     /// <summary>When the account was created.</summary>
-    public DateTime CreatedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>Admin remark for identifying the account purpose or owner.</summary>
     public string? Remark { get; set; }
@@ -21,7 +21,7 @@ public class AccountEntity
     /// <summary>User-defined display name / nickname.</summary>
     public string? Nickname { get; set; }
 
-    public DateTime? LastLoginAt { get; set; }
+    public DateTimeOffset? LastLoginAt { get; set; }
 
     public string? LastLoginIp { get; set; }
 

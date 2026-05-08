@@ -189,7 +189,7 @@ public class AdminController : ControllerBase
                 user.IsActive,
                 user.Remark ?? string.Empty,
                 user.Nickname,
-                new DateTimeOffset(user.CreatedAt).ToUnixTimeSeconds(),
+                user.CreatedAt.ToUnixTimeSeconds(),
                 displayName);
         })
             .ToList();
@@ -227,7 +227,7 @@ public class AdminController : ControllerBase
         {
             Id = Guid.NewGuid(),
             IsActive = true,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = DateTimeOffset.UtcNow,
             Remark = request.Remark?.Trim(),
             Nickname = request.Nickname?.Trim()
         };
@@ -239,7 +239,7 @@ public class AdminController : ControllerBase
             AccountId = account.Id,
             Username = request.Username.Trim(),
             PasswordHash = passwordHasher.HashPassword(request.Password),
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
         await passwordCredentialRepository.AddAsync(credential);
         await unitOfWork.SaveChangesAsync();
@@ -261,7 +261,7 @@ public class AdminController : ControllerBase
             account.IsActive,
             account.Remark ?? string.Empty,
             account.Nickname,
-            new DateTimeOffset(account.CreatedAt).ToUnixTimeSeconds()));
+            account.CreatedAt.ToUnixTimeSeconds()));
     }
 
     [HttpPost("users/phone")]
@@ -285,7 +285,7 @@ public class AdminController : ControllerBase
         {
             Id = Guid.NewGuid(),
             IsActive = true,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = DateTimeOffset.UtcNow,
             Remark = request.Remark?.Trim(),
             Nickname = request.Nickname?.Trim()
         };
@@ -318,7 +318,7 @@ public class AdminController : ControllerBase
             account.IsActive,
             account.Remark ?? string.Empty,
             account.Nickname,
-            new DateTimeOffset(account.CreatedAt).ToUnixTimeSeconds()));
+            account.CreatedAt.ToUnixTimeSeconds()));
     }
 
     [HttpPatch("users/{userId:guid}/remark")]
@@ -418,9 +418,9 @@ public class AdminController : ControllerBase
             app.AppId,
             app.AppName,
             app.CallbackUrl ?? string.Empty,
-            app.CallbackExpiresAt.HasValue ? new DateTimeOffset(app.CallbackExpiresAt.Value).ToUnixTimeSeconds() : null,
+            app.CallbackExpiresAt.HasValue ? app.CallbackExpiresAt.Value.ToUnixTimeSeconds() : null,
             app.IsActive,
-            new DateTimeOffset(app.CreatedAt).ToUnixTimeSeconds()))
+            app.CreatedAt.ToUnixTimeSeconds()))
             .ToList();
 
         return Ok((IReadOnlyList<AdminAppListItemResponse>)items);
@@ -452,9 +452,9 @@ public class AdminController : ControllerBase
                 ? null
                 : (request.TtlSeconds == IdentityConstants.CallbackTtlNeverExpire
                     ? null
-                    : DateTime.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : IdentityConstants.DefaultCallbackTtlSeconds)),
+                    : DateTimeOffset.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : IdentityConstants.DefaultCallbackTtlSeconds)),
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
 
         await appRegistrationRepository.AddAsync(app);
@@ -465,7 +465,7 @@ public class AdminController : ControllerBase
             newAppSecret,
             app.AppName,
             app.CallbackUrl ?? string.Empty,
-            app.CallbackExpiresAt.HasValue ? new DateTimeOffset(app.CallbackExpiresAt.Value).ToUnixTimeSeconds() : null));
+            app.CallbackExpiresAt.HasValue ? app.CallbackExpiresAt.Value.ToUnixTimeSeconds() : null));
     }
 
     [HttpPut("apps/{appId}/callback")]
@@ -492,7 +492,7 @@ public class AdminController : ControllerBase
             app.CallbackUrl = request.CallbackUrl.Trim();
             app.CallbackExpiresAt = request.TtlSeconds == IdentityConstants.CallbackTtlNeverExpire
                 ? null
-                : DateTime.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : IdentityConstants.DefaultCallbackTtlSeconds);
+                : DateTimeOffset.UtcNow.AddSeconds(request.TtlSeconds > 0 ? request.TtlSeconds : IdentityConstants.DefaultCallbackTtlSeconds);
         }
 
         app.IsActive = request.IsActive;
@@ -552,7 +552,7 @@ public class AdminController : ControllerBase
             newAppSecret,
             app.AppName,
             app.CallbackUrl ?? string.Empty,
-            app.CallbackExpiresAt.HasValue ? new DateTimeOffset(app.CallbackExpiresAt.Value).ToUnixTimeSeconds() : null));
+            app.CallbackExpiresAt.HasValue ? app.CallbackExpiresAt.Value.ToUnixTimeSeconds() : null));
     }
 
     [HttpPost("tokens/revoke")]

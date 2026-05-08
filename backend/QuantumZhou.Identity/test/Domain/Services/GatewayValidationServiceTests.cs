@@ -29,8 +29,8 @@ public class GatewayValidationServiceTests
             AppSecretHash = BCrypt.Net.BCrypt.HashPassword(appSecret),
             AppName = "Test App",
             IsActive = true,
-            CreatedAt = DateTime.UtcNow,
-            CallbackExpiresAt = DateTime.UtcNow.AddDays(1)
+            CreatedAt = DateTimeOffset.UtcNow,
+            CallbackExpiresAt = DateTimeOffset.UtcNow.AddDays(1)
         };
     }
 
@@ -101,7 +101,7 @@ public class GatewayValidationServiceTests
     public async Task ValidateAsync_WithExpiredCallback_ReturnsFailure()
     {
         var app = CreateActiveApp();
-        app.CallbackExpiresAt = DateTime.UtcNow.AddHours(-1);
+        app.CallbackExpiresAt = DateTimeOffset.UtcNow.AddHours(-1);
         var repoMock = CreateAppRegRepoMock(app);
         var service = new GatewayValidationService(repoMock.Object, CreateLogger());
 

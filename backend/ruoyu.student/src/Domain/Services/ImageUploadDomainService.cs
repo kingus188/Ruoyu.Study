@@ -82,7 +82,7 @@ public class ImageUploadDomainService
                             {
                                 ImageIndex = i,
                                 UploadRecordId = Guid.Empty,
-                                CreatedAt = DateTime.MinValue
+                                CreatedAt = DateTimeOffset.MinValue
                             }
                         }
                     };
@@ -122,7 +122,7 @@ public class ImageUploadDomainService
         {
             record.Id = Guid.NewGuid();
             record.Status = (int)UploadStatus.Pending;
-            record.CreatedAt = DateTime.UtcNow;
+            record.CreatedAt = DateTimeOffset.UtcNow;
 
             if (images != null && images.Count > 0)
             {
@@ -152,7 +152,7 @@ public class ImageUploadDomainService
                         UploadRecordId = record.Id,
                         ImageIndex = i,
                         OssPath = imagePaths[i],
-                        CreatedAt = DateTime.UtcNow
+                        CreatedAt = DateTimeOffset.UtcNow
                     });
                 }
                 await _imageFingerprintRepository.AddRangeAsync(fingerprints);
@@ -203,7 +203,7 @@ public class ImageUploadDomainService
                         {
                             ImageIndex = i,
                             UploadRecordId = Guid.Empty,
-                            CreatedAt = DateTime.MinValue
+                            CreatedAt = DateTimeOffset.MinValue
                         }
                     }
                 };
@@ -243,7 +243,7 @@ public class ImageUploadDomainService
         {
             record.Id = Guid.NewGuid();
             record.Status = (int)UploadStatus.Pending;
-            record.CreatedAt = DateTime.UtcNow;
+            record.CreatedAt = DateTimeOffset.UtcNow;
 
             var folder = BuildOssFolder(record.StudentId, record.Id);
             var movedPaths = new List<string>();
@@ -271,7 +271,7 @@ public class ImageUploadDomainService
                     UploadRecordId = record.Id,
                     ImageIndex = i,
                     OssPath = movedPaths[i],
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTimeOffset.UtcNow
                 });
             }
             await _imageFingerprintRepository.AddRangeAsync(fingerprints);
@@ -367,7 +367,7 @@ public class ImageUploadDomainService
         }
 
         record.ImagePaths.RemoveAt(imageIndex);
-        record.UpdatedAt = DateTime.UtcNow;
+        record.UpdatedAt = DateTimeOffset.UtcNow;
         await _imageFingerprintRepository.RemoveByOssPathAsync(imagePath);
         await _uploadRecordRepository.UpdateAsync(record);
         await _unitOfWork.SaveChangesAsync();
@@ -398,7 +398,7 @@ public class ImageUploadDomainService
                 ImageIndex = i,
                 Exists = exists,
                 UploadRecordId = fp?.UploadRecordId ?? Guid.Empty,
-                CreatedAt = fp?.CreatedAt ?? DateTime.MinValue
+                CreatedAt = fp?.CreatedAt ?? DateTimeOffset.MinValue
             });
         }
         return results;
@@ -425,7 +425,7 @@ public class ImageUploadDomainService
                 Status = (int)UploadStatus.Returned,
                 ImagePaths = imagePaths,
                 Comments = comments,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTimeOffset.UtcNow
             };
 
             var imageHashes = new List<string>();
@@ -455,7 +455,7 @@ public class ImageUploadDomainService
                     UploadRecordId = record.Id,
                     ImageIndex = i,
                     OssPath = imagePaths[i],
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTimeOffset.UtcNow
                 });
             }
             await _imageFingerprintRepository.AddRangeAsync(fingerprints);
@@ -478,7 +478,7 @@ public class ImageUploadDomainService
 
     private static string BuildOssFolder(string studentId, Guid recordId)
     {
-        var now = DateTime.UtcNow;
+        var now = DateTimeOffset.UtcNow;
         return $"{studentId}/{now.Year}/{now.Month:D2}/{now.Day:D2}/{recordId}";
     }
 

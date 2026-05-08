@@ -147,7 +147,7 @@ public class GrpcServerFixture : IAsyncLifetime
             AppSecretHash = BCrypt.Net.BCrypt.HashPassword(appSecret),
             AppName = "Gateway Test App",
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         });
 
         await dbContext.SaveChangesAsync();
@@ -162,7 +162,7 @@ public class GrpcServerFixture : IAsyncLifetime
         {
             Id = accountId,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = DateTimeOffset.UtcNow,
             Remark = remark
         });
 
@@ -172,7 +172,7 @@ public class GrpcServerFixture : IAsyncLifetime
             AccountId = accountId,
             Username = username,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword("SecurePassword123!"),
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         });
 
         dbContext.UserLogins.Add(new UserLoginEntity

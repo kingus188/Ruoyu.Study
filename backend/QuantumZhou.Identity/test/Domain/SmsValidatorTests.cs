@@ -47,7 +47,7 @@ public class SmsValidatorTests
     public async Task ValidateAsync_WithValidSmsCode_ReturnsSuccess()
     {
         var accountId = Guid.NewGuid();
-        var account = new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTime.UtcNow };
+        var account = new AccountEntity { Id = accountId, IsActive = true, CreatedAt = DateTimeOffset.UtcNow };
 
         var accountRepoMock = new Mock<IAccountRepository>();
         accountRepoMock.Setup(r => r.GetByLoginProviderAsync(IdentityConstants.AuthMethodSms, "13800138000")).ReturnsAsync(account);
@@ -169,7 +169,7 @@ public class SmsValidatorTests
     public async Task ValidateAsync_WithInactiveAccount_ReturnsFailure()
     {
         var accountId = Guid.NewGuid();
-        var account = new AccountEntity { Id = accountId, IsActive = false, CreatedAt = DateTime.UtcNow };
+        var account = new AccountEntity { Id = accountId, IsActive = false, CreatedAt = DateTimeOffset.UtcNow };
 
         var accountRepoMock = new Mock<IAccountRepository>();
         accountRepoMock.Setup(r => r.GetByLoginProviderAsync(IdentityConstants.AuthMethodSms, "13800138000")).ReturnsAsync(account);

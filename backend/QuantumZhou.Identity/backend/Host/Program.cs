@@ -486,7 +486,7 @@ if (autoMigrate)
                     {
                         Id = Guid.NewGuid(),
                         IsActive = true,
-                        CreatedAt = DateTime.UtcNow,
+                        CreatedAt = DateTimeOffset.UtcNow,
                         Remark = "Bootstrap admin account"
                     };
                     db.Accounts.Add(account);
@@ -496,7 +496,7 @@ if (autoMigrate)
                         AccountId = account.Id,
                         Username = adminUsername,
                         PasswordHash = passwordHasher.HashPassword(adminPassword),
-                        CreatedAt = DateTime.UtcNow
+                        CreatedAt = DateTimeOffset.UtcNow
                     });
                     await db.SaveChangesAsync();
                     app.Logger.LogInformation("Bootstrap admin account created: Username={Username}", adminUsername);

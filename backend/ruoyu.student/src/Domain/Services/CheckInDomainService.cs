@@ -18,9 +18,9 @@ internal class CheckInDomainService
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<CheckInModel> CreateDailyCheckInAsync(string studentId, DateTime? date = null)
+    public async Task<CheckInModel> CreateDailyCheckInAsync(string studentId, DateTimeOffset? date = null)
     {
-        var checkDate = date?.Date ?? DateTime.UtcNow.Date;
+        var checkDate = date?.Date ?? DateTimeOffset.UtcNow.Date;
         var checkDateStr = checkDate.ToString("yyyy-MM-dd");
 
         var exist = await _repository.GetByStudentAndDateAsync(studentId, checkDateStr).ConfigureAwait(false);
@@ -32,7 +32,7 @@ internal class CheckInDomainService
             StudentId = studentId,
             Date = checkDateStr,
             IsCompleted = false,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow
         };
 
         await _repository.AddAsync(checkIn).ConfigureAwait(false);
@@ -56,7 +56,7 @@ internal class CheckInDomainService
         if (item == null || item.CheckInId != checkInId) return false;
 
         item.IsCompleted = true;
-        item.CompletedAt = DateTime.UtcNow;
+        item.CompletedAt = DateTimeOffset.UtcNow;
         await _repository.UpdateItemAsync(item).ConfigureAwait(false);
         await _unitOfWork.SaveChangesAsync().ConfigureAwait(false);
 
@@ -84,7 +84,7 @@ internal class CheckInDomainService
         var dates = checkIns.Select(c => DateTime.Parse(c.Date)).OrderByDescending(d => d).ToList();
 
         int consecutiveDays = 0;
-        var today = DateTime.UtcNow.Date;
+        var today = DateTimeOffset.UtcNow.Date;
         var yesterday = today.AddDays(-1);
 
         if (dates.First().Date == today || dates.First().Date == yesterday)
@@ -160,7 +160,7 @@ internal class CheckInDomainService
 
     public async Task<TodayCheckInStatus> GetTodayCheckInStatusAsync(string studentId)
     {
-        var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
+        var today = DateTimeOffset.UtcNow.ToString("yyyy-MM-dd");
         var checkIn = await _repository.GetByStudentAndDateAsync(studentId, today).ConfigureAwait(false);
         if (checkIn == null) return new TodayCheckInStatus { HasCheckIn = false };
 

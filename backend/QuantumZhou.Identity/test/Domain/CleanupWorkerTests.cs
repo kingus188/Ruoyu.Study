@@ -65,7 +65,7 @@ public class CleanupWorkerTests
         refreshTokenRepoMock.Setup(r => r.RemoveExpiredAndRevokedAsync()).ReturnsAsync(5);
 
         var appRegRepoMock = new Mock<IAppRegistrationRepository>();
-        appRegRepoMock.Setup(r => r.DeactivateExpiredCallbacksAsync(It.IsAny<DateTime>())).ReturnsAsync(0);
+        appRegRepoMock.Setup(r => r.DeactivateExpiredCallbacksAsync(It.IsAny<DateTimeOffset>())).ReturnsAsync(0);
 
         var securityKeyRepoMock = new Mock<ISecurityKeyRepository>();
         securityKeyRepoMock.Setup(r => r.RemoveExpiredInactiveAsync()).Returns(Task.CompletedTask);
@@ -97,7 +97,7 @@ public class CleanupWorkerTests
         refreshTokenRepoMock.Setup(r => r.RemoveExpiredAndRevokedAsync()).ReturnsAsync(0);
 
         var appRegRepoMock = new Mock<IAppRegistrationRepository>();
-        appRegRepoMock.Setup(r => r.DeactivateExpiredCallbacksAsync(It.IsAny<DateTime>())).ReturnsAsync(3);
+        appRegRepoMock.Setup(r => r.DeactivateExpiredCallbacksAsync(It.IsAny<DateTimeOffset>())).ReturnsAsync(3);
 
         var securityKeyRepoMock = new Mock<ISecurityKeyRepository>();
         securityKeyRepoMock.Setup(r => r.RemoveExpiredInactiveAsync()).Returns(Task.CompletedTask);
@@ -119,7 +119,7 @@ public class CleanupWorkerTests
         await Task.Delay(200);
         await worker.StopAsync(CancellationToken.None);
 
-        appRegRepoMock.Verify(r => r.DeactivateExpiredCallbacksAsync(It.IsAny<DateTime>()), Times.AtLeastOnce);
+        appRegRepoMock.Verify(r => r.DeactivateExpiredCallbacksAsync(It.IsAny<DateTimeOffset>()), Times.AtLeastOnce);
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public class CleanupWorkerTests
         refreshTokenRepoMock.Setup(r => r.RemoveExpiredAndRevokedAsync()).ReturnsAsync(0);
 
         var appRegRepoMock = new Mock<IAppRegistrationRepository>();
-        appRegRepoMock.Setup(r => r.DeactivateExpiredCallbacksAsync(It.IsAny<DateTime>())).ReturnsAsync(0);
+        appRegRepoMock.Setup(r => r.DeactivateExpiredCallbacksAsync(It.IsAny<DateTimeOffset>())).ReturnsAsync(0);
 
         var securityKeyRepoMock = new Mock<ISecurityKeyRepository>();
         securityKeyRepoMock.Setup(r => r.RemoveExpiredInactiveAsync()).Returns(Task.CompletedTask);
@@ -161,7 +161,7 @@ public class CleanupWorkerTests
         refreshTokenRepoMock.Setup(r => r.RemoveExpiredAndRevokedAsync()).ReturnsAsync(0);
 
         var appRegRepoMock = new Mock<IAppRegistrationRepository>();
-        appRegRepoMock.Setup(r => r.DeactivateExpiredCallbacksAsync(It.IsAny<DateTime>())).ReturnsAsync(0);
+        appRegRepoMock.Setup(r => r.DeactivateExpiredCallbacksAsync(It.IsAny<DateTimeOffset>())).ReturnsAsync(0);
 
         var securityKeyRepoMock = new Mock<ISecurityKeyRepository>();
         securityKeyRepoMock.Setup(r => r.RemoveExpiredInactiveAsync()).Returns(Task.CompletedTask);
@@ -193,7 +193,7 @@ public class CleanupWorkerTests
         refreshTokenRepoMock.Setup(r => r.RemoveExpiredAndRevokedAsync()).ReturnsAsync(0);
 
         var appRegRepoMock = new Mock<IAppRegistrationRepository>();
-        appRegRepoMock.Setup(r => r.DeactivateExpiredCallbacksAsync(It.IsAny<DateTime>())).ReturnsAsync(0);
+        appRegRepoMock.Setup(r => r.DeactivateExpiredCallbacksAsync(It.IsAny<DateTimeOffset>())).ReturnsAsync(0);
 
         var securityKeyRepoMock = new Mock<ISecurityKeyRepository>();
         securityKeyRepoMock.Setup(r => r.RemoveExpiredInactiveAsync()).Returns(Task.CompletedTask);
@@ -227,7 +227,7 @@ public class CleanupWorkerTests
         refreshTokenRepoMock.Setup(r => r.RemoveExpiredAndRevokedAsync()).ReturnsAsync(0);
 
         var appRegRepoMock = new Mock<IAppRegistrationRepository>();
-        appRegRepoMock.Setup(r => r.DeactivateExpiredCallbacksAsync(It.IsAny<DateTime>())).ReturnsAsync(0);
+        appRegRepoMock.Setup(r => r.DeactivateExpiredCallbacksAsync(It.IsAny<DateTimeOffset>())).ReturnsAsync(0);
 
         var securityKeyRepoMock = new Mock<ISecurityKeyRepository>();
         securityKeyRepoMock.Setup(r => r.RemoveExpiredInactiveAsync()).Returns(Task.CompletedTask);
