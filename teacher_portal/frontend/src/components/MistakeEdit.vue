@@ -43,7 +43,8 @@
       <div class="divider"></div>
 
       <div class="form-group">
-        <label class="form-label">退回原因</label>
+        <label class="form-label danger-label">退回错题</label>
+        <p class="return-hint">退回后错题将从错题本中移除，学生可在上传记录中查看退回原因</p>
         <div class="return-reason-options">
           <span
             v-for="reason in returnReasonOptions"
@@ -60,14 +61,20 @@
     </div>
 
     <div class="edit-footer">
-      <button class="btn btn-return" :disabled="returning" @click="handleReturn">
+      <div class="footer-main-actions">
+        <button class="btn btn-cancel" @click="handleCancel">取消</button>
+        <button class="btn btn-save" :disabled="loading" @click="handleSave">
+          <span v-if="loading">保存中...</span>
+          <span v-else>保存修改</span>
+        </button>
+      </div>
+      <button class="btn btn-return" :disabled="returning || !returnReason.trim()" @click="handleReturn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1 4 1 10 7 10"/>
+          <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+        </svg>
         <span v-if="returning">退回中...</span>
-        <span v-else>退回</span>
-      </button>
-      <button class="btn btn-cancel" @click="handleCancel">取消</button>
-      <button class="btn btn-save" :disabled="loading" @click="handleSave">
-        <span v-if="loading">保存中...</span>
-        <span v-else>保存</span>
+        <span v-else>退回此错题</span>
       </button>
     </div>
   </div>
@@ -246,6 +253,8 @@ const handleReturn = async () => {
   flex: 1;
   padding: 20px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 24px;
 }
 
 .form-group {
@@ -260,11 +269,22 @@ const handleReturn = async () => {
   color: #57534e;
 }
 
+.danger-label {
+  color: #dc2626;
+}
+
+.return-hint {
+  font-size: 12px;
+  color: #a8a29e;
+  margin: 0 0 10px;
+  line-height: 1.5;
+}
+
 .form-select,
 .form-textarea {
   width: 100%;
   padding: 10px 14px;
-  font-size: 14px;
+  font-size: 16px;
   color: #44403c;
   background: #ffffff;
   border: 1px solid #e7e5e4;
@@ -295,7 +315,7 @@ const handleReturn = async () => {
 .reason-chip {
   display: inline-flex;
   align-items: center;
-  padding: 6px 14px;
+  padding: 8px 14px;
   font-size: 13px;
   color: #57534e;
   background: #f5f5f4;
@@ -304,6 +324,7 @@ const handleReturn = async () => {
   cursor: pointer;
   transition: all 0.2s ease;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 .reason-chip:hover {
@@ -324,39 +345,38 @@ const handleReturn = async () => {
 }
 
 .edit-footer {
+  flex-shrink: 0;
+  padding: 16px 20px;
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+  border-top: 1px solid #f0f0ee;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.footer-main-actions {
   display: flex;
   gap: 12px;
-  padding: 16px 20px 24px;
-  border-top: 1px solid #f0f0ee;
 }
 
 .btn {
-  flex: 1;
-  height: 44px;
+  height: 48px;
   border: none;
   border-radius: 12px;
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
-}
-
-.btn-return {
-  background: #fee2e2;
-  color: #dc2626;
-}
-
-.btn-return:hover:not(:disabled) {
-  background: #fecaca;
-  transform: translateY(-1px);
-}
-
-.btn-return:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
 .btn-cancel {
+  flex: 0 0 auto;
+  padding: 0 24px;
   background: #f5f5f4;
   color: #57534e;
 }
@@ -366,6 +386,7 @@ const handleReturn = async () => {
 }
 
 .btn-save {
+  flex: 1;
   background: #44403c;
   color: #ffffff;
 }
@@ -378,5 +399,38 @@ const handleReturn = async () => {
 .btn-save:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.btn-return {
+  width: 100%;
+  background: #ffffff;
+  color: #dc2626;
+  border: 1.5px solid #fecaca;
+}
+
+.btn-return:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.btn-return:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (min-width: 768px) {
+  .edit-footer {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .footer-main-actions {
+    flex: 1;
+  }
+
+  .btn-return {
+    width: auto;
+    flex-shrink: 0;
+  }
 }
 </style>

@@ -91,19 +91,27 @@ const handleCardClick = () => {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   box-shadow: 0 1px 2px rgba(68, 64, 60, 0.04), 0 4px 8px rgba(68, 64, 60, 0.02);
+  -webkit-tap-highlight-color: transparent;
 }
 
-.record-card:hover {
-  border-color: #d6d3d1;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px -6px rgba(68, 64, 60, 0.08), 0 2px 4px rgba(68, 64, 60, 0.04);
+.record-card:active {
+  transform: scale(0.985);
+  transition-duration: 0.1s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .record-card:hover {
+    border-color: #d6d3d1;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px -6px rgba(68, 64, 60, 0.08), 0 2px 4px rgba(68, 64, 60, 0.04);
+  }
 }
 
 .card-image {
   position: relative;
-  width: 96px;
-  height: 96px;
-  border-radius: 14px;
+  width: 88px;
+  height: 88px;
+  border-radius: 12px;
   overflow: hidden;
   flex-shrink: 0;
   background: #f5f5f4;
@@ -117,8 +125,10 @@ const handleCardClick = () => {
   transition: transform 0.3s ease;
 }
 
-.record-card:hover .card-image img {
-  transform: scale(1.03);
+@media (hover: hover) and (pointer: fine) {
+  .record-card:hover .card-image img {
+    transform: scale(1.03);
+  }
 }
 
 .image-count {
@@ -223,15 +233,15 @@ const handleCardClick = () => {
 .subject-pill.politics { background: #faf5ff; color: #7c3aed; border-color: #ddd6fe; }
 .subject-pill.default { background: #f5f5f4; color: #57534e; border-color: #e7e5e4; }
 
-@media (max-width: 480px) {
+@media (max-width: 380px) {
   .record-card {
-    gap: 12px;
+    gap: 10px;
     padding: 12px;
   }
 
   .card-image {
-    width: 76px;
-    height: 76px;
+    width: 72px;
+    height: 72px;
     border-radius: 10px;
   }
 }

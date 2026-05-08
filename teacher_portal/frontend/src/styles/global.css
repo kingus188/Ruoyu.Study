@@ -15,6 +15,9 @@ body {
   min-height: 100dvh;
   overflow-x: hidden;
   width: 100%;
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .app-container {
@@ -26,7 +29,7 @@ body {
   min-height: 100dvh;
   position: relative;
   padding-top: max(24px, 4vh);
-  padding-bottom: 40px;
+  padding-bottom: max(40px, env(safe-area-inset-bottom));
   gap: 0;
 }
 
@@ -56,4 +59,26 @@ body {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+input, textarea, select {
+  font-size: 16px !important;
+}
+
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d6d3d1;
+  border-radius: 100px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a8a29e;
 }

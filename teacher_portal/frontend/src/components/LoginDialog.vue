@@ -88,17 +88,22 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 
 const { showLoginDialog, hideLogin, login } = useAuth()
 
-const drawerRef = ref(null)
+const apiUrlFn = (path: string): string => {
+  const base = import.meta.env.BASE_URL
+  return `${base}${path}`.replace(/\/\//g, '/')
+}
+
+const drawerRef = ref<HTMLElement | null>(null)
 const isDragging = ref(false)
 const startY = ref(0)
 const currentTranslateY = ref(0)
-const rafId = ref(null)
+const rafId = ref<number | null>(null)
 const DRAG_THRESHOLD = 80
 
 const phone = ref('')
@@ -116,7 +121,7 @@ const submitText = computed(() => {
   return isSubmitting.value ? '登录中...' : '教师登录'
 })
 
-const handleEscapeKey = (e) => {
+const handleEscapeKey = (e: KeyboardEvent) => {
   if (e.key === 'Escape' && showLoginDialog.value) {
     hideLogin()
   }
@@ -138,13 +143,13 @@ onUnmounted(() => {
   document.removeEventListener('keydown', handleEscapeKey)
 })
 
-const handleOverlayClick = (e) => {
+const handleOverlayClick = (e: MouseEvent) => {
   if (e.target === e.currentTarget) {
     hideLogin()
   }
 }
 
-const handleTouchStart = (e) => {
+const handleTouchStart = (e: TouchEvent) => {
   isDragging.value = true
   startY.value = e.touches[0].clientY
   currentTranslateY.value = 0
@@ -158,7 +163,7 @@ const handleTouchStart = (e) => {
   }
 }
 
-const handleTouchMove = (e) => {
+const handleTouchMove = (e: TouchEvent) => {
   if (!isDragging.value) return
   const deltaY = e.touches[0].clientY - startY.value
   if (deltaY > 0) {
@@ -210,7 +215,7 @@ const sendCode = async () => {
   }, 1000)
 
   try {
-    await fetch('/api/auth/send-sms-code', {
+    await fetch(apiUrlFn('api/auth/send-sms-code'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ phone: phone.value })
@@ -231,8 +236,8 @@ const handleLogin = async () => {
   try {
     await login({ phone: phone.value, code: code.value })
     hideLogin()
-  } catch (error) {
-    errorMessage.value = error.message || '登录失败'
+  } catch (error: unknown) {
+    errorMessage.value = (error instanceof Error ? error.message : null) || '登录失败'
   } finally {
     isSubmitting.value = false
   }

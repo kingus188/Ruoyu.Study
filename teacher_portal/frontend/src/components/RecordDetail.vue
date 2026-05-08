@@ -24,14 +24,14 @@
         <div class="detail-image-section" v-if="imageUrls.length > 0">
           <div class="detail-image-wrapper">
             <img :src="imageUrls[currentImageIndex]" alt="错题图片" loading="lazy" @click="openImagePreview" />
-            <div class="image-zoom-btn" @click.stop="openImagePreview">
+            <button class="image-zoom-btn" @click.stop="openImagePreview">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="11" cy="11" r="8"></circle>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 <line x1="11" y1="8" x2="11" y2="14"></line>
                 <line x1="8" y1="11" x2="14" y2="11"></line>
               </svg>
-            </div>
+            </button>
             <div v-if="imageUrls.length > 1" class="image-nav-overlay" @click.stop>
               <button class="nav-btn prev" @click="prevImage">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -104,6 +104,13 @@
       @close="showEdit = false"
     />
   </BaseDrawer>
+
+  <ImageViewer
+    :visible="showViewer"
+    :images="imageUrls"
+    :initial-index="currentImageIndex"
+    @close="showViewer = false"
+  />
 </template>
 
 <script setup lang="ts">
@@ -113,6 +120,7 @@ import { formatTime } from '@/utils/record'
 import BaseDrawer from './BaseDrawer.vue'
 import CloseButton from './CloseButton.vue'
 import MistakeEdit from './MistakeEdit.vue'
+import ImageViewer from './ImageViewer.vue'
 import { useAuth } from '@/composables/useAuth'
 
 const { selectedStudent, apiFetch } = useAuth()
@@ -131,6 +139,7 @@ const emit = defineEmits<{
 
 const currentImageIndex = ref(0)
 const showEdit = ref(false)
+const showViewer = ref(false)
 
 const displayRecord = computed<RecordItem>(() => {
   return props.detailData || props.record || ({} as RecordItem)
@@ -202,9 +211,8 @@ const nextImage = () => {
 }
 
 const openImagePreview = () => {
-  const urls = imageUrls.value
-  if (!urls.length) return
-  window.open(urls[currentImageIndex.value], '_blank')
+  if (!imageUrls.value.length) return
+  showViewer.value = true
 }
 </script>
 
@@ -298,8 +306,8 @@ const openImagePreview = () => {
   position: absolute;
   top: 12px;
   right: 12px;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: rgba(68, 64, 60, 0.75);
   backdrop-filter: blur(6px);
@@ -309,13 +317,23 @@ const openImagePreview = () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0;
   transition: all 0.2s ease;
   z-index: 5;
 }
 
-.detail-image-wrapper:hover .image-zoom-btn {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .image-zoom-btn {
+    opacity: 0;
+  }
+
+  .detail-image-wrapper:hover .image-zoom-btn {
+    opacity: 1;
+  }
+}
+
+.image-zoom-btn:hover {
+  background: rgba(68, 64, 60, 0.9);
+  transform: scale(1.05);
 }
 
 .image-nav-overlay {
@@ -333,8 +351,8 @@ const openImagePreview = () => {
 }
 
 .nav-btn {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border: none;
   background: rgba(255, 255, 255, 0.2);
   border-radius: 50%;
@@ -460,10 +478,12 @@ const openImagePreview = () => {
   background: #fff7ed;
   color: #c2410c;
 }
+
 .detail-status-tag.completed {
   background: #f0fdf4;
   color: #15803d;
 }
+
 .detail-status-tag.default {
   background: #f5f5f4;
   color: #57534e;

@@ -70,18 +70,13 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <polyline points="15 18 9 12 15 6"/>
         </svg>
+        <span class="page-btn-text">上一页</span>
       </button>
 
-      <div class="page-numbers">
-        <button
-          v-for="page in visiblePages"
-          :key="page"
-          class="page-number"
-          :class="{ active: page === currentPage }"
-          @click="goToPage(page)"
-        >
-          {{ page }}
-        </button>
+      <div class="page-indicator">
+        <span class="page-current">{{ currentPage }}</span>
+        <span class="page-separator">/</span>
+        <span class="page-total">{{ totalPages }}</span>
       </div>
 
       <button
@@ -89,6 +84,7 @@
         :disabled="currentPage === totalPages"
         @click="goToPage(currentPage + 1)"
       >
+        <span class="page-btn-text">下一页</span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <polyline points="9 18 15 12 9 6"/>
         </svg>
@@ -131,20 +127,6 @@ const detailData = ref<RecordItem | null>(null)
 
 onMounted(() => {
   loadRecords()
-})
-
-const visiblePages = computed(() => {
-  const pages = []
-  const maxVisible = 5
-  let start = Math.max(1, currentPage.value - Math.floor(maxVisible / 2))
-  let end = Math.min(totalPages.value, start + maxVisible - 1)
-  if (end - start < maxVisible - 1) {
-    start = Math.max(1, end - maxVisible + 1)
-  }
-  for (let i = start; i <= end; i++) {
-    pages.push(i)
-  }
-  return pages
 })
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null
@@ -309,7 +291,7 @@ watch(showDetail, (newVal) => {
   padding: 0 40px;
   border: 1px solid #e7e5e4;
   border-radius: 12px;
-  font-size: 14px;
+  font-size: 16px;
   color: #44403c;
   background: #ffffff;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -328,8 +310,8 @@ watch(showDetail, (newVal) => {
 .search-clear {
   position: absolute;
   right: 10px;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border: none;
   background: #f5f5f4;
   border-radius: 50%;
@@ -424,22 +406,25 @@ watch(showDetail, (newVal) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 8px 0;
+  gap: 16px;
+  padding: 12px 0;
 }
 
 .page-btn {
-  width: 40px;
-  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 18px;
   border: 1px solid #e7e5e4;
   background: #ffffff;
   border-radius: 12px;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   color: #57534e;
+  font-size: 14px;
+  font-weight: 500;
   transition: all 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .page-btn:hover:not(:disabled) {
@@ -447,38 +432,47 @@ watch(showDetail, (newVal) => {
   background: #f5f5f4;
 }
 
+.page-btn:active:not(:disabled) {
+  transform: scale(0.97);
+  transition-duration: 0.1s;
+}
+
 .page-btn:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 
-.page-numbers {
+.page-btn-text {
+  display: none;
+}
+
+@media (min-width: 480px) {
+  .page-btn-text {
+    display: inline;
+  }
+}
+
+.page-indicator {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  color: #a8a29e;
+  min-width: 56px;
+  justify-content: center;
 }
 
-.page-number {
-  min-width: 40px;
-  height: 40px;
-  border: 1px solid #e7e5e4;
-  background: #ffffff;
-  border-radius: 12px;
-  cursor: pointer;
-  font-size: 13px;
-  color: #57534e;
-  transition: all 0.2s ease;
-  padding: 0 10px;
+.page-current {
+  color: #44403c;
+  font-weight: 600;
 }
 
-.page-number:hover {
-  border-color: #d6d3d1;
-  background: #f5f5f4;
+.page-separator {
+  margin: 0 2px;
 }
 
-.page-number.active {
-  background: #44403c;
-  color: #ffffff;
-  border-color: #44403c;
+.page-total {
+  color: #78716c;
 }
 
 .list-items-wrapper {

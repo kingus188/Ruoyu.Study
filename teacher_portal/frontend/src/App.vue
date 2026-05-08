@@ -43,6 +43,9 @@
           <polyline points="10 9 9 9 8 9"/>
         </svg>
         <span>查看错题本</span>
+        <svg class="btn-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
       </button>
 
       <button class="logout-btn" @click="logout">
@@ -315,7 +318,7 @@ const dismissTip = () => {
 .teacher-content {
   width: 100%;
   max-width: 420px;
-  padding: 0 16px;
+  padding: 0 20px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -325,7 +328,7 @@ const dismissTip = () => {
   background: #ffffff;
   border: 1px solid rgba(231, 229, 228, 0.6);
   border-radius: 16px;
-  padding: 24px;
+  padding: 20px;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -333,8 +336,8 @@ const dismissTip = () => {
 }
 
 .welcome-icon {
-  width: 56px;
-  height: 56px;
+  width: 52px;
+  height: 52px;
   border-radius: 14px;
   background: #f5f5f4;
   display: flex;
@@ -346,7 +349,7 @@ const dismissTip = () => {
 
 .welcome-title {
   font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
-  font-size: 17px;
+  font-size: 16px;
   color: #44403c;
   font-weight: 600;
   margin-bottom: 4px;
@@ -363,26 +366,35 @@ const dismissTip = () => {
   justify-content: center;
   gap: 10px;
   width: 100%;
-  height: 48px;
+  height: 52px;
   background: #44403c;
   color: #ffffff;
   border: none;
-  border-radius: 12px;
+  border-radius: 14px;
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   letter-spacing: 0.05em;
-}
-
-.mistake-list-btn:hover {
-  background: #57534e;
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px -5px rgba(68, 64, 60, 0.2);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .mistake-list-btn:active {
-  transform: translateY(0);
+  transform: scale(0.97);
+  transition-duration: 0.1s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mistake-list-btn:hover {
+    background: #57534e;
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px -5px rgba(68, 64, 60, 0.2);
+  }
+}
+
+.btn-arrow {
+  margin-left: auto;
+  opacity: 0.6;
 }
 
 .logout-btn {
@@ -399,12 +411,20 @@ const dismissTip = () => {
   color: #78716c;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  -webkit-tap-highlight-color: transparent;
 }
 
-.logout-btn:hover {
-  background: #fafaf9;
-  border-color: #d6d3d1;
-  color: #57534e;
+.logout-btn:active {
+  background: #f5f5f4;
+  transition-duration: 0.1s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .logout-btn:hover {
+    background: #fafaf9;
+    border-color: #d6d3d1;
+    color: #57534e;
+  }
 }
 
 .login-prompt {
@@ -450,16 +470,20 @@ const dismissTip = () => {
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   letter-spacing: 0.05em;
-}
-
-.login-prompt-btn:hover {
-  background: #57534e;
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px -5px rgba(68, 64, 60, 0.2);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .login-prompt-btn:active {
-  transform: translateY(0);
+  transform: scale(0.97);
+  transition-duration: 0.1s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .login-prompt-btn:hover {
+    background: #57534e;
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px -5px rgba(68, 64, 60, 0.2);
+  }
 }
 
 .no-student-tip,
