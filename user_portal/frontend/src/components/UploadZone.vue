@@ -40,11 +40,11 @@
       <div v-else class="upload-preview-panel">
         <Transition name="success-state" mode="out-in">
           <UploadSuccess
-            v-if="uploadedMistakeId"
+            v-if="uploadedRecordId"
             key="success"
             :success-count="successCount"
             @reset="resetUpload"
-            @view-list="goToMistakeList"
+            @view-list="goToRecordList"
           />
 
           <div v-else class="upload-active-state" key="active">
@@ -124,7 +124,7 @@ type ImageStatus = ImageItem['status']
 const emit = defineEmits<{
   'upload-success': [file: File]
   'need-select-student': []
-  'view-mistake-list': []
+  'view-record-list': []
 }>()
 
 const { isLoggedIn, showLoginDialog, showLogin, students, selectedStudent, apiFetch, pendingAction } = useAuth()
@@ -142,13 +142,13 @@ const pendingFiles = ref<File[]>([])
 const imageList = ref<ImageItem[]>([])
 const isUploading = ref(false)
 const isChecking = ref(false)
-const uploadedMistakeId = ref<string | null>(null)
+const uploadedRecordId = ref<string | null>(null)
 const isDeleting = ref(false)
 
 const objectUrls = ref<string[]>([])
 
 const canUpload = computed(() => {
-  return imageList.value.length > 0 && imageList.value.some(item => item.status === 'pending') && !uploadedMistakeId.value
+  return imageList.value.length > 0 && imageList.value.some(item => item.status === 'pending') && !uploadedRecordId.value
 })
 
 const hasDuplicates = computed(() => {
@@ -384,7 +384,7 @@ const checkDuplicates = async (rawItems: ImageItem[]) => {
         const createdAt = serverResult.createdAt
           ? new Date(serverResult.createdAt).toLocaleDateString('zh-CN')
           : ''
-        ri.duplicateHint = createdAt ? `已存在于 ${createdAt}` : '已存在于错题本'
+        ri.duplicateHint = createdAt ? `已存在于 ${createdAt}` : '已存在相同记录'
         dupCount++
       } else {
         ri.status = 'pending'
@@ -392,7 +392,7 @@ const checkDuplicates = async (rawItems: ImageItem[]) => {
     }
 
     if (dupCount > 0) {
-      showToast(`${dupCount} 张图片已存在于错题本中`, 'warning', 4000)
+      showToast(`${dupCount} 张图片已存在相同记录`, 'warning', 4000)
     }
   } catch (error) {
     setItemsPending(itemIds)
@@ -420,14 +420,14 @@ const clearAll = async () => {
 }
 
 const resetUpload = () => {
-  uploadedMistakeId.value = null
+  uploadedRecordId.value = null
   objectUrls.value.forEach(url => URL.revokeObjectURL(url))
   objectUrls.value = []
   imageList.value = []
 }
 
-const goToMistakeList = () => {
-  emit('view-mistake-list')
+const goToRecordList = () => {
+  emit('view-record-list')
 }
 
 const startUpload = async () => {
@@ -498,7 +498,7 @@ const startUpload = async () => {
           item.progress = 100
         }
       }
-      uploadedMistakeId.value = commitResult.uploadRecordId
+      uploadedRecordId.value = commitResult.uploadRecordId
       for (const item of pendingItems) {
         if (item.status === 'success') {
           emit('upload-success', item.file)
@@ -520,7 +520,7 @@ const startUpload = async () => {
             const createdAt = dup.createdAt
               ? new Date(dup.createdAt).toLocaleDateString('zh-CN')
               : ''
-            item.duplicateHint = createdAt ? `已存在于 ${createdAt}` : '已存在于错题本'
+            item.duplicateHint = createdAt ? `已存在于 ${createdAt}` : '已存在相同记录'
           }
         }
         const remainingUploading = pendingItems.filter(i => i.status === 'uploading')
@@ -528,7 +528,7 @@ const startUpload = async () => {
           item.status = 'pending'
           item.progress = 0
         }
-        showToast('部分图片已存在于错题本中，请移除后重试', 'warning', 4000)
+        showToast('部分图片已存在相同记录，请移除后重试', 'warning', 4000)
       } else {
         for (const item of pendingItems) {
           if (item.status === 'uploading') {
