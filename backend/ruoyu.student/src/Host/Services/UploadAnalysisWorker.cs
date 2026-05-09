@@ -139,6 +139,7 @@ public class UploadAnalysisWorker : BackgroundService
             try
             {
                 record.Status = (int)UploadStatus.Completed;
+                record.Classification = (int)classification;
                 record.UpdatedAt = DateTimeOffset.UtcNow;
                 await uploadRecordRepo.UpdateAsync(record).ConfigureAwait(false);
                 await unitOfWork.SaveChangesAsync().ConfigureAwait(false);

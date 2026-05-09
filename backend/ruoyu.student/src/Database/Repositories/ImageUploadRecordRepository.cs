@@ -24,6 +24,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             Id = model.Id,
             StudentId = model.StudentId,
             Status = model.Status,
+            Classification = model.Classification,
             ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions),
             Comments = model.Comments,
             CreatedAt = model.CreatedAt,
@@ -107,6 +108,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         if (entity == null) return;
 
         entity.Status = model.Status;
+        entity.Classification = model.Classification;
         entity.ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions);
         entity.Comments = model.Comments;
         entity.UpdatedAt = model.UpdatedAt;
@@ -123,6 +125,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             Id = entity.Id,
             StudentId = entity.StudentId,
             Status = entity.Status,
+            Classification = entity.Classification,
             ImagePaths = JsonSerializer.Deserialize<List<string>>(entity.ImagePaths, JsonOptions) ?? new(),
             Comments = entity.Comments,
             CreatedAt = entity.CreatedAt,
