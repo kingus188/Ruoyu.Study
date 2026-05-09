@@ -55,7 +55,7 @@ public class TeacherDbService
         return db.TeacherAccounts.FirstOrDefault(t => t.Phone == phone);
     }
 
-    public TeacherAccount AddTeacher(string phone, string? username = null)
+    public TeacherAccount AddTeacher(string phone, int subject, string? username = null)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
@@ -63,6 +63,7 @@ public class TeacherDbService
         {
             Phone = phone,
             Username = username,
+            Subject = subject,
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
         };
@@ -78,7 +79,7 @@ public class TeacherDbService
         return db.TeacherAccounts.FirstOrDefault(t => t.UserId == userId);
     }
 
-    public TeacherAccount AddTeacherByUserId(string userId, string? phone = null, string? username = null)
+    public TeacherAccount AddTeacherByUserId(string userId, int subject, string? phone = null, string? username = null)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
@@ -87,6 +88,7 @@ public class TeacherDbService
             UserId = userId,
             Phone = phone ?? string.Empty,
             Username = username,
+            Subject = subject,
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
         };
@@ -115,5 +117,57 @@ public class TeacherDbService
         db.TeacherAccounts.Remove(account);
         db.SaveChanges();
         return true;
+    }
+
+    public int GetSubjectByUserId(string userId)
+    {
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
+        var account = db.TeacherAccounts.FirstOrDefault(t => t.UserId == userId);
+        return account?.Subject ?? 0;
+    }
+
+    public int GetSubjectByPhone(string phone)
+    {
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
+        var account = db.TeacherAccounts.FirstOrDefault(t => t.Phone == phone);
+        return account?.Subject ?? 0;
+    }
+
+    public TeacherAccount? SetSubjectByUserId(string userId, int subject)
+    {
+        if (subject < 0 || subject > 9)
+        {
+            _logger.LogWarning("Invalid subject value: {Subject} for user: {UserId}", subject, userId);
+            return null;
+        }
+
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
+        var account = db.TeacherAccounts.FirstOrDefault(t => t.UserId == userId);
+        if (account == null) return null;
+        account.Subject = subject;
+        account.UpdatedAt = DateTimeOffset.UtcNow;
+        db.SaveChanges();
+        return account;
+    }
+
+    public TeacherAccount? SetSubjectByPhone(string phone, int subject)
+    {
+        if (subject < 0 || subject > 9)
+        {
+            _logger.LogWarning("Invalid subject value: {Subject} for phone: {Phone}", subject, phone);
+            return null;
+        }
+
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
+        var account = db.TeacherAccounts.FirstOrDefault(t => t.Phone == phone);
+        if (account == null) return null;
+        account.Subject = subject;
+        account.UpdatedAt = DateTimeOffset.UtcNow;
+        db.SaveChanges();
+        return account;
     }
 }

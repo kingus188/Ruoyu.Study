@@ -23,6 +23,7 @@ public class TeacherDbContext : DbContext
             entity.Property(e => e.UserId).HasColumnName("user_id");
             entity.Property(e => e.Phone).HasColumnName("phone");
             entity.Property(e => e.Username).HasColumnName("username");
+            entity.Property(e => e.Subject).HasColumnName("subject").HasDefaultValue(0);
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
 

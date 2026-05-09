@@ -50,14 +50,19 @@ public class AdminController : ControllerBase
             return BadRequest(new { success = false, message = "Invalid phone number format" });
         }
 
+        if (request.Subject < 1 || request.Subject > 9)
+        {
+            return BadRequest(new { success = false, message = "Subject is required (must be 1-9)" });
+        }
+
         var existing = _teacherDb.GetByPhone(request.Phone);
         if (existing != null)
         {
             return Ok(new { success = false, message = "Phone number is already a teacher account", data = existing });
         }
 
-        var teacher = _teacherDb.AddTeacher(request.Phone, request.Username);
-        _logger.LogInformation("Teacher added: Phone={Phone}, Username={Username}", request.Phone, request.Username);
+        var teacher = _teacherDb.AddTeacher(request.Phone, request.Subject, request.Username);
+        _logger.LogInformation("Teacher added: Phone={Phone}, Username={Username}, Subject={Subject}", request.Phone, request.Username, request.Subject);
 
         return Ok(new { success = true, data = teacher });
     }
@@ -72,6 +77,11 @@ public class AdminController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.UserId))
         {
             return BadRequest(new { success = false, message = "UserId is required" });
+        }
+
+        if (request.Subject < 1 || request.Subject > 9)
+        {
+            return BadRequest(new { success = false, message = "Subject is required (must be 1-9)" });
         }
 
         var existing = _teacherDb.GetByUserId(request.UserId);
@@ -95,8 +105,8 @@ public class AdminController : ControllerBase
             }
         }
 
-        var teacher = _teacherDb.AddTeacherByUserId(request.UserId, request.Phone, request.Username);
-        _logger.LogInformation("Teacher added by userId: UserId={UserId}, Phone={Phone}, Username={Username}", request.UserId, request.Phone, request.Username);
+        var teacher = _teacherDb.AddTeacherByUserId(request.UserId, request.Subject, request.Phone, request.Username);
+        _logger.LogInformation("Teacher added by userId: UserId={UserId}, Phone={Phone}, Username={Username}, Subject={Subject}", request.UserId, request.Phone, request.Username, request.Subject);
 
         return Ok(new { success = true, data = teacher });
     }
@@ -199,7 +209,7 @@ public class AdminController : ControllerBase
 
     [HttpPost("identity-users/{userId}/grant-teacher")]
     [AllowAnonymous]
-    public async Task<IActionResult> GrantTeacherRole(string userId)
+    public async Task<IActionResult> GrantTeacherRole(string userId, [FromBody] GrantTeacherRequest? request)
     {
         var authResult = ValidateAdminRequest();
         if (authResult != null) return authResult;
@@ -207,6 +217,12 @@ public class AdminController : ControllerBase
         if (string.IsNullOrWhiteSpace(userId))
         {
             return BadRequest(new { success = false, message = "UserId is required" });
+        }
+
+        var subject = request?.Subject ?? 0;
+        if (subject < 1 || subject > 9)
+        {
+            return BadRequest(new { success = false, message = "Subject is required (must be 1-9)" });
         }
 
         var existing = _teacherDb.GetByUserId(userId);
@@ -228,12 +244,12 @@ public class AdminController : ControllerBase
             {
                 var client = _httpClientFactory.CreateClient("IdentityService");
                 var url = $"{gatewayAddress.TrimEnd('/')}/api/gateway/users/batch";
-                var request = new HttpRequestMessage(HttpMethod.Post, url);
-                request.Headers.Add("X-Admin-AppId", gatewayAppId);
-                request.Headers.Add("X-Admin-AppSecret", gatewayAppSecret);
-                request.Content = JsonContent.Create(new List<string> { userId });
+                var batchRequest = new HttpRequestMessage(HttpMethod.Post, url);
+                batchRequest.Headers.Add("X-Admin-AppId", gatewayAppId);
+                batchRequest.Headers.Add("X-Admin-AppSecret", gatewayAppSecret);
+                batchRequest.Content = JsonContent.Create(new List<string> { userId });
 
-                var response = await client.SendAsync(request);
+                var response = await client.SendAsync(batchRequest);
                 if (response.IsSuccessStatusCode)
                 {
                     var batchResult = await response.Content.ReadFromJsonAsync<List<GatewayUserItem>>();
@@ -251,8 +267,8 @@ public class AdminController : ControllerBase
             }
         }
 
-        var teacher = _teacherDb.AddTeacherByUserId(userId, phone, displayName);
-        _logger.LogInformation("Teacher granted: UserId={UserId}, Phone={Phone}", userId, phone);
+        var teacher = _teacherDb.AddTeacherByUserId(userId, subject, phone, displayName);
+        _logger.LogInformation("Teacher granted: UserId={UserId}, Phone={Phone}, Subject={Subject}", userId, phone, subject);
 
         return Ok(new { success = true, data = teacher });
     }
@@ -272,6 +288,61 @@ public class AdminController : ControllerBase
 
         _logger.LogInformation("Teacher revoked: UserId={UserId}", userId);
         return Ok(new { success = true });
+    }
+
+    [HttpGet("teachers/{userId}/subject")]
+    [AllowAnonymous]
+    public IActionResult GetTeacherSubject(string userId)
+    {
+        var authResult = ValidateAdminRequest();
+        if (authResult != null) return authResult;
+
+        var subject = _teacherDb.GetSubjectByUserId(userId);
+        return Ok(new { success = true, data = subject });
+    }
+
+    [HttpPut("teachers/{userId}/subject")]
+    [AllowAnonymous]
+    public IActionResult SetTeacherSubject(string userId, [FromBody] SetSubjectRequest request)
+    {
+        var authResult = ValidateAdminRequest();
+        if (authResult != null) return authResult;
+
+        if (request.Subject < 1 || request.Subject > 9)
+        {
+            return BadRequest(new { success = false, message = "Invalid subject value (must be 1-9)" });
+        }
+
+        var account = _teacherDb.SetSubjectByUserId(userId, request.Subject);
+        if (account == null)
+        {
+            return Ok(new { success = false, message = "Teacher not found" });
+        }
+
+        _logger.LogInformation("Teacher subject updated: UserId={UserId}, Subject={Subject}", userId, request.Subject);
+        return Ok(new { success = true, data = account });
+    }
+
+    [HttpGet("available-subjects")]
+    [AllowAnonymous]
+    public IActionResult GetAvailableSubjects()
+    {
+        var authResult = ValidateAdminRequest();
+        if (authResult != null) return authResult;
+
+        var subjects = new[]
+        {
+            new { value = 1, name = "语文" },
+            new { value = 2, name = "数学" },
+            new { value = 3, name = "英语" },
+            new { value = 4, name = "物理" },
+            new { value = 5, name = "化学" },
+            new { value = 6, name = "生物" },
+            new { value = 7, name = "历史" },
+            new { value = 8, name = "地理" },
+            new { value = 9, name = "政治" },
+        };
+        return Ok(new { success = true, data = subjects });
     }
 
     private IActionResult? ValidateAdminRequest()
