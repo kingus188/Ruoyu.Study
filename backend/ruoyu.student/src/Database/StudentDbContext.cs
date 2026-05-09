@@ -65,6 +65,7 @@ public class StudentDbContext : DbContext
             entity.HasIndex(e => e.StudentId);
             entity.HasIndex(e => new { e.StudentId, e.Status });
             entity.HasIndex(e => new { e.Status, e.CreatedAt });
+            entity.Property(e => e.Xmin).IsConcurrencyToken();
         });
 
         modelBuilder.Entity<ImageFingerprintEntity>(entity =>

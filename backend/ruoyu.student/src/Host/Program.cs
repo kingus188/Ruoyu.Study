@@ -44,6 +44,10 @@ builder.Services.AddScoped<StudentUserMappingDomainService>();
 builder.Services.AddScoped<StudentOpenSubjectDomainService>();
 builder.Services.AddScoped<ImageUploadDomainService>();
 
+builder.Services.AddSingleton<IUploadAnalysisQueue, UploadAnalysisQueue>();
+builder.Services.AddSingleton<IUploadAnalyzer, PlaceholderUploadAnalyzer>();
+builder.Services.AddHostedService<UploadAnalysisWorker>();
+
 builder.Services.AddGrpc(options =>
 {
     options.MaxReceiveMessageSize = 100 * 1024 * 1024;

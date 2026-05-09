@@ -22,6 +22,7 @@ public class TestBase : IDisposable
     protected IUnitOfWork _unitOfWork;
     protected Mock<IOssService> _mockOssService;
     protected Mock<ILogger<ImageUploadDomainService>> _mockImageUploadLogger;
+    protected IUploadAnalysisQueue _uploadAnalysisQueue;
 
     public TestBase()
     {
@@ -41,6 +42,7 @@ public class TestBase : IDisposable
         _unitOfWork = new UnitOfWork(_dbContext);
         _mockOssService = new Mock<IOssService>();
         _mockImageUploadLogger = new Mock<ILogger<ImageUploadDomainService>>();
+        _uploadAnalysisQueue = new UploadAnalysisQueue();
     }
 
     public void Dispose()

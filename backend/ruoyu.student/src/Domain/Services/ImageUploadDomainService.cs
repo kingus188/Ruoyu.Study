@@ -40,6 +40,7 @@ public class ImageUploadDomainService
     private readonly IImageFingerprintRepository _imageFingerprintRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IOssService _ossService;
+    private readonly IUploadAnalysisQueue _analysisQueue;
     private readonly ILogger<ImageUploadDomainService> _logger;
 
     public ImageUploadDomainService(
@@ -47,12 +48,14 @@ public class ImageUploadDomainService
         IImageFingerprintRepository imageFingerprintRepository,
         IUnitOfWork unitOfWork,
         IOssService ossService,
+        IUploadAnalysisQueue analysisQueue,
         ILogger<ImageUploadDomainService> logger)
     {
         _uploadRecordRepository = uploadRecordRepository;
         _imageFingerprintRepository = imageFingerprintRepository;
         _unitOfWork = unitOfWork;
         _ossService = ossService;
+        _analysisQueue = analysisQueue;
         _logger = logger;
     }
 
@@ -160,6 +163,8 @@ public class ImageUploadDomainService
 
             await _uploadRecordRepository.AddAsync(record);
             await _unitOfWork.SaveChangesAsync();
+
+            _analysisQueue.Enqueue(record.Id);
 
             return new UploadImagesResult
             {
@@ -278,6 +283,8 @@ public class ImageUploadDomainService
 
             await _uploadRecordRepository.AddAsync(record);
             await _unitOfWork.SaveChangesAsync();
+
+            _analysisQueue.Enqueue(record.Id);
 
             return new UploadImagesResult
             {

@@ -20,6 +20,7 @@ public class ImageUploadDomainServiceTests : TestBase
             _imageFingerprintRepository,
             _unitOfWork,
             _mockOssService.Object,
+            _uploadAnalysisQueue,
             _mockImageUploadLogger.Object);
     }
 

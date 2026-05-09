@@ -15,4 +15,5 @@ public interface IImageUploadRecordRepository
     Task<bool> DeleteAsync(Guid id);
     Task UpdateAsync(ImageUploadRecordModel model);
     Task<List<ImageUploadRecordModel>> GetExpiredRecordsAsync(int status, DateTimeOffset cutoff, int limit);
+    Task<List<ImageUploadRecordModel>> GetByStatusAsync(int status, int limit);
 }

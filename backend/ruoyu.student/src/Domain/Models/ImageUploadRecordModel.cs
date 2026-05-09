@@ -12,4 +12,5 @@ public class ImageUploadRecordModel
     public string? Comments { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? UpdatedAt { get; set; }
+    public uint Xmin { get; set; }
 }

@@ -80,6 +80,17 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         return entities.Select(ToModel).ToList();
     }
 
+    public async Task<List<ImageUploadRecordModel>> GetByStatusAsync(int status, int limit)
+    {
+        var entities = await _dbContext.Set<ImageUploadRecordEntity>()
+            .Where(e => e.Status == status)
+            .OrderBy(e => e.CreatedAt)
+            .Take(limit)
+            .ToListAsync().ConfigureAwait(false);
+
+        return entities.Select(ToModel).ToList();
+    }
+
     public async Task<bool> DeleteAsync(Guid id)
     {
         var entity = await _dbContext.Set<ImageUploadRecordEntity>().FindAsync(id).ConfigureAwait(false);
@@ -98,6 +109,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         entity.ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions);
         entity.Comments = model.Comments;
         entity.UpdatedAt = model.UpdatedAt;
+        entity.Xmin = model.Xmin;
 
         _dbContext.Set<ImageUploadRecordEntity>().Update(entity);
     }
@@ -112,7 +124,8 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             ImagePaths = JsonSerializer.Deserialize<List<string>>(entity.ImagePaths, JsonOptions) ?? new(),
             Comments = entity.Comments,
             CreatedAt = entity.CreatedAt,
-            UpdatedAt = entity.UpdatedAt
+            UpdatedAt = entity.UpdatedAt,
+            Xmin = entity.Xmin
         };
     }
 }
