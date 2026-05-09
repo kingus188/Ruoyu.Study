@@ -4,6 +4,7 @@ using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Database.Repositories;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
+using Ruoyu.Study.Student.Host.Services;
 using Ruoyu.Study.Student.Service;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -52,6 +53,10 @@ builder.Services.AddGrpcHealthChecks();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<StudentDbContext>("studentdb");
+
+builder.Services.Configure<FingerprintCleanupOptions>(
+    builder.Configuration.GetSection("FingerprintCleanup"));
+builder.Services.AddHostedService<FingerprintCleanupWorker>();
 
 var app = builder.Build();
 

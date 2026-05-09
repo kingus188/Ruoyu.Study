@@ -64,6 +64,7 @@ public class StudentDbContext : DbContext
         {
             entity.HasIndex(e => e.StudentId);
             entity.HasIndex(e => new { e.StudentId, e.Status });
+            entity.HasIndex(e => new { e.Status, e.CreatedAt });
         });
 
         modelBuilder.Entity<ImageFingerprintEntity>(entity =>

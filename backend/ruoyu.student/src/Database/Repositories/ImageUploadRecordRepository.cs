@@ -59,15 +59,25 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
 
         var totalCount = await query.CountAsync().ConfigureAwait(false);
 
-        var allEntities = await query.ToListAsync().ConfigureAwait(false);
-        var entities = allEntities
+        var entities = await query
             .OrderByDescending(e => e.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .ToList();
+            .ToListAsync().ConfigureAwait(false);
 
         var items = entities.Select(ToModel).ToList();
         return (items, totalCount);
+    }
+
+    public async Task<List<ImageUploadRecordModel>> GetExpiredRecordsAsync(int status, DateTimeOffset cutoff, int limit)
+    {
+        var entities = await _dbContext.Set<ImageUploadRecordEntity>()
+            .Where(e => e.Status == status && e.CreatedAt < cutoff)
+            .OrderBy(e => e.CreatedAt)
+            .Take(limit)
+            .ToListAsync().ConfigureAwait(false);
+
+        return entities.Select(ToModel).ToList();
     }
 
     public async Task<bool> DeleteAsync(Guid id)
