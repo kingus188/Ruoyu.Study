@@ -124,6 +124,7 @@ public class UploadAnalysisWorker : BackgroundService
             record.UpdatedAt = DateTimeOffset.UtcNow;
             await uploadRecordRepo.UpdateAsync(record).ConfigureAwait(false);
             await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
+            record.Version++;
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -141,6 +142,7 @@ public class UploadAnalysisWorker : BackgroundService
                 record.UpdatedAt = DateTimeOffset.UtcNow;
                 await uploadRecordRepo.UpdateAsync(record).ConfigureAwait(false);
                 await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
+                record.Version++;
 
                 _logger.LogInformation("Analyzed upload record {RecordId}: {Classification}", recordId, classification);
             }

@@ -10,19 +10,19 @@ namespace Ruoyu.Study.Student.Database.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<uint>(
-                name: "xmin",
+            migrationBuilder.AddColumn<int>(
+                name: "version",
                 table: "image_upload_record",
-                type: "xid",
+                type: "integer",
                 nullable: false,
-                defaultValue: 0u);
+                defaultValue: 0);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropColumn(
-                name: "xmin",
+                name: "version",
                 table: "image_upload_record");
         }
     }

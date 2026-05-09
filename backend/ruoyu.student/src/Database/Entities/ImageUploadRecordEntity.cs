@@ -31,7 +31,6 @@ public class ImageUploadRecordEntity
     [Column("updated_at")]
     public DateTimeOffset? UpdatedAt { get; set; }
 
-    [Column("xmin")]
-    [DatabaseGenerated(DatabaseGeneratedOption.Computed)]
-    public uint Xmin { get; set; }
+    [Column("version")]
+    public int Version { get; set; }
 }

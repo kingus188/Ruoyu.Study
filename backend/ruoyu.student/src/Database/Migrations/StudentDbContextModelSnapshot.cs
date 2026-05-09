@@ -166,10 +166,9 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
-                    b.Property<uint>("Xmin")
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin")
-                        .ValueGeneratedOnAddOrUpdate()
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version")
                         .IsConcurrencyToken();
 
                     b.HasKey("Id");

@@ -27,7 +27,8 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions),
             Comments = model.Comments,
             CreatedAt = model.CreatedAt,
-            UpdatedAt = model.UpdatedAt
+            UpdatedAt = model.UpdatedAt,
+            Version = 0
         };
         await _dbContext.Set<ImageUploadRecordEntity>().AddAsync(entity).ConfigureAwait(false);
     }
@@ -109,8 +110,9 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         entity.ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions);
         entity.Comments = model.Comments;
         entity.UpdatedAt = model.UpdatedAt;
-        entity.Xmin = model.Xmin;
+        entity.Version = model.Version + 1;
 
+        _dbContext.Entry(entity).Property(e => e.Version).OriginalValue = model.Version;
         _dbContext.Set<ImageUploadRecordEntity>().Update(entity);
     }
 
@@ -125,7 +127,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             Comments = entity.Comments,
             CreatedAt = entity.CreatedAt,
             UpdatedAt = entity.UpdatedAt,
-            Xmin = entity.Xmin
+            Version = entity.Version
         };
     }
 }
