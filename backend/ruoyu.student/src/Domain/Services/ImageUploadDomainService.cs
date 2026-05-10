@@ -595,6 +595,13 @@ public class ImageUploadDomainService
             await _uploadRecordRepository.UpdateAsync(record);
             await _unitOfWork.SaveChangesAsync();
 
+            record.Status = (int)UploadStatus.Pending;
+            record.UpdatedAt = DateTimeOffset.UtcNow;
+            await _uploadRecordRepository.UpdateAsync(record);
+            await _unitOfWork.SaveChangesAsync();
+
+            _analysisQueue.Enqueue(recordId);
+
             return new UploadImagesResult
             {
                 Success = true,
