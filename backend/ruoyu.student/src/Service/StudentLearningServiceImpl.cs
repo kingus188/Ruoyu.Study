@@ -334,7 +334,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
 
         foreach (var dup in result.Duplicates)
         {
-            response.Duplicates.Add(new DuplicateImageInfo
+            response.Duplicates.Add(new Contract.Protos.DuplicateImageInfo
             {
                 ImageIndex = dup.ImageIndex,
                 UploadRecordId = dup.UploadRecordId.ToString(),
