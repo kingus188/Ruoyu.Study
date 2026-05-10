@@ -131,7 +131,8 @@ public class MistakeListResponse
 public class MistakeItem
 {
     public string Id { get; set; } = string.Empty;
-    public int Status { get; set; }
+    public string SourceUploadId { get; set; } = string.Empty;
+    public int ReviewStatus { get; set; }
     public string CreatedAt { get; set; } = string.Empty;
     public int Subject { get; set; }
     public string SubjectName { get; set; } = string.Empty;
@@ -146,31 +147,90 @@ public class MistakeItem
     public List<string> ThumbnailUrls { get; set; } = new();
 }
 
-public class MistakeDetailResponse
+public class PendingReviewUploadItem
 {
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-    public MistakeDetailItem? Data { get; set; }
-}
-
-public class MistakeDetailItem
-{
-    public string Id { get; set; } = string.Empty;
+    public string SourceUploadId { get; set; } = string.Empty;
     public string StudentId { get; set; } = string.Empty;
-    public int Status { get; set; }
     public int Subject { get; set; }
     public string SubjectName { get; set; } = string.Empty;
     public int Grade { get; set; }
     public string GradeName { get; set; } = string.Empty;
+    public int PendingCount { get; set; }
+    public int TotalCount { get; set; }
+    public string EarliestCreatedAt { get; set; } = string.Empty;
+}
+
+public class PendingReviewListResponse
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public int Total { get; set; }
+    public int TotalPages { get; set; }
+    public int Page { get; set; }
+    public int PageSize { get; set; }
+    public List<PendingReviewUploadItem> Data { get; set; } = new();
+}
+
+public class ReviewMistakeItemRequest
+{
+    public string Id { get; set; } = string.Empty;
+    public int ReviewStatus { get; set; }
+    public string? ReviewComment { get; set; }
+}
+
+public class AddMistakeItemApiRequest
+{
+    public string StudentId { get; set; } = string.Empty;
+    public int Subject { get; set; }
+    public int Grade { get; set; }
+    public string SourceUploadId { get; set; } = string.Empty;
+    public List<SourceRegionItem> SourceRegions { get; set; } = new();
+    public string? QuestionNumber { get; set; }
+    public string? QuestionText { get; set; }
+    public string? StudentAnswer { get; set; }
+    public string? Comments { get; set; }
+}
+
+public class SourceRegionItem
+{
+    public string SourceImagePath { get; set; } = string.Empty;
+    public BoundingBoxItem? BoundingBox { get; set; }
+}
+
+public class BoundingBoxItem
+{
+    public int X1 { get; set; }
+    public int Y1 { get; set; }
+    public int X2 { get; set; }
+    public int Y2 { get; set; }
+}
+
+public class MistakeItemReviewDetail
+{
+    public string Id { get; set; } = string.Empty;
+    public string StudentId { get; set; } = string.Empty;
+    public int Subject { get; set; }
+    public string SubjectName { get; set; } = string.Empty;
+    public int Grade { get; set; }
+    public string GradeName { get; set; } = string.Empty;
+    public string SourceUploadId { get; set; } = string.Empty;
+    public List<SourceRegionItem> SourceRegions { get; set; } = new();
+    public int ReviewStatus { get; set; }
+    public string ReviewStatusName { get; set; } = string.Empty;
+    public string? ReviewerId { get; set; }
+    public string? ReviewedAt { get; set; }
+    public string? ReviewComment { get; set; }
     public int Type { get; set; }
     public string ErrorTypeName { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
-    public List<string> OriginalImages { get; set; } = new();
-    public List<string> ThumbnailUrls { get; set; } = new();
-    public List<string> ImageUrls { get; set; } = new();
-    public string? Comments { get; set; }
-    public string? ReturnComment { get; set; }
-    public bool IsReturned { get; set; }
+}
+
+public class UploadReviewDetailResponse
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public string SourceUploadId { get; set; } = string.Empty;
+    public List<MistakeItemReviewDetail> Items { get; set; } = new();
 }
 
 public static class Mappings
@@ -220,4 +280,12 @@ public static class Mappings
             string.Equals(kv.Value, name.Trim(), StringComparison.OrdinalIgnoreCase));
         return match.Key;
     }
+
+    public static string ReviewStatusToName(int status) => status switch
+    {
+        1 => "待审核",
+        2 => "已确认",
+        3 => "已驳回",
+        _ => "未知",
+    };
 }

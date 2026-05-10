@@ -1,7 +1,6 @@
 using Grpc.Core;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.Mistake.Contract.Protos;
-using Ruoyu.Study.Student.Contract.Protos;
 using System.Security.Claims;
 using TeacherWebApi.Database;
 using TeacherWebApi.Models;
@@ -13,18 +12,15 @@ namespace TeacherWebApi.Controllers;
 public class MistakeController : ControllerBase
 {
     private readonly MistakeGrpcService.MistakeGrpcServiceClient _mistakeClient;
-    private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentLearningClient;
     private readonly TeacherDbService _teacherDb;
     private readonly ILogger<MistakeController> _logger;
 
     public MistakeController(
         MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
-        StudentLearningGrpcService.StudentLearningGrpcServiceClient studentLearningClient,
         TeacherDbService teacherDb,
         ILogger<MistakeController> logger)
     {
         _mistakeClient = mistakeClient;
-        _studentLearningClient = studentLearningClient;
         _teacherDb = teacherDb;
         _logger = logger;
     }
@@ -37,13 +33,212 @@ public class MistakeController : ControllerBase
         return _teacherDb.GetSubjectByUserId(userId);
     }
 
+    [HttpGet("pending-reviews")]
+    public async Task<IActionResult> PendingReviews(CancellationToken cancellationToken)
+    {
+        var page = int.TryParse(Request.Query["page"], out var p) ? p : 1;
+        var pageSize = int.TryParse(Request.Query["pageSize"], out var ps) ? ps : 10;
+        if (pageSize <= 0) pageSize = 10;
+        if (pageSize > 50) pageSize = 50;
+
+        try
+        {
+            var grpcResponse = await _mistakeClient.GetPendingReviewUploadsAsync(
+                new GetPendingReviewUploadsRequest { Page = page, Size = pageSize },
+                cancellationToken: cancellationToken);
+
+            var items = grpcResponse.Uploads.Select(u => new PendingReviewUploadItem
+            {
+                SourceUploadId = u.SourceUploadId,
+                StudentId = u.StudentId,
+                Subject = u.Subject,
+                SubjectName = Mappings.SubjectToName(u.Subject),
+                Grade = u.Grade,
+                GradeName = Mappings.GradeToName(u.Grade),
+                PendingCount = u.PendingCount,
+                TotalCount = u.TotalCount,
+                EarliestCreatedAt = u.EarliestCreatedAt,
+            }).ToList();
+
+            return Ok(new PendingReviewListResponse
+            {
+                Success = true,
+                Total = grpcResponse.PageMeta?.TotalCount ?? 0,
+                TotalPages = pageSize > 0 ? (int)Math.Ceiling((double)(grpcResponse.PageMeta?.TotalCount ?? 0) / pageSize) : 0,
+                Page = page,
+                PageSize = pageSize,
+                Data = items,
+            });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "获取待审核列表失败");
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
+    [HttpGet("review-detail/{sourceUploadId}")]
+    public async Task<IActionResult> ReviewDetail(string sourceUploadId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var grpcResponse = await _mistakeClient.GetMistakeItemsByUploadAsync(
+                new GetMistakeItemsByUploadRequest { SourceUploadId = sourceUploadId },
+                cancellationToken: cancellationToken);
+
+            var items = grpcResponse.Items.Select(item => new MistakeItemReviewDetail
+            {
+                Id = item.Id,
+                StudentId = item.StudentId,
+                Subject = item.Subject,
+                SubjectName = Mappings.SubjectToName(item.Subject),
+                Grade = item.Grade,
+                GradeName = Mappings.GradeToName(item.Grade),
+                SourceUploadId = item.SourceUploadId,
+                SourceRegions = item.SourceRegions.Select(r => new SourceRegionItem
+                {
+                    SourceImagePath = r.SourceImagePath,
+                    BoundingBox = r.BoundingBox != null
+                        ? new BoundingBoxItem
+                        {
+                            X1 = r.BoundingBox.X1,
+                            Y1 = r.BoundingBox.Y1,
+                            X2 = r.BoundingBox.X2,
+                            Y2 = r.BoundingBox.Y2
+                        }
+                        : null
+                }).ToList(),
+                ReviewStatus = (int)item.ReviewStatus,
+                ReviewStatusName = Mappings.ReviewStatusToName((int)item.ReviewStatus),
+                ReviewerId = item.ReviewerId,
+                ReviewedAt = item.ReviewedAt,
+                ReviewComment = item.ReviewComment,
+                Type = item.Type,
+                ErrorTypeName = Mappings.ErrorTypeToName(item.Type),
+                CreatedAt = item.CreatedAt,
+            }).ToList();
+
+            return Ok(new UploadReviewDetailResponse
+            {
+                Success = true,
+                SourceUploadId = sourceUploadId,
+                Items = items,
+            });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "获取审核详情失败, SourceUploadId: {Id}", sourceUploadId);
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
+    [HttpPost("review-item")]
+    public async Task<IActionResult> ReviewItem([FromBody] Models.ReviewMistakeItemRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Id))
+            return BadRequest(new { success = false, message = "缺少错题ID" });
+
+        if (request.ReviewStatus != 2 && request.ReviewStatus != 3)
+            return BadRequest(new { success = false, message = "审核结果只能是确认(2)或驳回(3)" });
+
+        try
+        {
+            var grpcResponse = await _mistakeClient.ReviewMistakeItemAsync(
+                new Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest
+                {
+                    Id = request.Id,
+                    ReviewStatus = (ReviewStatus)request.ReviewStatus,
+                    ReviewerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                                 ?? User.FindFirst("sub")?.Value
+                                 ?? string.Empty,
+                    ReviewComment = request.ReviewComment ?? string.Empty,
+                },
+                cancellationToken: cancellationToken);
+
+            return Ok(new { success = grpcResponse.Success, message = grpcResponse.ErrorMessage });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "审核错题失败, Id: {Id}", request.Id);
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
+    [HttpPost("add-item")]
+    public async Task<IActionResult> AddItem([FromBody] AddMistakeItemApiRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var grpcRequest = new AddMistakeItemRequest
+            {
+                StudentId = request.StudentId,
+                Subject = request.Subject,
+                Grade = request.Grade,
+                SourceUploadId = request.SourceUploadId,
+                Comments = request.Comments ?? string.Empty,
+            };
+
+            foreach (var region in request.SourceRegions)
+            {
+                var regionProto = new Ruoyu.Study.Mistake.Contract.Protos.SourceRegion
+                {
+                    SourceImagePath = region.SourceImagePath,
+                };
+                if (region.BoundingBox != null)
+                {
+                    regionProto.BoundingBox = new Ruoyu.Study.Mistake.Contract.Protos.BoundingBox
+                    {
+                        X1 = region.BoundingBox.X1,
+                        Y1 = region.BoundingBox.Y1,
+                        X2 = region.BoundingBox.X2,
+                        Y2 = region.BoundingBox.Y2,
+                    };
+                }
+                grpcRequest.SourceRegions.Add(regionProto);
+            }
+
+            var grpcResponse = await _mistakeClient.AddMistakeItemAsync(grpcRequest, cancellationToken: cancellationToken);
+
+            return Ok(new { success = true, id = grpcResponse.Id });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "添加错题条目失败");
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
+    [HttpPost("complete-review")]
+    public async Task<IActionResult> CompleteReview([FromBody] CompleteReviewApiRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var grpcResponse = await _mistakeClient.CompleteUploadReviewAsync(
+                new CompleteUploadReviewRequest
+                {
+                    SourceUploadId = request.SourceUploadId,
+                    ReviewerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                                 ?? User.FindFirst("sub")?.Value
+                                 ?? string.Empty,
+                },
+                cancellationToken: cancellationToken);
+
+            return Ok(new { success = grpcResponse.Success, message = grpcResponse.ErrorMessage });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "完成审核失败, SourceUploadId: {Id}", request.SourceUploadId);
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
     [HttpGet("list")]
     public async Task<IActionResult> MistakeList(CancellationToken cancellationToken)
     {
         var studentId = Request.Query["studentId"].ToString();
         if (string.IsNullOrWhiteSpace(studentId))
         {
-            return BadRequest(new MistakeListResponse
+            return Ok(new MistakeListResponse
             {
                 Success = false,
                 Message = "缺少学生ID"
@@ -53,7 +248,7 @@ public class MistakeController : ControllerBase
         var teacherSubject = GetTeacherSubject();
         if (teacherSubject <= 0)
         {
-            return BadRequest(new MistakeListResponse
+            return Ok(new MistakeListResponse
             {
                 Success = false,
                 Message = "教师未分配科目，请联系管理员"
@@ -65,33 +260,37 @@ public class MistakeController : ControllerBase
         if (pageSize <= 0) pageSize = 10;
         if (pageSize > 50) pageSize = 50;
 
-        var gradeStr = Request.Query["grade"].ToString();
-        var gradeVal = Mappings.NameToGrade(gradeStr);
-
         try
         {
-            var grpcRequest = new GetMistakeListRequest
+            var grpcRequest = new GetMistakeItemListRequest
             {
                 StudentId = studentId,
                 Page = page,
                 Size = pageSize,
                 Subject = teacherSubject,
+                ReviewStatus = ReviewStatus.Confirmed,
             };
-            if (gradeVal > 0) grpcRequest.Grade = gradeVal;
 
-            var grpcResponse = await _mistakeClient.GetMistakeListAsync(grpcRequest, cancellationToken: cancellationToken);
+            var grpcResponse = await _mistakeClient.GetMistakeItemListAsync(grpcRequest, cancellationToken: cancellationToken);
 
             var totalCount = grpcResponse.PageMeta?.TotalCount ?? 0;
             var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
 
-            var items = new List<MistakeItem>();
-
-            var detailTasks = grpcResponse.Items.Select(async item =>
+            var items = grpcResponse.Items.Select(item =>
             {
-                var mistakeItem = new MistakeItem
+                var firstRegion = item.SourceRegions.FirstOrDefault();
+                var thumbnailUrl = firstRegion != null
+                    ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=small"
+                    : null;
+                var imageUrl = firstRegion != null
+                    ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=medium"
+                    : null;
+
+                return new MistakeItem
                 {
                     Id = item.Id,
-                    Status = (int)item.Status,
+                    ReviewStatus = (int)item.ReviewStatus,
+                    SourceUploadId = item.SourceUploadId,
                     CreatedAt = item.CreatedAt,
                     Subject = item.Subject,
                     SubjectName = Mappings.SubjectToName(item.Subject),
@@ -99,40 +298,14 @@ public class MistakeController : ControllerBase
                     GradeName = Mappings.GradeToName(item.Grade),
                     Type = item.Type,
                     ErrorTypeName = Mappings.ErrorTypeToName(item.Type),
+                    ThumbnailUrl = thumbnailUrl,
+                    ImageUrl = imageUrl,
+                    ImageCount = item.SourceRegions.Count,
+                    ThumbnailUrls = item.SourceRegions
+                        .Select(r => $"/api/image?path={Uri.EscapeDataString(r.SourceImagePath)}&size=small")
+                        .ToList(),
                 };
-
-                try
-                {
-                    var detailResponse = await _mistakeClient.GetMistakeAsync(new GetMistakeRequest
-                    {
-                        MistakeId = item.Id,
-                        StudentId = studentId,
-                    }, cancellationToken: cancellationToken);
-
-                    var images = detailResponse.Detail?.OriginalImages ?? [];
-                    mistakeItem.ImageCount = images.Count;
-
-                    if (images.Count > 0)
-                    {
-                        mistakeItem.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(images[0])}&size=small";
-                        mistakeItem.ImageUrl = $"/api/image?path={Uri.EscapeDataString(images[0])}&size=medium";
-                        mistakeItem.ThumbnailUrls = images
-                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
-                            .ToList();
-                    }
-
-                    mistakeItem.Description = detailResponse.Detail?.Comments;
-                }
-                catch (RpcException ex)
-                {
-                    _logger.LogDebug(ex, "获取错题详情失败, Id: {Id}", item.Id);
-                }
-
-                return mistakeItem;
             }).ToList();
-
-            var detailResults = await Task.WhenAll(detailTasks);
-            items.AddRange(detailResults);
 
             return Ok(new MistakeListResponse
             {
@@ -154,79 +327,49 @@ public class MistakeController : ControllerBase
     [HttpGet("{id}")]
     public async Task<IActionResult> GetMistake(string id, CancellationToken cancellationToken)
     {
-        var studentId = Request.Query["studentId"].ToString();
-
-        var teacherSubject = GetTeacherSubject();
-        if (teacherSubject <= 0)
-        {
-            return Ok(new MistakeDetailResponse
-            {
-                Success = false,
-                Message = "教师未分配科目，请联系管理员"
-            });
-        }
-
         try
         {
-            var grpcRequest = new GetMistakeRequest
-            {
-                MistakeId = id,
-            };
-            if (!string.IsNullOrWhiteSpace(studentId))
-            {
-                grpcRequest.StudentId = studentId;
-            }
+            var grpcResponse = await _mistakeClient.GetMistakeItemAsync(
+                new IdRequest { Id = id },
+                cancellationToken: cancellationToken);
 
-            var grpcResponse = await _mistakeClient.GetMistakeAsync(grpcRequest, cancellationToken: cancellationToken);
-
-            if (grpcResponse.Mistake == null)
+            var detail = new MistakeItemReviewDetail
             {
-                return Ok(new MistakeDetailResponse
+                Id = grpcResponse.Id,
+                StudentId = grpcResponse.StudentId,
+                Subject = grpcResponse.Subject,
+                SubjectName = Mappings.SubjectToName(grpcResponse.Subject),
+                Grade = grpcResponse.Grade,
+                GradeName = Mappings.GradeToName(grpcResponse.Grade),
+                SourceUploadId = grpcResponse.SourceUploadId,
+                SourceRegions = grpcResponse.SourceRegions.Select(r => new SourceRegionItem
                 {
-                    Success = false,
-                    Message = "错题不存在"
-                });
-            }
-
-            if (grpcResponse.Mistake.Subject != teacherSubject)
-            {
-                return Ok(new MistakeDetailResponse
-                {
-                    Success = false,
-                    Message = "您没有该科目的查看权限"
-                });
-            }
-
-            var mistakeDetail = new MistakeDetailItem
-            {
-                Id = grpcResponse.Mistake.Id,
-                StudentId = grpcResponse.Mistake.StudentId,
-                Status = (int)grpcResponse.Mistake.Status,
-                Subject = grpcResponse.Mistake.Subject,
-                SubjectName = Mappings.SubjectToName(grpcResponse.Mistake.Subject),
-                Grade = grpcResponse.Mistake.Grade,
-                GradeName = Mappings.GradeToName(grpcResponse.Mistake.Grade),
-                Type = grpcResponse.Mistake.Type,
-                ErrorTypeName = Mappings.ErrorTypeToName(grpcResponse.Mistake.Type),
-                CreatedAt = grpcResponse.Mistake.CreatedAt,
+                    SourceImagePath = r.SourceImagePath,
+                    BoundingBox = r.BoundingBox != null
+                        ? new BoundingBoxItem
+                        {
+                            X1 = r.BoundingBox.X1,
+                            Y1 = r.BoundingBox.Y1,
+                            X2 = r.BoundingBox.X2,
+                            Y2 = r.BoundingBox.Y2
+                        }
+                        : null
+                }).ToList(),
+                ReviewStatus = (int)grpcResponse.ReviewStatus,
+                ReviewStatusName = Mappings.ReviewStatusToName((int)grpcResponse.ReviewStatus),
+                ReviewerId = grpcResponse.ReviewerId,
+                ReviewedAt = grpcResponse.ReviewedAt,
+                ReviewComment = grpcResponse.ReviewComment,
+                Type = grpcResponse.Type,
+                ErrorTypeName = Mappings.ErrorTypeToName(grpcResponse.Type),
+                CreatedAt = grpcResponse.CreatedAt,
             };
 
-            if (grpcResponse.Detail != null)
-            {
-                mistakeDetail.OriginalImages = grpcResponse.Detail.OriginalImages.ToList();
-                mistakeDetail.ThumbnailUrls = grpcResponse.Detail.OriginalImages
-                    .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
-                    .ToList();
-                mistakeDetail.ImageUrls = grpcResponse.Detail.OriginalImages
-                    .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
-                    .ToList();
-                mistakeDetail.Comments = grpcResponse.Detail.Comments;
-            }
-
-            return Ok(new MistakeDetailResponse
+            return Ok(new UploadReviewDetailResponse
             {
                 Success = true,
-                Data = mistakeDetail
+                SourceUploadId = grpcResponse.SourceUploadId,
+                Items = new List<MistakeItemReviewDetail> { detail },
             });
         }
         catch (RpcException ex)
@@ -235,90 +378,9 @@ public class MistakeController : ControllerBase
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
+}
 
-    [HttpPost("return")]
-    public async Task<IActionResult> ReturnMistake([FromBody] TeacherReturnMistakeRequest request, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(request.MistakeId))
-        {
-            return BadRequest(new { success = false, message = "缺少错题ID" });
-        }
-
-        var teacherSubject = GetTeacherSubject();
-        if (teacherSubject <= 0)
-        {
-            return BadRequest(new { success = false, message = "教师未分配科目，请联系管理员" });
-        }
-
-        try
-        {
-            var grpcRequest = new Ruoyu.Study.Mistake.Contract.Protos.ReturnMistakeRequest
-            {
-                MistakeId = request.MistakeId,
-                ReturnReason = request.Comment ?? string.Empty,
-            };
-
-            var grpcResponse = await _mistakeClient.ReturnMistakeAsync(grpcRequest, cancellationToken: cancellationToken);
-
-            if (!grpcResponse.Success)
-            {
-                return Ok(new { success = false, message = grpcResponse.ErrorMessage });
-            }
-
-            return Ok(new { success = true });
-        }
-        catch (RpcException ex)
-        {
-            _logger.LogError(ex, "退回错题失败, MistakeId: {MistakeId}", request.MistakeId);
-            return StatusCode(StatusCodes.Status502BadGateway);
-        }
-    }
-
-    [HttpPost("confirm")]
-    public async Task<IActionResult> ConfirmMistake([FromBody] TeacherConfirmMistakeRequest request, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(request.MistakeId))
-        {
-            return BadRequest(new { success = false, message = "缺少错题ID" });
-        }
-
-        var teacherSubject = GetTeacherSubject();
-        if (teacherSubject <= 0)
-        {
-            return BadRequest(new { success = false, message = "教师未分配科目，请联系管理员" });
-        }
-
-        try
-        {
-            var grpcRequest = new MarkMistakeProcessedRequest
-            {
-                Id = request.MistakeId,
-            };
-
-            var grpcResponse = await _mistakeClient.MarkMistakeProcessedAsync(grpcRequest, cancellationToken: cancellationToken);
-
-            if (!grpcResponse.Success)
-            {
-                return Ok(new { success = false, message = grpcResponse.ErrorMessage });
-            }
-
-            return Ok(new { success = true });
-        }
-        catch (RpcException ex)
-        {
-            _logger.LogError(ex, "确认错题失败, MistakeId: {MistakeId}", request.MistakeId);
-            return StatusCode(StatusCodes.Status502BadGateway);
-        }
-    }
-
-    public class TeacherReturnMistakeRequest
-    {
-        public string? MistakeId { get; set; }
-        public string? Comment { get; set; }
-    }
-
-    public class TeacherConfirmMistakeRequest
-    {
-        public string? MistakeId { get; set; }
-    }
+public class CompleteReviewApiRequest
+{
+    public string SourceUploadId { get; set; } = string.Empty;
 }

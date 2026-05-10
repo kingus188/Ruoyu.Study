@@ -1,0 +1,355 @@
+<template>
+  <div class="pending-review-wrapper">
+    <div class="review-stats">
+      <div class="review-badge">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>待审核</span>
+      </div>
+      <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条待审核</span>
+    </div>
+
+    <div class="review-list-container">
+      <Transition name="content-fade" mode="out-in">
+        <div v-if="isLoading" key="loading" class="loading-state">
+          <div class="global-spinner"></div>
+          <span>加载中...</span>
+        </div>
+        <div v-else-if="uploadList.length === 0" key="empty" class="empty-state">
+          <div class="empty-icon-wrapper">
+            <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+              <polyline points="22 4 12 14.01 9 11.01"/>
+            </svg>
+          </div>
+          <p class="empty-title">暂无待审核记录</p>
+        </div>
+        <TransitionGroup v-else key="list" name="list" tag="div" class="list-items-wrapper">
+          <div
+            v-for="(item, index) in uploadList"
+            :key="item.sourceUploadId"
+            class="review-card"
+            :style="{ '--stagger-index': index }"
+            @click="$emit('review-upload', item.sourceUploadId)"
+          >
+            <div class="review-card-main">
+              <div class="review-card-header">
+                <span class="subject-tag">{{ item.subjectName }}</span>
+                <span class="grade-tag">{{ item.gradeName }}</span>
+              </div>
+              <div class="review-card-meta">
+                <span class="pending-count">{{ item.pendingCount }} 道待审核</span>
+                <span class="review-time">{{ formatTime(item.earliestCreatedAt) }}</span>
+              </div>
+            </div>
+            <div class="review-card-arrow">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="9 18 15 12 9 6"/>
+              </svg>
+            </div>
+          </div>
+        </TransitionGroup>
+      </Transition>
+    </div>
+
+    <div v-if="totalPages > 1" class="pagination">
+      <button class="page-btn" :disabled="currentPage === 1" @click="goToPage(currentPage - 1)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+        <span class="page-btn-text">上一页</span>
+      </button>
+      <div class="page-indicator">
+        <span class="page-current">{{ currentPage }}</span>
+        <span class="page-separator">/</span>
+        <span class="page-total">{{ totalPages }}</span>
+      </div>
+      <button class="page-btn" :disabled="currentPage === totalPages" @click="goToPage(currentPage + 1)">
+        <span class="page-btn-text">下一页</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
+import { useAuth } from '@/composables/useAuth'
+import type { PendingReviewUpload } from '@/types'
+import { formatTime } from '@/utils/record'
+
+defineEmits<{ 'review-upload': [sourceUploadId: string] }>()
+
+const { apiFetch } = useAuth()
+
+const uploadList = ref<PendingReviewUpload[]>([])
+const isLoading = ref(false)
+const totalCount = ref(0)
+const currentPage = ref(1)
+const pageSize = ref(10)
+const totalPages = ref(0)
+
+onMounted(() => { loadPendingReviews() })
+
+defineExpose({ refresh: loadPendingReviews })
+
+const goToPage = (page: number) => {
+  if (page < 1 || page > totalPages.value) return
+  currentPage.value = page
+  loadPendingReviews()
+}
+
+const loadPendingReviews = async () => {
+  isLoading.value = true
+  try {
+    const params = new URLSearchParams({
+      page: currentPage.value.toString(),
+      pageSize: pageSize.value.toString(),
+    })
+    const response = await apiFetch(`/api/mistake/pending-reviews?${params}`)
+    const result = await response.json()
+    if (result.success) {
+      uploadList.value = result.data || []
+      totalCount.value = result.total || 0
+      totalPages.value = result.totalPages || 0
+    } else {
+      uploadList.value = []
+      totalCount.value = 0
+      totalPages.value = 0
+    }
+  } catch {
+    uploadList.value = []
+  } finally {
+    isLoading.value = false
+  }
+}
+</script>
+
+<style scoped>
+.pending-review-wrapper {
+  width: min(720px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.review-stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  margin-bottom: 4px;
+}
+
+.review-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background: var(--color-accent-orange);
+  color: #ffffff;
+  border-radius: var(--radius-full);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+.stats-total strong {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.review-list-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.review-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition: all 0.25s var(--ease-out-expo);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.review-card:active {
+  transform: scale(0.98);
+  background: var(--color-surface-subtle);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .review-card:hover {
+    border-color: var(--color-border-hover);
+    box-shadow: var(--shadow-rest);
+  }
+}
+
+.review-card-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.review-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.subject-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  background: var(--color-brand);
+  color: #ffffff;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.grade-tag {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+.review-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.pending-count {
+  color: var(--color-accent-orange);
+  font-weight: 600;
+}
+
+.review-time {
+  color: var(--color-text-muted);
+}
+
+.review-card-arrow {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 20px;
+  gap: 16px;
+}
+
+.empty-icon-wrapper {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: var(--color-surface-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-icon {
+  width: 40px;
+  height: 40px;
+  stroke: var(--color-accent-green);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.empty-title {
+  font-size: 15px;
+  color: var(--color-text-tertiary);
+  font-weight: 500;
+}
+
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 20px;
+  gap: 12px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px 0;
+}
+
+.page-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.25s var(--ease-out-expo);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.page-btn:active:not(:disabled) {
+  transform: scale(0.97);
+  background: var(--color-surface-subtle);
+}
+
+.page-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.page-btn-text { display: none; }
+@media (min-width: 480px) { .page-btn-text { display: inline; } }
+
+.page-indicator {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--color-text-muted);
+  min-width: 56px;
+  justify-content: center;
+}
+
+.page-current { color: var(--color-text-primary); font-weight: 600; }
+.page-separator { margin: 0 2px; }
+.page-total { color: var(--color-text-tertiary); }
+
+.list-items-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.list-enter-active, .list-leave-active { transition: all 0.4s var(--ease-out-expo); }
+.list-enter-from { opacity: 0; transform: translateY(16px) scale(0.98); }
+.list-leave-to { opacity: 0; transform: translateY(-12px) scale(0.98); }
+
+.content-fade-enter-active, .content-fade-leave-active { transition: all 0.4s var(--ease-out-expo); }
+.content-fade-enter-from { opacity: 0; transform: translateY(10px); }
+.content-fade-leave-to { opacity: 0; transform: translateY(-6px); }
+</style>

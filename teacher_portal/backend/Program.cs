@@ -114,30 +114,6 @@ builder.Services.AddSingleton(sp =>
 
 builder.Services.AddSingleton(sp =>
 {
-    var grpcUrl = builder.Configuration["StudentService:GrpcUrl"] ?? "http://localhost:5005";
-    var logger = sp.GetRequiredService<ILogger<Program>>();
-    logger.LogInformation("Connecting to Student Learning gRPC: {Url}", grpcUrl);
-
-    var handler = new SocketsHttpHandler
-    {
-        ConnectTimeout = TimeSpan.FromSeconds(5),
-        MaxConnectionsPerServer = 10,
-        PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        EnableMultipleHttp2Connections = true,
-    };
-
-    var channel = GrpcChannel.ForAddress(grpcUrl, new GrpcChannelOptions
-    {
-        HttpHandler = handler,
-        MaxRetryAttempts = 3,
-    });
-
-    return new StudentLearningGrpcService.StudentLearningGrpcServiceClient(channel);
-});
-
-builder.Services.AddSingleton(sp =>
-{
     var grpcUrl = builder.Configuration["MistakeService:GrpcUrl"] ?? "http://localhost:5003";
     var logger = sp.GetRequiredService<ILogger<Program>>();
     logger.LogInformation("Connecting to Mistake gRPC: {Url}", grpcUrl);

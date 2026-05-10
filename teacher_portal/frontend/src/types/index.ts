@@ -61,3 +61,44 @@ export interface RecordItem {
   createdAt: string
   [key: string]: unknown
 }
+
+export interface PendingReviewUpload {
+  sourceUploadId: string
+  studentId: string
+  subject: number
+  subjectName: string
+  grade: number
+  gradeName: string
+  pendingCount: number
+  totalCount: number
+  earliestCreatedAt: string
+}
+
+export interface SourceRegion {
+  sourceImagePath: string
+  boundingBox?: {
+    x1: number
+    y1: number
+    x2: number
+    y2: number
+  }
+}
+
+export interface MistakeItemReview {
+  id: string
+  studentId: string
+  subject: number
+  subjectName: string
+  grade: number
+  gradeName: string
+  sourceUploadId: string
+  sourceRegions: SourceRegion[]
+  reviewStatus: number
+  reviewStatusName: string
+  reviewerId: string
+  reviewedAt: string
+  reviewComment: string
+  type: number
+  errorTypeName: string
+  createdAt: string
+}

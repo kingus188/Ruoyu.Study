@@ -35,6 +35,17 @@
         </div>
       </div>
 
+      <button class="pending-review-btn" @click="showPendingReview = true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 11l3 3L22 4"/>
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+        </svg>
+        <span>错题审核</span>
+        <svg class="btn-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </button>
+
       <button v-if="selectedStudent" class="mistake-list-btn" @click="showMistakeList = true">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
@@ -91,6 +102,26 @@
       <RecordList ref="recordListRef" />
     </BaseDrawer>
 
+    <BaseDrawer :visible="showPendingReview" max-width="800px" @close="showPendingReview = false">
+      <template #header>
+        <CloseButton @click="showPendingReview = false" />
+      </template>
+      <div class="drawer-header-title">
+        <h2 class="drawer-title">错题审核</h2>
+      </div>
+      <ReviewDetail
+        v-if="reviewingUploadId"
+        :source-upload-id="reviewingUploadId"
+        @back="reviewingUploadId = null"
+        @completed="handleReviewCompleted"
+      />
+      <PendingReviewList
+        v-else
+        ref="pendingReviewRef"
+        @review-upload="handleReviewUpload"
+      />
+    </BaseDrawer>
+
     <Transition name="toast">
       <div v-if="showNoStudentTip" class="no-student-tip">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -142,6 +173,8 @@ import StudentSelector from './components/StudentSelector.vue'
 import BaseDrawer from './components/BaseDrawer.vue'
 import CloseButton from './components/CloseButton.vue'
 import RecordList from './components/RecordList.vue'
+import PendingReviewList from './components/PendingReviewList.vue'
+import ReviewDetail from './components/ReviewDetail.vue'
 import { useAuth } from './composables/useAuth'
 import { useToast } from './composables/useToast'
 
@@ -152,6 +185,9 @@ const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
 const showMistakeList = ref(false)
 const recordListRef = ref<InstanceType<typeof RecordList> | null>(null)
+const showPendingReview = ref(false)
+const reviewingUploadId = ref<string | null>(null)
+const pendingReviewRef = ref<InstanceType<typeof PendingReviewList> | null>(null)
 const showSsoError = ref(false)
 const ssoErrorMessage = ref('')
 
@@ -214,6 +250,15 @@ watch([isLoggedIn, hasStudent], ([loggedIn, hasStu]) => {
 const dismissTip = () => {
   showNoStudentTip.value = false
   tipDismissed.value = true
+}
+
+const handleReviewUpload = (sourceUploadId: string) => {
+  reviewingUploadId.value = sourceUploadId
+}
+
+const handleReviewCompleted = () => {
+  reviewingUploadId.value = null
+  pendingReviewRef.value?.refresh()
 }
 </script>
 
@@ -407,6 +452,39 @@ const dismissTip = () => {
 .mistake-list-btn:active .btn-arrow {
   transform: translateX(3px);
   opacity: 0.8;
+}
+
+.pending-review-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 52px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.35s var(--ease-out-expo);
+  letter-spacing: 0.02em;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pending-review-btn:active {
+  transform: scale(0.97);
+  box-shadow: var(--shadow-active);
+  transition-duration: 0.1s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pending-review-btn:hover {
+    border-color: var(--color-border-hover);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-hover);
+  }
 }
 
 .logout-btn {
