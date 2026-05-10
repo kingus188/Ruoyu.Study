@@ -280,6 +280,14 @@ const imageUrls = computed(() => {
   return []
 })
 
+watch(imageUrls, (newUrls) => {
+  if (newUrls.length === 0) {
+    currentImageIndex.value = 0
+  } else if (currentImageIndex.value >= newUrls.length) {
+    currentImageIndex.value = newUrls.length - 1
+  }
+})
+
 const thumbnailUrls = computed(() => {
   if (props.detailData?.thumbnailUrls) return props.detailData.thumbnailUrls
   if (props.detailData?.imageUrls) return props.detailData.imageUrls

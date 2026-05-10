@@ -190,7 +190,11 @@ const processFiles = async (files: File[]) => {
   const newItems = toProcess.map(createImageItem)
   imageList.value.push(...newItems)
 
-  await checkDuplicates(newItems)
+  try {
+    await checkDuplicates(newItems)
+  } catch {
+    newItems.forEach(i => { const ri = findItem(i.id); if (ri) ri.status = 'pending' })
+  }
 }
 
 const findItem = (id: string) => imageList.value.find(i => i.id === id)
@@ -232,7 +236,7 @@ const checkDuplicates = async (items: ImageItem[]) => {
     }
 
     const result = await response.json()
-    const serverResults = result.results || []
+    const serverResults = result.Results || result.results || []
 
     let dupCount = 0
     for (let i = 0; i < items.length; i++) {
