@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
 
@@ -104,6 +105,8 @@ public class UploadAnalysisWorker : BackgroundService
         var uploadRecordRepo = scope.ServiceProvider.GetRequiredService<IImageUploadRecordRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         var analyzer = scope.ServiceProvider.GetRequiredService<IUploadAnalyzer>();
+        var dispatcher = scope.ServiceProvider.GetRequiredService<IUploadDispatcher>();
+        var studentProfileRepo = scope.ServiceProvider.GetRequiredService<IStudentProfileRepository>();
 
         var record = await uploadRecordRepo.GetByIdAsync(recordId).ConfigureAwait(false);
         if (record == null)
@@ -150,6 +153,12 @@ public class UploadAnalysisWorker : BackgroundService
             catch (DbUpdateConcurrencyException)
             {
                 _logger.LogWarning("Upload record {RecordId} has been modified by another instance after analysis", recordId);
+                return;
+            }
+
+            if (classification == UploadClassification.Homework || classification == UploadClassification.Mistake)
+            {
+                await DispatchAndDeleteAsync(record, classification, uploadRecordRepo, unitOfWork, dispatcher, studentProfileRepo).ConfigureAwait(false);
             }
         }
         catch (Exception ex)
@@ -167,6 +176,73 @@ public class UploadAnalysisWorker : BackgroundService
             {
                 _logger.LogWarning("Failed to mark upload record {RecordId} as failed due to concurrency", recordId);
             }
+        }
+    }
+
+    private async Task DispatchAndDeleteAsync(
+        ImageUploadRecordModel record,
+        UploadClassification classification,
+        IImageUploadRecordRepository uploadRecordRepo,
+        IUnitOfWork unitOfWork,
+        IUploadDispatcher dispatcher,
+        IStudentProfileRepository studentProfileRepo)
+    {
+        var studentId = record.StudentId;
+
+        if (string.IsNullOrWhiteSpace(studentId) || studentId == Guid.Empty.ToString())
+        {
+            _logger.LogWarning(
+                "Cannot dispatch upload record {RecordId}: studentId is invalid or empty",
+                record.Id);
+            return;
+        }
+
+        int grade = 0;
+        if (Guid.TryParse(studentId, out var studentGuid))
+        {
+            var profile = await studentProfileRepo.GetByIdAsync(studentGuid).ConfigureAwait(false);
+            if (profile != null)
+            {
+                grade = (int)profile.Grade;
+            }
+        }
+
+        int subject = 0;
+        bool dispatchResult;
+
+        if (classification == UploadClassification.Homework)
+        {
+            dispatchResult = await dispatcher.DispatchToHomeworkAsync(
+                studentId, subject, grade, record.ImagePaths, record.Comments).ConfigureAwait(false);
+        }
+        else
+        {
+            dispatchResult = await dispatcher.DispatchToMistakeAsync(
+                studentId, subject, grade, record.ImagePaths, record.Comments).ConfigureAwait(false);
+        }
+
+        if (dispatchResult)
+        {
+            try
+            {
+                await uploadRecordRepo.DeleteAsync(record.Id).ConfigureAwait(false);
+                await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
+                _logger.LogInformation(
+                    "Deleted upload record {RecordId} after successful {Classification} dispatch",
+                    record.Id, classification);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Failed to delete upload record {RecordId} after dispatch, record will remain as Completed",
+                    record.Id);
+            }
+        }
+        else
+        {
+            _logger.LogWarning(
+                "Upload record {RecordId} dispatch failed, keeping record as Completed with {Classification} classification",
+                record.Id, classification);
         }
     }
 }

@@ -1,0 +1,60 @@
+using Microsoft.EntityFrameworkCore;
+using Ruoyu.Study.Homework.Database;
+using Ruoyu.Study.Homework.Database.Repositories;
+using Ruoyu.Study.Homework.Domain.Repositories;
+using Ruoyu.Study.Homework.Domain.Services;
+using Ruoyu.Study.Homework.Service;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var grpcPort = builder.Configuration.GetValue<int?>("Endpoints:Grpc") ?? 5008;
+var httpPort = builder.Configuration.GetValue<int?>("Endpoints:Http") ?? 5009;
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.ListenAnyIP(grpcPort, listenOptions =>
+    {
+        listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http2;
+    });
+
+    options.ListenAnyIP(httpPort, listenOptions =>
+    {
+        listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
+    });
+});
+
+builder.Services.AddGrpc(options =>
+{
+    options.MaxReceiveMessageSize = 100 * 1024 * 1024;
+    options.MaxSendMessageSize = 100 * 1024 * 1024;
+});
+builder.Services.AddDbContext<HomeworkDbContext>(options =>
+{
+    var connectionString = builder.Configuration.GetConnectionString("Default");
+    if (string.IsNullOrWhiteSpace(connectionString))
+    {
+        throw new ArgumentException("PostgreSQL connection string is required.");
+    }
+
+    options.UseNpgsql(connectionString);
+});
+
+builder.Services.AddScoped<IHomeworkRepository, HomeworkRepository>();
+builder.Services.AddScoped<IHomeworkDetailRepository, HomeworkDetailRepository>();
+builder.Services.AddScoped<IHomeworkProcessLogRepository, HomeworkProcessLogRepository>();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped<HomeworkDomainService>();
+
+var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<HomeworkDbContext>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    await DatabaseInitializer.InitializeAsync(dbContext, logger);
+}
+
+app.MapGrpcService<HomeworkServiceImpl>();
+app.MapGet("/", () => "Homework gRPC host is running.");
+
+app.Run();

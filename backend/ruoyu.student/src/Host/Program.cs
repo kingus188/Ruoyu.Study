@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Ruoyu.Study.Common.Oss;
+using Ruoyu.Study.Homework.Contract.Protos;
+using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Database.Repositories;
 using Ruoyu.Study.Student.Domain.Repositories;
@@ -46,6 +48,20 @@ builder.Services.AddScoped<ImageUploadDomainService>();
 
 builder.Services.AddSingleton<IUploadAnalysisQueue, UploadAnalysisQueue>();
 builder.Services.AddSingleton<IUploadAnalyzer, PlaceholderUploadAnalyzer>();
+
+var homeworkServiceAddress = builder.Configuration.GetValue<string>("HomeworkService:Address") ?? "http://localhost:5008";
+builder.Services.AddGrpcClient<HomeworkGrpcService.HomeworkGrpcServiceClient>(options =>
+{
+    options.Address = new Uri(homeworkServiceAddress);
+});
+
+var mistakeServiceAddress = builder.Configuration.GetValue<string>("MistakeService:Address") ?? "http://localhost:5006";
+builder.Services.AddGrpcClient<MistakeGrpcService.MistakeGrpcServiceClient>(options =>
+{
+    options.Address = new Uri(mistakeServiceAddress);
+});
+
+builder.Services.AddScoped<IUploadDispatcher, GrpcUploadDispatcher>();
 builder.Services.AddHostedService<UploadAnalysisWorker>();
 
 builder.Services.AddGrpc(options =>

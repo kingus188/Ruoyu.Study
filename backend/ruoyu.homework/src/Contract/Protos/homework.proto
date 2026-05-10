@@ -1,0 +1,95 @@
+syntax = "proto3";
+
+package ruoyu.study.homework.v1;
+
+import "Protos/homework.common.proto";
+
+option csharp_namespace = "Ruoyu.Study.Homework.Contract.Protos";
+
+service HomeworkGrpcService {
+  rpc CreateHomework(CreateHomeworkRequest) returns (CreateHomeworkResponse);
+  rpc GetHomework(GetHomeworkRequest) returns (GetHomeworkResponse);
+  rpc GetHomeworkList(GetHomeworkListRequest) returns (HomeworkPageResult);
+  rpc UpdateHomework(UpdateHomeworkRequest) returns (BoolResponse);
+  rpc DeleteHomework(IdRequest) returns (BoolResponse);
+  rpc SubmitHomework(SubmitHomeworkRequest) returns (BoolResponse);
+  rpc ReviewHomework(ReviewHomeworkRequest) returns (BoolResponse);
+  rpc LogHomeworkProcess(LogHomeworkProcessRequest) returns (BoolResponse);
+  rpc GetHomeworkProcessHistory(IdRequest) returns (ProcessLogListResponse);
+}
+
+message CreateHomeworkRequest {
+  string student_id = 1;
+  int32 subject = 2;
+  int32 grade = 3;
+  string title = 4;
+  repeated string image_paths = 5;
+  string comments = 6;
+  string deadline = 7;
+}
+
+message CreateHomeworkResponse {
+  bool success = 1;
+  string error_message = 2;
+  string homework_id = 3;
+}
+
+message GetHomeworkRequest {
+  string homework_id = 1;
+  string student_id = 2;
+}
+
+message GetHomeworkResponse {
+  HomeworkDto homework = 1;
+  HomeworkDetailDto detail = 2;
+}
+
+message GetHomeworkListRequest {
+  string student_id = 1;
+  int32 subject = 2;
+  int32 grade = 3;
+  HomeworkStatus status = 4;
+  int32 page = 5;
+  int32 size = 6;
+  string start_date = 7;
+  string end_date = 8;
+}
+
+message HomeworkPageResult {
+  repeated HomeworkDto items = 1;
+  PageMeta page_meta = 2;
+}
+
+message UpdateHomeworkRequest {
+  string homework_id = 1;
+  string title = 2;
+  int32 subject = 3;
+  int32 grade = 4;
+  string comments = 5;
+  string deadline = 6;
+}
+
+message SubmitHomeworkRequest {
+  string homework_id = 1;
+  string student_id = 2;
+  repeated string image_paths = 3;
+  string comments = 4;
+}
+
+message ReviewHomeworkRequest {
+  string homework_id = 1;
+  string reviewer_id = 2;
+  string review_comments = 3;
+  int32 score = 4;
+}
+
+message LogHomeworkProcessRequest {
+  string homework_id = 1;
+  string student_id = 2;
+  ProcessAction action = 3;
+  string details = 4;
+}
+
+message ProcessLogListResponse {
+  repeated ProcessLogDto logs = 1;
+}

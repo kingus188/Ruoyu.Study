@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Grpc.Core;
+using Microsoft.Extensions.Logging;
+using Ruoyu.Study.Homework.Contract.Protos;
+using Ruoyu.Study.Mistake.Contract.Protos;
+using Ruoyu.Study.Student.Domain.Services;
+
+namespace Ruoyu.Study.Student.Host.Services;
+
+public class GrpcUploadDispatcher : IUploadDispatcher
+{
+    private readonly HomeworkGrpcService.HomeworkGrpcServiceClient _homeworkClient;
+    private readonly MistakeGrpcService.MistakeGrpcServiceClient _mistakeClient;
+    private readonly ILogger<GrpcUploadDispatcher> _logger;
+
+    public GrpcUploadDispatcher(
+        HomeworkGrpcService.HomeworkGrpcServiceClient homeworkClient,
+        MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
+        ILogger<GrpcUploadDispatcher> logger)
+    {
+        _homeworkClient = homeworkClient;
+        _mistakeClient = mistakeClient;
+        _logger = logger;
+    }
+
+    public async Task<bool> DispatchToHomeworkAsync(
+        string studentId, int subject, int grade, List<string> imagePaths, string? comments)
+    {
+        try
+        {
+            var request = new CreateHomeworkRequest
+            {
+                StudentId = studentId,
+                Subject = subject,
+                Grade = grade,
+                Comments = comments ?? string.Empty
+            };
+            request.ImagePaths.AddRange(imagePaths);
+
+            var response = await _homeworkClient.CreateHomeworkAsync(request);
+
+            if (response.Success)
+            {
+                _logger.LogInformation(
+                    "Dispatched upload record to homework service: HomeworkId={HomeworkId}",
+                    response.HomeworkId);
+                return true;
+            }
+
+            _logger.LogWarning(
+                "Failed to dispatch upload record to homework service: {ErrorMessage}",
+                response.ErrorMessage);
+            return false;
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex,
+                "gRPC error dispatching upload record to homework service: {StatusCode} - {Detail}",
+                ex.StatusCode, ex.Status.Detail);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error dispatching upload record to homework service");
+            return false;
+        }
+    }
+
+    public async Task<bool> DispatchToMistakeAsync(
+        string studentId, int subject, int grade, List<string> imagePaths, string? comments)
+    {
+        try
+        {
+            var request = new CreateMistakeRequest
+            {
+                StudentId = studentId,
+                Subject = subject,
+                Grade = grade,
+                Comments = comments ?? string.Empty
+            };
+            request.ImagePaths.AddRange(imagePaths);
+
+            var response = await _mistakeClient.CreateMistakeAsync(request);
+
+            if (response.Success)
+            {
+                _logger.LogInformation(
+                    "Dispatched upload record to mistake service: MistakeId={MistakeId}",
+                    response.MistakeId);
+                return true;
+            }
+
+            _logger.LogWarning(
+                "Failed to dispatch upload record to mistake service: {ErrorMessage}",
+                response.ErrorMessage);
+            return false;
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex,
+                "gRPC error dispatching upload record to mistake service: {StatusCode} - {Detail}",
+                ex.StatusCode, ex.Status.Detail);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error dispatching upload record to mistake service");
+            return false;
+        }
+    }
+}

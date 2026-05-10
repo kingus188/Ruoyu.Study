@@ -1,0 +1,63 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using System.Linq;
+using System.Text.Json;
+using Ruoyu.Study.Homework.Database.Entities;
+
+namespace Ruoyu.Study.Homework.Database;
+
+public class HomeworkDbContext : DbContext
+{
+    public HomeworkDbContext(DbContextOptions<HomeworkDbContext> options) : base(options)
+    {
+    }
+
+    public DbSet<HomeworkEntity> Homeworks { get; set; } = null!;
+    public DbSet<HomeworkDetailEntity> HomeworkDetails { get; set; } = null!;
+    public DbSet<HomeworkProcessLogEntity> HomeworkProcessLogs { get; set; } = null!;
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<HomeworkEntity>(entity =>
+        {
+            entity.HasIndex(e => e.StudentId);
+            entity.HasIndex(e => new { e.StudentId, e.Subject, e.Grade, e.Status });
+            entity.HasIndex(e => e.Status);
+            entity.HasIndex(e => e.CreatedAt);
+
+            entity.HasOne<HomeworkDetailEntity>()
+                  .WithOne(d => d.Homework)
+                  .HasForeignKey<HomeworkDetailEntity>(d => d.HomeworkId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<HomeworkDetailEntity>(entity =>
+        {
+            entity.HasIndex(e => e.HomeworkId);
+
+            var imagePathsComparer = new ValueComparer<List<string>>(
+                (c1, c2) => c1 != null && c2 != null && c1.SequenceEqual(c2),
+                c => c.Aggregate(0, (a, v) => HashCode.Combine(a, v.GetHashCode())),
+                c => c.ToList());
+
+            entity.Property(e => e.ImagePaths)
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                    v => JsonSerializer.Deserialize<List<string>>(v, (JsonSerializerOptions?)null) ?? new List<string>())
+                .Metadata.SetValueComparer(imagePathsComparer);
+        });
+
+        modelBuilder.Entity<HomeworkProcessLogEntity>(entity =>
+        {
+            entity.HasIndex(e => new { e.HomeworkId, e.CreatedAt });
+            entity.HasIndex(e => e.CreatedAt);
+
+            entity.HasOne(e => e.Homework)
+                  .WithMany()
+                  .HasForeignKey(e => e.HomeworkId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+}
