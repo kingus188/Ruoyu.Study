@@ -238,11 +238,13 @@ public class UploadAnalysisWorker : BackgroundService
             }
 
             var dispatchResult = await dispatcher.DispatchToMistakeAsync(
-                studentId, subject, grade, record.ImagePaths, record.Comments).ConfigureAwait(false);
+                studentId, subject, grade, record.ImagePaths, record.Comments, record.Id.ToString()).ConfigureAwait(false);
 
             if (dispatchResult)
             {
-                await DeleteRecordAsync(record, uploadRecordRepo, unitOfWork).ConfigureAwait(false);
+                _logger.LogInformation(
+                    "Dispatched upload record {RecordId} to mistake service, keeping record for teacher review",
+                    record.Id);
             }
         }
     }

@@ -109,26 +109,27 @@ public class GrpcUploadDispatcher : IUploadDispatcher
     }
 
     public async Task<bool> DispatchToMistakeAsync(
-        string studentId, int subject, int grade, List<string> imagePaths, string? comments)
+        string studentId, int subject, int grade, List<string> imagePaths, string? comments, string sourceUploadId)
     {
         try
         {
-            var request = new CreateMistakeRequest
+            var request = new SubmitMistakeUploadRequest
             {
                 StudentId = studentId,
                 Subject = subject,
                 Grade = grade,
-                Comments = comments ?? string.Empty
+                Comments = comments ?? string.Empty,
+                SourceUploadId = sourceUploadId
             };
             request.ImagePaths.AddRange(imagePaths);
 
-            var response = await _mistakeClient.CreateMistakeAsync(request);
+            var response = await _mistakeClient.SubmitMistakeUploadAsync(request);
 
             if (response.Success)
             {
                 _logger.LogInformation(
-                    "Dispatched upload record to mistake service: MistakeId={MistakeId}",
-                    response.MistakeId);
+                    "Dispatched upload record to mistake service: {ItemCount} items created",
+                    response.CreatedItemIds.Count);
                 return true;
             }
 

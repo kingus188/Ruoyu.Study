@@ -120,23 +120,33 @@ public class DispatchRetryWorker : BackgroundService
             else
             {
                 dispatchResult = await dispatcher.DispatchToMistakeAsync(
-                    studentId, subject, grade, record.ImagePaths, record.Comments).ConfigureAwait(false);
+                    studentId, subject, grade, record.ImagePaths, record.Comments, record.Id.ToString()).ConfigureAwait(false);
             }
 
             if (dispatchResult)
             {
-                try
+                if (classification == UploadClassification.Homework)
                 {
-                    await uploadRecordRepo.DeleteAsync(record.Id).ConfigureAwait(false);
-                    await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
+                    try
+                    {
+                        await uploadRecordRepo.DeleteAsync(record.Id).ConfigureAwait(false);
+                        await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
+                        successCount++;
+                        _logger.LogInformation(
+                            "Retry succeeded: deleted upload record {RecordId} after successful dispatch",
+                            record.Id);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Failed to delete record {RecordId} after retry dispatch", record.Id);
+                    }
+                }
+                else
+                {
                     successCount++;
                     _logger.LogInformation(
-                        "Retry succeeded: deleted upload record {RecordId} after successful dispatch",
+                        "Retry succeeded: dispatched upload record {RecordId} to mistake service, keeping record for teacher review",
                         record.Id);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to delete record {RecordId} after retry dispatch", record.Id);
                 }
             }
         }
