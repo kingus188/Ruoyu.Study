@@ -51,7 +51,7 @@ public class MistakeController : ControllerBase
                 StudentId = studentId,
                 Page = page,
                 Size = pageSize,
-                ReviewStatus = ReviewStatus.ReviewStatusConfirmed,
+                ReviewStatus = ReviewStatus.Confirmed,
             };
             if (subjectVal > 0) grpcRequest.Subject = subjectVal;
             if (gradeVal > 0) grpcRequest.Grade = gradeVal;
@@ -151,7 +151,7 @@ public class MistakeController : ControllerBase
                 }
             });
         }
-        catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
+        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
         {
             return Ok(new MistakeDetailResponse
             {
@@ -190,7 +190,7 @@ public class MistakeController : ControllerBase
                 Message = "删除成功"
             });
         }
-        catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
+        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
         {
             return Ok(new MistakeDeleteResponse
             {
