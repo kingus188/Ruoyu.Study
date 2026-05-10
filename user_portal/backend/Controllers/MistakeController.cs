@@ -173,7 +173,7 @@ public class MistakeController : ControllerBase
         {
             var getResponse = await _mistakeClient.GetMistakeItemAsync(new IdRequest { Id = id }, cancellationToken: cancellationToken);
 
-            if (getResponse.ReviewStatus == ReviewStatus.ReviewStatusConfirmed)
+            if (getResponse.ReviewStatus == ReviewStatus.Confirmed)
             {
                 return Ok(new MistakeDeleteResponse
                 {
