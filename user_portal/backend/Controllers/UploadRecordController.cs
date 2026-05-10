@@ -406,4 +406,87 @@ public class UploadRecordController : ControllerBase
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
+
+    [HttpPost("upload-record/{id}/append-images")]
+    public async Task<IActionResult> AppendImages(string id, [FromBody] AppendImagesRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+        {
+            return BadRequest(new AppendImagesResponse
+            {
+                Success = false,
+                Message = "缺少学生ID"
+            });
+        }
+
+        if (request.PartIds == null || request.PartIds.Count == 0)
+        {
+            return BadRequest(new AppendImagesResponse
+            {
+                Success = false,
+                Message = "请至少上传一张图片"
+            });
+        }
+
+        var stagingPaths = new List<string>();
+
+        try
+        {
+            foreach (var partId in request.PartIds)
+            {
+                if (!partId.All(c => char.IsLetterOrDigit(c)))
+                {
+                    return BadRequest(new AppendImagesResponse
+                    {
+                        Success = false,
+                        Message = "无效的上传片段标识"
+                    });
+                }
+
+                var stagingPath = $"mistakes/staging/{partId}/upload.jpg";
+                stagingPaths.Add(stagingPath);
+            }
+
+            var grpcRequest = new AppendImagesToRecordRequest
+            {
+                RecordId = id,
+                StudentId = request.StudentId,
+            };
+            grpcRequest.StagingPaths.AddRange(stagingPaths);
+
+            var grpcResponse = await _studentClient.AppendImagesToRecordAsync(grpcRequest, cancellationToken: cancellationToken);
+
+            var response = new AppendImagesResponse
+            {
+                Success = grpcResponse.Success,
+                Message = grpcResponse.Success ? "追加成功" : grpcResponse.ErrorMessage,
+                ImageCount = grpcResponse.Record?.ImagePaths.Count ?? 0
+            };
+
+            foreach (var dup in grpcResponse.Duplicates)
+            {
+                response.Duplicates.Add(new DuplicateImageInfoItem
+                {
+                    ImageIndex = dup.ImageIndex,
+                    UploadRecordId = dup.UploadRecordId,
+                    CreatedAt = dup.CreatedAt
+                });
+            }
+
+            return Ok(response);
+        }
+        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
+        {
+            return Ok(new AppendImagesResponse
+            {
+                Success = false,
+                Message = "记录不存在或无权操作"
+            });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "追加图片服务调用失败, RecordId: {Id}", id);
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
 }

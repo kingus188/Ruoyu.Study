@@ -202,6 +202,25 @@
               删除此记录
             </button>
           </div>
+
+          <div v-if="canAppendImages" class="detail-actions">
+            <button class="detail-append-btn" @click="triggerAppendUpload" :disabled="isAppending">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              {{ isAppending ? '追加中...' : '追加图片' }}
+            </button>
+          </div>
+
+          <input
+            ref="appendFileInputRef"
+            type="file"
+            accept="image/*"
+            class="file-input"
+            multiple
+            @change="handleAppendFiles"
+          />
         </div>
       </div>
     </div>
@@ -210,6 +229,8 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import { useAuth } from '@/composables/useAuth'
+import { useToast } from '@/composables/useToast'
 import type { RecordItem } from '@/types'
 import { formatTime, formatDateTime, getScoreStatusClass, getScoreStatusText, getScoreRingOffset, getTaskEmoji, getTaskTypeLabel } from '@/utils/record'
 import BaseDrawer from './BaseDrawer.vue'
@@ -229,11 +250,17 @@ const emit = defineEmits<{
   'delete-record': [record: RecordItem]
   'mark-complete': [record: RecordItem]
   'open-preview': [urls: string[], index: number]
+  'images-appended': []
 }>()
+
+const { apiFetch, selectedStudent } = useAuth()
+const { showToast } = useToast()
 
 const currentImageIndex = ref(0)
 const thumbnailStrip = ref<HTMLElement | null>(null)
 const thumbnailItems = ref<HTMLElement[]>([])
+const appendFileInputRef = ref<HTMLInputElement | null>(null)
+const isAppending = ref(false)
 
 const displayRecord = computed<RecordItem>(() => {
   return props.detailData || props.record || {} as RecordItem
@@ -341,6 +368,85 @@ const openPdfNewTab = () => {
   const r = displayRecord.value
   if (!r?.pdfUrl) return
   window.open(r.pdfUrl, '_blank')
+}
+
+const canAppendImages = computed(() => {
+  const r = displayRecord.value
+  if (!r) return false
+  if (isTask.value) return false
+  if (r.type === 'mistake') return false
+  if (r.status === 'processing' || r.status === 'failed') return false
+  return true
+})
+
+const triggerAppendUpload = () => {
+  appendFileInputRef.value?.click()
+}
+
+const handleAppendFiles = async (e: Event) => {
+  const input = e.target as HTMLInputElement
+  const files = Array.from(input.files || []).filter(f => f.type.startsWith('image/'))
+  input.value = ''
+  if (files.length === 0) return
+
+  const r = displayRecord.value
+  if (!r?.id || !selectedStudent.value?.id) return
+
+  isAppending.value = true
+  const partIds: string[] = []
+  let failedCount = 0
+
+  for (const file of files) {
+    try {
+      const formData = new FormData()
+      formData.append('image', file)
+      const response = await apiFetch('/api/image/upload-part', {
+        method: 'POST',
+        body: formData,
+      })
+      if (!response.ok) {
+        failedCount++
+        continue
+      }
+      const result = await response.json()
+      partIds.push(result.partId)
+    } catch {
+      failedCount++
+    }
+  }
+
+  if (partIds.length === 0) {
+    showToast('所有图片上传失败，请重试', 'warning', 3000)
+    isAppending.value = false
+    return
+  }
+
+  try {
+    const appendResponse = await apiFetch(`/api/upload-record/${r.id}/append-images`, {
+      method: 'POST',
+      body: JSON.stringify({
+        studentId: selectedStudent.value.id,
+        partIds: partIds,
+      }),
+    })
+    const appendResult = await appendResponse.json()
+
+    if (appendResult.success) {
+      const appendedCount = partIds.length
+      if (failedCount > 0) {
+        showToast(`${appendedCount} 张追加成功，${failedCount} 张失败`, 'warning', 4000)
+      } else {
+        showToast(`成功追加 ${appendedCount} 张图片`, 'success', 3000)
+      }
+      emit('images-appended')
+    } else {
+      showToast(appendResult.message || '追加图片失败', 'warning', 3000)
+    }
+  } catch {
+    showToast('追加图片失败，请稍后重试', 'warning', 3000)
+  } finally {
+    isAppending.value = false
+  }
 }
 </script>
 
@@ -967,10 +1073,10 @@ const openPdfNewTab = () => {
 }
 
 .detail-delete-btn {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 16px;
+  padding: 10px 16px;
   background: #fef2f2;
   color: #dc2626;
   border: 1px solid #fecaca;
@@ -983,7 +1089,34 @@ const openPdfNewTab = () => {
 
 .detail-delete-btn:hover {
   background: #fee2e2;
-  border-color: #fca5a5;
+}
+
+.detail-append-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  background: #f5f5f4;
+  color: #44403c;
+  border: 1px solid #e7e5e4;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.detail-append-btn:hover:not(:disabled) {
+  background: #e7e5e4;
+}
+
+.detail-append-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.file-input {
+  display: none;
 }
 
 .detail-task-section {

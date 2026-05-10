@@ -128,6 +128,20 @@ public class CheckImagesRequest
     public List<string> ImageHashes { get; set; } = new();
 }
 
+public class AppendImagesRequest
+{
+    public string StudentId { get; set; } = string.Empty;
+    public List<string> PartIds { get; set; } = new();
+}
+
+public class AppendImagesResponse
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public int ImageCount { get; set; }
+    public List<DuplicateImageInfoItem> Duplicates { get; set; } = new();
+}
+
 public class CheckImagesResponse
 {
     public List<ImageExistenceResultItem> Results { get; set; } = new();

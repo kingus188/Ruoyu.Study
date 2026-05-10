@@ -305,6 +305,46 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         return BuildUploadImagesResponse(result);
     }
 
+    public override async Task<AppendImagesToRecordResponse> AppendImagesToRecord(AppendImagesToRecordRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
+
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        if (request.StagingPaths.Count == 0)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "At least one staging path is required"));
+
+        var result = await _imageUploadService.AppendImagesToRecordAsync(
+            recordId,
+            request.StudentId,
+            request.StagingPaths.ToList()).ConfigureAwait(false);
+
+        var response = new AppendImagesToRecordResponse
+        {
+            Success = result.Success,
+            ErrorMessage = result.Success ? string.Empty : "追加图片失败"
+        };
+
+        if (result.Success && result.Record != null)
+        {
+            response.Record = MapToUploadRecordDto(result.Record);
+        }
+
+        foreach (var dup in result.Duplicates)
+        {
+            response.Duplicates.Add(new DuplicateImageInfo
+            {
+                ImageIndex = dup.ImageIndex,
+                UploadRecordId = dup.UploadRecordId.ToString(),
+                CreatedAt = dup.CreatedAt == DateTimeOffset.MinValue ? string.Empty : dup.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'")
+            });
+        }
+
+        return response;
+    }
+
     private static UploadRecordDto MapToUploadRecordDto(ImageUploadRecordModel record)
     {
         return new UploadRecordDto

@@ -159,6 +159,7 @@
       @delete-record="handleDetailDelete"
       @mark-complete="markTaskComplete"
       @open-preview="handleOpenPreview"
+      @images-appended="handleImagesAppended"
     />
 
     <ConfirmDialog
@@ -570,6 +571,12 @@ const openDetail = async (item: RecordItem) => {
 
 const closeDetail = () => {
   showDetail.value = false
+}
+
+const handleImagesAppended = () => {
+  if (selectedRecord.value) {
+    openDetail(selectedRecord.value)
+  }
 }
 
 watch(showDetail, (newVal) => {
