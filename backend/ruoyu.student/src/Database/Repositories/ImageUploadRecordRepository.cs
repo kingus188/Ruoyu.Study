@@ -93,6 +93,18 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         return entities.Select(ToModel).ToList();
     }
 
+    public async Task<List<ImageUploadRecordModel>> GetByClassificationAsync(
+        int classification, int limit, CancellationToken cancellationToken = default)
+    {
+        var entities = await _dbContext.Set<ImageUploadRecordEntity>()
+            .Where(e => e.Status == (int)Domain.Services.UploadStatus.Completed && e.Classification == classification)
+            .OrderBy(e => e.UpdatedAt)
+            .Take(limit)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return entities.Select(ToModel).ToList();
+    }
+
     public async Task<bool> DeleteAsync(Guid id)
     {
         var entity = await _dbContext.Set<ImageUploadRecordEntity>().FindAsync(id).ConfigureAwait(false);

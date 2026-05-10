@@ -14,6 +14,10 @@ COPY backend/ruoyu.student .
 # 复制共享项目（解决 ProjectReference 找不到问题）
 COPY backend/ruoyu.common /ruoyu.common/
 
+# 复制作业和错题服务的 Contract 项目（解决 gRPC 客户端引用问题）
+COPY backend/ruoyu.homework/src/Contract /ruoyu.homework/src/Contract/
+COPY backend/ruoyu.mistake/src/Contract /ruoyu.mistake/src/Contract/
+
 RUN dotnet restore "Ruoyu.Study.Student.sln"
 
 RUN dotnet build "Ruoyu.Study.Student.sln" -c $BUILD_CONFIGURATION

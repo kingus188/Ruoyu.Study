@@ -42,6 +42,8 @@ docker run -d \
   -e Oss__AccessKey="${OSS_ACCESS_KEY}" \
   -e Oss__SecretKey="${OSS_SECRET_KEY}" \
   -e Oss__BucketName="${OSS_BUCKET}" \
+  -e HomeworkService__Address="http://ruoyu-homework:5008" \
+  -e MistakeService__Address="http://ruoyu-mistake:5006" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"

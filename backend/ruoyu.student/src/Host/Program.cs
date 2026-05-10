@@ -49,20 +49,32 @@ builder.Services.AddScoped<ImageUploadDomainService>();
 builder.Services.AddSingleton<IUploadAnalysisQueue, UploadAnalysisQueue>();
 builder.Services.AddSingleton<IUploadAnalyzer, PlaceholderUploadAnalyzer>();
 
-var homeworkServiceAddress = builder.Configuration.GetValue<string>("HomeworkService:Address") ?? "http://localhost:5008";
+var homeworkGrpcAddress = builder.Configuration.GetValue<string>("HomeworkService:Address") ?? "http://localhost:5008";
 builder.Services.AddGrpcClient<HomeworkGrpcService.HomeworkGrpcServiceClient>(options =>
 {
-    options.Address = new Uri(homeworkServiceAddress);
+    options.Address = new Uri(homeworkGrpcAddress);
 });
 
-var mistakeServiceAddress = builder.Configuration.GetValue<string>("MistakeService:Address") ?? "http://localhost:5006";
+var mistakeGrpcAddress = builder.Configuration.GetValue<string>("MistakeService:Address") ?? "http://localhost:5006";
 builder.Services.AddGrpcClient<MistakeGrpcService.MistakeGrpcServiceClient>(options =>
 {
-    options.Address = new Uri(mistakeServiceAddress);
+    options.Address = new Uri(mistakeGrpcAddress);
 });
 
-builder.Services.AddScoped<IUploadDispatcher, GrpcUploadDispatcher>();
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<IUploadDispatcher>(sp =>
+{
+    var homeworkClient = sp.GetRequiredService<HomeworkGrpcService.HomeworkGrpcServiceClient>();
+    var mistakeClient = sp.GetRequiredService<MistakeGrpcService.MistakeGrpcServiceClient>();
+    var httpClient = sp.GetRequiredService<System.Net.Http.HttpClient>();
+    var logger = sp.GetRequiredService<ILogger<GrpcUploadDispatcher>>();
+    var homeworkHttpAddress = homeworkGrpcAddress.Replace(":5008", ":5009");
+    var mistakeHttpAddress = mistakeGrpcAddress.Replace(":5006", ":5007");
+    return new GrpcUploadDispatcher(homeworkClient, mistakeClient, httpClient, logger, homeworkHttpAddress, mistakeHttpAddress);
+});
+
 builder.Services.AddHostedService<UploadAnalysisWorker>();
+builder.Services.AddHostedService<DispatchRetryWorker>();
 
 builder.Services.AddGrpc(options =>
 {

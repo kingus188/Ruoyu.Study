@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Ruoyu.Study.Student.Domain.Models;
 
@@ -16,4 +17,6 @@ public interface IImageUploadRecordRepository
     Task UpdateAsync(ImageUploadRecordModel model);
     Task<List<ImageUploadRecordModel>> GetExpiredRecordsAsync(int status, DateTimeOffset cutoff, int limit);
     Task<List<ImageUploadRecordModel>> GetByStatusAsync(int status, int limit);
+    Task<List<ImageUploadRecordModel>> GetByClassificationAsync(
+        int classification, int limit, CancellationToken cancellationToken = default);
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Net.Http;
 using System.Threading.Tasks;
 using Grpc.Core;
 using Microsoft.Extensions.Logging;
@@ -13,16 +14,55 @@ public class GrpcUploadDispatcher : IUploadDispatcher
 {
     private readonly HomeworkGrpcService.HomeworkGrpcServiceClient _homeworkClient;
     private readonly MistakeGrpcService.MistakeGrpcServiceClient _mistakeClient;
+    private readonly HttpClient _httpClient;
     private readonly ILogger<GrpcUploadDispatcher> _logger;
+    private readonly string _homeworkHttpAddress;
+    private readonly string _mistakeHttpAddress;
 
     public GrpcUploadDispatcher(
         HomeworkGrpcService.HomeworkGrpcServiceClient homeworkClient,
         MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
-        ILogger<GrpcUploadDispatcher> logger)
+        HttpClient httpClient,
+        ILogger<GrpcUploadDispatcher> logger,
+        string homeworkHttpAddress,
+        string mistakeHttpAddress)
     {
         _homeworkClient = homeworkClient;
         _mistakeClient = mistakeClient;
+        _httpClient = httpClient;
         _logger = logger;
+        _homeworkHttpAddress = homeworkHttpAddress;
+        _mistakeHttpAddress = mistakeHttpAddress;
+    }
+
+    public async Task<bool> IsHomeworkServiceAvailableAsync()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            var response = await _httpClient.GetAsync(_homeworkHttpAddress, cts.Token);
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug("Homework service health check failed: {Message}", ex.Message);
+            return false;
+        }
+    }
+
+    public async Task<bool> IsMistakeServiceAvailableAsync()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            var response = await _httpClient.GetAsync(_mistakeHttpAddress, cts.Token);
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug("Mistake service health check failed: {Message}", ex.Message);
+            return false;
+        }
     }
 
     public async Task<bool> DispatchToHomeworkAsync(

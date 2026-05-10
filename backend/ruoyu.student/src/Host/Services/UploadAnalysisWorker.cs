@@ -208,41 +208,63 @@ public class UploadAnalysisWorker : BackgroundService
         }
 
         int subject = 0;
-        bool dispatchResult;
 
         if (classification == UploadClassification.Homework)
         {
-            dispatchResult = await dispatcher.DispatchToHomeworkAsync(
-                studentId, subject, grade, record.ImagePaths, record.Comments).ConfigureAwait(false);
-        }
-        else
-        {
-            dispatchResult = await dispatcher.DispatchToMistakeAsync(
-                studentId, subject, grade, record.ImagePaths, record.Comments).ConfigureAwait(false);
-        }
-
-        if (dispatchResult)
-        {
-            try
+            if (!await dispatcher.IsHomeworkServiceAvailableAsync())
             {
-                await uploadRecordRepo.DeleteAsync(record.Id).ConfigureAwait(false);
-                await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
                 _logger.LogInformation(
-                    "Deleted upload record {RecordId} after successful {Classification} dispatch",
-                    record.Id, classification);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex,
-                    "Failed to delete upload record {RecordId} after dispatch, record will remain as Completed",
+                    "Homework service is not available, skipping dispatch for record {RecordId}",
                     record.Id);
+                return;
+            }
+
+            var dispatchResult = await dispatcher.DispatchToHomeworkAsync(
+                studentId, subject, grade, record.ImagePaths, record.Comments).ConfigureAwait(false);
+
+            if (dispatchResult)
+            {
+                await DeleteRecordAsync(record, uploadRecordRepo, unitOfWork).ConfigureAwait(false);
             }
         }
         else
         {
-            _logger.LogWarning(
-                "Upload record {RecordId} dispatch failed, keeping record as Completed with {Classification} classification",
-                record.Id, classification);
+            if (!await dispatcher.IsMistakeServiceAvailableAsync())
+            {
+                _logger.LogInformation(
+                    "Mistake service is not available, skipping dispatch for record {RecordId}",
+                    record.Id);
+                return;
+            }
+
+            var dispatchResult = await dispatcher.DispatchToMistakeAsync(
+                studentId, subject, grade, record.ImagePaths, record.Comments).ConfigureAwait(false);
+
+            if (dispatchResult)
+            {
+                await DeleteRecordAsync(record, uploadRecordRepo, unitOfWork).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task DeleteRecordAsync(
+        ImageUploadRecordModel record,
+        IImageUploadRecordRepository uploadRecordRepo,
+        IUnitOfWork unitOfWork)
+    {
+        try
+        {
+            await uploadRecordRepo.DeleteAsync(record.Id).ConfigureAwait(false);
+            await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
+            _logger.LogInformation(
+                "Deleted upload record {RecordId} after successful dispatch",
+                record.Id);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex,
+                "Failed to delete upload record {RecordId} after dispatch, record will remain as Completed",
+                record.Id);
         }
     }
 }
