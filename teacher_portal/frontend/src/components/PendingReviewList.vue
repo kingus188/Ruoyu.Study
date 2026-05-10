@@ -89,16 +89,6 @@ const currentPage = ref(1)
 const pageSize = ref(10)
 const totalPages = ref(0)
 
-onMounted(() => { loadPendingReviews() })
-
-defineExpose({ refresh: loadPendingReviews })
-
-const goToPage = (page: number) => {
-  if (page < 1 || page > totalPages.value) return
-  currentPage.value = page
-  loadPendingReviews()
-}
-
 const loadPendingReviews = async () => {
   isLoading.value = true
   try {
@@ -122,6 +112,16 @@ const loadPendingReviews = async () => {
   } finally {
     isLoading.value = false
   }
+}
+
+onMounted(() => { loadPendingReviews() })
+
+defineExpose({ refresh: loadPendingReviews })
+
+const goToPage = (page: number) => {
+  if (page < 1 || page > totalPages.value) return
+  currentPage.value = page
+  loadPendingReviews()
 }
 </script>
 

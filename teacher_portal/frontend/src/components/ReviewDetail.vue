@@ -31,11 +31,7 @@
       <div class="items-list">
         <div v-for="item in items" :key="item.id" class="item-card" :class="'status-' + item.reviewStatus">
           <div class="item-header">
-            <span class="item-number" v-if="item.questionNumber">第 {{ item.questionNumber }} 题</span>
             <span class="item-status-tag" :class="'tag-' + item.reviewStatus">{{ item.reviewStatusName }}</span>
-            <span class="item-confidence" v-if="item.aiConfidence > 0">
-              AI置信度: {{ Math.round(item.aiConfidence * 100) }}%
-            </span>
           </div>
 
           <div class="item-regions" v-if="item.sourceRegions.length > 0">
@@ -294,12 +290,6 @@ onMounted(() => { if (props.sourceUploadId) loadDetail() })
 .tag-1 { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); }
 .tag-2 { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
 .tag-3 { background: var(--color-surface-subtle); color: var(--color-text-muted); }
-
-.item-confidence {
-  font-size: 12px;
-  color: var(--color-text-muted);
-  margin-left: auto;
-}
 
 .item-regions {
   display: flex;
