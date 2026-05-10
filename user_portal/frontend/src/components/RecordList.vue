@@ -410,7 +410,6 @@ const loadMistakeRecords = async () => {
       thumbnailUrl: item.thumbnailUrl || item.imageUrl,
       imageCount: item.imageCount || 1,
       subject: item.subjectName || item.subject,
-      knowledgePoint: item.knowledgePoint || null,
       description: item.description || null,
       grade: item.gradeName || item.grade,
       errorType: item.errorTypeName || null,

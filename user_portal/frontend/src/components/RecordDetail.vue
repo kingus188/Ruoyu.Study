@@ -191,7 +191,6 @@
           <div class="detail-tags">
             <span v-if="displayRecord.subject" class="tag">{{ displayRecord.subject }}</span>
             <span v-if="displayRecord.grade || displayRecord.gradeName" class="tag">{{ displayRecord.grade || displayRecord.gradeName }}</span>
-            <span v-if="displayRecord.knowledgePoint" class="tag">{{ displayRecord.knowledgePoint }}</span>
           </div>
 
           <div v-if="showDelete" class="detail-actions">

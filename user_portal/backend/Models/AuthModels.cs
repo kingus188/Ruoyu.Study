@@ -88,7 +88,6 @@ public class MistakeItem
     public string? ImageUrl { get; set; }
     public int ImageCount { get; set; }
     public string? Description { get; set; }
-    public string? KnowledgePoint { get; set; }
     public List<string> ThumbnailUrls { get; set; } = new();
 }
 
@@ -115,7 +114,6 @@ public class MistakeDetailItem
     public List<string> ThumbnailUrls { get; set; } = new();
     public int ImageCount { get; set; }
     public string? Description { get; set; }
-    public string? KnowledgePoint { get; set; }
 }
 
 public class ImageUploadCommitRequest
@@ -273,9 +271,9 @@ public static class Mappings
         [4] = "方法错误", [5] = "粗心大意",
     };
 
-    private static readonly Dictionary<int, string> StatusMap = new()
+    private static readonly Dictionary<int, string> ReviewStatusMap = new()
     {
-        [1] = "待处理", [2] = "已处理",
+        [1] = "待审核", [2] = "已确认", [3] = "已驳回",
     };
 
     private static readonly Dictionary<int, string> UploadStatusMap = new()
@@ -311,8 +309,8 @@ public static class Mappings
     public static string ErrorTypeToName(int type) =>
         ErrorTypeMap.GetValueOrDefault(type, "其他");
 
-    public static string StatusToName(int status) =>
-        StatusMap.GetValueOrDefault(status, "未知");
+    public static string ReviewStatusToName(int status) =>
+        ReviewStatusMap.GetValueOrDefault(status, "未知");
 
     public static string UploadStatusToString(int status) =>
         UploadStatusMap.GetValueOrDefault(status, "processing");

@@ -46,28 +46,32 @@ public class MistakeController : ControllerBase
 
         try
         {
-            var grpcRequest = new GetMistakeListRequest
+            var grpcRequest = new GetMistakeItemListRequest
             {
                 StudentId = studentId,
                 Page = page,
                 Size = pageSize,
+                ReviewStatus = ReviewStatus.ReviewStatusConfirmed,
             };
             if (subjectVal > 0) grpcRequest.Subject = subjectVal;
             if (gradeVal > 0) grpcRequest.Grade = gradeVal;
 
-            var grpcResponse = await _mistakeClient.GetMistakeListAsync(grpcRequest, cancellationToken: cancellationToken);
+            var grpcResponse = await _mistakeClient.GetMistakeItemListAsync(grpcRequest, cancellationToken: cancellationToken);
 
             var totalCount = grpcResponse.PageMeta?.TotalCount ?? 0;
             var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
 
-            var items = new List<MistakeItem>();
-
-            var detailTasks = grpcResponse.Items.Select(async item =>
+            var items = grpcResponse.Items.Select(item =>
             {
-                var mistakeItem = new MistakeItem
+                var imagePaths = item.SourceRegions
+                    .Select(r => r.SourceImagePath)
+                    .Distinct()
+                    .ToList();
+
+                return new MistakeItem
                 {
                     Id = item.Id,
-                    Status = (int)item.Status,
+                    Status = (int)item.ReviewStatus,
                     CreatedAt = item.CreatedAt,
                     Subject = item.Subject,
                     SubjectName = Mappings.SubjectToName(item.Subject),
@@ -75,40 +79,19 @@ public class MistakeController : ControllerBase
                     GradeName = Mappings.GradeToName(item.Grade),
                     Type = item.Type,
                     ErrorTypeName = Mappings.ErrorTypeToName(item.Type),
+                    ImageCount = imagePaths.Count,
+                    ThumbnailUrl = imagePaths.Count > 0
+                        ? $"/api/image?path={Uri.EscapeDataString(imagePaths[0])}&size=small"
+                        : null,
+                    ImageUrl = imagePaths.Count > 0
+                        ? $"/api/image?path={Uri.EscapeDataString(imagePaths[0])}&size=medium"
+                        : null,
+                    ThumbnailUrls = imagePaths
+                        .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
+                        .ToList(),
+                    Description = item.ReviewComment,
                 };
-
-                try
-                {
-                    var detailResponse = await _mistakeClient.GetMistakeAsync(new GetMistakeRequest
-                    {
-                        MistakeId = item.Id,
-                        StudentId = studentId,
-                    }, cancellationToken: cancellationToken);
-
-                    var images = detailResponse.Detail?.OriginalImages ?? [];
-                    mistakeItem.ImageCount = images.Count;
-
-                    if (images.Count > 0)
-                    {
-                        mistakeItem.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(images[0])}&size=small";
-                        mistakeItem.ImageUrl = $"/api/image?path={Uri.EscapeDataString(images[0])}&size=medium";
-                        mistakeItem.ThumbnailUrls = images
-                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
-                            .ToList();
-                    }
-
-                    mistakeItem.Description = detailResponse.Detail?.Comments;
-                }
-                catch (RpcException ex)
-                {
-                    _logger.LogDebug(ex, "获取错题详情失败, Id: {Id}", item.Id);
-                }
-
-                return mistakeItem;
             }).ToList();
-
-            var detailResults = await Task.WhenAll(detailTasks);
-            items.AddRange(detailResults);
 
             return Ok(new MistakeListResponse
             {
@@ -130,68 +113,45 @@ public class MistakeController : ControllerBase
     [HttpGet("{id}")]
     public async Task<IActionResult> GetMistake(string id, CancellationToken cancellationToken)
     {
-        var studentId = Request.Query["studentId"].ToString();
-
         try
         {
-            var grpcRequest = new GetMistakeRequest
-            {
-                MistakeId = id,
-            };
-            if (!string.IsNullOrWhiteSpace(studentId))
-            {
-                grpcRequest.StudentId = studentId;
-            }
+            var grpcResponse = await _mistakeClient.GetMistakeItemAsync(new IdRequest { Id = id }, cancellationToken: cancellationToken);
 
-            var grpcResponse = await _mistakeClient.GetMistakeAsync(grpcRequest, cancellationToken: cancellationToken);
+            var imagePaths = grpcResponse.SourceRegions
+                .Select(r => r.SourceImagePath)
+                .Distinct()
+                .ToList();
 
-            if (grpcResponse.Mistake == null)
-            {
-                return Ok(new MistakeDetailResponse
-                {
-                    Success = false,
-                    Message = "错题不存在"
-                });
-            }
-
-            var mistake = grpcResponse.Mistake;
-            var detail = grpcResponse.Detail;
-
-            var imageUrls = new List<string>();
-            var thumbnailUrls = new List<string>();
-            if (detail?.OriginalImages.Count > 0)
-            {
-                imageUrls = detail.OriginalImages
-                    .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
-                    .ToList();
-                thumbnailUrls = detail.OriginalImages
-                    .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
-                    .ToList();
-            }
+            var imageUrls = imagePaths
+                .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
+                .ToList();
+            var thumbnailUrls = imagePaths
+                .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
+                .ToList();
 
             return Ok(new MistakeDetailResponse
             {
                 Success = true,
                 Data = new MistakeDetailItem
                 {
-                    Id = mistake.Id,
-                    Status = (int)mistake.Status,
-                    StatusName = Mappings.StatusToName((int)mistake.Status),
-                    CreatedAt = mistake.CreatedAt,
-                    Subject = mistake.Subject,
-                    SubjectName = Mappings.SubjectToName(mistake.Subject),
-                    Grade = mistake.Grade,
-                    GradeName = Mappings.GradeToName(mistake.Grade),
-                    Type = mistake.Type,
-                    ErrorTypeName = Mappings.ErrorTypeToName(mistake.Type),
+                    Id = grpcResponse.Id,
+                    Status = (int)grpcResponse.ReviewStatus,
+                    StatusName = Mappings.ReviewStatusToName((int)grpcResponse.ReviewStatus),
+                    CreatedAt = grpcResponse.CreatedAt,
+                    Subject = grpcResponse.Subject,
+                    SubjectName = Mappings.SubjectToName(grpcResponse.Subject),
+                    Grade = grpcResponse.Grade,
+                    GradeName = Mappings.GradeToName(grpcResponse.Grade),
+                    Type = grpcResponse.Type,
+                    ErrorTypeName = Mappings.ErrorTypeToName(grpcResponse.Type),
                     ImageUrls = imageUrls,
                     ThumbnailUrls = thumbnailUrls,
-                    ImageCount = imageUrls.Count,
-                    Description = detail?.Comments,
+                    ImageCount = imagePaths.Count,
+                    Description = grpcResponse.ReviewComment,
                 }
             });
         }
-        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
+        catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
         {
             return Ok(new MistakeDetailResponse
             {
@@ -209,34 +169,20 @@ public class MistakeController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteMistake(string id, CancellationToken cancellationToken)
     {
-        var studentId = Request.Query["studentId"].ToString();
-        if (string.IsNullOrWhiteSpace(studentId))
-        {
-            return BadRequest(new MistakeDeleteResponse
-            {
-                Success = false,
-                Message = "缺少学生ID"
-            });
-        }
-
         try
         {
-            var getResponse = await _mistakeClient.GetMistakeAsync(new GetMistakeRequest
-            {
-                MistakeId = id,
-                StudentId = studentId,
-            }, cancellationToken: cancellationToken);
+            var getResponse = await _mistakeClient.GetMistakeItemAsync(new IdRequest { Id = id }, cancellationToken: cancellationToken);
 
-            if (getResponse.Mistake?.Status == MistakeStatus.Processed)
+            if (getResponse.ReviewStatus == ReviewStatus.ReviewStatusConfirmed)
             {
                 return Ok(new MistakeDeleteResponse
                 {
                     Success = false,
-                    Message = "该错题已归档，无法删除"
+                    Message = "该错题已确认，无法删除"
                 });
             }
 
-            await _mistakeClient.DeleteMistakeAsync(new Ruoyu.Study.Mistake.Contract.Protos.IdRequest { Id = id }, cancellationToken: cancellationToken);
+            await _mistakeClient.DeleteMistakeItemAsync(new IdRequest { Id = id }, cancellationToken: cancellationToken);
 
             return Ok(new MistakeDeleteResponse
             {
@@ -244,7 +190,7 @@ public class MistakeController : ControllerBase
                 Message = "删除成功"
             });
         }
-        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
+        catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
         {
             return Ok(new MistakeDeleteResponse
             {
