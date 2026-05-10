@@ -9,6 +9,7 @@ WORKDIR /src
 
 COPY backend/ruoyu.mistake .
 COPY backend/ruoyu.common /ruoyu.common/
+COPY backend/ruoyu.student/src/Contract /ruoyu.student/src/Contract/
 
 RUN dotnet restore "Ruoyu.Study.Mistake.sln"
 
