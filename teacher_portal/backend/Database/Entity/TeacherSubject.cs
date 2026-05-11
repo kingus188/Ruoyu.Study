@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace TeacherWebApi.Database.Entity;
 
 public class TeacherSubject
@@ -7,5 +9,6 @@ public class TeacherSubject
     public int Subject { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 
+    [JsonIgnore]
     public TeacherAccount Teacher { get; set; } = null!;
 }
