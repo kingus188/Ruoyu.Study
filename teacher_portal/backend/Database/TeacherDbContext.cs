@@ -10,6 +10,7 @@ public class TeacherDbContext : DbContext
     }
 
     public DbSet<TeacherAccount> TeacherAccounts => Set<TeacherAccount>();
+    public DbSet<TeacherSubject> TeacherSubjects => Set<TeacherSubject>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -23,12 +24,28 @@ public class TeacherDbContext : DbContext
             entity.Property(e => e.UserId).HasColumnName("user_id");
             entity.Property(e => e.Phone).HasColumnName("phone");
             entity.Property(e => e.Username).HasColumnName("username");
-            entity.Property(e => e.Subject).HasColumnName("subject").HasDefaultValue(0);
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
 
             entity.HasIndex(e => e.Phone).IsUnique();
             entity.HasIndex(e => e.UserId).IsUnique().HasFilter("user_id IS NOT NULL");
+
+            entity.HasMany(e => e.Subjects)
+                  .WithOne(s => s.Teacher)
+                  .HasForeignKey(s => s.TeacherId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TeacherSubject>(entity =>
+        {
+            entity.ToTable("teacher_subjects");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id").UseIdentityAlwaysColumn();
+            entity.Property(e => e.TeacherId).HasColumnName("teacher_id");
+            entity.Property(e => e.Subject).HasColumnName("subject");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
+
+            entity.HasIndex(e => new { e.TeacherId, e.Subject }).IsUnique();
         });
     }
 }

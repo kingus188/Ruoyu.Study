@@ -25,12 +25,12 @@ public class MistakeController : ControllerBase
         _logger = logger;
     }
 
-    private int GetTeacherSubject()
+    private List<int> GetTeacherSubjects()
     {
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                      ?? User.FindFirst("sub")?.Value;
-        if (string.IsNullOrWhiteSpace(userId)) return 0;
-        return _teacherDb.GetSubjectByUserId(userId);
+        if (string.IsNullOrWhiteSpace(userId)) return new List<int>();
+        return _teacherDb.GetSubjectsByUserId(userId);
     }
 
     [HttpGet("pending-reviews")]
@@ -245,8 +245,8 @@ public class MistakeController : ControllerBase
             });
         }
 
-        var teacherSubject = GetTeacherSubject();
-        if (teacherSubject <= 0)
+        var teacherSubjects = GetTeacherSubjects();
+        if (teacherSubjects.Count == 0)
         {
             return Ok(new MistakeListResponse
             {
@@ -267,7 +267,7 @@ public class MistakeController : ControllerBase
                 StudentId = studentId,
                 Page = page,
                 Size = pageSize,
-                Subject = teacherSubject,
+                Subject = teacherSubjects.First(),
                 ReviewStatus = ReviewStatus.Confirmed,
             };
 

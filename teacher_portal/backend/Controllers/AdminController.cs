@@ -50,9 +50,17 @@ public class AdminController : ControllerBase
             return BadRequest(new { success = false, message = "Invalid phone number format" });
         }
 
-        if (request.Subject < 1 || request.Subject > 9)
+        if (request.Subjects.Count == 0)
         {
-            return BadRequest(new { success = false, message = "Subject is required (must be 1-9)" });
+            return BadRequest(new { success = false, message = "At least one subject is required" });
+        }
+
+        foreach (var s in request.Subjects)
+        {
+            if (s < 1 || s > 9)
+            {
+                return BadRequest(new { success = false, message = $"Invalid subject value: {s} (must be 1-9)" });
+            }
         }
 
         var existing = _teacherDb.GetByPhone(request.Phone);
@@ -61,8 +69,8 @@ public class AdminController : ControllerBase
             return Ok(new { success = false, message = "Phone number is already a teacher account", data = existing });
         }
 
-        var teacher = _teacherDb.AddTeacher(request.Phone, request.Subject, request.Username);
-        _logger.LogInformation("Teacher added: Phone={Phone}, Username={Username}, Subject={Subject}", request.Phone, request.Username, request.Subject);
+        var teacher = _teacherDb.AddTeacher(request.Phone, request.Subjects, request.Username);
+        _logger.LogInformation("Teacher added: Phone={Phone}, Username={Username}, Subjects={Subjects}", request.Phone, request.Username, string.Join(",", request.Subjects));
 
         return Ok(new { success = true, data = teacher });
     }
@@ -79,9 +87,17 @@ public class AdminController : ControllerBase
             return BadRequest(new { success = false, message = "UserId is required" });
         }
 
-        if (request.Subject < 1 || request.Subject > 9)
+        if (request.Subjects.Count == 0)
         {
-            return BadRequest(new { success = false, message = "Subject is required (must be 1-9)" });
+            return BadRequest(new { success = false, message = "At least one subject is required" });
+        }
+
+        foreach (var s in request.Subjects)
+        {
+            if (s < 1 || s > 9)
+            {
+                return BadRequest(new { success = false, message = $"Invalid subject value: {s} (must be 1-9)" });
+            }
         }
 
         var existing = _teacherDb.GetByUserId(request.UserId);
@@ -105,8 +121,8 @@ public class AdminController : ControllerBase
             }
         }
 
-        var teacher = _teacherDb.AddTeacherByUserId(request.UserId, request.Subject, request.Phone, request.Username);
-        _logger.LogInformation("Teacher added by userId: UserId={UserId}, Phone={Phone}, Username={Username}, Subject={Subject}", request.UserId, request.Phone, request.Username, request.Subject);
+        var teacher = _teacherDb.AddTeacherByUserId(request.UserId, request.Subjects, request.Phone, request.Username);
+        _logger.LogInformation("Teacher added by userId: UserId={UserId}, Phone={Phone}, Username={Username}, Subjects={Subjects}", request.UserId, request.Phone, request.Username, string.Join(",", request.Subjects));
 
         return Ok(new { success = true, data = teacher });
     }
@@ -219,10 +235,18 @@ public class AdminController : ControllerBase
             return BadRequest(new { success = false, message = "UserId is required" });
         }
 
-        var subject = request?.Subject ?? 0;
-        if (subject < 1 || subject > 9)
+        var subjects = request?.Subjects ?? new List<int>();
+        if (subjects.Count == 0)
         {
-            return BadRequest(new { success = false, message = "Subject is required (must be 1-9)" });
+            return BadRequest(new { success = false, message = "At least one subject is required" });
+        }
+
+        foreach (var s in subjects)
+        {
+            if (s < 1 || s > 9)
+            {
+                return BadRequest(new { success = false, message = $"Invalid subject value: {s} (must be 1-9)" });
+            }
         }
 
         var existing = _teacherDb.GetByUserId(userId);
@@ -267,8 +291,8 @@ public class AdminController : ControllerBase
             }
         }
 
-        var teacher = _teacherDb.AddTeacherByUserId(userId, subject, phone, displayName);
-        _logger.LogInformation("Teacher granted: UserId={UserId}, Phone={Phone}, Subject={Subject}", userId, phone, subject);
+        var teacher = _teacherDb.AddTeacherByUserId(userId, subjects, phone, displayName);
+        _logger.LogInformation("Teacher granted: UserId={UserId}, Phone={Phone}, Subjects={Subjects}", userId, phone, string.Join(",", subjects));
 
         return Ok(new { success = true, data = teacher });
     }
@@ -290,36 +314,83 @@ public class AdminController : ControllerBase
         return Ok(new { success = true });
     }
 
-    [HttpGet("teachers/{userId}/subject")]
+    [HttpGet("teachers/{userId}/subjects")]
     [AllowAnonymous]
-    public IActionResult GetTeacherSubject(string userId)
+    public IActionResult GetTeacherSubjects(string userId)
     {
         var authResult = ValidateAdminRequest();
         if (authResult != null) return authResult;
 
-        var subject = _teacherDb.GetSubjectByUserId(userId);
-        return Ok(new { success = true, data = subject });
+        var subjects = _teacherDb.GetSubjectsByUserId(userId);
+        return Ok(new { success = true, data = subjects });
     }
 
-    [HttpPut("teachers/{userId}/subject")]
+    [HttpPut("teachers/{userId}/subjects")]
     [AllowAnonymous]
-    public IActionResult SetTeacherSubject(string userId, [FromBody] SetSubjectRequest request)
+    public IActionResult SetTeacherSubjects(string userId, [FromBody] SetSubjectsRequest request)
     {
         var authResult = ValidateAdminRequest();
         if (authResult != null) return authResult;
 
-        if (request.Subject < 1 || request.Subject > 9)
+        if (request.Subjects.Count == 0)
         {
-            return BadRequest(new { success = false, message = "Invalid subject value (must be 1-9)" });
+            return BadRequest(new { success = false, message = "At least one subject is required" });
         }
 
-        var account = _teacherDb.SetSubjectByUserId(userId, request.Subject);
+        foreach (var s in request.Subjects)
+        {
+            if (s < 1 || s > 9)
+            {
+                return BadRequest(new { success = false, message = $"Invalid subject value: {s} (must be 1-9)" });
+            }
+        }
+
+        var account = _teacherDb.SetSubjectsByUserId(userId, request.Subjects);
         if (account == null)
         {
             return Ok(new { success = false, message = "Teacher not found" });
         }
 
-        _logger.LogInformation("Teacher subject updated: UserId={UserId}, Subject={Subject}", userId, request.Subject);
+        _logger.LogInformation("Teacher subjects updated: UserId={UserId}, Subjects={Subjects}", userId, string.Join(",", request.Subjects));
+        return Ok(new { success = true, data = account });
+    }
+
+    [HttpPost("teachers/{userId}/subjects/{subject}")]
+    [AllowAnonymous]
+    public IActionResult AddTeacherSubject(string userId, int subject)
+    {
+        var authResult = ValidateAdminRequest();
+        if (authResult != null) return authResult;
+
+        if (subject < 1 || subject > 9)
+        {
+            return BadRequest(new { success = false, message = "Invalid subject value (must be 1-9)" });
+        }
+
+        var account = _teacherDb.AddSubjectByUserId(userId, subject);
+        if (account == null)
+        {
+            return Ok(new { success = false, message = "Teacher not found" });
+        }
+
+        _logger.LogInformation("Teacher subject added: UserId={UserId}, Subject={Subject}", userId, subject);
+        return Ok(new { success = true, data = account });
+    }
+
+    [HttpDelete("teachers/{userId}/subjects/{subject}")]
+    [AllowAnonymous]
+    public IActionResult RemoveTeacherSubject(string userId, int subject)
+    {
+        var authResult = ValidateAdminRequest();
+        if (authResult != null) return authResult;
+
+        var account = _teacherDb.RemoveSubjectByUserId(userId, subject);
+        if (account == null)
+        {
+            return Ok(new { success = false, message = "Teacher not found" });
+        }
+
+        _logger.LogInformation("Teacher subject removed: UserId={UserId}, Subject={Subject}", userId, subject);
         return Ok(new { success = true, data = account });
     }
 

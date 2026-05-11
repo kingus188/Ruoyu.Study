@@ -118,6 +118,7 @@ public class AuthController : ControllerBase
                 });
             }
 
+            var teacherSubjects = _teacherDb.GetSubjectsByUserId(response.UserInfo.UserId);
             var loginResult = new TeacherLoginResponse
             {
                 Success = true,
@@ -134,8 +135,8 @@ public class AuthController : ControllerBase
                     Phone = request.Phone,
                     AuthMethod = response.UserInfo.AuthMethod,
                     Roles = response.UserInfo.Roles.ToList(),
-                    Subject = _teacherDb.GetSubjectByUserId(response.UserInfo.UserId),
-                    SubjectName = Mappings.SubjectToName(_teacherDb.GetSubjectByUserId(response.UserInfo.UserId))
+                    Subjects = teacherSubjects,
+                    SubjectsName = Mappings.SubjectsToNames(teacherSubjects)
                 }
             };
 
@@ -354,12 +355,12 @@ public class AuthController : ControllerBase
             isTeacher = _teacherDb.IsTeacherByPhone(phone);
         }
 
-        var teacherSubject = _teacherDb.GetSubjectByUserId(userId);
+        var teacherSubjects = _teacherDb.GetSubjectsByUserId(userId);
         var loginResult = new TeacherLoginResponse
         {
             Success = true,
             IsTeacher = isTeacher,
-            Message = isTeacher && teacherSubject <= 0 ? "您的账号尚未分配科目，请联系管理员设置后再使用" : string.Empty,
+            Message = isTeacher && teacherSubjects.Count == 0 ? "您的账号尚未分配科目，请联系管理员设置后再使用" : string.Empty,
             UserInfo = new TeacherUserInfo
             {
                 UserId = userId,
@@ -367,9 +368,8 @@ public class AuthController : ControllerBase
                 Phone = phone,
                 AuthMethod = User.FindFirst("auth_method")?.Value ?? "Token",
                 Roles = jwtRoles,
-                Subject = teacherSubject,
-                SubjectName = Mappings.SubjectToName(teacherSubject),
-                SubjectConfigured = teacherSubject > 0
+                Subjects = teacherSubjects,
+                SubjectsName = Mappings.SubjectsToNames(teacherSubjects)
             }
         };
 

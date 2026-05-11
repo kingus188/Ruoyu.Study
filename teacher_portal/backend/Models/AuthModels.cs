@@ -48,9 +48,9 @@ public class TeacherUserInfo
     public string Phone { get; set; } = string.Empty;
     public string AuthMethod { get; set; } = string.Empty;
     public List<string> Roles { get; set; } = [];
-    public int Subject { get; set; }
-    public string SubjectName { get; set; } = string.Empty;
-    public bool SubjectConfigured { get; set; }
+    public List<int> Subjects { get; set; } = [];
+    public string SubjectsName { get; set; } = string.Empty;
+    public bool HasSubjects => Subjects.Count > 0;
 }
 
 public class CallbackRequest
@@ -75,7 +75,7 @@ public class AddTeacherRequest
 {
     public string Phone { get; set; } = string.Empty;
     public string? Username { get; set; }
-    public int Subject { get; set; }
+    public List<int> Subjects { get; set; } = [];
 }
 
 public class AddTeacherByUserIdRequest
@@ -83,17 +83,17 @@ public class AddTeacherByUserIdRequest
     public string UserId { get; set; } = string.Empty;
     public string? Phone { get; set; }
     public string? Username { get; set; }
-    public int Subject { get; set; }
+    public List<int> Subjects { get; set; } = [];
 }
 
 public class GrantTeacherRequest
 {
-    public int Subject { get; set; }
+    public List<int> Subjects { get; set; } = [];
 }
 
-public class SetSubjectRequest
+public class SetSubjectsRequest
 {
-    public int Subject { get; set; }
+    public List<int> Subjects { get; set; } = [];
 }
 
 public record IdentityUserItem(
@@ -261,6 +261,9 @@ public static class Mappings
 
     public static string SubjectToName(int subject) =>
         SubjectMap.GetValueOrDefault(subject, "其他");
+
+    public static string SubjectsToNames(List<int> subjects) =>
+        string.Join(", ", subjects.Select(SubjectToName));
 
     public static string ErrorTypeToName(int type) =>
         ErrorTypeMap.GetValueOrDefault(type, "其他");

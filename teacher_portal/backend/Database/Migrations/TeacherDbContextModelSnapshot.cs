@@ -42,12 +42,6 @@ namespace TeacherWebApi.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("phone");
 
-                    b.Property<int>("Subject")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0)
-                        .HasColumnName("subject");
-
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -72,6 +66,53 @@ namespace TeacherWebApi.Database.Migrations
                         .HasFilter("user_id IS NOT NULL");
 
                     b.ToTable("teacher_accounts", (string)null);
+                });
+
+            modelBuilder.Entity("TeacherWebApi.Database.Entity.TeacherSubject", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("Subject")
+                        .HasColumnType("integer")
+                        .HasColumnName("subject");
+
+                    b.Property<long>("TeacherId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("teacher_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeacherId", "Subject")
+                        .IsUnique();
+
+                    b.ToTable("teacher_subjects", (string)null);
+                });
+
+            modelBuilder.Entity("TeacherWebApi.Database.Entity.TeacherSubject", b =>
+                {
+                    b.HasOne("TeacherWebApi.Database.Entity.TeacherAccount", "Teacher")
+                        .WithMany("Subjects")
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Teacher");
+                });
+
+            modelBuilder.Entity("TeacherWebApi.Database.Entity.TeacherAccount", b =>
+                {
+                    b.Navigation("Subjects");
                 });
 #pragma warning restore 612, 618
         }
