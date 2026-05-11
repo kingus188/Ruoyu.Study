@@ -291,4 +291,54 @@ public static class Mappings
         3 => "已驳回",
         _ => "未知",
     };
+
+    public static string UploadStatusToName(int status) => status switch
+    {
+        1 => "待处理",
+        2 => "处理中",
+        3 => "已完成",
+        4 => "处理失败",
+        5 => "已退回",
+        _ => "未知",
+    };
+}
+
+public class PendingRecordItem
+{
+    public string Id { get; set; } = string.Empty;
+    public string StudentId { get; set; } = string.Empty;
+    public int Status { get; set; }
+    public string StatusName { get; set; } = string.Empty;
+    public List<string> ImagePaths { get; set; } = new();
+    public List<string> ThumbnailUrls { get; set; } = new();
+    public List<string> ImageUrls { get; set; } = new();
+    public int ImageCount { get; set; }
+    public string Comments { get; set; } = string.Empty;
+    public string CreatedAt { get; set; } = string.Empty;
+    public string UpdatedAt { get; set; } = string.Empty;
+}
+
+public class PendingRecordListResponse
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public int Total { get; set; }
+    public int TotalPages { get; set; }
+    public int Page { get; set; }
+    public int PageSize { get; set; }
+    public List<PendingRecordItem> Data { get; set; } = new();
+}
+
+public class ConvertToMistakeRequest
+{
+    public string StudentId { get; set; } = string.Empty;
+    public int Subject { get; set; }
+    public int Grade { get; set; }
+}
+
+public class ConvertToMistakeResponse
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public int CreatedItemCount { get; set; }
 }

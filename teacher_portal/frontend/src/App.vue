@@ -46,6 +46,18 @@
         </svg>
       </button>
 
+      <button v-if="selectedStudent" class="pending-record-btn" @click="showPendingRecords = true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <span>待处理记录</span>
+        <svg class="btn-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </button>
+
       <button v-if="selectedStudent" class="mistake-list-btn" @click="showMistakeList = true">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
@@ -122,6 +134,16 @@
       />
     </BaseDrawer>
 
+    <BaseDrawer :visible="showPendingRecords" max-width="800px" @close="showPendingRecords = false">
+      <template #header>
+        <CloseButton @click="showPendingRecords = false" />
+      </template>
+      <div class="drawer-header-title">
+        <h2 class="drawer-title">待处理记录</h2>
+      </div>
+      <PendingRecordList ref="pendingRecordListRef" />
+    </BaseDrawer>
+
     <Transition name="toast">
       <div v-if="showNoStudentTip" class="no-student-tip">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -174,6 +196,7 @@ import BaseDrawer from './components/BaseDrawer.vue'
 import CloseButton from './components/CloseButton.vue'
 import RecordList from './components/RecordList.vue'
 import PendingReviewList from './components/PendingReviewList.vue'
+import PendingRecordList from './components/PendingRecordList.vue'
 import ReviewDetail from './components/ReviewDetail.vue'
 import { useAuth } from './composables/useAuth'
 import { useToast } from './composables/useToast'
@@ -188,6 +211,8 @@ const recordListRef = ref<InstanceType<typeof RecordList> | null>(null)
 const showPendingReview = ref(false)
 const reviewingUploadId = ref<string | null>(null)
 const pendingReviewRef = ref<InstanceType<typeof PendingReviewList> | null>(null)
+const showPendingRecords = ref(false)
+const pendingRecordListRef = ref<InstanceType<typeof PendingRecordList> | null>(null)
 const showSsoError = ref(false)
 const ssoErrorMessage = ref('')
 
@@ -481,6 +506,39 @@ const handleReviewCompleted = () => {
 
 @media (hover: hover) and (pointer: fine) {
   .pending-review-btn:hover {
+    border-color: var(--color-border-hover);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-hover);
+  }
+}
+
+.pending-record-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 52px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.35s var(--ease-out-expo);
+  letter-spacing: 0.02em;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pending-record-btn:active {
+  transform: scale(0.97);
+  box-shadow: var(--shadow-active);
+  transition-duration: 0.1s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pending-record-btn:hover {
     border-color: var(--color-border-hover);
     transform: translateY(-2px);
     box-shadow: var(--shadow-hover);

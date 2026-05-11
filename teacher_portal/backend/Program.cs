@@ -4,9 +4,11 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using QuantumZhou.Identity.Contract.Protos;
+using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.Student.Contract.Protos;
 using TeacherWebApi.Database;
+using TeacherWebApi.Services;
 
 AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
 
@@ -114,6 +116,32 @@ builder.Services.AddSingleton(sp =>
 
 builder.Services.AddSingleton(sp =>
 {
+    var grpcUrl = builder.Configuration["StudentLearningService:GrpcUrl"]
+                  ?? builder.Configuration["StudentService:GrpcUrl"]
+                  ?? "http://localhost:5005";
+    var logger = sp.GetRequiredService<ILogger<Program>>();
+    logger.LogInformation("Connecting to Student Learning gRPC: {Url}", grpcUrl);
+
+    var handler = new SocketsHttpHandler
+    {
+        ConnectTimeout = TimeSpan.FromSeconds(5),
+        MaxConnectionsPerServer = 10,
+        PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        EnableMultipleHttp2Connections = true,
+    };
+
+    var channel = GrpcChannel.ForAddress(grpcUrl, new GrpcChannelOptions
+    {
+        HttpHandler = handler,
+        MaxRetryAttempts = 3,
+    });
+
+    return new StudentLearningGrpcService.StudentLearningGrpcServiceClient(channel);
+});
+
+builder.Services.AddSingleton(sp =>
+{
     var grpcUrl = builder.Configuration["MistakeService:GrpcUrl"] ?? "http://localhost:5003";
     var logger = sp.GetRequiredService<ILogger<Program>>();
     logger.LogInformation("Connecting to Mistake gRPC: {Url}", grpcUrl);
@@ -142,6 +170,21 @@ builder.Services.AddHttpClient("IdentityService", client =>
 });
 
 builder.Services.AddSingleton<TeacherDbService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<ThumbnailService>();
+
+builder.Services.AddSingleton<IOssService>(sp =>
+{
+    var ossOptions = builder.Configuration.GetSection("Oss").Get<OssOptions>() ?? new OssOptions();
+    var ossLogger = sp.GetRequiredService<ILogger<Program>>();
+    ossLogger.LogInformation("OSS 配置: Endpoint={Endpoint}, Bucket={Bucket}", ossOptions.Endpoint, ossOptions.BucketName);
+    return new S3OssService(
+        ossOptions.Endpoint,
+        ossOptions.AccessKey,
+        ossOptions.SecretKey,
+        ossOptions.BucketName);
+});
+
 builder.Services.AddControllers();
 
 var app = builder.Build();

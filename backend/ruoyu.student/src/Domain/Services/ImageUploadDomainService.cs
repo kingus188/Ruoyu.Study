@@ -336,6 +336,21 @@ public class ImageUploadDomainService
         return true;
     }
 
+    public async Task<bool> MarkUploadRecordCompletedAsync(Guid id, string studentId)
+    {
+        var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
+        if (record == null) return false;
+
+        if (record.Status == (int)UploadStatus.Completed) return true;
+
+        record.Status = (int)UploadStatus.Completed;
+        record.UpdatedAt = DateTimeOffset.UtcNow;
+        await _uploadRecordRepository.UpdateAsync(record);
+        await _unitOfWork.SaveChangesAsync();
+
+        return true;
+    }
+
     public async Task<RemoveImageFromRecordResult> RemoveImageFromRecordAsync(Guid id, string studentId, int imageIndex)
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);

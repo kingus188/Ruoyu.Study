@@ -243,6 +243,23 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         };
     }
 
+    public override async Task<BoolResponse> MarkUploadRecordCompleted(MarkUploadRecordCompletedRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
+
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        var success = await _imageUploadService.MarkUploadRecordCompletedAsync(recordId, request.StudentId).ConfigureAwait(false);
+
+        return new BoolResponse
+        {
+            Success = success,
+            ErrorMessage = success ? "" : "Upload record not found"
+        };
+    }
+
     public override async Task<RemoveImageFromRecordResponse> RemoveImageFromRecord(RemoveImageFromRecordRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))

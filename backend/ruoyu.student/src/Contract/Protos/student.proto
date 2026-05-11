@@ -80,6 +80,7 @@ service StudentLearningGrpcService {
   rpc RemoveImageFromRecord(RemoveImageFromRecordRequest) returns (RemoveImageFromRecordResponse);
   rpc CheckImagesExist(CheckImagesExistRequest) returns (CheckImagesExistResponse);
   rpc AppendImagesToRecord(AppendImagesToRecordRequest) returns (AppendImagesToRecordResponse);
+  rpc MarkUploadRecordCompleted(MarkUploadRecordCompletedRequest) returns (BoolResponse);
   // 创建退回记录（从错题退回为上传记录）
   rpc CreateReturnedRecord(CreateReturnedRecordRequest) returns (UploadImagesResponse);
 }
@@ -395,4 +396,9 @@ message AppendImagesToRecordResponse {
   string error_message = 2;
   UploadRecordDto record = 3;
   repeated DuplicateImageInfo duplicates = 4;
+}
+
+message MarkUploadRecordCompletedRequest {
+  string record_id = 1;
+  string student_id = 2;
 }
