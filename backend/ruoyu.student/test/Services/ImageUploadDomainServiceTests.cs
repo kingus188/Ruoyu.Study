@@ -260,7 +260,7 @@ public class ImageUploadDomainServiceTests : TestBase
             await _service.UploadImagesAsync(record, images);
         }
 
-        var (items, totalCount) = await _service.GetUploadRecordsAsync("student-1", 0, 1, 3);
+        var (items, totalCount) = await _service.GetUploadRecordsAsync("student-1", 0, -1, 1, 3);
 
         Assert.Equal(5, totalCount);
         Assert.Equal(3, items.Count);
