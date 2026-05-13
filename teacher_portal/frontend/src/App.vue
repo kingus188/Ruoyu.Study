@@ -131,6 +131,7 @@
         v-else
         ref="pendingReviewRef"
         @review-upload="handleReviewUpload"
+        @view-pending-records="handleViewPendingRecords"
       />
     </BaseDrawer>
 
@@ -284,6 +285,11 @@ const handleReviewUpload = (sourceUploadId: string) => {
 const handleReviewCompleted = () => {
   reviewingUploadId.value = null
   pendingReviewRef.value?.refresh()
+}
+
+const handleViewPendingRecords = () => {
+  showPendingReview.value = false
+  showPendingRecords.value = true
 }
 </script>
 
