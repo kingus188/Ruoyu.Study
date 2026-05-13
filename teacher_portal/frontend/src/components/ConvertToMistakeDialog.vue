@@ -96,14 +96,18 @@ const emit = defineEmits<{
   converted: []
 }>()
 
-const { apiFetch } = useAuth()
+const { apiFetch, userInfo } = useAuth()
 
 const selectedSubject = ref(0)
 const selectedGrade = ref(0)
 const isSubmitting = ref(false)
 const errorMessage = ref('')
 
-const subjectOptions = SUBJECT_OPTIONS
+const subjectOptions = computed(() => {
+  const teacherSubjects = (userInfo.value?.subjects as number[]) || []
+  if (teacherSubjects.length === 0) return SUBJECT_OPTIONS
+  return SUBJECT_OPTIONS.filter(opt => teacherSubjects.includes(opt.value))
+})
 const gradeOptions = GRADE_OPTIONS
 
 const canSubmit = computed(() => {
