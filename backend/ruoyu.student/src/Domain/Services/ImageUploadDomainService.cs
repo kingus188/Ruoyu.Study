@@ -308,13 +308,13 @@ public class ImageUploadDomainService
     }
 
     public async Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetUploadRecordsAsync(
-        string studentId, int status, int page, int pageSize)
+        string studentId, int status, int classification, int page, int pageSize)
     {
         if (page <= 0) page = 1;
         if (pageSize <= 0) pageSize = 10;
         if (pageSize > 100) pageSize = 100;
 
-        return await _uploadRecordRepository.GetListAsync(studentId, status, page, pageSize);
+        return await _uploadRecordRepository.GetListAsync(studentId, status, classification, page, pageSize);
     }
 
     public async Task<bool> DeleteUploadRecordAsync(Guid id, string studentId)

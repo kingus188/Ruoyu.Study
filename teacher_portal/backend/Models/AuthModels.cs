@@ -309,6 +309,7 @@ public class PendingRecordItem
     public string StudentId { get; set; } = string.Empty;
     public int Status { get; set; }
     public string StatusName { get; set; } = string.Empty;
+    public int Classification { get; set; }
     public List<string> ImagePaths { get; set; } = new();
     public List<string> ThumbnailUrls { get; set; } = new();
     public List<string> ImageUrls { get; set; } = new();

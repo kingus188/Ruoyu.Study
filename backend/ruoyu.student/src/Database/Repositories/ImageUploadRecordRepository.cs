@@ -49,7 +49,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
     }
 
     public async Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetListAsync(
-        string studentId, int status, int page, int pageSize)
+        string studentId, int status, int classification, int page, int pageSize)
     {
         var query = _dbContext.Set<ImageUploadRecordEntity>().AsQueryable();
 
@@ -58,6 +58,9 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
 
         if (status > 0)
             query = query.Where(e => e.Status == status);
+
+        if (classification >= 0)
+            query = query.Where(e => e.Classification == classification);
 
         var totalCount = await query.CountAsync().ConfigureAwait(false);
 

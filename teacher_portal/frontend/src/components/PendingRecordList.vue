@@ -7,7 +7,7 @@
           <line x1="12" y1="8" x2="12" y2="12"/>
           <line x1="12" y1="16" x2="12.01" y2="16"/>
         </svg>
-        <span>待处理</span>
+        <span>待分配</span>
       </div>
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent" class="stats-student">· {{ selectedStudent.name }}</span>
@@ -27,8 +27,8 @@
               <line x1="12" y1="3" x2="12" y2="15"/>
             </svg>
           </div>
-          <p class="empty-title">暂无待处理记录</p>
-          <p class="empty-desc">该学生暂无待处理的上传记录</p>
+          <p class="empty-title">暂无待分配记录</p>
+          <p class="empty-desc">该学生暂无待分配科目的上传记录</p>
         </div>
         <TransitionGroup
           v-else
@@ -63,7 +63,7 @@
 
             <div class="card-info">
               <div class="info-header">
-                <div class="status-tag pending">{{ item.statusName }}</div>
+                <div class="status-tag" :class="item.classification === 0 ? 'awaiting' : 'pending'">{{ item.statusName }}</div>
                 <span class="upload-time">{{ formatTime(item.createdAt) }}</span>
               </div>
               <div v-if="item.comments" class="card-comments">{{ item.comments }}</div>
@@ -152,7 +152,7 @@
         <div class="detail-info">
           <div class="detail-header">
             <div class="detail-tags-row">
-              <span class="detail-status-tag pending">{{ detailRecord.statusName }}</span>
+              <span class="detail-status-tag" :class="detailRecord.classification === 0 ? 'awaiting' : 'pending'">{{ detailRecord.statusName }}</span>
             </div>
             <span class="detail-time">{{ formatTime(detailRecord.createdAt) }}</span>
           </div>
@@ -494,6 +494,11 @@ const nextImage = () => {
   color: var(--color-accent-orange);
 }
 
+.status-tag.awaiting {
+  background: rgba(99, 102, 241, 0.1);
+  color: #6366f1;
+}
+
 .upload-time {
   font-size: 11px;
   color: var(--color-text-muted);
@@ -756,6 +761,11 @@ const nextImage = () => {
 .detail-status-tag.pending {
   background: var(--color-accent-orange-bg);
   color: var(--color-accent-orange);
+}
+
+.detail-status-tag.awaiting {
+  background: rgba(99, 102, 241, 0.1);
+  color: #6366f1;
 }
 
 .detail-time {

@@ -108,6 +108,7 @@ export interface PendingRecordItem {
   studentId: string
   status: number
   statusName: string
+  classification: number
   imagePaths: string[]
   thumbnailUrls: string[]
   imageUrls: string[]

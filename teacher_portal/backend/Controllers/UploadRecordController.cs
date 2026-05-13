@@ -47,7 +47,8 @@ public class UploadRecordController : ControllerBase
             var grpcRequest = new GetUploadRecordsRequest
             {
                 StudentId = studentId,
-                Status = UploadStatus.Pending,
+                Status = UploadStatus.Completed,
+                Classification = 0,
                 Page = page,
                 PageSize = pageSize,
             };
@@ -59,7 +60,8 @@ public class UploadRecordController : ControllerBase
                 Id = r.Id,
                 StudentId = r.StudentId,
                 Status = (int)r.Status,
-                StatusName = MapUploadStatus(r.Status),
+                StatusName = MapUploadStatus(r.Status, r.Classification),
+                Classification = r.Classification,
                 ImagePaths = r.ImagePaths.ToList(),
                 ThumbnailUrls = r.ImagePaths.Select(p =>
                     $"/api/image?path={Uri.EscapeDataString(p)}&size=small").ToList(),
@@ -175,13 +177,14 @@ public class UploadRecordController : ControllerBase
         }
     }
 
-    private static string MapUploadStatus(UploadStatus status) => status switch
+    private static string MapUploadStatus(UploadStatus status, int classification) => (status, classification) switch
     {
-        UploadStatus.Pending => "待处理",
-        UploadStatus.Processing => "处理中",
-        UploadStatus.Completed => "已完成",
-        UploadStatus.Failed => "处理失败",
-        UploadStatus.Returned => "已退回",
+        (UploadStatus.Completed, 0) => "待分配",
+        (UploadStatus.Pending, _) => "待处理",
+        (UploadStatus.Processing, _) => "处理中",
+        (UploadStatus.Completed, _) => "已完成",
+        (UploadStatus.Failed, _) => "处理失败",
+        (UploadStatus.Returned, _) => "已退回",
         _ => "未知",
     };
 }

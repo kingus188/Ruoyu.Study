@@ -213,6 +213,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         var (items, totalCount) = await _imageUploadService.GetUploadRecordsAsync(
             request.StudentId,
             (int)request.Status,
+            request.Classification,
             request.Page,
             request.PageSize).ConfigureAwait(false);
 
@@ -369,6 +370,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
             Id = record.Id.ToString(),
             StudentId = record.StudentId,
             Status = (Contract.Protos.UploadStatus)record.Status,
+            Classification = record.Classification,
             ImagePaths = { record.ImagePaths },
             Comments = record.Comments ?? string.Empty,
             CreatedAt = record.CreatedAt == DateTimeOffset.MinValue ? string.Empty : record.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"),

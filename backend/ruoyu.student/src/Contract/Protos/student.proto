@@ -324,6 +324,7 @@ message UploadRecordDto {
   string comments = 5;
   string created_at = 6;
   string updated_at = 7;
+  int32 classification = 8;
 }
 
 message GetUploadRecordRequest {
@@ -336,6 +337,7 @@ message GetUploadRecordsRequest {
   UploadStatus status = 2;
   int32 page = 3;
   int32 page_size = 4;
+  int32 classification = 5;
 }
 
 message UploadRecordsPageResult {
