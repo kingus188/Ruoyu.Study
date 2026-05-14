@@ -161,6 +161,7 @@ public class UploadRecordController : ControllerBase
                 {
                     RecordId = id,
                     StudentId = request.StudentId,
+                    Classification = 2,
                 };
                 await _studentLearningClient.MarkUploadRecordCompletedAsync(markRequest, cancellationToken: cancellationToken);
             }

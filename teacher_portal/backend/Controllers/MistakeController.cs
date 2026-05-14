@@ -260,6 +260,11 @@ public class MistakeController : ControllerBase
         if (pageSize <= 0) pageSize = 10;
         if (pageSize > 50) pageSize = 50;
 
+        var subjectParam = int.TryParse(Request.Query["subject"], out var sp) ? sp : -1;
+        var querySubject = subjectParam >= 0 && teacherSubjects.Contains(subjectParam)
+            ? subjectParam
+            : -1;
+
         try
         {
             var grpcRequest = new GetMistakeItemListRequest
@@ -267,16 +272,15 @@ public class MistakeController : ControllerBase
                 StudentId = studentId,
                 Page = page,
                 Size = pageSize,
-                Subject = teacherSubjects.First(),
+                Subject = querySubject,
                 ReviewStatus = ReviewStatus.Confirmed,
             };
 
             var grpcResponse = await _mistakeClient.GetMistakeItemListAsync(grpcRequest, cancellationToken: cancellationToken);
 
-            var totalCount = grpcResponse.PageMeta?.TotalCount ?? 0;
-            var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
-
-            var items = grpcResponse.Items.Select(item =>
+            var items = grpcResponse.Items
+                .Where(item => teacherSubjects.Contains(item.Subject))
+                .Select(item =>
             {
                 var firstRegion = item.SourceRegions.FirstOrDefault();
                 var thumbnailUrl = firstRegion != null
@@ -310,8 +314,8 @@ public class MistakeController : ControllerBase
             return Ok(new MistakeListResponse
             {
                 Success = true,
-                Total = totalCount,
-                TotalPages = totalPages,
+                Total = grpcResponse.PageMeta?.TotalCount ?? 0,
+                TotalPages = pageSize > 0 ? (int)Math.Ceiling((double)(grpcResponse.PageMeta?.TotalCount ?? 0) / pageSize) : 0,
                 Page = page,
                 PageSize = pageSize,
                 Data = items,

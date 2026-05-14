@@ -403,4 +403,5 @@ message AppendImagesToRecordResponse {
 message MarkUploadRecordCompletedRequest {
   string record_id = 1;
   string student_id = 2;
+  int32 classification = 3;
 }

@@ -336,14 +336,15 @@ public class ImageUploadDomainService
         return true;
     }
 
-    public async Task<bool> MarkUploadRecordCompletedAsync(Guid id, string studentId)
+    public async Task<bool> MarkUploadRecordCompletedAsync(Guid id, string studentId, int classification = -1)
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null) return false;
 
-        if (record.Status == (int)UploadStatus.Completed) return true;
+        if (record.Status == (int)UploadStatus.Completed && classification < 0) return true;
 
         record.Status = (int)UploadStatus.Completed;
+        if (classification >= 0) record.Classification = classification;
         record.UpdatedAt = DateTimeOffset.UtcNow;
         await _uploadRecordRepository.UpdateAsync(record);
         await _unitOfWork.SaveChangesAsync();
