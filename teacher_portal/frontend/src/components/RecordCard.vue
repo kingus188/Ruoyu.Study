@@ -140,7 +140,7 @@ const handleCardClick = () => {
   align-items: center;
   gap: 3px;
   padding: 3px 7px;
-  background: rgba(41, 37, 36, 0.65);
+  background: rgba(15, 23, 42, 0.65);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   border-radius: var(--radius-sm);

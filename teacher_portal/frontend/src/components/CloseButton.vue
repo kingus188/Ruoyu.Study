@@ -19,25 +19,34 @@ defineEmits<{
 
 <style scoped>
 .close-btn {
-  position: absolute;
-  top: 4px;
-  right: 4px;
+  position: relative;
+  top: auto;
+  right: auto;
   width: 32px;
   height: 32px;
   border: none;
-  background: #f5f5f4;
+  background: var(--color-surface-subtle);
   border-radius: 50%;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  color: #78716c;
+  transition: all 0.3s var(--ease-out-expo);
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
 }
 
-.close-btn:hover {
-  background: #e7e5e4;
-  transform: rotate(90deg) scale(1.1);
+.close-btn:active {
+  transform: scale(0.9);
+  background: var(--color-border);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .close-btn:hover {
+    background: var(--color-border);
+    transform: rotate(90deg) scale(1.1);
+    color: var(--color-text-secondary);
+  }
 }
 
 .close-btn.floating {

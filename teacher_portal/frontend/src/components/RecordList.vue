@@ -294,7 +294,7 @@ watch(showDetail, (newVal) => {
 
 .search-input {
   width: 100%;
-  height: 44px;
+  height: 46px;
   padding: 0 40px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
