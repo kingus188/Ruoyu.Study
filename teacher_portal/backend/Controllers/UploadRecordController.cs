@@ -138,11 +138,21 @@ public class UploadRecordController : ControllerBase
             };
             submitRequest.ImagePaths.AddRange(record.ImagePaths);
 
-            var submitResponse = await _mistakeClient.SubmitMistakeUploadAsync(submitRequest, cancellationToken: cancellationToken);
-
-            if (!submitResponse.Success)
+            bool alreadySubmitted = false;
+            try
             {
-                return Ok(new { success = false, message = submitResponse.CreatedItemIds.Count == 0 ? "转错题失败" : "部分转换失败" });
+                var submitResponse = await _mistakeClient.SubmitMistakeUploadAsync(submitRequest, cancellationToken: cancellationToken);
+
+                if (!submitResponse.Success)
+                {
+                    return Ok(new { success = false, message = submitResponse.CreatedItemIds.Count == 0 ? "转错题失败" : "部分转换失败" });
+                }
+            }
+            catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.InvalidArgument
+                && ex.Status.Detail.Contains("已提交过错题"))
+            {
+                alreadySubmitted = true;
+                _logger.LogInformation("上传记录 {RecordId} 已提交过错题，继续标记上传记录为完成", id);
             }
 
             try
@@ -162,8 +172,8 @@ public class UploadRecordController : ControllerBase
             return Ok(new ConvertToMistakeResponse
             {
                 Success = true,
-                Message = "转错题成功",
-                CreatedItemCount = submitResponse.CreatedItemIds.Count,
+                Message = alreadySubmitted ? "该记录已转过错题，已重新标记为完成" : "转错题成功",
+                CreatedItemCount = alreadySubmitted ? 0 : 1,
             });
         }
         catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
