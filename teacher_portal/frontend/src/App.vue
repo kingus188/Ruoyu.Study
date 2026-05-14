@@ -21,56 +21,72 @@
     </div>
 
     <div v-if="isLoggedIn" class="teacher-content">
-      <div class="welcome-card">
-        <div class="welcome-icon">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
-            <line x1="8" y1="21" x2="16" y2="21"/>
-            <line x1="12" y1="17" x2="12" y2="21"/>
+      <div class="welcome-section">
+        <div class="welcome-avatar">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
           </svg>
         </div>
         <div class="welcome-text">
           <h2 class="welcome-title">{{ greetingText }}，{{ userInfo?.username || '老师' }}</h2>
-          <p class="welcome-subtitle">教师工作台</p>
+          <p class="welcome-subtitle">教师工作台 · 管理学生学习进度</p>
         </div>
       </div>
 
-      <button class="pending-review-btn" @click="showPendingReview = true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 11l3 3L22 4"/>
-          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
-        </svg>
-        <span>错题审核</span>
-        <svg class="btn-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="9 18 15 12 9 6"/>
-        </svg>
-      </button>
+      <div class="action-grid">
+        <button class="action-card action-primary" @click="showPendingReview = true">
+          <div class="action-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 11l3 3L22 4"/>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+            </svg>
+          </div>
+          <div class="action-info">
+            <span class="action-name">错题审核</span>
+            <span class="action-desc">审核学生提交的错题</span>
+          </div>
+          <svg class="action-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </button>
 
-      <button v-if="selectedStudent" class="pending-record-btn" @click="showPendingRecords = true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-          <polyline points="17 8 12 3 7 8"/>
-          <line x1="12" y1="3" x2="12" y2="15"/>
-        </svg>
-        <span>待处理记录</span>
-        <svg class="btn-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="9 18 15 12 9 6"/>
-        </svg>
-      </button>
+        <button v-if="selectedStudent" class="action-card action-secondary" @click="showPendingRecords = true">
+          <div class="action-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <div class="action-info">
+            <span class="action-name">待处理记录</span>
+            <span class="action-desc">将上传记录转为错题</span>
+          </div>
+          <svg class="action-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </button>
 
-      <button v-if="selectedStudent" class="mistake-list-btn" @click="showMistakeList = true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-          <polyline points="14 2 14 8 20 8"/>
-          <line x1="16" y1="13" x2="8" y2="13"/>
-          <line x1="16" y1="17" x2="8" y2="17"/>
-          <polyline points="10 9 9 9 8 9"/>
-        </svg>
-        <span>查看错题本</span>
-        <svg class="btn-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="9 18 15 12 9 6"/>
-        </svg>
-      </button>
+        <button v-if="selectedStudent" class="action-card action-tertiary" @click="showMistakeList = true">
+          <div class="action-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+              <polyline points="10 9 9 9 8 9"/>
+            </svg>
+          </div>
+          <div class="action-info">
+            <span class="action-name">查看错题本</span>
+            <span class="action-desc">浏览学生错题记录</span>
+          </div>
+          <svg class="action-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </button>
+      </div>
 
       <button class="logout-btn" @click="logout">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -83,22 +99,24 @@
     </div>
 
     <div v-else class="login-prompt">
-      <div class="prompt-icon">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
-          <line x1="8" y1="21" x2="16" y2="21"/>
-          <line x1="12" y1="17" x2="12" y2="21"/>
-        </svg>
+      <div class="prompt-card">
+        <div class="prompt-icon">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+            <line x1="8" y1="21" x2="16" y2="21"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
+          </svg>
+        </div>
+        <h2 class="prompt-title">教师登录</h2>
+        <p class="prompt-desc">登录后访问教师专属功能</p>
+        <button class="login-prompt-btn" @click="showLogin()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <span>登录</span>
+        </button>
       </div>
-      <h2 class="prompt-title">教师登录</h2>
-      <p class="prompt-desc">请登录以访问教师功能</p>
-      <button class="login-prompt-btn" @click="showLogin()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-        </svg>
-        <span>登录</span>
-      </button>
     </div>
 
     <LoginDialog />
@@ -395,160 +413,142 @@ const handleViewPendingRecords = () => {
 
 .teacher-content {
   width: 100%;
-  max-width: 420px;
+  max-width: 560px;
   padding: 0 20px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
 }
 
-.welcome-card {
-  background: var(--color-surface-elevated);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  padding: 20px;
+.welcome-section {
   display: flex;
   align-items: center;
-  gap: 16px;
-  box-shadow: var(--shadow-rest);
+  gap: 14px;
+  padding: 0 4px;
 }
 
-.welcome-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
-  background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+.welcome-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, var(--color-brand) 0%, var(--color-brand-light) 100%);
   display: flex;
   align-items: center;
   justify-content: center;
   color: #ffffff;
   flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
 }
 
 .welcome-title {
-  font-size: 16px;
+  font-size: 17px;
   color: var(--color-text-primary);
   font-weight: 600;
   margin-bottom: 4px;
   letter-spacing: -0.01em;
+  line-height: 1.3;
 }
 
 .welcome-subtitle {
   font-size: 13px;
   color: var(--color-text-muted);
-  line-height: 1.5;
+  line-height: 1.4;
 }
 
-.mistake-list-btn {
+.action-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 480px) {
+  .action-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.action-card {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  height: 52px;
-  background: var(--color-brand);
-  color: #ffffff;
-  border: none;
-  border-radius: var(--radius-md);
-  font-size: 15px;
-  font-weight: 500;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-elevated);
   cursor: pointer;
   transition: all 0.35s var(--ease-out-expo);
-  letter-spacing: 0.02em;
+  text-align: left;
   -webkit-tap-highlight-color: transparent;
-  box-shadow: 0 1px 2px rgba(41, 37, 36, 0.08);
+  box-shadow: var(--shadow-rest);
 }
 
-.mistake-list-btn:active {
-  transform: scale(0.97);
-  box-shadow: var(--shadow-active);
+.action-card:active {
+  transform: scale(0.98);
   transition-duration: 0.1s;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .mistake-list-btn:hover {
-    background: var(--color-brand-light);
+  .action-card:hover {
+    border-color: var(--color-border-hover);
     transform: translateY(-2px);
     box-shadow: var(--shadow-hover);
   }
 }
 
-.btn-arrow {
-  margin-left: auto;
-  opacity: 0.5;
-  transition: transform 0.25s var(--ease-out-expo), opacity 0.25s ease;
+.action-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.mistake-list-btn:active .btn-arrow {
+.action-primary .action-icon {
+  background: var(--color-accent-orange-bg);
+  color: var(--color-accent-orange);
+}
+
+.action-secondary .action-icon {
+  background: var(--color-accent-blue-bg);
+  color: var(--color-accent-blue);
+}
+
+.action-tertiary .action-icon {
+  background: var(--color-accent-green-bg);
+  color: var(--color-accent-green);
+}
+
+.action-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.action-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  letter-spacing: -0.01em;
+}
+
+.action-desc {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+}
+
+.action-arrow {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+  transition: transform 0.25s var(--ease-out-expo);
+}
+
+.action-card:active .action-arrow {
   transform: translateX(3px);
-  opacity: 0.8;
-}
-
-.pending-review-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  height: 52px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.35s var(--ease-out-expo);
-  letter-spacing: 0.02em;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.pending-review-btn:active {
-  transform: scale(0.97);
-  box-shadow: var(--shadow-active);
-  transition-duration: 0.1s;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .pending-review-btn:hover {
-    border-color: var(--color-border-hover);
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-hover);
-  }
-}
-
-.pending-record-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  height: 52px;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.35s var(--ease-out-expo);
-  letter-spacing: 0.02em;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.pending-record-btn:active {
-  transform: scale(0.97);
-  box-shadow: var(--shadow-active);
-  transition-duration: 0.1s;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .pending-record-btn:hover {
-    border-color: var(--color-border-hover);
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-hover);
-  }
 }
 
 .logout-btn {
@@ -557,20 +557,21 @@ const handleViewPendingRecords = () => {
   justify-content: center;
   gap: 8px;
   width: 100%;
-  height: 44px;
+  height: 48px;
   background: var(--color-surface-elevated);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
   font-size: 14px;
   color: var(--color-text-tertiary);
   cursor: pointer;
   transition: all 0.3s var(--ease-out-expo);
   -webkit-tap-highlight-color: transparent;
+  margin-top: 4px;
 }
 
 .logout-btn:active {
   background: var(--color-surface-subtle);
-  border-color: var(--color-border-hover);
+  border-color: var(--color-border);
   color: var(--color-text-secondary);
   transition-duration: 0.1s;
 }
@@ -578,7 +579,7 @@ const handleViewPendingRecords = () => {
 @media (hover: hover) and (pointer: fine) {
   .logout-btn:hover {
     background: var(--color-surface);
-    border-color: var(--color-border-hover);
+    border-color: var(--color-border);
     color: var(--color-text-secondary);
   }
 }
@@ -587,14 +588,30 @@ const handleViewPendingRecords = () => {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+  padding: 20px;
+  width: 100%;
+  flex: 1;
+}
+
+.prompt-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 12px;
-  padding: 48px 24px;
+  padding: 40px 32px;
   text-align: center;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-rest);
+  width: 100%;
+  max-width: 360px;
 }
 
 .prompt-icon {
   color: var(--color-text-muted);
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 .prompt-title {
@@ -617,7 +634,7 @@ const handleViewPendingRecords = () => {
   justify-content: center;
   gap: 8px;
   height: 48px;
-  padding: 0 32px;
+  padding: 0 40px;
   background: var(--color-brand);
   color: #ffffff;
   border: none;
@@ -629,6 +646,7 @@ const handleViewPendingRecords = () => {
   letter-spacing: 0.02em;
   -webkit-tap-highlight-color: transparent;
   box-shadow: 0 1px 2px rgba(41, 37, 36, 0.08);
+  margin-top: 4px;
 }
 
 .login-prompt-btn:active {

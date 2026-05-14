@@ -150,11 +150,11 @@ const formatMeta = (student: Student): string => {
 }
 
 .selector-title {
-  font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
-  font-size: 22px;
-  color: #44403c;
+  font-size: 20px;
+  color: var(--color-text-primary);
   margin-bottom: 8px;
   font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .student-list {
@@ -172,22 +172,28 @@ const formatMeta = (student: Student): string => {
   align-items: center;
   gap: 14px;
   padding: 16px;
-  background: #fafaf9;
-  border: 1.5px solid #e7e5e4;
-  border-radius: 16px;
+  background: var(--color-surface-elevated);
+  border: 1.5px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-expo);
   position: relative;
 }
 
-.student-card:hover {
-  border-color: #d6d3d1;
-  box-shadow: 0 8px 20px -6px rgba(68, 64, 60, 0.06);
+.student-card:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .student-card:hover {
+    border-color: var(--color-border-hover);
+    box-shadow: var(--shadow-rest);
+  }
 }
 
 .student-card.active {
-  border-color: #44403c;
-  background: #f5f5f4;
+  border-color: var(--color-brand);
+  background: var(--color-surface-subtle);
 }
 
 .student-card.active::before {
@@ -197,7 +203,7 @@ const formatMeta = (student: Student): string => {
   top: 12px;
   bottom: 12px;
   width: 3px;
-  background: #44403c;
+  background: var(--color-brand);
   border-radius: 0 2px 2px 0;
 }
 
@@ -205,19 +211,19 @@ const formatMeta = (student: Student): string => {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: #e7e5e4;
+  background: var(--color-surface-subtle);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 16px;
   font-weight: 600;
-  color: #57534e;
+  color: var(--color-text-secondary);
   flex-shrink: 0;
   transition: all 0.3s ease;
 }
 
 .student-card.active .student-avatar {
-  background: #44403c;
+  background: var(--color-brand);
   color: #ffffff;
 }
 
@@ -236,7 +242,7 @@ const formatMeta = (student: Student): string => {
 .student-name {
   font-size: 15px;
   font-weight: 500;
-  color: #44403c;
+  color: var(--color-text-primary);
 }
 
 .student-card.active .student-name {
@@ -245,16 +251,16 @@ const formatMeta = (student: Student): string => {
 
 .default-tag {
   font-size: 11px;
-  color: #78716c;
-  background: #e7e5e4;
+  color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-weight: 500;
 }
 
 .student-meta {
   font-size: 13px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -269,13 +275,13 @@ const formatMeta = (student: Student): string => {
 
 .set-default-btn {
   font-size: 12px;
-  color: #78716c;
+  color: var(--color-text-tertiary);
   background: transparent;
-  border: 1px solid #d6d3d1;
-  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
   padding: 4px 10px;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-expo);
   opacity: 0;
   transform: translateX(4px);
   white-space: nowrap;
@@ -287,9 +293,9 @@ const formatMeta = (student: Student): string => {
 }
 
 .set-default-btn:hover {
-  color: #44403c;
-  border-color: #44403c;
-  background: #f5f5f4;
+  color: var(--color-text-primary);
+  border-color: var(--color-brand);
+  background: var(--color-surface-subtle);
 }
 
 @media (max-width: 767px) {
@@ -302,7 +308,7 @@ const formatMeta = (student: Student): string => {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: #44403c;
+  background: var(--color-brand);
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -310,7 +316,7 @@ const formatMeta = (student: Student): string => {
   flex-shrink: 0;
   opacity: 0;
   transform: scale(0.6);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-expo);
 }
 
 .check-icon.visible {
@@ -326,25 +332,28 @@ const formatMeta = (student: Student): string => {
 .confirm-btn {
   flex: 1;
   height: 48px;
-  background: #44403c;
+  background: var(--color-brand);
   color: #ffffff;
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  letter-spacing: 0.05em;
-}
-
-.confirm-btn:hover:not(:disabled) {
-  background: #57534e;
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px -5px rgba(68, 64, 60, 0.2);
+  transition: all 0.35s var(--ease-out-expo);
+  letter-spacing: 0.02em;
 }
 
 .confirm-btn:active:not(:disabled) {
-  transform: translateY(0);
+  transform: scale(0.97);
+  box-shadow: var(--shadow-active);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .confirm-btn:hover:not(:disabled) {
+    background: var(--color-brand-light);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-hover);
+  }
 }
 
 .confirm-btn:disabled {
@@ -355,25 +364,28 @@ const formatMeta = (student: Student): string => {
 .secondary-btn {
   height: 48px;
   padding: 0 20px;
-  background: #fafaf9;
-  color: #57534e;
-  border: 1.5px solid #d6d3d1;
-  border-radius: 12px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  letter-spacing: 0.05em;
+  transition: all 0.3s var(--ease-out-expo);
+  letter-spacing: 0.02em;
   white-space: nowrap;
 }
 
-.secondary-btn:hover {
-  border-color: #a8a29e;
-  background: #f5f5f4;
-  color: #44403c;
+.secondary-btn:active {
+  transform: scale(0.97);
+  background: var(--color-surface-subtle);
 }
 
-.secondary-btn:active {
-  transform: translateY(0);
+@media (hover: hover) and (pointer: fine) {
+  .secondary-btn:hover {
+    border-color: var(--color-border-hover);
+    background: var(--color-surface-subtle);
+    color: var(--color-text-primary);
+  }
 }
 </style>

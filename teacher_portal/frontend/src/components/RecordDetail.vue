@@ -130,7 +130,7 @@ import MistakeEdit from './MistakeEdit.vue'
 import ImageViewer from './ImageViewer.vue'
 import { useAuth } from '@/composables/useAuth'
 
-const { selectedStudent, apiFetch } = useAuth()
+const { selectedStudent } = useAuth()
 
 const props = defineProps<{
   visible: boolean
@@ -224,23 +224,6 @@ const openImagePreview = () => {
 </script>
 
 <style scoped>
-:deep(.drawer-container.detail-drawer) {
-  max-height: 85vh;
-}
-
-:deep(.drawer-container.detail-drawer .drawer-header) {
-  padding: 12px 12px 0;
-}
-
-:deep(.drawer-container.detail-drawer .drawer-handle) {
-  margin-bottom: 0;
-  border-radius: 100px;
-}
-
-:deep(.drawer-container.detail-drawer .drawer-body) {
-  padding: 12px 20px max(20px, env(safe-area-inset-bottom));
-}
-
 .detail-loading {
   display: flex;
   flex-direction: column;
@@ -336,7 +319,7 @@ const openImagePreview = () => {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: rgba(41, 37, 36, 0.7);
+  background: rgba(15, 23, 42, 0.7);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border: 1.5px solid rgba(255, 255, 255, 0.25);
@@ -365,7 +348,7 @@ const openImagePreview = () => {
 
 @media (hover: hover) and (pointer: fine) {
   .image-zoom-btn:hover {
-    background: rgba(41, 37, 36, 0.85);
+    background: rgba(15, 23, 42, 0.85);
     transform: scale(1.08);
   }
 }
@@ -379,7 +362,7 @@ const openImagePreview = () => {
   align-items: center;
   gap: 12px;
   padding: 6px 14px;
-  background: rgba(41, 37, 36, 0.65);
+  background: rgba(15, 23, 42, 0.65);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-radius: var(--radius-full);
@@ -457,7 +440,7 @@ const openImagePreview = () => {
 .thumbnail-item.active {
   border-color: var(--color-brand);
   opacity: 1;
-  box-shadow: 0 0 0 3px rgba(61, 56, 51, 0.08);
+  box-shadow: 0 0 0 3px rgba(30, 41, 59, 0.08);
 }
 
 .thumbnail-item img {

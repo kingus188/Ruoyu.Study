@@ -248,7 +248,7 @@ const handleLogin = async () => {
 .login-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(41, 37, 36, 0.32);
+  background: rgba(15, 23, 42, 0.32);
   backdrop-filter: blur(16px) saturate(1.1);
   -webkit-backdrop-filter: blur(16px) saturate(1.1);
   z-index: 50;
@@ -270,7 +270,7 @@ const handleLogin = async () => {
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   padding: 24px 24px 40px;
   position: relative;
-  box-shadow: 0 -8px 32px rgba(41, 37, 36, 0.06);
+  box-shadow: 0 -8px 32px rgba(15, 23, 42, 0.06);
 }
 
 @media (min-width: 768px) {
@@ -374,12 +374,14 @@ const handleLogin = async () => {
 
 .close-btn:active {
   transform: scale(0.9);
+  background: var(--color-border);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .close-btn:hover {
     background: var(--color-border);
     transform: rotate(90deg) scale(1.1);
+    color: var(--color-text-secondary);
   }
 }
 
@@ -443,7 +445,7 @@ const handleLogin = async () => {
 .input-field:focus {
   border-color: var(--color-border-hover);
   background: var(--color-surface-elevated);
-  box-shadow: 0 0 0 3px rgba(168, 162, 158, 0.06);
+  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.06);
 }
 
 .input-field::placeholder {
@@ -504,7 +506,7 @@ const handleLogin = async () => {
   transition: all 0.35s var(--ease-out-expo);
   margin-top: 8px;
   letter-spacing: 0.02em;
-  box-shadow: 0 1px 2px rgba(41, 37, 36, 0.08);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
   -webkit-tap-highlight-color: transparent;
 }
 
