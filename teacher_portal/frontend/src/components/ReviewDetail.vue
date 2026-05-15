@@ -70,7 +70,7 @@ import type { MistakeItemReview } from '@/types'
 const props = defineProps<{ sourceUploadId: string | null }>()
 const emit = defineEmits<{ back: []; completed: [] }>()
 
-const { apiFetch } = useAuth()
+const { apiFetch, resolveImageUrl } = useAuth()
 const { showToast } = useToast()
 
 const items = ref<MistakeItemReview[]>([])
@@ -90,7 +90,7 @@ const originalImageUrls = computed(() => {
 })
 
 const getImageUrl = (path: string, size: string) => {
-  return `/api/image?path=${encodeURIComponent(path)}&size=${size}`
+  return resolveImageUrl(`/api/image?path=${encodeURIComponent(path)}&size=${size}`) || ''
 }
 
 const loadDetail = async () => {

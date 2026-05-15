@@ -20,6 +20,14 @@ function apiUrl(path: string): string {
   return `${base}${path}`.replace(/\/\//g, '/')
 }
 
+function resolveImageUrl(url: string | undefined | null): string | undefined {
+  if (!url) return undefined
+  if (url.startsWith('/api/')) {
+    return apiUrl(url.slice(1))
+  }
+  return url
+}
+
 const decodeJwtPayload = (token: string): JwtPayload | null => {
   try {
     const parts = token.split('.')
@@ -320,5 +328,6 @@ export function useAuth() {
     initSelectedStudent,
     apiFetch,
     restoreSession,
+    resolveImageUrl,
   }
 }

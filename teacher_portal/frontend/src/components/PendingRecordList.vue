@@ -195,7 +195,7 @@ import BaseDrawer from './BaseDrawer.vue'
 import CloseButton from './CloseButton.vue'
 import ConvertToMistakeDialog from './ConvertToMistakeDialog.vue'
 
-const { selectedStudent, apiFetch } = useAuth()
+const { selectedStudent, apiFetch, resolveImageUrl } = useAuth()
 
 const recordList = ref<PendingRecordItem[]>([])
 const isLoading = ref(false)
@@ -251,7 +251,11 @@ const loadRecords = async () => {
     const result = await response.json()
 
     if (result.Success || result.success) {
-      recordList.value = result.Data || result.data || []
+      recordList.value = (result.Data || result.data || []).map((item: any) => ({
+        ...item,
+        thumbnailUrls: item.thumbnailUrls?.map((url: string) => resolveImageUrl(url)) || [],
+        imageUrls: item.imageUrls?.map((url: string) => resolveImageUrl(url)) || [],
+      }))
       totalCount.value = result.Total || result.total || 0
       totalPages.value = result.TotalPages || result.totalPages || 0
     } else {

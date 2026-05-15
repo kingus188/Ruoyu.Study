@@ -116,7 +116,7 @@ import type { RecordItem } from '@/types'
 import RecordCard from './RecordCard.vue'
 import RecordDetail from './RecordDetail.vue'
 
-const { selectedStudent, apiFetch } = useAuth()
+const { selectedStudent, apiFetch, resolveImageUrl } = useAuth()
 
 const recordList = ref<RecordItem[]>([])
 const isLoading = ref(false)
@@ -195,7 +195,8 @@ const loadMistakeRecords = async () => {
   if (result.success) {
     recordList.value = (result.data || []).map((item: RecordItem) => ({
       ...item,
-      thumbnailUrl: item.thumbnailUrl || item.imageUrl,
+      thumbnailUrl: resolveImageUrl(item.thumbnailUrl || item.imageUrl),
+      imageUrl: resolveImageUrl(item.imageUrl),
       imageCount: item.imageCount || 1,
       subject: item.subjectName || item.subject,
       type: 'mistake',
@@ -223,15 +224,29 @@ const openDetail = async (item: RecordItem) => {
     const response = await apiFetch(`/api/mistake/${item.id}?${params}`)
     const result = await response.json()
     if (result.success && result.data) {
+      const detailItem = result.data.items?.[0]
+      const regions: Array<{ sourceImagePath: string }> = detailItem?.sourceRegions || []
+      const constructedImageUrls = regions
+        .map((r: { sourceImagePath: string }) => resolveImageUrl(`/api/image?path=${encodeURIComponent(r.sourceImagePath)}&size=medium`))
+        .filter((u): u is string => !!u)
+      const constructedThumbnailUrls = regions
+        .map((r: { sourceImagePath: string }) => resolveImageUrl(`/api/image?path=${encodeURIComponent(r.sourceImagePath)}&size=small`))
+        .filter((u): u is string => !!u)
+
       detailData.value = {
         ...result.data,
-        subject: result.data.subjectName || result.data.subject,
-        gradeName: result.data.gradeName || result.data.grade,
-        errorTypeName: result.data.errorTypeName || null,
+        subject: detailItem?.subjectName || detailItem?.subject,
+        gradeName: detailItem?.gradeName || detailItem?.grade,
+        errorTypeName: detailItem?.errorTypeName || null,
+        description: detailItem?.reviewComment || null,
         type: 'mistake',
-        status: String(result.data.status),
-        imageUrls: result.data.imageUrls || (result.data.imageUrl ? [result.data.imageUrl] : []),
-        thumbnailUrls: result.data.thumbnailUrls || (result.data.thumbnailUrl ? [result.data.thumbnailUrl] : []),
+        status: String(detailItem?.reviewStatus || result.data.status),
+        imageUrls: constructedImageUrls.length > 0
+          ? constructedImageUrls
+          : (resolveImageUrl(result.data.imageUrl) ? [resolveImageUrl(result.data.imageUrl)!] : []),
+        thumbnailUrls: constructedThumbnailUrls.length > 0
+          ? constructedThumbnailUrls
+          : (resolveImageUrl(result.data.thumbnailUrl) ? [resolveImageUrl(result.data.thumbnailUrl)!] : []),
       }
     }
   } catch (error) {
