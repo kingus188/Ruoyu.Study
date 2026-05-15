@@ -1,6 +1,7 @@
 using Grpc.Core;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.Mistake.Contract.Protos;
+using StudentProto = Ruoyu.Study.Student.Contract.Protos;
 using System.Security.Claims;
 using TeacherWebApi.Database;
 using TeacherWebApi.Models;
@@ -12,15 +13,18 @@ namespace TeacherWebApi.Controllers;
 public class MistakeController : ControllerBase
 {
     private readonly MistakeGrpcService.MistakeGrpcServiceClient _mistakeClient;
+    private readonly StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
     private readonly TeacherDbService _teacherDb;
     private readonly ILogger<MistakeController> _logger;
 
     public MistakeController(
         MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
+        StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
         TeacherDbService teacherDb,
         ILogger<MistakeController> logger)
     {
         _mistakeClient = mistakeClient;
+        _studentClient = studentClient;
         _teacherDb = teacherDb;
         _logger = logger;
     }
@@ -382,9 +386,78 @@ public class MistakeController : ControllerBase
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
+    [HttpPost("{id}/return")]
+    public async Task<IActionResult> ReturnMistake(string id, [FromBody] ReturnMistakeRequest request, CancellationToken cancellationToken)
+    {
+        var studentId = Request.Query["studentId"].ToString();
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(studentId))
+        {
+            return BadRequest(new { success = false, message = "缺少错题ID或学生ID" });
+        }
+
+        try
+        {
+            var mistakeItem = await _mistakeClient.GetMistakeItemAsync(
+                new IdRequest { Id = id }, cancellationToken: cancellationToken);
+
+            if (mistakeItem.ReviewStatus == ReviewStatus.Confirmed)
+            {
+                return Ok(new { success = false, message = "已确认的错题不能退回" });
+            }
+
+            var imagePaths = mistakeItem.SourceRegions
+                .Select(r => r.SourceImagePath)
+                .Where(p => !string.IsNullOrWhiteSpace(p))
+                .Distinct()
+                .ToList();
+
+            var deleteResponse = await _mistakeClient.DeleteMistakeItemAsync(
+                new IdRequest { Id = id }, cancellationToken: cancellationToken);
+
+            if (!deleteResponse.Success)
+            {
+                return Ok(new { success = false, message = "删除错题失败" });
+            }
+
+            if (imagePaths.Count > 0)
+            {
+                try
+                {
+                    var returnRequest = new StudentProto.CreateReturnedRecordRequest
+                    {
+                        StudentId = studentId,
+                        Comments = string.IsNullOrWhiteSpace(request.ReturnReason) ? "错题退回" : $"错题退回: {request.ReturnReason}",
+                    };
+                    returnRequest.ImagePaths.AddRange(imagePaths);
+
+                    await _studentClient.CreateReturnedRecordAsync(returnRequest, cancellationToken: cancellationToken);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "退回错题后创建退回记录失败, MistakeId: {Id}", id);
+                }
+            }
+
+            return Ok(new { success = true, message = "退回成功" });
+        }
+        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
+        {
+            return Ok(new { success = false, message = "错题不存在" });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "退回错题失败, Id: {Id}", id);
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
 }
 
 public class CompleteReviewApiRequest
 {
     public string SourceUploadId { get; set; } = string.Empty;
+}
+
+public class ReturnMistakeRequest
+{
+    public string ReturnReason { get; set; } = string.Empty;
 }
