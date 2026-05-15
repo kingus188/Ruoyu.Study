@@ -400,11 +400,6 @@ public class MistakeController : ControllerBase
             var mistakeItem = await _mistakeClient.GetMistakeItemAsync(
                 new IdRequest { Id = id }, cancellationToken: cancellationToken);
 
-            if (mistakeItem.ReviewStatus == ReviewStatus.Confirmed)
-            {
-                return Ok(new { success = false, message = "已确认的错题不能退回" });
-            }
-
             var imagePaths = mistakeItem.SourceRegions
                 .Select(r => r.SourceImagePath)
                 .Where(p => !string.IsNullOrWhiteSpace(p))
