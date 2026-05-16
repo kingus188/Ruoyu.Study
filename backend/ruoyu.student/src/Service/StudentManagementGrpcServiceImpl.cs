@@ -358,16 +358,16 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         TotalZombieSize = model.TotalZombieSize
     };
 
-    private static OssBucketAuditResult ToDto(Ruoyu.Study.Student.Domain.Services.OssBucketAuditResult model) => new()
+    private static Contract.Protos.OssBucketAuditResult ToDto(Ruoyu.Study.Student.Domain.Services.OssBucketAuditResult model) => new()
     {
-        Bucket = (OssBucket)model.Bucket,
+        Bucket = (Contract.Protos.OssBucket)model.Bucket,
         TotalObjects = model.TotalObjects,
         TotalSize = model.TotalSize,
         ZombieObjects = { model.ZombieObjects.Select(ToDto) },
         ZombieSize = model.ZombieSize
     };
 
-    private static OssObjectInfo ToDto(Ruoyu.Study.Common.Oss.OssObjectInfo model) => new()
+    private static Contract.Protos.OssObjectInfo ToDto(Ruoyu.Study.Common.Oss.OssObjectInfo model) => new()
     {
         ObjectPath = model.ObjectPath,
         Size = model.Size,
