@@ -66,4 +66,18 @@ public class ImageFingerprintRepository : IImageFingerprintRepository
             .ToListAsync().ConfigureAwait(false);
         _dbContext.Set<ImageFingerprintEntity>().RemoveRange(entities);
     }
+
+    public async Task<bool> ExistsByOssPathAsync(string ossPath)
+    {
+        return await _dbContext.Set<ImageFingerprintEntity>()
+            .AnyAsync(f => f.OssPath == ossPath).ConfigureAwait(false);
+    }
+
+    public async Task<List<string>> GetAllOssPathsAsync()
+    {
+        return await _dbContext.Set<ImageFingerprintEntity>()
+            .Select(f => f.OssPath)
+            .Distinct()
+            .ToListAsync().ConfigureAwait(false);
+    }
 }

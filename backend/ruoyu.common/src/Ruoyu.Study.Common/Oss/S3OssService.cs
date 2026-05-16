@@ -29,6 +29,17 @@ public interface IOssService
     Task<string> GetPresignedUrlAsync(string objectPath, int expirySeconds = 3600);
     Task<List<string>> GetPresignedUrlsAsync(IEnumerable<string> objectPaths, int expirySeconds = 3600);
     Task<bool> CheckConnectivityAsync();
+    Task<List<OssObjectInfo>> ListObjectsAsync(string? prefix = null, int page = 1, int pageSize = 1000);
+    Task<List<OssObjectInfo>> ListObjectsWithBucketAsync(OssBucket bucket, string? prefix = null, int page = 1, int pageSize = 1000);
+    Task<long> GetObjectCountAsync(OssBucket bucket);
+}
+
+public class OssObjectInfo
+{
+    public string ObjectPath { get; set; } = string.Empty;
+    public long Size { get; set; }
+    public DateTimeOffset? LastModified { get; set; }
+    public bool IsZombie { get; set; }
 }
 
 public class S3OssService : IOssService
@@ -216,6 +227,129 @@ public class S3OssService : IOssService
         catch
         {
             return false;
+        }
+    }
+
+    public async Task<List<OssObjectInfo>> ListObjectsAsync(string? prefix = null, int page = 1, int pageSize = 1000)
+    {
+        var objects = new List<OssObjectInfo>();
+        
+        try
+        {
+            var listArgs = new ListObjectsArgs()
+                .WithBucket(_bucketName)
+                .WithPrefix(prefix)
+                .WithRecursive(true)
+                .WithMaxKeys(pageSize);
+
+            int currentPage = 1;
+            string? continuationToken = null;
+
+            while (currentPage <= page)
+            {
+                if (continuationToken != null)
+                {
+                    listArgs = new ListObjectsArgs()
+                        .WithBucket(_bucketName)
+                        .WithPrefix(prefix)
+                        .WithRecursive(true)
+                        .WithMaxKeys(pageSize)
+                        .WithContinuationToken(continuationToken);
+                }
+
+                var result = await _s3Client.ListObjectsAsync(listArgs);
+                
+                foreach (var item in result.Objects)
+                {
+                    if (currentPage == page)
+                    {
+                        objects.Add(new OssObjectInfo
+                        {
+                            ObjectPath = item.Key,
+                            Size = item.Size,
+                            LastModified = item.LastModified,
+                            IsZombie = false
+                        });
+                    }
+                }
+
+                continuationToken = result.NextContinuationToken;
+                
+                if (string.IsNullOrEmpty(continuationToken))
+                {
+                    break;
+                }
+
+                currentPage++;
+            }
+        }
+        catch
+        {
+            // 忽略错误，返回空列表
+        }
+
+        return objects;
+    }
+
+    public async Task<List<OssObjectInfo>> ListObjectsWithBucketAsync(OssBucket bucket, string? prefix = null, int page = 1, int pageSize = 1000)
+    {
+        var bucketPrefix = bucket switch
+        {
+            OssBucket.Mistakes => "mistakes",
+            OssBucket.Uploads => "uploads",
+            OssBucket.Questions => "questions",
+            _ => "others"
+        };
+
+        var fullPrefix = string.IsNullOrWhiteSpace(prefix) 
+            ? bucketPrefix 
+            : $"{bucketPrefix}/{prefix}";
+
+        return await ListObjectsAsync(fullPrefix, page, pageSize);
+    }
+
+    public async Task<long> GetObjectCountAsync(OssBucket bucket)
+    {
+        try
+        {
+            var fullPrefix = bucket switch
+            {
+                OssBucket.Mistakes => "mistakes",
+                OssBucket.Uploads => "uploads",
+                OssBucket.Questions => "questions",
+                _ => "others"
+            };
+
+            var listArgs = new ListObjectsArgs()
+                .WithBucket(_bucketName)
+                .WithPrefix(fullPrefix)
+                .WithRecursive(true);
+
+            long totalCount = 0;
+            string? continuationToken = null;
+
+            do
+            {
+                if (continuationToken != null)
+                {
+                    listArgs = new ListObjectsArgs()
+                        .WithBucket(_bucketName)
+                        .WithPrefix(fullPrefix)
+                        .WithRecursive(true)
+                        .WithContinuationToken(continuationToken);
+                }
+
+                var result = await _s3Client.ListObjectsAsync(listArgs);
+                totalCount += result.Objects.Count;
+                continuationToken = result.NextContinuationToken;
+
+            } while (!string.IsNullOrEmpty(continuationToken));
+
+            return totalCount;
+        }
+        catch
+        {
+            return 0;
         }
     }
 

@@ -21,9 +21,9 @@ IDENTITY_APP_ID=""
 IDENTITY_APP_SECRET=""
 ADMIN_API_KEY=""
 
-OSS_ENDPOINT="ruoyu-minio:9000"
-OSS_ACCESS_KEY="minioadmin"
-OSS_SECRET_KEY="minioadmin"
+OSS_ENDPOINT="ruoyu-seaweedfs:8333"
+OSS_ACCESS_KEY="seaweedfs_admin"
+OSS_SECRET_KEY="seaweedfs_admin"
 OSS_BUCKET_NAME="ruoyu-study"
 
 POSTGRES_HOST="ruoyu-postgres"
