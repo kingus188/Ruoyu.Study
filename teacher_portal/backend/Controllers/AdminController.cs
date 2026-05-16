@@ -35,7 +35,15 @@ public class AdminController : ControllerBase
         if (authResult != null) return authResult;
 
         var teachers = _teacherDb.GetAllTeachers();
-        return Ok(new { success = true, data = teachers });
+        return Ok(new { success = true, data = teachers.Select(t => new {
+            t.Id,
+            t.UserId,
+            t.Phone,
+            t.Username,
+            subjects = t.Subjects.Select(s => s.Subject).ToList(),
+            t.CreatedAt,
+            t.UpdatedAt,
+        }) });
     }
 
     [HttpPost("teachers")]

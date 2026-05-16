@@ -34,6 +34,8 @@
           <input
             v-model="code"
             type="text"
+            inputmode="numeric"
+            pattern="[0-9]*"
             class="input-field"
             placeholder="6位验证码"
             maxlength="6"
