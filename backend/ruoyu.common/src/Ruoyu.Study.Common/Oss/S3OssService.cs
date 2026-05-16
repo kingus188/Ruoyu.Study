@@ -250,7 +250,7 @@ public class S3OssService : IOssService
                 {
                     ObjectPath = item.Key,
                     Size = (long)item.Size,
-                    LastModified = string.IsNullOrEmpty(item.LastModified) ? null : DateTimeOffset.TryParse(item.LastModified, out var dt) ? dt : null,
+                    LastModified = string.IsNullOrEmpty(item.LastModified) ? null : DateTimeOffset.TryParse(item.LastModified, out var dt) ? (DateTimeOffset?)dt : null,
                     IsZombie = false
                 });
             }
