@@ -15,7 +15,6 @@ public class OssAuditService
     private readonly IImageFingerprintRepository _imageFingerprintRepository;
     private readonly IImageUploadRecordRepository _uploadRecordRepository;
     private readonly ILogger<OssAuditService> _logger;
-    private const int BatchSize = 1000;
     private const int MaxZombieObjectsPerBucket = 10000;
 
     public OssAuditService(
@@ -65,79 +64,33 @@ public class OssAuditService
             Bucket = bucket,
         };
 
-        int processedCount = 0;
-        int pageNumber = 1;
-        bool hasMoreObjects = true;
-
-        while (hasMoreObjects && registeredPathSet.Count < 1_000_000)
-        {
-            var ossObjects = await _ossService.ListObjectsWithBucketAsync(bucket, page: pageNumber, pageSize: BatchSize);
-            
-            if (ossObjects.Count == 0)
-            {
-                hasMoreObjects = false;
-                break;
-            }
-
-            result.TotalObjects += ossObjects.Count;
-            result.TotalSize += ossObjects.Sum(o => o.Size);
-            processedCount += ossObjects.Count;
-
-            if (processedCount % 10_000 == 0)
-            {
-                _logger.LogDebug("已处理 {Count} 个对象...", processedCount);
-            }
-
-            var ossPaths = ossObjects.Select(o => o.ObjectPath).ToList();
-            
-            await LoadMissingPathsAsync(registeredPathSet, ossPaths);
-
-            foreach (var ossObject in ossObjects)
-            {
-                var isZombie = !registeredPathSet.Contains(ossObject.ObjectPath);
-                ossObject.IsZombie = isZombie;
-
-                if (isZombie && result.ZombieObjects.Count < maxZombieLimit)
-                {
-                    result.ZombieObjects.Add(ossObject);
-                    result.ZombieSize += ossObject.Size;
-                }
-            }
-
-            hasMoreObjects = ossObjects.Count == BatchSize;
-            pageNumber++;
-
-            registeredPathSet.TrimExcess();
-        }
-
-        if (result.TotalObjects > processedCount)
-        {
-            _logger.LogWarning("存储桶 {Bucket} 对象数量超过处理限制，已处理 {Processed}/{Total}", 
-                bucket, processedCount, result.TotalObjects);
-        }
-
-        return result;
-    }
-
-    private async Task LoadMissingPathsAsync(HashSet<string> registeredPathSet, List<string> ossPaths)
-    {
-        var missingPaths = ossPaths.Where(p => !registeredPathSet.Contains(p)).ToList();
+        // 获取该桶中的所有对象
+        var ossObjects = await _ossService.ListObjectsWithBucketAsync(bucket);
         
-        if (missingPaths.Count == 0) return;
+        result.TotalObjects = ossObjects.Count;
+        result.TotalSize = ossObjects.Sum(o => o.Size);
 
-        var existingPaths = new List<string>();
-        foreach (var path in missingPaths)
-        {
-            if (await _imageFingerprintRepository.ExistsByOssPathAsync(path))
-            {
-                existingPaths.Add(path);
-            }
-        }
-
-        foreach (var path in existingPaths)
+        // 获取所有已注册的 OSS 路径
+        var allRegisteredPaths = await _imageFingerprintRepository.GetAllOssPathsAsync();
+        foreach (var path in allRegisteredPaths)
         {
             registeredPathSet.Add(path);
         }
+
+        // 检查每个对象是否是僵尸文件
+        foreach (var ossObject in ossObjects)
+        {
+            var isZombie = !registeredPathSet.Contains(ossObject.ObjectPath);
+            ossObject.IsZombie = isZombie;
+
+            if (isZombie && result.ZombieObjects.Count < maxZombieLimit)
+            {
+                result.ZombieObjects.Add(ossObject);
+                result.ZombieSize += ossObject.Size;
+            }
+        }
+
+        return result;
     }
 
     public async Task<bool> DeleteZombieObjectAsync(string objectPath)

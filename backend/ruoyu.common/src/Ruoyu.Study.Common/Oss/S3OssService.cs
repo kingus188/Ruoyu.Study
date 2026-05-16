@@ -158,8 +158,8 @@ public class S3OssService : IOssService
                 .WithBucket(_bucketName)
                 .WithObject(objectPath);
 
-            var stat = await _s3Client.StatObjectAsync(statArgs);
-            return stat != null && stat.Size > 0;
+            await _s3Client.StatObjectAsync(statArgs);
+            return true;
         }
         catch
         {
@@ -233,55 +233,29 @@ public class S3OssService : IOssService
     public async Task<List<OssObjectInfo>> ListObjectsAsync(string? prefix = null, int page = 1, int pageSize = 1000)
     {
         var objects = new List<OssObjectInfo>();
+        var allObjects = new List<OssObjectInfo>();
         
         try
         {
             var listArgs = new ListObjectsArgs()
                 .WithBucket(_bucketName)
                 .WithPrefix(prefix)
-                .WithRecursive(true)
-                .WithMaxKeys(pageSize);
+                .WithRecursive(true);
 
-            int currentPage = 1;
-            string? continuationToken = null;
-
-            while (currentPage <= page)
+            await foreach (var item in _s3Client.ListObjectsEnumAsync(listArgs))
             {
-                if (continuationToken != null)
+                allObjects.Add(new OssObjectInfo
                 {
-                    listArgs = new ListObjectsArgs()
-                        .WithBucket(_bucketName)
-                        .WithPrefix(prefix)
-                        .WithRecursive(true)
-                        .WithMaxKeys(pageSize)
-                        .WithContinuationToken(continuationToken);
-                }
-
-                var result = await _s3Client.ListObjectsAsync(listArgs);
-                
-                foreach (var item in result.Objects)
-                {
-                    if (currentPage == page)
-                    {
-                        objects.Add(new OssObjectInfo
-                        {
-                            ObjectPath = item.Key,
-                            Size = item.Size,
-                            LastModified = item.LastModified,
-                            IsZombie = false
-                        });
-                    }
-                }
-
-                continuationToken = result.NextContinuationToken;
-                
-                if (string.IsNullOrEmpty(continuationToken))
-                {
-                    break;
-                }
-
-                currentPage++;
+                    ObjectPath = item.Key,
+                    Size = item.Size,
+                    LastModified = item.LastModified,
+                    IsZombie = false
+                });
             }
+
+            // 简单分页：跳过前 (page-1)*pageSize 个对象
+            var skipCount = (page - 1) * pageSize;
+            objects = allObjects.Skip(skipCount).Take(pageSize).ToList();
         }
         catch
         {
@@ -326,24 +300,10 @@ public class S3OssService : IOssService
                 .WithRecursive(true);
 
             long totalCount = 0;
-            string? continuationToken = null;
-
-            do
+            await foreach (var item in _s3Client.ListObjectsEnumAsync(listArgs))
             {
-                if (continuationToken != null)
-                {
-                    listArgs = new ListObjectsArgs()
-                        .WithBucket(_bucketName)
-                        .WithPrefix(fullPrefix)
-                        .WithRecursive(true)
-                        .WithContinuationToken(continuationToken);
-                }
-
-                var result = await _s3Client.ListObjectsAsync(listArgs);
-                totalCount += result.Objects.Count;
-                continuationToken = result.NextContinuationToken;
-
-            } while (!string.IsNullOrEmpty(continuationToken));
+                totalCount++;
+            }
 
             return totalCount;
         }
@@ -356,16 +316,20 @@ public class S3OssService : IOssService
     private async Task EnsureBucketExistsAsync()
     {
         var beArgs = new BucketExistsArgs().WithBucket(_bucketName);
-        if (!await _s3Client.BucketExistsAsync(beArgs))
+        bool found = await _s3Client.BucketExistsAsync(beArgs).ConfigureAwait(false);
+        if (!found)
         {
             var mbArgs = new MakeBucketArgs().WithBucket(_bucketName);
-            await _s3Client.MakeBucketAsync(mbArgs);
+            await _s3Client.MakeBucketAsync(mbArgs).ConfigureAwait(false);
         }
     }
 
-    private static string GenerateObjectPath(string fileName, OssBucket bucket, string? folder = null)
+    private string GenerateObjectPath(string fileName, OssBucket bucket, string? folder = null)
     {
-        var prefix = bucket switch
+        var now = DateTimeOffset.Now;
+        var guidString = Guid.NewGuid().ToString("N").Substring(0, 8);
+
+        var bucketPath = bucket switch
         {
             OssBucket.Mistakes => "mistakes",
             OssBucket.Uploads => "uploads",
@@ -373,21 +337,13 @@ public class S3OssService : IOssService
             _ => "others"
         };
 
-        if (!string.IsNullOrWhiteSpace(folder))
+        if (string.IsNullOrEmpty(folder))
         {
-            return $"{prefix}/{folder}/{fileName}";
+            return $"{bucketPath}/{now:yyyy}/{now:MM}/{now:dd}/{guidString}/{fileName}";
         }
-
-        var now = DateTime.UtcNow;
-        return $"{prefix}/{now.Year}/{now.Month:D2}/{now.Day:D2}/{Guid.NewGuid():N}/{fileName}";
+        else
+        {
+            return $"{bucketPath}/{folder}/{now:yyyy}/{now:MM}/{now:dd}/{guidString}/{fileName}";
+        }
     }
-}
-
-public class OssOptions
-{
-    public string Endpoint { get; set; } = "localhost:8333";
-    public string AccessKey { get; set; } = "seaweedfs_admin";
-    public string SecretKey { get; set; } = "seaweedfs_admin";
-    public string BucketName { get; set; } = "ruoyu-study";
-    public bool IsSecure { get; set; } = false;
 }
