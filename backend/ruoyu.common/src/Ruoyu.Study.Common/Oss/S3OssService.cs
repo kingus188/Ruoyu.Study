@@ -249,8 +249,8 @@ public class S3OssService : IOssService
                 objects.Add(new OssObjectInfo
                 {
                     ObjectPath = item.Key,
-                    Size = item.Size,
-                    LastModified = item.LastModified,
+                    Size = (long)item.Size,
+                    LastModified = string.IsNullOrEmpty(item.LastModified) ? null : DateTimeOffset.TryParse(item.LastModified, out var dt) ? dt : null,
                     IsZombie = false
                 });
             }
