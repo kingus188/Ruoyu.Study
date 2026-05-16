@@ -235,7 +235,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         if (string.IsNullOrWhiteSpace(request.StudentId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
 
-        var success = await _imageUploadService.DeleteUploadRecordAsync(recordId, request.StudentId).ConfigureAwait(false);
+        var success = await _imageUploadService.DeleteUploadRecordAsync(recordId, request.StudentId, request.DeleteOssFiles).ConfigureAwait(false);
 
         return new BoolResponse
         {

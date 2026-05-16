@@ -382,6 +382,7 @@ public class UploadRecordController : ControllerBase
             {
                 RecordId = id,
                 StudentId = studentId,
+                DeleteOssFiles = true,
             };
 
             await _studentClient.DeleteUploadRecordAsync(deleteRequest, cancellationToken: cancellationToken);

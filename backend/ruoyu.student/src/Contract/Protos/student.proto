@@ -367,6 +367,7 @@ message UploadRecordsPageResult {
 message DeleteUploadRecordRequest {
   string record_id = 1;
   string student_id = 2;
+  bool delete_oss_files = 3;
 }
 
 message RemoveImageFromRecordRequest {

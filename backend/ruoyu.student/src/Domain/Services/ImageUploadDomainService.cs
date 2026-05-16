@@ -317,18 +317,20 @@ public class ImageUploadDomainService
         return await _uploadRecordRepository.GetListAsync(studentId, status, classification, page, pageSize);
     }
 
-    public async Task<bool> DeleteUploadRecordAsync(Guid id, string studentId)
+    public async Task<bool> DeleteUploadRecordAsync(Guid id, string studentId, bool deleteOssFiles = true)
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null) return false;
 
         if (record.Status == (int)UploadStatus.Processing) return false;
 
+        var shouldDeleteOssFiles = deleteOssFiles && record.Classification != (int)UploadClassification.Mistake;
+
         await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
         await _uploadRecordRepository.DeleteAsync(id);
         await _unitOfWork.SaveChangesAsync();
 
-        if (record.ImagePaths.Count > 0)
+        if (shouldDeleteOssFiles && record.ImagePaths.Count > 0)
         {
             await SafeDeleteOssFilesAsync(record.ImagePaths, "DeleteUploadRecord");
         }
@@ -363,6 +365,11 @@ public class ImageUploadDomainService
         if (record.Status == (int)UploadStatus.Processing)
         {
             return new RemoveImageFromRecordResult { Success = false, Message = "记录正在处理中，无法删除图片" };
+        }
+
+        if (record.Classification == (int)UploadClassification.Mistake)
+        {
+            return new RemoveImageFromRecordResult { Success = false, Message = "已关联错题的记录不能删除图片" };
         }
 
         if (imageIndex < 0 || imageIndex >= record.ImagePaths.Count)
