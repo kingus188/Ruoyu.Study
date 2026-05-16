@@ -45,6 +45,7 @@ builder.Services.AddScoped<StudentProfileDomainService>();
 builder.Services.AddScoped<StudentUserMappingDomainService>();
 builder.Services.AddScoped<StudentOpenSubjectDomainService>();
 builder.Services.AddScoped<ImageUploadDomainService>();
+builder.Services.AddScoped<OssAuditService>();
 
 builder.Services.AddSingleton<IUploadAnalysisQueue, UploadAnalysisQueue>();
 builder.Services.AddSingleton<IUploadAnalyzer, PlaceholderUploadAnalyzer>();

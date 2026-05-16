@@ -59,6 +59,13 @@ enum UploadStatus {
   RETURNED = 5;    // 已退回（教师手动退回）
 }
 
+enum OssBucket {
+  OSS_BUCKET_UNSPECIFIED = 0;
+  MISTAKES = 1;
+  UPLOADS = 2;
+  QUESTIONS = 3;
+}
+
 // ========== Service Definition ==========
 service StudentLearningGrpcService {
   // Daily Check-In
@@ -104,6 +111,16 @@ service StudentManagementGrpcService {
   rpc GetStudentOpenSubjects(GetStudentOpenSubjectsRequest) returns (OpenSubjectsResponse);
   rpc SetStudentOpenSubjects(SetOpenSubjectsRequest) returns (BoolResponse);
   rpc GetAvailableSubjects(Empty) returns (AvailableSubjectsResponse);
+
+  // OSS Audit
+  rpc AuditAllBuckets(Empty) returns (OssAuditResultResponse);
+  rpc AuditBucket(AuditBucketRequest) returns (OssBucketAuditResultResponse);
+  rpc DeleteZombieObject(DeleteZombieObjectRequest) returns (BoolResponse);
+  rpc DeleteZombieObjects(DeleteZombieObjectsRequest) returns (DeleteZombieObjectsResponse);
+  // 分配僵尸图片到上传记录
+  rpc AssignZombieImageToRecord(AssignZombieImageToRecordRequest) returns (BoolResponse);
+  // 获取上传记录列表（管理员用）
+  rpc GetAllUploadRecords(GetAllUploadRecordsRequest) returns (UploadRecordsPageResult);
 }
 
 // ========== CheckIn Messages ==========
@@ -404,4 +421,61 @@ message MarkUploadRecordCompletedRequest {
   string record_id = 1;
   string student_id = 2;
   int32 classification = 3;
+}
+
+// ========== OSS Audit Messages ==========
+message OssObjectInfo {
+  string object_path = 1;
+  int64 size = 2;
+  int64 last_modified = 3;
+  bool is_zombie = 4;
+}
+
+message OssBucketAuditResult {
+  OssBucket bucket = 1;
+  int32 total_objects = 2;
+  int64 total_size = 3;
+  repeated OssObjectInfo zombie_objects = 4;
+  int64 zombie_size = 5;
+}
+
+message OssAuditResultResponse {
+  int64 audit_time = 1;
+  repeated OssBucketAuditResult bucket_results = 2;
+  int32 total_zombie_objects = 3;
+  int64 total_zombie_size = 4;
+}
+
+message AuditBucketRequest {
+  OssBucket bucket = 1;
+}
+
+message OssBucketAuditResultResponse {
+  OssBucketAuditResult result = 1;
+}
+
+message DeleteZombieObjectRequest {
+  string object_path = 1;
+}
+
+message DeleteZombieObjectsRequest {
+  repeated string object_paths = 1;
+}
+
+message DeleteZombieObjectsResponse {
+  int32 deleted_count = 1;
+}
+
+message AssignZombieImageToRecordRequest {
+  string object_path = 1;
+  string student_id = 2;
+  string upload_record_id = 3;
+  string image_hash = 4;
+}
+
+message GetAllUploadRecordsRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+  UploadStatus status = 3;
+  string student_id = 4;
 }

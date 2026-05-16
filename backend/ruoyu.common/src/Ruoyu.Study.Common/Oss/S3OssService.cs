@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reactive.Linq;
 using System.Threading.Tasks;
 using Minio;
 using Minio.DataModel.Args;
@@ -29,6 +30,16 @@ public interface IOssService
     Task<string> GetPresignedUrlAsync(string objectPath, int expirySeconds = 3600);
     Task<List<string>> GetPresignedUrlsAsync(IEnumerable<string> objectPaths, int expirySeconds = 3600);
     Task<bool> CheckConnectivityAsync();
+    Task<List<OssObjectInfo>> ListObjectsAsync(string? prefix = null);
+    Task<List<OssObjectInfo>> ListObjectsWithBucketAsync(OssBucket bucket, string? prefix = null);
+}
+
+public class OssObjectInfo
+{
+    public string ObjectPath { get; set; } = string.Empty;
+    public long Size { get; set; }
+    public DateTimeOffset? LastModified { get; set; }
+    public bool IsZombie { get; set; }
 }
 
 public class S3OssService : IOssService
@@ -217,6 +228,56 @@ public class S3OssService : IOssService
         {
             return false;
         }
+    }
+
+    public async Task<List<OssObjectInfo>> ListObjectsAsync(string? prefix = null)
+    {
+        var objects = new List<OssObjectInfo>();
+
+        try
+        {
+            var listArgs = new ListObjectsArgs()
+                .WithBucket(_bucketName)
+                .WithPrefix(prefix)
+                .WithRecursive(true);
+
+            var observable = _s3Client.ListObjectsAsync(listArgs);
+            var items = await observable.ToList();
+
+            foreach (var item in items)
+            {
+                objects.Add(new OssObjectInfo
+                {
+                    ObjectPath = item.Key,
+                    Size = (long)item.Size,
+                    LastModified = string.IsNullOrEmpty(item.LastModified) ? null : DateTimeOffset.TryParse(item.LastModified, out var dt) ? dt : null,
+                    IsZombie = false
+                });
+            }
+        }
+        catch
+        {
+            // 忽略错误，返回空列表
+        }
+
+        return objects;
+    }
+
+    public async Task<List<OssObjectInfo>> ListObjectsWithBucketAsync(OssBucket bucket, string? prefix = null)
+    {
+        var bucketPrefix = bucket switch
+        {
+            OssBucket.Mistakes => "mistakes",
+            OssBucket.Uploads => "uploads",
+            OssBucket.Questions => "questions",
+            _ => "others"
+        };
+
+        var fullPrefix = string.IsNullOrWhiteSpace(prefix)
+            ? bucketPrefix
+            : $"{bucketPrefix}/{prefix}";
+
+        return await ListObjectsAsync(fullPrefix);
     }
 
     private async Task EnsureBucketExistsAsync()
