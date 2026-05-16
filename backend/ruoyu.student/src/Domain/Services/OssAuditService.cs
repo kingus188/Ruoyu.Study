@@ -92,8 +92,8 @@ public class OssAuditService
 
         if (result.ZombieObjects.Count >= MaxZombieObjectsPerBucket)
         {
-            _logger.LogWarning("存储桶 {Bucket} 找到的僵尸文件数量超过限制 {Limit}，仅返回前 {Limit} 个",
-                bucket, MaxZombieObjectsPerBucket);
+            _logger.LogWarning("存储桶 {Bucket} 找到的僵尸文件数量超过限制 {Limit}，仅返回前 {ReturnedLimit} 个",
+                bucket, MaxZombieObjectsPerBucket, MaxZombieObjectsPerBucket);
         }
 
         return result;

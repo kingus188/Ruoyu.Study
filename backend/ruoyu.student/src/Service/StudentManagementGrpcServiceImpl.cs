@@ -1,6 +1,7 @@
 using Grpc.Core;
 using Ruoyu.Study.Student.Contract.Protos;
 using DomainModels = Ruoyu.Study.Student.Domain.Models;
+using ProtoUploadStatus = Ruoyu.Study.Student.Contract.Protos.UploadStatus;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
 using Ruoyu.Study.Common.Constants;
@@ -316,7 +317,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         var pageSize = Math.Clamp(request.PageSize > 0 ? request.PageSize : 20, 1, 100);
 
         var studentIdFilter = string.IsNullOrWhiteSpace(request.StudentId) ? null : request.StudentId;
-        var statusFilter = request.Status != UploadStatus.Unspecified ? (int)request.Status : -1;
+        var statusFilter = request.Status != ProtoUploadStatus.Unspecified ? (int)request.Status : -1;
 
         List<DomainModels.ImageUploadRecordModel> items;
         int totalCount;
@@ -390,11 +391,11 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
     {
         Id = model.Id.ToString(),
         StudentId = model.StudentId,
-        Status = (UploadStatus)model.Status,
+        Status = (ProtoUploadStatus)model.Status,
         ImagePaths = { model.ImagePaths },
         Comments = model.Comments ?? "",
-        CreatedAt = (long)(model.CreatedAt - DateTimeOffset.UnixEpoch).TotalSeconds,
-        UpdatedAt = model.UpdatedAt.HasValue ? (long)(model.UpdatedAt.Value - DateTimeOffset.UnixEpoch).TotalSeconds : 0,
+        CreatedAt = model.CreatedAt == DateTime.MinValue ? string.Empty : model.CreatedAt.ToString("o"),
+        UpdatedAt = model.UpdatedAt.HasValue ? model.UpdatedAt.Value.ToString("o") : string.Empty,
         Classification = model.Classification
     };
 }
