@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Contract.Protos;
+using CommonOssBucket = Ruoyu.Study.Common.Oss.OssBucket;
 using WebApi.Models;
 using WebApi.Services;
 
@@ -61,7 +62,7 @@ public class ImageController : ControllerBase
         try
         {
             using var stream = file.OpenReadStream();
-            await _ossService.UploadAsync(stream, "upload.jpg", file.ContentType ?? "image/jpeg", OssBucket.Mistakes, $"staging/{partId}");
+            await _ossService.UploadAsync(stream, "upload.jpg", file.ContentType ?? "image/jpeg", CommonOssBucket.Mistakes, $"staging/{partId}");
 
             _logger.LogDebug("Upload part saved to OSS: {PartId}, Size: {Size}", partId, file.Length);
 
