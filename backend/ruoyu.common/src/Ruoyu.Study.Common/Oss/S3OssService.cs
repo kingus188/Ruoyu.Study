@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reactive.Linq;
 using System.Threading.Tasks;
 using Minio;
 using Minio.DataModel.Args;
@@ -240,7 +241,10 @@ public class S3OssService : IOssService
                 .WithPrefix(prefix)
                 .WithRecursive(true);
 
-            await foreach (var item in _s3Client.ListObjectsEnumAsync(listArgs))
+            var observable = _s3Client.ListObjectsAsync(listArgs);
+            var items = await observable.ToList();
+
+            foreach (var item in items)
             {
                 objects.Add(new OssObjectInfo
                 {
