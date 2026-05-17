@@ -116,6 +116,7 @@ service StudentManagementGrpcService {
   rpc ListOssObjects(ListOssObjectsRequest) returns (ListOssObjectsResponse);
   rpc GetRegisteredOssPaths(Empty) returns (GetRegisteredOssPathsResponse);
   rpc DeleteOssObject(DeleteOssObjectRequest) returns (BoolResponse);
+  rpc MoveOssObject(MoveOssObjectRequest) returns (MoveOssObjectResponse);
 
   // 获取上传记录列表（管理员用）
   rpc GetAllUploadRecords(GetAllUploadRecordsRequest) returns (UploadRecordsPageResult);
@@ -443,6 +444,17 @@ message GetRegisteredOssPathsResponse {
 
 message DeleteOssObjectRequest {
   string object_path = 1;
+}
+
+message MoveOssObjectRequest {
+  string source_path = 1;
+  OssBucket dest_bucket = 2;
+}
+
+message MoveOssObjectResponse {
+  bool success = 1;
+  string error_message = 2;
+  string new_path = 3;
 }
 
 message GetAllUploadRecordsRequest {

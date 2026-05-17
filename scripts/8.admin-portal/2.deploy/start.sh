@@ -26,6 +26,12 @@ OSS_ACCESS_KEY="seaweedfs_admin"
 OSS_SECRET_KEY="seaweedfs_admin"
 OSS_BUCKET="ruoyu-study"
 
+POSTGRES_HOST="ruoyu-postgres"
+POSTGRES_PORT="5432"
+POSTGRES_DB="ruoyu_admin"
+POSTGRES_USER="postgres"
+POSTGRES_PASSWORD="postgres"
+
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
@@ -55,6 +61,7 @@ docker run -d \
   -e Oss__AccessKey="${OSS_ACCESS_KEY}" \
   -e Oss__SecretKey="${OSS_SECRET_KEY}" \
   -e Oss__BucketName="${OSS_BUCKET}" \
+  -e ConnectionStrings__AuditDb="Host=${POSTGRES_HOST};Port=${POSTGRES_PORT};Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"

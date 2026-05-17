@@ -148,17 +148,9 @@ builder.Services.AddSingleton(sp =>
     return new MistakeGrpcService.MistakeGrpcServiceClient(channel);
 });
 
-builder.Services.AddSingleton<IOssService>(sp =>
-{
-    var ossOptions = builder.Configuration.GetSection("Oss").Get<OssOptions>() ?? new OssOptions();
-    var ossLogger = sp.GetRequiredService<ILogger<Program>>();
-    ossLogger.LogInformation("OSS 配置: Endpoint={Endpoint}, Bucket={Bucket}", ossOptions.Endpoint, ossOptions.BucketName);
-    return new S3OssService(
-        ossOptions.Endpoint,
-        ossOptions.AccessKey,
-        ossOptions.SecretKey,
-        ossOptions.BucketName);
-});
+var ossOptions = builder.Configuration.GetSection("Oss").Get<OssOptions>() ?? new OssOptions();
+builder.Services.AddSingleton<IOssService>(new S3OssService(
+    ossOptions.Endpoint, ossOptions.AccessKey, ossOptions.SecretKey, ossOptions.BucketName));
 
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<ThumbnailService>();

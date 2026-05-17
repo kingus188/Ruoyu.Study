@@ -45,6 +45,7 @@ docker run -d \
   -e Oss__SecretKey="${OSS_SECRET_KEY}" \
   -e Oss__BucketName="${OSS_BUCKET}" \
   -e StudentService__Address="http://ruoyu-student:5005" \
+  -e StudentManagementService__Address="http://ruoyu-student:5005" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"

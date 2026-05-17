@@ -12,8 +12,17 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddGrpc();
+var connectionString = builder.Configuration.GetConnectionString("Default");
+var isPostgreSql = !string.IsNullOrWhiteSpace(connectionString)
+    && (connectionString.Contains("Host=", StringComparison.OrdinalIgnoreCase)
+        || connectionString.Contains("Server=", StringComparison.OrdinalIgnoreCase));
 builder.Services.AddDbContext<VocabularyDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+{
+    if (isPostgreSql)
+        options.UseNpgsql(connectionString);
+    else
+        options.UseSqlite(connectionString ?? "Data Source=data/sqlite/ruoyu_study_vocabulary.db");
+});
 
 builder.Services.AddScoped<IVocabularyRepository, VocabularyRepository>();
 builder.Services.AddScoped<IVocabularyBookRepository, VocabularyBookRepository>();

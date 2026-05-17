@@ -19,18 +19,21 @@ builder.WebHost.ConfigureKestrel(options =>
     });
 });
 
+var connectionString = builder.Configuration.GetConnectionString("StudentDb");
+var isPostgreSql = !string.IsNullOrWhiteSpace(connectionString)
+    && (connectionString.Contains("Host=", StringComparison.OrdinalIgnoreCase)
+        || connectionString.Contains("Server=", StringComparison.OrdinalIgnoreCase));
 builder.Services.AddDbContext<StudentDbContext>(options =>
 {
-    var connectionString = builder.Configuration.GetConnectionString("StudentDb");
-    options.UseNpgsql(connectionString);
+    if (isPostgreSql)
+        options.UseNpgsql(connectionString);
+    else
+        options.UseSqlite(connectionString ?? "Data Source=data/sqlite/ruoyu_study_student.db");
 });
 
 var ossOptions = builder.Configuration.GetSection("Oss").Get<OssOptions>() ?? new OssOptions();
 builder.Services.AddSingleton<IOssService>(new S3OssService(
-    ossOptions.Endpoint,
-    ossOptions.AccessKey,
-    ossOptions.SecretKey,
-    ossOptions.BucketName));
+    ossOptions.Endpoint, ossOptions.AccessKey, ossOptions.SecretKey, ossOptions.BucketName));
 
 builder.Services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
 builder.Services.AddScoped<ICheckInRepository, CheckInRepository>();

@@ -28,15 +28,16 @@ builder.Services.AddGrpc(options =>
     options.MaxReceiveMessageSize = 100 * 1024 * 1024;
     options.MaxSendMessageSize = 100 * 1024 * 1024;
 });
+var connectionString = builder.Configuration.GetConnectionString("Default");
+var isPostgreSql = !string.IsNullOrWhiteSpace(connectionString)
+    && (connectionString.Contains("Host=", StringComparison.OrdinalIgnoreCase)
+        || connectionString.Contains("Server=", StringComparison.OrdinalIgnoreCase));
 builder.Services.AddDbContext<HomeworkDbContext>(options =>
 {
-    var connectionString = builder.Configuration.GetConnectionString("Default");
-    if (string.IsNullOrWhiteSpace(connectionString))
-    {
-        throw new ArgumentException("PostgreSQL connection string is required.");
-    }
-
-    options.UseNpgsql(connectionString);
+    if (isPostgreSql)
+        options.UseNpgsql(connectionString);
+    else
+        options.UseSqlite(connectionString ?? "Data Source=data/sqlite/ruoyu_study_homework.db");
 });
 
 builder.Services.AddScoped<IHomeworkRepository, HomeworkRepository>();

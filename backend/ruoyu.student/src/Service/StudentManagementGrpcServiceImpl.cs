@@ -309,6 +309,49 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         return new BoolResponse { Success = deleted, ErrorMessage = deleted ? "" : "Failed to delete object" };
     }
 
+    public override async Task<MoveOssObjectResponse> MoveOssObject(MoveOssObjectRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.SourcePath))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "source_path is required"));
+
+        if (request.DestBucket == Contract.Protos.OssBucket.Unspecified || request.DestBucket == Contract.Protos.OssBucket.Uploads)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "dest_bucket must be Mistakes or Questions"));
+
+        var sourcePath = request.SourcePath;
+        var destPrefix = request.DestBucket switch
+        {
+            Contract.Protos.OssBucket.Mistakes => "mistakes",
+            Contract.Protos.OssBucket.Questions => "questions",
+            _ => "others"
+        };
+
+        string newPath;
+        if (sourcePath.StartsWith("uploads/", StringComparison.OrdinalIgnoreCase))
+            newPath = destPrefix + sourcePath.Substring(7);
+        else
+            newPath = $"{destPrefix}/{sourcePath}";
+
+        try
+        {
+            await _ossService.CopyObjectAsync(sourcePath, newPath).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            throw new RpcException(new Status(StatusCode.Internal, $"Failed to copy object: {ex.Message}"));
+        }
+
+        try
+        {
+            await _ossService.DeleteAsync(sourcePath).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            throw new RpcException(new Status(StatusCode.Internal, $"Object copied but failed to delete source: {ex.Message}"));
+        }
+
+        return new MoveOssObjectResponse { Success = true, NewPath = newPath };
+    }
+
     public override async Task<UploadRecordsPageResult> GetAllUploadRecords(GetAllUploadRecordsRequest request, ServerCallContext context)
     {
         var page = Math.Max(request.Page, 1);
