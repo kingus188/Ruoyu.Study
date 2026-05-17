@@ -19,6 +19,11 @@ TEACHER_API_HOST="ruoyu-teacher-api"
 TEACHER_API_PORT="5004"
 TEACHER_ADMIN_API_KEY=""
 
+OSS_ENDPOINT="ruoyu-seaweedfs:8333"
+OSS_ACCESS_KEY="seaweedfs_admin"
+OSS_SECRET_KEY="seaweedfs_admin"
+OSS_BUCKET="ruoyu-study"
+
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
@@ -43,6 +48,10 @@ docker run -d \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
   -e TeacherPortal__Address="http://${TEACHER_API_HOST}:${TEACHER_API_PORT}" \
   -e TeacherPortal__AdminApiKey="${TEACHER_ADMIN_API_KEY}" \
+  -e Oss__Endpoint="${OSS_ENDPOINT}" \
+  -e Oss__AccessKey="${OSS_ACCESS_KEY}" \
+  -e Oss__SecretKey="${OSS_SECRET_KEY}" \
+  -e Oss__BucketName="${OSS_BUCKET}" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
@@ -50,6 +59,7 @@ echo "-> HTTP Port: ${ADMIN_HTTP_PORT}"
 echo "-> Student gRPC: ${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}"
 echo "-> Identity HTTP: ${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}"
 echo "-> Teacher Portal: ${TEACHER_API_HOST}:${TEACHER_API_PORT}"
+echo "-> OSS: ${OSS_ENDPOINT}"
 echo "-> Network: ${NETWORK_NAME}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Real-time Logs ==="
