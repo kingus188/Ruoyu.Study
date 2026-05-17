@@ -14,6 +14,8 @@ IDENTITY_APP_ID=""
 IDENTITY_APP_SECRET=""
 STUDENT_GRPC_HOST="ruoyu-student"
 STUDENT_GRPC_PORT="5005"
+MISTAKE_GRPC_HOST="ruoyu-mistake"
+MISTAKE_GRPC_PORT="5006"
 
 TEACHER_API_HOST="ruoyu-teacher-api"
 TEACHER_API_PORT="5004"
@@ -43,6 +45,7 @@ docker run -d \
   -e TZ=Asia/Shanghai \
   -e APP_TITLE="${CONTAINER_NAME}" \
   -e StudentGrpcService__Address="http://${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}" \
+  -e MistakeGrpcService__Address="http://${MISTAKE_GRPC_HOST}:${MISTAKE_GRPC_PORT}" \
   -e IdentityService__Address="http://${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
@@ -57,6 +60,7 @@ docker run -d \
 echo "${CONTAINER_NAME} started"
 echo "-> HTTP Port: ${ADMIN_HTTP_PORT}"
 echo "-> Student gRPC: ${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}"
+echo "-> Mistake gRPC: ${MISTAKE_GRPC_HOST}:${MISTAKE_GRPC_PORT}"
 echo "-> Identity HTTP: ${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}"
 echo "-> Teacher Portal: ${TEACHER_API_HOST}:${TEACHER_API_PORT}"
 echo "-> OSS: ${OSS_ENDPOINT}"

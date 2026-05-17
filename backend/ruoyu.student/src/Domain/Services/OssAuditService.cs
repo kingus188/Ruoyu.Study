@@ -14,7 +14,6 @@ public class OssAuditService
     private readonly IOssService _ossService;
     private readonly IImageFingerprintRepository _imageFingerprintRepository;
     private readonly IImageUploadRecordRepository _uploadRecordRepository;
-    private readonly IMistakeReferenceProvider _mistakeReferenceProvider;
     private readonly ILogger<OssAuditService> _logger;
 
     private const int MaxZombieObjectsPerBucket = 10000;
@@ -23,13 +22,11 @@ public class OssAuditService
         IOssService ossService,
         IImageFingerprintRepository imageFingerprintRepository,
         IImageUploadRecordRepository uploadRecordRepository,
-        IMistakeReferenceProvider mistakeReferenceProvider,
         ILogger<OssAuditService> logger)
     {
         _ossService = ossService;
         _imageFingerprintRepository = imageFingerprintRepository;
         _uploadRecordRepository = uploadRecordRepository;
-        _mistakeReferenceProvider = mistakeReferenceProvider;
         _logger = logger;
     }
 
@@ -77,21 +74,9 @@ public class OssAuditService
 
         _logger.LogDebug("找到 {Count} 个已注册的 OSS 路径 (image_fingerprint)", registeredPathSet.Count);
 
-        HashSet<string>? mistakePaths = null;
-        try
-        {
-            mistakePaths = await _mistakeReferenceProvider.GetAllReferencedImagePathsAsync();
-            _logger.LogDebug("找到 {Count} 个 Mistake 服务引用的 OSS 路径", mistakePaths.Count);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "无法获取 Mistake 服务的图片引用，跳过错题引用检查");
-        }
-
         foreach (var ossObject in ossObjects)
         {
-            var isZombie = !registeredPathSet.Contains(ossObject.ObjectPath)
-                && (mistakePaths == null || !mistakePaths.Contains(ossObject.ObjectPath));
+            var isZombie = !registeredPathSet.Contains(ossObject.ObjectPath);
             ossObject.IsZombie = isZombie;
 
             if (isZombie && result.ZombieObjects.Count < MaxZombieObjectsPerBucket)
@@ -118,21 +103,6 @@ public class OssAuditService
             return false;
         }
 
-        try
-        {
-            var mistakePaths = await _mistakeReferenceProvider.GetAllReferencedImagePathsAsync();
-            if (mistakePaths.Contains(objectPath))
-            {
-                _logger.LogWarning("尝试删除被错题引用的文件: {Path}", objectPath);
-                return false;
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "无法获取 Mistake 服务的图片引用，为安全起见拒绝删除: {Path}", objectPath);
-            return false;
-        }
-
         var deleted = await _ossService.DeleteAsync(objectPath);
         if (deleted)
         {
@@ -143,17 +113,6 @@ public class OssAuditService
 
     public async Task<int> DeleteZombieObjectsAsync(List<string> objectPaths)
     {
-        HashSet<string>? mistakePaths = null;
-        try
-        {
-            mistakePaths = await _mistakeReferenceProvider.GetAllReferencedImagePathsAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "无法获取 Mistake 服务的图片引用，为安全起见拒绝批量删除");
-            return 0;
-        }
-
         int totalDeleted = 0;
         const int batchSize = 100;
 
@@ -163,8 +122,7 @@ public class OssAuditService
 
             foreach (var path in batch)
             {
-                if (!await _imageFingerprintRepository.ExistsByOssPathAsync(path)
-                    && (mistakePaths == null || !mistakePaths.Contains(path)))
+                if (!await _imageFingerprintRepository.ExistsByOssPathAsync(path))
                 {
                     if (await _ossService.DeleteAsync(path))
                     {

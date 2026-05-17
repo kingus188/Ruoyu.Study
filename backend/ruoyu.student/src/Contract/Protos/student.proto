@@ -112,13 +112,11 @@ service StudentManagementGrpcService {
   rpc SetStudentOpenSubjects(SetOpenSubjectsRequest) returns (BoolResponse);
   rpc GetAvailableSubjects(Empty) returns (AvailableSubjectsResponse);
 
-  // OSS Audit
-  rpc AuditAllBuckets(Empty) returns (OssAuditResultResponse);
-  rpc AuditBucket(AuditBucketRequest) returns (OssBucketAuditResultResponse);
-  rpc DeleteZombieObject(DeleteZombieObjectRequest) returns (BoolResponse);
-  rpc DeleteZombieObjects(DeleteZombieObjectsRequest) returns (DeleteZombieObjectsResponse);
-  // 分配僵尸图片到上传记录
-  rpc AssignZombieImageToRecord(AssignZombieImageToRecordRequest) returns (BoolResponse);
+  // OSS Data Query
+  rpc ListOssObjects(ListOssObjectsRequest) returns (ListOssObjectsResponse);
+  rpc GetRegisteredOssPaths(Empty) returns (GetRegisteredOssPathsResponse);
+  rpc DeleteOssObject(DeleteOssObjectRequest) returns (BoolResponse);
+
   // 获取上传记录列表（管理员用）
   rpc GetAllUploadRecords(GetAllUploadRecordsRequest) returns (UploadRecordsPageResult);
 }
@@ -424,54 +422,27 @@ message MarkUploadRecordCompletedRequest {
   int32 classification = 3;
 }
 
-// ========== OSS Audit Messages ==========
+// ========== OSS Data Query Messages ==========
 message OssObjectInfo {
   string object_path = 1;
   int64 size = 2;
   int64 last_modified = 3;
-  bool is_zombie = 4;
 }
 
-message OssBucketAuditResult {
-  OssBucket bucket = 1;
-  int32 total_objects = 2;
-  int64 total_size = 3;
-  repeated OssObjectInfo zombie_objects = 4;
-  int64 zombie_size = 5;
-}
-
-message OssAuditResultResponse {
-  int64 audit_time = 1;
-  repeated OssBucketAuditResult bucket_results = 2;
-  int32 total_zombie_objects = 3;
-  int64 total_zombie_size = 4;
-}
-
-message AuditBucketRequest {
+message ListOssObjectsRequest {
   OssBucket bucket = 1;
 }
 
-message OssBucketAuditResultResponse {
-  OssBucketAuditResult result = 1;
+message ListOssObjectsResponse {
+  repeated OssObjectInfo objects = 1;
 }
 
-message DeleteZombieObjectRequest {
+message GetRegisteredOssPathsResponse {
+  repeated string paths = 1;
+}
+
+message DeleteOssObjectRequest {
   string object_path = 1;
-}
-
-message DeleteZombieObjectsRequest {
-  repeated string object_paths = 1;
-}
-
-message DeleteZombieObjectsResponse {
-  int32 deleted_count = 1;
-}
-
-message AssignZombieImageToRecordRequest {
-  string object_path = 1;
-  string student_id = 2;
-  string upload_record_id = 3;
-  string image_hash = 4;
 }
 
 message GetAllUploadRecordsRequest {

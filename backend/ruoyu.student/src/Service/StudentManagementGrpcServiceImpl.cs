@@ -5,6 +5,7 @@ using ProtoUploadStatus = Ruoyu.Study.Student.Contract.Protos.UploadStatus;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
 using Ruoyu.Study.Common.Constants;
+using Ruoyu.Study.Common.Oss;
 
 namespace Ruoyu.Study.Student.Service;
 
@@ -13,23 +14,26 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
     private readonly StudentProfileDomainService _profileService;
     private readonly StudentUserMappingDomainService _mappingService;
     private readonly StudentOpenSubjectDomainService _openSubjectService;
-    private readonly OssAuditService _ossAuditService;
     private readonly IImageUploadRecordRepository _uploadRecordRepository;
+    private readonly IImageFingerprintRepository _fingerprintRepository;
+    private readonly IOssService _ossService;
     private readonly IUnitOfWork _unitOfWork;
 
     public StudentManagementGrpcServiceImpl(
         StudentProfileDomainService profileService,
         StudentUserMappingDomainService mappingService,
         StudentOpenSubjectDomainService openSubjectService,
-        OssAuditService ossAuditService,
         IImageUploadRecordRepository uploadRecordRepository,
+        IImageFingerprintRepository fingerprintRepository,
+        IOssService ossService,
         IUnitOfWork unitOfWork)
     {
         _profileService = profileService;
         _mappingService = mappingService;
         _openSubjectService = openSubjectService;
-        _ossAuditService = ossAuditService;
         _uploadRecordRepository = uploadRecordRepository;
+        _fingerprintRepository = fingerprintRepository;
+        _ossService = ossService;
         _unitOfWork = unitOfWork;
     }
 
@@ -268,47 +272,41 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         return Task.FromResult(subjects);
     }
 
-    public override async Task<OssAuditResultResponse> AuditAllBuckets(Empty request, ServerCallContext context)
+    public override async Task<ListOssObjectsResponse> ListOssObjects(ListOssObjectsRequest request, ServerCallContext context)
     {
-        var result = await _ossAuditService.AuditAllBucketsAsync().ConfigureAwait(false);
-        return ToDto(result);
+        var bucket = (Common.Oss.OssBucket)request.Bucket;
+        var objects = await _ossService.ListObjectsWithBucketAsync(bucket).ConfigureAwait(false);
+
+        var response = new ListOssObjectsResponse();
+        foreach (var obj in objects)
+        {
+            response.Objects.Add(new Contract.Protos.OssObjectInfo
+            {
+                ObjectPath = obj.ObjectPath,
+                Size = obj.Size,
+                LastModified = obj.LastModified.HasValue
+                    ? obj.LastModified.Value.ToUnixTimeSeconds()
+                    : 0,
+            });
+        }
+        return response;
     }
 
-    public override async Task<OssBucketAuditResultResponse> AuditBucket(AuditBucketRequest request, ServerCallContext context)
+    public override async Task<GetRegisteredOssPathsResponse> GetRegisteredOssPaths(Empty request, ServerCallContext context)
     {
-        var bucket = (Ruoyu.Study.Common.Oss.OssBucket)request.Bucket;
-        var result = await _ossAuditService.AuditBucketAsync(bucket).ConfigureAwait(false);
-        return new OssBucketAuditResultResponse { Result = ToDto(result) };
+        var paths = await _fingerprintRepository.GetAllOssPathsAsync().ConfigureAwait(false);
+        var response = new GetRegisteredOssPathsResponse();
+        response.Paths.AddRange(paths);
+        return response;
     }
 
-    public override async Task<BoolResponse> DeleteZombieObject(DeleteZombieObjectRequest request, ServerCallContext context)
-    {
-        var success = await _ossAuditService.DeleteZombieObjectAsync(request.ObjectPath).ConfigureAwait(false);
-        return new BoolResponse { Success = success, ErrorMessage = success ? "" : "Object is not a zombie or delete failed" };
-    }
-
-    public override async Task<DeleteZombieObjectsResponse> DeleteZombieObjects(DeleteZombieObjectsRequest request, ServerCallContext context)
-    {
-        var deletedCount = await _ossAuditService.DeleteZombieObjectsAsync(request.ObjectPaths.ToList()).ConfigureAwait(false);
-        return new DeleteZombieObjectsResponse { DeletedCount = deletedCount };
-    }
-
-    public override async Task<BoolResponse> AssignZombieImageToRecord(AssignZombieImageToRecordRequest request, ServerCallContext context)
+    public override async Task<BoolResponse> DeleteOssObject(DeleteOssObjectRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.ObjectPath))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "object_path is required"));
 
-        if (string.IsNullOrWhiteSpace(request.StudentId) || !Guid.TryParse(request.StudentId, out _))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid student_id format"));
-
-        if (string.IsNullOrWhiteSpace(request.UploadRecordId) || !Guid.TryParse(request.UploadRecordId, out var uploadRecordId))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid upload_record_id format"));
-
-        if (string.IsNullOrWhiteSpace(request.ImageHash))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "image_hash is required"));
-
-        var success = await _ossAuditService.AssignZombieImageToRecordAsync(request.ObjectPath, request.StudentId, uploadRecordId, request.ImageHash).ConfigureAwait(false);
-        return new BoolResponse { Success = success, ErrorMessage = success ? "" : "Failed to assign zombie image to record" };
+        var deleted = await _ossService.DeleteAsync(request.ObjectPath).ConfigureAwait(false);
+        return new BoolResponse { Success = deleted, ErrorMessage = deleted ? "" : "Failed to delete object" };
     }
 
     public override async Task<UploadRecordsPageResult> GetAllUploadRecords(GetAllUploadRecordsRequest request, ServerCallContext context)
@@ -350,31 +348,6 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
             PageSize = pageSize
         };
     }
-
-    private static OssAuditResultResponse ToDto(Ruoyu.Study.Student.Domain.Services.OssAuditResult model) => new()
-    {
-        AuditTime = (long)(model.AuditTime - DateTimeOffset.UnixEpoch).TotalSeconds,
-        BucketResults = { model.BucketResults.Select(ToDto) },
-        TotalZombieObjects = model.TotalZombieObjects,
-        TotalZombieSize = model.TotalZombieSize
-    };
-
-    private static Contract.Protos.OssBucketAuditResult ToDto(Ruoyu.Study.Student.Domain.Services.OssBucketAuditResult model) => new()
-    {
-        Bucket = (Contract.Protos.OssBucket)model.Bucket,
-        TotalObjects = model.TotalObjects,
-        TotalSize = model.TotalSize,
-        ZombieObjects = { model.ZombieObjects.Select(ToDto) },
-        ZombieSize = model.ZombieSize
-    };
-
-    private static Contract.Protos.OssObjectInfo ToDto(Ruoyu.Study.Common.Oss.OssObjectInfo model) => new()
-    {
-        ObjectPath = model.ObjectPath,
-        Size = model.Size,
-        LastModified = model.LastModified.HasValue ? (long)(model.LastModified.Value - DateTimeOffset.UnixEpoch).TotalSeconds : 0,
-        IsZombie = model.IsZombie
-    };
 
     private static StudentDto ToDto(DomainModels.StudentProfileModel model) => new()
     {
