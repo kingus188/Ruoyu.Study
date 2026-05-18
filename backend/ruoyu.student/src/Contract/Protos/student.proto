@@ -88,8 +88,11 @@ service StudentLearningGrpcService {
   rpc CheckImagesExist(CheckImagesExistRequest) returns (CheckImagesExistResponse);
   rpc AppendImagesToRecord(AppendImagesToRecordRequest) returns (AppendImagesToRecordResponse);
   rpc MarkUploadRecordCompleted(MarkUploadRecordCompletedRequest) returns (BoolResponse);
-  // 创建退回记录（从错题退回为上传记录）
   rpc CreateReturnedRecord(CreateReturnedRecordRequest) returns (UploadImagesResponse);
+  rpc ResetUploadRecordStatus(ResetUploadRecordStatusRequest) returns (BoolResponse);
+  rpc UpdateUploadRecordClassification(UpdateUploadRecordClassificationRequest) returns (BoolResponse);
+  rpc MarkUploadRecordAsReturned(MarkUploadRecordAsReturnedRequest) returns (BoolResponse);
+  rpc DeleteUploadRecordAfterReview(DeleteUploadRecordAfterReviewRequest) returns (BoolResponse);
 }
 
 service StudentManagementGrpcService {
@@ -421,6 +424,31 @@ message MarkUploadRecordCompletedRequest {
   string record_id = 1;
   string student_id = 2;
   int32 classification = 3;
+}
+
+message ResetUploadRecordStatusRequest {
+  string record_id = 1;
+  string student_id = 2;
+  UploadStatus target_status = 3;
+}
+
+message UpdateUploadRecordClassificationRequest {
+  string record_id = 1;
+  string student_id = 2;
+  int32 classification = 3;
+  int32 subject = 4;
+  int32 grade = 5;
+}
+
+message MarkUploadRecordAsReturnedRequest {
+  string record_id = 1;
+  string student_id = 2;
+  string comments = 3;
+}
+
+message DeleteUploadRecordAfterReviewRequest {
+  string record_id = 1;
+  string student_id = 2;
 }
 
 // ========== OSS Data Query Messages ==========

@@ -227,6 +227,24 @@ public class MistakeController : ControllerBase
                 },
                 cancellationToken: cancellationToken);
 
+            if (grpcResponse.Success && !string.IsNullOrWhiteSpace(grpcResponse.StudentId))
+            {
+                try
+                {
+                    await _studentClient.DeleteUploadRecordAfterReviewAsync(
+                        new StudentProto.DeleteUploadRecordAfterReviewRequest
+                        {
+                            RecordId = request.SourceUploadId,
+                            StudentId = grpcResponse.StudentId
+                        },
+                        cancellationToken: cancellationToken);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "审核完成后删除上传记录失败, RecordId: {RecordId}", request.SourceUploadId);
+                }
+            }
+
             return Ok(new { success = grpcResponse.Success, message = grpcResponse.ErrorMessage });
         }
         catch (RpcException ex)
@@ -400,11 +418,11 @@ public class MistakeController : ControllerBase
             var mistakeItem = await _mistakeClient.GetMistakeItemAsync(
                 new IdRequest { Id = id }, cancellationToken: cancellationToken);
 
-            var imagePaths = mistakeItem.SourceRegions
-                .Select(r => r.SourceImagePath)
-                .Where(p => !string.IsNullOrWhiteSpace(p))
-                .Distinct()
-                .ToList();
+            var sourceUploadId = mistakeItem.SourceUploadId;
+            if (string.IsNullOrWhiteSpace(sourceUploadId))
+            {
+                return BadRequest(new { success = false, message = "缺少源上传记录ID" });
+            }
 
             var deleteResponse = await _mistakeClient.DeleteMistakeItemAsync(
                 new IdRequest { Id = id }, cancellationToken: cancellationToken);
@@ -414,23 +432,20 @@ public class MistakeController : ControllerBase
                 return Ok(new { success = false, message = "删除错题失败" });
             }
 
-            if (imagePaths.Count > 0)
+            try
             {
-                try
+                var returnRequest = new StudentProto.MarkUploadRecordAsReturnedRequest
                 {
-                    var returnRequest = new StudentProto.CreateReturnedRecordRequest
-                    {
-                        StudentId = studentId,
-                        Comments = string.IsNullOrWhiteSpace(request.ReturnReason) ? "错题退回" : $"错题退回: {request.ReturnReason}",
-                    };
-                    returnRequest.ImagePaths.AddRange(imagePaths);
+                    RecordId = sourceUploadId,
+                    StudentId = studentId,
+                    Comments = string.IsNullOrWhiteSpace(request.ReturnReason) ? "错题退回" : $"错题退回: {request.ReturnReason}",
+                };
 
-                    await _studentClient.CreateReturnedRecordAsync(returnRequest, cancellationToken: cancellationToken);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "退回错题后创建退回记录失败, MistakeId: {Id}", id);
-                }
+                await _studentClient.MarkUploadRecordAsReturnedAsync(returnRequest, cancellationToken: cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "退回错题后更新上传记录状态失败, MistakeId: {Id}, SourceUploadId: {SourceUploadId}", id, sourceUploadId);
             }
 
             return Ok(new { success = true, message = "退回成功" });

@@ -323,6 +323,79 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         return BuildUploadImagesResponse(result);
     }
 
+    public override async Task<BoolResponse> ResetUploadRecordStatus(ResetUploadRecordStatusRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
+
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        var targetStatus = (Domain.Services.UploadStatus)request.TargetStatus;
+        var success = await _imageUploadService.ResetUploadRecordStatusAsync(
+            recordId, request.StudentId, targetStatus).ConfigureAwait(false);
+
+        return new BoolResponse
+        {
+            Success = success,
+            ErrorMessage = success ? "" : "Upload record not found"
+        };
+    }
+
+    public override async Task<BoolResponse> UpdateUploadRecordClassification(UpdateUploadRecordClassificationRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
+
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        var success = await _imageUploadService.UpdateUploadRecordClassificationAsync(
+            recordId, request.StudentId, request.Classification, request.Subject, request.Grade).ConfigureAwait(false);
+
+        return new BoolResponse
+        {
+            Success = success,
+            ErrorMessage = success ? "" : "Upload record not found"
+        };
+    }
+
+    public override async Task<BoolResponse> MarkUploadRecordAsReturned(MarkUploadRecordAsReturnedRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
+
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        var success = await _imageUploadService.MarkUploadRecordAsReturnedAsync(
+            recordId, request.StudentId, request.Comments).ConfigureAwait(false);
+
+        return new BoolResponse
+        {
+            Success = success,
+            ErrorMessage = success ? "" : "Upload record not found or cannot be returned"
+        };
+    }
+
+    public override async Task<BoolResponse> DeleteUploadRecordAfterReview(DeleteUploadRecordAfterReviewRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
+
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        var success = await _imageUploadService.DeleteUploadRecordAfterReviewAsync(
+            recordId, request.StudentId).ConfigureAwait(false);
+
+        return new BoolResponse
+        {
+            Success = success,
+            ErrorMessage = success ? "" : "Upload record not found"
+        };
+    }
+
     public override async Task<AppendImagesToRecordResponse> AppendImagesToRecord(AppendImagesToRecordRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))

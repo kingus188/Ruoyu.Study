@@ -57,12 +57,12 @@ public class ImageController : ControllerBase
         }
 
         var partId = Guid.NewGuid().ToString("N");
-        var stagingPath = $"staging/{partId}/upload.jpg";
+        var stagingPath = $"uploads/staging/{partId}/upload.jpg";
 
         try
         {
             using var stream = file.OpenReadStream();
-            await _ossService.UploadAsync(stream, "upload.jpg", file.ContentType ?? "image/jpeg", CommonOssBucket.Mistakes, $"staging/{partId}");
+            await _ossService.UploadAsync(stream, "upload.jpg", file.ContentType ?? "image/jpeg", CommonOssBucket.Uploads, $"staging/{partId}");
 
             _logger.LogDebug("Upload part saved to OSS: {PartId}, Size: {Size}", partId, file.Length);
 
@@ -111,7 +111,7 @@ public class ImageController : ControllerBase
                     });
                 }
 
-                var stagingPath = $"mistakes/staging/{partId}/upload.jpg";
+                var stagingPath = $"uploads/staging/{partId}/upload.jpg";
                 stagingPaths.Add(stagingPath);
             }
 

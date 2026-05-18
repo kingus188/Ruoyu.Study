@@ -343,3 +343,9 @@ public class ConvertToMistakeResponse
     public string Message { get; set; } = string.Empty;
     public int CreatedItemCount { get; set; }
 }
+
+public class RejectUploadRecordRequest
+{
+    public string StudentId { get; set; } = string.Empty;
+    public string Reason { get; set; } = string.Empty;
+}

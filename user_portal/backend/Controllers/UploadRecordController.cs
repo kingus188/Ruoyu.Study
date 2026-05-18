@@ -385,7 +385,16 @@ public class UploadRecordController : ControllerBase
                 DeleteOssFiles = true,
             };
 
-            await _studentClient.DeleteUploadRecordAsync(deleteRequest, cancellationToken: cancellationToken);
+            var deleteResponse = await _studentClient.DeleteUploadRecordAsync(deleteRequest, cancellationToken: cancellationToken);
+
+            if (!deleteResponse.Success)
+            {
+                return Ok(new UploadRecordDeleteResponse
+                {
+                    Success = false,
+                    Message = "记录已锁定，无法删除"
+                });
+            }
 
             return Ok(new UploadRecordDeleteResponse
             {

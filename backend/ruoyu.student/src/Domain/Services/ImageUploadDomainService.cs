@@ -41,6 +41,7 @@ public class ImageUploadDomainService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IOssService _ossService;
     private readonly IUploadAnalysisQueue _analysisQueue;
+    private readonly IUploadDispatcher _uploadDispatcher;
     private readonly ILogger<ImageUploadDomainService> _logger;
 
     public ImageUploadDomainService(
@@ -49,6 +50,7 @@ public class ImageUploadDomainService
         IUnitOfWork unitOfWork,
         IOssService ossService,
         IUploadAnalysisQueue analysisQueue,
+        IUploadDispatcher uploadDispatcher,
         ILogger<ImageUploadDomainService> logger)
     {
         _uploadRecordRepository = uploadRecordRepository;
@@ -56,6 +58,7 @@ public class ImageUploadDomainService
         _unitOfWork = unitOfWork;
         _ossService = ossService;
         _analysisQueue = analysisQueue;
+        _uploadDispatcher = uploadDispatcher;
         _logger = logger;
     }
 
@@ -324,7 +327,9 @@ public class ImageUploadDomainService
 
         if (record.Status == (int)UploadStatus.Processing) return false;
 
-        var shouldDeleteOssFiles = deleteOssFiles && record.Classification != (int)UploadClassification.Mistake;
+        if (record.Status == (int)UploadStatus.Completed && record.Classification == (int)UploadClassification.Mistake) return false;
+
+        var shouldDeleteOssFiles = deleteOssFiles;
 
         await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
         await _uploadRecordRepository.DeleteAsync(id);
@@ -334,6 +339,18 @@ public class ImageUploadDomainService
         {
             await SafeDeleteOssFilesAsync(record.ImagePaths, "DeleteUploadRecord");
         }
+
+        return true;
+    }
+
+    public async Task<bool> DeleteUploadRecordAfterReviewAsync(Guid id, string studentId)
+    {
+        var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
+        if (record == null) return false;
+
+        await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
+        await _uploadRecordRepository.DeleteAsync(id);
+        await _unitOfWork.SaveChangesAsync();
 
         return true;
     }
@@ -354,6 +371,65 @@ public class ImageUploadDomainService
         return true;
     }
 
+    public async Task<bool> ResetUploadRecordStatusAsync(Guid id, string studentId, UploadStatus targetStatus)
+    {
+        var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
+        if (record == null) return false;
+
+        record.Status = (int)targetStatus;
+        record.UpdatedAt = DateTimeOffset.UtcNow;
+        await _uploadRecordRepository.UpdateAsync(record);
+        await _unitOfWork.SaveChangesAsync();
+
+        return true;
+    }
+
+    public async Task<bool> UpdateUploadRecordClassificationAsync(Guid id, string studentId, int classification, int subject, int grade)
+    {
+        var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
+        if (record == null) return false;
+
+        record.Classification = classification;
+        record.Subject = subject;
+        record.Grade = grade;
+        record.Status = (int)UploadStatus.Completed;
+        record.UpdatedAt = DateTimeOffset.UtcNow;
+        await _uploadRecordRepository.UpdateAsync(record);
+        await _unitOfWork.SaveChangesAsync();
+
+        if (classification == (int)UploadClassification.Mistake && record.ImagePaths.Count > 0)
+        {
+            try
+            {
+                await _uploadDispatcher.DispatchToMistakeAsync(
+                    studentId, subject, grade, record.ImagePaths, record.Comments, id.ToString());
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to dispatch to mistake service after manual classification: {RecordId}", id);
+            }
+        }
+
+        return true;
+    }
+
+    public async Task<bool> MarkUploadRecordAsReturnedAsync(Guid id, string studentId, string comments)
+    {
+        var record = await _uploadRecordRepository.GetByIdAsync(id);
+        if (record == null) return false;
+
+        if (record.Status == (int)UploadStatus.Processing) return false;
+
+        record.Status = (int)UploadStatus.Returned;
+        record.Classification = (int)UploadClassification.Unknown;
+        record.Comments = comments;
+        record.UpdatedAt = DateTimeOffset.UtcNow;
+        await _uploadRecordRepository.UpdateAsync(record);
+        await _unitOfWork.SaveChangesAsync();
+
+        return true;
+    }
+
     public async Task<RemoveImageFromRecordResult> RemoveImageFromRecordAsync(Guid id, string studentId, int imageIndex)
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
@@ -367,7 +443,7 @@ public class ImageUploadDomainService
             return new RemoveImageFromRecordResult { Success = false, Message = "记录正在处理中，无法删除图片" };
         }
 
-        if (record.Classification == (int)UploadClassification.Mistake)
+        if (record.Status == (int)UploadStatus.Completed && record.Classification == (int)UploadClassification.Mistake)
         {
             return new RemoveImageFromRecordResult { Success = false, Message = "已关联错题的记录不能删除图片" };
         }
@@ -614,9 +690,6 @@ public class ImageUploadDomainService
                 });
             }
             await _imageFingerprintRepository.AddRangeAsync(fingerprints);
-
-            await _uploadRecordRepository.UpdateAsync(record);
-            await _unitOfWork.SaveChangesAsync();
 
             record.Status = (int)UploadStatus.Pending;
             record.UpdatedAt = DateTimeOffset.UtcNow;

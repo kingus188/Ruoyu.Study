@@ -25,6 +25,8 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             StudentId = model.StudentId,
             Status = model.Status,
             Classification = model.Classification,
+            Subject = model.Subject,
+            Grade = model.Grade,
             ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions),
             Comments = model.Comments,
             CreatedAt = model.CreatedAt,
@@ -65,7 +67,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         var totalCount = await query.CountAsync().ConfigureAwait(false);
 
         var entities = await query
-            .OrderByDescending(e => e.CreatedAt)
+            .OrderByDescending(e => e.CreatedAt.Ticks)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync().ConfigureAwait(false);
@@ -101,7 +103,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
     {
         var entities = await _dbContext.Set<ImageUploadRecordEntity>()
             .Where(e => e.Status == (int)Domain.Services.UploadStatus.Completed && e.Classification == classification)
-            .OrderBy(e => e.UpdatedAt)
+            .OrderBy(e => e.UpdatedAt ?? e.CreatedAt)
             .Take(limit)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
@@ -124,6 +126,8 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
 
         entity.Status = model.Status;
         entity.Classification = model.Classification;
+        entity.Subject = model.Subject;
+        entity.Grade = model.Grade;
         entity.ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions);
         entity.Comments = model.Comments;
         entity.UpdatedAt = model.UpdatedAt;
@@ -141,6 +145,8 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             StudentId = entity.StudentId,
             Status = entity.Status,
             Classification = entity.Classification,
+            Subject = entity.Subject,
+            Grade = entity.Grade,
             ImagePaths = JsonSerializer.Deserialize<List<string>>(entity.ImagePaths, JsonOptions) ?? new(),
             Comments = entity.Comments,
             CreatedAt = entity.CreatedAt,

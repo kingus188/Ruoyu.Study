@@ -51,23 +51,6 @@
           </svg>
         </button>
 
-        <button v-if="selectedStudent" class="action-card action-secondary" @click="showPendingRecords = true">
-          <div class="action-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="17 8 12 3 7 8"/>
-              <line x1="12" y1="3" x2="12" y2="15"/>
-            </svg>
-          </div>
-          <div class="action-info">
-            <span class="action-name">待处理记录</span>
-            <span class="action-desc">将上传记录转为错题</span>
-          </div>
-          <svg class="action-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="9 18 15 12 9 6"/>
-          </svg>
-        </button>
-
         <button v-if="selectedStudent" class="action-card action-tertiary" @click="showMistakeList = true">
           <div class="action-icon">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -149,18 +132,7 @@
         v-else
         ref="pendingReviewRef"
         @review-upload="handleReviewUpload"
-        @view-pending-records="handleViewPendingRecords"
       />
-    </BaseDrawer>
-
-    <BaseDrawer :visible="showPendingRecords" max-width="800px" @close="showPendingRecords = false">
-      <template #header>
-        <CloseButton @click="showPendingRecords = false" />
-      </template>
-      <div class="drawer-header-title">
-        <h2 class="drawer-title">待处理记录</h2>
-      </div>
-      <PendingRecordList ref="pendingRecordListRef" />
     </BaseDrawer>
 
     <Transition name="toast">
@@ -215,7 +187,6 @@ import BaseDrawer from './components/BaseDrawer.vue'
 import CloseButton from './components/CloseButton.vue'
 import RecordList from './components/RecordList.vue'
 import PendingReviewList from './components/PendingReviewList.vue'
-import PendingRecordList from './components/PendingRecordList.vue'
 import ReviewDetail from './components/ReviewDetail.vue'
 import { useAuth } from './composables/useAuth'
 import { useToast } from './composables/useToast'
@@ -230,8 +201,6 @@ const recordListRef = ref<InstanceType<typeof RecordList> | null>(null)
 const showPendingReview = ref(false)
 const reviewingUploadId = ref<string | null>(null)
 const pendingReviewRef = ref<InstanceType<typeof PendingReviewList> | null>(null)
-const showPendingRecords = ref(false)
-const pendingRecordListRef = ref<InstanceType<typeof PendingRecordList> | null>(null)
 const showSsoError = ref(false)
 const ssoErrorMessage = ref('')
 
@@ -303,11 +272,6 @@ const handleReviewUpload = (sourceUploadId: string) => {
 const handleReviewCompleted = () => {
   reviewingUploadId.value = null
   pendingReviewRef.value?.refresh()
-}
-
-const handleViewPendingRecords = () => {
-  showPendingReview.value = false
-  showPendingRecords.value = true
 }
 </script>
 

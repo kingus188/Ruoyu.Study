@@ -23,15 +23,15 @@ public class TestBase : IDisposable
     protected Mock<IOssService> _mockOssService;
     protected Mock<ILogger<ImageUploadDomainService>> _mockImageUploadLogger;
     protected IUploadAnalysisQueue _uploadAnalysisQueue;
+    protected Mock<IUploadDispatcher> _mockUploadDispatcher;
 
     public TestBase()
     {
         var options = new DbContextOptionsBuilder<StudentDbContext>()
-            .UseSqlite("DataSource=:memory:")
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
 
         _dbContext = new StudentDbContext(options);
-        _dbContext.Database.OpenConnection();
         _dbContext.Database.EnsureCreated();
 
         _profileRepository = new StudentProfileRepository(_dbContext);
@@ -43,11 +43,11 @@ public class TestBase : IDisposable
         _mockOssService = new Mock<IOssService>();
         _mockImageUploadLogger = new Mock<ILogger<ImageUploadDomainService>>();
         _uploadAnalysisQueue = new UploadAnalysisQueue();
+        _mockUploadDispatcher = new Mock<IUploadDispatcher>();
     }
 
     public void Dispose()
     {
-        _dbContext.Database.CloseConnection();
         _dbContext.Dispose();
     }
 }
