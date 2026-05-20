@@ -67,7 +67,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         var totalCount = await query.CountAsync().ConfigureAwait(false);
 
         var entities = await query
-            .OrderByDescending(e => e.CreatedAt.Ticks)
+            .OrderByDescending(e => e.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync().ConfigureAwait(false);
