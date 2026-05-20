@@ -57,13 +57,50 @@
           tag="div"
           class="list-items-wrapper"
         >
-          <RecordCard
+          <div
             v-for="(item, index) in recordList"
             :key="item.id"
-            :record="item"
+            class="record-card"
+            :class="['status-' + item.status, 'type-' + (item.type || 'mistake')]"
             :style="{ '--stagger-index': index }"
-            @view-detail="openDetail"
-          />
+            @click="openDetail(item)"
+          >
+            <div class="card-image">
+              <img
+                :src="item.thumbnailUrl || item.imageUrl"
+                alt="记录图片"
+                loading="lazy"
+                @error="handleImageError($event, item)"
+              />
+              <div v-if="item.imageCount > 1" class="image-count">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="18" height="18" rx="2"/>
+                  <circle cx="8.5" cy="8.5" r="1.5"/>
+                  <path d="M21 15l-5-5L5 21"/>
+                </svg>
+                <span>{{ item.imageCount }}</span>
+              </div>
+            </div>
+
+            <div class="card-info">
+              <div class="info-header">
+                <div class="status-tag" :class="getStatusTagClass(item)">
+                  {{ getStatusLabel(item) }}
+                </div>
+                <span class="upload-time">{{ formatTime(item.createdAt) }}</span>
+              </div>
+
+              <div class="info-tags-row">
+                <span v-if="item.subjectName || item.subject" class="subject-pill default">{{ item.subjectName || item.subject }}</span>
+                <span v-if="item.gradeName || item.grade" class="subject-pill default">{{ item.gradeName || item.grade }}</span>
+              </div>
+
+              <div class="info-body">
+                <p v-if="item.description" class="record-comments">{{ item.description }}</p>
+                <p v-else class="record-comments">{{ item.errorTypeName || '暂无描述' }}</p>
+              </div>
+            </div>
+          </div>
         </TransitionGroup>
       </Transition>
     </div>
@@ -97,24 +134,13 @@
         </svg>
       </button>
     </div>
-
-    <RecordDetail
-      :visible="showDetail"
-      :record="selectedRecord"
-      :detail-data="detailData"
-      :loading="detailLoading"
-      @close="closeDetail"
-      @refresh="handleRefresh"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import type { RecordItem } from '@/types'
-import RecordCard from './RecordCard.vue'
-import RecordDetail from './RecordDetail.vue'
 
 const { selectedStudent, apiFetch, resolveImageUrl } = useAuth()
 
@@ -126,11 +152,6 @@ const pageSize = ref(10)
 const totalPages = ref(0)
 
 const searchKeyword = ref('')
-
-const showDetail = ref(false)
-const selectedRecord = ref<RecordItem | null>(null)
-const detailLoading = ref(false)
-const detailData = ref<RecordItem | null>(null)
 
 onMounted(() => {
   loadRecords()
@@ -193,7 +214,7 @@ const loadMistakeRecords = async () => {
   const result = await response.json()
 
   if (result.success) {
-    recordList.value = (result.data || []).map((item: RecordItem) => ({
+    recordList.value = (result.data || []).map((item: any) => ({
       ...item,
       thumbnailUrl: resolveImageUrl(item.thumbnailUrl || item.imageUrl),
       imageUrl: resolveImageUrl(item.imageUrl),
@@ -211,67 +232,43 @@ const loadMistakeRecords = async () => {
   }
 }
 
-const openDetail = async (item: RecordItem) => {
-  selectedRecord.value = item
-  showDetail.value = true
-  detailLoading.value = true
-  detailData.value = null
-
-  try {
-    const params = new URLSearchParams()
-    if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
-
-    const response = await apiFetch(`/api/mistake/${item.id}?${params}`)
-    const result = await response.json()
-    if (result.success && result.data) {
-      const detailItem = result.data.items?.[0]
-      const regions: Array<{ sourceImagePath: string }> = detailItem?.sourceRegions || []
-      const constructedImageUrls = regions
-        .map((r: { sourceImagePath: string }) => resolveImageUrl(`/api/image?path=${encodeURIComponent(r.sourceImagePath)}&size=medium`))
-        .filter((u): u is string => !!u)
-      const constructedThumbnailUrls = regions
-        .map((r: { sourceImagePath: string }) => resolveImageUrl(`/api/image?path=${encodeURIComponent(r.sourceImagePath)}&size=small`))
-        .filter((u): u is string => !!u)
-
-      detailData.value = {
-        ...result.data,
-        subject: detailItem?.subjectName || detailItem?.subject,
-        gradeName: detailItem?.gradeName || detailItem?.grade,
-        errorTypeName: detailItem?.errorTypeName || null,
-        description: detailItem?.reviewComment || null,
-        type: 'mistake',
-        status: String(detailItem?.reviewStatus || result.data.status),
-        imageUrls: constructedImageUrls.length > 0
-          ? constructedImageUrls
-          : (resolveImageUrl(result.data.imageUrl) ? [resolveImageUrl(result.data.imageUrl)!] : []),
-        thumbnailUrls: constructedThumbnailUrls.length > 0
-          ? constructedThumbnailUrls
-          : (resolveImageUrl(result.data.thumbnailUrl) ? [resolveImageUrl(result.data.thumbnailUrl)!] : []),
-      }
-    }
-  } catch (error) {
-  } finally {
-    detailLoading.value = false
-  }
+const openDetail = (item: RecordItem) => {
+  console.log('View detail:', item)
 }
 
-const closeDetail = () => {
-  showDetail.value = false
+const handleImageError = (e: Event, item: RecordItem) => {
+  ;(e.target as HTMLImageElement).src = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2288%22 height=%2288%22%3E%3Crect width=%2288%22 height=%2288%22 fill=%22%23f5f5f4%22/%3E%3C/svg%3E'
 }
 
-const handleRefresh = () => {
-  loadRecords()
-  if (selectedRecord.value) {
-    openDetail(selectedRecord.value)
+const getStatusLabel = (record: RecordItem): string => {
+  const map: Record<string, string> = {
+    processing: '待系统处理',
+    completed: '已完成',
+    failed: '处理失败',
+    returned: '已退回',
   }
+  return map[record.status] || record.status
 }
 
-watch(showDetail, (newVal) => {
-  if (!newVal) {
-    selectedRecord.value = null
-    detailData.value = null
-  }
-})
+const getStatusTagClass = (record: RecordItem): string => {
+  if (record.status === 'processing') return 'processing'
+  if (record.status === 'failed') return 'failed'
+  if (record.status === 'returned') return 'returned'
+  if (record.type === 'mistake') return 'mistake'
+  return 'default'
+}
+
+const formatTime = (dateStr: string): string => {
+  if (!dateStr) return ''
+  const date = new Date(dateStr)
+  const now = new Date()
+  const diff = now.getTime() - date.getTime()
+  const day = 24 * 60 * 60 * 1000
+  if (diff < day) return '今天'
+  if (diff < 2 * day) return '昨天'
+  if (diff < 7 * day) return `${Math.floor(diff / day)}天前`
+  return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
+}
 </script>
 
 <style scoped>
@@ -397,6 +394,137 @@ watch(showDetail, (newVal) => {
   overflow-y: visible;
   -webkit-overflow-scrolling: touch;
   padding-right: 4px;
+}
+
+.record-card {
+  display: flex;
+  gap: 14px;
+  padding: 14px;
+  background: #ffffff;
+  border: 1px solid #e7e5e4;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  box-shadow: 0 1px 2px rgba(68, 64, 60, 0.04), 0 4px 8px rgba(68, 64, 60, 0.02);
+}
+
+.record-card:hover {
+  border-color: #d6d3d1;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px -6px rgba(68, 64, 60, 0.08), 0 2px 4px rgba(68, 64, 60, 0.04);
+}
+
+.card-image {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 14px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #f5f5f4;
+}
+
+.card-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.3s ease;
+}
+
+.record-card:hover .card-image img {
+  transform: scale(1.03);
+}
+
+.image-count {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  background: rgba(68, 64, 60, 0.7);
+  backdrop-filter: blur(4px);
+  border-radius: 6px;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.card-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 4px;
+}
+
+.info-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-tag.processing { background: #f3f4f6; color: #6b7280; }
+.status-tag.mistake { background: #f0fdf4; color: #15803d; }
+.status-tag.failed { background: #fef2f2; color: #dc2626; }
+.status-tag.returned { background: #fff7ed; color: #c2410c; }
+.status-tag.default { background: #f5f5f4; color: #57534e; }
+
+.upload-time {
+  font-size: 11px;
+  color: #a8a29e;
+  background: rgba(250, 250, 249, 0.8);
+  padding: 2px 6px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.info-tags-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.subject-pill {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+  background: #f5f5f4;
+  color: #57534e;
+  border-color: #e7e5e4;
+}
+
+.info-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.record-comments {
+  font-size: 13px;
+  color: #57534e;
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .empty-state {
@@ -573,5 +701,26 @@ watch(showDetail, (newVal) => {
 .content-fade-leave-to {
   opacity: 0;
   transform: translateY(-6px);
+}
+
+@media (max-width: 480px) {
+  .record-card {
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .card-image {
+    width: 76px;
+    height: 76px;
+    border-radius: 10px;
+  }
+}
+
+@media (min-width: 768px) {
+  .card-image {
+    width: 108px;
+    height: 108px;
+    border-radius: 16px;
+  }
 }
 </style>
