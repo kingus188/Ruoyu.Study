@@ -410,7 +410,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         Status = (ProtoUploadStatus)model.Status,
         ImagePaths = { model.ImagePaths },
         Comments = model.Comments ?? "",
-        CreatedAt = model.CreatedAt == DateTime.MinValue ? string.Empty : model.CreatedAt.ToString("o"),
+        CreatedAt = model.CreatedAt == default ? string.Empty : model.CreatedAt.ToString("o"),
         UpdatedAt = model.UpdatedAt.HasValue ? model.UpdatedAt.Value.ToString("o") : string.Empty,
         Classification = model.Classification
     };
