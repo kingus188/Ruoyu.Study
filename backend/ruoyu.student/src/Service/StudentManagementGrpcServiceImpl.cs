@@ -377,10 +377,10 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
             {
                 var (studentItems, studentTotal) = await _uploadRecordRepository.GetListAsync(student.Id.ToString(), statusFilter, -1, 1, 1000).ConfigureAwait(false);
                 items.AddRange(studentItems);
+                totalCount += studentTotal;
             }
 
             items = items.OrderByDescending(r => r.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize).ToList();
-            totalCount = items.Count;
         }
 
         return new UploadRecordsPageResult

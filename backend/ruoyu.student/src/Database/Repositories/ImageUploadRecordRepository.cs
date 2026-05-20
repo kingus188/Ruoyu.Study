@@ -147,11 +147,45 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             Classification = entity.Classification,
             Subject = entity.Subject,
             Grade = entity.Grade,
-            ImagePaths = JsonSerializer.Deserialize<List<string>>(entity.ImagePaths, JsonOptions) ?? new(),
+            ImagePaths = ParseImagePaths(entity.ImagePaths),
             Comments = entity.Comments,
             CreatedAt = entity.CreatedAt,
             UpdatedAt = entity.UpdatedAt,
             Version = entity.Version
         };
+    }
+
+    private static List<string> ParseImagePaths(string? rawImagePaths)
+    {
+        if (string.IsNullOrWhiteSpace(rawImagePaths))
+        {
+            return new();
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(rawImagePaths);
+            if (document.RootElement.ValueKind == JsonValueKind.Array)
+            {
+                return document.RootElement.EnumerateArray()
+                    .Where(item => item.ValueKind == JsonValueKind.String)
+                    .Select(item => item.GetString())
+                    .Where(path => !string.IsNullOrWhiteSpace(path))
+                    .Cast<string>()
+                    .ToList();
+            }
+
+            if (document.RootElement.ValueKind == JsonValueKind.String)
+            {
+                var singlePath = document.RootElement.GetString();
+                return string.IsNullOrWhiteSpace(singlePath) ? new() : new List<string> { singlePath };
+            }
+        }
+        catch (JsonException)
+        {
+            // 兼容历史脏数据：把非 JSON 内容当作单路径字符串处理。
+        }
+
+        return new List<string> { rawImagePaths };
     }
 }
