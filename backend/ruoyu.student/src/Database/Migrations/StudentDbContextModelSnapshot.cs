@@ -170,6 +170,14 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("classification");
 
+                    b.Property<int>("Grade")
+                        .HasColumnType("integer")
+                        .HasColumnName("grade");
+
+                    b.Property<int>("Subject")
+                        .HasColumnType("integer")
+                        .HasColumnName("subject");
+
                     b.Property<int>("Version")
                         .HasColumnType("integer")
                         .HasColumnName("version")
