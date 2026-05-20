@@ -33,8 +33,17 @@ public static class DatabaseInitializer
 
         var pendingMigrations = (await context.Database.GetPendingMigrationsAsync()).ToList();
 
+        var canConnect = await context.Database.CanConnectAsync();
         if (!pendingMigrations.Any())
         {
+            if (!canConnect)
+            {
+                logger.LogInformation("数据库不存在，且当前上下文未配置迁移，正在使用 EnsureCreated 自动创建");
+                var created = await context.Database.EnsureCreatedAsync();
+                logger.LogInformation(created ? "数据库和表已自动创建" : "数据库已存在，无需创建");
+                return;
+            }
+
             logger.LogInformation("数据库已是最新状态，无需迁移");
             if (getTableCreationSql != null)
             {
@@ -43,7 +52,6 @@ public static class DatabaseInitializer
             return;
         }
 
-        var canConnect = await context.Database.CanConnectAsync();
         if (!canConnect)
         {
             logger.LogInformation("数据库不存在，将通过迁移自动创建");
