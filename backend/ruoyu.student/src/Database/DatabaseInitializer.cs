@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Common.Database;
 
 namespace Ruoyu.Study.Student.Database;
@@ -7,6 +9,7 @@ public static class DatabaseInitializer
     public static async Task InitializeAsync(StudentDbContext context, Microsoft.Extensions.Logging.ILogger logger)
     {
         await Common.Database.DatabaseInitializer.InitializeAsync(context, logger, GetTableCreationSql);
+        await EnsureUploadRecordSchemaAsync(context, logger);
     }
 
     private static string? GetTableCreationSql(string tableName)
@@ -82,14 +85,19 @@ public static class DatabaseInitializer
                     id uuid NOT NULL,
                     student_id character varying(36) NOT NULL,
                     status integer NOT NULL,
+                    classification integer NOT NULL DEFAULT 0,
+                    subject integer NOT NULL DEFAULT 0,
+                    grade integer NOT NULL DEFAULT 0,
                     image_paths text NOT NULL DEFAULT '[]',
                     comments text NULL,
                     created_at timestamp with time zone NOT NULL,
                     updated_at timestamp with time zone NULL,
+                    version integer NOT NULL DEFAULT 0,
                     CONSTRAINT PK_image_upload_record PRIMARY KEY (id)
                 );
                 CREATE INDEX IF NOT EXISTS IX_image_upload_record_student_id ON image_upload_record (student_id);
-                CREATE INDEX IF NOT EXISTS IX_image_upload_record_student_id_status ON image_upload_record (student_id, status);",
+                CREATE INDEX IF NOT EXISTS IX_image_upload_record_student_id_status ON image_upload_record (student_id, status);
+                CREATE INDEX IF NOT EXISTS IX_image_upload_record_status_created_at ON image_upload_record (status, created_at);",
 
             "image_fingerprint" => @"
                 CREATE TABLE IF NOT EXISTS image_fingerprint (
@@ -109,5 +117,28 @@ public static class DatabaseInitializer
 
             _ => null
         };
+    }
+
+    private static async Task EnsureUploadRecordSchemaAsync(
+        StudentDbContext context,
+        Microsoft.Extensions.Logging.ILogger logger)
+    {
+        if (context.Database.ProviderName != "Npgsql.EntityFrameworkCore.PostgreSQL")
+        {
+            return;
+        }
+
+        const string sql = """
+            ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS classification integer NOT NULL DEFAULT 0;
+            ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS subject integer NOT NULL DEFAULT 0;
+            ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS grade integer NOT NULL DEFAULT 0;
+            ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 0;
+            CREATE INDEX IF NOT EXISTS IX_image_upload_record_student_id ON image_upload_record (student_id);
+            CREATE INDEX IF NOT EXISTS IX_image_upload_record_student_id_status ON image_upload_record (student_id, status);
+            CREATE INDEX IF NOT EXISTS IX_image_upload_record_status_created_at ON image_upload_record (status, created_at);
+            """;
+
+        await context.Database.ExecuteSqlRawAsync(sql);
+        logger.LogInformation("已确认 image_upload_record 表结构兼容当前版本");
     }
 }
