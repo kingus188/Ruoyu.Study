@@ -1,8 +1,11 @@
 # ========== Stage 1: Build Frontend ==========
 FROM node:20-alpine AS frontend-build
+ARG NPM_REGISTRY=https://mirrors.huaweicloud.com/repository/npm/
+ENV npm_config_registry=${NPM_REGISTRY}
+ENV npm_config_replace_registry_host=always
 WORKDIR /app
 COPY admin_frontend/package*.json ./
-RUN npm ci
+RUN npm ci --registry=${NPM_REGISTRY}
 COPY admin_frontend/ ./
 RUN npm run build
 
