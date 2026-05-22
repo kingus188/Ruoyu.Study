@@ -7,6 +7,8 @@ using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Processing;
 
 namespace Ruoyu.Study.Student.Domain.Services;
 
@@ -737,6 +739,116 @@ public class ImageUploadDomainService
         foreach (var path in objectPaths)
         {
             await SafeDeleteOssFileAsync(path, operation);
+        }
+    }
+
+    public async Task<bool> RotateUploadImageAsync(Guid id, string studentId, int imageIndex, int rotation)
+    {
+        var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
+        if (record == null) return false;
+
+        if (imageIndex < 0 || imageIndex >= record.ImagePaths.Count) return false;
+
+        // 规范化旋转角度为 0, 90, 180, 270
+        rotation = rotation % 360;
+        if (rotation < 0) rotation += 360;
+        if (rotation is not (0 or 90 or 180 or 270)) return false;
+
+        // 获取当前记录的旋转角度（如果有的话）
+        while (record.ImageRotations.Count < record.ImagePaths.Count)
+        {
+            record.ImageRotations.Add(0);
+        }
+
+        // 计算累计旋转
+        var currentRotation = record.ImageRotations[imageIndex];
+        var newRotation = (currentRotation + rotation) % 360;
+        record.ImageRotations[imageIndex] = newRotation;
+
+        // 如果新的最终角度为 0，不需要处理图片
+        if (newRotation == 0)
+        {
+            record.UpdatedAt = DateTimeOffset.UtcNow;
+            await _uploadRecordRepository.UpdateAsync(record);
+            await _unitOfWork.SaveChangesAsync();
+            return true;
+        }
+
+        // 否则需要下载、旋转、重新上传图片
+        try
+        {
+            var oldPath = record.ImagePaths[imageIndex];
+            using var stream = await _ossService.DownloadAsync(oldPath);
+            using var image = await Image.LoadAsync(stream);
+
+            // 旋转图片（使用累计的新旋转角度，相对于原始图片）
+            var rotateMode = newRotation switch
+            {
+                90 => RotateMode.Rotate90,
+                180 => RotateMode.Rotate180,
+                270 => RotateMode.Rotate270,
+                _ => RotateMode.None
+            };
+
+            if (rotateMode != RotateMode.None)
+            {
+                image.Mutate(x => x.Rotate(rotateMode));
+            }
+
+            // 将旋转后的图片保存到内存流
+            using var outputStream = new MemoryStream();
+            await image.SaveAsJpegAsync(outputStream);
+            var imageBytes = outputStream.ToArray();
+
+            // 重新上传图片（覆盖原路径）
+            var folder = BuildOssFolder(studentId, id);
+            var fileName = $"upload_{imageIndex}.jpg";
+            var newPath = await _ossService.UploadAsync(imageBytes, fileName, "image/jpeg", OssBucket.Uploads, folder);
+
+            // 删除旧图片（如果路径不同）
+            if (newPath != oldPath)
+            {
+                try
+                {
+                    await _ossService.DeleteAsync(oldPath);
+                }
+                catch
+                {
+                    // 删除失败不影响继续
+                }
+            }
+
+            // 更新图片路径和时间戳
+            record.ImagePaths[imageIndex] = newPath;
+            record.UpdatedAt = DateTimeOffset.UtcNow;
+
+            // 删除旧指纹，添加新指纹
+            if (!string.IsNullOrWhiteSpace(oldPath))
+            {
+                await _imageFingerprintRepository.RemoveByOssPathAsync(oldPath);
+            }
+            var newHash = ComputeSha256Hash(imageBytes);
+            var newFingerprint = new ImageFingerprintModel
+            {
+                Id = Guid.NewGuid(),
+                Hash = newHash,
+                StudentId = studentId,
+                UploadRecordId = id,
+                ImageIndex = imageIndex,
+                OssPath = newPath,
+                CreatedAt = DateTimeOffset.UtcNow
+            };
+            await _imageFingerprintRepository.AddAsync(newFingerprint);
+
+            // 更新记录
+            await _uploadRecordRepository.UpdateAsync(record);
+            await _unitOfWork.SaveChangesAsync();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to rotate image: RecordId={RecordId}, ImageIndex={ImageIndex}", id, imageIndex);
+            return false;
         }
     }
 }

@@ -93,6 +93,7 @@ service StudentLearningGrpcService {
   rpc UpdateUploadRecordClassification(UpdateUploadRecordClassificationRequest) returns (BoolResponse);
   rpc MarkUploadRecordAsReturned(MarkUploadRecordAsReturnedRequest) returns (BoolResponse);
   rpc DeleteUploadRecordAfterReview(DeleteUploadRecordAfterReviewRequest) returns (BoolResponse);
+  rpc RotateUploadImage(RotateUploadImageRequest) returns (BoolResponse); // 旋转单张图片
 }
 
 service StudentManagementGrpcService {
@@ -346,6 +347,7 @@ message UploadRecordDto {
   int32 classification = 8;
   int32 subject = 9;
   int32 grade = 10;
+  repeated int32 image_rotations = 11; // 每张图片的旋转角度（0, 90, 180, 270）
 }
 
 message GetUploadRecordRequest {
@@ -451,6 +453,13 @@ message MarkUploadRecordAsReturnedRequest {
 message DeleteUploadRecordAfterReviewRequest {
   string record_id = 1;
   string student_id = 2;
+}
+
+message RotateUploadImageRequest {
+  string record_id = 1;
+  string student_id = 2;
+  int32 image_index = 3; // 图片索引
+  int32 rotation = 4; // 旋转角度：90, 180, 270（顺时针）或 -90（逆时针）
 }
 
 // ========== OSS Data Query Messages ==========
