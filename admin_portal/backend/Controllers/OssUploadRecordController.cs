@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using SProto = Ruoyu.Study.Student.Contract.Protos;
 using Admin.WebApi.Models;
+using Ruoyu.Study.Common.Oss;
 
 namespace Admin.WebApi.Controllers;
 
@@ -11,15 +12,18 @@ public class OssUploadRecordController : ControllerBase
     private readonly SProto.StudentManagementGrpcService.StudentManagementGrpcServiceClient _managementClient;
     private readonly SProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient _learningClient;
     private readonly ILogger<OssUploadRecordController> _logger;
+    private readonly IOssService _ossService;
 
     public OssUploadRecordController(
         SProto.StudentManagementGrpcService.StudentManagementGrpcServiceClient managementClient,
         SProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient learningClient,
-        ILogger<OssUploadRecordController> logger)
+        ILogger<OssUploadRecordController> logger,
+        IOssService ossService)
     {
         _managementClient = managementClient;
         _learningClient = learningClient;
         _logger = logger;
+        _ossService = ossService;
     }
 
     [HttpGet]
@@ -70,7 +74,9 @@ public class OssUploadRecordController : ControllerBase
                     comments = r.Comments,
                     createdAt = r.CreatedAt,
                     updatedAt = r.UpdatedAt,
-                    classification = r.Classification
+                    classification = r.Classification,
+                    subject = r.Subject,
+                    grade = r.Grade
                 }),
                 totalCount = response.TotalCount,
                 page = response.Page,
@@ -141,6 +147,102 @@ public class OssUploadRecordController : ControllerBase
             return StatusCode(500, new ErrorResponse("Failed to assign upload record"));
         }
     }
+
+    [HttpGet("image")]
+    public async Task<IActionResult> GetImage([FromQuery] string path)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return BadRequest(new ErrorResponse("Path is required"));
+            }
+
+            using var stream = await _ossService.DownloadAsync(path);
+            if (stream == null)
+            {
+                return NotFound(new ErrorResponse("Image not found"));
+            }
+
+            var memoryStream = new MemoryStream();
+            await stream.CopyToAsync(memoryStream);
+            var data = memoryStream.ToArray();
+
+            if (data.Length == 0)
+            {
+                return NotFound(new ErrorResponse("Image not found"));
+            }
+
+            var contentType = GetContentType(path);
+            return File(data, contentType);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to get image: {Path}", path);
+            return StatusCode(500, new ErrorResponse("Failed to get image"));
+        }
+    }
+
+    [HttpPost("{id}/rotate")]
+    public async Task<IActionResult> RotateImage(string id, [FromBody] RotateImageRequest request)
+    {
+        try
+        {
+            if (!Guid.TryParse(id, out var recordId))
+            {
+                return BadRequest(new ErrorResponse("Invalid record ID"));
+            }
+
+            if (string.IsNullOrWhiteSpace(request.StudentId))
+            {
+                return BadRequest(new ErrorResponse("StudentId is required"));
+            }
+
+            var grpcRequest = new SProto.RotateUploadImageRequest
+            {
+                RecordId = id,
+                StudentId = request.StudentId,
+                ImageIndex = request.ImageIndex,
+                Rotation = request.Rotation
+            };
+
+            var result = await _learningClient.RotateUploadImageAsync(grpcRequest);
+
+            if (!result.Success)
+            {
+                return BadRequest(new ErrorResponse(result.ErrorMessage ?? "Failed to rotate image"));
+            }
+
+            return Ok(new { success = true });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to rotate image: RecordId={RecordId}", id);
+            return StatusCode(500, new ErrorResponse("Failed to rotate image"));
+        }
+    }
+
+    private string GetContentType(string path)
+    {
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        return ext switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".gif" => "image/gif",
+            ".webp" => "image/webp",
+            ".bmp" => "image/bmp",
+            ".svg" => "image/svg+xml",
+            _ => "application/octet-stream"
+        };
+    }
+}
+
+public class RotateImageRequest
+{
+    public string StudentId { get; set; } = string.Empty;
+    public int ImageIndex { get; set; }
+    public int Rotation { get; set; }
 }
 
 public class ResetStatusRequest

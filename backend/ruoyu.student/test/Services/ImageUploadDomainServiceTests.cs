@@ -514,4 +514,164 @@ public class ImageUploadDomainServiceTests : TestBase
         Assert.True(appendResult.Success);
         Assert.Equal(2, appendResult.Record!.ImagePaths.Count);
     }
+
+    [Fact]
+    public async Task RotateUploadImageAsync_WhenImageRotated_ShouldUpdateRecord()
+    {
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        // 创建一个简单的测试图像 (1x1 像素的黑色 JPEG)
+        var testImageData = Convert.FromBase64String(
+            "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAABAAEDAREAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwDEAAAAAAD/2Q==");
+        var images = new List<byte[]> { testImageData };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+        _mockOssService.Setup(x => x.DownloadAsync(It.IsAny<string>()))
+            .ReturnsAsync(new MemoryStream(testImageData));
+        _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>()))
+            .ReturnsAsync(true);
+
+        var uploadResult = await _service.UploadImagesAsync(record, images);
+        
+        var result = await _service.RotateUploadImageAsync(
+            uploadResult.Record!.Id, 
+            "student-1", 
+            0, 
+            90);
+        
+        Assert.True(result);
+        
+        var updatedRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
+        Assert.NotNull(updatedRecord);
+        Assert.Single(updatedRecord!.ImageRotations);
+        Assert.Equal(90, updatedRecord.ImageRotations[0]);
+    }
+
+    [Fact]
+    public async Task RotateUploadImageAsync_WhenInvalidRotation_ShouldReturnFalse()
+    {
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+
+        var uploadResult = await _service.UploadImagesAsync(record, images);
+        
+        var result = await _service.RotateUploadImageAsync(
+            uploadResult.Record!.Id, 
+            "student-1", 
+            0, 
+            45);
+        
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task RotateUploadImageAsync_WhenImageIndexInvalid_ShouldReturnFalse()
+    {
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+
+        var uploadResult = await _service.UploadImagesAsync(record, images);
+        
+        var result = await _service.RotateUploadImageAsync(
+            uploadResult.Record!.Id, 
+            "student-1", 
+            1, 
+            90);
+        
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task RotateUploadImageAsync_WhenStudentIdMismatch_ShouldReturnFalse()
+    {
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+
+        var uploadResult = await _service.UploadImagesAsync(record, images);
+        
+        var result = await _service.RotateUploadImageAsync(
+            uploadResult.Record!.Id, 
+            "student-2", 
+            0, 
+            90);
+        
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task RotateUploadImageAsync_WhenFinalRotationZero_ShouldNotReuploadImage()
+    {
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+
+        var uploadResult = await _service.UploadImagesAsync(record, images);
+        
+        // 直接修改数据库实体来设置初始旋转角度
+        var initialEntity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
+        initialEntity!.ImageRotations = "[90]"; // 直接设置 JSON 字符串
+        await _unitOfWork.SaveChangesAsync();
+        
+        // 旋转 -90 度，最终旋转应该为 0 度，不需要重新上传图像
+        var result = await _service.RotateUploadImageAsync(
+            uploadResult.Record.Id, 
+            "student-1", 
+            0, 
+            -90);
+        
+        Assert.True(result);
+        var updatedRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
+        Assert.Equal(0, updatedRecord!.ImageRotations[0]);
+    }
 }

@@ -89,6 +89,7 @@ public static class DatabaseInitializer
                     subject integer NOT NULL DEFAULT 0,
                     grade integer NOT NULL DEFAULT 0,
                     image_paths text NOT NULL DEFAULT '[]',
+                    image_rotations text NOT NULL DEFAULT '[]',
                     comments text NULL,
                     created_at timestamp with time zone NOT NULL,
                     updated_at timestamp with time zone NULL,
@@ -133,6 +134,7 @@ public static class DatabaseInitializer
             ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS subject integer NOT NULL DEFAULT 0;
             ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS grade integer NOT NULL DEFAULT 0;
             ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 0;
+            ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS image_rotations text NOT NULL DEFAULT '[]';
             CREATE INDEX IF NOT EXISTS IX_image_upload_record_student_id ON image_upload_record (student_id);
             CREATE INDEX IF NOT EXISTS IX_image_upload_record_student_id_status ON image_upload_record (student_id, status);
             CREATE INDEX IF NOT EXISTS IX_image_upload_record_status_created_at ON image_upload_record (status, created_at);

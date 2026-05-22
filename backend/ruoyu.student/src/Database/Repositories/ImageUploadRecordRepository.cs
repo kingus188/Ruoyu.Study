@@ -28,6 +28,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             Subject = model.Subject,
             Grade = model.Grade,
             ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions),
+            ImageRotations = JsonSerializer.Serialize(model.ImageRotations, JsonOptions),
             Comments = model.Comments,
             CreatedAt = model.CreatedAt,
             UpdatedAt = model.UpdatedAt,
@@ -129,6 +130,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         entity.Subject = model.Subject;
         entity.Grade = model.Grade;
         entity.ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions);
+        entity.ImageRotations = JsonSerializer.Serialize(model.ImageRotations, JsonOptions);
         entity.Comments = model.Comments;
         entity.UpdatedAt = model.UpdatedAt;
         entity.Version = model.Version + 1;
@@ -148,6 +150,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             Subject = entity.Subject,
             Grade = entity.Grade,
             ImagePaths = ParseImagePaths(entity.ImagePaths),
+            ImageRotations = ParseImageRotations(entity.ImageRotations),
             Comments = entity.Comments,
             CreatedAt = entity.CreatedAt,
             UpdatedAt = entity.UpdatedAt,
@@ -187,5 +190,31 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         }
 
         return new List<string> { rawImagePaths };
+    }
+
+    private static List<int> ParseImageRotations(string? rawImageRotations)
+    {
+        if (string.IsNullOrWhiteSpace(rawImageRotations))
+        {
+            return new();
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(rawImageRotations);
+            if (document.RootElement.ValueKind == JsonValueKind.Array)
+            {
+                return document.RootElement.EnumerateArray()
+                    .Where(item => item.ValueKind == JsonValueKind.Number)
+                    .Select(item => item.GetInt32())
+                    .ToList();
+            }
+        }
+        catch (JsonException)
+        {
+            // 忽略解析错误，返回空列表
+        }
+
+        return new();
     }
 }

@@ -42,4 +42,7 @@ public class ImageUploadRecordEntity
 
     [Column("version")]
     public int Version { get; set; }
+
+    [Column("image_rotations")]
+    public string ImageRotations { get; set; } = "[]"; // JSON array of rotations
 }

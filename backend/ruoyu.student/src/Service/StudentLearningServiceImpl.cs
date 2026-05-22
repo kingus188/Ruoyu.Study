@@ -436,6 +436,23 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         return response;
     }
 
+    public override async Task<BoolResponse> RotateUploadImage(RotateUploadImageRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
+
+        if (string.IsNullOrWhiteSpace(request.StudentId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
+
+        var success = await _imageUploadService.RotateUploadImageAsync(recordId, request.StudentId, request.ImageIndex, request.Rotation).ConfigureAwait(false);
+
+        return new BoolResponse
+        {
+            Success = success,
+            ErrorMessage = success ? "" : "Failed to rotate image"
+        };
+    }
+
     private static UploadRecordDto MapToUploadRecordDto(ImageUploadRecordModel record)
     {
         return new UploadRecordDto
@@ -444,7 +461,10 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
             StudentId = record.StudentId,
             Status = (Contract.Protos.UploadStatus)record.Status,
             Classification = record.Classification,
+            Subject = record.Subject,
+            Grade = record.Grade,
             ImagePaths = { record.ImagePaths },
+            ImageRotations = { record.ImageRotations },
             Comments = record.Comments ?? string.Empty,
             CreatedAt = record.CreatedAt == DateTimeOffset.MinValue ? string.Empty : record.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"),
             UpdatedAt = record.UpdatedAt.HasValue ? record.UpdatedAt.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'") : string.Empty

@@ -55,6 +55,16 @@ const uploadPageSize = ref(20)
 const uploadStatusFilter = ref<number>(3) // Default: only show failed records
 const loadingUploadRecords = ref(false)
 const resettingRecord = ref<string | null>(null)
+const assigningRecord = ref<UploadRecordDto | null>(null)
+const showRecordDetailDialog = ref(false)
+const assignForm = reactive({
+  classification: 1,
+  subject: 3,
+  grade: 1
+})
+const loadingAssign = ref(false)
+const imageRotations = ref<Record<number, number>>({}) // key: image index, value: rotation
+const loadingRotation = ref(false)
 
 const studentFilters = reactive({ name: '' })
 const accountSearch = ref('')
@@ -839,6 +849,63 @@ async function resetUploadRecord(record: UploadRecordDto) {
   }
 }
 
+function openRecordDetail(record: UploadRecordDto) {
+  assigningRecord.value = record
+  assignForm.classification = record.classification || 1
+  assignForm.subject = record.subject || 3
+  const studentGrade = students.value.find(s => s.id === record.studentId)?.grade
+  assignForm.grade = record.grade || studentGrade || 1
+  // Initialize rotations from record
+  imageRotations.value = {}
+  if (record.imageRotations && record.imageRotations.length > 0) {
+    for (let i = 0; i < record.imageRotations.length; i++) {
+      imageRotations.value[i] = record.imageRotations[i]
+    }
+  }
+  showRecordDetailDialog.value = true
+}
+
+async function doAssign() {
+  if (!assigningRecord.value) return
+  loadingAssign.value = true
+  try {
+    await studentAdminClient.assignUploadRecord(assigningRecord.value.id, {
+      studentId: assigningRecord.value.studentId,
+      classification: assignForm.classification,
+      subject: assignForm.subject,
+      grade: assignForm.grade
+    })
+    ElMessage.success('指派成功')
+    showRecordDetailDialog.value = false
+    await loadUploadRecords()
+  } catch (error) {
+    ElMessage.error('指派失败: ' + getStudentErrorMessage(error))
+  } finally {
+    loadingAssign.value = false
+  }
+}
+
+async function rotateImage(imageIndex: number, rotation: number) {
+  if (!assigningRecord.value) return
+  loadingRotation.value = true
+  try {
+    await studentAdminClient.rotateUploadImage(assigningRecord.value.id, {
+      studentId: assigningRecord.value.studentId,
+      imageIndex: imageIndex,
+      rotation: rotation
+    })
+    // Update local rotation state
+    imageRotations.value[imageIndex] = ((imageRotations.value[imageIndex] || 0) + rotation + 360) % 360
+    // Reload records to get updated image paths
+    await loadUploadRecords()
+    ElMessage.success('旋转成功')
+  } catch (error) {
+    ElMessage.error('旋转失败: ' + getStudentErrorMessage(error))
+  } finally {
+    loadingRotation.value = false
+  }
+}
+
 function onUploadPageChange(page: number) {
   uploadPage.value = page
   loadUploadRecords()
@@ -1401,6 +1468,18 @@ onMounted(() => {
           <el-table-column label="图片数量" width="100">
             <template #default="{ row }">{{ row.imagePaths?.length || 0 }}</template>
           </el-table-column>
+          <el-table-column label="学科" width="120">
+            <template #default="{ row }">
+              <span v-if="row.subject">{{ getSubjectDisplayName(row.subject) }}</span>
+              <span v-else class="empty-text">-</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="年级" width="100">
+            <template #default="{ row }">
+              <span v-if="row.grade">{{ getGradeLabel(row.grade) }}</span>
+              <span v-else class="empty-text">-</span>
+            </template>
+          </el-table-column>
           <el-table-column prop="comments" label="备注" min-width="150" show-overflow-tooltip />
           <el-table-column label="创建时间" min-width="150">
             <template #default="{ row }"><span class="time-text">{{ formatDate(row.createdAt) }}</span></template>
@@ -1408,13 +1487,21 @@ onMounted(() => {
           <el-table-column label="更新时间" min-width="150">
             <template #default="{ row }"><span class="time-text">{{ formatDate(row.updatedAt) }}</span></template>
           </el-table-column>
-          <el-table-column label="操作" width="120" fixed="right">
+          <el-table-column label="操作" width="160" fixed="right">
             <template #default="{ row }">
               <div class="table-actions">
                 <el-button
-                  v-if="row.status === 3"
                   link
                   type="primary"
+                  size="small"
+                  @click="openRecordDetail(row)"
+                >
+                  查看指派
+                </el-button>
+                <el-button
+                  v-if="row.status === 3"
+                  link
+                  type="danger"
                   size="small"
                   :loading="resettingRecord === row.id"
                   @click="resetUploadRecord(row)"
@@ -1526,6 +1613,82 @@ onMounted(() => {
       <div class="image-preview-container">
         <img :src="`/api/admin/image?path=${encodeURIComponent(previewImage)}`" class="image-preview-full" />
         <div class="image-preview-path">{{ previewImage }}</div>
+      </div>
+    </el-dialog>
+
+    <!-- 上传记录详情：图片查看 + 指派 -->
+    <el-dialog v-model="showRecordDetailDialog" title="查看图片 & 指派" width="1200px" top="5vh" destroy-on-close>
+      <div v-if="assigningRecord" class="record-detail-layout">
+        <div class="record-detail-images">
+          <div class="images-info">
+            <span>学生: {{ assigningRecord.studentName }}</span>
+            <span>共 {{ assigningRecord.imagePaths?.length || 0 }} 张图片</span>
+          </div>
+          <div class="images-grid">
+            <div
+              v-for="(path, index) in assigningRecord.imagePaths"
+              :key="index"
+              class="image-item"
+            >
+              <div class="image-wrapper" :style="{ transform: `rotate(${imageRotations[index] || 0}deg)` }">
+                <img :src="`/api/admin/image?path=${encodeURIComponent(path)}`" :alt="`图片${index + 1}`" loading="lazy" @click="previewImage = path" />
+              </div>
+              <div class="image-actions">
+                <el-button
+                  size="small"
+                  circle
+                  :loading="loadingRotation"
+                  @click.stop="rotateImage(index, -90)"
+                >
+                  <el-icon><svg viewBox="0 0 1024 1024" width="16" height="16"><path fill="currentColor" d="M768 341.333333a10.666667 10.666667 0 0 0-10.666666-10.666666H554.666666c-41.365333 0-74.666666 33.301333-74.666666 74.666666v202.666667a10.666667 10.666667 0 1 0 21.333333 0V405.333333c0-29.376 23.957333-53.333333 53.333333-53.333333h192a10.666667 10.666667 0 0 0 10.666667-10.666667zM512 64c245.76 0 448 202.24 448 448s-202.24 448-448 448S64 757.76 64 512 266.24 64 512 64z m0 85.333333c-199.146667 0-362.666667 163.52-362.666667 362.666667s163.52 362.666667 362.666667 362.666667 362.666667-163.52 362.666667-362.666667S711.146667 149.333333 512 149.333333z"/></svg></el-icon>
+                </el-button>
+                <el-button
+                  size="small"
+                  circle
+                  :loading="loadingRotation"
+                  @click.stop="rotateImage(index, 90)"
+                >
+                  <el-icon><svg viewBox="0 0 1024 1024" width="16" height="16"><path fill="currentColor" d="M256 341.333333a10.666667 10.666667 0 0 1 10.666667-10.666666h202.666666c41.365333 0 74.666667 33.301333 74.666667 74.666666v202.666667a10.666667 10.666667 0 0 1-21.333333 0V405.333333c0-29.376-23.957333-53.333333-53.333333-53.333333H266.666667a10.666667 10.666667 0 0 1-10.666667-10.666667zM512 64c245.76 0 448 202.24 448 448s-202.24 448-448 448S64 757.76 64 512 266.24 64 512 64z m0 85.333333c-199.146667 0-362.666667 163.52-362.666667 362.666667s163.52 362.666667 362.666667 362.666667 362.666667-163.52 362.666667-362.666667S711.146667 149.333333 512 149.333333z"/></svg></el-icon>
+                </el-button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="record-detail-assign">
+          <h4 class="assign-title">指派信息</h4>
+          <el-form label-width="80px" size="default">
+            <el-form-item label="分类">
+              <el-select v-model="assignForm.classification" style="width: 100%">
+                <el-option :value="1" label="错题" />
+                <el-option :value="2" label="作业" />
+                <el-option :value="3" label="笔记" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="学科">
+              <el-select v-model="assignForm.subject" style="width: 100%">
+                <el-option
+                  v-for="subject in subjectOptions"
+                  :key="subject.value"
+                  :value="subject.value"
+                  :label="subject.displayName"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="年级">
+              <el-select v-model="assignForm.grade" style="width: 100%">
+                <el-option
+                  v-for="grade in gradeOptions"
+                  :key="grade.value"
+                  :value="grade.value"
+                  :label="grade.label"
+                />
+              </el-select>
+            </el-form-item>
+          </el-form>
+          <div class="assign-actions">
+            <el-button type="primary" :loading="loadingAssign" @click="doAssign">确认指派</el-button>
+          </div>
+        </div>
       </div>
     </el-dialog>
 
@@ -2070,6 +2233,128 @@ onMounted(() => {
     grid-template-columns: 1fr;
   }
 }
+
+/* ========== 上传记录详情对话框样式 ========== */
+.record-detail-layout {
+  display: flex;
+  gap: 24px;
+  height: calc(85vh - 120px);
+  min-height: 400px;
+}
+
+.record-detail-images {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding-right: 8px;
+}
+
+.record-detail-assign {
+  width: 280px;
+  flex-shrink: 0;
+  border-left: 1px solid #e5e7eb;
+  padding-left: 24px;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+}
+
+.assign-title {
+  margin: 0 0 16px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.assign-actions {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #f3f4f6;
+}
+
+.images-info {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  background: #f9fafb;
+  border-radius: 6px;
+  font-size: 14px;
+  color: #4b5563;
+}
+
+.images-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.image-item {
+  aspect-ratio: 4/3;
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  background: #f9fafb;
+  position: relative;
+}
+
+.image-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.image-wrapper {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  transition: transform 0.3s ease;
+}
+
+.image-wrapper img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #fff;
+}
+
+.image-actions {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  display: flex;
+  gap: 8px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.image-item:hover .image-actions {
+  opacity: 1;
+}
+
+@media (max-width: 900px) {
+  .record-detail-layout {
+    flex-direction: column;
+    height: auto;
+    max-height: calc(85vh - 120px);
+  }
+  .record-detail-images {
+    max-height: 50vh;
+  }
+  .record-detail-assign {
+    width: 100%;
+    border-left: none;
+    padding-left: 0;
+    border-top: 1px solid #e5e7eb;
+    padding-top: 16px;
+    position: static;
+  }
+}
+
 
 @media (max-width: 768px) {
   .app-shell {
