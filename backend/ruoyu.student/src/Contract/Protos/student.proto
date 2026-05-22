@@ -344,6 +344,8 @@ message UploadRecordDto {
   string created_at = 6;
   string updated_at = 7;
   int32 classification = 8;
+  int32 subject = 9;
+  int32 grade = 10;
 }
 
 message GetUploadRecordRequest {

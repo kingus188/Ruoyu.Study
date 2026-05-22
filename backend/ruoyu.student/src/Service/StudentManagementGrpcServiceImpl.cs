@@ -403,7 +403,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         IsDefault = model.IsDefault
     };
 
-    private static UploadRecordDto ToUploadRecordDto(DomainModels.ImageUploadRecordModel model) => new()
+    private static UploadRecordDto ToUploadRecordDto(Domain.Models.ImageUploadRecordModel model) => new()
     {
         Id = model.Id.ToString(),
         StudentId = model.StudentId,
@@ -412,6 +412,8 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         Comments = model.Comments ?? "",
         CreatedAt = model.CreatedAt == default ? string.Empty : model.CreatedAt.ToString("o"),
         UpdatedAt = model.UpdatedAt.HasValue ? model.UpdatedAt.Value.ToString("o") : string.Empty,
-        Classification = model.Classification
+        Classification = model.Classification,
+        Subject = model.Subject,
+        Grade = model.Grade
     };
 }
