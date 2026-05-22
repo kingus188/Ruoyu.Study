@@ -1,8 +1,8 @@
 FROM node:20-alpine AS frontend-build
 WORKDIR /app
-ENV npm_config_registry=https://registry.npmmirror.com
+ENV npm_config_registry=https://mirrors.huaweicloud.com/repository/npm/
 COPY user_portal/frontend/package*json ./
-RUN npm ci --registry=https://registry.npmmirror.com
+RUN npm ci --registry=https://mirrors.huaweicloud.com/repository/npm/
 COPY user_portal/frontend/ ./
 RUN npm run build
 
