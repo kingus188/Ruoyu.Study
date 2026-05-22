@@ -25,14 +25,6 @@
             </svg>
           </div>
           <p class="empty-title">暂无待审核记录</p>
-          <button class="empty-action-btn" @click="$emit('view-pending-records')">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="17 8 12 3 7 8"/>
-              <line x1="12" y1="3" x2="12" y2="15"/>
-            </svg>
-            <span>查看未分配学科的记录</span>
-          </button>
         </div>
         <TransitionGroup v-else key="list" name="list" tag="div" class="list-items-wrapper">
           <div
@@ -88,7 +80,6 @@ import { formatTime } from '@/utils/record'
 
 defineEmits<{ 
   'review-upload': [sourceUploadId: string]
-  'view-pending-records': []
 }>()
 
 const { apiFetch } = useAuth()
@@ -285,38 +276,6 @@ const goToPage = (page: number) => {
   font-size: 15px;
   color: var(--color-text-tertiary);
   font-weight: 500;
-}
-
-.empty-action-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 10px 20px;
-  background: var(--color-surface-elevated);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: all 0.35s var(--ease-out-expo);
-  -webkit-tap-highlight-color: transparent;
-}
-
-.empty-action-btn:active {
-  transform: scale(0.97);
-  background: var(--color-surface-subtle);
-  border-color: var(--color-border-hover);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .empty-action-btn:hover {
-    border-color: var(--color-border-hover);
-    color: var(--color-text-primary);
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-hover);
-  }
 }
 
 .loading-state {
