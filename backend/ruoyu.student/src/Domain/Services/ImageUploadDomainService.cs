@@ -838,7 +838,7 @@ public class ImageUploadDomainService
                 OssPath = newPath,
                 CreatedAt = DateTimeOffset.UtcNow
             };
-            await _imageFingerprintRepository.AddAsync(newFingerprint);
+            await _imageFingerprintRepository.AddRangeAsync(new List<ImageFingerprintModel> { newFingerprint });
 
             // 更新记录
             await _uploadRecordRepository.UpdateAsync(record);
