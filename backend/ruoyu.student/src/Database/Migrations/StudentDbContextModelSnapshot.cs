@@ -178,6 +178,11 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("subject");
 
+                    b.Property<string>("ImageRotations")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("image_rotations");
+
                     b.Property<int>("Version")
                         .HasColumnType("integer")
                         .HasColumnName("version")
