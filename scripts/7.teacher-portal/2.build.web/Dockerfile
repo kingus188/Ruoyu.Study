@@ -1,7 +1,8 @@
 FROM node:20-alpine AS frontend-build
 WORKDIR /app
+ENV npm_config_registry=https://registry.npmmirror.com
 COPY teacher_portal/frontend/package*json ./
-RUN npm config set registry https://mirrors.cloud.tencent.com/npm/ && npm ci
+RUN npm ci --registry=https://registry.npmmirror.com
 COPY teacher_portal/frontend/ ./
 RUN npm run build
 
