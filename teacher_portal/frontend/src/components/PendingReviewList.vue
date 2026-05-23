@@ -16,14 +16,13 @@
       <span class="subject-label">选择科目：</span>
       <div class="subject-tags">
         <button
-          v-for="subjectOption in SUBJECT_OPTIONS"
-          v-if="teacherSubjects.includes(subjectOption.value)"
-          :key="subjectOption.value"
+          v-for="(option, index) in filteredSubjectOptions"
+          :key="index"
           class="subject-tag-btn"
-          :class="{ active: selectedSubjects.includes(subjectOption.value) }"
-          @click="toggleSubject(subjectOption.value)"
+          :class="{ active: selectedSubjects.includes(option.value) }"
+          @click="toggleSubject(option.value)"
         >
-          {{ subjectOption.label }}
+          {{ option.label }}
         </button>
       </div>
       <div class="subject-actions">
@@ -94,7 +93,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import type { PendingReviewUpload } from '@/types'
 import { SUBJECT_OPTIONS, formatTime } from '@/utils/record'
@@ -111,6 +110,11 @@ const totalCount = ref(0)
 const currentPage = ref(1)
 const pageSize = ref(10)
 const totalPages = ref(0)
+
+// 过滤后的科目选项
+const filteredSubjectOptions = computed(() => {
+  return SUBJECT_OPTIONS.filter(opt => teacherSubjects.value.includes(opt.value))
+})
 
 const loadPendingReviews = async () => {
   isLoading.value = true
