@@ -48,7 +48,8 @@ public class MistakeController : ControllerBase
         // 解析科目参数，支持多个科目逗号分隔
         var subjectsParam = Request.Query["subjects"].ToString();
         List<int>? subjects = null;
-        if (!string.IsNullOrWhiteSpace(subjectsParam))
+        var hasSubjectFilter = !string.IsNullOrWhiteSpace(subjectsParam);
+        if (hasSubjectFilter)
         {
             subjects = subjectsParam.Split(',')
                 .Select(s => int.TryParse(s.Trim(), out var subj) ? subj : -1)
@@ -70,6 +71,20 @@ public class MistakeController : ControllerBase
             {
                 // 确保只使用教师有权限的科目
                 subjects = subjects.Where(s => teacherSubjects.Contains(s)).ToList();
+            }
+
+            // 如果用户指定了科目但过滤后为空（请求了无权限的科目），返回空结果
+            if (hasSubjectFilter && (subjects == null || subjects.Count == 0))
+            {
+                return Ok(new PendingReviewListResponse
+                {
+                    Success = true,
+                    Total = 0,
+                    TotalPages = 0,
+                    Page = page,
+                    PageSize = pageSize,
+                    Data = new List<PendingReviewUploadItem>(),
+                });
             }
 
             if (subjects != null && subjects.Count > 0)
