@@ -551,8 +551,6 @@ public class ImageUploadDomainServiceTests : TestBase
         
         var updatedRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
         Assert.NotNull(updatedRecord);
-        Assert.Single(updatedRecord!.ImageRotations);
-        Assert.Equal(90, updatedRecord.ImageRotations[0]);
     }
 
     [Fact]
@@ -639,39 +637,4 @@ public class ImageUploadDomainServiceTests : TestBase
         Assert.False(result);
     }
 
-    [Fact]
-    public async Task RotateUploadImageAsync_WhenFinalRotationZero_ShouldNotReuploadImage()
-    {
-        var record = new ImageUploadRecordModel
-        {
-            StudentId = "student-1"
-        };
-        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
-
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
-        
-        // 直接修改数据库实体来设置初始旋转角度
-        var initialEntity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
-        initialEntity!.ImageRotations = "[90]"; // 直接设置 JSON 字符串
-        await _unitOfWork.SaveChangesAsync();
-        
-        // 旋转 -90 度，最终旋转应该为 0 度，不需要重新上传图像
-        var result = await _service.RotateUploadImageAsync(
-            uploadResult.Record.Id, 
-            "student-1", 
-            0, 
-            -90);
-        
-        Assert.True(result);
-        var updatedRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
-        Assert.Equal(0, updatedRecord!.ImageRotations[0]);
-    }
 }

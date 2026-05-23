@@ -754,35 +754,21 @@ public class ImageUploadDomainService
         if (rotation < 0) rotation += 360;
         if (rotation is not (0 or 90 or 180 or 270)) return false;
 
-        // 获取当前记录的旋转角度（如果有的话）
-        while (record.ImageRotations.Count < record.ImagePaths.Count)
+        if (rotation == 0)
         {
-            record.ImageRotations.Add(0);
-        }
-
-        // 计算累计旋转
-        var currentRotation = record.ImageRotations[imageIndex];
-        var newRotation = (currentRotation + rotation) % 360;
-        record.ImageRotations[imageIndex] = newRotation;
-
-        // 如果新的最终角度为 0，不需要处理图片
-        if (newRotation == 0)
-        {
-            record.UpdatedAt = DateTimeOffset.UtcNow;
-            await _uploadRecordRepository.UpdateAsync(record);
-            await _unitOfWork.SaveChangesAsync();
+            // 旋转0度，直接返回成功
             return true;
         }
 
-        // 否则需要下载、旋转、重新上传图片
+        // 下载、旋转、重新上传图片
         try
         {
             var oldPath = record.ImagePaths[imageIndex];
             using var stream = await _ossService.DownloadAsync(oldPath);
             using var image = await Image.LoadAsync(stream);
 
-            // 旋转图片（使用累计的新旋转角度，相对于原始图片）
-            var rotateMode = newRotation switch
+            // 旋转图片
+            var rotateMode = rotation switch
             {
                 90 => RotateMode.Rotate90,
                 180 => RotateMode.Rotate180,
