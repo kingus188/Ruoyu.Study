@@ -8,9 +8,12 @@ export interface Student {
 }
 
 export interface TeacherUserInfo {
-  id: string
+  id?: string
+  userId?: string
   phone: string
   username?: string
+  subjects?: number[]
+  subjectsName?: string[]
   [key: string]: unknown
 }
 

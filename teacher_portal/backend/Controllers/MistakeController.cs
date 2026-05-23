@@ -45,10 +45,40 @@ public class MistakeController : ControllerBase
         if (pageSize <= 0) pageSize = 10;
         if (pageSize > 50) pageSize = 50;
 
+        // 解析科目参数，支持多个科目逗号分隔
+        var subjectsParam = Request.Query["subjects"].ToString();
+        List<int>? subjects = null;
+        if (!string.IsNullOrWhiteSpace(subjectsParam))
+        {
+            subjects = subjectsParam.Split(',')
+                .Select(s => int.TryParse(s.Trim(), out var subj) ? subj : -1)
+                .Where(s => s > 0)
+                .ToList();
+        }
+
         try
         {
+            var request = new GetPendingReviewUploadsRequest { Page = page, Size = pageSize };
+            var teacherSubjects = GetTeacherSubjects();
+            
+            // 如果没有指定科目参数，使用教师的所有科目进行过滤
+            if (subjects == null || subjects.Count == 0)
+            {
+                subjects = teacherSubjects;
+            }
+            else
+            {
+                // 确保只使用教师有权限的科目
+                subjects = subjects.Where(s => teacherSubjects.Contains(s)).ToList();
+            }
+
+            if (subjects != null && subjects.Count > 0)
+            {
+                request.Subjects.AddRange(subjects);
+            }
+
             var grpcResponse = await _mistakeClient.GetPendingReviewUploadsAsync(
-                new GetPendingReviewUploadsRequest { Page = page, Size = pageSize },
+                request,
                 cancellationToken: cancellationToken);
 
             var items = grpcResponse.Uploads.Select(u => new PendingReviewUploadItem
@@ -282,10 +312,16 @@ public class MistakeController : ControllerBase
         if (pageSize <= 0) pageSize = 10;
         if (pageSize > 50) pageSize = 50;
 
-        var subjectParam = int.TryParse(Request.Query["subject"], out var sp) ? sp : -1;
-        var querySubject = subjectParam >= 0 && teacherSubjects.Contains(subjectParam)
-            ? subjectParam
-            : -1;
+        // 解析科目参数，支持多个科目
+        var subjectParam = Request.Query["subject"].ToString();
+        List<int>? selectedSubjects = null;
+        if (!string.IsNullOrWhiteSpace(subjectParam))
+        {
+            selectedSubjects = subjectParam.Split(',')
+                .Select(s => int.TryParse(s.Trim(), out var sp) ? sp : -1)
+                .Where(s => s > 0 && teacherSubjects.Contains(s))
+                .ToList();
+        }
 
         try
         {
@@ -294,7 +330,7 @@ public class MistakeController : ControllerBase
                 StudentId = studentId,
                 Page = page,
                 Size = pageSize,
-                Subject = querySubject,
+                Subject = -1, // 不在这里过滤，等下在内存中过滤，或者后续可以更新 grpc 接口支持多科目
                 ReviewStatus = ReviewStatus.Confirmed,
             };
 
@@ -302,6 +338,15 @@ public class MistakeController : ControllerBase
 
             var items = grpcResponse.Items
                 .Where(item => teacherSubjects.Contains(item.Subject))
+                .Where(item => 
+                {
+                    // 如果有选中的科目，只返回选中科目的错题
+                    if (selectedSubjects != null && selectedSubjects.Count > 0)
+                    {
+                        return selectedSubjects.Contains(item.Subject);
+                    }
+                    return true;
+                })
                 .Select(item =>
             {
                 var firstRegion = item.SourceRegions.FirstOrDefault();
@@ -336,11 +381,11 @@ public class MistakeController : ControllerBase
             return Ok(new MistakeListResponse
             {
                 Success = true,
-                Total = grpcResponse.PageMeta?.TotalCount ?? 0,
-                TotalPages = pageSize > 0 ? (int)Math.Ceiling((double)(grpcResponse.PageMeta?.TotalCount ?? 0) / pageSize) : 0,
+                Total = items.Count, // 由于我们在内存中过滤，总数应该是过滤后的数量
+                TotalPages = pageSize > 0 ? (int)Math.Ceiling((double)items.Count / pageSize) : 0,
                 Page = page,
                 PageSize = pageSize,
-                Data = items,
+                Data = items.Skip((page - 1) * pageSize).Take(pageSize).ToList(), // 分页
             });
         }
         catch (RpcException ex)

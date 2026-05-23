@@ -11,6 +11,27 @@
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条待审核</span>
     </div>
 
+    <!-- 科目选择器 -->
+    <div v-if="teacherSubjects.length > 0" class="subject-selector">
+      <span class="subject-label">选择科目：</span>
+      <div class="subject-tags">
+        <button
+          v-for="subjectOption in SUBJECT_OPTIONS"
+          v-if="teacherSubjects.includes(subjectOption.value)"
+          :key="subjectOption.value"
+          class="subject-tag-btn"
+          :class="{ active: selectedSubjects.includes(subjectOption.value) }"
+          @click="toggleSubject(subjectOption.value)"
+        >
+          {{ subjectOption.label }}
+        </button>
+      </div>
+      <div class="subject-actions">
+        <button class="action-link" @click="selectAllSubjects">全选</button>
+        <button class="action-link" @click="clearSubjectSelection">清除</button>
+      </div>
+    </div>
+
     <div class="review-list-container">
       <Transition name="content-fade" mode="out-in">
         <div v-if="isLoading" key="loading" class="loading-state">
@@ -73,16 +94,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import type { PendingReviewUpload } from '@/types'
-import { formatTime } from '@/utils/record'
+import { SUBJECT_OPTIONS, formatTime } from '@/utils/record'
 
 defineEmits<{ 
   'review-upload': [sourceUploadId: string]
 }>()
 
-const { apiFetch } = useAuth()
+const { apiFetch, teacherSubjects, selectedSubjects, toggleSubject, selectAllSubjects, clearSubjectSelection } = useAuth()
 
 const uploadList = ref<PendingReviewUpload[]>([])
 const isLoading = ref(false)
@@ -98,6 +119,9 @@ const loadPendingReviews = async () => {
       page: currentPage.value.toString(),
       pageSize: pageSize.value.toString(),
     })
+    if (selectedSubjects.value.length > 0 && selectedSubjects.value.length < teacherSubjects.value.length) {
+      params.append('subjects', selectedSubjects.value.join(','))
+    }
     const response = await apiFetch(`/api/mistake/pending-reviews?${params}`)
     const result = await response.json()
     if (result.success) {
@@ -115,6 +139,12 @@ const loadPendingReviews = async () => {
     isLoading.value = false
   }
 }
+
+// 监听选择的科目变化，重新加载列表
+watch(selectedSubjects, () => {
+  currentPage.value = 1
+  loadPendingReviews()
+})
 
 onMounted(() => { loadPendingReviews() })
 
@@ -162,6 +192,70 @@ const goToPage = (page: number) => {
 .stats-total strong {
   color: var(--color-text-primary);
   font-weight: 600;
+}
+
+.subject-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.subject-label {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+.subject-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.subject-tag-btn {
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.subject-tag-btn:hover {
+  background: var(--color-surface-subtle);
+  border-color: var(--color-border-hover);
+}
+
+.subject-tag-btn.active {
+  background: var(--color-brand);
+  color: #ffffff;
+  border-color: var(--color-brand);
+}
+
+.subject-actions {
+  display: flex;
+  gap: 16px;
+}
+
+.action-link {
+  font-size: 13px;
+  color: var(--color-brand);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  font-weight: 500;
+}
+
+.action-link:hover {
+  text-decoration: underline;
 }
 
 .review-list-container {

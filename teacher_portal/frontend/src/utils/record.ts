@@ -1,3 +1,15 @@
+export const SUBJECT_OPTIONS = [
+  { value: 1, label: '语文' },
+  { value: 2, label: '数学' },
+  { value: 3, label: '英语' },
+  { value: 4, label: '物理' },
+  { value: 5, label: '化学' },
+  { value: 6, label: '生物' },
+  { value: 7, label: '历史' },
+  { value: 8, label: '地理' },
+  { value: 9, label: '政治' },
+] as const
+
 const SUBJECT_CLASS_MAP: Record<string, string> = {
   '数学': 'math',
   '语文': 'chinese',

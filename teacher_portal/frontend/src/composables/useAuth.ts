@@ -11,6 +11,9 @@ const hasStudent = ref(true)
 const selectedStudent = ref<Student | null>(null)
 const showStudentSelector = ref(false)
 const defaultStudentId = ref<string | null>(null)
+// 科目相关
+const teacherSubjects = ref<number[]>([])
+const selectedSubjects = ref<number[]>([])
 
 const TEACHER_DATA_KEY = 'teacherData'
 const LAST_SELECTED_STUDENT_KEY = 'teacherLastSelectedStudentId'
@@ -46,6 +49,9 @@ const isTokenExpired = (token: string): boolean => {
   return Date.now() >= payload.exp * 1000
 }
 
+const TEACHER_SUBJECTS_KEY = 'teacherSubjects'
+const SELECTED_SUBJECTS_KEY = 'teacherSelectedSubjects'
+
 const saveTeacherData = () => {
   const data = {
     userInfo: userInfo.value,
@@ -54,6 +60,8 @@ const saveTeacherData = () => {
     hasStudent: hasStudent.value,
   }
   localStorage.setItem(TEACHER_DATA_KEY, JSON.stringify(data))
+  localStorage.setItem(TEACHER_SUBJECTS_KEY, JSON.stringify(teacherSubjects.value))
+  localStorage.setItem(SELECTED_SUBJECTS_KEY, JSON.stringify(selectedSubjects.value))
 }
 
 const loadTeacherData = (): boolean => {
@@ -65,6 +73,16 @@ const loadTeacherData = (): boolean => {
     if (data.isTeacher !== undefined) isTeacher.value = data.isTeacher
     if (data.students) students.value = data.students
     if (data.hasStudent !== undefined) hasStudent.value = data.hasStudent
+    
+    // 加载科目信息
+    const subjectsRaw = localStorage.getItem(TEACHER_SUBJECTS_KEY)
+    if (subjectsRaw) {
+      teacherSubjects.value = JSON.parse(subjectsRaw)
+    }
+    const selectedRaw = localStorage.getItem(SELECTED_SUBJECTS_KEY)
+    if (selectedRaw) {
+      selectedSubjects.value = JSON.parse(selectedRaw)
+    }
     return !!data.userInfo
   } catch {
     return false
@@ -175,6 +193,14 @@ export function useAuth() {
     isTeacher.value = data.isTeacher
     students.value = data.students || []
     hasStudent.value = data.hasStudent !== false
+    
+    // 初始化科目信息
+    teacherSubjects.value = data.userInfo?.subjects || []
+    if (selectedSubjects.value.length === 0 || 
+        !selectedSubjects.value.every(s => teacherSubjects.value.includes(s))) {
+      selectedSubjects.value = [...teacherSubjects.value]
+    }
+    
     initSelectedStudent()
 
     if (data.accessToken) {
@@ -197,10 +223,14 @@ export function useAuth() {
     hasStudent.value = true
     selectedStudent.value = null
     defaultStudentId.value = null
+    teacherSubjects.value = []
+    selectedSubjects.value = []
     localStorage.removeItem(LAST_SELECTED_STUDENT_KEY)
     localStorage.removeItem('teacherAuthToken')
     localStorage.removeItem('teacherRefreshToken')
     localStorage.removeItem(TEACHER_DATA_KEY)
+    localStorage.removeItem(TEACHER_SUBJECTS_KEY)
+    localStorage.removeItem(SELECTED_SUBJECTS_KEY)
   }
 
   const showLogin = () => {
@@ -266,6 +296,8 @@ export function useAuth() {
     if (isTokenExpired(token)) {
       localStorage.removeItem('teacherAuthToken')
       localStorage.removeItem(TEACHER_DATA_KEY)
+      localStorage.removeItem(TEACHER_SUBJECTS_KEY)
+      localStorage.removeItem(SELECTED_SUBJECTS_KEY)
       authToken.value = null
       return
     }
@@ -290,20 +322,53 @@ export function useAuth() {
           isTeacher.value = data.isTeacher
           students.value = data.students || []
           hasStudent.value = data.hasStudent !== false
+          
+          // 更新科目信息
+          teacherSubjects.value = data.userInfo?.subjects || []
+          if (selectedSubjects.value.length === 0 || 
+              !selectedSubjects.value.every(s => teacherSubjects.value.includes(s))) {
+            selectedSubjects.value = [...teacherSubjects.value]
+          }
+          
           initSelectedStudent()
           saveTeacherData()
         }
       } else if (response.status === 401) {
         localStorage.removeItem('teacherAuthToken')
         localStorage.removeItem(TEACHER_DATA_KEY)
+        localStorage.removeItem(TEACHER_SUBJECTS_KEY)
+        localStorage.removeItem(SELECTED_SUBJECTS_KEY)
         authToken.value = null
         isLoggedIn.value = false
         userInfo.value = null
         students.value = []
         isTeacher.value = false
+        teacherSubjects.value = []
+        selectedSubjects.value = []
       }
     } catch {
     }
+  }
+
+  // 科目选择相关函数
+  const toggleSubject = (subjectId: number) => {
+    const index = selectedSubjects.value.indexOf(subjectId)
+    if (index === -1) {
+      selectedSubjects.value.push(subjectId)
+    } else {
+      selectedSubjects.value.splice(index, 1)
+    }
+    saveTeacherData()
+  }
+
+  const selectAllSubjects = () => {
+    selectedSubjects.value = [...teacherSubjects.value]
+    saveTeacherData()
+  }
+
+  const clearSubjectSelection = () => {
+    selectedSubjects.value = []
+    saveTeacherData()
   }
 
   return {
@@ -317,6 +382,8 @@ export function useAuth() {
     showLoginDialog,
     showStudentSelector,
     defaultStudentId,
+    teacherSubjects,
+    selectedSubjects,
     login,
     logout,
     showLogin,
@@ -329,5 +396,8 @@ export function useAuth() {
     apiFetch,
     restoreSession,
     resolveImageUrl,
+    toggleSubject,
+    selectAllSubjects,
+    clearSubjectSelection,
   }
 }

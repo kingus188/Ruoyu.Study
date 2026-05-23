@@ -22,6 +22,27 @@
       </div>
     </div>
 
+    <!-- 科目选择器 -->
+    <div v-if="teacherSubjects.length > 0" class="subject-selector">
+      <span class="subject-label">选择科目：</span>
+      <div class="subject-tags">
+        <button
+          v-for="subjectOption in SUBJECT_OPTIONS"
+          v-if="teacherSubjects.includes(subjectOption.value)"
+          :key="subjectOption.value"
+          class="subject-tag-btn"
+          :class="{ active: selectedSubjects.includes(subjectOption.value) }"
+          @click="toggleSubject(subjectOption.value)"
+        >
+          {{ subjectOption.label }}
+        </button>
+      </div>
+      <div class="subject-actions">
+        <button class="action-link" @click="selectAllSubjects">全选</button>
+        <button class="action-link" @click="clearSubjectSelection">清除</button>
+      </div>
+    </div>
+
     <div class="list-stats">
       <div class="list-badge">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -141,8 +162,9 @@
 import { ref, watch, onMounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import type { RecordItem } from '@/types'
+import { SUBJECT_OPTIONS } from '@/utils/record'
 
-const { selectedStudent, apiFetch, resolveImageUrl } = useAuth()
+const { selectedStudent, apiFetch, resolveImageUrl, teacherSubjects, selectedSubjects, toggleSubject, selectAllSubjects, clearSubjectSelection } = useAuth()
 
 const recordList = ref<RecordItem[]>([])
 const isLoading = ref(false)
@@ -160,6 +182,11 @@ onMounted(() => {
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 
 watch(selectedStudent, () => {
+  currentPage.value = 1
+  loadRecords()
+})
+
+watch(selectedSubjects, () => {
   currentPage.value = 1
   loadRecords()
 })
@@ -209,6 +236,9 @@ const loadMistakeRecords = async () => {
   })
   if (searchKeyword.value) params.append('keyword', searchKeyword.value)
   if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
+  if (selectedSubjects.value.length > 0 && selectedSubjects.value.length < teacherSubjects.value.length) {
+    params.append('subject', selectedSubjects.value.join(','))
+  }
 
   const response = await apiFetch(`/api/mistake/list?${params}`)
   const result = await response.json()
@@ -283,6 +313,70 @@ const formatTime = (dateStr: string): string => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.subject-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.subject-label {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+.subject-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.subject-tag-btn {
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.subject-tag-btn:hover {
+  background: var(--color-surface-subtle);
+  border-color: var(--color-border-hover);
+}
+
+.subject-tag-btn.active {
+  background: var(--color-brand);
+  color: #ffffff;
+  border-color: var(--color-brand);
+}
+
+.subject-actions {
+  display: flex;
+  gap: 16px;
+}
+
+.action-link {
+  font-size: 13px;
+  color: var(--color-brand);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  font-weight: 500;
+}
+
+.action-link:hover {
+  text-decoration: underline;
 }
 
 .search-box {
