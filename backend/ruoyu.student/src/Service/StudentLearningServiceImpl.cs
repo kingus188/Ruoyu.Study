@@ -455,6 +455,30 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         };
     }
 
+    public override Task<AvailableClassificationsResponse> GetAvailableClassifications(Empty request, ServerCallContext context)
+    {
+        var response = new AvailableClassificationsResponse();
+        response.Classifications.Add(new ClassificationOption
+        {
+            Value = (int)Domain.Services.UploadClassification.Mistake,
+            Name = "Mistake",
+            DisplayName = "错题"
+        });
+        response.Classifications.Add(new ClassificationOption
+        {
+            Value = (int)Domain.Services.UploadClassification.Homework,
+            Name = "Homework",
+            DisplayName = "作业"
+        });
+        response.Classifications.Add(new ClassificationOption
+        {
+            Value = (int)Domain.Services.UploadClassification.Unknown,
+            Name = "Unknown",
+            DisplayName = "未分类"
+        });
+        return Task.FromResult(response);
+    }
+
     private static UploadRecordDto MapToUploadRecordDto(ImageUploadRecordModel record)
     {
         return new UploadRecordDto

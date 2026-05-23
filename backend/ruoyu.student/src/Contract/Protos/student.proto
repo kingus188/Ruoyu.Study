@@ -94,6 +94,7 @@ service StudentLearningGrpcService {
   rpc MarkUploadRecordAsReturned(MarkUploadRecordAsReturnedRequest) returns (BoolResponse);
   rpc DeleteUploadRecordAfterReview(DeleteUploadRecordAfterReviewRequest) returns (BoolResponse);
   rpc RotateUploadImage(RotateUploadImageRequest) returns (BoolResponse); // 旋转单张图片
+  rpc GetAvailableClassifications(Empty) returns (AvailableClassificationsResponse); // 获取可用的上传分类选项
 }
 
 service StudentManagementGrpcService {
@@ -303,6 +304,16 @@ message SubjectOption {
 
 message AvailableSubjectsResponse {
   repeated SubjectOption subjects = 1;
+}
+
+message ClassificationOption {
+  int32 value = 1;
+  string name = 2;
+  string display_name = 3;
+}
+
+message AvailableClassificationsResponse {
+  repeated ClassificationOption classifications = 1;
 }
 
 message SetDefaultStudentRequest {
