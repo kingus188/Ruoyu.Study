@@ -90,7 +90,7 @@ service StudentLearningGrpcService {
   rpc MarkUploadRecordCompleted(MarkUploadRecordCompletedRequest) returns (BoolResponse);
   rpc CreateReturnedRecord(CreateReturnedRecordRequest) returns (UploadImagesResponse);
   rpc ResetUploadRecordStatus(ResetUploadRecordStatusRequest) returns (BoolResponse);
-  rpc UpdateUploadRecordClassification(UpdateUploadRecordClassificationRequest) returns (BoolResponse);
+  rpc UpdateUploadRecordClassification(UpdateUploadRecordClassificationRequest) returns (UpdateClassificationResponse);
   rpc MarkUploadRecordAsReturned(MarkUploadRecordAsReturnedRequest) returns (BoolResponse);
   rpc DeleteUploadRecordAfterReview(DeleteUploadRecordAfterReviewRequest) returns (BoolResponse);
   rpc RotateUploadImage(RotateUploadImageRequest) returns (BoolResponse); // 旋转单张图片
@@ -442,6 +442,13 @@ message UpdateUploadRecordClassificationRequest {
   int32 classification = 3;
   int32 subject = 4;
   int32 grade = 5;
+}
+
+message UpdateClassificationResponse {
+  bool success = 1;
+  string error_message = 2;
+  bool mistake_dispatched = 3;
+  string dispatch_error_message = 4;
 }
 
 message MarkUploadRecordAsReturnedRequest {

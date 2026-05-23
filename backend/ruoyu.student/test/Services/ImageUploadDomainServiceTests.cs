@@ -395,7 +395,7 @@ public class ImageUploadDomainServiceTests : TestBase
             1, 
             7);
         
-        Assert.True(result);
+        Assert.True(result.Success);
         
         var updatedRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
         Assert.Equal((int)UploadClassification.Mistake, updatedRecord!.Classification);

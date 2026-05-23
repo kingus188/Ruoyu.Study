@@ -36,6 +36,14 @@ public class RemoveImageFromRecordResult
     public int RemainingImageCount { get; set; }
 }
 
+public class UpdateClassificationResult
+{
+    public bool Success { get; set; }
+    public string? ErrorMessage { get; set; }
+    public bool MistakeDispatched { get; set; }
+    public string? DispatchErrorMessage { get; set; }
+}
+
 public class ImageUploadDomainService
 {
     private readonly IImageUploadRecordRepository _uploadRecordRepository;
@@ -386,33 +394,77 @@ public class ImageUploadDomainService
         return true;
     }
 
-    public async Task<bool> UpdateUploadRecordClassificationAsync(Guid id, string studentId, int classification, int subject, int grade)
+    public async Task<UpdateClassificationResult> UpdateUploadRecordClassificationAsync(Guid id, string studentId, int classification, int subject, int grade)
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
-        if (record == null) return false;
+        if (record == null)
+        {
+            return new UpdateClassificationResult
+            {
+                Success = false,
+                ErrorMessage = "Upload record not found"
+            };
+        }
+
+        _logger.LogInformation(
+            "Updating classification for upload record {RecordId}: classification={Classification}, subject={Subject}, grade={Grade}, currentStatus={CurrentStatus}",
+            id, classification, subject, grade, record.Status);
 
         record.Classification = classification;
         record.Subject = subject;
         record.Grade = grade;
-        record.Status = (int)UploadStatus.Completed;
         record.UpdatedAt = DateTimeOffset.UtcNow;
-        await _uploadRecordRepository.UpdateAsync(record);
-        await _unitOfWork.SaveChangesAsync();
+
+        bool mistakeDispatched = false;
+        string? dispatchError = null;
 
         if (classification == (int)UploadClassification.Mistake && record.ImagePaths.Count > 0)
         {
+            _logger.LogInformation("Dispatching upload record {RecordId} to mistake service with {ImageCount} images", id, record.ImagePaths.Count);
             try
             {
-                await _uploadDispatcher.DispatchToMistakeAsync(
+                mistakeDispatched = await _uploadDispatcher.DispatchToMistakeAsync(
                     studentId, subject, grade, record.ImagePaths, record.Comments, id.ToString());
+
+                if (!mistakeDispatched)
+                {
+                    dispatchError = "Failed to dispatch to mistake service. The mistake record was not created.";
+                    _logger.LogWarning("Dispatch to mistake service returned false for record {RecordId}", id);
+                }
+                else
+                {
+                    _logger.LogInformation("Successfully dispatched upload record {RecordId} to mistake service", id);
+                }
             }
             catch (Exception ex)
             {
+                dispatchError = $"Failed to dispatch to mistake service: {ex.Message}";
                 _logger.LogWarning(ex, "Failed to dispatch to mistake service after manual classification: {RecordId}", id);
             }
         }
+        else if (classification != (int)UploadClassification.Mistake)
+        {
+            _logger.LogInformation("Classification is not Mistake ({Classification}), skipping dispatch", classification);
+        }
+        else if (record.ImagePaths.Count == 0)
+        {
+            _logger.LogWarning("Upload record {RecordId} has no images, skipping dispatch", id);
+        }
 
-        return true;
+        record.Status = (int)UploadStatus.Completed;
+        await _uploadRecordRepository.UpdateAsync(record);
+        await _unitOfWork.SaveChangesAsync();
+
+        _logger.LogInformation(
+            "Upload record {RecordId} classification updated successfully: newStatus={NewStatus}, mistakeDispatched={MistakeDispatched}",
+            id, record.Status, mistakeDispatched);
+
+        return new UpdateClassificationResult
+        {
+            Success = true,
+            MistakeDispatched = mistakeDispatched,
+            DispatchErrorMessage = dispatchError
+        };
     }
 
     public async Task<bool> MarkUploadRecordAsReturnedAsync(Guid id, string studentId, string comments)

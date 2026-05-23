@@ -342,7 +342,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         };
     }
 
-    public override async Task<BoolResponse> UpdateUploadRecordClassification(UpdateUploadRecordClassificationRequest request, ServerCallContext context)
+    public override async Task<UpdateClassificationResponse> UpdateUploadRecordClassification(UpdateUploadRecordClassificationRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
@@ -350,13 +350,15 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         if (string.IsNullOrWhiteSpace(request.StudentId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
 
-        var success = await _imageUploadService.UpdateUploadRecordClassificationAsync(
+        var result = await _imageUploadService.UpdateUploadRecordClassificationAsync(
             recordId, request.StudentId, request.Classification, request.Subject, request.Grade).ConfigureAwait(false);
 
-        return new BoolResponse
+        return new UpdateClassificationResponse
         {
-            Success = success,
-            ErrorMessage = success ? "" : "Upload record not found"
+            Success = result.Success,
+            ErrorMessage = result.ErrorMessage ?? "",
+            MistakeDispatched = result.MistakeDispatched,
+            DispatchErrorMessage = result.DispatchErrorMessage ?? ""
         };
     }
 
