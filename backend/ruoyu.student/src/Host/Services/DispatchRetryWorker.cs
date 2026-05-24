@@ -109,7 +109,7 @@ public class DispatchRetryWorker : BackgroundService
                 }
             }
 
-            int subject = 0;
+            int subject = record.Subject;
             bool dispatchResult = false;
 
             if (classification == UploadClassification.Homework)

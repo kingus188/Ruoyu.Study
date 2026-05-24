@@ -207,7 +207,7 @@ public class UploadAnalysisWorker : BackgroundService
             }
         }
 
-        int subject = 0;
+        int subject = record.Subject;
 
         if (classification == UploadClassification.Homework)
         {
