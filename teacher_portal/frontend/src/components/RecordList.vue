@@ -83,9 +83,8 @@
             class="record-card"
             :class="['status-' + item.status, 'type-' + (item.type || 'mistake')]"
             :style="{ '--stagger-index': index }"
-            @click="openDetail(item)"
           >
-            <div class="card-image">
+            <div class="card-image" @click.stop="openImageViewer(item)">
               <img
                 :src="item.thumbnailUrl || item.imageUrl"
                 alt="记录图片"
@@ -102,7 +101,7 @@
               </div>
             </div>
 
-            <div class="card-info">
+            <div class="card-info" @click="openDetail(item)">
               <div class="info-header">
                 <div class="status-tag" :class="getStatusTagClass(item)">
                   {{ getStatusLabel(item) }}
@@ -154,6 +153,13 @@
         </svg>
       </button>
     </div>
+
+    <ImageViewer
+      v-model:visible="viewerVisible"
+      :images="viewerImages"
+      :initial-index="viewerInitialIndex"
+      @close="viewerVisible = false"
+    />
   </div>
 </template>
 
@@ -162,6 +168,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import type { RecordItem } from '@/types'
 import { SUBJECT_OPTIONS } from '@/utils/record'
+import ImageViewer from './ImageViewer.vue'
 
 const { selectedStudent, apiFetch, resolveImageUrl, teacherSubjects, selectedSubjects, toggleSubject, selectAllSubjects, clearSubjectSelection } = useAuth()
 
@@ -171,6 +178,10 @@ const totalCount = ref(0)
 const currentPage = ref(1)
 const pageSize = ref(10)
 const totalPages = ref(0)
+
+const viewerVisible = ref(false)
+const viewerImages = ref<string[]>([])
+const viewerInitialIndex = ref(0)
 
 // 过滤后的科目选项
 const filteredSubjectOptions = computed(() => {
@@ -268,6 +279,12 @@ const loadMistakeRecords = async () => {
 
 const openDetail = (item: RecordItem) => {
   console.log('View detail:', item)
+}
+
+const openImageViewer = (item: RecordItem) => {
+  viewerImages.value = [item.imageUrl]
+  viewerInitialIndex.value = 0
+  viewerVisible.value = true
 }
 
 const handleImageError = (e: Event, item: RecordItem) => {

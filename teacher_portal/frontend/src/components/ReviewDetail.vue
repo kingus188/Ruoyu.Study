@@ -35,7 +35,7 @@
           </div>
 
           <div class="item-regions" v-if="item.sourceRegions.length > 0">
-            <div v-for="(region, rIdx) in item.sourceRegions" :key="rIdx" class="region-thumb">
+            <div v-for="(region, rIdx) in item.sourceRegions" :key="rIdx" class="region-thumb" @click="previewRegionImage(region.sourceImagePath)">
               <img :src="getImageUrl(region.sourceImagePath, 'small')" alt="题目图片" loading="lazy" />
             </div>
           </div>
@@ -58,6 +58,13 @@
         </button>
       </div>
     </template>
+
+    <ImageViewer
+      v-model:visible="viewerVisible"
+      :images="viewerImages"
+      :initial-index="viewerInitialIndex"
+      @close="viewerVisible = false"
+    />
   </div>
 </template>
 
@@ -65,6 +72,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
+import ImageViewer from './ImageViewer.vue'
 import type { MistakeItemReview } from '@/types'
 
 const props = defineProps<{ sourceUploadId: string | null }>()
@@ -76,6 +84,9 @@ const { showToast } = useToast()
 const items = ref<MistakeItemReview[]>([])
 const isLoading = ref(false)
 const isCompleting = ref(false)
+const viewerVisible = ref(false)
+const viewerImages = ref<string[]>([])
+const viewerInitialIndex = ref(0)
 
 const pendingCount = computed(() => items.value.filter(i => i.reviewStatus === 1).length)
 const confirmedCount = computed(() => items.value.filter(i => i.reviewStatus === 2).length)
@@ -107,6 +118,21 @@ const loadDetail = async () => {
   } finally {
     isLoading.value = false
   }
+}
+
+const previewImage = (idx: number) => {
+  const paths = Array.from(new Set(items.value.flatMap(i => i.sourceRegions.map(r => r.sourceImagePath))))
+  viewerImages.value = paths.map(p => getImageUrl(p, 'large'))
+  viewerInitialIndex.value = idx
+  viewerVisible.value = true
+}
+
+const previewRegionImage = (path: string) => {
+  const paths = Array.from(new Set(items.value.flatMap(i => i.sourceRegions.map(r => r.sourceImagePath))))
+  const idx = paths.indexOf(path)
+  viewerImages.value = paths.map(p => getImageUrl(p, 'large'))
+  viewerInitialIndex.value = idx >= 0 ? idx : 0
+  viewerVisible.value = true
 }
 
 const reviewItem = async (id: string, status: number) => {
@@ -150,8 +176,6 @@ const completeReview = async () => {
     isCompleting.value = false
   }
 }
-
-const previewImage = (_idx: number) => {}
 
 watch(() => props.sourceUploadId, (newVal) => {
   if (newVal) loadDetail()
@@ -305,6 +329,7 @@ onMounted(() => { if (props.sourceUploadId) loadDetail() })
   border-radius: var(--radius-md);
   overflow: hidden;
   border: 1px solid var(--color-border-subtle);
+  cursor: pointer;
 }
 
 .region-thumb img {
