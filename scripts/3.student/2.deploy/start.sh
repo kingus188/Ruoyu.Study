@@ -21,6 +21,10 @@ OSS_ACCESS_KEY="seaweedfs_admin"
 OSS_SECRET_KEY="seaweedfs_admin"
 OSS_BUCKET="ruoyu-study"
 
+VL_ENABLED="true"
+VL_API_KEY="${VL_API_KEY:-}"
+VL_MODEL="Qwen/Qwen3-VL-30B-A3B-Instruct"
+
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
@@ -44,11 +48,15 @@ docker run -d \
   -e Oss__BucketName="${OSS_BUCKET}" \
   -e HomeworkService__Address="http://ruoyu-homework:5008" \
   -e MistakeService__Address="http://ruoyu-mistake:5006" \
+  -e VlAnalyzer__Enabled="${VL_ENABLED}" \
+  -e VlAnalyzer__ApiKey="${VL_API_KEY}" \
+  -e VlAnalyzer__Model="${VL_MODEL}" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
 echo "-> DB: ${DB_HOST}:${DB_PORT}/${DB_NAME}"
 echo "-> OSS: ${OSS_ENDPOINT}"
+echo "-> VL Analyzer: enabled=${VL_ENABLED}, model=${VL_MODEL}"
 echo "-> Network: ${NETWORK_NAME}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Real-time Logs ==="

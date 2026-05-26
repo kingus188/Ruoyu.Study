@@ -137,18 +137,22 @@ public class UploadAnalysisWorker : BackgroundService
 
         try
         {
-            var classification = await analyzer.AnalyzeAsync(record.StudentId, record.ImagePaths).ConfigureAwait(false);
+            var analysisResult = await analyzer.AnalyzeAsync(record.StudentId, record.ImagePaths).ConfigureAwait(false);
 
             try
             {
                 record.Status = (int)UploadStatus.Completed;
-                record.Classification = (int)classification;
+                record.Classification = (int)analysisResult.Classification;
+                if (analysisResult.Subject > 0) record.Subject = analysisResult.Subject;
+                if (analysisResult.Grade > 0) record.Grade = analysisResult.Grade;
                 record.UpdatedAt = DateTimeOffset.UtcNow;
                 await uploadRecordRepo.UpdateAsync(record).ConfigureAwait(false);
                 await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
                 record.Version++;
 
-                _logger.LogInformation("Analyzed upload record {RecordId}: {Classification}", recordId, classification);
+                _logger.LogInformation(
+                    "Analyzed upload record {RecordId}: {Classification}, subject={Subject}, grade={Grade}",
+                    recordId, analysisResult.Classification, analysisResult.Subject, analysisResult.Grade);
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -156,6 +160,7 @@ public class UploadAnalysisWorker : BackgroundService
                 return;
             }
 
+            var classification = analysisResult.Classification;
             if (classification == UploadClassification.Homework || classification == UploadClassification.Mistake)
             {
                 await DispatchAndDeleteAsync(record, classification, uploadRecordRepo, unitOfWork, dispatcher, studentProfileRepo).ConfigureAwait(false);

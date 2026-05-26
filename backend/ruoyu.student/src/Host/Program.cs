@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Homework.Contract.Protos;
 using Ruoyu.Study.Mistake.Contract.Protos;
@@ -50,7 +51,20 @@ builder.Services.AddScoped<StudentOpenSubjectDomainService>();
 builder.Services.AddScoped<ImageUploadDomainService>();
 
 builder.Services.AddSingleton<IUploadAnalysisQueue, UploadAnalysisQueue>();
-builder.Services.AddSingleton<IUploadAnalyzer, PlaceholderUploadAnalyzer>();
+builder.Services.AddSingleton<IUploadAnalyzer>(sp =>
+{
+    var options = sp.GetRequiredService<IOptions<VlAnalyzerOptions>>().Value;
+    if (options.Enabled && !string.IsNullOrWhiteSpace(options.ApiKey))
+    {
+        var ossService = sp.GetRequiredService<IOssService>();
+        var httpClientFactory = sp.GetRequiredService<IHttpClientFactory>();
+        var logger = sp.GetRequiredService<ILogger<VlUploadAnalyzer>>();
+        return new VlUploadAnalyzer(ossService, httpClientFactory, Options.Create(options), logger);
+    }
+    return new PlaceholderUploadAnalyzer();
+});
+builder.Services.Configure<VlAnalyzerOptions>(builder.Configuration.GetSection("VlAnalyzer"));
+builder.Services.AddHttpClient("VlAnalyzer");
 
 var homeworkGrpcAddress = builder.Configuration.GetValue<string>("HomeworkService:Address") ?? "http://localhost:5008";
 builder.Services.AddGrpcClient<HomeworkGrpcService.HomeworkGrpcServiceClient>(options =>
