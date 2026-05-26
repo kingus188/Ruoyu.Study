@@ -76,10 +76,10 @@ public class VlUploadAnalyzer : IUploadAnalyzer
 
         try
         {
-            var imageUrls = await GetPresignedUrlsAsync(imagesToAnalyze);
+            var imageDataList = await LoadImagesAsBase64Async(imagesToAnalyze);
 
             var prompt = BuildPrompt();
-            var requestBody = BuildRequestBody(prompt, imageUrls);
+            var requestBody = BuildRequestBody(prompt, imageDataList);
 
             var responseContent = await SendRequestWithRetryAsync(requestBody);
 
@@ -97,22 +97,40 @@ public class VlUploadAnalyzer : IUploadAnalyzer
         }
     }
 
-    private async Task<List<string>> GetPresignedUrlsAsync(List<string> imagePaths)
+    private async Task<List<string>> LoadImagesAsBase64Async(List<string> imagePaths)
     {
-        var urls = new List<string>();
+        var results = new List<string>();
         foreach (var path in imagePaths)
         {
             try
             {
-                var url = await _ossService.GetPresignedUrlAsync(path, _options.PresignedUrlExpirySeconds);
-                urls.Add(url);
+                using var stream = await _ossService.DownloadAsync(path);
+                using var ms = new MemoryStream();
+                await stream.CopyToAsync(ms);
+                var bytes = ms.ToArray();
+                var base64 = Convert.ToBase64String(bytes);
+                var mimeType = GetMimeType(path);
+                results.Add($"data:{mimeType};base64,{base64}");
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to generate presigned URL for image: {Path}", path);
+                _logger.LogWarning(ex, "Failed to load image from OSS: {Path}", path);
             }
         }
-        return urls;
+        return results;
+    }
+
+    private static string GetMimeType(string path)
+    {
+        var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
+        return ext switch
+        {
+            ".png" => "image/png",
+            ".gif" => "image/gif",
+            ".webp" => "image/webp",
+            ".bmp" => "image/bmp",
+            _ => "image/jpeg"
+        };
     }
 
     private static string BuildPrompt()
@@ -136,18 +154,18 @@ public class VlUploadAnalyzer : IUploadAnalyzer
 如果无法确定学科或年级，对应字段设为0。";
     }
 
-    private string BuildRequestBody(string prompt, List<string> imageUrls)
+    private string BuildRequestBody(string prompt, List<string> imageDataList)
     {
         var contentParts = new List<object>();
 
         contentParts.Add(new { type = "text", text = prompt });
 
-        foreach (var url in imageUrls)
+        foreach (var dataUri in imageDataList)
         {
             contentParts.Add(new
             {
                 type = "image_url",
-                image_url = new { url }
+                image_url = new { url = dataUri }
             });
         }
 

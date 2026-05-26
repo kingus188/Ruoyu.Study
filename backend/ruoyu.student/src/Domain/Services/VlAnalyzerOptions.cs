@@ -12,7 +12,6 @@ public class VlAnalyzerOptions
     public int MaxTokens { get; set; } = 1024;
     public double Temperature { get; set; } = 0.1;
     public bool Enabled { get; set; }
-    public int PresignedUrlExpirySeconds { get; set; } = 3600;
     public int MaxImagesPerRequest { get; set; } = 5;
     public int RequestTimeoutSeconds { get; set; } = 60;
     public int MaxRetries { get; set; } = 2;
