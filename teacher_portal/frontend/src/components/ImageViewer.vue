@@ -229,7 +229,7 @@ const close = () => {
   position: fixed;
   inset: 0;
   background: #000000;
-  z-index: 200;
+  z-index: 2000;
   display: flex;
   flex-direction: column;
 }
