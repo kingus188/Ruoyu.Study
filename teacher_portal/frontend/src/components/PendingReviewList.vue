@@ -148,7 +148,7 @@ const loadPendingReviews = async () => {
 watch(selectedSubjects, () => {
   currentPage.value = 1
   loadPendingReviews()
-})
+}, { deep: true })
 
 onMounted(() => { loadPendingReviews() })
 

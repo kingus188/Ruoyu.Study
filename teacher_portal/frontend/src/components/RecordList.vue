@@ -204,7 +204,7 @@ watch(selectedStudent, () => {
 watch(selectedSubjects, () => {
   currentPage.value = 1
   loadRecords()
-})
+}, { deep: true })
 
 const handleSearchInput = () => {
   if (searchTimer) clearTimeout(searchTimer)
