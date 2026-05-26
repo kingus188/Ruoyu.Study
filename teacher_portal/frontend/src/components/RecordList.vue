@@ -282,7 +282,7 @@ const openDetail = (item: RecordItem) => {
 }
 
 const openImageViewer = (item: RecordItem) => {
-  viewerImages.value = [item.imageUrl]
+  viewerImages.value = [item.imageUrl || '']
   viewerInitialIndex.value = 0
   viewerVisible.value = true
 }
