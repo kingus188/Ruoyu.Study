@@ -390,6 +390,9 @@ public class MistakeController : ControllerBase
                     ThumbnailUrls = item.SourceRegions
                         .Select(r => $"/api/image?path={Uri.EscapeDataString(r.SourceImagePath)}&size=small")
                         .ToList(),
+                    ImageUrls = item.SourceRegions
+                        .Select(r => $"/api/image?path={Uri.EscapeDataString(r.SourceImagePath)}&size=large")
+                        .ToList(),
                 };
             }).ToList();
 

@@ -263,6 +263,7 @@ const loadMistakeRecords = async () => {
       ...item,
       thumbnailUrl: resolveImageUrl(item.thumbnailUrl || item.imageUrl),
       imageUrl: resolveImageUrl(item.imageUrl),
+      imageUrls: (item.imageUrls || []).map((u: string) => resolveImageUrl(u)).filter(Boolean) as string[],
       imageCount: item.imageCount || 1,
       subject: item.subjectName || item.subject,
       type: 'mistake',
@@ -282,7 +283,8 @@ const openDetail = (item: RecordItem) => {
 }
 
 const openImageViewer = (item: RecordItem) => {
-  viewerImages.value = [item.imageUrl || '']
+  const urls = item.imageUrls
+  viewerImages.value = urls && urls.length > 0 ? urls : [item.imageUrl || '']
   viewerInitialIndex.value = 0
   viewerVisible.value = true
 }
