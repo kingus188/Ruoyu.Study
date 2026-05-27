@@ -16,20 +16,30 @@ public class UploadAnalysisWorker : BackgroundService
     private readonly IServiceProvider _serviceProvider;
     private readonly IUploadAnalysisQueue _queue;
     private readonly ILogger<UploadAnalysisWorker> _logger;
+    private readonly VlAnalyzerOptions _vlOptions;
 
     public UploadAnalysisWorker(
         IServiceProvider serviceProvider,
         IUploadAnalysisQueue queue,
-        ILogger<UploadAnalysisWorker> logger)
+        ILogger<UploadAnalysisWorker> logger,
+        Microsoft.Extensions.Options.IOptions<VlAnalyzerOptions> vlOptions)
     {
         _serviceProvider = serviceProvider;
         _queue = queue;
         _logger = logger;
+        _vlOptions = vlOptions.Value;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("Upload analysis worker started");
+        if (!_vlOptions.IsConfigured)
+        {
+            _logger.LogInformation("VL analyzer is not configured (no API key), upload analysis worker will not process records. Admin must handle manually.");
+        }
+        else
+        {
+            _logger.LogInformation("Upload analysis worker started with VL model: {Model}", _vlOptions.Model);
+        }
 
         await RecoverPendingRecordsAsync(stoppingToken).ConfigureAwait(false);
 
@@ -82,6 +92,12 @@ public class UploadAnalysisWorker : BackgroundService
                 _logger.LogInformation("Reset {Count} stale Processing records back to Pending", resetCount);
             }
 
+            if (!_vlOptions.IsConfigured)
+            {
+                _logger.LogInformation("VL analyzer not configured, skipping pending records recovery");
+                return;
+            }
+
             var pendingRecords = await uploadRecordRepo.GetByStatusAsync((int)UploadStatus.Pending, 1000).ConfigureAwait(false);
             foreach (var record in pendingRecords)
             {
@@ -118,6 +134,12 @@ public class UploadAnalysisWorker : BackgroundService
         if (record.Status != (int)UploadStatus.Pending)
         {
             _logger.LogDebug("Upload record {RecordId} status is {Status}, skipping", recordId, record.Status);
+            return;
+        }
+
+        if (!_vlOptions.IsConfigured)
+        {
+            _logger.LogDebug("VL analyzer not configured, skipping record {RecordId} (leaving as Pending for admin)", recordId);
             return;
         }
 

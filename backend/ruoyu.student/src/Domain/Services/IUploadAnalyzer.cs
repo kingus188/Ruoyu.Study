@@ -16,6 +16,7 @@ public class AnalysisResult
     public int Subject { get; set; }
     public int Grade { get; set; }
     public string? RawResponse { get; set; }
+    public bool Skipped { get; set; }
 }
 
 public interface IUploadAnalyzer
@@ -31,7 +32,8 @@ public class PlaceholderUploadAnalyzer : IUploadAnalyzer
         {
             Classification = UploadClassification.Unknown,
             Subject = 0,
-            Grade = 0
+            Grade = 0,
+            Skipped = true
         });
     }
 }

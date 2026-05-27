@@ -51,10 +51,11 @@ builder.Services.AddScoped<StudentOpenSubjectDomainService>();
 builder.Services.AddScoped<ImageUploadDomainService>();
 
 builder.Services.AddSingleton<IUploadAnalysisQueue, UploadAnalysisQueue>();
+builder.Services.Configure<VlAnalyzerOptions>(builder.Configuration.GetSection("VlAnalyzer"));
 builder.Services.AddSingleton<IUploadAnalyzer>(sp =>
 {
     var options = sp.GetRequiredService<IOptions<VlAnalyzerOptions>>().Value;
-    if (options.Enabled && !string.IsNullOrWhiteSpace(options.ApiKey))
+    if (options.IsConfigured)
     {
         var ossService = sp.GetRequiredService<IOssService>();
         var httpClientFactory = sp.GetRequiredService<IHttpClientFactory>();
@@ -63,7 +64,6 @@ builder.Services.AddSingleton<IUploadAnalyzer>(sp =>
     }
     return new PlaceholderUploadAnalyzer();
 });
-builder.Services.Configure<VlAnalyzerOptions>(builder.Configuration.GetSection("VlAnalyzer"));
 builder.Services.AddHttpClient("VlAnalyzer");
 
 var homeworkGrpcAddress = builder.Configuration.GetValue<string>("HomeworkService:Address") ?? "http://localhost:5008";

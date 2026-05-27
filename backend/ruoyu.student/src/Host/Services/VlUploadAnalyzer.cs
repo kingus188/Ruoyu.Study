@@ -50,17 +50,6 @@ public class VlUploadAnalyzer : IUploadAnalyzer
 
     public async Task<AnalysisResult> AnalyzeAsync(string studentId, List<string> imagePaths)
     {
-        if (!_options.Enabled || string.IsNullOrWhiteSpace(_options.ApiKey))
-        {
-            _logger.LogDebug("VL analyzer is disabled or API key is not configured");
-            return new AnalysisResult
-            {
-                Classification = UploadClassification.Mistake,
-                Subject = 0,
-                Grade = 0
-            };
-        }
-
         if (imagePaths == null || imagePaths.Count == 0)
         {
             _logger.LogWarning("No image paths provided for analysis");
