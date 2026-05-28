@@ -391,6 +391,11 @@ public class ImageUploadDomainService
         await _uploadRecordRepository.UpdateAsync(record);
         await _unitOfWork.SaveChangesAsync();
 
+        if (targetStatus == UploadStatus.Pending)
+        {
+            _analysisQueue.Enqueue(id);
+        }
+
         return true;
     }
 
