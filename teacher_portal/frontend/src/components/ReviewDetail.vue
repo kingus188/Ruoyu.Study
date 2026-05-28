@@ -50,7 +50,7 @@
             <div class="grade-selector">
               <select :value="selectedGrades[item.id] ?? item.grade" @change="selectedGrades[item.id] = Number(($event.target as HTMLSelectElement).value)" class="grade-select">
                 <option :value="item.grade">{{ item.gradeName }}（当前）</option>
-                <option v-for="g in otherGrades(item.grade)" :key="g.value" :value="g.value">{{ g.label }}</option>
+                <option v-for="g in otherGrades(item.grade)" :key="g.value" :value="g.value">{{ g.displayName }}</option>
               </select>
             </div>
             <button class="btn btn-reject" @click="reviewItem(item.id, 3)">驳回</button>
@@ -80,15 +80,16 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
+import { useEnumOptions } from '@/composables/useEnumOptions'
 import ImageViewer from './ImageViewer.vue'
 import type { MistakeItemReview } from '@/types'
-import { GRADE_OPTIONS } from '@/types'
 
 const props = defineProps<{ sourceUploadId: string | null }>()
 const emit = defineEmits<{ back: []; completed: [] }>()
 
 const { apiFetch, resolveImageUrl } = useAuth()
 const { showToast } = useToast()
+const { enumOptions } = useEnumOptions()
 
 const items = ref<MistakeItemReview[]>([])
 const selectedGrades = ref<Record<string, number>>({})
@@ -171,7 +172,7 @@ const reviewItem = async (itemOrId: MistakeItemReview | string, status: number) 
 }
 
 const otherGrades = (currentGrade: number) => {
-  return GRADE_OPTIONS.filter(g => g.value !== currentGrade)
+  return enumOptions.value.grades.filter(g => g.value !== currentGrade)
 }
 
 const completeReview = async () => {

@@ -351,3 +351,5 @@ public class RejectUploadRecordRequest
     public string StudentId { get; set; } = string.Empty;
     public string Reason { get; set; } = string.Empty;
 }
+
+public sealed record EnumOption(int Value, string Name, string DisplayName);

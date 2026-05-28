@@ -22,7 +22,7 @@
           :class="{ active: selectedSubjects.includes(option.value) }"
           @click="toggleSubject(option.value)"
         >
-          {{ option.label }}
+          {{ option.displayName }}
         </button>
       </div>
       <div class="subject-actions">
@@ -95,14 +95,16 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
+import { useEnumOptions } from '@/composables/useEnumOptions'
 import type { PendingReviewUpload } from '@/types'
-import { SUBJECT_OPTIONS, formatTime } from '@/utils/record'
+import { formatTime } from '@/utils/record'
 
 defineEmits<{ 
   'review-upload': [sourceUploadId: string]
 }>()
 
 const { apiFetch, teacherSubjects, selectedSubjects, toggleSubject, selectAllSubjects, clearSubjectSelection } = useAuth()
+const { enumOptions } = useEnumOptions()
 
 const uploadList = ref<PendingReviewUpload[]>([])
 const isLoading = ref(false)
@@ -113,7 +115,7 @@ const totalPages = ref(0)
 
 // 过滤后的科目选项
 const filteredSubjectOptions = computed(() => {
-  return SUBJECT_OPTIONS.filter(opt => teacherSubjects.value.includes(opt.value))
+  return enumOptions.value.subjects.filter(opt => teacherSubjects.value.includes(opt.value))
 })
 
 const loadPendingReviews = async () => {

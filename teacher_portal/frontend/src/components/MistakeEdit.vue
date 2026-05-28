@@ -88,9 +88,10 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive, ref, computed } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
+import { useEnumOptions } from '@/composables/useEnumOptions'
 
 interface Props {
   record: {
@@ -111,6 +112,7 @@ const emit = defineEmits<{
 
 const { selectedStudent, apiFetch } = useAuth()
 const { showToast } = useToast()
+const { enumOptions } = useEnumOptions()
 
 const loading = ref(false)
 const returning = ref(false)
@@ -125,22 +127,29 @@ const returnReasonOptions = [
   '与学习内容无关',
 ]
 
-const subjectOptions = {
-  1: '数学', 2: '语文', 3: '英语', 4: '物理',
-  5: '化学', 6: '生物', 7: '历史', 8: '地理', 9: '政治',
-}
+const subjectOptions = computed(() => {
+  const map: Record<number, string> = {}
+  for (const opt of enumOptions.value.subjects) {
+    map[opt.value] = opt.displayName
+  }
+  return map
+})
 
-const gradeOptions = {
-  1: '一年级', 2: '二年级', 3: '三年级',
-  4: '四年级', 5: '五年级', 6: '六年级',
-  7: '初一', 8: '初二', 9: '初三',
-  10: '高一', 11: '高二', 12: '高三',
-}
+const gradeOptions = computed(() => {
+  const map: Record<number, string> = {}
+  for (const opt of enumOptions.value.grades) {
+    map[opt.value] = opt.displayName
+  }
+  return map
+})
 
-const errorTypeOptions = {
-  1: '计算错误', 2: '概念混淆', 3: '审题不清',
-  4: '方法错误', 5: '粗心大意',
-}
+const errorTypeOptions = computed(() => {
+  const map: Record<number, string> = {}
+  for (const opt of enumOptions.value.errorTypes) {
+    map[opt.value] = opt.displayName
+  }
+  return map
+})
 
 const form = reactive({
   subject: props.record?.subject || 0,

@@ -190,9 +190,11 @@ import PendingReviewList from './components/PendingReviewList.vue'
 import ReviewDetail from './components/ReviewDetail.vue'
 import { useAuth } from './composables/useAuth'
 import { useToast } from './composables/useToast'
+import { useEnumOptions } from './composables/useEnumOptions'
 
 const { isLoggedIn, userInfo, hasStudent, students, selectedStudent, openStudentSelector, showLogin, logout, restoreSession } = useAuth()
 const { toastVisible, toastMessage, toastType } = useToast()
+const { loadEnumOptions } = useEnumOptions()
 
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
@@ -206,7 +208,8 @@ const ssoErrorMessage = ref('')
 
 restoreSession()
 
-onMounted(() => {
+onMounted(async () => {
+  await loadEnumOptions()
   const params = new URLSearchParams(window.location.search)
   const ssoStatus = params.get('sso')
   if (ssoStatus === 'failed') {

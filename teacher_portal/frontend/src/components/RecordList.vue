@@ -33,7 +33,7 @@
           :class="{ active: selectedSubjects.includes(option.value) }"
           @click="toggleSubject(option.value)"
         >
-          {{ option.label }}
+          {{ option.displayName }}
         </button>
       </div>
       <div class="subject-actions">
@@ -166,11 +166,12 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
+import { useEnumOptions } from '@/composables/useEnumOptions'
 import type { RecordItem } from '@/types'
-import { SUBJECT_OPTIONS } from '@/utils/record'
 import ImageViewer from './ImageViewer.vue'
 
 const { selectedStudent, apiFetch, resolveImageUrl, teacherSubjects, selectedSubjects, toggleSubject, selectAllSubjects, clearSubjectSelection } = useAuth()
+const { enumMap, enumOptions } = useEnumOptions()
 
 const recordList = ref<RecordItem[]>([])
 const isLoading = ref(false)
@@ -185,7 +186,7 @@ const viewerInitialIndex = ref(0)
 
 // 过滤后的科目选项
 const filteredSubjectOptions = computed(() => {
-  return SUBJECT_OPTIONS.filter(opt => teacherSubjects.value.includes(opt.value))
+  return enumOptions.value.subjects.filter(opt => teacherSubjects.value.includes(opt.value))
 })
 
 const searchKeyword = ref('')
@@ -294,13 +295,11 @@ const handleImageError = (e: Event, item: RecordItem) => {
 }
 
 const getStatusLabel = (record: RecordItem): string => {
-  const map: Record<string, string> = {
-    processing: '待系统处理',
-    completed: '已完成',
-    failed: '处理失败',
-    returned: '已退回',
+  const statusNum = Number(record.status)
+  if (!isNaN(statusNum)) {
+    return enumMap.value.uploadStatus.get(statusNum) ?? record.status
   }
-  return map[record.status] || record.status
+  return record.status
 }
 
 const getStatusTagClass = (record: RecordItem): string => {
