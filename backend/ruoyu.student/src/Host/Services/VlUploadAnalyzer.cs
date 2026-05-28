@@ -127,20 +127,33 @@ public class VlUploadAnalyzer : IUploadAnalyzer
         var subjectList = string.Join("、", SubjectNames.Values);
         var gradeList = string.Join("、", GradeNames.Values);
 
-        return $@"请分析这些学生上传的图片，判断它们属于哪个学科和年级。
+        return $@"【任务说明】
+请分析这些学生上传的图片，判断它们属于哪个学科和年级。
 
-可选学科：{subjectList}
-可选年级：{gradeList}
+【可选学科】
+{string.Join("\n", SubjectNames.Select(kv => $"{kv.Key}={kv.Value}"))}
 
-请严格按照以下JSON格式返回结果，不要返回任何其他内容：
-{{""subject"":1,""grade"":7,""type"":""mistake""}}
+【可选年级】
+{string.Join("\n", GradeNames.Select(kv => $"{kv.Key}={kv.Value}"))}
 
-字段说明：
-- subject：学科编号（1=语文, 2=数学, 3=英语, 4=物理, 5=化学, 6=生物, 7=历史, 8=地理, 9=政治）
-- grade：年级编号（1-6=小学1-6年级, 7=初一, 8=初二, 9=初三, 10=高一, 11=高二, 12=高三）
-- type：类型，目前固定为 ""mistake""（错题）
+【输出要求】
+必须且只能返回一个JSON对象，不要包含任何其他文字说明。
+JSON格式示例：
+{{
+  ""subject"": 1,
+  ""grade"": 7,
+  ""type"": ""mistake""
+}}
 
-如果无法确定学科或年级，对应字段设为0。";
+【字段规则】
+1. subject：必须从上面列出的学科编号中选择一个，范围1-9
+2. grade：必须从上面列出的年级编号中选择一个，范围1-12
+3. type：固定为 ""mistake""
+
+【重要提示】
+- 只能返回1-9的学科编号和1-12的年级编号
+- 如果无法完全确定，选择最可能的选项，不要返回0
+- 返回的JSON必须是标准格式，确保可以正常解析";
     }
 
     private string BuildRequestBody(string prompt, List<string> imageDataList)

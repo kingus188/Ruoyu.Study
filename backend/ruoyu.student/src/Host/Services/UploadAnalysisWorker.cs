@@ -231,17 +231,47 @@ public class UploadAnalysisWorker : BackgroundService
             return;
         }
 
-        int grade = 0;
-        if (Guid.TryParse(studentId, out var studentGuid))
+        int grade = record.Grade;
+        Guid? studentGuid = null;
+        Grade? studentGrade = null;
+        
+        if (Guid.TryParse(studentId, out var parsedGuid))
         {
-            var profile = await studentProfileRepo.GetByIdAsync(studentGuid).ConfigureAwait(false);
+            studentGuid = parsedGuid;
+            var profile = await studentProfileRepo.GetByIdAsync(parsedGuid).ConfigureAwait(false);
             if (profile != null)
             {
-                grade = (int)profile.Grade;
+                studentGrade = profile.Grade;
+                if (grade <= 0 || grade > 12)
+                {
+                    grade = (int)profile.Grade;
+                    _logger.LogInformation("Grade is invalid ({Grade}), using student's profile grade {StudentGrade} for record {RecordId}", 
+                        record.Grade, grade, record.Id);
+                }
             }
         }
 
         int subject = record.Subject;
+
+        if ((subject <= 0 || subject > 9) && studentGuid.HasValue)
+        {
+            _logger.LogInformation("Subject is invalid ({Subject}), trying to get default subject from student's open subjects", subject);
+            subject = await GetDefaultSubjectAsync(studentGuid.Value, unitOfWork);
+            _logger.LogInformation("Using default subject {Subject} for record {RecordId}", subject, record.Id);
+        }
+        
+        // 确保年级和学科值都在有效范围内，否则使用默认值
+        if (grade <= 0 || grade > 12)
+        {
+            grade = (int)(studentGrade ?? Grade.Primary6);
+            _logger.LogWarning("Grade still invalid, using fallback grade {Grade} for record {RecordId}", grade, record.Id);
+        }
+        
+        if (subject <= 0 || subject > 9)
+        {
+            subject = 1; // 默认语文
+            _logger.LogWarning("Subject still invalid, using fallback subject {Subject} for record {RecordId}", subject, record.Id);
+        }
 
         if (classification == UploadClassification.Homework)
         {
@@ -302,5 +332,26 @@ public class UploadAnalysisWorker : BackgroundService
                 "Failed to delete upload record {RecordId} after dispatch, record will remain as Completed",
                 record.Id);
         }
+    }
+
+    private async Task<int> GetDefaultSubjectAsync(Guid studentId, IUnitOfWork unitOfWork)
+    {
+        try
+        {
+            var subjectRepo = _serviceProvider.CreateScope().ServiceProvider.GetRequiredService<IStudentOpenSubjectRepository>();
+            var currentDate = DateOnly.FromDateTime(DateTimeOffset.UtcNow.UtcDateTime);
+            var activeSubjects = await subjectRepo.GetActiveByStudentIdAsync(studentId, currentDate);
+            
+            if (activeSubjects.Count > 0)
+            {
+                return activeSubjects[0].Subject;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to get default subject for student {StudentId}", studentId);
+        }
+        
+        return 0;
     }
 }
