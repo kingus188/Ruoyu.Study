@@ -172,6 +172,23 @@ const reviewItem = async (itemOrId: MistakeItemReview | string, status: number) 
 }
 
 const otherGrades = (currentGrade: number) => {
+  if (enumOptions.value.grades.length === 0) {
+    const defaultGrades = [
+      { value: 1, name: 'GRADE_PRIMARY_1', displayName: '一年级' },
+      { value: 2, name: 'GRADE_PRIMARY_2', displayName: '二年级' },
+      { value: 3, name: 'GRADE_PRIMARY_3', displayName: '三年级' },
+      { value: 4, name: 'GRADE_PRIMARY_4', displayName: '四年级' },
+      { value: 5, name: 'GRADE_PRIMARY_5', displayName: '五年级' },
+      { value: 6, name: 'GRADE_PRIMARY_6', displayName: '六年级' },
+      { value: 7, name: 'GRADE_MIDDLE_1', displayName: '初一' },
+      { value: 8, name: 'GRADE_MIDDLE_2', displayName: '初二' },
+      { value: 9, name: 'GRADE_MIDDLE_3', displayName: '初三' },
+      { value: 10, name: 'GRADE_HIGH_1', displayName: '高一' },
+      { value: 11, name: 'GRADE_HIGH_2', displayName: '高二' },
+      { value: 12, name: 'GRADE_HIGH_3', displayName: '高三' },
+    ]
+    return defaultGrades.filter(g => g.value !== currentGrade)
+  }
   return enumOptions.value.grades.filter(g => g.value !== currentGrade)
 }
 
