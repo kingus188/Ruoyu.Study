@@ -185,13 +185,22 @@ public class UploadAnalysisWorker : BackgroundService
             var classification = analysisResult.Classification;
             if (classification == UploadClassification.Homework || classification == UploadClassification.Mistake)
             {
-                try
+                // 检查是否之前已经是 Completed 且是 Mistake 分类，如果是则不再 dispatch，避免重复
+                if (!(record.Status == (int)UploadStatus.Completed && 
+                      record.Classification == (int)UploadClassification.Mistake))
                 {
-                    await DispatchAndDeleteAsync(record, classification, uploadRecordRepo, unitOfWork, dispatcher, studentProfileRepo).ConfigureAwait(false);
+                    try
+                    {
+                        await DispatchAndDeleteAsync(record, classification, uploadRecordRepo, unitOfWork, dispatcher, studentProfileRepo).ConfigureAwait(false);
+                    }
+                    catch (Exception dispatchEx)
+                    {
+                        _logger.LogError(dispatchEx, "Failed to dispatch upload record {RecordId}, but analysis was successful", recordId);
+                    }
                 }
-                catch (Exception dispatchEx)
+                else
                 {
-                    _logger.LogError(dispatchEx, "Failed to dispatch upload record {RecordId}, but analysis was successful", recordId);
+                    _logger.LogInformation("Upload record {RecordId} was already completed and classified as Mistake, skipping dispatch", recordId);
                 }
             }
         }

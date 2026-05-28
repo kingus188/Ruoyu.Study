@@ -386,6 +386,15 @@ public class ImageUploadDomainService
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null) return false;
 
+        // 如果记录已经是 Completed 且是 Mistake 分类，不允许重新处理，避免重复生成错题
+        if (record.Status == (int)UploadStatus.Completed && 
+            record.Classification == (int)UploadClassification.Mistake && 
+            targetStatus == UploadStatus.Pending)
+        {
+            _logger.LogWarning("Attempted to reset upload record {RecordId} that is already completed and classified as Mistake", id);
+            return false;
+        }
+
         record.Status = (int)targetStatus;
         record.UpdatedAt = DateTimeOffset.UtcNow;
         await _uploadRecordRepository.UpdateAsync(record);
