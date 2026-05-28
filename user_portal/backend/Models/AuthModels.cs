@@ -253,13 +253,13 @@ public static class Mappings
 {
     private static readonly Dictionary<int, string> SubjectMap = new()
     {
-        [1] = "数学", [2] = "语文", [3] = "英语", [4] = "物理",
+        [1] = "语文", [2] = "数学", [3] = "英语", [4] = "物理",
         [5] = "化学", [6] = "生物", [7] = "历史", [8] = "地理", [9] = "政治",
     };
 
     private static readonly Dictionary<string, int> SubjectReverseMap = new()
     {
-        ["数学"] = 1, ["语文"] = 2, ["英语"] = 3, ["物理"] = 4,
+        ["语文"] = 1, ["数学"] = 2, ["英语"] = 3, ["物理"] = 4,
         ["化学"] = 5, ["生物"] = 6, ["历史"] = 7, ["地理"] = 8, ["政治"] = 9,
     };
 
