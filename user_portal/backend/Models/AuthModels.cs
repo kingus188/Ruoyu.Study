@@ -281,8 +281,8 @@ public static class Mappings
 
     private static readonly Dictionary<int, string> ErrorTypeMap = new()
     {
-        [1] = "计算错误", [2] = "概念混淆", [3] = "审题不清",
-        [4] = "方法错误", [5] = "粗心大意",
+        [1] = "概念理解", [2] = "计算错误", [3] = "审题不清",
+        [4] = "思路错误", [5] = "步骤遗漏", [6] = "其他",
     };
 
     private static readonly Dictionary<int, string> ReviewStatusMap = new()
