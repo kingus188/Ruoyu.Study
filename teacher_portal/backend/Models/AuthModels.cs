@@ -177,6 +177,7 @@ public class ReviewMistakeItemRequest
     public string Id { get; set; } = string.Empty;
     public int ReviewStatus { get; set; }
     public string? ReviewComment { get; set; }
+    public int? Grade { get; set; }
 }
 
 public class AddMistakeItemApiRequest

@@ -192,19 +192,72 @@ public class MistakeController : ControllerBase
 
         try
         {
+            var grpcRequest = new Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest
+            {
+                Id = request.Id,
+                ReviewStatus = (ReviewStatus)request.ReviewStatus,
+                ReviewerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                             ?? User.FindFirst("sub")?.Value
+                             ?? string.Empty,
+                ReviewComment = request.ReviewComment ?? string.Empty,
+                Grade = request.Grade ?? 0,
+            };
+
             var grpcResponse = await _mistakeClient.ReviewMistakeItemAsync(
-                new Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest
-                {
-                    Id = request.Id,
-                    ReviewStatus = (ReviewStatus)request.ReviewStatus,
-                    ReviewerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                                 ?? User.FindFirst("sub")?.Value
-                                 ?? string.Empty,
-                    ReviewComment = request.ReviewComment ?? string.Empty,
-                },
+                grpcRequest,
                 cancellationToken: cancellationToken);
 
-            return Ok(new { success = grpcResponse.Success, message = grpcResponse.ErrorMessage });
+            if (!grpcResponse.Success)
+            {
+                return Ok(new { success = false, message = grpcResponse.ErrorMessage });
+            }
+
+            if (request.ReviewStatus == 3)
+            {
+                try
+                {
+                    var mistakeItem = await _mistakeClient.GetMistakeItemAsync(
+                        new IdRequest { Id = request.Id }, cancellationToken: cancellationToken);
+
+                    var sourceUploadId = mistakeItem.SourceUploadId;
+                    var studentId = mistakeItem.StudentId;
+
+                    await _mistakeClient.DeleteMistakeItemAsync(
+                        new IdRequest { Id = request.Id }, cancellationToken: cancellationToken);
+
+                    if (!string.IsNullOrWhiteSpace(sourceUploadId))
+                    {
+                        var remainingItems = await _mistakeClient.GetMistakeItemsByUploadAsync(
+                            new GetMistakeItemsByUploadRequest { SourceUploadId = sourceUploadId },
+                            cancellationToken: cancellationToken);
+
+                        if (remainingItems.Items.Count == 0 && !string.IsNullOrWhiteSpace(studentId))
+                        {
+                            try
+                            {
+                                await _studentClient.MarkUploadRecordAsReturnedAsync(
+                                    new StudentProto.MarkUploadRecordAsReturnedRequest
+                                    {
+                                        RecordId = sourceUploadId,
+                                        StudentId = studentId,
+                                        Comments = "所有错题已驳回"
+                                    },
+                                    cancellationToken: cancellationToken);
+                            }
+                            catch (Exception ex)
+                            {
+                                _logger.LogWarning(ex, "驳回后标记上传记录为已退回失败, SourceUploadId: {Id}", sourceUploadId);
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "驳回后清理错题记录失败, Id: {Id}", request.Id);
+                }
+            }
+
+            return Ok(new { success = true });
         }
         catch (RpcException ex)
         {

@@ -185,7 +185,14 @@ public class UploadAnalysisWorker : BackgroundService
             var classification = analysisResult.Classification;
             if (classification == UploadClassification.Homework || classification == UploadClassification.Mistake)
             {
-                await DispatchAndDeleteAsync(record, classification, uploadRecordRepo, unitOfWork, dispatcher, studentProfileRepo).ConfigureAwait(false);
+                try
+                {
+                    await DispatchAndDeleteAsync(record, classification, uploadRecordRepo, unitOfWork, dispatcher, studentProfileRepo).ConfigureAwait(false);
+                }
+                catch (Exception dispatchEx)
+                {
+                    _logger.LogError(dispatchEx, "Failed to dispatch upload record {RecordId}, but analysis was successful", recordId);
+                }
             }
         }
         catch (Exception ex)

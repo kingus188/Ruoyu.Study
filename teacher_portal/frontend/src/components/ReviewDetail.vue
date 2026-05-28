@@ -32,6 +32,8 @@
         <div v-for="item in items" :key="item.id" class="item-card" :class="'status-' + item.reviewStatus">
           <div class="item-header">
             <span class="item-status-tag" :class="'tag-' + item.reviewStatus">{{ item.reviewStatusName }}</span>
+            <span class="item-meta-tag">{{ item.subjectName }}</span>
+            <span class="item-meta-tag">{{ item.gradeName }}</span>
           </div>
 
           <div class="item-regions" v-if="item.sourceRegions.length > 0">
@@ -45,8 +47,14 @@
           </div>
 
           <div v-if="item.reviewStatus === 1" class="item-actions">
+            <div class="grade-selector">
+              <select :value="selectedGrades[item.id] ?? item.grade" @change="selectedGrades[item.id] = Number(($event.target as HTMLSelectElement).value)" class="grade-select">
+                <option :value="item.grade">{{ item.gradeName }}（当前）</option>
+                <option v-for="g in otherGrades(item.grade)" :key="g.value" :value="g.value">{{ g.label }}</option>
+              </select>
+            </div>
             <button class="btn btn-reject" @click="reviewItem(item.id, 3)">驳回</button>
-            <button class="btn btn-confirm" @click="reviewItem(item.id, 2)">确认</button>
+            <button class="btn btn-confirm" @click="reviewItem(item, 2)">确认</button>
           </div>
         </div>
       </div>
@@ -74,6 +82,7 @@ import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
 import ImageViewer from './ImageViewer.vue'
 import type { MistakeItemReview } from '@/types'
+import { GRADE_OPTIONS } from '@/types'
 
 const props = defineProps<{ sourceUploadId: string | null }>()
 const emit = defineEmits<{ back: []; completed: [] }>()
@@ -82,6 +91,7 @@ const { apiFetch, resolveImageUrl } = useAuth()
 const { showToast } = useToast()
 
 const items = ref<MistakeItemReview[]>([])
+const selectedGrades = ref<Record<string, number>>({})
 const isLoading = ref(false)
 const isCompleting = ref(false)
 const viewerVisible = ref(false)
@@ -135,12 +145,18 @@ const previewRegionImage = (path: string) => {
   viewerVisible.value = true
 }
 
-const reviewItem = async (id: string, status: number) => {
+const reviewItem = async (itemOrId: MistakeItemReview | string, status: number) => {
+  const id = typeof itemOrId === 'string' ? itemOrId : itemOrId.id
+  const item = typeof itemOrId === 'string' ? null : itemOrId
+  const selectedGrade = item ? (selectedGrades.value[item.id] ?? item.grade) : undefined
+  const grade = item && selectedGrade && selectedGrade !== item.grade ? selectedGrade : undefined
   try {
+    const body: Record<string, unknown> = { id, reviewStatus: status }
+    if (grade) body.grade = grade
     const response = await apiFetch('/api/mistake/review-item', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, reviewStatus: status }),
+      body: JSON.stringify(body),
     })
     const result = await response.json()
     if (result.success) {
@@ -152,6 +168,10 @@ const reviewItem = async (id: string, status: number) => {
   } catch {
     showToast('操作失败', 'warning')
   }
+}
+
+const otherGrades = (currentGrade: number) => {
+  return GRADE_OPTIONS.filter(g => g.value !== currentGrade)
 }
 
 const completeReview = async () => {
@@ -351,6 +371,39 @@ onMounted(() => { if (props.sourceUploadId) loadDetail() })
   display: flex;
   gap: 10px;
   justify-content: flex-end;
+  align-items: center;
+}
+
+.grade-selector {
+  flex: 1;
+}
+
+.grade-select {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  font-size: 14px;
+  color: var(--color-text-primary);
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg width='12' height='8' viewBox='0 0 12 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%23788394' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 32px;
+}
+
+.item-meta-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
 }
 
 .btn {
