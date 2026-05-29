@@ -295,6 +295,12 @@ builder.Services.AddAuthorizationBuilder()
         policy.AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme);
     });
 
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc("v1", new() { Title = "Identity Service API", Version = "v1" });
+});
+
 builder.Services.AddControllers();
 
 // ========== 18. Auth Service ==========
@@ -534,6 +540,8 @@ bearerOptions.TokenValidationParameters.IssuerSigningKeyResolver = (_, _, _, _) 
 };
 
 // ========== 19. Health Check Endpoint ==========
+app.UseSwagger();
+app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Identity Service API v1"));
 app.UseCors("AdminWeb");
 app.UseAuthentication();
 app.UseAuthorization();

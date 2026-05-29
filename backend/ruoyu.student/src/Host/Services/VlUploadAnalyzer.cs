@@ -9,6 +9,7 @@ using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Ruoyu.Study.Common.Constants;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Domain.Services;
 
@@ -20,21 +21,6 @@ public class VlUploadAnalyzer : IUploadAnalyzer
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly VlAnalyzerOptions _options;
     private readonly ILogger<VlUploadAnalyzer> _logger;
-
-    private static readonly Dictionary<int, string> SubjectNames = new()
-    {
-        { 1, "语文" }, { 2, "数学" }, { 3, "英语" },
-        { 4, "物理" }, { 5, "化学" }, { 6, "生物" },
-        { 7, "历史" }, { 8, "地理" }, { 9, "政治" }
-    };
-
-    private static readonly Dictionary<int, string> GradeNames = new()
-    {
-        { 1, "一年级" }, { 2, "二年级" }, { 3, "三年级" },
-        { 4, "四年级" }, { 5, "五年级" }, { 6, "六年级" },
-        { 7, "初一" }, { 8, "初二" }, { 9, "初三" },
-        { 10, "高一" }, { 11, "高二" }, { 12, "高三" }
-    };
 
     public VlUploadAnalyzer(
         IOssService ossService,
@@ -124,17 +110,17 @@ public class VlUploadAnalyzer : IUploadAnalyzer
 
     private static string BuildPrompt()
     {
-        var subjectList = string.Join("、", SubjectNames.Values);
-        var gradeList = string.Join("、", GradeNames.Values);
+        var subjectList = string.Join("、", SubjectConstants.DisplayNames.Values);
+        var gradeList = string.Join("、", GradeConstants.DisplayNames.Values);
 
         return $@"【任务说明】
 请分析这些学生上传的图片，判断它们属于哪个学科和年级。
 
 【可选学科】
-{string.Join("\n", SubjectNames.Select(kv => $"{kv.Key}={kv.Value}"))}
+{string.Join("\n", SubjectConstants.DisplayNames.Select(kv => $"{kv.Key}={kv.Value}"))}
 
 【可选年级】
-{string.Join("\n", GradeNames.Select(kv => $"{kv.Key}={kv.Value}"))}
+{string.Join("\n", GradeConstants.DisplayNames.Select(kv => $"{kv.Key}={kv.Value}"))}
 
 【输出要求】
 必须且只能返回一个JSON对象，不要包含任何其他文字说明。
@@ -317,8 +303,8 @@ JSON格式示例：
             _logger.LogInformation(
                 "VL analysis result: classification={Classification}, subject={Subject}({SubjectName}), grade={Grade}({GradeName})",
                 result.Classification,
-                result.Subject, SubjectNames.GetValueOrDefault(result.Subject, "未知"),
-                result.Grade, GradeNames.GetValueOrDefault(result.Grade, "未知"));
+                result.Subject, SubjectConstants.GetDisplayName(result.Subject),
+                result.Grade, GradeConstants.GetDisplayName(result.Grade));
         }
         catch (JsonException ex)
         {

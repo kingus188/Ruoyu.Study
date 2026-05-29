@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Ruoyu.Study.Common.Constants;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
@@ -262,23 +263,22 @@ public class UploadAnalysisWorker : BackgroundService
 
         int subject = record.Subject;
 
-        if ((subject <= 0 || subject > 9) && studentGuid.HasValue)
+        if ((subject <= 0 || subject > SubjectConstants.MaxValue) && studentGuid.HasValue)
         {
             _logger.LogInformation("Subject is invalid ({Subject}), trying to get default subject from student's open subjects", subject);
             subject = await GetDefaultSubjectAsync(studentGuid.Value, unitOfWork);
             _logger.LogInformation("Using default subject {Subject} for record {RecordId}", subject, record.Id);
         }
         
-        // 确保年级和学科值都在有效范围内，否则使用默认值
-        if (grade <= 0 || grade > 12)
+        if (grade <= 0 || grade > GradeConstants.MaxValue)
         {
             grade = (int)(studentGrade ?? Grade.Primary6);
             _logger.LogWarning("Grade still invalid, using fallback grade {Grade} for record {RecordId}", grade, record.Id);
         }
         
-        if (subject <= 0 || subject > 9)
+        if (subject <= 0 || subject > SubjectConstants.MaxValue)
         {
-            subject = 1; // 默认语文
+            subject = SubjectConstants.MinValue;
             _logger.LogWarning("Subject still invalid, using fallback subject {Subject} for record {RecordId}", subject, record.Id);
         }
 

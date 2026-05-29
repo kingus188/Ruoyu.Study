@@ -1,3 +1,4 @@
+using Ruoyu.Study.Common.Constants;
 using System.Text.Json.Serialization;
 
 namespace TeacherWebApi.Models;
@@ -237,72 +238,29 @@ public class UploadReviewDetailResponse
 
 public static class Mappings
 {
-    private static readonly Dictionary<int, string> GradeMap = new()
-    {
-        [1] = "一年级", [2] = "二年级", [3] = "三年级",
-        [4] = "四年级", [5] = "五年级", [6] = "六年级",
-        [7] = "初一", [8] = "初二", [9] = "初三",
-        [10] = "高一", [11] = "高二", [12] = "高三",
-    };
-
-    private static readonly Dictionary<int, string> SubjectMap = new()
-    {
-        [1] = "语文", [2] = "数学", [3] = "英语",
-        [4] = "物理", [5] = "化学", [6] = "生物",
-        [7] = "历史", [8] = "地理", [9] = "政治",
-    };
-
-    private static readonly Dictionary<int, string> ErrorTypeMap = new()
-    {
-        [1] = "概念理解", [2] = "计算错误", [3] = "审题不清",
-        [4] = "思路错误", [5] = "步骤遗漏", [6] = "其他",
-    };
-
     public static string GradeToName(int grade) =>
-        GradeMap.GetValueOrDefault(grade, "其他");
+        GradeConstants.DisplayNames.TryGetValue(grade, out var name) ? name : "其他";
 
     public static string SubjectToName(int subject) =>
-        SubjectMap.GetValueOrDefault(subject, "其他");
+        SubjectConstants.DisplayNames.TryGetValue(subject, out var name) ? name : "其他";
 
     public static string SubjectsToNames(List<int> subjects) =>
         string.Join(", ", subjects.Select(SubjectToName));
 
     public static string ErrorTypeToName(int type) =>
-        ErrorTypeMap.GetValueOrDefault(type, "其他");
+        ErrorTypeConstants.GetDisplayName(type);
 
-    public static int NameToSubject(string? name)
-    {
-        if (string.IsNullOrWhiteSpace(name)) return 0;
-        var match = SubjectMap.FirstOrDefault(kv => 
-            string.Equals(kv.Value, name.Trim(), StringComparison.OrdinalIgnoreCase));
-        return match.Key;
-    }
+    public static int NameToSubject(string? name) =>
+        SubjectConstants.FromDisplayName(name);
 
-    public static int NameToGrade(string? name)
-    {
-        if (string.IsNullOrWhiteSpace(name)) return 0;
-        var match = GradeMap.FirstOrDefault(kv => 
-            string.Equals(kv.Value, name.Trim(), StringComparison.OrdinalIgnoreCase));
-        return match.Key;
-    }
+    public static int NameToGrade(string? name) =>
+        GradeConstants.FromDisplayName(name);
 
-    public static string ReviewStatusToName(int status) => status switch
-    {
-        1 => "待审核",
-        2 => "已确认",
-        3 => "已驳回",
-        _ => "未知",
-    };
+    public static string ReviewStatusToName(int status) =>
+        ReviewStatusConstants.GetDisplayName(status);
 
-    public static string UploadStatusToName(int status) => status switch
-    {
-        1 => "待处理",
-        2 => "处理中",
-        3 => "已完成",
-        4 => "处理失败",
-        5 => "已退回",
-        _ => "未知",
-    };
+    public static string UploadStatusToName(int status) =>
+        UploadStatusConstants.GetDisplayName(status);
 }
 
 public class PendingRecordItem
