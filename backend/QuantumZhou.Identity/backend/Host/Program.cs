@@ -540,8 +540,11 @@ bearerOptions.TokenValidationParameters.IssuerSigningKeyResolver = (_, _, _, _) 
 };
 
 // ========== 19. Health Check Endpoint ==========
-app.UseSwagger();
-app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Identity Service API v1"));
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Identity Service API v1"));
+}
 app.UseCors("AdminWeb");
 app.UseAuthentication();
 app.UseAuthorization();

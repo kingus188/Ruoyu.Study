@@ -211,8 +211,11 @@ using (var scope = app.Services.CreateScope())
 
 app.UseCors();
 
-app.UseSwagger();
-app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Teacher Portal API v1"));
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Teacher Portal API v1"));
+}
 
 app.UseAuthentication();
 app.UseAuthorization();
