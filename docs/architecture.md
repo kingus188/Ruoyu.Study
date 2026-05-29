@@ -107,7 +107,7 @@ graph TB
 
 | 服务名称 | 项目路径 | 协议/端口 | 数据库 | 依赖服务 |
 |----------|----------|-----------|--------|----------|
-| teacher_portal/backend | `teacher_portal/backend` | HTTP :5004 | SQLite `ruoyu_teacher.db` | Identity gRPC, Student gRPC, Mistake gRPC |
+| teacher_portal/backend | `teacher_portal/backend` | HTTP :5004 | PostgreSQL `ruoyu_teacher` | Identity gRPC, Student gRPC, Mistake gRPC |
 | admin_portal/backend | `admin_portal/backend` | HTTP :5020 | PostgreSQL `ruoyu_study_admin` | Student gRPC, Mistake gRPC, Identity HTTP, Teacher Portal HTTP |
 | user_portal/backend | `user_portal/backend` | HTTP | 无独立数据库 | Identity gRPC, Student gRPC, Mistake gRPC |
 
@@ -219,7 +219,7 @@ graph TB
 
 **功能范围：**
 
-- 教师账户管理（SQLite 存储）
+- 教师账户管理（PostgreSQL 存储）
 - 错题审核操作
 - 学生数据查询
 - SSO 单点登录支持
@@ -368,15 +368,15 @@ sequenceDiagram
 |------|----------------|
 | Identity | `scripts/2.identity/1.build/Dockerfile` |
 | Student | `scripts/3.student/1.build/Dockerfile` |
-| Mistake | `scripts/4.mistake/1.build/Dockerfile` |
 | Homework | `scripts/4.homework/1.build/Dockerfile` |
-| QuestionBank | `scripts/5.questionbank/1.build/Dockerfile` |
-| Vocabulary | `scripts/6.vocabulary/1.build/Dockerfile` |
-| Teacher Portal API | `scripts/7.teacher-portal/1.build.api/Dockerfile` |
-| Teacher Portal 前端 | `scripts/7.teacher-portal/2.build.web/Dockerfile` |
-| Admin Portal | `scripts/8.admin-portal/1.build/Dockerfile` |
-| User Portal API | `scripts/9.user-portal/1.build.api/Dockerfile` |
-| User Portal 前端 | `scripts/9.user-portal/2.build.web/Dockerfile` |
+| Mistake | `scripts/5.mistake/1.build/Dockerfile` |
+| QuestionBank | `scripts/6.questionbank/1.build/Dockerfile` |
+| Vocabulary | `scripts/7.vocabulary/1.build/Dockerfile` |
+| Teacher Portal API | `scripts/8.teacher-portal/1.build.api/Dockerfile` |
+| Teacher Portal 前端 | `scripts/8.teacher-portal/2.build.web/Dockerfile` |
+| Admin Portal | `scripts/9.admin-portal/1.build/Dockerfile` |
+| User Portal API | `scripts/10.user-portal/1.build.api/Dockerfile` |
+| User Portal 前端 | `scripts/10.user-portal/2.build.web/Dockerfile` |
 
 ### 6.2 数据库部署
 
@@ -388,7 +388,7 @@ sequenceDiagram
 | `ruoyu_study_admin` | PostgreSQL | Admin Portal 审计数据 | `Host:5432` |
 | `ruoyu_study_homework.db` | SQLite | Homework 服务作业数据 | 本地文件 |
 | `ruoyu_study_questionbank.db` | SQLite | QuestionBank 服务题库数据 | 本地文件 |
-| `ruoyu_teacher.db` | SQLite | Teacher Portal 教师账户 | 本地文件 |
+| `ruoyu_teacher` | PostgreSQL | Teacher Portal 教师账户 | `Host:5432` |
 
 ---
 
