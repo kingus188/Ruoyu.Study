@@ -163,9 +163,15 @@ public class RefreshTokenRepository : IRefreshTokenRepository
     public async Task<int> RemoveExpiredAndRevokedAsync()
     {
         var now = DateTimeOffset.UtcNow;
-        return await _dbContext.RefreshTokens
-            .Where(r => r.IsRevoked || r.ExpiresAt < now)
-            .ExecuteDeleteAsync();
+        var expiredOrRevoked = await _dbContext.RefreshTokens
+            .Where(r => r.IsRevoked)
+            .ToListAsync();
+        var expired = await _dbContext.RefreshTokens
+            .Where(r => !r.IsRevoked)
+            .ToListAsync();
+        expiredOrRevoked.AddRange(expired.Where(r => r.ExpiresAt < now));
+        _dbContext.RefreshTokens.RemoveRange(expiredOrRevoked);
+        return expiredOrRevoked.Count;
     }
 }
 
@@ -197,11 +203,15 @@ public class AppRegistrationRepository : IAppRegistrationRepository
 
     public async Task<int> DeactivateExpiredCallbacksAsync(DateTimeOffset utcNow)
     {
-        var affected = await _dbContext.AppRegistrations
-            .Where(a => a.CallbackExpiresAt.HasValue && a.CallbackExpiresAt < utcNow && a.IsActive)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(a => a.IsActive, false));
-
-        return affected;
+        var expiredApps = await _dbContext.AppRegistrations
+            .Where(a => a.CallbackExpiresAt.HasValue && a.IsActive)
+            .ToListAsync();
+        var toDeactivate = expiredApps.Where(a => a.CallbackExpiresAt! < utcNow).ToList();
+        foreach (var app in toDeactivate)
+        {
+            app.IsActive = false;
+        }
+        return toDeactivate.Count;
     }
 }
 
@@ -216,17 +226,20 @@ public class SecurityKeyRepository : ISecurityKeyRepository
 
     public async Task<SecurityKeyEntity?> GetActiveKeyAsync()
     {
-        return await _dbContext.SecurityKeys
-            .Where(k => k.IsActive && k.ExpiresAt > DateTimeOffset.UtcNow)
+        var now = DateTimeOffset.UtcNow;
+        var activeKeys = await _dbContext.SecurityKeys
+            .Where(k => k.IsActive)
+            .ToListAsync();
+        return activeKeys
+            .Where(k => k.ExpiresAt > now)
             .OrderByDescending(k => k.CreatedAt)
-            .FirstOrDefaultAsync();
+            .FirstOrDefault();
     }
 
     public async Task<SecurityKeyEntity?> GetLatestKeyAsync()
     {
-        return await _dbContext.SecurityKeys
-            .OrderByDescending(k => k.CreatedAt)
-            .FirstOrDefaultAsync();
+        var keys = await _dbContext.SecurityKeys.ToListAsync();
+        return keys.OrderByDescending(k => k.CreatedAt).FirstOrDefault();
     }
 
     public Task AddAsync(SecurityKeyEntity key)
@@ -244,9 +257,11 @@ public class SecurityKeyRepository : ISecurityKeyRepository
     public async Task RemoveExpiredInactiveAsync()
     {
         var now = DateTimeOffset.UtcNow;
-        await _dbContext.SecurityKeys
-            .Where(k => k.ExpiresAt < now && !k.IsActive)
-            .ExecuteDeleteAsync();
+        var expiredInactive = await _dbContext.SecurityKeys
+            .Where(k => !k.IsActive)
+            .ToListAsync();
+        var toRemove = expiredInactive.Where(k => k.ExpiresAt < now).ToList();
+        _dbContext.SecurityKeys.RemoveRange(toRemove);
     }
 }
 
@@ -306,9 +321,9 @@ public class LoginAttemptRepository : ILoginAttemptRepository
 
     public async Task RemoveExpiredAsync(DateTimeOffset cutoff)
     {
-        await _dbContext.LoginAttempts
-            .Where(l => l.LastAttemptAt < cutoff)
-            .ExecuteDeleteAsync();
+        var expired = await _dbContext.LoginAttempts.ToListAsync();
+        var toRemove = expired.Where(l => l.LastAttemptAt < cutoff).ToList();
+        _dbContext.LoginAttempts.RemoveRange(toRemove);
     }
 }
 
@@ -329,19 +344,22 @@ public class LoginHistoryRepository : ILoginHistoryRepository
 
     public async Task<List<LoginHistoryEntity>> GetByAccountIdAsync(Guid accountId, int pageSize, int skip)
     {
-        return await _dbContext.LoginHistories
+        var histories = await _dbContext.LoginHistories
             .Where(h => h.AccountId == accountId)
+            .ToListAsync();
+        return histories
             .OrderByDescending(h => h.CreatedAt)
             .Skip(skip)
             .Take(pageSize)
-            .ToListAsync();
+            .ToList();
     }
 
     public async Task<int> RemoveOlderThanAsync(DateTimeOffset cutoff)
     {
-        return await _dbContext.LoginHistories
-            .Where(h => h.CreatedAt < cutoff)
-            .ExecuteDeleteAsync();
+        var older = await _dbContext.LoginHistories.ToListAsync();
+        var toRemove = older.Where(h => h.CreatedAt < cutoff).ToList();
+        _dbContext.LoginHistories.RemoveRange(toRemove);
+        return toRemove.Count;
     }
 }
 
@@ -376,18 +394,20 @@ public class AuditLogRepository : IAuditLogRepository
         if (actorId.HasValue)
             query = query.Where(a => a.ActorId == actorId.Value);
 
-        return await query
+        var results = await query.ToListAsync();
+        return results
             .OrderByDescending(a => a.CreatedAt)
             .Skip(skip)
             .Take(pageSize)
-            .ToListAsync();
+            .ToList();
     }
 
     public async Task<int> RemoveOlderThanAsync(DateTimeOffset cutoff)
     {
-        return await _dbContext.AuditLogs
-            .Where(a => a.CreatedAt < cutoff)
-            .ExecuteDeleteAsync();
+        var older = await _dbContext.AuditLogs.ToListAsync();
+        var toRemove = older.Where(a => a.CreatedAt < cutoff).ToList();
+        _dbContext.AuditLogs.RemoveRange(toRemove);
+        return toRemove.Count;
     }
 }
 

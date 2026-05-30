@@ -331,71 +331,8 @@ if (autoMigrate)
         var passwordPolicy = scope.ServiceProvider.GetRequiredService<IPasswordPolicy>();
         var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
         try
-        {
-            try
             {
-                var connection = db.Database.GetDbConnection();
-                await connection.OpenAsync();
-
-                try
-                {
-                    var missingColumns = new List<(string Table, string Column, string Definition)>
-                    {
-                        ("accounts", "nickname", "TEXT"),
-                    };
-
-                    foreach (var (table, column, definition) in missingColumns)
-                    {
-                        bool columnExists = false;
-                        using (var cmd = connection.CreateCommand())
-                        {
-                            cmd.CommandText = $"SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = CURRENT_SCHEMA() AND table_name = '{table}' AND column_name = '{column}'";
-                            var r = await cmd.ExecuteScalarAsync();
-                            columnExists = r != null && Convert.ToInt64(r) > 0;
-                        }
-
-                        if (!columnExists)
-                        {
-                            bool tableExists = false;
-                            using (var cmd = connection.CreateCommand())
-                            {
-                                cmd.CommandText = $"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA() AND table_name = '{table}'";
-                                var r = await cmd.ExecuteScalarAsync();
-                                tableExists = r != null && Convert.ToInt64(r) > 0;
-                            }
-
-                            if (tableExists)
-                            {
-                                try
-                                {
-                                    using var cmd = connection.CreateCommand();
-                                    cmd.CommandText = $"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {definition}";
-                                    await cmd.ExecuteNonQueryAsync();
-                                    app.Logger.LogInformation("Reconciled missing column: {Table}.{Column}", table, column);
-                                }
-                                catch (Exception colEx)
-                                {
-                                    app.Logger.LogWarning(colEx, "Column {Table}.{Column} may already exist, skipping", table, column);
-                                }
-                            }
-                        }
-                    }
-                }
-                finally
-                {
-                    await connection.CloseAsync();
-                }
-            }
-            catch (Exception reconEx)
-            {
-                app.Logger.LogWarning(reconEx, "Schema reconciliation check skipped");
-            }
-
-            var pendingMigrations = db.Database.GetPendingMigrations().ToList();
-            if (pendingMigrations.Any())
-            {
-                var appliedMigrations = db.Database.GetAppliedMigrations();
-                if (!appliedMigrations.Any())
+                if (!dbProvider.Equals("SQLite", StringComparison.OrdinalIgnoreCase))
                 {
                     try
                     {
@@ -404,48 +341,45 @@ if (autoMigrate)
 
                         try
                         {
-                            bool hasAccounts = false;
-
-                            using (var cmd = connection.CreateCommand())
+                            var missingColumns = new List<(string Table, string Column, string Definition)>
                             {
-                                cmd.CommandText = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA() AND table_name = 'accounts'";
-                                var result = await cmd.ExecuteScalarAsync();
-                                hasAccounts = result != null && Convert.ToInt64(result) > 0;
-                            }
+                                ("accounts", "nickname", "TEXT"),
+                            };
 
-                            if (!hasAccounts)
+                            foreach (var (table, column, definition) in missingColumns)
                             {
-                                try
+                                bool columnExists = false;
+                                using (var cmd = connection.CreateCommand())
                                 {
-                                    using var cmd = connection.CreateCommand();
-                                    cmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='accounts'";
-                                    var result = await cmd.ExecuteScalarAsync();
-                                    hasAccounts = result != null && Convert.ToInt64(result) > 0;
+                                    cmd.CommandText = $"SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = CURRENT_SCHEMA() AND table_name = '{table}' AND column_name = '{column}'";
+                                    var r = await cmd.ExecuteScalarAsync();
+                                    columnExists = r != null && Convert.ToInt64(r) > 0;
                                 }
-                                catch { }
-                            }
 
-                            if (hasAccounts)
-                            {
-                                app.Logger.LogInformation("Database has existing tables but no migration history. Stamping initial migration...");
-
-                                var initialMigrationId = pendingMigrations.First();
-                                if (initialMigrationId.Contains("InitialCreate"))
+                                if (!columnExists)
                                 {
+                                    bool tableExists = false;
                                     using (var cmd = connection.CreateCommand())
                                     {
-                                        cmd.CommandText = "CREATE TABLE IF NOT EXISTS \"__EFMigrationsHistory\" (\"MigrationId\" TEXT NOT NULL, \"ProductVersion\" TEXT NOT NULL, CONSTRAINT \"PK___EFMigrationsHistory\" PRIMARY KEY (\"MigrationId\"))";
-                                        await cmd.ExecuteNonQueryAsync();
+                                        cmd.CommandText = $"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA() AND table_name = '{table}'";
+                                        var r = await cmd.ExecuteScalarAsync();
+                                        tableExists = r != null && Convert.ToInt64(r) > 0;
                                     }
 
-                                    using (var cmd = connection.CreateCommand())
+                                    if (tableExists)
                                     {
-                                        cmd.CommandText = $"INSERT INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ('{initialMigrationId}', '8.0.4')";
-                                        await cmd.ExecuteNonQueryAsync();
+                                        try
+                                        {
+                                            using var cmd = connection.CreateCommand();
+                                            cmd.CommandText = $"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {definition}";
+                                            await cmd.ExecuteNonQueryAsync();
+                                            app.Logger.LogInformation("Reconciled missing column: {Table}.{Column}", table, column);
+                                        }
+                                        catch (Exception colEx)
+                                        {
+                                            app.Logger.LogWarning(colEx, "Column {Table}.{Column} may already exist, skipping", table, column);
+                                        }
                                     }
-
-                                    app.Logger.LogInformation("Stamped initial migration: {MigrationId}", initialMigrationId);
-                                    pendingMigrations = db.Database.GetPendingMigrations().ToList();
                                 }
                             }
                         }
@@ -454,19 +388,86 @@ if (autoMigrate)
                             await connection.CloseAsync();
                         }
                     }
-                    catch (Exception stampEx)
+                    catch (Exception reconEx)
                     {
-                        app.Logger.LogWarning(stampEx, "Could not check/stamp existing migrations, proceeding with normal migration");
+                        app.Logger.LogWarning(reconEx, "Schema reconciliation check skipped");
                     }
                 }
 
+            if (!dbProvider.Equals("SQLite", StringComparison.OrdinalIgnoreCase))
+            {
+                var pendingMigrations = db.Database.GetPendingMigrations().ToList();
                 if (pendingMigrations.Any())
                 {
-                    app.Logger.LogInformation("Applying {Count} pending migrations...", pendingMigrations.Count);
+                    var appliedMigrations = db.Database.GetAppliedMigrations();
+                    if (!appliedMigrations.Any())
+                    {
+                        try
+                        {
+                            var connection = db.Database.GetDbConnection();
+                            await connection.OpenAsync();
+
+                            try
+                            {
+                                bool hasAccounts = false;
+
+                                using (var cmd = connection.CreateCommand())
+                                {
+                                    cmd.CommandText = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = CURRENT_SCHEMA() AND table_name = 'accounts'";
+                                    var result = await cmd.ExecuteScalarAsync();
+                                    hasAccounts = result != null && Convert.ToInt64(result) > 0;
+                                }
+
+                                if (hasAccounts)
+                                {
+                                    app.Logger.LogInformation("Database has existing tables but no migration history. Stamping initial migration...");
+
+                                    var initialMigrationId = pendingMigrations.First();
+                                    if (initialMigrationId.Contains("InitialCreate"))
+                                    {
+                                        using (var cmd = connection.CreateCommand())
+                                        {
+                                            cmd.CommandText = "CREATE TABLE IF NOT EXISTS \"__EFMigrationsHistory\" (\"MigrationId\" TEXT NOT NULL, \"ProductVersion\" TEXT NOT NULL, CONSTRAINT \"PK___EFMigrationsHistory\" PRIMARY KEY (\"MigrationId\"))";
+                                            await cmd.ExecuteNonQueryAsync();
+                                        }
+
+                                        using (var cmd = connection.CreateCommand())
+                                        {
+                                            cmd.CommandText = $"INSERT INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ('{initialMigrationId}', '8.0.4')";
+                                            await cmd.ExecuteNonQueryAsync();
+                                        }
+
+                                        app.Logger.LogInformation("Stamped initial migration: {MigrationId}", initialMigrationId);
+                                        pendingMigrations = db.Database.GetPendingMigrations().ToList();
+                                    }
+                                }
+                            }
+                            finally
+                            {
+                                await connection.CloseAsync();
+                            }
+                        }
+                        catch (Exception stampEx)
+                        {
+                            app.Logger.LogWarning(stampEx, "Could not check/stamp existing migrations, proceeding with normal migration");
+                        }
+                    }
+
+                    if (pendingMigrations.Any())
+                    {
+                        app.Logger.LogInformation("Applying {Count} pending migrations...", pendingMigrations.Count);
+                    }
                 }
             }
 
-            db.Database.Migrate();
+            if (dbProvider.Equals("SQLite", StringComparison.OrdinalIgnoreCase))
+            {
+                db.Database.EnsureCreated();
+            }
+            else
+            {
+                db.Database.Migrate();
+            }
 
             var adminUsername = adminBootstrapOptions.Username.Trim();
             var adminPassword = adminBootstrapOptions.Password;

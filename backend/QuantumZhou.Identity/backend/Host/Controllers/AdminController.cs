@@ -152,27 +152,33 @@ public class AdminController : ControllerBase
 
         var total = await query.CountAsync();
 
-        var users = await query
+        var allFiltered = await query.ToListAsync();
+        var users = allFiltered
             .OrderByDescending(account => account.CreatedAt)
             .Skip((normalizedPage - 1) * normalizedPageSize)
             .Take(normalizedPageSize)
-            .Select(account => new
+            .Select(account =>
             {
-                account.Id,
-                account.IsActive,
-                account.Remark,
-                account.Nickname,
-                account.CreatedAt,
-                Username = dbContext.PasswordCredentials
+                var username = dbContext.PasswordCredentials
                     .Where(credential => credential.AccountId == account.Id)
                     .Select(credential => credential.Username)
-                    .FirstOrDefault(),
-                Phone = dbContext.UserLogins
+                    .FirstOrDefault();
+                var phone = dbContext.UserLogins
                     .Where(login => login.AccountId == account.Id && login.ProviderName == IdentityConstants.AuthMethodSms)
                     .Select(login => login.ProviderUserId)
-                    .FirstOrDefault()
+                    .FirstOrDefault();
+                return new
+                {
+                    account.Id,
+                    account.IsActive,
+                    account.Remark,
+                    account.Nickname,
+                    account.CreatedAt,
+                    Username = username,
+                    Phone = phone
+                };
             })
-            .ToListAsync();
+            .ToList();
 
         var items = users.Select(user =>
         {
@@ -400,8 +406,11 @@ public class AdminController : ControllerBase
     [Authorize(Policy = "AdminSession")]
     public async Task<IActionResult> GetApps([FromServices] IdentityDbContext dbContext)
     {
-        var apps = await dbContext.AppRegistrations
+        var allApps = await dbContext.AppRegistrations
             .AsNoTracking()
+            .ToListAsync();
+
+        var apps = allApps
             .OrderByDescending(app => app.CreatedAt)
             .Select(app => new
             {
@@ -412,7 +421,7 @@ public class AdminController : ControllerBase
                 app.IsActive,
                 app.CreatedAt
             })
-            .ToListAsync();
+            .ToList();
 
         var items = apps.Select(app => new AdminAppListItemResponse(
             app.AppId,

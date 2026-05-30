@@ -126,27 +126,36 @@ public class GatewayController : ControllerBase
         int page,
         int pageSize)
     {
-        var users = await query
+        var allFiltered = await query.ToListAsync();
+        var paged = allFiltered
             .OrderByDescending(account => account.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(account => new
+            .ToList();
+
+        var users = paged
+            .Select(account =>
             {
-                account.Id,
-                account.IsActive,
-                account.Remark,
-                account.Nickname,
-                account.CreatedAt,
-                Username = dbContext.PasswordCredentials
+                var username = dbContext.PasswordCredentials
                     .Where(credential => credential.AccountId == account.Id)
                     .Select(credential => credential.Username)
-                    .FirstOrDefault(),
-                Phone = dbContext.UserLogins
+                    .FirstOrDefault();
+                var phone = dbContext.UserLogins
                     .Where(login => login.AccountId == account.Id && login.ProviderName == IdentityConstants.AuthMethodSms)
                     .Select(login => login.ProviderUserId)
-                    .FirstOrDefault()
+                    .FirstOrDefault();
+                return new
+                {
+                    account.Id,
+                    account.IsActive,
+                    account.Remark,
+                    account.Nickname,
+                    account.CreatedAt,
+                    Username = username,
+                    Phone = phone
+                };
             })
-            .ToListAsync();
+            .ToList();
 
         return users
             .Select(user =>

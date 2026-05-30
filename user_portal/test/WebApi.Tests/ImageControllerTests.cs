@@ -70,7 +70,9 @@ public class ImageControllerTests : TestBase
     Factory.MockStudentLearningClient
         .Setup(x => x.UploadImagesByPathsAsync(
             It.IsAny<UploadImagesByPathsRequest>(),
-            It.IsAny<CallOptions>()))
+            It.IsAny<Metadata>(),
+            It.IsAny<DateTime?>(),
+            It.IsAny<CancellationToken>()))
         .Returns(GrpcMockHelper.CreateAsyncUnaryCall(grpcResponse));
 
     // Act
@@ -133,7 +135,9 @@ public class ImageControllerTests : TestBase
     Factory.MockStudentLearningClient
         .Setup(x => x.CheckImagesExistAsync(
             It.IsAny<CheckImagesExistRequest>(),
-            It.IsAny<CallOptions>()))
+            It.IsAny<Metadata>(),
+            It.IsAny<DateTime?>(),
+            It.IsAny<CancellationToken>()))
         .Returns(GrpcMockHelper.CreateAsyncUnaryCall(grpcResponse));
 
     // Act
@@ -153,7 +157,7 @@ public class ImageControllerTests : TestBase
     {
         // Arrange
         var testImagePath = "test/image.jpg";
-        var testImageData = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46 };
+        var testImageData = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00 };
 
         Factory.MockOssService
             .Setup(x => x.ObjectExistsAsync(testImagePath))

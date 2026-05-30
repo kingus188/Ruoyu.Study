@@ -68,7 +68,9 @@ public class AuthControllerTests : TestBase
     Factory.MockAuthClient
         .Setup(x => x.GetTokenAsync(
             It.IsAny<GetTokenRequest>(),
-            It.IsAny<CallOptions>()))
+            It.IsAny<Metadata>(),
+            It.IsAny<DateTime?>(),
+            It.IsAny<CancellationToken>()))
         .Returns(GrpcMockHelper.CreateAsyncUnaryCall(tokenResponse));
 
     var studentResponse = new StudentListResponse();
@@ -83,7 +85,9 @@ public class AuthControllerTests : TestBase
     Factory.MockStudentManagementClient
         .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
             It.IsAny<GetStudentsByAccountIdRequest>(),
-            It.IsAny<CallOptions>()))
+            It.IsAny<Metadata>(),
+            It.IsAny<DateTime?>(),
+            It.IsAny<CancellationToken>()))
         .Returns(GrpcMockHelper.CreateAsyncUnaryCall(studentResponse));
 
     // Act
@@ -117,7 +121,9 @@ public class AuthControllerTests : TestBase
     Factory.MockStudentManagementClient
         .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
             It.IsAny<GetStudentsByAccountIdRequest>(),
-            It.IsAny<CallOptions>()))
+            It.IsAny<Metadata>(),
+            It.IsAny<DateTime?>(),
+            It.IsAny<CancellationToken>()))
         .Returns(GrpcMockHelper.CreateAsyncUnaryCall(studentResponse));
 
     // Act
