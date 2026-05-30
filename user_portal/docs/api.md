@@ -1,0 +1,702 @@
+# User Portal REST API 文档
+
+## 概述
+
+User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等功能。
+
+**Base URL**: `http://localhost:5003`
+
+**认证方式**: JWT Bearer Token
+
+---
+
+## 目录
+
+1. [认证相关 API](#认证相关-api)
+2. [图片相关 API](#图片相关-api)
+3. [错题相关 API](#错题相关-api)
+4. [学生相关 API](#学生相关-api)
+5. [上传记录相关 API](#上传记录相关-api)
+
+---
+
+## 认证相关 API
+
+### 发送短信验证码
+
+**接口**: `POST /api/auth/send-sms-code`
+
+**认证**: 无需认证
+
+**请求参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| phone | string | 是 | 手机号 |
+
+**请求示例**:
+
+```json
+{
+  "phone": "13800138000"
+}
+```
+
+**响应示例**:
+
+```json
+{
+  "success": true,
+  "message": "验证码已发送"
+}
+```
+
+---
+
+### 短信登录
+
+**接口**: `POST /api/auth/sms-login`
+
+**认证**: 无需认证
+
+**请求参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| phone | string | 是 | 手机号 |
+| code | string | 是 | 验证码 |
+
+**请求示例**:
+
+```json
+{
+  "phone": "13800138000",
+  "code": "123456"
+}
+```
+
+**响应示例**:
+
+```json
+{
+  "success": true,
+  "message": "登录成功",
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "expiresIn": 3600,
+  "expiresAt": 1719876543,
+  "userInfo": {
+    "userId": "user-123",
+    "username": "张三",
+    "authMethod": "sms"
+  },
+  "hasStudent": true,
+  "students": [
+    {
+      "id": "student-456",
+      "name": "张三",
+      "grade": 1,
+      "gradeName": "一年级",
+      "isDefault": true
+    }
+  ]
+}
+```
+
+---
+
+### 获取当前用户信息
+
+**接口**: `GET /api/auth/me`
+
+**认证**: 需要 Bearer Token
+
+**响应示例**:
+
+```json
+{
+  "success": true,
+  "userInfo": {
+    "userId": "user-123",
+    "username": "张三",
+    "authMethod": "token"
+  },
+  "hasStudent": true,
+  "students": [
+    {
+      "id": "student-456",
+      "name": "张三",
+      "grade": 1,
+      "gradeName": "一年级",
+      "isDefault": true
+    }
+  ]
+}
+```
+
+---
+
+### 检查是否为教师
+
+**接口**: `GET /api/auth/check-teacher`
+
+**认证**: 需要 Bearer Token
+
+**响应示例**:
+
+```json
+{
+  "isTeacher": false
+}
+```
+
+---
+
+### 获取教师门户配置
+
+**接口**: `GET /api/auth/teacher-portal-config`
+
+**认证**: 无需认证
+
+**响应示例**:
+
+```json
+{
+  "url": "",
+  "ssoPath": "/api/auth/sso"
+}
+```
+
+---
+
+## 图片相关 API
+
+### 上传图片片段
+
+**接口**: `POST /api/image/upload-part`
+
+**认证**: 需要 Bearer Token
+
+**请求格式**: multipart/form-data
+
+**请求参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| file | file | 是 | 图片文件，最大 15MB |
+
+**响应示例**:
+
+```json
+{
+  "partId": "a1b2c3d4e5f6",
+  "ossPath": "uploads/staging/a1b2c3d4e5f6/upload.jpg",
+  "size": 1024000
+}
+```
+
+---
+
+### 提交图片上传
+
+**接口**: `POST /api/image/upload`
+
+**认证**: 需要 Bearer Token
+
+**请求参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| studentId | string | 是 | 学生 ID |
+| partIds | array | 是 | 上传片段 ID 数组 |
+
+**请求示例**:
+
+```json
+{
+  "studentId": "student-456",
+  "partIds": ["a1b2c3d4e5f6", "g7h8i9j0k1l2"]
+}
+```
+
+**响应示例**:
+
+```json
+{
+  "success": true,
+  "message": "上传成功",
+  "uploadRecordId": "record-789",
+  "imageCount": 2,
+  "duplicates": [
+    {
+      "imageIndex": 1,
+      "uploadRecordId": "record-000",
+      "createdAt": "2024-01-01T00:00:00Z"
+    }
+  ]
+}
+```
+
+---
+
+### 检查图片是否已存在
+
+**接口**: `POST /api/image/check-images`
+
+**认证**: 需要 Bearer Token
+
+**请求参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| studentId | string | 是 | 学生 ID |
+| imageHashes | array | 是 | 图片哈希数组 |
+
+**请求示例**:
+
+```json
+{
+  "studentId": "student-456",
+  "imageHashes": ["hash-1", "hash-2"]
+}
+```
+
+**响应示例**:
+
+```json
+{
+  "results": [
+    {
+      "imageIndex": 0,
+      "exists": true,
+      "uploadRecordId": "record-000",
+      "createdAt": "2024-01-01T00:00:00Z"
+    },
+    {
+      "imageIndex": 1,
+      "exists": false,
+      "uploadRecordId": "",
+      "createdAt": ""
+    }
+  ]
+}
+```
+
+---
+
+### 获取图片
+
+**接口**: `GET /api/image`
+
+**认证**: 无需认证
+
+**请求参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| path | string | 是 | 图片路径 |
+| size | string | 否 | 图片尺寸: full/medium/small/thumbnail |
+
+**响应**: 图片文件流
+
+---
+
+## 错题相关 API
+
+### 获取错题列表
+
+**接口**: `GET /api/mistake/list`
+
+**认证**: 需要 Bearer Token
+
+**请求参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| studentId | string | 是 | 学生 ID |
+| page | int | 否 | 页码，默认 1 |
+| pageSize | int | 否 | 每页数量，默认 10，最大 50 |
+| subject | string | 否 | 科目 |
+| grade | string | 否 | 年级 |
+
+**响应示例**:
+
+```json
+{
+  "success": true,
+  "total": 100,
+  "totalPages": 10,
+  "page": 1,
+  "pageSize": 10,
+  "data": [
+    {
+      "id": "mistake-123",
+      "status": 3,
+      "createdAt": "2024-01-01T00:00:00Z",
+      "subject": 1,
+      "subjectName": "数学",
+      "grade": 1,
+      "gradeName": "一年级",
+      "type": 1,
+      "errorTypeName": "计算错误",
+      "thumbnailUrl": "/api/image?path=uploads/xxx.jpg&size=small",
+      "imageUrl": "/api/image?path=uploads/xxx.jpg&size=medium",
+      "imageCount": 1,
+      "description": "错题描述",
+      "thumbnailUrls": ["/api/image?path=uploads/xxx.jpg&size=small"]
+    }
+  ]
+}
+```
+
+---
+
+### 获取错题详情
+
+**接口**: `GET /api/mistake/{id}`
+
+**认证**: 需要 Bearer Token
+
+**路径参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| id | string | 是 | 错题 ID |
+
+**响应示例**:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "mistake-123",
+    "status": 3,
+    "statusName": "已确认",
+    "createdAt": "2024-01-01T00:00:00Z",
+    "subject": 1,
+    "subjectName": "数学",
+    "grade": 1,
+    "gradeName": "一年级",
+    "type": 1,
+    "errorTypeName": "计算错误",
+    "imageUrls": ["/api/image?path=uploads/xxx.jpg&size=medium"],
+    "thumbnailUrls": ["/api/image?path=uploads/xxx.jpg&size=small"],
+    "imageCount": 1,
+    "description": "错题描述"
+  }
+}
+```
+
+---
+
+### 删除错题
+
+**接口**: `DELETE /api/mistake/{id}`
+
+**认证**: 需要 Bearer Token
+
+**路径参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| id | string | 是 | 错题 ID |
+
+**响应示例**:
+
+```json
+{
+  "success": true,
+  "message": "删除成功"
+}
+```
+
+---
+
+## 学生相关 API
+
+### 设置默认学生
+
+**接口**: `POST /api/student/set-default`
+
+**认证**: 需要 Bearer Token
+
+**请求参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| studentId | string | 是 | 学生 ID |
+
+**请求示例**:
+
+```json
+{
+  "studentId": "student-456"
+}
+```
+
+**响应示例**:
+
+```json
+{
+  "success": true,
+  "message": "设置成功"
+}
+```
+
+---
+
+## 上传记录相关 API
+
+### 获取待处理列表
+
+**接口**: `GET /api/pending/list`
+
+**认证**: 需要 Bearer Token
+
+**请求参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| studentId | string | 是 | 学生 ID |
+| page | int | 否 | 页码，默认 1 |
+| pageSize | int | 否 | 每页数量，默认 10，最大 50 |
+
+**响应示例**:
+
+```json
+{
+  "success": true,
+  "total": 50,
+  "totalPages": 5,
+  "page": 1,
+  "pageSize": 10,
+  "data": [
+    {
+      "recordType": "upload",
+      "sortOrder": 0,
+      "id": "record-789",
+      "status": "returned",
+      "createdAt": "2024-01-01T00:00:00Z",
+      "comments": "需要补充说明",
+      "imageCount": 2,
+      "thumbnailUrl": "/api/image?path=uploads/xxx.jpg&size=small",
+      "imageUrl": "/api/image?path=uploads/xxx.jpg&size=medium",
+      "thumbnailUrls": ["/api/image?path=uploads/xxx.jpg&size=small"],
+      "imageUrls": ["/api/image?path=uploads/xxx.jpg&size=medium"]
+    }
+  ]
+}
+```
+
+---
+
+### 获取上传记录列表
+
+**接口**: `GET /api/upload-record/list`
+
+**认证**: 需要 Bearer Token
+
+**请求参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| studentId | string | 是 | 学生 ID |
+| page | int | 否 | 页码，默认 1 |
+| pageSize | int | 否 | 每页数量，默认 10，最大 50 |
+| category | string | 否 | 分类: pending |
+
+**响应示例**:
+
+```json
+{
+  "success": true,
+  "total": 50,
+  "totalPages": 5,
+  "page": 1,
+  "pageSize": 10,
+  "data": [
+    {
+      "id": "record-789",
+      "status": "processing",
+      "createdAt": "2024-01-01T00:00:00Z",
+      "imageCount": 2,
+      "description": "错题上传",
+      "failReason": null,
+      "thumbnailUrl": "/api/image?path=uploads/xxx.jpg&size=small",
+      "imageUrl": "/api/image?path=uploads/xxx.jpg&size=medium",
+      "thumbnailUrls": ["/api/image?path=uploads/xxx.jpg&size=small"],
+      "imageUrls": ["/api/image?path=uploads/xxx.jpg&size=medium"]
+    }
+  ]
+}
+```
+
+---
+
+### 获取上传记录详情
+
+**接口**: `GET /api/upload-record/{id}`
+
+**认证**: 需要 Bearer Token
+
+**路径参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| id | string | 是 | 记录 ID |
+
+**请求参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| studentId | string | 是 | 学生 ID |
+
+**响应示例**:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "record-789",
+    "status": "processing",
+    "createdAt": "2024-01-01T00:00:00Z",
+    "imageCount": 2,
+    "description": "错题上传",
+    "failReason": null,
+    "thumbnailUrl": "/api/image?path=uploads/xxx.jpg&size=small",
+    "imageUrl": "/api/image?path=uploads/xxx.jpg&size=medium",
+    "thumbnailUrls": ["/api/image?path=uploads/xxx.jpg&size=small"],
+    "imageUrls": ["/api/image?path=uploads/xxx.jpg&size=medium"]
+  }
+}
+```
+
+---
+
+### 从记录中删除图片
+
+**接口**: `DELETE /api/upload-record/{id}/image/{imageIndex}`
+
+**认证**: 需要 Bearer Token
+
+**路径参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| id | string | 是 | 记录 ID |
+| imageIndex | int | 是 | 图片索引 |
+
+**请求参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| studentId | string | 是 | 学生 ID |
+
+**响应示例**:
+
+```json
+{
+  "success": true,
+  "message": "删除成功",
+  "recordDeleted": false,
+  "imageCount": 1
+}
+```
+
+---
+
+### 删除上传记录
+
+**接口**: `DELETE /api/upload-record/{id}`
+
+**认证**: 需要 Bearer Token
+
+**路径参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| id | string | 是 | 记录 ID |
+
+**请求参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| studentId | string | 是 | 学生 ID |
+
+**响应示例**:
+
+```json
+{
+  "success": true,
+  "message": "删除成功"
+}
+```
+
+---
+
+### 追加图片到记录
+
+**接口**: `POST /api/upload-record/{id}/append-images`
+
+**认证**: 需要 Bearer Token
+
+**路径参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| id | string | 是 | 记录 ID |
+
+**请求参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| studentId | string | 是 | 学生 ID |
+| partIds | array | 是 | 上传片段 ID 数组 |
+
+**请求示例**:
+
+```json
+{
+  "studentId": "student-456",
+  "partIds": ["a1b2c3d4e5f6"]
+}
+```
+
+**响应示例**:
+
+```json
+{
+  "success": true,
+  "message": "追加成功",
+  "imageCount": 3,
+  "duplicates": []
+}
+```
+
+---
+
+## 其他 API
+
+### 健康检查
+
+**接口**: `GET /health`
+
+**认证**: 无需认证
+
+**响应**:
+
+```
+healthy
+```
+
+---
+
+## 错误状态码
+
+| 状态码 | 说明 |
+|--------|------|
+| 200 | 成功 |
+| 400 | 请求参数错误 |
+| 401 | 未授权 |
+| 502 | 下游服务调用失败 |
+
