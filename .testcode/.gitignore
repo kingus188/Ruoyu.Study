@@ -1,1 +1,14 @@
 data/
+
+# 日志文件
+logs/
+
+# PID文件
+pid_*
+
+# Cookie文件
+/tmp/admin_cookie.txt
+
+# Python缓存
+__pycache__/
+*.pyc
