@@ -1,0 +1,241 @@
+# User Portal 前端 Spec
+
+## 技术栈
+
+| 项目 | 技术 |
+|------|------|
+| 框架 | Vue 3 + TypeScript |
+| UI 库 | 无（纯手写 CSS） |
+| HTTP 客户端 | 原生 fetch API |
+| 构建工具 | Vite |
+| 入口 | `src/main.ts` |
+
+---
+
+## 项目结构
+
+```
+user_portal/frontend/src/
+├── App.vue                          # 主应用，Tab 切换 + 全局布局
+├── main.ts                          # 入口
+├── components/
+│   ├── FloatingParticles.vue        # 浮动粒子背景动效
+│   ├── BrandHeader.vue              # 品牌头部（Logo + 标题）
+│   ├── UploadZone.vue               # 图片上传区域（拖拽/选择）
+│   ├── UploadSuccess.vue            # 上传成功反馈
+│   ├── RecordList.vue               # 记录列表（分类筛选 + 卡片）
+│   ├── RecordCard.vue               # 单条记录卡片
+│   ├── RecordDetail.vue             # 记录详情（抽屉）
+│   ├── PreviewGrid.vue              # 图片预览网格
+│   ├── ImagePreview.vue             # 单图预览/放大
+│   ├── AppendImages.vue             # 追加图片
+│   ├── LoginDialog.vue              # 登录弹窗（手机号+验证码）
+│   ├── StudentSelector.vue          # 学生选择器（多学生切换）
+│   ├── ConfirmDialog.vue            # 确认对话框
+│   ├── CloseButton.vue              # 关闭按钮
+│   └── ToastDisplay.vue             # 全局消息提示
+├── composables/
+│   ├── useAuth.ts                   # 认证状态管理（核心）
+│   ├── useImageFingerprint.ts       # 图片 SHA256 指纹去重
+│   └── useToast.ts                  # 消息提示 Hook
+├── types/
+│   └── index.ts                     # 类型定义
+└── utils/
+    └── record.ts                    # 记录工具函数（格式化时间等）
+```
+
+---
+
+## 页面布局
+
+### 整体结构
+
+```
+┌──────────────────────────────────────────────────────────┐
+│  FloatingParticles（背景动效）                             │
+│  ┌────────────────────────────────────────────────────┐  │
+│  │  BrandHeader（Logo + 标题）                         │  │
+│  │  ┌──────────────────────────────────────────────┐  │  │
+│  │  │ 学生名称（可切换） | 我是老师 | 退出登录       │  │  │
+│  │  └──────────────────────────────────────────────┘  │  │
+│  │  ┌──────────┬──────────┐                           │  │
+│  │  │  上传     │  我的     │  ← Tab 切换              │  │
+│  │  └──────────┴──────────┘                           │  │
+│  └────────────────────────────────────────────────────┘  │
+│                                                          │
+│  ┌────────────────────────────────────────────────────┐  │
+│  │  上传 Tab:                                          │  │
+│  │  UploadZone（拖拽/选择图片上传）                     │  │
+│  └────────────────────────────────────────────────────┘  │
+│  或                                                       │
+│  ┌────────────────────────────────────────────────────┐  │
+│  │  我的 Tab:                                          │  │
+│  │  RecordList（分类筛选 + 记录卡片列表）               │  │
+│  └────────────────────────────────────────────────────┘  │
+│                                                          │
+│  LoginDialog（未登录时弹出）                               │
+│  StudentSelector（多学生切换）                             │
+│  ToastDisplay（全局消息提示）                               │
+│  未绑定学生提示条                                          │
+└──────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 功能模块详细说明
+
+### 1. 认证与登录
+
+| 功能 | 说明 |
+|------|------|
+| 短信登录 | 手机号 + 验证码，调用 `/api/auth/sms-login` |
+| 发送验证码 | 调用 `/api/auth/send-sms-code`，60s 倒计时 |
+| Session 恢复 | 页面加载时从 localStorage 恢复 token 和用户数据 |
+| Token 过期检测 | 解码 JWT 检查 exp，过期自动清除 |
+| 401 处理 | API 返回 401 时自动清除登录状态 |
+| 教师身份检测 | 登录后调用 `/api/auth/check-teacher` |
+| SSO 跳转教师门户 | POST refreshToken 到教师门户 SSO 端点 |
+
+**状态管理**（`useAuth` composable）：
+
+| 状态 | 类型 | 说明 |
+|------|------|------|
+| `isLoggedIn` | `ref<boolean>` | 是否已登录 |
+| `userInfo` | `ref<UserInfo \| null>` | 用户信息 |
+| `authToken` | `ref<string \| null>` | JWT Token |
+| `students` | `ref<Student[]>` | 关联学生列表 |
+| `selectedStudent` | `ref<Student \| null>` | 当前选中学生 |
+| `isTeacher` | `ref<boolean>` | 是否有教师权限 |
+| `showLoginDialog` | `ref<boolean>` | 登录弹窗显示状态 |
+| `showStudentSelector` | `ref<boolean>` | 学生选择器显示状态 |
+
+**持久化**：
+- `authToken` → `localStorage('authToken')`
+- `refreshToken` → `localStorage('refreshToken')`
+- 用户数据 → `localStorage('userData')`
+- 最后选中学生 → `localStorage('lastSelectedStudentId')`
+
+### 2. 图片上传
+
+| 功能 | 说明 |
+|------|------|
+| 拖拽上传 | 拖拽图片到上传区域 |
+| 选择上传 | 点击上传区域选择文件 |
+| 指纹去重 | 上传前计算 SHA256，跳过已上传图片 |
+| 分片上传 | 大文件分片上传到 OSS |
+| 上传成功 | 显示成功反馈 + "继续上传"/"查看我的"按钮 |
+| 未选学生 | 上传时若未选学生，弹出学生选择器 |
+
+**上传流程**：
+1. 用户选择/拖拽图片
+2. `useImageFingerprint` 计算每张图片 SHA256
+3. 调用 `/api/image/check` 检查已存在图片
+4. 未存在的图片通过 `/api/image/upload-part` 分片上传
+5. 调用 `/api/image/upload` 完成上传
+6. 显示 `UploadSuccess` 组件
+
+### 3. 记录列表（我的 Tab）
+
+| 功能 | 说明 |
+|------|------|
+| 分类筛选 | 待处理 / 错题本 / 作业本 |
+| 搜索 | 按学科、知识点、备注搜索 |
+| 记录卡片 | 缩略图 + 状态标签 + 时间 + 操作按钮 |
+| 查看详情 | 抽屉展示完整信息和图片 |
+| 重新上传 | 处理失败的记录可重新上传 |
+| 删除 | 待处理记录可删除 |
+| 追加图片 | `AppendImages` 组件为已有记录追加图片 |
+
+**状态视觉**：
+
+| 状态 | 标签颜色 | 操作 |
+|------|---------|------|
+| 处理中 | 灰色/蓝色 | 等待，可删除 |
+| 已识别为错题 | 绿色 | 查看详情，不可删除 |
+| 已识别为作业 | 蓝色 | 查看详情（含得分/评语），不可删除 |
+| 处理失败 | 红色/橙色 | 重新上传 / 删除 |
+
+### 4. 学生选择器
+
+| 功能 | 说明 |
+|------|------|
+| 多学生切换 | 一个 Identity 账户可关联多个学生 |
+| 默认学生 | 自动选择 `isDefault=true` 的学生 |
+| 记忆选择 | localStorage 记住最后选中的学生 |
+| 设置默认 | 调用 `/api/student/set-default` 设置默认学生 |
+
+### 5. 教师门户跳转
+
+| 功能 | 说明 |
+|------|------|
+| 按钮显示 | 仅 `isTeacher=true` 时显示"我是老师"按钮 |
+| SSO 跳转 | 通过 POST 表单提交 refreshToken 到教师门户 |
+| 配置获取 | 先调用 `/api/auth/teacher-portal-config` 获取门户 URL |
+
+---
+
+## API 调用汇总
+
+| API | 方法 | 说明 |
+|-----|------|------|
+| `/api/auth/sms-login` | POST | 短信验证码登录 |
+| `/api/auth/send-sms-code` | POST | 发送验证码 |
+| `/api/auth/me` | GET | 获取当前用户信息 |
+| `/api/auth/check-teacher` | GET | 检查教师身份 |
+| `/api/auth/teacher-portal-config` | GET | 获取教师门户配置 |
+| `/api/auth/sso` | POST | SSO 跳转（由教师门户处理） |
+| `/api/student/set-default` | POST | 设置默认学生 |
+| `/api/image/upload-part` | POST | 分片上传图片 |
+| `/api/image/upload` | POST | 完成上传 |
+| `/api/image/check` | POST | 检查图片是否已存在 |
+| `/api/image/?path=...` | GET | 获取图片 |
+
+---
+
+## 核心类型定义
+
+```typescript
+interface Student {
+  id: string; name: string; grade?: string; gradeName?: string;
+  school?: string; isDefault: boolean;
+}
+
+interface UserInfo {
+  id: string; phone: string; [key: string]: unknown;
+}
+
+interface LoginCredentials {
+  phone: string; code: string;
+}
+
+interface LoginResponse {
+  success: boolean; message?: string; accessToken: string;
+  refreshToken?: string; userInfo: UserInfo; students: Student[];
+  hasStudent: boolean;
+}
+
+interface RecordItem {
+  id: string; recordType?: string; type?: string; status: string;
+  taskType?: string; thumbnailUrl?: string; imageUrl?: string;
+  imageCount: number; subject?: string; grade?: string;
+  gradeName?: string; comments?: string; description?: string;
+  failReason?: string; pdfUrl?: string; title?: string;
+  imageUrls?: string[]; thumbnailUrls?: string[];
+  homeworkInfo?: { score: number; teacherComment?: string; correctedAt?: string; };
+  createdAt: string; [key: string]: unknown;
+}
+
+type PendingAction = 'view-list' | 'upload' | null;
+```
+
+---
+
+## 设计规范
+
+- **UI 风格**：移动端优先，纯手写 CSS，无第三方 UI 库
+- **背景**：`FloatingParticles` 浮动粒子动效
+- **交互**：Tab 切换使用 `Transition` 动画（fade-slide）
+- **Toast**：自定义 `ToastDisplay` 组件，替代 alert
+- **抽屉**：`RecordDetail` 使用自定义抽屉展示
+- **响应式**：适配移动端和桌面端
+- **认证**：JWT Token 存 localStorage，所有 API 请求通过 `apiFetch` 自动附加 Authorization Header
