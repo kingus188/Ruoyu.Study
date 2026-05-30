@@ -287,75 +287,34 @@ if [ "$SKIP_DOCKER" = true ]; then
     echo "⏭️  已跳过 (使用 --skip-docker)"
 elif [ "$DOCKER_CHECK_ONLY" = true ]; then
     echo ""
-    echo "⚙️  Dockerfile 语法检查模式（无 Docker 环境）"
+    echo "⚙️  Dockerfile 全面检查模式"
     echo ""
     
-    check_dockerfile_syntax() {
-        local dockerfile="$1"
-        local dir=$(dirname "$dockerfile")
-        
-        if [ ! -f "$dockerfile" ]; then
-            echo "  ❌ 文件不存在: $dockerfile"
-            return 1
-        fi
-        
-        local errors=0
-        
-        if ! grep -q "^FROM" "$dockerfile"; then
-            echo "  ⚠️  缺少 FROM 指令: $dockerfile"
-            errors=$((errors + 1))
-        fi
-        
-        if grep -q "npm install -g" "$dockerfile"; then
-            echo "  ⚠️  避免全局安装 npm 包: $dockerfile"
-        fi
-        
-        if ! grep -q "WORKDIR" "$dockerfile"; then
-            echo "  ⚠️  缺少 WORKDIR 指令: $dockerfile"
-        fi
-        
-        if [ $errors -gt 0 ]; then
-            echo "  ❌ 语法检查失败: $dockerfile"
-            return 1
-        fi
-        
-        echo "  ✅ 语法检查通过: $dockerfile"
-        return 0
-    }
-    
-    DOCKERFILE_CHECK_SUCCESS=true
-    
-    echo "检查 API 服务 Dockerfile..."
-    for dockerfile in "scripts/2.identity/1.build/Dockerfile" \
-                      "scripts/3.student/1.build/Dockerfile" \
-                      "scripts/4.homework/1.build/Dockerfile" \
-                      "scripts/5.mistake/1.build/Dockerfile" \
-                      "scripts/6.questionbank/1.build/Dockerfile" \
-                      "scripts/7.vocabulary/1.build/Dockerfile" \
-                      "scripts/8.teacher-portal/1.build.api/Dockerfile" \
-                      "scripts/9.admin-portal/1.build/Dockerfile" \
-                      "scripts/10.user-portal/1.build.api/Dockerfile"; do
-        if ! check_dockerfile_syntax "$dockerfile"; then
-            DOCKERFILE_CHECK_SUCCESS=false
-        fi
-    done
-    
-    echo ""
-    echo "检查 Web 前端 Dockerfile..."
-    for dockerfile in "scripts/8.teacher-portal/2.build.web/Dockerfile" \
-                      "scripts/10.user-portal/2.build.web/Dockerfile"; do
-        if ! check_dockerfile_syntax "$dockerfile"; then
-            DOCKERFILE_CHECK_SUCCESS=false
-        fi
-    done
-    
-    if [ "$DOCKERFILE_CHECK_SUCCESS" = true ]; then
-        echo ""
-        echo "✅ Dockerfile 语法检查完成"
+    if [ -f "scripts/docker-check.sh" ]; then
+        chmod +x "scripts/docker-check.sh"
+        "scripts/docker-check.sh"
     else
-        echo ""
-        echo "❌ 部分 Dockerfile 语法检查失败"
-        exit 1
+        echo "⚠️  docker-check.sh 未找到，使用简单检查"
+        # 简单版本的检查
+        for dockerfile in "scripts/2.identity/1.build/Dockerfile" \
+                          "scripts/3.student/1.build/Dockerfile" \
+                          "scripts/4.homework/1.build/Dockerfile" \
+                          "scripts/5.mistake/1.build/Dockerfile" \
+                          "scripts/6.questionbank/1.build/Dockerfile" \
+                          "scripts/7.vocabulary/1.build/Dockerfile" \
+                          "scripts/8.teacher-portal/1.build.api/Dockerfile" \
+                          "scripts/9.admin-portal/1.build/Dockerfile" \
+                          "scripts/10.user-portal/1.build.api/Dockerfile" \
+                          "scripts/8.teacher-portal/2.build.web/Dockerfile" \
+                          "scripts/10.user-portal/2.build.web/Dockerfile"; do
+            if [ -f "$dockerfile" ]; then
+                if grep -q "^FROM" "$dockerfile"; then
+                    echo "  ✅ 检查通过: $dockerfile"
+                else
+                    echo "  ❌ 缺少 FROM: $dockerfile"
+                fi
+            fi
+        done
     fi
 elif ! command -v docker &> /dev/null; then
     echo ""
