@@ -11,6 +11,7 @@ SKIP_DOCKER=false
 SKIP_TESTS=false
 SKIP_E2E=false
 SKIP_INTEGRATION=false
+DOCKER_CHECK_ONLY=false
 SHOW_HELP=false
 
 print_usage() {
@@ -18,6 +19,7 @@ print_usage() {
     echo ""
     echo "选项:"
     echo "  --skip-docker        跳过 Docker 镜像构建检查"
+    echo "  --docker-check-only  仅检查 Dockerfile 语法，不实际构建"
     echo "  --skip-tests         跳过单元测试检查"
     echo "  --skip-e2e           跳过端到端测试检查"
     echo "  --skip-integration   跳过集成测试检查（默认启用）"
@@ -26,6 +28,7 @@ print_usage() {
     echo "示例:"
     echo "  $0                 运行所有检查（编译 + 单元测试 + Docker + E2E）"
     echo "  $0 --skip-docker  跳过 Docker 构建"
+    echo "  $0 --docker-check-only  仅验证 Dockerfile 语法（无 Docker 环境）"
     echo "  $0 --skip-e2e    跳过 E2E 测试"
     echo "  $0 --skip-integration  只运行纯单元测试"
 }
@@ -34,6 +37,10 @@ while [[ $# -gt 0 ]]; do
     case $1 in
         --skip-docker)
             SKIP_DOCKER=true
+            shift
+            ;;
+        --docker-check-only)
+            DOCKER_CHECK_ONLY=true
             shift
             ;;
         --skip-tests)
@@ -278,10 +285,87 @@ echo "=========================================="
 if [ "$SKIP_DOCKER" = true ]; then
     echo ""
     echo "⏭️  已跳过 (使用 --skip-docker)"
+elif [ "$DOCKER_CHECK_ONLY" = true ]; then
+    echo ""
+    echo "⚙️  Dockerfile 语法检查模式（无 Docker 环境）"
+    echo ""
+    
+    check_dockerfile_syntax() {
+        local dockerfile="$1"
+        local dir=$(dirname "$dockerfile")
+        
+        if [ ! -f "$dockerfile" ]; then
+            echo "  ❌ 文件不存在: $dockerfile"
+            return 1
+        fi
+        
+        local errors=0
+        
+        if ! grep -q "^FROM" "$dockerfile"; then
+            echo "  ⚠️  缺少 FROM 指令: $dockerfile"
+            errors=$((errors + 1))
+        fi
+        
+        if grep -q "npm install -g" "$dockerfile"; then
+            echo "  ⚠️  避免全局安装 npm 包: $dockerfile"
+        fi
+        
+        if ! grep -q "WORKDIR" "$dockerfile"; then
+            echo "  ⚠️  缺少 WORKDIR 指令: $dockerfile"
+        fi
+        
+        if [ $errors -gt 0 ]; then
+            echo "  ❌ 语法检查失败: $dockerfile"
+            return 1
+        fi
+        
+        echo "  ✅ 语法检查通过: $dockerfile"
+        return 0
+    }
+    
+    DOCKERFILE_CHECK_SUCCESS=true
+    
+    echo "检查 API 服务 Dockerfile..."
+    for dockerfile in "scripts/2.identity/1.build/Dockerfile" \
+                      "scripts/3.student/1.build/Dockerfile" \
+                      "scripts/4.homework/1.build/Dockerfile" \
+                      "scripts/5.mistake/1.build/Dockerfile" \
+                      "scripts/6.questionbank/1.build/Dockerfile" \
+                      "scripts/7.vocabulary/1.build/Dockerfile" \
+                      "scripts/8.teacher-portal/1.build.api/Dockerfile" \
+                      "scripts/9.admin-portal/1.build/Dockerfile" \
+                      "scripts/10.user-portal/1.build.api/Dockerfile"; do
+        if ! check_dockerfile_syntax "$dockerfile"; then
+            DOCKERFILE_CHECK_SUCCESS=false
+        fi
+    done
+    
+    echo ""
+    echo "检查 Web 前端 Dockerfile..."
+    for dockerfile in "scripts/8.teacher-portal/2.build.web/Dockerfile" \
+                      "scripts/10.user-portal/2.build.web/Dockerfile"; do
+        if ! check_dockerfile_syntax "$dockerfile"; then
+            DOCKERFILE_CHECK_SUCCESS=false
+        fi
+    done
+    
+    if [ "$DOCKERFILE_CHECK_SUCCESS" = true ]; then
+        echo ""
+        echo "✅ Dockerfile 语法检查完成"
+    else
+        echo ""
+        echo "❌ 部分 Dockerfile 语法检查失败"
+        exit 1
+    fi
 elif ! command -v docker &> /dev/null; then
     echo ""
     echo "⚠️  Docker 未安装或不可用，跳过此检查"
-    echo "   如需验证 Docker 构建，请先安装 Docker"
+    echo "   如需验证 Dockerfile 语法，请使用 --docker-check-only"
+    echo "   或使用 --skip-docker 跳过此检查"
+elif ! docker info &> /dev/null; then
+    echo ""
+    echo "⚠️  Docker 服务未运行，跳过此检查"
+    echo "   如需验证 Dockerfile 语法，请使用 --docker-check-only"
     echo "   或使用 --skip-docker 跳过此检查"
 else
     FAILED_STAGE="阶段 3: Docker 镜像构建"
