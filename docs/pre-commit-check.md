@@ -109,26 +109,43 @@ cd teacher_portal/frontend && npm run build
 
 ---
 
-## 阶段2：单元测试
+## 阶段2：单元测试和集成测试
 
 ### 目标
-确保所有单元测试通过。
+确保所有单元测试和集成测试通过。
+
+### 测试分类
+
+#### 单元测试
+- **定义**：测试单个类或函数，使用 Mock 依赖，不依赖外部系统
+- **特点**：运行快速、独立、可重复
+- **要求**：必须 100% 可在本地环境运行
+
+#### 集成测试
+- **定义**：测试多个组件的集成，可能依赖外部服务（数据库、gRPC、OSS）
+- **特点**：可能需要特殊环境，运行时间较长
+- **注意**：可使用 `--skip-integration` 跳过
 
 ### 验证内容
 
-#### 后端测试项目
+#### 单元测试项目
 | 序号 | 测试项目路径 | 说明 |
 |------|-------------|------|
 | 1 | `admin_portal/test/Admin.WebApi.Tests/` | 管理门户测试 |
-| 2 | `backend/QuantumZhou.Identity/test/` | 身份认证测试 |
+| 2 | `backend/QuantumZhou.Identity/test/QuantumZhou.Identity.Tests/` | 身份认证单元测试 |
 | 3 | `backend/ruoyu.common/test/` | 公共库测试 |
 | 4 | `backend/ruoyu.mistake/test/` | 错题服务测试 |
 | 5 | `backend/ruoyu.questionBank/test/` | 题库服务测试 |
 | 6 | `backend/ruoyu.student/test/` | 学生服务测试 |
 | 7 | `backend/ruoyu.vocabulary/test/` | 词汇服务测试 |
 | 8 | `backend/ruoyu.homework/test/` | 作业服务测试 |
-| 9 | `user_portal/test/` | 用户门户测试 |
-| 10 | `teacher_portal/test/` | 教师门户测试 |
+| 9 | `teacher_portal/test/TeacherWebApi.Tests/` | 教师门户测试 |
+
+#### 集成测试项目
+| 序号 | 测试项目路径 | 说明 |
+|------|-------------|------|
+| 1 | `backend/QuantumZhou.Identity/test/QuantumZhou.Identity.IntegrationTests/` | 身份认证集成测试 |
+| 2 | `user_portal/test/WebApi.Tests/` | 用户门户集成测试 |
 
 ### 命令
 
@@ -357,3 +374,102 @@ chmod +x .git/hooks/pre-commit
 - `scripts/verify.ps1` - Windows 本地代码验证
 - `coverage.sh` - 代码覆盖率测试
 - `coverage.ps1` - Windows 代码覆盖率测试
+
+---
+
+## 检查报告格式要求
+
+### 总体要求
+每次运行完整代码库检查时，必须按照以下格式输出报告，包含以下动作：
+
+1. **编译结果**
+2. **Docker 构建检查**
+3. **单元测试结果**
+4. **集成测试结果**
+5. **E2E 测试结果**
+
+### 报告格式
+
+```markdown
+## 📊 检查报告
+
+### 检查概要
+| 检查项 | 状态 |
+|--------|------|
+| 后端编译 | ✅ 成功 |
+| 前端编译 | ⚠️ 部分通过 |
+| 单元测试 | ⚠️ 部分通过 |
+| 集成测试 | ⚠️ 部分通过 |
+| Docker 构建 | ⏭️ 跳过 |
+| E2E 测试 | ⏭️ 跳过 |
+
+---
+
+### 1. 编译结果
+**后端编译：**
+- ✅ QuantumZhou.Identity
+- ✅ Ruoyu.Student
+- ✅ ... (全部项目列表)
+
+**前端编译：**
+- ✅ Admin Portal
+- ⚠️ User Portal (Node 版本不满足要求)
+- ⚠️ Teacher Portal (Node 版本不满足要求)
+
+---
+
+### 2. Docker 构建检查
+**状态：** ⏭️ 跳过
+**说明：** 使用 --skip-docker 跳过
+
+---
+
+### 3. 单元测试结果
+| 测试项目 | 结果 | 通过/总数 |
+|----------|------|-----------|
+| QuantumZhou.Identity.Tests | ✅ 成功 | 130/135 |
+| Ruoyu.Student.Domain.Tests | ✅ 成功 | 全部通过 |
+| ... | ... | ... |
+
+---
+
+### 4. 集成测试结果
+| 测试项目 | 结果 | 通过/总数 |
+|----------|------|-----------|
+| QuantumZhou.Identity.IntegrationTests | ❌ 失败 | 0/5 |
+| User Portal WebApi.Tests | ❌ 失败 | 8/16 |
+
+---
+
+### 5. E2E 测试结果
+**状态：** ⏭️ 跳过
+
+---
+
+### 需要修复的问题
+1. [问题描述]
+   - 建议：[修复建议]
+   - 相关文件：[文件路径]
+
+---
+
+### 总结
+**总体状态：** ⚠️ 部分通过
+**建议：** [下一步行动建议]
+```
+
+### 状态符号定义
+- ✅ 成功：该检查项完全通过
+- ❌ 失败：该检查项有严重问题，必须修复
+- ⚠️ 部分通过：该检查项有警告或部分问题
+- ⏭️ 跳过：该检查项被跳过
+
+### 报告使用场景
+1. **提交前检查：** 开发者运行检查后生成报告
+2. **CI/CD 输出：** CI/CD 环境运行完整检查后的报告
+3. **代码审查：** PR 时附带上检查报告
+
+### 报告保存位置
+- 开发者本地：临时输出，不保存
+- CI/CD：保存为 artifacts，文件名为 `check-report-YYYY-MM-DD-HH-MM-SS.md`
+- PR 评论：作为 PR 评论发布

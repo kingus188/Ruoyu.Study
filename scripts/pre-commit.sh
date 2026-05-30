@@ -10,21 +10,24 @@ CONFIGURATION=Release
 SKIP_DOCKER=false
 SKIP_TESTS=false
 SKIP_E2E=false
+SKIP_INTEGRATION=false
 SHOW_HELP=false
 
 print_usage() {
     echo "用法: $0 [选项]"
     echo ""
     echo "选项:"
-    echo "  --skip-docker    跳过 Docker 镜像构建检查"
-    echo "  --skip-tests     跳过单元测试检查"
-    echo "  --skip-e2e       跳过端到端测试检查"
-    echo "  --help, -h       显示此帮助信息"
+    echo "  --skip-docker        跳过 Docker 镜像构建检查"
+    echo "  --skip-tests         跳过单元测试检查"
+    echo "  --skip-e2e           跳过端到端测试检查"
+    echo "  --skip-integration   跳过集成测试检查（默认启用）"
+    echo "  --help, -h           显示此帮助信息"
     echo ""
     echo "示例:"
-    echo "  $0                 运行所有检查（编译 + 测试 + Docker + E2E）"
+    echo "  $0                 运行所有检查（编译 + 单元测试 + Docker + E2E）"
     echo "  $0 --skip-docker  跳过 Docker 构建"
     echo "  $0 --skip-e2e    跳过 E2E 测试"
+    echo "  $0 --skip-integration  只运行纯单元测试"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -39,6 +42,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --skip-e2e)
             SKIP_E2E=true
+            shift
+            ;;
+        --skip-integration)
+            SKIP_INTEGRATION=true
             shift
             ;;
         --help|-h)
@@ -182,7 +189,6 @@ fi
 echo ""
 echo "✅ 阶段 1 完成: 后端编译成功"
 echo ""
-
 echo "=========================================="
 echo "阶段 2: 单元测试"
 echo "=========================================="
@@ -195,7 +201,7 @@ else
     echo ""
     echo "运行单元测试..."
     
-    TEST_PROJECTS=(
+    UNIT_TEST_PROJECTS=(
         "admin_portal/test/Admin.WebApi.Tests/Admin.WebApi.Tests.csproj"
         "backend/QuantumZhou.Identity/test/QuantumZhou.Identity.Tests.csproj"
         "backend/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj"
@@ -204,16 +210,21 @@ else
         "backend/ruoyu.student/test/Ruoyu.Study.Student.Domain.Tests/Ruoyu.Study.Student.Domain.Tests.csproj"
         "backend/ruoyu.vocabulary/test/Ruoyu.Study.Vocabulary.Domain.Tests/Ruoyu.Study.Vocabulary.Domain.Tests.csproj"
         "backend/ruoyu.homework/test/Ruoyu.Study.Homework.Domain.Tests/Ruoyu.Study.Homework.Domain.Tests.csproj"
-        "user_portal/test/WebApi.Tests/WebApi.Tests.csproj"
         "teacher_portal/test/TeacherWebApi.Tests/TeacherWebApi.Tests.csproj"
     )
     
+    INTEGRATION_TEST_PROJECTS=(
+        "backend/QuantumZhou.Identity/QuantumZhou.Identity.IntegrationTests/QuantumZhou.Identity.IntegrationTests.csproj"
+        "user_portal/test/WebApi.Tests/WebApi.Tests.csproj"
+    )
+    
     ALL_TESTS_SUCCESS=true
-    for project in "${TEST_PROJECTS[@]}"; do
+    
+    for project in "${UNIT_TEST_PROJECTS[@]}"; do
         if [ -f "$project" ]; then
             project_name=$(basename $(dirname $(dirname "$project")))
             echo ""
-            echo "  测试: $project_name"
+            echo "  测试: $project_name (单元测试)"
             if dotnet test "$project" --configuration $CONFIGURATION --no-build --verbosity minimal; then
                 echo "  ✅ 成功"
             else
@@ -225,6 +236,30 @@ else
             fi
         fi
     done
+    
+    if [ "$SKIP_INTEGRATION" = false ]; then
+        echo ""
+        echo "运行集成测试..."
+        for project in "${INTEGRATION_TEST_PROJECTS[@]}"; do
+            if [ -f "$project" ]; then
+                project_name=$(basename $(dirname $(dirname "$project")))
+                echo ""
+                echo "  测试: $project_name (集成测试)"
+                if dotnet test "$project" --configuration $CONFIGURATION --no-build --verbosity minimal; then
+                    echo "  ✅ 成功"
+                else
+                    echo "  ❌ 失败"
+                    ALL_TESTS_SUCCESS=false
+                    FAILED_ERROR="测试失败: $project"
+                    FAILED_SUGGESTIONS+=("运行 'dotnet test $project' 查看失败的测试")
+                    FAILED_SUGGESTIONS+=("集成测试依赖外部服务，可能需要特殊环境")
+                fi
+            fi
+        done
+    else
+        echo ""
+        echo "⏭️  已跳过集成测试 (使用 --skip-integration)"
+    fi
     
     if [ "$ALL_TESTS_SUCCESS" = true ]; then
         echo ""
