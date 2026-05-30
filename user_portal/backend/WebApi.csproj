@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="WebApi.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\backend\ruoyu.mistake\src\Contract\Ruoyu.Study.Mistake.Contract.csproj" />
     <ProjectReference Include="..\..\backend\ruoyu.common\src\Ruoyu.Study.Common\Ruoyu.Study.Common.csproj" />
     <ProjectReference Include="..\..\backend\QuantumZhou.Identity\backend\Contract\QuantumZhou.Identity.Contract.csproj" />

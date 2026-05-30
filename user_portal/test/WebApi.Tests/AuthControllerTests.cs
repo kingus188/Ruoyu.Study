@@ -1,0 +1,175 @@
+using System.Net.Http.Json;
+using FluentAssertions;
+using Grpc.Core;
+using Moq;
+using QuantumZhou.Identity.Contract.Protos;
+using Ruoyu.Study.Student.Contract.Protos;
+using WebApi.Models;
+using Xunit;
+
+namespace WebApi.Tests;
+
+public class AuthControllerTests : TestBase
+{
+    public AuthControllerTests(CustomWebApplicationFactory factory) : base(factory)
+    {
+    }
+
+    [Fact]
+    public async Task SendSmsCode_WithValidPhone_ReturnsSuccess()
+    {
+        // Arrange
+        var request = new SmsSendCodeRequest { Phone = "13800138000" };
+
+        // Act
+        var response = await Client.PostAsJsonAsync("/api/auth/send-sms-code", request);
+
+        // Assert
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        result.GetProperty("success").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SendSmsCode_WithInvalidPhone_ReturnsBadRequest()
+    {
+        // Arrange
+        var request = new SmsSendCodeRequest { Phone = "123" };
+
+        // Act
+        var response = await Client.PostAsJsonAsync("/api/auth/send-sms-code", request);
+
+        // Assert
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+  public async Task SmsLogin_WithValidCredentials_ReturnsSuccess()
+  {
+    // Arrange
+    var loginRequest = new SmsLoginRequest { Phone = "13800138000", Code = "123456" };
+
+    var tokenResponse = new TokenResponse
+    {
+      Success = true,
+      Message = "Success",
+      AccessToken = "test-access-token",
+      RefreshToken = "test-refresh-token",
+      ExpiresIn = 3600,
+      ExpiresAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+      UserInfo = new QuantumZhou.Identity.Contract.Protos.UserInfo
+      {
+        UserId = "test-user-id",
+        Username = "test-user",
+        AuthMethod = "sms"
+      }
+    };
+
+    Factory.MockAuthClient
+        .Setup(x => x.GetTokenAsync(
+            It.IsAny<GetTokenRequest>(),
+            It.IsAny<CallOptions>()))
+        .Returns(GrpcMockHelper.CreateAsyncUnaryCall(tokenResponse));
+
+    var studentResponse = new StudentListResponse();
+    studentResponse.Students.Add(new StudentDto
+    {
+      Id = "student-1",
+      Name = "张三",
+      Grade = Ruoyu.Study.Student.Contract.Protos.Grade.Primary1,
+      IsDefault = true
+    });
+
+    Factory.MockStudentManagementClient
+        .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
+            It.IsAny<GetStudentsByAccountIdRequest>(),
+            It.IsAny<CallOptions>()))
+        .Returns(GrpcMockHelper.CreateAsyncUnaryCall(studentResponse));
+
+    // Act
+    var response = await Client.PostAsJsonAsync("/api/auth/sms-login", loginRequest);
+
+    // Assert
+    response.EnsureSuccessStatusCode();
+    var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
+    result.Should().NotBeNull();
+    result!.Success.Should().BeTrue();
+    result.AccessToken.Should().Be("test-access-token");
+    result.HasStudent.Should().BeTrue();
+    result.Students.Should().HaveCount(1);
+  }
+
+    [Fact]
+  public async Task Me_WithValidToken_ReturnsUserInfo()
+  {
+    // Arrange
+    SetupAuthenticatedClient();
+
+    var studentResponse = new StudentListResponse();
+    studentResponse.Students.Add(new StudentDto
+    {
+      Id = "student-1",
+      Name = "张三",
+      Grade = Ruoyu.Study.Student.Contract.Protos.Grade.Primary1,
+      IsDefault = true
+    });
+
+    Factory.MockStudentManagementClient
+        .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
+            It.IsAny<GetStudentsByAccountIdRequest>(),
+            It.IsAny<CallOptions>()))
+        .Returns(GrpcMockHelper.CreateAsyncUnaryCall(studentResponse));
+
+    // Act
+    var response = await Client.GetAsync("/api/auth/me");
+
+    // Assert
+    response.EnsureSuccessStatusCode();
+    var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
+    result.Should().NotBeNull();
+    result!.Success.Should().BeTrue();
+    result.UserInfo.Should().NotBeNull();
+    result.UserInfo!.UserId.Should().Be("test-user-id");
+  }
+
+    [Fact]
+    public async Task Me_WithoutToken_ReturnsUnauthorized()
+    {
+        // Arrange
+        // No authentication setup
+
+        // Act
+        var response = await Client.GetAsync("/api/auth/me");
+
+        // Assert
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task CheckTeacher_WithValidToken_ReturnsResult()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+
+        // Act
+        var response = await Client.GetAsync("/api/auth/check-teacher");
+
+        // Assert
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        result.GetProperty("isTeacher").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetTeacherPortalConfig_ReturnsConfig()
+    {
+        // Arrange
+        // Act
+        var response = await Client.GetAsync("/api/auth/teacher-portal-config");
+
+        // Assert
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        result.GetProperty("ssoPath").GetString().Should().NotBeNullOrEmpty();
+    }
+}

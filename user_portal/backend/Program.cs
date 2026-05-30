@@ -192,3 +192,5 @@ app.MapGet("/", () => "User WebApi is running.").AllowAnonymous();
 app.MapGet("/health", () => Results.Ok("healthy")).AllowAnonymous();
 
 app.Run();
+
+public partial class Program { }
