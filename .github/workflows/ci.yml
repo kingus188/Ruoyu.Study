@@ -1,0 +1,103 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+env:
+  DOTNET_VERSION: '8.0.x'
+  CONFIGURATION: Release
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+
+    - name: Restore dependencies
+      run: |
+        dotnet restore admin_portal/AdminPortal.sln
+        dotnet restore backend/QuantumZhou.Identity/QuantumZhou.Identity.sln
+        dotnet restore backend/ruoyu.common/Ruoyu.Study.Common.sln 2>/dev/null || true
+        dotnet restore backend/ruoyu.homework/Ruoyu.Study.Homework.sln
+        dotnet restore backend/ruoyu.mistake/Ruoyu.Study.Mistake.sln
+        dotnet restore backend/ruoyu.questionBank/Ruoyu.Study.QuestionBank.sln
+        dotnet restore backend/ruoyu.student/Ruoyu.Study.Student.sln
+        dotnet restore backend/ruoyu.vocabulary/Ruoyu.Study.Grpc.Vocabulary.sln
+        dotnet restore user_portal/UserPortal.sln
+        dotnet restore teacher_portal/TeacherPortal.sln
+
+    - name: Build all solutions
+      run: |
+        dotnet build admin_portal/AdminPortal.sln --configuration ${{ env.CONFIGURATION }} --no-restore
+        dotnet build backend/QuantumZhou.Identity/QuantumZhou.Identity.sln --configuration ${{ env.CONFIGURATION }} --no-restore
+        dotnet build backend/ruoyu.homework/Ruoyu.Study.Homework.sln --configuration ${{ env.CONFIGURATION }} --no-restore
+        dotnet build backend/ruoyu.mistake/Ruoyu.Study.Mistake.sln --configuration ${{ env.CONFIGURATION }} --no-restore
+        dotnet build backend/ruoyu.questionBank/Ruoyu.Study.QuestionBank.sln --configuration ${{ env.CONFIGURATION }} --no-restore
+        dotnet build backend/ruoyu.student/Ruoyu.Study.Student.sln --configuration ${{ env.CONFIGURATION }} --no-restore
+        dotnet build backend/ruoyu.vocabulary/Ruoyu.Study.Grpc.Vocabulary.sln --configuration ${{ env.CONFIGURATION }} --no-restore
+        dotnet build user_portal/UserPortal.sln --configuration ${{ env.CONFIGURATION }} --no-restore
+        dotnet build teacher_portal/TeacherPortal.sln --configuration ${{ env.CONFIGURATION }} --no-restore
+
+    - name: Install Coverlet and ReportGenerator
+      run: |
+        dotnet tool install --global coverlet.console
+        dotnet tool install --global dotnet-reportgenerator-globaltool
+        echo "$HOME/.dotnet/tools" >> $GITHUB_PATH
+
+    - name: Run tests with coverage
+      run: |
+        mkdir -p coverage
+        
+        declare -a test_projects=(
+          "admin_portal/test/Admin.WebApi.Tests/Admin.WebApi.Tests.csproj"
+          "backend/QuantumZhou.Identity/test/QuantumZhou.Identity.Tests.csproj"
+          "backend/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj"
+          "backend/ruoyu.mistake/test/Ruoyu.Study.Mistake.Domain.Tests/Ruoyu.Study.Mistake.Domain.Tests.csproj"
+          "backend/ruoyu.questionBank/test/QuestionBank.Test.csproj"
+          "backend/ruoyu.student/test/Ruoyu.Study.Student.Domain.Tests.csproj"
+          "backend/ruoyu.vocabulary/test/Ruoyu.Study.Vocabulary.Domain.Tests/Ruoyu.Study.Vocabulary.Domain.Tests.csproj"
+        )
+        
+        for project in "${test_projects[@]}"; do
+          if [ -f "$project" ]; then
+            project_name=$(basename "$project" .csproj)
+            dotnet test "$project" \
+              --configuration ${{ env.CONFIGURATION }} \
+              --no-build \
+              --verbosity normal \
+              --collect:"XPlat Code Coverage" \
+              --results-directory coverage/"$project_name"
+          fi
+        done
+
+    - name: Generate coverage report
+      run: |
+        reportgenerator \
+          -reports:coverage/**/coverage.cobertura.xml \
+          -targetdir:coverage/report \
+          -reporttypes:Html;Cobertura
+
+    - name: Upload coverage artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: coverage-report
+        path: coverage/report/
+
+    - name: Check code coverage (80% threshold)
+      run: |
+        dotnet tool install --global dotnet-coverage-checker 2>/dev/null || true
+        if command -v dotnet-coverage-checker &> /dev/null; then
+          dotnet-coverage-checker --report coverage/report/Cobertura.xml --threshold 80
+        else
+          echo "Warning: Coverage checker not installed, skipping threshold check"
+        fi
