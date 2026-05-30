@@ -119,8 +119,6 @@ echo "=========================================="
 echo "阶段 1: 代码编译验证"
 echo "=========================================="
 
-FAILED_STAGE="阶段 1: 代码编译验证"
-
 SOLUTIONS=(
     "backend/QuantumZhou.Identity/QuantumZhou.Identity.sln"
     "backend/ruoyu.student/Ruoyu.Study.Student.sln"
@@ -164,6 +162,7 @@ for sln in "${SOLUTIONS[@]}"; do
 done
 
 if [ "$ALL_BUILD_SUCCESS" = false ]; then
+    FAILED_STAGE="阶段 1: 代码编译验证"
     exit 1
 fi
 
@@ -204,7 +203,6 @@ if [ "$SKIP_TESTS" = true ]; then
     echo ""
     echo "⏭️  已跳过"
 else
-    FAILED_STAGE="阶段 2: 单元测试"
     echo ""
     echo "运行单元测试..."
     
@@ -272,6 +270,7 @@ else
         echo ""
         echo "✅ 阶段 2 完成: 所有测试通过"
     else
+        FAILED_STAGE="阶段 2: 单元测试"
         exit 1
     fi
 fi
@@ -327,7 +326,6 @@ elif ! docker info &> /dev/null; then
     echo "   如需验证 Dockerfile 语法，请使用 --docker-check-only"
     echo "   或使用 --skip-docker 跳过此检查"
 else
-    FAILED_STAGE="阶段 3: Docker 镜像构建"
     echo ""
     echo "步骤 3.1: 构建 API 服务镜像..."
     
@@ -364,6 +362,7 @@ else
     done
     
     if [ "$DOCKER_SUCCESS" = false ]; then
+        FAILED_STAGE="阶段 3: Docker 镜像构建"
         exit 1
     fi
     
