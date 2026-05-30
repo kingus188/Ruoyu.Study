@@ -9,22 +9,22 @@ CONFIGURATION=Release
 
 SKIP_DOCKER=false
 SKIP_TESTS=false
-INCLUDE_E2E=false
+SKIP_E2E=false
 SHOW_HELP=false
 
 print_usage() {
     echo "用法: $0 [选项]"
     echo ""
     echo "选项:"
-    echo "  --skip-docker      跳过 Docker 镜像构建检查"
-    echo "  --skip-tests       跳过单元测试检查"
-    echo "  --include-e2e      包含端到端测试检查"
-    echo "  --help, -h         显示此帮助信息"
+    echo "  --skip-docker    跳过 Docker 镜像构建检查"
+    echo "  --skip-tests     跳过单元测试检查"
+    echo "  --skip-e2e       跳过端到端测试检查"
+    echo "  --help, -h       显示此帮助信息"
     echo ""
     echo "示例:"
-    echo "  $0                 运行所有检查"
-    echo "  $0 --skip-docker   跳过 Docker 构建"
-    echo "  $0 --include-e2e   包含 E2E 测试"
+    echo "  $0                 运行所有检查（编译 + 测试 + Docker + E2E）"
+    echo "  $0 --skip-docker  跳过 Docker 构建"
+    echo "  $0 --skip-e2e    跳过 E2E 测试"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -37,8 +37,8 @@ while [[ $# -gt 0 ]]; do
             SKIP_TESTS=true
             shift
             ;;
-        --include-e2e)
-            INCLUDE_E2E=true
+        --skip-e2e)
+            SKIP_E2E=true
             shift
             ;;
         --help|-h)
@@ -98,7 +98,7 @@ trap cleanup EXIT
 echo "配置:"
 echo "  - Docker 检查: $([ "$SKIP_DOCKER" = true ] && echo "跳过" || echo "启用")"
 echo "  - 单元测试: $([ "$SKIP_TESTS" = true ] && echo "跳过" || echo "启用")"
-echo "  - E2E 测试: $([ "$INCLUDE_E2E" = true ] && echo "启用" || echo "跳过")"
+echo "  - E2E 测试: $([ "$SKIP_E2E" = true ] && echo "跳过" || echo "启用")"
 echo ""
 
 echo "=========================================="
@@ -297,78 +297,69 @@ echo "=========================================="
 echo "阶段 4: 端到端测试"
 echo "=========================================="
 
-if [ "$INCLUDE_E2E" = false ]; then
+if [ "$SKIP_E2E" = true ]; then
     echo ""
-    echo "⏭️  已跳过 (默认跳过 E2E 测试)"
-    echo "   如需运行 E2E 测试，请使用 --include-e2e 参数"
-    echo ""
-    echo "=========================================="
-    echo "✅ PRE-COMMIT CHECK PASSED"
-    echo "=========================================="
-    echo ""
-    echo "所有检查已通过！可以安全提交代码了。"
-    echo ""
-    exit 0
-fi
-
-FAILED_STAGE="阶段 4: 端到端测试"
-echo ""
-echo "⚠️  E2E 测试需要所有后端服务运行"
-echo "   这可能需要较长时间..."
-echo ""
-
-echo "步骤 4.1: 启动测试服务..."
-if [ -f ".testcode/start-all.sh" ]; then
-    echo "  启动服务 (后台运行)..."
-    nohup .testcode/start-all.sh > .testcode/logs/e2e-startup.log 2>&1 &
-    echo "  等待服务启动 (30秒)..."
-    sleep 30
-    
-    echo "步骤 4.2: 运行 E2E 测试..."
-    
-    E2E_SUCCESS=true
-    
-    if [ -f ".testcode/run_test1.sh" ]; then
-        echo ""
-        echo "  运行: 手动指派错题测试"
-        if .testcode/run_test1.sh; then
-            echo "  ✅ 成功"
-        else
-            echo "  ❌ 失败"
-            E2E_SUCCESS=false
-        fi
-    fi
-    
-    if [ -f ".testcode/run_test2.py" ]; then
-        echo ""
-        echo "  运行: 教师驳回调错题测试"
-        if python3 .testcode/run_test2.py; then
-            echo "  ✅ 成功"
-        else
-            echo "  ❌ 失败"
-            E2E_SUCCESS=false
-        fi
-    fi
-    
-    echo ""
-    echo "步骤 4.3: 清理测试服务..."
-    if [ -f ".testcode/pid_"* ]; then
-        kill $(cat .testcode/pid_*) 2>/dev/null || true
-    fi
-    
-    if [ "$E2E_SUCCESS" = false ]; then
-        FAILED_ERROR="E2E 测试失败"
-        FAILED_SUGGESTIONS+=("检查服务是否正常启动")
-        FAILED_SUGGESTIONS+=("查看 .testcode/logs/ 目录下的日志")
-        FAILED_SUGGESTIONS+=("确保所有依赖服务 (PostgreSQL, Redis, S3) 可用")
-        exit 1
-    fi
-    
-    echo ""
-    echo "✅ 阶段 4 完成: 所有 E2E 测试通过"
+    echo "⏭️  已跳过 (使用 --skip-e2e)"
 else
+    FAILED_STAGE="阶段 4: 端到端测试"
     echo ""
-    echo "⚠️  E2E 测试脚本未找到，跳过此检查"
+    echo "⚠️  E2E 测试需要所有后端服务运行"
+    echo "   这可能需要较长时间..."
+    echo ""
+    
+    echo "步骤 4.1: 启动测试服务..."
+    if [ -f ".testcode/start-all.sh" ]; then
+        echo "  启动服务 (后台运行)..."
+        nohup .testcode/start-all.sh > .testcode/logs/e2e-startup.log 2>&1 &
+        echo "  等待服务启动 (30秒)..."
+        sleep 30
+        
+        echo "步骤 4.2: 运行 E2E 测试..."
+        
+        E2E_SUCCESS=true
+        
+        if [ -f ".testcode/run_test1.sh" ]; then
+            echo ""
+            echo "  运行: 手动指派错题测试"
+            if .testcode/run_test1.sh; then
+                echo "  ✅ 成功"
+            else
+                echo "  ❌ 失败"
+                E2E_SUCCESS=false
+            fi
+        fi
+        
+        if [ -f ".testcode/run_test2.py" ]; then
+            echo ""
+            echo "  运行: 教师驳回调错题测试"
+            if python3 .testcode/run_test2.py; then
+                echo "  ✅ 成功"
+            else
+                echo "  ❌ 失败"
+                E2E_SUCCESS=false
+            fi
+        fi
+        
+        echo ""
+        echo "步骤 4.3: 清理测试服务..."
+        if [ -f ".testcode/pid_"* ]; then
+            kill $(cat .testcode/pid_*) 2>/dev/null || true
+        fi
+        
+        if [ "$E2E_SUCCESS" = false ]; then
+            FAILED_ERROR="E2E 测试失败"
+            FAILED_SUGGESTIONS+=("检查服务是否正常启动")
+            FAILED_SUGGESTIONS+=("查看 .testcode/logs/ 目录下的日志")
+            FAILED_SUGGESTIONS+=("确保所有依赖服务 (PostgreSQL, Redis, S3) 可用")
+            exit 1
+        fi
+        
+        echo ""
+        echo "✅ 阶段 4 完成: 所有 E2E 测试通过"
+    else
+        echo ""
+        echo "⚠️  E2E 测试脚本未找到，跳过此检查"
+    fi
 fi
 
 echo ""

@@ -29,30 +29,35 @@
 ## 提交前检查 (Pre-Commit)
 
 ### 概述
-在提交代码前，建议运行 pre-commit 检查脚本，确保代码质量和系统稳定性。
+在提交代码前，运行 pre-commit 检查脚本，确保代码质量和系统稳定性。
 
-### 检查内容
-1. **代码编译验证** - 所有后端和前端项目能够成功编译
-2. **单元测试** - 所有单元测试通过
-3. **Docker 镜像构建** - 所有 Docker 镜像能够成功构建（需要 Docker 环境）
-4. **端到端测试** - 核心业务流程正常工作（可选，默认跳过）
+**所有检查默认启用**，包括编译、单元测试、Docker 构建和端到端测试。
 
 详细规格请参考：[Pre-Commit Check 规格文档](../pre-commit-check.md)
+
+### 检查内容
+
+| 阶段 | 检查内容 | 默认 |
+|------|---------|------|
+| 阶段 1 | 代码编译验证（后端 + 前端） | ✅ 启用 |
+| 阶段 2 | 单元测试 | ✅ 启用 |
+| 阶段 3 | Docker 镜像构建 | ✅ 启用 |
+| 阶段 4 | 端到端测试 | ✅ 启用 |
 
 ### Mac/Linux 平台
 
 ```bash
-# 运行完整检查（编译 + 测试 + Docker）
+# 运行完整检查（编译 + 测试 + Docker + E2E）
 ./scripts/pre-commit.sh
 
-# 跳过 Docker 构建（推荐，无 Docker 环境时使用）
+# 跳过 Docker 构建（无 Docker 环境时）
 ./scripts/pre-commit.sh --skip-docker
 
-# 包含 E2E 测试
-./scripts/pre-commit.sh --include-e2e
+# 跳过 E2E 测试（仅本地开发时）
+./scripts/pre-commit.sh --skip-e2e
 
-# 仅编译和测试，跳过 Docker
-./scripts/pre-commit.sh --skip-docker --skip-tests false
+# 跳过测试（仅验证编译）
+./scripts/pre-commit.sh --skip-tests
 
 # 查看帮助
 ./scripts/pre-commit.sh --help
@@ -67,22 +72,12 @@
 # 跳过 Docker 构建
 .\scripts\pre-commit.ps1 -SkipDocker
 
-# 包含 E2E 测试
-.\scripts\pre-commit.ps1 -IncludeE2E
+# 跳过 E2E 测试
+.\scripts\pre-commit.ps1 -SkipE2E
 
 # 查看帮助
 .\scripts\pre-commit.ps1 -Help
 ```
-
-### 安装为 Git Hook
-
-```bash
-# Mac/Linux
-cp scripts/pre-commit.sh .git/hooks/pre-commit
-chmod +x .git/hooks/pre-commit
-```
-
-安装后，每次 `git commit` 会自动运行检查。
 
 ### 检查流程
 
@@ -99,7 +94,7 @@ chmod +x .git/hooks/pre-commit
 阶段3: Docker 镜像构建
     │ (失败 → 终止提交)
     ▼
-阶段4: 端到端测试 (可选)
+阶段4: 端到端测试
     │ (失败 → 终止提交)
     ▼
 提交成功

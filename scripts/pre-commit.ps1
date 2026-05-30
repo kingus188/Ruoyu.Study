@@ -1,7 +1,7 @@
 param(
     [switch]$SkipDocker,
     [switch]$SkipTests,
-    [switch]$IncludeE2E,
+    [switch]$SkipE2E,
     [switch]$Help
 )
 
@@ -15,15 +15,15 @@ if ($Help) {
     Write-Host "用法: pre-commit.ps1 [选项]"
     Write-Host ""
     Write-Host "选项:"
-    Write-Host "  -SkipDocker      跳过 Docker 镜像构建检查"
-    Write-Host "  -SkipTests       跳过单元测试检查"
-    Write-Host "  -IncludeE2E      包含端到端测试检查"
-    Write-Host "  -Help            显示此帮助信息"
+    Write-Host "  -SkipDocker   跳过 Docker 镜像构建检查"
+    Write-Host "  -SkipTests    跳过单元测试检查"
+    Write-Host "  -SkipE2E     跳过端到端测试检查"
+    Write-Host "  -Help         显示此帮助信息"
     Write-Host ""
     Write-Host "示例:"
-    Write-Host "  pre-commit.ps1                 运行所有检查"
-    Write-Host "  pre-commit.ps1 -SkipDocker     跳过 Docker 构建"
-    Write-Host "  pre-commit.ps1 -IncludeE2E     包含 E2E 测试"
+    Write-Host "  pre-commit.ps1              运行所有检查（编译 + 测试 + Docker + E2E）"
+    Write-Host "  pre-commit.ps1 -SkipDocker 跳过 Docker 构建"
+    Write-Host "  pre-commit.ps1 -SkipE2E    跳过 E2E 测试"
     exit 0
 }
 
@@ -40,7 +40,7 @@ $FAILED_SUGGESTIONS = @()
 Write-Host "配置:"
 Write-Host "  - Docker 检查: $(if ($SkipDocker) { '跳过' } else { '启用' })"
 Write-Host "  - 单元测试: $(if ($SkipTests) { '跳过' } else { '启用' })"
-Write-Host "  - E2E 测试: $(if ($IncludeE2E) { '启用' } else { '跳过' })"
+Write-Host "  - E2E 测试: $(if ($SkipE2E) { '跳过' } else { '启用' })"
 Write-Host ""
 
 Write-Host "=========================================="
@@ -181,23 +181,15 @@ Write-Host "=========================================="
 Write-Host "阶段 4: 端到端测试"
 Write-Host "=========================================="
 
-if (-not $IncludeE2E) {
+if ($SkipE2E) {
     Write-Host ""
-    Write-Host "⏭️  已跳过 (默认跳过 E2E 测试)"
-    Write-Host "   如需运行 E2E 测试，请使用 -IncludeE2E 参数"
+    Write-Host "⏭️  已跳过 (使用 -SkipE2E)"
+} else {
+    $FAILED_STAGE = "阶段 4: 端到端测试"
     Write-Host ""
-    Write-Host "=========================================="
-    Write-Host "✅ PRE-COMMIT CHECK PASSED"
-    Write-Host "=========================================="
-    Write-Host ""
-    Write-Host "所有检查已通过！可以安全提交代码了。"
-    Write-Host ""
-    exit 0
+    Write-Host "⚠️  E2E 测试在 Windows 上需要手动运行"
+    Write-Host "   请参考 .testcode\ 目录下的测试脚本"
 }
-
-Write-Host ""
-Write-Host "⚠️  E2E 测试在 Windows 上需要手动运行"
-Write-Host "   请参考 .testcode\ 目录下的测试脚本"
 
 Write-Host ""
 Write-Host "=========================================="
