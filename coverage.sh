@@ -17,6 +17,9 @@ declare -a test_projects=(
   "backend/ruoyu.questionBank/test/QuestionBank.Test.csproj"
   "backend/ruoyu.student/test/Ruoyu.Study.Student.Domain.Tests.csproj"
   "backend/ruoyu.vocabulary/test/Ruoyu.Study.Vocabulary.Domain.Tests/Ruoyu.Study.Vocabulary.Domain.Tests.csproj"
+  "backend/ruoyu.homework/test/Ruoyu.Study.Homework.Domain.Tests/Ruoyu.Study.Homework.Domain.Tests.csproj"
+  "user_portal/test/WebApi.Tests/WebApi.Tests.csproj"
+  "teacher_portal/test/TeacherWebApi.Tests/TeacherWebApi.Tests.csproj"
 )
 
 echo "=== 恢复依赖 ==="

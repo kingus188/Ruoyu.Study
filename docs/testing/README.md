@@ -1,11 +1,12 @@
 # 测试文档入口
 
-本文档是 Ruoyu.Study 项目所有测试的统一入口。
+本文档是 Ruoyu.Study 项目所有测试的统一入口。本项目支持跨平台本地测试（Mac/Windows/Linux）。
 
 ## 目录
 
 - [文档导航](#文档导航)
 - [快速开始](#快速开始)
+- [跨平台测试](#跨平台测试)
 - [测试项目列表](#测试项目列表)
 - [CI/CD 状态](#cicd-状态)
 
@@ -24,6 +25,37 @@
 - [题库服务文档](../../backend/ruoyu.questionBank/README.md)
 - [管理门户文档](../../admin_portal/docs/api.md)
 
+## 跨平台测试
+
+本项目支持在 Mac、Windows、Linux 三平台本地测试，无需 CI/CD。
+
+### Mac/Linux 平台
+
+```bash
+# 方式1：直接用 dotnet 命令（最简单）
+dotnet test
+
+# 方式2：一键完整测试 + 覆盖率报告
+chmod +x coverage.sh
+./coverage.sh
+
+# 生成完查看报告
+open coverage/report/index.html
+```
+
+### Windows 平台
+
+```powershell
+# 方式1：直接用 dotnet 命令（最简单）
+dotnet test
+
+# 方式2：一键完整测试 + 覆盖率报告
+.\coverage.ps1
+
+# 生成完查看报告
+Start coverage\report\index.html
+```
+
 ## 快速开始
 
 ### 运行单元测试
@@ -31,7 +63,6 @@
 #### .NET 项目测试
 ```bash
 # 运行所有测试
-cd /Users/phil/Code/git/Ruoyu.Study
 dotnet test
 
 # 运行特定项目测试
@@ -75,9 +106,16 @@ python3 run-multi-subject-test.py
 | 错题服务 | backend/ruoyu.mistake/test/ | 单元测试 | ✅ |
 | 题库服务 | backend/ruoyu.questionBank/test/ | 单元测试 | ✅ |
 | 学生服务 | backend/ruoyu.student/test/ | 单元测试 | ✅ |
+| 作业服务 | backend/ruoyu.homework/test/ | 单元测试 | ✅ |
 | 管理门户 API | admin_portal/test/ | 单元测试 | ✅ |
+| 用户门户 API | user_portal/test/ | 单元测试 | ✅ |
+| 教师门户 API | teacher_portal/test/ | 单元测试 | ✅ |
 | E2E 测试 | .testcode/ | 端到端测试 | 🔄 |
 
 ## CI/CD 状态
 
-待配置 CI/CD 系统后，将在此显示实时构建和测试状态。
+- GitHub Actions: `.github/workflows/ci.yml`（仅作参考）
+- Gitee Go: `.gitee/ci.yml`（可选，需在 Gitee 平台启用）
+
+本地测试优先使用 `coverage.sh` (Mac/Linux) 或 `coverage.ps1` (Windows)。
+
