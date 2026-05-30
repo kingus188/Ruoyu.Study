@@ -682,3 +682,5 @@ app.MapWhen(context =>
     });
 
 app.Run();
+
+public partial class Program { }
