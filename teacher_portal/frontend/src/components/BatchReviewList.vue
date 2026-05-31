@@ -127,7 +127,7 @@
       </button>
     </div>
 
-    <ImageViewer :visible="imageViewerVisible" @close="imageViewerVisible = false" :imageUrl="currentImageUrl" />
+    <ImageViewer :visible="imageViewerVisible" @close="imageViewerVisible = false" :images="currentImages" />
   </div>
 </template>
 
@@ -153,7 +153,7 @@ const pageSize = ref(20)
 const totalPages = ref(0)
 
 const imageViewerVisible = ref(false)
-const currentImageUrl = ref<string | null>(null)
+const currentImages = ref<string[]>([])
 
 const filteredSubjectOptions = computed(() => {
   return enumOptions.value.subjects.filter(opt => teacherSubjects.value.includes(opt.value))
@@ -180,11 +180,16 @@ const toggleSelectAll = () => {
 }
 
 const showImageViewer = (item: EditableReviewItem) => {
+  const images: string[] = []
   if (item.imageUrl) {
-    currentImageUrl.value = resolveImageUrl(item.imageUrl)
-    imageViewerVisible.value = true
+    const url = resolveImageUrl(item.imageUrl)
+    if (url) images.push(url)
   } else if (item.thumbnailUrl) {
-    currentImageUrl.value = resolveImageUrl(item.thumbnailUrl)
+    const url = resolveImageUrl(item.thumbnailUrl)
+    if (url) images.push(url)
+  }
+  if (images.length > 0) {
+    currentImages.value = images
     imageViewerVisible.value = true
   }
 }
