@@ -1,5 +1,5 @@
 <template>
-  <div class="pending-review-wrapper">
+  <div class="batch-review-wrapper">
     <div class="review-stats">
       <div class="review-badge">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -37,7 +37,7 @@
         </span>
         <span class="checkbox-text">全选当前页</span>
       </label>
-      <span class="selected-count" v-if="selectedIds.size > 0">已选 {{ selectedIds.size }} 道</span>
+      <span class="selected-count" v-if="selectedCount > 0">已选 {{ selectedCount }} 道</span>
     </div>
 
     <div class="review-list-container">
@@ -60,21 +60,29 @@
             v-for="(item, index) in itemList"
             :key="item.id"
             class="review-card"
-            :class="{ selected: selectedIds.has(item.id) }"
+            :class="{ selected: item.isSelected }"
             :style="{ '--stagger-index': index }"
           >
-            <div class="review-card-checkbox" @click.prevent="toggleSelect(item.id)">
-              <span class="checkbox-box" :class="{ checked: selectedIds.has(item.id) }">
-                <svg v-if="selectedIds.has(item.id)" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <div class="review-card-checkbox" @click.prevent="toggleSelect(item)">
+              <span class="checkbox-box" :class="{ checked: item.isSelected }">
+                <svg v-if="item.isSelected" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
               </span>
             </div>
-            <div class="review-card-thumb" v-if="item.thumbnailUrl" @click="$emit('review-item', item.id)">
+            <div class="review-card-thumb" v-if="item.thumbnailUrl" @click="showImageViewer(item)">
               <img :src="resolveImageUrl(item.thumbnailUrl)" alt="缩略图" loading="lazy" />
             </div>
-            <div class="review-card-main" @click="$emit('review-item', item.id)">
+            <div class="review-card-main">
               <div class="review-card-header">
-                <span class="subject-tag">{{ item.subjectName }}</span>
-                <span class="grade-tag">{{ item.gradeName }}</span>
+                <select v-model="item.editSubject" class="inline-select" @click.stop>
+                  <option v-for="opt in subjectOptions" :key="opt.value" :value="opt.value">
+                    {{ opt.displayName }}
+                  </option>
+                </select>
+                <select v-model="item.editGrade" class="inline-select" @click.stop>
+                  <option v-for="opt in gradeOptions" :key="opt.value" :value="opt.value">
+                    {{ opt.displayName }}
+                  </option>
+                </select>
                 <span v-if="item.errorTypeName" class="error-type-tag">{{ item.errorTypeName }}</span>
               </div>
               <div class="review-card-meta">
@@ -82,19 +90,14 @@
                 <span class="review-time">{{ formatTime(item.createdAt) }}</span>
               </div>
             </div>
-            <div class="review-card-arrow" @click="$emit('review-item', item.id)">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="9 18 15 12 9 6"/>
-              </svg>
-            </div>
           </div>
         </TransitionGroup>
       </Transition>
     </div>
 
-    <div v-if="selectedIds.size > 0" class="batch-actions">
+    <div v-if="selectedCount > 0" class="batch-actions">
       <div class="batch-info">
-        已选择 <strong>{{ selectedIds.size }}</strong> 道错题
+        已选择 <strong>{{ selectedCount }}</strong> 道错题
       </div>
       <div class="batch-buttons">
         <button class="btn btn-reject" :disabled="isBatchProcessing" @click="batchReview(3)">
@@ -123,6 +126,8 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
       </button>
     </div>
+
+    <ImageViewer :visible="imageViewerVisible" @close="imageViewerVisible = false" :imageUrl="currentImageUrl" />
   </div>
 </template>
 
@@ -131,53 +136,56 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import { useToast } from '@/composables/useToast'
-import type { PendingReviewItem } from '@/types'
+import ImageViewer from './ImageViewer.vue'
+import type { PendingReviewItem, EditableReviewItem } from '@/types'
 import { formatTime } from '@/utils/record'
-
-defineEmits<{
-  'review-item': [mistakeId: string]
-}>()
 
 const { apiFetch, resolveImageUrl, teacherSubjects, selectedSubjects, toggleSubject, selectAllSubjects, clearSubjectSelection } = useAuth()
 const { enumOptions } = useEnumOptions()
 const { showToast } = useToast()
 
-const itemList = ref<PendingReviewItem[]>([])
+const itemList = ref<EditableReviewItem[]>([])
 const isLoading = ref(false)
 const isBatchProcessing = ref(false)
 const totalCount = ref(0)
 const currentPage = ref(1)
 const pageSize = ref(20)
 const totalPages = ref(0)
-const selectedIds = ref<Set<string>>(new Set())
+
+const imageViewerVisible = ref(false)
+const currentImageUrl = ref<string | null>(null)
 
 const filteredSubjectOptions = computed(() => {
   return enumOptions.value.subjects.filter(opt => teacherSubjects.value.includes(opt.value))
 })
 
+const subjectOptions = computed(() => enumOptions.value.subjects)
+const gradeOptions = computed(() => enumOptions.value.grades)
+
 const isAllSelected = computed(() => {
-  return itemList.value.length > 0 && itemList.value.every(item => selectedIds.value.has(item.id))
+  return itemList.value.length > 0 && itemList.value.every(item => item.isSelected)
 })
 
-const toggleSelect = (id: string) => {
-  const newSet = new Set(selectedIds.value)
-  if (newSet.has(id)) {
-    newSet.delete(id)
-  } else {
-    newSet.add(id)
-  }
-  selectedIds.value = newSet
+const selectedCount = computed(() => {
+  return itemList.value.filter(item => item.isSelected).length
+})
+
+const toggleSelect = (item: EditableReviewItem) => {
+  item.isSelected = !item.isSelected
 }
 
 const toggleSelectAll = () => {
-  if (isAllSelected.value) {
-    selectedIds.value = new Set()
-  } else {
-    const newSet = new Set(selectedIds.value)
-    for (const item of itemList.value) {
-      newSet.add(item.id)
-    }
-    selectedIds.value = newSet
+  const shouldSelect = !isAllSelected.value
+  itemList.value.forEach(item => item.isSelected = shouldSelect)
+}
+
+const showImageViewer = (item: EditableReviewItem) => {
+  if (item.imageUrl) {
+    currentImageUrl.value = resolveImageUrl(item.imageUrl)
+    imageViewerVisible.value = true
+  } else if (item.thumbnailUrl) {
+    currentImageUrl.value = resolveImageUrl(item.thumbnailUrl)
+    imageViewerVisible.value = true
   }
 }
 
@@ -194,7 +202,13 @@ const loadPendingItems = async () => {
     const response = await apiFetch(`/api/mistake/pending-items?${params}`)
     const result = await response.json()
     if (result.success) {
-      itemList.value = result.data || []
+      const rawItems = (result.data || []) as PendingReviewItem[]
+      itemList.value = rawItems.map(item => ({
+        ...item,
+        isSelected: false,
+        editSubject: item.subject,
+        editGrade: item.grade,
+      }))
       totalCount.value = result.total || 0
       totalPages.value = result.totalPages || 0
     } else {
@@ -210,12 +224,17 @@ const loadPendingItems = async () => {
 }
 
 const batchReview = async (reviewStatus: number) => {
-  if (selectedIds.value.size === 0) return
+  const selectedItems = itemList.value.filter(item => item.isSelected)
+  if (selectedItems.length === 0) return
 
   isBatchProcessing.value = true
   try {
     const body: Record<string, unknown> = {
-      ids: Array.from(selectedIds.value),
+      items: selectedItems.map(item => ({
+        id: item.id,
+        subject: item.editSubject,
+        grade: item.editGrade,
+      })),
       reviewStatus,
     }
     if (reviewStatus === 3) {
@@ -229,7 +248,6 @@ const batchReview = async (reviewStatus: number) => {
     const result = await response.json()
     if (result.success) {
       showToast(reviewStatus === 2 ? `成功确认 ${result.processedCount} 道错题` : `成功驳回 ${result.processedCount} 道错题`, 'success')
-      selectedIds.value = new Set()
       loadPendingItems()
     } else {
       showToast(result.message || '批量审核失败', 'warning')
@@ -243,7 +261,6 @@ const batchReview = async (reviewStatus: number) => {
 
 watch(selectedSubjects, () => {
   currentPage.value = 1
-  selectedIds.value = new Set()
   loadPendingItems()
 }, { deep: true })
 
@@ -254,13 +271,12 @@ defineExpose({ refresh: loadPendingItems })
 const goToPage = (page: number) => {
   if (page < 1 || page > totalPages.value) return
   currentPage.value = page
-  selectedIds.value = new Set()
   loadPendingItems()
 }
 </script>
 
 <style scoped>
-.pending-review-wrapper {
+.batch-review-wrapper {
   width: min(720px, 92vw);
   display: flex;
   flex-direction: column;
@@ -457,7 +473,6 @@ const goToPage = (page: number) => {
 .review-card-main {
   flex: 1;
   min-width: 0;
-  cursor: pointer;
 }
 
 .review-card-header {
@@ -468,21 +483,26 @@ const goToPage = (page: number) => {
   flex-wrap: wrap;
 }
 
-.subject-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 10px;
-  background: var(--color-brand);
-  color: #ffffff;
-  border-radius: var(--radius-full);
+.inline-select {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
   font-size: 12px;
-  font-weight: 600;
+  color: var(--color-text-primary);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
 }
 
-.grade-tag {
-  font-size: 13px;
-  color: var(--color-text-secondary);
-  font-weight: 500;
+.inline-select:hover {
+  border-color: var(--color-border-hover);
+  background: var(--color-surface-subtle);
+}
+
+.inline-select:focus {
+  outline: none;
+  border-color: var(--color-brand);
 }
 
 .error-type-tag {
@@ -509,13 +529,6 @@ const goToPage = (page: number) => {
 
 .review-time {
   color: var(--color-text-muted);
-}
-
-.review-card-arrow {
-  color: var(--color-text-muted);
-  flex-shrink: 0;
-  cursor: pointer;
-  padding: 4px;
 }
 
 .batch-actions {

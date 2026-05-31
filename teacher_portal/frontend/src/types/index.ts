@@ -93,6 +93,12 @@ export interface PendingReviewItem {
   createdAt: string
 }
 
+export interface EditableReviewItem extends PendingReviewItem {
+  isSelected: boolean
+  editSubject: number
+  editGrade: number
+}
+
 export interface SourceRegion {
   sourceImagePath: string
   boundingBox?: {

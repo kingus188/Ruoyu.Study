@@ -122,17 +122,7 @@
       <div class="drawer-header-title">
         <h2 class="drawer-title">错题审核</h2>
       </div>
-      <ReviewDetail
-        v-if="reviewingMistakeId"
-        :mistake-id="reviewingMistakeId"
-        @back="reviewingMistakeId = null"
-        @completed="handleReviewCompleted"
-      />
-      <PendingReviewList
-        v-else
-        ref="pendingReviewRef"
-        @review-item="handleReviewItem"
-      />
+      <BatchReviewList ref="pendingReviewRef" />
     </BaseDrawer>
 
     <Transition name="toast">
@@ -186,8 +176,7 @@ import StudentSelector from './components/StudentSelector.vue'
 import BaseDrawer from './components/BaseDrawer.vue'
 import CloseButton from './components/CloseButton.vue'
 import RecordList from './components/RecordList.vue'
-import PendingReviewList from './components/PendingReviewList.vue'
-import ReviewDetail from './components/ReviewDetail.vue'
+import BatchReviewList from './components/BatchReviewList.vue'
 import { useAuth } from './composables/useAuth'
 import { useToast } from './composables/useToast'
 import { useEnumOptions } from './composables/useEnumOptions'
@@ -201,8 +190,7 @@ const tipDismissed = ref(false)
 const showMistakeList = ref(false)
 const recordListRef = ref<InstanceType<typeof RecordList> | null>(null)
 const showPendingReview = ref(false)
-const reviewingMistakeId = ref<string | null>(null)
-const pendingReviewRef = ref<InstanceType<typeof PendingReviewList> | null>(null)
+const pendingReviewRef = ref<InstanceType<typeof BatchReviewList> | null>(null)
 const showSsoError = ref(false)
 const ssoErrorMessage = ref('')
 
@@ -266,15 +254,6 @@ watch([isLoggedIn, hasStudent], ([loggedIn, hasStu]) => {
 const dismissTip = () => {
   showNoStudentTip.value = false
   tipDismissed.value = true
-}
-
-const handleReviewItem = (mistakeId: string) => {
-  reviewingMistakeId.value = mistakeId
-}
-
-const handleReviewCompleted = () => {
-  reviewingMistakeId.value = null
-  pendingReviewRef.value?.refresh()
 }
 </script>
 
