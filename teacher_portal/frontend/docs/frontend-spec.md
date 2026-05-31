@@ -25,9 +25,7 @@ teacher_portal/frontend/src/
 │   ├── BaseDrawer.vue               # 通用抽屉容器
 │   ├── CloseButton.vue              # 关闭按钮
 │   ├── ImageViewer.vue              # 图片查看器
-│   ├── PendingReviewList.vue        # 待审核上传记录列表
-│   ├── ReviewDetail.vue             # 审核详情（单条上传记录的错题审核）
-│   ├── MistakeEdit.vue              # 错题编辑表单
+│   ├── BatchReviewList.vue          # 批量审核错题列表（含单条编辑）
 │   └── RecordList.vue               # 错题本列表
 └── types/
     └── index.ts                     # 类型定义
@@ -67,13 +65,14 @@ teacher_portal/frontend/src/
 │  └────────────────────────────────────────────────────┘  │
 │                                                          │
 │  BaseDrawer: 错题审核                                    │
-│  ├── PendingReviewList（待审核错题条目列表 + 多选 + 批量审核）│
-│  └── ReviewDetail（单条错题审核详情）                      │
+│  └── BatchReviewList（批量审核错题列表）                 │
+│      ├── 每条错题可：勾选、编辑学科/年级、点击缩略图看原图  │
+│      └── 底部操作：批量确认 / 批量驳回                     │
 │                                                          │
 │  BaseDrawer: 错题本                                      │
 │  └── RecordList（学生错题记录列表）                       │
 │                                                          │
-│  LoginDialog / StudentSelector                           │
+│  LoginDialog / StudentSelector / ImageViewer             │
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -107,34 +106,57 @@ teacher_portal/frontend/src/
 | 学生切换 | 顶部学生名称栏，点击弹出 StudentSelector |
 | 退出登录 | 清除所有本地状态 |
 
-### 3. 错题审核
+### 3. 错题批量审核（核心流程）
 
 | 功能 | 说明 |
 |------|------|
-| 待审核列表 | 展示待审核的错题条目（含科目、年级、缩略图），支持多选 |
+| 待审核列表 | 展示待审核的错题条目（含科目、年级、缩略图） |
+| 单条选择 | 每条错题左侧有复选框，可单独勾选 |
+| 单条编辑 | 每条错题可单独编辑学科和年级 |
+| 图片查看 | **点击缩略图直接弹出原图查看器**，无需进入单独详情界面 |
 | 批量审核 | 选中多条错题后一键批量确认或批量驳回 |
-| 单条审核 | 点击某条错题进入详情，查看原图、编辑属性后确认/驳回 |
 | 科目筛选 | 按教师负责的科目筛选待审核错题 |
-| 图片查看 | 审核时查看原图和裁剪区域 |
 
-**审核流程（批量模式）**：
-1. `PendingReviewList` 加载待审核错题条目列表，每条显示科目、年级、缩略图
-2. 教师勾选多条错题
-3. 点击底部"批量确认"或"批量驳回"按钮
-4. 调用 `POST /api/mistake/batch-review` 批量处理
-5. 刷新列表
+**不再保留单条错题单独审批界面，所有操作在批量列表中完成。**
 
-**审核流程（逐条模式）**：
-1. 点击某条错题 → 进入 `ReviewDetail`
-2. `ReviewDetail` 展示该错题的完整信息和图片
-3. 可编辑属性、确认或驳回
-4. 审核完成后返回列表
+**单条错题卡片布局**：
+```
+┌─────────────────────────────────────────────────────────┐
+│ ☑️  [缩略图]  学科: [▼语文▼]  年级: [▼5年级▼]          │
+│        (点击看原图)                                      │
+│  错误类型: 题目理解错误                                    │
+│  学生: XX同学  创建时间: 2026-05-31 14:30                 │
+└─────────────────────────────────────────────────────────┘
+```
 
-**审核操作**：
-- 批量确认：调用 `POST /api/mistake/batch-review`，body: `{ ids: string[], reviewStatus: 2 }`
-- 批量驳回：调用 `POST /api/mistake/batch-review`，body: `{ ids: string[], reviewStatus: 3, reviewComment?: string }`
-- 单条确认：调用 `POST /api/mistake/review-item`，body: `{ id, reviewStatus: 2 }`
-- 单条驳回：调用 `POST /api/mistake/review-item`，body: `{ id, reviewStatus: 3, reviewComment? }`
+**批量审核流程**：
+1. `BatchReviewList` 加载待审核错题条目列表
+2. 教师对每条错题可进行：
+   - 勾选（标记为要批量处理）
+   - 修改学科（下拉选择）
+   - 修改年级（下拉选择）
+   - 点击缩略图 → 直接弹出 `ImageViewer` 查看原图
+3. 教师勾选多条错题
+4. 点击底部"批量确认"或"批量驳回"按钮
+   - 批量确认：将勾选错题状态设为已确认（reviewStatus=2）
+   - 批量驳回：弹出备注输入框，将勾选错题状态设为已驳回（reviewStatus=3）
+5. 调用 `POST /api/mistake/batch-review` 批量处理，**携带每条的最新学科和年级信息**
+6. 刷新列表
+
+**批量审核 API Payload**：
+```typescript
+interface BatchReviewItem {
+  id: string;
+  subject: number;  // 最新学科
+  grade: number;    // 最新年级
+}
+
+interface BatchReviewRequest {
+  items: BatchReviewItem[];
+  reviewStatus: 2 | 3;  // 2=已确认，3=已驳回
+  reviewComment?: string;
+}
+```
 
 ### 4. 错题本
 
@@ -165,11 +187,7 @@ teacher_portal/frontend/src/
 | `/api/auth/me` | GET | 获取当前用户信息 |
 | `/api/auth/check-teacher` | GET | 检查教师身份 |
 | `/api/mistake/pending-items` | GET | 获取待审核错题条目列表（含科目/年级/缩略图） |
-| `/api/mistake/batch-review` | POST | 批量审核（确认/驳回多条错题） |
-| `/api/mistake/pending-reviews` | GET | 获取待审核上传记录（按上传分组） |
-| `/api/mistake/review-detail/:uploadId` | GET | 按上传记录获取错题详情 |
-| `/api/mistake/review-item` | POST | 单条审核（确认/驳回） |
-| `/api/mistake/complete-review` | POST | 完成上传记录审核 |
+| `/api/mistake/batch-review` | POST | 批量审核（确认/驳回多条错题，支持更新学科和年级） |
 | `/api/mistake/list` | GET | 获取学生错题列表 |
 | `/api/mistake/:id` | GET | 获取单个错题详情 |
 | `/api/mistake/:id/return` | POST | 退回错题 |
@@ -204,31 +222,16 @@ interface PendingReviewItem {
   createdAt: string;
 }
 
-interface PendingReviewUpload {
-  sourceUploadId: string; studentId: string; subject: number;
-  subjectName: string; grade: number; gradeName: string;
-  pendingCount: number; totalCount: number; earliestCreatedAt: string;
+// 批量审核时的单条编辑项
+interface EditableReviewItem extends PendingReviewItem {
+  isSelected: boolean;       // 是否已勾选
+  editSubject: number;       // 编辑中的学科
+  editGrade: number;         // 编辑中的年级
 }
 
 interface SourceRegion {
   sourceImagePath: string;
   boundingBox?: { x1: number; y1: number; x2: number; y2: number; };
-}
-
-interface MistakeItemReview {
-  id: string; studentId: string; subject: number; subjectName: string;
-  grade: number; gradeName: string; sourceUploadId: string;
-  sourceRegions: SourceRegion[]; reviewStatus: number;
-  reviewStatusName: string; reviewerId: string; reviewedAt: string;
-  reviewComment: string; type: number; errorTypeName: string;
-  createdAt: string;
-}
-
-interface PendingRecordItem {
-  id: string; studentId: string; status: number; statusName: string;
-  classification: number; imagePaths: string[]; thumbnailUrls: string[];
-  imageUrls: string[]; imageCount: number; comments: string;
-  createdAt: string; updatedAt: string;
 }
 
 interface RecordItem {
@@ -254,11 +257,10 @@ App.vue
 ├── LoginDialog（全局）
 │
 ├── [已登录] 欢迎页
-│   ├── 错题审核卡片 → BaseDrawer(PendingReview)
-│   │   ├── PendingReviewList（错题条目级列表 + 多选 + 批量审核）
-│   │   │   └── @review-item → ReviewDetail
-│   │   │       ├── ImageViewer（查看原图）
-│   │   │       └── 确认/驳回按钮
+│   ├── 错题审核卡片 → BaseDrawer(BatchReviewList)
+│   │   ├── BatchReviewList
+│   │   │   ├── ImageViewer（点击缩略图弹出）
+│   │   │   └── 底部：批量确认 / 批量驳回
 │   │   └── CloseButton
 │   │
 │   ├── 查看错题本卡片 → BaseDrawer(MistakeList)
@@ -276,8 +278,10 @@ App.vue
 
 - **UI 风格**：移动端优先，纯手写 CSS，与 User Portal 视觉统一
 - **抽屉**：`BaseDrawer` 通用组件，最大宽度 800px，从右侧滑入
-- **审核交互**：审核流程采用列表→详情两级导航，在同一个抽屉内切换
-- **图片查看**：`ImageViewer` 支持缩放和区域标注（boundingBox）
+- **审核交互**：**单界面完成所有操作**，无列表→详情两级导航
+- **图片查看**：点击缩略图直接弹出 `ImageViewer`，无额外详情页
+- **单条编辑**：每条错题内嵌学科和年级下拉选择器，实时编辑
+- **批量处理**：勾选多条后批量提交，API 携带每条的最新信息
 - **登录方式**：支持短信验证码和 SSO 两种方式
 - **认证**：JWT Token 存 localStorage，fetch 请求自动附加 Authorization Header
 - **教师身份**：登录响应中 `isTeacher` 字段控制功能可见性
