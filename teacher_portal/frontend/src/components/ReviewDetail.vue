@@ -84,7 +84,10 @@ import { useEnumOptions } from '@/composables/useEnumOptions'
 import ImageViewer from './ImageViewer.vue'
 import type { MistakeItemReview } from '@/types'
 
-const props = defineProps<{ sourceUploadId: string | null; mistakeId: string | null }>()
+const props = withDefaults(defineProps<{ sourceUploadId?: string | null; mistakeId?: string | null }>(), {
+  sourceUploadId: null,
+  mistakeId: null,
+})
 const emit = defineEmits<{ back: []; completed: [] }>()
 
 const { apiFetch, resolveImageUrl } = useAuth()
