@@ -1,13 +1,12 @@
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS backend-build
 WORKDIR /src
 
-COPY user_portal/UserPortal.sln .
 COPY user_portal/backend/WebApi.csproj ./backend/
 COPY backend/QuantumZhou.Identity/backend/Contract/QuantumZhou.Identity.Contract.csproj /backend/QuantumZhou.Identity/backend/Contract/
 COPY backend/ruoyu.student/src/Contract/Ruoyu.Study.Student.Contract.csproj /backend/ruoyu.student/src/Contract/
 COPY backend/ruoyu.mistake/src/Contract/Ruoyu.Study.Mistake.Contract.csproj /backend/ruoyu.mistake/src/Contract/
 COPY backend/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj /backend/ruoyu.common/src/Ruoyu.Study.Common/
-RUN dotnet restore "UserPortal.sln"
+RUN dotnet restore "backend/WebApi.csproj"
 
 COPY user_portal/backend/ ./backend/
 COPY backend/QuantumZhou.Identity/backend/Contract/ /backend/QuantumZhou.Identity/backend/Contract/
