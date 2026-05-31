@@ -405,7 +405,6 @@ if [ "$SKIP_E2E" = true ]; then
     echo ""
     echo "⏭️  已跳过 (使用 --skip-e2e)"
 else
-    FAILED_STAGE="阶段 4: 端到端测试"
     echo ""
     echo "⚠️  E2E 测试需要所有后端服务运行"
     echo "   这可能需要较长时间..."
@@ -451,6 +450,7 @@ else
         fi
         
         if [ "$E2E_SUCCESS" = false ]; then
+            FAILED_STAGE="阶段 4: 端到端测试"
             FAILED_ERROR="E2E 测试失败"
             FAILED_SUGGESTIONS+=("检查服务是否正常启动")
             FAILED_SUGGESTIONS+=("查看 .testcode/logs/ 目录下的日志")
