@@ -123,15 +123,15 @@
         <h2 class="drawer-title">错题审核</h2>
       </div>
       <ReviewDetail
-        v-if="reviewingUploadId"
-        :source-upload-id="reviewingUploadId"
-        @back="reviewingUploadId = null"
+        v-if="reviewingMistakeId"
+        :mistake-id="reviewingMistakeId"
+        @back="reviewingMistakeId = null"
         @completed="handleReviewCompleted"
       />
       <PendingReviewList
         v-else
         ref="pendingReviewRef"
-        @review-upload="handleReviewUpload"
+        @review-item="handleReviewItem"
       />
     </BaseDrawer>
 
@@ -201,7 +201,7 @@ const tipDismissed = ref(false)
 const showMistakeList = ref(false)
 const recordListRef = ref<InstanceType<typeof RecordList> | null>(null)
 const showPendingReview = ref(false)
-const reviewingUploadId = ref<string | null>(null)
+const reviewingMistakeId = ref<string | null>(null)
 const pendingReviewRef = ref<InstanceType<typeof PendingReviewList> | null>(null)
 const showSsoError = ref(false)
 const ssoErrorMessage = ref('')
@@ -268,12 +268,12 @@ const dismissTip = () => {
   tipDismissed.value = true
 }
 
-const handleReviewUpload = (sourceUploadId: string) => {
-  reviewingUploadId.value = sourceUploadId
+const handleReviewItem = (mistakeId: string) => {
+  reviewingMistakeId.value = mistakeId
 }
 
 const handleReviewCompleted = () => {
-  reviewingUploadId.value = null
+  reviewingMistakeId.value = null
   pendingReviewRef.value?.refresh()
 }
 </script>

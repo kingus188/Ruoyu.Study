@@ -152,7 +152,7 @@ public class TeacherDbService
         return true;
     }
 
-    public List<int> GetSubjectsByUserId(string userId)
+    public virtual List<int> GetSubjectsByUserId(string userId)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();

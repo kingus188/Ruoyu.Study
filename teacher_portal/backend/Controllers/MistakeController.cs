@@ -37,6 +37,226 @@ public class MistakeController : ControllerBase
         return _teacherDb.GetSubjectsByUserId(userId);
     }
 
+    [HttpGet("pending-items")]
+    public async Task<IActionResult> PendingItems(CancellationToken cancellationToken)
+    {
+        var page = int.TryParse(Request.Query["page"], out var p) ? p : 1;
+        var pageSize = int.TryParse(Request.Query["pageSize"], out var ps) ? ps : 20;
+        if (pageSize <= 0) pageSize = 20;
+        if (pageSize > 100) pageSize = 100;
+
+        var subjectsParam = Request.Query["subjects"].ToString();
+        List<int>? subjects = null;
+        var hasSubjectFilter = !string.IsNullOrWhiteSpace(subjectsParam);
+        if (hasSubjectFilter)
+        {
+            subjects = subjectsParam.Split(',')
+                .Select(s => int.TryParse(s.Trim(), out var subj) ? subj : -1)
+                .Where(s => s > 0)
+                .ToList();
+        }
+
+        try
+        {
+            var teacherSubjects = GetTeacherSubjects();
+            if (subjects == null || subjects.Count == 0)
+            {
+                subjects = teacherSubjects;
+            }
+            else
+            {
+                subjects = subjects.Where(s => teacherSubjects.Contains(s)).ToList();
+            }
+
+            if (hasSubjectFilter && (subjects == null || subjects.Count == 0))
+            {
+                return Ok(new PendingReviewItemListResponse
+                {
+                    Success = true,
+                    Total = 0,
+                    TotalPages = 0,
+                    Page = page,
+                    PageSize = pageSize,
+                    Data = new List<PendingReviewItemDto>(),
+                });
+            }
+
+            var request = new GetPendingReviewUploadsRequest { Page = 1, Size = 100 };
+            if (subjects != null && subjects.Count > 0)
+            {
+                request.Subjects.AddRange(subjects);
+            }
+
+            var grpcResponse = await _mistakeClient.GetPendingReviewUploadsAsync(
+                request, cancellationToken: cancellationToken);
+
+            var allItems = new List<PendingReviewItemDto>();
+            foreach (var upload in grpcResponse.Uploads)
+            {
+                try
+                {
+                    var itemsResponse = await _mistakeClient.GetMistakeItemsByUploadAsync(
+                        new GetMistakeItemsByUploadRequest { SourceUploadId = upload.SourceUploadId },
+                        cancellationToken: cancellationToken);
+
+                    foreach (var item in itemsResponse.Items.Where(i => i.ReviewStatus == ReviewStatus.PendingReview))
+                    {
+                        var firstRegion = item.SourceRegions.FirstOrDefault();
+                        allItems.Add(new PendingReviewItemDto
+                        {
+                            Id = item.Id,
+                            StudentId = item.StudentId,
+                            Subject = item.Subject,
+                            SubjectName = Mappings.SubjectToName(item.Subject),
+                            Grade = item.Grade,
+                            GradeName = Mappings.GradeToName(item.Grade),
+                            SourceUploadId = item.SourceUploadId,
+                            ThumbnailUrl = firstRegion != null
+                                ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=small"
+                                : null,
+                            ImageUrl = firstRegion != null
+                                ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=medium"
+                                : null,
+                            ImageCount = item.SourceRegions.Count,
+                            Type = item.Type,
+                            ErrorTypeName = Mappings.ErrorTypeToName(item.Type),
+                            CreatedAt = item.CreatedAt,
+                        });
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "获取上传记录 {Id} 的错题条目失败", upload.SourceUploadId);
+                }
+            }
+
+            var total = allItems.Count;
+            var pagedItems = allItems
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToList();
+
+            return Ok(new PendingReviewItemListResponse
+            {
+                Success = true,
+                Total = total,
+                TotalPages = pageSize > 0 ? (int)Math.Ceiling((double)total / pageSize) : 0,
+                Page = page,
+                PageSize = pageSize,
+                Data = pagedItems,
+            });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "获取待审核错题条目列表失败");
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
+    [HttpPost("batch-review")]
+    public async Task<IActionResult> BatchReview([FromBody] BatchReviewRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Ids == null || request.Ids.Count == 0)
+            return BadRequest(new BatchReviewResponse { Success = false, Message = "未选择任何错题" });
+
+        if (request.ReviewStatus != 2 && request.ReviewStatus != 3)
+            return BadRequest(new BatchReviewResponse { Success = false, Message = "审核结果只能是确认(2)或驳回(3)" });
+
+        var reviewerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                         ?? User.FindFirst("sub")?.Value
+                         ?? string.Empty;
+
+        var processedCount = 0;
+        var failedIds = new List<string>();
+
+        foreach (var id in request.Ids)
+        {
+            try
+            {
+                var grpcRequest = new Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest
+                {
+                    Id = id,
+                    ReviewStatus = (ReviewStatus)request.ReviewStatus,
+                    ReviewerId = reviewerId,
+                    ReviewComment = request.ReviewComment ?? string.Empty,
+                };
+
+                var grpcResponse = await _mistakeClient.ReviewMistakeItemAsync(
+                    grpcRequest, cancellationToken: cancellationToken);
+
+                if (grpcResponse.Success)
+                {
+                    processedCount++;
+
+                    if (request.ReviewStatus == 3)
+                    {
+                        try
+                        {
+                            var mistakeItem = await _mistakeClient.GetMistakeItemAsync(
+                                new IdRequest { Id = id }, cancellationToken: cancellationToken);
+
+                            var sourceUploadId = mistakeItem.SourceUploadId;
+                            var studentId = mistakeItem.StudentId;
+
+                            await _mistakeClient.DeleteMistakeItemAsync(
+                                new IdRequest { Id = id }, cancellationToken: cancellationToken);
+
+                            if (!string.IsNullOrWhiteSpace(sourceUploadId))
+                            {
+                                var remainingItems = await _mistakeClient.GetMistakeItemsByUploadAsync(
+                                    new GetMistakeItemsByUploadRequest { SourceUploadId = sourceUploadId },
+                                    cancellationToken: cancellationToken);
+
+                                if (remainingItems.Items.Count == 0 && !string.IsNullOrWhiteSpace(studentId))
+                                {
+                                    try
+                                    {
+                                        await _studentClient.MarkUploadRecordAsReturnedAsync(
+                                            new StudentProto.MarkUploadRecordAsReturnedRequest
+                                            {
+                                                RecordId = sourceUploadId,
+                                                StudentId = studentId,
+                                                Comments = "所有错题已驳回"
+                                            },
+                                            cancellationToken: cancellationToken);
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        _logger.LogWarning(ex, "批量驳回后标记上传记录为已退回失败, SourceUploadId: {Id}", sourceUploadId);
+                                    }
+                                }
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning(ex, "批量驳回后清理错题记录失败, Id: {Id}", id);
+                        }
+                    }
+                }
+                else
+                {
+                    failedIds.Add(id);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "批量审核单条失败, Id: {Id}", id);
+                failedIds.Add(id);
+            }
+        }
+
+        return Ok(new BatchReviewResponse
+        {
+            Success = failedIds.Count == 0,
+            Message = failedIds.Count == 0
+                ? $"成功审核 {processedCount} 条错题"
+                : $"审核完成，{processedCount} 条成功，{failedIds.Count} 条失败",
+            ProcessedCount = processedCount,
+            FailedCount = failedIds.Count,
+            FailedIds = failedIds,
+        });
+    }
+
     [HttpGet("pending-reviews")]
     public async Task<IActionResult> PendingReviews(CancellationToken cancellationToken)
     {

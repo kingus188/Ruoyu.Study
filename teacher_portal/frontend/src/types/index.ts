@@ -77,6 +77,22 @@ export interface PendingReviewUpload {
   earliestCreatedAt: string
 }
 
+export interface PendingReviewItem {
+  id: string
+  studentId: string
+  subject: number
+  subjectName: string
+  grade: number
+  gradeName: string
+  sourceUploadId: string
+  thumbnailUrl: string | null
+  imageUrl: string | null
+  imageCount: number
+  type: number
+  errorTypeName: string
+  createdAt: string
+}
+
 export interface SourceRegion {
   sourceImagePath: string
   boundingBox?: {

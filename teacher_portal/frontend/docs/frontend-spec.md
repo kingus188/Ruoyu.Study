@@ -67,8 +67,8 @@ teacher_portal/frontend/src/
 │  └────────────────────────────────────────────────────┘  │
 │                                                          │
 │  BaseDrawer: 错题审核                                    │
-│  ├── PendingReviewList（待审核上传记录列表）              │
-│  └── ReviewDetail（审核详情 → 逐条审核错题）              │
+│  ├── PendingReviewList（待审核错题条目列表 + 多选 + 批量审核）│
+│  └── ReviewDetail（单条错题审核详情）                      │
 │                                                          │
 │  BaseDrawer: 错题本                                      │
 │  └── RecordList（学生错题记录列表）                       │
@@ -111,22 +111,30 @@ teacher_portal/frontend/src/
 
 | 功能 | 说明 |
 |------|------|
-| 待审核列表 | 展示待审核的上传记录（按学生/学科/时间分组） |
-| 审核详情 | 展示单条上传记录下的所有待审核错题 |
-| 逐条审核 | 对每条错题执行确认/驳回 |
-| 编辑错题 | 审核时可修改错题属性（学科/年级/错误类型/知识点） |
+| 待审核列表 | 展示待审核的错题条目（含科目、年级、缩略图），支持多选 |
+| 批量审核 | 选中多条错题后一键批量确认或批量驳回 |
+| 单条审核 | 点击某条错题进入详情，查看原图、编辑属性后确认/驳回 |
+| 科目筛选 | 按教师负责的科目筛选待审核错题 |
 | 图片查看 | 审核时查看原图和裁剪区域 |
 
-**审核流程**：
-1. `PendingReviewList` 加载待审核上传记录
-2. 点击某条记录 → 进入 `ReviewDetail`
-3. `ReviewDetail` 展示该上传记录下的所有错题
-4. 每条错题可查看图片、编辑属性、确认或驳回
-5. 审核完成后刷新列表
+**审核流程（批量模式）**：
+1. `PendingReviewList` 加载待审核错题条目列表，每条显示科目、年级、缩略图
+2. 教师勾选多条错题
+3. 点击底部"批量确认"或"批量驳回"按钮
+4. 调用 `POST /api/mistake/batch-review` 批量处理
+5. 刷新列表
+
+**审核流程（逐条模式）**：
+1. 点击某条错题 → 进入 `ReviewDetail`
+2. `ReviewDetail` 展示该错题的完整信息和图片
+3. 可编辑属性、确认或驳回
+4. 审核完成后返回列表
 
 **审核操作**：
-- 确认：调用 `POST /api/teacher-portal/mistakes/:id/confirm`
-- 驳回：调用 `POST /api/teacher-portal/mistakes/:id/reject`（可附评语）
+- 批量确认：调用 `POST /api/mistake/batch-review`，body: `{ ids: string[], reviewStatus: 2 }`
+- 批量驳回：调用 `POST /api/mistake/batch-review`，body: `{ ids: string[], reviewStatus: 3, reviewComment?: string }`
+- 单条确认：调用 `POST /api/mistake/review-item`，body: `{ id, reviewStatus: 2 }`
+- 单条驳回：调用 `POST /api/mistake/review-item`，body: `{ id, reviewStatus: 3, reviewComment? }`
 
 ### 4. 错题本
 
@@ -156,13 +164,15 @@ teacher_portal/frontend/src/
 | `/api/auth/sso` | POST | SSO 登录（接收 refreshToken） |
 | `/api/auth/me` | GET | 获取当前用户信息 |
 | `/api/auth/check-teacher` | GET | 检查教师身份 |
-| `/api/teacher-portal/pending-uploads` | GET | 获取待审核上传记录 |
-| `/api/teacher-portal/mistakes/by-upload/:uploadId` | GET | 按上传记录获取错题 |
-| `/api/teacher-portal/mistakes/:id/confirm` | POST | 确认错题 |
-| `/api/teacher-portal/mistakes/:id/reject` | POST | 驳回错题 |
-| `/api/teacher-portal/mistakes/:id` | PUT | 更新错题属性 |
-| `/api/teacher-portal/mistakes` | GET | 获取学生错题列表 |
-| `/api/teacher-portal/students/:id/mistakes` | GET | 按学生获取错题 |
+| `/api/mistake/pending-items` | GET | 获取待审核错题条目列表（含科目/年级/缩略图） |
+| `/api/mistake/batch-review` | POST | 批量审核（确认/驳回多条错题） |
+| `/api/mistake/pending-reviews` | GET | 获取待审核上传记录（按上传分组） |
+| `/api/mistake/review-detail/:uploadId` | GET | 按上传记录获取错题详情 |
+| `/api/mistake/review-item` | POST | 单条审核（确认/驳回） |
+| `/api/mistake/complete-review` | POST | 完成上传记录审核 |
+| `/api/mistake/list` | GET | 获取学生错题列表 |
+| `/api/mistake/:id` | GET | 获取单个错题详情 |
+| `/api/mistake/:id/return` | POST | 退回错题 |
 | `/api/image/?path=...` | GET | 获取图片 |
 
 ---
@@ -184,6 +194,14 @@ interface LoginResponse {
   success: boolean; message?: string; accessToken: string;
   refreshToken?: string; userInfo: TeacherUserInfo; isTeacher: boolean;
   students: Student[]; hasStudent: boolean;
+}
+
+interface PendingReviewItem {
+  id: string; studentId: string; subject: number; subjectName: string;
+  grade: number; gradeName: string; sourceUploadId: string;
+  thumbnailUrl: string | null; imageUrl: string | null;
+  imageCount: number; type: number; errorTypeName: string;
+  createdAt: string;
 }
 
 interface PendingReviewUpload {
@@ -237,10 +255,9 @@ App.vue
 │
 ├── [已登录] 欢迎页
 │   ├── 错题审核卡片 → BaseDrawer(PendingReview)
-│   │   ├── PendingReviewList
-│   │   │   └── @review-upload → ReviewDetail
+│   │   ├── PendingReviewList（错题条目级列表 + 多选 + 批量审核）
+│   │   │   └── @review-item → ReviewDetail
 │   │   │       ├── ImageViewer（查看原图）
-│   │   │       ├── MistakeEdit（编辑错题属性）
 │   │   │       └── 确认/驳回按钮
 │   │   └── CloseButton
 │   │

@@ -59,7 +59,7 @@
         </div>
       </div>
 
-      <div class="review-footer">
+      <div v-if="sourceUploadId" class="review-footer">
         <button class="btn btn-complete" :disabled="pendingCount > 0 || isCompleting" @click="completeReview">
           <span v-if="isCompleting">处理中...</span>
           <span v-else>完成审核</span>
@@ -84,7 +84,7 @@ import { useEnumOptions } from '@/composables/useEnumOptions'
 import ImageViewer from './ImageViewer.vue'
 import type { MistakeItemReview } from '@/types'
 
-const props = defineProps<{ sourceUploadId: string | null }>()
+const props = defineProps<{ sourceUploadId: string | null; mistakeId: string | null }>()
 const emit = defineEmits<{ back: []; completed: [] }>()
 
 const { apiFetch, resolveImageUrl } = useAuth()
@@ -116,11 +116,19 @@ const getImageUrl = (path: string, size: string) => {
 }
 
 const loadDetail = async () => {
-  if (!props.sourceUploadId) return
   isLoading.value = true
   try {
-    const response = await apiFetch(`/api/mistake/review-detail/${props.sourceUploadId}`)
-    const result = await response.json()
+    let result: any
+    if (props.mistakeId) {
+      const response = await apiFetch(`/api/mistake/${props.mistakeId}`)
+      result = await response.json()
+    } else if (props.sourceUploadId) {
+      const response = await apiFetch(`/api/mistake/review-detail/${props.sourceUploadId}`)
+      result = await response.json()
+    } else {
+      isLoading.value = false
+      return
+    }
     if (result.success) {
       items.value = result.items || []
     }
@@ -215,11 +223,11 @@ const completeReview = async () => {
   }
 }
 
-watch(() => props.sourceUploadId, (newVal) => {
-  if (newVal) loadDetail()
+watch([() => props.sourceUploadId, () => props.mistakeId], () => {
+  if (props.sourceUploadId || props.mistakeId) loadDetail()
 })
 
-onMounted(() => { if (props.sourceUploadId) loadDetail() })
+onMounted(() => { if (props.sourceUploadId || props.mistakeId) loadDetail() })
 </script>
 
 <style scoped>

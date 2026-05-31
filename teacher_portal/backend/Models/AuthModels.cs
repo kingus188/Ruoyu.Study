@@ -162,6 +162,50 @@ public class PendingReviewUploadItem
     public string EarliestCreatedAt { get; set; } = string.Empty;
 }
 
+public class PendingReviewItemDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string StudentId { get; set; } = string.Empty;
+    public int Subject { get; set; }
+    public string SubjectName { get; set; } = string.Empty;
+    public int Grade { get; set; }
+    public string GradeName { get; set; } = string.Empty;
+    public string SourceUploadId { get; set; } = string.Empty;
+    public string? ThumbnailUrl { get; set; }
+    public string? ImageUrl { get; set; }
+    public int ImageCount { get; set; }
+    public int Type { get; set; }
+    public string ErrorTypeName { get; set; } = string.Empty;
+    public string CreatedAt { get; set; } = string.Empty;
+}
+
+public class PendingReviewItemListResponse
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public int Total { get; set; }
+    public int TotalPages { get; set; }
+    public int Page { get; set; }
+    public int PageSize { get; set; }
+    public List<PendingReviewItemDto> Data { get; set; } = new();
+}
+
+public class BatchReviewRequest
+{
+    public List<string> Ids { get; set; } = new();
+    public int ReviewStatus { get; set; }
+    public string? ReviewComment { get; set; }
+}
+
+public class BatchReviewResponse
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public int ProcessedCount { get; set; }
+    public int FailedCount { get; set; }
+    public List<string> FailedIds { get; set; } = new();
+}
+
 public class PendingReviewListResponse
 {
     public bool Success { get; set; }

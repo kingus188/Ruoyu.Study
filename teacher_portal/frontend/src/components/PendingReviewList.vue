@@ -8,10 +8,9 @@
         </svg>
         <span>待审核</span>
       </div>
-      <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条待审核</span>
+      <span class="stats-total">共 <strong>{{ totalCount }}</strong> 道待审核</span>
     </div>
 
-    <!-- 科目选择器 -->
     <div v-if="teacherSubjects.length > 0" class="subject-selector">
       <span class="subject-label">选择科目：</span>
       <div class="subject-tags">
@@ -31,13 +30,23 @@
       </div>
     </div>
 
+    <div v-if="itemList.length > 0" class="select-all-bar">
+      <label class="checkbox-label" @click.prevent="toggleSelectAll">
+        <span class="checkbox-box" :class="{ checked: isAllSelected }">
+          <svg v-if="isAllSelected" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </span>
+        <span class="checkbox-text">全选当前页</span>
+      </label>
+      <span class="selected-count" v-if="selectedIds.size > 0">已选 {{ selectedIds.size }} 道</span>
+    </div>
+
     <div class="review-list-container">
       <Transition name="content-fade" mode="out-in">
         <div v-if="isLoading" key="loading" class="loading-state">
           <div class="global-spinner"></div>
           <span>加载中...</span>
         </div>
-        <div v-else-if="uploadList.length === 0" key="empty" class="empty-state">
+        <div v-else-if="itemList.length === 0" key="empty" class="empty-state">
           <div class="empty-icon-wrapper">
             <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
               <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
@@ -48,23 +57,32 @@
         </div>
         <TransitionGroup v-else key="list" name="list" tag="div" class="list-items-wrapper">
           <div
-            v-for="(item, index) in uploadList"
-            :key="item.sourceUploadId"
+            v-for="(item, index) in itemList"
+            :key="item.id"
             class="review-card"
+            :class="{ selected: selectedIds.has(item.id) }"
             :style="{ '--stagger-index': index }"
-            @click="$emit('review-upload', item.sourceUploadId)"
           >
-            <div class="review-card-main">
+            <div class="review-card-checkbox" @click.prevent="toggleSelect(item.id)">
+              <span class="checkbox-box" :class="{ checked: selectedIds.has(item.id) }">
+                <svg v-if="selectedIds.has(item.id)" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
+            </div>
+            <div class="review-card-thumb" v-if="item.thumbnailUrl" @click="$emit('review-item', item.id)">
+              <img :src="resolveImageUrl(item.thumbnailUrl)" alt="缩略图" loading="lazy" />
+            </div>
+            <div class="review-card-main" @click="$emit('review-item', item.id)">
               <div class="review-card-header">
                 <span class="subject-tag">{{ item.subjectName }}</span>
                 <span class="grade-tag">{{ item.gradeName }}</span>
+                <span v-if="item.errorTypeName" class="error-type-tag">{{ item.errorTypeName }}</span>
               </div>
               <div class="review-card-meta">
-                <span class="pending-count">{{ item.pendingCount }} 道待审核</span>
-                <span class="review-time">{{ formatTime(item.earliestCreatedAt) }}</span>
+                <span class="image-count">{{ item.imageCount }} 张图片</span>
+                <span class="review-time">{{ formatTime(item.createdAt) }}</span>
               </div>
             </div>
-            <div class="review-card-arrow">
+            <div class="review-card-arrow" @click="$emit('review-item', item.id)">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="9 18 15 12 9 6"/>
               </svg>
@@ -72,6 +90,22 @@
           </div>
         </TransitionGroup>
       </Transition>
+    </div>
+
+    <div v-if="selectedIds.size > 0" class="batch-actions">
+      <div class="batch-info">
+        已选择 <strong>{{ selectedIds.size }}</strong> 道错题
+      </div>
+      <div class="batch-buttons">
+        <button class="btn btn-reject" :disabled="isBatchProcessing" @click="batchReview(3)">
+          <span v-if="isBatchProcessing">处理中...</span>
+          <span v-else>批量驳回</span>
+        </button>
+        <button class="btn btn-confirm" :disabled="isBatchProcessing" @click="batchReview(2)">
+          <span v-if="isBatchProcessing">处理中...</span>
+          <span v-else>批量确认</span>
+        </button>
+      </div>
     </div>
 
     <div v-if="totalPages > 1" class="pagination">
@@ -96,29 +130,58 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
-import type { PendingReviewUpload } from '@/types'
+import { useToast } from '@/composables/useToast'
+import type { PendingReviewItem } from '@/types'
 import { formatTime } from '@/utils/record'
 
-defineEmits<{ 
-  'review-upload': [sourceUploadId: string]
+defineEmits<{
+  'review-item': [mistakeId: string]
 }>()
 
-const { apiFetch, teacherSubjects, selectedSubjects, toggleSubject, selectAllSubjects, clearSubjectSelection } = useAuth()
+const { apiFetch, resolveImageUrl, teacherSubjects, selectedSubjects, toggleSubject, selectAllSubjects, clearSubjectSelection } = useAuth()
 const { enumOptions } = useEnumOptions()
+const { showToast } = useToast()
 
-const uploadList = ref<PendingReviewUpload[]>([])
+const itemList = ref<PendingReviewItem[]>([])
 const isLoading = ref(false)
+const isBatchProcessing = ref(false)
 const totalCount = ref(0)
 const currentPage = ref(1)
-const pageSize = ref(10)
+const pageSize = ref(20)
 const totalPages = ref(0)
+const selectedIds = ref<Set<string>>(new Set())
 
-// 过滤后的科目选项
 const filteredSubjectOptions = computed(() => {
   return enumOptions.value.subjects.filter(opt => teacherSubjects.value.includes(opt.value))
 })
 
-const loadPendingReviews = async () => {
+const isAllSelected = computed(() => {
+  return itemList.value.length > 0 && itemList.value.every(item => selectedIds.value.has(item.id))
+})
+
+const toggleSelect = (id: string) => {
+  const newSet = new Set(selectedIds.value)
+  if (newSet.has(id)) {
+    newSet.delete(id)
+  } else {
+    newSet.add(id)
+  }
+  selectedIds.value = newSet
+}
+
+const toggleSelectAll = () => {
+  if (isAllSelected.value) {
+    selectedIds.value = new Set()
+  } else {
+    const newSet = new Set(selectedIds.value)
+    for (const item of itemList.value) {
+      newSet.add(item.id)
+    }
+    selectedIds.value = newSet
+  }
+}
+
+const loadPendingItems = async () => {
   isLoading.value = true
   try {
     const params = new URLSearchParams({
@@ -128,38 +191,71 @@ const loadPendingReviews = async () => {
     if (selectedSubjects.value.length > 0 && selectedSubjects.value.length < teacherSubjects.value.length) {
       params.append('subjects', selectedSubjects.value.join(','))
     }
-    const response = await apiFetch(`/api/mistake/pending-reviews?${params}`)
+    const response = await apiFetch(`/api/mistake/pending-items?${params}`)
     const result = await response.json()
     if (result.success) {
-      uploadList.value = result.data || []
+      itemList.value = result.data || []
       totalCount.value = result.total || 0
       totalPages.value = result.totalPages || 0
     } else {
-      uploadList.value = []
+      itemList.value = []
       totalCount.value = 0
       totalPages.value = 0
     }
   } catch {
-    uploadList.value = []
+    itemList.value = []
   } finally {
     isLoading.value = false
   }
 }
 
-// 监听选择的科目变化，重新加载列表
+const batchReview = async (reviewStatus: number) => {
+  if (selectedIds.value.size === 0) return
+
+  isBatchProcessing.value = true
+  try {
+    const body: Record<string, unknown> = {
+      ids: Array.from(selectedIds.value),
+      reviewStatus,
+    }
+    if (reviewStatus === 3) {
+      body.reviewComment = '批量驳回'
+    }
+    const response = await apiFetch('/api/mistake/batch-review', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    const result = await response.json()
+    if (result.success) {
+      showToast(reviewStatus === 2 ? `成功确认 ${result.processedCount} 道错题` : `成功驳回 ${result.processedCount} 道错题`, 'success')
+      selectedIds.value = new Set()
+      loadPendingItems()
+    } else {
+      showToast(result.message || '批量审核失败', 'warning')
+    }
+  } catch {
+    showToast('批量审核失败，请重试', 'warning')
+  } finally {
+    isBatchProcessing.value = false
+  }
+}
+
 watch(selectedSubjects, () => {
   currentPage.value = 1
-  loadPendingReviews()
+  selectedIds.value = new Set()
+  loadPendingItems()
 }, { deep: true })
 
-onMounted(() => { loadPendingReviews() })
+onMounted(() => { loadPendingItems() })
 
-defineExpose({ refresh: loadPendingReviews })
+defineExpose({ refresh: loadPendingItems })
 
 const goToPage = (page: number) => {
   if (page < 1 || page > totalPages.value) return
   currentPage.value = page
-  loadPendingReviews()
+  selectedIds.value = new Set()
+  loadPendingItems()
 }
 </script>
 
@@ -264,6 +360,55 @@ const goToPage = (page: number) => {
   text-decoration: underline;
 }
 
+.select-all-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.checkbox-box {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  border: 2px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.checkbox-box.checked {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+  color: #ffffff;
+}
+
+.checkbox-text {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+.selected-count {
+  font-size: 13px;
+  color: var(--color-brand);
+  font-weight: 600;
+}
+
 .review-list-container {
   display: flex;
   flex-direction: column;
@@ -274,37 +419,53 @@ const goToPage = (page: number) => {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px;
+  padding: 12px 16px;
   background: var(--color-surface-elevated);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
-  cursor: pointer;
   transition: all 0.25s var(--ease-out-expo);
   -webkit-tap-highlight-color: transparent;
 }
 
-.review-card:active {
-  transform: scale(0.98);
-  background: var(--color-surface-subtle);
+.review-card.selected {
+  border-color: var(--color-brand);
+  background: rgba(168, 162, 158, 0.04);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .review-card:hover {
-    border-color: var(--color-border-hover);
-    box-shadow: var(--shadow-rest);
-  }
+.review-card-checkbox {
+  flex-shrink: 0;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.review-card-thumb {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--color-border-subtle);
+  cursor: pointer;
+}
+
+.review-card-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .review-card-main {
   flex: 1;
   min-width: 0;
+  cursor: pointer;
 }
 
 .review-card-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: 6px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
 }
 
 .subject-tag {
@@ -324,6 +485,17 @@ const goToPage = (page: number) => {
   font-weight: 500;
 }
 
+.error-type-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 500;
+}
+
 .review-card-meta {
   display: flex;
   align-items: center;
@@ -331,9 +503,8 @@ const goToPage = (page: number) => {
   font-size: 13px;
 }
 
-.pending-count {
-  color: var(--color-accent-orange);
-  font-weight: 600;
+.image-count {
+  color: var(--color-text-muted);
 }
 
 .review-time {
@@ -343,6 +514,72 @@ const goToPage = (page: number) => {
 .review-card-arrow {
   color: var(--color-text-muted);
   flex-shrink: 0;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.batch-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
+  z-index: 10;
+}
+
+.batch-info {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.batch-info strong {
+  color: var(--color-brand);
+}
+
+.batch-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.btn {
+  height: 40px;
+  padding: 0 20px;
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.25s var(--ease-out-expo);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn-reject {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+}
+
+.btn-reject:active:not(:disabled) { transform: scale(0.96); }
+
+.btn-confirm {
+  background: var(--color-brand);
+  color: #ffffff;
+}
+
+.btn-confirm:active:not(:disabled) { transform: scale(0.97); }
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .empty-state {
@@ -444,7 +681,7 @@ const goToPage = (page: number) => {
 .list-items-wrapper {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
 .list-enter-active, .list-leave-active { transition: all 0.4s var(--ease-out-expo); }
