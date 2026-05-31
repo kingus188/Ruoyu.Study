@@ -156,7 +156,18 @@ public class MistakeController : ControllerBase
     [HttpPost("batch-review")]
     public async Task<IActionResult> BatchReview([FromBody] BatchReviewRequest request, CancellationToken cancellationToken)
     {
-        if (request.Ids == null || request.Ids.Count == 0)
+        var idsToProcess = new List<(string id, int? subject, int? grade)>();
+
+        if (request.Items != null && request.Items.Count > 0)
+        {
+            idsToProcess.AddRange(request.Items.Select(item => (item.Id, item.Subject, item.Grade)));
+        }
+        else if (request.Ids != null && request.Ids.Count > 0)
+        {
+            idsToProcess.AddRange(request.Ids.Select(id => (id, (int?)null, (int?)null)));
+        }
+
+        if (idsToProcess.Count == 0)
             return BadRequest(new BatchReviewResponse { Success = false, Message = "未选择任何错题" });
 
         if (request.ReviewStatus != 2 && request.ReviewStatus != 3)
@@ -168,8 +179,9 @@ public class MistakeController : ControllerBase
 
         var processedCount = 0;
         var failedIds = new List<string>();
+        var sourceUploadIds = new HashSet<string>();
 
-        foreach (var id in request.Ids)
+        foreach (var (id, subject, grade) in idsToProcess)
         {
             try
             {
@@ -179,6 +191,8 @@ public class MistakeController : ControllerBase
                     ReviewStatus = (ReviewStatus)request.ReviewStatus,
                     ReviewerId = reviewerId,
                     ReviewComment = request.ReviewComment ?? string.Empty,
+                    Grade = grade ?? 0,
+                    Subject = subject ?? 0,
                 };
 
                 var grpcResponse = await _mistakeClient.ReviewMistakeItemAsync(
@@ -232,6 +246,24 @@ public class MistakeController : ControllerBase
                             _logger.LogWarning(ex, "批量驳回后清理错题记录失败, Id: {Id}", id);
                         }
                     }
+                    else if (request.ReviewStatus == 2)
+                    {
+                        try
+                        {
+                            var mistakeItem = await _mistakeClient.GetMistakeItemAsync(
+                                new IdRequest { Id = id }, cancellationToken: cancellationToken);
+
+                            var sourceUploadId = mistakeItem.SourceUploadId;
+                            if (!string.IsNullOrWhiteSpace(sourceUploadId))
+                            {
+                                sourceUploadIds.Add(sourceUploadId);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning(ex, "获取错题信息失败, Id: {Id}", id);
+                        }
+                    }
                 }
                 else
                 {
@@ -242,6 +274,47 @@ public class MistakeController : ControllerBase
             {
                 _logger.LogWarning(ex, "批量审核单条失败, Id: {Id}", id);
                 failedIds.Add(id);
+            }
+        }
+
+        if (request.ReviewStatus == 2 && sourceUploadIds.Count > 0)
+        {
+            foreach (var sourceUploadId in sourceUploadIds)
+            {
+                try
+                {
+                    var remainingItems = await _mistakeClient.GetMistakeItemsByUploadAsync(
+                        new GetMistakeItemsByUploadRequest { SourceUploadId = sourceUploadId },
+                        cancellationToken: cancellationToken);
+
+                    var pendingItemsCount = remainingItems.Items.Count(item => item.ReviewStatus == ReviewStatus.PendingReview);
+
+                    if (pendingItemsCount == 0 && remainingItems.Items.Count > 0)
+                    {
+                        var studentId = remainingItems.Items.FirstOrDefault()?.StudentId;
+                        if (!string.IsNullOrWhiteSpace(studentId))
+                        {
+                            try
+                            {
+                                await _studentClient.DeleteUploadRecordAfterReviewAsync(
+                                    new StudentProto.DeleteUploadRecordAfterReviewRequest
+                                    {
+                                        RecordId = sourceUploadId,
+                                        StudentId = studentId
+                                    },
+                                    cancellationToken: cancellationToken);
+                            }
+                            catch (Exception ex)
+                            {
+                                _logger.LogWarning(ex, "审核完成后删除上传记录失败, RecordId: {RecordId}", sourceUploadId);
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "检查上传记录状态失败, SourceUploadId: {SourceUploadId}", sourceUploadId);
+                }
             }
         }
 
@@ -421,6 +494,7 @@ public class MistakeController : ControllerBase
                              ?? string.Empty,
                 ReviewComment = request.ReviewComment ?? string.Empty,
                 Grade = request.Grade ?? 0,
+                Subject = request.Subject ?? 0,
             };
 
             var grpcResponse = await _mistakeClient.ReviewMistakeItemAsync(
@@ -474,6 +548,48 @@ public class MistakeController : ControllerBase
                 catch (Exception ex)
                 {
                     _logger.LogWarning(ex, "驳回后清理错题记录失败, Id: {Id}", request.Id);
+                }
+            }
+            else if (request.ReviewStatus == 2)
+            {
+                try
+                {
+                    var mistakeItem = await _mistakeClient.GetMistakeItemAsync(
+                        new IdRequest { Id = request.Id }, cancellationToken: cancellationToken);
+
+                    var sourceUploadId = mistakeItem.SourceUploadId;
+                    var studentId = mistakeItem.StudentId;
+
+                    if (!string.IsNullOrWhiteSpace(sourceUploadId))
+                    {
+                        var remainingItems = await _mistakeClient.GetMistakeItemsByUploadAsync(
+                            new GetMistakeItemsByUploadRequest { SourceUploadId = sourceUploadId },
+                            cancellationToken: cancellationToken);
+
+                        var pendingItemsCount = remainingItems.Items.Count(item => item.ReviewStatus == ReviewStatus.PendingReview);
+
+                        if (pendingItemsCount == 0 && remainingItems.Items.Count > 0 && !string.IsNullOrWhiteSpace(studentId))
+                        {
+                            try
+                            {
+                                await _studentClient.DeleteUploadRecordAfterReviewAsync(
+                                    new StudentProto.DeleteUploadRecordAfterReviewRequest
+                                    {
+                                        RecordId = sourceUploadId,
+                                        StudentId = studentId
+                                    },
+                                    cancellationToken: cancellationToken);
+                            }
+                            catch (Exception ex)
+                            {
+                                _logger.LogWarning(ex, "审核完成后删除上传记录失败, RecordId: {RecordId}", sourceUploadId);
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "审核通过后检查上传记录状态失败, Id: {Id}", request.Id);
                 }
             }
 
