@@ -717,4 +717,408 @@ public class MistakeControllerTests : TestBase
                 It.IsAny<CancellationToken>()),
             Times.Never);
     }
+
+    [Fact]
+    public async Task BatchReview_WithConfirmAndAllReviewed_ShouldCallCompleteUploadReview()
+    {
+        var items = new List<BatchReviewItemRequest>
+        {
+            new BatchReviewItemRequest { Id = "item-1", Subject = 1, Grade = 7 }
+        };
+        var request = new BatchReviewRequest { Items = items, ReviewStatus = 2 };
+
+        _mockMistakeClient
+            .Setup(c => c.ReviewMistakeItemAsync(
+                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<BoolResponse>(
+                Task.FromResult(new BoolResponse { Success = true }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<MistakeItemDto>(
+                Task.FromResult(new MistakeItemDto
+                {
+                    Id = "item-1",
+                    SourceUploadId = "upload-1",
+                    StudentId = "student-1"
+                }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemsByUploadAsync(
+                It.IsAny<GetMistakeItemsByUploadRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<MistakeItemListResponse>(
+                Task.FromResult(new MistakeItemListResponse
+                {
+                    Items =
+                    {
+                        new MistakeItemDto { Id = "item-1", ReviewStatus = ReviewStatus.Confirmed }
+                    }
+                }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockMistakeClient
+            .Setup(c => c.CompleteUploadReviewAsync(
+                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.CompleteUploadReviewRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<CompleteUploadReviewResponse>(
+                Task.FromResult(new CompleteUploadReviewResponse { Success = true, StudentId = "student-1" }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockStudentLearningClient
+            .Setup(c => c.DeleteUploadRecordAfterReviewAsync(
+                It.IsAny<StudentProto.DeleteUploadRecordAfterReviewRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<StudentProto.BoolResponse>(
+                Task.FromResult(new StudentProto.BoolResponse { Success = true }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        var result = await _controller.BatchReview(request, CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        var response = result.Value as BatchReviewResponse;
+        response.Should().NotBeNull();
+        response.Success.Should().BeTrue();
+        response.ProcessedCount.Should().Be(1);
+
+        _mockMistakeClient.Verify(
+            c => c.CompleteUploadReviewAsync(
+                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.CompleteUploadReviewRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+
+        _mockStudentLearningClient.Verify(
+            c => c.DeleteUploadRecordAfterReviewAsync(
+                It.IsAny<StudentProto.DeleteUploadRecordAfterReviewRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task BatchReview_WithConfirmAndPendingRemaining_ShouldNotDeleteUploadRecord()
+    {
+        var items = new List<BatchReviewItemRequest>
+        {
+            new BatchReviewItemRequest { Id = "item-1", Subject = 1, Grade = 7 }
+        };
+        var request = new BatchReviewRequest { Items = items, ReviewStatus = 2 };
+
+        _mockMistakeClient
+            .Setup(c => c.ReviewMistakeItemAsync(
+                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<BoolResponse>(
+                Task.FromResult(new BoolResponse { Success = true }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<MistakeItemDto>(
+                Task.FromResult(new MistakeItemDto
+                {
+                    Id = "item-1",
+                    SourceUploadId = "upload-1",
+                    StudentId = "student-1"
+                }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemsByUploadAsync(
+                It.IsAny<GetMistakeItemsByUploadRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<MistakeItemListResponse>(
+                Task.FromResult(new MistakeItemListResponse
+                {
+                    Items =
+                    {
+                        new MistakeItemDto { Id = "item-1", ReviewStatus = ReviewStatus.Confirmed },
+                        new MistakeItemDto { Id = "item-2", ReviewStatus = ReviewStatus.PendingReview }
+                    }
+                }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        var result = await _controller.BatchReview(request, CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        var response = result.Value as BatchReviewResponse;
+        response.Should().NotBeNull();
+        response.ProcessedCount.Should().Be(1);
+
+        _mockMistakeClient.Verify(
+            c => c.CompleteUploadReviewAsync(
+                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.CompleteUploadReviewRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+
+        _mockStudentLearningClient.Verify(
+            c => c.DeleteUploadRecordAfterReviewAsync(
+                It.IsAny<StudentProto.DeleteUploadRecordAfterReviewRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task BatchReview_WithMultipleUploads_ShouldProcessEachUploadSeparately()
+    {
+        var items = new List<BatchReviewItemRequest>
+        {
+            new BatchReviewItemRequest { Id = "item-1", Subject = 1, Grade = 7 },
+            new BatchReviewItemRequest { Id = "item-2", Subject = 2, Grade = 8 }
+        };
+        var request = new BatchReviewRequest { Items = items, ReviewStatus = 2 };
+
+        var itemIndex = 0;
+        _mockMistakeClient
+            .Setup(c => c.ReviewMistakeItemAsync(
+                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<BoolResponse>(
+                Task.FromResult(new BoolResponse { Success = true }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                itemIndex++;
+                return new AsyncUnaryCall<MistakeItemDto>(
+                    Task.FromResult(new MistakeItemDto
+                    {
+                        Id = $"item-{itemIndex}",
+                        SourceUploadId = $"upload-{itemIndex}",
+                        StudentId = $"student-{itemIndex}"
+                    }),
+                    Task.FromResult(new Metadata()),
+                    () => Status.DefaultSuccess,
+                    () => new Metadata(),
+                    () => { });
+            });
+
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemsByUploadAsync(
+                It.IsAny<GetMistakeItemsByUploadRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<MistakeItemListResponse>(
+                Task.FromResult(new MistakeItemListResponse
+                {
+                    Items =
+                    {
+                        new MistakeItemDto { Id = "item-1", ReviewStatus = ReviewStatus.Confirmed }
+                    }
+                }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockMistakeClient
+            .Setup(c => c.CompleteUploadReviewAsync(
+                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.CompleteUploadReviewRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<CompleteUploadReviewResponse>(
+                Task.FromResult(new CompleteUploadReviewResponse { Success = true, StudentId = "student-1" }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockStudentLearningClient
+            .Setup(c => c.DeleteUploadRecordAfterReviewAsync(
+                It.IsAny<StudentProto.DeleteUploadRecordAfterReviewRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<StudentProto.BoolResponse>(
+                Task.FromResult(new StudentProto.BoolResponse { Success = true }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        var result = await _controller.BatchReview(request, CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        var response = result.Value as BatchReviewResponse;
+        response.Should().NotBeNull();
+        response.ProcessedCount.Should().Be(2);
+
+        _mockMistakeClient.Verify(
+            c => c.CompleteUploadReviewAsync(
+                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.CompleteUploadReviewRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Exactly(2));
+
+        _mockStudentLearningClient.Verify(
+            c => c.DeleteUploadRecordAfterReviewAsync(
+                It.IsAny<StudentProto.DeleteUploadRecordAfterReviewRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task BatchReview_WithItemsArray_ShouldExtractSubjectAndGrade()
+    {
+        var items = new List<BatchReviewItemRequest>
+        {
+            new BatchReviewItemRequest { Id = "item-1", Subject = 3, Grade = 9 }
+        };
+        var request = new BatchReviewRequest { Items = items, ReviewStatus = 2 };
+
+        Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest? capturedRequest = null;
+        _mockMistakeClient
+            .Setup(c => c.ReviewMistakeItemAsync(
+                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest, Metadata, DateTime?, CancellationToken>((req, _, _, _) => capturedRequest = req)
+            .Returns(new AsyncUnaryCall<BoolResponse>(
+                Task.FromResult(new BoolResponse { Success = true }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<MistakeItemDto>(
+                Task.FromResult(new MistakeItemDto
+                {
+                    Id = "item-1",
+                    SourceUploadId = "upload-1",
+                    StudentId = "student-1"
+                }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemsByUploadAsync(
+                It.IsAny<GetMistakeItemsByUploadRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<MistakeItemListResponse>(
+                Task.FromResult(new MistakeItemListResponse
+                {
+                    Items =
+                    {
+                        new MistakeItemDto { Id = "item-1", ReviewStatus = ReviewStatus.Confirmed }
+                    }
+                }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockMistakeClient
+            .Setup(c => c.CompleteUploadReviewAsync(
+                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.CompleteUploadReviewRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<CompleteUploadReviewResponse>(
+                Task.FromResult(new CompleteUploadReviewResponse { Success = true, StudentId = "student-1" }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockStudentLearningClient
+            .Setup(c => c.DeleteUploadRecordAfterReviewAsync(
+                It.IsAny<StudentProto.DeleteUploadRecordAfterReviewRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<StudentProto.BoolResponse>(
+                Task.FromResult(new StudentProto.BoolResponse { Success = true }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        var result = await _controller.BatchReview(request, CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        capturedRequest.Should().NotBeNull();
+        capturedRequest!.Subject.Should().Be(3);
+        capturedRequest.Grade.Should().Be(9);
+    }
 }

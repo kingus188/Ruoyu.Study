@@ -296,17 +296,28 @@ public class MistakeController : ControllerBase
                         {
                             try
                             {
-                                await _studentClient.DeleteUploadRecordAfterReviewAsync(
-                                    new StudentProto.DeleteUploadRecordAfterReviewRequest
+                                var completeResponse = await _mistakeClient.CompleteUploadReviewAsync(
+                                    new Ruoyu.Study.Mistake.Contract.Protos.CompleteUploadReviewRequest
                                     {
-                                        RecordId = sourceUploadId,
-                                        StudentId = studentId
+                                        SourceUploadId = sourceUploadId,
+                                        ReviewerId = reviewerId
                                     },
                                     cancellationToken: cancellationToken);
+
+                                if (completeResponse.Success && !string.IsNullOrWhiteSpace(completeResponse.StudentId))
+                                {
+                                    await _studentClient.DeleteUploadRecordAfterReviewAsync(
+                                        new StudentProto.DeleteUploadRecordAfterReviewRequest
+                                        {
+                                            RecordId = sourceUploadId,
+                                            StudentId = completeResponse.StudentId
+                                        },
+                                        cancellationToken: cancellationToken);
+                                }
                             }
                             catch (Exception ex)
                             {
-                                _logger.LogWarning(ex, "审核完成后删除上传记录失败, RecordId: {RecordId}", sourceUploadId);
+                                _logger.LogWarning(ex, "审核完成后处理上传记录失败, RecordId: {RecordId}", sourceUploadId);
                             }
                         }
                     }
@@ -568,21 +579,35 @@ public class MistakeController : ControllerBase
 
                         var pendingItemsCount = remainingItems.Items.Count(item => item.ReviewStatus == ReviewStatus.PendingReview);
 
-                        if (pendingItemsCount == 0 && remainingItems.Items.Count > 0 && !string.IsNullOrWhiteSpace(studentId))
+                        if (pendingItemsCount == 0 && remainingItems.Items.Count > 0)
                         {
+                            var reviewerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                                         ?? User.FindFirst("sub")?.Value
+                                         ?? string.Empty;
                             try
                             {
-                                await _studentClient.DeleteUploadRecordAfterReviewAsync(
-                                    new StudentProto.DeleteUploadRecordAfterReviewRequest
+                                var completeResponse = await _mistakeClient.CompleteUploadReviewAsync(
+                                    new Ruoyu.Study.Mistake.Contract.Protos.CompleteUploadReviewRequest
                                     {
-                                        RecordId = sourceUploadId,
-                                        StudentId = studentId
+                                        SourceUploadId = sourceUploadId,
+                                        ReviewerId = reviewerId
                                     },
                                     cancellationToken: cancellationToken);
+
+                                if (completeResponse.Success && !string.IsNullOrWhiteSpace(completeResponse.StudentId))
+                                {
+                                    await _studentClient.DeleteUploadRecordAfterReviewAsync(
+                                        new StudentProto.DeleteUploadRecordAfterReviewRequest
+                                        {
+                                            RecordId = sourceUploadId,
+                                            StudentId = completeResponse.StudentId
+                                        },
+                                        cancellationToken: cancellationToken);
+                                }
                             }
                             catch (Exception ex)
                             {
-                                _logger.LogWarning(ex, "审核完成后删除上传记录失败, RecordId: {RecordId}", sourceUploadId);
+                                _logger.LogWarning(ex, "审核完成后处理上传记录失败, RecordId: {RecordId}", sourceUploadId);
                             }
                         }
                     }
