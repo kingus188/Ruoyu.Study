@@ -20,7 +20,7 @@
 │   ├── verify.sh / .ps1     # 编译验证
 │   ├── docker-check.sh      # Dockerfile 检查
 │   ├── reset-data.ps1       # 重置测试数据
-│   └── cleanup-legacy-data.sh  # 遗留数据清理
+│   └── cleanup-legacy-data.sh  # 遗留数据清理（数据库级别运维脚本）
 ├── e2e/                     # E2E 测试脚本
 │   ├── setup-test-data.py   # 测试数据设置
 │   ├── 01-manual-assignment.sh
