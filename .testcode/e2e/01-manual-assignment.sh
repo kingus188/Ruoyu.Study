@@ -97,7 +97,7 @@ echo -e "\n=== Step 6: 学生上传图片 ==="
 # Upload part
 PART_RESULT=$(curl -s -X POST http://localhost:5003/api/image/upload-part \
   -H "Authorization: Bearer $STUDENT_TOKEN" \
-  -F "file=@.testcode/test_image.png;type=image/png")
+  -F "file=@.testcode/fixtures/test_image.png;type=image/png")
 echo "Upload part result: $PART_RESULT"
 PART_ID=$(echo "$PART_RESULT" | python3 -c "import sys, json; print(json.load(sys.stdin)['partId'])")
 

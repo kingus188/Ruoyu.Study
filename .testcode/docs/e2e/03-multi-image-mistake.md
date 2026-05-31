@@ -11,7 +11,7 @@
 
 ## 前置条件
 - 所有服务正常运行（MockS3、Identity、Student、Mistake、UserPortal、TeacherPortal、AdminPortal）
-- 测试用的图片存在于 .testcode/ 目录（test_image_1.png, test_image_2.png, test_image_3.png）
+- 测试用的图片存在于 .testcode/fixtures/ 目录（test_image_1.png, test_image_2.png, test_image_3.png）
 - 已清理测试数据
 
 ---
@@ -57,7 +57,7 @@ echo "STUDENT_ID=$STUDENT_ID"
 echo "=== 上传第1张图片 ==="
 PART1_RESULT=$(curl -s -X POST http://localhost:5003/api/image/upload-part \
   -H "Authorization: Bearer $STUDENT_TOKEN" \
-  -F "file=@/Users/phil/Code/git/Ruoyu.Study/.testcode/test_image_1.png;type=image/png")
+  -F "file=@/Users/phil/Code/git/Ruoyu.Study/.testcode/fixtures/test_image_1.png;type=image/png")
 PART1_ID=$(echo "$PART1_RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin)['partId'])")
 echo "PART1_ID=$PART1_ID"
 
@@ -65,7 +65,7 @@ echo "PART1_ID=$PART1_ID"
 echo "=== 上传第2张图片 ==="
 PART2_RESULT=$(curl -s -X POST http://localhost:5003/api/image/upload-part \
   -H "Authorization: Bearer $STUDENT_TOKEN" \
-  -F "file=@/Users/phil/Code/git/Ruoyu.Study/.testcode/test_image_2.png;type=image/png")
+  -F "file=@/Users/phil/Code/git/Ruoyu.Study/.testcode/fixtures/test_image_2.png;type=image/png")
 PART2_ID=$(echo "$PART2_RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin)['partId'])")
 echo "PART2_ID=$PART2_ID"
 
@@ -73,7 +73,7 @@ echo "PART2_ID=$PART2_ID"
 echo "=== 上传第3张图片 ==="
 PART3_RESULT=$(curl -s -X POST http://localhost:5003/api/image/upload-part \
   -H "Authorization: Bearer $STUDENT_TOKEN" \
-  -F "file=@/Users/phil/Code/git/Ruoyu.Study/.testcode/test_image_3.png;type=image/png")
+  -F "file=@/Users/phil/Code/git/Ruoyu.Study/.testcode/fixtures/test_image_3.png;type=image/png")
 PART3_ID=$(echo "$PART3_RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin)['partId'])")
 echo "PART3_ID=$PART3_ID"
 

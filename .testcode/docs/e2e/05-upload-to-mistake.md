@@ -298,7 +298,7 @@ Expected: `success: true`, `isTeacher: true`, subjects list contains [3] (Englis
 ```bash
 PART_RESULT=$(curl -s -X POST http://localhost:5003/api/image/upload-part \
   -H "Authorization: Bearer $STUDENT_TOKEN" \
-  -F "file=@.testcode/test_image.png;type=image/png")
+  -F "file=@.testcode/fixtures/test_image.png;type=image/png")
 echo "$PART_RESULT"
 PART_ID=$(echo "$PART_RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin)['partId'])")
 ```

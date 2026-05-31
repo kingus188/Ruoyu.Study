@@ -411,9 +411,9 @@ else
     echo ""
     
     echo "步骤 4.1: 启动测试服务..."
-    if [ -f ".testcode/start-all.sh" ]; then
+    if [ -f ".testcode/scripts/start-all.sh" ]; then
         echo "  启动服务 (后台运行)..."
-        nohup .testcode/start-all.sh > .testcode/logs/e2e-startup.log 2>&1 &
+        nohup .testcode/scripts/start-all.sh > .testcode/logs/e2e-startup.log 2>&1 &
         echo "  等待服务启动 (30秒)..."
         sleep 30
         
@@ -421,10 +421,10 @@ else
         
         E2E_SUCCESS=true
         
-        if [ -f ".testcode/run_test1.sh" ]; then
+        if [ -f ".testcode/e2e/01-manual-assignment.sh" ]; then
             echo ""
             echo "  运行: 手动指派错题测试"
-            if .testcode/run_test1.sh; then
+            if .testcode/e2e/01-manual-assignment.sh; then
                 echo "  ✅ 成功"
             else
                 echo "  ❌ 失败"
@@ -432,10 +432,10 @@ else
             fi
         fi
         
-        if [ -f ".testcode/run_test2.py" ]; then
+        if [ -f ".testcode/e2e/02-mistake-rejection.py" ]; then
             echo ""
             echo "  运行: 教师驳回调错题测试"
-            if python3 .testcode/run_test2.py; then
+            if python3 .testcode/e2e/02-mistake-rejection.py; then
                 echo "  ✅ 成功"
             else
                 echo "  ❌ 失败"

@@ -6,7 +6,7 @@
 
 ## 前置条件
 - 所有服务正常运行（MockS3、Identity、Student、Mistake、UserPortal、TeacherPortal、AdminPortal）
-- 测试用的图片存在于 .testcode/test_image.png
+- 测试用的图片存在于 .testcode/fixtures/test_image.png
 - 已清理测试数据
 
 ---
@@ -54,7 +54,7 @@ STUDENT_TOKEN=$(echo "$STUDENT_LOGIN" | python3 -c "import sys,json; print(json.
 # 上传图片
 PART_RESULT=$(curl -s -X POST http://localhost:5003/api/image/upload-part \
   -H "Authorization: Bearer $STUDENT_TOKEN" \
-  -F "file=@/Users/phil/Code/git/Ruoyu.Study/.testcode/test_image.png;type=image/png")
+  -F "file=@/Users/phil/Code/git/Ruoyu.Study/.testcode/fixtures/test_image.png;type=image/png")
 PART_ID=$(echo "$PART_RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin)[\"partId\"])")
 
 # 提交记录

@@ -148,7 +148,7 @@ for i in range(3):
     print(f"\n  上传记录 {i+1}...")
     
     part_result = subprocess.run(
-        f"curl -s -X POST http://localhost:5003/api/image/upload-part -H 'Authorization: Bearer {student_token}' -F 'file=@{os.path.expanduser('.testcode/test_image.png')};type=image/png'",
+        f"curl -s -X POST http://localhost:5003/api/image/upload-part -H 'Authorization: Bearer {student_token}' -F 'file=@{os.path.expanduser('.testcode/fixtures/test_image.png')};type=image/png'",
         shell=True, capture_output=True, text=True
     )
     try:
