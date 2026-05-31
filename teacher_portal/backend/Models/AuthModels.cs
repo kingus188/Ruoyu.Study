@@ -193,8 +193,8 @@ public class PendingReviewItemListResponse
 public class BatchReviewItemRequest
 {
     public string Id { get; set; } = string.Empty;
-    public int Subject { get; set; }
-    public int Grade { get; set; }
+    public int? Subject { get; set; }
+    public int? Grade { get; set; }
 }
 
 public class BatchReviewRequest

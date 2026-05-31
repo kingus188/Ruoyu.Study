@@ -145,16 +145,37 @@ teacher_portal/frontend/src/
 
 **审核通过后端处理流程（重要）**：
 
-当所有错题审核通过后，后端自动执行以下操作：
+当错题审核通过后，后端自动执行以下操作：
 
 1. **OSS 图片路径迁移**
    - 将图片从 `uploads/` 目录迁移到 `mistakes/` 目录
    - 路径格式：`uploads/xxx` → `mistakes/xxx`
    - 更新数据库中错题的图片路径
+   - 调用 `CompleteUploadReview` gRPC 接口完成迁移
 
 2. **删除上传记录**
    - 调用学生服务删除对应的上传记录
-   - 条件：当前上传记录关联的所有错题都已审核完毕
+   - 条件：当前上传记录关联的**所有**错题都已审核完毕
+   - 调用 `DeleteUploadRecordAfterReview` gRPC 接口
+
+**批量审核时每个上传记录单独处理原则**：
+
+⚠️ **重要约束**：批量审核时，即使一次提交多个错题，**每个上传记录（SourceUploadId）也必须单独处理**。
+
+具体要求：
+1. **收集阶段**：遍历所有待审核的错题，收集每个错题关联的 SourceUploadId
+2. **逐个检查**：对每个 SourceUploadId，单独调用 `GetMistakeItemsByUpload` 检查是否还有待审核的错题
+3. **条件判断**：仅当该 SourceUploadId 下**所有**错题都已审核通过（非 PendingReview 状态）时，才执行 OSS 迁移和上传记录删除
+4. **独立处理**：不同 SourceUploadId 之间互不影响，一个失败不影响另一个
+
+**流程示意**：
+```
+批量审核请求 → 遍历每个错题 → 收集 SourceUploadId → 对每个 SourceUploadId：
+  ├── 调用 GetMistakeItemsByUpload 查询该上传记录下的所有错题
+  ├── 检查是否还有 PendingReview 状态的错题
+  ├── 若无 PendingReview（全部已审核）→ 调用 CompleteUploadReview → 调用 DeleteUploadRecordAfterReview
+  └── 若仍有 PendingReview → 跳过，等待下次审核
+```
 
 **审核驳回后端处理流程**：
 

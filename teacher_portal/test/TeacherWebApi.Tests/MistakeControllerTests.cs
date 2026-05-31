@@ -769,7 +769,7 @@ public class MistakeControllerTests : TestBase
                 {
                     Items =
                     {
-                        new MistakeItemDto { Id = "item-1", ReviewStatus = ReviewStatus.Confirmed }
+                        new MistakeItemDto { Id = "item-1", StudentId = "student-1", ReviewStatus = ReviewStatus.Confirmed }
                     }
                 }),
                 Task.FromResult(new Metadata()),
@@ -964,18 +964,27 @@ public class MistakeControllerTests : TestBase
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(new AsyncUnaryCall<MistakeItemListResponse>(
-                Task.FromResult(new MistakeItemListResponse
-                {
-                    Items =
+            .Returns((GetMistakeItemsByUploadRequest req, Metadata m, DateTime? d, CancellationToken ct) =>
+            {
+                var uploadId = req.SourceUploadId;
+                return new AsyncUnaryCall<MistakeItemListResponse>(
+                    Task.FromResult(new MistakeItemListResponse
                     {
-                        new MistakeItemDto { Id = "item-1", ReviewStatus = ReviewStatus.Confirmed }
-                    }
-                }),
-                Task.FromResult(new Metadata()),
-                () => Status.DefaultSuccess,
-                () => new Metadata(),
-                () => { }));
+                        Items =
+                        {
+                            new MistakeItemDto 
+                            { 
+                                Id = uploadId.Replace("upload-", "item-"), 
+                                StudentId = uploadId.Replace("upload-", "student-"),
+                                ReviewStatus = ReviewStatus.Confirmed 
+                            }
+                        }
+                    }),
+                    Task.FromResult(new Metadata()),
+                    () => Status.DefaultSuccess,
+                    () => new Metadata(),
+                    () => { });
+            });
 
         _mockMistakeClient
             .Setup(c => c.CompleteUploadReviewAsync(
@@ -1080,7 +1089,7 @@ public class MistakeControllerTests : TestBase
                 {
                     Items =
                     {
-                        new MistakeItemDto { Id = "item-1", ReviewStatus = ReviewStatus.Confirmed }
+                        new MistakeItemDto { Id = "item-1", StudentId = "student-1", ReviewStatus = ReviewStatus.Confirmed }
                     }
                 }),
                 Task.FromResult(new Metadata()),
