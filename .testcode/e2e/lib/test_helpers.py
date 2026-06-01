@@ -1,0 +1,298 @@
+import subprocess
+import json
+import time
+import os
+import sys
+
+SERVICES = {
+    "mock_s3": "http://localhost:8333",
+    "identity_grpc": "http://localhost:5001",
+    "identity_http": "http://localhost:5002",
+    "user_portal": "http://localhost:5003",
+    "teacher_portal": "http://localhost:5004",
+    "student": "http://localhost:5005",
+    "mistake_grpc": "http://localhost:5006",
+    "mistake_http": "http://localhost:5007",
+    "admin_portal": "http://localhost:5020",
+}
+
+DB_STUDENT = "ruoyu_study_student"
+DB_MISTAKE = "ruoyu_study_mistake"
+DB_HOST = "localhost"
+DB_PORT = "5432"
+DB_USER = os.environ.get("DB_USER", "phil")
+
+ADMIN_USERNAME = "admin"
+ADMIN_PASSWORD = "Admin@2026"
+ADMIN_API_KEY = "test-admin-key-2026"
+
+STUDENT_PHONE = "13800001111"
+TEACHER_PHONE = "13800002222"
+SMS_CODE = "666666"
+
+FIXTURES_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "fixtures")
+
+
+def run_cmd(cmd, check=False):
+    result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    if check and result.returncode != 0:
+        raise RuntimeError(f"Command failed: {cmd}\nstderr: {result.stderr}")
+    return result.returncode, result.stdout, result.stderr
+
+
+def curl(method, url, headers=None, data=None, raw=False):
+    cmd = f"curl -s -X {method} {url}"
+    if headers:
+        for k, v in headers.items():
+            cmd += f" -H '{k}: {v}'"
+    if data is not None:
+        cmd += f" -d '{json.dumps(data) if isinstance(data, (dict, list)) else data}'"
+    code, stdout, stderr = run_cmd(cmd)
+    if raw:
+        return stdout
+    if not stdout:
+        return None
+    try:
+        return json.loads(stdout)
+    except (json.JSONDecodeError, ValueError):
+        return stdout
+
+
+def curl_upload(url, file_path, token=None, field_name="file"):
+    cmd = f"curl -s -X POST {url}"
+    if token:
+        cmd += f" -H 'Authorization: Bearer {token}'"
+    cmd += f" -F '{field_name}=@{file_path};type=image/png'"
+    code, stdout, stderr = run_cmd(cmd)
+    try:
+        return json.loads(stdout) if stdout else None
+    except (json.JSONDecodeError, ValueError):
+        return stdout
+
+
+def psql(db, query):
+    cmd = f'psql -h {DB_HOST} -p {DB_PORT} -U {DB_USER} -d {db} -t -A -c "{query}"'
+    code, stdout, stderr = run_cmd(cmd)
+    return stdout.strip()
+
+
+def psql_student(query):
+    return psql(DB_STUDENT, query)
+
+
+def psql_mistake(query):
+    return psql(DB_MISTAKE, query)
+
+
+def grpc_call(method, data, proto_path=None):
+    if proto_path is None:
+        repo_root = os.environ.get("REPO_ROOT", _find_repo_root())
+        proto_path = os.path.join(repo_root, "backend/ruoyu.student/src/Contract/Protos")
+    cmd = f'grpcurl -plaintext -import-path {proto_path} -proto student.proto -d \'{json.dumps(data)}\' localhost:5005 {method}'
+    code, stdout, stderr = run_cmd(cmd)
+    if not stdout:
+        return None
+    try:
+        return json.loads(stdout)
+    except (json.JSONDecodeError, ValueError):
+        print(f"  GRPC Error: {stderr}", file=sys.stderr)
+        return None
+
+
+def admin_login():
+    run_cmd(f"curl -s -X POST {SERVICES['identity_http']}/api/admin/session/login "
+            f"-H 'Content-Type: application/json' "
+            f"-d '{{\"username\":\"{ADMIN_USERNAME}\",\"password\":\"{ADMIN_PASSWORD}\"}}' "
+            f"-c /tmp/identity_admin_cookie.txt > /dev/null")
+    cookie_val = subprocess.check_output(
+        "grep SESSIONID /tmp/identity_admin_cookie.txt | awk '{print $7}'",
+        shell=True, text=True
+    ).strip()
+    return {"Cookie": f"SESSIONID={cookie_val}"} if cookie_val else {}
+
+
+def get_user_by_phone(admin_headers, phone):
+    users = curl("GET", f"{SERVICES['identity_http']}/api/admin/users",
+                 headers=admin_headers)
+    if isinstance(users, dict) and 'items' in users:
+        users = users['items']
+    return next((u for u in users if u.get('phone') == phone), None)
+
+
+def create_phone_user(admin_headers, phone, display_name, nickname, remark):
+    result = curl("POST", f"{SERVICES['identity_http']}/api/admin/users/phone",
+                  headers={**admin_headers, "Content-Type": "application/json"},
+                  data={"phone": phone, "displayName": display_name,
+                        "nickname": nickname, "remark": remark})
+    return result
+
+
+def sms_login(portal_url, phone=None, code=None):
+    phone = phone or STUDENT_PHONE
+    code = code or SMS_CODE
+    result = curl("POST", f"{portal_url}/api/auth/sms-login",
+                  headers={"Content-Type": "application/json"},
+                  data={"phone": phone, "code": code})
+    if result and result.get('accessToken'):
+        return result['accessToken']
+    return None
+
+
+def get_or_create_student(student_user_id):
+    result = grpc_call(
+        "ruoyu.study.student.v1.StudentManagementGrpcService.GetStudentsByIdentityAccountId",
+        {"account_id": student_user_id}
+    )
+    if result and result.get('students'):
+        return result['students'][0]['id']
+    create_result = grpc_call(
+        "ruoyu.study.student.v1.StudentManagementGrpcService.CreateStudent",
+        {"name": "测试学生", "grade": "GRADE_PRIMARY_3",
+         "identity_account_ids": [student_user_id]}
+    )
+    return create_result['id'] if create_result else None
+
+
+def register_teacher(teacher_user_id, phone=None, subjects=None, username=None):
+    phone = phone or TEACHER_PHONE
+    subjects = subjects or [3]
+    username = username or "测试教师"
+    return curl("POST", f"{SERVICES['teacher_portal']}/api/admin/teachers/by-user",
+                headers={"Content-Type": "application/json", "X-Admin-Key": ADMIN_API_KEY},
+                data={"userId": teacher_user_id, "phone": phone,
+                      "subjects": subjects, "username": username})
+
+
+def upload_image(student_token, student_id, fixture="test_image.png"):
+    file_path = os.path.join(FIXTURES_DIR, fixture)
+    part_result = curl_upload(f"{SERVICES['user_portal']}/api/image/upload-part",
+                              file_path, token=student_token)
+    if not part_result or 'partId' not in part_result:
+        raise RuntimeError(f"Upload part failed: {part_result}")
+    part_id = part_result['partId']
+
+    upload_result = curl("POST", f"{SERVICES['user_portal']}/api/image/upload",
+                         headers={"Content-Type": "application/json",
+                                  "Authorization": f"Bearer {student_token}"},
+                         data={"studentId": student_id, "partIds": [part_id]})
+    if not upload_result or 'uploadRecordId' not in upload_result:
+        raise RuntimeError(f"Upload commit failed: {upload_result}")
+    return upload_result['uploadRecordId']
+
+
+def assign_mistake(upload_record_id, student_id, subject=3, grade=3, classification=2):
+    return curl("POST",
+                f"{SERVICES['admin_portal']}/api/admin/oss-upload-records/{upload_record_id}/assign",
+                headers={"Content-Type": "application/json", "X-Admin-API-Key": ADMIN_API_KEY},
+                data={"studentId": student_id, "subject": subject,
+                      "grade": grade, "classification": classification})
+
+
+def review_mistake(teacher_token, mistake_item_id, status=2, comment=""):
+    return curl("POST", f"{SERVICES['teacher_portal']}/api/mistake/review-item",
+                headers={"Content-Type": "application/json",
+                         "Authorization": f"Bearer {teacher_token}"},
+                data={"id": mistake_item_id, "reviewStatus": status,
+                      "reviewComment": comment})
+
+
+def complete_review(teacher_token, upload_record_id):
+    return curl("POST", f"{SERVICES['teacher_portal']}/api/mistake/complete-review",
+                headers={"Content-Type": "application/json",
+                         "Authorization": f"Bearer {teacher_token}"},
+                data={"sourceUploadId": upload_record_id})
+
+
+def get_review_detail(teacher_token, upload_record_id):
+    return curl("GET",
+                f"{SERVICES['teacher_portal']}/api/mistake/review-detail/{upload_record_id}",
+                headers={"Authorization": f"Bearer {teacher_token}"})
+
+
+def get_pending_reviews(teacher_token, page=1, page_size=20, **kwargs):
+    params = f"page={page}&pageSize={page_size}"
+    for k, v in kwargs.items():
+        params += f"&{k}={v}"
+    return curl("GET",
+                f"{SERVICES['teacher_portal']}/api/mistake/pending-reviews?{params}",
+                headers={"Authorization": f"Bearer {teacher_token}"})
+
+
+def clean_db():
+    psql_mistake("DELETE FROM process_log;")
+    psql_mistake("DELETE FROM mistake_practice;")
+    psql_mistake("DELETE FROM mistake_item;")
+    psql_student("DELETE FROM image_fingerprint;")
+    psql_student("DELETE FROM image_upload_record;")
+    psql_student("DELETE FROM student_profile;")
+
+
+def clean_oss():
+    cmd = """curl -s "http://localhost:8333/ruoyu-study" | python3 -c "
+import sys, xml.etree.ElementTree as ET, os
+tree = ET.parse(sys.stdin)
+root = tree.getroot()
+keys = [k.find('Key').text for k in root.findall('Contents') if k.find('Key') is not None]
+for key in keys:
+    os.system(f'curl -s -X DELETE \"http://localhost:8333/ruoyu-study/{key}\" > /dev/null')
+"
+"""
+    run_cmd(cmd)
+
+
+def clean_all():
+    clean_oss()
+    clean_db()
+    time.sleep(1)
+
+
+def wait_for_service(url, name, max_attempts=30):
+    print(f"等待 {name} 服务启动...")
+    for attempt in range(max_attempts):
+        code, _, _ = run_cmd(f"curl -s -o /dev/null -w '%{{http_code}}' {url}/health")
+        if code == 0 and _:
+            print(f"  ✅ {name} 已就绪")
+            return True
+        time.sleep(2)
+    print(f"  ❌ {name} 启动超时")
+    return False
+
+
+class TestResult:
+    def __init__(self):
+        self.passed = 0
+        self.failed = 0
+        self.results = []
+
+    def check(self, name, actual, expected):
+        ok = actual == expected
+        status = "✅" if ok else "❌"
+        msg = f"  {status} {name}: {actual} / {expected}"
+        print(msg)
+        self.results.append((name, ok, actual, expected))
+        if ok:
+            self.passed += 1
+        else:
+            self.failed += 1
+        return ok
+
+    def summary(self):
+        total = self.passed + self.failed
+        print(f"\n{'='*60}")
+        print(f"📊 测试摘要: {self.passed}/{total} 通过")
+        if self.failed > 0:
+            print(f"\n❌ 失败项:")
+            for name, ok, actual, expected in self.results:
+                if not ok:
+                    print(f"  - {name}: 期望 {expected}, 实际 {actual}")
+        print(f"{'='*60}")
+        return self.failed == 0
+
+
+def _find_repo_root():
+    current = os.path.dirname(os.path.abspath(__file__))
+    while current != "/":
+        if os.path.exists(os.path.join(current, ".git")):
+            return current
+        current = os.path.dirname(current)
+    return os.getcwd()
