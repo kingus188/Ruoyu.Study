@@ -2,7 +2,6 @@
 import sys
 import os
 import time
-import json
 
 sys.path.insert(0, os.path.dirname(__file__))
 from lib.test_helpers import *
@@ -27,8 +26,6 @@ if not teacher_user:
 
 student_user_id = student_user['userId']
 teacher_user_id = teacher_user['userId']
-print(f"  学生用户ID: {student_user_id}")
-print(f"  教师用户ID: {teacher_user_id}")
 
 print("\nStep 2: 获取/创建学生实体...")
 student_id = get_or_create_student(student_user_id)
@@ -43,8 +40,6 @@ student_token = sms_login(SERVICES['user_portal'], STUDENT_PHONE)
 if not student_token:
     print("  ❌ 学生登录失败")
     sys.exit(1)
-print("  ✅ 学生登录成功")
-
 upload_record_id = upload_image(student_token, student_id)
 print(f"  上传记录ID: {upload_record_id}")
 
@@ -52,20 +47,23 @@ time.sleep(3)
 
 print("\nStep 5: 管理员分配为错题...")
 assign_result = assign_mistake(upload_record_id, student_id, subject=3, grade=3)
-print(f"  分配结果: {assign_result}")
+t.check("分配成功", assign_result.get('success') if assign_result else False, True)
 
 time.sleep(2)
+
+mistake_count = psql_mistake(f"SELECT COUNT(*) FROM mistake_item WHERE source_upload_id = '{upload_record_id}';")
+t.check("错题已创建", int(mistake_count) if mistake_count else 0, 1)
 
 print("\nStep 6: 教师登录...")
 teacher_token = sms_login(SERVICES['teacher_portal'], TEACHER_PHONE)
 if not teacher_token:
     print("  ❌ 教师登录失败")
     sys.exit(1)
-print("  ✅ 教师登录成功")
 
 print("\nStep 7: 查看审核详情...")
 review_detail = get_review_detail(teacher_token, upload_record_id)
-mistake_items = review_detail.get('items', []) if isinstance(review_detail, dict) else []
+items_key = 'items' if isinstance(review_detail, dict) and 'items' in review_detail else 'data'
+mistake_items = review_detail.get(items_key, []) if isinstance(review_detail, dict) else []
 
 if not mistake_items:
     print("  ❌ 未找到待审核错题")
@@ -74,30 +72,19 @@ if not mistake_items:
 mistake_item_id = mistake_items[0]['id']
 print(f"  错题 ID: {mistake_item_id}")
 
-print("\nStep 8: 教师驳回错题...")
+print("\nStep 8: 教师驳回错题（驳回后自动删除错题 + 退回上传记录）...")
 reject_result = review_mistake(teacher_token, mistake_item_id, status=3, comment="不是错题")
-print(f"  驳回结果: {reject_result}")
-
-print("\nStep 9: 完成审核...")
-complete_result = complete_review(teacher_token, upload_record_id)
-print(f"  完成结果: {complete_result}")
+t.check("驳回成功", reject_result.get('success') if reject_result else False, True)
 
 time.sleep(2)
 
-print("\nStep 10: 验证错题状态为已驳回...")
-mistake_status = psql_mistake(f"SELECT review_status FROM mistake_item WHERE id = '{mistake_item_id}';")
-t.check("错题状态为已驳回(3)", mistake_status, "3")
+print("\nStep 9: 验证错题已被删除...")
+mistake_count = psql_mistake(f"SELECT COUNT(*) FROM mistake_item WHERE source_upload_id = '{upload_record_id}';")
+t.check("错题已删除", int(mistake_count) if mistake_count else 0, 0)
 
-print("\nStep 11: 验证学生可以删除上传记录...")
-delete_result = curl("DELETE",
-                     f"{SERVICES['user_portal']}/api/upload-record/{upload_record_id}?studentId={student_id}",
-                     headers={"Authorization": f"Bearer {student_token}"})
-print(f"  删除结果: {delete_result}")
-
-time.sleep(1)
-
-record_count = psql_student(f"SELECT COUNT(*) FROM image_upload_record WHERE id = '{upload_record_id}';")
-t.check("记录已删除", int(record_count) if record_count else 0, 0)
+print("\nStep 10: 验证上传记录状态为已退回 (status=5)...")
+record_status = psql_student(f"SELECT status FROM image_upload_record WHERE id = '{upload_record_id}';")
+t.check("上传记录已退回(status=5)", record_status, "5")
 
 print()
 t.summary()

@@ -2,7 +2,6 @@
 import sys
 import os
 import time
-import json
 
 sys.path.insert(0, os.path.dirname(__file__))
 from lib.test_helpers import *
@@ -50,19 +49,19 @@ print(f"  上传记录ID: {upload_record_id}")
 
 time.sleep(3)
 
-print("\nStep 5: 验证上传记录状态...")
+print("\nStep 5: 验证上传记录状态 (status=3 已上传, classification=0 未分类)...")
 record_info = psql_student(f"SELECT status, classification FROM image_upload_record WHERE id = '{upload_record_id}';")
-print(f"  记录信息: {record_info}")
+t.check("上传记录状态", record_info, "3|0")
 
 print("\nStep 6: 管理员手动分配为错题...")
 assign_result = assign_mistake(upload_record_id, student_id, subject=3, grade=3)
-print(f"  分配结果: {assign_result}")
+t.check("分配成功", assign_result.get('success') if assign_result else False, True)
 
 time.sleep(2)
 
-print("\nStep 7: 验证记录更新后的状态...")
+print("\nStep 7: 验证记录更新后的状态 (status=3, classification=2 错题, subject=3, grade=3)...")
 record_info = psql_student(f"SELECT status, classification, subject, grade FROM image_upload_record WHERE id = '{upload_record_id}';")
-print(f"  记录信息: {record_info}")
+t.check("分配后状态", record_info, "3|2|3|3")
 
 mistake_count = psql_mistake(f"SELECT COUNT(*) FROM mistake_item WHERE source_upload_id = '{upload_record_id}';")
 t.check("错题已创建", int(mistake_count) if mistake_count else 0, 1)
@@ -81,29 +80,32 @@ t.check("待审核错题数量", pending_total, 1)
 
 print("\nStep 10: 查看审核详情并审核通过...")
 review_detail = get_review_detail(teacher_token, upload_record_id)
-mistake_items = review_detail.get('items', []) if isinstance(review_detail, dict) else []
+items_key = 'items' if isinstance(review_detail, dict) and 'items' in review_detail else 'data'
+mistake_items = review_detail.get(items_key, []) if isinstance(review_detail, dict) else []
 
 if mistake_items:
     mistake_item_id = mistake_items[0]['id']
     print(f"  审核错题 ID: {mistake_item_id}")
 
     review_result = review_mistake(teacher_token, mistake_item_id, status=2, comment="确认错题")
-    print(f"  审核结果: {review_result}")
+    t.check("审核成功", review_result.get('success') if review_result else False, True)
 
-    print("\nStep 11: 完成审核（触发图片迁移）...")
+    print("\nStep 11: 完成审核（触发图片迁移 + 删除上传记录）...")
     complete_result = complete_review(teacher_token, upload_record_id)
-    print(f"  完成结果: {complete_result}")
+    t.check("完成审核成功", complete_result.get('success') if complete_result else False, True)
 
     time.sleep(2)
 
-    print("\nStep 12: 验证上传记录已锁定，用户无法删除...")
-    delete_result = curl("DELETE",
-                         f"{SERVICES['user_portal']}/api/upload-record/{upload_record_id}?studentId={student_id}",
-                         headers={"Authorization": f"Bearer {student_token}"})
+    print("\nStep 12: 验证上传记录已被删除（审核通过后自动清理）...")
     record_count = psql_student(f"SELECT COUNT(*) FROM image_upload_record WHERE id = '{upload_record_id}';")
-    t.check("记录未被删除", int(record_count) if record_count else 0, 1)
+    t.check("上传记录已清理", int(record_count) if record_count else 0, 0)
+
+    print("\nStep 13: 验证错题状态为已确认...")
+    mistake_status = psql_mistake(f"SELECT review_status FROM mistake_item WHERE source_upload_id = '{upload_record_id}';")
+    t.check("错题状态为已确认(2)", mistake_status, "2")
 else:
     print("  ❌ 未找到待审核错题")
+    t.check("找到待审核错题", False, True)
 
 print()
 t.summary()

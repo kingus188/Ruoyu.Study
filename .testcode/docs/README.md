@@ -38,40 +38,94 @@
 └── .gitignore
 ```
 
+## 本地环境要求
+
+运行 E2E 测试前，确保本地已安装：
+
+| 依赖 | 版本 | 验证命令 |
+|------|------|---------|
+| .NET SDK | 8.0+ | `dotnet --version` |
+| Node.js | 20.19+ | `node --version` |
+| Python 3 | 3.8+ | `python3 --version` |
+| PostgreSQL | 15+ | `psql --version` |
+| grpcurl | 1.9+ | `grpcurl --version` |
+| npm | 9+ | `npm --version` |
+
+### PostgreSQL 数据库
+
+需要以下 3 个数据库已创建：
+
+```
+ruoyu_study_student   -- 学生服务数据库
+ruoyu_study_mistake   -- 错题服务数据库
+ruoyu_study_admin     -- 管理后台数据库
+```
+
+Teacher Portal 使用 SQLite（`teacher_portal/backend/data/sqlite/ruoyu_teacher.db`），无需额外配置。
+
+### 环境变量
+
+| 变量 | 默认值 | 说明 |
+|------|--------|------|
+| `DB_USER` | `phil` | PostgreSQL 用户名 |
+
+如果你的 PostgreSQL 用户名不是 `phil`，需要设置 `export DB_USER=你的用户名`。
+
 ## 快速开始
 
-### 1. 启动服务
+### 第一步：启动所有后端服务
 
 ```bash
 ./.testcode/scripts/start-all.sh
 ```
 
-### 2. 设置测试数据
+这会启动 7 个服务（后台运行），等待约 20 秒全部就绪。
+
+验证服务是否启动：
 
 ```bash
-python3 .testcode/e2e/setup-test-data.py
+# 快速检查所有端口
+for port in 8333 5002 5003 5004 5005 5007 5020; do
+  echo -n "Port $port: "
+  curl -s -o /dev/null -w "%{http_code}" http://localhost:$port && echo ""
+done
 ```
 
-### 3. 运行 E2E 测试
+期望输出（各端口返回 HTTP 状态码，非 000 即可）：
+- 8333: 404（MockS3 无首页，正常）
+- 5002-5020: 200 或 400（服务已启动）
+
+### 第二步：运行 E2E 测试
 
 ```bash
-# 管理员手动分配错题测试
+# 管理员手动分配错题 + 教师审核通过
 python3 .testcode/e2e/01-manual-assignment.py
 
-# 教师驳回错题测试
+# 教师驳回错题
 python3 .testcode/e2e/02-mistake-rejection.py
 
-# 多学科教师筛选测试
+# 多学科教师筛选
 python3 .testcode/e2e/04-multi-subject-teacher.py
 ```
 
-### 4. 运行单元测试（提交前检查）
+每个测试脚本会自动清理数据，可以重复运行。
+
+### 第三步：停止服务
 
 ```bash
-# 仅编译 + 单元测试
+cd .testcode && kill $(cat pid_*) 2>/dev/null || true
+```
+
+## 运行单元测试（提交前检查）
+
+```bash
+# 仅编译 + 单元测试（快速，约 2 分钟）
 ./.testcode/scripts/pre-commit.sh --skip-docker --skip-e2e --skip-integration
 
-# 完整检查（编译 + 测试 + Docker + E2E）
+# 编译 + 单元测试 + 前端构建（约 3 分钟）
+./.testcode/scripts/pre-commit.sh --skip-docker --skip-e2e
+
+# 完整检查（编译 + 测试 + Docker + E2E，需要 Docker 环境）
 ./.testcode/scripts/pre-commit.sh
 ```
 
@@ -103,39 +157,107 @@ python3 .testcode/e2e/04-multi-subject-teacher.py
 
 所有 E2E 脚本共享 `e2e/lib/test_helpers.py`，提供以下功能：
 
+### 认证相关
+
 | 函数 | 说明 |
 |------|------|
-| `admin_login()` | 管理员登录，返回 cookie headers |
-| `sms_login(portal_url, phone)` | 手机验证码登录，返回 token |
+| `admin_login()` | 管理员登录，返回 cookie headers（`qz_admin_session`） |
+| `sms_login(portal_url, phone)` | 手机验证码登录，返回 JWT token |
+| `get_user_by_phone(headers, phone)` | 通过手机号查找用户 |
+| `create_phone_user(headers, phone, ...)` | 创建手机号用户 |
+
+### 业务操作
+
+| 函数 | 说明 |
+|------|------|
 | `get_or_create_student(user_id)` | 获取或创建学生实体 |
-| `register_teacher(user_id, ...)` | 注册教师 |
-| `upload_image(token, student_id)` | 上传测试图片，返回 record_id |
+| `register_teacher(user_id, ...)` | 注册教师（自动更新科目） |
+| `upload_image(token, student_id, fixture)` | 上传测试图片，返回 record_id |
 | `assign_mistake(record_id, ...)` | 管理员分配错题 |
-| `review_mistake(token, item_id, ...)` | 教师审核错题 |
-| `complete_review(token, upload_id)` | 完成审核 |
-| `clean_all()` | 清理数据库和 OSS |
-| `TestResult` | 测试结果收集器，自动汇总 |
+| `review_mistake(token, item_id, status, comment)` | 教师审核错题（2=确认, 3=驳回） |
+| `complete_review(token, upload_id)` | 完成审核（仅审核通过时调用） |
+| `get_review_detail(token, upload_id)` | 获取审核详情 |
+| `get_pending_reviews(token, ...)` | 获取待审核列表 |
+
+### 数据清理
+
+| 函数 | 说明 |
+|------|------|
+| `clean_db()` | 清理 PostgreSQL 中的测试数据 |
+| `clean_oss()` | 清理 MockS3 中的测试文件 |
+| `clean_all()` | 清理数据库 + OSS |
+
+### 数据库查询
+
+| 函数 | 说明 |
+|------|------|
+| `psql_student(query)` | 查询学生数据库 |
+| `psql_mistake(query)` | 查询错题数据库 |
+
+### 测试结果
+
+| 类/方法 | 说明 |
+|---------|------|
+| `TestResult` | 测试结果收集器 |
+| `t.check(name, actual, expected)` | 断言并记录结果 |
+| `t.summary()` | 输出汇总报告 |
+
+## 业务逻辑要点（写测试时必须知道）
+
+### 审核通过流程
+1. 管理员分配错题 → `assign_mistake()` → 错题状态变为 PendingReview(1)
+2. 教师审核确认 → `review_mistake(status=2)` → 错题状态变为 Confirmed(2)
+3. 完成审核 → `complete_review()` → 触发图片迁移 + 删除上传记录
+
+### 审核驳回流程
+1. 管理员分配错题 → `assign_mistake()` → 错题状态变为 PendingReview(1)
+2. 教师审核驳回 → `review_mistake(status=3)` → **自动删除错题 + 退回上传记录**
+3. **不需要**调用 `complete_review()`（驳回时已自动处理）
+
+### 上传记录状态码
+
+| 状态值 | 含义 |
+|--------|------|
+| 1 | 待上传 |
+| 2 | 上传中 |
+| 3 | 已上传 |
+| 4 | 已处理 |
+| 5 | 已退回（驳回后） |
+
+### 错题审核状态码
+
+| 状态值 | 含义 |
+|--------|------|
+| 0 | 未指定 |
+| 1 | 待审核 |
+| 2 | 已确认 |
+| 3 | 已驳回 |
+
+### 图片上传注意事项
+
+- 同一张图片不能重复上传（有指纹检测）
+- 使用 `fixtures` 目录下的不同图片：`test_image.png`, `test_image_1.png`, `test_image_2.png`, `test_image_3.png`
+- 连续上传时建议间隔 2 秒
 
 ## 单元测试项目
 
 | 项目 | 测试数 |
 |------|--------|
-| Admin.WebApi.Tests | 11 |
+| Admin.WebApi.Tests | 22 |
 | QuantumZhou.Identity.Tests | 127 |
 | Ruoyu.Study.Common.Tests | 35 |
 | Ruoyu.Study.Mistake.Domain.Tests | 16 |
 | QuestionBank.Test | 35 |
 | Ruoyu.Study.Vocabulary.Domain.Tests | 20 |
 | Ruoyu.Study.Homework.Domain.Tests | 22 |
-| Ruoyu.Study.Student.Domain.Tests | - |
-| TeacherWebApi.Tests | 14 |
+| TeacherWebApi.Tests | 30 |
 
 ## 提交前检查清单
 
-- [ ] 单元测试全部通过
+- [ ] 单元测试全部通过：`./.testcode/scripts/pre-commit.sh --skip-docker --skip-e2e`
+- [ ] 前端构建成功：`cd admin_portal/frontend && npm run build`
 - [ ] 如修改核心流程，运行 E2E 测试
 - [ ] 代码编译无错误
-- [ ] 前端构建成功
 
 ## 常见问题
 
@@ -144,6 +266,9 @@ python3 .testcode/e2e/04-multi-subject-teacher.py
 ```bash
 # 检查端口占用
 lsof -i :5001
+
+# 停止旧服务
+cd .testcode && kill $(cat pid_*) 2>/dev/null || true
 
 # 重新启动
 ./.testcode/scripts/start-all.sh
@@ -157,6 +282,16 @@ lsof -i :5001
 
 检查 Mock S3 服务是否运行：`curl http://localhost:8333`
 
+### E2E 测试返回 None
+
+通常是 JWT token 过长导致 shell 命令解析失败。`test_helpers.py` 已使用 `subprocess.run(cmd_parts)` 方式调用 curl，避免 shell 解析问题。
+
+### 教师看不到待审核错题
+
+检查教师科目是否正确：`curl -s http://localhost:5004/api/admin/teachers/{userId}/subjects -H 'X-Admin-Key: test-admin-key-2026'`
+
+如果科目不对，使用 PUT 接口更新：`curl -X PUT http://localhost:5004/api/admin/teachers/{userId}/subjects -H 'Content-Type: application/json' -H 'X-Admin-Key: test-admin-key-2026' -d '{"subjects":[2,3,4]}'`
+
 ---
 
-**最后更新：** 2026-05-31
+**最后更新：** 2026-06-01

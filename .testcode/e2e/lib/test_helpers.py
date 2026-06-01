@@ -30,7 +30,7 @@ STUDENT_PHONE = "13800001111"
 TEACHER_PHONE = "13800002222"
 SMS_CODE = "666666"
 
-FIXTURES_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "fixtures")
+FIXTURES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "fixtures")
 
 
 def run_cmd(cmd, check=False):
@@ -41,13 +41,15 @@ def run_cmd(cmd, check=False):
 
 
 def curl(method, url, headers=None, data=None, raw=False):
-    cmd = f"curl -s -X {method} {url}"
+    cmd_parts = ["curl", "-s", "-X", method, url]
     if headers:
         for k, v in headers.items():
-            cmd += f" -H '{k}: {v}'"
+            cmd_parts.extend(["-H", f"{k}: {v}"])
     if data is not None:
-        cmd += f" -d '{json.dumps(data) if isinstance(data, (dict, list)) else data}'"
-    code, stdout, stderr = run_cmd(cmd)
+        payload = json.dumps(data) if isinstance(data, (dict, list)) else data
+        cmd_parts.extend(["-d", payload])
+    result = subprocess.run(cmd_parts, capture_output=True, text=True)
+    stdout = result.stdout
     if raw:
         return stdout
     if not stdout:
@@ -59,11 +61,12 @@ def curl(method, url, headers=None, data=None, raw=False):
 
 
 def curl_upload(url, file_path, token=None, field_name="file"):
-    cmd = f"curl -s -X POST {url}"
+    cmd_parts = ["curl", "-s", "-X", "POST", url]
     if token:
-        cmd += f" -H 'Authorization: Bearer {token}'"
-    cmd += f" -F '{field_name}=@{file_path};type=image/png'"
-    code, stdout, stderr = run_cmd(cmd)
+        cmd_parts.extend(["-H", f"Authorization: Bearer {token}"])
+    cmd_parts.extend(["-F", f"{field_name}=@{file_path};type=image/png"])
+    result = subprocess.run(cmd_parts, capture_output=True, text=True)
+    stdout = result.stdout
     try:
         return json.loads(stdout) if stdout else None
     except (json.JSONDecodeError, ValueError):
@@ -100,22 +103,36 @@ def grpc_call(method, data, proto_path=None):
 
 
 def admin_login():
+    cookie_file = "/tmp/identity_admin_cookie.txt"
     run_cmd(f"curl -s -X POST {SERVICES['identity_http']}/api/admin/session/login "
             f"-H 'Content-Type: application/json' "
             f"-d '{{\"username\":\"{ADMIN_USERNAME}\",\"password\":\"{ADMIN_PASSWORD}\"}}' "
-            f"-c /tmp/identity_admin_cookie.txt > /dev/null")
-    cookie_val = subprocess.check_output(
-        "grep SESSIONID /tmp/identity_admin_cookie.txt | awk '{print $7}'",
-        shell=True, text=True
-    ).strip()
-    return {"Cookie": f"SESSIONID={cookie_val}"} if cookie_val else {}
+            f"-c {cookie_file}")
+    cookie_name = "qz_admin_session"
+    cookie_val = ""
+    try:
+        with open(cookie_file, "r") as f:
+            for line in f:
+                parts = line.strip().split("\t")
+                if len(parts) >= 7 and parts[5] == cookie_name:
+                    cookie_val = parts[6]
+                    break
+    except FileNotFoundError:
+        pass
+    if not cookie_val:
+        return {}
+    return {"Cookie": f"{cookie_name}={cookie_val}"}
 
 
 def get_user_by_phone(admin_headers, phone):
     users = curl("GET", f"{SERVICES['identity_http']}/api/admin/users",
                  headers=admin_headers)
+    if not users:
+        return None
     if isinstance(users, dict) and 'items' in users:
         users = users['items']
+    if not isinstance(users, list):
+        return None
     return next((u for u in users if u.get('phone') == phone), None)
 
 
@@ -157,10 +174,14 @@ def register_teacher(teacher_user_id, phone=None, subjects=None, username=None):
     phone = phone or TEACHER_PHONE
     subjects = subjects or [3]
     username = username or "测试教师"
-    return curl("POST", f"{SERVICES['teacher_portal']}/api/admin/teachers/by-user",
-                headers={"Content-Type": "application/json", "X-Admin-Key": ADMIN_API_KEY},
-                data={"userId": teacher_user_id, "phone": phone,
-                      "subjects": subjects, "username": username})
+    result = curl("POST", f"{SERVICES['teacher_portal']}/api/admin/teachers/by-user",
+                  headers={"Content-Type": "application/json", "X-Admin-Key": ADMIN_API_KEY},
+                  data={"userId": teacher_user_id, "phone": phone,
+                        "subjects": subjects, "username": username})
+    curl("PUT", f"{SERVICES['teacher_portal']}/api/admin/teachers/{teacher_user_id}/subjects",
+         headers={"Content-Type": "application/json", "X-Admin-Key": ADMIN_API_KEY},
+         data={"subjects": subjects})
+    return result
 
 
 def upload_image(student_token, student_id, fixture="test_image.png"):

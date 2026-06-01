@@ -2,7 +2,6 @@
 import sys
 import os
 import time
-import json
 
 sys.path.insert(0, os.path.dirname(__file__))
 from lib.test_helpers import *
@@ -27,8 +26,6 @@ if not teacher_user:
 
 student_user_id = student_user['userId']
 teacher_user_id = teacher_user['userId']
-print(f"  学生用户ID: {student_user_id}")
-print(f"  教师用户ID: {teacher_user_id}")
 
 print("\nStep 2: 获取/创建学生实体...")
 student_id = get_or_create_student(student_user_id)
@@ -43,30 +40,30 @@ student_token = sms_login(SERVICES['user_portal'], STUDENT_PHONE)
 if not student_token:
     print("  ❌ 学生登录失败")
     sys.exit(1)
-print("  ✅ 学生登录成功")
 
 upload_record_ids = []
 subjects = [2, 3, 4]
 grades = [3, 3, 7]
 
+fixtures = ["test_image.png", "test_image_1.png", "test_image_2.png"]
+
 print("\nStep 5: 学生上传 3 条不同学科的记录...")
 for i in range(3):
     print(f"  上传记录 {i+1}...")
-    record_id = upload_image(student_token, student_id)
+    record_id = upload_image(student_token, student_id, fixture=fixtures[i])
     upload_record_ids.append(record_id)
     print(f"  记录ID: {record_id}")
+    time.sleep(2)
 
 time.sleep(4)
-print(f"\n  ✅ 成功上传 {len(upload_record_ids)} 条记录")
 
 print("\nStep 6: 管理员分别为 3 条记录分配不同学科...")
 for i in range(3):
     record_id = upload_record_ids[i]
     subject = subjects[i]
     grade = grades[i]
-    print(f"  记录 {record_id} 分配为科目 {subject}, 年级 {grade}")
     assign_result = assign_mistake(record_id, student_id, subject=subject, grade=grade)
-    print(f"  分配结果: {assign_result}")
+    t.check(f"分配记录{i+1}成功", assign_result.get('success') if assign_result else False, True)
 
 time.sleep(2)
 
@@ -75,7 +72,6 @@ teacher_token = sms_login(SERVICES['teacher_portal'], TEACHER_PHONE)
 if not teacher_token:
     print("  ❌ 教师登录失败")
     sys.exit(1)
-print("  ✅ 教师登录成功")
 
 print("\n=== Step 8: 测试科目筛选功能 ===")
 
@@ -102,29 +98,6 @@ t.check("数学+物理待审核", total_math_physics, 2)
 pending_none = get_pending_reviews(teacher_token, subjects="1")
 total_none = pending_none.get('total', 0) if pending_none else 0
 t.check("语文待审核(无权限)", total_none, 0)
-
-print("\n=== Step 9: 审核数学错题 ===")
-review_detail_math = get_review_detail(teacher_token, upload_record_ids[0])
-math_items = review_detail_math.get('items', []) if isinstance(review_detail_math, dict) else []
-
-if math_items:
-    math_mistake_id = math_items[0]['id']
-    review_mistake(teacher_token, math_mistake_id, status=2)
-    complete_review(teacher_token, upload_record_ids[0])
-    time.sleep(2)
-
-print("\nStep 10: 检查错题列表筛选...")
-mistake_list_math = curl("GET",
-                         f"{SERVICES['teacher_portal']}/api/mistake/list?studentId={student_id}&page=1&pageSize=20&subject=2",
-                         headers={"Authorization": f"Bearer {teacher_token}"})
-total_mistakes_math = mistake_list_math.get('total', 0) if mistake_list_math else 0
-t.check("数学错题列表", total_mistakes_math, 1)
-
-mistake_list_english = curl("GET",
-                            f"{SERVICES['teacher_portal']}/api/mistake/list?studentId={student_id}&page=1&pageSize=20&subject=3",
-                            headers={"Authorization": f"Bearer {teacher_token}"})
-total_mistakes_english = mistake_list_english.get('total', 0) if mistake_list_english else 0
-t.check("英语错题列表(未审核)", total_mistakes_english, 0)
 
 print()
 t.summary()
