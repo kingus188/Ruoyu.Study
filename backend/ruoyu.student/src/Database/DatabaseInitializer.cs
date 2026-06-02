@@ -129,18 +129,32 @@ public static class DatabaseInitializer
             return;
         }
 
-        const string sql = """
-            ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS classification integer NOT NULL DEFAULT 0;
-            ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS subject integer NOT NULL DEFAULT 0;
-            ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS grade integer NOT NULL DEFAULT 0;
-            ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 0;
-            ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS image_rotations text NOT NULL DEFAULT '[]';
-            CREATE INDEX IF NOT EXISTS IX_image_upload_record_student_id ON image_upload_record (student_id);
-            CREATE INDEX IF NOT EXISTS IX_image_upload_record_student_id_status ON image_upload_record (student_id, status);
-            CREATE INDEX IF NOT EXISTS IX_image_upload_record_status_created_at ON image_upload_record (status, created_at);
-            """;
+        var alterSql = new[]
+        {
+            "ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 0",
+            "ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS image_rotations text NOT NULL DEFAULT '[]'",
+            "ALTER TABLE image_upload_record DROP COLUMN IF EXISTS classification",
+            "ALTER TABLE image_upload_record DROP COLUMN IF EXISTS subject",
+            "ALTER TABLE image_upload_record DROP COLUMN IF EXISTS grade",
+        };
 
-        await context.Database.ExecuteSqlRawAsync(sql);
-        logger.LogInformation("已确认 image_upload_record 表结构兼容当前版本");
+        foreach (var sql in alterSql)
+        {
+            await context.Database.ExecuteSqlRawAsync(sql);
+        }
+
+        var indexSql = new[]
+        {
+            "CREATE INDEX IF NOT EXISTS IX_image_upload_record_student_id ON image_upload_record (student_id)",
+            "CREATE INDEX IF NOT EXISTS IX_image_upload_record_student_id_status ON image_upload_record (student_id, status)",
+            "CREATE INDEX IF NOT EXISTS IX_image_upload_record_status_created_at ON image_upload_record (status, created_at)",
+        };
+
+        foreach (var sql in indexSql)
+        {
+            await context.Database.ExecuteSqlRawAsync(sql);
+        }
+
+        logger.LogInformation("已确认 image_upload_record 表结构兼容当前版本（已移除废弃列）");
     }
 }
