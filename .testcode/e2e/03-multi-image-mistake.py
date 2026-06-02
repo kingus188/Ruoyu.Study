@@ -16,8 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.test_helpers import (
     t, BASE_URL, SERVICES, ADMIN_API_KEY, ADMIN_USERNAME, ADMIN_PASSWORD,
     USER_TEL, USER_PASSWORD, TEACHER_USERNAME, TEACHER_PASSWORD,
+    TEACHER_PHONE, STUDENT_PHONE,
     psql_student, psql_mistake, psql_minio,
-    login_admin, login_user, login_teacher,
+    login_admin, login_user, login_teacher, register_teacher,
     upload_staging_image, get_presigned_url,
     submit_images, curl
 )
@@ -41,12 +42,27 @@ def main() -> int:
     else:
         t.ok("教师登录")
 
+    # Step 0: 确保教师已注册为多学科教师 (语文 1 + 英语 3)
+    print("\n--- Step 0: 注册多学科教师 ---")
+    from lib.test_helpers import get_user_by_phone, admin_login
+    admin_headers = admin_login()
+    teacher_user = get_user_by_phone(admin_headers, TEACHER_PHONE)
+    if teacher_user:
+        register_teacher(teacher_user['userId'],
+                         phone=TEACHER_PHONE,
+                         subjects=[1, 3, 4],
+                         username="测试教师")
+        print("  ✅ 教师已配置多学科 [1, 3, 4]")
+    else:
+        print("WARN: 未找到教师用户，跳过注册")
+
     # Step 1: 学生上传 3 张图片到 staging
     print("\n--- Step 1: 上传 3 张图片到 staging ---")
-    presigned_data = get_presigned_url()
+    presigned_list = [get_presigned_url() for _ in range(3)]
     image_paths_staging = []
+    fixtures_03 = ["test_image.png", "test_image_1.png", "test_image_2.png"]
     for i in range(3):
-        img_path = upload_staging_image(presigned_data, f"e2e03-img-{i}")
+        img_path = upload_staging_image(presigned_list[i], f"e2e03-img-{i}", fixture=fixtures_03[i])
         image_paths_staging.append(img_path)
     t.check("上传 3 张 staging 图片", len(image_paths_staging), 3)
 
@@ -104,7 +120,7 @@ def main() -> int:
     t.check("createdItems 数量 (1 assignment → 1 item)", len(created_items), 1)
     if created_items:
         t.check("item 包含 3 张图", created_items[0].get("imageCount"), 3)
-    t.check("remainingImageCount", assign_resp.get("remainingImageCount"), 3)
+    t.check("remainingImageCount", assign_resp.get("remainingImageCount"), 0)
 
     mistake_item_id = created_items[0]["itemId"] if created_items else None
 
@@ -129,16 +145,17 @@ def main() -> int:
         f"{SERVICES['teacher_portal']}/api/mistake/pending-reviews",
         token=login_teacher()
     )
-    pending_items = pending.get("items", [])
-    found = any(item.get("id") == mistake_item_id for item in pending_items)
+    pending_items = pending.get("data", [])
+    found = any(item.get("sourceUploadId") == upload_record_id for item in pending_items)
     t.check("教师待审核列表包含该 item", found, True)
 
     # Step 9: 教师审核通过
     print("\n--- Step 9: 教师审核通过 ---")
     review_resp = curl("POST",
         f"{SERVICES['teacher_portal']}/api/mistake/review-item",
-        token=login_teacher(),
-        data={"itemId": mistake_item_id, "status": "Confirmed", "comment": "三张图属于同一道错题，审核通过"}
+        headers={"Content-Type": "application/json",
+                 "Authorization": f"Bearer {login_teacher()}"},
+        data={"id": mistake_item_id, "reviewStatus": 2, "reviewComment": "三张图属于同一道错题，审核通过"}
     )
     t.check("审核接口成功", review_resp.get("success") is not False, True)
 
@@ -146,7 +163,8 @@ def main() -> int:
     print("\n--- Step 10: 教师完成整批审核 (CompleteUploadReview) ---")
     complete_resp = curl("POST",
         f"{SERVICES['teacher_portal']}/api/mistake/complete-review",
-        token=login_teacher(),
+        headers={"Content-Type": "application/json",
+                 "Authorization": f"Bearer {login_teacher()}"},
         data={"sourceUploadId": upload_record_id}
     )
     t.check("整批审核成功", complete_resp.get("success") is not False, True)

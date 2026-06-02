@@ -84,12 +84,34 @@ def curl_upload(url, file_path, token=None, field_name="file"):
 
 
 def psql(db, query):
-    """Execute a SQL statement. Backed by MockDbServer (no PostgreSQL required)."""
+    """Execute a SQL statement. Backed by MockDbServer (no PostgreSQL required).
+    Returns the raw stdout (string) for psql, or a structured dict for MockDbServer.
+    """
     if USE_MOCK_DB:
         return _mockdb_exec(db, query)
     cmd = f'psql -h localhost -p 5432 -U {os.environ.get("DB_USER", "phil")} -d {db} -t -A -c "{query}"'
     code, stdout, stderr = run_cmd(cmd)
-    return stdout.strip()
+    raw = stdout.strip()
+    return _try_parse_json(raw)
+
+
+def _try_parse_json(value):
+    """If `value` looks like a JSON array or object (e.g. JSONB column output), decode it.
+    Otherwise return the original string. This lets tests treat image_paths / source_regions
+    the same way regardless of the underlying driver.
+    """
+    if not value:
+        return value
+    if not isinstance(value, str):
+        return value
+    s = value.strip()
+    if (s.startswith("[") and s.endswith("]")) or (s.startswith("{") and s.endswith("}")):
+        try:
+            import json as _json
+            return _json.loads(s)
+        except (ValueError, TypeError):
+            return value
+    return value
 
 
 def _mockdb_exec(db, query):

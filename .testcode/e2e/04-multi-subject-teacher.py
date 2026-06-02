@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.test_helpers import (
     t, BASE_URL, SERVICES, ADMIN_API_KEY, ADMIN_USERNAME, ADMIN_PASSWORD,
     USER_TEL, USER_PASSWORD, TEACHER_USERNAME, TEACHER_PASSWORD,
+    TEACHER_PHONE, STUDENT_PHONE,
     psql_student, psql_mistake, psql_minio,
     login_admin, login_user, login_teacher, register_teacher,
     upload_staging_image, get_presigned_url,
@@ -30,6 +31,21 @@ def main() -> int:
 
     if not login_admin() or not login_user() or not login_teacher():
         t.fail("三方登录")
+        return 1
+
+    # Step 0: 确保教师已注册为多学科教师 (数学/英语/物理)
+    print("\n--- Step 0: 注册多学科教师 ---")
+    from lib.test_helpers import get_user_by_phone, admin_login
+    admin_headers = admin_login()
+    teacher_user = get_user_by_phone(admin_headers, TEACHER_PHONE)
+    if teacher_user:
+        register_teacher(teacher_user['userId'],
+                         phone=TEACHER_PHONE,
+                         subjects=[2, 3, 4],
+                         username="测试教师")
+        print("  ✅ 教师已配置多学科 [2, 3, 4]")
+    else:
+        t.fail("未找到教师用户")
         return 1
 
     student_id = "test-student-1"
