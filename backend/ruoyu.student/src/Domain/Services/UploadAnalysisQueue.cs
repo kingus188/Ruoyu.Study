@@ -17,13 +17,8 @@ public class UploadAnalysisQueue : IUploadAnalysisQueue
         SingleWriter = false
     });
 
-    public bool Enqueue(Guid recordId)
-    {
-        return _channel.Writer.TryWrite(recordId);
-    }
+    public bool Enqueue(Guid recordId) => _channel.Writer.TryWrite(recordId);
 
-    public ValueTask<Guid> DequeueAsync(System.Threading.CancellationToken cancellationToken)
-    {
-        return _channel.Reader.ReadAsync(cancellationToken);
-    }
+    public async ValueTask<Guid> DequeueAsync(System.Threading.CancellationToken cancellationToken) =>
+        await _channel.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
 }

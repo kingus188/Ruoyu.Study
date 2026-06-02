@@ -115,7 +115,6 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         entity.Version = model.Version + 1;
 
         _dbContext.Entry(entity).Property(e => e.Version).OriginalValue = model.Version;
-        _dbContext.Set<ImageUploadRecordEntity>().Update(entity);
     }
 
     private static ImageUploadRecordModel ToModel(ImageUploadRecordEntity entity)

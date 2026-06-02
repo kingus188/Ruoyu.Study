@@ -3,20 +3,21 @@ using System.Threading.Tasks;
 
 namespace Ruoyu.Study.Student.Domain.Services;
 
-public enum UploadClassification
+public class ImageGroup
 {
-    Unknown = 0,
-    Homework = 1,
-    Mistake = 2
+    public List<int> ImageIndices { get; set; } = new();
+    public int Subject { get; set; }
+    public int Grade { get; set; }
+    public string? Description { get; set; }
 }
 
 public class AnalysisResult
 {
-    public UploadClassification Classification { get; set; } = UploadClassification.Unknown;
-    public int Subject { get; set; }
-    public int Grade { get; set; }
+    public List<ImageGroup> Groups { get; set; } = new();
     public string? RawResponse { get; set; }
     public bool Skipped { get; set; }
+
+    public bool HasGroups => Groups != null && Groups.Count > 0;
 }
 
 public interface IUploadAnalyzer
@@ -30,9 +31,7 @@ public class PlaceholderUploadAnalyzer : IUploadAnalyzer
     {
         return Task.FromResult(new AnalysisResult
         {
-            Classification = UploadClassification.Unknown,
-            Subject = 0,
-            Grade = 0,
+            Groups = new List<ImageGroup>(),
             Skipped = true
         });
     }

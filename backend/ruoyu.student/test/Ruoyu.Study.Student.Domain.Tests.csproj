@@ -25,6 +25,8 @@
     <ProjectReference Include="..\src\Domain\Ruoyu.Study.Student.Domain.csproj" />
     <ProjectReference Include="..\src\Database\Ruoyu.Study.Student.Database.csproj" />
     <ProjectReference Include="..\src\Components\Ruoyu.Study.Student.Components.csproj" />
+    <ProjectReference Include="..\src\Host\Ruoyu.Study.Student.Host.csproj" />
+    <ProjectReference Include="..\..\ruoyu.mistake\src\Contract\Ruoyu.Study.Mistake.Contract.csproj" />
   </ItemGroup>
 
 </Project>

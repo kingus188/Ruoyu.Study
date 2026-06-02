@@ -208,7 +208,7 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | studentId | string | 是 | 学生 ID |
-| partIds | array | 是 | 上传片段 ID 数组 |
+| partIds | array | 是 | 上传片段 ID 数组（**最多 9 个**） |
 
 **请求示例**:
 
@@ -236,6 +236,10 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
   ]
 }
 ```
+
+**约束**：
+- `partIds` 元素数量 ≤ 9（服务端强校验）。
+- 上传成功后，`image_upload_record` 进入 `Completed` 状态，系统自动触发 VL 模型分析（若可用）；VL 不可用时由管理员手动分配。
 
 ---
 
@@ -602,6 +606,10 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
   "imageCount": 1
 }
 ```
+
+**响应字段说明**：
+- `recordDeleted` (bool): 当上传记录中所有图片都被删除时为 `true`，整条记录被自动清理。
+- `imageCount` (int): 剩余图片数。
 
 ---
 

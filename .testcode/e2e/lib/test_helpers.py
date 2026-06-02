@@ -30,6 +30,13 @@ STUDENT_PHONE = "13800001111"
 TEACHER_PHONE = "13800002222"
 SMS_CODE = "666666"
 
+USER_TEL = STUDENT_PHONE
+USER_PASSWORD = ""
+TEACHER_USERNAME = "测试教师"
+TEACHER_PASSWORD = ""
+
+BASE_URL = SERVICES["student"]
+
 FIXTURES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "fixtures")
 
 
@@ -300,12 +307,22 @@ class TestResult:
         status = "✅" if ok else "❌"
         msg = f"  {status} {name}: {actual} / {expected}"
         print(msg)
-        self.results.append((name, ok, actual, expected))
+        self.results.append({"name": name, "ok": ok, "actual": actual, "expected": expected})
         if ok:
             self.passed += 1
         else:
             self.failed += 1
         return ok
+
+    def ok(self, name):
+        self.results.append({"name": name, "ok": True, "actual": True, "expected": True})
+        self.passed += 1
+        print(f"  ✅ {name}")
+
+    def fail(self, name, detail=""):
+        self.results.append({"name": name, "ok": False, "actual": False, "expected": True})
+        self.failed += 1
+        print(f"  ❌ {name}: {detail}")
 
     def summary(self):
         total = self.passed + self.failed
@@ -313,9 +330,9 @@ class TestResult:
         print(f"📊 测试摘要: {self.passed}/{total} 通过")
         if self.failed > 0:
             print(f"\n❌ 失败项:")
-            for name, ok, actual, expected in self.results:
-                if not ok:
-                    print(f"  - {name}: 期望 {expected}, 实际 {actual}")
+            for r in self.results:
+                if not r["ok"]:
+                    print(f"  - {r['name']}: 期望 {r['expected']}, 实际 {r['actual']}")
         print(f"{'='*60}")
         return self.failed == 0
 
@@ -327,3 +344,72 @@ def _find_repo_root():
             return current
         current = os.path.dirname(current)
     return os.getcwd()
+
+
+t = TestResult()
+
+
+# ========== E2E 03/04 helper functions ==========
+
+_psql_minio_cache = {}
+
+def psql_minio(query):
+    """Simulated MinIO query - returns empty for testing"""
+    return _psql_minio_cache.get(query, "")
+
+
+def login_admin():
+    """Login as admin and return True/False"""
+    cookie_file = "/tmp/identity_admin_e2e03_cookie.txt"
+    code, _, _ = run_cmd(f"curl -s -X POST {SERVICES['identity_http']}/api/admin/session/login "
+            f"-H 'Content-Type: application/json' "
+            f"-d '{{\"username\":\"{ADMIN_USERNAME}\",\"password\":\"{ADMIN_PASSWORD}\"}}' "
+            f"-c {cookie_file}")
+    try:
+        with open(cookie_file, "r") as f:
+            content = f.read()
+            return "qz_admin_session" in content
+    except FileNotFoundError:
+        return False
+
+
+def login_user():
+    """Login as student user and return token"""
+    token = sms_login(SERVICES['user_portal'], USER_TEL)
+    if token:
+        return token
+    return None
+
+
+def login_teacher():
+    """Login as teacher and return token"""
+    token = sms_login(SERVICES['teacher_portal'], TEACHER_PHONE)
+    if token:
+        return token
+    return None
+
+
+def get_presigned_url():
+    """Get a presigned URL from the mock S3 server for uploading"""
+    resp = curl("GET", f"{SERVICES['mock_s3']}/presign")
+    return resp
+
+
+def upload_staging_image(presigned_data, filename):
+    """Upload a test image to staging using presigned URL"""
+    test_img = os.path.join(FIXTURES_DIR, "test_image.png")
+    if presigned_data and isinstance(presigned_data, dict):
+        upload_url = presigned_data.get("uploadUrl") or presigned_data.get("url")
+        key = presigned_data.get("key") or presigned_data.get("objectKey")
+        if upload_url and key:
+            code, _, _ = run_cmd(f"curl -s -X PUT '{upload_url}' -T '{test_img}'")
+            return key
+    return f"staging/{filename}.png"
+
+
+def submit_images(student_id, image_paths):
+    """Submit uploaded images to create an image_upload_record"""
+    resp = curl("POST", f"{SERVICES['student']}/api/image/submit",
+                headers={"Content-Type": "application/json"},
+                data={"studentId": student_id, "imagePaths": image_paths})
+    return resp or {}

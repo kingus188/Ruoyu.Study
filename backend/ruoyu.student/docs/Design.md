@@ -105,12 +105,197 @@ Host --> Service --> Domain --> Contract
 | IsCompleted | bool | | 该项目是否已完成 |
 | CompletedAt | DateTime? | | 完成时间戳 |
 
-### 2.5 实体关系
+### 2.5 图片上传记录 (Image Upload Record)
+
+| 字段 | 类型 | 约束 | 描述 |
+|-------|------|-------------|-------------|
+| Id | GUID | 主键 | 唯一标识符 |
+| StudentId | string | 最大 36 字符, 必填 | 学生引用 |
+| Status | int | | 状态：1=Pending, 2=Processing, 3=Completed, 4=Failed, 5=Returned |
+| ImagePaths | string[] (JSONB) | 必填 | 上传图片的 OSS 路径（最多 9 张） |
+| ImageRotations | int[] (JSONB) | | 每张图片的旋转角度（0/90/180/270） |
+| Comments | string | | 用户备注 |
+| CreatedAt | DateTime | | 记录创建时间戳 |
+| UpdatedAt | DateTime | 并发检查 | 最后更新时间戳 |
+
+**重要设计**：
+- 该表是**纯图片容器**，**不携带** subject / grade / classification 字段。
+- 一次上传最多 **9 张图片**（由 `UploadImagesByPaths` 在服务端强校验）。
+- `ImagePaths` 数组的索引顺序即为上传时的顺序（即"原始索引"）。
+- `ImagePaths` 是否为空是判断"上传记录是否处理完毕"的唯一信号。
+- 一条上传记录可对应 0..N 条 `mistake_item`（通过 `mistake_item.source_upload_id` 关联）。
+
+### 2.6 图片指纹 (Image Fingerprint)
+
+| 字段 | 类型 | 约束 | 描述 |
+|-------|------|-------------|-------------|
+| Id | GUID | 主键 | 唯一标识符 |
+| Hash | string | 最大 64 字符, 必填 | 图片 SHA256 哈希 |
+| StudentId | string | 最大 36 字符, 必填 | 学生引用 |
+| UploadRecordId | GUID | 外键, 级联删除 | 上传记录引用 |
+| ImageIndex | int | | 图片在上传记录中的原始索引 |
+| OssPath | string | 必填 | OSS 路径 |
+| CreatedAt | DateTime | | 创建时间 |
+
+**唯一约束**: (StudentId, Hash)
+
+### 2.7 实体关系
 
 - 一个学生档案可以有多个打卡记录（一对多）
 - 一个打卡记录包含三个打卡项目（一对多，级联删除）
 - 一个学生档案可以关联多个用户（多对多，通过 StudentUserMapping 表）
 - 一个用户可以关联多个学生档案（多对多，通过 StudentUserMapping 表）
+- 一个学生档案可以有多条图片上传记录（一对多）
+- 一条上传记录对应 0..N 个 `mistake_item`（通过 `mistake_item.source_upload_id`）
+- 一条上传记录对应 N 个 `image_fingerprint`（通过 `image_fingerprint.upload_record_id`）
+
+---
+
+## 2A. 上传分析流程设计（VL 模型 + 手动分配双轨）
+
+### 2A.1 流程概览
+
+```
+            ┌─────────────────┐
+            │  学生上传 1~9 张 │
+            └────────┬────────┘
+                     ↓
+        ┌────────────────────────┐
+        │  image_upload_record   │  Status=Completed
+        │  (image_paths 填充)    │  ImagePaths=[p0..p8]
+        └────────────┬───────────┘
+                     ↓ Enqueue
+            ┌────────────────┐
+            │ UploadAnalysis │
+            │    Worker      │
+            └────────┬───────┘
+                     ↓
+        ┌────────────┴────────────┐
+        ↓                         ↓
+┌───────────────┐         ┌───────────────┐
+│  VL 模型分析   │         │  VL 未配置    │
+│  (可选)        │         │  (跳过)       │
+└──────┬────────┘         └──────┬────────┘
+       ↓ 按图片内容分组          ↓ 等待管理员
+       │                         │
+       ↓                         ↓
+   N 组图片               ┌──────────────────┐
+   ┌───┴───┐              │  Admin Portal    │
+   │ 每组  │              │  手动分配        │
+   │ →Mistake│              │  (按图片粒度)    │
+   │ item  │              └────────┬─────────┘
+   └───────┘                       │
+                                   ↓
+                          N 组图片 → Mistake item
+                                   ↓
+                          待教师审核...
+                                   ↓
+                  ReviewMistakeItem (逐条)
+                                   ↓
+                  CompleteUploadReview (整批)
+                                   ↓
+                  MistakeService → StudentService
+                  RemoveImagesFromRecord(imagePaths)
+                                   ↓
+                  image_paths -= imagePaths
+                                   ↓
+                  image_paths 为空? ─ 是 → 删除整条记录
+```
+
+### 2A.2 VL 模型分析契约
+
+`IUploadAnalyzer.AnalyzeAsync(studentId, imagePaths)` 返回值扩展：
+
+```csharp
+public class AnalysisResult
+{
+    public bool Skipped { get; set; }                      // true 表示 VL 未配置或被跳过
+    public List<ImageGroup> Groups { get; set; } = new();  // 拆分后的图片组
+    public string? RawResponse { get; set; }
+}
+
+public class ImageGroup
+{
+    public List<int> ImageIndices { get; set; } = new();   // 该组包含的原始图片索引
+    public int Subject { get; set; }                        // 学科 (1-9)
+    public int Grade { get; set; }                          // 年级 (1-12)
+    public string? Description { get; set; }                // VL 简短描述（用于记录/调试）
+}
+```
+
+**VL Prompt 要求**：
+- 输入：1~9 张图片（base64 编码）。
+- 输出：JSON 数组，每个元素表示一组图片 + 学科/年级：
+  ```json
+  [
+    { "imageIndices": [0, 1], "subject": 1, "grade": 7, "description": "..." },
+    { "imageIndices": [2],    "subject": 3, "grade": 7, "description": "..." }
+  ]
+  ```
+- `imageIndices` 必须覆盖 `[0, count-1]` 全部索引（VL 需要保证拆分后的并集等于全集）。
+- 拆分不出来的图片应归到一组"unknown"（subject/grade 为 0 → 等待管理员手动调整）。
+
+### 2A.3 Worker 行为
+
+| 条件 | 行为 |
+|------|------|
+| VL 未配置 (`VlAnalyzerOptions.IsConfigured = false`) | 直接置为 Completed，enqueue 但不入库分组 |
+| VL 调用成功且返回 N 组 | 对每组调用 `MistakeService.SubmitMistakeUpload` → 记录日志 + 标记 Completed |
+| VL 调用失败/超时 | 标记 `Failed`，**不**回滚 record（允许管理员手动分配兜底） |
+| 同 `source_upload_id` 已存在 mistake_item | 跳过创建（避免重复），仅记录日志 |
+
+### 2A.4 错误处理与幂等性
+
+- VL 分析失败 → `Status = Failed`（不删除记录），但允许管理员手动分配。
+- 同一 record 被重复 enqueue → Worker 通过 `Status != Pending` 早退。
+- Mistake 服务的 `SubmitMistakeUpload` 已是幂等的：若 `source_upload_id` 已存在 mistake_item 直接返回现有列表。
+
+---
+
+## 2B. 图片迁移与上传记录自动清理
+
+### 2B.1 gRPC 契约
+
+```protobuf
+message RemoveImagesFromRecordRequest {
+  string record_id = 1;
+  string student_id = 2;
+  repeated string image_paths = 3;   // 需要移除的图片路径
+}
+
+message RemoveImagesFromRecordResponse {
+  bool success = 1;
+  string error_message = 2;
+  bool record_deleted = 3;            // image_paths 清空后整条记录被删除
+  int32 remaining_image_count = 4;
+}
+```
+
+### 2B.2 域服务实现
+
+`ImageUploadDomainService.RemoveImagesFromRecordAsync`：
+
+1. 加载 record（不存在则返回 `Success = false`）。
+2. 校验 `Status != Processing`（处理中禁止修改）。
+3. 计算 `remaining = record.ImagePaths - imagePathsToRemove`、`removed = record.ImagePaths ∩ imagePathsToRemove`。
+4. 若 `remaining.Count == 0`：
+   - 删除 `image_fingerprint` 中全部记录。
+   - 删除 `image_upload_record` 整条记录。
+   - 删除 OSS 中 `removed` 全部文件。
+   - 返回 `RecordDeleted = true, RemainingImageCount = 0`。
+5. 否则：
+   - 更新 `record.ImagePaths = remaining`。
+   - 删除 `image_fingerprint` 中匹配 `removed` 的记录。
+   - 删除 OSS 中 `removed` 全部文件。
+   - 返回 `RecordDeleted = false, RemainingImageCount = remaining.Count`。
+
+### 2B.3 调用方
+
+| 调用方 | 触发时机 | 传入的 image_paths |
+|--------|----------|------------------|
+| MistakeService.CompleteUploadReview | 教师整批审核完成时 | 所有 `Confirmed` 和 `Rejected` 的 mistake_item 中引用的图片路径 |
+| Admin Portal | 管理员手动删除某张图片 | 单张图片路径 |
+| Student Portal | 学生手动删除某张图片 | 单张图片路径 |
 
 ---
 

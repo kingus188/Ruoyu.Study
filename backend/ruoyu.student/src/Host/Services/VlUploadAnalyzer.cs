@@ -41,9 +41,8 @@ public class VlUploadAnalyzer : IUploadAnalyzer
             _logger.LogWarning("No image paths provided for analysis");
             return new AnalysisResult
             {
-                Classification = UploadClassification.Mistake,
-                Subject = 0,
-                Grade = 0
+                Groups = new List<ImageGroup>(),
+                Skipped = true
             };
         }
 
@@ -53,21 +52,30 @@ public class VlUploadAnalyzer : IUploadAnalyzer
         {
             var imageDataList = await LoadImagesAsBase64Async(imagesToAnalyze);
 
-            var prompt = BuildPrompt();
+            if (imageDataList.Count == 0)
+            {
+                _logger.LogWarning("No image data could be loaded for analysis");
+                return new AnalysisResult
+                {
+                    Groups = new List<ImageGroup>(),
+                    Skipped = true
+                };
+            }
+
+            var prompt = BuildPrompt(imagePaths.Count);
             var requestBody = BuildRequestBody(prompt, imageDataList);
 
             var responseContent = await SendRequestWithRetryAsync(requestBody);
 
-            return ParseResponse(responseContent);
+            return ParseResponse(responseContent, imagePaths.Count);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "VL analysis failed for student {StudentId} with {ImageCount} images", studentId, imagesToAnalyze.Count);
             return new AnalysisResult
             {
-                Classification = UploadClassification.Mistake,
-                Subject = 0,
-                Grade = 0
+                Groups = new List<ImageGroup>(),
+                Skipped = false
             };
         }
     }
@@ -108,38 +116,43 @@ public class VlUploadAnalyzer : IUploadAnalyzer
         };
     }
 
-    private static string BuildPrompt()
+    private static string BuildPrompt(int totalImageCount)
     {
-        var subjectList = string.Join("、", SubjectConstants.DisplayNames.Values);
-        var gradeList = string.Join("、", GradeConstants.DisplayNames.Values);
+        var subjectList = string.Join("\n", SubjectConstants.DisplayNames.Select(kv => $"{kv.Key}={kv.Value}"));
+        var gradeList = string.Join("\n", GradeConstants.DisplayNames.Select(kv => $"{kv.Key}={kv.Value}"));
 
         return $@"【任务说明】
-请分析这些学生上传的图片，判断它们属于哪个学科和年级。
+你将看到学生上传的 {totalImageCount} 张图片。请分析这些图片，判断它们属于哪些错题，并将图片按""同一道错题""拆分为多个组。
+
+【拆分原则】
+- 属于同一道错题的多张图片（题目+解答、连续步骤、关联图等）必须放在同一组。
+- 不同学科/不同题目的图片必须分到不同组。
+- 拆分的并集必须覆盖全部 {totalImageCount} 张图片（索引从 0 开始），不能遗漏也不能重复。
 
 【可选学科】
-{string.Join("\n", SubjectConstants.DisplayNames.Select(kv => $"{kv.Key}={kv.Value}"))}
+{subjectList}
 
 【可选年级】
-{string.Join("\n", GradeConstants.DisplayNames.Select(kv => $"{kv.Key}={kv.Value}"))}
+{gradeList}
 
 【输出要求】
-必须且只能返回一个JSON对象，不要包含任何其他文字说明。
-JSON格式示例：
-{{
-  ""subject"": 1,
-  ""grade"": 7,
-  ""type"": ""mistake""
-}}
+必须且只能返回一个 JSON 数组，不要包含任何其他文字说明。
+JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
+[
+  {{ ""imageIndices"": [0, 1], ""subject"": 1, ""grade"": 7, ""description"": ""语文现代文阅读"" }},
+  {{ ""imageIndices"": [2],    ""subject"": 3, ""grade"": 7, ""description"": ""英语完形填空"" }}
+]
 
 【字段规则】
-1. subject：必须从上面列出的学科编号中选择一个，范围1-9
-2. grade：必须从上面列出的年级编号中选择一个，范围1-12
-3. type：固定为 ""mistake""
+1. imageIndices: 整数数组，表示该组包含的图片原始索引（0-based）。所有组的 imageIndices 并集 = [0, {totalImageCount - 1}]。
+2. subject: 学科编号（1-9）。
+3. grade: 年级编号（1-12）。
+4. description: 该组错题的一句话描述（不超过 50 字）。
 
 【重要提示】
-- 只能返回1-9的学科编号和1-12的年级编号
-- 如果无法完全确定，选择最可能的选项，不要返回0
-- 返回的JSON必须是标准格式，确保可以正常解析";
+- 只能返回合法的 1-9 学科编号和 1-12 年级编号。
+- 如果某张图片无法判断学科/年级，选择最可能的选项，不要返回 0。
+- 返回的 JSON 必须是标准数组格式，确保可以正常解析。";
     }
 
     private string BuildRequestBody(string prompt, List<string> imageDataList)
@@ -235,13 +248,12 @@ JSON格式示例：
         throw lastException ?? new InvalidOperationException("VL analysis failed after retries");
     }
 
-    private AnalysisResult ParseResponse(string responseContent)
+    private AnalysisResult ParseResponse(string responseContent, int totalImageCount)
     {
         var result = new AnalysisResult
         {
-            Classification = UploadClassification.Mistake,
-            Subject = 0,
-            Grade = 0
+            Groups = new List<ImageGroup>(),
+            Skipped = false
         };
 
         try
@@ -266,45 +278,14 @@ JSON格式示例：
 
             result.RawResponse = content;
 
-            var jsonStr = ExtractJson(content);
-            if (jsonStr == null)
+            var groups = TryParseGroups(content, totalImageCount);
+            if (groups == null)
             {
-                _logger.LogWarning("Failed to extract JSON from VL response: {Content}", content);
+                _logger.LogWarning("Failed to extract groups JSON from VL response: {Content}", content);
                 return result;
             }
 
-            var parsed = JsonSerializer.Deserialize<VlClassificationResult>(jsonStr);
-            if (parsed == null)
-            {
-                _logger.LogWarning("Failed to parse VL classification result: {Json}", jsonStr);
-                return result;
-            }
-
-            if (parsed.Subject > 0 && parsed.Subject <= 9)
-            {
-                result.Subject = parsed.Subject;
-            }
-
-            if (parsed.Grade > 0 && parsed.Grade <= 12)
-            {
-                result.Grade = parsed.Grade;
-            }
-
-            if (!string.IsNullOrWhiteSpace(parsed.Type) &&
-                parsed.Type.Equals("homework", StringComparison.OrdinalIgnoreCase))
-            {
-                result.Classification = UploadClassification.Homework;
-            }
-            else
-            {
-                result.Classification = UploadClassification.Mistake;
-            }
-
-            _logger.LogInformation(
-                "VL analysis result: classification={Classification}, subject={Subject}({SubjectName}), grade={Grade}({GradeName})",
-                result.Classification,
-                result.Subject, SubjectConstants.GetDisplayName(result.Subject),
-                result.Grade, GradeConstants.GetDisplayName(result.Grade));
+            result.Groups = groups;
         }
         catch (JsonException ex)
         {
@@ -314,15 +295,52 @@ JSON格式示例：
         return result;
     }
 
-    private static string? ExtractJson(string content)
+    private List<ImageGroup>? TryParseGroups(string content, int totalImageCount)
     {
-        var startIdx = content.IndexOf('{');
+        var startIdx = content.IndexOf('[');
         if (startIdx < 0) return null;
 
-        var endIdx = content.LastIndexOf('}');
+        var endIdx = content.LastIndexOf(']');
         if (endIdx < startIdx) return null;
 
-        return content.Substring(startIdx, endIdx - startIdx + 1);
+        var jsonStr = content.Substring(startIdx, endIdx - startIdx + 1);
+
+        var rawGroups = JsonSerializer.Deserialize<List<VlGroupDto>>(jsonStr, new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
+        });
+
+        if (rawGroups == null) return null;
+
+        var groups = new List<ImageGroup>();
+        var usedIndices = new HashSet<int>();
+        foreach (var raw in rawGroups)
+        {
+            if (raw.ImageIndices == null || raw.ImageIndices.Count == 0) continue;
+            var validIndices = raw.ImageIndices
+                .Where(i => i >= 0 && i < totalImageCount)
+                .Distinct()
+                .ToList();
+            if (validIndices.Count == 0) continue;
+            if (validIndices.Any(i => usedIndices.Contains(i))) continue;
+
+            foreach (var i in validIndices) usedIndices.Add(i);
+
+            var subject = raw.Subject > 0 && raw.Subject <= 9 ? raw.Subject : 1;
+            var grade = raw.Grade > 0 && raw.Grade <= 12 ? raw.Grade : 7;
+
+            groups.Add(new ImageGroup
+            {
+                ImageIndices = validIndices,
+                Subject = subject,
+                Grade = grade,
+                Description = raw.Description
+            });
+        }
+
+        if (groups.Count == 0) return null;
+
+        return groups;
     }
 
     private class VlApiResponse
@@ -343,15 +361,18 @@ JSON格式示例：
         public string? Content { get; set; }
     }
 
-    private class VlClassificationResult
+    private class VlGroupDto
     {
+        [JsonPropertyName("imageIndices")]
+        public List<int>? ImageIndices { get; set; }
+
         [JsonPropertyName("subject")]
         public int Subject { get; set; }
 
         [JsonPropertyName("grade")]
         public int Grade { get; set; }
 
-        [JsonPropertyName("type")]
-        public string? Type { get; set; }
+        [JsonPropertyName("description")]
+        public string? Description { get; set; }
     }
 }

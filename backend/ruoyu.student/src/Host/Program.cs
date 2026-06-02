@@ -93,6 +93,9 @@ builder.Services.AddScoped<IUploadDispatcher>(sp =>
 // builder.Services.AddHostedService<UploadAnalysisWorker>();
 // builder.Services.AddHostedService<DispatchRetryWorker>();
 
+builder.Services.AddHostedService<UploadAnalysisWorker>();
+builder.Services.AddSingleton<IMistakeSubmitter, GrpcMistakeSubmitter>();
+
 builder.Services.AddGrpc(options =>
 {
     options.MaxReceiveMessageSize = 100 * 1024 * 1024;

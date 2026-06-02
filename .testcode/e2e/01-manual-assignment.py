@@ -50,8 +50,15 @@ print(f"  上传记录ID: {upload_record_id}")
 time.sleep(15)
 
 print("\nStep 5: 验证上传记录状态 (status=3 已上传)...")
-record_info = psql_student(f"SELECT status FROM image_upload_record WHERE id = '{upload_record_id}';")
-t.check("上传记录状态", record_info, "3")
+deadline = time.time() + 20
+status_value = 1
+while time.time() < deadline:
+    status_value = psql_student(f"SELECT status FROM image_upload_record WHERE id = '{upload_record_id}';")
+    status_int = int(status_value) if status_value else 0
+    if status_int == 3:
+        break
+    time.sleep(1)
+t.check("上传记录状态", status_int, 3)
 
 time.sleep(5)
 

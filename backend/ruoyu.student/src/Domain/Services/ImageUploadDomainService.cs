@@ -137,7 +137,7 @@ public class ImageUploadDomainService
         try
         {
             record.Id = Guid.NewGuid();
-            record.Status = (int)UploadStatus.Completed;
+            record.Status = (int)UploadStatus.Pending;
             record.CreatedAt = DateTimeOffset.UtcNow;
 
             if (images != null && images.Count > 0)
@@ -260,7 +260,7 @@ public class ImageUploadDomainService
         try
         {
             record.Id = Guid.NewGuid();
-            record.Status = (int)UploadStatus.Completed;
+            record.Status = (int)UploadStatus.Pending;
             record.CreatedAt = DateTimeOffset.UtcNow;
 
             var folder = BuildOssFolder(record.StudentId, record.Id);

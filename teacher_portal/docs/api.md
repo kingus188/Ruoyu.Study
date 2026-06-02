@@ -716,7 +716,16 @@ Content-Type: application/json
 
 ### POST /api/mistake/complete-review
 
-完成上传记录的审核。
+完成上传记录的审核。教师调用此接口后，系统会自动完成以下工作：
+
+1. 校验 `sourceUploadId` 下不存在 `PendingReview` 状态的错题。
+2. 对每条 `Confirmed` 错题：
+   - 将 `uploads/` 下的图片复制到 `mistakes/` 路径。
+   - 更新 `mistake_item.source_regions` 中的 `sourceImagePath` 为 `mistakes/...`。
+   - 删除 OSS 中 `uploads/` 副本。
+3. 对每条 `Rejected` 错题：不复制图片。
+4. **跨服务调用** `Student.RemoveImagesFromRecord`，从 `image_upload_record.image_paths` 中移除被审核的全部图片。
+5. 当 `image_upload_record.image_paths` 清空时，整条上传记录自动删除（连带 `image_fingerprint` 和 OSS 文件）。
 
 **请求头**:
 ```
@@ -737,6 +746,8 @@ Content-Type: application/json
   "success": true
 }
 ```
+
+> **教师不感知**：图片迁移和上传记录清理全部由 Mistake 服务 + Student 服务协作完成，Teacher Portal 不需要任何额外调用。
 
 ---
 

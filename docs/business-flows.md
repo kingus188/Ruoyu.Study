@@ -20,54 +20,77 @@ graph TB
     H[教师] --> C
 ```
 
-## 2. 错题上传与分析流程
+## 2. 错题上传与分析流程（VL 模型自动拆分 + 手动分配双轨）
+
+### 业务约束
+
+- 一次上传最多 **9 张图片**，所有图片归属同一条 `image_upload_record`。
+- 上传记录**只承载图片路径**，不再承担 subject/grade/classification 字段。
+- 系统在上传成功后**自动触发 VL 模型分析**（如未配置 VL Key，则跳过自动分析，等待管理员手动分配）。
+- VL 模型分析后会按"是否属于同一道错题"将图片**拆分为 0..N 组**（每组 = 一道错题）。
+- 管理员也可以**手动**在上传记录中挑选任意 1 张或几张图片，指定学科/年级创建为一道错题。
 
 ### 详细流程说明
 
-1. 学生选择需要上传的错题图片
-2. 系统进行重复图片检测（通过SHA256哈希值）
-3. 上传图片到OSS存储
-4. 创建上传记录并加入分析队列
-5. 后台工作进程进行图片分析
-6. 分析完成后标记为 Completed 状态（不再设置分类字段）
-7. 等待管理员按图片粒度分配到错题/作业条目
+1. 学生选择最多 9 张错题图片，分片上传到 staging 暂存区。
+2. 系统计算每张图片的 SHA256 哈希值，重复图片直接拒绝。
+3. staging 中的图片被移动到正式目录（`uploads/{studentId}/{yyyy}/{MM}/{dd}/{recordId}/upload_{i}.jpg`）。
+4. 创建 `image_upload_record` 记录，状态为 `Completed`，并将 `recordId` 入分析队列。
+5. **VL 模型自动分析阶段**（仅当 `VlAnalyzer.IsConfigured = true`）：
+   - 拉取 record 的全部图片。
+   - 调用 VL 模型识别每张图片的内容（学科、年级、错题类型）。
+   - 按"同一道错题"的语义，将图片**拆分为多组**。例如：上传 3 张 → 拆分为 `[[0,1], [2]]` 表示图片 0、1 是同一道错题，图片 2 是另一道。
+   - 对每一组，调用 Mistake 服务的 `SubmitMistakeUpload` 创建一条 `mistake_item`（初始 `PendingReview`）。
+   - 如果 VL 分析失败或返回 0 组，则保持记录为 `Completed`，由管理员手动分配。
+6. **管理员手动分配阶段**（始终可用，作为自动分配的兜底）：
+   - 管理员在 Admin Portal 选择一个 `Completed` 状态的上传记录。
+   - 选定其中若干张图片，指定 `subject`、`grade`、可选 `comments`。
+   - 对每一组（一个 assignment），调用 Mistake 服务的 `SubmitMistakeUpload` 创建一条 `mistake_item`。
+   - 同一上传记录可被分配多次（每次创建新的 mistake_item），互不影响。
+7. 上传记录的 `image_paths` 字段在审核通过前**不会减少**，但可以与下游 mistake_item 形成 `source_upload_id` 关联。
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant S as 学生
-    participant SAPI as 学生服务API
+    participant UP as 用户门户
+    participant USAPI as Student gRPC
     participant OSS as 对象存储
-    participant FPR as 指纹仓库
-    participant UR as 上传记录仓库
-    participant AQ as 分析队列
-    participant AW as 分析工作进程
-    participant MAPI as 错题服务API
+    participant AW as UploadAnalysisWorker
+    participant VL as VL 模型
+    participant MAPI as Mistake gRPC
+    participant MR as mistake_item 表
+    participant AP as 管理员门户
 
-    S->>SAPI: 上传错题图片
-    activate SAPI
-    
-    SAPI->>SAPI: 计算图片SHA256哈希值
-    SAPI->>FPR: 检查是否存在重复图片
-    FPR-->>SAPI: 返回重复检测结果
-    
-    alt 存在重复图片
-        SAPI-->>S: 返回重复图片提示
-        deactivate SAPI
-    else 无重复图片
-        SAPI->>OSS: 上传图片到存储
-        OSS-->>SAPI: 返回图片路径
-        SAPI->>FPR: 保存图片指纹记录
-        SAPI->>UR: 创建上传记录(Pending状态)
-        SAPI->>AQ: 加入分析队列
-        SAPI-->>S: 返回上传成功及记录ID
-        deactivate SAPI
-        
-        AW->>AQ: 从队列获取任务
-        AW->>UR: 标记为Processing状态
-        AW->>AW: 执行图片分析
-        AW->>UR: 标记为Completed状态
-        Note over AW,UR: 上传记录作为图片容器，不再携带分类字段
+    S->>UP: 上传错题图片(最多9张,分片)
+    UP->>USAPI: UploadImagesByPaths
+    activate USAPI
+    USAPI->>USAPI: 计算SHA256 + 重复检测
+    USAPI->>OSS: 移动 staging → uploads/{studentId}/...
+    USAPI->>USAPI: 创建 image_upload_record (Status=Completed)
+    USAPI-->>UP: 返回 recordId
+    deactivate USAPI
+
+    AW->>USAPI: 从队列获取 recordId
+    AW->>USAPI: 标记为 Processing
+    AW->>OSS: 读取全部图片
+    AW->>VL: 分析图片内容 + 分组
+    alt VL 可用且分析成功
+        VL-->>AW: 返回 N 组 (groupIndex, [imageIndex])
+        loop 每一组
+            AW->>MAPI: SubmitMistakeUpload(studentId, subject, grade, imagePaths, sourceUploadId)
+            MAPI->>MR: 创建一条 mistake_item (PendingReview)
+        end
+    else VL 未配置或失败
+        AW->>USAPI: 保持 Completed,等待管理员手动分配
+    end
+    AW->>USAPI: 标记为 Completed
+
+    AP->>USAPI: 拉取待分配上传记录
+    AP->>AP: 管理员选择图片 + 学科/年级
+    loop 每一个 assignment
+        AP->>MAPI: SubmitMistakeUpload(...)
+        MAPI->>MR: 创建一条 mistake_item (PendingReview)
     end
 ```
 
@@ -75,73 +98,105 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Pending: 上传成功
-    Pending --> Processing: 开始分析
-    Processing --> Completed: 分析完成
-    Processing --> Failed: 分析失败
-    Completed --> Returned: 退回修改
-    Returned --> Pending: 重新提交
+    [*] --> Pending: 入队
+    Pending --> Processing: Worker 取出
+    Processing --> Completed: 分析完成 / VL未配置
+    Processing --> Failed: 分析异常
+    Completed --> Completed: 管理员追加分配(创建更多 mistake_item)
+    Completed --> [*]: 所有图片经审核后从 image_paths 移除
 ```
 
-## 3. 教师审核错题流程
+> **重要**：`image_upload_record.Status` 进入 `Completed` 之后**不会回退**到 Pending/Processing（除非管理员显式 `reset-status`），因为分析是"增强"而非"必需"——管理员手动分配可以独立完成。
+
+## 3. 教师审核错题流程（含上传记录自动清理）
 
 ### 详细流程说明
 
-1. 教师查看待审核错题列表
-2. 选择具体错题进行审核
-3. 审核错题内容，可以：
-   - 确认通过
-   - 拒绝并给出理由
-4. 完成该批次所有错题审核后，进行总结算
-5. 系统自动迁移图片到错题专用存储路径
+1. 教师通过 `/api/mistake/pending-reviews` 拉取待审核的 `mistake_item` 列表（按 `source_upload_id` 聚合展示）。
+2. 教师对每条 `mistake_item` 单独审核：
+   - 审核通过（`Confirmed`）：记录审核人、时间、意见。
+   - 审核驳回（`Rejected`）：保留记录并写明意见。
+3. 当某条 `mistake_item` 状态变为 `Confirmed`（`mistake_item.status` 实际在 `mistake_item.review_status` 字段）：
+   - Mistake 服务**不立即迁移图片**——继续等待同 `source_upload_id` 的其他 `mistake_item` 审核。
+4. 教师调用 `/api/mistake/complete-review` 完成该上传记录的整批审核（仅当 `source_upload_id` 下不存在 `PendingReview` 时可成功）：
+   - 对每条 `Confirmed` 的 `mistake_item`：
+     - 将其 `source_regions` 中 `uploads/` 前缀的图片**复制**到 `mistakes/` 前缀。
+     - **从 `image_upload_record.image_paths` 中移除**该图片路径（通过 gRPC 调用 Student 服务的 `RemoveImagesFromRecord`）。
+     - 更新 `mistake_item.source_regions` 中的 `sourceImagePath` 为新的 `mistakes/` 路径。
+     - 删除 OSS 中的 `uploads/` 副本。
+   - 对每条 `Rejected` 的 `mistake_item`：
+     - 不复制图片，但同样从 `image_upload_record.image_paths` 中移除（避免无效图片长期堆积）。
+5. Student 服务收到 `RemoveImagesFromRecord` 后：
+   - 从 `image_upload_record.image_paths` 中剔除指定路径。
+   - 删除 `image_fingerprint` 中对应记录。
+   - 删除 OSS 中对应文件。
+   - **如果 `image_paths` 清空，则删除整条 `image_upload_record`（连带其全部 fingerprint 记录）**。
+6. 同一条 `mistake_item` 一旦被审核，无论结果如何，都不再依赖原始 `image_upload_record` 的存在（错题存储在 `mistake_item.source_regions`）。
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant T as 教师
-    participant AAPI as 管理员门户API
-    participant MAPI as 错题服务API
+    participant TP as Teacher Portal
+    participant MAPI as Mistake gRPC
+    participant MR as mistake_item 表
+    participant SAPI as Student gRPC
+    participant UR as image_upload_record 表
     participant OSS as 对象存储
-    participant MR as 错题记录仓库
-    participant UR as 上传记录仓库
 
-    T->>AAPI: 获取待审核错题列表
-    AAPI->>MAPI: 调用GetPendingReviewUploads
-    MAPI->>MR: 查询待审核错题
-    MR-->>MAPI: 返回错题列表
-    MAPI-->>AAPI: 返回审核列表
-    AAPI-->>T: 展示待审核列表
+    T->>TP: /api/mistake/pending-reviews
+    TP->>MAPI: GetPendingReviewUploads
+    MAPI-->>TP: 列出待审核 (按 source_upload_id 聚合)
 
-    T->>AAPI: 审核单个错题(通过/拒绝)
-    AAPI->>MAPI: 调用ReviewMistakeItem
-    MAPI->>MR: 更新错题审核状态
-    MAPI->>MR: 记录审核人、时间、意见
-    MR-->>MAPI: 保存成功
-    MAPI-->>AAPI: 返回审核结果
-    AAPI-->>T: 显示审核成功
-
-    T->>AAPI: 完成该批次审核
-    AAPI->>MAPI: 调用CompleteUploadReview
-    MAPI->>MR: 检查所有错题是否审核完成
-    
-    loop 每张错题图片
-        MAPI->>OSS: 复制图片到mistakes路径
-        OSS-->>MAPI: 复制成功
-        MAPI->>OSS: 删除原uploads路径图片
-        MAPI->>MR: 更新图片路径
+    loop 每条 mistake_item
+        T->>TP: /api/mistake/review-item (Confirmed/Rejected)
+        TP->>MAPI: ReviewMistakeItem
+        MAPI->>MR: 更新 review_status
     end
-    
-    MAPI-->>AAPI: 返回完成结果
-    AAPI-->>T: 显示批次审核完成
+
+    T->>TP: /api/mistake/complete-review (sourceUploadId)
+    TP->>MAPI: CompleteUploadReview
+    activate MAPI
+    MAPI->>MR: 校验不存在 PendingReview
+    loop 每条 Confirmed item
+        MAPI->>OSS: 复制 uploads/* → mistakes/*
+        MAPI->>OSS: 删除 uploads/*
+        MAPI->>MR: 更新 source_regions 为 mistakes/*
+    end
+    MAPI->>SAPI: RemoveImagesFromRecord(recordId, imagePaths)
+    activate SAPI
+    SAPI->>UR: 从 image_paths 移除
+    SAPI->>UR: 删除 fingerprint 记录
+    SAPI->>OSS: 删除 uploads/* 文件
+    alt image_paths 清空
+        SAPI->>UR: 删除整条 image_upload_record
+    end
+    SAPI-->>MAPI: 移除结果(recordDeleted, remainingImageCount)
+    deactivate SAPI
+    MAPI-->>TP: CompleteUploadReviewResponse
+    deactivate MAPI
 ```
 
 ### 审核状态转换
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PendingReview: 提交错题
-    PendingReview --> Confirmed: 审核通过
-    PendingReview --> Rejected: 审核拒绝
+    [*] --> PendingReview: 提交错题 (VL拆分 or 管理员分配)
+    PendingReview --> Confirmed: 审核通过(图片待迁移)
+    PendingReview --> Rejected: 审核驳回(图片待清理)
+    Confirmed --> ImageMigrated: CompleteUploadReview后
+    Rejected --> ImageCleaned: CompleteUploadReview后
+```
+
+### 上传记录生命周期
+
+```mermaid
+stateDiagram-v2
+    [*] --> Active: 创建记录(image_paths 非空)
+    Active --> PartiallyProcessed: 管理员分配/VL拆分创建 mistake_item
+    PartiallyProcessed --> PartiallyProcessed: 继续分配其他图片
+    PartiallyProcessed --> FullyProcessed: 全部图片被审核后从 image_paths 移除
+    FullyProcessed --> [*]: 记录删除
 ```
 
 ## 4. 学生练习错题流程
@@ -204,37 +259,35 @@ sequenceDiagram
 
 ### 管理员按图片粒度分配流程
 
-管理员在上传记录管理页面，可以按图片粒度将上传记录中的图片分配到错题或作业条目：
+管理员在上传记录管理页面，可以按图片粒度将上传记录中的图片分配到错题条目（多个 assignment → 多个 mistake_item）：
 
-1. 查看待分配的上传记录（assignedImageCount < 图片总数）
-2. 选择需要分配的图片（支持多选）
-3. 为选中的图片指定学科、年级和类型（错题/作业）
-4. 可以将不同图片分配到不同学科、不同类型的条目
-5. 系统创建对应的 mistake_item 或 homework_item
-6. 更新上传记录的 assignedImageCount
-7. 当所有图片都已分配时，上传记录状态保持 Completed
+1. 查看待分配的上传记录（`status = Completed` 且 `image_paths` 非空）。
+2. 选择需要分配的图片（支持多选，可跨多个 assignment）。
+3. 为每个 assignment 内的图片指定学科、年级、可选备注。
+4. 系统对每个 assignment 调用 `MistakeService.SubmitMistakeUpload` 创建一条 `mistake_item`（初始 `PendingReview`）。
+5. 一个 assignment 内的所有图片**共享一个 `mistake_item`**（视为同一道错题的多张配图）。
+6. 同一上传记录可被分配多次（每次创建新的 mistake_item），互不影响。
+7. 上传记录**不删除**，由"教师审核 → RemoveImagesFromRecord"流程触发自然清理。
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant A as 管理员
-    participant AAPI as 管理员门户API
-    participant MAPI as 错题服务API
-    participant SAPI as 学生服务API
+    participant AP as 管理员门户
+    participant USAPI as Student gRPC
+    participant MAPI as Mistake gRPC
+    participant MR as mistake_item 表
 
-    A->>AAPI: 按图片粒度分配(items数组)
-    activate AAPI
-    
-    loop 每个分配条目
-        AAPI->>MAPI: 创建 mistake_item/homework_item
-        MAPI-->>AAPI: 返回条目 ID
+    A->>AP: 选择上传记录 + 选定图片子集(可多组)
+    AP->>USAPI: GetUploadRecord
+    USAPI-->>AP: 返回 record + image_paths
+    loop 每个 assignment
+        A->>AP: 填写 subject/grade/comments
+        AP->>MAPI: SubmitMistakeUpload(studentId, subject, grade, imagePaths, sourceUploadId)
+        MAPI->>MR: 创建一条 mistake_item (PendingReview)
+        MAPI-->>AP: 返回 mistakeItemId
     end
-    
-    AAPI->>SAPI: 更新 assigned_image_count
-    SAPI-->>AAPI: 更新成功
-    
-    AAPI-->>A: 返回分配结果
-    deactivate AAPI
+    AP-->>A: 展示创建结果(每组一条)
 ```
 
 ```mermaid
@@ -342,38 +395,58 @@ stateDiagram-v2
 
 | 状态值 | 状态名 | 说明 |
 |--------|--------|------|
-| 1 | Pending | 待处理 |
-| 2 | Processing | 处理中 |
-| 3 | Completed | 已完成 |
-| 4 | Failed | 失败 |
-| 5 | Returned | 已退回 |
+| 1 | Pending | 待处理（Worker 队列中） |
+| 2 | Processing | 处理中（Worker 正在调用 VL 分析） |
+| 3 | Completed | 已完成（VL 分析完成 / VL 未配置 / 手动分配完成） |
+| 4 | Failed | 失败（VL 分析异常） |
+| 5 | Returned | 已退回（教师手动退回） |
 
 ### 上传记录与业务实体的关系
 
-上传记录（image_upload_record）是图片容器，不携带学科/年级/分类字段。这些属性由下游业务实体携带：
+上传记录（`image_upload_record`）是**纯图片容器**，不携带学科/年级/分类字段。这些属性由下游业务实体携带：
 
-| 业务实体 | 携带字段 | 说明 |
-|----------|----------|------|
-| mistake_item | subject, grade | 错题条目，独立指定学科和年级 |
-| homework_item | subject, grade | 作业条目，独立指定学科和年级 |
+| 业务实体 | 携带字段 | 与上传记录的关系 |
+|----------|----------|----------------|
+| `mistake_item` | subject, grade | 通过 `source_upload_id` 与一条上传记录关联；一条上传记录可对应 0..N 条 mistake_item |
 
-一次上传的 9 张图片可以被拆分到多个不同学科/类型的条目中。
+**关键规则**：
 
-> **完成判断**：当 `image_upload_record.image_paths` 为空数组时，上传记录视为全部处理完毕。无需额外计数器。
+- 一次上传的 1~9 张图片可被**任意拆分**到多个不同学科/不同 mistake_item 中。
+- 拆分方式有两种：
+  - **VL 模型自动拆分**：Worker 调用 VL 分析后按"是否同一道错题"将图片索引分组，每组创建一条 mistake_item。
+  - **管理员手动分配**：管理员按图片粒度选择图片子集并指定学科/年级，每组创建一条 mistake_item。
+- 一个 `mistake_item` 是**一道错题**，可包含 1~N 张图片（保存在 `mistake_item.source_regions` 中）。
+
+### 上传记录完成判断
+
+> **完成判断**：`image_upload_record.image_paths` 是否为空。
+>
+> - 创建时 `image_paths` 填充所有上传图片 → 记录处于"待处理"状态。
+> - 教师审核完成后，`RemoveImagesFromRecord` 从 `image_paths` 移除被审核的图片。
+> - 当 `image_paths` 数组为空时：
+>   - 删除该 `image_upload_record` 整条记录（连带删除全部 `image_fingerprint`）。
+>   - 同步删除 OSS 中所有相关 `uploads/` 文件。
+>   - 不需要额外计数器或状态位。
 
 ### 错题审核状态
 
 | 状态值 | 状态名 | 说明 |
 |--------|--------|------|
 | 0 | PendingReview | 待审核 |
-| 1 | Confirmed | 已确认 |
-| 2 | Rejected | 已拒绝 |
+| 1 | Confirmed | 已确认（图片待 `CompleteUploadReview` 时迁移） |
+| 2 | Rejected | 已拒绝（图片待 `CompleteUploadReview` 时清理） |
 
 ## 8. 关键业务规则
 
-1. **重复图片检测**：同一学生不能上传相同的图片（通过SHA256哈希值检测）
-2. **图片迁移**：错题审核完成后，图片从`uploads/`路径迁移到`mistakes/`路径
-3. **删除限制**：已关联错题的上传记录不能删除
-4. **签到任务**：每次签到自动创建3个任务，全部完成才算签到完成
-5. **连续签到计算**：从当前日期向前推算，连续有签到记录的天数
-6. **按图片粒度分配**：管理员可以将同一上传记录中的不同图片分配到不同学科、不同类型的业务实体，每个实体独立携带 subject/grade
+1. **重复图片检测**：同一学生不能上传相同的图片（通过 SHA256 哈希值检测）。
+2. **一次最多 9 张图片**：单次 `UploadImagesByPaths` 调用中 `stagingPaths.Count ≤ 9`；超出则被服务端拒绝。
+3. **VL 自动拆分（可选）**：当 `VlAnalyzerOptions.IsConfigured = true` 时，`UploadAnalysisWorker` 会在上传完成后异步调用 VL 模型；若模型返回 N 个分组，则调用 N 次 `SubmitMistakeUpload`，每次创建一条 mistake_item。
+4. **VL 不可用时的兜底**：VL Key 缺失或调用失败时，记录直接置为 `Completed`（不写入分组），由管理员通过 Admin Portal 手动分配。
+5. **一组图片 = 一道错题**：VL 拆分或管理员手动分配时，一个 `mistake_item` 包含的 `source_regions` 数量等于该组内图片的数量。
+6. **手动分配可多次**：同一上传记录可被分配任意次，每次生成新的 `mistake_item`，互不影响。
+7. **审核通过触发图片迁移**：教师 `CompleteUploadReview` 后，`Confirmed` 的 `mistake_item` 中的图片被复制到 `mistakes/` 并从 `uploads/` 中删除。
+8. **审核通过触发上传记录瘦身**：无论 `Confirmed` / `Rejected`，对应图片路径都会被从 `image_upload_record.image_paths` 中移除。
+9. **空记录自动删除**：`RemoveImagesFromRecord` 后若 `image_paths` 清空，则整条 `image_upload_record` 记录被删除（连带全部 `image_fingerprint` 和 OSS 文件）。
+10. **签到任务**：每次签到自动创建 3 个任务，全部完成才算签到完成。
+11. **连续签到计算**：从当前日期向前推算，连续有签到记录的天数。
+12. **按图片粒度分配**：管理员可以将同一上传记录中的不同图片分配到不同学科的 mistake_item；每个 mistake_item 独立携带 subject/grade。
