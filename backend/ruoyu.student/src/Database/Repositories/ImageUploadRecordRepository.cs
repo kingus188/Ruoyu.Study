@@ -24,9 +24,6 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             Id = model.Id,
             StudentId = model.StudentId,
             Status = model.Status,
-            Classification = model.Classification,
-            Subject = model.Subject,
-            Grade = model.Grade,
             ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions),
             ImageRotations = JsonSerializer.Serialize(model.ImageRotations, JsonOptions),
             Comments = model.Comments,
@@ -52,7 +49,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
     }
 
     public async Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetListAsync(
-        string studentId, int status, int classification, int page, int pageSize)
+        string studentId, int status, int page, int pageSize)
     {
         var query = _dbContext.Set<ImageUploadRecordEntity>().AsQueryable();
 
@@ -61,9 +58,6 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
 
         if (status > 0)
             query = query.Where(e => e.Status == status);
-
-        if (classification >= 0)
-            query = query.Where(e => e.Classification == classification);
 
         var totalCount = await query.CountAsync().ConfigureAwait(false);
 
@@ -99,18 +93,6 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         return entities.Select(ToModel).ToList();
     }
 
-    public async Task<List<ImageUploadRecordModel>> GetByClassificationAsync(
-        int classification, int limit, CancellationToken cancellationToken = default)
-    {
-        var entities = await _dbContext.Set<ImageUploadRecordEntity>()
-            .Where(e => e.Status == (int)Domain.Services.UploadStatus.Completed && e.Classification == classification)
-            .OrderBy(e => e.UpdatedAt ?? e.CreatedAt)
-            .Take(limit)
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-
-        return entities.Select(ToModel).ToList();
-    }
-
     public async Task<bool> DeleteAsync(Guid id)
     {
         var entity = await _dbContext.Set<ImageUploadRecordEntity>().FindAsync(id).ConfigureAwait(false);
@@ -126,9 +108,6 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         if (entity == null) return;
 
         entity.Status = model.Status;
-        entity.Classification = model.Classification;
-        entity.Subject = model.Subject;
-        entity.Grade = model.Grade;
         entity.ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions);
         entity.ImageRotations = JsonSerializer.Serialize(model.ImageRotations, JsonOptions);
         entity.Comments = model.Comments;
@@ -146,9 +125,6 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             Id = entity.Id,
             StudentId = entity.StudentId,
             Status = entity.Status,
-            Classification = entity.Classification,
-            Subject = entity.Subject,
-            Grade = entity.Grade,
             ImagePaths = ParseImagePaths(entity.ImagePaths),
             ImageRotations = ParseImageRotations(entity.ImageRotations),
             Comments = entity.Comments,

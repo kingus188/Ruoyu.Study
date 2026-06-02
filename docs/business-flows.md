@@ -29,8 +29,8 @@ graph TB
 3. 上传图片到OSS存储
 4. 创建上传记录并加入分析队列
 5. 后台工作进程进行图片分析
-6. 根据分析结果进行分类（错题/作业/未分类）
-7. 如果分类为错题，自动提交到错题服务
+6. 分析完成后标记为 Completed 状态（不再设置分类字段）
+7. 等待管理员按图片粒度分配到错题/作业条目
 
 ```mermaid
 sequenceDiagram
@@ -66,16 +66,8 @@ sequenceDiagram
         AW->>AQ: 从队列获取任务
         AW->>UR: 标记为Processing状态
         AW->>AW: 执行图片分析
-        alt 自动分类成功
-            AW->>UR: 更新分类和状态
-            alt 分类为"错题"
-                AW->>MAPI: 提交错题记录
-                MAPI-->>AW: 返回创建成功
-            end
-        else 需要手动分类
-            AW->>UR: 保持未分类状态
-        end
         AW->>UR: 标记为Completed状态
+        Note over AW,UR: 上传记录作为图片容器，不再携带分类字段
     end
 ```
 
@@ -210,6 +202,41 @@ sequenceDiagram
 - 管理OSS审核记录
 - 查看上传记录统计
 
+### 管理员按图片粒度分配流程
+
+管理员在上传记录管理页面，可以按图片粒度将上传记录中的图片分配到错题或作业条目：
+
+1. 查看待分配的上传记录（assignedImageCount < 图片总数）
+2. 选择需要分配的图片（支持多选）
+3. 为选中的图片指定学科、年级和类型（错题/作业）
+4. 可以将不同图片分配到不同学科、不同类型的条目
+5. 系统创建对应的 mistake_item 或 homework_item
+6. 更新上传记录的 assignedImageCount
+7. 当所有图片都已分配时，上传记录状态保持 Completed
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as 管理员
+    participant AAPI as 管理员门户API
+    participant MAPI as 错题服务API
+    participant SAPI as 学生服务API
+
+    A->>AAPI: 按图片粒度分配(items数组)
+    activate AAPI
+    
+    loop 每个分配条目
+        AAPI->>MAPI: 创建 mistake_item/homework_item
+        MAPI-->>AAPI: 返回条目 ID
+    end
+    
+    AAPI->>SAPI: 更新 assigned_image_count
+    SAPI-->>AAPI: 更新成功
+    
+    AAPI-->>A: 返回分配结果
+    deactivate AAPI
+```
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -321,13 +348,18 @@ stateDiagram-v2
 | 4 | Failed | 失败 |
 | 5 | Returned | 已退回 |
 
-### 上传分类
+### 上传记录与业务实体的关系
 
-| 分类值 | 分类名 | 说明 |
-|--------|--------|------|
-| 0 | Unknown | 未分类 |
-| 1 | Mistake | 错题 |
-| 2 | Homework | 作业 |
+上传记录（image_upload_record）是图片容器，不携带学科/年级/分类字段。这些属性由下游业务实体携带：
+
+| 业务实体 | 携带字段 | 说明 |
+|----------|----------|------|
+| mistake_item | subject, grade | 错题条目，独立指定学科和年级 |
+| homework_item | subject, grade | 作业条目，独立指定学科和年级 |
+
+一次上传的 9 张图片可以被拆分到多个不同学科/类型的条目中。
+
+> **完成判断**：当 `image_upload_record.image_paths` 为空数组时，上传记录视为全部处理完毕。无需额外计数器。
 
 ### 错题审核状态
 
@@ -344,3 +376,4 @@ stateDiagram-v2
 3. **删除限制**：已关联错题的上传记录不能删除
 4. **签到任务**：每次签到自动创建3个任务，全部完成才算签到完成
 5. **连续签到计算**：从当前日期向前推算，连续有签到记录的天数
+6. **按图片粒度分配**：管理员可以将同一上传记录中的不同图片分配到不同学科、不同类型的业务实体，每个实体独立携带 subject/grade

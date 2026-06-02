@@ -2,7 +2,7 @@
 
 echo "=== 启动所有服务 ==="
 
-REPO_ROOT=$(cd $(dirname $0)/.. && pwd)
+REPO_ROOT=$(cd $(dirname $0)/../.. && pwd)
 TEST_DIR="$REPO_ROOT/.testcode"
 
 # 创建日志目录

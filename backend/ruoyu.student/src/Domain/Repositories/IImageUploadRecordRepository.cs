@@ -12,11 +12,9 @@ public interface IImageUploadRecordRepository
     Task<ImageUploadRecordModel?> GetByIdAsync(Guid id);
     Task<ImageUploadRecordModel?> GetByIdAndStudentIdAsync(Guid id, string studentId);
     Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetListAsync(
-        string studentId, int status, int classification, int page, int pageSize);
+        string studentId, int status, int page, int pageSize);
     Task<bool> DeleteAsync(Guid id);
     Task UpdateAsync(ImageUploadRecordModel model);
     Task<List<ImageUploadRecordModel>> GetExpiredRecordsAsync(int status, DateTimeOffset cutoff, int limit);
     Task<List<ImageUploadRecordModel>> GetByStatusAsync(int status, int limit);
-    Task<List<ImageUploadRecordModel>> GetByClassificationAsync(
-        int classification, int limit, CancellationToken cancellationToken = default);
 }

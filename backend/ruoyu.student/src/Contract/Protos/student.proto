@@ -85,16 +85,15 @@ service StudentLearningGrpcService {
   rpc GetUploadRecords(GetUploadRecordsRequest) returns (UploadRecordsPageResult);
   rpc DeleteUploadRecord(DeleteUploadRecordRequest) returns (BoolResponse);
   rpc RemoveImageFromRecord(RemoveImageFromRecordRequest) returns (RemoveImageFromRecordResponse);
+  rpc RemoveImagesFromRecord(RemoveImagesFromRecordRequest) returns (RemoveImagesFromRecordResponse);
   rpc CheckImagesExist(CheckImagesExistRequest) returns (CheckImagesExistResponse);
   rpc AppendImagesToRecord(AppendImagesToRecordRequest) returns (AppendImagesToRecordResponse);
   rpc MarkUploadRecordCompleted(MarkUploadRecordCompletedRequest) returns (BoolResponse);
   rpc CreateReturnedRecord(CreateReturnedRecordRequest) returns (UploadImagesResponse);
   rpc ResetUploadRecordStatus(ResetUploadRecordStatusRequest) returns (BoolResponse);
-  rpc UpdateUploadRecordClassification(UpdateUploadRecordClassificationRequest) returns (UpdateClassificationResponse);
   rpc MarkUploadRecordAsReturned(MarkUploadRecordAsReturnedRequest) returns (BoolResponse);
   rpc DeleteUploadRecordAfterReview(DeleteUploadRecordAfterReviewRequest) returns (BoolResponse);
   rpc RotateUploadImage(RotateUploadImageRequest) returns (BoolResponse); // 旋转单张图片
-  rpc GetAvailableClassifications(Empty) returns (AvailableClassificationsResponse); // 获取可用的上传分类选项
 }
 
 service StudentManagementGrpcService {
@@ -348,17 +347,14 @@ message DuplicateImageInfo {
 }
 
 message UploadRecordDto {
-  string id = 1;
-  string student_id = 2;
-  UploadStatus status = 3;
-  repeated string image_paths = 4;
-  string comments = 5;
-  string created_at = 6;
-  string updated_at = 7;
-  int32 classification = 8;
-  int32 subject = 9;
-  int32 grade = 10;
-  repeated int32 image_rotations = 11; // 每张图片的旋转角度（0, 90, 180, 270）
+    string id = 1;
+    string student_id = 2;
+    UploadStatus status = 3;
+    repeated string image_paths = 4;
+    string comments = 5;
+    string created_at = 6;
+    string updated_at = 7;
+    repeated int32 image_rotations = 8; // 每张图片的旋转角度（0, 90, 180, 270）
 }
 
 message GetUploadRecordRequest {
@@ -371,7 +367,6 @@ message GetUploadRecordsRequest {
   UploadStatus status = 2;
   int32 page = 3;
   int32 page_size = 4;
-  int32 classification = 5;
 }
 
 message UploadRecordsPageResult {
@@ -438,7 +433,6 @@ message AppendImagesToRecordResponse {
 message MarkUploadRecordCompletedRequest {
   string record_id = 1;
   string student_id = 2;
-  int32 classification = 3;
 }
 
 message ResetUploadRecordStatusRequest {
@@ -447,19 +441,17 @@ message ResetUploadRecordStatusRequest {
   UploadStatus target_status = 3;
 }
 
-message UpdateUploadRecordClassificationRequest {
+message RemoveImagesFromRecordRequest {
   string record_id = 1;
   string student_id = 2;
-  int32 classification = 3;
-  int32 subject = 4;
-  int32 grade = 5;
+  repeated string image_paths = 3;
 }
 
-message UpdateClassificationResponse {
+message RemoveImagesFromRecordResponse {
   bool success = 1;
   string error_message = 2;
-  bool mistake_dispatched = 3;
-  string dispatch_error_message = 4;
+  bool record_deleted = 3;
+  int32 remaining_image_count = 4;
 }
 
 message MarkUploadRecordAsReturnedRequest {

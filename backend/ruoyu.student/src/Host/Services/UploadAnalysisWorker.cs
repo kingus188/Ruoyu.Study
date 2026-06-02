@@ -165,9 +165,6 @@ public class UploadAnalysisWorker : BackgroundService
             try
             {
                 record.Status = (int)UploadStatus.Completed;
-                record.Classification = (int)analysisResult.Classification;
-                if (analysisResult.Subject > 0) record.Subject = analysisResult.Subject;
-                if (analysisResult.Grade > 0) record.Grade = analysisResult.Grade;
                 record.UpdatedAt = DateTimeOffset.UtcNow;
                 await uploadRecordRepo.UpdateAsync(record).ConfigureAwait(false);
                 await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
@@ -183,27 +180,8 @@ public class UploadAnalysisWorker : BackgroundService
                 return;
             }
 
-            var classification = analysisResult.Classification;
-            if (classification == UploadClassification.Homework || classification == UploadClassification.Mistake)
-            {
-                // 检查是否之前已经是 Completed 且是 Mistake 分类，如果是则不再 dispatch，避免重复
-                if (!(record.Status == (int)UploadStatus.Completed && 
-                      record.Classification == (int)UploadClassification.Mistake))
-                {
-                    try
-                    {
-                        await DispatchAndDeleteAsync(record, classification, uploadRecordRepo, unitOfWork, dispatcher, studentProfileRepo).ConfigureAwait(false);
-                    }
-                    catch (Exception dispatchEx)
-                    {
-                        _logger.LogError(dispatchEx, "Failed to dispatch upload record {RecordId}, but analysis was successful", recordId);
-                    }
-                }
-                else
-                {
-                    _logger.LogInformation("Upload record {RecordId} was already completed and classified as Mistake, skipping dispatch", recordId);
-                }
-            }
+            // 不再自动分发，改为由管理员手动分配
+            _logger.LogInformation("Upload record {RecordId} analysis complete, waiting for admin assignment", recordId);
         }
         catch (Exception ex)
         {
@@ -223,144 +201,144 @@ public class UploadAnalysisWorker : BackgroundService
         }
     }
 
-    private async Task DispatchAndDeleteAsync(
-        ImageUploadRecordModel record,
-        UploadClassification classification,
-        IImageUploadRecordRepository uploadRecordRepo,
-        IUnitOfWork unitOfWork,
-        IUploadDispatcher dispatcher,
-        IStudentProfileRepository studentProfileRepo)
-    {
-        var studentId = record.StudentId;
-
-        if (string.IsNullOrWhiteSpace(studentId) || studentId == Guid.Empty.ToString())
-        {
-            _logger.LogWarning(
-                "Cannot dispatch upload record {RecordId}: studentId is invalid or empty",
-                record.Id);
-            return;
-        }
-
-        int grade = record.Grade;
-        Guid? studentGuid = null;
-        Grade? studentGrade = null;
-        
-        if (Guid.TryParse(studentId, out var parsedGuid))
-        {
-            studentGuid = parsedGuid;
-            var profile = await studentProfileRepo.GetByIdAsync(parsedGuid).ConfigureAwait(false);
-            if (profile != null)
-            {
-                studentGrade = profile.Grade;
-                if (grade <= 0 || grade > 12)
-                {
-                    grade = (int)profile.Grade;
-                    _logger.LogInformation("Grade is invalid ({Grade}), using student's profile grade {StudentGrade} for record {RecordId}", 
-                        record.Grade, grade, record.Id);
-                }
-            }
-        }
-
-        int subject = record.Subject;
-
-        if ((subject <= 0 || subject > SubjectConstants.MaxValue) && studentGuid.HasValue)
-        {
-            _logger.LogInformation("Subject is invalid ({Subject}), trying to get default subject from student's open subjects", subject);
-            subject = await GetDefaultSubjectAsync(studentGuid.Value, unitOfWork);
-            _logger.LogInformation("Using default subject {Subject} for record {RecordId}", subject, record.Id);
-        }
-        
-        if (grade <= 0 || grade > GradeConstants.MaxValue)
-        {
-            grade = (int)(studentGrade ?? Grade.Primary6);
-            _logger.LogWarning("Grade still invalid, using fallback grade {Grade} for record {RecordId}", grade, record.Id);
-        }
-        
-        if (subject <= 0 || subject > SubjectConstants.MaxValue)
-        {
-            subject = SubjectConstants.MinValue;
-            _logger.LogWarning("Subject still invalid, using fallback subject {Subject} for record {RecordId}", subject, record.Id);
-        }
-
-        if (classification == UploadClassification.Homework)
-        {
-            if (!await dispatcher.IsHomeworkServiceAvailableAsync())
-            {
-                _logger.LogInformation(
-                    "Homework service is not available, skipping dispatch for record {RecordId}",
-                    record.Id);
-                return;
-            }
-
-            var dispatchResult = await dispatcher.DispatchToHomeworkAsync(
-                studentId, subject, grade, record.ImagePaths, record.Comments).ConfigureAwait(false);
-
-            if (dispatchResult)
-            {
-                await DeleteRecordAsync(record, uploadRecordRepo, unitOfWork).ConfigureAwait(false);
-            }
-        }
-        else
-        {
-            if (!await dispatcher.IsMistakeServiceAvailableAsync())
-            {
-                _logger.LogInformation(
-                    "Mistake service is not available, skipping dispatch for record {RecordId}",
-                    record.Id);
-                return;
-            }
-
-            var dispatchResult = await dispatcher.DispatchToMistakeAsync(
-                studentId, subject, grade, record.ImagePaths, record.Comments, record.Id.ToString()).ConfigureAwait(false);
-
-            if (dispatchResult)
-            {
-                _logger.LogInformation(
-                    "Dispatched upload record {RecordId} to mistake service, keeping record for teacher review",
-                    record.Id);
-            }
-        }
-    }
-
-    private async Task DeleteRecordAsync(
-        ImageUploadRecordModel record,
-        IImageUploadRecordRepository uploadRecordRepo,
-        IUnitOfWork unitOfWork)
-    {
-        try
-        {
-            await uploadRecordRepo.DeleteAsync(record.Id).ConfigureAwait(false);
-            await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
-            _logger.LogInformation(
-                "Deleted upload record {RecordId} after successful dispatch",
-                record.Id);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex,
-                "Failed to delete upload record {RecordId} after dispatch, record will remain as Completed",
-                record.Id);
-        }
-    }
-
-    private async Task<int> GetDefaultSubjectAsync(Guid studentId, IUnitOfWork unitOfWork)
-    {
-        try
-        {
-            var subjectRepo = _serviceProvider.CreateScope().ServiceProvider.GetRequiredService<IStudentOpenSubjectRepository>();
-            var currentDate = DateOnly.FromDateTime(DateTimeOffset.UtcNow.UtcDateTime);
-            var activeSubjects = await subjectRepo.GetActiveByStudentIdAsync(studentId, currentDate);
-            
-            if (activeSubjects.Count > 0)
-            {
-                return activeSubjects[0].Subject;
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to get default subject for student {StudentId}", studentId);
-        }
-        
-        return 0;
-    }
+    // private async Task DispatchAndDeleteAsync(
+    //     ImageUploadRecordModel record,
+    //     UploadClassification classification,
+    //     IImageUploadRecordRepository uploadRecordRepo,
+    //     IUnitOfWork unitOfWork,
+    //     IUploadDispatcher dispatcher,
+    //     IStudentProfileRepository studentProfileRepo)
+    // {
+    //     var studentId = record.StudentId;
+    // 
+    //     if (string.IsNullOrWhiteSpace(studentId) || studentId == Guid.Empty.ToString())
+    //     {
+    //         _logger.LogWarning(
+    //             "Cannot dispatch upload record {RecordId}: studentId is invalid or empty",
+    //             record.Id);
+    //         return;
+    //     }
+    // 
+    //     int grade = 0; // record.Grade;
+    //     Guid? studentGuid = null;
+    //     Grade? studentGrade = null;
+    //     
+    //     if (Guid.TryParse(studentId, out var parsedGuid))
+    //     {
+    //         studentGuid = parsedGuid;
+    //         var profile = await studentProfileRepo.GetByIdAsync(parsedGuid).ConfigureAwait(false);
+    //         if (profile != null)
+    //         {
+    //             studentGrade = profile.Grade;
+    //             if (grade <= 0 || grade > 12)
+    //             {
+    //                 grade = (int)profile.Grade;
+    //                 _logger.LogInformation("Grade is invalid ({Grade}), using student's profile grade {StudentGrade} for record {RecordId}", 
+    //                     0, grade, record.Id);
+    //             }
+    //         }
+    //     }
+    // 
+    //     int subject = 0; // record.Subject;
+    // 
+    //     if ((subject <= 0 || subject > SubjectConstants.MaxValue) && studentGuid.HasValue)
+    //     {
+    //         _logger.LogInformation("Subject is invalid ({Subject}), trying to get default subject from student's open subjects", subject);
+    //         subject = await GetDefaultSubjectAsync(studentGuid.Value, unitOfWork);
+    //         _logger.LogInformation("Using default subject {Subject} for record {RecordId}", subject, record.Id);
+    //     }
+    //     
+    //     if (grade <= 0 || grade > GradeConstants.MaxValue)
+    //     {
+    //         grade = (int)(studentGrade ?? Grade.Primary6);
+    //         _logger.LogWarning("Grade still invalid, using fallback grade {Grade} for record {RecordId}", grade, record.Id);
+    //     }
+    //     
+    //     if (subject <= 0 || subject > SubjectConstants.MaxValue)
+    //     {
+    //         subject = SubjectConstants.MinValue;
+    //         _logger.LogWarning("Subject still invalid, using fallback subject {Subject} for record {RecordId}", subject, record.Id);
+    //     }
+    // 
+    //     if (classification == UploadClassification.Homework)
+    //     {
+    //         if (!await dispatcher.IsHomeworkServiceAvailableAsync())
+    //         {
+    //             _logger.LogInformation(
+    //                 "Homework service is not available, skipping dispatch for record {RecordId}",
+    //                 record.Id);
+    //             return;
+    //         }
+    // 
+    //         var dispatchResult = await dispatcher.DispatchToHomeworkAsync(
+    //             studentId, subject, grade, record.ImagePaths, record.Comments).ConfigureAwait(false);
+    // 
+    //         if (dispatchResult)
+    //         {
+    //             await DeleteRecordAsync(record, uploadRecordRepo, unitOfWork).ConfigureAwait(false);
+    //         }
+    //     }
+    //     else
+    //     {
+    //         if (!await dispatcher.IsMistakeServiceAvailableAsync())
+    //         {
+    //             _logger.LogInformation(
+    //                 "Mistake service is not available, skipping dispatch for record {RecordId}",
+    //                 record.Id);
+    //             return;
+    //         }
+    // 
+    //         var dispatchResult = await dispatcher.DispatchToMistakeAsync(
+    //             studentId, subject, grade, record.ImagePaths, record.Comments, record.Id.ToString()).ConfigureAwait(false);
+    // 
+    //         if (dispatchResult)
+    //         {
+    //             _logger.LogInformation(
+    //                 "Dispatched upload record {RecordId} to mistake service, keeping record for teacher review",
+    //                 record.Id);
+    //         }
+    //     }
+    // }
+    // 
+    // private async Task DeleteRecordAsync(
+    //     ImageUploadRecordModel record,
+    //     IImageUploadRecordRepository uploadRecordRepo,
+    //     IUnitOfWork unitOfWork)
+    // {
+    //     try
+    //     {
+    //         await uploadRecordRepo.DeleteAsync(record.Id).ConfigureAwait(false);
+    //         await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
+    //         _logger.LogInformation(
+    //             "Deleted upload record {RecordId} after successful dispatch",
+    //             record.Id);
+    //     }
+    //     catch (Exception ex)
+    //     {
+    //         _logger.LogError(ex,
+    //             "Failed to delete upload record {RecordId} after dispatch, record will remain as Completed",
+    //             record.Id);
+    //     }
+    // }
+    // 
+    // private async Task<int> GetDefaultSubjectAsync(Guid studentId, IUnitOfWork unitOfWork)
+    // {
+    //     try
+    //     {
+    //         var subjectRepo = _serviceProvider.CreateScope().ServiceProvider.GetRequiredService<IStudentOpenSubjectRepository>();
+    //         var currentDate = DateOnly.FromDateTime(DateTimeOffset.UtcNow.UtcDateTime);
+    //         var activeSubjects = await subjectRepo.GetActiveByStudentIdAsync(studentId, currentDate);
+    //         
+    //         if (activeSubjects.Count > 0)
+    //         {
+    //             return activeSubjects[0].Subject;
+    //         }
+    //     }
+    //     catch (Exception ex)
+    //     {
+    //         _logger.LogWarning(ex, "Failed to get default subject for student {StudentId}", studentId);
+    //     }
+    //     
+    //     return 0;
+    // }
 }

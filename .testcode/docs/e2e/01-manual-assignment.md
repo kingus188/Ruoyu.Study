@@ -114,33 +114,36 @@ sleep 5
 ### 3. 验证记录状态为 Unknown（需要管理员指定）
 查看数据库：
 ```bash
-psql -h localhost -p 5432 -U phil -d ruoyu_study_student -c "SELECT id, status, classification, subject, grade FROM image_upload_record WHERE id = '$RECORD_ID';"
+psql -h localhost -p 5432 -U phil -d ruoyu_study_student -c "SELECT id, status, jsonb_array_length(image_paths) AS image_count FROM image_upload_record WHERE id = '$RECORD_ID';"
 ```
 
-> **预期结果**：status = 3 (Completed), classification = 0 (Unknown)
+> **预期结果**：status = 3 (Completed), image_count = 1（1 张图片待分配/审核）
 
 ---
 
-### 4. 管理员指定科目、年级、分类
-使用 Admin 后台 API：
+### 4. 管理员按图片粒度分配
+使用 Admin 后台 API，将上传记录中的图片分配为错题条目：
 ```bash
 curl -s -X POST "http://localhost:5020/api/admin/oss-upload-records/$RECORD_ID/assign" \
   -H 'X-Admin-API-Key: test-admin-key-2026' \
   -H 'Content-Type: application/json' \
   -d "{
     \"studentId\": \"$STUDENT_ID\",
-    \"subject\": 1,
-    \"grade\": 7,
-    \"classification\": 2
+    \"items\": [{
+      \"classification\": 2,
+      \"subject\": 1,
+      \"grade\": 7,
+      \"imageIndices\": [0]
+    }]
   }" | python3 -m json.tool
 ```
 
 再次查看数据库确认：
 ```bash
-psql -h localhost -p 5432 -U phil -d ruoyu_study_student -c "SELECT id, status, classification, subject, grade FROM image_upload_record WHERE id = '$RECORD_ID';"
+psql -h localhost -p 5432 -U phil -d ruoyu_study_student -c "SELECT id, status, assigned_image_count FROM image_upload_record WHERE id = '$RECORD_ID';"
 ```
 
-> **预期结果**：classification = 2 (Mistake), subject = 1, grade = 7
+> **预期结果**：assigned_image_count = 1（1 张图片已分配到错题条目），错题服务中创建了 1 条 mistake_item（subject=1, grade=7）
 
 ---
 
@@ -189,7 +192,7 @@ curl -s -X POST "http://localhost:5004/api/mistake/$FIRST_MISTAKE_ID/return?stud
 
 验证退回后的状态：
 ```bash
-psql -h localhost -p 5432 -U phil -d ruoyu_study_student -c "SELECT id, status, classification, subject, grade FROM image_upload_record WHERE id = '$RECORD_ID';"
+psql -h localhost -p 5432 -U phil -d ruoyu_study_student -c "SELECT id, status, jsonb_array_length(image_paths) AS image_count FROM image_upload_record WHERE id = '$RECORD_ID';"
 ```
 
 ---

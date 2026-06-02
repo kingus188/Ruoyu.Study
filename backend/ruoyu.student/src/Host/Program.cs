@@ -90,8 +90,8 @@ builder.Services.AddScoped<IUploadDispatcher>(sp =>
     return new GrpcUploadDispatcher(homeworkClient, mistakeClient, httpClient, logger, homeworkHttpAddress, mistakeHttpAddress);
 });
 
-builder.Services.AddHostedService<UploadAnalysisWorker>();
-builder.Services.AddHostedService<DispatchRetryWorker>();
+// builder.Services.AddHostedService<UploadAnalysisWorker>();
+// builder.Services.AddHostedService<DispatchRetryWorker>();
 
 builder.Services.AddGrpc(options =>
 {

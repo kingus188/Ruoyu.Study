@@ -262,7 +262,7 @@ public class ImageUploadDomainServiceTests : TestBase
             await _service.UploadImagesAsync(record, images);
         }
 
-        var (items, totalCount) = await _service.GetUploadRecordsAsync("student-1", 0, -1, 1, 3);
+        var (items, totalCount) = await _service.GetUploadRecordsAsync("student-1", 0, 1, 3);
 
         Assert.Equal(5, totalCount);
         Assert.Equal(3, items.Count);
@@ -295,7 +295,6 @@ public class ImageUploadDomainServiceTests : TestBase
         
         var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
         entity!.Status = (int)UploadStatus.Completed;
-        entity.Classification = (int)UploadClassification.Mistake;
         await _unitOfWork.SaveChangesAsync();
 
         var result = await _service.DeleteUploadRecordAfterReviewAsync(uploadResult.Record!.Id, "student-1");
@@ -334,7 +333,6 @@ public class ImageUploadDomainServiceTests : TestBase
         
         var updatedRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
         Assert.Equal((int)UploadStatus.Returned, updatedRecord!.Status);
-        Assert.Equal((int)UploadClassification.Unknown, updatedRecord.Classification);
         Assert.Equal("图片拍摄不清晰", updatedRecord.Comments);
     }
 
@@ -369,47 +367,7 @@ public class ImageUploadDomainServiceTests : TestBase
         Assert.False(result);
     }
 
-    [Fact]
-    public async Task UpdateUploadRecordClassificationAsync_ShouldUpdateAndDispatch()
-    {
-        var record = new ImageUploadRecordModel
-        {
-            StudentId = "student-1"
-        };
-        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
 
-        _mockOssService.Setup(x => x.UploadAsync(
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OssBucket>(),
-                It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-
-        var uploadResult = await _service.UploadImagesAsync(record, images);
-        
-        var result = await _service.UpdateUploadRecordClassificationAsync(
-            uploadResult.Record!.Id, 
-            "student-1", 
-            (int)UploadClassification.Mistake, 
-            1, 
-            7);
-        
-        Assert.True(result.Success);
-        
-        var updatedRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
-        Assert.Equal((int)UploadClassification.Mistake, updatedRecord!.Classification);
-        Assert.Equal(1, updatedRecord.Subject);
-        Assert.Equal(7, updatedRecord.Grade);
-        
-        _mockUploadDispatcher.Verify(x => x.DispatchToMistakeAsync(
-            It.IsAny<string>(),
-            It.IsAny<int>(),
-            It.IsAny<int>(),
-            It.IsAny<List<string>>(),
-            It.IsAny<string?>(),
-            It.IsAny<string>()), Times.Once);
-    }
 
     [Fact]
     public async Task UploadImagesFromStagingAsync_ShouldUploadFromStaging()

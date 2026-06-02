@@ -50,3 +50,51 @@
 | `updated_at` | TIMESTAMPTZ | 更新时间 |
 | `is_active` | BOOLEAN | 是否活跃 |
 | `is_deleted` | BOOLEAN | 软删除标记 |
+
+---
+
+## 数据模型变更：上传记录分类字段移除 + 动态图片追踪
+
+### 变更背景
+
+当前 `image_upload_record` 表包含 `subject`、`grade`、`classification` 三个字段，用于标记上传记录的学科、年级和分类（错题/作业）。但实际业务中，用户一次上传最多 9 张图片，这些图片可能：
+- 跨学科（数学 + 英语）
+- 跨类型（错题 + 作业）
+
+给一个"图片容器"打上单一的 `subject`/`grade`/`classification` 标签，本质上是把一对多关系强行压缩成一对一，在数据建模上不合理。
+
+### 变更方案
+
+**移除字段**：从 `image_upload_record` 移除 `subject`、`grade`、`classification` 三个字段。
+
+**不新增字段**：不需要 `assigned_image_count`，通过 `image_paths` 是否为空来判断上传记录是否处理完毕。
+
+**学科/年级/分类归属**：这些属性由下游业务实体（`mistake_item`、`homework_item`）携带，上传记录本身不再承担分类职责。
+
+### 业务流程更新
+
+| 阶段 | 说明 |
+|------|------|
+| 上传图片 | `image_paths` 包含所有上传图片的路径（`uploads/` 前缀） |
+| 分配为错题 | 从 `image_paths` 引用图片创建 `mistake_item`，但**暂不移除**（等待审核） |
+| 审核通过 | 从 `image_paths` 中移除对应图片路径，将图片迁移到 `mistakes/` 前缀 |
+| 审核驳回 | 从 `image_paths` 中移除对应图片路径（或保留让学生重新上传） |
+| 处理完毕 | 当 `image_paths` 为空数组时，上传记录视为全部处理完毕 |
+
+### 数据流变更
+
+| 变更前 | 变更后 |
+|--------|--------|
+| 管理员给整个上传记录指定 subject/grade/classification | 管理员按图片粒度创建 mistake_item/homework_item，每个 item 独立指定 subject/grade |
+| `UpdateUploadRecordClassificationAsync` 设置三字段 + dispatch | `CreateMistakeItemFromUpload` 按图片子集创建 item |
+| 使用 `assigned_image_count` 追踪分配进度 | 通过 `image_paths` 是否为空判断是否处理完毕 |
+| 驳回时重置 classification=0 | 驳回时从 `image_paths` 移除对应图片（或保留） |
+| 上传记录的 classification 决定 dispatch 目标 | 不需要 dispatch，管理员直接创建业务实体 |
+
+### 影响范围
+
+- **ruoyu.student**：`image_upload_record` 表结构变更，`ImageUploadDomainService` 接口变更
+- **ruoyu.mistake**：`mistake_item` 已有 `subject`/`grade`，无需变更
+- **admin_portal**：assign API 从整体分配改为按图片粒度分配
+- **user_portal**：上传记录响应移除 `classification`/`subject`/`grade`
+- **teacher_portal**：审核通过后从上传记录 `image_paths` 移除对应图片

@@ -213,7 +213,6 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         var (items, totalCount) = await _imageUploadService.GetUploadRecordsAsync(
             request.StudentId,
             (int)request.Status,
-            request.Classification,
             request.Page,
             request.PageSize).ConfigureAwait(false);
 
@@ -252,7 +251,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         if (string.IsNullOrWhiteSpace(request.StudentId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
 
-        var success = await _imageUploadService.MarkUploadRecordCompletedAsync(recordId, request.StudentId, request.Classification).ConfigureAwait(false);
+        var success = await _imageUploadService.MarkUploadRecordCompletedAsync(recordId, request.StudentId).ConfigureAwait(false);
 
         return new BoolResponse
         {
@@ -342,7 +341,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         };
     }
 
-    public override async Task<UpdateClassificationResponse> UpdateUploadRecordClassification(UpdateUploadRecordClassificationRequest request, ServerCallContext context)
+    public override async Task<RemoveImagesFromRecordResponse> RemoveImagesFromRecord(RemoveImagesFromRecordRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
@@ -350,15 +349,15 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         if (string.IsNullOrWhiteSpace(request.StudentId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
 
-        var result = await _imageUploadService.UpdateUploadRecordClassificationAsync(
-            recordId, request.StudentId, request.Classification, request.Subject, request.Grade).ConfigureAwait(false);
+        var imagePathsToRemove = request.ImagePaths.ToList();
+        var result = await _imageUploadService.RemoveImagesFromRecordAsync(recordId, request.StudentId, imagePathsToRemove).ConfigureAwait(false);
 
-        return new UpdateClassificationResponse
+        return new RemoveImagesFromRecordResponse
         {
             Success = result.Success,
             ErrorMessage = result.ErrorMessage ?? "",
-            MistakeDispatched = result.MistakeDispatched,
-            DispatchErrorMessage = result.DispatchErrorMessage ?? ""
+            RecordDeleted = result.RecordDeleted,
+            RemainingImageCount = result.RemainingImageCount
         };
     }
 
@@ -455,29 +454,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         };
     }
 
-    public override Task<AvailableClassificationsResponse> GetAvailableClassifications(Empty request, ServerCallContext context)
-    {
-        var response = new AvailableClassificationsResponse();
-        response.Classifications.Add(new ClassificationOption
-        {
-            Value = (int)Domain.Services.UploadClassification.Mistake,
-            Name = "Mistake",
-            DisplayName = "错题"
-        });
-        response.Classifications.Add(new ClassificationOption
-        {
-            Value = (int)Domain.Services.UploadClassification.Homework,
-            Name = "Homework",
-            DisplayName = "作业"
-        });
-        response.Classifications.Add(new ClassificationOption
-        {
-            Value = (int)Domain.Services.UploadClassification.Unknown,
-            Name = "Unknown",
-            DisplayName = "未分类"
-        });
-        return Task.FromResult(response);
-    }
+
 
     private static UploadRecordDto MapToUploadRecordDto(ImageUploadRecordModel record)
     {
@@ -486,9 +463,6 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
             Id = record.Id.ToString(),
             StudentId = record.StudentId,
             Status = (Contract.Protos.UploadStatus)record.Status,
-            Classification = record.Classification,
-            Subject = record.Subject,
-            Grade = record.Grade,
             ImagePaths = { record.ImagePaths },
             ImageRotations = { record.ImageRotations },
             Comments = record.Comments ?? string.Empty,

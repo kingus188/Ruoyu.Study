@@ -365,7 +365,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
 
         if (studentIdFilter != null)
         {
-            (items, totalCount) = await _uploadRecordRepository.GetListAsync(studentIdFilter, statusFilter, -1, page, pageSize).ConfigureAwait(false);
+            (items, totalCount) = await _uploadRecordRepository.GetListAsync(studentIdFilter, statusFilter, page, pageSize).ConfigureAwait(false);
         }
         else
         {
@@ -375,7 +375,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
             var allStudents = await _profileService.ListAsync(null, null, 1, 1000).ConfigureAwait(false);
             foreach (var student in allStudents.Items)
             {
-                var (studentItems, studentTotal) = await _uploadRecordRepository.GetListAsync(student.Id.ToString(), statusFilter, -1, 1, 1000).ConfigureAwait(false);
+                var (studentItems, studentTotal) = await _uploadRecordRepository.GetListAsync(student.Id.ToString(), statusFilter, 1, 1000).ConfigureAwait(false);
                 items.AddRange(studentItems);
                 totalCount += studentTotal;
             }
@@ -411,9 +411,6 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         ImagePaths = { model.ImagePaths },
         Comments = model.Comments ?? "",
         CreatedAt = model.CreatedAt == default ? string.Empty : model.CreatedAt.ToString("o"),
-        UpdatedAt = model.UpdatedAt.HasValue ? model.UpdatedAt.Value.ToString("o") : string.Empty,
-        Classification = model.Classification,
-        Subject = model.Subject,
-        Grade = model.Grade
+        UpdatedAt = model.UpdatedAt.HasValue ? model.UpdatedAt.Value.ToString("o") : string.Empty
     };
 }

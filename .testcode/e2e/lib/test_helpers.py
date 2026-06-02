@@ -201,12 +201,22 @@ def upload_image(student_token, student_id, fixture="test_image.png"):
     return upload_result['uploadRecordId']
 
 
-def assign_mistake(upload_record_id, student_id, subject=3, grade=3, classification=2):
+def assign_mistake(upload_record_id, student_id, subject=3, grade=3, classification=2, image_indices=None):
+    if image_indices is None:
+        image_indices = [0]
     return curl("POST",
                 f"{SERVICES['admin_portal']}/api/admin/oss-upload-records/{upload_record_id}/assign",
                 headers={"Content-Type": "application/json", "X-Admin-API-Key": ADMIN_API_KEY},
-                data={"studentId": student_id, "subject": subject,
-                      "grade": grade, "classification": classification})
+                data={
+                    "studentId": student_id,
+                    "assignments": [
+                        {
+                            "imageIndices": image_indices,
+                            "subject": subject,
+                            "grade": grade
+                        }
+                    ]
+                })
 
 
 def review_mistake(teacher_token, mistake_item_id, status=2, comment=""):

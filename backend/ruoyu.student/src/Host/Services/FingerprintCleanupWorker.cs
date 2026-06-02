@@ -124,11 +124,6 @@ public class FingerprintCleanupWorker : BackgroundService
 
             foreach (var record in records)
             {
-                if (status == (int)UploadStatus.Completed && record.Classification == 2)
-                {
-                    continue;
-                }
-
                 await fingerprintRepo.RemoveByUploadRecordIdAsync(record.Id).ConfigureAwait(false);
                 await uploadRecordRepo.DeleteAsync(record.Id).ConfigureAwait(false);
                 await unitOfWork.SaveChangesAsync().ConfigureAwait(false);

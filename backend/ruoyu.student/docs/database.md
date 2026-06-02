@@ -37,7 +37,21 @@ check_in_item (
     is_completed    BOOLEAN NOT NULL,
     completed_at    TIMESTAMP WITH TIME ZONE  -- 完成时间戳
 )
+
+-- image_upload_record 图片上传记录表
+image_upload_record (
+    id                      UUID PRIMARY KEY,
+    student_id              VARCHAR(36) NOT NULL,
+    status                  INT NOT NULL,             -- 状态：1=Pending, 2=Processing, 3=Completed, 4=Failed, 5=Returned
+    image_paths             JSONB NOT NULL,            -- 图片路径，JSON数组
+    image_rotations         JSONB,                     -- 图片旋转角度，JSON数组
+    comments                TEXT,                      -- 用户备注
+    created_at              TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at              TIMESTAMP WITH TIME ZONE NOT NULL
+)
 ```
+
+**注意**：`subject`、`grade`、`classification` 三个字段已从此表移除。这些属性由下游业务实体（`mistake_item`、`homework_item`）携带，上传记录本身作为"图片容器"不承担分类职责。通过 `image_paths` 是否为空来判断上传记录是否处理完毕。详见 [database-spec.md](../../../docs/database-spec.md) 中的"数据模型变更"章节。
 
 ## 索引与约束
 
@@ -55,6 +69,10 @@ CREATE INDEX idx_check_in_student_date ON check_in(student_id, date);
 
 -- check_in_item 索引
 CREATE INDEX idx_check_in_item_check_in_id ON check_in_item(check_in_id);
+
+-- image_upload_record 索引
+CREATE INDEX idx_image_upload_record_student_id ON image_upload_record(student_id);
+CREATE INDEX idx_image_upload_record_status ON image_upload_record(status);
 ```
 
 ## 实体关系
@@ -62,3 +80,5 @@ CREATE INDEX idx_check_in_item_check_in_id ON check_in_item(check_in_id);
 - 一个学生档案可以有多个用户关联（通过 student_user_mapping 表实现多对多）
 - 一个学生档案可以有多个打卡记录（一对多）
 - 一个打卡记录包含多个打卡项目（一对多，级联删除）
+- 一个学生档案可以有多条图片上传记录（一对多）
+- 一条上传记录可以关联多个错题条目（通过 mistake_item.source_upload_id）

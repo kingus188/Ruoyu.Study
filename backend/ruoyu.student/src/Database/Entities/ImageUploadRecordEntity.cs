@@ -18,15 +18,6 @@ public class ImageUploadRecordEntity
     [Column("status")]
     public int Status { get; set; }
 
-    [Column("classification")]
-    public int Classification { get; set; }
-
-    [Column("subject")]
-    public int Subject { get; set; }
-
-    [Column("grade")]
-    public int Grade { get; set; }
-
     [Column("image_paths")]
     [Required]
     public string ImagePaths { get; set; } = "[]";

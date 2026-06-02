@@ -137,7 +137,7 @@ public class ImageUploadDomainService
         try
         {
             record.Id = Guid.NewGuid();
-            record.Status = (int)UploadStatus.Pending;
+            record.Status = (int)UploadStatus.Completed;
             record.CreatedAt = DateTimeOffset.UtcNow;
 
             if (images != null && images.Count > 0)
@@ -260,7 +260,7 @@ public class ImageUploadDomainService
         try
         {
             record.Id = Guid.NewGuid();
-            record.Status = (int)UploadStatus.Pending;
+            record.Status = (int)UploadStatus.Completed;
             record.CreatedAt = DateTimeOffset.UtcNow;
 
             var folder = BuildOssFolder(record.StudentId, record.Id);
@@ -321,13 +321,13 @@ public class ImageUploadDomainService
     }
 
     public async Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetUploadRecordsAsync(
-        string studentId, int status, int classification, int page, int pageSize)
+        string studentId, int status, int page, int pageSize)
     {
         if (page <= 0) page = 1;
         if (pageSize <= 0) pageSize = 10;
         if (pageSize > 100) pageSize = 100;
 
-        return await _uploadRecordRepository.GetListAsync(studentId, status, classification, page, pageSize);
+        return await _uploadRecordRepository.GetListAsync(studentId, status, page, pageSize);
     }
 
     public async Task<bool> DeleteUploadRecordAsync(Guid id, string studentId, bool deleteOssFiles = true)
@@ -336,8 +336,6 @@ public class ImageUploadDomainService
         if (record == null) return false;
 
         if (record.Status == (int)UploadStatus.Processing) return false;
-
-        if (record.Status == (int)UploadStatus.Completed && record.Classification == (int)UploadClassification.Mistake) return false;
 
         var shouldDeleteOssFiles = deleteOssFiles;
 
@@ -365,15 +363,14 @@ public class ImageUploadDomainService
         return true;
     }
 
-    public async Task<bool> MarkUploadRecordCompletedAsync(Guid id, string studentId, int classification = -1)
+    public async Task<bool> MarkUploadRecordCompletedAsync(Guid id, string studentId)
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null) return false;
 
-        if (record.Status == (int)UploadStatus.Completed && classification < 0) return true;
+        if (record.Status == (int)UploadStatus.Completed) return true;
 
         record.Status = (int)UploadStatus.Completed;
-        if (classification >= 0) record.Classification = classification;
         record.UpdatedAt = DateTimeOffset.UtcNow;
         await _uploadRecordRepository.UpdateAsync(record);
         await _unitOfWork.SaveChangesAsync();
@@ -385,15 +382,6 @@ public class ImageUploadDomainService
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null) return false;
-
-        // 如果记录已经是 Completed 且是 Mistake 分类，不允许重新处理，避免重复生成错题
-        if (record.Status == (int)UploadStatus.Completed && 
-            record.Classification == (int)UploadClassification.Mistake && 
-            targetStatus == UploadStatus.Pending)
-        {
-            _logger.LogWarning("Attempted to reset upload record {RecordId} that is already completed and classified as Mistake", id);
-            return false;
-        }
 
         record.Status = (int)targetStatus;
         record.UpdatedAt = DateTimeOffset.UtcNow;
@@ -408,76 +396,84 @@ public class ImageUploadDomainService
         return true;
     }
 
-    public async Task<UpdateClassificationResult> UpdateUploadRecordClassificationAsync(Guid id, string studentId, int classification, int subject, int grade)
+    public class RemoveImagesFromRecordResult
+    {
+        public bool Success { get; set; }
+        public string? ErrorMessage { get; set; }
+        public bool RecordDeleted { get; set; }
+        public int RemainingImageCount { get; set; }
+    }
+
+    public async Task<RemoveImagesFromRecordResult> RemoveImagesFromRecordAsync(Guid id, string studentId, List<string> imagePathsToRemove)
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null)
         {
-            return new UpdateClassificationResult
+            return new RemoveImagesFromRecordResult
             {
                 Success = false,
-                ErrorMessage = "Upload record not found"
+                ErrorMessage = "Record not found"
             };
         }
 
-        _logger.LogInformation(
-            "Updating classification for upload record {RecordId}: classification={Classification}, subject={Subject}, grade={Grade}, currentStatus={CurrentStatus}",
-            id, classification, subject, grade, record.Status);
+        if (record.Status == (int)UploadStatus.Processing)
+        {
+            return new RemoveImagesFromRecordResult
+            {
+                Success = false,
+                ErrorMessage = "Record is being processed"
+            };
+        }
 
-        record.Classification = classification;
-        record.Subject = subject;
-        record.Grade = grade;
+        // 从记录中移除指定的图片路径
+        var remainingImagePaths = record.ImagePaths.Where(p => !imagePathsToRemove.Contains(p)).ToList();
+        var imagesToDelete = record.ImagePaths.Where(p => imagePathsToRemove.Contains(p)).ToList();
+
+        if (remainingImagePaths.Count == 0)
+        {
+            // 没有剩余图片，删除整个记录
+            await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
+            await _uploadRecordRepository.DeleteAsync(id);
+            await _unitOfWork.SaveChangesAsync();
+
+            // 删除相关的OSS文件
+            if (imagesToDelete.Count > 0)
+            {
+                await SafeDeleteOssFilesAsync(imagesToDelete, "RemoveImagesFromRecord");
+            }
+
+            return new RemoveImagesFromRecordResult
+            {
+                Success = true,
+                RecordDeleted = true,
+                RemainingImageCount = 0
+            };
+        }
+
+        // 更新记录
+        record.ImagePaths = remainingImagePaths;
         record.UpdatedAt = DateTimeOffset.UtcNow;
 
-        bool mistakeDispatched = false;
-        string? dispatchError = null;
-
-        if (classification == (int)UploadClassification.Mistake && record.ImagePaths.Count > 0)
+        // 删除相关的指纹
+        foreach (var path in imagesToDelete)
         {
-            _logger.LogInformation("Dispatching upload record {RecordId} to mistake service with {ImageCount} images", id, record.ImagePaths.Count);
-            try
-            {
-                mistakeDispatched = await _uploadDispatcher.DispatchToMistakeAsync(
-                    studentId, subject, grade, record.ImagePaths, record.Comments, id.ToString());
-
-                if (!mistakeDispatched)
-                {
-                    dispatchError = "Failed to dispatch to mistake service. The mistake record was not created.";
-                    _logger.LogWarning("Dispatch to mistake service returned false for record {RecordId}", id);
-                }
-                else
-                {
-                    _logger.LogInformation("Successfully dispatched upload record {RecordId} to mistake service", id);
-                }
-            }
-            catch (Exception ex)
-            {
-                dispatchError = $"Failed to dispatch to mistake service: {ex.Message}";
-                _logger.LogWarning(ex, "Failed to dispatch to mistake service after manual classification: {RecordId}", id);
-            }
-        }
-        else if (classification != (int)UploadClassification.Mistake)
-        {
-            _logger.LogInformation("Classification is not Mistake ({Classification}), skipping dispatch", classification);
-        }
-        else if (record.ImagePaths.Count == 0)
-        {
-            _logger.LogWarning("Upload record {RecordId} has no images, skipping dispatch", id);
+            await _imageFingerprintRepository.RemoveByOssPathAsync(path);
         }
 
-        record.Status = (int)UploadStatus.Completed;
         await _uploadRecordRepository.UpdateAsync(record);
         await _unitOfWork.SaveChangesAsync();
 
-        _logger.LogInformation(
-            "Upload record {RecordId} classification updated successfully: newStatus={NewStatus}, mistakeDispatched={MistakeDispatched}",
-            id, record.Status, mistakeDispatched);
+        // 删除相关的OSS文件
+        if (imagesToDelete.Count > 0)
+        {
+            await SafeDeleteOssFilesAsync(imagesToDelete, "RemoveImagesFromRecord");
+        }
 
-        return new UpdateClassificationResult
+        return new RemoveImagesFromRecordResult
         {
             Success = true,
-            MistakeDispatched = mistakeDispatched,
-            DispatchErrorMessage = dispatchError
+            RecordDeleted = false,
+            RemainingImageCount = remainingImagePaths.Count
         };
     }
 
@@ -489,7 +485,6 @@ public class ImageUploadDomainService
         if (record.Status == (int)UploadStatus.Processing) return false;
 
         record.Status = (int)UploadStatus.Returned;
-        record.Classification = (int)UploadClassification.Unknown;
         record.Comments = comments;
         record.UpdatedAt = DateTimeOffset.UtcNow;
         await _uploadRecordRepository.UpdateAsync(record);
@@ -509,11 +504,6 @@ public class ImageUploadDomainService
         if (record.Status == (int)UploadStatus.Processing)
         {
             return new RemoveImageFromRecordResult { Success = false, Message = "记录正在处理中，无法删除图片" };
-        }
-
-        if (record.Status == (int)UploadStatus.Completed && record.Classification == (int)UploadClassification.Mistake)
-        {
-            return new RemoveImageFromRecordResult { Success = false, Message = "已关联错题的记录不能删除图片" };
         }
 
         if (imageIndex < 0 || imageIndex >= record.ImagePaths.Count)
