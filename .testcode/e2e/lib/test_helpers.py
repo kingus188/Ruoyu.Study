@@ -456,9 +456,14 @@ def get_presigned_url():
     return resp
 
 
-def upload_staging_image(presigned_data, filename):
-    """Upload a test image to staging using presigned URL"""
-    test_img = os.path.join(FIXTURES_DIR, "test_image.png")
+def upload_staging_image(presigned_data, filename, fixture="test_image.png"):
+    """Upload a test image to staging using presigned URL.
+    Different fixtures can be used so the SHA256 hash is unique across calls,
+    avoiding the duplicate-fingerprint short-circuit in UploadImagesFromStagingAsync.
+    """
+    test_img = os.path.join(FIXTURES_DIR, fixture)
+    if not os.path.exists(test_img):
+        test_img = os.path.join(FIXTURES_DIR, "test_image.png")
     if presigned_data and isinstance(presigned_data, dict):
         upload_url = presigned_data.get("uploadUrl") or presigned_data.get("url")
         key = presigned_data.get("key") or presigned_data.get("objectKey")

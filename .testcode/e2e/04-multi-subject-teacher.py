@@ -17,7 +17,7 @@ from lib.test_helpers import (
     t, BASE_URL, SERVICES, ADMIN_API_KEY, ADMIN_USERNAME, ADMIN_PASSWORD,
     USER_TEL, USER_PASSWORD, TEACHER_USERNAME, TEACHER_PASSWORD,
     psql_student, psql_mistake, psql_minio,
-    login_admin, login_user, login_teacher,
+    login_admin, login_user, login_teacher, register_teacher,
     upload_staging_image, get_presigned_url,
     submit_images, curl
 )
@@ -39,9 +39,10 @@ def main() -> int:
 
     # Step 1: 学生上传 3 条记录
     print("\n--- Step 1: 学生上传 3 条不同学科的记录 ---")
+    fixtures = ["test_image.png", "test_image_1.png", "test_image_2.png"]
     for i in range(3):
         presigned = get_presigned_url()
-        staging = upload_staging_image(presigned, f"e2e04-img-{i}")
+        staging = upload_staging_image(presigned, f"e2e04-img-{i}", fixture=fixtures[i])
         resp = submit_images(student_id, [staging])
         rid = resp.get("uploadRecordId")
         if rid:
