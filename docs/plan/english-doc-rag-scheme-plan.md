@@ -1,5 +1,16 @@
 # 英文教材/真题文档检索方案讨论计划
 
+> ⚠️ **文档迁移说明**
+>
+> 本计划的内容已于 **2026-06-02** 整理为正式规格文档，并归入 `ruoyu.docretrieval` 服务的文档体系：
+>
+> - 主规格：[`backend/ruoyu.docretrieval/docs/spec.md`](../../backend/ruoyu.docretrieval/docs/spec.md)
+> - 验收清单：[`backend/ruoyu.docretrieval/docs/checklist.md`](../../backend/ruoyu.docretrieval/docs/checklist.md)
+> - 实施任务：[`backend/ruoyu.docretrieval/docs/tasks.md`](../../backend/ruoyu.docretrieval/docs/tasks.md)
+> - 入口文档：[`backend/ruoyu.docretrieval/docs/README.md`](../../backend/ruoyu.docretrieval/docs/README.md)
+>
+> 本文件保留为**讨论历史与选型背景**的原始记录，后续如需修改请同步更新上述 spec 文档。
+
 ## Summary
 
 - 目标：评估后续接收 `PDF/Word` 英文教材与考试真题时，如何实现“查询某个单词或短语在文档中的出现位置，并返回对应句子或题目”的能力。

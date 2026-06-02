@@ -365,15 +365,16 @@ chmod +x .git/hooks/pre-commit
 ## 附录
 
 ### 相关文档
-- [测试文档入口](../testing/README.md)
-- [部署规格文档](../deployment.md)
-- [系统架构文档](../architecture.md)
+- [测试文档入口](../README.md)
+- [测试策略](./testing-strategy.md)
+- [部署规格文档](../../docs/deployment.md)
+- [系统架构文档](../../docs/architecture.md)
 
 ### 相关脚本
 - `scripts/verify.sh` - 本地代码验证
 - `scripts/verify.ps1` - Windows 本地代码验证
-- `coverage.sh` - 代码覆盖率测试
-- `coverage.ps1` - Windows 代码覆盖率测试
+- `.testcode/scripts/pre-commit.sh` - 提交前检查（位于本目录同级）
+- `.testcode/scripts/pre-commit.sh` - 跨平台（Mac/Linux）
 
 ---
 

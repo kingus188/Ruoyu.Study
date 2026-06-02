@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using Microsoft.AspNetCore.Builder;
@@ -23,7 +25,21 @@ builder.WebHost.ConfigureKestrel(options =>
 var app = builder.Build();
 var storage = new S3Storage(dataRoot, app.Logger);
 
-app.MapMethods("/{bucket}", new[] { "PUT" }, (string bucket) =>
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+
+app.MapGet("/", (HttpContext ctx) =>
+{
+    var response = new
+    {
+        server = "MockS3Server",
+        version = "1.0.0",
+        buckets = storage.ListBuckets().Count
+    };
+    ctx.Response.ContentType = "application/json";
+    return ctx.Response.WriteAsync(JsonSerializer.Serialize(response));
+});
+
+app.MapPut("/{bucket}", (string bucket) =>
 {
     storage.CreateBucket(bucket);
     return Results.Ok();
@@ -34,24 +50,105 @@ app.MapMethods("/{bucket}", new[] { "HEAD" }, (string bucket) =>
     return storage.BucketExists(bucket) ? Results.Ok() : Results.NotFound();
 });
 
-app.MapGet("/{bucket}", (string bucket, string? prefix, string? listType) =>
+app.MapDelete("/{bucket}", (string bucket) =>
+{
+    if (!storage.BucketExists(bucket)) return Results.NotFound();
+    storage.DeleteBucket(bucket);
+    return Results.NoContent();
+});
+
+app.MapGet("/presign", (string? uploadKey, string? contentType, int? expireSeconds) =>
+{
+    var key = uploadKey ?? $"uploads/{Guid.NewGuid():N}.png";
+    var expires = DateTimeOffset.UtcNow.AddSeconds(expireSeconds is > 0 ? expireSeconds.Value : 3600).ToUnixTimeSeconds();
+
+    var response = new
+    {
+        uploadUrl = $"http://localhost:8333/ruoyu-study/{key}",
+        url = $"http://localhost:8333/ruoyu-study/{key}",
+        key = key,
+        objectKey = key,
+        bucket = "ruoyu-study",
+        expires = expires,
+        uploadFields = new Dictionary<string, string>()
+    };
+
+    var json = JsonSerializer.Serialize(response);
+    return Results.Text(json, "application/json", Encoding.UTF8);
+});
+
+app.MapGet("/{bucket}", (string bucket, string? prefix, string? delimiter, string? maxKeys, string? encodingType, string? listType) =>
 {
     var objects = storage.ListObjects(bucket, prefix ?? "");
-    var xRoot = new XElement("ListBucketResult",
-        new XElement("Name", bucket),
-        new XElement("Prefix", prefix ?? ""),
-        new XElement("KeyCount", objects.Count),
-        new XElement("MaxKeys", 1000),
-        new XElement("IsTruncated", "false"),
-        objects.Select(o => new XElement("Contents",
-            new XElement("Key", o.Key),
-            new XElement("LastModified", o.LastModified.ToString("yyyy-MM-ddTHH:mm:ss.fffZ")),
-            new XElement("Size", o.Size),
-            new XElement("ETag", $"\"{o.ETag}\""),
-            new XElement("StorageClass", "STANDARD")
-        ))
+    var delimiterStr = delimiter ?? "";
+    var maxKeysInt = int.TryParse(maxKeys, out var mk) ? mk : 1000;
+
+    var commonPrefixes = new HashSet<string>();
+    var filteredObjects = new List<S3Object>();
+
+    foreach (var obj in objects)
+    {
+        var relativeKey = obj.Key;
+        if (!string.IsNullOrEmpty(prefix))
+            relativeKey = obj.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                ? obj.Key[prefix.Length..]
+                : null;
+
+        if (relativeKey == null) continue;
+
+        if (!string.IsNullOrEmpty(delimiter))
+        {
+            var delimIdx = relativeKey.IndexOf(delimiter);
+            if (delimIdx >= 0)
+            {
+                var commonPrefix = prefix + relativeKey[..delimIdx] + delimiter;
+                commonPrefixes.Add(commonPrefix);
+                continue;
+            }
+        }
+
+        filteredObjects.Add(obj);
+    }
+
+    var truncated = filteredObjects.Count > maxKeysInt;
+    var results = filteredObjects.Take(maxKeysInt).ToList();
+
+    var xmlns = "http://s3.amazonaws.com/doc/2006-03-01/";
+    var ns = XNamespace.Get(xmlns);
+    var xRoot = new XElement(ns + "ListBucketResult",
+        new XElement(ns + "Name", bucket),
+        new XElement(ns + "Prefix", prefix ?? ""),
+        new XElement(ns + "Marker", ""),
+        new XElement(ns + "MaxKeys", maxKeysInt.ToString()),
+        new XElement(ns + "IsTruncated", truncated ? "true" : "false")
     );
-    return Results.Text(xRoot.ToString(), "application/xml", Encoding.UTF8);
+
+    foreach (var o in results)
+    {
+        var contentsElement = new XElement(ns + "Contents",
+            new XElement(ns + "Key", o.Key),
+            new XElement(ns + "LastModified", o.LastModified.ToString("yyyy-MM-ddTHH:mm:ss.fffZ")),
+            new XElement(ns + "ETag", $"\"{o.ETag}\""),
+            new XElement(ns + "Size", o.Size.ToString()),
+            new XElement(ns + "StorageClass", "STANDARD")
+        );
+
+        if (!string.IsNullOrEmpty(o.OwnerId))
+        {
+            contentsElement.Add(new XElement(ns + "Owner",
+                new XElement(ns + "ID", o.OwnerId),
+                new XElement(ns + "DisplayName", o.OwnerDisplayName ?? o.OwnerId)));
+        }
+
+        xRoot.Add(contentsElement);
+    }
+
+    if (commonPrefixes.Count > 0)
+    {
+        xRoot.Add(commonPrefixes.Select(cp => new XElement(ns + "CommonPrefixes", new XElement(ns + "Prefix", cp))));
+    }
+
+    return Results.Text(xRoot.ToString(SaveOptions.DisableFormatting), "application/xml", Encoding.UTF8);
 });
 
 app.MapMethods("/{bucket}/{**key}", new[] { "PUT" }, async (string bucket, string key, HttpContext ctx) =>
@@ -65,8 +162,10 @@ app.MapMethods("/{bucket}/{**key}", new[] { "PUT" }, async (string bucket, strin
         var srcBucket = sourcePath[..slashIdx];
         var srcKey = sourcePath[(slashIdx + 1)..];
         storage.CopyObject(srcBucket, srcKey, bucket, key);
-        var xResp = new XElement("CopyObjectResult",
-            new XElement("LastModified", DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"))
+        var copyNs = XNamespace.Get("http://s3.amazonaws.com/doc/2006-03-01/");
+        var xResp = new XElement(copyNs + "CopyObjectResult",
+            new XElement(copyNs + "LastModified", DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ")),
+            new XElement(copyNs + "ETag", $"\"{Guid.NewGuid():N}\"")
         );
         return Results.Text(xResp.ToString(), "application/xml", Encoding.UTF8);
     }
@@ -75,13 +174,21 @@ app.MapMethods("/{bucket}/{**key}", new[] { "PUT" }, async (string bucket, strin
     using var ms = new MemoryStream();
     await ctx.Request.Body.CopyToAsync(ms);
     storage.PutObject(bucket, key, ms.ToArray(), contentType);
+
+    ctx.Response.Headers["ETag"] = $"\"{Guid.NewGuid():N}\"";
     return Results.Ok();
 });
 
-app.MapGet("/{bucket}/{**key}", (string bucket, string key) =>
+app.MapGet("/{bucket}/{**key}", (string bucket, string key, HttpContext ctx) =>
 {
     var data = storage.GetObject(bucket, key);
     if (data == null) return Results.NotFound();
+
+    ctx.Response.ContentType = data.ContentType;
+    ctx.Response.Headers["Content-Length"] = data.Size.ToString();
+    ctx.Response.Headers["ETag"] = $"\"{data.ETag}\"";
+    ctx.Response.Headers["Last-Modified"] = data.LastModified.ToString("R");
+
     return Results.Bytes(data.Data, data.ContentType);
 });
 
@@ -89,8 +196,10 @@ app.MapMethods("/{bucket}/{**key}", new[] { "HEAD" }, (string bucket, string key
 {
     var meta = storage.HeadObject(bucket, key);
     if (meta == null) return Results.NotFound();
-    ctx.Response.Headers.ContentLength = meta.Size;
+    ctx.Response.Headers["Content-Length"] = meta.Size.ToString();
     ctx.Response.ContentType = meta.ContentType;
+    ctx.Response.Headers["ETag"] = $"\"{meta.ETag}\"";
+    ctx.Response.Headers["Last-Modified"] = meta.LastModified.ToString("R");
     return Results.Ok();
 });
 
@@ -98,6 +207,15 @@ app.MapDelete("/{bucket}/{**key}", (string bucket, string key) =>
 {
     storage.DeleteObject(bucket, key);
     return Results.NoContent();
+});
+
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    var logger = app.Services.GetRequiredService<ILogger<Program>>();
+    logger.LogInformation("MockS3Server started on http://0.0.0.0:{Port}", port);
+    logger.LogInformation("Data root: {Root}", Path.GetFullPath(dataRoot));
+    storage.CreateBucket("ruoyu-study");
+    logger.LogInformation("Default bucket 'ruoyu-study' ready");
 });
 
 app.Run();
@@ -109,7 +227,12 @@ public class S3Object
     public string ContentType { get; set; } = "application/octet-stream";
     public DateTime LastModified { get; set; } = DateTime.UtcNow;
     public string ETag { get; set; } = "";
-    public long Size => Data.Length;
+
+    public long Size => Data.LongLength;
+    public string OwnerId { get; set; } = "";
+    public string OwnerDisplayName { get; set; } = "";
+
+    public Dictionary<string, string> Metadata { get; set; } = new();
 }
 
 public class S3Bucket
@@ -141,6 +264,22 @@ public class S3Storage
 
     public bool BucketExists(string bucket) => _buckets.ContainsKey(bucket);
 
+    public void DeleteBucket(string bucket)
+    {
+        _buckets.TryRemove(bucket, out _);
+        var bucketPath = Path.Combine(_dataRoot, bucket);
+        if (Directory.Exists(bucketPath))
+        {
+            Directory.Delete(bucketPath, recursive: true);
+        }
+        _logger.LogInformation("Bucket deleted: {Bucket}", bucket);
+    }
+
+    public List<string> ListBuckets()
+    {
+        return _buckets.Keys.ToList();
+    }
+
     public void PutObject(string bucket, string key, byte[] data, string contentType)
     {
         var b = _buckets.GetOrAdd(bucket, name => new S3Bucket { Name = name });
@@ -155,7 +294,8 @@ public class S3Storage
         b.Objects[key] = obj;
 
         var filePath = Path.Combine(_dataRoot, bucket, key.Replace('/', Path.DirectorySeparatorChar));
-        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+        var dir = Path.GetDirectoryName(filePath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         File.WriteAllBytes(filePath, data);
 
         _logger.LogDebug("PutObject: {Bucket}/{Key} ({Size} bytes)", bucket, key, data.Length);

@@ -54,6 +54,7 @@ public class S3OssService : IOssService
         _s3Client = new MinioClient()
             .WithEndpoint(endpoint)
             .WithCredentials(accessKey, secretKey)
+            .WithSSL(false)
             .Build();
     }
 

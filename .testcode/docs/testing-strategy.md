@@ -187,18 +187,18 @@ cd .testcode
 ```
 
 #### 6.3.2 执行 E2E 测试
-- **手动测试**: 参考 `.testcode/e2e-test-*.md` 文档
+- **手动测试**: 参考 [`.testcode/docs/e2e/`](./e2e/) 目录下的场景文档
 - **自动化测试**: 运行 Python 脚本
   ```bash
-  python run-multi-subject-test.py
+  python .testcode/e2e/04-multi-subject-teacher.py
   ```
 
 ### 6.4 核心 E2E 测试场景
-1. **上传图片→转错题**: `e2e-test-upload-to-mistake.md`
-2. **多学科教师**: `e2e-test-multi-subject-teacher.md`
-3. **错题拒绝流程**: `e2e-test-mistake-rejection.md`
-4. **多图上传**: `e2e-test-multi-image-mistake.md`
-5. **手动分配**: `e2e-test-manual-assignment.md`
+1. **上传图片→转错题**: [05-upload-to-mistake.md](./e2e/05-upload-to-mistake.md)
+2. **多学科教师**: [04-multi-subject-teacher.md](./e2e/04-multi-subject-teacher.md)
+3. **错题拒绝流程**: [02-mistake-rejection.md](./e2e/02-mistake-rejection.md)
+4. **多图上传**: [03-multi-image-mistake.md](./e2e/03-multi-image-mistake.md)
+5. **手动分配**: [01-manual-assignment.md](./e2e/01-manual-assignment.md)
 
 ### 6.5 服务端口参考
 | 服务 | 端口 | 说明 |
@@ -251,9 +251,10 @@ cd .testcode
 ## 附录
 
 ### A. 参考文档
-- `.testcode/e2e-test-*.md` - E2E 测试详细文档
+- [E2E 测试场景文档](./e2e/) - E2E 测试详细文档
+- [提交前检查规格](./pre-commit-check.md) - 4 阶段检查流程
 - 各服务 test 目录下的测试代码
-- `docs/architecture.md` - 系统架构文档
+- [系统架构文档](../../docs/architecture.md) - 系统架构文档
 
 ### B. 工具安装
 ```bash

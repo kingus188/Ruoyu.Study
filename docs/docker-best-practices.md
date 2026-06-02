@@ -177,7 +177,7 @@ jobs:
 
 ## 相关文档
 
-- [pre-commit-check.md](./pre-commit-check.md) - 提交前检查指南
+- [pre-commit-check.md](../.testcode/docs/pre-commit-check.md) - 提交前检查指南
 - [deployment.md](./deployment.md) - 部署文档
 
 ## 更新日志

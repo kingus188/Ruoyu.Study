@@ -6,6 +6,8 @@
 .testcode/
 ├── docs/                        # 文档
 │   ├── README.md                # 本文件（测试指南入口）
+│   ├── testing-strategy.md      # 测试策略（层级、覆盖、工具、CI/CD）
+│   ├── pre-commit-check.md      # 提交前检查规格（4 阶段检查）
 │   └── e2e/                     # E2E 测试场景文档
 │       ├── 01-manual-assignment.md
 │       ├── 02-mistake-rejection.md
@@ -117,6 +119,8 @@ cd .testcode && kill $(cat pid_*) 2>/dev/null || true
 ```
 
 ## 运行单元测试（提交前检查）
+
+> 详细的检查阶段、报告格式等请参考 [pre-commit-check.md](./pre-commit-check.md)。
 
 ```bash
 # 仅编译 + 单元测试（快速，约 2 分钟）
@@ -258,6 +262,12 @@ cd .testcode && kill $(cat pid_*) 2>/dev/null || true
 - [ ] 前端构建成功：`cd admin_portal/frontend && npm run build`
 - [ ] 如修改核心流程，运行 E2E 测试
 - [ ] 代码编译无错误
+
+## 相关文档
+
+- [测试策略](./testing-strategy.md) - 测试层级、覆盖策略、CI/CD 流程
+- [提交前检查规格](./pre-commit-check.md) - 4 阶段检查详细规格与报告格式
+- E2E 场景文档位于 [`e2e/`](./e2e/) 目录
 
 ## 常见问题
 

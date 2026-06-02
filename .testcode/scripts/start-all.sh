@@ -17,6 +17,13 @@ MOCK_S3_PID=$!
 echo "MockS3Server 已启动 (PID: $MOCK_S3_PID)"
 sleep 2
 
+echo "1.5. 启动 MockDbServer..."
+cd "$TEST_DIR/src/Ruoyu.Study.MockDbServer"
+dotnet run --urls "http://localhost:5544" > "$TEST_DIR/logs/mockdb.log" 2>&1 &
+MOCK_DB_PID=$!
+echo "MockDbServer 已启动 (PID: $MOCK_DB_PID)"
+sleep 2
+
 echo "2. 启动 Identity 服务..."
 cd "$REPO_ROOT/backend/QuantumZhou.Identity/backend/Host"
 dotnet run --urls "http://localhost:5001;http://localhost:5002" > "$TEST_DIR/logs/identity.log" 2>&1 &
@@ -61,6 +68,7 @@ sleep 3
 
 # 保存 PID 到文件
 echo "$MOCK_S3_PID" > "$TEST_DIR/pid_mock_s3"
+echo "$MOCK_DB_PID" > "$TEST_DIR/pid_mock_db"
 echo "$IDENTITY_PID" > "$TEST_DIR/pid_identity"
 echo "$STUDENT_PID" > "$TEST_DIR/pid_student"
 echo "$MISTAKE_PID" > "$TEST_DIR/pid_mistake"

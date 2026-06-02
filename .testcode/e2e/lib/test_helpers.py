@@ -6,6 +6,7 @@ import sys
 
 SERVICES = {
     "mock_s3": "http://localhost:8333",
+    "mock_db": "http://localhost:5544",
     "identity_grpc": "http://localhost:5001",
     "identity_http": "http://localhost:5002",
     "user_portal": "http://localhost:5003",
@@ -18,9 +19,9 @@ SERVICES = {
 
 DB_STUDENT = "ruoyu_study_student"
 DB_MISTAKE = "ruoyu_study_mistake"
-DB_HOST = "localhost"
-DB_PORT = "5432"
-DB_USER = os.environ.get("DB_USER", "phil")
+
+MOCK_DB_URL = SERVICES["mock_db"]
+USE_MOCK_DB = os.environ.get("USE_MOCK_DB", "true").lower() in ("1", "true", "yes")
 
 ADMIN_USERNAME = "admin"
 ADMIN_PASSWORD = "Admin@2026"
@@ -47,11 +48,13 @@ def run_cmd(cmd, check=False):
     return result.returncode, result.stdout, result.stderr
 
 
-def curl(method, url, headers=None, data=None, raw=False):
+def curl(method, url, headers=None, data=None, raw=False, token=None):
     cmd_parts = ["curl", "-s", "-X", method, url]
     if headers:
         for k, v in headers.items():
             cmd_parts.extend(["-H", f"{k}: {v}"])
+    if token:
+        cmd_parts.extend(["-H", f"Authorization: Bearer {token}"])
     if data is not None:
         payload = json.dumps(data) if isinstance(data, (dict, list)) else data
         cmd_parts.extend(["-d", payload])
@@ -81,9 +84,38 @@ def curl_upload(url, file_path, token=None, field_name="file"):
 
 
 def psql(db, query):
-    cmd = f'psql -h {DB_HOST} -p {DB_PORT} -U {DB_USER} -d {db} -t -A -c "{query}"'
+    """Execute a SQL statement. Backed by MockDbServer (no PostgreSQL required)."""
+    if USE_MOCK_DB:
+        return _mockdb_exec(db, query)
+    cmd = f'psql -h localhost -p 5432 -U {os.environ.get("DB_USER", "phil")} -d {db} -t -A -c "{query}"'
     code, stdout, stderr = run_cmd(cmd)
     return stdout.strip()
+
+
+def _mockdb_exec(db, query):
+    """Execute a SQL query against MockDbServer and return first column / affected count as string."""
+    from urllib.parse import urlencode
+    sql = query.strip()
+    upper = sql.upper()
+    if upper.startswith("SELECT") or upper.startswith("INSERT") or upper.startswith("UPDATE") or upper.startswith("DELETE"):
+        url = f"{MOCK_DB_URL}/{db}/__exec?{urlencode({'sql': sql})}"
+        result = curl("GET", url, raw=False)
+        if not result:
+            return ""
+        if isinstance(result, dict) and "rows" in result and "operation" in result:
+            op = result.get("operation", "")
+            if op == "select":
+                rows = result.get("rows", [])
+                if not rows:
+                    return ""
+                first_row = rows[0]
+                first_val = next(iter(first_row.values()), None)
+                if first_val is None:
+                    return ""
+                return str(first_val)
+            else:
+                return str(result.get("affectedRows", 0))
+    return ""
 
 
 def psql_student(query):
@@ -92,6 +124,31 @@ def psql_student(query):
 
 def psql_mistake(query):
     return psql(DB_MISTAKE, query)
+
+
+def mockdb_list(db, table, **filters):
+    """List rows from a MockDbServer table. Optional filters as query params."""
+    url = f"{MOCK_DB_URL}/{db}/{table}"
+    if filters:
+        from urllib.parse import urlencode
+        url = f"{url}?{urlencode(filters)}"
+    result = curl("GET", url, raw=False)
+    if isinstance(result, dict):
+        return result.get("items", [])
+    return []
+
+
+def mockdb_get(db, table, row_id):
+    """Get a single row by id from MockDbServer."""
+    result = curl("GET", f"{MOCK_DB_URL}/{db}/{table}/{row_id}", raw=False)
+    return result if isinstance(result, dict) else None
+
+
+def mockdb_reset(db=None):
+    """Reset a database (or all databases) on MockDbServer."""
+    if db is None:
+        return curl("POST", f"{MOCK_DB_URL}/reset-all", raw=False)
+    return curl("POST", f"{MOCK_DB_URL}/databases/{db}/reset", raw=False)
 
 
 def grpc_call(method, data, proto_path=None):
@@ -257,6 +314,10 @@ def get_pending_reviews(teacher_token, page=1, page_size=20, **kwargs):
 
 
 def clean_db():
+    if USE_MOCK_DB:
+        mockdb_reset(DB_MISTAKE)
+        mockdb_reset(DB_STUDENT)
+        return
     psql_mistake("DELETE FROM process_log;")
     psql_mistake("DELETE FROM mistake_practice;")
     psql_mistake("DELETE FROM mistake_item;")
@@ -408,8 +469,18 @@ def upload_staging_image(presigned_data, filename):
 
 
 def submit_images(student_id, image_paths):
-    """Submit uploaded images to create an image_upload_record"""
-    resp = curl("POST", f"{SERVICES['student']}/api/image/submit",
-                headers={"Content-Type": "application/json"},
-                data={"studentId": student_id, "imagePaths": image_paths})
-    return resp or {}
+    """Submit uploaded images to create an image_upload_record via gRPC"""
+    repo_root = os.environ.get("REPO_ROOT", _find_repo_root())
+    proto_path = os.path.join(repo_root, "backend/ruoyu.student/src/Contract/Protos")
+    method = "ruoyu.study.student.v1.StudentLearningGrpcService/UploadImagesByPaths"
+    data = json.dumps({"student_id": student_id, "staging_paths": image_paths})
+    cmd = f'grpcurl -plaintext -import-path {proto_path} -proto student.proto -d \'{data}\' localhost:5005 {method}'
+    code, stdout, stderr = run_cmd(cmd)
+    if not stdout:
+        return {}
+    try:
+        result = json.loads(stdout)
+        record = result.get("record", {})
+        return {"uploadRecordId": record.get("id", ""), "success": result.get("success", False)}
+    except (json.JSONDecodeError, ValueError):
+        return {}
