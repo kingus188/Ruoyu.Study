@@ -7,6 +7,9 @@
 *.sln.docstates
 .vs
 *.db
+*.db-shm
+*.db-wal
+data/
 
 # Build results
 [Dd]ebug/
