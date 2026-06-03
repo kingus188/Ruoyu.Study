@@ -513,6 +513,32 @@ if (autoMigrate)
                     app.Logger.LogInformation("Bootstrap admin account already exists: Username={Username}", adminUsername);
                 }
             }
+
+            // Initialize Teacher Portal app registration for testing purposes
+            var teacherAppId = "a6eab9bd87404c0ababc910114d11a62";
+            var teacherAppSecret = "cGzoAwXaP+PahtD3qXYVY75IJiPWtfbt/4SIt+WrKoQ=";
+            var existingTeacherApp = await db.AppRegistrations
+                .AsNoTracking()
+                .FirstOrDefaultAsync(a => a.AppId == teacherAppId);
+            if (existingTeacherApp == null)
+            {
+                db.AppRegistrations.Add(new AppRegistrationEntity
+                {
+                    Id = Guid.NewGuid(),
+                    AppId = teacherAppId,
+                    AppSecretHash = BCrypt.Net.BCrypt.HashPassword(teacherAppSecret),
+                    AppName = "Teacher Portal",
+                    CallbackUrl = "http://localhost:5004/api/auth/callback",
+                    IsActive = true,
+                    CreatedAt = DateTimeOffset.UtcNow
+                });
+                await db.SaveChangesAsync();
+                app.Logger.LogInformation("Teacher Portal app registration created: AppId={AppId}", teacherAppId);
+            }
+            else
+            {
+                app.Logger.LogInformation("Teacher Portal app registration already exists: AppId={AppId}", teacherAppId);
+            }
         }
         catch (Exception ex)
         {

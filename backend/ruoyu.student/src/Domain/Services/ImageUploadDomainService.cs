@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
@@ -52,6 +53,7 @@ public class ImageUploadDomainService
     private readonly IOssService _ossService;
     private readonly IUploadAnalysisQueue _analysisQueue;
     private readonly IUploadDispatcher _uploadDispatcher;
+    private readonly VlAnalyzerOptions _vlOptions;
     private readonly ILogger<ImageUploadDomainService> _logger;
 
     public ImageUploadDomainService(
@@ -61,6 +63,7 @@ public class ImageUploadDomainService
         IOssService ossService,
         IUploadAnalysisQueue analysisQueue,
         IUploadDispatcher uploadDispatcher,
+        Microsoft.Extensions.Options.IOptions<VlAnalyzerOptions> vlOptions,
         ILogger<ImageUploadDomainService> logger)
     {
         _uploadRecordRepository = uploadRecordRepository;
@@ -69,6 +72,7 @@ public class ImageUploadDomainService
         _ossService = ossService;
         _analysisQueue = analysisQueue;
         _uploadDispatcher = uploadDispatcher;
+        _vlOptions = vlOptions.Value;
         _logger = logger;
     }
 
@@ -177,7 +181,15 @@ public class ImageUploadDomainService
             await _uploadRecordRepository.AddAsync(record);
             await _unitOfWork.SaveChangesAsync();
 
-            _analysisQueue.Enqueue(record.Id);
+            if (_vlOptions.IsConfigured)
+            {
+                _analysisQueue.Enqueue(record.Id);
+            }
+            else
+            {
+                record.Status = (int)UploadStatus.Completed;
+                await _unitOfWork.SaveChangesAsync();
+            }
 
             return new UploadImagesResult
             {
@@ -297,7 +309,15 @@ public class ImageUploadDomainService
             await _uploadRecordRepository.AddAsync(record);
             await _unitOfWork.SaveChangesAsync();
 
-            _analysisQueue.Enqueue(record.Id);
+            if (_vlOptions.IsConfigured)
+            {
+                _analysisQueue.Enqueue(record.Id);
+            }
+            else
+            {
+                record.Status = (int)UploadStatus.Completed;
+                await _unitOfWork.SaveChangesAsync();
+            }
 
             return new UploadImagesResult
             {
@@ -754,7 +774,16 @@ public class ImageUploadDomainService
             await _uploadRecordRepository.UpdateAsync(record);
             await _unitOfWork.SaveChangesAsync();
 
-            _analysisQueue.Enqueue(recordId);
+            if (_vlOptions.IsConfigured)
+            {
+                _analysisQueue.Enqueue(recordId);
+            }
+            else
+            {
+                record.Status = (int)UploadStatus.Completed;
+                record.UpdatedAt = DateTimeOffset.UtcNow;
+                await _unitOfWork.SaveChangesAsync();
+            }
 
             return new UploadImagesResult
             {

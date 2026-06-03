@@ -33,8 +33,17 @@ builder.Services.AddDbContext<StudentDbContext>(options =>
 });
 
 var ossOptions = builder.Configuration.GetSection("Oss").Get<OssOptions>() ?? new OssOptions();
-builder.Services.AddSingleton<IOssService>(new S3OssService(
-    ossOptions.Endpoint, ossOptions.AccessKey, ossOptions.SecretKey, ossOptions.BucketName));
+var useLocalOss = Environment.GetEnvironmentVariable("USE_LOCAL_OSS") == "1";
+if (useLocalOss)
+{
+    var localPath = Environment.GetEnvironmentVariable("OSS_LOCAL_PATH") ?? "data/oss";
+    builder.Services.AddSingleton<IOssService>(new LocalFileOssService(localPath));
+}
+else
+{
+    builder.Services.AddSingleton<IOssService>(new S3OssService(
+        ossOptions.Endpoint, ossOptions.AccessKey, ossOptions.SecretKey, ossOptions.BucketName));
+}
 
 builder.Services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
 builder.Services.AddScoped<ICheckInRepository, CheckInRepository>();
@@ -93,7 +102,10 @@ builder.Services.AddScoped<IUploadDispatcher>(sp =>
 // builder.Services.AddHostedService<UploadAnalysisWorker>();
 // builder.Services.AddHostedService<DispatchRetryWorker>();
 
-builder.Services.AddHostedService<UploadAnalysisWorker>();
+if (isPostgreSql)
+{
+    builder.Services.AddHostedService<UploadAnalysisWorker>();
+}
 builder.Services.AddSingleton<IMistakeSubmitter, GrpcMistakeSubmitter>();
 
 builder.Services.AddGrpc(options =>
@@ -106,9 +118,12 @@ builder.Services.AddGrpcHealthChecks();
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<StudentDbContext>("studentdb");
 
-builder.Services.Configure<FingerprintCleanupOptions>(
-    builder.Configuration.GetSection("FingerprintCleanup"));
-builder.Services.AddHostedService<FingerprintCleanupWorker>();
+if (isPostgreSql)
+{
+    builder.Services.Configure<FingerprintCleanupOptions>(
+        builder.Configuration.GetSection("FingerprintCleanup"));
+    builder.Services.AddHostedService<FingerprintCleanupWorker>();
+}
 
 var app = builder.Build();
 

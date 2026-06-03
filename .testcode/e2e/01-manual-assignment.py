@@ -44,7 +44,7 @@ if not student_token:
     sys.exit(1)
 print("  ✅ 学生登录成功")
 
-upload_record_id = upload_image(student_token, student_id)
+upload_record_id = upload_image(student_token, student_id, fixture="test_image_1.png")
 print(f"  上传记录ID: {upload_record_id}")
 
 time.sleep(15)

@@ -182,6 +182,12 @@ builder.Services.AddSingleton<ThumbnailService>();
 
 builder.Services.AddSingleton<IOssService>(sp =>
 {
+    var useLocalOss = Environment.GetEnvironmentVariable("USE_LOCAL_OSS") == "1";
+    if (useLocalOss)
+    {
+        var localPath = Environment.GetEnvironmentVariable("OSS_LOCAL_PATH") ?? "data/oss";
+        return new LocalFileOssService(localPath);
+    }
     var ossOptions = builder.Configuration.GetSection("Oss").Get<OssOptions>() ?? new OssOptions();
     var ossLogger = sp.GetRequiredService<ILogger<Program>>();
     ossLogger.LogInformation("OSS 配置: Endpoint={Endpoint}, Bucket={Bucket}", ossOptions.Endpoint, ossOptions.BucketName);

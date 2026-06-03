@@ -84,9 +84,42 @@ def curl_upload(url, file_path, token=None, field_name="file"):
 
 
 def psql(db, query):
-    """Execute a SQL statement. Backed by MockDbServer (no PostgreSQL required).
-    Returns the raw stdout (string) for psql, or a structured dict for MockDbServer.
+    """Execute a SQL statement. Backed by MockDbServer, real PostgreSQL, or real SQLite files.
+    Returns the raw result.
     """
+    import os
+    use_sqlite = os.environ.get("USE_SQLITE", "false").lower() in ("1", "true", "yes")
+    if use_sqlite:
+        import sqlite3
+        db_path_map = {
+            "ruoyu_study_student": "/Users/phil/Code/git/Ruoyu.Study/backend/ruoyu.student/src/Host/data/student.db",
+            "ruoyu_study_mistake": "/Users/phil/Code/git/Ruoyu.Study/backend/ruoyu.mistake/src/Host/data/mistake.db"
+        }
+        db_path = db_path_map.get(db)
+        if not db_path:
+            return ""
+        try:
+            conn = sqlite3.connect(db_path)
+            # Make SQLite comparisons case-insensitive for GUIDs
+            conn.execute("PRAGMA case_sensitive_like = OFF")
+            cursor = conn.cursor()
+            # If the query has a WHERE id = '...' clause, make it case-insensitive
+            import re
+            # Replace WHERE id = 'xxx' with WHERE id LIKE 'xxx' to make it case-insensitive
+            modified_query = re.sub(r"WHERE\s+(\w+)\s*=\s*'([^']+)'", r"WHERE \1 LIKE '\2'", query, flags=re.IGNORECASE)
+            cursor.execute(modified_query)
+            if query.strip().upper().startswith("SELECT"):
+                result = cursor.fetchone()
+                conn.close()
+                raw = str(result[0]) if result else ""
+                return _try_parse_json(raw)
+            else:
+                conn.commit()
+                conn.close()
+                return str(cursor.rowcount)
+        except Exception as e:
+            print(f"SQLite error: {e}", file=sys.stderr)
+            return ""
     if USE_MOCK_DB:
         return _mockdb_exec(db, query)
     cmd = f'psql -h localhost -p 5432 -U {os.environ.get("DB_USER", "phil")} -d {db} -t -A -c "{query}"'
@@ -336,6 +369,34 @@ def get_pending_reviews(teacher_token, page=1, page_size=20, **kwargs):
 
 
 def clean_db():
+    use_sqlite = os.environ.get("USE_SQLITE", "false").lower() in ("1", "true", "yes")
+    if use_sqlite:
+        import sqlite3
+        student_db = "/Users/phil/Code/git/Ruoyu.Study/backend/ruoyu.student/src/Host/data/student.db"
+        mistake_db = "/Users/phil/Code/git/Ruoyu.Study/backend/ruoyu.mistake/src/Host/data/mistake.db"
+        # Clean student DB
+        try:
+            conn = sqlite3.connect(student_db)
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM image_fingerprint;")
+            cursor.execute("DELETE FROM image_upload_record;")
+            cursor.execute("DELETE FROM student_profile;")
+            conn.commit()
+            conn.close()
+        except Exception as e:
+            print(f"Clean student DB error: {e}", file=sys.stderr)
+        # Clean mistake DB
+        try:
+            conn = sqlite3.connect(mistake_db)
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM process_log;")
+            cursor.execute("DELETE FROM mistake_practice;")
+            cursor.execute("DELETE FROM mistake_item;")
+            conn.commit()
+            conn.close()
+        except Exception as e:
+            print(f"Clean mistake DB error: {e}", file=sys.stderr)
+        return
     if USE_MOCK_DB:
         mockdb_reset(DB_MISTAKE)
         mockdb_reset(DB_STUDENT)
@@ -349,6 +410,14 @@ def clean_db():
 
 
 def clean_oss():
+    use_local_oss = os.environ.get("USE_LOCAL_OSS", "false").lower() in ("1", "true", "yes")
+    if use_local_oss:
+        import shutil
+        oss_path = os.environ.get("OSS_LOCAL_PATH", "/Users/phil/Code/git/Ruoyu.Study/data/oss")
+        if os.path.exists(oss_path):
+            shutil.rmtree(oss_path)
+        os.makedirs(oss_path, exist_ok=True)
+        return
     cmd = """curl -s "http://localhost:8333/ruoyu-study" | python3 -c "
 import sys, xml.etree.ElementTree as ET, os
 tree = ET.parse(sys.stdin)

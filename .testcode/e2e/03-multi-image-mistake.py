@@ -68,12 +68,15 @@ def main() -> int:
 
     # Step 2: 提交上传 → 创建 image_upload_record
     print("\n--- Step 2: 提交上传 (CreateImageUpload) ---")
-    student_id = "test-student-1"
+    from lib.test_helpers import get_or_create_student, get_user_by_phone, admin_login
+    admin_headers = admin_login()
+    student_user = get_user_by_phone(admin_headers, STUDENT_PHONE)
+    student_id = get_or_create_student(student_user['userId'])
     upload_resp = submit_images(student_id, image_paths_staging)
     upload_record_id = upload_resp.get("uploadRecordId")
     t.check("uploadRecordId 非空", bool(upload_record_id), True)
     if not upload_record_id:
-        print("FAIL: 没有获取到 uploadRecordId，终止测试")
+        print(f"FAIL: 没有获取到 uploadRecordId，终止测试，响应: {upload_resp}")
         return 1
 
     # Step 3: 等待后台 Worker 处理 record

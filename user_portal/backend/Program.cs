@@ -148,9 +148,18 @@ builder.Services.AddSingleton(sp =>
     return new MistakeGrpcService.MistakeGrpcServiceClient(channel);
 });
 
-var ossOptions = builder.Configuration.GetSection("Oss").Get<OssOptions>() ?? new OssOptions();
-builder.Services.AddSingleton<IOssService>(new S3OssService(
-    ossOptions.Endpoint, ossOptions.AccessKey, ossOptions.SecretKey, ossOptions.BucketName));
+var useLocalOss = Environment.GetEnvironmentVariable("USE_LOCAL_OSS") == "1";
+if (useLocalOss)
+{
+    var localPath = Environment.GetEnvironmentVariable("OSS_LOCAL_PATH") ?? "data/oss";
+    builder.Services.AddSingleton<IOssService>(new LocalFileOssService(localPath));
+}
+else
+{
+    var ossOptions = builder.Configuration.GetSection("Oss").Get<OssOptions>() ?? new OssOptions();
+    builder.Services.AddSingleton<IOssService>(new S3OssService(
+        ossOptions.Endpoint, ossOptions.AccessKey, ossOptions.SecretKey, ossOptions.BucketName));
+}
 
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<ThumbnailService>();
