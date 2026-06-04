@@ -305,6 +305,18 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         if (string.IsNullOrWhiteSpace(request.ObjectPath))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "object_path is required"));
 
+        // Remove associated fingerprint data
+        try
+        {
+            await _fingerprintRepository.RemoveByOssPathAsync(request.ObjectPath).ConfigureAwait(false);
+            await _unitOfWork.SaveChangesAsync().ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Log but don't block OSS deletion if fingerprint cleanup fails
+            // The fingerprint may not exist for this path
+        }
+
         var deleted = await _ossService.DeleteAsync(request.ObjectPath).ConfigureAwait(false);
         return new BoolResponse { Success = deleted, ErrorMessage = deleted ? "" : "Failed to delete object" };
     }
