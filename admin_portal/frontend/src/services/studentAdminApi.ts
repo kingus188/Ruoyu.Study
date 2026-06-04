@@ -73,12 +73,6 @@ export interface SubjectOption {
   displayName: string
 }
 
-export interface ClassificationOption {
-  value: number
-  name: string
-  displayName: string
-}
-
 export interface EnumOption {
   value: number
   name: string
@@ -104,9 +98,6 @@ export interface UploadRecordDto {
     comments: string
     createdAt: number | string
     updatedAt: number | string
-    classification: number
-    subject: number
-    grade: number
     imageRotations: number[]
 }
 
@@ -136,6 +127,16 @@ export interface UploadRecordListResponse {
 }
 
 // ========== Mistake Query Types ==========
+export interface SourceRegionDto {
+  sourceImagePath: string
+  boundingBox: {
+    x1: number
+    y1: number
+    x2: number
+    y2: number
+  } | null
+}
+
 export interface MistakeItemDto {
   id: string
   studentId: string
@@ -153,6 +154,7 @@ export interface MistakeItemDto {
   updatedAt: string
   imageCount: number
   firstImagePath: string
+  sourceRegions?: SourceRegionDto[]
 }
 
 export interface MistakeListResponse {
@@ -232,11 +234,6 @@ class StudentAdminApiClient {
 
   async getSubjectOptions() {
     const response = await this.client.get<SubjectOption[]>('/api/admin/students/subject-options')
-    return response.data
-  }
-
-  async getClassificationOptions() {
-    const response = await this.client.get<ClassificationOption[]>('/api/admin/oss-upload-records/classification-options')
     return response.data
   }
 
