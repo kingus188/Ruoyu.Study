@@ -47,7 +47,7 @@
 
 - 图片从 OSS 下载后转换为 Base64 格式
 - 使用 `data:image/{mime};base64,{data}` 格式内联
-- 单次请求最大图片数量由 `MaxImagesPerRequest` 控制（默认 5）
+- 所有图片均发送给 VL 模型进行分析
 
 ### 2.4 提示词结构
 
@@ -81,9 +81,9 @@ API 返回的 `choices[0].message.content` 为 JSON 数组字符串：
 
 | 验证项 | 规则 | 非法值处理 |
 |--------|------|------------|
-| imageIndices | 索引必须在 [0, totalImageCount) 范围内 | 抛出解析异常 |
-| imageIndices | 不同组之间索引不能重复 | 抛出解析异常 |
-| imageIndices | 所有索引的并集必须覆盖 [0, totalImageCount) | 抛出解析异常 |
+| imageIndices | 索引必须在 [0, totalImageCount) 范围内 | 静默过滤无效索引 |
+| imageIndices | 不同组之间索引不能重复 | 整组索引重复则丢弃该组 |
+| imageIndices | 所有索引的并集应覆盖 [0, totalImageCount) | 不强制校验，允许部分图片未被分配 |
 | subject | 必须为 1-9 的整数 | 修正为 1（语文） |
 | grade | 必须为 1-12 的整数 | 修正为 7（初一） |
 
@@ -120,8 +120,13 @@ API 返回的 `choices[0].message.content` 为 JSON 数组字符串：
 
 | 关键字 | 级别 | 说明 |
 |--------|------|------|
-| `VL analysis failed` | Error | 分析失败 |
-| `VL analysis API returned` | Information | API 响应状态 |
+| `VL analysis failed` | Error | 分析整体失败（异常） |
+| `VL analysis API returned` | Warning | API 返回非成功状态码 |
 | `Retrying VL analysis` | Information | 重试操作 |
-| `Failed to load image` | Warning | 图片加载失败 |
-| `Failed to parse VL API response` | Warning | 响应解析失败 |
+| `Failed to load image` | Warning | 单张图片加载失败 |
+| `Failed to parse VL API response` | Warning | 响应 JSON 解析失败 |
+| `No image paths provided` | Warning | 无图片路径 |
+| `No image data could be loaded` | Warning | 所有图片加载失败 |
+| `VL API returned empty choices` | Warning | API 返回空 choices |
+| `VL API returned empty message content` | Warning | API 返回空内容 |
+| `Failed to extract groups JSON` | Warning | 无法提取分组 JSON |

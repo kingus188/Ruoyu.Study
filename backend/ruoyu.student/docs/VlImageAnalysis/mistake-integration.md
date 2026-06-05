@@ -12,7 +12,7 @@ Student 服务                          Mistake 服务
 │ UploadAnalysis   │                  │ MistakeGrpcService   │
 │ Worker           │                  │                      │
 │       │          │   gRPC           │  SubmitMistakeUpload │
-│       ▼          │ ──────────────►  │  CreateEvenIfExists  │
+│       ▼          │ ──────────────►  │                      │
 │ IMistakeSubmitter│                  │                      │
 │       │          │                  │  返回:               │
 │ GrpcMistake      │  ◄────────────── │  createdItemIds      │
@@ -113,7 +113,7 @@ public class GrpcMistakeSubmitter : IMistakeSubmitter
 1. 管理员提交指派请求（含多个 assignment）
 2. 遍历每个 assignment:
    a. 按 assignment.ImageIndices 筛选图片路径
-   b. 构建 SubmitMistakeUploadRequest（CreateEvenIfExists=true）
+   b. 构建 SubmitMistakeUploadRequest
    c. 直接调用 _mistakeClient.SubmitMistakeUploadAsync
 3. 标记上传记录为 Completed
 ```
@@ -130,7 +130,6 @@ message SubmitMistakeUploadRequest {
   repeated string image_paths = 4;
   string comments = 5;
   string source_upload_id = 6;
-  bool create_even_if_exists = 7;
 }
 ```
 
@@ -156,10 +155,7 @@ message SubmitMistakeUploadResponse {
 
 ### 6.4 去重逻辑
 
-- 当 `create_even_if_exists=false`（默认）：如果 source_upload_id 已存在关联错题，跳过创建，返回已有错题
-- 当 `create_even_if_exists=true`：跳过去重检查，直接创建新错题
-
-**Worker 调用时固定传 `create_even_if_exists=true`**，因为一次上传可能包含多道错题，需要创建多条记录。
+SubmitMistakeUpload 接口不再进行去重检查，每次调用都会创建新的错题记录。同一上传记录可以创建多条错题（对应不同分组）。
 
 ## 7. 服务注册
 

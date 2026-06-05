@@ -74,7 +74,8 @@
 | 场景 | 返回结果 |
 |------|----------|
 | 图片路径为空 | skipped=true，空 groups |
-| 图片加载失败 | skipped=true，跳过该图片 |
+| 部分图片加载失败 | 继续用剩余图片分析，加载失败的图片不参与分组 |
+| 全部图片加载失败 | skipped=true，空 groups |
 | 分析请求失败 | skipped=false，空 groups |
 | 响应解析失败 | skipped=false，空 groups |
 | 无有效分组 | 空 groups 列表 |
@@ -91,6 +92,5 @@
 
 ## 7. 约束
 
-- 单次调用图片数量建议不超过 5 张
 - 依赖外部 VL（视觉-语言）模型 API
 - 图片需存在于 OSS 中且可访问

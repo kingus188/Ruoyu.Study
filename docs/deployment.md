@@ -387,7 +387,6 @@ cd ../4.deploy.web
     "Model": "Qwen/Qwen3-VL-30B-A3B-Instruct",
     "MaxTokens": 1024,
     "Temperature": 0.1,
-    "MaxImagesPerRequest": 5,
     "RequestTimeoutSeconds": 60,
     "MaxRetries": 2,
     "RetryDelayMs": 1000

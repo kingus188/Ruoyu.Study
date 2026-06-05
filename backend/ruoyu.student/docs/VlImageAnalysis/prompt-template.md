@@ -129,7 +129,8 @@ public static readonly Dictionary<int, string> DisplayNames = new()
 
 | 字段 | 验证规则 | 非法值处理 |
 |------|----------|-----------|
-| imageIndices | 索引 ∈ [0, totalImageCount)，无重复，无跨组重叠 | 过滤无效索引，整组索引重复则丢弃该组 |
+| imageIndices | 索引 ∈ [0, totalImageCount)，无重复，无跨组重叠 | 静默过滤无效索引，整组索引重复则丢弃该组 |
+| imageIndices | 所有索引的并集应覆盖 [0, totalImageCount) | 不强制校验，允许部分图片未被分配 |
 | subject | ∈ [1, 9] | 修正为 1（语文） |
 | grade | ∈ [1, 12] | 修正为 7（初一） |
 | description | 非空字符串 | 保留原值 |

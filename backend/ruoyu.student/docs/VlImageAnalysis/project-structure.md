@@ -35,12 +35,12 @@ ruoyu.student/
 └── docs/
     └── VlImageAnalysis/              # 功能文档
         ├── requirements.md            # 需求文档
-        ├── analyze-interface.md       # 分析接口需求
+        ├── analyze-interface.md       # 图片学科年级分类接口需求
         ├── vl-api-protocol.md         # VL API 通信协议
-        ├── operations.md              # 运维指南（安全/性能/监控/扩展）
         ├── worker-process.md          # Worker 处理流程
         ├── prompt-template.md         # 提示词模板
         ├── mistake-integration.md     # Mistake 服务集成
+        ├── operations.md              # 运维指南（安全/性能/监控/扩展）
         └── project-structure.md       # 本文档
 
 ruoyu.common/
@@ -113,7 +113,6 @@ GrpcMistakeSubmitter
     "Model": "Qwen/Qwen3-VL-30B-A3B-Instruct",
     "MaxTokens": 1024,
     "Temperature": 0.1,
-    "MaxImagesPerRequest": 5,
     "RequestTimeoutSeconds": 60,
     "MaxRetries": 2,
     "RetryDelayMs": 1000

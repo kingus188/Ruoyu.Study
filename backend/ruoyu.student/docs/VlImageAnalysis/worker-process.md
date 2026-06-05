@@ -21,11 +21,11 @@ UploadAnalysisWorker 是一个后台服务（BackgroundService），负责从队
 
 ### 2.2 入队时机
 
-以下操作会将上传记录入队：
+以下操作会将上传记录入队（仅当 VL 已配置时入队，未配置时 DomainService 直接标记 Completed）：
 
-1. **学生上传图片**：`ImageUploadDomainService` 创建上传记录后，状态为 Pending 时入队
-2. **追加图片到已有记录**：追加图片后，如果记录状态为 Pending 则入队
-3. **重置记录状态**：管理员重置上传记录状态后入队
+1. **学生上传图片**：`ImageUploadDomainService` 创建上传记录后，VL 已配置时入队；未配置时直接标记 Completed
+2. **追加图片到已有记录**：追加图片后，VL 已配置时入队；未配置时直接标记 Completed
+3. **重置记录状态**：管理员重置上传记录状态为 Pending 时入队
 4. **服务启动恢复**：Worker 启动时，查询所有 Pending 状态的记录入队
 
 ## 3. 上传记录状态流转
@@ -48,8 +48,8 @@ Returned(5) ← 管理员退回操作
 ### 3.1 状态流转规则
 
 - **Pending → Processing**：Worker 取出记录后立即标记，防止重复消费
-- **Processing → Completed**：分析完成（无论VL是否成功，均标记Completed）
-- **Processing → Failed**：分析过程抛出未捕获异常
+- **Processing → Completed**：分析完成（VL 分析返回 skipped 或无分组时标记 Completed）
+- **Processing → Failed**：分析过程抛出未捕获异常（如 VL API 调用失败）
 - **Completed/Failed → Pending**：管理员重置状态后可重新入队
 
 ### 3.2 并发控制
@@ -99,7 +99,6 @@ while (!cancellationToken.IsCancellationRequested)
    - 按 imageIndices 筛选图片路径
    - 调用 mistakeSubmitter.SubmitMistakeUploadAsync
    - 单组失败不影响其他组，记录警告日志
-   - CreateEvenIfExists=true（允许同一上传记录创建多条错题）
 
 5. 标记 Completed
    - 最多重试 3 次（乐观并发）
@@ -111,9 +110,8 @@ while (!cancellationToken.IsCancellationRequested)
 ### 4.4 VL 未配置时的行为
 
 当 ApiKey 为空时：
-- Worker 仍正常运行
-- 取出记录后直接标记为 Completed
-- 记录日志："VL not configured, marking as Completed for admin manual handling"
+- `ImageUploadDomainService` 在创建/追加上传记录时直接标记为 Completed，不入队
+- Worker 仍正常运行，但不会收到这些记录
 - 等待管理员手动处理
 
 ## 5. 服务注册
@@ -169,7 +167,6 @@ Worker 通过 `IMistakeSubmitter` 接口调用 Mistake 服务的 gRPC 接口：
 | `selectedImagePaths`（按 group.ImageIndices 筛选） | `imagePaths` |
 | `group.Description ?? record.Comments` | `comments` |
 | `record.Id.ToString()` | `sourceUploadId` |
-| 固定 `true` | `createEvenIfExists` |
 
 ### 6.3 GrpcMistakeSubmitter
 
@@ -181,6 +178,7 @@ Worker 通过 `IMistakeSubmitter` 接口调用 Mistake 服务的 gRPC 接口：
 |----------|----------|
 | OperationCanceledException | Worker 优雅退出 |
 | DbUpdateConcurrencyException | 跳过当前记录（被其他实例处理） |
-| VL API 调用失败 | 标记 Completed，等待手动处理 |
+| VL API 调用失败（抛异常） | 标记 Failed，记录错误日志 |
+| VL 分析返回 skipped/无分组 | 标记 Completed，等待手动处理 |
 | 单组错题创建失败 | 记录警告，继续处理其他组 |
 | 未捕获异常 | 标记 Failed，记录错误日志 |

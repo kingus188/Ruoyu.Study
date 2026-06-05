@@ -46,11 +46,9 @@ public class VlUploadAnalyzer : IUploadAnalyzer
             };
         }
 
-        var imagesToAnalyze = imagePaths.Take(_options.MaxImagesPerRequest).ToList();
-
         try
         {
-            var imageDataList = await LoadImagesAsBase64Async(imagesToAnalyze);
+            var imageDataList = await LoadImagesAsBase64Async(imagePaths);
 
             if (imageDataList.Count == 0)
             {
@@ -71,7 +69,7 @@ public class VlUploadAnalyzer : IUploadAnalyzer
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "VL analysis failed for student {StudentId} with {ImageCount} images", studentId, imagesToAnalyze.Count);
+            _logger.LogError(ex, "VL analysis failed for student {StudentId} with {ImageCount} images", studentId, imagePaths.Count);
             return new AnalysisResult
             {
                 Groups = new List<ImageGroup>(),

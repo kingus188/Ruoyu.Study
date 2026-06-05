@@ -10,13 +10,11 @@
 
 ### 1.2 请求限制
 
-- 限制单次请求最大图片数量（`MaxImagesPerRequest`），防止资源耗尽
 - 设置请求超时时间（`RequestTimeoutSeconds`），防止长时间阻塞
 - API 响应大小限制（`MaxTokens`），控制输出规模
 
 ### 1.3 输入验证
 
-- 图片路径安全检查，防止路径遍历攻击
 - 响应内容严格 JSON 解析，防止注入
 - 输出数据范围验证：学科 1-9，年级 1-12
 
@@ -24,7 +22,6 @@
 
 ### 2.1 图片处理
 
-- 限制单次分析的图片数量（默认 5 张）
 - 使用 Base64 编码直接传输，避免额外文件操作
 
 ### 2.2 异步处理
@@ -35,11 +32,13 @@
 ### 2.3 缓存策略
 
 - 已分析的图片不会重复分析（通过上传记录状态判断）
-- 失败记录会延迟重试，避免频繁调用
+- 失败记录需管理员手动重置状态后才会重新入队
 
 ## 3. 监控与可观测性
 
 ### 3.1 指标
+
+> **注意**：以下指标为规划中的监控项，当前尚未实现。
 
 | 指标 | 类型 | 说明 |
 |------|------|------|
@@ -53,11 +52,16 @@
 
 | 关键字 | 级别 | 说明 |
 |--------|------|------|
-| `VL analysis failed` | Error | 分析失败 |
-| `VL analysis API returned` | Information | API 响应状态 |
+| `VL analysis failed` | Error | 分析整体失败（异常） |
+| `VL analysis API returned` | Warning | API 返回非成功状态码 |
 | `Retrying VL analysis` | Information | 重试操作 |
-| `Failed to load image` | Warning | 图片加载失败 |
+| `Failed to load image` | Warning | 单张图片加载失败 |
 | `Failed to parse VL API response` | Warning | 响应解析失败 |
+| `No image paths provided` | Warning | 无图片路径 |
+| `No image data could be loaded` | Warning | 所有图片加载失败 |
+| `VL API returned empty choices` | Warning | API 返回空 choices |
+| `VL API returned empty message content` | Warning | API 返回空内容 |
+| `Failed to extract groups JSON` | Warning | 无法提取分组 JSON |
 
 ## 4. 扩展点
 
