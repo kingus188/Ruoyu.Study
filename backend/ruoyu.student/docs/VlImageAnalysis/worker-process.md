@@ -91,6 +91,7 @@ while (!cancellationToken.IsCancellationRequested)
 
 3. VL 分析（如果已配置）
    - 调用 analyzer.AnalyzeAsync(studentId, imagePaths)
+   - 分析过程为整体操作：任一图片加载失败或 API 调用失败，整体分析失败
    - skipped=true → 标记 Completed，等待手动处理
    - HasGroups=true → 逐组创建错题
    - HasGroups=false → 标记 Completed，等待手动处理

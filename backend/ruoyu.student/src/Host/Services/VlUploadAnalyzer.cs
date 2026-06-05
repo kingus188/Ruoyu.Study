@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -12,6 +13,8 @@ using Microsoft.Extensions.Options;
 using Ruoyu.Study.Common.Constants;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Domain.Services;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Processing;
 
 namespace Ruoyu.Study.Student.Host.Services;
 
@@ -34,6 +37,8 @@ public class VlUploadAnalyzer : IUploadAnalyzer
         _logger = logger;
     }
 
+    private const int MaxImageLongSide = 768;
+
     public async Task<AnalysisResult> AnalyzeAsync(string studentId, List<string> imagePaths)
     {
         if (imagePaths == null || imagePaths.Count == 0)
@@ -46,72 +51,58 @@ public class VlUploadAnalyzer : IUploadAnalyzer
             };
         }
 
-        try
-        {
-            var imageDataList = await LoadImagesAsBase64Async(imagePaths);
+        var imageDataList = await LoadImagesAsBase64Async(imagePaths);
 
-            if (imageDataList.Count == 0)
-            {
-                _logger.LogWarning("No image data could be loaded for analysis");
-                return new AnalysisResult
-                {
-                    Groups = new List<ImageGroup>(),
-                    Skipped = true
-                };
-            }
+        var prompt = BuildPrompt(imagePaths.Count);
+        var requestBody = BuildRequestBody(prompt, imageDataList);
 
-            var prompt = BuildPrompt(imagePaths.Count);
-            var requestBody = BuildRequestBody(prompt, imageDataList);
+        var responseContent = await SendRequestWithRetryAsync(requestBody);
 
-            var responseContent = await SendRequestWithRetryAsync(requestBody);
-
-            return ParseResponse(responseContent, imagePaths.Count);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "VL analysis failed for student {StudentId} with {ImageCount} images", studentId, imagePaths.Count);
-            return new AnalysisResult
-            {
-                Groups = new List<ImageGroup>(),
-                Skipped = false
-            };
-        }
+        return ParseResponse(responseContent, imagePaths.Count);
     }
 
     private async Task<List<string>> LoadImagesAsBase64Async(List<string> imagePaths)
     {
         var results = new List<string>();
-        foreach (var path in imagePaths)
+        for (int i = 0; i < imagePaths.Count; i++)
         {
+            var path = imagePaths[i];
             try
             {
                 using var stream = await _ossService.DownloadAsync(path);
                 using var ms = new MemoryStream();
                 await stream.CopyToAsync(ms);
                 var bytes = ms.ToArray();
-                var base64 = Convert.ToBase64String(bytes);
-                var mimeType = GetMimeType(path);
+
+                var compressedBytes = CompressImage(bytes);
+                var base64 = Convert.ToBase64String(compressedBytes);
+                var mimeType = "image/jpeg"; // 压缩后统一为 JPEG
                 results.Add($"data:{mimeType};base64,{base64}");
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to load image from OSS: {Path}", path);
+                throw new InvalidOperationException($"Failed to load image {i} from OSS: {path}", ex);
             }
         }
         return results;
     }
 
-    private static string GetMimeType(string path)
+    private static byte[] CompressImage(byte[] imageData)
     {
-        var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
-        return ext switch
+        using var image = SixLabors.ImageSharp.Image.Load(imageData);
+
+        if (image.Width > MaxImageLongSide || image.Height > MaxImageLongSide)
         {
-            ".png" => "image/png",
-            ".gif" => "image/gif",
-            ".webp" => "image/webp",
-            ".bmp" => "image/bmp",
-            _ => "image/jpeg"
-        };
+            image.Mutate(x => x.Resize(new ResizeOptions
+            {
+                Size = new SixLabors.ImageSharp.Size(MaxImageLongSide, MaxImageLongSide),
+                Mode = ResizeMode.Max
+            }));
+        }
+
+        using var ms = new MemoryStream();
+        image.SaveAsJpeg(ms, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = 85 });
+        return ms.ToArray();
     }
 
     private static string BuildPrompt(int totalImageCount)
