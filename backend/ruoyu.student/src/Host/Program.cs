@@ -8,6 +8,8 @@ using Ruoyu.Study.Student.Database.Repositories;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
 using Ruoyu.Study.Student.Host.Services;
+using Ruoyu.Study.Student.Host.Services.ImageUpload;
+using Ruoyu.Study.Student.Host.Services.VlImageAnalysis;
 using Ruoyu.Study.Student.Service;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -46,14 +48,12 @@ else
 }
 
 builder.Services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
-builder.Services.AddScoped<ICheckInRepository, CheckInRepository>();
 builder.Services.AddScoped<IStudentUserMappingRepository, StudentUserMappingRepository>();
 builder.Services.AddScoped<IStudentOpenSubjectRepository, StudentOpenSubjectRepository>();
 builder.Services.AddScoped<IImageUploadRecordRepository, ImageUploadRecordRepository>();
 builder.Services.AddScoped<IImageFingerprintRepository, ImageFingerprintRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
-builder.Services.AddScoped<CheckInDomainService>();
 builder.Services.AddScoped<StudentProfileDomainService>();
 builder.Services.AddScoped<StudentUserMappingDomainService>();
 builder.Services.AddScoped<StudentOpenSubjectDomainService>();
