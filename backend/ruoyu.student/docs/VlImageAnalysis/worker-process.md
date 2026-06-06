@@ -183,3 +183,28 @@ Worker 通过 `IMistakeSubmitter` 接口调用 Mistake 服务的 gRPC 接口：
 | VL 分析返回 skipped/无分组 | 标记 Completed，等待手动处理 |
 | 单组错题创建失败 | 记录警告，继续处理其他组 |
 | 未捕获异常 | 标记 Failed，记录错误日志 |
+
+## 8. DispatchRetryWorker 分发重试后台服务（已禁用）
+
+### 8.1 概述
+
+DispatchRetryWorker 原本设计用于重试失败的错题分发任务，但该功能已被禁用。
+
+### 8.2 禁用原因
+
+由于系统采用 VL 自动分析 + 管理员手动分配的模式，不再需要分发重试机制。
+
+### 8.3 当前状态
+
+- 代码保留但无实际功能
+- 每次执行仅记录调试日志，不执行任何操作
+- 未来如有需要可重新启用
+
+```csharp
+private async Task RetryPendingDispatchesAsync(CancellationToken cancellationToken)
+{
+    // 不再使用这个重试功能，因为现在由管理员手动分配
+    _logger.LogDebug("Dispatch retry worker is disabled, no action taken");
+    await Task.CompletedTask;
+}
+```
