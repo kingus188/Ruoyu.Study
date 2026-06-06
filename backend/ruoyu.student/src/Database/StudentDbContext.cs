@@ -10,8 +10,6 @@ public class StudentDbContext : DbContext
     }
 
     public DbSet<StudentProfileEntity> StudentProfiles { get; set; } = null!;
-    public DbSet<CheckInEntity> CheckIns { get; set; } = null!;
-    public DbSet<CheckInItemEntity> CheckInItems { get; set; } = null!;
     public DbSet<StudentUserMappingEntity> StudentUserMappings { get; set; } = null!;
     public DbSet<StudentOpenSubjectEntity> StudentOpenSubjects { get; set; } = null!;
     public DbSet<ImageUploadRecordEntity> ImageUploadRecords { get; set; } = null!;
@@ -36,19 +34,7 @@ public class StudentDbContext : DbContext
                   .OnDelete(DeleteBehavior.Cascade);
         });
 
-        modelBuilder.Entity<CheckInEntity>(entity =>
-        {
-            entity.HasIndex(e => new { e.StudentId, e.Date }).IsUnique();
-            entity.HasMany<CheckInItemEntity>()
-                  .WithOne(i => i.CheckIn)
-                  .HasForeignKey(i => i.CheckInId)
-                  .OnDelete(DeleteBehavior.Cascade);
-        });
 
-        modelBuilder.Entity<CheckInItemEntity>(entity =>
-        {
-            entity.HasIndex(e => e.CheckInId);
-        });
 
         modelBuilder.Entity<StudentOpenSubjectEntity>(entity =>
         {

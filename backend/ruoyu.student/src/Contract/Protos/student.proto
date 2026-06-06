@@ -14,11 +14,7 @@ message IdRequest {
   string id = 1;
 }
 
-enum CheckInItemType {
-  SPELLING = 0;
-  MEANING = 1;
-  RECITATION = 2;
-}
+
 
 enum Grade {
   GRADE_UNSPECIFIED = 0;
@@ -68,15 +64,6 @@ enum OssBucket {
 
 // ========== Service Definition ==========
 service StudentLearningGrpcService {
-  // Daily Check-In
-  rpc CreateDailyCheckIn(CreateDailyCheckInRequest) returns (DailyCheckInDto);
-  rpc CompleteCheckIn(CompleteCheckInRequest) returns (BoolResponse);
-  rpc GetConsecutiveDays(IdRequest) returns (ConsecutiveDaysResponse);
-  rpc GetCheckInCalendar(GetCheckInCalendarRequest) returns (CheckInCalendarResponse);
-  rpc GetTodayCheckInStatus(IdRequest) returns (TodayCheckInStatusResponse);
-
-  // Learning Stats
-  rpc GetLearningStats(IdRequest) returns (LearningStatsResponse);
 
   // Image Upload
   rpc UploadImages(UploadImagesRequest) returns (UploadImagesResponse);
@@ -126,71 +113,7 @@ service StudentManagementGrpcService {
   rpc GetAllUploadRecords(GetAllUploadRecordsRequest) returns (UploadRecordsPageResult);
 }
 
-// ========== CheckIn Messages ==========
-message CreateDailyCheckInRequest {
-  string student_id = 1;
-  string date = 2;
-}
 
-message DailyCheckInDto {
-  string check_in_id = 1;
-  string student_id = 2;
-  string date = 3;
-  repeated CheckInItem items = 4;
-  bool is_completed = 5;
-  string created_at = 6;
-}
-
-message CheckInItem {
-  string item_id = 1;
-  CheckInItemType type = 2;
-  bool is_completed = 3;
-  string completed_at = 4;
-}
-
-message CompleteCheckInRequest {
-  string check_in_id = 1;
-  string item_id = 2;
-}
-
-message ConsecutiveDaysResponse {
-  int32 consecutive_days = 1;
-  int32 total_check_ins = 2;
-  int32 longest_streak = 3;
-}
-
-message GetCheckInCalendarRequest {
-  string student_id = 1;
-  int32 year = 2;
-  int32 month = 3;
-}
-
-message CheckInCalendarResponse {
-  repeated CheckInDay days = 1;
-}
-
-message CheckInDay {
-  string date = 1;
-  bool is_checked_in = 2;
-  bool is_completed = 3;
-  int32 completed_items = 4;
-  int32 total_items = 5;
-}
-
-message TodayCheckInStatusResponse {
-  bool has_check_in = 1;
-  bool is_completed = 2;
-  int32 completed_items = 3;
-  int32 total_items = 4;
-  string check_in_id = 5;
-}
-
-// ========== Stats Messages ==========
-message LearningStatsResponse {
-  string student_id = 1;
-  int32 total_check_ins = 2;
-  int32 consecutive_days = 3;
-}
 
 // ========== Student Management Messages ==========
 message StudentDto {
