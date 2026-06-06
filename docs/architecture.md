@@ -102,6 +102,7 @@ graph TB
 | ruoyu.homework | `backend/ruoyu.homework` | gRPC :5008, HTTP :5009 | SQLite `ruoyu_study_homework.db` | 作业管理服务 |
 | ruoyu.questionBank | `backend/ruoyu.questionBank` | gRPC | SQLite `ruoyu_study_questionbank.db` | 题库与知识点服务 |
 | ruoyu.vocabulary | `backend/ruoyu.vocabulary` | HTTP :20100 | 文件存储 | 词汇书与单词服务 |
+| ruoyu.docretrieval | `backend/ruoyu.docretrieval` | gRPC :5011, HTTP :5012 | PostgreSQL `ruoyu_study_docretrieval` | 文档检索服务（含 Web 管理界面） |
 
 ### 3.2 Portal API 层
 
@@ -410,6 +411,8 @@ sequenceDiagram
 | 5008 | Homework | gRPC | 内部 |
 | 5009 | Homework | HTTP | 内部 |
 | 5010 | Identity Admin API | HTTP | 内部 |
+| 5011 | DocRetrieval | gRPC | 内部 |
+| 5012 | DocRetrieval Web Admin | HTTP | 内部 |
 | 5020 | Admin Portal API | HTTP | 对外 |
 | 5173 | 用户门户前端 | HTTP | 对外 |
 | 5174 | 教师门户前端 | HTTP | 对外 |
@@ -440,6 +443,9 @@ sequenceDiagram
 | Student | SeaweedFS | S3 API | 8333 |
 | Mistake | SeaweedFS | S3 API | 8333 |
 | QuestionBank | SeaweedFS | S3 API | 8333 |
+| DocRetrieval | SeaweedFS | S3 API | 8333 |
+| DocRetrieval | OpenSearch | HTTP | 9200 |
+| DocRetrieval | Qdrant | HTTP | 6333 |
 
 ---
 

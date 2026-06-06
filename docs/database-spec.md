@@ -18,6 +18,7 @@
 | `ruoyu_mistake` | 错题本 | PostgreSQL | ruoyu.mistake | [ruoyu.mistake/docs/database.md](../backend/ruoyu.mistake/docs/database.md) |
 | `ruoyu_homework` | 作业管理 | SQLite | ruoyu.homework | (待补充) |
 | `ruoyu_vocabulary` | 词汇本 | SQLite | ruoyu.vocabulary | (待补充) |
+| `ruoyu_study_docretrieval` | 文档检索 | PostgreSQL | ruoyu.docretrieval | [ruoyu.docretrieval/docs/spec.md](../backend/ruoyu.docretrieval/docs/spec.md) |
 | `ruoyu_teacher` | 教师账户管理 | PostgreSQL | Teacher Portal | [teacher_portal/docs/database.md](../teacher_portal/docs/database.md) |
 | `ruoyu_admin` | 管理员审计 | PostgreSQL | Admin Portal | (见 Admin Portal 文档) |
 
