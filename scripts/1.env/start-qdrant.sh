@@ -1,0 +1,33 @@
+#!/bin/bash
+set -e
+
+IMAGE_NAME="qdrant/qdrant:v1.14.1"
+CONTAINER_NAME="ruoyu-qdrant"
+VOLUME_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/data"
+NETWORK_NAME="ruoyu-net"
+
+docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
+
+if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
+    echo "Container is already running, stopping it..."; docker stop "$CONTAINER_NAME"
+fi
+if [ -n "$(docker ps -aq --filter "name=^/${CONTAINER_NAME}$")" ]; then
+    echo "Removing old container..."; docker rm "$CONTAINER_NAME"
+fi
+
+mkdir -p "${VOLUME_PATH}"
+
+docker run -d \
+  --name "$CONTAINER_NAME" \
+  --restart unless-stopped \
+  --network "$NETWORK_NAME" \
+  -e TZ=Asia/Shanghai \
+  -v "${VOLUME_PATH}":/qdrant/storage \
+  "$IMAGE_NAME"
+
+echo "${CONTAINER_NAME} started"
+echo "-> Network: ${NETWORK_NAME}"
+echo "-> Image: ${IMAGE_NAME}"
+echo "-> gRPC: port 6334 (internal only)"
+echo "-> HTTP: port 6333 (internal only)"
+echo "=== Real-time Logs ==="; docker logs -f -t "$CONTAINER_NAME"
