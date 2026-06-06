@@ -21,6 +21,8 @@ docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
+  -p 6333:6333 \
+  -p 6334:6334 \
   -e TZ=Asia/Shanghai \
   -v "${VOLUME_PATH}":/qdrant/storage \
   "$IMAGE_NAME"
@@ -28,6 +30,6 @@ docker run -d \
 echo "${CONTAINER_NAME} started"
 echo "-> Network: ${NETWORK_NAME}"
 echo "-> Image: ${IMAGE_NAME}"
-echo "-> gRPC: port 6334 (internal only)"
-echo "-> HTTP: port 6333 (internal only)"
+echo "-> gRPC: port 6334 (host:6334 -> container:6334)"
+echo "-> HTTP: port 6333 (host:6333 -> container:6333)"
 echo "=== Real-time Logs ==="; docker logs -f -t "$CONTAINER_NAME"

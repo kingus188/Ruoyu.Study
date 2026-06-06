@@ -16,7 +16,7 @@ OSS_BUCKET="ruoyu-study"
 
 POSTGRES_HOST="ruoyu-postgres"
 POSTGRES_PORT="5432"
-POSTGRES_DB="ruoyu_docretrieval"
+POSTGRES_DB="ruoyu_study_docretrieval"
 POSTGRES_USER="postgres"
 POSTGRES_PASSWORD="postgres"
 
@@ -52,7 +52,9 @@ docker run -d \
   -e Oss__SecretKey="${OSS_SECRET_KEY}" \
   -e Oss__BucketName="${OSS_BUCKET}" \
   -e OpenSearch__Url="${OPENSEARCH_URL}" \
+  -e OpenSearch__IndexName="docretrieval-segments" \
   -e Qdrant__Url="${QDRANT_URL}" \
+  -e Qdrant__CollectionName="docretrieval_segments" \
   -e Embedding__ApiUrl="${EMBEDDING_API_URL}" \
   -e Embedding__ApiKey="${EMBEDDING_API_KEY}" \
   -e Embedding__Model="${EMBEDDING_MODEL}" \

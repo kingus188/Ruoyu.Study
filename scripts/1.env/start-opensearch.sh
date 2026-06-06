@@ -24,6 +24,7 @@ docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
+  -p 9200:9200 \
   -e TZ=Asia/Shanghai \
   -e "DISABLE_SECURITY_PLUGIN=${DISABLE_SECURITY_PLUGIN}" \
   -e "discovery.type=single-node" \
@@ -35,5 +36,5 @@ echo "${CONTAINER_NAME} started"
 echo "-> Network: ${NETWORK_NAME}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "-> Security plugin disabled (internal network)"
-echo "-> HTTP: port 9200 (internal only)"
+echo "-> HTTP: port 9200 (host:9200 -> container:9200)"
 echo "=== Real-time Logs ==="; docker logs -f -t "$CONTAINER_NAME"
