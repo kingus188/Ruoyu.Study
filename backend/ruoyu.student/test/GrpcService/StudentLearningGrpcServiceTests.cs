@@ -1,0 +1,360 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Grpc.Core;
+using Moq;
+using Ruoyu.Study.Common.Oss;
+using Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.Student.Database.Repositories;
+using Ruoyu.Study.Student.Domain.Models;
+using Ruoyu.Study.Student.Domain.Repositories;
+using Ruoyu.Study.Student.Domain.Services;
+using Ruoyu.Study.Student.Service;
+using Xunit;
+using DomainUploadStatus = Ruoyu.Study.Student.Domain.Services.UploadStatus;
+using ProtoUploadStatus = Ruoyu.Study.Student.Contract.Protos.UploadStatus;
+
+namespace Ruoyu.Study.Student.Domain.Tests;
+
+public class StudentLearningGrpcServiceTests : IDisposable
+{
+    private readonly TestDbContextHelper _dbHelper;
+    private readonly ImageUploadRecordRepository _uploadRecordRepo;
+    private readonly ImageFingerprintRepository _fingerprintRepo;
+    private readonly UnitOfWork _unitOfWork;
+    private readonly Mock<IOssService> _ossServiceMock;
+
+    public StudentLearningGrpcServiceTests()
+    {
+        _dbHelper = new TestDbContextHelper();
+        _uploadRecordRepo = new ImageUploadRecordRepository(_dbHelper.Context);
+        _fingerprintRepo = new ImageFingerprintRepository(_dbHelper.Context);
+        _unitOfWork = new UnitOfWork(_dbHelper.Context);
+        _ossServiceMock = new Mock<IOssService>();
+    }
+
+    public void Dispose() => _dbHelper.Dispose();
+
+    private ServerCallContext CreateContext()
+    {
+        return TestServerCallContextImpl.Create(
+            requestHeaders: new Metadata(),
+            cancellationToken: CancellationToken.None);
+    }
+
+    private StudentLearningServiceImpl CreateService()
+    {
+        var mockAnalyzer = new Mock<IUploadAnalyzer>();
+        mockAnalyzer.Setup(x => x.AnalyzeAsync(It.IsAny<string>(), It.IsAny<List<string>>()))
+            .ReturnsAsync(new AnalysisResult { Groups = new List<ImageGroup>(), Skipped = true });
+
+        var mockDispatcher = new Mock<IUploadDispatcher>();
+        mockDispatcher.Setup(x => x.IsHomeworkServiceAvailableAsync()).ReturnsAsync(true);
+        mockDispatcher.Setup(x => x.IsMistakeServiceAvailableAsync()).ReturnsAsync(true);
+
+        return new StudentLearningServiceImpl(
+            new ImageUploadDomainService(
+                _uploadRecordRepo,
+                _fingerprintRepo,
+                _unitOfWork,
+                _ossServiceMock.Object,
+                Mock.Of<IUploadAnalysisQueue>(),
+                mockDispatcher.Object,
+                Microsoft.Extensions.Options.Options.Create(new VlAnalyzerOptions()),
+                Mock.Of<Microsoft.Extensions.Logging.ILogger<ImageUploadDomainService>>()));
+    }
+
+    private async Task<ImageUploadRecordModel> SeedRecordAsync(string studentId, List<string> paths, int status = 1)
+    {
+        var record = new ImageUploadRecordModel
+        {
+            Id = Guid.NewGuid(),
+            StudentId = studentId,
+            Status = status,
+            ImagePaths = paths,
+            ImageRotations = new List<int>(),
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+        await _uploadRecordRepo.AddAsync(record);
+        await _unitOfWork.SaveChangesAsync();
+        return record;
+    }
+
+    #region UploadImages Tests
+
+    [Fact]
+    public async Task UploadImages_WhenStudentIdIsEmpty_ShouldThrowInvalidArgument()
+    {
+        var service = CreateService();
+        var request = new UploadImagesRequest
+        {
+            StudentId = "",
+            Comments = "Test"
+        };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.UploadImages(request, CreateContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task UploadImages_WhenNoImages_ShouldThrowInvalidArgument()
+    {
+        var service = CreateService();
+        var request = new UploadImagesRequest
+        {
+            StudentId = "student-1",
+            Comments = "Test"
+            // No images
+        };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.UploadImages(request, CreateContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
+        Assert.Contains("image", ex.Status.Detail.ToLower());
+    }
+
+    #endregion
+
+    #region GetUploadRecord Tests
+
+    [Fact]
+    public async Task GetUploadRecord_WhenRecordExists_ShouldReturnRecord()
+    {
+        var service = CreateService();
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" });
+
+        var request = new GetUploadRecordRequest
+        {
+            RecordId = record.Id.ToString(),
+            StudentId = "student-1"
+        };
+
+        var response = await service.GetUploadRecord(request, CreateContext());
+
+        Assert.Equal(record.Id.ToString(), response.Id);
+        Assert.Equal("student-1", response.StudentId);
+    }
+
+    [Fact]
+    public async Task GetUploadRecord_WhenRecordNotFound_ShouldThrowNotFound()
+    {
+        var service = CreateService();
+        var request = new GetUploadRecordRequest
+        {
+            RecordId = Guid.NewGuid().ToString(),
+            StudentId = "student-1"
+        };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.GetUploadRecord(request, CreateContext()));
+
+        Assert.Equal(StatusCode.NotFound, ex.StatusCode);
+    }
+
+    #endregion
+
+    #region DeleteUploadRecord Tests
+
+    [Fact]
+    public async Task DeleteUploadRecord_WhenRecordExistsAndPending_ShouldDelete()
+    {
+        var service = CreateService();
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" });
+
+        var request = new DeleteUploadRecordRequest
+        {
+            RecordId = record.Id.ToString(),
+            StudentId = "student-1"
+        };
+
+        var response = await service.DeleteUploadRecord(request, CreateContext());
+
+        Assert.True(response.Success);
+    }
+
+    [Fact]
+    public async Task DeleteUploadRecord_WhenProcessing_ShouldFail()
+    {
+        var service = CreateService();
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" }, (int)DomainUploadStatus.Processing);
+
+        var request = new DeleteUploadRecordRequest
+        {
+            RecordId = record.Id.ToString(),
+            StudentId = "student-1"
+        };
+
+        var response = await service.DeleteUploadRecord(request, CreateContext());
+
+        Assert.False(response.Success);
+    }
+
+    #endregion
+
+    #region ResetUploadRecordStatus Tests
+
+    [Fact]
+    public async Task ResetUploadRecordStatus_WhenRecordExists_ShouldResetStatus()
+    {
+        var service = CreateService();
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" }, (int)DomainUploadStatus.Failed);
+
+        var request = new ResetUploadRecordStatusRequest
+        {
+            RecordId = record.Id.ToString(),
+            StudentId = "student-1",
+            TargetStatus = ProtoUploadStatus.Pending
+        };
+
+        var response = await service.ResetUploadRecordStatus(request, CreateContext());
+
+        Assert.True(response.Success);
+    }
+
+    #endregion
+
+    #region MarkUploadRecordCompleted Tests
+
+    [Fact]
+    public async Task MarkUploadRecordCompleted_WhenRecordExists_ShouldMarkCompleted()
+    {
+        var service = CreateService();
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" });
+
+        var request = new MarkUploadRecordCompletedRequest
+        {
+            RecordId = record.Id.ToString(),
+            StudentId = "student-1"
+        };
+
+        var response = await service.MarkUploadRecordCompleted(request, CreateContext());
+
+        Assert.True(response.Success);
+    }
+
+    #endregion
+
+    #region CheckImagesExist Tests
+
+    [Fact]
+    public async Task CheckImagesExist_WhenHashesExist_ShouldReturnExistenceInfo()
+    {
+        var service = CreateService();
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" });
+
+        // Add fingerprint using AddRangeAsync
+        var fingerprint = new ImageFingerprintModel
+        {
+            Id = Guid.NewGuid(),
+            Hash = "abc123",
+            StudentId = "student-1",
+            UploadRecordId = record.Id,
+            ImageIndex = 0,
+            OssPath = "uploads/s1/test.jpg",
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        await _fingerprintRepo.AddRangeAsync(new List<ImageFingerprintModel> { fingerprint });
+        await _unitOfWork.SaveChangesAsync();
+
+        var request = new CheckImagesExistRequest
+        {
+            StudentId = "student-1"
+        };
+        request.ImageHashes.Add("abc123");
+
+        var response = await service.CheckImagesExist(request, CreateContext());
+
+        Assert.Single(response.Items);
+        Assert.True(response.Items[0].Exists);
+    }
+
+    #endregion
+
+    #region RotateUploadImage Tests
+
+    [Fact]
+    public async Task RotateUploadImage_WhenInvalidImageIndex_ShouldReturnFalse()
+    {
+        var service = CreateService();
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" });
+
+        var request = new RotateUploadImageRequest
+        {
+            RecordId = record.Id.ToString(),
+            StudentId = "student-1",
+            ImageIndex = 99,  // Invalid index
+            Rotation = 1
+        };
+
+        var response = await service.RotateUploadImage(request, CreateContext());
+
+        Assert.False(response.Success);
+    }
+
+    [Fact]
+    public async Task RotateUploadImage_WhenInvalidRotation_ShouldReturnFalse()
+    {
+        var service = CreateService();
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" });
+
+        var request = new RotateUploadImageRequest
+        {
+            RecordId = record.Id.ToString(),
+            StudentId = "student-1",
+            ImageIndex = 0,
+            Rotation = 5  // Invalid rotation (should be 0, 1, 2, or 3)
+        };
+
+        var response = await service.RotateUploadImage(request, CreateContext());
+
+        Assert.False(response.Success);
+    }
+
+    [Fact]
+    public async Task RotateUploadImage_WhenRotationZero_ShouldSucceed()
+    {
+        var service = CreateService();
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" });
+
+        var request = new RotateUploadImageRequest
+        {
+            RecordId = record.Id.ToString(),
+            StudentId = "student-1",
+            ImageIndex = 0,
+            Rotation = 0  // 0 degrees = no rotation
+        };
+
+        var response = await service.RotateUploadImage(request, CreateContext());
+
+        Assert.True(response.Success);
+    }
+
+    #endregion
+
+    #region MarkUploadRecordAsReturned Tests
+
+    [Fact]
+    public async Task MarkUploadRecordAsReturned_WhenRecordExists_ShouldMarkReturned()
+    {
+        var service = CreateService();
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" });
+
+        var request = new MarkUploadRecordAsReturnedRequest
+        {
+            RecordId = record.Id.ToString(),
+            StudentId = "student-1",
+            Comments = "Returned for review"
+        };
+
+        var response = await service.MarkUploadRecordAsReturned(request, CreateContext());
+
+        Assert.True(response.Success);
+    }
+
+    #endregion
+}
