@@ -11,7 +11,7 @@ using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
-using Ruoyu.Study.Student.Host.Services;
+using Ruoyu.Study.Student.Host.Services.VlImageAnalysis;
 using Xunit;
 
 namespace Ruoyu.Study.Student.Domain.Tests;

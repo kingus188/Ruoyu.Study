@@ -16,7 +16,6 @@ public class TestBase : IDisposable
 {
     protected StudentDbContext _dbContext;
     protected IStudentProfileRepository _profileRepository;
-    protected ICheckInRepository _checkInRepository;
     protected IStudentUserMappingRepository _mappingRepository;
     protected IImageUploadRecordRepository _imageUploadRecordRepository;
     protected IImageFingerprintRepository _imageFingerprintRepository;
@@ -37,7 +36,6 @@ public class TestBase : IDisposable
         _dbContext.Database.EnsureCreated();
 
         _profileRepository = new StudentProfileRepository(_dbContext);
-        _checkInRepository = new CheckInRepository(_dbContext);
         _mappingRepository = new StudentUserMappingRepository(_dbContext);
         _imageUploadRecordRepository = new ImageUploadRecordRepository(_dbContext);
         _imageFingerprintRepository = new ImageFingerprintRepository(_dbContext);
