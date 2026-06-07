@@ -18,6 +18,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
     private readonly IImageFingerprintRepository _fingerprintRepository;
     private readonly IOssService _ossService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IUploadAnalyzer _uploadAnalyzer;
 
     public StudentManagementGrpcServiceImpl(
         StudentProfileDomainService profileService,
@@ -26,7 +27,8 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         IImageUploadRecordRepository uploadRecordRepository,
         IImageFingerprintRepository fingerprintRepository,
         IOssService ossService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IUploadAnalyzer uploadAnalyzer)
     {
         _profileService = profileService;
         _mappingService = mappingService;
@@ -35,6 +37,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         _fingerprintRepository = fingerprintRepository;
         _ossService = ossService;
         _unitOfWork = unitOfWork;
+        _uploadAnalyzer = uploadAnalyzer;
     }
 
     public override async Task<StudentDto> CreateStudent(CreateStudentRequest request, ServerCallContext context)
@@ -425,4 +428,56 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         CreatedAt = model.CreatedAt == default ? string.Empty : model.CreatedAt.ToString("o"),
         UpdatedAt = model.UpdatedAt.HasValue ? model.UpdatedAt.Value.ToString("o") : string.Empty
     };
+
+    public override async Task<AnalyzeUploadRecordResponse> AnalyzeUploadRecord(AnalyzeUploadRecordRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
+
+        var record = await _uploadRecordRepository.GetByIdAsync(recordId).ConfigureAwait(false);
+        if (record == null)
+            throw new RpcException(new Status(StatusCode.NotFound, "Upload record not found"));
+
+        if (record.ImagePaths == null || record.ImagePaths.Count == 0)
+            return new AnalyzeUploadRecordResponse
+            {
+                Success = true,
+                Skipped = true,
+                ErrorMessage = "该记录没有图片"
+            };
+
+        try
+        {
+            var analysisResult = await _uploadAnalyzer.AnalyzeAsync(record.StudentId, record.ImagePaths).ConfigureAwait(false);
+
+            var response = new AnalyzeUploadRecordResponse
+            {
+                Success = true,
+                Skipped = analysisResult.Skipped,
+                RawResponse = analysisResult.RawResponse ?? "",
+            };
+
+            foreach (var group in analysisResult.Groups)
+            {
+                var protoGroup = new AnalyzeImageGroup
+                {
+                    Subject = group.Subject,
+                    Grade = group.Grade,
+                    Description = group.Description ?? "",
+                };
+                protoGroup.ImageIndices.AddRange(group.ImageIndices);
+                response.Groups.Add(protoGroup);
+            }
+
+            return response;
+        }
+        catch (Exception ex)
+        {
+            return new AnalyzeUploadRecordResponse
+            {
+                Success = false,
+                ErrorMessage = ex.Message,
+            };
+        }
+    }
 }

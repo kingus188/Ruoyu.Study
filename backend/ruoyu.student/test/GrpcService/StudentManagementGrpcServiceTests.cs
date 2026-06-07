@@ -1,0 +1,252 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Grpc.Core;
+using Moq;
+using Ruoyu.Study.Common.Oss;
+using Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.Student.Database.Repositories;
+using Ruoyu.Study.Student.Domain.Models;
+using Ruoyu.Study.Student.Domain.Repositories;
+using Ruoyu.Study.Student.Domain.Services;
+using Ruoyu.Study.Student.Service;
+using Xunit;
+using DomainUploadStatus = Ruoyu.Study.Student.Domain.Services.UploadStatus;
+
+namespace Ruoyu.Study.Student.Domain.Tests;
+
+public class StudentManagementGrpcServiceTests : IDisposable
+{
+    private readonly TestDbContextHelper _dbHelper;
+    private readonly ImageUploadRecordRepository _uploadRecordRepo;
+    private readonly ImageFingerprintRepository _fingerprintRepo;
+    private readonly UnitOfWork _unitOfWork;
+
+    public StudentManagementGrpcServiceTests()
+    {
+        _dbHelper = new TestDbContextHelper();
+        _uploadRecordRepo = new ImageUploadRecordRepository(_dbHelper.Context);
+        _fingerprintRepo = new ImageFingerprintRepository(_dbHelper.Context);
+        _unitOfWork = new UnitOfWork(_dbHelper.Context);
+    }
+
+    public void Dispose() => _dbHelper.Dispose();
+
+    private ServerCallContext CreateContext()
+    {
+        return TestServerCallContextImpl.Create(
+            requestHeaders: new Metadata(),
+            cancellationToken: CancellationToken.None);
+    }
+
+    private StudentManagementGrpcServiceImpl CreateService(
+        IUploadAnalyzer? analyzer = null)
+    {
+        var mockProfileRepo = Mock.Of<IStudentProfileRepository>();
+        var mockMappingRepo = Mock.Of<IStudentUserMappingRepository>();
+        var mockOpenSubjectRepo = Mock.Of<IStudentOpenSubjectRepository>();
+
+        return new StudentManagementGrpcServiceImpl(
+            new StudentProfileDomainService(mockProfileRepo, mockMappingRepo, Mock.Of<IUnitOfWork>()),
+            new StudentUserMappingDomainService(mockMappingRepo, mockProfileRepo, Mock.Of<IUnitOfWork>()),
+            new StudentOpenSubjectDomainService(mockOpenSubjectRepo),
+            _uploadRecordRepo,
+            _fingerprintRepo,
+            Mock.Of<IOssService>(),
+            _unitOfWork,
+            analyzer ?? Mock.Of<IUploadAnalyzer>());
+    }
+
+    private async Task<ImageUploadRecordModel> SeedRecordAsync(string studentId, List<string> paths, int status = 1)
+    {
+        var record = new ImageUploadRecordModel
+        {
+            Id = Guid.NewGuid(),
+            StudentId = studentId,
+            Status = status,
+            ImagePaths = paths,
+            ImageRotations = new List<int>(),
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+        await _uploadRecordRepo.AddAsync(record);
+        await _unitOfWork.SaveChangesAsync();
+        return record;
+    }
+
+    [Fact]
+    public async Task AnalyzeUploadRecord_WhenRecordNotFound_ShouldThrowNotFound()
+    {
+        var service = CreateService();
+        var request = new AnalyzeUploadRecordRequest { RecordId = Guid.NewGuid().ToString() };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.AnalyzeUploadRecord(request, CreateContext()));
+
+        Assert.Equal(StatusCode.NotFound, ex.StatusCode);
+        Assert.Contains("not found", ex.Status.Detail);
+    }
+
+    [Fact]
+    public async Task AnalyzeUploadRecord_WhenInvalidGuidFormat_ShouldThrowInvalidArgument()
+    {
+        var service = CreateService();
+        var request = new AnalyzeUploadRecordRequest { RecordId = "not-a-guid" };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.AnalyzeUploadRecord(request, CreateContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task AnalyzeUploadRecord_WhenRecordHasNoImages_ShouldReturnSkipped()
+    {
+        var record = await SeedRecordAsync("s1", new List<string>());
+        var service = CreateService();
+        var request = new AnalyzeUploadRecordRequest { RecordId = record.Id.ToString() };
+
+        var response = await service.AnalyzeUploadRecord(request, CreateContext());
+
+        Assert.True(response.Success);
+        Assert.True(response.Skipped);
+        Assert.Equal("该记录没有图片", response.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task AnalyzeUploadRecord_WhenAnalyzerReturnsGroups_ShouldReturnGroups()
+    {
+        var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/1.jpg", "uploads/s1/2.jpg" });
+
+        var groups = new List<ImageGroup>
+        {
+            new ImageGroup { ImageIndices = new List<int> { 0 }, Subject = 1, Grade = 7, Description = "数学第一题" },
+            new ImageGroup { ImageIndices = new List<int> { 1 }, Subject = 3, Grade = 8, Description = "英语第二题" }
+        };
+        var analysisResult = new AnalysisResult
+        {
+            Groups = groups,
+            Skipped = false,
+            RawResponse = "{\"choices\":[{\"message\":{\"content\":\"test\"}}]}"
+        };
+
+        var mockAnalyzer = new Mock<IUploadAnalyzer>();
+        mockAnalyzer.Setup(x => x.AnalyzeAsync("s1", It.IsAny<List<string>>())).ReturnsAsync(analysisResult);
+
+        var service = CreateService(analyzer: mockAnalyzer.Object);
+        var request = new AnalyzeUploadRecordRequest { RecordId = record.Id.ToString() };
+
+        var response = await service.AnalyzeUploadRecord(request, CreateContext());
+
+        Assert.True(response.Success);
+        Assert.False(response.Skipped);
+        Assert.Equal(2, response.Groups.Count);
+        Assert.Equal(1, response.Groups[0].Subject);
+        Assert.Equal(7, response.Groups[0].Grade);
+        Assert.Equal("数学第一题", response.Groups[0].Description);
+        Assert.Single(response.Groups[0].ImageIndices);
+        Assert.Equal(0, response.Groups[0].ImageIndices[0]);
+        Assert.Equal("{\"choices\":[{\"message\":{\"content\":\"test\"}}]}", response.RawResponse);
+
+        mockAnalyzer.Verify(x => x.AnalyzeAsync("s1", It.IsAny<List<string>>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task AnalyzeUploadRecord_WhenAnalyzerReturnsEmptyGroups_ShouldReturnEmptyGroups()
+    {
+        var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/1.jpg" });
+
+        var analysisResult = new AnalysisResult
+        {
+            Groups = new List<ImageGroup>(),
+            Skipped = false,
+            RawResponse = "{\"choices\":[{\"message\":{\"content\":\"\"}}]}"
+        };
+
+        var mockAnalyzer = new Mock<IUploadAnalyzer>();
+        mockAnalyzer.Setup(x => x.AnalyzeAsync(It.IsAny<string>(), It.IsAny<List<string>>())).ReturnsAsync(analysisResult);
+
+        var service = CreateService(analyzer: mockAnalyzer.Object);
+        var request = new AnalyzeUploadRecordRequest { RecordId = record.Id.ToString() };
+
+        var response = await service.AnalyzeUploadRecord(request, CreateContext());
+
+        Assert.True(response.Success);
+        Assert.False(response.Skipped);
+        Assert.Empty(response.Groups);
+    }
+
+    [Fact]
+    public async Task AnalyzeUploadRecord_WhenAnalyzerThrows_ShouldReturnFailure()
+    {
+        var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/1.jpg" });
+
+        var mockAnalyzer = new Mock<IUploadAnalyzer>();
+        mockAnalyzer.Setup(x => x.AnalyzeAsync(It.IsAny<string>(), It.IsAny<List<string>>()))
+            .ThrowsAsync(new InvalidOperationException("VL service down"));
+
+        var service = CreateService(analyzer: mockAnalyzer.Object);
+        var request = new AnalyzeUploadRecordRequest { RecordId = record.Id.ToString() };
+
+        var response = await service.AnalyzeUploadRecord(request, CreateContext());
+
+        Assert.False(response.Success);
+        Assert.Equal("VL service down", response.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task AnalyzeUploadRecord_WhenAnalyzerSkips_ShouldReturnSkipped()
+    {
+        var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/1.jpg" });
+
+        var analysisResult = new AnalysisResult
+        {
+            Groups = new List<ImageGroup>(),
+            Skipped = true,
+            RawResponse = null
+        };
+
+        var mockAnalyzer = new Mock<IUploadAnalyzer>();
+        mockAnalyzer.Setup(x => x.AnalyzeAsync(It.IsAny<string>(), It.IsAny<List<string>>())).ReturnsAsync(analysisResult);
+
+        var service = CreateService(analyzer: mockAnalyzer.Object);
+        var request = new AnalyzeUploadRecordRequest { RecordId = record.Id.ToString() };
+
+        var response = await service.AnalyzeUploadRecord(request, CreateContext());
+
+        Assert.True(response.Success);
+        Assert.True(response.Skipped);
+    }
+
+    [Fact]
+    public async Task AnalyzeUploadRecord_ShouldNotModifyRecordStatus()
+    {
+        var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/1.jpg" });
+
+        var analysisResult = new AnalysisResult
+        {
+            Groups = new List<ImageGroup>
+            {
+                new ImageGroup { ImageIndices = new List<int> { 0 }, Subject = 1, Grade = 7 }
+            },
+            Skipped = false
+        };
+
+        var mockAnalyzer = new Mock<IUploadAnalyzer>();
+        mockAnalyzer.Setup(x => x.AnalyzeAsync(It.IsAny<string>(), It.IsAny<List<string>>())).ReturnsAsync(analysisResult);
+
+        var service = CreateService(analyzer: mockAnalyzer.Object);
+        var request = new AnalyzeUploadRecordRequest { RecordId = record.Id.ToString() };
+
+        await service.AnalyzeUploadRecord(request, CreateContext());
+
+        // Verify analyzer was called
+        mockAnalyzer.Verify(x => x.AnalyzeAsync("s1", It.IsAny<List<string>>()), Times.Once);
+
+        // Verify record status is unchanged (analyze does NOT submit mistakes)
+        var updated = await _uploadRecordRepo.GetByIdAsync(record.Id);
+        Assert.NotNull(updated);
+        Assert.Equal((int)DomainUploadStatus.Pending, updated.Status);
+    }
+}
