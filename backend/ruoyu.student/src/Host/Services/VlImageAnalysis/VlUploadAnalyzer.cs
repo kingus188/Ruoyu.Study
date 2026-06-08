@@ -210,7 +210,7 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
                 if (response.IsSuccessStatusCode)
                 {
                     var content = await response.Content.ReadAsStringAsync();
-                    _logger.LogDebug("VL analysis API response: {Response}", content);
+                    _logger.LogInformation("VL analysis API response: {Response}", content);
                     return content;
                 }
 
