@@ -17,25 +17,19 @@ student_profile (
 -- student_user_mapping 学生用户关联表
 student_user_mapping (
     student_id      UUID NOT NULL REFERENCES student_profile(id) ON DELETE CASCADE,
-    user_id         VARCHAR(36) NOT NULL
+    user_id         VARCHAR(36) NOT NULL,
+    is_default      BOOLEAN NOT NULL DEFAULT false
 )
 
--- check_in 打卡记录表
-check_in (
+-- student_open_subjects 学生开放学科表
+student_open_subjects (
     id              UUID PRIMARY KEY,
-    student_id      VARCHAR(36) NOT NULL,
-    date            VARCHAR(10) NOT NULL,     -- 打卡日期 (yyyy-MM-dd)
-    is_completed    BOOLEAN NOT NULL,
-    created_at      TIMESTAMP WITH TIME ZONE NOT NULL
-)
-
--- check_in_item 打卡项目表
-check_in_item (
-    id              UUID PRIMARY KEY,
-    check_in_id     UUID NOT NULL REFERENCES check_in(id) ON DELETE CASCADE,
-    type            INT NOT NULL,             -- 项目类型 (0=单词拼写, 1=中文意思, 2=原文背诵)
-    is_completed    BOOLEAN NOT NULL,
-    completed_at    TIMESTAMP WITH TIME ZONE  -- 完成时间戳
+    student_id      UUID NOT NULL REFERENCES student_profile(id) ON DELETE CASCADE,
+    subject         INT NOT NULL,              -- 学科（枚举值, 1-9）
+    open_start_date DATE NOT NULL,
+    open_end_date   DATE,                       -- NULL 表示永久有效
+    created_at      TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at      TIMESTAMP WITH TIME ZONE NOT NULL
 )
 
 -- image_upload_record 图片上传记录表
@@ -43,11 +37,12 @@ image_upload_record (
     id                      UUID PRIMARY KEY,
     student_id              VARCHAR(36) NOT NULL,
     status                  INT NOT NULL,             -- 状态：1=Pending, 2=Processing, 3=Completed, 4=Failed, 5=Returned
-    image_paths             JSONB NOT NULL,            -- 图片路径，JSON数组(最多 9 张)
-    image_rotations         JSONB,                     -- 图片旋转角度，JSON数组
+    image_paths             TEXT NOT NULL DEFAULT '[]', -- 图片路径，JSON数组(最多 9 张)
+    image_rotations         TEXT NOT NULL DEFAULT '[]', -- 图片旋转角度，JSON数组
     comments                TEXT,                      -- 用户备注
+    version                 INT NOT NULL DEFAULT 0,    -- 乐观锁并发控制
     created_at              TIMESTAMP WITH TIME ZONE NOT NULL,
-    updated_at              TIMESTAMP WITH TIME ZONE NOT NULL
+    updated_at              TIMESTAMP WITH TIME ZONE
 )
 
 -- image_fingerprint 图片指纹表
@@ -90,28 +85,24 @@ CREATE INDEX idx_student_profile_name ON student_profile(name);
 ALTER TABLE student_user_mapping ADD CONSTRAINT pk_student_user_mapping PRIMARY KEY (student_id, user_id);
 CREATE INDEX idx_student_user_mapping_user_id ON student_user_mapping(user_id);
 
--- check_in 约束与索引
-ALTER TABLE check_in ADD CONSTRAINT uq_check_in_student_date UNIQUE (student_id, date);
-CREATE INDEX idx_check_in_student_date ON check_in(student_id, date);
-
--- check_in_item 索引
-CREATE INDEX idx_check_in_item_check_in_id ON check_in_item(check_in_id);
+-- student_open_subjects 约束与索引
+ALTER TABLE student_open_subjects ADD CONSTRAINT uq_student_open_subjects_student_subject UNIQUE (student_id, subject);
+CREATE INDEX idx_student_open_subjects_student_dates ON student_open_subjects (student_id, open_start_date, open_end_date);
 
 -- image_upload_record 索引
 CREATE INDEX idx_image_upload_record_student_id ON image_upload_record(student_id);
-CREATE INDEX idx_image_upload_record_status ON image_upload_record(status);
+CREATE INDEX idx_image_upload_record_student_id_status ON image_upload_record(student_id, status);
+CREATE INDEX idx_image_upload_record_status_created_at ON image_upload_record(status, created_at);
 
 -- image_fingerprint 约束与索引
-ALTER TABLE image_fingerprint ADD CONSTRAINT uq_image_fingerprint_student_hash UNIQUE (student_id, hash);
+CREATE INDEX idx_image_fingerprint_hash_student_id ON image_fingerprint(hash, student_id);
 CREATE INDEX idx_image_fingerprint_upload_record_id ON image_fingerprint(upload_record_id);
-CREATE INDEX idx_image_fingerprint_student_id ON image_fingerprint(student_id);
 ```
 
 ## 实体关系
 
 - 一个学生档案可以有多个用户关联（通过 student_user_mapping 表实现多对多）
-- 一个学生档案可以有多个打卡记录（一对多）
-- 一个打卡记录包含多个打卡项目（一对多，级联删除）
+- 一个学生档案可以有多个开放学科（通过 student_open_subjects 表实现一对多）
 - 一个学生档案可以有多条图片上传记录（一对多）
 - 一条上传记录关联多个指纹记录（一对多，级联删除）
 - 一条上传记录可对应 0..N 条 `mistake_item`（通过 `mistake_item.source_upload_id`，无外键约束）

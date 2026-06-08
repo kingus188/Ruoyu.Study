@@ -101,36 +101,30 @@ Host --> Service --> Domain --> Contract
 |-------|------|-------------|-------------|
 | StudentId | GUID | 主键, 外键 | 学生唯一标识符 |
 | UserId | string | 主键, 最大 36 字符 | 平台用户唯一标识符（来源于 QuantumZhou.Identity） |
+| IsDefault | bool | | 是否为该用户的默认学生 |
 
 **说明**：
 - 该表实现学生与用户的**多对多**归属关系
 - 一个学生可以关联多个用户
 - 一个用户可以关联多个学生
 - 学生必须至少关联一个用户
+- 每个用户可以设置一个默认学生
 
-### 2.3 打卡 (Check-In)
-
-| 字段 | 类型 | 约束 | 描述 |
-|-------|------|-------------|-------------|
-| Id | GUID | 主键 | 唯一标识符 |
-| StudentId | string | 最大 36 字符, 必填 | 学生引用 |
-| Date | string | 最大 10 字符, 必填 | 打卡日期 (yyyy-MM-dd) |
-| IsCompleted | bool | | 是否所有项目都已完成 |
-| CreatedAt | DateTime | | 记录创建时间戳 |
-
-**唯一约束**: (StudentId, Date)
-
-### 2.4 打卡项目 (Check-In Item)
+### 2.3 学生开放学科 (Student Open Subject)
 
 | 字段 | 类型 | 约束 | 描述 |
 |-------|------|-------------|-------------|
 | Id | GUID | 主键 | 唯一标识符 |
-| CheckInId | GUID | 外键 | 打卡记录引用 |
-| Type | int | | 项目类型 (0=单词拼写, 1=中文意思, 2=原文背诵) |
-| IsCompleted | bool | | 该项目是否已完成 |
-| CompletedAt | DateTime? | | 完成时间戳 |
+| StudentId | GUID | 外键, 必填 | 学生引用 |
+| Subject | int | 必填 | 学科（枚举值, 1-9） |
+| OpenStartDate | DateOnly | 必填 | 开放开始日期 |
+| OpenEndDate | DateOnly? | | 开放结束日期，NULL 表示永久有效 |
+| CreatedAt | DateTime | | 创建时间 |
+| UpdatedAt | DateTime | | 最后更新时间 |
 
-### 2.5 图片上传记录 (Image Upload Record)
+**唯一约束**: (StudentId, Subject)
+
+### 2.4 图片上传记录 (Image Upload Record)
 
 | 字段 | 类型 | 约束 | 描述 |
 |-------|------|-------------|-------------|
@@ -140,8 +134,9 @@ Host --> Service --> Domain --> Contract
 | ImagePaths | string[] (JSONB) | 必填 | 上传图片的 OSS 路径（最多 9 张） |
 | ImageRotations | int[] (JSONB) | | 每张图片的旋转角度（0/90/180/270） |
 | Comments | string | | 用户备注 |
+| Version | int | 并发检查 | 乐观锁版本号 |
 | CreatedAt | DateTime | | 记录创建时间戳 |
-| UpdatedAt | DateTime | 并发检查 | 最后更新时间戳 |
+| UpdatedAt | DateTime | | 最后更新时间戳 |
 
 **重要设计**：
 - 该表是**纯图片容器**，**不携带** subject / grade / classification 字段。
@@ -150,7 +145,7 @@ Host --> Service --> Domain --> Contract
 - `ImagePaths` 是否为空是判断"上传记录是否处理完毕"的唯一信号。
 - 一条上传记录可对应 0..N 条 `mistake_item`（通过 `mistake_item.source_upload_id` 关联）。
 
-### 2.6 图片指纹 (Image Fingerprint)
+### 2.5 图片指纹 (Image Fingerprint)
 
 | 字段 | 类型 | 约束 | 描述 |
 |-------|------|-------------|-------------|
@@ -164,12 +159,11 @@ Host --> Service --> Domain --> Contract
 
 **唯一约束**: (StudentId, Hash)
 
-### 2.7 实体关系
+### 2.6 实体关系
 
-- 一个学生档案可以有多个打卡记录（一对多）
-- 一个打卡记录包含三个打卡项目（一对多，级联删除）
 - 一个学生档案可以关联多个用户（多对多，通过 StudentUserMapping 表）
 - 一个用户可以关联多个学生档案（多对多，通过 StudentUserMapping 表）
+- 一个学生档案可以有多个开放学科记录（一对多）
 - 一个学生档案可以有多条图片上传记录（一对多）
 - 一条上传记录对应 0..N 个 `mistake_item`（通过 `mistake_item.source_upload_id`）
 - 一条上传记录对应 N 个 `image_fingerprint`（通过 `image_fingerprint.upload_record_id`）
@@ -326,84 +320,145 @@ message RemoveImagesFromRecordResponse {
 
 ## 3. gRPC 服务契约设计
 
-### 3.1 服务定义
+本服务定义了两个 gRPC 服务：
+
+### 3.1 StudentLearningGrpcService — 图片上传
+
+面向学生端的图片上传功能，包含上传、查询、删除、旋转等操作。
 
 ```protobuf
 service StudentLearningGrpcService {
-  // Student Profile Management
-  rpc CreateStudentProfile(CreateStudentProfileRequest) returns (StudentProfileDto);
-  rpc UpdateStudentProfile(UpdateStudentProfileRequest) returns (BoolResponse);
-  rpc GetStudentProfile(IdRequest) returns (StudentProfileDto);
-  rpc GetStudentLevel(GetStudentLevelRequest) returns (StudentLevelResponse);
-
-  // Student-User Mapping Management
-  rpc LinkUserToStudent(LinkUserToStudentRequest) returns (BoolResponse);
-  rpc UnlinkUserFromStudent(UnlinkUserFromStudentRequest) returns (BoolResponse);
-  rpc GetStudentsByUserId(GetStudentsByUserIdRequest) returns (StudentProfileListDto);
-  rpc GetUsersByStudentId(IdRequest) returns (UserIdListResponse);
-
-  // Daily Check-In
-  rpc CreateDailyCheckIn(CreateDailyCheckInRequest) returns (DailyCheckInDto);
-  rpc CompleteCheckIn(CompleteCheckInRequest) returns (BoolResponse);
-  rpc GetConsecutiveDays(IdRequest) returns (ConsecutiveDaysResponse);
-  rpc GetCheckInCalendar(GetCheckInCalendarRequest) returns (CheckInCalendarResponse);
-  rpc GetTodayCheckInStatus(IdRequest) returns (TodayCheckInStatusResponse);
-
-  // Learning Stats
-  rpc GetLearningStats(IdRequest) returns (LearningStatsResponse);
+  // Image Upload
+  rpc UploadImages(UploadImagesRequest) returns (UploadImagesResponse);
+  rpc UploadImagesByPaths(UploadImagesByPathsRequest) returns (UploadImagesResponse);
+  rpc GetUploadRecord(GetUploadRecordRequest) returns (UploadRecordDto);
+  rpc GetUploadRecords(GetUploadRecordsRequest) returns (UploadRecordsPageResult);
+  rpc DeleteUploadRecord(DeleteUploadRecordRequest) returns (BoolResponse);
+  rpc RemoveImageFromRecord(RemoveImageFromRecordRequest) returns (RemoveImageFromRecordResponse);
+  rpc RemoveImagesFromRecord(RemoveImagesFromRecordRequest) returns (RemoveImagesFromRecordResponse);
+  rpc CheckImagesExist(CheckImagesExistRequest) returns (CheckImagesExistResponse);
+  rpc AppendImagesToRecord(AppendImagesToRecordRequest) returns (AppendImagesToRecordResponse);
+  rpc MarkUploadRecordCompleted(MarkUploadRecordCompletedRequest) returns (BoolResponse);
+  rpc CreateReturnedRecord(CreateReturnedRecordRequest) returns (UploadImagesResponse);
+  rpc ResetUploadRecordStatus(ResetUploadRecordStatusRequest) returns (BoolResponse);
+  rpc MarkUploadRecordAsReturned(MarkUploadRecordAsReturnedRequest) returns (BoolResponse);
+  rpc DeleteUploadRecordAfterReview(DeleteUploadRecordAfterReviewRequest) returns (BoolResponse);
+  rpc RotateUploadImage(RotateUploadImageRequest) returns (BoolResponse);
 }
 ```
 
-### 3.2 消息定义（新增）
+### 3.2 StudentManagementGrpcService — 学生管理与运维
+
+面向管理员的后台管理功能，包含学生 CRUD、用户关联、学科开放、OSS 数据查询和 VL 分析调试。
 
 ```protobuf
-// Student Profile with associated user IDs
-message StudentProfileDto {
+service StudentManagementGrpcService {
+  // Student CRUD
+  rpc CreateStudent(CreateStudentRequest) returns (StudentDto);
+  rpc GetStudent(GetStudentRequest) returns (StudentDto);
+  rpc UpdateStudent(UpdateStudentRequest) returns (BoolResponse);
+  rpc DeleteStudent(DeleteStudentRequest) returns (BoolResponse);
+  rpc ListStudents(ListStudentsRequest) returns (PagedStudentResponse);
+
+  // User Account Management
+  rpc GetIdentityAccountsByStudentId(GetAccountsByStudentIdRequest) returns (AccountListResponse);
+  rpc LinkIdentityAccountToStudent(LinkAccountRequest) returns (BoolResponse);
+  rpc UnlinkIdentityAccountFromStudent(UnlinkAccountRequest) returns (BoolResponse);
+  rpc GetStudentsByIdentityAccountId(GetStudentsByAccountIdRequest) returns (StudentListResponse);
+  rpc SetDefaultStudent(SetDefaultStudentRequest) returns (BoolResponse);
+
+  // Open Subjects Management
+  rpc GetStudentOpenSubjects(GetStudentOpenSubjectsRequest) returns (OpenSubjectsResponse);
+  rpc SetStudentOpenSubjects(SetOpenSubjectsRequest) returns (BoolResponse);
+  rpc GetAvailableSubjects(Empty) returns (AvailableSubjectsResponse);
+
+  // OSS Data Query
+  rpc ListOssObjects(ListOssObjectsRequest) returns (ListOssObjectsResponse);
+  rpc GetRegisteredOssPaths(Empty) returns (GetRegisteredOssPathsResponse);
+  rpc DeleteOssObject(DeleteOssObjectRequest) returns (BoolResponse);
+  rpc MoveOssObject(MoveOssObjectRequest) returns (MoveOssObjectResponse);
+
+  // 获取上传记录列表（管理员用）
+  rpc GetAllUploadRecords(GetAllUploadRecordsRequest) returns (UploadRecordsPageResult);
+
+  // 手动触发 VL 图片分析（管理员调试用）
+  rpc AnalyzeUploadRecord(AnalyzeUploadRecordRequest) returns (AnalyzeUploadRecordResponse);
+}
+```
+
+### 3.3 关键消息类型
+
+**通用类型**:
+```protobuf
+message BoolResponse { bool success = 1; string error_message = 2; }
+message IdRequest { string id = 1; }
+message Empty {}
+```
+
+**学生 DTO**:
+```protobuf
+message StudentDto {
   string id = 1;
   string name = 2;
-  int32 grade = 3;
-  repeated string user_ids = 4;    // Associated user IDs from QuantumZhou.Identity
-  string created_at = 5;
-  string updated_at = 6;
-}
-
-message StudentProfileListDto {
-  repeated StudentProfileDto profiles = 1;
-}
-
-// Student-User Mapping Requests
-message LinkUserToStudentRequest {
-  string student_id = 1;
-  string user_id = 2;
-}
-
-message UnlinkUserFromStudentRequest {
-  string student_id = 1;
-  string user_id = 2;
-}
-
-message GetStudentsByUserIdRequest {
-  string user_id = 1;
-}
-
-message UserIdListResponse {
-  repeated string user_ids = 1;
+  Grade grade = 3;
+  repeated string identity_account_ids = 4;
+  int64 created_at = 5;
+  int64 updated_at = 6;
+  bool is_default = 7;
 }
 ```
 
-### 3.3 枚举定义
+**上传记录 DTO**:
+```protobuf
+message UploadRecordDto {
+  string id = 1;
+  string student_id = 2;
+  UploadStatus status = 3;
+  repeated string image_paths = 4;
+  string comments = 5;
+  string created_at = 6;
+  string updated_at = 7;
+  repeated int32 image_rotations = 8;
+}
+```
+
+**VL 分析结果**:
+```protobuf
+message AnalyzeUploadRecordResponse {
+  bool success = 1;
+  string error_message = 2;
+  string raw_response = 3;
+  repeated AnalyzeImageGroup groups = 4;
+  bool skipped = 5;
+  string prompt = 6;
+  repeated string compressed_images = 7;
+}
+```
+
+### 3.4 枚举定义
 
 ```protobuf
-enum StudentLevel {
-  LOW = 0;      // 分数 < 90
-  MEDIUM = 1;   // 90 <= 分数 < 120
-  HIGH = 2;     // 分数 >= 120
+enum Grade {
+  GRADE_UNSPECIFIED = 0;
+  GRADE_PRIMARY_1 = 1;   // ... 到 GRADE_HIGH_3 = 12
 }
 
-enum CheckInItemType {
-  SPELLING = 0;    // 单词拼写
-  MEANING = 1;     // 中文意思
-  RECITATION = 2;  // 原文背诵
+enum Subject {
+  SUBJECT_UNSPECIFIED = 0;
+  CHINESE = 1; MATHEMATICS = 2; ENGLISH = 3;
+  PHYSICS = 4; CHEMISTRY = 5; BIOLOGY = 6;
+  HISTORY = 7; GEOGRAPHY = 8; POLITICS = 9;
+}
+
+enum UploadStatus {
+  UPLOAD_STATUS_UNSPECIFIED = 0;
+  PENDING = 1; PROCESSING = 2; COMPLETED = 3;
+  FAILED = 4; RETURNED = 5;
+}
+
+enum OssBucket {
+  OSS_BUCKET_UNSPECIFIED = 0;
+  MISTAKES = 1; UPLOADS = 2; QUESTIONS = 3;
 }
 ```
 
@@ -415,8 +470,8 @@ enum CheckInItemType {
 |-----------|------------|---------|
 | 框架 | .NET | 8.0 |
 | 通信 | gRPC (ASP.NET Core) | 2.62.0 |
-| ORM | Entity Framework Core | 8.0.4 |
-| 数据库 | PostgreSQL | (通过 Npgsql EF provider 8.0.4) |
+| ORM | Entity Framework Core | 8.0.11 |
+| 数据库 | PostgreSQL | (通过 Npgsql EF provider 8.0.11) |
 | 映射 | Mapster | 10.0.6 |
 | 测试 | xUnit | 2.6.6 |
 | 模拟 | Moq | 4.20.70 |
@@ -439,13 +494,19 @@ enum CheckInItemType {
   - 解除用户与学生的关联
   - 查询学生的关联用户列表
   - 阻止解除最后一个用户关联
+  - 设置和切换默认学生
 
-- **CheckInDomainService**
-  - 创建每日打卡并自动生成项目
-  - 同一天重复打卡的阻止
-  - 项目完成和打卡自动完成
-  - 今日打卡状态查询
-  - 无打卡记录时的连续天数计算
+- **StudentOpenSubjectDomainService**
+  - 设置学生开放学科
+  - 查询学生开放学科（支持仅查询有效学科）
+  - 查询可用学科列表
+
+- **ImageUploadDomainService**
+  - 上传图片并去重检测
+  - 追加图片到现有记录
+  - 移除图片（含空记录自动删除）
+  - 上传记录状态管理
+  - 图片旋转操作
 
 ### 5.2 测试基础设施
 
@@ -468,219 +529,11 @@ enum CheckInItemType {
 
 ---
 
-## 7. 学生管理后台工具设计
-
-### 7.1 工具定位
-
-学生管理后台工具是一个**WinForm 桌面应用程序**，部署在管理员的工作电脑上，通过图形界面直观管理学生档案和学生-用户归属关系。与 gRPC 服务并行存在，用于管理员日常操作和批量管理。
-
-### 7.2 项目结构
-
-```
-tools/
-└── Student.Admin.Desktop/
-    ├── Program.cs                           # 入口程序
-    ├── MainForm.cs                          # 主窗体
-    ├── Forms/
-    │   ├── StudentListForm.cs               # 学生列表窗体
-    │   ├── AddStudentForm.cs                # 添加/编辑学生窗体
-    │   └── UserMappingForm.cs               # 学生-用户关系管理窗体
-    ├── Services/
-    │   └── AdminStudentService.cs           # 业务逻辑服务
-    └── Student.Admin.Desktop.csproj
-```
-
-### 7.3 界面设计
-
-#### 7.3.1 主窗体 (MainForm)
-
-主窗体作为导航入口，包含顶部菜单栏和状态栏：
-
-```
-+----------------------------------------------------------+
-|  学生学习管理系统                    [文件] [帮助]         |
-+----------------------------------------------------------+
-|                                                          |
-|   +----------------+  +----------------+                |
-|   |  📋 学生管理    |  |  🔗 关系管理    |                |
-|   |                |  |                |                |
-|   |  打开学生列表   |  |  管理学生-用户  |                |
-|   |  添加新学生     |  |  关联关系       |                |
-|   |                |  |                |                |
-|   +----------------+  +----------------+                |
-|                                                          |
-+----------------------------------------------------------+
-|  状态: 已连接到数据库  |  当前用户: Admin                  |
-+----------------------------------------------------------+
-```
-
-#### 7.3.2 学生列表窗体 (StudentListForm)
-
-以表格形式展示所有学生，支持搜索、分页和双击编辑：
-
-```
-+----------------------------------------------------------+
-|  学生列表                                    [+ 添加学生]  |
-+----------------------------------------------------------+
-|  搜索: [________________]  年级: [全部 ▼]  [🔍 查询]      |
-+----------------------------------------------------------+
-|  ID          | 姓名    | 年级 | 关联用户数 | 创建时间     |
-|--------------|---------|------|------------|-------------|
-|  550e84...   | 张三    | 3    | 2          | 2026-04-26  |
-|  660f95...   | 李四    | 5    | 1          | 2026-04-25  |
-|  ...         | ...     | ...  | ...        | ...         |
-+----------------------------------------------------------+
-|  [< 上一页]  第 1 / 5 页  [下一页 >]    共 48 条记录      |
-+----------------------------------------------------------+
-```
-
-**功能**:
-- **搜索框**: 按姓名模糊搜索
-- **年级过滤**: 下拉框筛选特定年级
-- **表格列**: ID、姓名、年级、关联用户数、创建时间
-- **双击行**: 打开编辑学生窗体
-- **右键菜单**: 编辑 / 删除 / 管理用户关联
-- **分页控件**: 上一页/下一页，显示总页数和总记录数
-
-#### 7.3.3 添加/编辑学生窗体 (AddStudentForm)
-
-表单式界面，用于创建新学生或编辑现有学生：
-
-```
-+----------------------------------------------------------+
-|  添加学生                                    [X]          |
-+----------------------------------------------------------+
-|                                                          |
-|   学生姓名:  [________________________]  *必填           |
-|                                                          |
-|   年级:      [三年级 ▼]                                  |
-|                                                          |
-|   关联用户:  [user-001                    ] [+ 添加]     |
-|              [user-002                    ] [- 移除]     |
-|              [________________________    ]               |
-|                                                          |
-|   * 至少关联一个用户                                     |
-|                                                          |
-|                              [取消]  [💾 保存]           |
-+----------------------------------------------------------+
-```
-
-**字段**:
-| 控件 | 说明 |
-|------|------|
-| 学生姓名 | TextBox，必填，最大 100 字符 |
-| 年级 | ComboBox，下拉选择 1-12 年级 |
-| 关联用户 | 可动态添加/移除的 TextBox 列表，至少保留一个 |
-
-**业务规则**:
-- 姓名不能为空
-- 至少提供一个有效的用户 ID
-- 编辑模式下可修改姓名、年级，增删用户关联
-- 删除最后一个用户关联时弹出警告阻止
-
-#### 7.3.4 学生-用户关系管理窗体 (UserMappingForm)
-
-独立窗体，专门管理某个学生或某个用户的关联关系：
-
-```
-+----------------------------------------------------------+
-|  学生-用户关系管理                             [X]        |
-+----------------------------------------------------------+
-|  查询方式:  (•) 按学生查询   ( ) 按用户查询               |
-+----------------------------------------------------------+
-|  学生ID:   [550e8400-e29b-41d4-a716-446655440000] [查询] |
-+----------------------------------------------------------+
-|  学生姓名: 张三 (三年级)                                  |
-|                                                          |
-|  当前关联用户:                                           |
-|  +------------------------+  [+ 添加用户]                |
-|  | ☑ user-001             |  [- 移除选中]                |
-|  | ☑ user-002             |                             |
-|  | ☐ user-003             |                             |
-|  +------------------------+                             |
-|                                                          |
-|  [关闭]                                                  |
-+----------------------------------------------------------+
-```
-
-**功能**:
-- **切换查询模式**: 按学生查关联用户 / 按用户查关联学生
-- **关联列表**: 显示当前关联关系，支持复选框多选
-- **添加用户**: 弹出输入框输入新用户 ID，验证后添加
-- **移除选中**: 移除选中的关联，保留至少一个关联时阻止操作
-- **实时刷新**: 操作后自动刷新列表
-
-### 7.4 技术实现
-
-#### 7.4.1 数据库访问
-
-工具直接引用 `Ruoyu.Study.Student.Database` 项目，复用 `StudentDbContext` 和仓储实现：
-
-```csharp
-// Program.cs 依赖注入
-var services = new ServiceCollection();
-services.AddDbContext<StudentDbContext>(options =>
-    options.UseNpgsql(configuration.GetConnectionString("StudentDb")));
-services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
-services.AddScoped<IStudentUserMappingRepository, StudentUserMappingRepository>();
-services.AddScoped<IUnitOfWork, UnitOfWork>();
-services.AddScoped<AdminStudentService>();
-```
-
-#### 7.4.2 与 gRPC 服务的关系
-
-| 对比项 | gRPC 服务 | 管理后台 WinForm 工具 |
-|--------|-----------|----------------------|
-| 使用者 | 前端应用 / 其他微服务 | 平台管理员 |
-| 交互方式 | API 远程调用 | 本地图形界面操作 |
-| 网络依赖 | 需要服务可达 | 仅需数据库可达 |
-| 适用场景 | 运行时业务操作 | 日常管理、批量操作、数据查看 |
-| 权限控制 | 通过 Identity 服务鉴权 | 通过操作系统权限 + 数据库凭证控制 |
-| 用户体验 | 面向程序调用 | 面向人类操作，直观友好 |
-
-### 7.5 部署与使用
-
-#### 7.5.1 配置文件
-
-```json
-{
-  "ConnectionStrings": {
-    "StudentDb": "Host=localhost;Database=ruoyu_study_student;Username=admin;Password=***"
-  }
-}
-```
-
-#### 7.5.2 使用场景示例
-
-**场景 1: 新学期批量导入学生**
-
-管理员打开"添加学生"窗体，依次填写姓名、选择年级、添加关联用户，点击保存。重复操作完成批量录入。支持从剪贴板粘贴用户 ID 列表快速添加。
-
-**场景 2: 修正学生-用户关联错误**
-
-1. 在学生列表窗体搜索到目标学生，双击打开编辑
-2. 在关联用户区域查看当前关联
-3. 移除错误的用户 ID，添加正确的用户 ID
-4. 点击保存，系统自动验证至少保留一个关联
-
-**场景 3: 数据迁移后校验**
-
-1. 打开学生列表窗体，查看"关联用户数"列
-2. 点击列标题按关联用户数排序
-3. 发现关联用户数为 0 的记录，双击修复
-
-**场景 4: 查询某用户下的所有学生**
-
-1. 打开关系管理窗体，切换到"按用户查询"模式
-2. 输入用户 ID，点击查询
-3. 查看该用户关联的所有学生列表
-
----
-
-## 8. 文档历史
+## 7. 文档历史
 
 | 版本 | 日期 | 作者 | 变更 |
 |---------|------|--------|---------|
 | 1.0 | 2026-04-26 | 架构团队 | 初始设计文档 |
 | 1.1 | 2026-04-26 | 架构团队 | 学生档案表移除 CurrentScore 和 Level 字段 |
 | 1.2 | 2026-04-26 | 架构团队 | 引入学生用户关联表及多对多归属关系，用户ID来源于 QuantumZhou.Identity |
+| 1.3 | 2026-06-08 | 架构团队 | 移除 checkin 功能；同步 gRPC 服务契约至实际实现；移除未实现的 WinForm 管理后台设计 |

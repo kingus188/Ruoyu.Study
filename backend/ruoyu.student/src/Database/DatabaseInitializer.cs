@@ -27,30 +27,6 @@ public static class DatabaseInitializer
                 );
                 CREATE INDEX IF NOT EXISTS IX_student_profile_name ON student_profile (name);",
 
-            "check_in" => @"
-                CREATE TABLE IF NOT EXISTS check_in (
-                    id uuid NOT NULL,
-                    student_id character varying(36) NOT NULL,
-                    date character varying(10) NOT NULL,
-                    is_completed boolean NOT NULL,
-                    created_at timestamp with time zone NOT NULL,
-                    CONSTRAINT PK_check_in PRIMARY KEY (id)
-                );
-                CREATE UNIQUE INDEX IF NOT EXISTS IX_check_in_student_id_date ON check_in (student_id, date);",
-
-            "check_in_item" => @"
-                CREATE TABLE IF NOT EXISTS check_in_item (
-                    id uuid NOT NULL,
-                    check_in_id uuid NOT NULL,
-                    type integer NOT NULL,
-                    is_completed boolean NOT NULL,
-                    completed_at timestamp with time zone NULL,
-                    CONSTRAINT PK_check_in_item PRIMARY KEY (id),
-                    CONSTRAINT FK_check_in_item_check_in_check_in_id 
-                        FOREIGN KEY (check_in_id) REFERENCES check_in(id) ON DELETE CASCADE
-                );
-                CREATE INDEX IF NOT EXISTS IX_check_in_item_check_in_id ON check_in_item (check_in_id);",
-
             "student_user_mapping" => @"
                 CREATE TABLE IF NOT EXISTS student_user_mapping (
                     student_id uuid NOT NULL,

@@ -22,71 +22,6 @@ namespace Ruoyu.Study.Student.Database.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.CheckInEntity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("Date")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)")
-                        .HasColumnName("date");
-
-                    b.Property<bool>("IsCompleted")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_completed");
-
-                    b.Property<string>("StudentId")
-                        .IsRequired()
-                        .HasMaxLength(36)
-                        .HasColumnType("character varying(36)")
-                        .HasColumnName("student_id");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("StudentId", "Date")
-                        .IsUnique();
-
-                    b.ToTable("check_in");
-                });
-
-            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.CheckInItemEntity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<Guid>("CheckInId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("check_in_id");
-
-                    b.Property<DateTimeOffset?>("CompletedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("completed_at");
-
-                    b.Property<bool>("IsCompleted")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_completed");
-
-                    b.Property<int>("Type")
-                        .HasColumnType("integer")
-                        .HasColumnName("type");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CheckInId");
-
-                    b.ToTable("check_in_item");
-                });
-
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.ImageFingerprintEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -295,17 +230,6 @@ namespace Ruoyu.Study.Student.Database.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("student_user_mapping");
-                });
-
-            modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.CheckInItemEntity", b =>
-                {
-                    b.HasOne("Ruoyu.Study.Student.Database.Entities.CheckInEntity", "CheckIn")
-                        .WithMany()
-                        .HasForeignKey("CheckInId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("CheckIn");
                 });
 
             modelBuilder.Entity("Ruoyu.Study.Student.Database.Entities.ImageFingerprintEntity", b =>
