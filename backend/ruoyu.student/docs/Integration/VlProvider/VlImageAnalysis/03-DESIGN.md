@@ -19,39 +19,42 @@ backend/ruoyu.student/docs/Integration/VlProvider/VlImageAnalysis/
 - 协议：HTTP（OpenAI 兼容 chat/completions）
 - 触发者：UploadAnalysisWorker
 
-## 推荐实现边界
+## 外部契约
 
-- `IUploadAnalyzer` 负责抽象分析能力
-- `VlUploadAnalyzer` 负责实际的 API 调用
-- `PlaceholderUploadAnalyzer` 负责 VL 未配置时的降级
-- `UploadAnalysisWorker` 负责调度和结果处理
+- 端点：`POST {ApiBaseUrl}/chat/completions`
+- 认证：`Authorization: Bearer {ApiKey}`
+- 请求格式：OpenAI 兼容 chat/completions（model, messages, temperature, stream=false）
+- 响应格式：`choices[0].message.content` 包含 JSON 数组
 
-## 请求要素
+## 输入输出
 
-- model：VL 模型名称
-- messages：包含文本 prompt 和图片 base64 数据
-- temperature：生成温度
-- stream：false（非流式）
+### 输入
 
-## 数据流
+- `studentId`：学生 ID
+- `imagePaths`：1~9 张图片的 OSS 路径
 
-1. Worker 从队列获取待分析记录
-2. VlUploadAnalyzer 从 OSS 下载图片
-3. 压缩图片并转为 base64
-4. 构建 prompt（包含学科和年级选项）
-5. 发送 HTTP 请求到 VL Provider
-6. 解析响应，提取分组 JSON
-7. 过滤无效索引和重复索引
-8. 返回 AnalysisResult 给 Worker
+### 输出（AnalysisResult）
 
-## 错误处理
+- `Groups`：分组列表，每组含 imageIndices、subject、grade、description
+- `RawResponse`：VL Provider 原始响应
+- `Skipped`：是否跳过（VL 未配置时为 true）
 
-- 图片下载失败：抛异常，Worker 标记记录为 Failed
-- HTTP 4xx（非 429）：不重试，直接抛异常
-- HTTP 5xx / 429：重试，间隔递增
-- 超时：重试
-- 正常取消：不重试，直接传播
-- JSON 解析失败：返回空分组，记录 warning
+## 降级策略
+
+- VL 未配置（ApiKey 为空）：PlaceholderUploadAnalyzer 返回 `Skipped=true`
+- 分析失败：Worker 标记记录为 Failed，不破坏原始上传记录
+- 分析跳过：Worker 标记记录为 Completed，等待管理员人工处理
+
+## 失败语义
+
+- VL Provider 不可用：分析失败，记录标记为 Failed
+- 分析超时：同上
+- 响应解析失败：返回空分组，记录 warning，不抛异常
+- 部分图片索引未覆盖：记录 warning，已覆盖的分组仍有效
+
+## 实现级细节
+
+压缩策略、prompt 构造、HTTP 请求体细节、响应解析、重试逻辑、Placeholder 实现等内部设计见 [VlAnalyzer DESIGN](../../VlImageAnalysis/VlAnalyzer/03-DESIGN.md)。
 
 ## 边界决策
 

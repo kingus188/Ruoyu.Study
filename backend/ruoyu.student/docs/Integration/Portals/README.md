@@ -9,3 +9,4 @@
 - [TeacherPortalStudentContext](./TeacherPortalStudentContext/01-FEATURE.md)
 - [AdminPortalStudentManagement](./AdminPortalStudentManagement/01-FEATURE.md)
 - [AdminPortalUploadRecordManagement](./AdminPortalUploadRecordManagement/01-FEATURE.md)
+- [TeacherPortalUploadAccess](./TeacherPortalUploadAccess/01-FEATURE.md)

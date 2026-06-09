@@ -1,25 +1,23 @@
 # VlImageAnalysis — 测试说明
 
-## 重点测试场景
+## 重点测试场景（外部边界视角）
 
 - VL 分析成功返回分组结果
-- VL 未配置时使用 PlaceholderUploadAnalyzer
-- 图片压缩和 base64 转换
-- HTTP 4xx 错误不重试
-- HTTP 5xx / 429 错误重试
-- 超时重试
-- JSON 解析失败返回空分组
-- 无效索引和重复索引过滤
+- VL 未配置时使用 PlaceholderUploadAnalyzer 返回 Skipped
+- VL Provider 不可用时分析失败，记录标记为 Failed
+- 分析失败不影响其他记录处理
+
+## 实现级测试场景
+
+压缩策略、prompt 构造、HTTP 请求/响应、重试逻辑、索引过滤等测试见 [VlAnalyzer TESTS](../../VlImageAnalysis/VlAnalyzer/05-TESTS.md)。
 
 ## 建议测试层级
 
-- 单元测试：Mock HTTP 响应，验证解析和过滤逻辑
-- 集成测试：验证实际 API 调用（需配置 API Key）
+- 集成测试：验证 IUploadAnalyzer 接口到 VL Provider 的端到端调用
 - 回归测试：验证分析失败不影响其他记录
 
 ## 关键断言
 
-- 分组结果包含正确的 imageIndices
-- subject 和 grade 在有效范围内
-- 重试次数不超过 MaxRetries
+- 分组结果包含正确的 imageIndices、subject、grade
 - Skipped 标记在 VL 未配置时为 true
+- 分析失败后上传记录状态为 Failed

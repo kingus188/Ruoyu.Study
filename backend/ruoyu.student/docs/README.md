@@ -15,7 +15,7 @@
 | [Design.md](./Design.md) | 服务内部设计总览 |
 | [database.md](./database.md) | 数据库与表结构设计 |
 | [SystemContext.md](./SystemContext.md) | `ruoyu.student` 在整套系统中的位置、上下游关系、外部依赖 |
-| [Integration.md](./Integration.md) | 与 `user_portal` / `teacher_portal` / `admin_portal` / `ruoyu.mistake` / `Identity` / OSS / VL 的集成边界 |
+| [Integration.md](./Integration.md) | 与 `user_portal` / `teacher_portal` / `admin_portal` / `ruoyu.mistake` / `ruoyu.homework` / `Identity` / OSS / VL 的集成边界 |
 | [KeyFlows.md](./KeyFlows.md) | 关键跨服务时序与调用链 |
 | [DataOwnership.md](./DataOwnership.md) | 跨服务数据归属、主责边界、双写禁区 |
 | [Integration/README.md](./Integration/README.md) | 按“功能块 / 功能点”拆分的外部系统交互文档 |

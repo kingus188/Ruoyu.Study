@@ -2,32 +2,34 @@
 
 ## 功能概述
 
-本功能点定义 `ruoyu.student` 如何调用 VL Provider 对上传图片进行智能分组分析。
+本功能点定义 `ruoyu.student` 与 VL Provider 之间的外部集成边界：调用方向、协议契约、输入输出、降级策略和失败语义。
 
-## 功能要求
+实现级细节（压缩策略、prompt 构造、HTTP 请求体、响应解析、重试细节、Placeholder 实现）见 [VlAnalyzer SPEC](../../VlImageAnalysis/VlAnalyzer/02-SPEC.md)。
 
-- FR-01：student 必须通过 `IUploadAnalyzer` 接口调用 VL 分析
+## 功能要求（外部边界视角）
+
+- FR-01：student 必须通过 `IUploadAnalyzer` 接口调用 VL 分析，不直接散落 gRPC 或 HTTP 调用
 - FR-02：VL 分析输入为 studentId 和 imagePaths，输出为分组结果（Groups）和原始响应（RawResponse）
 - FR-03：每个分组包含 imageIndices、subject（1-9）、grade（1-12）、description
-- FR-04：图片在发送前需压缩（长边不超过 768px，JPEG 质量 85）
-- FR-05：请求使用 OpenAI 兼容的 chat/completions API 格式
-- FR-06：请求支持重试，最多 MaxRetries 次，重试间隔递增
-- FR-07：4xx 错误（非 429）不重试，直接抛异常
-- FR-08：5xx 和 429 错误触发重试
-- FR-09：VL 未配置（ApiKey 为空）时使用 PlaceholderUploadAnalyzer，分析结果为 Skipped
-- FR-10：分析结果中无效的索引和重复索引应被过滤
+- FR-04：VL 未配置（ApiKey 为空）时使用 PlaceholderUploadAnalyzer，分析结果为 Skipped
+- FR-05：VL 分析失败时，上传记录标记为 Failed，不破坏其他记录
+- FR-06：调用超时、网络错误、服务不可用等异常需要向 Worker 暴露，便于重试或人工介入
 
 ## 验收标准
 
 - AC-FR-01：VL 配置正确时使用 VlUploadAnalyzer
 - AC-FR-02：VL 未配置时使用 PlaceholderUploadAnalyzer
 - AC-FR-03：分组结果覆盖所有图片索引（或记录未覆盖的图片）
-- AC-FR-04：无效 subject/grade 被修正为默认值
-- AC-FR-05：重试逻辑正确处理各类 HTTP 错误
+- AC-FR-04：分析失败不破坏上传记录
 
-## 非功能要求
+## 降级策略
 
-- 性能：单次分析应在 RequestTimeoutSeconds 内完成
-- 可观测性：日志包含 studentId、图片数量、分析结果摘要
-- 可靠性：分析失败不破坏上传记录
-- 安全：API Key 不应出现在日志中
+- VL Provider 不可用时，PlaceholderUploadAnalyzer 返回 `Skipped=true`
+- Worker 将 Skipped 记录标记为 Completed，等待管理员人工处理
+- 分析失败（异常）时，Worker 将记录标记为 Failed
+
+## 安全/配置边界
+
+- API Key 不得出现在日志中
+- 日志不记录图片二进制内容和完整 base64
+- 配置项：ApiBaseUrl、ApiKey、Model、Temperature、RequestTimeoutSeconds、MaxRetries、RetryDelayMs

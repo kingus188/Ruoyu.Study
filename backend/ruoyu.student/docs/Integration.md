@@ -8,7 +8,11 @@
 
 - [Integration/README.md](./Integration/README.md)
 - [Integration/Mistake/README.md](./Integration/Mistake/README.md)
+- [Integration/Homework/README.md](./Integration/Homework/README.md)
 - [Integration/Portals/README.md](./Integration/Portals/README.md)
+- [Integration/Identity/README.md](./Integration/Identity/README.md)
+- [Integration/Oss/README.md](./Integration/Oss/README.md)
+- [Integration/VlProvider/README.md](./Integration/VlProvider/README.md)
 
 ## 依赖矩阵
 
@@ -20,6 +24,7 @@
 | `QuantumZhou.Identity` | 逻辑依赖 | 账户 ID 引用 | student 保存和使用 identity_account_id | student 不拥有用户认证数据 |
 | `ruoyu.mistake` | student -> 下游 | gRPC | 提交上传分组结果创建错题条目 | 错题条目主数据归 mistake |
 | `ruoyu.mistake` | 下游 -> student | gRPC | 审核完成后回调 student 清理上传记录中的图片引用 | 调用失败要容错，避免影响整体审核完成 |
+| `ruoyu.homework` | student -> 下游 | gRPC | 分发上传分组结果创建作业条目 | 作业条目主数据归 homework；分发失败不阻断错题链路 |
 | OSS / SeaweedFS | student -> 下游 | `IOssService` | 存取、删除、迁移学生上传图片 | 对象存储是基础设施，不是业务主数据 |
 | VL Provider | student -> 下游 | HTTP | 对上传图片做分析分组 | 分析失败应可回退到人工分配或失败态 |
 | PostgreSQL | student -> 下游 | EF Core / SQL | 保存本服务主数据 | 不应把 mistake 主数据混入 student 库 |
@@ -77,6 +82,34 @@
 
 - `mistake` 在审核或清理完成后，通知 `student` 从上传记录中移除已消费图片
 - `student` 根据剩余图片数决定更新记录还是删除整条记录
+
+### 5. Student -> Homework
+
+典型能力：
+
+- `CreateHomework`
+
+职责分工：
+
+- `student` 把图片分组、学生 ID、学科、年级交给 `homework`
+- `homework` 负责创建作业条目
+- 分发失败不阻断错题提交链路，仅记录日志
+
+### 6. Identity 账户映射（逻辑依赖）
+
+典型能力：
+
+- `GetStudentsByIdentityAccountId`
+- `GetIdentityAccountsByStudentId`
+- `LinkIdentityAccountToStudent`
+- `UnlinkIdentityAccountFromStudent`
+- `SetDefaultStudent`
+
+职责分工：
+
+- `student` 持有 `identity_account_id` 与学生的映射关系
+- `student` 不调用 Identity API，不持有认证数据
+- 账户真实性由上游 portal 或 Identity 保证
 
 ## 一致性要求
 
