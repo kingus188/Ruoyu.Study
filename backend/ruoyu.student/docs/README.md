@@ -24,12 +24,7 @@
 
 | 目录 | 说明 |
 |------|------|
-| [modules/StudentProfile/](./modules/StudentProfile/) | 学生档案管理 |
-| [modules/StudentUserMapping/](./modules/StudentUserMapping/) | 学生与 Identity 账户映射 |
-| [modules/StudentOpenSubject/](./modules/StudentOpenSubject/) | 学生开放学科 |
-| [modules/ImageUpload/](./modules/ImageUpload/) | 图片上传记录与指纹 |
-| [modules/OssManagement/](./modules/OssManagement/) | OSS 对象管理 |
-| [modules/VlImageAnalysis/](./modules/VlImageAnalysis/) | VL 图片分析 |
+| [modules/](./modules/README.md) | 内部业务能力文档总入口 |
 
 ### 外部系统交互
 

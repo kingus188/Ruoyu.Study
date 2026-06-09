@@ -569,3 +569,67 @@ backend/ruoyu.student/docs/
 - 若代码与旧文档冲突，以代码实现为准修正文档
 
 本文件即为后续执行基准。
+
+---
+
+## 10. 收口执行记录（2026-06-09）
+
+### 10.1 修改的文件
+
+| 文件 | 修改内容 |
+|------|----------|
+| `Integration/README.md` | 补齐 TeacherPortalUploadAccess 入口 |
+| `Integration/VlProvider/VlImageAnalysis/06-CONVENTIONS.md` | 修正旧路径 `docs/VlImageAnalysis/` → `docs/modules/VlImageAnalysis/` |
+| `modules/README.md` | 新建，作为内部业务能力文档总入口 |
+| `README.md` | 内部业务能力改为指向 `modules/README.md` 总入口 |
+| `database.md` | 改为跳转说明文档，不再维护事实内容 |
+| `modules/` 下 27 个 .md 文件 | 修正旧路径 `docs/Xxx/` → `docs/modules/Xxx/` |
+| `modules/ImageUpload/ImageFingerprint/03-DESIGN.md` | 收缩 §2.4 完整实体配置为数据库依赖说明+链接 |
+| `modules/ImageUpload/UploadRecord/03-DESIGN.md` | 收缩完整字段列表为数据库依赖说明+链接 |
+| `modules/StudentProfile/StudentCreate/03-DESIGN.md` | 收缩完整字段列表为数据库依赖说明+链接 |
+| `modules/StudentUserMapping/UserStudentLink/03-DESIGN.md` | 收缩完整字段列表为数据库依赖说明+链接 |
+| `modules/StudentOpenSubject/OpenSubjectSet/03-DESIGN.md` | 收缩完整字段列表为数据库依赖说明+链接 |
+| `modules/StudentOpenSubject/OpenSubjectQuery/03-DESIGN.md` | 收缩完整字段列表为数据库依赖说明+链接 |
+
+### 10.2 新增的 `modules/README.md`
+
+已创建。内容包含：6 个功能域清单、组织方式说明、与其他目录的关系、数据库依赖说明规则。
+
+### 10.3 修复的 `Integration/README.md` 遗漏项
+
+已补齐 `TeacherPortalUploadAccess` 入口。当前 Integration/README.md 的 Portals 功能点列表与 `Integration/Portals/` 实际子目录完全一致。
+
+### 10.4 对 `Requirements.md`、`Design.md`、`database.md` 的处理
+
+- **Requirements.md**：已在上一轮精简为服务范围级需求，含"已移除的范围"表格，不再重复模块 FEATURE/SPEC 内容。本轮无需进一步修改。
+- **Design.md**：已在上一轮精简为服务级架构，引用 database/ 和 modules/。本轮无需进一步修改。
+- **database.md**：本轮改为跳转说明文档，明确标注"本文件已不再是数据库事实源"，指向 database/ 目录。
+
+### 10.5 模块文档中的数据库重复内容处理
+
+已收缩 6 个模块 DESIGN 文档中的完整字段表/实体配置/索引清单，替换为"数据库依赖说明 + database/ 链接"。收缩原则：
+
+- 删除完整字段表、DDL、实体配置代码块
+- 保留"依赖哪些表/字段/索引"的说明
+- 添加指向 database/tables/ 的链接
+
+OssPathQuery/03-DESIGN.md 中的 `image_fingerprint` 引用是使用说明（查询 oss_path 列、索引命中验证），不是完整表结构重复，保留。
+
+### 10.6 目录导航和链接一致性验证
+
+- 根 README.md 所有链接指向已验证存在的文件/目录
+- modules/README.md 的功能域列表与实际目录一致
+- Integration/README.md 的功能点列表与实际目录一致
+- Integration/Portals/README.md 的功能点列表与实际目录一致
+- modules/ 下 27 个文件的旧路径 `docs/Xxx/` 已全部修正为 `docs/modules/Xxx/`
+- Integration/VlProvider 中的旧路径已修正
+- 无"README 有但目录没有"或"目录有但 README 没有"的情况
+
+### 10.7 仍暂未处理的问题
+
+| 问题 | 原因 |
+|------|------|
+| modules/ 下部分 DESIGN 文档尚未添加"数据库依赖"小节 | 仅收缩了已有完整字段表的 6 个文件，其余 DESIGN 文档本身未包含完整表结构，无需收缩。若后续需要统一格式，可逐个补充 |
+| `database.md` 仍作为过渡入口保留 | 避免外部引用突然断链，待所有引用方确认迁移后可删除 |
+| 根目录 `Requirements.md` 和 `Design.md` 仍保留 | 按计划作为过渡期文档保留，已明确标注"详细内容见 modules/"，不再维护重复事实 |
+| modules/ 下各功能点内部链接的全面审查 | 功能点内使用相对路径（./02-SPEC.md 等），迁移后层级不变，理论上无需修改 |

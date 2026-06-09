@@ -28,7 +28,7 @@ backend/ruoyu.student/
 ├── test/
 │   └── Services/
 │       └── StudentProfileDomainServiceTests.cs # 单元测试
-└── docs/StudentProfile/StudentCreate/          # 本文档所在目录
+└── docs/modules/StudentProfile/StudentCreate/          # 本文档所在目录
     ├── FEATURE.md
     ├── SPEC.md
     ├── DESIGN.md
@@ -37,9 +37,7 @@ backend/ruoyu.student/
     └── CONVENTIONS.md
 ```
 
-PostgreSQL 表 `student_profile` 列：`id (uuid, PK)`, `name (varchar(100), NOT NULL)`, `grade (int)`, `created_at (timestamptz)`, `updated_at (timestamptz, ConcurrencyCheck)`。
-
-PostgreSQL 表 `student_user_mapping` 列：`student_id (uuid)`, `user_id (text)`, `is_default (bool)`。
+本功能依赖 `student_profile` 和 `student_user_mapping` 表，完整字段定义、索引和约束见 [database/tables/student_profile.md](../../../database/tables/student_profile.md) 和 [database/tables/student_user_mapping.md](../../../database/tables/student_user_mapping.md)。
 
 ## 关键接口签名和数据结构定义
 

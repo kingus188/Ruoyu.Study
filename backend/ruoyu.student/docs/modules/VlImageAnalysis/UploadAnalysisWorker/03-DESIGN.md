@@ -14,7 +14,7 @@ backend/ruoyu.student/
 ├── test/
 │   └── Workers/
 │       └── UploadAnalysisWorkerTests.cs     # 单元测试
-└── docs/VlImageAnalysis/UploadAnalysisWorker/  # 本文档所在目录
+└── docs/modules/VlImageAnalysis/UploadAnalysisWorker/  # 本文档所在目录
     ├── FEATURE.md
     ├── SPEC.md
     ├── DESIGN.md

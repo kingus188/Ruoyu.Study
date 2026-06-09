@@ -9,7 +9,7 @@
 ## 职责分层约定
 
 - `Integration/VlProvider/VlImageAnalysis/`：只写外部边界（调用方向、协议契约、输入输出、降级策略、失败语义、安全/配置边界）
-- `docs/VlImageAnalysis/VlAnalyzer/`：写实现级细节（压缩策略、prompt 构造、HTTP 请求体、响应解析、重试细节、Placeholder 实现）
+- `docs/modules/VlImageAnalysis/VlAnalyzer/`：写实现级细节（压缩策略、prompt 构造、HTTP 请求体、响应解析、重试细节、Placeholder 实现）
 - 两层之间通过链接引用，不双写
 
 ## 交互约定

@@ -22,7 +22,7 @@ backend/ruoyu.student/
 ├── test/
 │   └── Services/
 │       └── StudentOpenSubjectDomainServiceTests.cs   # 单元测试
-└── docs/StudentOpenSubject/OpenSubjectQuery/         # 本文档所在目录
+└── docs/modules/StudentOpenSubject/OpenSubjectQuery/         # 本文档所在目录
     ├── 01-FEATURE.md
     ├── 02-SPEC.md
     ├── 03-DESIGN.md
@@ -31,9 +31,7 @@ backend/ruoyu.student/
     └── 06-CONVENTIONS.md
 ```
 
-PostgreSQL 表 `student_open_subjects` 列：`id (uuid, PK)`, `student_id (uuid)`, `subject (int)`, `open_start_date (date)`, `open_end_date (date, nullable)`, `created_at (timestamptz)`, `updated_at (timestamptz)`。
-
-索引：`pk_student_open_subjects` ON (`student_id`, `subject`) UNIQUE；`idx_student_open_subjects_date_range` ON (`student_id`, `open_start_date`, `open_end_date`)。
+本功能依赖 `student_open_subjects` 表，完整字段定义、索引和约束见 [database/tables/student_open_subjects.md](../../../database/tables/student_open_subjects.md)。
 
 ## 关键接口签名和数据结构定义
 

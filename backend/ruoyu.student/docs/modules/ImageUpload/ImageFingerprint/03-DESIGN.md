@@ -4,7 +4,7 @@
 
 ```
 backend/ruoyu.student/
-├── docs/ImageUpload/ImageFingerprint/
+├── docs/modules/ImageUpload/ImageFingerprint/
 │   ├── FEATURE.md              ← 本功能的文档入口（本文档索引由 FEATURE.md 提供）
 │   ├── SPEC.md
 │   ├── DESIGN.md               ← 本文件
@@ -106,35 +106,17 @@ private static string ComputeSha256Hash(byte[] imageBytes)
 }
 ```
 
-### 2.4 数据库实体与配置
+### 2.4 数据库依赖
 
-```csharp
-// src/Database/Entities/ImageFingerprintEntity.cs
-[Table("image_fingerprint")]
-public class ImageFingerprintEntity
-{
-    [Key]     [Column("id")]                     public Guid Id { get; set; } = Guid.NewGuid();
-    [Required][Column("hash")]      [MaxLength(64)] public string Hash { get; set; } = string.Empty;
-    [Required][Column("student_id")][MaxLength(36)] public string StudentId { get; set; } = string.Empty;
-    [Required][Column("upload_record_id")]       public Guid UploadRecordId { get; set; }
-              [Column("image_index")]            public int ImageIndex { get; set; }
-    [Required][Column("oss_path")]               public string OssPath { get; set; } = string.Empty;
-              [Column("created_at")]             public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+本功能依赖 `image_fingerprint` 表，完整字段定义、索引和约束见 [database/tables/image_fingerprint.md](../../../database/tables/image_fingerprint.md)。
 
-    [ForeignKey("UploadRecordId")] public virtual ImageUploadRecordEntity UploadRecord { get; set; } = null!;
-}
+关键依赖项：
 
-// src/Database/StudentDbContext.cs — OnModelCreating
-modelBuilder.Entity<ImageFingerprintEntity>(entity =>
-{
-    entity.HasIndex(e => new { e.Hash, e.StudentId });     // IX_image_fingerprint_hash_student_id
-    entity.HasIndex(e => e.UploadRecordId);                // IX_image_fingerprint_upload_record_id
-    entity.HasOne(e => e.UploadRecord)
-          .WithMany()
-          .HasForeignKey(e => e.UploadRecordId)
-          .OnDelete(DeleteBehavior.Cascade);
-});
-```
+- 表：`image_fingerprint`
+- 核心字段：`hash`、`student_id`、`upload_record_id`、`image_index`、`oss_path`
+- 关键索引：`(hash, student_id)` 用于去重查询、`upload_record_id` 用于级联删除、`oss_path` 用于僵尸文件检测
+- 外键：`upload_record_id` → `image_upload_record(id)` ON DELETE CASCADE
+- 事务边界：指纹写入与上传记录写入在同一 `SaveChangesAsync` 中提交
 
 ### 2.5 依赖注入链
 

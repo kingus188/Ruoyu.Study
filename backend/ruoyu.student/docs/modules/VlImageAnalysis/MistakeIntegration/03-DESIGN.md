@@ -8,7 +8,7 @@ backend/ruoyu.student/
 │   └── Host/Services/VlImageAnalysis/
 │       ├── IMistakeSubmitter.cs             # 接口定义 + GrpcMistakeSubmitter 实现
 │       └── UploadAnalysisWorker.cs          # 调用方
-└── docs/VlImageAnalysis/MistakeIntegration/  # 本文档所在目录
+└── docs/modules/VlImageAnalysis/MistakeIntegration/  # 本文档所在目录
     ├── FEATURE.md
     ├── SPEC.md
     ├── DESIGN.md

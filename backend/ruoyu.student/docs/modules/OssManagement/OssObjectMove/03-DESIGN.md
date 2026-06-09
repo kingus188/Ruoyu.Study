@@ -4,7 +4,7 @@
 
 ```
 backend/ruoyu.student/
-├── docs/OssManagement/OssObjectMove/
+├── docs/modules/OssManagement/OssObjectMove/
 │   ├── 01-FEATURE.md
 │   ├── 02-SPEC.md
 │   ├── 03-DESIGN.md               ← 本文件

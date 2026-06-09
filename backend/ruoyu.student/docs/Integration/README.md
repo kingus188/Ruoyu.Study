@@ -36,6 +36,7 @@
 - [TeacherPortalStudentContext](./Portals/TeacherPortalStudentContext/01-FEATURE.md)
 - [AdminPortalStudentManagement](./Portals/AdminPortalStudentManagement/01-FEATURE.md)
 - [AdminPortalUploadRecordManagement](./Portals/AdminPortalUploadRecordManagement/01-FEATURE.md)
+- [TeacherPortalUploadAccess](./Portals/TeacherPortalUploadAccess/01-FEATURE.md)
 
 **Oss**（`student -> OSS`）
 

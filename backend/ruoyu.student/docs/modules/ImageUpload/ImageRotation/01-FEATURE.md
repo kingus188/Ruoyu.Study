@@ -74,7 +74,7 @@
 
 | 文档 | 路径 | 说明 |
 |------|------|------|
-| **功能说明**（本文件） | `docs/ImageUpload/ImageRotation/FEATURE.md` | 功能概述、用户故事、验收要点、范围外说明 |
+| **功能说明**（本文件） | `docs/modules/ImageUpload/ImageRotation/FEATURE.md` | 功能概述、用户故事、验收要点、范围外说明 |
 | **规格与功能要求** | [SPEC.md](./SPEC.md) | 功能清单、详细验收标准、非功能需求、测试策略 |
 | **架构与设计** | [DESIGN.md](./DESIGN.md) | 目录结构、接口签名、数据流、错误处理、外部依赖 |
 | **任务与验证** | [TASKS.md](./TASKS.md) | 代码审查任务列表与每条的自动化验证命令 |

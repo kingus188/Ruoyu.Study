@@ -4,7 +4,7 @@
 
 ```
 backend/ruoyu.student/
-├── docs/ImageUpload/ImageRotation/
+├── docs/modules/ImageUpload/ImageRotation/
 │   ├── FEATURE.md
 │   ├── SPEC.md
 │   ├── DESIGN.md              ← 本文件

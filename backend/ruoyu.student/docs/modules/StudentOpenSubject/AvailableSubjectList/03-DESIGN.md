@@ -13,7 +13,7 @@ backend/ruoyu.student/
 ├── test/
 │   └── Services/
 │       └── StudentOpenSubjectDomainServiceTests.cs   # 单元测试
-└── docs/StudentOpenSubject/AvailableSubjectList/     # 本文档所在目录
+└── docs/modules/StudentOpenSubject/AvailableSubjectList/     # 本文档所在目录
     ├── 01-FEATURE.md
     ├── 02-SPEC.md
     ├── 03-DESIGN.md

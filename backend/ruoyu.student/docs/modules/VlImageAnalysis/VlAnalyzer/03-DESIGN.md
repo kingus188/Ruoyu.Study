@@ -10,7 +10,7 @@ backend/ruoyu.student/
 │   │   └── VlAnalyzerOptions.cs             # 配置选项
 │   └── Host/Services/VlImageAnalysis/
 │       └── VlUploadAnalyzer.cs              # VL 分析器实现
-└── docs/VlImageAnalysis/VlAnalyzer/          # 本文档所在目录
+└── docs/modules/VlImageAnalysis/VlAnalyzer/          # 本文档所在目录
     ├── FEATURE.md
     ├── SPEC.md
     ├── DESIGN.md

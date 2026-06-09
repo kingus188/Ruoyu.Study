@@ -1,108 +1,14 @@
-# 学生学习服务数据库设计
+# 数据库文档（旧入口）
 
-## 单库设计 (ruoyu_study_student)
+> **本文件已不再是数据库事实源。**
+>
+> 数据库表结构、索引、约束和实体关系的唯一事实源已迁移到 [database/](./database/README.md)。
+>
+> 本文件仅作为过渡期兼容入口保留，不再维护任何事实内容。若本文件与 `database/` 目录内容冲突，以 `database/` 为准。
 
-所有学生相关的数据存储在单一 PostgreSQL 数据库中。
+## 请前往
 
-```sql
--- student_profile 学生档案表
-student_profile (
-    id              UUID PRIMARY KEY,
-    name            VARCHAR(100) NOT NULL,          -- 创建索引 idx_student_profile_name
-    grade           INT NOT NULL,
-    created_at      TIMESTAMP WITH TIME ZONE NOT NULL,
-    updated_at      TIMESTAMP WITH TIME ZONE NOT NULL  -- 并发控制 (RowVersion)
-)
-
--- student_user_mapping 学生用户关联表
-student_user_mapping (
-    student_id      UUID NOT NULL REFERENCES student_profile(id) ON DELETE CASCADE,
-    user_id         VARCHAR(36) NOT NULL,
-    is_default      BOOLEAN NOT NULL DEFAULT false
-)
-
--- student_open_subjects 学生开放学科表
-student_open_subjects (
-    id              UUID PRIMARY KEY,
-    student_id      UUID NOT NULL REFERENCES student_profile(id) ON DELETE CASCADE,
-    subject         INT NOT NULL,              -- 学科（枚举值, 1-9）
-    open_start_date DATE NOT NULL,
-    open_end_date   DATE,                       -- NULL 表示永久有效
-    created_at      TIMESTAMP WITH TIME ZONE NOT NULL,
-    updated_at      TIMESTAMP WITH TIME ZONE NOT NULL
-)
-
--- image_upload_record 图片上传记录表
-image_upload_record (
-    id                      UUID PRIMARY KEY,
-    student_id              VARCHAR(36) NOT NULL,
-    status                  INT NOT NULL,             -- 状态：1=Pending, 2=Processing, 3=Completed, 4=Failed, 5=Returned
-    image_paths             TEXT NOT NULL DEFAULT '[]', -- 图片路径，JSON数组(最多 9 张)
-    image_rotations         TEXT NOT NULL DEFAULT '[]', -- 图片旋转角度，JSON数组
-    comments                TEXT,                      -- 用户备注
-    version                 INT NOT NULL DEFAULT 0,    -- 乐观锁并发控制
-    created_at              TIMESTAMP WITH TIME ZONE NOT NULL,
-    updated_at              TIMESTAMP WITH TIME ZONE
-)
-
--- image_fingerprint 图片指纹表
-image_fingerprint (
-    id                  UUID PRIMARY KEY,
-    hash                VARCHAR(64) NOT NULL,         -- SHA256 哈希
-    student_id          VARCHAR(36) NOT NULL,
-    upload_record_id    UUID NOT NULL REFERENCES image_upload_record(id) ON DELETE CASCADE,
-    image_index         INT NOT NULL,                 -- 图片在 upload_record 中的原始索引
-    oss_path            TEXT NOT NULL,
-    created_at          TIMESTAMP WITH TIME ZONE NOT NULL
-)
-```
-
-## 重要设计说明
-
-### image_upload_record 是纯图片容器
-
-`subject`、`grade`、`classification` 三个字段**已从 `image_upload_record` 表移除**。这些属性由下游业务实体（`mistake_item`）携带，上传记录本身作为"图片容器"不承担分类职责。通过 `image_paths` 是否为空数组来判断上传记录是否处理完毕。
-
-### 一次最多 9 张图片
-
-`UploadImagesByPaths` / `UploadImages` 接口在服务端强校验 `staging_paths.Count ≤ 9`。`image_paths` 数组的索引顺序即为上传时的"原始索引"，下游 mistake_item 的 `source_regions` 引用图片时使用此原始索引。
-
-### 空记录自动删除
-
-当 `image_paths` 数组被清空时（即 `RemoveImagesFromRecord` 移除了最后一张图片），整条 `image_upload_record` 记录**自动删除**（连带删除全部 `image_fingerprint` 记录和 OSS 文件）。详见 [database-spec.md](../../../docs/database-spec.md) 中的"数据模型变更"章节。
-
-### 与 mistake_item 的关系
-
-一条 `image_upload_record` 可对应 0..N 条 `mistake_item`（通过 `mistake_item.source_upload_id` 关联）。多个 mistake_item 可共享同一 `source_upload_id`，实现"一次上传多张图片 → 拆分到多道错题"。
-
-## 索引与约束
-
-```sql
--- student_profile 索引
-CREATE INDEX idx_student_profile_name ON student_profile(name);
-
--- student_user_mapping 约束与索引
-ALTER TABLE student_user_mapping ADD CONSTRAINT pk_student_user_mapping PRIMARY KEY (student_id, user_id);
-CREATE INDEX idx_student_user_mapping_user_id ON student_user_mapping(user_id);
-
--- student_open_subjects 约束与索引
-ALTER TABLE student_open_subjects ADD CONSTRAINT uq_student_open_subjects_student_subject UNIQUE (student_id, subject);
-CREATE INDEX idx_student_open_subjects_student_dates ON student_open_subjects (student_id, open_start_date, open_end_date);
-
--- image_upload_record 索引
-CREATE INDEX idx_image_upload_record_student_id ON image_upload_record(student_id);
-CREATE INDEX idx_image_upload_record_student_id_status ON image_upload_record(student_id, status);
-CREATE INDEX idx_image_upload_record_status_created_at ON image_upload_record(status, created_at);
-
--- image_fingerprint 约束与索引
-CREATE INDEX idx_image_fingerprint_hash_student_id ON image_fingerprint(hash, student_id);
-CREATE INDEX idx_image_fingerprint_upload_record_id ON image_fingerprint(upload_record_id);
-```
-
-## 实体关系
-
-- 一个学生档案可以有多个用户关联（通过 student_user_mapping 表实现多对多）
-- 一个学生档案可以有多个开放学科（通过 student_open_subjects 表实现一对多）
-- 一个学生档案可以有多条图片上传记录（一对多）
-- 一条上传记录关联多个指纹记录（一对多，级联删除）
-- 一条上传记录可对应 0..N 条 `mistake_item`（通过 `mistake_item.source_upload_id`，无外键约束）
+- [database/README.md](./database/README.md) — 数据库总入口
+- [database/tables/](./database/tables/) — 各表详细文档
+- [database/relations.md](./database/relations.md) — 实体关系
+- [database/migrations.md](./database/migrations.md) — 迁移历史

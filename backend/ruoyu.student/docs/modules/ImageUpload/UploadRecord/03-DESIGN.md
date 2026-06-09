@@ -18,7 +18,7 @@ backend/ruoyu.student/
 ├── test/
 │   └── Services/
 │       └── ImageUploadDomainServiceTests.cs        # 单元测试
-└── docs/ImageUpload/UploadRecord/                  # 本文档所在目录
+└── docs/modules/ImageUpload/UploadRecord/                  # 本文档所在目录
     ├── FEATURE.md
     ├── SPEC.md
     ├── DESIGN.md
@@ -27,7 +27,7 @@ backend/ruoyu.student/
     └── CONVENTIONS.md
 ```
 
-PostgreSQL 表 `image_upload_record` 列：`id (uuid, PK)`, `student_id (text)`, `status (int)`, `image_paths (json)`, `image_rotations (json)`, `comments (text)`, `created_at (timestamptz)`, `updated_at (timestamptz, nullable)`, `version (int)`。
+本功能依赖 `image_upload_record` 表，完整字段定义、索引和约束见 [database/tables/image_upload_record.md](../../../database/tables/image_upload_record.md)。
 
 ## 关键接口签名和数据结构定义
 

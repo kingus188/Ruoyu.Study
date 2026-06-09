@@ -29,7 +29,7 @@ backend/ruoyu.student/
     └── Workers/
         └── FingerprintCleanupWorkerTests.cs              # ★ 单元测试（xUnit + Moq + InMemory）
 
-docs/ImageUpload/FingerprintCleanup/                      # ★ 本文件所在目录
+docs/modules/ImageUpload/FingerprintCleanup/                      # ★ 本文件所在目录
 ├── FEATURE.md
 ├── SPEC.md
 ├── DESIGN.md                                             # 本文件

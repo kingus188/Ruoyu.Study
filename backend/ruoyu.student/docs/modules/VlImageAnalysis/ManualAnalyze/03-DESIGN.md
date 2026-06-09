@@ -11,7 +11,7 @@ backend/ruoyu.student/
 │   │   └── VlUploadAnalyzer.cs                  # 分析器实现（共享）
 │   └── Contract/Protos/
 │       └── student.proto                         # gRPC 定义
-└── docs/VlImageAnalysis/ManualAnalyze/           # 本文档所在目录
+└── docs/modules/VlImageAnalysis/ManualAnalyze/           # 本文档所在目录
     ├── FEATURE.md
     ├── SPEC.md
     ├── DESIGN.md

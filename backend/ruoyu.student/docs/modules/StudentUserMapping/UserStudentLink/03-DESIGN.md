@@ -22,7 +22,7 @@ backend/ruoyu.student/
 ├── test/
 │   └── Services/
 │       └── StudentUserMappingDomainServiceTests.cs  # 单元测试
-└── docs/StudentUserMapping/UserStudentLink/         # 本文档所在目录
+└── docs/modules/StudentUserMapping/UserStudentLink/         # 本文档所在目录
     ├── 01-FEATURE.md
     ├── 02-SPEC.md
     ├── 03-DESIGN.md
@@ -31,7 +31,7 @@ backend/ruoyu.student/
     └── 06-CONVENTIONS.md
 ```
 
-PostgreSQL 表 `student_user_mapping` 列：`student_id (uuid, PK)`, `user_id (varchar(36), PK)`, `is_default (bool, default false)`。外键：`student_id → student_profile(id)` 级联删除。唯一约束：`(student_id, user_id)`。
+本功能依赖 `student_user_mapping` 表，完整字段定义、索引和约束见 [database/tables/student_user_mapping.md](../../../database/tables/student_user_mapping.md)。
 
 ## 关键接口签名和数据结构定义
 

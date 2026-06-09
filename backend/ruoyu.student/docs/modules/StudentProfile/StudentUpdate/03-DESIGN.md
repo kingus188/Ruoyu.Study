@@ -28,7 +28,7 @@ backend/ruoyu.student/
 ├── test/
 │   └── Services/
 │       └── StudentProfileDomainServiceTests.cs # 单元测试
-└── docs/StudentProfile/StudentUpdate/          # 本文档所在目录
+└── docs/modules/StudentProfile/StudentUpdate/          # 本文档所在目录
     ├── FEATURE.md
     ├── SPEC.md
     ├── DESIGN.md
