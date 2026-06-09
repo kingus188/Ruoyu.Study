@@ -60,7 +60,10 @@ public class VlUploadAnalyzer : IUploadAnalyzer
 
         var responseContent = await SendRequestWithRetryAsync(requestBody);
 
-        return ParseResponse(responseContent, imagePaths.Count);
+        var result = ParseResponse(responseContent, imagePaths.Count);
+        result.Prompt = prompt;
+        result.CompressedImages = imageDataList;
+        return result;
     }
 
     private async Task<List<string>> LoadImagesAsBase64Async(List<string> imagePaths)
@@ -360,7 +363,57 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
     private class VlMessage
     {
         [JsonPropertyName("content")]
+        [JsonConverter(typeof(MessageContentConverter))]
         public string? Content { get; set; }
+    }
+
+    /// <summary>
+    /// Handles both string and array formats for the message content field.
+    /// Some VL models return content as a plain string, others as an array of content parts.
+    /// </summary>
+    private class MessageContentConverter : JsonConverter<string?>
+    {
+        public override string? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            if (reader.TokenType == JsonTokenType.String)
+            {
+                return reader.GetString();
+            }
+
+            if (reader.TokenType == JsonTokenType.StartArray)
+            {
+                using var doc = JsonDocument.ParseValue(ref reader);
+                foreach (var element in doc.RootElement.EnumerateArray())
+                {
+                    if (element.TryGetProperty("type", out var typeProp) &&
+                        typeProp.GetString() == "text" &&
+                        element.TryGetProperty("text", out var textProp))
+                    {
+                        return textProp.GetString();
+                    }
+                }
+
+                // Fallback: concatenate plain string elements
+                var texts = new List<string>();
+                foreach (var element in doc.RootElement.EnumerateArray())
+                {
+                    if (element.ValueKind == JsonValueKind.String)
+                    {
+                        var text = element.GetString();
+                        if (!string.IsNullOrEmpty(text)) texts.Add(text);
+                    }
+                }
+                return texts.Count > 0 ? string.Join("\n", texts) : null;
+            }
+
+            reader.Skip();
+            return null;
+        }
+
+        public override void Write(Utf8JsonWriter writer, string? value, JsonSerializerOptions options)
+        {
+            writer.WriteStringValue(value);
+        }
     }
 
     private class VlGroupDto

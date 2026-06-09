@@ -459,4 +459,6 @@ message AnalyzeUploadRecordResponse {
   string raw_response = 3;
   repeated AnalyzeImageGroup groups = 4;
   bool skipped = 5;
+  string prompt = 6;
+  repeated string compressed_images = 7;
 }

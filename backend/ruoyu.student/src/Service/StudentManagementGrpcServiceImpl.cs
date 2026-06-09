@@ -491,7 +491,10 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
                 Success = true,
                 Skipped = analysisResult.Skipped,
                 RawResponse = analysisResult.RawResponse ?? "",
+                Prompt = analysisResult.Prompt ?? "",
             };
+
+            response.CompressedImages.AddRange(analysisResult.CompressedImages);
 
             foreach (var group in analysisResult.Groups)
             {
