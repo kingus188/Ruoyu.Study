@@ -5,10 +5,7 @@
 当前功能点：
 
 - [UserPortalImageUpload](./UserPortalImageUpload/01-FEATURE.md)
-
-后续可继续补充：
-
-- `UserPortalStudentContext`
-- `TeacherPortalStudentContext`
-- `AdminPortalStudentManagement`
-- `AdminPortalUploadRecordManagement`
+- [UserPortalStudentContext](./UserPortalStudentContext/01-FEATURE.md)
+- [TeacherPortalStudentContext](./TeacherPortalStudentContext/01-FEATURE.md)
+- [AdminPortalStudentManagement](./AdminPortalStudentManagement/01-FEATURE.md)
+- [AdminPortalUploadRecordManagement](./AdminPortalUploadRecordManagement/01-FEATURE.md)

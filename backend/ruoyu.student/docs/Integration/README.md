@@ -14,11 +14,32 @@
   - `05-TESTS.md`
   - `06-CONVENTIONS.md`
 
-当前已落的样板功能点：
+当前已落的功能点：
 
-- `Mistake/SubmitMistakeUpload`
-- `Mistake/RemoveImagesFromRecord`
-- `Portals/UserPortalImageUpload`
+**Mistake**（`student <-> mistake`）
+
+- [SubmitMistakeUpload](./Mistake/SubmitMistakeUpload/01-FEATURE.md)
+- [RemoveImagesFromRecord](./Mistake/RemoveImagesFromRecord/01-FEATURE.md)
+
+**Homework**（`student -> homework`）
+
+- [DispatchToHomework](./Homework/DispatchToHomework/01-FEATURE.md)
+
+**Portals**（`portal -> student`）
+
+- [UserPortalImageUpload](./Portals/UserPortalImageUpload/01-FEATURE.md)
+- [UserPortalStudentContext](./Portals/UserPortalStudentContext/01-FEATURE.md)
+- [TeacherPortalStudentContext](./Portals/TeacherPortalStudentContext/01-FEATURE.md)
+- [AdminPortalStudentManagement](./Portals/AdminPortalStudentManagement/01-FEATURE.md)
+- [AdminPortalUploadRecordManagement](./Portals/AdminPortalUploadRecordManagement/01-FEATURE.md)
+
+**Oss**（`student -> OSS`）
+
+- [OssImageStorage](./Oss/OssImageStorage/01-FEATURE.md)
+
+**VlProvider**（`student -> VL Provider`）
+
+- [VlImageAnalysis](./VlProvider/VlImageAnalysis/01-FEATURE.md)
 
 使用原则：
 
