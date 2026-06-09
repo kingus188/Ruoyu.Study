@@ -1,5 +1,9 @@
 # 学生学习 gRPC 服务 - 设计文档
 
+> 本文档主要描述 `ruoyu.student` 的服务内部设计。
+> 若要理解它在整套系统中的上下游关系、关键跨服务时序和数据归属，请同时阅读：
+> [SystemContext.md](./SystemContext.md) ｜ [Integration.md](./Integration.md) ｜ [KeyFlows.md](./KeyFlows.md) ｜ [DataOwnership.md](./DataOwnership.md)
+
 ## 1. 架构设计
 
 ### 1.1 分层架构
@@ -55,6 +59,27 @@ Host --> Service --> Domain --> Contract
 | Database | 实现仓储接口，提供 EF Core 和 PostgreSQL 的数据访问 |
 | Service | 实现 gRPC 服务，处理请求映射、验证并调用领域服务 |
 | Host | 应用程序入口，配置依赖注入、中间件和启动服务 |
+
+### 1.4 本文档边界
+
+本文件重点回答以下问题：
+
+- `ruoyu.student` 自身怎么分层
+- 领域模型和表结构如何组织
+- 服务内部有哪些核心流程
+
+本文件不重点展开以下内容：
+
+- `user_portal` / `teacher_portal` / `admin_portal` 如何调用本服务
+- `ruoyu.mistake` 与本服务的双向协作边界
+- Identity、OSS、VL 作为外部依赖时的系统级关系
+
+这些内容见：
+
+- [SystemContext.md](./SystemContext.md)
+- [Integration.md](./Integration.md)
+- [KeyFlows.md](./KeyFlows.md)
+- [DataOwnership.md](./DataOwnership.md)
 
 ---
 

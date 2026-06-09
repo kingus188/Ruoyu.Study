@@ -1,5 +1,9 @@
 # 学生学习 gRPC 服务 - 需求文档
 
+> 本文档主要描述 `ruoyu.student` 服务内部需求。
+> 若要理解它与 `user_portal`、`teacher_portal`、`admin_portal`、`ruoyu.mistake`、`Identity`、OSS、VL 的关系，请同时阅读：
+> [SystemContext.md](./SystemContext.md) ｜ [Integration.md](./Integration.md) ｜ [KeyFlows.md](./KeyFlows.md) ｜ [DataOwnership.md](./DataOwnership.md)
+
 ## 1. 项目概述
 
 ### 1.1 目的
@@ -18,6 +22,12 @@
 ### 1.3 外部依赖
 
 本服务依赖 **QuantumZhou.Identity** 服务提供用户身份标识。学生的归属用户 ID 来源于 Identity 服务的 `UserInfo.user_id` 字段。
+
+补充说明：
+
+- 当前仓库中的 `ruoyu.student` 并非只依赖 Identity
+- 它还与 portal 系列、`ruoyu.mistake`、OSS 和 VL 分析链路形成完整协作关系
+- 跨服务边界不在本文件展开，统一见 [Integration.md](./Integration.md)
 
 ---
 

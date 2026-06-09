@@ -1,0 +1,116 @@
+# ruoyu.student 集成关系
+
+## 总览
+
+本文件只描述 `ruoyu.student` 与其他服务或外部依赖之间的边界，不描述服务内部实现细节。
+
+如果要按“功能块 / 功能点”的方式查看这些交互，请继续阅读：
+
+- [Integration/README.md](./Integration/README.md)
+- [Integration/Mistake/README.md](./Integration/Mistake/README.md)
+- [Integration/Portals/README.md](./Integration/Portals/README.md)
+
+## 依赖矩阵
+
+| 对象 | 方向 | 协议/方式 | `ruoyu.student` 承担的职责 | 关键注意点 |
+|------|------|-----------|----------------------------|------------|
+| `user_portal` | 上游 -> student | gRPC | 提供学生列表、默认学生、上传记录与图片上传能力 | portal 负责用户会话，student 不负责登录 |
+| `teacher_portal` | 上游 -> student | gRPC | 提供教师链路中需要的学生上下文与上传侧数据 | teacher 侧展示与审核不归 student |
+| `admin_portal` | 上游 -> student | gRPC | 提供学生档案、开放学科、上传记录的后台管理能力 | 后台用户名展示等通常由 portal/Identity 补齐 |
+| `QuantumZhou.Identity` | 逻辑依赖 | 账户 ID 引用 | student 保存和使用 identity_account_id | student 不拥有用户认证数据 |
+| `ruoyu.mistake` | student -> 下游 | gRPC | 提交上传分组结果创建错题条目 | 错题条目主数据归 mistake |
+| `ruoyu.mistake` | 下游 -> student | gRPC | 审核完成后回调 student 清理上传记录中的图片引用 | 调用失败要容错，避免影响整体审核完成 |
+| OSS / SeaweedFS | student -> 下游 | `IOssService` | 存取、删除、迁移学生上传图片 | 对象存储是基础设施，不是业务主数据 |
+| VL Provider | student -> 下游 | HTTP | 对上传图片做分析分组 | 分析失败应可回退到人工分配或失败态 |
+| PostgreSQL | student -> 下游 | EF Core / SQL | 保存本服务主数据 | 不应把 mistake 主数据混入 student 库 |
+
+## 主要 gRPC 边界
+
+### 1. Portal -> StudentManagementGrpcService
+
+典型能力：
+
+- 创建学生
+- 更新学生
+- 查询学生
+- 管理 Identity 账户绑定
+- 管理默认学生
+- 管理开放学科
+
+边界：
+
+- Portal 负责把当前登录账户上下文转换成业务操作
+- `student` 只处理学生域数据，不处理浏览器登录态
+
+### 2. Portal -> StudentLearningGrpcService
+
+典型能力：
+
+- 上传图片路径
+- 查询上传记录
+- 管理上传记录状态
+- 移除上传记录中的图片
+
+边界：
+
+- Portal 负责文件接入、页面展示和用户交互
+- `student` 负责学生侧图片容器、状态和去重
+
+### 3. Student -> Mistake
+
+典型能力：
+
+- `SubmitMistakeUpload`
+
+职责分工：
+
+- `student` 把图片分组、学生 ID、学科、年级、来源上传记录 ID 交给 `mistake`
+- `mistake` 负责创建 `mistake_item`、审核、后续业务流转
+
+### 4. Mistake -> Student
+
+典型能力：
+
+- `RemoveImagesFromRecord`
+
+职责分工：
+
+- `mistake` 在审核或清理完成后，通知 `student` 从上传记录中移除已消费图片
+- `student` 根据剩余图片数决定更新记录还是删除整条记录
+
+## 一致性要求
+
+### 上传记录与错题条目
+
+- `student` 负责上传记录与图片容器
+- `mistake` 负责错题条目
+- 两边通过 `source_upload_id` 和图片路径关联，不做跨库双写
+
+### Identity 账户与学生关系
+
+- 账户信息主数据归 Identity
+- 账户与学生的映射关系归 `student`
+- 用户名、密码、认证状态不能从 `student` 反推为主数据
+
+### OSS 文件与业务记录
+
+- OSS 只保存对象
+- 上传记录、图片指纹、删除语义归 `student`
+- 清 OSS 文件不能替代清业务记录，反之亦然
+
+## 失败语义
+
+| 场景 | 推荐语义 |
+|------|----------|
+| Portal 调 student 参数非法 | 直接返回 `InvalidArgument` |
+| Student 调 Mistake 失败 | 记录失败并由 Worker 或人工重试，不应把 portal 线程永久阻塞 |
+| Mistake 回调 Student 清理失败 | 记录错误并允许后续补偿，不应让整批审核结果回滚 |
+| VL 分析失败 | 进入失败态或人工处理分支，不应破坏原始上传记录 |
+| OSS 删除失败 | 业务记录与指纹清理需有补偿策略，避免悬挂文件 |
+
+## 兼容性要求
+
+- student proto 对 portal 和 mistake 都是公开契约
+- 新增字段优先追加，不应重排既有字段号
+- Portal 与 mistake 升级时要兼容 student 的当前 proto 版本
+- 学生域 ID、上传记录 ID、Identity 账户 ID 的语义不能在不同服务中各自重定义
