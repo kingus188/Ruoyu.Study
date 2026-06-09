@@ -82,8 +82,9 @@
 - `DocsOptimizationPlan.md` 本身曾滞后于当前目录状态，需要持续同步
 - 根目录仍保留过渡期历史文档，收口尚未完成
 - 数据库新旧两套入口并存，仍需继续降低重复和误导
-- 顶层与子目录索引存在少量不一致
-- 顶层旧文档虽已精简，但仍需继续压缩重复表述
+- 根目录个别文档仍存在指向 `database.md` 的旧入口引用
+- 部分 `modules/` 文档内部仍使用 `FEATURE.md`、`SPEC.md` 等旧命名描述自引用文档
+- 少量模块 DESIGN 文档的数据库依赖说明格式尚未完全统一
 
 ### 2.3 评估清单
 
@@ -99,21 +100,19 @@
 
 #### B. 明显不足的部分
 
-- 顶层旧文档仍混入已明确废弃或不在当前范围内的历史内容，影响当前能力边界判断
-- 根目录 `Requirements.md` 与 `Design.md` 虽已精简，但仍有进一步压缩空间
 - `database/` 已落地，但 `database.md` 仍在过渡期保留，存在双入口认知成本
-- `Integration` 总入口与功能块入口仍存在少量索引偏差，例如遗漏 `TeacherPortalUploadAccess`
-- `modules/` 已落地，但缺少一个统一的 `modules/README.md` 作为内部能力总入口
+- `DataOwnership.md` 仍引用 `database.md` 旧入口，未完全收口到 `database/`
+- 部分 `modules/` 文档内部仍保留 `FEATURE.md` / `SPEC.md` / `TASKS.md` 等旧命名写法
+- 少量模块 DESIGN 文档虽然已去除完整表结构，但“数据库依赖说明”写法尚未完全统一
 
 #### C. 可优化方向
 
-- 将 `DocsOptimizationPlan.md` 从“迁移前计划”更新为“当前状态 + 剩余收口任务”
-- 从顶层旧文档中清理已明确不在当前范围内的历史内容
-- 为 `modules/` 增加统一入口文档
-- 修复 `Integration` 和子目录 README 的索引遗漏
-- 将根目录文档压缩为“总览 / 导航 / 统一事实源”
+- 持续将 `DocsOptimizationPlan.md` 维护为“当前状态 + 剩余收口任务”
+- 将根目录数据库引用统一收口到 `database/`
+- 清理模块内部旧命名自引用和旧目录树示例
 - 将数据库事实源统一收口，模块文档只保留用法说明
 - 明确过渡期旧文档的退出策略，避免长期双入口并存
+- 视需要统一模块 DESIGN 文档中的“数据库依赖说明”格式
 
 ---
 
@@ -131,9 +130,10 @@
 
 目前这一问题已经通过 `modules/` 落地得到修正。现阶段的重点不再是“要不要迁移”，而是：
 
-- 把 `modules/` 的入口补齐
-- 清理旧路径残留认知
-- 修复迁移后的 README/索引遗漏
+- 将根目录数据库引用统一收口到 `database/`
+- 清理 `modules/` 内部旧命名自引用
+- 评估旧入口 `database.md` 的退场时机
+- 视需要统一模块 DESIGN 的数据库依赖说明格式
 
 ### 3.2 当前状态
 
@@ -222,21 +222,22 @@ backend/ruoyu.student/docs/
 
 #### 阶段 2：剩余入口收口
 
-- 为 `modules/` 增加 `README.md`
-- 修复 `Integration/README.md` 与子块 README 的索引遗漏
-- 明确 `Requirements.md`、`Design.md`、`database.md` 的过渡状态和后续退出条件
+- `modules/README.md` 已新增
+- `Integration/README.md` 索引遗漏已修复
+- `Requirements.md`、`Design.md`、`database.md` 的过渡状态已明确
 
 #### 阶段 3：修正内部链接与旧入口
 
 - 统一所有 `01-FEATURE.md` 的文档索引链接
 - 统一所有顶层导航到新路径
-- 检查是否仍存在指向旧目录而非 `modules/` 的相对链接
+- 检查是否仍存在零散指向旧目录而非 `modules/` 的相对链接
 
 #### 阶段 4：持续收缩顶层文档
 
 - 继续压缩 `Requirements.md` 与 `Design.md` 中重复于 `modules/` 的内容
 - 保持根目录只承担总览职责
 - 不把已明确废弃或不在当前范围内的历史功能重新纳入模块规划
+- 评估 `database.md` 是否继续保留为过渡入口
 
 ---
 
@@ -421,7 +422,7 @@ backend/ruoyu.student/docs/
 
 #### 步骤 4：统一引用方式
 
-- 每个模块 DESIGN 文档都增加“数据库依赖”小节
+- 逐步让各模块 DESIGN 文档采用一致的“数据库依赖说明”写法
 - 统一链接到对应 `database/tables/*.md`
 
 ---
@@ -437,7 +438,7 @@ backend/ruoyu.student/docs/
 1. 根 `README.md` 新导航已完成
 2. 顶层旧文档中的历史范围说明已开始清理
 3. `database/` 统一事实源已建立
-4. 剩余需继续处理的，是索引遗漏和旧入口收口
+4. 剩余需继续处理的，是旧入口引用收口、模块内部旧命名清理、`database.md` 退场评估，以及数据库依赖说明统一
 
 产出：
 
@@ -451,9 +452,9 @@ backend/ruoyu.student/docs/
 
 执行项：
 
-1. 为 `docs/modules/` 增加统一入口 README
-2. 修复 `Integration` 总入口遗漏
-3. 明确 `database.md` 的过渡说明
+1. 维护 `modules/README.md` 作为唯一内部能力总入口
+2. 保持 `Integration/README.md` 与子块 README 持续一致
+3. 继续明确 `database.md` 的过渡说明
 
 产出：
 
@@ -505,18 +506,18 @@ backend/ruoyu.student/docs/
 
 ### P0
 
-- 修复 `Integration` 总入口遗漏
-- 为 `modules/` 增加统一入口 README
 - 统一数据库主入口引用到 `database/`
+- 确认 `DocsOptimizationPlan.md` 与当前目录状态持续一致
 
 ### P1
 
-- 继续精简根目录总览文档
-- 清理顶层历史残留范围描述
-- 清理迁移后遗留旧路径引用
+- 清理根目录个别文档对 `database.md` 的旧引用
+- 清理 `modules/` 内部 `FEATURE.md` / `SPEC.md` / `TASKS.md` 等旧命名残留
+- 统一模块 DESIGN 文档中的数据库依赖说明格式
 
 ### P2
 
+- 继续精简根目录过渡文档
 - 评估 `database.md` 的最终退场方式
 - 对顶层重复内容做统一收敛
 
@@ -528,10 +529,10 @@ backend/ruoyu.student/docs/
 
 当前 `ruoyu.student/docs` 的主体重构已经完成，但还不能认为“文档体系已经完全收口”。其主要剩余问题不在于缺少大块目录，而在于：
 
-- 个别入口索引仍有遗漏
-- 顶层文档仍有继续瘦身空间
 - 新旧数据库入口仍在过渡期并存
-- 顶层旧文档仍混入部分历史范围内容
+- 根目录个别文档仍引用旧数据库入口
+- 部分模块文档仍保留旧命名自引用
+- 少量模块 DESIGN 文档的数据库依赖说明格式尚未统一
 
 ### 8.2 结构调整结论
 
@@ -629,7 +630,7 @@ OssPathQuery/03-DESIGN.md 中的 `image_fingerprint` 引用是使用说明（查
 
 | 问题 | 原因 |
 |------|------|
-| modules/ 下部分 DESIGN 文档尚未添加"数据库依赖"小节 | 仅收缩了已有完整字段表的 6 个文件，其余 DESIGN 文档本身未包含完整表结构，无需收缩。若后续需要统一格式，可逐个补充 |
+| `DataOwnership.md` 仍引用 `database.md` 旧入口 | 根目录大部分入口已切到 `database/`，但该文档尚未同步，容易让读者回到过渡页 |
+| `modules/` 下部分文档正文仍保留 `FEATURE.md` / `SPEC.md` / `TASKS.md` / `TESTS.md` / `CONVENTIONS.md` 旧命名 | 文件实体已统一为 `01-06` 命名，但正文目录树、说明文字、自引用链接尚未全部同步 |
+| modules/ 下部分 DESIGN 文档尚未统一“数据库依赖说明”写法 | 仅收缩了已有完整字段表的 6 个文件；其余文件虽无明显重复，但格式仍未完全统一 |
 | `database.md` 仍作为过渡入口保留 | 避免外部引用突然断链，待所有引用方确认迁移后可删除 |
-| 根目录 `Requirements.md` 和 `Design.md` 仍保留 | 按计划作为过渡期文档保留，已明确标注"详细内容见 modules/"，不再维护重复事实 |
-| modules/ 下各功能点内部链接的全面审查 | 功能点内使用相对路径（./02-SPEC.md 等），迁移后层级不变，理论上无需修改 |
