@@ -18,32 +18,36 @@
 
 ### 2.1 现有文档结构
 
-当前 `docs` 由三层组成：
+当前 `docs` 已基本形成四层结构：
 
 - 根目录总览文档
-- 非集成功能块文档
+- `modules/` 非集成功能块文档
 - `Integration` 集成功能块文档
+- `database/` 统一数据库事实源
 
 根目录当前核心文档包括：
 
 - `README.md`
-- `Requirements.md`
-- `Design.md`
-- `database.md`
 - `SystemContext.md`
 - `Integration.md`
 - `KeyFlows.md`
 - `DataOwnership.md`
 - `DotNetCodingPolicy.md`
 
+根目录当前仍保留 3 份过渡期历史文档：
+
+- `Requirements.md`
+- `Design.md`
+- `database.md`
+
 非集成功能块当前包括：
 
-- `StudentProfile`
-- `StudentUserMapping`
-- `StudentOpenSubject`
-- `ImageUpload`
-- `OssManagement`
-- `VlImageAnalysis`
+- `modules/StudentProfile`
+- `modules/StudentUserMapping`
+- `modules/StudentOpenSubject`
+- `modules/ImageUpload`
+- `modules/OssManagement`
+- `modules/VlImageAnalysis`
 
 集成功能块当前包括：
 
@@ -54,23 +58,32 @@
 - `Oss`
 - `VlProvider`
 
+统一数据库事实源当前包括：
+
+- `database/README.md`
+- `database/tables/*`
+- `database/relations.md`
+- `database/migrations.md`
+
 ### 2.2 完整性结论
 
-总体判断：**文档体系已经具备较强的结构化基础，但完整性仍然不是“充分且闭环”的状态。**
+总体判断：**文档体系的主骨架已经落地，但仍处于“已完成主体改造、尚未完成收口”的状态。**
 
 优点：
 
-- 已形成“顶层总览 + 功能点 6 件套 + Integration 交互层”的清晰框架
+- 已形成“顶层总览 + modules + Integration + database” 的清晰框架
 - 上传、分析、错题集成、OSS 管理等主线能力覆盖较完整
 - 关键跨服务边界已开始从顶层总览中独立出来
+- 非集成功能文档已迁入 `modules/`
+- 数据库统一事实源已从 `database.md` 升级为 `database/` 目录
 
 不足：
 
-- 文档范围与需求范围不完全一致
-- 根目录总览文档重复较多
-- 数据库信息重复分散且已出现事实漂移
-- 非集成功能文档仍按旧目录散落，和 `Integration` 层级不对称
+- `DocsOptimizationPlan.md` 本身曾滞后于当前目录状态，需要持续同步
+- 根目录仍保留过渡期历史文档，收口尚未完成
+- 数据库新旧两套入口并存，仍需继续降低重复和误导
 - 顶层与子目录索引存在少量不一致
+- 顶层旧文档虽已精简，但仍需继续压缩重复表述
 
 ### 2.3 评估清单
 
@@ -87,18 +100,20 @@
 #### B. 明显不足的部分
 
 - 顶层旧文档仍混入已明确废弃或不在当前范围内的历史内容，影响当前能力边界判断
-- 根目录 `Requirements.md` 与 `Design.md` 承载了过多实现细节，导致和模块文档重复
-- `database.md` 与多个模块 DESIGN 文档重复描述同一批表结构，且内容已出现不一致
-- `Integration` 总入口与功能块入口存在少量索引偏差
+- 根目录 `Requirements.md` 与 `Design.md` 虽已精简，但仍有进一步压缩空间
+- `database/` 已落地，但 `database.md` 仍在过渡期保留，存在双入口认知成本
+- `Integration` 总入口与功能块入口仍存在少量索引偏差，例如遗漏 `TeacherPortalUploadAccess`
+- `modules/` 已落地，但缺少一个统一的 `modules/README.md` 作为内部能力总入口
 
 #### C. 可优化方向
 
-- 补齐缺失能力域的模块化文档
+- 将 `DocsOptimizationPlan.md` 从“迁移前计划”更新为“当前状态 + 剩余收口任务”
 - 从顶层旧文档中清理已明确不在当前范围内的历史内容
-- 将非集成功能文档收敛到独立目录
+- 为 `modules/` 增加统一入口文档
+- 修复 `Integration` 和子目录 README 的索引遗漏
 - 将根目录文档压缩为“总览 / 导航 / 统一事实源”
 - 将数据库事实源统一收口，模块文档只保留用法说明
-- 将“已实现 / 部分实现 / 规划中”状态显式标注，避免读者误判
+- 明确过渡期旧文档的退出策略，避免长期双入口并存
 
 ---
 
@@ -106,31 +121,29 @@
 
 ### 3.1 是否需要迁移
 
-结论：**需要迁移。**
+结论：**迁移工作已完成，当前进入收口阶段。**
 
-当前问题不是文档数量不够，而是结构层级不对称：
+此前的核心问题是结构层级不对称：
 
 - `Integration` 已经是独立目录
 - 非集成功能点仍散落在多个旧业务目录下
 - 根目录同时承担“总览”和“功能块入口”的职责，导致导航噪音偏大
 
-参考 `backend/ruoyu.docretrieval/docs/modules` 的组织方式，`ruoyu.student/docs` 也应形成：
+目前这一问题已经通过 `modules/` 落地得到修正。现阶段的重点不再是“要不要迁移”，而是：
 
-- 根目录：只负责总览和统一事实源
-- `Integration/`：只负责外部系统交互
-- 一个与 `Integration/` 同级的非集成功能目录：只负责内部业务能力
+- 把 `modules/` 的入口补齐
+- 清理旧路径残留认知
+- 修复迁移后的 README/索引遗漏
 
-### 3.2 推荐方案
+### 3.2 当前状态
 
-推荐新增：
+当前已形成：
 
 ```text
 backend/ruoyu.student/docs/
 ├── modules/
 └── Integration/
 ```
-
-其中：
 
 - `modules/` 存放所有**非集成功能点**
 - `Integration/` 继续存放所有**外部系统交互功能点**
@@ -183,46 +196,46 @@ backend/ruoyu.student/docs/
 └── Integration/
 ```
 
-### 3.4 可行性分析
+### 3.4 收口可行性分析
 
 可行性高，原因如下：
 
-- 当前大多数非集成功能点已天然按业务域分组
-- 现有文档已经是“功能点目录 + 6 件套”结构，迁移成本主要是目录和导航更新
-- 与 `Integration` 并列后，读者可以立刻区分“内部能力”和“外部交互”
-- 后续补充当前有效范围内的新能力域时也更自然
+- 当前大多数非集成功能点已完成落位
+- `modules/` 与 `Integration/` 分层已经清晰
+- 后续工作以导航修复、边界收缩、旧入口退场为主，风险比目录迁移低
+- 后续补充当前有效范围内的新能力域时，也可以直接沿用现有结构
 
 风险点：
 
-- 大量相对路径链接需要一起更新
-- 根 README 和顶层总览文档入口需要同步重写
-- 若直接搬迁但不重构根目录文档，重复问题仍会残留
+- 过渡期旧文档与新结构并存，容易让维护者误判哪份才是主入口
+- README 列表和实际目录容易再次漂移
+- 若不继续压缩根目录文档，仍会形成“总览层重复讲模块细节”的问题
 
 ### 3.5 实施方案
 
-#### 阶段 1：建新结构，不改正文
+#### 阶段 1：已完成事项归档
 
-- 新建 `docs/modules/`
-- 在 `modules/` 下按业务域创建新目录
-- 保持原功能点 6 件套原样迁入
-- 先保证目录落位正确
+- 已新建 `docs/modules/`
+- 已将主要非集成功能点迁入 `modules/`
+- 已新建 `docs/database/` 并建立统一数据库事实源
+- 已更新根 `README.md` 为新结构入口
 
-#### 阶段 2：统一入口
+#### 阶段 2：剩余入口收口
 
-- 更新根 `README.md`
-- 将根 README 的“模块目录”改为：
-  - `modules/`
-  - `Integration/`
-  - 顶层总览文档
+- 为 `modules/` 增加 `README.md`
+- 修复 `Integration/README.md` 与子块 README 的索引遗漏
+- 明确 `Requirements.md`、`Design.md`、`database.md` 的过渡状态和后续退出条件
 
-#### 阶段 3：修正内部链接
+#### 阶段 3：修正内部链接与旧入口
 
 - 统一所有 `01-FEATURE.md` 的文档索引链接
 - 统一所有顶层导航到新路径
+- 检查是否仍存在指向旧目录而非 `modules/` 的相对链接
 
-#### 阶段 4：补齐缺失能力域
+#### 阶段 4：持续收缩顶层文档
 
-- 仅补充当前已确认属于 `ruoyu.student` 范围内、且确有代码与文档需求支撑的能力域
+- 继续压缩 `Requirements.md` 与 `Design.md` 中重复于 `modules/` 的内容
+- 保持根目录只承担总览职责
 - 不把已明确废弃或不在当前范围内的历史功能重新纳入模块规划
 
 ---
@@ -243,13 +256,13 @@ backend/ruoyu.student/docs/
 #### `README.md`
 
 - 当前已经承担总入口角色，这一点应保留
-- 但后续应只保留导航，不再重复解释模块内部细节
+- 当前方向正确，后续只需继续保持“只保留导航，不再重复解释模块内部细节”
 
 #### `Requirements.md`
 
-- 当前粒度过粗
-- 同时承载服务范围、业务需求和部分历史残留描述
-- 与模块 FEATURE/SPEC 的边界过于重叠
+- 当前已经明显收缩到服务范围级
+- 仍需继续避免与模块 FEATURE/SPEC 重复
+- 应继续承担“范围说明 + 已移除范围说明”，不回到详细功能清单模式
 
 #### `Design.md`
 
@@ -258,12 +271,12 @@ backend/ruoyu.student/docs/
   - 数据模型
   - gRPC 契约
   - 业务流程
-- 与模块 DESIGN 重复严重
+- 当前已比旧版收缩很多，但仍应继续只保留服务级设计
 
 #### `database.md`
 
-- 当前承担统一数据库文档的角色是正确的
-- 但内容不完整，且和模块文档存在事实漂移
+- 已不再是主事实源
+- 当前应仅作为过渡入口，避免与 `database/` 并行长期维护
 
 #### `SystemContext.md / Integration.md / KeyFlows.md / DataOwnership.md`
 
@@ -278,19 +291,11 @@ backend/ruoyu.student/docs/
 
 ### 4.4 推荐拆解后的根目录结构
 
-推荐未来结构如下：
+推荐收口后的稳定结构如下：
 
 ```text
 backend/ruoyu.student/docs/
 ├── README.md
-├── overview/
-│   ├── ServiceScope.md
-│   ├── CapabilityMap.md
-│   └── CurrentStatus.md
-├── architecture/
-│   ├── InternalArchitecture.md
-│   ├── GrpcContracts.md
-│   └── RuntimeComponents.md
 ├── database/
 │   ├── README.md
 │   ├── tables/
@@ -316,17 +321,11 @@ backend/ruoyu.student/docs/
 - `DataOwnership.md`：数据主责、引用规则、双写禁区
 - `DotNetCodingPolicy.md`：统一编码规范
 
-#### 建议从 `Requirements.md` 拆出
+#### 对 `Requirements.md` / `Design.md` 的建议
 
-- `overview/ServiceScope.md`
-- `overview/CapabilityMap.md`
-- `overview/CurrentStatus.md`
-
-#### 建议从 `Design.md` 拆出
-
-- `architecture/InternalArchitecture.md`
-- `architecture/GrpcContracts.md`
-- `architecture/RuntimeComponents.md`
+- 不强制继续拆出 `overview/`、`architecture/`
+- 若当前根目录总览已经足够薄，则优先保持文件数稳定
+- 后续是否拆分，应以“是否仍存在明显重复”作为判断标准，而不是为了拆分而拆分
 
 ---
 
@@ -388,9 +387,7 @@ backend/ruoyu.student/docs/
     │   ├── student_user_mapping.md
     │   ├── student_open_subjects.md
     │   ├── image_upload_record.md
-    │   ├── image_fingerprint.md
-    │   ├── check_in.md
-    │   └── check_in_item.md
+    │   └── image_fingerprint.md
     ├── relations.md
     └── migrations.md
 ```
@@ -411,10 +408,11 @@ backend/ruoyu.student/docs/
 - 补齐遗漏表
 - 修正字段与索引漂移
 
-#### 步骤 2：将 `database.md` 结构化
+#### 步骤 2：维护 `database/` 主入口
 
-- 拆为 `database/README.md + tables/* + relations.md + migrations.md`
-- 或在过渡阶段保留旧文件并增加新目录入口
+- `database/README.md + tables/* + relations.md + migrations.md` 已创建
+- 后续重点是把所有数据库引用逐步收口到 `database/`
+- `database.md` 仅作为过渡入口，不再扩写事实内容
 
 #### 步骤 3：清理模块 DESIGN 中的重复表结构
 
@@ -432,14 +430,14 @@ backend/ruoyu.student/docs/
 
 ### 第一阶段：修正入口与事实源
 
-目标：不动大量正文，先把入口和事实收口。
+状态：**主体已完成，进入收口。**
 
 执行项：
 
-1. 修复根 `README.md` 导航
-2. 修复 `Integration` 总索引与子目录索引不一致问题
-3. 从顶层旧文档中清理已明确不在当前范围内的历史内容
-4. 校正统一数据库文档与当前代码的一致性
+1. 根 `README.md` 新导航已完成
+2. 顶层旧文档中的历史范围说明已开始清理
+3. `database/` 统一事实源已建立
+4. 剩余需继续处理的，是索引遗漏和旧入口收口
 
 产出：
 
@@ -447,45 +445,44 @@ backend/ruoyu.student/docs/
 - 更新后的 Integration 索引
 - 一版可信的数据库事实源
 
-### 第二阶段：建立新目录骨架
+### 第二阶段：完成剩余目录入口
 
 目标：建立未来稳定结构。
 
 执行项：
 
-1. 新建 `docs/modules/`
-2. 新建 `docs/database/`
-3. 新建 `docs/overview/`
-4. 新建 `docs/architecture/`
+1. 为 `docs/modules/` 增加统一入口 README
+2. 修复 `Integration` 总入口遗漏
+3. 明确 `database.md` 的过渡说明
 
 产出：
 
 - 新目录结构
 - 根 README 指向新目录
 
-### 第三阶段：迁移非集成功能文档
+### 第三阶段：完成迁移后的链接修复
 
 目标：让 `modules/` 成为唯一非集成功能层。
 
 执行项：
 
-1. 将 `StudentProfile` 等旧目录迁入 `modules/`
-2. 修正全部内部链接
-3. 确认每个功能点 6 件套完整
+1. 修正全部内部链接
+2. 确认每个功能点 6 件套完整
+3. 清理遗留旧路径引用
 
 产出：
 
 - `modules/` 目录稳定可用
 - 非集成功能与集成层级对齐
 
-### 第四阶段：拆分粗粒度顶层文档
+### 第四阶段：继续压缩粗粒度顶层文档
 
 目标：压缩顶层重复。
 
 执行项：
 
-1. 将 `Requirements.md` 拆为更细的总览文档
-2. 将 `Design.md` 拆为更细的架构文档
+1. 继续压缩 `Requirements.md`
+2. 继续压缩 `Design.md`
 3. 明确每份顶层文档只保留职责范围内内容
 
 产出：
@@ -493,14 +490,14 @@ backend/ruoyu.student/docs/
 - 精简后的顶层总览
 - 更清晰的阅读入口
 
-### 第五阶段：补齐缺失能力域
+### 第五阶段：按当前范围补充缺失文档
 
 目标：让目录结构真正覆盖需求范围。
 
 优先补充：
 
-1. 仅补充当前已确认在范围内、且缺少模块化文档承接的能力域
-2. 所有新增模块必须以当前代码和当前产品边界为准，不从历史文档倒推出范围
+1. 仅补充当前已确认在范围内、且缺少文档承接的能力
+2. 所有新增内容必须以当前代码和当前产品边界为准，不从历史文档倒推出范围
 
 ---
 
@@ -508,20 +505,19 @@ backend/ruoyu.student/docs/
 
 ### P0
 
-- 修复导航不一致
-- 校正数据库事实源
-- 明确缺失能力域状态
+- 修复 `Integration` 总入口遗漏
+- 为 `modules/` 增加统一入口 README
+- 统一数据库主入口引用到 `database/`
 
 ### P1
 
-- 建立 `modules/` 新结构
-- 迁移非集成功能文档
-- 精简根目录总览文档
+- 继续精简根目录总览文档
 - 清理顶层历史残留范围描述
+- 清理迁移后遗留旧路径引用
 
 ### P2
 
-- 结构化数据库文档
+- 评估 `database.md` 的最终退场方式
 - 对顶层重复内容做统一收敛
 
 ---
@@ -530,11 +526,11 @@ backend/ruoyu.student/docs/
 
 ### 8.1 完整性结论
 
-当前 `ruoyu.student/docs` 已经具备较好的结构化基础，但还不能认为“文档体系已经充分完备”。其主要问题不在于没有文档，而在于：
+当前 `ruoyu.student/docs` 的主体重构已经完成，但还不能认为“文档体系已经完全收口”。其主要剩余问题不在于缺少大块目录，而在于：
 
-- 结构层级不对称
-- 顶层文档过重
-- 数据库事实分散且漂移
+- 个别入口索引仍有遗漏
+- 顶层文档仍有继续瘦身空间
+- 新旧数据库入口仍在过渡期并存
 - 顶层旧文档仍混入部分历史范围内容
 
 ### 8.2 结构调整结论
@@ -553,7 +549,7 @@ backend/ruoyu.student/docs/
 - 统一数据库事实源
 - 编码规范
 
-其余详细需求与设计应下沉到 `modules/`、`Integration/`、`overview/`、`architecture/`、`database/`。
+其余详细需求与设计应优先下沉到 `modules/`、`Integration/`、`database/`；是否继续拆出额外目录，以是否仍存在明显重复为准。
 
 ### 8.4 数据库文档结论
 
