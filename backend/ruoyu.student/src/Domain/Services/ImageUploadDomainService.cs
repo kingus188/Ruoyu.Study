@@ -196,6 +196,7 @@ public class ImageUploadDomainService
             else
             {
                 record.Status = (int)UploadStatus.Completed;
+                await _uploadRecordRepository.UpdateAsync(record);
                 await _unitOfWork.SaveChangesAsync();
             }
 
@@ -324,6 +325,7 @@ public class ImageUploadDomainService
             else
             {
                 record.Status = (int)UploadStatus.Completed;
+                await _uploadRecordRepository.UpdateAsync(record);
                 await _unitOfWork.SaveChangesAsync();
             }
 
@@ -624,9 +626,10 @@ public class ImageUploadDomainService
                     await stream.ReadAsync(bytes, 0, bytes.Length);
                     imageHashes.Add(ComputeSha256Hash(bytes));
                 }
-                catch
+                catch (Exception ex)
                 {
-                    imageHashes.Add(Guid.NewGuid().ToString());
+                    _logger.LogWarning(ex, "Failed to download image from {Path} for hash computation, using placeholder", path);
+                    imageHashes.Add(new string('0', 64)); // placeholder: 64-char lowercase hex
                 }
             }
 
@@ -784,6 +787,7 @@ public class ImageUploadDomainService
             {
                 record.Status = (int)UploadStatus.Completed;
                 record.UpdatedAt = DateTimeOffset.UtcNow;
+                await _uploadRecordRepository.UpdateAsync(record);
                 await _unitOfWork.SaveChangesAsync();
             }
 
@@ -885,9 +889,9 @@ public class ImageUploadDomainService
                 {
                     await _ossService.DeleteAsync(oldPath);
                 }
-                catch
+                catch (Exception deleteEx)
                 {
-                    // 删除失败不影响继续
+                    _logger.LogWarning(deleteEx, "Failed to delete old image '{OldPath}' after rotation, manual cleanup may be required", oldPath);
                 }
             }
 

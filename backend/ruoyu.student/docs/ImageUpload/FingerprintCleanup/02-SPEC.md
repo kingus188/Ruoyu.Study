@@ -28,7 +28,7 @@
 每一项均可通过单元测试或集成测试独立验证。
 
 - [ ] **FR-1 后台服务注册与启动** — 服务成功注册为 `AddHostedService`，在应用启动后被宿主框架启动并进入 `ExecuteAsync` 主循环。
-- [ ] **FR-2 四种状态的过期识别** — 分别以 `CompletedRetentionDays` / `FailedRetentionDays` / `ReturnedRetentionDays` / `StalePendingRetentionDays` 作为保留期，用 `UpdatedAt < now - retentionDays` 判断过期。
+- [ ] **FR-2 四种状态的过期识别** — 分别以 `CompletedRetentionDays` / `FailedRetentionDays` / `ReturnedRetentionDays` / `StalePendingRetentionDays` 作为保留期，用 `UpdatedAt ?? CreatedAt < now - retentionDays` 判断过期（当 `UpdatedAt` 为 null 时回退到 `CreatedAt`）。
 - [ ] **FR-3 Completed 状态记录的清理** — Status = Completed 且超过保留期的记录被删除。
 - [ ] **FR-4 Failed 状态记录的清理** — Status = Failed 且超过保留期的记录被删除。
 - [ ] **FR-5 Returned 状态记录的清理** — Status = Returned 且超过保留期的记录被删除。

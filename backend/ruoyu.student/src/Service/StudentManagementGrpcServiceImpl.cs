@@ -94,6 +94,9 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         if (request.Name.Trim().Length > 100)
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Name must not exceed 100 characters"));
 
+        if (request.Grade == Grade.Unspecified)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Grade is required"));
+
         List<string>? userIds = null;
         if (request.IdentityAccountIds.Count > 0)
         {
@@ -157,7 +160,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
 
         var result = await _mappingService.LinkUserAsync(studentId, request.IdentityAccountId).ConfigureAwait(false);
 
-        return new BoolResponse { Success = result, ErrorMessage = result ? "" : "Student not found or account already linked" };
+        return new BoolResponse { Success = result, ErrorMessage = result ? "" : "Student not found" };
     }
 
     public override async Task<BoolResponse> UnlinkIdentityAccountFromStudent(UnlinkAccountRequest request, ServerCallContext context)
@@ -272,7 +275,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         {
             Subjects =
             {
-                SubjectConstants.DisplayNames.Select(kv => new SubjectOption
+                SubjectConstants.DisplayNames.OrderBy(kv => kv.Key).Select(kv => new SubjectOption
                 {
                     Value = kv.Key,
                     Name = SubjectConstants.EnglishNames[kv.Key],
@@ -288,7 +291,12 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         if (request.Bucket == Contract.Protos.OssBucket.Uploads)
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Cannot list objects from Uploads bucket"));
 
-        var bucket = (Common.Oss.OssBucket)request.Bucket;
+        var bucket = request.Bucket switch
+        {
+            Contract.Protos.OssBucket.Mistakes => Common.Oss.OssBucket.Mistakes,
+            Contract.Protos.OssBucket.Questions => Common.Oss.OssBucket.Questions,
+            _ => throw new RpcException(new Status(StatusCode.InvalidArgument, $"Unsupported bucket type: {request.Bucket}"))
+        };
         var sw = Stopwatch.StartNew();
         var objects = await _ossService.ListObjectsWithBucketAsync(bucket).ConfigureAwait(false);
         sw.Stop();

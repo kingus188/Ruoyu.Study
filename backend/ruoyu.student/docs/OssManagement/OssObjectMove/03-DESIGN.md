@@ -44,7 +44,8 @@ message MoveOssObjectRequest {
 
 message MoveOssObjectResponse {
   bool success = 1;
-  string new_path = 2;
+  string error_message = 2;
+  string new_path = 3;
 }
 ```
 
@@ -82,7 +83,7 @@ else
 
 | 类型 | 来源 |
 |------|------|
-| `StudentManagementGrpcServiceImpl` | 构造函数注入 `IOssService` |
+| `StudentManagementGrpcServiceImpl` | 构造函数注入 `IOssService`、`ILogger<StudentManagementGrpcServiceImpl>` |
 | `IOssService` | 由 DI 提供 → `S3OssService` 或 `LocalFileOssService` (Singleton) |
 
 ---
@@ -128,7 +129,7 @@ StudentManagementGrpcServiceImpl.MoveOssObject(request, context)
 | `dest_bucket` 为 Unspecified/Uploads | 抛 `RpcException` | `StatusCode.InvalidArgument, "dest_bucket must be Mistakes or Questions"` |
 | `CopyObjectAsync` 抛出异常 | 捕获并抛 `RpcException` | `StatusCode.Internal, "Failed to copy object: {ex.Message}"` |
 | `DeleteAsync` 抛出异常 | 捕获并抛 `RpcException` | `StatusCode.Internal, "Object copied but failed to delete source: {ex.Message}"` |
-| `DeleteAsync` 返回 false | 当前实现不处理 | 可能需要补充 |
+| `DeleteAsync` 返回 false | 抛出 RpcException(StatusCode.Internal) | `StatusCode.Internal, "Object copied but failed to delete source"` |
 
 ---
 

@@ -87,7 +87,7 @@ public interface IOssService
 
 | 类型 | 来源 |
 |------|------|
-| `StudentManagementGrpcServiceImpl` | 构造函数注入 `IImageFingerprintRepository`、`IOssService`、`IUnitOfWork` |
+| `StudentManagementGrpcServiceImpl` | 构造函数注入 `IImageFingerprintRepository`、`IOssService`、`IUnitOfWork`、`ILogger<StudentManagementGrpcServiceImpl>` |
 | `IImageFingerprintRepository` | 由 DI 提供 → `ImageFingerprintRepository` (Scoped) |
 | `IOssService` | 由 DI 提供 → `S3OssService` 或 `LocalFileOssService` (Singleton) |
 | `IUnitOfWork` | 由 DI 提供 → `StudentDbContext` |
@@ -127,10 +127,10 @@ StudentManagementGrpcServiceImpl.DeleteOssObject(request, context)
 | 错误场景 | 处理方式 | 返回值 / 异常 |
 |----------|----------|----------------|
 | `object_path` 为空 | 抛 `RpcException` | `StatusCode.InvalidArgument, "object_path is required"` |
-| 指纹清理异常 | `try/catch` 静默捕获 | 不影响 OSS 删除流程 |
+| 指纹清理异常 | `try/catch` 捕获并记录 Warning 日志 | 不影响 OSS 删除流程 |
 | `IOssService.DeleteAsync` 返回 false | 正常返回 | `BoolResponse { Success=false, ErrorMessage="Failed to delete object" }` |
 | `IOssService.DeleteAsync` 抛出异常 | 冒泡给 gRPC 框架 | 转为 gRPC Internal 错误 |
-| Uploads 桶对象（当前未校验） | — | 需补充校验逻辑 |
+| Uploads 桶对象 | 抛出 RpcException(StatusCode.InvalidArgument) | 拒绝删除 Uploads 桶对象 |
 
 ---
 

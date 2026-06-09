@@ -147,7 +147,7 @@ public interface IOssService
     Task<Stream> DownloadAsync(string objectPath);
     Task<string> UploadAsync(byte[] data, string fileName, string contentType,
                              OssBucket bucket, string? folder = null);
-    Task DeleteAsync(string objectPath);
+    Task<bool> DeleteAsync(string objectPath);
     // ...
 }
 ```

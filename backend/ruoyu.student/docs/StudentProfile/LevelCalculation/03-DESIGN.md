@@ -48,10 +48,10 @@ public enum Level
 
 ```csharp
 // src/Domain/Services/StudentProfileDomainService.cs
-public Task<Level> CalculateLevelAsync(int score)
+public static Level CalculateLevel(int score)
 ```
 
-> 注：虽然方法名带 `Async` 后缀，但实际为纯同步计算，返回 `Task<Level>` 以保持与其他领域方法的一致性。也可设计为同步方法 `Level CalculateLevel(int score)`。
+> 注：该方法为静态纯函数，无异步依赖，直接返回 `Level` 枚举值。
 
 ### 计算逻辑
 

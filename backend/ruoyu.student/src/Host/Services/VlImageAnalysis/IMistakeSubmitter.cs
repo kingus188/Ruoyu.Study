@@ -47,6 +47,6 @@ public class GrpcMistakeSubmitter : IMistakeSubmitter
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cts.CancelAfter(TimeSpan.FromSeconds(30));
-        return await _client.SubmitMistakeUploadAsync(request, cancellationToken: cts.Token);
+        return await _client.SubmitMistakeUploadAsync(request, cancellationToken: cts.Token).ConfigureAwait(false);
     }
 }

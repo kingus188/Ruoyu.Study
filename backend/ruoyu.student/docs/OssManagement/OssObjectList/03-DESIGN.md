@@ -49,6 +49,7 @@ message OssObjectInfo {
   string object_path = 1;
   int64 size = 2;
   int64 last_modified = 3;  // Unix 秒时间戳
+  bool is_zombie = 4;
 }
 
 enum OssBucket {
@@ -89,7 +90,7 @@ public class OssObjectInfo
 
 | 类型 | 来源 |
 |------|------|
-| `StudentManagementGrpcServiceImpl` | 构造函数注入 `IOssService` 等 |
+| `StudentManagementGrpcServiceImpl` | 构造函数注入 `IOssService`、`ILogger<StudentManagementGrpcServiceImpl>` 等 |
 | `IOssService` | 由 DI 提供 → 实现为 `S3OssService`（生产）或 `LocalFileOssService`（开发/测试） |
 
 ---
@@ -111,7 +112,8 @@ StudentManagementGrpcServiceImpl.ListOssObjects(request, context)
     ├─ 3. 遍历返回的 OssObjectInfo 列表
     │     ├─ 映射 ObjectPath → object_path
     │     ├─ 映射 Size → size
-    │     └─ 映射 LastModified → last_modified (ToUnixTimeSeconds, null → 0)
+    │     ├─ 映射 LastModified → last_modified (ToUnixTimeSeconds, null → 0)
+    │     └─ 映射 IsZombie → is_zombie
     │
     └─ 4. 返回 ListOssObjectsResponse
 ```
@@ -124,7 +126,7 @@ StudentManagementGrpcServiceImpl.ListOssObjects(request, context)
 |----------|----------|----------------|
 | `IOssService.ListObjectsWithBucketAsync` 抛出异常 | 冒泡给 gRPC 框架 | 转为 gRPC Internal 错误 |
 | 桶类型为 Unspecified | 正常调用 IOssService，结果取决于实现 | 可能返回空列表 |
-| 桶类型为 Uploads | 当前实现不拦截，由 IOssService 返回结果 | 未来应加校验拒绝 |
+| 桶类型为 Uploads | 抛出 RpcException(StatusCode.InvalidArgument) | 拒绝列出 Uploads 桶 |
 
 ---
 

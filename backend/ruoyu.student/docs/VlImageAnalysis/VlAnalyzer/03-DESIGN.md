@@ -140,12 +140,12 @@ public VlUploadAnalyzer(
 3. 调用 `BuildPrompt(imagePaths.Count)` 构建中文提示词（含学科/年级选项）。
 4. 调用 `BuildRequestBody(prompt, imageDataList)` 构建 OpenAI 兼容格式请求体。
 5. 调用 `SendRequestWithRetryAsync(requestBody)` 发送请求（含重试逻辑）：
-   - 通过 `IHttpClientFactory.CreateClient("VlAnalyzer")` 创建客户端。
-   - 设置 `Timeout = RequestTimeoutSeconds` 秒。
+   - 在重试循环外通过 `IHttpClientFactory.CreateClient("VlAnalyzer")` 创建客户端，设置 `Timeout = RequestTimeoutSeconds` 秒。
    - POST 到 `{ApiBaseUrl}/chat/completions`，Authorization: `Bearer {ApiKey}`。
    - 成功 → 返回响应内容字符串。
    - 4xx（非 429）→ 立即抛出异常，不重试。
    - 5xx / 429 / 网络异常 / 超时 → 重试，最多 `MaxRetries` 次。
+   - `OperationCanceledException` 且内部异常非 `TimeoutException` → 直接重新抛出，不重试。
    - 重试间隔 = `RetryDelayMs * attempt`（线性退避）。
 6. 调用 `ParseResponse(responseContent, imagePaths.Count)` 解析响应：
    - 反序列化为 `VlApiResponse`，提取 `choices[0].message.content`。
@@ -158,9 +158,11 @@ public VlUploadAnalyzer(
 - **图片加载失败**：抛出 `InvalidOperationException`，消息包含图片索引和 OSS 路径，整体分析失败。
 - **API 4xx 客户端错误（非 429）**：立即抛出 `InvalidOperationException`，不重试。
 - **API 5xx / 429 / 网络异常 / 超时**：进入重试循环，最终全部失败则抛出最后一次异常。
-- **响应解析失败**：返回 `Groups` 为空列表，`Skipped=false`，记录 Warning 日志。
-- **空 choices**：返回 `Groups` 为空列表，`Skipped=false`，记录 Warning 日志。
-- **JSON 提取失败**：`TryParseGroups` 返回 null，`Groups` 为空列表，记录 Warning 日志。
+- **OperationCanceledException（非超时）**：`OperationCanceledException` 且内部异常非 `TimeoutException` 时直接重新抛出，不重试（通常为外部取消）。
+- **响应解析失败**：返回 `Groups` 为空列表，`Skipped=false`，记录 Warning 日志（含 studentId）。
+- **空 choices**：返回 `Groups` 为空列表，`Skipped=false`，记录 Warning 日志（含 studentId）。
+- **JSON 提取失败**：`TryParseGroups` 返回 null，`Groups` 为空列表，记录 Warning 日志（含 studentId）。
+- **所有分组被过滤**：`TryParseGroups` 解析出分组但全部被过滤后，记录 Warning 日志（含 studentId）。
 - **设计原则**：分析过程要么全部成功，要么全部失败，不存在"部分图片分析成功"的中间状态。
 
 ## 依赖的外部模块接口
