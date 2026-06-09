@@ -91,8 +91,15 @@ public class MistakeController : ControllerBase
                 request, cancellationToken: cancellationToken);
 
             var allItems = new List<PendingReviewItemDto>();
+            var seenItemIds = new HashSet<string>();
+            // 按 SourceUploadId 去重：同一 upload 有多个分组时，GetMistakeItemsByUpload
+            // 会返回全部 items，逐条迭代会导致同一 item 在不同分组中重复出现
+            var seenUploadIds = new HashSet<string>();
             foreach (var upload in grpcResponse.Uploads)
             {
+                if (!seenUploadIds.Add(upload.SourceUploadId))
+                    continue;
+
                 try
                 {
                     var itemsResponse = await _mistakeClient.GetMistakeItemsByUploadAsync(
@@ -101,6 +108,9 @@ public class MistakeController : ControllerBase
 
                     foreach (var item in itemsResponse.Items.Where(i => i.ReviewStatus == ReviewStatus.PendingReview))
                     {
+                        if (!seenItemIds.Add(item.Id))
+                            continue;
+
                         var firstRegion = item.SourceRegions.FirstOrDefault();
                         allItems.Add(new PendingReviewItemDto
                         {
