@@ -286,6 +286,263 @@ public class VlUploadAnalyzerTests
         Assert.Single(result.CompressedImages);
     }
 
+    [Fact]
+    public async Task AnalyzeAsync_WhenOverlappingIndices_ShouldRemoveOverlapKeepRest()
+    {
+        // Arrange - Group 0 uses [0,1], Group 1 uses [1,2] -> Group 1 keeps [2] after removing overlap
+        var apiResponse = @"{
+            ""id"": ""test-id"",
+            ""choices"": [{
+                ""finish_reason"": ""stop"",
+                ""index"": 0,
+                ""message"": {
+                    ""content"": ""[\n  { \""imageIndices\"": [0, 1], \""subject\"": 1, \""grade\"": 7, \""description\"": \""语文阅读\"" },\n  { \""imageIndices\"": [1, 2], \""subject\"": 2, \""grade\"": 8, \""description\"": \""数学计算\"" }\n]"",
+                    ""role"": ""assistant""
+                }
+            }],
+            ""model"": ""test-vl-model"",
+            ""object"": ""chat.completion""
+        }";
+
+        var analyzer = CreateAnalyzer(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(apiResponse, Encoding.UTF8, "application/json")
+        });
+
+        // Act
+        var result = await analyzer.AnalyzeAsync("student-1", new List<string> { "img1.jpg", "img2.jpg", "img3.jpg" });
+
+        // Assert
+        Assert.Equal(2, result.Groups.Count);
+        // Group 0 keeps all its indices
+        Assert.Equal(new List<int> { 0, 1 }, result.Groups[0].ImageIndices);
+        Assert.Equal(1, result.Groups[0].Subject);
+        // Group 1 has index 1 removed (overlapping with Group 0), keeps index 2
+        Assert.Equal(new List<int> { 2 }, result.Groups[1].ImageIndices);
+        Assert.Equal(2, result.Groups[1].Subject);
+    }
+
+    [Fact]
+    public async Task AnalyzeAsync_WhenAllIndicesOverlap_ShouldSkipGroup()
+    {
+        // Arrange - Group 0 uses [0], Group 1 uses [0] -> Group 1 is fully skipped
+        var apiResponse = @"{
+            ""id"": ""test-id"",
+            ""choices"": [{
+                ""finish_reason"": ""stop"",
+                ""index"": 0,
+                ""message"": {
+                    ""content"": ""[\n  { \""imageIndices\"": [0], \""subject\"": 1, \""grade\"": 7, \""description\"": \""语文阅读\"" },\n  { \""imageIndices\"": [0], \""subject\"": 2, \""grade\"": 8, \""description\"": \""数学计算\"" }\n]"",
+                    ""role"": ""assistant""
+                }
+            }],
+            ""model"": ""test-vl-model"",
+            ""object"": ""chat.completion""
+        }";
+
+        var analyzer = CreateAnalyzer(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(apiResponse, Encoding.UTF8, "application/json")
+        });
+
+        // Act
+        var result = await analyzer.AnalyzeAsync("student-1", new List<string> { "img1.jpg" });
+
+        // Assert - only Group 0 is kept, Group 1 is skipped (all indices overlap)
+        Assert.Single(result.Groups);
+        Assert.Equal(new List<int> { 0 }, result.Groups[0].ImageIndices);
+        Assert.Equal(1, result.Groups[0].Subject);
+    }
+
+    [Fact]
+    public async Task AnalyzeAsync_WhenContentIsEmptyWithFinishReasonContentFilter_ShouldSaveRawResponse()
+    {
+        // Arrange — simulate safety filter blocking output (finish_reason="content_filter")
+        var apiResponse = @"{
+            ""id"": ""test-id"",
+            ""choices"": [{
+                ""finish_reason"": ""content_filter"",
+                ""index"": 0,
+                ""message"": {
+                    ""content"": """",
+                    ""role"": ""assistant""
+                }
+            }],
+            ""model"": ""test-vl-model"",
+            ""object"": ""chat.completion""
+        }";
+
+        var analyzer = CreateAnalyzer(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(apiResponse, Encoding.UTF8, "application/json")
+        });
+
+        // Act
+        var result = await analyzer.AnalyzeAsync("student-1", new List<string> { "img1.jpg" });
+
+        // Assert — empty content should result in empty groups, but raw response should be saved
+        Assert.Empty(result.Groups);
+        Assert.False(result.Skipped);
+        Assert.NotNull(result.Prompt);
+        Assert.Single(result.CompressedImages);
+        // Raw response should be saved so admin can investigate
+        Assert.NotNull(result.RawResponse);
+        Assert.Contains("content_filter", result.RawResponse);
+    }
+
+    [Fact]
+    public async Task AnalyzeAsync_WhenContentIsNullWithFinishReasonLength_ShouldSaveRawResponse()
+    {
+        // Arrange — simulate max_tokens too low, model generates 0 tokens (finish_reason="length")
+        var apiResponse = @"{
+            ""id"": ""test-id"",
+            ""choices"": [{
+                ""finish_reason"": ""length"",
+                ""index"": 0,
+                ""message"": {
+                    ""content"": null,
+                    ""role"": ""assistant""
+                }
+            }],
+            ""model"": ""test-vl-model"",
+            ""object"": ""chat.completion""
+        }";
+
+        var analyzer = CreateAnalyzer(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(apiResponse, Encoding.UTF8, "application/json")
+        });
+
+        // Act
+        var result = await analyzer.AnalyzeAsync("student-1", new List<string> { "img1.jpg" });
+
+        // Assert
+        Assert.Empty(result.Groups);
+        Assert.False(result.Skipped);
+        Assert.NotNull(result.RawResponse); // Full response saved for debugging
+        Assert.Contains("length", result.RawResponse);
+    }
+
+    [Fact]
+    public async Task AnalyzeAsync_WhenContentIsEmptyStringWithStopReason_ShouldHandleGracefully()
+    {
+        // Arrange — finish_reason="stop" but content is empty string (API anomaly)
+        var apiResponse = @"{
+            ""id"": ""test-id"",
+            ""choices"": [{
+                ""finish_reason"": ""stop"",
+                ""index"": 0,
+                ""message"": {
+                    ""content"": """",
+                    ""role"": ""assistant""
+                }
+            }],
+            ""model"": ""test-vl-model"",
+            ""object"": ""chat.completion""
+        }";
+
+        var analyzer = CreateAnalyzer(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(apiResponse, Encoding.UTF8, "application/json")
+        });
+
+        // Act
+        var result = await analyzer.AnalyzeAsync("student-1", new List<string> { "img1.jpg" });
+
+        // Assert
+        Assert.Empty(result.Groups);
+        Assert.False(result.Skipped);
+        Assert.NotNull(result.RawResponse);
+    }
+
+    [Fact]
+    public async Task AnalyzeAsync_WhenContentIsArrayWithContentPropertyInsteadOfText_ShouldParseGroups()
+    {
+        // Arrange — some proxy APIs use "content" property instead of "text" in array elements
+        var apiResponse = @"{
+            ""id"": ""test-id"",
+            ""choices"": [{
+                ""finish_reason"": ""stop"",
+                ""index"": 0,
+                ""message"": {
+                    ""content"": [
+                        {""type"": ""text"", ""content"": ""[\n  { \""imageIndices\"": [0], \""subject\"": 3, \""grade\"": 9, \""description\"": \""英语阅读理解\"" }\n]""}
+                    ],
+                    ""role"": ""assistant""
+                }
+            }],
+            ""model"": ""test-vl-model"",
+            ""object"": ""chat.completion""
+        }";
+
+        var analyzer = CreateAnalyzer(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(apiResponse, Encoding.UTF8, "application/json")
+        });
+
+        // Act
+        var result = await analyzer.AnalyzeAsync("student-1", new List<string> { "img1.jpg" });
+
+        // Assert — should handle array with "content" property (fallback strategy)
+        Assert.Single(result.Groups);
+        Assert.Equal(3, result.Groups[0].Subject);
+        Assert.Equal("英语阅读理解", result.Groups[0].Description);
+    }
+
+    [Fact]
+    public async Task AnalyzeAsync_WhenChoicesArrayIsEmpty_ShouldReturnEmptyGroups()
+    {
+        // Arrange — API returns 200 with empty choices array
+        var apiResponse = @"{
+            ""id"": ""test-id"",
+            ""choices"": [],
+            ""model"": ""test-vl-model"",
+            ""object"": ""chat.completion""
+        }";
+
+        var analyzer = CreateAnalyzer(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(apiResponse, Encoding.UTF8, "application/json")
+        });
+
+        // Act
+        var result = await analyzer.AnalyzeAsync("student-1", new List<string> { "img1.jpg" });
+
+        // Assert
+        Assert.Empty(result.Groups);
+        Assert.False(result.Skipped);
+    }
+
+    [Fact]
+    public async Task AnalyzeAsync_WhenFinishReasonIsMissing_ShouldDefaultToUnknown()
+    {
+        // Arrange — Some API versions don't include finish_reason in choices
+        var apiResponse = @"{
+            ""id"": ""test-id"",
+            ""choices"": [{
+                ""index"": 0,
+                ""message"": {
+                    ""content"": ""[\n  { \""imageIndices\"": [0], \""subject\"": 3, \""grade\"": 9, \""description\"": \""英语阅读理解\"" }\n]"",
+                    ""role"": ""assistant""
+                }
+            }],
+            ""model"": ""test-vl-model"",
+            ""object"": ""chat.completion""
+        }";
+
+        var analyzer = CreateAnalyzer(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(apiResponse, Encoding.UTF8, "application/json")
+        });
+
+        // Act
+        var result = await analyzer.AnalyzeAsync("student-1", new List<string> { "img1.jpg" });
+
+        // Assert — should handle missing finish_reason gracefully
+        Assert.Single(result.Groups);
+        Assert.Equal("英语阅读理解", result.Groups[0].Description);
+    }
+
     /// <summary>
     /// Mock HttpMessageHandler that returns a predefined response.
     /// </summary>

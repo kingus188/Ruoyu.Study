@@ -37,11 +37,10 @@ public class StudentProfileDomainService
 
         await _repository.AddAsync(model).ConfigureAwait(false);
 
-        var mappings = userIds.Select((uid, index) => new StudentUserMappingModel
+        var mappings = userIds.Select(uid => new StudentUserMappingModel
         {
             StudentId = model.Id,
-            UserId = uid,
-            IsDefault = index == 0
+            UserId = uid
         }).ToList();
 
         await _mappingRepository.AddRangeAsync(mappings).ConfigureAwait(false);
@@ -64,11 +63,10 @@ public class StudentProfileDomainService
         {
             await _mappingRepository.DeleteByStudentIdAsync(id).ConfigureAwait(false);
 
-            var mappings = userIds.Select((uid, index) => new StudentUserMappingModel
+            var mappings = userIds.Select(uid => new StudentUserMappingModel
             {
                 StudentId = id,
-                UserId = uid,
-                IsDefault = index == 0
+                UserId = uid
             }).ToList();
 
             await _mappingRepository.AddRangeAsync(mappings).ConfigureAwait(false);
@@ -111,12 +109,5 @@ public class StudentProfileDomainService
         }
 
         return (items, totalCount);
-    }
-
-    public static Level CalculateLevel(int score)
-    {
-        if (score < 90) return Level.Low;
-        if (score < 120) return Level.Medium;
-        return Level.High;
     }
 }

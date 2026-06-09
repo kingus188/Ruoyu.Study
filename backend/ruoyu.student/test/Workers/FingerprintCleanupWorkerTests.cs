@@ -73,7 +73,7 @@ public class FingerprintCleanupWorkerTests : IDisposable
             ImagePaths = paths,
             ImageRotations = new List<int>(),
             CreatedAt = createdAt,
-            UpdatedAt = createdAt
+            UpdatedAt = DateTimeOffset.UtcNow
         };
         await _uploadRecordRepo.AddAsync(record);
         await _unitOfWork.SaveChangesAsync();

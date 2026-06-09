@@ -51,7 +51,6 @@ public class StudentDbContext : DbContext
             entity.HasIndex(e => e.StudentId);
             entity.HasIndex(e => new { e.StudentId, e.Status });
             entity.HasIndex(e => new { e.Status, e.CreatedAt });
-            entity.HasIndex(e => new { e.Status, e.UpdatedAt });
             entity.Property(e => e.Version).IsConcurrencyToken();
         });
 
@@ -59,7 +58,6 @@ public class StudentDbContext : DbContext
         {
             entity.HasIndex(e => new { e.Hash, e.StudentId });
             entity.HasIndex(e => e.UploadRecordId);
-            entity.HasIndex(e => e.OssPath).HasDatabaseName("idx_image_fingerprint_oss_path");
             entity.HasOne(e => e.UploadRecord)
                   .WithMany()
                   .HasForeignKey(e => e.UploadRecordId)

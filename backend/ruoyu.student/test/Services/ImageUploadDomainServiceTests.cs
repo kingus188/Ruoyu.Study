@@ -282,7 +282,7 @@ public class ImageUploadDomainServiceTests : TestBase
         {
             StudentId = "student-1"
         };
-        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 }, new byte[] { 4, 5, 6 } };
 
         _mockOssService.Setup(x => x.UploadAsync(
                 It.IsAny<byte[]>(),
@@ -290,18 +290,20 @@ public class ImageUploadDomainServiceTests : TestBase
                 It.IsAny<string>(),
                 It.IsAny<OssBucket>(),
                 It.IsAny<string?>()))
-            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+            .ReturnsAsync((byte[] data, string fileName, string contentType, OssBucket bucket, string? folder) =>
+                $"uploads/student-1/2026/05/03/record/upload_{fileName}");
 
         var uploadResult = await _service.UploadImagesAsync(record, images);
-        
+
         var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
         entity!.Status = (int)UploadStatus.Completed;
         await _unitOfWork.SaveChangesAsync();
 
+        // Record has 2 images - should NOT be deleted
         var result = await _service.DeleteUploadRecordAfterReviewAsync(uploadResult.Record!.Id, "student-1");
-        
+
         Assert.False(result);
-        
+
         var existingRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
         Assert.NotNull(existingRecord);
     }
@@ -322,23 +324,30 @@ public class ImageUploadDomainServiceTests : TestBase
                 It.IsAny<OssBucket>(),
                 It.IsAny<string?>()))
             .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
-        _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
 
         var uploadResult = await _service.UploadImagesAsync(record, images);
-        
-        // Remove all images first
-        await _service.RemoveImageFromRecordAsync(uploadResult.Record!.Id, "student-1", 0);
 
+        var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
+        entity!.Status = (int)UploadStatus.Completed;
+        await _unitOfWork.SaveChangesAsync();
+
+        // First remove the only image, leaving the record with no images
+        await _service.RemoveImagesFromRecordAsync(
+            uploadResult.Record!.Id, "student-1",
+            new List<string> { uploadResult.Record.ImagePaths[0] });
+
+        // Now the record should already be deleted by RemoveImagesFromRecordAsync
         var result = await _service.DeleteUploadRecordAfterReviewAsync(uploadResult.Record!.Id, "student-1");
-        
-        Assert.True(result);
+
+        Assert.True(result); // Idempotent - already deleted, returns true
     }
 
     [Fact]
     public async Task DeleteUploadRecordAfterReviewAsync_ShouldReturnTrueWhenRecordNotFound()
     {
-        var result = await _service.DeleteUploadRecordAfterReviewAsync(Guid.NewGuid(), "nonexistent-student");
-        Assert.True(result);
+        var result = await _service.DeleteUploadRecordAfterReviewAsync(Guid.NewGuid(), "nonexistent");
+
+        Assert.True(result); // Idempotent - record doesn't exist, treat as success
     }
 
     [Fact]

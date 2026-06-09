@@ -131,7 +131,7 @@ public class UploadAnalysisWorker : BackgroundService
 
         if (record.Status != (int)UploadStatus.Pending)
         {
-            _logger.LogInformation("Upload record {RecordId} status is {Status}, skipping", recordId, record.Status);
+            _logger.LogDebug("Upload record {RecordId} status is {Status}, skipping", recordId, record.Status);
             return;
         }
 
@@ -147,7 +147,7 @@ public class UploadAnalysisWorker : BackgroundService
             record.UpdatedAt = DateTimeOffset.UtcNow;
             await uploadRecordRepo.UpdateAsync(record).ConfigureAwait(false);
             await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
-            _logger.LogInformation("Marked {RecordId} as Processing", recordId);
+            _logger.LogDebug("Marked {RecordId} as Processing", recordId);
         }
         catch (DbUpdateConcurrencyException ex)
         {
@@ -172,9 +172,22 @@ public class UploadAnalysisWorker : BackgroundService
                     var mistakeSubmitter = scope.ServiceProvider.GetRequiredService<IMistakeSubmitter>();
                     var createdCount = 0;
 
-                    foreach (var group in analysisResult.Groups)
+                    _logger.LogDebug(
+                        "Upload record {RecordId}: Start processing {GroupCount} analysis groups, record image paths: {ImagePaths}",
+                        recordId, analysisResult.Groups.Count, string.Join(" | ", record.ImagePaths.Select((p, i) => $"[{i}]={p}")));
+
+                    for (int groupIdx = 0; groupIdx < analysisResult.Groups.Count; groupIdx++)
                     {
-                        if (group.ImageIndices == null || group.ImageIndices.Count == 0) continue;
+                        var group = analysisResult.Groups[groupIdx];
+                        _logger.LogDebug(
+                            "Upload record {RecordId}: Processing group {GroupIdx}/{TotalGroups}, indices={Indices}, subject={Subject}, grade={Grade}, description=\"{Description}\"",
+                            recordId, groupIdx, analysisResult.Groups.Count, string.Join(",", group.ImageIndices), group.Subject, group.Grade, group.Description);
+
+                        if (group.ImageIndices == null || group.ImageIndices.Count == 0)
+                        {
+                            _logger.LogWarning("Upload record {RecordId}: Group {GroupIdx} skipped (no imageIndices)", recordId, groupIdx);
+                            continue;
+                        }
 
                         var selectedImagePaths = group.ImageIndices
                             .Where(idx => idx >= 0 && idx < record.ImagePaths.Count)
@@ -182,12 +195,24 @@ public class UploadAnalysisWorker : BackgroundService
                             .Select(idx => record.ImagePaths[idx])
                             .ToList();
 
-                        if (selectedImagePaths.Count == 0) continue;
+                        _logger.LogDebug(
+                            "Upload record {RecordId}: Group {GroupIdx} selected image paths: {SelectedPaths}",
+                            recordId, groupIdx, string.Join(" | ", selectedImagePaths.Select((p, i) => $"[{i}]={p}")));
+
+                        if (selectedImagePaths.Count == 0)
+                        {
+                            _logger.LogWarning("Upload record {RecordId}: Group {GroupIdx} skipped (no valid paths)", recordId, groupIdx);
+                            continue;
+                        }
 
                         var comments = group.Description ?? record.Comments ?? string.Empty;
 
                         try
                         {
+                            _logger.LogDebug(
+                                "Upload record {RecordId}: Submitting mistake for group {GroupIdx}...",
+                                recordId, groupIdx);
+
                             var submitResponse = await mistakeSubmitter.SubmitMistakeUploadAsync(
                                 record.StudentId,
                                 group.Subject,
@@ -201,26 +226,26 @@ public class UploadAnalysisWorker : BackgroundService
                             {
                                 createdCount++;
                                 _logger.LogInformation(
-                                    "VL created mistake item(s) {ItemIds} for record {RecordId}, group indices={Indices}",
-                                    string.Join(",", submitResponse.CreatedItemIds), recordId, string.Join(",", group.ImageIndices));
+                                    "Upload record {RecordId}: Group {GroupIdx} created mistake item(s): {ItemIds}",
+                                    recordId, groupIdx, string.Join(",", submitResponse.CreatedItemIds));
                             }
                             else
                             {
                                 _logger.LogWarning(
-                                    "VL failed to create mistake for record {RecordId}, group indices={Indices}: {Error}",
-                                    recordId, string.Join(",", group.ImageIndices), submitResponse.ErrorMessage);
+                                    "Upload record {RecordId}: Group {GroupIdx} failed to create mistake: {Error}",
+                                    recordId, groupIdx, submitResponse.ErrorMessage);
                             }
                         }
                         catch (Exception ex)
                         {
                             _logger.LogError(ex,
-                                "VL SubmitMistakeUpload failed for record {RecordId}, group indices={Indices}",
-                                recordId, string.Join(",", group.ImageIndices));
+                                "Upload record {RecordId}: Group {GroupIdx} threw exception during SubmitMistakeUpload",
+                                recordId, groupIdx);
                         }
                     }
 
                     _logger.LogInformation(
-                        "Analyzed upload record {RecordId}: VL created {CreatedCount} of {GroupCount} mistake items",
+                        "Upload record {RecordId}: Analysis complete. Created {CreatedCount}/{TotalGroups} mistake items.",
                         recordId, createdCount, analysisResult.Groups.Count);
                 }
                 else
@@ -305,6 +330,5 @@ public class UploadAnalysisWorker : BackgroundService
                 _logger.LogDebug("Concurrency updating record {RecordId} to Failed, attempt {Attempt}", recordId, attempt + 1);
             }
         }
-        _logger.LogWarning("Failed to mark record {RecordId} as Failed after 3 attempts", recordId);
     }
 }

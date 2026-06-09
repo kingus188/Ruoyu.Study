@@ -240,49 +240,4 @@ public class StudentProfileDomainServiceTests
         Assert.Single(items[0].UserIds);
         Assert.Equal(2, items[1].UserIds.Count);
     }
-
-    [Fact]
-    public void CalculateLevel_WhenScoreBelow90_ShouldReturnLow()
-    {
-        Assert.Equal(Level.Low, StudentProfileDomainService.CalculateLevel(0));
-        Assert.Equal(Level.Low, StudentProfileDomainService.CalculateLevel(89));
-    }
-
-    [Fact]
-    public void CalculateLevel_WhenScore90To119_ShouldReturnMedium()
-    {
-        Assert.Equal(Level.Medium, StudentProfileDomainService.CalculateLevel(90));
-        Assert.Equal(Level.Medium, StudentProfileDomainService.CalculateLevel(119));
-    }
-
-    [Fact]
-    public void CalculateLevel_WhenScore120OrAbove_ShouldReturnHigh()
-    {
-        Assert.Equal(Level.High, StudentProfileDomainService.CalculateLevel(120));
-        Assert.Equal(Level.High, StudentProfileDomainService.CalculateLevel(200));
-    }
-
-    [Fact]
-    public async Task CreateAsync_ShouldSetFirstMappingAsDefault()
-    {
-        var name = "Test Student";
-        var grade = Grade.Middle1;
-        var userIds = new List<string> { "user1", "user2", "user3" };
-
-        List<StudentUserMappingModel>? capturedMappings = null;
-        _mockProfileRepo.Setup(r => r.AddAsync(It.IsAny<StudentProfileModel>()))
-            .Returns(Task.CompletedTask);
-        _mockMappingRepo.Setup(r => r.AddRangeAsync(It.IsAny<List<StudentUserMappingModel>>()))
-            .Callback<List<StudentUserMappingModel>>(m => capturedMappings = m)
-            .Returns(Task.CompletedTask);
-        _mockUnitOfWork.Setup(u => u.SaveChangesAsync()).Returns(Task.FromResult(0));
-
-        await _service.CreateAsync(name, grade, userIds);
-
-        Assert.NotNull(capturedMappings);
-        Assert.Equal(3, capturedMappings.Count);
-        Assert.True(capturedMappings[0].IsDefault);
-        Assert.False(capturedMappings[1].IsDefault);
-        Assert.False(capturedMappings[2].IsDefault);
-    }
 }

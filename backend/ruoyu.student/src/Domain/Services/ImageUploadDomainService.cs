@@ -37,14 +37,6 @@ public class RemoveImageFromRecordResult
     public int RemainingImageCount { get; set; }
 }
 
-public class RemoveImagesFromRecordResult
-{
-    public bool Success { get; set; }
-    public string? ErrorMessage { get; set; }
-    public bool RecordDeleted { get; set; }
-    public int RemainingImageCount { get; set; }
-}
-
 public class UpdateClassificationResult
 {
     public bool Success { get; set; }
@@ -196,7 +188,6 @@ public class ImageUploadDomainService
             else
             {
                 record.Status = (int)UploadStatus.Completed;
-                await _uploadRecordRepository.UpdateAsync(record);
                 await _unitOfWork.SaveChangesAsync();
             }
 
@@ -325,7 +316,6 @@ public class ImageUploadDomainService
             else
             {
                 record.Status = (int)UploadStatus.Completed;
-                await _uploadRecordRepository.UpdateAsync(record);
                 await _unitOfWork.SaveChangesAsync();
             }
 
@@ -384,9 +374,16 @@ public class ImageUploadDomainService
     public async Task<bool> DeleteUploadRecordAfterReviewAsync(Guid id, string studentId)
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
-        if (record == null) return true;
+        if (record == null) return true; // Already deleted, treat as success
 
-        if (record.ImagePaths.Count > 0) return false;
+        // If the record still has images, keep it - those images haven't been processed yet
+        if (record.ImagePaths != null && record.ImagePaths.Count > 0)
+        {
+            _logger.LogInformation(
+                "Upload record {RecordId} still has {Count} remaining images after review, keeping record",
+                id, record.ImagePaths.Count);
+            return false;
+        }
 
         await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
         await _uploadRecordRepository.DeleteAsync(id);
@@ -426,6 +423,14 @@ public class ImageUploadDomainService
         }
 
         return true;
+    }
+
+    public class RemoveImagesFromRecordResult
+    {
+        public bool Success { get; set; }
+        public string? ErrorMessage { get; set; }
+        public bool RecordDeleted { get; set; }
+        public int RemainingImageCount { get; set; }
     }
 
     public async Task<RemoveImagesFromRecordResult> RemoveImagesFromRecordAsync(Guid id, string studentId, List<string> imagePathsToRemove)
@@ -503,7 +508,7 @@ public class ImageUploadDomainService
 
     public async Task<bool> MarkUploadRecordAsReturnedAsync(Guid id, string studentId, string comments)
     {
-        var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
+        var record = await _uploadRecordRepository.GetByIdAsync(id);
         if (record == null) return false;
 
         if (record.Status == (int)UploadStatus.Processing) return false;
@@ -626,10 +631,9 @@ public class ImageUploadDomainService
                     await stream.ReadAsync(bytes, 0, bytes.Length);
                     imageHashes.Add(ComputeSha256Hash(bytes));
                 }
-                catch (Exception ex)
+                catch
                 {
-                    _logger.LogWarning(ex, "Failed to download image from {Path} for hash computation, using placeholder", path);
-                    imageHashes.Add(new string('0', 64)); // placeholder: 64-char lowercase hex
+                    imageHashes.Add(Guid.NewGuid().ToString());
                 }
             }
 
@@ -787,7 +791,6 @@ public class ImageUploadDomainService
             {
                 record.Status = (int)UploadStatus.Completed;
                 record.UpdatedAt = DateTimeOffset.UtcNow;
-                await _uploadRecordRepository.UpdateAsync(record);
                 await _unitOfWork.SaveChangesAsync();
             }
 
@@ -889,9 +892,9 @@ public class ImageUploadDomainService
                 {
                     await _ossService.DeleteAsync(oldPath);
                 }
-                catch (Exception deleteEx)
+                catch
                 {
-                    _logger.LogWarning(deleteEx, "Failed to delete old image '{OldPath}' after rotation, manual cleanup may be required", oldPath);
+                    // 删除失败不影响继续
                 }
             }
 

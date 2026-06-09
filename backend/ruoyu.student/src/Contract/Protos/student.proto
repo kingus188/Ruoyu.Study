@@ -403,7 +403,6 @@ message OssObjectInfo {
   string object_path = 1;
   int64 size = 2;
   int64 last_modified = 3;
-  bool is_zombie = 4;
 }
 
 message ListOssObjectsRequest {

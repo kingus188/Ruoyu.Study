@@ -43,15 +43,13 @@ public class VlUploadAnalyzer : IUploadAnalyzer
     {
         if (imagePaths == null || imagePaths.Count == 0)
         {
-            _logger.LogWarning("No image paths provided for analysis, studentId={StudentId}", studentId);
+            _logger.LogWarning("No image paths provided for analysis");
             return new AnalysisResult
             {
                 Groups = new List<ImageGroup>(),
                 Skipped = true
             };
         }
-
-        _logger.LogInformation("Starting VL analysis for studentId={StudentId}, imageCount={ImageCount}", studentId, imagePaths.Count);
 
         var imageDataList = await LoadImagesAsBase64Async(imagePaths);
 
@@ -189,8 +187,6 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
     private async Task<string> SendRequestWithRetryAsync(string requestBody)
     {
         Exception? lastException = null;
-        var client = _httpClientFactory.CreateClient("VlAnalyzer");
-        client.Timeout = TimeSpan.FromSeconds(_options.RequestTimeoutSeconds);
 
         for (int attempt = 0; attempt <= _options.MaxRetries; attempt++)
         {
@@ -202,6 +198,8 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
 
             try
             {
+                var client = _httpClientFactory.CreateClient("VlAnalyzer");
+                client.Timeout = TimeSpan.FromSeconds(_options.RequestTimeoutSeconds);
 
                 var request = new HttpRequestMessage(HttpMethod.Post, $"{_options.ApiBaseUrl}/chat/completions");
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey);
@@ -212,7 +210,7 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
                 if (response.IsSuccessStatusCode)
                 {
                     var content = await response.Content.ReadAsStringAsync();
-                    _logger.LogInformation("VL analysis API response: {Response}", content);
+                    _logger.LogDebug("VL analysis API response: {Response}", content);
                     return content;
                 }
 
@@ -231,14 +229,10 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
                 _logger.LogWarning(ex, "VL analysis HTTP request failed, attempt {Attempt}", attempt + 1);
                 lastException = ex;
             }
-            catch (OperationCanceledException ex) when (ex.InnerException is TimeoutException)
+            catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
             {
                 _logger.LogWarning("VL analysis request timed out, attempt {Attempt}", attempt + 1);
                 lastException = ex;
-            }
-            catch (OperationCanceledException)
-            {
-                throw; // 正常取消（非超时）不应重试，直接向上传播
             }
         }
 
@@ -262,14 +256,34 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
 
             if (apiResponse?.Choices == null || apiResponse.Choices.Count == 0)
             {
-                _logger.LogWarning("VL API returned empty choices");
+                _logger.LogWarning("VL API returned empty choices. Raw response (first 500 chars): {RawResponse}",
+                    Truncate(responseContent, 500));
                 return result;
             }
 
-            var content = apiResponse.Choices[0].Message?.Content;
+            var choice = apiResponse.Choices[0];
+            var finishReason = choice.FinishReason ?? "unknown";
+            var content = choice.Message?.Content;
+
+            // Log finish_reason for all responses to aid debugging
+            _logger.LogDebug("VL API finish_reason: {FinishReason}, content length: {ContentLength}",
+                finishReason, content?.Length ?? 0);
+
             if (string.IsNullOrWhiteSpace(content))
             {
-                _logger.LogWarning("VL API returned empty message content");
+                // CRITICAL: Log the full raw response to understand why content is empty.
+                // Common causes:
+                //   - finish_reason="content_filter": safety filter blocked output
+                //   - finish_reason="length": max_tokens too low (generated 0 tokens)
+                //   - API bug: returned 200 with malformed response structure
+                var contentType = DetectContentType(responseContent);
+                _logger.LogWarning(
+                    "VL API returned empty message content. finish_reason={FinishReason}, " +
+                    "content JSON type={ContentType}, raw response (first 1000 chars): {RawResponse}",
+                    finishReason,
+                    contentType,
+                    Truncate(responseContent, 1000));
+                result.RawResponse = responseContent; // Save full response for debugging
                 return result;
             }
 
@@ -278,7 +292,8 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
             var groups = TryParseGroups(content, totalImageCount);
             if (groups == null)
             {
-                _logger.LogWarning("Failed to extract groups JSON from VL response: {Content}", content);
+                _logger.LogWarning("Failed to extract groups JSON from VL response. Content (first 500 chars): {Content}",
+                    Truncate(content, 500));
                 return result;
             }
 
@@ -286,40 +301,131 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
         }
         catch (JsonException ex)
         {
-            _logger.LogWarning(ex, "Failed to parse VL API response");
+            _logger.LogWarning(ex, "Failed to parse VL API response. Raw response (first 500 chars): {RawResponse}",
+                Truncate(responseContent, 500));
         }
 
         return result;
     }
 
+    private static string Truncate(string value, int maxLength)
+    {
+        if (string.IsNullOrEmpty(value)) return "(empty)";
+        return value.Length <= maxLength ? value : value.Substring(0, maxLength) + "...";
+    }
+
+    /// <summary>
+    /// Detects the JSON type of the content field in the API response for debugging purposes.
+    /// </summary>
+    private static string DetectContentType(string responseContent)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(responseContent);
+            var root = doc.RootElement;
+
+            if (root.TryGetProperty("choices", out var choices) &&
+                choices.GetArrayLength() > 0)
+            {
+                var choice = choices[0];
+                if (choice.TryGetProperty("message", out var message) &&
+                    message.TryGetProperty("content", out var content))
+                {
+                    return content.ValueKind switch
+                    {
+                        JsonValueKind.String => "string",
+                        JsonValueKind.Array => $"array[{content.GetArrayLength()} elements]",
+                        JsonValueKind.Null => "null",
+                        JsonValueKind.Object => "object",
+                        _ => content.ValueKind.ToString()
+                    };
+                }
+            }
+        }
+        catch
+        {
+            // Ignore parse errors in detection
+        }
+        return "unknown";
+    }
+
     private List<ImageGroup>? TryParseGroups(string content, int totalImageCount)
     {
+        _logger.LogDebug("TryParseGroups: totalImageCount={TotalImageCount}, contentLen={ContentLen}, contentStart=\"{ContentStart}\"", 
+            totalImageCount, content.Length, content.Length > 100 ? content.Substring(0, 100) : content);
+
         var startIdx = content.IndexOf('[');
-        if (startIdx < 0) return null;
+        if (startIdx < 0)
+        {
+            _logger.LogWarning("TryParseGroups: No '[' found in content");
+            return null;
+        }
 
         var endIdx = content.LastIndexOf(']');
-        if (endIdx < startIdx) return null;
+        if (endIdx < startIdx)
+        {
+            _logger.LogWarning("TryParseGroups: No ']' found in content or invalid position");
+            return null;
+        }
 
         var jsonStr = content.Substring(startIdx, endIdx - startIdx + 1);
+        _logger.LogDebug("TryParseGroups: Extracted JSON: \"{JsonStr}\"", jsonStr);
 
         var rawGroups = JsonSerializer.Deserialize<List<VlGroupDto>>(jsonStr, new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
         });
 
-        if (rawGroups == null) return null;
+        if (rawGroups == null)
+        {
+            _logger.LogWarning("TryParseGroups: Deserialize returned null");
+            return null;
+        }
+
+        _logger.LogDebug("TryParseGroups: Parsed {RawGroupCount} raw groups from JSON", rawGroups.Count);
+        for (int i = 0; i < rawGroups.Count; i++)
+        {
+            var raw = rawGroups[i];
+            _logger.LogDebug("TryParseGroups: RawGroup {Idx}: imageIndices={ImageIndices}, subject={Subject}, grade={Grade}, description=\"{Description}\"",
+                i, string.Join(",", raw.ImageIndices ?? new List<int>()), raw.Subject, raw.Grade, raw.Description);
+        }
 
         var groups = new List<ImageGroup>();
         var usedIndices = new HashSet<int>();
         foreach (var raw in rawGroups)
         {
-            if (raw.ImageIndices == null || raw.ImageIndices.Count == 0) continue;
+            var groupIdx = groups.Count;
+            if (raw.ImageIndices == null || raw.ImageIndices.Count == 0)
+            {
+                _logger.LogWarning("TryParseGroups: Group {GroupIdx} skipped (no imageIndices)", groupIdx);
+                continue;
+            }
+
             var validIndices = raw.ImageIndices
                 .Where(i => i >= 0 && i < totalImageCount)
                 .Distinct()
                 .ToList();
-            if (validIndices.Count == 0) continue;
-            if (validIndices.Any(i => usedIndices.Contains(i))) continue;
+
+            if (validIndices.Count == 0)
+            {
+                _logger.LogWarning("TryParseGroups: Group {GroupIdx} skipped (no valid indices, rawIndices={RawIndices})",
+                    groupIdx, string.Join(",", raw.ImageIndices));
+                continue;
+            }
+
+            var overlappingIndices = validIndices.Where(i => usedIndices.Contains(i)).ToList();
+            if (overlappingIndices.Count > 0)
+            {
+                validIndices = validIndices.Except(overlappingIndices).ToList();
+                if (validIndices.Count == 0)
+                {
+                    _logger.LogWarning("TryParseGroups: Group {GroupIdx} skipped (all indices overlap: {OverlappingIndices}, usedIndices={UsedIndices})",
+                        groupIdx, string.Join(",", overlappingIndices), string.Join(",", usedIndices));
+                    continue;
+                }
+                _logger.LogInformation("TryParseGroups: Group {GroupIdx} removed overlapping indices {OverlappingIndices}, remaining={RemainingIndices}",
+                    groupIdx, string.Join(",", overlappingIndices), string.Join(",", validIndices));
+            }
 
             foreach (var i in validIndices) usedIndices.Add(i);
 
@@ -333,17 +439,14 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
                 Grade = grade,
                 Description = raw.Description
             });
+
+            _logger.LogDebug("TryParseGroups: Added group {GroupIdx} (indices={ValidIndices}, subject={Subject}, grade={Grade})",
+                groupIdx, string.Join(",", validIndices), subject, grade);
         }
 
-        if (groups.Count == 0)
-        {
-            if (rawGroups.Count > 0)
-                _logger.LogWarning("All {RawCount} groups from VL response were filtered out (invalid indices or duplicates)", rawGroups.Count);
-            return null;
-        }
+        _logger.LogDebug("TryParseGroups: Final groups count={FinalCount}, usedIndices={UsedIndices}", groups.Count, string.Join(",", usedIndices));
 
-        if (usedIndices.Count < totalImageCount)
-            _logger.LogWarning("VL analysis groups cover {CoveredCount}/{TotalCount} images, some images are not assigned to any group", usedIndices.Count, totalImageCount);
+        if (groups.Count == 0) return null;
 
         return groups;
     }
@@ -358,6 +461,9 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
     {
         [JsonPropertyName("message")]
         public VlMessage? Message { get; set; }
+
+        [JsonPropertyName("finish_reason")]
+        public string? FinishReason { get; set; }
     }
 
     private class VlMessage
@@ -370,6 +476,12 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
     /// <summary>
     /// Handles both string and array formats for the message content field.
     /// Some VL models return content as a plain string, others as an array of content parts.
+    ///
+    /// Known array element formats:
+    ///   - {"type": "text", "text": "..."}  (OpenAI standard)
+    ///   - {"type": "text", "content": "..."}  (some proxy APIs)
+    ///   - {"text": "..."}  (no type field)
+    ///   - Plain string elements in array
     /// </summary>
     private class MessageContentConverter : JsonConverter<string?>
     {
@@ -377,23 +489,48 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
         {
             if (reader.TokenType == JsonTokenType.String)
             {
-                return reader.GetString();
+                var str = reader.GetString();
+                // Set RawContentType indirectly via VlMessage — handled by caller
+                return str;
             }
 
             if (reader.TokenType == JsonTokenType.StartArray)
             {
                 using var doc = JsonDocument.ParseValue(ref reader);
+
+                // Strategy 1: Find element with type="text" and extract text from "text" or "content" property
                 foreach (var element in doc.RootElement.EnumerateArray())
                 {
                     if (element.TryGetProperty("type", out var typeProp) &&
-                        typeProp.GetString() == "text" &&
-                        element.TryGetProperty("text", out var textProp))
+                        typeProp.GetString() == "text")
                     {
-                        return textProp.GetString();
+                        // Try "text" property first (OpenAI standard)
+                        if (element.TryGetProperty("text", out var textProp))
+                        {
+                            var text = textProp.GetString();
+                            if (!string.IsNullOrEmpty(text)) return text;
+                        }
+                        // Try "content" property (some proxy APIs use this)
+                        if (element.TryGetProperty("content", out var contentProp))
+                        {
+                            var text = contentProp.GetString();
+                            if (!string.IsNullOrEmpty(text)) return text;
+                        }
                     }
                 }
 
-                // Fallback: concatenate plain string elements
+                // Strategy 2: Find element with a "text" property (regardless of "type" field)
+                foreach (var element in doc.RootElement.EnumerateArray())
+                {
+                    if (element.TryGetProperty("text", out var textProp) &&
+                        textProp.ValueKind == JsonValueKind.String)
+                    {
+                        var text = textProp.GetString();
+                        if (!string.IsNullOrEmpty(text)) return text;
+                    }
+                }
+
+                // Strategy 3: Concatenate plain string elements
                 var texts = new List<string>();
                 foreach (var element in doc.RootElement.EnumerateArray())
                 {
@@ -403,7 +540,17 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
                         if (!string.IsNullOrEmpty(text)) texts.Add(text);
                     }
                 }
-                return texts.Count > 0 ? string.Join("\n", texts) : null;
+
+                if (texts.Count > 0) return string.Join("\n", texts);
+
+                // Strategy 4: Serialize the array as JSON string for debugging/logging
+                var rawArray = System.Text.Json.JsonSerializer.Serialize(doc.RootElement);
+                return rawArray.Length > 0 ? rawArray : null;
+            }
+
+            if (reader.TokenType == JsonTokenType.Null)
+            {
+                return null;
             }
 
             reader.Skip();
