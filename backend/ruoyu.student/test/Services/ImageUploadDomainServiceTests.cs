@@ -276,7 +276,7 @@ public class ImageUploadDomainServiceTests : TestBase
     }
 
     [Fact]
-    public async Task DeleteUploadRecordAfterReviewAsync_ShouldDeleteEvenWhenLocked()
+    public async Task DeleteUploadRecordAfterReviewAsync_ShouldNotDeleteWhenRecordHasRemainingImages()
     {
         var record = new ImageUploadRecordModel
         {
@@ -300,10 +300,45 @@ public class ImageUploadDomainServiceTests : TestBase
 
         var result = await _service.DeleteUploadRecordAfterReviewAsync(uploadResult.Record!.Id, "student-1");
         
-        Assert.True(result);
+        Assert.False(result);
         
-        var deletedRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
-        Assert.Null(deletedRecord);
+        var existingRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
+        Assert.NotNull(existingRecord);
+    }
+
+    [Fact]
+    public async Task DeleteUploadRecordAfterReviewAsync_ShouldDeleteWhenNoRemainingImages()
+    {
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+        _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
+
+        var uploadResult = await _service.UploadImagesAsync(record, images);
+        
+        // Remove all images first
+        await _service.RemoveImageFromRecordAsync(uploadResult.Record!.Id, "student-1", 0);
+
+        var result = await _service.DeleteUploadRecordAfterReviewAsync(uploadResult.Record!.Id, "student-1");
+        
+        Assert.True(result);
+    }
+
+    [Fact]
+    public async Task DeleteUploadRecordAfterReviewAsync_ShouldReturnTrueWhenRecordNotFound()
+    {
+        var result = await _service.DeleteUploadRecordAfterReviewAsync(Guid.NewGuid(), "nonexistent-student");
+        Assert.True(result);
     }
 
     [Fact]

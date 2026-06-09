@@ -74,7 +74,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
     public async Task<List<ImageUploadRecordModel>> GetExpiredRecordsAsync(int status, DateTimeOffset cutoff, int limit)
     {
         var entities = await _dbContext.Set<ImageUploadRecordEntity>()
-            .Where(e => e.Status == status && e.CreatedAt < cutoff)
+            .Where(e => e.Status == status && (e.UpdatedAt ?? e.CreatedAt) < cutoff)
             .OrderBy(e => e.CreatedAt)
             .Take(limit)
             .ToListAsync().ConfigureAwait(false);

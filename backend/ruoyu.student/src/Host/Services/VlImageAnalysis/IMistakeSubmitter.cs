@@ -44,6 +44,9 @@ public class GrpcMistakeSubmitter : IMistakeSubmitter
             SourceUploadId = sourceUploadId
         };
         request.ImagePaths.AddRange(imagePaths);
-        return await _client.SubmitMistakeUploadAsync(request, cancellationToken: cancellationToken);
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(30));
+        return await _client.SubmitMistakeUploadAsync(request, cancellationToken: cts.Token);
     }
 }

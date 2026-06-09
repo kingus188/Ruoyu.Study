@@ -305,5 +305,6 @@ public class UploadAnalysisWorker : BackgroundService
                 _logger.LogDebug("Concurrency updating record {RecordId} to Failed, attempt {Attempt}", recordId, attempt + 1);
             }
         }
+        _logger.LogWarning("Failed to mark record {RecordId} as Failed after 3 attempts", recordId);
     }
 }

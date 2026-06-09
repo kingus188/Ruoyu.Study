@@ -37,6 +37,14 @@ public class RemoveImageFromRecordResult
     public int RemainingImageCount { get; set; }
 }
 
+public class RemoveImagesFromRecordResult
+{
+    public bool Success { get; set; }
+    public string? ErrorMessage { get; set; }
+    public bool RecordDeleted { get; set; }
+    public int RemainingImageCount { get; set; }
+}
+
 public class UpdateClassificationResult
 {
     public bool Success { get; set; }
@@ -374,7 +382,9 @@ public class ImageUploadDomainService
     public async Task<bool> DeleteUploadRecordAfterReviewAsync(Guid id, string studentId)
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
-        if (record == null) return false;
+        if (record == null) return true;
+
+        if (record.ImagePaths.Count > 0) return false;
 
         await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
         await _uploadRecordRepository.DeleteAsync(id);
@@ -414,14 +424,6 @@ public class ImageUploadDomainService
         }
 
         return true;
-    }
-
-    public class RemoveImagesFromRecordResult
-    {
-        public bool Success { get; set; }
-        public string? ErrorMessage { get; set; }
-        public bool RecordDeleted { get; set; }
-        public int RemainingImageCount { get; set; }
     }
 
     public async Task<RemoveImagesFromRecordResult> RemoveImagesFromRecordAsync(Guid id, string studentId, List<string> imagePathsToRemove)
@@ -499,7 +501,7 @@ public class ImageUploadDomainService
 
     public async Task<bool> MarkUploadRecordAsReturnedAsync(Guid id, string studentId, string comments)
     {
-        var record = await _uploadRecordRepository.GetByIdAsync(id);
+        var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null) return false;
 
         if (record.Status == (int)UploadStatus.Processing) return false;

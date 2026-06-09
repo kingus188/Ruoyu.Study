@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Grpc.Core;
+using Microsoft.Extensions.Logging;
 using Moq;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Contract.Protos;
@@ -55,7 +56,8 @@ public class StudentManagementGrpcServiceTests : IDisposable
             _fingerprintRepo,
             Mock.Of<IOssService>(),
             _unitOfWork,
-            analyzer ?? Mock.Of<IUploadAnalyzer>());
+            analyzer ?? Mock.Of<IUploadAnalyzer>(),
+            Mock.Of<ILogger<StudentManagementGrpcServiceImpl>>());
     }
 
     private async Task<ImageUploadRecordModel> SeedRecordAsync(string studentId, List<string> paths, int status = 1)

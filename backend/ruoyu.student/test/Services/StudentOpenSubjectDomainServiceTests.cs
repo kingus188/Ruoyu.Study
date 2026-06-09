@@ -151,4 +151,77 @@ public class StudentOpenSubjectDomainServiceTests
 
         Assert.False(result);
     }
+
+    [Fact]
+    public void IsActiveOn_WhenDateEqualsStartDate_ShouldReturnTrue()
+    {
+        var startDate = new DateOnly(2026, 6, 1);
+        var model = new StudentOpenSubjectModel
+        {
+            Id = Guid.NewGuid(),
+            StudentId = Guid.NewGuid(),
+            Subject = 1,
+            OpenStartDate = startDate,
+            OpenEndDate = new DateOnly(2026, 12, 31)
+        };
+        Assert.True(model.IsActiveOn(startDate));
+    }
+
+    [Fact]
+    public void IsActiveOn_WhenDateEqualsEndDate_ShouldReturnTrue()
+    {
+        var endDate = new DateOnly(2026, 12, 31);
+        var model = new StudentOpenSubjectModel
+        {
+            Id = Guid.NewGuid(),
+            StudentId = Guid.NewGuid(),
+            Subject = 1,
+            OpenStartDate = new DateOnly(2026, 1, 1),
+            OpenEndDate = endDate
+        };
+        Assert.True(model.IsActiveOn(endDate));
+    }
+
+    [Fact]
+    public void IsActiveOn_WhenEndDateIsNull_ShouldAlwaysReturnTrueAfterStartDate()
+    {
+        var model = new StudentOpenSubjectModel
+        {
+            Id = Guid.NewGuid(),
+            StudentId = Guid.NewGuid(),
+            Subject = 1,
+            OpenStartDate = new DateOnly(2026, 1, 1),
+            OpenEndDate = null
+        };
+        Assert.True(model.IsActiveOn(new DateOnly(2026, 6, 1)));
+        Assert.True(model.IsActiveOn(new DateOnly(2030, 1, 1)));
+    }
+
+    [Fact]
+    public void IsActiveOn_WhenDateBeforeStartDate_ShouldReturnFalse()
+    {
+        var model = new StudentOpenSubjectModel
+        {
+            Id = Guid.NewGuid(),
+            StudentId = Guid.NewGuid(),
+            Subject = 1,
+            OpenStartDate = new DateOnly(2026, 6, 1),
+            OpenEndDate = new DateOnly(2026, 12, 31)
+        };
+        Assert.False(model.IsActiveOn(new DateOnly(2026, 5, 31)));
+    }
+
+    [Fact]
+    public void IsActiveOn_WhenDateAfterEndDate_ShouldReturnFalse()
+    {
+        var model = new StudentOpenSubjectModel
+        {
+            Id = Guid.NewGuid(),
+            StudentId = Guid.NewGuid(),
+            Subject = 1,
+            OpenStartDate = new DateOnly(2026, 1, 1),
+            OpenEndDate = new DateOnly(2026, 6, 30)
+        };
+        Assert.False(model.IsActiveOn(new DateOnly(2026, 7, 1)));
+    }
 }

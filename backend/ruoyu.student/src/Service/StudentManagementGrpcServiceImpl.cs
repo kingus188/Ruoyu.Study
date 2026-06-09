@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Grpc.Core;
+using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Student.Contract.Protos;
 using DomainModels = Ruoyu.Study.Student.Domain.Models;
 using ProtoUploadStatus = Ruoyu.Study.Student.Contract.Protos.UploadStatus;
@@ -19,6 +21,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
     private readonly IOssService _ossService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IUploadAnalyzer _uploadAnalyzer;
+    private readonly ILogger<StudentManagementGrpcServiceImpl> _logger;
 
     public StudentManagementGrpcServiceImpl(
         StudentProfileDomainService profileService,
@@ -28,7 +31,8 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         IImageFingerprintRepository fingerprintRepository,
         IOssService ossService,
         IUnitOfWork unitOfWork,
-        IUploadAnalyzer uploadAnalyzer)
+        IUploadAnalyzer uploadAnalyzer,
+        ILogger<StudentManagementGrpcServiceImpl> logger)
     {
         _profileService = profileService;
         _mappingService = mappingService;
@@ -38,12 +42,16 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         _ossService = ossService;
         _unitOfWork = unitOfWork;
         _uploadAnalyzer = uploadAnalyzer;
+        _logger = logger;
     }
 
     public override async Task<StudentDto> CreateStudent(CreateStudentRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Name is required"));
+
+        if (request.Name.Trim().Length > 100)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Name must not exceed 100 characters"));
 
         if (request.Grade == Grade.Unspecified)
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Grade is required"));
@@ -82,6 +90,9 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
 
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Name is required"));
+
+        if (request.Name.Trim().Length > 100)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Name must not exceed 100 characters"));
 
         List<string>? userIds = null;
         if (request.IdentityAccountIds.Count > 0)
@@ -229,7 +240,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         var parsedSubjects = new List<(int subject, DateOnly startDate, DateOnly? endDate)>();
         foreach (var item in request.Subjects)
         {
-            if (item.Subject < 1 || item.Subject > 9)
+            if (item.Subject < SubjectConstants.MinValue || item.Subject > SubjectConstants.MaxValue)
                 throw new RpcException(new Status(StatusCode.InvalidArgument, $"Invalid subject value: {item.Subject}"));
 
             if (!DateOnly.TryParse(item.OpenStartDate, out var startDate))
@@ -261,15 +272,12 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         {
             Subjects =
             {
-                new SubjectOption { Value = 1, Name = "CHINESE", DisplayName = "语文" },
-                new SubjectOption { Value = 2, Name = "MATHEMATICS", DisplayName = "数学" },
-                new SubjectOption { Value = 3, Name = "ENGLISH", DisplayName = "英语" },
-                new SubjectOption { Value = 4, Name = "PHYSICS", DisplayName = "物理" },
-                new SubjectOption { Value = 5, Name = "CHEMISTRY", DisplayName = "化学" },
-                new SubjectOption { Value = 6, Name = "BIOLOGY", DisplayName = "生物" },
-                new SubjectOption { Value = 7, Name = "HISTORY", DisplayName = "历史" },
-                new SubjectOption { Value = 8, Name = "GEOGRAPHY", DisplayName = "地理" },
-                new SubjectOption { Value = 9, Name = "POLITICS", DisplayName = "政治" }
+                SubjectConstants.DisplayNames.Select(kv => new SubjectOption
+                {
+                    Value = kv.Key,
+                    Name = SubjectConstants.EnglishNames[kv.Key],
+                    DisplayName = kv.Value
+                })
             }
         };
         return Task.FromResult(subjects);
@@ -277,8 +285,13 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
 
     public override async Task<ListOssObjectsResponse> ListOssObjects(ListOssObjectsRequest request, ServerCallContext context)
     {
+        if (request.Bucket == Contract.Protos.OssBucket.Uploads)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Cannot list objects from Uploads bucket"));
+
         var bucket = (Common.Oss.OssBucket)request.Bucket;
+        var sw = Stopwatch.StartNew();
         var objects = await _ossService.ListObjectsWithBucketAsync(bucket).ConfigureAwait(false);
+        sw.Stop();
 
         var response = new ListOssObjectsResponse();
         foreach (var obj in objects)
@@ -290,8 +303,15 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
                 LastModified = obj.LastModified.HasValue
                     ? obj.LastModified.Value.ToUnixTimeSeconds()
                     : 0,
+                IsZombie = obj.IsZombie,
             });
         }
+
+        if (sw.ElapsedMilliseconds > 1000)
+            _logger.LogWarning("ListOssObjects for bucket {Bucket} took {ElapsedMs}ms", bucket, sw.ElapsedMilliseconds);
+        else
+            _logger.LogInformation("ListOssObjects for bucket {Bucket} returned {Count} objects", bucket, objects.Count);
+
         return response;
     }
 
@@ -300,6 +320,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         var paths = await _fingerprintRepository.GetAllOssPathsAsync().ConfigureAwait(false);
         var response = new GetRegisteredOssPathsResponse();
         response.Paths.AddRange(paths);
+        _logger.LogInformation("GetRegisteredOssPaths returned {Count} paths", paths.Count);
         return response;
     }
 
@@ -308,19 +329,26 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         if (string.IsNullOrWhiteSpace(request.ObjectPath))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "object_path is required"));
 
+        if (request.ObjectPath.StartsWith("uploads/", StringComparison.OrdinalIgnoreCase))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Cannot delete objects from Uploads bucket"));
+
         // Remove associated fingerprint data
         try
         {
             await _fingerprintRepository.RemoveByOssPathAsync(request.ObjectPath).ConfigureAwait(false);
             await _unitOfWork.SaveChangesAsync().ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Log but don't block OSS deletion if fingerprint cleanup fails
-            // The fingerprint may not exist for this path
+            _logger.LogWarning(ex, "Fingerprint cleanup failed for {ObjectPath}, proceeding with OSS deletion", request.ObjectPath);
         }
 
         var deleted = await _ossService.DeleteAsync(request.ObjectPath).ConfigureAwait(false);
+        if (deleted)
+            _logger.LogInformation("Deleted OSS object {ObjectPath}", request.ObjectPath);
+        else
+            _logger.LogWarning("Failed to delete OSS object {ObjectPath}", request.ObjectPath);
+
         return new BoolResponse { Success = deleted, ErrorMessage = deleted ? "" : "Failed to delete object" };
     }
 
@@ -352,18 +380,18 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Failed to copy object from {SourcePath} to {NewPath}", sourcePath, newPath);
             throw new RpcException(new Status(StatusCode.Internal, $"Failed to copy object: {ex.Message}"));
         }
 
-        try
+        var deleted = await _ossService.DeleteAsync(sourcePath).ConfigureAwait(false);
+        if (!deleted)
         {
-            await _ossService.DeleteAsync(sourcePath).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            throw new RpcException(new Status(StatusCode.Internal, $"Object copied but failed to delete source: {ex.Message}"));
+            _logger.LogWarning("Object copied to {NewPath} but failed to delete source {SourcePath}", newPath, sourcePath);
+            throw new RpcException(new Status(StatusCode.Internal, "Object copied but failed to delete source: delete returned false"));
         }
 
+        _logger.LogInformation("Moved OSS object from {SourcePath} to {NewPath}", sourcePath, newPath);
         return new MoveOssObjectResponse { Success = true, NewPath = newPath };
     }
 

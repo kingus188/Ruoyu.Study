@@ -43,13 +43,15 @@ public class VlUploadAnalyzer : IUploadAnalyzer
     {
         if (imagePaths == null || imagePaths.Count == 0)
         {
-            _logger.LogWarning("No image paths provided for analysis");
+            _logger.LogWarning("No image paths provided for analysis, studentId={StudentId}", studentId);
             return new AnalysisResult
             {
                 Groups = new List<ImageGroup>(),
                 Skipped = true
             };
         }
+
+        _logger.LogInformation("Starting VL analysis for studentId={StudentId}, imageCount={ImageCount}", studentId, imagePaths.Count);
 
         var imageDataList = await LoadImagesAsBase64Async(imagePaths);
 
@@ -185,6 +187,8 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
     private async Task<string> SendRequestWithRetryAsync(string requestBody)
     {
         Exception? lastException = null;
+        var client = _httpClientFactory.CreateClient("VlAnalyzer");
+        client.Timeout = TimeSpan.FromSeconds(_options.RequestTimeoutSeconds);
 
         for (int attempt = 0; attempt <= _options.MaxRetries; attempt++)
         {
@@ -196,8 +200,6 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
 
             try
             {
-                var client = _httpClientFactory.CreateClient("VlAnalyzer");
-                client.Timeout = TimeSpan.FromSeconds(_options.RequestTimeoutSeconds);
 
                 var request = new HttpRequestMessage(HttpMethod.Post, $"{_options.ApiBaseUrl}/chat/completions");
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey);
@@ -230,6 +232,11 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
             catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
             {
                 _logger.LogWarning("VL analysis request timed out, attempt {Attempt}", attempt + 1);
+                lastException = ex;
+            }
+            catch (TaskCanceledException ex)
+            {
+                _logger.LogWarning(ex, "VL analysis request was cancelled or timed out, attempt {Attempt}", attempt + 1);
                 lastException = ex;
             }
         }
@@ -327,7 +334,15 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
             });
         }
 
-        if (groups.Count == 0) return null;
+        if (groups.Count == 0)
+        {
+            if (rawGroups.Count > 0)
+                _logger.LogWarning("All {RawCount} groups from VL response were filtered out (invalid indices or duplicates)", rawGroups.Count);
+            return null;
+        }
+
+        if (usedIndices.Count < totalImageCount)
+            _logger.LogWarning("VL analysis groups cover {CoveredCount}/{TotalCount} images, some images are not assigned to any group", usedIndices.Count, totalImageCount);
 
         return groups;
     }
