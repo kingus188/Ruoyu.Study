@@ -1,35 +1,49 @@
 # ruoyu.student docs
 
-## 文档入口
+## 文档地图
 
-当前 `ruoyu.student` 文档分成两层：
+本目录是 `ruoyu.student` 服务的唯一文档入口。
 
-- 顶层总览：描述服务定位、系统关系、数据归属和关键跨服务流程
-- 模块文档：按功能点拆分为 `FEATURE / SPEC / DESIGN / TASKS / TESTS / CONVENTIONS`
-
-## 顶层总览文档
+### 顶层总览文档
 
 | 文档 | 用途 |
 |------|------|
-| [Requirements.md](./Requirements.md) | 服务内部需求总览 |
-| [Design.md](./Design.md) | 服务内部设计总览 |
-| [database.md](./database.md) | 数据库与表结构设计 |
-| [SystemContext.md](./SystemContext.md) | `ruoyu.student` 在整套系统中的位置、上下游关系、外部依赖 |
-| [Integration.md](./Integration.md) | 与 `user_portal` / `teacher_portal` / `admin_portal` / `ruoyu.mistake` / `ruoyu.homework` / `Identity` / OSS / VL 的集成边界 |
+| [SystemContext.md](./SystemContext.md) | 服务定位、上下游关系、参与者 |
+| [Integration.md](./Integration.md) | 集成矩阵、接口边界、失败语义摘要 |
 | [KeyFlows.md](./KeyFlows.md) | 关键跨服务时序与调用链 |
-| [DataOwnership.md](./DataOwnership.md) | 跨服务数据归属、主责边界、双写禁区 |
-| [Integration/README.md](./Integration/README.md) | 按“功能块 / 功能点”拆分的外部系统交互文档 |
+| [DataOwnership.md](./DataOwnership.md) | 数据主责、引用边界、双写禁区 |
 | [DotNetCodingPolicy.md](./DotNetCodingPolicy.md) | .NET 代码规范 |
 
-## 模块目录
+### 统一事实源
 
-- [ImageUpload](./ImageUpload/)
-- [Integration](./Integration/)
-- [OssManagement](./OssManagement/)
-- [StudentOpenSubject](./StudentOpenSubject/)
-- [StudentProfile](./StudentProfile/)
-- [StudentUserMapping](./StudentUserMapping/)
-- [VlImageAnalysis](./VlImageAnalysis/)
+| 目录 | 用途 |
+|------|------|
+| [database/](./database/README.md) | 数据库表结构、索引、约束、实体关系的唯一事实源 |
+
+### 内部业务能力
+
+| 目录 | 说明 |
+|------|------|
+| [modules/StudentProfile/](./modules/StudentProfile/) | 学生档案管理 |
+| [modules/StudentUserMapping/](./modules/StudentUserMapping/) | 学生与 Identity 账户映射 |
+| [modules/StudentOpenSubject/](./modules/StudentOpenSubject/) | 学生开放学科 |
+| [modules/ImageUpload/](./modules/ImageUpload/) | 图片上传记录与指纹 |
+| [modules/OssManagement/](./modules/OssManagement/) | OSS 对象管理 |
+| [modules/VlImageAnalysis/](./modules/VlImageAnalysis/) | VL 图片分析 |
+
+### 外部系统交互
+
+| 目录 | 说明 |
+|------|------|
+| [Integration/](./Integration/README.md) | 所有外部系统交互文档入口 |
+
+### 历史文档（过渡期保留）
+
+| 文档 | 说明 |
+|------|------|
+| [Requirements.md](./Requirements.md) | 服务范围级需求（已精简，详细需求见 modules/） |
+| [Design.md](./Design.md) | 服务级架构与设计（已精简，详细设计见 modules/） |
+| [database.md](./database.md) | 旧版数据库文档（已由 database/ 目录替代） |
 
 ## 阅读建议
 
@@ -37,4 +51,5 @@
 - 要看上下游协议：再看 [Integration.md](./Integration.md)
 - 要看完整业务链：看 [KeyFlows.md](./KeyFlows.md)
 - 要判断字段和数据归属：看 [DataOwnership.md](./DataOwnership.md)
-- 要下钻具体实现：进入对应模块目录
+- 要查数据库表结构：看 [database/](./database/README.md)
+- 要下钻具体实现：进入 [modules/](./modules/) 或 [Integration/](./Integration/README.md)

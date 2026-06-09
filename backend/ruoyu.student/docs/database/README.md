@@ -1,0 +1,42 @@
+# 数据库文档
+
+本目录是 `ruoyu.student` 数据库的统一事实源。
+
+所有表结构、索引、约束和实体关系以本目录文档为准。模块文档不再重复维护完整表结构，只保留数据库依赖说明和引用链接。
+
+## 表清单
+
+| 表名 | 说明 | 详细文档 |
+|------|------|----------|
+| student_profile | 学生档案 | [tables/student_profile.md](./tables/student_profile.md) |
+| student_user_mapping | 学生与 Identity 账户映射 | [tables/student_user_mapping.md](./tables/student_user_mapping.md) |
+| student_open_subjects | 学生开放学科 | [tables/student_open_subjects.md](./tables/student_open_subjects.md) |
+| image_upload_record | 图片上传记录 | [tables/image_upload_record.md](./tables/image_upload_record.md) |
+| image_fingerprint | 图片指纹 | [tables/image_fingerprint.md](./tables/image_fingerprint.md) |
+
+## 实体关系
+
+- 一个学生档案可以有多个用户关联（多对多，通过 student_user_mapping）
+- 一个学生档案可以有多个开放学科（一对多，级联删除）
+- 一个学生档案可以有多条图片上传记录（一对多，无外键）
+- 一条上传记录对应多个图片指纹（一对多，级联删除）
+- 一条上传记录可对应 0..N 条 mistake_item（通过 mistake_item.source_upload_id，无外键）
+
+详细关系图见 [relations.md](./relations.md)
+
+## 迁移历史
+
+见 [migrations.md](./migrations.md)
+
+## 已移除的表
+
+| 表名 | 移除时间 | 原因 |
+|------|----------|------|
+| check_in | 2026-06-08 | 打卡功能已从当前范围移除 |
+| check_in_item | 2026-06-08 | 打卡功能已从当前范围移除 |
+
+## 数据库事实源规则
+
+- 本目录是唯一事实源，模块文档不重复维护完整表结构
+- 模块文档只保留"本功能依赖哪些表/字段/索引"的说明
+- 若本目录与模块文档冲突，以本目录为准
