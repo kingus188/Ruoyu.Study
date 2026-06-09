@@ -15,7 +15,7 @@
 - [x] FR-03 若提供用户 ID 列表，则替换现有关联映射（先删后增）。
 - [x] FR-04 用户 ID 列表替换在同一事务中完成，确保原子性。
 - [x] FR-05 使用 `updated_at` 的 `[ConcurrencyCheck]` 实现乐观并发控制，冲突时抛出 `DbUpdateConcurrencyException`。
-- [x] FR-06 gRPC 层校验：学生 ID 必须为合法 GUID 格式、姓名不能为空、身份账户 ID 必须为合法 GUID 格式。
+- [x] FR-06 gRPC 层校验：学生 ID 必须为合法 GUID 格式、姓名不能为空且不超过 100 字符、年级不能为 Unspecified、身份账户 ID 必须为合法 GUID 格式。
 
 ## 详细的验收标准（可自动验证）
 

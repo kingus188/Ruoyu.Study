@@ -229,15 +229,14 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
                 _logger.LogWarning(ex, "VL analysis HTTP request failed, attempt {Attempt}", attempt + 1);
                 lastException = ex;
             }
-            catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
+            catch (OperationCanceledException ex) when (ex.InnerException is TimeoutException)
             {
                 _logger.LogWarning("VL analysis request timed out, attempt {Attempt}", attempt + 1);
                 lastException = ex;
             }
-            catch (TaskCanceledException ex)
+            catch (OperationCanceledException)
             {
-                _logger.LogWarning(ex, "VL analysis request was cancelled or timed out, attempt {Attempt}", attempt + 1);
-                lastException = ex;
+                throw; // 正常取消（非超时）不应重试，直接向上传播
             }
         }
 

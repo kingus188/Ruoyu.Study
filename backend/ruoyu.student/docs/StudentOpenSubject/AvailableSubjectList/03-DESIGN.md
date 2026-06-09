@@ -65,15 +65,14 @@ public override Task<AvailableSubjectsResponse> GetAvailableSubjects(
     {
         Subjects =
         {
-            new SubjectOption { Value = 1, Name = "CHINESE", DisplayName = "语文" },
-            new SubjectOption { Value = 2, Name = "MATHEMATICS", DisplayName = "数学" },
-            new SubjectOption { Value = 3, Name = "ENGLISH", DisplayName = "英语" },
-            new SubjectOption { Value = 4, Name = "PHYSICS", DisplayName = "物理" },
-            new SubjectOption { Value = 5, Name = "CHEMISTRY", DisplayName = "化学" },
-            new SubjectOption { Value = 6, Name = "BIOLOGY", DisplayName = "生物" },
-            new SubjectOption { Value = 7, Name = "HISTORY", DisplayName = "历史" },
-            new SubjectOption { Value = 8, Name = "GEOGRAPHY", DisplayName = "地理" },
-            new SubjectOption { Value = 9, Name = "POLITICS", DisplayName = "政治" }
+            SubjectConstants.DisplayNames
+                .OrderBy(kv => kv.Key)
+                .Select(kv => new SubjectOption
+                {
+                    Value = kv.Key,
+                    Name = SubjectConstants.EnglishNames[kv.Key],
+                    DisplayName = kv.Value
+                })
         }
     };
     return Task.FromResult(subjects);
@@ -89,7 +88,7 @@ public override Task<AvailableSubjectsResponse> GetAvailableSubjects(
 ### 获取可用科目列表流程 (`GetAvailableSubjects`)
 
 1. 客户端传入 `Empty` 消息。
-2. gRPC 服务层直接构造 `AvailableSubjectsResponse`，包含 9 个硬编码的 `SubjectOption`。
+2. gRPC 服务层从 `SubjectConstants.DisplayNames` 和 `SubjectConstants.EnglishNames` 动态生成 `SubjectOption` 列表，按科目编号 `OrderBy` 排序。
 3. 使用 `Task.FromResult` 同步返回，无异步操作。
 
 ## 错误处理策略

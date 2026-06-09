@@ -17,12 +17,12 @@
   {
     "id": "T02",
     "depends_on": [],
-    "action": "审查 DeleteOssObject 中 Uploads 桶保护逻辑：当前实现未校验 object_path 是否以 'uploads/' 开头，需确认是否需要补充此校验。",
+    "action": "审查 DeleteOssObject 中 Uploads 桶保护逻辑：确认 object_path 以 'uploads/' 开头时抛出 RpcException(StatusCode.InvalidArgument)。",
     "files": [
       "src/Service/StudentManagementGrpcServiceImpl.cs"
     ],
     "acceptance": "dotnet build --no-restore Ruoyu.Study.sln",
-    "notes": "根据需求文档，禁止删除 Uploads 桶中的对象。当前代码缺少此校验，可能需要补充。"
+    "notes": "根据需求文档，禁止删除 Uploads 桶中的对象。审查 Uploads 桶保护逻辑。"
   },
   {
     "id": "T03",

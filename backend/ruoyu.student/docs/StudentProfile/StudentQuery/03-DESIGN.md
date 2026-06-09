@@ -10,11 +10,11 @@ backend/ruoyu.student/
 │   │   │   ├── StudentProfileModel.cs          # 学生档案领域模型
 │   │   │   ├── StudentUserMappingModel.cs      # 学生-用户关联模型
 │   │   │   └── Grade.cs                        # 年级枚举
-│   ├── Services/
-│   │   └── StudentProfileDomainService.cs      # 领域服务 (GetByIdAsync, ListAsync)
-│   ├── Repositories/
-│   │   ├── IStudentProfileRepository.cs        # 学生档案仓储接口
-│   │   └── IStudentUserMappingRepository.cs    # 学生-用户关联仓储接口
+│   │   ├── Services/
+│   │   │   └── StudentProfileDomainService.cs  # 领域服务 (GetByIdAsync, ListAsync)
+│   │   └── Repositories/
+│   │       ├── IStudentProfileRepository.cs    # 学生档案仓储接口
+│   │       └── IStudentUserMappingRepository.cs # 学生-用户关联仓储接口
 │   ├── Database/
 │   │   └── Repositories/
 │   │       ├── StudentProfileRepository.cs     # 学生档案仓储实现 (含分页查询)

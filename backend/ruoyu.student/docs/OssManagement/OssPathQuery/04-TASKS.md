@@ -32,7 +32,7 @@
       "src/Contract/Protos/student.proto"
     ],
     "acceptance": "dotnet build --no-restore Ruoyu.Study.sln",
-    "notes": "Empty 为 google.protobuf.Empty。"
+    "notes": "Empty 为自定义消息类型，非 google.protobuf.Empty。"
   },
   {
     "id": "T04",

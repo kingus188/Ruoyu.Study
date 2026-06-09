@@ -141,6 +141,7 @@ Pending ──Worker消费──▶ Processing ──成功──▶ Completed
 - **状态非 Pending**：跳过，记录 Info 日志。
 - **乐观并发冲突**：标记 Processing 时遇到 `DbUpdateConcurrencyException` → 跳过该记录；标记 Completed/Failed 时遇到 → 最多重试 3 次。
 - **VL 分析异常**：标记为 Failed，记录 Error 日志。
+- **MarkFailedAsync 重试耗尽**：`MarkFailedAsync` 在 3 次重试均失败后，记录 Warning 日志。
 - **Mistake 提交异常**：记录 Error 日志，继续处理下一个分组，最终仍标记为 Completed。
 - **外层异常**：`ProcessRecordAsync` 外层 try/catch 捕获，记录 "[Worker] UNCAUGHT" 日志，不影响后续记录。
 - **启动恢复异常**：记录 Error 日志但不中断 Worker 启动。

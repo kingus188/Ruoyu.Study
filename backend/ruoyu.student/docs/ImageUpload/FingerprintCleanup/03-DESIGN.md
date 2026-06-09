@@ -138,7 +138,7 @@ public class ImageUploadRecordModel
     public List<string>   ImagePaths   { get; set; } = new();   // OSS 路径集合
     public List<int>      ImageRotations { get; set; } = new();
     public DateTimeOffset CreatedAt    { get; set; }
-    public DateTimeOffset UpdatedAt    { get; set; }   // ★ 用于判断是否过期
+    public DateTimeOffset? UpdatedAt   { get; set; }   // ★ 用于判断是否过期；null 时回退到 CreatedAt
 }
 
 public class ImageFingerprintModel
@@ -153,10 +153,11 @@ public class ImageFingerprintModel
 
 public enum UploadStatus
 {
-    Pending   = 0,
-    Completed = 1,
-    Failed    = 2,
-    Returned  = 3
+    Pending   = 1,
+    Processing = 2,
+    Completed = 3,
+    Failed    = 4,
+    Returned  = 5
 }
 ```
 
@@ -192,10 +193,10 @@ CleanupAsync(cancellationToken)
   ├── var now = DateTimeOffset.UtcNow;
   ├── totalDeleted = 0;
   │
-  ├── totalDeleted += CleanupByStatusAsync(Status=Completed,  cutoff=now.AddDays(-30))
-  ├── totalDeleted += CleanupByStatusAsync(Status=Failed,     cutoff=now.AddDays(-7))
-  ├── totalDeleted += CleanupByStatusAsync(Status=Returned,   cutoff=now.AddDays(-30))
-  ├── totalDeleted += CleanupByStatusAsync(Status=Pending,    cutoff=now.AddDays(-7), label="StalePending")
+  ├── totalDeleted += CleanupByStatusAsync(Status=Completed,  cutoff=now.AddDays(-30))   // 用 UpdatedAt ?? CreatedAt 判断过期
+  ├── totalDeleted += CleanupByStatusAsync(Status=Failed,     cutoff=now.AddDays(-7))     // 用 UpdatedAt ?? CreatedAt 判断过期
+  ├── totalDeleted += CleanupByStatusAsync(Status=Returned,   cutoff=now.AddDays(-30))    // 用 UpdatedAt ?? CreatedAt 判断过期
+  ├── totalDeleted += CleanupByStatusAsync(Status=Pending,    cutoff=now.AddDays(-7), label="StalePending")  // 用 UpdatedAt ?? CreatedAt 判断过期
   │
   └── LogInformation("completed. Total={TotalDeleted}")
 

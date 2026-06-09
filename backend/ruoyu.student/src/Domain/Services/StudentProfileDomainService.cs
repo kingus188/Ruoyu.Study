@@ -64,10 +64,11 @@ public class StudentProfileDomainService
         {
             await _mappingRepository.DeleteByStudentIdAsync(id).ConfigureAwait(false);
 
-            var mappings = userIds.Select(uid => new StudentUserMappingModel
+            var mappings = userIds.Select((uid, index) => new StudentUserMappingModel
             {
                 StudentId = id,
-                UserId = uid
+                UserId = uid,
+                IsDefault = index == 0
             }).ToList();
 
             await _mappingRepository.AddRangeAsync(mappings).ConfigureAwait(false);
