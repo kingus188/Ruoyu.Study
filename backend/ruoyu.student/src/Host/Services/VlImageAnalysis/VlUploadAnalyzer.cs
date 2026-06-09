@@ -172,7 +172,6 @@ JSON 格式示例（假设 3 张图片，其中前 2 张是同一道错题）：
                     content = contentParts
                 }
             },
-            max_tokens = _options.MaxTokens,
             temperature = _options.Temperature,
             stream = false
         };
