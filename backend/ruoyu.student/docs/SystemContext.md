@@ -11,16 +11,20 @@
 ```text
 user_portal ------\
 teacher_portal -----> ruoyu.student -----> ruoyu.mistake
-admin_portal -----/          |                    |
-                             |                    |
-                             v                    v
-                       PostgreSQL            PostgreSQL
-                             |
-                             v
-                        OSS / SeaweedFS
-                             |
-                             v
-                         VL Provider
+admin_portal -----/     |       |                |
+                        |       |                v
+                        |       |          PostgreSQL
+                        |       |
+                        |       +-------> ruoyu.homework
+                        |                |
+                        v                v
+                  PostgreSQL        PostgreSQL
+                        |
+                        v
+                   OSS / SeaweedFS
+                        |
+                        v
+                    VL Provider
 ```
 
 ## 上游调用方
@@ -57,6 +61,12 @@ admin_portal -----/          |                    |
 
 - `ruoyu.student` 在 VL 分析或上传分组完成后，会调用 `ruoyu.mistake` 的 `SubmitMistakeUpload`
 - 作用：把学生上传图片按组提交给错题服务创建 `mistake_item`
+
+### ruoyu.homework
+
+- `ruoyu.student` 在上传分组完成后，可通过 `GrpcUploadDispatcher` 分发到 `ruoyu.homework`
+- 作用：把图片分组结果提交给作业服务创建作业条目
+- 分发失败不阻断错题提交链路
 
 ### OSS / SeaweedFS
 

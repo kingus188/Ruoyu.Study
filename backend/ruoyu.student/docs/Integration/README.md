@@ -16,6 +16,10 @@
 
 当前已落的功能点：
 
+**Identity**（`逻辑依赖：student 不主动调用 Identity API`）
+
+- [IdentityAccountMapping](./Identity/IdentityAccountMapping/01-FEATURE.md)
+
 **Mistake**（`student <-> mistake`）
 
 - [SubmitMistakeUpload](./Mistake/SubmitMistakeUpload/01-FEATURE.md)
