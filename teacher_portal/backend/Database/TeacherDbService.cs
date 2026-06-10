@@ -14,21 +14,21 @@ public class TeacherDbService
         _logger = logger;
     }
 
-    public bool IsTeacherByPhone(string phone)
+    public virtual bool IsTeacherByPhone(string phone)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
         return db.TeacherAccounts.Any(t => t.Phone == phone);
     }
 
-    public bool IsTeacherByUserId(string userId)
+    public virtual bool IsTeacherByUserId(string userId)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
         return db.TeacherAccounts.Any(t => t.UserId == userId);
     }
 
-    public void UpdateUserId(string phone, string userId)
+    public virtual void UpdateUserId(string phone, string userId)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
@@ -41,7 +41,7 @@ public class TeacherDbService
         }
     }
 
-    public List<TeacherAccount> GetAllTeachers()
+    public virtual List<TeacherAccount> GetAllTeachers()
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
@@ -51,7 +51,7 @@ public class TeacherDbService
             .ToList();
     }
 
-    public TeacherAccount? GetByPhone(string phone)
+    public virtual TeacherAccount? GetByPhone(string phone)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
@@ -60,7 +60,7 @@ public class TeacherDbService
             .FirstOrDefault(t => t.Phone == phone);
     }
 
-    public TeacherAccount AddTeacher(string phone, List<int> subjects, string? username = null)
+    public virtual TeacherAccount AddTeacher(string phone, List<int> subjects, string? username = null)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
@@ -90,7 +90,7 @@ public class TeacherDbService
         return account;
     }
 
-    public TeacherAccount? GetByUserId(string userId)
+    public virtual TeacherAccount? GetByUserId(string userId)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
@@ -99,7 +99,7 @@ public class TeacherDbService
             .FirstOrDefault(t => t.UserId == userId);
     }
 
-    public TeacherAccount AddTeacherByUserId(string userId, List<int> subjects, string? phone = null, string? username = null)
+    public virtual TeacherAccount AddTeacherByUserId(string userId, List<int> subjects, string? phone = null, string? username = null)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
@@ -130,7 +130,7 @@ public class TeacherDbService
         return account;
     }
 
-    public bool RemoveTeacherByUserId(string userId)
+    public virtual bool RemoveTeacherByUserId(string userId)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
@@ -141,7 +141,7 @@ public class TeacherDbService
         return true;
     }
 
-    public bool RemoveTeacher(string phone)
+    public virtual bool RemoveTeacher(string phone)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
@@ -163,7 +163,7 @@ public class TeacherDbService
         return subjects;
     }
 
-    public List<int> GetSubjectsByPhone(string phone)
+    public virtual List<int> GetSubjectsByPhone(string phone)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
@@ -174,7 +174,7 @@ public class TeacherDbService
         return subjects;
     }
 
-    public TeacherAccount? SetSubjectsByUserId(string userId, List<int> subjects)
+    public virtual TeacherAccount? SetSubjectsByUserId(string userId, List<int> subjects)
     {
         foreach (var s in subjects)
         {
@@ -223,7 +223,7 @@ public class TeacherDbService
             .FirstOrDefault(t => t.Id == account.Id);
     }
 
-    public TeacherAccount? AddSubjectByUserId(string userId, int subject)
+    public virtual TeacherAccount? AddSubjectByUserId(string userId, int subject)
     {
         if (subject < 1 || subject > 9)
         {
@@ -258,7 +258,7 @@ public class TeacherDbService
             .FirstOrDefault(t => t.Id == account.Id);
     }
 
-    public TeacherAccount? RemoveSubjectByUserId(string userId, int subject)
+    public virtual TeacherAccount? RemoveSubjectByUserId(string userId, int subject)
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();

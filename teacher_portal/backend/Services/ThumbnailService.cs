@@ -34,7 +34,7 @@ public class ThumbnailService
         _logger = logger;
     }
 
-    public async Task<(byte[] Data, string ContentType)> GenerateThumbnailAsync(
+    public virtual async Task<(byte[] Data, string ContentType)> GenerateThumbnailAsync(
         Stream sourceStream, string objectPath, ImageSize size)
     {
         if (size == ImageSize.Full)
