@@ -183,7 +183,7 @@ public interface IOssService
        ├─ e) UploadAsync(imageBytes, "upload_{imageIndex}.jpg", "image/jpeg",
        │                 OssBucket.Uploads, BuildOssFolder(studentId, id))
        │                 → newPath
-       ├─ f) if (newPath != oldPath) { try { DeleteAsync(oldPath) } catch {/* Warning */} }
+       ├─ f) if (newPath != oldPath) { try { DeleteAsync(oldPath) } catch {/* 静默，不记录日志 */} }
        ├─ g) record.ImagePaths[imageIndex] = newPath
        ├─ h) record.UpdatedAt = DateTimeOffset.UtcNow
        ├─ i) RemoveByOssPathAsync(oldPath)          // 仅当 oldPath 非空
@@ -232,7 +232,7 @@ public interface IOssService
 | `rotation` 非法（步骤 3） | 直接 return | `false` | 无 |
 | `rotation == 0`（步骤 3） | 视为"无操作成功" | `true` | 无 |
 | `DownloadAsync` / `Image.LoadAsync` / `SaveAsJpegAsync` / `UploadAsync` 抛异常 | 最外层 catch | `false` | Error（附带 RecordId / ImageIndex） |
-| `DeleteAsync(oldPath)` 失败（步骤 f） | 内联 catch，静默 | `true`（整体） | Warning |
+| `DeleteAsync(oldPath)` 失败（步骤 f） | 内联 catch，静默（不记录日志） | `true`（整体） | 无（建议补充 Warning） |
 | `RemoveByOssPathAsync` / `AddRangeAsync` / `UpdateAsync` / `SaveChangesAsync` 抛异常 | 最外层 catch | `false` | Error |
 
 ### 4.1 防御性原则

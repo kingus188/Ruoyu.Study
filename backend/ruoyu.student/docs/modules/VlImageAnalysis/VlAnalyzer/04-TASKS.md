@@ -15,7 +15,7 @@
   {
     "id": "REVIEW-02",
     "depends_on": [],
-    "action": "评审 VlAnalyzerOptions.cs 配置选项：确认所有字段（ApiKey, ApiBaseUrl, Model, MaxTokens, Temperature, RequestTimeoutSeconds, MaxRetries, RetryDelayMs）的默认值与文档一致；确认 IsConfigured 计算逻辑（ApiKey 非空）。",
+    "action": "评审 VlAnalyzerOptions.cs 配置选项：确认所有字段（ApiKey, ApiBaseUrl, Model, Temperature, RequestTimeoutSeconds, MaxRetries, RetryDelayMs）的默认值与文档一致；确认 IsConfigured 计算逻辑（ApiKey 非空）。",
     "files": ["src/Domain/Services/VlAnalyzerOptions.cs"],
     "acceptance": "dotnet build；默认值与 SPEC 一致。",
     "notes": "IsConfigured 是关键开关，影响 Worker 和 DI 注册。"

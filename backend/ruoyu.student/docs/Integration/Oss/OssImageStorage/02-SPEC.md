@@ -22,7 +22,7 @@
 - AC-FR-02：上传图片成功后可从 OSS 下载
 - AC-FR-03：删除图片后 OSS 中对应文件被移除
 - AC-FR-04：过期记录清理时关联 OSS 文件被删除
-- AC-FR-05：uploads bucket 删除操作被拒绝
+- AC-FR-05：uploads bucket 对象可通过 `DeleteOssObject` 删除（当前未做 bucket 级保护）
 
 ## 非功能要求
 

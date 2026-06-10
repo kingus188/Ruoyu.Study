@@ -23,7 +23,7 @@
   {
     "id": "REVIEW-03",
     "depends_on": [],
-    "action": "评审 StudentManagementGrpcServiceImpl.cs 中 UpdateStudent 方法：确认参数校验逻辑（学生 ID GUID 格式、姓名非空、身份账户 ID GUID 格式校验）与 SPEC 一致。",
+    "action": "评审 StudentManagementGrpcServiceImpl.cs 中 UpdateStudent 和 DeleteStudent 方法：确认 UpdateStudent 参数校验逻辑（学生 ID GUID 格式、姓名非空、身份账户 ID GUID 格式校验）与 SPEC 一致；确认 DeleteStudent 参数校验逻辑（学生 ID GUID 格式）与 SPEC 一致。注：UpdateStudent 不校验 Grade.Unspecified，与 CreateStudent 不同。",
     "files": ["src/Service/StudentManagementGrpcServiceImpl.cs"],
     "acceptance": "编译通过；所有 InvalidArgument 场景均有覆盖。",
     "notes": "userIds 为空列表时不替换关联，仅当 Count > 0 时才替换。"
@@ -69,8 +69,40 @@
     "notes": ""
   },
   {
+    "id": "TEST-06",
+    "depends_on": ["REVIEW-01", "REVIEW-03"],
+    "action": "执行删除主流程测试：删除已存在的学生档案，断言返回 true、映射被删除、档案被删除。",
+    "files": ["test/Services/StudentProfileDomainServiceTests.cs"],
+    "acceptance": "dotnet test --filter FullyQualifiedName~StudentProfileDomainServiceTests.DeleteAsync",
+    "notes": "删除顺序：先删映射，再删档案。"
+  },
+  {
+    "id": "TEST-07",
+    "depends_on": ["TEST-06"],
+    "action": "执行删除不存在学生测试：对不存在的 ID 调用 DeleteAsync，断言返回 false。",
+    "files": ["test/Services/StudentProfileDomainServiceTests.cs"],
+    "acceptance": "dotnet test --filter FullyQualifiedName~DeleteAsync_WhenStudentNotFound",
+    "notes": ""
+  },
+  {
+    "id": "TEST-08",
+    "depends_on": ["TEST-06"],
+    "action": "执行删除事务一致性测试：模拟 SaveChangesAsync 抛出异常，断言映射和档案均未从数据库删除。",
+    "files": ["test/Services/StudentProfileDomainServiceTests.cs"],
+    "acceptance": "dotnet test --filter FullyQualifiedName~DeleteAsync_TransactionFailure",
+    "notes": "事务回滚是数据一致性的关键保障。"
+  },
+  {
+    "id": "TEST-09",
+    "depends_on": ["TEST-06"],
+    "action": "执行 DeleteStudent gRPC 参数校验测试：传入非法 GUID 格式的学生 ID，断言抛出 RpcException(StatusCode.InvalidArgument)。",
+    "files": ["test/GrpcService/StudentManagementGrpcServiceTests.cs"],
+    "acceptance": "dotnet test --filter FullyQualifiedName~DeleteStudent_InvalidArgument",
+    "notes": ""
+  },
+  {
     "id": "BUILD-01",
-    "depends_on": ["TEST-01", "TEST-02", "TEST-03", "TEST-04", "TEST-05"],
+    "depends_on": ["TEST-01", "TEST-02", "TEST-03", "TEST-04", "TEST-05", "TEST-06", "TEST-07", "TEST-08", "TEST-09"],
     "action": "在 Release 配置下编译解决方案并运行所有测试，打印覆盖率摘要。",
     "files": ["backend/ruoyu.student/*.sln", "backend/ruoyu.student/src/**/*.cs", "backend/ruoyu.student/test/**/*.cs"],
     "acceptance": "dotnet test --configuration Release --filter FullyQualifiedName~StudentProfile",

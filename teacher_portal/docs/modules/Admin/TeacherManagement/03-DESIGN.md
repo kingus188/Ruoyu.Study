@@ -1,0 +1,28 @@
+# 教师管理 — 设计说明 (DESIGN)
+
+## 文件结构
+
+```
+backend/Controllers/AdminController.cs   # GetTeachers, AddTeacher, AddTeacherByUserId, RemoveTeacher, RemoveTeacherByUserId
+backend/Database/TeacherDbService.cs    # GetAllTeachers, AddTeacher, AddTeacherByUserId, RemoveTeacher, RemoveTeacherByUserId, GetByPhone, GetByUserId
+```
+
+## 关键接口签名
+
+```csharp
+[HttpGet("teachers")] IActionResult GetTeachers()
+[HttpPost("teachers")] IActionResult AddTeacher(AddTeacherRequest request)
+[HttpPost("teachers/by-user")] IActionResult AddTeacherByUserId(AddTeacherByUserIdRequest request)
+[HttpDelete("teachers/by-user/{userId}")] IActionResult RemoveTeacherByUserId(string userId)
+[HttpDelete("teachers/{phone}")] IActionResult RemoveTeacher(string phone)
+```
+
+## 依赖的数据库表
+
+- [teacher_accounts](../../database/tables/teacher_accounts.md)
+- [teacher_subjects](../../database/tables/teacher_subjects.md)
+
+## 关键设计决策
+
+1. **Admin 接口使用 AllowAnonymous + X-Admin-Key**：不走 JWT 认证，使用独立的 API Key 机制
+2. **级联删除**：删除教师时 EF Core 自动级联删除关联科目

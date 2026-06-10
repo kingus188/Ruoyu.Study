@@ -1,0 +1,36 @@
+# 集成矩阵 (Integration)
+
+## 集成总表
+
+| 编号 | 外部系统 | 接口 | 方向 | 类型 | 用途 |
+|------|----------|------|------|------|------|
+| INT-01 | Identity Service | AuthGrpcService.GetToken | 出 | gRPC | SMS 登录获取 Token、SSO Token 交换 |
+| INT-02 | Identity Service | HTTP /api/gateway/users/search | 出 | HTTP | 搜索 Identity 用户 |
+| INT-03 | Identity Service | HTTP /api/gateway/users/batch | 出 | HTTP | 批量获取用户信息 |
+| INT-04 | Student Service | StudentManagementGrpcService.GetStudentsByIdentityAccountId | 出 | gRPC | 获取教师关联的学生列表 |
+| INT-05 | Student Service | StudentManagementGrpcService.SetDefaultStudent | 出 | gRPC | 设置默认学生 |
+| INT-06 | Student Service | StudentLearningGrpcService.MarkUploadRecordAsReturned | 出 | gRPC | 驳回后标记上传记录为已退回 |
+| INT-07 | Student Service | StudentLearningGrpcService.RemoveImagesFromRecord | 出 | gRPC | 确认审核后从上传记录移除已处理图片 |
+| INT-08 | Student Service | StudentLearningGrpcService.DeleteUploadRecordAfterReview | 出 | gRPC | 审核完成后删除上传记录 |
+| INT-09 | Mistake Service | MistakeGrpcService.GetPendingReviewUploads | 出 | gRPC | 获取待审核上传记录列表 |
+| INT-10 | Mistake Service | MistakeGrpcService.GetMistakeItemsByUpload | 出 | gRPC | 获取上传记录下的错题条目 |
+| INT-11 | Mistake Service | MistakeGrpcService.GetMistakeItem | 出 | gRPC | 获取单条错题详情 |
+| INT-12 | Mistake Service | MistakeGrpcService.GetMistakeItemList | 出 | gRPC | 获取学生错题列表 |
+| INT-13 | Mistake Service | MistakeGrpcService.ReviewMistakeItem | 出 | gRPC | 审核错题条目（确认/驳回） |
+| INT-14 | Mistake Service | MistakeGrpcService.DeleteMistakeItem | 出 | gRPC | 删除错题条目 |
+| INT-15 | Mistake Service | MistakeGrpcService.AddMistakeItem | 出 | gRPC | 添加错题条目 |
+| INT-16 | Mistake Service | MistakeGrpcService.CompleteUploadReview | 出 | gRPC | 完成上传记录的审核 |
+| INT-17 | Identity Service | POST /api/auth/callback | 入 | HTTP | Identity 回调验证教师角色 |
+| INT-18 | OSS (S3 兼容) | ObjectExists / Download / Upload | 出 | HTTP | 图片存储与读取 |
+
+## 失败语义总结
+
+| 场景 | 失败处理 |
+|------|----------|
+| Identity gRPC 调用失败（登录） | 返回 502 Bad Gateway |
+| Student gRPC 调用失败（登录时获取学生列表） | 降级：返回登录成功但 HasStudent=false，不阻塞登录 |
+| Student gRPC 调用失败（审核后清理） | 仅记录 Warning 日志，不阻塞审核主流程 |
+| Mistake gRPC 调用失败（查询） | 返回 502 Bad Gateway |
+| Mistake gRPC 调用失败（单条审核） | 记录为失败 ID，继续处理其余条目 |
+| Identity HTTP 调用失败（搜索用户） | 降级：返回空列表 |
+| OSS 调用失败（图片读取） | 返回 404 Not Found |

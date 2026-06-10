@@ -35,7 +35,7 @@
 - 旋转后新内容计算出新的 SHA256 hash，一条新指纹被写入 `image_fingerprint`，`image_index` 保持不变。
 - `image_upload_record.image_paths[imageIndex]` 更新为新路径。
 - 以上数据库变更（删除旧指纹、写入新指纹、更新记录）在**同一次 `SaveChangesAsync` 中提交**，避免中间状态。
-- 旧 OSS 物理文件如果路径不同，会在事务外被删除；删除失败记录 Warning，不回滚数据库事务。
+- 旧 OSS 物理文件如果路径不同，会在事务外被删除；删除失败被静默捕获（不记录日志），不回滚数据库事务。
 
 ---
 
@@ -49,7 +49,7 @@
 6. **指纹一致性**：旧路径调用 `RemoveByOssPathAsync(oldPath)`，新路径 `ComputeSha256Hash(newBytes)` 后 `AddRangeAsync([newFingerprint])`。
 7. **记录更新**：`record.ImagePaths[imageIndex] = newPath`，`record.UpdatedAt = DateTimeOffset.UtcNow`，`UpdateAsync(record)`。
 8. **事务边界**：上述数据库操作在一次 `_unitOfWork.SaveChangesAsync()` 中提交。
-9. **旧文件清理**：当 `newPath != oldPath` 时尝试 `_ossService.DeleteAsync(oldPath)`，失败记录 Warning，不影响整体结果。
+9. **旧文件清理**：当 `newPath != oldPath` 时尝试 `_ossService.DeleteAsync(oldPath)`，失败被静默捕获（不记录日志），不影响整体结果。
 10. **异常回滚语义**：方法内任何步骤抛异常 → `catch` 记录 `Error` 日志 → `return false`；数据库变更尚未 `SaveChangesAsync` 不会落库，已上传的临时文件由调用方不感知（因最终返回 false，UI 不会展示新路径）。
 
 ---

@@ -60,7 +60,7 @@ _logger.LogError($"Failed: {bucket}");
 ### 2.5 安全要点
 
 - **仅管理员可访问**：通过 gRPC 拦截器鉴权，非管理员调用返回 PermissionDenied。
-- **不允许列出 Uploads 桶**：Uploads 桶对象通过上传记录管理，不直接暴露。
+- **桶类型不做额外校验**：直接透传给 `IOssService`，由底层实现决定行为。
 
 ---
 

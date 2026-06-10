@@ -49,7 +49,6 @@ message OssObjectInfo {
   string object_path = 1;
   int64 size = 2;
   int64 last_modified = 3;  // Unix 秒时间戳
-  bool is_zombie = 4;
 }
 
 enum OssBucket {
@@ -82,7 +81,6 @@ public class OssObjectInfo
     public string ObjectPath { get; set; } = string.Empty;
     public long Size { get; set; }
     public DateTimeOffset? LastModified { get; set; }
-    public bool IsZombie { get; set; }
 }
 ```
 
@@ -112,8 +110,7 @@ StudentManagementGrpcServiceImpl.ListOssObjects(request, context)
     ├─ 3. 遍历返回的 OssObjectInfo 列表
     │     ├─ 映射 ObjectPath → object_path
     │     ├─ 映射 Size → size
-    │     ├─ 映射 LastModified → last_modified (ToUnixTimeSeconds, null → 0)
-    │     └─ 映射 IsZombie → is_zombie
+    │     └─ 映射 LastModified → last_modified (ToUnixTimeSeconds, null → 0)
     │
     └─ 4. 返回 ListOssObjectsResponse
 ```
@@ -125,8 +122,6 @@ StudentManagementGrpcServiceImpl.ListOssObjects(request, context)
 | 错误场景 | 处理方式 | 返回值 / 异常 |
 |----------|----------|----------------|
 | `IOssService.ListObjectsWithBucketAsync` 抛出异常 | 冒泡给 gRPC 框架 | 转为 gRPC Internal 错误 |
-| 桶类型为 Unspecified | 正常调用 IOssService，结果取决于实现 | 可能返回空列表 |
-| 桶类型为 Uploads | 抛出 RpcException(StatusCode.InvalidArgument) | 拒绝列出 Uploads 桶 |
 
 ---
 

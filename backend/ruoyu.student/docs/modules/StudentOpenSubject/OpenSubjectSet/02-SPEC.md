@@ -13,7 +13,7 @@
 - [x] FR-01 能接收 `student_id` 和科目列表，批量设置学生的开放科目。
 - [x] FR-02 使用 UPSERT 策略：先删除该学生原有记录，再批量插入新记录，保证 `student_id + subject` 唯一。
 - [x] FR-03 当科目列表为空时，清空该学生所有开放科目。
-- [x] FR-04 校验科目编号范围由 SubjectConstants.MinValue 到 SubjectConstants.MaxValue 定义（当前为 1–9），超出范围返回 `INVALID_ARGUMENT`。
+- [x] FR-04 校验科目编号范围 1–9（当前硬编码为 `item.Subject < 1 || item.Subject > 9`），超出范围返回 `INVALID_ARGUMENT`。
 - [x] FR-05 校验日期格式：`open_start_date` 必须为合法日期；`open_end_date` 为空或合法日期。
 - [x] FR-06 校验 `open_end_date` 不能早于 `open_start_date`。
 - [x] FR-07 校验 `student_id` 格式，无效时返回 `INVALID_ARGUMENT`。

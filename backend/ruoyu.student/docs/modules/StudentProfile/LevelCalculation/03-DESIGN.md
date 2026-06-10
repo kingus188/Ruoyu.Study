@@ -1,4 +1,6 @@
-# LevelCalculation — 设计说明 (DESIGN)
+# LevelCalculation — 设计说明 (DESIGN) **[待实现]**
+
+> **实现状态**：仅 `Level` 枚举已实现于 `src/Domain/Models/Level.cs`。`StudentProfileDomainService` 中尚未添加 `CalculateLevel` 方法，以下设计中的领域服务方法签名和计算逻辑均为待实现状态。
 
 ## 本功能在项目中的目录与文件结构
 
@@ -7,12 +9,12 @@ backend/ruoyu.student/
 ├── src/
 │   └── Domain/
 │       ├── Models/
-│       │   └── Level.cs                         # 等级枚举定义
+│       │   └── Level.cs                         # 等级枚举定义 ✅ 已实现
 │       └── Services/
-│           └── StudentProfileDomainService.cs   # 领域服务 (CalculateLevelAsync)
+│           └── StudentProfileDomainService.cs   # 领域服务 (CalculateLevelAsync) ❌ 待实现
 ├── test/
 │   └── Services/
-│       └── LevelCalculationTests.cs             # 单元测试
+│       └── LevelCalculationTests.cs             # 单元测试 ❌ 待实现
 └── docs/modules/StudentProfile/LevelCalculation/        # 本文档所在目录
     ├── 01-FEATURE.md
     ├── 02-SPEC.md
@@ -24,7 +26,7 @@ backend/ruoyu.student/
 
 ## 关键接口签名和数据结构定义
 
-### 等级枚举
+### 等级枚举 ✅ 已实现
 
 ```csharp
 // src/Domain/Models/Level.cs
@@ -53,7 +55,7 @@ public static Level CalculateLevel(int score)
 
 > 注：该方法为静态纯函数，无异步依赖，直接返回 `Level` 枚举值。
 
-### 计算逻辑
+### 计算逻辑 ❌ 待实现
 
 ```csharp
 public Level CalculateLevel(int score)

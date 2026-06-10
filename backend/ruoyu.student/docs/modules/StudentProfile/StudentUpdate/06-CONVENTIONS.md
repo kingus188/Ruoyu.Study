@@ -28,6 +28,8 @@
 | 学生不存在 | `"Student not found"` |
 | 并发冲突 | 由 EF Core 抛出 `DbUpdateConcurrencyException`，上层统一处理 |
 
+> 注：UpdateStudent 不校验 Grade.Unspecified（与 CreateStudent 不同）；姓名长度 ≤ 100 由数据库 MaxLength(100) 约束保证，非 gRPC 层校验。
+
 > 注：领域服务内部 `throw` 原始异常时应保留异常类型与消息，由 gRPC 拦截器统一转换为用户可见响应。
 
 ## 测试工具要求
@@ -48,3 +50,4 @@
 - 禁止在领域服务中暴露 `DbContext` 或直接执行 SQL；所有数据访问必须通过仓储接口。
 - 数据库并发字段 `updated_at` 在 Entity 上标记 `[ConcurrencyCheck]`，以保证乐观并发检测生效。
 - 用户关联替换采用"先删后增"策略，在同一事务中完成。
+- 删除操作采用"先删映射再删档案"策略，在同一事务中完成，确保数据一致性。

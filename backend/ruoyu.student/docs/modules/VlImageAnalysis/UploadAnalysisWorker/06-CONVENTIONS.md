@@ -13,7 +13,7 @@
 
 - **禁止记录敏感信息**：不得在日志中记录 VL API 密钥、完整图片数据；`studentId` 仅在错误上下文中记录，且不得与姓名/手机号等身份信息同时出现。
 - **日志级别**：
-  - `Debug`：乐观并发冲突跳过（`Stale record was already updated`）、记录不存在跳过。
+  - `Debug`：乐观并发冲突跳过（`Stale record was already updated`）、记录状态非 Pending 跳过、标记 Processing/Completed/Failed 时的并发重试。
   - `Information`：Worker 启动/停止、记录标记 Processing、分析完成、错题创建成功、VL 未配置跳过、重试操作。
   - `Warning`：记录不存在、VL 分析跳过、VL 分析无分组、Mistake 提交失败（业务层面）、标记 Completed/Failed 重试。
   - `Error`：分析过程异常、Mistake 提交异常（系统层面）、启动恢复失败、外层未捕获异常（"[Worker] UNCAUGHT"）。
@@ -31,10 +31,10 @@
 | VL 未配置 | `"Upload record {RecordId} VL not configured, marking as Completed for admin manual handling"` |
 | 分析跳过 | `"Upload record {RecordId} VL analysis skipped, marking as Completed for admin manual handling"` |
 | 分析无分组 | `"Upload record {RecordId} VL analysis returned no groups, marking as Completed for admin manual handling"` |
-| 错题创建成功 | `"VL created mistake item(s) {ItemIds} for record {RecordId}, group indices={Indices}"` |
-| 错题创建失败（业务） | `"VL failed to create mistake for record {RecordId}, group indices={Indices}: {Error}"` |
-| 错题提交异常（系统） | `"VL SubmitMistakeUpload failed for record {RecordId}, group indices={Indices}"` |
-| 分析完成汇总 | `"Analyzed upload record {RecordId}: VL created {CreatedCount} of {GroupCount} mistake items"` |
+| 错题创建成功 | `"Upload record {RecordId}: Group {GroupIdx} created mistake item(s): {ItemIds}"` |
+| 错题创建失败（业务） | `"Upload record {RecordId}: Group {GroupIdx} failed to create mistake: {Error}"` |
+| 错题提交异常（系统） | `"Upload record {RecordId}: Group {GroupIdx} threw exception during SubmitMistakeUpload"` |
+| 分析完成汇总 | `"Upload record {RecordId}: Analysis complete. Created {CreatedCount}/{TotalGroups} mistake items."` |
 | 分析异常 | `"Failed to analyze upload record {RecordId}"` |
 | 外层未捕获 | `"[Worker] UNCAUGHT in ProcessRecordAsync for {RecordId}"` |
 | 启动恢复失败 | `"Failed to recover pending records during startup"` |

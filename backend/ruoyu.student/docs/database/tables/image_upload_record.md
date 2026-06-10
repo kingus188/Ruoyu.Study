@@ -27,7 +27,6 @@
 | idx_image_upload_record_student_id | student_id | B-tree | 按学生查询上传记录 |
 | idx_image_upload_record_student_id_status | (student_id, status) | B-tree | 按学生和状态筛选 |
 | idx_image_upload_record_status_created_at | (status, created_at) | B-tree | 按状态和时间查询（清理/监控） |
-| idx_image_upload_record_status_updated_at | (status, updated_at) | B-tree | 按状态和更新时间查询（清理 Worker） |
 
 ## 约束
 

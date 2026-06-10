@@ -14,7 +14,7 @@
 
 - AC-1：调用 `GetAvailableSubjects(Empty)` 返回 9 个科目选项，编号 1–9。
 - AC-2：每个科目选项包含 `value`（int）、`name`（英文名）、`display_name`（中文显示名）。
-- AC-3：无需查询数据库，结果直接从枚举/常量定义返回。
+- AC-3：无需查询数据库，结果直接硬编码返回（值与 SubjectConstants 定义一致）。
 - AC-4：查询操作 P95 < 50ms。
 
 ## 明确列出"范围外"（不做什么）

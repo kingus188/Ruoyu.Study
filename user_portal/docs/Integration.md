@@ -1,0 +1,57 @@
+# 集成矩阵 (Integration)
+
+## 集成总表
+
+| 编号 | 外部系统 | 接口 | 方向 | 类型 | 用途 |
+|------|----------|------|------|------|------|
+| INT-01 | Identity Service | `AuthGrpcService.GetToken` | 出 | gRPC | SMS 登录获取 JWT |
+| INT-02 | Student Service (Management) | `StudentManagementGrpcService.GetStudentsByIdentityAccountId` | 出 | gRPC | 查询用户关联的学生列表 |
+| INT-03 | Student Service (Management) | `StudentManagementGrpcService.SetDefaultStudent` | 出 | gRPC | 设置默认学生 |
+| INT-04 | Student Service (Learning) | `StudentLearningGrpcService.UploadImagesByPaths` | 出 | gRPC | 提交图片上传 |
+| INT-05 | Student Service (Learning) | `StudentLearningGrpcService.CheckImagesExist` | 出 | gRPC | 图片查重 |
+| INT-06 | Student Service (Learning) | `StudentLearningGrpcService.GetUploadRecords` | 出 | gRPC | 查询上传记录列表 |
+| INT-07 | Student Service (Learning) | `StudentLearningGrpcService.GetUploadRecord` | 出 | gRPC | 查询上传记录详情 |
+| INT-08 | Student Service (Learning) | `StudentLearningGrpcService.DeleteUploadRecord` | 出 | gRPC | 删除上传记录 |
+| INT-09 | Student Service (Learning) | `StudentLearningGrpcService.RemoveImageFromRecord` | 出 | gRPC | 从记录中删除单张图片 |
+| INT-10 | Student Service (Learning) | `StudentLearningGrpcService.AppendImagesToRecord` | 出 | gRPC | 追加图片到记录 |
+| INT-11 | Mistake Service | `MistakeGrpcService.GetMistakeItemList` | 出 | gRPC | 查询错题列表 |
+| INT-12 | Mistake Service | `MistakeGrpcService.GetMistakeItem` | 出 | gRPC | 查询错题详情 |
+| INT-13 | Mistake Service | `MistakeGrpcService.DeleteMistakeItem` | 出 | gRPC | 删除错题 |
+| INT-14 | Teacher Portal | `GET /api/auth/check-teacher` | 出 | HTTP | 检查教师身份 |
+| INT-15 | OSS | Upload / Download / Delete / Exists | 出 | S3 API / 本地 FS | 图片存储与读取 |
+| INT-16 | Vue 3 Frontend | 所有 REST API | 入 | HTTP | 前端请求入口 |
+
+## 失败语义总结
+
+| 场景 | 失败处理策略 | 降级行为 |
+|------|-------------|---------|
+| Identity Service 不可用 | 返回 502 Bad Gateway | 登录不可用 |
+| Student Service 不可用 | 返回 502 Bad Gateway | 学生相关功能不可用 |
+| Mistake Service 不可用 | 返回 502 Bad Gateway | 错题功能不可用 |
+| Student Service 查询学生失败（登录时） | 捕获 RpcException，记录 Warning 日志 | 返回 `hasStudent: false`，登录仍成功 |
+| Teacher Portal 不可用 | 捕获异常，记录 Warning 日志 | 返回 `isTeacher: false` |
+| OSS 上传失败 | 返回 400 Bad Request | 图片上传不可用 |
+| OSS 下载失败 | 返回 404 Not Found | 图片显示失败 |
+| 图片上传 gRPC 调用失败 | 清理已上传的 staging 文件，返回 502 | 避免孤立文件 |
+
+## gRPC 连接配置
+
+所有 gRPC 客户端共享以下配置（定义在 `backend/Program.cs`）：
+
+- ConnectTimeout: 5s
+- MaxConnectionsPerServer: 10
+- PooledConnectionIdleTimeout: 2min
+- PooledConnectionLifetime: 5min
+- EnableMultipleHttp2Connections: true
+- MaxRetryAttempts: 3
+- Student Learning / Mistake 客户端额外: MaxSendMessageSize/MaxReceiveMessageSize = 100MB
+
+详细配置见 `backend/Program.cs` 第 51-149 行。
+
+## 请求体大小限制
+
+| 配置 | 值 |
+|------|-----|
+| MultipartBodyLengthLimit | 20 MB |
+| MaxRequestBodySize (Kestrel) | 20 MB |
+| 单张图片上限（业务校验） | 15 MB |

@@ -48,7 +48,7 @@
 | UT-42 | Image.LoadAsync 抛异常 | `DownloadAsync` 成功但字节不是合法 JPEG（ImageSharp 抛 `UnknownImageFormatException` | 调用 | 返回 `false`；`LogError` 被调用 | REQ-OSS-02, REQ-ERR-01 |
 | UT-43 | UploadAsync 抛异常 | Download + 旋转成功，`UploadAsync` 抛 `IOException` | 调用 | 返回 `false`；`LogError` 被调用；`RemoveByOssPathAsync` 未执行（因 `SaveChangesAsync` 未执行），数据库不变；`oldPath` 对应的旧指纹仍在 | REQ-ERR-01, REQ-ERR-03 |
 | UT-44 | SaveChangesAsync 抛异常 | 一切正常，`_unitOfWork.SaveChangesAsync` 抛 `DbUpdateException` | 调用 | 返回 `false`；`LogError` 被调用；`newPath` 对应的 OSS 新文件存在（未被清理；与现有设计决策） | REQ-ERR-01 |
-| UT-45 | DeleteAsync(oldPath) 失败但整体仍成功 | `UploadAsync` 返回新路径；`DeleteAsync(oldPath)` 抛异常 | 调用 | 返回 `true`；`LogWarning` 或 `LogError`（按实现）被调用但不抛；数据库仍执行 `SaveChangesAsync` | REQ-OSS-06, REQ-ERR-04 |
+| UT-45 | DeleteAsync(oldPath) 失败但整体仍成功 | `UploadAsync` 返回新路径；`DeleteAsync(oldPath)` 抛异常 | 调用 | 返回 `true`；异常被静默捕获（不记录日志）；数据库仍执行 `SaveChangesAsync` | REQ-OSS-06, REQ-ERR-04 |
 
 ---
 

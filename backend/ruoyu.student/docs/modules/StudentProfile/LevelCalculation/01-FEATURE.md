@@ -1,4 +1,6 @@
-# 学生等级计算 (LevelCalculation)
+# 学生等级计算 (LevelCalculation) **[待实现]**
+
+> **实现状态**：Level 枚举已存在于 `src/Domain/Models/Level.cs`，但领域服务中尚未实现等级计算逻辑。`StudentProfileDomainService` 无 `CalculateLevel` 方法，无对应单元测试。
 
 ## 功能名称和一句话概括
 

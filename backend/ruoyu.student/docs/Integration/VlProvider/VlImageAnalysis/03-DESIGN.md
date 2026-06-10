@@ -41,7 +41,9 @@ backend/ruoyu.student/docs/Integration/VlProvider/VlImageAnalysis/
 
 ## 降级策略
 
-- VL 未配置（ApiKey 为空）：PlaceholderUploadAnalyzer 返回 `Skipped=true`
+- VL 未配置（ApiKey 为空）：上传记录在上传阶段直接标记为 Completed，不经过 Worker 和 IUploadAnalyzer
+- Worker 处理记录时若 VL 未配置，同样直接标记为 Completed，不调用 IUploadAnalyzer
+- PlaceholderUploadAnalyzer 仅在管理端手动分析（`AnalyzeUploadRecord` RPC）时被调用，返回 `Skipped=true`
 - 分析失败：Worker 标记记录为 Failed，不破坏原始上传记录
 - 分析跳过：Worker 标记记录为 Completed，等待管理员人工处理
 

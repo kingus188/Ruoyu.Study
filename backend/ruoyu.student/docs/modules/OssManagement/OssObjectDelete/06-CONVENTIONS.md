@@ -21,7 +21,7 @@
 ### 1.3 OSS 路径约定
 
 - Uploads 桶路径前缀：`uploads/`
-- 禁止删除以 `uploads/` 开头的路径
+- 当前实现不做桶类型校验，允许删除任意路径的对象
 
 ---
 
@@ -32,7 +32,7 @@
 | 级别 | 使用场景 |
 |------|----------|
 | `Information` | 正常删除操作完成 |
-| `Warning` | 指纹清理失败（非致命）、OSS 删除失败 |
+| `Warning` | OSS 删除失败（建议补充指纹清理失败日志，当前实现无日志） |
 | `Error` | OSS 服务异常，必须附带 `ex` 参数 |
 
 ### 2.2 日志模板
@@ -40,7 +40,8 @@
 ```csharp
 // 好
 _logger.LogInformation("Deleted OSS object: {ObjectPath}", objectPath);
-_logger.LogWarning("Fingerprint cleanup failed for {ObjectPath}, proceeding with OSS deletion", objectPath);
+// 注意：当前实现中指纹清理失败无日志记录，建议补充：
+// _logger.LogWarning(ex, "Fingerprint cleanup failed for {ObjectPath}, proceeding with OSS deletion", objectPath);
 _logger.LogError(ex, "Failed to delete OSS object: {ObjectPath}", objectPath);
 
 // 禁止：使用字符串拼接
@@ -56,12 +57,11 @@ _logger.LogError($"Failed: {objectPath}");
 
 - `object_path`（对象存储路径，不含敏感内容）
 - 删除结果（成功/失败）
-- 指纹清理异常信息（Warning 级别）
+- 指纹清理异常信息（建议补充 Warning 级别日志，当前实现无日志）
 
 ### 2.5 安全要点
 
 - **仅管理员可执行删除**：通过 gRPC 拦截器鉴权。
-- **禁止删除 Uploads 桶**：学生原始上传受保护，应在前端和后端双重校验。
 - **操作日志审计**：删除操作应完整记录，便于事后追溯。
 
 ---
@@ -75,7 +75,6 @@ _logger.LogError($"Failed: {objectPath}");
 | `object_path` 为空 | `InvalidArgument` | `"object_path is required"` |
 | OSS 删除失败 | — | `BoolResponse.ErrorMessage = "Failed to delete object"` |
 | OSS 服务异常 | `Internal` | 由异常消息决定 |
-| Uploads 桶保护（当前未实现） | `InvalidArgument` | `"Cannot delete objects from Uploads bucket"` |
 
 ### 3.2 BoolResponse 约定
 
@@ -85,7 +84,7 @@ _logger.LogError($"Failed: {objectPath}");
 ### 3.3 异常路径
 
 - OSS 真实异常不被模块吞掉；冒泡给 gRPC 框架转为 Internal 错误。
-- 指纹清理异常被静默捕获，仅记录日志（当前实现无日志，建议补充）。
+- 指纹清理异常被静默捕获，当前实现无日志记录（建议补充 Warning 日志）。
 
 ---
 
@@ -157,4 +156,3 @@ _logger.LogError($"Failed: {objectPath}");
 - 对 `DeleteOssObject` gRPC 方法签名、proto 消息定义的任何变更，需要：
   1. 更新本文件与 `02-SPEC.md` / `03-DESIGN.md`
   2. 新增或调整对应的单元/集成测试，确保通过
-- 补充 Uploads 桶保护校验为重要安全变更，需单独评审。

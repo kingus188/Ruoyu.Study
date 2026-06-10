@@ -22,7 +22,7 @@ OssImageStorage — `ruoyu.student` 通过 `IOssService` 管理学生上传图�
 - AC-3：VL 分析时从 OSS 下载图片
 - AC-4：审核完成后删除已消费图片
 - AC-5：FingerprintCleanupWorker 定期清理过期记录和 OSS 文件
-- AC-6：uploads bucket 的对象受保护，不能直接删除
+- AC-6：uploads bucket 的对象可通过 `DeleteOssObject` 删除（当前实现未做 bucket 级保护）
 
 ## 范围外
 

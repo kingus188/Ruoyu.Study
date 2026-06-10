@@ -1,5 +1,7 @@
 # LevelCalculation — 约定与规范 (CONVENTIONS)
 
+> **实现状态**：以下约定为等级计算功能实现时需遵循的规范。当前仅 `Level` 枚举已实现，领域服务方法待实现。
+
 ## 命名约定
 
 - **命名空间**：领域代码使用 `Ruoyu.Study.Student.Domain.*`。

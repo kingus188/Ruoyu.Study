@@ -82,6 +82,12 @@ public async Task<List<StudentOpenSubjectModel>> GetActiveSubjectsAsync(
 /// 获取学生所有开放学科（包括已过期的）
 /// </summary>
 public async Task<List<StudentOpenSubjectModel>> GetAllSubjectsAsync(Guid studentId);
+
+/// <summary>
+/// 检查学生对指定学科是否有当前有效的权限
+/// 注意：此方法未暴露为 gRPC RPC，仅供领域内部调用。
+/// </summary>
+public async Task<bool> HasActiveSubjectAsync(Guid studentId, int subject);
 ```
 
 ### 仓储接口

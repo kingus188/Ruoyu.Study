@@ -38,6 +38,17 @@ public class AnalysisResult
     public List<ImageGroup> Groups { get; set; } = new();
     public string? RawResponse { get; set; }
     public bool Skipped { get; set; }
+
+    /// <summary>
+    /// 发送给 VL 模型的提示词
+    /// </summary>
+    public string? Prompt { get; set; }
+
+    /// <summary>
+    /// 压缩后的图片 base64 数据 URI 列表（data:image/jpeg;base64,...）
+    /// </summary>
+    public List<string> CompressedImages { get; set; } = new();
+
     public bool HasGroups => Groups != null && Groups.Count > 0;
 }
 
@@ -73,7 +84,6 @@ public class VlAnalyzerOptions
     public string ApiKey { get; set; } = string.Empty;
     public string ApiBaseUrl { get; set; } = "https://api.siliconflow.cn/v1";
     public string Model { get; set; } = "Qwen/Qwen3-VL-30B-A3B-Instruct";
-    public int MaxTokens { get; set; } = 1024;
     public double Temperature { get; set; } = 0.1;
     public int RequestTimeoutSeconds { get; set; } = 60;
     public int MaxRetries { get; set; } = 2;
@@ -140,7 +150,7 @@ public VlUploadAnalyzer(
 3. 调用 `BuildPrompt(imagePaths.Count)` 构建中文提示词（含学科/年级选项）。
 4. 调用 `BuildRequestBody(prompt, imageDataList)` 构建 OpenAI 兼容格式请求体。
 5. 调用 `SendRequestWithRetryAsync(requestBody)` 发送请求（含重试逻辑）：
-   - 在重试循环外通过 `IHttpClientFactory.CreateClient("VlAnalyzer")` 创建客户端，设置 `Timeout = RequestTimeoutSeconds` 秒。
+   - 在重试循环内通过 `IHttpClientFactory.CreateClient("VlAnalyzer")` 创建客户端，设置 `Timeout = RequestTimeoutSeconds` 秒。
    - POST 到 `{ApiBaseUrl}/chat/completions`，Authorization: `Bearer {ApiKey}`。
    - 成功 → 返回响应内容字符串。
    - 4xx（非 429）→ 立即抛出异常，不重试。
@@ -151,7 +161,7 @@ public VlUploadAnalyzer(
    - 反序列化为 `VlApiResponse`，提取 `choices[0].message.content`。
    - 调用 `TryParseGroups` 从文本中提取 JSON 数组。
    - 对每个分组：过滤无效索引、去重、学科/年级范围校验与回退。
-7. 返回 `AnalysisResult`（含 `Groups`、`RawResponse`、`Skipped`）。
+7. 返回 `AnalysisResult`（含 `Groups`、`RawResponse`、`Skipped`、`Prompt`、`CompressedImages`）。
 
 ## 错误处理策略
 

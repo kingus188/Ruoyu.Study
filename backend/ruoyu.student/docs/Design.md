@@ -12,14 +12,14 @@
 |  - ASP.NET Core gRPC 服务器                        |
 |  - 依赖注入配置                                     |
 |  - 后台 Worker：                                    |
-|    - UploadAnalysisWorker（上传分析）               |
-|    - DispatchRetryWorker（分发重试）                |
-|    - FingerprintCleanupWorker（指纹清理）           |
+|    - UploadAnalysisWorker（上传分析，仅 PostgreSQL） |
+|    - DispatchRetryWorker（已禁用，代码保留）        |
+|    - FingerprintCleanupWorker（指纹清理，仅 PostgreSQL） |
 |  - 健康检查                                         |
 +---------------------------------------------------+
 |  Service (Ruoyu.Study.Student.Service)            |
 |  - gRPC 服务实现                                    |
-|  - 请求/响应映射 (Mapster)                          |
+|  - 请求/响应映射（手动映射）                        |
 |  - 输入验证                                         |
 +---------------------------------------------------+
 |  Domain (Ruoyu.Study.Student.Domain)              |
@@ -46,14 +46,12 @@
 
 ```text
 Host --> Service --> Domain --> Contract
-  |       |          |
-  |       |          v
-  |       +----> Database --> Domain --> Contract
-  |                  |
-  |                  v
-  +----------> Components --> Ruoyu.Study.Common
-  |
-  +------------> Database --> Domain --> Contract
+ |       |          |
+ |       |          v
+ |       +----> Database --> Domain --> Contract
+ |                  |
+ |                  v
+ +----------> Components --> Ruoyu.Study.Common
 ```
 
 ## 3. 职责划分
@@ -102,11 +100,28 @@ Host --> Service --> Domain --> Contract
 | 框架 | .NET | 8.0 |
 | 通信 | gRPC (ASP.NET Core) | 2.62.0 |
 | ORM | Entity Framework Core | 8.0.11 |
-| 数据库 | PostgreSQL | (通过 Npgsql EF provider 8.0.11) |
-| 映射 | Mapster | 10.0.6 |
-| 测试 | xUnit | 2.6.6 |
+| 数据库 | PostgreSQL（生产）/ SQLite（开发/测试） | (通过 Npgsql 8.0.11 / Microsoft.Data.Sqlite) |
+| 映射 | 手动映射（MapToDto / MapToUploadRecordDto） | - |
+| 图片处理 | SixLabors.ImageSharp | 3.1.5 |
+| 测试 | xUnit + Moq | 2.6.6 |
 
-## 7. 本文档边界
+## 7. 数据库双模式
+
+本服务支持 PostgreSQL 和 SQLite 双数据库模式，由连接字符串自动判断：
+
+- 连接字符串包含 `Host=` 或 `Server=` → 使用 PostgreSQL（Npgsql）
+- 否则 → 使用 SQLite（默认路径 `data/sqlite/ruoyu_study_student.db`）
+
+**PostgreSQL 独有功能**：
+- `UploadAnalysisWorker`：仅在 PostgreSQL 模式下注册
+- `FingerprintCleanupWorker`：仅在 PostgreSQL 模式下注册
+
+**SQLite 模式限制**：
+- 不启动上传分析 Worker
+- 不启动指纹清理 Worker
+- VL 分析器未配置时，上传记录直接标记为 Completed
+
+## 8. 本文档边界
 
 本文件只保留服务级架构和统一约束。以下内容已下沉：
 

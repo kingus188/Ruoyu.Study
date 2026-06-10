@@ -33,6 +33,12 @@ backend/ruoyu.student/docs/Integration/Homework/DispatchToHomework/
 - `imagePaths`
 - `comments`
 
+## 健康检查
+
+- 使用 HTTP GET 请求检测 homework 服务是否可用
+- HTTP 地址为 gRPC 地址的端口回退：gRPC 端口 5008 对应 HTTP 端口 5009
+- 超时 3 秒，失败返回 false，不抛异常
+
 ## 数据流
 
 1. Worker 或其他触发方获取上传记录的分析分组结果

@@ -1,0 +1,70 @@
+# 错题管理 — 详细需求规格 (SPEC)
+
+## 功能概述和用户故事
+
+作为学生用户，我希望查看和管理我的错题，以便跟踪学习进度和复习。
+
+补充约束：仅 Confirmed 状态的错题在列表中可见；已确认错题不可删除。
+
+## 功能要求清单
+
+- [ ] FR-01：分页查询已确认错题列表（支持学科/年级筛选）
+- [ ] FR-02：查询错题详情
+- [ ] FR-03：删除错题（仅未确认状态可删）
+
+## 详细的验收标准
+
+### AC-FR-01：错题列表
+
+- **Given** studentId 非空，Mistake Service 可用
+- **When** 调用 GET /api/mistake/list?studentId={id}&page=1&pageSize=10
+- **Then** 返回 200，包含分页数据，每条错题含 id、status、subject、grade、type、thumbnailUrl、imageUrl
+
+- **Given** studentId 为空
+- **When** 调用 GET /api/mistake/list
+- **Then** 返回 400，"缺少学生ID"
+
+- **Given** pageSize > 50
+- **When** 调用 GET /api/mistake/list?pageSize=100
+- **Then** pageSize 被限制为 50
+
+- **Given** Mistake Service 不可用
+- **When** 调用 GET /api/mistake/list
+- **Then** 返回 502
+
+### AC-FR-02：错题详情
+
+- **Given** 错题 ID 存在
+- **When** 调用 GET /api/mistake/{id}
+- **Then** 返回 200，包含完整错题信息（含 statusName、imageUrls、thumbnailUrls）
+
+- **Given** 错题 ID 不存在
+- **When** 调用 GET /api/mistake/{id}
+- **Then** 返回 200，success=false，"错题不存在或无权操作"
+
+### AC-FR-03：删除错题
+
+- **Given** 错题存在且 ReviewStatus ≠ Confirmed
+- **When** 调用 DELETE /api/mistake/{id}
+- **Then** 返回 200，success=true，"删除成功"
+
+- **Given** 错题存在且 ReviewStatus = Confirmed
+- **When** 调用 DELETE /api/mistake/{id}
+- **Then** 返回 200，success=false，"该错题已确认，无法删除"
+
+- **Given** 错题不存在
+- **When** 调用 DELETE /api/mistake/{id}
+- **Then** 返回 200，success=false，"错题不存在或无权操作"
+
+## 非功能需求
+
+| 类别 | 需求 |
+|------|------|
+| 安全 | 所有接口需要认证 |
+| 可靠性 | Mistake Service 不可用时返回 502 |
+
+## 测试策略
+
+- 覆盖率目标：核心路径 ≥ 80%
+- 必须测试的错误路径：studentId 为空、Mistake Service 不可用、错题不存在、已确认错题删除
+- **当前无测试覆盖**：MistakeControllerTests.cs 不存在

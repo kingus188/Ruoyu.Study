@@ -22,7 +22,7 @@
 
 ## 关键验收条件摘要（可测试）
 
-1. **AC-1：按状态与保留期识别过期记录** — 当记录的 `UpdatedAt` 时间早于配置的 cutoff（`now - RetentionDays`），且状态匹配（Completed / Failed / Returned / Pending-stale）时，该记录应当被清理。
+1. **AC-1：按状态与保留期识别过期记录** — 当记录的 `CreatedAt` 时间早于配置的 cutoff（`now - RetentionDays`），且状态匹配（Completed / Failed / Returned / Pending-stale）时，该记录应当被清理。
 2. **AC-2：清理三步曲** — 每条过期记录必须依次完成：删除指纹 → 删除上传记录 → `SaveChanges` → 删除 OSS 文件。数据库先行，OSS 随后。
 3. **AC-3：批量分页处理** — 清理按 `BatchSize`（默认 500）分批进行，循环直到该状态下无更多过期记录；单次清理失败不影响同一批次其他记录和下一轮任务。
 4. **AC-4：定时调度** — 服务启动后延迟 2 分钟开始首次清理，随后按 `IntervalHours`（默认 6 小时）循环，支持 `CancellationToken` 优雅关闭。

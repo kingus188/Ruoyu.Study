@@ -31,7 +31,7 @@ ImageRotation 模块提供一个公开入口：`ImageUploadDomainService.RotateU
 - [ ] **REQ-OSS-03**：`image.Mutate(x => x.Rotate(rotateMode))`，其中 `rotateMode` 由 `rotation` 映射：90→Rotate90, 180→Rotate180, 270→Rotate270。
 - [ ] **REQ-OSS-04**：旋转后 `SaveAsJpegAsync(outputStream)` 转为 JPEG byte[]，作为新上传内容。
 - [ ] **REQ-OSS-05**：调用 `_ossService.UploadAsync(imageBytes, fileName, "image/jpeg", OssBucket.Uploads, folder)` 上传，获得 `newPath`。
-- [ ] **REQ-OSS-06**：当 `newPath != oldPath` 时调用 `_ossService.DeleteAsync(oldPath)` 删除旧文件；异常被 `try/catch` 静默，记录 Warning。
+- [ ] **REQ-OSS-06**：当 `newPath != oldPath` 时调用 `_ossService.DeleteAsync(oldPath)` 删除旧文件；异常被 `try/catch` 静默捕获（不记录日志），不影响整体返回 `true`。
 - [ ] **REQ-OSS-07**：`folder` 使用 `BuildOssFolder(studentId, id)`，保持与上传路径相同的命名规范 `"{studentId}/{yyyy}/{MM}/{dd}/{recordId}"`。
 - [ ] **REQ-OSS-08**：文件名固定为 `$"upload_{imageIndex}.jpg"`，与初始上传时命名一致，便于稳定路径。
 
@@ -56,7 +56,7 @@ ImageRotation 模块提供一个公开入口：`ImageUploadDomainService.RotateU
 - [ ] **REQ-ERR-01**：`DownloadAsync` / `Image.LoadAsync` / `SaveAsJpegAsync` / `UploadAsync` / `DeleteAsync` 中任一步抛异常 → 进入最外层 `catch(Exception ex)`。
 - [ ] **REQ-ERR-02**：异常路径记录 `_logger.LogError(ex, "Failed to rotate image: RecordId={RecordId}, ImageIndex={ImageIndex}", id, imageIndex)`，然后 `return false`。
 - [ ] **REQ-ERR-03**：在异常路径中，若已调用 `RemoveByOssPathAsync` 或 `AddRangeAsync` 但尚未 `SaveChangesAsync`，则数据库无残留。
-- [ ] **REQ-ERR-04**：旧文件删除（`newPath != oldPath` 分支）失败 → 独立 `try/catch` 静默；不影响整体返回 `true`。
+- [ ] **REQ-ERR-04**：旧文件删除（`newPath != oldPath` 分支）失败 → 独立 `try/catch` 静默（不记录日志）；不影响整体返回 `true`。
 
 ---
 
@@ -121,7 +121,7 @@ ImageRotation 模块提供一个公开入口：`ImageUploadDomainService.RotateU
 **场景 K：上传成功，newPath != oldPath → 调用 DeleteAsync(oldPath)**
 - 给定 `UploadAsync` 返回不同路径
 - 当调用 `RotateUploadImageAsync`
-- 则 `DeleteAsync(oldPath)` 被调用一次；若 `DeleteAsync` 抛异常，整体仍返回 `true`（仅记录 Warning）。
+- 则 `DeleteAsync(oldPath)` 被调用一次；若 `DeleteAsync` 抛异常，整体仍返回 `true`（异常被静默捕获，不记录日志）。
 
 ### 3.4 指纹与记录一致性
 
@@ -181,7 +181,7 @@ ImageRotation 模块提供一个公开入口：`ImageUploadDomainService.RotateU
 ### 4.5 可观测性
 
 - **错误路径**：`LogError(ex, "Failed to rotate image: RecordId={RecordId}, ImageIndex={ImageIndex}", id, imageIndex)` 精确记录失败上下文。
-- **旧文件删除失败**：由 `SafeDeleteOssFileAsync` 的变体（当前代码中为内联 `try/catch`）记录 Warning 级别日志。
+- **旧文件删除失败**：由内联 `try/catch` 静默捕获（当前实现不记录日志，建议补充 Warning 日志）。
 - **正常路径**：无 Info 日志（与现有 ImageUploadDomainService 风格一致；若运维需要可后续补充）。
 
 ---
@@ -210,7 +210,7 @@ ImageRotation 模块提供一个公开入口：`ImageUploadDomainService.RotateU
 10. `newPath == oldPath` → `DeleteAsync` **不**被调用。
 11. `DownloadAsync` 抛异常 → 返回 false；`LogError` 被调用。
 12. `UploadAsync` 抛异常 → 返回 false；`LogError` 被调用；旧指纹**未**被删除（因 `SaveChangesAsync` 未执行）。
-13. `DeleteAsync(oldPath)` 抛异常 → 整体返回 true；Warning 日志被记录。
+13. `DeleteAsync(oldPath)` 抛异常 → 整体返回 true；异常被静默捕获（不记录日志）。
 
 ### 5.3 测试环境要求
 

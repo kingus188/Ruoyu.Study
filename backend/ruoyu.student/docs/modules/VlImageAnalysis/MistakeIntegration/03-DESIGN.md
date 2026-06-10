@@ -64,9 +64,6 @@ public class GrpcMistakeSubmitter : IMistakeSubmitter
         string sourceUploadId,
         CancellationToken cancellationToken)
     {
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        cts.CancelAfter(TimeSpan.FromSeconds(30));
-
         var request = new SubmitMistakeUploadRequest
         {
             StudentId = studentId,
@@ -76,7 +73,7 @@ public class GrpcMistakeSubmitter : IMistakeSubmitter
             SourceUploadId = sourceUploadId
         };
         request.ImagePaths.AddRange(imagePaths);
-        return await _client.SubmitMistakeUploadAsync(request, cancellationToken: cts.Token);
+        return await _client.SubmitMistakeUploadAsync(request, cancellationToken: cancellationToken);
     }
 }
 ```
@@ -135,7 +132,7 @@ public GrpcMistakeSubmitter(MistakeGrpcService.MistakeGrpcServiceClient client)
    - `ImagePaths.AddRange(imagePaths)`
    - `Comments = comments ?? string.Empty`
    - `SourceUploadId = sourceUploadId`
-3. 调用 `_client.SubmitMistakeUploadAsync(request, cancellationToken: ct)`。
+3. 调用 `_client.SubmitMistakeUploadAsync(request, cancellationToken: cancellationToken)`。
 4. Mistake 服务端接收请求：
    - 检查 `source_upload_id` 是否已存在 mistake_item → 若存在则直接返回现有列表（幂等）。
    - 创建新的 mistake_item → 返回 `success=true` 和 `created_item_ids`。

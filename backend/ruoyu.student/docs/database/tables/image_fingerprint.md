@@ -24,7 +24,6 @@
 |--------|------|------|------|
 | idx_image_fingerprint_hash_student_id | (hash, student_id) | B-tree | 按哈希和学生查重 |
 | idx_image_fingerprint_upload_record_id | upload_record_id | B-tree | 按上传记录查询指纹 |
-| idx_image_fingerprint_oss_path | oss_path | B-tree | 按 OSS 路径查询（僵尸文件检测） |
 
 ## 约束
 

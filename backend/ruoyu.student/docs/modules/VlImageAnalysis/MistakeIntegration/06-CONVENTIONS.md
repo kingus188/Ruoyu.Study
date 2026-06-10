@@ -42,7 +42,6 @@
 - gRPC 请求构造使用对象初始化器 + `AddRange` 添加重复字段。
 - `comments` 为 null 时使用 `?? string.Empty` 转换。
 - `CancellationToken` 透传给 gRPC 客户端调用。
-- 使用 `ConfigureAwait(false)` 避免同步上下文死锁。
 
 ## 代码评审检查清单
 

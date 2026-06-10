@@ -2,7 +2,7 @@
 
 ## 1. 功能概述
 
-OssObjectDelete 模块负责删除指定的 OSS 对象及其关联的指纹数据。其核心职责是：**在保证数据一致性的前提下安全删除 OSS 对象，先清理指纹再删对象，且保护 Uploads 桶不被误删**。
+OssObjectDelete 模块负责删除指定的 OSS 对象及其关联的指纹数据。其核心职责是：**在保证数据一致性的前提下安全删除 OSS 对象，先清理指纹再删对象**。
 
 模块提供 1 类能力：
 
@@ -18,11 +18,10 @@ OssObjectDelete 模块负责删除指定的 OSS 对象及其关联的指纹数�
 
 - [ ] **REQ-DEL-01**：给定有效的 `object_path`，删除对应的 OSS 对象及关联的指纹数据。
 - [ ] **REQ-DEL-02**：执行顺序为：清理指纹 → 保存数据库 → 删除 OSS 对象。
-- [ ] **REQ-DEL-03**：指纹清理失败（如指纹不存在）不阻塞 OSS 删除，异常被捕获并记录 Warning 日志。
+- [ ] **REQ-DEL-03**：指纹清理失败（如指纹不存在）不阻塞 OSS 删除，异常被静默捕获（不记录日志）。
 - [ ] **REQ-DEL-04**：`object_path` 为空或空白时返回 `InvalidArgument` 错误。
-- [ ] **REQ-DEL-05**：禁止删除 Uploads 桶中的对象（路径以 `uploads/` 开头）。
-- [ ] **REQ-DEL-06**：删除操作幂等：OSS 对象不存在时 `DeleteAsync` 返回 false，但 `BoolResponse.Success` 应反映实际删除结果。
-- [ ] **REQ-DEL-07**：仅管理员可调用此接口。
+- [ ] **REQ-DEL-05**：删除操作幂等：OSS 对象不存在时 `DeleteAsync` 返回 false，但 `BoolResponse.Success` 应反映实际删除结果。
+- [ ] **REQ-DEL-06**：仅管理员可调用此接口。
 
 ---
 
@@ -53,14 +52,7 @@ OssObjectDelete 模块负责删除指定的 OSS 对象及其关联的指纹数�
 - 当调用 `DeleteOssObject`
 - 则抛出 `RpcException(StatusCode.InvalidArgument, "object_path is required")`
 
-### 3.3 Uploads 桶保护
-
-**场景 D：删除 Uploads 桶对象**
-- 给定 `object_path = "uploads/student1/2024/01/img.jpg"`
-- 当调用 `DeleteOssObject`
-- 则抛出 RpcException(StatusCode.InvalidArgument)
-
-### 3.4 OSS 删除失败
+### 3.3 OSS 删除失败
 
 **场景 E：OSS 删除返回 false**
 - 给定 `_ossService.DeleteAsync` 返回 false
@@ -81,13 +73,12 @@ OssObjectDelete 模块负责删除指定的 OSS 对象及其关联的指纹数�
 ### 4.2 安全
 
 - **仅管理员可执行**：通过 gRPC 拦截器鉴权。
-- **禁止删除 Uploads 桶**：学生原始上传受保护。
 - **操作日志审计**：删除操作应完整记录对象路径和结果。
 
 ### 4.3 可靠性 / 一致性
 
 - **先落库、再删对象**：指纹清理与数据库保存在同一事务内，OSS 删除在事务外。
-- **指纹清理容错**：指纹清理异常被捕获，不影响 OSS 删除。
+- **指纹清理容错**：指纹清理异常被静默捕获，不影响 OSS 删除。
 - **幂等性**：对象不存在时操作不报错。
 
 ### 4.4 可观测性

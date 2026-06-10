@@ -15,7 +15,7 @@
 | UT-02 | 空桶返回空列表 | mock 返回空列表 | `ListOssObjects(request { Bucket=Questions })` | 返回 `Objects` 列表为空 | REQ-LIST-01 |
 | UT-03 | LastModified 为 null 映射为 0 | mock 返回对象 `LastModified=null` | `ListOssObjects` | 对应 `OssObjectInfo.LastModified == 0` | REQ-LIST-03 |
 | UT-04 | LastModified 有值映射为 Unix 秒 | mock 返回对象 `LastModified=2024-01-01T00:00:00Z` | `ListOssObjects` | 对应 `LastModified` 等于 `new DateTimeOffset(2024,1,1,0,0,0,TimeSpan.Zero).ToUnixTimeSeconds()` | REQ-LIST-02 |
-| UT-05 | Unspecified 桶类型 | mock `ListObjectsWithBucketAsync(Unspecified)` 返回空列表 | `ListOssObjects(request { Bucket=Unspecified })` | 返回空列表 | REQ-LIST-04 |
+| UT-05 | 任意桶类型直接透传 | mock `ListObjectsWithBucketAsync(Uploads)` 返回对象列表 | `ListOssObjects(request { Bucket=Uploads })` | 返回 mock 数据，不做额外校验 | REQ-LIST-04 |
 | UT-06 | IOssService 抛出异常 | mock `ListObjectsWithBucketAsync` 抛 `IOException` | `ListOssObjects` | 异常冒泡 | N/A |
 
 ---
@@ -41,7 +41,7 @@
 
 | 测试编号 | 引用的 SPEC 条目 |
 |----------|-------------------|
-| UT-01 ~ UT-06 | REQ-LIST-01 ~ 06 |
+| UT-01 ~ UT-06 | REQ-LIST-01 ~ 05 |
 | IT-01 | REQ-LIST-01 |
 | EX-01 ~ EX-02 | REQ-LIST-01, REQ-LIST-02 |
 

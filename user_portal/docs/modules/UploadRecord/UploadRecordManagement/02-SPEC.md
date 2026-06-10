@@ -1,0 +1,94 @@
+# 上传记录管理 — 详细需求规格 (SPEC)
+
+## 功能概述和用户故事
+
+作为学生用户，我希望管理我的上传记录，以便查看处理状态、补充图片和删除不需要的记录。
+
+补充约束：上传记录作为"图片容器"，不携带学科/年级/分类属性。
+
+## 功能要求清单
+
+- [ ] FR-01：查询待处理列表（按状态排序）
+- [ ] FR-02：查询上传记录列表（支持分页和 category 筛选）
+- [ ] FR-03：查询上传记录详情
+- [ ] FR-04：删除上传记录（含 OSS 文件清理）
+- [ ] FR-05：从记录中删除单张图片
+- [ ] FR-06：追加图片到记录
+
+## 详细的验收标准
+
+### AC-FR-01：待处理列表
+
+- **Given** studentId 非空
+- **When** 调用 GET /api/pending/list?studentId={id}
+- **Then** 返回 200，按状态排序（returned→failed→pending→processing），每条含 thumbnailUrl
+
+- **Given** studentId 为空
+- **When** 调用 GET /api/pending/list
+- **Then** 返回 400
+
+### AC-FR-02：上传记录列表
+
+- **Given** studentId 非空，category=pending
+- **When** 调用 GET /api/upload-record/list?studentId={id}&category=pending
+- **Then** 合并 pending/processing/failed 三种状态的记录
+
+- **Given** studentId 非空，无 category
+- **When** 调用 GET /api/upload-record/list?studentId={id}
+- **Then** 查询所有状态的记录
+
+### AC-FR-03：上传记录详情
+
+- **Given** 记录 ID 和 studentId 非空，记录存在
+- **When** 调用 GET /api/upload-record/{id}?studentId={id}
+- **Then** 返回 200，包含完整记录信息
+
+- **Given** 记录不存在
+- **When** 调用 GET /api/upload-record/{id}
+- **Then** 返回 200，success=false，"记录不存在"
+
+### AC-FR-04：删除上传记录
+
+- **Given** 记录存在且未被锁定
+- **When** 调用 DELETE /api/upload-record/{id}?studentId={id}
+- **Then** 返回 200，success=true，"删除成功"，同时删除 OSS 文件
+
+- **Given** 记录已锁定
+- **When** 调用 DELETE /api/upload-record/{id}
+- **Then** 返回 200，success=false，"记录已锁定，无法删除"
+
+- **Given** 记录不存在
+- **When** 调用 DELETE /api/upload-record/{id}
+- **Then** 返回 200，success=false，"记录不存在或无权操作"
+
+### AC-FR-05：删除单张图片
+
+- **Given** 记录和图片索引存在
+- **When** 调用 DELETE /api/upload-record/{id}/image/{imageIndex}?studentId={id}
+- **Then** 返回 200，包含 success、message、recordDeleted、imageCount
+
+- **Given** 删除后记录无图片
+- **When** 删除最后一张图片
+- **Then** recordDeleted=true，记录自动删除
+
+### AC-FR-06：追加图片
+
+- **Given** 记录存在，partIds 非空且格式合法
+- **When** 调用 POST /api/upload-record/{id}/append-images
+- **Then** 返回 200，包含 success、imageCount、duplicates
+
+- **Given** 记录不存在
+- **When** 调用 POST /api/upload-record/{id}/append-images
+- **Then** 返回 200，success=false，"记录不存在或无权操作"
+
+## 非功能需求
+
+| 类别 | 需求 |
+|------|------|
+| 安全 | 所有接口需要认证 |
+| 可靠性 | Student Service 不可用时返回 502 |
+
+## 测试策略
+
+- 覆盖率目标：核心路径 ≥ 80%
+- **当前无测试覆盖**：UploadRecordControllerTests.cs 不存在

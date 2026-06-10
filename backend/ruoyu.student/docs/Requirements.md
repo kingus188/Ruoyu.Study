@@ -13,7 +13,7 @@
 ### 2.1 学生档案管理
 
 - 创建、查询、更新学生档案
-- 学生等级计算（基于分数映射）
+- 学生等级计算 [待实现]（Level 枚举已定义，无领域服务实现）
 
 详细需求：[StudentCreate](./modules/StudentProfile/StudentCreate/01-FEATURE.md) | [StudentQuery](./modules/StudentProfile/StudentQuery/01-FEATURE.md) | [StudentUpdate](./modules/StudentProfile/StudentUpdate/01-FEATURE.md) | [LevelCalculation](./modules/StudentProfile/LevelCalculation/01-FEATURE.md)
 

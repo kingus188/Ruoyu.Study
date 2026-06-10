@@ -107,10 +107,10 @@ StudentManagementGrpcServiceImpl.DeleteOssObject(request, context)
     ├─ 1. 校验 request.ObjectPath 非空
     │     └─ 空白 → throw RpcException(InvalidArgument)
     │
-    ├─ 2. 清理指纹数据（try/catch 容错）
+    ├─ 2. 清理指纹数据（try/catch 静默容错）
     │     ├─ _fingerprintRepository.RemoveByOssPathAsync(objectPath)
     │     └─ _unitOfWork.SaveChangesAsync()
-    │     └─ 异常被捕获，不阻塞后续流程
+    │     └─ 异常被静默捕获，不阻塞后续流程
     │
     ├─ 3. 删除 OSS 对象
     │     └─ _ossService.DeleteAsync(objectPath)
@@ -127,10 +127,9 @@ StudentManagementGrpcServiceImpl.DeleteOssObject(request, context)
 | 错误场景 | 处理方式 | 返回值 / 异常 |
 |----------|----------|----------------|
 | `object_path` 为空 | 抛 `RpcException` | `StatusCode.InvalidArgument, "object_path is required"` |
-| 指纹清理异常 | `try/catch` 捕获并记录 Warning 日志 | 不影响 OSS 删除流程 |
+| 指纹清理异常 | `try/catch` 静默捕获 | 不影响 OSS 删除流程，不记录日志 |
 | `IOssService.DeleteAsync` 返回 false | 正常返回 | `BoolResponse { Success=false, ErrorMessage="Failed to delete object" }` |
 | `IOssService.DeleteAsync` 抛出异常 | 冒泡给 gRPC 框架 | 转为 gRPC Internal 错误 |
-| Uploads 桶对象 | 抛出 RpcException(StatusCode.InvalidArgument) | 拒绝删除 Uploads 桶对象 |
 
 ---
 

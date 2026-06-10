@@ -20,5 +20,5 @@
 
 - 上传后可下载
 - 删除后不可下载
-- uploads bucket 受保护
+- uploads bucket 对象可被删除（当前未做 bucket 级保护）
 - 业务数据与 OSS 状态一致

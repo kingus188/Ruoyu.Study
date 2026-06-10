@@ -70,11 +70,11 @@
 - **When**：调用 `AnalyzeAsync`。
 - **Then**：`group.Subject == 1`（回退默认值）；`group.Grade == 7`（回退默认值）。
 
-### UT-12 重复索引跳过（验证 SPEC FR-15）
+### UT-12 重复索引处理（验证 SPEC FR-15）
 
 - **Given**：Mock API 返回两个分组，第一个 `imageIndices: [0, 1]`，第二个 `imageIndices: [1, 2]`。
 - **When**：调用 `AnalyzeAsync`。
-- **Then**：第二个分组被整体跳过（索引 1 与第一个分组重复）。
+- **Then**：第二个分组中重复的索引 1 被移除，保留索引 2，分组不被整体跳过；最终第二个分组 `ImageIndices == [2]`。
 
 ### UT-13 4xx 客户端错误不重试（验证 SPEC FR-09）
 

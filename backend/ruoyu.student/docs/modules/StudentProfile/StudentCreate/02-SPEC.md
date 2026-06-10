@@ -10,7 +10,7 @@
 
 - [x] FR-01 能创建学生档案，生成唯一 `Guid`，写入 `student_profile` 表。
 - [x] FR-02 能同时创建学生与用户的关联映射，写入 `student_user_mapping` 表。
-- [x] FR-03 姓名不能为空且不超过 100 字符，否则返回 InvalidArgument 错误。
+- [x] FR-03 姓名不能为空，否则返回 InvalidArgument 错误；姓名不超过 100 字符由数据库 MaxLength(100) 约束保证（非 gRPC 层校验）。
 - [x] FR-04 年级必须为 1-12 之间的有效枚举值（Grade.Unspecified 无效），否则返回 InvalidArgument 错误。
 - [x] FR-05 至少关联一个身份账户 ID，否则返回 InvalidArgument 错误。
 - [x] FR-06 身份账户 ID 必须为合法 GUID 格式，非法格式返回 InvalidArgument 错误。
@@ -21,7 +21,7 @@
 
 - AC-FR-01：调用 `CreateAsync` 后，数据库中应插入一条记录，`Id != Guid.Empty`，`Name` 与入参一致，`CreatedAt` 接近当前时间（误差 < 5s），`UpdatedAt` 接近当前时间（误差 < 5s）。
 - AC-FR-02：调用 `CreateAsync` 后，`student_user_mapping` 表中应插入与 `userIds` 数量相同的映射记录，每条记录的 `StudentId` 与学生档案 `Id` 一致。
-- AC-FR-03：通过 gRPC 传入空姓名或超过 100 字符的姓名时，应抛出 `RpcException(StatusCode.InvalidArgument)`。
+- AC-FR-03：通过 gRPC 传入空姓名时，应抛出 `RpcException(StatusCode.InvalidArgument)`；超过 100 字符的姓名由数据库 MaxLength(100) 约束拒绝，非 gRPC 层 InvalidArgument 错误。
 - AC-FR-04：通过 gRPC 传入 `Grade.Unspecified` 时，应抛出 `RpcException(StatusCode.InvalidArgument)`。
 - AC-FR-05：通过 gRPC 传入空的 `identity_account_ids` 列表时，应抛出 `RpcException(StatusCode.InvalidArgument)`。
 - AC-FR-06：通过 gRPC 传入非法 GUID 格式的 `identity_account_ids` 时，应抛出 `RpcException(StatusCode.InvalidArgument)` 并列出非法 ID。

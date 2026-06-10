@@ -16,12 +16,11 @@ OssObjectList 模块负责列出指定 OSS 存储桶中的所有对象，返回�
 
 ### 2.1 对象列表查询
 
-- [ ] **REQ-LIST-01**：给定桶类型为 Mistakes / Questions / Others 时，返回该桶内所有对象的列表。
+- [ ] **REQ-LIST-01**：给定桶类型，直接透传给 `IOssService.ListObjectsWithBucketAsync`，返回该桶内所有对象的列表。
 - [ ] **REQ-LIST-02**：每个对象信息包含 `ObjectPath`（string）、`Size`（long，字节）、`LastModified`（long，Unix 秒时间戳）。
 - [ ] **REQ-LIST-03**：`LastModified` 不存在时返回 0。
-- [ ] **REQ-LIST-04**：桶类型为 Unspecified 时不返回任何对象（空列表或错误）。
-- [ ] **REQ-LIST-05**：不允许列出 Uploads 桶的对象。
-- [ ] **REQ-LIST-06**：仅管理员可调用此接口。
+- [ ] **REQ-LIST-04**：桶类型不做额外校验，直接将 proto `OssBucket` 强制转换为 `Common.Oss.OssBucket` 枚举后透传。
+- [ ] **REQ-LIST-05**：仅管理员可调用此接口。
 
 ---
 
@@ -39,12 +38,12 @@ OssObjectList 模块负责列出指定 OSS 存储桶中的所有对象，返回�
 - 当调用 `ListOssObjects`
 - 则返回 `ListOssObjectsResponse`，`Objects` 列表为空
 
-### 3.2 非法桶类型
+### 3.2 桶类型透传
 
-**场景 C：Unspecified 桶**
-- 给定桶类型 = Unspecified
+**场景 C：任意桶类型直接透传**
+- 给定桶类型 = 任意 `OssBucket` 枚举值
 - 当调用 `ListOssObjects`
-- 则 `IOssService.ListObjectsWithBucketAsync(OssBucket.Unspecified)` 被调用，结果取决于 IOssService 实现（预期返回空列表）
+- 则 `(Common.Oss.OssBucket)request.Bucket` 被直接传给 `IOssService.ListObjectsWithBucketAsync`，结果取决于 IOssService 实现
 
 ### 3.3 权限
 
@@ -67,7 +66,7 @@ OssObjectList 模块负责列出指定 OSS 存储桶中的所有对象，返回�
 ### 4.2 安全
 
 - **仅管理员可访问**：通过 gRPC 拦截器在入口层鉴权。
-- **不允许列出 Uploads 桶**：Uploads 桶包含学生原始上传，仅通过上传记录管理。
+- **桶类型不做额外校验**：直接透传给 `IOssService`，由底层实现决定行为。
 - **操作日志审计**：列表操作应被记录。
 
 ### 4.3 可靠性

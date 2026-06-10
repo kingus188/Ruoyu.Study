@@ -58,7 +58,7 @@
 ## 边界和异常测试
 
 - EX-01 姓名恰好 100 字符 → 创建成功。
-- EX-02 姓名超过 100 字符 → gRPC 层返回 InvalidArgument。
+- EX-02 姓名超过 100 字符 → 数据库 MaxLength(100) 约束拒绝（非 gRPC 层 InvalidArgument 错误）。
 - EX-03 姓名仅含空格 → gRPC 层返回 InvalidArgument（`IsNullOrWhiteSpace` 校验）。
 - EX-04 多个身份账户 ID 中部分非法 → gRPC 层返回 InvalidArgument 并列出所有非法 ID。
 

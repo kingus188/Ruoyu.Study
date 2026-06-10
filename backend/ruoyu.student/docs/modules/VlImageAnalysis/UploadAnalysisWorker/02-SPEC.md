@@ -28,7 +28,7 @@
 
 - AC-FR-01：Worker 启动后进入循环，调用 `_queue.DequeueAsync` 等待新记录 ID。
 - AC-FR-02：启动时查询 Processing 状态记录并重置为 Pending，查询 Pending 状态记录并入队；异常时记录 Error 日志但不中断启动。
-- AC-FR-03：`ProcessRecordAsync` 中查询记录，若 `record.Status != Pending` 则跳过并记录 Info 日志。
+- AC-FR-03：`ProcessRecordAsync` 中查询记录，若 `record.Status != Pending` 则跳过并记录 Debug 日志。
 - AC-FR-04：标记 Processing 后调用 `SaveChangesAsync`，若抛出 `DbUpdateConcurrencyException` 则跳过该记录。
 - AC-FR-05：`IsConfigured=false` 时，记录 Info 日志 "VL not configured"，标记为 Completed。
 - AC-FR-06：`ImagePaths` 为空或 null 时，标记为 Completed。

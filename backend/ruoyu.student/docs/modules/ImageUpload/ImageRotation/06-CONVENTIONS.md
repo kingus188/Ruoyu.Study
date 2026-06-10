@@ -42,7 +42,7 @@
 | 场景 | 级别 | 模板 / 约定 |
 |------|------|------------|
 | OSS 下载 / 图像处理 / 上传 / 数据库事务抛异常 | `Error` | `_logger.LogError(ex, "Failed to rotate image: RecordId={RecordId}, ImageIndex={ImageIndex}", id, imageIndex)` |
-| 旧文件 `DeleteAsync(oldPath)` 失败 | `Warning` | 记录但不抛（内联 try/catch 或 `SafeDeleteOssFileAsync`） |
+| 旧文件 `DeleteAsync(oldPath)` 失败 | 无（静默捕获） | 当前实现不记录日志（建议补充 Warning）；内联 try/catch 静默 |
 | 正常成功路径 | 无 Info 日志 | 与 `ImageUploadDomainService` 其他方法风格一致 |
 | 参数校验失败（记录不存在 / 索引越界 / 非法角度） | 无日志 | 业务预期内失败，不污染日志 |
 
@@ -78,7 +78,7 @@
 | rotation = 0 | `true` | 不 | 无 |
 | OSS 下载 / 图像 / 上传异常 | `false` | 不（catch） | Error（带 RecordId / ImageIndex） |
 | 数据库 `SaveChangesAsync` 异常 | `false` | 不（catch） | Error |
-| 旧文件删除失败 | `true`（整体） | 不（内联 catch） | Warning |
+| 旧文件删除失败 | `true`（整体） | 不（内联 catch） | 无（静默捕获，建议补充 Warning） |
 | 正常成功 | `true` | 不 | 无 |
 
 **原则**：方法不直接抛出异常给调用者；调用方通过 `bool` 返回值判断成功与否。需要追踪具体原因时，读取日志（附带 `RecordId` 上下文）。

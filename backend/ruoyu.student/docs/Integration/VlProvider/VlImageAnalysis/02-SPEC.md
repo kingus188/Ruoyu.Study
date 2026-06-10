@@ -11,21 +11,22 @@
 - FR-01：student 必须通过 `IUploadAnalyzer` 接口调用 VL 分析，不直接散落 gRPC 或 HTTP 调用
 - FR-02：VL 分析输入为 studentId 和 imagePaths，输出为分组结果（Groups）和原始响应（RawResponse）
 - FR-03：每个分组包含 imageIndices、subject（1-9）、grade（1-12）、description
-- FR-04：VL 未配置（ApiKey 为空）时使用 PlaceholderUploadAnalyzer，分析结果为 Skipped
+- FR-04：VL 未配置（ApiKey 为空）时，上传记录在上传阶段直接标记为 Completed；PlaceholderUploadAnalyzer 仅在管理端手动分析（`AnalyzeUploadRecord` RPC）时返回 Skipped
 - FR-05：VL 分析失败时，上传记录标记为 Failed，不破坏其他记录
 - FR-06：调用超时、网络错误、服务不可用等异常需要向 Worker 暴露，便于重试或人工介入
 
 ## 验收标准
 
 - AC-FR-01：VL 配置正确时使用 VlUploadAnalyzer
-- AC-FR-02：VL 未配置时使用 PlaceholderUploadAnalyzer
+- AC-FR-02：VL 未配置时 PlaceholderUploadAnalyzer 仅用于管理端手动分析；上传和 Worker 链路直接标记为 Completed
 - AC-FR-03：分组结果覆盖所有图片索引（或记录未覆盖的图片）
 - AC-FR-04：分析失败不破坏上传记录
 
 ## 降级策略
 
-- VL Provider 不可用时，PlaceholderUploadAnalyzer 返回 `Skipped=true`
-- Worker 将 Skipped 记录标记为 Completed，等待管理员人工处理
+- VL 未配置（ApiKey 为空）：上传记录在上传阶段直接标记为 Completed，不经过 Worker 和 IUploadAnalyzer
+- Worker 处理记录时若 VL 未配置，同样直接标记为 Completed，不调用 IUploadAnalyzer
+- PlaceholderUploadAnalyzer 仅在管理端手动分析（`AnalyzeUploadRecord` RPC）时被调用，返回 `Skipped=true`
 - 分析失败（异常）时，Worker 将记录标记为 Failed
 
 ## 安全/配置边界

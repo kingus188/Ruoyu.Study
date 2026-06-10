@@ -1,6 +1,8 @@
-# LevelCalculation — 测试计划 (TESTS)
+# LevelCalculation — 测试计划 (TESTS) **[待实现]**
 
-测试工具：`xUnit`。测试文件：`test/Services/LevelCalculationTests.cs`。
+> **实现状态**：当前代码库中无任何等级计算相关的测试文件。`test/Services/LevelCalculationTests.cs` 不存在，以下所有测试用例均为待实现状态。
+
+测试工具：`xUnit`。测试文件：`test/Services/LevelCalculationTests.cs` ❌ 待创建。
 
 ## 单元测试 — Given-When-Then 格式
 

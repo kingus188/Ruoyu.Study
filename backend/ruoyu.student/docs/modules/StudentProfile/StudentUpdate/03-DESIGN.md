@@ -11,7 +11,7 @@ backend/ruoyu.student/
 │   │   │   ├── StudentUserMappingModel.cs      # 学生-用户关联模型
 │   │   │   └── Grade.cs                        # 年级枚举
 │   │   ├── Services/
-│   │   │   └── StudentProfileDomainService.cs  # 领域服务 (UpdateAsync)
+│   │   │   └── StudentProfileDomainService.cs  # 领域服务 (UpdateAsync, DeleteAsync)
 │   │   └── Repositories/
 │   │       ├── IStudentProfileRepository.cs    # 学生档案仓储接口
 │   │       └── IStudentUserMappingRepository.cs # 学生-用户关联仓储接口
@@ -22,7 +22,7 @@ backend/ruoyu.student/
 │   │       ├── StudentProfileRepository.cs     # 学生档案仓储实现
 │   │       └── StudentUserMappingRepository.cs # 学生-用户关联仓储实现
 │   ├── Service/
-│   │   └── StudentManagementGrpcServiceImpl.cs # gRPC 实现 (UpdateStudent)
+│   │   └── StudentManagementGrpcServiceImpl.cs # gRPC 实现 (UpdateStudent, DeleteStudent)
 │   └── Contract/Protos/
 │       └── student.proto                       # gRPC 契约定义
 ├── test/
@@ -46,6 +46,8 @@ PostgreSQL 表 `student_profile` 列：`id (uuid, PK)`, `name (varchar(100), NOT
 ```csharp
 // src/Domain/Services/StudentProfileDomainService.cs
 public async Task<bool> UpdateAsync(Guid id, string name, Grade grade, List<string>? userIds = null)
+
+public async Task<bool> DeleteAsync(Guid id)
 ```
 
 ### gRPC 接口
@@ -53,12 +55,17 @@ public async Task<bool> UpdateAsync(Guid id, string name, Grade grade, List<stri
 ```protobuf
 // src/Contract/Protos/student.proto
 rpc UpdateStudent(UpdateStudentRequest) returns (BoolResponse);
+rpc DeleteStudent(DeleteStudentRequest) returns (BoolResponse);
 
 message UpdateStudentRequest {
   string student_id = 1;
   string name = 2;
   Grade grade = 3;
   repeated string identity_account_ids = 4;
+}
+
+message DeleteStudentRequest {
+  string student_id = 1;
 }
 
 message BoolResponse {
@@ -75,6 +82,7 @@ public interface IStudentProfileRepository
 {
     Task<StudentProfileModel?> GetByIdAsync(Guid id);
     Task<bool> UpdateAsync(StudentProfileModel model);
+    Task DeleteAsync(Guid id);
     // ... 其他方法
 }
 
@@ -105,7 +113,7 @@ public StudentProfileDomainService(
 
 ### 更新学生档案流程 (`UpdateStudent`)
 
-1. gRPC 层接收 `UpdateStudentRequest`，校验学生 ID 为合法 GUID、姓名非空、身份账户 ID 为合法 GUID 格式。
+1. gRPC 层接收 `UpdateStudentRequest`，校验学生 ID 为合法 GUID、姓名非空、身份账户 ID（若提供且数量 > 0）为合法 GUID 格式。注：与 CreateStudent 不同，UpdateStudent 不校验 Grade.Unspecified。
 2. 调用 `StudentProfileDomainService.UpdateAsync(id, name, grade, userIds)`。
 3. 领域服务调用 `_repository.GetByIdAsync(id)` 查询现有记录；不存在则返回 `false`。
 4. 更新模型字段：`Name = name`、`Grade = grade`、`UpdatedAt = DateTimeOffset.UtcNow`。
@@ -124,18 +132,29 @@ public StudentProfileDomainService(
 - EF Core 在 `SaveChanges` 时自动检查 `updated_at` 的 `OriginalValue` 是否与数据库一致。
 - 若不一致，抛出 `DbUpdateConcurrencyException`，由上层中间件处理。
 
+### 删除学生档案流程 (`DeleteStudent`)
+
+1. gRPC 层接收 `DeleteStudentRequest`，校验学生 ID 为合法 GUID 格式。
+2. 调用 `StudentProfileDomainService.DeleteAsync(studentId)`。
+3. 领域服务调用 `_repository.GetByIdAsync(id)` 查询现有记录；不存在则返回 `false`。
+4. 调用 `_mappingRepository.DeleteByStudentIdAsync(id)` 删除该学生的所有用户关联映射。
+5. 调用 `_repository.DeleteAsync(id)` 删除学生档案。
+6. 调用 `_unitOfWork.SaveChangesAsync()` 提交事务。
+7. 返回 `true`。
+8. gRPC 层返回 `BoolResponse { Success = result }`。
+
 ## 错误处理策略
 
 - **参数校验**：在 gRPC 层前置判空与格式检查，无效参数直接抛出 `RpcException(StatusCode.InvalidArgument)`。
-- **存在性检查**：领域服务层通过 `GetByIdAsync` 检查学生是否存在，不存在返回 `false`。
-- **事务保护**：档案更新与关联替换由 `IUnitOfWork.SaveChangesAsync` 一次性提交，避免部分写入。
+- **存在性检查**：领域服务层通过 `GetByIdAsync` 检查学生是否存在，不存在返回 `false`（更新和删除均适用）。
+- **事务保护**：档案更新/删除与关联操作由 `IUnitOfWork.SaveChangesAsync` 一次性提交，避免部分写入。
 - **并发冲突**：`DbUpdateConcurrencyException` 由上层 gRPC 拦截器捕获并转换为适当的错误响应。
 
 ## 依赖的外部模块接口
 
 | 接口 | 提供能力 | 所在模块 |
 | --- | --- | --- |
-| `IStudentProfileRepository` | 学生档案 GetById/Update | `Ruoyu.Study.Student.Domain.Repositories` |
+| `IStudentProfileRepository` | 学生档案 GetById/Update/Delete | `Ruoyu.Study.Student.Domain.Repositories` |
 | `IStudentUserMappingRepository` | 用户关联 DeleteByStudentId/AddRange | `Ruoyu.Study.Student.Domain.Repositories` |
 | `IUnitOfWork` | 事务提交 `SaveChangesAsync` | `Ruoyu.Study.Student.Domain` |
 

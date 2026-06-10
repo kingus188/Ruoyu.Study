@@ -37,12 +37,12 @@
   {
     "id": "T04",
     "depends_on": ["T01", "T02"],
-    "action": "审查 IOssService.ListObjectsWithBucketAsync 签名与返回类型：确认返回 List<OssObjectInfo>，其中 OssObjectInfo 包含 ObjectPath / Size / LastModified / IsZombie 字段。",
+    "action": "审查 IOssService.ListObjectsWithBucketAsync 签名与返回类型：确认返回 List<OssObjectInfo>，其中 OssObjectInfo 包含 ObjectPath / Size / LastModified 字段。",
     "files": [
       "../ruoyu.common/src/Ruoyu.Study.Common/Oss/S3OssService.cs"
     ],
     "acceptance": "dotnet build --no-restore Ruoyu.Study.sln",
-    "notes": "IsZombie 字段在 gRPC 响应中未映射，需确认是否为设计意图。"
+    "notes": "gRPC 响应中仅映射 ObjectPath / Size / LastModified 三个字段。"
   },
   {
     "id": "T05",

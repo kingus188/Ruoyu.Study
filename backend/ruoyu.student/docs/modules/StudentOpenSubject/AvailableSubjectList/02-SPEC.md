@@ -12,14 +12,14 @@
 
 - [x] FR-01 能返回系统支持的所有可用科目列表（9 个科目）。
 - [x] FR-02 每个科目选项包含 `value`（int，1–9）、`name`（英文名）、`display_name`（中文显示名）。
-- [x] FR-03 无需查询数据库，结果直接从枚举/常量定义返回。
+- [x] FR-03 无需查询数据库，结果直接硬编码返回（值与 SubjectConstants 定义一致）。
 - [x] FR-04 无输入参数（`Empty` 消息）。
 
 ## 详细的验收标准（可自动验证）
 
 - AC-FR-01：调用 `GetAvailableSubjects(Empty)` 后，返回 `AvailableSubjectsResponse.Subjects` 列表长度为 9。
 - AC-FR-02：每个 `SubjectOption` 的 `value` 为 1–9 的整数，`name` 为对应英文名（如 `"CHINESE"`、`"MATHEMATICS"`），`display_name` 为中文显示名（如 `"语文"`、`"数学"`）。
-- AC-FR-03：方法内部不调用任何仓储或数据库查询方法。
+- AC-FR-03：方法内部不调用任何仓储或数据库查询方法；科目列表直接硬编码构造（值与 SubjectConstants 定义一致）。
 - AC-FR-04：方法为同步返回（`Task.FromResult`），无异步操作。
 
 ## 科目枚举定义

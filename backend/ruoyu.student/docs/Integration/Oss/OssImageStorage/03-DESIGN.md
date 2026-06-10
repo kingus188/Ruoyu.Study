@@ -46,4 +46,5 @@ backend/ruoyu.student/docs/Integration/Oss/OssImageStorage/
 - OSS 只保存对象，不是业务真相来源
 - 业务记录和指纹归 student 数据库
 - 清 OSS 文件不能替代清业务记录，反之亦然
-- uploads bucket 受保护，管理员不能直接删除
+- `DeleteOssObject` 当前未做 bucket 级保护，uploads bucket 的对象也可被删除
+- `MoveOssObject` 不允许目标 bucket 为 Uploads

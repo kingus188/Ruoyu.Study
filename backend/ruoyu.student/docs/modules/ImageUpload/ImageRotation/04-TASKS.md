@@ -43,7 +43,7 @@
       "src/Domain/Services/ImageUploadDomainService.cs"
     ],
     "acceptance": "dotnet test --filter 'FullyQualifiedName~RotateUploadImageAsync+OldFileDelete'",
-    "notes": "旧文件删除失败只能记录 Warning，不能回滚数据库；与 SafeDeleteOssFileAsync 语义一致。"
+    "notes": "旧文件删除失败被静默捕获（不记录日志），不能回滚数据库；与 SafeDeleteOssFileAsync 语义一致。"
   },
   {
     "id": "T05",

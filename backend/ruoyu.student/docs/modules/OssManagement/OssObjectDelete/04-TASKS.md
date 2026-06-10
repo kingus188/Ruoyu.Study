@@ -17,12 +17,12 @@
   {
     "id": "T02",
     "depends_on": [],
-    "action": "审查 DeleteOssObject 中 Uploads 桶保护逻辑：确认 object_path 以 'uploads/' 开头时抛出 RpcException(StatusCode.InvalidArgument)。",
+    "action": "审查 DeleteOssObject 中指纹清理容错逻辑：确认 try/catch 块静默捕获异常（不记录日志），不阻塞后续 OSS 删除流程。",
     "files": [
       "src/Service/StudentManagementGrpcServiceImpl.cs"
     ],
     "acceptance": "dotnet build --no-restore Ruoyu.Study.sln",
-    "notes": "根据需求文档，禁止删除 Uploads 桶中的对象。审查 Uploads 桶保护逻辑。"
+    "notes": "指纹清理异常被静默捕获，代码中仅有注释说明，无日志记录。"
   },
   {
     "id": "T03",

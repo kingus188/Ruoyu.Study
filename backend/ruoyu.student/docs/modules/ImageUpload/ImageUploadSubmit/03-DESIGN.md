@@ -139,7 +139,7 @@ public ImageUploadDomainService(
 - `IUnitOfWork`：事务控制，提供 `SaveChangesAsync`
 - `IOssService`：OSS 上传/下载/复制/删除
 - `IUploadAnalysisQueue`：分析入队，提供 `Enqueue(Guid recordId)`
-- `IUploadDispatcher`：分析任务调度（当前实现中用于错误路径分派）
+- `IUploadDispatcher`：分析任务调度（当前上传流程中未使用，保留供后续分派场景扩展）
 - `IOptions<VlAnalyzerOptions>`：是否启用自动分析的开关
 - `ILogger<ImageUploadDomainService>`：日志记录
 
@@ -190,7 +190,7 @@ public ImageUploadDomainService(
 | `IUnitOfWork` | 事务提交 `SaveChangesAsync` | `Ruoyu.Study.Student.Domain` |
 | `IOssService` | `UploadAsync/DownloadAsync/DeleteAsync/CopyObjectAsync` | `Ruoyu.Study.Common.Oss` |
 | `IUploadAnalysisQueue` | `Enqueue(Guid recordId)` | 外部分析模块 |
-| `IUploadDispatcher` | 分析分派 | 外部分析模块 |
+| `IUploadDispatcher` | 分析分派（当前上传流程中未使用） | 外部分析模块 |
 | `IOptions<VlAnalyzerOptions>` | 分析开关配置 | `Microsoft.Extensions.Options` |
 | `ILogger<ImageUploadDomainService>` | 日志 | `Microsoft.Extensions.Logging` |
 

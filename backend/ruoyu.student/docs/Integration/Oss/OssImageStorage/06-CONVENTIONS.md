@@ -10,7 +10,8 @@
 
 - 只通过 IOssService 接口交互
 - OSS 不是业务真相源，引用关系才是
-- uploads bucket 受保护
+- `DeleteOssObject` 当前未做 bucket 级保护
+- `MoveOssObject` 不允许目标 bucket 为 Uploads
 - 开发环境使用 LocalFileOssService
 
 ## 日志约定

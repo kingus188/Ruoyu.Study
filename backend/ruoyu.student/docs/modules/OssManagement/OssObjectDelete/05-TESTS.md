@@ -17,7 +17,6 @@
 | UT-04 | OSS 删除返回 false | mock `DeleteAsync` 返回 false | `DeleteOssObject(request { ObjectPath="mistakes/img.jpg" })` | 返回 `Success=false, ErrorMessage="Failed to delete object"` | REQ-DEL-06 |
 | UT-05 | OSS 删除抛异常 | mock `DeleteAsync` 抛 `IOException` | `DeleteOssObject` | 异常冒泡 | N/A |
 | UT-06 | 无指纹关联的对象 | mock `RemoveByOssPathAsync` 正常（无记录被删除）；mock `DeleteAsync` 返回 true | `DeleteOssObject` | `DeleteAsync` 被调用；返回 `Success=true` | REQ-DEL-01 |
-| UT-07 | Uploads 桶对象 | `ObjectPath="uploads/student1/img.jpg"` | `DeleteOssObject` | 应返回错误（需补充校验逻辑后验证） | REQ-DEL-05 |
 
 ---
 
@@ -44,7 +43,7 @@
 
 | 测试编号 | 引用的 SPEC 条目 |
 |----------|-------------------|
-| UT-01 ~ UT-07 | REQ-DEL-01 ~ 07 |
+| UT-01 ~ UT-06 | REQ-DEL-01 ~ 06 |
 | IT-01 ~ IT-02 | REQ-DEL-01, REQ-DEL-02 |
 | EX-01 ~ EX-03 | REQ-DEL-03, REQ-DEL-04 |
 

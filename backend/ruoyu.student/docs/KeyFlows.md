@@ -2,24 +2,18 @@
 
 ## 1. 登录后解析可操作学生
 
-适用场景：
+适用场景：`user_portal`、`teacher_portal`
 
-- `user_portal`
-- `teacher_portal`
-
-```mermaid
-sequenceDiagram
-    participant User as User
-    participant Portal as Portal Backend
-    participant Identity as QuantumZhou.Identity
-    participant Student as ruoyu.student
-
-    User->>Portal: login
-    Portal->>Identity: validate session / user
-    Identity-->>Portal: identity_account_id
-    Portal->>Student: GetStudentsByIdentityAccountId(identity_account_id)
-    Student-->>Portal: student list
-    Portal-->>User: selectable student context
+```text
+User            Portal          Identity            Student
+ |                |                 |                   |
+ |---login------->|                 |                   |
+ |                |---validate----->|                   |
+ |                |<--account_id---|                   |
+ |                |---GetStudentsByIdentityAccountId-->|
+ |                |<--student_list--|                   |
+ |<--selectable---|                 |                   |
+    student ctx
 ```
 
 关键点：
@@ -30,30 +24,26 @@ sequenceDiagram
 
 ## 2. 学生上传图片并进入分析链路
 
-适用场景：
+适用场景：`user_portal` 上传错题图片
 
-- `user_portal` 上传错题图片
-
-```mermaid
-sequenceDiagram
-    participant User as User
-    participant Portal as user_portal
-    participant Student as ruoyu.student
-    participant OSS as OSS
-    participant Worker as UploadAnalysisWorker
-    participant VL as VL Provider
-    participant Mistake as ruoyu.mistake
-
-    User->>Portal: upload images
-    Portal->>OSS: save staged images
-    Portal->>Student: UploadImagesByPaths(staging_paths, student_id, comments)
-    Student->>Student: create image_upload_record + image_fingerprint
-    Student-->>Portal: upload record created
-    Student->>Worker: enqueue analysis
-    Worker->>VL: analyze images
-    VL-->>Worker: grouped result
-    Worker->>Mistake: SubmitMistakeUpload(student_id, subject, grade, image_paths, source_upload_id)
-    Mistake-->>Worker: created_item_ids
+```text
+User     Portal     Student     OSS     Worker     VL      Mistake
+ |         |          |         |        |         |         |
+ |--upload-->|        |         |        |         |         |
+ |         |--stage-->|         |        |         |         |
+ |         |         |--save--->|        |         |         |
+ |         |         |<--path--|        |         |         |
+ |         |         |                  |         |         |
+ |         |--UploadImagesByPaths----->|         |         |
+ |         |         |--create_record+fingerprint  |       |
+ |         |         |--enqueue------->|         |         |
+ |         |<--record-|                |         |         |
+ |         |         |                  |         |         |
+ |         |         |                  |--analyze-------->|
+ |         |         |                  |<--groups--------|
+ |         |         |                  |         |         |
+ |         |         |                  |--SubmitMistakeUpload------>|
+ |         |         |                  |<--created_item_ids--------|
 ```
 
 关键点：
@@ -64,26 +54,19 @@ sequenceDiagram
 
 ## 3. 教师或后台审核完成后回清上传记录
 
-适用场景：
+适用场景：`teacher_portal` 审核链路、`admin_portal` 后台处理链路
 
-- `teacher_portal` 审核链路
-- `admin_portal` 后台处理链路
-
-```mermaid
-sequenceDiagram
-    participant Teacher as Teacher/Admin
-    participant Portal as teacher_portal/admin_portal
-    participant Mistake as ruoyu.mistake
-    participant Student as ruoyu.student
-    participant OSS as OSS
-
-    Teacher->>Portal: complete review
-    Portal->>Mistake: CompleteUploadReview
-    Mistake->>Student: RemoveImagesFromRecord(record_id, student_id, image_paths)
-    Student->>Student: update image_upload_record and image_fingerprint
-    Student->>OSS: delete removed images
-    Student-->>Mistake: record_deleted / remaining_image_count
-    Mistake-->>Portal: review completed
+```text
+Teacher    Portal     Mistake    Student     OSS
+  |          |          |          |          |
+  |--review->|          |          |          |
+  |          |--complete_review-->|          |
+  |          |          |--RemoveImagesFromRecord-->|
+  |          |          |          |--update_record|
+  |          |          |          |--delete_OSS-------->|
+  |          |          |          |<--deleted---|
+  |          |          |<--remaining_count----|
+  |          |<--review_completed--|          |
 ```
 
 关键点：
@@ -94,23 +77,17 @@ sequenceDiagram
 
 ## 4. 后台维护学生主数据
 
-适用场景：
+适用场景：`admin_portal`
 
-- `admin_portal`
-
-```mermaid
-sequenceDiagram
-    participant Admin as Admin
-    participant Portal as admin_portal
-    participant Student as ruoyu.student
-    participant Identity as QuantumZhou.Identity
-
-    Admin->>Portal: create/update student
-    Portal->>Identity: optional resolve usernames or account info
-    Identity-->>Portal: account info
-    Portal->>Student: CreateStudent / UpdateStudent / LinkIdentityAccount
-    Student-->>Portal: student profile / relation updated
-    Portal-->>Admin: operation result
+```text
+Admin     Portal     Identity    Student
+  |          |          |          |
+  |--create-->|         |          |
+  |          |--resolve_account-->|
+  |          |<--account_info----|
+  |          |--CreateStudent-->|
+  |          |<--student-------|
+  |<--result-|          |          |
 ```
 
 关键点：
