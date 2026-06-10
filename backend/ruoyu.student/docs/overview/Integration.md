@@ -4,15 +4,15 @@
 
 本文件只描述 `ruoyu.student` 与其他服务或外部依赖之间的边界，不描述服务内部实现细节。
 
-如果要按“功能块 / 功能点”的方式查看这些交互，请继续阅读：
+如果要按"功能块 / 功能点"的方式查看这些交互，请继续阅读：
 
-- [Integration/README.md](./Integration/README.md)
-- [Integration/Mistake/README.md](./Integration/Mistake/README.md)
-- [Integration/Homework/README.md](./Integration/Homework/README.md)
-- [Integration/Portals/README.md](./Integration/Portals/README.md)
-- [Integration/Identity/README.md](./Integration/Identity/README.md)
-- [Integration/Oss/README.md](./Integration/Oss/README.md)
-- [Integration/VlProvider/README.md](./Integration/VlProvider/README.md)
+- [Integration/README.md](../Integration/README.md)
+- [Integration/Mistake/README.md](../Integration/Mistake/README.md)
+- [Integration/Homework/README.md](../Integration/Homework/README.md)
+- [Integration/Portals/README.md](../Integration/Portals/README.md)
+- [Integration/Identity/README.md](../Integration/Identity/README.md)
+- [Integration/Oss/README.md](../Integration/Oss/README.md)
+- [Integration/VlProvider/README.md](../Integration/VlProvider/README.md)
 
 ## 依赖矩阵
 

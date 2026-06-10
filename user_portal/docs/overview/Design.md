@@ -66,4 +66,4 @@ User Portal 是单层结构（无 Domain/Repository 层），因为它是纯代�
 
 ## 详细设计
 
-各功能的详细设计请参阅 [modules/](./modules/README.md) 目录下对应功能点的 03-DESIGN.md。
+各功能的详细设计请参阅 [modules/](../modules/README.md) 目录下对应功能点的 03-DESIGN.md。

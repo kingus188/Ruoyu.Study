@@ -87,7 +87,6 @@ CleanupWorker      KeyManager         SecurityKeyRepo       DB
       │──NeedsRotation─▶│                   │               │
       │                 │──GetLatestKey────▶│──query───────▶│
       │                 │◀──expired─────────│◀──────────────│
-      │                 │                   │               │
       │◀──true──────────│                   │               │
       │──RotateKey─────▶│                   │               │
       │                 │──DeactivateOld───▶│──update──────▶│

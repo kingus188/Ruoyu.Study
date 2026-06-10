@@ -11,7 +11,7 @@
 
 ## 集成总表
 
-完整的接口级集成矩阵见顶层 [Integration.md](../Integration.md)。
+完整的接口级集成矩阵见 [Integration.md](../overview/Integration.md)。
 
 ## 失败语义总览
 

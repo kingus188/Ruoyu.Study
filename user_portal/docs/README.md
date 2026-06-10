@@ -1,71 +1,28 @@
-# User Portal 文档地图
+# User Portal 文档
 
 ## 阅读建议
 
-- **第一次接触**：先读 [SystemContext.md](./SystemContext.md) 了解服务定位，再读 [Design.md](./Design.md) 了解架构
-- **查接口**：直接看 [Integration.md](./Integration.md) 的集成总表
-- **查功能**：从 [modules/README.md](./modules/README.md) 找到对应功能点，进入 6 件套
-- **查数据**：本服务不拥有数据库，见 [database/README.md](./database/README.md)
-- **查流程**：看 [KeyFlows.md](./KeyFlows.md) 的 ASCII 时序图
-- **查规范**：看 [DotNetCodingPolicy.md](./DotNetCodingPolicy.md)
+- **第一次接触**：从 [overview/](./overview/README.md) 开始，了解服务定位和架构
+- **查功能**：从 [modules/](./modules/README.md) 找到对应功能点的 6 件套
+- **查集成**：从 [Integration/](./Integration/README.md) 找外部系统交互
 - **搭环境/调试**：看 [development/](./development/README.md)
+- **查数据**：本服务不拥有数据库，见 [database/](./database/README.md)
+- **复核遗留问题**：看 [AgentReviewNotes.md](./AgentReviewNotes.md)
 
-## 顶层总览
+## 目录结构
 
-| 文档 | 用途 |
-|------|------|
-| [SystemContext.md](./SystemContext.md) | 服务定位、上下游调用关系、服务边界 |
-| [Integration.md](./Integration.md) | 集成矩阵、接口边界、失败语义 |
-| [KeyFlows.md](./KeyFlows.md) | 关键跨服务时序与调用链 |
-| [DataOwnership.md](./DataOwnership.md) | 数据主责、引用边界、双写禁区 |
-| [Requirements.md](./Requirements.md) | 服务级需求摘要 |
-| [Design.md](./Design.md) | 服务级架构概述、技术栈、分层说明 |
-
-## 统一事实源
-
-| 文档 | 事实源类型 |
-|------|-----------|
-| [database/README.md](./database/README.md) | 数据库结构（本服务无数据库） |
-| [DotNetCodingPolicy.md](./DotNetCodingPolicy.md) | 代码规范 |
-
-## 开发执行支持
-
-| 文档 | 用途 |
-|------|------|
-| [development/LocalSetup.md](./development/LocalSetup.md) | 本地环境搭建 |
-| [development/RunAndDebug.md](./development/RunAndDebug.md) | 启动、调试、常见问题 |
-| [development/Verification.md](./development/Verification.md) | 验证服务、冒烟测试 |
-
-## 内部业务能力
-
-| 业务域 | 功能点 | 入口 |
-|--------|--------|------|
-| Auth | 短信登录 | [SmsLogin/01-FEATURE.md](./modules/Auth/SmsLogin/01-FEATURE.md) |
-| Auth | 教师身份检查 | [TeacherCheck/01-FEATURE.md](./modules/Auth/TeacherCheck/01-FEATURE.md) |
-| Image | 图片上传 | [ImageUpload/01-FEATURE.md](./modules/Image/ImageUpload/01-FEATURE.md) |
-| Image | 图片查看与缩略图 | [ImageServing/01-FEATURE.md](./modules/Image/ImageServing/01-FEATURE.md) |
-| Mistake | 错题管理 | [MistakeManagement/01-FEATURE.md](./modules/Mistake/MistakeManagement/01-FEATURE.md) |
-| Student | 设置默认学生 | [DefaultStudent/01-FEATURE.md](./modules/Student/DefaultStudent/01-FEATURE.md) |
-| UploadRecord | 上传记录管理 | [UploadRecordManagement/01-FEATURE.md](./modules/UploadRecord/UploadRecordManagement/01-FEATURE.md) |
-| EnumOptions | 枚举选项查询 | [EnumOptionsQuery/01-FEATURE.md](./modules/EnumOptions/EnumOptionsQuery/01-FEATURE.md) |
-
-## 外部系统交互
-
-| 文档 | 用途 |
-|------|------|
-| [Integration/README.md](./Integration/README.md) | 外部系统集成索引 |
-
-## 审阅记录
-
-| 文档 | 用途 |
-|------|------|
-| [AgentReviewNotes.md](./AgentReviewNotes.md) | 本轮文档整理的审阅记录与遗留问题 |
+| 目录/文件 | 用途 |
+|-----------|------|
+| [overview/](./overview/README.md) | 服务级总览文档（系统上下文、集成、流程、需求、设计、规范） |
+| [modules/](./modules/README.md) | 内部业务能力（8 个功能点 × 6 件套） |
+| [Integration/](./Integration/README.md) | 外部系统交互索引 |
+| [database/](./database/README.md) | 数据库唯一事实源（本服务无数据库） |
+| [development/](./development/README.md) | 本地搭建、启动调试、验证冒烟 |
+| [AgentReviewNotes.md](./AgentReviewNotes.md) | 审阅记录与遗留问题 |
 
 ## 旧文档
-
-以下为整理前的旧文档，保留供参考：
 
 | 文档 | 说明 |
 |------|------|
 | [api.md](./api.md) | 旧版 REST API 文档（已被 modules/ 下的功能文档替代） |
-| [deployment.md](./deployment.md) | 部署说明（仍有效） |
+| [deployment.md](./deployment.md) | 生产部署说明（仍有效） |

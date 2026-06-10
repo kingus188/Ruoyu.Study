@@ -1,7 +1,7 @@
 # ruoyu.student — 服务范围级需求
 
 > 本文档描述 `ruoyu.student` 的服务范围和核心需求边界。
-> 详细功能需求已下沉到 [modules/](./modules/) 各功能点文档中。
+> 详细功能需求已下沉到 [modules/](../modules/) 各功能点文档中。
 > 跨服务边界见 [Integration.md](./Integration.md)。
 
 ## 1. 服务定位
@@ -15,7 +15,7 @@
 - 创建、查询、更新学生档案
 - 学生等级计算 [待实现]（Level 枚举已定义，无领域服务实现）
 
-详细需求：[StudentCreate](./modules/StudentProfile/StudentCreate/01-FEATURE.md) | [StudentQuery](./modules/StudentProfile/StudentQuery/01-FEATURE.md) | [StudentUpdate](./modules/StudentProfile/StudentUpdate/01-FEATURE.md) | [LevelCalculation](./modules/StudentProfile/LevelCalculation/01-FEATURE.md)
+详细需求：[StudentCreate](../modules/StudentProfile/StudentCreate/01-FEATURE.md) | [StudentQuery](../modules/StudentProfile/StudentQuery/01-FEATURE.md) | [StudentUpdate](../modules/StudentProfile/StudentUpdate/01-FEATURE.md) | [LevelCalculation](../modules/StudentProfile/LevelCalculation/01-FEATURE.md)
 
 ### 2.2 学生与 Identity 账户映射
 
@@ -23,7 +23,7 @@
 - 默认学生设置
 - 关联/解关联操作
 
-详细需求：[UserStudentLink](./modules/StudentUserMapping/UserStudentLink/01-FEATURE.md)
+详细需求：[UserStudentLink](../modules/StudentUserMapping/UserStudentLink/01-FEATURE.md)
 
 ### 2.3 学生开放学科
 
@@ -31,7 +31,7 @@
 - 设置学生开放学科及有效期
 - 查询学生开放学科
 
-详细需求：[AvailableSubjectList](./modules/StudentOpenSubject/AvailableSubjectList/01-FEATURE.md) | [OpenSubjectSet](./modules/StudentOpenSubject/OpenSubjectSet/01-FEATURE.md) | [OpenSubjectQuery](./modules/StudentOpenSubject/OpenSubjectQuery/01-FEATURE.md)
+详细需求：[AvailableSubjectList](../modules/StudentOpenSubject/AvailableSubjectList/01-FEATURE.md) | [OpenSubjectSet](../modules/StudentOpenSubject/OpenSubjectSet/01-FEATURE.md) | [OpenSubjectQuery](../modules/StudentOpenSubject/OpenSubjectQuery/01-FEATURE.md)
 
 ### 2.4 图片上传与分析
 
@@ -41,14 +41,14 @@
 - VL 模型分析
 - 指纹定期清理
 
-详细需求：[ImageUploadSubmit](./modules/ImageUpload/ImageUploadSubmit/01-FEATURE.md) | [UploadRecordRevision](./modules/ImageUpload/UploadRecordRevision/01-FEATURE.md) | [ImageFingerprint](./modules/ImageUpload/ImageFingerprint/01-FEATURE.md) | [ImageRotation](./modules/ImageUpload/ImageRotation/01-FEATURE.md) | [VlAnalyzer](./modules/VlImageAnalysis/VlAnalyzer/01-FEATURE.md) | [FingerprintCleanup](./modules/ImageUpload/FingerprintCleanup/01-FEATURE.md)
+详细需求：[ImageUploadSubmit](../modules/ImageUpload/ImageUploadSubmit/01-FEATURE.md) | [UploadRecordRevision](../modules/ImageUpload/UploadRecordRevision/01-FEATURE.md) | [ImageFingerprint](../modules/ImageUpload/ImageFingerprint/01-FEATURE.md) | [ImageRotation](../modules/ImageUpload/ImageRotation/01-FEATURE.md) | [VlAnalyzer](../modules/VlImageAnalysis/VlAnalyzer/01-FEATURE.md) | [FingerprintCleanup](../modules/ImageUpload/FingerprintCleanup/01-FEATURE.md)
 
 ### 2.5 OSS 对象管理
 
 - OSS 对象列表、移动、删除
 - 已注册路径查询（僵尸文件检测）
 
-详细需求：[OssObjectList](./modules/OssManagement/OssObjectList/01-FEATURE.md) | [OssObjectMove](./modules/OssManagement/OssObjectMove/01-FEATURE.md) | [OssObjectDelete](./modules/OssManagement/OssObjectDelete/01-FEATURE.md) | [OssPathQuery](./modules/OssManagement/OssPathQuery/01-FEATURE.md)
+详细需求：[OssObjectList](../modules/OssManagement/OssObjectList/01-FEATURE.md) | [OssObjectMove](../modules/OssManagement/OssObjectMove/01-FEATURE.md) | [OssObjectDelete](../modules/OssManagement/OssObjectDelete/01-FEATURE.md) | [OssPathQuery](../modules/OssManagement/OssPathQuery/01-FEATURE.md)
 
 ## 3. 已移除的范围
 
@@ -89,4 +89,4 @@
 - 一次上传建议不超过 9 张图片（VL 分析能力边界，服务端不做硬性数量限制）
 - 图片路径清空时自动删除整条记录
 
-数据库事实源：[database/](./database/README.md)
+数据库事实源：[database/](../database/README.md)

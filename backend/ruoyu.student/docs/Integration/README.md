@@ -53,6 +53,6 @@
 
 使用原则：
 
-- 顶层 [SystemContext.md](../SystemContext.md) 负责全局视角
-- 顶层 [Integration.md](../Integration.md) 负责集成总表
+- 顶层 [SystemContext.md](../overview/SystemContext.md) 负责全局视角
+- 顶层 [Integration.md](../overview/Integration.md) 负责集成总表
 - 本目录负责把每个外部交互点单独落细，做到可实现、可测试、可维护

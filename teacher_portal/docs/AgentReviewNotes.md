@@ -2,33 +2,40 @@
 
 ## 1. 本轮任务范围
 
-为 Teacher Portal 项目（`teacher_portal/`）优化 docs 目录结构，基于第二轮更严格的文档规范：
-- 保持顶层文档精简，细节下沉到 modules/、Integration/、database/、development/
-- 新增 `development/` 目录（本地搭建、启动调试、验证服务）
-- 新增 `Integration/` 目录下各外部系统的独立集成文档
-- 修正 Requirements.md 中遗漏的 SubjectManagement 条目
-- 更新 Design.md 添加配置参考链接
-- 更新 README.md 添加开发执行支持导航
+为 Teacher Portal 项目（`teacher_portal/`）优化 docs 目录结构，基于第三轮规范：
+- 将 `docs/` 根目录散落的 7 份总览文档收拢到 `docs/overview/` 目录
+- 重写 `docs/README.md` 为薄入口（只负责导航）
+- 创建 `docs/overview/README.md` 作为总览文档索引
+- 更新所有受影响的相对链接（Requirements.md、Design.md、Integration/README.md）
+- 删除 `docs/` 根目录下的旧总览文件
 
 ## 2. 已完成的文档调整
 
-### 第二轮新增/修改
+### 第三轮新增/修改
+
+| 类别 | 操作 | 说明 |
+|------|------|------|
+| docs/overview/ | 新建目录 + 8 个文件 | README + 7 份总览文档（从根目录迁入） |
+| docs/README.md | 重写 | 从长文档地图改为薄入口导航 |
+| docs/Integration/README.md | 修改 | `../Integration.md` → `../overview/Integration.md` |
+| docs/ 根目录 | 删除 7 个文件 | SystemContext、Integration、KeyFlows、DataOwnership、Requirements、Design、DotNetCodingPolicy |
+
+### 链接更新汇总
+
+| 文件 | 变更 |
+|------|------|
+| overview/Requirements.md | `./modules/` → `../modules/`（13 处） |
+| overview/Design.md | `./development/` → `../development/`，`./modules/` → `../modules/` |
+| overview/Integration.md | 新增 `../Integration/README.md` 链接 |
+| Integration/README.md | `../Integration.md` → `../overview/Integration.md` |
+
+### 前两轮已创建（保留不变）
 
 | 类别 | 文件数 | 说明 |
 |------|--------|------|
 | development/ | 4 | README、LocalSetup、RunAndDebug、Verification |
 | Integration/ 各系统 | 10 | IdentityService(3)、StudentService(3)、MistakeService(3)、OssStorage(1) |
-| Integration/README.md | 1 | 更新为索引各系统独立文档 |
-| Requirements.md | 1 | 添加 REQ-04b SubjectManagement 条目 |
-| Design.md | 1 | 添加配置参考链接 |
-| README.md | 1 | 添加开发执行支持导航和阅读建议 |
-
-### 第一轮已创建（保留不变）
-
-| 类别 | 文件数 | 说明 |
-|------|--------|------|
-| 顶层总览 | 6 | SystemContext、Integration、KeyFlows、DataOwnership、Requirements、Design |
-| 数据库 | 5 | database/README、relations、migrations、tables/teacher_accounts、tables/teacher_subjects |
+| database/ | 5 | README、relations、migrations、2 个表文档 |
 | Auth 域 | 30 | 5 个功能 × 6 件套 |
 | Admin 域 | 18 | 3 个功能 × 6 件套 |
 | MistakeReview 域 | 42 | 7 个功能 × 6 件套 |
@@ -78,19 +85,19 @@
 - **为什么仍无法完全确认**：可能是设计意图（允许跨科目审核），也可能是遗漏
 - **建议人工如何复核**：确认是否需要添加科目权限校验
 
-### 3.6 迁移历史中 AddTeacherSubjectField 迁移
+### 3.6 旧文档清理
 
-- **编号**：REV-03
-- **问题描述**：AddTeacherSubjectField 迁移在 teacher_accounts 表上添加了 subject 整数字段，随后被 AddTeacherSubjectsTable 迁移删除
-- **已查阅的代码**：backend/Database/Migrations/20260509110000_AddTeacherSubjectField.cs（添加 subject 列）、20260511000000_AddTeacherSubjectsTable.cs（删除 subject 列，创建 teacher_subjects 表）
-- **为什么仍无法完全确认**：已确认迁移内容，但不确定生产环境是否已执行过该过渡迁移
-- **建议人工如何复核**：确认生产环境迁移状态，如已执行则无需处理
+- **编号**：REV-07
+- **问题描述**：`docs/api.md` 和 `docs/database.md` 的内容已整合到新文档结构中，但文件仍存在
+- **已查阅的代码**：docs/api.md、docs/database.md 仍存在于 docs/ 根目录
+- **为什么仍无法完全确认**：不确定是否有人仍在引用这些旧文件
+- **建议人工如何复核**：确认无遗漏后删除或归档
 
 ## 4. 证据不足但已落盘的内容
 
 | 内容 | 位置 | 标注 |
 |------|------|------|
-| SendSmsCode 为占位实现 | modules/Auth/SmsLogin/03-DESIGN.md | [推断] |
+| SendSmsCode 为占位实现 | overview/ 引用下的 modules/Auth/SmsLogin/03-DESIGN.md | [推断] |
 | SSO 使用 HTML+JS 传递 Token 的设计决策 | modules/Auth/SsoLogin/03-DESIGN.md | [推断] |
 | 前端路径解析优先使用 Referer | modules/Auth/SsoLogin/03-DESIGN.md | [推断] |
 
@@ -98,7 +105,7 @@
 
 1. **测试覆盖率低**：18 个功能点中仅 3 个有单元测试（SmsLogin、EnumOptions、MistakeReview/PendingReview+ReviewAction），其余 15 个功能点无测试覆盖。建议优先补充核心流程的测试。
 
-2. **旧文档清理**：`docs/api.md` 和 `docs/database.md` 的内容已整合到新文档结构中，建议确认无遗漏后归档或删除。
+2. **旧文档清理**：`docs/api.md` 和 `docs/database.md` 仍存在于根目录，建议确认无遗漏后归档或删除。
 
 3. **gRPC 契约文档缺失**：本服务依赖的 Identity、Student、Mistake 三个 gRPC 服务的 proto 文件不在本项目中，而是在独立的 Contract 包中。Integration/ 下已补充各系统的接口规格，但 proto 文件本身的位置仍需人工补充。
 

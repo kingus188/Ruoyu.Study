@@ -27,7 +27,7 @@
 |------|------|------|
 | .NET | 8.0 | 运行时 |
 | ASP.NET Core | 8.0 | Web 框架 |
-| gRPC |内置 | 服务间通信 |
+| gRPC | 内置 | 服务间通信 |
 | EF Core | 8.0 | ORM |
 | PostgreSQL | 12+ | 生产数据库 |
 | SQLite | 内置 | 开发数据库 |
@@ -54,4 +54,4 @@ Contract ← Database ← Domain ← Service ← Host
 
 ## 详细设计
 
-各功能点的详细设计见 [modules/](./modules/README.md) 目录。
+各功能点的详细设计见 [modules/](../modules/README.md) 目录。

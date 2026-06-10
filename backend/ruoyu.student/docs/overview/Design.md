@@ -1,7 +1,7 @@
 # ruoyu.student — 服务级设计
 
 > 本文档描述 `ruoyu.student` 的服务级架构和统一约束。
-> 详细设计已下沉到 [modules/](./modules/) 各功能点文档中。
+> 详细设计已下沉到 [modules/](../modules/) 各功能点文档中。
 > 跨服务设计见 [Integration.md](./Integration.md)。
 
 ## 1. 分层架构
@@ -71,27 +71,27 @@ Host --> Service --> Domain --> Contract
 
 ### StudentLearningGrpcService
 
-面向学生端的图片上传功能。详细契约见 [student.proto](../src/Contract/Protos/student.proto)。
+面向学生端的图片上传功能。详细契约见 [student.proto](../../src/Contract/Protos/student.proto)。
 
 主要能力：上传图片、查询记录、删除记录、移除图片、旋转图片、标记退回等。
 
 ### StudentManagementGrpcService
 
-面向管理员的学生管理与运维功能。详细契约见 [student.proto](../src/Contract/Protos/student.proto)。
+面向管理员的学生管理与运维功能。详细契约见 [student.proto](../../src/Contract/Protos/student.proto)。
 
 主要能力：学生 CRUD、用户关联管理、开放学科管理、OSS 数据查询、VL 分析调试等。
 
 ## 5. 数据模型概览
 
-数据库事实源见 [database/](./database/README.md)。以下仅列出核心实体：
+数据库事实源见 [database/](../database/README.md)。以下仅列出核心实体：
 
 | 实体 | 说明 | 详细文档 |
 |------|------|----------|
-| student_profile | 学生档案 | [database/tables/student_profile.md](./database/tables/student_profile.md) |
-| student_user_mapping | 学生与 Identity 账户映射 | [database/tables/student_user_mapping.md](./database/tables/student_user_mapping.md) |
-| student_open_subjects | 学生开放学科 | [database/tables/student_open_subjects.md](./database/tables/student_open_subjects.md) |
-| image_upload_record | 图片上传记录 | [database/tables/image_upload_record.md](./database/tables/image_upload_record.md) |
-| image_fingerprint | 图片指纹 | [database/tables/image_fingerprint.md](./database/tables/image_fingerprint.md) |
+| student_profile | 学生档案 | [database/tables/student_profile.md](../database/tables/student_profile.md) |
+| student_user_mapping | 学生与 Identity 账户映射 | [database/tables/student_user_mapping.md](../database/tables/student_user_mapping.md) |
+| student_open_subjects | 学生开放学科 | [database/tables/student_open_subjects.md](../database/tables/student_open_subjects.md) |
+| image_upload_record | 图片上传记录 | [database/tables/image_upload_record.md](../database/tables/image_upload_record.md) |
+| image_fingerprint | 图片指纹 | [database/tables/image_fingerprint.md](../database/tables/image_fingerprint.md) |
 
 ## 6. 技术栈
 
@@ -125,8 +125,8 @@ Host --> Service --> Domain --> Contract
 
 本文件只保留服务级架构和统一约束。以下内容已下沉：
 
-- 详细数据模型 → [database/](./database/README.md)
-- 上传分析流程 → [modules/VlImageAnalysis/](./modules/VlImageAnalysis/)
-- 图片迁移与清理 → [modules/ImageUpload/](./modules/ImageUpload/)
-- gRPC 消息类型细节 → [student.proto](../src/Contract/Protos/student.proto)
+- 详细数据模型 → [database/](../database/README.md)
+- 上传分析流程 → [modules/VlImageAnalysis/](../modules/VlImageAnalysis/)
+- 图片迁移与清理 → [modules/ImageUpload/](../modules/ImageUpload/)
+- gRPC 消息类型细节 → [student.proto](../../src/Contract/Protos/student.proto)
 - 跨服务边界 → [Integration.md](./Integration.md)

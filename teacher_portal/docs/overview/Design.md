@@ -49,8 +49,8 @@ TeacherWebApi
 
 ## 配置参考
 
-配置文件：`backend/appsettings.json`，详细配置说明见 [development/LocalSetup.md](./development/LocalSetup.md)。
+配置文件：`backend/appsettings.json`，详细配置说明见 [development/LocalSetup.md](../development/LocalSetup.md)。
 
 ## 详细设计
 
-各功能点的详细设计见 [modules/](./modules/) 目录。
+各功能点的详细设计见 [modules/](../modules/) 目录。

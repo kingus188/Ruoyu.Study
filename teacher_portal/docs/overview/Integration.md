@@ -34,3 +34,5 @@
 | Mistake gRPC 调用失败（单条审核） | 记录为失败 ID，继续处理其余条目 |
 | Identity HTTP 调用失败（搜索用户） | 降级：返回空列表 |
 | OSS 调用失败（图片读取） | 返回 404 Not Found |
+
+详细集成文档见 [Integration/](../Integration/README.md)。

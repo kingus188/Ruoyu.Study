@@ -2,74 +2,33 @@
 
 ## 1. 本轮任务范围
 
-对 `ruoyu.student` 服务进行全量文档整理，以代码为唯一事实源，修正文档与代码的不一致，补齐缺失文档，确保文档可导航、可验证、可继续维护。
+对 `ruoyu.student` 服务文档进行结构性重组：将散落在 `docs/` 根目录的总览类正式文档收拢到 `docs/overview/`，将过程性文档归档到 `docs/temp/`，确保根目录只保留薄入口和审阅记录。
 
-本轮在上一轮基础上，额外执行了文档颗粒度审查，确保：
-- 顶层文档保持薄（总览 + 导航 + 摘要）
-- 新增信息优先下沉到最小责任单元
-- 跨模块执行信息放入 `development/` 目录并按主题拆分
-- 不新增"大而全"巨型文档
+本轮在之前两轮的基础上执行，之前已完成的代码扫描、文档准确性修正、功能点文档整理均保持不变。
 
 ## 2. 已完成的文档调整
 
-### 顶层文档
+### 结构性调整（本轮新增）
 
-| 文档 | 调整内容 |
-|------|----------|
-| README.md | 移除"历史文档"分组；新增 development/ 和 AgentReviewNotes.md 索引条目 |
-| Design.md | 移除 Mapster 引用；修正 DispatchRetryWorker 为"已禁用"；标注 Worker 仅 PostgreSQL；新增数据库双模式章节；修正项目依赖图（移除重复行） |
-| KeyFlows.md | Mermaid → ASCII 格式 |
-| Requirements.md | LevelCalculation 标注为 [待实现] |
-| SystemContext.md | 无需修改 |
-| Integration.md | 无需修改 |
-| DataOwnership.md | 无需修改 |
-
-### 数据库文档
-
-| 文档 | 调整内容 |
-|------|----------|
-| database/tables/image_upload_record.md | 移除代码中不存在的 `(status, updated_at)` 索引 |
-| database/tables/image_fingerprint.md | 移除代码中不存在的 `oss_path` 索引 |
-| database/migrations.md | 补充 AddIsDefaultToStudentUserMapping 和 AddRecordTypeToUploadRecord 迁移条目 |
-
-### 模块文档
-
-| 模块 | 调整内容 |
-|------|----------|
-| StudentProfile/LevelCalculation | 全部 6 文件标注 [待实现] |
-| StudentProfile/StudentCreate | 修正姓名长度校验为数据库约束 |
-| StudentProfile/StudentUpdate | 补充 DeleteAsync/DeleteStudent 文档；修正 Grade.Unspecified 校验描述 |
-| StudentOpenSubject/AvailableSubjectList | 修正为硬编码返回 |
-| StudentOpenSubject/OpenSubjectSet | 修正科目范围校验为硬编码 1-9 |
-| StudentOpenSubject/OpenSubjectQuery | 补充 HasActiveSubjectAsync 方法签名 |
-| ImageUpload/ImageUploadSubmit | 修正 IUploadDispatcher 为"当前未使用" |
-| ImageUpload/UploadRecordRevision | 同上 |
-| ImageUpload/FingerprintCleanup | 修正过期判断字段为 CreatedAt |
-| ImageUpload/ImageRotation | 修正静默捕获描述 |
-| VlImageAnalysis/VlAnalyzer | 移除 MaxTokens；补充 Prompt/CompressedImages；修正重复索引处理 |
-| VlImageAnalysis/UploadAnalysisWorker | 修正日志级别和消息模板 |
-| VlImageAnalysis/MistakeIntegration | 移除不存在的超时逻辑和 ConfigureAwait |
-
-### 集成文档
-
-| 集成点 | 调整内容 |
-|------|----------|
-| Mistake/RemoveImagesFromRecord | 补充 Processing 状态拒绝；修正幂等策略 |
-| Mistake/README.md | 补充 MarkUploadRecordAsReturned 和 DeleteUploadRecordAfterReview 描述 |
-| Homework/DispatchToHomework | 补充 HTTP 回退端口说明 |
-| Oss/OssImageStorage | 移除不存在的 Uploads 桶保护 |
-| Oss/OssObjectList | 移除不存在的桶类型校验和 IsZombie |
-| Oss/OssObjectDelete | 移除 Uploads 桶保护；修正指纹清理描述 |
-| VlProvider/VlImageAnalysis | 修正 PlaceholderUploadAnalyzer 使用场景 |
-
-### 新增文档
-
-| 文档 | 用途 |
+| 调整 | 说明 |
 |------|------|
-| development/README.md | 开发执行支持入口 |
-| development/LocalSetup.md | 本地环境搭建、数据库/OSS/VL 配置 |
-| development/RunAndDebug.md | 启动服务、调试方式、常见问题 |
-| development/Verification.md | 验证方法、测试命令、手动验证清单 |
+| 创建 `docs/overview/` 目录 | 收拢原先散落在根目录的 7 份总览文档 |
+| 迁移 7 份总览文档到 `overview/` | SystemContext.md、Integration.md、KeyFlows.md、DataOwnership.md、Requirements.md、Design.md、DotNetCodingPolicy.md |
+| 创建 `overview/README.md` | 总览文档索引，含阅读建议和跨目录链接 |
+| 重写 `docs/README.md` | 从详细索引改为薄根入口，只导航到 overview/ 和各子目录 |
+| 修复所有相对链接 | overview/ 内文档的 `./Integration/` → `../Integration/` 等；子目录文档引用总览文档时加 `overview/` 前缀 |
+| 创建 `docs/temp/` 目录 | 归档过程性文档 |
+| 迁移 DocsOptimizationPlan.md | 从根目录移至 `temp/`，已完成的过程文档不再散落在根目录 |
+
+### 之前已完成的调整（保持不变）
+
+| 类别 | 调整内容 |
+|------|----------|
+| 顶层文档 | Design.md 移除 Mapster、修正 DispatchRetryWorker 状态、新增数据库双模式章节；KeyFlows.md Mermaid→ASCII；Requirements.md LevelCalculation 标注 [待实现] |
+| 数据库文档 | 移除不存在的索引、补充缺失迁移条目 |
+| 模块文档 | LevelCalculation 标注 [待实现]；StudentUpdate 补充 Delete 文档；VlAnalyzer 修正 MaxTokens/重复索引；FingerprintCleanup 修正过期字段；ImageRotation/Oss 修正静默捕获描述 |
+| 集成文档 | Mistake 补充 Processing 拒绝和 2 个 RPC；Oss 移除不存在的桶保护；VlProvider 修正 Placeholder 场景 |
+| 开发执行 | 创建 development/ 目录（LocalSetup、RunAndDebug、Verification） |
 
 ## 3. 待人工审核事项
 
@@ -90,7 +49,7 @@
 ### 3.3 DispatchRetryWorker 代码保留但已禁用
 
 - **问题描述**：Program.cs 中被注释掉，实现为空操作。代码仍保留。
-- **已查阅的代码证据**：`src/Host/Program.cs` 第 102-103 行；`src/Host/Services/VlImageAnalysis/DispatchRetryWorker.cs`
+- **已查阅的代码证据**：`src/Host/Program.cs`；`src/Host/Services/VlImageAnalysis/DispatchRetryWorker.cs`
 - **为什么仍无法完全确认**：不确定是计划重新启用还是应删除
 - **建议人工如何复核**：决定保留或删除
 
@@ -115,13 +74,6 @@
 - **为什么仍无法完全确认**：可能是设计意图（允许清空年级）
 - **建议人工如何复核**：确认是否需要统一校验策略
 
-### 3.7 DocsOptimizationPlan.md 保留问题
-
-- **问题描述**：`docs/DocsOptimizationPlan.md` 是上一轮优化任务的计划文档，任务已完成。当前 README 未引用它。
-- **已查阅的代码证据**：文件内容为优化计划，非参考文档
-- **为什么仍无法完全确认**：不确定是否需要保留作为历史记录
-- **建议人工如何复核**：如不再需要，可删除；如需保留历史决策，可移至 archive 或保留但不索引
-
 ## 4. 证据不足但已落盘的内容
 
 | 内容 | 文档位置 | 标注 | 说明 |
@@ -139,4 +91,4 @@
 5. **OssObjectDelete 桶保护**：如需保护 Uploads 桶，需在代码层面添加校验
 6. **日志缺失**：多处 catch 静默捕获不记录日志，建议补充 Warning 级别日志
 7. **Mistake 集成文档完整性**：MarkUploadRecordAsReturned 和 DeleteUploadRecordAfterReview 仅有简要描述，建议补充完整 6 件套
-8. **DocsOptimizationPlan.md 清理**：建议决定是否保留或删除
+8. **temp/ 目录定期清理**：过程性文档归档后，建议在稳定版本发布时清理

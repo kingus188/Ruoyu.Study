@@ -14,7 +14,7 @@
 
 ## 与其他目录的关系
 
-- 服务架构 → [Design.md](../Design.md)
+- 服务架构 → [Design.md](../overview/Design.md)
 - 数据库结构 → [database/](../database/README.md)
 - 功能点实现细节 → [modules/](../modules/README.md)
 - 外部集成 → [Integration/](../Integration/README.md)
