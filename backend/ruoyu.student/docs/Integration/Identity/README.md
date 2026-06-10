@@ -4,7 +4,8 @@
 
 当前功能点：
 
-- [IdentityAccountMapping](./IdentityAccountMapping/01-FEATURE.md)
+- [IdentityContextResolution](./IdentityContextResolution/01-FEATURE.md)
+- [IdentityAccountBinding](./IdentityAccountBinding/01-FEATURE.md)
 
 边界说明：
 

@@ -11,7 +11,10 @@
 |  Host (Ruoyu.Study.Student.Host)                  |
 |  - ASP.NET Core gRPC 服务器                        |
 |  - 依赖注入配置                                     |
-|  - 后台 Worker                                      |
+|  - 后台 Worker：                                    |
+|    - UploadAnalysisWorker（上传分析）               |
+|    - DispatchRetryWorker（分发重试）                |
+|    - FingerprintCleanupWorker（指纹清理）           |
 |  - 健康检查                                         |
 +---------------------------------------------------+
 |  Service (Ruoyu.Study.Student.Service)            |
@@ -34,6 +37,9 @@
 |  - Protocol Buffer 定义                             |
 |  - 共享 DTO 和枚举                                  |
 +---------------------------------------------------+
+|  Components (Ruoyu.Study.Student.Components)      |
+|  - 共享组件（依赖 Ruoyu.Study.Common）              |
++---------------------------------------------------+
 ```
 
 ## 2. 项目依赖关系
@@ -43,6 +49,9 @@ Host --> Service --> Domain --> Contract
   |       |          |
   |       |          v
   |       +----> Database --> Domain --> Contract
+  |                  |
+  |                  v
+  +----------> Components --> Ruoyu.Study.Common
   |
   +------------> Database --> Domain --> Contract
 ```
@@ -56,6 +65,7 @@ Host --> Service --> Domain --> Contract
 | Database | 实现仓储接口，提供 EF Core 和 PostgreSQL 的数据访问 |
 | Service | 实现 gRPC 服务，处理请求映射、验证并调用领域服务 |
 | Host | 应用程序入口，配置依赖注入、中间件、后台 Worker 和启动服务 |
+| Components | 共享组件，依赖 Ruoyu.Study.Common，提供跨项目复用能力 |
 
 ## 4. gRPC 服务概览
 

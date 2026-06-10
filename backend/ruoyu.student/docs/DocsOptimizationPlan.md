@@ -648,10 +648,10 @@ OssPathQuery/03-DESIGN.md 中的 `image_fingerprint` 引用是使用说明（查
 
 | 问题 | 优先级 | 说明 |
 |------|--------|------|
-| `README.md` 对 `database/` 的分组信号不稳定 | P1 | 当前既强调其为统一事实源，又将其放入“历史文档（过渡期保留）”语境，容易误导新读者 |
-| `Requirements.md` 的业务域下钻入口不够直接 | P1 | 多数链接只到业务域目录，缺少业务域 README 或功能点直链，不利于快速进入可执行文档 |
-| `Requirements.md` / `SystemContext.md` 中“1~9 张图片”规则约束层级不清 | P0 | 目前更像能力边界说明，但若被理解为接口硬约束，会与实际实现和测试口径产生偏差 |
-| `Design.md` 与当前代码结构仍有偏差 | P0 | 需补齐 `Components`、`Service -> Database`、具体后台 Worker 等真实结构映射 |
-| `Integration/` 与 `database/` 对关键规则的归属仍不够统一 | P0 | 默认学生唯一性、图片指纹唯一性、上传完成判定、开放学科有效期等规则需要明确属于数据库约束、业务约束还是契约约束 |
-| VL 集成文档的入口矩阵和实现跳转仍可继续加强 | P1 | 需更清晰地区分自动分析、手动分析、外部边界与内部实现入口 |
-| 部分模块文档仍存在测试待补和验收占位语句 | P1 | 如 VL 相关 `05-TESTS.md`、部分 `04-TASKS.md` 中的“待补充”“TODO 后再执行”会削弱文档直接可执行性 |
+| `README.md` 对 `database/` 的分组信号不稳定 | P1 | ✅ 已解决：从"历史文档"分组中移除 `database/`，只保留在"统一事实源"分组 |
+| `Requirements.md` 的业务域下钻入口不够直接 | P1 | ✅ 已解决：所有业务域链接已改为直接指向功能点级 `01-FEATURE.md` |
+| `Requirements.md` / `SystemContext.md` 中"1~9 张图片"规则约束层级不清 | P0 | ✅ 已解决：统一为"建议不超过 9 张（VL 分析能力边界，服务端不做硬性数量限制）" |
+| `Design.md` 与当前代码结构仍有偏差 | P0 | ✅ 已解决：补齐 Components 项目、3 个具体 Worker 名称、修正依赖关系图 |
+| `Integration/` 与 `database/` 对关键规则的归属仍不够统一 | P0 | ✅ 已解决：在 database/tables/ 中为默认学生唯一性、去重唯一性、处理完成判定、有效期合法性明确标注约束层级 |
+| VL 集成文档的入口矩阵和实现跳转仍可继续加强 | P1 | 部分解决：VlAnalyzer 05-TESTS.md 已更新实际测试文件路径；跨模块跳转仍需补齐 |
+| 部分模块文档仍存在测试待补和验收占位语句 | P1 | ✅ 已解决：VlAnalyzer/ManualAnalyze 05-TESTS.md 更新状态；ImageRotation 04-TASKS.md 移除 TODO；OssObjectDelete/OssObjectMove 占位语句已清理 |

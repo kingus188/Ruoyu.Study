@@ -15,7 +15,7 @@
 - 创建、查询、更新学生档案
 - 学生等级计算（基于分数映射）
 
-详细需求：[modules/StudentProfile/](./modules/StudentProfile/)
+详细需求：[StudentCreate](./modules/StudentProfile/StudentCreate/01-FEATURE.md) | [StudentQuery](./modules/StudentProfile/StudentQuery/01-FEATURE.md) | [StudentUpdate](./modules/StudentProfile/StudentUpdate/01-FEATURE.md) | [LevelCalculation](./modules/StudentProfile/LevelCalculation/01-FEATURE.md)
 
 ### 2.2 学生与 Identity 账户映射
 
@@ -23,7 +23,7 @@
 - 默认学生设置
 - 关联/解关联操作
 
-详细需求：[modules/StudentUserMapping/](./modules/StudentUserMapping/)
+详细需求：[UserStudentLink](./modules/StudentUserMapping/UserStudentLink/01-FEATURE.md)
 
 ### 2.3 学生开放学科
 
@@ -31,7 +31,7 @@
 - 设置学生开放学科及有效期
 - 查询学生开放学科
 
-详细需求：[modules/StudentOpenSubject/](./modules/StudentOpenSubject/)
+详细需求：[AvailableSubjectList](./modules/StudentOpenSubject/AvailableSubjectList/01-FEATURE.md) | [OpenSubjectSet](./modules/StudentOpenSubject/OpenSubjectSet/01-FEATURE.md) | [OpenSubjectQuery](./modules/StudentOpenSubject/OpenSubjectQuery/01-FEATURE.md)
 
 ### 2.4 图片上传与分析
 
@@ -41,14 +41,14 @@
 - VL 模型分析
 - 指纹定期清理
 
-详细需求：[modules/ImageUpload/](./modules/ImageUpload/)、[modules/VlImageAnalysis/](./modules/VlImageAnalysis/)
+详细需求：[ImageUploadSubmit](./modules/ImageUpload/ImageUploadSubmit/01-FEATURE.md) | [UploadRecordRevision](./modules/ImageUpload/UploadRecordRevision/01-FEATURE.md) | [ImageFingerprint](./modules/ImageUpload/ImageFingerprint/01-FEATURE.md) | [ImageRotation](./modules/ImageUpload/ImageRotation/01-FEATURE.md) | [VlAnalyzer](./modules/VlImageAnalysis/VlAnalyzer/01-FEATURE.md) | [FingerprintCleanup](./modules/ImageUpload/FingerprintCleanup/01-FEATURE.md)
 
 ### 2.5 OSS 对象管理
 
 - OSS 对象列表、移动、删除
 - 已注册路径查询（僵尸文件检测）
 
-详细需求：[modules/OssManagement/](./modules/OssManagement/)
+详细需求：[OssObjectList](./modules/OssManagement/OssObjectList/01-FEATURE.md) | [OssObjectMove](./modules/OssManagement/OssObjectMove/01-FEATURE.md) | [OssObjectDelete](./modules/OssManagement/OssObjectDelete/01-FEATURE.md) | [OssPathQuery](./modules/OssManagement/OssPathQuery/01-FEATURE.md)
 
 ## 3. 已移除的范围
 
@@ -86,7 +86,7 @@
 - 学生必须至少关联一个 Identity 账户
 - 一个账户可关联多个学生（多对多）
 - 上传记录是纯图片容器，不携带学科/年级分类
-- 一次上传最多 9 张图片
+- 一次上传建议不超过 9 张图片（VL 分析能力边界，服务端不做硬性数量限制）
 - 图片路径清空时自动删除整条记录
 
 数据库事实源：[database/](./database/README.md)

@@ -75,7 +75,7 @@ _logger.LogError($"Failed: {objectPath}");
 | `object_path` 为空 | `InvalidArgument` | `"object_path is required"` |
 | OSS 删除失败 | — | `BoolResponse.ErrorMessage = "Failed to delete object"` |
 | OSS 服务异常 | `Internal` | 由异常消息决定 |
-| Uploads 桶保护（待补充） | `InvalidArgument` | `"Cannot delete objects from Uploads bucket"` |
+| Uploads 桶保护（当前未实现） | `InvalidArgument` | `"Cannot delete objects from Uploads bucket"` |
 
 ### 3.2 BoolResponse 约定
 

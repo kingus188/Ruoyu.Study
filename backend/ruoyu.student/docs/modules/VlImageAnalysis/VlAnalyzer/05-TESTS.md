@@ -1,6 +1,6 @@
 # VlAnalyzer — 测试计划 (TESTS)
 
-测试工具：`xUnit + Moq`。现有测试文件：`test/Workers/UploadAnalysisWorkerTests.cs`（Worker 层测试）。VlUploadAnalyzer 的单元测试待补充。
+测试工具：`xUnit + Moq`。现有测试文件：`test/Services/VlUploadAnalyzerTests.cs`（VlUploadAnalyzer 单元测试）、`test/Workers/UploadAnalysisWorkerTests.cs`（Worker 层测试）。
 
 ## 单元测试 — Given-When-Then 格式
 

@@ -18,7 +18,8 @@
 
 **Identity**（`逻辑依赖：student 不主动调用 Identity API`）
 
-- [IdentityAccountMapping](./Identity/IdentityAccountMapping/01-FEATURE.md)
+- [IdentityContextResolution](./Identity/IdentityContextResolution/01-FEATURE.md)
+- [IdentityAccountBinding](./Identity/IdentityAccountBinding/01-FEATURE.md)
 
 **Mistake**（`student <-> mistake`）
 
@@ -34,8 +35,12 @@
 - [UserPortalImageUpload](./Portals/UserPortalImageUpload/01-FEATURE.md)
 - [UserPortalStudentContext](./Portals/UserPortalStudentContext/01-FEATURE.md)
 - [TeacherPortalStudentContext](./Portals/TeacherPortalStudentContext/01-FEATURE.md)
-- [AdminPortalStudentManagement](./Portals/AdminPortalStudentManagement/01-FEATURE.md)
-- [AdminPortalUploadRecordManagement](./Portals/AdminPortalUploadRecordManagement/01-FEATURE.md)
+- [AdminPortalStudentCrud](./Portals/AdminPortalStudentCrud/01-FEATURE.md)
+- [AdminPortalAccountBinding](./Portals/AdminPortalAccountBinding/01-FEATURE.md)
+- [AdminPortalOpenSubjectConfig](./Portals/AdminPortalOpenSubjectConfig/01-FEATURE.md)
+- [AdminPortalUploadRecordCrud](./Portals/AdminPortalUploadRecordCrud/01-FEATURE.md)
+- [AdminPortalManualAnalyze](./Portals/AdminPortalManualAnalyze/01-FEATURE.md)
+- [AdminPortalOssMaintenance](./Portals/AdminPortalOssMaintenance/01-FEATURE.md)
 - [TeacherPortalUploadAccess](./Portals/TeacherPortalUploadAccess/01-FEATURE.md)
 
 **Oss**（`student -> OSS`）

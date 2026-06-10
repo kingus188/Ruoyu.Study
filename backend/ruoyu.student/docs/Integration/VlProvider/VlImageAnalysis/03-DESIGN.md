@@ -31,7 +31,7 @@ backend/ruoyu.student/docs/Integration/VlProvider/VlImageAnalysis/
 ### 输入
 
 - `studentId`：学生 ID
-- `imagePaths`：1~9 张图片的 OSS 路径
+- `imagePaths`：图片的 OSS 路径（建议不超过 9 张，为 VL 分析能力边界）
 
 ### 输出（AnalysisResult）
 

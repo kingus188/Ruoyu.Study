@@ -21,7 +21,7 @@
 | [StudentProfile/](./StudentProfile/) | 学生档案管理 | StudentCreate, StudentQuery, StudentUpdate, LevelCalculation |
 | [StudentUserMapping/](./StudentUserMapping/) | 学生与 Identity 账户映射 | UserStudentLink |
 | [StudentOpenSubject/](./StudentOpenSubject/) | 学生开放学科 | AvailableSubjectList, OpenSubjectQuery, OpenSubjectSet |
-| [ImageUpload/](./ImageUpload/) | 图片上传记录与指纹 | UploadRecord, ImageRotation, ImageFingerprint, FingerprintCleanup |
+| [ImageUpload/](./ImageUpload/) | 图片上传记录与指纹 | ImageUploadSubmit, UploadRecordRevision, ImageRotation, ImageFingerprint, FingerprintCleanup |
 | [OssManagement/](./OssManagement/) | OSS 对象管理 | OssObjectList, OssObjectMove, OssObjectDelete, OssPathQuery |
 | [VlImageAnalysis/](./VlImageAnalysis/) | VL 图片分析 | VlAnalyzer, UploadAnalysisWorker, ManualAnalyze, MistakeIntegration |
 

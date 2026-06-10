@@ -11,7 +11,7 @@
     "files": [
       "src/Domain/Services/ImageUploadDomainService.cs"
     ],
-    "acceptance": "dotnet test --filter FullyQualifiedName~RotateUploadImageAsync+RotationZero 2>&1 || echo 'TODO: 需补齐测试后再次执行'",
+    "acceptance": "dotnet test --filter FullyQualifiedName~RotateUploadImageAsync 2>&1",
     "notes": "规范化逻辑必须在任何 I/O 之前，以避免无意义 OSS 下载；0° 的快速返回是重要优化项。"
   },
   {

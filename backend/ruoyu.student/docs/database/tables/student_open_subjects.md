@@ -30,3 +30,9 @@
 - 主键：`id`
 - 唯一约束：`(student_id, subject)`
 - 外键：`student_id` → `student_profile(id)` ON DELETE CASCADE
+
+## 业务规则
+
+- 每个学生每学科只有一条记录（数据库唯一约束保证）
+- **有效期合法性**：`open_end_date` 应 >= `open_start_date`，且查询时按当前日期过滤有效学科（业务层保证，非数据库约束）
+- `open_end_date` 为 NULL 表示永久有效

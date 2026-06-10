@@ -17,7 +17,7 @@ VlImageAnalysis — `ruoyu.student` 调用 VL Provider 对学生上传的图片�
 ## 关键验收条件摘要
 
 - AC-1：student 通过 `IUploadAnalyzer` 接口调用 VL Provider
-- AC-2：VL 分析将 1~9 张图片按错题分组，返回每组的 imageIndices、subject、grade、description
+- AC-2：VL 分析将图片按错题分组（建议不超过 9 张，为 VL 分析能力边界），返回每组的 imageIndices、subject、grade、description
 - AC-3：VL 未配置时使用 PlaceholderUploadAnalyzer，记录标记为 Completed 等待人工处理
 - AC-4：VL 分析失败时记录标记为 Failed，不影响其他记录处理
 - AC-5：请求支持重试，4xx 错误（非 429）不重试
