@@ -16,10 +16,10 @@ backend/
 │   │   └── RefreshTokenValidator.cs    # 刷新令牌验证
 │   ├── ClaimsResolver.cs               # Claims 构建
 │   ├── CallbackService.cs              # 回调权限注入
-│   ├── CallbackUrlValidator.cs         # 回调 URL 验证
 │   ├── Services/
 │   │   ├── TokenService.cs             # JWT 签发
 │   │   ├── GatewayValidationService.cs # 网关验证
+│   │   ├── CallbackUrlValidator.cs     # 回调 URL 验证
 │   │   ├── Sms/DbOtpService.cs         # OTP 验证
 │   │   └── WeChat/WechatApiClient.cs   # 微信 API 客户端
 │   ├── KeyManager.cs                   # RSA 密钥管理

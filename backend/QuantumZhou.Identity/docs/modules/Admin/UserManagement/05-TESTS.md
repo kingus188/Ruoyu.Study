@@ -29,6 +29,42 @@
 - **When** POST /api/admin/users/phone
 - **Then** 返回 200，创建 Account + UserLogin
 
+### UT-05 获取当前会话（有效 Cookie）
+
+- **Given** 用户已登录，Cookie 有效
+- **When** GET /api/admin/session/me
+- **Then** 返回 200，IsAuthenticated=true，包含 AccountId、Username、AdminUsernamesConfigured
+
+### UT-06 登出记录审计日志
+
+- **Given** 用户已登录
+- **When** POST /api/admin/session/logout
+- **Then** 签出 Cookie，AuditService 记录 action=admin_logout，返回 200
+
+### UT-07 查询用户列表（用户名过滤）
+
+- **Given** 数据库中存在用户名为 "testuser" 的用户
+- **When** GET /api/admin/users?username=test
+- **Then** 返回 200，结果中包含用户名含 "test" 的用户，每条记录包含 UserId/Username/Phone/IsActive/Remark/Nickname/CreatedAt/DisplayName
+
+### UT-08 修改备注用户不存在返回 404
+
+- **Given** userId 对应的用户不存在
+- **When** PATCH /api/admin/users/{userId}/remark { remark: "test" }
+- **Then** 返回 404
+
+### UT-09 修改昵称空字符串清除昵称
+
+- **Given** 用户存在且当前昵称为 "旧昵称"
+- **When** PATCH /api/admin/users/{userId}/nickname { nickname: "" }
+- **Then** 返回 200，Nickname 字段被清空
+
+### UT-10 禁用用户记录审计日志（含前后快照）
+
+- **Given** 用户存在且 IsActive=true
+- **When** PATCH /api/admin/users/{userId}/status { isActive: false }
+- **Then** 更新 IsActive=false，AuditService 记录审计日志，包含 before/after 快照（before: IsActive=true, after: IsActive=false）
+
 ## 遗漏的测试场景
 
 - 当前无 AdminController 的单元测试 [待补充]

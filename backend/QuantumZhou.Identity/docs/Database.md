@@ -1,5 +1,8 @@
 # Database Design
 
+> **已过时**：本文档缺少 `login_histories`、`audit_logs` 表以及 `accounts`、`refresh_tokens` 等表的新增字段。
+> 请以 [database/README.md](./database/README.md) 为唯一事实源，本文档仅作历史参考保留。
+
 ## Table Overview
 
 | Table Name | Description |
