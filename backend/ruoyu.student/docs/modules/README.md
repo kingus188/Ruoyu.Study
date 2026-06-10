@@ -29,7 +29,7 @@
 
 - 外部系统交互文档 → [Integration/](../Integration/README.md)
 - 数据库统一事实源 → [database/](../database/README.md)
-- 服务级总览 → [根目录文档](../README.md)
+- 服务级总览 → [overview/](../overview/README.md)
 
 ## 数据库依赖说明
 
