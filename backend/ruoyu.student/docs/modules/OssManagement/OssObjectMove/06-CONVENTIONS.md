@@ -155,7 +155,7 @@ _logger.LogError($"Failed: {sourcePath}");
 ## 6. 变更审批
 
 - 对 `MoveOssObject` gRPC 方法签名、proto 消息定义的任何变更，需要：
-  1. 更新本文件与 `SPEC.md` / `DESIGN.md`
+  1. 更新本文件与 `02-SPEC.md` / `03-DESIGN.md`
   2. 新增或调整对应的单元/集成测试，确保通过
 - 对路径转换规则的变更是重大变更，可能导致已移动对象的路径不一致，**必须提交单独设计评审**。
 - 对 `IOssService.CopyObjectAsync` / `DeleteAsync` 签名的变更属于 ruoyu.common 包，需跨仓库评审。

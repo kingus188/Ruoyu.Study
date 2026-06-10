@@ -5,12 +5,12 @@
 ```
 backend/ruoyu.student/
 ├── docs/modules/ImageUpload/ImageFingerprint/
-│   ├── FEATURE.md              ← 本功能的文档入口（本文档索引由 FEATURE.md 提供）
-│   ├── SPEC.md
-│   ├── DESIGN.md               ← 本文件
-│   ├── TASKS.md
-│   ├── TESTS.md
-│   └── CONVENTIONS.md
+│   ├── 01-FEATURE.md          ← 本功能的文档入口（本文档索引由 01-FEATURE.md 提供）
+│   ├── 02-SPEC.md
+│   ├── 03-DESIGN.md           ← 本文件
+│   ├── 04-TASKS.md
+│   ├── 05-TESTS.md
+│   └── 06-CONVENTIONS.md
 │
 ├── src/
 │   ├── Domain/

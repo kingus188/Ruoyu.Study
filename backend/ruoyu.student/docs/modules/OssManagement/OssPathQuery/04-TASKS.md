@@ -27,7 +27,7 @@
   {
     "id": "T03",
     "depends_on": [],
-    "action": "审查 proto 定义：确认 GetRegisteredOssPaths rpc、Empty 请求、GetRegisteredOssPathsResponse 消息定义与 DESIGN.md 2.1 节一致。",
+    "action": "审查 proto 定义：确认 GetRegisteredOssPaths rpc、Empty 请求、GetRegisteredOssPathsResponse 消息定义与 03-DESIGN.md 2.1 节一致。",
     "files": [
       "src/Contract/Protos/student.proto"
     ],

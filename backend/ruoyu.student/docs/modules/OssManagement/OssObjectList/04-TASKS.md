@@ -27,7 +27,7 @@
   {
     "id": "T03",
     "depends_on": ["T01"],
-    "action": "审查 proto 定义：确认 ListOssObjectsRequest、ListOssObjectsResponse、OssObjectInfo 消息定义与 DESIGN.md 2.1 节一致。",
+    "action": "审查 proto 定义：确认 ListOssObjectsRequest、ListOssObjectsResponse、OssObjectInfo 消息定义与 03-DESIGN.md 2.1 节一致。",
     "files": [
       "src/Contract/Protos/student.proto"
     ],

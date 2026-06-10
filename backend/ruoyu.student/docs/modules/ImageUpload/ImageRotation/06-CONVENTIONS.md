@@ -1,4 +1,4 @@
-# ImageRotation — 规范约定 (CONVENTIONS.md)
+# ImageRotation — 规范约定 (06-CONVENTIONS.md)
 
 ## 1. 命名约定
 
@@ -164,7 +164,7 @@
 
 ## 6. 变更审批
 
-- **`RotateUploadImageAsync` 方法签名**变更需同时更新 `SPEC.md`、`DESIGN.md` 并补测试。
+- **`RotateUploadImageAsync` 方法签名**变更需同时更新 `02-SPEC.md`、`03-DESIGN.md` 并补测试。
 - **加入新的依赖注入项**需要同步修改测试中 `_sut` 构造。
 - **修改"旧文件删除失败是否回滚数据库事务"的决策**是重要的一致性变更，需单独评审。
-- **允许的角度集合**目前为 {0, 90, 180, 270}；若要支持任意角度（如 45°），属于功能级变更，必须：新增 ImageSharp 处理逻辑、更新模型、补测试、更新 FEATURE / SPEC / DESIGN。
+- **允许的角度集合**目前为 {0, 90, 180, 270}；若要支持任意角度（如 45°），属于功能级变更，必须：新增 ImageSharp 处理逻辑、更新模型、补测试、更新 01-FEATURE / 02-SPEC / 03-DESIGN。

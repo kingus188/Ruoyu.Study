@@ -208,7 +208,7 @@ _logger.LogError($"Failed: {id}");
 ## 6. 变更审批
 
 - 对 `IImageFingerprintRepository` 接口签名、`ImageFingerprintModel` 公共字段的任何变更，需要：
-  1. 更新本文件与 `SPEC.md` / `DESIGN.md`
+  1. 更新本文件与 `02-SPEC.md` / `03-DESIGN.md`
   2. 新增或调整对应的单元/集成测试，确保通过
   3. 数据库结构变更必须通过 EF Core Migration，**禁止手工改表**
 - 对 `ComputeSha256Hash` 的算法调整是重大变更，会导致"历史指纹全部失效"，**必须提交单独设计评审**

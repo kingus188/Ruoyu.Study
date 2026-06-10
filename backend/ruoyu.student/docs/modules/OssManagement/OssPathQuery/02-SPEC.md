@@ -8,7 +8,7 @@ OssPathQuery 模块负责查询所有已在数据库中注册的 OSS 路径，�
 
 1. 获取所有已注册 OSS 路径（`GetRegisteredOssPaths`）
 
-相关用户故事见 [FEATURE.md](./01-FEATURE.md)。
+相关用户故事见 [01-FEATURE.md](./01-FEATURE.md)。
 
 ---
 

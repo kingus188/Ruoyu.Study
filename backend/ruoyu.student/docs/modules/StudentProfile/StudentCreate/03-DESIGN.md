@@ -29,15 +29,24 @@ backend/ruoyu.student/
 │   └── Services/
 │       └── StudentProfileDomainServiceTests.cs # 单元测试
 └── docs/modules/StudentProfile/StudentCreate/          # 本文档所在目录
-    ├── FEATURE.md
-    ├── SPEC.md
-    ├── DESIGN.md
-    ├── TASKS.md
-    ├── TESTS.md
-    └── CONVENTIONS.md
+    ├── 01-FEATURE.md
+    ├── 02-SPEC.md
+    ├── 03-DESIGN.md
+    ├── 04-TASKS.md
+    ├── 05-TESTS.md
+    └── 06-CONVENTIONS.md
 ```
 
 本功能依赖 `student_profile` 和 `student_user_mapping` 表，完整字段定义、索引和约束见 [database/tables/student_profile.md](../../../database/tables/student_profile.md) 和 [database/tables/student_user_mapping.md](../../../database/tables/student_user_mapping.md)。
+
+关键依赖项：
+
+- 表：`student_profile`、`student_user_mapping`
+- 核心字段（student_profile）：`name`、`grade`、`updated_at`
+- 核心字段（student_user_mapping）：`student_id`、`user_id`、`is_default`
+- 关键索引：`student_profile.name` 用于姓名查询、`student_user_mapping.user_id` 用于按用户查询关联学生
+- 外键：`student_user_mapping.student_id` → `student_profile(id)` ON DELETE CASCADE
+- 事务边界：学生档案创建与用户映射创建在同一 `SaveChangesAsync` 中提交
 
 ## 关键接口签名和数据结构定义
 

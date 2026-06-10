@@ -124,7 +124,7 @@
     "id": "T-10",
     "title": "文档一致性审查：FEATURE/SPEC/DESIGN 与代码一致",
     "type": "doc-review",
-    "description": "对比本目录 FEATURE.md、SPEC.md、DESIGN.md 中列出的保留期、批大小、启动延迟、循环间隔是否与实际代码一致；不一致处标记为缺陷。",
+    "description": "对比本目录 01-FEATURE.md、02-SPEC.md、03-DESIGN.md 中列出的保留期、批大小、启动延迟、循环间隔是否与实际代码一致；不一致处标记为缺陷。",
     "target": "docs/modules/ImageUpload/FingerprintCleanup/*.md vs src/Host/Services/ImageUpload/FingerprintCleanupWorker.cs",
     "checkpoints": [
       "保留期默认值与文档一致",

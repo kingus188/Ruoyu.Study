@@ -19,15 +19,23 @@ backend/ruoyu.student/
 │   └── Services/
 │       └── ImageUploadDomainServiceTests.cs        # 单元测试
 └── docs/modules/ImageUpload/UploadRecord/                  # 本文档所在目录
-    ├── FEATURE.md
-    ├── SPEC.md
-    ├── DESIGN.md
-    ├── TASKS.md
-    ├── TESTS.md
-    └── CONVENTIONS.md
+    ├── 01-FEATURE.md
+    ├── 02-SPEC.md
+    ├── 03-DESIGN.md
+    ├── 04-TASKS.md
+    ├── 05-TESTS.md
+    └── 06-CONVENTIONS.md
 ```
 
 本功能依赖 `image_upload_record` 表，完整字段定义、索引和约束见 [database/tables/image_upload_record.md](../../../database/tables/image_upload_record.md)。
+
+关键依赖项：
+
+- 表：`image_upload_record`
+- 核心字段：`student_id`、`status`、`image_paths`、`image_rotations`、`version`
+- 关键索引：`(student_id, status)` 用于按学生和状态筛选、`(status, updated_at)` 用于清理 Worker
+- 并发控制：`version` 使用 IsConcurrencyToken
+- 事务边界：上传记录状态变更与指纹写入在同一 `SaveChangesAsync` 中提交
 
 ## 关键接口签名和数据结构定义
 

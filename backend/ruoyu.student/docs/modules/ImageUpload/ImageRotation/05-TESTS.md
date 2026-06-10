@@ -1,4 +1,4 @@
-# ImageRotation — 测试计划 (TESTS.md)
+# ImageRotation — 测试计划 (05-TESTS.md)
 
 > 测试工具：**xUnit + Moq**
 > 目标：对 `RotateUploadImageAsync` 覆盖全部分支覆盖率 ≥ 90%；核心路径（合法 4 个角度、索引 × 成功 / 异常、旧文件删除、指纹替换）都有独立测试。

@@ -8,7 +8,7 @@ OssObjectDelete 模块负责删除指定的 OSS 对象及其关联的指纹数�
 
 1. 删除 OSS 对象及关联指纹（`DeleteOssObject`）
 
-相关用户故事见 [FEATURE.md](./01-FEATURE.md)。
+相关用户故事见 [01-FEATURE.md](./01-FEATURE.md)。
 
 ---
 

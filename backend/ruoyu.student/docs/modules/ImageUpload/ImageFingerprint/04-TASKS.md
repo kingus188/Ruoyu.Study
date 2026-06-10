@@ -7,7 +7,7 @@
   {
     "id": "T01",
     "depends_on": [],
-    "action": "审查 ImageFingerprintModel.cs：确认 ImageFingerprintModel / DuplicateImageInfo / ImageExistenceResult 字段名与类型与 DESIGN.md 2.1 节一致，确认 Hash 长度约定为 64 位小写 hex、StudentId 为字符串。",
+    "action": "审查 ImageFingerprintModel.cs：确认 ImageFingerprintModel / DuplicateImageInfo / ImageExistenceResult 字段名与类型与 03-DESIGN.md 2.1 节一致，确认 Hash 长度约定为 64 位小写 hex、StudentId 为字符串。",
     "files": [
       "src/Domain/Models/ImageFingerprintModel.cs"
     ],
@@ -17,7 +17,7 @@
   {
     "id": "T02",
     "depends_on": [],
-    "action": "审查 IImageFingerprintRepository.cs：确认 6 个公开方法签名与 DESIGN.md 2.2 节完全一致（AddRangeAsync / GetByHashesAndStudentIdAsync / RemoveByUploadRecordIdAsync / RemoveByOssPathAsync / ExistsByOssPathAsync / GetAllOssPathsAsync）。",
+    "action": "审查 IImageFingerprintRepository.cs：确认 6 个公开方法签名与 03-DESIGN.md 2.2 节完全一致（AddRangeAsync / GetByHashesAndStudentIdAsync / RemoveByUploadRecordIdAsync / RemoveByOssPathAsync / ExistsByOssPathAsync / GetAllOssPathsAsync）。",
     "files": [
       "src/Domain/Repositories/IImageFingerprintRepository.cs"
     ],
@@ -37,7 +37,7 @@
   {
     "id": "T04",
     "depends_on": [],
-    "action": "审查 StudentDbContext.cs：确认 ImageFingerprintEntity 的 (hash, student_id) 联合索引、upload_record_id 索引、以及 DeleteBehavior.Cascade 的外键配置与 SPEC.md 2.6 节一致。",
+    "action": "审查 StudentDbContext.cs：确认 ImageFingerprintEntity 的 (hash, student_id) 联合索引、upload_record_id 索引、以及 DeleteBehavior.Cascade 的外键配置与 02-SPEC.md 2.6 节一致。",
     "files": [
       "src/Database/StudentDbContext.cs"
     ],
@@ -125,7 +125,7 @@
       "tests/**/*ImageUpload*.cs"
     ],
     "acceptance": "dotnet test --collect:\"XPlat Code Coverage\" --filter 'FullyQualifiedName~ImageFingerprint|FullyQualifiedName~ImageUpload'",
-    "notes": "若覆盖率未达标，需要在 TESTS.md 中补齐对应场景并再次运行。"
+    "notes": "若覆盖率未达标，需要在 05-TESTS.md 中补齐对应场景并再次运行。"
   }
 ]
 ```

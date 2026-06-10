@@ -8,7 +8,7 @@ OssObjectMove 模块负责将 OSS 对象从一个位置移动到指定桶，采�
 
 1. 移动 OSS 对象（`MoveOssObject`）
 
-相关用户故事见 [FEATURE.md](./01-FEATURE.md)。
+相关用户故事见 [01-FEATURE.md](./01-FEATURE.md)。
 
 ---
 

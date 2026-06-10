@@ -155,6 +155,6 @@ _logger.LogError($"Failed: {objectPath}");
 ## 6. 变更审批
 
 - 对 `DeleteOssObject` gRPC 方法签名、proto 消息定义的任何变更，需要：
-  1. 更新本文件与 `SPEC.md` / `DESIGN.md`
+  1. 更新本文件与 `02-SPEC.md` / `03-DESIGN.md`
   2. 新增或调整对应的单元/集成测试，确保通过
 - 补充 Uploads 桶保护校验为重要安全变更，需单独评审。

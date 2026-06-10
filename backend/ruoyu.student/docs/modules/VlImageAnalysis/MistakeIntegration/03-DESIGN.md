@@ -9,12 +9,12 @@ backend/ruoyu.student/
 │       ├── IMistakeSubmitter.cs             # 接口定义 + GrpcMistakeSubmitter 实现
 │       └── UploadAnalysisWorker.cs          # 调用方
 └── docs/modules/VlImageAnalysis/MistakeIntegration/  # 本文档所在目录
-    ├── FEATURE.md
-    ├── SPEC.md
-    ├── DESIGN.md
-    ├── TASKS.md
-    ├── TESTS.md
-    └── CONVENTIONS.md
+    ├── 01-FEATURE.md
+    ├── 02-SPEC.md
+    ├── 03-DESIGN.md
+    ├── 04-TASKS.md
+    ├── 05-TESTS.md
+    └── 06-CONVENTIONS.md
 
 backend/ruoyu.mistake/                       # Mistake 服务端（跨项目）
 ├── src/Service/

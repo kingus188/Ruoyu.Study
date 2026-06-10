@@ -98,7 +98,7 @@
       "tests/**/*Fingerprint*.cs"
     ],
     "acceptance": "dotnet test --collect:\"XPlat Code Coverage\" --filter 'FullyQualifiedName~ImageUpload | FullyQualifiedName~ImageFingerprint'",
-    "notes": "若覆盖率报告显示 ImageRotation 分支 < 80%，回到 TESTS.md 补齐对应场景。"
+    "notes": "若覆盖率报告显示 ImageRotation 分支 < 80%，回到 05-TESTS.md 补齐对应场景。"
   }
 ]
 ```

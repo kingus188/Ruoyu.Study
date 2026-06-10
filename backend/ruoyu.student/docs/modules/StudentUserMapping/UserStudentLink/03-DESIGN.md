@@ -33,6 +33,14 @@ backend/ruoyu.student/
 
 本功能依赖 `student_user_mapping` 表，完整字段定义、索引和约束见 [database/tables/student_user_mapping.md](../../../database/tables/student_user_mapping.md)。
 
+关键依赖项：
+
+- 表：`student_user_mapping`
+- 核心字段：`student_id`、`user_id`、`is_default`
+- 关键索引：`(student_id, user_id)` 复合主键、`user_id` 用于按用户查询关联学生
+- 外键：`student_id` → `student_profile(id)` ON DELETE CASCADE
+- 事务边界：映射变更与默认学生切换在同一 `SaveChangesAsync` 中提交
+
 ## 关键接口签名和数据结构定义
 
 ### 领域模型

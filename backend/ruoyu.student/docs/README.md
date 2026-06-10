@@ -38,7 +38,7 @@
 |------|------|
 | [Requirements.md](./Requirements.md) | 服务范围级需求（已精简，详细需求见 modules/） |
 | [Design.md](./Design.md) | 服务级架构与设计（已精简，详细设计见 modules/） |
-| [database.md](./database.md) | 旧版数据库文档（已由 database/ 目录替代） |
+| [database/](./database/README.md) | 数据库事实源（表结构、关系、迁移） |
 
 ## 阅读建议
 

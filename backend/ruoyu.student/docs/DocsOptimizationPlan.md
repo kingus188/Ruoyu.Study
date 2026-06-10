@@ -626,11 +626,11 @@ OssPathQuery/03-DESIGN.md 中的 `image_fingerprint` 引用是使用说明（查
 - Integration/VlProvider 中的旧路径已修正
 - 无"README 有但目录没有"或"目录有但 README 没有"的情况
 
-### 10.7 仍暂未处理的问题
+### 10.7 收口完成情况
 
-| 问题 | 原因 |
+| 问题 | 状态 | 说明 |
 |------|------|
-| `DataOwnership.md` 仍引用 `database.md` 旧入口 | 根目录大部分入口已切到 `database/`，但该文档尚未同步，容易让读者回到过渡页 |
-| `modules/` 下部分文档正文仍保留 `FEATURE.md` / `SPEC.md` / `TASKS.md` / `TESTS.md` / `CONVENTIONS.md` 旧命名 | 文件实体已统一为 `01-06` 命名，但正文目录树、说明文字、自引用链接尚未全部同步 |
-| modules/ 下部分 DESIGN 文档尚未统一“数据库依赖说明”写法 | 仅收缩了已有完整字段表的 6 个文件；其余文件虽无明显重复，但格式仍未完全统一 |
-| `database.md` 仍作为过渡入口保留 | 避免外部引用突然断链，待所有引用方确认迁移后可删除 |
+| `DataOwnership.md` 仍引用 `database.md` 旧入口 | ✅ 已收口 | 已改为指向 `database/README.md` |
+| `modules/` 下部分文档正文仍保留旧命名 | ✅ 已收口 | 全量清理完成：链接、目录树、显示文本、正文引用均已统一为 `01-06` 编号命名 |
+| modules/ 下部分 DESIGN 文档数据库依赖说明格式未统一 | ✅ 已收口 | 6 个有数据库依赖的 03-DESIGN.md 已统一为"摘要行 + 关键依赖项列表 + database/ 链接"格式 |
+| `database.md` 仍作为过渡入口保留 | ✅ 可退场 | docs 目录内已无功能性文档链接到 `database.md`，仅本计划文档有历史性引用；可安全删除 |

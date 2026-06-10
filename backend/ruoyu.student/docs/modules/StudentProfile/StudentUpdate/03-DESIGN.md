@@ -29,12 +29,12 @@ backend/ruoyu.student/
 │   └── Services/
 │       └── StudentProfileDomainServiceTests.cs # 单元测试
 └── docs/modules/StudentProfile/StudentUpdate/          # 本文档所在目录
-    ├── FEATURE.md
-    ├── SPEC.md
-    ├── DESIGN.md
-    ├── TASKS.md
-    ├── TESTS.md
-    └── CONVENTIONS.md
+    ├── 01-FEATURE.md
+    ├── 02-SPEC.md
+    ├── 03-DESIGN.md
+    ├── 04-TASKS.md
+    ├── 05-TESTS.md
+    └── 06-CONVENTIONS.md
 ```
 
 PostgreSQL 表 `student_profile` 列：`id (uuid, PK)`, `name (varchar(100), NOT NULL)`, `grade (int)`, `created_at (timestamptz)`, `updated_at (timestamptz, ConcurrencyCheck)`。

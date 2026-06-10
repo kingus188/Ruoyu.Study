@@ -33,6 +33,14 @@ backend/ruoyu.student/
 
 本功能依赖 `student_open_subjects` 表，完整字段定义、索引和约束见 [database/tables/student_open_subjects.md](../../../database/tables/student_open_subjects.md)。
 
+关键依赖项：
+
+- 表：`student_open_subjects`
+- 核心字段：`student_id`、`subject`、`open_start_date`、`open_end_date`
+- 关键索引：`(student_id, subject)` 唯一约束、`(student_id, open_start_date, open_end_date)` 用于日期范围查询
+- 外键：`student_id` → `student_profile(id)` ON DELETE CASCADE
+- 事务边界：只读查询，无写入事务
+
 ## 关键接口签名和数据结构定义
 
 ### 领域模型

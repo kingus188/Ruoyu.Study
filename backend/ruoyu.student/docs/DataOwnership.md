@@ -109,6 +109,6 @@
 
 ## 与当前文档的关系
 
-- 表结构细节见 [database.md](./database.md)
+- 表结构细节见 [database/](./database/README.md)
 - 集成边界见 [Integration.md](./Integration.md)
 - 时序链路见 [KeyFlows.md](./KeyFlows.md)

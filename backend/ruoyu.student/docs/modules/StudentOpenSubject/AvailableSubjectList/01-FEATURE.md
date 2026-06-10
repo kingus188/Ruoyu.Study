@@ -26,8 +26,8 @@
 
 ## 文档索引
 
-- [SPEC.md](./02-SPEC.md) — 详细需求与验收标准清单
-- [DESIGN.md](./03-DESIGN.md) — 架构设计、接口签名与数据流
-- [TASKS.md](./04-TASKS.md) — 开发/验证任务列表
-- [TESTS.md](./05-TESTS.md) — 单元测试与集成测试计划
-- [CONVENTIONS.md](./06-CONVENTIONS.md) — 约定与规范
+- [02-SPEC.md](./02-SPEC.md) — 详细需求与验收标准清单
+- [03-DESIGN.md](./03-DESIGN.md) — 架构设计、接口签名与数据流
+- [04-TASKS.md](./04-TASKS.md) — 开发/验证任务列表
+- [05-TESTS.md](./05-TESTS.md) — 单元测试与集成测试计划
+- [06-CONVENTIONS.md](./06-CONVENTIONS.md) — 约定与规范

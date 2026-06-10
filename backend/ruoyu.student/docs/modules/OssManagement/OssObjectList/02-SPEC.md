@@ -8,7 +8,7 @@ OssObjectList 模块负责列出指定 OSS 存储桶中的所有对象，返回�
 
 1. 按桶类型列出对象（`ListOssObjects`）
 
-相关用户故事见 [FEATURE.md](./01-FEATURE.md)。
+相关用户故事见 [01-FEATURE.md](./01-FEATURE.md)。
 
 ---
 

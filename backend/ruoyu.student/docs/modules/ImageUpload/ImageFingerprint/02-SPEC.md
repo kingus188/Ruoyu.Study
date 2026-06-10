@@ -13,7 +13,7 @@ ImageFingerprint 模块负责为每位学生上传的图片生成基于 SHA256 �
 5. 按 OSS 路径移除指纹（`RemoveByOssPathAsync`）
 6. 图片存在性预检（`CheckImagesExistAsync`，Domain Service 公开方法）
 
-相关用户故事见 [FEATURE.md](./FEATURE.md)。
+相关用户故事见 [01-FEATURE.md](./01-FEATURE.md)。
 
 ---
 
