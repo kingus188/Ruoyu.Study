@@ -152,10 +152,180 @@ public class AuthControllerTests : TestBase
     }
 
     [Fact]
+    public async Task SmsLogin_IdentityServiceFails_ReturnsFailure()
+    {
+        // Arrange
+        var loginRequest = new SmsLoginRequest { Phone = "13800138000", Code = "123456" };
+
+        var tokenResponse = new TokenResponse
+        {
+            Success = false,
+            Message = "验证码错误"
+        };
+
+        Factory.MockAuthClient
+            .Setup(x => x.GetTokenAsync(
+                It.IsAny<GetTokenRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(tokenResponse));
+
+        // Act
+        var response = await Client.PostAsJsonAsync("/api/auth/sms-login", loginRequest);
+
+        // Assert
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        result.Should().NotBeNull();
+        result!.Success.Should().BeFalse();
+        result.Message.Should().Be("验证码错误");
+    }
+
+    [Fact]
+    public async Task SmsLogin_IdentityServiceRpcException_Returns502()
+    {
+        // Arrange
+        var loginRequest = new SmsLoginRequest { Phone = "13800138000", Code = "123456" };
+
+        Factory.MockAuthClient
+            .Setup(x => x.GetTokenAsync(
+                It.IsAny<GetTokenRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+
+        // Act
+        var response = await Client.PostAsJsonAsync("/api/auth/sms-login", loginRequest);
+
+        // Assert
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadGateway);
+    }
+
+    [Fact]
+    public async Task SmsLogin_StudentServiceFails_ReturnsSuccessWithNoStudents()
+    {
+        // Arrange
+        var loginRequest = new SmsLoginRequest { Phone = "13800138000", Code = "123456" };
+
+        var tokenResponse = new TokenResponse
+        {
+            Success = true,
+            Message = "Success",
+            AccessToken = "test-access-token",
+            RefreshToken = "test-refresh-token",
+            ExpiresIn = 3600,
+            ExpiresAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            UserInfo = new QuantumZhou.Identity.Contract.Protos.UserInfo
+            {
+                UserId = "test-user-id",
+                Username = "test-user",
+                AuthMethod = "sms"
+            }
+        };
+
+        Factory.MockAuthClient
+            .Setup(x => x.GetTokenAsync(
+                It.IsAny<GetTokenRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(tokenResponse));
+
+        Factory.MockStudentManagementClient
+            .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
+                It.IsAny<GetStudentsByAccountIdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+
+        // Act
+        var response = await Client.PostAsJsonAsync("/api/auth/sms-login", loginRequest);
+
+        // Assert
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        result.Should().NotBeNull();
+        result!.Success.Should().BeTrue();
+        result.HasStudent.Should().BeFalse();
+        result.Students.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SmsLogin_EmptyPhoneAndCode_ReturnsBadRequest()
+    {
+        // Arrange
+        var loginRequest = new SmsLoginRequest { Phone = "", Code = "" };
+
+        // Act
+        var response = await Client.PostAsJsonAsync("/api/auth/sms-login", loginRequest);
+
+        // Assert
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Me_StudentServiceFails_ReturnsSuccessWithNoStudents()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+
+        Factory.MockStudentManagementClient
+            .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
+                It.IsAny<GetStudentsByAccountIdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+
+        // Act
+        var response = await Client.GetAsync("/api/auth/me");
+
+        // Assert
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        result.Should().NotBeNull();
+        result!.Success.Should().BeTrue();
+        result.HasStudent.Should().BeFalse();
+        result.Students.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task CheckTeacher_WithValidToken_ReturnsResult()
     {
         // Arrange
         SetupAuthenticatedClient();
+
+        // Act
+        var response = await Client.GetAsync("/api/auth/check-teacher");
+
+        // Assert
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        result.GetProperty("isTeacher").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CheckTeacher_WithoutUserId_ReturnsNotTeacher()
+    {
+        // Arrange - authenticated but no userId claim
+        var claims = new[]
+        {
+            new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Name, "test-user"),
+        };
+        var key = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(
+            System.Text.Encoding.UTF8.GetBytes("a-very-long-secret-key-for-testing-purposes-only"));
+        var creds = new Microsoft.IdentityModel.Tokens.SigningCredentials(key, Microsoft.IdentityModel.Tokens.SecurityAlgorithms.HmacSha256);
+        var token = new System.IdentityModel.Tokens.Jwt.JwtSecurityToken(
+            issuer: "QuantumZhou.Identity",
+            audience: "QuantumZhou.microservices",
+            claims: claims,
+            expires: DateTime.Now.AddHours(24),
+            signingCredentials: creds);
+        var tokenString = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().WriteToken(token);
+        Client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", tokenString);
 
         // Act
         var response = await Client.GetAsync("/api/auth/check-teacher");

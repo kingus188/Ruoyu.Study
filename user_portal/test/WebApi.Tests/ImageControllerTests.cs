@@ -4,6 +4,8 @@ using Grpc.Core;
 using Moq;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Contract.Protos;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using WebApi.Models;
 using WebApi.Services;
 using Xunit;
@@ -188,6 +190,168 @@ public class ImageControllerTests : TestBase
     }
 
     [Fact]
+    public async Task UploadPart_WithoutFile_ReturnsBadRequest()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+
+        var content = new MultipartFormDataContent();
+
+        // Act
+        var response = await Client.PostAsync("/api/image/upload-part", content);
+
+        // Assert
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Upload_WithInvalidPartId_ReturnsBadRequest()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+
+        var request = new ImageUploadCommitRequest
+        {
+            StudentId = "student-1",
+            PartIds = new List<string> { "../invalid" }
+        };
+
+        // Act
+        var response = await Client.PostAsJsonAsync("/api/image/upload", request);
+
+        // Assert
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Upload_ServiceUnavailable_Returns502()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+
+        var request = new ImageUploadCommitRequest
+        {
+            StudentId = "student-1",
+            PartIds = new List<string> { "part1" }
+        };
+
+        Factory.MockStudentLearningClient
+            .Setup(x => x.UploadImagesByPathsAsync(
+                It.IsAny<UploadImagesByPathsRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+
+        // Act
+        var response = await Client.PostAsJsonAsync("/api/image/upload", request);
+
+        // Assert
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadGateway);
+    }
+
+    [Fact]
+    public async Task Upload_WithoutPartIds_ReturnsBadRequest()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+
+        var request = new ImageUploadCommitRequest
+        {
+            StudentId = "student-1",
+            PartIds = new List<string>()
+        };
+
+        // Act
+        var response = await Client.PostAsJsonAsync("/api/image/upload", request);
+
+        // Assert
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task CheckImages_WithoutStudentId_ReturnsBadRequest()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+
+        var request = new CheckImagesRequest
+        {
+            StudentId = "",
+            ImageHashes = new List<string> { "hash1" }
+        };
+
+        // Act
+        var response = await Client.PostAsJsonAsync("/api/image/check-images", request);
+
+        // Assert
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task CheckImages_WithoutHashes_ReturnsBadRequest()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+
+        var request = new CheckImagesRequest
+        {
+            StudentId = "student-1",
+            ImageHashes = new List<string>()
+        };
+
+        // Act
+        var response = await Client.PostAsJsonAsync("/api/image/check-images", request);
+
+        // Assert
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task GetImage_WithSizeSmall_ReturnsThumbnail()
+    {
+        // Arrange - create a valid JPEG image
+        var testImagePath = "test/image.jpg";
+        var testImageData = CreateValidJpegData(800, 600);
+
+        Factory.MockOssService
+            .Setup(x => x.ObjectExistsAsync(testImagePath))
+            .ReturnsAsync(true);
+
+        Factory.MockOssService
+            .Setup(x => x.DownloadAsync(testImagePath))
+            .ReturnsAsync(new MemoryStream(testImageData));
+
+        // Act
+        var response = await Client.GetAsync($"/api/image?path={Uri.EscapeDataString(testImagePath)}&size=small");
+
+        // Assert - should return some content (thumbnail or original if too small)
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task GetImage_WithMissingPath_ReturnsBadRequest()
+    {
+        // Arrange
+        // Act
+        var response = await Client.GetAsync("/api/image");
+
+        // Assert
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task GetImage_WithPathStartingWithSlash_ReturnsBadRequest()
+    {
+        // Arrange
+        // Act
+        var response = await Client.GetAsync("/api/image?path=/etc/passwd");
+
+        // Assert
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task GetImage_WithNonExistentPath_ReturnsNotFound()
     {
         // Arrange
@@ -202,5 +366,13 @@ public class ImageControllerTests : TestBase
 
         // Assert
         response.StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound);
+    }
+
+    private static byte[] CreateValidJpegData(int width, int height)
+    {
+        using var image = new Image<Rgb24>(width, height);
+        using var ms = new MemoryStream();
+        image.SaveAsJpeg(ms);
+        return ms.ToArray();
     }
 }
