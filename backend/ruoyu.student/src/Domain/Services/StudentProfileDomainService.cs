@@ -98,6 +98,13 @@ public class StudentProfileDomainService
         return true;
     }
 
+    public static Level CalculateLevel(int score)
+    {
+        if (score < 90) return Level.Low;
+        if (score < 120) return Level.Medium;
+        return Level.High;
+    }
+
     public async Task<(List<StudentProfileModel> Items, int TotalCount)> ListAsync(string? nameFilter, Grade? gradeFilter, int page, int pageSize)
     {
         var (items, totalCount) = await _repository.ListAsync(nameFilter, gradeFilter, page, pageSize).ConfigureAwait(false);

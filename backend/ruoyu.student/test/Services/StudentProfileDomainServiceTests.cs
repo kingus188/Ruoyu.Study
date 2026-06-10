@@ -240,4 +240,46 @@ public class StudentProfileDomainServiceTests
         Assert.Single(items[0].UserIds);
         Assert.Equal(2, items[1].UserIds.Count);
     }
+
+    [Theory]
+    [InlineData(0, Level.Low)]
+    [InlineData(50, Level.Low)]
+    [InlineData(89, Level.Low)]
+    public void CalculateLevel_ScoreBelow90_ShouldReturnLow(int score, Level expected)
+    {
+        var result = StudentProfileDomainService.CalculateLevel(score);
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData(90, Level.Medium)]
+    [InlineData(100, Level.Medium)]
+    [InlineData(119, Level.Medium)]
+    public void CalculateLevel_Score90To119_ShouldReturnMedium(int score, Level expected)
+    {
+        var result = StudentProfileDomainService.CalculateLevel(score);
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData(120, Level.High)]
+    [InlineData(150, Level.High)]
+    [InlineData(999, Level.High)]
+    public void CalculateLevel_ScoreAbove120_ShouldReturnHigh(int score, Level expected)
+    {
+        var result = StudentProfileDomainService.CalculateLevel(score);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void CalculateLevel_Idempotent_ShouldReturnSameResult()
+    {
+        var score = 100;
+        var result1 = StudentProfileDomainService.CalculateLevel(score);
+        var result2 = StudentProfileDomainService.CalculateLevel(score);
+        var result3 = StudentProfileDomainService.CalculateLevel(score);
+        Assert.Equal(result1, result2);
+        Assert.Equal(result2, result3);
+        Assert.Equal(Level.Medium, result1);
+    }
 }

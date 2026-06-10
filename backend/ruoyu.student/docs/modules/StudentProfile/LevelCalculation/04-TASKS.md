@@ -1,8 +1,6 @@
-# LevelCalculation — 任务清单 (TASKS) **[待实现]**
+# LevelCalculation — 任务清单 (TASKS) **[已完成]**
 
-> **实现状态**：仅 IMPL-01（Level 枚举）已完成，其余任务均未开始。`StudentProfileDomainService` 中无 `CalculateLevel` 方法，无测试代码。
-
-> 说明：本功能代码待实现，下列任务为 **开发与验证** 任务。
+> **实现状态**：所有任务已完成。`StudentProfileDomainService.CalculateLevel` 已实现，单元测试全部通过。
 
 ```json
 [
@@ -22,25 +20,25 @@
     "files": ["src/Domain/Services/StudentProfileDomainService.cs"],
     "acceptance": "dotnet build；方法签名与 DESIGN 一致。",
     "notes": "方法可为同步方法，无需 Async 后缀（纯计算）。",
-    "status": "❌ 待实现"
+    "status": "✅ 已完成"
   },
   {
     "id": "TEST-01",
     "depends_on": ["IMPL-02"],
     "action": "执行等级计算测试：传入分数 0/50/89 断言返回 Level.Low，传入 90/100/119 断言返回 Level.Medium，传入 120/150/999 断言返回 Level.High。",
-    "files": ["test/Services/LevelCalculationTests.cs"],
-    "acceptance": "dotnet test --filter FullyQualifiedName~LevelCalculationTests",
-    "notes": "边界值 89/90/119/120 必须覆盖。",
-    "status": "❌ 待实现"
+    "files": ["test/Services/StudentProfileDomainServiceTests.cs"],
+    "acceptance": "dotnet test --filter FullyQualifiedName~CalculateLevel",
+    "notes": "边界值 89/90/119/120 必须覆盖。测试写入已有 StudentProfileDomainServiceTests.cs。",
+    "status": "✅ 已完成"
   },
   {
     "id": "TEST-02",
     "depends_on": ["TEST-01"],
     "action": "执行幂等性测试：对同一分数连续调用多次，断言结果一致。",
-    "files": ["test/Services/LevelCalculationTests.cs"],
-    "acceptance": "dotnet test --filter FullyQualifiedName~LevelCalculationTests_Idempotent",
+    "files": ["test/Services/StudentProfileDomainServiceTests.cs"],
+    "acceptance": "dotnet test --filter FullyQualifiedName~CalculateLevel_Idempotent",
     "notes": "",
-    "status": "❌ 待实现"
+    "status": "✅ 已完成"
   },
   {
     "id": "BUILD-01",
@@ -49,7 +47,7 @@
     "files": ["backend/ruoyu.student/*.sln", "backend/ruoyu.student/src/**/*.cs", "backend/ruoyu.student/test/**/*.cs"],
     "acceptance": "dotnet test --configuration Release --filter FullyQualifiedName~LevelCalculation",
     "notes": "必须零警告，无测试失败。",
-    "status": "❌ 待实现"
+    "status": "✅ 已完成"
   }
 ]
 ```
