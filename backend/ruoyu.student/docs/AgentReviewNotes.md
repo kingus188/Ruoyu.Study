@@ -2,23 +2,21 @@
 
 ## 1. 本轮任务范围
 
-对 `ruoyu.student` 服务文档进行结构性重组：将散落在 `docs/` 根目录的总览类正式文档收拢到 `docs/overview/`，将过程性文档归档到 `docs/temp/`，确保根目录只保留薄入口和审阅记录。
+确保所有文档自解释（原则 20）：目录职责、阅读顺序、功能点定位方式、上下级关系必须由 README.md 和各级目录 README 自身说清楚，不依赖外部执行提示词补充说明。
 
-本轮在之前两轮的基础上执行，之前已完成的代码扫描、文档准确性修正、功能点文档整理均保持不变。
+本轮在之前三轮的基础上执行，之前已完成的代码扫描、文档准确性修正、功能点文档整理、目录结构重组均保持不变。
 
 ## 2. 已完成的文档调整
 
-### 结构性调整（本轮新增）
+### 自解释性增强（本轮新增）
 
 | 调整 | 说明 |
 |------|------|
-| 创建 `docs/overview/` 目录 | 收拢原先散落在根目录的 7 份总览文档 |
-| 迁移 7 份总览文档到 `overview/` | SystemContext.md、Integration.md、KeyFlows.md、DataOwnership.md、Requirements.md、Design.md、DotNetCodingPolicy.md |
-| 创建 `overview/README.md` | 总览文档索引，含阅读建议和跨目录链接 |
-| 重写 `docs/README.md` | 从详细索引改为薄根入口，只导航到 overview/ 和各子目录 |
-| 修复所有相对链接 | overview/ 内文档的 `./Integration/` → `../Integration/` 等；子目录文档引用总览文档时加 `overview/` 前缀 |
-| 创建 `docs/temp/` 目录 | 归档过程性文档 |
-| 迁移 DocsOptimizationPlan.md | 从根目录移至 `temp/`，已完成的过程文档不再散落在根目录 |
+| 重写 `docs/README.md` | 新增"目录职责"表格（负责/不负责）、"信息查找规则"节；服务定位说明 |
+| 重写 `overview/README.md` | 新增"本目录职责"/"本目录不负责"节；文档索引增加"何时查阅"列 |
+| 重写 `modules/README.md` | 新增组织方式树形图、6 件套各文件职责表（回答什么问题/何时查阅） |
+| 重写 `Integration/README.md` | 同上；每个交互点增加一句话说明 |
+| 重写 `development/README.md` | 新增"何时来这里 vs 去模块文档"判断指引；主题文件增加"何时查阅"列 |
 
 ### 之前已完成的调整（保持不变）
 

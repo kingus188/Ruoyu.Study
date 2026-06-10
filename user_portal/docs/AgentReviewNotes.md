@@ -9,6 +9,7 @@
 - 索引与导航文档
 - 第二轮优化：瘦身顶层文档、新增 development/ 目录、优化 Integration/ 导航
 - **第三轮优化**：将根目录散落的总览文档收拢到 `overview/`，根目录只保留薄入口和过程性文档
+- **第四轮优化**：增强所有 README 的自解释性，确保 Agent 无需外部提示词即可理解目录职责、阅读路径和功能点定位方式
 
 ## 2. 已完成的文档调整
 
@@ -56,6 +57,17 @@
 | 修复 | overview/Design.md | `./modules/` → `../modules/` |
 | 修复 | Integration/README.md | `../Integration.md` → `../overview/Integration.md` |
 | 重写 | docs/README.md | 薄入口，只导航到子目录 |
+
+### 第四轮：增强自解释性（6 个 README 重写）
+
+| 变更 | 文件 | 说明 |
+|------|------|------|
+| 重写 | docs/README.md | 增加服务定位、目录职责边界表、功能点分布表、根目录约定 |
+| 重写 | overview/README.md | 增加本目录与 modules/Integration/ 的关系说明、读完后的下钻目标列 |
+| 重写 | modules/README.md | 增加"如何定位功能点"步骤、6 件套查阅时机 |
+| 重写 | Integration/README.md | 增加"本目录的定位"说明、功能级详情链接列 |
+| 重写 | development/README.md | 增加本目录与 modules/ 的边界说明 |
+| 重写 | database/README.md | 增加与 DataOwnership.md 的关系说明 |
 
 ### 保留的旧文档
 

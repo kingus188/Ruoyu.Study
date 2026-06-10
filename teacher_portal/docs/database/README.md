@@ -32,3 +32,9 @@ teacher_accounts (1) ----< (N) teacher_subjects
 ## 已移除的表
 
 当前无已移除的表。
+
+## 引用方式
+
+模块文档中引用数据库表时，使用相对链接指向本目录：
+- 表结构：`[teacher_accounts](../../database/tables/teacher_accounts.md)`（从 modules/ 引用时）
+- 迁移历史：`[migrations.md](../../database/migrations.md)`

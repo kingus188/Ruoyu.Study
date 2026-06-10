@@ -14,6 +14,10 @@ User Portal 是一个纯 BFF（Backend for Frontend）服务，不包含 DbConte
 
 如需查看数据库结构，请参阅各下游服务的文档。
 
+## 与 DataOwnership.md 的关系
+
+本目录声明"不拥有数据库"这一事实。[overview/DataOwnership.md](../overview/DataOwnership.md) 则从服务视角说明数据主责、引用边界和双写禁区。两者互补，不重复。
+
 ## 本目录角色
 
 本目录仅作为占位，明确声明 User Portal 不持有数据。`tables/` 目录为空。

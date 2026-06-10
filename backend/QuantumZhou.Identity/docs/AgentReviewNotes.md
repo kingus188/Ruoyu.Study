@@ -2,35 +2,44 @@
 
 ## 1. 本轮任务范围
 
-对 QuantumZhou.Identity 项目的 docs 目录进行重组优化：
-- 将散落在 `docs/` 根目录的总览类正式文档收拢到 `docs/overview/` 目录
-- 更新 `docs/README.md` 为薄入口，只负责导航
-- 修复因迁移导致的相对链接
-- 确保文档结构与规范要求一致
+对 QuantumZhou.Identity 项目的 docs 目录进行全面整理和优化：
+- 将散落在 `docs/` 根目录的总览类正式文档收拢到 `docs/overview/`
+- 与代码交叉验证所有数据库表文档、总览文档和功能点文档
+- 新增 `docs/development/` 目录承载跨模块开发执行信息
+- 更新所有导航和索引
 
 ## 2. 已完成的文档调整
 
-### 目录重组
+### 目录结构重组
 
 | 操作 | 说明 |
 |------|------|
-| 新增 `docs/overview/` 目录 | 收拢原先散落在根目录的总览类正式文档 |
-| 迁移 SystemContext.md → overview/ | 服务定位、上下游调用关系 |
-| 迁移 Integration.md → overview/ | 集成矩阵、失败语义 |
-| 迁移 KeyFlows.md → overview/ | 5 个关键流程时序图 |
-| 迁移 DataOwnership.md → overview/ | 数据主责、引用边界 |
-| 迁移 Requirements.md → overview/ | 服务级需求摘要 |
-| 迁移 Design.md → overview/ | 服务级架构 |
-| 迁移 DotNetCodingPolicy.md → overview/ | .NET 编码规范 |
-| 新增 overview/README.md | 总览文档索引 |
-| 更新 docs/README.md | 改为薄入口，只负责导航 |
-| 删除根目录旧文件 | 已迁移的 7 个文件从根目录删除 |
+| 迁移 7 份总览文档 → `docs/overview/` | SystemContext、Integration、KeyFlows、DataOwnership、Requirements、Design、DotNetCodingPolicy |
+| 新增 `docs/overview/README.md` | 总览文档索引 |
+| 更新 `docs/README.md` | 改为薄入口，只负责导航 |
+| 新增 `docs/development/` 目录 | 本地启动、配置参考、验证方法 |
+| 新增 `docs/development/README.md` | 开发执行支持入口 |
+| 新增 `docs/development/LocalSetup.md` | 本地环境搭建步骤 |
+| 新增 `docs/development/Configuration.md` | 全部配置项参考（从 Program.cs 和 appsettings.json 提取） |
+| 新增 `docs/development/Verification.md` | 服务启动后验证方法 |
+| 删除根目录旧文件 | 已迁移的 7 个总览文件从根目录删除 |
+
+### 代码交叉验证结果
+
+| 验证项 | 结果 |
+|--------|------|
+| 10 张数据库表字段与 Entity 类 | 一致 |
+| 16 个索引与 IdentityDbContext.OnModelCreating | 一致 |
+| IdentityConstants 常量值 | 一致 |
+| gRPC 方法与 auth.proto | 一致 |
+| Admin/Gateway/Profile API 端点与 Controller | 一致 |
+| Program.cs DI 注册与文档描述 | 一致 |
 
 ### 最终目录结构
 
 ```
 docs/
-├── README.md                  # 薄入口：只负责导航
+├── README.md                  # 薄入口
 ├── AgentReviewNotes.md        # 审阅记录
 ├── BusinessRequirements.md    # 保留的旧文档
 ├── Database.md                # 已过时的旧文档
@@ -44,6 +53,12 @@ docs/
 │   ├── Requirements.md        #   需求摘要
 │   ├── Design.md              #   架构摘要
 │   └── DotNetCodingPolicy.md  #   编码规范
+│
+├── development/               # 开发执行支持
+│   ├── README.md              #   开发执行入口
+│   ├── LocalSetup.md          #   本地环境搭建
+│   ├── Configuration.md       #   配置项参考
+│   └── Verification.md        #   验证方法
 │
 ├── database/                  # 数据库唯一事实源
 │   ├── README.md
@@ -103,7 +118,14 @@ docs/
 
 - **问题描述**：`docs/Database.md` 缺少新表和新字段，与 `docs/database/` 目录内容重复
 - **已查阅的代码/配置/测试证据**：`docs/Database.md` 与 `backend/Database/IdentityDbContext.cs` 对比
-- **建议人工如何复核**：确认是否删除旧 `docs/Database.md`
+- **建议人工如何复核**：确认是否删除旧 `docs/Database.md`，或在其中添加指向 `docs/database/README.md` 的重定向说明
+
+### REVIEW-06: appsettings.json 中 AdminBootstrap 密码硬编码
+
+- **问题描述**：`appsettings.json` 中 `AdminBootstrap:Password` 默认值为 `Admin@2026`，明文存储在配置文件中
+- **已查阅的代码/配置/测试证据**：`backend/Host/appsettings.json` 第 71 行
+- **为什么仍无法完全确认**：可能是开发环境默认值，生产环境应通过环境变量覆盖
+- **建议人工如何复核**：确认生产环境是否通过环境变量或 secrets 管理覆盖此值
 
 ## 4. 证据不足但已落盘的内容
 
@@ -120,3 +142,4 @@ docs/
 3. **内存分页性能风险**：Admin 和 Gateway 控制器的内存分页在数据量增长后可能成为性能瓶颈
 4. **旧文档维护**：docs/Database.md 与新 docs/database/ 目录内容重复且过时，建议统一维护入口
 5. **Integration 目录**：当前 Integration 目录下仅有一个 README.md，外部系统交互的详细文档已包含在 modules/Auth 中，可考虑简化 Integration 目录结构
+6. **配置安全**：appsettings.json 中包含明文密码默认值，生产部署时应确保通过环境变量覆盖

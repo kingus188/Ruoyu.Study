@@ -2,46 +2,28 @@
 
 ## 1. 本轮任务范围
 
-为 Teacher Portal 项目（`teacher_portal/`）优化 docs 目录结构，基于第三轮规范：
-- 将 `docs/` 根目录散落的 7 份总览文档收拢到 `docs/overview/` 目录
-- 重写 `docs/README.md` 为薄入口（只负责导航）
-- 创建 `docs/overview/README.md` 作为总览文档索引
-- 更新所有受影响的相对链接（Requirements.md、Design.md、Integration/README.md）
-- 删除 `docs/` 根目录下的旧总览文件
+为 Teacher Portal 项目（`teacher_portal/`）优化 docs 目录结构，基于第四轮规范：
+- 提升文档自解释性：各级 README 必须让 Agent 仅通过该文件就能知道目录职责、定位方式、下一步去哪
+- 清理根目录旧文件（api.md、database.md、deployment.md）→ 移入 `temp/`
+- 创建 `temp/README.md` 说明归档文件
+- 改进各级 README 的"读完后的下一步"导航
 
 ## 2. 已完成的文档调整
 
-### 第三轮新增/修改
+### 第四轮修改
 
-| 类别 | 操作 | 说明 |
+| 文件 | 操作 | 说明 |
 |------|------|------|
-| docs/overview/ | 新建目录 + 8 个文件 | README + 7 份总览文档（从根目录迁入） |
-| docs/README.md | 重写 | 从长文档地图改为薄入口导航 |
-| docs/Integration/README.md | 修改 | `../Integration.md` → `../overview/Integration.md` |
-| docs/ 根目录 | 删除 7 个文件 | SystemContext、Integration、KeyFlows、DataOwnership、Requirements、Design、DotNetCodingPolicy |
-
-### 链接更新汇总
-
-| 文件 | 变更 |
-|------|------|
-| overview/Requirements.md | `./modules/` → `../modules/`（13 处） |
-| overview/Design.md | `./development/` → `../development/`，`./modules/` → `../modules/` |
-| overview/Integration.md | 新增 `../Integration/README.md` 链接 |
-| Integration/README.md | `../Integration.md` → `../overview/Integration.md` |
-
-### 前两轮已创建（保留不变）
-
-| 类别 | 文件数 | 说明 |
-|------|--------|------|
-| development/ | 4 | README、LocalSetup、RunAndDebug、Verification |
-| Integration/ 各系统 | 10 | IdentityService(3)、StudentService(3)、MistakeService(3)、OssStorage(1) |
-| database/ | 5 | README、relations、migrations、2 个表文档 |
-| Auth 域 | 30 | 5 个功能 × 6 件套 |
-| Admin 域 | 18 | 3 个功能 × 6 件套 |
-| MistakeReview 域 | 42 | 7 个功能 × 6 件套 |
-| Student 域 | 6 | 1 个功能 × 6 件套 |
-| Image 域 | 6 | 1 个功能 × 6 件套 |
-| EnumOptions 域 | 6 | 1 个功能 × 6 件套 |
+| docs/README.md | 重写 | 添加目录职责表、功能点定位方式、6 件套结构说明 |
+| overview/README.md | 重写 | 添加"读完后的下一步"列、明确不替代子目录细节 |
+| modules/README.md | 重写 | 添加 6 件套结构说明（何时查看哪个文件）、明确不含外部交互 |
+| Integration/README.md | 重写 | 添加明确边界说明（不含内部逻辑、集成总表在 overview/） |
+| database/README.md | 重写 | 添加引用方式说明、明确唯一事实源声明 |
+| development/README.md | 重写 | 添加"何时查看"列、明确不含功能点级信息 |
+| temp/README.md | 新建 | 归档文件索引，标注替代文档位置 |
+| temp/api.md | 移入 | 从 docs/ 根目录移入 |
+| temp/database.md | 移入 | 从 docs/ 根目录移入 |
+| temp/deployment.md | 移入 | 从 docs/ 根目录移入 |
 
 ## 3. 待人工审核事项
 
@@ -85,19 +67,11 @@
 - **为什么仍无法完全确认**：可能是设计意图（允许跨科目审核），也可能是遗漏
 - **建议人工如何复核**：确认是否需要添加科目权限校验
 
-### 3.6 旧文档清理
-
-- **编号**：REV-07
-- **问题描述**：`docs/api.md` 和 `docs/database.md` 的内容已整合到新文档结构中，但文件仍存在
-- **已查阅的代码**：docs/api.md、docs/database.md 仍存在于 docs/ 根目录
-- **为什么仍无法完全确认**：不确定是否有人仍在引用这些旧文件
-- **建议人工如何复核**：确认无遗漏后删除或归档
-
 ## 4. 证据不足但已落盘的内容
 
 | 内容 | 位置 | 标注 |
 |------|------|------|
-| SendSmsCode 为占位实现 | overview/ 引用下的 modules/Auth/SmsLogin/03-DESIGN.md | [推断] |
+| SendSmsCode 为占位实现 | modules/Auth/SmsLogin/03-DESIGN.md | [推断] |
 | SSO 使用 HTML+JS 传递 Token 的设计决策 | modules/Auth/SsoLogin/03-DESIGN.md | [推断] |
 | 前端路径解析优先使用 Referer | modules/Auth/SsoLogin/03-DESIGN.md | [推断] |
 
@@ -105,7 +79,7 @@
 
 1. **测试覆盖率低**：18 个功能点中仅 3 个有单元测试（SmsLogin、EnumOptions、MistakeReview/PendingReview+ReviewAction），其余 15 个功能点无测试覆盖。建议优先补充核心流程的测试。
 
-2. **旧文档清理**：`docs/api.md` 和 `docs/database.md` 仍存在于根目录，建议确认无遗漏后归档或删除。
+2. **旧文档已归档**：`docs/api.md`、`docs/database.md`、`docs/deployment.md` 已移入 `docs/temp/`，标注了替代文档位置。建议确认无遗漏后删除。
 
 3. **gRPC 契约文档缺失**：本服务依赖的 Identity、Student、Mistake 三个 gRPC 服务的 proto 文件不在本项目中，而是在独立的 Contract 包中。Integration/ 下已补充各系统的接口规格，但 proto 文件本身的位置仍需人工补充。
 
