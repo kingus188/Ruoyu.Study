@@ -113,7 +113,7 @@ public StudentProfileDomainService(
 
 ### 更新学生档案流程 (`UpdateStudent`)
 
-1. gRPC 层接收 `UpdateStudentRequest`，校验学生 ID 为合法 GUID、姓名非空、身份账户 ID（若提供且数量 > 0）为合法 GUID 格式。注：与 CreateStudent 不同，UpdateStudent 不校验 Grade.Unspecified。
+1. gRPC 层接收 `UpdateStudentRequest`，校验学生 ID 为合法 GUID、姓名非空、Grade 不为 Unspecified（`Grade == 0` 时抛出 `StatusCode.InvalidArgument`）、身份账户 ID（若提供且数量 > 0）为合法 GUID 格式。
 2. 调用 `StudentProfileDomainService.UpdateAsync(id, name, grade, userIds)`。
 3. 领域服务调用 `_repository.GetByIdAsync(id)` 查询现有记录；不存在则返回 `false`。
 4. 更新模型字段：`Name = name`、`Grade = grade`、`UpdatedAt = DateTimeOffset.UtcNow`。

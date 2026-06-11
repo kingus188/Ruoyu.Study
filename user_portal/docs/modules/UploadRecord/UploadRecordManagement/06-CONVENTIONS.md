@@ -6,7 +6,7 @@
 |------|------|------|
 | 状态映射 | gRPC UploadStatus → Portal 字符串 | PENDING→"processing", FAILED→"failed", RETURNED→"returned" |
 | 排序权重 | returned=0, failed=1, pending=2, processing=3 | SortOrder 字段 |
-| 追加图片 staging | mistakes/staging/{partId}/upload.jpg | 与 ImageUpload 的 uploads/staging/ 不同 |
+| 追加图片 staging | uploads/staging/{partId}/upload.jpg | 与 ImageUpload 的 staging 路径一致 |
 
 ## 日志和安全要求
 

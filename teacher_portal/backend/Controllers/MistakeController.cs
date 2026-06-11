@@ -34,7 +34,7 @@ public class MistakeController : ControllerBase
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                      ?? User.FindFirst("sub")?.Value;
         if (string.IsNullOrWhiteSpace(userId)) return new List<int>();
-        return _teacherDb.GetSubjectsByUserId(userId);
+        return _teacherDb.GetSubjectsByUserId(userId) ?? new List<int>();
     }
 
     [HttpGet("pending-items")]
@@ -81,24 +81,64 @@ public class MistakeController : ControllerBase
                 });
             }
 
-            var request = new GetPendingReviewUploadsRequest { Page = 1, Size = 100 };
-            if (subjects != null && subjects.Count > 0)
+            // Fetch all uploads with pagination to calculate total from PendingCount
+            var allUploads = new List<PendingReviewUploadDto>();
+            var uploadPage = 1;
+            const int uploadPageSize = 50;
+            PendingReviewUploadListResponse grpcResponse;
+
+            do
             {
-                request.Subjects.AddRange(subjects);
+                var uploadRequest = new GetPendingReviewUploadsRequest { Page = uploadPage, Size = uploadPageSize };
+                if (subjects != null && subjects.Count > 0)
+                {
+                    uploadRequest.Subjects.AddRange(subjects);
+                }
+
+                grpcResponse = await _mistakeClient.GetPendingReviewUploadsAsync(
+                    uploadRequest, cancellationToken: cancellationToken);
+                allUploads.AddRange(grpcResponse.Uploads);
+                uploadPage++;
+            } while (grpcResponse.Uploads.Count == uploadPageSize);
+
+            // Calculate total from PendingCount — avoids fetching all items just to count them
+            var total = allUploads.Sum(u => (int)u.PendingCount);
+
+            if (total == 0)
+            {
+                return Ok(new PendingReviewItemListResponse
+                {
+                    Success = true,
+                    Total = 0,
+                    TotalPages = 0,
+                    Page = page,
+                    PageSize = pageSize,
+                    Data = new List<PendingReviewItemDto>(),
+                });
             }
 
-            var grpcResponse = await _mistakeClient.GetPendingReviewUploadsAsync(
-                request, cancellationToken: cancellationToken);
-
-            var allItems = new List<PendingReviewItemDto>();
-            var seenItemIds = new HashSet<string>();
-            // 按 SourceUploadId 去重：同一 upload 有多个分组时，GetMistakeItemsByUpload
-            // 会返回全部 items，逐条迭代会导致同一 item 在不同分组中重复出现
+            // Server-side pagination: skip uploads whose items fall entirely before the current page,
+            // and only fetch items for uploads that overlap with the requested page range
+            var skipCount = (page - 1) * pageSize;
             var seenUploadIds = new HashSet<string>();
-            foreach (var upload in grpcResponse.Uploads)
+            var seenItemIds = new HashSet<string>();
+            var pagedItems = new List<PendingReviewItemDto>();
+            var itemsSkipped = 0;
+            var itemsCollected = 0;
+            var needMoreItems = true;
+
+            foreach (var upload in allUploads)
             {
+                if (!needMoreItems) break;
                 if (!seenUploadIds.Add(upload.SourceUploadId))
                     continue;
+
+                // If all items in this upload are before our page, skip entirely (no gRPC call needed)
+                if (itemsSkipped + upload.PendingCount <= skipCount)
+                {
+                    itemsSkipped += (int)upload.PendingCount;
+                    continue;
+                }
 
                 try
                 {
@@ -111,27 +151,43 @@ public class MistakeController : ControllerBase
                         if (!seenItemIds.Add(item.Id))
                             continue;
 
-                        var firstRegion = item.SourceRegions.FirstOrDefault();
-                        allItems.Add(new PendingReviewItemDto
+                        // Skip items before the current page
+                        if (itemsSkipped < skipCount)
                         {
-                            Id = item.Id,
-                            StudentId = item.StudentId,
-                            Subject = item.Subject,
-                            SubjectName = Mappings.SubjectToName(item.Subject),
-                            Grade = item.Grade,
-                            GradeName = Mappings.GradeToName(item.Grade),
-                            SourceUploadId = item.SourceUploadId,
-                            ThumbnailUrl = firstRegion != null
-                                ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=small"
-                                : null,
-                            ImageUrl = firstRegion != null
-                                ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=medium"
-                                : null,
-                            ImageCount = item.SourceRegions.Count,
-                            Type = item.Type,
-                            ErrorTypeName = Mappings.ErrorTypeToName(item.Type),
-                            CreatedAt = item.CreatedAt,
-                        });
+                            itemsSkipped++;
+                            continue;
+                        }
+
+                        if (itemsCollected < pageSize)
+                        {
+                            var firstRegion = item.SourceRegions.FirstOrDefault();
+                            pagedItems.Add(new PendingReviewItemDto
+                            {
+                                Id = item.Id,
+                                StudentId = item.StudentId,
+                                Subject = item.Subject,
+                                SubjectName = Mappings.SubjectToName(item.Subject),
+                                Grade = item.Grade,
+                                GradeName = Mappings.GradeToName(item.Grade),
+                                SourceUploadId = item.SourceUploadId,
+                                ThumbnailUrl = firstRegion != null
+                                    ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=small"
+                                    : null,
+                                ImageUrl = firstRegion != null
+                                    ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=medium"
+                                    : null,
+                                ImageCount = item.SourceRegions.Count,
+                                Type = item.Type,
+                                ErrorTypeName = Mappings.ErrorTypeToName(item.Type),
+                                CreatedAt = item.CreatedAt,
+                            });
+                            itemsCollected++;
+                        }
+                        else
+                        {
+                            needMoreItems = false;
+                            break;
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -139,12 +195,6 @@ public class MistakeController : ControllerBase
                     _logger.LogWarning(ex, "获取上传记录 {Id} 的错题条目失败", upload.SourceUploadId);
                 }
             }
-
-            var total = allItems.Count;
-            var pagedItems = allItems
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .ToList();
 
             return Ok(new PendingReviewItemListResponse
             {
@@ -183,6 +233,10 @@ public class MistakeController : ControllerBase
         if (request.ReviewStatus != 2 && request.ReviewStatus != 3)
             return BadRequest(new BatchReviewResponse { Success = false, Message = "审核结果只能是确认(2)或驳回(3)" });
 
+        var teacherSubjects = GetTeacherSubjects();
+        if (teacherSubjects.Count == 0)
+            return Ok(new BatchReviewResponse { Success = false, Message = "教师未分配科目，无法审核" });
+
         var reviewerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                          ?? User.FindFirst("sub")?.Value
                          ?? string.Empty;
@@ -191,6 +245,38 @@ public class MistakeController : ControllerBase
         var failedIds = new List<string>();
         foreach (var (id, subject, grade) in idsToProcess)
         {
+            // Subject permission check
+            if (subject.HasValue)
+            {
+                if (!teacherSubjects.Contains(subject.Value))
+                {
+                    _logger.LogWarning("教师 {ReviewerId} 无权审核科目 {Subject} 的错题 {Id}", reviewerId, subject.Value, id);
+                    failedIds.Add(id);
+                    continue;
+                }
+            }
+            else
+            {
+                // Subject not provided — fetch the item to check permission
+                try
+                {
+                    var existingItem = await _mistakeClient.GetMistakeItemAsync(
+                        new IdRequest { Id = id }, cancellationToken: cancellationToken);
+                    if (!teacherSubjects.Contains(existingItem.Subject))
+                    {
+                        _logger.LogWarning("教师 {ReviewerId} 无权审核科目 {Subject} 的错题 {Id}", reviewerId, existingItem.Subject, id);
+                        failedIds.Add(id);
+                        continue;
+                    }
+                }
+                catch (RpcException ex)
+                {
+                    _logger.LogWarning(ex, "获取错题信息失败（权限校验）, Id: {Id}", id);
+                    failedIds.Add(id);
+                    continue;
+                }
+            }
+
             try
             {
                 var grpcRequest = new Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest
@@ -458,6 +544,33 @@ public class MistakeController : ControllerBase
 
         if (request.ReviewStatus != 2 && request.ReviewStatus != 3)
             return BadRequest(new { success = false, message = "审核结果只能是确认(2)或驳回(3)" });
+
+        var teacherSubjects = GetTeacherSubjects();
+        if (teacherSubjects.Count == 0)
+            return Ok(new { success = false, message = "教师未分配科目，无法审核" });
+
+        // Subject permission check: verify the teacher has permission for the item's subject
+        if (request.Subject.HasValue)
+        {
+            if (!teacherSubjects.Contains(request.Subject.Value))
+                return Ok(new { success = false, message = "您没有该科目的审核权限" });
+        }
+        else
+        {
+            // Subject not provided in request — fetch the item to check
+            try
+            {
+                var existingItem = await _mistakeClient.GetMistakeItemAsync(
+                    new IdRequest { Id = request.Id }, cancellationToken: cancellationToken);
+                if (!teacherSubjects.Contains(existingItem.Subject))
+                    return Ok(new { success = false, message = "您没有该科目的审核权限" });
+            }
+            catch (RpcException ex)
+            {
+                _logger.LogError(ex, "获取错题信息失败（权限校验）, Id: {Id}", request.Id);
+                return StatusCode(StatusCodes.Status502BadGateway);
+            }
+        }
 
         try
         {

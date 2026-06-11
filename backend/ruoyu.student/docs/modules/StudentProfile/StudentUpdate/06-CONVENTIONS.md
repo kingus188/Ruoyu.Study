@@ -24,11 +24,12 @@
 | --- | --- |
 | 学生 ID 格式无效 | `"Invalid student_id format"` |
 | 姓名为空 | `"Name is required"` |
+| Grade 为 Unspecified | `"Grade is required"` |
 | 身份账户 ID 格式无效 | `"Invalid Identity Account IDs: {ids}"` |
 | 学生不存在 | `"Student not found"` |
 | 并发冲突 | 由 EF Core 抛出 `DbUpdateConcurrencyException`，上层统一处理 |
 
-> 注：UpdateStudent 不校验 Grade.Unspecified（与 CreateStudent 不同）；姓名长度 ≤ 100 由数据库 MaxLength(100) 约束保证，非 gRPC 层校验。
+> 注：UpdateStudent 与 CreateStudent 统一校验 Grade.Unspecified，Grade 为 0 时抛出 `StatusCode.InvalidArgument`；姓名长度 ≤ 100 由数据库 MaxLength(100) 约束保证，非 gRPC 层校验。
 
 > 注：领域服务内部 `throw` 原始异常时应保留异常类型与消息，由 gRPC 拦截器统一转换为用户可见响应。
 

@@ -453,7 +453,7 @@ public class UploadRecordController : ControllerBase
                     });
                 }
 
-                var stagingPath = $"mistakes/staging/{partId}/upload.jpg";
+                var stagingPath = $"uploads/staging/{partId}/upload.jpg";
                 stagingPaths.Add(stagingPath);
             }
 

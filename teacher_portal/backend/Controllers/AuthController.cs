@@ -271,24 +271,39 @@ public class AuthController : ControllerBase
 
             var accessToken = response.AccessToken;
             var newRefreshToken = response.RefreshToken;
-            var userInfoJson = System.Text.Json.JsonSerializer.Serialize(new
+
+            var ssoPayload = new
             {
-                userId = response.UserInfo?.UserId ?? "",
-                username = response.UserInfo?.Username ?? "",
-                phone = "",
-                authMethod = response.UserInfo?.AuthMethod ?? "",
-                roles = response.UserInfo?.Roles.ToList() ?? []
-            });
+                accessToken,
+                refreshToken = newRefreshToken,
+                userInfo = new
+                {
+                    userInfo = new
+                    {
+                        userId = response.UserInfo?.UserId ?? "",
+                        username = response.UserInfo?.Username ?? "",
+                        phone = "",
+                        authMethod = response.UserInfo?.AuthMethod ?? "",
+                        roles = response.UserInfo?.Roles.ToList() ?? []
+                    },
+                    isTeacher
+                },
+                redirectUrl = frontendBasePath
+            };
+            var payloadJson = System.Text.Json.JsonSerializer.Serialize(ssoPayload);
 
             _logger.LogInformation("SSO login success for user {UserId}", response.UserInfo?.UserId);
 
             return Content(
                 "<html><body><script>" +
-                $"localStorage.setItem('teacherAuthToken', '{accessToken}');" +
-                $"localStorage.setItem('teacherRefreshToken', '{newRefreshToken}');" +
-                $"localStorage.setItem('teacherData', JSON.stringify({{userInfo: {userInfoJson}, isTeacher: {isTeacher.ToString().ToLower()}}}));" +
-                $"localStorage.setItem('refreshToken', '{newRefreshToken}');" +
-                $"window.location.href='{frontendBasePath}';" +
+                "(function(){" +
+                "var d=JSON.parse('" + payloadJson + "');" +
+                "localStorage.setItem('teacherAuthToken',d.accessToken);" +
+                "localStorage.setItem('teacherRefreshToken',d.refreshToken);" +
+                "localStorage.setItem('teacherData',JSON.stringify(d.userInfo));" +
+                "localStorage.setItem('refreshToken',d.refreshToken);" +
+                "window.location.href=d.redirectUrl;" +
+                "})()" +
                 "</script></body></html>",
                 "text/html");
         }

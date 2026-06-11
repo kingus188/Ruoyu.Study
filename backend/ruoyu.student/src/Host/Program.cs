@@ -100,7 +100,6 @@ builder.Services.AddScoped<IUploadDispatcher>(sp =>
 });
 
 // builder.Services.AddHostedService<UploadAnalysisWorker>();
-// builder.Services.AddHostedService<DispatchRetryWorker>();
 
 if (isPostgreSql)
 {

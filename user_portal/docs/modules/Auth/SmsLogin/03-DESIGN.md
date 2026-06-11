@@ -56,5 +56,5 @@ POST /api/auth/sms-login
 ## 关键设计决策和取舍理由
 
 1. **Student Service 降级**：登录时学生查询失败不阻塞登录，因为用户可能尚未关联学生。这是业务需求而非技术妥协。
-2. **send-sms-code 仅做格式校验**：当前不接入真实短信网关，仅校验手机号格式。[推断]
+2. **send-sms-code 仅做格式校验**：当前不接入真实短信网关，仅校验手机号格式后返回 success=true。验证码的生成和验证由 Identity Service 在 sms-login 时完成，user_portal 不参与验证码的存储或校验。
 3. **JWT Claims 提取**：同时检查 ClaimTypes.NameIdentifier 和 "sub" claim，兼容不同 Identity Provider 的 Token 格式。

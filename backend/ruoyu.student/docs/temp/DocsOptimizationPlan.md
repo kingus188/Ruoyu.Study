@@ -174,7 +174,7 @@ backend/ruoyu.student/docs/
 │   │   ├── StudentCreate/
 │   │   ├── StudentQuery/
 │   │   ├── StudentUpdate/
-│   │   └── LevelCalculation/
+│   │   └── ~~LevelCalculation/~~ (已移除)
 │   ├── StudentUserMapping/
 │   │   └── UserStudentLink/
 │   ├── StudentOpenSubject/

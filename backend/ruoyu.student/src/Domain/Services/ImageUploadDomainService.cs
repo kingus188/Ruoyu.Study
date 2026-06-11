@@ -508,7 +508,7 @@ public class ImageUploadDomainService
 
     public async Task<bool> MarkUploadRecordAsReturnedAsync(Guid id, string studentId, string comments)
     {
-        var record = await _uploadRecordRepository.GetByIdAsync(id);
+        var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null) return false;
 
         if (record.Status == (int)UploadStatus.Processing) return false;

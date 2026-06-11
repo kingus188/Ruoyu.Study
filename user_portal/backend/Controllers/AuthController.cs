@@ -14,17 +14,20 @@ public class AuthController : ControllerBase
 {
     private readonly AuthGrpcService.AuthGrpcServiceClient _authClient;
     private readonly StudentManagementGrpcService.StudentManagementGrpcServiceClient _studentClient;
+    private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         AuthGrpcService.AuthGrpcServiceClient authClient,
         StudentManagementGrpcService.StudentManagementGrpcServiceClient studentClient,
+        IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
         ILogger<AuthController> logger)
     {
         _authClient = authClient;
         _studentClient = studentClient;
+        _httpClientFactory = httpClientFactory;
         _configuration = configuration;
         _logger = logger;
     }
@@ -220,7 +223,7 @@ public class AuthController : ControllerBase
 
         try
         {
-            using var httpClient = new HttpClient();
+            using var httpClient = _httpClientFactory.CreateClient("TeacherPortal");
             httpClient.DefaultRequestHeaders.Add("X-Admin-Key", adminApiKey);
             httpClient.Timeout = TimeSpan.FromSeconds(3);
 
