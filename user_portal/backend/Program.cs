@@ -164,6 +164,13 @@ else
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<ThumbnailService>();
 
+builder.Services.AddHttpClient("TeacherPortal", (sp, client) =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    client.BaseAddress = new Uri(config["TeacherPortal:InternalUrl"] ?? "http://localhost:5004");
+    client.Timeout = TimeSpan.FromSeconds(3);
+});
+
 builder.Services.Configure<FormOptions>(options =>
 {
     options.MultipartBodyLengthLimit = 20 * 1024 * 1024;

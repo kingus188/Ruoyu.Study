@@ -17,7 +17,7 @@
 - [x] FR-03 若提供用户 ID 列表，则替换现有关联映射（先删后增）。
 - [x] FR-04 用户 ID 列表替换在同一事务中完成，确保原子性。
 - [x] FR-05 使用 `updated_at` 的 `[ConcurrencyCheck]` 实现乐观并发控制，冲突时抛出 `DbUpdateConcurrencyException`。
-- [x] FR-06 gRPC 层校验（UpdateStudent）：学生 ID 必须为合法 GUID 格式、姓名不能为空、身份账户 ID（若提供且数量 > 0）必须为合法 GUID 格式。注：与 CreateStudent 不同，UpdateStudent 不校验 Grade.Unspecified；姓名长度 ≤ 100 由数据库 MaxLength(100) 约束保证，非 gRPC 层校验。
+- [x] FR-06 gRPC 层校验（UpdateStudent）：学生 ID 必须为合法 GUID 格式、姓名不能为空、Grade 不能为 Unspecified（与 CreateStudent 一致）、身份账户 ID（若提供且数量 > 0）必须为合法 GUID 格式。姓名长度 ≤ 100 由数据库 MaxLength(100) 约束保证，非 gRPC 层校验。
 - [x] FR-07 能删除学生档案，先删除关联的用户映射，再删除档案本身。
 - [x] FR-08 删除操作在同一事务中完成，确保映射和档案的原子性删除。
 - [x] FR-09 学生 ID 不存在时删除返回 `false`。

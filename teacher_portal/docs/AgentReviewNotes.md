@@ -34,6 +34,7 @@
 - **已查阅的代码**：backend/Controllers/AuthController.cs — SendSmsCode 方法体只有 `_logger.LogInformation` 和返回成功
 - **为什么仍无法完全确认**：可能验证码发送由 Identity Service 在 GetToken 时处理，也可能确实未实现
 - **建议人工如何复核**：确认 Identity Service 的 GetToken 接口是否需要先发送验证码，还是直接接受任意 Code
+占位实现，现在暂时不要修改这里
 
 ### 3.2 SSO Token 传递方式的 XSS 风险
 
@@ -42,6 +43,7 @@
 - **已查阅的代码**：backend/Controllers/AuthController.cs — Sso 方法返回的 HTML 字符串中包含 `$"localStorage.setItem('teacherAuthToken', '{token}')"` 
 - **为什么仍无法完全确认**：Token 由 Identity Service 生成，不确定是否包含特殊字符
 - **建议人工如何复核**：评估是否需要对 Token 值进行 HTML 转义，或改用更安全的 Token 传递方式
+需要用更安全和现代的方式来处理
 
 ### 3.3 pending-items 内存分页的性能问题
 
@@ -50,6 +52,7 @@
 - **已查阅的代码**：backend/Controllers/MistakeController.cs — PendingItems 方法先调用 GetPendingReviewUploads，再逐个调用 GetMistakeItemsByUpload，最后在内存中分页
 - **为什么仍无法完全确认**：当前数据量可能不大，性能问题尚未暴露
 - **建议人工如何复核**：评估数据量增长后的性能影响，考虑在 gRPC 层实现分页
+需要实现分页
 
 ### 3.4 批量审核测试被 Skip
 
@@ -58,6 +61,7 @@
 - **已查阅的代码**：test/TeacherWebApi.Tests/MistakeControllerTests.cs
 - **为什么仍无法完全确认**：测试被 Skip 可能是因为实现逻辑变更后测试未同步更新
 - **建议人工如何复核**：更新测试以匹配当前实现，移除 Skip 标记
+需要移除 skip 并且修改为可以测试通过
 
 ### 3.5 审核权限校验缺失
 
@@ -66,6 +70,7 @@
 - **已查阅的代码**：backend/Controllers/MistakeController.cs — ReviewItem 和 BatchReview 方法未校验教师科目
 - **为什么仍无法完全确认**：可能是设计意图（允许跨科目审核），也可能是遗漏
 - **建议人工如何复核**：确认是否需要添加科目权限校验
+需要添加科目权限校验
 
 ## 4. 证据不足但已落盘的内容
 

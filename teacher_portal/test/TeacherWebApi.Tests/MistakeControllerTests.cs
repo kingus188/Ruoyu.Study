@@ -27,6 +27,25 @@ public class MistakeControllerTests : TestBase
             _mockMistakeLogger.Object
         );
         SetupControllerContext();
+
+        // Default: teacher has all subjects so existing tests pass the permission check
+        _mockTeacherDbService
+            .Setup(s => s.GetSubjectsByUserId("teacher-123"))
+            .Returns(new List<int> { 1, 2, 3, 4, 5, 6, 7, 8, 9 });
+
+        // Default: GetMistakeItemAsync returns item with Subject=1 for permission checks
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<MistakeItemDto>(
+                Task.FromResult(new MistakeItemDto { Id = "default-item", Subject = 1, SourceUploadId = "upload-1", StudentId = "student-1" }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
     }
 
     private void SetupControllerContext(string? userId = "teacher-123")
@@ -366,7 +385,8 @@ public class MistakeControllerTests : TestBase
                             SourceUploadId = "upload-1",
                             StudentId = "student-1",
                             Subject = 1,
-                            Grade = 7
+                            Grade = 7,
+                            PendingCount = 1
                         }
                     }
                 }),
@@ -442,7 +462,8 @@ public class MistakeControllerTests : TestBase
                             SourceUploadId = "upload-1",
                             StudentId = "student-1",
                             Subject = 1,
-                            Grade = 7
+                            Grade = 7,
+                            PendingCount = 1
                         }
                     }
                 }),
@@ -544,7 +565,8 @@ public class MistakeControllerTests : TestBase
                         {
                             SourceUploadId = "upload-1",
                             Subject = 1,
-                            Grade = 7
+                            Grade = 7,
+                            PendingCount = 2
                         }
                     }
                 }),
@@ -645,7 +667,8 @@ public class MistakeControllerTests : TestBase
                 {
                     Id = "item-1",
                     SourceUploadId = "upload-1",
-                    StudentId = "student-1"
+                    StudentId = "student-1",
+                    Subject = 1
                 }),
                 Task.FromResult(new Metadata()),
                 () => Status.DefaultSuccess,
@@ -1042,14 +1065,16 @@ public class MistakeControllerTests : TestBase
                             SourceUploadId = "upload-2",
                             StudentId = "student-1",
                             Subject = 2,
-                            Grade = 7
+                            Grade = 7,
+                            PendingCount = 1
                         },
                         new PendingReviewUploadDto
                         {
                             SourceUploadId = "upload-4",
                             StudentId = "student-2",
                             Subject = 4,
-                            Grade = 8
+                            Grade = 8,
+                            PendingCount = 1
                         }
                     }
                 }),
@@ -1129,21 +1154,24 @@ public class MistakeControllerTests : TestBase
                             SourceUploadId = "upload-2",
                             StudentId = "student-1",
                             Subject = 2,
-                            Grade = 7
+                            Grade = 7,
+                            PendingCount = 1
                         },
                         new PendingReviewUploadDto
                         {
                             SourceUploadId = "upload-3",
                             StudentId = "student-2",
                             Subject = 3,
-                            Grade = 8
+                            Grade = 8,
+                            PendingCount = 1
                         },
                         new PendingReviewUploadDto
                         {
                             SourceUploadId = "upload-4",
                             StudentId = "student-3",
                             Subject = 4,
-                            Grade = 9
+                            Grade = 9,
+                            PendingCount = 1
                         }
                     }
                 }),
@@ -1371,7 +1399,8 @@ public class MistakeControllerTests : TestBase
                 {
                     Id = "item-2",
                     SourceUploadId = "",
-                    StudentId = "student-1"
+                    StudentId = "student-1",
+                    Subject = 1
                 }),
                 Task.FromResult(new Metadata()),
                 () => Status.DefaultSuccess,
@@ -1441,7 +1470,8 @@ public class MistakeControllerTests : TestBase
                 {
                     Id = "item-3",
                     SourceUploadId = "upload-1",
-                    StudentId = "student-1"
+                    StudentId = "student-1",
+                    Subject = 1
                 }),
                 Task.FromResult(new Metadata()),
                 () => Status.DefaultSuccess,
@@ -2132,6 +2162,170 @@ public class MistakeControllerTests : TestBase
 
         result.Should().NotBeNull();
         result.StatusCode.Should().Be(502);
+    }
+
+    // ========== Subject permission check tests (REV-06) ==========
+
+    [Fact]
+    public async Task ReviewItem_WithNoTeacherSubjects_ShouldReturnError()
+    {
+        var request = new Models.ReviewMistakeItemRequest { Id = "item-1", ReviewStatus = 2, Subject = 1 };
+
+        _mockTeacherDbService
+            .Setup(s => s.GetSubjectsByUserId("teacher-123"))
+            .Returns(new List<int>());
+
+        var result = await _controller.ReviewItem(request, CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        var successProp = result.Value!.GetType().GetProperty("success");
+        successProp.Should().NotBeNull();
+        ((bool)successProp!.GetValue(result.Value)!).Should().BeFalse();
+        var messageProp = result.Value!.GetType().GetProperty("message");
+        messageProp.Should().NotBeNull();
+        ((string)messageProp!.GetValue(result.Value)!).Should().Contain("科目");
+    }
+
+    [Fact]
+    public async Task ReviewItem_WithSubjectNotInTeacherSubjects_ShouldReturnPermissionError()
+    {
+        var request = new Models.ReviewMistakeItemRequest { Id = "item-1", ReviewStatus = 2, Subject = 5 };
+
+        _mockTeacherDbService
+            .Setup(s => s.GetSubjectsByUserId("teacher-123"))
+            .Returns(new List<int> { 1, 2 });
+
+        var result = await _controller.ReviewItem(request, CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        var successProp = result.Value!.GetType().GetProperty("success");
+        successProp.Should().NotBeNull();
+        ((bool)successProp!.GetValue(result.Value)!).Should().BeFalse();
+        var messageProp = result.Value!.GetType().GetProperty("message");
+        messageProp.Should().NotBeNull();
+        ((string)messageProp!.GetValue(result.Value)!).Should().Contain("审核权限");
+    }
+
+    [Fact]
+    public async Task ReviewItem_WithSubjectInTeacherSubjects_ShouldProceed()
+    {
+        var request = new Models.ReviewMistakeItemRequest { Id = "item-1", ReviewStatus = 2, Subject = 1 };
+
+        _mockTeacherDbService
+            .Setup(s => s.GetSubjectsByUserId("teacher-123"))
+            .Returns(new List<int> { 1, 2 });
+
+        SetupReviewMistakeItemMock(Success: true);
+
+        var result = await _controller.ReviewItem(request, CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        var successProp = result.Value!.GetType().GetProperty("success");
+        successProp.Should().NotBeNull();
+        ((bool)successProp!.GetValue(result.Value)!).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ReviewItem_WithoutSubject_ShouldFetchItemAndCheckPermission()
+    {
+        var request = new Models.ReviewMistakeItemRequest { Id = "item-1", ReviewStatus = 2 };
+
+        _mockTeacherDbService
+            .Setup(s => s.GetSubjectsByUserId("teacher-123"))
+            .Returns(new List<int> { 1, 2 });
+
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<MistakeItemDto>(
+                Task.FromResult(new MistakeItemDto { Id = "item-1", Subject = 3 }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        var result = await _controller.ReviewItem(request, CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        var successProp = result.Value!.GetType().GetProperty("success");
+        successProp.Should().NotBeNull();
+        ((bool)successProp!.GetValue(result.Value)!).Should().BeFalse();
+        var messageProp = result.Value!.GetType().GetProperty("message");
+        messageProp.Should().NotBeNull();
+        ((string)messageProp!.GetValue(result.Value)!).Should().Contain("审核权限");
+    }
+
+    [Fact]
+    public async Task BatchReview_WithSubjectNotInTeacherSubjects_ShouldMarkAsFailed()
+    {
+        var items = new List<BatchReviewItemRequest>
+        {
+            new BatchReviewItemRequest { Id = "item-1", Subject = 5, Grade = 7 }
+        };
+        var request = new BatchReviewRequest { Items = items, ReviewStatus = 2 };
+
+        _mockTeacherDbService
+            .Setup(s => s.GetSubjectsByUserId("teacher-123"))
+            .Returns(new List<int> { 1, 2 });
+
+        var result = await _controller.BatchReview(request, CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        var response = result.Value as BatchReviewResponse;
+        response.Should().NotBeNull();
+        response.FailedIds.Should().Contain("item-1");
+        response.ProcessedCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task BatchReview_WithNoTeacherSubjects_ShouldReturnError()
+    {
+        var request = new BatchReviewRequest { Ids = new List<string> { "item-1" }, ReviewStatus = 2 };
+
+        _mockTeacherDbService
+            .Setup(s => s.GetSubjectsByUserId("teacher-123"))
+            .Returns(new List<int>());
+
+        var result = await _controller.BatchReview(request, CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        var response = result.Value as BatchReviewResponse;
+        response.Should().NotBeNull();
+        response.Success.Should().BeFalse();
+        response.Message.Should().Contain("科目");
+    }
+
+    [Fact]
+    public async Task BatchReview_WithIdsOnly_ShouldFetchAndCheckPermission()
+    {
+        var request = new BatchReviewRequest { Ids = new List<string> { "item-1" }, ReviewStatus = 2 };
+
+        _mockTeacherDbService
+            .Setup(s => s.GetSubjectsByUserId("teacher-123"))
+            .Returns(new List<int> { 1, 2 });
+
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<MistakeItemDto>(
+                Task.FromResult(new MistakeItemDto { Id = "item-1", Subject = 3 }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        var result = await _controller.BatchReview(request, CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        var response = result.Value as BatchReviewResponse;
+        response.Should().NotBeNull();
+        response.FailedIds.Should().Contain("item-1");
     }
 
     // ========== helpers ==========

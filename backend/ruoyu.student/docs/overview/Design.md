@@ -13,7 +13,6 @@
 |  - 依赖注入配置                                     |
 |  - 后台 Worker：                                    |
 |    - UploadAnalysisWorker（上传分析，仅 PostgreSQL） |
-|    - DispatchRetryWorker（已禁用，代码保留）        |
 |    - FingerprintCleanupWorker（指纹清理，仅 PostgreSQL） |
 |  - 健康检查                                         |
 +---------------------------------------------------+
@@ -71,13 +70,13 @@ Host --> Service --> Domain --> Contract
 
 ### StudentLearningGrpcService
 
-面向学生端的图片上传功能。详细契约见 [student.proto](../../src/Contract/Protos/student.proto)。
+学习端服务：面向 user_portal、teacher_portal 和 mistake 服务。详细契约见 [student.proto](../../src/Contract/Protos/student.proto)。
 
 主要能力：上传图片、查询记录、删除记录、移除图片、旋转图片、标记退回等。
 
 ### StudentManagementGrpcService
 
-面向管理员的学生管理与运维功能。详细契约见 [student.proto](../../src/Contract/Protos/student.proto)。
+管理端服务：仅供 admin_portal 调用。详细契约见 [student.proto](../../src/Contract/Protos/student.proto)。
 
 主要能力：学生 CRUD、用户关联管理、开放学科管理、OSS 数据查询、VL 分析调试等。
 

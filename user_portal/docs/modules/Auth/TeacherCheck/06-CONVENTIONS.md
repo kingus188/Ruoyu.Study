@@ -6,6 +6,7 @@
 |------|------|------|
 | 配置节 | TeacherPortal:{Key} | TeacherPortal:InternalUrl |
 | HTTP 头 | X-Admin-Key | 内部服务间认证 |
+| HttpClient | IHttpClientFactory.CreateClient("TeacherPortal") | 避免端口耗尽，Program.cs 注册 |
 
 ## 日志和安全要求
 

@@ -9,6 +9,9 @@ using Ruoyu.Study.Common.Oss;
 
 namespace Ruoyu.Study.Student.Service;
 
+/// <summary>
+/// 管理端 gRPC 服务实现。所有 RPC 方法仅供 admin_portal 调用，不面向终端用户。
+/// </summary>
 internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.StudentManagementGrpcServiceBase
 {
     private readonly StudentProfileDomainService _profileService;
@@ -82,6 +85,9 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
 
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Name is required"));
+
+        if (request.Grade == 0)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Grade is required"));
 
         List<string>? userIds = null;
         if (request.IdentityAccountIds.Count > 0)

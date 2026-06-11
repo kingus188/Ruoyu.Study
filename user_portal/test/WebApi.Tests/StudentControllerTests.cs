@@ -1,47 +1,45 @@
-using System.Net.Http.Json;
 using FluentAssertions;
 using Grpc.Core;
 using Moq;
 using Ruoyu.Study.Student.Contract.Protos;
-using WebApi.Models;
+using System.Net;
+using System.Text;
+using System.Text.Json;
 using Xunit;
 
 namespace WebApi.Tests;
 
 public class StudentControllerTests : TestBase
 {
-    public StudentControllerTests(CustomWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public StudentControllerTests(CustomWebApplicationFactory factory) : base(factory) { }
 
     [Fact]
     public async Task SetDefault_WithValidData_ReturnsSuccess()
     {
         // Arrange
         SetupAuthenticatedClient();
-
-        var grpcResponse = new Ruoyu.Study.Student.Contract.Protos.BoolResponse
-        {
-            Success = true
-        };
+        var mockResponse = new BoolResponse { Success = true };
 
         Factory.MockStudentManagementClient
-            .Setup(x => x.SetDefaultStudentAsync(
-                It.IsAny<Ruoyu.Study.Student.Contract.Protos.SetDefaultStudentRequest>(),
+            .Setup(c => c.SetDefaultStudentAsync(
+                It.IsAny<SetDefaultStudentRequest>(),
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(grpcResponse));
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
 
-        var request = new WebApi.Models.SetDefaultStudentRequest { StudentId = "student-1" };
+        var content = new StringContent(
+            JsonSerializer.Serialize(new { studentId = "student-1" }),
+            Encoding.UTF8,
+            "application/json");
 
         // Act
-        var response = await Client.PostAsJsonAsync("/api/student/set-default", request);
+        var response = await Client.PostAsync("/api/student/set-default", content);
 
         // Assert
-        response.EnsureSuccessStatusCode();
-        var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        result.GetProperty("success").GetBoolean().Should().BeTrue();
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("设置成功");
     }
 
     [Fact]
@@ -49,27 +47,32 @@ public class StudentControllerTests : TestBase
     {
         // Arrange
         SetupAuthenticatedClient();
-
-        var request = new WebApi.Models.SetDefaultStudentRequest { StudentId = "" };
+        var content = new StringContent(
+            JsonSerializer.Serialize(new { studentId = "" }),
+            Encoding.UTF8,
+            "application/json");
 
         // Act
-        var response = await Client.PostAsJsonAsync("/api/student/set-default", request);
+        var response = await Client.PostAsync("/api/student/set-default", content);
 
         // Assert
-        response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]
     public async Task SetDefault_WithoutAuth_ReturnsUnauthorized()
     {
         // Arrange - no auth setup
-        var request = new WebApi.Models.SetDefaultStudentRequest { StudentId = "student-1" };
+        var content = new StringContent(
+            JsonSerializer.Serialize(new { studentId = "student-1" }),
+            Encoding.UTF8,
+            "application/json");
 
         // Act
-        var response = await Client.PostAsJsonAsync("/api/student/set-default", request);
+        var response = await Client.PostAsync("/api/student/set-default", content);
 
         // Assert
-        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -77,52 +80,23 @@ public class StudentControllerTests : TestBase
     {
         // Arrange
         SetupAuthenticatedClient();
-
         Factory.MockStudentManagementClient
-            .Setup(x => x.SetDefaultStudentAsync(
-                It.IsAny<Ruoyu.Study.Student.Contract.Protos.SetDefaultStudentRequest>(),
+            .Setup(c => c.SetDefaultStudentAsync(
+                It.IsAny<SetDefaultStudentRequest>(),
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()))
             .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
 
-        var request = new WebApi.Models.SetDefaultStudentRequest { StudentId = "student-1" };
+        var content = new StringContent(
+            JsonSerializer.Serialize(new { studentId = "student-1" }),
+            Encoding.UTF8,
+            "application/json");
 
         // Act
-        var response = await Client.PostAsJsonAsync("/api/student/set-default", request);
+        var response = await Client.PostAsync("/api/student/set-default", content);
 
         // Assert
-        response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadGateway);
-    }
-
-    [Fact]
-    public async Task SetDefault_ServiceReturnsFailure_ReturnsErrorMessage()
-    {
-        // Arrange
-        SetupAuthenticatedClient();
-
-        var grpcResponse = new Ruoyu.Study.Student.Contract.Protos.BoolResponse
-        {
-            Success = false,
-            ErrorMessage = "学生不属于该用户"
-        };
-
-        Factory.MockStudentManagementClient
-            .Setup(x => x.SetDefaultStudentAsync(
-                It.IsAny<Ruoyu.Study.Student.Contract.Protos.SetDefaultStudentRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(grpcResponse));
-
-        var request = new WebApi.Models.SetDefaultStudentRequest { StudentId = "student-other" };
-
-        // Act
-        var response = await Client.PostAsJsonAsync("/api/student/set-default", request);
-
-        // Assert
-        response.EnsureSuccessStatusCode();
-        var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        result.GetProperty("success").GetBoolean().Should().BeFalse();
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
     }
 }

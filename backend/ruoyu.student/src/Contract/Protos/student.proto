@@ -63,6 +63,8 @@ enum OssBucket {
 }
 
 // ========== Service Definition ==========
+
+// 学习端服务：面向 user_portal、teacher_portal 和 mistake 服务
 service StudentLearningGrpcService {
 
   // Image Upload
@@ -83,6 +85,7 @@ service StudentLearningGrpcService {
   rpc RotateUploadImage(RotateUploadImageRequest) returns (BoolResponse); // 旋转单张图片
 }
 
+// 管理端服务：仅供 admin_portal 调用
 service StudentManagementGrpcService {
   // Student CRUD
   rpc CreateStudent(CreateStudentRequest) returns (StudentDto);

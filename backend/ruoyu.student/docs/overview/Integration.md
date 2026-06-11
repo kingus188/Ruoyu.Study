@@ -31,7 +31,7 @@
 
 ## 主要 gRPC 边界
 
-### 1. Portal -> StudentManagementGrpcService
+### 1. Portal -> StudentManagementGrpcService（管理端服务：仅供 admin_portal 调用）
 
 典型能力：
 
@@ -46,8 +46,9 @@
 
 - Portal 负责把当前登录账户上下文转换成业务操作
 - `student` 只处理学生域数据，不处理浏览器登录态
+- 本服务仅供 admin_portal 调用，不面向终端用户
 
-### 2. Portal -> StudentLearningGrpcService
+### 2. Portal -> StudentLearningGrpcService（学习端服务：面向 user_portal、teacher_portal 和 mistake 服务）
 
 典型能力：
 
@@ -60,6 +61,7 @@
 
 - Portal 负责文件接入、页面展示和用户交互
 - `student` 负责学生侧图片容器、状态和去重
+- 本服务面向 user_portal、teacher_portal 和 mistake 服务
 
 ### 3. Student -> Mistake
 

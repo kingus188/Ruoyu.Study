@@ -31,7 +31,7 @@ modules/
 
 | 功能域 | 说明 | 功能点 |
 |--------|------|--------|
-| [StudentProfile/](./StudentProfile/) | 学生档案管理 | StudentCreate, StudentQuery, StudentUpdate, LevelCalculation [待实现] |
+| [StudentProfile/](./StudentProfile/) | 学生档案管理 | StudentCreate, StudentQuery, StudentUpdate |
 | [StudentUserMapping/](./StudentUserMapping/) | 学生与 Identity 账户映射 | UserStudentLink |
 | [StudentOpenSubject/](./StudentOpenSubject/) | 学生开放学科 | AvailableSubjectList, OpenSubjectQuery, OpenSubjectSet |
 | [ImageUpload/](./ImageUpload/) | 图片上传记录与指纹 | ImageUploadSubmit, UploadRecordRevision, ImageRotation, ImageFingerprint, FingerprintCleanup |

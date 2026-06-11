@@ -22,71 +22,56 @@
 
 | 类别 | 调整内容 |
 |------|----------|
-| 顶层文档 | Design.md 移除 Mapster、修正 DispatchRetryWorker 状态、新增数据库双模式章节；KeyFlows.md Mermaid→ASCII；Requirements.md LevelCalculation 标注 [待实现] |
+| 顶层文档 | Design.md 移除 Mapster、新增数据库双模式章节；KeyFlows.md Mermaid→ASCII |
 | 数据库文档 | 移除不存在的索引、补充缺失迁移条目 |
-| 模块文档 | LevelCalculation 标注 [待实现]；StudentUpdate 补充 Delete 文档；VlAnalyzer 修正 MaxTokens/重复索引；FingerprintCleanup 修正过期字段；ImageRotation/Oss 修正静默捕获描述 |
+| 模块文档 | StudentUpdate 补充 Delete 文档；VlAnalyzer 修正 MaxTokens/重复索引；FingerprintCleanup 修正过期字段；ImageRotation/Oss 修正静默捕获描述 |
 | 集成文档 | Mistake 补充 Processing 拒绝和 2 个 RPC；Oss 移除不存在的桶保护；VlProvider 修正 Placeholder 场景 |
 | 开发执行 | 创建 development/ 目录（LocalSetup、RunAndDebug、Verification） |
 
 ## 3. 待人工审核事项
 
-### 3.1 MarkUploadRecordAsReturned 未校验 studentId 归属
+### 3.1 ~~MarkUploadRecordAsReturned 未校验 studentId 归属~~（已修复）
 
 - **问题描述**：`MarkUploadRecordAsReturnedAsync` 通过 `GetByIdAsync(id)` 获取记录，不校验 studentId 归属。其他方法使用 `GetByIdAndStudentIdAsync` 校验。
 - **已查阅的代码证据**：`src/Domain/Services/ImageUploadDomainService.cs`
-- **为什么仍无法完全确认**：可能是设计意图（mistake 是受信调用方），也可能是遗漏
-- **建议人工如何复核**：确认 mistake 调用方是否总是传入正确 studentId；如是设计意图，在文档中明确标注
+- **修复结果**：已改为 `GetByIdAndStudentIdAsync(id, studentId)`，与其他方法保持一致，校验 studentId 归属关系。
 
-### 3.2 DeleteUploadRecordAfterReview 不删除 OSS 文件
+### 3.2 ~~DeleteUploadRecordAfterReview 不删除 OSS 文件~~（已确认为设计意图）
 
 - **问题描述**：`DeleteUploadRecordAfterReviewAsync` 删除 DB 记录和指纹，但不删 OSS 文件。`DeleteUploadRecordAsync` 会删。
 - **已查阅的代码证据**：`src/Domain/Services/ImageUploadDomainService.cs`
-- **为什么仍无法完全确认**：可能是设计意图（审核后图片已被 mistake 引用），也可能是遗漏
-- **建议人工如何复核**：确认 mistake 是否已复制图片；如是设计意图，在文档中说明原因
+- **确认结果**：这是设计意图。该方法由 mistake 服务在审核完成后调用，此时 mistake 已复制/处理了图片，student 侧无需再清理 OSS 文件。Proto 消息包含 studentId，代码使用 `GetByIdAndStudentIdAsync` 校验归属。
 
-### 3.3 DispatchRetryWorker 代码保留但已禁用
+### 3.4 ~~LevelCalculation 功能~~（已移除）
 
-- **问题描述**：Program.cs 中被注释掉，实现为空操作。代码仍保留。
-- **已查阅的代码证据**：`src/Host/Program.cs`；`src/Host/Services/VlImageAnalysis/DispatchRetryWorker.cs`
-- **为什么仍无法完全确认**：不确定是计划重新启用还是应删除
-- **建议人工如何复核**：决定保留或删除
+- **处理结果**：Level 枚举、CalculateLevel 方法、相关测试及模块文档已全部移除。
 
-### 3.4 LevelCalculation 功能待实现
-
-- **问题描述**：Level 枚举存在但无领域服务实现。文档已标注 [待实现]。
-- **已查阅的代码证据**：`src/Domain/Models/Level.cs`；`src/Domain/Services/StudentProfileDomainService.cs`
-- **为什么仍无法完全确认**：不确定是否仍在产品规划中
-- **建议人工如何复核**：确认产品需求；如不需要，移除该模块文档
-
-### 3.5 GetAllUploadRecords 无 studentId 时全表扫描
+### 3.5 ~~GetAllUploadRecords 无 studentId 时全表扫描~~（已处理）
 
 - **问题描述**：未提供 studentId 时遍历所有学生，内存排序分页。潜在性能问题。
 - **已查阅的代码证据**：`src/Service/StudentManagementGrpcServiceImpl.cs`
-- **为什么仍无法完全确认**：可能是管理后台低频操作，当前可接受
-- **建议人工如何复核**：评估使用频率和数据量
+- **处理结果**：已在 proto 文件和服务实现中添加注释标记：StudentManagementGrpcService = "管理端服务：仅供 admin_portal 调用"，StudentLearningGrpcService = "学习端服务：面向 user_portal、teacher_portal 和 mistake 服务"。文档已同步更新。
 
-### 3.6 UpdateStudent 不校验 Grade.Unspecified
+### 3.6 ~~UpdateStudent 不校验 Grade.Unspecified~~（已修复）
 
 - **问题描述**：CreateStudent 校验 Grade.Unspecified，UpdateStudent 不校验。
 - **已查阅的代码证据**：`src/Service/StudentManagementGrpcServiceImpl.cs`
-- **为什么仍无法完全确认**：可能是设计意图（允许清空年级）
-- **建议人工如何复核**：确认是否需要统一校验策略
+- **修复结果**：已添加 `if (request.Grade == 0) throw new RpcException(new Status(StatusCode.InvalidArgument, "Grade is required"))`，与 CreateStudent 保持一致。
 
 ## 4. 证据不足但已落盘的内容
 
 | 内容 | 文档位置 | 标注 | 说明 |
 |------|----------|------|------|
-| Level 计算规则 | modules/StudentProfile/LevelCalculation/ | [待实现] | Level 枚举有定义但无服务实现 |
-| MarkUploadRecordAsReturned 行为 | Integration/Mistake/README.md | 已记录 | 未校验 studentId 归属 |
-| DeleteUploadRecordAfterReview 行为 | Integration/Mistake/README.md | 已记录 | 不删除 OSS 文件 |
+| Level 计算规则 | ~~已移除~~ | ~~已移除~~ | Level 枚举、CalculateLevel 方法及模块文档已全部移除 |
+| MarkUploadRecordAsReturned 行为 | Integration/Mistake/README.md | 已记录 | 已校验 studentId 归属（已修复） |
+| DeleteUploadRecordAfterReview 行为 | Integration/Mistake/README.md | 已记录 | 不删除 OSS 文件为设计意图（已确认） |
 
 ## 5. 风险与后续建议
 
-1. **DispatchRetryWorker 清理**：建议决定是否删除代码
-2. **MarkUploadRecordAsReturned 归属校验**：建议统一归属校验策略
-3. **GetAllUploadRecords 性能**：建议在数据量增长前优化
-4. **UpdateStudent Grade 校验**：建议与 CreateStudent 保持一致
-5. **OssObjectDelete 桶保护**：如需保护 Uploads 桶，需在代码层面添加校验
-6. **日志缺失**：多处 catch 静默捕获不记录日志，建议补充 Warning 级别日志
-7. **Mistake 集成文档完整性**：MarkUploadRecordAsReturned 和 DeleteUploadRecordAfterReview 仅有简要描述，建议补充完整 6 件套
-8. **temp/ 目录定期清理**：过程性文档归档后，建议在稳定版本发布时清理
+1. ~~**MarkUploadRecordAsReturned 归属校验**：建议统一归属校验策略~~（已修复）
+2. **GetAllUploadRecords 性能**：建议在数据量增长前优化
+3. ~~**UpdateStudent Grade 校验**：建议与 CreateStudent 保持一致~~（已修复）
+4. **OssObjectDelete 桶保护**：如需保护 Uploads 桶，需在代码层面添加校验
+5. **日志缺失**：多处 catch 静默捕获不记录日志，建议补充 Warning 级别日志
+6. **Mistake 集成文档完整性**：MarkUploadRecordAsReturned 和 DeleteUploadRecordAfterReview 仅有简要描述，建议补充完整 6 件套
+7. **temp/ 目录定期清理**：过程性文档归档后，建议在稳定版本发布时清理

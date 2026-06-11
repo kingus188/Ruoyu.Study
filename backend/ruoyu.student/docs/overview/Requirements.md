@@ -13,9 +13,8 @@
 ### 2.1 学生档案管理
 
 - 创建、查询、更新学生档案
-- 学生等级计算 [待实现]（Level 枚举已定义，无领域服务实现）
 
-详细需求：[StudentCreate](../modules/StudentProfile/StudentCreate/01-FEATURE.md) | [StudentQuery](../modules/StudentProfile/StudentQuery/01-FEATURE.md) | [StudentUpdate](../modules/StudentProfile/StudentUpdate/01-FEATURE.md) | [LevelCalculation](../modules/StudentProfile/LevelCalculation/01-FEATURE.md)
+详细需求：[StudentCreate](../modules/StudentProfile/StudentCreate/01-FEATURE.md) | [StudentQuery](../modules/StudentProfile/StudentQuery/01-FEATURE.md) | [StudentUpdate](../modules/StudentProfile/StudentUpdate/01-FEATURE.md)
 
 ### 2.2 学生与 Identity 账户映射
 
@@ -59,6 +58,7 @@
 | 每日打卡 / CheckIn | 2026-06-08 | 不属于当前产品范围，相关数据库表已删除 |
 | 学习统计 | 2026-06-08 | 依赖打卡功能，随打卡一起移除 |
 | WinForm 桌面管理工具 | 2026-06-08 | 不属于当前产品范围，管理功能由 admin_portal 承担 |
+| 学生等级计算 / LevelCalculation | 2026-06-11 | 不属于当前产品范围，Level 枚举及 CalculateLevel 方法已移除 |
 
 ## 4. 外部依赖
 

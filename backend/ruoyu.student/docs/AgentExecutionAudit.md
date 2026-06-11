@@ -13,7 +13,7 @@
 | 1 | StudentProfile | StudentCreate | modules/StudentProfile/StudentCreate/ | ✅ 已完成 |
 | 2 | StudentProfile | StudentQuery | modules/StudentProfile/StudentQuery/ | ✅ 已完成 |
 | 3 | StudentProfile | StudentUpdate | modules/StudentProfile/StudentUpdate/ | ✅ 已完成 |
-| 4 | StudentProfile | LevelCalculation | modules/StudentProfile/LevelCalculation/ | ✅ 已完成 |
+| 4 | StudentProfile | ~~LevelCalculation~~ | ~~已移除~~ | ❌ 已移除 |
 | 5 | StudentUserMapping | UserStudentLink | modules/StudentUserMapping/UserStudentLink/ | ✅ 已完成 |
 | 6 | StudentOpenSubject | AvailableSubjectList | modules/StudentOpenSubject/AvailableSubjectList/ | ✅ 已完成 |
 | 7 | StudentOpenSubject | OpenSubjectQuery | modules/StudentOpenSubject/OpenSubjectQuery/ | ✅ 已完成 |
@@ -56,28 +56,9 @@
 
 ## 3. 每个功能点的处理记录
 
-### 功能点：LevelCalculation（StudentProfile）
+### ~~功能点：LevelCalculation（StudentProfile）~~（已移除）
 
-- **已阅读文档**：01-FEATURE, 02-SPEC, 03-DESIGN, 04-TASKS, 05-TESTS, 06-CONVENTIONS
-- **已检查代码**：Level.cs（枚举已存在）、StudentProfileDomainService.cs（无 CalculateLevel 方法）
-- **发现的问题**：
-  - IMPL-02: CalculateLevel 方法未实现
-  - TEST-01: 等级计算测试未编写
-  - TEST-02: 幂等性测试未编写
-  - 旧测试文件 StudentProfileGrpcServiceTests.cs 和 OssManagementGrpcServiceTests.cs 与当前代码不匹配（构造函数签名变更、proto 字段缺失）
-- **已完成的修复/实现**：
-  - 在 StudentProfileDomainService 中实现 CalculateLevel 静态方法
-  - 删除过时的 StudentProfileGrpcServiceTests.cs 和 OssManagementGrpcServiceTests.cs
-- **新增或修改的测试**：
-  - CalculateLevel_ScoreBelow90_ShouldReturnLow（3 个 InlineData：0, 50, 89）
-  - CalculateLevel_Score90To119_ShouldReturnMedium（3 个 InlineData：90, 100, 119）
-  - CalculateLevel_ScoreAbove120_ShouldReturnHigh（3 个 InlineData：120, 150, 999）
-  - CalculateLevel_Idempotent_ShouldReturnSameResult
-- **实际执行的验证命令**：
-  - `dotnet build Ruoyu.Study.Student.sln` → 0 错误 0 警告
-  - `dotnet test --filter FullyQualifiedName~CalculateLevel` → 10 通过
-  - `dotnet test Ruoyu.Study.Student.sln` → 118 通过，0 失败
-- **结果摘要**：所有 LevelCalculation 任务已完成，全量测试通过
+- **处理结果**：Level 枚举、CalculateLevel 方法、相关测试及模块文档已全部移除。
 
 ### 其他功能点审查结果
 
@@ -108,9 +89,10 @@
 
 | 功能点 | commit hash | commit message | push 结果 |
 |--------|------------|----------------|-----------|
-| LevelCalculation | 94adfc5 | feat(student-profile): implement CalculateLevel and add UT | ✅ 已推送 |
+| ~~LevelCalculation~~ | ~~已移除~~ | ~~Level 枚举及 CalculateLevel 方法已移除~~ | ~~已移除~~ |
 
 ## 7. 风险与待人工审核事项
 
 - 删除了 `StudentProfileGrpcServiceTests.cs` 和 `OssManagementGrpcServiceTests.cs`，这两个文件是之前 cherry-pick 从分支带入的旧版本，与当前代码不匹配。分支上这两个文件也已不存在。
 - Integration 的 04-TASKS.md 中有大量 checkbox 格式的验证任务（`- [ ]`），这些是文档层面的核对项而非代码实现任务，代码实现已全部到位。
+可以不管这个事情了，之前已经处理过了。

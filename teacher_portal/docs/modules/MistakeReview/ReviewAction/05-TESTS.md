@@ -65,12 +65,39 @@
 - **When**：调用 BatchReview
 - **Then**：gRPC 请求包含正确的 subject 和 grade
 
-## 被跳过的测试
+## 科目权限校验测试 (REV-06)
 
-以下测试被标记 Skip = "Needs update for per-item review flow"：
-- BatchReview_WithRejectStatus_ShouldCleanupItems
-- BatchReview_WithPartialFailure_ShouldReturnPartialSuccess
-- BatchReview_WithConfirmAndAllReviewed_ShouldCallCompleteUploadReview
-- BatchReview_WithMultipleUploads_ShouldProcessEachUploadSeparately
-- BatchReview_WithMixedUploads_PartiallyReviewed_ShouldOnlyCompleteFullyReviewedUploads
-- BatchReview_WithConfirmAndAllReviewedAcrossMultipleUploads_ShouldCompleteEachUpload
+### UT-13 ReviewItem_WithNoTeacherSubjects_ShouldReturnError
+- **Given**：教师未分配科目
+- **When**：调用 ReviewItem
+- **Then**：返回 success=false，message 包含"科目"
+
+### UT-14 ReviewItem_WithSubjectNotInTeacherSubjects_ShouldReturnPermissionError
+- **Given**：请求 Subject=5，教师科目为 [1,2]
+- **When**：调用 ReviewItem
+- **Then**：返回 success=false，message 包含"审核权限"
+
+### UT-15 ReviewItem_WithSubjectInTeacherSubjects_ShouldProceed
+- **Given**：请求 Subject=1，教师科目为 [1,2]
+- **When**：调用 ReviewItem
+- **Then**：正常执行审核
+
+### UT-16 ReviewItem_WithoutSubject_ShouldFetchItemAndCheckPermission
+- **Given**：请求未提供 Subject，错题 Subject=3，教师科目为 [1,2]
+- **When**：调用 ReviewItem
+- **Then**：返回 success=false，message 包含"审核权限"
+
+### UT-17 BatchReview_WithSubjectNotInTeacherSubjects_ShouldMarkAsFailed
+- **Given**：Items 中 Subject=5，教师科目为 [1,2]
+- **When**：调用 BatchReview
+- **Then**：failedIds 包含该 ID，processedCount=0
+
+### UT-18 BatchReview_WithNoTeacherSubjects_ShouldReturnError
+- **Given**：教师未分配科目
+- **When**：调用 BatchReview
+- **Then**：返回 success=false，message 包含"科目"
+
+### UT-19 BatchReview_WithIdsOnly_ShouldFetchAndCheckPermission
+- **Given**：仅提供 Ids（无 Subject），错题 Subject=3，教师科目为 [1,2]
+- **When**：调用 BatchReview
+- **Then**：failedIds 包含该 ID

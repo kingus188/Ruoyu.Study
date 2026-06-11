@@ -440,8 +440,9 @@ public class AuthControllerTests : TestBase
         // Assert
         result.Should().NotBeNull();
         result.ContentType.Should().Be("text/html");
-        result.Content.Should().Contain("localStorage.setItem('teacherAuthToken', 'sso-access-token')");
-        result.Content.Should().Contain("localStorage.setItem('teacherRefreshToken', 'sso-new-refresh-token')");
+        result.Content.Should().Contain("JSON.parse(");
+        result.Content.Should().Contain("localStorage.setItem('teacherAuthToken',d.accessToken)");
+        result.Content.Should().Contain("localStorage.setItem('teacherRefreshToken',d.refreshToken)");
         result.Content.Should().Contain("localStorage.setItem('teacherData'");
     }
 

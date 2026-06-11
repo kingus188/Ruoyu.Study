@@ -162,7 +162,6 @@ graph TB
 | 工作器 | 职责 |
 |--------|------|
 | UploadAnalysisWorker | 处理待分析的上传图片，调用 VL API 进行识别 |
-| DispatchRetryWorker | 重试分发失败的分析结果 |
 | FingerprintCleanupWorker | 定期清理过期指纹记录（每 6 小时，完成记录保留 30 天，失败记录保留 7 天） |
 
 **VL 分析配置：**

@@ -1,20 +1,16 @@
 # 上传记录管理 — 测试计划 (TESTS)
 
 测试工具：xUnit + Moq + FluentAssertions
-现有测试文件：**不存在**（UploadRecordControllerTests.cs 未创建）
+测试文件：`test/WebApi.Tests/UploadRecordControllerTests.cs`
 测试基类：TestBase
 
-## 当前无测试覆盖
-
-UploadRecordController 目前没有任何单元测试。以下为建议的测试用例。
-
-## 建议的单元测试 — Given-When-Then 格式
+## 已覆盖的单元测试
 
 ### UT-01 PendingList_WithValidStudentId_ReturnsList
 
 - **Given** studentId 非空，Mock StudentLearning 返回记录
 - **When** 调用 GET /api/pending/list?studentId=student-1
-- **Then** 返回 200，Success=true，Data 按状态排序
+- **Then** 返回 200
 
 ### UT-02 PendingList_WithoutStudentId_ReturnsBadRequest
 
@@ -22,40 +18,48 @@ UploadRecordController 目前没有任何单元测试。以下为建议的测试
 - **When** 调用 GET /api/pending/list
 - **Then** 返回 400
 
-### UT-03 UploadRecordList_WithCategoryPending_ReturnsFilteredRecords
+### UT-03 UploadRecordList_WithValidStudentId_ReturnsList
 
-- **Given** category=pending
-- **When** 调用 GET /api/upload-record/list?studentId=student-1&category=pending
-- **Then** 合并 pending/processing/failed 状态的记录
+- **Given** studentId 非空，Mock StudentLearning 返回空列表
+- **When** 调用 GET /api/upload-record/list?studentId=student-1
+- **Then** 返回 200
 
 ### UT-04 GetUploadRecord_ExistingId_ReturnsDetail
 
 - **Given** 记录存在
 - **When** 调用 GET /api/upload-record/{id}?studentId=student-1
-- **Then** 返回 200，Success=true
+- **Then** 返回 200
 
 ### UT-05 DeleteUploadRecord_ExistingRecord_ReturnsSuccess
 
 - **Given** 记录存在且未锁定
 - **When** 调用 DELETE /api/upload-record/{id}?studentId=student-1
-- **Then** 返回 200，Success=true
+- **Then** 返回 200
 
 ### UT-06 DeleteImageFromRecord_ValidIndex_ReturnsSuccess
 
 - **Given** 记录和图片索引存在
 - **When** 调用 DELETE /api/upload-record/{id}/image/0?studentId=student-1
-- **Then** 返回 200，success=true
+- **Then** 返回 200
 
 ### UT-07 AppendImages_ValidData_ReturnsSuccess
 
-- **Given** 记录存在，partIds 格式合法
+- **Given** 记录存在，partIds 格式合法，请求包含 studentId
 - **When** 调用 POST /api/upload-record/{id}/append-images
-- **Then** 返回 200，Success=true
+- **Then** 返回 200
+
+## Mock 配置要点
+
+- 所有 gRPC mock Setup 必须使用 `It.IsAny<Metadata>()`, `It.IsAny<DateTime?>()`, `It.IsAny<CancellationToken>()` 作为后三个参数
+- UploadRecordDto 的 Status 字段类型为 `UploadStatus` 枚举（非 `UploadStatus.Xxx` 前缀风格）
+- AppendImagesToRecordResponse 需要设置 `Record` 字段（类型 `UploadRecordDto`），否则控制器访问 `grpcResponse.Record.ImagePaths` 时会 NullReferenceException
+- AppendImages 请求体必须包含 `studentId` 字段，否则返回 400
 
 ## 遗漏的测试场景
 
-- 所有上述场景均未覆盖，需要创建 UploadRecordControllerTests.cs
-- 记录锁定时删除返回错误的场景
-- 删除最后一张图片时 recordDeleted=true 的场景
-- 追加图片重复检测的场景
-- gRPC 调用失败返回 502 的场景
+- category=pending 合并查询（3 次 gRPC 调用合并）
+- 记录锁定时删除返回错误
+- 删除最后一张图片时 recordDeleted=true
+- 追加图片重复检测
+- gRPC 调用失败返回 502
+- partId 格式非法（含特殊字符）

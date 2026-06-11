@@ -5,6 +5,9 @@ using Ruoyu.Study.Student.Domain.Services;
 
 namespace Ruoyu.Study.Student.Service;
 
+/// <summary>
+/// 学习端 gRPC 服务实现。RPC 方法面向 user_portal、teacher_portal 和 mistake 服务调用。
+/// </summary>
 internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLearningGrpcServiceBase
 {
     private readonly ImageUploadDomainService _imageUploadService;
