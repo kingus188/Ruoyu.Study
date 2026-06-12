@@ -48,6 +48,9 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Name is required"));
 
+        if (request.Name.Trim().Length > 100)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Name must not exceed 100 characters"));
+
         if (request.Grade == Grade.Unspecified)
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Grade is required"));
 
@@ -85,6 +88,9 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
 
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Name is required"));
+
+        if (request.Name.Trim().Length > 100)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Name must not exceed 100 characters"));
 
         if (request.Grade == 0)
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Grade is required"));
