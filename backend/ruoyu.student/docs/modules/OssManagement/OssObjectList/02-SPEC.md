@@ -16,11 +16,12 @@ OssObjectList 模块负责列出指定 OSS 存储桶中的所有对象，返回�
 
 ### 2.1 对象列表查询
 
-- [ ] **REQ-LIST-01**：给定桶类型，直接透传给 `IOssService.ListObjectsWithBucketAsync`，返回该桶内所有对象的列表。
-- [ ] **REQ-LIST-02**：每个对象信息包含 `ObjectPath`（string）、`Size`（long，字节）、`LastModified`（long，Unix 秒时间戳）。
-- [ ] **REQ-LIST-03**：`LastModified` 不存在时返回 0。
-- [ ] **REQ-LIST-04**：桶类型不做额外校验，直接将 proto `OssBucket` 强制转换为 `Common.Oss.OssBucket` 枚举后透传。
-- [ ] **REQ-LIST-05**：仅管理员可调用此接口。
+- [x] **REQ-LIST-01**：给定桶类型，直接透传给 `IOssService.ListObjectsWithBucketAsync`，返回该桶内所有对象的列表。
+- [x] **REQ-LIST-02**：每个对象信息包含 `ObjectPath`（string）、`Size`（long，字节）、`LastModified`（long，Unix 秒时间戳）。
+- [x] **REQ-LIST-03**：`LastModified` 不存在时返回 0。
+- [x] **REQ-LIST-04**：桶类型通过 `MapOssBucket` 正确映射 proto `OssBucket` 到 `Common.Oss.OssBucket` 枚举后透传。
+- [x] **REQ-LIST-05**：仅管理员可调用此接口。
+- [x] **REQ-LIST-06**：支持可选的 `prefix` 参数，按前缀筛选对象列表；prefix 为空时返回全部对象。
 
 ---
 

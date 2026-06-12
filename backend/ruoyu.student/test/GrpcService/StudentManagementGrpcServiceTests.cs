@@ -683,4 +683,51 @@ public class StudentManagementGrpcServiceTests : IDisposable
 
         Assert.False(response.Success);
     }
+
+    // ========== ListOssObjects Prefix Tests ==========
+
+    [Fact]
+    public async Task ListOssObjects_WithPrefix_ShouldPassPrefixToOssService()
+    {
+        var mockOss = new Mock<IOssService>();
+        mockOss.Setup(x => x.ListObjectsWithBucketAsync(It.IsAny<Ruoyu.Study.Common.Oss.OssBucket>(), It.IsAny<string?>()))
+            .ReturnsAsync(new List<Ruoyu.Study.Common.Oss.OssObjectInfo>());
+
+        var service = CreateServiceWithOss(mockOss.Object);
+        var request = new ListOssObjectsRequest { Bucket = Contract.Protos.OssBucket.Mistakes, Prefix = "student-1/" };
+
+        await service.ListOssObjects(request, CreateContext());
+
+        mockOss.Verify(x => x.ListObjectsWithBucketAsync(Ruoyu.Study.Common.Oss.OssBucket.Mistakes, "student-1/"), Times.Once);
+    }
+
+    [Fact]
+    public async Task ListOssObjects_WithoutPrefix_ShouldPassNullToOssService()
+    {
+        var mockOss = new Mock<IOssService>();
+        mockOss.Setup(x => x.ListObjectsWithBucketAsync(It.IsAny<Ruoyu.Study.Common.Oss.OssBucket>(), It.IsAny<string?>()))
+            .ReturnsAsync(new List<Ruoyu.Study.Common.Oss.OssObjectInfo>());
+
+        var service = CreateServiceWithOss(mockOss.Object);
+        var request = new ListOssObjectsRequest { Bucket = Contract.Protos.OssBucket.Mistakes };
+
+        await service.ListOssObjects(request, CreateContext());
+
+        mockOss.Verify(x => x.ListObjectsWithBucketAsync(Ruoyu.Study.Common.Oss.OssBucket.Mistakes, null), Times.Once);
+    }
+
+    [Fact]
+    public async Task ListOssObjects_WithEmptyPrefix_ShouldPassNullToOssService()
+    {
+        var mockOss = new Mock<IOssService>();
+        mockOss.Setup(x => x.ListObjectsWithBucketAsync(It.IsAny<Ruoyu.Study.Common.Oss.OssBucket>(), It.IsAny<string?>()))
+            .ReturnsAsync(new List<Ruoyu.Study.Common.Oss.OssObjectInfo>());
+
+        var service = CreateServiceWithOss(mockOss.Object);
+        var request = new ListOssObjectsRequest { Bucket = Contract.Protos.OssBucket.Mistakes, Prefix = "" };
+
+        await service.ListOssObjects(request, CreateContext());
+
+        mockOss.Verify(x => x.ListObjectsWithBucketAsync(Ruoyu.Study.Common.Oss.OssBucket.Mistakes, null), Times.Once);
+    }
 }

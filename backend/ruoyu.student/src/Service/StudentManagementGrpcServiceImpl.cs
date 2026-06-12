@@ -292,8 +292,9 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
 
     public override async Task<ListOssObjectsResponse> ListOssObjects(ListOssObjectsRequest request, ServerCallContext context)
     {
-        var bucket = (Common.Oss.OssBucket)request.Bucket;
-        var objects = await _ossService.ListObjectsWithBucketAsync(bucket).ConfigureAwait(false);
+        var bucket = MapOssBucket(request.Bucket);
+        var prefix = string.IsNullOrWhiteSpace(request.Prefix) ? null : request.Prefix;
+        var objects = await _ossService.ListObjectsWithBucketAsync(bucket, prefix).ConfigureAwait(false);
 
         var response = new ListOssObjectsResponse();
         foreach (var obj in objects)
@@ -552,4 +553,12 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
             };
         }
     }
+
+    private static Common.Oss.OssBucket MapOssBucket(Contract.Protos.OssBucket bucket) => bucket switch
+    {
+        Contract.Protos.OssBucket.Mistakes => Common.Oss.OssBucket.Mistakes,
+        Contract.Protos.OssBucket.Uploads => Common.Oss.OssBucket.Uploads,
+        Contract.Protos.OssBucket.Questions => Common.Oss.OssBucket.Questions,
+        _ => Common.Oss.OssBucket.Uploads
+    };
 }
