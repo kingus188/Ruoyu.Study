@@ -105,14 +105,14 @@
 - **问题描述**：3 次 gRPC 调用合并
 - **已查阅的代码**：UploadRecordController.cs
 - **建议人工如何复核**：评估 Student Service 是否支持多状态查询
-- **整改结论**：已在 03-DESIGN.md 中明确记录 3 次 gRPC 调用的已知限制和优化方向
+- **整改结论**：已优化为单次 gRPC 调用（status=0 获取全部）+ 客户端过滤（HashSet{1,2,4}），03-DESIGN.md 已同步更新
 
 ### 3-5. 缺失的测试文件
 
 - **问题描述**：MistakeController、StudentController、UploadRecordController 无单元测试
 - **已查阅的代码**：test/WebApi.Tests/ 目录
 - **建议人工如何复核**：确认测试策略，补充单元测试
-- **整改结论**：已创建 MistakeControllerTests.cs (7 tests)、StudentControllerTests.cs (4 tests)、UploadRecordControllerTests.cs (7 tests)，共 18 个新测试，全部通过
+- **整改结论**：已创建 MistakeControllerTests.cs (10 tests)、StudentControllerTests.cs (5 tests)、UploadRecordControllerTests.cs (15 tests)，共 30 个测试，覆盖核心路径、错误路径、边界条件，全部通过
 
 ## 4. 证据不足但已落盘的内容
 
@@ -124,11 +124,11 @@
 | 使用 HTTP 而非 gRPC 调用 Teacher Portal | modules/Auth/TeacherCheck/03-DESIGN.md | [推断] |
 | ~~追加图片 staging 路径差异原因~~ | ~~modules/UploadRecord/UploadRecordManagement/03-DESIGN.md~~ | ~~[推断]~~ 已修正并更新文档 |
 | ~~HttpClient 是否需要 IHttpClientFactory~~ | ~~modules/Auth/TeacherCheck/03-DESIGN.md~~ | ~~[待确认]~~ 已改为 IHttpClientFactory |
-| ~~category=pending 合并查询是否需优化~~ | ~~modules/UploadRecord/UploadRecordManagement/03-DESIGN.md~~ | ~~[待确认]~~ 已记录已知限制和优化方向 |
+| ~~category=pending 合并查询是否需优化~~ | ~~modules/UploadRecord/UploadRecordManagement/03-DESIGN.md~~ | ~~[待确认]~~ 已优化为单次调用+客户端过滤 |
 
 ## 5. 风险与后续建议
 
-1. **测试覆盖已补充**：MistakeController (7 tests)、StudentController (4 tests)、UploadRecordController (7 tests) 已补充核心路径测试，但仍有边界条件未覆盖（详见各模块 05-TESTS.md 遗漏场景）
+1. **测试覆盖已补充**：MistakeController (10 tests)、StudentController (5 tests)、UploadRecordController (15 tests) 已补充核心路径、错误路径和边界条件测试，详见各模块 05-TESTS.md
 2. **旧文档处理**：api.md 已被替代，建议确认无引用后归档或删除
 3. **ThumbnailService 无独立测试**：建议补充
 4. **前端文档**：frontend/docs/ 未纳入整理范围
