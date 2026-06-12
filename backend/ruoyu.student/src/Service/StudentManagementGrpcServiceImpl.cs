@@ -314,6 +314,9 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         if (string.IsNullOrWhiteSpace(request.ObjectPath))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "object_path is required"));
 
+        if (request.ObjectPath.StartsWith("uploads/", StringComparison.OrdinalIgnoreCase))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Cannot delete objects from uploads bucket"));
+
         // Remove associated fingerprint data
         try
         {
@@ -322,8 +325,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         }
         catch (Exception)
         {
-            // Log but don't block OSS deletion if fingerprint cleanup fails
-            // The fingerprint may not exist for this path
+            // Fingerprint may not exist for this path; don't block OSS deletion
         }
 
         var deleted = await _ossService.DeleteAsync(request.ObjectPath).ConfigureAwait(false);

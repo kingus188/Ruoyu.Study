@@ -43,6 +43,17 @@ public class StudentManagementGrpcServiceTests : IDisposable
     private StudentManagementGrpcServiceImpl CreateService(
         IUploadAnalyzer? analyzer = null)
     {
+        return CreateService(analyzer: analyzer, ossService: Mock.Of<IOssService>());
+    }
+
+    private StudentManagementGrpcServiceImpl CreateServiceWithOss(IOssService ossService)
+    {
+        return CreateService(analyzer: null, ossService: ossService);
+    }
+
+    private StudentManagementGrpcServiceImpl CreateService(
+        IUploadAnalyzer? analyzer, IOssService ossService)
+    {
         var mockProfileRepo = Mock.Of<IStudentProfileRepository>();
         var mockMappingRepo = Mock.Of<IStudentUserMappingRepository>();
         var mockOpenSubjectRepo = Mock.Of<IStudentOpenSubjectRepository>();
@@ -53,7 +64,7 @@ public class StudentManagementGrpcServiceTests : IDisposable
             new StudentOpenSubjectDomainService(mockOpenSubjectRepo),
             _uploadRecordRepo,
             _fingerprintRepo,
-            Mock.Of<IOssService>(),
+            ossService,
             _unitOfWork,
             analyzer ?? Mock.Of<IUploadAnalyzer>());
     }
@@ -284,5 +295,32 @@ public class StudentManagementGrpcServiceTests : IDisposable
         var updated = await _uploadRecordRepo.GetByIdAsync(record.Id);
         Assert.NotNull(updated);
         Assert.Equal((int)DomainUploadStatus.Pending, updated.Status);
+    }
+
+    [Fact]
+    public async Task DeleteOssObject_WhenPathStartsWithUploads_ShouldThrowInvalidArgument()
+    {
+        var service = CreateService();
+        var request = new DeleteOssObjectRequest { ObjectPath = "uploads/student-1/test.jpg" };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.DeleteOssObject(request, CreateContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
+        Assert.Contains("uploads bucket", ex.Status.Detail);
+    }
+
+    [Fact]
+    public async Task DeleteOssObject_WhenPathIsNotUploads_ShouldSucceed()
+    {
+        var mockOss = new Mock<IOssService>();
+        mockOss.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
+
+        var service = CreateServiceWithOss(mockOss.Object);
+        var request = new DeleteOssObjectRequest { ObjectPath = "mistakes/student-1/test.jpg" };
+
+        var response = await service.DeleteOssObject(request, CreateContext());
+
+        Assert.True(response.Success);
     }
 }
