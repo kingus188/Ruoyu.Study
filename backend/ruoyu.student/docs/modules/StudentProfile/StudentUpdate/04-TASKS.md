@@ -23,7 +23,7 @@
   {
     "id": "REVIEW-03",
     "depends_on": [],
-    "action": "评审 StudentManagementGrpcServiceImpl.cs 中 UpdateStudent 和 DeleteStudent 方法：确认 UpdateStudent 参数校验逻辑（学生 ID GUID 格式、姓名非空、身份账户 ID GUID 格式校验）与 SPEC 一致；确认 DeleteStudent 参数校验逻辑（学生 ID GUID 格式）与 SPEC 一致。注：UpdateStudent 不校验 Grade.Unspecified，与 CreateStudent 不同。",
+    "action": "评审 StudentManagementGrpcServiceImpl.cs 中 UpdateStudent 和 DeleteStudent 方法：确认 UpdateStudent 参数校验逻辑（学生 ID GUID 格式、姓名非空、Grade 非零、身份账户 ID GUID 格式校验）与 SPEC 一致；确认 DeleteStudent 参数校验逻辑（学生 ID GUID 格式）与 SPEC 一致。UpdateStudent 校验 Grade == 0 与 CreateStudent 一致。",
     "files": ["src/Service/StudentManagementGrpcServiceImpl.cs"],
     "acceptance": "编译通过；所有 InvalidArgument 场景均有覆盖。",
     "notes": "userIds 为空列表时不替换关联，仅当 Count > 0 时才替换。"

@@ -22,6 +22,7 @@ OssObjectDelete 模块负责删除指定的 OSS 对象及其关联的指纹数�
 - [ ] **REQ-DEL-04**：`object_path` 为空或空白时返回 `InvalidArgument` 错误。
 - [ ] **REQ-DEL-05**：删除操作幂等：OSS 对象不存在时 `DeleteAsync` 返回 false，但 `BoolResponse.Success` 应反映实际删除结果。
 - [ ] **REQ-DEL-06**：仅管理员可调用此接口。
+- [ ] **REQ-DEL-07**：`object_path` 以 `uploads/` 开头时返回 `InvalidArgument` 错误，保护 Uploads 桶不被直接删除。
 
 ---
 
@@ -51,6 +52,11 @@ OssObjectDelete 模块负责删除指定的 OSS 对象及其关联的指纹数�
 - 给定 `object_path = ""`
 - 当调用 `DeleteOssObject`
 - 则抛出 `RpcException(StatusCode.InvalidArgument, "object_path is required")`
+
+**场景 D：Uploads 桶保护**
+- 给定 `object_path = "uploads/student-1/test.jpg"`
+- 当调用 `DeleteOssObject`
+- 则抛出 `RpcException(StatusCode.InvalidArgument, "Cannot delete objects from uploads bucket")`
 
 ### 3.3 OSS 删除失败
 
