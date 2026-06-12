@@ -30,6 +30,12 @@
 - **When** 调用 POST /api/student/set-default
 - **Then** 返回 502
 
+### UT-05 SetDefault_ServiceReturnsFailure_ReturnsErrorMessage
+
+- **Given** gRPC 返回 Success=false, ErrorMessage="学生不存在"
+- **When** 调用 POST /api/student/set-default
+- **Then** 返回 200，包含"学生不存在"
+
 ## Mock 配置要点
 
 - 所有 gRPC mock Setup 必须使用 `It.IsAny<Metadata>()`, `It.IsAny<DateTime?>()`, `It.IsAny<CancellationToken>()` 作为后三个参数
@@ -38,4 +44,3 @@
 ## 遗漏的测试场景
 
 - userId claim 缺失时的 Unauthorized 路径（当前仅测试无 Token）
-- SetDefaultStudentAsync 返回 Success=false 的路径

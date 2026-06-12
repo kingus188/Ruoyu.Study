@@ -48,6 +48,24 @@
 - **When** 调用 DELETE /api/mistake/{id}
 - **Then** 返回 200，包含"该错题已确认，无法删除"
 
+### UT-08 DeleteMistake_NonExistentId_ReturnsError
+
+- **Given** gRPC 抛出 NotFound
+- **When** 调用 DELETE /api/mistake/{id}
+- **Then** 返回 200，包含"错题不存在或无权操作"
+
+### UT-09 DeleteMistake_ServiceUnavailable_Returns502
+
+- **Given** gRPC 抛出 Unavailable
+- **When** 调用 DELETE /api/mistake/{id}
+- **Then** 返回 502
+
+### UT-10 MistakeList_PageSizeOver50_CappedTo50
+
+- **Given** pageSize=100
+- **When** 调用 GET /api/mistake/list?studentId=student-1&pageSize=100
+- **Then** gRPC 请求中 Size=50（被截断）
+
 ## Mock 配置要点
 
 - 所有 gRPC mock Setup 必须使用 `It.IsAny<Metadata>()`, `It.IsAny<DateTime?>()`, `It.IsAny<CancellationToken>()` 作为后三个参数，不可用 `null, null, default`，否则 Moq 无法匹配实际调用
@@ -55,6 +73,4 @@
 
 ## 遗漏的测试场景
 
-- 分页边界（page=0, pageSize=0, pageSize>50）
 - subject/grade 筛选参数
-- 删除时 gRPC NotFound 异常路径

@@ -192,4 +192,75 @@ public class MistakeControllerTests : TestBase
         var content = await response.Content.ReadAsStringAsync();
         content.Should().Contain("该错题已确认，无法删除");
     }
+
+    [Fact]
+    public async Task DeleteMistake_NonExistentId_ReturnsError()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        Factory.MockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.NotFound, "Not found")));
+
+        // Act
+        var response = await Client.DeleteAsync("/api/mistake/nonexistent");
+
+        // Assert
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+        var content = await response.Content.ReadAsStringAsync();
+        content.Should().Contain("错题不存在或无权操作");
+    }
+
+    [Fact]
+    public async Task DeleteMistake_ServiceUnavailable_Returns502()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        Factory.MockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+
+        // Act
+        var response = await Client.DeleteAsync("/api/mistake/mistake-1");
+
+        // Assert
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadGateway);
+    }
+
+    [Fact]
+    public async Task MistakeList_PageSizeOver50_CappedTo50()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var mockResponse = new MistakeItemPageResult
+        {
+            PageMeta = new PageMeta { TotalCount = 0 },
+        };
+
+        GetMistakeItemListRequest? capturedRequest = null;
+        Factory.MockMistakeClient
+            .Setup(c => c.GetMistakeItemListAsync(
+                It.IsAny<GetMistakeItemListRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<GetMistakeItemListRequest, Metadata, DateTime?, CancellationToken>((req, _, _, _) => capturedRequest = req)
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+
+        // Act
+        var response = await Client.GetAsync("/api/mistake/list?studentId=student-1&pageSize=100");
+
+        // Assert
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+        capturedRequest.Should().NotBeNull();
+        capturedRequest!.Size.Should().Be(50);
+    }
 }

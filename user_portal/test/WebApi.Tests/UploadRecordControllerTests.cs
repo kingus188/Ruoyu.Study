@@ -196,4 +196,185 @@ public class UploadRecordControllerTests : TestBase
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
+
+    [Fact]
+    public async Task UploadRecordList_WithCategoryPending_ReturnsFilteredRecords()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var mockResponse = new UploadRecordsPageResult { TotalCount = 3 };
+        mockResponse.Items.Add(new UploadRecordDto { Id = "r1", Status = UploadStatus.Pending, CreatedAt = "2024-01-03" });
+        mockResponse.Items.Add(new UploadRecordDto { Id = "r2", Status = UploadStatus.Processing, CreatedAt = "2024-01-02" });
+        mockResponse.Items.Add(new UploadRecordDto { Id = "r3", Status = UploadStatus.Completed, CreatedAt = "2024-01-01" });
+        mockResponse.Items.Add(new UploadRecordDto { Id = "r4", Status = UploadStatus.Failed, CreatedAt = "2024-01-04" });
+
+        Factory.MockStudentLearningClient
+            .Setup(c => c.GetUploadRecordsAsync(
+                It.IsAny<GetUploadRecordsRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+
+        // Act
+        var response = await Client.GetAsync("/api/upload-record/list?studentId=student-1&category=pending");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("r1");
+        body.Should().Contain("r2");
+        body.Should().Contain("r4");
+        // Completed (r3) should be filtered out
+        body.Should().NotContain("r3");
+    }
+
+    [Fact]
+    public async Task AppendImages_WithoutStudentId_ReturnsBadRequest()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var content = new StringContent(
+            JsonSerializer.Serialize(new { studentId = "", partIds = new[] { "part1" } }),
+            Encoding.UTF8,
+            "application/json");
+
+        // Act
+        var response = await Client.PostAsync("/api/upload-record/record-1/append-images", content);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task AppendImages_InvalidPartId_ReturnsBadRequest()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var content = new StringContent(
+            JsonSerializer.Serialize(new { studentId = "student-1", partIds = new[] { "../hack" } }),
+            Encoding.UTF8,
+            "application/json");
+
+        // Act
+        var response = await Client.PostAsync("/api/upload-record/record-1/append-images", content);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task AppendImages_NonExistentRecord_ReturnsError()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        Factory.MockStudentLearningClient
+            .Setup(c => c.AppendImagesToRecordAsync(
+                It.IsAny<AppendImagesToRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.NotFound, "Not found")));
+
+        var content = new StringContent(
+            JsonSerializer.Serialize(new { studentId = "student-1", partIds = new[] { "part1" } }),
+            Encoding.UTF8,
+            "application/json");
+
+        // Act
+        var response = await Client.PostAsync("/api/upload-record/nonexistent/append-images", content);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("记录不存在或无权操作");
+    }
+
+    [Fact]
+    public async Task DeleteUploadRecord_LockedRecord_ReturnsError()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var mockResponse = new BoolResponse { Success = false, ErrorMessage = "记录已锁定" };
+
+        Factory.MockStudentLearningClient
+            .Setup(c => c.DeleteUploadRecordAsync(
+                It.IsAny<DeleteUploadRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+
+        // Act
+        var response = await Client.DeleteAsync("/api/upload-record/record-1?studentId=student-1");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("记录已锁定，无法删除");
+    }
+
+    [Fact]
+    public async Task DeleteUploadRecord_NonExistentId_ReturnsError()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        Factory.MockStudentLearningClient
+            .Setup(c => c.DeleteUploadRecordAsync(
+                It.IsAny<DeleteUploadRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.NotFound, "Not found")));
+
+        // Act
+        var response = await Client.DeleteAsync("/api/upload-record/nonexistent?studentId=student-1");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("记录不存在或无权操作");
+    }
+
+    [Fact]
+    public async Task PendingList_ServiceUnavailable_Returns502()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        Factory.MockStudentLearningClient
+            .Setup(c => c.GetUploadRecordsAsync(
+                It.IsAny<GetUploadRecordsRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+
+        // Act
+        var response = await Client.GetAsync("/api/pending/list?studentId=student-1");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+    }
+
+    [Fact]
+    public async Task GetUploadRecord_NonExistentId_ReturnsError()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        Factory.MockStudentLearningClient
+            .Setup(c => c.GetUploadRecordAsync(
+                It.IsAny<GetUploadRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.NotFound, "Not found")));
+
+        // Act
+        var response = await Client.GetAsync("/api/upload-record/nonexistent?studentId=student-1");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("记录不存在");
+    }
 }
