@@ -22,6 +22,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
     private readonly IOssService _ossService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IUploadAnalyzer _uploadAnalyzer;
+    private readonly ImageUploadDomainService _uploadDomainService;
 
     public StudentManagementGrpcServiceImpl(
         StudentProfileDomainService profileService,
@@ -31,7 +32,8 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         IImageFingerprintRepository fingerprintRepository,
         IOssService ossService,
         IUnitOfWork unitOfWork,
-        IUploadAnalyzer uploadAnalyzer)
+        IUploadAnalyzer uploadAnalyzer,
+        ImageUploadDomainService uploadDomainService)
     {
         _profileService = profileService;
         _mappingService = mappingService;
@@ -41,6 +43,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         _ossService = ossService;
         _unitOfWork = unitOfWork;
         _uploadAnalyzer = uploadAnalyzer;
+        _uploadDomainService = uploadDomainService;
     }
 
     public override async Task<StudentDto> CreateStudent(CreateStudentRequest request, ServerCallContext context)
@@ -442,6 +445,58 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         CreatedAt = model.CreatedAt == default ? string.Empty : model.CreatedAt.ToString("o"),
         UpdatedAt = model.UpdatedAt.HasValue ? model.UpdatedAt.Value.ToString("o") : string.Empty
     };
+
+    public override async Task<BoolResponse> AdminDeleteUploadRecord(AdminDeleteUploadRecordRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
+
+        var result = await _uploadDomainService.AdminDeleteUploadRecordAsync(recordId, request.DeleteOssFiles).ConfigureAwait(false);
+
+        return new BoolResponse { Success = result, ErrorMessage = result ? "" : "Record not found or is being processed" };
+    }
+
+    public override async Task<BoolResponse> AdminResetUploadRecordStatus(AdminResetUploadRecordStatusRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
+
+        if (request.TargetStatus == ProtoUploadStatus.Unspecified)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "target_status is required"));
+
+        var result = await _uploadDomainService.AdminResetUploadRecordStatusAsync(recordId, (Domain.Services.UploadStatus)request.TargetStatus).ConfigureAwait(false);
+
+        return new BoolResponse { Success = result, ErrorMessage = result ? "" : "Record not found" };
+    }
+
+    public override async Task<RemoveImagesFromRecordResponse> AdminRemoveImageFromRecord(AdminRemoveImageFromRecordRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
+
+        if (request.ImagePaths.Count == 0)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "At least one image_path is required"));
+
+        var result = await _uploadDomainService.AdminRemoveImagesFromRecordAsync(recordId, request.ImagePaths.ToList()).ConfigureAwait(false);
+
+        return new RemoveImagesFromRecordResponse
+        {
+            Success = result.Success,
+            ErrorMessage = result.ErrorMessage ?? "",
+            RecordDeleted = result.RecordDeleted,
+            RemainingImageCount = result.RemainingImageCount
+        };
+    }
+
+    public override async Task<BoolResponse> AdminCompleteUploadReview(AdminCompleteUploadReviewRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
+
+        var result = await _uploadDomainService.AdminCompleteUploadReviewAsync(recordId).ConfigureAwait(false);
+
+        return new BoolResponse { Success = result, ErrorMessage = result ? "" : "Record still has images, cannot complete review" };
+    }
 
     public override async Task<AnalyzeUploadRecordResponse> AnalyzeUploadRecord(AnalyzeUploadRecordRequest request, ServerCallContext context)
     {

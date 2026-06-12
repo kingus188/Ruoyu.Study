@@ -368,6 +368,130 @@ public class ImageUploadDomainService
         return true;
     }
 
+    public async Task<bool> AdminDeleteUploadRecordAsync(Guid id, bool deleteOssFiles = true)
+    {
+        var record = await _uploadRecordRepository.GetByIdAsync(id);
+        if (record == null) return false;
+
+        if (record.Status == (int)UploadStatus.Processing) return false;
+
+        await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
+        await _uploadRecordRepository.DeleteAsync(id);
+        await _unitOfWork.SaveChangesAsync();
+
+        if (deleteOssFiles && record.ImagePaths.Count > 0)
+        {
+            await SafeDeleteOssFilesAsync(record.ImagePaths, "AdminDeleteUploadRecord");
+        }
+
+        return true;
+    }
+
+    public async Task<bool> AdminResetUploadRecordStatusAsync(Guid id, UploadStatus targetStatus)
+    {
+        var record = await _uploadRecordRepository.GetByIdAsync(id);
+        if (record == null) return false;
+
+        record.Status = (int)targetStatus;
+        record.UpdatedAt = DateTimeOffset.UtcNow;
+        await _uploadRecordRepository.UpdateAsync(record);
+        await _unitOfWork.SaveChangesAsync();
+
+        if (targetStatus == UploadStatus.Pending)
+        {
+            _analysisQueue.Enqueue(id);
+        }
+
+        return true;
+    }
+
+    public async Task<RemoveImagesFromRecordResult> AdminRemoveImagesFromRecordAsync(Guid id, List<string> imagePathsToRemove)
+    {
+        var record = await _uploadRecordRepository.GetByIdAsync(id);
+        if (record == null)
+        {
+            return new RemoveImagesFromRecordResult
+            {
+                Success = false,
+                ErrorMessage = "Record not found"
+            };
+        }
+
+        if (record.Status == (int)UploadStatus.Processing)
+        {
+            return new RemoveImagesFromRecordResult
+            {
+                Success = false,
+                ErrorMessage = "Record is being processed"
+            };
+        }
+
+        var remainingImagePaths = record.ImagePaths.Where(p => !imagePathsToRemove.Contains(p)).ToList();
+        var imagesToDelete = record.ImagePaths.Where(p => imagePathsToRemove.Contains(p)).ToList();
+
+        if (remainingImagePaths.Count == 0)
+        {
+            await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
+            await _uploadRecordRepository.DeleteAsync(id);
+            await _unitOfWork.SaveChangesAsync();
+
+            if (imagesToDelete.Count > 0)
+            {
+                await SafeDeleteOssFilesAsync(imagesToDelete, "AdminRemoveImagesFromRecord");
+            }
+
+            return new RemoveImagesFromRecordResult
+            {
+                Success = true,
+                RecordDeleted = true,
+                RemainingImageCount = 0
+            };
+        }
+
+        record.ImagePaths = remainingImagePaths;
+        record.UpdatedAt = DateTimeOffset.UtcNow;
+
+        foreach (var path in imagesToDelete)
+        {
+            await _imageFingerprintRepository.RemoveByOssPathAsync(path);
+        }
+
+        await _uploadRecordRepository.UpdateAsync(record);
+        await _unitOfWork.SaveChangesAsync();
+
+        if (imagesToDelete.Count > 0)
+        {
+            await SafeDeleteOssFilesAsync(imagesToDelete, "AdminRemoveImagesFromRecord");
+        }
+
+        return new RemoveImagesFromRecordResult
+        {
+            Success = true,
+            RecordDeleted = false,
+            RemainingImageCount = remainingImagePaths.Count
+        };
+    }
+
+    public async Task<bool> AdminCompleteUploadReviewAsync(Guid id)
+    {
+        var record = await _uploadRecordRepository.GetByIdAsync(id);
+        if (record == null) return true;
+
+        if (record.ImagePaths != null && record.ImagePaths.Count > 0)
+        {
+            _logger.LogInformation(
+                "Upload record {RecordId} still has {Count} remaining images after admin review, keeping record",
+                id, record.ImagePaths.Count);
+            return false;
+        }
+
+        await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
+        await _uploadRecordRepository.DeleteAsync(id);
+        await _unitOfWork.SaveChangesAsync();
+
+        return true;
+    }
+
     public async Task<bool> DeleteUploadRecordAfterReviewAsync(Guid id, string studentId)
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);

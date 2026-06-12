@@ -57,6 +57,18 @@ public class StudentManagementGrpcServiceTests : IDisposable
         var mockProfileRepo = Mock.Of<IStudentProfileRepository>();
         var mockMappingRepo = Mock.Of<IStudentUserMappingRepository>();
         var mockOpenSubjectRepo = Mock.Of<IStudentOpenSubjectRepository>();
+        var mockFingerprintRepo = Mock.Of<IImageFingerprintRepository>();
+        var mockAnalysisQueue = Mock.Of<IUploadAnalysisQueue>();
+        var mockVlOptions = Microsoft.Extensions.Options.Options.Create(new VlAnalyzerOptions());
+
+        var uploadDomainService = new ImageUploadDomainService(
+            _uploadRecordRepo,
+            mockFingerprintRepo,
+            _unitOfWork,
+            ossService,
+            mockAnalysisQueue,
+            mockVlOptions,
+            Mock.Of<Microsoft.Extensions.Logging.ILogger<ImageUploadDomainService>>());
 
         return new StudentManagementGrpcServiceImpl(
             new StudentProfileDomainService(mockProfileRepo, mockMappingRepo, Mock.Of<IUnitOfWork>()),
@@ -66,7 +78,8 @@ public class StudentManagementGrpcServiceTests : IDisposable
             _fingerprintRepo,
             ossService,
             _unitOfWork,
-            analyzer ?? Mock.Of<IUploadAnalyzer>());
+            analyzer ?? Mock.Of<IUploadAnalyzer>(),
+            uploadDomainService);
     }
 
     private async Task<ImageUploadRecordModel> SeedRecordAsync(string studentId, List<string> paths, int status = 1)
@@ -427,5 +440,247 @@ public class StudentManagementGrpcServiceTests : IDisposable
         Assert.Equal("mistakes/s1/2024/01/test.jpg", response.NewPath);
         mockOss.Verify(x => x.CopyObjectAsync("uploads/s1/2024/01/test.jpg", "mistakes/s1/2024/01/test.jpg"), Times.Once);
         mockOss.Verify(x => x.DeleteAsync("uploads/s1/2024/01/test.jpg"), Times.Once);
+    }
+
+    // ========== AdminDeleteUploadRecord Tests ==========
+
+    [Fact]
+    public async Task AdminDeleteUploadRecord_WhenRecordIdIsEmpty_ShouldThrowInvalidArgument()
+    {
+        var service = CreateService();
+        var request = new AdminDeleteUploadRecordRequest { RecordId = "" };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.AdminDeleteUploadRecord(request, CreateContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdminDeleteUploadRecord_WhenRecordNotFound_ShouldReturnFalse()
+    {
+        var service = CreateService();
+        var request = new AdminDeleteUploadRecordRequest { RecordId = Guid.NewGuid().ToString() };
+
+        var response = await service.AdminDeleteUploadRecord(request, CreateContext());
+
+        Assert.False(response.Success);
+    }
+
+    [Fact]
+    public async Task AdminDeleteUploadRecord_WhenRecordIsProcessing_ShouldReturnFalse()
+    {
+        var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/1.jpg" }, status: (int)DomainUploadStatus.Processing);
+        var service = CreateService();
+        var request = new AdminDeleteUploadRecordRequest { RecordId = record.Id.ToString() };
+
+        var response = await service.AdminDeleteUploadRecord(request, CreateContext());
+
+        Assert.False(response.Success);
+    }
+
+    [Fact]
+    public async Task AdminDeleteUploadRecord_WhenRecordIsPending_ShouldDeleteRecord()
+    {
+        var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/1.jpg" }, status: (int)DomainUploadStatus.Pending);
+
+        var mockOss = new Mock<IOssService>();
+        mockOss.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
+
+        var service = CreateServiceWithOss(mockOss.Object);
+        var request = new AdminDeleteUploadRecordRequest { RecordId = record.Id.ToString(), DeleteOssFiles = true };
+
+        var response = await service.AdminDeleteUploadRecord(request, CreateContext());
+
+        Assert.True(response.Success);
+        var deleted = await _uploadRecordRepo.GetByIdAsync(record.Id);
+        Assert.Null(deleted);
+    }
+
+    // ========== AdminResetUploadRecordStatus Tests ==========
+
+    [Fact]
+    public async Task AdminResetUploadRecordStatus_WhenRecordIdIsEmpty_ShouldThrowInvalidArgument()
+    {
+        var service = CreateService();
+        var request = new AdminResetUploadRecordStatusRequest { RecordId = "", TargetStatus = Contract.Protos.UploadStatus.Pending };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.AdminResetUploadRecordStatus(request, CreateContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdminResetUploadRecordStatus_WhenTargetStatusIsUnspecified_ShouldThrowInvalidArgument()
+    {
+        var service = CreateService();
+        var request = new AdminResetUploadRecordStatusRequest { RecordId = Guid.NewGuid().ToString(), TargetStatus = Contract.Protos.UploadStatus.Unspecified };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.AdminResetUploadRecordStatus(request, CreateContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdminResetUploadRecordStatus_WhenRecordNotFound_ShouldReturnFalse()
+    {
+        var service = CreateService();
+        var request = new AdminResetUploadRecordStatusRequest { RecordId = Guid.NewGuid().ToString(), TargetStatus = Contract.Protos.UploadStatus.Pending };
+
+        var response = await service.AdminResetUploadRecordStatus(request, CreateContext());
+
+        Assert.False(response.Success);
+    }
+
+    [Fact]
+    public async Task AdminResetUploadRecordStatus_WhenRecordIsFailed_ShouldResetToPending()
+    {
+        var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/1.jpg" }, status: (int)DomainUploadStatus.Failed);
+        var service = CreateService();
+        var request = new AdminResetUploadRecordStatusRequest { RecordId = record.Id.ToString(), TargetStatus = Contract.Protos.UploadStatus.Pending };
+
+        var response = await service.AdminResetUploadRecordStatus(request, CreateContext());
+
+        Assert.True(response.Success);
+        var updated = await _uploadRecordRepo.GetByIdAsync(record.Id);
+        Assert.NotNull(updated);
+        Assert.Equal((int)DomainUploadStatus.Pending, updated.Status);
+    }
+
+    // ========== AdminRemoveImageFromRecord Tests ==========
+
+    [Fact]
+    public async Task AdminRemoveImageFromRecord_WhenRecordIdIsEmpty_ShouldThrowInvalidArgument()
+    {
+        var service = CreateService();
+        var request = new AdminRemoveImageFromRecordRequest { RecordId = "" };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.AdminRemoveImageFromRecord(request, CreateContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdminRemoveImageFromRecord_WhenNoImagePaths_ShouldThrowInvalidArgument()
+    {
+        var service = CreateService();
+        var request = new AdminRemoveImageFromRecordRequest { RecordId = Guid.NewGuid().ToString() };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.AdminRemoveImageFromRecord(request, CreateContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdminRemoveImageFromRecord_WhenRecordNotFound_ShouldReturnFalse()
+    {
+        var service = CreateService();
+        var request = new AdminRemoveImageFromRecordRequest { RecordId = Guid.NewGuid().ToString() };
+        request.ImagePaths.Add("uploads/s1/1.jpg");
+
+        var response = await service.AdminRemoveImageFromRecord(request, CreateContext());
+
+        Assert.False(response.Success);
+    }
+
+    [Fact]
+    public async Task AdminRemoveImageFromRecord_WhenRemovingSomeImages_ShouldUpdateRecord()
+    {
+        var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/1.jpg", "uploads/s1/2.jpg" }, status: (int)DomainUploadStatus.Pending);
+
+        var mockOss = new Mock<IOssService>();
+        mockOss.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
+
+        var service = CreateServiceWithOss(mockOss.Object);
+        var request = new AdminRemoveImageFromRecordRequest { RecordId = record.Id.ToString() };
+        request.ImagePaths.Add("uploads/s1/1.jpg");
+
+        var response = await service.AdminRemoveImageFromRecord(request, CreateContext());
+
+        Assert.True(response.Success);
+        Assert.False(response.RecordDeleted);
+        Assert.Equal(1, response.RemainingImageCount);
+
+        var updated = await _uploadRecordRepo.GetByIdAsync(record.Id);
+        Assert.NotNull(updated);
+        Assert.Single(updated.ImagePaths);
+        Assert.Equal("uploads/s1/2.jpg", updated.ImagePaths[0]);
+    }
+
+    [Fact]
+    public async Task AdminRemoveImageFromRecord_WhenRemovingAllImages_ShouldDeleteRecord()
+    {
+        var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/1.jpg" }, status: (int)DomainUploadStatus.Pending);
+
+        var mockOss = new Mock<IOssService>();
+        mockOss.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
+
+        var service = CreateServiceWithOss(mockOss.Object);
+        var request = new AdminRemoveImageFromRecordRequest { RecordId = record.Id.ToString() };
+        request.ImagePaths.Add("uploads/s1/1.jpg");
+
+        var response = await service.AdminRemoveImageFromRecord(request, CreateContext());
+
+        Assert.True(response.Success);
+        Assert.True(response.RecordDeleted);
+        Assert.Equal(0, response.RemainingImageCount);
+
+        var deleted = await _uploadRecordRepo.GetByIdAsync(record.Id);
+        Assert.Null(deleted);
+    }
+
+    // ========== AdminCompleteUploadReview Tests ==========
+
+    [Fact]
+    public async Task AdminCompleteUploadReview_WhenRecordIdIsEmpty_ShouldThrowInvalidArgument()
+    {
+        var service = CreateService();
+        var request = new AdminCompleteUploadReviewRequest { RecordId = "" };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.AdminCompleteUploadReview(request, CreateContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdminCompleteUploadReview_WhenRecordNotFound_ShouldReturnTrue()
+    {
+        var service = CreateService();
+        var request = new AdminCompleteUploadReviewRequest { RecordId = Guid.NewGuid().ToString() };
+
+        var response = await service.AdminCompleteUploadReview(request, CreateContext());
+
+        Assert.True(response.Success);
+    }
+
+    [Fact]
+    public async Task AdminCompleteUploadReview_WhenRecordHasNoImages_ShouldDeleteRecord()
+    {
+        var record = await SeedRecordAsync("s1", new List<string>(), status: (int)DomainUploadStatus.Completed);
+        var service = CreateService();
+        var request = new AdminCompleteUploadReviewRequest { RecordId = record.Id.ToString() };
+
+        var response = await service.AdminCompleteUploadReview(request, CreateContext());
+
+        Assert.True(response.Success);
+        var deleted = await _uploadRecordRepo.GetByIdAsync(record.Id);
+        Assert.Null(deleted);
+    }
+
+    [Fact]
+    public async Task AdminCompleteUploadReview_WhenRecordStillHasImages_ShouldReturnFalse()
+    {
+        var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/1.jpg" }, status: (int)DomainUploadStatus.Completed);
+        var service = CreateService();
+        var request = new AdminCompleteUploadReviewRequest { RecordId = record.Id.ToString() };
+
+        var response = await service.AdminCompleteUploadReview(request, CreateContext());
+
+        Assert.False(response.Success);
     }
 }
