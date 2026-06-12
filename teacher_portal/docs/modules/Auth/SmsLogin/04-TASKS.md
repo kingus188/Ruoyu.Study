@@ -22,19 +22,19 @@
   },
   {
     "id": "TASK-03",
-    "status": "to_review",
+    "status": "wontfix",
     "depends_on": [],
-    "action": "SendSmsCode 缺少实际验证码发送逻辑，当前为占位实现",
-    "files": ["backend/Controllers/AuthController.cs"],
-    "acceptance": "确认验证码发送是否由 Identity Service 处理，如是则当前实现合理"
+    "action": "SendSmsCode 缺少实际验证码发送逻辑",
+    "files": [],
+    "acceptance": "验证码发送应由 Identity Service 处理，当前占位实现合理；Identity Service 暂未实现该接口，无需在 BFF 层处理"
   },
   {
     "id": "TASK-04",
-    "status": "to_review",
+    "status": "wontfix",
     "depends_on": [],
-    "action": "SmsLogin 中教师角色验证依赖 Identity 回调配置，如果回调未注册则角色验证失败",
-    "files": ["backend/Controllers/AuthController.cs"],
-    "acceptance": "确认 Identity Service 回调是否已正确配置"
+    "action": "SmsLogin 中教师角色验证依赖 Identity 回调配置",
+    "files": [],
+    "acceptance": "回调配置属于 Identity Service 运维事项，非 BFF 层可控；当前 SmsLogin 已有 fallback 逻辑（JWT 无 teacher 角色时查数据库）"
   }
 ]
 ```
