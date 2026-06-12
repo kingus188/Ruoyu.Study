@@ -52,7 +52,6 @@ public class ImageUploadDomainService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IOssService _ossService;
     private readonly IUploadAnalysisQueue _analysisQueue;
-    private readonly IUploadDispatcher _uploadDispatcher;
     private readonly VlAnalyzerOptions _vlOptions;
     private readonly ILogger<ImageUploadDomainService> _logger;
 
@@ -62,7 +61,6 @@ public class ImageUploadDomainService
         IUnitOfWork unitOfWork,
         IOssService ossService,
         IUploadAnalysisQueue analysisQueue,
-        IUploadDispatcher uploadDispatcher,
         Microsoft.Extensions.Options.IOptions<VlAnalyzerOptions> vlOptions,
         ILogger<ImageUploadDomainService> logger)
     {
@@ -71,7 +69,6 @@ public class ImageUploadDomainService
         _unitOfWork = unitOfWork;
         _ossService = ossService;
         _analysisQueue = analysisQueue;
-        _uploadDispatcher = uploadDispatcher;
         _vlOptions = vlOptions.Value;
         _logger = logger;
     }

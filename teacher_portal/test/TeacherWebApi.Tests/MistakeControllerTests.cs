@@ -2158,10 +2158,10 @@ public class MistakeControllerTests : TestBase
                 It.IsAny<CancellationToken>()))
             .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
 
-        var result = await _controller.PendingReviews(CancellationToken.None) as StatusCodeResult;
+        var result = await _controller.PendingReviews(CancellationToken.None);
 
-        result.Should().NotBeNull();
-        result.StatusCode.Should().Be(502);
+        var statusResult = Assert.IsType<StatusCodeResult>(result);
+        statusResult.StatusCode.Should().Be(502);
     }
 
     // ========== Subject permission check tests (REV-06) ==========
@@ -2178,12 +2178,13 @@ public class MistakeControllerTests : TestBase
         var result = await _controller.ReviewItem(request, CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
-        var successProp = result.Value!.GetType().GetProperty("success");
+        var val = result!.Value!;
+        var successProp = val.GetType().GetProperty("success");
         successProp.Should().NotBeNull();
-        ((bool)successProp!.GetValue(result.Value)!).Should().BeFalse();
-        var messageProp = result.Value!.GetType().GetProperty("message");
+        ((bool)successProp!.GetValue(val)!).Should().BeFalse();
+        var messageProp = val.GetType().GetProperty("message");
         messageProp.Should().NotBeNull();
-        ((string)messageProp!.GetValue(result.Value)!).Should().Contain("科目");
+        ((string)messageProp!.GetValue(val)!).Should().Contain("科目");
     }
 
     [Fact]
@@ -2198,12 +2199,13 @@ public class MistakeControllerTests : TestBase
         var result = await _controller.ReviewItem(request, CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
-        var successProp = result.Value!.GetType().GetProperty("success");
+        var val = result!.Value!;
+        var successProp = val.GetType().GetProperty("success");
         successProp.Should().NotBeNull();
-        ((bool)successProp!.GetValue(result.Value)!).Should().BeFalse();
-        var messageProp = result.Value!.GetType().GetProperty("message");
+        ((bool)successProp!.GetValue(val)!).Should().BeFalse();
+        var messageProp = val.GetType().GetProperty("message");
         messageProp.Should().NotBeNull();
-        ((string)messageProp!.GetValue(result.Value)!).Should().Contain("审核权限");
+        ((string)messageProp!.GetValue(val)!).Should().Contain("审核权限");
     }
 
     [Fact]
@@ -2220,9 +2222,10 @@ public class MistakeControllerTests : TestBase
         var result = await _controller.ReviewItem(request, CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
-        var successProp = result.Value!.GetType().GetProperty("success");
+        var val = result!.Value!;
+        var successProp = val.GetType().GetProperty("success");
         successProp.Should().NotBeNull();
-        ((bool)successProp!.GetValue(result.Value)!).Should().BeTrue();
+        ((bool)successProp!.GetValue(val)!).Should().BeTrue();
     }
 
     [Fact]
@@ -2250,12 +2253,13 @@ public class MistakeControllerTests : TestBase
         var result = await _controller.ReviewItem(request, CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
-        var successProp = result.Value!.GetType().GetProperty("success");
+        var val = result!.Value!;
+        var successProp = val.GetType().GetProperty("success");
         successProp.Should().NotBeNull();
-        ((bool)successProp!.GetValue(result.Value)!).Should().BeFalse();
-        var messageProp = result.Value!.GetType().GetProperty("message");
+        ((bool)successProp!.GetValue(val)!).Should().BeFalse();
+        var messageProp = val.GetType().GetProperty("message");
         messageProp.Should().NotBeNull();
-        ((string)messageProp!.GetValue(result.Value)!).Should().Contain("审核权限");
+        ((string)messageProp!.GetValue(val)!).Should().Contain("审核权限");
     }
 
     [Fact]
@@ -2274,9 +2278,9 @@ public class MistakeControllerTests : TestBase
         var result = await _controller.BatchReview(request, CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
-        var response = result.Value as BatchReviewResponse;
+        var response = result!.Value as BatchReviewResponse;
         response.Should().NotBeNull();
-        response.FailedIds.Should().Contain("item-1");
+        response!.FailedIds.Should().Contain("item-1");
         response.ProcessedCount.Should().Be(0);
     }
 
@@ -2292,9 +2296,9 @@ public class MistakeControllerTests : TestBase
         var result = await _controller.BatchReview(request, CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
-        var response = result.Value as BatchReviewResponse;
+        var response = result!.Value as BatchReviewResponse;
         response.Should().NotBeNull();
-        response.Success.Should().BeFalse();
+        response!.Success.Should().BeFalse();
         response.Message.Should().Contain("科目");
     }
 
@@ -2323,9 +2327,9 @@ public class MistakeControllerTests : TestBase
         var result = await _controller.BatchReview(request, CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
-        var response = result.Value as BatchReviewResponse;
+        var response = result!.Value as BatchReviewResponse;
         response.Should().NotBeNull();
-        response.FailedIds.Should().Contain("item-1");
+        response!.FailedIds.Should().Contain("item-1");
     }
 
     // ========== helpers ==========

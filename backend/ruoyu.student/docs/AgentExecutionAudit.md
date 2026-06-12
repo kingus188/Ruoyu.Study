@@ -26,4 +26,7 @@
 ## 2. 风险与人工后续动作
 
 1. **IUploadDispatcher 接口未被使用**：`GrpcUploadDispatcher` 实现了 `IUploadDispatcher`，但该接口在 `ImageUploadDomainService` 中注入后从未被调用。实际分发通过 `IMistakeSubmitter` 完成。建议评估是否移除 `IUploadDispatcher` 或重构为统一分发接口。
+重构为统一接口
+
 2. **SPEC 中多项测试覆盖率目标未达成**：多个模块的 SPEC 声明了"100% 覆盖"或"≥80% 覆盖"的测试策略目标，但当前测试覆盖仍有缺口（尤其是 VlAnalyzer、ManualAnalyze、MistakeIntegration、ImageRotation 的错误路径）。建议在后续迭代中逐步补齐。
+是啊，是应该补齐啊，所以你在工作的时候为啥没把这部分做哈？

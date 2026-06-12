@@ -305,13 +305,20 @@
 ## 7. 风险与待人工审核事项
 
 1. **TeacherDbService 方法 virtual 化**: 为支持 Moq 模拟，将 TeacherDbService 的公共方法添加了 virtual 关键字。这是测试必要的变更，不影响生产行为。
+如果没有问题了，就删除这些记录。
 
 2. **ThumbnailService.GenerateThumbnailAsync virtual 化**: 同上，为支持 Moq 模拟添加 virtual。
+如果没有问题了，就删除这些记录。
 
 3. **SmsLogin TASK-03 (SendSmsCode 占位实现)**: 文档标记为 to_review，当前 SendSmsCode 仅记录日志返回成功，未实际发送验证码。这由 Identity Service 处理，当前实现合理，但需人工确认。
+就算要发送验证码，也应该调用 identity service 服务吧，这里我觉得是不应该要做啥处理的。目前 identity 那边也暂时没有实现这个接口，所以可以暂时不管这个问题，把相关的多余代码和这条 followup 删除掉
 
 4. **SmsLogin TASK-04 (回调配置)**: 文档标记为 to_review，教师角色验证依赖 Identity 回调配置。需人工确认回调已正确注册。
+同上
 
 5. **BatchReview 不再调用 CompleteUploadReviewAsync**: 6 个被修复的 Skip 测试原期望 BatchReview 调用 CompleteUploadReviewAsync，但当前实现已改为逐项处理（ReviewMistakeItem → cleanup per item），不再调用 CompleteUploadReview。测试已更新以匹配当前行为，但需人工确认此行为变更是否符合预期。
+再多给我一些细节呢，你这样问我，我没法评估。
+
 
 6. **IHttpClientFactory 模拟**: AdminController 的 SearchIdentityUsers 和 GrantTeacherRole 依赖 IHttpClientFactory 调用 Identity HTTP API。测试中通过自定义 MockHttpMessageHandler 模拟 HTTP 响应，而非真实 HTTP 调用。
+所以这里是什么问题？要我确认什么？

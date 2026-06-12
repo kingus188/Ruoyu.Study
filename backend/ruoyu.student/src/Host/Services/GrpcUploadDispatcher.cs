@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using Grpc.Core;
 using Microsoft.Extensions.Logging;
@@ -150,5 +151,32 @@ public class GrpcUploadDispatcher : IUploadDispatcher
             _logger.LogError(ex, "Unexpected error dispatching upload record to mistake service");
             return false;
         }
+    }
+
+    public async Task<MistakeSubmitResult> SubmitMistakeUploadAsync(
+        string studentId,
+        int subject,
+        int grade,
+        IReadOnlyList<string> imagePaths,
+        string? comments,
+        string sourceUploadId,
+        CancellationToken cancellationToken)
+    {
+        var request = new SubmitMistakeUploadRequest
+        {
+            StudentId = studentId,
+            Subject = subject,
+            Grade = grade,
+            Comments = comments ?? string.Empty,
+            SourceUploadId = sourceUploadId
+        };
+        request.ImagePaths.AddRange(imagePaths);
+        var response = await _mistakeClient.SubmitMistakeUploadAsync(request, cancellationToken: cancellationToken);
+        return new MistakeSubmitResult
+        {
+            Success = response.Success,
+            ErrorMessage = response.ErrorMessage,
+            CreatedItemIds = response.CreatedItemIds.ToList()
+        };
     }
 }

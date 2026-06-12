@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
@@ -169,8 +168,17 @@ public class UploadAnalysisWorker : BackgroundService
                 }
                 else if (analysisResult.HasGroups)
                 {
-                    var mistakeSubmitter = scope.ServiceProvider.GetRequiredService<IMistakeSubmitter>();
+                    var dispatcher = scope.ServiceProvider.GetRequiredService<IUploadDispatcher>();
                     var createdCount = 0;
+
+                    // Health check before submitting to mistake service
+                    var isMistakeAvailable = await dispatcher.IsMistakeServiceAvailableAsync().ConfigureAwait(false);
+                    if (!isMistakeAvailable)
+                    {
+                        _logger.LogWarning("Mistake service unavailable, skipping mistake submission for record {RecordId}", recordId);
+                    }
+                    else
+                    {
 
                     _logger.LogDebug(
                         "Upload record {RecordId}: Start processing {GroupCount} analysis groups, record image paths: {ImagePaths}",
@@ -213,7 +221,7 @@ public class UploadAnalysisWorker : BackgroundService
                                 "Upload record {RecordId}: Submitting mistake for group {GroupIdx}...",
                                 recordId, groupIdx);
 
-                            var submitResponse = await mistakeSubmitter.SubmitMistakeUploadAsync(
+                            var submitResponse = await dispatcher.SubmitMistakeUploadAsync(
                                 record.StudentId,
                                 group.Subject,
                                 group.Grade,
@@ -247,6 +255,7 @@ public class UploadAnalysisWorker : BackgroundService
                     _logger.LogInformation(
                         "Upload record {RecordId}: Analysis complete. Created {CreatedCount}/{TotalGroups} mistake items.",
                         recordId, createdCount, analysisResult.Groups.Count);
+                    } // end else (mistake available)
                 }
                 else
                 {

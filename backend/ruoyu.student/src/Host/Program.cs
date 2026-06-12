@@ -105,7 +105,6 @@ if (isPostgreSql)
 {
     builder.Services.AddHostedService<UploadAnalysisWorker>();
 }
-builder.Services.AddSingleton<IMistakeSubmitter, GrpcMistakeSubmitter>();
 
 builder.Services.AddGrpc(options =>
 {
