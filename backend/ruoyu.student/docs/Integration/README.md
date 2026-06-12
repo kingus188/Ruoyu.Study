@@ -38,6 +38,8 @@ Integration/
 
 - [SubmitMistakeUpload](./Mistake/SubmitMistakeUpload/01-FEATURE.md) — 向 mistake 服务提交错题上传
 - [RemoveImagesFromRecord](./Mistake/RemoveImagesFromRecord/01-FEATURE.md) — mistake 审核后移除图片
+- [MarkUploadRecordAsReturned](./Mistake/MarkUploadRecordAsReturned/01-FEATURE.md) — mistake 审核退回后标记记录状态
+- [DeleteUploadRecordAfterReview](./Mistake/DeleteUploadRecordAfterReview/01-FEATURE.md) — mistake 审核完成后删除空记录
 
 **Homework**（student → homework）
 

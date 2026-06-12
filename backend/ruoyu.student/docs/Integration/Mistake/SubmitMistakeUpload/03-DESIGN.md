@@ -22,8 +22,8 @@ backend/ruoyu.student/docs/Integration/Mistake/SubmitMistakeUpload/
 ## 推荐实现边界
 
 - `UploadAnalysisWorker` 负责逐组调度
-- `IMistakeSubmitter` 负责抽象提交能力
-- `GrpcMistakeSubmitter` 负责组装 RPC 请求
+- `IUploadDispatcher` 负责统一分发抽象（含健康检查和提交能力）
+- `GrpcUploadDispatcher` 负责组装 RPC 请求并映射响应
 - `ruoyu.mistake` 负责真正创建错题条目
 
 ## 请求要素
@@ -38,11 +38,12 @@ backend/ruoyu.student/docs/Integration/Mistake/SubmitMistakeUpload/
 ## 数据流
 
 1. Worker 获取一条上传记录的分析分组结果
-2. Worker 针对每个分组调用 `IMistakeSubmitter`
-3. gRPC 客户端构造 `SubmitMistakeUploadRequest`
-4. mistake 服务依据 `sourceUploadId` 执行幂等创建
-5. mistake 返回 `created_item_ids`
-6. Worker 记录成功或失败结果
+2. Worker 通过 `IUploadDispatcher.IsMistakeServiceAvailableAsync()` 检查服务可用性
+3. Worker 针对每个分组调用 `IUploadDispatcher.SubmitMistakeUploadAsync`
+4. gRPC 客户端构造 `SubmitMistakeUploadRequest`，映射响应为 `MistakeSubmitResult`
+5. mistake 服务依据 `sourceUploadId` 执行幂等创建
+6. mistake 返回 `created_item_ids`
+7. Worker 记录成功或失败结果
 
 ## 错误处理
 
