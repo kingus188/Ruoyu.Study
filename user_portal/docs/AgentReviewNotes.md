@@ -130,9 +130,15 @@
 
 1. **测试覆盖已补充**：MistakeController (10 tests)、StudentController (5 tests)、UploadRecordController (15 tests) 已补充核心路径、错误路径和边界条件测试，详见各模块 05-TESTS.md
 2. **旧文档处理**：api.md 已被替代，建议确认无引用后归档或删除
+该删除就删除
+
 3. **ThumbnailService 无独立测试**：建议补充
+该补充就补充
 4. **前端文档**：frontend/docs/ 未纳入整理范围
+该整理就整理
 5. **deployment.md 与 development/ 的边界**：deployment.md 聚焦生产部署，development/ 聚焦本地开发
+这个就得你来判断来确认了
+
 
 ## 6. 验证结论
 
