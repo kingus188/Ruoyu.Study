@@ -1,6 +1,6 @@
 # Teacher Portal 文档
 
-> 本目录是 Teacher Portal 项目的文档根入口。`docs/` 根目录不散落正式总览正文，只保留入口导航和过程性文档。
+> 本目录是 Teacher Portal 项目的文档根入口。`docs/` 根目录不散落正式总览正文，只保留入口导航。
 
 ## 目录职责
 
@@ -45,11 +45,3 @@ modules/
 | 排查集成问题 | [Integration/README.md](./Integration/README.md) → 找到外部系统 |
 | 查数据库结构 | [database/README.md](./database/README.md) → 找到表 |
 | 本地搭建调试 | [development/README.md](./development/README.md) |
-| 复核遗留问题 | [AgentReviewNotes.md](./AgentReviewNotes.md) |
-
-## 过程性文档
-
-| 文件 | 用途 |
-|------|------|
-| [AgentReviewNotes.md](./AgentReviewNotes.md) | Agent 审阅记录与待人工确认事项 |
-| [temp/](./temp/README.md) | 旧版文档归档（已被新结构替代） |
