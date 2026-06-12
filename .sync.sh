@@ -17,7 +17,7 @@ DOCKER_CMD="docker run --rm -it --user $RUN_UID:$RUN_GID -e HOME=/app -w /app -v
 
 if [ -d "$DIR/.git" ]; then
     echo "   [Info] Resetting local changes and pulling latest..."
-    eval "$DOCKER_CMD \"git config --local credential.helper store && git config --local --add safe.directory /app && git reset --hard HEAD && git clean -fd -e .git-credentials && git pull\""
+    eval "$DOCKER_CMD \"git config --local credential.helper store && git config --local --add safe.directory /app && git reset --hard HEAD && git clean -fd -e .git-credentials && git pull --rebase\""
     chmod +x "$DIR/.sync.sh"
     echo "   [Info] Setting execute permissions on build scripts..."
     find "$DIR/scripts" -name "build.sh" -exec chmod +x {} \;
