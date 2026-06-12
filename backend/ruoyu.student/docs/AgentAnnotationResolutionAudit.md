@@ -157,8 +157,18 @@
 
 无。所有 6 条批注均已完成闭环处理。
 
-## 7. 风险与待人工复核事项
+## 7. 跨服务影响验证结果
 
-1. **UpdateStudent Grade 校验需同步到 admin_portal**：admin_portal 的 UpdateStudent 调用现在会收到 `Grade is required` 错误（当 Grade=0 时）。需确认 admin_portal 前端是否已正确传递 Grade 值。
-2. **MarkUploadRecordAsReturned 归属校验变更需同步到 mistake 服务**：如果 mistake 服务之前传入的 studentId 与记录归属不一致，现在会返回 false 而非成功。需确认 mistake 服务的调用行为。
-3. **Level 枚举移除需确认无外部引用**：Level 枚举已从 ruoyu.student 中移除，需确认其他服务未引用该枚举。
+以下 3 项由人工批注要求 agent 自行验证，已在本轮完成：
+
+1. **UpdateStudent Grade 校验对 admin_portal 的影响**：
+   - 已验证 admin_portal 的 `IsValidGrade()` 方法确保 Grade ≠ 0 才发送请求
+   - 结论：**安全**，admin_portal 不会发送 Grade=0 的请求
+
+2. **MarkUploadRecordAsReturned 归属校验对 mistake 服务的影响**：
+   - 已搜索 mistake 服务代码，未发现对 `MarkUploadRecordAsReturned` 的直接调用
+   - 结论：**无影响**，mistake 服务不调用此方法
+
+3. **Level 枚举移除的外部引用检查**：
+   - 已搜索所有 .csproj 文件，`Ruoyu.Study.Student.Domain` 的 ProjectReference 仅存在于 ruoyu.student 项目内部（Service、Database、Domain.Tests）
+   - 结论：**安全**，无外部服务引用该枚举

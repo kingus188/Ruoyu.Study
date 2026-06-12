@@ -71,7 +71,7 @@
 1. ~~**MarkUploadRecordAsReturned 归属校验**：建议统一归属校验策略~~（已修复）
 2. **GetAllUploadRecords 性能**：建议在数据量增长前优化
 3. ~~**UpdateStudent Grade 校验**：建议与 CreateStudent 保持一致~~（已修复）
-4. **OssObjectDelete 桶保护**：如需保护 Uploads 桶，需在代码层面添加校验
-5. **日志缺失**：多处 catch 静默捕获不记录日志，建议补充 Warning 级别日志
+4. ~~**OssObjectDelete 桶保护**：如需保护 Uploads 桶，需在代码层面添加校验~~（已修复）
+5. ~~**日志缺失**：多处 catch 静默捕获不记录日志，建议补充 Warning 级别日志~~（FingerprintCleanupWorker 已修复）
 6. **Mistake 集成文档完整性**：MarkUploadRecordAsReturned 和 DeleteUploadRecordAfterReview 仅有简要描述，建议补充完整 6 件套
 7. **temp/ 目录定期清理**：过程性文档归档后，建议在稳定版本发布时清理
