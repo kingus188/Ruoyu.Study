@@ -57,7 +57,7 @@ GET /api/image?path={path}&size={size}
 
 ## 关键设计决策和取舍理由
 
-1. **AllowAnonymous**：图片查看不需要认证，因为图片 URL 可能被直接引用。[推断]
+1. **AllowAnonymous**：图片查看不需要认证，因为图片 URL 可能被直接引用。
 2. **16 字节最小检查**：用于检测 OSS 返回的无效数据（正常 JPEG 头至少 16 字节）。
 3. **缩略图统一输出 JPEG**：简化处理逻辑，JPEG 压缩率适合照片类图片。
 4. **缓存 key 格式**：`thumb:{objectPath}:{size}`，确保路径和尺寸唯一标识缓存。

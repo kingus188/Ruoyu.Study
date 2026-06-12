@@ -67,7 +67,7 @@ public class ImageExistenceResultItem { int ImageIndex; bool Exists; string Uplo
 
 ## 关键设计决策和取舍理由
 
-1. **两阶段上传**：前端逐张上传到 OSS staging，最后一次性提交。避免大文件通过 gRPC 传输，也支持断点续传。[推断]
+1. **两阶段上传**：前端逐张上传到 OSS staging，最后一次性提交。避免大文件通过 gRPC 传输，也支持断点续传。
 2. **partId 格式校验**：`partId.All(c => char.IsLetterOrDigit(c))` 防止路径注入攻击。
 3. **失败清理**：gRPC 调用失败时尝试 `_ossService.DeleteManyAsync(stagingPaths)`，但 `catch { }` 忽略清理失败，因为主错误已经发生。
 4. **staging 路径格式**：`uploads/staging/{partId}/upload.jpg`，由 Student Service 负责从 staging 移动到正式路径。

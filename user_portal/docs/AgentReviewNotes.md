@@ -118,10 +118,10 @@
 
 | 内容 | 文档位置 | 标注 |
 |------|----------|------|
-| send-sms-code 不接入真实短信网关 | modules/Auth/SmsLogin/03-DESIGN.md | ~~[推断]~~ 已确认为事实 |
-| 两阶段上传设计原因 | modules/Image/ImageUpload/03-DESIGN.md | [推断] |
-| 图片查看 AllowAnonymous 的原因 | modules/Image/ImageServing/03-DESIGN.md | [推断] |
-| 使用 HTTP 而非 gRPC 调用 Teacher Portal | modules/Auth/TeacherCheck/03-DESIGN.md | [推断] |
+| ~~send-sms-code 不接入真实短信网关~~ | ~~modules/Auth/SmsLogin/03-DESIGN.md~~ | ~~[推断]~~ 已确认为事实 |
+| ~~两阶段上传设计原因~~ | ~~modules/Image/ImageUpload/03-DESIGN.md~~ | ~~[推断]~~ 已通过代码验证确认 |
+| ~~图片查看 AllowAnonymous 的原因~~ | ~~modules/Image/ImageServing/03-DESIGN.md~~ | ~~[推断]~~ 已通过代码验证确认 |
+| ~~使用 HTTP 而非 gRPC 调用 Teacher Portal~~ | ~~modules/Auth/TeacherCheck/03-DESIGN.md~~ | ~~[推断]~~ 已通过代码验证确认 |
 | ~~追加图片 staging 路径差异原因~~ | ~~modules/UploadRecord/UploadRecordManagement/03-DESIGN.md~~ | ~~[推断]~~ 已修正并更新文档 |
 | ~~HttpClient 是否需要 IHttpClientFactory~~ | ~~modules/Auth/TeacherCheck/03-DESIGN.md~~ | ~~[待确认]~~ 已改为 IHttpClientFactory |
 | ~~category=pending 合并查询是否需优化~~ | ~~modules/UploadRecord/UploadRecordManagement/03-DESIGN.md~~ | ~~[待确认]~~ 已优化为单次调用+客户端过滤 |
