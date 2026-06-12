@@ -323,4 +323,54 @@ public class StudentManagementGrpcServiceTests : IDisposable
 
         Assert.True(response.Success);
     }
+
+    [Fact]
+    public async Task MoveOssObject_WhenSourcePathIsEmpty_ShouldThrowInvalidArgument()
+    {
+        var service = CreateService();
+        var request = new MoveOssObjectRequest { SourcePath = "", DestBucket = Contract.Protos.OssBucket.Mistakes };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.MoveOssObject(request, CreateContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task MoveOssObject_WhenDestBucketIsUploads_ShouldThrowInvalidArgument()
+    {
+        var service = CreateService();
+        var request = new MoveOssObjectRequest
+        {
+            SourcePath = "uploads/s1/test.jpg",
+            DestBucket = Contract.Protos.OssBucket.Uploads
+        };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.MoveOssObject(request, CreateContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task MoveOssObject_WhenValidRequest_ShouldMoveAndReturnNewPath()
+    {
+        var mockOss = new Mock<IOssService>();
+        mockOss.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>())).Returns(Task.CompletedTask);
+        mockOss.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
+
+        var service = CreateServiceWithOss(mockOss.Object);
+        var request = new MoveOssObjectRequest
+        {
+            SourcePath = "uploads/s1/2024/01/test.jpg",
+            DestBucket = Contract.Protos.OssBucket.Mistakes
+        };
+
+        var response = await service.MoveOssObject(request, CreateContext());
+
+        Assert.True(response.Success);
+        Assert.Equal("mistakes/s1/2024/01/test.jpg", response.NewPath);
+        mockOss.Verify(x => x.CopyObjectAsync("uploads/s1/2024/01/test.jpg", "mistakes/s1/2024/01/test.jpg"), Times.Once);
+        mockOss.Verify(x => x.DeleteAsync("uploads/s1/2024/01/test.jpg"), Times.Once);
+    }
 }

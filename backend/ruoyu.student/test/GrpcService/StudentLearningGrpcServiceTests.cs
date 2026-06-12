@@ -375,4 +375,45 @@ public class StudentLearningGrpcServiceTests : IDisposable
     }
 
     #endregion
+
+    #region RemoveImagesFromRecord Tests
+
+    [Fact]
+    public async Task RemoveImagesFromRecord_WhenRecordExistsAndImagesRemoved_ShouldReturnSuccess()
+    {
+        var service = CreateService();
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test1.jpg", "uploads/s1/test2.jpg" });
+
+        var request = new RemoveImagesFromRecordRequest
+        {
+            RecordId = record.Id.ToString(),
+            StudentId = "student-1"
+        };
+        request.ImagePaths.Add("uploads/s1/test1.jpg");
+
+        var response = await service.RemoveImagesFromRecord(request, CreateContext());
+
+        Assert.True(response.Success);
+        Assert.Equal(1, response.RemainingImageCount);
+    }
+
+    [Fact]
+    public async Task RemoveImagesFromRecord_WhenProcessing_ShouldReturnFalse()
+    {
+        var service = CreateService();
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test1.jpg" }, (int)DomainUploadStatus.Processing);
+
+        var request = new RemoveImagesFromRecordRequest
+        {
+            RecordId = record.Id.ToString(),
+            StudentId = "student-1"
+        };
+        request.ImagePaths.Add("uploads/s1/test1.jpg");
+
+        var response = await service.RemoveImagesFromRecord(request, CreateContext());
+
+        Assert.False(response.Success);
+    }
+
+    #endregion
 }
