@@ -1,8 +1,10 @@
 # 身份回调 — 测试计划 (TESTS)
 
-当前无测试文件。
+测试工具：xUnit + Moq + FluentAssertions
+测试文件：TeacherWebApi.Tests/AuthControllerTests.cs
+测试基类：TestBase
 
-## 建议补充的测试场景
+## 已有测试场景
 
 ### UT-01 Callback_WithTeacherUserId_ShouldReturnTeacherRole
 - **Given**：userId 在教师表中

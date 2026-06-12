@@ -1,22 +1,18 @@
 # 单点登录 — 测试计划 (TESTS)
 
 测试工具：xUnit + Moq + FluentAssertions
-现有测试文件：无
+测试文件：TeacherWebApi.Tests/AuthControllerTests.cs
 测试基类：TestBase
 
-## 当前无测试文件
-
-SSO 功能当前没有单元测试覆盖。
-
-## 建议补充的测试场景
+## 已有测试场景
 
 ### UT-01 Sso_WithDisallowedOrigin_ShouldReturnForbid
 - **Given**：请求 Origin 不在允许源列表中
 - **When**：调用 Sso
-- **Then**：返回 403
+- **Then**：返回 Forbid (403)
 
 ### UT-02 Sso_WithMissingRefreshToken_ShouldReturnBadRequest
-- **Given**：表单中没有 refreshToken
+- **Given**：表单中 refreshToken 为空
 - **When**：调用 Sso
 - **Then**：返回 400
 
