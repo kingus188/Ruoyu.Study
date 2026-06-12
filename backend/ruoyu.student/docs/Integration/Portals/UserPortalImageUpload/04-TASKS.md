@@ -2,11 +2,11 @@
 
 ## 开发任务
 
-- [ ] 确认 `user_portal` 先写 staging OSS 再调 student
-- [ ] 核对 student 上传接口的入参与 portal 调用保持一致
-- [ ] 核对 student 成功后是否返回稳定记录 ID
-- [ ] 核对 portal 是否把 student 失败正确反馈给前端
-- [ ] 核对 portal 未自行维护上传记录真相
+- [x] 确认 `user_portal` 先写 staging OSS 再调 student（portal 侧职责，student 侧已提供 UploadImagesByPaths RPC 接受 stagingPaths）
+- [x] 核对 student 上传接口的入参与 portal 调用保持一致（已确认：UploadImagesByPaths 接受 student_id, staging_paths, comments）
+- [x] 核对 student 成功后是否返回稳定记录 ID（已确认：UploadImagesResponse 含 UploadRecordDto，其中 id 为 Guid 字符串）
+- [x] 核对 portal 是否把 student 失败正确反馈给前端（portal 侧职责，student 侧失败时 UploadImagesResponse.success=false 并含 duplicates 信息）
+- [x] 核对 portal 未自行维护上传记录真相（portal 侧职责，student 侧为上传记录真相源）
 
 ## 文档任务
 

@@ -2,12 +2,12 @@
 
 ## 开发任务
 
-- [ ] 核对 `SetStudentOpenSubjects` 的日期校验
-- [ ] 核对科目编号范围校验
+- [x] 核对 `SetStudentOpenSubjects` 的日期校验
+- [x] 核对科目编号范围校验
 
 ## 文档任务
 
-- [ ] 保持本功能点与 `OpenSubjectSet` 模块文档的描述一致
+- [x] 保持本功能点与 `OpenSubjectSet` 模块文档的描述一致
 
 ## 验证任务
 

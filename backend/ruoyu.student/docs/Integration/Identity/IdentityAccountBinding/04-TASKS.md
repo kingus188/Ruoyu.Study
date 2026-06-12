@@ -2,12 +2,12 @@
 
 ## 开发任务
 
-- [ ] 核对 `LinkIdentityAccountToStudent` 的幂等性实现
-- [ ] 核对 `UnlinkIdentityAccountFromStudent` 的最少账户保护逻辑
+- [x] 核对 `LinkIdentityAccountToStudent` 的幂等性实现
+- [x] 核对 `UnlinkIdentityAccountFromStudent` 的最少账户保护逻辑
 
 ## 文档任务
 
-- [ ] 保持本功能点与 UserStudentLink 模块文档的描述一致
+- [x] 保持本功能点与 UserStudentLink 模块文档的描述一致
 
 ## 验证任务
 
