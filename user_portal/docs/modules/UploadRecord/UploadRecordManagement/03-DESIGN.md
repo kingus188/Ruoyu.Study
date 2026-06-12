@@ -79,6 +79,6 @@ POST /api/upload-record/{id}/append-images
 ## 关键设计决策和取舍理由
 
 1. **状态映射**：gRPC 的 5 种 UploadStatus 映射为 Portal 的 4 种显示状态（Pending 和 Processing 合并为 "processing"），简化前端展示。
-2. **category=pending 合并查询**：前端需要同时展示 pending/processing/failed 三种状态，当前实现分别查询 status=1,2,4 后合并，共 3 次 gRPC 调用。**已知限制**：Student Service gRPC 接口不支持多状态查询，3 次调用是当前唯一可行方式。**优化方向**：待 Student Service 提供批量状态查询接口后，可合并为单次调用。
+2. **category=pending 合并查询**：前端需要同时展示 pending/processing/failed 三种状态，当前实现使用单次 gRPC 调用（status=0 获取全部记录）+ 客户端过滤（HashSet{1,2,4}），将原来的 3 次 gRPC 调用优化为 1 次。由于 Student Service gRPC 接口不支持多状态查询，客户端过滤是最优方案。
 3. **追加图片的 staging 路径**：使用 `uploads/staging/{partId}/upload.jpg`，与 ImageUpload 的 staging 路径一致。之前实现曾使用 `mistakes/staging/` 前缀（已修正），统一为 `uploads/staging/` 确保 Student Service 能正确识别和提交暂存文件。
 4. **删除记录时 DeleteOssFiles=true**：用户删除记录时同时清理 OSS 文件，避免孤立文件。

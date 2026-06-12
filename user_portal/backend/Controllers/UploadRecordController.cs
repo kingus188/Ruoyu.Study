@@ -141,50 +141,50 @@ public class UploadRecordController : ControllerBase
 
             if (category == "pending")
             {
-                var statusList = new[] { 1, 2, 4 };
-                foreach (var statusVal in statusList)
+                // 优化：单次 gRPC 调用获取全部记录，客户端过滤 pending 状态（1=Pending, 2=Processing, 4=Failed）
+                var pendingStatuses = new HashSet<int> { 1, 2, 4 };
+                var grpcRequest = new GetUploadRecordsRequest
                 {
-                    var grpcRequest = new GetUploadRecordsRequest
+                    StudentId = studentId,
+                    Status = (Ruoyu.Study.Student.Contract.Protos.UploadStatus)0,
+                    Page = 1,
+                    PageSize = 100,
+                };
+
+                var grpcResponse = await _studentClient.GetUploadRecordsAsync(grpcRequest, cancellationToken: cancellationToken);
+
+                foreach (var record in grpcResponse.Items)
+                {
+                    var statusVal = (int)record.Status;
+                    if (!pendingStatuses.Contains(statusVal)) continue;
+
+                    var statusStr = Mappings.UploadStatusToString(statusVal);
+                    var item = new UploadRecordItem
                     {
-                        StudentId = studentId,
-                        Status = (Ruoyu.Study.Student.Contract.Protos.UploadStatus)statusVal,
-                        Page = 1,
-                        PageSize = 50,
+                        Id = record.Id,
+                        Status = statusStr,
+                        CreatedAt = record.CreatedAt,
+                        ImageCount = record.ImagePaths.Count,
+                        Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
+                        FailReason = record.Status == Ruoyu.Study.Student.Contract.Protos.UploadStatus.Failed ? "图片处理失败，请重新上传" : null,
                     };
 
-                    var grpcResponse = await _studentClient.GetUploadRecordsAsync(grpcRequest, cancellationToken: cancellationToken);
-
-                    foreach (var record in grpcResponse.Items)
+                    if (record.ImagePaths.Count > 0)
                     {
-                        var statusStr = Mappings.UploadStatusToString((int)record.Status);
-                        var item = new UploadRecordItem
-                        {
-                            Id = record.Id,
-                            Status = statusStr,
-                            CreatedAt = record.CreatedAt,
-                            ImageCount = record.ImagePaths.Count,
-                            Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
-                            FailReason = record.Status == Ruoyu.Study.Student.Contract.Protos.UploadStatus.Failed ? "图片处理失败，请重新上传" : null,
-                        };
-
-                        if (record.ImagePaths.Count > 0)
-                        {
-                            item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=small";
-                            item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=medium";
-                            item.ThumbnailUrls = record.ImagePaths
-                                .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
-                                .ToList();
-                            item.ImageUrls = record.ImagePaths
-                                .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
-                                .ToList();
-                        }
-
-                        items.Add(item);
+                        item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=small";
+                        item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=medium";
+                        item.ThumbnailUrls = record.ImagePaths
+                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
+                            .ToList();
+                        item.ImageUrls = record.ImagePaths
+                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
+                            .ToList();
                     }
 
-                    totalCount += (int)grpcResponse.TotalCount;
+                    items.Add(item);
                 }
 
+                totalCount = items.Count;
                 items = items.OrderByDescending(i => i.CreatedAt).ToList();
             }
             else
