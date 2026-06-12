@@ -356,5 +356,23 @@ public class StudentLearningGrpcServiceTests : IDisposable
         Assert.True(response.Success);
     }
 
+    [Fact]
+    public async Task MarkUploadRecordAsReturned_WhenStudentIdMismatch_ShouldReturnFalse()
+    {
+        var service = CreateService();
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" });
+
+        var request = new MarkUploadRecordAsReturnedRequest
+        {
+            RecordId = record.Id.ToString(),
+            StudentId = "student-2",  // Different student
+            Comments = "Returned for review"
+        };
+
+        var response = await service.MarkUploadRecordAsReturned(request, CreateContext());
+
+        Assert.False(response.Success);
+    }
+
     #endregion
 }

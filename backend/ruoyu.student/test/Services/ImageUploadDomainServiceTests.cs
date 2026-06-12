@@ -399,16 +399,43 @@ public class ImageUploadDomainServiceTests : TestBase
             .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
 
         var uploadResult = await _service.UploadImagesAsync(record, images);
-        
+
         var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
         entity!.Status = (int)UploadStatus.Processing;
         await _unitOfWork.SaveChangesAsync();
-        
+
         var result = await _service.MarkUploadRecordAsReturnedAsync(
-            uploadResult.Record.Id, 
-            "student-1", 
+            uploadResult.Record.Id,
+            "student-1",
             "test comment");
-        
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task MarkUploadRecordAsReturnedAsync_ShouldReturnFalseWhenStudentIdMismatch()
+    {
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+
+        var uploadResult = await _service.UploadImagesAsync(record, images);
+
+        var result = await _service.MarkUploadRecordAsReturnedAsync(
+            uploadResult.Record!.Id,
+            "student-2",  // Different student
+            "test comment");
+
         Assert.False(result);
     }
 

@@ -220,6 +220,42 @@ public class StudentManagementGrpcServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateStudent_WhenGradeIsUnspecified_ShouldThrowInvalidArgument()
+    {
+        var service = CreateService();
+        var request = new CreateStudentRequest
+        {
+            Name = "Test Student",
+            Grade = Contract.Protos.Grade.Unspecified
+        };
+        request.IdentityAccountIds.Add(Guid.NewGuid().ToString());
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.CreateStudent(request, CreateContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
+        Assert.Contains("Grade is required", ex.Status.Detail);
+    }
+
+    [Fact]
+    public async Task UpdateStudent_WhenGradeIsZero_ShouldThrowInvalidArgument()
+    {
+        var service = CreateService();
+        var request = new UpdateStudentRequest
+        {
+            StudentId = Guid.NewGuid().ToString(),
+            Name = "Test Student",
+            Grade = Contract.Protos.Grade.Unspecified
+        };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.UpdateStudent(request, CreateContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
+        Assert.Contains("Grade is required", ex.Status.Detail);
+    }
+
+    [Fact]
     public async Task AnalyzeUploadRecord_ShouldNotModifyRecordStatus()
     {
         var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/1.jpg" });
