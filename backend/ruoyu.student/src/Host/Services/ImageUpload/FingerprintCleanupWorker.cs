@@ -146,7 +146,7 @@ public class FingerprintCleanupWorker : BackgroundService
         return totalDeleted;
     }
 
-    private static async Task SafeDeleteOssFilesAsync(IOssService ossService, IEnumerable<string> paths, string operation)
+    private async Task SafeDeleteOssFilesAsync(IOssService ossService, IEnumerable<string> paths, string operation)
     {
         foreach (var path in paths)
         {
@@ -154,8 +154,9 @@ public class FingerprintCleanupWorker : BackgroundService
             {
                 await ossService.DeleteAsync(path).ConfigureAwait(false);
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogWarning(ex, "Failed to delete OSS file during {Operation}: {Path}", operation, path);
             }
         }
     }
