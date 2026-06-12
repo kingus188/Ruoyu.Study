@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-IMAGE_NAME="qdrant/qdrant:v1.14.1"
+IMAGE_NAME="qdrant/qdrant:v1.18.2"
 CONTAINER_NAME="ruoyu-qdrant"
 VOLUME_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/data"
 NETWORK_NAME="ruoyu-net"

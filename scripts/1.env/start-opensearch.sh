@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-IMAGE_NAME="opensearchproject/opensearch:2.19.1"
+IMAGE_NAME="opensearchproject/opensearch:2.19.5"
 CONTAINER_NAME="ruoyu-opensearch"
 VOLUME_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/data"
 NETWORK_NAME="ruoyu-net"
