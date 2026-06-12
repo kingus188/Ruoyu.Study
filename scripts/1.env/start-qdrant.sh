@@ -16,6 +16,8 @@ if [ -n "$(docker ps -aq --filter "name=^/${CONTAINER_NAME}$")" ]; then
 fi
 
 mkdir -p "${VOLUME_PATH}"
+# Fix ownership: Qdrant runs as UID 1000 inside the container
+chown -R 1000:1000 "${VOLUME_PATH}"
 
 docker run -d \
   --name "$CONTAINER_NAME" \
