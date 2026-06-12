@@ -56,6 +56,38 @@ public class ImageUploadDomainServiceTests : TestBase
     }
 
     [Fact]
+    public async Task UploadImagesAsync_WhenOssUploadFailsOnSecondImage_ShouldRollbackFirstImage()
+    {
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 }, new byte[] { 4, 5, 6 } };
+
+        int callCount = 0;
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync(() =>
+            {
+                callCount++;
+                if (callCount == 1) return "uploads/student-1/2026/05/03/record/upload_0.jpg";
+                throw new Exception("OSS upload failed");
+            });
+
+        _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>()))
+            .ReturnsAsync(true);
+
+        await Assert.ThrowsAsync<Exception>(() => _service.UploadImagesAsync(record, images));
+
+        // Verify the first uploaded file was cleaned up
+        _mockOssService.Verify(x => x.DeleteAsync("uploads/student-1/2026/05/03/record/upload_0.jpg"), Times.Once);
+    }
+
+    [Fact]
     public async Task UploadImagesAsync_WhenSameImageInBatch_ShouldReturnDuplicate()
     {
         var record = new ImageUploadRecordModel

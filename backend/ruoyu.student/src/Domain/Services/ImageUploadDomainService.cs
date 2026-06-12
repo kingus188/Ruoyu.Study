@@ -155,10 +155,10 @@ public class ImageUploadDomainService
                     var fileName = $"upload_{i}.jpg";
                     var path = await _ossService.UploadAsync(images[i], fileName, "image/jpeg", OssBucket.Uploads, folder);
                     imagePaths.Add(path);
+                    uploadedPaths = imagePaths;
                     imageHashes.Add(ComputeSha256Hash(images[i]));
                 }
 
-                uploadedPaths = imagePaths;
                 record.ImagePaths = imagePaths;
 
                 var fingerprints = new List<ImageFingerprintModel>();
@@ -283,11 +283,11 @@ public class ImageUploadDomainService
                 var destPath = $"uploads/{folder}/upload_{i}.jpg";
                 await _ossService.CopyObjectAsync(stagingPaths[i], destPath);
                 movedPaths.Add(destPath);
+                finalPaths = movedPaths;
             }
 
             await SafeDeleteOssFilesAsync(stagingPaths, "UploadImagesFromStaging staging cleanup");
 
-            finalPaths = movedPaths;
             record.ImagePaths = movedPaths;
 
             var fingerprints = new List<ImageFingerprintModel>();
@@ -754,11 +754,11 @@ public class ImageUploadDomainService
                 var destPath = $"uploads/{folder}/upload_{startIndex + i}.jpg";
                 await _ossService.CopyObjectAsync(stagingPaths[i], destPath);
                 movedPaths.Add(destPath);
+                finalPaths = movedPaths;
             }
 
             await SafeDeleteOssFilesAsync(stagingPaths, "AppendImages staging cleanup");
 
-            finalPaths = movedPaths;
             record.ImagePaths.AddRange(movedPaths);
             record.UpdatedAt = DateTimeOffset.UtcNow;
 
