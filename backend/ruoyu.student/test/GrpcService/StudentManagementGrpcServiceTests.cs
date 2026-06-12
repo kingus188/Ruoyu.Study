@@ -87,6 +87,61 @@ public class StudentManagementGrpcServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AnalyzeUploadRecord_WhenRecordIdIsEmpty_ShouldThrowInvalidArgument()
+    {
+        var service = CreateService();
+        var request = new AnalyzeUploadRecordRequest { RecordId = "" };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.AnalyzeUploadRecord(request, CreateContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task AnalyzeUploadRecord_WhenRecordNotFound_ShouldReturnFalse()
+    {
+        var service = CreateService();
+        var request = new AnalyzeUploadRecordRequest { RecordId = Guid.NewGuid().ToString() };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.AnalyzeUploadRecord(request, CreateContext()));
+
+        Assert.Equal(StatusCode.NotFound, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task AnalyzeUploadRecord_WhenNoImages_ShouldReturnSkippedTrue()
+    {
+        var record = await SeedRecordAsync("s1", new List<string>());
+        var service = CreateService();
+        var request = new AnalyzeUploadRecordRequest { RecordId = record.Id.ToString() };
+
+        var response = await service.AnalyzeUploadRecord(request, CreateContext());
+
+        Assert.True(response.Success);
+        Assert.True(response.Skipped);
+    }
+
+    [Fact]
+    public async Task AnalyzeUploadRecord_WhenAnalysisFails_ShouldReturnFalse()
+    {
+        var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/1.jpg" });
+
+        var mockAnalyzer = new Mock<IUploadAnalyzer>();
+        mockAnalyzer.Setup(x => x.AnalyzeAsync(It.IsAny<string>(), It.IsAny<List<string>>()))
+            .ThrowsAsync(new InvalidOperationException("Analysis engine unavailable"));
+
+        var service = CreateService(analyzer: mockAnalyzer.Object);
+        var request = new AnalyzeUploadRecordRequest { RecordId = record.Id.ToString() };
+
+        var response = await service.AnalyzeUploadRecord(request, CreateContext());
+
+        Assert.False(response.Success);
+        Assert.Equal("Analysis engine unavailable", response.ErrorMessage);
+    }
+
+    [Fact]
     public async Task AnalyzeUploadRecord_WhenRecordNotFound_ShouldThrowNotFound()
     {
         var service = CreateService();

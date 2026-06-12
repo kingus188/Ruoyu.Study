@@ -688,13 +688,110 @@ public class ImageUploadDomainServiceTests : TestBase
             .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
 
         var uploadResult = await _service.UploadImagesAsync(record, images);
-        
+
         var result = await _service.RotateUploadImageAsync(
-            uploadResult.Record!.Id, 
-            "student-2", 
-            0, 
+            uploadResult.Record!.Id,
+            "student-2",
+            0,
             90);
-        
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task RotateImageAsync_WhenRecordNotFound_ShouldReturnFalse()
+    {
+        var result = await _service.RotateUploadImageAsync(Guid.NewGuid(), "student-1", 0, 90);
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task RotateImageAsync_WhenImageIndexOutOfBounds_ShouldReturnFalse()
+    {
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+
+        var uploadResult = await _service.UploadImagesAsync(record, images);
+
+        var result = await _service.RotateUploadImageAsync(
+            uploadResult.Record!.Id,
+            "student-1",
+            5,
+            90);
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task RotateImageAsync_WhenNegativeImageIndex_ShouldReturnFalse()
+    {
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+
+        var uploadResult = await _service.UploadImagesAsync(record, images);
+
+        var result = await _service.RotateUploadImageAsync(
+            uploadResult.Record!.Id,
+            "student-1",
+            -1,
+            90);
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task RotateImageAsync_WhenRecordIsProcessing_ShouldReturnFalse()
+    {
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+
+        var uploadResult = await _service.UploadImagesAsync(record, images);
+
+        var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
+        Assert.NotNull(entity);
+        entity.Status = (int)UploadStatus.Processing;
+        await _unitOfWork.SaveChangesAsync();
+
+        var result = await _service.RotateUploadImageAsync(
+            uploadResult.Record.Id,
+            "student-1",
+            0,
+            90);
+
         Assert.False(result);
     }
 
