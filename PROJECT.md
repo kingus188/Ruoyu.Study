@@ -98,11 +98,86 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个 g
 | OpenSearch | :9200 | 全文检索 |
 | Qdrant | :6333 | 向量检索 |
 
+## 端口分配总表
+
+| 端口 | 服务 | 协议 | 对外/内部 |
+|------|------|------|-----------|
+| 5001 | Identity | gRPC | 内部 |
+| 5002 | Identity | HTTP | 对外 |
+| 5004 | Teacher Portal API | HTTP | 对外 |
+| 5005 | Student | gRPC | 内部 |
+| 5006 | Mistake | gRPC | 内部 |
+| 5008 | Homework | gRPC | 内部 |
+| 5009 | Homework | HTTP | 内部 |
+| 5010 | Identity Admin API | HTTP | 内部 |
+| 5011 | DocRetrieval | gRPC | 内部 |
+| 5012 | DocRetrieval Web Admin | HTTP | 内部 |
+| 5020 | Admin Portal API | HTTP | 对外 |
+| 5173 | 用户门户前端 | HTTP | 对外 |
+| 5174 | 教师门户前端 | HTTP | 对外 |
+| 5175 | 管理门户前端 | HTTP | 对外 |
+| 5432 | PostgreSQL | TCP | 内部 |
+| 6379 | Redis | TCP | 内部 |
+| 8333 | SeaweedFS | HTTP/S3 | 内部 |
+| 9333 | SeaweedFS Master | HTTP | 内部 |
+| 20100 | Vocabulary | HTTP | 内部 |
+
+## 服务间通信矩阵
+
+| 调用方 | 被调用方 | 协议 | 端口 |
+|--------|----------|------|------|
+| User Portal API | Identity | gRPC | 5001 |
+| User Portal API | Student | gRPC | 5005 |
+| User Portal API | Mistake | gRPC | 5006 |
+| User Portal API | Teacher Portal | HTTP | 5004 |
+| Teacher Portal API | Identity | gRPC | 5001 |
+| Teacher Portal API | Identity | HTTP | 5002 |
+| Teacher Portal API | Student | gRPC | 5005 |
+| Teacher Portal API | Mistake | gRPC | 5006 |
+| Admin Portal API | Identity | HTTP | 5002 |
+| Admin Portal API | Student | gRPC | 5005 |
+| Admin Portal API | Mistake | gRPC | 5006 |
+| Admin Portal API | Teacher Portal | HTTP | 5004 |
+| Student | Mistake | gRPC | 5006 |
+| Student | Homework | gRPC | 5008 |
+| Student | SeaweedFS | S3 API | 8333 |
+| Mistake | SeaweedFS | S3 API | 8333 |
+| QuestionBank | SeaweedFS | S3 API | 8333 |
+| DocRetrieval | SeaweedFS | S3 API | 8333 |
+| DocRetrieval | OpenSearch | HTTP | 9200 |
+| DocRetrieval | Qdrant | HTTP | 6333 |
+
+## 数据库清单
+
+| 数据库名称 | 类型 | 用途 | 所属服务 |
+|-----------|------|------|---------|
+| `quantumzhou_identity` | PostgreSQL | 用户认证数据 | Identity |
+| `ruoyu_study_student` | PostgreSQL | 学生档案与上传记录 | Student |
+| `ruoyu_study_mistake` | PostgreSQL | 错题数据 | Mistake |
+| `ruoyu_study_homework` | SQLite | 作业数据 | Homework |
+| `ruoyu_study_questionbank` | SQLite | 题库数据 | QuestionBank |
+| `ruoyu_study_vocabulary` | SQLite | 词汇数据 | Vocabulary |
+| `ruoyu_study_docretrieval` | PostgreSQL | 文档检索数据 | DocRetrieval |
+| `ruoyu_teacher` | PostgreSQL | 教师账户数据 | Teacher Portal |
+| `ruoyu_study_admin` | PostgreSQL | 审计日志 | Admin Portal |
+
+## 部署概览
+
+所有服务通过 Docker 容器部署在 `ruoyu-net` 桥接网络中，服务间通过容器名解析通信。
+
+部署脚本按功能模块组织在 `scripts/` 目录下：
+- `scripts/1.env/` — 基础设施（PostgreSQL、Redis、SeaweedFS）
+- `scripts/2.identity/` ~ `scripts/7.vocabulary/` — 各微服务（每个含 build/ 和 deploy/ 子目录）
+- `scripts/8.teacher-portal/` ~ `scripts/10.user-portal/` — 各门户（含 build.api/、build.web/、deploy.api/、deploy.web/）
+
+部署顺序：基础设施 → 微服务 → Portal。
+
+各服务配置详见对应项目的 `docs/development/` 目录。
+
 ## 辅助目录
 
 | 目录 | 用途 |
 |------|------|
 | `.script/` | 脚本集合：Docker 构建脚本（build-script/）、基础设施启动脚本（env-script/）、仓库克隆与同步脚本 |
 | `.testcode/` | E2E 测试、Mock 服务、测试脚本与 fixtures |
-| `docs/` | 仓库级文档（架构、部署、API 契约等） |
 | `.agent/` | Agent 共享规则、提示词模板（项目无关） |

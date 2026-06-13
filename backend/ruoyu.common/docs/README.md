@@ -1,0 +1,11 @@
+# ruoyu.common 文档
+
+ruoyu.common 为所有微服务提供共享的常量定义、OSS 服务和数据库初始化工具。
+
+项目路径：`backend/ruoyu.common/src/Ruoyu.Study.Common/`
+
+## 文档入口
+
+- [常量定义](./constants.md) — 学科、年级、分类、状态等枚举常量
+- [命名与字段规范](./conventions.md) — 数据库命名规范与通用字段规范
+- [共享服务](./shared-services.md) — S3OssService、DatabaseInitializer
