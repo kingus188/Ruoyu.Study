@@ -18,6 +18,7 @@ model: inherit
 1. 代码变更后——检查 `git diff` 涉及的模块，确认对应 `docs/modules/` 或 `docs/Integration/` 下的文档是否需要更新
 2. 审计收尾——清理已解决的旧审计项，更新 `docs/HumanReview.md`
 3. 目录整理——按 `docs-structure-policy.md` 维护目录职责
+4. 结构变更——当子项目新增/删除/重命名、职责边界变化、依赖关系变化时，同步更新 `PROJECT.md`
 
 ## 执行步骤
 
