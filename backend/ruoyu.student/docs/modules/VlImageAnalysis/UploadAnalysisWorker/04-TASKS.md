@@ -7,7 +7,7 @@
   {
     "id": "REVIEW-01",
     "depends_on": [],
-    "action": "评审 UploadAnalysisWorker.cs 核心实现：确认 ExecuteAsync 流程（启动恢复→循环消费→处理记录）；确认 RecoverPendingRecordsAsync 逻辑（重置 Processing→Pending，重新入队 Pending）；确认 ProcessRecordAsync 流程（查询→状态检查→标记 Processing→分析→提交错题→标记 Completed/Failed）；确认 MarkCompletedAsync/MarkFailedAsync 乐观重试逻辑。",
+    "action": "评审 UploadAnalysisWorker.cs 核心实现：确认 ExecuteAsync 流程（启动恢复→循环消费→处理记录）；确认 RecoverPendingRecordsAsync 逻辑（重置 Processing→Pending，重新入队 Pending）；确认 ProcessRecordAsync 流程（查询→状态检查→标记 Processing→分析→提交错题→标记 UnderReview/Failed）；确认 MarkUnderReviewAsync/MarkFailedAsync 乐观重试逻辑。",
     "files": ["src/Host/Services/VlImageAnalysis/UploadAnalysisWorker.cs"],
     "acceptance": "dotnet build；代码走查流程与 DESIGN 数据流一致。",
     "notes": "重点关注外层 try/catch 和乐观并发冲突处理。"
@@ -31,9 +31,9 @@
   {
     "id": "TEST-01",
     "depends_on": ["REVIEW-01", "REVIEW-02", "REVIEW-03"],
-    "action": "执行分析器跳过时标记 Completed 测试：Mock 分析器返回 Skipped=true，断言记录状态变为 Completed，MistakeSubmitter 未被调用。",
+    "action": "执行分析器跳过时标记 UnderReview 测试：Mock 分析器返回 Skipped=true，断言记录状态变为 UnderReview，MistakeSubmitter 未被调用。",
     "files": ["test/Workers/UploadAnalysisWorkerTests.cs"],
-    "acceptance": "dotnet test --filter FullyQualifiedName~UploadAnalysisWorkerTests.ProcessRecord_WhenAnalyzerSkips_ShouldMarkCompleted",
+    "acceptance": "dotnet test --filter FullyQualifiedName~UploadAnalysisWorkerTests.ProcessRecord_WhenAnalyzerSkips_ShouldMarkUnderReview",
     "notes": "验证 FR-07。"
   },
   {
@@ -47,7 +47,7 @@
   {
     "id": "TEST-03",
     "depends_on": ["TEST-01"],
-    "action": "执行记录状态非 Pending 时跳过测试：将记录状态设为 Completed，断言 Worker 跳过该记录，MistakeSubmitter 未被调用。",
+    "action": "执行记录状态非 Pending 时跳过测试：将记录状态设为 UnderReview，断言 Worker 跳过该记录，MistakeSubmitter 未被调用。",
     "files": ["test/Workers/UploadAnalysisWorkerTests.cs"],
     "acceptance": "dotnet test --filter FullyQualifiedName~UploadAnalysisWorkerTests.ProcessRecord_WhenRecordStatusIsNotPending_ShouldSkip",
     "notes": "验证 FR-03。"
@@ -63,15 +63,15 @@
   {
     "id": "TEST-05",
     "depends_on": ["TEST-01"],
-    "action": "执行图片路径为空时标记 Completed 测试：创建无图片的记录，断言记录状态变为 Completed。",
+    "action": "执行图片路径为空时标记 UnderReview 测试：创建无图片的记录，断言记录状态变为 UnderReview。",
     "files": ["test/Workers/UploadAnalysisWorkerTests.cs"],
-    "acceptance": "dotnet test --filter FullyQualifiedName~UploadAnalysisWorkerTests.ProcessRecord_WhenImagePathsEmpty_ShouldMarkCompleted",
+    "acceptance": "dotnet test --filter FullyQualifiedName~UploadAnalysisWorkerTests.ProcessRecord_WhenImagePathsEmpty_ShouldMarkUnderReview",
     "notes": "验证 FR-06。"
   },
   {
     "id": "TEST-06",
     "depends_on": ["TEST-01"],
-    "action": "执行 VL 未配置时标记 Completed 测试：使用 VlOptionsNotConfigured，断言记录直接标记为 Completed，分析器未被调用。",
+    "action": "执行 VL 未配置时标记 UnderReview 测试：使用 VlOptionsNotConfigured，断言记录直接标记为 UnderReview，分析器未被调用。",
     "files": ["test/Workers/UploadAnalysisWorkerTests.cs"],
     "acceptance": "dotnet test --filter FullyQualifiedName~UploadAnalysisWorkerTests.ProcessRecord_WhenVlNotConfigured",
     "notes": "验证 FR-05。"
@@ -79,7 +79,7 @@
   {
     "id": "TEST-07",
     "depends_on": ["TEST-01"],
-    "action": "执行 Mistake 提交失败不影响标记 Completed 测试：Mock MistakeSubmitter 抛出异常，断言记录仍标记为 Completed。",
+    "action": "执行 Mistake 提交失败不影响标记 UnderReview 测试：Mock MistakeSubmitter 抛出异常，断言记录仍标记为 UnderReview。",
     "files": ["test/Workers/UploadAnalysisWorkerTests.cs"],
     "acceptance": "dotnet test --filter FullyQualifiedName~UploadAnalysisWorkerTests.ProcessRecord_WhenMistakeSubmitFails",
     "notes": "验证 FR-09。"

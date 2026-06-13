@@ -295,78 +295,6 @@ public class MistakeController : ControllerBase
                 if (grpcResponse.Success)
                 {
                     processedCount++;
-
-                    if (request.ReviewStatus == 3)
-                    {
-                        try
-                        {
-                            var sourceUploadId = grpcResponse.SourceUploadId;
-                            var studentId = grpcResponse.StudentId;
-
-                            await _mistakeClient.DeleteMistakeItemAsync(
-                                new IdRequest { Id = id }, cancellationToken: cancellationToken);
-
-                            if (!string.IsNullOrWhiteSpace(sourceUploadId))
-                            {
-                                var remainingItems = await _mistakeClient.GetMistakeItemsByUploadAsync(
-                                    new GetMistakeItemsByUploadRequest { SourceUploadId = sourceUploadId },
-                                    cancellationToken: cancellationToken);
-
-                                if (remainingItems.Items.Count == 0 && !string.IsNullOrWhiteSpace(studentId))
-                                {
-                                    try
-                                    {
-                                        await _studentClient.MarkUploadRecordAsReturnedAsync(
-                                            new StudentProto.MarkUploadRecordAsReturnedRequest
-                                            {
-                                                RecordId = sourceUploadId,
-                                                StudentId = studentId,
-                                                Comments = "所有错题已驳回"
-                                            },
-                                            cancellationToken: cancellationToken);
-                                    }
-                                    catch (Exception ex)
-                                    {
-                                        _logger.LogWarning(ex, "批量驳回后标记上传记录为已退回失败, SourceUploadId: {Id}", sourceUploadId);
-                                    }
-                                }
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.LogWarning(ex, "批量驳回后清理错题记录失败, Id: {Id}", id);
-                        }
-                    }
-                    else if (request.ReviewStatus == 2)
-                    {
-                        if (grpcResponse.RemovedImagePaths.Count > 0
-                            && !string.IsNullOrWhiteSpace(grpcResponse.SourceUploadId)
-                            && !string.IsNullOrWhiteSpace(grpcResponse.StudentId))
-                        {
-                            try
-                            {
-                                var removeReq = new StudentProto.RemoveImagesFromRecordRequest
-                                {
-                                    RecordId = grpcResponse.SourceUploadId,
-                                    StudentId = grpcResponse.StudentId
-                                };
-                                removeReq.ImagePaths.AddRange(grpcResponse.RemovedImagePaths);
-                                await _studentClient.RemoveImagesFromRecordAsync(removeReq, cancellationToken: cancellationToken);
-
-                                await _studentClient.DeleteUploadRecordAfterReviewAsync(
-                                    new StudentProto.DeleteUploadRecordAfterReviewRequest
-                                    {
-                                        RecordId = grpcResponse.SourceUploadId,
-                                        StudentId = grpcResponse.StudentId
-                                    },
-                                    cancellationToken: cancellationToken);
-                            }
-                            catch (Exception ex)
-                            {
-                                _logger.LogWarning(ex, "批量审核确认后清理上传记录失败, RecordId: {RecordId}", grpcResponse.SourceUploadId);
-                            }
-                        }
-                    }
                 }
                 else
                 {
@@ -549,7 +477,7 @@ public class MistakeController : ControllerBase
         if (teacherSubjects.Count == 0)
             return Ok(new { success = false, message = "教师未分配科目，无法审核" });
 
-        // Subject permission check: verify the teacher has permission for the item's subject
+        // Subject permission check
         if (request.Subject.HasValue)
         {
             if (!teacherSubjects.Contains(request.Subject.Value))
@@ -557,7 +485,6 @@ public class MistakeController : ControllerBase
         }
         else
         {
-            // Subject not provided in request — fetch the item to check
             try
             {
                 var existingItem = await _mistakeClient.GetMistakeItemAsync(
@@ -593,78 +520,6 @@ public class MistakeController : ControllerBase
             if (!grpcResponse.Success)
             {
                 return Ok(new { success = false, message = grpcResponse.ErrorMessage });
-            }
-
-            if (request.ReviewStatus == 3)
-            {
-                try
-                {
-                    var sourceUploadId = grpcResponse.SourceUploadId;
-                    var studentId = grpcResponse.StudentId;
-
-                    await _mistakeClient.DeleteMistakeItemAsync(
-                        new IdRequest { Id = request.Id }, cancellationToken: cancellationToken);
-
-                    if (!string.IsNullOrWhiteSpace(sourceUploadId))
-                    {
-                        var remainingItems = await _mistakeClient.GetMistakeItemsByUploadAsync(
-                            new GetMistakeItemsByUploadRequest { SourceUploadId = sourceUploadId },
-                            cancellationToken: cancellationToken);
-
-                        if (remainingItems.Items.Count == 0 && !string.IsNullOrWhiteSpace(studentId))
-                        {
-                            try
-                            {
-                                await _studentClient.MarkUploadRecordAsReturnedAsync(
-                                    new StudentProto.MarkUploadRecordAsReturnedRequest
-                                    {
-                                        RecordId = sourceUploadId,
-                                        StudentId = studentId,
-                                        Comments = "所有错题已驳回"
-                                    },
-                                    cancellationToken: cancellationToken);
-                            }
-                            catch (Exception ex)
-                            {
-                                _logger.LogWarning(ex, "驳回后标记上传记录为已退回失败, SourceUploadId: {Id}", sourceUploadId);
-                            }
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "驳回后清理错题记录失败, Id: {Id}", request.Id);
-                }
-            }
-            else if (request.ReviewStatus == 2)
-            {
-                if (grpcResponse.RemovedImagePaths.Count > 0
-                    && !string.IsNullOrWhiteSpace(grpcResponse.SourceUploadId)
-                    && !string.IsNullOrWhiteSpace(grpcResponse.StudentId))
-                {
-                    try
-                    {
-                        var removeReq = new StudentProto.RemoveImagesFromRecordRequest
-                        {
-                            RecordId = grpcResponse.SourceUploadId,
-                            StudentId = grpcResponse.StudentId
-                        };
-                        removeReq.ImagePaths.AddRange(grpcResponse.RemovedImagePaths);
-                        await _studentClient.RemoveImagesFromRecordAsync(removeReq, cancellationToken: cancellationToken);
-
-                        await _studentClient.DeleteUploadRecordAfterReviewAsync(
-                            new StudentProto.DeleteUploadRecordAfterReviewRequest
-                            {
-                                RecordId = grpcResponse.SourceUploadId,
-                                StudentId = grpcResponse.StudentId
-                            },
-                            cancellationToken: cancellationToken);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "审核确认后清理上传记录失败, RecordId: {RecordId}", grpcResponse.SourceUploadId);
-                    }
-                }
             }
 
             return Ok(new { success = true });
@@ -716,59 +571,6 @@ public class MistakeController : ControllerBase
         catch (RpcException ex)
         {
             _logger.LogError(ex, "添加错题条目失败");
-            return StatusCode(StatusCodes.Status502BadGateway);
-        }
-    }
-
-    [HttpPost("complete-review")]
-    public async Task<IActionResult> CompleteReview([FromBody] CompleteReviewApiRequest request, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var grpcResponse = await _mistakeClient.CompleteUploadReviewAsync(
-                new CompleteUploadReviewRequest
-                {
-                    SourceUploadId = request.SourceUploadId,
-                    ReviewerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                                 ?? User.FindFirst("sub")?.Value
-                                 ?? string.Empty,
-                },
-                cancellationToken: cancellationToken);
-
-            if (grpcResponse.Success && !string.IsNullOrWhiteSpace(grpcResponse.StudentId))
-            {
-                try
-                {
-                    if (grpcResponse.RemovedImagePaths.Count > 0)
-                    {
-                        var removeReq = new StudentProto.RemoveImagesFromRecordRequest
-                        {
-                            RecordId = request.SourceUploadId,
-                            StudentId = grpcResponse.StudentId
-                        };
-                        removeReq.ImagePaths.AddRange(grpcResponse.RemovedImagePaths);
-                        await _studentClient.RemoveImagesFromRecordAsync(removeReq, cancellationToken: cancellationToken);
-                    }
-
-                    await _studentClient.DeleteUploadRecordAfterReviewAsync(
-                        new StudentProto.DeleteUploadRecordAfterReviewRequest
-                        {
-                            RecordId = request.SourceUploadId,
-                            StudentId = grpcResponse.StudentId
-                        },
-                        cancellationToken: cancellationToken);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "审核完成后清理上传记录失败, RecordId: {RecordId}", request.SourceUploadId);
-                }
-            }
-
-            return Ok(new { success = grpcResponse.Success, message = grpcResponse.ErrorMessage });
-        }
-        catch (RpcException ex)
-        {
-            _logger.LogError(ex, "完成审核失败, SourceUploadId: {Id}", request.SourceUploadId);
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
@@ -997,11 +799,6 @@ public class MistakeController : ControllerBase
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
-}
-
-public class CompleteReviewApiRequest
-{
-    public string SourceUploadId { get; set; } = string.Empty;
 }
 
 public class ReturnMistakeRequest

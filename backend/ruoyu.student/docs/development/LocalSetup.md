@@ -35,7 +35,7 @@ data/sqlite/ruoyu_study_student.db
 **SQLite 模式限制**：
 - 不启动 UploadAnalysisWorker
 - 不启动 FingerprintCleanupWorker
-- VL 分析器未配置时，上传记录直接标记为 Completed
+- VL 分析器未配置时，上传记录直接标记为 UnderReview
 
 ### 数据库初始化
 
@@ -83,7 +83,7 @@ data/sqlite/ruoyu_study_student.db
 }
 ```
 
-- `ApiKey` 为空时，VL 分析器不启用，使用 PlaceholderUploadAnalyzer（上传记录直接标记 Completed）
+- `ApiKey` 为空时，VL 分析器不启用，使用 PlaceholderUploadAnalyzer（上传记录直接标记 UnderReview）
 - 启用 VL 需要有效的 SiliconFlow API Key
 
 ## 指纹清理 Worker 配置（仅 PostgreSQL）

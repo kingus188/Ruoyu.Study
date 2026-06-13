@@ -13,13 +13,15 @@
 - AC-1：创建上传记录时，若图片在本次提交中出现重复或与该学生历史记录存在 SHA-256 碰撞，操作必须失败并返回重复项信息（记录 ID、图片索引、时间）。
 - AC-2：按 `id + studentId` 查询单条记录；分页列表必须按创建时间倒序，每页最多 100 条。
 - AC-3：删除记录必须同时清理其关联的指纹表条目；当 `deleteOssFiles=true` 时还需清理 OSS 文件。
-- AC-4：状态为 `Processing` 的记录不得被删除，必须在 `Pending/Completed/Failed/Returned` 状态下才可操作。
+- AC-4：状态为 `Processing` 或 `UnderReview` 的记录不得被删除，必须在 `Pending/UnderReview/Failed/Returned` 状态下才可操作（注：UnderReview 状态下删除、移除图片、追加图片均被阻止）。
+
+> **UnderReview 状态锁定**：当 UploadRecord 处于 UnderReview (status=3) 状态时，学生端操作（删除记录、移除图片、追加图片）被阻止。UnderReview 语义为"审核中"——Assign 后标记，图片已分配给 MistakeItem，此时不允许学生修改记录内容。
 
 ## 明确列出"范围外"（不做什么）
 
 - 不处理教师退回与学生重传流程（由 [UploadRecordRevision](../UploadRecordRevision/01-FEATURE.md) 负责）。
 - 不处理图片追加（`AppendImagesToRecordAsync`）与移除（`RemoveImageFromRecordAsync`/`RemoveImagesFromRecordAsync`）。
-- 不处理记录状态标记为 `Returned`/`Completed`、状态重置等修订流程。
+- 不处理记录状态标记为 `Returned`/`UnderReview`、状态重置等修订流程。
 - 不处理用户认证与权限校验（由上层 API 层负责）。
 - 不实现 OSS 存储桶配置变更与生命周期管理（由运维侧 `IOssService` 实现处理）。
 - 不处理图片的语义识别、分类、OCR 等分析逻辑（由分析队列消费者负责）。

@@ -10,9 +10,9 @@
 
 ## 关键验收条件摘要
 
-- AC-1：状态为 `Processing` 的记录不得被退回、追加或移除图片，必须在 `Pending/Completed/Failed/Returned` 状态下才可操作。
+- AC-1：状态为 `Processing` 的记录不得被退回、追加或移除图片，必须在 `Pending/UnderReview/Failed/Returned` 状态下才可操作。
 - AC-2：移除最后一张图片应自动删除整条记录；批量移除指定 OSS 路径时，若路径全部被移除同样删除记录。
-- AC-3：Mark 为 Completed/Returned、Reset 状态、追加图片后重置为 Pending 并重入分析队列，所有写操作必须在事务中完成。
+- AC-3：Mark 为 UnderReview/Returned、Reset 状态、追加图片后重置为 Pending 并重入分析队列，所有写操作必须在事务中完成。
 - AC-4：审核后清理：若记录没有剩余图片则删除，否则保留并返回 false。
 
 ## 明确列出"范围外"（不做什么）

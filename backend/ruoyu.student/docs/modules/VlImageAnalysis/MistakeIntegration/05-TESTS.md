@@ -14,13 +14,13 @@
 
 - **Given**：Mock `IUploadAnalyzer` 返回 2 个分组；Mock `IMistakeSubmitter` 第 1 次抛出 `RpcException`，第 2 次返回 `Success=true`。
 - **When**：Worker 处理该记录。
-- **Then**：第 2 次调用仍被执行；记录最终标记为 Completed。
+- **Then**：第 2 次调用仍被执行；记录最终标记为 UnderReview。
 
 ### UT-03 Mistake 返回 success=false 记录警告（验证 SPEC FR-07）
 
 - **Given**：Mock `IMistakeSubmitter` 返回 `Success=false, ErrorMessage="已存在"`。
 - **When**：Worker 处理该记录。
-- **Then**：Worker 记录 Warning 日志；继续处理下一个分组；记录最终标记为 Completed。
+- **Then**：Worker 记录 Warning 日志；继续处理下一个分组；记录最终标记为 UnderReview。
 
 ### UT-04 comments 为 null 时传空字符串（验证 SPEC FR-08）
 

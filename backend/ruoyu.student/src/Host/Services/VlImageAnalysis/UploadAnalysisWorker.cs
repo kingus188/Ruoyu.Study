@@ -296,12 +296,12 @@ public class UploadAnalysisWorker : BackgroundService
                 return;
             }
 
-            if (record.Status == (int)UploadStatus.Completed)
+            if (record.Status == (int)UploadStatus.UnderReview)
             {
                 return;
             }
 
-            record.Status = (int)UploadStatus.Completed;
+            record.Status = (int)UploadStatus.UnderReview;
             record.UpdatedAt = DateTimeOffset.UtcNow;
             await repo.UpdateAsync(record).ConfigureAwait(false);
 

@@ -5,7 +5,7 @@
 - [x] 确认 `IUploadAnalyzer` 的调用入口与 Worker 的衔接（已确认：UploadAnalysisWorker 在 ProcessRecordAsync 中通过 DI 获取 IUploadAnalyzer 并调用 AnalyzeAsync）
 - [x] 核对 VL Provider 配置项（已确认：VlAnalyzerOptions 含 ApiKey, ApiBaseUrl, Model, Temperature, RequestTimeoutSeconds, MaxRetries, RetryDelayMs, IsConfigured）
 - [x] 核对 PlaceholderUploadAnalyzer 的降级行为（已确认：返回 Skipped=true, Groups=空列表；仅用于管理端手动分析 RPC）
-- [x] 核对分析失败后 Worker 的状态标记逻辑（已确认：异常时调 MarkFailedAsync，正常完成调 MarkCompletedAsync）
+- [x] 核对分析失败后 Worker 的状态标记逻辑（已确认：异常时调 MarkFailedAsync，正常完成调 MarkUnderReviewAsync）
 
 ## 文档任务
 

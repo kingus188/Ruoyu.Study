@@ -31,7 +31,7 @@
 
 ### 1.4 配置项命名
 
-- C# 属性：`PascalCase`，如 `IntervalHours`、`CompletedRetentionDays`。
+- C# 属性：`PascalCase`，如 `IntervalHours`、`CompletedRetentionDays`（对应 UnderReview 状态）。
 - `appsettings.json` key：与属性同名，首字母也为大写（与 Microsoft Options 绑定行为默认一致），例如：
   ```json
   "FingerprintCleanup": {
@@ -40,6 +40,7 @@
     "BatchSize": 500
   }
   ```
+  > 注：`CompletedRetentionDays` 配置键名保留历史命名，实际对应 `UnderReview` 状态的保留天数。
 
 ---
 
@@ -90,7 +91,7 @@
 - **Mock 库**：Moq（`Mock<IOssService>` / `Mock<ILogger<>>`）。
 - **数据库替身**：`Microsoft.EntityFrameworkCore.InMemory`，每个测试实例 `new Guid().ToString()` 作为 DB 名称，保证隔离。
 - **测试方法命名**：`{被测行为}_Should{预期结果}`，例如：
-  - `Cleanup_ShouldDeleteExpiredCompletedRecords`
+  - `Cleanup_ShouldDeleteExpiredUnderReviewRecords`
   - `Cleanup_ShouldDeleteFingerprintsAlongWithRecords`
   - `Cleanup_ShouldContinueWhenOssDeleteFails`
 - **访问私有方法**：通过 `this` 扩展方法 + `GetMethod(BindingFlags.NonPublic | BindingFlags.Instance)` 调用 `CleanupAsync`，不建议为测试把核心方法改成 `public`。

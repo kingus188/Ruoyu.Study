@@ -63,7 +63,7 @@
   {
     "id": "TEST-05",
     "depends_on": ["TEST-01"],
-    "action": "执行删除与状态保护测试：Pending/Completed/Failed 状态可删除；Processing 状态不可删除；断言删除后记录与指纹均不存在且 OSS.DeleteAsync 被调用（deleteOssFiles=true）。",
+    "action": "执行删除与状态保护测试：Pending/UnderReview/Failed 状态可删除；Processing 状态不可删除；断言删除后记录与指纹均不存在且 OSS.DeleteAsync 被调用（deleteOssFiles=true）。",
     "files": ["test/Services/ImageUploadDomainServiceTests.cs"],
     "acceptance": "dotnet test --filter FullyQualifiedName~ImageUploadDomainServiceTests.DeleteUploadRecordAsync",
     "notes": "事务回滚场景需单独验证。"

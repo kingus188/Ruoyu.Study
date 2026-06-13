@@ -47,7 +47,7 @@ public enum UploadStatus
 {
     Pending = 1,
     Processing = 2,
-    Completed = 3,
+    UnderReview = 3,
     Failed = 4,
     Returned = 5
 }
@@ -104,8 +104,8 @@ public async Task<RemoveImageFromRecordResult> RemoveImageFromRecordAsync(
 public async Task<RemoveImagesFromRecordResult> RemoveImagesFromRecordAsync(
     Guid id, string studentId, List<string> imagePathsToRemove);
 
-// 标记完成
-public async Task<bool> MarkUploadRecordCompletedAsync(Guid id, string studentId);
+// 标记为审核中
+public async Task<bool> MarkUploadRecordUnderReviewAsync(Guid id, string studentId);
 
 // 重置状态；目标为 Pending 时重入分析队列
 public async Task<bool> ResetUploadRecordStatusAsync(
@@ -203,7 +203,7 @@ public ImageUploadDomainService(
 ### 状态流转
 
 ```
-Pending ──分析队列消费──▶ Processing ──成功──▶ Completed
+Pending ──分析队列消费──▶ Processing ──成功──▶ UnderReview
    │                       │                       │
    │                       │ 失败                  │
    │                       ▼                       │
@@ -221,7 +221,7 @@ Pending ──分析队列消费──▶ Processing ──成功──▶ Compl
 - **事务保护**：凡是涉及"记录 + 指纹"双写的路径均由 `IUnitOfWork.SaveChangesAsync` 一次性提交，避免数据库层面的部分写入。
 - **OSS 回滚**：写入阶段若抛异常，对已成功上传的 OSS 文件调用 `SafeDeleteOssFileAsync`；该方法内部也使用 try/catch，避免 OSS 侧失败再次导致上层崩溃。
 - **日志**：关键失败路径使用 `_logger.LogError` 记录异常与上下文（如学生 ID、记录 ID）。
-- **幂等**：`DeleteUploadRecordAfterReviewAsync` 在记录不存在时视为成功；`MarkUploadRecordCompletedAsync` 在已 Completed 时视为成功。
+- **幂等**：`DeleteUploadRecordAfterReviewAsync` 在记录不存在时视为成功；`MarkUploadRecordUnderReviewAsync` 在已 UnderReview 时视为成功。
 
 ## 依赖的外部模块接口
 

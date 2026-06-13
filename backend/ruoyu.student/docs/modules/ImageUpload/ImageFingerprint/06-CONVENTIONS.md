@@ -111,7 +111,7 @@ _logger.LogError($"Failed: {id}");
 
 ### 3.3 布尔返回值
 
-- 简单"是否成功"使用 `bool` 返回（如 `RotateUploadImageAsync`, `MarkUploadRecordCompletedAsync`, `ResetUploadRecordStatusAsync`）
+- 简单"是否成功"使用 `bool` 返回（如 `RotateUploadImageAsync`, `MarkUploadRecordUnderReviewAsync`, `ResetUploadRecordStatusAsync`）
 - 需附带上文信息时使用 `{ bool Success, string? Message, ... }` 对象返回
 
 ---

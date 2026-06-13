@@ -90,7 +90,7 @@ public class UploadRecordControllerTests : TestBase
         var mockResponse = new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.Completed,
+            Status = UploadStatus.UnderReview,
             CreatedAt = "2024-01-01",
         };
 
@@ -167,7 +167,7 @@ public class UploadRecordControllerTests : TestBase
         var recordDto = new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.Completed,
+            Status = UploadStatus.UnderReview,
         };
         recordDto.ImagePaths.Add("uploads/staging/part1/upload.jpg");
 
@@ -205,7 +205,7 @@ public class UploadRecordControllerTests : TestBase
         var mockResponse = new UploadRecordsPageResult { TotalCount = 3 };
         mockResponse.Items.Add(new UploadRecordDto { Id = "r1", Status = UploadStatus.Pending, CreatedAt = "2024-01-03" });
         mockResponse.Items.Add(new UploadRecordDto { Id = "r2", Status = UploadStatus.Processing, CreatedAt = "2024-01-02" });
-        mockResponse.Items.Add(new UploadRecordDto { Id = "r3", Status = UploadStatus.Completed, CreatedAt = "2024-01-01" });
+        mockResponse.Items.Add(new UploadRecordDto { Id = "r3", Status = UploadStatus.UnderReview, CreatedAt = "2024-01-01" });
         mockResponse.Items.Add(new UploadRecordDto { Id = "r4", Status = UploadStatus.Failed, CreatedAt = "2024-01-04" });
 
         Factory.MockStudentLearningClient

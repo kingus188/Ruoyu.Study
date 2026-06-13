@@ -22,7 +22,7 @@
     "checkpoints": [
       "using var scope = _serviceProvider.CreateScope() 存在",
       "从 scope.ServiceProvider 获取所有依赖，而非直接从构造注入的根 IServiceProvider",
-      "4 个状态（Completed/Failed/Returned/Pending）均被调用 CleanupByStatusAsync",
+      "4 个状态（UnderReview/Failed/Returned/Pending）均被调用 CleanupByStatusAsync",
       "cutoff 计算使用 now.AddDays(-options.XxxRetentionDays)"
     ],
     "acceptance": "dotnet test --filter \"FullyQualifiedName~FingerprintCleanupWorkerTests\""
@@ -59,7 +59,7 @@
     "id": "T-05",
     "title": "代码审查：FingerprintCleanupOptions 默认值",
     "type": "code-review",
-    "description": "检查配置类各字段默认值：IntervalHours=6、CompletedRetentionDays=30、FailedRetentionDays=7、ReturnedRetentionDays=30、StalePendingRetentionDays=7、BatchSize=500。",
+    "description": "检查配置类各字段默认值：IntervalHours=6、CompletedRetentionDays=30（对应 UnderReview 状态）、FailedRetentionDays=7、ReturnedRetentionDays=30、StalePendingRetentionDays=7、BatchSize=500。",
     "target": "src/Host/Services/ImageUpload/FingerprintCleanupWorker.cs",
     "checkpoints": [
       "6 个字段默认值正确",

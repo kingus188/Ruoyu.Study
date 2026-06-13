@@ -48,7 +48,7 @@ docs/modules/ImageUpload/FingerprintCleanup/                      # ★ 本文�
 public class FingerprintCleanupOptions
 {
     public int IntervalHours             { get; set; } = 6;   // 两次清理之间的间隔
-    public int CompletedRetentionDays    { get; set; } = 30;  // Completed 状态保留天数
+    public int CompletedRetentionDays    { get; set; } = 30;  // UnderReview 状态保留天数（配置键名保留历史命名）
     public int FailedRetentionDays       { get; set; } = 7;   // Failed    状态保留天数
     public int ReturnedRetentionDays     { get; set; } = 30;  // Returned  状态保留天数
     public int StalePendingRetentionDays { get; set; } = 7;   // Pending   状态保留天数
@@ -155,7 +155,7 @@ public enum UploadStatus
 {
     Pending   = 1,
     Processing = 2,
-    Completed = 3,
+    Completed = 3,  // 已重命名为 UnderReview，保留旧值以兼容数据库
     Failed    = 4,
     Returned  = 5
 }
@@ -193,7 +193,7 @@ CleanupAsync(cancellationToken)
   ├── var now = DateTimeOffset.UtcNow;
   ├── totalDeleted = 0;
   │
-  ├── totalDeleted += CleanupByStatusAsync(Status=Completed,  cutoff=now.AddDays(-30))   // 用 CreatedAt 判断过期
+  ├── totalDeleted += CleanupByStatusAsync(Status=UnderReview, cutoff=now.AddDays(-30))   // 用 CreatedAt 判断过期
   ├── totalDeleted += CleanupByStatusAsync(Status=Failed,     cutoff=now.AddDays(-7))     // 用 CreatedAt 判断过期
   ├── totalDeleted += CleanupByStatusAsync(Status=Returned,   cutoff=now.AddDays(-30))    // 用 CreatedAt 判断过期
   ├── totalDeleted += CleanupByStatusAsync(Status=Pending,    cutoff=now.AddDays(-7), label="StalePending")  // 用 CreatedAt 判断过期

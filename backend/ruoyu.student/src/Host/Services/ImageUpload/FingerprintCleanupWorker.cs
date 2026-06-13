@@ -71,9 +71,9 @@ public class FingerprintCleanupWorker : BackgroundService
 
         totalDeleted += await CleanupByStatusAsync(
             uploadRecordRepo, fingerprintRepo, ossService, unitOfWork,
-            (int)UploadStatus.Completed,
+            (int)UploadStatus.UnderReview,
             now.AddDays(-options.CompletedRetentionDays),
-            "Completed",
+            "UnderReview",
             options.BatchSize,
             cancellationToken).ConfigureAwait(false);
 

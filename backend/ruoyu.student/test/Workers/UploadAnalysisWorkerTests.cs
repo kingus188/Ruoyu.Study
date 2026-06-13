@@ -32,7 +32,7 @@ public class UploadAnalysisWorkerTests : TestBase
 
         var loaded = await _imageUploadRecordRepository.GetByIdAsync(record.Id);
         Assert.NotNull(loaded);
-        Assert.Equal((int)UploadStatus.Completed, loaded.Status);
+        Assert.Equal((int)UploadStatus.UnderReview, loaded.Status);
         dispatcher.Verify(x => x.SubmitMistakeUploadAsync(
             It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(),
             It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(),
@@ -98,7 +98,7 @@ public class UploadAnalysisWorkerTests : TestBase
         {
             "uploads/student-1/2026/06/02/record/upload_0.jpg"
         });
-        record.Status = (int)UploadStatus.Completed;
+        record.Status = (int)UploadStatus.UnderReview;
         await _imageUploadRecordRepository.UpdateAsync(record);
         await _unitOfWork.SaveChangesAsync();
 
@@ -145,7 +145,7 @@ public class UploadAnalysisWorkerTests : TestBase
 
         var loaded = await _imageUploadRecordRepository.GetByIdAsync(record.Id);
         Assert.NotNull(loaded);
-        Assert.Equal((int)UploadStatus.Completed, loaded.Status);
+        Assert.Equal((int)UploadStatus.UnderReview, loaded.Status);
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public class UploadAnalysisWorkerTests : TestBase
 
         var loaded = await _imageUploadRecordRepository.GetByIdAsync(record.Id);
         Assert.NotNull(loaded);
-        Assert.Equal((int)UploadStatus.Completed, loaded.Status);
+        Assert.Equal((int)UploadStatus.UnderReview, loaded.Status);
         dispatcher.Verify(x => x.SubmitMistakeUploadAsync(
             It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(),
             It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(),

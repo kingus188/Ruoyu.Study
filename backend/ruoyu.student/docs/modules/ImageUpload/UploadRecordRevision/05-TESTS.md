@@ -24,7 +24,7 @@
 
 ### UT-04 审核后删除：保留有图片的记录（验证 SPEC FR-08）
 
-- **Given**：Completed 状态且含 2 张图片的记录。
+- **Given**：UnderReview 状态且含 2 张图片的记录。
 - **When**：调用 `DeleteUploadRecordAfterReviewAsync`。
 - **Then**：返回 `false`；记录仍存在。
 
@@ -60,7 +60,7 @@
 2. 创建上传记录（依赖 [ImageUploadSubmit](../ImageUploadSubmit/05-TESTS.md) 的测试流程）。
 3. `MarkUploadRecordAsReturnedAsync(id, studentId, "请修改")` 成功，状态变为 Returned。
 4. `AppendImagesToRecordAsync(id, studentId, stagingPaths)` 成功，状态重置为 Pending，`Enqueue` 被调用。
-5. `MarkUploadRecordCompletedAsync(id, studentId)` 成功，状态变为 Completed。
+5. `MarkUploadRecordUnderReviewAsync(id, studentId)` 成功，状态变为 UnderReview。
 
 ### IT-02 退回 → 移除图片 → 记录自动删除
 
@@ -73,7 +73,7 @@
 
 - EX-01 图片索引越界（负数或 `>= ImagePaths.Count`）→ `RemoveImageFromRecordAsync` / `RotateUploadImageAsync` 返回失败消息。
 - EX-02 旋转角度非法（非 0/90/180/270）→ `RotateUploadImageAsync` 返回 `false`。
-- EX-03 重复调用 `MarkUploadRecordCompletedAsync` → 幂等成功。
+- EX-03 重复调用 `MarkUploadRecordUnderReviewAsync` → 幂等成功。
 - EX-04 `Processing` 状态下调用 `MarkUploadRecordAsReturnedAsync` / `AppendImagesToRecordAsync` / `RemoveImageFromRecordAsync` → 均返回失败。
 - EX-05 `OSS.DeleteAsync` 自身抛异常 → `SafeDeleteOssFileAsync` 捕获并记录警告，不中断主流程。
 

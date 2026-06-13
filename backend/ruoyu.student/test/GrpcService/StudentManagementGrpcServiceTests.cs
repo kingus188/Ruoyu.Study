@@ -633,39 +633,39 @@ public class StudentManagementGrpcServiceTests : IDisposable
         Assert.Null(deleted);
     }
 
-    // ========== AdminCompleteUploadReview Tests ==========
+    // ========== AdminCompleteUploadReviewAsUnderReview Tests ==========
 
     [Fact]
-    public async Task AdminCompleteUploadReview_WhenRecordIdIsEmpty_ShouldThrowInvalidArgument()
+    public async Task AdminCompleteUploadReviewAsUnderReview_WhenRecordIdIsEmpty_ShouldThrowInvalidArgument()
     {
         var service = CreateService();
         var request = new AdminCompleteUploadReviewRequest { RecordId = "" };
 
         var ex = await Assert.ThrowsAsync<RpcException>(() =>
-            service.AdminCompleteUploadReview(request, CreateContext()));
+            service.AdminCompleteUploadReviewAsUnderReview(request, CreateContext()));
 
         Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
     }
 
     [Fact]
-    public async Task AdminCompleteUploadReview_WhenRecordNotFound_ShouldReturnTrue()
+    public async Task AdminCompleteUploadReviewAsUnderReview_WhenRecordNotFound_ShouldReturnTrue()
     {
         var service = CreateService();
         var request = new AdminCompleteUploadReviewRequest { RecordId = Guid.NewGuid().ToString() };
 
-        var response = await service.AdminCompleteUploadReview(request, CreateContext());
+        var response = await service.AdminCompleteUploadReviewAsUnderReview(request, CreateContext());
 
         Assert.True(response.Success);
     }
 
     [Fact]
-    public async Task AdminCompleteUploadReview_WhenRecordHasNoImages_ShouldDeleteRecord()
+    public async Task AdminCompleteUploadReviewAsUnderReview_WhenRecordHasNoImages_ShouldDeleteRecord()
     {
-        var record = await SeedRecordAsync("s1", new List<string>(), status: (int)DomainUploadStatus.Completed);
+        var record = await SeedRecordAsync("s1", new List<string>(), status: (int)DomainUploadStatus.UnderReview);
         var service = CreateService();
         var request = new AdminCompleteUploadReviewRequest { RecordId = record.Id.ToString() };
 
-        var response = await service.AdminCompleteUploadReview(request, CreateContext());
+        var response = await service.AdminCompleteUploadReviewAsUnderReview(request, CreateContext());
 
         Assert.True(response.Success);
         var deleted = await _uploadRecordRepo.GetByIdAsync(record.Id);
@@ -673,13 +673,13 @@ public class StudentManagementGrpcServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task AdminCompleteUploadReview_WhenRecordStillHasImages_ShouldReturnFalse()
+    public async Task AdminCompleteUploadReviewAsUnderReview_WhenRecordStillHasImages_ShouldReturnFalse()
     {
-        var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/1.jpg" }, status: (int)DomainUploadStatus.Completed);
+        var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/1.jpg" }, status: (int)DomainUploadStatus.UnderReview);
         var service = CreateService();
         var request = new AdminCompleteUploadReviewRequest { RecordId = record.Id.ToString() };
 
-        var response = await service.AdminCompleteUploadReview(request, CreateContext());
+        var response = await service.AdminCompleteUploadReviewAsUnderReview(request, CreateContext());
 
         Assert.False(response.Success);
     }

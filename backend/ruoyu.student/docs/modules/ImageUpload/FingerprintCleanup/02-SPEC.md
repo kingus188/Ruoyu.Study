@@ -28,8 +28,8 @@
 每一项均可通过单元测试或集成测试独立验证。
 
 - [ ] **FR-1 后台服务注册与启动** — 服务成功注册为 `AddHostedService`，在应用启动后被宿主框架启动并进入 `ExecuteAsync` 主循环。
-- [ ] **FR-2 四种状态的过期识别** — 分别以 `CompletedRetentionDays` / `FailedRetentionDays` / `ReturnedRetentionDays` / `StalePendingRetentionDays` 作为保留期，用 `CreatedAt < now - retentionDays` 判断过期。
-- [ ] **FR-3 Completed 状态记录的清理** — Status = Completed 且超过保留期的记录被删除。
+- [ ] **FR-2 四种状态的过期识别** — 分别以 `CompletedRetentionDays`（对应 UnderReview 状态）/ `FailedRetentionDays` / `ReturnedRetentionDays` / `StalePendingRetentionDays` 作为保留期，用 `CreatedAt < now - retentionDays` 判断过期。
+- [ ] **FR-3 UnderReview 状态记录的清理** — Status = UnderReview 且超过保留期的记录被删除。
 - [ ] **FR-4 Failed 状态记录的清理** — Status = Failed 且超过保留期的记录被删除。
 - [ ] **FR-5 Returned 状态记录的清理** — Status = Returned 且超过保留期的记录被删除。
 - [ ] **FR-6 长期 Pending（Stale）的清理** — Status = Pending 且超过 `StalePendingRetentionDays` 的记录被删除（用于处理"卡住"的记录）。
@@ -54,13 +54,13 @@
 
 以下每条场景都可通过"准备数据库种子 → 触发清理 → 断言数据库 / mock 调用"来自动验证。
 
-### 场景 1 — Completed 过期记录被删除
+### 场景 1 — UnderReview 过期记录被删除
 
 **Req:** FR-2, FR-3  
 **Given:**
 - 配置 `CompletedRetentionDays = 30`
-- 数据库中存在一条 `Status = Completed`、`CreatedAt = now - 35 days` 的记录 R1，附带一条指纹 F1 和 OSS 路径 `uploads/r1.jpg`
-- 同时存在一条 `Status = Completed`、`CreatedAt = now - 10 days` 的记录 R2
+- 数据库中存在一条 `Status = UnderReview`、`CreatedAt = now - 35 days` 的记录 R1，附带一条指纹 F1 和 OSS 路径 `uploads/r1.jpg`
+- 同时存在一条 `Status = UnderReview`、`CreatedAt = now - 10 days` 的记录 R2
 
 **When:**
 - 触发一次完整的 `CleanupAsync`
@@ -107,7 +107,7 @@
 
 **Req:** FR-12  
 **Given:**
-- 一条 `Status = Completed`、`CreatedAt = now - 35 days`、`ImagePaths = []` 的记录
+- 一条 `Status = UnderReview`、`CreatedAt = now - 35 days`、`ImagePaths = []` 的记录
 
 **When:**
 - 触发一次完整的 `CleanupAsync`
@@ -123,7 +123,7 @@
 
 **Req:** FR-18  
 **Given:**
-- 两条过期 Completed 记录 R1、R2
+- 两条过期 UnderReview 记录 R1、R2
 - mock `ossService.DeleteAsync(R1.path)` 抛出 `Exception("OSS down")`
 - mock `ossService.DeleteAsync(R2.path)` 返回 `true`
 
@@ -141,7 +141,7 @@
 **Req:** FR-13  
 **Given:**
 - `BatchSize = 5`
-- 数据库中插入 13 条 Completed 过期记录
+- 数据库中插入 13 条 UnderReview 过期记录
 
 **When:**
 - 触发一次完整的 `CleanupAsync`

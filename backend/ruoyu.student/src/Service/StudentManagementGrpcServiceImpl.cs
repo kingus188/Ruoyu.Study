@@ -489,7 +489,7 @@ internal class StudentManagementGrpcServiceImpl : StudentManagementGrpcService.S
         };
     }
 
-    public override async Task<BoolResponse> AdminCompleteUploadReview(AdminCompleteUploadReviewRequest request, ServerCallContext context)
+    public override async Task<BoolResponse> AdminCompleteUploadReviewAsUnderReview(AdminCompleteUploadReviewRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));

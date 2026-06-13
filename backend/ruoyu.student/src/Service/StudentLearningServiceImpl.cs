@@ -137,7 +137,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         };
     }
 
-    public override async Task<BoolResponse> MarkUploadRecordCompleted(MarkUploadRecordCompletedRequest request, ServerCallContext context)
+    public override async Task<BoolResponse> MarkUploadRecordUnderReview(MarkUploadRecordUnderReviewRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
@@ -145,7 +145,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         if (string.IsNullOrWhiteSpace(request.StudentId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
 
-        var success = await _imageUploadService.MarkUploadRecordCompletedAsync(recordId, request.StudentId).ConfigureAwait(false);
+        var success = await _imageUploadService.MarkUploadRecordUnderReviewAsync(recordId, request.StudentId).ConfigureAwait(false);
 
         return new BoolResponse
         {

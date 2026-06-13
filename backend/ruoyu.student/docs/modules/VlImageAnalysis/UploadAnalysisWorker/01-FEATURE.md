@@ -2,7 +2,7 @@
 
 ## 功能名称和一句话概括
 
-上传分析后台 Worker — 作为 BackgroundService 后台消费上传分析队列，调用 VL 分析器识别图片分组，提交错题到 Mistake 服务，并管理记录状态流转（Pending → Processing → Completed/Failed）。
+上传分析后台 Worker — 作为 BackgroundService 后台消费上传分析队列，调用 VL 分析器识别图片分组，提交错题到 Mistake 服务，并管理记录状态流转（Pending → Processing → UnderReview/Failed）。
 
 ## 核心用户故事
 
@@ -13,10 +13,10 @@
 ## 关键验收条件摘要
 
 - AC-1：Worker 启动时自动恢复 Processing 状态的残留记录（重置为 Pending）和 Pending 状态的记录（重新入队）。
-- AC-2：每条记录处理前先标记为 Processing，处理完成后标记为 Completed，异常时标记为 Failed。
-- AC-3：当 `VlAnalyzerOptions.IsConfigured=false` 时，直接标记为 Completed，不调用分析器。
+- AC-2：每条记录处理前先标记为 Processing，处理完成后标记为 UnderReview，异常时标记为 Failed。
+- AC-3：当 `VlAnalyzerOptions.IsConfigured=false` 时，直接标记为 UnderReview，不调用分析器。
 - AC-4：分析成功且有分组时，逐组调用 `IMistakeSubmitter.SubmitMistakeUploadAsync` 提交错题。
-- AC-5：Mistake 提交失败时记录错误日志但不影响记录标记为 Completed。
+- AC-5：Mistake 提交失败时记录错误日志但不影响记录标记为 UnderReview。
 - AC-6：单条记录处理异常被捕获，不影响后续记录处理。
 - AC-7：Worker 仅在 PostgreSQL 环境中启用，SQLite 环境不注册。
 

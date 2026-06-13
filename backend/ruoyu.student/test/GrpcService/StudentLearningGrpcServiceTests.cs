@@ -217,21 +217,21 @@ public class StudentLearningGrpcServiceTests : IDisposable
 
     #endregion
 
-    #region MarkUploadRecordCompleted Tests
+    #region MarkUploadRecordUnderReview Tests
 
     [Fact]
-    public async Task MarkUploadRecordCompleted_WhenRecordExists_ShouldMarkCompleted()
+    public async Task MarkUploadRecordUnderReview_WhenRecordExists_ShouldMarkUnderReview()
     {
         var service = CreateService();
         var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" });
 
-        var request = new MarkUploadRecordCompletedRequest
+        var request = new MarkUploadRecordUnderReviewRequest
         {
             RecordId = record.Id.ToString(),
             StudentId = "student-1"
         };
 
-        var response = await service.MarkUploadRecordCompleted(request, CreateContext());
+        var response = await service.MarkUploadRecordUnderReview(request, CreateContext());
 
         Assert.True(response.Success);
     }

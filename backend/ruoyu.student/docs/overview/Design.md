@@ -72,13 +72,15 @@ Host --> Service --> Domain --> Contract
 
 学习端服务：面向 user_portal、teacher_portal 和 mistake 服务。详细契约见 [student.proto](../../src/Contract/Protos/student.proto)。
 
-主要能力：上传图片、查询记录、删除记录、移除图片、旋转图片、标记退回等。
+主要能力：上传图片、查询记录、删除记录、移除图片、旋转图片、标记退回（MarkUploadRecordAsReturned）、标记审核中（MarkUploadRecordUnderReview）等。
+
+> **UnderReview 状态锁定**：当 UploadRecord 处于 UnderReview 状态时，学生端操作（删除记录、移除图片、追加图片）被阻止，防止学生修改正在被教师审核的记录。
 
 ### StudentManagementGrpcService
 
 管理端服务：仅供 admin_portal 调用。详细契约见 [student.proto](../../src/Contract/Protos/student.proto)。
 
-主要能力：学生 CRUD、用户关联管理、开放学科管理、OSS 数据查询、VL 分析调试等。
+主要能力：学生 CRUD、用户关联管理、开放学科管理、OSS 数据查询、VL 分析调试、完成上传审核标记为审核中（AdminCompleteUploadReviewAsUnderReview）等。
 
 ## 5. 数据模型概览
 
@@ -118,7 +120,7 @@ Host --> Service --> Domain --> Contract
 **SQLite 模式限制**：
 - 不启动上传分析 Worker
 - 不启动指纹清理 Worker
-- VL 分析器未配置时，上传记录直接标记为 Completed
+- VL 分析器未配置时，上传记录直接标记为 UnderReview
 
 ## 8. 本文档边界
 

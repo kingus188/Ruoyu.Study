@@ -12,7 +12,7 @@
 |------|------|------|------|
 | id | UUID | 主键 | 唯一标识符，自动生成 |
 | student_id | VARCHAR(36) | NOT NULL | 学生引用（逻辑引用，无外键） |
-| status | INT | NOT NULL | 状态：1=Pending, 2=Processing, 3=Completed, 4=Failed, 5=Returned |
+| status | INT | NOT NULL | 状态：1=Pending, 2=Processing, 3=UnderReview, 4=Failed, 5=Returned |
 | image_paths | TEXT | NOT NULL, DEFAULT '[]' | 图片 OSS 路径，JSON 数组（建议不超过 9 张，为 VL 分析能力边界） |
 | image_rotations | TEXT | DEFAULT '[]' | 图片旋转角度，JSON 数组 |
 | comments | TEXT | | 用户备注 |
@@ -40,6 +40,7 @@
 - `image_paths` 数组索引即为"原始索引"，下游 mistake_item 的 source_regions 引用此索引
 - `image_paths` 是否为空是判断"上传记录是否处理完毕"的业务层信号（非数据库约束，由 `DeleteUploadRecordAfterReviewAsync` 在业务层检查）
 - 一条上传记录可对应 0..N 条 mistake_item（通过 mistake_item.source_upload_id）
+- **UnderReview 状态锁定**：当 status=3 (UnderReview) 时，学生端操作（删除记录、移除图片、追加图片）被阻止，防止学生修改正在被教师审核的记录。UnderReview 语义为"审核中"，即 Assign 后标记，图片已分配给 MistakeItem
 
 ## 被引用关系
 

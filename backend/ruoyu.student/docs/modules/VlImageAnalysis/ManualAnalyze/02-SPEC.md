@@ -53,7 +53,7 @@
 | 特性 | 自动分析 (Worker) | 手动触发 (ManualAnalyze) |
 | --- | --- | --- |
 | 触发方式 | 上传记录创建/追加时自动入队 | 管理员手动调用 gRPC API |
-| 状态修改 | 标记为 Processing → Completed/Failed | **不修改**记录状态 |
+| 状态修改 | 标记为 Processing → UnderReview/Failed | **不修改**记录状态 |
 | 错题提交 | 调用 Mistake 服务提交错题 | **不提交**错题 |
 | 返回内容 | 仅状态变化 | 完整的分析结果（groups, raw_response, skipped） |
 | 日志 | 记录分析过程 | 记录分析过程 |

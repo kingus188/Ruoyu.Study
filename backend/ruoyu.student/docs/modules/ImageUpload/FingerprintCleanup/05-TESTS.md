@@ -7,11 +7,11 @@
 
 ## 1. 测试场景总览（Given-When-Then）
 
-### TC-01 过期 Completed 记录被清理（SPEC-FR-3）
+### TC-01 过期 UnderReview 记录被清理（SPEC-FR-3）
 
 **Given**
 - `FingerprintCleanupOptions { CompletedRetentionDays = 30, BatchSize = 100 }`
-- 数据库种子：一条 `Status=Completed, CreatedAt=now-35d, ImagePaths=["uploads/s1/old.jpg"]` 的记录 R1；一条 `Status=Completed, CreatedAt=now-10d` 的记录 R2
+- 数据库种子：一条 `Status=UnderReview, CreatedAt=now-35d, ImagePaths=["uploads/s1/old.jpg"]` 的记录 R1；一条 `Status=UnderReview, CreatedAt=now-10d` 的记录 R2
 
 **When**
 - 触发一次 `CleanupAsync`
@@ -26,7 +26,7 @@
 ### TC-02 指纹记录与上传记录一起被删除（SPEC-FR-8）
 
 **Given**
-- 一条 Completed 过期记录 R1，同时在 `ImageFingerprints` 表中插入一条 `UploadRecordId = R1.Id, OssPath="uploads/s1/img.jpg"` 的指纹
+- 一条 UnderReview 过期记录 R1，同时在 `ImageFingerprints` 表中插入一条 `UploadRecordId = R1.Id, OssPath="uploads/s1/img.jpg"` 的指纹
 
 **When**
 - 触发一次 `CleanupAsync`
@@ -40,7 +40,7 @@
 ### TC-03 OSS 文件被删除（SPEC-FR-11）
 
 **Given**
-- 一条 Completed 过期记录，`ImagePaths = ["uploads/s1/delete-me.jpg"]`
+- 一条 UnderReview 过期记录，`ImagePaths = ["uploads/s1/delete-me.jpg"]`
 
 **When**
 - 触发一次 `CleanupAsync`
@@ -82,7 +82,7 @@
 ### TC-06 空 ImagePaths 记录也能清理（SPEC-FR-12）
 
 **Given**
-- 一条 Completed 过期记录，`ImagePaths = new List<string>()`
+- 一条 UnderReview 过期记录，`ImagePaths = new List<string>()`
 
 **When**
 - 触发一次 `CleanupAsync`
@@ -97,7 +97,7 @@
 ### TC-07 OSS 删除失败不中断数据库清理（SPEC-FR-18）
 
 **Given**
-- 两条 Completed 过期记录 R1 和 R2
+- 两条 UnderReview 过期记录 R1 和 R2
 - `mockOssService.Setup(x => x.DeleteAsync(R1.path)).ThrowsAsync(new Exception("OSS down"))`
 - `mockOssService.Setup(x => x.DeleteAsync(R2.path)).ReturnsAsync(true)`
 
@@ -114,7 +114,7 @@
 
 **Given**
 - `BatchSize = 5`
-- 插入 13 条 Completed 过期记录
+- 插入 13 条 UnderReview 过期记录
 
 **When**
 - 触发一次 `CleanupAsync`
@@ -235,7 +235,7 @@ public class FingerprintCleanupWorkerTests : IDisposable
     // ---------- 测试方法 ----------
 
     [Fact]
-    public async Task Cleanup_ShouldDeleteExpiredCompletedRecords()
+    public async Task Cleanup_ShouldDeleteExpiredUnderReviewRecords()
     {
         // TC-01
         var worker = CreateWorker(new FingerprintCleanupOptions
@@ -246,11 +246,11 @@ public class FingerprintCleanupWorkerTests : IDisposable
         });
         var oldRecord = await SeedRecordAsync("s1",
             new List<string> { "uploads/s1/old.jpg" },
-            (int)UploadStatus.Completed,
+            (int)UploadStatus.UnderReview,
             DateTimeOffset.UtcNow.AddDays(-35));
         var recent = await SeedRecordAsync("s2",
             new List<string> { "uploads/s2/recent.jpg" },
-            (int)UploadStatus.Completed,
+            (int)UploadStatus.UnderReview,
             DateTimeOffset.UtcNow.AddDays(-10));
         _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
 
@@ -271,7 +271,7 @@ public class FingerprintCleanupWorkerTests : IDisposable
         });
         var record = await SeedRecordAsync("s1",
             new List<string> { "uploads/s1/img.jpg" },
-            (int)UploadStatus.Completed,
+            (int)UploadStatus.UnderReview,
             DateTimeOffset.UtcNow.AddDays(-35));
         await _fingerprintRepo.AddRangeAsync(new List<ImageFingerprintModel>
         {
@@ -319,7 +319,7 @@ public static class FingerprintCleanupWorkerTestExtensions
 
 1. **时间计算**：一律使用 `DateTimeOffset.UtcNow.AddDays(-X)` 作为种子数据的 `CreatedAt/UpdatedAt`，因为 Worker 内部使用 `DateTimeOffset.UtcNow` 计算 cutoff。
 2. **`UpdatedAt` 与 `CreatedAt` 保持一致**：`GetExpiredRecordsAsync` 语义上比较 `UpdatedAt`，测试数据中同时赋值可避免边界意外。
-3. **状态枚举转 int**：使用 `(int)UploadStatus.Completed` 等显式转换，避免魔法数字。
+3. **状态枚举转 int**：使用 `(int)UploadStatus.UnderReview` 等显式转换，避免魔法数字。
 4. **每个测试方法独立数据库**：`UseInMemoryDatabase(Guid.NewGuid().ToString())` 为每个测试实例创建独立数据库，测试之间互不影响。
 
 ## 4. 运行方式

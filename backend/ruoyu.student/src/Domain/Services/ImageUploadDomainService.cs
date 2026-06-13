@@ -17,7 +17,7 @@ public enum UploadStatus
 {
     Pending = 1,
     Processing = 2,
-    Completed = 3,
+    UnderReview = 3,
     Failed = 4,
     Returned = 5
 }
@@ -184,7 +184,7 @@ public class ImageUploadDomainService
             }
             else
             {
-                record.Status = (int)UploadStatus.Completed;
+                record.Status = (int)UploadStatus.UnderReview;
                 await _unitOfWork.SaveChangesAsync();
             }
 
@@ -312,7 +312,7 @@ public class ImageUploadDomainService
             }
             else
             {
-                record.Status = (int)UploadStatus.Completed;
+                record.Status = (int)UploadStatus.UnderReview;
                 await _unitOfWork.SaveChangesAsync();
             }
 
@@ -352,7 +352,7 @@ public class ImageUploadDomainService
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null) return false;
 
-        if (record.Status == (int)UploadStatus.Processing) return false;
+        if (record.Status == (int)UploadStatus.Processing || record.Status == (int)UploadStatus.UnderReview) return false;
 
         var shouldDeleteOssFiles = deleteOssFiles;
 
@@ -513,14 +513,14 @@ public class ImageUploadDomainService
         return true;
     }
 
-    public async Task<bool> MarkUploadRecordCompletedAsync(Guid id, string studentId)
+    public async Task<bool> MarkUploadRecordUnderReviewAsync(Guid id, string studentId)
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null) return false;
 
-        if (record.Status == (int)UploadStatus.Completed) return true;
+        if (record.Status == (int)UploadStatus.UnderReview) return true;
 
-        record.Status = (int)UploadStatus.Completed;
+        record.Status = (int)UploadStatus.UnderReview;
         record.UpdatedAt = DateTimeOffset.UtcNow;
         await _uploadRecordRepository.UpdateAsync(record);
         await _unitOfWork.SaveChangesAsync();
@@ -566,7 +566,7 @@ public class ImageUploadDomainService
             };
         }
 
-        if (record.Status == (int)UploadStatus.Processing)
+        if (record.Status == (int)UploadStatus.Processing || record.Status == (int)UploadStatus.UnderReview)
         {
             return new RemoveImagesFromRecordResult
             {
@@ -632,7 +632,7 @@ public class ImageUploadDomainService
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null) return false;
 
-        if (record.Status == (int)UploadStatus.Processing) return false;
+        if (record.Status == (int)UploadStatus.Processing || record.Status == (int)UploadStatus.UnderReview) return false;
 
         record.Status = (int)UploadStatus.Returned;
         record.Comments = comments;
@@ -651,7 +651,7 @@ public class ImageUploadDomainService
             return new RemoveImageFromRecordResult { Success = false, Message = "记录不存在" };
         }
 
-        if (record.Status == (int)UploadStatus.Processing)
+        if (record.Status == (int)UploadStatus.Processing || record.Status == (int)UploadStatus.UnderReview)
         {
             return new RemoveImageFromRecordResult { Success = false, Message = "记录正在处理中，无法删除图片" };
         }
@@ -799,7 +799,7 @@ public class ImageUploadDomainService
             return new UploadImagesResult { Success = false };
         }
 
-        if (record.Status == (int)UploadStatus.Processing)
+        if (record.Status == (int)UploadStatus.Processing || record.Status == (int)UploadStatus.UnderReview)
         {
             return new UploadImagesResult { Success = false };
         }
@@ -910,7 +910,7 @@ public class ImageUploadDomainService
             }
             else
             {
-                record.Status = (int)UploadStatus.Completed;
+                record.Status = (int)UploadStatus.UnderReview;
                 record.UpdatedAt = DateTimeOffset.UtcNow;
                 await _unitOfWork.SaveChangesAsync();
             }

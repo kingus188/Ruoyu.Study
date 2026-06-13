@@ -11,7 +11,7 @@
 - [x] FR-01 能向已有记录追加图片（从 staging 路径），追加后状态重置为 `Pending` 并重入分析队列；追加时同样进行同批次与跨批次去重检查。
 - [x] FR-02 能按图片索引从记录中移除单张图片；若移除后无剩余图片，则把记录整体删除并清理对应指纹与 OSS 文件。
 - [x] FR-03 能按 OSS 路径列表从记录中批量移除图片，移除后若图片为空则删除整条记录。
-- [x] FR-04 能把记录标记为 `Completed`，不允许在 `Processing` 状态下进行该操作以外的破坏性写入。
+- [x] FR-04 能把记录标记为 `UnderReview`，不允许在 `Processing` 状态下进行该操作以外的破坏性写入。
 - [x] FR-05 能重置记录状态并在目标为 `Pending` 时重新入队分析队列。
 - [x] FR-06 能把记录标记为 `Returned` 并更新 `Comments`；`Processing` 状态下不能标记退回。
 - [x] FR-07 能直接创建状态为 `Returned` 的退回记录（用于数据迁移或管理员补救流程）。
@@ -23,7 +23,7 @@
 - AC-FR-01：`AppendImagesToRecordAsync` 追加图片后 `ImagePaths.Count` 增加，`Status` 被重置为 `Pending`，并触发 `IUploadAnalysisQueue.Enqueue(id)`；追加时若图片重复则返回 `Success=false`。
 - AC-FR-02：`RemoveImageFromRecordAsync` 移除最后一张图片时 `RecordDeleted == true`，`RemainingImageCount == 0`，查询该 id 返回 null；移除非最后一张时 `RecordDeleted == false`，计数正确减少。
 - AC-FR-03：`RemoveImagesFromRecordAsync` 若移除路径覆盖全部图片，`RecordDeleted == true`；否则返回剩余计数且 OSS 路径被移除。
-- AC-FR-04：`MarkUploadRecordCompletedAsync` 返回 true 后，再按 id 读取应得到 `Status == (int)UploadStatus.Completed`。
+- AC-FR-04：`MarkUploadRecordUnderReviewAsync` 返回 true 后，再按 id 读取应得到 `Status == (int)UploadStatus.UnderReview`。
 - AC-FR-05：`ResetUploadRecordStatusAsync` 把状态重置为 `Pending` 后，应触发一次 `IUploadAnalysisQueue.Enqueue(id)`。
 - AC-FR-06：把处于 `Processing` 的记录调用 `MarkUploadRecordAsReturnedAsync` 返回 `false`；非 `Processing` 状态调用返回 `true` 且 `Status` 变为 `Returned`，`Comments` 与入参一致。
 - AC-FR-07：`CreateReturnedRecordAsync` 返回 `Success == true`，`Record.Status == (int)UploadStatus.Returned`，且指纹表写入对应条数。
@@ -36,7 +36,7 @@
 - **安全**：不得以任何形式将 `studentId` 以外的用户隐私写入日志；图片哈希与 OSS 路径不应在错误信息中完整泄漏。
 - **可靠性**：使用 `IUnitOfWork` 事务批量写入 `image_upload_record` 与 `image_fingerprint`，OSS 与数据库操作必须提供回滚路径。
 - **可观测性**：关键错误（OSS 失败、指纹写入失败、事务失败）应通过 `ILogger<ImageUploadDomainService>` 记录 `Error` 级别日志。
-- **幂等性**：`DeleteUploadRecordAfterReviewAsync`、`MarkUploadRecordCompletedAsync` 对同一 id 多次调用应表现为幂等成功。
+- **幂等性**：`DeleteUploadRecordAfterReviewAsync`、`MarkUploadRecordUnderReviewAsync` 对同一 id 多次调用应表现为幂等成功。
 
 ## 测试策略
 

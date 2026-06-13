@@ -96,12 +96,12 @@ public class FingerprintCleanupWorkerTests : IDisposable
 
         // Create a completed record older than 30 days
         var oldRecord = await SeedRecordAsync("s1", new List<string> { "uploads/s1/old.jpg" },
-            (int)UploadStatus.Completed,
+            (int)UploadStatus.UnderReview,
             DateTimeOffset.UtcNow.AddDays(-35));
 
         // Create a completed record within retention
         var recentRecord = await SeedRecordAsync("s2", new List<string> { "uploads/s2/recent.jpg" },
-            (int)UploadStatus.Completed,
+            (int)UploadStatus.UnderReview,
             DateTimeOffset.UtcNow.AddDays(-10));
 
         _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
@@ -129,7 +129,7 @@ public class FingerprintCleanupWorkerTests : IDisposable
         var worker = CreateWorker(opts);
 
         var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/img.jpg" },
-            (int)UploadStatus.Completed,
+            (int)UploadStatus.UnderReview,
             DateTimeOffset.UtcNow.AddDays(-35));
 
         await _fingerprintRepo.AddRangeAsync(new List<ImageFingerprintModel>
@@ -159,7 +159,7 @@ public class FingerprintCleanupWorkerTests : IDisposable
         var worker = CreateWorker(opts);
 
         var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/delete-me.jpg" },
-            (int)UploadStatus.Completed,
+            (int)UploadStatus.UnderReview,
             DateTimeOffset.UtcNow.AddDays(-35));
 
         await worker.InvokeCleanupForTestingAsync(CancellationToken.None);
@@ -229,7 +229,7 @@ public class FingerprintCleanupWorkerTests : IDisposable
 
         // Record with no images
         var record = await SeedRecordAsync("s1", new List<string>(),
-            (int)UploadStatus.Completed,
+            (int)UploadStatus.UnderReview,
             DateTimeOffset.UtcNow.AddDays(-35));
 
         // Should not throw
@@ -251,9 +251,9 @@ public class FingerprintCleanupWorkerTests : IDisposable
         var worker = CreateWorker(opts);
 
         var record1 = await SeedRecordAsync("s1", new List<string> { "uploads/s1/fail.jpg" },
-            (int)UploadStatus.Completed, DateTimeOffset.UtcNow.AddDays(-35));
+            (int)UploadStatus.UnderReview, DateTimeOffset.UtcNow.AddDays(-35));
         var record2 = await SeedRecordAsync("s2", new List<string> { "uploads/s2/ok.jpg" },
-            (int)UploadStatus.Completed, DateTimeOffset.UtcNow.AddDays(-40));
+            (int)UploadStatus.UnderReview, DateTimeOffset.UtcNow.AddDays(-40));
 
         _mockOssService.Setup(x => x.DeleteAsync("uploads/s1/fail.jpg")).ThrowsAsync(new Exception("OSS down"));
         _mockOssService.Setup(x => x.DeleteAsync("uploads/s2/ok.jpg")).ReturnsAsync(true);

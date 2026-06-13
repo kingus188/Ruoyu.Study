@@ -2,7 +2,7 @@
 
 ## 重点测试场景
 
-- 正常退回标记：记录状态从 Completed/Failed 变为 Returned
+- 正常退回标记：记录状态从 UnderReview/Failed 变为 Returned
 - Processing 状态拒绝：记录正在处理中时拒绝退回
 - studentId 不匹配：返回 `success = false`
 - 记录不存在：返回 `success = false`

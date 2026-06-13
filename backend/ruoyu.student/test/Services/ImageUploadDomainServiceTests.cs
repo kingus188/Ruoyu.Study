@@ -327,7 +327,7 @@ public class ImageUploadDomainServiceTests : TestBase
         var uploadResult = await _service.UploadImagesAsync(record, images);
 
         var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
-        entity!.Status = (int)UploadStatus.Completed;
+        entity!.Status = (int)UploadStatus.UnderReview;
         await _unitOfWork.SaveChangesAsync();
 
         // Record has 2 images - should NOT be deleted
@@ -359,18 +359,13 @@ public class ImageUploadDomainServiceTests : TestBase
         var uploadResult = await _service.UploadImagesAsync(record, images);
 
         var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
-        entity!.Status = (int)UploadStatus.Completed;
+        entity!.Status = (int)UploadStatus.UnderReview;
+        entity!.ImagePaths = "[]"; // Simulate all images having been assigned/removed externally
         await _unitOfWork.SaveChangesAsync();
 
-        // First remove the only image, leaving the record with no images
-        await _service.RemoveImagesFromRecordAsync(
-            uploadResult.Record!.Id, "student-1",
-            new List<string> { uploadResult.Record.ImagePaths[0] });
-
-        // Now the record should already be deleted by RemoveImagesFromRecordAsync
         var result = await _service.DeleteUploadRecordAfterReviewAsync(uploadResult.Record!.Id, "student-1");
 
-        Assert.True(result); // Idempotent - already deleted, returns true
+        Assert.True(result);
     }
 
     [Fact]

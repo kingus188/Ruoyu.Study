@@ -52,7 +52,7 @@
 - **感知哈希 / 相似度去重**：本模块仅做 SHA256 精确去重，不做 pHash、dHash 等"视觉相似但像素不同"的近似匹配。
 - **图片内容审核 / OCR 解析**：图片文本识别与合规审核由 VLAnalyzer 相关分析模块处理。
 - **OSS 文件底层上传下载**：对象存储能力由 `Ruoyu.Study.Common.Oss.IOssService` 提供，本模块只调用。
-- **上传记录本身的状态流转（Pending/Processing/Completed/Returned/Failed）**：状态机在 `ImageUploadDomainService` 其他方法中维护，本模块不单独定义。
+- **上传记录本身的状态流转（Pending/Processing/UnderReview/Returned/Failed）**：状态机在 `ImageUploadDomainService` 其他方法中维护，本模块不单独定义。
 - **并发控制 / 分布式锁**：在分布式环境下的并发上传冲突，预期依赖数据库唯一索引兜底，本模块不实现 Redlock 等。
 - **跨学生重复检测**：去重仅针对同一 `student_id` 内部，不同学生之间允许上传相同内容（例如同一张参考图）。
 - **版本历史 / 指纹变更审计**：不保留历史指纹的变更日志。

@@ -47,7 +47,7 @@ public enum UploadStatus
 {
     Pending = 1,
     Processing = 2,
-    Completed = 3,
+    UnderReview = 3,
     Failed = 4,
     Returned = 5
 }
@@ -157,7 +157,7 @@ public ImageUploadDomainService(
    - 对每张图片创建指纹：`{Id, Hash, StudentId, UploadRecordId, ImageIndex, OssPath, CreatedAt}`。
    - 调用 `_imageFingerprintRepository.AddRangeAsync` 写入指纹，调用 `_uploadRecordRepository.AddAsync` 写入记录。
    - 调用 `_unitOfWork.SaveChangesAsync` 提交事务。
-6. 若 `VlAnalyzerOptions.IsConfigured == true`，调用 `_analysisQueue.Enqueue(record.Id)`；否则直接把状态设为 `Completed`。
+6. 若 `VlAnalyzerOptions.IsConfigured == true`，调用 `_analysisQueue.Enqueue(record.Id)`；否则直接把状态设为 `UnderReview`。
 7. 返回 `Success=true` 与完整 `Record`。
 8. **失败回滚**：若步骤 5 中的 OSS 或数据库操作抛异常，则对已上传的 OSS 文件逐个调用 `SafeDeleteOssFileAsync`，然后把原异常向上抛出。
 

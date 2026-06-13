@@ -41,7 +41,7 @@ public class UploadAnalysisWorker : BackgroundService
 
     private async Task RecoverPendingRecordsAsync(CancellationToken cancellationToken);
     private async Task ProcessRecordAsync(Guid recordId, CancellationToken cancellationToken);
-    private async Task MarkCompletedAsync(Guid recordId, IImageUploadRecordRepository repo, IUnitOfWork uow);
+    private async Task MarkUnderReviewAsync(Guid recordId, IImageUploadRecordRepository repo, IUnitOfWork uow);
     private async Task MarkFailedAsync(Guid recordId, IImageUploadRecordRepository repo, IUnitOfWork uow);
 }
 ```
@@ -114,21 +114,21 @@ public UploadAnalysisWorker(
 1. 创建 Scoped 服务提供者，获取 Repository、UnitOfWork、Analyzer。
 2. 查询记录，不存在则跳过。
 3. 检查状态是否为 Pending，非 Pending 则跳过。
-4. 检查图片路径是否为空，为空则直接标记 Completed。
+4. 检查图片路径是否为空，为空则直接标记 UnderReview。
 5. 标记状态为 Processing 并保存，遇到并发冲突则跳过。
-6. 若 VL 未配置（`IsConfigured=false`），标记为 Completed。
+6. 若 VL 未配置（`IsConfigured=false`），标记为 UnderReview。
 7. 若 VL 已配置，调用 `IUploadAnalyzer.AnalyzeAsync`：
-   - `Skipped=true` → 标记为 Completed。
+   - `Skipped=true` → 标记为 UnderReview。
    - `HasGroups=true` → 逐组调用 `IMistakeSubmitter.SubmitMistakeUploadAsync`，提交失败记录 Error 日志但不影响。
-   - `HasGroups=false` → 标记为 Completed（无分组，等待管理员手动处理）。
-8. 标记为 Completed。
+   - `HasGroups=false` → 标记为 UnderReview（无分组，等待管理员手动处理）。
+8. 标记为 UnderReview。
 9. 分析过程异常 → 标记为 Failed。
 10. 外层 try/catch 捕获所有异常，记录 "[Worker] UNCAUGHT" 日志。
 
 ### 状态流转
 
 ```
-Pending ──Worker消费──▶ Processing ──成功──▶ Completed
+Pending ──Worker消费──▶ Processing ──成功──▶ UnderReview
                            │
                            │ 失败
                            ▼
@@ -139,10 +139,10 @@ Pending ──Worker消费──▶ Processing ──成功──▶ Completed
 
 - **记录不存在**：跳过，记录 Warning 日志。
 - **状态非 Pending**：跳过，记录 Debug 日志。
-- **乐观并发冲突**：标记 Processing 时遇到 `DbUpdateConcurrencyException` → 跳过该记录；标记 Completed/Failed 时遇到 → 最多重试 3 次。
+- **乐观并发冲突**：标记 Processing 时遇到 `DbUpdateConcurrencyException` → 跳过该记录；标记 UnderReview/Failed 时遇到 → 最多重试 3 次。
 - **VL 分析异常**：标记为 Failed，记录 Error 日志。
 - **MarkFailedAsync 重试耗尽**：`MarkFailedAsync` 在 3 次重试均失败后，记录 Warning 日志。
-- **Mistake 提交异常**：记录 Error 日志，继续处理下一个分组，最终仍标记为 Completed。
+- **Mistake 提交异常**：记录 Error 日志，继续处理下一个分组，最终仍标记为 UnderReview。
 - **外层异常**：`ProcessRecordAsync` 外层 try/catch 捕获，记录 "[Worker] UNCAUGHT" 日志，不影响后续记录。
 - **启动恢复异常**：记录 Error 日志但不中断 Worker 启动。
 
