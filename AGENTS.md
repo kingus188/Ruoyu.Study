@@ -57,7 +57,8 @@
 
 > 运行时路由规则（IDE 自动按条件加载）：
 > - `.claude/rules/10-docs-routing.md`、`.trae/rules/10-docs-routing.md` — 文档与模板路由
-> - `.claude/rules/30-dotnet-routing.md`、`.trae/rules/30-dotnet-routing.md` — .NET 任务路由
+> - `.claude/rules/30-backend-routing.md`、`.trae/rules/30-backend-routing.md` — 后端 (.NET) 任务路由
+> - `.claude/rules/40-frontend-routing.md`、`.trae/rules/40-frontend-routing.md` — 前端任务路由
 
 > 用户无需复制粘贴模板内容；agent 根据本路由表在匹配场景下主动读取对应模板。
 > 模板用于补充工作流，不替代本 AGENTS.md 共享基线。

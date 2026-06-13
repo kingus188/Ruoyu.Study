@@ -1,4 +1,8 @@
-# .NET 任务路由
+---
+alwaysApply: false
+globs: **/*.cs,**/*.csproj,**/*.sln,**/Directory.Build.props,**/Directory.Packages.props
+---
+# 后端 (.NET) 任务路由
 
 ## 触发条件
 
@@ -16,4 +20,4 @@
 ## 优先级
 
 - 若代码事实与通用习惯冲突，以项目代码和 `dotnet-coding-policy.md` 为准
-- 共享规则（所有 .NET 任务自动遵循）：`.agent/rules/execution-baseline-policy.md`
+- 共享规则（所有后端任务自动遵循）：`.agent/rules/execution-baseline-policy.md`
