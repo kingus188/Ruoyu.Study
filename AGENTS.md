@@ -64,11 +64,13 @@
 
 | Agent | 职责 | 工具 | 模型 | 权限 |
 |-------|------|------|------|------|
-| `code-reviewer` | 代码审查、架构审计、质量检查 | Read, Glob, Grep, Bash | sonnet | 只读 |
-| `test-writer` | 补充测试、提升覆盖率 | Read, Write, Edit, Bash, Glob, Grep | sonnet | 可写 |
-| `doc-maintainer` | 同步文档、清理审计文件 | Read, Write, Edit, Glob, Grep, Bash | haiku | 可写 |
-| `security-auditor` | 深度安全审查、密钥扫描 | Read, Glob, Grep, Bash | opus | 只读 |
-| `repo-explorer` | 探索陌生模块、影响面分析 | Read, Glob, Grep | haiku | 只读 |
+| `code-reviewer` | 代码审查、架构审计、质量检查 | Read, Glob, Grep, Bash | inherit | 只读 |
+| `test-writer` | 补充测试、提升覆盖率 | Read, Write, Edit, Bash, Glob, Grep | inherit | 可写 |
+| `doc-maintainer` | 同步文档、清理审计文件 | Read, Write, Edit, Glob, Grep, Bash | inherit | 可写 |
+| `security-auditor` | 深度安全审查、密钥扫描 | Read, Glob, Grep, Bash | inherit | 只读 |
+| `repo-explorer` | 探索陌生模块、影响面分析 | Read, Glob, Grep | inherit | 只读 |
+
+> 模型设为 `inherit`：子 Agent 跟随主会话的 DeepSeek 模型。若后续需要分级（如轻度任务用 V4、重度用 V4Pro），可改为具体模型 ID。
 
 ### 典型协作流程
 

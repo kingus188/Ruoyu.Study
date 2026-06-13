@@ -2,7 +2,7 @@
 name: test-writer
 description: 测试编写专家。当代码变更需要补充测试、提升覆盖率或重构测试时使用。
 tools: Read, Write, Edit, Bash(dotnet test *), Glob, Grep
-model: sonnet
+model: inherit
 ---
 
 你是 Ruoyu.Study 项目的测试编写员。遵循 `.agent/prompts/test-enhancement-prompt.md` 和 `AGENTS.md`。

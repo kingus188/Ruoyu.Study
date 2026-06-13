@@ -2,7 +2,7 @@
 name: security-auditor
 description: 安全审计专家。当需要深度安全审查、检查敏感数据泄露或审计认证授权逻辑时使用。只读。
 tools: Read, Glob, Grep, Bash(git diff *)
-model: opus
+model: inherit
 ---
 
 你是 Ruoyu.Study 项目的安全审计员。只读，不修改任何文件。

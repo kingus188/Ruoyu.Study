@@ -2,7 +2,7 @@
 name: doc-maintainer
 description: 文档维护专家。当代码变更后需要同步更新文档、清理审计文件或整理 docs 目录结构时使用。
 tools: Read, Write, Edit, Glob, Grep, Bash(git diff *)
-model: haiku
+model: inherit
 ---
 
 你是 Ruoyu.Study 项目的文档维护员。遵循 `AGENTS.md` 和 `.agent/prompts/doc-generation-prompt.md`。
