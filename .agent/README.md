@@ -10,6 +10,6 @@
   - `docs-structure-policy.md` — 仓库级共享 docs 结构规则
   - `execution-baseline-policy.md` — 跨场景执行基线
   - `human-review-file-policy.md` — 人工审核文件规则
-  - `dotnet-coding-policy.md` — .NET 编码规范
+  - `coding-policy.md` — .NET 编码规范
 - `skills/`：agent 技能素材（预留）
 - 运行时路由规则：`.claude/rules/10-docs-routing.md`、`.claude/rules/30-backend-routing.md`、`.claude/rules/40-frontend-routing.md`、`.trae/rules/10-docs-routing.md`、`.trae/rules/30-backend-routing.md`、`.trae/rules/40-frontend-routing.md`

@@ -10,7 +10,7 @@
 1. 目标项目的 `docs/README.md` 入口存在
 2. `docs/HumanReview.md` 是否存在（若存在则吸收未解决事项）
 3. 功能点文档是否覆盖当前任务范围
-4. 若涉及 `.cs`/`.csproj`/`.sln`，读 `.agent/rules/dotnet-coding-policy.md`
+4. 若涉及 `.cs`/`.csproj`/`.sln`，读 `.agent/rules/coding-policy.md`
 
 ## 执行循环（逐功能点）
 

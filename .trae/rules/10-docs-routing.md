@@ -8,7 +8,7 @@ description: 当任务涉及文档生成、docs 重构、基于 docs 的功能�
 > - `.agent/rules/docs-structure-policy.md`
 > - `.agent/rules/execution-baseline-policy.md`
 > - `.agent/rules/human-review-file-policy.md`
-> - 涉及后端 (.NET) 时加读 `.agent/rules/dotnet-coding-policy.md`
+> - 涉及后端 (.NET) 时加读 `.agent/rules/coding-policy.md`
 
 ## 按任务类型路由
 

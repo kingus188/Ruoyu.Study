@@ -53,7 +53,7 @@
 | 基于 bug/需求/日志/告警/配置/性能/安全问题 | `.agent/prompts/general-change-execution-prompt.md` |
 | 代码审查/架构审计/安全审查/质量检查 | `.agent/prompts/code-review-prompt.md` |
 | 补充测试/提升覆盖率/测试重构 | `.agent/prompts/test-enhancement-prompt.md` |
-| 涉及后端 (.NET) 代码时 | 加读 `.agent/rules/dotnet-coding-policy.md`，自动遵循 `30-backend-routing.md` |
+| 涉及后端 (.NET) 代码时 | 加读 `.agent/rules/coding-policy.md`，自动遵循 `30-backend-routing.md` |
 | 涉及前端代码时 | 读目标项目的 `frontend/docs/frontend-spec.md`，自动遵循 `40-frontend-routing.md` |
 
 > 运行时路由规则（IDE 自动按条件加载）：

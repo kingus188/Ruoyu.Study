@@ -32,7 +32,7 @@ model: inherit
 - 若代码与文档矛盾，标注为 MAJOR 并指明应以谁为准
 
 ### 4. 项目规范
-- 命名空间、文件命名、项目结构是否符合 `AGENTS.md` 和 `.agent/rules/dotnet-coding-policy.md`
+- 命名空间、文件命名、项目结构是否符合 `AGENTS.md` 和 `.agent/rules/coding-policy.md`
 - 日志消息、异常消息使用英文
 - 测试是否沿用项目现有框架（xUnit/Moq）
 

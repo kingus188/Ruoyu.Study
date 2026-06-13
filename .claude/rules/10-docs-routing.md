@@ -4,7 +4,7 @@
 > - `.agent/rules/docs-structure-policy.md`
 > - `.agent/rules/execution-baseline-policy.md`
 > - `.agent/rules/human-review-file-policy.md`
-> - 涉及 .NET 时加读 `.agent/rules/dotnet-coding-policy.md`
+> - 涉及 .NET 时加读 `.agent/rules/coding-policy.md`
 
 ## 按任务类型路由
 
