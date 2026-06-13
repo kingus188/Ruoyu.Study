@@ -3,7 +3,7 @@
 ## 目录位置
 
 ```text
-services/ruoyu.student/docs/Integration/Homework/DispatchToHomework/
+src/services/ruoyu.student/docs/Integration/Homework/DispatchToHomework/
 ├── 01-FEATURE.md
 ├── 02-SPEC.md
 ├── 03-DESIGN.md

@@ -4,27 +4,27 @@ ARG NPM_REGISTRY=https://mirrors.huaweicloud.com/repository/npm/
 ENV npm_config_registry=${NPM_REGISTRY}
 ENV npm_config_replace_registry_host=always
 WORKDIR /frontend
-COPY services/ruoyu.docretrieval/admin_frontend/package*json ./
+COPY src/services/ruoyu.docretrieval/admin_frontend/package*json ./
 RUN npm ci --registry=${NPM_REGISTRY}
-COPY services/ruoyu.docretrieval/admin_frontend/ ./
+COPY src/services/ruoyu.docretrieval/admin_frontend/ ./
 RUN npm run build
 
 # ========== Stage 2: Build & Publish Backend ==========
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS backend-build
 WORKDIR /src
 
-COPY services/ruoyu.docretrieval/src/Contract/Ruoyu.Study.DocRetrieval.Contract.csproj ./services/ruoyu.docretrieval/src/Contract/
-COPY services/ruoyu.docretrieval/src/Database/Ruoyu.Study.DocRetrieval.Database.csproj ./services/ruoyu.docretrieval/src/Database/
-COPY services/ruoyu.docretrieval/src/Domain/Ruoyu.Study.DocRetrieval.Domain.csproj ./services/ruoyu.docretrieval/src/Domain/
-COPY services/ruoyu.docretrieval/src/Service/Ruoyu.Study.DocRetrieval.Service.csproj ./services/ruoyu.docretrieval/src/Service/
-COPY services/ruoyu.docretrieval/src/Host/Ruoyu.Study.DocRetrieval.Host.csproj ./services/ruoyu.docretrieval/src/Host/
-COPY services/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj ./services/ruoyu.common/src/Ruoyu.Study.Common/
-RUN dotnet restore "services/ruoyu.docretrieval/src/Host/Ruoyu.Study.DocRetrieval.Host.csproj"
+COPY src/services/ruoyu.docretrieval/src/Contract/Ruoyu.Study.DocRetrieval.Contract.csproj ./src/services/ruoyu.docretrieval/src/Contract/
+COPY src/services/ruoyu.docretrieval/src/Database/Ruoyu.Study.DocRetrieval.Database.csproj ./src/services/ruoyu.docretrieval/src/Database/
+COPY src/services/ruoyu.docretrieval/src/Domain/Ruoyu.Study.DocRetrieval.Domain.csproj ./src/services/ruoyu.docretrieval/src/Domain/
+COPY src/services/ruoyu.docretrieval/src/Service/Ruoyu.Study.DocRetrieval.Service.csproj ./src/services/ruoyu.docretrieval/src/Service/
+COPY src/services/ruoyu.docretrieval/src/Host/Ruoyu.Study.DocRetrieval.Host.csproj ./src/services/ruoyu.docretrieval/src/Host/
+COPY src/services/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj ./src/services/ruoyu.common/src/Ruoyu.Study.Common/
+RUN dotnet restore "src/services/ruoyu.docretrieval/src/Host/Ruoyu.Study.DocRetrieval.Host.csproj"
 
-COPY services/ruoyu.docretrieval/src/ ./services/ruoyu.docretrieval/src/
-COPY services/ruoyu.common/src/Ruoyu.Study.Common/ ./services/ruoyu.common/src/Ruoyu.Study.Common/
-COPY --from=frontend-build /frontend/dist ./services/ruoyu.docretrieval/src/Host/wwwroot
-RUN dotnet publish "services/ruoyu.docretrieval/src/Host/Ruoyu.Study.DocRetrieval.Host.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-restore
+COPY src/services/ruoyu.docretrieval/src/ ./src/services/ruoyu.docretrieval/src/
+COPY src/services/ruoyu.common/src/Ruoyu.Study.Common/ ./src/services/ruoyu.common/src/Ruoyu.Study.Common/
+COPY --from=frontend-build /frontend/dist ./src/services/ruoyu.docretrieval/src/Host/wwwroot
+RUN dotnet publish "src/services/ruoyu.docretrieval/src/Host/Ruoyu.Study.DocRetrieval.Host.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-restore
 
 # ========== Stage 3: Runtime ==========
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final

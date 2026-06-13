@@ -23,7 +23,7 @@ npm run dev
 
 ### VS Code
 
-1. 打开 `teacher_portal/` 目录
+1. 打开 `src/teacher_portal/` 目录
 2. 按 F5 启动调试（需配置 `.vscode/launch.json`）
 
 ### 命令行

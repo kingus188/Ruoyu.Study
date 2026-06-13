@@ -1,9 +1,9 @@
-﻿# ruoyu.docretrieval 文档结构重组计划
+# ruoyu.docretrieval 文档结构重组计划
 
 ## Summary
 
-- 目标：重新梳理 `services/ruoyu.docretrieval/docs`，不再按“文档类型（requirements / process / spec / checklist / tasks）”横向组织，而改为按“功能模块”纵向组织。
-- 核心判断：当前文档内容已经比较完整，但同一模块的信息被分散在 [README.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/README.md)、[requirements.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/requirements.md)、[process.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/process.md)、[spec.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/spec.md) 中，导致阅读路径按“文档体裁”而不是按“能力模块”展开。
+- 目标：重新梳理 `src/services/ruoyu.docretrieval/docs`，不再按“文档类型（requirements / process / spec / checklist / tasks）”横向组织，而改为按“功能模块”纵向组织。
+- 核心判断：当前文档内容已经比较完整，但同一模块的信息被分散在 [README.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/README.md)、[requirements.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/requirements.md)、[process.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/process.md)、[spec.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/spec.md) 中，导致阅读路径按“文档体裁”而不是按“能力模块”展开。
 - 重组原则：
   - 每个大的功能模块一个独立文件夹
   - 模块内同时容纳需求、流程、接口、技术细节
@@ -14,7 +14,7 @@
 
 ### 现有文档结构问题
 
-- 当前入口 [README.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/README.md) 是按“文档类型”导航：
+- 当前入口 [README.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/README.md) 是按"文档类型"导航：
   - `requirements.md`
   - `process.md`
   - `spec.md`
@@ -58,12 +58,12 @@
 
 ### 当前文件与模块的内容分布
 
-- [requirements.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/requirements.md)
+- [requirements.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/requirements.md)
   - 同时包含服务定位、导入、管理、查询三类能力
-- [process.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/process.md)
+- [process.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/process.md)
   - 已经天然分成四条流：导入、查询、修改元数据、删除
   - 其中“修改元数据”和“删除”应并入文档管理模块
-- [spec.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/spec.md)
+- [spec.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/spec.md)
   - 同时包含：
     - 总体架构
     - 文档解析
@@ -74,7 +74,7 @@
     - 数据模型
     - 技术选型
     - 实施路径
-- [tasks.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/tasks.md) 与 [checklist.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/checklist.md)
+- [tasks.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/tasks.md) 与 [checklist.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/checklist.md)
   - 属于交付治理文档，不属于功能模块文档
 - `adr/*.md`
   - 明确是架构层文档，应该保留独立体系
@@ -86,7 +86,7 @@
 建议将 `docs/` 重构为以下结构：
 
 ```text
-services/ruoyu.docretrieval/docs/
+src/services/ruoyu.docretrieval/docs/
 ├── README.md
 ├── overview/
 │   ├── README.md
@@ -147,9 +147,9 @@ services/ruoyu.docretrieval/docs/
 
 来源文件：
 
-- [requirements.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/requirements.md) 中上传、支持类型、去重、加密校验相关段落
-- [process.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/process.md) 中“4.1 文档导入流”
-- [spec.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/spec.md) 中文档解析层、上传接口、导入任务表、队列机制相关部分
+- [requirements.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/requirements.md) 中上传、支持类型、去重、加密校验相关段落
+- [process.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/process.md) 中“4.1 文档导入流”
+- [spec.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/spec.md) 中文档解析层、上传接口、导入任务表、队列机制相关部分
 
 拆分思路：
 
@@ -170,9 +170,9 @@ services/ruoyu.docretrieval/docs/
 
 来源文件：
 
-- [requirements.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/requirements.md) 中文档列表、元数据修改、删除相关段落
-- [process.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/process.md) 中“4.3 修改文档元数据流”“4.4 删除文档流”
-- [spec.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/spec.md) 中 Web 管理接口、删除语义、文档表结构相关部分
+- [requirements.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/requirements.md) 中文档列表、元数据修改、删除相关段落
+- [process.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/process.md) 中“4.3 修改文档元数据流”“4.4 删除文档流”
+- [spec.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/spec.md) 中 Web 管理接口、删除语义、文档表结构相关部分
 
 拆分思路：
 
@@ -194,9 +194,9 @@ services/ruoyu.docretrieval/docs/
 
 来源文件：
 
-- [requirements.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/requirements.md) 中查询定位接口、业务验收口径、查询约束
-- [process.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/process.md) 中“4.2 查询定位流”
-- [spec.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/spec.md) 中精确检索层、语义召回层、gRPC 协议、排序与分页规则
+- [requirements.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/requirements.md) 中查询定位接口、业务验收口径、查询约束
+- [process.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/process.md) 中“4.2 查询定位流”
+- [spec.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/spec.md) 中精确检索层、语义召回层、gRPC 协议、排序与分页规则
 
 拆分思路：
 
@@ -226,8 +226,8 @@ services/ruoyu.docretrieval/docs/
 
 来源：
 
-- [requirements.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/requirements.md) 的“业务背景、服务定位、术语”
-- [spec.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/spec.md) 的“概述、术语表”
+- [requirements.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/requirements.md) 的“业务背景、服务定位、术语”
+- [spec.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/spec.md) 的“概述、术语表”
 
 #### 3.2 `architecture/`
 
@@ -255,7 +255,7 @@ services/ruoyu.docretrieval/docs/
 
 来源：
 
-- [spec.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/spec.md) 的第 3、4、6 节
+- [spec.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/spec.md) 的第 3、4、6 节
 - 当前 `adr/` 目录整体迁入 `architecture/adr/`
 
 #### 3.3 `delivery/`
@@ -266,14 +266,14 @@ services/ruoyu.docretrieval/docs/
 
 建议文件：
 
-- `checklist.md`：从现有 [checklist.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/checklist.md) 迁移
-- `tasks.md`：从现有 [tasks.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/tasks.md) 迁移
+- `checklist.md`：从现有 [checklist.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/checklist.md) 迁移
+- `tasks.md`：从现有 [tasks.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/tasks.md) 迁移
 - `spec-process.md`
   - 说明：何时改 overview、何时改 modules、何时改 architecture、何时新增 ADR
 
 ### 4. 顶层 README 重写策略
 
-需要重写 [README.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/README.md)，让它变成新的“模块入口页”，不再按旧文件名导航。
+需要重写 [README.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/README.md)，让它变成新的“模块入口页”，不再按旧文件名导航。
 
 新 README 需要包含：
 
@@ -308,8 +308,8 @@ services/ruoyu.docretrieval/docs/
 - `README.md` 中全部导航链接
 - 各模块内互链
 - `checklist.md`、`tasks.md`、ADR 中对旧路径的引用
-- [spec.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/spec.md) 当前对旧计划文档、旧配套文档的引用
-- ADR 中对 [checklist.md](file:///d:/Code/Ruoyu.Study/services/ruoyu.docretrieval/docs/checklist.md) 的锚点引用
+- [spec.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/spec.md) 当前对旧计划文档、旧配套文档的引用
+- ADR 中对 [checklist.md](file:///d:/Code/Ruoyu.Study/src/services/ruoyu.docretrieval/docs/checklist.md) 的锚点引用
 
 ## Assumptions & Decisions
 

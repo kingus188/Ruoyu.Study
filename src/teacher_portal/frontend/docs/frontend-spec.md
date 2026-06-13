@@ -15,7 +15,7 @@
 ## 项目结构
 
 ```
-teacher_portal/frontend/src/
+src/teacher_portal/frontend/src/
 ├── App.vue                          # 主应用，欢迎页 + 抽屉面板
 ├── main.ts                          # 入口
 ├── components/

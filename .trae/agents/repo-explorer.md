@@ -17,16 +17,16 @@ model: inherit
 ## 项目结构速查
 
 ```
-backend/
-├── ruoyu.student/     # 学生端服务（上传、VL 分析、错题提交）
-├── ruoyu.mistake/     # 错题服务（审核、入库、练习）
-├── ruoyu.docretrieval/ # 文档检索服务（精确搜索）
-├── ruoyu.common/      # 共享库（OSS、Database、Constants）
-└── QuantumZhou.Identity/ # 身份认证服务
-
-teacher_portal/  # 教师 Web API（审核界面、错题管理）
-admin_portal/    # 管理后台
-user_portal/     # 用户端
+src/
+├── services/
+│   ├── ruoyu.student/     # 学生端服务（上传、VL 分析、错题提交）
+│   ├── ruoyu.mistake/     # 错题服务（审核、入库、练习）
+│   ├── ruoyu.docretrieval/ # 文档检索服务（精确搜索）
+│   ├── ruoyu.common/      # 共享库（OSS、Database、Constants）
+│   └── QuantumZhou.Identity/ # 身份认证服务
+├── teacher_portal/  # 教师 Web API（审核界面、错题管理）
+├── admin_portal/    # 管理后台
+└── user_portal/     # 用户端
 ```
 
 ## 探索时注意事项

@@ -3,9 +3,9 @@ ARG NPM_REGISTRY=https://mirrors.huaweicloud.com/repository/npm/
 ENV npm_config_registry=${NPM_REGISTRY}
 ENV npm_config_replace_registry_host=always
 WORKDIR /app
-COPY teacher_portal/frontend/package*json ./
+COPY src/teacher_portal/frontend/package*json ./
 RUN npm ci --registry=${NPM_REGISTRY}
-COPY teacher_portal/frontend/ ./
+COPY src/teacher_portal/frontend/ ./
 RUN npm run build
 
 FROM nginx:1.30.0-alpine AS final

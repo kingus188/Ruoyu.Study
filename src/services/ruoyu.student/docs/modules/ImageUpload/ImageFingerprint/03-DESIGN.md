@@ -3,7 +3,7 @@
 ## 1. 目录与文件结构
 
 ```
-services/ruoyu.student/
+src/services/ruoyu.student/
 ├── docs/modules/ImageUpload/ImageFingerprint/
 │   ├── 01-FEATURE.md          ← 本功能的文档入口（本文档索引由 01-FEATURE.md 提供）
 │   ├── 02-SPEC.md

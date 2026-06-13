@@ -106,7 +106,7 @@ public class OssPathQueryTests
 ## 6. 运行命令
 
 ```bash
-cd services/ruoyu.student
+cd src/services/ruoyu.student
 
 # 单元测试
 dotnet test --filter "FullyQualifiedName~OssPathQuery"

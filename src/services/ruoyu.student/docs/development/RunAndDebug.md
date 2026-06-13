@@ -3,7 +3,7 @@
 ## 启动服务
 
 ```bash
-cd services/ruoyu.student/src/Host
+cd src/services/ruoyu.student/src/Host
 dotnet run
 ```
 

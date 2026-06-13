@@ -11,7 +11,7 @@
 ## 克隆与还原
 
 ```bash
-cd teacher_portal
+cd src/teacher_portal
 dotnet restore backend/TeacherWebApi.csproj
 ```
 

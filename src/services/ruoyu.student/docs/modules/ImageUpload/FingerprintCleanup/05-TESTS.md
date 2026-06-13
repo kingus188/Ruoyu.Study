@@ -326,7 +326,7 @@ public static class FingerprintCleanupWorkerTestExtensions
 
 ```bash
 # 全量单元测试
-cd services/ruoyu.student
+cd src/services/ruoyu.student
 dotnet test --filter "FullyQualifiedName~FingerprintCleanupWorkerTests" -v normal
 
 # 仅运行单个场景（例如 TC-07 OSS 失败）

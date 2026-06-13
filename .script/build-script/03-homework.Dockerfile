@@ -7,19 +7,19 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 
-COPY services/ruoyu.homework/src/Contract/Ruoyu.Study.Homework.Contract.csproj services/ruoyu.homework/src/Contract/
-COPY services/ruoyu.homework/src/Database/Ruoyu.Study.Homework.Database.csproj services/ruoyu.homework/src/Database/
-COPY services/ruoyu.homework/src/Domain/Ruoyu.Study.Homework.Domain.csproj services/ruoyu.homework/src/Domain/
-COPY services/ruoyu.homework/src/Service/Ruoyu.Study.Homework.Service.csproj services/ruoyu.homework/src/Service/
-COPY services/ruoyu.homework/src/Host/Ruoyu.Study.Homework.Host.csproj services/ruoyu.homework/src/Host/
-COPY services/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj services/ruoyu.common/src/Ruoyu.Study.Common/
+COPY src/services/ruoyu.homework/src/Contract/Ruoyu.Study.Homework.Contract.csproj src/services/ruoyu.homework/src/Contract/
+COPY src/services/ruoyu.homework/src/Database/Ruoyu.Study.Homework.Database.csproj src/services/ruoyu.homework/src/Database/
+COPY src/services/ruoyu.homework/src/Domain/Ruoyu.Study.Homework.Domain.csproj src/services/ruoyu.homework/src/Domain/
+COPY src/services/ruoyu.homework/src/Service/Ruoyu.Study.Homework.Service.csproj src/services/ruoyu.homework/src/Service/
+COPY src/services/ruoyu.homework/src/Host/Ruoyu.Study.Homework.Host.csproj src/services/ruoyu.homework/src/Host/
+COPY src/services/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj src/services/ruoyu.common/src/Ruoyu.Study.Common/
 
-RUN dotnet restore "services/ruoyu.homework/src/Host/Ruoyu.Study.Homework.Host.csproj"
+RUN dotnet restore "src/services/ruoyu.homework/src/Host/Ruoyu.Study.Homework.Host.csproj"
 
-COPY services/ruoyu.homework/src services/ruoyu.homework/src
-COPY services/ruoyu.common services/ruoyu.common
+COPY src/services/ruoyu.homework/src src/services/ruoyu.homework/src
+COPY src/services/ruoyu.common src/services/ruoyu.common
 
-RUN dotnet publish "services/ruoyu.homework/src/Host/Ruoyu.Study.Homework.Host.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false --no-restore
+RUN dotnet publish "src/services/ruoyu.homework/src/Host/Ruoyu.Study.Homework.Host.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false --no-restore
 
 FROM base AS final
 WORKDIR /app

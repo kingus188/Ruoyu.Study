@@ -3,7 +3,7 @@
 ## 1. 目录与文件结构
 
 ```
-services/ruoyu.student/
+src/services/ruoyu.student/
 ├── docs/modules/OssManagement/OssObjectMove/
 │   ├── 01-FEATURE.md
 │   ├── 02-SPEC.md

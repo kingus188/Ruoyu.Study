@@ -105,7 +105,7 @@
 
 ## 命令速查
 
-在 `services/ruoyu.student/` 目录下执行：
+在 `src/services/ruoyu.student/` 目录下执行：
 
 ```bash
 # 构建（确保编译通过，作为所有任务的前置）

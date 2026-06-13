@@ -3,7 +3,7 @@
 ## 启动后端
 
 ```bash
-cd user_portal/backend
+cd src/user_portal/backend
 dotnet run
 ```
 
@@ -25,7 +25,7 @@ dotnet run
 ## 启动前端
 
 ```bash
-cd user_portal/frontend
+cd src/user_portal/frontend
 npm run dev
 ```
 
@@ -35,7 +35,7 @@ npm run dev
 
 ### 后端 IDE 调试
 
-在 VS Code / Rider 中打开 `user_portal/UserPortal.sln`，设置启动项目为 `WebApi`，F5 启动调试。
+在 VS Code / Rider 中打开 `src/user_portal/UserPortal.sln`，设置启动项目为 `WebApi`，F5 启动调试。
 
 ### Swagger UI
 
@@ -58,7 +58,7 @@ curl http://localhost:5003/
 ## 运行测试
 
 ```bash
-cd user_portal
+cd src/user_portal
 dotnet test
 ```
 

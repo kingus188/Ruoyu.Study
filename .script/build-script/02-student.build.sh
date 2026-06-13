@@ -7,8 +7,8 @@ IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.study.student:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-student"
 
-if [ ! -f "$REPO_ROOT/services/ruoyu.student/src/Host/Ruoyu.Study.Student.Host.csproj" ]; then
-    echo "Error: Ruoyu.Study.Student.Host.csproj not found at $REPO_ROOT/services/ruoyu.student/src/Host"
+if [ ! -f "$REPO_ROOT/src/services/ruoyu.student/src/Host/Ruoyu.Study.Student.Host.csproj" ]; then
+    echo "Error: Ruoyu.Study.Student.Host.csproj not found at $REPO_ROOT/src/services/ruoyu.student/src/Host"
     exit 1
 fi
 

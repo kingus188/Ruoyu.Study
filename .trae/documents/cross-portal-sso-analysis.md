@@ -23,7 +23,7 @@
 | RefreshToken | 后端从 Identity 获取但**未传给前端**，前端无刷新逻辑 |
 | 教师权限 | **无感知**，JWT 中不含 teacher 角色 |
 
-关键代码 — [user_portal/Program.cs:188-196](file:///d:/Code/Ruoyu.Study/user_portal/backend/Program.cs#L188-L196)：
+关键代码 — [user_portal/Program.cs:188-196](file:///d:/Code/Ruoyu.Study/src/user_portal/backend/Program.cs#L188-L196)：
 
 ```csharp
 var grpcRequest = new GetTokenRequest
@@ -49,7 +49,7 @@ var grpcRequest = new GetTokenRequest
 | RefreshToken | 后端从 Identity 获取但**未传给前端**，前端无刷新逻辑 |
 | 教师权限 | 登录前查本地 SQLite，登录后依赖 Identity 回调注入 teacher 角色 |
 
-关键代码 — [teacher_portal/Program.cs:105-115](file:///d:/Code/Ruoyu.Study/teacher_portal/backend/Program.cs#L105-L115)：
+关键代码 — [teacher_portal/Program.cs:105-115](file:///d:/Code/Ruoyu.Study/src/teacher_portal/backend/Program.cs#L105-L115)：
 
 ```csharp
 var grpcRequest = new GetTokenRequest
@@ -400,7 +400,7 @@ app.MapGet("/api/auth/check-teacher", async (
 
 ### 9.1 teacher_portal 登录时 `isTeacher = true` 强制覆盖
 
-[teacher_portal/Program.cs:140-143](file:///d:/Code/Ruoyu.Study/teacher_portal/backend/Program.cs#L140-L143)：
+[teacher_portal/Program.cs:140-143](file:///d:/Code/Ruoyu.Study/src/teacher_portal/backend/Program.cs#L140-L143)：
 
 ```csharp
 if (!isTeacher)

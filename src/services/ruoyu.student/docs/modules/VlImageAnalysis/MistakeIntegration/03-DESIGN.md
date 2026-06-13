@@ -1,9 +1,9 @@
-# MistakeIntegration — 设计说明 (DESIGN)
+﻿# MistakeIntegration — 设计说明 (DESIGN)
 
 ## 本功能在项目中的目录与文件结构
 
 ```
-services/ruoyu.student/
+src/services/ruoyu.student/
 ├── src/
 │   └── Host/Services/VlImageAnalysis/
 │       ├── IMistakeSubmitter.cs             # 接口定义 + GrpcMistakeSubmitter 实现
@@ -16,7 +16,7 @@ services/ruoyu.student/
     ├── 05-TESTS.md
     └── 06-CONVENTIONS.md
 
-services/ruoyu.mistake/                       # Mistake 服务端（跨项目）
+src/services/ruoyu.mistake/                       # Mistake 服务端（跨项目）
 ├── src/Service/
 │   └── MistakeServiceImpl.cs                # SubmitMistakeUpload 服务端实现
 └── src/Contract/Protos/

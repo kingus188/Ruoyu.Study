@@ -3,7 +3,7 @@
 ## 目录位置
 
 ```text
-services/ruoyu.student/docs/Integration/Mistake/SubmitMistakeUpload/
+src/services/ruoyu.student/docs/Integration/Mistake/SubmitMistakeUpload/
 ├── 01-FEATURE.md
 ├── 02-SPEC.md
 ├── 03-DESIGN.md

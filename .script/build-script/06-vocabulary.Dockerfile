@@ -7,19 +7,19 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 
-COPY services/ruoyu.vocabulary/src/Contract/Ruoyu.Study.Vocabulary.Contract.csproj services/ruoyu.vocabulary/src/Contract/
-COPY services/ruoyu.vocabulary/src/Database/Ruoyu.Study.Vocabulary.Database.csproj services/ruoyu.vocabulary/src/Database/
-COPY services/ruoyu.vocabulary/src/Domain/Ruoyu.Study.Vocabulary.Domain.csproj services/ruoyu.vocabulary/src/Domain/
-COPY services/ruoyu.vocabulary/src/Service/Ruoyu.Study.Vocabulary.Service.csproj services/ruoyu.vocabulary/src/Service/
-COPY services/ruoyu.vocabulary/src/Host/Ruoyu.Study.Vocabulary.Host.csproj services/ruoyu.vocabulary/src/Host/
-COPY services/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj services/ruoyu.common/src/Ruoyu.Study.Common/
+COPY src/services/ruoyu.vocabulary/src/Contract/Ruoyu.Study.Vocabulary.Contract.csproj src/services/ruoyu.vocabulary/src/Contract/
+COPY src/services/ruoyu.vocabulary/src/Database/Ruoyu.Study.Vocabulary.Database.csproj src/services/ruoyu.vocabulary/src/Database/
+COPY src/services/ruoyu.vocabulary/src/Domain/Ruoyu.Study.Vocabulary.Domain.csproj src/services/ruoyu.vocabulary/src/Domain/
+COPY src/services/ruoyu.vocabulary/src/Service/Ruoyu.Study.Vocabulary.Service.csproj src/services/ruoyu.vocabulary/src/Service/
+COPY src/services/ruoyu.vocabulary/src/Host/Ruoyu.Study.Vocabulary.Host.csproj src/services/ruoyu.vocabulary/src/Host/
+COPY src/services/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj src/services/ruoyu.common/src/Ruoyu.Study.Common/
 
-RUN dotnet restore "services/ruoyu.vocabulary/src/Host/Ruoyu.Study.Vocabulary.Host.csproj"
+RUN dotnet restore "src/services/ruoyu.vocabulary/src/Host/Ruoyu.Study.Vocabulary.Host.csproj"
 
-COPY services/ruoyu.vocabulary/src/ services/ruoyu.vocabulary/src/
-COPY services/ruoyu.common/ services/ruoyu.common/
+COPY src/services/ruoyu.vocabulary/src/ src/services/ruoyu.vocabulary/src/
+COPY src/services/ruoyu.common/ src/services/ruoyu.common/
 
-RUN dotnet publish "services/ruoyu.vocabulary/src/Host/Ruoyu.Study.Vocabulary.Host.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false --no-restore
+RUN dotnet publish "src/services/ruoyu.vocabulary/src/Host/Ruoyu.Study.Vocabulary.Host.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false --no-restore
 
 FROM base AS final
 WORKDIR /app

@@ -3,7 +3,7 @@ set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-PROJECT_DIR="$REPO_ROOT/services/ruoyu.homework"
+PROJECT_DIR="$REPO_ROOT/src/services/ruoyu.homework"
 IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.study.homework:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-homework"

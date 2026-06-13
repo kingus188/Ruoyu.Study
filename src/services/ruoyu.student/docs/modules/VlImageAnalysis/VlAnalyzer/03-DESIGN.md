@@ -3,7 +3,7 @@
 ## 本功能在项目中的目录与文件结构
 
 ```
-services/ruoyu.student/
+src/services/ruoyu.student/
 ├── src/
 │   ├── Domain/Services/
 │   │   ├── IUploadAnalyzer.cs               # 分析器接口 + AnalysisResult/ImageGroup 模型

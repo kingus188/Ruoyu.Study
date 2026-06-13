@@ -77,7 +77,7 @@ curl "http://localhost:5003/api/image?path=<ossPath>&size=small" -o thumb.jpg
 ## 单元测试验证
 
 ```bash
-cd user_portal
+cd src/user_portal
 dotnet test --verbosity normal
 ```
 

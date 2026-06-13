@@ -3,7 +3,7 @@ set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-PORTAL_DIR="$REPO_ROOT/user_portal"
+PORTAL_DIR="$REPO_ROOT/src/user_portal"
 IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.user.web:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-user-web"

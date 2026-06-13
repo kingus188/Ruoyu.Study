@@ -3,7 +3,7 @@
 ## 运行测试
 
 ```bash
-cd services/ruoyu.student
+cd src/services/ruoyu.student
 dotnet test
 ```
 

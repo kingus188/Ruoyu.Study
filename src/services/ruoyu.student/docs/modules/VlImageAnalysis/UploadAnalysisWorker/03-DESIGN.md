@@ -3,7 +3,7 @@
 ## 本功能在项目中的目录与文件结构
 
 ```
-services/ruoyu.student/
+src/services/ruoyu.student/
 ├── src/
 │   ├── Host/Services/VlImageAnalysis/
 │   │   └── UploadAnalysisWorker.cs          # 后台 Worker 实现

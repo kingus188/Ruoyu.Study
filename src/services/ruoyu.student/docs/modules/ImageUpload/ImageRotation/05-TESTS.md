@@ -368,7 +368,7 @@ public class ImageUploadDomainServiceRotationTests
 ## 6. 运行命令
 
 ```bash
-cd services/ruoyu.student
+cd src/services/ruoyu.student
 
 # 仅运行旋转相关单元测试
 dotnet test --filter "FullyQualifiedName~RotateUploadImageAsync"

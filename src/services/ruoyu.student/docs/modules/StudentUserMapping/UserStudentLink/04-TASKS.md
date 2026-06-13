@@ -96,7 +96,7 @@
     "id": "BUILD-01",
     "depends_on": ["TEST-01", "TEST-02", "TEST-03", "TEST-04", "TEST-05", "TEST-06", "TEST-07"],
     "action": "在 Release 配置下编译解决方案并运行所有测试，打印覆盖率摘要。",
-    "files": ["services/ruoyu.student/*.sln", "services/ruoyu.student/src/**/*.cs", "services/ruoyu.student/test/**/*.cs"],
+    "files": ["src/services/ruoyu.student/*.sln", "src/services/ruoyu.student/src/**/*.cs", "src/services/ruoyu.student/test/**/*.cs"],
     "acceptance": "dotnet test --configuration Release --filter FullyQualifiedName~StudentUserMapping",
     "notes": "必须零警告，无测试失败。"
   }

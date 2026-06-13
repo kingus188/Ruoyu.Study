@@ -13,7 +13,7 @@
 ### 1. 还原依赖
 
 ```bash
-cd user_portal
+cd src/user_portal
 dotnet restore
 ```
 
@@ -64,7 +64,7 @@ export OSS_LOCAL_PATH=data/oss  # 可选，默认 data/oss
 ## 前端配置
 
 ```bash
-cd user_portal/frontend
+cd src/user_portal/frontend
 npm install
 ```
 

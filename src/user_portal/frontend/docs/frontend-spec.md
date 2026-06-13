@@ -15,7 +15,7 @@
 ## 项目结构
 
 ```
-user_portal/frontend/src/
+src/user_portal/frontend/src/
 ├── App.vue                          # 主应用，Tab 切换 + 全局布局
 ├── main.ts                          # 入口
 ├── components/

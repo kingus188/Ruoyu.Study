@@ -4,9 +4,9 @@ ARG NPM_REGISTRY=https://mirrors.huaweicloud.com/repository/npm/
 ENV npm_config_registry=${NPM_REGISTRY}
 ENV npm_config_replace_registry_host=always
 WORKDIR /app
-COPY services/QuantumZhou.Identity/admin_frontend/package*.json ./
+COPY src/services/QuantumZhou.Identity/admin_frontend/package*.json ./
 RUN npm ci --registry=${NPM_REGISTRY}
-COPY services/QuantumZhou.Identity/admin_frontend/ ./
+COPY src/services/QuantumZhou.Identity/admin_frontend/ ./
 RUN npm run build
 
 # ========== Stage 2: Build & Publish Backend ==========
@@ -15,17 +15,17 @@ ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 
 # Copy csproj files first for layer cache optimization
-COPY services/QuantumZhou.Identity/backend/Contract/QuantumZhou.Identity.Contract.csproj services/QuantumZhou.Identity/backend/Contract/
-COPY services/QuantumZhou.Identity/backend/Database/QuantumZhou.Identity.Database.csproj services/QuantumZhou.Identity/backend/Database/
-COPY services/QuantumZhou.Identity/backend/Domain/QuantumZhou.Identity.Domain.csproj services/QuantumZhou.Identity/backend/Domain/
-COPY services/QuantumZhou.Identity/backend/Service/QuantumZhou.Identity.Service.csproj services/QuantumZhou.Identity/backend/Service/
-COPY services/QuantumZhou.Identity/backend/Host/QuantumZhou.Identity.Host.csproj services/QuantumZhou.Identity/backend/Host/
-RUN dotnet restore "services/QuantumZhou.Identity/backend/Host/QuantumZhou.Identity.Host.csproj"
+COPY src/services/QuantumZhou.Identity/backend/Contract/QuantumZhou.Identity.Contract.csproj src/services/QuantumZhou.Identity/backend/Contract/
+COPY src/services/QuantumZhou.Identity/backend/Database/QuantumZhou.Identity.Database.csproj src/services/QuantumZhou.Identity/backend/Database/
+COPY src/services/QuantumZhou.Identity/backend/Domain/QuantumZhou.Identity.Domain.csproj src/services/QuantumZhou.Identity/backend/Domain/
+COPY src/services/QuantumZhou.Identity/backend/Service/QuantumZhou.Identity.Service.csproj src/services/QuantumZhou.Identity/backend/Service/
+COPY src/services/QuantumZhou.Identity/backend/Host/QuantumZhou.Identity.Host.csproj src/services/QuantumZhou.Identity/backend/Host/
+RUN dotnet restore "src/services/QuantumZhou.Identity/backend/Host/QuantumZhou.Identity.Host.csproj"
 
 # Copy source code and publish
-COPY services/QuantumZhou.Identity/ services/QuantumZhou.Identity/
-COPY --from=frontend-build /app/dist services/QuantumZhou.Identity/backend/Host/wwwroot
-RUN dotnet publish "services/QuantumZhou.Identity/backend/Host/QuantumZhou.Identity.Host.csproj" -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
+COPY src/services/QuantumZhou.Identity/ src/services/QuantumZhou.Identity/
+COPY --from=frontend-build /app/dist src/services/QuantumZhou.Identity/backend/Host/wwwroot
+RUN dotnet publish "src/services/QuantumZhou.Identity/backend/Host/QuantumZhou.Identity.Host.csproj" -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
 
 # ========== Stage 3: Runtime ==========
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final

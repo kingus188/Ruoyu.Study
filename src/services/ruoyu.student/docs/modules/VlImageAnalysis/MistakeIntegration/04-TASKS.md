@@ -56,7 +56,7 @@
     "id": "BUILD-01",
     "depends_on": ["TEST-01", "TEST-02", "TEST-03"],
     "action": "在 Release 配置下编译解决方案并运行所有 MistakeIntegration 相关测试。",
-    "files": ["services/ruoyu.student/*.sln"],
+    "files": ["src/services/ruoyu.student/*.sln"],
     "acceptance": "dotnet test --configuration Release --filter FullyQualifiedName~UploadAnalysisWorker",
     "notes": "必须零警告，无测试失败。"
   }

@@ -8,10 +8,10 @@
 
 | 前端项目 | 目录 | 技术栈 |
 |----------|------|--------|
-| admin_portal | `admin_portal/frontend/` | Vue 3 + TS + Element Plus + Axios |
-| teacher_portal | `teacher_portal/frontend/` | Vue 3 + TS + 原生 fetch |
-| user_portal | `user_portal/frontend/` | Vue 3 + TS |
-| QuantumZhou.Identity | `services/QuantumZhou.Identity/admin_frontend/` | Vue 3 + TS |
+| admin_portal | `src/admin_portal/frontend/` | Vue 3 + TS + Element Plus + Axios |
+| teacher_portal | `src/teacher_portal/frontend/` | Vue 3 + TS + 原生 fetch |
+| user_portal | `src/user_portal/frontend/` | Vue 3 + TS |
+| QuantumZhou.Identity | `src/services/QuantumZhou.Identity/admin_frontend/` | Vue 3 + TS |
 
 ## 执行顺序（必须按此）
 

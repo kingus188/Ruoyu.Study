@@ -5,7 +5,7 @@
 ## 1. 目录与文件结构
 
 ```
-services/ruoyu.student/
+src/services/ruoyu.student/
 ├── src/
 │   ├── Host/
 │   │   ├── Program.cs                                    # AddHostedService 注册入口

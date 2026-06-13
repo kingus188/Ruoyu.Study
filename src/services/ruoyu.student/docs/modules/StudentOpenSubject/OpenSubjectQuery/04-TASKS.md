@@ -72,7 +72,7 @@
     "id": "BUILD-01",
     "depends_on": ["TEST-01", "TEST-02", "TEST-03", "TEST-04"],
     "action": "在 Release 配置下编译解决方案并运行所有测试。",
-    "files": ["services/ruoyu.student/*.sln", "services/ruoyu.student/src/**/*.cs", "services/ruoyu.student/test/**/*.cs"],
+    "files": ["src/services/ruoyu.student/*.sln", "src/services/ruoyu.student/src/**/*.cs", "src/services/ruoyu.student/test/**/*.cs"],
     "acceptance": "dotnet test --configuration Release --filter FullyQualifiedName~StudentOpenSubject",
     "notes": "必须零警告，无测试失败。"
   }
