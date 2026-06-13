@@ -1,7 +1,11 @@
 .git
 .gitignore
+.agent
 .claude
 .trae
+.script
+.testcode
+docs
 node_modules
 **/bin
 **/obj
@@ -11,4 +15,3 @@ dist
 .vs
 *.user
 *.suo
-.sync.sh
