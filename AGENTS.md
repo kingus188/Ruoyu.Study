@@ -39,9 +39,10 @@
 - 文档生成、文档整理、docs 重构任务，先读 `.agent/prompts/doc-generation-prompt.md`。
 - 基于 docs 执行实现、修复、审计闭环任务，先读 `.agent/prompts/agent-execution-prompt.md`。
 - 基于 bug、需求、日志、告警的通用变更任务，先读 `.agent/prompts/general-change-execution-prompt.md`。
-- 涉及 `.cs`、`.csproj`、`.sln`、NuGet、TFM、测试项目或 .NET 编码规范时，先读 `backend/QuantumZhou.Identity/docs/overview/DotNetCodingPolicy.md`。
+- 涉及 `.cs`、`.csproj`、`.sln`、NuGet、TFM、测试项目或 .NET 编码规范时，先读 `.agent/rules/dotnet-coding-policy.md`。
 
 ## Agent 资产
 - `.agent/prompts/` 下的文件用于复杂或专项任务模板。
+- `.agent/rules/dotnet-coding-policy.md` 是仓库级共享 .NET 编码规范唯一事实源。
 - 运行时规则分别放在 `.claude/rules/` 和 `.trae/rules/`。
 - 这些模板不是常驻规则主入口，本文件才是共享基线。

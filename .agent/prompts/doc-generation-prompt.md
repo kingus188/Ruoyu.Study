@@ -32,11 +32,12 @@
 13. **顶层文档必须保持薄**：`README.md`、`SystemContext.md`、`Integration.md`、`KeyFlows.md`、`DataOwnership.md`、`Requirements.md`、`Design.md` 只保留总览、边界、导航和必要摘要；详细实现、详细验收、详细执行步骤必须继续下沉。
 14. **新增内容优先下沉到最小责任单元**：功能需求、设计、任务、测试、约定优先写入对应 feature 的 6 件套；跨服务交互优先写入 `Integration/`；数据库事实优先写入 `database/`；不要把这些细节堆回顶层。
 15. **确实需要扩展结构时，也要按细粒度目录扩展**：优先新增“目录 + README + 若干小文件”的结构，不要新增单个超长的 `XXX大全.md`、`开发指南.md`、`API总表.md` 式文档。
-16. **根目录散落的总览类文档应收拢到专门目录**：`SystemContext.md`、`Integration.md`、`KeyFlows.md`、`DataOwnership.md`、`Requirements.md`、`Design.md`、`DotNetCodingPolicy.md` 这类原本位于 `docs/` 根目录的正式总览文档，应统一收拢到单独目录（推荐 `docs/overview/`）中维护。
-17. **不要为收拢总览文档而整体下沉现有结构**：`modules/`、`Integration/`、`database/`、`development/` 等已分层清晰的目录保持在 `docs/` 根目录，不要为了目录整洁再整体套入新的上层文件夹。
-18. **根目录只保留入口和过程性文档**：`docs/` 根目录优先保留薄入口 `README.md`、审阅/审计复核文档、临时工作文档，以及各类正式子目录入口；不要继续把新的总览正文散落在根目录。
-19. **发现根目录散落的稳定总览文档时，优先归档而不是继续扩散**：如果某份非临时文档属于长期维护的服务级总览、边界、导航或统一约束说明，应优先迁入 `docs/overview/` 并修复导航、相对链接和引用路径。
-20. **文档必须自解释，不能依赖执行提示词补结构说明**：目录职责、阅读顺序、功能点定位方式、上下级关系必须由 `README.md` 和各级目录 README 自身说清楚；不要指望后续执行类提示词再重复解释目录结构。
+16. **根目录散落的总览类文档应收拢到专门目录**：`SystemContext.md`、`Integration.md`、`KeyFlows.md`、`DataOwnership.md`、`Requirements.md`、`Design.md` 这类原本位于 `docs/` 根目录的正式总览文档，应统一收拢到单独目录（推荐 `docs/overview/`）中维护。
+17. **共享编码规范不要复制到各项目 docs 中**：像 `.NET` 这类仓库级共享编码规范，应维护在仓库级 agent 资产目录（如 `.agent/rules/dotnet-coding-policy.md`）中；项目文档只保留导航链接，不再在各项目 `docs/overview/` 复制完整正文。
+18. **不要为收拢总览文档而整体下沉现有结构**：`modules/`、`Integration/`、`database/`、`development/` 等已分层清晰的目录保持在 `docs/` 根目录，不要为了目录整洁再整体套入新的上层文件夹。
+19. **根目录只保留入口和过程性文档**：`docs/` 根目录优先保留薄入口 `README.md`、审阅/审计复核文档、临时工作文档，以及各类正式子目录入口；不要继续把新的总览正文散落在根目录。
+20. **发现根目录散落的稳定总览文档时，优先归档而不是继续扩散**：如果某份非临时文档属于长期维护的服务级总览、边界、导航或统一约束说明，应优先迁入 `docs/overview/` 并修复导航、相对链接和引用路径。
+21. **文档必须自解释，不能依赖执行提示词补结构说明**：目录职责、阅读顺序、功能点定位方式、上下级关系必须由 `README.md` 和各级目录 README 自身说清楚；不要指望后续执行类提示词再重复解释目录结构。
 
 ## 阻塞与疑点处理机制
 
@@ -98,7 +99,6 @@ docs/
 │   ├── DataOwnership.md       #   数据主责、引用边界、双写禁区
 │   ├── Requirements.md        #   服务级需求（精简，详细需求见 modules/）
 │   ├── Design.md              #   服务级架构（精简，详细设计见 modules/）
-│   └── DotNetCodingPolicy.md  #   代码规范（如适用）
 ├── development/               # 可选：跨模块开发执行支持（仅当现有结构无法承载时）
 │   ├── README.md              #   开发执行支持入口
 │   └── {Topic}.md             #   按主题拆分，如 LocalSetup / RunAndDebug / Verification
@@ -504,7 +504,7 @@ docs/
 4. `overview/KeyFlows.md` — 关键流程
 5. `overview/Requirements.md` — 需求摘要
 6. `overview/Design.md` — 设计摘要
-7. `overview/DotNetCodingPolicy.md` — 代码规范（如适用）
+7. 如需引用共享编码规范，在 `overview/README.md` 中链接到仓库级 `.agent/rules/dotnet-coding-policy.md`，不要在项目内复制 `DotNetCodingPolicy.md`
 8. `docs/AgentReviewNotes.md` — 仅在本轮结束后仍有人工遗留项时保留
 
 补充要求：

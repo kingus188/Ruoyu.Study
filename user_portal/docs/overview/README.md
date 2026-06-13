@@ -16,7 +16,7 @@
 - **查数据归属**：看 [DataOwnership.md](./DataOwnership.md)
 - **查流程**：看 [KeyFlows.md](./KeyFlows.md) 的 ASCII 时序图
 - **查需求**：看 [Requirements.md](./Requirements.md) 的摘要，详细需求下钻到 `../modules/`
-- **查规范**：看 [DotNetCodingPolicy.md](./DotNetCodingPolicy.md)
+- **查规范**：看 [共享 .NET 编码规范](../../../.agent/rules/dotnet-coding-policy.md)
 
 ## 文档列表
 
@@ -28,4 +28,4 @@
 | [DataOwnership.md](./DataOwnership.md) | 数据主责、引用边界、双写禁区 | [../database/](../database/README.md) |
 | [Requirements.md](./Requirements.md) | 服务级需求摘要 | [../modules/](../modules/README.md) 各功能 01-FEATURE.md / 02-SPEC.md |
 | [Design.md](./Design.md) | 服务级架构概述 | [../modules/](../modules/README.md) 各功能 03-DESIGN.md |
-| [DotNetCodingPolicy.md](./DotNetCodingPolicy.md) | 代码规范 | — |
+| [共享 .NET 编码规范](../../../.agent/rules/dotnet-coding-policy.md) | 仓库级共享 .NET 编码规范 | — |
