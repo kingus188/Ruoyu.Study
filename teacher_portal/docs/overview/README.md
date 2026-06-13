@@ -15,7 +15,6 @@
 | [DataOwnership.md](./DataOwnership.md) | 数据主责、引用边界、双写禁区 | 需要表结构 → [database/](../database/README.md) |
 | [Requirements.md](./Requirements.md) | 服务级需求摘要（指向 modules/ 详细文档） | 需要验收标准 → 对应功能点的 02-SPEC.md |
 | [Design.md](./Design.md) | 服务级架构、技术栈、项目分层 | 需要功能点设计 → 对应功能点的 03-DESIGN.md |
-| [共享 .NET 编码规范](../../../.agent/rules/dotnet-coding-policy.md) | 仓库级共享 .NET 编码规范 | — |
 
 ## 阅读建议
 

@@ -11,7 +11,6 @@
 4. **查数据归属**：查 [DataOwnership.md](./DataOwnership.md) 了解数据主责和双写禁区
 5. **理解关键流程**：查 [KeyFlows.md](./KeyFlows.md) 了解核心时序
 6. **看需求摘要**：查 [Requirements.md](./Requirements.md) 了解服务级需求（详细需求在 `modules/`）
-7. **编码规范**：查 [共享 .NET 编码规范](../../../../.agent/rules/dotnet-coding-policy.md) 了解统一编码约束
 
 ## 文档清单
 
@@ -23,4 +22,3 @@
 | 数据主责 | [DataOwnership.md](./DataOwnership.md) | 数据主责、引用边界、双写禁区 |
 | 需求摘要 | [Requirements.md](./Requirements.md) | 服务级需求（精简，详细需求见 modules/） |
 | 设计摘要 | [Design.md](./Design.md) | 服务级架构（精简，详细设计见 modules/） |
-| 统一约束 | [共享 .NET 编码规范](../../../../.agent/rules/dotnet-coding-policy.md) | 仓库级共享 .NET 解决方案编码规范 |

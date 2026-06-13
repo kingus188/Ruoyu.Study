@@ -25,7 +25,6 @@
 | [Integration.md](./Integration.md) | 集成矩阵、接口边界、失败语义 | 要了解上下游协议时 |
 | [KeyFlows.md](./KeyFlows.md) | 关键跨服务时序与调用链 | 要追踪完整业务链时 |
 | [DataOwnership.md](./DataOwnership.md) | 数据主责、引用边界、双写禁区 | 要判断数据归属时 |
-| [共享 .NET 编码规范](../../../../.agent/rules/dotnet-coding-policy.md) | 仓库级共享 .NET 编码规范 | 编码时 |
 
 ## 阅读建议
 
