@@ -1,11 +1,11 @@
-# 指纹清理后台服务 — 技术设计（DESIGN）
+﻿# 指纹清理后台服务 — 技术设计（DESIGN）
 
 ---
 
 ## 1. 目录与文件结构
 
 ```
-backend/ruoyu.student/
+services/ruoyu.student/
 ├── src/
 │   ├── Host/
 │   │   ├── Program.cs                                    # AddHostedService 注册入口

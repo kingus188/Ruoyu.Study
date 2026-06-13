@@ -2,17 +2,17 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS backend-build
 WORKDIR /src
 
 COPY user_portal/backend/WebApi.csproj ./backend/
-COPY backend/QuantumZhou.Identity/backend/Contract/QuantumZhou.Identity.Contract.csproj /backend/QuantumZhou.Identity/backend/Contract/
-COPY backend/ruoyu.student/src/Contract/Ruoyu.Study.Student.Contract.csproj /backend/ruoyu.student/src/Contract/
-COPY backend/ruoyu.mistake/src/Contract/Ruoyu.Study.Mistake.Contract.csproj /backend/ruoyu.mistake/src/Contract/
-COPY backend/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj /backend/ruoyu.common/src/Ruoyu.Study.Common/
+COPY services/QuantumZhou.Identity/backend/Contract/QuantumZhou.Identity.Contract.csproj /services/QuantumZhou.Identity/backend/Contract/
+COPY services/ruoyu.student/src/Contract/Ruoyu.Study.Student.Contract.csproj /services/ruoyu.student/src/Contract/
+COPY services/ruoyu.mistake/src/Contract/Ruoyu.Study.Mistake.Contract.csproj /services/ruoyu.mistake/src/Contract/
+COPY services/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj /services/ruoyu.common/src/Ruoyu.Study.Common/
 RUN dotnet restore "backend/WebApi.csproj"
 
 COPY user_portal/backend/ ./backend/
-COPY backend/QuantumZhou.Identity/backend/Contract/ /backend/QuantumZhou.Identity/backend/Contract/
-COPY backend/ruoyu.student/src/Contract/ /backend/ruoyu.student/src/Contract/
-COPY backend/ruoyu.mistake/src/Contract/ /backend/ruoyu.mistake/src/Contract/
-COPY backend/ruoyu.common/src/Ruoyu.Study.Common/ /backend/ruoyu.common/src/Ruoyu.Study.Common/
+COPY services/QuantumZhou.Identity/backend/Contract/ /services/QuantumZhou.Identity/backend/Contract/
+COPY services/ruoyu.student/src/Contract/ /services/ruoyu.student/src/Contract/
+COPY services/ruoyu.mistake/src/Contract/ /services/ruoyu.mistake/src/Contract/
+COPY services/ruoyu.common/src/Ruoyu.Study.Common/ /services/ruoyu.common/src/Ruoyu.Study.Common/
 RUN dotnet publish "backend/WebApi.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final

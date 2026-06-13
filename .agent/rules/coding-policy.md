@@ -55,11 +55,11 @@
 
 ## 7. 项目补充规则
 
-### 7.1 `backend/ruoyu.student`
+### 7.1 `services/ruoyu.student`
 - 类名和文件名简短，避免重复模块名前缀。
 - 可见性：`private` > `internal` > `public`。单一职责。
 
-### 7.2 `backend/ruoyu.docretrieval`
+### 7.2 `services/ruoyu.docretrieval`
 - 测试框架：`xUnit + Moq + FluentAssertions`；对象映射：`Mapster`
 - 数据库初始化：`DatabaseInitializer` 原生 SQL，不用 EF Core Migration
 - 错误码前缀：`DOCRETRIEVAL_`；域值常量可保留中文

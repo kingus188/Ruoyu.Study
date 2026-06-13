@@ -1,9 +1,9 @@
-# DispatchToHomework — 设计说明
+﻿# DispatchToHomework — 设计说明
 
 ## 目录位置
 
 ```text
-backend/ruoyu.student/docs/Integration/Homework/DispatchToHomework/
+services/ruoyu.student/docs/Integration/Homework/DispatchToHomework/
 ├── 01-FEATURE.md
 ├── 02-SPEC.md
 ├── 03-DESIGN.md

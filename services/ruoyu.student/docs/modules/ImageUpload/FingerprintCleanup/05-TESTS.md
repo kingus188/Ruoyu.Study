@@ -1,4 +1,4 @@
-# 指纹清理后台服务 — 测试方案与代码骨架（TESTS）
+﻿# 指纹清理后台服务 — 测试方案与代码骨架（TESTS）
 
 > 对应测试文件：`test/Workers/FingerprintCleanupWorkerTests.cs`  
 > 运行命令：`dotnet test --filter "FullyQualifiedName~FingerprintCleanupWorkerTests"`
@@ -326,7 +326,7 @@ public static class FingerprintCleanupWorkerTestExtensions
 
 ```bash
 # 全量单元测试
-cd backend/ruoyu.student
+cd services/ruoyu.student
 dotnet test --filter "FullyQualifiedName~FingerprintCleanupWorkerTests" -v normal
 
 # 仅运行单个场景（例如 TC-07 OSS 失败）

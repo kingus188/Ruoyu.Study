@@ -1,4 +1,4 @@
-# StudentCreate — 任务清单 (TASKS)
+﻿# StudentCreate — 任务清单 (TASKS)
 
 > 说明：本功能代码已实现完成，下列任务为 **代码评审与自动化验证** 任务。
 
@@ -64,7 +64,7 @@
     "id": "BUILD-01",
     "depends_on": ["TEST-01", "TEST-02", "TEST-03"],
     "action": "在 Release 配置下编译解决方案并运行所有测试，打印覆盖率摘要。",
-    "files": ["backend/ruoyu.student/*.sln", "backend/ruoyu.student/src/**/*.cs", "backend/ruoyu.student/test/**/*.cs"],
+    "files": ["services/ruoyu.student/*.sln", "services/ruoyu.student/src/**/*.cs", "services/ruoyu.student/test/**/*.cs"],
     "acceptance": "dotnet test --configuration Release --filter FullyQualifiedName~StudentProfile",
     "notes": "必须零警告，无测试失败。"
   }

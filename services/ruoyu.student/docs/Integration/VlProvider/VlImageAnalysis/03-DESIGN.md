@@ -1,9 +1,9 @@
-# VlImageAnalysis — 设计说明
+﻿# VlImageAnalysis — 设计说明
 
 ## 目录位置
 
 ```text
-backend/ruoyu.student/docs/Integration/VlProvider/VlImageAnalysis/
+services/ruoyu.student/docs/Integration/VlProvider/VlImageAnalysis/
 ├── 01-FEATURE.md
 ├── 02-SPEC.md
 ├── 03-DESIGN.md

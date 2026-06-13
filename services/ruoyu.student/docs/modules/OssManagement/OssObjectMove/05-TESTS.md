@@ -1,4 +1,4 @@
-# OssObjectMove — 测试计划 (TESTS)
+﻿# OssObjectMove — 测试计划 (TESTS)
 
 > 测试工具：**xUnit + Moq**
 > 目标：对 `MoveOssObject` gRPC 方法达成 100% 分支覆盖。
@@ -115,7 +115,7 @@ public class OssObjectMoveTests
 ## 6. 运行命令
 
 ```bash
-cd backend/ruoyu.student
+cd services/ruoyu.student
 
 # 单元测试
 dotnet test --filter "FullyQualifiedName~OssObjectMove"

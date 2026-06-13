@@ -11,7 +11,7 @@
 | admin_portal | `admin_portal/frontend/` | Vue 3 + TS + Element Plus + Axios |
 | teacher_portal | `teacher_portal/frontend/` | Vue 3 + TS + 原生 fetch |
 | user_portal | `user_portal/frontend/` | Vue 3 + TS |
-| QuantumZhou.Identity | `backend/QuantumZhou.Identity/admin_frontend/` | Vue 3 + TS |
+| QuantumZhou.Identity | `services/QuantumZhou.Identity/admin_frontend/` | Vue 3 + TS |
 
 ## 执行顺序（必须按此）
 

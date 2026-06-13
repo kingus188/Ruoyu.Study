@@ -1,4 +1,4 @@
-# ImageFingerprint — 测试计划 (TESTS)
+﻿# ImageFingerprint — 测试计划 (TESTS)
 
 > 测试工具：**xUnit + Moq**  
 > 目标：对 ImageFingerprint 相关代码路径达成 ≥ 80% 分支覆盖，对 `IImageFingerprintRepository` 的 6 个方法实现 100% 覆盖。
@@ -195,7 +195,7 @@ public class ImageUploadDomainServiceFingerprintTests
 ## 6. 运行命令
 
 ```bash
-cd backend/ruoyu.student
+cd services/ruoyu.student
 
 # 单元测试（默认）
 dotnet test --filter "FullyQualifiedName~ImageFingerprint"

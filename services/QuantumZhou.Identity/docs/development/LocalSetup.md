@@ -13,7 +13,7 @@
 ### 1. 克隆并还原
 
 ```bash
-cd backend/QuantumZhou.Identity
+cd services/QuantumZhou.Identity
 dotnet restore
 ```
 

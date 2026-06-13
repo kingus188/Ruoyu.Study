@@ -1,4 +1,4 @@
-# OssPathQuery — 测试计划 (TESTS)
+﻿# OssPathQuery — 测试计划 (TESTS)
 
 > 测试工具：**xUnit + Moq**
 > 目标：对 `GetRegisteredOssPaths` gRPC 方法和 `GetAllOssPathsAsync` 仓储方法达成 100% 覆盖。
@@ -106,7 +106,7 @@ public class OssPathQueryTests
 ## 6. 运行命令
 
 ```bash
-cd backend/ruoyu.student
+cd services/ruoyu.student
 
 # 单元测试
 dotnet test --filter "FullyQualifiedName~OssPathQuery"

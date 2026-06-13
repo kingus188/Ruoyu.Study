@@ -1,9 +1,9 @@
-# UploadRecordRevision — 设计说明 (DESIGN)
+﻿# UploadRecordRevision — 设计说明 (DESIGN)
 
 ## 本功能在项目中的目录与文件结构
 
 ```
-backend/ruoyu.student/
+services/ruoyu.student/
 ├── src/
 │   ├── Domain/
 │   │   ├── Models/

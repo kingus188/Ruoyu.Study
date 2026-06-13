@@ -1,4 +1,4 @@
-# ImageRotation — 任务与验证 (TASKS)
+﻿# ImageRotation — 任务与验证 (TASKS)
 
 > 说明：ImageRotation 的生产代码（`RotateUploadImageAsync`）已实现完成。以下任务面向**代码审查、可测性验证与回归保障**，每个任务都有一条可自动执行的命令或一组断言。
 
@@ -105,7 +105,7 @@
 
 ## 命令速查
 
-在 `backend/ruoyu.student/` 目录下执行：
+在 `services/ruoyu.student/` 目录下执行：
 
 ```bash
 # 构建（确保编译通过，作为所有任务的前置）

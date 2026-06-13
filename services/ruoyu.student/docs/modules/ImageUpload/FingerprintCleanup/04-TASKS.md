@@ -1,4 +1,4 @@
-[
+﻿[
   {
     "id": "T-01",
     "title": "代码审查：Worker 主循环与异常处理",
@@ -98,8 +98,8 @@
     "id": "T-08",
     "title": "编译验证：dotnet build 成功",
     "type": "build-verify",
-    "description": "在 backend/ruoyu.student 目录执行 dotnet build -c Release，确认零编译错误、零警告（或警告未新增）。",
-    "target": "backend/ruoyu.student",
+    "description": "在 services/ruoyu.student 目录执行 dotnet build -c Release，确认零编译错误、零警告（或警告未新增）。",
+    "target": "services/ruoyu.student",
     "checkpoints": [
       "dotnet build -c Release 退出码为 0",
       "无 CSxxxx 错误",
@@ -111,8 +111,8 @@
     "id": "T-09",
     "title": "测试验证：运行全部单元测试",
     "type": "test-verify",
-    "description": "在 backend/ruoyu.student 目录执行 dotnet test --filter \"FullyQualifiedName~FingerprintCleanupWorkerTests\"，确认全部通过。",
-    "target": "backend/ruoyu.student",
+    "description": "在 services/ruoyu.student 目录执行 dotnet test --filter \"FullyQualifiedName~FingerprintCleanupWorkerTests\"，确认全部通过。",
+    "target": "services/ruoyu.student",
     "checkpoints": [
       "所有 [Fact] 方法全部通过",
       "退出码为 0",

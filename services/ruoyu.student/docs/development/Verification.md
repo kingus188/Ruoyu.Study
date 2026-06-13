@@ -1,9 +1,9 @@
-# 验证方法 (Verification)
+﻿# 验证方法 (Verification)
 
 ## 运行测试
 
 ```bash
-cd backend/ruoyu.student
+cd services/ruoyu.student
 dotnet test
 ```
 

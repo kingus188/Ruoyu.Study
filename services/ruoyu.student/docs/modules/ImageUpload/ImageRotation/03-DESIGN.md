@@ -1,9 +1,9 @@
-# ImageRotation — 架构与设计 (DESIGN)
+﻿# ImageRotation — 架构与设计 (DESIGN)
 
 ## 1. 目录与文件结构
 
 ```
-backend/ruoyu.student/
+services/ruoyu.student/
 ├── docs/modules/ImageUpload/ImageRotation/
 │   ├── 01-FEATURE.md
 │   ├── 02-SPEC.md

@@ -1,9 +1,9 @@
-# TeacherPortalUploadAccess — 设计说明
+﻿# TeacherPortalUploadAccess — 设计说明
 
 ## 目录位置
 
 ```text
-backend/ruoyu.student/docs/Integration/Portals/TeacherPortalUploadAccess/
+services/ruoyu.student/docs/Integration/Portals/TeacherPortalUploadAccess/
 ├── 01-FEATURE.md
 ├── 02-SPEC.md
 ├── 03-DESIGN.md

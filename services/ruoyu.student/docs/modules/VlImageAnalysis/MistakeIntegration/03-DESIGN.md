@@ -3,7 +3,7 @@
 ## 本功能在项目中的目录与文件结构
 
 ```
-backend/ruoyu.student/
+services/ruoyu.student/
 ├── src/
 │   └── Host/Services/VlImageAnalysis/
 │       ├── IMistakeSubmitter.cs             # 接口定义 + GrpcMistakeSubmitter 实现
@@ -16,7 +16,7 @@ backend/ruoyu.student/
     ├── 05-TESTS.md
     └── 06-CONVENTIONS.md
 
-backend/ruoyu.mistake/                       # Mistake 服务端（跨项目）
+services/ruoyu.mistake/                       # Mistake 服务端（跨项目）
 ├── src/Service/
 │   └── MistakeServiceImpl.cs                # SubmitMistakeUpload 服务端实现
 └── src/Contract/Protos/

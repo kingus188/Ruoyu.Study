@@ -7,8 +7,8 @@ IMAGE_TAG="20260502"
 IMAGE_NAME="quantumzhou.identity:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-identity"
 
-if [ ! -f "$REPO_ROOT/backend/QuantumZhou.Identity/backend/Host/QuantumZhou.Identity.Host.csproj" ]; then
-    echo "Error: QuantumZhou.Identity.Host.csproj not found at $REPO_ROOT/backend/QuantumZhou.Identity/backend/Host/"
+if [ ! -f "$REPO_ROOT/services/QuantumZhou.Identity/backend/Host/QuantumZhou.Identity.Host.csproj" ]; then
+    echo "Error: QuantumZhou.Identity.Host.csproj not found at $REPO_ROOT/services/QuantumZhou.Identity/backend/Host/"
     exit 1
 fi
 

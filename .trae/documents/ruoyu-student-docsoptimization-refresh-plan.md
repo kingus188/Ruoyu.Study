@@ -1,4 +1,4 @@
-# ruoyu.student DocsOptimizationPlan 刷新计划
+﻿# ruoyu.student DocsOptimizationPlan 刷新计划
 
 ## Summary
 
@@ -90,7 +90,7 @@
 
 ## Assumptions & Decisions
 
-- 以 `backend/ruoyu.student/docs` 的当前真实目录和文件内容为准。
+- 以 `services/ruoyu.student/docs` 的当前真实目录和文件内容为准。
 - 以最新的 `DocsOptimizationPlan.md` 现文为基线，不回退到旧版本思路。
 - 只在确有必要时提供给其他 AI 的提示词，避免再生成一份过度泛化的执行说明。
 - 本次不修改业务代码。

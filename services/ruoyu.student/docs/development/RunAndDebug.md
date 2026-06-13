@@ -1,9 +1,9 @@
-# 启动与调试 (RunAndDebug)
+﻿# 启动与调试 (RunAndDebug)
 
 ## 启动服务
 
 ```bash
-cd backend/ruoyu.student/src/Host
+cd services/ruoyu.student/src/Host
 dotnet run
 ```
 

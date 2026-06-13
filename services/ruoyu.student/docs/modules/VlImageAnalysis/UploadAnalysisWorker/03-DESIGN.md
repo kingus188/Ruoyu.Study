@@ -1,9 +1,9 @@
-# UploadAnalysisWorker — 设计说明 (DESIGN)
+﻿# UploadAnalysisWorker — 设计说明 (DESIGN)
 
 ## 本功能在项目中的目录与文件结构
 
 ```
-backend/ruoyu.student/
+services/ruoyu.student/
 ├── src/
 │   ├── Host/Services/VlImageAnalysis/
 │   │   └── UploadAnalysisWorker.cs          # 后台 Worker 实现

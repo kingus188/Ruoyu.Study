@@ -1,9 +1,9 @@
-# VlAnalyzer — 设计说明 (DESIGN)
+﻿# VlAnalyzer — 设计说明 (DESIGN)
 
 ## 本功能在项目中的目录与文件结构
 
 ```
-backend/ruoyu.student/
+services/ruoyu.student/
 ├── src/
 │   ├── Domain/Services/
 │   │   ├── IUploadAnalyzer.cs               # 分析器接口 + AnalysisResult/ImageGroup 模型

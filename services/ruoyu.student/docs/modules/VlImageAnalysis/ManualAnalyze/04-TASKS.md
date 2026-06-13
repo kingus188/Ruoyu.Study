@@ -1,4 +1,4 @@
-# ManualAnalyze — 任务清单 (TASKS)
+﻿# ManualAnalyze — 任务清单 (TASKS)
 
 > 说明：本功能代码已实现完成，下列任务为 **代码评审与自动化验证** 任务。
 
@@ -72,7 +72,7 @@
     "id": "BUILD-01",
     "depends_on": ["TEST-01", "TEST-02", "TEST-03", "TEST-04", "TEST-05", "TEST-06"],
     "action": "在 Release 配置下编译解决方案并运行所有 ManualAnalyze 相关测试。",
-    "files": ["backend/ruoyu.student/*.sln"],
+    "files": ["services/ruoyu.student/*.sln"],
     "acceptance": "dotnet test --configuration Release --filter FullyQualifiedName~AnalyzeUploadRecord",
     "notes": "必须零警告，无测试失败。"
   }

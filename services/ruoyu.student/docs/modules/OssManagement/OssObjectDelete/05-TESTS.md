@@ -1,4 +1,4 @@
-# OssObjectDelete — 测试计划 (TESTS)
+﻿# OssObjectDelete — 测试计划 (TESTS)
 
 > 测试工具：**xUnit + Moq**
 > 目标：对 `DeleteOssObject` gRPC 方法达成 100% 分支覆盖。
@@ -104,7 +104,7 @@ public class OssObjectDeleteTests
 ## 6. 运行命令
 
 ```bash
-cd backend/ruoyu.student
+cd services/ruoyu.student
 
 # 单元测试
 dotnet test --filter "FullyQualifiedName~OssObjectDelete"
