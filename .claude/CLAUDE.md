@@ -9,3 +9,4 @@
 @./rules/10-docs-routing.md
 @./rules/20-audit-lifecycle.md
 @./rules/30-dotnet-routing.md
+@./rules/40-frontend-routing.md
