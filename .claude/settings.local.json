@@ -1,0 +1,39 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm list:*)",
+      "Bash(npm update:*)",
+      "Bash(claude --version)",
+      "Bash(npm view:*)",
+      "Bash(npm --version)",
+      "Bash(npm install:*)",
+      "Read(//c/Users/Phil/.claude/**)",
+      "Read(//c/Users/Phil/AppData/Roaming/**)",
+      "WebSearch",
+      "WebFetch(domain:docs.anthropic.com)",
+      "Bash(dotnet build:*)",
+      "Bash(dotnet test:*)",
+      "Bash(grep -v \"bin\\\\\\\\|obj\\\\\\\\|Test\")",
+      "Bash(dotnet add:*)",
+      "Bash(dotnet --list-sdks)",
+      "Bash(dotnet --version)",
+      "Bash(dotnet --fx-list)",
+      "Bash(dotnet --help)",
+      "Bash(dotnet restore:*)",
+      "Bash(cp -r \"d:/Code/Ruoyu.Study/frontend/admin_web/app/public/\"* \"d:/Code/Ruoyu.Study/backend/admin_web_combined/frontend/public/\")",
+      "Bash(cp -r \"d:/Code/Ruoyu.Study/frontend/admin_web/app/src/\"* \"d:/Code/Ruoyu.Study/backend/admin_web_combined/frontend/src/\")",
+      "Skill(update-config)",
+      "Bash(git *)",
+      "Bash(mv 'D:\\\\code\\\\Ruoyu.Study\\\\backend\\\\admin_web_combined\\\\src\\\\backend\\\\'* 'D:\\\\code\\\\Ruoyu.Study\\\\backend\\\\admin_web_combined\\\\backend\\\\')",
+      "Bash(mv 'D:\\\\code\\\\Ruoyu.Study\\\\backend\\\\admin_web_combined\\\\src\\\\backend\\\\.'* 'D:\\\\code\\\\Ruoyu.Study\\\\backend\\\\admin_web_combined\\\\backend\\\\')",
+      "Bash(mkdir -p backend)",
+      "Bash(cp -r src/backend/* backend/)",
+      "Bash(cp -r src/backend/.* backend/)",
+      "Bash(rm -rf src)",
+      "Bash(npx vue-tsc *)",
+      "Bash(sed -i 's|COPY backend/admin_web_combined/frontend/package\\\\*.json ./|COPY admin_site/frontend/package*.json ./|' 'D:\\\\code\\\\Ruoyu.Study\\\\admin_site\\\\scripts\\\\1.build\\\\Dockerfile')",
+      "Bash(sed -i 's|COPY backend/admin_web_combined/frontend/ ./|COPY admin_site/frontend/ ./|' 'D:\\\\code\\\\Ruoyu.Study\\\\admin_site\\\\scripts\\\\1.build\\\\Dockerfile')",
+      "Bash(sed -i 's|backend/admin_web_combined/backend/Admin.WebApi.csproj|admin_site/backend/Admin.WebApi.csproj|g' 'D:\\\\code\\\\Ruoyu.Study\\\\admin_site\\\\scripts\\\\1.build\\\\Dockerfile')"
+    ]
+  }
+}
