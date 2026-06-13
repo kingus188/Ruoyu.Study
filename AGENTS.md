@@ -57,3 +57,32 @@
 
 > 用户无需复制粘贴模板内容；agent 根据本路由表在匹配场景下主动读取对应模板。
 > 模板用于补充工作流，不替代本 AGENTS.md 共享基线。
+
+## Agent 团队
+
+本项目配置了 5 个专用 Agent，各司其职。主会话根据任务自动委派，用户也可显式调用（如 `@code-reviewer`）。
+
+| Agent | 职责 | 工具 | 模型 | 权限 |
+|-------|------|------|------|------|
+| `code-reviewer` | 代码审查、架构审计、质量检查 | Read, Glob, Grep, Bash | sonnet | 只读 |
+| `test-writer` | 补充测试、提升覆盖率 | Read, Write, Edit, Bash, Glob, Grep | sonnet | 可写 |
+| `doc-maintainer` | 同步文档、清理审计文件 | Read, Write, Edit, Glob, Grep, Bash | haiku | 可写 |
+| `security-auditor` | 深度安全审查、密钥扫描 | Read, Glob, Grep, Bash | opus | 只读 |
+| `repo-explorer` | 探索陌生模块、影响面分析 | Read, Glob, Grep | haiku | 只读 |
+
+### 典型协作流程
+
+```
+任务："修复 bug + 审查 + 补测试 + 同步文档"
+
+@repo-explorer  → 定位相关代码和影响面
+@code-reviewer  → 审查变更（只读报告）
+@test-writer    → 补充 UT（dotnet test 通过）
+@doc-maintainer → 同步 docs，清理 HumanReview
+```
+
+### Agent 定义位置
+
+- Claude Code: `.claude/agents/*.md`
+- Trae: `.trae/agents/*.md`
+- 两个目录内容相同，提交 Git 团队共享

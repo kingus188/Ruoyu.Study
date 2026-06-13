@@ -18,3 +18,17 @@
 
 > 模板路径：`.agent/prompts/`，用于补充工作流，不替代 `AGENTS.md`。
 > 用户无需复制粘贴 prompt 内容；agent 根据本路由表主动读取对应模板。
+
+## Agent 团队委派
+
+复杂任务优先使用专用 Agent 分工协作（定义见 `AGENTS.md` Agent 团队节）：
+
+| 场景 | 委派给 | 理由 |
+|------|--------|------|
+| 审查代码变更、架构审计 | `@code-reviewer` | 专职审查，只读隔离 |
+| 补充测试、提升覆盖率 | `@test-writer` | 专用测试编写，dotnet test 验证 |
+| 同步文档、清理审计文件 | `@doc-maintainer` | 文档维护，haiku 低成本 |
+| 深度安全审计、密钥扫描 | `@security-auditor` | 安全专用，opus 深度分析 |
+| 探索陌生模块、影响面分析 | `@repo-explorer` | 快速搜索，haiku 低成本 |
+
+> Agent 定义文件：`.claude/agents/*.md`（Claude Code）/ `.trae/agents/*.md`（Trae）
