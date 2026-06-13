@@ -1,4 +1,4 @@
-# Ruoyu.Study Agent 规则
+# 仓库 Agent 规则
 
 ## 适用范围
 - 本文件是仓库级常驻规则，适用于在本仓库工作的 agent。
@@ -55,6 +55,10 @@
 | 补充测试/提升覆盖率/测试重构 | `.agent/prompts/test-enhancement-prompt.md` |
 | 涉及 .NET 代码时 | 加读 `.agent/rules/dotnet-coding-policy.md` |
 
+> 运行时路由规则（IDE 自动按条件加载）：
+> - `.claude/rules/10-docs-routing.md`、`.trae/rules/10-docs-routing.md` — 文档与模板路由
+> - `.claude/rules/30-dotnet-routing.md`、`.trae/rules/30-dotnet-routing.md` — .NET 任务路由
+
 > 用户无需复制粘贴模板内容；agent 根据本路由表在匹配场景下主动读取对应模板。
 > 模板用于补充工作流，不替代本 AGENTS.md 共享基线。
 
@@ -70,7 +74,7 @@
 | `security-auditor` | 深度安全审查、密钥扫描 | Read, Glob, Grep, Bash | inherit | 只读 |
 | `repo-explorer` | 探索陌生模块、影响面分析 | Read, Glob, Grep | inherit | 只读 |
 
-> 模型设为 `inherit`：子 Agent 跟随主会话的 DeepSeek 模型。若后续需要分级（如轻度任务用 V4、重度用 V4Pro），可改为具体模型 ID。
+> 模型设为 `inherit`：子 Agent 跟随主会话的当前模型。若后续需要分级（如轻度任务用轻量模型、重度用高配模型），可改为具体模型 ID。
 
 ### 典型协作流程
 
@@ -88,3 +92,8 @@
 - Claude Code: `.claude/agents/*.md`
 - Trae: `.trae/agents/*.md`
 - 两个目录内容相同，提交 Git 团队共享
+
+### 其他 Agent 资源
+
+- `.agent/skills/`：agent 技能素材（预留）
+- `.agent/README.md`：`.agent` 目录总览

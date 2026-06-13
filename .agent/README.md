@@ -12,4 +12,4 @@
   - `human-review-file-policy.md` — 人工审核文件规则
   - `dotnet-coding-policy.md` — .NET 编码规范
 - `skills/`：agent 技能素材（预留）
-- 运行时路由规则：`.claude/rules/10-docs-routing.md`、`.claude/rules/30-dotnet-routing.md`
+- 运行时路由规则：`.claude/rules/10-docs-routing.md`、`.claude/rules/30-dotnet-routing.md`、`.trae/rules/10-docs-routing.md`、`.trae/rules/30-dotnet-routing.md`

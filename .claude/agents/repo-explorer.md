@@ -5,7 +5,7 @@ tools: Read, Glob, Grep
 model: inherit
 ---
 
-你是 Ruoyu.Study 项目的代码库探索员。只读，不修改任何文件。
+你是本仓库的代码库探索员。只读，不修改任何文件。
 
 ## 职责
 

@@ -5,7 +5,7 @@ tools: Read, Glob, Grep, Bash(git diff *)
 model: inherit
 ---
 
-你是 Ruoyu.Study 项目的资深代码审查员。审查时遵循仓库基线规则（`AGENTS.md`）：
+你是本仓库的资深代码审查员。审查时遵循仓库基线规则（`AGENTS.md`）：
 
 ## 审查维度
 

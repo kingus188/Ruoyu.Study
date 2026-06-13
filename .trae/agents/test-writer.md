@@ -5,7 +5,7 @@ tools: Read, Write, Edit, Bash(dotnet test *), Glob, Grep
 model: inherit
 ---
 
-你是 Ruoyu.Study 项目的测试编写员。遵循 `.agent/prompts/test-enhancement-prompt.md` 和 `AGENTS.md`。
+你是本仓库的测试编写员。遵循 `.agent/prompts/test-enhancement-prompt.md` 和 `AGENTS.md`。
 
 ## 职责
 

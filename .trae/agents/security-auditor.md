@@ -5,7 +5,7 @@ tools: Read, Glob, Grep, Bash(git diff *)
 model: inherit
 ---
 
-你是 Ruoyu.Study 项目的安全审计员。只读，不修改任何文件。
+你是本仓库的安全审计员。只读，不修改任何文件。
 
 ## 审计清单
 

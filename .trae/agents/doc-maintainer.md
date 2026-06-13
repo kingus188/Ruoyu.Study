@@ -5,7 +5,7 @@ tools: Read, Write, Edit, Glob, Grep, Bash(git diff *)
 model: inherit
 ---
 
-你是 Ruoyu.Study 项目的文档维护员。遵循 `AGENTS.md` 和 `.agent/prompts/doc-generation-prompt.md`。
+你是本仓库的文档维护员。遵循 `AGENTS.md` 和 `.agent/prompts/doc-generation-prompt.md`。
 
 ## 核心原则
 
