@@ -13,15 +13,16 @@ RUN npm run build
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS backend-build
 WORKDIR /src
 
-COPY backend/ruoyu.docretrieval/Ruoyu.Study.DocRetrieval.sln .
+# Copy csproj files for restore (layer caching)
 COPY backend/ruoyu.docretrieval/src/Contract/Ruoyu.Study.DocRetrieval.Contract.csproj ./src/Contract/
 COPY backend/ruoyu.docretrieval/src/Database/Ruoyu.Study.DocRetrieval.Database.csproj ./src/Database/
 COPY backend/ruoyu.docretrieval/src/Domain/Ruoyu.Study.DocRetrieval.Domain.csproj ./src/Domain/
 COPY backend/ruoyu.docretrieval/src/Service/Ruoyu.Study.DocRetrieval.Service.csproj ./src/Service/
 COPY backend/ruoyu.docretrieval/src/Host/Ruoyu.Study.DocRetrieval.Host.csproj ./src/Host/
 COPY backend/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj /backend/ruoyu.common/src/Ruoyu.Study.Common/
-RUN dotnet restore "Ruoyu.Study.DocRetrieval.sln"
+RUN dotnet restore "src/Host/Ruoyu.Study.DocRetrieval.Host.csproj"
 
+# Copy source and publish
 COPY backend/ruoyu.docretrieval/src/ ./src/
 COPY backend/ruoyu.common/src/Ruoyu.Study.Common/ /backend/ruoyu.common/src/Ruoyu.Study.Common/
 COPY --from=frontend-build /frontend/dist ./src/Host/wwwroot

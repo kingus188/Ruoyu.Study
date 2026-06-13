@@ -10,8 +10,10 @@ CONTAINER_NAME="ruoyu-docretrieval"
 
 COMMON_DIR="$REPO_ROOT/backend/ruoyu.common/src/Ruoyu.Study.Common"
 
-if [ ! -f "$DOCRETRIEVAL_DIR/Ruoyu.Study.DocRetrieval.sln" ]; then
-    echo "Error: Ruoyu.Study.DocRetrieval.sln not found under build context: $DOCRETRIEVAL_DIR"
+HOST_CSProj="$DOCRETRIEVAL_DIR/src/Host/Ruoyu.Study.DocRetrieval.Host.csproj"
+
+if [ ! -f "$HOST_CSProj" ]; then
+    echo "Error: Host project not found: $HOST_CSProj"
     exit 1
 fi
 
@@ -42,7 +44,7 @@ fi
 
 echo "=========================================="
 echo "Building Unified Image: $IMAGE_NAME"
-echo "Using Ruoyu.Study.DocRetrieval.sln solution"
+echo "Using Ruoyu.Study.DocRetrieval.Host project"
 echo "Build context: $REPO_ROOT"
 echo "=========================================="
 
