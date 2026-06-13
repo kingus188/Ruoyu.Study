@@ -11,6 +11,14 @@
 - 把共性的目录职责、阅读顺序、文档颗粒度约束收口到仓库级共享规则，不再在每个项目 README 中重复展开。
 - 让项目 README 只保留项目特有信息、真实入口和必要索引。
 
+## 命名原则
+
+- 项目内承载系统事实、模块事实、集成事实、数据库事实、开发验证事实的目录，默认命名为 `docs/`。
+- 不按主要读者命名目录；即使主要由 agent 消费，只要内容本质是项目文档，仍应放在 `docs/`。
+- `docs/` 表示项目正式文档空间，不表示“仅供人看”，也不表示“仅供 agent 看”。
+- agent 专属规则、任务路由、提示词模板、工具约束等内容，不放入项目 `docs/`，统一放在仓库级 `.agent/`、`AGENTS.md`、`.claude/rules/`、`.trae/rules/`。
+- 除非存在强烈且稳定的行业共识，否则不要把项目 `docs/` 重命名为 `ai-docs/`、`agent-docs/`、`context/` 之类只体现消费方的名字。
+
 ## 目录职责
 
 - `docs/README.md`：项目文档根入口，只保留项目简介、真实入口、项目特有补充文档导航。
@@ -58,6 +66,9 @@
 
 ## 审计文档
 
+- 项目 `docs/` 下最终只保留一个人工审核文件：`docs/HumanReview.md`。
 - 审计、审阅、整改记录最终只保留本轮结束后仍需人工介入的事项。
 - 已解决项、已验证项、历史完成记录必须移除。
-- 若无遗留问题，直接删除审计文档。
+- 若无遗留问题，直接删除 `docs/HumanReview.md`。
+- 审计文件属于过程产物，不应承载长期稳定的项目事实；稳定事实必须回写到正式文档或代码。
+- 历史 `AgentReviewNotes.md`、`AgentExecutionAudit.md`、`AgentGeneralChangeAudit.md`、`AgentAnnotationResolutionAudit.md` 在被触及时，应收敛到 `docs/HumanReview.md`，并删除已空的旧文件。
