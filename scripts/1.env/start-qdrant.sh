@@ -1,4 +1,7 @@
 #!/bin/bash
+# DEPRECATED: Qdrant has been removed from the project (ITEM-04).
+# Semantic search (Qdrant/Embedding/HybridSearch) was removed; only OpenSearch exact search remains.
+# This script is kept for reference only and should NOT be used.
 set -e
 
 IMAGE_NAME="qdrant/qdrant:v1.18.2"
