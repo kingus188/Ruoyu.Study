@@ -19,12 +19,14 @@ COPY backend/ruoyu.docretrieval/src/Database/Ruoyu.Study.DocRetrieval.Database.c
 COPY backend/ruoyu.docretrieval/src/Domain/Ruoyu.Study.DocRetrieval.Domain.csproj ./src/Domain/
 COPY backend/ruoyu.docretrieval/src/Service/Ruoyu.Study.DocRetrieval.Service.csproj ./src/Service/
 COPY backend/ruoyu.docretrieval/src/Host/Ruoyu.Study.DocRetrieval.Host.csproj ./src/Host/
-COPY backend/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj /backend/ruoyu.common/src/Ruoyu.Study.Common/
+# Common project: ProjectReference from src/Domain uses ../../../ruoyu.common/...,
+# so from WORKDIR /src it resolves to /src/ruoyu.common/
+COPY backend/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj ./ruoyu.common/src/Ruoyu.Study.Common/
 RUN dotnet restore "src/Host/Ruoyu.Study.DocRetrieval.Host.csproj"
 
 # Copy source and publish
 COPY backend/ruoyu.docretrieval/src/ ./src/
-COPY backend/ruoyu.common/src/Ruoyu.Study.Common/ /backend/ruoyu.common/src/Ruoyu.Study.Common/
+COPY backend/ruoyu.common/src/Ruoyu.Study.Common/ ./ruoyu.common/src/Ruoyu.Study.Common/
 COPY --from=frontend-build /frontend/dist ./src/Host/wwwroot
 RUN dotnet publish "src/Host/Ruoyu.Study.DocRetrieval.Host.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-restore
 
