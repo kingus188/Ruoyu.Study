@@ -27,8 +27,8 @@
 |------|--------|------|
 | 审查代码变更、架构审计 | `@code-reviewer` | 专职审查，只读隔离 |
 | 补充测试、提升覆盖率 | `@test-writer` | 专用测试编写，dotnet test 验证 |
-| 同步文档、清理审计文件 | `@doc-maintainer` | 文档维护，haiku 低成本 |
-| 深度安全审计、密钥扫描 | `@security-auditor` | 安全专用，opus 深度分析 |
-| 探索陌生模块、影响面分析 | `@repo-explorer` | 快速搜索，haiku 低成本 |
+| 同步文档、清理审计文件 | `@doc-maintainer` | 文档维护，低成本 |
+| 深度安全审计、密钥扫描 | `@security-auditor` | 安全专用，深度分析 |
+| 探索陌生模块、影响面分析 | `@repo-explorer` | 快速搜索，低成本 |
 
 > Agent 定义文件：`.claude/agents/*.md`（Claude Code）/ `.trae/agents/*.md`（Trae）
