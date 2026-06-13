@@ -8,10 +8,12 @@ IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.study.vocabulary:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-vocabulary"
 
-if [ ! -f "$PROJECT_DIR/Ruoyu.Study.Grpc.Vocabulary.sln" ]; then
-    echo "Error: Ruoyu.Study.Grpc.Vocabulary.sln not found at $PROJECT_DIR"
+if [ ! -f "$PROJECT_DIR/src/Host/Ruoyu.Study.Vocabulary.Host.csproj" ]; then
+    echo "Error: Ruoyu.Study.Vocabulary.Host.csproj not found at $PROJECT_DIR/src/Host"
     exit 1
 fi
+
+echo "Using Ruoyu.Study.Vocabulary.Host project"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."

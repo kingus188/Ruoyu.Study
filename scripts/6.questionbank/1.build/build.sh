@@ -8,10 +8,12 @@ IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.study.questionbank:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-questionbank"
 
-if [ ! -f "$PROJECT_DIR/Ruoyu.Study.QuestionBank.sln" ]; then
-    echo "Error: Ruoyu.Study.QuestionBank.sln not found at $PROJECT_DIR"
+if [ ! -f "$PROJECT_DIR/src/Host/Ruoyu.Study.QuestionBank.Host.csproj" ]; then
+    echo "Error: Ruoyu.Study.QuestionBank.Host.csproj not found at $PROJECT_DIR/src/Host"
     exit 1
 fi
+
+echo "Using Ruoyu.Study.QuestionBank.Host project"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."

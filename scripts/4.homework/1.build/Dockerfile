@@ -7,17 +7,21 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 
-COPY backend/ruoyu.homework .
-COPY backend/ruoyu.common /ruoyu.common/
+# Copy csproj files for restore (layer cache optimization)
+COPY backend/ruoyu.homework/src/Contract/Ruoyu.Study.Homework.Contract.csproj backend/ruoyu.homework/src/Contract/
+COPY backend/ruoyu.homework/src/Database/Ruoyu.Study.Homework.Database.csproj backend/ruoyu.homework/src/Database/
+COPY backend/ruoyu.homework/src/Domain/Ruoyu.Study.Homework.Domain.csproj backend/ruoyu.homework/src/Domain/
+COPY backend/ruoyu.homework/src/Service/Ruoyu.Study.Homework.Service.csproj backend/ruoyu.homework/src/Service/
+COPY backend/ruoyu.homework/src/Host/Ruoyu.Study.Homework.Host.csproj backend/ruoyu.homework/src/Host/
+COPY backend/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj backend/ruoyu.common/src/Ruoyu.Study.Common/
 
-RUN dotnet restore "Ruoyu.Study.Homework.sln"
+RUN dotnet restore "backend/ruoyu.homework/src/Host/Ruoyu.Study.Homework.Host.csproj"
 
-RUN dotnet build "Ruoyu.Study.Homework.sln" -c $BUILD_CONFIGURATION
+# Copy source code
+COPY backend/ruoyu.homework/src backend/ruoyu.homework/src
+COPY backend/ruoyu.common backend/ruoyu.common
 
-FROM build AS publish
-ARG BUILD_CONFIGURATION=Release
-WORKDIR "/src/src/Host"
-RUN dotnet publish "Ruoyu.Study.Homework.Host.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
+RUN dotnet publish "backend/ruoyu.homework/src/Host/Ruoyu.Study.Homework.Host.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false --no-restore
 
 FROM base AS final
 WORKDIR /app

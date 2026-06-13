@@ -2,13 +2,13 @@
 set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-PROJECT_DIR="$SCRIPT_DIR/../../../backend/QuantumZhou.Identity"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 IMAGE_TAG="20260502"
 IMAGE_NAME="quantumzhou.identity:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-identity"
 
-if [ ! -f "$PROJECT_DIR/QuantumZhou.Identity.sln" ]; then
-    echo "Error: QuantumZhou.Identity.sln not found at $PROJECT_DIR"
+if [ ! -f "$REPO_ROOT/backend/QuantumZhou.Identity/backend/Host/QuantumZhou.Identity.Host.csproj" ]; then
+    echo "Error: QuantumZhou.Identity.Host.csproj not found at $REPO_ROOT/backend/QuantumZhou.Identity/backend/Host/"
     exit 1
 fi
 
@@ -33,10 +33,11 @@ if [ -n "$IMAGE_EXISTS" ]; then
 fi
 
 echo "=========================================="
+echo "Using QuantumZhou.Identity.Host project"
 echo "Building Unified Image: $IMAGE_NAME"
 echo "=========================================="
 
-docker build -f "$SCRIPT_DIR/Dockerfile" -t "$IMAGE_NAME" "$PROJECT_DIR"
+docker build -f "$SCRIPT_DIR/Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Unified image built: $IMAGE_NAME"
 

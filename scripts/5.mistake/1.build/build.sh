@@ -3,13 +3,12 @@ set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
-PROJECT_DIR="$REPO_ROOT/backend/ruoyu.mistake"
 IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.study.mistake:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-mistake"
 
-if [ ! -f "$PROJECT_DIR/Ruoyu.Study.Mistake.sln" ]; then
-    echo "Error: Ruoyu.Study.Mistake.sln not found at $PROJECT_DIR"
+if [ ! -f "$REPO_ROOT/backend/ruoyu.mistake/src/Host/Ruoyu.Study.Mistake.Host.csproj" ]; then
+    echo "Error: Ruoyu.Study.Mistake.Host.csproj not found at $REPO_ROOT/backend/ruoyu.mistake/src/Host"
     exit 1
 fi
 
@@ -33,6 +32,7 @@ if [ -n "$IMAGE_EXISTS" ]; then
     echo "Existing image removed."
 fi
 
+echo "Using Ruoyu.Study.Mistake.Host project"
 echo "Building image: $IMAGE_NAME"
 docker build -f "$SCRIPT_DIR/Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
