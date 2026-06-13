@@ -38,18 +38,22 @@
 - 不得破坏现有 docs 的目录职责。
 
 ## 任务路由
-- 文档生成、基于 docs 的实现执行、基于 bug/需求/日志的通用变更任务，先读 `.agent/rules/execution-baseline-policy.md`。
-- 文档生成、基于 docs 的实现执行、基于 bug/需求/日志的通用变更任务，先读 `.agent/rules/human-review-file-policy.md`。
-- 文档生成、文档整理、docs 重构任务，先读 `.agent/prompts/doc-generation-prompt.md`。
-- 基于 docs 执行实现、修复、审计闭环任务，先读 `.agent/prompts/agent-execution-prompt.md`。
-- 基于 bug、需求、日志、告警的通用变更任务，先读 `.agent/prompts/general-change-execution-prompt.md`。
-- 涉及 `.cs`、`.csproj`、`.sln`、NuGet、TFM、测试项目或 .NET 编码规范时，先读 `.agent/rules/dotnet-coding-policy.md`。
 
-## Agent 资产
-- `.agent/prompts/` 下的文件用于复杂或专项任务模板。
-- `.agent/rules/docs-structure-policy.md` 是仓库级共享 docs 结构规则事实源。
-- `.agent/rules/execution-baseline-policy.md` 是跨场景执行基线。
-- `.agent/rules/human-review-file-policy.md` 是唯一人工审核文件规则事实源。
-- `.agent/rules/dotnet-coding-policy.md` 是仓库级共享 .NET 编码规范唯一事实源。
-- 运行时规则分别放在 `.claude/rules/` 和 `.trae/rules/`。
-- 这些模板不是常驻规则主入口，本文件才是共享基线。
+> 共享规则（所有场景自动遵循）：
+> - `.agent/rules/execution-baseline-policy.md` — 执行基线
+> - `.agent/rules/human-review-file-policy.md` — 人工审核文件规则
+> - `.agent/rules/docs-structure-policy.md` — docs 结构规则
+
+### 按任务类型
+
+| 任务类型 | 参照模板 |
+|----------|----------|
+| 文档生成/整理/重构/dir结构调整 | `.agent/prompts/doc-generation-prompt.md` |
+| 基于 docs 的功能落地/修复/审计整改 | `.agent/prompts/agent-execution-prompt.md` |
+| 基于 bug/需求/日志/告警/配置/性能/安全问题 | `.agent/prompts/general-change-execution-prompt.md` |
+| 代码审查/架构审计/安全审查/质量检查 | `.agent/prompts/code-review-prompt.md` |
+| 补充测试/提升覆盖率/测试重构 | `.agent/prompts/test-enhancement-prompt.md` |
+| 涉及 .NET 代码时 | 加读 `.agent/rules/dotnet-coding-policy.md` |
+
+> 用户无需复制粘贴模板内容；agent 根据本路由表在匹配场景下主动读取对应模板。
+> 模板用于补充工作流，不替代本 AGENTS.md 共享基线。
