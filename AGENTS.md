@@ -14,6 +14,7 @@
 
 ## 文档规则
 - 从各项目的 `docs/README.md` 进入，并按既有阅读顺序下钻。
+- 涉及 docs 目录结构、README 导航、文档迁移或 docs 重构时，先读 `.agent/rules/docs-structure-policy.md`。
 - 根目录文档保持薄；详细内容下沉到 `overview/`、`modules/`、`Integration/`、`database/`、`development/`。
 - 每类事实只保留一个权威位置，例如数据库事实只放在 `database/`。
 - 只使用真实文件路径和有效相对链接。
@@ -43,6 +44,7 @@
 
 ## Agent 资产
 - `.agent/prompts/` 下的文件用于复杂或专项任务模板。
+- `.agent/rules/docs-structure-policy.md` 是仓库级共享 docs 结构规则事实源。
 - `.agent/rules/dotnet-coding-policy.md` 是仓库级共享 .NET 编码规范唯一事实源。
 - 运行时规则分别放在 `.claude/rules/` 和 `.trae/rules/`。
 - 这些模板不是常驻规则主入口，本文件才是共享基线。

@@ -1,14 +1,7 @@
-# 开发执行支持
+# 开发执行索引
 
-本目录提供跨模块的开发执行信息，包括本地启动、调试、验证等。
-
-> **功能点级别的开发信息**（接口签名、数据依赖、测试命令）在各功能点的 6 件套中维护，不在此重复。
-> 参见 [modules/](../modules/README.md) 找到对应功能点的 03-DESIGN.md 和 05-TESTS.md。
-
-## 文档索引
-
-| 文档 | 用途 | 何时查看 |
-|------|------|----------|
-| [LocalSetup.md](./LocalSetup.md) | 本地环境搭建、依赖安装、配置说明 | 首次搭建开发环境 |
-| [RunAndDebug.md](./RunAndDebug.md) | 启动服务、调试方式、常见启动问题 | 启动或调试服务 |
-| [Verification.md](./Verification.md) | 验证服务运行状态、冒烟测试、健康检查 | 确认服务是否正常运行 |
+| 文档 | 用途 |
+|------|------|
+| [LocalSetup.md](./LocalSetup.md) | 本地环境搭建 |
+| [RunAndDebug.md](./RunAndDebug.md) | 启动与调试 |
+| [Verification.md](./Verification.md) | 验证与测试 |

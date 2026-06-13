@@ -38,6 +38,7 @@
 19. **根目录只保留入口和过程性文档**：`docs/` 根目录优先保留薄入口 `README.md`、审阅/审计复核文档、临时工作文档，以及各类正式子目录入口；不要继续把新的总览正文散落在根目录。
 20. **发现根目录散落的稳定总览文档时，优先归档而不是继续扩散**：如果某份非临时文档属于长期维护的服务级总览、边界、导航或统一约束说明，应优先迁入 `docs/overview/` 并修复导航、相对链接和引用路径。
 21. **文档必须自解释，不能依赖执行提示词补结构说明**：目录职责、阅读顺序、功能点定位方式、上下级关系必须由 `README.md` 和各级目录 README 自身说清楚；不要指望后续执行类提示词再重复解释目录结构。
+22. **docs 目录分层遵循共享规则**：涉及 `docs/README.md`、`overview/README.md`、`modules/README.md`、`Integration/README.md`、`database/README.md`、`development/README.md` 的组织方式时，先遵循仓库级 `.agent/rules/docs-structure-policy.md`，不要在每个项目里重复发明一套目录说明。
 
 ## 阻塞与疑点处理机制
 

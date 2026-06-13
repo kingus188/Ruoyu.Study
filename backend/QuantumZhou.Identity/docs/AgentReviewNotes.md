@@ -1,87 +1,6 @@
 # Agent Review Notes
 
-## 1. 本轮任务范围
-
-对 QuantumZhou.Identity 项目的 docs 目录进行全面整理和优化（第二轮）：
-- 与代码交叉验证所有数据库表文档、总览文档和功能点文档的准确性
-- 丰富 Profile、Gateway、Security、Admin 模块的薄文档（02-SPEC、03-DESIGN、05-TESTS）
-- 扩展 Integration/README.md，补充外部系统接口契约和失败语义
-- 为 Database.md 添加过时声明
-- 修复文件路径引用错误
-- 更新审阅记录
-
-## 2. 已完成的文档调整
-
-### 本轮新增/修改
-
-| 操作 | 说明 |
-|------|------|
-| 修改 `docs/Database.md` | 添加过时声明，指向 `docs/database/README.md` 为唯一事实源 |
-| 重写 `docs/Integration/README.md` | 扩展为交互矩阵 + 3 个外部系统的接口契约、失败语义、配置要求 |
-| 修复 `docs/modules/Auth/GetToken/03-DESIGN.md` | CallbackUrlValidator.cs 路径从 `Domain/` 修正为 `Domain/Services/` |
-| 丰富 Profile/NicknameManagement 02/03/05 | 补充非功能需求、接口签名、数据流、Given-When-Then 测试用例 |
-| 丰富 Gateway/UserQuery 02/03/05 | 补充非功能需求、接口签名、数据流、Given-When-Then 测试用例 |
-| 丰富 Security/KeyManagement 02/03 | 补充加密流程细节、HKDF 参数、非功能需求、设计决策 |
-| 丰富 Security/DataCleanup 02/03 | 补充 Given-When-Then AC、7 步清理序列数据流、设计决策 |
-| 丰富 Security/AuditLogging 02/03 | 补充 AC 细节、RecordLoginAsync/RecordActionAsync 数据流、设计决策 |
-| 丰富 Admin/UserManagement 02/03/05 | 补充 AC 细节、管理员登录数据流、Cookie 安全属性、测试用例 |
-| 丰富 Admin/AppManagement 02/03/05 | 补充 AC 细节、CreateApp 数据流、AppSecret 生成方式、测试用例 |
-
-### 代码交叉验证结果（本轮）
-
-| 验证项 | 结果 |
-|--------|------|
-| 10 张数据库表字段与 Entity 类 | 一致 |
-| 16 个索引与 IdentityDbContext.OnModelCreating | 一致 |
-| IdentityConstants 常量值（BCryptWorkFactor=12, MaxFailedLoginAttempts=5, LoginLockoutMinutes=15, CallbackTimeoutSeconds=2, KeyRotationDays=30, CleanupIntervalHours=24, LoginHistoryRetentionDays=90, AuditLogRetentionDays=365） | 一致 |
-| gRPC 方法与 auth.proto | 一致 |
-| Admin API 端点与 AdminController | 一致 |
-| Gateway API 端点与 GatewayController | 一致 |
-| Profile API 端点与 ProfileController | 一致 |
-| Program.cs DI 注册与文档描述 | 一致 |
-| 所有文档相对链接 | 有效 |
-| 所有代码路径引用 | 有效（已修复 CallbackUrlValidator.cs 路径） |
-
-### 最终目录结构
-
-```
-docs/
-├── README.md                  # 薄入口
-├── AgentReviewNotes.md        # 审阅记录
-├── BusinessRequirements.md    # 保留的旧文档（业务需求参考）
-├── Database.md                # 已过时（已添加过时声明）
-│
-├── overview/                  # 总览类正式文档
-│   ├── README.md              #   总览索引
-│   ├── SystemContext.md       #   服务定位
-│   ├── Integration.md         #   集成矩阵
-│   ├── KeyFlows.md            #   关键流程
-│   ├── DataOwnership.md       #   数据主责
-│   ├── Requirements.md        #   需求摘要
-│   ├── Design.md              #   架构摘要
-│   └── DotNetCodingPolicy.md  #   编码规范
-│
-├── development/               # 开发执行支持
-│   ├── README.md              #   开发执行入口
-│   ├── LocalSetup.md          #   本地环境搭建
-│   ├── Configuration.md       #   配置项参考
-│   └── Verification.md        #   验证方法
-│
-├── database/                  # 数据库唯一事实源
-│   ├── README.md              #   表清单、迁移历史
-│   ├── relations.md           #   实体关系图
-│   ├── migrations.md          #   迁移历史
-│   └── tables/ (10 files)     #   每表一个文件
-│
-├── modules/                   # 内部业务能力
-│   ├── README.md              #   功能域索引
-│   └── {Domain}/{Feature}/ (10 × 6 件套)
-│
-└── Integration/               # 外部系统交互
-    └── README.md              #   交互矩阵 + 接口契约
-```
-
-## 3. 待人工审核事项
+## 1. 仍需人工审核事项
 
 ### REVIEW-01: SmsValidator 硬编码 bypass code
 
@@ -141,20 +60,8 @@ docs/
 - **为什么仍无法完全确认**：可能是开发/测试环境的便利代码，生产环境不应包含
 - **建议人工如何复核**：确认是否应将测试应用初始化移至迁移脚本或管理 API，避免硬编码在启动代码中
 
-## 4. 证据不足但已落盘的内容
+## 2. 风险与人工后续建议
 
-| 内容 | 文档位置 | 标注 |
-|------|----------|------|
-| 回调降级不阻塞登录的设计决策 | modules/Auth/GetToken/03-DESIGN.md | [推断] |
-| 密码策略要求（8 字符、大小写+数字） | database/tables/password_credentials.md | 从代码确认 |
-| Teacher Portal 测试应用硬编码在 Program.cs | database/tables/app_registrations.md | 从代码确认 |
-| BCrypt WorkFactor 运行时默认 11（配置覆盖常量 12） | database/tables/password_credentials.md | 从代码确认 |
-
-## 5. 风险与后续建议
-
-1. **测试覆盖不足**：AdminController、GatewayController、ProfileController、RegisterCallback、RevokeRefreshToken 均无单元测试覆盖，建议优先补充
-2. **bypass code 安全风险**：SmsValidator 中的硬编码 bypass code "666666" 如果在生产环境生效，存在安全风险
-3. **内存分页性能风险**：Admin 和 Gateway 控制器的内存分页在数据量增长后可能成为性能瓶颈
-4. **配置安全**：appsettings.json 中包含明文密码默认值和测试应用密钥，生产部署时应确保通过环境变量覆盖
-5. **测试应用硬编码**：Teacher Portal 测试应用的 AppId/AppSecret 硬编码在 Program.cs 中，生产环境应移除
-6. **文档持续维护**：后续代码变更（新增表、新增字段、新增 API）时应同步更新 `docs/database/` 和对应模块文档
+- 优先确认 REVIEW-01、REVIEW-06、REVIEW-07 这三项安全相关问题，避免调试入口或默认密钥误入生产。
+- REVIEW-04 属于容量增长后的性能风险，可结合当前真实数据量决定是否进入优化排期。
+- REVIEW-05 属于文档遗留清理项，若确认 `docs/Database.md` 已无保留价值，可直接删除并仅保留 `docs/database/`。
