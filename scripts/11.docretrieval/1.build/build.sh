@@ -2,7 +2,7 @@
 set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 DOCRETRIEVAL_DIR="$REPO_ROOT/backend/ruoyu.docretrieval"
 IMAGE_TAG="20260602"
 IMAGE_NAME="ruoyu.docretrieval:${IMAGE_TAG}"
