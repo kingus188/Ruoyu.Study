@@ -165,10 +165,9 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个 g
 
 所有服务通过 Docker 容器部署在 `ruoyu-net` 桥接网络中，服务间通过容器名解析通信。
 
-部署脚本按功能模块组织在 `scripts/` 目录下：
-- `scripts/1.env/` — 基础设施（PostgreSQL、Redis、SeaweedFS）
-- `scripts/2.identity/` ~ `scripts/7.vocabulary/` — 各微服务（每个含 build/ 和 deploy/ 子目录）
-- `scripts/8.teacher-portal/` ~ `scripts/10.user-portal/` — 各门户（含 build.api/、build.web/、deploy.api/、deploy.web/）
+部署脚本组织在 `script/` 目录下：
+- `script/env-script/` — 基础设施启动（PostgreSQL、Redis、SeaweedFS、OpenSearch）
+- `script/build-script/` — 各服务 Docker 构建脚本与 Dockerfile（按编号 01-10 排列）
 
 部署顺序：基础设施 → 微服务 → Portal。
 
