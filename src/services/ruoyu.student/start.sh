@@ -6,15 +6,13 @@ IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.study.student:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-student"
 NETWORK_NAME="ruoyu-net"
-
-#GRPC_PORT="10892"
+GRPC_PORT="5005"
 
 DB_HOST="ruoyu-postgres"
 DB_PORT="5432"
 DB_NAME="ruoyu_study_student"
 DB_USER="postgres"
 DB_PASS="postgres"
-
 CONNECTION_STRING="Host=${DB_HOST};Port=${DB_PORT};Database=${DB_NAME};Username=${DB_USER};Password=${DB_PASS};"
 
 OSS_ENDPOINT="ruoyu-seaweedfs:8333"
@@ -30,7 +28,6 @@ HOMEWORK_GRPC_ADDR="ruoyu-homework:5008"
 MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
-
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
     docker stop "$CONTAINER_NAME"
@@ -45,6 +42,7 @@ docker run -d \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
   -e TZ=Asia/Shanghai \
+  -e Endpoints__Grpc="${GRPC_PORT}" \
   -e ConnectionStrings__StudentDb="${CONNECTION_STRING}" \
   -e Oss__Endpoint="${OSS_ENDPOINT}" \
   -e Oss__AccessKey="${OSS_ACCESS_KEY}" \

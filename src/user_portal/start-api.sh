@@ -12,11 +12,8 @@ IDENTITY_GRPC_ADDR="ruoyu-identity:5001"
 IDENTITY_HTTP_ADDR="ruoyu-identity:5002"
 STUDENT_GRPC_ADDR="ruoyu-student:5005"
 MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"
-
-
 TEACHER_API_ADDR="ruoyu-teacher-api:5004"
 TEACHER_ADMIN_API_KEY=""
-
 if [ -z "$TEACHER_ADMIN_API_KEY" ]; then
     echo "WARNING: TEACHER_ADMIN_API_KEY is not set. Teacher check will be unavailable."
 fi

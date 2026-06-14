@@ -7,6 +7,7 @@ IMAGE_NAME="ruoyu.teacher.api:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-teacher-api"
 NETWORK_NAME="ruoyu-net"
 LISTEN_URL="http://+:5004"
+ADMIN_API_KEY=""
 
 IDENTITY_GRPC_ADDR="ruoyu-identity:5001"
 IDENTITY_HTTP_ADDR="ruoyu-identity:5002"
@@ -15,16 +16,14 @@ MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"
 
 DEPLOYMENT_BASE_PATH="/teacher"
 
-IDENTITY_APP_ID=""
-IDENTITY_APP_SECRET=""
-ADMIN_API_KEY=""
-
 POSTGRES_HOST="ruoyu-postgres"
 POSTGRES_PORT="5432"
 POSTGRES_DB="ruoyu_teacher"
 POSTGRES_USER="postgres"
 POSTGRES_PASSWORD="postgres"
 
+IDENTITY_APP_ID=""
+IDENTITY_APP_SECRET=""
 if [ -z "$IDENTITY_APP_ID" ] || [ -z "$IDENTITY_APP_SECRET" ]; then
     echo "ERROR: IDENTITY_APP_ID and IDENTITY_APP_SECRET must be set."
     echo "Register an app in Identity service and configure these values."

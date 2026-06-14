@@ -15,9 +15,11 @@ using Ruoyu.Study.Student.Service;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var grpcPort = builder.Configuration.GetValue<int?>("Endpoints:Grpc") ?? 5005;
+
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.ListenAnyIP(5005, listenOptions =>
+    options.ListenAnyIP(grpcPort, listenOptions =>
     {
         listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http2;
     });
@@ -127,7 +129,7 @@ if (isPostgreSql)
 var app = builder.Build();
 
 app.Logger.LogInformation("Student Learning Service starting");
-app.Logger.LogInformation("Endpoints: gRPC=5005");
+app.Logger.LogInformation("Endpoints: gRPC={GrpcPort}", grpcPort);
 if (isPostgreSql && !string.IsNullOrEmpty(connectionString))
 {
     var csb = new DbConnectionStringBuilder { ConnectionString = connectionString };
