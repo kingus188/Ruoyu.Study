@@ -1734,63 +1734,6 @@ public class MistakeControllerTests : TestBase
         result.StatusCode.Should().Be(502);
     }
 
-    // ========== CompleteReview tests ==========
-
-    [Fact]
-    public async Task CompleteReview_WithValidRequest_ShouldReturnSuccess()
-    {
-        var request = new CompleteReviewApiRequest { SourceUploadId = "upload-1" };
-
-        _mockMistakeClient
-            .Setup(c => c.CompleteUploadReviewAsync(
-                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.CompleteUploadReviewRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<CancellationToken>()))
-            .Returns(new AsyncUnaryCall<CompleteUploadReviewResponse>(
-                Task.FromResult(new CompleteUploadReviewResponse { Success = true, StudentId = "student-1" }),
-                Task.FromResult(new Metadata()),
-                () => Status.DefaultSuccess,
-                () => new Metadata(),
-                () => { }));
-
-        SetupDeleteUploadRecordAfterReviewMock();
-
-        var result = await _controller.CompleteReview(request, CancellationToken.None) as OkObjectResult;
-
-        result.Should().NotBeNull();
-        var successProp = result.Value!.GetType().GetProperty("success");
-        successProp.Should().NotBeNull();
-        ((bool)successProp!.GetValue(result.Value)!).Should().BeTrue();
-
-        _mockStudentLearningClient.Verify(
-            c => c.DeleteUploadRecordAfterReviewAsync(
-                It.IsAny<StudentProto.DeleteUploadRecordAfterReviewRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
-
-    [Fact]
-    public async Task CompleteReview_WithGrpcError_ShouldReturn502()
-    {
-        var request = new CompleteReviewApiRequest { SourceUploadId = "upload-1" };
-
-        _mockMistakeClient
-            .Setup(c => c.CompleteUploadReviewAsync(
-                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.CompleteUploadReviewRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
-
-        var result = await _controller.CompleteReview(request, CancellationToken.None) as StatusCodeResult;
-
-        result.Should().NotBeNull();
-        result.StatusCode.Should().Be(502);
-    }
-
     // ========== MistakeList additional tests ==========
 
     [Fact]

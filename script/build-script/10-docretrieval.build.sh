@@ -48,7 +48,7 @@ echo "Using Ruoyu.Study.DocRetrieval.Host project"
 echo "Build context: $REPO_ROOT"
 echo "=========================================="
 
-docker build -f "$SCRIPT_DIR/10-docretrieval.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$SCRIPT_DIR/.10-docretrieval.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Unified image built: $IMAGE_NAME"
 

@@ -135,21 +135,21 @@
 
 ## 阶段 5：缩略图方案
 
-- [ ] Task 5.1: Student 服务 `GetPresignedUrl` 支持缩略图
-  - [ ] 更新 Student 服务 docs：记录缩略图生成逻辑
-  - [ ] 实现：当 `size != full` 时，检查 `thumbnails/` 下是否已有缓存缩略图
-  - [ ] 无缓存时：下载原图 → 生成缩略图 → 上传到 `thumbnails/{hash}_{size}.jpg` → 返回预签名 URL
-  - [ ] 有缓存时：直接返回 `thumbnails/` 下文件的预签名 URL
-  - [ ] 补充 UT：首次生成、缓存命中、各种 size 参数等场景
+- [x] Task 5.1: Student 服务 `GetPresignedUrl` 支持缩略图
+  - [x] 更新 Student 服务 docs：记录缩略图生成逻辑
+  - [x] 实现：当 `size != full` 时，检查 `thumbnails/` 下是否已有缓存缩略图
+  - [x] 无缓存时：下载原图 → 生成缩略图 → 上传到 `thumbnails/{hash}_{size}.jpg` → 返回预签名 URL
+  - [x] 有缓存时：直接返回 `thumbnails/` 下文件的预签名 URL
+  - [x] 补充 UT：首次生成、缓存命中、各种 size 参数等场景
 
-- [ ] Task 5.2: Mistake 服务 `GetPresignedUrl` 支持缩略图
-  - [ ] 同 Task 5.1，在 Mistake 服务中实现
-  - [ ] 补充 UT
+- [x] Task 5.2: Mistake 服务 `GetPresignedUrl` 支持缩略图
+  - [x] 同 Task 5.1，在 Mistake 服务中实现
+  - [x] 补充 UT
 
-- [ ] Task 5.3: 验证阶段 5
-  - [ ] `dotnet test` Student 服务全部 UT 通过
-  - [ ] `dotnet test` Mistake 服务全部 UT 通过
-  - [ ] 缩略图首次生成后可缓存命中
+- [x] Task 5.3: 验证阶段 5
+  - [x] `dotnet test` Student 服务全部 UT 通过
+  - [x] `dotnet test` Mistake 服务全部 UT 通过
+  - [x] 缩略图首次生成后可缓存命中
 
 ## 最终验证
 

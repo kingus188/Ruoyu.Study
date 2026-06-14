@@ -11,9 +11,12 @@ using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
 using Ruoyu.Study.Student.Service;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using Xunit;
 using DomainUploadStatus = Ruoyu.Study.Student.Domain.Services.UploadStatus;
 using ProtoUploadStatus = Ruoyu.Study.Student.Contract.Protos.UploadStatus;
+using System.IO;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
 
@@ -57,7 +60,7 @@ public class StudentLearningGrpcServiceTests : IDisposable
 
         var mockMappingService = new Mock<StudentUserMappingDomainService>(null!, null!, null!);
 
-        var mockOpenSubjectService = new Mock<StudentOpenSubjectDomainService>(null!, null!);
+        var mockOpenSubjectService = new Mock<StudentOpenSubjectDomainService>(null!);
 
         return new StudentLearningServiceImpl(
             new ImageUploadDomainService(
@@ -425,6 +428,138 @@ public class StudentLearningGrpcServiceTests : IDisposable
         var response = await service.RemoveImagesFromRecord(request, CreateContext());
 
         Assert.False(response.Success);
+    }
+
+    #endregion
+
+    #region GetPresignedUrl Tests
+
+    private static Stream CreateTestImageStream(int width = 100, int height = 100)
+    {
+        using var image = new Image<Rgb24>(width, height);
+        var stream = new MemoryStream();
+        image.SaveAsJpeg(stream);
+        stream.Position = 0;
+        return stream;
+    }
+
+    [Fact]
+    public async Task GetPresignedUrl_FullSize_ReturnsOriginalUrl()
+    {
+        var service = CreateService();
+        var objectPath = "uploads/test/image.jpg";
+
+        _ossServiceMock.Setup(x => x.ObjectExistsAsync(objectPath)).ReturnsAsync(true);
+        _ossServiceMock.Setup(x => x.GetPresignedUrlAsync(objectPath, 3600)).ReturnsAsync("http://original-url");
+
+        var request = new GetPresignedUrlRequest
+        {
+            ObjectPath = objectPath,
+            Size = "full"
+        };
+
+        var response = await service.GetPresignedUrl(request, CreateContext());
+
+        Assert.Equal("http://original-url", response.Url);
+        Assert.Equal(3600, response.ExpirySeconds);
+        _ossServiceMock.Verify(x => x.DownloadAsync(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetPresignedUrl_EmptySize_ReturnsOriginalUrl()
+    {
+        var service = CreateService();
+        var objectPath = "uploads/test/image.jpg";
+
+        _ossServiceMock.Setup(x => x.ObjectExistsAsync(objectPath)).ReturnsAsync(true);
+        _ossServiceMock.Setup(x => x.GetPresignedUrlAsync(objectPath, 3600)).ReturnsAsync("http://original-url");
+
+        var request = new GetPresignedUrlRequest
+        {
+            ObjectPath = objectPath,
+            Size = ""
+        };
+
+        var response = await service.GetPresignedUrl(request, CreateContext());
+
+        Assert.Equal("http://original-url", response.Url);
+        Assert.Equal(3600, response.ExpirySeconds);
+        _ossServiceMock.Verify(x => x.DownloadAsync(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetPresignedUrl_ThumbnailCached_ReturnsCachedUrl()
+    {
+        var service = CreateService();
+        var objectPath = "uploads/test/image.jpg";
+        var thumbnailPath = "uploads/thumbnails/test/image_small.jpg";
+
+        _ossServiceMock.Setup(x => x.ObjectExistsAsync(objectPath)).ReturnsAsync(true);
+        _ossServiceMock.Setup(x => x.ObjectExistsAsync(thumbnailPath)).ReturnsAsync(true);
+        _ossServiceMock.Setup(x => x.GetPresignedUrlAsync(thumbnailPath, 3600)).ReturnsAsync("http://thumbnail-url");
+
+        var request = new GetPresignedUrlRequest
+        {
+            ObjectPath = objectPath,
+            Size = "small"
+        };
+
+        var response = await service.GetPresignedUrl(request, CreateContext());
+
+        Assert.Equal("http://thumbnail-url", response.Url);
+        Assert.Equal(3600, response.ExpirySeconds);
+        _ossServiceMock.Verify(x => x.DownloadAsync(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetPresignedUrl_ThumbnailNotCached_GeneratesAndReturnsThumbnailUrl()
+    {
+        var service = CreateService();
+        var objectPath = "uploads/test/image.jpg";
+        var thumbnailPath = "uploads/thumbnails/test/image_small.jpg";
+
+        _ossServiceMock.Setup(x => x.ObjectExistsAsync(objectPath)).ReturnsAsync(true);
+        _ossServiceMock.Setup(x => x.ObjectExistsAsync(thumbnailPath)).ReturnsAsync(false);
+        _ossServiceMock.Setup(x => x.DownloadAsync(objectPath)).ReturnsAsync(CreateTestImageStream());
+        _ossServiceMock.Setup(x => x.UploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string>(), OssBucket.Uploads, It.IsAny<string>()))
+            .ReturnsAsync("uploads/thumbnails/test/image_small.jpg");
+        _ossServiceMock.Setup(x => x.GetPresignedUrlAsync(thumbnailPath, 3600)).ReturnsAsync("http://thumbnail-url");
+
+        var request = new GetPresignedUrlRequest
+        {
+            ObjectPath = objectPath,
+            Size = "small"
+        };
+
+        var response = await service.GetPresignedUrl(request, CreateContext());
+
+        Assert.Equal("http://thumbnail-url", response.Url);
+        Assert.Equal(3600, response.ExpirySeconds);
+        _ossServiceMock.Verify(x => x.UploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string>(), OssBucket.Uploads, It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetPresignedUrl_ThumbnailGenerationFails_FallsBackToOriginal()
+    {
+        var service = CreateService();
+        var objectPath = "uploads/test/image.jpg";
+        var thumbnailPath = "uploads/thumbnails/test/image_small.jpg";
+
+        _ossServiceMock.Setup(x => x.ObjectExistsAsync(objectPath)).ReturnsAsync(true);
+        _ossServiceMock.Setup(x => x.ObjectExistsAsync(thumbnailPath)).ReturnsAsync(false);
+        _ossServiceMock.Setup(x => x.DownloadAsync(objectPath)).ThrowsAsync(new Exception("Download failed"));
+        _ossServiceMock.Setup(x => x.GetPresignedUrlAsync(objectPath, 3600)).ReturnsAsync("http://original-url");
+
+        var request = new GetPresignedUrlRequest
+        {
+            ObjectPath = objectPath,
+            Size = "small"
+        };
+
+        var response = await service.GetPresignedUrl(request, CreateContext());
+
+        Assert.Equal("http://original-url", response.Url);
+        Assert.Equal(3600, response.ExpirySeconds);
     }
 
     #endregion

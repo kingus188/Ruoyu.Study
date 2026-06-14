@@ -1,0 +1,13 @@
+- [x] Student 服务 docs 更新：GetPresignedUrl 缩略图生成逻辑、尺寸映射、缓存路径规则
+- [x] Mistake 服务 docs 更新：GetPresignedUrl 缩略图生成逻辑
+- [x] Mistake `mistake.proto` `GetPresignedUrlRequest` 新增 `string size = 3`
+- [x] Student `StudentLearningServiceImpl.GetPresignedUrl` 处理 size 参数（缓存检查→生成→上传→返回URL）
+- [x] Mistake `MistakeServiceImpl.GetPresignedUrl` 处理 size 参数（同上）
+- [x] User Portal `ImageController.GetImage` 传递 size 给 Mistake gRPC
+- [x] Student `GetPresignedUrl` UT：原图请求返回原图 URL
+- [x] Student `GetPresignedUrl` UT：缩略图缓存命中直接返回缓存 URL
+- [x] Student `GetPresignedUrl` UT：缩略图首次生成（下载→缩放→上传→返回URL）
+- [x] Student `GetPresignedUrl` UT：缩略图生成失败降级返回原图 URL
+- [x] Mistake `GetPresignedUrl` UT：同 Student 的 4 个场景
+- [x] `dotnet test` Student 服务全部 UT 通过
+- [x] `dotnet test` Mistake 服务全部 UT 通过

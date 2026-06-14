@@ -242,7 +242,8 @@ public class ImageController : ControllerBase
                     new Ruoyu.Study.Mistake.Contract.Protos.GetPresignedUrlRequest
                     {
                         ObjectPath = objectPath,
-                        ExpirySeconds = 3600
+                        ExpirySeconds = 3600,
+                        Size = sizeStr
                     }, cancellationToken: cancellationToken);
                 presignedUrl = grpcResponse.Url;
             }

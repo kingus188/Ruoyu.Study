@@ -1,5 +1,11 @@
 # 完成审核 (CompleteReview)
 
+> ⚠️ **此功能已移除。** CompleteReview 端点已从 Teacher Portal MistakeController 中删除。审核后编排逻辑已下沉到 Mistake 服务的 gRPC 层，每条审核通过时立即迁移，无需独立的 CompleteReview 步骤。
+
+## 状态
+
+**Removed**
+
 ## 核心用户故事
 
 > 作为教师，我希望完成整个上传记录的审核，以便系统自动清理已处理的图片和记录。

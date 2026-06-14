@@ -36,7 +36,7 @@ if [ -n "$IMAGE_EXISTS" ]; then
 fi
 
 echo "Building image: $IMAGE_NAME"
-docker build -f "$SCRIPT_DIR/05-questionbank.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$SCRIPT_DIR/.05-questionbank.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Image built: $IMAGE_NAME"
 

@@ -37,9 +37,9 @@
 - [x] `grep -r "StudentManagementGrpcService" src/services/ruoyu.student/` 无结果
 - [x] Mistake `mistake.proto` 无 `GetAllReferencedImagePaths` 定义
 - [x] `grep -r "GetAllReferencedImagePaths" src/services/ruoyu.mistake/` 无结果
-- [ ] Student `GetPresignedUrl` 支持 size 参数生成缩略图并缓存到 `thumbnails/`
-- [ ] Mistake `GetPresignedUrl` 支持 size 参数生成缩略图并缓存到 `thumbnails/`
-- [ ] 缩略图首次生成后缓存命中测试通过
+- [x] Student `GetPresignedUrl` 支持 size 参数生成缩略图并缓存到 `thumbnails/`
+- [x] Mistake `GetPresignedUrl` 支持 size 参数生成缩略图并缓存到 `thumbnails/`
+- [x] 缩略图首次生成后缓存命中测试通过
 - [ ] `dotnet test` Student 服务全部 UT 通过
 - [ ] `dotnet test` Mistake 服务全部 UT 通过
 - [ ] `dotnet test` User Portal 全部 UT 通过
