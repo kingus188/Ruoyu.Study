@@ -1,0 +1,53 @@
+- [ ] Student `student.proto` 新增 `StageImage` rpc 及 message 定义
+- [ ] Student `StudentLearningServiceImpl.StageImage` 实现完成
+- [ ] Student `StageImage` UT 通过（正常上传、空数据、超大文件）
+- [ ] Student `student.proto` 新增 `GetPresignedUrl` rpc 及 message 定义
+- [ ] Student `StudentLearningServiceImpl.GetPresignedUrl` 实现完成
+- [ ] Student `GetPresignedUrl` UT 通过（路径存在/不存在、过期时间、size 参数）
+- [ ] Student `student.proto` 新增 `MigrateImagesToMistake` rpc 及 message 定义
+- [ ] Student `StudentLearningServiceImpl.MigrateImagesToMistake` 实现完成
+- [ ] Student `MigrateImagesToMistake` UT 通过（单文件、多文件、源不存在、部分失败）
+- [ ] Mistake `mistake.proto` 新增 `GetPresignedUrl` rpc 及 message 定义
+- [ ] Mistake `MistakeServiceImpl.GetPresignedUrl` 实现完成
+- [ ] Mistake `GetPresignedUrl` UT 通过
+- [ ] Mistake `ReviewMistakeItem` 不再直接调用 `CopyObjectAsync`/`DeleteAsync`，改用 Student gRPC
+- [ ] Mistake `CompleteUploadReview` 不再直接调用 `CopyObjectAsync`/`DeleteAsync`，改用 Student gRPC
+- [ ] `grep -r "CopyObjectAsync\|DeleteAsync" src/services/ruoyu.mistake/` 无结果
+- [ ] User Portal `ImageController.UploadPart` 改为调用 Student gRPC `StageImage`
+- [ ] User Portal `ImageController.GetImage` 改为调用 Student/Mistake gRPC `GetPresignedUrl`，返回 302 Redirect
+- [ ] User Portal `Program.cs` 无 `IOssService`/`S3OssService` 注册
+- [ ] User Portal `start.sh` 无 OSS_* 环境变量
+- [ ] User Portal `appsettings.json` 无 `Oss` 配置节
+- [ ] `grep -r "IOssService" src/user_portal/` 无结果
+- [ ] Teacher Portal `ImageController.GetImage` 改为调用 Student/Mistake gRPC `GetPresignedUrl`，返回 302 Redirect
+- [ ] Teacher Portal `Program.cs` 无 `IOssService`/`S3OssService` 注册
+- [ ] Teacher Portal `start.sh` 无 OSS 环境变量
+- [ ] `grep -r "IOssService" src/teacher_portal/` 无结果
+- [ ] Admin Portal `ImageController.GetImage` 改为调用 Student/Mistake gRPC `GetPresignedUrl`
+- [ ] Admin Portal `MistakeController.MigrateImages` 改为调用 Student gRPC `MigrateImagesToMistake`
+- [ ] Admin Portal `OssAuditWorker.ListOssObjectsPaged` 改为直接调用 `IOssService.ListObjectsAsync`
+- [ ] Admin Portal `OssAuditWorker` Student 路径聚合改为调用通用 gRPC 分页获取后自行聚合
+- [ ] Admin Portal `OssAuditWorker` Mistake 路径聚合改为调用通用 gRPC 分页遍历后自行聚合
+- [ ] Admin Portal `OssUploadRecordController` 改用通用 gRPC + 直接 OSS 操作
+- [ ] Admin Portal `IOssService` 注册保留，配置注释标注权限降级
+- [ ] `grep -r "CopyObjectAsync\|DeleteAsync" src/admin_portal/` 仅在审计清理逻辑中
+- [ ] Student 通用 gRPC 接口支持管理端身份调用（无需 studentId 的场景）
+- [ ] Student `student.proto` 无 `StudentManagementGrpcService` 定义
+- [ ] Student 代码无 `StudentManagementGrpcServiceImpl` 类
+- [ ] `grep -r "StudentManagementGrpcService" src/services/ruoyu.student/` 无结果
+- [ ] Mistake `mistake.proto` 无 `GetAllReferencedImagePaths` 定义
+- [ ] `grep -r "GetAllReferencedImagePaths" src/services/ruoyu.mistake/` 无结果
+- [ ] Student `GetPresignedUrl` 支持 size 参数生成缩略图并缓存到 `thumbnails/`
+- [ ] Mistake `GetPresignedUrl` 支持 size 参数生成缩略图并缓存到 `thumbnails/`
+- [ ] 缩略图首次生成后缓存命中测试通过
+- [ ] `dotnet test` Student 服务全部 UT 通过
+- [ ] `dotnet test` Mistake 服务全部 UT 通过
+- [ ] `dotnet test` User Portal 全部 UT 通过
+- [ ] `dotnet test` Teacher Portal 全部 UT 通过
+- [ ] `dotnet test` Admin Portal 全部 UT 通过
+- [ ] Student 服务 docs 更新（新接口、接口移除、管理端调用支持）
+- [ ] Mistake 服务 docs 更新（新接口、接口移除、审核迁移流程变更）
+- [ ] User Portal docs 更新（图片上传/读取流程变更）
+- [ ] Teacher Portal docs 更新（图片读取流程变更）
+- [ ] Admin Portal docs 更新（审计逻辑变更、凭证权限变更）
+- [ ] `PROJECT.md` 服务间依赖关系和通信矩阵同步更新
