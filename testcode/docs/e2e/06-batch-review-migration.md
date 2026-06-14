@@ -90,7 +90,7 @@ echo "TEACHER_USER_ID=$TEACHER_USER_ID"
 ```bash
 cd /Users/phil/Code/git/Ruoyu.Study
 STUDENT_RESULT=$(grpcurl -plaintext \
-  -import-path backend/ruoyu.student/src/Contract/Protos \
+  -import-path src/services/ruoyu.student/src/Contract/Protos \
   -proto student.proto \
   -d "{\"name\":\"测试学生\",\"grade\":\"GRADE_PRIMARY_3\",\"identityAccountIds\":[\"$STUDENT_USER_ID\"]}" \
   localhost:5005 ruoyu.study.student.v1.StudentManagementGrpcService/CreateStudent)

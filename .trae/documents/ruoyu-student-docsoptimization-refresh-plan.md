@@ -2,9 +2,9 @@
 
 ## Summary
 
-本次任务只聚焦一件事：基于 `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs` 的**当前实际状态**，重新校准并刷新
+本次任务只聚焦一件事：基于 `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs` 的**当前实际状态**，重新校准并刷新
 
-- `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs\DocsOptimizationPlan.md`
+- `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs\DocsOptimizationPlan.md`
 
 目标不是再次推动整套文档重构，而是让该执行文档真实反映“已经完成了什么、还剩什么、哪些旧反馈已经过时”，并在必要时再补一份可交给其他 AI 执行的提示词。
 
@@ -41,7 +41,7 @@
 
 目标文件：
 
-- `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs\DocsOptimizationPlan.md`
+- `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs\DocsOptimizationPlan.md`
 
 计划调整：
 
@@ -94,8 +94,8 @@
 - 以最新的 `DocsOptimizationPlan.md` 现文为基线，不回退到旧版本思路。
 - 只在确有必要时提供给其他 AI 的提示词，避免再生成一份过度泛化的执行说明。
 - 本次不修改业务代码。
-- 本次只允许修改 `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs\DocsOptimizationPlan.md`。
-- `backend\ruoyu.student\docs` 下的其他文档全部只读分析，不在本轮计划内直接修改。
+- 本次只允许修改 `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs\DocsOptimizationPlan.md`。
+- `src/services/ruoyu.student\docs` 下的其他文档全部只读分析，不在本轮计划内直接修改。
 - 如果最终判断无需进一步收口，则不再输出执行提示词，只给结论。
 
 ## Verification Steps

@@ -2,7 +2,7 @@
 
 ## 概要
 
-基于当前 `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs` 的实际状态，主体重构已完成：
+基于当前 `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs` 的实际状态，主体重构已完成：
 
 - 已形成根目录总览层
 - 已形成 `modules/` 非集成功能层
@@ -87,9 +87,9 @@
 ```text
 你现在要在仓库 `d:\Code\Ruoyu.Study` 中，基于最新执行基准文档
 
-`d:\Code\Ruoyu.Study\backend\ruoyu.student\docs\DocsOptimizationPlan.md`
+`d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs\DocsOptimizationPlan.md`
 
-继续完成 `backend\ruoyu.student\docs` 的文档收口与修正工作。
+继续完成 `src/services/ruoyu.student\docs` 的文档收口与修正工作。
 
 注意：这不是从头重构。`modules/`、`Integration/`、`database/` 已经存在，当前任务是“按最新计划完成剩余收口项”。
 
@@ -97,7 +97,7 @@
 一、总目标
 ====================
 
-请根据最新的 `DocsOptimizationPlan.md`，继续整理 `backend\ruoyu.student\docs`，让文档体系达到以下状态：
+请根据最新的 `DocsOptimizationPlan.md`，继续整理 `src/services/ruoyu.student\docs`，让文档体系达到以下状态：
 
 1. 根目录只承担总览、导航和统一事实源入口职责
 2. `modules/` 成为唯一的非集成功能文档层
@@ -127,26 +127,26 @@
 
 先完整阅读以下文件：
 
-- `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs\DocsOptimizationPlan.md`
-- `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs\README.md`
-- `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs\Requirements.md`
-- `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs\Design.md`
-- `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs\database.md`
-- `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs\database\README.md`
-- `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs\Integration\README.md`
-- `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs\Integration\Portals\README.md`
+- `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs\DocsOptimizationPlan.md`
+- `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs\README.md`
+- `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs\Requirements.md`
+- `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs\Design.md`
+- `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs\database.md`
+- `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs\database\README.md`
+- `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs\Integration\README.md`
+- `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs\Integration\Portals\README.md`
 
 同时检查以下目录：
 
-- `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs\modules`
-- `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs\Integration`
-- `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs\database`
+- `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs\modules`
+- `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs\Integration`
+- `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs\database`
 
 并核对数据库事实源相关代码：
 
-- `d:\Code\Ruoyu.Study\backend\ruoyu.student\src\Database\`
-- `d:\Code\Ruoyu.Study\backend\ruoyu.student\src\Domain\`
-- `d:\Code\Ruoyu.Study\backend\ruoyu.student\src\Contract\Protos\student.proto`
+- `d:\Code\Ruoyu.Study\src/services/ruoyu.student\src\Database\`
+- `d:\Code\Ruoyu.Study\src/services/ruoyu.student\src\Domain\`
+- `d:\Code\Ruoyu.Study\src/services/ruoyu.student\src\Contract\Protos\student.proto`
 
 ====================
 四、你需要完成的具体任务
@@ -164,7 +164,7 @@
    - 不允许出现子目录有、总入口没有的情况
 
 2. 为 `modules/` 增加统一入口文档
-   - 新增 `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs\modules\README.md`
+   - 新增 `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs\modules\README.md`
    - 说明本目录是内部业务能力文档层
    - 列出所有当前功能块：
      - StudentProfile
@@ -278,7 +278,7 @@
 
 最终目标：
 
-让 `d:\Code\Ruoyu.Study\backend\ruoyu.student\docs`
+让 `d:\Code\Ruoyu.Study\src/services/ruoyu.student\docs`
 从“主体改造已完成”推进到“入口清晰、边界稳定、旧文档不误导、事实源统一”的可持续维护状态。
 ```
 

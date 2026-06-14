@@ -43,13 +43,13 @@ brew install grpcurl
 | Service | Port(s) | Directory |
 |---------|---------|-----------|
 | MockS3 | 8333 | `.testcode/src/Ruoyu.Study.MockS3Server/` |
-| Identity gRPC | 5001 | `backend/QuantumZhou.Identity/backend/Host/` |
-| Identity HTTP | 5002 | `backend/QuantumZhou.Identity/backend/Host/` |
+| Identity gRPC | 5001 | `src/services/QuantumZhou.Identity/backend/Host/` |
+| Identity HTTP | 5002 | `src/services/QuantumZhou.Identity/backend/Host/` |
 | User Portal | 5003 | `user_portal/backend/` |
 | Teacher Portal | 5004 | `teacher_portal/backend/` |
-| Student gRPC | 5005 | `backend/ruoyu.student/src/Host/` |
-| Mistake gRPC | 5006 | `backend/ruoyu.mistake/src/Host/` |
-| Mistake HTTP | 5007 | `backend/ruoyu.mistake/src/Host/` |
+| Student gRPC | 5005 | `src/services/ruoyu.student/src/Host/` |
+| Mistake gRPC | 5006 | `src/services/ruoyu.mistake/src/Host/` |
+| Mistake HTTP | 5007 | `src/services/ruoyu.mistake/src/Host/` |
 
 ## Step 0: Data Cleanup (Run Before Each Test)
 
@@ -126,13 +126,13 @@ Start each service in a separate terminal. Use `--roll-forward LatestMajor` if o
 cd .testcode/src/Ruoyu.Study.MockS3Server && dotnet run
 
 # Terminal 2: Identity
-cd backend/QuantumZhou.Identity/backend/Host && dotnet run --roll-forward LatestMajor
+cd src/services/QuantumZhou.Identity/backend/Host && dotnet run --roll-forward LatestMajor
 
 # Terminal 3: Student
-cd backend/ruoyu.student/src/Host && dotnet run --roll-forward LatestMajor
+cd src/services/ruoyu.student/src/Host && dotnet run --roll-forward LatestMajor
 
 # Terminal 4: Mistake (use --no-launch-profile to use configured ports 5006/5007)
-cd backend/ruoyu.mistake/src/Host && dotnet run --roll-forward LatestMajor --no-launch-profile
+cd src/services/ruoyu.mistake/src/Host && dotnet run --roll-forward LatestMajor --no-launch-profile
 
 # Terminal 5: User Portal
 cd user_portal/backend && dotnet run --roll-forward LatestMajor
@@ -202,7 +202,7 @@ echo "TEACHER_USER_ID=$TEACHER_USER_ID"
 
 ```bash
 STUDENT_RESULT=$(grpcurl -plaintext \
-  -import-path backend/ruoyu.student/src/Contract/Protos \
+  -import-path src/services/ruoyu.student/src/Contract/Protos \
   -proto student.proto \
   -d "{\"name\":\"测试学生\",\"grade\":\"GRADE_PRIMARY_3\",\"identityAccountIds\":[\"$STUDENT_USER_ID\"]}" \
   localhost:5005 ruoyu.study.student.v1.StudentManagementGrpcService/CreateStudent)
@@ -697,7 +697,7 @@ Value: `test-admin-key-2026` (configured in `teacher_portal/backend/appsettings.
 
 **Debug**: Check Mistake service logs for "Failed to migrate image" or "Error migrating image" messages.
 
-**Fix**: Ensure Student gRPC service (port 5005) is running and accessible from Mistake service. Check `backend/ruoyu.mistake/src/Host/appsettings.json`:
+**Fix**: Ensure Student gRPC service (port 5005) is running and accessible from Mistake service. Check `src/services/ruoyu.mistake/src/Host/appsettings.json`:
 - `StudentManagementService.Address` should be `http://localhost:5005`
 
 ### Issue: After complete-review, original image still exists in `uploads/` in OSS
@@ -728,7 +728,7 @@ curl -s -X PUT http://localhost:5002/api/admin/apps/<APP_ID>/callback \
 
 **Cause**: Mistake service cannot connect to Student service.
 
-**Fix**: Check `backend/ruoyu.mistake/src/Host/appsettings.json`:
+**Fix**: Check `src/services/ruoyu.mistake/src/Host/appsettings.json`:
 - `StudentService.Address` should be `http://localhost:5005`
 - `StudentManagementService.Address` should be `http://localhost:5005`
 
@@ -759,5 +759,5 @@ mkdir -p teacher_portal/backend/data/sqlite
 
 **Fix**: Use `--no-launch-profile` flag when starting Mistake service:
 ```bash
-cd backend/ruoyu.mistake/src/Host && dotnet run --roll-forward LatestMajor --no-launch-profile
+cd src/services/ruoyu.mistake/src/Host && dotnet run --roll-forward LatestMajor --no-launch-profile
 ```

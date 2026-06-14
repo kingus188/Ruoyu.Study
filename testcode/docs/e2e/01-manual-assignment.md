@@ -52,7 +52,7 @@ curl -s -X POST http://localhost:5002/api/admin/users/phone \
 ```bash
 cd /Users/phil/Code/git/Ruoyu.Study
 grpcurl -plaintext \
-  -import-path backend/ruoyu.student/src/Contract/Protos \
+  -import-path src/services/ruoyu.student/src/Contract/Protos \
   -proto student.proto \
   -d "{\"name\":\"测试学生\",\"grade\":\"GRADE_PRIMARY_3\",\"identity_account_ids\":[\"$STUDENT_USER_ID\"]}" \
   localhost:5005 ruoyu.study.student.v1.StudentManagementGrpcService/CreateStudent

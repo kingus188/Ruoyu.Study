@@ -72,12 +72,12 @@
 
 | 序号 | 解决方案路径 | 说明 |
 |------|-------------|------|
-| 1 | `backend/QuantumZhou.Identity/QuantumZhou.Identity.sln` | 身份认证服务 |
-| 2 | `backend/ruoyu.student/Ruoyu.Study.Student.sln` | 学生服务 |
-| 3 | `backend/ruoyu.mistake/Ruoyu.Study.Mistake.sln` | 错题服务 |
-| 4 | `backend/ruoyu.questionBank/Ruoyu.Study.QuestionBank.sln` | 题库服务 |
-| 5 | `backend/ruoyu.homework/Ruoyu.Study.Homework.sln` | 作业服务 |
-| 6 | `backend/ruoyu.vocabulary/Ruoyu.Study.Grpc.Vocabulary.sln` | 词汇服务 |
+| 1 | `src/services/QuantumZhou.Identity/QuantumZhou.Identity.sln` | 身份认证服务 |
+| 2 | `src/services/ruoyu.student/Ruoyu.Study.Student.sln` | 学生服务 |
+| 3 | `src/services/ruoyu.mistake/Ruoyu.Study.Mistake.sln` | 错题服务 |
+| 4 | `src/services/ruoyu.questionBank/Ruoyu.Study.QuestionBank.sln` | 题库服务 |
+| 5 | `src/services/ruoyu.homework/Ruoyu.Study.Homework.sln` | 作业服务 |
+| 6 | `src/services/ruoyu.vocabulary/Ruoyu.Study.Grpc.Vocabulary.sln` | 词汇服务 |
 | 7 | `admin_portal/AdminPortal.sln` | 管理门户 |
 | 8 | `user_portal/UserPortal.sln` | 用户门户 |
 | 9 | `teacher_portal/TeacherPortal.sln` | 教师门户 |
@@ -132,19 +132,19 @@ cd teacher_portal/frontend && npm run build
 | 序号 | 测试项目路径 | 说明 |
 |------|-------------|------|
 | 1 | `admin_portal/test/Admin.WebApi.Tests/` | 管理门户测试 |
-| 2 | `backend/QuantumZhou.Identity/test/QuantumZhou.Identity.Tests/` | 身份认证单元测试 |
-| 3 | `backend/ruoyu.common/test/` | 公共库测试 |
-| 4 | `backend/ruoyu.mistake/test/` | 错题服务测试 |
-| 5 | `backend/ruoyu.questionBank/test/` | 题库服务测试 |
-| 6 | `backend/ruoyu.student/test/` | 学生服务测试 |
-| 7 | `backend/ruoyu.vocabulary/test/` | 词汇服务测试 |
-| 8 | `backend/ruoyu.homework/test/` | 作业服务测试 |
+| 2 | `src/services/QuantumZhou.Identity/test/QuantumZhou.Identity.Tests/` | 身份认证单元测试 |
+| 3 | `src/services/ruoyu.common/test/` | 公共库测试 |
+| 4 | `src/services/ruoyu.mistake/test/` | 错题服务测试 |
+| 5 | `src/services/ruoyu.questionBank/test/` | 题库服务测试 |
+| 6 | `src/services/ruoyu.student/test/` | 学生服务测试 |
+| 7 | `src/services/ruoyu.vocabulary/test/` | 词汇服务测试 |
+| 8 | `src/services/ruoyu.homework/test/` | 作业服务测试 |
 | 9 | `teacher_portal/test/TeacherWebApi.Tests/` | 教师门户测试 |
 
 #### 集成测试项目
 | 序号 | 测试项目路径 | 说明 |
 |------|-------------|------|
-| 1 | `backend/QuantumZhou.Identity/test/QuantumZhou.Identity.IntegrationTests/` | 身份认证集成测试 |
+| 1 | `src/services/QuantumZhou.Identity/test/QuantumZhou.Identity.IntegrationTests/` | 身份认证集成测试 |
 | 2 | `user_portal/test/WebApi.Tests/` | 用户门户集成测试 |
 
 ### 命令

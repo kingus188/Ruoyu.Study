@@ -156,7 +156,7 @@
 dotnet test
 
 # 运行特定项目测试
-cd backend/QuantumZhou.Identity/test
+cd src/services/QuantumZhou.Identity/test
 dotnet test
 
 # 带覆盖率报告

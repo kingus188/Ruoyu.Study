@@ -35,7 +35,7 @@ TEACHER_USER_ID=$(curl -s http://localhost:5002/api/admin/users -b /tmp/identity
 
 # 获取学生实体 ID
 STUDENT_ID=$(grpcurl -plaintext \
-  -import-path backend/ruoyu.student/src/Contract/Protos \
+  -import-path src/services/ruoyu.student/src/Contract/Protos \
   -proto student.proto \
   -d "{\"identityAccountId\":\"$STUDENT_USER_ID\"}" \
   localhost:5005 ruoyu.study.student.v1.StudentManagementGrpcService/GetStudentsByIdentityAccountId | python3 -c "import sys,json; d=json.load(sys.stdin); print(d[\"students\"][0][\"id\"] if d.get(\"students\") else \"\")")
