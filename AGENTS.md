@@ -27,6 +27,7 @@
 - 各项目 `docs/` 下最终只保留一个人工审核文件：`docs/HumanReview.md`。
 - 已解决项必须在本轮内移除；若已无遗留问题，直接删除 `docs/HumanReview.md`。
 - 不要在最终人工审核文件中保留已完成事项、已通过检查、历史整改说明或过程性记录。
+- **批复为空 = 尚未审查，禁止擅自修改代码**。只有人工批复"同意修复"或给出具体修复指示的项，才能动手改代码。
 
 ## 执行规则
 - 能修复的问题直接修复，不只停留在报告层。
@@ -45,6 +46,7 @@
 > - `.agent/rules/execution-baseline-policy.md` — 执行基线
 > - `.agent/rules/human-review-file-policy.md` — 人工审核文件规则
 > - `.agent/rules/docs-structure-policy.md` — docs 结构规则
+> - `.agent/rules/docs-first-policy.md` — 文档先行规则（改代码前必须先改文档）
 
 ### 按任务类型
 
