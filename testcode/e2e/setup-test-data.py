@@ -56,7 +56,7 @@ def main():
     print("\n" + "=" * 60)
     print("  测试账号信息")
     print("=" * 60)
-    print("\n🔑 管理员: admin / Admin@2026")
+    print(f"\n🔑 管理员: admin / {ADMIN_PASSWORD}")
     print(f"👨‍🎓 学生: {STUDENT_PHONE} / {SMS_CODE}")
     print(f"👨‍🏫 教师: {TEACHER_PHONE} / {SMS_CODE}")
 

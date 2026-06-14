@@ -41,7 +41,7 @@ for key in keys:
 ```bash
 curl -s -X POST http://localhost:5002/api/admin/session/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"Admin@2026"}' \
+  -d '{"username":"admin","password":"$ADMIN_BOOTSTRAP_PASSWORD"}' \
   -c /tmp/identity_admin_cookie.txt
 ```
 

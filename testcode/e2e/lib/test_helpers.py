@@ -24,12 +24,12 @@ MOCK_DB_URL = SERVICES["mock_db"]
 USE_MOCK_DB = os.environ.get("USE_MOCK_DB", "true").lower() in ("1", "true", "yes")
 
 ADMIN_USERNAME = "admin"
-ADMIN_PASSWORD = "Admin@2026"
+ADMIN_PASSWORD = os.environ.get("ADMIN_BOOTSTRAP_PASSWORD", "Admin@2026")
 ADMIN_API_KEY = "test-admin-key-2026"
 
 STUDENT_PHONE = "13800001111"
 TEACHER_PHONE = "13800002222"
-SMS_CODE = "666666"
+SMS_CODE = os.environ.get("SMS_BYPASS_CODE", "666666")
 
 USER_TEL = STUDENT_PHONE
 USER_PASSWORD = ""
@@ -92,8 +92,8 @@ def psql(db, query):
     if use_sqlite:
         import sqlite3
         db_path_map = {
-            "ruoyu_study_student": "/Users/phil/Code/git/Ruoyu.Study/backend/ruoyu.student/src/Host/data/student.db",
-            "ruoyu_study_mistake": "/Users/phil/Code/git/Ruoyu.Study/backend/ruoyu.mistake/src/Host/data/mistake.db"
+            "ruoyu_study_student": os.environ.get("STUDENT_DB_PATH", os.path.join(_find_repo_root(), "src/services/ruoyu.student/src/Host/data/student.db")),
+            "ruoyu_study_mistake": os.environ.get("MISTAKE_DB_PATH", os.path.join(_find_repo_root(), "src/services/ruoyu.mistake/src/Host/data/mistake.db"))
         }
         db_path = db_path_map.get(db)
         if not db_path:
@@ -209,7 +209,7 @@ def mockdb_reset(db=None):
 def grpc_call(method, data, proto_path=None):
     if proto_path is None:
         repo_root = os.environ.get("REPO_ROOT", _find_repo_root())
-        proto_path = os.path.join(repo_root, "backend/ruoyu.student/src/Contract/Protos")
+        proto_path = os.path.join(repo_root, "src/services/ruoyu.student/src/Contract/Protos")
     cmd = f'grpcurl -plaintext -import-path {proto_path} -proto student.proto -d \'{json.dumps(data)}\' localhost:5005 {method}'
     code, stdout, stderr = run_cmd(cmd)
     if not stdout:
@@ -372,8 +372,8 @@ def clean_db():
     use_sqlite = os.environ.get("USE_SQLITE", "false").lower() in ("1", "true", "yes")
     if use_sqlite:
         import sqlite3
-        student_db = "/Users/phil/Code/git/Ruoyu.Study/backend/ruoyu.student/src/Host/data/student.db"
-        mistake_db = "/Users/phil/Code/git/Ruoyu.Study/backend/ruoyu.mistake/src/Host/data/mistake.db"
+        student_db = os.environ.get("STUDENT_DB_PATH", os.path.join(_find_repo_root(), "src/services/ruoyu.student/src/Host/data/student.db"))
+        mistake_db = os.environ.get("MISTAKE_DB_PATH", os.path.join(_find_repo_root(), "src/services/ruoyu.mistake/src/Host/data/mistake.db"))
         # Clean student DB
         try:
             conn = sqlite3.connect(student_db)
@@ -413,7 +413,7 @@ def clean_oss():
     use_local_oss = os.environ.get("USE_LOCAL_OSS", "false").lower() in ("1", "true", "yes")
     if use_local_oss:
         import shutil
-        oss_path = os.environ.get("OSS_LOCAL_PATH", "/Users/phil/Code/git/Ruoyu.Study/data/oss")
+        oss_path = os.environ.get("OSS_LOCAL_PATH", os.path.join(_find_repo_root(), "data/oss"))
         if os.path.exists(oss_path):
             shutil.rmtree(oss_path)
         os.makedirs(oss_path, exist_ok=True)
@@ -567,7 +567,7 @@ def upload_staging_image(presigned_data, filename, fixture="test_image.png"):
 def submit_images(student_id, image_paths):
     """Submit uploaded images to create an image_upload_record via gRPC"""
     repo_root = os.environ.get("REPO_ROOT", _find_repo_root())
-    proto_path = os.path.join(repo_root, "backend/ruoyu.student/src/Contract/Protos")
+    proto_path = os.path.join(repo_root, "src/services/ruoyu.student/src/Contract/Protos")
     method = "ruoyu.study.student.v1.StudentLearningGrpcService/UploadImagesByPaths"
     data = json.dumps({"student_id": student_id, "staging_paths": image_paths})
     cmd = f'grpcurl -plaintext -import-path {proto_path} -proto student.proto -d \'{data}\' localhost:5005 {method}'

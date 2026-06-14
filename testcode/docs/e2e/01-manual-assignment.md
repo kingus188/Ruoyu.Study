@@ -25,11 +25,11 @@ psql -h localhost -p 5432 -U phil -d ruoyu_study_mistake -c "DELETE FROM mistake
 ---
 
 ### 1. 创建账号（如需要）
-用 `admin`/`Admin@2026` 登录 Identity 服务后台：
+用 `admin`/`$ADMIN_BOOTSTRAP_PASSWORD` 登录 Identity 服务后台：
 ```bash
 curl -s -X POST http://localhost:5002/api/admin/session/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"Admin@2026"}' \
+  -d '{"username":"admin","password":"$ADMIN_BOOTSTRAP_PASSWORD"}' \
   -c /tmp/identity_admin_cookie.txt
 ```
 

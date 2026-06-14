@@ -156,7 +156,7 @@ Expected: All 8 ports should be in LISTEN state.
 ```bash
 curl -s -X POST http://localhost:5002/api/admin/session/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"Admin@2026"}' \
+  -d '{"username":"admin","password":"$ADMIN_BOOTSTRAP_PASSWORD"}' \
   -c /tmp/identity_admin_cookie.txt
 ```
 
@@ -641,7 +641,7 @@ psql -h localhost -p 5432 -U phil -d ruoyu_study_student \
 |------|-------|----------|-----------------|-------------------|
 | Student | 13800001111 | 666666 | (from Step 2.2) | (from Step 3) |
 | Teacher | 13800002222 | 666666 | (from Step 2.3) | N/A |
-| Admin | admin/Admin@2026 | N/A | (bootstrap) | N/A |
+| Admin | admin/$ADMIN_BOOTSTRAP_PASSWORD | N/A | (bootstrap) | N/A |
 
 ### Identity App Registration
 
