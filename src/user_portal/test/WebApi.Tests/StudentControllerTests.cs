@@ -20,7 +20,7 @@ public class StudentControllerTests : TestBase
         SetupAuthenticatedClient();
         var mockResponse = new BoolResponse { Success = true };
 
-        Factory.MockStudentManagementClient
+        Factory.MockStudentClient
             .Setup(c => c.SetDefaultStudentAsync(
                 It.IsAny<SetDefaultStudentRequest>(),
                 It.IsAny<Metadata>(),
@@ -80,7 +80,7 @@ public class StudentControllerTests : TestBase
     {
         // Arrange
         SetupAuthenticatedClient();
-        Factory.MockStudentManagementClient
+        Factory.MockStudentClient
             .Setup(c => c.SetDefaultStudentAsync(
                 It.IsAny<SetDefaultStudentRequest>(),
                 It.IsAny<Metadata>(),
@@ -107,7 +107,7 @@ public class StudentControllerTests : TestBase
         SetupAuthenticatedClient();
         var mockResponse = new BoolResponse { Success = false, ErrorMessage = "学生不存在" };
 
-        Factory.MockStudentManagementClient
+        Factory.MockStudentClient
             .Setup(c => c.SetDefaultStudentAsync(
                 It.IsAny<SetDefaultStudentRequest>(),
                 It.IsAny<Metadata>(),

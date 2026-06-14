@@ -29,7 +29,7 @@ public class UploadRecordControllerTests : TestBase
             CreatedAt = "2024-01-01",
         });
 
-        Factory.MockStudentLearningClient
+        Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordsAsync(
                 It.IsAny<GetUploadRecordsRequest>(),
                 It.IsAny<Metadata>(),
@@ -67,7 +67,7 @@ public class UploadRecordControllerTests : TestBase
             TotalCount = 0,
         };
 
-        Factory.MockStudentLearningClient
+        Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordsAsync(
                 It.IsAny<GetUploadRecordsRequest>(),
                 It.IsAny<Metadata>(),
@@ -94,7 +94,7 @@ public class UploadRecordControllerTests : TestBase
             CreatedAt = "2024-01-01",
         };
 
-        Factory.MockStudentLearningClient
+        Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordAsync(
                 It.IsAny<GetUploadRecordRequest>(),
                 It.IsAny<Metadata>(),
@@ -116,7 +116,7 @@ public class UploadRecordControllerTests : TestBase
         SetupAuthenticatedClient();
         var mockResponse = new BoolResponse { Success = true };
 
-        Factory.MockStudentLearningClient
+        Factory.MockStudentClient
             .Setup(c => c.DeleteUploadRecordAsync(
                 It.IsAny<DeleteUploadRecordRequest>(),
                 It.IsAny<Metadata>(),
@@ -144,7 +144,7 @@ public class UploadRecordControllerTests : TestBase
             RemainingImageCount = 1,
         };
 
-        Factory.MockStudentLearningClient
+        Factory.MockStudentClient
             .Setup(c => c.RemoveImageFromRecordAsync(
                 It.IsAny<RemoveImageFromRecordRequest>(),
                 It.IsAny<Metadata>(),
@@ -177,7 +177,7 @@ public class UploadRecordControllerTests : TestBase
             Record = recordDto,
         };
 
-        Factory.MockStudentLearningClient
+        Factory.MockStudentClient
             .Setup(c => c.AppendImagesToRecordAsync(
                 It.IsAny<AppendImagesToRecordRequest>(),
                 It.IsAny<Metadata>(),
@@ -208,7 +208,7 @@ public class UploadRecordControllerTests : TestBase
         mockResponse.Items.Add(new UploadRecordDto { Id = "r3", Status = UploadStatus.UnderReview, CreatedAt = "2024-01-01" });
         mockResponse.Items.Add(new UploadRecordDto { Id = "r4", Status = UploadStatus.Failed, CreatedAt = "2024-01-04" });
 
-        Factory.MockStudentLearningClient
+        Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordsAsync(
                 It.IsAny<GetUploadRecordsRequest>(),
                 It.IsAny<Metadata>(),
@@ -268,7 +268,7 @@ public class UploadRecordControllerTests : TestBase
     {
         // Arrange
         SetupAuthenticatedClient();
-        Factory.MockStudentLearningClient
+        Factory.MockStudentClient
             .Setup(c => c.AppendImagesToRecordAsync(
                 It.IsAny<AppendImagesToRecordRequest>(),
                 It.IsAny<Metadata>(),
@@ -297,7 +297,7 @@ public class UploadRecordControllerTests : TestBase
         SetupAuthenticatedClient();
         var mockResponse = new BoolResponse { Success = false, ErrorMessage = "记录已锁定" };
 
-        Factory.MockStudentLearningClient
+        Factory.MockStudentClient
             .Setup(c => c.DeleteUploadRecordAsync(
                 It.IsAny<DeleteUploadRecordRequest>(),
                 It.IsAny<Metadata>(),
@@ -319,7 +319,7 @@ public class UploadRecordControllerTests : TestBase
     {
         // Arrange
         SetupAuthenticatedClient();
-        Factory.MockStudentLearningClient
+        Factory.MockStudentClient
             .Setup(c => c.DeleteUploadRecordAsync(
                 It.IsAny<DeleteUploadRecordRequest>(),
                 It.IsAny<Metadata>(),
@@ -341,7 +341,7 @@ public class UploadRecordControllerTests : TestBase
     {
         // Arrange
         SetupAuthenticatedClient();
-        Factory.MockStudentLearningClient
+        Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordsAsync(
                 It.IsAny<GetUploadRecordsRequest>(),
                 It.IsAny<Metadata>(),
@@ -361,7 +361,7 @@ public class UploadRecordControllerTests : TestBase
     {
         // Arrange
         SetupAuthenticatedClient();
-        Factory.MockStudentLearningClient
+        Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordAsync(
                 It.IsAny<GetUploadRecordRequest>(),
                 It.IsAny<Metadata>(),

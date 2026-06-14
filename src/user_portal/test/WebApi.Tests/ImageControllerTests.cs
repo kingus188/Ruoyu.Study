@@ -31,7 +31,7 @@ public class ImageControllerTests : TestBase
         StagingPath = "uploads/staging/test-part/upload.jpg"
     };
 
-    Factory.MockStudentLearningClient
+    Factory.MockStudentClient
         .Setup(x => x.StageImageAsync(
             It.IsAny<StageImageRequest>(),
             It.IsAny<Metadata>(),
@@ -70,7 +70,7 @@ public class ImageControllerTests : TestBase
       }
     };
 
-    Factory.MockStudentLearningClient
+    Factory.MockStudentClient
         .Setup(x => x.UploadImagesByPathsAsync(
             It.IsAny<UploadImagesByPathsRequest>(),
             It.IsAny<Metadata>(),
@@ -135,7 +135,7 @@ public class ImageControllerTests : TestBase
       Exists = false
     });
 
-    Factory.MockStudentLearningClient
+    Factory.MockStudentClient
         .Setup(x => x.CheckImagesExistAsync(
             It.IsAny<CheckImagesExistRequest>(),
             It.IsAny<Metadata>(),
@@ -166,7 +166,7 @@ public class ImageControllerTests : TestBase
             Url = "https://oss.example.com/uploads/test/image.jpg?signature=abc"
         };
 
-        Factory.MockStudentLearningClient
+        Factory.MockStudentClient
             .Setup(x => x.GetPresignedUrlAsync(
                 It.IsAny<Ruoyu.Study.Student.Contract.Protos.GetPresignedUrlRequest>(),
                 It.IsAny<Metadata>(),
@@ -266,7 +266,7 @@ public class ImageControllerTests : TestBase
             PartIds = new List<string> { "part1" }
         };
 
-        Factory.MockStudentLearningClient
+        Factory.MockStudentClient
             .Setup(x => x.UploadImagesByPathsAsync(
                 It.IsAny<UploadImagesByPathsRequest>(),
                 It.IsAny<Metadata>(),
@@ -366,7 +366,7 @@ public class ImageControllerTests : TestBase
         // Arrange
         var testImagePath = "uploads/test/image.jpg";
 
-        Factory.MockStudentLearningClient
+        Factory.MockStudentClient
             .Setup(x => x.GetPresignedUrlAsync(
                 It.IsAny<Ruoyu.Study.Student.Contract.Protos.GetPresignedUrlRequest>(),
                 It.IsAny<Metadata>(),

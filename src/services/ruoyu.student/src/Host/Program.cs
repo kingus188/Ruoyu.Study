@@ -133,7 +133,6 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.MapGrpcService<StudentLearningServiceImpl>();
-app.MapGrpcService<StudentManagementGrpcServiceImpl>();
 app.MapGrpcHealthChecksService();
 
 app.MapGet("/", () => "Student Learning gRPC Service is running.");

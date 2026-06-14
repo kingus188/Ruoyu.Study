@@ -82,7 +82,7 @@ public class AuthControllerTests : TestBase
       IsDefault = true
     });
 
-    Factory.MockStudentManagementClient
+    Factory.MockStudentClient
         .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
             It.IsAny<GetStudentsByAccountIdRequest>(),
             It.IsAny<Metadata>(),
@@ -118,7 +118,7 @@ public class AuthControllerTests : TestBase
       IsDefault = true
     });
 
-    Factory.MockStudentManagementClient
+    Factory.MockStudentClient
         .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
             It.IsAny<GetStudentsByAccountIdRequest>(),
             It.IsAny<Metadata>(),
@@ -233,7 +233,7 @@ public class AuthControllerTests : TestBase
                 It.IsAny<CancellationToken>()))
             .Returns(GrpcMockHelper.CreateAsyncUnaryCall(tokenResponse));
 
-        Factory.MockStudentManagementClient
+        Factory.MockStudentClient
             .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
                 It.IsAny<GetStudentsByAccountIdRequest>(),
                 It.IsAny<Metadata>(),
@@ -272,7 +272,7 @@ public class AuthControllerTests : TestBase
         // Arrange
         SetupAuthenticatedClient();
 
-        Factory.MockStudentManagementClient
+        Factory.MockStudentClient
             .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
                 It.IsAny<GetStudentsByAccountIdRequest>(),
                 It.IsAny<Metadata>(),

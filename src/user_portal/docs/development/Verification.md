@@ -50,7 +50,7 @@ curl http://localhost:5003/api/auth/me \
 # 预期: 200, 含 userId、students 列表
 ```
 
-### 5. 图片上传（需认证，需 Student Service + OSS）
+### 5. 图片上传（需认证，需 Student Service）
 
 ```bash
 # 上传片段

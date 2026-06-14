@@ -10,11 +10,11 @@ namespace TeacherWebApi.Controllers;
 [ApiController]
 public class StudentController : ControllerBase
 {
-    private readonly StudentManagementGrpcService.StudentManagementGrpcServiceClient _studentClient;
+    private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
     private readonly ILogger<StudentController> _logger;
 
     public StudentController(
-        StudentManagementGrpcService.StudentManagementGrpcServiceClient studentClient,
+        StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
         ILogger<StudentController> logger)
     {
         _studentClient = studentClient;

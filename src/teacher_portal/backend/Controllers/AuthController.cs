@@ -14,14 +14,14 @@ namespace TeacherWebApi.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly AuthGrpcService.AuthGrpcServiceClient _authClient;
-    private readonly StudentManagementGrpcService.StudentManagementGrpcServiceClient _studentClient;
+    private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
     private readonly TeacherDbService _teacherDb;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         AuthGrpcService.AuthGrpcServiceClient authClient,
-        StudentManagementGrpcService.StudentManagementGrpcServiceClient studentClient,
+        StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
         TeacherDbService teacherDb,
         IConfiguration configuration,
         ILogger<AuthController> logger)

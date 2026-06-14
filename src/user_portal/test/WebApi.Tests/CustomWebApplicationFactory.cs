@@ -15,8 +15,7 @@ namespace WebApi.Tests;
 public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 {
     public Mock<AuthGrpcService.AuthGrpcServiceClient> MockAuthClient { get; } = new();
-    public Mock<StudentLearningGrpcService.StudentLearningGrpcServiceClient> MockStudentLearningClient { get; } = new();
-    public Mock<StudentManagementGrpcService.StudentManagementGrpcServiceClient> MockStudentManagementClient { get; } = new();
+    public Mock<StudentLearningGrpcService.StudentLearningGrpcServiceClient> MockStudentClient { get; } = new();
     public Mock<MistakeGrpcService.MistakeGrpcServiceClient> MockMistakeClient { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -27,10 +26,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.AddSingleton(MockAuthClient.Object);
 
             services.RemoveAll(typeof(StudentLearningGrpcService.StudentLearningGrpcServiceClient));
-            services.AddSingleton(MockStudentLearningClient.Object);
-
-            services.RemoveAll(typeof(StudentManagementGrpcService.StudentManagementGrpcServiceClient));
-            services.AddSingleton(MockStudentManagementClient.Object);
+            services.AddSingleton(MockStudentClient.Object);
 
             services.RemoveAll(typeof(MistakeGrpcService.MistakeGrpcServiceClient));
             services.AddSingleton(MockMistakeClient.Object);

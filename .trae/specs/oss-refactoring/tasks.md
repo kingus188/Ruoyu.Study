@@ -44,7 +44,7 @@
 
 - [ ] Task 2.3: 验证阶段 2
   - [ ] `dotnet test` Mistake 服务全部 UT 通过
-  - [ ] Mistake 代码中无 `CopyObjectAsync`/`DeleteAsync` 直接调用（`grep` 验证）
+  - [ ] Mistake 生产代码中无 `CopyObjectAsync`/`DeleteAsync` 直接调用（已确认生产代码清除，仅测试文件残留需更新）
 
 ## 阶段 3：User/Teacher Portal 去除 IOssService 依赖
 
@@ -66,9 +66,9 @@
   - [x] 移除 `IOssService`/`ThumbnailService` 依赖
   - [ ] 补充 UT
 
-- [ ] Task 3.4: Teacher Portal 移除 OSS 配置
+- [x] Task 3.4: Teacher Portal 移除 OSS 配置
   - [x] `Program.cs`：移除 `IOssService`/`S3OssService` 注册
-  - [ ] `start.sh`：移除 OSS 环境变量
+  - [x] `start.sh`：移除 OSS 环境变量
   - [x] 移除或改造 `ThumbnailService.cs`
 
 - [ ] Task 3.5: 验证阶段 3
@@ -84,10 +84,10 @@
   - [ ] 修改 `ImageController.GetImage`：调用 Student/Mistake gRPC `GetPresignedUrl`，返回 302 Redirect
   - [ ] 补充 UT
 
-- [ ] Task 4.2: Admin Portal `MistakeController` 改用 gRPC
-  - [ ] 更新 Admin Portal docs：记录迁移流程变更
-  - [ ] 修改 `MistakeController.MigrateImages`：改用 Student gRPC `MigrateToMistake`
-  - [ ] 移除 `IOssService` 的 CopyObject/Delete 直接调用
+- [x] Task 4.2: Admin Portal `MistakeController` 改用 gRPC
+  - [x] 更新 Admin Portal docs：记录迁移流程变更
+  - [x] 修改 `MistakeController.MigrateImages`：改用 Student gRPC `MigrateToMistake`
+  - [x] 移除 `IOssService` 的 CopyObject/Delete 直接调用
   - [ ] 补充 UT
 
 - [ ] Task 4.3: Admin Portal `OssAuditWorker` 改为直接读 OSS + 通用 gRPC 聚合

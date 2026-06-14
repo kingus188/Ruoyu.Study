@@ -28,11 +28,16 @@ User Portal 是面向学生用户的 BFF（Backend for Frontend）服务，为 V
   |   Identity   |  |   Student    |  |   Mistake    |
   |   Service    |  |   Service    |  |   Service    |
   +--------------+  +------+-------+  +--------------+
-                           |
-                    +------v-------+
-                    |  OSS (S3/    |
-                    |  MinIO/Local)|
-                    +--------------+
+                           |                |
+                    +------v-------+        |
+                    |  OSS (S3/    |        |
+                    |  MinIO/Local)|        |
+                    +--------------+        |
+                                            |
+                                     +------v-------+
+                                     |  OSS (S3/    |
+                                     |  MinIO/Local)|
+                                     +--------------+
 
           +------------+
           |  Teacher   |
@@ -60,11 +65,12 @@ User Portal 是面向学生用户的 BFF（Backend for Frontend）服务，为 V
 | Student Service (Management) | gRPC: localhost:5005 | gRPC | 学生信息查询、默认学生设置 |
 | Mistake Service | gRPC: localhost:5006 | gRPC | 错题查询与删除 |
 | Teacher Portal | HTTP: localhost:5004 | HTTP (X-Admin-Key) | 教师身份检查 |
-| OSS (SeaweedFS/MinIO/Local) | 配置决定 | S3 API / 本地文件系统 | 图片存储与读取 |
+
+> OSS 访问由 Student Service 和 Mistake Service 内部代理，User Portal 不直接连接 OSS。
 
 ## 服务边界
 
 - User Portal **不持有任何数据库**，所有数据由下游服务管理
 - User Portal **不做业务逻辑决策**，仅做请求路由、格式转换和横切处理
-- User Portal **负责**：JWT 认证校验、CORS、图片缩略图生成、OSS 代理读写、枚举映射
+- User Portal **负责**：JWT 认证校验、CORS、图片缩略图生成、枚举映射
 - User Portal **不负责**：数据持久化、业务规则校验（由下游服务负责）

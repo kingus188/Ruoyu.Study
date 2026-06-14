@@ -53,6 +53,12 @@ public class StudentLearningGrpcServiceTests : IDisposable
         mockDispatcher.Setup(x => x.IsHomeworkServiceAvailableAsync()).ReturnsAsync(true);
         mockDispatcher.Setup(x => x.IsMistakeServiceAvailableAsync()).ReturnsAsync(true);
 
+        var mockProfileService = new Mock<StudentProfileDomainService>(null!, null!, null!);
+
+        var mockMappingService = new Mock<StudentUserMappingDomainService>(null!, null!, null!);
+
+        var mockOpenSubjectService = new Mock<StudentOpenSubjectDomainService>(null!, null!);
+
         return new StudentLearningServiceImpl(
             new ImageUploadDomainService(
                 _uploadRecordRepo,
@@ -61,7 +67,14 @@ public class StudentLearningGrpcServiceTests : IDisposable
                 _ossServiceMock.Object,
                 Mock.Of<IUploadAnalysisQueue>(),
                 Microsoft.Extensions.Options.Options.Create(new VlAnalyzerOptions()),
-                Mock.Of<Microsoft.Extensions.Logging.ILogger<ImageUploadDomainService>>()));
+                Mock.Of<Microsoft.Extensions.Logging.ILogger<ImageUploadDomainService>>()),
+            mockProfileService.Object,
+            mockMappingService.Object,
+            mockOpenSubjectService.Object,
+            _uploadRecordRepo,
+            _unitOfWork,
+            _ossServiceMock.Object,
+            Mock.Of<Microsoft.Extensions.Logging.ILogger<StudentLearningServiceImpl>>());
     }
 
     private async Task<ImageUploadRecordModel> SeedRecordAsync(string studentId, List<string> paths, int status = 1)

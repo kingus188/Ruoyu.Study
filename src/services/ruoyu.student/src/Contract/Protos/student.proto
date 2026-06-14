@@ -55,43 +55,11 @@ enum UploadStatus {
   RETURNED = 5;    // 已退回（教师手动退回）
 }
 
-enum OssBucket {
-  OSS_BUCKET_UNSPECIFIED = 0;
-  MISTAKES = 1;
-  UPLOADS = 2;
-  QUESTIONS = 3;
-}
-
 // ========== Service Definition ==========
 
-// 学习端服务：面向 user_portal、teacher_portal 和 mistake 服务
+// 通用服务：面向 user_portal、teacher_portal、admin_portal 和 mistake 服务
 service StudentLearningGrpcService {
 
-  // Image Upload
-  rpc UploadImages(UploadImagesRequest) returns (UploadImagesResponse);
-  rpc UploadImagesByPaths(UploadImagesByPathsRequest) returns (UploadImagesResponse);
-  rpc GetUploadRecord(GetUploadRecordRequest) returns (UploadRecordDto);
-  rpc GetUploadRecords(GetUploadRecordsRequest) returns (UploadRecordsPageResult);
-  rpc DeleteUploadRecord(DeleteUploadRecordRequest) returns (BoolResponse);
-  rpc RemoveImageFromRecord(RemoveImageFromRecordRequest) returns (RemoveImageFromRecordResponse);
-  rpc RemoveImagesFromRecord(RemoveImagesFromRecordRequest) returns (RemoveImagesFromRecordResponse);
-  rpc CheckImagesExist(CheckImagesExistRequest) returns (CheckImagesExistResponse);
-  rpc AppendImagesToRecord(AppendImagesToRecordRequest) returns (AppendImagesToRecordResponse);
-  rpc MarkUploadRecordUnderReview(MarkUploadRecordUnderReviewRequest) returns (BoolResponse);
-  rpc CreateReturnedRecord(CreateReturnedRecordRequest) returns (UploadImagesResponse);
-  rpc ResetUploadRecordStatus(ResetUploadRecordStatusRequest) returns (BoolResponse);
-  rpc MarkUploadRecordAsReturned(MarkUploadRecordAsReturnedRequest) returns (BoolResponse);
-  rpc DeleteUploadRecordAfterReview(DeleteUploadRecordAfterReviewRequest) returns (BoolResponse);
-  rpc RotateUploadImage(RotateUploadImageRequest) returns (BoolResponse); // 旋转单张图片
-
-  // OSS 代理接口（供 BFF 层调用，避免 BFF 直接持有 OSS 凭证）
-  rpc StageImage(StageImageRequest) returns (StageImageResponse);
-  rpc GetPresignedUrl(GetPresignedUrlRequest) returns (PresignedUrlResponse);
-  rpc MigrateImagesToMistake(MigrateImagesToMistakeRequest) returns (MigrateImagesToMistakeResponse);
-}
-
-// 管理端服务：仅供 admin_portal 调用
-service StudentManagementGrpcService {
   // Student CRUD
   rpc CreateStudent(CreateStudentRequest) returns (StudentDto);
   rpc GetStudent(GetStudentRequest) returns (StudentDto);
@@ -111,23 +79,30 @@ service StudentManagementGrpcService {
   rpc SetStudentOpenSubjects(SetOpenSubjectsRequest) returns (BoolResponse);
   rpc GetAvailableSubjects(Empty) returns (AvailableSubjectsResponse);
 
-  // OSS Data Query
-  rpc ListOssObjects(ListOssObjectsRequest) returns (ListOssObjectsResponse);
-  rpc GetRegisteredOssPaths(Empty) returns (GetRegisteredOssPathsResponse);
-  rpc DeleteOssObject(DeleteOssObjectRequest) returns (BoolResponse);
-  rpc MoveOssObject(MoveOssObjectRequest) returns (MoveOssObjectResponse);
+  // Image Upload
+  rpc UploadImages(UploadImagesRequest) returns (UploadImagesResponse);
+  rpc UploadImagesByPaths(UploadImagesByPathsRequest) returns (UploadImagesResponse);
+  rpc GetUploadRecord(GetUploadRecordRequest) returns (UploadRecordDto);
+  rpc GetUploadRecords(GetUploadRecordsRequest) returns (UploadRecordsPageResult);
+  rpc DeleteUploadRecord(DeleteUploadRecordRequest) returns (BoolResponse);
+  rpc RemoveImageFromRecord(RemoveImageFromRecordRequest) returns (RemoveImageFromRecordResponse);
+  rpc RemoveImagesFromRecord(RemoveImagesFromRecordRequest) returns (RemoveImagesFromRecordResponse);
+  rpc CheckImagesExist(CheckImagesExistRequest) returns (CheckImagesExistResponse);
+  rpc AppendImagesToRecord(AppendImagesToRecordRequest) returns (AppendImagesToRecordResponse);
+  rpc MarkUploadRecordUnderReview(MarkUploadRecordUnderReviewRequest) returns (BoolResponse);
+  rpc CreateReturnedRecord(CreateReturnedRecordRequest) returns (UploadImagesResponse);
+  rpc ResetUploadRecordStatus(ResetUploadRecordStatusRequest) returns (BoolResponse);
+  rpc MarkUploadRecordAsReturned(MarkUploadRecordAsReturnedRequest) returns (BoolResponse);
+  rpc DeleteUploadRecordAfterReview(DeleteUploadRecordAfterReviewRequest) returns (BoolResponse);
+  rpc RotateUploadImage(RotateUploadImageRequest) returns (BoolResponse); // 旋转单张图片
 
-  // 获取上传记录列表（管理员用）
+  // 获取上传记录列表（支持无 studentId 的分页查询，供管理端使用）
   rpc GetAllUploadRecords(GetAllUploadRecordsRequest) returns (UploadRecordsPageResult);
 
-  // 管理端上传记录管理
-  rpc AdminDeleteUploadRecord(AdminDeleteUploadRecordRequest) returns (BoolResponse);
-  rpc AdminResetUploadRecordStatus(AdminResetUploadRecordStatusRequest) returns (BoolResponse);
-  rpc AdminRemoveImageFromRecord(AdminRemoveImageFromRecordRequest) returns (RemoveImagesFromRecordResponse);
-  rpc AdminCompleteUploadReviewAsUnderReview(AdminCompleteUploadReviewRequest) returns (BoolResponse);
-
-  // 手动触发 VL 图片分析（管理员调试用，不提交错题，仅返回分析结果）
-  rpc AnalyzeUploadRecord(AnalyzeUploadRecordRequest) returns (AnalyzeUploadRecordResponse);
+  // OSS 代理接口（供 BFF 层调用，避免 BFF 直接持有 OSS 凭证）
+  rpc StageImage(StageImageRequest) returns (StageImageResponse);
+  rpc GetPresignedUrl(GetPresignedUrlRequest) returns (PresignedUrlResponse);
+  rpc MigrateImagesToMistake(MigrateImagesToMistakeRequest) returns (MigrateImagesToMistakeResponse);
 }
 
 
@@ -412,89 +387,11 @@ message RotateUploadImageRequest {
   int32 rotation = 4; // 旋转角度：90, 180, 270（顺时针）或 -90（逆时针）
 }
 
-// ========== OSS Data Query Messages ==========
-message OssObjectInfo {
-  string object_path = 1;
-  int64 size = 2;
-  int64 last_modified = 3;
-}
-
-message ListOssObjectsRequest {
-  OssBucket bucket = 1;
-  string prefix = 2;
-}
-
-message ListOssObjectsResponse {
-  repeated OssObjectInfo objects = 1;
-}
-
-message GetRegisteredOssPathsResponse {
-  repeated string paths = 1;
-}
-
-message DeleteOssObjectRequest {
-  string object_path = 1;
-}
-
-message MoveOssObjectRequest {
-  string source_path = 1;
-  OssBucket dest_bucket = 2;
-}
-
-message MoveOssObjectResponse {
-  bool success = 1;
-  string error_message = 2;
-  string new_path = 3;
-}
-
 message GetAllUploadRecordsRequest {
   int32 page = 1;
   int32 page_size = 2;
   UploadStatus status = 3;
   string student_id = 4;
-}
-
-// ========== Admin Upload Record Management Messages ==========
-message AdminDeleteUploadRecordRequest {
-  string record_id = 1;
-  bool delete_oss_files = 2;
-}
-
-message AdminResetUploadRecordStatusRequest {
-  string record_id = 1;
-  UploadStatus target_status = 2;
-}
-
-message AdminRemoveImageFromRecordRequest {
-  string record_id = 1;
-  repeated string image_paths = 2;
-}
-
-message AdminCompleteUploadReviewRequest {
-  string record_id = 1;
-}
-
-// ========== VL Analysis Messages ==========
-
-message AnalyzeUploadRecordRequest {
-  string record_id = 1;
-}
-
-message AnalyzeImageGroup {
-  repeated int32 image_indices = 1;
-  int32 subject = 2;
-  int32 grade = 3;
-  string description = 4;
-}
-
-message AnalyzeUploadRecordResponse {
-  bool success = 1;
-  string error_message = 2;
-  string raw_response = 3;
-  repeated AnalyzeImageGroup groups = 4;
-  bool skipped = 5;
-  string prompt = 6;
-  repeated string compressed_images = 7;
 }
 
 // ========== OSS Proxy Messages ==========

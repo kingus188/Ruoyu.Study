@@ -32,22 +32,8 @@ dotnet restore
 | TeacherPortal:InternalUrl | http://localhost:5004 | Teacher Portal 内部地址 |
 | TeacherPortal:AdminApiKey | (空) | 为空时 check-teacher 返回 false |
 | Cors:AllowedOrigins | localhost:5173, 5174 | 允许的前端源 |
-| Oss:Endpoint | localhost:8333 | OSS 端点 |
 
-### 3. OSS 配置
-
-两种模式：
-
-**S3 模式（默认）**：需要运行 SeaweedFS/MinIO 在 `localhost:8333`。
-
-**本地文件模式**：设置环境变量即可，无需 S3 服务：
-
-```bash
-export USE_LOCAL_OSS=1
-export OSS_LOCAL_PATH=data/oss  # 可选，默认 data/oss
-```
-
-### 4. 下游服务
+### 3. 下游服务
 
 本地开发需要以下服务运行：
 
@@ -57,9 +43,8 @@ export OSS_LOCAL_PATH=data/oss  # 可选，默认 data/oss
 | Student Service | 5005 (gRPC) | 是 | 学生/图片/上传记录 |
 | Mistake Service | 5006 (gRPC) | 是 | 错题管理 |
 | Teacher Portal | 5004 (HTTP) | 否 | 教师检查（AdminApiKey 为空时自动降级） |
-| OSS (SeaweedFS/MinIO) | 8333 | 否* | 图片存储（可用 USE_LOCAL_OSS=1 替代） |
 
-> *如果使用 `USE_LOCAL_OSS=1`，则不需要 S3 兼容存储。
+> OSS 访问通过 Student/Mistake gRPC 服务代理（StageImage、GetPresignedUrl），User Portal 不直接连接 OSS，无需配置 OSS 凭证或端点。
 
 ## 前端配置
 

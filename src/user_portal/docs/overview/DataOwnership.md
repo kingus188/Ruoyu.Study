@@ -12,13 +12,13 @@
 | 学生档案 | Student Service | gRPC 调用 | 查询用户关联的学生列表 |
 | 上传记录 | Student Service | gRPC 调用 | 查询、删除、追加图片 |
 | 错题数据 | Mistake Service | gRPC 调用 | 查询和删除错题 |
-| 图片文件 | OSS | S3 API / 本地 FS | 上传 staging 文件、下载和代理图片 |
+| 图片文件 | Student/Mistake Service | gRPC 调用 | 通过 StageImage/GetPresignedUrl 代理访问图片 |
 
 ## 本服务写入的外部数据
 
 | 数据实体 | 目标服务 | 写入方式 | 说明 |
 |----------|----------|----------|------|
-| 图片 staging 文件 | OSS | `IOssService.UploadAsync` | 上传片段暂存到 `uploads/staging/{partId}/` |
+| 图片 staging 文件 | Student Service | gRPC StageImage | 通过 StageImage 上传片段暂存到 `uploads/staging/{partId}/` |
 | 教师身份检查请求 | Teacher Portal | HTTP GET | 读取教师身份信息（不写入） |
 
 ## 双写禁区

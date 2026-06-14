@@ -12,7 +12,7 @@ namespace TeacherWebApi.Tests;
 public class TestBase
 {
     protected Mock<AuthGrpcService.AuthGrpcServiceClient> _mockAuthClient;
-    protected Mock<StudentProto.StudentManagementGrpcService.StudentManagementGrpcServiceClient> _mockStudentClient;
+    protected Mock<StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient> _mockStudentClient;
     protected Mock<MistakeGrpcService.MistakeGrpcServiceClient> _mockMistakeClient;
     protected Mock<StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient> _mockStudentLearningClient;
     protected Mock<TeacherDbService> _mockTeacherDbService;
@@ -25,7 +25,7 @@ public class TestBase
     public TestBase()
     {
         _mockAuthClient = new Mock<AuthGrpcService.AuthGrpcServiceClient>();
-        _mockStudentClient = new Mock<StudentProto.StudentManagementGrpcService.StudentManagementGrpcServiceClient>();
+        _mockStudentClient = new Mock<StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient>();
         _mockMistakeClient = new Mock<MistakeGrpcService.MistakeGrpcServiceClient>();
         _mockStudentLearningClient = new Mock<StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient>();
         _mockAuthLogger = new Mock<ILogger<AuthController>>();
