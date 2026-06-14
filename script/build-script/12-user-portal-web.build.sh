@@ -3,10 +3,10 @@ set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-PORTAL_DIR="$REPO_ROOT/src/teacher_portal"
+PORTAL_DIR="$REPO_ROOT/src/user_portal"
 IMAGE_TAG="20260501"
-IMAGE_NAME="ruoyu.teacher.web:${IMAGE_TAG}"
-CONTAINER_NAME="ruoyu-teacher-web"
+IMAGE_NAME="ruoyu.user.web:${IMAGE_TAG}"
+CONTAINER_NAME="ruoyu-user-web"
 
 if [ ! -f "$PORTAL_DIR/frontend/package.json" ]; then
     echo "Error: frontend/package.json not found: $PORTAL_DIR"
@@ -38,7 +38,7 @@ echo "Building Web Image: $IMAGE_NAME"
 echo "Build context: $REPO_ROOT"
 echo "=========================================="
 
-docker build -f "$SCRIPT_DIR/.08-teacher-portal-web.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$SCRIPT_DIR/.12-user-portal-web.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Web image built: $IMAGE_NAME"
 

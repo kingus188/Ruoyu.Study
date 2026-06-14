@@ -10,6 +10,6 @@ RUN npm run build
 
 FROM nginx:1.30.0-alpine AS final
 COPY --from=frontend-build /app/dist /usr/share/nginx/html
-COPY script/build-script/.08-teacher-portal-web.nginx.conf /etc/nginx/nginx.conf
+COPY script/build-script/.09-teacher-portal-web.nginx.conf /etc/nginx/nginx.conf
 
 EXPOSE 80
