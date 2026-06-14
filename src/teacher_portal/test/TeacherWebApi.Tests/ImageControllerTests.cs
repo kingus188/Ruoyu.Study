@@ -1,13 +1,12 @@
 using FluentAssertions;
-using Microsoft.AspNetCore.Http;
+using Grpc.Core;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 using Moq;
-using Ruoyu.Study.Common.Oss;
+using Ruoyu.Study.Student.Contract.Protos;
+using MistakeProto = Ruoyu.Study.Mistake.Contract.Protos;
 using TeacherWebApi.Controllers;
-using TeacherWebApi.Services;
 using Xunit;
 
 namespace TeacherWebApi.Tests;
@@ -15,25 +14,19 @@ namespace TeacherWebApi.Tests;
 public class ImageControllerTests : TestBase
 {
     private readonly ImageController _controller;
-    private readonly Mock<IOssService> _mockOssService;
-    private readonly Mock<ThumbnailService> _mockThumbnailService;
+    private readonly Mock<StudentLearningGrpcService.StudentLearningGrpcServiceClient> _mockStudentClient;
+    private readonly Mock<MistakeProto.MistakeGrpcService.MistakeGrpcServiceClient> _mockMistakeClient;
     private readonly Mock<ILogger<ImageController>> _mockLogger;
 
     public ImageControllerTests()
     {
-        _mockOssService = new Mock<IOssService>();
+        _mockStudentClient = new Mock<StudentLearningGrpcService.StudentLearningGrpcServiceClient>();
+        _mockMistakeClient = new Mock<MistakeProto.MistakeGrpcService.MistakeGrpcServiceClient>();
         _mockLogger = new Mock<ILogger<ImageController>>();
 
-        var mockCache = new Mock<IMemoryCache>();
-        var mockThumbnailLogger = new Mock<ILogger<ThumbnailService>>();
-        _mockThumbnailService = new Mock<ThumbnailService>(mockCache.Object, mockThumbnailLogger.Object)
-        {
-            CallBase = false
-        };
-
         _controller = new ImageController(
-            _mockOssService.Object,
-            _mockThumbnailService.Object,
+            _mockStudentClient.Object,
+            _mockMistakeClient.Object,
             _mockLogger.Object
         );
         SetupControllerContext();
@@ -55,6 +48,16 @@ public class ImageControllerTests : TestBase
             queryParams.ToDictionary(k => k.Key, v => new StringValues(v.Value))
         );
         httpContext.Request.Query = queryCollection;
+    }
+
+    private static AsyncUnaryCall<T> CreateAsyncCall<T>(T response) where T : class
+    {
+        return new AsyncUnaryCall<T>(
+            Task.FromResult(response),
+            Task.FromResult(new Metadata()),
+            () => Status.DefaultSuccess,
+            () => new Metadata(),
+            () => { });
     }
 
     [Fact]
@@ -86,13 +89,78 @@ public class ImageControllerTests : TestBase
     }
 
     [Fact]
-    public async Task GetImage_WithNonExistentObject_ShouldReturnNotFound()
+    public async Task GetImage_WithUploadsPath_ShouldReturnRedirect()
     {
         // Arrange
         SetupQueryParams(new Dictionary<string, string> { { "path", "uploads/image.jpg" } });
-        _mockOssService
-            .Setup(s => s.ObjectExistsAsync("uploads/image.jpg"))
-            .ReturnsAsync(false);
+
+        var presignedUrlResponse = new PresignedUrlResponse
+        {
+            Url = "https://oss.example.com/uploads/image.jpg?signature=abc"
+        };
+
+        _mockStudentClient
+            .Setup(c => c.GetPresignedUrlAsync(
+                It.IsAny<GetPresignedUrlRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(CreateAsyncCall(presignedUrlResponse));
+
+        // Act
+        var result = await _controller.GetImage(CancellationToken.None) as RedirectResult;
+
+        // Assert
+        result.Should().NotBeNull();
+        result.Url.Should().Contain("oss.example.com");
+    }
+
+    [Fact]
+    public async Task GetImage_WithMistakesPath_ShouldCallMistakeGrpc()
+    {
+        // Arrange
+        SetupQueryParams(new Dictionary<string, string> { { "path", "mistakes/image.jpg" } });
+
+        var presignedUrlResponse = new MistakeProto.PresignedUrlResponse
+        {
+            Url = "https://oss.example.com/mistakes/image.jpg?signature=abc"
+        };
+
+        _mockMistakeClient
+            .Setup(c => c.GetPresignedUrlAsync(
+                It.IsAny<MistakeProto.GetPresignedUrlRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(CreateAsyncCall(presignedUrlResponse));
+
+        // Act
+        var result = await _controller.GetImage(CancellationToken.None) as RedirectResult;
+
+        // Assert
+        result.Should().NotBeNull();
+        result.Url.Should().Contain("mistakes");
+
+        _mockMistakeClient.Verify(c => c.GetPresignedUrlAsync(
+            It.IsAny<MistakeProto.GetPresignedUrlRequest>(),
+            It.IsAny<Metadata>(),
+            It.IsAny<DateTime?>(),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetImage_WithGrpcNotFound_ShouldReturnNotFound()
+    {
+        // Arrange
+        SetupQueryParams(new Dictionary<string, string> { { "path", "uploads/nonexistent.jpg" } });
+
+        _mockStudentClient
+            .Setup(c => c.GetPresignedUrlAsync(
+                It.IsAny<GetPresignedUrlRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.NotFound, "Not found")));
 
         // Act
         var result = await _controller.GetImage(CancellationToken.None) as NotFoundResult;
@@ -103,70 +171,24 @@ public class ImageControllerTests : TestBase
     }
 
     [Fact]
-    public async Task GetImage_WithFullSize_ShouldReturnFileStream()
+    public async Task GetImage_WithGrpcUnavailable_ShouldReturn502()
     {
         // Arrange
         SetupQueryParams(new Dictionary<string, string> { { "path", "uploads/image.jpg" } });
 
-        _mockOssService
-            .Setup(s => s.ObjectExistsAsync("uploads/image.jpg"))
-            .ReturnsAsync(true);
-
-        var imageData = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 }; // JPEG header bytes
-        var stream = new MemoryStream(imageData);
-        _mockOssService
-            .Setup(s => s.DownloadAsync("uploads/image.jpg"))
-            .ReturnsAsync(stream);
+        _mockStudentClient
+            .Setup(c => c.GetPresignedUrlAsync(
+                It.IsAny<GetPresignedUrlRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
 
         // Act
-        var result = await _controller.GetImage(CancellationToken.None) as FileStreamResult;
+        var result = await _controller.GetImage(CancellationToken.None) as ObjectResult;
 
         // Assert
         result.Should().NotBeNull();
-        result.ContentType.Should().Be("image/jpeg");
-    }
-
-    [Fact]
-    public async Task GetImage_WithThumbnailSize_ShouldReturnThumbnail()
-    {
-        // Arrange
-        SetupQueryParams(new Dictionary<string, string>
-        {
-            { "path", "uploads/image.jpg" },
-            { "size", "small" }
-        });
-
-        _mockOssService
-            .Setup(s => s.ObjectExistsAsync("uploads/image.jpg"))
-            .ReturnsAsync(true);
-
-        var imageData = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x00, 0x10 };
-        var stream = new MemoryStream(imageData);
-        _mockOssService
-            .Setup(s => s.DownloadAsync("uploads/image.jpg"))
-            .ReturnsAsync(stream);
-
-        var thumbnailData = new byte[] { 0x01, 0x02, 0x03 };
-        _mockThumbnailService
-            .Setup(s => s.GenerateThumbnailAsync(
-                It.IsAny<Stream>(),
-                "uploads/image.jpg",
-                ImageSize.Small))
-            .ReturnsAsync((thumbnailData, "image/jpeg"));
-
-        // Act
-        var result = await _controller.GetImage(CancellationToken.None) as FileContentResult;
-
-        // Assert
-        result.Should().NotBeNull();
-        result.ContentType.Should().Be("image/jpeg");
-        result.FileContents.Should().Equal(thumbnailData);
-
-        _mockThumbnailService.Verify(
-            s => s.GenerateThumbnailAsync(
-                It.IsAny<Stream>(),
-                "uploads/image.jpg",
-                ImageSize.Small),
-            Times.Once);
+        result.StatusCode.Should().Be(502);
     }
 }

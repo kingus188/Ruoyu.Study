@@ -20,11 +20,6 @@ TEACHER_API_HOST="ruoyu-teacher-api"
 TEACHER_API_PORT="5004"
 TEACHER_ADMIN_API_KEY=""
 
-OSS_ENDPOINT="ruoyu-seaweedfs:8333"
-OSS_ACCESS_KEY="seaweedfs_admin"
-OSS_SECRET_KEY="seaweedfs_admin"
-OSS_BUCKET_NAME="ruoyu-study"
-
 if [ -z "$TEACHER_ADMIN_API_KEY" ]; then
     echo "WARNING: TEACHER_ADMIN_API_KEY is not set. Teacher check will be unavailable."
 fi
@@ -55,10 +50,6 @@ docker run -d \
   -e MistakeService__GrpcUrl="http://${MISTAKE_GRPC_HOST}:${MISTAKE_GRPC_PORT}" \
   -e TeacherPortal__InternalUrl="http://${TEACHER_API_HOST}:${TEACHER_API_PORT}" \
   -e TeacherPortal__AdminApiKey="${TEACHER_ADMIN_API_KEY}" \
-  -e Oss__Endpoint="${OSS_ENDPOINT}" \
-  -e Oss__AccessKey="${OSS_ACCESS_KEY}" \
-  -e Oss__SecretKey="${OSS_SECRET_KEY}" \
-  -e Oss__BucketName="${OSS_BUCKET_NAME}" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
@@ -68,7 +59,6 @@ echo "-> Identity Authority: ${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}"
 echo "-> Student gRPC: ${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}"
 echo "-> Mistake gRPC: ${MISTAKE_GRPC_HOST}:${MISTAKE_GRPC_PORT}"
 echo "-> Teacher Portal: ${TEACHER_API_HOST}:${TEACHER_API_PORT}"
-echo "-> OSS Endpoint: ${OSS_ENDPOINT} / Bucket: ${OSS_BUCKET_NAME}"
 echo "-> Image: ${IMAGE_NAME}"
 echo "=== Recent Logs ==="
 docker logs -f -t "$CONTAINER_NAME"

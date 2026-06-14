@@ -20,11 +20,6 @@ IDENTITY_APP_ID=""
 IDENTITY_APP_SECRET=""
 ADMIN_API_KEY=""
 
-OSS_ENDPOINT="ruoyu-seaweedfs:8333"
-OSS_ACCESS_KEY="seaweedfs_admin"
-OSS_SECRET_KEY="seaweedfs_admin"
-OSS_BUCKET_NAME="ruoyu-study"
-
 POSTGRES_HOST="ruoyu-postgres"
 POSTGRES_PORT="5432"
 POSTGRES_DB="ruoyu_teacher"
@@ -73,10 +68,6 @@ docker run -d \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
   -e StudentService__GrpcUrl="http://${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}" \
   -e MistakeService__GrpcUrl="http://${MISTAKE_GRPC_HOST}:${MISTAKE_GRPC_PORT}" \
-  -e Oss__Endpoint="${OSS_ENDPOINT}" \
-  -e Oss__AccessKey="${OSS_ACCESS_KEY}" \
-  -e Oss__SecretKey="${OSS_SECRET_KEY}" \
-  -e Oss__BucketName="${OSS_BUCKET_NAME}" \
   -e Admin__ApiKey="${ADMIN_API_KEY}" \
   -e Deployment__BasePath="/teacher" \
   "$IMAGE_NAME"
