@@ -3,12 +3,13 @@ set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+PORTAL_DIR="$REPO_ROOT/src/teacher_portal"
 IMAGE_TAG="20260501"
-IMAGE_NAME="ruoyu.study.student:${IMAGE_TAG}"
-CONTAINER_NAME="ruoyu-student"
+IMAGE_NAME="ruoyu.teacher.web:${IMAGE_TAG}"
+CONTAINER_NAME="ruoyu-teacher-web"
 
-if [ ! -f "$REPO_ROOT/src/services/ruoyu.student/src/Host/Ruoyu.Study.Student.Host.csproj" ]; then
-    echo "Error: Ruoyu.Study.Student.Host.csproj not found at $REPO_ROOT/src/services/ruoyu.student/src/Host"
+if [ ! -f "$PORTAL_DIR/frontend/package.json" ]; then
+    echo "Error: frontend/package.json not found: $PORTAL_DIR"
     exit 1
 fi
 
@@ -32,11 +33,14 @@ if [ -n "$IMAGE_EXISTS" ]; then
     echo "Existing image removed."
 fi
 
-echo "Using Ruoyu.Study.Student.Host project"
-echo "Building image: $IMAGE_NAME"
-docker build -f "$SCRIPT_DIR/.04-student.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+echo "=========================================="
+echo "Building Web Image: $IMAGE_NAME"
+echo "Build context: $REPO_ROOT"
+echo "=========================================="
 
-echo "Image built: $IMAGE_NAME"
+docker build -f "$SCRIPT_DIR/.21-teacher-portal-web.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+
+echo "Web image built: $IMAGE_NAME"
 
 echo "Cleaning build cache..."
 docker builder prune -af --force

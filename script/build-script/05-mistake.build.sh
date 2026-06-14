@@ -3,17 +3,14 @@ set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-PROJECT_DIR="$REPO_ROOT/src/services/ruoyu.homework"
 IMAGE_TAG="20260501"
-IMAGE_NAME="ruoyu.study.homework:${IMAGE_TAG}"
-CONTAINER_NAME="ruoyu-homework"
+IMAGE_NAME="ruoyu.study.mistake:${IMAGE_TAG}"
+CONTAINER_NAME="ruoyu-mistake"
 
-if [ ! -f "$PROJECT_DIR/src/Host/Ruoyu.Study.Homework.Host.csproj" ]; then
-    echo "Error: Ruoyu.Study.Homework.Host.csproj not found at $PROJECT_DIR/src/Host"
+if [ ! -f "$REPO_ROOT/src/services/ruoyu.mistake/src/Host/Ruoyu.Study.Mistake.Host.csproj" ]; then
+    echo "Error: Ruoyu.Study.Mistake.Host.csproj not found at $REPO_ROOT/src/services/ruoyu.mistake/src/Host"
     exit 1
 fi
-
-echo "Using Ruoyu.Study.Homework.Host project"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
@@ -35,8 +32,9 @@ if [ -n "$IMAGE_EXISTS" ]; then
     echo "Existing image removed."
 fi
 
+echo "Using Ruoyu.Study.Mistake.Host project"
 echo "Building image: $IMAGE_NAME"
-docker build -f "$SCRIPT_DIR/.05-homework.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$SCRIPT_DIR/.05-mistake.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Image built: $IMAGE_NAME"
 
