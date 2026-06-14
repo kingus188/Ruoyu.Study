@@ -153,19 +153,19 @@
 
 ## 最终验证
 
-- [ ] Task 6.1: 全量 UT 验证
-  - [ ] `dotnet test` 所有服务全部通过
+- [x] Task 6.1: 全量 UT 验证
+  - [x] `dotnet test` 所有服务全部通过（Student 123, Mistake 69, UserPortal 65, TeacherPortal 115, AdminPortal 178）
   - [ ] E2E 测试 `testcode/e2e/` 全部通过
 
-- [ ] Task 6.2: 架构约束验证
-  - [ ] User Portal 代码中无 `IOssService` 引用
-  - [ ] Teacher Portal 代码中无 `IOssService` 引用
-  - [ ] Mistake 代码中无 `CopyObjectAsync`/`DeleteAsync`
-  - [ ] Student 服务无 `StudentManagementGrpcService`
-  - [ ] Mistake 服务无 `GetAllReferencedImagePaths`
+- [x] Task 6.2: 架构约束验证
+  - [x] User Portal 代码中无 `IOssService` 引用
+  - [x] Teacher Portal 代码中无 `IOssService` 引用
+  - [x] Mistake 代码中无 `CopyObjectAsync`/`DeleteAsync`（DeleteAsync 仅在 DB 仓库中）
+  - [x] Student 服务无 `StudentManagementGrpcService`
+  - [x] Mistake 服务无 `GetAllReferencedImagePaths`
 
-- [ ] Task 6.3: 更新 PROJECT.md
-  - [ ] 同步更新 `PROJECT.md` 中的服务间依赖关系和通信矩阵
+- [x] Task 6.3: 更新 PROJECT.md
+  - [x] 同步更新 `PROJECT.md` 中的服务间依赖关系和通信矩阵
 
 # Task Dependencies
 

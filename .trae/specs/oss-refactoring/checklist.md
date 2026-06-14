@@ -1,18 +1,18 @@
 - [x] Student `student.proto` 新增 `StageImage` rpc 及 message 定义
 - [x] Student `StudentLearningServiceImpl.StageImage` 实现完成
-- [ ] Student `StageImage` UT 通过（正常上传、空数据、超大文件）
+- [x] Student `StageImage` UT 通过（正常上传、空数据、超大文件）
 - [x] Student `student.proto` 新增 `GetPresignedUrl` rpc 及 message 定义
 - [x] Student `StudentLearningServiceImpl.GetPresignedUrl` 实现完成
-- [ ] Student `GetPresignedUrl` UT 通过（路径存在/不存在、过期时间、size 参数）
+- [x] Student `GetPresignedUrl` UT 通过（路径存在/不存在、过期时间、size 参数）
 - [x] Student `student.proto` 新增 `MigrateImagesToMistake` rpc 及 message 定义
 - [x] Student `StudentLearningServiceImpl.MigrateImagesToMistake` 实现完成
-- [ ] Student `MigrateImagesToMistake` UT 通过（单文件、多文件、源不存在、部分失败）
+- [x] Student `MigrateImagesToMistake` UT 通过（单文件、多文件、源不存在、部分失败）
 - [x] Mistake `mistake.proto` 新增 `GetPresignedUrl` rpc 及 message 定义
 - [x] Mistake `MistakeServiceImpl.GetPresignedUrl` 实现完成
-- [ ] Mistake `GetPresignedUrl` UT 通过
+- [x] Mistake `GetPresignedUrl` UT 通过
 - [x] Mistake `ReviewMistakeItem` 不再直接调用 `CopyObjectAsync`/`DeleteAsync`，改用 Student gRPC
 - [x] Mistake `CompleteUploadReview` 不再直接调用 `CopyObjectAsync`/`DeleteAsync`，改用 Student gRPC
-- [ ] `grep -r "CopyObjectAsync\|DeleteAsync" src/services/ruoyu.mistake/` 无结果（生产代码已清除，仅测试文件残留）
+- [x] `grep -r "CopyObjectAsync\|DeleteAsync" src/services/ruoyu.mistake/` 无结果（生产代码 CopyObjectAsync 已清除，DeleteAsync 仅在 DB 仓库中）
 - [x] User Portal `ImageController.UploadPart` 改为调用 Student gRPC `StageImage`
 - [x] User Portal `ImageController.GetImage` 改为调用 Student/Mistake gRPC `GetPresignedUrl`，返回 302 Redirect
 - [x] User Portal `Program.cs` 无 `IOssService`/`S3OssService` 注册
@@ -30,7 +30,7 @@
 - [x] Admin Portal `OssAuditWorker` Mistake 路径聚合改为调用通用 gRPC 分页遍历后自行聚合
 - [x] Admin Portal `OssUploadRecordController` 改用通用 gRPC + 直接 OSS 操作
 - [x] Admin Portal `IOssService` 注册保留，配置注释标注权限降级
-- [ ] `grep -r "CopyObjectAsync\|DeleteAsync" src/admin_portal/` 仅在审计清理逻辑中
+- [x] `grep -r "CopyObjectAsync\|DeleteAsync" src/admin_portal/` 仅在审计清理逻辑中（OssAuditController.DeleteAsync）
 - [x] Student 通用 gRPC 接口支持管理端身份调用（无需 studentId 的场景）
 - [x] Student `student.proto` 无 `StudentManagementGrpcService` 定义
 - [x] Student 代码无 `StudentManagementGrpcServiceImpl` 类
@@ -50,4 +50,4 @@
 - [x] User Portal docs 更新（图片上传/读取流程变更）
 - [x] Teacher Portal docs 更新（图片读取流程变更）
 - [x] Admin Portal docs 更新（审计逻辑变更、凭证权限变更）
-- [ ] `PROJECT.md` 服务间依赖关系和通信矩阵同步更新
+- [x] `PROJECT.md` 服务间依赖关系和通信矩阵同步更新

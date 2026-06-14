@@ -563,4 +563,192 @@ public class StudentLearningGrpcServiceTests : IDisposable
     }
 
     #endregion
+
+    #region StageImage Tests
+
+    [Fact]
+    public async Task StageImage_WithValidData_ShouldUploadAndReturnPath()
+    {
+        var service = CreateService();
+        var stagingPath = "uploads/staging/abc123/upload.jpg";
+
+        _ossServiceMock.Setup(x => x.UploadAsync(
+                It.IsAny<Stream>(),
+                "upload.jpg",
+                "image/jpeg",
+                OssBucket.Uploads,
+                It.Is<string>(f => f.StartsWith("staging/"))))
+            .ReturnsAsync(stagingPath);
+
+        var request = new StageImageRequest
+        {
+            ImageData = Google.Protobuf.ByteString.CopyFrom(new byte[] { 0xFF, 0xD8, 0xFF }),
+            ContentType = "image/jpeg"
+        };
+
+        var response = await service.StageImage(request, CreateContext());
+
+        Assert.True(response.Success);
+        Assert.Equal(stagingPath, response.StagingPath);
+        _ossServiceMock.Verify(x => x.UploadAsync(
+            It.IsAny<Stream>(),
+            "upload.jpg",
+            "image/jpeg",
+            OssBucket.Uploads,
+            It.Is<string>(f => f.StartsWith("staging/"))), Times.Once);
+    }
+
+    [Fact]
+    public async Task StageImage_WithEmptyData_ShouldReturnError()
+    {
+        var service = CreateService();
+
+        var request = new StageImageRequest
+        {
+            ImageData = Google.Protobuf.ByteString.Empty
+        };
+
+        var ex = await Assert.ThrowsAsync<RpcException>(() =>
+            service.StageImage(request, CreateContext()));
+
+        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task StageImage_WhenOssUploadFails_ShouldReturnError()
+    {
+        var service = CreateService();
+
+        _ossServiceMock.Setup(x => x.UploadAsync(
+                It.IsAny<Stream>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                OssBucket.Uploads,
+                It.IsAny<string>()))
+            .ThrowsAsync(new Exception("OSS upload failed"));
+
+        var request = new StageImageRequest
+        {
+            ImageData = Google.Protobuf.ByteString.CopyFrom(new byte[] { 0xFF, 0xD8, 0xFF })
+        };
+
+        var response = await service.StageImage(request, CreateContext());
+
+        Assert.False(response.Success);
+        Assert.Contains("暂存上传失败", response.ErrorMessage);
+    }
+
+    #endregion
+
+    #region MigrateImagesToMistake Tests
+
+    [Fact]
+    public async Task MigrateImagesToMistake_WithSinglePath_ShouldCopyAndDelete()
+    {
+        var service = CreateService();
+
+        _ossServiceMock.Setup(x => x.CopyObjectAsync("uploads/2025/img.jpg", "mistakes/2025/img.jpg"))
+            .Returns(Task.CompletedTask);
+        _ossServiceMock.Setup(x => x.DeleteAsync("uploads/2025/img.jpg"))
+            .ReturnsAsync(true);
+
+        var request = new MigrateImagesToMistakeRequest();
+        request.SourcePaths.Add("uploads/2025/img.jpg");
+
+        var response = await service.MigrateImagesToMistake(request, CreateContext());
+
+        Assert.Single(response.Results);
+        Assert.True(response.Results[0].Success);
+        Assert.Equal("uploads/2025/img.jpg", response.Results[0].SourcePath);
+        Assert.Equal("mistakes/2025/img.jpg", response.Results[0].NewPath);
+        _ossServiceMock.Verify(x => x.CopyObjectAsync("uploads/2025/img.jpg", "mistakes/2025/img.jpg"), Times.Once);
+        _ossServiceMock.Verify(x => x.DeleteAsync("uploads/2025/img.jpg"), Times.Once);
+    }
+
+    [Fact]
+    public async Task MigrateImagesToMistake_WithMultiplePaths_ShouldMigrateAll()
+    {
+        var service = CreateService();
+
+        _ossServiceMock.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
+            .Returns(Task.CompletedTask);
+        _ossServiceMock.Setup(x => x.DeleteAsync(It.IsAny<string>()))
+            .ReturnsAsync(true);
+
+        var request = new MigrateImagesToMistakeRequest();
+        request.SourcePaths.Add("uploads/2025/img1.jpg");
+        request.SourcePaths.Add("uploads/2025/img2.jpg");
+
+        var response = await service.MigrateImagesToMistake(request, CreateContext());
+
+        Assert.Equal(2, response.Results.Count);
+        Assert.All(response.Results, r => Assert.True(r.Success));
+        Assert.Equal("mistakes/2025/img1.jpg", response.Results[0].NewPath);
+        Assert.Equal("mistakes/2025/img2.jpg", response.Results[1].NewPath);
+        _ossServiceMock.Verify(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Exactly(2));
+        _ossServiceMock.Verify(x => x.DeleteAsync(It.IsAny<string>()), Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task MigrateImagesToMistake_WithNonUploadsPath_ShouldReturnError()
+    {
+        var service = CreateService();
+
+        var request = new MigrateImagesToMistakeRequest();
+        request.SourcePaths.Add("mistakes/2025/img.jpg");
+
+        var response = await service.MigrateImagesToMistake(request, CreateContext());
+
+        Assert.Single(response.Results);
+        Assert.False(response.Results[0].Success);
+        Assert.Contains("uploads/", response.Results[0].ErrorMessage);
+        _ossServiceMock.Verify(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task MigrateImagesToMistake_WhenCopyFails_ShouldReturnPartialFailure()
+    {
+        var service = CreateService();
+
+        _ossServiceMock.Setup(x => x.CopyObjectAsync("uploads/2025/fail.jpg", "mistakes/2025/fail.jpg"))
+            .ThrowsAsync(new Exception("Copy failed"));
+        _ossServiceMock.Setup(x => x.CopyObjectAsync("uploads/2025/ok.jpg", "mistakes/2025/ok.jpg"))
+            .Returns(Task.CompletedTask);
+        _ossServiceMock.Setup(x => x.DeleteAsync("uploads/2025/ok.jpg"))
+            .ReturnsAsync(true);
+
+        var request = new MigrateImagesToMistakeRequest();
+        request.SourcePaths.Add("uploads/2025/fail.jpg");
+        request.SourcePaths.Add("uploads/2025/ok.jpg");
+
+        var response = await service.MigrateImagesToMistake(request, CreateContext());
+
+        Assert.Equal(2, response.Results.Count);
+        Assert.False(response.Results[0].Success);
+        Assert.NotEmpty(response.Results[0].ErrorMessage);
+        Assert.True(response.Results[1].Success);
+        Assert.Equal("mistakes/2025/ok.jpg", response.Results[1].NewPath);
+    }
+
+    [Fact]
+    public async Task MigrateImagesToMistake_WhenDeleteFails_ShouldStillReturnSuccess()
+    {
+        var service = CreateService();
+
+        _ossServiceMock.Setup(x => x.CopyObjectAsync("uploads/2025/img.jpg", "mistakes/2025/img.jpg"))
+            .Returns(Task.CompletedTask);
+        _ossServiceMock.Setup(x => x.DeleteAsync("uploads/2025/img.jpg"))
+            .ThrowsAsync(new Exception("Delete failed"));
+
+        var request = new MigrateImagesToMistakeRequest();
+        request.SourcePaths.Add("uploads/2025/img.jpg");
+
+        var response = await service.MigrateImagesToMistake(request, CreateContext());
+
+        Assert.Single(response.Results);
+        Assert.True(response.Results[0].Success);
+        Assert.Equal("mistakes/2025/img.jpg", response.Results[0].NewPath);
+    }
+
+    #endregion
 }
