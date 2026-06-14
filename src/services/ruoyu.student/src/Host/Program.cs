@@ -48,7 +48,7 @@ else
 {
     builder.Services.AddSingleton<IOssService>(new S3OssService(
         ossOptions.Endpoint, ossOptions.AccessKey, ossOptions.SecretKey, ossOptions.BucketName,
-        new[] { "uploads/", "mistakes/" }));
+        new[] { "uploads/", "mistakes/" }, ossOptions.PublicEndpoint));
 }
 
 builder.Services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();

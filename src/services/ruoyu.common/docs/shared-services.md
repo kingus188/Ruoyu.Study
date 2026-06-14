@@ -26,10 +26,46 @@ S3 兼容的对象存储服务，用于上传/下载/删除文件。底层对接
     "Endpoint": "ruoyu-seaweedfs:8333",
     "AccessKey": "seaweedfs_admin",
     "SecretKey": "seaweedfs_admin",
-    "BucketName": "ruoyu-study"
+    "BucketName": "ruoyu-study",
+    "PublicEndpoint": "https://admin.example.com"
   }
 }
 ```
+
+### OssOptions 配置项
+
+| 属性 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| Endpoint | string | `localhost:8333` | S3 服务端点（内部地址） |
+| AccessKey | string | `seaweedfs_admin` | 访问密钥 |
+| SecretKey | string | `seaweedfs_admin` | 密钥 |
+| BucketName | string | `ruoyu-study` | 存储桶名称 |
+| IsSecure | bool | `false` | 是否启用 SSL |
+| PublicEndpoint | string? | `null` | 公共访问端点（用于 presigned URL 替换） |
+
+### PublicEndpoint 与 presigned URL 替换
+
+当 `PublicEndpoint` 非空时，`GetPresignedUrlAsync` 生成的预签名 URL 会进行 scheme+host 替换：
+
+- **原始 URL**：`http://ruoyu-seaweedfs:8333/ruoyu-study/mistakes/xxx/image.jpg?X-Amz-Algorithm=...&X-Amz-Signature=...`
+- **替换后 URL**：`https://admin.example.com/oss/mistakes/xxx/image.jpg?X-Amz-Algorithm=...&X-Amz-Signature=...`
+
+替换规则：
+1. 将 scheme+host 替换为 `{PublicEndpoint}/oss`
+2. 保留原始 path 和 query string（包括 S3 签名参数），确保签名验证通过
+
+用途：前端通过 Nginx 反向代理访问 OSS 对象，无需直连内部 SeaweedFS。Nginx `/oss/` location 代理到 SeaweedFS 并 strip `/oss/` 前缀，同时设置 `proxy_set_header Host ruoyu-seaweedfs:8333` 确保 S3 签名验证通过。
+
+> `PublicEndpoint` 为 `null` 时（默认），不进行 URL 替换，行为与变更前一致。
+
+### S3OssService 构造函数
+
+```csharp
+public S3OssService(string endpoint, string accessKey, string secretKey, string bucketName,
+    string[]? allowedPrefixes = null, string? publicEndpoint = null)
+```
+
+新增 `publicEndpoint` 参数，对应 `OssOptions.PublicEndpoint`。各服务在 DI 注册时传入此参数。
 
 ### DeleteAsync 自动清理缩略图
 

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj" />
+    <Project Path="test/Ruoyu.Study.Testing/Ruoyu.Study.Testing.csproj" />
+  </Folder>
+</Solution>

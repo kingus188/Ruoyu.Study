@@ -30,7 +30,7 @@ src/services/ruoyu.student/docs/Integration/Oss/OssImageStorage/
 ## 数据流
 
 1. 上传图片：portal 通过 StageImage gRPC -> student 写 staging -> 保存到 uploads bucket 最终路径 -> 清理 staging
-2. 图片读取：portal 通过 GetPresignedUrl gRPC -> student 生成预签名 URL -> portal 302 重定向
+2. 图片读取：portal 通过 GetPresignedUrl gRPC -> student 生成预签名 URL -> 若 PublicEndpoint 非空则替换 scheme+host 为 `{PublicEndpoint}/oss` -> portal 302 重定向
 3. VL 分析：student 从 OSS 下载图片 -> 压缩 -> 发送给 VL Provider
 4. 审核迁移：mistake 通过 MigrateImagesToMistake gRPC -> student CopyObject + DeleteObject
 5. 审核清理：mistake 回调 -> student 删除已消费图片 -> OSS 删除文件
@@ -61,8 +61,25 @@ BFF (get-image) → StudentLearningGrpcService.GetPresignedUrl(objectPath, expir
        IOssService.GeneratePresignedUrlAsync(thumbnailPath, expirySeconds)
   → else:
        IOssService.GeneratePresignedUrlAsync(objectPath, expirySeconds)
+  → if PublicEndpoint 非空:
+       替换 URL 的 scheme+host 为 {PublicEndpoint}/oss，保留原始 path 和 query string
   → 返回 { url }
 ```
+
+#### PublicEndpoint 配置（oss-nginx-proxy 变更）
+
+`OssOptions.PublicEndpoint` 用于将预签名 URL 的内部 SeaweedFS 地址替换为外部可访问的 Nginx 代理地址。
+
+| 配置项 | 说明 | 示例 |
+|--------|------|------|
+| `Oss:PublicEndpoint` | 公共访问端点，非空时启用 URL 替换 | `https://admin.example.com` |
+
+替换规则：
+- 原始 URL：`http://ruoyu-seaweedfs:8333/ruoyu-study/mistakes/xxx/image.jpg?X-Amz-Algorithm=...`
+- 替换后 URL：`https://admin.example.com/oss/ruoyu-study/mistakes/xxx/image.jpg?X-Amz-Algorithm=...`
+- 仅替换 scheme+host 部分，追加 `/oss` 路径前缀，保留原始 path 和 query string（含签名参数）
+
+> `PublicEndpoint` 为空时（默认），不进行 URL 替换，行为与变更前一致。
 
 #### 缩略图路径规则（oss-path-autonomy 变更）
 
@@ -117,3 +134,4 @@ Mistake (review) → StudentLearningGrpcService.MigrateImagesToMistake(sourcePat
 - `IOssService.DeleteAsync` 自动清理关联缩略图（缩略图与原图同目录，按 `{stem}_{size}.jpg` 命名规则匹配），无需手动处理
 - GetPresignedUrl 路径前缀校验：Student 服务允许 `uploads/` 和 `mistakes/` 前缀
 - Student 启动时清理 `uploads/thumbnails/` 下的旧缩略图（一次性迁移，oss-path-autonomy）
+- `OssOptions.PublicEndpoint` 非空时，`GetPresignedUrlAsync` 替换预签名 URL 的 scheme+host 为 `{PublicEndpoint}/oss`，前端通过 Nginx 反向代理访问 OSS（oss-nginx-proxy）

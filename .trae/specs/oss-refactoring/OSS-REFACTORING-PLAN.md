@@ -468,4 +468,4 @@ Admin Portal (BFF, 只读 OSS 凭证)
 | 9 | 错题审核迁移端到端可用 | Teacher 审核 → Mistake → Student gRPC MigrateToMistake → OSS |
 | 10 | Admin OSS 审计可用 | Admin Portal → 直接读 OSS + 通用 gRPC 聚合路径 |
 | 11 | 所有现有 UT 通过 | `dotnet test` 各服务 |
-| 12 | E2E 测试通过 | `testcode/e2e/` 全部通过 |
+| 12 | E2E 测试通过 | `tests/integration/e2e/` 全部通过 |

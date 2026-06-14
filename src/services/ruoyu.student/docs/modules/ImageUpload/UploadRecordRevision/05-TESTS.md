@@ -77,6 +77,101 @@
 - EX-04 `Processing` 状态下调用 `MarkUploadRecordAsReturnedAsync` / `AppendImagesToRecordAsync` / `RemoveImageFromRecordAsync` → 均返回失败。
 - EX-05 `OSS.DeleteAsync` 自身抛异常 → `SafeDeleteOssFileAsync` 捕获并记录警告，不中断主流程。
 
+## 上传记录状态机 UT
+
+UploadStatus 枚举值：Pending=1, Processing=2, UnderReview=3, Failed=4, Returned=5
+
+### 合法状态转换
+
+### UT-SM-01 Pending → UnderReview 合法转换
+- **Given**：记录状态为 `Pending`
+- **When**：调用 `MarkUploadRecordUnderReviewAsync(id, studentId)`
+- **Then**：返回 `true`；记录状态变为 `UnderReview`
+
+### UT-SM-02 Processing → UnderReview 合法转换（通过 Worker）
+- **Given**：记录状态为 `Processing`（VL 分析进行中），Worker 完成分析后调用
+- **When**：调用 `MarkUploadRecordUnderReviewAsync(id, studentId)`
+- **Then**：返回 `true`；记录状态变为 `UnderReview`
+
+### UT-SM-03 UnderReview → Returned 合法转换（教师退回）
+- **Given**：记录状态为 `UnderReview`
+- **When**：调用 `MarkUploadRecordAsReturnedAsync(id, studentId, "请修改")`
+- **Then**：返回 `true`；记录状态变为 `Returned`；`Comments` 被更新
+
+### UT-SM-04 Returned → Pending 合法转换（学生追加图片后重入队列）
+- **Given**：记录状态为 `Returned`
+- **When**：调用 `AppendImagesToRecordAsync(id, studentId, stagingPaths)`
+- **Then**：`Success == true`；记录状态重置为 `Pending`；`Enqueue` 被调用
+
+### UT-SM-05 任意状态 → Pending 合法转换（管理员重置）
+- **Given**：记录状态为 `Failed`
+- **When**：调用 `ResetUploadRecordStatusAsync(id, studentId, UploadStatus.Pending)`
+- **Then**：返回 `true`；记录状态变为 `Pending`；`Enqueue` 被调用
+
+### UT-SM-06 任意状态 → Failed 合法转换（分析失败）
+- **Given**：记录状态为 `Processing`
+- **When**：调用 `ResetUploadRecordStatusAsync(id, studentId, UploadStatus.Failed)`
+- **Then**：返回 `true`；记录状态变为 `Failed`
+
+### 非法状态转换
+
+### UT-SM-07 Processing 状态下拒绝退回
+- **Given**：记录状态为 `Processing`
+- **When**：调用 `MarkUploadRecordAsReturnedAsync(id, studentId, "退回")`
+- **Then**：返回 `false`；记录状态不变
+
+### UT-SM-08 Processing 状态下拒绝移除图片
+- **Given**：记录状态为 `Processing`
+- **When**：调用 `RemoveImageFromRecordAsync(id, studentId, 0)`
+- **Then**：返回 `Success == false`；记录和图片不变
+
+### UT-SM-09 Processing 状态下拒绝追加图片
+- **Given**：记录状态为 `Processing`
+- **When**：调用 `AppendImagesToRecordAsync(id, studentId, stagingPaths)`
+- **Then**：返回 `Success == false`；记录不变
+
+### UT-SM-10 UnderReview 状态下拒绝移除图片
+- **Given**：记录状态为 `UnderReview`
+- **When**：调用 `RemoveImageFromRecordAsync(id, studentId, 0)`
+- **Then**：返回 `Success == false`；记录和图片不变
+
+### UT-SM-11 UnderReview 状态下拒绝追加图片
+- **Given**：记录状态为 `UnderReview`
+- **When**：调用 `AppendImagesToRecordAsync(id, studentId, stagingPaths)`
+- **Then**：返回 `Success == false`；记录不变
+
+### UT-SM-12 UnderReview 状态下拒绝删除记录
+- **Given**：记录状态为 `UnderReview`
+- **When**：调用 `DeleteUploadRecordAsync(id, studentId, true)`
+- **Then**：返回 `false`；记录仍存在
+
+### Returned 状态流转
+
+### UT-SM-13 Returned → Pending（追加图片触发）
+- **Given**：记录状态为 `Returned`，含 1 张图片
+- **When**：调用 `AppendImagesToRecordAsync(id, studentId, [stagingPath])`
+- **Then**：`Success == true`；状态变为 `Pending`；`ImagePaths.Count` 增加；`Enqueue` 被调用
+
+### UT-SM-14 Returned 状态下可移除图片
+- **Given**：记录状态为 `Returned`，含 2 张图片
+- **When**：调用 `RemoveImageFromRecordAsync(id, studentId, 0)`
+- **Then**：`Success == true`；`RemainingImageCount == 1`；状态仍为 `Returned`
+
+### UT-SM-15 Returned 状态下移除最后一张图片 → 记录自动删除
+- **Given**：记录状态为 `Returned`，含 1 张图片
+- **When**：调用 `RemoveImageFromRecordAsync(id, studentId, 0)`
+- **Then**：`Success == true`；`RecordDeleted == true`；`RemainingImageCount == 0`
+
+### UT-SM-16 Returned 状态下可重置为 Pending
+- **Given**：记录状态为 `Returned`
+- **When**：调用 `ResetUploadRecordStatusAsync(id, studentId, UploadStatus.Pending)`
+- **Then**：返回 `true`；状态变为 `Pending`；`Enqueue` 被调用
+
+### UT-SM-17 MarkUploadRecordUnderReview 幂等
+- **Given**：记录状态已为 `UnderReview`
+- **When**：再次调用 `MarkUploadRecordUnderReviewAsync(id, studentId)`
+- **Then**：返回 `true`；状态不变；`UpdateAsync` 不被重复调用
+
 ## 现有测试映射（到 SPEC 功能要求）
 
 | 测试方法 | 验证 SPEC 项 |

@@ -49,11 +49,13 @@ public class S3OssService : IOssService
     private readonly IMinioClient _s3Client;
     private readonly string _bucketName;
     private readonly PathPrefixValidator? _prefixValidator;
+    private readonly string? _publicEndpoint;
 
-    public S3OssService(string endpoint, string accessKey, string secretKey, string bucketName, string[]? allowedPrefixes = null)
+    public S3OssService(string endpoint, string accessKey, string secretKey, string bucketName, string[]? allowedPrefixes = null, string? publicEndpoint = null)
     {
         _bucketName = bucketName;
         _prefixValidator = allowedPrefixes != null ? new PathPrefixValidator(allowedPrefixes) : null;
+        _publicEndpoint = publicEndpoint;
 
         _s3Client = new MinioClient()
             .WithEndpoint(endpoint)
@@ -234,7 +236,15 @@ public class S3OssService : IOssService
             .WithObject(objectPath)
             .WithExpiry(expirySeconds);
 
-        return await _s3Client.PresignedGetObjectAsync(presignedGetObjectArgs);
+        var url = await _s3Client.PresignedGetObjectAsync(presignedGetObjectArgs);
+
+        // 如果配置了 PublicEndpoint，替换内部 URL 的 scheme+host 为公开端点 + /oss 路径
+        if (!string.IsNullOrEmpty(_publicEndpoint) && !string.IsNullOrEmpty(url))
+        {
+            url = ReplaceHostWithPublicEndpoint(url);
+        }
+
+        return url;
     }
 
     public async Task<List<string>> GetPresignedUrlsAsync(IEnumerable<string> objectPaths, int expirySeconds = 3600)
@@ -322,6 +332,30 @@ public class S3OssService : IOssService
         }
     }
 
+    /// <summary>
+    /// 将内部 S3 URL 的 scheme+host 替换为 PublicEndpoint + /oss 路径前缀。
+    /// 保留原始 path 和 query string（签名参数）。
+    /// 示例：http://ruoyu-seaweedfs:8333/ruoyu-study/uploads/...?X-Amz-Algorithm=...
+    ///   → https://ry.zhoufan.asia/oss/ruoyu-study/uploads/...?X-Amz-Algorithm=...
+    /// </summary>
+    private string ReplaceHostWithPublicEndpoint(string url)
+    {
+        try
+        {
+            var uri = new Uri(url);
+            var publicUri = new Uri(_publicEndpoint!.TrimEnd('/'));
+            // 构建新 URL：PublicEndpoint + /oss + 原始 path + query
+            var newPath = "/oss" + uri.AbsolutePath;
+            var newUrl = $"{publicUri.Scheme}://{publicUri.Authority}{newPath}{uri.Query}";
+            return newUrl;
+        }
+        catch
+        {
+            // URL 解析失败时返回原始 URL
+            return url;
+        }
+    }
+
     private static string GenerateObjectPath(string fileName, OssBucket bucket, string? folder = null)
     {
         var prefix = bucket switch
@@ -351,4 +385,6 @@ public class OssOptions
     public string SecretKey { get; set; } = "seaweedfs_admin";
     public string BucketName { get; set; } = "ruoyu-study";
     public bool IsSecure { get; set; } = false;
+    /// <summary>公开访问端点，用于替换 presigned URL 的内部主机地址。格式：https://ry.zhoufan.asia</summary>
+    public string? PublicEndpoint { get; set; }
 }

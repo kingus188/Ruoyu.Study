@@ -1,4 +1,4 @@
-﻿# 验证方法 (Verification)
+# 验证方法 (Verification)
 
 ## 运行测试
 
@@ -13,6 +13,12 @@ dotnet test
 
 - xUnit + Moq
 - 测试基类：`TestBase`
+
+### 共享测试工具
+
+`TestServerCallContextHelper`（原在本项目测试中定义）已迁移到共享测试基础设施项目 `Ruoyu.Study.Testing`。该工具用于构造 gRPC `ServerCallContext` 的测试替身，供 `StudentManagementGrpcServiceTests`、`StudentLearningGrpcServiceTests`、`StudentProfileGrpcServiceTests` 等测试类使用。
+
+> 详见 [ruoyu.common 测试基础设施文档](../../../ruoyu.common/docs/testing-infrastructure.md)。
 
 ### 测试覆盖范围
 

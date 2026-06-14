@@ -166,13 +166,13 @@
   - [ ] 在 `start.sh` 的 OSS 环境变量上方添加注释标注凭证权限范围
 
 - [ ] Task R.3: E2E 测试验证
-  - [ ] `testcode/e2e/` 全部通过
+  - [ ] `tests/integration/e2e/` 全部通过
 
 ## 最终验证
 
 - [x] Task 6.1: 全量 UT 验证
   - [x] `dotnet test` 所有服务全部通过（Student 123, Mistake 69, UserPortal 65, TeacherPortal 115, AdminPortal 178）
-  - [ ] E2E 测试 `testcode/e2e/` 全部通过
+  - [ ] E2E 测试 `tests/integration/e2e/` 全部通过
 
 - [x] Task 6.2: 架构约束验证
   - [x] User Portal 代码中无 `IOssService` 引用

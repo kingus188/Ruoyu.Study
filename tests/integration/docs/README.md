@@ -1,0 +1,359 @@
+# 测试指南
+
+## 目录结构
+
+```
+tests/integration/                          # 集成测试基础设施
+├── docs/                        # 文档
+│   ├── README.md                # 本文件（测试指南入口）
+│   ├── testing-strategy.md      # 测试策略（层级、覆盖、工具、CI/CD）
+│   ├── ai-integration-test-guide.md  # AI 集成测试自动化指南
+│   ├── pre-commit-check.md      # 提交前检查规格（4 阶段检查）
+│   └── e2e/                     # E2E 测试场景文档
+│       ├── 01-manual-assignment.md
+│       ├── 02-mistake-rejection.md
+│       ├── 03-multi-image-mistake.md
+│       ├── 04-multi-subject-teacher.md
+│       ├── 05-upload-to-mistake.md
+│       └── 06-batch-review-migration.md
+├── e2e/                         # E2E 测试脚本（Python）
+│   ├── lib/                     # 公共工具模块
+│   │   ├── __init__.py
+│   │   └── test_helpers.py      # 通用函数（登录、上传、审核、DB查询等）
+│   ├── setup-test-data.py       # 测试数据设置
+│   ├── 01-manual-assignment.py  # 管理员手动分配 + 教师审核
+│   ├── 02-mistake-rejection.py  # 教师驳回错题
+│   └── 04-multi-subject-teacher.py  # 多学科教师筛选
+├── fixtures/                    # 测试固定数据（图片等）
+│   ├── test_image.png
+│   ├── test_image_1.png
+│   ├── test_image_2.png
+│   └── test_image_3.png
+├── scripts/                     # 运维脚本
+│   ├── start-all.sh             # 启动所有服务
+│   ├── start-integration-env.sh # 一键启动 Mock 环境（MockS3 + MockIdentity）
+│   ├── run-integration-tests.sh # 启动环境 → 运行 E2E → 收集结果 → 清理
+│   ├── stop-integration-env.sh  # 停止 Mock 环境
+│   ├── pre-commit.sh            # 提交前检查（编译+测试+Docker+E2E）
+│   ├── docker-check.sh          # Dockerfile 语法检查
+│   └── ops/                     # 运维工具
+│       └── cleanup-legacy-data.sh  # 遗留数据清理
+├── src/                         # 测试基础设施
+│   ├── Ruoyu.Study.MockS3Server/   # S3 模拟服务
+│   └── Ruoyu.Study.TestInfrastructure/  # 测试基础设施（LocalFileOssService）
+└── .gitignore
+```
+
+> **目录说明**：`tests/integration/` 目录作为集成测试基础设施的定位。
+
+## Mock 化重构说明
+
+E2E 测试基础设施正在进行 Mock 化重构，主要变更如下：
+
+| 变更项 | 变更前 | 变更后 |
+|--------|--------|--------|
+| 目录名 | `testcode/` | `tests/integration/`（已完成） |
+| MockDbServer | 端口 5544，提供 HTTP SQL 执行接口 | **删除**，由 SQLite InMemory（`SqliteTestBase`）或 gRPC 接口查询替代 |
+| Identity 依赖 | E2E 测试依赖真实 Identity 服务 | 使用 **MockIdentity**（`TestJwtHelper` 签发固定 RSA 密钥 JWT） |
+| S3 存储 | MockS3Server（端口 8333） | 保留 **MockS3Server**，E2E 测试继续使用 |
+| DB 查询方式 | `psql_*` 函数直连 PostgreSQL / `mockdb_*` 函数调用 MockDbServer | `psql_*` 函数替换为 gRPC 接口查询，`mockdb_*` 函数移除 |
+
+### 影响范围
+
+- `e2e/lib/test_helpers.py`：`mockdb_*` 系列函数（`mockdb_list`、`mockdb_get`、`mockdb_reset`、`_mockdb_exec`）将被移除；`psql_student`/`psql_mistake` 将替换为 gRPC 接口查询
+- `src/Ruoyu.Study.MockDbServer/`：整个项目将被删除
+- `SERVICES["mock_db"]` 配置项将被移除
+- `USE_MOCK_DB` 环境变量将被移除
+
+## 本地环境要求
+
+运行 E2E 测试前，确保本地已安装：
+
+| 依赖 | 版本 | 验证命令 |
+|------|------|---------|
+| .NET SDK | 8.0+ | `dotnet --version` |
+| Node.js | 20.19+ | `node --version` |
+| Python 3 | 3.8+ | `python3 --version` |
+| PostgreSQL | 15+ | `psql --version` |
+| grpcurl | 1.9+ | `grpcurl --version` |
+| npm | 9+ | `npm --version` |
+
+### Mock 环境（无需外部依赖）
+
+使用 `start-integration-env.sh` 启动的 Mock 环境仅需：
+
+| 依赖 | 版本 | 验证命令 |
+|------|------|---------|
+| .NET SDK | 8.0+ | `dotnet --version` |
+| Python 3 | 3.8+ | `python3 --version` |
+
+无需 PostgreSQL、MinIO、Identity Server。详见 [AI 集成测试指南](./ai-integration-test-guide.md)。
+
+### PostgreSQL 数据库
+
+需要以下 3 个数据库已创建：
+
+```
+ruoyu_study_student   -- 学生服务数据库
+ruoyu_study_mistake   -- 错题服务数据库
+ruoyu_study_admin     -- 管理后台数据库
+```
+
+Teacher Portal 使用 SQLite（`teacher_portal/backend/data/sqlite/ruoyu_teacher.db`），无需额外配置。
+
+### 环境变量
+
+| 变量 | 默认值 | 说明 |
+|------|--------|------|
+| `DB_USER` | `phil` | PostgreSQL 用户名 |
+
+如果你的 PostgreSQL 用户名不是 `phil`，需要设置 `export DB_USER=你的用户名`。
+
+## 快速开始
+
+### 第一步：启动所有后端服务
+
+```bash
+./tests/integration/scripts/start-all.sh
+```
+
+这会启动 7 个服务（后台运行），等待约 20 秒全部就绪。
+
+验证服务是否启动：
+
+```bash
+# 快速检查所有端口
+for port in 8333 5002 5003 5004 5005 5007 5020; do
+  echo -n "Port $port: "
+  curl -s -o /dev/null -w "%{http_code}" http://localhost:$port && echo ""
+done
+```
+
+期望输出（各端口返回 HTTP 状态码，非 000 即可）：
+- 8333: 404（MockS3 无首页，正常）
+- 5002-5020: 200 或 400（服务已启动）
+
+### 第二步：运行 E2E 测试
+
+```bash
+# 管理员手动分配错题 + 教师审核通过
+python3 tests/integration/e2e/01-manual-assignment.py
+
+# 教师驳回错题
+python3 tests/integration/e2e/02-mistake-rejection.py
+
+# 多学科教师筛选
+python3 tests/integration/e2e/04-multi-subject-teacher.py
+```
+
+每个测试脚本会自动清理数据，可以重复运行。
+
+### 第三步：停止服务
+
+```bash
+cd .testcode && kill $(cat pid_*) 2>/dev/null || true
+```
+
+## 运行单元测试（提交前检查）
+
+> 详细的检查阶段、报告格式等请参考 [pre-commit-check.md](./pre-commit-check.md)。
+
+```bash
+# 仅编译 + 单元测试（快速，约 2 分钟）
+./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e --skip-integration
+
+# 编译 + 单元测试 + 前端构建（约 3 分钟）
+./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e
+
+# 完整检查（编译 + 测试 + Docker + E2E，需要 Docker 环境）
+./tests/integration/scripts/pre-commit.sh
+```
+
+## 测试账号
+
+| 角色 | 登录方式 | 用户名/手机 | 密码/验证码 |
+|------|---------|------------|------------|
+| 管理员 | 用户名密码 | `admin` | `$ADMIN_BOOTSTRAP_PASSWORD` |
+| 学生 | 手机验证码 | `13800001111` | `666666` |
+| 教师 | 手机验证码 | `13800002222` | `666666` |
+
+测试环境验证码固定为 `666666`，无需实际发送短信。
+
+## 服务端口
+
+| 服务 | 端口 | 说明 |
+|------|------|------|
+| Mock S3 | 8333 | 模拟 S3 对象存储 |
+| Identity (gRPC) | 5001 | 身份认证服务 |
+| Identity (HTTP) | 5002 | 身份认证管理端 |
+| User Portal | 5003 | 用户门户 |
+| Teacher Portal | 5004 | 教师门户 |
+| Student | 5005 | 学生服务 |
+| Mistake (gRPC) | 5006 | 错题服务 |
+| Mistake (HTTP) | 5007 | 错题管理端 |
+| Admin Portal | 5020 | 管理门户 |
+
+## E2E 公共工具模块
+
+所有 E2E 脚本共享 `e2e/lib/test_helpers.py`，提供以下功能：
+
+### 认证相关
+
+| 函数 | 说明 |
+|------|------|
+| `admin_login()` | 管理员登录，返回 cookie headers（`qz_admin_session`） |
+| `sms_login(portal_url, phone)` | 手机验证码登录，返回 JWT token |
+| `get_user_by_phone(headers, phone)` | 通过手机号查找用户 |
+| `create_phone_user(headers, phone, ...)` | 创建手机号用户 |
+
+### 业务操作
+
+| 函数 | 说明 |
+|------|------|
+| `get_or_create_student(user_id)` | 获取或创建学生实体 |
+| `register_teacher(user_id, ...)` | 注册教师（自动更新科目） |
+| `upload_image(token, student_id, fixture)` | 上传测试图片，返回 record_id |
+| `assign_mistake(record_id, ...)` | 管理员分配错题 |
+| `review_mistake(token, item_id, status, comment)` | 教师审核错题（2=确认, 3=驳回） |
+| `complete_review(token, upload_id)` | 完成审核（仅审核通过时调用） |
+| `get_review_detail(token, upload_id)` | 获取审核详情 |
+| `get_pending_reviews(token, ...)` | 获取待审核列表 |
+
+### 数据清理
+
+| 函数 | 说明 |
+|------|------|
+| `clean_db()` | 清理 PostgreSQL 中的测试数据 |
+| `clean_oss()` | 清理 MockS3 中的测试文件 |
+| `clean_all()` | 清理数据库 + OSS |
+
+### 数据库查询
+
+| 函数 | 说明 |
+|------|------|
+| `psql_student(query)` | 查询学生数据库 |
+| `psql_mistake(query)` | 查询错题数据库 |
+
+### 测试结果
+
+| 类/方法 | 说明 |
+|---------|------|
+| `TestResult` | 测试结果收集器 |
+| `t.check(name, actual, expected)` | 断言并记录结果 |
+| `t.summary()` | 输出汇总报告 |
+
+## 业务逻辑要点（写测试时必须知道）
+
+### 审核通过流程
+1. 管理员分配错题 → `assign_mistake()` → 错题状态变为 PendingReview(1)
+2. 教师审核确认 → `review_mistake(status=2)` → 错题状态变为 Confirmed(2)
+3. 完成审核 → `complete_review()` → 触发图片迁移 + 删除上传记录
+
+### 审核驳回流程
+1. 管理员分配错题 → `assign_mistake()` → 错题状态变为 PendingReview(1)
+2. 教师审核驳回 → `review_mistake(status=3)` → **自动删除错题 + 退回上传记录**
+3. **不需要**调用 `complete_review()`（驳回时已自动处理）
+
+### 上传记录状态码
+
+| 状态值 | 含义 |
+|--------|------|
+| 1 | 待上传 |
+| 2 | 上传中 |
+| 3 | 已上传 |
+| 4 | 已处理 |
+| 5 | 已退回（驳回后） |
+
+### 错题审核状态码
+
+| 状态值 | 含义 |
+|--------|------|
+| 0 | 未指定 |
+| 1 | 待审核 |
+| 2 | 已确认 |
+| 3 | 已驳回 |
+
+### 图片上传注意事项
+
+- 同一张图片不能重复上传（有指纹检测）
+- 使用 `fixtures` 目录下的不同图片：`test_image.png`, `test_image_1.png`, `test_image_2.png`, `test_image_3.png`
+- 连续上传时建议间隔 2 秒
+
+## 单元测试项目
+
+| 项目 | 测试数 |
+|------|--------|
+| Admin.WebApi.Tests | 22 |
+| QuantumZhou.Identity.Tests | 127 |
+| Ruoyu.Study.Common.Tests | 35 |
+| Ruoyu.Study.Mistake.Domain.Tests | 16 |
+| QuestionBank.Test | 35 |
+| Ruoyu.Study.Vocabulary.Domain.Tests | 20 |
+| Ruoyu.Study.Homework.Domain.Tests | 22 |
+| TeacherWebApi.Tests | 30 |
+
+## 共享测试基础设施
+
+`Ruoyu.Study.Testing` 项目集中管理跨服务重复的测试工具类，各服务测试项目引用此项目即可使用：
+
+| 工具类 | 用途 |
+|--------|------|
+| `GrpcMockHelper` | gRPC 客户端 Mock 辅助方法 |
+| `TestServerCallContextHelper` | 构造 gRPC `ServerCallContext` 的测试替身 |
+| `TestJwtHelper` | 用固定 RSA 密钥签发测试用 JWT |
+| `TestAuthHandler` | ASP.NET Core 测试认证 Handler |
+| `CustomWebApplicationFactory` | 集成测试 WebApplicationFactory 基类 |
+| `SqliteTestBase` | SQLite InMemory 测试基类 |
+
+> 详细说明见 [ruoyu.common 测试基础设施文档](../../src/services/ruoyu.common/docs/testing-infrastructure.md)。
+
+## 提交前检查清单
+
+- [ ] 单元测试全部通过：`./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e`
+- [ ] 前端构建成功：`cd admin_portal/frontend && npm run build`
+- [ ] 如修改核心流程，运行 E2E 测试
+- [ ] 代码编译无错误
+
+## 相关文档
+
+- [测试策略](./testing-strategy.md) - 测试层级、覆盖策略、CI/CD 流程
+- [AI 集成测试指南](./ai-integration-test-guide.md) - AI Agent 集成测试自动化执行指南
+- [提交前检查规格](./pre-commit-check.md) - 4 阶段检查详细规格与报告格式
+- E2E 场景文档位于 [`e2e/`](./e2e/) 目录
+
+## 常见问题
+
+### 服务启动失败
+
+```bash
+# 检查端口占用
+lsof -i :5001
+
+# 停止旧服务
+cd .testcode && kill $(cat pid_*) 2>/dev/null || true
+
+# 重新启动
+./tests/integration/scripts/start-all.sh
+```
+
+### 验证码登录失败
+
+确认使用固定验证码 `666666`，检查手机号是否已注册。
+
+### 图片上传失败
+
+检查 Mock S3 服务是否运行：`curl http://localhost:8333`
+
+### E2E 测试返回 None
+
+通常是 JWT token 过长导致 shell 命令解析失败。`test_helpers.py` 已使用 `subprocess.run(cmd_parts)` 方式调用 curl，避免 shell 解析问题。
+
+### 教师看不到待审核错题
+
+检查教师科目是否正确：`curl -s http://localhost:5004/api/admin/teachers/{userId}/subjects -H 'X-Admin-Key: test-admin-key-2026'`
+
+如果科目不对，使用 PUT 接口更新：`curl -X PUT http://localhost:5004/api/admin/teachers/{userId}/subjects -H 'Content-Type: application/json' -H 'X-Admin-Key: test-admin-key-2026' -d '{"subjects":[2,3,4]}'`
+
+---
+
+**最后更新：** 2026-06-14

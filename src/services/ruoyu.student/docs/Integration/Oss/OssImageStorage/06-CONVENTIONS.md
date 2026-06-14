@@ -30,3 +30,11 @@
 - 记录操作类型、对象路径、操作结果
 - 不记录图片二进制内容
 - OSS 操作耗时超过阈值时记录 warning
+
+## PublicEndpoint 配置约定（oss-nginx-proxy 变更）
+
+- `OssOptions.PublicEndpoint` 为可选配置，默认为 `null`（不替换 URL）
+- 非空时必须为完整的 scheme+host（如 `https://admin.example.com`），不含尾部斜杠
+- 替换后的 URL 路径前缀为 `/oss`，对应 Nginx 反向代理的 `/oss/` location
+- 各服务在 DI 注册 `S3OssService` 时传入 `ossOptions.PublicEndpoint`
+- 开发环境（`LocalFileOssService`）不使用 PublicEndpoint

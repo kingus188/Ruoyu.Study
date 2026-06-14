@@ -83,3 +83,15 @@ dotnet test --verbosity normal
 
 当前测试覆盖的 Controller：AuthController、ImageController、EnumOptionsController。
 未覆盖的 Controller：MistakeController、StudentController、UploadRecordController（见各模块 05-TESTS.md）。
+
+### 共享测试工具迁移
+
+以下测试工具类（原在本项目测试中定义）已迁移到共享测试基础设施项目 `Ruoyu.Study.Testing`：
+
+| 工具类 | 用途 | 迁移说明 |
+|--------|------|----------|
+| `GrpcMockHelper` | gRPC 客户端 Mock 辅助方法 | 迁移到 `Ruoyu.Study.Testing`，供所有服务共享 |
+| `TestAuthHandler` | ASP.NET Core 测试认证 Handler | 迁移到 `Ruoyu.Study.Testing`，配合 `TestJwtHelper` 使用 |
+| `CustomWebApplicationFactory` | 集成测试 WebApplicationFactory 基类 | 迁移到 `Ruoyu.Study.Testing`，供所有 Portal 服务共享 |
+
+> 详见 [ruoyu.common 测试基础设施文档](../../../services/ruoyu.common/docs/testing-infrastructure.md)。
