@@ -16,7 +16,7 @@
 - FR-08：OSS 删除失败时，业务记录清理需有补偿策略
 - FR-09：开发环境可使用 `LocalFileOssService` 替代 S3
 - FR-10：StageImage gRPC 接口接收 BFF 层图片字节数据，暂存到 `uploads/staging/{partId}/upload.jpg`
-- FR-11：GetPresignedUrl gRPC 接口根据对象路径和 size 参数生成预签名 URL，支持缩略图
+- FR-11：GetPresignedUrl gRPC 接口根据对象路径和 size 参数生成预签名 URL，支持缩略图；路径前缀校验仅允许 `uploads/` 和 `mistakes/`；缩略图与原图同目录，路径格式 `{dirname}/{stem}_{size}.jpg`
 - FR-12：MigrateImagesToMistake gRPC 接口将 uploads/ 路径下的图片复制到 mistakes/ 并删除源文件
 
 ## 验收标准
@@ -26,7 +26,7 @@
 - AC-FR-03：删除图片后 OSS 中对应文件被移除
 - AC-FR-04：过期记录清理时关联 OSS 文件被删除
 - AC-FR-10：StageImage 接收图片数据后写入 staging 路径，返回 staging_path
-- AC-FR-11：GetPresignedUrl 检查对象存在后生成预签名 URL，size 参数传递给缩略图逻辑
+- AC-FR-11：GetPresignedUrl 检查对象存在后生成预签名 URL，size 参数传递给缩略图逻辑；路径前缀校验拒绝非 `uploads/` 和 `mistakes/` 开头的路径；缩略图路径格式为 `{dirname}/{stem}_{size}.jpg`
 - AC-FR-12：MigrateImagesToMistake 将源文件复制到 mistakes/ 路径，删除源文件，返回新旧路径映射
 
 ## 非功能要求

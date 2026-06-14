@@ -25,7 +25,7 @@ OssImageStorage — `ruoyu.student` 通过 `IOssService` 管理学生上传图�
 - AC-4：审核完成后删除已消费图片
 - AC-5：FingerprintCleanupWorker 定期清理过期记录和 OSS 文件
 - AC-6：StageImage gRPC 接口接收 BFF 层图片数据并暂存到 staging 区域
-- AC-7：GetPresignedUrl gRPC 接口生成预签名 URL 供 BFF 层 302 重定向
+- AC-7：GetPresignedUrl gRPC 接口生成预签名 URL 供 BFF 层 302 重定向；缩略图与原图同目录，路径格式 `{dirname}/{stem}_{size}.jpg`；路径前缀校验仅允许 `uploads/` 和 `mistakes/`
 - AC-8：MigrateImagesToMistake gRPC 接口将 uploads/ 路径图片迁移到 mistakes/
 
 ## 范围外

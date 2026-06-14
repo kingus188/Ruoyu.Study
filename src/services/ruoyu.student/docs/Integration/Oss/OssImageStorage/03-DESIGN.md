@@ -51,10 +51,39 @@ BFF (upload-part) → StudentLearningGrpcService.StageImage(partId, imageData, c
 
 ```
 BFF (get-image) → StudentLearningGrpcService.GetPresignedUrl(objectPath, expirySeconds, size)
+  → 路径前缀校验：objectPath 必须以 uploads/ 或 mistakes/ 开头
   → IOssService.ObjectExistsAsync(objectPath)
-  → IOssService.GeneratePresignedUrlAsync(objectPath, expirySeconds)
+  → if size != null && size != "full":
+       ThumbnailHelper.GetOrGenerateThumbnailAsync(objectPath, size)
+         → thumbnailPath = ThumbnailHelper.GetThumbnailPath(objectPath, size)
+         → if IOssService.ObjectExistsAsync(thumbnailPath): 返回 thumbnailPath
+         → else: 下载原图 → SixLabors.ImageSharp 缩放 → 上传缩略图 → 返回 thumbnailPath
+       IOssService.GeneratePresignedUrlAsync(thumbnailPath, expirySeconds)
+  → else:
+       IOssService.GeneratePresignedUrlAsync(objectPath, expirySeconds)
   → 返回 { url }
 ```
+
+#### 缩略图路径规则（oss-path-autonomy 变更）
+
+缩略图与原图同目录，路径格式为 `{dirname}/{stem}_{size}.jpg`：
+
+| 原图路径 | 缩略图路径（size=small） |
+|----------|--------------------------|
+| `uploads/2025/06/14/abc/image.jpg` | `uploads/2025/06/14/abc/image_small.jpg` |
+| `mistakes/2025/06/14/def/photo.png` | `mistakes/2025/06/14/def/photo_small.jpg` |
+
+> **旧规则（已废弃）**：缩略图存储在 `uploads/thumbnails/{path}_{size}.jpg`（如 `uploads/thumbnails/2025/06/14/abc/image_small.jpg`），与原图不在同目录。
+
+#### oss-path-autonomy 变更记录
+
+| 变更项 | 说明 |
+|--------|------|
+| `GetThumbnailPath` 私有方法 | 已删除，改用 `ThumbnailHelper.GetThumbnailPath` |
+| 缩略图生成逻辑 | 改用 `ThumbnailHelper.GetOrGenerateThumbnailAsync` |
+| `IOssService.DeleteAsync` | 现在自动清理关联缩略图，无需手动处理 |
+| 路径前缀校验 | Student 服务允许 `uploads/` 和 `mistakes/` 前缀 |
+| 旧缩略图迁移 | Student 启动时会清理 `uploads/thumbnails/` 下的旧缩略图（一次性迁移） |
 
 ### MigrateImagesToMistake
 
@@ -85,3 +114,6 @@ Mistake (review) → StudentLearningGrpcService.MigrateImagesToMistake(sourcePat
 - `MoveOssObject` 不允许目标 bucket 为 Uploads
 - BFF 层不持有 OSS 凭证，所有 OSS 操作通过 Student 服务 gRPC 代理
 - Mistake 服务不直接操作 OSS，通过 MigrateImagesToMistake gRPC 代理
+- `IOssService.DeleteAsync` 自动清理关联缩略图（缩略图与原图同目录，按 `{stem}_{size}.jpg` 命名规则匹配），无需手动处理
+- GetPresignedUrl 路径前缀校验：Student 服务允许 `uploads/` 和 `mistakes/` 前缀
+- Student 启动时清理 `uploads/thumbnails/` 下的旧缩略图（一次性迁移，oss-path-autonomy）

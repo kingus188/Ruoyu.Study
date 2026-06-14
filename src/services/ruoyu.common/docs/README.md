@@ -8,4 +8,4 @@ ruoyu.common 为所有微服务提供共享的常量定义、OSS 服务和数据
 
 - [常量定义](./constants.md) — 学科、年级、分类、状态等枚举常量
 - [命名与字段规范](./conventions.md) — 数据库命名规范与通用字段规范
-- [共享服务](./shared-services.md) — S3OssService、DatabaseInitializer
+- [共享服务](./shared-services.md) — S3OssService、ThumbnailHelper、PathPrefixValidator、DatabaseInitializer

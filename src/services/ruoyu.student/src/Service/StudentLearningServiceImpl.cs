@@ -7,8 +7,6 @@ using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
 using Ruoyu.Study.Common.Constants;
 using Ruoyu.Study.Common.Oss;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Processing;
 
 namespace Ruoyu.Study.Student.Service;
 
@@ -727,57 +725,10 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
                 return new PresignedUrlResponse { Url = url, ExpirySeconds = expirySeconds };
             }
 
-            // 缩略图请求：检查缓存 → 生成 → 返回
-            var thumbnailRelativePath = GetThumbnailPath(request.ObjectPath, size);
-            var fullThumbnailPath = $"uploads/{thumbnailRelativePath}";
-
-            if (await _ossService.ObjectExistsAsync(fullThumbnailPath).ConfigureAwait(false))
-            {
-                // 缓存命中
-                var cachedUrl = await _ossService.GetPresignedUrlAsync(fullThumbnailPath, expirySeconds).ConfigureAwait(false);
-                return new PresignedUrlResponse { Url = cachedUrl, ExpirySeconds = expirySeconds };
-            }
-
-            // 缓存未命中：生成缩略图
-            try
-            {
-                var maxPixel = size switch
-                {
-                    "medium" => 800,
-                    "small" => 400,
-                    "thumbnail" => 200,
-                    _ => 800
-                };
-
-                using var originalStream = await _ossService.DownloadAsync(request.ObjectPath).ConfigureAwait(false);
-                using var image = await Image.LoadAsync(originalStream).ConfigureAwait(false);
-
-                image.Mutate(x => x.Resize(new ResizeOptions
-                {
-                    Size = new Size(maxPixel, maxPixel),
-                    Mode = ResizeMode.Max
-                }));
-
-                using var thumbnailStream = new MemoryStream();
-                await image.SaveAsJpegAsync(thumbnailStream).ConfigureAwait(false);
-                thumbnailStream.Position = 0;
-
-                // 上传缩略图到 OSS：folder 为 thumbnails/...（不含 bucket 前缀），UploadAsync 会自动加 uploads/ 前缀
-                var thumbnailFileName = Path.GetFileName(thumbnailRelativePath);
-                var thumbnailFolder = Path.GetDirectoryName(thumbnailRelativePath)?.Replace("\\", "/");
-
-                await _ossService.UploadAsync(thumbnailStream, thumbnailFileName, "image/jpeg", OssBucket.Uploads, thumbnailFolder).ConfigureAwait(false);
-
-                var thumbnailUrl = await _ossService.GetPresignedUrlAsync(fullThumbnailPath, expirySeconds).ConfigureAwait(false);
-                return new PresignedUrlResponse { Url = thumbnailUrl, ExpirySeconds = expirySeconds };
-            }
-            catch (Exception thumbEx)
-            {
-                // 缩略图生成失败：降级返回原图
-                _logger.LogWarning(thumbEx, "GetPresignedUrl: thumbnail generation failed for {Path}, size={Size}, falling back to original", request.ObjectPath, size);
-                var fallbackUrl = await _ossService.GetPresignedUrlAsync(request.ObjectPath, expirySeconds).ConfigureAwait(false);
-                return new PresignedUrlResponse { Url = fallbackUrl, ExpirySeconds = expirySeconds };
-            }
+            // 缩略图请求：使用 ThumbnailHelper
+            var (thumbnailUrl, expiry) = await ThumbnailHelper.GetOrGenerateThumbnailAsync(
+                request.ObjectPath, size, _ossService, expirySeconds, _logger).ConfigureAwait(false);
+            return new PresignedUrlResponse { Url = thumbnailUrl, ExpirySeconds = expiry };
         }
         catch (RpcException) { throw; }
         catch (Exception ex)
@@ -785,26 +736,6 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
             _logger.LogError(ex, "GetPresignedUrl: failed for path {Path}", request.ObjectPath);
             throw new RpcException(new Status(StatusCode.Internal, $"Failed to generate presigned URL: {ex.Message}"));
         }
-    }
-
-    /// <summary>
-    /// 计算缩略图存储路径（相对于 bucket 前缀）：thumbnails/{原路径去掉前缀}_{size}.jpg
-    /// 示例：uploads/2025/06/14/abc/image.jpg → thumbnails/2025/06/14/abc/image_small.jpg
-    /// 完整 OSS 路径为 uploads/thumbnails/2025/06/14/abc/image_small.jpg
-    /// </summary>
-    private static string GetThumbnailPath(string objectPath, string size)
-    {
-        // 去掉前缀 (uploads/ 或 mistakes/ 等)
-        var pathWithoutPrefix = objectPath;
-        var slashIndex = objectPath.IndexOf('/');
-        if (slashIndex > 0)
-            pathWithoutPrefix = objectPath[(slashIndex + 1)..];
-
-        // 去掉原始扩展名，加 _{size}.jpg
-        var ext = Path.GetExtension(pathWithoutPrefix);
-        var pathWithoutExt = pathWithoutPrefix[..^ext.Length];
-
-        return $"thumbnails/{pathWithoutExt}_{size}.jpg";
     }
 
     public override async Task<MigrateImagesToMistakeResponse> MigrateImagesToMistake(MigrateImagesToMistakeRequest request, ServerCallContext context)

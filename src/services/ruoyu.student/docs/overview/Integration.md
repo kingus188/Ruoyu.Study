@@ -60,10 +60,11 @@
 - **GetPresignedUrl**：生成预签名 URL（替代 BFF 直接下载图片）；支持缩略图生成（当 `size` 参数不为空且不为 `full` 时触发）
   - 尺寸映射：`full`=原图, `medium`=800px, `small`=400px, `thumbnail`=200px
   - 缩放模式：`ResizeMode.Max`（保持宽高比，长边不超过指定像素）
-  - 缓存路径：`thumbnails/{原路径去掉前缀}_{size}.jpg`（示例：原图 `uploads/2025/06/14/abc/image.jpg` → 缩略图 `thumbnails/2025/06/14/abc/image_small.jpg`）
+  - 缩略图与原图同目录，路径格式 `{dirname}/{stem}_{size}.jpg`（示例：原图 `uploads/2025/06/14/abc/image.jpg` → 缩略图 `uploads/2025/06/14/abc/image_small.jpg`）
   - 缓存命中：直接返回预签名 URL
   - 缓存未命中：下载原图 → SixLabors.ImageSharp 缩放 → 上传到 OSS → 返回预签名 URL
   - 降级策略：缩略图生成失败时返回原图 URL + Warning 日志
+  - 路径前缀校验：仅允许 `uploads/` 和 `mistakes/`
 - **MigrateImagesToMistake**：将 uploads/ 路径图片迁移到 mistakes/（供 Mistake 服务调用）
 
 边界：

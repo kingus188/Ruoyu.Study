@@ -13,6 +13,17 @@
 - `DeleteOssObject` 当前未做 bucket 级保护
 - `MoveOssObject` 不允许目标 bucket 为 Uploads
 - 开发环境使用 LocalFileOssService
+- `IOssService.DeleteAsync` 自动清理关联缩略图（oss-path-autonomy）
+- GetPresignedUrl 路径前缀校验仅允许 `uploads/` 和 `mistakes/`
+
+## 缩略图路径约定（oss-path-autonomy）
+
+- 缩略图与原图同目录，路径格式 `{dirname}/{stem}_{size}.jpg`
+- 示例：原图 `uploads/2025/06/14/abc/image.jpg` → 缩略图 `uploads/2025/06/14/abc/image_small.jpg`
+- 旧规则（已废弃）：缩略图存储在 `uploads/thumbnails/{path}_{size}.jpg`
+- 缩略图生成逻辑使用 `ThumbnailHelper.GetOrGenerateThumbnailAsync`
+- `GetThumbnailPath` 私有方法已删除，改用 `ThumbnailHelper.GetThumbnailPath`
+- Student 启动时清理 `uploads/thumbnails/` 下的旧缩略图（一次性迁移）
 
 ## 日志约定
 

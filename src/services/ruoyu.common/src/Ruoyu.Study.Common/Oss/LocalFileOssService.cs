@@ -187,9 +187,11 @@ public class LocalFileOssService : IOssService
 
     private static string BucketToPrefix(OssBucket bucket) => bucket switch
     {
-        OssBucket.Mistakes => "mistakes",
         OssBucket.Uploads => "uploads",
+        OssBucket.Mistakes => "mistakes",
         OssBucket.Questions => "questions",
+        OssBucket.Documents => "documents",
+        OssBucket.Vocabulary => "vocabulary",
         _ => "others"
     };
 

@@ -47,7 +47,8 @@ if (useLocalOss)
 else
 {
     builder.Services.AddSingleton<IOssService>(new S3OssService(
-        ossOptions.Endpoint, ossOptions.AccessKey, ossOptions.SecretKey, ossOptions.BucketName));
+        ossOptions.Endpoint, ossOptions.AccessKey, ossOptions.SecretKey, ossOptions.BucketName,
+        new[] { "uploads/", "mistakes/" }));
 }
 
 builder.Services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
@@ -153,5 +154,40 @@ app.MapGrpcService<StudentLearningServiceImpl>();
 app.MapGrpcHealthChecksService();
 
 app.MapGet("/", () => "Student Learning gRPC Service is running.");
+
+// 一次性迁移清理：删除 uploads/thumbnails/ 下的旧缩略图
+// 此逻辑为一次性迁移清理，后续版本可删除
+using (var scope = app.Services.CreateScope())
+{
+    var ossService = scope.ServiceProvider.GetRequiredService<IOssService>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+
+    try
+    {
+        var oldThumbnails = await ossService.ListObjectsAsync("uploads/thumbnails/");
+        if (oldThumbnails.Count == 0)
+        {
+            logger.LogInformation("No old thumbnails under uploads/thumbnails/ to clean up");
+        }
+        else
+        {
+            logger.LogInformation("Cleaning up {Count} old thumbnails under uploads/thumbnails/", oldThumbnails.Count);
+            var deletedCount = 0;
+            long totalSize = 0;
+            foreach (var obj in oldThumbnails)
+            {
+                totalSize += obj.Size;
+                if (await ossService.DeleteAsync(obj.ObjectPath))
+                    deletedCount++;
+            }
+            logger.LogInformation("Old thumbnail cleanup complete: deleted {Deleted}/{Total} files, total size {SizeMB:F2} MB",
+                deletedCount, oldThumbnails.Count, totalSize / (1024.0 * 1024.0));
+        }
+    }
+    catch (Exception ex)
+    {
+        logger.LogWarning(ex, "Failed to clean up old thumbnails, continuing startup");
+    }
+}
 
 app.Run();

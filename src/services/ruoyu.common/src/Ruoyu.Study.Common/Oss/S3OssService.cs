@@ -11,9 +11,11 @@ namespace Ruoyu.Study.Common.Oss;
 
 public enum OssBucket
 {
-    Mistakes,
-    Uploads,
-    Questions,
+    Uploads,      // uploads/
+    Mistakes,     // mistakes/
+    Questions,    // questions/
+    Documents,    // documents/
+    Vocabulary,   // vocabulary/
 }
 
 public interface IOssService
@@ -46,10 +48,12 @@ public class S3OssService : IOssService
 {
     private readonly IMinioClient _s3Client;
     private readonly string _bucketName;
+    private readonly PathPrefixValidator? _prefixValidator;
 
-    public S3OssService(string endpoint, string accessKey, string secretKey, string bucketName)
+    public S3OssService(string endpoint, string accessKey, string secretKey, string bucketName, string[]? allowedPrefixes = null)
     {
         _bucketName = bucketName;
+        _prefixValidator = allowedPrefixes != null ? new PathPrefixValidator(allowedPrefixes) : null;
 
         _s3Client = new MinioClient()
             .WithEndpoint(endpoint)
@@ -61,6 +65,7 @@ public class S3OssService : IOssService
     public async Task<string> UploadAsync(Stream stream, string fileName, string contentType, OssBucket bucket = OssBucket.Uploads, string? folder = null)
     {
         var objectPath = GenerateObjectPath(fileName, bucket, folder);
+        _prefixValidator?.ValidateWritePath(objectPath);
 
         await EnsureBucketExistsAsync();
 
@@ -92,6 +97,7 @@ public class S3OssService : IOssService
         foreach (var (stream, fileName, contentType) in files)
         {
             var objectPath = GenerateObjectPath($"{index}_{fileName}", bucket, folder);
+            _prefixValidator?.ValidateWritePath(objectPath);
 
             var putObjectArgs = new PutObjectArgs()
                 .WithBucket(_bucketName)
@@ -138,6 +144,7 @@ public class S3OssService : IOssService
 
     public async Task CopyObjectAsync(string sourcePath, string destPath)
     {
+        _prefixValidator?.ValidateWritePath(destPath);
         using var stream = await DownloadAsync(sourcePath);
         await EnsureBucketExistsAsync();
 
@@ -172,6 +179,28 @@ public class S3OssService : IOssService
     {
         try
         {
+            _prefixValidator?.ValidateWritePath(objectPath);
+
+            // 如果不是缩略图路径，先删除关联缩略图
+            if (!ThumbnailHelper.IsThumbnailPath(objectPath))
+            {
+                var thumbnailPaths = ThumbnailHelper.GetAllThumbnailPaths(objectPath);
+                foreach (var thumbPath in thumbnailPaths)
+                {
+                    try
+                    {
+                        var removeThumbArgs = new RemoveObjectArgs()
+                            .WithBucket(_bucketName)
+                            .WithObject(thumbPath);
+                        await _s3Client.RemoveObjectAsync(removeThumbArgs);
+                    }
+                    catch
+                    {
+                        // 缩略图不存在时忽略
+                    }
+                }
+            }
+
             var removeObjectArgs = new RemoveObjectArgs()
                 .WithBucket(_bucketName)
                 .WithObject(objectPath);
@@ -268,9 +297,11 @@ public class S3OssService : IOssService
     {
         var bucketPrefix = bucket switch
         {
-            OssBucket.Mistakes => "mistakes",
             OssBucket.Uploads => "uploads",
+            OssBucket.Mistakes => "mistakes",
             OssBucket.Questions => "questions",
+            OssBucket.Documents => "documents",
+            OssBucket.Vocabulary => "vocabulary",
             _ => "others"
         };
 
@@ -295,9 +326,11 @@ public class S3OssService : IOssService
     {
         var prefix = bucket switch
         {
-            OssBucket.Mistakes => "mistakes",
             OssBucket.Uploads => "uploads",
+            OssBucket.Mistakes => "mistakes",
             OssBucket.Questions => "questions",
+            OssBucket.Documents => "documents",
+            OssBucket.Vocabulary => "vocabulary",
             _ => "others"
         };
 

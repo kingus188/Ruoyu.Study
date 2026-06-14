@@ -492,7 +492,7 @@ public class StudentLearningGrpcServiceTests : IDisposable
     {
         var service = CreateService();
         var objectPath = "uploads/test/image.jpg";
-        var thumbnailPath = "uploads/thumbnails/test/image_small.jpg";
+        var thumbnailPath = "uploads/test/image_small.jpg";
 
         _ossServiceMock.Setup(x => x.ObjectExistsAsync(objectPath)).ReturnsAsync(true);
         _ossServiceMock.Setup(x => x.ObjectExistsAsync(thumbnailPath)).ReturnsAsync(true);
@@ -516,13 +516,13 @@ public class StudentLearningGrpcServiceTests : IDisposable
     {
         var service = CreateService();
         var objectPath = "uploads/test/image.jpg";
-        var thumbnailPath = "uploads/thumbnails/test/image_small.jpg";
+        var thumbnailPath = "uploads/test/image_small.jpg";
 
         _ossServiceMock.Setup(x => x.ObjectExistsAsync(objectPath)).ReturnsAsync(true);
         _ossServiceMock.Setup(x => x.ObjectExistsAsync(thumbnailPath)).ReturnsAsync(false);
         _ossServiceMock.Setup(x => x.DownloadAsync(objectPath)).ReturnsAsync(CreateTestImageStream());
         _ossServiceMock.Setup(x => x.UploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string>(), OssBucket.Uploads, It.IsAny<string>()))
-            .ReturnsAsync("uploads/thumbnails/test/image_small.jpg");
+            .ReturnsAsync("uploads/test/image_small.jpg");
         _ossServiceMock.Setup(x => x.GetPresignedUrlAsync(thumbnailPath, 3600)).ReturnsAsync("http://thumbnail-url");
 
         var request = new GetPresignedUrlRequest
@@ -543,7 +543,7 @@ public class StudentLearningGrpcServiceTests : IDisposable
     {
         var service = CreateService();
         var objectPath = "uploads/test/image.jpg";
-        var thumbnailPath = "uploads/thumbnails/test/image_small.jpg";
+        var thumbnailPath = "uploads/test/image_small.jpg";
 
         _ossServiceMock.Setup(x => x.ObjectExistsAsync(objectPath)).ReturnsAsync(true);
         _ossServiceMock.Setup(x => x.ObjectExistsAsync(thumbnailPath)).ReturnsAsync(false);
