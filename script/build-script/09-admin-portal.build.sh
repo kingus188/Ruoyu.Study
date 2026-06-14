@@ -3,22 +3,13 @@ set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-DOCRETRIEVAL_DIR="$REPO_ROOT/src/services/ruoyu.docretrieval"
-IMAGE_TAG="20260613"
-IMAGE_NAME="ruoyu.docretrieval:${IMAGE_TAG}"
-CONTAINER_NAME="ruoyu-docretrieval"
+PORTAL_DIR="$REPO_ROOT/src/admin_portal"
+IMAGE_TAG="20260502"
+IMAGE_NAME="ruoyu.admin:${IMAGE_TAG}"
+CONTAINER_NAME="ruoyu-admin"
 
-COMMON_DIR="$REPO_ROOT/src/services/ruoyu.common/src/Ruoyu.Study.Common"
-
-HOST_CSProj="$DOCRETRIEVAL_DIR/src/Host/Ruoyu.Study.DocRetrieval.Host.csproj"
-
-if [ ! -f "$HOST_CSProj" ]; then
-    echo "Error: Host project not found: $HOST_CSProj"
-    exit 1
-fi
-
-if [ ! -f "$COMMON_DIR/Ruoyu.Study.Common.csproj" ]; then
-    echo "Error: Common project not found: $COMMON_DIR"
+if [ ! -f "$PORTAL_DIR/backend/Admin.WebApi.csproj" ]; then
+    echo "Error: Admin.WebApi.csproj not found under build context: $PORTAL_DIR/backend"
     exit 1
 fi
 
@@ -44,11 +35,11 @@ fi
 
 echo "=========================================="
 echo "Building Unified Image: $IMAGE_NAME"
-echo "Using Ruoyu.Study.DocRetrieval.Host project"
+echo "Using Admin.WebApi project"
 echo "Build context: $REPO_ROOT"
 echo "=========================================="
 
-docker build -f "$SCRIPT_DIR/.10-docretrieval.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$SCRIPT_DIR/.09-admin-portal.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Unified image built: $IMAGE_NAME"
 

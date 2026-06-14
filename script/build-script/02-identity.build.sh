@@ -3,13 +3,12 @@ set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-PORTAL_DIR="$REPO_ROOT/src/admin_portal"
 IMAGE_TAG="20260502"
-IMAGE_NAME="ruoyu.admin:${IMAGE_TAG}"
-CONTAINER_NAME="ruoyu-admin"
+IMAGE_NAME="quantumzhou.identity:${IMAGE_TAG}"
+CONTAINER_NAME="ruoyu-identity"
 
-if [ ! -f "$PORTAL_DIR/backend/Admin.WebApi.csproj" ]; then
-    echo "Error: Admin.WebApi.csproj not found under build context: $PORTAL_DIR/backend"
+if [ ! -f "$REPO_ROOT/src/services/QuantumZhou.Identity/backend/Host/QuantumZhou.Identity.Host.csproj" ]; then
+    echo "Error: QuantumZhou.Identity.Host.csproj not found at $REPO_ROOT/src/services/QuantumZhou.Identity/backend/Host/"
     exit 1
 fi
 
@@ -34,12 +33,11 @@ if [ -n "$IMAGE_EXISTS" ]; then
 fi
 
 echo "=========================================="
+echo "Using QuantumZhou.Identity.Host project"
 echo "Building Unified Image: $IMAGE_NAME"
-echo "Using Admin.WebApi project"
-echo "Build context: $REPO_ROOT"
 echo "=========================================="
 
-docker build -f "$SCRIPT_DIR/.08-admin-portal.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$SCRIPT_DIR/.02-identity.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Unified image built: $IMAGE_NAME"
 

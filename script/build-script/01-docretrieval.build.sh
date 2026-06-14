@@ -3,17 +3,24 @@ set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-PROJECT_DIR="$REPO_ROOT/src/services/ruoyu.homework"
-IMAGE_TAG="20260501"
-IMAGE_NAME="ruoyu.study.homework:${IMAGE_TAG}"
-CONTAINER_NAME="ruoyu-homework"
+DOCRETRIEVAL_DIR="$REPO_ROOT/src/services/ruoyu.docretrieval"
+IMAGE_TAG="20260613"
+IMAGE_NAME="ruoyu.docretrieval:${IMAGE_TAG}"
+CONTAINER_NAME="ruoyu-docretrieval"
 
-if [ ! -f "$PROJECT_DIR/src/Host/Ruoyu.Study.Homework.Host.csproj" ]; then
-    echo "Error: Ruoyu.Study.Homework.Host.csproj not found at $PROJECT_DIR/src/Host"
+COMMON_DIR="$REPO_ROOT/src/services/ruoyu.common/src/Ruoyu.Study.Common"
+
+HOST_CSProj="$DOCRETRIEVAL_DIR/src/Host/Ruoyu.Study.DocRetrieval.Host.csproj"
+
+if [ ! -f "$HOST_CSProj" ]; then
+    echo "Error: Host project not found: $HOST_CSProj"
     exit 1
 fi
 
-echo "Using Ruoyu.Study.Homework.Host project"
+if [ ! -f "$COMMON_DIR/Ruoyu.Study.Common.csproj" ]; then
+    echo "Error: Common project not found: $COMMON_DIR"
+    exit 1
+fi
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
@@ -35,10 +42,15 @@ if [ -n "$IMAGE_EXISTS" ]; then
     echo "Existing image removed."
 fi
 
-echo "Building image: $IMAGE_NAME"
-docker build -f "$SCRIPT_DIR/.03-homework.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+echo "=========================================="
+echo "Building Unified Image: $IMAGE_NAME"
+echo "Using Ruoyu.Study.DocRetrieval.Host project"
+echo "Build context: $REPO_ROOT"
+echo "=========================================="
 
-echo "Image built: $IMAGE_NAME"
+docker build -f "$SCRIPT_DIR/.01-docretrieval.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+
+echo "Unified image built: $IMAGE_NAME"
 
 echo "Cleaning build cache..."
 docker builder prune -af --force

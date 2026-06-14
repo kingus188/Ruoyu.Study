@@ -34,7 +34,7 @@ fi
 
 echo "Using Ruoyu.Study.Mistake.Host project"
 echo "Building image: $IMAGE_NAME"
-docker build -f "$SCRIPT_DIR/.04-mistake.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$SCRIPT_DIR/.05-mistake.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Image built: $IMAGE_NAME"
 

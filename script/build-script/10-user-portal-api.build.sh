@@ -62,7 +62,7 @@ echo "Building API Image: $IMAGE_NAME"
 echo "Build context: $REPO_ROOT"
 echo "=========================================="
 
-docker build -f "$SCRIPT_DIR/.09-user-portal-api.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$SCRIPT_DIR/.10-user-portal-api.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "API image built: $IMAGE_NAME"
 

@@ -40,11 +40,11 @@
 - [x] Student `GetPresignedUrl` 支持 size 参数生成缩略图并缓存到 `thumbnails/`
 - [x] Mistake `GetPresignedUrl` 支持 size 参数生成缩略图并缓存到 `thumbnails/`
 - [x] 缩略图首次生成后缓存命中测试通过
-- [ ] `dotnet test` Student 服务全部 UT 通过
-- [ ] `dotnet test` Mistake 服务全部 UT 通过
-- [ ] `dotnet test` User Portal 全部 UT 通过
-- [ ] `dotnet test` Teacher Portal 全部 UT 通过
-- [ ] `dotnet test` Admin Portal 全部 UT 通过
+- [x] `dotnet test` Student 服务全部 UT 通过
+- [x] `dotnet test` Mistake 服务全部 UT 通过
+- [x] `dotnet test` User Portal 全部 UT 通过
+- [x] `dotnet test` Teacher Portal 全部 UT 通过
+- [x] `dotnet test` Admin Portal 全部 UT 通过
 - [x] Student 服务 docs 更新（新接口、接口移除、管理端调用支持）
 - [x] Mistake 服务 docs 更新（新接口、接口移除、审核迁移流程变更）
 - [x] User Portal docs 更新（图片上传/读取流程变更）
