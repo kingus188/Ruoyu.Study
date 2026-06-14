@@ -144,7 +144,7 @@ cd teacher_portal/frontend && npm run build
 #### 集成测试项目
 | 序号 | 测试项目路径 | 说明 |
 |------|-------------|------|
-| 1 | `src/services/QuantumZhou.Identity/test/QuantumZhou.Identity.IntegrationTests/` | 身份认证集成测试 |
+| 1 | `src/services/QuantumZhou.Identity/test/integration/` | 身份认证集成测试 |
 | 2 | `user_portal/test/WebApi.Tests/` | 用户门户集成测试 |
 
 ### 命令

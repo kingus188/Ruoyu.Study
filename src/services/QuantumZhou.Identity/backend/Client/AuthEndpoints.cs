@@ -1,51 +1,37 @@
 using System.Security.Claims;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using QuantumZhou.Identity.Contract.Protos;
 
-namespace Ruoyu.Study.DocRetrieval.Service;
+namespace QuantumZhou.Identity.Client;
 
 /// <summary>
-/// Marker class for ILogger category in AuthEndpoints.
+/// ILogger category marker for AuthEndpoints.
 /// </summary>
 internal class AuthEndpointsLogger { }
 
-public static class AuthEndpoints
+/// <summary>
+/// 认证端点实现，代理 Identity gRPC GetToken 接口。
+/// </summary>
+internal static class AuthEndpoints
 {
-    public static WebApplication MapAuthEndpoints(this WebApplication app)
-    {
-        var group = app.MapGroup("/admin/auth");
-
-        group.MapPost("/login", Login).AllowAnonymous();
-        group.MapPost("/refresh", Refresh).AllowAnonymous();
-        group.MapGet("/me", GetCurrentUser).RequireAuthorization();
-        group.MapPost("/logout", Logout).RequireAuthorization();
-
-        return app;
-    }
-
-    private static async Task<IResult> Login(
+    public static async Task<IResult> Login(
         LoginRequest request,
         AuthGrpcService.AuthGrpcServiceClient identityClient,
-        IConfiguration configuration,
+        IdentityClientOptions options,
         ILogger<AuthEndpointsLogger> logger)
     {
         if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
             return Results.BadRequest(new { success = false, message = "用户名和密码不能为空" });
 
-        var appId = configuration["Identity:AppId"] ?? string.Empty;
-        var appSecret = Environment.GetEnvironmentVariable("IDENTITY_APP_SECRET")
-            ?? configuration["Identity:AppSecret"] ?? string.Empty;
+        var appSecret = options.GetEffectiveAppSecret();
 
         try
         {
             var tokenRequest = new GetTokenRequest
             {
                 GrantType = "password",
-                AppId = appId,
+                AppId = options.AppId,
                 AppSecret = appSecret,
                 Password = new PasswordCredential
                 {
@@ -90,25 +76,23 @@ public static class AuthEndpoints
         }
     }
 
-    private static async Task<IResult> Refresh(
+    public static async Task<IResult> Refresh(
         RefreshRequest request,
         AuthGrpcService.AuthGrpcServiceClient identityClient,
-        IConfiguration configuration,
+        IdentityClientOptions options,
         ILogger<AuthEndpointsLogger> logger)
     {
         if (string.IsNullOrWhiteSpace(request.RefreshToken))
             return Results.BadRequest(new { success = false, message = "RefreshToken 不能为空" });
 
-        var appId = configuration["Identity:AppId"] ?? string.Empty;
-        var appSecret = Environment.GetEnvironmentVariable("IDENTITY_APP_SECRET")
-            ?? configuration["Identity:AppSecret"] ?? string.Empty;
+        var appSecret = options.GetEffectiveAppSecret();
 
         try
         {
             var tokenRequest = new GetTokenRequest
             {
                 GrantType = "refresh_token",
-                AppId = appId,
+                AppId = options.AppId,
                 AppSecret = appSecret,
                 RefreshToken = new RefreshTokenCredential
                 {
@@ -143,7 +127,7 @@ public static class AuthEndpoints
         }
     }
 
-    private static Task<IResult> GetCurrentUser(ClaimsPrincipal user)
+    public static Task<IResult> GetCurrentUser(ClaimsPrincipal user)
     {
         var userId = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
         var username = user.FindFirstValue(ClaimTypes.Name) ?? string.Empty;
@@ -158,17 +142,19 @@ public static class AuthEndpoints
         }));
     }
 
-    private static async Task<IResult> Logout(
-        ClaimsPrincipal user,
-        AuthGrpcService.AuthGrpcServiceClient identityClient,
-        ILogger<AuthEndpointsLogger> logger)
+    public static Task<IResult> Logout(ClaimsPrincipal user)
     {
         // JWT 是无状态的，登出主要是前端清除本地 Token
-        // 可选：吊销 RefreshToken（如果前端传了的话）
-        return Results.Ok(new { success = true, message = "已登出" });
+        return Task.FromResult(Results.Ok(new { success = true, message = "已登出" }));
     }
 }
 
+/// <summary>
+/// 登录请求。
+/// </summary>
 public record LoginRequest(string Username, string Password);
 
+/// <summary>
+/// Token 刷新请求。
+/// </summary>
 public record RefreshRequest(string RefreshToken);
