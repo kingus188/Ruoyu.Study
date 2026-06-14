@@ -2,7 +2,7 @@
 set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 PORTAL_DIR="$REPO_ROOT/src/user_portal"
 IDENTITY_CONTRACT_DIR="$REPO_ROOT/src/services/QuantumZhou.Identity/backend/Contract"
 STUDENT_CONTRACT_DIR="$REPO_ROOT/src/services/ruoyu.student/src/Contract"

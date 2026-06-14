@@ -122,7 +122,7 @@ builder.Services.AddSingleton(sp =>
 
 builder.Services.AddSingleton(sp =>
 {
-    var grpcUrl = builder.Configuration["MistakeService:GrpcUrl"] ?? "http://localhost:5003";
+    var grpcUrl = builder.Configuration["MistakeService:GrpcUrl"] ?? "http://localhost:5006";
     var logger = sp.GetRequiredService<ILogger<Program>>();
     logger.LogInformation("Connecting to Mistake gRPC: {Url}", grpcUrl);
 
