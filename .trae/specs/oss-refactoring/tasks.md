@@ -103,7 +103,7 @@
 
 - [x] Task 4.5: Admin Portal IOssService 权限降级
   - [x] `Program.cs`：保留 `IOssService` 注册，配置注释标注权限应降级为只读+有限写
-  - [ ] `start.sh`：保留 OSS 环境变量，添加注释标注凭证权限范围
+  - [x] `start.sh`：保留 OSS 环境变量，添加注释标注凭证权限范围
   - [x] 更新 Admin Portal docs：记录凭证权限变更
 
 - [x] Task 4.6: Student 服务补充通用接口支持管理端调用

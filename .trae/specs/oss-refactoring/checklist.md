@@ -12,6 +12,8 @@
 - [x] Mistake `GetPresignedUrl` UT 通过
 - [x] Mistake `ReviewMistakeItem` 不再直接调用 `CopyObjectAsync`/`DeleteAsync`，改用 Student gRPC
 - [x] Mistake `CompleteUploadReview` 不再直接调用 `CopyObjectAsync`/`DeleteAsync`，改用 Student gRPC
+- [x] Mistake `GetPresignedUrl` 改为调用 Student gRPC `GetPresignedUrl`，不再直接使用 `IOssService`
+- [x] `grep -r "IOssService" src/services/ruoyu.mistake/src/` 无结果
 - [x] `grep -r "CopyObjectAsync\|DeleteAsync" src/services/ruoyu.mistake/` 无结果（生产代码 CopyObjectAsync 已清除，DeleteAsync 仅在 DB 仓库中）
 - [x] User Portal `ImageController.UploadPart` 改为调用 Student gRPC `StageImage`
 - [x] User Portal `ImageController.GetImage` 改为调用 Student/Mistake gRPC `GetPresignedUrl`，返回 302 Redirect
