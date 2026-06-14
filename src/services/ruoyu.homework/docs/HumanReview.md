@@ -2,16 +2,12 @@
 
 > 代码审查发现项，按优先级排列。已解决项必须移除。
 
-## P0 — 必须修复
-
-（无）
-
 ## P1 — 应尽快修复
 
-| ID | 问题 | 位置 | 状态 | 批复 |
-|----|------|------|------|------|
-| HR-01 | 中文异常消息 | HomeworkServiceImpl.cs, HomeworkDomainService.cs | 待修复 | |
-| HR-02 | 单文件包含多个类型 | HomeworkModel.cs, HomeworkDomainService.cs | 待修复 | |
-| HR-03 | Guid.Parse 无 try-catch | 多处 | 待修复 | |
-| HR-04 | UpdateHomework Subject > 0 条件阻止设为 0 | HomeworkDomainService.cs | 待修复 | |
-| HR-05 | GetHomework 授权检查不完整 | HomeworkServiceImpl.cs | 待修复 | |
+| ID | 问题 | 方案 A | 方案 B | 方案 C | 批复 |
+|----|------|--------|--------|--------|------|
+| HR-01 | 中文异常消息（HomeworkServiceImpl.cs, HomeworkDomainService.cs） | (推荐) 统一改为英文，中文仅保留用户可见的 DisplayNames | 保持中文，在规范中允许 gRPC 错误消息使用中文 | 暂不处理，不影响功能 |
+| HR-02 | 单文件包含多个类型（HomeworkModel.cs, HomeworkDomainService.cs） | (推荐) 每个类型拆分到独立文件，遵循 C# 约定 | 按功能分组，每组一个文件 | 暂不处理，不影响功能 |
+| HR-03 | Guid.Parse 无 try-catch，非法 ID 导致未处理异常 | (推荐) 使用 Guid.TryParse，失败返回 InvalidArgument | 添加全局 gRPC 异常拦截器统一处理 | 暂不处理，当前调用方传值规范 |
+| HR-04 | UpdateHomework Subject > 0 条件阻止设为 0（HomeworkDomainService.cs） | (推荐) 改用 nullable int 参数，null 表示不更新，0 表示清零 | 使用 HasSubject 标志位区分"未传"和"传了0" | 暂不处理，当前业务无清零需求 |
+| HR-05 | GetHomework 授权检查不完整（HomeworkServiceImpl.cs） | (推荐) 添加学生身份校验，确保只能访问自己的作业 | 在 gRPC 拦截器层统一校验调用方身份 | 暂不处理，当前仅内网调用 |
