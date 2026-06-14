@@ -3,15 +3,17 @@ set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-PORTAL_DIR="$REPO_ROOT/src/admin_portal"
-IMAGE_TAG="20260502"
-IMAGE_NAME="ruoyu.admin:${IMAGE_TAG}"
-CONTAINER_NAME="ruoyu-admin"
+PROJECT_DIR="$REPO_ROOT/src/services/ruoyu.vocabulary"
+IMAGE_TAG="20260501"
+IMAGE_NAME="ruoyu.study.vocabulary:${IMAGE_TAG}"
+CONTAINER_NAME="ruoyu-vocabulary"
 
-if [ ! -f "$PORTAL_DIR/backend/Admin.WebApi.csproj" ]; then
-    echo "Error: Admin.WebApi.csproj not found under build context: $PORTAL_DIR/backend"
+if [ ! -f "$PROJECT_DIR/src/Host/Ruoyu.Study.Vocabulary.Host.csproj" ]; then
+    echo "Error: Ruoyu.Study.Vocabulary.Host.csproj not found at $PROJECT_DIR/src/Host"
     exit 1
 fi
+
+echo "Using Ruoyu.Study.Vocabulary.Host project"
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
@@ -33,15 +35,10 @@ if [ -n "$IMAGE_EXISTS" ]; then
     echo "Existing image removed."
 fi
 
-echo "=========================================="
-echo "Building Unified Image: $IMAGE_NAME"
-echo "Using Admin.WebApi project"
-echo "Build context: $REPO_ROOT"
-echo "=========================================="
+echo "Building image: $IMAGE_NAME"
+docker build -f "$SCRIPT_DIR/.08-vocabulary.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
-docker build -f "$SCRIPT_DIR/.10-admin-portal.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
-
-echo "Unified image built: $IMAGE_NAME"
+echo "Image built: $IMAGE_NAME"
 
 echo "Cleaning build cache..."
 docker builder prune -af --force

@@ -3,12 +3,13 @@ set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-IMAGE_TAG="20260502"
-IMAGE_NAME="quantumzhou.identity:${IMAGE_TAG}"
-CONTAINER_NAME="ruoyu-identity"
+PORTAL_DIR="$REPO_ROOT/src/teacher_portal"
+IMAGE_TAG="20260501"
+IMAGE_NAME="ruoyu.teacher.web:${IMAGE_TAG}"
+CONTAINER_NAME="ruoyu-teacher-web"
 
-if [ ! -f "$REPO_ROOT/src/services/QuantumZhou.Identity/backend/Host/QuantumZhou.Identity.Host.csproj" ]; then
-    echo "Error: QuantumZhou.Identity.Host.csproj not found at $REPO_ROOT/src/services/QuantumZhou.Identity/backend/Host/"
+if [ ! -f "$PORTAL_DIR/frontend/package.json" ]; then
+    echo "Error: frontend/package.json not found: $PORTAL_DIR"
     exit 1
 fi
 
@@ -33,13 +34,13 @@ if [ -n "$IMAGE_EXISTS" ]; then
 fi
 
 echo "=========================================="
-echo "Using QuantumZhou.Identity.Host project"
-echo "Building Unified Image: $IMAGE_NAME"
+echo "Building Web Image: $IMAGE_NAME"
+echo "Build context: $REPO_ROOT"
 echo "=========================================="
 
-docker build -f "$SCRIPT_DIR/.02-identity.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$SCRIPT_DIR/.10-teacher-portal-web.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
-echo "Unified image built: $IMAGE_NAME"
+echo "Web image built: $IMAGE_NAME"
 
 echo "Cleaning build cache..."
 docker builder prune -af --force

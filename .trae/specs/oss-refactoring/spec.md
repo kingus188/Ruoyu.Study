@@ -131,6 +131,8 @@ Student/Mistake 服务 SHALL 在 `GetPresignedImageUrl` 中支持 `size` 参数�
 
 改造前 7 个服务持有 OSS 凭证 → 改造后 4 个服务持有（Student、QuestionBank、DocRetrieval、Admin Portal），3 个 BFF 层（User/Teacher/User Portal）完全去除。
 
+> **架构偏差**：Mistake 服务当前仍持有 IOssService（用于 `GetPresignedUrl` 的 ObjectExists、GetPresignedUrl、Download、Upload 缩略图操作）。按 spec 目标，Mistake 不应持有 OSS 凭证，`GetPresignedUrl` 应改为调用 Student gRPC `GetPresignedUrl`。此偏差已记录为遗留项 Task R.1。
+
 ### Requirement: 跨服务操作规则
 
 - Mistake 需要迁移图片时，必须通过 Student gRPC `MigrateToMistake`，禁止直接操作 `uploads/`

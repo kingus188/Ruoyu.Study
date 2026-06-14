@@ -4,11 +4,11 @@ set -e
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 IMAGE_TAG="20260501"
-IMAGE_NAME="ruoyu.study.student:${IMAGE_TAG}"
-CONTAINER_NAME="ruoyu-student"
+IMAGE_NAME="ruoyu.study.mistake:${IMAGE_TAG}"
+CONTAINER_NAME="ruoyu-mistake"
 
-if [ ! -f "$REPO_ROOT/src/services/ruoyu.student/src/Host/Ruoyu.Study.Student.Host.csproj" ]; then
-    echo "Error: Ruoyu.Study.Student.Host.csproj not found at $REPO_ROOT/src/services/ruoyu.student/src/Host"
+if [ ! -f "$REPO_ROOT/src/services/ruoyu.mistake/src/Host/Ruoyu.Study.Mistake.Host.csproj" ]; then
+    echo "Error: Ruoyu.Study.Mistake.Host.csproj not found at $REPO_ROOT/src/services/ruoyu.mistake/src/Host"
     exit 1
 fi
 
@@ -32,9 +32,9 @@ if [ -n "$IMAGE_EXISTS" ]; then
     echo "Existing image removed."
 fi
 
-echo "Using Ruoyu.Study.Student.Host project"
+echo "Using Ruoyu.Study.Mistake.Host project"
 echo "Building image: $IMAGE_NAME"
-docker build -f "$SCRIPT_DIR/.03-student.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$SCRIPT_DIR/.06-mistake.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Image built: $IMAGE_NAME"
 
