@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Contract\Ruoyu.Study.Student.Contract.csproj" />
-    <ProjectReference Include="..\Components\Ruoyu.Study.Student.Components.csproj" />
+    <ProjectReference Include="..\..\..\ruoyu.common\src\Ruoyu.Study.Common\Ruoyu.Study.Common.csproj" />
   </ItemGroup>
 
   <ItemGroup>
