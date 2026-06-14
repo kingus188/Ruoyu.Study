@@ -6,7 +6,6 @@
 
 | ID | 问题 | 位置 | 状态 | 批复 |
 |----|------|------|------|------|
-| HR-01 | GetAllUploadRecords 无 studentId 时全表扫描+内存分页，可能 OOM | StudentManagementGrpcServiceImpl.cs:399-417 | 待修复 | |
 | HR-02 | stream.ReadAsync 不保证完整读取，导致 SHA256 哈希错误、去重失效 | ImageUploadDomainService.cs:213-214,750-752,811-813 | 待修复 | |
 | HR-03 | CreateReturnedRecordAsync 下载失败时用 GUID 伪造哈希，污染指纹数据 | ImageUploadDomainService.cs:749-758 | 待修复 | |
 | HR-04 | VlUploadAnalyzer 每次重试创建新 HttpClient，违背 IHttpClientFactory 设计 | VlUploadAnalyzer.cs:201-202 | 待修复 | |
@@ -25,5 +24,4 @@
 | HR-12 | UploadAnalysisWorker 嵌套 try-catch 结构混乱 | UploadAnalysisWorker.cs:115-286 | 待修复 | |
 | HR-13 | GrpcUploadDispatcher 死代码（DispatchToHomeworkAsync/DispatchToMistakeAsync） | GrpcUploadDispatcher.cs:69-154 | 待修复 | |
 | HR-14 | appsettings.json 包含 mock 凭据 | appsettings.json:14-18 | 待修复 | |
-| HR-15 | S3OssService 直接 new 而非通过 DI | Program.cs:46-48 | 待修复 | |
 | HR-16 | FingerprintCleanupWorker 逐条删除效率低 | FingerprintCleanupWorker.cs:120-138 | 待修复 | |

@@ -6,10 +6,9 @@
 
 | ID | 问题 | 位置 | 状态 | 批复 |
 |----|------|------|------|------|
-| HR-01 | LocalFileOssService 路径遍历漏洞 | LocalFileOssService.cs:182-186 | 待修复 | |
-| HR-02 | OssOptions 硬编码凭据默认值 | S3OssService.cs:316-320 | 待修复 | |
-| HR-03 | S3OssService 忽略 IsSecure，始终禁用 SSL | S3OssService.cs:50-59 | 待修复 | |
-| HR-04 | S3OssService.DownloadAsync 将整个文件加载到内存 | S3OssService.cs:111-127 | 待修复 | |
+| HR-02 | OssOptions 硬编码凭据默认值 | S3OssService.cs:381-390 | 待修复 | |
+| HR-03 | S3OssService 忽略 IsSecure，始终禁用 SSL | S3OssService.cs:60-64 | 待修复 | |
+| HR-04 | S3OssService.DownloadAsync 将整个文件加载到内存 | S3OssService.cs:119-135 | 待修复 | |
 
 ## P1 — 应尽快修复
 
