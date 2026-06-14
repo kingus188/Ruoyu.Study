@@ -1,7 +1,9 @@
 using Grpc.Core;
+using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Student.Contract.Protos;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Services;
+using Ruoyu.Study.Common.Oss;
 
 namespace Ruoyu.Study.Student.Service;
 
@@ -11,10 +13,17 @@ namespace Ruoyu.Study.Student.Service;
 internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLearningGrpcServiceBase
 {
     private readonly ImageUploadDomainService _imageUploadService;
+    private readonly IOssService _ossService;
+    private readonly ILogger<StudentLearningServiceImpl> _logger;
 
-    public StudentLearningServiceImpl(ImageUploadDomainService imageUploadService)
+    public StudentLearningServiceImpl(
+        ImageUploadDomainService imageUploadService,
+        IOssService ossService,
+        ILogger<StudentLearningServiceImpl> logger)
     {
         _imageUploadService = imageUploadService;
+        _ossService = ossService;
+        _logger = logger;
     }
 
     public override async Task<UploadImagesResponse> UploadImages(UploadImagesRequest request, ServerCallContext context)
@@ -361,5 +370,132 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
             CreatedAt = record.CreatedAt == DateTimeOffset.MinValue ? string.Empty : record.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"),
             UpdatedAt = record.UpdatedAt.HasValue ? record.UpdatedAt.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'") : string.Empty
         };
+    }
+
+    // ========== OSS 代理接口实现 ==========
+
+    public override async Task<StageImageResponse> StageImage(StageImageRequest request, ServerCallContext context)
+    {
+        if (request.ImageData.IsEmpty)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Image data is required"));
+
+        var contentType = string.IsNullOrWhiteSpace(request.ContentType) ? "image/jpeg" : request.ContentType;
+        var partId = Guid.NewGuid().ToString("N");
+
+        try
+        {
+            using var stream = new MemoryStream(request.ImageData.ToByteArray());
+            var stagingPath = await _ossService.UploadAsync(
+                stream, "upload.jpg", contentType, Common.Oss.OssBucket.Uploads, $"staging/{partId}").ConfigureAwait(false);
+
+            _logger.LogDebug("StageImage: saved to {Path}, size={Size}", stagingPath, request.ImageData.Length);
+
+            return new StageImageResponse
+            {
+                Success = true,
+                StagingPath = stagingPath
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "StageImage: failed to upload staging image");
+            return new StageImageResponse
+            {
+                Success = false,
+                ErrorMessage = $"暂存上传失败: {ex.Message}"
+            };
+        }
+    }
+
+    public override async Task<PresignedUrlResponse> GetPresignedUrl(GetPresignedUrlRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.ObjectPath))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "object_path is required"));
+
+        var expirySeconds = request.ExpirySeconds > 0 ? request.ExpirySeconds : 3600;
+
+        try
+        {
+            var exists = await _ossService.ObjectExistsAsync(request.ObjectPath).ConfigureAwait(false);
+            if (!exists)
+                throw new RpcException(new Status(StatusCode.NotFound, $"Object not found: {request.ObjectPath}"));
+
+            var url = await _ossService.GetPresignedUrlAsync(request.ObjectPath, expirySeconds).ConfigureAwait(false);
+
+            return new PresignedUrlResponse
+            {
+                Url = url,
+                ExpirySeconds = expirySeconds
+            };
+        }
+        catch (RpcException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "GetPresignedUrl: failed for path {Path}", request.ObjectPath);
+            throw new RpcException(new Status(StatusCode.Internal, $"Failed to generate presigned URL: {ex.Message}"));
+        }
+    }
+
+    public override async Task<MigrateImagesToMistakeResponse> MigrateImagesToMistake(MigrateImagesToMistakeRequest request, ServerCallContext context)
+    {
+        if (request.SourcePaths.Count == 0)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "At least one source path is required"));
+
+        var response = new MigrateImagesToMistakeResponse();
+
+        foreach (var sourcePath in request.SourcePaths)
+        {
+            if (!sourcePath.StartsWith("uploads/", StringComparison.OrdinalIgnoreCase))
+            {
+                response.Results.Add(new MigrateImageResult
+                {
+                    SourcePath = sourcePath,
+                    Success = false,
+                    ErrorMessage = "Source path must start with uploads/"
+                });
+                continue;
+            }
+
+            var newPath = "mistakes" + sourcePath.Substring("uploads".Length);
+
+            try
+            {
+                await _ossService.CopyObjectAsync(sourcePath, newPath).ConfigureAwait(false);
+
+                try
+                {
+                    await _ossService.DeleteAsync(sourcePath).ConfigureAwait(false);
+                }
+                catch (Exception delEx)
+                {
+                    _logger.LogWarning(delEx, "MigrateImagesToMistake: Failed to delete source {Path} after copy, but copy succeeded", sourcePath);
+                }
+
+                _logger.LogDebug("MigrateImagesToMistake: Migrated {OldPath} -> {NewPath}", sourcePath, newPath);
+
+                response.Results.Add(new MigrateImageResult
+                {
+                    SourcePath = sourcePath,
+                    NewPath = newPath,
+                    Success = true
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "MigrateImagesToMistake: Failed to migrate {Path}", sourcePath);
+                response.Results.Add(new MigrateImageResult
+                {
+                    SourcePath = sourcePath,
+                    NewPath = newPath,
+                    Success = false,
+                    ErrorMessage = ex.Message
+                });
+            }
+        }
+
+        return response;
     }
 }

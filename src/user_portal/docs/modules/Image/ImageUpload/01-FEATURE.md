@@ -10,21 +10,20 @@
 
 ## 补充约束
 
-- 两阶段上传：先暂存到 OSS staging 区域，再提交到 Student Service
+- 两阶段上传：先通过 gRPC StageImage 暂存到 Student Service，再提交到 Student Service
 - 单张图片最大 15MB，请求体最大 20MB
 - partId 仅允许字母数字字符
-- 上传失败时清理已暂存的 OSS 文件
+- 上传失败时清理已暂存的 staging 文件（通过 gRPC）
 - 支持重复图片检测（返回 duplicates 列表）
 
 ## 关键验收条件摘要
 
-1. [ ] 上传图片片段到 OSS staging 区域，返回 partId
+1. [ ] 上传图片片段通过 gRPC StageImage 暂存，返回 partId
 2. [ ] 提交图片上传（含 partIds），Student Service 创建上传记录
 3. [ ] 提交时检测重复图片，返回 duplicates 信息
 4. [ ] 缺少 studentId 或 partIds 时返回 400
 5. [ ] 无效 partId（含非字母数字字符）时返回 400
 6. [ ] gRPC 调用失败时返回 502 并清理 staging 文件
-7. [ ] 检查图片是否已存在（按哈希查重）
 
 ## 明确列出"范围外"
 

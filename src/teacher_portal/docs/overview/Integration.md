@@ -21,7 +21,8 @@
 | INT-15 | Mistake Service | MistakeGrpcService.AddMistakeItem | 出 | gRPC | 添加错题条目 |
 | INT-16 | Mistake Service | MistakeGrpcService.CompleteUploadReview | 出 | gRPC | 完成上传记录的审核 |
 | INT-17 | Identity Service | POST /api/auth/callback | 入 | HTTP | Identity 回调验证教师角色 |
-| INT-18 | OSS (S3 兼容) | ObjectExists / Download / Upload | 出 | HTTP | 图片存储与读取 |
+| INT-18 | Student Service (Learning) | StudentLearningGrpcService.GetPresignedUrl | 出 | gRPC | 获取非 mistakes/ 路径图片预签名 URL |
+| INT-19 | Mistake Service | MistakeGrpcService.GetPresignedUrl | 出 | gRPC | 获取 mistakes/ 路径图片预签名 URL |
 
 ## 失败语义总结
 
@@ -33,6 +34,6 @@
 | Mistake gRPC 调用失败（查询） | 返回 502 Bad Gateway |
 | Mistake gRPC 调用失败（单条审核） | 记录为失败 ID，继续处理其余条目 |
 | Identity HTTP 调用失败（搜索用户） | 降级：返回空列表 |
-| OSS 调用失败（图片读取） | 返回 404 Not Found |
+| OSS 读取失败（GetPresignedUrl gRPC） | 返回 502 Bad Gateway |
 
 详细集成文档见 [Integration/](../Integration/README.md)。

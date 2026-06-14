@@ -7,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
 using QuantumZhou.Identity.Contract.Protos;
-using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.Student.Contract.Protos;
 
@@ -19,7 +18,6 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public Mock<StudentLearningGrpcService.StudentLearningGrpcServiceClient> MockStudentLearningClient { get; } = new();
     public Mock<StudentManagementGrpcService.StudentManagementGrpcServiceClient> MockStudentManagementClient { get; } = new();
     public Mock<MistakeGrpcService.MistakeGrpcServiceClient> MockMistakeClient { get; } = new();
-    public Mock<IOssService> MockOssService { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -36,9 +34,6 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
             services.RemoveAll(typeof(MistakeGrpcService.MistakeGrpcServiceClient));
             services.AddSingleton(MockMistakeClient.Object);
-
-            services.RemoveAll(typeof(IOssService));
-            services.AddSingleton(MockOssService.Object);
 
             services.AddAuthentication(TestAuthHandler.AuthenticationScheme)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.AuthenticationScheme, null);

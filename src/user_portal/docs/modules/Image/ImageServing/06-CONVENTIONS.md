@@ -1,25 +1,21 @@
-# 图片查看与缩略图 — 约定与规范 (CONVENTIONS)
+# 图片查看 — 约定与规范 (CONVENTIONS)
 
 ## 命名约定
 
 | 类别 | 约定 | 示例 |
 |------|------|------|
-| 缩略图缓存 key | thumb:{objectPath}:{size} | thumb:uploads/2024/01/01/abc/upload.jpg:Small |
-| size 参数值 | full/medium/small/thumbnail(t/thumb/m) | size=small |
-| ImageSize 枚举 | Small/Thumbnail/Medium/Full | ImageSize.Small |
+| 路径前缀路由 | `mistakes/` → Mistake gRPC，其他 → Student gRPC | mistakes/2024/01/abc.jpg |
+| size 参数值 | full/medium/small/thumbnail | size=small |
+| 预签名 URL 有效期 | 3600 秒（1 小时） | ExpirySeconds=3600 |
 
 ## 日志和安全要求
 
 | 场景 | 日志级别 | 日志消息格式 |
 |------|----------|-------------|
 | 图片请求进入 | Information | `>>> /api/image 请求进入, Path: {Path}, RawQs: {RawQs}` |
-| OSS 对象不存在 | Warning | `OSS 对象不存在, Path: {Path}` |
-| OSS 下载完成 | Information | `OSS 下载完成, Path: {Path}, StreamLength: {StreamLength}` |
-| OSS 返回空流 | Warning | `OSS 返回空流但对象存在, Path: {Path}` |
-| OSS 数据过小 | Warning | `OSS 返回数据过小, Path: {Path}, Length: {Length}, Hex: {Hex}` |
-| 图片加载失败 | Warning | `图片加载失败, Path: {Path}, Size: {Size}` |
-| 缩略图生成 | Information | `Generated thumbnail: {Path} → {Size} ({Width}x{Height})` |
-| 缩略图缓冲 | Information | `ThumbnailService 缓冲完成, Path: {Path}, DataSize: {DataSize}` |
+| gRPC GetPresignedUrl 成功 | Debug | `GetPresignedUrl 成功, Path: {Path}, Service: {Service}` |
+| gRPC 调用失败 | Error | `GetPresignedUrl 失败, Path: {Path}, StatusCode: {StatusCode}` |
+| 路径安全校验失败 | Warning | `非法路径请求, Path: {Path}` |
 
 ## 错误消息格式约定
 
@@ -27,4 +23,4 @@
 |------|------------|---------|
 | 缺少图片路径 | 400 | "缺少图片路径" |
 | 非法路径 | 400 | "非法路径" |
-| 图片不存在 | 404 | (无消息体) |
+| gRPC 服务不可用 | 502 | "图片服务暂不可用" |

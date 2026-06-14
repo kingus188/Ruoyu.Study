@@ -3,8 +3,7 @@
 ## 文件结构
 
 ```
-backend/Controllers/ImageController.cs   # GetImage
-backend/Services/ThumbnailService.cs     # GenerateThumbnailAsync
+backend/Controllers/ImageController.cs   # GetImage — 302 重定向到预签名 URL
 ```
 
 ## 关键接口签名
@@ -13,37 +12,31 @@ backend/Services/ThumbnailService.cs     # GenerateThumbnailAsync
 // ImageController
 [HttpGet]
 [AllowAnonymous]
-Task<IActionResult> GetImage(CancellationToken cancellationToken)
+Task<IActionResult> GetImage(CancellationToken cancellationToken);
 
-// ThumbnailService
-Task<(byte[] Data, string ContentType)> GenerateThumbnailAsync(Stream sourceStream, string objectPath, ImageSize size)
-
-enum ImageSize { Small, Thumbnail, Medium, Full }
+// gRPC 请求/响应
+// Student: GetPresignedUrlRequest { ObjectPath, ExpirySeconds, Size }
+// Mistake: GetPresignedUrlRequest { ObjectPath, ExpirySeconds }
+// 共同响应: PresignedUrlResponse { Url }
 ```
-
-## 尺寸映射
-
-| ImageSize | 目标宽度 | JPEG 质量 |
-|-----------|----------|-----------|
-| Small | 100px | 70 |
-| Thumbnail | 200px | 75 |
-| Medium | 800px | 85 |
-| Full | 原图 | - |
 
 ## 数据流
 
 ```
-GET /api/image?path=xxx&size=small
-  ├─ 路径安全检查
-  ├─ IOssService.ObjectExistsAsync
-  ├─ IOssService.DownloadAsync
-  ├─ [if size != Full] ThumbnailService.GenerateThumbnailAsync
-  │   ├─ MemoryCache 查找
-  │   ├─ ImageSharp 加载 + 缩放
-  │   └─ MemoryCache 存储
-  └─ 返回 FileResult
+GET /api/image?path={path}&size={size}
+  → ImageController.GetImage()
+    → 路径安全校验（禁止 .., 绝对路径, 空路径）
+    → if path.StartsWith("mistakes/"):
+        → MistakeGrpcServiceClient.GetPresignedUrlAsync(path, 3600)
+    → else:
+        → StudentLearningGrpcServiceClient.GetPresignedUrlAsync(path, 3600, size)
+    → return Redirect(presignedUrl)  // 302
 ```
 
-## 依赖的外部服务
+## 关键设计决策和取舍理由
 
-- IOssService（Ruoyu.Study.Common）：S3 或本地文件系统
+1. **302 重定向而非代理下载**：BFF 不持有 OSS 凭证，不代理图片流量，减少带宽消耗和延迟。客户端直接从 OSS/CDN 下载。
+2. **路径前缀路由**：`mistakes/` 前缀路由到 Mistake Service，其他路由到 Student Service。路径前缀是命名空间的自然分界。
+3. **AllowAnonymous**：图片查看不需要认证，因为图片 URL 可能被直接引用。预签名 URL 本身有时效性保护。
+4. **size 参数仅传给 Student Service**：Mistake Service 的 GetPresignedUrl 不支持 size 参数，缩略图仅对 uploads/ 路径有意义。
+5. **预签名 URL 有效期 3600s**：1 小时足够前端完成图片加载，同时不会暴露过长时间的访问权限。

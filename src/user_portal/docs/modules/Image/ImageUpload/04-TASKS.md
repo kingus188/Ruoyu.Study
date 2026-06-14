@@ -8,9 +8,9 @@
     "id": "TASK-01",
     "status": "implemented",
     "depends_on": [],
-    "action": "图片片段上传到 OSS staging",
+    "action": "图片片段上传通过 gRPC StageImage 暂存",
     "files": ["backend/Controllers/ImageController.cs"],
-    "acceptance": "上传文件到 staging 区域，返回 partId"
+    "acceptance": "通过 gRPC StageImage 上传文件到 staging 区域，返回 partId"
   },
   {
     "id": "TASK-02",
@@ -32,9 +32,9 @@
     "id": "TASK-04",
     "status": "implemented",
     "depends_on": ["TASK-02"],
-    "action": "gRPC 失败时清理 staging 文件",
+    "action": "gRPC 失败时记录日志",
     "files": ["backend/Controllers/ImageController.cs"],
-    "acceptance": "gRPC 调用失败时尝试删除已暂存的文件"
+    "acceptance": "gRPC 调用失败时返回 502，staging 文件由后端服务生命周期管理"
   }
 ]
 ```

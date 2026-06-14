@@ -15,7 +15,7 @@
 | 学生信息 | Student Service | gRPC GetStudentsByIdentityAccountId | 登录时获取关联学生列表 |
 | 错题条目 | Mistake Service | gRPC 各种查询 | 审核流程中查询和操作错题 |
 | 上传记录 | Student Service | gRPC MarkUploadRecordAsReturned 等 | 审核完成后清理上传记录 |
-| 图片文件 | OSS | IOssService | 读取和展示图片 |
+| 图片文件 | Student/Mistake Service | gRPC GetPresignedUrl | 通过预签名 URL 读取和展示图片 |
 
 ## 禁止双写
 

@@ -1,4 +1,4 @@
-# 图片查看与缩略图 (ImageServing)
+# 图片查看 (ImageServing)
 
 ## 核心用户故事
 
@@ -6,29 +6,31 @@
 
 ## 功能名称和一句话概括
 
-图片查看与缩略图 — 从 OSS 读取图片并按需生成不同尺寸的缩略图。
+图片查看 — 通过 gRPC 获取预签名 URL 并 302 重定向到 OSS/CDN。
 
 ## 补充约束
 
 - 路径安全校验：禁止 `..`、绝对路径
-- OSS 对象不存在时返回 404
-- OSS 返回空流或数据过小（<16 字节）时返回 404
-- 缩略图使用内存缓存（2 小时滑动过期）
-- 原图响应 Cache-Control: max-age=3600，缩略图 max-age=7200
+- 根据路径前缀路由到不同 gRPC 服务：`mistakes/` → Mistake Service，其他 → Student Service
+- 返回 302 重定向到预签名 URL，BFF 不缓存图片数据
+- 缩略图由后端服务在 `GetPresignedUrl` 中通过 size 参数处理
+- 预签名 URL 默认有效期 3600 秒
 
 ## 关键验收条件摘要
 
-1. [ ] 指定路径的图片存在时返回图片数据
-2. [ ] 指定 size 参数时返回对应尺寸的缩略图
+1. [ ] 指定路径的图片存在时返回 302 重定向到预签名 URL
+2. [ ] 指定 size 参数时传递给后端服务处理缩略图
 3. [ ] 路径包含 `..` 或绝对路径时返回 400
-4. [ ] 图片不存在时返回 404
-5. [ ] 缩略图尺寸：Small=100px, Thumbnail=200px, Medium=800px, Full=原图
+4. [ ] 路径以 `mistakes/` 开头时调用 Mistake gRPC GetPresignedUrl
+5. [ ] 其他路径调用 Student gRPC GetPresignedUrl
+6. [ ] gRPC 调用失败时返回 502 Bad Gateway
 
 ## 明确列出"范围外"
 
 - 不处理图片水印
 - 不处理图片裁剪/旋转（旋转由 Student Service 的 RotateUploadImage RPC 处理）
-- 不处理图片格式转换（统一输出 JPEG）
+- 不处理缩略图生成（由后端服务在 GetPresignedUrl 中处理）
+- 不处理图片格式转换
 
 ## 文档索引
 

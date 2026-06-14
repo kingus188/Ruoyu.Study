@@ -8,7 +8,7 @@ backend/
 │   └── ImageController.cs         # upload-part, upload, check-images
 ├── Models/
 │   └── AuthModels.cs              # ImageUploadCommitRequest, ImageUploadResponse, CheckImagesRequest/Response, DuplicateImageInfoItem, ImageExistenceResultItem
-└── Program.cs                     # IOssService 注册, StudentLearningGrpcServiceClient 注册, FormOptions 配置
+└── Program.cs                     # StudentLearningGrpcServiceClient 注册, MistakeGrpcServiceClient 注册, FormOptions 配置
 ```
 
 ## 关键接口签名和数据结构定义
@@ -46,7 +46,7 @@ public class ImageExistenceResultItem { int ImageIndex; bool Exists; string Uplo
 阶段 1: POST /api/image/upload-part
   → ImageController.UploadPart()
     → Request.ReadFormAsync() 读取文件
-    → IOssService.UploadAsync(stream, "upload.jpg", contentType, OssBucket.Uploads, $"staging/{partId}")
+    → StudentLearningGrpcServiceClient.StageImageAsync(partId, imageData, contentType)
     → 返回 { partId, ossPath, size }
 
 阶段 2: POST /api/image/upload
@@ -67,7 +67,7 @@ public class ImageExistenceResultItem { int ImageIndex; bool Exists; string Uplo
 
 ## 关键设计决策和取舍理由
 
-1. **两阶段上传**：前端逐张上传到 OSS staging，最后一次性提交。避免大文件通过 gRPC 传输，也支持断点续传。
+1. **两阶段上传**：前端逐张通过 gRPC StageImage 暂存到 Student Service 的 staging 区域，最后一次性提交。BFF 层不持有 OSS 凭证，所有 OSS 操作由后端服务代理。
 2. **partId 格式校验**：`partId.All(c => char.IsLetterOrDigit(c))` 防止路径注入攻击。
-3. **失败清理**：gRPC 调用失败时尝试 `_ossService.DeleteManyAsync(stagingPaths)`，但 `catch { }` 忽略清理失败，因为主错误已经发生。
+3. **失败清理**：gRPC 调用失败时，staging 文件仍在 Student Service 的 OSS 中，由后端服务负责生命周期管理。
 4. **staging 路径格式**：`uploads/staging/{partId}/upload.jpg`，由 Student Service 负责从 staging 移动到正式路径。

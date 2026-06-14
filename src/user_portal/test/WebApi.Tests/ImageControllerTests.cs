@@ -2,12 +2,8 @@ using System.Net.Http.Json;
 using FluentAssertions;
 using Grpc.Core;
 using Moq;
-using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Contract.Protos;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using WebApi.Models;
-using WebApi.Services;
 using Xunit;
 
 namespace WebApi.Tests;
@@ -29,14 +25,19 @@ public class ImageControllerTests : TestBase
     fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
     content.Add(fileContent, "file", "test.jpg");
 
-    Factory.MockOssService
-        .Setup(x => x.UploadAsync(
-            It.IsAny<Stream>(),
-            It.IsAny<string>(),
-            It.IsAny<string>(),
-            It.IsAny<Ruoyu.Study.Common.Oss.OssBucket>(),
-            It.IsAny<string>()))
-        .ReturnsAsync("test-upload-path");
+    var stageImageResponse = new StageImageResponse
+    {
+        Success = true,
+        StagingPath = "uploads/staging/test-part/upload.jpg"
+    };
+
+    Factory.MockStudentLearningClient
+        .Setup(x => x.StageImageAsync(
+            It.IsAny<StageImageRequest>(),
+            It.IsAny<Metadata>(),
+            It.IsAny<DateTime?>(),
+            It.IsAny<CancellationToken>()))
+        .Returns(GrpcMockHelper.CreateAsyncUnaryCall(stageImageResponse));
 
     // Act
     var response = await Client.PostAsync("/api/image/upload-part", content);
@@ -155,27 +156,57 @@ public class ImageControllerTests : TestBase
   }
 
     [Fact]
-    public async Task GetImage_WithValidPath_ReturnsImage()
+    public async Task GetImage_WithValidUploadsPath_ReturnsRedirect()
     {
         // Arrange
-        var testImagePath = "test/image.jpg";
-        var testImageData = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00 };
+        var testImagePath = "uploads/test/image.jpg";
 
-        Factory.MockOssService
-            .Setup(x => x.ObjectExistsAsync(testImagePath))
-            .ReturnsAsync(true);
+        var presignedUrlResponse = new Ruoyu.Study.Student.Contract.Protos.PresignedUrlResponse
+        {
+            Url = "https://oss.example.com/uploads/test/image.jpg?signature=abc"
+        };
 
-        Factory.MockOssService
-            .Setup(x => x.DownloadAsync(testImagePath))
-            .ReturnsAsync(new MemoryStream(testImageData));
+        Factory.MockStudentLearningClient
+            .Setup(x => x.GetPresignedUrlAsync(
+                It.IsAny<Ruoyu.Study.Student.Contract.Protos.GetPresignedUrlRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(presignedUrlResponse));
 
         // Act
         var response = await Client.GetAsync($"/api/image?path={Uri.EscapeDataString(testImagePath)}");
 
         // Assert
-        response.EnsureSuccessStatusCode();
-        var content = await response.Content.ReadAsByteArrayAsync();
-        content.Should().NotBeNullOrEmpty();
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Redirect);
+        response.Headers.Location.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task GetImage_WithMistakesPath_CallsMistakeGrpc()
+    {
+        // Arrange
+        var testImagePath = "mistakes/test/image.jpg";
+
+        var presignedUrlResponse = new Ruoyu.Study.Mistake.Contract.Protos.PresignedUrlResponse
+        {
+            Url = "https://oss.example.com/mistakes/test/image.jpg?signature=abc"
+        };
+
+        Factory.MockMistakeClient
+            .Setup(x => x.GetPresignedUrlAsync(
+                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.GetPresignedUrlRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(presignedUrlResponse));
+
+        // Act
+        var response = await Client.GetAsync($"/api/image?path={Uri.EscapeDataString(testImagePath)}");
+
+        // Assert
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Redirect);
+        response.Headers.Location.Should().NotBeNull();
     }
 
     [Fact]
@@ -308,28 +339,6 @@ public class ImageControllerTests : TestBase
     }
 
     [Fact]
-    public async Task GetImage_WithSizeSmall_ReturnsThumbnail()
-    {
-        // Arrange - create a valid JPEG image
-        var testImagePath = "test/image.jpg";
-        var testImageData = CreateValidJpegData(800, 600);
-
-        Factory.MockOssService
-            .Setup(x => x.ObjectExistsAsync(testImagePath))
-            .ReturnsAsync(true);
-
-        Factory.MockOssService
-            .Setup(x => x.DownloadAsync(testImagePath))
-            .ReturnsAsync(new MemoryStream(testImageData));
-
-        // Act
-        var response = await Client.GetAsync($"/api/image?path={Uri.EscapeDataString(testImagePath)}&size=small");
-
-        // Assert - should return some content (thumbnail or original if too small)
-        response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
-    }
-
-    [Fact]
     public async Task GetImage_WithMissingPath_ReturnsBadRequest()
     {
         // Arrange
@@ -352,27 +361,23 @@ public class ImageControllerTests : TestBase
     }
 
     [Fact]
-    public async Task GetImage_WithNonExistentPath_ReturnsNotFound()
+    public async Task GetImage_WithGrpcFailure_ReturnsBadGateway()
     {
         // Arrange
-        var testImagePath = "nonexistent/image.jpg";
+        var testImagePath = "uploads/test/image.jpg";
 
-        Factory.MockOssService
-            .Setup(x => x.ObjectExistsAsync(testImagePath))
-            .ReturnsAsync(false);
+        Factory.MockStudentLearningClient
+            .Setup(x => x.GetPresignedUrlAsync(
+                It.IsAny<Ruoyu.Study.Student.Contract.Protos.GetPresignedUrlRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
 
         // Act
         var response = await Client.GetAsync($"/api/image?path={Uri.EscapeDataString(testImagePath)}");
 
         // Assert
-        response.StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound);
-    }
-
-    private static byte[] CreateValidJpegData(int width, int height)
-    {
-        using var image = new Image<Rgb24>(width, height);
-        using var ms = new MemoryStream();
-        image.SaveAsJpeg(ms);
-        return ms.ToArray();
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadGateway);
     }
 }

@@ -8,7 +8,7 @@
 
 ### UT-01 UploadPart_WithValidFile_ReturnsSuccess
 
-- **Given** 请求包含有效图片文件，Mock OssService 返回上传路径
+- **Given** 请求包含有效图片文件，Mock StudentLearningGrpcServiceClient.StageImageAsync 返回成功
 - **When** 调用 POST /api/image/upload-part
 - **Then** 返回 200，partId 非空
 
@@ -30,31 +30,38 @@
 - **When** 调用 POST /api/image/check-images
 - **Then** 返回 200，Results 有 2 条，第一条 Exists=true，第二条 Exists=false
 
-### UT-05 GetImage_WithValidPath_ReturnsImage
+### UT-05 UploadPart_WithEmptyFile_ReturnsBadRequest
 
-- **Given** OSS 对象存在且数据有效（≥16 字节，JPEG 头）
-- **When** 调用 GET /api/image?path=test/image.jpg
-- **Then** 返回 200，内容为图片数据
+- **Given** 请求未包含文件或文件为空
+- **When** 调用 POST /api/image/upload-part
+- **Then** 返回 400，"缺少图片文件"
 
-### UT-06 GetImage_WithInvalidPath_ReturnsBadRequest
+### UT-06 UploadPart_WithOversizedFile_ReturnsBadRequest
 
-- **Given** path 包含 ".."
-- **When** 调用 GET /api/image?path=../invalid/path.jpg
-- **Then** 返回 400
+- **Given** 图片文件超过 15MB
+- **When** 调用 POST /api/image/upload-part
+- **Then** 返回 400，"单张图片不能超过15MB"
 
-### UT-07 GetImage_WithNonExistentPath_ReturnsNotFound
+### UT-07 UploadPart_WithStageImageFailure_ReturnsBadRequest
 
-- **Given** OSS 对象不存在
-- **When** 调用 GET /api/image?path=nonexistent/image.jpg
-- **Then** 返回 404
+- **Given** StageImage gRPC 调用失败
+- **When** 调用 POST /api/image/upload-part
+- **Then** 返回 400，"图片保存失败，请重试"
+
+### UT-08 Upload_WithInvalidPartId_ReturnsBadRequest
+
+- **Given** partId 包含非字母数字字符
+- **When** 调用 POST /api/image/upload
+- **Then** 返回 400，"无效的上传片段标识"
+
+### UT-09 Upload_WithGrpcFailure_ReturnsBadGateway
+
+- **Given** Student Service gRPC 调用失败
+- **When** 调用 POST /api/image/upload
+- **Then** 返回 502
 
 ## 遗漏的测试场景
 
-- 文件为空或超过 15MB 的 upload-part 场景
-- OSS 上传失败的 upload-part 场景
-- partId 包含非法字符的 upload 场景
-- Student Service gRPC 调用失败的 upload 场景
+- 请求体读取失败的 upload-part 场景（InvalidDataException/IOException）
 - Student Service gRPC 调用失败的 check-images 场景
 - 缺少 imageHashes 的 check-images 场景
-- OSS 返回空流或数据过小（<16 字节）的 GetImage 场景
-- 缩略图生成的 GetImage 场景（size=small/thumbnail/medium）

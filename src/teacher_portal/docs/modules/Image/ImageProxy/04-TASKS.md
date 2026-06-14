@@ -6,9 +6,9 @@
     "id": "TASK-01",
     "status": "implemented",
     "depends_on": [],
-    "action": "图片代理 + 缩略图生成实现",
-    "files": ["backend/Controllers/ImageController.cs", "backend/Services/ThumbnailService.cs"],
-    "acceptance": "GET /api/image 返回图片或缩略图"
+    "action": "图片代理 — gRPC GetPresignedUrl + 302 重定向实现",
+    "files": ["backend/Controllers/ImageController.cs"],
+    "acceptance": "GET /api/image 返回 302 重定向到预签名 URL"
   }
 ]
 ```

@@ -1,7 +1,8 @@
+using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Ruoyu.Study.Common.Oss;
-using TeacherWebApi.Services;
+using Ruoyu.Study.Mistake.Contract.Protos;
+using Ruoyu.Study.Student.Contract.Protos;
 
 namespace TeacherWebApi.Controllers;
 
@@ -9,17 +10,17 @@ namespace TeacherWebApi.Controllers;
 [ApiController]
 public class ImageController : ControllerBase
 {
-    private readonly IOssService _ossService;
-    private readonly ThumbnailService _thumbnailService;
+    private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
+    private readonly MistakeGrpcService.MistakeGrpcServiceClient _mistakeClient;
     private readonly ILogger<ImageController> _logger;
 
     public ImageController(
-        IOssService ossService,
-        ThumbnailService thumbnailService,
+        StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
+        MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
         ILogger<ImageController> logger)
     {
-        _ossService = ossService;
-        _thumbnailService = thumbnailService;
+        _studentClient = studentClient;
+        _mistakeClient = mistakeClient;
         _logger = logger;
     }
 
@@ -40,66 +41,54 @@ public class ImageController : ControllerBase
         }
 
         var sizeStr = Request.Query["size"].ToString().ToLowerInvariant();
-        var size = sizeStr switch
-        {
-            "small" => ImageSize.Small,
-            "thumbnail" or "thumb" or "t" => ImageSize.Thumbnail,
-            "medium" or "m" => ImageSize.Medium,
-            _ => ImageSize.Full,
-        };
 
-        Stream? stream = null;
         try
         {
-            var exists = await _ossService.ObjectExistsAsync(objectPath);
-            if (!exists)
+            string presignedUrl;
+
+            if (objectPath.StartsWith("mistakes/", StringComparison.OrdinalIgnoreCase))
+            {
+                var grpcResponse = await _mistakeClient.GetPresignedUrlAsync(
+                    new Ruoyu.Study.Mistake.Contract.Protos.GetPresignedUrlRequest
+                    {
+                        ObjectPath = objectPath,
+                        ExpirySeconds = 3600
+                    }, cancellationToken: cancellationToken);
+                presignedUrl = grpcResponse.Url;
+            }
+            else
+            {
+                var grpcResponse = await _studentClient.GetPresignedUrlAsync(
+                    new Ruoyu.Study.Student.Contract.Protos.GetPresignedUrlRequest
+                    {
+                        ObjectPath = objectPath,
+                        ExpirySeconds = 3600,
+                        Size = sizeStr
+                    }, cancellationToken: cancellationToken);
+                presignedUrl = grpcResponse.Url;
+            }
+
+            if (string.IsNullOrWhiteSpace(presignedUrl))
             {
                 return NotFound();
             }
 
-            stream = await _ossService.DownloadAsync(objectPath);
-            var streamLength = stream.Length;
-
-            if (streamLength == 0)
-            {
-                await stream.DisposeAsync();
-                return NotFound();
-            }
-
-            if (size == ImageSize.Full)
-            {
-                var fullContentType = GetContentType(objectPath);
-                Response.Headers.CacheControl = "public, max-age=3600";
-                Response.Headers["X-Content-Type-Options"] = "nosniff";
-                return File(stream, fullContentType);
-            }
-
-            var (thumbData, thumbContentType) = await _thumbnailService.GenerateThumbnailAsync(stream, objectPath, size);
-            await stream.DisposeAsync();
-            Response.Headers.CacheControl = "public, max-age=7200";
-            Response.Headers["X-Content-Type-Options"] = "nosniff";
-            return File(thumbData, thumbContentType);
+            return Redirect(presignedUrl);
+        }
+        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
+        {
+            _logger.LogWarning("图片不存在, Path: {Path}", objectPath);
+            return NotFound();
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "获取图片预签名URL失败, Path: {Path}", objectPath);
+            return new StatusCodeResult(StatusCodes.Status502BadGateway);
         }
         catch (Exception ex)
         {
-            if (stream != null)
-            {
-                await stream.DisposeAsync();
-            }
             _logger.LogWarning(ex, "图片加载失败, Path: {Path}, Size: {Size}", objectPath, sizeStr);
             return NotFound();
         }
-    }
-
-    private static string GetContentType(string objectPath)
-    {
-        var ext = Path.GetExtension(objectPath).ToLowerInvariant();
-        return ext switch
-        {
-            ".png" => "image/png",
-            ".gif" => "image/gif",
-            ".webp" => "image/webp",
-            _ => "image/jpeg",
-        };
     }
 }

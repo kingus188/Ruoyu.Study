@@ -83,6 +83,11 @@ service StudentLearningGrpcService {
   rpc MarkUploadRecordAsReturned(MarkUploadRecordAsReturnedRequest) returns (BoolResponse);
   rpc DeleteUploadRecordAfterReview(DeleteUploadRecordAfterReviewRequest) returns (BoolResponse);
   rpc RotateUploadImage(RotateUploadImageRequest) returns (BoolResponse); // 旋转单张图片
+
+  // OSS 代理接口（供 BFF 层调用，避免 BFF 直接持有 OSS 凭证）
+  rpc StageImage(StageImageRequest) returns (StageImageResponse);
+  rpc GetPresignedUrl(GetPresignedUrlRequest) returns (PresignedUrlResponse);
+  rpc MigrateImagesToMistake(MigrateImagesToMistakeRequest) returns (MigrateImagesToMistakeResponse);
 }
 
 // 管理端服务：仅供 admin_portal 调用
@@ -490,4 +495,43 @@ message AnalyzeUploadRecordResponse {
   bool skipped = 5;
   string prompt = 6;
   repeated string compressed_images = 7;
+}
+
+// ========== OSS Proxy Messages ==========
+
+message StageImageRequest {
+  bytes image_data = 1;
+  string content_type = 2;
+}
+
+message StageImageResponse {
+  bool success = 1;
+  string error_message = 2;
+  string staging_path = 3;  // uploads/staging/{partId}/upload.jpg
+}
+
+message GetPresignedUrlRequest {
+  string object_path = 1;
+  int32 expiry_seconds = 2;  // 默认 3600
+  string size = 3;           // full/small/thumbnail/medium
+}
+
+message PresignedUrlResponse {
+  string url = 1;
+  int32 expiry_seconds = 2;
+}
+
+message MigrateImagesToMistakeRequest {
+  repeated string source_paths = 1;  // uploads/ 下的路径
+}
+
+message MigrateImageResult {
+  string source_path = 1;
+  string new_path = 2;      // mistakes/ 下的新路径
+  bool success = 3;
+  string error_message = 4;
+}
+
+message MigrateImagesToMistakeResponse {
+  repeated MigrateImageResult results = 1;
 }

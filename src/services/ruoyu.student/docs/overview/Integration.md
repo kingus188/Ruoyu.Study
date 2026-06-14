@@ -18,12 +18,12 @@
 
 | 对象 | 方向 | 协议/方式 | `ruoyu.student` 承担的职责 | 关键注意点 |
 |------|------|-----------|----------------------------|------------|
-| `user_portal` | 上游 -> student | gRPC | 提供学生列表、默认学生、上传记录与图片上传能力 | portal 负责用户会话，student 不负责登录 |
-| `teacher_portal` | 上游 -> student | gRPC | 提供教师链路中需要的学生上下文与上传侧数据 | teacher 侧展示与审核不归 student |
+| `user_portal` | 上游 -> student | gRPC | 提供学生列表、默认学生、上传记录与图片上传能力；提供图片暂存（StageImage）和预签名 URL（GetPresignedUrl） | portal 负责用户会话，student 不负责登录 |
+| `teacher_portal` | 上游 -> student | gRPC | 提供教师链路中需要的学生上下文与上传侧数据；提供预签名 URL（GetPresignedUrl） | teacher 侧展示与审核不归 student |
 | `admin_portal` | 上游 -> student | gRPC | 提供学生档案、开放学科、上传记录的后台管理能力 | 后台用户名展示等通常由 portal/Identity 补齐 |
 | `QuantumZhou.Identity` | 逻辑依赖 | 账户 ID 引用 | student 保存和使用 identity_account_id | student 不拥有用户认证数据 |
 | `ruoyu.mistake` | student -> 下游 | gRPC | 提交上传分组结果创建错题条目 | 错题条目主数据归 mistake |
-| `ruoyu.mistake` | 下游 -> student | gRPC | 审核完成后回调 student 清理上传记录中的图片引用 | 调用失败要容错，避免影响整体审核完成 |
+| `ruoyu.mistake` | 下游 -> student | gRPC | 审核完成后回调 student 清理上传记录中的图片引用；调用 MigrateImagesToMistake 迁移图片 | 调用失败要容错，避免影响整体审核完成 |
 | `ruoyu.homework` | student -> 下游 | gRPC | 分发上传分组结果创建作业条目 | 作业条目主数据归 homework；分发失败不阻断错题链路 |
 | OSS / SeaweedFS | student -> 下游 | `IOssService` | 存取、删除、迁移学生上传图片 | 对象存储是基础设施，不是业务主数据 |
 | VL Provider | student -> 下游 | HTTP | 对上传图片做分析分组 | 分析失败应可回退到人工分配或失败态 |
@@ -56,11 +56,15 @@
 - 查询上传记录
 - 管理上传记录状态
 - 移除上传记录中的图片
+- **StageImage**：BFF 层图片暂存上传（替代 BFF 直接操作 OSS）
+- **GetPresignedUrl**：生成预签名 URL（替代 BFF 直接下载图片）
+- **MigrateImagesToMistake**：将 uploads/ 路径图片迁移到 mistakes/（供 Mistake 服务调用）
 
 边界：
 
 - Portal 负责文件接入、页面展示和用户交互
 - `student` 负责学生侧图片容器、状态和去重
+- `student` 作为 OSS 代理，BFF 层不持有 OSS 凭证
 - 本服务面向 user_portal、teacher_portal 和 mistake 服务
 
 ### 3. Student -> Mistake

@@ -1,6 +1,6 @@
-# 图片查看与缩略图 — 任务清单 (TASKS)
+# 图片查看 — 任务清单 (TASKS)
 
-> 本功能已实现完成，无待办任务。以下为代码评审清单。
+> OSS 重构后，图片查看从"OSS 下载+缩略图生成"改为"gRPC 预签名 URL + 302 重定向"。
 
 ```json
 [
@@ -8,25 +8,25 @@
     "id": "TASK-01",
     "status": "implemented",
     "depends_on": [],
-    "action": "图片查看接口（从 OSS 下载并返回）",
+    "action": "图片查看接口改为 gRPC GetPresignedUrl + 302 重定向",
     "files": ["backend/Controllers/ImageController.cs"],
-    "acceptance": "有效路径返回图片，不存在返回 404，非法路径返回 400"
+    "acceptance": "有效路径返回 302 重定向，非法路径返回 400，gRPC 失败返回 502"
   },
   {
     "id": "TASK-02",
     "status": "implemented",
-    "depends_on": [],
-    "action": "缩略图生成服务（ImageSharp + MemoryCache）",
-    "files": ["backend/Services/ThumbnailService.cs"],
-    "acceptance": "按尺寸生成缩略图，缓存 2 小时"
+    "depends_on": ["TASK-01"],
+    "action": "路径前缀路由（mistakes/ → Mistake gRPC，其他 → Student gRPC）",
+    "files": ["backend/Controllers/ImageController.cs"],
+    "acceptance": "根据路径前缀正确路由到对应 gRPC 服务"
   },
   {
     "id": "TASK-03",
     "status": "implemented",
-    "depends_on": ["TASK-01"],
-    "action": "路径安全校验和 HTTP 缓存头",
-    "files": ["backend/Controllers/ImageController.cs"],
-    "acceptance": "禁止路径遍历，设置 Cache-Control 和 X-Content-Type-Options"
+    "depends_on": [],
+    "action": "移除 ThumbnailService 和 IOssService 依赖",
+    "files": ["backend/Services/ThumbnailService.cs", "backend/Program.cs"],
+    "acceptance": "代码中无 IOssService/ThumbnailService/ImageSharp 引用"
   }
 ]
 ```

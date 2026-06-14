@@ -5,11 +5,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using QuantumZhou.Identity.Contract.Protos;
 using Ruoyu.Study.Common.Database;
-using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.Student.Contract.Protos;
 using TeacherWebApi.Database;
-using TeacherWebApi.Services;
 
 AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
 
@@ -177,26 +175,6 @@ builder.Services.AddHttpClient("IdentityService", client =>
 });
 
 builder.Services.AddSingleton<TeacherDbService>();
-builder.Services.AddMemoryCache();
-builder.Services.AddSingleton<ThumbnailService>();
-
-builder.Services.AddSingleton<IOssService>(sp =>
-{
-    var useLocalOss = Environment.GetEnvironmentVariable("USE_LOCAL_OSS") == "1";
-    if (useLocalOss)
-    {
-        var localPath = Environment.GetEnvironmentVariable("OSS_LOCAL_PATH") ?? "data/oss";
-        return new LocalFileOssService(localPath);
-    }
-    var ossOptions = builder.Configuration.GetSection("Oss").Get<OssOptions>() ?? new OssOptions();
-    var ossLogger = sp.GetRequiredService<ILogger<Program>>();
-    ossLogger.LogInformation("OSS 配置: Endpoint={Endpoint}, Bucket={Bucket}", ossOptions.Endpoint, ossOptions.BucketName);
-    return new S3OssService(
-        ossOptions.Endpoint,
-        ossOptions.AccessKey,
-        ossOptions.SecretKey,
-        ossOptions.BucketName);
-});
 
 builder.Services.AddControllers();
 

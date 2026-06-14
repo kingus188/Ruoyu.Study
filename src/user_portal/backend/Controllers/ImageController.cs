@@ -1,11 +1,9 @@
 using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Ruoyu.Study.Common.Oss;
+using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.Student.Contract.Protos;
-using CommonOssBucket = Ruoyu.Study.Common.Oss.OssBucket;
 using WebApi.Models;
-using WebApi.Services;
 
 namespace WebApi.Controllers;
 
@@ -14,19 +12,16 @@ namespace WebApi.Controllers;
 public class ImageController : ControllerBase
 {
     private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
-    private readonly IOssService _ossService;
-    private readonly ThumbnailService _thumbnailService;
+    private readonly MistakeGrpcService.MistakeGrpcServiceClient _mistakeClient;
     private readonly ILogger<ImageController> _logger;
 
     public ImageController(
         StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
-        IOssService ossService,
-        ThumbnailService thumbnailService,
+        MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
         ILogger<ImageController> logger)
     {
         _studentClient = studentClient;
-        _ossService = ossService;
-        _thumbnailService = thumbnailService;
+        _mistakeClient = mistakeClient;
         _logger = logger;
     }
 
@@ -56,21 +51,39 @@ public class ImageController : ControllerBase
             return BadRequest(new { success = false, message = "单张图片不能超过15MB" });
         }
 
-        var partId = Guid.NewGuid().ToString("N");
-        var stagingPath = $"uploads/staging/{partId}/upload.jpg";
-
         try
         {
             using var stream = file.OpenReadStream();
-            await _ossService.UploadAsync(stream, "upload.jpg", file.ContentType ?? "image/jpeg", CommonOssBucket.Uploads, $"staging/{partId}");
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var imageData = ms.ToArray();
 
-            _logger.LogDebug("Upload part saved to OSS: {PartId}, Size: {Size}", partId, file.Length);
+            var grpcRequest = new StageImageRequest
+            {
+                ImageData = Google.Protobuf.ByteString.CopyFrom(imageData),
+                ContentType = file.ContentType ?? "image/jpeg"
+            };
 
-            return Ok(new { partId, ossPath = stagingPath, size = file.Length });
+            var grpcResponse = await _studentClient.StageImageAsync(grpcRequest);
+
+            if (!grpcResponse.Success)
+            {
+                return BadRequest(new { success = false, message = grpcResponse.ErrorMessage });
+            }
+
+            var partId = grpcResponse.StagingPath.Split('/')[2]; // uploads/staging/{partId}/upload.jpg
+            _logger.LogDebug("Upload part saved via gRPC: {PartId}, Size: {Size}", partId, file.Length);
+
+            return Ok(new { partId, ossPath = grpcResponse.StagingPath, size = file.Length });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogWarning(ex, "上传片段保存失败, StatusCode: {StatusCode}", ex.StatusCode);
+            return StatusCode(StatusCodes.Status502BadGateway, new { success = false, message = "图片保存服务暂不可用" });
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "上传片段保存到OSS失败, PartId: {PartId}", partId);
+            _logger.LogWarning(ex, "上传片段保存失败");
             return BadRequest(new { success = false, message = "图片保存失败，请重试" });
         }
     }
@@ -148,8 +161,6 @@ public class ImageController : ControllerBase
             _logger.LogError(ex, "图片上传服务调用失败, StudentId: {StudentId}, StatusCode: {StatusCode}, Detail: {Detail}",
                 request.StudentId, ex.StatusCode, ex.Status.Detail);
 
-            try { await _ossService.DeleteManyAsync(stagingPaths); } catch { }
-
             return StatusCode(StatusCodes.Status502BadGateway, new ImageUploadResponse
             {
                 Success = false,
@@ -198,7 +209,7 @@ public class ImageController : ControllerBase
         catch (RpcException ex)
         {
             _logger.LogError(ex, "图片预检服务调用失败, StudentId: {StudentId}", request.StudentId);
-            return StatusCode(StatusCodes.Status502BadGateway);
+            return new StatusCodeResult(StatusCodes.Status502BadGateway);
         }
     }
 
@@ -207,7 +218,6 @@ public class ImageController : ControllerBase
     public async Task<IActionResult> GetImage(CancellationToken cancellationToken)
     {
         var objectPath = Request.Query["path"].ToString();
-        _logger.LogInformation(">>> /api/image 请求进入, Path: {Path}, RawQs: {RawQs}", objectPath, Request.QueryString);
 
         if (string.IsNullOrWhiteSpace(objectPath))
         {
@@ -220,79 +230,56 @@ public class ImageController : ControllerBase
         }
 
         var sizeStr = Request.Query["size"].ToString().ToLowerInvariant();
-        var size = sizeStr switch
-        {
-            "small" => ImageSize.Small,
-            "thumbnail" or "thumb" or "t" => ImageSize.Thumbnail,
-            "medium" or "m" => ImageSize.Medium,
-            _ => ImageSize.Full,
-        };
 
-        Stream? stream = null;
         try
         {
-            var exists = await _ossService.ObjectExistsAsync(objectPath);
-            if (!exists)
+            // 根据路径前缀选择对应的 gRPC 服务
+            string presignedUrl;
+
+            if (objectPath.StartsWith("mistakes/", StringComparison.OrdinalIgnoreCase))
             {
-                _logger.LogWarning("OSS 对象不存在, Path: {Path}", objectPath);
+                var grpcResponse = await _mistakeClient.GetPresignedUrlAsync(
+                    new Ruoyu.Study.Mistake.Contract.Protos.GetPresignedUrlRequest
+                    {
+                        ObjectPath = objectPath,
+                        ExpirySeconds = 3600
+                    }, cancellationToken: cancellationToken);
+                presignedUrl = grpcResponse.Url;
+            }
+            else
+            {
+                var grpcResponse = await _studentClient.GetPresignedUrlAsync(
+                    new Ruoyu.Study.Student.Contract.Protos.GetPresignedUrlRequest
+                    {
+                        ObjectPath = objectPath,
+                        ExpirySeconds = 3600,
+                        Size = sizeStr
+                    }, cancellationToken: cancellationToken);
+                presignedUrl = grpcResponse.Url;
+            }
+
+            if (string.IsNullOrWhiteSpace(presignedUrl))
+            {
                 return NotFound();
             }
 
-            stream = await _ossService.DownloadAsync(objectPath);
-            var streamLength = stream.Length;
-            _logger.LogInformation("OSS 下载完成, Path: {Path}, StreamLength: {StreamLength}", objectPath, streamLength);
-
-            if (streamLength == 0)
-            {
-                _logger.LogWarning("OSS 返回空流但对象存在, Path: {Path}", objectPath);
-                await stream.DisposeAsync();
-                return NotFound();
-            }
-
-            if (streamLength < 16)
-            {
-                var peek = new byte[streamLength];
-                await stream.ReadAsync(peek, 0, peek.Length);
-                var hex = Convert.ToHexString(peek);
-                _logger.LogWarning("OSS 返回数据过小, Path: {Path}, Length: {Length}, Hex: {Hex}", objectPath, streamLength, hex);
-                await stream.DisposeAsync();
-                return NotFound();
-            }
-
-            if (size == ImageSize.Full)
-            {
-                var fullContentType = GetContentType(objectPath);
-                Response.Headers.CacheControl = "public, max-age=3600";
-                Response.Headers["X-Content-Type-Options"] = "nosniff";
-                return File(stream, fullContentType);
-            }
-
-            var (thumbData, thumbContentType) = await _thumbnailService.GenerateThumbnailAsync(stream, objectPath, size);
-            await stream.DisposeAsync();
-            Response.Headers.CacheControl = "public, max-age=7200";
-            Response.Headers["X-Content-Type-Options"] = "nosniff";
-            return File(thumbData, thumbContentType);
+            // 返回 302 重定向到预签名 URL
+            return Redirect(presignedUrl);
+        }
+        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
+        {
+            _logger.LogWarning("图片不存在, Path: {Path}", objectPath);
+            return NotFound();
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "获取图片预签名URL失败, Path: {Path}, StatusCode: {StatusCode}", objectPath, ex.StatusCode);
+            return new StatusCodeResult(StatusCodes.Status502BadGateway);
         }
         catch (Exception ex)
         {
-            if (stream != null)
-            {
-                await stream.DisposeAsync();
-            }
             _logger.LogWarning(ex, "图片加载失败, Path: {Path}, Size: {Size}", objectPath, sizeStr);
             return NotFound();
         }
-    }
-
-    private static string GetContentType(string objectPath)
-    {
-        var ext = Path.GetExtension(objectPath).ToLowerInvariant();
-        return ext switch
-        {
-            ".png" => "image/png",
-            ".gif" => "image/gif",
-            ".webp" => "image/webp",
-            _ => "image/jpeg",
-        };
     }
 }

@@ -45,15 +45,14 @@ Teacher Portal 是教师端的 Web 门户服务，为教师提供错题审核、
 | Identity Service | gRPC | 用户认证、Token 获取、角色验证 | localhost:5001 |
 | Identity Service | HTTP | 用户搜索、批量用户查询 | localhost:5002 |
 | Student Service (Management) | gRPC | 获取教师关联的学生列表、设置默认学生 | localhost:5005 |
-| Student Service (Learning) | gRPC | 上传记录管理（标记退回、删除记录、移除图片） | localhost:5005 |
-| Mistake Service | gRPC | 错题条目的增删改查、审核、完成审核 | localhost:5006 |
-| OSS (S3 兼容) | HTTP | 图片存储与读取 | 配置的 Endpoint |
+| Student Service (Learning) | gRPC | 上传记录管理（标记退回、删除记录、移除图片）、获取图片预签名 URL | localhost:5005 |
+| Mistake Service | gRPC | 错题条目的增删改查、审核、完成审核、获取图片预签名 URL | localhost:5006 |
 
 ## 共享库依赖
 
 | 库 | 用途 |
 |----|------|
-| Ruoyu.Study.Common | 通用数据库初始化、OSS 服务、常量定义（科目/年级/审核状态等） |
+| Ruoyu.Study.Common | 通用数据库初始化、常量定义（科目/年级/审核状态等） |
 | QuantumZhou.Identity.Contract | Identity Service gRPC 契约 |
 | Ruoyu.Study.Student.Contract | Student Service gRPC 契约 |
 | Ruoyu.Study.Mistake.Contract | Mistake Service gRPC 契约 |
@@ -63,4 +62,4 @@ Teacher Portal 是教师端的 Web 门户服务，为教师提供错题审核、
 - Teacher Portal **拥有** teacher_accounts 和 teacher_subjects 表的数据
 - Teacher Portal **不拥有**学生数据、错题数据、用户身份数据，仅通过 gRPC 引用
 - Teacher Portal 不直接写入下游服务的数据库，仅通过 gRPC 接口交互
-- 图片存储在 OSS，Teacher Portal 通过 IOssService 接口读写
+- 图片存储在 OSS，Teacher Portal 通过 gRPC GetPresignedUrl 获取预签名 URL，不直接访问 OSS

@@ -2,34 +2,24 @@
 
 ## 核心用户故事
 
-> 作为 Teacher Portal，我需要从 OSS 读取图片并按需生成缩略图。
+> 作为 Teacher Portal，我需要通过 gRPC 代理获取图片预签名 URL，实现图片查看功能。
 
 ## 集成点清单
 
 | 接口 | 方向 | 类型 | 用途 |
 |------|------|------|------|
-| IOssService.ObjectExistsAsync | 出 | HTTP | 检查图片是否存在 |
-| IOssService.DownloadAsync | 出 | HTTP | 下载图片 |
-| IOssService.UploadAsync | 出 | HTTP | 上传图片（当前未使用） |
+| StudentLearningGrpcService.GetPresignedUrl | 出 | gRPC | 获取非 mistakes/ 路径图片预签名 URL |
+| MistakeGrpcService.GetPresignedUrl | 出 | gRPC | 获取 mistakes/ 路径图片预签名 URL |
 
 ## 失败语义
 
 | 场景 | 失败处理 |
 |------|----------|
-| 图片不存在 | 返回 404 Not Found |
-| OSS 不可用 | 返回 404 Not Found |
-
-## 配置
-
-| 配置项 | 说明 |
-|--------|------|
-| Oss:Endpoint | OSS 端点（默认 localhost:8333） |
-| Oss:AccessKey | 访问密钥 |
-| Oss:SecretKey | 密钥 |
-| Oss:BucketName | 桶名（默认 ruoyu-study） |
+| gRPC 调用失败 | 返回 502 Bad Gateway |
 
 ## 说明
 
-- IOssService 由 Ruoyu.Study.Common 包提供
-- 当前仅使用读取功能（ObjectExists + Download）
-- 缩略图由本地 ThumbnailService 生成，不依赖 OSS 处理
+- Teacher Portal 不直接访问 OSS，不持有 OSS 凭证
+- 所有 OSS 操作通过 gRPC 代理到 Student/Mistake 服务完成
+- 图片查看接口返回 302 重定向到预签名 URL，由 OSS/CDN 直接提供图片服务
+- 缩略图由后端服务在 GetPresignedUrl 中通过 size 参数处理

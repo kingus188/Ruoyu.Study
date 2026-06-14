@@ -4,10 +4,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.IdentityModel.Tokens;
 using QuantumZhou.Identity.Contract.Protos;
-using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.Student.Contract.Protos;
-using WebApi.Services;
 
 AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
 
@@ -147,22 +145,6 @@ builder.Services.AddSingleton(sp =>
 
     return new MistakeGrpcService.MistakeGrpcServiceClient(channel);
 });
-
-var useLocalOss = Environment.GetEnvironmentVariable("USE_LOCAL_OSS") == "1";
-if (useLocalOss)
-{
-    var localPath = Environment.GetEnvironmentVariable("OSS_LOCAL_PATH") ?? "data/oss";
-    builder.Services.AddSingleton<IOssService>(new LocalFileOssService(localPath));
-}
-else
-{
-    var ossOptions = builder.Configuration.GetSection("Oss").Get<OssOptions>() ?? new OssOptions();
-    builder.Services.AddSingleton<IOssService>(new S3OssService(
-        ossOptions.Endpoint, ossOptions.AccessKey, ossOptions.SecretKey, ossOptions.BucketName));
-}
-
-builder.Services.AddMemoryCache();
-builder.Services.AddSingleton<ThumbnailService>();
 
 builder.Services.AddHttpClient("TeacherPortal", (sp, client) =>
 {

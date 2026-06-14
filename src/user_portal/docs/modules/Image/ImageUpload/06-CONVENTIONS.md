@@ -6,14 +6,14 @@
 |------|------|------|
 | staging 路径 | uploads/staging/{partId}/upload.jpg | uploads/staging/a1b2c3d4/upload.jpg |
 | partId | Guid.ToString("N") 格式 | a1b2c3d4e5f67890 |
-| OSS Bucket | OssBucket.Uploads | 上传暂存 |
+| gRPC 接口 | StudentLearningGrpcService.StageImage | 暂存上传 |
 
 ## 日志和安全要求
 
 | 场景 | 日志级别 | 日志消息格式 |
 |------|----------|-------------|
-| 上传片段保存到 OSS | Debug | `Upload part saved to OSS: {PartId}, Size: {Size}` |
-| 上传片段保存失败 | Warning | `上传片段保存到OSS失败, PartId: {PartId}` |
+| 上传片段通过 gRPC StageImage 保存 | Debug | `Upload part staged via gRPC: {PartId}, Size: {Size}` |
+| 上传片段 gRPC 保存失败 | Warning | `上传片段gRPC暂存失败, PartId: {PartId}` |
 | 图片上传 gRPC 失败 | Error | `图片上传服务调用失败, StudentId: {StudentId}, StatusCode: {StatusCode}` |
 | 图片查重 gRPC 失败 | Error | `图片预检服务调用失败, StudentId: {StudentId}` |
 

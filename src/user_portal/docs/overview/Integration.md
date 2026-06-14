@@ -18,8 +18,10 @@
 | INT-12 | Mistake Service | `MistakeGrpcService.GetMistakeItem` | 出 | gRPC | 查询错题详情 |
 | INT-13 | Mistake Service | `MistakeGrpcService.DeleteMistakeItem` | 出 | gRPC | 删除错题 |
 | INT-14 | Teacher Portal | `GET /api/auth/check-teacher` | 出 | HTTP | 检查教师身份 |
-| INT-15 | OSS | Upload / Download / Delete / Exists | 出 | S3 API / 本地 FS | 图片存储与读取 |
-| INT-16 | Vue 3 Frontend | 所有 REST API | 入 | HTTP | 前端请求入口 |
+| INT-15 | Student Service (Learning) | `StudentLearningGrpcService.StageImage` | 出 | gRPC | 图片暂存上传（staging） |
+| INT-16 | Student Service (Learning) | `StudentLearningGrpcService.GetPresignedUrl` | 出 | gRPC | 获取 uploads/ 路径图片预签名 URL |
+| INT-17 | Mistake Service | `MistakeGrpcService.GetPresignedUrl` | 出 | gRPC | 获取 mistakes/ 路径图片预签名 URL |
+| INT-18 | Vue 3 Frontend | 所有 REST API | 入 | HTTP | 前端请求入口 |
 
 ## 失败语义总结
 
@@ -30,8 +32,8 @@
 | Mistake Service 不可用 | 返回 502 Bad Gateway | 错题功能不可用 |
 | Student Service 查询学生失败（登录时） | 捕获 RpcException，记录 Warning 日志 | 返回 `hasStudent: false`，登录仍成功 |
 | Teacher Portal 不可用 | 捕获异常，记录 Warning 日志 | 返回 `isTeacher: false` |
-| OSS 上传失败 | 返回 400 Bad Request | 图片上传不可用 |
-| OSS 下载失败 | 返回 404 Not Found | 图片显示失败 |
+| OSS 上传失败（StageImage gRPC） | 返回 400 Bad Request | 图片上传不可用 |
+| OSS 读取失败（GetPresignedUrl gRPC） | 返回 302 重定向失败或 502 Bad Gateway | 图片显示失败 |
 | 图片上传 gRPC 调用失败 | 清理已上传的 staging 文件，返回 502 | 避免孤立文件 |
 
 ## gRPC 连接配置

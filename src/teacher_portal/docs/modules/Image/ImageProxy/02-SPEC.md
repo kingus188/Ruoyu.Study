@@ -1,37 +1,69 @@
 # 图片代理 — 详细需求规格 (SPEC)
 
+## 功能概述和用户故事
+
+作为教师，我希望按不同尺寸查看错题图片，以便高效浏览和审核错题。
+
+补充约束：BFF 层不持有 OSS 凭证，通过 gRPC 获取预签名 URL 后 302 重定向。
+
 ## 功能要求清单
 
-- [ ] FR-01：从 OSS 读取图片
-- [ ] FR-02：按尺寸生成缩略图
-- [ ] FR-03：路径安全验证
-- [ ] FR-04：缓存缩略图
+- [ ] FR-01：根据路径前缀路由到对应 gRPC 服务获取预签名 URL
+- [ ] FR-02：返回 302 重定向到预签名 URL
+- [ ] FR-03：路径安全校验
+- [ ] FR-04：支持 size 参数传递给后端服务
 
 ## 详细的验收标准
 
-### AC-FR-01：读取图片
-- Given path 指向 OSS 中存在的图片
-- When 调用 GET /api/image?path=xxx
-- Then 返回图片二进制数据
+### AC-FR-01：路径路由
 
-### AC-FR-02：缩略图尺寸
-- Given size=small (100px), thumbnail (200px), medium (800px), full (原图)
-- When 调用 GET /api/image?path=xxx&size=small
-- Then 返回对应尺寸的缩略图
+- **Given** path 以 `mistakes/` 开头
+- **When** 调用 GET /api/image?path=mistakes/xxx.jpg
+- **Then** 调用 MistakeGrpcService.GetPresignedUrl，返回 302 重定向
 
-### AC-FR-03：路径安全
-- Given path 包含 ".." 或以 "/" 开头
-- When 调用 GET /api/image
-- Then 返回 400
+- **Given** path 不以 `mistakes/` 开头
+- **When** 调用 GET /api/image?path=uploads/xxx.jpg
+- **Then** 调用 StudentLearningGrpcService.GetPresignedUrl，返回 302 重定向
+
+### AC-FR-02：302 重定向
+
+- **Given** gRPC GetPresignedUrl 返回有效 URL
+- **When** 调用 GET /api/image?path={path}
+- **Then** 返回 302，Location 头指向预签名 URL
+
+- **Given** gRPC 调用失败（RpcException）
+- **When** 调用 GET /api/image?path={path}
+- **Then** 返回 502 Bad Gateway
+
+### AC-FR-03：路径安全校验
+
+- **Given** path 包含 ".."
+- **When** 调用 GET /api/image?path=../secret
+- **Then** 返回 400，"非法路径"
+
+- **Given** path 以 "/" 或 "\\" 开头
+- **When** 调用 GET /api/image?path=/etc/passwd
+- **Then** 返回 400，"非法路径"
+
+- **Given** path 为空或缺失
+- **When** 调用 GET /api/image
+- **Then** 返回 400，"缺少图片路径"
+
+### AC-FR-04：size 参数
+
+- **Given** 请求包含 size 参数（full/small/thumbnail/medium）
+- **When** 调用 GET /api/image?path={path}&size=small
+- **Then** 将 size 参数传递给 Student gRPC GetPresignedUrl，由后端服务处理缩略图
 
 ## 非功能需求
 
-- 缩略图 JPEG 质量：Small=70, Thumbnail=75, Medium=85
-- 缩放算法：Lanczos3
-- 原图缓存：Cache-Control: public, max-age=3600
-- 缩略图缓存：Cache-Control: public, max-age=7200
-- 内存缓存：2 小时滑动过期
+| 类别 | 需求 |
+|------|------|
+| 安全 | 路径遍历防护；BFF 不持有 OSS 凭证 |
+| 性能 | 302 重定向减少 BFF 带宽消耗；预签名 URL 有效期 3600s |
+| 可靠性 | gRPC 异常时返回 502，不暴露内部错误 |
 
 ## 测试策略
 
-- [当前无测试覆盖]
+- 覆盖率目标：核心路径 ≥ 80%
+- 必须测试的错误路径：路径遍历、缺少路径、gRPC 调用失败、路径前缀路由

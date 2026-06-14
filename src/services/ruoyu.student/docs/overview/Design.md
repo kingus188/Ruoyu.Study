@@ -72,7 +72,9 @@ Host --> Service --> Domain --> Contract
 
 学习端服务：面向 user_portal、teacher_portal 和 mistake 服务。详细契约见 [student.proto](../../src/Contract/Protos/student.proto)。
 
-主要能力：上传图片、查询记录、删除记录、移除图片、旋转图片、标记退回（MarkUploadRecordAsReturned）、标记审核中（MarkUploadRecordUnderReview）等。
+主要能力：上传图片、查询记录、删除记录、移除图片、旋转图片、标记退回（MarkUploadRecordAsReturned）、标记审核中（MarkUploadRecordUnderReview）、图片暂存（StageImage）、预签名 URL（GetPresignedUrl）、图片迁移（MigrateImagesToMistake）等。
+
+> **OSS 代理模式**：Student 服务作为 OSS 代理，BFF 层（User/Teacher Portal）不持有 OSS 凭证。StageImage 替代 BFF 直接上传 OSS，GetPresignedUrl 替代 BFF 直接下载图片，MigrateImagesToMistake 替代 Mistake 服务直接操作 OSS。
 
 > **UnderReview 状态锁定**：当 UploadRecord 处于 UnderReview 状态时，学生端操作（删除记录、移除图片、追加图片）被阻止，防止学生修改正在被教师审核的记录。
 

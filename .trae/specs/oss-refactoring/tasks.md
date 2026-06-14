@@ -2,28 +2,28 @@
 
 ## 阶段 1：后端服务新增通用 gRPC 接口
 
-- [ ] Task 1.1: Student 服务新增 `StageImage` gRPC 接口
-  - [ ] 更新 `student.proto`：新增 `StageImageRequest/Response` message 和 rpc
-  - [ ] 更新 Student 服务 docs：在集成文档中记录新接口
-  - [ ] 实现 `StudentLearningServiceImpl.StageImage`（从 User Portal `ImageController.UploadPart` 迁移暂存逻辑）
+- [x] Task 1.1: Student 服务新增 `StageImage` gRPC 接口
+  - [x] 更新 `student.proto`：新增 `StageImageRequest/Response` message 和 rpc
+  - [x] 更新 Student 服务 docs：在集成文档中记录新接口
+  - [x] 实现 `StudentLearningServiceImpl.StageImage`（从 User Portal `ImageController.UploadPart` 迁移暂存逻辑）
   - [ ] 补充 UT：`StageImage` 正常上传、空数据、超大文件等场景
 
-- [ ] Task 1.2: Student 服务新增 `GetPresignedUrl` gRPC 接口
-  - [ ] 更新 `student.proto`：新增 `PresignedUrlRequest/Response` message 和 rpc
-  - [ ] 更新 Student 服务 docs：记录新接口
-  - [ ] 实现 `StudentLearningServiceImpl.GetPresignedUrl`（调用 `IOssService` 生成预签名 URL）
+- [x] Task 1.2: Student 服务新增 `GetPresignedUrl` gRPC 接口
+  - [x] 更新 `student.proto`：新增 `PresignedUrlRequest/Response` message 和 rpc
+  - [x] 更新 Student 服务 docs：记录新接口
+  - [x] 实现 `StudentLearningServiceImpl.GetPresignedUrl`（调用 `IOssService` 生成预签名 URL）
   - [ ] 补充 UT：路径存在/不存在、过期时间、size 参数等场景
 
-- [ ] Task 1.3: Student 服务新增 `MigrateToMistake` gRPC 接口
-  - [ ] 更新 `student.proto`：新增 `MigrateToMistakeRequest/Response`、`MigrateResult` message 和 rpc
-  - [ ] 更新 Student 服务 docs：记录新接口
-  - [ ] 实现 `StudentLearningServiceImpl.MigrateImagesToMistake`（从 Mistake `MistakeServiceImpl` 迁移 CopyObject+Delete 逻辑）
+- [x] Task 1.3: Student 服务新增 `MigrateToMistake` gRPC 接口
+  - [x] 更新 `student.proto`：新增 `MigrateToMistakeRequest/Response`、`MigrateResult` message 和 rpc
+  - [x] 更新 Student 服务 docs：记录新接口
+  - [x] 实现 `StudentLearningServiceImpl.MigrateImagesToMistake`（从 Mistake `MistakeServiceImpl` 迁移 CopyObject+Delete 逻辑）
   - [ ] 补充 UT：单文件迁移、多文件迁移、源文件不存在、部分失败等场景
 
-- [ ] Task 1.4: Mistake 服务新增 `GetPresignedUrl` gRPC 接口
-  - [ ] 更新 `mistake.proto`：新增 `PresignedUrlRequest/Response` message 和 rpc
-  - [ ] 更新 Mistake 服务 docs：记录新接口
-  - [ ] 实现 `MistakeServiceImpl.GetPresignedImageUrl`
+- [x] Task 1.4: Mistake 服务新增 `GetPresignedUrl` gRPC 接口
+  - [x] 更新 `mistake.proto`：新增 `PresignedUrlRequest/Response` message 和 rpc
+  - [x] 更新 Mistake 服务 docs：记录新接口
+  - [x] 实现 `MistakeServiceImpl.GetPresignedImageUrl`
   - [ ] 补充 UT：路径存在/不存在、过期时间等场景
 
 - [ ] Task 1.5: 验证阶段 1
@@ -33,13 +33,13 @@
 
 ## 阶段 2：Mistake 去除跨服务路径操作
 
-- [ ] Task 2.1: Mistake `ReviewMistakeItem` 改用 Student gRPC 迁移图片
-  - [ ] 更新 Mistake 服务 docs：记录审核迁移流程变更
-  - [ ] 修改 `MistakeServiceImpl.ReviewMistakeItem`：将 `_ossService.CopyObjectAsync/DeleteAsync` 替换为调用 Student gRPC `MigrateToMistake`
+- [x] Task 2.1: Mistake `ReviewMistakeItem` 改用 Student gRPC 迁移图片
+  - [x] 更新 Mistake 服务 docs：记录审核迁移流程变更
+  - [x] 修改 `MistakeServiceImpl.ReviewMistakeItem`：将 `_ossService.CopyObjectAsync/DeleteAsync` 替换为调用 Student gRPC `MigrateToMistake`
   - [ ] 补充 UT：审核通过迁移、迁移失败回滚等场景
 
-- [ ] Task 2.2: Mistake `CompleteUploadReview` 改用 Student gRPC 迁移图片
-  - [ ] 修改 `MistakeServiceImpl.CompleteUploadReview`：同 Task 2.1
+- [x] Task 2.2: Mistake `CompleteUploadReview` 改用 Student gRPC 迁移图片
+  - [x] 修改 `MistakeServiceImpl.CompleteUploadReview`：同 Task 2.1
   - [ ] 补充 UT
 
 - [ ] Task 2.3: 验证阶段 2
@@ -48,28 +48,28 @@
 
 ## 阶段 3：User/Teacher Portal 去除 IOssService 依赖
 
-- [ ] Task 3.1: User Portal `ImageController` 改用 gRPC
-  - [ ] 更新 User Portal docs：记录图片上传/读取流程变更
-  - [ ] 修改 `ImageController.UploadPart`：改为调用 Student gRPC `StageImage`
-  - [ ] 修改 `ImageController.GetImage`：根据路径前缀调用 Student/Mistake gRPC `GetPresignedUrl`，返回 302 Redirect
-  - [ ] 移除 `IOssService` 依赖注入
+- [x] Task 3.1: User Portal `ImageController` 改用 gRPC
+  - [x] 更新 User Portal docs：记录图片上传/读取流程变更
+  - [x] 修改 `ImageController.UploadPart`：改为调用 Student gRPC `StageImage`
+  - [x] 修改 `ImageController.GetImage`：根据路径前缀调用 Student/Mistake gRPC `GetPresignedUrl`，返回 302 Redirect
+  - [x] 移除 `IOssService` 依赖注入
   - [ ] 补充 UT：上传成功/失败、读取重定向、路径前缀路由等场景
 
 - [ ] Task 3.2: User Portal 移除 OSS 配置
-  - [ ] `Program.cs`：移除 `IOssService`/`S3OssService` 注册
+  - [x] `Program.cs`：移除 `IOssService`/`S3OssService` 注册
   - [ ] `start.sh`：移除 `OSS_ENDPOINT`/`OSS_ACCESS_KEY`/`OSS_SECRET_KEY`/`OSS_BUCKET_NAME` 4 个环境变量
   - [ ] `appsettings.json`：移除 `Oss` 配置节
 
-- [ ] Task 3.3: Teacher Portal `ImageController` 改用 gRPC
-  - [ ] 更新 Teacher Portal docs：记录图片读取流程变更
-  - [ ] 修改 `ImageController.GetImage`：根据路径前缀调用 Student/Mistake gRPC `GetPresignedUrl`，返回 302 Redirect
-  - [ ] 移除 `IOssService`/`ThumbnailService` 依赖
+- [x] Task 3.3: Teacher Portal `ImageController` 改用 gRPC
+  - [x] 更新 Teacher Portal docs：记录图片读取流程变更
+  - [x] 修改 `ImageController.GetImage`：根据路径前缀调用 Student/Mistake gRPC `GetPresignedUrl`，返回 302 Redirect
+  - [x] 移除 `IOssService`/`ThumbnailService` 依赖
   - [ ] 补充 UT
 
 - [ ] Task 3.4: Teacher Portal 移除 OSS 配置
-  - [ ] `Program.cs`：移除 `IOssService`/`S3OssService` 注册
+  - [x] `Program.cs`：移除 `IOssService`/`S3OssService` 注册
   - [ ] `start.sh`：移除 OSS 环境变量
-  - [ ] 移除或改造 `ThumbnailService.cs`
+  - [x] 移除或改造 `ThumbnailService.cs`
 
 - [ ] Task 3.5: 验证阶段 3
   - [ ] User Portal 代码中无 `IOssService` 引用（`grep` 验证）

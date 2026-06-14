@@ -2,7 +2,7 @@
 
 ## 功能概述
 
-本功能点定义 `ruoyu.student` 如何通过 `IOssService` 与 OSS 交互，管理学生图片的完整生命周期。
+本功能点定义 `ruoyu.student` 如何通过 `IOssService` 与 OSS 交互，管理学生图片的完整生命周期，并通过 gRPC 接口代理 BFF 层的 OSS 操作。
 
 ## 功能要求
 
@@ -15,6 +15,9 @@
 - FR-07：uploads bucket 的对象不能通过 `DeleteOssObject` 直接删除
 - FR-08：OSS 删除失败时，业务记录清理需有补偿策略
 - FR-09：开发环境可使用 `LocalFileOssService` 替代 S3
+- FR-10：StageImage gRPC 接口接收 BFF 层图片字节数据，暂存到 `uploads/staging/{partId}/upload.jpg`
+- FR-11：GetPresignedUrl gRPC 接口根据对象路径和 size 参数生成预签名 URL，支持缩略图
+- FR-12：MigrateImagesToMistake gRPC 接口将 uploads/ 路径下的图片复制到 mistakes/ 并删除源文件
 
 ## 验收标准
 
@@ -22,7 +25,9 @@
 - AC-FR-02：上传图片成功后可从 OSS 下载
 - AC-FR-03：删除图片后 OSS 中对应文件被移除
 - AC-FR-04：过期记录清理时关联 OSS 文件被删除
-- AC-FR-05：uploads bucket 对象可通过 `DeleteOssObject` 删除（当前未做 bucket 级保护）
+- AC-FR-10：StageImage 接收图片数据后写入 staging 路径，返回 staging_path
+- AC-FR-11：GetPresignedUrl 检查对象存在后生成预签名 URL，size 参数传递给缩略图逻辑
+- AC-FR-12：MigrateImagesToMistake 将源文件复制到 mistakes/ 路径，删除源文件，返回新旧路径映射
 
 ## 非功能要求
 
@@ -30,3 +35,4 @@
 - 可观测性：OSS 操作应有日志记录
 - 可替换性：IOssService 抽象允许切换底层实现
 - 性能：大文件操作应有超时控制
+- 安全性：BFF 层不持有 OSS 凭证，所有 OSS 操作通过 Student 服务代理
