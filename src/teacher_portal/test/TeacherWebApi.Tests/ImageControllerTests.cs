@@ -186,7 +186,7 @@ public class ImageControllerTests : TestBase
             .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
 
         // Act
-        var result = await _controller.GetImage(CancellationToken.None) as ObjectResult;
+        var result = await _controller.GetImage(CancellationToken.None) as StatusCodeResult;
 
         // Assert
         result.Should().NotBeNull();

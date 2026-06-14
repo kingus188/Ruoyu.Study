@@ -191,45 +191,6 @@ public class MistakeControllerTests : TestBase
                 () => new Metadata(),
                 () => { }));
 
-        _mockMistakeClient
-            .Setup(c => c.DeleteMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<CancellationToken>()))
-            .Returns(new AsyncUnaryCall<BoolResponse>(
-                Task.FromResult(new BoolResponse { Success = true }),
-                Task.FromResult(new Metadata()),
-                () => Status.DefaultSuccess,
-                () => new Metadata(),
-                () => { }));
-
-        _mockMistakeClient
-            .Setup(c => c.GetMistakeItemsByUploadAsync(
-                It.IsAny<GetMistakeItemsByUploadRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<CancellationToken>()))
-            .Returns(new AsyncUnaryCall<MistakeItemListResponse>(
-                Task.FromResult(new MistakeItemListResponse()),
-                Task.FromResult(new Metadata()),
-                () => Status.DefaultSuccess,
-                () => new Metadata(),
-                () => { }));
-
-        _mockStudentLearningClient
-            .Setup(c => c.MarkUploadRecordAsReturnedAsync(
-                It.IsAny<StudentProto.MarkUploadRecordAsReturnedRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<CancellationToken>()))
-            .Returns(new AsyncUnaryCall<StudentProto.BoolResponse>(
-                Task.FromResult(new StudentProto.BoolResponse { Success = true }),
-                Task.FromResult(new Metadata()),
-                () => Status.DefaultSuccess,
-                () => new Metadata(),
-                () => { }));
-
         var result = await _controller.BatchReview(request, CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
@@ -238,17 +199,12 @@ public class MistakeControllerTests : TestBase
         response.Success.Should().BeTrue();
         response.ProcessedCount.Should().Be(1);
 
+        // Orchestration (delete item, mark upload as returned) is now handled by Mistake gRPC layer
         _mockMistakeClient.Verify(
-            c => c.DeleteMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-
-        _mockStudentLearningClient.Verify(
-            c => c.MarkUploadRecordAsReturnedAsync(
-                It.IsAny<StudentProto.MarkUploadRecordAsReturnedRequest>(),
+            c => c.ReviewMistakeItemAsync(
+                It.Is<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(r =>
+                    r.Id == "item-1" &&
+                    r.ReviewStatus == ReviewStatus.Rejected),
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
@@ -751,9 +707,6 @@ public class MistakeControllerTests : TestBase
                 () => new Metadata(),
                 () => { }));
 
-        SetupRemoveImagesFromRecordMock();
-        SetupDeleteUploadRecordAfterReviewMock();
-
         var result = await _controller.BatchReview(request, CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
@@ -762,34 +715,32 @@ public class MistakeControllerTests : TestBase
         response.Success.Should().BeTrue();
         response.ProcessedCount.Should().Be(1);
 
+        // Orchestration (remove images, delete upload record) is now handled by Mistake gRPC layer
         _mockMistakeClient.Verify(
-            c => c.CompleteUploadReviewAsync(
-                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.CompleteUploadReviewRequest>(),
+            c => c.ReviewMistakeItemAsync(
+                It.Is<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(r =>
+                    r.Id == "item-1" &&
+                    r.ReviewStatus == ReviewStatus.Confirmed),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+
+        _mockStudentLearningClient.Verify(
+            c => c.RemoveImagesFromRecordAsync(
+                It.IsAny<StudentProto.RemoveImagesFromRecordRequest>(),
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
 
         _mockStudentLearningClient.Verify(
-            c => c.RemoveImagesFromRecordAsync(
-                It.Is<StudentProto.RemoveImagesFromRecordRequest>(r =>
-                    r.RecordId == "upload-1" &&
-                    r.StudentId == "student-1" &&
-                    r.ImagePaths.Count == 1),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-
-        _mockStudentLearningClient.Verify(
             c => c.DeleteUploadRecordAfterReviewAsync(
-                It.Is<StudentProto.DeleteUploadRecordAfterReviewRequest>(r =>
-                    r.RecordId == "upload-1" &&
-                    r.StudentId == "student-1"),
+                It.IsAny<StudentProto.DeleteUploadRecordAfterReviewRequest>(),
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
-            Times.Once);
+            Times.Never);
     }
 
     [Fact]
@@ -910,9 +861,6 @@ public class MistakeControllerTests : TestBase
                     () => { });
             });
 
-        SetupRemoveImagesFromRecordMock();
-        SetupDeleteUploadRecordAfterReviewMock();
-
         var result = await _controller.BatchReview(request, CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
@@ -920,13 +868,14 @@ public class MistakeControllerTests : TestBase
         response.Should().NotBeNull();
         response.ProcessedCount.Should().Be(2);
 
+        // Orchestration (remove images, delete upload record) is now handled by Mistake gRPC layer
         _mockMistakeClient.Verify(
-            c => c.CompleteUploadReviewAsync(
-                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.CompleteUploadReviewRequest>(),
+            c => c.ReviewMistakeItemAsync(
+                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(),
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
-            Times.Never);
+            Times.Exactly(2));
 
         _mockStudentLearningClient.Verify(
             c => c.RemoveImagesFromRecordAsync(
@@ -934,7 +883,7 @@ public class MistakeControllerTests : TestBase
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
-            Times.Exactly(2));
+            Times.Never);
 
         _mockStudentLearningClient.Verify(
             c => c.DeleteUploadRecordAfterReviewAsync(
@@ -942,7 +891,7 @@ public class MistakeControllerTests : TestBase
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
-            Times.Exactly(2));
+            Times.Never);
     }
 
     [Fact]
@@ -1306,17 +1255,17 @@ public class MistakeControllerTests : TestBase
         var request = new Models.ReviewMistakeItemRequest { Id = "item-1", ReviewStatus = 3, ReviewComment = "图片不清晰" };
 
         SetupReviewMistakeItemMock(Success: true, SourceUploadId: "upload-1", StudentId: "student-1");
-        SetupDeleteMistakeItemMock();
-        SetupGetMistakeItemsByUploadMock(new());
-        SetupMarkUploadAsReturnedMock();
 
         var result = await _controller.ReviewItem(request, CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
 
+        // Orchestration (delete item, mark upload as returned) is now handled by Mistake gRPC layer
         _mockMistakeClient.Verify(
-            c => c.DeleteMistakeItemAsync(
-                It.IsAny<IdRequest>(),
+            c => c.ReviewMistakeItemAsync(
+                It.Is<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(r =>
+                    r.Id == "item-1" &&
+                    r.ReviewStatus == ReviewStatus.Rejected),
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
@@ -1328,7 +1277,7 @@ public class MistakeControllerTests : TestBase
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
-            Times.Once);
+            Times.Never);
     }
 
     [Fact]
@@ -1341,33 +1290,37 @@ public class MistakeControllerTests : TestBase
             SourceUploadId: "upload-1",
             StudentId: "student-1",
             RemovedImagePaths: new[] { "uploads/path/img.jpg" });
-        SetupRemoveImagesFromRecordMock();
-        SetupDeleteUploadRecordAfterReviewMock();
 
         var result = await _controller.ReviewItem(request, CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
 
-        _mockStudentLearningClient.Verify(
-            c => c.RemoveImagesFromRecordAsync(
-                It.Is<StudentProto.RemoveImagesFromRecordRequest>(r =>
-                    r.RecordId == "upload-1" &&
-                    r.StudentId == "student-1" &&
-                    r.ImagePaths.Count == 1),
+        // Orchestration (remove images, delete upload record) is now handled by Mistake gRPC layer
+        _mockMistakeClient.Verify(
+            c => c.ReviewMistakeItemAsync(
+                It.Is<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(r =>
+                    r.Id == "item-1" &&
+                    r.ReviewStatus == ReviewStatus.Confirmed),
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
 
         _mockStudentLearningClient.Verify(
-            c => c.DeleteUploadRecordAfterReviewAsync(
-                It.Is<StudentProto.DeleteUploadRecordAfterReviewRequest>(r =>
-                    r.RecordId == "upload-1" &&
-                    r.StudentId == "student-1"),
+            c => c.RemoveImagesFromRecordAsync(
+                It.IsAny<StudentProto.RemoveImagesFromRecordRequest>(),
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
-            Times.Once);
+            Times.Never);
+
+        _mockStudentLearningClient.Verify(
+            c => c.DeleteUploadRecordAfterReviewAsync(
+                It.IsAny<StudentProto.DeleteUploadRecordAfterReviewRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]
@@ -1407,26 +1360,16 @@ public class MistakeControllerTests : TestBase
                 () => new Metadata(),
                 () => { }));
 
-        _mockMistakeClient
-            .Setup(c => c.DeleteMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<CancellationToken>()))
-            .Returns(new AsyncUnaryCall<BoolResponse>(
-                Task.FromResult(new BoolResponse { Success = true }),
-                Task.FromResult(new Metadata()),
-                () => Status.DefaultSuccess,
-                () => new Metadata(),
-                () => { }));
-
         var result = await _controller.ReviewItem(request, CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
 
+        // Orchestration (delete item, mark upload as returned) is now handled by Mistake gRPC layer
         _mockMistakeClient.Verify(
-            c => c.DeleteMistakeItemAsync(
-                It.IsAny<IdRequest>(),
+            c => c.ReviewMistakeItemAsync(
+                It.Is<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(r =>
+                    r.Id == "item-2" &&
+                    r.ReviewStatus == ReviewStatus.Rejected),
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
@@ -1478,47 +1421,16 @@ public class MistakeControllerTests : TestBase
                 () => new Metadata(),
                 () => { }));
 
-        _mockMistakeClient
-            .Setup(c => c.DeleteMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<CancellationToken>()))
-            .Returns(new AsyncUnaryCall<BoolResponse>(
-                Task.FromResult(new BoolResponse { Success = true }),
-                Task.FromResult(new Metadata()),
-                () => Status.DefaultSuccess,
-                () => new Metadata(),
-                () => { }));
-
-        _mockMistakeClient
-            .Setup(c => c.GetMistakeItemsByUploadAsync(
-                It.IsAny<GetMistakeItemsByUploadRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<CancellationToken>()))
-            .Returns(new AsyncUnaryCall<MistakeItemListResponse>(
-                Task.FromResult(new MistakeItemListResponse()),
-                Task.FromResult(new Metadata()),
-                () => Status.DefaultSuccess,
-                () => new Metadata(),
-                () => { }));
-
-        _mockStudentLearningClient
-            .Setup(c => c.MarkUploadRecordAsReturnedAsync(
-                It.IsAny<StudentProto.MarkUploadRecordAsReturnedRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<CancellationToken>()))
-            .Throws(new Exception("Service unavailable"));
-
         var result = await _controller.ReviewItem(request, CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
 
+        // Orchestration (delete item, mark upload as returned) is now handled by Mistake gRPC layer
         _mockMistakeClient.Verify(
-            c => c.DeleteMistakeItemAsync(
-                It.IsAny<IdRequest>(),
+            c => c.ReviewMistakeItemAsync(
+                It.Is<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(r =>
+                    r.Id == "item-3" &&
+                    r.ReviewStatus == ReviewStatus.Rejected),
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
@@ -1562,9 +1474,6 @@ public class MistakeControllerTests : TestBase
                     () => { });
             });
 
-        SetupRemoveImagesFromRecordMock();
-        SetupDeleteUploadRecordAfterReviewMock();
-
         var result = await _controller.BatchReview(request, CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
@@ -1573,22 +1482,22 @@ public class MistakeControllerTests : TestBase
         response.Success.Should().BeTrue();
         response.ProcessedCount.Should().Be(3);
 
+        // Orchestration (remove images, delete upload record) is now handled by Mistake gRPC layer
         _mockMistakeClient.Verify(
-            c => c.CompleteUploadReviewAsync(
-                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.CompleteUploadReviewRequest>(),
+            c => c.ReviewMistakeItemAsync(
+                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(),
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
-            Times.Never);
+            Times.Exactly(3));
 
-        // Each item with RemovedImagePaths triggers RemoveImagesFromRecord + DeleteUploadRecord
         _mockStudentLearningClient.Verify(
             c => c.RemoveImagesFromRecordAsync(
                 It.IsAny<StudentProto.RemoveImagesFromRecordRequest>(),
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
-            Times.Exactly(3));
+            Times.Never);
 
         _mockStudentLearningClient.Verify(
             c => c.DeleteUploadRecordAfterReviewAsync(
@@ -1596,7 +1505,7 @@ public class MistakeControllerTests : TestBase
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
-            Times.Exactly(3));
+            Times.Never);
     }
 
     [Fact]
@@ -1636,9 +1545,6 @@ public class MistakeControllerTests : TestBase
                     () => { });
             });
 
-        SetupRemoveImagesFromRecordMock();
-        SetupDeleteUploadRecordAfterReviewMock();
-
         var result = await _controller.BatchReview(request, CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
@@ -1647,13 +1553,14 @@ public class MistakeControllerTests : TestBase
         response.Success.Should().BeTrue();
         response.ProcessedCount.Should().Be(3);
 
+        // Orchestration (remove images, delete upload record) is now handled by Mistake gRPC layer
         _mockMistakeClient.Verify(
-            c => c.CompleteUploadReviewAsync(
-                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.CompleteUploadReviewRequest>(),
+            c => c.ReviewMistakeItemAsync(
+                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(),
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
-            Times.Never);
+            Times.Exactly(3));
 
         _mockStudentLearningClient.Verify(
             c => c.RemoveImagesFromRecordAsync(
@@ -1661,7 +1568,7 @@ public class MistakeControllerTests : TestBase
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
-            Times.Exactly(3));
+            Times.Never);
 
         _mockStudentLearningClient.Verify(
             c => c.DeleteUploadRecordAfterReviewAsync(
@@ -1669,7 +1576,7 @@ public class MistakeControllerTests : TestBase
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),
-            Times.Exactly(3));
+            Times.Never);
     }
 
     // ========== ReviewDetail tests ==========
