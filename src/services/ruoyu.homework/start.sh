@@ -7,6 +7,9 @@ IMAGE_NAME="ruoyu.study.homework:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-homework"
 NETWORK_NAME="ruoyu-net"
 
+GRPC_PORT="5008"
+HTTP_PORT="5009"
+
 DB_HOST="ruoyu-postgres"
 DB_PORT="5432"
 DB_NAME="ruoyu_study_homework"
@@ -31,8 +34,8 @@ docker run -d \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
   -e TZ=Asia/Shanghai \
-  -e Endpoints__Grpc="5008" \
-  -e Endpoints__Http="5009" \
+  -e Endpoints__Grpc="${GRPC_PORT}" \
+  -e Endpoints__Http="${HTTP_PORT}" \
   -e ConnectionStrings__Default="${CONNECTION_STRING}" \
   "$IMAGE_NAME"
 

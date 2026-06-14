@@ -7,14 +7,12 @@ IMAGE_NAME="ruoyu.teacher.api:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-teacher-api"
 NETWORK_NAME="ruoyu-net"
 
-IDENTITY_GRPC_HOST="ruoyu-identity"
-IDENTITY_GRPC_PORT="5001"
-IDENTITY_HTTP_HOST="ruoyu-identity"
-IDENTITY_HTTP_PORT="5002"
-STUDENT_GRPC_HOST="ruoyu-student"
-STUDENT_GRPC_PORT="5005"
-MISTAKE_GRPC_HOST="ruoyu-mistake"
-MISTAKE_GRPC_PORT="5006"
+IDENTITY_GRPC_ADDR="ruoyu-identity:5001"
+IDENTITY_HTTP_ADDR="ruoyu-identity:5002"
+STUDENT_GRPC_ADDR="ruoyu-student:5005"
+MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"
+
+DEPLOYMENT_BASE_PATH="/teacher"
 
 IDENTITY_APP_ID=""
 IDENTITY_APP_SECRET=""
@@ -62,14 +60,14 @@ docker run -d \
   -e TZ=Asia/Shanghai \
   -e ASPNETCORE_ENVIRONMENT=Production \
   -e "ConnectionStrings__Default=Host=${POSTGRES_HOST};Port=${POSTGRES_PORT};Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}" \
-  -e IdentityService__GrpcUrl="http://${IDENTITY_GRPC_HOST}:${IDENTITY_GRPC_PORT}" \
-  -e IdentityService__Authority="http://${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}" \
+  -e IdentityService__GrpcUrl="http://${IDENTITY_GRPC_ADDR}" \
+  -e IdentityService__Authority="http://${IDENTITY_HTTP_ADDR}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
-  -e StudentService__GrpcUrl="http://${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}" \
-  -e MistakeService__GrpcUrl="http://${MISTAKE_GRPC_HOST}:${MISTAKE_GRPC_PORT}" \
+  -e StudentService__GrpcUrl="http://${STUDENT_GRPC_ADDR}" \
+  -e MistakeService__GrpcUrl="http://${MISTAKE_GRPC_ADDR}" \
   -e Admin__ApiKey="${ADMIN_API_KEY}" \
-  -e Deployment__BasePath="/teacher" \
+  -e Deployment__BasePath="${DEPLOYMENT_BASE_PATH}" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"

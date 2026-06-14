@@ -7,17 +7,12 @@ IMAGE_NAME="ruoyu.user.api:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-user-api"
 NETWORK_NAME="ruoyu-net"
 
-IDENTITY_GRPC_HOST="ruoyu-identity"
-IDENTITY_GRPC_PORT="5001"
-IDENTITY_HTTP_HOST="ruoyu-identity"
-IDENTITY_HTTP_PORT="5002"
-STUDENT_GRPC_HOST="ruoyu-student"
-STUDENT_GRPC_PORT="5005"
-MISTAKE_GRPC_HOST="ruoyu-mistake"
-MISTAKE_GRPC_PORT="5006"
+IDENTITY_GRPC_ADDR="ruoyu-identity:5001"
+IDENTITY_HTTP_ADDR="ruoyu-identity:5002"
+STUDENT_GRPC_ADDR="ruoyu-student:5005"
+MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"
 
-TEACHER_API_HOST="ruoyu-teacher-api"
-TEACHER_API_PORT="5004"
+TEACHER_API_ADDR="ruoyu-teacher-api:5004"
 TEACHER_ADMIN_API_KEY=""
 
 if [ -z "$TEACHER_ADMIN_API_KEY" ]; then
@@ -44,11 +39,11 @@ docker run -d \
   --memory-reservation="256m" \
   -e TZ=Asia/Shanghai \
   -e ASPNETCORE_ENVIRONMENT=Production \
-  -e IdentityService__GrpcUrl="http://${IDENTITY_GRPC_HOST}:${IDENTITY_GRPC_PORT}" \
-  -e IdentityService__Authority="http://${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}" \
-  -e StudentService__GrpcUrl="http://${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}" \
-  -e MistakeService__GrpcUrl="http://${MISTAKE_GRPC_HOST}:${MISTAKE_GRPC_PORT}" \
-  -e TeacherPortal__InternalUrl="http://${TEACHER_API_HOST}:${TEACHER_API_PORT}" \
+  -e IdentityService__GrpcUrl="http://${IDENTITY_GRPC_ADDR}" \
+  -e IdentityService__Authority="http://${IDENTITY_HTTP_ADDR}" \
+  -e StudentService__GrpcUrl="http://${STUDENT_GRPC_ADDR}" \
+  -e MistakeService__GrpcUrl="http://${MISTAKE_GRPC_ADDR}" \
+  -e TeacherPortal__InternalUrl="http://${TEACHER_API_ADDR}" \
   -e TeacherPortal__AdminApiKey="${TEACHER_ADMIN_API_KEY}" \
   "$IMAGE_NAME"
 
