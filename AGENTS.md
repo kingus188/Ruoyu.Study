@@ -65,7 +65,8 @@
 > - `30-backend-routing.md` — 后端 (.NET) 任务路由
 > - `40-frontend-routing.md` — 前端任务路由
 >
-> `.claude/rules/` 和 `.trae/rules/` 仅保留 frontmatter + 引用，避免重复维护。
+> `.claude/rules/` 和 `.trae/rules/` 的 `00-baseline.md` 内联所有 alwaysApply 规则（基线+文档先行+审计生命周期），确保每次会话完整加载。
+> 其余条件加载规则仍为引用格式，指向 `.agent/rules/` 中的内容主体。
 
 > 用户无需复制粘贴模板内容；agent 根据本路由表在匹配场景下主动读取对应模板。
 > 模板用于补充工作流，不替代本 AGENTS.md 共享基线。
