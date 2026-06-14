@@ -6,6 +6,7 @@ IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.teacher.api:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-teacher-api"
 NETWORK_NAME="ruoyu-net"
+LISTEN_URL="http://+:5004"
 
 IDENTITY_GRPC_ADDR="ruoyu-identity:5001"
 IDENTITY_HTTP_ADDR="ruoyu-identity:5002"
@@ -59,6 +60,7 @@ docker run -d \
   --memory-reservation="256m" \
   -e TZ=Asia/Shanghai \
   -e ASPNETCORE_ENVIRONMENT=Production \
+  -e ASPNETCORE_URLS="${LISTEN_URL}" \
   -e "ConnectionStrings__Default=Host=${POSTGRES_HOST};Port=${POSTGRES_PORT};Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}" \
   -e IdentityService__GrpcUrl="http://${IDENTITY_GRPC_ADDR}" \
   -e IdentityService__Authority="http://${IDENTITY_HTTP_ADDR}" \
