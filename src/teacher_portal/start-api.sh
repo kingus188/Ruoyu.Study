@@ -73,13 +73,4 @@ docker run -d \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
-echo "-> Network: ${NETWORK_NAME}"
-echo "-> Identity gRPC: ${IDENTITY_GRPC_HOST}:${IDENTITY_GRPC_PORT}"
-echo "-> Identity Authority: ${IDENTITY_HTTP_HOST}:${IDENTITY_HTTP_PORT}"
-echo "-> Student gRPC: ${STUDENT_GRPC_HOST}:${STUDENT_GRPC_PORT}"
-echo "-> Mistake gRPC: ${MISTAKE_GRPC_HOST}:${MISTAKE_GRPC_PORT}"
-echo "-> Database: PostgreSQL ${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}"
-echo "-> Image: ${IMAGE_NAME}"
-echo ""
-echo "=== Recent Logs ==="
 docker logs -f -t "$CONTAINER_NAME"

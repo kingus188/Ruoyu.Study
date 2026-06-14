@@ -55,10 +55,4 @@ docker run -d \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
-echo "-> DB: ${DB_HOST}:${DB_PORT}/${DB_NAME}"
-echo "-> OSS: ${OSS_ENDPOINT}"
-echo "-> VL Analyzer: apiKey=${VL_API_KEY:+configured}, model=${VL_MODEL}, baseUrl=${VL_API_BASE_URL}"
-echo "-> Network: ${NETWORK_NAME}"
-echo "-> Image: ${IMAGE_NAME}"
-echo "=== Real-time Logs ==="
 docker logs -f -t "$CONTAINER_NAME"

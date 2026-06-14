@@ -31,10 +31,4 @@ docker run -d \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
-echo "-> Network: ${NETWORK_NAME}"
-echo "-> API backend: ${API_HOST}:${API_PORT}"
-echo "-> Host port: ${HOST_PORT} -> 80"
-echo "-> Image: ${IMAGE_NAME}"
-echo ""
-echo "=== Recent Logs ==="
 docker logs -f -t "$CONTAINER_NAME"

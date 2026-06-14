@@ -149,6 +149,11 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
+app.Logger.LogInformation("User Portal starting");
+app.Logger.LogInformation("Listening: {Urls}", Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ?? "(default: 5000)");
+app.Logger.LogInformation("Downstream: Teacher Portal={TeacherPortal}",
+    builder.Configuration["TeacherPortal:InternalUrl"] ?? "(not configured)");
+
 app.UseCors();
 
 if (app.Environment.IsDevelopment())
