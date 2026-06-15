@@ -1,10 +1,9 @@
 #!/bin/bash
 set -e
 
-DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )/.." && pwd )"
 IMG="alpine/git:latest"
 
-# Get real user info to handle sudo cases properly
 if [ -n "$SUDO_USER" ]; then
     RUN_UID=$(id -u "$SUDO_USER")
     RUN_GID=$(id -g "$SUDO_USER")
