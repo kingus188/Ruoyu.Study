@@ -2,10 +2,9 @@
 set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 IMAGE_NAME="chrislusf/seaweedfs:4.21"
 CONTAINER_NAME="ruoyu-seaweedfs"
-VOLUME_PATH="$REPO_ROOT/.env-script/data/seaweedfs"
+VOLUME_PATH="$SCRIPT_DIR/data"
 NETWORK_NAME="ruoyu-net"
 
 S3_ACCESS_KEY="seaweedfs_admin"

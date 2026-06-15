@@ -2,10 +2,9 @@
 set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 IMAGE_NAME="opensearchproject/opensearch:2.19.5"
 CONTAINER_NAME="ruoyu-opensearch"
-VOLUME_PATH="$REPO_ROOT/.env-script/data/opensearch"
+VOLUME_PATH="$SCRIPT_DIR/data"
 NETWORK_NAME="ruoyu-net"
 
 DISABLE_SECURITY_PLUGIN="true"
