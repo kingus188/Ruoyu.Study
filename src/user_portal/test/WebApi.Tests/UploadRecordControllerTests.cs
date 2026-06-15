@@ -377,4 +377,322 @@ public class UploadRecordControllerTests : TestBase
         var body = await response.Content.ReadAsStringAsync();
         body.Should().Contain("记录不存在");
     }
+
+    // ========== Additional tests ==========
+
+    [Fact]
+    public async Task UploadRecordList_WithoutStudentId_ReturnsBadRequest()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+
+        // Act
+        var response = await Client.GetAsync("/api/upload-record/list");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task UploadRecordList_ServiceUnavailable_Returns502()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordsAsync(
+                It.IsAny<GetUploadRecordsRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+
+        // Act
+        var response = await Client.GetAsync("/api/upload-record/list?studentId=student-1");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+    }
+
+    [Fact]
+    public async Task GetUploadRecord_WithoutStudentId_ReturnsBadRequest()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+
+        // Act
+        var response = await Client.GetAsync("/api/upload-record/record-1");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task GetUploadRecord_ServiceUnavailable_Returns502()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordAsync(
+                It.IsAny<GetUploadRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+
+        // Act
+        var response = await Client.GetAsync("/api/upload-record/record-1?studentId=student-1");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+    }
+
+    [Fact]
+    public async Task GetUploadRecord_WithImages_ReturnsImageUrls()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var mockResponse = new UploadRecordDto
+        {
+            Id = "record-1",
+            Status = UploadStatus.UnderReview,
+            CreatedAt = "2024-01-01",
+        };
+        mockResponse.ImagePaths.Add("uploads/student-1/img1.jpg");
+        mockResponse.ImagePaths.Add("uploads/student-1/img2.jpg");
+
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordAsync(
+                It.IsAny<GetUploadRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+
+        // Act
+        var response = await Client.GetAsync("/api/upload-record/record-1?studentId=student-1");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("thumbnailUrl");
+        body.Should().Contain("imageUrl");
+    }
+
+    [Fact]
+    public async Task DeleteUploadRecord_WithoutStudentId_ReturnsBadRequest()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+
+        // Act
+        var response = await Client.DeleteAsync("/api/upload-record/record-1");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task DeleteUploadRecord_ServiceUnavailable_Returns502()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        Factory.MockStudentClient
+            .Setup(c => c.DeleteUploadRecordAsync(
+                It.IsAny<DeleteUploadRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+
+        // Act
+        var response = await Client.DeleteAsync("/api/upload-record/record-1?studentId=student-1");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+    }
+
+    [Fact]
+    public async Task DeleteImageFromRecord_WithoutStudentId_ReturnsBadRequest()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+
+        // Act
+        var response = await Client.DeleteAsync("/api/upload-record/record-1/image/0");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task DeleteImageFromRecord_NonExistentRecord_ReturnsError()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        Factory.MockStudentClient
+            .Setup(c => c.RemoveImageFromRecordAsync(
+                It.IsAny<RemoveImageFromRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.NotFound, "Not found")));
+
+        // Act
+        var response = await Client.DeleteAsync("/api/upload-record/record-1/image/0?studentId=student-1");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("记录不存在或无权操作");
+    }
+
+    [Fact]
+    public async Task DeleteImageFromRecord_ServiceUnavailable_Returns502()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        Factory.MockStudentClient
+            .Setup(c => c.RemoveImageFromRecordAsync(
+                It.IsAny<RemoveImageFromRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+
+        // Act
+        var response = await Client.DeleteAsync("/api/upload-record/record-1/image/0?studentId=student-1");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+    }
+
+    [Fact]
+    public async Task AppendImages_WithEmptyPartIds_ReturnsBadRequest()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var content = new StringContent(
+            JsonSerializer.Serialize(new { studentId = "student-1", partIds = new string[] { } }),
+            Encoding.UTF8,
+            "application/json");
+
+        // Act
+        var response = await Client.PostAsync("/api/upload-record/record-1/append-images", content);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task AppendImages_ServiceUnavailable_Returns502()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        Factory.MockStudentClient
+            .Setup(c => c.AppendImagesToRecordAsync(
+                It.IsAny<AppendImagesToRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+
+        var content = new StringContent(
+            JsonSerializer.Serialize(new { studentId = "student-1", partIds = new[] { "part1" } }),
+            Encoding.UTF8,
+            "application/json");
+
+        // Act
+        var response = await Client.PostAsync("/api/upload-record/record-1/append-images", content);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+    }
+
+    [Fact]
+    public async Task PendingList_WithImages_ReturnsImageUrls()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var mockResponse = new UploadRecordsPageResult { TotalCount = 1 };
+        var record = new UploadRecordDto
+        {
+            Id = "record-1",
+            Status = UploadStatus.Failed,
+            CreatedAt = "2024-01-01",
+        };
+        record.ImagePaths.Add("uploads/student-1/img1.jpg");
+        mockResponse.Items.Add(record);
+
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordsAsync(
+                It.IsAny<GetUploadRecordsRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+
+        // Act
+        var response = await Client.GetAsync("/api/pending/list?studentId=student-1");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("thumbnailUrl");
+        body.Should().Contain("failReason");
+    }
+
+    [Fact]
+    public async Task UploadRecordList_PageSizeOver50_CappedTo50()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var mockResponse = new UploadRecordsPageResult { TotalCount = 0 };
+
+        GetUploadRecordsRequest? capturedRequest = null;
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordsAsync(
+                It.IsAny<GetUploadRecordsRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<GetUploadRecordsRequest, Metadata, DateTime?, CancellationToken>((req, _, _, _) => capturedRequest = req)
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+
+        // Act
+        var response = await Client.GetAsync("/api/upload-record/list?studentId=student-1&pageSize=200");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        capturedRequest.Should().NotBeNull();
+        capturedRequest!.PageSize.Should().Be(50);
+    }
+
+    [Fact]
+    public async Task GetUploadRecord_WithFailedStatus_ReturnsFailReason()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var mockResponse = new UploadRecordDto
+        {
+            Id = "record-1",
+            Status = UploadStatus.Failed,
+            CreatedAt = "2024-01-01",
+        };
+
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordAsync(
+                It.IsAny<GetUploadRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+
+        // Act
+        var response = await Client.GetAsync("/api/upload-record/record-1?studentId=student-1");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("图片处理失败");
+    }
 }

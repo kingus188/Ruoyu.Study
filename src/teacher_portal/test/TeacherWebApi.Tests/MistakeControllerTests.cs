@@ -2182,6 +2182,258 @@ public class MistakeControllerTests : TestBase
         response!.FailedIds.Should().Contain("item-1");
     }
 
+    // ========== Additional ReturnMistake tests ==========
+
+    [Fact]
+    public async Task ReturnMistake_WithMissingStudentId_ShouldReturnBadRequest()
+    {
+        SetupQueryParams(new Dictionary<string, string>());
+        var request = new ReturnMistakeRequest { ReturnReason = "test" };
+
+        var result = await _controller.ReturnMistake("item-1", request, CancellationToken.None) as BadRequestObjectResult;
+
+        result.Should().NotBeNull();
+        result.StatusCode.Should().Be(400);
+    }
+
+    [Fact]
+    public async Task ReturnMistake_WithDeleteFailure_ShouldReturnError()
+    {
+        SetupQueryParams(new Dictionary<string, string> { { "studentId", "student-1" } });
+        var request = new ReturnMistakeRequest { ReturnReason = "test" };
+
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<MistakeItemDto>(
+                Task.FromResult(new MistakeItemDto
+                {
+                    Id = "item-1",
+                    SourceUploadId = "upload-1",
+                    StudentId = "student-1"
+                }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockMistakeClient
+            .Setup(c => c.DeleteMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<BoolResponse>(
+                Task.FromResult(new BoolResponse { Success = false }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        var result = await _controller.ReturnMistake("item-1", request, CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        var successProp = result.Value!.GetType().GetProperty("success");
+        successProp.Should().NotBeNull();
+        ((bool)successProp!.GetValue(result.Value)!).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ReturnMistake_WithEmptySourceUploadId_ShouldReturnBadRequest()
+    {
+        SetupQueryParams(new Dictionary<string, string> { { "studentId", "student-1" } });
+        var request = new ReturnMistakeRequest { ReturnReason = "test" };
+
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<MistakeItemDto>(
+                Task.FromResult(new MistakeItemDto
+                {
+                    Id = "item-1",
+                    SourceUploadId = "",
+                    StudentId = "student-1"
+                }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        var result = await _controller.ReturnMistake("item-1", request, CancellationToken.None) as BadRequestObjectResult;
+
+        result.Should().NotBeNull();
+        result.StatusCode.Should().Be(400);
+    }
+
+    [Fact]
+    public async Task ReturnMistake_WithMarkReturnedFailure_ShouldStillReturnSuccess()
+    {
+        SetupQueryParams(new Dictionary<string, string> { { "studentId", "student-1" } });
+        var request = new ReturnMistakeRequest { ReturnReason = "图片不清晰" };
+
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<MistakeItemDto>(
+                Task.FromResult(new MistakeItemDto
+                {
+                    Id = "item-1",
+                    SourceUploadId = "upload-1",
+                    StudentId = "student-1"
+                }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockMistakeClient
+            .Setup(c => c.DeleteMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<BoolResponse>(
+                Task.FromResult(new BoolResponse { Success = true }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockStudentLearningClient
+            .Setup(c => c.MarkUploadRecordAsReturnedAsync(
+                It.IsAny<StudentProto.MarkUploadRecordAsReturnedRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Student service down")));
+
+        var result = await _controller.ReturnMistake("item-1", request, CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        var successProp = result.Value!.GetType().GetProperty("success");
+        successProp.Should().NotBeNull();
+        ((bool)successProp!.GetValue(result.Value)!).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ReturnMistake_WithReturnReason_ShouldIncludeReasonInMarkRequest()
+    {
+        SetupQueryParams(new Dictionary<string, string> { { "studentId", "student-1" } });
+        var request = new ReturnMistakeRequest { ReturnReason = "图片模糊" };
+
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<MistakeItemDto>(
+                Task.FromResult(new MistakeItemDto
+                {
+                    Id = "item-1",
+                    SourceUploadId = "upload-1",
+                    StudentId = "student-1"
+                }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _mockMistakeClient
+            .Setup(c => c.DeleteMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<BoolResponse>(
+                Task.FromResult(new BoolResponse { Success = true }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        StudentProto.MarkUploadRecordAsReturnedRequest? capturedRequest = null;
+        _mockStudentLearningClient
+            .Setup(c => c.MarkUploadRecordAsReturnedAsync(
+                It.IsAny<StudentProto.MarkUploadRecordAsReturnedRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<StudentProto.MarkUploadRecordAsReturnedRequest, Metadata, DateTime?, CancellationToken>((req, _, _, _) => capturedRequest = req)
+            .Returns(new AsyncUnaryCall<StudentProto.BoolResponse>(
+                Task.FromResult(new StudentProto.BoolResponse { Success = true }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        var result = await _controller.ReturnMistake("item-1", request, CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        capturedRequest.Should().NotBeNull();
+        capturedRequest!.Comments.Should().Contain("图片模糊");
+    }
+
+    // ========== Additional GetMistake tests ==========
+
+    [Fact]
+    public async Task GetMistake_WithSourceRegions_ShouldReturnRegionDetails()
+    {
+        var item = new MistakeItemDto
+        {
+            Id = "item-1",
+            StudentId = "student-1",
+            Subject = 1,
+            Grade = 7,
+            SourceUploadId = "upload-1",
+            ReviewStatus = ReviewStatus.Confirmed,
+            Type = 1,
+            CreatedAt = "2026-01-01T00:00:00Z"
+        };
+        item.SourceRegions.Add(new Ruoyu.Study.Mistake.Contract.Protos.SourceRegion
+        {
+            SourceImagePath = "uploads/student-1/img1.jpg",
+            BoundingBox = new Ruoyu.Study.Mistake.Contract.Protos.BoundingBox
+            {
+                X1 = 10, Y1 = 20, X2 = 100, Y2 = 200
+            }
+        });
+
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemAsync(
+                It.IsAny<IdRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<MistakeItemDto>(
+                Task.FromResult(item),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        var result = await _controller.GetMistake("item-1", CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        var response = result.Value as UploadReviewDetailResponse;
+        response.Should().NotBeNull();
+        response!.Success.Should().BeTrue();
+        response.Items.Should().HaveCount(1);
+        response.Items[0].SourceRegions.Should().HaveCount(1);
+        response.Items[0].SourceRegions[0].SourceImagePath.Should().Be("uploads/student-1/img1.jpg");
+        response.Items[0].SourceRegions[0].BoundingBox.Should().NotBeNull();
+        response.Items[0].SourceRegions[0].BoundingBox!.X1.Should().Be(10);
+    }
+
     // ========== helpers ==========
 
     private void SetupReviewMistakeItemMock(bool Success, string SourceUploadId = "", string StudentId = "", string[]? RemovedImagePaths = null)
