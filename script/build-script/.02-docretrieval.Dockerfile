@@ -23,7 +23,7 @@ RUN dotnet restore "src/services/ruoyu.docretrieval/src/Host/Ruoyu.Study.DocRetr
 
 COPY src/services/ruoyu.docretrieval/src/ ./src/services/ruoyu.docretrieval/src/
 COPY src/services/ruoyu.common/src/Ruoyu.Study.Common/ ./src/services/ruoyu.common/src/Ruoyu.Study.Common/
-COPY --from=frontend-build /frontend/dist ./src/services/ruoyu.docretrieval/src/Host/wwwroot
+COPY --from=frontend-build /wwwroot ./src/services/ruoyu.docretrieval/src/Host/wwwroot
 RUN dotnet publish "src/services/ruoyu.docretrieval/src/Host/Ruoyu.Study.DocRetrieval.Host.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-restore
 
 # ========== Stage 3: Runtime ==========
