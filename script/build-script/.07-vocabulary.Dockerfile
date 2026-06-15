@@ -3,9 +3,6 @@ WORKDIR /app
 EXPOSE 5008
 ENV ASPNETCORE_URLS=http://+:5008
 
-RUN sed -i 's/deb.debian.org/mirrors.aliyun.com/g' /etc/apt/sources.list.d/debian.sources && \
-    apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
-
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
@@ -27,8 +24,5 @@ RUN dotnet publish "src/services/ruoyu.vocabulary/src/Host/Ruoyu.Study.Vocabular
 FROM base AS final
 WORKDIR /app
 COPY --from=build /app/publish .
-
-HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
-  CMD curl -f http://localhost:5008/ || exit 1
 
 ENTRYPOINT ["dotnet", "Ruoyu.Study.Vocabulary.Host.dll"]
