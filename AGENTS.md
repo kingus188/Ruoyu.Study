@@ -1,95 +1,128 @@
 # Agent 规则
 
-## 适用范围
-- 本文件是仓库级常驻规则，适用于在本仓库工作的 agent。
-- 修改代码或文档前，先阅读最近的项目文档入口。
-- 子项目 docs 用来定位任务，代码、测试、配置、脚本是最终事实源。
+## 核心铁律
 
-## 核心规则
-- 以代码为准，不得编造行为、需求、测试结果或完成状态。
-- 先读 docs，再读代码，再修改文件。
-- 代码和正式文档必须同步；行为变化后必须回写对应文档。
-- 优先复用现有结构，不新增大而全的总括文档。
-- 遇到小范围不确定时先深查再继续，不要轻易中断。
+1. **文档先行**：改代码之前必须先改文档。文档未更新前禁止修改实现代码。
+2. **代码为准**：不得编造行为、需求、测试结果或完成状态。
+3. **先读后改**：先读 `PROJECT.md`，再读子项目 `docs/`，再读代码，最后修改文件。
+4. **同步更新**：行为变化后必须回写对应文档；代码和正式文档必须保持一致。
+
+## 项目结构
+
+Ruoyu.Study 是英语学习平台，微服务架构：
+
+| 层级 | 项目 | 目录 |
+|------|------|------|
+| **微服务 (7)** | Identity / Student / Mistake / Homework / QuestionBank / Vocabulary / DocRetrieval | `src/services/` |
+| **BFF 门户 (3)** | User Portal / Teacher Portal / Admin Portal | `src/user_portal/` / `src/teacher_portal/` / `src/admin_portal/` |
+| **共享库** | ruoyu.common | `src/services/ruoyu.common/` |
+| **前端** | 各门户 + Identity 管理端 | 各项目下 `frontend/` 或 `admin_frontend/` |
+
+技术栈：.NET 8 + ASP.NET Core / gRPC / EF Core 8 / Vue 3.5 + TypeScript + Vite
+
+各子项目详情见 `PROJECT.md`，每个子项目内部结构见其 `docs/README.md`。
+
+## 开发命令
+
+### 单个后端项目构建
+
+```bash
+# 在对应子项目目录下执行
+dotnet build <ProjectName>.sln --configuration Release
+dotnet test <TestProject>.csproj --configuration Release
+```
+
+每个服务有独立 `.sln`（不是单一总 solution），路径见 `PROJECT.md` 入口文件列。
+
+### 前端项目
+
+```bash
+cd src/<portal>/frontend
+npm install && npm run build   # user_portal 使用 vue-tsc + vite build
+npm run dev                     # 开发服务器
+```
+
+### 提交前验证
+
+```bash
+# 快速验证（编译 + 单元测试，约 2 分钟）
+./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e --skip-integration
+
+# 含前端构建（约 3 分钟）
+./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e
+
+# 完整验证（编译 + 测试 + Docker + E2E）
+./tests/integration/scripts/pre-commit.sh
+```
+
+### E2E 测试
+
+```bash
+./tests/integration/scripts/start-all.sh   # 启动 Mock 环境 + 所有服务
+python3 tests/integration/e2e/01-manual-assignment.py  # 运行单个测试
+```
+
+E2E 测试使用 MockS3 (端口 8333) + MockIdentity，验证码固定为 `666666`。
+详见 `tests/integration/docs/README.md`。
+
+### Docker 构建
+
+```bash
+# 单个服务构建
+./script/build-script/01-identity.build.sh
+# 编号 01-31 对应各服务，见 script/build-script/
+```
+
+### 基础设施
+
+```bash
+./script/env-script/01-postgres/start.sh   # PostgreSQL
+# 其他见 script/env-script/
+```
+
+部署网络：`ruoyu-net` 桥接网络，所有容器通过容器名解析通信。
+
+## 编码规范要点
+
+### 后端 (.NET 8)
+
+- 文件作用域命名空间，移除未用 `using`
+- 异步方法 `Async` 后缀，避免 `async void`
+- 注释/日志/异常消息用**英文**；业务域值可用中文
+- 只使用稳定版 NuGet 包，禁止浮动版本
+- 测试框架：xUnit + Moq/NSubstitute，行为变化须同步补测试
+- DocRetrieval 特殊：xUnit + Moq + FluentAssertions，Mapster 对象映射，DatabaseInitializer 原生 SQL
+
+### 前端 (Vue 3 + TypeScript)
+
+- 先读目标项目 `frontend/docs/frontend-spec.md`
+- 沿用现有 UI 库（admin_portal 用 Element Plus，其他手写 CSS）
+- 保持 TypeScript 类型完整，避免 `any`
+- 不引入新依赖，先确认项目是否已有类似功能
+
+详见 `.agent/rules/coding-policy.md`。
 
 ## 文档规则
-- 从各项目的 `docs/README.md` 进入，并按既有阅读顺序下钻。
-- 项目内 `docs/` 用于承载项目正式文档事实；agent 专属规则与提示词不进入项目 `docs/`。
-- 每类事实只保留一个权威位置。
-- 只使用真实文件路径和有效相对链接。
+
+- 各子项目 `docs/README.md` 是文档入口
+- 正式文档 = `docs/modules/`、`docs/Integration/`、`docs/overview/`、`docs/database/`、`docs/development/`
+- `docs/HumanReview.md` = 人工审核留存文件（批复为空 = 禁止改代码）
+- 每类事实只保留一个权威位置
+- `PROJECT.md` 是仓库级项目事实索引，结构变化时必须同步更新
 
 ## 审计规则
-- 各项目下最终只保留一个人工审核留存文件。
-- 已解决项必须在本轮内移除；若无遗留问题，直接删除该文件。
-- 不要在最终人工审核文件中保留已完成事项、已通过检查、历史整改说明或过程性记录。
-- **批复为空 = 尚未审查，禁止擅自修改代码**。只有人工批复"同意修复"或给出具体修复指示的项，才能动手改代码。
 
-## 执行规则
-- 能修复的问题直接修复，不只停留在报告层。
-- 对行为变化、缺陷修复、校验变化和重要边界情况补充或更新聚焦测试。
-- 真实执行验证命令；未运行或失败的测试、验证、推送不得写成成功。
-- 不得回退无关的用户改动。
+- 各项目最终只保留一个人工审核留存文件
+- 已解决项必须在本轮内移除
+- 旧过程文件触及时收敛到 `HumanReview.md`，收敛后删除旧文件
 
-## 安全规则
-- 不得伪造完成状态、验证结果或推送结果。
-- 仍需人工处理的问题不得漏记。
-- 不得破坏现有 docs 的目录职责。
+## Agent 规则与模板
 
-## 项目特有规则
+| 路径 | 用途 |
+|------|------|
+| `.agent/rules/` | 共享规则（基线、文档先行、编码规范、路由规则） |
+| `.agent/prompts/` | 任务类型模板（文档生成/功能落地/变更/审查/测试） |
+| `.claude/rules/` | Claude Code 会话常驻规则 |
+| `.trae/rules/` | Trae 会话常驻规则 |
 
-项目特有的路径约定、目录结构事实、文档命名约定等，由 `.agent/rules/` 下的规则文件承载。
-Agent 首次进入仓库时应主动读取 `.agent/rules/` 下的项目特有规则。
-
-## 任务路由
-
-> 共享规则（所有场景自动遵循）：
-> - `.agent/rules/execution-baseline-policy.md` — 执行基线
-> - `.agent/rules/human-review-file-policy.md` — 人工审核文件规则
-> - `.agent/rules/docs-structure-policy.md` — docs 结构规则
-> - `.agent/rules/docs-first-policy.md` — 文档先行规则（改代码前必须先改文档）
-
-### 按任务类型
-
-| 任务类型 | 参照模板 |
-|----------|----------|
-| 文档生成/整理/重构/dir结构调整 | `.agent/prompts/doc-generation-prompt.md` |
-| 基于 docs 的功能落地/修复/审计整改 | `.agent/prompts/agent-execution-prompt.md` |
-| 基于 bug/需求/日志/告警/配置/性能/安全问题 | `.agent/prompts/general-change-execution-prompt.md` |
-| 代码审查/架构审计/安全审查/质量检查 | `.agent/prompts/code-review-prompt.md` |
-| 补充测试/提升覆盖率/测试重构 | `.agent/prompts/test-enhancement-prompt.md` |
-
-> 运行时路由规则（IDE 自动按条件加载，内容主体均在 `.agent/rules/`）：
-> - `10-docs-routing.md` — 文档与模板路由
-> - `30-backend-routing.md` — 后端任务路由
-> - `40-frontend-routing.md` — 前端任务路由
->
-> `.claude/rules/` 和 `.trae/rules/` 的 `00-baseline.md` 内联通用常驻规则（基线+文档先行+审计生命周期），确保每次会话完整加载。
-> 项目特有细节由 `.agent/rules/` 承载，agent 应主动读取。
-
-> 用户无需复制粘贴模板内容；agent 根据本路由表在匹配场景下主动读取对应模板。
-> 模板用于补充工作流，不替代本 AGENTS.md 共享基线。
-
-## Agent 团队
-
-本项目配置了 5 个专用 Agent，各司其职。主会话根据任务自动委派，用户也可显式调用（如 `@code-reviewer`）。
-
-| Agent | 职责 | 工具 | 模型 | 权限 |
-|-------|------|------|------|------|
-| `code-reviewer` | 代码审查、架构审计、质量检查 | Read, Glob, Grep, Bash | inherit | 只读 |
-| `test-writer` | 补充测试、提升覆盖率 | Read, Write, Edit, Bash, Glob, Grep | inherit | 可写 |
-| `doc-maintainer` | 同步文档、清理审计文件 | Read, Write, Edit, Glob, Grep, Bash | inherit | 可写 |
-| `security-auditor` | 深度安全审查、密钥扫描 | Read, Glob, Grep, Bash | inherit | 只读 |
-| `repo-explorer` | 探索陌生模块、影响面分析 | Read, Glob, Grep | inherit | 只读 |
-
-> 模型设为 `inherit`：子 Agent 跟随主会话的当前模型。
-
-### Agent 定义位置
-
-- Claude Code: `.claude/agents/*.md`
-- Trae: `.trae/agents/*.md`
-- 两个目录内容相同，提交 Git 团队共享
-
-### 其他 Agent 资源
-
-- `.agent/skills/`：agent 技能素材（预留）
-- `.agent/README.md`：`.agent` 目录总览
+Agent 团队定义见 `.claude/agents/` 和 `.trae/agents/`。
