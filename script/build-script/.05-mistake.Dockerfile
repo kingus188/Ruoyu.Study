@@ -3,6 +3,9 @@ WORKDIR /app
 EXPOSE 5006
 EXPOSE 5007
 
+RUN sed -i 's/deb.debian.org/mirrors.aliyun.com/g' /etc/apt/sources.list.d/debian.sources && \
+    apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
@@ -28,6 +31,6 @@ WORKDIR /app
 COPY --from=build /app/publish .
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:5007/ || exit 1
+  CMD curl -f http://localhost:5007/ || exit 1
 
 ENTRYPOINT ["dotnet", "Ruoyu.Study.Mistake.Host.dll"]

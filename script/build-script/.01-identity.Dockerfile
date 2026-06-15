@@ -34,11 +34,13 @@ COPY --from=backend-build /app/publish .
 RUN mkdir -p /app/master-key && \
     chown -R app:app /app/master-key && \
     chmod -R 755 /app/master-key
+RUN sed -i 's/deb.debian.org/mirrors.aliyun.com/g' /etc/apt/sources.list.d/debian.sources && \
+    apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 
 EXPOSE 5001
 EXPOSE 5002
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:5002/health || exit 1
+  CMD curl -f http://localhost:5002/health || exit 1
 
 ENTRYPOINT ["dotnet", "QuantumZhou.Identity.Host.dll"]

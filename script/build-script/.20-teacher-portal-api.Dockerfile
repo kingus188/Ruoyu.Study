@@ -18,11 +18,13 @@ RUN dotnet publish "backend/TeacherWebApi.csproj" -c Release -o /app/publish /p:
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
 WORKDIR /app
 COPY --from=backend-build /app/publish .
+RUN sed -i 's/deb.debian.org/mirrors.aliyun.com/g' /etc/apt/sources.list.d/debian.sources && \
+    apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 
 EXPOSE 5004
 ENV ASPNETCORE_URLS=http://+:5004
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:5004/health || exit 1
+  CMD curl -f http://localhost:5004/health || exit 1
 
 ENTRYPOINT ["dotnet", "TeacherWebApi.dll"]
