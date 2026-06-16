@@ -3,6 +3,7 @@ set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+PROJECT_DIR="$REPO_ROOT/src/services/ruoyu.student"
 IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.study.student:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-student"
@@ -34,7 +35,7 @@ fi
 
 echo "Using Ruoyu.Study.Student.Host project"
 echo "Building image: $IMAGE_NAME"
-docker build -f "$SCRIPT_DIR/.03-student.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$PROJECT_DIR/deploy/Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Image built: $IMAGE_NAME"
 

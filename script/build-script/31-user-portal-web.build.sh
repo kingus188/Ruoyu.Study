@@ -38,7 +38,7 @@ echo "Building Web Image: $IMAGE_NAME"
 echo "Build context: $REPO_ROOT"
 echo "=========================================="
 
-docker build -f "$SCRIPT_DIR/.31-user-portal-web.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$PORTAL_DIR/deploy/Dockerfile.web" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Web image built: $IMAGE_NAME"
 

@@ -39,7 +39,7 @@ echo "Using Admin.WebApi project"
 echo "Build context: $REPO_ROOT"
 echo "=========================================="
 
-docker build -f "$SCRIPT_DIR/.10-admin-portal.Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$PORTAL_DIR/deploy/Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Unified image built: $IMAGE_NAME"
 
@@ -79,7 +79,7 @@ echo "Building Web Image: $WEB_IMAGE_NAME"
 echo "Build context: $REPO_ROOT"
 echo "=========================================="
 
-docker build -f "$SCRIPT_DIR/.10-admin-portal-web.Dockerfile" -t "$WEB_IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$PORTAL_DIR/deploy/Dockerfile.web" -t "$WEB_IMAGE_NAME" "$REPO_ROOT"
 
 echo "Web image built: $WEB_IMAGE_NAME"
 

@@ -2,8 +2,8 @@
 
 ## 构建与部署
 
-- API Dockerfile：`scripts/10.user-portal/1.build.api/Dockerfile`
-- 前端 Dockerfile：`scripts/10.user-portal/2.build.web/Dockerfile`
+- API Dockerfile：`deploy/Dockerfile`
+- 前端 Dockerfile：`deploy/Dockerfile.web`
 - API 部署脚本：`scripts/10.user-portal/3.deploy.api/start.sh`
 - 前端部署脚本：`scripts/10.user-portal/4.deploy.web/start.sh`
 

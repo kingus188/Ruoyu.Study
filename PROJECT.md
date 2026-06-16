@@ -188,7 +188,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个 g
 
 部署脚本组织在 `script/` 目录下：
 - `script/env-script/` — 基础设施启动（PostgreSQL、Redis、SeaweedFS、OpenSearch）
-- `script/build-script/` — 各服务 Docker 构建脚本与 Dockerfile（按编号 01-10 排列）
+- `script/build-script/` — 各服务 Docker 构建脚本（Dockerfile 已移至各项目 `deploy/` 目录）
 
 部署顺序：基础设施 → 微服务 → Portal。
 

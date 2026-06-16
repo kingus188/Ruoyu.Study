@@ -2,8 +2,8 @@
 
 ## 构建与部署
 
-- API Dockerfile：`scripts/8.teacher-portal/1.build.api/Dockerfile`
-- 前端 Dockerfile：`scripts/8.teacher-portal/2.build.web/Dockerfile`
+- API Dockerfile：`deploy/Dockerfile`
+- 前端 Dockerfile：`deploy/Dockerfile.web`
 - API 部署脚本：`scripts/8.teacher-portal/3.deploy.api/start.sh`
 - 前端部署脚本：`scripts/8.teacher-portal/4.deploy.web/start.sh`
 
