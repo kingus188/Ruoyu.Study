@@ -14,10 +14,11 @@ public static class DatabaseInitializer
 
     public static async Task InitializeAsync<TDbContext>(
         TDbContext context,
-        ILogger logger,
+        ILoggerFactory loggerFactory,
         Func<string, string?>? getTableCreationSql = null)
         where TDbContext : DbContext
     {
+        var logger = loggerFactory.CreateLogger("DatabaseInitializer");
         var providerName = context.Database.ProviderName;
         var isPostgreSql = providerName == NpgsqlProvider;
 

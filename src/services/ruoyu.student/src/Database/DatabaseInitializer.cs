@@ -6,9 +6,10 @@ namespace Ruoyu.Study.Student.Database;
 
 public static class DatabaseInitializer
 {
-    public static async Task InitializeAsync(StudentDbContext context, Microsoft.Extensions.Logging.ILogger logger)
+    public static async Task InitializeAsync(StudentDbContext context, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory)
     {
-        await Common.Database.DatabaseInitializer.InitializeAsync(context, logger, GetTableCreationSql);
+        var logger = loggerFactory.CreateLogger("DatabaseInitializer");
+        await Common.Database.DatabaseInitializer.InitializeAsync(context, loggerFactory, GetTableCreationSql);
         await EnsureUploadRecordSchemaAsync(context, logger);
     }
 
