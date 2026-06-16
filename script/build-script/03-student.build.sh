@@ -35,7 +35,7 @@ fi
 
 echo "Using Ruoyu.Study.Student.Host project"
 echo "Building image: $IMAGE_NAME"
-docker build -f "$PROJECT_DIR/deploy/Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$PROJECT_DIR/src/Host/Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Image built: $IMAGE_NAME"
 

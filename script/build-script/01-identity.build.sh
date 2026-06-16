@@ -38,7 +38,7 @@ echo "Using QuantumZhou.Identity.Host project"
 echo "Building Unified Image: $IMAGE_NAME"
 echo "=========================================="
 
-docker build -f "$PROJECT_DIR/deploy/Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$PROJECT_DIR/backend/Host/Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Unified image built: $IMAGE_NAME"
 

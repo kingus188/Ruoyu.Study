@@ -1,15 +1,15 @@
-# 部署与运维
+# 部署与运�?
 
-## 构建与部署
+## 构建与部�?
 
-- API Dockerfile：`deploy/Dockerfile`
-- 前端 Dockerfile：`deploy/Dockerfile.web`
+- API Dockerfile：`backend/Dockerfile`
+- 前端 Dockerfile：`frontend/Dockerfile`
 - API 部署脚本：`scripts/8.teacher-portal/3.deploy.api/start.sh`
 - 前端部署脚本：`scripts/8.teacher-portal/4.deploy.web/start.sh`
 
-## 配置项
+## 配置�?
 
-### 数据库连接
+### 数据库连�?
 
 ```json
 {
@@ -21,9 +21,9 @@
 
 ### 服务端口
 
-| 端口 | 协议 | 用途 |
+| 端口 | 协议 | 用�?|
 |------|------|------|
-| 5004 | HTTP | 教师门户后端 + 健康检查 |
+| 5004 | HTTP | 教师门户后端 + 健康检�?|
 | 5174 | HTTP | 教师门户前端 |
 
 ### 下游服务配置
@@ -34,9 +34,9 @@
 | Student 服务 | `http://ruoyu-student:5005` | gRPC |
 | Mistake 服务 | `http://ruoyu-mistake:5006` | gRPC |
 
-## 健康检查
+## 健康检�?
 
-- 端点：`/health`（端口 5004）
+- 端点：`/health`（端�?5004�?
 
 ## 数据库备份与恢复
 
