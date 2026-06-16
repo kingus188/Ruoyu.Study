@@ -13,7 +13,6 @@ WORKDIR /src
 COPY src/services/ruoyu.student/src/Contract/Ruoyu.Study.Student.Contract.csproj src/services/ruoyu.student/src/Contract/
 COPY src/services/ruoyu.student/src/Database/Ruoyu.Study.Student.Database.csproj src/services/ruoyu.student/src/Database/
 COPY src/services/ruoyu.student/src/Domain/Ruoyu.Study.Student.Domain.csproj src/services/ruoyu.student/src/Domain/
-COPY src/services/ruoyu.student/src/Components/Ruoyu.Study.Student.Components.csproj src/services/ruoyu.student/src/Components/
 COPY src/services/ruoyu.student/src/Service/Ruoyu.Study.Student.Service.csproj src/services/ruoyu.student/src/Service/
 COPY src/services/ruoyu.student/src/Host/Ruoyu.Study.Student.Host.csproj src/services/ruoyu.student/src/Host/
 COPY src/services/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj src/services/ruoyu.common/src/Ruoyu.Study.Common/
