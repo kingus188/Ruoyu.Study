@@ -11,8 +11,8 @@ IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.teacher.api:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-teacher-api"
 
-if [ ! -f "$PORTAL_DIR/backend/TeacherWebApi.csproj" ]; then
-    echo "Error: TeacherWebApi.csproj not found under build context: $PORTAL_DIR/backend"
+if [ ! -f "$PORTAL_DIR/backend/TeacherWebApi/TeacherWebApi.csproj" ]; then
+    echo "Error: TeacherWebApi.csproj not found under build context: $PORTAL_DIR/backend/TeacherWebApi"
     exit 1
 fi
 
@@ -56,7 +56,7 @@ echo "Building API Image: $IMAGE_NAME"
 echo "Build context: $REPO_ROOT"
 echo "=========================================="
 
-docker build -f "$PORTAL_DIR/backend/Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$PORTAL_DIR/backend/TeacherWebApi/Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "API image built: $IMAGE_NAME"
 

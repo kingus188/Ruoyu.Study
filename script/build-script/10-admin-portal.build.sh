@@ -8,8 +8,8 @@ IMAGE_TAG="20260502"
 IMAGE_NAME="ruoyu.admin:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-admin"
 
-if [ ! -f "$PORTAL_DIR/backend/Admin.WebApi.csproj" ]; then
-    echo "Error: Admin.WebApi.csproj not found under build context: $PORTAL_DIR/backend"
+if [ ! -f "$PORTAL_DIR/backend/Admin.WebApi/Admin.WebApi.csproj" ]; then
+    echo "Error: Admin.WebApi.csproj not found under build context: $PORTAL_DIR/backend/Admin.WebApi"
     exit 1
 fi
 
@@ -39,7 +39,7 @@ echo "Using Admin.WebApi project"
 echo "Build context: $REPO_ROOT"
 echo "=========================================="
 
-docker build -f "$PORTAL_DIR/backend/Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$PORTAL_DIR/backend/Admin.WebApi/Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Unified image built: $IMAGE_NAME"
 

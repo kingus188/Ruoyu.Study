@@ -72,15 +72,16 @@
 
 | 序号 | 解决方案路径 | 说明 |
 |------|-------------|------|
-| 1 | `src/services/QuantumZhou.Identity/QuantumZhou.Identity.sln` | 身份认证服务 |
-| 2 | `src/services/ruoyu.student/Ruoyu.Study.Student.sln` | 学生服务 |
-| 3 | `src/services/ruoyu.mistake/Ruoyu.Study.Mistake.sln` | 错题服务 |
-| 4 | `src/services/ruoyu.questionBank/Ruoyu.Study.QuestionBank.sln` | 题库服务 |
-| 5 | `src/services/ruoyu.homework/Ruoyu.Study.Homework.sln` | 作业服务 |
-| 6 | `src/services/ruoyu.vocabulary/Ruoyu.Study.Grpc.Vocabulary.sln` | 词汇服务 |
-| 7 | `admin_portal/AdminPortal.sln` | 管理门户 |
-| 8 | `user_portal/backend/UserPortal.sln` | 用户门户 |
-| 9 | `teacher_portal/TeacherPortal.sln` | 教师门户 |
+| 1 | `src/services/QuantumZhou.Identity/backend/QuantumZhou.Identity.sln` | 身份认证服务 |
+| 2 | `src/services/ruoyu.student/src/Ruoyu.Study.Student.sln` | 学生服务 |
+| 3 | `src/services/ruoyu.mistake/src/Ruoyu.Study.Mistake.sln` | 错题服务 |
+| 4 | `src/services/ruoyu.questionBank/src/Ruoyu.Study.QuestionBank.sln` | 题库服务 |
+| 5 | `src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln` | 作业服务 |
+| 6 | `src/services/ruoyu.vocabulary/src/Ruoyu.Study.Grpc.Vocabulary.sln` | 词汇服务 |
+| 7 | `src/services/ruoyu.docretrieval/src/Ruoyu.Study.DocRetrieval.sln` | 文档检索服务 |
+| 8 | `src/admin_portal/backend/AdminPortal.sln` | 管理门户 |
+| 9 | `src/user_portal/backend/UserPortal.sln` | 用户门户 |
+| 10 | `src/teacher_portal/backend/TeacherPortal.sln` | 教师门户 |
 
 #### 前端 (Vue/TypeScript) 项目
 | 序号 | 项目路径 | 说明 |
@@ -93,7 +94,7 @@
 
 ```bash
 # 后端编译
-for sln in backend/.../*.sln admin_portal/*.sln user_portal/backend/*.sln teacher_portal/*.sln; do
+for sln in backend/*/src/*.sln backend/*/backend/*.sln admin_portal/backend/*.sln user_portal/backend/*.sln teacher_portal/backend/*.sln; do
     dotnet build "$sln" --configuration Release
 done
 
