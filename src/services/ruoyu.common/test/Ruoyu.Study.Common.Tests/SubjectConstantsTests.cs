@@ -92,4 +92,49 @@ public class SubjectConstantsTests
     {
         Assert.Equal("yyyy-MM-dd", SubjectConstants.DateFormat);
     }
+
+    [Theory]
+    [InlineData("语文", 1)]
+    [InlineData("数学", 2)]
+    [InlineData("英语", 3)]
+    [InlineData("物理", 4)]
+    [InlineData("化学", 5)]
+    [InlineData("生物", 6)]
+    [InlineData("历史", 7)]
+    [InlineData("地理", 8)]
+    [InlineData("政治", 9)]
+    public void FromDisplayName_ValidName_ReturnsCorrectSubject(string name, int expected)
+    {
+        Assert.Equal(expected, SubjectConstants.FromDisplayName(name));
+    }
+
+    [Fact]
+    public void FromDisplayName_NullName_ReturnsZero()
+    {
+        Assert.Equal(0, SubjectConstants.FromDisplayName(null));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("未知学科")]
+    [InlineData("english")]
+    public void FromDisplayName_InvalidName_ReturnsZero(string name)
+    {
+        Assert.Equal(0, SubjectConstants.FromDisplayName(name));
+    }
+
+    [Fact]
+    public void ReverseDisplayNames_ShouldContain9Subjects()
+    {
+        Assert.Equal(9, SubjectConstants.ReverseDisplayNames.Count);
+    }
+
+    [Fact]
+    public void ReverseDisplayNames_ShouldBeInverseOfDisplayNames()
+    {
+        foreach (var (key, value) in SubjectConstants.DisplayNames)
+        {
+            Assert.Equal(key, SubjectConstants.ReverseDisplayNames[value]);
+        }
+    }
 }
