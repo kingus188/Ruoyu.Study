@@ -79,7 +79,7 @@
 | 5 | `src/services/ruoyu.homework/Ruoyu.Study.Homework.sln` | 作业服务 |
 | 6 | `src/services/ruoyu.vocabulary/Ruoyu.Study.Grpc.Vocabulary.sln` | 词汇服务 |
 | 7 | `admin_portal/AdminPortal.sln` | 管理门户 |
-| 8 | `user_portal/UserPortal.sln` | 用户门户 |
+| 8 | `user_portal/backend/UserPortal.sln` | 用户门户 |
 | 9 | `teacher_portal/TeacherPortal.sln` | 教师门户 |
 
 #### 前端 (Vue/TypeScript) 项目
@@ -93,7 +93,7 @@
 
 ```bash
 # 后端编译
-for sln in backend/.../*.sln admin_portal/*.sln user_portal/*.sln teacher_portal/*.sln; do
+for sln in backend/.../*.sln admin_portal/*.sln user_portal/backend/*.sln teacher_portal/*.sln; do
     dotnet build "$sln" --configuration Release
 done
 

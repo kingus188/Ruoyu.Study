@@ -127,7 +127,7 @@ SOLUTIONS=(
     "backend/ruoyu.homework/Ruoyu.Study.Homework.sln"
     "backend/ruoyu.vocabulary/Ruoyu.Study.Grpc.Vocabulary.sln"
     "admin_portal/AdminPortal.sln"
-    "user_portal/UserPortal.sln"
+    "user_portal/backend/UserPortal.sln"
     "teacher_portal/TeacherPortal.sln"
 )
 

@@ -26,7 +26,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\backend\WebApi.csproj" />
+    <ProjectReference Include="..\WebApi.csproj" />
   </ItemGroup>
 
 </Project>

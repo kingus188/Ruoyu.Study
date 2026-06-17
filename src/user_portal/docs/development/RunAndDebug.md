@@ -33,7 +33,7 @@ npm run dev
 
 ### 后端 IDE 调试
 
-在 VS Code / Rider 中打开 `src/user_portal/UserPortal.sln`，设置启动项目为 `WebApi`，F5 启动调试。
+在 VS Code / Rider 中打开 `src/user_portal/backend/UserPortal.sln`，设置启动项目为 `WebApi`，F5 启动调试。
 
 ### Swagger UI
 
