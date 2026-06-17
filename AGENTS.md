@@ -125,4 +125,8 @@ E2E 测试使用 MockS3 (端口 8333) + MockIdentity，验证码固定为 `66666
 | `.claude/rules/` | Claude Code 会话常驻规则 |
 | `.trae/rules/` | Trae 会话常驻规则 |
 
+### Codex 任务路由
+
+Codex 会话开始任务前，先读 `.agent/rules/10-docs-routing.md` 确定任务类型，按其中的路由表读取对应 prompt 模板（`.agent/prompts/`）。涉及后端代码时还需读 `.agent/rules/coding-policy.md`。
+
 Agent 团队定义见 `.claude/agents/` 和 `.trae/agents/`。
