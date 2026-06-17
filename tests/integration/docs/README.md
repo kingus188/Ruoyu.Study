@@ -14,8 +14,7 @@ tests/integration/                          # 集成测试基础设施
 │       ├── 02-mistake-rejection.md
 │       ├── 03-multi-image-mistake.md
 │       ├── 04-multi-subject-teacher.md
-│       ├── 05-upload-to-mistake.md
-│       └── 06-batch-review-migration.md
+│       └── 07-docretrieval-jwks-auth.md
 ├── e2e/                         # E2E 测试脚本（Python）
 │   ├── lib/                     # 公共工具模块
 │   │   ├── __init__.py
@@ -23,6 +22,7 @@ tests/integration/                          # 集成测试基础设施
 │   ├── setup-test-data.py       # 测试数据设置
 │   ├── 01-manual-assignment.py  # 管理员手动分配 + 教师审核
 │   ├── 02-mistake-rejection.py  # 教师驳回错题
+│   ├── 03-multi-image-mistake.py  # 多图上传 → 单错题项
 │   └── 04-multi-subject-teacher.py  # 多学科教师筛选
 ├── fixtures/                    # 测试固定数据（图片等）
 │   ├── test_image.png
@@ -141,6 +141,9 @@ python3 tests/integration/e2e/01-manual-assignment.py
 
 # 教师驳回错题
 python3 tests/integration/e2e/02-mistake-rejection.py
+
+# 多图上传 → 单错题项
+python3 tests/integration/e2e/03-multi-image-mistake.py
 
 # 多学科教师筛选
 python3 tests/integration/e2e/04-multi-subject-teacher.py
@@ -283,14 +286,33 @@ cd .testcode && kill $(cat pid_*) 2>/dev/null || true
 
 | 项目 | 测试数 |
 |------|--------|
-| Admin.WebApi.Tests | 22 |
-| QuantumZhou.Identity.Tests | 127 |
-| Ruoyu.Study.Common.Tests | 35 |
-| Ruoyu.Study.Mistake.Domain.Tests | 16 |
-| QuestionBank.Test | 35 |
-| Ruoyu.Study.Vocabulary.Domain.Tests | 20 |
-| Ruoyu.Study.Homework.Domain.Tests | 22 |
-| TeacherWebApi.Tests | 30 |
+| Admin.WebApi.Tests | 待验证 |
+| WebApi.Tests (user_portal) | 待验证 |
+| TeacherWebApi.Tests | 待验证 |
+| QuantumZhou.Identity.Tests | 253 |
+| QuantumZhou.Identity.Client.Tests | 26（含 JWKS 认证管线 UT） |
+| Ruoyu.Study.Common.Tests | 待验证 |
+| Ruoyu.Study.Student.Domain.Tests | 待验证 |
+| Ruoyu.Study.Mistake.Domain.Tests | 待验证 |
+| Ruoyu.Study.Mistake.Service.Tests | 待验证 |
+| Ruoyu.Study.Homework.Domain.Tests | 待验证 |
+| Ruoyu.Study.Homework.Service.Tests | 待验证 |
+| Ruoyu.Study.Vocabulary.Domain.Tests | 待验证 |
+| Ruoyu.Study.Vocabulary.Service.Tests | 待验证 |
+| QuestionBank.Test | 待验证 |
+| Ruoyu.Study.DocRetrieval.Tests | 119 |
+
+> **测试数说明**：精确测试数以 `dotnet test` 实际执行结果为准。本轮已验证 Identity.Tests（253）、Identity.Client.Tests（26，含新增 JWKS 认证管线 UT）、DocRetrieval.Tests（119）全部通过。其余项目上一轮 UT 扩充后已验证通过，精确数以实际执行为准。
+
+### DocRetrieval JWKS 认证 UT 覆盖说明
+
+DocRetrieval 服务的 JWT Bearer 认证管线（`AddIdentityClient` 注册的 `JwksFetcher` + `OnMessageReceived` 事件）原本仅有 E2E 文档 [07-docretrieval-jwks-auth.md](./e2e/07-docretrieval-jwks-auth.md) 描述，无 UT 覆盖。本轮补充 UT，验证以下场景：
+
+- 无 token 访问受保护端点 → 401
+- 有效 JWT（由与 JWKS 端点匹配的 RSA 密钥签名）→ 200
+- 无效 token / 错误密钥签名 / 过期 token / 错误 Issuer/Audience → 401
+
+UT 位于 `QuantumZhou.Identity.Client.Tests` 项目（`JwksAuthPipelineTests`），因为认证管线由 `AddIdentityClient` 配置，是 Identity Client SDK 的共享基础设施，DocRetrieval 及所有使用该 SDK 的服务共享同一认证行为。通过 `TestServer` + 可注入 `HttpClient` 的 `JwksFetcher` 实现，Mock JWKS 端点返回固定 RSA 公钥，无需启动真实 Identity 服务或 DocRetrieval 服务。
 
 ## 共享测试基础设施
 
@@ -356,4 +378,4 @@ cd .testcode && kill $(cat pid_*) 2>/dev/null || true
 
 ---
 
-**最后更新：** 2026-06-14
+**最后更新：** 2026-06-17
