@@ -22,7 +22,7 @@ if not admin_token:
 print("  ✅ 管理员登录成功")
 
 print("\nStep 2: 获取/创建学生实体...")
-student_id = get_or_create_student("student")
+student_id = get_or_create_student(STUDENT_ACCOUNT_ID)
 print(f"  学生ID: {student_id}")
 
 print("\nStep 3: 注册教师...")
@@ -30,7 +30,7 @@ register_teacher("teacher", subjects=[3], username="测试教师")
 print("  ✅ 教师注册完成")
 
 print("\nStep 4: 学生登录并上传图片...")
-student_token = sms_login(SERVICES['user_portal'], STUDENT_PHONE)
+student_token = sms_login(phone=STUDENT_PHONE, role="student")
 if not student_token:
     print("  ❌ 学生登录失败")
     sys.exit(1)
@@ -45,7 +45,7 @@ print("\nStep 5: 验证上传记录状态 (status=3 已上传)...")
 deadline = time.time() + 20
 status_value = 1
 while time.time() < deadline:
-    record = get_upload_record(upload_record_id)
+    record = get_upload_record(upload_record_id, student_id)
     if record:
         status_value = record.get('status', 0)
         if status_value in (3, 4):
@@ -72,7 +72,7 @@ elif mistake_items_resp and isinstance(mistake_items_resp, list):
 t.check("错题已创建", mistake_count, 1)
 
 print("\nStep 8: 教师登录...")
-teacher_token = sms_login(SERVICES['teacher_portal'], TEACHER_PHONE)
+teacher_token = sms_login(phone=TEACHER_PHONE, role="teacher")
 if not teacher_token:
     print("  ❌ 教师登录失败")
     sys.exit(1)

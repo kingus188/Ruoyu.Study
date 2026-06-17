@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lib.test_helpers import (
     t, BASE_URL, SERVICES, ADMIN_API_KEY,
-    TEACHER_PHONE, STUDENT_PHONE,
+    TEACHER_PHONE, STUDENT_PHONE, STUDENT_ACCOUNT_ID,
     login_admin, login_user, login_teacher, register_teacher,
     upload_staging_image, get_presigned_url,
     submit_images, curl, get_upload_record, get_mistake_items_by_upload,
@@ -38,7 +38,7 @@ def main() -> int:
                      subjects=[2, 3, 4], username="测试教师")
     print("  ✅ 教师已配置多学科 [2, 3, 4]")
 
-    student_id = get_or_create_student("student")
+    student_id = get_or_create_student(STUDENT_ACCOUNT_ID)
     subjects = [2, 3, 4]  # 数学、英语、物理
     grades = [3, 3, 7]
     record_ids = []
@@ -66,7 +66,7 @@ def main() -> int:
     while time.time() < deadline:
         all_done = True
         for rid in record_ids:
-            record = get_upload_record(rid)
+            record = get_upload_record(rid, student_id)
             if record:
                 status_int = record.get('status', 0)
                 if status_int not in (3, 4):

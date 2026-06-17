@@ -185,6 +185,8 @@ public class ImageUploadDomainService
             else
             {
                 record.Status = (int)UploadStatus.UnderReview;
+                record.UpdatedAt = DateTimeOffset.UtcNow;
+                await _uploadRecordRepository.UpdateAsync(record);
                 await _unitOfWork.SaveChangesAsync();
             }
 
@@ -313,6 +315,8 @@ public class ImageUploadDomainService
             else
             {
                 record.Status = (int)UploadStatus.UnderReview;
+                record.UpdatedAt = DateTimeOffset.UtcNow;
+                await _uploadRecordRepository.UpdateAsync(record);
                 await _unitOfWork.SaveChangesAsync();
             }
 
@@ -566,7 +570,7 @@ public class ImageUploadDomainService
             };
         }
 
-        if (record.Status == (int)UploadStatus.Processing || record.Status == (int)UploadStatus.UnderReview)
+        if (record.Status == (int)UploadStatus.Processing)
         {
             return new RemoveImagesFromRecordResult
             {
@@ -632,7 +636,9 @@ public class ImageUploadDomainService
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null) return false;
 
-        if (record.Status == (int)UploadStatus.Processing || record.Status == (int)UploadStatus.UnderReview) return false;
+        // Only Processing records are rejected (per design doc 03-DESIGN.md L34, L43).
+        // UnderReview records CAN be marked as Returned (e.g., after teacher rejection).
+        if (record.Status == (int)UploadStatus.Processing) return false;
 
         record.Status = (int)UploadStatus.Returned;
         record.Comments = comments;
@@ -912,6 +918,7 @@ public class ImageUploadDomainService
             {
                 record.Status = (int)UploadStatus.UnderReview;
                 record.UpdatedAt = DateTimeOffset.UtcNow;
+                await _uploadRecordRepository.UpdateAsync(record);
                 await _unitOfWork.SaveChangesAsync();
             }
 

@@ -15,11 +15,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lib.test_helpers import (
     t, BASE_URL, SERVICES, ADMIN_API_KEY,
-    TEACHER_PHONE, STUDENT_PHONE,
+    TEACHER_PHONE, STUDENT_PHONE, STUDENT_ACCOUNT_ID,
     login_admin, login_user, login_teacher, register_teacher,
     upload_staging_image, get_presigned_url,
     submit_images, curl, get_upload_record, get_mistake_items_by_upload,
-    get_or_create_student, admin_login, sms_login
+    get_or_create_student, admin_login, sms_login, complete_review
 )
 
 
@@ -59,7 +59,7 @@ def main() -> int:
 
     # Step 2: 提交上传 → 创建 image_upload_record
     print("\n--- Step 2: 提交上传 (CreateImageUpload) ---")
-    student_id = get_or_create_student("student")
+    student_id = get_or_create_student(STUDENT_ACCOUNT_ID)
     upload_resp = submit_images(student_id, image_paths_staging)
     upload_record_id = upload_resp.get("uploadRecordId")
     t.check("uploadRecordId 非空", bool(upload_record_id), True)
@@ -72,7 +72,7 @@ def main() -> int:
     deadline = time.time() + 30
     status_int = 1
     while time.time() < deadline:
-        record = get_upload_record(upload_record_id)
+        record = get_upload_record(upload_record_id, student_id)
         if record:
             status_int = record.get('status', 0)
             if status_int in (3, 4):
@@ -82,7 +82,7 @@ def main() -> int:
 
     # Step 4: 验证 image_paths 包含 3 张图片
     print("\n--- Step 4: 验证 image_paths 包含 3 张图 ---")
-    record = get_upload_record(upload_record_id)
+    record = get_upload_record(upload_record_id, student_id)
     image_paths_list = record.get('imagePaths', []) if record else []
     t.check("image_paths 元素数量", len(image_paths_list), 3)
 
@@ -157,12 +157,9 @@ def main() -> int:
 
     # Step 10: 教师完成整批审核
     print("\n--- Step 10: 教师完成整批审核 (CompleteUploadReview) ---")
-    complete_resp = curl("POST",
-        f"{SERVICES['teacher_portal']}/api/mistake/complete-review",
-        headers={"Content-Type": "application/json",
-                 "Authorization": f"Bearer {login_teacher()}"},
-        data={"sourceUploadId": upload_record_id}
-    )
+    complete_resp = complete_review(login_teacher(), upload_record_id)
+    if complete_resp is None:
+        complete_resp = {}
     t.check("整批审核成功", complete_resp.get("success") is not False, True)
 
     # Step 11: 等待 Student 服务从 image_paths 移除图片 + 整条记录删除

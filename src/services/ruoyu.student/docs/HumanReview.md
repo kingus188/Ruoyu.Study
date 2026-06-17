@@ -117,3 +117,27 @@
 - **B**：使用 EF Core ExecuteDeleteAsync 批量操作
 - **C**：暂不处理，当前清理频率低
 - **批复**：
+
+### HR-17: VL 未配置时上传记录状态不保存到数据库
+
+- **问题**：ImageUploadDomainService.cs 的 `UploadImagesAsync` (L178-189)、`UploadImagesFromStagingAsync` (L306-317)、`CreateReturnedRecordAsync` (L900-916) 三处，当 VL 分析器未配置时，代码修改 `record.Status = UnderReview` 后直接调用 `SaveChangesAsync`，但 `AddAsync` 创建的是独立的 entity 对象，修改 model 不会同步到 EF Core 跟踪的 entity，导致状态变更不保存。E2E 测试中上传后记录状态永远停留在 Pending(1)，无法进入 UnderReview(3)，后续分配/审核流程全部失败。
+- **A** (推荐)：在 else 分支中显式调用 `_uploadRecordRepository.UpdateAsync(record)` 同步 model 到 entity 后再 SaveChangesAsync
+- **B**：重构 `AddAsync` 使其返回跟踪的 entity 或建立 model-entity 关联
+- **C**：暂不处理（不可行，E2E 测试无法通过）
+- **批复**：A（E2E 集成测试验证发现，必须修复才能跑通流程）
+
+### HR-18: MarkUploadRecordAsReturned 错误拒绝 UnderReview 状态
+
+- **问题**：ImageUploadDomainService.cs:639 `MarkUploadRecordAsReturnedAsync` 检查 `record.Status == UnderReview` 时直接返回 false，但设计文档（03-DESIGN.md L34, L43）明确说明只应拒绝 Processing 状态。驳回审核时记录状态正是 UnderReview(3)，导致驳回后上传记录无法标记为 Returned(5)，E2E 测试 02 失败。
+- **A** (推荐)：移除 UnderReview 状态检查，只保留 Processing 检查（符合设计文档）
+- **B**：允许 UnderReview 转为 Returned，但保留 Processing 检查
+- **C**：暂不处理（不可行，驳回流程无法完成）
+- **批复**：A（与设计文档一致，E2E 测试验证发现）
+
+### HR-19: RemoveImagesFromRecord 错误拒绝 UnderReview 状态
+
+- **问题**：ImageUploadDomainService.cs:573 `RemoveImagesFromRecordAsync` 检查 `record.Status == UnderReview` 时直接返回失败 "Record is being processed"，但设计文档（02-SPEC.md FR-07、03-DESIGN.md L32, L46）明确说明只应拒绝 Processing 状态。审核通过时 mistake 服务调用 `RemoveImagesFromRecord` 清理图片，此时记录状态正是 UnderReview(3)，导致图片路径无法从上传记录移除、记录无法在图片清空后自动删除，E2E 测试 03 Step 13 失败。
+- **A** (推荐)：移除 UnderReview 状态检查，只保留 Processing 检查（符合设计文档）
+- **B**：允许 UnderReview 状态下移除图片，但保留 Processing 检查
+- **C**：暂不处理（不可行，审核通过后上传记录无法清理）
+- **批复**：A（与设计文档一致，E2E 测试验证发现）

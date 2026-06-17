@@ -223,16 +223,19 @@ public class UploadRecordStateTests : IDisposable
     }
 
     [Fact]
-    public async Task MarkAsReturned_UnderReviewRecord_ShouldFail()
+    public async Task MarkAsReturned_UnderReviewRecord_ShouldSucceed()
     {
+        // Per design doc (MarkUploadRecordAsReturned/03-DESIGN.md L34, L43),
+        // only Processing state should be rejected. UnderReview records CAN be
+        // marked as Returned (e.g., after teacher rejection or all items reviewed).
         var record = await SeedRecordAsync(status: DomainUploadStatus.UnderReview);
 
         var result = await _domainService.MarkUploadRecordAsReturnedAsync(record.Id, "student-1", "退回");
 
-        Assert.False(result);
-        var unchanged = await _uploadRecordRepo.GetByIdAndStudentIdAsync(record.Id, "student-1");
-        Assert.NotNull(unchanged);
-        Assert.Equal((int)DomainUploadStatus.UnderReview, unchanged.Status);
+        Assert.True(result);
+        var updated = await _uploadRecordRepo.GetByIdAndStudentIdAsync(record.Id, "student-1");
+        Assert.NotNull(updated);
+        Assert.Equal((int)DomainUploadStatus.Returned, updated.Status);
     }
 
     [Fact]
@@ -264,8 +267,15 @@ public class UploadRecordStateTests : IDisposable
     }
 
     [Fact]
-    public async Task RemoveImagesFromRecord_UnderReviewRecord_ShouldFail()
+    public async Task RemoveImagesFromRecord_UnderReviewRecord_ShouldSucceed()
     {
+        // Per design doc (RemoveImagesFromRecord/02-SPEC.md FR-07, 03-DESIGN.md L32, L46),
+        // only Processing state should be rejected. UnderReview records CAN have images removed
+        // (e.g., after teacher confirms a mistake item, mistake service calls RemoveImagesFromRecord).
+        _ossServiceMock
+            .Setup(x => x.DeleteAsync(It.IsAny<string>()))
+            .ReturnsAsync(true);
+
         var record = await SeedRecordAsync(
             status: DomainUploadStatus.UnderReview,
             paths: new List<string> { "uploads/test/img1.jpg", "uploads/test/img2.jpg" });
@@ -273,8 +283,9 @@ public class UploadRecordStateTests : IDisposable
         var result = await _domainService.RemoveImagesFromRecordAsync(
             record.Id, "student-1", new List<string> { "uploads/test/img1.jpg" });
 
-        Assert.False(result.Success);
-        Assert.Contains("being processed", result.ErrorMessage);
+        Assert.True(result.Success);
+        Assert.False(result.RecordDeleted);
+        Assert.Equal(1, result.RemainingImageCount);
     }
 
     [Fact]

@@ -1,7 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.IdentityModel.Tokens;
@@ -17,14 +16,31 @@ builder.WebHost.ConfigureKestrel(options =>
 
 var app = builder.Build();
 
-// 固定 RSA 密钥（与 TestJwtHelper 使用相同的密钥生成逻辑）
+// RSA key for JWT signing (regenerated each start; tests re-login each run)
 var rsa = RSA.Create(2048);
-var rsaSecurityKey = new RsaSecurityKey(rsa);
+var rsaSecurityKey = new RsaSecurityKey(rsa) { KeyId = "test-key-1" };
 var signingCredentials = new SigningCredentials(rsaSecurityKey, SecurityAlgorithms.RsaSha256);
-const string issuer = "Ruoyu.Study.Testing";
-const string audience = "Ruoyu.Study";
 
-// JWKS 端点
+// Issuer/Audience match real Identity service so UserPortal/TeacherPortal accept tokens
+const string issuer = "QuantumZhou.Identity";
+const string audience = "QuantumZhou.microservices";
+
+// OIDC discovery endpoint (required by JwtBearer middleware for JWKS auto-discovery)
+app.MapGet("/.well-known/openid-configuration", () =>
+{
+    var baseUrl = $"http://localhost:{port}";
+    return Results.Ok(new
+    {
+        issuer,
+        jwks_uri = $"{baseUrl}/.well-known/jwks.json",
+        token_endpoint = $"{baseUrl}/api/auth/login",
+        response_types_supported = new[] { "token" },
+        subject_types_supported = new[] { "public" },
+        id_token_signing_alg_values_supported = new[] { "RS256" }
+    });
+});
+
+// JWKS endpoint
 app.MapGet("/.well-known/jwks.json", () =>
 {
     var parameters = rsa.ExportParameters(false);
@@ -48,7 +64,7 @@ app.MapGet("/.well-known/jwks.json", () =>
     });
 });
 
-// 用户名密码登录（管理员）
+// Username/password login (admin)
 app.MapPost("/api/auth/login", (LoginRequest request) =>
 {
     if (request.Username == "admin" && request.Password == "admin123")
@@ -59,16 +75,15 @@ app.MapPost("/api/auth/login", (LoginRequest request) =>
             new Claim("role", "admin"),
             new Claim("name", "Admin User"),
         });
-        return Results.Ok(new { token });
+        return Results.Ok(new { accessToken = token });
     }
 
     return Results.Unauthorized();
 });
 
-// SMS 登录（学生/教师）
+// SMS login (student/teacher) - fixed code 123456
 app.MapPost("/api/auth/sms-login", (SmsLoginRequest request) =>
 {
-    // 固定验证码 123456
     if (request.Code != "123456")
         return Results.Unauthorized();
 
@@ -84,7 +99,7 @@ app.MapPost("/api/auth/sms-login", (SmsLoginRequest request) =>
         new Claim("role", role),
         new Claim("phone", request.Phone ?? ""),
     });
-    return Results.Ok(new { token });
+    return Results.Ok(new { accessToken = token });
 });
 
 app.MapGet("/", () => "Mock Identity Service is running");

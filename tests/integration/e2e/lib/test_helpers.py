@@ -3,6 +3,8 @@ import json
 import time
 import os
 import sys
+import tempfile
+import uuid
 
 SERVICES = {
     "mock_s3": "http://localhost:8333",
@@ -20,6 +22,10 @@ ADMIN_API_KEY = "test-admin-key-2026"
 STUDENT_PHONE = "13800001111"
 TEACHER_PHONE = "13800002222"
 SMS_CODE = "123456"  # MockIdentity 固定验证码
+
+# Fixed GUIDs used as identity account IDs (Student service requires GUID format)
+STUDENT_ACCOUNT_ID = "00000000-0000-0000-0000-000000000001"
+TEACHER_ACCOUNT_ID = "00000000-0000-0000-0000-000000000002"
 
 USER_TEL = STUDENT_PHONE
 USER_PASSWORD = ""
@@ -73,6 +79,32 @@ def curl_upload(url, file_path, token=None, field_name="file"):
         return stdout
 
 
+def _make_unique_image(fixture="test_image.png"):
+    """Create a temporary copy of a fixture image with random bytes appended.
+
+    The Student service detects duplicate uploads by SHA256 hash. Appending
+    random bytes after the PNG IEND chunk changes the hash without affecting
+    image rendering, ensuring each upload is treated as a new image.
+    Returns the path to the temporary file (caller should clean up).
+    """
+    src = os.path.join(FIXTURES_DIR, fixture)
+    if not os.path.exists(src):
+        src = os.path.join(FIXTURES_DIR, "test_image.png")
+    with open(src, "rb") as f:
+        data = f.read()
+    # Append random bytes after PNG IEND — image viewers ignore trailing data
+    unique_suffix = uuid.uuid4().bytes + b"\n"
+    fd, tmp_path = tempfile.mkstemp(suffix=".png")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.write(unique_suffix)
+    except Exception:
+        os.unlink(tmp_path)
+        raise
+    return tmp_path
+
+
 def grpc_call(method, data, proto_path=None):
     if proto_path is None:
         repo_root = os.environ.get("REPO_ROOT", _find_repo_root())
@@ -89,11 +121,16 @@ def grpc_call(method, data, proto_path=None):
 
 
 def grpc_call_mistake(method, data, proto_path=None):
-    """Call Mistake gRPC service."""
+    """Call Mistake gRPC service.
+
+    Note: mistake.proto imports "Protos/mistake.common.proto", so the
+    import-path must be the Contract directory (parent of Protos/),
+    and the proto file is referenced as "Protos/mistake.proto".
+    """
     if proto_path is None:
         repo_root = os.environ.get("REPO_ROOT", _find_repo_root())
-        proto_path = os.path.join(repo_root, "src/services/ruoyu.mistake/src/Contract/Protos")
-    cmd = f'grpcurl -plaintext -import-path {proto_path} -proto mistake.proto -d \'{json.dumps(data)}\' localhost:5006 {method}'
+        proto_path = os.path.join(repo_root, "src/services/ruoyu.mistake/src/Contract")
+    cmd = f'grpcurl -plaintext -import-path {proto_path} -proto Protos/mistake.proto -d \'{json.dumps(data)}\' localhost:5006 {method}'
     code, stdout, stderr = run_cmd(cmd)
     if not stdout:
         return None
@@ -104,39 +141,109 @@ def grpc_call_mistake(method, data, proto_path=None):
         return None
 
 
-def get_upload_record(upload_record_id):
-    """Get upload record via Student gRPC service."""
-    return grpc_call(
-        "ruoyu.study.student.v1.StudentLearningGrpcService/GetUploadRecord",
-        {"id": upload_record_id}
-    )
+# Upload status enum name → integer value (matches Student service's UploadStatus enum)
+_UPLOAD_STATUS_MAP = {
+    "PENDING": 1, "PROCESSING": 2, "UNDER_REVIEW": 3,
+    "FAILED": 4, "RETURNED": 5,
+    # Also accept numeric strings just in case
+    "1": 1, "2": 2, "3": 3, "4": 4, "5": 5,
+}
+
+
+def _normalize_status(record):
+    """Convert gRPC enum string status to integer (in-place)."""
+    if record and isinstance(record, dict) and 'status' in record:
+        s = record['status']
+        if isinstance(s, str):
+            record['status'] = _UPLOAD_STATUS_MAP.get(s.upper(), 0)
+        elif isinstance(s, str) and s.isdigit():
+            record['status'] = int(s)
+    return record
+
+
+def get_upload_record(upload_record_id, student_id=None):
+    """Get upload record via Student gRPC service.
+
+    Requires both record_id and student_id (Student gRPC enforces both).
+    If student_id is omitted, falls back to Admin Portal HTTP API.
+    Returns the record with status normalized to integer.
+    """
+    if student_id:
+        resp = grpc_call(
+            "ruoyu.study.student.v1.StudentLearningGrpcService/GetUploadRecord",
+            {"record_id": upload_record_id, "student_id": student_id}
+        )
+        return _normalize_status(resp)
+    # Fallback: query Admin Portal list endpoint and find by ID
+    resp = curl("GET",
+                f"{SERVICES['admin_portal']}/api/admin/oss-upload-records?pageSize=100",
+                headers={"X-Admin-API-Key": ADMIN_API_KEY})
+    if resp and isinstance(resp, dict):
+        items = resp.get('items', resp.get('data', []))
+        for item in items:
+            if item.get('id') == upload_record_id or item.get('recordId') == upload_record_id:
+                return _normalize_status(item)
+    return None
+
+
+# Mistake ReviewStatus enum name → integer value (matches mistake.common.proto)
+_REVIEW_STATUS_MAP = {
+    "REVIEW_STATUS_UNSPECIFIED": 0,
+    "REVIEW_STATUS_PENDING_REVIEW": 1,
+    "REVIEW_STATUS_CONFIRMED": 2,
+    "REVIEW_STATUS_REJECTED": 3,
+}
+
+
+def _normalize_review_status(items):
+    """Convert gRPC enum string reviewStatus to integer (in-place)."""
+    if not items:
+        return items
+    for item in items:
+        if isinstance(item, dict) and 'reviewStatus' in item:
+            s = item['reviewStatus']
+            if isinstance(s, str):
+                item['reviewStatus'] = _REVIEW_STATUS_MAP.get(s.upper(), 0)
+    return items
 
 
 def get_mistake_items_by_upload(upload_record_id):
     """Get mistake items by upload record ID via Mistake gRPC service."""
-    return grpc_call_mistake(
+    resp = grpc_call_mistake(
         "ruoyu.study.mistake.v1.MistakeGrpcService/GetMistakeItemsByUpload",
         {"source_upload_id": upload_record_id}
     )
+    if resp and isinstance(resp, dict):
+        items = resp.get('items', [])
+        _normalize_review_status(items)
+    elif resp and isinstance(resp, list):
+        _normalize_review_status(resp)
+    return resp
 
 
 def admin_login():
-    """Login as admin via MockIdentity. Returns token."""
+    """Login as admin via MockIdentity. Returns JWT token."""
     result = curl("POST", f"{SERVICES['mock_identity']}/api/auth/login",
                   headers={"Content-Type": "application/json"},
                   data={"username": "admin", "password": "admin123"})
-    if result and result.get('token'):
-        return result['token']
+    if result and result.get('accessToken'):
+        return result['accessToken']
     return None
 
 
-def sms_login(portal_url, phone=None, code=None):
-    """Login via SMS using MockIdentity fixed code."""
+def sms_login(phone=None, role=None, code=None):
+    """Login via SMS directly against MockIdentity. Returns JWT token.
+
+    Bypasses UserPortal/TeacherPortal sms-login endpoints (which require
+    real Identity gRPC on 5001) and obtains tokens directly from MockIdentity.
+    The token is signed with the same issuer/audience as real Identity,
+    so UserPortal/TeacherPortal accept it via JWKS auto-discovery.
+    """
     phone = phone or STUDENT_PHONE
     code = code or SMS_CODE
-    result = curl("POST", f"{portal_url}/api/auth/sms-login",
+    result = curl("POST", f"{SERVICES['mock_identity']}/api/auth/sms-login",
                   headers={"Content-Type": "application/json"},
-                  data={"phone": phone, "code": code})
+                  data={"phone": phone, "code": code, "role": role or "student"})
     if result and result.get('accessToken'):
         return result['accessToken']
     return None
@@ -144,13 +251,13 @@ def sms_login(portal_url, phone=None, code=None):
 
 def get_or_create_student(student_user_id):
     result = grpc_call(
-        "ruoyu.study.student.v1.StudentManagementGrpcService.GetStudentsByIdentityAccountId",
+        "ruoyu.study.student.v1.StudentLearningGrpcService.GetStudentsByIdentityAccountId",
         {"account_id": student_user_id}
     )
     if result and result.get('students'):
         return result['students'][0]['id']
     create_result = grpc_call(
-        "ruoyu.study.student.v1.StudentManagementGrpcService.CreateStudent",
+        "ruoyu.study.student.v1.StudentLearningGrpcService.CreateStudent",
         {"name": "测试学生", "grade": "GRADE_PRIMARY_3",
          "identity_account_ids": [student_user_id]}
     )
@@ -158,34 +265,48 @@ def get_or_create_student(student_user_id):
 
 
 def register_teacher(teacher_user_id, phone=None, subjects=None, username=None):
+    """Register a teacher in TeacherPortal.
+
+    The teacher_user_id must match the JWT 'sub' claim that MockIdentity
+    emits for this teacher (which is the phone number). Tests call this
+    with teacher_user_id="teacher" for historical reasons, so we override
+    it with the phone number to ensure GetTeacherSubjects() can find the
+    registered subjects.
+    """
     phone = phone or TEACHER_PHONE
     subjects = subjects or [3]
     username = username or "测试教师"
+    # Use phone as userId so it matches the JWT 'sub' claim from MockIdentity
+    effective_user_id = phone
     result = curl("POST", f"{SERVICES['teacher_portal']}/api/admin/teachers/by-user",
                   headers={"Content-Type": "application/json", "X-Admin-Key": ADMIN_API_KEY},
-                  data={"userId": teacher_user_id, "phone": phone,
+                  data={"userId": effective_user_id, "phone": phone,
                         "subjects": subjects, "username": username})
-    curl("PUT", f"{SERVICES['teacher_portal']}/api/admin/teachers/{teacher_user_id}/subjects",
+    curl("PUT", f"{SERVICES['teacher_portal']}/api/admin/teachers/{effective_user_id}/subjects",
          headers={"Content-Type": "application/json", "X-Admin-Key": ADMIN_API_KEY},
          data={"subjects": subjects})
     return result
 
 
 def upload_image(student_token, student_id, fixture="test_image.png"):
-    file_path = os.path.join(FIXTURES_DIR, fixture)
-    part_result = curl_upload(f"{SERVICES['user_portal']}/api/image/upload-part",
-                              file_path, token=student_token)
-    if not part_result or 'partId' not in part_result:
-        raise RuntimeError(f"Upload part failed: {part_result}")
-    part_id = part_result['partId']
+    tmp_path = _make_unique_image(fixture)
+    try:
+        part_result = curl_upload(f"{SERVICES['user_portal']}/api/image/upload-part",
+                                  tmp_path, token=student_token)
+        if not part_result or 'partId' not in part_result:
+            raise RuntimeError(f"Upload part failed: {part_result}")
+        part_id = part_result['partId']
 
-    upload_result = curl("POST", f"{SERVICES['user_portal']}/api/image/upload",
-                         headers={"Content-Type": "application/json",
-                                  "Authorization": f"Bearer {student_token}"},
-                         data={"studentId": student_id, "partIds": [part_id]})
-    if not upload_result or 'uploadRecordId' not in upload_result:
-        raise RuntimeError(f"Upload commit failed: {upload_result}")
-    return upload_result['uploadRecordId']
+        upload_result = curl("POST", f"{SERVICES['user_portal']}/api/image/upload",
+                             headers={"Content-Type": "application/json",
+                                      "Authorization": f"Bearer {student_token}"},
+                             data={"studentId": student_id, "partIds": [part_id]})
+        if not upload_result or 'uploadRecordId' not in upload_result:
+            raise RuntimeError(f"Upload commit failed: {upload_result}")
+        return upload_result['uploadRecordId']
+    finally:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
 
 
 def assign_mistake(upload_record_id, student_id, subject=3, grade=3, classification=2, image_indices=None):
@@ -214,11 +335,18 @@ def review_mistake(teacher_token, mistake_item_id, status=2, comment=""):
                       "reviewComment": comment})
 
 
-def complete_review(teacher_token, upload_record_id):
-    return curl("POST", f"{SERVICES['teacher_portal']}/api/mistake/complete-review",
-                headers={"Content-Type": "application/json",
-                         "Authorization": f"Bearer {teacher_token}"},
-                data={"sourceUploadId": upload_record_id})
+def complete_review(teacher_token, upload_record_id, reviewer_id=None):
+    """Complete upload review via Mistake gRPC (CompleteUploadReview).
+
+    This triggers image migration from uploads/ to mistakes/ and returns
+    the list of image paths to remove from the upload record.
+    """
+    if reviewer_id is None:
+        reviewer_id = TEACHER_PHONE
+    return grpc_call_mistake(
+        "ruoyu.study.mistake.v1.MistakeGrpcService/CompleteUploadReview",
+        {"source_upload_id": upload_record_id, "reviewer_id": reviewer_id}
+    )
 
 
 def get_review_detail(teacher_token, upload_record_id):
@@ -237,24 +365,35 @@ def get_pending_reviews(teacher_token, page=1, page_size=20, **kwargs):
 
 
 def clean_db():
-    """Clean test data via gRPC/HTTP interfaces (no direct DB access)."""
-    # Use Student gRPC to clean upload records and student profiles
-    # Use Mistake gRPC to clean mistake items
-    # This is a best-effort cleanup via service APIs
-    try:
-        grpc_call(
-            "ruoyu.study.student.v1.StudentLearningGrpcService/CleanTestData",
-            {}
+    """Clean test data via direct DB access (PostgreSQL + SQLite).
+
+    The previous gRPC-based cleanup (CleanTestData) doesn't exist in any service,
+    so leftover data accumulated across test runs and caused inter-test interference
+    (e.g., Test 01 finding 2 pending mistake items instead of 1).
+    """
+    repo_root = _find_repo_root()
+    teacher_db = os.path.join(repo_root, "src/teacher_portal/backend/TeacherWebApi/data/sqlite/ruoyu_teacher.db")
+
+    # PostgreSQL: Student DB
+    run_cmd(
+        'psql -h localhost -p 5432 -U phil -d ruoyu_study_student '
+        '-c "TRUNCATE TABLE image_upload_record, image_fingerprint, '
+        'student_profile, student_user_mapping, '
+        'check_in, check_in_item, student_open_subjects CASCADE;" 2>&1'
+    )
+
+    # PostgreSQL: Mistake DB
+    run_cmd(
+        'psql -h localhost -p 5432 -U phil -d ruoyu_study_mistake '
+        '-c "TRUNCATE TABLE mistake_item, mistake_practice, process_log CASCADE;" 2>&1'
+    )
+
+    # SQLite: Teacher DB
+    if os.path.exists(teacher_db):
+        run_cmd(
+            f'sqlite3 "{teacher_db}" '
+            '"DELETE FROM teacher_subjects; DELETE FROM teacher_accounts;" 2>&1'
         )
-    except Exception:
-        pass
-    try:
-        grpc_call_mistake(
-            "ruoyu.study.mistake.v1.MistakeGrpcService/CleanTestData",
-            {}
-        )
-    except Exception:
-        pass
 
 
 def clean_oss():
@@ -358,7 +497,7 @@ def login_admin():
 
 def login_user():
     """Login as student user and return token"""
-    token = sms_login(SERVICES['user_portal'], USER_TEL)
+    token = sms_login(phone=USER_TEL, role="student")
     if token:
         return token
     return None
@@ -366,7 +505,7 @@ def login_user():
 
 def login_teacher():
     """Login as teacher and return token"""
-    token = sms_login(SERVICES['teacher_portal'], TEACHER_PHONE)
+    token = sms_login(phone=TEACHER_PHONE, role="teacher")
     if token:
         return token
     return None
@@ -380,19 +519,23 @@ def get_presigned_url():
 
 def upload_staging_image(presigned_data, filename, fixture="test_image.png"):
     """Upload a test image to staging using presigned URL.
-    Different fixtures can be used so the SHA256 hash is unique across calls,
-    avoiding the duplicate-fingerprint short-circuit in UploadImagesFromStagingAsync.
+
+    Creates a unique copy of the fixture image (random bytes appended) so the
+    SHA256 hash differs across calls, avoiding the duplicate-fingerprint
+    short-circuit in UploadImagesFromStagingAsync.
     """
-    test_img = os.path.join(FIXTURES_DIR, fixture)
-    if not os.path.exists(test_img):
-        test_img = os.path.join(FIXTURES_DIR, "test_image.png")
-    if presigned_data and isinstance(presigned_data, dict):
-        upload_url = presigned_data.get("uploadUrl") or presigned_data.get("url")
-        key = presigned_data.get("key") or presigned_data.get("objectKey")
-        if upload_url and key:
-            code, _, _ = run_cmd(f"curl -s -X PUT '{upload_url}' -T '{test_img}'")
-            return key
-    return f"staging/{filename}.png"
+    tmp_path = _make_unique_image(fixture)
+    try:
+        if presigned_data and isinstance(presigned_data, dict):
+            upload_url = presigned_data.get("uploadUrl") or presigned_data.get("url")
+            key = presigned_data.get("key") or presigned_data.get("objectKey")
+            if upload_url and key:
+                code, _, _ = run_cmd(f"curl -s -X PUT '{upload_url}' -T '{tmp_path}'")
+                return key
+        return f"staging/{filename}.png"
+    finally:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
 
 
 def submit_images(student_id, image_paths):

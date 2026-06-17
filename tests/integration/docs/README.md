@@ -227,10 +227,22 @@ python3 tests/integration/e2e/04-multi-subject-teacher.py
 
 ### 认证相关
 
+E2E 测试的认证流程：
+
+1. **管理员登录**：`admin_login()` 直接调用 MockIdentity `/api/auth/login`，返回 JWT token（`accessToken` 字段）
+2. **学生/教师登录**：`sms_login(phone, role)` 直接调用 MockIdentity `/api/auth/sms-login`，返回 JWT token（`accessToken` 字段）
+3. **JWT 验证**：UserPortal/TeacherPortal 的 `IdentityService:Authority` 配置指向 MockIdentity（5020），JwtBearer 中间件从 MockIdentity 的 `/.well-known/openid-configuration` 自动发现 JWKS 端点
+
+MockIdentity 签发的 JWT：
+- Issuer: `QuantumZhou.Identity`（与真实 Identity 一致，被 UserPortal/TeacherPortal 接受）
+- Audience: `QuantumZhou.microservices`（与真实 Identity 一致）
+- 签名: RSA 2048，JWKS 端点 `/.well-known/jwks.json`
+- OIDC 发现端点: `/.well-known/openid-configuration`
+
 | 函数 | 说明 |
 |------|------|
-| `admin_login()` | 管理员登录，返回 cookie headers（`qz_admin_session`） |
-| `sms_login(portal_url, phone)` | 手机验证码登录，返回 JWT token |
+| `admin_login()` | 管理员登录，返回 JWT token |
+| `sms_login(phone, role)` | 手机验证码登录（直接调用 MockIdentity），返回 JWT token |
 | `get_user_by_phone(headers, phone)` | 通过手机号查找用户 |
 | `create_phone_user(headers, phone, ...)` | 创建手机号用户 |
 

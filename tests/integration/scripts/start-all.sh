@@ -21,7 +21,7 @@ set -euo pipefail
 # =============================================================================
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-REPO_ROOT="$( cd "$SCRIPT_DIR/../.." && pwd )"
+REPO_ROOT="$( cd "$SCRIPT_DIR/../../.." && pwd )"
 TEST_DIR="$SCRIPT_DIR/.."
 LOG_DIR="$TEST_DIR/logs"
 PID_DIR="$TEST_DIR"
@@ -66,6 +66,7 @@ start_service() {
     log "启动 $name ..."
     (
         cd "$work_dir"
+        # 导出调用者设置的环境变量（如 AdminApi__Port=5021）
         dotnet run --urls "$urls" $extra_args > "$log_file" 2>&1 &
         echo $! > "$pid_file"
     )
@@ -115,18 +116,37 @@ start_service "Mistake" "$PID_DIR/pid_mistake" "$LOG_DIR/mistake.log" \
 wait_for_health "http://localhost:5007" "Mistake" 60 || exit 1
 
 # 5. UserPortal
-start_service "UserPortal" "$PID_DIR/pid_user_portal" "$LOG_DIR/user_portal.log" \
-    "$REPO_ROOT/src/user_portal/backend/WebApi" "http://localhost:5003"
+# 设置 IdentityService__Authority 指向 MockIdentity，JwtBearer 从 MockIdentity 获取 JWKS
+log "启动 UserPortal ..."
+(
+    cd "$REPO_ROOT/src/user_portal/backend/WebApi"
+    IdentityService__Authority="http://localhost:5020" dotnet run --urls "http://localhost:5003" > "$LOG_DIR/user_portal.log" 2>&1 &
+    echo $! > "$PID_DIR/pid_user_portal"
+)
+log "  UserPortal PID: $(cat "$PID_DIR/pid_user_portal")"
 wait_for_health "http://localhost:5003" "UserPortal" 60 || exit 1
 
 # 6. TeacherPortal
-start_service "TeacherPortal" "$PID_DIR/pid_teacher_portal" "$LOG_DIR/teacher_portal.log" \
-    "$REPO_ROOT/src/teacher_portal/backend/TeacherWebApi" "http://localhost:5004"
+# 设置 IdentityService__Authority 指向 MockIdentity，JwtBearer 从 MockIdentity 获取 JWKS
+log "启动 TeacherPortal ..."
+(
+    cd "$REPO_ROOT/src/teacher_portal/backend/TeacherWebApi"
+    IdentityService__Authority="http://localhost:5020" dotnet run --urls "http://localhost:5004" > "$LOG_DIR/teacher_portal.log" 2>&1 &
+    echo $! > "$PID_DIR/pid_teacher_portal"
+)
+log "  TeacherPortal PID: $(cat "$PID_DIR/pid_teacher_portal")"
 wait_for_health "http://localhost:5004" "TeacherPortal" 60 || exit 1
 
 # 7. AdminPortal
-start_service "AdminPortal" "$PID_DIR/pid_admin_portal" "$LOG_DIR/admin_portal.log" \
-    "$REPO_ROOT/src/admin_portal/backend/Admin.WebApi" "http://localhost:5021"
+# AdminPortal 用 ConfigureKestrel 硬绑定端口（从 AdminApi:Port 配置读取，默认 5020），
+# --urls 参数无效，需用环境变量 AdminApi__Port 覆盖为 5021 避免与 MockIdentity(5020) 冲突
+log "启动 AdminPortal ..."
+(
+    cd "$REPO_ROOT/src/admin_portal/backend/Admin.WebApi"
+    AdminApi__Port=5021 dotnet run --urls "http://localhost:5021" > "$LOG_DIR/admin_portal.log" 2>&1 &
+    echo $! > "$PID_DIR/pid_admin_portal"
+)
+log "  AdminPortal PID: $(cat "$PID_DIR/pid_admin_portal")"
 wait_for_health "http://localhost:5021" "AdminPortal" 60 || exit 1
 
 # --- 汇总 --------------------------------------------------------------------

@@ -24,7 +24,7 @@ def main():
     print("✅ 管理员登录成功")
 
     print("\nStep 3: 获取/创建学生实体...")
-    student_id = get_or_create_student("student")
+    student_id = get_or_create_student(STUDENT_ACCOUNT_ID)
     if student_id:
         print(f"  ✅ 学生实体: {student_id}")
 

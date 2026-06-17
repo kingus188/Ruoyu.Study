@@ -22,7 +22,7 @@ if not admin_token:
 print("  ✅ 管理员登录成功")
 
 print("\nStep 2: 获取/创建学生实体...")
-student_id = get_or_create_student("student")
+student_id = get_or_create_student(STUDENT_ACCOUNT_ID)
 print(f"  学生ID: {student_id}")
 
 print("\nStep 3: 注册教师...")
@@ -30,7 +30,7 @@ register_teacher("teacher", subjects=[3], username="测试教师")
 print("  ✅ 教师注册完成")
 
 print("\nStep 4: 学生登录并上传图片...")
-student_token = sms_login(SERVICES['user_portal'], STUDENT_PHONE)
+student_token = sms_login(phone=STUDENT_PHONE, role="student")
 if not student_token:
     print("  ❌ 学生登录失败")
     sys.exit(1)
@@ -55,7 +55,7 @@ elif mistake_items_resp and isinstance(mistake_items_resp, list):
 t.check("错题已创建", mistake_count, 1)
 
 print("\nStep 6: 教师登录...")
-teacher_token = sms_login(SERVICES['teacher_portal'], TEACHER_PHONE)
+teacher_token = sms_login(phone=TEACHER_PHONE, role="teacher")
 if not teacher_token:
     print("  ❌ 教师登录失败")
     sys.exit(1)
@@ -89,7 +89,7 @@ elif mistake_items_resp2 and isinstance(mistake_items_resp2, list):
 t.check("错题已删除", remaining_count, 0)
 
 print("\nStep 10: 验证上传记录状态为已退回 (status=5)...")
-record = get_upload_record(upload_record_id)
+record = get_upload_record(upload_record_id, student_id)
 record_status = record.get('status') if record else None
 t.check("上传记录已退回(status=5)", record_status, 5)
 
