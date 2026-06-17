@@ -229,15 +229,14 @@ done
 ### 命令
 
 ```bash
-# 启动测试服务
-cd .testcode && ./start-all.sh
+# 一键运行 E2E（构建→启动→测试→清理）
+./tests/integration/scripts/run-e2e.sh
 
-# 等待服务启动
-sleep 30
-
-# 运行 E2E 测试
-./run_test1.sh
-./run_test2.py
+# 或分步操作：
+./tests/integration/scripts/start-all.sh
+# 运行测试...
+python3 tests/integration/e2e/01-manual-assignment.py
+./tests/integration/scripts/stop-all.sh
 ```
 
 ### 失败标准

@@ -1,8 +1,19 @@
 #!/bin/bash
 set -e
 
+# =============================================================================
+# pre-commit.sh — 提交前检查（4 阶段：编译 → 测试 → Docker → E2E）
+#
+# 用法:
+#   ./tests/integration/scripts/pre-commit.sh                           # 全部检查
+#   ./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e  # 快速（编译+UT）
+#   ./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e --skip-integration
+#   ./tests/integration/scripts/pre-commit.sh --docker-check-only       # 仅 Dockerfile 语法
+#   ./tests/integration/scripts/pre-commit.sh --help
+# =============================================================================
+
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+REPO_ROOT="$( cd "$SCRIPT_DIR/../../.." && pwd )"
 cd "$REPO_ROOT"
 
 CONFIGURATION=Release
@@ -26,44 +37,20 @@ print_usage() {
     echo "  --help, -h           显示此帮助信息"
     echo ""
     echo "示例:"
-    echo "  $0                 运行所有检查（编译 + 单元测试 + Docker + E2E）"
-    echo "  $0 --skip-docker  跳过 Docker 构建"
-    echo "  $0 --docker-check-only  仅验证 Dockerfile 语法（无 Docker 环境）"
-    echo "  $0 --skip-e2e    跳过 E2E 测试"
-    echo "  $0 --skip-integration  只运行纯单元测试"
+    echo "  $0                                          运行所有检查"
+    echo "  $0 --skip-docker --skip-e2e                 编译 + UT（约 2 分钟）"
+    echo "  $0 --skip-docker --skip-e2e --skip-integration  仅纯单元测试"
 }
 
 while [[ $# -gt 0 ]]; do
     case $1 in
-        --skip-docker)
-            SKIP_DOCKER=true
-            shift
-            ;;
-        --docker-check-only)
-            DOCKER_CHECK_ONLY=true
-            shift
-            ;;
-        --skip-tests)
-            SKIP_TESTS=true
-            shift
-            ;;
-        --skip-e2e)
-            SKIP_E2E=true
-            shift
-            ;;
-        --skip-integration)
-            SKIP_INTEGRATION=true
-            shift
-            ;;
-        --help|-h)
-            SHOW_HELP=true
-            shift
-            ;;
-        *)
-            echo "未知选项: $1"
-            print_usage
-            exit 1
-            ;;
+        --skip-docker)        SKIP_DOCKER=true; shift ;;
+        --docker-check-only)  DOCKER_CHECK_ONLY=true; shift ;;
+        --skip-tests)         SKIP_TESTS=true; shift ;;
+        --skip-e2e)           SKIP_E2E=true; shift ;;
+        --skip-integration)   SKIP_INTEGRATION=true; shift ;;
+        --help|-h)            SHOW_HELP=true; shift ;;
+        *) echo "未知选项: $1"; print_usage; exit 1 ;;
     esac
 done
 
@@ -75,6 +62,11 @@ fi
 echo "=========================================="
 echo "提交前检查 (Pre-Commit Check)"
 echo "=========================================="
+echo ""
+echo "配置:"
+echo "  - Docker 检查: $([ "$SKIP_DOCKER" = true ] && echo "跳过" || echo "启用")"
+echo "  - 单元测试: $([ "$SKIP_TESTS" = true ] && echo "跳过" || echo "启用")"
+echo "  - E2E 测试: $([ "$SKIP_E2E" = true ] && echo "跳过" || echo "启用")"
 echo ""
 
 FAILED_STAGE=""
@@ -90,12 +82,8 @@ cleanup() {
         echo "=========================================="
         echo ""
         echo "阶段: $FAILED_STAGE"
-        if [ -n "$FAILED_PROJECT" ]; then
-            echo "项目: $FAILED_PROJECT"
-        fi
-        if [ -n "$FAILED_ERROR" ]; then
-            echo "错误: $FAILED_ERROR"
-        fi
+        [ -n "$FAILED_PROJECT" ] && echo "项目: $FAILED_PROJECT"
+        [ -n "$FAILED_ERROR" ] && echo "错误: $FAILED_ERROR"
         echo ""
         echo "修复建议:"
         for suggestion in "${FAILED_SUGGESTIONS[@]}"; do
@@ -106,30 +94,26 @@ cleanup() {
         exit 1
     fi
 }
-
 trap cleanup EXIT
 
-echo "配置:"
-echo "  - Docker 检查: $([ "$SKIP_DOCKER" = true ] && echo "跳过" || echo "启用")"
-echo "  - 单元测试: $([ "$SKIP_TESTS" = true ] && echo "跳过" || echo "启用")"
-echo "  - E2E 测试: $([ "$SKIP_E2E" = true ] && echo "跳过" || echo "启用")"
-echo ""
-
+# ==========================================
+# 阶段 1: 代码编译验证
+# ==========================================
 echo "=========================================="
 echo "阶段 1: 代码编译验证"
 echo "=========================================="
 
 SOLUTIONS=(
-    "backend/QuantumZhou.Identity/backend/QuantumZhou.Identity.sln"
-    "backend/ruoyu.student/src/Ruoyu.Study.Student.sln"
-    "backend/ruoyu.mistake/src/Ruoyu.Study.Mistake.sln"
-    "backend/ruoyu.questionBank/src/Ruoyu.Study.QuestionBank.sln"
-    "backend/ruoyu.homework/src/Ruoyu.Study.Homework.sln"
-    "backend/ruoyu.vocabulary/src/Ruoyu.Study.Grpc.Vocabulary.sln"
-    "backend/ruoyu.docretrieval/src/Ruoyu.Study.DocRetrieval.sln"
-    "admin_portal/backend/AdminPortal.sln"
-    "user_portal/backend/UserPortal.sln"
-    "teacher_portal/backend/TeacherPortal.sln"
+    "src/services/QuantumZhou.Identity/backend/QuantumZhou.Identity.sln"
+    "src/services/ruoyu.student/src/Ruoyu.Study.Student.sln"
+    "src/services/ruoyu.mistake/src/Ruoyu.Study.Mistake.sln"
+    "src/services/ruoyu.questionBank/src/Ruoyu.Study.QuestionBank.sln"
+    "src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln"
+    "src/services/ruoyu.vocabulary/src/Ruoyu.Study.Grpc.Vocabulary.sln"
+    "src/services/ruoyu.docretrieval/src/Ruoyu.Study.DocRetrieval.sln"
+    "src/admin_portal/backend/AdminPortal.sln"
+    "src/user_portal/backend/UserPortal.sln"
+    "src/teacher_portal/backend/TeacherPortal.sln"
 )
 
 echo ""
@@ -138,6 +122,8 @@ for sln in "${SOLUTIONS[@]}"; do
     if [ -f "$sln" ]; then
         echo "  恢复: $sln"
         dotnet restore "$sln"
+    else
+        echo "  ⚠️  未找到: $sln"
     fi
 done
 
@@ -171,7 +157,7 @@ echo ""
 echo "步骤 1.3: 编译前端项目..."
 FRONTEND_SUCCESS=true
 FRONTEND_SKIPPED=()
-for dir in admin_portal/frontend user_portal/frontend teacher_portal/frontend; do
+for dir in src/admin_portal/frontend src/user_portal/frontend src/teacher_portal/frontend; do
     if [ -d "$dir" ] && [ -f "$dir/package.json" ]; then
         echo ""
         echo "  编译: $dir"
@@ -196,6 +182,10 @@ fi
 echo ""
 echo "✅ 阶段 1 完成: 后端编译成功"
 echo ""
+
+# ==========================================
+# 阶段 2: 单元测试
+# ==========================================
 echo "=========================================="
 echo "阶段 2: 单元测试"
 echo "=========================================="
@@ -206,31 +196,36 @@ if [ "$SKIP_TESTS" = true ]; then
 else
     echo ""
     echo "运行单元测试..."
-    
+
     UNIT_TEST_PROJECTS=(
-        "admin_portal/test/Admin.WebApi.Tests/Admin.WebApi.Tests.csproj"
-        "backend/QuantumZhou.Identity/test/QuantumZhou.Identity.Tests.csproj"
-        "backend/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj"
-        "backend/ruoyu.mistake/test/Ruoyu.Study.Mistake.Domain.Tests/Ruoyu.Study.Mistake.Domain.Tests.csproj"
-        "backend/ruoyu.questionBank/test/QuestionBank.Test.csproj"
-        "backend/ruoyu.student/test/Ruoyu.Study.Student.Domain.Tests/Ruoyu.Study.Student.Domain.Tests.csproj"
-        "backend/ruoyu.vocabulary/test/Ruoyu.Study.Vocabulary.Domain.Tests/Ruoyu.Study.Vocabulary.Domain.Tests.csproj"
-        "backend/ruoyu.homework/test/Ruoyu.Study.Homework.Domain.Tests/Ruoyu.Study.Homework.Domain.Tests.csproj"
-        "teacher_portal/test/TeacherWebApi.Tests/TeacherWebApi.Tests.csproj"
+        "src/admin_portal/backend/Tests/Admin.WebApi.Tests.csproj"
+        "src/services/QuantumZhou.Identity/backend/Tests/unit/QuantumZhou.Identity.Tests.csproj"
+        "src/services/QuantumZhou.Identity/backend/Tests/unit/Client/QuantumZhou.Identity.Client.Tests.csproj"
+        "src/services/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj"
+        "src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Domain.Tests/Ruoyu.Study.Mistake.Domain.Tests.csproj"
+        "src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/Ruoyu.Study.Mistake.Service.Tests.csproj"
+        "src/services/ruoyu.questionBank/src/Tests/QuestionBank.Test.csproj"
+        "src/services/ruoyu.student/src/Tests/Ruoyu.Study.Student.Domain.Tests.csproj"
+        "src/services/ruoyu.vocabulary/src/Tests/Ruoyu.Study.Vocabulary.Domain.Tests/Ruoyu.Study.Vocabulary.Domain.Tests.csproj"
+        "src/services/ruoyu.vocabulary/src/Tests/Ruoyu.Study.Vocabulary.Service.Tests/Ruoyu.Study.Vocabulary.Service.Tests.csproj"
+        "src/services/ruoyu.homework/src/Tests/Ruoyu.Study.Homework.Domain.Tests/Ruoyu.Study.Homework.Domain.Tests.csproj"
+        "src/services/ruoyu.homework/src/Tests/Ruoyu.Study.Homework.Service.Tests/Ruoyu.Study.Homework.Service.Tests.csproj"
+        "src/services/ruoyu.docretrieval/src/Tests/Ruoyu.Study.DocRetrieval.Tests/Ruoyu.Study.DocRetrieval.Tests.csproj"
+        "src/teacher_portal/backend/Tests/TeacherWebApi.Tests.csproj"
     )
-    
+
     INTEGRATION_TEST_PROJECTS=(
-        "backend/QuantumZhou.Identity/QuantumZhou.Identity.IntegrationTests/QuantumZhou.Identity.IntegrationTests.csproj"
-        "user_portal/test/WebApi.Tests/WebApi.Tests.csproj"
+        "src/services/QuantumZhou.Identity/backend/Tests/integration/QuantumZhou.Identity.IntegrationTests.csproj"
+        "src/user_portal/backend/Tests/WebApi.Tests.csproj"
     )
-    
+
     ALL_TESTS_SUCCESS=true
-    
+
     for project in "${UNIT_TEST_PROJECTS[@]}"; do
         if [ -f "$project" ]; then
-            project_name=$(basename $(dirname $(dirname "$project")))
+            project_name=$(basename "$project" .csproj)
             echo ""
-            echo "  测试: $project_name (单元测试)"
+            echo "  测试: $project_name"
             if dotnet test "$project" --configuration $CONFIGURATION --no-build --verbosity minimal; then
                 echo "  ✅ 成功"
             else
@@ -242,13 +237,13 @@ else
             fi
         fi
     done
-    
+
     if [ "$SKIP_INTEGRATION" = false ]; then
         echo ""
         echo "运行集成测试..."
         for project in "${INTEGRATION_TEST_PROJECTS[@]}"; do
             if [ -f "$project" ]; then
-                project_name=$(basename $(dirname $(dirname "$project")))
+                project_name=$(basename "$project" .csproj)
                 echo ""
                 echo "  测试: $project_name (集成测试)"
                 if dotnet test "$project" --configuration $CONFIGURATION --no-build --verbosity minimal; then
@@ -266,7 +261,7 @@ else
         echo ""
         echo "⏭️  已跳过集成测试 (使用 --skip-integration)"
     fi
-    
+
     if [ "$ALL_TESTS_SUCCESS" = true ]; then
         echo ""
         echo "✅ 阶段 2 完成: 所有测试通过"
@@ -278,6 +273,9 @@ fi
 
 echo ""
 
+# ==========================================
+# 阶段 3: Docker 镜像构建
+# ==========================================
 echo "=========================================="
 echo "阶段 3: Docker 镜像构建"
 echo "=========================================="
@@ -287,103 +285,94 @@ if [ "$SKIP_DOCKER" = true ]; then
     echo "⏭️  已跳过 (使用 --skip-docker)"
 elif [ "$DOCKER_CHECK_ONLY" = true ]; then
     echo ""
-    echo "⚙️  Dockerfile 全面检查模式"
+    echo "⚙️  Dockerfile 语法检查模式"
     echo ""
-    
-    if [ -f "scripts/docker-check.sh" ]; then
-        chmod +x "scripts/docker-check.sh"
-        "scripts/docker-check.sh"
-    else
-        echo "⚠️  docker-check.sh 未找到，使用简单检查"
-        # 简单版本的检查
-        for dockerfile in "scripts/2.identity/1.build/Dockerfile" \
-                          "scripts/3.student/1.build/Dockerfile" \
-                          "scripts/4.homework/1.build/Dockerfile" \
-                          "scripts/5.mistake/1.build/Dockerfile" \
-                          "scripts/6.questionbank/1.build/Dockerfile" \
-                          "scripts/7.vocabulary/1.build/Dockerfile" \
-                          "scripts/8.teacher-portal/1.build.api/Dockerfile" \
-                          "scripts/9.admin-portal/1.build/Dockerfile" \
-                          "scripts/10.user-portal/1.build.api/Dockerfile" \
-                          "scripts/8.teacher-portal/2.build.web/Dockerfile" \
-                          "scripts/10.user-portal/2.build.web/Dockerfile"; do
-            if [ -f "$dockerfile" ]; then
-                if grep -q "^FROM" "$dockerfile"; then
-                    echo "  ✅ 检查通过: $dockerfile"
-                else
-                    echo "  ❌ 缺少 FROM: $dockerfile"
-                fi
+    for dockerfile in \
+        "src/services/QuantumZhou.Identity/backend/Host/Dockerfile" \
+        "src/services/ruoyu.docretrieval/src/Host/Dockerfile" \
+        "src/services/ruoyu.student/src/Host/Dockerfile" \
+        "src/services/ruoyu.homework/src/Host/Dockerfile" \
+        "src/services/ruoyu.mistake/src/Host/Dockerfile" \
+        "src/services/ruoyu.questionBank/src/Host/Dockerfile" \
+        "src/services/ruoyu.vocabulary/src/Host/Dockerfile" \
+        "src/teacher_portal/backend/TeacherWebApi/Dockerfile" \
+        "src/admin_portal/backend/Admin.WebApi/Dockerfile" \
+        "src/user_portal/backend/WebApi/Dockerfile" \
+        "src/admin_portal/frontend/Dockerfile" \
+        "src/user_portal/frontend/Dockerfile" \
+        "src/teacher_portal/frontend/Dockerfile"; do
+        if [ -f "$dockerfile" ]; then
+            if grep -q "^FROM" "$dockerfile"; then
+                echo "  ✅ 检查通过: $dockerfile"
+            else
+                echo "  ❌ 缺少 FROM: $dockerfile"
             fi
-        done
-    fi
+        fi
+    done
 elif ! command -v docker &> /dev/null; then
     echo ""
     echo "⚠️  Docker 未安装或不可用，跳过此检查"
-    echo "   如需验证 Dockerfile 语法，请使用 --docker-check-only"
-    echo "   或使用 --skip-docker 跳过此检查"
 elif ! docker info &> /dev/null; then
     echo ""
     echo "⚠️  Docker 服务未运行，跳过此检查"
-    echo "   如需验证 Dockerfile 语法，请使用 --docker-check-only"
-    echo "   或使用 --skip-docker 跳过此检查"
 else
     echo ""
     echo "步骤 3.1: 构建 API 服务镜像..."
-    
-    DOCKER_BUILD_DIRS=(
-        "scripts/2.identity/1.build"
-        "scripts/3.student/1.build"
-        "scripts/4.homework/1.build"
-        "scripts/5.mistake/1.build"
-        "scripts/6.questionbank/1.build"
-        "scripts/7.vocabulary/1.build"
-        "scripts/8.teacher-portal/1.build.api"
-        "scripts/9.admin-portal/1.build"
-        "scripts/10.user-portal/1.build.api"
+
+    DOCKER_BUILD_SCRIPTS=(
+        "script/build-script/01-identity.build.sh"
+        "script/build-script/02-docretrieval.build.sh"
+        "script/build-script/03-student.build.sh"
+        "script/build-script/04-homework.build.sh"
+        "script/build-script/05-mistake.build.sh"
+        "script/build-script/06-questionbank.build.sh"
+        "script/build-script/07-vocabulary.build.sh"
+        "script/build-script/10-admin-portal.build.sh"
+        "script/build-script/20-teacher-portal-api.build.sh"
+        "script/build-script/30-user-portal-api.build.sh"
     )
-    
+
     DOCKER_SUCCESS=true
-    for dir in "${DOCKER_BUILD_DIRS[@]}"; do
-        if [ -f "$dir/build.sh" ]; then
+    for script in "${DOCKER_BUILD_SCRIPTS[@]}"; do
+        if [ -f "$script" ]; then
             echo ""
-            echo "  构建: $dir"
-            if "$dir/build.sh" > /dev/null 2>&1; then
+            echo "  构建: $script"
+            if bash "$script" > /dev/null 2>&1; then
                 echo "  ✅ 成功"
             else
                 echo "  ❌ 失败"
                 DOCKER_SUCCESS=false
-                FAILED_PROJECT="$dir"
+                FAILED_PROJECT="$script"
                 FAILED_ERROR="Docker 镜像构建失败"
                 FAILED_SUGGESTIONS+=("检查 Dockerfile 语法是否正确")
-                FAILED_SUGGESTIONS+=("运行 '$dir/build.sh' 查看详细错误")
-                FAILED_SUGGESTIONS+=("确保代码在本地能够成功编译")
+                FAILED_SUGGESTIONS+=("运行 'bash $script' 查看详细错误")
                 break
             fi
         fi
     done
-    
+
     if [ "$DOCKER_SUCCESS" = false ]; then
         FAILED_STAGE="阶段 3: Docker 镜像构建"
         exit 1
     fi
-    
+
     echo ""
     echo "步骤 3.2: 构建 Web 前端镜像..."
-    
-    WEB_BUILD_DIRS=(
-        "scripts/8.teacher-portal/2.build.web"
-        "scripts/10.user-portal/2.build.web"
+
+    WEB_BUILD_SCRIPTS=(
+        "script/build-script/21-teacher-portal-web.build.sh"
+        "script/build-script/31-user-portal-web.build.sh"
     )
-    
-    for dir in "${WEB_BUILD_DIRS[@]}"; do
-        if [ -f "$dir/build.sh" ]; then
+
+    for script in "${WEB_BUILD_SCRIPTS[@]}"; do
+        if [ -f "$script" ]; then
             echo ""
-            echo "  构建: $dir"
-            if "$dir/build.sh" > /dev/null 2>&1; then
+            echo "  构建: $script"
+            if bash "$script" > /dev/null 2>&1; then
                 echo "  ✅ 成功"
             else
                 echo "  ❌ 失败"
-                FAILED_PROJECT="$dir"
+                FAILED_PROJECT="$script"
                 FAILED_ERROR="Web 镜像构建失败"
                 FAILED_SUGGESTIONS+=("检查 Dockerfile 语法是否正确")
                 FAILED_SUGGESTIONS+=("确保前端能够成功编译")
@@ -391,13 +380,16 @@ else
             fi
         fi
     done
-    
+
     echo ""
     echo "✅ 阶段 3 完成: 所有 Docker 镜像构建成功"
 fi
 
 echo ""
 
+# ==========================================
+# 阶段 4: 端到端测试
+# ==========================================
 echo "=========================================="
 echo "阶段 4: 端到端测试"
 echo "=========================================="
@@ -407,62 +399,24 @@ if [ "$SKIP_E2E" = true ]; then
     echo "⏭️  已跳过 (使用 --skip-e2e)"
 else
     echo ""
-    echo "⚠️  E2E 测试需要所有后端服务运行"
+    echo "⚠️  E2E 测试需要 PostgreSQL 和全部后端服务运行"
     echo "   这可能需要较长时间..."
     echo ""
-    
-    echo "步骤 4.1: 启动测试服务..."
-    if [ -f "tests/integration/scripts/start-all.sh" ]; then
-        echo "  启动服务 (后台运行)..."
-        nohup tests/integration/scripts/start-all.sh > tests/integration/logs/e2e-startup.log 2>&1 &
-        echo "  等待服务启动 (30秒)..."
-        sleep 30
-        
-        echo "步骤 4.2: 运行 E2E 测试..."
-        
-        E2E_SUCCESS=true
-        
-        if [ -f "tests/integration/e2e/01-manual-assignment.sh" ]; then
+
+    echo "步骤 4.1: 运行 E2E 测试（自动启动/停止环境）..."
+    if [ -f "tests/integration/scripts/run-e2e.sh" ]; then
+        if tests/integration/scripts/run-e2e.sh --no-build; then
             echo ""
-            echo "  运行: 手动指派错题测试"
-            if tests/integration/e2e/01-manual-assignment.sh; then
-                echo "  ✅ 成功"
-            else
-                echo "  ❌ 失败"
-                E2E_SUCCESS=false
-            fi
-        fi
-        
-        if [ -f "tests/integration/e2e/02-mistake-rejection.py" ]; then
-            echo ""
-            echo "  运行: 教师驳回调错题测试"
-            if python3 tests/integration/e2e/02-mistake-rejection.py; then
-                echo "  ✅ 成功"
-            else
-                echo "  ❌ 失败"
-                E2E_SUCCESS=false
-            fi
-        fi
-        
-        echo ""
-        echo "步骤 4.3: 清理测试服务..."
-        if [ -f "tests/integration/pid_"* ]; then
-            kill $(cat tests/integration/pid_*) 2>/dev/null || true
-        fi
-        
-        if [ "$E2E_SUCCESS" = false ]; then
+            echo "✅ 阶段 4 完成: 所有 E2E 测试通过"
+        else
             FAILED_STAGE="阶段 4: 端到端测试"
             FAILED_ERROR="E2E 测试失败"
-            FAILED_SUGGESTIONS+=("检查服务是否正常启动")
             FAILED_SUGGESTIONS+=("查看 tests/integration/logs/ 目录下的日志")
-            FAILED_SUGGESTIONS+=("确保所有依赖服务 (PostgreSQL, Redis, S3) 可用")
+            FAILED_SUGGESTIONS+=("确保 PostgreSQL 可用且数据库已创建")
+            FAILED_SUGGESTIONS+=("确保端口 8333/5020/5003-5007/5021 未被占用")
             exit 1
         fi
-        
-        echo ""
-        echo "✅ 阶段 4 完成: 所有 E2E 测试通过"
     else
-        echo ""
         echo "⚠️  E2E 测试脚本未找到，跳过此检查"
     fi
 fi

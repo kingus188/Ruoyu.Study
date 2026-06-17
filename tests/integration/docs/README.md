@@ -30,9 +30,11 @@ tests/integration/                          # 集成测试基础设施
 │   ├── test_image_2.png
 │   └── test_image_3.png
 ├── scripts/                     # 运维脚本
-│   ├── start-all.sh             # 启动所有服务
-│   ├── start-integration-env.sh # 一键启动 Mock 环境（MockS3 + MockIdentity）
-│   ├── run-integration-tests.sh # 启动环境 → 运行 E2E → 收集结果 → 清理
+│   ├── start-all.sh             # 启动全部 7 个服务（含健康检查）
+│   ├── stop-all.sh              # 停止全部服务
+│   ├── run-e2e.sh               # 一键运行 E2E（构建→启动→测试→清理）
+│   ├── run-integration-tests.sh # 兼容入口（转发到 run-e2e.sh）
+│   ├── start-integration-env.sh # 仅启动 Mock 环境（MockS3 + MockIdentity）
 │   ├── stop-integration-env.sh  # 停止 Mock 环境
 │   ├── pre-commit.sh            # 提交前检查（编译+测试+Docker+E2E）
 │   ├── docker-check.sh          # Dockerfile 语法检查
@@ -40,7 +42,9 @@ tests/integration/                          # 集成测试基础设施
 │       └── cleanup-legacy-data.sh  # 遗留数据清理
 ├── src/                         # 测试基础设施
 │   ├── Ruoyu.Study.MockS3Server/   # S3 模拟服务
+│   ├── Ruoyu.Study.MockIdentity/   # JWT 签发模拟服务
 │   └── Ruoyu.Study.TestInfrastructure/  # 测试基础设施（LocalFileOssService）
+├── Ruoyu.Study.IntegrationTests.sln  # 统一解决方案（Mock + E2E 所需真实服务）
 └── .gitignore
 ```
 
@@ -111,29 +115,51 @@ Teacher Portal 使用 SQLite（`teacher_portal/backend/data/sqlite/ruoyu_teacher
 
 ## 快速开始
 
-### 第一步：启动所有后端服务
+### 一键运行 E2E 测试（推荐）
 
 ```bash
-./tests/integration/scripts/start-all.sh
+# 构建并启动全部服务 → 运行全部 E2E 测试 → 自动清理
+./tests/integration/scripts/run-e2e.sh
+
+# 仅运行指定测试（按编号）
+./tests/integration/scripts/run-e2e.sh 01 03
+
+# 跳过构建（已构建过）
+./tests/integration/scripts/run-e2e.sh --no-build
+
+# 测试后保留环境（调试用）
+./tests/integration/scripts/run-e2e.sh --keep-env
 ```
 
-这会启动 7 个服务（后台运行），等待约 20 秒全部就绪。
+### 分步操作
+
+#### 第一步：构建统一解决方案
+
+```bash
+dotnet build tests/integration/Ruoyu.Study.IntegrationTests.sln --configuration Release
+```
+
+该解决方案包含 E2E 测试所需的全部 8 个项目：3 个 Mock 基础设施 + 5 个真实服务 Host。
+
+#### 第二步：启动所有服务
+
+```bash
+./tests/integration/scripts/start-all.sh --no-build
+```
+
+这会启动 7 个服务（后台运行），使用健康检查轮询替代固定 sleep，全部就绪后输出汇总。
 
 验证服务是否启动：
 
 ```bash
 # 快速检查所有端口
-for port in 8333 5002 5003 5004 5005 5007 5020; do
+for port in 8333 5020 5003 5004 5005 5007 5021; do
   echo -n "Port $port: "
   curl -s -o /dev/null -w "%{http_code}" http://localhost:$port && echo ""
 done
 ```
 
-期望输出（各端口返回 HTTP 状态码，非 000 即可）：
-- 8333: 404（MockS3 无首页，正常）
-- 5002-5020: 200 或 400（服务已启动）
-
-### 第二步：运行 E2E 测试
+#### 第三步：运行 E2E 测试
 
 ```bash
 # 管理员手动分配错题 + 教师审核通过
@@ -151,10 +177,10 @@ python3 tests/integration/e2e/04-multi-subject-teacher.py
 
 每个测试脚本会自动清理数据，可以重复运行。
 
-### 第三步：停止服务
+#### 第四步：停止服务
 
 ```bash
-cd .testcode && kill $(cat pid_*) 2>/dev/null || true
+./tests/integration/scripts/stop-all.sh
 ```
 
 ## 运行单元测试（提交前检查）
@@ -176,25 +202,24 @@ cd .testcode && kill $(cat pid_*) 2>/dev/null || true
 
 | 角色 | 登录方式 | 用户名/手机 | 密码/验证码 |
 |------|---------|------------|------------|
-| 管理员 | 用户名密码 | `admin` | `$ADMIN_BOOTSTRAP_PASSWORD` |
-| 学生 | 手机验证码 | `13800001111` | `666666` |
-| 教师 | 手机验证码 | `13800002222` | `666666` |
+| 管理员 | 用户名密码 | `admin` | `admin123` |
+| 学生 | 手机验证码 | `13800001111` | `123456` |
+| 教师 | 手机验证码 | `13800002222` | `123456` |
 
-测试环境验证码固定为 `666666`，无需实际发送短信。
+测试环境验证码固定为 `123456`，无需实际发送短信。
 
 ## 服务端口
 
 | 服务 | 端口 | 说明 |
 |------|------|------|
 | Mock S3 | 8333 | 模拟 S3 对象存储 |
-| Identity (gRPC) | 5001 | 身份认证服务 |
-| Identity (HTTP) | 5002 | 身份认证管理端 |
+| MockIdentity | 5020 | JWT 签发 + JWKS 端点（替代真实 Identity） |
 | User Portal | 5003 | 用户门户 |
 | Teacher Portal | 5004 | 教师门户 |
-| Student | 5005 | 学生服务 |
+| Student | 5005 | 学生服务 (gRPC) |
 | Mistake (gRPC) | 5006 | 错题服务 |
 | Mistake (HTTP) | 5007 | 错题管理端 |
-| Admin Portal | 5020 | 管理门户 |
+| Admin Portal | 5021 | 管理门户 |
 
 ## E2E 公共工具模块
 
@@ -349,10 +374,10 @@ UT 位于 `QuantumZhou.Identity.Client.Tests` 项目（`JwksAuthPipelineTests`�
 
 ```bash
 # 检查端口占用
-lsof -i :5001
+lsof -i :5005
 
 # 停止旧服务
-cd .testcode && kill $(cat pid_*) 2>/dev/null || true
+./tests/integration/scripts/stop-all.sh
 
 # 重新启动
 ./tests/integration/scripts/start-all.sh
@@ -360,7 +385,7 @@ cd .testcode && kill $(cat pid_*) 2>/dev/null || true
 
 ### 验证码登录失败
 
-确认使用固定验证码 `666666`，检查手机号是否已注册。
+确认使用固定验证码 `123456`，检查手机号是否已注册。
 
 ### 图片上传失败
 
@@ -378,4 +403,4 @@ cd .testcode && kill $(cat pid_*) 2>/dev/null || true
 
 ---
 
-**最后更新：** 2026-06-17
+**最后更新：** 2026-06-17（E2E 基础设施简化：统一 .sln + 健康检查启动 + 一键运行）

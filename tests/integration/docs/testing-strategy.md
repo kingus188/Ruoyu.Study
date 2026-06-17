@@ -181,9 +181,9 @@
 ### 5.2 测试账户
 | 角色 | 手机号 | SMS 验证码 | 说明 |
 |------|--------|------------|------|
-| 学生 | 13800001111 | 666666 | 测试学生账号 |
-| 教师 | 13800002222 | 666666 | 测试教师账号 |
-| 管理员 | admin/$ADMIN_BOOTSTRAP_PASSWORD | N/A | 系统管理员 |
+| 学生 | 13800001111 | 123456 | 测试学生账号 |
+| 教师 | 13800002222 | 123456 | 测试教师账号 |
+| 管理员 | admin/admin123 | N/A | 系统管理员（MockIdentity） |
 
 ### 5.3 测试图片资源
 - 位置: `tests/integration/` 目录
@@ -248,14 +248,14 @@ python3 tests/integration/e2e/01-manual-assignment.py
 
 #### 6.3.2 环境准备
 ```bash
-# 1. 启动所有服务
-cd .testcode
-./start-all.sh  # Linux/Mac
-# 或
-.\scripts\start-all.ps1  # Windows
+# 一键运行 E2E（构建→启动→测试→清理）
+./tests/integration/scripts/run-e2e.sh
 
-# 2. 清理测试数据
-.\scripts\reset-data.ps1
+# 或分步操作：
+dotnet build tests/integration/Ruoyu.Study.IntegrationTests.sln --configuration Release
+./tests/integration/scripts/start-all.sh --no-build
+# ... 运行测试 ...
+./tests/integration/scripts/stop-all.sh
 ```
 
 #### 6.3.2 执行 E2E 测试
@@ -280,13 +280,13 @@ cd .testcode
 | 服务 | 端口 | 说明 |
 |------|------|------|
 | MockS3 | 8333 | Mock S3 存储服务 |
-| Identity gRPC | 5001 | 身份认证 gRPC 服务 |
-| Identity HTTP | 5002 | 身份认证 HTTP API |
+| MockIdentity | 5020 | JWT 签发 + JWKS 端点（替代真实 Identity） |
 | User Portal | 5003 | 学生门户 API |
 | Teacher Portal | 5004 | 教师门户 API |
 | Student gRPC | 5005 | 学生服务 gRPC |
 | Mistake gRPC | 5006 | 错题服务 gRPC |
 | Mistake HTTP | 5007 | 错题服务 HTTP API |
+| Admin Portal | 5021 | 管理门户 API |
 
 ## 7. 测试最佳实践
 

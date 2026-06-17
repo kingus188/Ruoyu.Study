@@ -1,86 +1,147 @@
 #!/bin/bash
+set -euo pipefail
 
-echo "=== 启动所有服务 ==="
+# =============================================================================
+# start-all.sh — 启动 E2E 测试所需的全部服务（Mock + 真实服务）
+#
+# 用法:
+#   ./tests/integration/scripts/start-all.sh           # 启动全部 7 个服务
+#   ./tests/integration/scripts/start-all.sh --no-build # 跳过构建，直接启动
+#
+# 服务列表:
+#   1. MockS3Server    :8333   S3 对象存储模拟
+#   2. MockIdentity    :5020   JWT 签发 + JWKS 端点
+#   3. Student         :5005   学生服务 (gRPC)
+#   4. Mistake         :5006/:5007  错题服务 (gRPC + HTTP)
+#   5. UserPortal      :5003   用户门户
+#   6. TeacherPortal   :5004   教师门户
+#   7. AdminPortal     :5021   管理门户
+#
+# 前置依赖: PostgreSQL (ruoyu_study_student, ruoyu_study_mistake, ruoyu_study_admin)
+# =============================================================================
 
-REPO_ROOT=$(cd $(dirname $0)/../../.. && pwd)
-TEST_DIR="$REPO_ROOT/tests/integration"
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+REPO_ROOT="$( cd "$SCRIPT_DIR/../.." && pwd )"
+TEST_DIR="$SCRIPT_DIR/.."
+LOG_DIR="$TEST_DIR/logs"
+PID_DIR="$TEST_DIR"
 
-# 创建日志目录
-mkdir -p "$TEST_DIR/logs"
+NO_BUILD=false
+if [[ "${1:-}" == "--no-build" ]]; then
+    NO_BUILD=true
+fi
 
-# 确保在后台启动各个服务
+mkdir -p "$LOG_DIR"
 
-echo "1. 启动 MockS3Server..."
-cd "$TEST_DIR/src/Ruoyu.Study.MockS3Server"
-dotnet run --urls "http://localhost:8333" > "$TEST_DIR/logs/mock_s3.log" 2>&1 &
-MOCK_S3_PID=$!
-echo "MockS3Server 已启动 (PID: $MOCK_S3_PID)"
-sleep 2
+# --- 辅助函数 ----------------------------------------------------------------
 
-echo "2. 启动 MockIdentity 服务..."
-cd "$TEST_DIR/src/Ruoyu.Study.MockIdentity"
-dotnet run --urls "http://localhost:5020" > "$TEST_DIR/logs/mock_identity.log" 2>&1 &
-MOCK_IDENTITY_PID=$!
-echo "MockIdentity 已启动 (PID: $MOCK_IDENTITY_PID)"
-sleep 2
+log() { echo "[$(date +%H:%M:%S)] $*"; }
 
-echo "3. 启动 Student 服务..."
-cd "$REPO_ROOT/src/services/ruoyu.student/src/Host"
-dotnet run --urls "http://localhost:5005" > "$TEST_DIR/logs/student.log" 2>&1 &
-STUDENT_PID=$!
-echo "Student 服务已启动 (PID: $STUDENT_PID)"
-sleep 3
+wait_for_health() {
+    local url="$1"
+    local name="$2"
+    local max_attempts="${3:-60}"
+    local attempt=1
+    while [[ $attempt -le $max_attempts ]]; do
+        if curl -s -o /dev/null -w '%{http_code}' "$url" 2>/dev/null | grep -qv '^000$'; then
+            log "  ✅ $name 已就绪 (attempt $attempt)"
+            return 0
+        fi
+        sleep 1
+        attempt=$((attempt + 1))
+    done
+    log "  ❌ $name 启动超时 (${max_attempts}s) — 查看日志: $LOG_DIR/${name,,}.log"
+    return 1
+}
 
-echo "4. 启动 Mistake 服务..."
-cd "$REPO_ROOT/src/services/ruoyu.mistake/src/Host"
-dotnet run --urls "http://localhost:5006;http://localhost:5007" --no-launch-profile > "$TEST_DIR/logs/mistake.log" 2>&1 &
-MISTAKE_PID=$!
-echo "Mistake 服务已启动 (PID: $MISTAKE_PID)"
-sleep 3
+start_service() {
+    local name="$1"
+    local pid_file="$2"
+    local log_file="$3"
+    local work_dir="$4"
+    local urls="$5"
+    shift 5
+    local extra_args="$*"
 
-echo "5. 启动 UserPortal 服务..."
-cd "$REPO_ROOT/src/user_portal/backend"
-dotnet run --urls "http://localhost:5003" > "$TEST_DIR/logs/user_portal.log" 2>&1 &
-USER_PORTAL_PID=$!
-echo "UserPortal 服务已启动 (PID: $USER_PORTAL_PID)"
-sleep 3
+    log "启动 $name ..."
+    (
+        cd "$work_dir"
+        dotnet run --urls "$urls" $extra_args > "$log_file" 2>&1 &
+        echo $! > "$pid_file"
+    )
+    local pid=$(cat "$pid_file")
+    log "  $name PID: $pid"
+}
 
-echo "6. 启动 TeacherPortal 服务..."
-cd "$REPO_ROOT/src/teacher_portal/backend"
-dotnet run --urls "http://localhost:5004" > "$TEST_DIR/logs/teacher_portal.log" 2>&1 &
-TEACHER_PORTAL_PID=$!
-echo "TeacherPortal 服务已启动 (PID: $TEACHER_PORTAL_PID)"
-sleep 3
+# --- 前置检查 ----------------------------------------------------------------
 
-echo "7. 启动 AdminPortal 服务..."
-cd "$REPO_ROOT/src/admin_portal/backend"
-dotnet run --urls "http://localhost:5021" > "$TEST_DIR/logs/admin_portal.log" 2>&1 &
-ADMIN_PORTAL_PID=$!
-echo "AdminPortal 服务已启动 (PID: $ADMIN_PORTAL_PID)"
-sleep 3
+log "=== 启动 E2E 测试环境 ==="
 
-# 保存 PID 到文件
-echo "$MOCK_S3_PID" > "$TEST_DIR/pid_mock_s3"
-echo "$MOCK_IDENTITY_PID" > "$TEST_DIR/pid_mock_identity"
-echo "$STUDENT_PID" > "$TEST_DIR/pid_student"
-echo "$MISTAKE_PID" > "$TEST_DIR/pid_mistake"
-echo "$USER_PORTAL_PID" > "$TEST_DIR/pid_user_portal"
-echo "$TEACHER_PORTAL_PID" > "$TEST_DIR/pid_teacher_portal"
-echo "$ADMIN_PORTAL_PID" > "$TEST_DIR/pid_admin_portal"
+if [[ "$NO_BUILD" == false ]]; then
+    log "构建解决方案..."
+    dotnet build "$TEST_DIR/Ruoyu.Study.IntegrationTests.sln" --configuration Release 2>&1 | tail -3
+fi
 
-echo ""
-echo "=== 所有服务已启动！"
-echo ""
-echo "日志目录: $TEST_DIR/logs"
-echo ""
-echo "服务状态："
-echo "MockS3: http://localhost:8333"
-echo "MockIdentity: http://localhost:5020"
-echo "Student: http://localhost:5005"
-echo "Mistake: http://localhost:5006, http://localhost:5007"
-echo "UserPortal: http://localhost:5003"
-echo "TeacherPortal: http://localhost:5004"
-echo "AdminPortal: http://localhost:5021"
-echo ""
-echo "要停止服务，请运行："
-echo "  cd $TEST_DIR && kill \$(cat pid_*) 2>/dev/null || true"
+# 检查端口是否被占用
+PORTS=(8333 5020 5005 5006 5007 5003 5004 5021)
+for port in "${PORTS[@]}"; do
+    if lsof -i ":$port" -sTCP:LISTEN >/dev/null 2>&1; then
+        log "❌ 端口 $port 已被占用，请先运行 stop-all.sh 或手动释放端口"
+        exit 1
+    fi
+done
+
+# --- 启动服务 ----------------------------------------------------------------
+
+# 1. MockS3Server
+start_service "MockS3" "$PID_DIR/pid_mock_s3" "$LOG_DIR/mock_s3.log" \
+    "$TEST_DIR/src/Ruoyu.Study.MockS3Server" "http://localhost:8333"
+wait_for_health "http://localhost:8333/health" "MockS3" 30 || exit 1
+
+# 2. MockIdentity
+start_service "MockIdentity" "$PID_DIR/pid_mock_identity" "$LOG_DIR/mock_identity.log" \
+    "$TEST_DIR/src/Ruoyu.Study.MockIdentity" "http://localhost:5020"
+wait_for_health "http://localhost:5020/.well-known/jwks.json" "MockIdentity" 30 || exit 1
+
+# 3. Student (gRPC :5005)
+start_service "Student" "$PID_DIR/pid_student" "$LOG_DIR/student.log" \
+    "$REPO_ROOT/src/services/ruoyu.student/src/Host" "http://localhost:5005"
+wait_for_health "http://localhost:5005" "Student" 60 || exit 1
+
+# 4. Mistake (gRPC :5006 + HTTP :5007)
+start_service "Mistake" "$PID_DIR/pid_mistake" "$LOG_DIR/mistake.log" \
+    "$REPO_ROOT/src/services/ruoyu.mistake/src/Host" \
+    "http://localhost:5006;http://localhost:5007" "--no-launch-profile"
+wait_for_health "http://localhost:5007" "Mistake" 60 || exit 1
+
+# 5. UserPortal
+start_service "UserPortal" "$PID_DIR/pid_user_portal" "$LOG_DIR/user_portal.log" \
+    "$REPO_ROOT/src/user_portal/backend/WebApi" "http://localhost:5003"
+wait_for_health "http://localhost:5003" "UserPortal" 60 || exit 1
+
+# 6. TeacherPortal
+start_service "TeacherPortal" "$PID_DIR/pid_teacher_portal" "$LOG_DIR/teacher_portal.log" \
+    "$REPO_ROOT/src/teacher_portal/backend/TeacherWebApi" "http://localhost:5004"
+wait_for_health "http://localhost:5004" "TeacherPortal" 60 || exit 1
+
+# 7. AdminPortal
+start_service "AdminPortal" "$PID_DIR/pid_admin_portal" "$LOG_DIR/admin_portal.log" \
+    "$REPO_ROOT/src/admin_portal/backend/Admin.WebApi" "http://localhost:5021"
+wait_for_health "http://localhost:5021" "AdminPortal" 60 || exit 1
+
+# --- 汇总 --------------------------------------------------------------------
+
+log ""
+log "=== 全部服务已就绪 ==="
+log ""
+log "服务地址:"
+log "  MockS3:       http://localhost:8333"
+log "  MockIdentity: http://localhost:5020"
+log "  Student:      http://localhost:5005 (gRPC)"
+log "  Mistake:      http://localhost:5006 (gRPC), http://localhost:5007 (HTTP)"
+log "  UserPortal:   http://localhost:5003"
+log "  TeacherPortal:http://localhost:5004"
+log "  AdminPortal:  http://localhost:5021"
+log ""
+log "日志目录: $LOG_DIR/"
+log "停止服务: $SCRIPT_DIR/stop-all.sh"
