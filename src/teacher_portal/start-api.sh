@@ -7,13 +7,14 @@ IMAGE_NAME="ruoyu.teacher.api:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-teacher-api"
 NETWORK_NAME="ruoyu-net"
 LISTEN_URL="http://+:5004"
-ADMIN_API_KEY=""
 
 IDENTITY_GRPC_ADDR="ruoyu-identity:5001"
 IDENTITY_HTTP_ADDR="ruoyu-identity:5002"
+IDENTITY_APP_ID=""
+IDENTITY_APP_SECRET=""
 STUDENT_GRPC_ADDR="ruoyu-student:5005"
 MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"
-
+ADMIN_API_KEY=""
 DEPLOYMENT_BASE_PATH="/teacher"
 
 POSTGRES_HOST="ruoyu-postgres"
@@ -22,25 +23,7 @@ POSTGRES_DB="ruoyu_teacher"
 POSTGRES_USER="postgres"
 POSTGRES_PASSWORD="postgres"
 
-IDENTITY_APP_ID=""
-IDENTITY_APP_SECRET=""
-if [ -z "$IDENTITY_APP_ID" ] || [ -z "$IDENTITY_APP_SECRET" ]; then
-    echo "ERROR: IDENTITY_APP_ID and IDENTITY_APP_SECRET must be set."
-    echo "Register an app in Identity service and configure these values."
-    exit 1
-fi
-
-if [ -z "$ADMIN_API_KEY" ]; then
-    echo "WARNING: ADMIN_API_KEY is not set. Admin API will be unavailable."
-fi
-
-if [ -z "$POSTGRES_PASSWORD" ]; then
-    echo "ERROR: POSTGRES_PASSWORD must be set."
-    exit 1
-fi
-
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
-
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
     docker stop "$CONTAINER_NAME"

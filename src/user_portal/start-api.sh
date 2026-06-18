@@ -14,12 +14,8 @@ STUDENT_GRPC_ADDR="ruoyu-student:5005"
 MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"
 TEACHER_API_ADDR="ruoyu-teacher-api:5004"
 TEACHER_ADMIN_API_KEY=""
-if [ -z "$TEACHER_ADMIN_API_KEY" ]; then
-    echo "WARNING: TEACHER_ADMIN_API_KEY is not set. Teacher check will be unavailable."
-fi
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
-
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
     docker stop "$CONTAINER_NAME"
