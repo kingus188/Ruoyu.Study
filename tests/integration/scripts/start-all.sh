@@ -84,10 +84,22 @@ if [[ "$NO_BUILD" == false ]]; then
     dotnet build "$TEST_DIR/Ruoyu.Study.IntegrationTests.sln" --configuration Release 2>&1 | tail -3
 fi
 
-# 检查端口是否被占用
+# 检查端口是否被占用（跨平台：Mac/Linux 用 lsof，Windows/Git Bash 用 netstat）
 PORTS=(8333 5020 5005 5006 5007 5003 5004 5021)
+check_port() {
+    local port="$1"
+    if command -v lsof >/dev/null 2>&1; then
+        lsof -i ":$port" -sTCP:LISTEN >/dev/null 2>&1
+    elif command -v netstat >/dev/null 2>&1; then
+        # Windows/Git Bash: netstat 返回 LISTENING 状态
+        netstat -an 2>/dev/null | grep -E "[:.]$port\b" | grep -i "LISTEN" >/dev/null 2>&1
+    else
+        # Fallback: try to connect via Python
+        python3 -c "import socket; s=socket.socket(); s.settimeout(0.5); sys.exit(0 if s.connect_ex(('127.0.0.1', $port))==0 else 1)" 2>/dev/null
+    fi
+}
 for port in "${PORTS[@]}"; do
-    if lsof -i ":$port" -sTCP:LISTEN >/dev/null 2>&1; then
+    if check_port "$port"; then
         log "❌ 端口 $port 已被占用，请先运行 stop-all.sh 或手动释放端口"
         exit 1
     fi

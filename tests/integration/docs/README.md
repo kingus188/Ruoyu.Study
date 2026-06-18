@@ -73,14 +73,28 @@ E2E 测试基础设施正在进行 Mock 化重构，主要变更如下：
 
 运行 E2E 测试前，确保本地已安装：
 
-| 依赖 | 版本 | 验证命令 |
-|------|------|---------|
-| .NET SDK | 8.0+ | `dotnet --version` |
-| Node.js | 20.19+ | `node --version` |
-| Python 3 | 3.8+ | `python3 --version` |
-| sqlite3 | 3.x | `sqlite3 --version` |
-| grpcurl | 1.9+ | `grpcurl --version` |
-| npm | 9+ | `npm --version` |
+| 依赖 | 版本 | 验证命令 | 说明 |
+|------|------|---------|------|
+| .NET SDK | 8.0+ | `dotnet --version` | 必需 |
+| Node.js | 20.19+ | `node --version` | 必需 |
+| Python 3 | 3.8+ | `python3 --version` | 必需（含内置 sqlite3 模块） |
+| grpcurl | 1.9+ | `grpcurl --version` | 必需 |
+| npm | 9+ | `npm --version` | 必需 |
+| Bash | 4+ | `bash --version` | Mac 自带；Windows 需 Git Bash 或 WSL |
+
+### 跨平台支持
+
+E2E 测试支持 **macOS** 和 **Windows** 两种环境：
+
+| 平台 | 执行方式 | 说明 |
+|------|---------|------|
+| macOS | Terminal 直接运行 | 原生支持所有命令 |
+| Windows | Git Bash 或 WSL | 推荐 WSL 以获得最佳兼容性；Git Bash 也可用 |
+
+**无需安装的外部工具**：
+- ~~PostgreSQL~~ — 已移除依赖，所有服务使用 SQLite
+- ~~sqlite3 CLI~~ — 使用 Python 内置 `sqlite3` 模块，无需额外安装
+- ~~psql~~ — 已移除依赖
 
 ### Mock 环境（无需外部依赖）
 
@@ -104,13 +118,16 @@ E2E 测试**不依赖 PostgreSQL**，所有服务使用 SQLite（通过 `ASPNETC
 | AdminPortal | `src/admin_portal/backend/Admin.WebApi/data/admin.db` | SQLite，启动时 EnsureCreated 自动建表 |
 | TeacherPortal | `src/teacher_portal/backend/TeacherWebApi/data/sqlite/ruoyu_teacher.db` | SQLite（默认即 SQLite） |
 
+**SQLite 路径使用相对路径**（如 `Data Source=data/student.db`），基准目录为服务启动时的工作目录（即各服务的 `Host/` 目录）。`start-all.sh` 在启动每个服务前会 `cd` 到对应目录，确保相对路径正确解析。跨平台兼容（`/` 分隔符在 Windows 上也能被 SQLite 正确识别）。
+
 业务系统的 PostgreSQL 数据库完全不被测试触碰，零数据风险。
 
 ### 环境变量
 
-E2E 测试不再需要配置 `DB_USER` 等 PostgreSQL 连接参数。`start-all.sh` 会自动：
-1. 设置 `ASPNETCORE_ENVIRONMENT=Testing` 让服务读取 `appsettings.Testing.json`
-2. 启动前清理旧的 SQLite 文件（确保干净状态）
+E2E 测试不需要配置任何数据库连接参数。`start-all.sh` 会自动：
+1. 设置 `ASPNETCORE_ENVIRONMENT=Testing` 让服务读取 `appsettings.Testing.json`（Student/Mistake/AdminPortal）
+2. 启动前创建 SQLite 目录并清理旧的 `.db` 文件（确保干净状态）
+3. TeacherPortal 默认使用 SQLite（appsettings.json 已配置），无需 Testing 环境
 
 ## 快速开始
 

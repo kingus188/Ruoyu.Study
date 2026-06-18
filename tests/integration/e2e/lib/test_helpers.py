@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import uuid
+import sqlite3
 
 SERVICES = {
     "mock_s3": "http://localhost:8333",
@@ -364,10 +365,38 @@ def get_pending_reviews(teacher_token, page=1, page_size=20, **kwargs):
                 headers={"Authorization": f"Bearer {teacher_token}"})
 
 
-def clean_db():
-    """Clean test data via sqlite3 (E2E services run with ASPNETCORE_ENVIRONMENT=Testing,
-    which uses SQLite files defined in appsettings.Testing.json).
+def _sqlite_delete(db_path, statements):
+    """Execute DELETE statements on a SQLite DB using Python's built-in sqlite3 module.
 
+    Uses Python's stdlib sqlite3 — no external sqlite3 CLI dependency.
+    Works cross-platform (Windows/Mac/Linux) without extra installs.
+    """
+    if not os.path.exists(db_path):
+        return
+    try:
+        conn = sqlite3.connect(db_path)
+        try:
+            cur = conn.cursor()
+            for stmt in statements:
+                try:
+                    cur.execute(stmt)
+                except sqlite3.OperationalError:
+                    # Table may not exist yet (fresh DB) — skip
+                    pass
+            conn.commit()
+        finally:
+            conn.close()
+    except sqlite3.Error as e:
+        print(f"  [warn] clean_db: failed to clean {db_path}: {e}", file=sys.stderr)
+
+
+def clean_db():
+    """Clean test data via Python sqlite3 module (E2E services run with
+    ASPNETCORE_ENVIRONMENT=Testing, which uses SQLite files defined in
+    appsettings.Testing.json).
+
+    Uses Python's built-in sqlite3 — no external sqlite3 CLI required.
+    Cross-platform compatible (Windows/Mac/Linux).
     Business PostgreSQL databases are never touched — zero data risk.
     """
     repo_root = _find_repo_root()
@@ -378,36 +407,28 @@ def clean_db():
     }
 
     # Student DB: clear all test tables
-    student_db = sqlite_paths["student"]
-    if os.path.exists(student_db):
-        run_cmd(
-            f'sqlite3 "{student_db}" '
-            '"DELETE FROM image_fingerprint; '
-            'DELETE FROM image_upload_record; '
-            'DELETE FROM check_in_item; '
-            'DELETE FROM check_in; '
-            'DELETE FROM student_open_subjects; '
-            'DELETE FROM student_user_mapping; '
-            'DELETE FROM student_profile;" 2>&1'
-        )
+    _sqlite_delete(sqlite_paths["student"], [
+        "DELETE FROM image_fingerprint",
+        "DELETE FROM image_upload_record",
+        "DELETE FROM check_in_item",
+        "DELETE FROM check_in",
+        "DELETE FROM student_open_subjects",
+        "DELETE FROM student_user_mapping",
+        "DELETE FROM student_profile",
+    ])
 
     # Mistake DB: clear all test tables
-    mistake_db = sqlite_paths["mistake"]
-    if os.path.exists(mistake_db):
-        run_cmd(
-            f'sqlite3 "{mistake_db}" '
-            '"DELETE FROM mistake_practice; '
-            'DELETE FROM process_log; '
-            'DELETE FROM mistake_item;" 2>&1'
-        )
+    _sqlite_delete(sqlite_paths["mistake"], [
+        "DELETE FROM mistake_practice",
+        "DELETE FROM process_log",
+        "DELETE FROM mistake_item",
+    ])
 
     # Teacher DB: clear teacher accounts and subjects
-    teacher_db = sqlite_paths["teacher"]
-    if os.path.exists(teacher_db):
-        run_cmd(
-            f'sqlite3 "{teacher_db}" '
-            '"DELETE FROM teacher_subjects; DELETE FROM teacher_accounts;" 2>&1'
-        )
+    _sqlite_delete(sqlite_paths["teacher"], [
+        "DELETE FROM teacher_subjects",
+        "DELETE FROM teacher_accounts",
+    ])
 
 
 def clean_oss():
