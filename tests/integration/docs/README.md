@@ -78,7 +78,7 @@ E2E 测试基础设施正在进行 Mock 化重构，主要变更如下：
 | .NET SDK | 8.0+ | `dotnet --version` |
 | Node.js | 20.19+ | `node --version` |
 | Python 3 | 3.8+ | `python3 --version` |
-| PostgreSQL | 15+ | `psql --version` |
+| sqlite3 | 3.x | `sqlite3 --version` |
 | grpcurl | 1.9+ | `grpcurl --version` |
 | npm | 9+ | `npm --version` |
 
@@ -93,25 +93,24 @@ E2E 测试基础设施正在进行 Mock 化重构，主要变更如下：
 
 无需 PostgreSQL、MinIO、Identity Server。详见 [AI 集成测试指南](./ai-integration-test-guide.md)。
 
-### PostgreSQL 数据库
+### 数据库说明
 
-需要以下 3 个数据库已创建：
+E2E 测试**不依赖 PostgreSQL**，所有服务使用 SQLite（通过 `ASPNETCORE_ENVIRONMENT=Testing` 激活 `appsettings.Testing.json`）：
 
-```
-ruoyu_study_student   -- 学生服务数据库
-ruoyu_study_mistake   -- 错题服务数据库
-ruoyu_study_admin     -- 管理后台数据库
-```
+| 服务 | 测试数据库路径 | 说明 |
+|------|---------------|------|
+| Student | `src/services/ruoyu.student/src/Host/data/student.db` | SQLite，启动时 EnsureCreated 自动建表 |
+| Mistake | `src/services/ruoyu.mistake/src/Host/data/mistake.db` | SQLite，启动时 EnsureCreated 自动建表 |
+| AdminPortal | `src/admin_portal/backend/Admin.WebApi/data/admin.db` | SQLite，启动时 EnsureCreated 自动建表 |
+| TeacherPortal | `src/teacher_portal/backend/TeacherWebApi/data/sqlite/ruoyu_teacher.db` | SQLite（默认即 SQLite） |
 
-Teacher Portal 使用 SQLite（`teacher_portal/backend/data/sqlite/ruoyu_teacher.db`），无需额外配置。
+业务系统的 PostgreSQL 数据库完全不被测试触碰，零数据风险。
 
 ### 环境变量
 
-| 变量 | 默认值 | 说明 |
-|------|--------|------|
-| `DB_USER` | `phil` | PostgreSQL 用户名 |
-
-如果你的 PostgreSQL 用户名不是 `phil`，需要设置 `export DB_USER=你的用户名`。
+E2E 测试不再需要配置 `DB_USER` 等 PostgreSQL 连接参数。`start-all.sh` 会自动：
+1. 设置 `ASPNETCORE_ENVIRONMENT=Testing` 让服务读取 `appsettings.Testing.json`
+2. 启动前清理旧的 SQLite 文件（确保干净状态）
 
 ## 快速开始
 
@@ -263,16 +262,18 @@ MockIdentity 签发的 JWT：
 
 | 函数 | 说明 |
 |------|------|
-| `clean_db()` | 清理 PostgreSQL 中的测试数据 |
+| `clean_db()` | 清理 SQLite 测试数据库中的数据（通过 sqlite3 命令） |
 | `clean_oss()` | 清理 MockS3 中的测试文件 |
 | `clean_all()` | 清理数据库 + OSS |
 
 ### 数据库查询
 
-| 函数 | 说明 |
-|------|------|
-| `psql_student(query)` | 查询学生数据库 |
-| `psql_mistake(query)` | 查询错题数据库 |
+E2E 测试通过 gRPC/HTTP 接口查询服务状态，不直接访问数据库。如需调试，可手动用 sqlite3 查询：
+
+```bash
+sqlite3 src/services/ruoyu.student/src/Host/data/student.db "SELECT * FROM image_upload_record;"
+sqlite3 src/services/ruoyu.mistake/src/Host/data/mistake.db "SELECT * FROM mistake_item;"
+```
 
 ### 测试结果
 
@@ -415,4 +416,4 @@ lsof -i :5005
 
 ---
 
-**最后更新：** 2026-06-17（E2E 基础设施简化：统一 .sln + 健康检查启动 + 一键运行）
+**最后更新：** 2026-06-18（E2E 测试切换到 SQLite，移除 PostgreSQL 依赖）

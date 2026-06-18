@@ -17,7 +17,8 @@ set -euo pipefail
 #   6. TeacherPortal   :5004   教师门户
 #   7. AdminPortal     :5021   管理门户
 #
-# 前置依赖: PostgreSQL (ruoyu_study_student, ruoyu_study_mistake, ruoyu_study_admin)
+# 数据库: 所有服务使用 SQLite（通过 ASPNETCORE_ENVIRONMENT=Testing 激活
+#         appsettings.Testing.json），不依赖 PostgreSQL，业务数据零风险。
 # =============================================================================
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
@@ -92,6 +93,33 @@ for port in "${PORTS[@]}"; do
     fi
 done
 
+# --- 清理旧 SQLite 文件（确保干净状态）----------------------------------------
+# 服务以 ASPNETCORE_ENVIRONMENT=Testing 启动，使用 appsettings.Testing.json
+# 中的 SQLite 连接字符串（相对路径 data/xxx.db）。启动前创建目录并删除旧 .db 文件，
+# 让 EnsureCreated 重建空库。
+log "清理旧 SQLite 测试数据库..."
+SQLITE_DIRS=(
+    "$REPO_ROOT/src/services/ruoyu.student/src/Host/data"
+    "$REPO_ROOT/src/services/ruoyu.mistake/src/Host/data"
+    "$REPO_ROOT/src/admin_portal/backend/Admin.WebApi/data"
+    "$REPO_ROOT/src/teacher_portal/backend/TeacherWebApi/data/sqlite"
+)
+SQLITE_PATHS=(
+    "$REPO_ROOT/src/services/ruoyu.student/src/Host/data/student.db"
+    "$REPO_ROOT/src/services/ruoyu.mistake/src/Host/data/mistake.db"
+    "$REPO_ROOT/src/admin_portal/backend/Admin.WebApi/data/admin.db"
+    "$REPO_ROOT/src/teacher_portal/backend/TeacherWebApi/data/sqlite/ruoyu_teacher.db"
+)
+for dir_path in "${SQLITE_DIRS[@]}"; do
+    mkdir -p "$dir_path"
+done
+for db_path in "${SQLITE_PATHS[@]}"; do
+    if [[ -f "$db_path" ]]; then
+        rm -f "$db_path"
+        log "  已删除: $db_path"
+    fi
+done
+
 # --- 启动服务 ----------------------------------------------------------------
 
 # 1. MockS3Server
@@ -104,15 +132,25 @@ start_service "MockIdentity" "$PID_DIR/pid_mock_identity" "$LOG_DIR/mock_identit
     "$TEST_DIR/src/Ruoyu.Study.MockIdentity" "http://localhost:5020"
 wait_for_health "http://localhost:5020/.well-known/jwks.json" "MockIdentity" 30 || exit 1
 
-# 3. Student (gRPC :5005)
-start_service "Student" "$PID_DIR/pid_student" "$LOG_DIR/student.log" \
-    "$REPO_ROOT/src/services/ruoyu.student/src/Host" "http://localhost:5005"
+# 3. Student (gRPC :5005) — 使用 Testing 环境走 SQLite
+# --no-launch-profile 避免 launchSettings.json 中 ASPNETCORE_ENVIRONMENT=Development 覆盖
+log "启动 Student ..."
+(
+    cd "$REPO_ROOT/src/services/ruoyu.student/src/Host"
+    ASPNETCORE_ENVIRONMENT=Testing dotnet run --urls "http://localhost:5005" --no-launch-profile > "$LOG_DIR/student.log" 2>&1 &
+    echo $! > "$PID_DIR/pid_student"
+)
+log "  Student PID: $(cat "$PID_DIR/pid_student")"
 wait_for_health "http://localhost:5005" "Student" 60 || exit 1
 
-# 4. Mistake (gRPC :5006 + HTTP :5007)
-start_service "Mistake" "$PID_DIR/pid_mistake" "$LOG_DIR/mistake.log" \
-    "$REPO_ROOT/src/services/ruoyu.mistake/src/Host" \
-    "http://localhost:5006;http://localhost:5007" "--no-launch-profile"
+# 4. Mistake (gRPC :5006 + HTTP :5007) — 使用 Testing 环境走 SQLite
+log "启动 Mistake ..."
+(
+    cd "$REPO_ROOT/src/services/ruoyu.mistake/src/Host"
+    ASPNETCORE_ENVIRONMENT=Testing dotnet run --urls "http://localhost:5006;http://localhost:5007" --no-launch-profile > "$LOG_DIR/mistake.log" 2>&1 &
+    echo $! > "$PID_DIR/pid_mistake"
+)
+log "  Mistake PID: $(cat "$PID_DIR/pid_mistake")"
 wait_for_health "http://localhost:5007" "Mistake" 60 || exit 1
 
 # 5. UserPortal
@@ -137,13 +175,14 @@ log "启动 TeacherPortal ..."
 log "  TeacherPortal PID: $(cat "$PID_DIR/pid_teacher_portal")"
 wait_for_health "http://localhost:5004" "TeacherPortal" 60 || exit 1
 
-# 7. AdminPortal
+# 7. AdminPortal — 使用 Testing 环境走 SQLite
 # AdminPortal 用 ConfigureKestrel 硬绑定端口（从 AdminApi:Port 配置读取，默认 5020），
 # --urls 参数无效，需用环境变量 AdminApi__Port 覆盖为 5021 避免与 MockIdentity(5020) 冲突
+# --no-launch-profile 避免 launchSettings.json 中 ASPNETCORE_ENVIRONMENT=Development 覆盖
 log "启动 AdminPortal ..."
 (
     cd "$REPO_ROOT/src/admin_portal/backend/Admin.WebApi"
-    AdminApi__Port=5021 dotnet run --urls "http://localhost:5021" > "$LOG_DIR/admin_portal.log" 2>&1 &
+    ASPNETCORE_ENVIRONMENT=Testing AdminApi__Port=5021 dotnet run --urls "http://localhost:5021" --no-launch-profile > "$LOG_DIR/admin_portal.log" 2>&1 &
     echo $! > "$PID_DIR/pid_admin_portal"
 )
 log "  AdminPortal PID: $(cat "$PID_DIR/pid_admin_portal")"

@@ -365,30 +365,44 @@ def get_pending_reviews(teacher_token, page=1, page_size=20, **kwargs):
 
 
 def clean_db():
-    """Clean test data via direct DB access (PostgreSQL + SQLite).
+    """Clean test data via sqlite3 (E2E services run with ASPNETCORE_ENVIRONMENT=Testing,
+    which uses SQLite files defined in appsettings.Testing.json).
 
-    The previous gRPC-based cleanup (CleanTestData) doesn't exist in any service,
-    so leftover data accumulated across test runs and caused inter-test interference
-    (e.g., Test 01 finding 2 pending mistake items instead of 1).
+    Business PostgreSQL databases are never touched — zero data risk.
     """
     repo_root = _find_repo_root()
-    teacher_db = os.path.join(repo_root, "src/teacher_portal/backend/TeacherWebApi/data/sqlite/ruoyu_teacher.db")
+    sqlite_paths = {
+        "student": os.path.join(repo_root, "src/services/ruoyu.student/src/Host/data/student.db"),
+        "mistake": os.path.join(repo_root, "src/services/ruoyu.mistake/src/Host/data/mistake.db"),
+        "teacher": os.path.join(repo_root, "src/teacher_portal/backend/TeacherWebApi/data/sqlite/ruoyu_teacher.db"),
+    }
 
-    # PostgreSQL: Student DB
-    run_cmd(
-        'psql -h localhost -p 5432 -U phil -d ruoyu_study_student '
-        '-c "TRUNCATE TABLE image_upload_record, image_fingerprint, '
-        'student_profile, student_user_mapping, '
-        'check_in, check_in_item, student_open_subjects CASCADE;" 2>&1'
-    )
+    # Student DB: clear all test tables
+    student_db = sqlite_paths["student"]
+    if os.path.exists(student_db):
+        run_cmd(
+            f'sqlite3 "{student_db}" '
+            '"DELETE FROM image_fingerprint; '
+            'DELETE FROM image_upload_record; '
+            'DELETE FROM check_in_item; '
+            'DELETE FROM check_in; '
+            'DELETE FROM student_open_subjects; '
+            'DELETE FROM student_user_mapping; '
+            'DELETE FROM student_profile;" 2>&1'
+        )
 
-    # PostgreSQL: Mistake DB
-    run_cmd(
-        'psql -h localhost -p 5432 -U phil -d ruoyu_study_mistake '
-        '-c "TRUNCATE TABLE mistake_item, mistake_practice, process_log CASCADE;" 2>&1'
-    )
+    # Mistake DB: clear all test tables
+    mistake_db = sqlite_paths["mistake"]
+    if os.path.exists(mistake_db):
+        run_cmd(
+            f'sqlite3 "{mistake_db}" '
+            '"DELETE FROM mistake_practice; '
+            'DELETE FROM process_log; '
+            'DELETE FROM mistake_item;" 2>&1'
+        )
 
-    # SQLite: Teacher DB
+    # Teacher DB: clear teacher accounts and subjects
+    teacher_db = sqlite_paths["teacher"]
     if os.path.exists(teacher_db):
         run_cmd(
             f'sqlite3 "{teacher_db}" '
