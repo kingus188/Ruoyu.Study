@@ -7,8 +7,8 @@
   {
     "id": "REVIEW-01",
     "depends_on": [],
-    "action": "评审 StudentManagementGrpcServiceImpl.cs 中 AnalyzeUploadRecord 方法：确认参数校验（record_id 格式）、记录查询、无图片处理、分析器调用、响应构造、异常处理逻辑与 DESIGN 数据流一致；确认不修改记录状态、不调用 Mistake 服务。",
-    "files": ["src/Service/StudentManagementGrpcServiceImpl.cs"],
+    "action": "评审 StudentLearningServiceImpl.cs 中 AnalyzeUploadRecord 方法：确认参数校验（record_id 格式）、记录查询、无图片处理、分析器调用、响应构造、异常处理逻辑与 DESIGN 数据流一致；确认不修改记录状态、不调用 Mistake 服务。",
+    "files": ["src/Service/StudentLearningServiceImpl.cs"],
     "acceptance": "dotnet build；代码走查流程与 DESIGN 一致。",
     "notes": "重点关注与 Worker 的区别：不修改状态、不提交错题。"
   },

@@ -6,7 +6,7 @@
 
 **用户故事 1（自动创建错题）**：当 VL 分析完成并得到分组结果后，Worker 逐组调用 `IMistakeSubmitter.SubmitMistakeUploadAsync`，将学科、年级、图片路径、备注等信息提交到 Mistake 服务，由 Mistake 服务创建错题条目。
 
-**用户故事 2（幂等保证）**：当网络抖动或 Worker 重试导致同一 `sourceUploadId` 被多次提交时，Mistake 服务基于 `source_upload_id` 检查已存在的 mistake_item，直接返回现有列表而不重复创建。
+**用户故事 2（一个上传记录对应多道错题）**：当学生上传包含多张不同错题图片的记录时，VL 分析器按题目分组，Worker 逐组提交到 Mistake 服务，每个分组创建一个独立的错题条目，这些错题条目共享同一个 source_upload_id。
 
 ## 功能要求清单（可独立测试）
 
@@ -15,7 +15,7 @@
 - [x] FR-03 `GrpcMistakeSubmitter` 通过 `MistakeGrpcServiceClient` 调用 `SubmitMistakeUpload` RPC。
 - [x] FR-04 请求消息 `SubmitMistakeUploadRequest` 包含 `student_id`、`subject`、`grade`、`image_paths`、`comments`、`source_upload_id`。
 - [x] FR-05 响应消息 `SubmitMistakeUploadResponse` 包含 `success`、`error_message`、`created_item_ids`。
-- [x] FR-06 同一 `source_upload_id` 多次调用不会重复创建错题（Mistake 服务端幂等保证）。
+- [x] FR-06 每次调用创建一个新的错题条目，同一 `source_upload_id` 可对应多个错题条目（一个上传记录可包含多道不同错题）。
 - [x] FR-07 gRPC 调用失败时抛出异常，由 Worker 捕获并记录日志。
 - [x] FR-08 `comments` 为 null 时传空字符串给 Mistake 服务。
 
@@ -26,7 +26,7 @@
 - AC-FR-03：`GrpcMistakeSubmitter` 调用 `_client.SubmitMistakeUploadAsync(request, cancellationToken: ct)`。
 - AC-FR-04：请求消息字段与 Proto 定义一致。
 - AC-FR-05：响应消息的 `Success == true` 时，`CreatedItemIds` 非空。
-- AC-FR-06：同一 `sourceUploadId` 第二次调用时，Mistake 服务返回已存在的 item ID 列表（不创建新条目）。
+- AC-FR-06：同一 `sourceUploadId` 的多次调用每次都创建新的错题条目，返回新创建的 item ID。
 - AC-FR-07：gRPC 调用抛出 `RpcException` 时，异常向上传播到 Worker。
 - AC-FR-08：`comments` 为 null 时，`request.Comments == ""`。
 

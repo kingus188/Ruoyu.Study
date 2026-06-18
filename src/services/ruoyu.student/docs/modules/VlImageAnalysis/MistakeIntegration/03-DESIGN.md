@@ -134,8 +134,8 @@ public GrpcMistakeSubmitter(MistakeGrpcService.MistakeGrpcServiceClient client)
    - `SourceUploadId = sourceUploadId`
 3. 调用 `_client.SubmitMistakeUploadAsync(request, cancellationToken: cancellationToken)`。
 4. Mistake 服务端接收请求：
-   - 检查 `source_upload_id` 是否已存在 mistake_item → 若存在则直接返回现有列表（幂等）。
    - 创建新的 mistake_item → 返回 `success=true` 和 `created_item_ids`。
+   - 同一 `source_upload_id` 可对应多个 mistake_item（一个上传记录可包含多道不同错题）。
 5. 返回 `SubmitMistakeUploadResponse` 给 Worker。
 
 ### 调用链

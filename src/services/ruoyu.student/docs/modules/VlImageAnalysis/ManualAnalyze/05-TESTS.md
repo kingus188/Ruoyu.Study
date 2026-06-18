@@ -1,6 +1,6 @@
 # ManualAnalyze — 测试计划 (TESTS)
 
-测试工具：`xUnit + Moq`。当前无独立测试文件（`StudentManagementGrpcServiceImplTests.cs` 未创建），以下测试场景待实现。
+测试工具：`xUnit + Moq`。测试文件：`src/Tests/GrpcService/AnalyzeUploadRecordTests.cs`。
 
 ## 单元测试 — Given-When-Then 格式
 

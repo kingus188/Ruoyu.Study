@@ -103,6 +103,9 @@ service StudentLearningGrpcService {
   rpc StageImage(StageImageRequest) returns (StageImageResponse);
   rpc GetPresignedUrl(GetPresignedUrlRequest) returns (PresignedUrlResponse);
   rpc MigrateImagesToMistake(MigrateImagesToMistakeRequest) returns (MigrateImagesToMistakeResponse);
+
+  // VL 分析（手动触发，用于调试和预览）
+  rpc AnalyzeUploadRecord(AnalyzeUploadRecordRequest) returns (AnalyzeUploadRecordResponse);
 }
 
 
@@ -431,4 +434,25 @@ message MigrateImageResult {
 
 message MigrateImagesToMistakeResponse {
   repeated MigrateImageResult results = 1;
+}
+
+// ========== VL Analysis Messages ==========
+
+message AnalyzeUploadRecordRequest {
+  string record_id = 1;
+}
+
+message AnalyzeImageGroup {
+  repeated int32 image_indices = 1;
+  int32 subject = 2;
+  int32 grade = 3;
+  string description = 4;
+}
+
+message AnalyzeUploadRecordResponse {
+  bool success = 1;
+  string error_message = 2;
+  string raw_response = 3;
+  repeated AnalyzeImageGroup groups = 4;
+  bool skipped = 5;
 }

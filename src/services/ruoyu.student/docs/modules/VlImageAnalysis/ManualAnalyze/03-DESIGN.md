@@ -6,7 +6,7 @@
 src/services/ruoyu.student/
 ├── src/
 │   ├── Service/
-│   │   └── StudentManagementGrpcServiceImpl.cs  # AnalyzeUploadRecord 实现
+│   │   └── StudentLearningServiceImpl.cs        # AnalyzeUploadRecord 实现
 │   ├── Host/Services/VlImageAnalysis/
 │   │   └── VlUploadAnalyzer.cs                  # 分析器实现（共享）
 │   └── Contract/Protos/
@@ -52,7 +52,7 @@ message AnalyzeUploadRecordResponse {
 ### 服务方法签名
 
 ```csharp
-// src/Service/StudentManagementGrpcServiceImpl.cs
+// src/Service/StudentLearningServiceImpl.cs
 public override async Task<AnalyzeUploadRecordResponse> AnalyzeUploadRecord(
     AnalyzeUploadRecordRequest request,
     ServerCallContext context)
@@ -62,7 +62,7 @@ public override async Task<AnalyzeUploadRecordResponse> AnalyzeUploadRecord(
 
 ```csharp
 // 构造函数中的相关依赖
-public StudentManagementGrpcServiceImpl(
+public StudentLearningServiceImpl(
     ...
     IImageUploadRecordRepository uploadRecordRepository,
     ...

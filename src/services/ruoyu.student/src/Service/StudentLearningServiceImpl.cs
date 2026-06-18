@@ -22,6 +22,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
     private readonly IImageUploadRecordRepository _uploadRecordRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IOssService _ossService;
+    private readonly IUploadAnalyzer _uploadAnalyzer;
     private readonly ILogger<StudentLearningServiceImpl> _logger;
 
     public StudentLearningServiceImpl(
@@ -32,6 +33,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         IImageUploadRecordRepository uploadRecordRepository,
         IUnitOfWork unitOfWork,
         IOssService ossService,
+        IUploadAnalyzer uploadAnalyzer,
         ILogger<StudentLearningServiceImpl> logger)
     {
         _imageUploadService = imageUploadService;
@@ -41,6 +43,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         _uploadRecordRepository = uploadRecordRepository;
         _unitOfWork = unitOfWork;
         _ossService = ossService;
+        _uploadAnalyzer = uploadAnalyzer;
         _logger = logger;
     }
 
@@ -667,6 +670,66 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
             Page = page,
             PageSize = pageSize
         };
+    }
+
+    // ========== VL Analysis ==========
+
+    public override async Task<AnalyzeUploadRecordResponse> AnalyzeUploadRecord(
+        AnalyzeUploadRecordRequest request, ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
+
+        var record = await _uploadRecordRepository.GetByIdAsync(recordId).ConfigureAwait(false);
+        if (record == null)
+            throw new RpcException(new Status(StatusCode.NotFound, "Upload record not found"));
+
+        if (record.ImagePaths == null || record.ImagePaths.Count == 0)
+        {
+            return new AnalyzeUploadRecordResponse
+            {
+                Success = true,
+                Skipped = true,
+                ErrorMessage = "该记录没有图片"
+            };
+        }
+
+        try
+        {
+            var analysisResult = await _uploadAnalyzer.AnalyzeAsync(record.StudentId, record.ImagePaths).ConfigureAwait(false);
+
+            var response = new AnalyzeUploadRecordResponse
+            {
+                Success = true,
+                Skipped = analysisResult.Skipped,
+                RawResponse = analysisResult.RawResponse ?? ""
+            };
+
+            if (analysisResult.Groups != null)
+            {
+                foreach (var group in analysisResult.Groups)
+                {
+                    response.Groups.Add(new AnalyzeImageGroup
+                    {
+                        ImageIndices = { group.ImageIndices },
+                        Subject = group.Subject,
+                        Grade = group.Grade,
+                        Description = group.Description ?? ""
+                    });
+                }
+            }
+
+            return response;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "AnalyzeUploadRecord: failed for record {RecordId}", recordId);
+            return new AnalyzeUploadRecordResponse
+            {
+                Success = false,
+                ErrorMessage = ex.Message
+            };
+        }
     }
 
     // ========== OSS 代理接口实现 ==========

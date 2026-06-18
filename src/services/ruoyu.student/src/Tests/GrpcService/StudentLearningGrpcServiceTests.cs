@@ -77,6 +77,7 @@ public class StudentLearningGrpcServiceTests : IDisposable
             _uploadRecordRepo,
             _unitOfWork,
             _ossServiceMock.Object,
+            mockAnalyzer.Object,
             Mock.Of<Microsoft.Extensions.Logging.ILogger<StudentLearningServiceImpl>>());
     }
 
