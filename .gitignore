@@ -127,3 +127,6 @@ script/env-script/*/data/
 
 # Integration test runtime data
 tests/integration/data/
+
+# Frontend build output (generated during Docker build)
+**/wwwroot/
