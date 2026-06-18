@@ -72,7 +72,7 @@
           查看详情
         </button>
         <button
-          v-if="showDelete && !isTask"
+          v-if="showDelete && !isTask && canDelete"
           class="action-btn delete"
           @click.stop="handleDelete"
         >
@@ -109,6 +109,11 @@ const isTask = computed(() => {
   return props.record.recordType === 'task' || props.record.type === 'task'
 })
 
+const canDelete = computed(() => {
+  const deletableStatuses = ['pending', 'processing', 'failed']
+  return deletableStatuses.includes(props.record.status)
+})
+
 const taskEmoji = computed(() => getTaskEmoji(props.record.taskType))
 
 const taskIconClass = computed(() => {
@@ -129,6 +134,7 @@ const getStatusLabel = (record: RecordItem): string => {
     return map[record.status] || record.status
   }
   const map: Record<string, string> = {
+    pending: '待系统处理',
     processing: '待系统处理',
     completed: '已完成',
     failed: '处理失败',

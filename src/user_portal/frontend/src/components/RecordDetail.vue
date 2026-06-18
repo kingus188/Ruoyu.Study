@@ -105,7 +105,7 @@
             >
               <img :src="thumb" alt="缩略图" loading="lazy" />
               <button
-                v-if="showDelete"
+                v-if="showDelete && canDelete"
                 class="thumbnail-delete-btn"
                 @click.stop="$emit('delete-image', idx)"
               >
@@ -193,7 +193,7 @@
             <span v-if="displayRecord.grade || displayRecord.gradeName" class="tag">{{ displayRecord.grade || displayRecord.gradeName }}</span>
           </div>
 
-          <div v-if="showDelete" class="detail-actions">
+          <div v-if="showDelete && canDelete" class="detail-actions">
             <button class="detail-delete-btn" @click="$emit('delete-record', record)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="3 6 5 6 21 6"/>
@@ -299,8 +299,9 @@ const thumbnailUrls = computed(() => {
 const statusClass = computed(() => {
   const r = displayRecord.value
   if (!r) return 'default'
-  if (r.status === 'processing') return 'processing'
+  if (r.status === 'pending' || r.status === 'processing') return 'processing'
   if (r.status === 'failed') return 'failed'
+  if (r.status === 'returned') return 'returned'
   if (r.type === 'mistake') return 'mistake'
   if (r.type === 'homework') return 'homework'
   return 'default'
@@ -310,9 +311,11 @@ const statusLabel = computed(() => {
   const r = displayRecord.value
   if (!r) return ''
   const map: Record<string, string> = {
+    pending: '待系统处理',
     processing: '待系统处理',
     completed: r.type === 'mistake' ? '错题' : r.type === 'upload' ? '已完成' : '作业',
     failed: '处理失败',
+    returned: '已退回',
   }
   return map[r.status] || r.status
 })
@@ -384,6 +387,13 @@ const canAppendImages = computed(() => {
   if (r.type === 'mistake') return false
   if (r.status === 'processing' || r.status === 'failed') return false
   return true
+})
+
+const canDelete = computed(() => {
+  const r = displayRecord.value
+  if (!r) return false
+  const deletableStatuses = ['pending', 'processing', 'failed']
+  return deletableStatuses.includes(r.status)
 })
 
 const handleAppendSuccess = () => {
