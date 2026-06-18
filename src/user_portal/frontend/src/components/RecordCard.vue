@@ -110,8 +110,7 @@ const isTask = computed(() => {
 })
 
 const canDelete = computed(() => {
-  const deletableStatuses = ['pending', 'processing', 'failed']
-  return deletableStatuses.includes(props.record.status)
+  return props.record.status === 'returned'
 })
 
 const taskEmoji = computed(() => getTaskEmoji(props.record.taskType))

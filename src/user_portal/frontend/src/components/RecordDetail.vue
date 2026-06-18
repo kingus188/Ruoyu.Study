@@ -385,15 +385,13 @@ const canAppendImages = computed(() => {
   if (!r) return false
   if (isTask.value) return false
   if (r.type === 'mistake') return false
-  if (r.status === 'processing' || r.status === 'failed') return false
-  return true
+  return r.status === 'returned'
 })
 
 const canDelete = computed(() => {
   const r = displayRecord.value
   if (!r) return false
-  const deletableStatuses = ['pending', 'processing', 'failed']
-  return deletableStatuses.includes(r.status)
+  return r.status === 'returned'
 })
 
 const handleAppendSuccess = () => {
