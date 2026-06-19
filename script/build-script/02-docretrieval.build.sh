@@ -4,7 +4,7 @@ set -e
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 DOCRETRIEVAL_DIR="$REPO_ROOT/src/services/ruoyu.docretrieval"
-IMAGE_TAG="20260613"
+IMAGE_TAG="20260619"
 IMAGE_NAME="ruoyu.docretrieval:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-docretrieval"
 
