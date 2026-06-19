@@ -50,7 +50,7 @@
       <span v-if="selectedStudent" class="stats-student">· {{ selectedStudent.name }}</span>
       <div class="page-size-selector">
         <span class="page-size-label">每页</span>
-        <select v-model="pageSize" class="page-size-select" @change="handlePageSizeChange(Number($event.target.value))">
+        <select v-model="pageSize" class="page-size-select" @change="handlePageSizeChange(pageSize)">
           <option v-for="size in pageSizeOptions" :key="size" :value="size">{{ size }}</option>
         </select>
         <span class="page-size-label">条</span>
@@ -232,8 +232,7 @@ const goToPage = (page: number) => {
   loadRecords()
 }
 
-const handlePageSizeChange = (newSize: number) => {
-  pageSize.value = newSize
+const handlePageSizeChange = (_newSize: number) => {
   currentPage.value = 1
   loadRecords()
 }
