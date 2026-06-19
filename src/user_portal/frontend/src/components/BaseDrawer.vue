@@ -29,6 +29,7 @@
 
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { useModalManager } from '@/composables/useModalManager'
 
 const props = defineProps<{
   visible: boolean
@@ -40,6 +41,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const { openModal, closeModal } = useModalManager()
 const drawerRef = ref<HTMLElement | null>(null)
 const isDragging = ref(false)
 const startY = ref(0)
@@ -66,14 +68,14 @@ const handleEscapeKey = (e: KeyboardEvent) => {
 
 watch(() => props.visible, (newVal) => {
   if (newVal) {
-    document.body.style.overflow = 'hidden'
+    openModal()
     if (drawerRef.value) {
       drawerRef.value.style.transition = ''
       drawerRef.value.style.transform = ''
       isDragClosing.value = false
     }
   } else {
-    document.body.style.overflow = ''
+    closeModal()
   }
 })
 

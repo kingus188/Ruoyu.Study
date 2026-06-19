@@ -101,6 +101,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import { useModalManager } from '@/composables/useModalManager'
 
 const props = withDefaults(defineProps<{
   visible?: boolean
@@ -119,6 +120,7 @@ const emit = defineEmits<{
   'update:index': [value: number]
 }>()
 
+const { openModal, closeModal } = useModalManager()
 const imageContainerRef = ref<HTMLElement | null>(null)
 const imageRef = ref<HTMLImageElement | null>(null)
 
@@ -170,9 +172,9 @@ watch(() => props.visible, (val) => {
     currentIndex.value = props.initialIndex
     resetTransform()
     checkMobile()
-    document.body.style.overflow = 'hidden'
+    openModal()
   } else {
-    document.body.style.overflow = ''
+    closeModal()
   }
 })
 
