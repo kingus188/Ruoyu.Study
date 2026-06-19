@@ -30,7 +30,7 @@
 
     <div class="card-info">
       <div class="info-header">
-        <div class="status-tag" :class="getStatusTagClass(record)">
+        <div v-if="getStatusLabel(record)" class="status-tag" :class="getStatusTagClass(record)">
           {{ getStatusLabel(record) }}
         </div>
         <span class="upload-time">{{ formatTime(record.createdAt) }}</span>
@@ -150,7 +150,8 @@ const getStatusTagClass = (record: RecordItem): string => {
   if (record.status === 'returned') return 'returned'
   if (record.status === 'pending') return 'pending'
   if (record.recordType === 'task' || record.type === 'task') return 'task'
-  if (record.type === 'mistake') return 'mistake'
+  // 错题本不显示状态标签
+  if (record.type === 'mistake') return ''
   if (record.type === 'homework') return 'homework'
   return 'default'
 }
