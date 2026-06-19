@@ -121,7 +121,7 @@
         <div v-if="!isTask" class="detail-info">
           <div class="detail-header">
             <div class="detail-tags-row">
-              <span class="detail-status-tag" :class="statusClass">
+              <span v-if="statusLabel" class="detail-status-tag" :class="statusClass">
                 {{ statusLabel }}
               </span>
             </div>
@@ -299,10 +299,10 @@ const thumbnailUrls = computed(() => {
 const statusClass = computed(() => {
   const r = displayRecord.value
   if (!r) return 'default'
+  if (r.type === 'mistake') return '' // 错题本不显示状态标签
   if (r.status === 'pending' || r.status === 'processing') return 'processing'
   if (r.status === 'failed') return 'failed'
   if (r.status === 'returned') return 'returned'
-  if (r.type === 'mistake') return 'mistake'
   if (r.type === 'homework') return 'homework'
   return 'default'
 })
@@ -310,10 +310,12 @@ const statusClass = computed(() => {
 const statusLabel = computed(() => {
   const r = displayRecord.value
   if (!r) return ''
+  // 错题本不显示状态标签
+  if (r.type === 'mistake') return ''
   const map: Record<string, string> = {
     pending: '待系统处理',
     processing: '待系统处理',
-    completed: r.type === 'mistake' ? '错题' : r.type === 'upload' ? '已完成' : '作业',
+    completed: r.type === 'upload' ? '已完成' : '作业',
     failed: '处理失败',
     returned: '已退回',
   }

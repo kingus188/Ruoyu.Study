@@ -599,19 +599,19 @@ public class MistakeController : ControllerBase
         }
 
         var page = int.TryParse(Request.Query["page"], out var p) ? p : 1;
-        var pageSize = int.TryParse(Request.Query["pageSize"], out var ps) ? ps : 10;
-        if (pageSize <= 0) pageSize = 10;
+        var pageSize = int.TryParse(Request.Query["pageSize"], out var ps) ? ps : 20;
+        if (pageSize <= 0) pageSize = 20;
         if (pageSize > 50) pageSize = 50;
 
-        // 解析科目参数，支持多个科目
+        // 解析科目参数，单选
         var subjectParam = Request.Query["subject"].ToString();
-        List<int>? selectedSubjects = null;
-        if (!string.IsNullOrWhiteSpace(subjectParam))
+        int? selectedSubject = null;
+        if (!string.IsNullOrWhiteSpace(subjectParam) && int.TryParse(subjectParam, out var subjectVal))
         {
-            selectedSubjects = subjectParam.Split(',')
-                .Select(s => int.TryParse(s.Trim(), out var sp) ? sp : -1)
-                .Where(s => s > 0 && teacherSubjects.Contains(s))
-                .ToList();
+            if (subjectVal > 0 && teacherSubjects.Contains(subjectVal))
+            {
+                selectedSubject = subjectVal;
+            }
         }
 
         try
@@ -621,23 +621,26 @@ public class MistakeController : ControllerBase
                 StudentId = studentId,
                 Page = page,
                 Size = pageSize,
-                Subject = -1, // 不在这里过滤，等下在内存中过滤，或者后续可以更新 grpc 接口支持多科目
                 ReviewStatus = ReviewStatus.Confirmed,
             };
 
+            // 如果指定了科目，使用指定科目；否则使用教师的第一个科目
+            if (selectedSubject.HasValue)
+            {
+                grpcRequest.Subject = selectedSubject.Value;
+            }
+            else
+            {
+                grpcRequest.Subject = teacherSubjects.First();
+            }
+
             var grpcResponse = await _mistakeClient.GetMistakeItemListAsync(grpcRequest, cancellationToken: cancellationToken);
+
+            var totalCount = grpcResponse.PageMeta?.TotalCount ?? 0;
+            var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
 
             var items = grpcResponse.Items
                 .Where(item => teacherSubjects.Contains(item.Subject))
-                .Where(item => 
-                {
-                    // 如果有选中的科目，只返回选中科目的错题
-                    if (selectedSubjects != null && selectedSubjects.Count > 0)
-                    {
-                        return selectedSubjects.Contains(item.Subject);
-                    }
-                    return true;
-                })
                 .Select(item =>
             {
                 var firstRegion = item.SourceRegions.FirstOrDefault();
@@ -675,11 +678,11 @@ public class MistakeController : ControllerBase
             return Ok(new MistakeListResponse
             {
                 Success = true,
-                Total = items.Count, // 由于我们在内存中过滤，总数应该是过滤后的数量
-                TotalPages = pageSize > 0 ? (int)Math.Ceiling((double)items.Count / pageSize) : 0,
+                Total = totalCount,
+                TotalPages = totalPages,
                 Page = page,
                 PageSize = pageSize,
-                Data = items.Skip((page - 1) * pageSize).Take(pageSize).ToList(), // 分页
+                Data = items,
             });
         }
         catch (RpcException ex)

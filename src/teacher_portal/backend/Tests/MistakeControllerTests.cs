@@ -1179,9 +1179,9 @@ public class MistakeControllerTests : TestBase
     }
 
     [Fact]
-    public async Task MistakeList_WithSubjectFilter_ShouldFilterBySelectedSubjects()
+    public async Task MistakeList_WithSubjectFilter_ShouldFilterBySelectedSubject()
     {
-        SetupQueryParams(new Dictionary<string, string> { { "studentId", "student-1" }, { "subject", "2,4" } });
+        SetupQueryParams(new Dictionary<string, string> { { "studentId", "student-1" }, { "subject", "2" } });
 
         _mockTeacherDbService
             .Setup(s => s.GetSubjectsByUserId("teacher-123"))
@@ -1208,30 +1208,9 @@ public class MistakeControllerTests : TestBase
                             ReviewStatus = ReviewStatus.Confirmed,
                             Type = 1,
                             CreatedAt = "2026-01-01T00:00:00Z"
-                        },
-                        new MistakeItemDto
-                        {
-                            Id = "item-3",
-                            StudentId = "student-1",
-                            Subject = 3,
-                            Grade = 8,
-                            SourceUploadId = "upload-2",
-                            ReviewStatus = ReviewStatus.Confirmed,
-                            Type = 1,
-                            CreatedAt = "2026-01-02T00:00:00Z"
-                        },
-                        new MistakeItemDto
-                        {
-                            Id = "item-4",
-                            StudentId = "student-1",
-                            Subject = 4,
-                            Grade = 9,
-                            SourceUploadId = "upload-3",
-                            ReviewStatus = ReviewStatus.Confirmed,
-                            Type = 1,
-                            CreatedAt = "2026-01-03T00:00:00Z"
                         }
-                    }
+                    },
+                    PageMeta = new PageMeta { TotalCount = 1 }
                 }),
                 Task.FromResult(new Metadata()),
                 () => Status.DefaultSuccess,
@@ -1244,9 +1223,8 @@ public class MistakeControllerTests : TestBase
         var response = result.Value as MistakeListResponse;
         response.Should().NotBeNull();
         response.Success.Should().BeTrue();
-        response.Data.Should().HaveCount(2);
-        response.Data.Should().OnlyContain(i => i.Subject == 2 || i.Subject == 4);
-        response.Data.Should().NotContain(i => i.Subject == 3);
+        response.Data.Should().HaveCount(1);
+        response.Data.Should().OnlyContain(i => i.Subject == 2);
     }
 
     [Fact]

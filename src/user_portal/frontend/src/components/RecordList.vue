@@ -409,13 +409,12 @@ const loadMistakeRecords = async () => {
     recordList.value = (result.data || []).map((item: RecordItem) => ({
       ...item,
       thumbnailUrl: item.thumbnailUrl || item.imageUrl,
-      imageCount: item.imageCount || 1,
+      imageCount: item.thumbnailUrls?.length || 1,
       subject: item.subjectName || item.subject,
       description: item.description || null,
       grade: item.gradeName || item.grade,
       errorType: item.errorTypeName || null,
       type: 'mistake',
-      status: String(item.status) === '1' ? 'completed' : 'completed',
       failReason: undefined,
       homeworkInfo: null,
     }))
@@ -557,7 +556,6 @@ const openDetail = async (item: RecordItem) => {
         grade: result.data.gradeName || result.data.grade,
         errorType: result.data.errorTypeName || null,
         type: result.data.type || item.type || 'mistake',
-        status: result.data.status || 'completed',
         homeworkInfo: result.data.homeworkInfo || null,
         imageUrls: result.data.imageUrls || (result.data.imageUrl ? [result.data.imageUrl] : []),
         thumbnailUrls: result.data.thumbnailUrls || (result.data.thumbnailUrl ? [result.data.thumbnailUrl] : []),

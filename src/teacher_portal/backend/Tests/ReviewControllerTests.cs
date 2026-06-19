@@ -376,12 +376,12 @@ public class ReviewControllerTests : TestBase
     }
 
     [Fact]
-    public async Task MistakeList_WithSubjectFilter_ShouldOnlyReturnSelectedSubjects()
+    public async Task MistakeList_WithSubjectFilter_ShouldOnlyReturnSelectedSubject()
     {
         SetupQueryParams(new Dictionary<string, string>
         {
             { "studentId", "student-1" },
-            { "subject", "2,4" }
+            { "subject", "2" }
         });
 
         _mockTeacherDbService
@@ -399,10 +399,9 @@ public class ReviewControllerTests : TestBase
                 {
                     Items =
                     {
-                        new MistakeItemDto { Id = "item-2", Subject = 2, ReviewStatus = ReviewStatus.Confirmed, CreatedAt = "2026-01-01T00:00:00Z" },
-                        new MistakeItemDto { Id = "item-3", Subject = 3, ReviewStatus = ReviewStatus.Confirmed, CreatedAt = "2026-01-01T00:00:00Z" },
-                        new MistakeItemDto { Id = "item-4", Subject = 4, ReviewStatus = ReviewStatus.Confirmed, CreatedAt = "2026-01-01T00:00:00Z" }
-                    }
+                        new MistakeItemDto { Id = "item-2", Subject = 2, ReviewStatus = ReviewStatus.Confirmed, CreatedAt = "2026-01-01T00:00:00Z" }
+                    },
+                    PageMeta = new PageMeta { TotalCount = 1 }
                 }),
                 Task.FromResult(new Metadata()),
                 () => Status.DefaultSuccess,
@@ -415,8 +414,8 @@ public class ReviewControllerTests : TestBase
         var response = result!.Value as MistakeListResponse;
         response.Should().NotBeNull();
         response!.Success.Should().BeTrue();
-        response.Data.Should().OnlyContain(i => i.Subject == 2 || i.Subject == 4);
-        response.Data.Should().NotContain(i => i.Subject == 3);
+        response.Data.Should().HaveCount(1);
+        response.Data.Should().OnlyContain(i => i.Subject == 2);
     }
 
     [Fact]

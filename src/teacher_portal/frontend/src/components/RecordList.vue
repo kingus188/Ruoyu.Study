@@ -22,23 +22,19 @@
       </div>
     </div>
 
-    <!-- 科目选择器 -->
-    <div v-if="teacherSubjects.length > 0" class="subject-selector">
+    <!-- 科目选择器（单选） -->
+    <div v-if="teacherSubjects.length > 1" class="subject-selector">
       <span class="subject-label">选择科目：</span>
       <div class="subject-tags">
         <button
           v-for="(option, index) in filteredSubjectOptions"
           :key="index"
           class="subject-tag-btn"
-          :class="{ active: selectedSubjects.includes(option.value) }"
-          @click="toggleSubject(option.value)"
+          :class="{ active: selectedSubject === option.value }"
+          @click="setSelectedSubject(option.value)"
         >
           {{ option.displayName }}
         </button>
-      </div>
-      <div class="subject-actions">
-        <button class="action-link" @click="selectAllSubjects">全选</button>
-        <button class="action-link" @click="clearSubjectSelection">清除</button>
       </div>
     </div>
 
@@ -52,6 +48,13 @@
       </div>
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条错题</span>
       <span v-if="selectedStudent" class="stats-student">· {{ selectedStudent.name }}</span>
+      <div class="page-size-selector">
+        <span class="page-size-label">每页</span>
+        <select v-model="pageSize" class="page-size-select" @change="handlePageSizeChange(Number($event.target.value))">
+          <option v-for="size in pageSizeOptions" :key="size" :value="size">{{ size }}</option>
+        </select>
+        <span class="page-size-label">条</span>
+      </div>
     </div>
 
     <div class="record-list-container">
@@ -170,14 +173,14 @@ import { useEnumOptions } from '@/composables/useEnumOptions'
 import type { RecordItem } from '@/types'
 import ImageViewer from './ImageViewer.vue'
 
-const { selectedStudent, apiFetch, resolveImageUrl, teacherSubjects, selectedSubjects, toggleSubject, selectAllSubjects, clearSubjectSelection } = useAuth()
+const { selectedStudent, apiFetch, resolveImageUrl, teacherSubjects, selectedSubject, setSelectedSubject } = useAuth()
 const { enumMap, enumOptions } = useEnumOptions()
 
 const recordList = ref<RecordItem[]>([])
 const isLoading = ref(false)
 const totalCount = ref(0)
 const currentPage = ref(1)
-const pageSize = ref(10)
+const pageSize = ref(20)
 const totalPages = ref(0)
 
 const viewerVisible = ref(false)
@@ -191,6 +194,8 @@ const filteredSubjectOptions = computed(() => {
 
 const searchKeyword = ref('')
 
+const pageSizeOptions = [10, 20, 50]
+
 onMounted(() => {
   loadRecords()
 })
@@ -202,10 +207,10 @@ watch(selectedStudent, () => {
   loadRecords()
 })
 
-watch(selectedSubjects, () => {
+watch(selectedSubject, () => {
   currentPage.value = 1
   loadRecords()
-}, { deep: true })
+})
 
 const handleSearchInput = () => {
   if (searchTimer) clearTimeout(searchTimer)
@@ -224,6 +229,12 @@ const clearSearch = () => {
 const goToPage = (page: number) => {
   if (page < 1 || page > totalPages.value) return
   currentPage.value = page
+  loadRecords()
+}
+
+const handlePageSizeChange = (newSize: number) => {
+  pageSize.value = newSize
+  currentPage.value = 1
   loadRecords()
 }
 
@@ -252,8 +263,8 @@ const loadMistakeRecords = async () => {
   })
   if (searchKeyword.value) params.append('keyword', searchKeyword.value)
   if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
-  if (selectedSubjects.value.length > 0 && selectedSubjects.value.length < teacherSubjects.value.length) {
-    params.append('subject', selectedSubjects.value.join(','))
+  if (selectedSubject.value) {
+    params.append('subject', selectedSubject.value.toString())
   }
 
   const response = await apiFetch(`/api/mistake/list?${params}`)
@@ -478,6 +489,7 @@ const formatTime = (dateStr: string): string => {
   padding: 8px 4px;
   border-bottom: 1px solid var(--color-border-subtle);
   margin-bottom: 4px;
+  flex-wrap: wrap;
 }
 
 .list-badge {
@@ -500,6 +512,33 @@ const formatTime = (dateStr: string): string => {
 
 .stats-student {
   color: var(--color-text-tertiary);
+}
+
+.page-size-selector {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.page-size-label {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.page-size-select {
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+}
+
+.page-size-select:focus {
+  border-color: var(--color-border-hover);
 }
 
 .record-list-container {

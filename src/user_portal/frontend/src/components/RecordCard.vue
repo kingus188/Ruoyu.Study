@@ -132,6 +132,8 @@ const getStatusLabel = (record: RecordItem): string => {
     const map: Record<string, string> = { pending: '待完成', completed: '已完成' }
     return map[record.status] || record.status
   }
+  // 错题本不显示状态标签
+  if (record.type === 'mistake') return ''
   const map: Record<string, string> = {
     pending: '待系统处理',
     processing: '待系统处理',
@@ -163,6 +165,8 @@ const getRecordDesc = (record: RecordItem): string => {
   if (record.type === 'homework' && record.homeworkInfo?.teacherComment) {
     return `评语：${record.homeworkInfo.teacherComment}`
   }
+  // 错题本不显示"暂无描述"
+  if (record.type === 'mistake') return record.description || ''
   return record.description || '暂无描述'
 }
 

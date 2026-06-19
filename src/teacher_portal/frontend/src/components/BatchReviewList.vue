@@ -11,22 +11,18 @@
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 道待审核</span>
     </div>
 
-    <div v-if="teacherSubjects.length > 0" class="subject-selector">
+    <div v-if="teacherSubjects.length > 1" class="subject-selector">
       <span class="subject-label">选择科目：</span>
       <div class="subject-tags">
         <button
           v-for="(option, index) in filteredSubjectOptions"
           :key="index"
           class="subject-tag-btn"
-          :class="{ active: selectedSubjects.includes(option.value) }"
-          @click="toggleSubject(option.value)"
+          :class="{ active: selectedSubject === option.value }"
+          @click="setSelectedSubject(option.value)"
         >
           {{ option.displayName }}
         </button>
-      </div>
-      <div class="subject-actions">
-        <button class="action-link" @click="selectAllSubjects">全选</button>
-        <button class="action-link" @click="clearSubjectSelection">清除</button>
       </div>
     </div>
 
@@ -140,7 +136,7 @@ import ImageViewer from './ImageViewer.vue'
 import type { PendingReviewItem, EditableReviewItem } from '@/types'
 import { formatTime } from '@/utils/record'
 
-const { apiFetch, resolveImageUrl, teacherSubjects, selectedSubjects, toggleSubject, selectAllSubjects, clearSubjectSelection } = useAuth()
+const { apiFetch, resolveImageUrl, teacherSubjects, selectedSubject, setSelectedSubject } = useAuth()
 const { enumOptions } = useEnumOptions()
 const { showToast } = useToast()
 
@@ -201,8 +197,8 @@ const loadPendingItems = async () => {
       page: currentPage.value.toString(),
       pageSize: pageSize.value.toString(),
     })
-    if (selectedSubjects.value.length > 0 && selectedSubjects.value.length < teacherSubjects.value.length) {
-      params.append('subjects', selectedSubjects.value.join(','))
+    if (selectedSubject.value) {
+      params.append('subjects', selectedSubject.value.toString())
     }
     const response = await apiFetch(`/api/mistake/pending-items?${params}`)
     const result = await response.json()
@@ -264,10 +260,10 @@ const batchReview = async (reviewStatus: number) => {
   }
 }
 
-watch(selectedSubjects, () => {
+watch(selectedSubject, () => {
   currentPage.value = 1
   loadPendingItems()
-}, { deep: true })
+})
 
 onMounted(() => { loadPendingItems() })
 

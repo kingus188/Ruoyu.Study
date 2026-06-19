@@ -20,9 +20,10 @@
 
 ## GetMistakeItemList (gRPC)
 
-- **请求**：studentId (string), reviewStatus (int)
-- **响应**：MistakeItemPageResult (items[], total)
+- **请求**：studentId (string), reviewStatus (int), subject (int), grade (int), page (int), size (int)
+- **响应**：MistakeItemPageResult (items[], pageMeta.totalCount)
 - **失败**：502 Bad Gateway
+- **说明**：支持分页查询，参考 userportal 实现方式，使用 gRPC 原生分页
 
 ## ReviewMistakeItem (gRPC)
 
@@ -47,3 +48,20 @@
 - **请求**：sourceUploadId, reviewerId
 - **响应**：success, studentId, removedImagePaths[]
 - **失败**：502 Bad Gateway
+
+## 前端需求规格
+
+### 科目选择
+
+- **需求**：跨学科老师查询学生错题时，只需要选择某个学科查询，而不是同时查询多个学科
+- **实现**：前端科目选择改为单选，而不是多选
+- **理由**：跨学科老师不需要同时查看多个学科的错题，单选更简洁
+
+### 分页查询
+
+- **需求**：支持查询所有记录，而不是只显示前10条
+- **实现**：
+  - 后端参考 userportal 的实现方式，使用 gRPC 原生分页功能
+  - 前端增加每页显示数量选项（10/20/50）
+  - 前端显示分页控件，支持翻页
+- **理由**：原实现只显示前10条，无法查看所有记录

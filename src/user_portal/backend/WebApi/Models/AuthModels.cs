@@ -78,7 +78,6 @@ public class MistakeListResponse
 public class MistakeItem
 {
     public string Id { get; set; } = string.Empty;
-    public int Status { get; set; }
     public string CreatedAt { get; set; } = string.Empty;
     public int Subject { get; set; }
     public string SubjectName { get; set; } = string.Empty;
@@ -88,7 +87,6 @@ public class MistakeItem
     public string ErrorTypeName { get; set; } = string.Empty;
     public string? ThumbnailUrl { get; set; }
     public string? ImageUrl { get; set; }
-    public int ImageCount { get; set; }
     public string? Description { get; set; }
     public List<string> ThumbnailUrls { get; set; } = new();
 }
@@ -103,8 +101,6 @@ public class MistakeDetailResponse
 public class MistakeDetailItem
 {
     public string Id { get; set; } = string.Empty;
-    public int Status { get; set; }
-    public string StatusName { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
     public int Subject { get; set; }
     public string SubjectName { get; set; } = string.Empty;
@@ -114,7 +110,6 @@ public class MistakeDetailItem
     public string ErrorTypeName { get; set; } = string.Empty;
     public List<string> ImageUrls { get; set; } = new();
     public List<string> ThumbnailUrls { get; set; } = new();
-    public int ImageCount { get; set; }
     public string? Description { get; set; }
 }
 

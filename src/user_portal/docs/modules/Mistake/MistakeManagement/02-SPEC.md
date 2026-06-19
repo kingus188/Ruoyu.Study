@@ -18,7 +18,9 @@
 
 - **Given** studentId 非空，Mistake Service 可用
 - **When** 调用 GET /api/mistake/list?studentId={id}&page=1&pageSize=10
-- **Then** 返回 200，包含分页数据，每条错题含 id、status、subject、grade、type、thumbnailUrl、imageUrl
+- **Then** 返回 200，包含分页数据，每条错题含 id、subject、grade、type、thumbnailUrl、imageUrl
+- **注意**：列表不显示状态标签（错题本中所有错题均为 Confirmed 状态，状态标签多余）
+- **注意**：当 description 为空时，不显示"暂无描述"文字
 
 - **Given** studentId 为空
 - **When** 调用 GET /api/mistake/list
@@ -36,7 +38,8 @@
 
 - **Given** 错题 ID 存在
 - **When** 调用 GET /api/mistake/{id}
-- **Then** 返回 200，包含完整错题信息（含 statusName、imageUrls、thumbnailUrls）
+- **Then** 返回 200，包含完整错题信息（含 imageUrls、thumbnailUrls）
+- **注意**：详情页面不显示 imageCount（图片数量），仅显示图片本身和导航
 
 - **Given** 错题 ID 不存在
 - **When** 调用 GET /api/mistake/{id}

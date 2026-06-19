@@ -71,7 +71,6 @@ public class MistakeController : ControllerBase
                 return new MistakeItem
                 {
                     Id = item.Id,
-                    Status = (int)item.ReviewStatus,
                     CreatedAt = item.CreatedAt,
                     Subject = item.Subject,
                     SubjectName = Mappings.SubjectToName(item.Subject),
@@ -79,7 +78,6 @@ public class MistakeController : ControllerBase
                     GradeName = Mappings.GradeToName(item.Grade),
                     Type = item.Type,
                     ErrorTypeName = Mappings.ErrorTypeToName(item.Type),
-                    ImageCount = imagePaths.Count,
                     ThumbnailUrl = imagePaths.Count > 0
                         ? $"/api/image?path={Uri.EscapeDataString(imagePaths[0])}&size=small"
                         : null,
@@ -135,8 +133,6 @@ public class MistakeController : ControllerBase
                 Data = new MistakeDetailItem
                 {
                     Id = grpcResponse.Id,
-                    Status = (int)grpcResponse.ReviewStatus,
-                    StatusName = Mappings.ReviewStatusToName((int)grpcResponse.ReviewStatus),
                     CreatedAt = grpcResponse.CreatedAt,
                     Subject = grpcResponse.Subject,
                     SubjectName = Mappings.SubjectToName(grpcResponse.Subject),
@@ -146,7 +142,6 @@ public class MistakeController : ControllerBase
                     ErrorTypeName = Mappings.ErrorTypeToName(grpcResponse.Type),
                     ImageUrls = imageUrls,
                     ThumbnailUrls = thumbnailUrls,
-                    ImageCount = imagePaths.Count,
                     Description = grpcResponse.ReviewComment,
                 }
             });
