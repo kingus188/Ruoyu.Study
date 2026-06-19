@@ -106,7 +106,7 @@
 
             <div class="card-info" @click="openDetail(item)">
               <div class="info-header">
-                <div class="status-tag" :class="getStatusTagClass(item)">
+                <div v-if="getStatusLabel(item)" class="status-tag" :class="getStatusTagClass(item)">
                   {{ getStatusLabel(item) }}
                 </div>
                 <span class="upload-time">{{ formatTime(item.createdAt) }}</span>
@@ -305,6 +305,8 @@ const handleImageError = (e: Event, item: RecordItem) => {
 }
 
 const getStatusLabel = (record: RecordItem): string => {
+  // 错题本不显示状态标签
+  if (record.type === 'mistake') return ''
   const statusNum = Number(record.status)
   if (!isNaN(statusNum)) {
     return enumMap.value.uploadStatus.get(statusNum) ?? record.status
@@ -316,7 +318,8 @@ const getStatusTagClass = (record: RecordItem): string => {
   if (record.status === 'processing') return 'processing'
   if (record.status === 'failed') return 'failed'
   if (record.status === 'returned') return 'returned'
-  if (record.type === 'mistake') return 'mistake'
+  // 错题本不显示状态标签
+  if (record.type === 'mistake') return ''
   return 'default'
 }
 
