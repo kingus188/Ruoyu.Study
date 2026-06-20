@@ -114,7 +114,7 @@ public class ReviewControllerTests : TestBase
                 It.Is<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(r =>
                     r.Id == "item-1" &&
                     r.ReviewStatus == ReviewStatus.Confirmed &&
-                    r.ReviewComment == "确认正确"),
+                    r.RootCause == "确认正确"),
                 It.IsAny<Metadata>(),
                 It.IsAny<DateTime?>(),
                 It.IsAny<CancellationToken>()),

@@ -87,7 +87,7 @@ public class MistakeController : ControllerBase
                     ThumbnailUrls = imagePaths
                         .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
                         .ToList(),
-                    Description = item.ReviewComment,
+                    Description = item.RootCause,
                 };
             }).ToList();
 
@@ -142,7 +142,7 @@ public class MistakeController : ControllerBase
                     ErrorTypeName = Mappings.ErrorTypeToName(grpcResponse.Type),
                     ImageUrls = imageUrls,
                     ThumbnailUrls = thumbnailUrls,
-                    Description = grpcResponse.ReviewComment,
+                    Description = grpcResponse.RootCause,
                 }
             });
         }
