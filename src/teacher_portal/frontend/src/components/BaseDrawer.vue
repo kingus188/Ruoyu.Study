@@ -1,24 +1,35 @@
 <template>
   <Teleport to="body">
-    <Transition name="drawer-backdrop">
-      <div v-if="visible" class="drawer-backdrop" @click.self="close">
-        <Transition name="drawer-panel">
-          <div v-if="visible" class="drawer-panel" :class="drawerClass" :style="{ maxWidth }">
-            <div class="drawer-header">
-              <slot name="header" />
-            </div>
-            <div class="drawer-content">
-              <slot />
-            </div>
+    <Transition name="modal">
+      <div v-if="visible" class="drawer-overlay" @click="handleOverlayClick">
+        <div
+          ref="drawerRef"
+          class="drawer-container"
+          :class="[drawerClass, { 'drag-closing': isDragClosing }]"
+          @click.stop
+        >
+          <div class="drawer-header">
+            <slot name="header" />
           </div>
-        </Transition>
+          <div
+            class="drawer-handle"
+            @touchstart.passive="handleTouchStart"
+            @touchmove.passive="handleTouchMove"
+            @touchend="handleTouchEnd"
+            @touchcancel="handleTouchEnd"
+          />
+          <div class="drawer-body">
+            <slot />
+          </div>
+        </div>
       </div>
     </Transition>
   </Teleport>
 </template>
 
 <script setup lang="ts">
-import { watch } from 'vue'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { useModalManager } from '@/composables/useModalManager'
 
 const props = defineProps<{
   visible: boolean
@@ -30,89 +41,274 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const close = () => emit('close')
+const { openModal, closeModal } = useModalManager()
+const drawerRef = ref<HTMLElement | null>(null)
+const isDragging = ref(false)
+const startY = ref(0)
+const currentTranslateY = ref(0)
+const rafId = ref<number | null>(null)
+const isDragClosing = ref(false)
+const DRAG_THRESHOLD = 80
 
-watch(() => props.visible, (val) => {
-  if (val) {
-    document.body.style.overflow = 'hidden'
+const close = () => {
+  emit('close')
+}
+
+const handleOverlayClick = (e: MouseEvent) => {
+  if (e.target === e.currentTarget) {
+    close()
+  }
+}
+
+const handleEscapeKey = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && props.visible) {
+    close()
+  }
+}
+
+watch(() => props.visible, (newVal) => {
+  if (newVal) {
+    openModal()
+    if (drawerRef.value) {
+      drawerRef.value.style.transition = ''
+      drawerRef.value.style.transform = ''
+      isDragClosing.value = false
+    }
   } else {
-    document.body.style.overflow = ''
+    closeModal()
   }
 })
+
+onMounted(() => {
+  document.addEventListener('keydown', handleEscapeKey)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('keydown', handleEscapeKey)
+  if (rafId.value) {
+    cancelAnimationFrame(rafId.value)
+  }
+})
+
+const handleTouchStart = (e: TouchEvent) => {
+  isDragging.value = true
+  startY.value = e.touches[0].clientY
+  currentTranslateY.value = 0
+  if (rafId.value) {
+    cancelAnimationFrame(rafId.value)
+    rafId.value = null
+  }
+  if (drawerRef.value) {
+    drawerRef.value.style.transition = 'none'
+    drawerRef.value.style.willChange = 'transform'
+  }
+}
+
+const handleTouchMove = (e: TouchEvent) => {
+  if (!isDragging.value) return
+  const deltaY = e.touches[0].clientY - startY.value
+  if (deltaY > 0) {
+    const resistance = 0.55
+    currentTranslateY.value = deltaY * resistance
+    if (rafId.value) cancelAnimationFrame(rafId.value)
+    rafId.value = requestAnimationFrame(() => {
+      if (drawerRef.value) {
+        drawerRef.value.style.transform = `translateY(${currentTranslateY.value}px)`
+      }
+    })
+  }
+}
+
+const handleTouchEnd = () => {
+  if (!isDragging.value) return
+  isDragging.value = false
+  if (rafId.value) {
+    cancelAnimationFrame(rafId.value)
+    rafId.value = null
+  }
+  if (drawerRef.value) {
+    drawerRef.value.style.willChange = ''
+    if (currentTranslateY.value > DRAG_THRESHOLD) {
+      isDragClosing.value = true
+      drawerRef.value.style.transition = 'transform 0.35s cubic-bezier(0.4, 0, 0.2, 1)'
+      drawerRef.value.style.transform = `translateY(${window.innerHeight}px)`
+      setTimeout(() => {
+        close()
+        setTimeout(() => {
+          isDragClosing.value = false
+        }, 50)
+      }, 300)
+    } else {
+      drawerRef.value.style.transition = 'transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)'
+      drawerRef.value.style.transform = 'translateY(0px)'
+    }
+  }
+}
 </script>
 
 <style scoped>
-.drawer-backdrop {
+.drawer-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1000;
-  background: rgba(15, 23, 42, 0.35);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(30, 41, 59, 0.35);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  z-index: 50;
   display: flex;
-  justify-content: flex-end;
-}
-
-.drawer-panel {
-  background: var(--color-surface);
-  width: 100%;
-  max-width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  box-shadow: -4px 0 24px rgba(15, 23, 42, 0.08);
-  overflow: hidden;
-}
-
-.drawer-header {
-  flex-shrink: 0;
-  padding: 16px;
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-}
-
-.drawer-content {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  -webkit-overflow-scrolling: touch;
-  padding: 0 16px 32px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.drawer-backdrop-enter-active,
-.drawer-backdrop-leave-active {
-  transition: opacity 0.35s var(--ease-out-expo);
-}
-
-.drawer-backdrop-enter-from,
-.drawer-backdrop-leave-to {
-  opacity: 0;
-}
-
-.drawer-panel-enter-active {
-  transition: transform 0.45s var(--ease-out-expo);
-}
-
-.drawer-panel-leave-active {
-  transition: transform 0.35s var(--ease-out-quart);
-}
-
-.drawer-panel-enter-from,
-.drawer-panel-leave-to {
-  transform: translateX(100%);
+  align-items: flex-end;
+  justify-content: center;
 }
 
 @media (min-width: 768px) {
-  .drawer-panel {
-    border-radius: var(--radius-xl) 0 0 var(--radius-xl);
+  .drawer-overlay {
+    align-items: center;
   }
+}
 
-  .drawer-content {
-    padding: 0 24px 40px;
+.drawer-container {
+  width: 100%;
+  max-width: v-bind(maxWidth);
+  max-height: 90vh;
+  background: #ffffff;
+  border-radius: 24px 24px 0 0;
+  position: relative;
+  box-shadow: 0 -8px 32px rgba(30, 41, 59, 0.08);
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 768px) {
+  .drawer-container {
+    width: auto;
+    min-width: 380px;
+    border-radius: 24px;
+    box-shadow: 0 20px 48px -10px rgba(30, 41, 59, 0.1);
+  }
+}
+
+.drawer-header {
+  position: relative;
+  flex-shrink: 0;
+  padding: 16px 16px 0;
+}
+
+.drawer-handle {
+  width: 40px;
+  height: 4px;
+  background: var(--color-border);
+  border-radius: 2px;
+  margin: 4px auto 0;
+  touch-action: pan-y;
+  cursor: grab;
+  flex-shrink: 0;
+}
+
+.drawer-handle:active {
+  cursor: grabbing;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .drawer-handle {
+    display: none;
+  }
+}
+
+.drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 24px 40px;
+}
+
+.modal-enter-active .drawer-overlay {
+  animation: overlayFadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.modal-leave-active .drawer-overlay {
+  animation: overlayFadeOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.modal-enter-active .drawer-container {
+  animation: drawerSlideIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.modal-leave-active .drawer-container {
+  animation: drawerSlideOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.modal-leave-active .drawer-container.drag-closing {
+  animation: none !important;
+}
+
+@media (min-width: 768px) {
+  .modal-enter-active .drawer-container {
+    animation: drawerScaleIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+  .modal-leave-active .drawer-container {
+    animation: drawerScaleOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+}
+
+@keyframes overlayFadeIn {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+  to {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+@keyframes overlayFadeOut {
+  from {
+    opacity: 1;
+    visibility: visible;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes drawerSlideIn {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes drawerSlideOut {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes drawerScaleIn {
+  from {
+    transform: scale(0.9) translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes drawerScaleOut {
+  from {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.9) translateY(20px);
+    opacity: 0;
   }
 }
 </style>

@@ -22,20 +22,13 @@
         <div class="student-info">
           <div class="student-name-row">
             <span class="student-name">{{ student.name }}</span>
-            <span v-if="isDefault(student)" class="default-tag">默认</span>
+            <span v-if="student.isDefault" class="default-tag">默认</span>
           </div>
           <div class="student-meta">
             {{ formatMeta(student) }}
           </div>
         </div>
         <div class="card-actions">
-          <button
-            v-if="!isDefault(student)"
-            class="set-default-btn"
-            @click.stop="handleSetDefault(student)"
-          >
-            设为默认
-          </button>
           <div class="check-icon" :class="{ visible: selectedId === student.id }">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="20 6 9 17 4 12"/>
@@ -78,8 +71,7 @@ const selectedId = ref<string | null>(null)
 
 const showSetDefaultAction = computed(() => {
   if (!selectedId.value) return false
-  const student = students.value.find(s => s.id === selectedId.value)
-  return student && !student.isDefault
+  return selectedId.value !== selectedStudent.value?.id || !selectedStudent.value?.isDefault
 })
 
 const sortedStudents = computed(() => {
@@ -100,10 +92,6 @@ watch(showStudentSelector, (newVal) => {
 
 const handleSelect = (student: Student) => {
   selectedId.value = student.id
-}
-
-const handleSetDefault = (student: Student) => {
-  setDefaultStudent(student.id)
 }
 
 const handleSetDefaultAndConfirm = () => {
@@ -131,14 +119,11 @@ const getAvatarText = (name: string): string => {
   return name.slice(0, 1)
 }
 
-const isDefault = (student: Student): boolean => {
-  return student.isDefault
-}
-
 const formatMeta = (student: Student): string => {
   const parts = []
   if (student.gradeName) parts.push(student.gradeName)
   else if (student.grade) parts.push(student.grade)
+  if (student.school) parts.push(student.school)
   return parts.join(' · ') || '暂无信息'
 }
 </script>
@@ -150,11 +135,11 @@ const formatMeta = (student: Student): string => {
 }
 
 .selector-title {
-  font-size: 20px;
+  font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  font-size: 22px;
   color: var(--color-text-primary);
   margin-bottom: 8px;
   font-weight: 600;
-  letter-spacing: -0.02em;
 }
 
 .student-list {
@@ -172,23 +157,17 @@ const formatMeta = (student: Student): string => {
   align-items: center;
   gap: 14px;
   padding: 16px;
-  background: var(--color-surface-elevated);
-  border: 1.5px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-border);
+  border-radius: 16px;
   cursor: pointer;
-  transition: all 0.3s var(--ease-out-expo);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
 }
 
-.student-card:active {
-  transform: scale(0.985);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .student-card:hover {
-    border-color: var(--color-border-hover);
-    box-shadow: var(--shadow-rest);
-  }
+.student-card:hover {
+  border-color: var(--color-border-hover);
+  box-shadow: 0 8px 20px -6px rgba(30, 41, 59, 0.06);
 }
 
 .student-card.active {
@@ -211,7 +190,7 @@ const formatMeta = (student: Student): string => {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: var(--color-surface-subtle);
+  background: var(--color-border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -252,9 +231,9 @@ const formatMeta = (student: Student): string => {
 .default-tag {
   font-size: 11px;
   color: var(--color-text-muted);
-  background: var(--color-surface-subtle);
+  background: var(--color-border);
   padding: 2px 8px;
-  border-radius: var(--radius-sm);
+  border-radius: 6px;
   font-weight: 500;
 }
 
@@ -273,37 +252,6 @@ const formatMeta = (student: Student): string => {
   flex-shrink: 0;
 }
 
-.set-default-btn {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: 4px 10px;
-  cursor: pointer;
-  transition: all 0.3s var(--ease-out-expo);
-  opacity: 0;
-  transform: translateX(4px);
-  white-space: nowrap;
-}
-
-.student-card:hover .set-default-btn {
-  opacity: 1;
-  transform: translateX(0);
-}
-
-.set-default-btn:hover {
-  color: var(--color-text-primary);
-  border-color: var(--color-brand);
-  background: var(--color-surface-subtle);
-}
-
-@media (max-width: 767px) {
-  .set-default-btn {
-    display: none;
-  }
-}
-
 .check-icon {
   width: 28px;
   height: 28px;
@@ -316,7 +264,7 @@ const formatMeta = (student: Student): string => {
   flex-shrink: 0;
   opacity: 0;
   transform: scale(0.6);
-  transition: all 0.3s var(--ease-out-expo);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .check-icon.visible {
@@ -335,25 +283,22 @@ const formatMeta = (student: Student): string => {
   background: var(--color-brand);
   color: #ffffff;
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: 12px;
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.35s var(--ease-out-expo);
-  letter-spacing: 0.02em;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  letter-spacing: 0.05em;
+}
+
+.confirm-btn:hover:not(:disabled) {
+  background: var(--color-brand-light);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -5px rgba(30, 41, 59, 0.2);
 }
 
 .confirm-btn:active:not(:disabled) {
-  transform: scale(0.97);
-  box-shadow: var(--shadow-active);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .confirm-btn:hover:not(:disabled) {
-    background: var(--color-brand-light);
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-hover);
-  }
+  transform: translateY(0);
 }
 
 .confirm-btn:disabled {
@@ -364,28 +309,25 @@ const formatMeta = (student: Student): string => {
 .secondary-btn {
   height: 48px;
   padding: 0 20px;
-  background: var(--color-surface-elevated);
+  background: var(--color-surface);
   color: var(--color-text-secondary);
-  border: 1.5px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border-hover);
+  border-radius: 12px;
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s var(--ease-out-expo);
-  letter-spacing: 0.02em;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  letter-spacing: 0.05em;
   white-space: nowrap;
 }
 
-.secondary-btn:active {
-  transform: scale(0.97);
+.secondary-btn:hover {
+  border-color: var(--color-brand-lighter);
   background: var(--color-surface-subtle);
+  color: var(--color-text-primary);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .secondary-btn:hover {
-    border-color: var(--color-border-hover);
-    background: var(--color-surface-subtle);
-    color: var(--color-text-primary);
-  }
+.secondary-btn:active {
+  transform: translateY(0);
 }
 </style>

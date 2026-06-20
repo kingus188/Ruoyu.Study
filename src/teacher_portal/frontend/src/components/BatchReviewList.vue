@@ -123,7 +123,7 @@
       </button>
     </div>
 
-    <ImageViewer :visible="imageViewerVisible" @close="imageViewerVisible = false" :images="currentImages" />
+    <ImagePreview v-model:visible="imageViewerVisible" :image-urls="currentImages" />
   </div>
 </template>
 
@@ -132,7 +132,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import { useToast } from '@/composables/useToast'
-import ImageViewer from './ImageViewer.vue'
+import ImagePreview from './ImagePreview.vue'
 import type { PendingReviewItem, EditableReviewItem } from '@/types'
 import { formatTime } from '@/utils/record'
 
