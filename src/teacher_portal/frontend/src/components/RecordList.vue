@@ -16,7 +16,7 @@
         </button>
       </div>
 
-      <div class="search-box">
+      <div v-if="activeCategory !== 'pending'" class="search-box">
         <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="8"/>
           <line x1="21" y1="21" x2="16.65" y2="16.65"/>
@@ -54,7 +54,7 @@
 
     <div class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
-      <span v-if="selectedStudent" class="stats-student">· {{ selectedStudent.name }}</span>
+      <span v-if="selectedStudent && activeCategory !== 'pending'" class="stats-student">· {{ selectedStudent.name }}</span>
     </div>
 
     <div class="record-list-container">
@@ -85,7 +85,7 @@
             :key="item.id"
             :record="item"
             :style="{ '--stagger-index': index }"
-            @view-detail="openDetail"
+            @view-detail="handleCardClick"
             @view-images="openImageViewer"
           />
         </TransitionGroup>
@@ -131,6 +131,13 @@
       :image-urls="previewImageUrls"
       :initial-index="previewImageIndex"
     />
+
+    <ReviewDetail
+      :visible="showReviewDetail"
+      :item-id="reviewDetailItemId"
+      @close="showReviewDetail = false"
+      @reviewed="handleReviewed"
+    />
   </div>
 </template>
 
@@ -141,6 +148,7 @@ import { useEnumOptions } from '@/composables/useEnumOptions'
 import type { RecordItem } from '@/types'
 import RecordCard from './RecordCard.vue'
 import ImagePreview from './ImagePreview.vue'
+import ReviewDetail from './ReviewDetail.vue'
 
 interface CategoryFilter {
   value: string
@@ -159,16 +167,20 @@ const pageSize = ref(20)
 const totalPages = ref(0)
 
 const searchKeyword = ref('')
-const activeCategory = ref('mistake')
+const activeCategory = ref('pending')
 
 const showImagePreview = ref(false)
 const previewImageUrls = ref<string[]>([])
 const previewImageIndex = ref(0)
 
+const showReviewDetail = ref(false)
+const reviewDetailItemId = ref<string | null>(null)
+
 const categoryBtnRefs = ref<HTMLButtonElement[]>([])
 const sliderStyle = ref<Record<string, string>>({})
 
 const categoryFilters: CategoryFilter[] = [
+  { value: 'pending', label: '待审核', icon: '⏳' },
   { value: 'mistake', label: '错题本', icon: '✅' },
   { value: 'homework', label: '作业本', icon: '📝' },
 ]
@@ -228,6 +240,7 @@ const visiblePages = computed(() => {
 
 const emptyStateTitle = computed(() => {
   const map: Record<string, string> = {
+    pending: '暂无待审核记录',
     mistake: '暂无错题记录',
     homework: '暂无作业记录',
   }
@@ -249,6 +262,7 @@ watch(selectedSubject, () => {
 const setCategory = (category: string) => {
   activeCategory.value = category
   currentPage.value = 1
+  searchKeyword.value = ''
   loadRecords()
 }
 
@@ -278,7 +292,9 @@ const loadRecords = async () => {
   const startTime = Date.now()
   isLoading.value = true
   try {
-    if (activeCategory.value === 'mistake') {
+    if (activeCategory.value === 'pending') {
+      await loadPendingItems()
+    } else if (activeCategory.value === 'mistake') {
       await loadMistakeRecords()
     } else if (activeCategory.value === 'homework') {
       await loadHomeworkRecords()
@@ -293,6 +309,38 @@ const loadRecords = async () => {
 }
 
 defineExpose({ refresh: loadRecords })
+
+const loadPendingItems = async () => {
+  const params = new URLSearchParams({
+    page: currentPage.value.toString(),
+    pageSize: pageSize.value.toString(),
+  })
+  if (selectedSubject.value) {
+    params.append('subjects', selectedSubject.value.toString())
+  }
+
+  const response = await apiFetch(`/api/mistake/pending-items?${params}`)
+  const result = await response.json()
+
+  if (result.success) {
+    recordList.value = (result.data || []).map((item: RecordItem) => ({
+      ...item,
+      thumbnailUrl: resolveImageUrl(item.thumbnailUrl || item.imageUrl),
+      imageUrl: resolveImageUrl(item.imageUrl),
+      imageUrls: item.imageUrls ? item.imageUrls.map((u: string) => resolveImageUrl(u)).filter(Boolean) as string[] : [],
+      imageCount: item.imageCount || 1,
+      subject: item.subjectName || item.subject,
+      type: 'pending',
+      status: 'pending',
+    }))
+    totalCount.value = result.total || 0
+    totalPages.value = result.totalPages || 0
+  } else {
+    recordList.value = []
+    totalCount.value = 0
+    totalPages.value = 0
+  }
+}
 
 const loadMistakeRecords = async () => {
   const params = new URLSearchParams({
@@ -334,9 +382,17 @@ const loadHomeworkRecords = async () => {
   totalPages.value = 0
 }
 
-const openDetail = (item: RecordItem) => {
-  // Placeholder for future detail view
-  console.log('View detail:', item)
+const handleCardClick = (item: RecordItem) => {
+  if (activeCategory.value === 'pending') {
+    reviewDetailItemId.value = item.id
+    showReviewDetail.value = true
+  }
+}
+
+const handleReviewed = () => {
+  showReviewDetail.value = false
+  reviewDetailItemId.value = null
+  loadRecords()
 }
 
 const openImageViewer = (item: RecordItem) => {

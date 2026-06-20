@@ -32,35 +32,6 @@
           </div>
         </div>
       </Transition>
-
-      <div v-if="isLoggedIn" class="page-tabs">
-        <button
-          class="tab-btn"
-          :class="{ active: currentTab === 'review' }"
-          @click="currentTab = 'review'"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 11l3 3L22 4"/>
-            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
-          </svg>
-          <span>待审核</span>
-        </button>
-        <button
-          class="tab-btn"
-          :class="{ active: currentTab === 'list' }"
-          @click="currentTab = 'list'"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="8" y1="6" x2="21" y2="6"/>
-            <line x1="8" y1="12" x2="21" y2="12"/>
-            <line x1="8" y1="18" x2="21" y2="18"/>
-            <line x1="3" y1="6" x2="3.01" y2="6"/>
-            <line x1="3" y1="12" x2="3.01" y2="12"/>
-            <line x1="3" y1="18" x2="3.01" y2="18"/>
-          </svg>
-          <span>查看</span>
-        </button>
-      </div>
     </div>
 
     <Transition name="fade-slide" mode="out-in">
@@ -83,9 +54,6 @@
             <span>登录</span>
           </button>
         </div>
-      </div>
-      <div v-else-if="currentTab === 'review'" key="review" class="tab-panel">
-        <BatchReviewList ref="pendingReviewRef" />
       </div>
       <div v-else key="list" class="tab-panel">
         <RecordList ref="recordListRef" />
@@ -140,7 +108,6 @@ import BrandHeader from './components/BrandHeader.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import StudentSelector from './components/StudentSelector.vue'
 import RecordList from './components/RecordList.vue'
-import BatchReviewList from './components/BatchReviewList.vue'
 import ToastDisplay from './components/ToastDisplay.vue'
 import { useAuth } from './composables/useAuth'
 import { useEnumOptions } from './composables/useEnumOptions'
@@ -150,9 +117,7 @@ const { loadEnumOptions } = useEnumOptions()
 
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
-const currentTab = ref<'review' | 'list'>('review')
 const recordListRef = ref<InstanceType<typeof RecordList> | null>(null)
-const pendingReviewRef = ref<InstanceType<typeof BatchReviewList> | null>(null)
 const showSsoError = ref(false)
 const ssoErrorMessage = ref('')
 
@@ -181,7 +146,6 @@ onMounted(async () => {
 
 const handleLogout = () => {
   logout()
-  currentTab.value = 'review'
 }
 
 const canSwitch = computed(() => {
@@ -343,55 +307,6 @@ const dismissTip = () => {
     font-size: 13px;
     padding: 6px 14px;
   }
-}
-
-.page-tabs {
-  position: relative;
-  display: flex;
-  gap: 8px;
-  padding: 4px;
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  box-shadow: 0 2px 12px rgba(30, 41, 59, 0.04);
-  z-index: 10;
-  margin-bottom: 16px;
-}
-
-.tab-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 0;
-  width: 96px;
-  border: none;
-  background: transparent;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-text-tertiary);
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  white-space: nowrap;
-}
-
-.tab-btn:hover {
-  color: var(--color-text-secondary);
-  background: var(--color-surface-subtle);
-}
-
-.tab-btn.active {
-  background: var(--color-brand);
-  color: #ffffff;
-  box-shadow: 0 2px 8px rgba(30, 41, 59, 0.15);
-}
-
-.tab-btn svg {
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .tab-panel {

@@ -2,31 +2,34 @@
 
 ## 核心用户故事
 
-> 作为教师，我希望查看待审核的错题上传记录列表，以便了解需要审核的内容。
+> 作为教师，我希望查看待审核的错题列表，点击某条打开详情抽屉进行逐条审核。
 
 ## 功能名称和一句话概括
 
-待审核列表：教师按科目查看待审核的上传记录和错题条目。
+待审核列表：教师按科目查看待审核错题条目，点击卡片打开 ReviewDetail 抽屉进行逐条确认/驳回。
 
 ## 补充约束
 
 - 只返回教师所负责科目的数据
 - 科目过滤：请求参数与教师科目的交集
-- pending-reviews 返回上传记录级别汇总
 - pending-items 返回条目级别详情（含缩略图）
-- pending-items 按 SourceUploadId 去重后逐个查询条目
+- 前端使用 RecordCard 组件展示每条待审核项
+- 点击卡片打开 ReviewDetail 抽屉（BaseDrawer）
+- 已移除批量审核（BatchReviewList）组件
 
 ## 关键验收条件摘要
 
-1. [ ] 未分配科目的教师返回空列表
-2. [ ] 科目过滤仅返回教师有权限的科目
-3. [ ] 请求了无权限的科目时返回空结果
-4. [ ] pending-items 仅返回 PendingReview 状态的条目
-5. [ ] Mistake Service 不可用返回 502
+1. [x] 未分配科目的教师返回空列表
+2. [x] 科目过滤仅返回教师有权限的科目
+3. [x] 请求了无权限的科目时返回空结果
+4. [x] pending-items 仅返回 PendingReview 状态的条目
+5. [x] 前端 RecordList.vue 的"待审核"标签页使用 RecordCard 展示
+6. [x] 点击 RecordCard 打开 ReviewDetail 抽屉
+7. [ ] Mistake Service 不可用返回 502
 
 ## 明确列出"范围外"
 
-- 不修改审核状态
+- 不使用批量审核（BatchReviewList 已移除）
 - 不处理分页在 gRPC 层的实现（pending-items 在内存中分页）
 
 ## 文档索引

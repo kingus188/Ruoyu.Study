@@ -93,10 +93,17 @@ export interface PendingReviewItem {
   createdAt: string
 }
 
-export interface EditableReviewItem extends PendingReviewItem {
-  isSelected: boolean
-  editSubject: number
-  editGrade: number
+export interface ReviewDetailData {
+  id: string
+  imageUrls?: string[]
+  thumbnailUrls?: string[]
+  imageUrl?: string
+  thumbnailUrl?: string
+  subject?: number
+  grade?: number
+  rootCause?: string
+  createdAt?: string
+  [key: string]: unknown
 }
 
 export interface SourceRegion {
