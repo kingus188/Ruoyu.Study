@@ -18,12 +18,11 @@
 
     </div>
 
-    <!-- Subject filter (mistake category only) -->
-    <div v-if="activeCategory === 'mistake'" class="subject-selector">
+    <!-- Subject filter (mistake category only, shown when open subjects exist) -->
+    <div v-if="activeCategory === 'mistake' && openSubjects.length > 0" class="subject-selector">
       <div class="subject-tags">
-        <button class="subject-tag-btn" :class="{ active: selectedSubject === 0 }" @click="selectedSubject = 0">全部</button>
         <button
-          v-for="opt in SUBJECT_OPTIONS"
+          v-for="opt in openSubjects"
           :key="opt.value"
           class="subject-tag-btn"
           :class="{ active: selectedSubject === opt.value }"
@@ -191,17 +190,8 @@ import RecordCard from './RecordCard.vue'
 import RecordDetail from './RecordDetail.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
 
-const SUBJECT_OPTIONS = [
-  { value: 1, displayName: '语文' },
-  { value: 2, displayName: '数学' },
-  { value: 3, displayName: '英语' },
-  { value: 4, displayName: '物理' },
-  { value: 5, displayName: '化学' },
-  { value: 6, displayName: '生物' },
-  { value: 7, displayName: '历史' },
-  { value: 8, displayName: '地理' },
-  { value: 9, displayName: '政治' },
-]
+const openSubjects = ref<{ value: number; displayName: string }[]>([])
+const selectedSubject = ref<number | null>(null)
 
 interface CategoryFilter {
   value: string
@@ -220,7 +210,6 @@ const currentPage = ref(1)
 const pageSize = ref(10)
 const totalPages = ref(0)
 
-const selectedSubject = ref(0)
 const activeCategory = ref('pending')
 
 const showDeleteConfirm = ref(false)
@@ -251,6 +240,23 @@ const categoryFilters: CategoryFilter[] = [
   { value: 'homework', label: '作业本', icon: '📝' },
 ]
 
+async function loadOpenSubjects() {
+  if (!selectedStudent.value) return
+  const studentId = selectedStudent.value.id
+  const resp = await apiFetch(`/api/student/open-subjects?studentId=${encodeURIComponent(studentId)}`)
+  if (resp.ok) {
+    const json = await resp.json()
+    openSubjects.value = (json.data || []).map((s: any) => ({
+      value: s.subject,
+      displayName: s.subjectName
+    }))
+    // Auto-select first subject if none selected
+    if (openSubjects.value.length > 0 && !selectedSubject.value) {
+      selectedSubject.value = openSubjects.value[0].value
+    }
+  }
+}
+
 const updateSlider = async () => {
   await nextTick()
   const buttons = categoryBtnRefs.value
@@ -278,7 +284,11 @@ const handleResize = () => {
 
 onMounted(() => {
   window.addEventListener('resize', handleResize)
-  loadRecords()
+  if (activeCategory.value === 'mistake') {
+    loadOpenSubjects().then(() => loadRecords())
+  } else {
+    loadRecords()
+  }
 })
 
 onUnmounted(() => {
@@ -320,6 +330,11 @@ const emptyStateDesc = computed(() => {
 
 watch(selectedStudent, () => {
   currentPage.value = 1
+  selectedSubject.value = null
+  openSubjects.value = []
+  if (activeCategory.value === 'mistake') {
+    loadOpenSubjects()
+  }
   loadRecords()
 })
 
@@ -331,6 +346,12 @@ watch(selectedSubject, () => {
 const setCategory = (category: string) => {
   activeCategory.value = category
   currentPage.value = 1
+  selectedSubject.value = null
+  openSubjects.value = []
+  if (category === 'mistake') {
+    loadOpenSubjects().then(() => loadRecords())
+    return
+  }
   loadRecords()
 }
 
@@ -395,7 +416,7 @@ const loadMistakeRecords = async () => {
     page: currentPage.value.toString(),
     pageSize: pageSize.value.toString(),
   })
-  if (selectedSubject.value > 0) {
+  if (selectedSubject.value != null) {
     params.append('subject', selectedSubject.value.toString())
   }
   if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)

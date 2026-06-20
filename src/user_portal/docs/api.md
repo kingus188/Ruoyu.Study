@@ -418,6 +418,40 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 
 ## 学生相关 API
 
+### 获取学生开通学科
+
+**接口**: `GET /api/student/open-subjects`
+
+**认证**: 需要 Bearer Token
+
+**请求参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| studentId | string | 是 | 学生 ID |
+
+**响应示例**:
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "subject": 1,
+      "subjectName": "语文",
+      "isActive": true
+    },
+    {
+      "subject": 2,
+      "subjectName": "数学",
+      "isActive": true
+    }
+  ]
+}
+```
+
+---
+
 ### 设置默认学生
 
 **接口**: `POST /api/student/set-default`

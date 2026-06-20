@@ -139,7 +139,7 @@ src/user_portal/frontend/src/
 | 功能 | 说明 |
 |------|------|
 | 分类筛选 | 待处理 / 错题本 / 作业本 |
-| 学科筛选 | 按学科标签按钮筛选错题记录（语文/数学/英语等） |
+| 学科筛选 | 按学生已开通的学科标签按钮筛选错题记录（仅显示已开通学科，无"全部"按钮） |
 | 记录卡片 | 缩略图 + 状态标签 + 时间 + 操作按钮 |
 | 查看详情 | 抽屉展示完整信息和图片 |
 | 重新上传 | 处理失败的记录可重新上传 |
@@ -186,6 +186,7 @@ src/user_portal/frontend/src/
 | `/api/auth/teacher-portal-config` | GET | 获取教师门户配置 |
 | `/api/auth/sso` | POST | SSO 跳转（由教师门户处理） |
 | `/api/student/set-default` | POST | 设置默认学生 |
+| `/api/student/open-subjects` | GET | 获取当前学生已开通的学科列表 |
 | `/api/image/upload-part` | POST | 分片上传图片 |
 | `/api/image/upload` | POST | 完成上传 |
 | `/api/image/check` | POST | 检查图片是否已存在 |
