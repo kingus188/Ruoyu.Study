@@ -190,30 +190,6 @@ public class PendingReviewItemListResponse
     public List<PendingReviewItemDto> Data { get; set; } = new();
 }
 
-public class BatchReviewItemRequest
-{
-    public string Id { get; set; } = string.Empty;
-    public int? Subject { get; set; }
-    public int? Grade { get; set; }
-}
-
-public class BatchReviewRequest
-{
-    public List<string>? Ids { get; set; } = new();
-    public List<BatchReviewItemRequest>? Items { get; set; } = new();
-    public int ReviewStatus { get; set; }
-    public string? RootCause { get; set; }
-}
-
-public class BatchReviewResponse
-{
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-    public int ProcessedCount { get; set; }
-    public int FailedCount { get; set; }
-    public List<string> FailedIds { get; set; } = new();
-}
-
 public class PendingReviewListResponse
 {
     public bool Success { get; set; }
