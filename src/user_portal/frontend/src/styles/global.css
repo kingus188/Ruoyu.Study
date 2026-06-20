@@ -32,10 +32,10 @@ body {
 
 @media (min-width: 768px) {
   .app-container {
-    justify-content: center;
-    padding-top: 0;
-    padding-bottom: 0;
-    gap: 8px;
+    justify-content: flex-start;
+    padding-top: max(24px, 4vh);
+    padding-bottom: 40px;
+    gap: 0;
   }
 }
 
