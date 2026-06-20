@@ -20,8 +20,6 @@ OSS_ACCESS_KEY="seaweedfs_admin"
 OSS_SECRET_KEY="seaweedfs_admin"
 OSS_BUCKET="ruoyu-study"
 
-HOMEWORK_GRPC_ADDR="ruoyu-homework:5008"
-
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
@@ -43,7 +41,6 @@ docker run -d \
   -e Oss__AccessKey="${OSS_ACCESS_KEY}" \
   -e Oss__SecretKey="${OSS_SECRET_KEY}" \
   -e Oss__BucketName="${OSS_BUCKET}" \
-  -e HomeworkService__Address="http://${HOMEWORK_GRPC_ADDR}" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"

@@ -23,7 +23,6 @@ public class TestBase : IDisposable
     protected Mock<IOssService> _mockOssService;
     protected Mock<ILogger<ImageUploadDomainService>> _mockImageUploadLogger;
     protected IUploadAnalysisQueue _uploadAnalysisQueue;
-    protected Mock<IUploadDispatcher> _mockUploadDispatcher;
     protected IOptions<VlAnalyzerOptions> _vlOptions;
 
     public TestBase()
@@ -43,7 +42,6 @@ public class TestBase : IDisposable
         _mockOssService = new Mock<IOssService>();
         _mockImageUploadLogger = new Mock<ILogger<ImageUploadDomainService>>();
         _uploadAnalysisQueue = new UploadAnalysisQueue();
-        _mockUploadDispatcher = new Mock<IUploadDispatcher>();
         _vlOptions = Options.Create(new VlAnalyzerOptions { ApiKey = "test-api-key" });
     }
 

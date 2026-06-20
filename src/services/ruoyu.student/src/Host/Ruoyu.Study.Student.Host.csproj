@@ -24,9 +24,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Service\Ruoyu.Study.Student.Service.csproj" />
     <ProjectReference Include="..\Database\Ruoyu.Study.Student.Database.csproj" />
-
-    <ProjectReference Include="..\..\..\ruoyu.homework\src\Contract\Ruoyu.Study.Homework.Contract.csproj" />
-    <ProjectReference Include="..\..\..\ruoyu.mistake\src\Contract\Ruoyu.Study.Mistake.Contract.csproj" />
   </ItemGroup>
 
 </Project>
