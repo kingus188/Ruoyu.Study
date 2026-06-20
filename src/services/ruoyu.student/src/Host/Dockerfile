@@ -4,7 +4,6 @@ EXPOSE 5005
 
 ENV ASPNETCORE_URLS=http://+:5005
 ENV HomeworkService__Address=http://ruoyu-homework:5008
-ENV MistakeService__Address=http://ruoyu-mistake:5006
 
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
