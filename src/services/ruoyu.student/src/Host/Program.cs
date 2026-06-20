@@ -99,10 +99,7 @@ else
 }
 app.Logger.LogInformation("OSS: {OssType}", useLocalOss ? "local" : $"{ossOptions.Endpoint}/{ossOptions.BucketName}");
 
-var vlConfig = builder.Configuration.GetSection("VlAnalyzer");
-var vlApiKey = vlConfig["ApiKey"];
-app.Logger.LogInformation("VL Analyzer: Configured={IsConfigured}, Model={Model}, ApiBaseUrl={ApiBaseUrl}",
-    !string.IsNullOrWhiteSpace(vlApiKey), vlConfig["Model"] ?? "N/A", vlConfig["ApiBaseUrl"] ?? "N/A");
+app.Logger.LogInformation("VL Analyzer: Moved to Mistake service (Student uses simple classification only)");
 app.Logger.LogInformation("ImageClassificationWorker: Enabled={Enabled}", isPostgreSql);
 app.Logger.LogInformation("FingerprintCleanupWorker: Enabled={Enabled}", isPostgreSql);
 
