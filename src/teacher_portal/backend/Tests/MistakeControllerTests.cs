@@ -176,7 +176,7 @@ public class MistakeControllerTests : TestBase
     public async Task BatchReview_WithRejectStatus_ShouldCleanupItems()
     {
         var ids = new List<string> { "item-1" };
-        var request = new BatchReviewRequest { Ids = ids, ReviewStatus = 3, ReviewComment = "批量驳回" };
+        var request = new BatchReviewRequest { Ids = ids, ReviewStatus = 3, RootCause = "批量驳回" };
 
         _mockMistakeClient
             .Setup(c => c.ReviewMistakeItemAsync(
@@ -1230,7 +1230,7 @@ public class MistakeControllerTests : TestBase
     [Fact]
     public async Task ReviewItem_WithRejectStatus_ShouldDeleteItemAndMarkUploadAsReturned()
     {
-        var request = new Models.ReviewMistakeItemRequest { Id = "item-1", ReviewStatus = 3, ReviewComment = "图片不清晰" };
+        var request = new Models.ReviewMistakeItemRequest { Id = "item-1", ReviewStatus = 3, RootCause = "图片不清晰" };
 
         SetupReviewMistakeItemMock(Success: true, SourceUploadId: "upload-1", StudentId: "student-1");
 

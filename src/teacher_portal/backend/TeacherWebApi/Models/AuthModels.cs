@@ -202,7 +202,7 @@ public class BatchReviewRequest
     public List<string>? Ids { get; set; } = new();
     public List<BatchReviewItemRequest>? Items { get; set; } = new();
     public int ReviewStatus { get; set; }
-    public string? ReviewComment { get; set; }
+    public string? RootCause { get; set; }
 }
 
 public class BatchReviewResponse
@@ -229,7 +229,7 @@ public class ReviewMistakeItemRequest
 {
     public string Id { get; set; } = string.Empty;
     public int ReviewStatus { get; set; }
-    public string? ReviewComment { get; set; }
+    public string? RootCause { get; set; }
     public int? Grade { get; set; }
     public int? Subject { get; set; }
 }
@@ -275,7 +275,7 @@ public class MistakeItemReviewDetail
     public string ReviewStatusName { get; set; } = string.Empty;
     public string? ReviewerId { get; set; }
     public string? ReviewedAt { get; set; }
-    public string? ReviewComment { get; set; }
+    public string? RootCause { get; set; }
     public int Type { get; set; }
     public string ErrorTypeName { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;

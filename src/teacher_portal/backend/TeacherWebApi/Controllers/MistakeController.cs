@@ -284,7 +284,7 @@ public class MistakeController : ControllerBase
                     Id = id,
                     ReviewStatus = (ReviewStatus)request.ReviewStatus,
                     ReviewerId = reviewerId,
-                    RootCause = request.ReviewComment ?? string.Empty,
+                    RootCause = request.RootCause ?? string.Empty,
                     Grade = grade ?? 0,
                     Subject = subject ?? 0,
                 };
@@ -444,7 +444,7 @@ public class MistakeController : ControllerBase
                 ReviewStatusName = Mappings.ReviewStatusToName((int)item.ReviewStatus),
                 ReviewerId = item.ReviewerId,
                 ReviewedAt = item.ReviewedAt,
-                ReviewComment = item.RootCause,
+                RootCause = item.RootCause,
                 Type = item.Type,
                 ErrorTypeName = Mappings.ErrorTypeToName(item.Type),
                 CreatedAt = item.CreatedAt,
@@ -508,7 +508,7 @@ public class MistakeController : ControllerBase
                 ReviewerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                              ?? User.FindFirst("sub")?.Value
                              ?? string.Empty,
-                RootCause = request.ReviewComment ?? string.Empty,
+                RootCause = request.RootCause ?? string.Empty,
                 Grade = request.Grade ?? 0,
                 Subject = request.Subject ?? 0,
             };
@@ -727,7 +727,7 @@ public class MistakeController : ControllerBase
                 ReviewStatusName = Mappings.ReviewStatusToName((int)grpcResponse.ReviewStatus),
                 ReviewerId = grpcResponse.ReviewerId,
                 ReviewedAt = grpcResponse.ReviewedAt,
-                ReviewComment = grpcResponse.RootCause,
+                RootCause = grpcResponse.RootCause,
                 Type = grpcResponse.Type,
                 ErrorTypeName = Mappings.ErrorTypeToName(grpcResponse.Type),
                 CreatedAt = grpcResponse.CreatedAt,

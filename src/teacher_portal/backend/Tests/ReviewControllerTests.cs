@@ -90,7 +90,7 @@ public class ReviewControllerTests : TestBase
             Id = "item-1",
             ReviewStatus = 2,
             Subject = 1,
-            ReviewComment = "确认正确"
+            RootCause = "确认正确"
         };
 
         _mockMistakeClient
@@ -129,7 +129,7 @@ public class ReviewControllerTests : TestBase
             Id = "item-1",
             ReviewStatus = 3,
             Subject = 1,
-            ReviewComment = "图片模糊"
+            RootCause = "图片模糊"
         };
 
         _mockMistakeClient
