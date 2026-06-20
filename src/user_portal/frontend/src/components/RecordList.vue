@@ -16,24 +16,19 @@
         </button>
       </div>
 
-      <div v-if="activeCategory !== 'pending'" class="search-box">
-        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="8"/>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-        </svg>
-        <input
-          v-model="searchKeyword"
-          type="text"
-          class="search-input"
-          placeholder="搜索学科、知识点、备注..."
-          @input="handleSearchInput"
-        />
-        <button v-if="searchKeyword" class="search-clear" @click="clearSearch">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="18" y1="6" x2="6" y2="18"/>
-            <line x1="6" y1="6" x2="18" y2="18"/>
-          </svg>
-        </button>
+    </div>
+
+    <!-- Subject filter (mistake category only) -->
+    <div v-if="activeCategory === 'mistake'" class="subject-selector">
+      <div class="subject-tags">
+        <button class="subject-tag-btn" :class="{ active: selectedSubject === 0 }" @click="selectedSubject = 0">全部</button>
+        <button
+          v-for="opt in SUBJECT_OPTIONS"
+          :key="opt.value"
+          class="subject-tag-btn"
+          :class="{ active: selectedSubject === opt.value }"
+          @click="selectedSubject = opt.value"
+        >{{ opt.displayName }}</button>
       </div>
     </div>
 
@@ -196,6 +191,18 @@ import RecordCard from './RecordCard.vue'
 import RecordDetail from './RecordDetail.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
 
+const SUBJECT_OPTIONS = [
+  { value: 1, displayName: '语文' },
+  { value: 2, displayName: '数学' },
+  { value: 3, displayName: '英语' },
+  { value: 4, displayName: '物理' },
+  { value: 5, displayName: '化学' },
+  { value: 6, displayName: '生物' },
+  { value: 7, displayName: '历史' },
+  { value: 8, displayName: '地理' },
+  { value: 9, displayName: '政治' },
+]
+
 interface CategoryFilter {
   value: string
   label: string
@@ -213,7 +220,7 @@ const currentPage = ref(1)
 const pageSize = ref(10)
 const totalPages = ref(0)
 
-const searchKeyword = ref('')
+const selectedSubject = ref(0)
 const activeCategory = ref('pending')
 
 const showDeleteConfirm = ref(false)
@@ -311,29 +318,18 @@ const emptyStateDesc = computed(() => {
   return map[activeCategory.value] || ''
 })
 
-let searchTimer: ReturnType<typeof setTimeout> | null = null
-
 watch(selectedStudent, () => {
+  currentPage.value = 1
+  loadRecords()
+})
+
+watch(selectedSubject, () => {
   currentPage.value = 1
   loadRecords()
 })
 
 const setCategory = (category: string) => {
   activeCategory.value = category
-  currentPage.value = 1
-  loadRecords()
-}
-
-const handleSearchInput = () => {
-  if (searchTimer) clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    currentPage.value = 1
-    loadRecords()
-  }, 400)
-}
-
-const clearSearch = () => {
-  searchKeyword.value = ''
   currentPage.value = 1
   loadRecords()
 }
@@ -399,7 +395,9 @@ const loadMistakeRecords = async () => {
     page: currentPage.value.toString(),
     pageSize: pageSize.value.toString(),
   })
-  if (searchKeyword.value) params.append('keyword', searchKeyword.value)
+  if (selectedSubject.value > 0) {
+    params.append('subject', selectedSubject.value.toString())
+  }
   if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
 
   const response = await apiFetch(`/api/mistake/list?${params}`)
@@ -711,66 +709,43 @@ const handleDetailDelete = (record: RecordItem) => {
   gap: 12px;
 }
 
-.search-box {
-  position: relative;
+.subject-selector {
   display: flex;
-  align-items: center;
-}
-
-.search-icon {
-  position: absolute;
-  left: 14px;
-  color: #a8a29e;
-  pointer-events: none;
-  transition: all 0.3s ease;
-}
-
-.search-box:focus-within .search-icon {
-  color: #78716c;
-  transform: scale(1.1);
-}
-
-.search-input {
-  width: 100%;
-  height: 44px;
-  padding: 0 40px;
-  border: 1px solid #e7e5e4;
-  border-radius: 12px;
-  font-size: 14px;
-  color: #44403c;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
   background: #ffffff;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  outline: none;
+  border-radius: 14px;
+  border: 1px solid #e7e5e4;
 }
 
-.search-input:focus {
-  border-color: #d6d3d1;
-  box-shadow: 0 0 0 3px rgba(168, 162, 158, 0.08);
-}
-
-.search-input::placeholder {
-  color: #a8a29e;
-}
-
-.search-clear {
-  position: absolute;
-  right: 10px;
-  width: 24px;
-  height: 24px;
-  border: none;
-  background: #f5f5f4;
-  border-radius: 50%;
-  cursor: pointer;
+.subject-tags {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.subject-tag-btn {
+  padding: 6px 14px;
+  border-radius: 100px;
+  font-size: 13px;
+  font-weight: 500;
+  background: #f5f5f4;
   color: #78716c;
+  border: 1px solid #e7e5e4;
+  cursor: pointer;
   transition: all 0.2s ease;
 }
 
-.search-clear:hover {
+.subject-tag-btn:hover {
   background: #e7e5e4;
-  color: #57534e;
+  border-color: #d6d3d1;
+}
+
+.subject-tag-btn.active {
+  background: #44403c;
+  color: #ffffff;
+  border-color: #44403c;
 }
 
 .category-filter-bar {

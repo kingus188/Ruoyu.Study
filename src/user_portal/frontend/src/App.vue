@@ -431,7 +431,8 @@ watch(isLoggedIn, (newVal) => {
 }
 
 .tab-panel-upload {
-  margin-top: 24px;
+  margin-top: 32px;
+  padding-top: 8px;
 }
 
 .tab-panel-list {
@@ -439,9 +440,12 @@ watch(isLoggedIn, (newVal) => {
 }
 
 @media (min-width: 768px) {
-  .tab-panel-upload,
   .tab-panel-list {
     margin-top: 0;
+  }
+
+  .tab-panel-upload {
+    margin-top: 16px;
   }
 }
 

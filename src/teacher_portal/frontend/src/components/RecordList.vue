@@ -15,26 +15,6 @@
           <span class="category-label">{{ cat.label }}</span>
         </button>
       </div>
-
-      <div v-if="activeCategory !== 'pending'" class="search-box">
-        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="8"/>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-        </svg>
-        <input
-          v-model="searchKeyword"
-          type="text"
-          class="search-input"
-          placeholder="搜索学科、知识点..."
-          @input="handleSearchInput"
-        />
-        <button v-if="searchKeyword" class="search-clear" @click="clearSearch">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="18" y1="6" x2="6" y2="18"/>
-            <line x1="6" y1="6" x2="18" y2="18"/>
-          </svg>
-        </button>
-      </div>
     </div>
 
     <!-- Subject filter tags (teacher-specific) -->
@@ -166,7 +146,6 @@ const currentPage = ref(1)
 const pageSize = ref(20)
 const totalPages = ref(0)
 
-const searchKeyword = ref('')
 const activeCategory = ref('pending')
 
 const showImagePreview = ref(false)
@@ -247,8 +226,6 @@ const emptyStateTitle = computed(() => {
   return map[activeCategory.value] || '暂无记录'
 })
 
-let searchTimer: ReturnType<typeof setTimeout> | null = null
-
 watch(selectedStudent, () => {
   currentPage.value = 1
   loadRecords()
@@ -261,21 +238,6 @@ watch(selectedSubject, () => {
 
 const setCategory = (category: string) => {
   activeCategory.value = category
-  currentPage.value = 1
-  searchKeyword.value = ''
-  loadRecords()
-}
-
-const handleSearchInput = () => {
-  if (searchTimer) clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    currentPage.value = 1
-    loadRecords()
-  }, 400)
-}
-
-const clearSearch = () => {
-  searchKeyword.value = ''
   currentPage.value = 1
   loadRecords()
 }
@@ -347,7 +309,6 @@ const loadMistakeRecords = async () => {
     page: currentPage.value.toString(),
     pageSize: pageSize.value.toString(),
   })
-  if (searchKeyword.value) params.append('keyword', searchKeyword.value)
   if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
   if (selectedSubject.value) {
     params.append('subject', selectedSubject.value.toString())
@@ -415,68 +376,6 @@ const openImageViewer = (item: RecordItem) => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.search-box {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.search-icon {
-  position: absolute;
-  left: 14px;
-  color: var(--color-text-muted);
-  pointer-events: none;
-  transition: all 0.3s var(--ease-out-expo);
-}
-
-.search-box:focus-within .search-icon {
-  color: var(--color-text-tertiary);
-  transform: scale(1.1);
-}
-
-.search-input {
-  width: 100%;
-  height: 44px;
-  padding: 0 40px;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  font-size: 14px;
-  color: var(--color-text-primary);
-  background: var(--color-surface-elevated);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  outline: none;
-}
-
-.search-input:focus {
-  border-color: var(--color-border-hover);
-  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.06);
-}
-
-.search-input::placeholder {
-  color: var(--color-text-muted);
-}
-
-.search-clear {
-  position: absolute;
-  right: 10px;
-  width: 24px;
-  height: 24px;
-  border: none;
-  background: var(--color-surface-subtle);
-  border-radius: 50%;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-tertiary);
-  transition: all 0.2s ease;
-}
-
-.search-clear:hover {
-  background: var(--color-border);
-  color: var(--color-text-secondary);
 }
 
 .category-filter-bar {

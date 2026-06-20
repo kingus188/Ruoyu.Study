@@ -65,7 +65,6 @@ src/teacher_portal/frontend/src/
 │  Tab 2: 查看                                              │
 │  └── RecordList（错题本 / 作业本）                        │
 │      ├── 分类 Tab（错题本 / 作业本）                      │
-│      ├── 搜索框                                           │
 │      ├── 科目筛选标签（教师科目）                         │
 │      ├── RecordCard 列表                                  │
 │      └── 分页                                             │
@@ -163,7 +162,6 @@ src/teacher_portal/frontend/src/
 | 功能 | 说明 |
 |------|------|
 | 分类 Tab | 错题本 / 作业本（作业本为占位） |
-| 搜索 | 按学科、知识点搜索，400ms 防抖 |
 | 科目筛选 | 按教师负责的科目筛选 |
 | 错题列表 | 使用 RecordCard 展示错题记录 |
 | 图片预览 | 点击卡片图片弹出 ImagePreview |
