@@ -12,8 +12,8 @@
 |------|------|------|------|
 | id | UUID | 主键 | 唯一标识符，自动生成 |
 | student_id | VARCHAR(36) | NOT NULL | 学生引用（逻辑引用，无外键） |
-| status | INT | NOT NULL | 状态：1=Pending, 2=Processing, 3=UnderReview, 4=Failed, 5=Returned |
-| image_paths | TEXT | NOT NULL, DEFAULT '[]' | 图片 OSS 路径，JSON 数组（建议不超过 9 张，为 VL 分析能力边界） |
+| status | INT | NOT NULL | 状态：1=Pending, 2=Processing, 5=Returned |
+| image_paths | TEXT | NOT NULL, DEFAULT '[]' | 图片条目，JSON 数组，每项包含 `path`（OSS 路径）和 `type`（"mistake" 或 "homework"） |
 | image_rotations | TEXT | DEFAULT '[]' | 图片旋转角度，JSON 数组 |
 | comments | TEXT | | 用户备注 |
 | version | INT | NOT NULL, DEFAULT 0 | 乐观锁版本号（IsConcurrencyToken） |
@@ -35,12 +35,14 @@
 
 ## 重要设计说明
 
-- 本表是**纯图片容器**，不携带 subject / grade / classification 字段
-- 一次上传建议不超过 9 张图片（VL 分析能力边界，服务端不做硬性数量限制）
-- `image_paths` 数组索引即为"原始索引"，下游 mistake_item 的 source_regions 引用此索引
-- `image_paths` 是否为空是判断"上传记录是否处理完毕"的业务层信号（非数据库约束，由 `DeleteUploadRecordAfterReviewAsync` 在业务层检查）
+- 本表是**图片容器**，每张图片携带分类标记（mistake/homework），不携带 subject / grade 字段
+- 一次上传建议不超过 9 张图片（服务端不做硬性数量限制）
+- `image_paths` JSON 格式：`[{"path":"uploads/.../img.jpg","type":"mistake"}, {"path":"uploads/.../img2.jpg","type":"homework"}]`
+- `image_paths` 是否为空是判断"上传记录是否处理完毕"的业务层信号（非数据库约束，当所有图片被下游服务处理并移除后自动删除记录）
 - 一条上传记录可对应 0..N 条 mistake_item（通过 mistake_item.source_upload_id）
-- **UnderReview 状态锁定**：当 status=3 (UnderReview) 时，学生端操作（删除记录、移除图片、追加图片）被阻止，防止学生修改正在被教师审核的记录。UnderReview 语义为"审核中"，即 Assign 后标记，图片已分配给 MistakeItem
+- **状态定义**：Pending(1)=已上传等待分类, Processing(2)=已分类等待 Mistake 领取, Returned(5)=被退回学生可修改/删除
+- **Processing 状态**：Mistake 服务轮询此状态的记录，获取标记为 "mistake" 的图片进行 VL 分析和错题创建
+- **自动删除**：当 Mistake 服务处理完所有图片并调用 RemoveProcessedImages 移除后，记录自动删除
 
 ## 被引用关系
 

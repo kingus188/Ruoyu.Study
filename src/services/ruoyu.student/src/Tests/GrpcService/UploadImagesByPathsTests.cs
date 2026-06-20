@@ -48,14 +48,6 @@ public class UploadImagesByPathsTests : IDisposable
 
     private StudentLearningServiceImpl CreateService()
     {
-        var mockAnalyzer = new Mock<IUploadAnalyzer>();
-        mockAnalyzer.Setup(x => x.AnalyzeAsync(It.IsAny<string>(), It.IsAny<List<string>>()))
-            .ReturnsAsync(new AnalysisResult { Groups = new List<ImageGroup>(), Skipped = true });
-
-        var mockDispatcher = new Mock<IUploadDispatcher>();
-        mockDispatcher.Setup(x => x.IsHomeworkServiceAvailableAsync()).ReturnsAsync(true);
-        mockDispatcher.Setup(x => x.IsMistakeServiceAvailableAsync()).ReturnsAsync(true);
-
         var mockProfileService = new Mock<StudentProfileDomainService>(null!, null!, null!);
         var mockMappingService = new Mock<StudentUserMappingDomainService>(null!, null!, null!);
         var mockOpenSubjectService = new Mock<StudentOpenSubjectDomainService>(null!);
@@ -75,7 +67,6 @@ public class UploadImagesByPathsTests : IDisposable
             _uploadRecordRepo,
             _unitOfWork,
             _ossServiceMock.Object,
-            mockAnalyzer.Object,
             Mock.Of<Microsoft.Extensions.Logging.ILogger<StudentLearningServiceImpl>>());
     }
 
@@ -229,7 +220,7 @@ public class UploadImagesByPathsTests : IDisposable
             Id = Guid.NewGuid(),
             StudentId = "student-1",
             Status = (int)DomainUploadStatus.Pending,
-            ImagePaths = new List<string> { "uploads/existing/img.jpg" },
+            ImagePaths = new List<ImagePathEntry> { new() { Path = "uploads/existing/img.jpg", Type = "mistake" } },
             ImageRotations = new List<int>(),
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow

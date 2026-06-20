@@ -66,7 +66,7 @@ public class ImageControllerTests : TestBase
       Record = new UploadRecordDto
       {
         Id = "record-1",
-        ImagePaths = { "path1", "path2" }
+        ImageEntries = { new ImageEntry { Path = "path1", Type = "mistake" }, new ImageEntry { Path = "path2", Type = "mistake" } }
       }
     };
 

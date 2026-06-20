@@ -5,188 +5,146 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Moq;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
-using Ruoyu.Study.Student.Host.Services.VlImageAnalysis;
+using Ruoyu.Study.Student.Host.Services;
 using Xunit;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
 
-public class UploadAnalysisWorkerTests : TestBase
+public class ImageClassificationWorkerTests : TestBase
 {
     [Fact]
-    public async Task ProcessRecord_WhenAnalyzerSkips_ShouldMarkCompleted()
+    public async Task ProcessRecord_ShouldMarkAllImagesAsMistakeType()
     {
-        var analyzer = CreateAnalyzer(new AnalysisResult { Groups = new List<ImageGroup>(), Skipped = true });
-        var dispatcher = CreateDispatcher();
-
-        var record = await SeedRecordAsync("student-1", new List<string>
-        {
-            "uploads/student-1/2026/06/02/record/upload_0.jpg"
-        });
-
-        await RunWorkerAndProcessAsync(analyzer.Object, dispatcher.Object, new List<Guid> { record.Id });
-
-        var loaded = await _imageUploadRecordRepository.GetByIdAsync(record.Id);
-        Assert.NotNull(loaded);
-        Assert.Equal((int)UploadStatus.UnderReview, loaded.Status);
-        dispatcher.Verify(x => x.SubmitMistakeUploadAsync(
-            It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(),
-            It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(),
-            It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task ProcessRecord_WhenAnalyzerReturnsGroups_ShouldCallMistakeForEachGroup()
-    {
-        var groups = new List<ImageGroup>
-        {
-            new ImageGroup { ImageIndices = new List<int> { 0, 1 }, Subject = 1, Grade = 7, Description = "语文一组" },
-            new ImageGroup { ImageIndices = new List<int> { 2 }, Subject = 3, Grade = 7, Description = "英语一组" }
-        };
-        var analyzer = CreateAnalyzer(new AnalysisResult { Groups = groups, Skipped = false });
-
-        var submitCalls = new List<(string StudentId, int Subject, int Grade, int ImageCount, string SourceUploadId)>();
-        var dispatcher = CreateDispatcher();
-        dispatcher
-            .Setup(x => x.SubmitMistakeUploadAsync(
-                It.IsAny<string>(),
-                It.IsAny<int>(),
-                It.IsAny<int>(),
-                It.IsAny<IReadOnlyList<string>>(),
-                It.IsAny<string?>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string studentId, int subject, int grade, IReadOnlyList<string> imagePaths, string? comments, string sourceUploadId, CancellationToken _) =>
-                new MistakeSubmitResult
-                {
-                    Success = true,
-                    CreatedItemIds = new List<string> { Guid.NewGuid().ToString() }
-                })
-            .Callback<string, int, int, IReadOnlyList<string>, string?, string, CancellationToken>(
-                (sid, subject, grade, paths, _, sourceUploadId, _) =>
-                {
-                    submitCalls.Add((sid, subject, grade, paths.Count, sourceUploadId));
-                });
-
+        var classifier = CreateClassifier();
         var record = await SeedRecordAsync("student-1", new List<string>
         {
             "uploads/student-1/2026/06/02/record/upload_0.jpg",
-            "uploads/student-1/2026/06/02/record/upload_1.jpg",
-            "uploads/student-1/2026/06/02/record/upload_2.jpg"
+            "uploads/student-1/2026/06/02/record/upload_1.jpg"
         });
 
-        await RunWorkerAndProcessAsync(analyzer.Object, dispatcher.Object, new List<Guid> { record.Id }, vlConfigured: true);
+        await RunWorkerAndProcessAsync(classifier.Object, new List<Guid> { record.Id });
 
-        Assert.Equal(2, submitCalls.Count);
-        Assert.Contains(submitCalls, c => c.Subject == 1 && c.Grade == 7 && c.ImageCount == 2);
-        Assert.Contains(submitCalls, c => c.Subject == 3 && c.Grade == 7 && c.ImageCount == 1);
-        Assert.All(submitCalls, c => Assert.Equal(record.Id.ToString(), c.SourceUploadId));
-        Assert.All(submitCalls, c => Assert.Equal("student-1", c.StudentId));
+        var loaded = await _imageUploadRecordRepository.GetByIdAsync(record.Id);
+        Assert.NotNull(loaded);
+        Assert.Equal(2, loaded.ImagePaths.Count);
+        Assert.All(loaded.ImagePaths, entry => Assert.Equal("mistake", entry.Type));
     }
 
     [Fact]
-    public async Task ProcessRecord_WhenRecordStatusIsNotPending_ShouldSkip()
+    public async Task ProcessRecord_ShouldSetStatusToProcessing()
     {
-        var analyzer = CreateAnalyzer(new AnalysisResult { Groups = new List<ImageGroup>(), Skipped = true });
-        var dispatcher = CreateDispatcher();
-
+        var classifier = CreateClassifier();
         var record = await SeedRecordAsync("student-1", new List<string>
         {
             "uploads/student-1/2026/06/02/record/upload_0.jpg"
         });
-        record.Status = (int)UploadStatus.UnderReview;
+
+        Assert.Equal((int)UploadStatus.Pending, record.Status);
+
+        await RunWorkerAndProcessAsync(classifier.Object, new List<Guid> { record.Id });
+
+        var loaded = await _imageUploadRecordRepository.GetByIdAsync(record.Id);
+        Assert.NotNull(loaded);
+        Assert.Equal((int)UploadStatus.Processing, loaded.Status);
+    }
+
+    [Fact]
+    public async Task ProcessRecord_WhenStatusIsNotPending_ShouldSkip()
+    {
+        var classifier = CreateClassifier();
+        // Use Returned status — the recovery phase only resets Processing records,
+        // so Returned records won't be touched and the worker will skip them.
+        var record = await SeedRecordAsync("student-1", new List<string>
+        {
+            "uploads/student-1/2026/06/02/record/upload_0.jpg"
+        });
+
+        record.Status = (int)UploadStatus.Returned;
         await _imageUploadRecordRepository.UpdateAsync(record);
         await _unitOfWork.SaveChangesAsync();
 
-        await RunWorkerAndProcessAsync(analyzer.Object, dispatcher.Object, new List<Guid> { record.Id });
+        // Manually enqueue — the worker won't recover this since it's Returned
+        _uploadAnalysisQueue.Enqueue(record.Id);
 
-        await Task.Delay(500);
-        dispatcher.Verify(x => x.SubmitMistakeUploadAsync(
-            It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(),
-            It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(),
-            It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        // Start worker without the full RunWorkerAndProcessAsync recovery flow
+        var services = new ServiceCollection();
+        services.AddScoped(_ => _imageUploadRecordRepository);
+        services.AddScoped(_ => _unitOfWork);
+        services.AddSingleton(classifier.Object);
+        var sp = services.BuildServiceProvider();
+        var logger = new Mock<ILogger<ImageClassificationWorker>>();
+        var worker = new ImageClassificationWorker(sp, _uploadAnalysisQueue, logger.Object);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        try { await worker.StartAsync(cts.Token); } catch { }
+        try { await Task.Delay(Timeout.Infinite, cts.Token); } catch (OperationCanceledException) { }
+
+        // Verify classifier was never called for this record
+        classifier.Verify(
+            x => x.ClassifyAsync(
+                "student-1",
+                It.IsAny<List<ImagePathEntry>>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]
-    public async Task ProcessRecord_WhenAnalyzerThrows_ShouldMarkFailed()
+    public async Task ProcessRecord_WhenClassifierThrows_ShouldLogAndNotSetFailedStatus()
     {
-        var analyzer = new Mock<IUploadAnalyzer>();
-        analyzer
-            .Setup(x => x.AnalyzeAsync(It.IsAny<string>(), It.IsAny<List<string>>()))
-            .ThrowsAsync(new InvalidOperationException("VL down"));
-
-        var dispatcher = CreateDispatcher();
+        var classifier = new Mock<IImageClassifier>();
+        classifier
+            .Setup(x => x.ClassifyAsync(
+                It.IsAny<string>(),
+                It.IsAny<List<ImagePathEntry>>(),
+                It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("Classifier service down"));
 
         var record = await SeedRecordAsync("student-1", new List<string>
         {
             "uploads/student-1/2026/06/02/record/upload_0.jpg"
         });
 
-        await RunWorkerAndProcessAsync(analyzer.Object, dispatcher.Object, new List<Guid> { record.Id }, vlConfigured: true);
+        await RunWorkerAndProcessAsync(classifier.Object, new List<Guid> { record.Id });
 
         var loaded = await _imageUploadRecordRepository.GetByIdAsync(record.Id);
         Assert.NotNull(loaded);
-        Assert.Equal((int)UploadStatus.Failed, loaded.Status);
+        // After error, record should stay Processing (no Failed status exists)
+        Assert.Equal((int)UploadStatus.Processing, loaded.Status);
     }
 
     [Fact]
-    public async Task ProcessRecord_WhenImagePathsEmpty_ShouldMarkCompleted()
+    public async Task ProcessRecord_WhenNoImages_ShouldMarkAsProcessing()
     {
-        var analyzer = CreateAnalyzer(new AnalysisResult { Groups = new List<ImageGroup>(), Skipped = true });
-        var dispatcher = CreateDispatcher();
-
+        var classifier = CreateClassifier();
         var record = await SeedRecordAsync("student-1", new List<string>());
 
-        await RunWorkerAndProcessAsync(analyzer.Object, dispatcher.Object, new List<Guid> { record.Id });
+        await RunWorkerAndProcessAsync(classifier.Object, new List<Guid> { record.Id });
 
         var loaded = await _imageUploadRecordRepository.GetByIdAsync(record.Id);
         Assert.NotNull(loaded);
-        Assert.Equal((int)UploadStatus.UnderReview, loaded.Status);
+        Assert.Equal((int)UploadStatus.Processing, loaded.Status);
     }
 
-    [Fact]
-    public async Task ProcessRecord_WhenMistakeUnavailable_ShouldSkipSubmission()
+    private Mock<IImageClassifier> CreateClassifier()
     {
-        var groups = new List<ImageGroup>
-        {
-            new ImageGroup { ImageIndices = new List<int> { 0 }, Subject = 1, Grade = 7 }
-        };
-        var analyzer = CreateAnalyzer(new AnalysisResult { Groups = groups, Skipped = false });
-        var dispatcher = CreateDispatcher(mistakeAvailable: false);
-
-        var record = await SeedRecordAsync("student-1", new List<string>
-        {
-            "uploads/student-1/2026/06/02/record/upload_0.jpg"
-        });
-
-        await RunWorkerAndProcessAsync(analyzer.Object, dispatcher.Object, new List<Guid> { record.Id }, vlConfigured: true);
-
-        var loaded = await _imageUploadRecordRepository.GetByIdAsync(record.Id);
-        Assert.NotNull(loaded);
-        Assert.Equal((int)UploadStatus.UnderReview, loaded.Status);
-        dispatcher.Verify(x => x.SubmitMistakeUploadAsync(
-            It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(),
-            It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(),
-            It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    private Mock<IUploadAnalyzer> CreateAnalyzer(AnalysisResult result)
-    {
-        var mock = new Mock<IUploadAnalyzer>();
-        mock.Setup(x => x.AnalyzeAsync(It.IsAny<string>(), It.IsAny<List<string>>()))
-            .ReturnsAsync(result);
-        return mock;
-    }
-
-    private Mock<IUploadDispatcher> CreateDispatcher(bool mistakeAvailable = true)
-    {
-        var mock = new Mock<IUploadDispatcher>();
-        mock.Setup(x => x.IsMistakeServiceAvailableAsync())
-            .ReturnsAsync(mistakeAvailable);
+        var mock = new Mock<IImageClassifier>();
+        mock.Setup(x => x.ClassifyAsync(
+                It.IsAny<string>(),
+                It.IsAny<List<ImagePathEntry>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string studentId, List<ImagePathEntry> images, CancellationToken ct) =>
+            {
+                var classified = images.Select(img => new ImagePathEntry
+                {
+                    Path = img.Path,
+                    Type = "mistake"
+                }).ToList();
+                return new ClassifyResult { ClassifiedImages = classified, Success = true };
+            });
         return mock;
     }
 
@@ -197,7 +155,7 @@ public class UploadAnalysisWorkerTests : TestBase
             Id = Guid.NewGuid(),
             StudentId = studentId,
             Status = (int)UploadStatus.Pending,
-            ImagePaths = imagePaths,
+            ImagePaths = imagePaths.Select(p => new ImagePathEntry { Path = p, Type = "mistake" }).ToList(),
             ImageRotations = new List<int>(),
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
@@ -208,25 +166,21 @@ public class UploadAnalysisWorkerTests : TestBase
     }
 
     private async Task RunWorkerAndProcessAsync(
-        IUploadAnalyzer analyzer,
-        IUploadDispatcher dispatcher,
-        List<Guid> recordIds,
-        bool vlConfigured = false)
+        IImageClassifier classifier,
+        List<Guid> recordIds)
     {
         var services = new ServiceCollection();
         services.AddScoped(_ => _imageUploadRecordRepository);
         services.AddScoped(_ => _unitOfWork);
-        services.AddSingleton(analyzer);
-        services.AddSingleton(dispatcher);
+        services.AddSingleton(classifier);
 
         var sp = services.BuildServiceProvider();
-        var logger = new Mock<ILogger<UploadAnalysisWorker>>();
+        var logger = new Mock<ILogger<ImageClassificationWorker>>();
 
-        var worker = new UploadAnalysisWorker(
+        var worker = new ImageClassificationWorker(
             sp,
             _uploadAnalysisQueue,
-            logger.Object,
-            vlConfigured ? VlOptionsConfigured() : VlOptionsNotConfigured());
+            logger.Object);
 
         using var cts = new CancellationTokenSource();
         var executeTask = InvokeExecuteAsync(worker, cts.Token);
@@ -265,17 +219,7 @@ public class UploadAnalysisWorkerTests : TestBase
         }
     }
 
-    private static IOptions<VlAnalyzerOptions> VlOptionsNotConfigured()
-    {
-        return Options.Create(new VlAnalyzerOptions { ApiKey = string.Empty });
-    }
-
-    private static IOptions<VlAnalyzerOptions> VlOptionsConfigured()
-    {
-        return Options.Create(new VlAnalyzerOptions { ApiKey = "test-api-key", Model = "qwen-vl-max", ApiBaseUrl = "http://localhost:8000" });
-    }
-
-    private static async Task InvokeExecuteAsync(UploadAnalysisWorker worker, CancellationToken token)
+    private static async Task InvokeExecuteAsync(ImageClassificationWorker worker, CancellationToken token)
     {
         try
         {

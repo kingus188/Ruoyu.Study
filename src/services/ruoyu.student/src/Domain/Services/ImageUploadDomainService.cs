@@ -17,8 +17,6 @@ public enum UploadStatus
 {
     Pending = 1,
     Processing = 2,
-    UnderReview = 3,
-    Failed = 4,
     Returned = 5
 }
 
@@ -43,6 +41,13 @@ public class UpdateClassificationResult
     public string? ErrorMessage { get; set; }
     public bool MistakeDispatched { get; set; }
     public string? DispatchErrorMessage { get; set; }
+}
+
+public class RemoveProcessedImagesResult
+{
+    public bool Success { get; set; }
+    public bool RecordDeleted { get; set; }
+    public int RemainingImageCount { get; set; }
 }
 
 public class ImageUploadDomainService
@@ -156,7 +161,7 @@ public class ImageUploadDomainService
                     imageHashes.Add(ComputeSha256Hash(images[i]));
                 }
 
-                record.ImagePaths = imagePaths;
+                record.ImagePaths = imagePaths.Select(p => new ImagePathEntry { Path = p, Type = "mistake" }).ToList();
 
                 var fingerprints = new List<ImageFingerprintModel>();
                 for (int i = 0; i < imagePaths.Count; i++)
@@ -178,13 +183,11 @@ public class ImageUploadDomainService
             await _uploadRecordRepository.AddAsync(record);
             await _unitOfWork.SaveChangesAsync();
 
-            if (_vlOptions.IsConfigured)
+            _analysisQueue.Enqueue(record.Id);
+
+            if (!_vlOptions.IsConfigured)
             {
-                _analysisQueue.Enqueue(record.Id);
-            }
-            else
-            {
-                record.Status = (int)UploadStatus.UnderReview;
+                record.Status = (int)UploadStatus.Processing;
                 record.UpdatedAt = DateTimeOffset.UtcNow;
                 await _uploadRecordRepository.UpdateAsync(record);
                 await _unitOfWork.SaveChangesAsync();
@@ -287,7 +290,7 @@ public class ImageUploadDomainService
 
             await SafeDeleteOssFilesAsync(stagingPaths, "UploadImagesFromStaging staging cleanup");
 
-            record.ImagePaths = movedPaths;
+            record.ImagePaths = movedPaths.Select(p => new ImagePathEntry { Path = p, Type = "mistake" }).ToList();
 
             var fingerprints = new List<ImageFingerprintModel>();
             for (int i = 0; i < movedPaths.Count; i++)
@@ -308,13 +311,11 @@ public class ImageUploadDomainService
             await _uploadRecordRepository.AddAsync(record);
             await _unitOfWork.SaveChangesAsync();
 
-            if (_vlOptions.IsConfigured)
+            _analysisQueue.Enqueue(record.Id);
+
+            if (!_vlOptions.IsConfigured)
             {
-                _analysisQueue.Enqueue(record.Id);
-            }
-            else
-            {
-                record.Status = (int)UploadStatus.UnderReview;
+                record.Status = (int)UploadStatus.Processing;
                 record.UpdatedAt = DateTimeOffset.UtcNow;
                 await _uploadRecordRepository.UpdateAsync(record);
                 await _unitOfWork.SaveChangesAsync();
@@ -356,7 +357,7 @@ public class ImageUploadDomainService
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null) return false;
 
-        if (record.Status == (int)UploadStatus.Processing || record.Status == (int)UploadStatus.UnderReview) return false;
+        if (record.Status == (int)UploadStatus.Processing) return false;
 
         var shouldDeleteOssFiles = deleteOssFiles;
 
@@ -366,7 +367,7 @@ public class ImageUploadDomainService
 
         if (shouldDeleteOssFiles && record.ImagePaths.Count > 0)
         {
-            await SafeDeleteOssFilesAsync(record.ImagePaths, "DeleteUploadRecord");
+            await SafeDeleteOssFilesAsync(record.ImagePaths.Select(e => e.Path), "DeleteUploadRecord");
         }
 
         return true;
@@ -385,7 +386,7 @@ public class ImageUploadDomainService
 
         if (deleteOssFiles && record.ImagePaths.Count > 0)
         {
-            await SafeDeleteOssFilesAsync(record.ImagePaths, "AdminDeleteUploadRecord");
+            await SafeDeleteOssFilesAsync(record.ImagePaths.Select(e => e.Path), "AdminDeleteUploadRecord");
         }
 
         return true;
@@ -430,8 +431,8 @@ public class ImageUploadDomainService
             };
         }
 
-        var remainingImagePaths = record.ImagePaths.Where(p => !imagePathsToRemove.Contains(p)).ToList();
-        var imagesToDelete = record.ImagePaths.Where(p => imagePathsToRemove.Contains(p)).ToList();
+        var remainingImagePaths = record.ImagePaths.Where(p => !imagePathsToRemove.Contains(p.Path)).ToList();
+        var imagesToDelete = record.ImagePaths.Where(p => imagePathsToRemove.Contains(p.Path)).ToList();
 
         if (remainingImagePaths.Count == 0)
         {
@@ -441,7 +442,7 @@ public class ImageUploadDomainService
 
             if (imagesToDelete.Count > 0)
             {
-                await SafeDeleteOssFilesAsync(imagesToDelete, "AdminRemoveImagesFromRecord");
+                await SafeDeleteOssFilesAsync(imagesToDelete.Select(e => e.Path), "AdminRemoveImagesFromRecord");
             }
 
             return new RemoveImagesFromRecordResult
@@ -455,9 +456,9 @@ public class ImageUploadDomainService
         record.ImagePaths = remainingImagePaths;
         record.UpdatedAt = DateTimeOffset.UtcNow;
 
-        foreach (var path in imagesToDelete)
+        foreach (var entry in imagesToDelete)
         {
-            await _imageFingerprintRepository.RemoveByOssPathAsync(path);
+            await _imageFingerprintRepository.RemoveByOssPathAsync(entry.Path);
         }
 
         await _uploadRecordRepository.UpdateAsync(record);
@@ -465,7 +466,7 @@ public class ImageUploadDomainService
 
         if (imagesToDelete.Count > 0)
         {
-            await SafeDeleteOssFilesAsync(imagesToDelete, "AdminRemoveImagesFromRecord");
+            await SafeDeleteOssFilesAsync(imagesToDelete.Select(e => e.Path), "AdminRemoveImagesFromRecord");
         }
 
         return new RemoveImagesFromRecordResult
@@ -512,21 +513,6 @@ public class ImageUploadDomainService
 
         await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
         await _uploadRecordRepository.DeleteAsync(id);
-        await _unitOfWork.SaveChangesAsync();
-
-        return true;
-    }
-
-    public async Task<bool> MarkUploadRecordUnderReviewAsync(Guid id, string studentId)
-    {
-        var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
-        if (record == null) return false;
-
-        if (record.Status == (int)UploadStatus.UnderReview) return true;
-
-        record.Status = (int)UploadStatus.UnderReview;
-        record.UpdatedAt = DateTimeOffset.UtcNow;
-        await _uploadRecordRepository.UpdateAsync(record);
         await _unitOfWork.SaveChangesAsync();
 
         return true;
@@ -579,21 +565,20 @@ public class ImageUploadDomainService
             };
         }
 
-        // 从记录中移除指定的图片路径
-        var remainingImagePaths = record.ImagePaths.Where(p => !imagePathsToRemove.Contains(p)).ToList();
-        var imagesToDelete = record.ImagePaths.Where(p => imagePathsToRemove.Contains(p)).ToList();
+        // Remove matching image path entries from the record (match by Path property)
+        var remainingImagePaths = record.ImagePaths.Where(p => !imagePathsToRemove.Contains(p.Path)).ToList();
+        var imagesToDelete = record.ImagePaths.Where(p => imagePathsToRemove.Contains(p.Path)).ToList();
 
         if (remainingImagePaths.Count == 0)
         {
-            // 没有剩余图片，删除整个记录
+            // No remaining images, delete the entire record
             await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
             await _uploadRecordRepository.DeleteAsync(id);
             await _unitOfWork.SaveChangesAsync();
 
-            // 删除相关的OSS文件
             if (imagesToDelete.Count > 0)
             {
-                await SafeDeleteOssFilesAsync(imagesToDelete, "RemoveImagesFromRecord");
+                await SafeDeleteOssFilesAsync(imagesToDelete.Select(e => e.Path), "RemoveImagesFromRecord");
             }
 
             return new RemoveImagesFromRecordResult
@@ -604,23 +589,23 @@ public class ImageUploadDomainService
             };
         }
 
-        // 更新记录
+        // Update the record with remaining images
         record.ImagePaths = remainingImagePaths;
         record.UpdatedAt = DateTimeOffset.UtcNow;
 
-        // 删除相关的指纹
-        foreach (var path in imagesToDelete)
+        // Remove related fingerprints
+        foreach (var entry in imagesToDelete)
         {
-            await _imageFingerprintRepository.RemoveByOssPathAsync(path);
+            await _imageFingerprintRepository.RemoveByOssPathAsync(entry.Path);
         }
 
         await _uploadRecordRepository.UpdateAsync(record);
         await _unitOfWork.SaveChangesAsync();
 
-        // 删除相关的OSS文件
+        // Delete related OSS files
         if (imagesToDelete.Count > 0)
         {
-            await SafeDeleteOssFilesAsync(imagesToDelete, "RemoveImagesFromRecord");
+            await SafeDeleteOssFilesAsync(imagesToDelete.Select(e => e.Path), "RemoveImagesFromRecord");
         }
 
         return new RemoveImagesFromRecordResult
@@ -637,7 +622,6 @@ public class ImageUploadDomainService
         if (record == null) return false;
 
         // Only Processing records are rejected (per design doc 03-DESIGN.md L34, L43).
-        // UnderReview records CAN be marked as Returned (e.g., after teacher rejection).
         if (record.Status == (int)UploadStatus.Processing) return false;
 
         record.Status = (int)UploadStatus.Returned;
@@ -654,20 +638,20 @@ public class ImageUploadDomainService
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null)
         {
-            return new RemoveImageFromRecordResult { Success = false, Message = "记录不存在" };
+            return new RemoveImageFromRecordResult { Success = false, Message = "Record not found" };
         }
 
-        if (record.Status == (int)UploadStatus.Processing || record.Status == (int)UploadStatus.UnderReview)
+        if (record.Status == (int)UploadStatus.Processing)
         {
-            return new RemoveImageFromRecordResult { Success = false, Message = "记录正在处理中，无法删除图片" };
+            return new RemoveImageFromRecordResult { Success = false, Message = "Record is being processed, cannot delete images" };
         }
 
         if (imageIndex < 0 || imageIndex >= record.ImagePaths.Count)
         {
-            return new RemoveImageFromRecordResult { Success = false, Message = "图片索引无效" };
+            return new RemoveImageFromRecordResult { Success = false, Message = "Invalid image index" };
         }
 
-        var imagePath = record.ImagePaths[imageIndex];
+        var imageEntry = record.ImagePaths[imageIndex];
 
         if (record.ImagePaths.Count <= 1)
         {
@@ -675,12 +659,12 @@ public class ImageUploadDomainService
             await _uploadRecordRepository.DeleteAsync(id);
             await _unitOfWork.SaveChangesAsync();
 
-            await SafeDeleteOssFileAsync(imagePath, "RemoveImageFromRecord-last-image");
+            await SafeDeleteOssFileAsync(imageEntry.Path, "RemoveImageFromRecord-last-image");
 
             return new RemoveImageFromRecordResult
             {
                 Success = true,
-                Message = "已删除最后一张图片，记录已删除",
+                Message = "Last image deleted, record removed",
                 RecordDeleted = true,
                 RemainingImageCount = 0,
             };
@@ -688,16 +672,16 @@ public class ImageUploadDomainService
 
         record.ImagePaths.RemoveAt(imageIndex);
         record.UpdatedAt = DateTimeOffset.UtcNow;
-        await _imageFingerprintRepository.RemoveByOssPathAsync(imagePath);
+        await _imageFingerprintRepository.RemoveByOssPathAsync(imageEntry.Path);
         await _uploadRecordRepository.UpdateAsync(record);
         await _unitOfWork.SaveChangesAsync();
 
-        await SafeDeleteOssFileAsync(imagePath, "RemoveImageFromRecord");
+        await SafeDeleteOssFileAsync(imageEntry.Path, "RemoveImageFromRecord");
 
         return new RemoveImageFromRecordResult
         {
             Success = true,
-            Message = "图片已删除",
+            Message = "Image deleted",
             RecordDeleted = false,
             RemainingImageCount = record.ImagePaths.Count,
         };
@@ -724,7 +708,7 @@ public class ImageUploadDomainService
         return results;
     }
 
-    public async Task<UploadImagesResult> CreateReturnedRecordAsync(string studentId, List<string> imagePaths, string comments)
+    public async Task<UploadImagesResult> CreateReturnedRecordAsync(string studentId, List<ImagePathEntry> imagePaths, string comments)
     {
         if (string.IsNullOrWhiteSpace(studentId))
         {
@@ -749,11 +733,11 @@ public class ImageUploadDomainService
             };
 
             var imageHashes = new List<string>();
-            foreach (var path in imagePaths)
+            foreach (var entry in imagePaths)
             {
                 try
                 {
-                    using var stream = await _ossService.DownloadAsync(path);
+                    using var stream = await _ossService.DownloadAsync(entry.Path);
                     var bytes = new byte[stream.Length];
                     await stream.ReadAsync(bytes, 0, bytes.Length);
                     imageHashes.Add(ComputeSha256Hash(bytes));
@@ -774,7 +758,7 @@ public class ImageUploadDomainService
                     StudentId = studentId,
                     UploadRecordId = record.Id,
                     ImageIndex = i,
-                    OssPath = imagePaths[i],
+                    OssPath = imagePaths[i].Path,
                     CreatedAt = DateTimeOffset.UtcNow
                 });
             }
@@ -805,7 +789,7 @@ public class ImageUploadDomainService
             return new UploadImagesResult { Success = false };
         }
 
-        if (record.Status == (int)UploadStatus.Processing || record.Status == (int)UploadStatus.UnderReview)
+        if (record.Status == (int)UploadStatus.Processing)
         {
             return new UploadImagesResult { Success = false };
         }
@@ -886,7 +870,7 @@ public class ImageUploadDomainService
 
             await SafeDeleteOssFilesAsync(stagingPaths, "AppendImages staging cleanup");
 
-            record.ImagePaths.AddRange(movedPaths);
+            record.ImagePaths.AddRange(movedPaths.Select(p => new ImagePathEntry { Path = p, Type = "mistake" }));
             record.UpdatedAt = DateTimeOffset.UtcNow;
 
             var fingerprints = new List<ImageFingerprintModel>();
@@ -910,13 +894,11 @@ public class ImageUploadDomainService
             await _uploadRecordRepository.UpdateAsync(record);
             await _unitOfWork.SaveChangesAsync();
 
-            if (_vlOptions.IsConfigured)
+            _analysisQueue.Enqueue(recordId);
+
+            if (!_vlOptions.IsConfigured)
             {
-                _analysisQueue.Enqueue(recordId);
-            }
-            else
-            {
-                record.Status = (int)UploadStatus.UnderReview;
+                record.Status = (int)UploadStatus.Processing;
                 record.UpdatedAt = DateTimeOffset.UtcNow;
                 await _uploadRecordRepository.UpdateAsync(record);
                 await _unitOfWork.SaveChangesAsync();
@@ -964,6 +946,70 @@ public class ImageUploadDomainService
         }
     }
 
+    public async Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetProcessingUploadRecordsAsync(int page, int pageSize)
+    {
+        if (page <= 0) page = 1;
+        if (pageSize <= 0) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+
+        return await _uploadRecordRepository.GetByStatusPagedAsync(
+            (int)UploadStatus.Processing, page, pageSize);
+    }
+
+    public async Task<RemoveProcessedImagesResult> RemoveProcessedImagesAsync(Guid recordId, List<string> imagePaths)
+    {
+        var record = await _uploadRecordRepository.GetByIdAsync(recordId);
+        if (record == null)
+        {
+            return new RemoveProcessedImagesResult { Success = false };
+        }
+
+        var remainingImagePaths = record.ImagePaths.Where(p => !imagePaths.Contains(p.Path)).ToList();
+        var imagesToDelete = record.ImagePaths.Where(p => imagePaths.Contains(p.Path)).ToList();
+
+        if (remainingImagePaths.Count == 0)
+        {
+            await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(recordId);
+            await _uploadRecordRepository.DeleteAsync(recordId);
+            await _unitOfWork.SaveChangesAsync();
+
+            if (imagesToDelete.Count > 0)
+            {
+                await SafeDeleteOssFilesAsync(imagesToDelete.Select(e => e.Path), "RemoveProcessedImages");
+            }
+
+            return new RemoveProcessedImagesResult
+            {
+                Success = true,
+                RecordDeleted = true,
+                RemainingImageCount = 0
+            };
+        }
+
+        record.ImagePaths = remainingImagePaths;
+        record.UpdatedAt = DateTimeOffset.UtcNow;
+
+        foreach (var entry in imagesToDelete)
+        {
+            await _imageFingerprintRepository.RemoveByOssPathAsync(entry.Path);
+        }
+
+        await _uploadRecordRepository.UpdateAsync(record);
+        await _unitOfWork.SaveChangesAsync();
+
+        if (imagesToDelete.Count > 0)
+        {
+            await SafeDeleteOssFilesAsync(imagesToDelete.Select(e => e.Path), "RemoveProcessedImages");
+        }
+
+        return new RemoveProcessedImagesResult
+        {
+            Success = true,
+            RecordDeleted = false,
+            RemainingImageCount = remainingImagePaths.Count
+        };
+    }
+
     public async Task<bool> RotateUploadImageAsync(Guid id, string studentId, int imageIndex, int rotation)
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
@@ -985,11 +1031,11 @@ public class ImageUploadDomainService
         // 下载、旋转、重新上传图片
         try
         {
-            var oldPath = record.ImagePaths[imageIndex];
-            using var stream = await _ossService.DownloadAsync(oldPath);
+            var oldEntry = record.ImagePaths[imageIndex];
+            using var stream = await _ossService.DownloadAsync(oldEntry.Path);
             using var image = await Image.LoadAsync(stream);
 
-            // 旋转图片
+            // 规范化旋转
             var rotateMode = rotation switch
             {
                 90 => RotateMode.Rotate90,
@@ -1003,37 +1049,37 @@ public class ImageUploadDomainService
                 image.Mutate(x => x.Rotate(rotateMode));
             }
 
-            // 将旋转后的图片保存到内存流
+            // Save rotated image to memory stream
             using var outputStream = new MemoryStream();
             await image.SaveAsJpegAsync(outputStream);
             var imageBytes = outputStream.ToArray();
 
-            // 重新上传图片（覆盖原路径）
+            // Re-upload the rotated image (overwrite original path)
             var folder = BuildOssFolder(studentId, id);
             var fileName = $"upload_{imageIndex}.jpg";
             var newPath = await _ossService.UploadAsync(imageBytes, fileName, "image/jpeg", OssBucket.Uploads, folder);
 
-            // 删除旧图片（如果路径不同）
-            if (newPath != oldPath)
+            // Delete old image if path differs
+            if (newPath != oldEntry.Path)
             {
                 try
                 {
-                    await _ossService.DeleteAsync(oldPath);
+                    await _ossService.DeleteAsync(oldEntry.Path);
                 }
                 catch
                 {
-                    // 删除失败不影响继续
+                    // Deletion failure does not block the flow
                 }
             }
 
-            // 更新图片路径和时间戳
-            record.ImagePaths[imageIndex] = newPath;
+            // Update image path and timestamp
+            record.ImagePaths[imageIndex].Path = newPath;
             record.UpdatedAt = DateTimeOffset.UtcNow;
 
-            // 删除旧指纹，添加新指纹
-            if (!string.IsNullOrWhiteSpace(oldPath))
+            // Remove old fingerprint, add new fingerprint
+            if (!string.IsNullOrWhiteSpace(oldEntry.Path))
             {
-                await _imageFingerprintRepository.RemoveByOssPathAsync(oldPath);
+                await _imageFingerprintRepository.RemoveByOssPathAsync(oldEntry.Path);
             }
             var newHash = ComputeSha256Hash(imageBytes);
             var newFingerprint = new ImageFingerprintModel

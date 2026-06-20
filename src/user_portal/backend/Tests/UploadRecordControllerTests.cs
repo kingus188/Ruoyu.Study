@@ -90,7 +90,7 @@ public class UploadRecordControllerTests : TestBase
         var mockResponse = new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.UnderReview,
+            Status = UploadStatus.Processing,
             CreatedAt = "2024-01-01",
         };
 
@@ -167,9 +167,9 @@ public class UploadRecordControllerTests : TestBase
         var recordDto = new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.UnderReview,
+            Status = UploadStatus.Processing,
         };
-        recordDto.ImagePaths.Add("uploads/staging/part1/upload.jpg");
+        recordDto.ImageEntries.Add(new ImageEntry { Path = "uploads/staging/part1/upload.jpg", Type = "mistake" });
 
         var mockResponse = new AppendImagesToRecordResponse
         {
@@ -205,8 +205,8 @@ public class UploadRecordControllerTests : TestBase
         var mockResponse = new UploadRecordsPageResult { TotalCount = 3 };
         mockResponse.Items.Add(new UploadRecordDto { Id = "r1", Status = UploadStatus.Pending, CreatedAt = "2024-01-03" });
         mockResponse.Items.Add(new UploadRecordDto { Id = "r2", Status = UploadStatus.Processing, CreatedAt = "2024-01-02" });
-        mockResponse.Items.Add(new UploadRecordDto { Id = "r3", Status = UploadStatus.UnderReview, CreatedAt = "2024-01-01" });
-        mockResponse.Items.Add(new UploadRecordDto { Id = "r4", Status = UploadStatus.Failed, CreatedAt = "2024-01-04" });
+        mockResponse.Items.Add(new UploadRecordDto { Id = "r3", Status = UploadStatus.Returned, CreatedAt = "2024-01-01" });
+        mockResponse.Items.Add(new UploadRecordDto { Id = "r4", Status = UploadStatus.Processing, CreatedAt = "2024-01-04" });
 
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordsAsync(
@@ -225,7 +225,7 @@ public class UploadRecordControllerTests : TestBase
         body.Should().Contain("r1");
         body.Should().Contain("r2");
         body.Should().Contain("r4");
-        // Completed (r3) should be filtered out
+        // Returned (r3) should be filtered out from pending category
         body.Should().NotContain("r3");
     }
 
@@ -454,11 +454,11 @@ public class UploadRecordControllerTests : TestBase
         var mockResponse = new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.UnderReview,
+            Status = UploadStatus.Processing,
             CreatedAt = "2024-01-01",
         };
-        mockResponse.ImagePaths.Add("uploads/student-1/img1.jpg");
-        mockResponse.ImagePaths.Add("uploads/student-1/img2.jpg");
+        mockResponse.ImageEntries.Add(new ImageEntry { Path = "uploads/student-1/img1.jpg", Type = "mistake" });
+        mockResponse.ImageEntries.Add(new ImageEntry { Path = "uploads/student-1/img2.jpg", Type = "mistake" });
 
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordAsync(
@@ -617,10 +617,10 @@ public class UploadRecordControllerTests : TestBase
         var record = new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.Failed,
+            Status = UploadStatus.Processing,
             CreatedAt = "2024-01-01",
         };
-        record.ImagePaths.Add("uploads/student-1/img1.jpg");
+        record.ImageEntries.Add(new ImageEntry { Path = "uploads/student-1/img1.jpg", Type = "mistake" });
         mockResponse.Items.Add(record);
 
         Factory.MockStudentClient
@@ -668,14 +668,14 @@ public class UploadRecordControllerTests : TestBase
     }
 
     [Fact]
-    public async Task GetUploadRecord_WithFailedStatus_ReturnsFailReason()
+    public async Task GetUploadRecord_WithProcessingStatus_ReturnsNoFailReason()
     {
-        // Arrange
+        // Arrange - Failed status removed, Processing status should not have a fail reason
         SetupAuthenticatedClient();
         var mockResponse = new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.Failed,
+            Status = UploadStatus.Processing,
             CreatedAt = "2024-01-01",
         };
 
@@ -693,6 +693,6 @@ public class UploadRecordControllerTests : TestBase
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadAsStringAsync();
-        body.Should().Contain("图片处理失败");
+        body.Should().Contain("\"failReason\":null");
     }
 }

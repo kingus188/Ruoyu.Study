@@ -141,7 +141,7 @@ public class ImageController : ControllerBase
                 Success = grpcResponse.Success,
                 Message = grpcResponse.Success ? "上传成功" : "部分图片已存在于系统中",
                 UploadRecordId = grpcResponse.Record?.Id ?? string.Empty,
-                ImageCount = grpcResponse.Record?.ImagePaths.Count ?? 0
+                ImageCount = grpcResponse.Record?.ImageEntries.Count ?? 0
             };
 
             foreach (var dup in grpcResponse.Duplicates)

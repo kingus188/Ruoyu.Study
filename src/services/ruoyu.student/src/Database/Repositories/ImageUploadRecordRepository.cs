@@ -93,6 +93,23 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         return entities.Select(ToModel).ToList();
     }
 
+    public async Task<(List<ImageUploadRecordModel> Items, int TotalCount)> GetByStatusPagedAsync(int status, int page, int pageSize)
+    {
+        var query = _dbContext.Set<ImageUploadRecordEntity>()
+            .Where(e => e.Status == status);
+
+        var totalCount = await query.CountAsync().ConfigureAwait(false);
+
+        var entities = await query
+            .OrderByDescending(e => e.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync().ConfigureAwait(false);
+
+        var items = entities.Select(ToModel).ToList();
+        return (items, totalCount);
+    }
+
     public async Task<bool> DeleteAsync(Guid id)
     {
         var entity = await _dbContext.Set<ImageUploadRecordEntity>().FindAsync(id).ConfigureAwait(false);
@@ -133,7 +150,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         };
     }
 
-    private static List<string> ParseImagePaths(string? rawImagePaths)
+    private static List<ImagePathEntry> ParseImagePaths(string? rawImagePaths)
     {
         if (string.IsNullOrWhiteSpace(rawImagePaths))
         {
@@ -145,26 +162,50 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             using var document = JsonDocument.Parse(rawImagePaths);
             if (document.RootElement.ValueKind == JsonValueKind.Array)
             {
-                return document.RootElement.EnumerateArray()
-                    .Where(item => item.ValueKind == JsonValueKind.String)
-                    .Select(item => item.GetString())
-                    .Where(path => !string.IsNullOrWhiteSpace(path))
-                    .Cast<string>()
-                    .ToList();
+                var result = new List<ImagePathEntry>();
+                foreach (var item in document.RootElement.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.Object)
+                    {
+                        // New format: {"path":"...","type":"..."}
+                        var path = item.TryGetProperty("path", out var pathProp) && pathProp.ValueKind == JsonValueKind.String
+                            ? pathProp.GetString()
+                            : null;
+                        var type = item.TryGetProperty("type", out var typeProp) && typeProp.ValueKind == JsonValueKind.String
+                            ? typeProp.GetString()
+                            : "mistake";
+                        if (!string.IsNullOrWhiteSpace(path))
+                        {
+                            result.Add(new ImagePathEntry { Path = path, Type = type ?? "mistake" });
+                        }
+                    }
+                    else if (item.ValueKind == JsonValueKind.String)
+                    {
+                        // Backward compatibility: plain string array ["path1", "path2"]
+                        var path = item.GetString();
+                        if (!string.IsNullOrWhiteSpace(path))
+                        {
+                            result.Add(new ImagePathEntry { Path = path, Type = "mistake" });
+                        }
+                    }
+                }
+                return result;
             }
 
             if (document.RootElement.ValueKind == JsonValueKind.String)
             {
                 var singlePath = document.RootElement.GetString();
-                return string.IsNullOrWhiteSpace(singlePath) ? new() : new List<string> { singlePath };
+                return string.IsNullOrWhiteSpace(singlePath)
+                    ? new()
+                    : new List<ImagePathEntry> { new() { Path = singlePath, Type = "mistake" } };
             }
         }
         catch (JsonException)
         {
-            // 兼容历史脏数据：把非 JSON 内容当作单路径字符串处理。
+            // Backward compatibility: treat non-JSON content as a single path string.
         }
 
-        return new List<string> { rawImagePaths };
+        return new List<ImagePathEntry> { new() { Path = rawImagePaths, Type = "mistake" } };
     }
 
     private static List<int> ParseImageRotations(string? rawImageRotations)

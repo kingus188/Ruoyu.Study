@@ -15,7 +15,6 @@ using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
 using Ruoyu.Study.Student.Host.Services.ImageUpload;
-using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace Ruoyu.Study.Student.Domain.Tests;
@@ -70,7 +69,7 @@ public class FingerprintCleanupWorkerTests : IDisposable
             Id = Guid.NewGuid(),
             StudentId = studentId,
             Status = status,
-            ImagePaths = paths,
+            ImagePaths = paths.Select(p => new ImagePathEntry { Path = p, Type = "mistake" }).ToList(),
             ImageRotations = new List<int>(),
             CreatedAt = createdAt,
             UpdatedAt = DateTimeOffset.UtcNow
@@ -81,27 +80,26 @@ public class FingerprintCleanupWorkerTests : IDisposable
     }
 
     [Fact]
-    public async Task CleanupByStatusAsync_ShouldDeleteExpiredCompletedRecords()
+    public async Task CleanupByStatusAsync_ShouldDeleteExpiredProcessingRecords()
     {
         var opts = new FingerprintCleanupOptions
         {
             IntervalHours = 1,
             CompletedRetentionDays = 30,
-            FailedRetentionDays = 7,
             ReturnedRetentionDays = 30,
             StalePendingRetentionDays = 7,
             BatchSize = 100
         };
         var worker = CreateWorker(opts);
 
-        // Create a completed record older than 30 days
+        // Create a Processing record older than 30 days
         var oldRecord = await SeedRecordAsync("s1", new List<string> { "uploads/s1/old.jpg" },
-            (int)UploadStatus.UnderReview,
+            (int)UploadStatus.Processing,
             DateTimeOffset.UtcNow.AddDays(-35));
 
-        // Create a completed record within retention
+        // Create a Processing record within retention
         var recentRecord = await SeedRecordAsync("s2", new List<string> { "uploads/s2/recent.jpg" },
-            (int)UploadStatus.UnderReview,
+            (int)UploadStatus.Processing,
             DateTimeOffset.UtcNow.AddDays(-10));
 
         _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
@@ -129,7 +127,7 @@ public class FingerprintCleanupWorkerTests : IDisposable
         var worker = CreateWorker(opts);
 
         var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/img.jpg" },
-            (int)UploadStatus.UnderReview,
+            (int)UploadStatus.Processing,
             DateTimeOffset.UtcNow.AddDays(-35));
 
         await _fingerprintRepo.AddRangeAsync(new List<ImageFingerprintModel>
@@ -159,36 +157,12 @@ public class FingerprintCleanupWorkerTests : IDisposable
         var worker = CreateWorker(opts);
 
         var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/delete-me.jpg" },
-            (int)UploadStatus.UnderReview,
+            (int)UploadStatus.Processing,
             DateTimeOffset.UtcNow.AddDays(-35));
 
         await worker.InvokeCleanupForTestingAsync(CancellationToken.None);
 
         _mockOssService.Verify(x => x.DeleteAsync("uploads/s1/delete-me.jpg"), Times.Once);
-    }
-
-    [Fact]
-    public async Task CleanupByStatusAsync_ShouldNotDeleteFailedRecordsWithinRetention()
-    {
-        var opts = new FingerprintCleanupOptions
-        {
-            IntervalHours = 1,
-            CompletedRetentionDays = 30,
-            FailedRetentionDays = 7,
-            BatchSize = 100
-        };
-        var worker = CreateWorker(opts);
-
-        // Failed record within 7-day retention
-        var record = await SeedRecordAsync("s1", new List<string> { "uploads/s1/failed.jpg" },
-            (int)UploadStatus.Failed,
-            DateTimeOffset.UtcNow.AddDays(-5));
-
-        await worker.InvokeCleanupForTestingAsync(CancellationToken.None);
-
-        var kept = await _uploadRecordRepo.GetByIdAsync(record.Id);
-        Assert.NotNull(kept);
-        Assert.Equal((int)UploadStatus.Failed, kept.Status);
     }
 
     [Fact]
@@ -198,7 +172,6 @@ public class FingerprintCleanupWorkerTests : IDisposable
         {
             IntervalHours = 1,
             CompletedRetentionDays = 30,
-            FailedRetentionDays = 7,
             ReturnedRetentionDays = 30,
             StalePendingRetentionDays = 7,
             BatchSize = 100
@@ -229,7 +202,7 @@ public class FingerprintCleanupWorkerTests : IDisposable
 
         // Record with no images
         var record = await SeedRecordAsync("s1", new List<string>(),
-            (int)UploadStatus.UnderReview,
+            (int)UploadStatus.Processing,
             DateTimeOffset.UtcNow.AddDays(-35));
 
         // Should not throw
@@ -251,9 +224,9 @@ public class FingerprintCleanupWorkerTests : IDisposable
         var worker = CreateWorker(opts);
 
         var record1 = await SeedRecordAsync("s1", new List<string> { "uploads/s1/fail.jpg" },
-            (int)UploadStatus.UnderReview, DateTimeOffset.UtcNow.AddDays(-35));
+            (int)UploadStatus.Processing, DateTimeOffset.UtcNow.AddDays(-35));
         var record2 = await SeedRecordAsync("s2", new List<string> { "uploads/s2/ok.jpg" },
-            (int)UploadStatus.UnderReview, DateTimeOffset.UtcNow.AddDays(-40));
+            (int)UploadStatus.Processing, DateTimeOffset.UtcNow.AddDays(-40));
 
         _mockOssService.Setup(x => x.DeleteAsync("uploads/s1/fail.jpg")).ThrowsAsync(new Exception("OSS down"));
         _mockOssService.Setup(x => x.DeleteAsync("uploads/s2/ok.jpg")).ReturnsAsync(true);

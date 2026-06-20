@@ -158,7 +158,7 @@ public class UploadAnalysisWorker : BackgroundService
         {
             if (_vlOptions.IsConfigured)
             {
-                var analysisResult = await analyzer.AnalyzeAsync(record.StudentId, record.ImagePaths).ConfigureAwait(false);
+                var analysisResult = await analyzer.AnalyzeAsync(record.StudentId, record.ImagePaths.Select(e => e.Path).ToList()).ConfigureAwait(false);
 
                 if (analysisResult.Skipped)
                 {
@@ -182,7 +182,7 @@ public class UploadAnalysisWorker : BackgroundService
 
                     _logger.LogDebug(
                         "Upload record {RecordId}: Start processing {GroupCount} analysis groups, record image paths: {ImagePaths}",
-                        recordId, analysisResult.Groups.Count, string.Join(" | ", record.ImagePaths.Select((p, i) => $"[{i}]={p}")));
+                        recordId, analysisResult.Groups.Count, string.Join(" | ", record.ImagePaths.Select((p, i) => $"[{i}]={p.Path}")));
 
                     for (int groupIdx = 0; groupIdx < analysisResult.Groups.Count; groupIdx++)
                     {
@@ -200,7 +200,7 @@ public class UploadAnalysisWorker : BackgroundService
                         var selectedImagePaths = group.ImageIndices
                             .Where(idx => idx >= 0 && idx < record.ImagePaths.Count)
                             .Distinct()
-                            .Select(idx => record.ImagePaths[idx])
+                            .Select(idx => record.ImagePaths[idx].Path)
                             .ToList();
 
                         _logger.LogDebug(
@@ -296,12 +296,12 @@ public class UploadAnalysisWorker : BackgroundService
                 return;
             }
 
-            if (record.Status == (int)UploadStatus.UnderReview)
+            if (record.Status == (int)UploadStatus.Processing)
             {
                 return;
             }
 
-            record.Status = (int)UploadStatus.UnderReview;
+            record.Status = (int)UploadStatus.Processing;
             record.UpdatedAt = DateTimeOffset.UtcNow;
             await repo.UpdateAsync(record).ConfigureAwait(false);
 
@@ -325,7 +325,7 @@ public class UploadAnalysisWorker : BackgroundService
             var record = await repo.GetByIdAsync(recordId).ConfigureAwait(false);
             if (record == null) return;
 
-            record.Status = (int)UploadStatus.Failed;
+            record.Status = (int)UploadStatus.Pending;
             record.UpdatedAt = DateTimeOffset.UtcNow;
             await repo.UpdateAsync(record).ConfigureAwait(false);
 
@@ -336,7 +336,7 @@ public class UploadAnalysisWorker : BackgroundService
             }
             catch (DbUpdateConcurrencyException)
             {
-                _logger.LogDebug("Concurrency updating record {RecordId} to Failed, attempt {Attempt}", recordId, attempt + 1);
+                _logger.LogDebug("Concurrency updating record {RecordId} to Pending (retry), attempt {Attempt}", recordId, attempt + 1);
             }
         }
     }

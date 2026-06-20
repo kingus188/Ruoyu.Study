@@ -52,10 +52,6 @@ public class StudentLearningServiceImplAdditionalTests : IDisposable
 
     private StudentLearningServiceImpl CreateService()
     {
-        var mockAnalyzer = new Mock<IUploadAnalyzer>();
-        mockAnalyzer.Setup(x => x.AnalyzeAsync(It.IsAny<string>(), It.IsAny<List<string>>()))
-            .ReturnsAsync(new AnalysisResult { Groups = new List<ImageGroup>(), Skipped = true });
-
         var mockProfileService = new Mock<StudentProfileDomainService>(null!, null!, null!);
         var mockMappingService = new Mock<StudentUserMappingDomainService>(null!, null!, null!);
         var mockOpenSubjectService = new Mock<StudentOpenSubjectDomainService>(null!);
@@ -75,7 +71,6 @@ public class StudentLearningServiceImplAdditionalTests : IDisposable
             _uploadRecordRepo,
             _unitOfWork,
             _ossServiceMock.Object,
-            mockAnalyzer.Object,
             Mock.Of<Microsoft.Extensions.Logging.ILogger<StudentLearningServiceImpl>>());
     }
 
@@ -87,7 +82,7 @@ public class StudentLearningServiceImplAdditionalTests : IDisposable
             Id = Guid.NewGuid(),
             StudentId = studentId,
             Status = status,
-            ImagePaths = paths,
+            ImagePaths = paths.Select(p => new ImagePathEntry { Path = p, Type = "mistake" }).ToList(),
             ImageRotations = new List<int>(new int[paths.Count]),
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
@@ -402,210 +397,185 @@ public class StudentLearningServiceImplAdditionalTests : IDisposable
     #endregion
 
     // ============================================================
-    // MigrateImagesToMistake 补充测试
+    // GetProcessingUploadRecords Tests
     // ============================================================
 
-    #region MigrateImagesToMistake Additional Tests
+    #region GetProcessingUploadRecords Tests
 
     [Fact]
-    public async Task MigrateImagesToMistake_EmptySourcePaths_ShouldThrowInvalidArgument()
+    public async Task GetProcessingUploadRecords_WhenNoProcessingRecords_ShouldReturnEmpty()
     {
         var service = CreateService();
+        // Seed a Pending record
+        await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" });
 
-        var request = new MigrateImagesToMistakeRequest();
-        // SourcePaths 为空
+        var request = new GetProcessingUploadRecordsRequest
+        {
+            Page = 1,
+            PageSize = 10
+        };
 
-        var ex = await Assert.ThrowsAsync<RpcException>(() =>
-            service.MigrateImagesToMistake(request, CreateContext()));
+        var response = await service.GetProcessingUploadRecords(request, CreateContext());
 
-        Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
-        Assert.Contains("source path", ex.Status.Detail.ToLower());
+        Assert.Equal(0, response.TotalCount);
+        Assert.Empty(response.Items);
     }
 
     [Fact]
-    public async Task MigrateImagesToMistake_MixedValidAndInvalidPaths_ShouldReturnPartialResults()
+    public async Task GetProcessingUploadRecords_WithProcessingRecords_ShouldReturnResults()
     {
         var service = CreateService();
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" });
 
-        _ossServiceMock.Setup(x => x.CopyObjectAsync("uploads/2025/valid.jpg", "mistakes/2025/valid.jpg"))
-            .Returns(Task.CompletedTask);
-        _ossServiceMock.Setup(x => x.DeleteAsync("uploads/2025/valid.jpg"))
-            .ReturnsAsync(true);
+        // Mark as Processing
+        var entity = await _uploadRecordRepo.GetByIdAsync(record.Id);
+        Assert.NotNull(entity);
+        entity.Status = (int)DomainUploadStatus.Processing;
+        await _uploadRecordRepo.UpdateAsync(entity);
+        await _unitOfWork.SaveChangesAsync();
 
-        var request = new MigrateImagesToMistakeRequest();
-        request.SourcePaths.Add("uploads/2025/valid.jpg");
-        request.SourcePaths.Add("other/invalid.jpg"); // 不以 uploads/ 开头
+        var request = new GetProcessingUploadRecordsRequest
+        {
+            Page = 1,
+            PageSize = 10
+        };
 
-        var response = await service.MigrateImagesToMistake(request, CreateContext());
+        var response = await service.GetProcessingUploadRecords(request, CreateContext());
 
-        Assert.Equal(2, response.Results.Count);
-        Assert.True(response.Results[0].Success);
-        Assert.Equal("mistakes/2025/valid.jpg", response.Results[0].NewPath);
-        Assert.False(response.Results[1].Success);
-        Assert.Contains("uploads/", response.Results[1].ErrorMessage);
+        Assert.Equal(1, response.TotalCount);
+        Assert.Single(response.Items);
+        Assert.Equal(record.Id.ToString(), response.Items[0].Id);
+        Assert.Equal(ProtoUploadStatus.Processing, response.Items[0].Status);
     }
 
     [Fact]
-    public async Task MigrateImagesToMistake_CaseInsensitivePrefix_ShouldSucceed()
+    public async Task GetProcessingUploadRecords_ShouldReturnImageEntriesWithCorrectType()
     {
         var service = CreateService();
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" });
 
-        _ossServiceMock.Setup(x => x.CopyObjectAsync("Uploads/2025/img.jpg", "mistakes/2025/img.jpg"))
-            .Returns(Task.CompletedTask);
-        _ossServiceMock.Setup(x => x.DeleteAsync("Uploads/2025/img.jpg"))
-            .ReturnsAsync(true);
+        var entity = await _uploadRecordRepo.GetByIdAsync(record.Id);
+        Assert.NotNull(entity);
+        entity.Status = (int)DomainUploadStatus.Processing;
+        await _uploadRecordRepo.UpdateAsync(entity);
+        await _unitOfWork.SaveChangesAsync();
 
-        var request = new MigrateImagesToMistakeRequest();
-        request.SourcePaths.Add("Uploads/2025/img.jpg");
+        var request = new GetProcessingUploadRecordsRequest
+        {
+            Page = 1,
+            PageSize = 10
+        };
 
-        var response = await service.MigrateImagesToMistake(request, CreateContext());
+        var response = await service.GetProcessingUploadRecords(request, CreateContext());
 
-        Assert.Single(response.Results);
-        Assert.True(response.Results[0].Success);
-        Assert.Equal("mistakes/2025/img.jpg", response.Results[0].NewPath);
-    }
-
-    [Fact]
-    public async Task MigrateImagesToMistake_DeleteSourceFailsAfterCopy_ShouldStillSucceed()
-    {
-        var service = CreateService();
-
-        _ossServiceMock.Setup(x => x.CopyObjectAsync("uploads/2025/img.jpg", "mistakes/2025/img.jpg"))
-            .Returns(Task.CompletedTask);
-        _ossServiceMock.Setup(x => x.DeleteAsync("uploads/2025/img.jpg"))
-            .ThrowsAsync(new Exception("Delete failed"));
-
-        var request = new MigrateImagesToMistakeRequest();
-        request.SourcePaths.Add("uploads/2025/img.jpg");
-
-        var response = await service.MigrateImagesToMistake(request, CreateContext());
-
-        Assert.Single(response.Results);
-        Assert.True(response.Results[0].Success);
-        Assert.Equal("mistakes/2025/img.jpg", response.Results[0].NewPath);
-    }
-
-    [Fact]
-    public async Task MigrateImagesToMistake_NewPathReplacesUploadsWithMistakes()
-    {
-        var service = CreateService();
-
-        _ossServiceMock.Setup(x => x.CopyObjectAsync("uploads/2025/06/deep/img.jpg", "mistakes/2025/06/deep/img.jpg"))
-            .Returns(Task.CompletedTask);
-        _ossServiceMock.Setup(x => x.DeleteAsync("uploads/2025/06/deep/img.jpg"))
-            .ReturnsAsync(true);
-
-        var request = new MigrateImagesToMistakeRequest();
-        request.SourcePaths.Add("uploads/2025/06/deep/img.jpg");
-
-        var response = await service.MigrateImagesToMistake(request, CreateContext());
-
-        Assert.Single(response.Results);
-        Assert.True(response.Results[0].Success);
-        Assert.Equal("mistakes/2025/06/deep/img.jpg", response.Results[0].NewPath);
+        Assert.Single(response.Items);
+        var dto = response.Items[0];
+        Assert.Single(dto.ImageEntries);
+        Assert.Equal("uploads/s1/test.jpg", dto.ImageEntries[0].Path);
+        Assert.Equal("mistake", dto.ImageEntries[0].Type);
     }
 
     #endregion
 
     // ============================================================
-    // MarkUploadRecordAsReturned 补充测试
+    // RemoveProcessedImages Tests
     // ============================================================
 
-    #region MarkUploadRecordAsReturned Additional Tests
+    #region RemoveProcessedImages Tests
 
     [Fact]
-    public async Task MarkUploadRecordAsReturned_InvalidRecordId_ShouldThrowInvalidArgument()
+    public async Task RemoveProcessedImages_InvalidRecordId_ShouldThrowInvalidArgument()
     {
         var service = CreateService();
 
-        var request = new MarkUploadRecordAsReturnedRequest
+        var request = new RemoveProcessedImagesRequest
         {
-            RecordId = "not-a-guid",
-            StudentId = "student-1",
-            Comments = "Test"
+            RecordId = "not-a-guid"
         };
+        request.ImagePaths.Add("uploads/s1/test.jpg");
 
         var ex = await Assert.ThrowsAsync<RpcException>(() =>
-            service.MarkUploadRecordAsReturned(request, CreateContext()));
+            service.RemoveProcessedImages(request, CreateContext()));
 
         Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
     }
 
     [Fact]
-    public async Task MarkUploadRecordAsReturned_EmptyStudentId_ShouldThrowInvalidArgument()
+    public async Task RemoveProcessedImages_EmptyImagePaths_ShouldThrowInvalidArgument()
     {
         var service = CreateService();
 
-        var request = new MarkUploadRecordAsReturnedRequest
+        var request = new RemoveProcessedImagesRequest
         {
-            RecordId = Guid.NewGuid().ToString(),
-            StudentId = "",
-            Comments = "Test"
+            RecordId = Guid.NewGuid().ToString()
         };
+        // No image paths added
 
         var ex = await Assert.ThrowsAsync<RpcException>(() =>
-            service.MarkUploadRecordAsReturned(request, CreateContext()));
+            service.RemoveProcessedImages(request, CreateContext()));
 
         Assert.Equal(StatusCode.InvalidArgument, ex.StatusCode);
     }
 
     [Fact]
-    public async Task MarkUploadRecordAsReturned_RecordNotFound_ShouldReturnFalse()
-    {
-        var service = CreateService();
-
-        var request = new MarkUploadRecordAsReturnedRequest
-        {
-            RecordId = Guid.NewGuid().ToString(),
-            StudentId = "student-nonexistent",
-            Comments = "Return"
-        };
-
-        var response = await service.MarkUploadRecordAsReturned(request, CreateContext());
-
-        Assert.False(response.Success);
-        Assert.NotEmpty(response.ErrorMessage);
-    }
-
-    [Fact]
-    public async Task MarkUploadRecordAsReturned_WithComments_ShouldSucceed()
-    {
-        var service = CreateService();
-        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" });
-
-        var request = new MarkUploadRecordAsReturnedRequest
-        {
-            RecordId = record.Id.ToString(),
-            StudentId = "student-1",
-            Comments = "Returned due to blurry images"
-        };
-
-        var response = await service.MarkUploadRecordAsReturned(request, CreateContext());
-
-        Assert.True(response.Success);
-        Assert.Empty(response.ErrorMessage);
-    }
-
-    [Fact]
-    public async Task MarkUploadRecordAsReturned_AlreadyReturnedRecord_ShouldBeIdempotent()
+    public async Task RemoveProcessedImages_RemoveSomeImages_ShouldKeepRemaining()
     {
         var service = CreateService();
         var record = await SeedRecordAsync(
             "student-1",
-            new List<string> { "uploads/s1/test.jpg" },
-            (int)DomainUploadStatus.Returned);
+            new List<string> { "uploads/s1/test1.jpg", "uploads/s1/test2.jpg", "uploads/s1/test3.jpg" });
 
-        var request = new MarkUploadRecordAsReturnedRequest
+        var request = new RemoveProcessedImagesRequest
         {
-            RecordId = record.Id.ToString(),
-            StudentId = "student-1",
-            Comments = "Return again"
+            RecordId = record.Id.ToString()
         };
+        request.ImagePaths.Add("uploads/s1/test1.jpg");
+        request.ImagePaths.Add("uploads/s1/test3.jpg");
 
-        var response = await service.MarkUploadRecordAsReturned(request, CreateContext());
+        _ossServiceMock.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
 
-        // 领域服务对已退回记录再次标记退回是幂等的，返回 true
+        var response = await service.RemoveProcessedImages(request, CreateContext());
+
         Assert.True(response.Success);
+        Assert.False(response.RecordDeleted);
+        Assert.Equal(1, response.RemainingImageCount);
+    }
+
+    [Fact]
+    public async Task RemoveProcessedImages_RemoveAllImages_ShouldDeleteRecord()
+    {
+        var service = CreateService();
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" });
+
+        var request = new RemoveProcessedImagesRequest
+        {
+            RecordId = record.Id.ToString()
+        };
+        request.ImagePaths.Add("uploads/s1/test.jpg");
+
+        _ossServiceMock.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
+
+        var response = await service.RemoveProcessedImages(request, CreateContext());
+
+        Assert.True(response.Success);
+        Assert.True(response.RecordDeleted);
+        Assert.Equal(0, response.RemainingImageCount);
+    }
+
+    [Fact]
+    public async Task RemoveProcessedImages_RecordNotFound_ShouldReturnNotSuccess()
+    {
+        var service = CreateService();
+
+        var request = new RemoveProcessedImagesRequest
+        {
+            RecordId = Guid.NewGuid().ToString()
+        };
+        request.ImagePaths.Add("uploads/s1/test.jpg");
+
+        var response = await service.RemoveProcessedImages(request, CreateContext());
+
+        Assert.False(response.Success);
     }
 
     #endregion

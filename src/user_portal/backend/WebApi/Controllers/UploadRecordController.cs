@@ -65,23 +65,23 @@ public class UploadRecordController : ControllerBase
                     Status = statusStr,
                     CreatedAt = record.CreatedAt,
                     Comments = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
-                    ImageCount = record.ImagePaths.Count,
+                    ImageCount = record.ImageEntries.Count,
                 };
 
-                if (record.Status == Ruoyu.Study.Student.Contract.Protos.UploadStatus.Failed)
+                if (false) // Failed status removed
                 {
                     item.FailReason = "图片处理失败，请重新上传";
                 }
 
-                if (record.ImagePaths.Count > 0)
+                if (record.ImageEntries.Count > 0)
                 {
-                    item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=small";
-                    item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=medium";
-                    item.ThumbnailUrls = record.ImagePaths
-                        .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
+                    item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImageEntries[0].Path)}&size=small";
+                    item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImageEntries[0].Path)}&size=medium";
+                    item.ThumbnailUrls = record.ImageEntries
+                        .Select(p => $"/api/image?path={Uri.EscapeDataString(p.Path)}&size=small")
                         .ToList();
-                    item.ImageUrls = record.ImagePaths
-                        .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
+                    item.ImageUrls = record.ImageEntries
+                        .Select(p => $"/api/image?path={Uri.EscapeDataString(p.Path)}&size=medium")
                         .ToList();
                 }
 
@@ -141,7 +141,7 @@ public class UploadRecordController : ControllerBase
 
             if (category == "pending")
             {
-                // 优化：单次 gRPC 调用获取全部记录，客户端过滤 pending 状态（1=Pending, 2=Processing, 4=Failed）
+                // 优化：单次 gRPC 调用获取全部记录，客户端过滤 pending 状态（1=Pending, 2=Processing）
                 var pendingStatuses = new HashSet<int> { 1, 2, 4 };
                 var grpcRequest = new GetUploadRecordsRequest
                 {
@@ -164,20 +164,20 @@ public class UploadRecordController : ControllerBase
                         Id = record.Id,
                         Status = statusStr,
                         CreatedAt = record.CreatedAt,
-                        ImageCount = record.ImagePaths.Count,
+                        ImageCount = record.ImageEntries.Count,
                         Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
-                        FailReason = record.Status == Ruoyu.Study.Student.Contract.Protos.UploadStatus.Failed ? "图片处理失败，请重新上传" : null,
+                        FailReason = null, // Failed status removed
                     };
 
-                    if (record.ImagePaths.Count > 0)
+                    if (record.ImageEntries.Count > 0)
                     {
-                        item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=small";
-                        item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=medium";
-                        item.ThumbnailUrls = record.ImagePaths
-                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
+                        item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImageEntries[0].Path)}&size=small";
+                        item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImageEntries[0].Path)}&size=medium";
+                        item.ThumbnailUrls = record.ImageEntries
+                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p.Path)}&size=small")
                             .ToList();
-                        item.ImageUrls = record.ImagePaths
-                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
+                        item.ImageUrls = record.ImageEntries
+                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p.Path)}&size=medium")
                             .ToList();
                     }
 
@@ -208,20 +208,20 @@ public class UploadRecordController : ControllerBase
                         Id = record.Id,
                         Status = statusStr,
                         CreatedAt = record.CreatedAt,
-                        ImageCount = record.ImagePaths.Count,
+                        ImageCount = record.ImageEntries.Count,
                         Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
-                        FailReason = record.Status == Ruoyu.Study.Student.Contract.Protos.UploadStatus.Failed ? "图片处理失败，请重新上传" : null,
+                        FailReason = null, // Failed status removed
                     };
 
-                    if (record.ImagePaths.Count > 0)
+                    if (record.ImageEntries.Count > 0)
                     {
-                        item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=small";
-                        item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=medium";
-                        item.ThumbnailUrls = record.ImagePaths
-                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
+                        item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImageEntries[0].Path)}&size=small";
+                        item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImageEntries[0].Path)}&size=medium";
+                        item.ThumbnailUrls = record.ImageEntries
+                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p.Path)}&size=small")
                             .ToList();
-                        item.ImageUrls = record.ImagePaths
-                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
+                        item.ImageUrls = record.ImageEntries
+                            .Select(p => $"/api/image?path={Uri.EscapeDataString(p.Path)}&size=medium")
                             .ToList();
                     }
 
@@ -286,20 +286,20 @@ public class UploadRecordController : ControllerBase
                 Id = record.Id,
                 Status = statusStr,
                 CreatedAt = record.CreatedAt,
-                ImageCount = record.ImagePaths.Count,
+                ImageCount = record.ImageEntries.Count,
                 Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
-                FailReason = record.Status == Ruoyu.Study.Student.Contract.Protos.UploadStatus.Failed ? "图片处理失败，请重新上传" : null,
+                FailReason = null, // Failed status removed
             };
 
-            if (record.ImagePaths.Count > 0)
+            if (record.ImageEntries.Count > 0)
             {
-                item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=small";
-                item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImagePaths[0])}&size=medium";
-                item.ThumbnailUrls = record.ImagePaths
-                    .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=small")
+                item.ThumbnailUrl = $"/api/image?path={Uri.EscapeDataString(record.ImageEntries[0].Path)}&size=small";
+                item.ImageUrl = $"/api/image?path={Uri.EscapeDataString(record.ImageEntries[0].Path)}&size=medium";
+                item.ThumbnailUrls = record.ImageEntries
+                    .Select(p => $"/api/image?path={Uri.EscapeDataString(p.Path)}&size=small")
                     .ToList();
-                item.ImageUrls = record.ImagePaths
-                    .Select(p => $"/api/image?path={Uri.EscapeDataString(p)}&size=medium")
+                item.ImageUrls = record.ImageEntries
+                    .Select(p => $"/api/image?path={Uri.EscapeDataString(p.Path)}&size=medium")
                     .ToList();
             }
 
@@ -470,7 +470,7 @@ public class UploadRecordController : ControllerBase
             {
                 Success = grpcResponse.Success,
                 Message = grpcResponse.Success ? "追加成功" : grpcResponse.ErrorMessage,
-                ImageCount = grpcResponse.Record?.ImagePaths.Count ?? 0
+                ImageCount = grpcResponse.Record?.ImageEntries.Count ?? 0
             };
 
             foreach (var dup in grpcResponse.Duplicates)

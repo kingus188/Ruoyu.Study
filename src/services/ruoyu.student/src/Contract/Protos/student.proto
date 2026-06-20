@@ -48,11 +48,14 @@ enum Subject {
 
 enum UploadStatus {
   UPLOAD_STATUS_UNSPECIFIED = 0;
-  PENDING = 1;     // 待处理
-  PROCESSING = 2;  // 处理中
-  UNDER_REVIEW = 3;   // 审核中（Assign 后标记，图片已分配给 MistakeItem）
-  FAILED = 4;      // 处理失败
-  RETURNED = 5;    // 已退回（教师手动退回）
+  PENDING = 1;     // Uploaded, waiting for classification
+  PROCESSING = 2;  // Classified, waiting for Mistake service
+  RETURNED = 5;    // Returned, student can modify/delete
+}
+
+message ImageEntry {
+  string path = 1;
+  string type = 2; // "mistake" or "homework"
 }
 
 // ========== Service Definition ==========
@@ -89,7 +92,6 @@ service StudentLearningGrpcService {
   rpc RemoveImagesFromRecord(RemoveImagesFromRecordRequest) returns (RemoveImagesFromRecordResponse);
   rpc CheckImagesExist(CheckImagesExistRequest) returns (CheckImagesExistResponse);
   rpc AppendImagesToRecord(AppendImagesToRecordRequest) returns (AppendImagesToRecordResponse);
-  rpc MarkUploadRecordUnderReview(MarkUploadRecordUnderReviewRequest) returns (BoolResponse);
   rpc CreateReturnedRecord(CreateReturnedRecordRequest) returns (UploadImagesResponse);
   rpc ResetUploadRecordStatus(ResetUploadRecordStatusRequest) returns (BoolResponse);
   rpc MarkUploadRecordAsReturned(MarkUploadRecordAsReturnedRequest) returns (BoolResponse);
@@ -98,14 +100,12 @@ service StudentLearningGrpcService {
 
   // 获取上传记录列表（支持无 studentId 的分页查询，供管理端使用）
   rpc GetAllUploadRecords(GetAllUploadRecordsRequest) returns (UploadRecordsPageResult);
+  rpc GetProcessingUploadRecords(GetProcessingUploadRecordsRequest) returns (UploadRecordsPageResult);
+  rpc RemoveProcessedImages(RemoveProcessedImagesRequest) returns (RemoveProcessedImagesResponse);
 
   // OSS 代理接口（供 BFF 层调用，避免 BFF 直接持有 OSS 凭证）
   rpc StageImage(StageImageRequest) returns (StageImageResponse);
   rpc GetPresignedUrl(GetPresignedUrlRequest) returns (PresignedUrlResponse);
-  rpc MigrateImagesToMistake(MigrateImagesToMistakeRequest) returns (MigrateImagesToMistakeResponse);
-
-  // VL 分析（手动触发，用于调试和预览）
-  rpc AnalyzeUploadRecord(AnalyzeUploadRecordRequest) returns (AnalyzeUploadRecordResponse);
 }
 
 
@@ -268,7 +268,7 @@ message UploadRecordDto {
     string id = 1;
     string student_id = 2;
     UploadStatus status = 3;
-    repeated string image_paths = 4;
+    repeated ImageEntry image_entries = 4;
     string comments = 5;
     string created_at = 6;
     string updated_at = 7;
@@ -331,7 +331,7 @@ message CheckImagesExistResponse {
 
 message CreateReturnedRecordRequest {
   string student_id = 1;
-  repeated string image_paths = 2;
+  repeated ImageEntry image_entries = 2;
   string comments = 3;
 }
 
@@ -395,6 +395,23 @@ message GetAllUploadRecordsRequest {
   int32 page_size = 2;
   UploadStatus status = 3;
   string student_id = 4;
+}
+
+message GetProcessingUploadRecordsRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+}
+
+message RemoveProcessedImagesRequest {
+  string record_id = 1;
+  repeated string image_paths = 2;
+}
+
+message RemoveProcessedImagesResponse {
+  bool success = 1;
+  string error_message = 2;
+  bool record_deleted = 3;
+  int32 remaining_image_count = 4;
 }
 
 // ========== OSS Proxy Messages ==========

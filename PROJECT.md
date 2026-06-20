@@ -13,8 +13,8 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个 g
 | 子项目 | 目录 | 职责 | 协议/端口 | 数据库 | 入口文件 |
 |--------|------|------|-----------|--------|----------|
 | Identity | `src/services/QuantumZhou.Identity` | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验 | gRPC :5001 / HTTP :5002 / Admin :5010 | PostgreSQL `quantumzhou_identity` | `src/services/QuantumZhou.Identity/backend/Host/Program.cs` |
-| Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、VL 视觉语言分析（SiliconFlow Qwen3-VL）、分析结果分发至 Mistake/Homework | gRPC :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
-| Mistake | `src/services/ruoyu.mistake` | 错题提交与审核、错题条目 CRUD、练习追踪（举一反三）、审核工作流、处理日志 | gRPC :5006 | PostgreSQL `ruoyu_study_mistake` | `src/services/ruoyu.mistake/src/Host/Program.cs` |
+| Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理 | gRPC :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
+| Mistake | `src/services/ruoyu.mistake` | 错题轮询采集、VL 视觉语言分析（SiliconFlow Qwen3-VL）、错题提交与审核、错题条目 CRUD、练习追踪（举一反三）、审核工作流、处理日志 | gRPC :5006 | PostgreSQL `ruoyu_study_mistake` | `src/services/ruoyu.mistake/src/Host/Program.cs` |
 | Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志 | gRPC :5008 / HTTP :5009 | SQLite `ruoyu_study_homework.db` | `src/services/ruoyu.homework/src/Host/Program.cs` |
 | QuestionBank | `src/services/ruoyu.questionBank` | 题目管理、知识点管理（层级结构）、题目-知识点关联 | gRPC | SQLite `ruoyu_study_questionbank.db` | `src/services/ruoyu.questionBank/src/Host/Program.cs` |
 | Vocabulary | `src/services/ruoyu.vocabulary` | 词汇管理、词汇书管理、词义管理 | HTTP :20100 | SQLite `ruoyu_study_vocabulary.db` | `src/services/ruoyu.vocabulary/src/Host/Program.cs` |
@@ -63,25 +63,26 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个 g
    ┌─────────────┐ ┌──────────┐ ┌──────────┐ ┌──────────────┐
    │  Identity   │ │ Student  │ │  Mistake │ │  Homework    │
    │  :5001/5002 │ │  :5005   │ │  :5006   │ │  :5008/5009  │
-   └─────────────┘ └──┬───┬──┘ └────┬─────┘ └──────────────┘
-                       │   │        │
-          ┌────────────┘   │        │
-          │                │        │
-          │  Student → Mistake（分发错题）        Mistake → Student（图片迁移/记录更新）
-          │  Student → Homework（分发作业）       Mistake → Student（RemoveImages/MarkReturned）
-          │  Student → SeaweedFS（图片上传/读取）
-          │
-          │         ┌──────────────┐
-          └────────►│  SeaweedFS   │◄─── Admin Portal (IOssService: 审计浏览+僵尸清理+迁移辅助)
-                    │  (S3 :8333)  │
-                    └──────────────┘
-                           ▲
-          ┌────────────────┼────────────────┐
-          │                │                │
-   ┌──────┴──────┐ ┌──────┴──────┐ ┌───────┴─────┐
-   │ Vocabulary  │ │ DocRetrieval │ │ QuestionBank│
-   │  :20100     │ │ :5011/5012   │ │  gRPC       │
-   └─────────────┘ └──────┬──────┘ └─────────────┘
+   └─────────────┘ └────┬─────┘ └──┬───┬───┘ └──────────────┘
+                        │          │   │
+                        │          │   │  Mistake → Student（轮询采集/移除图片/创建退回记录）
+                        │          │   │  Mistake → SeaweedFS（图片迁移/读取）
+                        │          │   │  Mistake → VL Provider（视觉语言分析）
+                        │          │   │
+                        │          │   └──► VL Provider (SiliconFlow Qwen3-VL)
+                        │          │
+                        │          ▼
+                        │   ┌──────────────┐
+                        └──►│  SeaweedFS   │◄─── Admin Portal (IOssService: 审计浏览+僵尸清理+迁移辅助)
+                            │  (S3 :8333)  │
+                            └──────────────┘
+                                   ▲
+          ┌────────────────────────┼────────────────┐
+          │                        │                │
+   ┌──────┴──────┐ ┌──────────────┴──┐ ┌───────────┴───┐
+   │ Vocabulary  │ │  DocRetrieval   │ │ QuestionBank  │
+   │  :20100     │ │ :5011/5012      │ │  gRPC         │
+   └─────────────┘ └──────┬─────────┘ └───────────────┘
                           │
                    ┌──────┴──────┐
                    │ OpenSearch  │
@@ -90,17 +91,17 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个 g
 ```
 
 **关键调用链：**
-- Student → Mistake gRPC：VL 分析结果分发错题
-- Student → Homework gRPC：VL 分析结果分发作业
+- Mistake → Student gRPC（轮询）：获取已分类上传记录（GetProcessingUploadRecords）、移除已处理图片（RemoveProcessedImages）、创建退回记录（CreateReturnedUploadRecord）
+- Mistake → SeaweedFS (S3)：图片迁移（uploads/ → mistakes/）、图片读取
+- Mistake → VL Provider (HTTP)：视觉语言图片分析
 - Student → SeaweedFS (S3)：图片上传/读取
-- Mistake → Student gRPC：图片迁移（MigrateImagesToMistake）、移除已迁移图片（RemoveImagesFromRecord）、标记上传记录已退回（MarkUploadRecordAsReturned）
 - 所有 Portal → Identity gRPC：认证校验
-- User Portal → Student gRPC：图片暂存上传（StageImage）、获取预签名 URL（GetPresignedUrl）
-- User Portal → Mistake gRPC：获取预签名 URL（GetPresignedUrl）
-- Teacher Portal → Student gRPC：获取预签名 URL（GetPresignedUrl）、上传记录管理
+- User Portal → Student gRPC：图片暂存上传（StageImage）、获取预签名 URL（GetPresignedUrl）、上传记录管理
+- User Portal → Mistake gRPC：获取预签名 URL（GetPresignedUrl）、错题列表
+- Teacher Portal → Student gRPC：获取预签名 URL（GetPresignedUrl）
 - Teacher Portal → Mistake gRPC：获取预签名 URL（GetPresignedUrl）、错题审核（ReviewMistakeItem）
-- Admin Portal → Student gRPC：学生管理、上传记录管理、图片预签名 URL（GetPresignedUrl）、图片迁移（MigrateImagesToMistake）
-- Admin Portal → Mistake gRPC：错题管理、图片预签名 URL（GetPresignedUrl）
+- Admin Portal → Student gRPC：学生管理、上传记录管理、图片预签名 URL（GetPresignedUrl）
+- Admin Portal → Mistake gRPC：错题管理、VL 分析手动触发、图片预签名 URL（GetPresignedUrl）
 - Admin Portal → IOssService：审计浏览（ListObjects）、僵尸清理（Delete）、迁移辅助（CopyObject），权限降级为只读+有限写
 - Admin Portal → Identity HTTP / Teacher Portal HTTP：代理调用
 - DocRetrieval → OpenSearch：全文检索；→ Qdrant：向量检索
@@ -149,20 +150,19 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个 g
 | User Portal API | Teacher Portal | HTTP | 5004 | 教师身份检查 |
 | Teacher Portal API | Identity | gRPC | 5001 | 认证校验 |
 | Teacher Portal API | Identity | HTTP | 5002 | 用户搜索 |
-| Teacher Portal API | Student (Learning) | gRPC | 5005 | GetPresignedUrl, MarkUploadRecordAsReturned, RemoveImagesFromRecord, DeleteUploadRecordAfterReview |
+| Teacher Portal API | Student (Learning) | gRPC | 5005 | GetPresignedUrl |
 | Teacher Portal API | Student (Management) | gRPC | 5005 | GetStudentsByIdentityAccountId, SetDefaultStudent |
 | Teacher Portal API | Mistake | gRPC | 5006 | GetPresignedUrl, ReviewMistakeItem, GetPendingReviewUploads, GetMistakeItemsByUpload, GetMistakeItemList, AddMistakeItem, CompleteUploadReview, DeleteMistakeItem |
 | Admin Portal API | Identity | HTTP | 5002 | 认证代理、批量查询账户 |
-| Admin Portal API | Student (Learning) | gRPC | 5005 | GetPresignedUrl, MigrateImagesToMistake, GetAllUploadRecords, GetUploadRecord, MarkUploadRecordUnderReview, RotateUploadImage, RemoveImageFromRecord, DeleteUploadRecordAfterReview, ResetUploadRecordStatus |
+| Admin Portal API | Student (Learning) | gRPC | 5005 | GetPresignedUrl, GetAllUploadRecords, GetUploadRecord, RotateUploadImage, RemoveImageFromRecord, DeleteUploadRecordAfterReview, ResetUploadRecordStatus |
 | Admin Portal API | Student (Learning) | gRPC | 5005 | 学生管理: ListStudents, GetStudent, CreateStudent, UpdateStudent, DeleteStudent, GetIdentityAccountsByStudentId, LinkIdentityAccountToStudent, UnlinkIdentityAccountFromStudent, GetStudentOpenSubjects, SetStudentOpenSubjects, GetAvailableSubjects |
-| Admin Portal API | Mistake | gRPC | 5006 | GetPresignedUrl, GetMistakeItemList, GetMistakeItem, GetMistakeItemsByUpload, UpdateMistakeItem, SubmitMistakeUpload, CompleteUploadReview |
+| Admin Portal API | Mistake | gRPC | 5006 | GetPresignedUrl, GetMistakeItemList, GetMistakeItem, GetMistakeItemsByUpload, UpdateMistakeItem, SubmitMistakeUpload, AnalyzeUploadRecord |
 | Admin Portal API | Teacher Portal | HTTP | 5004 | 教师端代理 |
 | Admin Portal API | SeaweedFS | S3 API (IOssService) | 8333 | 审计浏览(ListObjects)、僵尸清理(Delete)、迁移辅助(CopyObject)，权限只读+有限写 |
-| Student | Mistake | gRPC | 5006 | SubmitMistakeUpload（VL 分析分发错题） |
-| Student | Homework | gRPC | 5008 | VL 分析分发作业 |
 | Student | SeaweedFS | S3 API | 8333 | 图片上传/读取 |
-| Mistake | Student (Learning) | gRPC | 5005 | MigrateImagesToMistake, RemoveImagesFromRecord, MarkUploadRecordAsReturned |
-| Mistake | SeaweedFS | S3 API | 8333 | 图片读取（缩略图生成） |
+| Mistake | Student (Learning) | gRPC | 5005 | GetProcessingUploadRecords（轮询采集）, RemoveProcessedImages（移除已处理图片）, CreateReturnedUploadRecord（退回记录） |
+| Mistake | SeaweedFS | S3 API | 8333 | 图片迁移（uploads/→mistakes/）、图片读取（缩略图生成） |
+| Mistake | VL Provider | HTTP | — | 视觉语言图片分析（SiliconFlow Qwen3-VL） |
 | QuestionBank | SeaweedFS | S3 API | 8333 | 题目图片存储 |
 | DocRetrieval | SeaweedFS | S3 API | 8333 | 文档存储 |
 | DocRetrieval | OpenSearch | HTTP | 9200 | 全文检索 |

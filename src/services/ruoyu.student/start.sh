@@ -25,7 +25,6 @@ VL_API_BASE_URL="${VL_API_BASE_URL:-https://api.siliconflow.cn/v1}"
 VL_MODEL="${VL_MODEL:-Qwen/Qwen3-VL-30B-A3B-Instruct}"
 
 HOMEWORK_GRPC_ADDR="ruoyu-homework:5008"
-MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
@@ -49,7 +48,6 @@ docker run -d \
   -e Oss__SecretKey="${OSS_SECRET_KEY}" \
   -e Oss__BucketName="${OSS_BUCKET}" \
   -e HomeworkService__Address="http://${HOMEWORK_GRPC_ADDR}" \
-  -e MistakeService__Address="http://${MISTAKE_GRPC_ADDR}" \
   -e VlAnalyzer__ApiKey="${VL_API_KEY}" \
   -e VlAnalyzer__ApiBaseUrl="${VL_API_BASE_URL}" \
   -e VlAnalyzer__Model="${VL_MODEL}" \

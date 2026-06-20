@@ -7,4 +7,5 @@
 | StudentOpenSubject | [AvailableSubjectList](./StudentOpenSubject/AvailableSubjectList/01-FEATURE.md), [OpenSubjectQuery](./StudentOpenSubject/OpenSubjectQuery/01-FEATURE.md), [OpenSubjectSet](./StudentOpenSubject/OpenSubjectSet/01-FEATURE.md) |
 | StudentProfile | [StudentCreate](./StudentProfile/StudentCreate/01-FEATURE.md), [StudentQuery](./StudentProfile/StudentQuery/01-FEATURE.md), [StudentUpdate](./StudentProfile/StudentUpdate/01-FEATURE.md) |
 | StudentUserMapping | [UserStudentLink](./StudentUserMapping/UserStudentLink/01-FEATURE.md) |
-| VlImageAnalysis | [ManualAnalyze](./VlImageAnalysis/ManualAnalyze/01-FEATURE.md), [MistakeIntegration](./VlImageAnalysis/MistakeIntegration/01-FEATURE.md), [UploadAnalysisWorker](./VlImageAnalysis/UploadAnalysisWorker/01-FEATURE.md), [VlAnalyzer](./VlImageAnalysis/VlAnalyzer/01-FEATURE.md) |
+| VlImageAnalysis | [ManualAnalyze](./VlImageAnalysis/ManualAnalyze/01-FEATURE.md) — 手动触发分析(已迁移至 Mistake), ~~MistakeIntegration~~ (已移除), ~~UploadAnalysisWorker~~ (已替换为 ImageClassificationWorker), [VlAnalyzer](./VlImageAnalysis/VlAnalyzer/01-FEATURE.md) — 保留供手动触发 |
+| ImageClassification | ImageClassificationWorker — 简单分类器，将所有图片标记为 "mistake"，设置状态为 Processing，等待 Mistake 轮询 |

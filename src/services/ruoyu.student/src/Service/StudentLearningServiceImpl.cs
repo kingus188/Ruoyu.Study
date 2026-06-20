@@ -22,7 +22,6 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
     private readonly IImageUploadRecordRepository _uploadRecordRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IOssService _ossService;
-    private readonly IUploadAnalyzer _uploadAnalyzer;
     private readonly ILogger<StudentLearningServiceImpl> _logger;
 
     public StudentLearningServiceImpl(
@@ -33,7 +32,6 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         IImageUploadRecordRepository uploadRecordRepository,
         IUnitOfWork unitOfWork,
         IOssService ossService,
-        IUploadAnalyzer uploadAnalyzer,
         ILogger<StudentLearningServiceImpl> logger)
     {
         _imageUploadService = imageUploadService;
@@ -43,7 +41,6 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         _uploadRecordRepository = uploadRecordRepository;
         _unitOfWork = unitOfWork;
         _ossService = ossService;
-        _uploadAnalyzer = uploadAnalyzer;
         _logger = logger;
     }
 
@@ -419,23 +416,6 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         };
     }
 
-    public override async Task<BoolResponse> MarkUploadRecordUnderReview(MarkUploadRecordUnderReviewRequest request, ServerCallContext context)
-    {
-        if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
-
-        if (string.IsNullOrWhiteSpace(request.StudentId))
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
-
-        var success = await _imageUploadService.MarkUploadRecordUnderReviewAsync(recordId, request.StudentId).ConfigureAwait(false);
-
-        return new BoolResponse
-        {
-            Success = success,
-            ErrorMessage = success ? "" : "Upload record not found"
-        };
-    }
-
     public override async Task<RemoveImageFromRecordResponse> RemoveImageFromRecord(RemoveImageFromRecordRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
@@ -487,12 +467,16 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         if (string.IsNullOrWhiteSpace(request.StudentId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
 
-        if (request.ImagePaths.Count == 0)
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "At least one image path is required"));
+        if (request.ImageEntries.Count == 0)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "At least one image entry is required"));
+
+        var imageEntries = request.ImageEntries
+            .Select(e => new DomainModels.ImagePathEntry { Path = e.Path, Type = e.Type })
+            .ToList();
 
         var result = await _imageUploadService.CreateReturnedRecordAsync(
             request.StudentId,
-            request.ImagePaths.ToList(),
+            imageEntries,
             request.Comments).ConfigureAwait(false);
 
         return BuildUploadImagesResponse(result);
@@ -672,64 +656,41 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         };
     }
 
-    // ========== VL Analysis ==========
+    // ========== Processing Records (for Mistake service) ==========
 
-    public override async Task<AnalyzeUploadRecordResponse> AnalyzeUploadRecord(
-        AnalyzeUploadRecordRequest request, ServerCallContext context)
+    public override async Task<UploadRecordsPageResult> GetProcessingUploadRecords(GetProcessingUploadRecordsRequest request, ServerCallContext context)
+    {
+        var page = Math.Max(request.Page, 1);
+        var pageSize = Math.Clamp(request.PageSize > 0 ? request.PageSize : 20, 1, 100);
+
+        var (items, totalCount) = await _imageUploadService.GetProcessingUploadRecordsAsync(page, pageSize).ConfigureAwait(false);
+
+        var result = new UploadRecordsPageResult
+        {
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize
+        };
+        result.Items.AddRange(items.Select(MapToUploadRecordDto));
+        return result;
+    }
+
+    public override async Task<RemoveProcessedImagesResponse> RemoveProcessedImages(RemoveProcessedImagesRequest request, ServerCallContext context)
     {
         if (string.IsNullOrWhiteSpace(request.RecordId) || !Guid.TryParse(request.RecordId, out var recordId))
             throw new RpcException(new Status(StatusCode.InvalidArgument, "Invalid record_id format"));
 
-        var record = await _uploadRecordRepository.GetByIdAsync(recordId).ConfigureAwait(false);
-        if (record == null)
-            throw new RpcException(new Status(StatusCode.NotFound, "Upload record not found"));
+        if (request.ImagePaths.Count == 0)
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "At least one image path is required"));
 
-        if (record.ImagePaths == null || record.ImagePaths.Count == 0)
+        var result = await _imageUploadService.RemoveProcessedImagesAsync(recordId, request.ImagePaths.ToList()).ConfigureAwait(false);
+
+        return new RemoveProcessedImagesResponse
         {
-            return new AnalyzeUploadRecordResponse
-            {
-                Success = true,
-                Skipped = true,
-                ErrorMessage = "该记录没有图片"
-            };
-        }
-
-        try
-        {
-            var analysisResult = await _uploadAnalyzer.AnalyzeAsync(record.StudentId, record.ImagePaths).ConfigureAwait(false);
-
-            var response = new AnalyzeUploadRecordResponse
-            {
-                Success = true,
-                Skipped = analysisResult.Skipped,
-                RawResponse = analysisResult.RawResponse ?? ""
-            };
-
-            if (analysisResult.Groups != null)
-            {
-                foreach (var group in analysisResult.Groups)
-                {
-                    response.Groups.Add(new AnalyzeImageGroup
-                    {
-                        ImageIndices = { group.ImageIndices },
-                        Subject = group.Subject,
-                        Grade = group.Grade,
-                        Description = group.Description ?? ""
-                    });
-                }
-            }
-
-            return response;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "AnalyzeUploadRecord: failed for record {RecordId}", recordId);
-            return new AnalyzeUploadRecordResponse
-            {
-                Success = false,
-                ErrorMessage = ex.Message
-            };
-        }
+            Success = result.Success,
+            RecordDeleted = result.RecordDeleted,
+            RemainingImageCount = result.RemainingImageCount
+        };
     }
 
     // ========== OSS 代理接口实现 ==========
@@ -801,66 +762,6 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         }
     }
 
-    public override async Task<MigrateImagesToMistakeResponse> MigrateImagesToMistake(MigrateImagesToMistakeRequest request, ServerCallContext context)
-    {
-        if (request.SourcePaths.Count == 0)
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "At least one source path is required"));
-
-        var response = new MigrateImagesToMistakeResponse();
-
-        foreach (var sourcePath in request.SourcePaths)
-        {
-            if (!sourcePath.StartsWith("uploads/", StringComparison.OrdinalIgnoreCase))
-            {
-                response.Results.Add(new MigrateImageResult
-                {
-                    SourcePath = sourcePath,
-                    Success = false,
-                    ErrorMessage = "Source path must start with uploads/"
-                });
-                continue;
-            }
-
-            var newPath = "mistakes" + sourcePath.Substring("uploads".Length);
-
-            try
-            {
-                await _ossService.CopyObjectAsync(sourcePath, newPath).ConfigureAwait(false);
-
-                try
-                {
-                    await _ossService.DeleteAsync(sourcePath).ConfigureAwait(false);
-                }
-                catch (Exception delEx)
-                {
-                    _logger.LogWarning(delEx, "MigrateImagesToMistake: Failed to delete source {Path} after copy, but copy succeeded", sourcePath);
-                }
-
-                _logger.LogDebug("MigrateImagesToMistake: Migrated {OldPath} -> {NewPath}", sourcePath, newPath);
-
-                response.Results.Add(new MigrateImageResult
-                {
-                    SourcePath = sourcePath,
-                    NewPath = newPath,
-                    Success = true
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "MigrateImagesToMistake: Failed to migrate {Path}", sourcePath);
-                response.Results.Add(new MigrateImageResult
-                {
-                    SourcePath = sourcePath,
-                    NewPath = newPath,
-                    Success = false,
-                    ErrorMessage = ex.Message
-                });
-            }
-        }
-
-        return response;
-    }
-
     // ========== Private Helpers ==========
 
     private static StudentDto ToStudentDto(DomainModels.StudentProfileModel model) => new()
@@ -881,7 +782,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
             Id = record.Id.ToString(),
             StudentId = record.StudentId,
             Status = (Contract.Protos.UploadStatus)record.Status,
-            ImagePaths = { record.ImagePaths },
+            ImageEntries = { record.ImagePaths.Select(entry => new ImageEntry { Path = entry.Path, Type = entry.Type }) },
             ImageRotations = { record.ImageRotations },
             Comments = record.Comments ?? string.Empty,
             CreatedAt = record.CreatedAt == DateTimeOffset.MinValue ? string.Empty : record.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"),

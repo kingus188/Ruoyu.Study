@@ -71,17 +71,9 @@ public class FingerprintCleanupWorker : BackgroundService
 
         totalDeleted += await CleanupByStatusAsync(
             uploadRecordRepo, fingerprintRepo, ossService, unitOfWork,
-            (int)UploadStatus.UnderReview,
+            (int)UploadStatus.Processing,
             now.AddDays(-options.CompletedRetentionDays),
-            "UnderReview",
-            options.BatchSize,
-            cancellationToken).ConfigureAwait(false);
-
-        totalDeleted += await CleanupByStatusAsync(
-            uploadRecordRepo, fingerprintRepo, ossService, unitOfWork,
-            (int)UploadStatus.Failed,
-            now.AddDays(-options.FailedRetentionDays),
-            "Failed",
+            "Processing",
             options.BatchSize,
             cancellationToken).ConfigureAwait(false);
 
@@ -130,7 +122,7 @@ public class FingerprintCleanupWorker : BackgroundService
 
                 if (record.ImagePaths.Count > 0)
                 {
-                    await SafeDeleteOssFilesAsync(ossService, record.ImagePaths, $"Cleanup-{statusLabel}").ConfigureAwait(false);
+                    await SafeDeleteOssFilesAsync(ossService, record.ImagePaths.Select(e => e.Path), $"Cleanup-{statusLabel}").ConfigureAwait(false);
                 }
 
                 totalDeleted++;

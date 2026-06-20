@@ -48,14 +48,6 @@ public class StudentLearningGrpcServiceTests : IDisposable
 
     private StudentLearningServiceImpl CreateService()
     {
-        var mockAnalyzer = new Mock<IUploadAnalyzer>();
-        mockAnalyzer.Setup(x => x.AnalyzeAsync(It.IsAny<string>(), It.IsAny<List<string>>()))
-            .ReturnsAsync(new AnalysisResult { Groups = new List<ImageGroup>(), Skipped = true });
-
-        var mockDispatcher = new Mock<IUploadDispatcher>();
-        mockDispatcher.Setup(x => x.IsHomeworkServiceAvailableAsync()).ReturnsAsync(true);
-        mockDispatcher.Setup(x => x.IsMistakeServiceAvailableAsync()).ReturnsAsync(true);
-
         var mockProfileService = new Mock<StudentProfileDomainService>(null!, null!, null!);
 
         var mockMappingService = new Mock<StudentUserMappingDomainService>(null!, null!, null!);
@@ -77,7 +69,6 @@ public class StudentLearningGrpcServiceTests : IDisposable
             _uploadRecordRepo,
             _unitOfWork,
             _ossServiceMock.Object,
-            mockAnalyzer.Object,
             Mock.Of<Microsoft.Extensions.Logging.ILogger<StudentLearningServiceImpl>>());
     }
 
@@ -88,7 +79,7 @@ public class StudentLearningGrpcServiceTests : IDisposable
             Id = Guid.NewGuid(),
             StudentId = studentId,
             Status = status,
-            ImagePaths = paths,
+            ImagePaths = paths.Select(p => new ImagePathEntry { Path = p, Type = "mistake" }).ToList(),
             ImageRotations = new List<int>(),
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
@@ -218,7 +209,7 @@ public class StudentLearningGrpcServiceTests : IDisposable
     public async Task ResetUploadRecordStatus_WhenRecordExists_ShouldResetStatus()
     {
         var service = CreateService();
-        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" }, (int)DomainUploadStatus.Failed);
+        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" }, (int)DomainUploadStatus.Processing);
 
         var request = new ResetUploadRecordStatusRequest
         {
@@ -228,27 +219,6 @@ public class StudentLearningGrpcServiceTests : IDisposable
         };
 
         var response = await service.ResetUploadRecordStatus(request, CreateContext());
-
-        Assert.True(response.Success);
-    }
-
-    #endregion
-
-    #region MarkUploadRecordUnderReview Tests
-
-    [Fact]
-    public async Task MarkUploadRecordUnderReview_WhenRecordExists_ShouldMarkUnderReview()
-    {
-        var service = CreateService();
-        var record = await SeedRecordAsync("student-1", new List<string> { "uploads/s1/test.jpg" });
-
-        var request = new MarkUploadRecordUnderReviewRequest
-        {
-            RecordId = record.Id.ToString(),
-            StudentId = "student-1"
-        };
-
-        var response = await service.MarkUploadRecordUnderReview(request, CreateContext());
 
         Assert.True(response.Success);
     }
@@ -637,118 +607,6 @@ public class StudentLearningGrpcServiceTests : IDisposable
 
         Assert.False(response.Success);
         Assert.Contains("暂存上传失败", response.ErrorMessage);
-    }
-
-    #endregion
-
-    #region MigrateImagesToMistake Tests
-
-    [Fact]
-    public async Task MigrateImagesToMistake_WithSinglePath_ShouldCopyAndDelete()
-    {
-        var service = CreateService();
-
-        _ossServiceMock.Setup(x => x.CopyObjectAsync("uploads/2025/img.jpg", "mistakes/2025/img.jpg"))
-            .Returns(Task.CompletedTask);
-        _ossServiceMock.Setup(x => x.DeleteAsync("uploads/2025/img.jpg"))
-            .ReturnsAsync(true);
-
-        var request = new MigrateImagesToMistakeRequest();
-        request.SourcePaths.Add("uploads/2025/img.jpg");
-
-        var response = await service.MigrateImagesToMistake(request, CreateContext());
-
-        Assert.Single(response.Results);
-        Assert.True(response.Results[0].Success);
-        Assert.Equal("uploads/2025/img.jpg", response.Results[0].SourcePath);
-        Assert.Equal("mistakes/2025/img.jpg", response.Results[0].NewPath);
-        _ossServiceMock.Verify(x => x.CopyObjectAsync("uploads/2025/img.jpg", "mistakes/2025/img.jpg"), Times.Once);
-        _ossServiceMock.Verify(x => x.DeleteAsync("uploads/2025/img.jpg"), Times.Once);
-    }
-
-    [Fact]
-    public async Task MigrateImagesToMistake_WithMultiplePaths_ShouldMigrateAll()
-    {
-        var service = CreateService();
-
-        _ossServiceMock.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
-            .Returns(Task.CompletedTask);
-        _ossServiceMock.Setup(x => x.DeleteAsync(It.IsAny<string>()))
-            .ReturnsAsync(true);
-
-        var request = new MigrateImagesToMistakeRequest();
-        request.SourcePaths.Add("uploads/2025/img1.jpg");
-        request.SourcePaths.Add("uploads/2025/img2.jpg");
-
-        var response = await service.MigrateImagesToMistake(request, CreateContext());
-
-        Assert.Equal(2, response.Results.Count);
-        Assert.All(response.Results, r => Assert.True(r.Success));
-        Assert.Equal("mistakes/2025/img1.jpg", response.Results[0].NewPath);
-        Assert.Equal("mistakes/2025/img2.jpg", response.Results[1].NewPath);
-        _ossServiceMock.Verify(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Exactly(2));
-        _ossServiceMock.Verify(x => x.DeleteAsync(It.IsAny<string>()), Times.Exactly(2));
-    }
-
-    [Fact]
-    public async Task MigrateImagesToMistake_WithNonUploadsPath_ShouldReturnError()
-    {
-        var service = CreateService();
-
-        var request = new MigrateImagesToMistakeRequest();
-        request.SourcePaths.Add("mistakes/2025/img.jpg");
-
-        var response = await service.MigrateImagesToMistake(request, CreateContext());
-
-        Assert.Single(response.Results);
-        Assert.False(response.Results[0].Success);
-        Assert.Contains("uploads/", response.Results[0].ErrorMessage);
-        _ossServiceMock.Verify(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task MigrateImagesToMistake_WhenCopyFails_ShouldReturnPartialFailure()
-    {
-        var service = CreateService();
-
-        _ossServiceMock.Setup(x => x.CopyObjectAsync("uploads/2025/fail.jpg", "mistakes/2025/fail.jpg"))
-            .ThrowsAsync(new Exception("Copy failed"));
-        _ossServiceMock.Setup(x => x.CopyObjectAsync("uploads/2025/ok.jpg", "mistakes/2025/ok.jpg"))
-            .Returns(Task.CompletedTask);
-        _ossServiceMock.Setup(x => x.DeleteAsync("uploads/2025/ok.jpg"))
-            .ReturnsAsync(true);
-
-        var request = new MigrateImagesToMistakeRequest();
-        request.SourcePaths.Add("uploads/2025/fail.jpg");
-        request.SourcePaths.Add("uploads/2025/ok.jpg");
-
-        var response = await service.MigrateImagesToMistake(request, CreateContext());
-
-        Assert.Equal(2, response.Results.Count);
-        Assert.False(response.Results[0].Success);
-        Assert.NotEmpty(response.Results[0].ErrorMessage);
-        Assert.True(response.Results[1].Success);
-        Assert.Equal("mistakes/2025/ok.jpg", response.Results[1].NewPath);
-    }
-
-    [Fact]
-    public async Task MigrateImagesToMistake_WhenDeleteFails_ShouldStillReturnSuccess()
-    {
-        var service = CreateService();
-
-        _ossServiceMock.Setup(x => x.CopyObjectAsync("uploads/2025/img.jpg", "mistakes/2025/img.jpg"))
-            .Returns(Task.CompletedTask);
-        _ossServiceMock.Setup(x => x.DeleteAsync("uploads/2025/img.jpg"))
-            .ThrowsAsync(new Exception("Delete failed"));
-
-        var request = new MigrateImagesToMistakeRequest();
-        request.SourcePaths.Add("uploads/2025/img.jpg");
-
-        var response = await service.MigrateImagesToMistake(request, CreateContext());
-
-        Assert.Single(response.Results);
-        Assert.True(response.Results[0].Success);
-        Assert.Equal("mistakes/2025/img.jpg", response.Results[0].NewPath);
     }
 
     #endregion

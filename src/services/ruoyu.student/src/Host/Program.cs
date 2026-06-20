@@ -1,16 +1,12 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Ruoyu.Study.Common.Oss;
-using Ruoyu.Study.Homework.Contract.Protos;
-using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Database.Repositories;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
 using Ruoyu.Study.Student.Host.Services;
 using Ruoyu.Study.Student.Host.Services.ImageUpload;
-using Ruoyu.Study.Student.Host.Services.VlImageAnalysis;
 using Ruoyu.Study.Student.Service;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -64,50 +60,11 @@ builder.Services.AddScoped<StudentOpenSubjectDomainService>();
 builder.Services.AddScoped<ImageUploadDomainService>();
 
 builder.Services.AddSingleton<IUploadAnalysisQueue, UploadAnalysisQueue>();
-builder.Services.Configure<VlAnalyzerOptions>(builder.Configuration.GetSection("VlAnalyzer"));
-builder.Services.AddSingleton<IUploadAnalyzer>(sp =>
-{
-    var options = sp.GetRequiredService<IOptions<VlAnalyzerOptions>>().Value;
-    if (options.IsConfigured)
-    {
-        var ossService = sp.GetRequiredService<IOssService>();
-        var httpClientFactory = sp.GetRequiredService<IHttpClientFactory>();
-        var logger = sp.GetRequiredService<ILogger<VlUploadAnalyzer>>();
-        return new VlUploadAnalyzer(ossService, httpClientFactory, Options.Create(options), logger);
-    }
-    return new PlaceholderUploadAnalyzer();
-});
-builder.Services.AddHttpClient("VlAnalyzer");
-
-var homeworkGrpcAddress = builder.Configuration.GetValue<string>("HomeworkService:Address") ?? "http://localhost:5008";
-builder.Services.AddGrpcClient<HomeworkGrpcService.HomeworkGrpcServiceClient>(options =>
-{
-    options.Address = new Uri(homeworkGrpcAddress);
-});
-
-var mistakeGrpcAddress = builder.Configuration.GetValue<string>("MistakeService:Address") ?? "http://localhost:5006";
-builder.Services.AddGrpcClient<MistakeGrpcService.MistakeGrpcServiceClient>(options =>
-{
-    options.Address = new Uri(mistakeGrpcAddress);
-});
-
-builder.Services.AddHttpClient();
-builder.Services.AddScoped<IUploadDispatcher>(sp =>
-{
-    var homeworkClient = sp.GetRequiredService<HomeworkGrpcService.HomeworkGrpcServiceClient>();
-    var mistakeClient = sp.GetRequiredService<MistakeGrpcService.MistakeGrpcServiceClient>();
-    var httpClient = sp.GetRequiredService<System.Net.Http.HttpClient>();
-    var logger = sp.GetRequiredService<ILogger<GrpcUploadDispatcher>>();
-    var homeworkHttpAddress = homeworkGrpcAddress.Replace(":5008", ":5009");
-    var mistakeHttpAddress = mistakeGrpcAddress.Replace(":5006", ":5007");
-    return new GrpcUploadDispatcher(homeworkClient, mistakeClient, httpClient, logger, homeworkHttpAddress, mistakeHttpAddress);
-});
-
-// builder.Services.AddHostedService<UploadAnalysisWorker>();
+builder.Services.AddScoped<IImageClassifier, SimpleImageClassifier>();
 
 if (isPostgreSql)
 {
-    builder.Services.AddHostedService<UploadAnalysisWorker>();
+    builder.Services.AddHostedService<ImageClassificationWorker>();
 }
 
 builder.Services.AddGrpc(options =>
@@ -141,7 +98,6 @@ else
     app.Logger.LogInformation("Database: SQLite");
 }
 app.Logger.LogInformation("OSS: {OssType}", useLocalOss ? "local" : $"{ossOptions.Endpoint}/{ossOptions.BucketName}");
-app.Logger.LogInformation("Downstream: Homework gRPC={HomeworkGrpc}, Mistake gRPC={MistakeGrpc}", homeworkGrpcAddress, mistakeGrpcAddress);
 
 using (var scope = app.Services.CreateScope())
 {

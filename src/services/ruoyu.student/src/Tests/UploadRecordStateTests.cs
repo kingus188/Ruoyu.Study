@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -17,8 +18,9 @@ using DomainUploadStatus = Ruoyu.Study.Student.Domain.Services.UploadStatus;
 namespace Ruoyu.Study.Student.Domain.Tests;
 
 /// <summary>
-/// 上传记录状态机 UT：覆盖合法转换、非法转换、Returned 状态流转、UnderReview 锁定逻辑。
-/// 状态枚举：Pending=1, Processing=2, UnderReview=3, Failed=4, Returned=5
+/// Upload record state machine tests: covers valid transitions, invalid transitions,
+/// Returned state flow, and Processing lock logic.
+/// Status enum: Pending=1, Processing=2, Returned=5
 /// </summary>
 public class UploadRecordStateTests : IDisposable
 {
@@ -59,12 +61,13 @@ public class UploadRecordStateTests : IDisposable
         List<string>? paths = null,
         DomainUploadStatus status = DomainUploadStatus.Pending)
     {
+        var pathList = paths ?? new List<string> { "uploads/test/img1.jpg", "uploads/test/img2.jpg" };
         var record = new ImageUploadRecordModel
         {
             Id = Guid.NewGuid(),
             StudentId = studentId,
             Status = (int)status,
-            ImagePaths = paths ?? new List<string> { "uploads/test/img1.jpg", "uploads/test/img2.jpg" },
+            ImagePaths = pathList.Select(p => new ImagePathEntry { Path = p, Type = "mistake" }).ToList(),
             ImageRotations = new List<int>(),
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
@@ -75,42 +78,13 @@ public class UploadRecordStateTests : IDisposable
     }
 
     // ============================================================
-    // Pending → Uploaded(UnderReview) → Completed 合法转换
+    // Pending -> Processing valid transition (via ResetUploadRecordStatusAsync)
     // ============================================================
 
     [Fact]
-    public async Task Pending_To_UnderReview_ShouldSucceed()
+    public async Task Processing_To_Pending_ShouldSucceedViaReset()
     {
-        // Pending → UnderReview（模拟 MarkUploadRecordUnderReviewAsync）
-        var record = await SeedRecordAsync(status: DomainUploadStatus.Pending);
-
-        var result = await _domainService.MarkUploadRecordUnderReviewAsync(record.Id, "student-1");
-
-        Assert.True(result);
-        var updated = await _uploadRecordRepo.GetByIdAndStudentIdAsync(record.Id, "student-1");
-        Assert.NotNull(updated);
-        Assert.Equal((int)DomainUploadStatus.UnderReview, updated.Status);
-    }
-
-    [Fact]
-    public async Task UnderReview_To_Pending_ShouldSucceedViaReset()
-    {
-        // UnderReview → Pending（通过 ResetUploadRecordStatusAsync）
-        var record = await SeedRecordAsync(status: DomainUploadStatus.UnderReview);
-
-        var result = await _domainService.ResetUploadRecordStatusAsync(record.Id, "student-1", DomainUploadStatus.Pending);
-
-        Assert.True(result);
-        var updated = await _uploadRecordRepo.GetByIdAndStudentIdAsync(record.Id, "student-1");
-        Assert.NotNull(updated);
-        Assert.Equal((int)DomainUploadStatus.Pending, updated.Status);
-    }
-
-    [Fact]
-    public async Task Failed_To_Pending_ShouldSucceedViaReset()
-    {
-        // Failed → Pending（重试场景）
-        var record = await SeedRecordAsync(status: DomainUploadStatus.Failed);
+        var record = await SeedRecordAsync(status: DomainUploadStatus.Processing);
 
         var result = await _domainService.ResetUploadRecordStatusAsync(record.Id, "student-1", DomainUploadStatus.Pending);
 
@@ -121,25 +95,13 @@ public class UploadRecordStateTests : IDisposable
     }
 
     // ============================================================
-    // 非法转换：Processing/UnderReview 状态下不能删除记录
+    // Invalid transitions: Processing state blocks deletion
     // ============================================================
 
     [Fact]
     public async Task Delete_ProcessingRecord_ShouldFail()
     {
         var record = await SeedRecordAsync(status: DomainUploadStatus.Processing);
-
-        var result = await _domainService.DeleteUploadRecordAsync(record.Id, "student-1");
-
-        Assert.False(result);
-        var stillExists = await _uploadRecordRepo.GetByIdAndStudentIdAsync(record.Id, "student-1");
-        Assert.NotNull(stillExists);
-    }
-
-    [Fact]
-    public async Task Delete_UnderReviewRecord_ShouldFail()
-    {
-        var record = await SeedRecordAsync(status: DomainUploadStatus.UnderReview);
 
         var result = await _domainService.DeleteUploadRecordAsync(record.Id, "student-1");
 
@@ -164,22 +126,8 @@ public class UploadRecordStateTests : IDisposable
         Assert.Null(deleted);
     }
 
-    [Fact]
-    public async Task Delete_FailedRecord_ShouldSucceed()
-    {
-        _ossServiceMock
-            .Setup(x => x.DeleteAsync(It.IsAny<string>()))
-            .ReturnsAsync(true);
-
-        var record = await SeedRecordAsync(status: DomainUploadStatus.Failed);
-
-        var result = await _domainService.DeleteUploadRecordAsync(record.Id, "student-1");
-
-        Assert.True(result);
-    }
-
     // ============================================================
-    // Returned 状态流转
+    // Returned state flow
     // ============================================================
 
     [Fact]
@@ -197,19 +145,6 @@ public class UploadRecordStateTests : IDisposable
     }
 
     [Fact]
-    public async Task MarkAsReturned_FailedRecord_ShouldSucceed()
-    {
-        var record = await SeedRecordAsync(status: DomainUploadStatus.Failed);
-
-        var result = await _domainService.MarkUploadRecordAsReturnedAsync(record.Id, "student-1", "退回");
-
-        Assert.True(result);
-        var updated = await _uploadRecordRepo.GetByIdAndStudentIdAsync(record.Id, "student-1");
-        Assert.NotNull(updated);
-        Assert.Equal((int)DomainUploadStatus.Returned, updated.Status);
-    }
-
-    [Fact]
     public async Task MarkAsReturned_ProcessingRecord_ShouldFail()
     {
         var record = await SeedRecordAsync(status: DomainUploadStatus.Processing);
@@ -223,25 +158,8 @@ public class UploadRecordStateTests : IDisposable
     }
 
     [Fact]
-    public async Task MarkAsReturned_UnderReviewRecord_ShouldSucceed()
-    {
-        // Per design doc (MarkUploadRecordAsReturned/03-DESIGN.md L34, L43),
-        // only Processing state should be rejected. UnderReview records CAN be
-        // marked as Returned (e.g., after teacher rejection or all items reviewed).
-        var record = await SeedRecordAsync(status: DomainUploadStatus.UnderReview);
-
-        var result = await _domainService.MarkUploadRecordAsReturnedAsync(record.Id, "student-1", "退回");
-
-        Assert.True(result);
-        var updated = await _uploadRecordRepo.GetByIdAndStudentIdAsync(record.Id, "student-1");
-        Assert.NotNull(updated);
-        Assert.Equal((int)DomainUploadStatus.Returned, updated.Status);
-    }
-
-    [Fact]
     public async Task MarkAsReturned_ReturnedRecord_ShouldBeIdempotent()
     {
-        // 已经是 Returned 状态，再次标记为 Returned 是幂等操作，返回 true
         var record = await SeedRecordAsync(status: DomainUploadStatus.Returned);
 
         var result = await _domainService.MarkUploadRecordAsReturnedAsync(record.Id, "student-1", "再次退回");
@@ -250,43 +168,8 @@ public class UploadRecordStateTests : IDisposable
     }
 
     // ============================================================
-    // UnderReview 状态下的锁定逻辑
+    // Processing state lock: RemoveImage/RemoveImages blocked
     // ============================================================
-
-    [Fact]
-    public async Task RemoveImageFromRecord_UnderReviewRecord_ShouldFail()
-    {
-        var record = await SeedRecordAsync(
-            status: DomainUploadStatus.UnderReview,
-            paths: new List<string> { "uploads/test/img1.jpg", "uploads/test/img2.jpg" });
-
-        var result = await _domainService.RemoveImageFromRecordAsync(record.Id, "student-1", 0);
-
-        Assert.False(result.Success);
-        Assert.Contains("处理中", result.Message);
-    }
-
-    [Fact]
-    public async Task RemoveImagesFromRecord_UnderReviewRecord_ShouldSucceed()
-    {
-        // Per design doc (RemoveImagesFromRecord/02-SPEC.md FR-07, 03-DESIGN.md L32, L46),
-        // only Processing state should be rejected. UnderReview records CAN have images removed
-        // (e.g., after teacher confirms a mistake item, mistake service calls RemoveImagesFromRecord).
-        _ossServiceMock
-            .Setup(x => x.DeleteAsync(It.IsAny<string>()))
-            .ReturnsAsync(true);
-
-        var record = await SeedRecordAsync(
-            status: DomainUploadStatus.UnderReview,
-            paths: new List<string> { "uploads/test/img1.jpg", "uploads/test/img2.jpg" });
-
-        var result = await _domainService.RemoveImagesFromRecordAsync(
-            record.Id, "student-1", new List<string> { "uploads/test/img1.jpg" });
-
-        Assert.True(result.Success);
-        Assert.False(result.RecordDeleted);
-        Assert.Equal(1, result.RemainingImageCount);
-    }
 
     [Fact]
     public async Task RemoveImageFromRecord_ProcessingRecord_ShouldFail()
@@ -298,7 +181,7 @@ public class UploadRecordStateTests : IDisposable
         var result = await _domainService.RemoveImageFromRecordAsync(record.Id, "student-1", 0);
 
         Assert.False(result.Success);
-        Assert.Contains("处理中", result.Message);
+        Assert.Contains("being processed", result.Message);
     }
 
     [Fact]
@@ -341,7 +224,7 @@ public class UploadRecordStateTests : IDisposable
     }
 
     // ============================================================
-    // 管理员操作不受 UnderReview 限制
+    // Admin operations: not blocked by Processing status
     // ============================================================
 
     [Fact]
@@ -355,14 +238,13 @@ public class UploadRecordStateTests : IDisposable
     }
 
     [Fact]
-    public async Task AdminDelete_UnderReviewRecord_ShouldSucceed()
+    public async Task AdminDelete_PendingRecord_ShouldSucceed()
     {
-        // 管理员可以删除 UnderReview 状态的记录（与普通用户不同）
         _ossServiceMock
             .Setup(x => x.DeleteAsync(It.IsAny<string>()))
             .ReturnsAsync(true);
 
-        var record = await SeedRecordAsync(status: DomainUploadStatus.UnderReview);
+        var record = await SeedRecordAsync(status: DomainUploadStatus.Pending);
 
         var result = await _domainService.AdminDeleteUploadRecordAsync(record.Id);
 
@@ -370,9 +252,9 @@ public class UploadRecordStateTests : IDisposable
     }
 
     [Fact]
-    public async Task AdminResetStatus_UnderReviewToPending_ShouldSucceed()
+    public async Task AdminResetStatus_ProcessingToPending_ShouldSucceed()
     {
-        var record = await SeedRecordAsync(status: DomainUploadStatus.UnderReview);
+        var record = await SeedRecordAsync(status: DomainUploadStatus.Processing);
 
         var result = await _domainService.AdminResetUploadRecordStatusAsync(record.Id, DomainUploadStatus.Pending);
 
@@ -383,14 +265,14 @@ public class UploadRecordStateTests : IDisposable
     }
 
     // ============================================================
-    // DeleteUploadRecordAfterReview 逻辑
+    // DeleteUploadRecordAfterReview logic
     // ============================================================
 
     [Fact]
     public async Task DeleteAfterReview_RecordWithNoImages_ShouldDelete()
     {
         var record = await SeedRecordAsync(
-            status: DomainUploadStatus.UnderReview,
+            status: DomainUploadStatus.Processing,
             paths: new List<string>());
 
         var result = await _domainService.DeleteUploadRecordAfterReviewAsync(record.Id, "student-1");
@@ -404,7 +286,7 @@ public class UploadRecordStateTests : IDisposable
     public async Task DeleteAfterReview_RecordWithImages_ShouldNotDelete()
     {
         var record = await SeedRecordAsync(
-            status: DomainUploadStatus.UnderReview,
+            status: DomainUploadStatus.Processing,
             paths: new List<string> { "uploads/test/img1.jpg" });
 
         var result = await _domainService.DeleteUploadRecordAfterReviewAsync(record.Id, "student-1");
@@ -417,7 +299,6 @@ public class UploadRecordStateTests : IDisposable
     [Fact]
     public async Task DeleteAfterReview_NonExistentRecord_ShouldReturnTrue()
     {
-        // 不存在的记录视为已删除
         var result = await _domainService.DeleteUploadRecordAfterReviewAsync(Guid.NewGuid(), "student-1");
 
         Assert.True(result);

@@ -327,7 +327,7 @@ public class ImageUploadDomainServiceTests : TestBase
         var uploadResult = await _service.UploadImagesAsync(record, images);
 
         var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
-        entity!.Status = (int)UploadStatus.UnderReview;
+        entity!.Status = (int)UploadStatus.Processing;
         await _unitOfWork.SaveChangesAsync();
 
         // Record has 2 images - should NOT be deleted
@@ -359,7 +359,7 @@ public class ImageUploadDomainServiceTests : TestBase
         var uploadResult = await _service.UploadImagesAsync(record, images);
 
         var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
-        entity!.Status = (int)UploadStatus.UnderReview;
+        entity!.Status = (int)UploadStatus.Processing;
         entity!.ImagePaths = "[]"; // Simulate all images having been assigned/removed externally
         await _unitOfWork.SaveChangesAsync();
 
@@ -527,8 +527,8 @@ public class ImageUploadDomainServiceTests : TestBase
             .ReturnsAsync(new MemoryStream(new byte[] { 1, 2, 3 }));
 
         var result = await _service.CreateReturnedRecordAsync(
-            "student-1", 
-            new List<string> { "uploads/old/path.jpg" }, 
+            "student-1",
+            new List<ImagePathEntry> { new() { Path = "uploads/old/path.jpg", Type = "mistake" } },
             "重新上传");
         
         Assert.True(result.Success);
@@ -788,6 +788,164 @@ public class ImageUploadDomainServiceTests : TestBase
             90);
 
         Assert.False(result);
+    }
+
+    // ============================================================
+    // GetProcessingUploadRecordsAsync Tests
+    // ============================================================
+
+    [Fact]
+    public async Task GetProcessingUploadRecordsAsync_WhenNoProcessingRecords_ShouldReturnEmpty()
+    {
+        // Seed a Pending record (not Processing)
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+
+        await _service.UploadImagesAsync(record, images);
+
+        var (items, totalCount) = await _service.GetProcessingUploadRecordsAsync(1, 10);
+
+        Assert.Equal(0, totalCount);
+        Assert.Empty(items);
+    }
+
+    [Fact]
+    public async Task GetProcessingUploadRecordsAsync_WithProcessingRecords_ShouldReturnResults()
+    {
+        // Create a record and manually set it to Processing
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+
+        var uploadResult = await _service.UploadImagesAsync(record, images);
+
+        // Mark as Processing
+        var entity = await _dbContext.ImageUploadRecords.FindAsync(uploadResult.Record!.Id);
+        Assert.NotNull(entity);
+        entity.Status = (int)UploadStatus.Processing;
+        await _unitOfWork.SaveChangesAsync();
+
+        var (items, totalCount) = await _service.GetProcessingUploadRecordsAsync(1, 10);
+
+        Assert.Equal(1, totalCount);
+        Assert.Single(items);
+        Assert.Equal(uploadResult.Record.Id, items[0].Id);
+        Assert.Equal((int)UploadStatus.Processing, items[0].Status);
+    }
+
+    // ============================================================
+    // RemoveProcessedImagesAsync Tests
+    // ============================================================
+
+    [Fact]
+    public async Task RemoveProcessedImagesAsync_ShouldRemoveSomeImagesAndKeepRecord()
+    {
+        // Create a record with 2 images
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 }, new byte[] { 4, 5, 6 } };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync((byte[] data, string fn, string ct, OssBucket b, string? f) =>
+                $"uploads/student-1/2026/05/03/record/{fn}");
+
+        _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>()))
+            .ReturnsAsync(true);
+
+        var uploadResult = await _service.UploadImagesAsync(record, images);
+        Assert.NotNull(uploadResult.Record);
+        Assert.Equal(2, uploadResult.Record.ImagePaths.Count);
+
+        // Remove only the first image
+        var pathToRemove = uploadResult.Record.ImagePaths[0].Path;
+        var result = await _service.RemoveProcessedImagesAsync(
+            uploadResult.Record.Id,
+            new List<string> { pathToRemove });
+
+        Assert.True(result.Success);
+        Assert.False(result.RecordDeleted);
+        Assert.Equal(1, result.RemainingImageCount);
+
+        // Verify the record still exists with 1 image
+        var remaining = await _imageUploadRecordRepository.GetByIdAsync(uploadResult.Record.Id);
+        Assert.NotNull(remaining);
+        Assert.Single(remaining.ImagePaths);
+        Assert.NotEqual(pathToRemove, remaining.ImagePaths[0].Path);
+    }
+
+    [Fact]
+    public async Task RemoveProcessedImagesAsync_ShouldRemoveAllImagesAndDeleteRecord()
+    {
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+
+        _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>()))
+            .ReturnsAsync(true);
+
+        var uploadResult = await _service.UploadImagesAsync(record, images);
+        Assert.NotNull(uploadResult.Record);
+
+        var pathToRemove = uploadResult.Record.ImagePaths[0].Path;
+        var result = await _service.RemoveProcessedImagesAsync(
+            uploadResult.Record.Id,
+            new List<string> { pathToRemove });
+
+        Assert.True(result.Success);
+        Assert.True(result.RecordDeleted);
+        Assert.Equal(0, result.RemainingImageCount);
+
+        // Verify the record is deleted
+        var deleted = await _imageUploadRecordRepository.GetByIdAsync(uploadResult.Record.Id);
+        Assert.Null(deleted);
+    }
+
+    [Fact]
+    public async Task RemoveProcessedImagesAsync_WhenRecordNotFound_ShouldReturnNotSuccess()
+    {
+        var result = await _service.RemoveProcessedImagesAsync(
+            Guid.NewGuid(),
+            new List<string> { "uploads/nonexistent/path.jpg" });
+
+        Assert.False(result.Success);
     }
 
 }
