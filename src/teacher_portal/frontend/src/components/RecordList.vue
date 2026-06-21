@@ -153,7 +153,7 @@ interface CategoryFilter {
 }
 
 const { isLoggedIn, selectedStudent, apiFetch, resolveImageUrl, teacherSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
-const { enumOptions } = useEnumOptions()
+const { enumOptions, loadEnumOptions } = useEnumOptions()
 
 const recordList = ref<RecordItem[]>([])
 const isLoading = ref(false)
@@ -249,8 +249,9 @@ watch(selectedStudent, () => {
   loadRecords()
 })
 
-watch(isLoggedIn, (newVal) => {
+watch(isLoggedIn, async (newVal) => {
   if (newVal) {
+    await loadEnumOptions()
     loadRecords()
   }
 })
