@@ -50,7 +50,7 @@
 
 html {
   overflow-x: clip;
-  overflow-y: scroll;
+  overflow-y: auto;
 }
 
 body {
