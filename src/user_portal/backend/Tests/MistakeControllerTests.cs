@@ -287,12 +287,12 @@ public class MistakeControllerTests : TestBase
             .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
 
         // Act
-        var response = await Client.GetAsync("/api/mistake/list?studentId=student-1&subject=数学");
+        var response = await Client.GetAsync("/api/mistake/list?studentId=student-1&subject=2");
 
         // Assert
         response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
         capturedRequest.Should().NotBeNull();
-        capturedRequest!.Subject.Should().BeGreaterThan(0);
+        capturedRequest!.Subject.Should().Be(2);
     }
 
     [Fact]
@@ -316,12 +316,12 @@ public class MistakeControllerTests : TestBase
             .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
 
         // Act
-        var response = await Client.GetAsync("/api/mistake/list?studentId=student-1&grade=初一");
+        var response = await Client.GetAsync("/api/mistake/list?studentId=student-1&grade=7");
 
         // Assert
         response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
         capturedRequest.Should().NotBeNull();
-        capturedRequest!.Grade.Should().BeGreaterThan(0);
+        capturedRequest!.Grade.Should().Be(7);
     }
 
     [Fact]

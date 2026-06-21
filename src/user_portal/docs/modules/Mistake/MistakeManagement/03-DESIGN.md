@@ -42,7 +42,7 @@ public class MistakeDetailItem { string Id; int Status; string StatusName; ... L
 GET /api/mistake/list
   → MistakeController.MistakeList()
     → 解析查询参数（studentId, page, pageSize, subject, grade）
-    → Mappings.NameToSubject/NameToGrade 枚举映射
+    → subject/grade 使用 int.TryParse 直接解析数字编码（与 teacher_portal 一致）
     → MistakeGrpcService.GetMistakeItemList(studentId, page, size, ReviewStatus=Confirmed, subject?, grade?)
     → 映射响应：枚举值→中文名，拼接图片 URL
     → 返回 MistakeListResponse

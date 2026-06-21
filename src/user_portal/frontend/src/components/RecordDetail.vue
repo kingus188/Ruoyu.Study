@@ -757,7 +757,22 @@ const handleAppendSuccess = () => {
     flex-direction: column;
     justify-content: center;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-border) 60%, transparent) transparent;
   }
+}
+
+.detail-info::-webkit-scrollbar {
+  width: 6px;
+}
+
+.detail-info::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.detail-info::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: 3px;
 }
 
 .detail-header {

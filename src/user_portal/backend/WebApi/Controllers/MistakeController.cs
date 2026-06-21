@@ -41,8 +41,13 @@ public class MistakeController : ControllerBase
         var subjectStr = Request.Query["subject"].ToString();
         var gradeStr = Request.Query["grade"].ToString();
 
-        var subjectVal = Mappings.NameToSubject(subjectStr);
-        var gradeVal = Mappings.NameToGrade(gradeStr);
+        int? subjectVal = null;
+        if (!string.IsNullOrWhiteSpace(subjectStr) && int.TryParse(subjectStr, out var sv) && sv > 0)
+            subjectVal = sv;
+
+        int? gradeVal = null;
+        if (!string.IsNullOrWhiteSpace(gradeStr) && int.TryParse(gradeStr, out var gv) && gv > 0)
+            gradeVal = gv;
 
         try
         {
@@ -53,8 +58,8 @@ public class MistakeController : ControllerBase
                 Size = pageSize,
                 ReviewStatus = ReviewStatus.Confirmed,
             };
-            if (subjectVal > 0) grpcRequest.Subject = subjectVal;
-            if (gradeVal > 0) grpcRequest.Grade = gradeVal;
+            if (subjectVal.HasValue) grpcRequest.Subject = subjectVal.Value;
+            if (gradeVal.HasValue) grpcRequest.Grade = gradeVal.Value;
 
             var grpcResponse = await _mistakeClient.GetMistakeItemListAsync(grpcRequest, cancellationToken: cancellationToken);
 
