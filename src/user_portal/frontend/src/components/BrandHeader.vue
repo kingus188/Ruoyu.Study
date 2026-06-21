@@ -25,7 +25,7 @@
 
 .brand-title {
   font-size: 16px;
-  color: #44403c;
+  color: var(--color-text-primary);
   font-weight: 600;
 }
 
@@ -37,7 +37,7 @@
 
 .brand-subtitle {
   font-size: 10px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   margin-top: 4px;
   letter-spacing: 0.25em;
   text-transform: uppercase;

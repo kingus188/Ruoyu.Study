@@ -295,7 +295,7 @@ const handleReject = () => submitReview(3)
 
 @media (min-width: 768px) {
   :deep(.drawer-container.review-detail-drawer) {
-    border-radius: 20px;
+    border-radius: var(--radius-xl);
     max-height: 90vh;
   }
   :deep(.drawer-container.review-detail-drawer .drawer-handle) {
@@ -347,7 +347,7 @@ const handleReject = () => submitReview(3)
   display: flex;
   flex-direction: column;
   background: linear-gradient(180deg, var(--color-surface-subtle) 0%, var(--color-surface) 100%);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   padding: 16px;
   margin-bottom: 16px;
 }
@@ -366,7 +366,7 @@ const handleReject = () => submitReview(3)
 
 .detail-image-wrapper {
   width: 100%;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   background: var(--color-surface);
   margin-bottom: 16px;
@@ -375,7 +375,7 @@ const handleReject = () => submitReview(3)
 
 @media (min-width: 1024px) {
   .detail-image-wrapper {
-    border-radius: 20px;
+    border-radius: var(--radius-xl);
     margin-bottom: 20px;
     max-height: calc(90vh - 140px);
     display: flex;
@@ -389,7 +389,7 @@ const handleReject = () => submitReview(3)
   height: auto;
   display: block;
   cursor: zoom-in;
-  transition: transform 0.3s ease;
+  transition: transform 0.3s var(--ease-out-quart);
 }
 
 @media (min-width: 1024px) {
@@ -418,16 +418,16 @@ const handleReject = () => submitReview(3)
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: rgba(68, 64, 60, 0.75);
+  background: color-mix(in srgb, var(--color-brand) 75%, transparent);
   backdrop-filter: blur(6px);
-  border: 1.5px solid rgba(255, 255, 255, 0.3);
-  color: #ffffff;
+  border: 1.5px solid color-mix(in srgb, var(--color-surface-elevated) 30%, transparent);
+  color: var(--color-surface-elevated);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
   z-index: 5;
 }
 
@@ -442,7 +442,7 @@ const handleReject = () => submitReview(3)
 }
 
 .image-zoom-btn:hover {
-  background: rgba(87, 83, 78, 0.9);
+  background: color-mix(in srgb, var(--color-brand-light) 90%, transparent);
   transform: scale(1.1);
 }
 
@@ -455,7 +455,7 @@ const handleReject = () => submitReview(3)
   align-items: center;
   gap: 12px;
   padding: 6px 14px;
-  background: rgba(68, 64, 60, 0.7);
+  background: color-mix(in srgb, var(--color-brand) 70%, transparent);
   backdrop-filter: blur(8px);
   border-radius: 100px;
 }
@@ -464,23 +464,23 @@ const handleReject = () => submitReview(3)
   width: 32px;
   height: 32px;
   border: none;
-  background: rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, var(--color-surface-elevated) 20%, transparent);
   border-radius: 50%;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
-  transition: all 0.2s ease;
+  color: var(--color-surface-elevated);
+  transition: all 0.2s var(--ease-out-quart);
 }
 
 .nav-btn:hover {
-  background: rgba(255, 255, 255, 0.35);
+  background: color-mix(in srgb, var(--color-surface-elevated) 35%, transparent);
 }
 
 .image-counter {
   font-size: 13px;
-  color: #ffffff;
+  color: var(--color-surface-elevated);
   font-weight: 500;
   min-width: 40px;
   text-align: center;
@@ -509,11 +509,11 @@ const handleReject = () => submitReview(3)
 .thumbnail-item {
   width: 64px;
   height: 64px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   flex-shrink: 0;
   cursor: pointer;
   border: 2px solid transparent;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
   opacity: 0.6;
   overflow: hidden;
 }
@@ -525,7 +525,7 @@ const handleReject = () => submitReview(3)
 .thumbnail-item.active {
   border-color: var(--color-brand);
   opacity: 1;
-  box-shadow: 0 0 0 3px rgba(30, 41, 59, 0.1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 10%, transparent);
 }
 
 .thumbnail-item img {
@@ -594,7 +594,7 @@ const handleReject = () => submitReview(3)
   font-weight: 600;
   color: var(--color-text-primary);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
   appearance: auto;
 }
 
@@ -605,7 +605,7 @@ const handleReject = () => submitReview(3)
 .meta-edit-select:focus {
   outline: none;
   border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px rgba(30, 41, 59, 0.06);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 6%, transparent);
 }
 
 /* Root cause section */
@@ -633,14 +633,14 @@ const handleReject = () => submitReview(3)
   width: 100%;
   padding: 12px;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   font-size: 14px;
   color: var(--color-text-primary);
   line-height: 1.6;
   resize: vertical;
   min-height: 80px;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
   font-family: inherit;
 }
 
@@ -651,7 +651,7 @@ const handleReject = () => submitReview(3)
 .root-cause-textarea:focus {
   outline: none;
   border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px rgba(30, 41, 59, 0.06);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 6%, transparent);
 }
 
 .root-cause-textarea::placeholder {
@@ -678,7 +678,7 @@ const handleReject = () => submitReview(3)
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.25s var(--ease-out-expo);
+  transition: all 0.2s var(--ease-out-quart);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -694,18 +694,18 @@ const handleReject = () => submitReview(3)
 .reject-btn {
   background: var(--color-accent-red-bg);
   color: var(--color-accent-red);
-  border: 1px solid #fecaca;
+  border: 1px solid var(--color-accent-red-border);
 }
 
 .reject-btn:hover:not(:disabled) {
-  background: #fee2e2;
-  border-color: #fca5a5;
+  background: color-mix(in srgb, var(--color-accent-red-bg) 80%, var(--color-surface-elevated));
+  border-color: color-mix(in srgb, var(--color-accent-red-border) 80%, var(--color-surface-elevated));
 }
 
 .confirm-btn {
   background: var(--color-brand);
-  color: #ffffff;
-  box-shadow: 0 1px 2px rgba(30, 41, 59, 0.08);
+  color: var(--color-surface-elevated);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-brand) 8%, transparent);
 }
 
 .confirm-btn:hover:not(:disabled) {

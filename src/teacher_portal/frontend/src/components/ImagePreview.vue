@@ -143,7 +143,7 @@ const imageCount = computed(() => props.imageUrls.length)
 
 const imageStyle = computed(() => ({
   transform: `translate(${translateX.value}px, ${translateY.value}px) scale(${scale.value})`,
-  transition: isDragging.value || isPinching.value ? 'none' : 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+  transition: isDragging.value || isPinching.value ? 'none' : 'transform 0.3s var(--ease-out-quart)',
   cursor: isDragging.value ? 'grabbing' : scale.value > 1 ? 'grab' : 'zoom-in',
 }))
 
@@ -376,19 +376,19 @@ const handleImageLoad = () => {
   width: 40px;
   height: 40px;
   border: none;
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--color-surface-elevated) 12%, transparent);
   border-radius: 10px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
-  transition: all 0.2s ease;
+  color: var(--color-surface-elevated);
+  transition: all 0.2s var(--ease-out-quart);
   backdrop-filter: blur(8px);
 }
 
 .toolbar-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.25);
+  background: color-mix(in srgb, var(--color-surface-elevated) 25%, transparent);
 }
 
 .toolbar-btn:disabled {
@@ -403,7 +403,7 @@ const handleImageLoad = () => {
 
 .zoom-level {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.8);
+  color: color-mix(in srgb, var(--color-surface-elevated) 80%, transparent);
   font-weight: 500;
   min-width: 48px;
   text-align: center;
@@ -452,13 +452,13 @@ const handleImageLoad = () => {
 .loading-spinner {
   width: 36px;
   height: 36px;
-  border: 3px solid rgba(255, 255, 255, 0.15);
-  border-top-color: rgba(255, 255, 255, 0.8);
+  border: 3px solid color-mix(in srgb, var(--color-surface-elevated) 15%, transparent);
+  border-top-color: color-mix(in srgb, var(--color-surface-elevated) 80%, transparent);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: globalSpin 0.8s linear infinite;
 }
 
-@keyframes spin {
+@keyframes globalSpin {
   to { transform: rotate(360deg); }
 }
 
@@ -471,7 +471,7 @@ const handleImageLoad = () => {
   align-items: center;
   gap: 12px;
   padding: 8px 16px;
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--color-surface-elevated) 12%, transparent);
   backdrop-filter: blur(12px);
   border-radius: 100px;
   z-index: 2;
@@ -481,23 +481,23 @@ const handleImageLoad = () => {
   width: 36px;
   height: 36px;
   border: none;
-  background: rgba(255, 255, 255, 0.15);
+  background: color-mix(in srgb, var(--color-surface-elevated) 15%, transparent);
   border-radius: 50%;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
-  transition: all 0.2s ease;
+  color: var(--color-surface-elevated);
+  transition: all 0.2s var(--ease-out-quart);
 }
 
 .nav-btn:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: color-mix(in srgb, var(--color-surface-elevated) 30%, transparent);
 }
 
 .nav-counter {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.85);
+  color: color-mix(in srgb, var(--color-surface-elevated) 85%, transparent);
   font-weight: 500;
   min-width: 48px;
   text-align: center;
@@ -510,14 +510,14 @@ const handleImageLoad = () => {
   left: 50%;
   transform: translateX(-50%);
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.4);
+  color: color-mix(in srgb, var(--color-surface-elevated) 40%, transparent);
   z-index: 2;
   pointer-events: none;
 }
 
 .preview-enter-active,
 .preview-leave-active {
-  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.35s var(--ease-out-quart);
 }
 
 .preview-enter-from .preview-backdrop,
@@ -543,12 +543,12 @@ const handleImageLoad = () => {
 
 .preview-enter-active .preview-backdrop,
 .preview-leave-active .preview-backdrop {
-  transition: opacity 0.35s ease;
+  transition: opacity 0.35s var(--ease-out-quart);
 }
 
 .preview-enter-active .preview-image-wrapper,
 .preview-leave-active .preview-image-wrapper {
-  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.35s var(--ease-out-quart);
 }
 
 .preview-enter-active .preview-toolbar,
@@ -557,7 +557,7 @@ const handleImageLoad = () => {
 .preview-leave-active .preview-nav,
 .preview-enter-active .preview-hint,
 .preview-leave-active .preview-hint {
-  transition: all 0.3s ease 0.1s;
+  transition: all 0.3s var(--ease-out-quart) 0.1s;
 }
 
 @media (max-width: 640px) {

@@ -89,10 +89,10 @@ const particleStyle = (particle: Particle): Record<string, string> => ({
   position: absolute;
   width: 3px;
   height: 3px;
-  background: #e0ddd9;
+  background: var(--color-border-hover);
   border-radius: 50%;
-  opacity: 0.1;
-  animation: float 20s infinite cubic-bezier(0.45, 0.05, 0.55, 0.95);
+  opacity: 0.12;
+  animation: float 20s infinite var(--ease-in-out-quart);
 }
 
 .particle.paused {

@@ -196,6 +196,74 @@ src/teacher_portal/frontend/src/
 
 ---
 
+## 设计系统
+
+### 与 User Portal 的协作原则
+
+Teacher Portal 与 User Portal 共用同一套 CSS 自定义属性命名，以保证组件结构、交互节奏和呈现细节的一致性；通过不同的色板取值区分两个门户的色调气质。
+
+- **Teacher Portal**：冷色调 Slate 色系，营造专业、审慎的视觉氛围。
+- **User Portal**：暖色调 Stone 色系，营造亲和、学习感的视觉氛围。
+
+### CSS 自定义属性
+
+| Token | 取值 | 说明 |
+|-------|------|------|
+| `--color-brand` | `#1e293b` | 主品牌色（按钮、激活态、强调条） |
+| `--color-brand-light` | `#334155` | 品牌色悬停态 |
+| `--color-brand-lighter` | `#64748b` | 品牌色弱化态 |
+| `--color-surface` | `#f8fafc` | 页面背景、输入框背景 |
+| `--color-surface-elevated` | `#ffffff` | 卡片、弹窗、抽屉背景 |
+| `--color-surface-subtle` | `#f1f5f9` | 次级表面、hover 背景 |
+| `--color-border` | `#e2e8f0` | 常规边框 |
+| `--color-border-subtle` | `#f1f5f9` | 分隔线、极弱边框 |
+| `--color-border-hover` | `#94a3b8` | 边框悬停态 |
+| `--color-text-primary` | `#0f172a` | 主标题、正文 |
+| `--color-text-secondary` | `#334155` | 次级文字 |
+| `--color-text-tertiary` | `#64748b` | 辅助文字 |
+| `--color-text-muted` | `#94a3b8` | 占位、禁用、时间戳 |
+| `--color-overlay` | `rgba(30, 41, 59, 0.35)` | 抽屉/弹窗遮罩背景 |
+| `--color-accent-orange` | `#ea580c` | 橙色强调（退回、警告） |
+| `--color-accent-orange-bg` | `#fff7ed` | 橙色背景 |
+| `--color-accent-orange-border` | `#fed7aa` | 橙色边框 |
+| `--color-accent-green` | `#16a34a` | 绿色强调（成功、完成） |
+| `--color-accent-green-bg` | `#f0fdf4` | 绿色背景 |
+| `--color-accent-green-border` | `#bbf7d0` | 绿色边框 |
+| `--color-accent-red` | `#dc2626` | 红色强调（失败、删除） |
+| `--color-accent-red-bg` | `#fef2f2` | 红色背景 |
+| `--color-accent-red-border` | `#fecaca` | 红色边框 |
+| `--color-accent-blue` | `#2563eb` | 蓝色强调（待处理、信息） |
+| `--color-accent-blue-bg` | `#eff6ff` | 蓝色背景 |
+| `--color-accent-blue-border` | `#bfdbfe` | 蓝色边框 |
+| `--color-accent-yellow` | `#a16207` | 黄色强调（提示） |
+| `--color-accent-yellow-bg` | `#fffbeb` | 黄色背景 |
+| `--color-accent-yellow-border` | `#fde68a` | 黄色边框 |
+| `--shadow-rest` | `0 1px 3px rgba(15,23,42,0.04), 0 1px 2px rgba(15,23,42,0.02)` | 静态阴影 |
+| `--shadow-hover` | `0 8px 24px -6px rgba(15,23,42,0.08), 0 4px 8px rgba(15,23,42,0.03)` | 悬停阴影 |
+| `--shadow-active` | `0 2px 6px -2px rgba(15,23,42,0.06)` | 按下阴影 |
+| `--shadow-elevated` | `0 20px 48px -12px rgba(15,23,42,0.12)` | 全局提示、模态阴影 |
+| `--radius-sm` | `8px` | 小圆角 |
+| `--radius-md` | `12px` | 中圆角 |
+| `--radius-lg` | `16px` | 大圆角 |
+| `--radius-xl` | `20px` | 超大圆角 |
+| `--radius-full` | `9999px` | 全圆角 |
+| `--ease-out-expo` | `cubic-bezier(0.22, 1, 0.36, 1)` | 出场/展开缓动 |
+| `--ease-out-quart` | `cubic-bezier(0.25, 1, 0.5, 1)` | 通用过渡缓动 |
+| `--ease-in-out-quart` | `cubic-bezier(0.76, 0, 0.24, 1)` | 对称缓动 |
+| `--ease-spring` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | 弹性缓动（滑块、开关） |
+
+### 统一规则
+
+- 所有组件样式优先使用上述 CSS 变量，禁止在业务组件中直接写死色值（图片预览、视频播放器等全屏深色遮罩除外）。
+- 共享组件（BrandHeader、BaseDrawer、CloseButton、ConfirmDialog、ImagePreview、LoginDialog、RecordCard、RecordList、StudentSelector、ToastDisplay）在两个门户中保持结构、间距、动画一致，仅色板取值不同。
+- 状态标签、按钮、卡片等交互元素的 hover / active / disabled 态必须使用变量，或 `rgba(..., 0.x)` / `color-mix(in srgb, var(--color-xxx) N%, transparent)` 形式，保持透明度一致。
+- 动画时长统一为 `0.2s`（微交互）、`0.3s`（通用过渡）、`0.35s`（页面/列表过渡）、`0.4s`（模态/抽屉入场）、`0.5s`（抽屉展开）。
+- 所有 `border-radius` 必须使用 `--radius-sm` / `--radius-md` / `--radius-lg` / `--radius-xl` / `--radius-full` 变量，禁止在业务组件中直接写死 `8px` / `12px` / `16px` / `20px`；组件级非标准圆角（如 `6px` / `10px` / `14px` / `50%` 等）可保留。
+- 所有 `transition`、`animation` 的缓动函数必须使用上述 CSS 变量（如 `var(--ease-out-quart)`），禁止写死 `cubic-bezier(...)`。
+- 组件局部阴影优先复用 `--shadow-rest` / `--shadow-hover` / `--shadow-active` / `--shadow-elevated`；若需品牌色投影，使用 `color-mix(in srgb, var(--color-brand) N%, transparent)` 或对应文本色的 `color-mix`，保持透明度与另一端一致。
+
+---
+
 ## 设计规范
 
 - **配色**：Slate 色系（`#1e293b` 主色），CSS 自定义属性

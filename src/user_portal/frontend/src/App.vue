@@ -207,33 +207,36 @@ watch(isLoggedIn, (newVal) => {
   top: 20px;
   left: 50%;
   transform: translateX(-50%);
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  border-radius: 12px;
+  background: var(--color-accent-yellow-bg);
+  border: 1px solid var(--color-accent-yellow-border);
+  border-radius: var(--radius-md);
   padding: 12px 20px;
   display: flex;
   align-items: center;
   gap: 10px;
   font-size: 13px;
-  color: #92400e;
+  color: var(--color-accent-yellow);
   z-index: 100;
-  box-shadow: 0 8px 24px -6px rgba(146, 64, 14, 0.12);
+  box-shadow: var(--shadow-elevated);
   max-width: 90vw;
+  backdrop-filter: blur(12px);
 }
 
 .tip-close {
   background: none;
   border: none;
   cursor: pointer;
-  color: #92400e;
+  color: currentColor;
   padding: 2px;
   display: flex;
   align-items: center;
   flex-shrink: 0;
+  opacity: 0.6;
+  transition: opacity 0.2s var(--ease-out-quart);
 }
 
 .tip-close:hover {
-  color: #78350f;
+  opacity: 1;
 }
 
 .top-header-area {
@@ -250,20 +253,20 @@ watch(isLoggedIn, (newVal) => {
   width: calc(100% - 32px);
   max-width: 480px;
   padding: 6px 6px 6px 18px;
-  background: rgba(255, 255, 255, 0.85);
+  background: color-mix(in srgb, var(--color-surface-elevated) 85%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(231, 229, 228, 0.6);
+  border: 1px solid var(--color-border);
   border-radius: 100px;
-  box-shadow: 0 2px 8px rgba(68, 64, 60, 0.04);
+  box-shadow: var(--shadow-rest);
   margin-bottom: 8px;
   gap: 8px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
 }
 
 .top-bar:hover {
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 4px 12px rgba(68, 64, 60, 0.08);
+  background: color-mix(in srgb, var(--color-surface-elevated) 95%, transparent);
+  box-shadow: var(--shadow-hover);
 }
 
 .top-bar-student {
@@ -290,7 +293,7 @@ watch(isLoggedIn, (newVal) => {
 .top-bar-student-name {
   font-size: 13px;
   font-weight: 600;
-  color: #44403c;
+  color: var(--color-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -298,12 +301,12 @@ watch(isLoggedIn, (newVal) => {
 
 .top-bar-student svg {
   flex-shrink: 0;
-  color: #a8a29e;
-  transition: transform 0.2s ease;
+  color: var(--color-text-muted);
+  transition: transform 0.2s var(--ease-out-quart);
 }
 
 .top-bar-student.clickable:hover svg {
-  color: #78716c;
+  color: var(--color-text-tertiary);
   transform: translateY(2px);
 }
 
@@ -325,7 +328,7 @@ watch(isLoggedIn, (newVal) => {
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
   white-space: nowrap;
 }
 
@@ -340,21 +343,21 @@ watch(isLoggedIn, (newVal) => {
 }
 
 .top-bar-btn--teacher {
-  color: #57534e;
+  color: var(--color-text-secondary);
 }
 
 .top-bar-btn--teacher:hover {
-  color: #44403c;
-  background: rgba(245, 245, 244, 0.6);
+  color: var(--color-text-primary);
+  background: var(--color-surface-subtle);
 }
 
 .top-bar-btn--logout {
-  color: #a8a29e;
+  color: var(--color-text-muted);
 }
 
 .top-bar-btn--logout:hover {
-  color: #78716c;
-  background: rgba(245, 245, 244, 0.6);
+  color: var(--color-text-tertiary);
+  background: var(--color-surface-subtle);
 }
 
 @media (min-width: 768px) {
@@ -379,12 +382,12 @@ watch(isLoggedIn, (newVal) => {
   display: flex;
   gap: 8px;
   padding: 4px;
-  background: rgba(255, 255, 255, 0.8);
+  background: color-mix(in srgb, var(--color-surface-elevated) 80%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(231, 229, 228, 0.6);
+  border: 1px solid var(--color-border);
   border-radius: 14px;
-  box-shadow: 0 2px 12px rgba(68, 64, 60, 0.04);
+  box-shadow: var(--shadow-rest);
   z-index: 10;
 }
 
@@ -400,21 +403,21 @@ watch(isLoggedIn, (newVal) => {
   border-radius: 10px;
   font-size: 13px;
   font-weight: 500;
-  color: #78716c;
+  color: var(--color-text-tertiary);
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
   white-space: nowrap;
 }
 
 .tab-btn:hover {
-  color: #57534e;
-  background: rgba(245, 245, 244, 0.6);
+  color: var(--color-text-secondary);
+  background: color-mix(in srgb, var(--color-surface-subtle) 60%, transparent);
 }
 
 .tab-btn.active {
-  background: #44403c;
-  color: #ffffff;
-  box-shadow: 0 2px 8px rgba(68, 64, 60, 0.15);
+  background: var(--color-brand);
+  color: var(--color-surface-elevated);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-brand) 15%, transparent);
 }
 
 .tab-btn svg {
@@ -450,16 +453,16 @@ watch(isLoggedIn, (newVal) => {
 }
 
 .toast-enter-active {
-  animation: toastIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: toastIn 0.4s var(--ease-out-quart) forwards;
 }
 
 .toast-leave-active {
-  animation: toastOut 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: toastOut 0.3s var(--ease-out-quart) forwards;
 }
 
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 0.3s var(--ease-out-quart);
 }
 
 .fade-enter-from,
@@ -469,7 +472,7 @@ watch(isLoggedIn, (newVal) => {
 
 .fade-slide-enter-active,
 .fade-slide-leave-active {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
 }
 
 .fade-slide-enter-from {

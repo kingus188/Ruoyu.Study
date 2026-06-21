@@ -384,12 +384,12 @@ const openImageViewer = (item: RecordItem) => {
   justify-content: center;
   padding: 4px;
   position: relative;
-  background: rgba(255, 255, 255, 0.6);
+  background: color-mix(in srgb, var(--color-surface-elevated) 60%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--color-border);
-  border-radius: 16px;
-  box-shadow: 0 2px 12px rgba(30, 41, 59, 0.04);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 2px 12px color-mix(in srgb, var(--color-brand) 4%, transparent);
   align-self: center;
 }
 
@@ -398,9 +398,9 @@ const openImageViewer = (item: RecordItem) => {
   top: 4px;
   left: 4px;
   background: var(--color-brand);
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(30, 41, 59, 0.15);
-  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  border-radius: var(--radius-md);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-brand) 15%, transparent);
+  transition: all 0.4s var(--ease-spring);
   pointer-events: none;
   z-index: 1;
 }
@@ -415,12 +415,12 @@ const openImageViewer = (item: RecordItem) => {
   padding: 10px 20px;
   border: none;
   background: transparent;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 14px;
   font-weight: 500;
   color: var(--color-text-tertiary);
   cursor: pointer;
-  transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: color 0.3s var(--ease-out-quart);
   white-space: nowrap;
   position: relative;
   z-index: 2;
@@ -431,7 +431,7 @@ const openImageViewer = (item: RecordItem) => {
 }
 
 .category-btn.active {
-  color: #ffffff;
+  color: var(--color-surface-elevated);
 }
 
 .category-icon {
@@ -468,7 +468,7 @@ const openImageViewer = (item: RecordItem) => {
   color: var(--color-text-secondary);
   border: 1px solid var(--color-border);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
 }
 
 .subject-tag-btn:hover {
@@ -478,7 +478,7 @@ const openImageViewer = (item: RecordItem) => {
 
 .subject-tag-btn.active {
   background: var(--color-brand);
-  color: #ffffff;
+  color: var(--color-surface-elevated);
   border-color: var(--color-brand);
 }
 
@@ -569,13 +569,13 @@ const openImageViewer = (item: RecordItem) => {
   height: 40px;
   border: 1px solid var(--color-border);
   background: var(--color-surface-elevated);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--color-text-secondary);
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
 }
 
 .page-btn:hover:not(:disabled) {
@@ -598,11 +598,11 @@ const openImageViewer = (item: RecordItem) => {
   height: 40px;
   border: 1px solid var(--color-border);
   background: var(--color-surface-elevated);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   font-size: 13px;
   color: var(--color-text-secondary);
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
   padding: 0 10px;
 }
 
@@ -613,7 +613,7 @@ const openImageViewer = (item: RecordItem) => {
 
 .page-number.active {
   background: var(--color-brand);
-  color: #ffffff;
+  color: var(--color-surface-elevated);
   border-color: var(--color-brand);
 }
 
@@ -625,7 +625,7 @@ const openImageViewer = (item: RecordItem) => {
 
 .list-enter-active,
 .list-leave-active {
-  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.35s var(--ease-out-quart);
 }
 
 .list-enter-from {
@@ -639,11 +639,11 @@ const openImageViewer = (item: RecordItem) => {
 }
 
 .list-move {
-  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.4s var(--ease-out-quart);
 }
 
 .list-enter-active .record-card {
-  animation: cardStaggerIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation: cardStaggerIn 0.4s var(--ease-out-quart) both;
   animation-delay: calc(min(var(--stagger-index, 0), 8) * 40ms);
 }
 
@@ -660,7 +660,7 @@ const openImageViewer = (item: RecordItem) => {
 
 .content-fade-enter-active,
 .content-fade-leave-active {
-  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.35s var(--ease-out-quart);
 }
 
 .content-fade-enter-from {

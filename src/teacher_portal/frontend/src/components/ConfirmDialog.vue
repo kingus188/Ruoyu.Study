@@ -70,7 +70,7 @@ const handleOverlayClick = (e: MouseEvent) => {
 .global-confirm-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(30, 41, 59, 0.35);
+  background: var(--color-overlay);
   backdrop-filter: blur(12px);
   z-index: 50;
   display: flex;
@@ -82,11 +82,11 @@ const handleOverlayClick = (e: MouseEvent) => {
 .global-confirm-dialog {
   width: 100%;
   max-width: 320px;
-  background: #ffffff;
-  border-radius: 20px;
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-xl);
   padding: 28px;
   text-align: center;
-  box-shadow: 0 20px 48px -10px rgba(30, 41, 59, 0.1);
+  box-shadow: var(--shadow-elevated);
 }
 
 .confirm-icon {
@@ -100,13 +100,13 @@ const handleOverlayClick = (e: MouseEvent) => {
 }
 
 .confirm-icon.warning {
-  background: #fffbeb;
-  color: #92400e;
+  background: var(--color-accent-yellow-bg);
+  color: var(--color-accent-yellow);
 }
 
 .confirm-icon.info {
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--color-accent-blue-bg);
+  color: var(--color-accent-blue);
 }
 
 .confirm-title {
@@ -132,11 +132,11 @@ const handleOverlayClick = (e: MouseEvent) => {
 .btn-confirm {
   flex: 1;
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
   border: none;
   display: flex;
   align-items: center;
@@ -154,12 +154,12 @@ const handleOverlayClick = (e: MouseEvent) => {
 }
 
 .btn-confirm {
-  background: #fef2f2;
-  color: #dc2626;
+  background: var(--color-accent-red-bg);
+  color: var(--color-accent-red);
 }
 
 .btn-confirm:hover:not(:disabled) {
-  background: #fee2e2;
+  background: var(--color-accent-red-border);
 }
 
 .btn-confirm:disabled {
@@ -169,12 +169,12 @@ const handleOverlayClick = (e: MouseEvent) => {
 
 .btn-confirm.primary {
   background: var(--color-brand);
-  color: #ffffff;
+  color: var(--color-surface-elevated);
 }
 
 .btn-confirm.primary:hover:not(:disabled) {
   background: var(--color-brand-light);
   transform: translateY(-1px);
-  box-shadow: 0 8px 20px -5px rgba(30, 41, 59, 0.2);
+  box-shadow: 0 8px 20px -5px color-mix(in srgb, var(--color-brand) 20%, transparent);
 }
 </style>

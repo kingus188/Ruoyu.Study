@@ -422,7 +422,7 @@ const handleAppendSuccess = () => {
 
 @media (min-width: 768px) {
   :deep(.drawer-container.detail-drawer) {
-    border-radius: 20px;
+    border-radius: var(--radius-xl);
     max-height: 90vh;
   }
   :deep(.drawer-container.detail-drawer .drawer-handle) {
@@ -452,7 +452,7 @@ const handleAppendSuccess = () => {
   justify-content: center;
   padding: 48px 20px;
   gap: 12px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   font-size: 13px;
 }
 
@@ -472,8 +472,8 @@ const handleAppendSuccess = () => {
 .detail-image-section {
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, #fafaf9 0%, #f5f5f4 100%);
-  border-radius: 16px;
+  background: linear-gradient(180deg, var(--color-surface) 0%, var(--color-surface-subtle) 100%);
+  border-radius: var(--radius-lg);
   padding: 16px;
   margin-bottom: 16px;
 }
@@ -481,7 +481,7 @@ const handleAppendSuccess = () => {
 @media (min-width: 1024px) {
   .detail-image-section {
     flex: 1.4;
-    background: #fafaf9;
+    background: var(--color-surface);
     justify-content: center;
     padding: 32px;
     min-height: 0;
@@ -492,16 +492,16 @@ const handleAppendSuccess = () => {
 
 .detail-image-wrapper {
   width: 100%;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  background: #f5f5f4;
+  background: var(--color-surface-subtle);
   margin-bottom: 16px;
   position: relative;
 }
 
 @media (min-width: 1024px) {
   .detail-image-wrapper {
-    border-radius: 20px;
+    border-radius: var(--radius-xl);
     margin-bottom: 20px;
     max-height: calc(90vh - 140px);
     display: flex;
@@ -515,7 +515,7 @@ const handleAppendSuccess = () => {
   height: auto;
   display: block;
   cursor: zoom-in;
-  transition: transform 0.3s ease;
+  transition: transform 0.3s var(--ease-out-quart);
 }
 
 @media (min-width: 1024px) {
@@ -544,16 +544,16 @@ const handleAppendSuccess = () => {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: rgba(220, 38, 38, 0.85);
+  background: color-mix(in srgb, var(--color-accent-red) 85%, transparent);
   backdrop-filter: blur(6px);
-  border: 1.5px solid rgba(255, 255, 255, 0.3);
-  color: #ffffff;
+  border: 1.5px solid color-mix(in srgb, var(--color-surface-elevated) 30%, transparent);
+  color: var(--color-surface-elevated);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
   z-index: 5;
 }
 
@@ -568,7 +568,7 @@ const handleAppendSuccess = () => {
 }
 
 .image-delete-btn:hover {
-  background: rgba(185, 28, 28, 0.95);
+  background: color-mix(in srgb, var(--color-accent-red) 95%, transparent);
   transform: scale(1.1);
 }
 
@@ -581,7 +581,7 @@ const handleAppendSuccess = () => {
   align-items: center;
   gap: 12px;
   padding: 6px 14px;
-  background: rgba(68, 64, 60, 0.7);
+  background: color-mix(in srgb, var(--color-brand) 70%, transparent);
   backdrop-filter: blur(8px);
   border-radius: 100px;
 }
@@ -590,23 +590,23 @@ const handleAppendSuccess = () => {
   width: 32px;
   height: 32px;
   border: none;
-  background: rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, var(--color-surface-elevated) 20%, transparent);
   border-radius: 50%;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
-  transition: all 0.2s ease;
+  color: var(--color-surface-elevated);
+  transition: all 0.2s var(--ease-out-quart);
 }
 
 .nav-btn:hover {
-  background: rgba(255, 255, 255, 0.35);
+  background: color-mix(in srgb, var(--color-surface-elevated) 35%, transparent);
 }
 
 .image-counter {
   font-size: 13px;
-  color: #ffffff;
+  color: var(--color-surface-elevated);
   font-weight: 500;
   min-width: 40px;
   text-align: center;
@@ -619,16 +619,16 @@ const handleAppendSuccess = () => {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: rgba(68, 64, 60, 0.75);
+  background: color-mix(in srgb, var(--color-brand) 75%, transparent);
   backdrop-filter: blur(6px);
-  border: 1.5px solid rgba(255, 255, 255, 0.3);
-  color: #ffffff;
+  border: 1.5px solid color-mix(in srgb, var(--color-surface-elevated) 30%, transparent);
+  color: var(--color-surface-elevated);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
   z-index: 5;
 }
 
@@ -643,7 +643,7 @@ const handleAppendSuccess = () => {
 }
 
 .image-zoom-btn:hover {
-  background: rgba(87, 83, 78, 0.9);
+  background: color-mix(in srgb, var(--color-brand-light) 90%, transparent);
   transform: scale(1.1);
 }
 
@@ -685,11 +685,11 @@ const handleAppendSuccess = () => {
   position: relative;
   width: 64px;
   height: 64px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   flex-shrink: 0;
   cursor: pointer;
   border: 2px solid transparent;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
   opacity: 0.6;
 }
 
@@ -698,9 +698,9 @@ const handleAppendSuccess = () => {
 }
 
 .thumbnail-item.active {
-  border-color: #44403c;
+  border-color: var(--color-brand);
   opacity: 1;
-  box-shadow: 0 0 0 3px rgba(68, 64, 60, 0.1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand) 10%, transparent);
 }
 
 .thumbnail-item img {
@@ -717,17 +717,17 @@ const handleAppendSuccess = () => {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #dc2626;
-  border: 1.5px solid #ffffff;
-  color: #ffffff;
+  background: var(--color-accent-red);
+  border: 1.5px solid var(--color-surface-elevated);
+  color: var(--color-surface-elevated);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
   z-index: 2;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--color-text-primary) 20%, transparent);
 }
 
 .thumbnail-item:hover .thumbnail-delete-btn {
@@ -741,7 +741,7 @@ const handleAppendSuccess = () => {
 }
 
 .thumbnail-delete-btn:hover {
-  background: #b91c1c;
+  background: var(--color-accent-red);
   transform: scale(1.15);
 }
 
@@ -794,26 +794,26 @@ const handleAppendSuccess = () => {
   flex-direction: column;
   gap: 4px;
   padding: 10px 12px;
-  background: #fafaf9;
+  background: var(--color-surface);
   border-radius: 10px;
 }
 
 @media (min-width: 1024px) {
   .detail-meta-item {
     padding: 12px 14px;
-    border-radius: 12px;
+    border-radius: var(--radius-md);
   }
 }
 
 .detail-meta-label {
   font-size: 11px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   font-weight: 500;
 }
 
 .detail-meta-value {
   font-size: 13px;
-  color: #44403c;
+  color: var(--color-brand);
   font-weight: 600;
 }
 
@@ -838,15 +838,15 @@ const handleAppendSuccess = () => {
   font-weight: 600;
 }
 
-.detail-status-tag.processing { background: #f3f4f6; color: #6b7280; }
-.detail-status-tag.mistake { background: #f0fdf4; color: #15803d; }
-.detail-status-tag.homework { background: #eff6ff; color: #1d4ed8; }
-.detail-status-tag.failed { background: #fef2f2; color: #dc2626; }
-.detail-status-tag.default { background: #f5f5f4; color: #57534e; }
+.detail-status-tag.processing { background: var(--color-surface-subtle); color: var(--color-text-tertiary); }
+.detail-status-tag.mistake { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
+.detail-status-tag.homework { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
+.detail-status-tag.failed { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
+.detail-status-tag.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); }
 
 .detail-time {
   font-size: 13px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
 }
 
 @media (min-width: 1024px) {
@@ -857,7 +857,7 @@ const handleAppendSuccess = () => {
 
 .detail-comments {
   font-size: 14px;
-  color: #57534e;
+  color: var(--color-text-secondary);
   line-height: 1.6;
   margin-bottom: 16px;
 }
@@ -876,9 +876,9 @@ const handleAppendSuccess = () => {
   gap: 16px;
   margin-bottom: 16px;
   padding: 16px;
-  background: #fafaf9;
-  border-radius: 16px;
-  border: 1px solid #e7e5e4;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
 }
 
 @media (min-width: 1024px) {
@@ -907,16 +907,16 @@ const handleAppendSuccess = () => {
 
 .score-ring-bg {
   fill: none;
-  stroke: #e7e5e4;
+  stroke: var(--color-border);
   stroke-width: 5;
 }
 
 .score-ring-fill {
   fill: none;
-  stroke: #22c55e;
+  stroke: var(--color-accent-green);
   stroke-width: 5;
   stroke-linecap: round;
-  transition: stroke-dashoffset 0.8s ease;
+  transition: stroke-dashoffset 0.8s var(--ease-out-quart);
 }
 
 .score-value-absolute {
@@ -931,13 +931,13 @@ const handleAppendSuccess = () => {
 .score-value {
   font-size: 20px;
   font-weight: 700;
-  color: #15803d;
+  color: var(--color-accent-green);
   line-height: 1;
 }
 
 .score-label {
   font-size: 10px;
-  color: #22c55e;
+  color: var(--color-accent-green);
   font-weight: 500;
   margin-top: 2px;
 }
@@ -953,14 +953,14 @@ const handleAppendSuccess = () => {
   font-weight: 600;
 }
 
-.score-status.excellent { color: #15803d; }
-.score-status.good { color: #1d4ed8; }
-.score-status.pass { color: #a16207; }
-.score-status.fail { color: #dc2626; }
+.score-status.excellent { color: var(--color-accent-green); }
+.score-status.good { color: var(--color-accent-blue); }
+.score-status.pass { color: var(--color-accent-yellow); }
+.score-status.fail { color: var(--color-accent-red); }
 
 .corrected-time {
   font-size: 12px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
 }
 
 .teacher-comment {
@@ -975,21 +975,21 @@ const handleAppendSuccess = () => {
   gap: 6px;
   font-size: 13px;
   font-weight: 600;
-  color: #44403c;
+  color: var(--color-brand);
 }
 
 .comment-label svg {
-  color: #a8a29e;
+  color: var(--color-text-muted);
 }
 
 .comment-text {
   font-size: 14px;
-  color: #57534e;
+  color: var(--color-text-secondary);
   line-height: 1.6;
   padding: 12px;
-  background: #ffffff;
-  border-radius: 12px;
-  border: 1px solid #e7e5e4;
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
 }
 
 .detail-tags {
@@ -1000,10 +1000,10 @@ const handleAppendSuccess = () => {
 
 .detail-tags .tag {
   padding: 4px 12px;
-  background: #f5f5f4;
-  border-radius: 8px;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-sm);
   font-size: 12px;
-  color: #78716c;
+  color: var(--color-text-tertiary);
 }
 
 @media (min-width: 1024px) {
@@ -1021,7 +1021,7 @@ const handleAppendSuccess = () => {
 .detail-actions {
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px solid #f5f5f4;
+  border-top: 1px solid var(--color-surface-subtle);
 }
 
 .detail-delete-btn {
@@ -1029,18 +1029,18 @@ const handleAppendSuccess = () => {
   align-items: center;
   gap: 6px;
   padding: 10px 16px;
-  background: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
+  background: var(--color-accent-red-bg);
+  color: var(--color-accent-red);
+  border: 1px solid var(--color-accent-red-border);
   border-radius: 10px;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
 }
 
 .detail-delete-btn:hover {
-  background: #fee2e2;
+  background: color-mix(in srgb, var(--color-accent-red-bg) 80%, var(--color-surface-elevated));
 }
 
 .detail-append-btn {
@@ -1048,18 +1048,18 @@ const handleAppendSuccess = () => {
   align-items: center;
   gap: 6px;
   padding: 10px 16px;
-  background: #f5f5f4;
-  color: #44403c;
-  border: 1px solid #e7e5e4;
+  background: var(--color-surface-subtle);
+  color: var(--color-brand);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
 }
 
 .detail-append-btn:hover {
-  background: #e7e5e4;
+  background: var(--color-border);
 }
 
 .detail-task-section {
@@ -1082,8 +1082,8 @@ const handleAppendSuccess = () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-  border: 1px solid #bfdbfe;
+  background: linear-gradient(135deg, var(--color-accent-blue-bg) 0%, color-mix(in srgb, var(--color-accent-blue-bg), var(--color-accent-blue-border)) 100%);
+  border: 1px solid var(--color-accent-blue-border);
   flex-shrink: 0;
   font-size: 28px;
 }
@@ -1096,8 +1096,8 @@ const handleAppendSuccess = () => {
 .pdf-preview-section {
   border-radius: 14px;
   overflow: hidden;
-  border: 1px solid #e7e5e4;
-  background: #f5f5f4;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
 }
 
 .pdf-iframe {
@@ -1124,44 +1124,44 @@ const handleAppendSuccess = () => {
   align-items: center;
   gap: 6px;
   padding: 10px 18px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
   border: none;
 }
 
 .task-action-btn.print {
-  background: #44403c;
-  color: #ffffff;
+  background: var(--color-brand);
+  color: var(--color-surface-elevated);
 }
 
 .task-action-btn.print:hover {
-  background: #57534e;
+  background: var(--color-text-secondary);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(68, 64, 60, 0.2);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-brand) 20%, transparent);
 }
 
 .task-action-btn.open {
-  background: #f5f5f4;
-  color: #57534e;
-  border: 1px solid #e7e5e4;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
 }
 
 .task-action-btn.open:hover {
-  background: #e7e5e4;
+  background: var(--color-border);
 }
 
 .task-action-btn.complete {
-  background: #f0fdf4;
-  color: #15803d;
-  border: 1px solid #bbf7d0;
+  background: var(--color-accent-green-bg);
+  color: var(--color-accent-green);
+  border: 1px solid var(--color-accent-green-border);
 }
 
 .task-action-btn.complete:hover {
-  background: #dcfce7;
-  border-color: #86efac;
+  background: color-mix(in srgb, var(--color-accent-green-bg) 80%, var(--color-surface-elevated));
+  border-color: var(--color-accent-green-border);
 }
 
 @media (max-width: 480px) {

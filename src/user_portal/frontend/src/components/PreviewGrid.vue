@@ -35,7 +35,7 @@
           <svg width="32" height="32" viewBox="0 0 32 32">
             <circle cx="16" cy="16" r="12" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
             <circle
-              cx="16" cy="16" r="12" fill="none" stroke="#ffffff"
+              cx="16" cy="16" r="12" fill="none" stroke="var(--color-surface-elevated)"
               stroke-width="2"
               stroke-linecap="round"
               stroke-dasharray="75.4"
@@ -134,14 +134,14 @@ defineEmits<{
   aspect-ratio: 1;
   border-radius: 14px;
   overflow: hidden;
-  background: #f5f5f4;
-  border: 1.5px solid #e7e5e4;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  background: var(--color-surface-subtle);
+  border: 1.5px solid var(--color-border);
+  transition: all 0.3s var(--ease-out-quart);
 }
 
 .preview-item:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 20px -6px rgba(68, 64, 60, 0.1);
+  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--color-brand) 10%, transparent);
 }
 
 .preview-item.uploading {
@@ -149,21 +149,21 @@ defineEmits<{
 }
 
 .preview-item.success {
-  border-color: #86efac;
-  box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.1);
+  border-color: var(--color-accent-green-border);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent-green) 10%, transparent);
 }
 
 .preview-item.error {
-  border-color: #fca5a5;
-  box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.1);
+  border-color: var(--color-accent-red-border);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent-red) 10%, transparent);
 }
 
 .preview-item.duplicate {
-  border-color: #fca5a5;
+  border-color: var(--color-accent-red-border);
 }
 
 .preview-item.checking {
-  border-color: #d6d3d1;
+  border-color: var(--color-border-hover);
 }
 
 .preview-thumb {
@@ -179,17 +179,17 @@ defineEmits<{
   right: 6px;
   width: 24px;
   height: 24px;
-  background: rgba(68, 64, 60, 0.6);
+  background: color-mix(in srgb, var(--color-brand) 60%, transparent);
   border: none;
   border-radius: 50%;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
+  color: var(--color-surface-elevated);
   opacity: 0;
   transform: scale(0.8);
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.2s var(--ease-out-quart);
   padding: 0;
   z-index: 2;
 }
@@ -200,7 +200,7 @@ defineEmits<{
 }
 
 .preview-remove:hover {
-  background: rgba(68, 64, 60, 0.85);
+  background: color-mix(in srgb, var(--color-brand) 85%, transparent);
   transform: scale(1.1);
 }
 
@@ -221,13 +221,13 @@ defineEmits<{
 }
 
 .status-overlay.checking {
-  background: rgba(68, 64, 60, 0.25);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--color-brand) 25%, transparent);
+  color: var(--color-surface-elevated);
 }
 
 .status-overlay.duplicate {
-  background: rgba(220, 38, 38, 0.55);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--color-accent-red) 55%, transparent);
+  color: var(--color-surface-elevated);
 }
 
 .overlay-text {
@@ -238,13 +238,13 @@ defineEmits<{
 .spinner {
   width: 20px;
   height: 20px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: #ffffff;
+  border: 2px solid color-mix(in srgb, var(--color-surface-elevated) 30%, transparent);
+  border-top-color: var(--color-surface-elevated);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: globalSpin 0.8s linear infinite;
 }
 
-@keyframes spin {
+@keyframes globalSpin {
   to { transform: rotate(360deg); }
 }
 
@@ -254,8 +254,8 @@ defineEmits<{
   left: 0;
   right: 0;
   padding: 4px 6px;
-  background: rgba(220, 38, 38, 0.8);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--color-accent-red) 80%, transparent);
+  color: var(--color-surface-elevated);
   font-size: 10px;
   text-align: center;
   white-space: nowrap;
@@ -270,13 +270,13 @@ defineEmits<{
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(68, 64, 60, 0.35);
+  background: color-mix(in srgb, var(--color-brand) 35%, transparent);
   backdrop-filter: blur(2px);
   z-index: 1;
 }
 
 .progress-ring {
-  animation: pulse 1.5s ease-in-out infinite;
+  animation: pulse 1.5s var(--ease-in-out-quart) infinite;
 }
 
 @keyframes pulse {
@@ -298,13 +298,13 @@ defineEmits<{
 }
 
 .status-badge.success {
-  background: #22c55e;
-  color: #ffffff;
+  background: var(--color-accent-green);
+  color: var(--color-surface-elevated);
 }
 
 .status-badge.error {
-  background: #ef4444;
-  color: #ffffff;
+  background: var(--color-accent-red);
+  color: var(--color-surface-elevated);
 }
 
 .add-more {
@@ -314,16 +314,16 @@ defineEmits<{
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-  border: 1.5px dashed #d6d3d1;
-  background: #fafaf9;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1.5px dashed var(--color-border-hover);
+  background: var(--color-surface);
+  transition: all 0.3s var(--ease-out-quart);
 }
 
 .add-more:hover {
-  border-color: #a8a29e;
-  background: #f5f5f4;
+  border-color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
   transform: translateY(-2px);
-  box-shadow: 0 8px 20px -6px rgba(68, 64, 60, 0.08);
+  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--color-brand) 8%, transparent);
 }
 
 .add-more:active {
@@ -331,25 +331,25 @@ defineEmits<{
 }
 
 .add-icon {
-  color: #a8a29e;
+  color: var(--color-text-muted);
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: all 0.3s ease;
+  transition: all 0.3s var(--ease-out-quart);
 }
 
 .add-more:hover .add-icon {
-  color: #78716c;
+  color: var(--color-text-tertiary);
   transform: scale(1.1);
 }
 
 .add-text {
   font-size: 12px;
-  color: #a8a29e;
-  transition: color 0.3s ease;
+  color: var(--color-text-muted);
+  transition: color 0.3s var(--ease-out-quart);
 }
 
 .add-more:hover .add-text {
-  color: #78716c;
+  color: var(--color-text-tertiary);
 }
 
 .limit-reached {
@@ -359,23 +359,23 @@ defineEmits<{
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-  border: 1.5px dashed #fecaca;
-  background: #fef2f2;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1.5px dashed var(--color-accent-red-border);
+  background: var(--color-accent-red-bg);
+  transition: all 0.3s var(--ease-out-quart);
 }
 
 .limit-reached:hover {
-  background: #fee2e2;
+  background: color-mix(in srgb, var(--color-accent-red-bg) 80%, transparent);
   transform: translateY(-2px);
 }
 
 .limit-icon {
-  color: #f87171;
+  color: var(--color-accent-red);
 }
 
 .limit-text {
   font-size: 12px;
-  color: #f87171;
+  color: var(--color-accent-red);
   font-weight: 500;
 }
 </style>

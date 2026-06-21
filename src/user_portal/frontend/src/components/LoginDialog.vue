@@ -172,24 +172,24 @@ const handleLogin = async () => {
 .login-title {
   font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
   font-size: 22px;
-  color: #44403c;
+  color: var(--color-text-primary);
   margin-bottom: 8px;
   font-weight: 600;
 }
 
 .login-subtitle {
   font-size: 13px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
 }
 
 .context-tip {
-  background: #f5f5f4;
-  border-left: 3px solid #c4bfb9;
+  background: var(--color-surface-subtle);
+  border-left: 3px solid var(--color-brand-lighter);
   padding: 12px 16px;
   margin-bottom: 24px;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   font-size: 13px;
-  color: #78716c;
+  color: var(--color-text-tertiary);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -203,7 +203,7 @@ const handleLogin = async () => {
 .input-label {
   display: block;
   font-size: 13px;
-  color: #57534e;
+  color: var(--color-text-secondary);
   margin-bottom: 8px;
   font-weight: 500;
 }
@@ -211,24 +211,24 @@ const handleLogin = async () => {
 .input-field {
   width: 100%;
   height: 48px;
-  border: 1px solid #e7e5e4;
-  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   padding: 0 16px;
   font-size: 15px;
-  color: #44403c;
-  background: #fafaf9;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  transition: all 0.3s var(--ease-out-quart);
   outline: none;
 }
 
 .input-field:focus {
-  border-color: #d6d3d1;
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(168, 162, 158, 0.08);
+  border-color: var(--color-border-hover);
+  background: var(--color-surface-elevated);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-text-muted) 8%, transparent);
 }
 
 .input-field::placeholder {
-  color: #a8a29e;
+  color: var(--color-text-muted);
 }
 
 .verify-row {
@@ -243,20 +243,20 @@ const handleLogin = async () => {
 .verify-btn {
   height: 48px;
   padding: 0 20px;
-  border: 1px solid #d6d3d1;
-  background: #ffffff;
-  border-radius: 12px;
+  border: 1px solid var(--color-border-hover);
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-md);
   font-size: 14px;
-  color: #57534e;
+  color: var(--color-text-secondary);
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.2s var(--ease-out-quart);
   white-space: nowrap;
   font-weight: 500;
 }
 
 .verify-btn:hover:not(:disabled) {
-  border-color: #a8a29e;
-  background: #fafaf9;
+  border-color: var(--color-brand-lighter);
+  background: var(--color-surface-subtle);
 }
 
 .verify-btn:disabled {
@@ -267,22 +267,22 @@ const handleLogin = async () => {
 .submit-btn {
   width: 100%;
   height: 48px;
-  background: #44403c;
-  color: #ffffff;
+  background: var(--color-brand);
+  color: var(--color-surface-elevated);
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
   margin-top: 8px;
   letter-spacing: 0.05em;
 }
 
 .submit-btn:hover:not(:disabled) {
-  background: #57534e;
+  background: var(--color-brand-light);
   transform: translateY(-2px);
-  box-shadow: 0 10px 24px -5px rgba(68, 64, 60, 0.2);
+  box-shadow: 0 10px 24px -5px color-mix(in srgb, var(--color-brand) 20%, transparent);
 }
 
 .submit-btn:active:not(:disabled) {
@@ -299,37 +299,37 @@ const handleLogin = async () => {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  color: #b45309;
+  color: var(--color-accent-yellow);
   font-size: 13px;
   text-align: center;
   margin-top: 12px;
   padding: 10px 14px;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  border-radius: 10px;
+  background: var(--color-accent-yellow-bg);
+  border: 1px solid var(--color-accent-yellow-border);
+  border-radius: var(--radius-sm);
 }
 
 .login-footer {
   text-align: center;
   margin-top: 24px;
   padding-top: 20px;
-  border-top: 1px solid #f5f5f4;
+  border-top: 1px solid var(--color-border-subtle);
 }
 
 .login-footer-text {
   font-size: 12px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   line-height: 1.6;
 }
 
 .login-footer-text a {
-  color: #78716c;
+  color: var(--color-text-tertiary);
   text-decoration: none;
-  transition: color 0.2s;
+  transition: color 0.2s var(--ease-out-quart);
 }
 
 .login-footer-text a:hover {
-  color: #57534e;
+  color: var(--color-text-secondary);
   text-decoration: underline;
 }
 </style>

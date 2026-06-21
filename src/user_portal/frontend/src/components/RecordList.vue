@@ -735,9 +735,9 @@ const handleDetailDelete = (record: RecordItem) => {
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px;
-  background: #ffffff;
-  border-radius: 14px;
-  border: 1px solid #e7e5e4;
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border-subtle);
 }
 
 .subject-tags {
@@ -748,25 +748,25 @@ const handleDetailDelete = (record: RecordItem) => {
 
 .subject-tag-btn {
   padding: 6px 14px;
-  border-radius: 100px;
+  border-radius: var(--radius-full);
   font-size: 13px;
   font-weight: 500;
-  background: #f5f5f4;
-  color: #78716c;
-  border: 1px solid #e7e5e4;
+  background: var(--color-surface);
+  color: var(--color-text-tertiary);
+  border: 1px solid var(--color-border);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
 }
 
 .subject-tag-btn:hover {
-  background: #e7e5e4;
-  border-color: #d6d3d1;
+  background: var(--color-surface-subtle);
+  border-color: var(--color-border-hover);
 }
 
 .subject-tag-btn.active {
-  background: #44403c;
-  color: #ffffff;
-  border-color: #44403c;
+  background: var(--color-brand);
+  color: var(--color-surface-elevated);
+  border-color: var(--color-brand);
 }
 
 .category-filter-bar {
@@ -775,12 +775,12 @@ const handleDetailDelete = (record: RecordItem) => {
   justify-content: center;
   padding: 4px;
   position: relative;
-  background: rgba(255, 255, 255, 0.6);
+  background: color-mix(in srgb, var(--color-surface-elevated) 60%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(231, 229, 228, 0.6);
-  border-radius: 16px;
-  box-shadow: 0 2px 12px rgba(68, 64, 60, 0.04);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-rest);
   align-self: center;
 }
 
@@ -788,10 +788,10 @@ const handleDetailDelete = (record: RecordItem) => {
   position: absolute;
   top: 4px;
   left: 4px;
-  background: #44403c;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(68, 64, 60, 0.15);
-  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  background: var(--color-brand);
+  border-radius: var(--radius-md);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-brand) 15%, transparent);
+  transition: all 0.4s var(--ease-spring);
   pointer-events: none;
   z-index: 1;
 }
@@ -806,23 +806,23 @@ const handleDetailDelete = (record: RecordItem) => {
   padding: 10px 20px;
   border: none;
   background: transparent;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 14px;
   font-weight: 500;
-  color: #78716c;
+  color: var(--color-text-tertiary);
   cursor: pointer;
-  transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: color 0.3s var(--ease-out-quart);
   white-space: nowrap;
   position: relative;
   z-index: 2;
 }
 
 .category-btn:hover {
-  color: #57534e;
+  color: var(--color-text-secondary);
 }
 
 .category-btn.active {
-  color: #ffffff;
+  color: var(--color-surface-elevated);
 }
 
 .category-icon {
@@ -839,19 +839,19 @@ const handleDetailDelete = (record: RecordItem) => {
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   padding: 8px 4px;
-  border-bottom: 1px solid #f0f0ee;
+  border-bottom: 1px solid var(--color-border-subtle);
   margin-bottom: 4px;
 }
 
 .list-stats strong {
-  color: #44403c;
+  color: var(--color-text-primary);
   font-weight: 600;
 }
 
 .stats-student {
-  color: #78716c;
+  color: var(--color-text-tertiary);
 }
 
 .record-list-container {
@@ -877,7 +877,7 @@ const handleDetailDelete = (record: RecordItem) => {
   width: 80px;
   height: 80px;
   border-radius: 50%;
-  background: #f5f5f4;
+  background: var(--color-surface-subtle);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -886,20 +886,20 @@ const handleDetailDelete = (record: RecordItem) => {
 .empty-icon {
   width: 40px;
   height: 40px;
-  stroke: #d6d3d1;
+  stroke: var(--color-border-hover);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .empty-title {
   font-size: 15px;
-  color: #78716c;
+  color: var(--color-text-tertiary);
   font-weight: 500;
 }
 
 .empty-desc {
   font-size: 13px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
 }
 
 .loading-state {
@@ -909,7 +909,7 @@ const handleDetailDelete = (record: RecordItem) => {
   justify-content: center;
   padding: 48px 20px;
   gap: 12px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   font-size: 13px;
 }
 
@@ -924,20 +924,20 @@ const handleDetailDelete = (record: RecordItem) => {
 .page-btn {
   width: 40px;
   height: 40px;
-  border: 1px solid #e7e5e4;
-  background: #ffffff;
-  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-md);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #57534e;
-  transition: all 0.2s ease;
+  color: var(--color-text-secondary);
+  transition: all 0.2s var(--ease-out-quart);
 }
 
 .page-btn:hover:not(:disabled) {
-  border-color: #d6d3d1;
-  background: #f5f5f4;
+  border-color: var(--color-border-hover);
+  background: var(--color-surface-subtle);
 }
 
 .page-btn:disabled {
@@ -953,25 +953,25 @@ const handleDetailDelete = (record: RecordItem) => {
 .page-number {
   min-width: 40px;
   height: 40px;
-  border: 1px solid #e7e5e4;
-  background: #ffffff;
-  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+  border-radius: var(--radius-md);
   cursor: pointer;
   font-size: 13px;
-  color: #57534e;
-  transition: all 0.2s ease;
+  color: var(--color-text-secondary);
+  transition: all 0.2s var(--ease-out-quart);
   padding: 0 10px;
 }
 
 .page-number:hover {
-  border-color: #d6d3d1;
-  background: #f5f5f4;
+  border-color: var(--color-border-hover);
+  background: var(--color-surface-subtle);
 }
 
 .page-number.active {
-  background: #44403c;
-  color: #ffffff;
-  border-color: #44403c;
+  background: var(--color-brand);
+  color: var(--color-surface-elevated);
+  border-color: var(--color-brand);
 }
 
 .file-input {
@@ -986,7 +986,7 @@ const handleDetailDelete = (record: RecordItem) => {
 
 .list-enter-active,
 .list-leave-active {
-  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.35s var(--ease-out-quart);
 }
 
 .list-enter-from {
@@ -1000,11 +1000,11 @@ const handleDetailDelete = (record: RecordItem) => {
 }
 
 .list-move {
-  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.4s var(--ease-out-quart);
 }
 
 .list-enter-active .record-card {
-  animation: cardStaggerIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation: cardStaggerIn 0.4s var(--ease-out-quart) both;
   animation-delay: calc(min(var(--stagger-index, 0), 8) * 40ms);
 }
 
@@ -1021,7 +1021,7 @@ const handleDetailDelete = (record: RecordItem) => {
 
 .content-fade-enter-active,
 .content-fade-leave-active {
-  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.35s var(--ease-out-quart);
 }
 
 .content-fade-enter-from {

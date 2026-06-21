@@ -414,7 +414,7 @@ const handleClose = () => {
 .append-title {
   font-size: 16px;
   font-weight: 600;
-  color: #44403c;
+  color: var(--color-brand);
   margin: 0;
 }
 
@@ -429,42 +429,42 @@ const handleClose = () => {
   justify-content: center;
   gap: 12px;
   padding: 40px 20px;
-  border: 1.5px dashed #d6d3d1;
-  border-radius: 16px;
-  background: #fafaf9;
+  border: 1.5px dashed var(--color-border-hover);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.3s var(--ease-out-quart);
 }
 
 .append-drop-zone:hover {
-  border-color: #a8a29e;
-  background: #f5f5f4;
+  border-color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
 }
 
 .append-drop-zone.dragging {
-  border-color: #78716c;
-  background: #f5f5f4;
+  border-color: var(--color-text-tertiary);
+  background: var(--color-surface-subtle);
   transform: scale(1.02);
 }
 
 .drop-icon {
-  stroke: #a8a29e;
+  stroke: var(--color-text-muted);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .append-drop-zone:hover .drop-icon {
-  stroke: #78716c;
+  stroke: var(--color-text-tertiary);
 }
 
 .drop-text {
   font-size: 14px;
-  color: #78716c;
+  color: var(--color-text-tertiary);
 }
 
 .drop-hint {
   font-size: 12px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
 }
 
 .append-content {
@@ -478,15 +478,15 @@ const handleClose = () => {
   align-items: center;
   justify-content: space-between;
   font-size: 13px;
-  color: #78716c;
+  color: var(--color-text-tertiary);
 }
 
 .count-label strong {
-  color: #44403c;
+  color: var(--color-brand);
 }
 
 .count-duplicate {
-  color: #dc2626;
+  color: var(--color-accent-red);
   font-weight: 500;
 }
 
@@ -495,16 +495,16 @@ const handleClose = () => {
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
+  background: var(--color-accent-red-bg);
+  border: 1px solid var(--color-accent-red-border);
   border-radius: 10px;
   font-size: 12px;
-  color: #991b1b;
+  color: var(--color-accent-red);
 }
 
 .duplicate-banner svg {
   flex-shrink: 0;
-  color: #dc2626;
+  color: var(--color-accent-red);
 }
 
 .append-actions {
@@ -515,32 +515,32 @@ const handleClose = () => {
 .btn-secondary,
 .btn-primary {
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.3s var(--ease-out-quart);
   border: none;
   flex: 1;
 }
 
 .btn-secondary {
-  background: #f5f5f4;
-  color: #57534e;
-  border: 1px solid #e7e5e4;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #e7e5e4;
+  background: var(--color-border);
 }
 
 .btn-primary {
-  background: #44403c;
-  color: #ffffff;
+  background: var(--color-brand);
+  color: var(--color-surface-elevated);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #57534e;
+  background: var(--color-brand-light);
 }
 
 .btn-primary:disabled,

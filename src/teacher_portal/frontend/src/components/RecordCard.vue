@@ -97,11 +97,11 @@ const handleImageClick = () => {
   display: flex;
   gap: 14px;
   padding: 14px;
-  background: #ffffff;
+  background: var(--color-surface-elevated);
   border: 1px solid var(--color-border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
   position: relative;
   box-shadow: var(--shadow-rest);
 }
@@ -119,14 +119,14 @@ const handleImageClick = () => {
 
 .record-card.status-failed,
 .record-card.status-returned {
-  border-color: #fed7aa;
-  background: #fff7ed;
+  border-color: var(--color-accent-orange-border);
+  background: var(--color-accent-orange-bg);
 }
 
 .record-card.status-failed:hover,
 .record-card.status-returned:hover {
-  border-color: #fdba74;
-  box-shadow: 0 8px 24px -6px rgba(194, 65, 12, 0.08);
+  border-color: var(--color-accent-orange-border);
+  box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--color-accent-orange) 8%, transparent);
 }
 
 .card-image {
@@ -144,7 +144,7 @@ const handleImageClick = () => {
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.3s ease;
+  transition: transform 0.3s var(--ease-out-quart);
 }
 
 .record-card:hover .card-image img {
@@ -159,10 +159,10 @@ const handleImageClick = () => {
   align-items: center;
   gap: 2px;
   padding: 2px 6px;
-  background: rgba(30, 41, 59, 0.7);
+  background: color-mix(in srgb, var(--color-brand) 70%, transparent);
   backdrop-filter: blur(4px);
   border-radius: 6px;
-  color: #ffffff;
+  color: var(--color-surface-elevated);
   font-size: 11px;
   font-weight: 500;
 }
@@ -187,16 +187,16 @@ const handleImageClick = () => {
   align-items: center;
   gap: 4px;
   padding: 3px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 600;
 }
 
-.status-tag.processing { background: #f3f4f6; color: #6b7280; }
-.status-tag.mistake { background: #f0fdf4; color: #15803d; }
-.status-tag.failed { background: #fef2f2; color: #dc2626; }
-.status-tag.returned { background: #fff7ed; color: #c2410c; }
-.status-tag.pending { background: #eff6ff; color: #2563eb; }
+.status-tag.processing { background: var(--color-surface-subtle); color: var(--color-text-muted); }
+.status-tag.mistake { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
+.status-tag.failed { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
+.status-tag.returned { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); }
+.status-tag.pending { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
 .status-tag.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); }
 
 .upload-time {
@@ -246,7 +246,7 @@ const handleImageClick = () => {
 }
 
 .record-card.status-failed .record-comments {
-  color: #991b1b;
+  color: var(--color-accent-red);
 }
 
 @media (max-width: 480px) {
@@ -266,7 +266,7 @@ const handleImageClick = () => {
   .card-image {
     width: 108px;
     height: 108px;
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
   }
 }
 </style>

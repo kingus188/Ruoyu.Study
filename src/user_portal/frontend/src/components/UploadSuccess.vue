@@ -65,12 +65,12 @@ defineEmits<{
   width: 80px;
   height: 80px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #86efac 0%, #22c55e 100%);
+  background: linear-gradient(135deg, var(--color-accent-green-border) 0%, var(--color-accent-green) 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 32px -8px rgba(34, 197, 94, 0.4);
-  animation: successPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  box-shadow: 0 8px 32px -8px color-mix(in srgb, var(--color-accent-green) 40%, transparent);
+  animation: successPop 0.5s var(--ease-spring) forwards;
   position: relative;
 }
 
@@ -79,8 +79,8 @@ defineEmits<{
   position: absolute;
   inset: -4px;
   border-radius: 50%;
-  border: 2px solid rgba(34, 197, 94, 0.3);
-  animation: successRipple 1.5s ease-out infinite;
+  border: 2px solid color-mix(in srgb, var(--color-accent-green) 30%, transparent);
+  animation: successRipple 1.5s var(--ease-out-quart) infinite;
 }
 
 .success-ring::before {
@@ -88,15 +88,15 @@ defineEmits<{
   position: absolute;
   inset: -8px;
   border-radius: 50%;
-  border: 1px solid rgba(34, 197, 94, 0.15);
-  animation: successRipple 1.5s ease-out 0.3s infinite;
+  border: 1px solid color-mix(in srgb, var(--color-accent-green) 15%, transparent);
+  animation: successRipple 1.5s var(--ease-out-quart) 0.3s infinite;
 }
 
 .success-check {
-  color: #ffffff;
+  color: var(--color-surface-elevated);
   stroke-dasharray: 30;
   stroke-dashoffset: 30;
-  animation: drawCheck 0.4s ease forwards 0.3s;
+  animation: drawCheck 0.4s var(--ease-out-quart) forwards 0.3s;
 }
 
 .success-content {
@@ -108,19 +108,19 @@ defineEmits<{
 .success-title {
   font-size: 20px;
   font-weight: 600;
-  color: #1c1917;
+  color: var(--color-text-primary);
   margin: 0;
 }
 
 .success-desc {
   font-size: 14px;
-  color: #78716c;
+  color: var(--color-text-tertiary);
   margin: 0;
   line-height: 1.6;
 }
 
 .success-desc strong {
-  color: #22c55e;
+  color: var(--color-accent-green);
   font-weight: 600;
 }
 
@@ -135,11 +135,11 @@ defineEmits<{
 .success-actions .btn-primary {
   flex: 1;
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
   border: none;
   display: flex;
   align-items: center;
@@ -149,24 +149,24 @@ defineEmits<{
 }
 
 .success-actions .btn-secondary {
-  background: #f5f5f4;
-  color: #57534e;
-  border: 1px solid #e7e5e4;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
 }
 
 .success-actions .btn-secondary:hover {
-  background: #e7e5e4;
+  background: var(--color-border);
 }
 
 .success-actions .btn-primary {
-  background: #44403c;
-  color: #ffffff;
+  background: var(--color-brand);
+  color: var(--color-surface-elevated);
 }
 
 .success-actions .btn-primary:hover {
-  background: #57534e;
+  background: var(--color-brand-light);
   transform: translateY(-1px);
-  box-shadow: 0 8px 20px -5px rgba(68, 64, 60, 0.2);
+  box-shadow: 0 8px 20px -5px color-mix(in srgb, var(--color-brand) 20%, transparent);
 }
 
 @keyframes successPop {
