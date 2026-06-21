@@ -3,8 +3,6 @@
     <FloatingParticles />
 
     <div class="top-header-area">
-      <BrandHeader />
-
       <Transition name="fade">
         <div v-if="isLoggedIn" class="top-bar">
           <div
@@ -48,6 +46,8 @@
           </div>
         </div>
       </Transition>
+
+      <BrandHeader />
 
       <div class="page-tabs">
         <button
@@ -256,7 +256,8 @@ watch(isLoggedIn, (newVal) => {
   width: 100%;
   max-width: 560px;
   padding: 0 4px;
-  margin-bottom: 8px;
+  margin-top: max(12px, env(safe-area-inset-top));
+  margin-bottom: 4px;
   gap: 8px;
 }
 
