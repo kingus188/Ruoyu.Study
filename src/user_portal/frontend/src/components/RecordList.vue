@@ -222,7 +222,7 @@ interface CategoryFilter {
   icon: string
 }
 
-const { selectedStudent, apiFetch } = useAuth()
+const { isLoggedIn, selectedStudent, apiFetch, showLogin } = useAuth()
 const { showToast } = useToast()
 
 const recordList = ref<RecordItem[]>([])
@@ -372,6 +372,10 @@ watch(selectedSubject, () => {
 })
 
 const setCategory = (category: string) => {
+  if (!isLoggedIn.value && category !== 'upload') {
+    showLogin('view-list')
+    return
+  }
   activeCategory.value = category
   currentPage.value = 1
   selectedSubject.value = null
