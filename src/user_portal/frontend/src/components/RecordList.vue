@@ -207,7 +207,7 @@ const isLoading = ref(false)
 const isDeleting = ref(false)
 const totalCount = ref(0)
 const currentPage = ref(1)
-const pageSize = ref(10)
+const pageSize = ref(20)
 const totalPages = ref(0)
 
 const activeCategory = ref('pending')
