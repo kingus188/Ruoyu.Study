@@ -54,8 +54,6 @@ body {
   background-image:
     radial-gradient(ellipse at 20% 10%, rgba(226, 232, 240, 0.5) 0%, transparent 55%),
     radial-gradient(ellipse at 80% 90%, rgba(203, 213, 225, 0.3) 0%, transparent 50%);
-  min-height: 100vh;
-  min-height: 100dvh;
   overflow-x: hidden;
   width: 100%;
   -webkit-text-size-adjust: 100%;

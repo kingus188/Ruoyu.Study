@@ -580,7 +580,7 @@ defineExpose({
 .upload-zone {
   position: relative;
   width: min(320px, 85vw);
-  height: min(420px, 65vh);
+  height: min(420px, 60vh);
   border: 1.5px dashed #dddad6;
   border-radius: 20px;
   background:
