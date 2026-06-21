@@ -408,8 +408,8 @@ const openImageViewer = (item: RecordItem) => {
 }
 
 .category-filter-bar {
-  display: inline-flex;
-  gap: 8px;
+  display: flex;
+  gap: 4px;
   justify-content: center;
   padding: 4px;
   position: relative;
@@ -419,7 +419,14 @@ const openImageViewer = (item: RecordItem) => {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   box-shadow: 0 2px 12px color-mix(in srgb, var(--color-brand) 4%, transparent);
-  align-self: center;
+}
+
+@media (min-width: 768px) {
+  .category-filter-bar {
+    display: inline-flex;
+    gap: 8px;
+    align-self: center;
+  }
 }
 
 .category-slider {
@@ -473,8 +480,15 @@ const openImageViewer = (item: RecordItem) => {
 }
 
 .category-icon {
+  display: none;
   font-size: 15px;
   line-height: 1;
+}
+
+@media (min-width: 768px) {
+  .category-icon {
+    display: inline;
+  }
 }
 
 .category-label {
