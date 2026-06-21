@@ -48,51 +48,9 @@
       </Transition>
 
       <BrandHeader />
-
-      <div class="page-tabs">
-        <button
-          class="tab-btn"
-          :class="{ active: currentTab === 'upload' }"
-          @click="currentTab = 'upload'"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="17 8 12 3 7 8"/>
-            <line x1="12" y1="3" x2="12" y2="15"/>
-          </svg>
-          <span>上传</span>
-        </button>
-        <button
-          class="tab-btn"
-          :class="{ active: currentTab === 'list' }"
-          @click="switchToListTab"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="8" y1="6" x2="21" y2="6"/>
-            <line x1="8" y1="12" x2="21" y2="12"/>
-            <line x1="8" y1="18" x2="21" y2="18"/>
-            <line x1="3" y1="6" x2="3.01" y2="6"/>
-            <line x1="3" y1="12" x2="3.01" y2="12"/>
-            <line x1="3" y1="18" x2="3.01" y2="18"/>
-          </svg>
-          <span>我的</span>
-        </button>
-      </div>
     </div>
 
-    <Transition name="fade-slide" mode="out-in">
-      <div v-if="currentTab === 'upload'" key="upload" class="tab-panel tab-panel-upload">
-        <UploadZone
-          ref="uploadZoneRef"
-          @upload-success="handleUploadSuccess"
-          @need-select-student="openStudentSelector"
-          @view-record-list="switchToListTab"
-        />
-      </div>
-      <div v-else key="list" class="tab-panel tab-panel-list">
-        <RecordList ref="recordListRef" />
-      </div>
-    </Transition>
+    <RecordList ref="recordListRef" @need-select-student="openStudentSelector" />
 
     <LoginDialog />
     <StudentSelector @confirm="handleStudentSelected" />
@@ -123,7 +81,6 @@ import { ref, watch, computed } from 'vue'
 import type { Student } from '@/types'
 import FloatingParticles from './components/FloatingParticles.vue'
 import BrandHeader from './components/BrandHeader.vue'
-import UploadZone from './components/UploadZone.vue'
 import RecordList from './components/RecordList.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import StudentSelector from './components/StudentSelector.vue'
@@ -133,15 +90,12 @@ import { useAuth } from './composables/useAuth'
 const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession, pendingAction, isTeacher, navigateToTeacherPortal, logout } = useAuth()
 const showNoStudentTip = ref(false)
 const tipDismissed = ref(false)
-const currentTab = ref<'upload' | 'list'>('upload')
-const uploadZoneRef = ref<InstanceType<typeof UploadZone> | null>(null)
 const recordListRef = ref<InstanceType<typeof RecordList> | null>(null)
 
 restoreSession()
 
 const handleLogout = () => {
   logout()
-  currentTab.value = 'upload'
 }
 
 const canSwitch = computed(() => {
@@ -167,21 +121,7 @@ const dismissTip = () => {
   tipDismissed.value = true
 }
 
-const handleUploadSuccess = (file: File) => {
-  if (currentTab.value === 'list' && recordListRef.value) {
-    recordListRef.value.refresh?.()
-  }
-}
-
 const handleStudentSelected = (_student: Student) => {
-}
-
-const switchToListTab = () => {
-  if (!isLoggedIn.value) {
-    showLogin('view-list')
-    return
-  }
-  currentTab.value = 'list'
 }
 
 watch(isLoggedIn, (newVal) => {
@@ -189,12 +129,9 @@ watch(isLoggedIn, (newVal) => {
   const action = pendingAction.value
   if (!action) return
 
-  if (action === 'view-list') {
-    currentTab.value = 'list'
-  } else if (action === 'upload') {
-    currentTab.value = 'upload'
+  if (action === 'upload') {
     setTimeout(() => {
-      uploadZoneRef.value?.triggerPendingUpload?.()
+      recordListRef.value?.triggerUpload?.()
     }, 100)
   }
 })
@@ -256,8 +193,8 @@ watch(isLoggedIn, (newVal) => {
   width: 100%;
   max-width: 560px;
   padding: 0 4px;
-  margin-top: max(4px, env(safe-area-inset-top));
-  margin-bottom: 2px;
+  margin-top: max(2px, env(safe-area-inset-top));
+  margin-bottom: 0;
   gap: 8px;
 }
 
@@ -374,81 +311,6 @@ watch(isLoggedIn, (newVal) => {
   .top-bar-btn {
     font-size: 13px;
     padding: 6px 14px;
-  }
-}
-
-.page-tabs {
-  position: relative;
-  display: flex;
-  gap: 8px;
-  padding: 4px;
-  background: color-mix(in srgb, var(--color-surface-elevated) 80%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  box-shadow: var(--shadow-rest);
-  z-index: 10;
-}
-
-.tab-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 0;
-  width: 96px;
-  border: none;
-  background: transparent;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-text-tertiary);
-  cursor: pointer;
-  transition: all 0.3s var(--ease-out-quart);
-  white-space: nowrap;
-}
-
-.tab-btn:hover {
-  color: var(--color-text-secondary);
-  background: color-mix(in srgb, var(--color-surface-subtle) 60%, transparent);
-}
-
-.tab-btn.active {
-  background: var(--color-brand);
-  color: var(--color-surface-elevated);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-brand) 15%, transparent);
-}
-
-.tab-btn svg {
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.tab-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  padding: 0 16px;
-}
-
-.tab-panel-upload {
-  margin-top: 32px;
-  padding-top: 8px;
-}
-
-.tab-panel-list {
-  margin-top: 24px;
-}
-
-@media (min-width: 768px) {
-  .tab-panel-list {
-    margin-top: 0;
-  }
-
-  .tab-panel-upload {
-    margin-top: 16px;
   }
 }
 
