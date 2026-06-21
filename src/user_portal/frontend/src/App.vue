@@ -256,8 +256,8 @@ watch(isLoggedIn, (newVal) => {
   width: 100%;
   max-width: 560px;
   padding: 0 4px;
-  margin-top: max(12px, env(safe-area-inset-top));
-  margin-bottom: 4px;
+  margin-top: max(4px, env(safe-area-inset-top));
+  margin-bottom: 2px;
   gap: 8px;
 }
 
