@@ -11,12 +11,15 @@
             :class="{ clickable: canSwitch }"
             @click="handleStudentBarClick"
           >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
             <span class="top-bar-student-name">{{ selectedStudent?.name }}</span>
-            <svg v-if="canSwitch" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <svg v-if="canSwitch" class="chevron" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="6 9 12 15 18 9"/>
             </svg>
           </div>
-          <div v-else class="top-bar-student top-bar-student--placeholder"></div>
           <div class="top-bar-actions">
             <button
               class="top-bar-btn top-bar-btn--logout"
@@ -27,7 +30,7 @@
                 <polyline points="16 17 21 12 16 7"/>
                 <line x1="21" y1="12" x2="9" y2="12"/>
               </svg>
-              <span>退出登录</span>
+              <span class="btn-label">退出</span>
             </button>
           </div>
         </div>
@@ -191,64 +194,59 @@ const dismissTip = () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: calc(100% - 32px);
-  max-width: 480px;
-  padding: 6px 6px 6px 18px;
-  background: color-mix(in srgb, var(--color-surface-elevated) 85%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--color-border);
-  border-radius: 100px;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-brand) 4%, transparent);
+  width: 100%;
+  max-width: 560px;
+  padding: 0 4px;
   margin-bottom: 8px;
   gap: 8px;
-  transition: all 0.3s var(--ease-out-quart);
-}
-
-.top-bar:hover {
-  background: color-mix(in srgb, var(--color-surface-elevated) 95%, transparent);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-brand) 8%, transparent);
 }
 
 .top-bar-student {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
   flex-shrink: 1;
+  font-size: 13px;
+  color: var(--color-text-secondary);
 }
 
 .top-bar-student.clickable {
   cursor: pointer;
   user-select: none;
+  border-radius: 100px;
+  padding: 4px 10px 4px 6px;
+  transition: background 0.2s var(--ease-out-quart);
+}
+
+.top-bar-student.clickable:hover {
+  background: var(--color-surface-subtle);
 }
 
 .top-bar-student.clickable:active {
   opacity: 0.7;
 }
 
-.top-bar-student--placeholder {
-  flex: 1;
+.top-bar-student svg {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.top-bar-student .chevron {
+  transition: transform 0.2s var(--ease-out-quart);
+}
+
+.top-bar-student.clickable:hover .chevron {
+  color: var(--color-text-tertiary);
+  transform: translateY(2px);
 }
 
 .top-bar-student-name {
-  font-size: 13px;
   font-weight: 600;
   color: var(--color-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.top-bar-student svg {
-  flex-shrink: 0;
-  color: var(--color-text-muted);
-  transition: transform 0.2s var(--ease-out-quart);
-}
-
-.top-bar-student.clickable:hover svg {
-  color: var(--color-text-tertiary);
-  transform: translateY(2px);
 }
 
 .top-bar-actions {
@@ -262,7 +260,7 @@ const dismissTip = () => {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 12px;
+  padding: 5px 10px;
   border: none;
   background: transparent;
   border-radius: 100px;
@@ -271,6 +269,7 @@ const dismissTip = () => {
   cursor: pointer;
   transition: all 0.2s var(--ease-out-quart);
   white-space: nowrap;
+  color: var(--color-text-muted);
 }
 
 .top-bar-btn svg {
@@ -283,10 +282,6 @@ const dismissTip = () => {
   transform: scale(0.97);
 }
 
-.top-bar-btn--logout {
-  color: var(--color-text-muted);
-}
-
 .top-bar-btn--logout:hover {
   color: var(--color-text-tertiary);
   background: var(--color-surface-subtle);
@@ -294,13 +289,17 @@ const dismissTip = () => {
 
 @media (min-width: 768px) {
   .top-bar {
-    padding: 8px 8px 8px 24px;
-    max-width: 520px;
+    max-width: 600px;
+    padding: 0 8px;
     gap: 12px;
   }
 
-  .top-bar-student-name {
+  .top-bar-student {
     font-size: 14px;
+  }
+
+  .top-bar-student.clickable {
+    padding: 5px 14px 5px 8px;
   }
 
   .top-bar-btn {
