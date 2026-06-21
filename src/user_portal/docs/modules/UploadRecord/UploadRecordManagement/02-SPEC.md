@@ -63,9 +63,13 @@
 
 ### AC-FR-05：删除单张图片
 
-- **Given** 记录和图片索引存在
+- **Given** 记录状态为 returned，记录和图片索引存在
 - **When** 调用 DELETE /api/upload-record/{id}/image/{imageIndex}?studentId={id}
 - **Then** 返回 200，包含 success、message、recordDeleted、imageCount
+
+- **Given** 记录状态为 pending/processing/completed
+- **When** 用户在详情界面查看图片
+- **Then** 不显示删除按钮，不允许删除图片
 
 - **Given** 删除后记录无图片
 - **When** 删除最后一张图片
@@ -73,9 +77,13 @@
 
 ### AC-FR-06：追加图片
 
-- **Given** 记录存在，partIds 非空且格式合法
+- **Given** 记录状态为 returned，partIds 非空且格式合法
 - **When** 调用 POST /api/upload-record/{id}/append-images
 - **Then** 返回 200，包含 success、imageCount、duplicates
+
+- **Given** 记录状态为 pending/processing/completed
+- **When** 用户在详情界面查看
+- **Then** 不显示追加图片按钮，不允许追加图片
 
 - **Given** 记录不存在
 - **When** 调用 POST /api/upload-record/{id}/append-images

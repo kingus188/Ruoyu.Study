@@ -32,6 +32,21 @@
       </div>
     </div>
 
+    <!-- Login prompt (when not logged in, pending tab) -->
+    <div v-if="!isLoggedIn" class="login-prompt-zone">
+      <div class="login-prompt-card" @click="showLogin()">
+        <svg class="login-prompt-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+        <div class="login-prompt-text">
+          点击查看
+          <span class="login-prompt-hint">登录后查看待审核记录</span>
+        </div>
+      </div>
+    </div>
+
+    <template v-else>
     <div class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent && activeCategory !== 'pending'" class="stats-student">· {{ selectedStudent.name }}</span>
@@ -105,6 +120,7 @@
         </svg>
       </button>
     </div>
+    </template>
 
     <ImagePreview
       v-model:visible="showImagePreview"
@@ -136,8 +152,8 @@ interface CategoryFilter {
   icon: string
 }
 
-const { selectedStudent, apiFetch, resolveImageUrl, teacherSubjects, selectedSubject, setSelectedSubject } = useAuth()
-const { enumOptions } = useEnumOptions()
+const { isLoggedIn, selectedStudent, apiFetch, resolveImageUrl, teacherSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
+const { enumOptions, loadEnumOptions } = useEnumOptions()
 
 const recordList = ref<RecordItem[]>([])
 const isLoading = ref(false)
@@ -195,7 +211,9 @@ const handleResize = () => {
 
 onMounted(() => {
   window.addEventListener('resize', handleResize)
-  loadRecords()
+  if (isLoggedIn.value) {
+    loadRecords()
+  }
 })
 
 onUnmounted(() => {
@@ -231,12 +249,23 @@ watch(selectedStudent, () => {
   loadRecords()
 })
 
+watch(isLoggedIn, async (newVal) => {
+  if (newVal) {
+    await loadEnumOptions()
+    loadRecords()
+  }
+})
+
 watch(selectedSubject, () => {
   currentPage.value = 1
   loadRecords()
 })
 
 const setCategory = (category: string) => {
+  if (!isLoggedIn.value) {
+    showLogin()
+    return
+  }
   activeCategory.value = category
   currentPage.value = 1
   loadRecords()
@@ -379,8 +408,8 @@ const openImageViewer = (item: RecordItem) => {
 }
 
 .category-filter-bar {
-  display: inline-flex;
-  gap: 8px;
+  display: flex;
+  gap: 4px;
   justify-content: center;
   padding: 4px;
   position: relative;
@@ -390,7 +419,14 @@ const openImageViewer = (item: RecordItem) => {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   box-shadow: 0 2px 12px color-mix(in srgb, var(--color-brand) 4%, transparent);
-  align-self: center;
+}
+
+@media (min-width: 768px) {
+  .category-filter-bar {
+    display: inline-flex;
+    gap: 8px;
+    align-self: center;
+  }
 }
 
 .category-slider {
@@ -409,10 +445,10 @@ const openImageViewer = (item: RecordItem) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  flex: none;
-  min-width: 100px;
-  padding: 10px 20px;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  padding: 10px 8px;
   border: none;
   background: transparent;
   border-radius: var(--radius-md);
@@ -426,6 +462,15 @@ const openImageViewer = (item: RecordItem) => {
   z-index: 2;
 }
 
+@media (min-width: 768px) {
+  .category-btn {
+    flex: none;
+    min-width: 100px;
+    padding: 10px 20px;
+    gap: 6px;
+  }
+}
+
 .category-btn:hover {
   color: var(--color-text-secondary);
 }
@@ -435,8 +480,15 @@ const openImageViewer = (item: RecordItem) => {
 }
 
 .category-icon {
+  display: none;
   font-size: 15px;
   line-height: 1;
+}
+
+@media (min-width: 768px) {
+  .category-icon {
+    display: inline;
+  }
 }
 
 .category-label {
@@ -671,5 +723,85 @@ const openImageViewer = (item: RecordItem) => {
 .content-fade-leave-to {
   opacity: 0;
   transform: translateY(-6px);
+}
+
+.login-prompt-zone {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding: 20px 0;
+}
+
+.login-prompt-card {
+  position: relative;
+  width: min(320px, 85vw);
+  height: min(420px, 60vh);
+  border: 1.5px dashed var(--color-border-hover);
+  border-radius: var(--radius-xl);
+  background:
+    radial-gradient(circle at 20% 80%, color-mix(in srgb, var(--color-border) 40%, transparent) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, color-mix(in srgb, var(--color-surface-subtle) 60%, transparent) 0%, transparent 50%),
+    linear-gradient(145deg, var(--color-surface-elevated) 0%, var(--color-surface) 60%, var(--color-surface-subtle) 100%);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 32px;
+  transition: all 0.4s var(--ease-out-quart);
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.login-prompt-card:hover {
+  border-color: var(--color-border-hover);
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-hover);
+}
+
+.login-prompt-card:active {
+  transform: scale(0.98);
+}
+
+.login-prompt-icon {
+  width: 56px;
+  height: 56px;
+  stroke: var(--color-text-muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: all 0.4s var(--ease-out-quart);
+}
+
+@media (min-width: 768px) {
+  .login-prompt-icon {
+    width: 64px;
+    height: 64px;
+  }
+}
+
+.login-prompt-card:hover .login-prompt-icon {
+  stroke: var(--color-text-tertiary);
+  transform: translateY(-4px);
+}
+
+.login-prompt-text {
+  text-align: center;
+  color: var(--color-text-tertiary);
+  font-size: 14px;
+  line-height: 1.8;
+  font-weight: 400;
+  transition: color 0.3s var(--ease-out-quart);
+}
+
+.login-prompt-card:hover .login-prompt-text {
+  color: var(--color-text-secondary);
+}
+
+.login-prompt-hint {
+  display: block;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-top: 6px;
 }
 </style>

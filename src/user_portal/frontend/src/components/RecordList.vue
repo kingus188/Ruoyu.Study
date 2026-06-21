@@ -222,7 +222,7 @@ interface CategoryFilter {
   icon: string
 }
 
-const { selectedStudent, apiFetch } = useAuth()
+const { isLoggedIn, selectedStudent, apiFetch, showLogin } = useAuth()
 const { showToast } = useToast()
 
 const recordList = ref<RecordItem[]>([])
@@ -372,6 +372,10 @@ watch(selectedSubject, () => {
 })
 
 const setCategory = (category: string) => {
+  if (!isLoggedIn.value && category !== 'upload') {
+    showLogin('view-list')
+    return
+  }
   activeCategory.value = category
   currentPage.value = 1
   selectedSubject.value = null
@@ -807,8 +811,8 @@ const handleDetailDelete = (record: RecordItem) => {
 }
 
 .category-filter-bar {
-  display: inline-flex;
-  gap: 8px;
+  display: flex;
+  gap: 4px;
   justify-content: center;
   padding: 4px;
   position: relative;
@@ -818,7 +822,14 @@ const handleDetailDelete = (record: RecordItem) => {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-rest);
-  align-self: center;
+}
+
+@media (min-width: 768px) {
+  .category-filter-bar {
+    display: inline-flex;
+    gap: 8px;
+    align-self: center;
+  }
 }
 
 .category-slider {
@@ -837,10 +848,10 @@ const handleDetailDelete = (record: RecordItem) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  flex: none;
-  min-width: 100px;
-  padding: 10px 20px;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  padding: 10px 8px;
   border: none;
   background: transparent;
   border-radius: var(--radius-md);
@@ -854,6 +865,15 @@ const handleDetailDelete = (record: RecordItem) => {
   z-index: 2;
 }
 
+@media (min-width: 768px) {
+  .category-btn {
+    flex: none;
+    min-width: 100px;
+    padding: 10px 20px;
+    gap: 6px;
+  }
+}
+
 .category-btn:hover {
   color: var(--color-text-secondary);
 }
@@ -863,8 +883,15 @@ const handleDetailDelete = (record: RecordItem) => {
 }
 
 .category-icon {
+  display: none;
   font-size: 15px;
   line-height: 1;
+}
+
+@media (min-width: 768px) {
+  .category-icon {
+    display: inline;
+  }
 }
 
 .category-label {

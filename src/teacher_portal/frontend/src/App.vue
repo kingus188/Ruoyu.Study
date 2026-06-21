@@ -37,31 +37,7 @@
       <BrandHeader />
     </div>
 
-    <Transition name="fade-slide" mode="out-in">
-      <div v-if="!isLoggedIn" key="login-prompt" class="login-prompt">
-        <div class="prompt-card">
-          <div class="prompt-icon">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
-              <line x1="8" y1="21" x2="16" y2="21"/>
-              <line x1="12" y1="17" x2="12" y2="21"/>
-            </svg>
-          </div>
-          <h2 class="prompt-title">教师登录</h2>
-          <p class="prompt-desc">登录后访问教师专属功能</p>
-          <button class="login-prompt-btn" @click="showLogin()">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-            </svg>
-            <span>登录</span>
-          </button>
-        </div>
-      </div>
-      <div v-else key="list" class="tab-panel">
-        <RecordList ref="recordListRef" />
-      </div>
-    </Transition>
+    <RecordList ref="recordListRef" />
 
     <LoginDialog />
     <StudentSelector @confirm="handleStudentSelected" />
@@ -306,94 +282,6 @@ const dismissTip = () => {
   .top-bar-btn {
     font-size: 13px;
     padding: 6px 14px;
-  }
-}
-
-.tab-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  padding: 0 16px;
-  margin-top: 0;
-}
-
-.login-prompt {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  width: 100%;
-  flex: 1;
-}
-
-.prompt-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 40px 32px;
-  text-align: center;
-  background: var(--color-surface-elevated);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-rest);
-  width: 100%;
-  max-width: 360px;
-}
-
-.prompt-icon {
-  color: var(--color-text-muted);
-  margin-bottom: 4px;
-}
-
-.prompt-title {
-  font-size: 20px;
-  color: var(--color-text-primary);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.prompt-desc {
-  font-size: 13px;
-  color: var(--color-text-muted);
-  margin-bottom: 8px;
-  line-height: 1.5;
-}
-
-.login-prompt-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 48px;
-  padding: 0 40px;
-  background: var(--color-brand);
-  color: var(--color-surface-elevated);
-  border: none;
-  border-radius: var(--radius-md);
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.35s var(--ease-out-expo);
-  letter-spacing: 0.02em;
-  -webkit-tap-highlight-color: transparent;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-brand) 8%, transparent);
-  margin-top: 4px;
-}
-
-.login-prompt-btn:active {
-  transform: scale(0.97);
-  box-shadow: var(--shadow-active);
-  transition-duration: 0.1s;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .login-prompt-btn:hover {
-    background: var(--color-brand-light);
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-hover);
   }
 }
 
