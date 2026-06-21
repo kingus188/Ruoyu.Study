@@ -19,6 +19,7 @@
 - **Given** studentId 非空，Mistake Service 可用
 - **When** 调用 GET /api/mistake/list?studentId={id}&page=1&pageSize=10
 - **Then** 返回 200，包含分页数据，每条错题含 id、subject、grade、type、thumbnailUrl、imageUrl
+- **注意**：subject 和 grade 查询参数使用数字编码（1-9 / 1-12），与 teacher_portal 保持一致
 - **注意**：列表不显示状态标签（错题本中所有错题均为 Confirmed 状态，状态标签多余）
 - **注意**：当 description 为空时，不显示"暂无描述"文字
 

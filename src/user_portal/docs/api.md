@@ -320,8 +320,8 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 | studentId | string | 是 | 学生 ID |
 | page | int | 否 | 页码，默认 1 |
 | pageSize | int | 否 | 每页数量，默认 10，最大 50 |
-| subject | string | 否 | 科目 |
-| grade | string | 否 | 年级 |
+| subject | int | 否 | 科目编码（1-9），如 1=语文、2=数学 |
+| grade | int | 否 | 年级编码（1-12），如 7=初一、8=初二 |
 
 **响应示例**:
 
