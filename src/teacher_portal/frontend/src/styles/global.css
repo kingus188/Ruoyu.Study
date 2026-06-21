@@ -76,6 +76,7 @@ body {
   min-height: 100dvh;
   position: relative;
   padding-top: max(24px, 4vh);
+  padding-bottom: 40px;
   padding-bottom: max(40px, env(safe-area-inset-bottom));
   gap: 0;
 }
@@ -86,12 +87,6 @@ body {
     padding-top: max(24px, 4vh);
     padding-bottom: 40px;
     gap: 0;
-  }
-}
-
-@supports (padding-bottom: env(safe-area-inset-bottom)) {
-  body {
-    padding-bottom: env(safe-area-inset-bottom);
   }
 }
 

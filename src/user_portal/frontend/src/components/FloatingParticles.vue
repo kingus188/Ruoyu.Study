@@ -77,6 +77,8 @@ const particleStyle = (particle: Particle): Record<string, string> => ({
 <style scoped>
 .floating-particles {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
