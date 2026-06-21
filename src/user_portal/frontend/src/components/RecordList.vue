@@ -841,10 +841,10 @@ const handleDetailDelete = (record: RecordItem) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  flex: none;
-  min-width: 100px;
-  padding: 10px 20px;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  padding: 10px 8px;
   border: none;
   background: transparent;
   border-radius: var(--radius-md);
@@ -856,6 +856,15 @@ const handleDetailDelete = (record: RecordItem) => {
   white-space: nowrap;
   position: relative;
   z-index: 2;
+}
+
+@media (min-width: 768px) {
+  .category-btn {
+    flex: none;
+    min-width: 100px;
+    padding: 10px 20px;
+    gap: 6px;
+  }
 }
 
 .category-btn:hover {
