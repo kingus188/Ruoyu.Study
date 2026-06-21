@@ -594,44 +594,47 @@ public class MistakeController : ControllerBase
                 new IdRequest { Id = id },
                 cancellationToken: cancellationToken);
 
-            var detail = new MistakeItemReviewDetail
+            var firstRegion = grpcResponse.SourceRegions.FirstOrDefault();
+            var imageUrls = grpcResponse.SourceRegions
+                .Select(r => $"/api/image?path={Uri.EscapeDataString(r.SourceImagePath)}&size=large")
+                .ToList();
+            var thumbnailUrls = grpcResponse.SourceRegions
+                .Select(r => $"/api/image?path={Uri.EscapeDataString(r.SourceImagePath)}&size=small")
+                .ToList();
+
+            var data = new
             {
-                Id = grpcResponse.Id,
-                StudentId = grpcResponse.StudentId,
-                Subject = grpcResponse.Subject,
-                SubjectName = Mappings.SubjectToName(grpcResponse.Subject),
-                Grade = grpcResponse.Grade,
-                GradeName = Mappings.GradeToName(grpcResponse.Grade),
-                SourceUploadId = grpcResponse.SourceUploadId,
-                SourceRegions = grpcResponse.SourceRegions.Select(r => new SourceRegionItem
+                id = grpcResponse.Id,
+                studentId = grpcResponse.StudentId,
+                subject = grpcResponse.Subject,
+                grade = grpcResponse.Grade,
+                rootCause = grpcResponse.RootCause,
+                sourceUploadId = grpcResponse.SourceUploadId,
+                reviewStatus = (int)grpcResponse.ReviewStatus,
+                type = grpcResponse.Type,
+                createdAt = grpcResponse.CreatedAt,
+                imageUrl = firstRegion != null
+                    ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=medium"
+                    : null,
+                thumbnailUrl = firstRegion != null
+                    ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=small"
+                    : null,
+                imageUrls,
+                thumbnailUrls,
+                sourceRegions = grpcResponse.SourceRegions.Select(r => new
                 {
-                    SourceImagePath = r.SourceImagePath,
-                    BoundingBox = r.BoundingBox != null
-                        ? new BoundingBoxItem
-                        {
-                            X1 = r.BoundingBox.X1,
-                            Y1 = r.BoundingBox.Y1,
-                            X2 = r.BoundingBox.X2,
-                            Y2 = r.BoundingBox.Y2
-                        }
-                        : null
-                }).ToList(),
-                ReviewStatus = (int)grpcResponse.ReviewStatus,
-                ReviewStatusName = Mappings.ReviewStatusToName((int)grpcResponse.ReviewStatus),
-                ReviewerId = grpcResponse.ReviewerId,
-                ReviewedAt = grpcResponse.ReviewedAt,
-                RootCause = grpcResponse.RootCause,
-                Type = grpcResponse.Type,
-                ErrorTypeName = Mappings.ErrorTypeToName(grpcResponse.Type),
-                CreatedAt = grpcResponse.CreatedAt,
+                    sourceImagePath = r.SourceImagePath,
+                    boundingBox = r.BoundingBox != null ? new
+                    {
+                        x1 = r.BoundingBox.X1,
+                        y1 = r.BoundingBox.Y1,
+                        x2 = r.BoundingBox.X2,
+                        y2 = r.BoundingBox.Y2
+                    } : null
+                }).ToList()
             };
 
-            return Ok(new UploadReviewDetailResponse
-            {
-                Success = true,
-                SourceUploadId = grpcResponse.SourceUploadId,
-                Items = new List<MistakeItemReviewDetail> { detail },
-            });
+            return Ok(new { success = true, data });
         }
         catch (RpcException ex)
         {

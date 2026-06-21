@@ -201,7 +201,8 @@ const loadDetail = async (id: string) => {
     } else {
       showToast(result.message || '加载详情失败', 'warning')
     }
-  } catch {
+  } catch (e) {
+    console.error('Failed to load mistake detail:', e)
     showToast('加载详情失败，请重试', 'warning')
   } finally {
     loading.value = false
@@ -263,7 +264,8 @@ const submitReview = async (reviewStatus: number) => {
     } else {
       showToast(result.message || '操作失败', 'warning')
     }
-  } catch {
+  } catch (e) {
+    console.error('Failed to submit review action:', e)
     showToast('操作失败，请重试', 'warning')
   } finally {
     isSubmitting.value = false
