@@ -159,15 +159,15 @@ const formatMeta = (student: Student): string => {
   padding: 16px;
   background: var(--color-surface);
   border: 1.5px solid var(--color-border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
   position: relative;
 }
 
 .student-card:hover {
   border-color: var(--color-border-hover);
-  box-shadow: 0 8px 20px -6px rgba(30, 41, 59, 0.06);
+  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--color-brand) 6%, transparent);
 }
 
 .student-card.active {
@@ -198,12 +198,12 @@ const formatMeta = (student: Student): string => {
   font-weight: 600;
   color: var(--color-text-secondary);
   flex-shrink: 0;
-  transition: all 0.3s ease;
+  transition: all 0.3s var(--ease-out-quart);
 }
 
 .student-card.active .student-avatar {
   background: var(--color-brand);
-  color: #ffffff;
+  color: var(--color-surface-elevated);
 }
 
 .student-info {
@@ -257,14 +257,14 @@ const formatMeta = (student: Student): string => {
   height: 28px;
   border-radius: 50%;
   background: var(--color-brand);
-  color: #ffffff;
+  color: var(--color-surface-elevated);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   opacity: 0;
   transform: scale(0.6);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
 }
 
 .check-icon.visible {
@@ -281,20 +281,20 @@ const formatMeta = (student: Student): string => {
   flex: 1;
   height: 48px;
   background: var(--color-brand);
-  color: #ffffff;
+  color: var(--color-surface-elevated);
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
   letter-spacing: 0.05em;
 }
 
 .confirm-btn:hover:not(:disabled) {
   background: var(--color-brand-light);
   transform: translateY(-2px);
-  box-shadow: 0 10px 24px -5px rgba(30, 41, 59, 0.2);
+  box-shadow: 0 10px 24px -5px color-mix(in srgb, var(--color-brand) 20%, transparent);
 }
 
 .confirm-btn:active:not(:disabled) {
@@ -312,11 +312,11 @@ const formatMeta = (student: Student): string => {
   background: var(--color-surface);
   color: var(--color-text-secondary);
   border: 1.5px solid var(--color-border-hover);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
   letter-spacing: 0.05em;
   white-space: nowrap;
 }

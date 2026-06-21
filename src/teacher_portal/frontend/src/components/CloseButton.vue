@@ -19,9 +19,9 @@ defineEmits<{
 
 <style scoped>
 .close-btn {
-  position: relative;
-  top: auto;
-  right: auto;
+  position: absolute;
+  top: 4px;
+  right: 4px;
   width: 32px;
   height: 32px;
   border: none;
@@ -33,7 +33,6 @@ defineEmits<{
   justify-content: center;
   transition: all 0.3s var(--ease-out-expo);
   color: var(--color-text-tertiary);
-  flex-shrink: 0;
 }
 
 .close-btn:active {
@@ -50,14 +49,14 @@ defineEmits<{
 }
 
 .close-btn.floating {
-  background: rgba(255, 255, 255, 0.9);
+  background: color-mix(in srgb, var(--color-surface-elevated) 90%, transparent);
   backdrop-filter: blur(12px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-text-primary) 8%, transparent);
   z-index: 10;
 }
 
 .close-btn.floating:hover {
-  background: #ffffff;
+  background: var(--color-surface-elevated);
   transform: scale(1.05);
 }
 </style>

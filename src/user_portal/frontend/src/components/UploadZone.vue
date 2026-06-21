@@ -581,13 +581,13 @@ defineExpose({
   position: relative;
   width: min(320px, 85vw);
   height: min(420px, 60vh);
-  border: 1.5px dashed #dddad6;
-  border-radius: 20px;
+  border: 1.5px dashed var(--color-border-hover);
+  border-radius: var(--radius-xl);
   background:
-    radial-gradient(circle at 20% 80%, rgba(231, 229, 228, 0.4) 0%, transparent 50%),
-    radial-gradient(circle at 80% 20%, rgba(245, 245, 244, 0.6) 0%, transparent 50%),
-    linear-gradient(145deg, #ffffff 0%, #fafaf9 60%, #f5f5f4 100%);
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    radial-gradient(circle at 20% 80%, color-mix(in srgb, var(--color-border) 40%, transparent) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, color-mix(in srgb, var(--color-surface-subtle) 60%, transparent) 0%, transparent 50%),
+    linear-gradient(145deg, var(--color-surface-elevated) 0%, var(--color-surface) 60%, var(--color-surface-subtle) 100%);
+  transition: all 0.4s var(--ease-out-quart);
   cursor: pointer;
   overflow: hidden;
   -webkit-touch-callout: none;
@@ -598,17 +598,17 @@ defineExpose({
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(168, 162, 158, 0.08) 0%, transparent 60%);
+  background: radial-gradient(circle at var(--mouse-x, 50%) var(--mouse-y, 50%), color-mix(in srgb, var(--color-text-muted) 8%, transparent) 0%, transparent 60%);
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.3s var(--ease-out-quart);
   pointer-events: none;
 }
 
 .upload-zone.dragging {
-  border-color: #a8a29e;
-  background: #f5f5f4;
+  border-color: var(--color-text-muted);
+  background: var(--color-surface-subtle);
   transform: scale(1.03);
-  box-shadow: 0 0 0 4px rgba(168, 162, 158, 0.1), 0 16px 40px -12px rgba(68, 64, 60, 0.08);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-text-muted) 10%, transparent), var(--shadow-hover);
 }
 
 .upload-zone.dragging::before {
@@ -618,15 +618,15 @@ defineExpose({
 @media (hover: none) {
   .upload-zone:active {
     transform: scale(0.98);
-    background: #f5f5f4;
+    background: var(--color-surface-subtle);
   }
 }
 
 @media (hover: hover) {
   .upload-zone:hover {
-    border-color: #c4bfb9;
+    border-color: var(--color-border-hover);
     transform: translateY(-4px);
-    box-shadow: 0 16px 40px -12px rgba(68, 64, 60, 0.06);
+    box-shadow: var(--shadow-hover);
   }
   .upload-zone:hover::before {
     opacity: 1;
@@ -651,10 +651,10 @@ defineExpose({
 .upload-icon {
   width: 56px;
   height: 56px;
-  stroke: #a8a29e;
+  stroke: var(--color-text-muted);
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.4s var(--ease-out-quart);
 }
 
 @media (min-width: 768px) {
@@ -665,36 +665,36 @@ defineExpose({
 }
 
 .upload-zone:hover .upload-icon {
-  stroke: #8c857e;
+  stroke: var(--color-text-tertiary);
   transform: translateY(-4px);
 }
 
 .upload-zone.dragging .upload-icon {
-  stroke: #78716c;
+  stroke: var(--color-text-secondary);
   transform: translateY(-6px) scale(1.05);
 }
 
 .upload-text {
   text-align: center;
-  color: #78716c;
+  color: var(--color-text-tertiary);
   font-size: 14px;
   line-height: 1.8;
   font-weight: 400;
-  transition: color 0.3s ease;
+  transition: color 0.3s var(--ease-out-quart);
 }
 
 .upload-zone:hover .upload-text {
-  color: #57534e;
+  color: var(--color-text-secondary);
 }
 
 .upload-zone.dragging .upload-text {
-  color: #57534e;
+  color: var(--color-text-secondary);
 }
 
 .upload-hint {
   display: block;
   font-size: 12px;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   margin-top: 6px;
 }
 
@@ -725,20 +725,20 @@ defineExpose({
 .count-bar-track {
   flex: 1;
   height: 6px;
-  background: #f5f5f4;
+  background: var(--color-surface-subtle);
   border-radius: 100px;
   overflow: hidden;
 }
 
 .count-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #a8a29e, #57534e);
+  background: linear-gradient(90deg, var(--color-text-muted), var(--color-text-secondary));
   border-radius: 100px;
-  transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: width 0.5s var(--ease-out-quart);
 }
 
 .count-bar-fill.full {
-  background: linear-gradient(90deg, #f87171, #dc2626);
+  background: linear-gradient(90deg, var(--color-accent-red-border), var(--color-accent-red));
 }
 
 .count-bar-label {
@@ -747,28 +747,28 @@ defineExpose({
   gap: 2px;
   font-size: 13px;
   font-weight: 500;
-  color: #78716c;
+  color: var(--color-text-tertiary);
   white-space: nowrap;
 }
 
 .count-current {
-  color: #44403c;
+  color: var(--color-text-primary);
   font-weight: 600;
 }
 
 .count-separator {
-  color: #a8a29e;
+  color: var(--color-text-muted);
 }
 
 .count-max {
-  color: #a8a29e;
+  color: var(--color-text-muted);
 }
 
 .count-full-tag {
   margin-left: 6px;
   padding: 2px 8px;
-  background: #fef2f2;
-  color: #dc2626;
+  background: var(--color-accent-red-bg);
+  color: var(--color-accent-red);
   font-size: 11px;
   font-weight: 500;
   border-radius: 100px;
@@ -789,35 +789,35 @@ defineExpose({
 .btn-secondary,
 .btn-primary {
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
   border: none;
   flex: 1;
   letter-spacing: 0.02em;
 }
 
 .btn-secondary {
-  background: #f5f5f4;
-  color: #57534e;
-  border: 1px solid #e7e5e4;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
 }
 
 .btn-secondary:hover {
-  background: #e7e5e4;
+  background: var(--color-border);
 }
 
 .btn-primary {
-  background: #44403c;
-  color: #ffffff;
+  background: var(--color-brand);
+  color: var(--color-surface-elevated);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #57534e;
+  background: var(--color-brand-light);
   transform: translateY(-1px);
-  box-shadow: 0 8px 20px -5px rgba(68, 64, 60, 0.2);
+  box-shadow: 0 8px 20px -5px color-mix(in srgb, var(--color-brand) 20%, transparent);
 }
 
 .btn-primary:disabled {
@@ -830,24 +830,24 @@ defineExpose({
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
+  background: var(--color-accent-red-bg);
+  border: 1px solid var(--color-accent-red-border);
   border-radius: 10px;
   font-size: 12px;
-  color: #991b1b;
+  color: var(--color-accent-red);
 }
 
 .duplicate-banner svg {
   flex-shrink: 0;
-  color: #dc2626;
+  color: var(--color-accent-red);
 }
 
 .success-state-enter-active {
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.4s var(--ease-out-quart);
 }
 
 .success-state-leave-active {
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
 }
 
 .success-state-enter-from {
@@ -862,7 +862,7 @@ defineExpose({
 
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 0.3s var(--ease-out-quart);
 }
 
 .fade-enter-from,

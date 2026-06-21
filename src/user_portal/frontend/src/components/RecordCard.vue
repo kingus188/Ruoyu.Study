@@ -189,46 +189,46 @@ const handleDelete = () => {
   display: flex;
   gap: 14px;
   padding: 14px;
-  background: #ffffff;
-  border: 1px solid #e7e5e4;
-  border-radius: 16px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
   position: relative;
-  box-shadow: 0 1px 2px rgba(68, 64, 60, 0.04), 0 4px 8px rgba(68, 64, 60, 0.02);
+  box-shadow: var(--shadow-rest);
 }
 
 .record-card:hover {
-  border-color: #d6d3d1;
+  border-color: var(--color-border-hover);
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px -6px rgba(68, 64, 60, 0.08), 0 2px 4px rgba(68, 64, 60, 0.04);
+  box-shadow: var(--shadow-hover);
 }
 
 .record-card.status-processing {
-  border-color: #e7e5e4;
-  background: #fafaf9;
+  border-color: var(--color-border);
+  background: var(--color-surface);
 }
 
 .record-card.status-failed,
 .record-card.status-returned {
-  border-color: #fed7aa;
-  background: #fff7ed;
+  border-color: var(--color-accent-orange-border);
+  background: var(--color-accent-orange-bg);
 }
 
 .record-card.status-failed:hover,
 .record-card.status-returned:hover {
-  border-color: #fdba74;
-  box-shadow: 0 8px 24px -6px rgba(194, 65, 12, 0.08);
+  border-color: var(--color-accent-orange-border);
+  box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--color-accent-orange) 8%, transparent);
 }
 
 .record-card.status-pending {
-  border-color: #bfdbfe;
-  background: #eff6ff;
+  border-color: var(--color-accent-blue-border);
+  background: var(--color-accent-blue-bg);
 }
 
 .record-card.status-pending:hover {
-  border-color: #93c5fd;
-  box-shadow: 0 8px 24px -6px rgba(29, 78, 216, 0.08);
+  border-color: var(--color-accent-blue-border);
+  box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--color-accent-blue) 8%, transparent);
 }
 
 .card-image {
@@ -238,7 +238,7 @@ const handleDelete = () => {
   border-radius: 14px;
   overflow: hidden;
   flex-shrink: 0;
-  background: #f5f5f4;
+  background: var(--color-surface-subtle);
 }
 
 .card-image img {
@@ -246,7 +246,7 @@ const handleDelete = () => {
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.3s ease;
+  transition: transform 0.3s var(--ease-out-quart);
 }
 
 .record-card:hover .card-image img {
@@ -264,13 +264,13 @@ const handleDelete = () => {
 }
 
 .card-task-icon.vocabulary {
-  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
-  border: 1px solid #bbf7d0;
+  background: linear-gradient(135deg, var(--color-accent-green-bg) 0%, color-mix(in srgb, var(--color-accent-green) 8%, var(--color-accent-green-bg)) 100%);
+  border: 1px solid var(--color-accent-green-border);
 }
 
 .card-task-icon.homework-task {
-  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-  border: 1px solid #bfdbfe;
+  background: linear-gradient(135deg, var(--color-accent-blue-bg) 0%, color-mix(in srgb, var(--color-accent-blue) 8%, var(--color-accent-blue-bg)) 100%);
+  border: 1px solid var(--color-accent-blue-border);
 }
 
 .card-task-icon.default {
@@ -291,10 +291,10 @@ const handleDelete = () => {
   align-items: center;
   gap: 2px;
   padding: 2px 6px;
-  background: rgba(68, 64, 60, 0.7);
+  background: color-mix(in srgb, var(--color-brand) 70%, transparent);
   backdrop-filter: blur(4px);
   border-radius: 6px;
-  color: #ffffff;
+  color: var(--color-surface-elevated);
   font-size: 11px;
   font-weight: 500;
 }
@@ -307,10 +307,10 @@ const handleDelete = () => {
   align-items: center;
   gap: 4px;
   padding: 3px 8px;
-  background: rgba(68, 64, 60, 0.75);
+  background: color-mix(in srgb, var(--color-brand) 75%, transparent);
   backdrop-filter: blur(6px);
   border-radius: 6px;
-  color: #ffffff;
+  color: var(--color-surface-elevated);
   font-size: 10px;
   font-weight: 500;
 }
@@ -319,12 +319,12 @@ const handleDelete = () => {
   width: 10px;
   height: 10px;
   border: 1.5px solid rgba(255, 255, 255, 0.3);
-  border-top-color: #ffffff;
+  border-top-color: var(--color-surface-elevated);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: globalSpin 0.8s linear infinite;
 }
 
-@keyframes spin {
+@keyframes globalSpin {
   to { transform: rotate(360deg); }
 }
 
@@ -348,24 +348,24 @@ const handleDelete = () => {
   align-items: center;
   gap: 4px;
   padding: 3px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 600;
 }
 
-.status-tag.processing { background: #f3f4f6; color: #6b7280; }
-.status-tag.mistake { background: #f0fdf4; color: #15803d; }
-.status-tag.homework { background: #eff6ff; color: #1d4ed8; }
-.status-tag.failed { background: #fef2f2; color: #dc2626; }
-.status-tag.returned { background: #fff7ed; color: #c2410c; }
-.status-tag.pending { background: #eff6ff; color: #2563eb; }
-.status-tag.task { background: #eff6ff; color: #1d4ed8; }
-.status-tag.default { background: #f5f5f4; color: #57534e; }
+.status-tag.processing { background: var(--color-surface-subtle); color: var(--color-text-muted); }
+.status-tag.mistake { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
+.status-tag.homework { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
+.status-tag.failed { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
+.status-tag.returned { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); }
+.status-tag.pending { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
+.status-tag.task { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
+.status-tag.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); }
 
 .upload-time {
   font-size: 11px;
-  color: #a8a29e;
-  background: rgba(250, 250, 249, 0.8);
+  color: var(--color-text-muted);
+  background: var(--color-surface);
   padding: 2px 6px;
   border-radius: 6px;
   flex-shrink: 0;
@@ -378,7 +378,7 @@ const handleDelete = () => {
 
 .record-comments {
   font-size: 13px;
-  color: #57534e;
+  color: var(--color-text-secondary);
   line-height: 1.6;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -387,7 +387,7 @@ const handleDelete = () => {
 }
 
 .record-card.status-failed .record-comments {
-  color: #991b1b;
+  color: var(--color-accent-red);
 }
 
 .card-actions {
@@ -404,11 +404,11 @@ const handleDelete = () => {
   justify-content: center;
   gap: 4px;
   padding: 6px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
   border: none;
 }
 
@@ -417,35 +417,35 @@ const handleDelete = () => {
 }
 
 .action-btn.view {
-  background: #f5f5f4;
-  color: #57534e;
-  border: 1px solid #e7e5e4;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
 }
 
 .action-btn.view:hover {
-  background: #e7e5e4;
+  background: var(--color-border);
 }
 
 .action-btn.reupload {
-  background: #fff7ed;
-  color: #c2410c;
-  border: 1px solid #fed7aa;
+  background: var(--color-accent-orange-bg);
+  color: var(--color-accent-orange);
+  border: 1px solid var(--color-accent-orange-border);
 }
 
 .action-btn.reupload:hover {
-  background: #ffedd5;
+  background: color-mix(in srgb, var(--color-accent-orange) 8%, var(--color-accent-orange-bg));
 }
 
 .action-btn.delete {
   background: transparent;
-  color: #a8a29e;
+  color: var(--color-text-muted);
   border: 1px solid transparent;
 }
 
 .action-btn.delete:hover {
-  background: #fef2f2;
-  color: #dc2626;
-  border-color: #fecaca;
+  background: var(--color-accent-red-bg);
+  color: var(--color-accent-red);
+  border-color: var(--color-accent-red-border);
 }
 
 @media (max-width: 480px) {
@@ -476,7 +476,7 @@ const handleDelete = () => {
   .card-task-icon {
     width: 108px;
     height: 108px;
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
   }
 }
 
@@ -496,14 +496,14 @@ const handleDelete = () => {
   border: 1px solid transparent;
 }
 
-.subject-pill.math { background: #eff6ff; color: #1d4ed8; border-color: #dbeafe; }
-.subject-pill.chinese { background: #fefce8; color: #a16207; border-color: #fef08a; }
-.subject-pill.english { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
-.subject-pill.physics { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+.subject-pill.math { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
+.subject-pill.chinese { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); border-color: var(--color-accent-yellow-border); }
+.subject-pill.english { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
+.subject-pill.physics { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); border-color: var(--color-accent-orange-border); }
 .subject-pill.chemistry { background: #fdf4ff; color: #a21caf; border-color: #f0abfc; }
-.subject-pill.biology { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
-.subject-pill.history { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
-.subject-pill.geography { background: #f0f9ff; color: #0369a1; border-color: #bae6fd; }
+.subject-pill.biology { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
+.subject-pill.history { background: var(--color-accent-red-bg); color: var(--color-accent-red); border-color: var(--color-accent-red-border); }
+.subject-pill.geography { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
 .subject-pill.politics { background: #faf5ff; color: #7c3aed; border-color: #ddd6fe; }
-.subject-pill.default { background: #f5f5f4; color: #57534e; border-color: #e7e5e4; }
+.subject-pill.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); border-color: var(--color-border); }
 </style>

@@ -194,20 +194,20 @@ const dismissTip = () => {
   width: calc(100% - 32px);
   max-width: 480px;
   padding: 6px 6px 6px 18px;
-  background: rgba(255, 255, 255, 0.85);
+  background: color-mix(in srgb, var(--color-surface-elevated) 85%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--color-border);
   border-radius: 100px;
-  box-shadow: 0 2px 8px rgba(30, 41, 59, 0.04);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-brand) 4%, transparent);
   margin-bottom: 8px;
   gap: 8px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
 }
 
 .top-bar:hover {
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 4px 12px rgba(30, 41, 59, 0.08);
+  background: color-mix(in srgb, var(--color-surface-elevated) 95%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-brand) 8%, transparent);
 }
 
 .top-bar-student {
@@ -243,7 +243,7 @@ const dismissTip = () => {
 .top-bar-student svg {
   flex-shrink: 0;
   color: var(--color-text-muted);
-  transition: transform 0.2s ease;
+  transition: transform 0.2s var(--ease-out-quart);
 }
 
 .top-bar-student.clickable:hover svg {
@@ -269,7 +269,7 @@ const dismissTip = () => {
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.2s var(--ease-out-quart);
   white-space: nowrap;
 }
 
@@ -370,7 +370,7 @@ const dismissTip = () => {
   height: 48px;
   padding: 0 40px;
   background: var(--color-brand);
-  color: #ffffff;
+  color: var(--color-surface-elevated);
   border: none;
   border-radius: var(--radius-md);
   font-size: 15px;
@@ -379,7 +379,7 @@ const dismissTip = () => {
   transition: all 0.35s var(--ease-out-expo);
   letter-spacing: 0.02em;
   -webkit-tap-highlight-color: transparent;
-  box-shadow: 0 1px 2px rgba(30, 41, 59, 0.08);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-brand) 8%, transparent);
   margin-top: 4px;
 }
 
@@ -416,19 +416,19 @@ const dismissTip = () => {
 }
 
 .no-student-tip {
-  background: rgba(255, 251, 235, 0.95);
-  border: 1px solid #fde68a;
-  color: #92400e;
+  background: color-mix(in srgb, var(--color-accent-yellow-bg) 95%, transparent);
+  border: 1px solid var(--color-accent-yellow-border);
+  color: var(--color-accent-yellow);
 }
 
 .sso-error-tip {
-  background: rgba(254, 242, 242, 0.95);
-  border: 1px solid #fecaca;
-  color: #991b1b;
+  background: color-mix(in srgb, var(--color-accent-red-bg) 95%, transparent);
+  border: 1px solid var(--color-accent-red-border);
+  color: var(--color-accent-red);
 }
 
 .sso-error-tip .tip-close {
-  color: #991b1b;
+  color: var(--color-accent-red);
 }
 
 .tip-close {
@@ -441,7 +441,7 @@ const dismissTip = () => {
   align-items: center;
   flex-shrink: 0;
   opacity: 0.6;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.2s var(--ease-out-quart);
 }
 
 .tip-close:hover {
@@ -450,7 +450,7 @@ const dismissTip = () => {
 
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.3s var(--ease-out-expo);
+  transition: opacity 0.3s var(--ease-out-quart);
 }
 
 .fade-enter-from,
@@ -459,16 +459,16 @@ const dismissTip = () => {
 }
 
 .toast-enter-active {
-  animation: toastIn 0.45s var(--ease-out-expo) forwards;
+  animation: toastIn 0.4s var(--ease-out-quart) forwards;
 }
 
 .toast-leave-active {
-  animation: toastOut 0.3s var(--ease-out-expo) forwards;
+  animation: toastOut 0.3s var(--ease-out-quart) forwards;
 }
 
 .fade-slide-enter-active,
 .fade-slide-leave-active {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
 }
 
 .fade-slide-enter-from {

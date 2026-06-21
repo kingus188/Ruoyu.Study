@@ -197,19 +197,19 @@ const handleLogin = async () => {
   width: 100%;
   height: 48px;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 0 16px;
   font-size: 15px;
   color: var(--color-text-primary);
   background: var(--color-surface);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
   outline: none;
 }
 
 .input-field:focus {
   border-color: var(--color-border-hover);
   background: var(--color-surface-elevated);
-  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.06);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-text-muted) 8%, transparent);
 }
 
 .input-field::placeholder {
@@ -230,11 +230,11 @@ const handleLogin = async () => {
   padding: 0 20px;
   border: 1px solid var(--color-border-hover);
   background: var(--color-surface-elevated);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 14px;
   color: var(--color-text-secondary);
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.2s var(--ease-out-quart);
   white-space: nowrap;
   font-weight: 500;
 }
@@ -253,13 +253,13 @@ const handleLogin = async () => {
   width: 100%;
   height: 48px;
   background: var(--color-brand);
-  color: #ffffff;
+  color: var(--color-surface-elevated);
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s var(--ease-out-quart);
   margin-top: 8px;
   letter-spacing: 0.05em;
 }
@@ -267,7 +267,7 @@ const handleLogin = async () => {
 .submit-btn:hover:not(:disabled) {
   background: var(--color-brand-light);
   transform: translateY(-2px);
-  box-shadow: 0 10px 24px -5px rgba(30, 41, 59, 0.2);
+  box-shadow: 0 10px 24px -5px color-mix(in srgb, var(--color-brand) 20%, transparent);
 }
 
 .submit-btn:active:not(:disabled) {
@@ -284,14 +284,14 @@ const handleLogin = async () => {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  color: #b45309;
+  color: var(--color-accent-yellow);
   font-size: 13px;
   text-align: center;
   margin-top: 12px;
   padding: 10px 14px;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  border-radius: 10px;
+  background: var(--color-accent-yellow-bg);
+  border: 1px solid var(--color-accent-yellow-border);
+  border-radius: var(--radius-sm);
 }
 
 .login-footer {
