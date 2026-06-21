@@ -8,8 +8,8 @@
 <style scoped>
 .brand-header {
   text-align: center;
-  padding: 0 20px;
-  margin-bottom: 16px;
+  padding: 6px 20px 0;
+  margin-bottom: 12px;
 }
 
 @media (min-width: 768px) {

@@ -31,6 +31,17 @@
       </div>
     </div>
 
+    <!-- Upload zone (when upload tab is active) -->
+    <div v-if="activeCategory === 'upload'" class="upload-panel">
+      <UploadZone
+        ref="uploadZoneRef"
+        @upload-success="handleUploadSuccess"
+        @need-select-student="$emit('need-select-student')"
+      />
+    </div>
+
+    <!-- List content (when non-upload tab is active) -->
+    <template v-else>
     <div class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent" class="stats-student">· {{ selectedStudent.name }}</span>
@@ -107,6 +118,7 @@
         </svg>
       </button>
     </div>
+    </template>
 
     <ConfirmDialog
       :visible="showDeleteConfirm"
@@ -189,9 +201,20 @@ import ImagePreview from './ImagePreview.vue'
 import RecordCard from './RecordCard.vue'
 import RecordDetail from './RecordDetail.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
+import UploadZone from './UploadZone.vue'
 
 const openSubjects = ref<{ value: number; displayName: string }[]>([])
 const selectedSubject = ref<number | null>(null)
+
+const emit = defineEmits<{
+  (e: 'need-select-student'): void
+}>()
+
+const uploadZoneRef = ref<InstanceType<typeof UploadZone> | null>(null)
+
+const handleUploadSuccess = () => {
+  showToast('上传成功', 'success')
+}
 
 interface CategoryFilter {
   value: string
@@ -210,7 +233,7 @@ const currentPage = ref(1)
 const pageSize = ref(20)
 const totalPages = ref(0)
 
-const activeCategory = ref('pending')
+const activeCategory = ref('upload')
 
 const showDeleteConfirm = ref(false)
 const deleteTarget = ref<RecordItem | null>(null)
@@ -235,6 +258,7 @@ const categoryBtnRefs = ref<HTMLButtonElement[]>([])
 const sliderStyle = ref<Record<string, string>>({})
 
 const categoryFilters: CategoryFilter[] = [
+  { value: 'upload', label: '上传', icon: '📤' },
   { value: 'pending', label: '待处理', icon: '⚠️' },
   { value: 'mistake', label: '错题本', icon: '✅' },
   { value: 'homework', label: '作业本', icon: '📝' },
@@ -284,10 +308,12 @@ const handleResize = () => {
 
 onMounted(() => {
   window.addEventListener('resize', handleResize)
-  if (activeCategory.value === 'mistake') {
-    loadOpenSubjects().then(() => loadRecords())
-  } else {
-    loadRecords()
+  if (activeCategory.value !== 'upload') {
+    if (activeCategory.value === 'mistake') {
+      loadOpenSubjects().then(() => loadRecords())
+    } else {
+      loadRecords()
+    }
   }
 })
 
@@ -312,6 +338,7 @@ const visiblePages = computed(() => {
 
 const emptyStateTitle = computed(() => {
   const map: Record<string, string> = {
+    upload: '',
     pending: '暂无待处理项目',
     mistake: '暂无错题记录',
     homework: '暂无作业记录',
@@ -321,6 +348,7 @@ const emptyStateTitle = computed(() => {
 
 const emptyStateDesc = computed(() => {
   const map: Record<string, string> = {
+    upload: '',
     pending: '上传图片后，处理中的项目将显示在这里',
     mistake: '',
     homework: '',
@@ -348,6 +376,7 @@ const setCategory = (category: string) => {
   currentPage.value = 1
   selectedSubject.value = null
   openSubjects.value = []
+  if (category === 'upload') return
   if (category === 'mistake') {
     loadOpenSubjects().then(() => loadRecords())
     return
@@ -383,7 +412,15 @@ const loadRecords = async () => {
   }
 }
 
-defineExpose({ refresh: loadRecords })
+defineExpose({
+  refresh: loadRecords,
+  triggerUpload: () => {
+    activeCategory.value = 'upload'
+    nextTick(() => {
+      uploadZoneRef.value?.triggerPendingUpload?.()
+    })
+  }
+})
 
 const loadPendingRecords = async () => {
   const params = new URLSearchParams({
@@ -832,6 +869,13 @@ const handleDetailDelete = (record: RecordItem) => {
 
 .category-label {
   font-size: 14px;
+}
+
+.upload-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
 }
 
 .list-stats {

@@ -197,8 +197,8 @@ const dismissTip = () => {
   width: 100%;
   max-width: 560px;
   padding: 0 4px;
-  margin-top: max(4px, env(safe-area-inset-top));
-  margin-bottom: 2px;
+  margin-top: max(2px, env(safe-area-inset-top));
+  margin-bottom: 0;
   gap: 8px;
 }
 
