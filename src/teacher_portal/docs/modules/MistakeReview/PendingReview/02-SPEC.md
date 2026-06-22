@@ -16,7 +16,7 @@
 ### AC-FR-02：条目列表
 - Given 教师有科目 [1]，Mistake Service 返回待审核条目
 - When 调用 GET /api/mistake/pending-items
-- Then 返回分页结果，每条包含 id、thumbnailUrl、imageUrl
+- Then 返回分页结果，每条包含 id、thumbnailUrl、imageUrl、description(rootCause)
 
 ### AC-FR-03：科目权限
 - Given 教师有科目 [1,2]，请求 subjects=99

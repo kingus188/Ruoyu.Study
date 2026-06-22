@@ -36,7 +36,6 @@
 
       <div class="info-body">
         <p v-if="record.description" class="record-comments">{{ record.description }}</p>
-        <p v-else-if="record.errorTypeName" class="record-comments">{{ record.errorTypeName }}</p>
         <p v-else class="record-comments"></p>
       </div>
     </div>

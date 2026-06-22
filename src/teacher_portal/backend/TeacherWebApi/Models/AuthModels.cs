@@ -176,6 +176,7 @@ public class PendingReviewItemDto
     public int ImageCount { get; set; }
     public int Type { get; set; }
     public string ErrorTypeName { get; set; } = string.Empty;
+    public string? Description { get; set; }
     public string CreatedAt { get; set; } = string.Empty;
 }
 

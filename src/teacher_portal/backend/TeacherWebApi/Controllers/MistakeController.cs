@@ -179,6 +179,7 @@ public class MistakeController : ControllerBase
                                 ImageCount = item.SourceRegions.Count,
                                 Type = item.Type,
                                 ErrorTypeName = Mappings.ErrorTypeToName(item.Type),
+                                Description = item.RootCause,
                                 CreatedAt = item.CreatedAt,
                             });
                             itemsCollected++;
@@ -556,6 +557,7 @@ public class MistakeController : ControllerBase
                     GradeName = Mappings.GradeToName(item.Grade),
                     Type = item.Type,
                     ErrorTypeName = Mappings.ErrorTypeToName(item.Type),
+                    Description = item.RootCause,
                     ThumbnailUrl = thumbnailUrl,
                     ImageUrl = imageUrl,
                     ImageCount = item.SourceRegions.Count,
