@@ -30,11 +30,11 @@
       </div>
 
       <div v-if="!getStatusLabel(record)" class="info-tags-row tags-inline">
-        <span v-if="record.subjectName || record.subject" class="subject-pill" :class="getSubjectClass(record.subjectName || record.subject)">{{ record.subjectName || record.subject }}</span>
+        <span v-if="record.subjectName || record.subject" class="subject-pill" :class="getSubjectClass(String(record.subjectName || record.subject))">{{ record.subjectName || record.subject }}</span>
         <span v-if="record.gradeName || record.grade" class="subject-pill default">{{ record.gradeName || record.grade }}</span>
       </div>
       <div v-else class="info-tags-row">
-        <span v-if="record.subjectName || record.subject" class="subject-pill" :class="getSubjectClass(record.subjectName || record.subject)">{{ record.subjectName || record.subject }}</span>
+        <span v-if="record.subjectName || record.subject" class="subject-pill" :class="getSubjectClass(String(record.subjectName || record.subject))">{{ record.subjectName || record.subject }}</span>
         <span v-if="record.gradeName || record.grade" class="subject-pill default">{{ record.gradeName || record.grade }}</span>
       </div>
 
