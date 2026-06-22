@@ -4,7 +4,7 @@
 
 ## 仓库概览
 
-Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个 gRPC 后端微服务、3 个 BFF 门户服务、1 个共享类库，以及配套的前端应用和基础设施。
+Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个后端微服务（7 个 .NET gRPC + 1 个 Python HTTP）、3 个 BFF 门户服务、1 个共享类库，以及配套的前端应用和基础设施。
 
 ## 子项目清单
 
@@ -19,6 +19,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个 g
 | QuestionBank | `src/services/ruoyu.questionBank` | 题目管理、知识点管理（层级结构）、题目-知识点关联 | gRPC | SQLite `ruoyu_study_questionbank.db` | `src/services/ruoyu.questionBank/src/Host/Program.cs` |
 | Vocabulary | `src/services/ruoyu.vocabulary` | 词汇管理、词汇书管理、词义管理 | HTTP :20100 | SQLite `ruoyu_study_vocabulary.db` | `src/services/ruoyu.vocabulary/src/Host/Program.cs` |
 | DocRetrieval | `src/services/ruoyu.docretrieval` | 文档上传、解析、管理与精确搜索 | gRPC :5011 / HTTP :5012 | PostgreSQL `ruoyu_study_docretrieval` | `src/services/ruoyu.docretrieval/src/Host/Program.cs` |
+| DocParser | `src/services/ruoyu.docparser` | 文档解析（PDF/Word/PPT → Markdown + 图片），版面分析、OCR、公式识别、图片裁剪 | HTTP :5013 | 无（纯计算服务） | `src/services/ruoyu.docparser/src/app/main.py` |
 
 ### BFF 门户服务
 
@@ -36,7 +37,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个 g
 
 ## 技术栈
 
-- **后端**：.NET 8 + ASP.NET Core / gRPC
+- **后端**：.NET 8 + ASP.NET Core / gRPC；DocParser 使用 Python + FastAPI
 - **ORM**：EF Core 8.0 + Npgsql（PostgreSQL）/ Microsoft.Data.Sqlite（SQLite）
 - **前端**：Vue 3.5 + TypeScript + Vite；Admin Portal 额外使用 Element Plus
 - **对象存储**：SeaweedFS（S3 兼容）
@@ -87,6 +88,16 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个 g
                    ┌──────┴──────┐
                    │ OpenSearch  │
                    │   Qdrant    │
+                   └──────┬──────┘
+                          │
+                   ┌──────┴──────┐
+                   │  DocParser  │
+                   │  :5013      │
+                   └──────┬──────┘
+                          │
+                   ┌──────┴──────┐
+                   │  SeaweedFS  │
+                   │  (S3 :8333) │
                    └─────────────┘
 ```
 
@@ -105,6 +116,8 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个 g
 - Admin Portal → IOssService：审计浏览（ListObjects）、僵尸清理（Delete）、迁移辅助（CopyObject），权限降级为只读+有限写
 - Admin Portal → Identity HTTP / Teacher Portal HTTP：代理调用
 - DocRetrieval → OpenSearch：全文检索；→ Qdrant：向量检索
+- DocRetrieval → DocParser HTTP：文档解析（PDF/Word/PPT → Markdown + 图片）
+- DocParser → SeaweedFS (S3)：源文件下载、裁剪图片上传
 
 ## 基础设施
 
@@ -130,6 +143,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个 g
 | 5010 | Identity Admin API | HTTP | 内部 |
 | 5011 | DocRetrieval | gRPC | 内部 |
 | 5012 | DocRetrieval Web Admin | HTTP | 内部 |
+| 5013 | DocParser | HTTP | 内部 |
 | 5020 | Admin Portal API | HTTP | 对外 |
 | 5173 | 用户门户前端 | HTTP | 对外 |
 | 5174 | 教师门户前端 | HTTP | 对外 |
@@ -167,6 +181,8 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个 g
 | DocRetrieval | SeaweedFS | S3 API | 8333 | 文档存储 |
 | DocRetrieval | OpenSearch | HTTP | 9200 | 全文检索 |
 | DocRetrieval | Qdrant | HTTP | 6333 | 向量检索 |
+| DocRetrieval | DocParser | HTTP | 5013 | 文档解析（PDF/Word/PPT → Markdown + 图片） |
+| DocParser | SeaweedFS | S3 API | 8333 | 源文件下载、裁剪图片上传 |
 
 ## 数据库清单
 
