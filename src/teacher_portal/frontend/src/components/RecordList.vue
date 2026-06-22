@@ -128,6 +128,15 @@
       :initial-index="previewImageIndex"
     />
 
+    <RecordDetail
+      :visible="showDetail"
+      :record="selectedRecord"
+      :detail-data="detailData"
+      :loading="detailLoading"
+      @close="showDetail = false"
+      @open-preview="openDetailPreview"
+    />
+
     <ReviewDetail
       :visible="showReviewDetail"
       :item-id="reviewDetailItemId"
@@ -144,6 +153,7 @@ import { useEnumOptions } from '@/composables/useEnumOptions'
 import type { RecordItem } from '@/types'
 import RecordCard from './RecordCard.vue'
 import ImagePreview from './ImagePreview.vue'
+import RecordDetail from './RecordDetail.vue'
 import ReviewDetail from './ReviewDetail.vue'
 
 interface CategoryFilter {
@@ -167,6 +177,11 @@ const activeCategory = ref('pending')
 const showImagePreview = ref(false)
 const previewImageUrls = ref<string[]>([])
 const previewImageIndex = ref(0)
+
+const showDetail = ref(false)
+const selectedRecord = ref<RecordItem | null>(null)
+const detailLoading = ref(false)
+const detailData = ref<RecordItem | null>(null)
 
 const showReviewDetail = ref(false)
 const reviewDetailItemId = ref<string | null>(null)
@@ -377,8 +392,45 @@ const handleCardClick = (item: RecordItem) => {
     reviewDetailItemId.value = item.id
     showReviewDetail.value = true
   } else if (activeCategory.value === 'mistake') {
-    openImageViewer(item)
+    openDetail(item)
   }
+}
+
+const openDetail = async (item: RecordItem) => {
+  selectedRecord.value = item
+  showDetail.value = true
+  detailLoading.value = true
+  detailData.value = null
+
+  try {
+    const response = await apiFetch(`/api/mistake/${item.id}`)
+    const result = await response.json()
+    if (result.success && result.data) {
+      const firstRegion = result.data.sourceRegions?.[0]
+      detailData.value = {
+        ...result.data,
+        subject: result.data.subjectName || result.data.subject,
+        subjectName: result.data.subjectName || result.data.subject,
+        grade: result.data.grade || result.data.gradeName,
+        gradeName: result.data.gradeName || result.data.grade,
+        errorType: result.data.errorTypeName || null,
+        errorTypeName: result.data.errorTypeName || null,
+        type: 'mistake',
+        imageUrls: result.data.imageUrls || (result.data.imageUrl ? [result.data.imageUrl] : []),
+        thumbnailUrls: result.data.thumbnailUrls || (result.data.thumbnailUrl ? [result.data.thumbnailUrl] : []),
+      }
+    }
+  } catch (error) {
+    // ignore
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+const openDetailPreview = (urls: string[], index: number) => {
+  previewImageUrls.value = urls
+  previewImageIndex.value = index
+  showImagePreview.value = true
 }
 
 const handleReviewed = () => {

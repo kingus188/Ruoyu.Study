@@ -7,7 +7,7 @@
     <div v-if="isTask" class="card-task-icon" :class="taskIconClass">
       <span class="task-emoji">{{ taskEmoji }}</span>
     </div>
-    <div v-else class="card-image">
+    <div v-else class="card-image" @click.stop="handleImageClick">
       <img
         :src="record.thumbnailUrl || placeholderImage"
         alt="记录图片"
@@ -106,9 +106,14 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'view-detail': [record: RecordItem]
+  'view-images': [record: RecordItem]
   'reupload': [record: RecordItem]
   'delete': [record: RecordItem]
 }>()
+
+const handleImageClick = () => {
+  emit('view-images', props.record)
+}
 
 const placeholderImage = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2288%22 height=%2288%22%3E%3Crect width=%2288%22 height=%2288%22 fill=%22%23f5f5f4%22/%3E%3C/svg%3E'
 
