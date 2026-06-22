@@ -19,7 +19,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 | QuestionBank | `src/services/ruoyu.questionBank` | 题目管理、知识点管理（层级结构）、题目-知识点关联 | gRPC | SQLite `ruoyu_study_questionbank.db` | `src/services/ruoyu.questionBank/src/Host/Program.cs` |
 | Vocabulary | `src/services/ruoyu.vocabulary` | 词汇管理、词汇书管理、词义管理 | HTTP :20100 | SQLite `ruoyu_study_vocabulary.db` | `src/services/ruoyu.vocabulary/src/Host/Program.cs` |
 | DocRetrieval | `src/services/ruoyu.docretrieval` | 文档上传、解析、管理与精确搜索 | gRPC :5011 / HTTP :5012 | PostgreSQL `ruoyu_study_docretrieval` | `src/services/ruoyu.docretrieval/src/Host/Program.cs` |
-| DocParser | `src/services/ruoyu.docparser` | 文档解析（PDF/Word/PPT → Markdown + 图片），版面分析、OCR、公式识别、图片裁剪 | HTTP :5013 | 无（纯计算服务） | `src/services/ruoyu.docparser/src/app/main.py` |
 
 ### BFF 门户服务
 
@@ -37,7 +36,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 
 ## 技术栈
 
-- **后端**：.NET 8 + ASP.NET Core / gRPC；DocParser 使用 Python + FastAPI
+- **后端**：.NET 8 + ASP.NET Core / gRPC
 - **ORM**：EF Core 8.0 + Npgsql（PostgreSQL）/ Microsoft.Data.Sqlite（SQLite）
 - **前端**：Vue 3.5 + TypeScript + Vite；Admin Portal 额外使用 Element Plus
 - **对象存储**：SeaweedFS（S3 兼容）
