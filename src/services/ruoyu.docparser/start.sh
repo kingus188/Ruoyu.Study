@@ -6,7 +6,6 @@ IMAGE_TAG="20260622"
 IMAGE_NAME="ruoyu.docparser:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-docparser"
 NETWORK_NAME="ruoyu-net"
-
 HTTP_PORT="5013"
 
 S3_ENDPOINT="http://ruoyu-seaweedfs:8333"
@@ -22,7 +21,6 @@ LLM_API_URL="https://api.siliconflow.cn/v1/chat/completions"
 LLM_MODEL="Qwen/Qwen2.5-7B-Instruct"
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
-
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
     docker stop "$CONTAINER_NAME"

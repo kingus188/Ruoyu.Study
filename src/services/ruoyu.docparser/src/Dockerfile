@@ -1,4 +1,15 @@
-# ========== Stage 1: Build ==========
+# ========== Stage 1: Build Frontend ==========
+FROM node:20-alpine AS frontend-build
+ARG NPM_REGISTRY=https://mirrors.huaweicloud.com/repository/npm/
+ENV npm_config_registry=${NPM_REGISTRY}
+ENV npm_config_replace_registry_host=always
+WORKDIR /frontend
+COPY src/services/ruoyu.docparser/frontend/package*json ./
+RUN npm install --registry=${NPM_REGISTRY}
+COPY src/services/ruoyu.docparser/frontend/ ./
+RUN npm run build
+
+# ========== Stage 2: Build Python ==========
 FROM python:3.13-slim AS builder
 
 WORKDIR /build
@@ -8,15 +19,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy project definition and install dependencies
-COPY src/services/ruoyu.docparser/src/pyproject.toml ./
-RUN pip install --no-cache-dir --prefix=/install .
-
-# Copy application code and reinstall with app code
+# Copy all source code and install
 COPY src/services/ruoyu.docparser/src/ ./
 RUN pip install --no-cache-dir --prefix=/install .
 
-# ========== Stage 2: Runtime ==========
+# ========== Stage 3: Runtime ==========
 FROM python:3.13-slim
 
 WORKDIR /app
@@ -37,6 +44,9 @@ COPY --from=builder /install /usr/local
 
 # Copy application code
 COPY src/services/ruoyu.docparser/src/ ./
+
+# Copy frontend build output
+COPY --from=frontend-build /wwwroot ./wwwroot
 
 # Expose port
 EXPOSE 5013

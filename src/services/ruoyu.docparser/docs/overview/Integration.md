@@ -14,8 +14,10 @@
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | `/parse` | 解析文档，返回 Markdown + 图片列表 |
+| POST | `/parse` | 解析文档（传入 OSS 路径），返回 Markdown + 图片列表 |
+| POST | `/parse/upload` | 上传文件并解析（前端用，multipart/form-data） |
 | GET | `/health` | 健康检查 |
+| GET | `/` | Web 调试界面 |
 
 ### POST /parse 请求
 
@@ -60,6 +62,22 @@
   ]
 }
 ```
+
+### POST /parse/upload 请求
+
+前端上传文件专用端点，使用 `multipart/form-data`：
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| file | file | 是 | 上传的文件（PDF/Word/PPT） |
+| enable_ocr | bool | 否 | 是否启用 OCR，默认 true |
+| enable_llm | bool | 否 | 是否启用 LLM 增强，默认 false |
+
+source_type 根据文件扩展名自动推断（.pdf → pdf, .docx → word, .pptx → ppt）。
+
+### POST /parse/upload 响应
+
+与 POST /parse 响应格式相同。
 
 ## 失败语义
 

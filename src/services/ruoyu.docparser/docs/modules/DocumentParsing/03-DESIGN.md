@@ -5,8 +5,10 @@
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │  FastAPI Router (app/main.py)                                │
-│  POST /parse → parse_service.parse_document()                │
-│  GET  /health → health_check()                               │
+│  POST /parse        → parse_service.parse_document()         │
+│  POST /parse/upload → parse_service.parse_uploaded_file()    │
+│  GET  /health       → health_check()                         │
+│  StaticFiles        → wwwroot/ (Web 调试界面)                │
 └──────────────────────────┬───────────────────────────────────┘
                            │
 ┌──────────────────────────▼───────────────────────────────────┐
@@ -172,3 +174,56 @@ class PageResult:
 - LLM 调用超时（>30s）→ 使用 Pipeline 输出
 - LLM 返回异常 → 使用 Pipeline 输出
 - 降级时响应中 `llm_enhanced: false`
+
+## Web 调试界面设计
+
+### 技术选型
+
+| 组件 | 技术 | 说明 |
+|------|------|------|
+| 框架 | Vue 3 | 与 DocRetrieval 前端一致 |
+| 构建工具 | Vite | 快速构建，输出到 wwwroot/ |
+| UI 库 | Element Plus | 上传组件、按钮、布局 |
+| Markdown 渲染 | marked + highlight.js | 支持 LaTeX 公式、代码高亮 |
+| 公式渲染 | KaTeX | 行内/行间 LaTeX 公式 |
+
+### 页面结构
+
+```
+┌──────────────────────────────────────────────┐
+│  DocParser 调试界面                           │
+├──────────────────────────────────────────────┤
+│                                              │
+│  ┌──────────────────────────────────────┐    │
+│  │  文件上传区域                         │    │
+│  │  [拖拽或点击上传 PDF/Word/PPT]        │    │
+│  │  □ 启用 OCR  □ 启用 LLM 增强         │    │
+│  │  [解析] 按钮                          │    │
+│  └──────────────────────────────────────┘    │
+│                                              │
+│  ┌──────────────────────────────────────┐    │
+│  │  解析结果                             │    │
+│  │  ┌──────────┬──────────┐             │    │
+│  │  │ 页面列表  │ Markdown 渲染          │    │
+│  │  │ 第1页    │ # 标题                  │    │
+│  │  │ 第2页    │ 正文内容...             │    │
+│  │  │ ...      │ ![图片](...)            │    │
+│  │  │          │ $formula$              │    │
+│  │  └──────────┴──────────┘             │    │
+│  └──────────────────────────────────────┘    │
+│                                              │
+└──────────────────────────────────────────────┘
+```
+
+### 构建与部署
+
+```
+frontend/  →  npm run build  →  wwwroot/
+                                       ↓
+                              FastAPI StaticFiles 挂载
+                              访问 GET / → wwwroot/index.html
+```
+
+- 前端构建在 Dockerfile 的 Stage 1 中完成
+- 构建产物 wwwroot/ 复制到最终镜像
+- FastAPI 使用 `StaticFiles` 中间件提供静态文件服务

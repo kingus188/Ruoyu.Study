@@ -6,10 +6,9 @@ import logging
 import os
 import shutil
 import tempfile
-import uuid
 from pathlib import Path
 
-from src.models.schemas import BoundingBox, InternalImageRef, InternalPageResult
+from src.models.schemas import InternalImageRef, InternalPageResult
 from src.parsers.base import BaseParser
 
 logger = logging.getLogger(__name__)

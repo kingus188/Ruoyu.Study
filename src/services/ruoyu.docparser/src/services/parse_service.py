@@ -4,10 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
-import re
-import shutil
 import tempfile
-import uuid
 from pathlib import Path
 
 import boto3
@@ -85,7 +82,8 @@ class ParseService:
                     logger.warning("LLM enhancement failed, falling back to pipeline output", exc_info=True)
 
             # Step 4: Upload images to OSS and replace paths in markdown
-            pages = await self._upload_images_and_build_response(internal_pages, file_path)
+            doc_id = Path(file_path).stem
+            pages = await self._upload_images_and_build_response(internal_pages, doc_id)
 
             return ParseResponse(pages=pages, llm_enhanced=llm_enhanced)
 
@@ -93,6 +91,42 @@ class ParseService:
             # Clean up downloaded file
             if os.path.exists(local_file):
                 os.remove(local_file)
+
+    async def parse_local_file(
+        self,
+        local_path: str,
+        source_type: SourceType,
+        doc_id: str,
+        enable_ocr: bool = True,
+        enable_llm: bool = False,
+    ) -> ParseResponse:
+        """Parse a local file directly (for /parse/upload endpoint).
+
+        Unlike parse_document, this does not download from OSS.
+        Images are uploaded to OSS as usual.
+        """
+        parser = self._parsers.get(source_type)
+        if parser is None:
+            raise ValueError(f"Unsupported source_type: {source_type}")
+
+        # Parse document directly from local file
+        internal_pages = await parser.parse(
+            local_path, enable_ocr=enable_ocr, enable_llm=enable_llm
+        )
+
+        # LLM enhancement (optional)
+        llm_enhanced = False
+        if enable_llm and self._is_llm_configured():
+            try:
+                internal_pages = await self._apply_llm_enhancement(internal_pages)
+                llm_enhanced = True
+            except Exception:
+                logger.warning("LLM enhancement failed, falling back to pipeline output", exc_info=True)
+
+        # Upload images to OSS and replace paths in markdown
+        pages = await self._upload_images_and_build_response(internal_pages, doc_id)
+
+        return ParseResponse(pages=pages, llm_enhanced=llm_enhanced)
 
     async def _download_from_oss(self, file_path: str) -> str:
         """Download a file from SeaweedFS to a local temp file."""
@@ -128,13 +162,10 @@ class ParseService:
     async def _upload_images_and_build_response(
         self,
         internal_pages: list[InternalPageResult],
-        source_file_path: str,
+        doc_id: str,
     ) -> list[PageResult]:
         """Upload extracted images to OSS, replace local paths in markdown, build response."""
         import asyncio
-
-        # Extract document ID from file path
-        doc_id = Path(source_file_path).stem
 
         pages: list[PageResult] = []
         for page in internal_pages:
@@ -212,7 +243,6 @@ class ParseService:
     ) -> list[InternalPageResult]:
         """Apply LLM post-processing to enhance parsing results."""
         import asyncio
-        import json
 
         import httpx
 

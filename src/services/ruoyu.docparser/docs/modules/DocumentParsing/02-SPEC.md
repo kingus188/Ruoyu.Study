@@ -2,8 +2,6 @@
 
 ## 1. POST /parse 接口规格
 
-### 请求
-
 | 字段 | 类型 | 必填 | 默认值 | 校验规则 |
 |------|------|------|--------|---------|
 | file_path | string | 是 | — | 非空，合法 OSS 路径 |
@@ -82,7 +80,39 @@
 | document_id | 由调用方在 file_path 中隐含，或由 DocParser 生成 UUID |
 | 生命周期 | 由 OSS 策略管理，DocParser 不负责清理 |
 
-## 4. 错误码
+## 4. POST /parse/upload 接口规格
+
+前端上传文件专用端点，使用 `multipart/form-data`。
+
+### 请求
+
+| 字段 | 类型 | 必填 | 默认值 | 校验规则 |
+|------|------|------|--------|---------|
+| file | UploadFile | 是 | — | 非空，扩展名 .pdf/.docx/.pptx |
+| enable_ocr | bool | 否 | true | — |
+| enable_llm | bool | 否 | false | — |
+
+source_type 根据文件扩展名自动推断：
+- `.pdf` → pdf
+- `.docx` → word
+- `.pptx` → ppt
+
+### 响应
+
+与 POST /parse 响应格式相同。
+
+## 5. Web 调试界面规格
+
+| 项目 | 规格 |
+|------|------|
+| 路径 | `GET /` → wwwroot/index.html |
+| 框架 | Vue 3 + Vite + Element Plus |
+| 认证 | 无需登录 |
+| 功能 | 上传文件 → 调用 /parse/upload → 渲染 Markdown 结果 |
+| Markdown 渲染 | 支持图片、公式（LaTeX）、表格 |
+| 构建输出 | `frontend/` → `wwwroot/`（Vite build） |
+
+## 6. 错误码
 
 | HTTP 状态码 | 错误场景 | 响应体 |
 |------------|---------|--------|

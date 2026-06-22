@@ -6,11 +6,22 @@
 
 `src/Dockerfile`（与 .NET 项目的 `src/Host/Dockerfile` 对应）
 
+### 构建阶段
+
+Dockerfile 包含三个阶段：
+
+1. **frontend-build**：Node 20 构建 Vue 3 前端 → 输出到 wwwroot/
+2. **builder**：Python 3.13 安装依赖
+3. **final**：运行时镜像，包含前端产物 + Python 应用
+
 ### 构建命令
 
 ```bash
-# 在 ruoyu.docparser 根目录下
-docker build -f src/Dockerfile -t ruoyu-docparser:latest .
+# 使用构建脚本
+./script/build-script/32-docparser.build.sh
+
+# 或手动构建（从仓库根目录）
+docker build -f src/services/ruoyu.docparser/src/Dockerfile -t ruoyu.docparser:20260622 .
 ```
 
 ### 运行

@@ -4,8 +4,15 @@
 
 ```
 ┌─────────────────────────────────────────────────┐
+│  Frontend (frontend/)                            │
+│  Vue 3 + Vite + Element Plus                     │
+│  手动上传文件 → 调用 /parse → 渲染 Markdown 结果  │
+│  构建输出: wwwroot/ → FastAPI 静态文件服务        │
+└───────────────┬─────────────────────────────────┘
+                │ HTTP API
+┌───────────────▼─────────────────────────────────┐
 │  FastAPI Application (src/app/)                 │
-│  main.py: ASGI 入口, 路由, 依赖注入              │
+│  main.py: ASGI 入口, 路由, 依赖注入, 静态文件     │
 │  config.py: 环境变量 + 配置管理                   │
 └───────────────┬─────────────────────────────────┘
                 │
@@ -34,6 +41,7 @@
 | 组件 | 技术 | 说明 |
 |------|------|------|
 | 框架 | FastAPI | 异步 HTTP API，自动 OpenAPI 文档 |
+| 前端 | Vue 3 + Vite + Element Plus | 调试用 Web 界面，上传文件并渲染 Markdown |
 | PDF 解析 | MinerU (magic-pdf) | 版面分析 + OCR + 图片裁剪 + 公式识别 → Markdown |
 | Word 解析 | python-docx | 段落提取 + 图片提取 → Markdown |
 | PPT 解析 | python-pptx | 幻灯片文本 + 图片提取 → Markdown |
@@ -53,3 +61,4 @@
 | 无数据库 | 纯计算服务，不持久化状态，下游服务（DocRetrieval）负责存储 |
 | 图片存 OSS | 图片文件上传到 SeaweedFS，Markdown 中保留 `![](oss_path)` 引用，避免服务间传递大文件 |
 | FastAPI 而非 gRPC | 解析服务是 IO 密集型（文件下载+图片上传），HTTP 足够；未来如需 gRPC 可扩展 |
+| 内嵌前端界面 | 参考 DocRetrieval 模式，Vue 3 构建输出到 wwwroot/，FastAPI 提供静态文件服务，方便手动调试测试，无需登录 |
