@@ -192,6 +192,11 @@ const loadDetail = async (id: string) => {
   detail.value = null
   try {
     const response = await apiFetch(`/api/mistake/${id}`)
+    if (!response.ok) {
+      console.error('Failed to load mistake detail: HTTP', response.status, response.statusText)
+      showToast(`加载详情失败 (HTTP ${response.status})`, 'warning')
+      return
+    }
     const result = await response.json()
     if (result.success && result.data) {
       detail.value = result.data
@@ -209,11 +214,11 @@ const loadDetail = async (id: string) => {
   }
 }
 
-watch(() => props.visible, (newVal) => {
-  if (newVal && props.itemId) {
+watch([() => props.visible, () => props.itemId], ([newVisible, newItemId]) => {
+  if (newVisible && newItemId) {
     currentImageIndex.value = 0
-    loadDetail(props.itemId)
-  } else {
+    loadDetail(newItemId)
+  } else if (!newVisible) {
     detail.value = null
   }
 })

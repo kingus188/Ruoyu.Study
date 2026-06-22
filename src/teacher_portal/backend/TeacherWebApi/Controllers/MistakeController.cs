@@ -588,6 +588,7 @@ public class MistakeController : ControllerBase
     [HttpGet("{id}")]
     public async Task<IActionResult> GetMistake(string id, CancellationToken cancellationToken)
     {
+        _logger.LogInformation("GetMistake called with Id: {Id}", id);
         try
         {
             var grpcResponse = await _mistakeClient.GetMistakeItemAsync(
@@ -638,8 +639,13 @@ public class MistakeController : ControllerBase
         }
         catch (RpcException ex)
         {
-            _logger.LogError(ex, "获取错题详情失败, Id: {Id}", id);
+            _logger.LogError(ex, "获取错题详情失败 (gRPC), Id: {Id}, StatusCode: {StatusCode}", id, ex.StatusCode);
             return StatusCode(StatusCodes.Status502BadGateway);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "获取错题详情失败, Id: {Id}", id);
+            return StatusCode(StatusCodes.Status500InternalServerError);
         }
     }
     [HttpPost("{id}/return")]
