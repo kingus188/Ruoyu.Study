@@ -593,9 +593,24 @@ const handleReuploadFileChange = async (e: Event) => {
   ;(e.target as HTMLInputElement).value = ''
 }
 
-const openImageViewer = (item: RecordItem) => {
-  const urls = item.imageUrls || item.thumbnailUrls || (item.imageUrl ? [item.imageUrl] : [])
-  previewImageUrls.value = urls.length > 0 ? urls : ['']
+const openImageViewer = async (item: RecordItem) => {
+  // 列表 API 只返回 thumbnailUrl/imageUrl（小/中图），需调详情 API 获取全尺寸图片
+  try {
+    const params = new URLSearchParams()
+    if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
+    const apiBase = item.type === 'upload' ? '/api/upload-record' : '/api/mistake'
+    const response = await apiFetch(`${apiBase}/${item.id}?${params}`)
+    const result = await response.json()
+    if (result.success && result.data) {
+      const mediumUrls: string[] = result.data.imageUrls || (result.data.imageUrl ? [result.data.imageUrl] : [])
+      const fullUrls = mediumUrls.map((url: string) => url.replace(/size=medium/, 'size=full'))
+      previewImageUrls.value = fullUrls.length > 0 ? fullUrls : [item.imageUrl || '']
+    } else {
+      previewImageUrls.value = item.imageUrl ? [item.imageUrl] : ['']
+    }
+  } catch {
+    previewImageUrls.value = item.imageUrl ? [item.imageUrl] : ['']
+  }
   previewImageIndex.value = 0
   showImagePreview.value = true
 }
