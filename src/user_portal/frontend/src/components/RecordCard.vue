@@ -36,7 +36,12 @@
         <span class="upload-time">{{ formatTime(record.createdAt) }}</span>
       </div>
 
-      <div class="info-tags-row">
+      <div v-if="!getStatusLabel(record)" class="info-tags-row tags-inline">
+        <span v-if="record.subject" class="subject-pill" :class="getSubjectClass(record.subject)">{{ record.subject }}</span>
+        <span v-if="record.grade" class="subject-pill default">{{ record.grade }}</span>
+        <span v-else-if="record.gradeName" class="subject-pill default">{{ record.gradeName }}</span>
+      </div>
+      <div v-else class="info-tags-row">
         <span v-if="record.subject" class="subject-pill" :class="getSubjectClass(record.subject)">{{ record.subject }}</span>
         <span v-if="record.grade" class="subject-pill default">{{ record.grade }}</span>
         <span v-else-if="record.gradeName" class="subject-pill default">{{ record.gradeName }}</span>
@@ -369,6 +374,7 @@ const handleDelete = () => {
   padding: 2px 6px;
   border-radius: 6px;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .info-body {
@@ -485,6 +491,10 @@ const handleDelete = () => {
   gap: 6px;
   flex-wrap: wrap;
   margin-bottom: 8px;
+}
+
+.info-tags-row.tags-inline {
+  margin-bottom: 0;
 }
 
 .subject-pill {

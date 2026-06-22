@@ -1,3 +1,19 @@
+const SUBJECT_CLASS_MAP: Record<string, string> = {
+  '数学': 'math',
+  '语文': 'chinese',
+  '英语': 'english',
+  '物理': 'physics',
+  '化学': 'chemistry',
+  '生物': 'biology',
+  '历史': 'history',
+  '地理': 'geography',
+  '政治': 'politics',
+}
+
+export function getSubjectClass(subject: string): string {
+  return SUBJECT_CLASS_MAP[subject] || 'default'
+}
+
 export function formatTime(dateStr: string): string {
   if (!dateStr) return ''
   const date = new Date(dateStr)

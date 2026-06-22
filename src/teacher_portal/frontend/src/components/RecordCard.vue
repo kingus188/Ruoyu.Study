@@ -29,8 +29,12 @@
         <span class="upload-time">{{ formatTime(record.createdAt) }}</span>
       </div>
 
-      <div class="info-tags-row">
-        <span v-if="record.subjectName || record.subject" class="subject-pill default">{{ record.subjectName || record.subject }}</span>
+      <div v-if="!getStatusLabel(record)" class="info-tags-row tags-inline">
+        <span v-if="record.subjectName || record.subject" class="subject-pill" :class="getSubjectClass(record.subjectName || record.subject)">{{ record.subjectName || record.subject }}</span>
+        <span v-if="record.gradeName || record.grade" class="subject-pill default">{{ record.gradeName || record.grade }}</span>
+      </div>
+      <div v-else class="info-tags-row">
+        <span v-if="record.subjectName || record.subject" class="subject-pill" :class="getSubjectClass(record.subjectName || record.subject)">{{ record.subjectName || record.subject }}</span>
         <span v-if="record.gradeName || record.grade" class="subject-pill default">{{ record.gradeName || record.grade }}</span>
       </div>
 
@@ -44,7 +48,7 @@
 
 <script setup lang="ts">
 import type { RecordItem } from '@/types'
-import { formatTime } from '@/utils/record'
+import { formatTime, getSubjectClass } from '@/utils/record'
 
 const props = defineProps<{
   record: RecordItem
@@ -205,6 +209,7 @@ const handleImageClick = () => {
   padding: 2px 6px;
   border-radius: 6px;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .info-tags-row {
@@ -212,6 +217,10 @@ const handleImageClick = () => {
   gap: 6px;
   flex-wrap: wrap;
   margin-bottom: 8px;
+}
+
+.info-tags-row.tags-inline {
+  margin-bottom: 0;
 }
 
 .subject-pill {
@@ -223,11 +232,16 @@ const handleImageClick = () => {
   border: 1px solid transparent;
 }
 
-.subject-pill.default {
-  background: var(--color-surface-subtle);
-  color: var(--color-text-secondary);
-  border-color: var(--color-border);
-}
+.subject-pill.math { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
+.subject-pill.chinese { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); border-color: var(--color-accent-yellow-border); }
+.subject-pill.english { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
+.subject-pill.physics { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); border-color: var(--color-accent-orange-border); }
+.subject-pill.chemistry { background: #fdf4ff; color: #a21caf; border-color: #f0abfc; }
+.subject-pill.biology { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
+.subject-pill.history { background: var(--color-accent-red-bg); color: var(--color-accent-red); border-color: var(--color-accent-red-border); }
+.subject-pill.geography { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
+.subject-pill.politics { background: #faf5ff; color: #7c3aed; border-color: #ddd6fe; }
+.subject-pill.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); border-color: var(--color-border); }
 
 .info-body {
   flex: 1;
