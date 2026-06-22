@@ -376,6 +376,8 @@ const handleCardClick = (item: RecordItem) => {
   if (activeCategory.value === 'pending') {
     reviewDetailItemId.value = item.id
     showReviewDetail.value = true
+  } else if (activeCategory.value === 'mistake') {
+    openImageViewer(item)
   }
 }
 

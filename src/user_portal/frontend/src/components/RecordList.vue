@@ -78,6 +78,7 @@
             :show-delete="activeCategory === 'pending'"
             :style="{ '--stagger-index': index }"
             @view-detail="openDetail"
+            @view-images="openImageViewer"
             @reupload="handleReupload"
             @delete="confirmDelete"
           />
@@ -590,6 +591,13 @@ const handleReuploadFileChange = async (e: Event) => {
   showReuploadDialog.value = false
   reuploadTarget.value = null
   ;(e.target as HTMLInputElement).value = ''
+}
+
+const openImageViewer = (item: RecordItem) => {
+  const urls = item.imageUrls || item.thumbnailUrls || (item.imageUrl ? [item.imageUrl] : [])
+  previewImageUrls.value = urls.length > 0 ? urls : ['']
+  previewImageIndex.value = 0
+  showImagePreview.value = true
 }
 
 const openDetail = async (item: RecordItem) => {
