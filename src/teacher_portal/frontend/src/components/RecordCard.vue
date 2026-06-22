@@ -23,17 +23,19 @@
 
     <div class="card-info">
       <div class="info-header">
-        <div v-if="getStatusLabel(record)" class="status-tag" :class="getStatusTagClass(record)">
-          {{ getStatusLabel(record) }}
+        <div v-if="getStatusLabel(record)" class="header-left">
+          <div class="status-tag" :class="getStatusTagClass(record)">
+            {{ getStatusLabel(record) }}
+          </div>
+        </div>
+        <div v-else class="header-left header-tags">
+          <span v-if="record.subjectName || record.subject" class="subject-pill" :class="getSubjectClass(String(record.subjectName || record.subject))">{{ record.subjectName || record.subject }}</span>
+          <span v-if="record.gradeName || record.grade" class="subject-pill default">{{ record.gradeName || record.grade }}</span>
         </div>
         <span class="upload-time">{{ formatTime(record.createdAt) }}</span>
       </div>
 
-      <div v-if="!getStatusLabel(record)" class="info-tags-row tags-inline">
-        <span v-if="record.subjectName || record.subject" class="subject-pill" :class="getSubjectClass(String(record.subjectName || record.subject))">{{ record.subjectName || record.subject }}</span>
-        <span v-if="record.gradeName || record.grade" class="subject-pill default">{{ record.gradeName || record.grade }}</span>
-      </div>
-      <div v-else class="info-tags-row">
+      <div v-if="getStatusLabel(record)" class="info-tags-row">
         <span v-if="record.subjectName || record.subject" class="subject-pill" :class="getSubjectClass(String(record.subjectName || record.subject))">{{ record.subjectName || record.subject }}</span>
         <span v-if="record.gradeName || record.grade" class="subject-pill default">{{ record.gradeName || record.grade }}</span>
       </div>
@@ -183,6 +185,18 @@ const handleImageClick = () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+}
+
+.header-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.header-tags {
+  flex-wrap: wrap;
 }
 
 .status-tag {
@@ -217,10 +231,6 @@ const handleImageClick = () => {
   gap: 6px;
   flex-wrap: wrap;
   margin-bottom: 8px;
-}
-
-.info-tags-row.tags-inline {
-  margin-bottom: 0;
 }
 
 .subject-pill {
