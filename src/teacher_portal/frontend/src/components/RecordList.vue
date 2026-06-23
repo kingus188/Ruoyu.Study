@@ -463,7 +463,7 @@ const openImageViewer = (item: RecordItem) => {
 
 .category-filter-bar {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   justify-content: center;
   padding: 4px;
   position: relative;
@@ -499,10 +499,10 @@ const openImageViewer = (item: RecordItem) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 2px;
   flex: 1;
   min-width: 0;
-  padding: 10px 8px;
+  padding: 10px 6px;
   border: none;
   background: transparent;
   border-radius: var(--radius-md);
@@ -534,19 +534,24 @@ const openImageViewer = (item: RecordItem) => {
 }
 
 .category-icon {
-  display: none;
-  font-size: 15px;
+  font-size: 13px;
   line-height: 1;
 }
 
 @media (min-width: 768px) {
   .category-icon {
-    display: inline;
+    font-size: 15px;
   }
 }
 
 .category-label {
-  font-size: 14px;
+  font-size: 12px;
+}
+
+@media (min-width: 768px) {
+  .category-label {
+    font-size: 14px;
+  }
 }
 
 .subject-selector {
