@@ -1169,11 +1169,22 @@ public class MistakeControllerTests : TestBase
         var result = await _controller.GetMistake("item-1", CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
-        var response = result.Value as UploadReviewDetailResponse;
-        response.Should().NotBeNull();
-        response.Success.Should().BeTrue();
-        response.Items.Should().HaveCount(1);
-        response.Items[0].Id.Should().Be("item-1");
+        var response = GetAnonymousProperty(result!.Value, "success");
+        response.Should().Be(true);
+        var data = GetAnonymousProperty(result.Value, "data");
+        data.Should().NotBeNull();
+        GetAnonymousProperty(data, "id").Should().Be("item-1");
+        // Verify new fields: subjectName, gradeName, errorTypeName should be present
+        GetAnonymousProperty(data, "subjectName").Should().Be("语文");
+        GetAnonymousProperty(data, "gradeName").Should().Be("初一");
+        GetAnonymousProperty(data, "errorTypeName").Should().NotBeNull();
+        GetAnonymousProperty(data, "errorTypeName").Should().NotBe("");
+    }
+
+    private static object? GetAnonymousProperty(object? obj, string propertyName)
+    {
+        if (obj == null) return null;
+        return obj.GetType().GetProperty(propertyName)?.GetValue(obj);
     }
 
     [Fact]
@@ -1606,14 +1617,17 @@ public class MistakeControllerTests : TestBase
         var result = await _controller.GetMistake("item-1", CancellationToken.None) as OkObjectResult;
 
         result.Should().NotBeNull();
-        var response = result.Value as UploadReviewDetailResponse;
-        response.Should().NotBeNull();
-        response!.Success.Should().BeTrue();
-        response.Items.Should().HaveCount(1);
-        response.Items[0].SourceRegions.Should().HaveCount(1);
-        response.Items[0].SourceRegions[0].SourceImagePath.Should().Be("uploads/student-1/img1.jpg");
-        response.Items[0].SourceRegions[0].BoundingBox.Should().NotBeNull();
-        response.Items[0].SourceRegions[0].BoundingBox!.X1.Should().Be(10);
+        GetAnonymousProperty(result!.Value, "success").Should().Be(true);
+        var data = GetAnonymousProperty(result.Value, "data");
+        data.Should().NotBeNull();
+        var sourceRegions = GetAnonymousProperty(data, "sourceRegions") as System.Collections.IEnumerable;
+        sourceRegions.Should().NotBeNull();
+        var regions = sourceRegions!.Cast<object>().ToList();
+        regions.Should().HaveCount(1);
+        GetAnonymousProperty(regions[0], "sourceImagePath").Should().Be("uploads/student-1/img1.jpg");
+        var boundingBox = GetAnonymousProperty(regions[0], "boundingBox");
+        boundingBox.Should().NotBeNull();
+        GetAnonymousProperty(boundingBox, "x1").Should().Be(10);
     }
 
     // ========== helpers ==========

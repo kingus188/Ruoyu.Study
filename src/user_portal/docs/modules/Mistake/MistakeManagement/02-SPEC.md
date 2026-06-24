@@ -39,8 +39,12 @@
 
 - **Given** 错题 ID 存在
 - **When** 调用 GET /api/mistake/{id}
-- **Then** 返回 200，包含完整错题信息（含 imageUrls、thumbnailUrls）
+- **Then** 返回 200，包含完整错题信息（含 imageUrls、thumbnailUrls、subjectName、gradeName、errorTypeName、description/rootCause）
+- **注意**：详情页面**仅在底部 `detail-tags` 区显示一个小组件版本的学科和年级标签**（无"学科"/"年级"文字前缀，使用中文名称）
+- **注意**：详情页面**不显示**"学科"和"年级"两个大标签的 detail-meta-item（避免与底部 chips 重复）
 - **注意**：详情页面不显示 imageCount（图片数量），仅显示图片本身和导航
+- **注意**：详情页面**显示错题原因**（只读，来自 description/rootCause 字段），若数据库中无原因则留白、不显示任何占位文字
+- **注意**：详情页面**显示错误类型**（来自 errorTypeName 字段），若为空或为"其他"则不显示
 
 - **Given** 错题 ID 不存在
 - **When** 调用 GET /api/mistake/{id}

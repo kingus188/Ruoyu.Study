@@ -7,6 +7,9 @@
 - [ ] FR-03：支持单科目参数过滤
 - [ ] FR-04：分页返回（使用 gRPC 原生分页）
 - [ ] FR-05：列表项显示根因分析（rootCause），而非错误类型名称
+- [ ] FR-06：错题详情接口返回学科/年级/错误类型的中文名称
+- [ ] FR-07：详情页只显示一个小组件版本的学科和年级标签（避免与详情卡片重复）
+- [ ] FR-08：详情页显示只读的错题原因（rootCause），可留白
 
 ## 详细的验收标准
 
@@ -32,6 +35,26 @@
 - Given 错题条目无 rootCause（空字符串或 null）
 - When 列表渲染
 - Then 卡片描述区域不显示任何文字（不显示"其他"兜底）
+
+### AC-FR-06：详情接口字段
+- Given 错题 ID 存在
+- When 调用 GET /api/mistake/{id}
+- Then 返回 200，data 包含 subjectName、gradeName、errorTypeName、rootCause 字段，且名称为中文
+
+### AC-FR-07：详情页学科/年级显示
+- Given 错题详情数据加载完成
+- When 详情抽屉打开
+- Then 抽屉底部 `detail-tags` 区显示一个**小标签**版本的学科和年级（无"学科"/"年级"文字前缀）
+- And 详情页**不显示**带"学科"/"年级"文字标签的 detail-meta-item（避免与底部 chips 重复）
+- And 学科和年级必须显示中文名称（如"数学"、"初一"），不得显示为枚举数字
+
+### AC-FR-08：详情页错题原因显示
+- Given 错题详情数据加载完成
+- When 详情抽屉打开
+- Then 详情页显示**只读**的错题原因（来自 rootCause 字段）
+- Given 错题的 rootCause 为空字符串或 null
+- When 详情抽屉打开
+- Then 错题原因区域**留白**，不显示任何占位文字
 
 ## 测试策略
 

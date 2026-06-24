@@ -1,4 +1,4 @@
-using Grpc.Core;
+﻿using Grpc.Core;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using StudentProto = Ruoyu.Study.Student.Contract.Protos;
@@ -610,7 +610,10 @@ public class MistakeController : ControllerBase
                 id = grpcResponse.Id,
                 studentId = grpcResponse.StudentId,
                 subject = grpcResponse.Subject,
+                subjectName = Mappings.SubjectToName(grpcResponse.Subject),
                 grade = grpcResponse.Grade,
+                gradeName = Mappings.GradeToName(grpcResponse.Grade),
+                errorTypeName = Mappings.ErrorTypeToName(grpcResponse.Type),
                 rootCause = grpcResponse.RootCause,
                 sourceUploadId = grpcResponse.SourceUploadId,
                 reviewStatus = (int)grpcResponse.ReviewStatus,

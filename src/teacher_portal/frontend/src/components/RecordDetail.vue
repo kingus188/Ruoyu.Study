@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <BaseDrawer :visible="visible" max-width="520px" drawer-class="detail-drawer" @close="handleClose">
     <template #header>
       <CloseButton variant="floating" @click="handleClose" />
@@ -53,30 +53,23 @@
 
         <div class="detail-info">
           <div class="detail-header">
-            <div class="detail-tags-row">
-              <span v-if="displayRecord.subjectName || displayRecord.subject" class="subject-pill" :class="getSubjectClass(String(displayRecord.subjectName || displayRecord.subject))">{{ displayRecord.subjectName || displayRecord.subject }}</span>
-              <span v-if="displayRecord.gradeName || displayRecord.grade" class="subject-pill default">{{ displayRecord.gradeName || displayRecord.grade }}</span>
-            </div>
             <span class="detail-time">{{ formatTime(displayRecord.createdAt) }}</span>
           </div>
 
           <div class="detail-meta-list">
-            <div v-if="displayRecord.subjectName || displayRecord.subject" class="detail-meta-item">
-              <span class="detail-meta-label">学科</span>
-              <span class="detail-meta-value">{{ displayRecord.subjectName || displayRecord.subject }}</span>
-            </div>
-            <div v-if="displayRecord.gradeName || displayRecord.grade" class="detail-meta-item">
-              <span class="detail-meta-label">年级</span>
-              <span class="detail-meta-value">{{ displayRecord.gradeName || displayRecord.grade }}</span>
-            </div>
             <div v-if="displayRecord.errorTypeName" class="detail-meta-item">
               <span class="detail-meta-label">错误类型</span>
               <span class="detail-meta-value">{{ displayRecord.errorTypeName }}</span>
             </div>
-            <div v-if="displayRecord.description" class="detail-meta-item">
-              <span class="detail-meta-label">根因分析</span>
-              <span class="detail-meta-value">{{ displayRecord.description }}</span>
+            <div v-if="displayRecord.rootCause || displayRecord.description" class="detail-meta-item">
+              <span class="detail-meta-label">错题原因</span>
+              <span class="detail-meta-value">{{ displayRecord.rootCause || displayRecord.description }}</span>
             </div>
+          </div>
+
+          <div class="detail-tags">
+            <span v-if="displayRecord.subjectName || displayRecord.subject" class="tag">{{ displayRecord.subjectName || displayRecord.subject }}</span>
+            <span v-if="displayRecord.gradeName || displayRecord.grade" class="tag">{{ displayRecord.gradeName || displayRecord.grade }}</span>
           </div>
         </div>
       </div>
@@ -87,7 +80,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import type { RecordItem } from '@/types'
-import { formatTime, getSubjectClass } from '@/utils/record'
+import { formatTime } from '@/utils/record'
 import BaseDrawer from './BaseDrawer.vue'
 import CloseButton from './CloseButton.vue'
 
@@ -481,6 +474,32 @@ const openImagePreview = () => {
   }
 }
 
+
+.detail-tags {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.detail-tags .tag {
+  padding: 4px 12px;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+
+@media (min-width: 1024px) {
+  .detail-tags {
+    gap: 10px;
+  }
+  .detail-tags .tag {
+    padding: 5px 14px;
+    font-size: 13px;
+    border-radius: 10px;
+  }
+}
 .detail-tags-row {
   display: flex;
   gap: 8px;
@@ -545,24 +564,4 @@ const openImagePreview = () => {
     font-size: 14px;
   }
 }
-
-.subject-pill {
-  padding: 4px 12px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  border: 1px solid transparent;
-}
-
-.subject-pill.math { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
-.subject-pill.chinese { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); border-color: var(--color-accent-yellow-border); }
-.subject-pill.english { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
-.subject-pill.physics { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); border-color: var(--color-accent-orange-border); }
-.subject-pill.chemistry { background: #fdf4ff; color: #a21caf; border-color: #f0abfc; }
-.subject-pill.biology { background: var(--color-accent-green-bg); color: var(--color-accent-green); border-color: var(--color-accent-green-border); }
-.subject-pill.history { background: var(--color-accent-red-bg); color: var(--color-accent-red); border-color: var(--color-accent-red-border); }
-.subject-pill.geography { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); border-color: var(--color-accent-blue-border); }
-.subject-pill.politics { background: #faf5ff; color: #7c3aed; border-color: #ddd6fe; }
-.subject-pill.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); border-color: var(--color-border); }
 </style>

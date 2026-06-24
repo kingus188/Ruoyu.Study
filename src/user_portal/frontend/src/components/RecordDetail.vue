@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <BaseDrawer :visible="visible" max-width="520px" drawer-class="detail-drawer" @close="handleClose">
     <template #header>
       <CloseButton variant="floating" @click="handleClose" />
@@ -129,14 +129,6 @@
           </div>
 
           <div class="detail-meta-list">
-            <div v-if="displayRecord.subject" class="detail-meta-item">
-              <span class="detail-meta-label">学科</span>
-              <span class="detail-meta-value">{{ displayRecord.subject }}</span>
-            </div>
-            <div v-if="displayRecord.grade || displayRecord.gradeName" class="detail-meta-item">
-              <span class="detail-meta-label">年级</span>
-              <span class="detail-meta-value">{{ displayRecord.grade || displayRecord.gradeName }}</span>
-            </div>
             <div v-if="displayRecord.knowledgePoint" class="detail-meta-item">
               <span class="detail-meta-label">知识点</span>
               <span class="detail-meta-value">{{ displayRecord.knowledgePoint }}</span>
@@ -146,7 +138,7 @@
               <span class="detail-meta-value">{{ displayRecord.errorType }}</span>
             </div>
             <div v-if="displayRecord.description" class="detail-meta-item">
-              <span class="detail-meta-label">根因分析</span>
+              <span class="detail-meta-label">错题原因</span>
               <span class="detail-meta-value">{{ displayRecord.description }}</span>
             </div>
           </div>

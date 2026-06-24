@@ -411,7 +411,7 @@ const openDetail = async (item: RecordItem) => {
         ...result.data,
         subject: result.data.subjectName || result.data.subject,
         subjectName: result.data.subjectName || result.data.subject,
-        grade: result.data.grade || result.data.gradeName,
+        grade: result.data.gradeName || result.data.grade,
         gradeName: result.data.gradeName || result.data.grade,
         errorType: result.data.errorTypeName || null,
         errorTypeName: result.data.errorTypeName || null,
