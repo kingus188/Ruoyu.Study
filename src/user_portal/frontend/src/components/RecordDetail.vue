@@ -197,6 +197,18 @@
               </svg>
               删除此记录
             </button>
+            <button
+              v-if="canResubmit"
+              class="detail-resubmit-btn"
+              :disabled="isResubmitting"
+              @click="handleResubmit"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10"/>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+              </svg>
+              {{ isResubmitting ? '提交中...' : '再次提交' }}
+            </button>
           </div>
 
           <div v-if="canAppendImages" class="detail-actions">
@@ -247,6 +259,7 @@ const emit = defineEmits<{
   'mark-complete': [record: RecordItem]
   'open-preview': [urls: string[], index: number]
   'images-appended': []
+  'resubmitted': [record: RecordItem]
 }>()
 
 const { apiFetch, selectedStudent } = useAuth()
@@ -391,6 +404,42 @@ const canDelete = computed(() => {
   if (!r) return false
   return r.status === 'returned'
 })
+
+// 仅在 returned 状态且非任务/错题时允许再次提交
+const canResubmit = computed(() => {
+  const r = displayRecord.value
+  if (!r) return false
+  if (isTask.value) return false
+  if (r.type === 'mistake') return false
+  return r.status === 'returned'
+})
+
+const isResubmitting = ref(false)
+
+const handleResubmit = async () => {
+  const r = displayRecord.value
+  if (!r?.id || isResubmitting.value) return
+
+  isResubmitting.value = true
+  try {
+    const params = new URLSearchParams()
+    if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
+    const response = await apiFetch(`/api/upload-record/${r.id}/resubmit?${params}`, {
+      method: 'POST',
+    })
+    const result = await response.json()
+    if (result.success) {
+      showToast(result.message || '已重新提交，等待处理', 'success')
+      emit('resubmitted', r)
+    } else {
+      showToast(result.message || '再次提交失败', 'warning')
+    }
+  } catch (error) {
+    showToast('再次提交失败，请稍后重试', 'warning')
+  } finally {
+    isResubmitting.value = false
+  }
+}
 
 const handleAppendSuccess = () => {
   showAppendDrawer.value = false
@@ -1033,6 +1082,9 @@ const handleAppendSuccess = () => {
   margin-top: 20px;
   padding-top: 16px;
   border-top: 1px solid var(--color-surface-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .detail-delete-btn {
@@ -1071,6 +1123,32 @@ const handleAppendSuccess = () => {
 
 .detail-append-btn:hover {
   background: var(--color-border);
+}
+
+.detail-resubmit-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  background: var(--color-brand);
+  color: var(--color-surface-elevated);
+  border: 1px solid var(--color-brand);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out-quart);
+}
+
+.detail-resubmit-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-brand) 85%, var(--color-text-primary));
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-brand) 25%, transparent);
+}
+
+.detail-resubmit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .detail-task-section {

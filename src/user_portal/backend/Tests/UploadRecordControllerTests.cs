@@ -695,4 +695,237 @@ public class UploadRecordControllerTests : TestBase
         var body = await response.Content.ReadAsStringAsync();
         body.Should().Contain("\"failReason\":null");
     }
+
+    // ========== Resubmit (再次提交) tests ==========
+
+    [Fact]
+    public async Task ResubmitUploadRecord_WithoutStudentId_ReturnsBadRequest()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+
+        // Act
+        var response = await Client.PostAsync("/api/upload-record/record-1/resubmit", null);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task ResubmitUploadRecord_ReturnedRecord_ResetsToPending()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var getResponse = new UploadRecordDto
+        {
+            Id = "record-1",
+            Status = UploadStatus.Returned,
+            CreatedAt = "2024-01-01",
+        };
+        var resetResponse = new BoolResponse { Success = true };
+
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordAsync(
+                It.IsAny<GetUploadRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(getResponse));
+
+        ResetUploadRecordStatusRequest? capturedRequest = null;
+        Factory.MockStudentClient
+            .Setup(c => c.ResetUploadRecordStatusAsync(
+                It.IsAny<ResetUploadRecordStatusRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<ResetUploadRecordStatusRequest, Metadata, DateTime?, CancellationToken>((req, _, _, _) => capturedRequest = req)
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(resetResponse));
+
+        // Act
+        var response = await Client.PostAsync("/api/upload-record/record-1/resubmit?studentId=student-1", null);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("\"success\":true");
+        body.Should().Contain("已重新提交");
+        capturedRequest.Should().NotBeNull();
+        capturedRequest!.RecordId.Should().Be("record-1");
+        capturedRequest.StudentId.Should().Be("student-1");
+        capturedRequest.TargetStatus.Should().Be(UploadStatus.Pending);
+    }
+
+    [Fact]
+    public async Task ResubmitUploadRecord_PendingRecord_ReturnsStatusError()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var getResponse = new UploadRecordDto
+        {
+            Id = "record-1",
+            Status = UploadStatus.Pending,
+            CreatedAt = "2024-01-01",
+        };
+
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordAsync(
+                It.IsAny<GetUploadRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(getResponse));
+
+        // Act
+        var response = await Client.PostAsync("/api/upload-record/record-1/resubmit?studentId=student-1", null);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("\"success\":false");
+        body.Should().Contain("记录状态不允许再次提交");
+    }
+
+    [Fact]
+    public async Task ResubmitUploadRecord_ProcessingRecord_ReturnsStatusError()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var getResponse = new UploadRecordDto
+        {
+            Id = "record-1",
+            Status = UploadStatus.Processing,
+            CreatedAt = "2024-01-01",
+        };
+
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordAsync(
+                It.IsAny<GetUploadRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(getResponse));
+
+        // Act
+        var response = await Client.PostAsync("/api/upload-record/record-1/resubmit?studentId=student-1", null);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("记录状态不允许再次提交");
+    }
+
+    [Fact]
+    public async Task ResubmitUploadRecord_NonExistentRecord_ReturnsError()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var emptyResponse = new UploadRecordDto { Id = string.Empty };
+
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordAsync(
+                It.IsAny<GetUploadRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(emptyResponse));
+
+        // Act
+        var response = await Client.PostAsync("/api/upload-record/nonexistent/resubmit?studentId=student-1", null);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("记录不存在或无权操作");
+    }
+
+    [Fact]
+    public async Task ResubmitUploadRecord_GrpcNotFound_ReturnsError()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordAsync(
+                It.IsAny<GetUploadRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.NotFound, "Not found")));
+
+        // Act
+        var response = await Client.PostAsync("/api/upload-record/record-1/resubmit?studentId=student-1", null);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("记录不存在或无权操作");
+    }
+
+    [Fact]
+    public async Task ResubmitUploadRecord_GrpcError_Returns502()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var getResponse = new UploadRecordDto
+        {
+            Id = "record-1",
+            Status = UploadStatus.Returned,
+        };
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordAsync(
+                It.IsAny<GetUploadRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(getResponse));
+        Factory.MockStudentClient
+            .Setup(c => c.ResetUploadRecordStatusAsync(
+                It.IsAny<ResetUploadRecordStatusRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+
+        // Act
+        var response = await Client.PostAsync("/api/upload-record/record-1/resubmit?studentId=student-1", null);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+    }
+
+    [Fact]
+    public async Task ResubmitUploadRecord_ResetReturnsFalse_ReturnsFailureMessage()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var getResponse = new UploadRecordDto
+        {
+            Id = "record-1",
+            Status = UploadStatus.Returned,
+        };
+        var resetResponse = new BoolResponse { Success = false, ErrorMessage = "Reset failed" };
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordAsync(
+                It.IsAny<GetUploadRecordRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(getResponse));
+        Factory.MockStudentClient
+            .Setup(c => c.ResetUploadRecordStatusAsync(
+                It.IsAny<ResetUploadRecordStatusRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(resetResponse));
+
+        // Act
+        var response = await Client.PostAsync("/api/upload-record/record-1/resubmit?studentId=student-1", null);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("\"success\":false");
+        body.Should().Contain("重置状态失败");
+    }
 }

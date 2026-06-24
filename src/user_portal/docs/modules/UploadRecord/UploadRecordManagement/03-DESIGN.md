@@ -34,6 +34,9 @@ public class UploadRecordController : ControllerBase
 
     [HttpPost("upload-record/{id}/append-images")]
     Task<IActionResult> AppendImages(string id, AppendImagesRequest request, CancellationToken ct);
+
+    [HttpPost("upload-record/{id}/resubmit")]
+    Task<IActionResult> ResubmitUploadRecord(string id, CancellationToken ct);
 }
 ```
 
@@ -74,6 +77,15 @@ POST /api/upload-record/{id}/append-images
     → 构建 stagingPaths (uploads/staging/{partId}/upload.jpg)
     → StudentLearningGrpcService.AppendImagesToRecord(recordId, studentId, stagingPaths)
     → 返回 AppendImagesResponse
+
+POST /api/upload-record/{id}/resubmit
+  → UploadRecordController.ResubmitUploadRecord()
+    → 校验 studentId 非空
+    → StudentLearningGrpcService.GetUploadRecord(recordId, studentId)  // 先查询状态
+    → if 记录不存在: 返回 success=false, "记录不存在或无权操作"
+    → if 状态 != Returned: 返回 success=false, "记录状态不允许再次提交"
+    → StudentLearningGrpcService.ResetUploadRecordStatus(recordId, studentId, TargetStatus=Pending)
+    → 返回 { success, message }
 ```
 
 ## 关键设计决策和取舍理由
@@ -82,3 +94,4 @@ POST /api/upload-record/{id}/append-images
 2. **category=pending 合并查询**：前端需要同时展示 pending/processing/failed 三种状态，当前实现使用单次 gRPC 调用（status=0 获取全部记录）+ 客户端过滤（HashSet{1,2,4}），将原来的 3 次 gRPC 调用优化为 1 次。由于 Student Service gRPC 接口不支持多状态查询，客户端过滤是最优方案。
 3. **追加图片的 staging 路径**：使用 `uploads/staging/{partId}/upload.jpg`，与 ImageUpload 的 staging 路径一致。之前实现曾使用 `mistakes/staging/` 前缀（已修正），统一为 `uploads/staging/` 确保 Student Service 能正确识别和提交暂存文件。
 4. **删除记录时 DeleteOssFiles=true**：用户删除记录时同时清理 OSS 文件，避免孤立文件。
+5. **再次提交是状态重置而非新建记录**：调用 `ResetUploadRecordStatus` 把 `Returned`(5) 重置为 `Pending`(1)，复用现有记录 ID，避免因"重新上传"误用 `/api/image/upload` 接口产生重复记录。

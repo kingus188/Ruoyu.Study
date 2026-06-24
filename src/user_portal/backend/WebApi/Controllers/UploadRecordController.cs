@@ -499,4 +499,93 @@ public class UploadRecordController : ControllerBase
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
+
+    [HttpPost("upload-record/{id}/resubmit")]
+    public async Task<IActionResult> ResubmitUploadRecord(string id, CancellationToken cancellationToken)
+    {
+        var studentId = Request.Query["studentId"].ToString();
+        if (string.IsNullOrWhiteSpace(studentId))
+        {
+            return BadRequest(new UploadRecordResubmitResponse
+            {
+                Success = false,
+                Message = "缺少学生ID"
+            });
+        }
+
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            return BadRequest(new UploadRecordResubmitResponse
+            {
+                Success = false,
+                Message = "缺少记录ID"
+            });
+        }
+
+        try
+        {
+            // 先查询记录，确认存在且状态为 Returned
+            var getRequest = new GetUploadRecordRequest
+            {
+                RecordId = id,
+                StudentId = studentId,
+            };
+            var record = await _studentClient.GetUploadRecordAsync(getRequest, cancellationToken: cancellationToken);
+
+            if (record == null || string.IsNullOrWhiteSpace(record.Id))
+            {
+                return Ok(new UploadRecordResubmitResponse
+                {
+                    Success = false,
+                    Message = "记录不存在或无权操作"
+                });
+            }
+
+            if (record.Status != Ruoyu.Study.Student.Contract.Protos.UploadStatus.Returned)
+            {
+                return Ok(new UploadRecordResubmitResponse
+                {
+                    Success = false,
+                    Message = "记录状态不允许再次提交"
+                });
+            }
+
+            // 重置状态为 Pending 并重入分析队列
+            var resetRequest = new ResetUploadRecordStatusRequest
+            {
+                RecordId = id,
+                StudentId = studentId,
+                TargetStatus = Ruoyu.Study.Student.Contract.Protos.UploadStatus.Pending,
+            };
+            var resetResponse = await _studentClient.ResetUploadRecordStatusAsync(resetRequest, cancellationToken: cancellationToken);
+
+            if (!resetResponse.Success)
+            {
+                return Ok(new UploadRecordResubmitResponse
+                {
+                    Success = false,
+                    Message = "重置状态失败，请稍后重试"
+                });
+            }
+
+            return Ok(new UploadRecordResubmitResponse
+            {
+                Success = true,
+                Message = "已重新提交，等待处理"
+            });
+        }
+        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
+        {
+            return Ok(new UploadRecordResubmitResponse
+            {
+                Success = false,
+                Message = "记录不存在或无权操作"
+            });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "再次提交失败, Id: {Id}", id);
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
 }

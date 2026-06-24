@@ -197,6 +197,12 @@ public class UploadRecordDeleteResponse
     public string Message { get; set; } = string.Empty;
 }
 
+public class UploadRecordResubmitResponse
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+}
+
 public class TaskRecordItem
 {
     public string Id { get; set; } = string.Empty;

@@ -54,11 +54,27 @@
   },
   {
     "id": "TASK-07",
-    "status": "todo",
+    "status": "implemented",
+    "depends_on": [],
+    "action": "再次提交已退回的上传记录接口",
+    "files": ["backend/Controllers/UploadRecordController.cs"],
+    "acceptance": "仅 returned 状态允许，调用 ResetUploadRecordStatus 重置为 Pending 并重入分析队列"
+  },
+  {
+    "id": "TASK-08",
+    "status": "implemented",
+    "depends_on": [],
+    "action": "详情页再次提交按钮",
+    "files": ["frontend/src/components/RecordDetail.vue", "frontend/src/components/RecordList.vue"],
+    "acceptance": "returned 状态显示再次提交按钮，点击调用后端接口并刷新列表"
+  },
+  {
+    "id": "TASK-09",
+    "status": "implemented",
     "depends_on": [],
     "action": "补充 UploadRecordController 单元测试",
     "files": ["test/WebApi.Tests/UploadRecordControllerTests.cs"],
-    "acceptance": "覆盖所有 6 个接口的核心路径和错误路径"
+    "acceptance": "覆盖所有 7 个接口（含 resubmit）的核心路径和错误路径"
   }
 ]
 ```

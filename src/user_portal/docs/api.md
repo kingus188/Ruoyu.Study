@@ -719,6 +719,55 @@ User Portal 是学生端的 Web 应用，提供错题上传、查看、管理等
 
 ---
 
+### 再次提交已退回的上传记录
+
+**接口**: `POST /api/upload-record/{id}/resubmit`
+
+**认证**: 需要 Bearer Token
+
+**路径参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| id | string | 是 | 记录 ID |
+
+**Query 参数**:
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| studentId | string | 是 | 学生 ID |
+
+**响应示例（成功）**:
+
+```json
+{
+  "success": true,
+  "message": "已重新提交，等待处理"
+}
+```
+
+**响应示例（状态不允许）**:
+
+```json
+{
+  "success": false,
+  "message": "记录状态不允许再次提交"
+}
+```
+
+**响应示例（记录不存在）**:
+
+```json
+{
+  "success": false,
+  "message": "记录不存在或无权操作"
+}
+```
+
+> **设计说明**：仅对 `Returned`(5) 状态的记录允许再次提交，调用 `ResetUploadRecordStatus` 把状态重置为 `Pending`(1) 并重新进入分析队列。不会创建新记录，复用现有记录 ID。
+
+---
+
 ## 其他 API
 
 ### 健康检查

@@ -167,6 +167,7 @@
       @mark-complete="markTaskComplete"
       @open-preview="handleOpenPreview"
       @images-appended="handleImagesAppended"
+      @resubmitted="handleResubmitted"
     />
 
     <ConfirmDialog
@@ -658,6 +659,12 @@ const handleImagesAppended = () => {
   if (selectedRecord.value) {
     openDetail(selectedRecord.value)
   }
+}
+
+// 再次提交成功后，关闭详情、刷新列表
+const handleResubmitted = () => {
+  showDetail.value = false
+  loadRecords()
 }
 
 watch(showDetail, (newVal) => {

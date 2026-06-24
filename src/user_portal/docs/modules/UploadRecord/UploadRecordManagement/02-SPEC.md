@@ -14,6 +14,7 @@
 - [ ] FR-04：删除上传记录（含 OSS 文件清理）
 - [ ] FR-05：从记录中删除单张图片
 - [ ] FR-06：追加图片到记录
+- [ ] FR-07：再次提交已退回的上传记录
 
 ## 详细的验收标准
 
@@ -89,6 +90,29 @@
 - **When** 调用 POST /api/upload-record/{id}/append-images
 - **Then** 返回 200，success=false，"记录不存在或无权操作"
 
+### AC-FR-07：再次提交
+
+- **Given** 记录状态为 returned，记录存在且归属当前 studentId
+- **When** 调用 POST /api/upload-record/{id}/resubmit?studentId={id}
+- **Then** 返回 200，success=true，记录状态被重置为 pending，并重新进入分析队列
+- **注意**：仅在 `displayRecord.status === 'returned'` 时前端显示"再次提交"按钮
+
+- **Given** 记录状态不是 returned（如 pending/processing/completed）
+- **When** 调用 POST /api/upload-record/{id}/resubmit?studentId={id}
+- **Then** 返回 200，success=false，"记录状态不允许再次提交"
+
+- **Given** 记录不存在
+- **When** 调用 POST /api/upload-record/{id}/resubmit?studentId={id}
+- **Then** 返回 200，success=false，"记录不存在或无权操作"
+
+- **Given** studentId 为空
+- **When** 调用 POST /api/upload-record/{id}/resubmit
+- **Then** 返回 400
+
+- **Given** Student Service 不可用
+- **When** 调用 POST /api/upload-record/{id}/resubmit
+- **Then** 返回 502
+
 ## 非功能需求
 
 | 类别 | 需求 |
@@ -99,4 +123,4 @@
 ## 测试策略
 
 - 覆盖率目标：核心路径 ≥ 80%
-- **当前无测试覆盖**：UploadRecordControllerTests.cs 不存在
+- 已有测试覆盖：UploadRecordControllerTests.cs（list/get/delete/append-images/resubmit 等 30+ 用例）
