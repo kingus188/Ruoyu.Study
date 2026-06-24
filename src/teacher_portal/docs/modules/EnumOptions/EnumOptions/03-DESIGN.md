@@ -20,6 +20,5 @@ IActionResult GetAll()
 - GradeConstants.EnglishNames / DisplayNames
 - SubjectConstants.EnglishNames / DisplayNames
 - ReviewStatusConstants.EnglishNames / DisplayNames
-- ErrorTypeConstants.EnglishNames / DisplayNames
 
 均来自 Ruoyu.Study.Common.Constants 包。

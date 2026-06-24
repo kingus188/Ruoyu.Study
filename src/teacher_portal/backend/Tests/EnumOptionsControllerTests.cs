@@ -84,18 +84,4 @@ public class EnumOptionsControllerTests
         reviewStatuses.Should().NotBeNull();
         reviewStatuses.Count.Should().BeGreaterThan(0);
     }
-
-    [Fact]
-    public void GetAll_ShouldContainErrorTypes()
-    {
-        // Act
-        var result = _controller.GetAll() as OkObjectResult;
-        var value = result.Value;
-
-        // Assert
-        value.GetType().GetProperty("errorTypes").GetValue(value).Should().NotBeNull();
-        var errorTypes = value.GetType().GetProperty("errorTypes").GetValue(value) as List<EnumOption>;
-        errorTypes.Should().NotBeNull();
-        errorTypes.Count.Should().BeGreaterThan(0);
-    }
 }

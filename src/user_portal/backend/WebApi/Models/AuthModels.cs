@@ -83,8 +83,6 @@ public class MistakeItem
     public string SubjectName { get; set; } = string.Empty;
     public int Grade { get; set; }
     public string GradeName { get; set; } = string.Empty;
-    public int Type { get; set; }
-    public string ErrorTypeName { get; set; } = string.Empty;
     public string? ThumbnailUrl { get; set; }
     public string? ImageUrl { get; set; }
     public string? Description { get; set; }
@@ -106,8 +104,6 @@ public class MistakeDetailItem
     public string SubjectName { get; set; } = string.Empty;
     public int Grade { get; set; }
     public string GradeName { get; set; } = string.Empty;
-    public int Type { get; set; }
-    public string ErrorTypeName { get; set; } = string.Empty;
     public List<string> ImageUrls { get; set; } = new();
     public List<string> ThumbnailUrls { get; set; } = new();
     public string? Description { get; set; }
@@ -274,9 +270,6 @@ public static class Mappings
 
     public static int NameToGrade(string? name) =>
         GradeConstants.FromDisplayName(name);
-
-    public static string ErrorTypeToName(int type) =>
-        ErrorTypeConstants.GetDisplayName(type);
 
     public static string ReviewStatusToName(int status) =>
         ReviewStatusConstants.GetDisplayName(status);

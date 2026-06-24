@@ -29,8 +29,3 @@
 - **Given**：无前置条件
 - **When**：调用 GetAll
 - **Then**：reviewStatuses 列表非空
-
-### UT-06 GetAll_ShouldContainErrorTypes
-- **Given**：无前置条件
-- **When**：调用 GetAll
-- **Then**：errorTypes 列表非空

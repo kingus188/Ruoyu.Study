@@ -25,7 +25,6 @@ public class MistakeControllerTests : TestBase
             ReviewStatus = ReviewStatus.Confirmed,
             Subject = 1,
             Grade = 7,
-            Type = 1,
             CreatedAt = "2024-01-01",
         });
 
@@ -88,7 +87,6 @@ public class MistakeControllerTests : TestBase
             ReviewStatus = ReviewStatus.Confirmed,
             Subject = 1,
             Grade = 7,
-            Type = 1,
             CreatedAt = "2024-01-01",
         };
 
@@ -105,6 +103,9 @@ public class MistakeControllerTests : TestBase
 
         // Assert
         response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        // Regression: ErrorType 已下线，errorTypeName 不应出现在响应中
+        body.Should().NotContain("errorTypeName");
     }
 
     [Fact]
@@ -339,7 +340,6 @@ public class MistakeControllerTests : TestBase
             ReviewStatus = ReviewStatus.Confirmed,
             Subject = 1,
             Grade = 7,
-            Type = 1,
             CreatedAt = "2024-01-01",
         };
         item.SourceRegions.Add(new Ruoyu.Study.Mistake.Contract.Protos.SourceRegion
@@ -377,7 +377,6 @@ public class MistakeControllerTests : TestBase
             ReviewStatus = ReviewStatus.Confirmed,
             Subject = 1,
             Grade = 7,
-            Type = 1,
             CreatedAt = "2024-01-01",
         };
         mockResponse.SourceRegions.Add(new Ruoyu.Study.Mistake.Contract.Protos.SourceRegion

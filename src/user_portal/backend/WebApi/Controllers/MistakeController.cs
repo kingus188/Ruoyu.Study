@@ -81,8 +81,6 @@ public class MistakeController : ControllerBase
                     SubjectName = Mappings.SubjectToName(item.Subject),
                     Grade = item.Grade,
                     GradeName = Mappings.GradeToName(item.Grade),
-                    Type = item.Type,
-                    ErrorTypeName = Mappings.ErrorTypeToName(item.Type),
                     ThumbnailUrl = imagePaths.Count > 0
                         ? $"/api/image?path={Uri.EscapeDataString(imagePaths[0])}&size=small"
                         : null,
@@ -143,8 +141,6 @@ public class MistakeController : ControllerBase
                     SubjectName = Mappings.SubjectToName(grpcResponse.Subject),
                     Grade = grpcResponse.Grade,
                     GradeName = Mappings.GradeToName(grpcResponse.Grade),
-                    Type = grpcResponse.Type,
-                    ErrorTypeName = Mappings.ErrorTypeToName(grpcResponse.Type),
                     ImageUrls = imageUrls,
                     ThumbnailUrls = thumbnailUrls,
                     Description = grpcResponse.RootCause,

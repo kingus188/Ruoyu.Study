@@ -27,8 +27,7 @@ public sealed record EnumOptionsResponse(
     List<EnumOption> Grades,
     List<EnumOption> Subjects,
     List<EnumOption> Classifications,
-    List<EnumOption> ReviewStatuses,
-    List<EnumOption> MistakeTypes
+    List<EnumOption> ReviewStatuses
 );
 ```
 
@@ -41,7 +40,7 @@ public sealed record EnumOptionsResponse(
 ```
 GET /api/enum-options
   → EnumOptionsController.GetAll()
-    → 从静态字段读取 6 类枚举（由 Constants 类初始化）
+    → 从静态字段读取 5 类枚举（由 Constants 类初始化）
     → 返回 EnumOptionsResponse
 ```
 

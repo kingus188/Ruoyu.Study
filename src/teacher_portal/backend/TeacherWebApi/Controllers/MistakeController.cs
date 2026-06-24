@@ -177,8 +177,6 @@ public class MistakeController : ControllerBase
                                     ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=medium"
                                     : null,
                                 ImageCount = item.SourceRegions.Count,
-                                Type = item.Type,
-                                ErrorTypeName = Mappings.ErrorTypeToName(item.Type),
                                 Description = item.RootCause,
                                 CreatedAt = item.CreatedAt,
                             });
@@ -339,8 +337,6 @@ public class MistakeController : ControllerBase
                 ReviewerId = item.ReviewerId,
                 ReviewedAt = item.ReviewedAt,
                 RootCause = item.RootCause,
-                Type = item.Type,
-                ErrorTypeName = Mappings.ErrorTypeToName(item.Type),
                 CreatedAt = item.CreatedAt,
             }).ToList();
 
@@ -555,8 +551,6 @@ public class MistakeController : ControllerBase
                     SubjectName = Mappings.SubjectToName(item.Subject),
                     Grade = item.Grade,
                     GradeName = Mappings.GradeToName(item.Grade),
-                    Type = item.Type,
-                    ErrorTypeName = Mappings.ErrorTypeToName(item.Type),
                     Description = item.RootCause,
                     ThumbnailUrl = thumbnailUrl,
                     ImageUrl = imageUrl,
@@ -613,11 +607,9 @@ public class MistakeController : ControllerBase
                 subjectName = Mappings.SubjectToName(grpcResponse.Subject),
                 grade = grpcResponse.Grade,
                 gradeName = Mappings.GradeToName(grpcResponse.Grade),
-                errorTypeName = Mappings.ErrorTypeToName(grpcResponse.Type),
                 rootCause = grpcResponse.RootCause,
                 sourceUploadId = grpcResponse.SourceUploadId,
                 reviewStatus = (int)grpcResponse.ReviewStatus,
-                type = grpcResponse.Type,
                 createdAt = grpcResponse.CreatedAt,
                 imageUrl = firstRegion != null
                     ? $"/api/image?path={Uri.EscapeDataString(firstRegion.SourceImagePath)}&size=medium"

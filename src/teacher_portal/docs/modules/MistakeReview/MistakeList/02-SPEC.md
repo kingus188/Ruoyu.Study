@@ -7,7 +7,7 @@
 - [ ] FR-03：支持单科目参数过滤
 - [ ] FR-04：分页返回（使用 gRPC 原生分页）
 - [ ] FR-05：列表项显示根因分析（rootCause），而非错误类型名称
-- [ ] FR-06：错题详情接口返回学科/年级/错误类型的中文名称
+- [ ] FR-06：错题详情接口返回学科/年级的中文名称（ErrorType 已下线，不再返回）
 - [ ] FR-07：详情页只显示一个小组件版本的学科和年级标签（避免与详情卡片重复）
 - [ ] FR-08：详情页显示只读的错题原因（rootCause），可留白
 
@@ -39,7 +39,8 @@
 ### AC-FR-06：详情接口字段
 - Given 错题 ID 存在
 - When 调用 GET /api/mistake/{id}
-- Then 返回 200，data 包含 subjectName、gradeName、errorTypeName、rootCause 字段，且名称为中文
+- Then 返回 200，data 包含 subjectName、gradeName、rootCause 字段，且名称为中文
+- And 不再返回 errorTypeName（ErrorType 已下线）
 
 ### AC-FR-07：详情页学科/年级显示
 - Given 错题详情数据加载完成
@@ -55,6 +56,8 @@
 - Given 错题的 rootCause 为空字符串或 null
 - When 详情抽屉打开
 - Then 错题原因区域**留白**，不显示任何占位文字
+
+> **历史变更**：FR-09/AC-FR-09（详情页错误类型为"其他"时不显示）于 2026 年 6 月因 ErrorType 字段完全下线而废弃，详见 [ruoyu.common/constants.md](../../../../ruoyu.common/docs/constants.md) 历史记录。
 
 ## 测试策略
 

@@ -413,8 +413,6 @@ const openDetail = async (item: RecordItem) => {
         subjectName: result.data.subjectName || result.data.subject,
         grade: result.data.gradeName || result.data.grade,
         gradeName: result.data.gradeName || result.data.grade,
-        errorType: result.data.errorTypeName || null,
-        errorTypeName: result.data.errorTypeName || null,
         type: 'mistake',
         imageUrls: result.data.imageUrls || (result.data.imageUrl ? [result.data.imageUrl] : []),
         thumbnailUrls: result.data.thumbnailUrls || (result.data.thumbnailUrl ? [result.data.thumbnailUrl] : []),

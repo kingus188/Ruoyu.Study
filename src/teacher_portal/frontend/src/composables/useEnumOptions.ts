@@ -12,7 +12,6 @@ export interface EnumOptionsData {
   grades: EnumOption[]
   subjects: EnumOption[]
   reviewStatuses: EnumOption[]
-  errorTypes: EnumOption[]
 }
 
 const enumOptions = ref<EnumOptionsData>({
@@ -20,7 +19,6 @@ const enumOptions = ref<EnumOptionsData>({
   grades: [],
   subjects: [],
   reviewStatuses: [],
-  errorTypes: [],
 })
 
 const loaded = ref(false)
@@ -32,7 +30,6 @@ const enumMap = computed(() => {
     grade: toMap(enumOptions.value.grades),
     subject: toMap(enumOptions.value.subjects),
     reviewStatus: toMap(enumOptions.value.reviewStatuses),
-    errorType: toMap(enumOptions.value.errorTypes),
   }
 })
 
@@ -68,10 +65,6 @@ export function useEnumOptions() {
     return enumMap.value.reviewStatus.get(value) ?? '未知'
   }
 
-  function getErrorTypeName(value: number): string {
-    return enumMap.value.errorType.get(value) ?? '其他'
-  }
-
   return {
     enumOptions,
     enumMap,
@@ -80,6 +73,5 @@ export function useEnumOptions() {
     getGradeName,
     getUploadStatusName,
     getReviewStatusName,
-    getErrorTypeName,
   }
 }

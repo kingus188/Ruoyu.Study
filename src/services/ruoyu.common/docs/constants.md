@@ -74,20 +74,7 @@
 
 源码：`Constants/ReviewStatusConstants.cs`
 
-## ErrorTypeConstants — 错误类型
-
-| 值 | 中文名 | 英文名 |
-|----|--------|--------|
-| 1 | 概念理解 | CONCEPT |
-| 2 | 计算错误 | CALCULATION |
-| 3 | 审题不清 | MISREAD |
-| 4 | 思路错误 | METHOD |
-| 5 | 步骤遗漏 | OMISSION |
-| 6 | 其他 | OTHER |
-
-取值范围：1 ~ 6
-
-源码：`Constants/ErrorTypeConstants.cs`
+> **历史记录**：`ErrorTypeConstants`（错误类型：概念理解/计算错误/审题不清/思路错误/步骤遗漏/其他）于 2026 年 6 月下线。错题的错误类型因枚举无法覆盖全部情况已弃用，未来可能改为由教师/学生打自由 tag（参见 [第一阶段工作计划](../docs/第一阶段工作计划-英语错题分析与词汇学习系统.md) 中"错误类型→自由 tag"的演进方向）。如需保留错误分析信息，请使用错题原因（`rootCause`）字段。
 
 ## 测试覆盖
 
@@ -100,11 +87,9 @@
 | `ClassificationConstantsTests.cs` | Mistake/Homework 常量、DisplayNames/EnglishNames 计数、GetDisplayName（有效/无效）、GetEnglishName（有效/无效） |
 | `UploadStatusConstantsTests.cs` | Pending/Processing/UnderReview/Failed/Returned 常量、DisplayNames/EnglishNames 计数、GetDisplayName（有效/无效）、GetEnglishName（有效/无效） |
 | `ReviewStatusConstantsTests.cs` | Pending/Confirmed/Rejected 常量、DisplayNames/EnglishNames 计数、GetDisplayName（有效/无效）、GetEnglishName（有效/无效） |
-| `ErrorTypeConstantsTests.cs` | MinValue/MaxValue、DisplayNames/EnglishNames 计数、GetDisplayName（有效/无效，注意无效返回"其他"而非"未知"）、GetEnglishName（有效/无效，注意无效返回"OTHER"而非"UNKNOWN"）、IsValid |
 
 ### 测试设计要点
 
 - 每个常量类的 `GetDisplayName`/`GetEnglishName` 必须覆盖**有效值**和**无效值**（0、负数、超出 MaxValue）两类场景
 - `FromDisplayName`（仅 Subject/Grade）需覆盖 null、有效简称、无效字符串三条分支
 - `GradeConstants.FromDisplayName` 额外覆盖全称匹配（含大小写不敏感）分支，因其实现包含 `FullDisplayNames` 回退逻辑
-- `ErrorTypeConstants` 的无效值返回值与其它常量类不同（"其他"/"OTHER" 而非 "未知"/"UNKNOWN"），测试需显式断言此差异

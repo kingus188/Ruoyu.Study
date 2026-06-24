@@ -197,7 +197,6 @@ public class MistakeControllerTests : TestBase
                             Grade = 7,
                             SourceUploadId = "upload-1",
                             ReviewStatus = ReviewStatus.PendingReview,
-                            Type = 1,
                             CreatedAt = "2026-01-01T00:00:00Z"
                         }
                     }
@@ -472,7 +471,6 @@ public class MistakeControllerTests : TestBase
                                 Grade = grade,
                                 SourceUploadId = req.SourceUploadId,
                                 ReviewStatus = ReviewStatus.PendingReview,
-                                Type = 1,
                                 CreatedAt = "2026-01-01T00:00:00Z"
                             }
                         }
@@ -573,7 +571,6 @@ public class MistakeControllerTests : TestBase
                                 Grade = grade,
                                 SourceUploadId = req.SourceUploadId,
                                 ReviewStatus = ReviewStatus.PendingReview,
-                                Type = 1,
                                 CreatedAt = "2026-01-01T00:00:00Z"
                             }
                         }
@@ -622,7 +619,6 @@ public class MistakeControllerTests : TestBase
                             Grade = 7,
                             SourceUploadId = "upload-1",
                             ReviewStatus = ReviewStatus.Confirmed,
-                            Type = 1,
                             CreatedAt = "2026-01-01T00:00:00Z"
                         }
                     },
@@ -855,7 +851,6 @@ public class MistakeControllerTests : TestBase
                             Grade = 7,
                             SourceUploadId = "upload-1",
                             ReviewStatus = ReviewStatus.PendingReview,
-                            Type = 1,
                             CreatedAt = "2026-01-01T00:00:00Z"
                         }
                     }
@@ -1158,7 +1153,6 @@ public class MistakeControllerTests : TestBase
                     Grade = 7,
                     SourceUploadId = "upload-1",
                     ReviewStatus = ReviewStatus.Confirmed,
-                    Type = 1,
                     CreatedAt = "2026-01-01T00:00:00Z"
                 }),
                 Task.FromResult(new Metadata()),
@@ -1174,11 +1168,11 @@ public class MistakeControllerTests : TestBase
         var data = GetAnonymousProperty(result.Value, "data");
         data.Should().NotBeNull();
         GetAnonymousProperty(data, "id").Should().Be("item-1");
-        // Verify new fields: subjectName, gradeName, errorTypeName should be present
+        // Verify new fields: subjectName and gradeName should be present
         GetAnonymousProperty(data, "subjectName").Should().Be("语文");
         GetAnonymousProperty(data, "gradeName").Should().Be("初一");
-        GetAnonymousProperty(data, "errorTypeName").Should().NotBeNull();
-        GetAnonymousProperty(data, "errorTypeName").Should().NotBe("");
+        // Regression: ErrorType 已下线，errorTypeName 不应出现在响应中
+        GetAnonymousProperty(data, "errorTypeName").Should().BeNull();
     }
 
     private static object? GetAnonymousProperty(object? obj, string propertyName)
@@ -1589,7 +1583,6 @@ public class MistakeControllerTests : TestBase
             Grade = 7,
             SourceUploadId = "upload-1",
             ReviewStatus = ReviewStatus.Confirmed,
-            Type = 1,
             CreatedAt = "2026-01-01T00:00:00Z"
         };
         item.SourceRegions.Add(new Ruoyu.Study.Mistake.Contract.Protos.SourceRegion

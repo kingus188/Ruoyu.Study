@@ -28,7 +28,7 @@ public class MistakeController : ControllerBase
 }
 
 // 关键模型
-public class MistakeItem { string Id; int Status; string CreatedAt; int Subject; string SubjectName; int Grade; string GradeName; int Type; string ErrorTypeName; string? ThumbnailUrl; string? ImageUrl; int ImageCount; string? Description; List<string> ThumbnailUrls; }
+public class MistakeItem { string Id; int Status; string CreatedAt; int Subject; string SubjectName; int Grade; string GradeName; string? ThumbnailUrl; string? ImageUrl; int ImageCount; string? Description; List<string> ThumbnailUrls; }
 public class MistakeDetailItem { string Id; int Status; string StatusName; ... List<string> ImageUrls; List<string> ThumbnailUrls; int ImageCount; string? Description; }
 ```
 

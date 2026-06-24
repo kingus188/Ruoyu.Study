@@ -139,8 +139,6 @@ public class MistakeItem
     public string SubjectName { get; set; } = string.Empty;
     public int Grade { get; set; }
     public string GradeName { get; set; } = string.Empty;
-    public int Type { get; set; }
-    public string ErrorTypeName { get; set; } = string.Empty;
     public string? ThumbnailUrl { get; set; }
     public string? ImageUrl { get; set; }
     public int ImageCount { get; set; }
@@ -174,8 +172,6 @@ public class PendingReviewItemDto
     public string? ThumbnailUrl { get; set; }
     public string? ImageUrl { get; set; }
     public int ImageCount { get; set; }
-    public int Type { get; set; }
-    public string ErrorTypeName { get; set; } = string.Empty;
     public string? Description { get; set; }
     public string CreatedAt { get; set; } = string.Empty;
 }
@@ -253,8 +249,6 @@ public class MistakeItemReviewDetail
     public string? ReviewerId { get; set; }
     public string? ReviewedAt { get; set; }
     public string? RootCause { get; set; }
-    public int Type { get; set; }
-    public string ErrorTypeName { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
 }
 
@@ -276,9 +270,6 @@ public static class Mappings
 
     public static string SubjectsToNames(List<int> subjects) =>
         string.Join(", ", subjects.Select(SubjectToName));
-
-    public static string ErrorTypeToName(int type) =>
-        ErrorTypeConstants.GetDisplayName(type);
 
     public static int NameToSubject(string? name) =>
         SubjectConstants.FromDisplayName(name);

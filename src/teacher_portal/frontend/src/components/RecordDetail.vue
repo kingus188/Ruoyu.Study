@@ -57,10 +57,6 @@
           </div>
 
           <div class="detail-meta-list">
-            <div v-if="displayRecord.errorTypeName" class="detail-meta-item">
-              <span class="detail-meta-label">错误类型</span>
-              <span class="detail-meta-value">{{ displayRecord.errorTypeName }}</span>
-            </div>
             <div v-if="displayRecord.rootCause || displayRecord.description" class="detail-meta-item">
               <span class="detail-meta-label">错题原因</span>
               <span class="detail-meta-value">{{ displayRecord.rootCause || displayRecord.description }}</span>

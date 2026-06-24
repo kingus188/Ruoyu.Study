@@ -14,7 +14,7 @@
 
 - **Given** 任意请求
 - **When** 调用 GET /api/enum-options
-- **Then** 返回 200，包含 UploadStatuses、Grades、Subjects、Classifications、ReviewStatuses、MistakeTypes 6 个数组
+- **Then** 返回 200，包含 UploadStatuses、Grades、Subjects、Classifications、ReviewStatuses 5 个数组
 
 - **Given** 返回的枚举项
 - **When** 检查结构
@@ -30,4 +30,4 @@
 ## 测试策略
 
 - 覆盖率目标：核心路径 ≥ 80%
-- 必须验证：6 类枚举均非空、结构正确
+- 必须验证：5 类枚举均非空、结构正确

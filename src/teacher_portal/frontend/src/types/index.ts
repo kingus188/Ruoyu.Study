@@ -59,8 +59,6 @@ export interface RecordItem {
   title?: string
   imageUrls?: string[]
   thumbnailUrls?: string[]
-  errorType?: string | number
-  errorTypeName?: string
   createdAt: string
   [key: string]: unknown
 }
@@ -88,8 +86,6 @@ export interface PendingReviewItem {
   thumbnailUrl: string | null
   imageUrl: string | null
   imageCount: number
-  type: number
-  errorTypeName: string
   createdAt: string
 }
 
@@ -130,8 +126,6 @@ export interface MistakeItemReview {
   reviewerId: string
   reviewedAt: string
   reviewComment: string
-  type: number
-  errorTypeName: string
   createdAt: string
 }
 

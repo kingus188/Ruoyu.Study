@@ -11,12 +11,12 @@
 ## 补充约束
 
 - 允许匿名访问
-- 返回 6 类枚举：UploadStatus、Grade、Subject、Classification、ReviewStatus、MistakeType
+- 返回 5 类枚举：UploadStatus、Grade、Subject、Classification、ReviewStatus
 - 每个枚举项包含 Value(int)、Name(英文)、DisplayName(中文)
 
 ## 关键验收条件摘要
 
-1. [ ] 返回所有 6 类枚举选项
+1. [ ] 返回所有 5 类枚举选项
 2. [ ] 每个枚举项包含 Value、Name、DisplayName 三个字段
 3. [ ] 允许匿名访问
 
@@ -24,6 +24,7 @@
 
 - 不处理枚举的动态配置
 - 不处理枚举的国际化
+- 不返回 MistakeType（错题错误类型已下线，参见 [ruoyu.common/constants.md](../../../../ruoyu.common/docs/constants.md) 历史记录）
 
 ## 文档索引
 

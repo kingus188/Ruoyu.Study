@@ -26,7 +26,6 @@ public class EnumOptionsControllerTests : TestBase
         result.Subjects.Should().NotBeNullOrEmpty();
         result.Classifications.Should().NotBeNullOrEmpty();
         result.ReviewStatuses.Should().NotBeNullOrEmpty();
-        result.MistakeTypes.Should().NotBeNullOrEmpty();
     }
 
     [Fact]

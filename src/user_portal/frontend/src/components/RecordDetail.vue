@@ -133,10 +133,6 @@
               <span class="detail-meta-label">知识点</span>
               <span class="detail-meta-value">{{ displayRecord.knowledgePoint }}</span>
             </div>
-            <div v-if="displayRecord.errorType && displayRecord.errorType !== '其他'" class="detail-meta-item">
-              <span class="detail-meta-label">错误类型</span>
-              <span class="detail-meta-value">{{ displayRecord.errorType }}</span>
-            </div>
             <div v-if="displayRecord.description" class="detail-meta-item">
               <span class="detail-meta-label">错题原因</span>
               <span class="detail-meta-value">{{ displayRecord.description }}</span>

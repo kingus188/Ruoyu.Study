@@ -10,7 +10,7 @@
 
 - **Given** 任意请求
 - **When** 调用 GET /api/enum-options
-- **Then** 返回 200，UploadStatuses/Grades/Subjects/Classifications/ReviewStatuses/MistakeTypes 均非空
+- **Then** 返回 200，UploadStatuses/Grades/Subjects/Classifications/ReviewStatuses 均非空
 
 ### UT-02 GetAll_ReturnsUploadStatusesWithCorrectStructure
 

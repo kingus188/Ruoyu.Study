@@ -112,8 +112,6 @@ public async Task<IActionResult> MistakeList(CancellationToken cancellationToken
                     SubjectName = Mappings.SubjectToName(item.Subject),
                     Grade = item.Grade,
                     GradeName = Mappings.GradeToName(item.Grade),
-                    Type = item.Type,
-                    ErrorTypeName = Mappings.ErrorTypeToName(item.Type),
                     ThumbnailUrl = thumbnailUrl,
                     ImageUrl = imageUrl,
                     ImageCount = item.SourceRegions.Count,
