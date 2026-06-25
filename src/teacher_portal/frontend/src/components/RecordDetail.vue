@@ -209,7 +209,10 @@ const openImagePreview = () => {
 }
 
 const closeReanalyzeModal = () => {
-  if (isReanalyzing.value) return
+  // Note: do NOT check isReanalyzing here. The cancel button is disabled
+  // when isReanalyzing is true, and the modal-overlay only triggers close
+  // via @click.self. Auto-close on success needs to be allowed even though
+  // isReanalyzing is still true at that moment (reset in the finally block).
   showReanalyzeModal.value = false
   reanalyzeNote.value = ''
 }

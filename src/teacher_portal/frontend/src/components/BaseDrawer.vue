@@ -77,7 +77,7 @@ watch(() => props.visible, (newVal) => {
   } else {
     closeModal()
   }
-})
+}, { immediate: true })
 
 onMounted(() => {
   document.addEventListener('keydown', handleEscapeKey)
@@ -88,6 +88,9 @@ onUnmounted(() => {
   if (rafId.value) {
     cancelAnimationFrame(rafId.value)
   }
+  // Safety: release the scroll lock if the component is destroyed while
+  // visible (parent unmounts, route change, etc.) so the body never stays locked.
+  closeModal()
 })
 
 const handleTouchStart = (e: TouchEvent) => {
