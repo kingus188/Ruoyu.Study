@@ -49,6 +49,20 @@
 - **响应**：success, studentId, removedImagePaths[]
 - **失败**：502 Bad Gateway
 
+## ReanalyzeMistakeItem (gRPC)
+
+- **请求**：id (string), reviewerId (string), teacherDescription (string, optional)
+- **响应**：success (bool), errorMessage (string), item (MistakeItemDto)
+- **失败**：
+  - 错题不存在 → `NotFound` 错误
+  - 状态非 PendingReview/Confirmed → 业务错误（`success=false`）
+  - VL 失败 → `Internal` 错误
+- **说明**：
+  - 仅教师可调用；admin_portal **不**实现此端点
+  - 不修改 `ReviewStatus`（不重置审核流程）
+  - 写 ProcessLog（Action=Reanalyzed=7）
+  - 详见 [Mistake 服务侧 ReanalyzeMistakeItem 文档](../../../../services/ruoyu.mistake/docs/modules/MistakeReview/ReanalyzeMistakeItem/02-SPEC.md)
+
 ## 前端需求规格
 
 ### 科目选择

@@ -207,6 +207,18 @@ public class ReviewMistakeItemRequest
     public int? Subject { get; set; }
 }
 
+public class ReanalyzeMistakeRequest
+{
+    public string? TeacherDescription { get; set; }
+}
+
+public class ReanalyzeMistakeResponse
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public MistakeItem? Data { get; set; }
+}
+
 public class AddMistakeItemApiRequest
 {
     public string StudentId { get; set; } = string.Empty;

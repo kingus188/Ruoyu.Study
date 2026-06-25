@@ -10,6 +10,8 @@
 - [ ] FR-06：错题详情接口返回学科/年级的中文名称（ErrorType 已下线，不再返回）
 - [ ] FR-07：详情页只显示一个小组件版本的学科和年级标签（避免与详情卡片重复）
 - [ ] FR-08：详情页显示只读的错题原因（rootCause），可留白
+- [ ] FR-09：**教师**可在审核错题时（PendingReview）触发 AI 重新分析根因
+- [ ] FR-10：**教师**可在已确认错题详情页（Confirmed）触发 AI 重新分析根因
 
 ## 详细的验收标准
 
@@ -57,7 +59,54 @@
 - When 详情抽屉打开
 - Then 错题原因区域**留白**，不显示任何占位文字
 
-> **历史变更**：FR-09/AC-FR-09（详情页错误类型为"其他"时不显示）于 2026 年 6 月因 ErrorType 字段完全下线而废弃，详见 [ruoyu.common/constants.md](../../../../ruoyu.common/docs/constants.md) 历史记录。
+> **历史变更**：原 FR-09/AC-FR-09（详情页错误类型为"其他"时不显示）于 2026 年 6 月因 ErrorType 字段完全下线而废弃，编号已释放并被当前 FR-09（审核时 AI 重新分析）复用，详见 [ruoyu.common/constants.md](../../../../ruoyu.common/docs/constants.md) 历史记录。
+
+### AC-FR-09：审核时触发 AI 重新分析（教师专属）
+
+- Given 教师打开 PendingReview 错题审核详情
+- And 教师对当前 AI 生成的根因不满意
+- When 教师在 ReviewDetail 点击"AI 重新分析"按钮
+- And （可选）输入补充描述
+- And 点击"确认重新分析"
+- Then 前端调用 `POST /api/mistake/{id}/reanalyze?studentId={sid}`，body 含 `teacherDescription`
+- Then 等待 5-10 秒（VL API 调用）
+- Then 成功后：原根因被新根因覆盖，详情页根因 textarea 刷新，toast 提示"重新分析成功"
+- And `review_status` 仍为 `PendingReview`（不重置）
+- And 不会调用 Student 服务（图片路径不变）
+
+### AC-FR-10：详情页触发 AI 重新分析（教师专属）
+
+- Given 教师查看已确认错题（Confirmed 状态）详情
+- When 教师点击"AI 重新分析"按钮
+- And （可选）输入补充描述
+- And 点击"确认重新分析"
+- Then 同 AC-FR-09，但 `review_status` 仍为 `Confirmed`
+
+### AC-FR-11：鉴权边界（关键约束）
+
+- Given admin_portal BFF
+- When 扫描 `api/admin/mistake/{id}/reanalyze` 路由
+- Then **不**存在该路由（admin **不可**调用此功能）
+- Given teacher_portal BFF
+- When 扫描 `api/mistake/{id}/reanalyze` 路由
+- Then 路由存在
+- And 端点从 JWT 提取 `reviewer_id`，不接受请求体传入（防伪）
+
+### AC-FR-12：教师描述可选
+
+- Given 教师未输入补充描述
+- When 点击"AI 重新分析"按钮（不输入任何内容）
+- Then VL 仍被调用（prompt 中不包含教师描述部分）
+- And 仍返回新根因
+
+### AC-FR-13：VL 失败处理
+
+- Given 教师点击"AI 重新分析"
+- And VL API 返回失败（如超时、500 错误）
+- When 后端处理
+- Then 前端收到 `success=false` 响应
+- And toast 提示"重新分析失败，请稍后重试"
+- And 原根因**未**被修改（页面显示原内容）
 
 ## 测试策略
 

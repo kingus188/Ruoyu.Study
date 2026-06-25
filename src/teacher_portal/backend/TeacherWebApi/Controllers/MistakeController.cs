@@ -645,6 +645,91 @@ public class MistakeController : ControllerBase
             return StatusCode(StatusCodes.Status500InternalServerError);
         }
     }
+
+    /// <summary>
+    /// AI 重新分析根因。仅教师可调用（admin_portal 不实现此端点）。
+    /// 适用于 PendingReview 与 Confirmed 状态的错题；不重置 ReviewStatus。
+    /// </summary>
+    [HttpPost("{id}/reanalyze")]
+    public async Task<IActionResult> ReanalyzeMistake(
+        string id,
+        [FromBody] ReanalyzeMistakeRequest? request,
+        CancellationToken cancellationToken)
+    {
+        var studentId = Request.Query["studentId"].ToString();
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            return BadRequest(new ReanalyzeMistakeResponse { Success = false, Message = "缺少错题ID" });
+        }
+        if (string.IsNullOrWhiteSpace(studentId))
+        {
+            return BadRequest(new ReanalyzeMistakeResponse { Success = false, Message = "缺少学生ID" });
+        }
+
+        var reviewerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(reviewerId))
+        {
+            return Unauthorized(new ReanalyzeMistakeResponse { Success = false, Message = "未识别教师身份" });
+        }
+
+        var teacherDescription = request?.TeacherDescription;
+
+        try
+        {
+            var grpcRequest = new ReanalyzeMistakeItemRequest
+            {
+                Id = id,
+                ReviewerId = reviewerId,
+                TeacherDescription = teacherDescription ?? string.Empty
+            };
+            var response = await _mistakeClient.ReanalyzeMistakeItemAsync(grpcRequest, cancellationToken: cancellationToken);
+
+            if (response.Success && response.Item != null)
+            {
+                return Ok(new ReanalyzeMistakeResponse
+                {
+                    Success = true,
+                    Data = new MistakeItem
+                    {
+                        Id = response.Item.Id,
+                        CreatedAt = response.Item.CreatedAt,
+                        Subject = response.Item.Subject,
+                        SubjectName = Mappings.SubjectToName(response.Item.Subject),
+                        Grade = response.Item.Grade,
+                        GradeName = Mappings.GradeToName(response.Item.Grade),
+                        Description = response.Item.RootCause,
+                        ThumbnailUrl = null,
+                        ImageUrl = null,
+                        ThumbnailUrls = new List<string>(),
+                        ImageUrls = new List<string>()
+                    }
+                });
+            }
+
+            _logger.LogWarning(
+                "ReanalyzeMistake failed: id={ItemId}, message={Message}",
+                id, response.ErrorMessage);
+            return Ok(new ReanalyzeMistakeResponse
+            {
+                Success = false,
+                Message = response.ErrorMessage ?? "重新分析失败"
+            });
+        }
+        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
+        {
+            return Ok(new ReanalyzeMistakeResponse { Success = false, Message = "错题不存在或无权操作" });
+        }
+        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.InvalidArgument)
+        {
+            return BadRequest(new ReanalyzeMistakeResponse { Success = false, Message = ex.Status.Detail });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "ReanalyzeMistake gRPC error: id={Id}", id);
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
     [HttpPost("{id}/return")]
     public async Task<IActionResult> ReturnMistake(string id, [FromBody] ReturnMistakeRequest request, CancellationToken cancellationToken)
     {

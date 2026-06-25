@@ -93,6 +93,41 @@
               placeholder="AI 分析的错误根因..."
               rows="4"
             ></textarea>
+            <button
+              class="reanalyze-btn"
+              :disabled="isReanalyzing || isSubmitting"
+              @click="showReanalyzeModal = true"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10"/>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+              </svg>
+              {{ isReanalyzing ? 'AI 重新分析中...' : 'AI 重新分析' }}
+            </button>
+          </div>
+
+          <!-- Re-analyze modal -->
+          <div v-if="showReanalyzeModal" class="modal-overlay" @click.self="closeReanalyzeModal">
+            <div class="modal-content">
+              <h3 class="modal-title">AI 重新分析根因</h3>
+              <p class="modal-desc">
+                AI 将结合图片、当前根因和您补充的描述（可选）重新分析。<br/>
+                重新分析不会改变审核状态，仅更新根因。
+              </p>
+              <textarea
+                v-model="reanalyzeNote"
+                class="modal-textarea"
+                placeholder="补充描述（可选）：例如'学生明显没读懂题意'、'计算过程没错但单位漏了'"
+                rows="4"
+                maxlength="500"
+              ></textarea>
+              <div class="modal-actions">
+                <button class="modal-btn cancel" :disabled="isReanalyzing" @click="closeReanalyzeModal">取消</button>
+                <button class="modal-btn confirm" :disabled="isReanalyzing" @click="handleReanalyze">
+                  {{ isReanalyzing ? '分析中...' : '开始分析' }}
+                </button>
+              </div>
+            </div>
           </div>
 
           <!-- Action buttons -->
@@ -152,7 +187,7 @@ const emit = defineEmits<{
   reviewed: []
 }>()
 
-const { apiFetch, resolveImageUrl } = useAuth()
+const { apiFetch, resolveImageUrl, selectedStudent } = useAuth()
 const { enumOptions } = useEnumOptions()
 const { showToast } = useToast()
 
@@ -166,6 +201,11 @@ const submittingAction = ref<'confirm' | 'reject' | null>(null)
 const editSubject = ref<number>(0)
 const editGrade = ref<number>(0)
 const editRootCause = ref('')
+
+// AI 重新分析状态
+const showReanalyzeModal = ref(false)
+const reanalyzeNote = ref('')
+const isReanalyzing = ref(false)
 
 const subjectOptions = computed(() => enumOptions.value.subjects)
 const gradeOptions = computed(() => enumOptions.value.grades)
@@ -280,6 +320,45 @@ const submitReview = async (reviewStatus: number) => {
 
 const handleConfirm = () => submitReview(2)
 const handleReject = () => submitReview(3)
+
+const closeReanalyzeModal = () => {
+  if (isReanalyzing.value) return
+  showReanalyzeModal.value = false
+  reanalyzeNote.value = ''
+}
+
+const handleReanalyze = async () => {
+  if (!detail.value || isReanalyzing.value) return
+  isReanalyzing.value = true
+  try {
+    const params = new URLSearchParams()
+    if (selectedStudent.value?.id) {
+      params.append('studentId', selectedStudent.value.id)
+    }
+    const response = await apiFetch(`/api/mistake/${detail.value.id}/reanalyze?${params}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        teacherDescription: reanalyzeNote.value.trim() || null
+      })
+    })
+    const result = await response.json()
+    if (result.success && result.data) {
+      // 刷新根因字段
+      detail.value = { ...detail.value, rootCause: result.data.description }
+      editRootCause.value = result.data.description
+      showToast('AI 重新分析成功', 'success')
+      closeReanalyzeModal()
+    } else {
+      showToast(result.message || '重新分析失败', 'warning')
+    }
+  } catch (e) {
+    console.error('Failed to reanalyze root cause:', e)
+    showToast('重新分析失败，请稍后重试', 'warning')
+  } finally {
+    isReanalyzing.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -678,6 +757,119 @@ const handleReject = () => submitReview(3)
 
 .root-cause-textarea::placeholder {
   color: var(--color-text-muted);
+}
+
+.reanalyze-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 8px 14px;
+  background: var(--color-accent-blue-bg, #eff6ff);
+  color: var(--color-accent-blue, #1e40af);
+  border: 1px solid var(--color-accent-blue-border, #bfdbfe);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out-quart, ease);
+}
+
+.reanalyze-btn:hover:not(:disabled) {
+  background: var(--color-accent-blue-border, #bfdbfe);
+}
+
+.reanalyze-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 16px;
+}
+
+.modal-content {
+  background: var(--color-surface-elevated, #fff);
+  border-radius: 12px;
+  padding: 20px;
+  max-width: 480px;
+  width: 100%;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+
+.modal-title {
+  margin: 0 0 8px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.modal-desc {
+  margin: 0 0 12px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.modal-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+  margin-bottom: 16px;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.modal-btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.2s var(--ease-out-quart, ease);
+}
+
+.modal-btn.cancel {
+  background: var(--color-surface-subtle, #f5f5f4);
+  color: var(--color-text-secondary, #57534e);
+  border-color: var(--color-border, #e7e5e4);
+}
+
+.modal-btn.cancel:hover:not(:disabled) {
+  background: var(--color-border, #e7e5e4);
+}
+
+.modal-btn.confirm {
+  background: var(--color-brand, #1e40af);
+  color: var(--color-surface-elevated, #fff);
+}
+
+.modal-btn.confirm:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.modal-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* Action buttons */

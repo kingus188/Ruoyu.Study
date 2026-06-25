@@ -1729,4 +1729,184 @@ public class MistakeControllerTests : TestBase
                 () => new Metadata(),
                 () => { }));
     }
+
+    // ========== ReanalyzeMistake (教师专属) tests ==========
+
+    [Fact]
+    public async Task ReanalyzeMistake_WithoutStudentId_ReturnsBadRequest()
+    {
+        // Arrange — no studentId in query
+        var request = new ReanalyzeMistakeRequest { TeacherDescription = "教师备注" };
+
+        // Act
+        var response = await _controller.ReanalyzeMistake("item-1", request, CancellationToken.None);
+
+        // Assert
+        var badRequest = response.Should().BeOfType<BadRequestObjectResult>().Subject;
+        badRequest.Value.Should().BeOfType<ReanalyzeMistakeResponse>()
+            .Which.Message.Should().Contain("缺少学生ID");
+    }
+
+    [Fact]
+    public async Task ReanalyzeMistake_WhenDomainReturnsSuccess_Returns200WithItem()
+    {
+        // Arrange
+        var grpcResponse = new ReanalyzeMistakeItemResponse
+        {
+            Success = true,
+            Item = new MistakeItemDto
+            {
+                Id = "item-1",
+                Subject = 1,
+                Grade = 7,
+                RootCause = "AI 重新生成的根因",
+                CreatedAt = "2026-01-01T00:00:00Z"
+            }
+        };
+        _mockMistakeClient
+            .Setup(c => c.ReanalyzeMistakeItemAsync(
+                It.Is<ReanalyzeMistakeItemRequest>(r => r.Id == "item-1" && r.ReviewerId == "teacher-123" && r.TeacherDescription == "教师备注"),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<ReanalyzeMistakeItemResponse>(
+                Task.FromResult(grpcResponse),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _controller.ControllerContext.HttpContext.Request.QueryString = new QueryString("?studentId=student-1");
+        var request = new ReanalyzeMistakeRequest { TeacherDescription = "教师备注" };
+
+        // Act
+        var response = await _controller.ReanalyzeMistake("item-1", request, CancellationToken.None);
+
+        // Assert
+        var ok = response.Should().BeOfType<OkObjectResult>().Subject;
+        var body = ok.Value.Should().BeOfType<ReanalyzeMistakeResponse>().Subject;
+        body.Success.Should().BeTrue();
+        body.Data.Should().NotBeNull();
+        body.Data!.Description.Should().Be("AI 重新生成的根因");
+    }
+
+    [Fact]
+    public async Task ReanalyzeMistake_WhenDomainReturnsNotFound_ReturnsOkWithSuccessFalse()
+    {
+        // Arrange
+        _mockMistakeClient
+            .Setup(c => c.ReanalyzeMistakeItemAsync(
+                It.IsAny<ReanalyzeMistakeItemRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.NotFound, "错题不存在")));
+
+        _controller.ControllerContext.HttpContext.Request.QueryString = new QueryString("?studentId=student-1");
+
+        // Act
+        var response = await _controller.ReanalyzeMistake("item-1", null, CancellationToken.None);
+
+        // Assert
+        var ok = response.Should().BeOfType<OkObjectResult>().Subject;
+        var body = ok.Value.Should().BeOfType<ReanalyzeMistakeResponse>().Subject;
+        body.Success.Should().BeFalse();
+        body.Message.Should().Contain("错题不存在");
+    }
+
+    [Fact]
+    public async Task ReanalyzeMistake_WhenDomainReturnsFailedPrecondition_ReturnsOkWithFailureMessage()
+    {
+        // Arrange
+        var grpcResponse = new ReanalyzeMistakeItemResponse
+        {
+            Success = false,
+            ErrorMessage = "只能对 PendingReview 或 Confirmed 状态的错题重新分析"
+        };
+        _mockMistakeClient
+            .Setup(c => c.ReanalyzeMistakeItemAsync(
+                It.IsAny<ReanalyzeMistakeItemRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<ReanalyzeMistakeItemResponse>(
+                Task.FromResult(grpcResponse),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _controller.ControllerContext.HttpContext.Request.QueryString = new QueryString("?studentId=student-1");
+
+        // Act
+        var response = await _controller.ReanalyzeMistake("item-1", null, CancellationToken.None);
+
+        // Assert
+        var ok = response.Should().BeOfType<OkObjectResult>().Subject;
+        var body = ok.Value.Should().BeOfType<ReanalyzeMistakeResponse>().Subject;
+        body.Success.Should().BeFalse();
+        body.Message.Should().Contain("PendingReview");
+    }
+
+    [Fact]
+    public async Task ReanalyzeMistake_WhenGrpcServiceUnavailable_Returns502()
+    {
+        // Arrange
+        _mockMistakeClient
+            .Setup(c => c.ReanalyzeMistakeItemAsync(
+                It.IsAny<ReanalyzeMistakeItemRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+
+        _controller.ControllerContext.HttpContext.Request.QueryString = new QueryString("?studentId=student-1");
+
+        // Act
+        var response = await _controller.ReanalyzeMistake("item-1", null, CancellationToken.None);
+
+        // Assert
+        response.Should().BeOfType<StatusCodeResult>().Which.StatusCode.Should().Be(StatusCodes.Status502BadGateway);
+    }
+
+    [Fact]
+    public async Task ReanalyzeMistake_WithoutTeacherDescription_PassesEmptyStringToGrpc()
+    {
+        // Arrange — explicitly verify empty/null description is normalized
+        var grpcResponse = new ReanalyzeMistakeItemResponse
+        {
+            Success = true,
+            Item = new MistakeItemDto
+            {
+                Id = "item-1",
+                Subject = 1,
+                Grade = 7,
+                RootCause = "新根因",
+                CreatedAt = "2026-01-01T00:00:00Z"
+            }
+        };
+        _mockMistakeClient
+            .Setup(c => c.ReanalyzeMistakeItemAsync(
+                It.Is<ReanalyzeMistakeItemRequest>(r => r.TeacherDescription == string.Empty),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<ReanalyzeMistakeItemResponse>(
+                Task.FromResult(grpcResponse),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        _controller.ControllerContext.HttpContext.Request.QueryString = new QueryString("?studentId=student-1");
+        var request = new ReanalyzeMistakeRequest { TeacherDescription = null };
+
+        // Act
+        var response = await _controller.ReanalyzeMistake("item-1", request, CancellationToken.None);
+
+        // Assert
+        var ok = response.Should().BeOfType<OkObjectResult>().Subject;
+        var body = ok.Value.Should().BeOfType<ReanalyzeMistakeResponse>().Subject;
+        body.Success.Should().BeTrue();
+    }
 }
