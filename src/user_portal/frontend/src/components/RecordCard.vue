@@ -394,6 +394,7 @@ const handleDelete = () => {
   border-radius: 6px;
   flex-shrink: 0;
   margin-left: auto;
+  letter-spacing: 0.01em;
 }
 
 .info-body {
@@ -402,9 +403,9 @@ const handleDelete = () => {
 }
 
 .record-comments {
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--color-text-secondary);
-  line-height: 1.6;
+  line-height: 1.65;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;

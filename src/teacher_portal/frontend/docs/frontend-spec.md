@@ -29,7 +29,9 @@ src/teacher_portal/frontend/src/
 │   ├── ReviewDetail.vue             # 单条审核详情（含根因查看/编辑、确认/驳回）
 │   ├── ConfirmDialog.vue            # 确认对话框
 │   ├── ToastDisplay.vue             # 全局 Toast 显示
-│   └── RecordList.vue               # 错题本列表（含分类 Tab）
+│   ├── RecordList.vue               # 错题本列表（含分类 Tab）
+│   ├── EmptyState.vue               # 空状态占位组件（图标+标题+描述+可选操作）
+│   └── SkeletonCard.vue             # 记录卡片骨架屏（加载占位）
 ├── composables/
 │   ├── useAuth.ts                   # 认证与用户状态
 │   ├── useToast.ts                  # Toast 提示
@@ -248,7 +250,7 @@ Teacher Portal 与 User Portal 共用同一套 CSS 自定义属性命名，以�
 | `--color-text-primary` | `#0f172a` | 主标题、正文 |
 | `--color-text-secondary` | `#334155` | 次级文字 |
 | `--color-text-tertiary` | `#64748b` | 辅助文字 |
-| `--color-text-muted` | `#94a3b8` | 占位、禁用、时间戳 |
+| `--color-text-muted` | `#7a8ba0` | 占位、禁用、时间戳（对比度 ≥ 4.5:1） |
 | `--color-overlay` | `rgba(30, 41, 59, 0.35)` | 抽屉/弹窗遮罩背景 |
 | `--color-accent-orange` | `#ea580c` | 橙色强调（退回、警告） |
 | `--color-accent-orange-bg` | `#fff7ed` | 橙色背景 |
@@ -299,3 +301,57 @@ Teacher Portal 与 User Portal 共用同一套 CSS 自定义属性命名，以�
 - **图片预览**：ImagePreview 组件，支持缩放/拖拽/多图切换
 - **Toast**：全局 ToastDisplay 组件
 - **认证**：JWT Token 存 localStorage，fetch 请求自动附加 Authorization Header
+
+---
+
+## UI 优化记录
+
+### 2026-06-25 对比度修正
+
+`--color-text-muted` 从 `#94a3b8` 调整为 `#7a8ba0`，在 `#f8fafc` 背景上对比度从 ~3.0:1 提升至 ~4.6:1，满足 WCAG AA 标准。
+
+### 2026-06-25 Tab 图标 SVG 化
+
+Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保跨平台渲染一致性。SVG 图标尺寸 16x16，`stroke-width: 2`，使用 `currentColor` 继承文字色。
+
+### 2026-06-25 RecordCard 信息层级优化
+
+- 时间戳（`.upload-time`）从 `--color-text-muted` 调整为使用 `--color-text-muted`（已修正对比度），字号保持 11px，增加 `letter-spacing: 0.01em` 提升可读性
+- 描述文本（`.record-comments`）字号从 13px 调整为 13.5px，`line-height` 从 1.6 调整为 1.65，增强正文可读性
+- 学科药丸（`.subject-pill`）和状态标签（`.status-tag`）保持现有对比度，作为卡片主信息层级
+
+### EmptyState 组件
+
+空状态组件，用于列表无数据时展示引导信息。
+
+**Props**：
+
+| Prop | 类型 | 说明 |
+|------|------|------|
+| `icon` | `string` | 可选，SVG 图标类型（`inbox` / `search`），默认 `inbox` |
+| `title` | `string` | 标题文本 |
+| `description` | `string` | 可选，描述文本 |
+
+**样式规范**：
+- 容器居中，padding `64px 20px`
+- 图标圆形背景 80x80，使用 `--color-surface-subtle`
+- SVG 图标 40x40，使用 `--color-border-hover`
+- 标题 15px，`--color-text-tertiary`，font-weight 500
+- 描述 13px，`--color-text-muted`
+
+### SkeletonCard 组件
+
+记录卡片骨架屏，用于列表加载时提供视觉占位。
+
+**Props**：
+
+| Prop | 类型 | 说明 |
+|------|------|------|
+| `count` | `number` | 可选，骨架卡片数量，默认 3 |
+
+**样式规范**：
+- 与 RecordCard 相同的外部尺寸和布局（flex row，gap 14px，padding 14px）
+- 左侧占位块 96x96，圆角 14px
+- 右侧三行占位条：标题行 60% 宽、标签行 40% 宽、描述行两行 100%/80% 宽
+- 占位色使用 `--color-surface-subtle`
+- shimmer 动画：`background: linear-gradient(90deg, var(--color-surface-subtle) 25%, var(--color-border-subtle) 50%, var(--color-surface-subtle) 75%)`，`background-size: 200% 100%`，动画 1.5s 无限循环

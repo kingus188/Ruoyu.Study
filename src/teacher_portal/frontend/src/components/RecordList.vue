@@ -11,7 +11,7 @@
           :class="{ active: activeCategory === cat.value }"
           @click="setCategory(cat.value)"
         >
-          <span class="category-icon">{{ cat.icon }}</span>
+          <span class="category-icon" v-html="cat.icon"></span>
           <span class="category-label">{{ cat.label }}</span>
         </button>
       </div>
@@ -54,20 +54,16 @@
 
     <div class="record-list-container">
       <Transition name="content-fade" mode="out-in">
-        <div v-if="isLoading" key="loading" class="loading-state">
-          <div class="global-spinner"></div>
-          <span>加载中...</span>
+        <div v-if="isLoading" key="loading">
+          <SkeletonCard :count="3" />
         </div>
-        <div v-else-if="recordList.length === 0" key="empty" class="empty-state">
-          <div class="empty-icon-wrapper">
-            <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="17 8 12 3 7 8"/>
-              <line x1="12" y1="3" x2="12" y2="15"/>
-            </svg>
-          </div>
-          <p class="empty-title">{{ emptyStateTitle }}</p>
-        </div>
+        <EmptyState
+          v-else-if="recordList.length === 0"
+          key="empty"
+          :icon="emptyStateIcon"
+          :title="emptyStateTitle"
+          :description="emptyStateDesc"
+        />
         <TransitionGroup
           v-else
           key="list"
@@ -155,6 +151,8 @@ import RecordCard from './RecordCard.vue'
 import ImagePreview from './ImagePreview.vue'
 import RecordDetail from './RecordDetail.vue'
 import ReviewDetail from './ReviewDetail.vue'
+import EmptyState from './EmptyState.vue'
+import SkeletonCard from './SkeletonCard.vue'
 
 interface CategoryFilter {
   value: string
@@ -190,9 +188,9 @@ const categoryBtnRefs = ref<HTMLButtonElement[]>([])
 const sliderStyle = ref<Record<string, string>>({})
 
 const categoryFilters: CategoryFilter[] = [
-  { value: 'pending', label: '待审核', icon: '⏳' },
-  { value: 'mistake', label: '错题本', icon: '✅' },
-  { value: 'homework', label: '作业本', icon: '📝' },
+  { value: 'pending', label: '待审核', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' },
+  { value: 'mistake', label: '错题本', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>' },
+  { value: 'homework', label: '作业本', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>' },
 ]
 
 const filteredSubjectOptions = computed(() => {
@@ -250,6 +248,15 @@ const visiblePages = computed(() => {
   return pages
 })
 
+const emptyStateIcon = computed(() => {
+  const map: Record<string, 'inbox' | 'search'> = {
+    pending: 'inbox',
+    mistake: 'search',
+    homework: 'inbox',
+  }
+  return map[activeCategory.value] || 'inbox'
+})
+
 const emptyStateTitle = computed(() => {
   const map: Record<string, string> = {
     pending: '暂无待审核记录',
@@ -257,6 +264,15 @@ const emptyStateTitle = computed(() => {
     homework: '暂无作业记录',
   }
   return map[activeCategory.value] || '暂无记录'
+})
+
+const emptyStateDesc = computed(() => {
+  const map: Record<string, string> = {
+    pending: '学生上传的错题将通过审核后进入错题本',
+    mistake: '审核通过的错题将显示在这里',
+    homework: '作业记录将显示在这里',
+  }
+  return map[activeCategory.value] || ''
 })
 
 watch(selectedStudent, () => {
@@ -532,14 +548,17 @@ const openImageViewer = (item: RecordItem) => {
 }
 
 .category-icon {
-  font-size: 13px;
-  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
 }
 
-@media (min-width: 768px) {
-  .category-icon {
-    font-size: 15px;
-  }
+.category-icon :deep(svg) {
+  width: 16px;
+  height: 16px;
 }
 
 .category-label {
@@ -619,39 +638,6 @@ const openImageViewer = (item: RecordItem) => {
   overflow-y: visible;
   -webkit-overflow-scrolling: touch;
   padding-right: 4px;
-}
-
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 64px 20px;
-  gap: 16px;
-}
-
-.empty-icon-wrapper {
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  background: var(--color-surface-subtle);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.empty-icon {
-  width: 40px;
-  height: 40px;
-  stroke: var(--color-border-hover);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.empty-title {
-  font-size: 15px;
-  color: var(--color-text-tertiary);
-  font-weight: 500;
 }
 
 .loading-state {
