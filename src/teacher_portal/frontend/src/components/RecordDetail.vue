@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <BaseDrawer :visible="visible" max-width="520px" drawer-class="detail-drawer" @close="handleClose">
     <template #header>
       <CloseButton variant="floating" @click="handleClose" />
@@ -126,6 +126,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   'open-preview': [urls: string[], index: number]
+  updated: []
 }>()
 
 const currentImageIndex = ref(0)
@@ -241,6 +242,7 @@ const handleReanalyze = async () => {
         props.record.rootCause = result.data.description
       }
       showToast('AI 重新分析成功', 'success')
+      emit('updated')
       closeReanalyzeModal()
     } else {
       showToast(result.message || '重新分析失败', 'warning')

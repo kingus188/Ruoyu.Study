@@ -131,6 +131,7 @@
       :loading="detailLoading"
       @close="showDetail = false"
       @open-preview="openDetailPreview"
+      @updated="loadRecords"
     />
 
     <ReviewDetail
