@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="record-list-wrapper">
     <div class="list-toolbar">
       <div class="category-filter-bar">
@@ -398,7 +398,8 @@ watch(selectedSubject, () => {
 })
 
 const setCategory = (category: string) => {
-  if (!isLoggedIn.value && category !== 'upload') {
+ if (!isLoggedIn.value && category !== 'upload') {
+    activeCategory.value = category
     showLogin('view-list')
     return
   }
@@ -486,7 +487,7 @@ const loadPendingRecords = async () => {
  */
 const checkPendingStatuses = async () => {
   const pendingItems = recordList.value.filter(
-    r => r.type === 'upload' && r.status !== 'returned'
+    r => r.status !== 'returned'
   )
   if (pendingItems.length === 0) return
 

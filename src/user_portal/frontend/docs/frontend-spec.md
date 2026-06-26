@@ -1,4 +1,4 @@
-# User Portal 前端 Spec
+﻿# User Portal 前端 Spec
 
 ## 技术栈
 
@@ -117,6 +117,11 @@ src/user_portal/frontend/src/
 - 用户数据 → `localStorage('userData')`
 - 最后选中学生 → `localStorage('lastSelectedStudentId')`
 
+**登录后分类跳转**：
+- 未登录时点击任意功能按钮（待处理/错题本/作业本），`activeCategory` 立即切换到对应分类，然后弹出登录窗口。
+- 登录成功后已有的 `selectedStudent` watcher 自动触发 `loadRecords()`，加载对应用户点击的分类数据。
+- 上传按钮在 UploadZone 内部独立处理登录触发（`pendingFileAction` 回调机制），不受此逻辑影响。
+
 ### 2. 图片上传
 
 | 功能 | 说明 |
@@ -146,7 +151,7 @@ src/user_portal/frontend/src/
 | 查看详情 | 抽屉展示完整信息和图片 |
 | 重新上传 | 处理失败的记录可重新上传 |
 | 删除 | 待处理记录可删除 |
-| 批量状态检查 | 加载待处理列表后，批量调用 POST /api/pending/batch-status 检查非退回记录状态，已完成/不存在的记录从 UI 局部移除 |
+| 批量状态检查 | 加载待处理列表后，批量调用 POST /api/pending/batch-status 检查所有非退回记录状态，已完成/不存在的记录从 UI 局部移除 |
 | 详情页校验 | 打开详情前调用 GET /api/upload-record/{id}，若 success=false 则 toast 提示"该记录已被处理完成"并移除 |
 | 追加图片 | `AppendImages` 组件为已有记录追加图片 |
 

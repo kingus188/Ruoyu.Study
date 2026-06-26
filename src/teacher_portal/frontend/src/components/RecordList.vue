@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="record-list-wrapper">
     <div class="list-toolbar">
       <div class="category-filter-bar">
@@ -295,7 +295,8 @@ watch(selectedSubject, () => {
 })
 
 const setCategory = (category: string) => {
-  if (!isLoggedIn.value) {
+ if (!isLoggedIn.value) {
+    activeCategory.value = category
     showLogin()
     return
   }
@@ -339,7 +340,7 @@ const loadPendingItems = async () => {
     page: currentPage.value.toString(),
     pageSize: pageSize.value.toString(),
   })
-  if (selectedSubject.value) {
+  if (selectedSubject.value != null) {
     params.append('subjects', selectedSubject.value.toString())
   }
 
@@ -372,7 +373,7 @@ const loadMistakeRecords = async () => {
     pageSize: pageSize.value.toString(),
   })
   if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
-  if (selectedSubject.value) {
+  if (selectedSubject.value != null) {
     params.append('subject', selectedSubject.value.toString())
   }
 

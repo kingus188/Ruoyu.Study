@@ -1,4 +1,4 @@
-# Teacher Portal 前端 Spec
+﻿# Teacher Portal 前端 Spec
 
 ## 技术栈
 
@@ -112,6 +112,10 @@ src/teacher_portal/frontend/src/
 | Session 恢复 | 页面加载时从 localStorage 恢复 token 和用户数据 |
 | Token 过期检测 | 解码 JWT 检查 exp |
 | 教师身份验证 | 登录后验证 `isTeacher` 字段 |
+
+**登录后分类跳转**：
+- 未登录时点击任意功能按钮（待审核/错题本/作业本），`activeCategory` 立即切换到对应分类，然后弹出登录窗口。
+- 登录成功后 `isLoggedIn` watcher 自动触发 `loadRecords()`，加载对应用户点击的分类数据。
 
 ### 2. Tab 布局
 
@@ -391,3 +395,5 @@ Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保
 - 右侧三行占位条：标题行 60% 宽、标签行 40% 宽、描述行两行 100%/80% 宽
 - 占位色使用 `--color-surface-subtle`
 - shimmer 动画：`background: linear-gradient(90deg, var(--color-surface-subtle) 25%, var(--color-border-subtle) 50%, var(--color-surface-subtle) 75%)`，`background-size: 200% 100%`，动画 1.5s 无限循环
+
+### 2026-06-26 科目筛选修复&#10;&#10;待审核 Tab 的科目筛选使用 != null 替换 truthy 检查，避免 selectedSubject 为 0 时参数漏传。后端 PendingItems 增加教师科目为空的早期返回到保护，防止无科目时返回全量数据。

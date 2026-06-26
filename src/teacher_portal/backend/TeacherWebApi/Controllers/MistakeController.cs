@@ -1,4 +1,4 @@
-using Grpc.Core;
+﻿using Grpc.Core;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using StudentProto = Ruoyu.Study.Student.Contract.Protos;
@@ -59,6 +59,19 @@ public class MistakeController : ControllerBase
         try
         {
             var teacherSubjects = GetTeacherSubjects();
+            if (!hasSubjectFilter && teacherSubjects.Count == 0)
+            {
+                return Ok(new PendingReviewItemListResponse
+                {
+                    Success = true,
+                    Total = 0,
+                    TotalPages = 0,
+                    Page = page,
+                    PageSize = pageSize,
+                    Data = new List<PendingReviewItemDto>(),
+                });
+            }
+
             if (subjects == null || subjects.Count == 0)
             {
                 subjects = teacherSubjects;
