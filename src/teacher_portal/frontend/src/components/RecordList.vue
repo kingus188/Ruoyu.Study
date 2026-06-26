@@ -131,7 +131,7 @@
       :loading="detailLoading"
       @close="showDetail = false"
       @open-preview="openDetailPreview"
-      @updated="loadRecords"
+      @reanalyzed="handleReanalyzed"
     />
 
     <ReviewDetail
@@ -139,6 +139,7 @@
       :item-id="reviewDetailItemId"
       @close="showReviewDetail = false"
       @reviewed="handleReviewed"
+      @reanalyzed="handleReanalyzed"
     />
   </div>
 </template>
@@ -452,6 +453,45 @@ const handleReviewed = () => {
   showReviewDetail.value = false
   reviewDetailItemId.value = null
   loadRecords()
+}
+
+/**
+ * 局部更新：Reanalyze Job 完成时，只把列表/选中项里那一条 item 的根因
+ * 字段刷新，不重新拉整个列表。
+ *
+ * 同时：把该项移到列表顶部（用户刚刚操作过的条目置顶，避免他/她
+ * 滚回去找）。
+ */
+const handleReanalyzed = ({ itemId, newRootCause }: { itemId: string; newRootCause: string }) => {
+  const applyToItem = (item: RecordItem): RecordItem => {
+    if (item.id !== itemId) return item
+    return {
+      ...item,
+      rootCause: newRootCause,
+      description: newRootCause,
+    }
+  }
+
+  // 1) 更新 recordList（卡片用）
+  const idx = recordList.value.findIndex(i => i.id === itemId)
+  if (idx >= 0) {
+    const next = [...recordList.value]
+    const updated = applyToItem(next[idx])
+    // 移到顶部便于用户回看
+    next.splice(idx, 1)
+    next.unshift(updated)
+    recordList.value = next
+  }
+
+  // 2) 更新 selectedRecord（如果抽屉正是这个 item）
+  if (selectedRecord.value?.id === itemId) {
+    selectedRecord.value = applyToItem(selectedRecord.value)
+  }
+
+  // 3) 更新 detailData（如果详情视图已加载了这个 item）
+  if (detailData.value?.id === itemId) {
+    detailData.value = applyToItem(detailData.value)
+  }
 }
 
 const openImageViewer = (item: RecordItem) => {

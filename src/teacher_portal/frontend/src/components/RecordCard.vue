@@ -48,8 +48,8 @@
           <line x1="12" y1="8" x2="12" y2="12"/>
           <line x1="12" y1="16" x2="12.01" y2="16"/>
         </svg>
-        <span v-if="reanalyzeStatus === 'pending'">AI 重新分析已入队</span>
-        <span v-else-if="reanalyzeStatus === 'running'">AI 重新分析中...</span>
+        <span v-if="reanalyzeStatus === 'pending'">AI 分析中</span>
+        <span v-else-if="reanalyzeStatus === 'running'">AI 分析中...</span>
         <span v-else-if="reanalyzeStatus === 'failed'">AI 重新分析失败</span>
       </div>
 

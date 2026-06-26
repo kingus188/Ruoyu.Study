@@ -95,8 +95,8 @@
             ></textarea>
             <div v-if="reanalyzeJobStatus" class="reanalyze-status" :class="`status-${reanalyzeJobStatus}`">
               <span v-if="reanalyzeJobStatus === 'pending' || reanalyzeJobStatus === 'running'" class="status-spinner"></span>
-              <span v-if="reanalyzeJobStatus === 'pending'">AI 重新分析已入队，等待处理...</span>
-              <span v-else-if="reanalyzeJobStatus === 'running'">AI 重新分析中（不阻塞界面，刷新页面会保留状态）</span>
+              <span v-if="reanalyzeJobStatus === 'pending'">AI 分析中</span>
+              <span v-else-if="reanalyzeJobStatus === 'running'">AI 分析中</span>
               <span v-else-if="reanalyzeJobStatus === 'done'">AI 重新分析完成 ✓</span>
               <span v-else-if="reanalyzeJobStatus === 'failed'">AI 重新分析失败：{{ reanalyzeJobError }}</span>
             </div>
@@ -109,7 +109,7 @@
                 <polyline points="23 4 23 10 17 10"/>
                 <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
               </svg>
-              {{ reanalyzeJobStatus === 'pending' || reanalyzeJobStatus === 'running' ? 'AI 重新分析中...' : 'AI 重新分析' }}
+              {{ reanalyzeJobStatus === 'pending' || reanalyzeJobStatus === 'running' ? 'AI 分析中...' : 'AI 重新分析' }}
             </button>
           </div>
 
@@ -194,6 +194,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   reviewed: []
+  reanalyzed: [payload: { itemId: string; newRootCause: string }]
 }>()
 
 const { apiFetch, resolveImageUrl, selectedStudent } = useAuth()
@@ -249,8 +250,10 @@ const unsubscribe = onJobDone(({ itemId, status, newRootCause, errorMessage }) =
       detail.value = { ...detail.value!, rootCause: newRootCause }
       editRootCause.value = newRootCause
     }
-    emit('reviewed') // 让父组件刷新列表
-    // P2-3: 父组件刷新后清理终态角标
+    // 局部更新：通知父组件只改这个 item 的展示，不刷新整个列表。
+    // 抽屉保持打开，用户可以继续修改 subject/grade 再点"确认"。
+    emit('reanalyzed', { itemId, newRootCause: newRootCause ?? '' })
+    // P2-3: 父组件响应后再清理终态角标（短暂保留以便 UI 显示"完成 ✓"）
     setTimeout(() => clearTerminalStatusForItem(itemId), 1500)
   } else if (status === 'failed') {
     showToast(`AI 重新分析失败：${errorMessage ?? '未知错误'}`, 'warning')

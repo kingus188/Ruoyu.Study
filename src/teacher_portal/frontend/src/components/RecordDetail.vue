@@ -63,8 +63,8 @@
             </div>
             <div v-if="reanalyzeStatus && reanalyzeStatus !== 'done'" class="detail-reanalyze-status" :class="`status-${reanalyzeStatus}`">
               <span v-if="reanalyzeStatus === 'pending' || reanalyzeStatus === 'running'" class="status-spinner"></span>
-              <span v-if="reanalyzeStatus === 'pending'">AI 重新分析已入队</span>
-              <span v-else-if="reanalyzeStatus === 'running'">AI 重新分析中（不阻塞界面）</span>
+              <span v-if="reanalyzeStatus === 'pending'">AI 分析中</span>
+              <span v-else-if="reanalyzeStatus === 'running'">AI 分析中</span>
               <span v-else-if="reanalyzeStatus === 'failed'">AI 重新分析失败</span>
             </div>
             <button
@@ -76,7 +76,7 @@
                 <polyline points="23 4 23 10 17 10"/>
                 <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
               </svg>
-              {{ reanalyzeStatus === 'pending' || reanalyzeStatus === 'running' ? 'AI 重新分析中...' : 'AI 重新分析根因' }}
+              {{ reanalyzeStatus === 'pending' || reanalyzeStatus === 'running' ? 'AI 分析中...' : 'AI 重新分析根因' }}
             </button>
           </div>
 
@@ -133,7 +133,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   'open-preview': [urls: string[], index: number]
-  updated: []
+  reanalyzed: [payload: { itemId: string; newRootCause: string }]
 }>()
 
 const currentImageIndex = ref(0)
@@ -164,15 +164,11 @@ const unsubscribe = onJobDone(({ itemId, status, newRootCause }) => {
   if (itemId !== displayRecord.value?.id) return
   if (status === 'done') {
     showToast('AI 重新分析成功', 'success')
-    if (newRootCause) {
-      if (props.detailData) {
-        props.detailData.rootCause = newRootCause
-      } else if (props.record) {
-        props.record.rootCause = newRootCause
-      }
-    }
-    // 通知父组件刷新列表，然后清理终态角标
-    emit('updated')
+    // 局部更新：通知父组件只改这个 item 的展示（不刷新整个列表）。
+    // 父组件的 handleReanalyzed 会同时更新 list/selectedRecord/detailData，
+    // 本组件通过 displayRecord computed 响应 prop 变化。
+    emit('reanalyzed', { itemId, newRootCause: newRootCause ?? '' })
+    // 短暂保留终态角标以显示"完成 ✓"，1.5s 后清理
     setTimeout(() => clearTerminalStatusForItem(itemId), 1500)
   } else if (status === 'failed') {
     showToast('AI 重新分析失败', 'warning')
