@@ -86,6 +86,8 @@
 - **Then** 同 AC-FR-09，但 `review_status` 仍为 `Confirmed`
 - **And** 提交后弹窗立即关闭，无需等待
 
+> **前端实现约束（2026-06-26 bug fix）**：`RecordList.handleReanalyzed` 中 `applyToItem` 必须同时设置 `rootCause` 和 `description` 字段——`RecordCard` 展示的是 `description`，只设 `rootCause` 会导致卡片不更新。Job 完成后仅就地更新 `recordList` / `detailData` / `selectedRecord` 中对应项的数据字段，**不**改变列表项顺序（避免列表顺序跳动）。
+
 ### AC-FR-11：刷新页面后角标恢复
 
 - **Given** 教师有 1 个 Job 处于 `Running` 状态

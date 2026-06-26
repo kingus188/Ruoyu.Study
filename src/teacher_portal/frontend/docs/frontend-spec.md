@@ -373,6 +373,7 @@ Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保
 7. **不**触发整个列表重新加载（避免列表顺序跳动和加载闪烁）
 
 > **实现约束**：子组件不得直接修改 prop（Vue 反模式），必须通过事件通知父组件更新。`RecordDetail` 通过 `useReanalyzePolling` 跟踪异步 Job 状态，完成后 emit ``reanalyzed``；`RecordList.handleReanalyzed` 仅更新 `recordList`、`selectedRecord`、`detailData` 中对应项，并将该项移至列表顶部。
+> **2026-06-26 bug fix**：`applyToItem` 必须同时设置 `rootCause` 和 `description`，因为 `RecordCard` 展示的是 `description` 字段。Job 完成后不改变列表项顺序，仅就地更新数据字段。
 
 ### SkeletonCard 组件
 

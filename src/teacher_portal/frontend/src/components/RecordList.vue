@@ -456,11 +456,10 @@ const handleReviewed = () => {
 }
 
 /**
- * 局部更新：Reanalyze Job 完成时，只把列表/选中项里那一条 item 的根因
- * 字段刷新，不重新拉整个列表。
- *
- * 同时：把该项移到列表顶部（用户刚刚操作过的条目置顶，避免他/她
- * 滚回去找）。
+ * 局部更新：Reanalyze Job 完成时，只把列表/选中项里那一条 item 说明
+ * 字段刷新，不重新拉整个列表。applyToItem 同时设置 rootCause 和
+ * description 两个字段，因为 RecordCard 展示的是 description。
+ * 不改变列表项顺序。
  */
 const handleReanalyzed = ({ itemId, newRootCause }: { itemId: string; newRootCause: string }) => {
   const applyToItem = (item: RecordItem): RecordItem => {
@@ -468,6 +467,7 @@ const handleReanalyzed = ({ itemId, newRootCause }: { itemId: string; newRootCau
     return {
       ...item,
       rootCause: newRootCause,
+      description: newRootCause,
     }
   }
 
@@ -476,9 +476,7 @@ const handleReanalyzed = ({ itemId, newRootCause }: { itemId: string; newRootCau
   if (idx >= 0) {
     const next = [...recordList.value]
     const updated = applyToItem(next[idx])
-    // 移到顶部便于用户回看
-    next.splice(idx, 1)
-    next.unshift(updated)
+    next[idx] = updated
     recordList.value = next
   }
 
