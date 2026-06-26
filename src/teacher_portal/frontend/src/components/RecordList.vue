@@ -468,7 +468,6 @@ const handleReanalyzed = ({ itemId, newRootCause }: { itemId: string; newRootCau
     return {
       ...item,
       rootCause: newRootCause,
-      description: newRootCause,
     }
   }
 

@@ -168,7 +168,7 @@ const unsubscribe = onJobDone(({ itemId, status, newRootCause }) => {
     // 父组件的 handleReanalyzed 会同时更新 list/selectedRecord/detailData，
     // 本组件通过 displayRecord computed 响应 prop 变化。
     emit('reanalyzed', { itemId, newRootCause: newRootCause ?? '' })
-    // 短暂保留终态角标以显示"完成 ✓"，1.5s 后清理
+    // 1.5s 后清理终态角标（失败状态）；done 状态不显示角标
     setTimeout(() => clearTerminalStatusForItem(itemId), 1500)
   } else if (status === 'failed') {
     showToast('AI 重新分析失败', 'warning')
