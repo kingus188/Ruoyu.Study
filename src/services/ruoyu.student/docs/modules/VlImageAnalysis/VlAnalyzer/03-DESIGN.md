@@ -148,7 +148,7 @@ public VlUploadAnalyzer(
    - Base64 编码并拼接为 `data:image/jpeg;base64,{base64}` 格式。
    - 任一图片下载失败 → 抛出 `InvalidOperationException`。
 3. 调用 `BuildPrompt(imagePaths.Count)` 构建中文提示词（含学科/年级选项）。
-4. 调用 `BuildRequestBody(prompt, imageDataList)` 构建 OpenAI 兼容格式请求体。
+4. 调用 `BuildRequestBody(prompt, imageDataList)` 构建 OpenAI 兼容格式请求体。**请求体必须包含 `max_tokens = VlAnalyzerOptions.MaxOutputTokens`（默认 4096）**，原因是当前可用的 provider（`mimo-v2.5`、`step-3.7-flash`）是推理型模型，会在响应中产生独立的 `reasoning_content` 字段消耗 token；不显式指定 `max_tokens` 会让某些 provider 的默认 reasoning 预算耗光 content 空间，导致 `content=""` + `finish_reason="length"`，被 `TryParseGroups` 拒绝 → 整个 `AnalyzeAsync` 失败，调用方走"VL skipped"兜底。详见 SPEC 中的非功能需求小节。
 5. 调用 `SendRequestWithRetryAsync(requestBody)` 发送请求（含重试逻辑）：
    - 在重试循环内通过 `IHttpClientFactory.CreateClient("VlAnalyzer")` 创建客户端，设置 `Timeout = RequestTimeoutSeconds` 秒。
    - POST 到 `{ApiBaseUrl}/chat/completions`，Authorization: `Bearer {ApiKey}`。

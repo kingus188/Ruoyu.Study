@@ -543,6 +543,60 @@ public class VlUploadAnalyzerTests
         Assert.Equal("英语阅读理解", result.Groups[0].Description);
     }
 
+    [Fact]
+    public async Task AnalyzeAsync_RequestBody_ShouldIncludeMaxTokens()
+    {
+        // Arrange — see HumanReview HR-05: request body must include max_tokens
+        // for reasoning VL models (mimo-v2.5, step-3.7-flash) so their internal
+        // reasoning_content does not exhaust the token budget and leave content empty.
+        var handler = new CapturingHttpMessageHandler();
+        var httpClient = new HttpClient(handler);
+        _httpClientFactory.Setup(x => x.CreateClient("VlAnalyzer")).Returns(httpClient);
+        var analyzer = new VlUploadAnalyzer(
+            _ossService.Object,
+            _httpClientFactory.Object,
+            Options.Create(_options),
+            _logger.Object);
+
+        // Act
+        await analyzer.AnalyzeAsync("student-1", new List<string> { "img1.jpg" });
+
+        // Assert
+        Assert.NotNull(handler.CapturedRequestBody);
+        using var doc = System.Text.Json.JsonDocument.Parse(handler.CapturedRequestBody!);
+        Assert.True(doc.RootElement.TryGetProperty("max_tokens", out var maxTokensProp),
+            "request body must include max_tokens for reasoning VL models (mimo, stepfun)");
+        Assert.Equal(4096, maxTokensProp.GetInt32());
+    }
+
+    /// <summary>
+    /// Captures the outgoing request body so the max_tokens test can assert
+    /// the JSON shape. Mirrors the same helper used in the Mistake service tests.
+    /// </summary>
+    private class CapturingHttpMessageHandler : HttpMessageHandler
+    {
+        public string? CapturedRequestBody { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Content != null)
+            {
+                CapturedRequestBody = await request.Content.ReadAsStringAsync(cancellationToken);
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(@"{
+                    ""choices"": [{
+                        ""finish_reason"": ""stop"",
+                        ""index"": 0,
+                        ""message"": { ""role"": ""assistant"", ""content"": ""[]"" }
+                    }]
+                }", Encoding.UTF8, "application/json")
+            };
+        }
+    }
+
     /// <summary>
     /// Mock HttpMessageHandler that returns a predefined response.
     /// </summary>

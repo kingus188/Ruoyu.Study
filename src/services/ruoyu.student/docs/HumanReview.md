@@ -29,6 +29,14 @@
 - **批复**：
 - **进展**：生产代码已改用 IHttpClientFactory，仅测试代码仍使用 `new HttpClient`
 
+### HR-05: 推理型 VL 模型默认 max_tokens 不够，content 被截断为空
+
+- **问题**：`VlUploadAnalyzer.BuildRequestBody` 当前请求体只包含 `model`、`messages`、`temperature`、`stream`，**未**显式发送 `max_tokens`，依赖 provider 默认值。实际可用 provider（`mimo-v2.5`、`step-3.7-flash`）均为推理型模型，响应中会产生独立的 `reasoning_content` 字段并消耗大量 token。在实测中：stepfun 的 `step-3.7-flash` 当 `max_tokens ≤ 1024` 时，`content` 字段返回空字符串、`finish_reason="length"`。后果：student 服务的错题上传分析（`UploadAnalysisWorker`）走"VL skipped"默认根因，影响下游 Mistake 服务的错题入库根因。
+- **A** (推荐)：在 `VlAnalyzerOptions` 增加 `public int MaxOutputTokens { get; set; } = 4096;` 字段，`BuildRequestBody` 显式写入 `max_tokens = _options.MaxOutputTokens`；`appsettings.json` 增加 `"MaxOutputTokens": 4096` 默认值；新增单元测试 `BuildRequestBody_ShouldIncludeMaxTokens` 验证请求体含 `"max_tokens": 4096`。
+- **B**：硬编码 `max_tokens = 4096` 到 `BuildRequestBody`，不走配置。
+- **C**：暂不处理。当前只有 stepfun 复现，mimo 暂未触发；继续观察。
+- **批复**：
+
 ## P1 — 应尽快修复
 
 ### HR-06: StudentProfileDomainService.ListAsync N+1 查询
