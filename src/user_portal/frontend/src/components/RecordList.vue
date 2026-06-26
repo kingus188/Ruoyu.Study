@@ -471,10 +471,58 @@ const loadPendingRecords = async () => {
     }))
     totalCount.value = result.total || 0
     totalPages.value = result.totalPages || 0
+    // Batch check pending statuses to remove already-processed items
+    await checkPendingStatuses()
   } else {
     recordList.value = []
     totalCount.value = 0
     totalPages.value = 0
+  }
+}
+
+/**
+ * 批量检查待处理列表现状。对于非退回的记录，调用 batch-status 确认
+ * 是否仍存在。若记录已被后端消费/完成，则局部移除，避免用户看到僵尸条目。
+ */
+const checkPendingStatuses = async () => {
+  const pendingItems = recordList.value.filter(
+    r => r.type === 'upload' && r.status !== 'returned'
+  )
+  if (pendingItems.length === 0) return
+
+  try {
+    const params = new URLSearchParams()
+    if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
+    const response = await apiFetch(`/api/pending/batch-status?${params}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: pendingItems.map(r => r.id) })
+    })
+    const result = await response.json()
+    if (!result.success || !result.data) return
+
+    const statusById = new Map<string, { exists: boolean; status: string | null }>(
+      (result.data as any[]).map((s: any) => [s.id, s])
+    )
+
+    let removed = 0
+    recordList.value = recordList.value.filter(r => {
+      const s = statusById.get(r.id)
+      if (!s || !s.exists || s.status === 'completed') {
+        removed++
+        return false
+      }
+      if (s.status && s.status !== r.status) {
+        ;(r as RecordItem).status = s.status
+      }
+      return true
+    })
+    totalCount.value = Math.max(0, totalCount.value - removed)
+    if (removed > 0) {
+      totalPages.value = Math.max(1, Math.ceil(totalCount.value / pageSize.value))
+    }
+  } catch {
+    // best-effort; silently ignore failures
   }
 }
 
@@ -666,6 +714,13 @@ const openDetail = async (item: RecordItem) => {
         imageUrls: result.data.imageUrls || (result.data.imageUrl ? [result.data.imageUrl] : []),
         thumbnailUrls: result.data.thumbnailUrls || (result.data.thumbnailUrl ? [result.data.thumbnailUrl] : []),
       }
+    } else {
+      showToast('该记录已被处理完成', 'success', 2000)
+      recordList.value = recordList.value.filter(r => r.id !== item.id)
+      totalCount.value = Math.max(0, totalCount.value - 1)
+      showDetail.value = false
+      detailLoading.value = false
+      return
     }
   } catch (error) {
   } finally {

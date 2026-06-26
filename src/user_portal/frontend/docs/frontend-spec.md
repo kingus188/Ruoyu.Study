@@ -146,6 +146,8 @@ src/user_portal/frontend/src/
 | 查看详情 | 抽屉展示完整信息和图片 |
 | 重新上传 | 处理失败的记录可重新上传 |
 | 删除 | 待处理记录可删除 |
+| 批量状态检查 | 加载待处理列表后，批量调用 POST /api/pending/batch-status 检查非退回记录状态，已完成/不存在的记录从 UI 局部移除 |
+| 详情页校验 | 打开详情前调用 GET /api/upload-record/{id}，若 success=false 则 toast 提示"该记录已被处理完成"并移除 |
 | 追加图片 | `AppendImages` 组件为已有记录追加图片 |
 
 **RecordCard 布局（单条记录卡片）**：
@@ -225,6 +227,13 @@ src/user_portal/frontend/src/
 | `/api/image/upload` | POST | 完成上传 |
 | `/api/image/check` | POST | 检查图片是否已存在 |
 | `/api/image/?path=...` | GET | 获取图片 |
+| `/api/pending/list` | GET | 获取待处理上传记录列表（按状态排序） |
+| `/api/pending/batch-status` | POST | 批量查询上传记录状态（body: { ids: string[] }） |
+| `/api/upload-record/{id}` | GET | 获取上传记录详情 |
+| `/api/upload-record/{id}` | DELETE | 删除上传记录 |
+| `/api/upload-record/{id}/image/{imageIndex}` | DELETE | 删除上传记录中单张图片 |
+| `/api/upload-record/{id}/append-images` | POST | 追加上传图片 |
+| `/api/upload-record/{id}/resubmit` | POST | 重新提交已退回记录 |
 
 ---
 

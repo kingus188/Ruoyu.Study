@@ -114,6 +114,57 @@ public class UploadRecordController : ControllerBase
         }
     }
 
+    [HttpPost("pending/batch-status")]
+    public async Task<IActionResult> BatchStatus([FromBody] BatchStatusRequest request, CancellationToken cancellationToken)
+    {
+        var studentId = Request.Query["studentId"].ToString();
+        if (string.IsNullOrWhiteSpace(studentId))
+        {
+            return BadRequest(new { success = false, message = "缺少学生ID" });
+        }
+
+        if (request.Ids == null || request.Ids.Count == 0)
+        {
+            return Ok(new { success = true, data = Array.Empty<object>() });
+        }
+
+        try
+        {
+            // Fetch all upload records for this student and cross-reference requested IDs
+            var grpcRequest = new GetUploadRecordsRequest
+            {
+                StudentId = studentId,
+                Status = (Ruoyu.Study.Student.Contract.Protos.UploadStatus)0,
+                Page = 1,
+                PageSize = 500,
+            };
+
+            var grpcResponse = await _studentClient.GetUploadRecordsAsync(grpcRequest, cancellationToken: cancellationToken);
+
+            var existingById = new Dictionary<string, string>();
+            foreach (var record in grpcResponse.Items)
+            {
+                existingById[record.Id] = Mappings.UploadStatusToString((int)record.Status);
+            }
+
+            var results = request.Ids.Select(id =>
+            {
+                if (existingById.TryGetValue(id, out var status))
+                {
+                    return new { id, exists = true, status = (string?)status };
+                }
+                return new { id, exists = false, status = default(string?) };
+            }).ToList();
+
+            return Ok(new { success = true, data = results });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "批量状态查询失败, StudentId: {StudentId}", studentId);
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
     [HttpGet("upload-record/list")]
     public async Task<IActionResult> UploadRecordList(CancellationToken cancellationToken)
     {
@@ -588,4 +639,12 @@ public class UploadRecordController : ControllerBase
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
+}
+
+/// <summary>
+/// Request model for POST /api/pending/batch-status
+/// </summary>
+public class BatchStatusRequest
+{
+    public List<string> Ids { get; set; } = new();
 }

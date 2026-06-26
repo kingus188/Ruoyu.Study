@@ -928,4 +928,69 @@ public class UploadRecordControllerTests : TestBase
         body.Should().Contain("\"success\":false");
         body.Should().Contain("重置状态失败");
     }
+
+    [Fact]
+    public async Task BatchStatus_WithValidRequest_ReturnsStatuses()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var mockResponse = new UploadRecordsPageResult
+        {
+            TotalCount = 2,
+        };
+        mockResponse.Items.Add(new UploadRecordDto
+        {
+            Id = "record-1",
+            Status = UploadStatus.Pending,
+        });
+        mockResponse.Items.Add(new UploadRecordDto
+        {
+            Id = "record-2",
+            Status = UploadStatus.Processing,
+        });
+
+        Factory.MockStudentClient
+            .Setup(c => c.GetUploadRecordsAsync(
+                It.IsAny<GetUploadRecordsRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+
+        var requestBody = new StringContent(
+            JsonSerializer.Serialize(new { ids = new[] { "record-1", "record-2", "record-3" } }),
+            Encoding.UTF8,
+            "application/json");
+
+        // Act
+        var response = await Client.PostAsync("/api/pending/batch-status?studentId=student-1", requestBody);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("\"success\":true");
+        body.Should().Contain("\"id\":\"record-1\"");
+        body.Should().Contain("\"exists\":true");
+        body.Should().Contain("\"status\":\"pending\"");
+        // record-3 not in mock — exists=false
+        body.Should().Contain("\"id\":\"record-3\"");
+        body.Should().Contain("\"exists\":false");
+    }
+
+    [Fact]
+    public async Task BatchStatus_WithoutStudentId_ReturnsBadRequest()
+    {
+        // Arrange
+        SetupAuthenticatedClient();
+        var requestBody = new StringContent(
+            JsonSerializer.Serialize(new { ids = new[] { "record-1" } }),
+            Encoding.UTF8,
+            "application/json");
+
+        // Act
+        var response = await Client.PostAsync("/api/pending/batch-status", requestBody);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
 }

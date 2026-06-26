@@ -15,6 +15,8 @@
 - [ ] FR-05：从记录中删除单张图片
 - [ ] FR-06：追加图片到记录
 - [ ] FR-07：再次提交已退回的上传记录
+- [ ] FR-08：批量查询上传记录状态
+- [ ] FR-09：详情页前校验记录存在性
 
 ## 详细的验收标准
 
@@ -112,6 +114,27 @@
 - **Given** Student Service 不可用
 - **When** 调用 POST /api/upload-record/{id}/resubmit
 - **Then** 返回 502
+
+### AC-FR-08：批量查询上传记录状态
+
+- **Given** 学生有多个 pending/processing 状态的上传记录
+- **When** 前端调用 POST /api/pending/batch-status，body `{ ids: [...] }`
+- **Then** 返回 200，success=true，data 为数组，每项含 id、exists（bool）、status（string \| null）
+- **Given** 记录已被消费/删除
+- **When** 该 ID 在 batch-status 结果中
+- **Then** exists=false，status=null
+- **Given** 调用方未登录或缺少 studentId
+- **When** 前端调用 POST /api/pending/batch-status
+- **Then** 返回 401 或 400
+
+### AC-FR-09：详情页前校验记录存在性
+
+- **Given** 学生点击已处理完成的记录
+- **When** 前端调用 GET /api/upload-record/{id} 返回 success=false
+- **Then** 前端显示 toast 提示"该记录已被处理完成"
+- **And** 前端将该记录从列表中移除
+- **And** 前端关闭详情抽屉
+- **And** totalCount 减 1
 
 ## 非功能需求
 
