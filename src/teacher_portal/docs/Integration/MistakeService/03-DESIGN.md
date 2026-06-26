@@ -20,6 +20,68 @@ builder.Services.AddGrpcClient<MistakeGrpcService.MistakeGrpcServiceClient>(...)
 - ReviewMistakeItem 返回 removedImagePaths，由 Teacher Portal 决定是否调用 Student Service 清理
 - 确认审核后检查上传记录下是否还有待审核条目，全部审核完则调用 CompleteUploadReview
 
+## AI 重新分析：异步 Job 架构（2026-06 重构）
+
+### 问题描述
+
+旧版 `POST /api/mistake/{id}/reanalyze` 同步调用 VL API（60s 超时 × 2 次重试 = 最坏 3 分钟），教师点击后 UI 阻塞、刷新页面后丢失状态，体验差。
+
+### 解决方案
+
+改造为**异步任务模型**：
+
+```
+[Frontend]  POST /api/mistake/{id}/reanalyze
+            ↓ (202 + jobId, < 200ms)
+[BFF]       MistakeController.StartReanalyzeJob
+            ↓ gRPC ReanalyzeMistakeItem（仅校验 + 写库）
+[Mistake]   ReanalyzeJobService.StartJobAsync
+            └─ 写 Job{Status=Pending} → 返回
+
+[HostedService] ReanalyzeJobHostedService
+                ├─ 启动时 RecoverStaleRunningJobs（崩溃恢复）
+                ├─ ClaimPendingJobs（循环拉 DB）
+                ├─ 2 个 Worker 并发（MaxConcurrency = 2 写死）
+                └─ 每个 Job:
+                    ├─ MarkRunningAsync
+                    ├─ IVlAnalyzer.ReAnalyzeAsync
+                    ├─ MarkCompletedAsync → 更新 mistake_item.root_cause + ProcessLog
+                    └─ MarkFailedAsync → 仅 ProcessLog
+
+[Frontend]  5s 轮询 GET /api/mistake/reanalyze/jobs?ids=...
+            └─ 拿到 Completed/Failed → 刷新根因 / 角标
+```
+
+### BFF 端点
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | `/api/mistake/{id}/reanalyze?studentId=xxx` | 启动 Job，202 + jobId |
+| GET | `/api/mistake/reanalyze/jobs?ids=a,b,c` | 批量状态查询（1-100 个） |
+| GET | `/api/mistake/reanalyze/active-jobs` | 教师当前活跃 Job（Pending/Running） |
+
+### 前端 composable
+
+`useReanalyzePolling.ts`（teacher_portal 前端）：
+
+- 维护 `Set<Guid> activeJobIds`
+- `setInterval(5000ms)`：批量查询所有 active jobId
+- 终态（Completed / Failed）从 Set 移除 + 触发回调
+- 卸载时 `clearInterval`
+
+### 关键约束
+
+- **MaxConcurrency = 2 写死**（Hosted Service 静态字段，**不**走配置）
+- **不支持取消**（业务决策）
+- **VL 失败保留 root_cause**（沿用旧版）
+- **30 天保留**（Cleanup Service 每日 03:00 跑）
+- **跨教师隔离**（WHERE reviewer_id = JWT.sub）
+
+### 详细文档
+
+- [Mistake 服务侧 ReanalyzeMistakeItem 设计](../../../../services/ruoyu.mistake/docs/modules/MistakeReview/ReanalyzeMistakeItem/03-DESIGN.md)
+- [BFF 集成规格（02-SPEC.md）](./02-SPEC.md)
+
 ## 错题本查询优化（2026-06-19）
 
 ### 问题描述

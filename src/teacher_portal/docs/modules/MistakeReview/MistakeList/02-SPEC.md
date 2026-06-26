@@ -61,52 +61,74 @@
 
 > **历史变更**：原 FR-09/AC-FR-09（详情页错误类型为"其他"时不显示）于 2026 年 6 月因 ErrorType 字段完全下线而废弃，编号已释放并被当前 FR-09（审核时 AI 重新分析）复用，详见 [ruoyu.common/constants.md](../../../../ruoyu.common/docs/constants.md) 历史记录。
 
-### AC-FR-09：审核时触发 AI 重新分析（教师专属）
+### AC-FR-09：审核时触发 AI 重新分析（教师专属，异步版）
 
-- Given 教师打开 PendingReview 错题审核详情
-- And 教师对当前 AI 生成的根因不满意
-- When 教师在 ReviewDetail 点击"AI 重新分析"按钮
-- And （可选）输入补充描述
-- And 点击"确认重新分析"
-- Then 前端调用 `POST /api/mistake/{id}/reanalyze?studentId={sid}`，body 含 `teacherDescription`
-- Then 等待 5-10 秒（VL API 调用）
-- Then 成功后：原根因被新根因覆盖，详情页根因 textarea 刷新，toast 提示"重新分析成功"
-- And `review_status` 仍为 `PendingReview`（不重置）
-- And 不会调用 Student 服务（图片路径不变）
+- **Given** 教师打开 PendingReview 错题审核详情
+- **And** 教师对当前 AI 生成的根因不满意
+- **When** 教师在 ReviewDetail 点击"AI 重新分析"按钮
+- **And** （可选）输入补充描述
+- **And** 点击"开始分析"
+- **Then** 前端调用 `POST /api/mistake/{id}/reanalyze?studentId={sid}`，body 含 `teacherDescription`
+- **Then** 后端**立即**返回 202 + `{ jobId }`（不再同步等待 VL）
+- **Then** 弹窗立即关闭；卡片角标显示"AI 重新分析中"
+- **Then** 前端每 5 秒调用 `GET /api/mistake/reanalyze/jobs?ids=...` 批量查询
+- **Then** Job 完成时：详情页根因 textarea 刷新，toast 提示"AI 重新分析成功"，角标消失
+- **Then** 期间教师可继续审核其他错题、刷新页面、关闭浏览器（job 状态由后端持有）
+- **And** `review_status` 仍为 `PendingReview`（不重置）
+- **And** 不会调用 Student 服务（图片路径不变）
 
-### AC-FR-10：详情页触发 AI 重新分析（教师专属）
+### AC-FR-10：详情页触发 AI 重新分析（教师专属，异步版）
 
-- Given 教师查看已确认错题（Confirmed 状态）详情
-- When 教师点击"AI 重新分析"按钮
-- And （可选）输入补充描述
-- And 点击"确认重新分析"
-- Then 同 AC-FR-09，但 `review_status` 仍为 `Confirmed`
+- **Given** 教师查看已确认错题（Confirmed 状态）详情
+- **When** 教师点击"AI 重新分析"按钮
+- **And** （可选）输入补充描述
+- **And** 点击"开始分析"
+- **Then** 同 AC-FR-09，但 `review_status` 仍为 `Confirmed`
+- **And** 提交后弹窗立即关闭，无需等待
 
-### AC-FR-11：鉴权边界（关键约束）
+### AC-FR-11：刷新页面后角标恢复
 
-- Given admin_portal BFF
-- When 扫描 `api/admin/mistake/{id}/reanalyze` 路由
-- Then **不**存在该路由（admin **不可**调用此功能）
-- Given teacher_portal BFF
-- When 扫描 `api/mistake/{id}/reanalyze` 路由
-- Then 路由存在
-- And 端点从 JWT 提取 `reviewer_id`，不接受请求体传入（防伪）
+- **Given** 教师有 1 个 Job 处于 `Running` 状态
+- **And** 教师刷新浏览器页面
+- **When** 教师进入错题列表/审核页
+- **Then** 前端调用 `GET /api/mistake/reanalyze/active-jobs`
+- **Then** 响应包含该 Job
+- **Then** 对应卡片角标显示"AI 重新分析中"
+- **And** 5 秒轮询继续进行
 
-### AC-FR-12：教师描述可选
+### AC-FR-12：鉴权边界（关键约束）
 
-- Given 教师未输入补充描述
-- When 点击"AI 重新分析"按钮（不输入任何内容）
-- Then VL 仍被调用（prompt 中不包含教师描述部分）
-- And 仍返回新根因
+- **Given** admin_portal BFF
+- **When** 扫描 `api/admin/mistake/{id}/reanalyze` 路由
+- **Then** **不**存在该路由（admin **不可**调用此功能）
+- **And** 不存在 `api/admin/mistake/reanalyze/jobs`、`api/admin/mistake/reanalyze/active-jobs`
+- **Given** teacher_portal BFF
+- **When** 扫描 `api/mistake` 路径
+- **Then** 存在以下 3 个路由：
+  - `POST /api/mistake/{id}/reanalyze`
+  - `GET /api/mistake/reanalyze/jobs?ids=...`
+  - `GET /api/mistake/reanalyze/active-jobs`
+- **And** 端点从 JWT 提取 `reviewer_id`，不接受请求体传入（防伪）
+- **And** 教师只能看/触发自己提交的 Job（跨教师隔离）
 
-### AC-FR-13：VL 失败处理
+### AC-FR-13：教师描述可选
 
-- Given 教师点击"AI 重新分析"
-- And VL API 返回失败（如超时、500 错误）
-- When 后端处理
-- Then 前端收到 `success=false` 响应
-- And toast 提示"重新分析失败，请稍后重试"
-- And 原根因**未**被修改（页面显示原内容）
+- **Given** 教师未输入补充描述
+- **When** 点击"AI 重新分析"按钮（不输入任何内容）
+- **Then** 提交成功；Job 创建时 `teacher_description = null`
+- **And** VL 仍被调用（prompt 中不包含教师描述部分）
+- **And** 最终仍返回新根因
+
+### AC-FR-14：VL 失败处理（异步版）
+
+- **Given** 教师点击"AI 重新分析"
+- **And** Job 入队后 VL API 返回失败（如超时、500 错误）
+- **When** 后台 Hosted Service 处理 Job
+- **Then** Job `Status = Failed`，`error_message` 含失败原因
+- **Then** 前端轮询拿到 `status: "Failed"`，卡片角标变为"分析失败"
+- **And** 详情页 toast 提示"AI 重新分析失败"
+- **And** 原根因**未**被修改（页面显示原内容）
+- **And** 教师可再次提交重新分析（新一轮 Job 入队）
 
 ## 测试策略
 

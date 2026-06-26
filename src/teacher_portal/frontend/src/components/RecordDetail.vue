@@ -61,16 +61,22 @@
               <span class="detail-meta-label">错题原因</span>
               <span class="detail-meta-value">{{ displayRecord.rootCause || displayRecord.description }}</span>
             </div>
+            <div v-if="reanalyzeStatus && reanalyzeStatus !== 'done'" class="detail-reanalyze-status" :class="`status-${reanalyzeStatus}`">
+              <span v-if="reanalyzeStatus === 'pending' || reanalyzeStatus === 'running'" class="status-spinner"></span>
+              <span v-if="reanalyzeStatus === 'pending'">AI 重新分析已入队</span>
+              <span v-else-if="reanalyzeStatus === 'running'">AI 重新分析中（不阻塞界面）</span>
+              <span v-else-if="reanalyzeStatus === 'failed'">AI 重新分析失败</span>
+            </div>
             <button
               class="detail-reanalyze-btn"
-              :disabled="isReanalyzing"
+              :disabled="isReanalyzing || reanalyzeStatus === 'pending' || reanalyzeStatus === 'running'"
               @click="showReanalyzeModal = true"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="23 4 23 10 17 10"/>
                 <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
               </svg>
-              {{ isReanalyzing ? 'AI 重新分析中...' : 'AI 重新分析根因' }}
+              {{ reanalyzeStatus === 'pending' || reanalyzeStatus === 'running' ? 'AI 重新分析中...' : 'AI 重新分析根因' }}
             </button>
           </div>
 
@@ -108,9 +114,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
+import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import type { RecordItem } from '@/types'
 import { formatTime } from '@/utils/record'
 import BaseDrawer from './BaseDrawer.vue'
@@ -136,9 +143,45 @@ const thumbnailItems = ref<HTMLElement[]>([])
 // AI 重新分析状态
 const showReanalyzeModal = ref(false)
 const reanalyzeNote = ref('')
-const isReanalyzing = ref(false)
+const isReanalyzing = ref(false) // 仅用于"提交中"按钮转圈；不阻塞 UI
 const { apiFetch, selectedStudent } = useAuth()
 const { showToast } = useToast()
+const { trackJob, loadActiveOnMount, onJobDone, getStatusForItem, clearTerminalStatusForItem } = useReanalyzePolling()
+
+// 当前 item 的 reanalyze 状态（来自轮询）
+const reanalyzeStatus = computed(() => {
+  const id = displayRecord.value?.id
+  if (!id) return null
+  return getStatusForItem(id)?.status ?? null
+})
+
+onMounted(async () => {
+  await loadActiveOnMount()
+})
+
+// Job 完成后刷新详情
+const unsubscribe = onJobDone(({ itemId, status, newRootCause }) => {
+  if (itemId !== displayRecord.value?.id) return
+  if (status === 'done') {
+    showToast('AI 重新分析成功', 'success')
+    if (newRootCause) {
+      if (props.detailData) {
+        props.detailData.rootCause = newRootCause
+      } else if (props.record) {
+        props.record.rootCause = newRootCause
+      }
+    }
+    // 通知父组件刷新列表，然后清理终态角标
+    emit('updated')
+    setTimeout(() => clearTerminalStatusForItem(itemId), 1500)
+  } else if (status === 'failed') {
+    showToast('AI 重新分析失败', 'warning')
+  }
+})
+
+onUnmounted(() => {
+  unsubscribe()
+})
 
 const displayRecord = computed<RecordItem>(() => {
   return props.detailData || props.record || {} as RecordItem
@@ -234,15 +277,11 @@ const handleReanalyze = async () => {
       })
     })
     const result = await response.json()
-    if (result.success && result.data) {
-      // 局部刷新根因显示：直接更新 props.detailData 让父组件响应式更新
-      if (props.detailData) {
-        props.detailData.rootCause = result.data.description
-      } else if (props.record) {
-        props.record.rootCause = result.data.description
-      }
-      showToast('AI 重新分析成功', 'success')
-      emit('updated')
+    if (response.status === 202 && result.success && result.data?.jobId) {
+      // 异步任务：立即关闭弹窗，jobId 加入轮询集合
+      const jobId = result.data.jobId as string
+      trackJob(jobId, displayRecord.value.id)
+      showToast('AI 重新分析已提交，正在后台处理', 'success')
       closeReanalyzeModal()
     } else {
       showToast(result.message || '重新分析失败', 'warning')
@@ -650,6 +689,45 @@ const handleReanalyze = async () => {
 .detail-reanalyze-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.detail-reanalyze-status {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  align-self: flex-start;
+}
+
+.detail-reanalyze-status.status-pending,
+.detail-reanalyze-status.status-running {
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+.detail-reanalyze-status.status-failed {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.detail-reanalyze-status .status-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: detail-spin 1s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes detail-spin {
+  to { transform: rotate(360deg); }
 }
 
 .modal-overlay {

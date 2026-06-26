@@ -144,3 +144,60 @@ export interface PendingRecordItem {
   updatedAt: string
 }
 
+// ===== Reanalyze Job (async AI re-analysis) =====
+
+export type ReanalyzeJobStatus =
+  | 'REANALYZE_JOB_STATUS_UNSPECIFIED'
+  | 'REANALYZE_JOB_STATUS_PENDING'
+  | 'REANALYZE_JOB_STATUS_RUNNING'
+  | 'REANALYZE_JOB_STATUS_COMPLETED'
+  | 'REANALYZE_JOB_STATUS_FAILED'
+
+/**
+ * Derived simplified status for UI consumption. Maps the 4 proto enums to a
+ * single string the UI cares about: 'pending' / 'running' / 'done' / 'failed'.
+ */
+export type ReanalyzeJobUiStatus = 'pending' | 'running' | 'done' | 'failed'
+
+export interface ReanalyzeJob {
+  jobId: string
+  itemId: string
+  studentId: string
+  status: ReanalyzeJobStatus | ReanalyzeJobUiStatus
+  newRootCause?: string | null
+  errorMessage?: string | null
+  createdAt?: string
+  startedAt?: string
+  completedAt?: string
+  vlDurationMs?: number | null
+}
+
+export interface StartReanalyzeJobResponse {
+  success: boolean
+  message?: string
+  data?: { jobId: string }
+}
+
+export interface GetReanalyzeJobsResponse {
+  success: boolean
+  message?: string
+  data?: ReanalyzeJob[]
+}
+
+export interface GetActiveReanalyzeJobsResponse {
+  success: boolean
+  message?: string
+  data?: ReanalyzeJob[]
+}
+
+/** Map any status (proto enum string OR simplified UI string) to the UI 4-state. */
+export function toReanalyzeUiStatus(status: string | undefined | null): ReanalyzeJobUiStatus {
+  if (!status) return 'pending'
+  const upper = status.toUpperCase()
+  if (upper === 'PENDING' || upper === 'REANALYZE_JOB_STATUS_PENDING') return 'pending'
+  if (upper === 'RUNNING' || upper === 'REANALYZE_JOB_STATUS_RUNNING') return 'running'
+  if (upper === 'COMPLETED' || upper === 'REANALYZE_JOB_STATUS_COMPLETED') return 'done'
+  if (upper === 'FAILED' || upper === 'REANALYZE_JOB_STATUS_FAILED') return 'failed'
+  return 'pending'
+}
+

@@ -1,4 +1,4 @@
-﻿using Grpc.Core;
+using Grpc.Core;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using StudentProto = Ruoyu.Study.Student.Contract.Protos;
@@ -382,6 +382,10 @@ public class MistakeController : ControllerBase
                 if (!teacherSubjects.Contains(existingItem.Subject))
                     return Ok(new { success = false, message = "您没有该科目的审核权限" });
             }
+            catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
+            {
+                return NotFound(new { success = false, message = "错题不存在" });
+            }
             catch (RpcException ex)
             {
                 _logger.LogError(ex, "获取错题信息失败（权限校验）, Id: {Id}", request.Id);
@@ -647,8 +651,9 @@ public class MistakeController : ControllerBase
     }
 
     /// <summary>
-    /// AI 重新分析根因。仅教师可调用（admin_portal 不实现此端点）。
+    /// AI 重新分析根因（异步任务版）。仅教师可调用（admin_portal 不实现此端点）。
     /// 适用于 PendingReview 与 Confirmed 状态的错题；不重置 ReviewStatus。
+    /// 立即返回 202 + jobId；VL 由 Mistake 服务侧 Hosted Service 异步执行。
     /// </summary>
     [HttpPost("{id}/reanalyze")]
     public async Task<IActionResult> ReanalyzeMistake(
@@ -672,6 +677,28 @@ public class MistakeController : ControllerBase
             return Unauthorized(new ReanalyzeMistakeResponse { Success = false, Message = "未识别教师身份" });
         }
 
+        // Subject permission check — same pattern as ReviewItem
+        var teacherSubjects = GetTeacherSubjects();
+        if (teacherSubjects.Count == 0)
+            return Ok(new ReanalyzeMistakeResponse { Success = false, Message = "教师未分配科目，无法操作" });
+
+        try
+        {
+            var existingItem = await _mistakeClient.GetMistakeItemAsync(
+                new IdRequest { Id = id }, cancellationToken: cancellationToken);
+            if (!teacherSubjects.Contains(existingItem.Subject))
+                return Ok(new ReanalyzeMistakeResponse { Success = false, Message = "您没有该科目的操作权限" });
+        }
+        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
+        {
+            return NotFound(new ReanalyzeMistakeResponse { Success = false, Message = "错题不存在" });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "获取错题信息失败（权限校验）, Id: {Id}", id);
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+
         var teacherDescription = request?.TeacherDescription;
 
         try
@@ -680,29 +707,21 @@ public class MistakeController : ControllerBase
             {
                 Id = id,
                 ReviewerId = reviewerId,
+                StudentId = studentId,
                 TeacherDescription = teacherDescription ?? string.Empty
             };
             var response = await _mistakeClient.ReanalyzeMistakeItemAsync(grpcRequest, cancellationToken: cancellationToken);
 
-            if (response.Success && response.Item != null)
+            if (response.Success && !string.IsNullOrEmpty(response.JobId))
             {
-                return Ok(new ReanalyzeMistakeResponse
+                _logger.LogInformation(
+                    "ReanalyzeMistake accepted: id={ItemId}, jobId={JobId}, reviewerId={ReviewerId}",
+                    id, response.JobId, reviewerId);
+                Response.Headers["Location"] = $"/api/mistake/reanalyze/jobs/{response.JobId}";
+                return StatusCode(StatusCodes.Status202Accepted, new StartReanalyzeJobResponse
                 {
                     Success = true,
-                    Data = new MistakeItem
-                    {
-                        Id = response.Item.Id,
-                        CreatedAt = response.Item.CreatedAt,
-                        Subject = response.Item.Subject,
-                        SubjectName = Mappings.SubjectToName(response.Item.Subject),
-                        Grade = response.Item.Grade,
-                        GradeName = Mappings.GradeToName(response.Item.Grade),
-                        Description = response.Item.RootCause,
-                        ThumbnailUrl = null,
-                        ImageUrl = null,
-                        ThumbnailUrls = new List<string>(),
-                        ImageUrls = new List<string>()
-                    }
+                    Data = new StartReanalyzeJobData { JobId = response.JobId }
                 });
             }
 
@@ -717,11 +736,15 @@ public class MistakeController : ControllerBase
         }
         catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
         {
-            return Ok(new ReanalyzeMistakeResponse { Success = false, Message = "错题不存在或无权操作" });
+            return NotFound(new ReanalyzeMistakeResponse { Success = false, Message = ex.Status.Detail });
         }
         catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.InvalidArgument)
         {
             return BadRequest(new ReanalyzeMistakeResponse { Success = false, Message = ex.Status.Detail });
+        }
+        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.FailedPrecondition)
+        {
+            return UnprocessableEntity(new ReanalyzeMistakeResponse { Success = false, Message = ex.Status.Detail });
         }
         catch (RpcException ex)
         {
@@ -729,6 +752,115 @@ public class MistakeController : ControllerBase
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
+
+    /// <summary>
+    /// 批量查询 Reanalyze Job 状态。最多 100 个 jobId。
+    /// 返回的 Job 已被服务端按 reviewer_id 过滤，仅返回当前教师的 Job。
+    /// </summary>
+    [HttpGet("reanalyze/jobs")]
+    public async Task<IActionResult> GetReanalyzeJobs(CancellationToken cancellationToken)
+    {
+        var idsParam = Request.Query["ids"].ToString();
+        if (string.IsNullOrWhiteSpace(idsParam))
+        {
+            return BadRequest(new Models.GetReanalyzeJobsResponse { Success = false, Message = "缺少 ids 参数" });
+        }
+
+        var ids = idsParam.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct()
+            .ToList();
+        if (ids.Count == 0)
+        {
+            return BadRequest(new Models.GetReanalyzeJobsResponse { Success = false, Message = "ids 数量必须在 1-100 之间" });
+        }
+        if (ids.Count > 100)
+        {
+            return BadRequest(new Models.GetReanalyzeJobsResponse { Success = false, Message = "ids 数量必须在 1-100 之间" });
+        }
+
+        var reviewerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(reviewerId))
+        {
+            return Unauthorized(new Models.GetReanalyzeJobsResponse { Success = false, Message = "未识别教师身份" });
+        }
+
+        try
+        {
+            var grpcRequest = new GetReanalyzeJobsRequest { ReviewerId = reviewerId };
+            grpcRequest.JobIds.AddRange(ids);
+            var response = await _mistakeClient.GetReanalyzeJobsAsync(grpcRequest, cancellationToken: cancellationToken);
+
+            if (!response.Success)
+            {
+                return BadRequest(new Models.GetReanalyzeJobsResponse
+                {
+                    Success = false,
+                    Message = response.ErrorMessage ?? "查询失败"
+                });
+            }
+
+            var data = response.Jobs.Select(MapJobDto).ToList();
+            return Ok(new Models.GetReanalyzeJobsResponse { Success = true, Data = data });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "GetReanalyzeJobs gRPC error");
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
+    /// <summary>
+    /// 返回当前教师所有活跃（Pending / Running）Reanalyze Job。
+    /// 用于页面刷新后恢复卡片角标与轮询。
+    /// </summary>
+    [HttpGet("reanalyze/active-jobs")]
+    public async Task<IActionResult> GetActiveReanalyzeJobs(CancellationToken cancellationToken)
+    {
+        var reviewerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(reviewerId))
+        {
+            return Unauthorized(new Models.GetActiveReanalyzeJobsResponse { Success = false, Message = "未识别教师身份" });
+        }
+
+        try
+        {
+            var response = await _mistakeClient.GetActiveReanalyzeJobsAsync(
+                new GetActiveReanalyzeJobsRequest { ReviewerId = reviewerId },
+                cancellationToken: cancellationToken);
+
+            if (!response.Success)
+            {
+                return BadRequest(new Models.GetActiveReanalyzeJobsResponse
+                {
+                    Success = false,
+                    Message = response.ErrorMessage ?? "查询失败"
+                });
+            }
+
+            var data = response.Jobs.Select(MapJobDto).ToList();
+            return Ok(new Models.GetActiveReanalyzeJobsResponse { Success = true, Data = data });
+        }
+        catch (RpcException ex)
+        {
+            _logger.LogError(ex, "GetActiveReanalyzeJobs gRPC error");
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
+    private static ReanalyzeJobStatusDto MapJobDto(ReanalyzeJobDto job) => new()
+    {
+        JobId = job.JobId,
+        ItemId = job.ItemId,
+        StudentId = job.StudentId,
+        Status = job.Status.ToString(),
+        NewRootCause = string.IsNullOrEmpty(job.NewRootCause) ? null : job.NewRootCause,
+        ErrorMessage = string.IsNullOrEmpty(job.ErrorMessage) ? null : job.ErrorMessage,
+        CreatedAt = string.IsNullOrEmpty(job.CreatedAt) ? null : job.CreatedAt,
+        StartedAt = string.IsNullOrEmpty(job.StartedAt) ? null : job.StartedAt,
+        CompletedAt = string.IsNullOrEmpty(job.CompletedAt) ? null : job.CompletedAt,
+        // gRPC uses -1 to mean "not measured" (Pending/Running or Failed early).
+        VlDurationMs = job.VlDurationMs < 0 ? null : job.VlDurationMs,
+    };
 
     [HttpPost("{id}/return")]
     public async Task<IActionResult> ReturnMistake(string id, [FromBody] ReturnMistakeRequest request, CancellationToken cancellationToken)

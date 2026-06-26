@@ -93,16 +93,23 @@
               placeholder="AI 分析的错误根因..."
               rows="4"
             ></textarea>
+            <div v-if="reanalyzeJobStatus" class="reanalyze-status" :class="`status-${reanalyzeJobStatus}`">
+              <span v-if="reanalyzeJobStatus === 'pending' || reanalyzeJobStatus === 'running'" class="status-spinner"></span>
+              <span v-if="reanalyzeJobStatus === 'pending'">AI 重新分析已入队，等待处理...</span>
+              <span v-else-if="reanalyzeJobStatus === 'running'">AI 重新分析中（不阻塞界面，刷新页面会保留状态）</span>
+              <span v-else-if="reanalyzeJobStatus === 'done'">AI 重新分析完成 ✓</span>
+              <span v-else-if="reanalyzeJobStatus === 'failed'">AI 重新分析失败：{{ reanalyzeJobError }}</span>
+            </div>
             <button
               class="reanalyze-btn"
-              :disabled="isReanalyzing || isSubmitting"
+              :disabled="isReanalyzing || isSubmitting || reanalyzeJobStatus === 'pending' || reanalyzeJobStatus === 'running'"
               @click="showReanalyzeModal = true"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="23 4 23 10 17 10"/>
                 <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
               </svg>
-              {{ isReanalyzing ? 'AI 重新分析中...' : 'AI 重新分析' }}
+              {{ reanalyzeJobStatus === 'pending' || reanalyzeJobStatus === 'running' ? 'AI 重新分析中...' : 'AI 重新分析' }}
             </button>
           </div>
 
@@ -167,10 +174,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import { useToast } from '@/composables/useToast'
+import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
+import { toReanalyzeUiStatus, type ReanalyzeJobUiStatus } from '@/types'
 import type { ReviewDetailData } from '@/types'
 import { formatTime } from '@/utils/record'
 import BaseDrawer from './BaseDrawer.vue'
@@ -190,6 +199,7 @@ const emit = defineEmits<{
 const { apiFetch, resolveImageUrl, selectedStudent } = useAuth()
 const { enumOptions } = useEnumOptions()
 const { showToast } = useToast()
+const { trackJob, getStatusForItem, onJobDone, loadActiveOnMount, clearTerminalStatusForItem } = useReanalyzePolling()
 
 const loading = ref(false)
 const detail = ref<ReviewDetailData | null>(null)
@@ -205,7 +215,47 @@ const editRootCause = ref('')
 // AI 重新分析状态
 const showReanalyzeModal = ref(false)
 const reanalyzeNote = ref('')
-const isReanalyzing = ref(false)
+const isReanalyzing = ref(false) // 仅用于"提交中"按钮转圈；不阻塞 UI
+const reanalyzeJobStatus = ref<ReanalyzeJobUiStatus | null>(null)
+const reanalyzeJobError = ref<string | null>(null)
+
+// 监听当前 item 的 Job 状态变化（来自 useReanalyzePolling）
+const currentItemStatus = computed(() => {
+  if (!detail.value?.id) return null
+  return getStatusForItem(detail.value.id)
+})
+
+watch(currentItemStatus, (status) => {
+  if (!status) {
+    reanalyzeJobStatus.value = null
+    reanalyzeJobError.value = null
+    return
+  }
+  reanalyzeJobStatus.value = status.status
+  reanalyzeJobError.value = status.errorMessage ?? null
+  if (status.status === 'done' && status.newRootCause) {
+    // Job 完成：刷新根因字段
+    detail.value = { ...detail.value!, rootCause: status.newRootCause }
+    editRootCause.value = status.newRootCause
+  }
+})
+
+// 监听 onJobDone：弹 toast + 触发上级刷新列表
+const unsubscribe = onJobDone(({ itemId, status, newRootCause, errorMessage }) => {
+  if (itemId !== detail.value?.id) return
+  if (status === 'done') {
+    showToast('AI 重新分析成功', 'success')
+    if (newRootCause) {
+      detail.value = { ...detail.value!, rootCause: newRootCause }
+      editRootCause.value = newRootCause
+    }
+    emit('reviewed') // 让父组件刷新列表
+    // P2-3: 父组件刷新后清理终态角标
+    setTimeout(() => clearTerminalStatusForItem(itemId), 1500)
+  } else if (status === 'failed') {
+    showToast(`AI 重新分析失败：${errorMessage ?? '未知错误'}`, 'warning')
+  }
+})
 
 const subjectOptions = computed(() => enumOptions.value.subjects)
 const gradeOptions = computed(() => enumOptions.value.grades)
@@ -253,6 +303,15 @@ const loadDetail = async (id: string) => {
     loading.value = false
   }
 }
+
+// 组件挂载时拉取教师所有活跃 Job（用于恢复角标）
+onMounted(async () => {
+  await loadActiveOnMount()
+})
+
+onUnmounted(() => {
+  unsubscribe()
+})
 
 watch([() => props.visible, () => props.itemId], ([newVisible, newItemId]) => {
   if (newVisible && newItemId) {
@@ -347,11 +406,11 @@ const handleReanalyze = async () => {
       })
     })
     const result = await response.json()
-    if (result.success && result.data) {
-      // 刷新根因字段
-      detail.value = { ...detail.value, rootCause: result.data.description }
-      editRootCause.value = result.data.description
-      showToast('AI 重新分析成功', 'success')
+    if (response.status === 202 && result.success && result.data?.jobId) {
+      // 异步任务：立即关闭弹窗，jobId 加入轮询集合
+      const jobId = result.data.jobId as string
+      trackJob(jobId, detail.value.id)
+      showToast('AI 重新分析已提交，正在后台处理', 'success')
       closeReanalyzeModal()
     } else {
       showToast(result.message || '重新分析失败', 'warning')
@@ -786,6 +845,50 @@ const handleReanalyze = async () => {
 .reanalyze-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.reanalyze-status {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.reanalyze-status.status-pending,
+.reanalyze-status.status-running {
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+.reanalyze-status.status-done {
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.reanalyze-status.status-failed {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.status-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 
 .modal-overlay {
