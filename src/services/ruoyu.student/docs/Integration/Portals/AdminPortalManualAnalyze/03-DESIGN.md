@@ -10,13 +10,13 @@
 ## 推荐实现边界
 
 - `admin_portal` 负责管理员认证和权限控制
-- `ruoyu.student` 调用 VlAnalyzer 执行分析，但跳过 MistakeIntegration
+- `ruoyu.student` 执行手动分析
 
 ## 数据流
 
 1. 管理员选择上传记录
 2. portal 调用 `ManualAnalyzeUpload`
-3. student 调用 VlAnalyzer 执行分析
+3. student 执行分析
 4. 返回分析结果（不提交到 Mistake 服务）
 
 ## 错误处理

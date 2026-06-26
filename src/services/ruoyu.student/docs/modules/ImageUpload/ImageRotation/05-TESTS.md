@@ -122,8 +122,6 @@ public class ImageUploadDomainServiceRotationTests
         _dispatcher    = new Mock<IUploadDispatcher>();
         _logger        = new Mock<ILogger<ImageUploadDomainService>>();
 
-        var vlOpts = Options.Create(new VlAnalyzerOptions { IsConfigured = false });
-
         _sut = new ImageUploadDomainService(
             _recordRepo.Object,
             _fpRepo.Object,
@@ -131,7 +129,6 @@ public class ImageUploadDomainServiceRotationTests
             _oss.Object,
             _queue.Object,
             _dispatcher.Object,
-            vlOpts,
             _logger.Object);
     }
 

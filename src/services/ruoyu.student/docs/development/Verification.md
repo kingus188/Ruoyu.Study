@@ -28,8 +28,6 @@ dotnet test
 | StudentUserMappingDomainServiceTests | 账户关联/解关联/默认学生 |
 | StudentOpenSubjectDomainServiceTests | 开放学科设置/查询/清空 |
 | ImageUploadDomainServiceTests | 上传/删除/去重/旋转 |
-| VlUploadAnalyzerTests | VL 分析器请求/解析/重试 |
-| UploadAnalysisWorkerTests | 上传分析 Worker 队列处理 |
 | FingerprintCleanupWorkerTests | 指纹清理 Worker 过期判断 |
 | ImageFingerprintRepositoryTests | 指纹仓储查询 |
 | StudentManagementGrpcServiceTests | 管理 gRPC 服务 |

@@ -33,9 +33,7 @@ data/sqlite/ruoyu_study_student.db
 ```
 
 **SQLite 模式限制**：
-- 不启动 UploadAnalysisWorker
 - 不启动 FingerprintCleanupWorker
-- VL 分析器未配置时，上传记录直接标记为 UnderReview
 
 ### 数据库初始化
 
@@ -66,25 +64,6 @@ data/sqlite/ruoyu_study_student.db
 |------|----------|--------|
 | ruoyu.mistake | `http://localhost:5006` | `MistakeService:Address` |
 | ruoyu.homework | `http://localhost:5008` | `HomeworkService:Address` |
-
-## VL 分析器配置
-
-```json
-{
-  "VlAnalyzer": {
-    "ApiKey": "",
-    "ApiBaseUrl": "https://api.siliconflow.cn/v1",
-    "Model": "Qwen/Qwen3-VL-30B-A3B-Instruct",
-    "Temperature": 0.1,
-    "RequestTimeoutSeconds": 60,
-    "MaxRetries": 2,
-    "RetryDelayMs": 1000
-  }
-}
-```
-
-- `ApiKey` 为空时，VL 分析器不启用，使用 PlaceholderUploadAnalyzer（上传记录直接标记 UnderReview）
-- 启用 VL 需要有效的 SiliconFlow API Key
 
 ## 指纹清理 Worker 配置（仅 PostgreSQL）
 

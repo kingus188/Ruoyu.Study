@@ -16,12 +16,12 @@ src/services/ruoyu.student/docs/Integration/Mistake/SubmitMistakeUpload/
 
 - 调用方：`ruoyu.student`
 - 被调用方：`ruoyu.mistake`
-- 触发者：`UploadAnalysisWorker`
+- 触发者：`Mistake.UploadPollingWorker`（反方向——mistake 主动轮询 student 拉取待处理记录）
 - 协议：gRPC
 
 ## 推荐实现边界
 
-- `UploadAnalysisWorker` 负责逐组调度
+- `Mistake.UploadPollingWorker` 负责从 student 拉取 Processing 记录
 - `IUploadDispatcher` 负责统一分发抽象（含健康检查和提交能力）
 - `GrpcUploadDispatcher` 负责组装 RPC 请求并映射响应
 - `ruoyu.mistake` 负责真正创建错题条目

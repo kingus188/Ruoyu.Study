@@ -157,7 +157,6 @@ public ImageUploadDomainService(
     IOssService ossService,
     IUploadAnalysisQueue analysisQueue,
     IUploadDispatcher uploadDispatcher,
-    IOptions<VlAnalyzerOptions> vlOptions,
     ILogger<ImageUploadDomainService> logger)
 ```
 
@@ -165,9 +164,8 @@ public ImageUploadDomainService(
 - `IImageFingerprintRepository`：图片指纹/去重仓储，提供 `GetByHashesAndStudentIdAsync`、`AddRangeAsync`、`RemoveByUploadRecordIdAsync`、`RemoveByOssPathAsync`
 - `IUnitOfWork`：事务控制，提供 `SaveChangesAsync`
 - `IOssService`：OSS 上传/下载/复制/删除
-- `IUploadAnalysisQueue`：分析入队，提供 `Enqueue(Guid recordId)`
+- `IUploadAnalysisQueue`：分析入队，提供 `Enqueue(Guid recordId)`（VL 已迁移至 Mistake 服务，本服务只负责将记录入队，由 ImageClassificationWorker 异步分类）
 - `IUploadDispatcher`：分析任务调度（当前修订流程中未使用，保留供后续分派场景扩展）
-- `IOptions<VlAnalyzerOptions>`：是否启用自动分析的开关
 - `ILogger<ImageUploadDomainService>`：日志记录
 
 ## 数据流描述（步骤序列）
@@ -233,7 +231,6 @@ Pending ──分析队列消费──▶ Processing ──成功──▶ Under
 | `IOssService` | `UploadAsync/DownloadAsync/DeleteAsync/CopyObjectAsync` | `Ruoyu.Study.Common.Oss` |
 | `IUploadAnalysisQueue` | `Enqueue(Guid recordId)` | 外部分析模块 |
 | `IUploadDispatcher` | 分析分派（当前修订流程中未使用） | 外部分析模块 |
-| `IOptions<VlAnalyzerOptions>` | 分析开关配置 | `Microsoft.Extensions.Options` |
 | `ILogger<ImageUploadDomainService>` | 日志 | `Microsoft.Extensions.Logging` |
 
 ## 可测试性设计
@@ -241,5 +238,4 @@ Pending ──分析队列消费──▶ Processing ──成功──▶ Under
 - **依赖注入接口化**：`IImageUploadRecordRepository`、`IImageFingerprintRepository`、`IOssService`、`IUploadAnalysisQueue`、`IUploadDispatcher`、`IUnitOfWork` 全部通过构造函数注入，可被 Moq 替换。
 - **时间可替换**：当前代码直接使用 `DateTimeOffset.UtcNow`；测试基类 `TestBase` 通过真实数据库上下文验证，测试不依赖精确时间戳，只做范围断言。
 - **纯函数计算**：`ComputeSha256Hash` 为静态纯函数，易于独立验证。
-- **配置开关**：`VlAnalyzerOptions.IsConfigured` 控制分析队列是否入队，测试时可关闭从而避免对外部队列的依赖。
 - **失败路径可触发**：Moq 回调与 `ThrowsAsync` 可精确模拟 OSS/Database 失败，验证回滚逻辑。

@@ -61,7 +61,6 @@ public class StudentLearningGrpcServiceTests : IDisposable
                 _unitOfWork,
                 _ossServiceMock.Object,
                 Mock.Of<IUploadAnalysisQueue>(),
-                Microsoft.Extensions.Options.Options.Create(new VlAnalyzerOptions()),
                 Mock.Of<Microsoft.Extensions.Logging.ILogger<ImageUploadDomainService>>()),
             mockProfileService.Object,
             mockMappingService.Object,

@@ -57,11 +57,7 @@ grpcurl -plaintext -d '{"identity_account_id": "test-user"}' localhost:5005 Stud
 
 ### SQLite 模式下 Worker 不启动
 
-UploadAnalysisWorker 和 FingerprintCleanupWorker 仅在 PostgreSQL 模式下注册。这是设计行为，不是 bug。
-
-### VL 分析器返回 Skipped
-
-检查 `VlAnalyzer:ApiKey` 是否已配置。为空时使用 PlaceholderUploadAnalyzer，所有分析请求返回 `Skipped=true`。
+FingerprintCleanupWorker 仅在 PostgreSQL 模式下注册。这是设计行为，不是 bug。
 
 ### gRPC 消息过大
 

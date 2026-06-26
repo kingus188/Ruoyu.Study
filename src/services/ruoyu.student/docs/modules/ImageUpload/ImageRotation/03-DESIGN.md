@@ -266,8 +266,7 @@ public interface IOssService
 - `IImageFingerprintRepository`
 - `IUnitOfWork`
 - `IOssService`
-- `IUploadAnalysisQueue` / `IUploadDispatcher`（与本模块无关，但仍注入）
-- `IOptions<VlAnalyzerOptions>`
+- `IUploadAnalysisQueue`（VL 已迁移至 Mistake 服务，本服务只负责将记录入队，由 ImageClassificationWorker 异步分类）
 - `ILogger<ImageUploadDomainService>`
 
 所有依赖都可用 Moq 或自定义 Stub 完全替换；单元测试不需要真实数据库或 OSS 账号。

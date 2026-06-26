@@ -22,7 +22,6 @@ public class ImageUploadDomainServiceTests : TestBase
             _unitOfWork,
             _mockOssService.Object,
             _uploadAnalysisQueue,
-            _vlOptions,
             _mockImageUploadLogger.Object);
     }
 

@@ -1,13 +1,13 @@
-# 部署与运�?
+# 部署与运�?
 
-## 构建与部�?
+## 构建与部�?
 
 - Dockerfile：`src/Host/Dockerfile`
 - 部署脚本：`scripts/3.student/2.deploy/start.sh`
 
-## 配置�?
+## 配置�?
 
-### 数据库连�?
+### 数据库连�?
 
 ```json
 {
@@ -19,9 +19,9 @@
 
 ### 服务端口
 
-| 端口 | 协议 | 用�?|
+| 端口 | 协议 | 用�?|
 |------|------|------|
-| 5005 | gRPC | 学生服务 + gRPC 健康检�?|
+| 5005 | gRPC | 学生服务 + gRPC 健康检�?|
 
 ### 下游服务配置
 
@@ -32,23 +32,6 @@
   },
   "MistakeService": {
     "Address": "http://ruoyu-mistake:5006"
-  }
-}
-```
-
-### VL 分析配置
-
-```json
-{
-  "VlAnalyzer": {
-    "ApiKey": "<your-api-key>",
-    "ApiBaseUrl": "https://api.siliconflow.cn/v1",
-    "Model": "Qwen/Qwen3-VL-30B-A3B-Instruct",
-    "MaxTokens": 1024,
-    "Temperature": 0.1,
-    "RequestTimeoutSeconds": 60,
-    "MaxRetries": 2,
-    "RetryDelayMs": 1000
   }
 }
 ```
@@ -81,11 +64,11 @@
 }
 ```
 
-## 健康检�?
+## 健康检�?
 
-- gRPC 健康检查服务（端口 5005�?
-- 包含数据库检�?
-- 使用 `grpc_health_probe -addr=localhost:5005` 检�?
+- gRPC 健康检查服务（端口 5005�?
+- 包含数据库检�?
+- 使用 `grpc_health_probe -addr=localhost:5005` 检�?
 
 ## 数据库备份与恢复
 
@@ -99,14 +82,8 @@ gunzip -c backup_student_20240101_020000.sql.gz | docker exec -i ruoyu-postgres 
 
 ## 常见问题排查
 
-### VL 分析失败
-
-1. 确认 `VlAnalyzer:ApiKey` 已正确配�?
-2. 检查网络是否能访问 `https://api.siliconflow.cn`
-3. 查看 Student 服务日志：`docker logs ruoyu-student | grep -i "VL analysis"`
-
 ### 文件上传失败
 
-1. 检�?SeaweedFS 状态：`docker ps | grep seaweedfs`
-2. 检�?OSS 配置（Endpoint、AccessKey、SecretKey�?
+1. 检�?SeaweedFS 状态：`docker ps | grep seaweedfs`
+2. 检�?OSS 配置（Endpoint、AccessKey、SecretKey�?
 3. 检查磁盘空间：`df -h /path/to/seaweedfs/data`

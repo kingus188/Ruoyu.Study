@@ -37,10 +37,9 @@
 - 图片上传记录管理
 - 图片指纹与去重
 - 图片旋转
-- VL 模型分析
 - 指纹定期清理
 
-详细需求：[ImageUploadSubmit](../modules/ImageUpload/ImageUploadSubmit/01-FEATURE.md) | [UploadRecordRevision](../modules/ImageUpload/UploadRecordRevision/01-FEATURE.md) | [ImageFingerprint](../modules/ImageUpload/ImageFingerprint/01-FEATURE.md) | [ImageRotation](../modules/ImageUpload/ImageRotation/01-FEATURE.md) | [VlAnalyzer](../modules/VlImageAnalysis/VlAnalyzer/01-FEATURE.md) | [FingerprintCleanup](../modules/ImageUpload/FingerprintCleanup/01-FEATURE.md)
+详细需求：[ImageUploadSubmit](../modules/ImageUpload/ImageUploadSubmit/01-FEATURE.md) | [UploadRecordRevision](../modules/ImageUpload/UploadRecordRevision/01-FEATURE.md) | [ImageFingerprint](../modules/ImageUpload/ImageFingerprint/01-FEATURE.md) | [ImageRotation](../modules/ImageUpload/ImageRotation/01-FEATURE.md) | [FingerprintCleanup](../modules/ImageUpload/FingerprintCleanup/01-FEATURE.md)
 
 ### 2.5 OSS 对象管理
 

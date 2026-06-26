@@ -50,7 +50,6 @@ public class UploadRecordStateTests : IDisposable
             _unitOfWork,
             _ossServiceMock.Object,
             Mock.Of<IUploadAnalysisQueue>(),
-            Options.Create(new VlAnalyzerOptions()),
             Mock.Of<ILogger<ImageUploadDomainService>>());
     }
 
