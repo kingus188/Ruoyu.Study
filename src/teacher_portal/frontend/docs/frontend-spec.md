@@ -29,6 +29,7 @@ src/teacher_portal/frontend/src/
 │   ├── ReviewDetail.vue             # 单条审核详情（含根因查看/编辑、确认/驳回）
 │   ├── ConfirmDialog.vue            # 确认对话框
 │   ├── ToastDisplay.vue             # 全局 Toast 显示
+│   ├── RecordDetail.vue             # 错题详情抽屉（含 AI 重新分析根因）
 │   ├── RecordList.vue               # 错题本列表（含分类 Tab）
 │   ├── EmptyState.vue               # 空状态占位组件（图标+标题+描述+可选操作）
 │   └── SkeletonCard.vue             # 记录卡片骨架屏（加载占位）
@@ -217,6 +218,7 @@ src/teacher_portal/frontend/src/
 | `/api/auth/me` | GET | 获取当前用户信息 |
 | `/api/mistake/pending-items` | GET | 获取待审核错题条目列表 |
 | `/api/mistake/review-item` | POST | 单条审核（确认/驳回，含 root_cause） |
+| `/api/mistake/{id}/reanalyze` | POST | AI 重新分析根因（body: teacherDescription，query: studentId） |
 | `/api/mistake/{id}` | GET | 获取单条错题详情（含 root_cause） |
 | `/api/mistake/list` | GET | 获取学生已确认错题列表 |
 | `/api/student/set-default` | POST | 设置默认学生 |
@@ -338,6 +340,39 @@ Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保
 - SVG 图标 40x40，使用 `--color-border-hover`
 - 标题 15px，`--color-text-tertiary`，font-weight 500
 - 描述 13px，`--color-text-muted`
+
+### RecordDetail 组件
+
+错题详情抽屉，展示错题图片、根因分析、学科/年级标签，并支持 AI 重新分析根因。
+
+**Props**：
+
+| Prop | 类型 | 说明 |
+|------|------|------|
+| ``visible`` | ``boolean`` | 控制抽屉显示 |
+| ``record`` | RecordItem \| null | 列表项引用（fallback） |
+| ``detailData`` | RecordItem \| null | 详情 API 返回的完整数据 |
+| ``loading`` | ``boolean`` | 详情加载中状态 |
+
+**Events**：
+
+| Event | 参数 | 说明 |
+|-------|------|------|
+| ``close`` | - | 关闭抽屉 |
+| ``open-preview`` | urls: string[], index: number | 打开图片预览 |
+| ``reanalyzed`` | payload: { itemId: string; newRootCause: string } | AI 重新分析成功后，传递新根因给父组件就地更新 |
+
+**AI 重新分析根因流程**：
+
+1. 教师点击"AI 重新分析根因"按钮，弹出确认模态框
+2. 可选输入补充描述，点击"开始分析"
+3. 前端调用 POST /api/mistake/{id}/reanalyze，后端返回 202 + jobId
+4. 模态框立即关闭，卡片角标显示"AI 重新分析中"
+5. 前端每 5s 轮询 GET /api/mistake/reanalyze/jobs?ids=...
+6. Job 完成时，通过 onJobDone 回调 emit ``reanalyzed`` 事件通知父组件就地更新
+7. **不**触发整个列表重新加载（避免列表顺序跳动和加载闪烁）
+
+> **实现约束**：子组件不得直接修改 prop（Vue 反模式），必须通过事件通知父组件更新。`RecordDetail` 通过 `useReanalyzePolling` 跟踪异步 Job 状态，完成后 emit ``reanalyzed``；`RecordList.handleReanalyzed` 仅更新 `recordList`、`selectedRecord`、`detailData` 中对应项，并将该项移至列表顶部。
 
 ### SkeletonCard 组件
 
