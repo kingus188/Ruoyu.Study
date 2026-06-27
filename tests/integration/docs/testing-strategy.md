@@ -89,17 +89,17 @@
   - OSS 服务接口规范
   - 通用工具类
 
-### 2.6 DocRetrieval 服务
-- **单元测试**: `Ruoyu.Study.DocRetrieval.Tests/`
+### 2.6 DocLibrary 服务
+- **单元测试**: `Ruoyu.Study.DocLibrary.Tests/`
   - 文档上传、解析、索引、检索领域逻辑
   - OpenSearchIndexService 索引管理
 - **JWKS 认证管线 UT**（本轮新增，位于 `QuantumZhou.Identity.Client.Tests` / `JwksAuthPipelineTests`）：
-  - 验证 `AddIdentityClient` 注册的 JWT Bearer 认证（DocRetrieval 及所有使用该 SDK 的服务共享同一认证行为）
+  - 验证 `AddIdentityClient` 注册的 JWT Bearer 认证（DocLibrary 及所有使用该 SDK 的服务共享同一认证行为）
   - 无 token 访问受保护端点 → 401
   - 有效 JWT（JWKS 端点返回匹配 RSA 公钥）→ 200
   - 无效 token / 错误密钥签名 / 过期 token / 错误 Issuer/Audience → 401
   - 实现方式：`TestServer` + 可注入 `HttpClient` 的 `JwksFetcher`，Mock JWKS 端点
-- **E2E 参考**: [07-docretrieval-jwks-auth.md](./e2e/07-docretrieval-jwks-auth.md)（仅文档，作为 UT 设计参考）
+- **E2E 参考**: [07-doclibrary-jwks-auth.md](./e2e/07-doclibrary-jwks-auth.md)（仅文档，作为 UT 设计参考）
 
 ## 3. 测试工具与框架
 
@@ -274,7 +274,7 @@ dotnet build tests/integration/Ruoyu.Study.IntegrationTests.sln --configuration 
 3. **多图上传**: [03-multi-image-mistake.md](./e2e/03-multi-image-mistake.md) — 多图上传 → 单错题项
 4. **多学科教师**: [04-multi-subject-teacher.md](./e2e/04-multi-subject-teacher.md) — 多学科教师筛选
 
-> **参考文档**：[07-docretrieval-jwks-auth.md](./e2e/07-docretrieval-jwks-auth.md) 描述 DocRetrieval JWKS 认证流程，该流程已由 UT 覆盖（见下方 2.6 节），此文档保留作为 UT 设计参考。
+> **参考文档**：[07-doclibrary-jwks-auth.md](./e2e/07-doclibrary-jwks-auth.md) 描述 DocLibrary JWKS 认证流程，该流程已由 UT 覆盖（见下方 2.6 节），此文档保留作为 UT 设计参考。
 
 ### 6.5 服务端口参考
 | 服务 | 端口 | 说明 |

@@ -16,7 +16,7 @@ S3 兼容的对象存储服务，用于上传/下载/删除文件。底层对接
 | Documents | documents/ | 文档文件 |
 | Vocabulary | vocabulary/ | 词汇图片发音 |
 
-> `Documents` 和 `Vocabulary` 为新增枚举值，分别供 DocRetrieval 和 Vocabulary 服务使用。
+> `Documents` 和 `Vocabulary` 为新增枚举值，分别供 DocLibrary 和 Vocabulary 服务使用。
 
 ### 配置示例（各服务 appsettings.json）
 
@@ -139,7 +139,7 @@ public S3OssService(string endpoint, string accessKey, string secretKey, string 
 | Student | `uploads/`、`mistakes/` | 图片上传、迁移、缩略图 |
 | Mistake | `mistakes/` | 错题图片读取、缩略图、删除 |
 | QuestionBank | `questions/` | 题目图片 |
-| DocRetrieval | `documents/` | 文档文件 |
+| DocLibrary | `documents/` | 文档文件 |
 | Vocabulary | `vocabulary/` | 词汇图片发音 |
 
 ### 示例

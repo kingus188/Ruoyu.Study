@@ -17,7 +17,7 @@ src/\r
 ├── services/\r
 │   ├── ruoyu.student/     # 学生端服务（上传、VL 分析、错题提交）\r
 │   ├── ruoyu.mistake/     # 错题服务（审核、入库、练习）\r
-│   ├── ruoyu.docretrieval/ # 文档检索服务（精确搜索）\r
+│   ├── ruoyu.doclibrary/ # 文档检索服务（精确搜索）\r
 │   ├── ruoyu.common/      # 共享库（OSS、Database、Constants）\r
 │   └── QuantumZhou.Identity/ # 身份认证服务\r
 ├── teacher_portal/  # 教师 Web API（审核界面、错题管理）\r

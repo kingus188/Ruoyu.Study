@@ -110,7 +110,7 @@ SOLUTIONS=(
     "src/services/ruoyu.questionBank/src/Ruoyu.Study.QuestionBank.sln"
     "src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln"
     "src/services/ruoyu.vocabulary/src/Ruoyu.Study.Grpc.Vocabulary.sln"
-    "src/services/ruoyu.docretrieval/src/Ruoyu.Study.DocRetrieval.sln"
+    "src/services/ruoyu.doclibrary/src/Ruoyu.Study.DocLibrary.sln"
     "src/admin_portal/backend/AdminPortal.sln"
     "src/user_portal/backend/UserPortal.sln"
     "src/teacher_portal/backend/TeacherPortal.sln"
@@ -210,7 +210,7 @@ else
         "src/services/ruoyu.vocabulary/src/Tests/Ruoyu.Study.Vocabulary.Service.Tests/Ruoyu.Study.Vocabulary.Service.Tests.csproj"
         "src/services/ruoyu.homework/src/Tests/Ruoyu.Study.Homework.Domain.Tests/Ruoyu.Study.Homework.Domain.Tests.csproj"
         "src/services/ruoyu.homework/src/Tests/Ruoyu.Study.Homework.Service.Tests/Ruoyu.Study.Homework.Service.Tests.csproj"
-        "src/services/ruoyu.docretrieval/src/Tests/Ruoyu.Study.DocRetrieval.Tests/Ruoyu.Study.DocRetrieval.Tests.csproj"
+        "src/services/ruoyu.doclibrary/src/Tests/Ruoyu.Study.DocLibrary.Tests/Ruoyu.Study.DocLibrary.Tests.csproj"
         "src/teacher_portal/backend/Tests/TeacherWebApi.Tests.csproj"
     )
 
@@ -289,7 +289,7 @@ elif [ "$DOCKER_CHECK_ONLY" = true ]; then
     echo ""
     for dockerfile in \
         "src/services/QuantumZhou.Identity/backend/Host/Dockerfile" \
-        "src/services/ruoyu.docretrieval/src/Host/Dockerfile" \
+        "src/services/ruoyu.doclibrary/src/Host/Dockerfile" \
         "src/services/ruoyu.student/src/Host/Dockerfile" \
         "src/services/ruoyu.homework/src/Host/Dockerfile" \
         "src/services/ruoyu.mistake/src/Host/Dockerfile" \
@@ -321,7 +321,7 @@ else
 
     DOCKER_BUILD_SCRIPTS=(
         "script/build-script/01-identity.build.sh"
-        "script/build-script/02-docretrieval.build.sh"
+        "script/build-script/02-doclibrary.build.sh"
         "script/build-script/03-student.build.sh"
         "script/build-script/03-mistake.build.sh"
         "script/build-script/05-homework.build.sh"

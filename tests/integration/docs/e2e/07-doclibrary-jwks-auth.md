@@ -1,8 +1,8 @@
-# 07 - DocRetrieval JWKS 认证端到端验证
+# 07 - DocLibrary JWKS 认证端到端验证
 
 ## 背景
 
-2026-06-16 发现：DocRetrieval 管理后台登录成功后，调用 `/admin/documents` 返回 401。
+2026-06-16 发现：DocLibrary 管理后台登录成功后，调用 `/admin/documents` 返回 401。
 
 **根因**：Identity Client SDK 中 `ConfigurationManager` + `HttpDocumentRetriever` 在 Docker 容器内静默失败（TCP 连通、HTTP 可达，但 .NET 内部的 `HttpDocumentRetriever` 行为异常）。替换为普通 `HttpClient` 手动获取 JWKS 后解决。
 
@@ -23,7 +23,7 @@
 ## 前置条件
 
 - Identity 服务运行中（gRPC 5001, HTTP 5002）
-- DocRetrieval 服务运行中（HTTP 5012）
+- DocLibrary 服务运行中（HTTP 5012）
 - 两个容器在同一 Docker 网络（ruoyu-net）
 - 已有管理员账号（admin / Qwer1234）
 
@@ -112,7 +112,7 @@ curl -s -w "\n%{http_code}" http://<host>:5012/admin/documents?page=1&pageSize=5
 
 **步骤**：
 ```bash
-docker exec ruoyu-docretrieval bash -c '
+docker exec ruoyu-doclibrary bash -c '
 exec 3<>/dev/tcp/ruoyu-identity/5002
 echo -e "GET /.well-known/jwks HTTP/1.1\r\nHost: ruoyu-identity:5002\r\nConnection: close\r\n\r\n" >&3
 cat <&3
@@ -123,11 +123,11 @@ cat <&3
 - HTTP 200
 - 响应包含有效的 JWKS JSON
 
-### Case 9: DocRetrieval 启动日志确认 JWKS 加载
+### Case 9: DocLibrary 启动日志确认 JWKS 加载
 
 **步骤**：
 ```bash
-docker logs ruoyu-docretrieval 2>&1 | grep -i "jwks"
+docker logs ruoyu-doclibrary 2>&1 | grep -i "jwks"
 ```
 
 **预期**：
@@ -149,6 +149,6 @@ Case 8-9 需要在 Docker 宿主机上手动执行。
 - [ ] Identity Client SDK (`QuantumZhou.Identity.Client`) 代码变更
 - [ ] Identity 服务的 JWKS 端点实现变更
 - [ ] Identity RSA 密钥管理逻辑变更
-- [ ] DocRetrieval 的 Dockerfile 或部署脚本变更
+- [ ] DocLibrary 的 Dockerfile 或部署脚本变更
 - [ ] Docker 网络配置变更
 - [ ] .NET 运行时版本升级

@@ -3,14 +3,14 @@ set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-DOCRETRIEVAL_DIR="$REPO_ROOT/src/services/ruoyu.docretrieval"
+DOCLIBRARY_DIR="$REPO_ROOT/src/services/ruoyu.doclibrary"
 IMAGE_TAG="20260619"
-IMAGE_NAME="ruoyu.docretrieval:${IMAGE_TAG}"
-CONTAINER_NAME="ruoyu-docretrieval"
+IMAGE_NAME="ruoyu.doclibrary:${IMAGE_TAG}"
+CONTAINER_NAME="ruoyu-doclibrary"
 
 COMMON_DIR="$REPO_ROOT/src/services/ruoyu.common/src/Ruoyu.Study.Common"
 
-HOST_CSProj="$DOCRETRIEVAL_DIR/src/Host/Ruoyu.Study.DocRetrieval.Host.csproj"
+HOST_CSProj="$DOCLIBRARY_DIR/src/Host/Ruoyu.Study.DocLibrary.Host.csproj"
 
 if [ ! -f "$HOST_CSProj" ]; then
     echo "Error: Host project not found: $HOST_CSProj"
@@ -44,11 +44,11 @@ fi
 
 echo "=========================================="
 echo "Building Unified Image: $IMAGE_NAME"
-echo "Using Ruoyu.Study.DocRetrieval.Host project"
+echo "Using Ruoyu.Study.DocLibrary.Host project"
 echo "Build context: $REPO_ROOT"
 echo "=========================================="
 
-docker build -f "$DOCRETRIEVAL_DIR/src/Host/Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
+docker build -f "$DOCLIBRARY_DIR/src/Host/Dockerfile" -t "$IMAGE_NAME" "$REPO_ROOT"
 
 echo "Unified image built: $IMAGE_NAME"
 

@@ -24,7 +24,7 @@
 
 | 项目 | 补充规则 |
 |------|---------|
-| ruoyu.docretrieval | xUnit + Moq + FluentAssertions；Mapster 对象映射；DatabaseInitializer 原生 SQL |
+| ruoyu.doclibrary | xUnit + Moq + FluentAssertions；Mapster 对象映射；DatabaseInitializer 原生 SQL |
 | ruoyu.student | 类名和文件名简短，避免重复模块名前缀；`private` > `internal` > `public` |
 
 ## 优先级

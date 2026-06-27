@@ -13,7 +13,7 @@ Ruoyu.Study 是英语学习平台，微服务架构：
 
 | 层级 | 项目 | 目录 |
 |------|------|------|
-| **微服务 (7)** | Identity / Student / Mistake / Homework / QuestionBank / Vocabulary / DocRetrieval | `src/services/` |
+| **微服务 (7)** | Identity / Student / Mistake / Homework / QuestionBank / Vocabulary / DocLibrary | `src/services/` |
 | **BFF 门户 (3)** | User Portal / Teacher Portal / Admin Portal | `src/user_portal/` / `src/teacher_portal/` / `src/admin_portal/` |
 | **共享库** | ruoyu.common | `src/services/ruoyu.common/` |
 | **前端** | 各门户 + Identity 管理端 | 各项目下 `frontend/` 或 `admin_frontend/` |
@@ -91,7 +91,7 @@ E2E 测试使用 MockS3 (端口 8333) + MockIdentity，验证码固定为 `66666
 - 注释/日志/异常消息用**英文**；业务域值可用中文
 - 只使用稳定版 NuGet 包，禁止浮动版本
 - 测试框架：xUnit + Moq/NSubstitute，行为变化须同步补测试
-- DocRetrieval 特殊：xUnit + Moq + FluentAssertions，Mapster 对象映射，DatabaseInitializer 原生 SQL
+- DocLibrary 特殊：xUnit + Moq + FluentAssertions，Mapster 对象映射，DatabaseInitializer 原生 SQL
 
 ### 前端 (Vue 3 + TypeScript)
 
