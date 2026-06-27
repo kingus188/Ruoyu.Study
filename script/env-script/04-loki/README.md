@@ -54,3 +54,7 @@ curl -s http://<host>:3100/loki/api/v1/labels
 ## 与 Identity 服务的连接
 
 Identity 服务通过 Serilog 的 GrafanaLoki Sink 推送日志。地址通过环境变量 `LOKI_URI` 注入（详见 `src/services/QuantumZhou.Identity/docs/development/Configuration.md`）。Identity 启动时会做一次连通性探活（HTTP `/ready` + push smoke test），失败仅记录警告，不阻塞服务启动。
+
+## 跨容器访问的防火墙坑
+
+Grafana 容器通过 `host.docker.internal:3100` 访问 Loki，**Linux + UFW 默认会阻断这条路径**（直接 `curl <host>:3100` 测不出来）。详细症状、验证方法、修法见 `Configuration.md` 的"Linux + UFW + Docker 跨容器访问坑"小节。
