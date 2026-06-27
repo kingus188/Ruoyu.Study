@@ -43,7 +43,7 @@
         "refresh": 2,
         "includeAll": true,
         "multi": true,
-        "allValue": ".*",
+        "allValue": ".+",
         "current": { "selected": false, "text": "All", "value": "$__all" },
         "hide": 0,
         "sort": 1,
