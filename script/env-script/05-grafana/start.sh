@@ -5,9 +5,12 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 IMAGE_NAME="grafana/grafana:12.0.0"
 CONTAINER_NAME="ruoyu-grafana"
 VOLUME_PATH="$SCRIPT_DIR/data"
+PROVISIONING_DIR="$SCRIPT_DIR/provisioning"
 
-# Loki data source URL (override if Loki runs on another host)
-LOKI_URL="${LOKI_URL:-http://localhost:3100}"
+if [ ! -d "$PROVISIONING_DIR" ]; then
+    echo "Error: Grafana provisioning directory not found at $PROVISIONING_DIR"
+    exit 1
+fi
 
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."; docker stop "$CONTAINER_NAME"
@@ -18,19 +21,6 @@ fi
 
 mkdir -p "${VOLUME_PATH}"
 
-# Provision Loki as a data source on first startup
-mkdir -p "${VOLUME_PATH}/provisioning/datasources"
-cat > "${VOLUME_PATH}/provisioning/datasources/loki.yaml" <<EOF
-apiVersion: 1
-datasources:
-  - name: Loki
-    type: loki
-    access: proxy
-    url: ${LOKI_URL}
-    isDefault: true
-    editable: true
-EOF
-
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
@@ -40,11 +30,13 @@ docker run -d \
   -e GF_SECURITY_ADMIN_PASSWORD=admin \
   -e GF_PATHS_PROVISIONING=/var/lib/grafana/provisioning \
   -v "${VOLUME_PATH}":/var/lib/grafana \
+  -v "${PROVISIONING_DIR}":/var/lib/grafana/provisioning \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
 echo "-> Image: ${IMAGE_NAME}"
 echo "-> HTTP: port 3000 (admin/admin)"
+echo "-> Provisioning: ${PROVISIONING_DIR}"
 echo "-> Data: ${VOLUME_PATH}"
-echo "-> Loki data source: ${LOKI_URL} (override with LOKI_URL env var)"
+echo "-> Loki data source: see provisioning/datasources/loki.yaml (edit url if Loki runs on another host)"
 echo "=== Real-time Logs ==="; docker logs -f -t "$CONTAINER_NAME"
