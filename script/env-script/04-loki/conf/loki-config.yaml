@@ -7,6 +7,10 @@ server:
 common:
   instance_addr: 127.0.0.1
   path_prefix: /loki
+  # 单实例部署必须显式设为 1，否则 distributor 写入报
+  # "at least N live replicas required"、querier 查询报
+  # "too many unhealthy instances in the ring"。详见同目录 Configuration.md。
+  replication_factor: 1
   storage:
     filesystem:
       chunks_directory: /loki/chunks
