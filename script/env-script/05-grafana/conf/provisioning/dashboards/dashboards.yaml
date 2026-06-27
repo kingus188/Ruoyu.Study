@@ -1,0 +1,11 @@
+apiVersion: 1
+providers:
+  - name: 'ruoyu-default'
+    orgId: 1
+    folder: 'Ruoyu'
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/provisioning/dashboards
+      foldersFromFilesStructure: false
