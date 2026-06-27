@@ -79,8 +79,29 @@ common:
 | 键 | 值 | 说明 |
 |----|----|------|
 | `reject_old_samples` | `true` | 拒绝超出 max_age 的旧样本（防乱序写入） |
-| `reject_old_samples_max_age` | `168h` | 允许的最大样本"年龄"（7 天） |
+| `reject_old_samples_max_age` | `168h` | 允许的最大样本"年龄"（7 天）——仅控制写入端拒绝旧样本，**不是保留期** |
+| `retention_period` | `168h` | **保留期**：超过 7 天的日志由 compactor 自动删除。未配置则永久保留 |
 | `volume_enabled` | `true` | 启用 `log_volume()` 之类的体积查询，Grafana Loki 数据源需要此能力才能展示日志量面板 |
+
+> **保留期与 reject_old_samples_max_age 的区别**：
+> - `reject_old_samples_max_age` 作用于写入端：拒绝"比当前时间老于 N 小时"的样本（防乱序/补写）。
+> - `retention_period` 作用于存储端：compactor 周期性扫描，删除"超过 N 小时"的 chunk/index。
+> 两者都配 `168h` 才能实现"7 天后自动删除，同时不接收 7 天前的补写"。
+
+### `compactor`
+
+Loki 3.x TSDB schema 的保留期删除由 compactor 组件执行。**不配置 compactor 即使设了 `retention_period` 也不会删除任何数据**。
+
+| 键 | 值 | 说明 |
+|----|----|------|
+| `working_directory` | `/loki/compactor` | compactor 状态与临时文件目录 |
+| `compaction_interval` | `10m` | 压缩 + 保留期扫描周期 |
+| `retention_enabled` | `true` | **必填**：开启保留期删除逻辑 |
+| `retention_delete_delay` | `2h` | 标记删除后延迟删除，便于回滚/排查 |
+| `retention_delete_worker_count` | `150` | 并发删除 worker 数 |
+| `delete_request_store` | `filesystem` | 单实例用本地文件系统存储删除请求 |
+
+> **单实例注意**：compactor 与 distributor/ingester/querier 跑在同一进程，无需独立部署。`delete_request_store: filesystem` 单实例够用，多实例需对象存储。
 
 ### `analytics.reporting_enabled`
 
