@@ -79,6 +79,22 @@ datasources:
 - `targets[0].queryType: "range"` — Loki 3.x 取日志内容（log query）必须用 range query，不能用 instant query（`/loki/api/v1/query`）。Grafana 在 queryType=range 时调用 `/loki/api/v1/query_range`，符合 Loki 3.x 要求。
 - 纯 metric query（如 `count_over_time`）可用 instant，但本面板只查日志，统一用 range 即可。
 
+**变量查询的时间窗陷阱**：
+
+`label_values(service)` 类查询在 Loki **没有匹配 chunk 的时间窗内**返回 `{"status":"success"}`（**无 `data` 字段**），Grafana 前端 React 组件读取 `data.keys` 时抛 `TypeError: Cannot read properties of undefined (reading 'keys')`，整张 dashboard 加载失败。
+
+复现条件：dashboard 默认时间窗内 Loki 没有该 label 的数据（例如服务刚启动还没推日志、或上次启动是几小时前）。`/ready` 200、push 路径正常、datasource 探活都 OK，但 dashboard 一打开就崩。
+
+防范（已在本 dashboard 内置）：
+
+| 措施 | 位置 | 作用 |
+|------|------|------|
+| 变量 `timeRange: now-24h` | `templating.list[0].timeRange` | 变量查询**独立于 dashboard 时间窗**，24h 窗口基本保证有数据 |
+| dashboard 默认 `time: now-6h` | 顶层 `time` | 比 1h 默认更宽松，日常使用不容易撞空窗 |
+| 变量 `refresh: 2` | `templating.list[0].refresh` | dashboard 加载时刷新变量，新服务可即时出现 |
+
+> 如果看到 dashboard 报 `Cannot read properties of undefined (reading 'keys')`，第一时间扩 dashboard 时间窗或变量 `timeRange`，而不是去查网络/datasource（那些会报 5xx，不会报 React TypeError）。
+
 ## 数据目录与权限
 
 容器内 Grafana 以 UID 472 (`grafana` user) 运行。`start.sh` 启动前会 `chown -R 472:472 data/`，否则 sqlite 写不进去，admin 密码、session、用户偏好等非 provisioning 配置无法持久化。

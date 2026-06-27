@@ -45,11 +45,13 @@
         "multi": true,
         "allValue": ".*",
         "current": { "selected": false, "text": "All", "value": "$__all" },
-        "hide": 0
+        "hide": 0,
+        "sort": 1,
+        "timeRange": { "from": "now-24h", "to": "now" }
       }
     ]
   },
-  "time": { "from": "now-1h", "to": "now" },
+  "time": { "from": "now-6h", "to": "now" },
   "timepicker": {},
   "timezone": "browser",
   "title": "Services - Logs",
