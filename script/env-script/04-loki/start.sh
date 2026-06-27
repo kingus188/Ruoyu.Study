@@ -20,6 +20,8 @@ if [ -n "$(docker ps -aq --filter "name=^/${CONTAINER_NAME}$")" ]; then
 fi
 
 mkdir -p "${VOLUME_PATH}"
+# Loki 容器内以 UID 10001 (loki user) 运行，宿主机目录需授权
+chown -R 10001:10001 "${VOLUME_PATH}"
 
 docker run -d \
   --name "$CONTAINER_NAME" \

@@ -20,6 +20,8 @@ if [ -n "$(docker ps -aq --filter "name=^/${CONTAINER_NAME}$")" ]; then
 fi
 
 mkdir -p "${VOLUME_PATH}"
+# Grafana 容器内以 UID 472 (grafana user) 运行，宿主机目录需授权
+chown -R 472:472 "${VOLUME_PATH}"
 
 docker run -d \
   --name "$CONTAINER_NAME" \
