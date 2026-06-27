@@ -5,7 +5,7 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 IMAGE_NAME="grafana/grafana:12.0.0"
 CONTAINER_NAME="ruoyu-grafana"
 VOLUME_PATH="$SCRIPT_DIR/data"
-PROVISIONING_DIR="$SCRIPT_DIR/provisioning"
+PROVISIONING_DIR="$SCRIPT_DIR/conf/provisioning"
 
 if [ ! -d "$PROVISIONING_DIR" ]; then
     echo "Error: Grafana provisioning directory not found at $PROVISIONING_DIR"
@@ -24,6 +24,7 @@ mkdir -p "${VOLUME_PATH}"
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
+  --add-host=host.docker.internal:host-gateway \
   -p 3000:3000 \
   -e TZ=Asia/Shanghai \
   -e GF_SECURITY_ADMIN_USER=admin \
@@ -36,7 +37,7 @@ docker run -d \
 echo "${CONTAINER_NAME} started"
 echo "-> Image: ${IMAGE_NAME}"
 echo "-> HTTP: port 3000 (admin/admin)"
-echo "-> Provisioning: ${PROVISIONING_DIR}"
+echo "-> Config: ${PROVISIONING_DIR}"
 echo "-> Data: ${VOLUME_PATH}"
-echo "-> Loki data source: see provisioning/datasources/loki.yaml (edit url if Loki runs on another host)"
+echo "-> Loki data source: see conf/provisioning/datasources/loki.yaml (edit url if Loki runs on another host)"
 echo "=== Real-time Logs ==="; docker logs -f -t "$CONTAINER_NAME"

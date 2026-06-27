@@ -5,7 +5,7 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 IMAGE_NAME="grafana/loki:3.7.2"
 CONTAINER_NAME="ruoyu-loki"
 VOLUME_PATH="$SCRIPT_DIR/data"
-CONFIG_FILE="$SCRIPT_DIR/loki-config.yaml"
+CONFIG_FILE="$SCRIPT_DIR/conf/loki-config.yaml"
 
 if [ ! -f "$CONFIG_FILE" ]; then
     echo "Error: Loki config not found at $CONFIG_FILE"
