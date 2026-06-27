@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="record-list-wrapper">
     <div class="list-toolbar">
       <div class="category-filter-bar">
@@ -18,8 +18,8 @@
 
     </div>
 
-    <!-- Subject filter (mistake category only, shown when open subjects exist) -->
-    <div v-if="activeCategory === 'mistake' && openSubjects.length > 0" class="subject-selector">
+    <!-- Subject filter (mistake category only; hidden when student has only 1 subject) -->
+    <div v-if="activeCategory === 'mistake' && openSubjects.length > 1" class="subject-selector">
       <div class="subject-tags">
         <button
           v-for="opt in openSubjects"

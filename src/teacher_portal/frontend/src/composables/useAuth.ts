@@ -201,6 +201,11 @@ export function useAuth() {
     if (selectedSubject.value && !teacherSubjects.value.includes(selectedSubject.value)) {
       selectedSubject.value = null
     }
+    // 仅 1 个授权科目时不显示科目筛选条（见 RecordList.vue 的 v-if 条件），
+    // 此时自动选中该唯一科目，查询时携带 subject 参数（与学生端单科目行为一致）。
+    if (teacherSubjects.value.length === 1 && selectedSubject.value == null) {
+      selectedSubject.value = teacherSubjects.value[0]
+    }
 
     initSelectedStudent()
 
@@ -329,6 +334,10 @@ export function useAuth() {
           // 若先前选中的科目已不在教师授权列表内，重置为 null（"全部"）。
           if (selectedSubject.value && !teacherSubjects.value.includes(selectedSubject.value)) {
             selectedSubject.value = null
+          }
+          // 仅 1 个授权科目时自动选中（不显示科目筛选条，查询需携带 subject 参数）
+          if (teacherSubjects.value.length === 1 && selectedSubject.value == null) {
+            selectedSubject.value = teacherSubjects.value[0]
           }
 
           initSelectedStudent()

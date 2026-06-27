@@ -27,6 +27,9 @@
 - Given 教师有科目 [2,3,4]，不传 subject 参数
 - When 调用 GET /api/mistake/list?studentId=xxx
 - Then 返回科目 2,3,4 的所有错题（前端"全部"按钮选中时不传 subject 参数）
+- Given 教师仅 1 个授权科目
+- Then 前端**不显示**科目筛选条（`teacherSubjects.length > 1` 不满足）
+- And `selectedSubject` 自动设为该唯一科目，查询时携带 `subject` 参数
 
 ### AC-FR-03：分页查询
 - Given 学生有 100 条错题

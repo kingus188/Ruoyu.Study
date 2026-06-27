@@ -592,6 +592,114 @@ public class MistakeControllerTests : TestBase
     }
 
     [Fact]
+    public async Task PendingItems_WithSingleUploadMixedSubjects_ShouldFilterItemsBySubject()
+    {
+        // 2026-06-27 regression test: A single upload (U1) contains mixed-subject items
+        // (2 math + 1 english). GetPendingReviewUploadsAsync groups by {upload, subject} so
+        // it returns 2 rows with PendingCount=2 (math) and PendingCount=1 (english). The BFF
+        // passes `subjects=[math]` to gRPC, so gRPC only returns the math group (PendingCount=2),
+        // and `total` is correctly 2. But GetMistakeItemsByUploadAsync returns ALL items under U1
+        // (regardless of subject) — the BFF must re-apply the subject filter on those items,
+        // otherwise the english item leaks into the page (mismatching `total` and producing
+        // extra cards).
+        SetupQueryParams(new Dictionary<string, string> { { "subjects", "2" } }); // 2 = math
+
+        _mockTeacherDbService
+            .Setup(s => s.GetSubjectsByUserId("teacher-123"))
+            .Returns(new List<int> { 2, 3 }); // math + english
+
+        // PendingReviewUploads: BFF passes subjects=[2], so gRPC returns only the math group.
+        // (gRPC-side filtering is already tested in ruoyu.mistake; here we just simulate the
+        // filtered response.)
+        _mockMistakeClient
+            .Setup(c => c.GetPendingReviewUploadsAsync(
+                It.IsAny<GetPendingReviewUploadsRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<PendingReviewUploadListResponse>(
+                Task.FromResult(new PendingReviewUploadListResponse
+                {
+                    Uploads =
+                    {
+                        new PendingReviewUploadDto
+                        {
+                            SourceUploadId = "U1",
+                            StudentId = "student-1",
+                            Subject = 2, // math
+                            Grade = 7,
+                            PendingCount = 2
+                        }
+                    }
+                }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        // GetMistakeItemsByUploadAsync returns ALL items under U1 — including english items.
+        // (This mirrors the real gRPC service behavior, which does not filter by subject here.)
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemsByUploadAsync(
+                It.IsAny<GetMistakeItemsByUploadRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(new AsyncUnaryCall<MistakeItemListResponse>(
+                Task.FromResult(new MistakeItemListResponse
+                {
+                    Items =
+                    {
+                        new MistakeItemDto
+                        {
+                            Id = "math-1",
+                            StudentId = "student-1",
+                            Subject = 2, // math
+                            Grade = 7,
+                            SourceUploadId = "U1",
+                            ReviewStatus = ReviewStatus.PendingReview,
+                            CreatedAt = "2026-01-01T00:00:00Z"
+                        },
+                        new MistakeItemDto
+                        {
+                            Id = "math-2",
+                            StudentId = "student-1",
+                            Subject = 2, // math
+                            Grade = 7,
+                            SourceUploadId = "U1",
+                            ReviewStatus = ReviewStatus.PendingReview,
+                            CreatedAt = "2026-01-02T00:00:00Z"
+                        },
+                        new MistakeItemDto
+                        {
+                            Id = "english-1",
+                            StudentId = "student-1",
+                            Subject = 3, // english — must be filtered out by BFF!
+                            Grade = 7,
+                            SourceUploadId = "U1",
+                            ReviewStatus = ReviewStatus.PendingReview,
+                            CreatedAt = "2026-01-03T00:00:00Z"
+                        }
+                    }
+                }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        var result = await _controller.PendingItems(CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        var response = result.Value as PendingReviewItemListResponse;
+        response.Should().NotBeNull();
+        response.Success.Should().BeTrue();
+        response.Total.Should().Be(2, "total comes from PendingCount of the math group only");
+        response.Data.Should().HaveCount(2, "only math items should be returned; english items must be filtered out");
+        response.Data.Should().OnlyContain(i => i.Subject == 2, "no english items should leak into the result");
+        response.Data.Should().NotContain(i => i.Id == "english-1");
+    }
+
+    [Fact]
     public async Task MistakeList_WithSubjectFilter_ShouldFilterBySelectedSubject()
     {
         SetupQueryParams(new Dictionary<string, string> { { "studentId", "student-1" }, { "subject", "2" } });

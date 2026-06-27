@@ -159,7 +159,14 @@ public class MistakeController : ControllerBase
                         new GetMistakeItemsByUploadRequest { SourceUploadId = upload.SourceUploadId },
                         cancellationToken: cancellationToken);
 
-                    foreach (var item in itemsResponse.Items.Where(i => i.ReviewStatus == ReviewStatus.PendingReview))
+                    // 2026-06-27: GetMistakeItemsByUploadAsync returns ALL items under an upload
+                    // (regardless of subject). When the upload contains mixed subjects, the
+                    // upstream PendingCount has already been split by subject, but here we must
+                    // re-apply the subject filter — otherwise items of other subjects leak into
+                    // the page (mismatching `total` and producing extra cards).
+                    foreach (var item in itemsResponse.Items
+                        .Where(i => i.ReviewStatus == ReviewStatus.PendingReview
+                                    && subjects.Contains(i.Subject)))
                     {
                         if (!seenItemIds.Add(item.Id))
                             continue;

@@ -406,9 +406,18 @@ Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保
 - 科目筛选标签条增加"全部"按钮（value=null），位于各科目按钮之前
 - 点击"全部"时 `selectedSubject` 设为 null，前端不传 subjects/subject 参数，后端返回教师所有授权科目的数据
 - 错题本列表后端 MistakeController.List 不再在无 subject 参数时默认使用 `teacherSubjects.First()`，改为不按科目过滤（返回所有授权科目）
+- 科目筛选标签条仅在 `teacherSubjects.length > 1` 时显示；教师仅 1 个授权科目时不显示选择器，`selectedSubject` 自动设为该唯一科目，查询时携带 `subject` 参数（与学生端单科目行为一致）
 
 **缩略图懒加载**：
 - 两端 RecordCard 的 `<img>` 使用 `useLazyImage` composable 实现 IntersectionObserver 懒加载
 - 卡片不在可见区域时不加载缩略图，进入可见区域时才发起请求
 - 加载中显示统一的 loading spinner（旋转动画），图片加载完成（@load）或失败（@error）后隐藏
 - 复用已有的 `placeholderImage`（内联 SVG）作为 @error 回退
+
+### 2026-06-27 待审核列表卡片 AI 分析角标
+
+- `RecordCard` 的 reanalyze-badge 角标不再限定 `record.type === 'mistake'`，待审核条目（`type === 'pending'`）同样显示
+- 角标状态来自 `useReanalyzePolling.getStatusForItem(record.id)`，与卡片类型无关（单例按 item ID 查询）
+- 显示规则：`pending`/`running` → "AI 分析中" + spinner（蓝色）；`failed` → "AI 重新分析失败"（红色）；`done` 或无 Job → 不显示
+- 样式与错题本卡片完全一致（共用同一 `.reanalyze-badge` CSS）
+- 待审核列表 `RecordList.onMounted` 调用 `loadActiveOnMount()` 恢复活跃 Job，刷新页面后角标可恢复

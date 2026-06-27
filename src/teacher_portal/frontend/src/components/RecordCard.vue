@@ -44,8 +44,10 @@
         <span v-if="record.gradeName || record.grade" class="subject-pill default">{{ record.gradeName || record.grade }}</span>
       </div>
 
-      <!-- Reanalyze Job status badge (only for 'mistake' type items) -->
-      <div v-if="record.type === 'mistake' && reanalyzeStatus && reanalyzeStatus !== 'done'" class="reanalyze-badge" :class="`badge-${reanalyzeStatus}`">
+      <!-- Reanalyze Job status badge — applies to both 'mistake' and 'pending' type items.
+           useReanalyzePolling is a singleton keyed by item.id, so the status is independent
+           of card type. Only shown when a non-terminal job exists for this item. -->
+      <div v-if="reanalyzeStatus && reanalyzeStatus !== 'done'" class="reanalyze-badge" :class="`badge-${reanalyzeStatus}`">
         <span v-if="reanalyzeStatus === 'pending' || reanalyzeStatus === 'running'" class="badge-spinner"></span>
         <svg v-else-if="reanalyzeStatus === 'failed'" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="10"/>
