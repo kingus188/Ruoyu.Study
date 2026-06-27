@@ -95,6 +95,29 @@ datasources:
 
 > 如果看到 dashboard 报 `Cannot read properties of undefined (reading 'keys')`，第一时间扩 dashboard 时间窗或变量 `timeRange`，而不是去查网络/datasource（那些会报 5xx，不会报 React TypeError）。
 
+**Loki 3.x allValue 选 All 的正则限制**：
+
+变量 `allValue` 选 All 时会展开到 panel query 里。Loki 3.x **拒绝"空兼容"正则**（`=~".*"`），会报：
+
+```
+parse error: queries require at least one regexp or equality matcher that 
+does not have an empty-compatible value. For instance, app=~".*" does not 
+meet this requirement, but app=~".+" will
+```
+
+错误表现：选具体服务 OK，**选 All dashboard 报 query parse error 或白屏**（取决于 client 处理）。
+
+修法：`allValue` 用 `".+"`（至少一个字符）而非 `".*"`。本 dashboard 已用 `allValue: ".+"`。
+
+```jsonc
+{
+  "allValue": ".+",   // ✅ Loki 3.x 兼容
+  // "allValue": ".*" // ❌ Loki 3.x 拒，empty-compatible
+}
+```
+
+> 这条只影响 `includeAll: true` + `multi: true` 的变量。普通 `=~"具体值"` 不受影响。
+
 ## 数据目录与权限
 
 容器内 Grafana 以 UID 472 (`grafana` user) 运行。`start.sh` 启动前会 `chown -R 472:472 data/`，否则 sqlite 写不进去，admin 密码、session、用户偏好等非 provisioning 配置无法持久化。
