@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="record-list-wrapper">
     <div class="list-toolbar">
       <div class="category-filter-bar">
@@ -148,6 +148,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
+import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import type { RecordItem } from '@/types'
 import RecordCard from './RecordCard.vue'
 import ImagePreview from './ImagePreview.vue'
@@ -231,9 +232,12 @@ onMounted(() => {
   }
 })
 
+const { onJobDone } = useReanalyzePolling()
+
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
   if (resizeTimer) clearTimeout(resizeTimer)
+  if (unsubscribeJobDone) unsubscribeJobDone()
 })
 
 const visiblePages = computed(() => {
@@ -491,6 +495,13 @@ const handleReanalyzed = ({ itemId, newRootCause }: { itemId: string; newRootCau
     detailData.value = applyToItem(detailData.value)
   }
 }
+
+// List-level job-done listener: directly patches recordList for any completed job,
+// not relying on detail drawer being open to the matching item.
+const unsubscribeJobDone = onJobDone(({ itemId, status, newRootCause }) => {
+  if (status !== 'done') return
+  handleReanalyzed({ itemId, newRootCause: newRootCause ?? '' })
+})
 
 const openImageViewer = (item: RecordItem) => {
   const urls = item.imageUrls

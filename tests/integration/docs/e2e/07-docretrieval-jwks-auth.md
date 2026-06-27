@@ -138,11 +138,7 @@ docker logs ruoyu-docretrieval 2>&1 | grep -i "jwks"
 
 ## 自动化方式
 
-Case 1-6 可以用 JwksProbe 工具一键验证：
-
-```powershell
-.\JwksProbe.exe http://192.168.56.5:5012 http://192.168.56.5:10891 admin Qwer1234
-```
+Case 1-6 可使用 curl 或脚本手动验证 JWKS 端点和 JWT 校验流程。
 
 Case 8-9 需要在 Docker 宿主机上手动执行。
 

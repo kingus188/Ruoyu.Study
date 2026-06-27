@@ -17,4 +17,10 @@
     <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ruoyu.Study.Student.Domain.Tests" />
+    <InternalsVisibleTo Include="Ruoyu.Study.Student.Service" />
+    <InternalsVisibleTo Include="Ruoyu.Study.Student.Host" />
+  </ItemGroup>
+
 </Project>

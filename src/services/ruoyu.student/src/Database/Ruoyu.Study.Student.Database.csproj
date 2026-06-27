@@ -19,4 +19,10 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="8.0.11" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ruoyu.Study.Student.Domain.Tests" />
+    <InternalsVisibleTo Include="Ruoyu.Study.Student.Service" />
+    <InternalsVisibleTo Include="Ruoyu.Study.Student.Host" />
+  </ItemGroup>
+
 </Project>
