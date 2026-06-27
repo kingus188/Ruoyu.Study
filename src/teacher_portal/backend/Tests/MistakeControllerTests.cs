@@ -640,6 +640,84 @@ public class MistakeControllerTests : TestBase
     }
 
     [Fact]
+    public async Task MistakeList_WithoutSubject_ShouldNotSetSubjectOnGrpcRequest_AndFilterByTeacherSubjects()
+    {
+        // 2026-06-27: 前端"全部"按钮不传 subject 参数时，BFF 不应强制设置 grpcRequest.Subject
+        // 到 teacherSubjects.First()，而应保留默认 0，由 gRPC 返回全部科目数据，
+        // 再由 BFF 用 teacherSubjects.Contains 过滤教师授权范围。
+        SetupQueryParams(new Dictionary<string, string> { { "studentId", "student-1" } });
+
+        _mockTeacherDbService
+            .Setup(s => s.GetSubjectsByUserId("teacher-123"))
+            .Returns(new List<int> { 2, 3, 4 });
+
+        GetMistakeItemListRequest? capturedRequest = null;
+        _mockMistakeClient
+            .Setup(c => c.GetMistakeItemListAsync(
+                It.IsAny<GetMistakeItemListRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<GetMistakeItemListRequest, Metadata, DateTime?, CancellationToken>((req, _, _, _) => capturedRequest = req)
+            .Returns(new AsyncUnaryCall<MistakeItemPageResult>(
+                Task.FromResult(new MistakeItemPageResult
+                {
+                    Items =
+                    {
+                        new MistakeItemDto
+                        {
+                            Id = "item-2",
+                            StudentId = "student-1",
+                            Subject = 2,
+                            Grade = 7,
+                            SourceUploadId = "upload-1",
+                            ReviewStatus = ReviewStatus.Confirmed,
+                            CreatedAt = "2026-01-01T00:00:00Z"
+                        },
+                        new MistakeItemDto
+                        {
+                            Id = "item-3",
+                            StudentId = "student-1",
+                            Subject = 3,
+                            Grade = 7,
+                            SourceUploadId = "upload-1",
+                            ReviewStatus = ReviewStatus.Confirmed,
+                            CreatedAt = "2026-01-02T00:00:00Z"
+                        },
+                        // Subject 99 — should be filtered out by teacherSubjects.Contains
+                        new MistakeItemDto
+                        {
+                            Id = "item-99",
+                            StudentId = "student-1",
+                            Subject = 99,
+                            Grade = 7,
+                            SourceUploadId = "upload-1",
+                            ReviewStatus = ReviewStatus.Confirmed,
+                            CreatedAt = "2026-01-03T00:00:00Z"
+                        }
+                    },
+                    PageMeta = new PageMeta { TotalCount = 3 }
+                }),
+                Task.FromResult(new Metadata()),
+                () => Status.DefaultSuccess,
+                () => new Metadata(),
+                () => { }));
+
+        var result = await _controller.MistakeList(CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+        var response = result.Value as MistakeListResponse;
+        response.Should().NotBeNull();
+        response.Success.Should().BeTrue();
+        // Subject 99 should be filtered out by teacherSubjects.Contains check
+        response.Data.Should().HaveCount(2);
+        response.Data.Should().OnlyContain(i => i.Subject == 2 || i.Subject == 3);
+        // Critical: gRPC request must not have Subject forced to teacherSubjects.First()
+        capturedRequest.Should().NotBeNull();
+        capturedRequest!.Subject.Should().Be(0, "BFF must not set Subject when frontend does not pass it; gRPC service treats 0 as 'no subject filter'");
+    }
+
+    [Fact]
     public async Task ReviewItem_WithRejectStatus_ShouldDeleteItemAndMarkUploadAsReturned()
     {
         var request = new Models.ReviewMistakeItemRequest { Id = "item-1", ReviewStatus = 3, RootCause = "图片不清晰" };

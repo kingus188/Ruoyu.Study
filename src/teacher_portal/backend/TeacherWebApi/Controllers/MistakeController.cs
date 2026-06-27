@@ -1,4 +1,4 @@
-﻿using Grpc.Core;
+using Grpc.Core;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using StudentProto = Ruoyu.Study.Student.Contract.Protos;
@@ -531,14 +531,11 @@ public class MistakeController : ControllerBase
                 ReviewStatus = ReviewStatus.Confirmed,
             };
 
-            // 如果指定了科目，使用指定科目；否则使用教师的第一个科目
+            // 如果指定了科目，使用指定科目；否则不设置 Subject（gRPC 默认 0 = 不过滤科目），
+            // 由 Mistake Service 返回全部科目的错题，再由下方 teacherSubjects.Contains 过滤教师授权范围。
             if (selectedSubject.HasValue)
             {
                 grpcRequest.Subject = selectedSubject.Value;
-            }
-            else
-            {
-                grpcRequest.Subject = teacherSubjects.First();
             }
 
             var grpcResponse = await _mistakeClient.GetMistakeItemListAsync(grpcRequest, cancellationToken: cancellationToken);

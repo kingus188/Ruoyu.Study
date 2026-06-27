@@ -7,12 +7,16 @@
     <div v-if="isTask" class="card-task-icon" :class="taskIconClass">
       <span class="task-emoji">{{ taskEmoji }}</span>
     </div>
-    <div v-else class="card-image" @click.stop="handleImageClick">
+    <div v-else ref="imageContainerRef" class="card-image" @click.stop="handleImageClick">
+      <div v-if="imgState.loading.value" class="img-loading" aria-label="图片加载中">
+        <div class="img-loading-spinner"></div>
+      </div>
       <img
+        v-if="imgState.shouldLoad.value"
         :src="record.thumbnailUrl || placeholderImage"
         alt="记录图片"
-        loading="lazy"
-        @error="handleImageError"
+        @load="onImgLoad"
+        @error="handleImgError"
       />
       <div v-if="record.imageCount > 1" class="image-count">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -95,9 +99,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { RecordItem } from '@/types'
 import { formatTime, getSubjectClass, getTaskEmoji, getTaskTypeLabel } from '@/utils/record'
+import { useLazyImage } from '@/composables/useLazyImage'
 
 const props = defineProps<{
   record: RecordItem
@@ -117,6 +122,15 @@ const handleImageClick = () => {
 
 const placeholderImage = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2288%22 height=%2288%22%3E%3Crect width=%2288%22 height=%2288%22 fill=%22%23f5f5f4%22/%3E%3C/svg%3E'
 
+const imageContainerRef = ref<HTMLElement | null>(null)
+const { state: imgState, onLoad: onImgLoad, onError: onImgError } = useLazyImage(imageContainerRef)
+
+// On error: update lazy state and swap to placeholder so the card still renders something coherent.
+const handleImgError = (e: Event) => {
+  onImgError()
+  ;(e.target as HTMLImageElement).src = placeholderImage
+}
+
 const isTask = computed(() => {
   return props.record.recordType === 'task' || props.record.type === 'task'
 })
@@ -134,10 +148,6 @@ const taskIconClass = computed(() => {
   }
   return map[props.record.taskType || ''] || 'default'
 })
-
-const handleImageError = (e: Event) => {
-  ;(e.target as HTMLImageElement).src = placeholderImage
-}
 
 const getStatusLabel = (record: RecordItem): string => {
   if (record.recordType === 'task' || record.type === 'task') {
@@ -263,6 +273,28 @@ const handleDelete = () => {
 
 .record-card:hover .card-image img {
   transform: scale(1.03);
+}
+
+.img-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-surface-subtle);
+}
+
+.img-loading-spinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-brand);
+  border-radius: 50%;
+  animation: card-img-spin 0.8s linear infinite;
+}
+
+@keyframes card-img-spin {
+  to { transform: rotate(360deg); }
 }
 
 .card-task-icon {

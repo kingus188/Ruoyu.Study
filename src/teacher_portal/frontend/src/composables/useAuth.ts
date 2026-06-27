@@ -196,8 +196,10 @@ export function useAuth() {
 
     // 初始化科目信息
     teacherSubjects.value = data.userInfo?.subjects || []
-    if (!selectedSubject.value || !teacherSubjects.value.includes(selectedSubject.value)) {
-      selectedSubject.value = teacherSubjects.value.length > 0 ? teacherSubjects.value[0] : null
+    // 若先前选中的科目已不在教师授权列表内，重置为 null（"全部"）。
+    // 否则保留用户先前选择（包括 null = "全部"），不强制默认到第一个科目。
+    if (selectedSubject.value && !teacherSubjects.value.includes(selectedSubject.value)) {
+      selectedSubject.value = null
     }
 
     initSelectedStudent()
@@ -324,8 +326,9 @@ export function useAuth() {
 
           // 更新科目信息
           teacherSubjects.value = data.userInfo?.subjects || []
-          if (!selectedSubject.value || !teacherSubjects.value.includes(selectedSubject.value)) {
-            selectedSubject.value = teacherSubjects.value.length > 0 ? teacherSubjects.value[0] : null
+          // 若先前选中的科目已不在教师授权列表内，重置为 null（"全部"）。
+          if (selectedSubject.value && !teacherSubjects.value.includes(selectedSubject.value)) {
+            selectedSubject.value = null
           }
 
           initSelectedStudent()

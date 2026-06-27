@@ -21,6 +21,13 @@
     <div v-if="teacherSubjects.length > 1" class="subject-selector">
       <div class="subject-tags">
         <button
+          class="subject-tag-btn"
+          :class="{ active: selectedSubject === null }"
+          @click="setSelectedSubject(null)"
+        >
+          全部
+        </button>
+        <button
           v-for="(option, index) in filteredSubjectOptions"
           :key="index"
           class="subject-tag-btn"
@@ -149,6 +156,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
 import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
+import { useToast } from '@/composables/useToast'
 import type { RecordItem } from '@/types'
 import RecordCard from './RecordCard.vue'
 import ImagePreview from './ImagePreview.vue'
@@ -165,6 +173,7 @@ interface CategoryFilter {
 
 const { isLoggedIn, selectedStudent, apiFetch, resolveImageUrl, teacherSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
 const { enumOptions, loadEnumOptions } = useEnumOptions()
+const { showToast } = useToast()
 
 const recordList = ref<RecordItem[]>([])
 const isLoading = ref(false)
@@ -225,14 +234,18 @@ const handleResize = () => {
   resizeTimer = setTimeout(updateSlider, 100)
 }
 
+const { onJobDone, loadActiveOnMount } = useReanalyzePolling()
+
 onMounted(() => {
   window.addEventListener('resize', handleResize)
   if (isLoggedIn.value) {
     loadRecords()
   }
+  // Restore active reanalyze jobs so the list can auto-refresh root cause
+  // when a job completes — even if the teacher never opens a detail drawer
+  // (e.g. after a page refresh with jobs still running from a prior session).
+  void loadActiveOnMount()
 })
-
-const { onJobDone } = useReanalyzePolling()
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
@@ -498,9 +511,25 @@ const handleReanalyzed = ({ itemId, newRootCause }: { itemId: string; newRootCau
 
 // List-level job-done listener: directly patches recordList for any completed job,
 // not relying on detail drawer being open to the matching item.
-const unsubscribeJobDone = onJobDone(({ itemId, status, newRootCause }) => {
-  if (status !== 'done') return
-  handleReanalyzed({ itemId, newRootCause: newRootCause ?? '' })
+// Handles both 'done' and 'failed' statuses. When a detail drawer (ReviewDetail or
+// RecordDetail) is open for the same item, the detail's own onJobDone callback shows
+// the toast — here we skip the toast to avoid duplicates, but still patch recordList.
+const unsubscribeJobDone = onJobDone(({ itemId, status, newRootCause, errorMessage }) => {
+  if (status === 'done') {
+    handleReanalyzed({ itemId, newRootCause: newRootCause ?? '' })
+    // Show toast only if no detail drawer is open for this item (avoid duplicate toast)
+    const detailOpen = (showReviewDetail.value && reviewDetailItemId.value === itemId)
+      || (showDetail.value && selectedRecord.value?.id === itemId)
+    if (!detailOpen) {
+      showToast('AI 重新分析成功', 'success')
+    }
+  } else if (status === 'failed') {
+    const detailOpen = (showReviewDetail.value && reviewDetailItemId.value === itemId)
+      || (showDetail.value && selectedRecord.value?.id === itemId)
+    if (!detailOpen) {
+      showToast(`AI 重新分析失败：${errorMessage ?? '未知错误'}`, 'warning')
+    }
+  }
 })
 
 const openImageViewer = (item: RecordItem) => {

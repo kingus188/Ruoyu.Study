@@ -1,4 +1,4 @@
-﻿# Teacher Portal 前端 Spec
+# Teacher Portal 前端 Spec
 
 ## 技术栈
 
@@ -396,4 +396,19 @@ Tab 切换栏的 emoji 图标（⏳✅📝）替换为内联 SVG 图标，确保
 - 占位色使用 `--color-surface-subtle`
 - shimmer 动画：`background: linear-gradient(90deg, var(--color-surface-subtle) 25%, var(--color-border-subtle) 50%, var(--color-surface-subtle) 75%)`，`background-size: 200% 100%`，动画 1.5s 无限循环
 
-### 2026-06-26 科目筛选修复&#10;&#10;待审核 Tab 的科目筛选使用 != null 替换 truthy 检查，避免 selectedSubject 为 0 时参数漏传。后端 PendingItems 增加教师科目为空的早期返回到保护，防止无科目时返回全量数据。
+### 2026-06-26 科目筛选修复
+
+待审核 Tab 的科目筛选使用 != null 替换 truthy 检查，避免 selectedSubject 为 0 时参数漏传。后端 PendingItems 增加教师科目为空的早期返回到保护，防止无科目时返回全量数据。
+
+### 2026-06-27 科目筛选"全部"选项 + 缩略图懒加载
+
+**科目筛选"全部"选项**：
+- 科目筛选标签条增加"全部"按钮（value=null），位于各科目按钮之前
+- 点击"全部"时 `selectedSubject` 设为 null，前端不传 subjects/subject 参数，后端返回教师所有授权科目的数据
+- 错题本列表后端 MistakeController.List 不再在无 subject 参数时默认使用 `teacherSubjects.First()`，改为不按科目过滤（返回所有授权科目）
+
+**缩略图懒加载**：
+- 两端 RecordCard 的 `<img>` 使用 `useLazyImage` composable 实现 IntersectionObserver 懒加载
+- 卡片不在可见区域时不加载缩略图，进入可见区域时才发起请求
+- 加载中显示统一的 loading spinner（旋转动画），图片加载完成（@load）或失败（@error）后隐藏
+- 复用已有的 `placeholderImage`（内联 SVG）作为 @error 回退

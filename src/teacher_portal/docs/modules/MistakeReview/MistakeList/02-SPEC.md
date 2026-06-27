@@ -4,7 +4,7 @@
 
 - [ ] FR-01：按学生 ID 查询已确认错题
 - [ ] FR-02：按教师科目过滤
-- [ ] FR-03：支持单科目参数过滤
+- [ ] FR-03：支持单科目参数过滤，不指定科目时返回教师所有授权科目的错题
 - [ ] FR-04：分页返回（使用 gRPC 原生分页）
 - [ ] FR-05：列表项显示根因分析（rootCause），而非错误类型名称
 - [ ] FR-06：错题详情接口返回学科/年级的中文名称（ErrorType 已下线，不再返回）
@@ -17,13 +17,16 @@
 
 ### AC-FR-01：查询错题
 - Given studentId 有效，教师有科目
-- When 调用 GET /api/mistake/list?studentId=xxx
-- Then 返回该学生已确认的错题列表（默认使用教师的第一个科目），每条包含 description=rootCause
+- When 调用 GET /api/mistake/list?studentId=xxx（不传 subject 参数）
+- Then 返回该学生已确认的错题列表（教师所有授权科目），每条包含 description=rootCause
 
 ### AC-FR-02：科目过滤
 - Given 教师有科目 [2,3,4]，请求 subject=2
 - When 调用 GET /api/mistake/list?studentId=xxx&subject=2
 - Then 仅返回科目 2 的错题
+- Given 教师有科目 [2,3,4]，不传 subject 参数
+- When 调用 GET /api/mistake/list?studentId=xxx
+- Then 返回科目 2,3,4 的所有错题（前端"全部"按钮选中时不传 subject 参数）
 
 ### AC-FR-03：分页查询
 - Given 学生有 100 条错题
