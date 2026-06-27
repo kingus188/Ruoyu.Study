@@ -947,4 +947,134 @@ public class ImageUploadDomainServiceTests : TestBase
         Assert.False(result.Success);
     }
 
+    // ============================================================
+    // Plan C: client_hashes passthrough tests (UT-46 ~ UT-49)
+    // ============================================================
+
+    [Fact]
+    public async Task UploadImagesFromStagingAsync_WithClientHashes_ShouldNotDownloadFromOss()
+    {
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+
+        _mockOssService.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
+            .Returns(Task.CompletedTask);
+
+        // Provide a client hash that does not collide with any existing fingerprint for this student.
+        // ResolveImageHashes must adopt it directly and skip OSS DownloadAsync entirely.
+        var clientHashes = new List<string> { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
+
+        var result = await _service.UploadImagesFromStagingAsync(
+            record,
+            new List<string> { "uploads/staging/part1/upload.jpg" },
+            clientHashes);
+
+        Assert.True(result.Success);
+        Assert.NotNull(result.Record);
+        _mockOssService.Verify(x => x.DownloadAsync(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task UploadImagesFromStagingAsync_WithoutClientHashes_ShouldFallbackToDownload()
+    {
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+
+        _mockOssService.Setup(x => x.DownloadAsync(It.IsAny<string>()))
+            .ReturnsAsync(new MemoryStream(new byte[] { 1, 2, 3 }));
+        _mockOssService.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
+            .Returns(Task.CompletedTask);
+
+        var result = await _service.UploadImagesFromStagingAsync(
+            record,
+            new List<string> { "uploads/staging/part1/upload.jpg" });
+
+        Assert.True(result.Success);
+        Assert.NotNull(result.Record);
+        _mockOssService.Verify(x => x.DownloadAsync(It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task AppendImagesToRecordAsync_WithClientHashes_ShouldNotDownloadFromOss()
+    {
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+
+        var uploadResult = await _service.UploadImagesAsync(record, images);
+        await _unitOfWork.SaveChangesAsync();
+
+        _mockOssService.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
+            .Returns(Task.CompletedTask);
+
+        // Provide a client hash that does not collide with the seeded image's hash.
+        var clientHashes = new List<string> { "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" };
+
+        var appendResult = await _service.AppendImagesToRecordAsync(
+            uploadResult.Record!.Id,
+            "student-1",
+            new List<string> { "uploads/staging/new-part.jpg" },
+            clientHashes);
+
+        Assert.True(appendResult.Success);
+        Assert.Equal(2, appendResult.Record!.ImagePaths.Count);
+        _mockOssService.Verify(x => x.DownloadAsync(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task UploadImagesFromStagingAsync_WithClientHashes_DuplicateDetected()
+    {
+        // Seed an existing fingerprint by uploading normally.
+        var seedRecord = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var seedImage = new byte[] { 1, 2, 3 };
+        var seedImages = new List<byte[]> { seedImage };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+        _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
+
+        await _service.UploadImagesAsync(seedRecord, seedImages);
+
+        // The client hash matches the seeded image's real SHA-256, so dedup must trigger
+        // without downloading the staging object.
+        var realHash = ComputeSha256Hash(seedImage);
+        var clientHashes = new List<string> { realHash };
+
+        var newRecord = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+
+        var result = await _service.UploadImagesFromStagingAsync(
+            newRecord,
+            new List<string> { "uploads/staging/dup-part.jpg" },
+            clientHashes);
+
+        Assert.False(result.Success);
+        Assert.NotEmpty(result.Duplicates);
+        _mockOssService.Verify(x => x.DownloadAsync(It.IsAny<string>()), Times.Never);
+    }
+
 }

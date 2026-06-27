@@ -75,7 +75,12 @@ POST /api/upload-record/{id}/append-images
   → UploadRecordController.AppendImages()
     → 校验 partId 格式
     → 构建 stagingPaths (uploads/staging/{partId}/upload.jpg)
-    → StudentLearningGrpcService.AppendImagesToRecord(recordId, studentId, stagingPaths)
+    → 逐个从 IMemoryCache 读取 upload-part 阶段缓存的 sha256Hex：
+        - 全部命中 → allHashesCached=true，收集到 clientHashes
+        - 任一缺失 → allHashesCached=false（BFF 重启/TTL 过期，走兜底）
+    → StudentLearningGrpcService.AppendImagesToRecord(recordId, studentId, stagingPaths, client_hashes?)
+        - allHashesCached 时 grpcRequest.ClientHashes.AddRange(clientHashes)
+        - 否则不填 client_hashes（后端兜底下载 staging 算哈希）
     → 返回 AppendImagesResponse
 
 POST /api/upload-record/{id}/resubmit
@@ -95,3 +100,4 @@ POST /api/upload-record/{id}/resubmit
 3. **追加图片的 staging 路径**：使用 `uploads/staging/{partId}/upload.jpg`，与 ImageUpload 的 staging 路径一致。之前实现曾使用 `mistakes/staging/` 前缀（已修正），统一为 `uploads/staging/` 确保 Student Service 能正确识别和提交暂存文件。
 4. **删除记录时 DeleteOssFiles=true**：用户删除记录时同时清理 OSS 文件，避免孤立文件。
 5. **再次提交是状态重置而非新建记录**：调用 `ResetUploadRecordStatus` 把 `Returned`(5) 重置为 `Pending`(1)，复用现有记录 ID，避免因"重新上传"误用 `/api/image/upload` 接口产生重复记录。
+6. **append-images 透传 client_hashes（方案 C）**：与 `ImageController.Upload` 一致，`append-images` 从共享的 `IMemoryCache`（`upload-part` 写入，key=stagingPath，TTL=1h）读取哈希并透传给后端 gRPC `client_hashes`，使后端免去 staging 回下载。任一 stagingPath 缓存缺失即发送空列表，由后端兜底。详见 `Image/ImageUpload/03-DESIGN.md`。

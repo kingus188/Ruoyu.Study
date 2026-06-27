@@ -1,4 +1,4 @@
-﻿# ImageFingerprint — 测试计划 (TESTS)
+# ImageFingerprint — 测试计划 (TESTS)
 
 > 测试工具：**xUnit + Moq**  
 > 目标：对 ImageFingerprint 相关代码路径达成 ≥ 80% 分支覆盖，对 `IImageFingerprintRepository` 的 6 个方法实现 100% 覆盖。
@@ -71,6 +71,15 @@
 | UT-44 | `CheckImagesExistAsync` 空列表 | `hashes` 为空 | 调用 | 返回空列表 | REQ-CHECK-01 |
 | UT-45 | `CheckImagesExistAsync` 时间字段默认值 | 不存在项 | 调用 | `CreatedAt == DateTimeOffset.MinValue` | REQ-CHECK-04 |
 
+#### UT-46 ~ UT-49：client_hashes 透传（性能优化通道）
+
+| # | 场景 | Given | When | Then | 验证 SPEC |
+|---|------|-------|------|------|-----------|
+| UT-46 | `UploadImagesFromStagingAsync` 传入匹配 clientHashes 跳过 OSS 下载 | mock `IOssService.DownloadAsync` 已设置；`clientHashes` 数量与 `stagingPaths` 一致且非空 | 调用 `UploadImagesFromStagingAsync(record, stagingPaths, clientHashes)` | `Success == true`；`IOssService.DownloadAsync` **未被调用**；指纹写入的 `Hash` 等于 `clientHashes[i]` | REQ-CLIENTHASH-02 |
+| UT-47 | `UploadImagesFromStagingAsync` 不传 clientHashes 回退下载 | `clientHashes == null`；mock `DownloadAsync` 返回已知字节 | 调用 `UploadImagesFromStagingAsync(record, stagingPaths, null)` | `Success == true`；`DownloadAsync` 每条路径被调用一次；指纹 Hash == 本地 `ComputeSha256Hash` 结果 | REQ-CLIENTHASH-03 |
+| UT-48 | `AppendImagesToRecordAsync` 传入匹配 clientHashes 跳过 OSS 下载 | 已存在一条 record；`clientHashes` 与 `stagingPaths` 数量一致 | 调用 `AppendImagesToRecordAsync(recordId, sid, stagingPaths, clientHashes)` | `Success == true`；`DownloadAsync` **未被调用** | REQ-CLIENTHASH-02 |
+| UT-49 | `UploadImagesFromStagingAsync` 传入含重复的 clientHashes 触发同批去重 | `clientHashes = ["hA","hA"]`，`stagingPaths` 两条 | 调用 | `Success == false`；`Duplicates[0].ImageIndex == 1`；`DownloadAsync` **未被调用**；`AddRangeAsync` 未被调用 | REQ-CLIENTHASH-02, REQ-UPLOAD-02 |
+
 ---
 
 ## 2. 集成测试
@@ -112,6 +121,7 @@
 | UT-21 ~ UT-30 | REQ-UPLOAD-01 ~ 06 |
 | UT-31 ~ UT-40 | REQ-DELETE-01 ~ 04 |
 | UT-41 ~ UT-45 | REQ-CHECK-01 ~ 04 |
+| UT-46 ~ UT-49 | REQ-CLIENTHASH-01 ~ 05 |
 | IT-01 ~ IT-06 | REQ-DB-01 ~ 05, REQ-REPO-*, REQ-UPLOAD-06 |
 | EX-01 ~ EX-08 | 边界与异常路径 |
 

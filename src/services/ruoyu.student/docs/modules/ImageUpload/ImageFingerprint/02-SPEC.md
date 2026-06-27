@@ -48,6 +48,14 @@ ImageFingerprint 模块负责为每位学生上传的图片生成基于 SHA256 �
 - [ ] **REQ-UPLOAD-05**：上传失败时（同批去重、跨批去重、或异常回滚），已上传到 OSS 的临时文件会被 `SafeDeleteOssFile(s)Async` 清理。
 - [ ] **REQ-UPLOAD-06**：上传成功时，调用 `AddRangeAsync` 写入的指纹条数与 `record.ImagePaths.Count` 完全一致，且每条指纹的 `image_index` 等于其在 `ImagePaths` 中的下标。
 
+### 2.3.1 client_hashes 透传（性能优化通道，不改变去重语义）
+
+- [ ] **REQ-CLIENTHASH-01**：`UploadImagesFromStagingAsync` 与 `AppendImagesToRecordAsync` 接受可选参数 `clientHashes`（gRPC 字段 `client_hashes`，由 BFF 在 `upload-part` 阶段计算并缓存后透传）。
+- [ ] **REQ-CLIENTHASH-02**：当 `clientHashes != null` 且 `clientHashes.Count == stagingPaths.Count` 且每项均为非空字符串时，后端**直接采用** `clientHashes` 做同批/跨批去重，**不调用** `IOssService.DownloadAsync(stagingPath)`。
+- [ ] **REQ-CLIENTHASH-03**：当 `clientHashes` 为 `null`、数量与 `stagingPaths` 不匹配、或包含空/空白项时，后端**回退**到下载 staging 文件并本地 `ComputeSha256Hash` 的原有逻辑，去重结果必须与历史完全一致。
+- [ ] **REQ-CLIENTHASH-04**：`clientHashes` 通道不影响 `Duplicates`、`Success`、指纹写入字段（`hash` / `student_id` / `upload_record_id` / `image_index` / `oss_path`）的语义；同一字节流经两条通道得到的 `hash` 必须相同。
+- [ ] **REQ-CLIENTHASH-05**：`client_hashes` 字段为可选，BFF 重启/缓存未命中时不发送（或发送空列表），后端必须能独立完成去重，不依赖 BFF 缓存。
+
 ### 2.4 删除 / 修改路径的级联一致性
 
 - [ ] **REQ-DELETE-01**：调用 `DeleteUploadRecordAsync` 后，该 `upload_record_id` 对应的所有指纹记录不复存在。

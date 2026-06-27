@@ -65,3 +65,9 @@
 - 请求体读取失败的 upload-part 场景（InvalidDataException/IOException）
 - Student Service gRPC 调用失败的 check-images 场景
 - 缺少 imageHashes 的 check-images 场景
+
+## client_hashes 透传相关说明
+
+- `upload-part` 成功后会向 `IMemoryCache` 写入 `{stagingPath → sha256Hex}`（TTL=1h）。现有 UT-01 `UploadPart_WithValidFile_ReturnsSuccess` 因 `Program.cs` 注册了 `AddMemoryCache`，写缓存不会抛异常，断言（partId 非空）保持有效。
+- `upload` 现有 UT-02 `Upload_WithValidData_ReturnsSuccess` 未预先缓存哈希，因此 `allHashesCached=false`，不填 `client_hashes`；mock 用 `It.IsAny<UploadImagesByPathsRequest>()` 匹配，断言保持有效。
+- 验证 `client_hashes` 实际透传需在测试中先调 `upload-part` 写缓存再调 `upload`，或直接在 `CustomWebApplicationFactory` 中注入 `IMemoryCache` 预置条目；当前不新增 BFF 端 UT，后端 `client_hashes` 行为由 student 服务 UT-46 ~ UT-49 覆盖。

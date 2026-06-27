@@ -971,7 +971,7 @@ public class UploadRecordControllerTests : TestBase
         body.Should().Contain("\"success\":true");
         body.Should().Contain("\"id\":\"record-1\"");
         body.Should().Contain("\"exists\":true");
-        body.Should().Contain("\"status\":\"pending\"");
+        body.Should().Contain("\"status\":\"processing\"");
         // record-3 not in mock — exists=false
         body.Should().Contain("\"id\":\"record-3\"");
         body.Should().Contain("\"exists\":false");

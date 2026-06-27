@@ -1,4 +1,4 @@
-﻿# ImageFingerprint — 架构与设计 (DESIGN)
+# ImageFingerprint — 架构与设计 (DESIGN)
 
 ## 1. 目录与文件结构
 
@@ -43,7 +43,7 @@ src/services/ruoyu.student/
 | `ImageFingerprintRepository.cs` | 将领域模型与 EF Core 实体互相映射，实现仓储接口 | 内部实现可重构，对外契约不变 |
 | `ImageFingerprintEntity.cs` | EF Core 实体类，表名为 `image_fingerprint` | 列名、约束、索引在 DbContext 中配置 |
 | `StudentDbContext.cs` | 定义 `DbSet<ImageFingerprintEntity>`，配置 `(hash, student_id)` 索引与 `upload_record_id` 外键+级联删除 | 变更需走迁移 |
-| `ImageUploadDomainService.cs` | 暴露 `UploadImagesAsync` / `UploadImagesFromStagingAsync` / `AppendImagesToRecordAsync` / `CheckImagesExistAsync` / `RemoveImagesFromRecordAsync` / `RemoveImageFromRecordAsync` / `RotateUploadImageAsync` / `DeleteUploadRecordAsync` 等入口，内部使用 `ComputeSha256Hash` + `IImageFingerprintRepository` 完成去重与指纹维护 | 公开方法签名改变需评审 |
+| `ImageUploadDomainService.cs` | 暴露 `UploadImagesAsync` / `UploadImagesFromStagingAsync` / `AppendImagesToRecordAsync` / `CheckImagesExistAsync` / `RemoveImagesFromRecordAsync` / `RemoveImageFromRecordAsync` / `RotateUploadImageAsync` / `DeleteUploadRecordAsync` 等入口，内部使用 `ComputeSha256Hash` + `IImageFingerprintRepository` 完成去重与指纹维护。`UploadImagesFromStagingAsync` 与 `AppendImagesToRecordAsync` 接受可选参数 `clientHashes`，非空且数量匹配时直接采用、跳过 OSS 下载；为空或数量不匹配时回退到下载 staging 文件计算哈希 | 公开方法签名改变需评审 |
 
 ---
 
@@ -103,6 +103,29 @@ private static string ComputeSha256Hash(byte[] imageBytes)
 {
     var hashBytes = SHA256.HashData(imageBytes);
     return Convert.ToHexString(hashBytes).ToLowerInvariant();
+}
+
+// Hash source resolver: prefer BFF-supplied clientHashes, fallback to download+hash
+private async Task<List<string>> ResolveImageHashes(
+    List<string> stagingPaths,
+    List<string>? clientHashes)
+{
+    if (clientHashes != null
+        && clientHashes.Count == stagingPaths.Count
+        && clientHashes.All(h => !string.IsNullOrWhiteSpace(h)))
+    {
+        return new List<string>(clientHashes);
+    }
+    // Fallback: download staging files and compute hashes locally
+    var hashes = new List<string>(stagingPaths.Count);
+    foreach (var stagingPath in stagingPaths)
+    {
+        using var stream = await _ossService.DownloadAsync(stagingPath);
+        var bytes = new byte[stream.Length];
+        await stream.ReadAsync(bytes, 0, bytes.Length);
+        hashes.Add(ComputeSha256Hash(bytes));
+    }
+    return hashes;
 }
 ```
 
@@ -170,6 +193,46 @@ ImageUploadDomainService.UploadImagesAsync(record, images)
     └─ 9. 若途中抛异常 → SafeDeleteOssFilesAsync 回滚 OSS 文件
 ```
 
+### 3.1.1 staging 上传路径（`UploadImagesFromStagingAsync` / `AppendImagesToRecordAsync`，含 client_hashes 透传）
+
+```
+[BFF upload-part]                     [BFF upload / append-images]         [Student gRPC Service]
+    │                                       │                                    │
+    ├─ 读取图片字节                          │                                    │
+    ├─ SHA256.HashData → hex hash           │                                    │
+    ├─ gRPC StageImage → stagingPath        │                                    │
+    ├─ IMemoryCache.Set(stagingPath, hash,  │                                    │
+    │                     TTL=1h)           │                                    │
+    └─ return { partId, ossPath, size }     │                                    │
+                                            │                                    │
+                                            ├─ 逐个从 IMemoryCache 读 hash        │
+                                            ├─ all-or-nothing: 全命中才填          │
+                                            │  UploadImagesByPathsRequest          │
+                                            │  .client_hashes                      │
+                                            ├─ gRPC UploadImagesByPaths ──────────┤
+                                            │                                    │
+                                            │                                    ▼
+                                            │              ResolveImageHashes(stagingPaths, clientHashes)
+                                            │                    │
+                                            │                    ├─ clientHashes 非空且 Count 匹配且无空项
+                                            │                    │   → 直接用 clientHashes（不下载 staging）
+                                            │                    │
+                                            │                    └─ 否则（null / 数量不匹配 / 含空项）
+                                            │                        → 回退：逐个 DownloadAsync(stagingPath)
+                                            │                          + ComputeSha256Hash(bytes)
+                                            │                                    │
+                                            │                                    ▼
+                                            │              后续去重 / OSS 迁移 / 指纹写入流程与 3.1 相同
+```
+
+**关键约定**：
+
+- BFF 在 `upload-part` 阶段已经拿到完整图片字节（用于转发给 gRPC `StageImage`），顺便算 SHA-256，避免后端回下载。
+- `IMemoryCache` 的 key 为 `stagingPath`（如 `uploads/staging/{partId}/upload.jpg`），TTL 1 小时。
+- BFF 采用 **all-or-nothing** 策略：本次 commit 的所有 stagingPath 的 hash 都在缓存里才透传 `client_hashes`；任一缺失则不填（后端兜底下载算哈希）。
+- 后端 `ResolveImageHashes` 是唯一的哈希来源决策点：clientHashes 合法时直接用，否则回退下载。去重语义不变。
+- BFF 重启后缓存丢失 → `client_hashes` 为空 → 后端兜底，去重仍然生效。
+
 ### 3.2 删除路径（以 `DeleteUploadRecordAsync` 为例）
 
 ```
@@ -221,7 +284,42 @@ CheckImagesExistAsync(studentId, hashes)
     └─ 3. 对每个输入 hash 按原索引构造 ImageExistenceResult 返回
 ```
 
----
+### 3.5 Staging 上传路径（`UploadImagesFromStagingAsync` / `AppendImagesToRecordAsync`）— 接收 `client_hashes`
+
+为避免后端把已上传到 OSS staging 的图片再次下载回来算哈希，BFF（user_portal）在 `upload-part` 阶段转发字节给 `StageImage` 时顺手计算 SHA-256，缓存到 BFF 进程内 `IMemoryCache`（key=stagingPath，TTL=1h）。在 `upload` / `append-images` 阶段 BFF 把缓存命中的哈希通过 gRPC 字段 `client_hashes` 透传给后端。
+
+```
+UploadImagesFromStagingAsync(record, stagingPaths, clientHashes?)
+    │
+    ├─ 1. 计算 imageHashes：
+    │     ├─ 若 clientHashes != null && clientHashes.Count == stagingPaths.Count && 全部非空
+    │     │     → 直接采用 clientHashes，跳过 OSS 下载
+    │     │     （日志：Debug，记录跳过下载的条数）
+    │     └─ 否则（null / 数量不匹配 / 含空项）
+    │           → 回退：逐个 _ossService.DownloadAsync(stagingPath) → ComputeSha256Hash(bytes)
+    │
+    ├─ 2. 本批内部查重（Dictionary<string,int> seenHashes）
+    │     └─ 命中 → SafeDeleteOssFilesAsync(stagingPaths) → return Success=false, Duplicates=[{ImageIndex}]
+    │
+    ├─ 3. 跨批查重 IImageFingerprintRepository.GetByHashesAndStudentIdAsync(imageHashes, record.StudentId)
+    │     └─ 命中 → SafeDeleteOssFilesAsync(stagingPaths) → return Success=false, Duplicates=[...]
+    │
+    ├─ 4. 逐个 _ossService.CopyObjectAsync(stagingPath → uploads/{folder}/upload_{i}.jpg)
+    │
+    ├─ 5. SafeDeleteOssFilesAsync(stagingPaths)（清理 staging）
+    │
+    ├─ 6. 构造 ImageFingerprintModel（Hash = imageHashes[i]）→ AddRangeAsync
+    │
+    ├─ 7. 写入/更新 record → SaveChangesAsync
+    │
+    ├─ 8. _analysisQueue.Enqueue(recordId)
+    │
+    └─ 9. 异常 → SafeDeleteOssFilesAsync(finalPaths) 回滚
+```
+
+`AppendImagesToRecordAsync` 的 `clientHashes` 处理逻辑与上述完全一致，区别仅在于写入的是既有 record（`ImageIndex = startIndex + i`，状态重置为 Pending）。
+
+**兜底原则**：`clientHashes` 仅为性能优化通道，永远不改变去重语义。任何缺失/不匹配都回退到"下载 staging + 本地 ComputeSha256Hash"，保证指纹计算结果与历史完全一致。
 
 ## 4. 错误处理策略
 

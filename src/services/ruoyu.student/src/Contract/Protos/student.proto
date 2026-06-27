@@ -249,6 +249,7 @@ message UploadImagesByPathsRequest {
   string student_id = 1;
   repeated string staging_paths = 2;
   string comments = 3;
+  repeated string client_hashes = 4; // BFF 在 upload-part 阶段算好的 SHA-256（小写 hex），透传以避免后端回下载 staging；为空时后端兜底下载算哈希
 }
 
 message UploadImagesResponse {
@@ -339,6 +340,7 @@ message AppendImagesToRecordRequest {
   string record_id = 1;
   string student_id = 2;
   repeated string staging_paths = 3;
+  repeated string client_hashes = 4; // BFF 在 upload-part 阶段算好的 SHA-256（小写 hex），透传以避免后端回下载 staging；为空时后端兜底下载算哈希
 }
 
 message AppendImagesToRecordResponse {

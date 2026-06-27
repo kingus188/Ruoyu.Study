@@ -1,6 +1,8 @@
+using System.Security.Cryptography;
 using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.Student.Contract.Protos;
 using WebApi.Models;
@@ -14,15 +16,22 @@ public class ImageController : ControllerBase
     private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
     private readonly MistakeGrpcService.MistakeGrpcServiceClient _mistakeClient;
     private readonly ILogger<ImageController> _logger;
+    private readonly IMemoryCache _memoryCache;
+
+    // TTL for the staging-path → SHA-256 cache entry. Must comfortably exceed the
+    // typical time between upload-part and upload/append-images in the same session.
+    private static readonly TimeSpan HashCacheTtl = TimeSpan.FromHours(1);
 
     public ImageController(
         StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
         MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
-        ILogger<ImageController> logger)
+        ILogger<ImageController> logger,
+        IMemoryCache memoryCache)
     {
         _studentClient = studentClient;
         _mistakeClient = mistakeClient;
         _logger = logger;
+        _memoryCache = memoryCache;
     }
 
     [HttpPost("upload-part")]
@@ -58,6 +67,12 @@ public class ImageController : ControllerBase
             await stream.CopyToAsync(ms);
             var imageData = ms.ToArray();
 
+            // Plan C: the bytes are already in memory for the gRPC StageImage call,
+            // so compute the SHA-256 here and cache it keyed by stagingPath. The hash
+            // is later passed to the backend via client_hashes so it can skip
+            // re-downloading the staging object for dedup. Never logged or returned.
+            var hashHex = Convert.ToHexString(SHA256.HashData(imageData)).ToLowerInvariant();
+
             var grpcRequest = new StageImageRequest
             {
                 ImageData = Google.Protobuf.ByteString.CopyFrom(imageData),
@@ -70,6 +85,9 @@ public class ImageController : ControllerBase
             {
                 return BadRequest(new { success = false, message = grpcResponse.ErrorMessage });
             }
+
+            // Cache only after a successful stage; on failure there is no stagingPath.
+            _memoryCache.Set(grpcResponse.StagingPath, hashHex, HashCacheTtl);
 
             var partId = grpcResponse.StagingPath.Split('/')[2]; // uploads/staging/{partId}/upload.jpg
             _logger.LogDebug("Upload part saved via gRPC: {PartId}, Size: {Size}", partId, file.Length);
@@ -133,6 +151,33 @@ public class ImageController : ControllerBase
                 StudentId = request.StudentId,
             };
             grpcRequest.StagingPaths.AddRange(stagingPaths);
+
+            // Plan C: pass through the SHA-256 hashes cached during upload-part so the
+            // backend can skip re-downloading the staging objects for dedup. The cache
+            // is keyed by stagingPath with a 1h TTL. Adopt an all-or-nothing strategy:
+            // only forward hashes when every stagingPath for this batch is still cached;
+            // any miss (BFF restart, TTL expiry) leaves client_hashes empty and the
+            // backend falls back to downloading staging and hashing locally.
+            var clientHashes = new List<string>(stagingPaths.Count);
+            var allHashesCached = true;
+            foreach (var stagingPath in stagingPaths)
+            {
+                if (_memoryCache.TryGetValue<string>(stagingPath, out var hashHex)
+                    && !string.IsNullOrWhiteSpace(hashHex))
+                {
+                    clientHashes.Add(hashHex);
+                }
+                else
+                {
+                    allHashesCached = false;
+                    break;
+                }
+            }
+
+            if (allHashesCached)
+            {
+                grpcRequest.ClientHashes.AddRange(clientHashes);
+            }
 
             var grpcResponse = await _studentClient.UploadImagesByPathsAsync(grpcRequest, cancellationToken: cancellationToken);
 

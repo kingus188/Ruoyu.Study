@@ -1,5 +1,6 @@
 using Grpc.Core;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using Ruoyu.Study.Student.Contract.Protos;
 using WebApi.Models;
 
@@ -11,13 +12,16 @@ public class UploadRecordController : ControllerBase
 {
     private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
     private readonly ILogger<UploadRecordController> _logger;
+    private readonly IMemoryCache _memoryCache;
 
     public UploadRecordController(
         StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
-        ILogger<UploadRecordController> logger)
+        ILogger<UploadRecordController> logger,
+        IMemoryCache memoryCache)
     {
         _studentClient = studentClient;
         _logger = logger;
+        _memoryCache = memoryCache;
     }
 
     [HttpGet("pending/list")]
@@ -514,6 +518,32 @@ public class UploadRecordController : ControllerBase
                 StudentId = request.StudentId,
             };
             grpcRequest.StagingPaths.AddRange(stagingPaths);
+
+            // Plan C: pass through the SHA-256 hashes cached during upload-part so the
+            // backend can skip re-downloading the staging objects for dedup. Same
+            // all-or-nothing strategy as ImageController.Upload: forward hashes only
+            // when every stagingPath for this batch is still cached; any miss leaves
+            // client_hashes empty and the backend falls back to hashing locally.
+            var clientHashes = new List<string>(stagingPaths.Count);
+            var allHashesCached = true;
+            foreach (var stagingPath in stagingPaths)
+            {
+                if (_memoryCache.TryGetValue<string>(stagingPath, out var hashHex)
+                    && !string.IsNullOrWhiteSpace(hashHex))
+                {
+                    clientHashes.Add(hashHex);
+                }
+                else
+                {
+                    allHashesCached = false;
+                    break;
+                }
+            }
+
+            if (allHashesCached)
+            {
+                grpcRequest.ClientHashes.AddRange(clientHashes);
+            }
 
             var grpcResponse = await _studentClient.AppendImagesToRecordAsync(grpcRequest, cancellationToken: cancellationToken);
 

@@ -80,6 +80,36 @@ public class ImageUploadDomainService
         return Convert.ToHexString(hashBytes).ToLowerInvariant();
     }
 
+    // Resolves the per-staging-path SHA-256 hash list used for deduplication.
+    // When clientHashes is non-null, count matches stagingPaths, and every entry is
+    // non-empty, the provided hashes are adopted directly and OSS staging download is
+    // skipped (Plan C passthrough). Otherwise the service falls back to downloading
+    // each staging object and computing the hash locally, preserving historical
+    // dedup semantics. clientHashes never alters dedup behavior — it is a pure
+    // performance optimization channel.
+    private async Task<List<string>> ResolveImageHashes(List<string> stagingPaths, List<string>? clientHashes)
+    {
+        if (clientHashes != null
+            && clientHashes.Count == stagingPaths.Count
+            && clientHashes.All(h => !string.IsNullOrWhiteSpace(h)))
+        {
+            _logger.LogDebug(
+                "Using {Count} client-provided hashes for staging dedup, skipping OSS download",
+                clientHashes.Count);
+            return new List<string>(clientHashes);
+        }
+
+        var imageHashes = new List<string>(stagingPaths.Count);
+        foreach (var stagingPath in stagingPaths)
+        {
+            using var stream = await _ossService.DownloadAsync(stagingPath);
+            var bytes = new byte[stream.Length];
+            await stream.ReadAsync(bytes, 0, bytes.Length);
+            imageHashes.Add(ComputeSha256Hash(bytes));
+        }
+        return imageHashes;
+    }
+
     public async Task<UploadImagesResult> UploadImagesAsync(ImageUploadRecordModel record, List<byte[]> images)
     {
         if (images != null && images.Count > 0)
@@ -197,16 +227,12 @@ public class ImageUploadDomainService
         }
     }
 
-    public async Task<UploadImagesResult> UploadImagesFromStagingAsync(ImageUploadRecordModel record, List<string> stagingPaths)
+    public async Task<UploadImagesResult> UploadImagesFromStagingAsync(
+        ImageUploadRecordModel record,
+        List<string> stagingPaths,
+        List<string>? clientHashes = null)
     {
-        var imageHashes = new List<string>();
-        foreach (var stagingPath in stagingPaths)
-        {
-            using var stream = await _ossService.DownloadAsync(stagingPath);
-            var bytes = new byte[stream.Length];
-            await stream.ReadAsync(bytes, 0, bytes.Length);
-            imageHashes.Add(ComputeSha256Hash(bytes));
-        }
+        var imageHashes = await ResolveImageHashes(stagingPaths, clientHashes).ConfigureAwait(false);
 
         var seenHashes = new Dictionary<string, int>();
         for (int i = 0; i < imageHashes.Count; i++)
@@ -761,7 +787,7 @@ public class ImageUploadDomainService
     }
 
     public async Task<UploadImagesResult> AppendImagesToRecordAsync(
-        Guid recordId, string studentId, List<string> stagingPaths)
+        Guid recordId, string studentId, List<string> stagingPaths, List<string>? clientHashes = null)
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(recordId, studentId);
         if (record == null)
@@ -774,14 +800,7 @@ public class ImageUploadDomainService
             return new UploadImagesResult { Success = false };
         }
 
-        var imageHashes = new List<string>();
-        foreach (var stagingPath in stagingPaths)
-        {
-            using var stream = await _ossService.DownloadAsync(stagingPath);
-            var bytes = new byte[stream.Length];
-            await stream.ReadAsync(bytes, 0, bytes.Length);
-            imageHashes.Add(ComputeSha256Hash(bytes));
-        }
+        var imageHashes = await ResolveImageHashes(stagingPaths, clientHashes).ConfigureAwait(false);
 
         var seenHashes = new Dictionary<string, int>();
         for (int i = 0; i < imageHashes.Count; i++)

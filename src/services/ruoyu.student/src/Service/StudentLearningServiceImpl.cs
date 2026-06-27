@@ -333,7 +333,8 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
 
         var stagingPaths = request.StagingPaths.ToList();
 
-        var result = await _imageUploadService.UploadImagesFromStagingAsync(record, stagingPaths).ConfigureAwait(false);
+        var result = await _imageUploadService.UploadImagesFromStagingAsync(
+            record, stagingPaths, request.ClientHashes.ToList()).ConfigureAwait(false);
 
         return BuildUploadImagesResponse(result);
     }
@@ -571,7 +572,8 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         var result = await _imageUploadService.AppendImagesToRecordAsync(
             recordId,
             request.StudentId,
-            request.StagingPaths.ToList()).ConfigureAwait(false);
+            request.StagingPaths.ToList(),
+            request.ClientHashes.ToList()).ConfigureAwait(false);
 
         var response = new AppendImagesToRecordResponse
         {
