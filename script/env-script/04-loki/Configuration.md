@@ -96,6 +96,43 @@ common:
 
 `start.sh` 注释强调：宿主机防火墙对外屏蔽 3100 端口，仅 `ruoyu-net` 内网访问。Loki 不带认证（`auth_enabled: false`），公网暴露 3100 意味着任何人都能写入日志并消耗存储。
 
+### Linux + UFW + Docker 跨容器访问坑
+
+`05-grafana` 容器的 Loki 数据源 URL 是 `http://host.docker.internal:3100`，通过 `start.sh` 的 `--add-host=host.docker.internal:host-gateway` 让容器把该域名解析为 docker bridge 网关 IP（默认 `172.17.0.1`）。
+
+**问题**：即便 Loki 监听 `0.0.0.0:3100`、外网访问正常，**Grafana 容器走 `host.docker.internal:3100` 仍可能被 UFW 阻断**——因为连接源是 docker bridge 内的容器 IP（172.17.0.0/16），UFW 的 FORWARD 链默认 DROP，外部测试 `<host>:3100` 走的是 INPUT 链（默认放行局域网），两套路径表现不一样。
+
+**症状**：直接 `curl http://<host>:3100/ready` 200；Grafana dashboard 变量查询报 `plugin.requestFailureError` 500；dashboard 加载后 React 抛 `TypeError: Cannot read properties of undefined (reading 'keys')`（变量查询失败，组件拿不到 `data`）。
+
+**验证方法**（从 Grafana 容器内部直接测连通性）：
+
+```bash
+docker exec ruoyu-grafana wget -qO- http://host.docker.internal:3100/ready
+# 期望：输出 "ready"
+```
+
+`wget` 不通就确认是网络问题；`wget` 通但 dashboard 还报错则继续看下面。
+
+**修法**（按推荐顺序）：
+
+```bash
+# A. 精确放行 docker bridge 子网到 Loki 端口（推荐）
+sudo ufw allow from 172.17.0.0/16 to any port 3100 proto tcp
+
+# B. 放开 docker bridge 接口（更宽，docker 容器可访问主机所有端口）
+sudo ufw allow in on docker0
+
+# C. 终极：改 UFW 的 FORWARD 默认策略（影响所有 docker 流量）
+# 编辑 /etc/default/ufw：DEFAULT_FORWARD_POLICY="ACCEPT"
+# 然后 sudo ufw reload
+```
+
+**注意**：
+
+- `172.17.0.0/16` 是默认 docker bridge 子网。如果 docker daemon 改了 `bip`（如 `bip=192.168.99.1/24`），实际子网不同，用 `ip -4 addr show docker0` 查实际网段。
+- 修完 UFW 务必 `sudo ufw reload`，必要时 `docker restart ruoyu-grafana` 让容器清掉旧 TCP 连接。
+- 这条规则同样适用于 Loki 容器→ Identity 服务（5001/5002）、Grafana → Prometheus 等所有走 `host.docker.internal` 的跨容器访问。
+
 ## 相关文档
 
 - `README.md`（同级）— 启动、停止、验证
