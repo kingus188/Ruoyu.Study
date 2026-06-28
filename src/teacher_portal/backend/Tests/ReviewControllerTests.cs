@@ -129,7 +129,8 @@ public class ReviewControllerTests : TestBase
             Id = "item-1",
             ReviewStatus = 3,
             Subject = 1,
-            RootCause = "图片模糊"
+            RootCause = "图片模糊",
+            ReturnReason = "图片不清晰，请重新拍摄"
         };
 
         _mockMistakeClient

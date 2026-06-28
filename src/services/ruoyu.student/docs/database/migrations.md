@@ -12,6 +12,8 @@
 | AddSubjectGradeToUploadRecord | 2026-05-20 | 为上传记录添加学科和年级字段（后已移除） |
 | AddImageRotationsToUploadRecord | 2026-05-22 | 为上传记录添加图片旋转信息 |
 | RemoveCheckInTables | 2026-06-08 | 移除 check_in 和 check_in_item 表 |
+| FingerprintSetNullOnDelete | 2026-06-28 | 将 image_fingerprint.upload_record_id 外键策略改为 ON DELETE SET NULL |
+| AddReturnReasonToUploadRecord | 2026-06-28 | 为 image_upload_record 添加 return_reason 字段（可空），用于教师审核退回时记录退回原因 |
 
 ## 已移除的表
 

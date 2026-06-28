@@ -275,6 +275,7 @@ message UploadRecordDto {
     string created_at = 6;
     string updated_at = 7;
     repeated int32 image_rotations = 8; // 每张图片的旋转角度（0, 90, 180, 270）
+    string return_reason = 9; // 教师退回原因（仅 Returned 状态由教师审核退回流程填写，其他场景为空）
 }
 
 message GetUploadRecordRequest {
@@ -335,6 +336,7 @@ message CreateReturnedRecordRequest {
   string student_id = 1;
   repeated ImageEntry image_entries = 2;
   string comments = 3;
+  string return_reason = 4; // 教师退回原因（透传写入 image_upload_record.return_reason）
 }
 
 message AppendImagesToRecordRequest {
@@ -379,6 +381,7 @@ message MarkUploadRecordAsReturnedRequest {
   string record_id = 1;
   string student_id = 2;
   string comments = 3;
+  string return_reason = 4; // 教师退回原因（透传写入 image_upload_record.return_reason）
 }
 
 message DeleteUploadRecordAfterReviewRequest {

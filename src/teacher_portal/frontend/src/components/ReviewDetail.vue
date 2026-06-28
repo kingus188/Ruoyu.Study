@@ -137,6 +137,29 @@
             </div>
           </div>
 
+          <!-- Return reason modal -->
+          <div v-if="showReturnModal" class="modal-overlay" @click.self="closeReturnModal">
+            <div class="modal-content">
+              <h3 class="modal-title">退回错题</h3>
+              <p class="modal-desc">
+                请填写退回原因，学生会在退回记录中看到该原因（必填）。
+              </p>
+              <textarea
+                v-model="returnReason"
+                class="modal-textarea"
+                placeholder="请输入退回原因"
+                rows="4"
+                maxlength="500"
+              ></textarea>
+              <div class="modal-actions">
+                <button class="modal-btn cancel" :disabled="isSubmitting" @click="closeReturnModal">取消</button>
+                <button class="modal-btn confirm" :disabled="isSubmitting || !returnReason.trim()" @click="submitReturn">
+                  {{ isSubmitting && submittingAction === 'reject' ? '处理中...' : '确认退回' }}
+                </button>
+              </div>
+            </div>
+          </div>
+
           <!-- Action buttons -->
           <div class="review-actions">
             <button
@@ -148,7 +171,7 @@
                 <line x1="18" y1="6" x2="6" y2="18"/>
                 <line x1="6" y1="6" x2="18" y2="18"/>
               </svg>
-              <span>{{ isSubmitting && submittingAction === 'reject' ? '处理中...' : '驳回' }}</span>
+              <span>{{ isSubmitting && submittingAction === 'reject' ? '处理中...' : '退回' }}</span>
             </button>
             <button
               class="action-btn confirm-btn"
@@ -217,6 +240,10 @@ const editRootCause = ref('')
 const showReanalyzeModal = ref(false)
 const reanalyzeNote = ref('')
 const isReanalyzing = ref(false) // 仅用于"提交中"按钮转圈；不阻塞 UI
+
+// 退回原因状态（FR-05: 退回时必填）
+const showReturnModal = ref(false)
+const returnReason = ref('')
 const reanalyzeJobStatus = ref<ReanalyzeJobUiStatus | null>(null)
 const reanalyzeJobError = ref<string | null>(null)
 
@@ -344,19 +371,22 @@ const openImagePreview = () => {
   showImagePreview.value = true
 }
 
-const submitReview = async (reviewStatus: number) => {
+const submitReview = async (reviewStatus: number, returnReasonText?: string) => {
   if (!detail.value || isSubmitting.value) return
 
   isSubmitting.value = true
   submittingAction.value = reviewStatus === 2 ? 'confirm' : 'reject'
 
   try {
-    const body = {
+    const body: Record<string, unknown> = {
       id: detail.value.id,
       reviewStatus,
       rootCause: editRootCause.value,
       grade: editGrade.value,
       subject: editSubject.value,
+    }
+    if (reviewStatus === 3) {
+      body.returnReason = returnReasonText ?? ''
     }
     const response = await apiFetch('/api/mistake/review-item', {
       method: 'POST',
@@ -365,7 +395,7 @@ const submitReview = async (reviewStatus: number) => {
     })
     const result = await response.json()
     if (result.success) {
-      showToast(reviewStatus === 2 ? '已确认' : '已驳回', 'success')
+      showToast(reviewStatus === 2 ? '已确认' : '已退回', 'success')
       emit('reviewed')
       emit('close')
     } else {
@@ -381,7 +411,28 @@ const submitReview = async (reviewStatus: number) => {
 }
 
 const handleConfirm = () => submitReview(2)
-const handleReject = () => submitReview(3)
+
+// FR-05: 退回时弹模态框要求填写退回原因，未填写不允许提交。
+const handleReject = () => {
+  showReturnModal.value = true
+  returnReason.value = ''
+}
+
+const closeReturnModal = () => {
+  if (isSubmitting.value) return
+  showReturnModal.value = false
+  returnReason.value = ''
+}
+
+const submitReturn = () => {
+  const reason = returnReason.value.trim()
+  if (!reason) {
+    showToast('退回原因不能为空', 'warning')
+    return
+  }
+  showReturnModal.value = false
+  void submitReview(3, reason)
+}
 
 const closeReanalyzeModal = () => {
   // Note: do NOT check isReanalyzing here. The cancel button is disabled

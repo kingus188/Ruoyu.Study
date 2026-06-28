@@ -1,4 +1,4 @@
-﻿# MarkUploadRecordAsReturned — 设计说明
+# MarkUploadRecordAsReturned — 设计说明
 
 ## 目录位置
 
@@ -21,7 +21,7 @@ src/services/ruoyu.student/docs/Integration/Mistake/MarkUploadRecordAsReturned/
 
 ## 推荐实现边界
 
-- `ruoyu.mistake` 只持有 `recordId`、`studentId`、`comments`
+- `ruoyu.mistake` 持有 `recordId`、`studentId`、`comments`，可选 `returnReason`
 - `ruoyu.student` 负责定位上传记录并执行状态变更
 - `StudentLearningGrpcServiceImpl.MarkUploadRecordAsReturned` 负责参数校验和调用
 - `ImageUploadDomainService.MarkUploadRecordAsReturnedAsync` 负责业务逻辑
@@ -32,7 +32,7 @@ src/services/ruoyu.student/docs/Integration/Mistake/MarkUploadRecordAsReturned/
 2. student 校验 `recordId` 格式和 `studentId` 非空
 3. student 通过 `GetByIdAndStudentIdAsync(id, studentId)` 校验归属
 4. student 检查记录状态，若为 Processing 则拒绝
-5. student 将状态设为 Returned，更新 comments 和 UpdatedAt
+5. student 将状态设为 Returned，更新 comments、return_reason（若提供）和 UpdatedAt
 6. student 返回 `success = true/false`
 
 ## 错误处理

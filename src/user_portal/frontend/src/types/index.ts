@@ -48,6 +48,7 @@ export interface RecordItem {
   grade?: string
   gradeName?: string
   comments?: string
+  returnReason?: string
   description?: string
   failReason?: string
   pdfUrl?: string

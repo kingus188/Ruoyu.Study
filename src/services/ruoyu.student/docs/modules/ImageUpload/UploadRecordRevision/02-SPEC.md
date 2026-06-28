@@ -13,8 +13,8 @@
 - [x] FR-03 能按 OSS 路径列表从记录中批量移除图片，移除后若图片为空则删除整条记录。
 - [x] FR-04 能把记录标记为 `UnderReview`，不允许在 `Processing` 状态下进行该操作以外的破坏性写入。
 - [x] FR-05 能重置记录状态并在目标为 `Pending` 时重新入队分析队列。
-- [x] FR-06 能把记录标记为 `Returned` 并更新 `Comments`；`Processing` 状态下不能标记退回。
-- [x] FR-07 能直接创建状态为 `Returned` 的退回记录（用于数据迁移或管理员补救流程）。
+- [x] FR-06 能把记录标记为 `Returned` 并更新 `Comments` 与 `ReturnReason`；`Processing` 状态下不能标记退回。
+- [x] FR-07 能直接创建状态为 `Returned` 的退回记录（用于数据迁移或管理员补救流程），支持携带 `returnReason` 写入 `ReturnReason` 字段。
 - [x] FR-08 能在审核完成后清理空记录：若记录没有剩余图片则删除，否则保留并返回 false。
 - [x] FR-09 能旋转图片（0/90/180/270 度），旋转后重新上传、重建指纹、更新记录。
 
@@ -25,8 +25,8 @@
 - AC-FR-03：`RemoveImagesFromRecordAsync` 若移除路径覆盖全部图片，`RecordDeleted == true`；否则返回剩余计数且 OSS 路径被移除。
 - AC-FR-04：`MarkUploadRecordUnderReviewAsync` 返回 true 后，再按 id 读取应得到 `Status == (int)UploadStatus.UnderReview`。
 - AC-FR-05：`ResetUploadRecordStatusAsync` 把状态重置为 `Pending` 后，应触发一次 `IUploadAnalysisQueue.Enqueue(id)`。
-- AC-FR-06：把处于 `Processing` 的记录调用 `MarkUploadRecordAsReturnedAsync` 返回 `false`；非 `Processing` 状态调用返回 `true` 且 `Status` 变为 `Returned`，`Comments` 与入参一致。
-- AC-FR-07：`CreateReturnedRecordAsync` 返回 `Success == true`，`Record.Status == (int)UploadStatus.Returned`，且指纹表写入对应条数。
+- AC-FR-06：把处于 `Processing` 的记录调用 `MarkUploadRecordAsReturnedAsync` 返回 `false`；非 `Processing` 状态调用返回 `true` 且 `Status` 变为 `Returned`，`Comments` 与入参一致，`ReturnReason` 与入参一致（若提供）。
+- AC-FR-07：`CreateReturnedRecordAsync` 返回 `Success == true`，`Record.Status == (int)UploadStatus.Returned`，`Record.ReturnReason` 与入参一致，且指纹表写入对应条数。
 - AC-FR-08：`DeleteUploadRecordAfterReviewAsync` 当记录仍有图片时返回 `false` 且保留；无图片或记录不存在返回 `true`。
 - AC-FR-09：调用 `RotateUploadImageAsync(id, studentId, 0, 90)` 成功后，图片路径被重新上传、旧指纹被删除、新指纹被写入；非 0/90/180/270 度旋转返回 `false`，越界索引返回 `false`，错误的 studentId 返回 `false`。
 

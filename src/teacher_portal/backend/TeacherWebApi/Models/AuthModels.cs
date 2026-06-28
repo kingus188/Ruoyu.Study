@@ -205,6 +205,7 @@ public class ReviewMistakeItemRequest
     public string? RootCause { get; set; }
     public int? Grade { get; set; }
     public int? Subject { get; set; }
+    public string? ReturnReason { get; set; }
 }
 
 public class ReanalyzeMistakeRequest

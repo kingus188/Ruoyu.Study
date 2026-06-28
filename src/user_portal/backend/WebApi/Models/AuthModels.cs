@@ -175,6 +175,7 @@ public class UploadRecordItem
     public string? Description { get; set; }
     public string? FailReason { get; set; }
     public string? Comments { get; set; }
+    public string? ReturnReason { get; set; }
     public string RecordType { get; set; } = "upload";
     public List<string> ThumbnailUrls { get; set; } = new();
     public List<string> ImageUrls { get; set; } = new();
@@ -242,6 +243,7 @@ public class PendingItem
     public List<string> ImageUrls { get; set; } = new();
     public string? FailReason { get; set; }
     public string? Comments { get; set; }
+    public string? ReturnReason { get; set; }
     public string? Title { get; set; }
     public string? TaskType { get; set; }
     public string? PdfUrl { get; set; }

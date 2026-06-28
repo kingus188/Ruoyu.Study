@@ -478,7 +478,8 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         var result = await _imageUploadService.CreateReturnedRecordAsync(
             request.StudentId,
             imageEntries,
-            request.Comments).ConfigureAwait(false);
+            request.Comments,
+            request.ReturnReason).ConfigureAwait(false);
 
         return BuildUploadImagesResponse(result);
     }
@@ -531,7 +532,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
             throw new RpcException(new Status(StatusCode.InvalidArgument, "StudentId is required"));
 
         var success = await _imageUploadService.MarkUploadRecordAsReturnedAsync(
-            recordId, request.StudentId, request.Comments).ConfigureAwait(false);
+            recordId, request.StudentId, request.Comments, request.ReturnReason).ConfigureAwait(false);
 
         return new BoolResponse
         {
@@ -787,6 +788,7 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
             ImageEntries = { record.ImagePaths.Select(entry => new ImageEntry { Path = entry.Path, Type = entry.Type }) },
             ImageRotations = { record.ImageRotations },
             Comments = record.Comments ?? string.Empty,
+            ReturnReason = record.ReturnReason ?? string.Empty,
             CreatedAt = record.CreatedAt == DateTimeOffset.MinValue ? string.Empty : record.CreatedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"),
             UpdatedAt = record.UpdatedAt.HasValue ? record.UpdatedAt.Value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'") : string.Empty
         };

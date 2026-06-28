@@ -27,6 +27,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions),
             ImageRotations = JsonSerializer.Serialize(model.ImageRotations, JsonOptions),
             Comments = model.Comments,
+            ReturnReason = model.ReturnReason,
             CreatedAt = model.CreatedAt,
             UpdatedAt = model.UpdatedAt,
             Version = 0
@@ -128,6 +129,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
         entity.ImagePaths = JsonSerializer.Serialize(model.ImagePaths, JsonOptions);
         entity.ImageRotations = JsonSerializer.Serialize(model.ImageRotations, JsonOptions);
         entity.Comments = model.Comments;
+        entity.ReturnReason = model.ReturnReason;
         entity.UpdatedAt = model.UpdatedAt;
         entity.Version = model.Version + 1;
 
@@ -144,6 +146,7 @@ public class ImageUploadRecordRepository : IImageUploadRecordRepository
             ImagePaths = ParseImagePaths(entity.ImagePaths),
             ImageRotations = ParseImageRotations(entity.ImageRotations),
             Comments = entity.Comments,
+            ReturnReason = entity.ReturnReason,
             CreatedAt = entity.CreatedAt,
             UpdatedAt = entity.UpdatedAt,
             Version = entity.Version

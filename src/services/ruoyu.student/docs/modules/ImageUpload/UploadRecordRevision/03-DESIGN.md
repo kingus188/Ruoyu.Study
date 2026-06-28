@@ -1,4 +1,4 @@
-﻿# UploadRecordRevision — 设计说明 (DESIGN)
+# UploadRecordRevision — 设计说明 (DESIGN)
 
 ## 本功能在项目中的目录与文件结构
 
@@ -82,6 +82,7 @@ public class ImageUploadRecordModel
     public int Status { get; set; }
     public List<string> ImagePaths { get; set; } = new();
     public string? Comments { get; set; }
+    public string? ReturnReason { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? UpdatedAt { get; set; }
     public int Version { get; set; }
@@ -111,13 +112,13 @@ public async Task<bool> MarkUploadRecordUnderReviewAsync(Guid id, string student
 public async Task<bool> ResetUploadRecordStatusAsync(
     Guid id, string studentId, UploadStatus targetStatus);
 
-// 标记为退回并设置备注
+// 标记为退回并设置备注与退回原因
 public async Task<bool> MarkUploadRecordAsReturnedAsync(
-    Guid id, string studentId, string comments);
+    Guid id, string studentId, string comments, string? returnReason = null);
 
 // 创建状态为 Returned 的记录（管理员补救/迁移场景）
 public async Task<UploadImagesResult> CreateReturnedRecordAsync(
-    string studentId, List<string> imagePaths, string comments);
+    string studentId, List<string> imagePaths, string comments, string? returnReason = null);
 
 // 审核后清理：空记录才删除
 public async Task<bool> DeleteUploadRecordAfterReviewAsync(

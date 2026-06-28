@@ -69,6 +69,7 @@ public class UploadRecordController : ControllerBase
                     Status = statusStr,
                     CreatedAt = record.CreatedAt,
                     Comments = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
+                    ReturnReason = string.IsNullOrWhiteSpace(record.ReturnReason) ? null : record.ReturnReason,
                     ImageCount = record.ImageEntries.Count,
                 };
 
@@ -221,6 +222,7 @@ public class UploadRecordController : ControllerBase
                         CreatedAt = record.CreatedAt,
                         ImageCount = record.ImageEntries.Count,
                         Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
+                        ReturnReason = string.IsNullOrWhiteSpace(record.ReturnReason) ? null : record.ReturnReason,
                         FailReason = null, // Failed status removed
                     };
 
@@ -265,6 +267,7 @@ public class UploadRecordController : ControllerBase
                         CreatedAt = record.CreatedAt,
                         ImageCount = record.ImageEntries.Count,
                         Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
+                        ReturnReason = string.IsNullOrWhiteSpace(record.ReturnReason) ? null : record.ReturnReason,
                         FailReason = null, // Failed status removed
                     };
 
@@ -343,6 +346,7 @@ public class UploadRecordController : ControllerBase
                 CreatedAt = record.CreatedAt,
                 ImageCount = record.ImageEntries.Count,
                 Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
+                ReturnReason = string.IsNullOrWhiteSpace(record.ReturnReason) ? null : record.ReturnReason,
                 FailReason = null, // Failed status removed
             };
 

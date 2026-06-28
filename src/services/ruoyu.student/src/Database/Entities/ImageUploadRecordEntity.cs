@@ -25,6 +25,9 @@ public class ImageUploadRecordEntity
     [Column("comments")]
     public string? Comments { get; set; }
 
+    [Column("return_reason")]
+    public string? ReturnReason { get; set; }
+
     [Column("created_at")]
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 

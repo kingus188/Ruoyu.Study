@@ -381,7 +381,11 @@ public class MistakeController : ControllerBase
             return BadRequest(new { success = false, message = "缺少错题ID" });
 
         if (request.ReviewStatus != 2 && request.ReviewStatus != 3)
-            return BadRequest(new { success = false, message = "审核结果只能是确认(2)或驳回(3)" });
+            return BadRequest(new { success = false, message = "审核结果只能是确认(2)或退回(3)" });
+
+        // FR-05: Return reason is required when rejecting (ReviewStatus == 3).
+        if (request.ReviewStatus == 3 && string.IsNullOrWhiteSpace(request.ReturnReason))
+            return BadRequest(new { success = false, message = "退回原因不能为空" });
 
         var teacherSubjects = GetTeacherSubjects();
         if (teacherSubjects.Count == 0)
@@ -425,6 +429,7 @@ public class MistakeController : ControllerBase
                 RootCause = request.RootCause ?? string.Empty,
                 Grade = request.Grade ?? 0,
                 Subject = request.Subject ?? 0,
+                ReturnReason = request.ReturnReason ?? string.Empty,
             };
 
             var grpcResponse = await _mistakeClient.ReviewMistakeItemAsync(

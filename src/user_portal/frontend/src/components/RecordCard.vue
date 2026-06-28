@@ -184,7 +184,7 @@ const getRecordDesc = (record: RecordItem): string => {
   }
   if (record.status === 'processing') return '图片正在处理，请稍后查看结果'
   if (record.status === 'failed') return '图片质量不佳或无法识别，建议重新上传'
-  if (record.status === 'returned') return record.comments || '教师已退回此记录，请重新上传'
+  if (record.status === 'returned') return record.returnReason || '教师已退回此记录，请重新上传'
   if (record.type === 'homework' && record.homeworkInfo?.teacherComment) {
     return `评语：${record.homeworkInfo.teacherComment}`
   }

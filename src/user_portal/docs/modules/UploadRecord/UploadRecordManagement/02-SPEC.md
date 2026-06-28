@@ -17,6 +17,7 @@
 - [ ] FR-07：再次提交已退回的上传记录
 - [ ] FR-08：批量查询上传记录状态
 - [ ] FR-09：详情页前校验记录存在性
+- [ ] FR-10：上传记录详情/列表响应包含 `returnReason` 字段（来自 student 服务 `image_upload_record.return_reason`，可空）；前端在记录状态为 `returned` 时展示 `returnReason` 而非 `comments`，避免把退回原因与错题根因混淆
 
 ## 详细的验收标准
 
@@ -135,6 +136,20 @@
 - **And** 前端将该记录从列表中移除
 - **And** 前端关闭详情抽屉
 - **And** totalCount 减 1
+
+### AC-FR-10：退回记录展示退回原因
+
+- **Given** 记录状态为 `returned` 且 `returnReason` 非空
+- **When** 前端渲染记录卡片 / 记录详情
+- **Then** 展示 `returnReason`（教师退回原因），**不**展示 `comments`（避免与错题根因混淆）
+
+- **Given** 记录状态为 `returned` 但 `returnReason` 为空（历史数据）
+- **When** 前端渲染记录卡片 / 记录详情
+- **Then** 回退展示兜底文案"教师已退回此记录，请重新上传"，不展示 `comments`
+
+- **Given** 记录状态非 `returned`
+- **When** 前端渲染记录卡片 / 记录详情
+- **Then** `returnReason` 不展示（即使有值）
 
 ## 非功能需求
 

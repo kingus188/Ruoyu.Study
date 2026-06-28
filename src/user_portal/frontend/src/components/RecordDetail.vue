@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <BaseDrawer :visible="visible" max-width="520px" drawer-class="detail-drawer" @close="handleClose">
     <template #header>
       <CloseButton variant="floating" @click="handleClose" />
@@ -178,7 +178,8 @@
             </div>
           </div>
 
-          <p v-if="displayRecord.comments" class="detail-comments">{{ displayRecord.comments }}</p>
+          <p v-if="displayRecord.status === 'returned' && displayRecord.returnReason" class="detail-comments">{{ displayRecord.returnReason }}</p>
+          <p v-else-if="displayRecord.comments" class="detail-comments">{{ displayRecord.comments }}</p>
 
           <div class="detail-tags">
             <span v-if="displayRecord.subject" class="tag">{{ displayRecord.subject }}</span>

@@ -26,7 +26,7 @@ src/teacher_portal/frontend/src/
 │   ├── CloseButton.vue              # 关闭按钮
 │   ├── ImagePreview.vue             # 图片预览（支持缩放/拖拽/多图切换）
 │   ├── RecordCard.vue               # 错题记录卡片
-│   ├── ReviewDetail.vue             # 单条审核详情（含根因查看/编辑、确认/驳回）
+│   ├── ReviewDetail.vue             # 单条审核详情（含根因查看/编辑、确认/退回）
 │   ├── ConfirmDialog.vue            # 确认对话框
 │   ├── ToastDisplay.vue             # 全局 Toast 显示
 │   ├── RecordDetail.vue             # 错题详情抽屉（含 AI 重新分析根因）
@@ -134,7 +134,7 @@ src/teacher_portal/frontend/src/
 | 查看根因分析 | 显示 AI 生成的错误根因（纯文本），教师可编辑 |
 | 编辑学科/年级 | 详情页可修改学科和年级 |
 | 确认错题 | 点击"确认"按钮，调用 `POST /api/mistake/review-item` |
-| 驳回错题 | 点击"驳回"按钮，调用 `POST /api/mistake/review-item`（status=3） |
+| 退回错题 | 点击"退回"按钮，弹出退回原因模态框，填写后调用 `POST /api/mistake/review-item`（status=3，含 returnReason） |
 | 科目筛选 | 按教师负责的科目筛选待审核错题 |
 
 **审核详情页布局（ReviewDetail）**：
@@ -159,7 +159,7 @@ src/teacher_portal/frontend/src/
 │  └──────────────────────────────────────────────────┘   │
 │                                                          │
 │  ┌──────────────┐  ┌──────────────┐                     │
-│  │  [驳回]       │  │  [确认]       │                     │
+│  │  [退回]       │  │  [确认]       │                     │
 │  └──────────────┘  └──────────────┘                     │
 └─────────────────────────────────────────────────────────┘
 ```
@@ -221,7 +221,7 @@ src/teacher_portal/frontend/src/
 | `/api/auth/sso` | POST | SSO 登录（接收 refreshToken） |
 | `/api/auth/me` | GET | 获取当前用户信息 |
 | `/api/mistake/pending-items` | GET | 获取待审核错题条目列表 |
-| `/api/mistake/review-item` | POST | 单条审核（确认/驳回，含 root_cause） |
+| `/api/mistake/review-item` | POST | 单条审核（确认/退回，含 root_cause；退回时必填 returnReason） |
 | `/api/mistake/{id}/reanalyze` | POST | AI 重新分析根因（body: teacherDescription，query: studentId） |
 | `/api/mistake/{id}` | GET | 获取单条错题详情（含 root_cause） |
 | `/api/mistake/list` | GET | 获取学生已确认错题列表 |

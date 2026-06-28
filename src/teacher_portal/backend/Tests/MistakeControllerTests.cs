@@ -97,6 +97,67 @@ public class MistakeControllerTests : TestBase
     }
 
     [Fact]
+    public async Task ReviewItem_WithRejectAndEmptyReturnReason_ShouldReturnBadRequest()
+    {
+        // FR-05: return reason is required when rejecting (ReviewStatus == 3).
+        var request = new Models.ReviewMistakeItemRequest { Id = "item-1", ReviewStatus = 3, ReturnReason = "" };
+
+        var result = await _controller.ReviewItem(request, CancellationToken.None) as BadRequestObjectResult;
+
+        result.Should().NotBeNull();
+        result.StatusCode.Should().Be(400);
+
+        // gRPC must NOT be called when validation fails.
+        _mockMistakeClient.Verify(
+            c => c.ReviewMistakeItemAsync(
+                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task ReviewItem_WithRejectAndWhitespaceReturnReason_ShouldReturnBadRequest()
+    {
+        var request = new Models.ReviewMistakeItemRequest { Id = "item-1", ReviewStatus = 3, ReturnReason = "   " };
+
+        var result = await _controller.ReviewItem(request, CancellationToken.None) as BadRequestObjectResult;
+
+        result.Should().NotBeNull();
+        result.StatusCode.Should().Be(400);
+    }
+
+    [Fact]
+    public async Task ReviewItem_WithRejectAndReturnReason_ShouldPassReturnReasonToGrpc()
+    {
+        var request = new Models.ReviewMistakeItemRequest
+        {
+            Id = "item-1",
+            ReviewStatus = 3,
+            RootCause = "图片不清晰",
+            ReturnReason = "图片模糊，请重新拍摄"
+        };
+
+        SetupReviewMistakeItemMock(Success: true, SourceUploadId: "upload-1", StudentId: "student-1");
+
+        var result = await _controller.ReviewItem(request, CancellationToken.None) as OkObjectResult;
+
+        result.Should().NotBeNull();
+
+        _mockMistakeClient.Verify(
+            c => c.ReviewMistakeItemAsync(
+                It.Is<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(r =>
+                    r.Id == "item-1" &&
+                    r.ReviewStatus == ReviewStatus.Rejected &&
+                    r.ReturnReason == "图片模糊，请重新拍摄"),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
     public async Task PendingItems_WithNoTeacherSubjects_ShouldReturnEmptyList()
     {
         SetupQueryParams(new Dictionary<string, string>());
@@ -828,7 +889,7 @@ public class MistakeControllerTests : TestBase
     [Fact]
     public async Task ReviewItem_WithRejectStatus_ShouldDeleteItemAndMarkUploadAsReturned()
     {
-        var request = new Models.ReviewMistakeItemRequest { Id = "item-1", ReviewStatus = 3, RootCause = "图片不清晰" };
+        var request = new Models.ReviewMistakeItemRequest { Id = "item-1", ReviewStatus = 3, RootCause = "图片不清晰", ReturnReason = "图片模糊，请重新拍摄" };
 
         SetupReviewMistakeItemMock(Success: true, SourceUploadId: "upload-1", StudentId: "student-1");
 
@@ -902,7 +963,7 @@ public class MistakeControllerTests : TestBase
     [Fact]
     public async Task ReviewItem_WithRejectAndEmptySourceUploadId_ShouldNotMarkUploadAsReturned()
     {
-        var request = new Models.ReviewMistakeItemRequest { Id = "item-2", ReviewStatus = 3 };
+        var request = new Models.ReviewMistakeItemRequest { Id = "item-2", ReviewStatus = 3, ReturnReason = "图片模糊" };
 
         _mockMistakeClient
             .Setup(c => c.ReviewMistakeItemAsync(
@@ -963,7 +1024,7 @@ public class MistakeControllerTests : TestBase
     [Fact]
     public async Task ReviewItem_WithRejectAndMarkReturnedFailure_ShouldStillReturnSuccess()
     {
-        var request = new Models.ReviewMistakeItemRequest { Id = "item-3", ReviewStatus = 3 };
+        var request = new Models.ReviewMistakeItemRequest { Id = "item-3", ReviewStatus = 3, ReturnReason = "图片模糊" };
 
         _mockMistakeClient
             .Setup(c => c.ReviewMistakeItemAsync(

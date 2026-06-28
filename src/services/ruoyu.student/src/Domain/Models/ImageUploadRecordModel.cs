@@ -16,6 +16,7 @@ public class ImageUploadRecordModel
     public int Status { get; set; }
     public List<ImagePathEntry> ImagePaths { get; set; } = new();
     public string? Comments { get; set; }
+    public string? ReturnReason { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? UpdatedAt { get; set; }
     public int Version { get; set; }

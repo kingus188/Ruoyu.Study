@@ -15,7 +15,8 @@
 | status | INT | NOT NULL | 状态：1=Pending, 2=Processing, 5=Returned |
 | image_paths | TEXT | NOT NULL, DEFAULT '[]' | 图片条目，JSON 数组，每项包含 `path`（OSS 路径）和 `type`（"mistake" 或 "homework"） |
 | image_rotations | TEXT | DEFAULT '[]' | 图片旋转角度，JSON 数组 |
-| comments | TEXT | | 用户备注 |
+| comments | TEXT | | 用户备注（学生上传时填写，或系统记录） |
+| return_reason | TEXT | NULL | 教师退回原因。仅当记录状态为 Returned 且由教师审核退回流程创建/标记时填写；其他场景为 NULL。学生端在 Returned 状态下展示此字段而非 `comments`，避免与错题根因混淆 |
 | version | INT | NOT NULL, DEFAULT 0 | 乐观锁版本号（IsConcurrencyToken） |
 | created_at | TIMESTAMPTZ | NOT NULL | 记录创建时间 |
 | updated_at | TIMESTAMPTZ | | 最后更新时间 |
@@ -46,4 +47,4 @@
 
 ## 被引用关系
 
-- `image_fingerprint.upload_record_id` → 本表 `id`（CASCADE DELETE）
+- `image_fingerprint.upload_record_id` → 本表 `id`（ON DELETE SET NULL，指纹保留供懒验证/对账任务清理）
