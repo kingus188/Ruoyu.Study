@@ -70,7 +70,7 @@
 |----|--------|--------|
 | 1 | 待审核 | PENDING_REVIEW |
 | 2 | 已确认 | CONFIRMED |
-| 3 | 已驳回 | REJECTED |
+| 3 | 已退回 | REJECTED |
 
 源码：`Constants/ReviewStatusConstants.cs`
 

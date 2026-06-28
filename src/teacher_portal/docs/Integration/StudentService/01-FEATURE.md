@@ -10,7 +10,7 @@
 |------|------|------|------|
 | StudentManagementGrpcService.GetStudentsByIdentityAccountId | 出 | gRPC | 获取教师关联的学生列表 |
 | StudentManagementGrpcService.SetDefaultStudent | 出 | gRPC | 设置默认学生 |
-| StudentLearningGrpcService.MarkUploadRecordAsReturned | 出 | gRPC | 驳回后标记上传记录为已退回 |
+| StudentLearningGrpcService.MarkUploadRecordAsReturned | 出 | gRPC | 退回后标记上传记录为已退回 |
 | StudentLearningGrpcService.RemoveImagesFromRecord | 出 | gRPC | 确认审核后移除已处理图片 |
 | StudentLearningGrpcService.DeleteUploadRecordAfterReview | 出 | gRPC | 审核完成后删除上传记录 |
 

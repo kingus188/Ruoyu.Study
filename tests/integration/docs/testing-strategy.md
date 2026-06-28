@@ -270,7 +270,7 @@ dotnet build tests/integration/Ruoyu.Study.IntegrationTests.sln --configuration 
 > **E2E 与 UT 职责划分**：E2E 01-04 的业务逻辑虽已被 UT 覆盖，但 E2E 保留用于验证真实跨服务编排（gRPC 通信、真实 OSS 迁移、真实 DB 状态流转），这是 UT 用 Mock 无法替代的。原 E2E 文档 05/06 仅为文档无脚本且逻辑已被 UT 完整覆盖，已删除。
 
 1. **手动分配**: [01-manual-assignment.md](./e2e/01-manual-assignment.md) — 管理员手动分配 + 教师审核通过
-2. **错题拒绝流程**: [02-mistake-rejection.md](./e2e/02-mistake-rejection.md) — 教师驳回错题
+2. **错题拒绝流程**: [02-mistake-rejection.md](./e2e/02-mistake-rejection.md) — 教师退回错题
 3. **多图上传**: [03-multi-image-mistake.md](./e2e/03-multi-image-mistake.md) — 多图上传 → 单错题项
 4. **多学科教师**: [04-multi-subject-teacher.md](./e2e/04-multi-subject-teacher.md) — 多学科教师筛选
 

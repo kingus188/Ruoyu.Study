@@ -8,7 +8,7 @@ public static class ReviewStatusConstants
 
     public static readonly Dictionary<int, string> DisplayNames = new()
     {
-        { Pending, "待审核" }, { Confirmed, "已确认" }, { Rejected, "已驳回" }
+        { Pending, "待审核" }, { Confirmed, "已确认" }, { Rejected, "已退回" }
     };
 
     public static readonly Dictionary<int, string> EnglishNames = new()

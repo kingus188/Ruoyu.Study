@@ -9,14 +9,14 @@
 | INT-03 | Identity Service | HTTP /api/gateway/users/batch | 出 | HTTP | 批量获取用户信息 |
 | INT-04 | Student Service | StudentManagementGrpcService.GetStudentsByIdentityAccountId | 出 | gRPC | 获取教师关联的学生列表 |
 | INT-05 | Student Service | StudentManagementGrpcService.SetDefaultStudent | 出 | gRPC | 设置默认学生 |
-| INT-06 | Student Service | StudentLearningGrpcService.MarkUploadRecordAsReturned | 出 | gRPC | 驳回后标记上传记录为已退回 |
+| INT-06 | Student Service | StudentLearningGrpcService.MarkUploadRecordAsReturned | 出 | gRPC | 退回后标记上传记录为已退回 |
 | INT-07 | Student Service | StudentLearningGrpcService.RemoveImagesFromRecord | 出 | gRPC | 确认审核后从上传记录移除已处理图片 |
 | INT-08 | Student Service | StudentLearningGrpcService.DeleteUploadRecordAfterReview | 出 | gRPC | 审核完成后删除上传记录 |
 | INT-09 | Mistake Service | MistakeGrpcService.GetPendingReviewUploads | 出 | gRPC | 获取待审核上传记录列表 |
 | INT-10 | Mistake Service | MistakeGrpcService.GetMistakeItemsByUpload | 出 | gRPC | 获取上传记录下的错题条目 |
 | INT-11 | Mistake Service | MistakeGrpcService.GetMistakeItem | 出 | gRPC | 获取单条错题详情 |
 | INT-12 | Mistake Service | MistakeGrpcService.GetMistakeItemList | 出 | gRPC | 获取学生错题列表 |
-| INT-13 | Mistake Service | MistakeGrpcService.ReviewMistakeItem | 出 | gRPC | 审核错题条目（确认/驳回） |
+| INT-13 | Mistake Service | MistakeGrpcService.ReviewMistakeItem | 出 | gRPC | 审核错题条目（确认/退回） |
 | INT-14 | Mistake Service | MistakeGrpcService.DeleteMistakeItem | 出 | gRPC | 删除错题条目 |
 | INT-15 | Mistake Service | MistakeGrpcService.AddMistakeItem | 出 | gRPC | 添加错题条目 |
 | INT-16 | Mistake Service | MistakeGrpcService.CompleteUploadReview | 出 | gRPC | 完成上传记录的审核 |

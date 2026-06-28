@@ -27,7 +27,7 @@
 
 ## ReviewMistakeItem (gRPC)
 
-- **请求**：id, reviewStatus (2=确认/3=驳回), reviewerId, reviewComment, subject, grade
+- **请求**：id, reviewStatus (2=确认/3=退回), reviewerId, reviewComment, subject, grade
 - **响应**：success, sourceUploadId, studentId, removedImagePaths[]
 - **失败**：记录为失败 ID，继续处理
 

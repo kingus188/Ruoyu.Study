@@ -8,7 +8,7 @@ from lib.test_helpers import *
 
 t = TestResult()
 
-print("=== E2E 测试: 教师驳回错题 ===\n")
+print("=== E2E 测试: 教师退回错题 ===\n")
 
 print("Step 0: 清理数据...")
 clean_all()
@@ -72,9 +72,9 @@ if not mistake_items:
 mistake_item_id = mistake_items[0]['id']
 print(f"  错题 ID: {mistake_item_id}")
 
-print("\nStep 8: 教师驳回错题（驳回后自动删除错题 + 退回上传记录）...")
+print("\nStep 8: 教师退回错题（退回后自动删除错题 + 退回上传记录）...")
 reject_result = review_mistake(teacher_token, mistake_item_id, status=3, comment="不是错题")
-t.check("驳回成功", reject_result.get('success') if reject_result else False, True)
+t.check("退回成功", reject_result.get('success') if reject_result else False, True)
 
 time.sleep(2)
 

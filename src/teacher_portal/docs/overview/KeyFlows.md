@@ -70,9 +70,9 @@ Teacher Frontend     Teacher Portal        Mistake Service     Student Service
 - Teacher Portal 调用 Student Service 移除已处理图片并删除上传记录
 - Student Service 调用失败仅记录 Warning，不阻塞主流程
 
-## 流程 3：教师驳回错题
+## 流程 3：教师退回错题
 
-触发条件：教师驳回一条错题
+触发条件：教师退回一条错题
 参与服务：Teacher Portal → Mistake Service, Student Service
 
 ```
@@ -106,6 +106,6 @@ Teacher Frontend     Teacher Portal        Mistake Service     Student Service
 ```
 
 关键点：
-- 驳回后删除错题条目
+- 退回后删除错题条目
 - 检查该上传记录下是否还有剩余条目
 - 如果没有剩余条目，标记上传记录为已退回，通知学生重新提交

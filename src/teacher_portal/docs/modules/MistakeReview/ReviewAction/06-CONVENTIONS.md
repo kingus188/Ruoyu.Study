@@ -3,7 +3,7 @@
 ## 命名约定
 
 - 路由：/api/mistake/review-item
-- reviewStatus：2=确认, 3=驳回
+- reviewStatus：2=确认, 3=退回
 
 ## 日志和安全要求
 

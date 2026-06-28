@@ -21,7 +21,7 @@ tests/integration/                          # 集成测试基础设施
 │   │   └── test_helpers.py      # 通用函数（登录、上传、审核、DB查询等）
 │   ├── setup-test-data.py       # 测试数据设置
 │   ├── 01-manual-assignment.py  # 管理员手动分配 + 教师审核
-│   ├── 02-mistake-rejection.py  # 教师驳回错题
+│   ├── 02-mistake-rejection.py  # 教师退回错题
 │   ├── 03-multi-image-mistake.py  # 多图上传 → 单错题项
 │   └── 04-multi-subject-teacher.py  # 多学科教师筛选
 ├── fixtures/                    # 测试固定数据（图片等）
@@ -181,7 +181,7 @@ done
 # 管理员手动分配错题 + 教师审核通过
 python3 tests/integration/e2e/01-manual-assignment.py
 
-# 教师驳回错题
+# 教师退回错题
 python3 tests/integration/e2e/02-mistake-rejection.py
 
 # 多图上传 → 单错题项
@@ -270,7 +270,7 @@ MockIdentity 签发的 JWT：
 | `register_teacher(user_id, ...)` | 注册教师（自动更新科目） |
 | `upload_image(token, student_id, fixture)` | 上传测试图片，返回 record_id |
 | `assign_mistake(record_id, ...)` | 管理员分配错题 |
-| `review_mistake(token, item_id, status, comment)` | 教师审核错题（2=确认, 3=驳回） |
+| `review_mistake(token, item_id, status, comment)` | 教师审核错题（2=确认, 3=退回） |
 | `complete_review(token, upload_id)` | 完成审核（仅审核通过时调用） |
 | `get_review_detail(token, upload_id)` | 获取审核详情 |
 | `get_pending_reviews(token, ...)` | 获取待审核列表 |
@@ -307,10 +307,10 @@ sqlite3 src/services/ruoyu.mistake/src/Host/data/mistake.db "SELECT * FROM mista
 2. 教师审核确认 → `review_mistake(status=2)` → 错题状态变为 Confirmed(2)
 3. 完成审核 → `complete_review()` → 触发图片迁移 + 删除上传记录
 
-### 审核驳回流程
+### 审核退回流程
 1. 管理员分配错题 → `assign_mistake()` → 错题状态变为 PendingReview(1)
-2. 教师审核驳回 → `review_mistake(status=3)` → **自动删除错题 + 退回上传记录**
-3. **不需要**调用 `complete_review()`（驳回时已自动处理）
+2. 教师审核退回 → `review_mistake(status=3)` → **自动删除错题 + 退回上传记录**
+3. **不需要**调用 `complete_review()`（退回时已自动处理）
 
 ### 上传记录状态码
 
@@ -320,7 +320,7 @@ sqlite3 src/services/ruoyu.mistake/src/Host/data/mistake.db "SELECT * FROM mista
 | 2 | 上传中 |
 | 3 | 已上传 |
 | 4 | 已处理 |
-| 5 | 已退回（驳回后） |
+| 5 | 已退回（退回后） |
 
 ### 错题审核状态码
 
@@ -329,7 +329,7 @@ sqlite3 src/services/ruoyu.mistake/src/Host/data/mistake.db "SELECT * FROM mista
 | 0 | 未指定 |
 | 1 | 待审核 |
 | 2 | 已确认 |
-| 3 | 已驳回 |
+| 3 | 已退回 |
 
 ### 图片上传注意事项
 

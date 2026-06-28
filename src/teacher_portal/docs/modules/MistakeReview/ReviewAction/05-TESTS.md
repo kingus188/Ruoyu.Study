@@ -16,7 +16,7 @@
 - **Then**：返回 400
 
 ### UT-03 ReviewItem_WithRejectStatus_ShouldDeleteItemAndMarkUploadAsReturned
-- **Given**：驳回成功，无剩余条目
+- **Given**：退回成功，无剩余条目
 - **When**：调用 ReviewItem (reviewStatus=3)
 - **Then**：调用 DeleteMistakeItem 和 MarkUploadRecordAsReturned
 
@@ -26,12 +26,12 @@
 - **Then**：调用 RemoveImagesFromRecord 和 DeleteUploadRecordAfterReview
 
 ### UT-05 ReviewItem_WithRejectAndEmptySourceUploadId_ShouldNotMarkUploadAsReturned
-- **Given**：驳回成功但 sourceUploadId 为空
+- **Given**：退回成功但 sourceUploadId 为空
 - **When**：调用 ReviewItem (reviewStatus=3)
 - **Then**：不调用 MarkUploadRecordAsReturned
 
 ### UT-06 ReviewItem_WithRejectAndMarkReturnedFailure_ShouldStillReturnSuccess
-- **Given**：驳回成功但 MarkUploadRecordAsReturned 抛出异常
+- **Given**：退回成功但 MarkUploadRecordAsReturned 抛出异常
 - **When**：调用 ReviewItem (reviewStatus=3)
 - **Then**：仍返回 success
 
@@ -75,21 +75,21 @@
 - **Then**：记录错误日志，仍返回 success=true
 
 ### UT-14 ReviewItem_Reject_NoRemainingItems_ShouldDeleteItemAndMarkUploadReturned
-- **Given**：驳回成功，该上传记录下无剩余待审核条目，sourceUploadId 非空
+- **Given**：退回成功，该上传记录下无剩余待审核条目，sourceUploadId 非空
 - **When**：调用 ReviewItem (reviewStatus=3)
 - **Then**：调用 DeleteMistakeItem，调用 MarkUploadRecordAsReturned，返回 success=true
 
 ### UT-15 ReviewItem_Reject_HasRemainingItems_ShouldNotMarkUploadReturned
-- **Given**：驳回成功，该上传记录下仍有其他待审核条目
+- **Given**：退回成功，该上传记录下仍有其他待审核条目
 - **When**：调用 ReviewItem (reviewStatus=3)
 - **Then**：调用 DeleteMistakeItem，不调用 MarkUploadRecordAsReturned
 
 ### UT-16 ReviewItem_Reject_EmptySourceUploadId_ShouldNotMarkUploadReturned
-- **Given**：驳回成功，但 sourceUploadId 为空
+- **Given**：退回成功，但 sourceUploadId 为空
 - **When**：调用 ReviewItem (reviewStatus=3)
 - **Then**：调用 DeleteMistakeItem，不调用 MarkUploadRecordAsReturned
 
 ### UT-17 ReviewItem_Reject_MarkReturnedFails_ShouldStillReturnSuccess
-- **Given**：驳回成功，MarkUploadRecordAsReturned 抛出异常
+- **Given**：退回成功，MarkUploadRecordAsReturned 抛出异常
 - **When**：调用 ReviewItem (reviewStatus=3)
 - **Then**：记录错误日志，仍返回 success=true

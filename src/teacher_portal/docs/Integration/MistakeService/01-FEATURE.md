@@ -12,7 +12,7 @@
 | MistakeGrpcService.GetMistakeItemsByUpload | 出 | gRPC | 获取上传记录下的错题条目 |
 | MistakeGrpcService.GetMistakeItem | 出 | gRPC | 获取单条错题详情 |
 | MistakeGrpcService.GetMistakeItemList | 出 | gRPC | 获取学生错题列表 |
-| MistakeGrpcService.ReviewMistakeItem | 出 | gRPC | 审核错题条目（确认/驳回） |
+| MistakeGrpcService.ReviewMistakeItem | 出 | gRPC | 审核错题条目（确认/退回） |
 | MistakeGrpcService.DeleteMistakeItem | 出 | gRPC | 删除错题条目 |
 | MistakeGrpcService.AddMistakeItem | 出 | gRPC | 添加错题条目 |
 | MistakeGrpcService.CompleteUploadReview | 出 | gRPC | 完成上传记录的审核 |

@@ -38,7 +38,7 @@ public class ReviewStatusConstantsTests
     [Theory]
     [InlineData(ReviewStatusConstants.Pending, "待审核")]
     [InlineData(ReviewStatusConstants.Confirmed, "已确认")]
-    [InlineData(ReviewStatusConstants.Rejected, "已驳回")]
+    [InlineData(ReviewStatusConstants.Rejected, "已退回")]
     public void GetDisplayName_ValidStatus_ReturnsCorrectName(int status, string expectedName)
     {
         Assert.Equal(expectedName, ReviewStatusConstants.GetDisplayName(status));

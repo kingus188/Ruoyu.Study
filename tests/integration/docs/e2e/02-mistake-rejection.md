@@ -1,8 +1,8 @@
-# E2E 测试：错题驳回流程
+# E2E 测试：错题退回流程
 
 ## 测试场景
-测试完整的错题驳回流程：
-1. 学生上传图片 → 系统分析为错题 → 教师审核 → 教师驳回 → 学生删除记录
+测试完整的错题退回流程：
+1. 学生上传图片 → 系统分析为错题 → 教师审核 → 教师退回 → 学生删除记录
 
 ## 前置条件
 - 所有服务正常运行（MockS3、Identity、Student、Mistake、UserPortal、TeacherPortal、AdminPortal）
@@ -120,7 +120,7 @@ curl -s -X DELETE "http://localhost:5003/api/upload-record/$RECORD_ID?studentId=
 
 ---
 
-### 7. 教师驳回错题
+### 7. 教师退回错题
 ```bash
 # 教师登录
 TEACHER_LOGIN=$(curl -s -X POST http://localhost:5004/api/auth/sms-login \
@@ -136,7 +136,7 @@ echo "$REVIEW_DETAIL" | python3 -m json.tool
 # 获取错题条目 ID
 MISTAKE_ITEM_ID=$(echo "$REVIEW_DETAIL" | python3 -c "import sys,json; items=json.load(sys.stdin).get(\"items\",[]); print(items[0][\"id\"] if items else \"\")")
 
-# 驳回错题
+# 退回错题
 curl -s -X POST "http://localhost:5004/api/mistake/$MISTAKE_ITEM_ID/return?studentId=$STUDENT_ID" \
   -H "Authorization: Bearer $TEACHER_TOKEN" \
   -H 'Content-Type: application/json' \

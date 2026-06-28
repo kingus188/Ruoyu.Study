@@ -2,26 +2,26 @@
 
 ## 核心用户故事
 
-> 作为教师，我希望确认或驳回错题条目，以便完成审核流程。
+> 作为教师，我希望确认或退回错题条目，以便完成审核流程。
 
 ## 功能名称和一句话概括
 
-审核操作：教师通过 ReviewDetail 逐条审核错题条目，进行确认或驳回。
+审核操作：教师通过 ReviewDetail 逐条审核错题条目，进行确认或退回。
 
 ## 补充约束
 
 - 教师点击待审核条目 → 打开 ReviewDetail 抽屉 → 查看完整图片、AI 生成的 root_cause（可编辑）、科目/年级（可编辑）
 - 确认（reviewStatus=2）：审核通过，触发图片迁移和上传记录清理
-- 驳回（reviewStatus=3）：审核驳回，迁移回原位置并创建退回记录
+- 退回（reviewStatus=3）：审核退回，迁移回原位置并创建退回记录
 - 调用 POST /api/mistake/review-item 完成单条审核
 - 需要 Bearer Token 认证，从 JWT 获取 reviewerId
 
 ## 关键验收条件摘要
 
-1. [ ] reviewStatus 只能为 2（确认）或 3（驳回）
+1. [ ] reviewStatus 只能为 2（确认）或 3（退回）
 2. [ ] 单条审核成功返回 success=true
 3. [ ] 确认后调用 Student Service 清理上传记录
-4. [ ] 驳回后迁移回原位置并创建退回记录
+4. [ ] 退回后迁移回原位置并创建退回记录
 5. [ ] Student Service 调用失败不阻塞主流程
 6. [ ] Mistake Service 不可用返回 502
 

@@ -60,7 +60,7 @@ User     Portal     Student     OSS     Mistake(PollingWorker)     VL
 - `mistake` 通过轮询主动获取 Processing 记录，VL 分析在 Mistake 侧完成
 - `student` 不再调用 `mistake`，依赖方向为单向（mistake → student）
 
-## 3. 教师审核通过/驳回错题
+## 3. 教师审核通过/退回错题
 
 适用场景：`teacher_portal` 审核链路
 
@@ -75,7 +75,7 @@ Teacher    Portal     Mistake    Student     OSS
   |          |          |--update MistakeItem  |
   |          |<--success-|          |          |
   |          |          |          |          |
-  |          |  [驳回]   |          |          |
+  |          |  [退回]   |          |          |
   |          |          |--delete MistakeItem  |
   |          |          |--OSS copy mistakes/→uploads/
   |          |          |--CreateReturnedRecord-->|
@@ -86,7 +86,7 @@ Teacher    Portal     Mistake    Student     OSS
 关键点：
 
 - 审核通过：图片已在轮询阶段迁移到 mistakes/，无需额外 OSS 操作
-- 审核驳回：Mistake 将图片从 mistakes/ 迁回 uploads/，创建新的 Returned 上传记录
+- 审核退回：Mistake 将图片从 mistakes/ 迁回 uploads/，创建新的 Returned 上传记录
 - 退回记录与原始上传记录无关，是全新的记录
 
 ## 4. 后台维护学生主数据

@@ -8,7 +8,7 @@
     "depends_on": [],
     "action": "单条审核接口实现（ReviewItem）",
     "files": ["backend/Controllers/MistakeController.cs"],
-    "acceptance": "确认/驳回流程正常，跨服务调用正确"
+    "acceptance": "确认/退回流程正常，跨服务调用正确"
   },
   {
     "id": "TASK-02",

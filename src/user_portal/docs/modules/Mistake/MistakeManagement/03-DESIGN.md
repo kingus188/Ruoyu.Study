@@ -64,5 +64,5 @@ DELETE /api/mistake/{id}
 ## 关键设计决策和取舍理由
 
 1. **删除前先查询**：DELETE 操作先调用 GetMistakeItem 检查状态，确认不是 Confirmed 后才执行删除。这增加了一次 gRPC 调用，但保证了业务约束。
-2. **列表固定 ReviewStatus=Confirmed**：学生端只看已确认的错题，待审核/已驳回的错题不在学生端展示。
+2. **列表固定 ReviewStatus=Confirmed**：学生端只看已确认的错题，待审核/已退回的错题不在学生端展示。
 3. **图片 URL 拼接**：User Portal 将 imagePaths 拼接为 `/api/image?path=...&size=...`，前端直接使用。

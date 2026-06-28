@@ -88,7 +88,7 @@ POST /api/mistake/review-item { id, reviewStatus: 3, rootCause, grade, subject, 
 
 ## 前端 UI 文案（FR-07）
 
-`ReviewDetail.vue` 中所有与 Rejected 相关的文案统一使用"退回"，不再使用"驳回"：
+`ReviewDetail.vue` 中所有与 Rejected 相关的文案统一使用"退回"，不再使用"退回"：
 
 | 位置 | 文案 |
 |------|------|
