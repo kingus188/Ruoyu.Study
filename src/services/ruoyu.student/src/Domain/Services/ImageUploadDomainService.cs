@@ -731,7 +731,7 @@ public class ImageUploadDomainService
         };
     }
 
-    public async Task<bool> MarkUploadRecordAsReturnedAsync(Guid id, string studentId, string comments)
+    public async Task<bool> MarkUploadRecordAsReturnedAsync(Guid id, string studentId, string comments, string? returnReason = null)
     {
         var record = await _uploadRecordRepository.GetByIdAndStudentIdAsync(id, studentId);
         if (record == null) return false;
@@ -741,6 +741,11 @@ public class ImageUploadDomainService
 
         record.Status = (int)UploadStatus.Returned;
         record.Comments = comments;
+        // Persist teacher return reason only when provided; keep existing value otherwise.
+        if (!string.IsNullOrEmpty(returnReason))
+        {
+            record.ReturnReason = returnReason;
+        }
         record.UpdatedAt = DateTimeOffset.UtcNow;
         await _uploadRecordRepository.UpdateAsync(record);
         await _unitOfWork.SaveChangesAsync();
@@ -823,7 +828,7 @@ public class ImageUploadDomainService
         return results;
     }
 
-    public async Task<UploadImagesResult> CreateReturnedRecordAsync(string studentId, List<ImagePathEntry> imagePaths, string comments)
+    public async Task<UploadImagesResult> CreateReturnedRecordAsync(string studentId, List<ImagePathEntry> imagePaths, string comments, string? returnReason = null)
     {
         if (string.IsNullOrWhiteSpace(studentId))
         {
@@ -844,6 +849,7 @@ public class ImageUploadDomainService
                 Status = (int)UploadStatus.Returned,
                 ImagePaths = imagePaths,
                 Comments = comments,
+                ReturnReason = returnReason,
                 CreatedAt = DateTimeOffset.UtcNow
             };
 
@@ -1068,14 +1074,21 @@ public class ImageUploadDomainService
         var remainingImagePaths = record.ImagePaths.Where(p => !imagePaths.Contains(p.Path)).ToList();
         var imagesToDelete = record.ImagePaths.Where(p => imagePaths.Contains(p.Path)).ToList();
 
+        // REQ-DELETE-05: This method is called by UploadPollingWorker (mistake service) AFTER
+        // images have been migrated from uploads/ to mistakes/ via CopyObject + Delete. The
+        // images still exist in OSS at the new mistakes/ path, so fingerprints MUST be preserved
+        // to keep dedup working. Only the upload record is removed; fingerprints' upload_record_id
+        // is set to NULL by the DB foreign key (ON DELETE SET NULL). The fingerprints' oss_path
+        // still points to the old uploads/ path and is later corrected to mistakes/ by lazy
+        // validation (REQ-LAZY-01~05) or the reconciliation worker (REQ-RECON-01~03).
         if (remainingImagePaths.Count == 0)
         {
-            await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(recordId);
             await _uploadRecordRepository.DeleteAsync(recordId);
             await _unitOfWork.SaveChangesAsync();
 
             if (imagesToDelete.Count > 0)
             {
+                // Idempotent no-op: OSS objects have already been migrated away from uploads/.
                 await SafeDeleteOssFilesAsync(imagesToDelete.Select(e => e.Path), "RemoveProcessedImages");
             }
 
@@ -1090,16 +1103,12 @@ public class ImageUploadDomainService
         record.ImagePaths = remainingImagePaths;
         record.UpdatedAt = DateTimeOffset.UtcNow;
 
-        foreach (var entry in imagesToDelete)
-        {
-            await _imageFingerprintRepository.RemoveByOssPathAsync(entry.Path);
-        }
-
         await _uploadRecordRepository.UpdateAsync(record);
         await _unitOfWork.SaveChangesAsync();
 
         if (imagesToDelete.Count > 0)
         {
+            // Idempotent no-op: OSS objects have already been migrated away from uploads/.
             await SafeDeleteOssFilesAsync(imagesToDelete.Select(e => e.Path), "RemoveProcessedImages");
         }
 

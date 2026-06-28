@@ -393,17 +393,51 @@ public class ImageUploadDomainServiceTests : TestBase
             .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
 
         var uploadResult = await _service.UploadImagesAsync(record, images);
-        
+
         var result = await _service.MarkUploadRecordAsReturnedAsync(
-            uploadResult.Record!.Id, 
-            "student-1", 
-            "图片拍摄不清晰");
-        
+            uploadResult.Record!.Id,
+            "student-1",
+            "图片拍摄不清晰",
+            "图片模糊，请重新拍摄");
+
         Assert.True(result);
-        
+
         var updatedRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
         Assert.Equal((int)UploadStatus.Returned, updatedRecord!.Status);
         Assert.Equal("图片拍摄不清晰", updatedRecord.Comments);
+        Assert.Equal("图片模糊，请重新拍摄", updatedRecord.ReturnReason);
+    }
+
+    [Fact]
+    public async Task MarkUploadRecordAsReturnedAsync_WithoutReturnReason_ShouldKeepReturnReasonNull()
+    {
+        var record = new ImageUploadRecordModel
+        {
+            StudentId = "student-1"
+        };
+        var images = new List<byte[]> { new byte[] { 1, 2, 3 } };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+
+        var uploadResult = await _service.UploadImagesAsync(record, images);
+
+        // Call without returnReason (back-compat: existing callers that don't supply it).
+        var result = await _service.MarkUploadRecordAsReturnedAsync(
+            uploadResult.Record!.Id,
+            "student-1",
+            "test comment");
+
+        Assert.True(result);
+
+        var updatedRecord = await _service.GetUploadRecordAsync(uploadResult.Record.Id, "student-1");
+        Assert.Equal((int)UploadStatus.Returned, updatedRecord!.Status);
+        Assert.Null(updatedRecord.ReturnReason);
     }
 
     [Fact]
@@ -528,11 +562,18 @@ public class ImageUploadDomainServiceTests : TestBase
         var result = await _service.CreateReturnedRecordAsync(
             "student-1",
             new List<ImagePathEntry> { new() { Path = "uploads/old/path.jpg", Type = "mistake" } },
-            "重新上传");
-        
+            "重新上传",
+            "图片模糊，请重新拍摄");
+
         Assert.True(result.Success);
         Assert.NotNull(result.Record);
         Assert.Equal((int)UploadStatus.Returned, result.Record.Status);
+        Assert.Equal("图片模糊，请重新拍摄", result.Record.ReturnReason);
+
+        // Verify persistence through repository round-trip.
+        var persisted = await _service.GetUploadRecordAsync(result.Record!.Id, "student-1");
+        Assert.NotNull(persisted);
+        Assert.Equal("图片模糊，请重新拍摄", persisted!.ReturnReason);
     }
 
     [Fact]
@@ -898,6 +939,12 @@ public class ImageUploadDomainServiceTests : TestBase
         Assert.NotNull(remaining);
         Assert.Single(remaining.ImagePaths);
         Assert.NotEqual(pathToRemove, remaining.ImagePaths[0].Path);
+
+        // REQ-DELETE-05: fingerprints must be preserved (images were migrated, not deleted from OSS).
+        // Both fingerprints (for the removed image and the remaining image) must still exist.
+        Assert.Equal(2, _dbContext.ImageFingerprints.Count());
+        Assert.True(await _imageFingerprintRepository.ExistsByOssPathAsync(pathToRemove));
+        Assert.True(await _imageFingerprintRepository.ExistsByOssPathAsync(remaining.ImagePaths[0].Path));
     }
 
     [Fact]
@@ -935,6 +982,69 @@ public class ImageUploadDomainServiceTests : TestBase
         // Verify the record is deleted
         var deleted = await _imageUploadRecordRepository.GetByIdAsync(uploadResult.Record.Id);
         Assert.Null(deleted);
+
+        // REQ-DELETE-05: fingerprint must be preserved (image was migrated to mistakes/, not deleted from OSS).
+        // The fingerprint's upload_record_id is set to NULL by the DB foreign key (ON DELETE SET NULL),
+        // but the fingerprint row itself remains for future dedup.
+        Assert.Single(_dbContext.ImageFingerprints);
+        Assert.True(await _imageFingerprintRepository.ExistsByOssPathAsync(pathToRemove));
+    }
+
+    [Fact]
+    public async Task RemoveProcessedImagesAsync_PreservesFingerprints_AllowsDedupAfterMigration()
+    {
+        // End-to-end scenario for REQ-DELETE-05:
+        // 1. Upload an image → fingerprint written with oss_path = uploads/...
+        // 2. Simulate UploadPollingWorker migrating the image uploads/ → mistakes/
+        //    (the worker calls RemoveProcessedImagesAsync AFTER CopyObject+Delete on OSS).
+        // 3. Upload the SAME image bytes again → dedup must still hit (via lazy validation
+        //    finding the object under the mistakes/ prefix) and return Success=false.
+
+        var record = new ImageUploadRecordModel { StudentId = "student-1" };
+        var imageBytes = new byte[] { 7, 8, 9, 10, 11 };
+
+        _mockOssService.Setup(x => x.UploadAsync(
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<OssBucket>(),
+                It.IsAny<string?>()))
+            .ReturnsAsync("uploads/student-1/2026/05/03/record/upload_0.jpg");
+        _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
+
+        // Step 1: initial upload
+        var uploadResult = await _service.UploadImagesAsync(record, new List<byte[]> { imageBytes });
+        Assert.True(uploadResult.Success);
+        var originalPath = uploadResult.Record!.ImagePaths[0].Path; // uploads/student-1/...
+        Assert.StartsWith("uploads/", originalPath);
+
+        // Step 2: simulate migration — original uploads/ object gone, mistakes/ object present
+        var migratedPath = "mistakes/student-1/2026/05/03/record/upload_0.jpg";
+        _mockOssService.Setup(x => x.ObjectExistsAsync(originalPath)).ReturnsAsync(false);
+        _mockOssService.Setup(x => x.ObjectExistsAsync(migratedPath)).ReturnsAsync(true);
+
+        // Worker calls RemoveProcessedImagesAsync after migrating the OSS object.
+        var removeResult = await _service.RemoveProcessedImagesAsync(
+            uploadResult.Record.Id,
+            new List<string> { originalPath });
+        Assert.True(removeResult.Success);
+        Assert.True(removeResult.RecordDeleted);
+
+        // Fingerprint must still be present, pointing at the old uploads/ path (lazy validation
+        // will correct it on the next dedup hit).
+        Assert.Single(_dbContext.ImageFingerprints);
+        Assert.True(await _imageFingerprintRepository.ExistsByOssPathAsync(originalPath));
+
+        // Step 3: re-upload the same bytes — dedup must hit via lazy validation
+        var secondRecord = new ImageUploadRecordModel { StudentId = "student-1" };
+        var secondResult = await _service.UploadImagesAsync(secondRecord, new List<byte[]> { imageBytes });
+
+        Assert.False(secondResult.Success);
+        Assert.NotEmpty(secondResult.Duplicates);
+
+        // After lazy validation, the fingerprint's oss_path should be corrected to the mistakes/ path.
+        Assert.True(await _imageFingerprintRepository.ExistsByOssPathAsync(migratedPath));
+        Assert.False(await _imageFingerprintRepository.ExistsByOssPathAsync(originalPath));
     }
 
     [Fact]

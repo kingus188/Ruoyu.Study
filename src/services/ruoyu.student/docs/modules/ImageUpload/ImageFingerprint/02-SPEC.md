@@ -62,6 +62,10 @@ ImageFingerprint 模块负责为每位学生上传的图片生成基于 SHA256 �
 - [ ] **REQ-DELETE-02**：调用 `RemoveImagesFromRecordAsync` 移除图片时，被移除图片对应的指纹记录同步删除（按 OssPath 删，图片确实从 OSS 删除）；剩余图片的指纹保留。
 - [ ] **REQ-DELETE-03**：调用 `RemoveImageFromRecordAsync` 按索引删除单张图片时，该图片对应指纹同步删除（按 OssPath 删）。
 - [ ] **REQ-DELETE-04**：调用 `RotateUploadImageAsync` 旋转图片后，旧路径指纹被删除，新路径指纹被写入，旋转前后同一记录的指纹总数不变。
+- [ ] **REQ-DELETE-05**：调用 `RemoveProcessedImagesAsync` 时（由 `UploadPollingWorker` 在图片从 `uploads/` 迁移到 `mistakes/` 后触发），**不得**调用 `RemoveByUploadRecordIdAsync` 或 `RemoveByOssPathAsync` 删除指纹。图片在 OSS 中仍然存在（仅是路径从 `uploads/` 变为 `mistakes/`），指纹必须保留以维持后续去重能力：
+  - 当 `remainingImagePaths.Count == 0`（全部图片已处理）：仅调用 `IImageUploadRecordRepository.DeleteAsync(recordId)` 删除上传记录，指纹的 `upload_record_id` 由数据库外键 `ON DELETE SET NULL` 自动置为 NULL，指纹本身保留。后续由懒验证（REQ-LAZY-01~05）或对账任务（REQ-RECON-01~03）通过前缀替换将 `oss_path` 修正为 `mistakes/` 前缀的新路径。
+  - 当 `remainingImagePaths.Count > 0`（部分图片已处理）：仅调用 `IImageUploadRecordRepository.UpdateAsync(record)` 从 `ImagePaths` 中移除已处理条目，**不得**对已处理图片的指纹做任何删除；这些指纹的 `oss_path` 仍指向旧 `uploads/` 路径，由懒验证或对账任务负责修正。
+  - 调用方传入的 `imagePaths` 是迁移前的 `uploads/` 路径，对应的 OSS 对象已被 `UploadPollingWorker` 通过 `CopyObject + Delete` 迁移到 `mistakes/` 路径，因此 `SafeDeleteOssFilesAsync` 在此处为空操作（已不存在），保留调用以兼容幂等性。
 
 ### 2.5 存在性预检
 
@@ -150,6 +154,27 @@ ImageFingerprint 模块负责为每位学生上传的图片生成基于 SHA256 �
 **场景 J：按索引删除单张图片**
 - 上传 `[imgA, imgB, imgC]` 后调用 `RemoveImageFromRecordAsync(recordId, studentId, 1)`
 - 断言：`imgB` 的 hash 不再出现在该学生的指纹中；`imgA`、`imgC` 的 hash 仍可被 `CheckImagesExistAsync` 命中
+
+**场景 M：RemoveProcessedImagesAsync 全部图片已处理（图片迁移场景）**
+- 上传 `[imgA]` 成功得到 `record1.Id`，指纹表存在 1 条记录（`upload_record_id = record1.Id`，`oss_path = uploads/...`）
+- 模拟 `UploadPollingWorker` 已将图片从 `uploads/` 迁移到 `mistakes/`（`CopyObject + Delete`），调用 `RemoveProcessedImagesAsync(record1.Id, ["uploads/..."])`
+- 断言：
+  - `result.Success == true`，`result.RecordDeleted == true`，`result.RemainingImageCount == 0`
+  - `IImageUploadRecordRepository.DeleteAsync(record1.Id)` 被调用一次
+  - `IImageFingerprintRepository.RemoveByUploadRecordIdAsync` **未被调用**
+  - `IImageFingerprintRepository.RemoveByOssPathAsync` **未被调用**
+  - 指纹记录仍存在，`upload_record_id` 由数据库外键 SET NULL 置为 NULL（指纹保留）
+- 后续如果同一学生再次上传相同字节图片：懒验证（REQ-LAZY-01~05）会通过前缀替换在 `mistakes/` 路径下找到对象，更新 `oss_path` 并视为真重复，返回 `Success=false, Duplicates=[...]`。
+
+**场景 N：RemoveProcessedImagesAsync 部分图片已处理（图片迁移场景）**
+- 上传 `[imgA, imgB]` 成功得到 `record2.Id`，指纹表存在 2 条记录
+- 模拟 `UploadPollingWorker` 仅迁移了 `imgA`，调用 `RemoveProcessedImagesAsync(record2.Id, ["uploads/imgA..."])`
+- 断言：
+  - `result.Success == true`，`result.RecordDeleted == false`，`result.RemainingImageCount == 1`
+  - `IImageUploadRecordRepository.UpdateAsync(record2)` 被调用一次，`record2.ImagePaths` 中已移除 imgA 条目
+  - `IImageFingerprintRepository.RemoveByUploadRecordIdAsync` **未被调用**
+  - `IImageFingerprintRepository.RemoveByOssPathAsync` **未被调用**
+  - 两条指纹记录均仍存在，imgA 指纹的 `oss_path` 仍指向 `uploads/...`，由懒验证或对账任务后续修正为 `mistakes/...`
 
 ### 3.5 旋转图片
 
