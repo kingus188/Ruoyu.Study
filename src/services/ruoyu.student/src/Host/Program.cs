@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Database.Repositories;
+using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
 using Ruoyu.Study.Student.Domain.Services;
 using Ruoyu.Study.Student.Host.Services;
@@ -83,6 +84,10 @@ if (isPostgreSql)
         builder.Configuration.GetSection("FingerprintCleanup"));
     builder.Services.AddHostedService<FingerprintCleanupWorker>();
 }
+
+// Image fingerprint lazy-validation prefixes (uploads/ + mistakes/)
+builder.Services.Configure<ImageFingerprintOptions>(
+    builder.Configuration.GetSection("ImageFingerprint"));
 
 var app = builder.Build();
 

@@ -1077,4 +1077,239 @@ public class ImageUploadDomainServiceTests : TestBase
         _mockOssService.Verify(x => x.DownloadAsync(It.IsAny<string>()), Times.Never);
     }
 
+    // ============================================================
+    // Lazy Validation & Reconciliation Tests (REQ-LAZY-01 ~ REQ-RECON-03)
+    // ============================================================
+
+    [Fact]
+    public async Task Dedup_WithLazyValidation_OssPathExists_ShouldReturnDuplicate()
+    {
+        // Seed a fingerprint that points to an existing OSS object.
+        var hash = new string('a', 64);
+        var ossPath = "uploads/student-1/img.jpg";
+        await _imageFingerprintRepository.AddRangeAsync(new List<ImageFingerprintModel>
+        {
+            new()
+            {
+                Hash = hash,
+                StudentId = "student-1",
+                UploadRecordId = Guid.NewGuid(),
+                ImageIndex = 0,
+                OssPath = ossPath,
+                CreatedAt = DateTimeOffset.UtcNow
+            }
+        });
+        await _unitOfWork.SaveChangesAsync();
+
+        // OSS HEAD-check confirms the object exists → fingerprint is valid → real duplicate.
+        _mockOssService.Setup(x => x.ObjectExistsAsync(ossPath)).ReturnsAsync(true);
+        _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
+
+        var record = new ImageUploadRecordModel { StudentId = "student-1" };
+        var result = await _service.UploadImagesFromStagingAsync(
+            record,
+            new List<string> { "uploads/staging/test/upload.jpg" },
+            new List<string> { hash });
+
+        Assert.False(result.Success);
+        Assert.NotEmpty(result.Duplicates);
+    }
+
+    [Fact]
+    public async Task Dedup_WithLazyValidation_OssPathNotExists_ButMistakesPrefixExists_ShouldUpdatePathAndReturnDuplicate()
+    {
+        var hash = new string('a', 64);
+        var oldPath = "uploads/student-1/img.jpg";
+        var newPath = "mistakes/student-1/img.jpg";
+        await _imageFingerprintRepository.AddRangeAsync(new List<ImageFingerprintModel>
+        {
+            new()
+            {
+                Hash = hash,
+                StudentId = "student-1",
+                UploadRecordId = Guid.NewGuid(),
+                ImageIndex = 0,
+                OssPath = oldPath,
+                CreatedAt = DateTimeOffset.UtcNow
+            }
+        });
+        await _unitOfWork.SaveChangesAsync();
+
+        // Original path missing, but mistakes/ prefix exists → path updated, still a real duplicate.
+        _mockOssService.Setup(x => x.ObjectExistsAsync(oldPath)).ReturnsAsync(false);
+        _mockOssService.Setup(x => x.ObjectExistsAsync(newPath)).ReturnsAsync(true);
+        _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
+
+        var record = new ImageUploadRecordModel { StudentId = "student-1" };
+        var result = await _service.UploadImagesFromStagingAsync(
+            record,
+            new List<string> { "uploads/staging/test/upload.jpg" },
+            new List<string> { hash });
+
+        Assert.False(result.Success);
+        Assert.NotEmpty(result.Duplicates);
+    }
+
+    [Fact]
+    public async Task Dedup_WithLazyValidation_OssPathNotExists_AnyPrefixNotExists_ShouldDeleteFingerprintAndNotReturnDuplicate()
+    {
+        var hash = new string('a', 64);
+        var ossPath = "uploads/student-1/img.jpg";
+        await _imageFingerprintRepository.AddRangeAsync(new List<ImageFingerprintModel>
+        {
+            new()
+            {
+                Hash = hash,
+                StudentId = "student-1",
+                UploadRecordId = Guid.NewGuid(),
+                ImageIndex = 0,
+                OssPath = ossPath,
+                CreatedAt = DateTimeOffset.UtcNow
+            }
+        });
+        await _unitOfWork.SaveChangesAsync();
+
+        // All paths missing → fingerprint is a zombie → deleted → no real duplicate → upload proceeds.
+        _mockOssService.Setup(x => x.ObjectExistsAsync(It.IsAny<string>())).ReturnsAsync(false);
+        _mockOssService.Setup(x => x.DeleteAsync(It.IsAny<string>())).ReturnsAsync(true);
+        _mockOssService.Setup(x => x.CopyObjectAsync(It.IsAny<string>(), It.IsAny<string>()))
+            .Returns(Task.CompletedTask);
+
+        var record = new ImageUploadRecordModel { StudentId = "student-1" };
+        var result = await _service.UploadImagesFromStagingAsync(
+            record,
+            new List<string> { "uploads/staging/test/upload.jpg" },
+            new List<string> { hash });
+
+        // Zombie deleted → no real duplicate → upload succeeds.
+        Assert.True(result.Success);
+
+        // The zombie fingerprint (old oss_path) should be deleted from DB.
+        Assert.False(await _imageFingerprintRepository.ExistsByOssPathAsync(ossPath));
+    }
+
+    [Fact]
+    public async Task FingerprintCleanup_OrphanedFingerprint_OssPathExists_ShouldKeep()
+    {
+        var fp = new ImageFingerprintModel
+        {
+            Hash = new string('b', 64),
+            StudentId = "student-1",
+            UploadRecordId = null, // orphan
+            ImageIndex = 0,
+            OssPath = "mistakes/student-1/img.jpg",
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        await _imageFingerprintRepository.AddRangeAsync(new List<ImageFingerprintModel> { fp });
+        await _unitOfWork.SaveChangesAsync();
+
+        _mockOssService.Setup(x => x.ObjectExistsAsync(fp.OssPath)).ReturnsAsync(true);
+
+        var kept = await _service.ValidateAndUpdateFingerprintAsync(fp);
+        await _unitOfWork.SaveChangesAsync();
+
+        Assert.True(kept);
+        Assert.True(await _imageFingerprintRepository.ExistsByOssPathAsync(fp.OssPath));
+    }
+
+    [Fact]
+    public async Task FingerprintCleanup_OrphanedFingerprint_OssPathNotExists_ButMistakesPrefixExists_ShouldUpdatePath()
+    {
+        var fp = new ImageFingerprintModel
+        {
+            Hash = new string('b', 64),
+            StudentId = "student-1",
+            UploadRecordId = null,
+            ImageIndex = 0,
+            OssPath = "uploads/student-1/img.jpg",
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        await _imageFingerprintRepository.AddRangeAsync(new List<ImageFingerprintModel> { fp });
+        await _unitOfWork.SaveChangesAsync();
+
+        var newPath = "mistakes/student-1/img.jpg";
+        _mockOssService.Setup(x => x.ObjectExistsAsync(fp.OssPath)).ReturnsAsync(false);
+        _mockOssService.Setup(x => x.ObjectExistsAsync(newPath)).ReturnsAsync(true);
+
+        var kept = await _service.ValidateAndUpdateFingerprintAsync(fp);
+        await _unitOfWork.SaveChangesAsync();
+
+        Assert.True(kept);
+        Assert.Equal(newPath, fp.OssPath);
+        Assert.True(await _imageFingerprintRepository.ExistsByOssPathAsync(newPath));
+        Assert.False(await _imageFingerprintRepository.ExistsByOssPathAsync("uploads/student-1/img.jpg"));
+    }
+
+    [Fact]
+    public async Task FingerprintCleanup_OrphanedFingerprint_AllPrefixesNotExist_ShouldDelete()
+    {
+        var fp = new ImageFingerprintModel
+        {
+            Hash = new string('b', 64),
+            StudentId = "student-1",
+            UploadRecordId = null,
+            ImageIndex = 0,
+            OssPath = "uploads/student-1/img.jpg",
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        await _imageFingerprintRepository.AddRangeAsync(new List<ImageFingerprintModel> { fp });
+        await _unitOfWork.SaveChangesAsync();
+
+        _mockOssService.Setup(x => x.ObjectExistsAsync(It.IsAny<string>())).ReturnsAsync(false);
+
+        var kept = await _service.ValidateAndUpdateFingerprintAsync(fp);
+        await _unitOfWork.SaveChangesAsync();
+
+        Assert.False(kept);
+        Assert.False(await _imageFingerprintRepository.ExistsByOssPathAsync(fp.OssPath));
+    }
+
+    // ============================================================
+    // BatchCreateFingerprints Tests (REQ-BACKFILL-01 ~ REQ-BACKFILL-04)
+    // ============================================================
+
+    [Fact]
+    public async Task BatchCreateFingerprints_NewFingerprint_ShouldCreate()
+    {
+        var items = new List<(string Hash, string StudentId, string OssPath)>
+        {
+            (new string('c', 64), "student-1", "mistakes/student-1/img.jpg")
+        };
+
+        var (createdCount, skippedCount) = await _service.BatchCreateFingerprintsAsync(items);
+
+        Assert.Equal(1, createdCount);
+        Assert.Equal(0, skippedCount);
+        Assert.True(await _imageFingerprintRepository.ExistsByOssPathAsync("mistakes/student-1/img.jpg"));
+    }
+
+    [Fact]
+    public async Task BatchCreateFingerprints_ExistingFingerprint_ShouldSkip()
+    {
+        var hash = new string('d', 64);
+        await _imageFingerprintRepository.AddRangeAsync(new List<ImageFingerprintModel>
+        {
+            new()
+            {
+                Hash = hash,
+                StudentId = "student-1",
+                UploadRecordId = Guid.NewGuid(),
+                ImageIndex = 0,
+                OssPath = "mistakes/student-1/existing.jpg",
+                CreatedAt = DateTimeOffset.UtcNow
+            }
+        });
+        await _unitOfWork.SaveChangesAsync();
+
+        var items = new List<(string Hash, string StudentId, string OssPath)>
+        {
+            (hash, "student-1", "mistakes/student-1/new.jpg")
+        };
+
+        var (createdCount, skippedCount) = await _service.BatchCreateFingerprintsAsync(items);
+
+        Assert.Equal(0, createdCount);
+        Assert.Equal(1, skippedCount);
+    }
+
 }

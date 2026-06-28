@@ -61,7 +61,7 @@ public class StudentDbContext : DbContext
             entity.HasOne(e => e.UploadRecord)
                   .WithMany()
                   .HasForeignKey(e => e.UploadRecordId)
-                  .OnDelete(DeleteBehavior.Cascade);
+                  .OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

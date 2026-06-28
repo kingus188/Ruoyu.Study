@@ -38,6 +38,10 @@ public class TestBase : IDisposable
         _imageFingerprintRepository = new ImageFingerprintRepository(_dbContext);
         _unitOfWork = new UnitOfWork(_dbContext);
         _mockOssService = new Mock<IOssService>();
+        // Default: OSS objects exist. Lazy validation (ValidateAndUpdateFingerprintAsync)
+        // HEAD-checks oss_path before treating a fingerprint as a real duplicate.
+        // Tests that need to simulate missing objects override this setup explicitly.
+        _mockOssService.Setup(x => x.ObjectExistsAsync(It.IsAny<string>())).ReturnsAsync(true);
         _mockImageUploadLogger = new Mock<ILogger<ImageUploadDomainService>>();
         _uploadAnalysisQueue = new UploadAnalysisQueue();
     }

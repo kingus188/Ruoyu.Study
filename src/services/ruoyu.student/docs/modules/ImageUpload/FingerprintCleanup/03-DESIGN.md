@@ -1,4 +1,4 @@
-﻿# 指纹清理后台服务 — 技术设计（DESIGN）
+# 指纹清理后台服务 — 技术设计（DESIGN）
 
 ---
 
@@ -211,11 +211,11 @@ CleanupByStatusAsync(status, cutoff, batchSize, ...)
         │
         └── foreach (var record in records)
               │
-              ├── 1. fingerprintRepo.RemoveByUploadRecordIdAsync(record.Id)
-              ├── 2. uploadRecordRepo.DeleteAsync(record.Id)
-              ├── 3. await unitOfWork.SaveChangesAsync()        ← DB 落盘
+              ├── 1. uploadRecordRepo.DeleteAsync(record.Id)
+              │     └─ 数据库外键 ON DELETE SET NULL 自动将该 record 的指纹 upload_record_id 置 NULL（指纹保留）
+              ├── 2. await unitOfWork.SaveChangesAsync()        ← DB 落盘
               │
-              ├── 4. if (record.ImagePaths.Count > 0)
+              ├── 3. if (record.ImagePaths.Count > 0)
               │       SafeDeleteOssFilesAsync(ossService, record.ImagePaths, label)
               │
               └── totalDeleted++
@@ -223,6 +223,23 @@ CleanupByStatusAsync(status, cutoff, batchSize, ...)
                         foreach (path in paths)
                             try { await ossService.DeleteAsync(path); }
                             catch { /* swallow */ }
+
+ReconcileOrphanedFingerprintsAsync(batchSize)   ← 孤儿指纹对账（新增）
+  │
+  └── while (!cancellationRequested)
+        │
+        ├── orphans = fingerprintRepo.GetOrphanedAsync(batchSize)   ← WHERE upload_record_id IS NULL
+        │
+        ├── if (orphans.Count == 0) break;
+        │
+        └── foreach (var fp in orphans)
+              │
+              ├── ValidateAndUpdateFingerprintAsync(fp)   ← 与去重热路径相同的懒验证
+              │     ├─ ObjectExistsAsync(fp.OssPath) 在 → 保留
+              │     ├─ 遍历 OssPrefixes，候选路径在 → UpdateOssPathAsync 修正路径，保留
+              │     └─ 都不在 → RemoveByOssPathAsync 删除（僵尸指纹清理）
+              │
+              └── unitOfWork.SaveChangesAsync()
 ```
 
 ---

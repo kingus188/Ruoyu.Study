@@ -62,7 +62,6 @@ public class FingerprintCleanupWorker : BackgroundService
         using var scope = _serviceProvider.CreateScope();
         var options = scope.ServiceProvider.GetRequiredService<IOptions<FingerprintCleanupOptions>>().Value;
         var uploadRecordRepo = scope.ServiceProvider.GetRequiredService<IImageUploadRecordRepository>();
-        var fingerprintRepo = scope.ServiceProvider.GetRequiredService<IImageFingerprintRepository>();
         var ossService = scope.ServiceProvider.GetRequiredService<IOssService>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
@@ -70,7 +69,7 @@ public class FingerprintCleanupWorker : BackgroundService
         var totalDeleted = 0;
 
         totalDeleted += await CleanupByStatusAsync(
-            uploadRecordRepo, fingerprintRepo, ossService, unitOfWork,
+            uploadRecordRepo, ossService, unitOfWork,
             (int)UploadStatus.Processing,
             now.AddDays(-options.CompletedRetentionDays),
             "Processing",
@@ -78,7 +77,7 @@ public class FingerprintCleanupWorker : BackgroundService
             cancellationToken).ConfigureAwait(false);
 
         totalDeleted += await CleanupByStatusAsync(
-            uploadRecordRepo, fingerprintRepo, ossService, unitOfWork,
+            uploadRecordRepo, ossService, unitOfWork,
             (int)UploadStatus.Returned,
             now.AddDays(-options.ReturnedRetentionDays),
             "Returned",
@@ -86,19 +85,22 @@ public class FingerprintCleanupWorker : BackgroundService
             cancellationToken).ConfigureAwait(false);
 
         totalDeleted += await CleanupByStatusAsync(
-            uploadRecordRepo, fingerprintRepo, ossService, unitOfWork,
+            uploadRecordRepo, ossService, unitOfWork,
             (int)UploadStatus.Pending,
             now.AddDays(-options.StalePendingRetentionDays),
             "StalePending",
             options.BatchSize,
             cancellationToken).ConfigureAwait(false);
 
+        // Reconcile orphaned fingerprints (upload_record_id IS NULL) — lazy-validate each
+        // against OSS and either keep, update path, or delete as zombie.
+        await ReconcileOrphanedFingerprintsAsync(scope, options.BatchSize, cancellationToken).ConfigureAwait(false);
+
         _logger.LogInformation("Fingerprint cleanup completed. Total records deleted: {TotalDeleted}", totalDeleted);
     }
 
     private async Task<int> CleanupByStatusAsync(
         IImageUploadRecordRepository uploadRecordRepo,
-        IImageFingerprintRepository fingerprintRepo,
         IOssService ossService,
         IUnitOfWork unitOfWork,
         int status,
@@ -116,7 +118,8 @@ public class FingerprintCleanupWorker : BackgroundService
 
             foreach (var record in records)
             {
-                await fingerprintRepo.RemoveByUploadRecordIdAsync(record.Id).ConfigureAwait(false);
+                // Fingerprint upload_record_id is set to NULL by the DB foreign key (ON DELETE SET NULL);
+                // the fingerprint itself is preserved for lazy validation / reconciliation.
                 await uploadRecordRepo.DeleteAsync(record.Id).ConfigureAwait(false);
                 await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
 
@@ -136,6 +139,51 @@ public class FingerprintCleanupWorker : BackgroundService
         }
 
         return totalDeleted;
+    }
+
+    // Reconciles orphaned fingerprints (upload_record_id IS NULL). Each fingerprint is
+    // lazy-validated via ImageUploadDomainService.ValidateAndUpdateFingerprintAsync, which
+    // HEAD-checks OSS and either keeps the path, updates it to a new prefix, or deletes the
+    // zombie. REQ-RECON-01 ~ REQ-RECON-03.
+    private async Task ReconcileOrphanedFingerprintsAsync(
+        IServiceScope scope,
+        int batchSize,
+        CancellationToken cancellationToken)
+    {
+        var fingerprintRepo = scope.ServiceProvider.GetRequiredService<IImageFingerprintRepository>();
+        var domainService = scope.ServiceProvider.GetRequiredService<ImageUploadDomainService>();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+        var totalReconciled = 0;
+        var totalDeleted = 0;
+
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            var orphans = await fingerprintRepo.GetOrphanedAsync(batchSize).ConfigureAwait(false);
+            if (orphans.Count == 0) break;
+
+            foreach (var fp in orphans)
+            {
+                var kept = await domainService.ValidateAndUpdateFingerprintAsync(fp).ConfigureAwait(false);
+                totalReconciled++;
+                if (!kept) totalDeleted++;
+            }
+
+            try
+            {
+                await unitOfWork.SaveChangesAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to persist orphan fingerprint reconciliation batch");
+            }
+        }
+
+        if (totalReconciled > 0)
+        {
+            _logger.LogInformation("Reconciled {Reconciled} orphaned fingerprints (deleted {Deleted} zombies)",
+                totalReconciled, totalDeleted);
+        }
     }
 
     private async Task SafeDeleteOssFilesAsync(IOssService ossService, IEnumerable<string> paths, string operation)

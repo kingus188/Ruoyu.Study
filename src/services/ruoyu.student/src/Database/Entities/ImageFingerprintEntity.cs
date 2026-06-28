@@ -22,8 +22,7 @@ public class ImageFingerprintEntity
     public string StudentId { get; set; } = string.Empty;
 
     [Column("upload_record_id")]
-    [Required]
-    public Guid UploadRecordId { get; set; }
+    public Guid? UploadRecordId { get; set; }
 
     [Column("image_index")]
     public int ImageIndex { get; set; }
@@ -36,5 +35,5 @@ public class ImageFingerprintEntity
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     [ForeignKey("UploadRecordId")]
-    public virtual ImageUploadRecordEntity UploadRecord { get; set; } = null!;
+    public virtual ImageUploadRecordEntity? UploadRecord { get; set; }
 }

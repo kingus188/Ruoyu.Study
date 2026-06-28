@@ -13,4 +13,6 @@ public interface IImageFingerprintRepository
     Task RemoveByOssPathAsync(string ossPath);
     Task<bool> ExistsByOssPathAsync(string ossPath);
     Task<List<string>> GetAllOssPathsAsync();
+    Task<List<ImageFingerprintModel>> GetOrphanedAsync(int batchSize);
+    Task UpdateOssPathAsync(string oldPath, string newPath);
 }

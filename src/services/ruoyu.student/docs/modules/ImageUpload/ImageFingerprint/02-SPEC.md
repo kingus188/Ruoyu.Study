@@ -58,9 +58,9 @@ ImageFingerprint 模块负责为每位学生上传的图片生成基于 SHA256 �
 
 ### 2.4 删除 / 修改路径的级联一致性
 
-- [ ] **REQ-DELETE-01**：调用 `DeleteUploadRecordAsync` 后，该 `upload_record_id` 对应的所有指纹记录不复存在。
-- [ ] **REQ-DELETE-02**：调用 `RemoveImagesFromRecordAsync` 移除图片时，被移除图片对应的指纹记录同步删除；剩余图片的指纹保留。
-- [ ] **REQ-DELETE-03**：调用 `RemoveImageFromRecordAsync` 按索引删除单张图片时，该图片对应指纹同步删除。
+- [ ] **REQ-DELETE-01**：调用 `DeleteUploadRecordAsync` 后，该 `upload_record_id` 对应的指纹记录的 `upload_record_id` 被置为 NULL（而非删除），指纹保留。后续由懒验证（见 2.7 节）或对账任务（见 2.7 节 REQ-RECON-01~03）决定是否清理。
+- [ ] **REQ-DELETE-02**：调用 `RemoveImagesFromRecordAsync` 移除图片时，被移除图片对应的指纹记录同步删除（按 OssPath 删，图片确实从 OSS 删除）；剩余图片的指纹保留。
+- [ ] **REQ-DELETE-03**：调用 `RemoveImageFromRecordAsync` 按索引删除单张图片时，该图片对应指纹同步删除（按 OssPath 删）。
 - [ ] **REQ-DELETE-04**：调用 `RotateUploadImageAsync` 旋转图片后，旧路径指纹被删除，新路径指纹被写入，旋转前后同一记录的指纹总数不变。
 
 ### 2.5 存在性预检
@@ -75,8 +75,30 @@ ImageFingerprint 模块负责为每位学生上传的图片生成基于 SHA256 �
 - [ ] **REQ-DB-01**：`image_fingerprint` 表存在主键 `id`（Guid）。
 - [ ] **REQ-DB-02**：`image_fingerprint` 表存在 `(hash, student_id)` 联合索引 `IX_image_fingerprint_hash_student_id`。
 - [ ] **REQ-DB-03**：`image_fingerprint.upload_record_id` 存在非唯一索引 `IX_image_fingerprint_upload_record_id`。
-- [ ] **REQ-DB-04**：`image_fingerprint.upload_record_id` 有外键指向 `image_upload_record.id`，删除策略为 `Cascade`。
+- [ ] **REQ-DB-04**：`image_fingerprint.upload_record_id` 有外键指向 `image_upload_record.id`，删除策略为 `SetNull`，且 `upload_record_id` 允许为 NULL。
 - [ ] **REQ-DB-05**：`image_fingerprint.hash` 字段长度为 64，`student_id` 字段长度为 36。
+
+### 2.7 懒验证与对账
+
+去重热路径命中指纹时，不能盲目信任 `oss_path` 仍有效（上传记录删除后指纹保留，但图片可能已迁移到 `mistakes/` 或已从 OSS 删除）。命中后必须做懒验证。
+
+- [ ] **REQ-LAZY-01**：去重查询命中指纹时，对每条命中指纹调 `IOssService.ObjectExistsAsync(oss_path)` 验证 OSS 存在性。
+- [ ] **REQ-LAZY-02**：若 `oss_path` 在 OSS 不存在，遍历配置的 `ImageFingerprint:OssPrefixes` 前缀列表（如 `["uploads/", "mistakes/", "homework/"]`），用相同后缀替换前缀后 HEAD 检查。
+- [ ] **REQ-LAZY-03**：任一前缀路径在 OSS 存在 → 更新指纹 `oss_path` 为新路径，视为真重复。
+- [ ] **REQ-LAZY-04**：所有前缀路径都不在 OSS → 删除该指纹，不算命中。
+- [ ] **REQ-LAZY-05**：前缀替换规则为：取 `oss_path` 去掉当前前缀后的后缀部分，拼接新前缀。如 `uploads/student-1/img.jpg` → `mistakes/student-1/img.jpg`。
+- [ ] **REQ-RECON-01**：`FingerprintCleanupWorker` 定时扫描 `upload_record_id IS NULL` 的孤儿指纹。
+- [ ] **REQ-RECON-02**：对每条孤儿指纹执行与 REQ-LAZY-01~04 相同的验证逻辑。
+- [ ] **REQ-RECON-03**：验证后 OSS 仍不存在的指纹被删除。
+
+### 2.8 一次性回填
+
+历史已确认成错题的图片，在上传记录删除时指纹曾被级联删除，需要为这些图片重建指纹，使去重对历史错题图片生效。
+
+- [ ] **REQ-BACKFILL-01**：mistake 服务启动时检测已确认错题的图片是否已有指纹（通过 student gRPC 查询）。
+- [ ] **REQ-BACKFILL-02**：对缺失指纹的图片，mistake 服务下载 OSS 图片算 SHA-256，调 student gRPC `BatchCreateFingerprints` 写入。
+- [ ] **REQ-BACKFILL-03**：回填的指纹 `upload_record_id = NULL`，`oss_path = mistakes/xxx`。
+- [ ] **REQ-BACKFILL-04**：回填代码为临时代码，部署验证后可删除。
 
 ---
 
@@ -132,7 +154,7 @@ ImageFingerprint 模块负责为每位学生上传的图片生成基于 SHA256 �
 
 **场景 I：删除整个记录**
 - 上传成功后获取 `record.Id`，调用 `DeleteUploadRecordAsync(record.Id, studentId)`
-- 断言：`GetByHashesAndStudentIdAsync(any, studentId)` 对原 hash 不再命中；`image_fingerprint` 中 `upload_record_id = record.Id` 的记录数为 0
+- 断言：`image_fingerprint` 中 `upload_record_id = record.Id` 的记录数为 0（外键 SET NULL 将 `upload_record_id` 置为 NULL，指纹记录本身保留，`upload_record_id IS NULL`）；后续由懒验证或对账任务根据 OSS 存在性决定是否清理该指纹。
 
 **场景 J：按索引删除单张图片**
 - 上传 `[imgA, imgB, imgC]` 后调用 `RemoveImageFromRecordAsync(recordId, studentId, 1)`

@@ -764,6 +764,51 @@ internal class StudentLearningServiceImpl : StudentLearningGrpcService.StudentLe
         }
     }
 
+    // TEMPORARY: One-time fingerprint backfill — safe to delete after deployment verification
+    public override async Task<BatchCreateFingerprintsResponse> BatchCreateFingerprints(
+        BatchCreateFingerprintsRequest request, ServerCallContext context)
+    {
+        if (request.Fingerprints.Count == 0)
+        {
+            return new BatchCreateFingerprintsResponse { Success = true, CreatedCount = 0, SkippedCount = 0 };
+        }
+
+        var items = new List<(string Hash, string StudentId, string OssPath)>(request.Fingerprints.Count);
+        foreach (var fp in request.Fingerprints)
+        {
+            if (string.IsNullOrWhiteSpace(fp.Hash) || string.IsNullOrWhiteSpace(fp.StudentId) || string.IsNullOrWhiteSpace(fp.OssPath))
+            {
+                _logger.LogWarning("BatchCreateFingerprints: skipping invalid item (hash={Hash}, studentId={StudentId}, ossPath={OssPath})",
+                    fp.Hash, fp.StudentId, fp.OssPath);
+                continue;
+            }
+            items.Add((fp.Hash, fp.StudentId, fp.OssPath));
+        }
+
+        try
+        {
+            var (createdCount, skippedCount) = await _imageUploadService.BatchCreateFingerprintsAsync(items).ConfigureAwait(false);
+            _logger.LogInformation("BatchCreateFingerprints: created {Created}, skipped {Skipped}", createdCount, skippedCount);
+            return new BatchCreateFingerprintsResponse
+            {
+                Success = true,
+                CreatedCount = createdCount,
+                SkippedCount = skippedCount
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "BatchCreateFingerprints failed");
+            return new BatchCreateFingerprintsResponse
+            {
+                Success = false,
+                ErrorMessage = ex.Message,
+                CreatedCount = 0,
+                SkippedCount = 0
+            };
+        }
+    }
+
     // ========== Private Helpers ==========
 
     private static StudentDto ToStudentDto(DomainModels.StudentProfileModel model) => new()

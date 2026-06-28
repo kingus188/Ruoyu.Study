@@ -54,7 +54,7 @@ namespace Ruoyu.Study.Student.Database.Migrations
                         .HasColumnType("character varying(36)")
                         .HasColumnName("student_id");
 
-                    b.Property<Guid>("UploadRecordId")
+                    b.Property<Guid?>("UploadRecordId")
                         .HasColumnType("uuid")
                         .HasColumnName("upload_record_id");
 
@@ -237,8 +237,7 @@ namespace Ruoyu.Study.Student.Database.Migrations
                     b.HasOne("Ruoyu.Study.Student.Database.Entities.ImageUploadRecordEntity", "UploadRecord")
                         .WithMany()
                         .HasForeignKey("UploadRecordId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("UploadRecord");
                 });

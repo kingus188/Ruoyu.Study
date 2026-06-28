@@ -80,4 +80,35 @@ public class ImageFingerprintRepository : IImageFingerprintRepository
             .Distinct()
             .ToListAsync().ConfigureAwait(false);
     }
+
+    public async Task<List<ImageFingerprintModel>> GetOrphanedAsync(int batchSize)
+    {
+        var entities = await _dbContext.Set<ImageFingerprintEntity>()
+            .Where(f => f.UploadRecordId == null)
+            .Take(batchSize)
+            .ToListAsync().ConfigureAwait(false);
+
+        return entities.Select(e => new ImageFingerprintModel
+        {
+            Id = e.Id,
+            Hash = e.Hash,
+            StudentId = e.StudentId,
+            UploadRecordId = e.UploadRecordId,
+            ImageIndex = e.ImageIndex,
+            OssPath = e.OssPath,
+            CreatedAt = e.CreatedAt
+        }).ToList();
+    }
+
+    public async Task UpdateOssPathAsync(string oldPath, string newPath)
+    {
+        var entities = await _dbContext.Set<ImageFingerprintEntity>()
+            .Where(f => f.OssPath == oldPath)
+            .ToListAsync().ConfigureAwait(false);
+
+        foreach (var entity in entities)
+        {
+            entity.OssPath = newPath;
+        }
+    }
 }

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
@@ -57,6 +58,7 @@ public class ImageUploadDomainService
     private readonly IOssService _ossService;
     private readonly IUploadAnalysisQueue _analysisQueue;
     private readonly ILogger<ImageUploadDomainService> _logger;
+    private readonly List<string> _ossPrefixes;
 
     public ImageUploadDomainService(
         IImageUploadRecordRepository uploadRecordRepository,
@@ -64,7 +66,8 @@ public class ImageUploadDomainService
         IUnitOfWork unitOfWork,
         IOssService ossService,
         IUploadAnalysisQueue analysisQueue,
-        ILogger<ImageUploadDomainService> logger)
+        ILogger<ImageUploadDomainService> logger,
+        IOptions<ImageFingerprintOptions>? fingerprintOptions = null)
     {
         _uploadRecordRepository = uploadRecordRepository;
         _imageFingerprintRepository = imageFingerprintRepository;
@@ -72,6 +75,8 @@ public class ImageUploadDomainService
         _ossService = ossService;
         _analysisQueue = analysisQueue;
         _logger = logger;
+        _ossPrefixes = fingerprintOptions?.Value?.OssPrefixes
+            ?? new List<string> { "uploads/", "mistakes/" };
     }
 
     private static string ComputeSha256Hash(byte[] imageBytes)
@@ -110,6 +115,104 @@ public class ImageUploadDomainService
         return imageHashes;
     }
 
+    // Lazy validation for a fingerprint hit. Returns true if the fingerprint points to a real
+    // object in OSS (real duplicate); returns false if the object is gone everywhere (the
+    // fingerprint is a zombie and is deleted). When the original oss_path is missing but the
+    // object exists under another configured prefix (e.g. uploads/ -> mistakes/), the
+    // fingerprint's oss_path is updated to the new location and treated as a real duplicate.
+    // REQ-LAZY-01 ~ REQ-LAZY-05.
+    internal async Task<bool> ValidateAndUpdateFingerprintAsync(ImageFingerprintModel fingerprint)
+    {
+        // Step 1: HEAD-check the recorded oss_path.
+        if (await _ossService.ObjectExistsAsync(fingerprint.OssPath).ConfigureAwait(false))
+        {
+            return true;
+        }
+
+        // Step 2: original path missing — try each configured prefix with the same suffix.
+        var suffix = TryStripPrefix(fingerprint.OssPath, out var currentPrefix);
+        if (suffix == null)
+        {
+            // Could not determine current prefix; treat as zombie.
+            await _imageFingerprintRepository.RemoveByOssPathAsync(fingerprint.OssPath).ConfigureAwait(false);
+            return false;
+        }
+
+        foreach (var prefix in _ossPrefixes)
+        {
+            if (string.Equals(prefix, currentPrefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var candidatePath = prefix + suffix;
+            if (await _ossService.ObjectExistsAsync(candidatePath).ConfigureAwait(false))
+            {
+                // Step 3: found under another prefix — update the fingerprint path, keep it.
+                var oldPath = fingerprint.OssPath;
+                await _imageFingerprintRepository.UpdateOssPathAsync(oldPath, candidatePath).ConfigureAwait(false);
+                fingerprint.OssPath = candidatePath;
+                return true;
+            }
+        }
+
+        // Step 4: object gone everywhere — delete the zombie fingerprint.
+        await _imageFingerprintRepository.RemoveByOssPathAsync(fingerprint.OssPath).ConfigureAwait(false);
+        return false;
+    }
+
+    // Strips the first matching configured prefix from ossPath and returns the suffix plus the
+    // matched prefix. Returns null if no configured prefix matches.
+    private string? TryStripPrefix(string ossPath, out string matchedPrefix)
+    {
+        foreach (var prefix in _ossPrefixes)
+        {
+            if (ossPath.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                matchedPrefix = prefix;
+                return ossPath[prefix.Length..];
+            }
+        }
+        matchedPrefix = string.Empty;
+        return null;
+    }
+
+    // Filters a list of fingerprint hits through lazy validation, persisting any path updates or
+    // zombie deletions. Returns only the fingerprints that point to real OSS objects.
+    private async Task<List<ImageFingerprintModel>> ValidateHitsAsync(List<ImageFingerprintModel> hits)
+    {
+        if (hits.Count == 0) return hits;
+
+        var validated = new List<ImageFingerprintModel>();
+        var changed = false;
+        foreach (var fp in hits)
+        {
+            if (await ValidateAndUpdateFingerprintAsync(fp).ConfigureAwait(false))
+            {
+                validated.Add(fp);
+                changed = true;
+            }
+            else
+            {
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            try
+            {
+                await _unitOfWork.SaveChangesAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to persist lazy-validation changes for fingerprint hits");
+            }
+        }
+
+        return validated;
+    }
+
     public async Task<UploadImagesResult> UploadImagesAsync(ImageUploadRecordModel record, List<byte[]> images)
     {
         if (images != null && images.Count > 0)
@@ -139,6 +242,7 @@ public class ImageUploadDomainService
             }
 
             var existingFingerprints = await _imageFingerprintRepository.GetByHashesAndStudentIdAsync(hashes, record.StudentId);
+            existingFingerprints = await ValidateHitsAsync(existingFingerprints).ConfigureAwait(false);
             if (existingFingerprints.Count > 0)
             {
                 var existingHashSet = existingFingerprints.Select(f => f.Hash).ToHashSet();
@@ -151,7 +255,7 @@ public class ImageUploadDomainService
                         duplicates.Add(new DuplicateImageInfo
                         {
                             ImageIndex = i,
-                            UploadRecordId = fp.UploadRecordId,
+                            UploadRecordId = fp.UploadRecordId ?? Guid.Empty,
                             CreatedAt = fp.CreatedAt
                         });
                     }
@@ -258,6 +362,7 @@ public class ImageUploadDomainService
         }
 
         var existingFingerprints = await _imageFingerprintRepository.GetByHashesAndStudentIdAsync(imageHashes, record.StudentId);
+        existingFingerprints = await ValidateHitsAsync(existingFingerprints).ConfigureAwait(false);
         if (existingFingerprints.Count > 0)
         {
             await SafeDeleteOssFilesAsync(stagingPaths, "UploadImagesFromStaging dedup-fail rollback");
@@ -271,7 +376,7 @@ public class ImageUploadDomainService
                     duplicates.Add(new DuplicateImageInfo
                     {
                         ImageIndex = i,
-                        UploadRecordId = fp.UploadRecordId,
+                        UploadRecordId = fp.UploadRecordId ?? Guid.Empty,
                         CreatedAt = fp.CreatedAt
                     });
                 }
@@ -367,7 +472,8 @@ public class ImageUploadDomainService
 
         var shouldDeleteOssFiles = deleteOssFiles;
 
-        await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
+        // Fingerprint upload_record_id is set to NULL by the DB foreign key (ON DELETE SET NULL);
+        // the fingerprint itself is preserved for lazy validation / reconciliation.
         await _uploadRecordRepository.DeleteAsync(id);
         await _unitOfWork.SaveChangesAsync();
 
@@ -386,7 +492,8 @@ public class ImageUploadDomainService
 
         if (record.Status == (int)UploadStatus.Processing) return false;
 
-        await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
+        // Fingerprint upload_record_id is set to NULL by the DB foreign key (ON DELETE SET NULL);
+        // the fingerprint itself is preserved for lazy validation / reconciliation.
         await _uploadRecordRepository.DeleteAsync(id);
         await _unitOfWork.SaveChangesAsync();
 
@@ -496,7 +603,8 @@ public class ImageUploadDomainService
             return false;
         }
 
-        await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
+        // Fingerprint upload_record_id is set to NULL by the DB foreign key (ON DELETE SET NULL);
+        // the fingerprint itself is preserved for lazy validation / reconciliation.
         await _uploadRecordRepository.DeleteAsync(id);
         await _unitOfWork.SaveChangesAsync();
 
@@ -517,7 +625,8 @@ public class ImageUploadDomainService
             return false;
         }
 
-        await _imageFingerprintRepository.RemoveByUploadRecordIdAsync(id);
+        // Fingerprint upload_record_id is set to NULL by the DB foreign key (ON DELETE SET NULL);
+        // the fingerprint itself is preserved for lazy validation / reconciliation.
         await _uploadRecordRepository.DeleteAsync(id);
         await _unitOfWork.SaveChangesAsync();
 
@@ -826,6 +935,7 @@ public class ImageUploadDomainService
         }
 
         var existingFingerprints = await _imageFingerprintRepository.GetByHashesAndStudentIdAsync(imageHashes, studentId);
+        existingFingerprints = await ValidateHitsAsync(existingFingerprints).ConfigureAwait(false);
         if (existingFingerprints.Count > 0)
         {
             await SafeDeleteOssFilesAsync(stagingPaths, "AppendImages dedup-fail rollback");
@@ -839,7 +949,7 @@ public class ImageUploadDomainService
                     duplicates.Add(new DuplicateImageInfo
                     {
                         ImageIndex = i,
-                        UploadRecordId = fp.UploadRecordId,
+                        UploadRecordId = fp.UploadRecordId ?? Guid.Empty,
                         CreatedAt = fp.CreatedAt
                     });
                 }
@@ -1095,5 +1205,67 @@ public class ImageUploadDomainService
             _logger.LogError(ex, "Failed to rotate image: RecordId={RecordId}, ImageIndex={ImageIndex}", id, imageIndex);
             return false;
         }
+    }
+
+    // TEMPORARY: One-time fingerprint backfill — safe to delete after deployment verification
+    // Batch-creates fingerprints for historical confirmed-mistake images whose fingerprints
+    // were cascade-deleted before the SET NULL migration. New fingerprints are written with
+    // upload_record_id = NULL and the provided oss_path (typically under mistakes/).
+    // Existing (hash, student_id) pairs are skipped to stay idempotent across reruns.
+    public async Task<(int CreatedCount, int SkippedCount)> BatchCreateFingerprintsAsync(
+        List<(string Hash, string StudentId, string OssPath)> items)
+    {
+        if (items == null || items.Count == 0)
+        {
+            return (0, 0);
+        }
+
+        var createdCount = 0;
+        var skippedCount = 0;
+        var toAdd = new List<ImageFingerprintModel>();
+
+        // Group by studentId because GetByHashesAndStudentIdAsync is scoped to one student.
+        var groups = items.GroupBy(i => i.StudentId, StringComparer.Ordinal);
+        foreach (var group in groups)
+        {
+            var studentId = group.Key;
+            var hashes = group.Select(i => i.Hash).ToList();
+            var existing = await _imageFingerprintRepository
+                .GetByHashesAndStudentIdAsync(hashes, studentId).ConfigureAwait(false);
+            var existingHashes = existing.Select(f => f.Hash).ToHashSet();
+
+            foreach (var item in group)
+            {
+                if (existingHashes.Contains(item.Hash))
+                {
+                    skippedCount++;
+                    continue;
+                }
+
+                toAdd.Add(new ImageFingerprintModel
+                {
+                    Hash = item.Hash,
+                    StudentId = studentId,
+                    UploadRecordId = null,
+                    ImageIndex = 0,
+                    OssPath = item.OssPath,
+                    CreatedAt = DateTimeOffset.UtcNow
+                });
+                createdCount++;
+                existingHashes.Add(item.Hash); // dedupe within the same batch
+            }
+        }
+
+        if (toAdd.Count > 0)
+        {
+            await _imageFingerprintRepository.AddRangeAsync(toAdd).ConfigureAwait(false);
+            await _unitOfWork.SaveChangesAsync().ConfigureAwait(false);
+        }
+
+        _logger.LogInformation(
+            "Fingerprint backfill batch: created {Created}, skipped {Skipped}, total {Total}",
+            createdCount, skippedCount, items.Count);
+
+        return (createdCount, skippedCount);
     }
 }

@@ -136,9 +136,9 @@ private async Task<List<string>> ResolveImageHashes(
 关键依赖项：
 
 - 表：`image_fingerprint`
-- 核心字段：`hash`、`student_id`、`upload_record_id`、`image_index`、`oss_path`
-- 关键索引：`(hash, student_id)` 用于去重查询、`upload_record_id` 用于级联删除、`oss_path` 用于僵尸文件检测
-- 外键：`upload_record_id` → `image_upload_record(id)` ON DELETE CASCADE
+- 核心字段：`hash`、`student_id`、`upload_record_id`（可空）、`image_index`、`oss_path`
+- 关键索引：`(hash, student_id)` 用于去重查询、`upload_record_id` 用于孤儿指纹扫描、`oss_path` 用于僵尸文件检测
+- 外键：`upload_record_id` → `image_upload_record(id)` ON DELETE SET NULL（上传记录删除时指纹保留，`upload_record_id` 置 NULL，后续由懒验证或对账任务清理）
 - 事务边界：指纹写入与上传记录写入在同一 `SaveChangesAsync` 中提交
 
 ### 2.5 依赖注入链
@@ -243,14 +243,15 @@ DeleteUploadRecordAsync(id, studentId, deleteOssFiles=true)
     │
     ├─ 1. 校验记录存在、且状态非 Processing
     │
-    ├─ 2. IImageFingerprintRepository.RemoveByUploadRecordIdAsync(id)
+    ├─ 2. IImageUploadRecordRepository.DeleteAsync(id)
+    │     └─ 数据库外键 ON DELETE SET NULL 自动将该 record 的指纹 upload_record_id 置 NULL（指纹保留）
     │
-    ├─ 3. IImageUploadRecordRepository.DeleteAsync(id)
+    ├─ 3. IUnitOfWork.SaveChangesAsync
     │
-    ├─ 4. IUnitOfWork.SaveChangesAsync
-    │
-    └─ 5. 若 deleteOssFiles=true → SafeDeleteOssFilesAsync(record.ImagePaths)
+    └─ 4. 若 deleteOssFiles=true → SafeDeleteOssFilesAsync(record.ImagePaths)
 ```
+
+> **说明**：删除路径不再显式调 `RemoveByUploadRecordIdAsync`，由数据库外键 SET NULL 处理。指纹保留后，其 `oss_path` 可能已失效（OSS 文件被删），后续由懒验证（3.6）或对账任务（3.7）清理。
 
 ### 3.3 旋转图片路径
 
@@ -320,6 +321,92 @@ UploadImagesFromStagingAsync(record, stagingPaths, clientHashes?)
 `AppendImagesToRecordAsync` 的 `clientHashes` 处理逻辑与上述完全一致，区别仅在于写入的是既有 record（`ImageIndex = startIndex + i`，状态重置为 Pending）。
 
 **兜底原则**：`clientHashes` 仅为性能优化通道，永远不改变去重语义。任何缺失/不匹配都回退到"下载 staging + 本地 ComputeSha256Hash"，保证指纹计算结果与历史完全一致。
+
+### 3.6 懒验证路径（去重命中时）
+
+去重热路径 `GetByHashesAndStudentIdAsync` 返回命中指纹后，不能盲目信任 `oss_path` 仍有效（上传记录删除后指纹保留，但图片可能已迁移到 `mistakes/` 或已从 OSS 删除）。命中后必须做懒验证。
+
+```
+GetByHashesAndStudentIdAsync(hashes, studentId) 返回 existingFingerprints
+    │
+    └─ 对每条命中指纹 fp 调 ValidateAndUpdateFingerprintAsync(fp)
+          │
+          ├─ 1. IOssService.ObjectExistsAsync(fp.OssPath)
+          │     └─ 在 → return true（真重复，保留原 oss_path）
+          │
+          ├─ 2. 不在 → 遍历 ImageFingerprintOptions.OssPrefixes（如 ["uploads/", "mistakes/"]）
+          │     │  对每个前缀 p：
+          │     │    取 fp.OssPath 去掉当前匹配前缀后的后缀 suffix
+          │     │    候选路径 = p + suffix
+          │     │    IOssService.ObjectExistsAsync(候选路径)
+          │     │      └─ 在 → IImageFingerprintRepository.UpdateOssPathAsync(fp.OssPath, 候选路径)
+          │     │              fp.OssPath = 候选路径
+          │     │              return true（真重复，已修正路径）
+          │     │
+          │     └─ 所有前缀都不在 → IImageFingerprintRepository.RemoveByOssPathAsync(fp.OssPath)
+          │                       return false（僵尸指纹，删除，不算命中）
+          │
+          └─ 过滤掉 return false 的指纹，剩余的才视为真重复
+```
+
+**前缀替换规则（REQ-LAZY-05）**：取 `oss_path` 去掉当前匹配前缀后的后缀部分，拼接新前缀。如 `uploads/student-1/img.jpg` 的当前前缀为 `uploads/`，后缀为 `student-1/img.jpg`，替换为 `mistakes/` 得到 `mistakes/student-1/img.jpg`。
+
+**配置**：`ImageFingerprint:OssPrefixes`，默认 `["uploads/", "mistakes/"]`。
+
+**与现有去重的衔接**：`UploadImagesAsync` / `UploadImagesFromStagingAsync` / `AppendImagesToRecordAsync` 三处跨批查重入口在拿到 `existingFingerprints` 后，统一调 `ValidateAndUpdateFingerprintAsync` 过滤；验证失败的指纹不计入 `Duplicates`。
+
+### 3.7 对账路径（FingerprintCleanupWorker 孤儿指纹扫描）
+
+`FingerprintCleanupWorker` 在原有的过期上传记录清理之外，新增孤儿指纹对账逻辑。孤儿指纹 = `upload_record_id IS NULL` 的指纹（上传记录已被删除但指纹保留）。
+
+```
+FingerprintCleanupWorker.CleanupAsync
+    │
+    ├─ 1. 原有的过期上传记录清理（CleanupByStatusAsync）
+    │     └─ 不再调 RemoveByUploadRecordIdAsync（SET NULL 自动处理）
+    │
+    └─ 2. 孤儿指纹对账（ReconcileOrphanedFingerprintsAsync）
+          │
+          ├─ fingerprintRepo.GetOrphanedAsync(batchSize)
+          │   └─ WHERE upload_record_id IS NULL，分批取
+          │
+          └─ 对每条孤儿指纹执行与 3.6 相同的 ValidateAndUpdateFingerprintAsync 逻辑
+                ├─ OSS 在 → 保留（已通过懒验证修正过路径的保留）
+                ├─ 其他前缀在 → UpdateOssPathAsync 修正路径，保留
+                └─ 都不在 → RemoveByOssPathAsync 删除（僵尸指纹清理）
+```
+
+**设计权衡**：对账任务作为懒验证的兜底，周期性清理懒验证未触达的孤儿指纹（例如某张图片再也不被人上传相同字节，其孤儿指纹无法通过热路径被清理）。
+
+### 3.8 一次性回填路径（mistake 服务 HostedService）
+
+为历史已确认错题但指纹已删的图片重建指纹。回填代码为临时代码，部署验证后可删除。
+
+```
+mistake 服务启动
+    │
+    └─ FingerprintBackfillWorker（HostedService，TEMPORARY）
+          │
+          ├─ 1. 延迟 30 秒等服务就绪
+          │
+          ├─ 2. 从 MistakeDbContext 查询所有 MistakeItemEntity
+          │     └─ 提取每个 SourceRegions[i].SourceImagePath（mistakes/ 路径）
+          │
+          ├─ 3. 分批处理（每批 50 张）：
+          │     │  对每个图片路径：
+          │     │    ├─ IOssService.DownloadAsync(path) → bytes
+          │     │    ├─ SHA256.HashData(bytes) → hash
+          │     │    └─ 收集 (hash, student_id, oss_path)
+          │     │
+          │     └─ 调 student gRPC BatchCreateFingerprints(fingerprints)
+          │           └─ student 侧：检查 (hash, student_id) 是否已存在，不存在则插入（upload_record_id = NULL）
+          │
+          ├─ 4. 打进度日志，完成后打 "Fingerprint backfill completed"
+          │
+          └─ 5. 异常 catch 不中断服务
+```
+
+**临时标记**：所有回填代码（mistake 服务的 `FingerprintBackfillWorker`、student 服务的 `BatchCreateFingerprints` gRPC 接口）在代码注释中标注 `// TEMPORARY: One-time fingerprint backfill — safe to delete after deployment verification`。
 
 ## 4. 错误处理策略
 

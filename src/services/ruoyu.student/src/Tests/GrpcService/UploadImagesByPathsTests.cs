@@ -35,6 +35,8 @@ public class UploadImagesByPathsTests : IDisposable
         _fingerprintRepo = new ImageFingerprintRepository(_dbHelper.Context);
         _unitOfWork = new UnitOfWork(_dbHelper.Context);
         _ossServiceMock = new Mock<IOssService>();
+        // Default: OSS objects exist so lazy validation treats seeded fingerprints as real duplicates.
+        _ossServiceMock.Setup(x => x.ObjectExistsAsync(It.IsAny<string>())).ReturnsAsync(true);
     }
 
     public void Dispose() => _dbHelper.Dispose();

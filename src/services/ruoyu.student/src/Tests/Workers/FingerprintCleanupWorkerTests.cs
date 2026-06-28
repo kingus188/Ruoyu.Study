@@ -53,6 +53,9 @@ public class FingerprintCleanupWorkerTests : IDisposable
         services.AddScoped<IUnitOfWork>(_ => _unitOfWork);
         services.AddScoped<IStudentOpenSubjectRepository>(_ => Mock.Of<IStudentOpenSubjectRepository>());
         services.AddSingleton(_mockOssService.Object);
+        services.AddSingleton<IUploadAnalysisQueue>(_ => new UploadAnalysisQueue());
+        services.AddSingleton(_ => Mock.Of<Microsoft.Extensions.Logging.ILogger<ImageUploadDomainService>>());
+        services.AddScoped<ImageUploadDomainService>();
         services.Configure<FingerprintCleanupOptions>(_ => { }); // prevent IOptions resolution error
         var sp = services.BuildServiceProvider();
 
