@@ -378,36 +378,6 @@ FingerprintCleanupWorker.CleanupAsync
 
 **设计权衡**：对账任务作为懒验证的兜底，周期性清理懒验证未触达的孤儿指纹（例如某张图片再也不被人上传相同字节，其孤儿指纹无法通过热路径被清理）。
 
-### 3.8 一次性回填路径（mistake 服务 HostedService）
-
-为历史已确认错题但指纹已删的图片重建指纹。回填代码为临时代码，部署验证后可删除。
-
-```
-mistake 服务启动
-    │
-    └─ FingerprintBackfillWorker（HostedService，TEMPORARY）
-          │
-          ├─ 1. 延迟 30 秒等服务就绪
-          │
-          ├─ 2. 从 MistakeDbContext 查询所有 MistakeItemEntity
-          │     └─ 提取每个 SourceRegions[i].SourceImagePath（mistakes/ 路径）
-          │
-          ├─ 3. 分批处理（每批 50 张）：
-          │     │  对每个图片路径：
-          │     │    ├─ IOssService.DownloadAsync(path) → bytes
-          │     │    ├─ SHA256.HashData(bytes) → hash
-          │     │    └─ 收集 (hash, student_id, oss_path)
-          │     │
-          │     └─ 调 student gRPC BatchCreateFingerprints(fingerprints)
-          │           └─ student 侧：检查 (hash, student_id) 是否已存在，不存在则插入（upload_record_id = NULL）
-          │
-          ├─ 4. 打进度日志，完成后打 "Fingerprint backfill completed"
-          │
-          └─ 5. 异常 catch 不中断服务
-```
-
-**临时标记**：所有回填代码（mistake 服务的 `FingerprintBackfillWorker`、student 服务的 `BatchCreateFingerprints` gRPC 接口）在代码注释中标注 `// TEMPORARY: One-time fingerprint backfill — safe to delete after deployment verification`。
-
 ## 4. 错误处理策略
 
 | 错误场景 | 处理方式 | 返回值 / 异常 |

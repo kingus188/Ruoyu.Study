@@ -107,11 +107,6 @@ service StudentLearningGrpcService {
   rpc StageImage(StageImageRequest) returns (StageImageResponse);
   rpc GetPresignedUrl(GetPresignedUrlRequest) returns (PresignedUrlResponse);
 
-  // TEMPORARY: One-time fingerprint backfill — safe to delete after deployment verification
-  // Provides batch fingerprint creation for the mistake service backfill worker so that
-  // historical confirmed-mistake images (whose fingerprints were cascade-deleted before the
-  // SET NULL migration) regain dedup coverage.
-  rpc BatchCreateFingerprints(BatchCreateFingerprintsRequest) returns (BatchCreateFingerprintsResponse);
 }
 
 
@@ -482,22 +477,4 @@ message AnalyzeUploadRecordResponse {
   bool skipped = 5;
 }
 
-// ========== Fingerprint Backfill Messages ==========
-// TEMPORARY: One-time fingerprint backfill — safe to delete after deployment verification
 
-message FingerprintBackfillItem {
-  string hash = 1;         // 64-char lowercase hex SHA-256
-  string student_id = 2;   // 36-char student id
-  string oss_path = 3;     // e.g. mistakes/student-xxx/img.jpg
-}
-
-message BatchCreateFingerprintsRequest {
-  repeated FingerprintBackfillItem fingerprints = 1;
-}
-
-message BatchCreateFingerprintsResponse {
-  bool success = 1;
-  string error_message = 2;
-  int32 created_count = 3;   // newly inserted fingerprints
-  int32 skipped_count = 4;   // already-existing (hash, student_id) pairs
-}

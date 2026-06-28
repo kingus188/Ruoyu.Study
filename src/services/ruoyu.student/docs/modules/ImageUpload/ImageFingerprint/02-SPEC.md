@@ -91,15 +91,6 @@ ImageFingerprint 模块负责为每位学生上传的图片生成基于 SHA256 �
 - [ ] **REQ-RECON-02**：对每条孤儿指纹执行与 REQ-LAZY-01~04 相同的验证逻辑。
 - [ ] **REQ-RECON-03**：验证后 OSS 仍不存在的指纹被删除。
 
-### 2.8 一次性回填
-
-历史已确认成错题的图片，在上传记录删除时指纹曾被级联删除，需要为这些图片重建指纹，使去重对历史错题图片生效。
-
-- [ ] **REQ-BACKFILL-01**：mistake 服务启动时检测已确认错题的图片是否已有指纹（通过 student gRPC 查询）。
-- [ ] **REQ-BACKFILL-02**：对缺失指纹的图片，mistake 服务下载 OSS 图片算 SHA-256，调 student gRPC `BatchCreateFingerprints` 写入。
-- [ ] **REQ-BACKFILL-03**：回填的指纹 `upload_record_id = NULL`，`oss_path = mistakes/xxx`。
-- [ ] **REQ-BACKFILL-04**：回填代码为临时代码，部署验证后可删除。
-
 ---
 
 ## 3. 详细验收标准（可自动验证）
