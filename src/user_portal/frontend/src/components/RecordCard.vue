@@ -54,7 +54,8 @@
       </div>
 
       <div class="info-body">
-        <p v-if="record.comments" class="record-comments">{{ record.comments }}</p>
+        <p v-if="record.status === 'returned' && record.returnReason" class="record-comments">{{ record.returnReason }}</p>
+        <p v-else-if="record.comments" class="record-comments">{{ record.comments }}</p>
         <p v-else class="record-comments">{{ getRecordDesc(record) }}</p>
       </div>
 

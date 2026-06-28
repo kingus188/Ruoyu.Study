@@ -186,6 +186,10 @@ src/user_portal/frontend/src/
 - 无状态标签时（错题本）：学科和年级上移至 `info-header` 行（与导入时间同行），学科按学科类型着色，导入时间右对齐
 - 学科标签按学科类型着色：数学(蓝)、语文(黄)、英语(绿)、物理(橙)、化学(紫)、生物(绿)、历史(红)、地理(蓝)、政治(紫)，未知学科使用默认灰色
 - 年级标签始终使用默认灰色样式
+- 描述文本（`.info-body`）展示优先级（与 RecordDetail 一致）：
+  1. `status === 'returned'` 且 `returnReason` 非空 → 展示 `returnReason`（教师填写的退回原因）
+  2. `comments` 非空 → 展示 `comments`
+  3. 兜底 → `getRecordDesc(record)`（按状态返回默认文案，returned 兜底为"教师已退回此记录，请重新上传"）
 
 **状态视觉**：
 
@@ -375,6 +379,12 @@ Tab 切换栏的 emoji 图标（📤⚠️✅📝）替换为内联 SVG 图标�
 - 时间戳（`.upload-time`）从 `--color-text-muted` 调整为使用 `--color-text-muted`（已修正对比度），字号保持 11px，增加 `letter-spacing: 0.01em` 提升可读性
 - 描述文本（`.record-comments`）字号从 13px 调整为 13.5px，`line-height` 从 1.6 调整为 1.65，增强正文可读性
 - 学科药丸（`.subject-pill`）和状态标签（`.status-tag`）保持现有对比度，作为卡片主信息层级
+
+### 2026-06-28 RecordCard 退回记录展示修复
+
+- 修复退回状态（`returned`）记录在卡片中展示 `comments`（值为 `"Rejected"`）而非 `returnReason`（教师填写的退回原因）的问题
+- 根因：`info-body` 模板原先 `v-if="record.comments"` 优先级最高，退回记录的 `comments` 被 mistake 服务硬编码为 `"Rejected"`，导致 `returnReason` 永远不会展示
+- 修复：与 `RecordDetail.vue` 对齐优先级 —— 先检查 `returned && returnReason`，再 `comments`，最后 `getRecordDesc` 兜底
 
 ### EmptyState 组件
 
