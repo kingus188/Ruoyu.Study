@@ -4,7 +4,6 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
@@ -58,7 +57,10 @@ public class ImageUploadDomainService
     private readonly IOssService _ossService;
     private readonly IUploadAnalysisQueue _analysisQueue;
     private readonly ILogger<ImageUploadDomainService> _logger;
-    private readonly List<string> _ossPrefixes;
+
+    // OSS path prefixes used by lazy validation. Hardcoded as system convention
+    // (uploads/ = in-flight uploads, mistakes/ = reviewed mistake images); not environment-specific.
+    private static readonly List<string> OssPrefixes = new() { "uploads/", "mistakes/" };
 
     public ImageUploadDomainService(
         IImageUploadRecordRepository uploadRecordRepository,
@@ -66,8 +68,7 @@ public class ImageUploadDomainService
         IUnitOfWork unitOfWork,
         IOssService ossService,
         IUploadAnalysisQueue analysisQueue,
-        ILogger<ImageUploadDomainService> logger,
-        IOptions<ImageFingerprintOptions>? fingerprintOptions = null)
+        ILogger<ImageUploadDomainService> logger)
     {
         _uploadRecordRepository = uploadRecordRepository;
         _imageFingerprintRepository = imageFingerprintRepository;
@@ -75,8 +76,6 @@ public class ImageUploadDomainService
         _ossService = ossService;
         _analysisQueue = analysisQueue;
         _logger = logger;
-        _ossPrefixes = fingerprintOptions?.Value?.OssPrefixes
-            ?? new List<string> { "uploads/", "mistakes/" };
     }
 
     private static string ComputeSha256Hash(byte[] imageBytes)
@@ -138,7 +137,7 @@ public class ImageUploadDomainService
             return false;
         }
 
-        foreach (var prefix in _ossPrefixes)
+        foreach (var prefix in OssPrefixes)
         {
             if (string.Equals(prefix, currentPrefix, StringComparison.Ordinal))
             {
@@ -165,7 +164,7 @@ public class ImageUploadDomainService
     // matched prefix. Returns null if no configured prefix matches.
     private string? TryStripPrefix(string ossPath, out string matchedPrefix)
     {
-        foreach (var prefix in _ossPrefixes)
+        foreach (var prefix in OssPrefixes)
         {
             if (ossPath.StartsWith(prefix, StringComparison.Ordinal))
             {

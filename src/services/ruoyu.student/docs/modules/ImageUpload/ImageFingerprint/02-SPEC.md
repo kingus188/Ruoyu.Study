@@ -87,7 +87,7 @@ ImageFingerprint 模块负责为每位学生上传的图片生成基于 SHA256 �
 去重热路径命中指纹时，不能盲目信任 `oss_path` 仍有效（上传记录删除后指纹保留，但图片可能已迁移到 `mistakes/` 或已从 OSS 删除）。命中后必须做懒验证。
 
 - [ ] **REQ-LAZY-01**：去重查询命中指纹时，对每条命中指纹调 `IOssService.ObjectExistsAsync(oss_path)` 验证 OSS 存在性。
-- [ ] **REQ-LAZY-02**：若 `oss_path` 在 OSS 不存在，遍历配置的 `ImageFingerprint:OssPrefixes` 前缀列表（如 `["uploads/", "mistakes/", "homework/"]`），用相同后缀替换前缀后 HEAD 检查。
+- [ ] **REQ-LAZY-02**：若 `oss_path` 在 OSS 不存在，遍历内置的 OSS 前缀列表 `["uploads/", "mistakes/"]`（`ImageUploadDomainService.OssPrefixes` 常量，硬编码不可配置），用相同后缀替换前缀后 HEAD 检查。
 - [ ] **REQ-LAZY-03**：任一前缀路径在 OSS 存在 → 更新指纹 `oss_path` 为新路径，视为真重复。
 - [ ] **REQ-LAZY-04**：所有前缀路径都不在 OSS → 删除该指纹，不算命中。
 - [ ] **REQ-LAZY-05**：前缀替换规则为：取 `oss_path` 去掉当前前缀后的后缀部分，拼接新前缀。如 `uploads/student-1/img.jpg` → `mistakes/student-1/img.jpg`。

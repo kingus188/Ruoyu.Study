@@ -85,10 +85,6 @@ if (isPostgreSql)
     builder.Services.AddHostedService<FingerprintCleanupWorker>();
 }
 
-// Image fingerprint lazy-validation prefixes (uploads/ + mistakes/)
-builder.Services.Configure<ImageFingerprintOptions>(
-    builder.Configuration.GetSection("ImageFingerprint"));
-
 var app = builder.Build();
 
 app.Logger.LogInformation("Student Learning Service starting");

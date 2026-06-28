@@ -236,7 +236,7 @@ ReconcileOrphanedFingerprintsAsync(batchSize)   ← 孤儿指纹对账（新增�
               │
               ├── ValidateAndUpdateFingerprintAsync(fp)   ← 与去重热路径相同的懒验证
               │     ├─ ObjectExistsAsync(fp.OssPath) 在 → 保留
-              │     ├─ 遍历 OssPrefixes，候选路径在 → UpdateOssPathAsync 修正路径，保留
+              │     ├─ 遍历 ImageUploadDomainService.OssPrefixes 内置常量，候选路径在 → UpdateOssPathAsync 修正路径，保留
               │     └─ 都不在 → RemoveByOssPathAsync 删除（僵尸指纹清理）
               │
               └── unitOfWork.SaveChangesAsync()
