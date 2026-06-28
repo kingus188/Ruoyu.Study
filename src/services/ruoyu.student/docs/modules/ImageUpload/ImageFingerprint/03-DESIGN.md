@@ -368,7 +368,7 @@ GetByHashesAndStudentIdAsync(hashes, studentId) 返回 existingFingerprints
           ├─ 1. IOssService.ObjectExistsAsync(fp.OssPath)
           │     └─ 在 → return true（真重复，保留原 oss_path）
           │
-          ├─ 2. 不在 → 遍历 ImageUploadDomainService.OssPrefixes 内置常量（["uploads/", "mistakes/"]）
+          ├─ 2. 不在 → 遍历 OssPathPrefixConstants.All（来自 ruoyu.common，["uploads/", "mistakes/", "homework/"]）
           │     │  对每个前缀 p：
           │     │    取 fp.OssPath 去掉当前匹配前缀后的后缀 suffix
           │     │    候选路径 = p + suffix
@@ -385,7 +385,7 @@ GetByHashesAndStudentIdAsync(hashes, studentId) 返回 existingFingerprints
 
 **前缀替换规则（REQ-LAZY-05）**：取 `oss_path` 去掉当前匹配前缀后的后缀部分，拼接新前缀。如 `uploads/student-1/img.jpg` 的当前前缀为 `uploads/`，后缀为 `student-1/img.jpg`，替换为 `mistakes/` 得到 `mistakes/student-1/img.jpg`。
 
-**前缀来源**：`ImageUploadDomainService.OssPrefixes` 内置只读常量 `["uploads/", "mistakes/"]`。前缀是系统内部约定（`uploads/` 上传中、`mistakes/` 已审核错题），不随环境变化，故硬编码不做成配置。
+**前缀来源**：`Ruoyu.Study.Common.Constants.OssPathPrefixConstants.All`（来自 `ruoyu.common`），值为 `["uploads/", "mistakes/", "homework/"]`。前缀是系统内部命名空间约定（`uploads/` 上传中、`mistakes/` 已审核错题、`homework/` 作业图片预留），不随环境变化，故提取到共享常量类硬编码，详见 [common constants.md](../../../../../../ruoyu.common/docs/constants.md#osspathprefixconstants--oss-路径前缀)。
 
 **与现有去重的衔接**：`UploadImagesAsync` / `UploadImagesFromStagingAsync` / `AppendImagesToRecordAsync` 三处跨批查重入口在拿到 `existingFingerprints` 后，统一调 `ValidateAndUpdateFingerprintAsync` 过滤；验证失败的指纹不计入 `Duplicates`。
 

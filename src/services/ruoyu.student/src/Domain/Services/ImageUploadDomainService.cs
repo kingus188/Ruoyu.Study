@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Ruoyu.Study.Common.Constants;
 using Ruoyu.Study.Common.Oss;
 using Ruoyu.Study.Student.Domain.Models;
 using Ruoyu.Study.Student.Domain.Repositories;
@@ -57,10 +58,6 @@ public class ImageUploadDomainService
     private readonly IOssService _ossService;
     private readonly IUploadAnalysisQueue _analysisQueue;
     private readonly ILogger<ImageUploadDomainService> _logger;
-
-    // OSS path prefixes used by lazy validation. Hardcoded as system convention
-    // (uploads/ = in-flight uploads, mistakes/ = reviewed mistake images); not environment-specific.
-    private static readonly List<string> OssPrefixes = new() { "uploads/", "mistakes/" };
 
     public ImageUploadDomainService(
         IImageUploadRecordRepository uploadRecordRepository,
@@ -137,7 +134,7 @@ public class ImageUploadDomainService
             return false;
         }
 
-        foreach (var prefix in OssPrefixes)
+        foreach (var prefix in OssPathPrefixConstants.All)
         {
             if (string.Equals(prefix, currentPrefix, StringComparison.Ordinal))
             {
@@ -164,7 +161,7 @@ public class ImageUploadDomainService
     // matched prefix. Returns null if no configured prefix matches.
     private string? TryStripPrefix(string ossPath, out string matchedPrefix)
     {
-        foreach (var prefix in OssPrefixes)
+        foreach (var prefix in OssPathPrefixConstants.All)
         {
             if (ossPath.StartsWith(prefix, StringComparison.Ordinal))
             {
