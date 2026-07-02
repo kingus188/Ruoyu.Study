@@ -1,6 +1,7 @@
 <template>
   <header class="brand-header">
     <h1 class="brand-title brand-name">若愚智库 · 教师</h1>
+    <p class="brand-subtitle">RuoYu ZhiKu</p>
   </header>
 </template>
 
@@ -32,5 +33,13 @@
   .brand-title {
     font-size: 18px;
   }
+}
+
+.brand-subtitle {
+  font-size: 10px;
+  color: var(--color-text-muted);
+  margin-top: 4px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
 }
 </style>

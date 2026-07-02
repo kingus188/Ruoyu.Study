@@ -52,15 +52,17 @@ src/teacher_portal/frontend/src/
 
 ### BrandHeader
 
-**设计**：与 `user_portal/frontend/src/components/BrandHeader.vue` 结构一致（同样的 `.brand-header` / `.brand-name` / `.brand-title` 样式），仅 H1 文字在 4 字品牌名后追加 `· 教师` 角色标识。
+**设计**：与 `user_portal/frontend/src/components/BrandHeader.vue` 结构完全一致（同样的 `.brand-header` / `.brand-name` / `.brand-title` / `.brand-subtitle` 样式 + 完全相同的 H1 + 副标题布局），仅 H1 文字在 4 字品牌名后追加 `· 教师` 角色标识。
 
 ```
 ┌──────────────────────────────────────┐
 │         若愚智库 · 教师               │  ← H1 文字（与 user_portal 同字体/字号/字距）
+│         RuoYu ZhiKu                  │  ← 副标题（与 user_portal 完全相同）
 └──────────────────────────────────────┘
 ```
 
 - H1 文字：`若愚智库 · 教师`（中点 `·` 起到 tab 文本式分隔作用）
+- 副标题：`RuoYu ZhiKu`（与 user_portal 一致）
 - 字体、字号、字距、颜色等所有样式**与 user_portal 完全对齐**，不引入自定义样式
 - 视口 ≥ 768px 时 H1 字号 18px；否则 16px（继承 user_portal 响应式规则）
 
