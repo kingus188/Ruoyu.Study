@@ -16,7 +16,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 | Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理 | gRPC :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
 | Mistake | `src/services/ruoyu.mistake` | 错题轮询采集、VL 视觉语言分析（SiliconFlow Qwen3-VL）、错题提交与审核、错题条目 CRUD、练习追踪（举一反三）、审核工作流、处理日志 | gRPC :5006 | PostgreSQL `ruoyu_study_mistake` | `src/services/ruoyu.mistake/src/Host/Program.cs` |
 | Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志 | gRPC :5008 / HTTP :5009 | SQLite `ruoyu_study_homework.db` | `src/services/ruoyu.homework/src/Host/Program.cs` |
-| QuestionBank | `src/services/ruoyu.questionBank` | 题目管理、知识点管理（层级结构）、题目-知识点关联 | gRPC | SQLite `ruoyu_study_questionbank.db` | `src/services/ruoyu.questionBank/src/Host/Program.cs` |
+| QuestionBank | `src/services/ruoyu.questionBank` | 题目管理、知识点管理（层级结构）、题目-知识点关联；含 Vue 3 管理前端（`src/questionbank_portal/frontend/`，与 `user_portal`/`teacher_portal` 同级，部署时单 docker 集成） | HTTP :5007（API + WebUI） | SQLite `ruoyu_study_questionbank.db`（开发）/ PostgreSQL `ruoyu_study_questionbank`（容器化） | `src/services/ruoyu.questionBank/src/Host/Program.cs` |
 | Vocabulary | `src/services/ruoyu.vocabulary` | 词汇管理、词汇书管理、词义管理 | HTTP :20100 | SQLite `ruoyu_study_vocabulary.db` | `src/services/ruoyu.vocabulary/src/Host/Program.cs` |
 | DocLibrary | `src/services/ruoyu.doclibrary` | 文档上传、解析、管理与精确搜索 | gRPC :5011 / HTTP :5012 | PostgreSQL `ruoyu_study_docretrieval` | `src/services/ruoyu.doclibrary/src/Host/Program.cs` |
 
@@ -137,6 +137,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 | 5001 | Identity | gRPC | 内部 |
 | 5002 | Identity | HTTP | 对外 |
 | 5004 | Teacher Portal API | HTTP | 对外 |
+| 5007 | QuestionBank | HTTP | 内部 |
 | 5005 | Student | gRPC | 内部 |
 | 5006 | Mistake | gRPC | 内部 |
 | 5008 | Homework | gRPC | 内部 |
