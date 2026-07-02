@@ -323,7 +323,7 @@ else
         "script/build-script/01-identity.build.sh"
         "script/build-script/02-doclibrary.build.sh"
         "script/build-script/03-student.build.sh"
-        "script/build-script/03-mistake.build.sh"
+        "script/build-script/04-mistake.build.sh"
         "script/build-script/05-homework.build.sh"
         "script/build-script/06-questionbank.build.sh"
         "script/build-script/07-vocabulary.build.sh"
