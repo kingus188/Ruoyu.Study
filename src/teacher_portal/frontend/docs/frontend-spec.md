@@ -50,23 +50,23 @@ src/teacher_portal/frontend/src/
 
 ## 页面布局
 
-### BrandHeader（角色标识徽章）
+### BrandHeader
 
-**设计目的**：在 H1 标题旁加入醒目的"教师"徽章（pill 风格），让用户进入页面就能明确知道自己在教师端，而非用户端。
+**设计**：与 `user_portal/frontend/src/components/BrandHeader.vue` 结构完全一致（同样的 `.brand-header` / `.brand-name` / `.brand-title` / `.brand-subtitle` 样式），仅 H1 文字在 4 字品牌名后追加 `· 教师` 角色标识。
 
 ```
 ┌──────────────────────────────────────┐
-│         若愚智库  [教师]              │  ← H1 + 角色徽章
-│                                      │
+│         若愚智库 · 教师               │  ← H1 文字（与 user_portal 同字体/字号/字距）
+│         Teacher Portal                │  ← 副标题（与 user_portal 的 RuoYu ZhiKu 同风格）
 └──────────────────────────────────────┘
 ```
 
-- H1 文字「若愚智库」+ inline `<span class="role-pill">教师</span>`
-- 「教师」徽章：圆角矩形 + 主色背景 + 白色文字 + 较小字号
-- 移除原 `Teacher Portal` 副标题（信息已通过徽章表达）
-- 视口 ≥ 768px 时 H1 字号 18px；否则 16px
+- H1 文字：`若愚智库 · 教师`（中点 `·` 起到 tab 文本式分隔作用）
+- 副标题：`Teacher Portal`
+- 字体、字号、字距、颜色等所有样式**与 user_portal 完全对齐**，不引入自定义样式
+- 视口 ≥ 768px 时 H1 字号 18px；否则 16px（继承 user_portal 响应式规则）
 
-**实现位置**：`src/components/BrandHeader.vue`
+**实现位置**：`src/components/BrandHeader.vue`（CSS 与 `user_portal/frontend/src/components/BrandHeader.vue` 对齐）
 
 ### 整体结构（Tab 布局）
 
