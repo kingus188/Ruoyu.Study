@@ -2,11 +2,13 @@ using System.Data.Common;
 using Grpc.Core;
 using Grpc.Net.Client;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Ruoyu.Study.Common.Database;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.MistakeReviewBff.Shared;
+using Ruoyu.Study.MistakeUploadBff.Shared;
 using Ruoyu.Study.Student.Contract.Protos;
 using TeacherWebApi.Database;
 using TeacherWebApi.Subjects;
@@ -128,6 +130,22 @@ builder.Services.AddHttpClient("IdentityService", client =>
 
 builder.Services.AddSingleton<TeacherDbService>();
 builder.Services.AddSingleton<ISubjectResolver, TeacherSubjectResolver>();
+
+// ========== Form / Memory Cache (for MistakeUploadBff.Shared) ==========
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 20 * 1024 * 1024;
+});
+
+// In-process cache for upload-part SHA-256 passthrough (Plan C): key=stagingPath,
+// TTL=1h. Shared by ImageUploadController and UploadRecordController so append-images
+// can read hashes written by upload-part. Registered as Singleton by AddMemoryCache.
+builder.Services.AddMemoryCache();
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 20 * 1024 * 1024;
+});
 
 builder.Services.AddControllers();
 

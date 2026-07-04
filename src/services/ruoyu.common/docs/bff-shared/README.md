@@ -13,9 +13,10 @@
 ## 文档入口
 
 - [MistakeReviewBff.Shared — 错题审核共享库](./MistakeReviewBff.md) — 端点清单、ISubjectResolver、重新分析
-- [MistakeUploadBff.Shared — 错题上传共享库](./MistakeUploadBff.md) — 端点清单、三段上传协议、上传记录管理
+- [MistakeUploadBff.Shared — 错题上传共享库](./MistakeUploadBff.md) — 端点清单（含 GetImage 图片代理）、三段上传协议、上传记录管理
 - [MistakeBff.GrpcClients — gRPC Client 共享库](./MistakeBff.GrpcClients.md) — 集中生成 gRPC Client 的原因与依赖
 - [UT 策略](./UT-Strategy.md) — 共享库 UT 集中在 common/test，各 Portal 不重复写共享逻辑 UT
+- [前端共享组件](./FrontendShared.md) — 跨 Portal 重复前端组件抽取到 `src/frontend/shared/`，按级别分批收敛
 
 ## 设计原则
 

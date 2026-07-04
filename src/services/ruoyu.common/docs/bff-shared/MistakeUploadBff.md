@@ -8,7 +8,7 @@
 
 ## 端点清单（11 个）
 
-### ImageUploadController（3 个）
+### ImageUploadController（4 个）
 
 路径：`src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/ImageUploadController.cs`
 
@@ -17,6 +17,7 @@
 | POST | `/api/image/upload-part` | 上传单张图片（分片） | `ImageUploadController.cs:44` |
 | POST | `/api/image/upload` | 提交上传（组装 + 去重） | `ImageUploadController.cs:115` |
 | POST | `/api/image/check-images` | 图片去重预检（SHA-256） | `ImageUploadController.cs:221` |
+| GET | `/api/image` | 图片预签名 URL 代理（按 objectPath 分流到 Mistake/Student gRPC） | `ImageUploadController.cs:264` |
 
 ### UploadRecordController（8 个）
 
@@ -33,7 +34,11 @@
 | POST | `/api/upload-record/{id}/append-images` | 追加图片 | `UploadRecordController.cs:484` |
 | POST | `/api/upload-record/{id}/resubmit` | 重新提交（Returned → Pending） | `UploadRecordController.cs:590` |
 
-> 注：原审核报告中提到的 `GET /api/image` 端点实际不存在于共享库，图片代理由各 Portal 本地 ImageController 提供（待后续收敛）。
+> 注：`GET /api/image` 端点（图片预签名 URL 代理）已收敛到共享库 `ImageUploadController.GetImage`（见下表第 4 行），由 `objectPath.StartsWith("mistakes/", ...)` 分流到 Mistake gRPC 或 Student gRPC 的 `GetPresignedUrl`。teacher_portal / admin_portal 不再各自维护本地 ImageController。
+
+| 方法 | 路径 | 用途 | 实现位置（行号） |
+|------|------|------|-----------------|
+| GET | `/api/image` | 图片预签名 URL 代理（按 objectPath 分流到 Mistake/Student gRPC） | `ImageUploadController.cs:264` |
 
 ## 三段上传协议
 

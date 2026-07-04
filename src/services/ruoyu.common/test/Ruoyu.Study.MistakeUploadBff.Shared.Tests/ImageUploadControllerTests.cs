@@ -8,6 +8,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Xunit;
+using MistakeProto = Ruoyu.Study.Mistake.Contract.Protos;
 
 namespace Ruoyu.Study.MistakeUploadBff.Shared.Tests;
 
@@ -137,5 +138,90 @@ public class ImageUploadControllerTests : TestBase
         var body = await response.Content.ReadAsStringAsync();
         body.Should().Contain("record-1");
         body.Should().Contain("\"success\":true");
+    }
+
+    // ========== GET /api/image (GetImage) ==========
+
+    [Fact]
+    public async Task GetImage_MissingPath_ReturnsBadRequest()
+    {
+        // GetImage is [AllowAnonymous], no auth needed
+        var response = await Client.GetAsync("/api/image");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task GetImage_IllegalPath_ReturnsBadRequest()
+    {
+        var response = await Client.GetAsync("/api/image?path=../etc/passwd");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task GetImage_MistakePath_ReturnsRedirect()
+    {
+        Factory.MockMistakeClient
+            .Setup(c => c.GetPresignedUrlAsync(
+                It.IsAny<MistakeProto.GetPresignedUrlRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new MistakeProto.PresignedUrlResponse
+            {
+                Url = "https://oss.example.com/presigned/mistakes/img1.jpg"
+            }));
+
+        // HttpClient follows redirects by default; use AllowAutoRedirect=false to inspect 302
+        var noRedirectClient = Factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+
+        var response = await noRedirectClient.GetAsync("/api/image?path=mistakes/img1.jpg");
+
+        // Assert: 302 redirect to presigned URL (or 200 if followed)
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Headers.Location!.ToString().Should().Be("https://oss.example.com/presigned/mistakes/img1.jpg");
+    }
+
+    [Fact]
+    public async Task GetImage_StudentPath_ReturnsRedirect()
+    {
+        Factory.MockStudentClient
+            .Setup(c => c.GetPresignedUrlAsync(
+                It.IsAny<GetPresignedUrlRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new PresignedUrlResponse
+            {
+                Url = "https://oss.example.com/presigned/uploads/img1.jpg"
+            }));
+
+        var noRedirectClient = Factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+
+        var response = await noRedirectClient.GetAsync("/api/image?path=uploads/student-1/img1.jpg&size=thumb");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Headers.Location!.ToString().Should().Be("https://oss.example.com/presigned/uploads/img1.jpg");
+    }
+
+    [Fact]
+    public async Task GetImage_NotFound_ReturnsNotFound()
+    {
+        var notFoundStatus = new Status(StatusCode.NotFound, "not found");
+        Factory.MockMistakeClient
+            .Setup(c => c.GetPresignedUrlAsync(
+                It.IsAny<MistakeProto.GetPresignedUrlRequest>(),
+                It.IsAny<Metadata>(),
+                It.IsAny<DateTime?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(GrpcMockHelper.CreateAsyncUnaryCall<MistakeProto.PresignedUrlResponse>(null, notFoundStatus));
+
+        var response = await Client.GetAsync("/api/image?path=mistakes/notexist.jpg");
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 }

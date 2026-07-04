@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\services\ruoyu.common\src\Ruoyu.Study.Common\Ruoyu.Study.Common.csproj" />
     <ProjectReference Include="..\..\..\services\ruoyu.common\src\Ruoyu.Study.MistakeReviewBff.Shared\Ruoyu.Study.MistakeReviewBff.Shared.csproj" />
+    <ProjectReference Include="..\..\..\services\ruoyu.common\src\Ruoyu.Study.MistakeUploadBff.Shared\Ruoyu.Study.MistakeUploadBff.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>
