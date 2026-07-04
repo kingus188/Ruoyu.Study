@@ -25,6 +25,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 | 子项目 | 目录 | 职责 | 后端协议/端口 | 前端端口 | 数据库 | 后端入口 |
 |--------|------|------|---------------|----------|--------|----------|
 | Teacher Portal | `src/teacher_portal` | 教师侧门户：认证、错题审核、学生与教师管理 | HTTP :5004 | :5174 | PostgreSQL `ruoyu_teacher` | `src/teacher_portal/backend/Program.cs` |
+| Assistant Portal | `src/assistant_portal` | 助教侧门户（骨架阶段）：助教认证、错题上传/审核、文档与题库上传（复用下游服务） | HTTP :5021 | :5176 | PostgreSQL `ruoyu_assistant` | `src/assistant_portal/backend/AssistantWebApi/Program.cs` |
 | Admin Portal | `src/admin_portal` | 管理后台：学生管理、上传记录审核、错题管理、OSS 审计 | HTTP :5020 | :5175 | PostgreSQL `ruoyu_study_admin` | `src/admin_portal/backend/Program.cs` |
 | User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Mistake，SSO 至教师门户 | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/Program.cs` |
 
@@ -48,18 +49,18 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 ## 服务间依赖
 
 ```
-                    ┌──────────────────────────────────────────────┐
-                    │              前端应用 (Vue 3)                 │
-                    │  用户门户:5173  教师门户:5174  管理门户:5175   │
-                    └──────┬──────────────┬──────────────┬─────────┘
-                           │              │              │
-                    ┌──────▼──────┐ ┌─────▼──────┐ ┌────▼──────┐
-                    │ User Portal │ │Teacher Port│ │Admin Port │
-                    │   (BFF)     │ │  (BFF)     │ │  (BFF)    │
-                    └──┬──┬──┬───┘ └──┬──┬──┬───┘ └─┬──┬──┬─┬─┘
-                       │  │  │        │  │  │       │  │  │  │
-          ┌────────────┘  │  └──┐  ┌──┘  │  └──┐   │  │  │  │
-          ▼               ▼     ▼  ▼     ▼     ▼   ▼  ▼  ▼  ▼
+                    ┌──────────────────────────────────────────────────────────────┐
+                    │                    前端应用 (Vue 3)                            │
+                    │  用户门户:5173  教师门户:5174  管理门户:5175  助教门户:5176    │
+                    └──────┬──────────────┬──────────────┬────────────┬───────────┘
+                           │              │              │            │
+                    ┌──────▼──────┐ ┌─────▼──────┐ ┌────▼──────┐ ┌────▼─────────┐
+                    │ User Portal │ │Teacher Port│ │Admin Port │ │Assistant Port│
+                    │   (BFF)     │ │  (BFF)     │ │  (BFF)    │ │   (BFF)      │
+                    └──┬──┬──┬───┘ └──┬──┬──┬───┘ └─┬──┬──┬─┬─┘ └──┬──┬──┬──┬──┘
+                       │  │  │        │  │  │       │  │  │  │      │  │  │  │
+          ┌────────────┘  │  └──┐  ┌──┘  │  └──┐   │  │  │  │      │  │  │  │
+          ▼               ▼     ▼  ▼     ▼     ▼   ▼  ▼  ▼  ▼      ▼  ▼  ▼  ▼
    ┌─────────────┐ ┌──────────┐ ┌──────────┐ ┌──────────────┐
    │  Identity   │ │ Student  │ │  Mistake │ │  Homework    │
    │  :5001/5002 │ │  :5005   │ │  :5006   │ │  :5008/5009  │
@@ -82,17 +83,17 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
    ┌──────┴──────┐ ┌──────────────┴──┐ ┌───────────┴───┐
    │ Vocabulary  │ │  DocLibrary   │ │ QuestionBank  │
    │  :20100     │ │ :5011/5012      │ │  gRPC         │
-   └─────────────┘ └──────┬─────────┘ └───────────────┘
+   └─────────────┘ └────┬─────────┘ └───────────────┘
                           │
                    ┌──────┴──────┐
                    │ OpenSearch  │
                    │   Qdrant    │
-                   └──────┬──────┘
+                   └────┬──────┘
                           │
                    ┌──────┴──────┐
                    │  DocParser  │
                    │  :5013      │
-                   └──────┬──────┘
+                   └────┬──────┘
                           │
                    ┌──────┴──────┐
                    │  SeaweedFS  │
@@ -114,6 +115,9 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 - Admin Portal → Mistake gRPC：错题管理、VL 分析手动触发、图片预签名 URL（GetPresignedUrl）
 - Admin Portal → IOssService：审计浏览（ListObjects）、僵尸清理（Delete）、迁移辅助（CopyObject），权限降级为只读+有限写
 - Admin Portal → Identity HTTP / Teacher Portal HTTP：代理调用
+- Assistant Portal → Identity HTTP：认证 + Identity 回调（POST /api/auth/callback 返回 `roles: ["assistant"]`）
+- Assistant Portal → Teacher Portal HTTP：助教-教师身份互斥校验（GET /api/auth/check-teacher）
+- Assistant Portal → Mistake gRPC / DocLibrary HTTP / QuestionBank HTTP：业务 BFF 代理（规划）
 - DocLibrary → OpenSearch：全文检索；→ Qdrant：向量检索
 - DocLibrary → DocParser HTTP：文档解析（PDF/Word/PPT → Markdown + 图片）
 - DocParser → SeaweedFS (S3)：源文件下载、裁剪图片上传
@@ -147,9 +151,11 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 | 5012 | DocLibrary Web Admin | HTTP | 内部 |
 | 5013 | DocParser | HTTP | 内部 |
 | 5020 | Admin Portal API | HTTP | 对外 |
+| 5021 | Assistant Portal API | HTTP | 对外 |
 | 5173 | 用户门户前端 | HTTP | 对外 |
 | 5174 | 教师门户前端 | HTTP | 对外 |
 | 5175 | 管理门户前端 | HTTP | 对外 |
+| 5176 | 助教门户前端 | HTTP | 对外 |
 | 5432 | PostgreSQL | TCP | 内部 |
 | 6379 | Redis | TCP | 内部 |
 | 8333 | SeaweedFS | HTTP/S3 | 内部 |
@@ -177,6 +183,11 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 | Admin Portal API | Mistake | gRPC | 5006 | GetPresignedUrl, GetMistakeItemList, GetMistakeItem, GetMistakeItemsByUpload, UpdateMistakeItem, SubmitMistakeUpload, AnalyzeUploadRecord |
 | Admin Portal API | Teacher Portal | HTTP | 5004 | 教师端代理 |
 | Admin Portal API | SeaweedFS | S3 API (IOssService) | 8333 | 审计浏览(ListObjects)、僵尸清理(Delete)、迁移辅助(CopyObject)，权限只读+有限写 |
+| Assistant Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token）+ Identity 回调（POST /api/auth/callback） |
+| Assistant Portal API | Mistake | gRPC | 5006 | 错题上传/审核/查询（规划） |
+| Assistant Portal API | DocLibrary | HTTP | 5012 | 文档上传/解析（规划） |
+| Assistant Portal API | QuestionBank | HTTP | 5007 | 题库管理（规划） |
+| Assistant Portal API | Teacher Portal | HTTP | 5004 | 助教-教师身份互斥校验（GET /api/auth/check-teacher） |
 | Student | SeaweedFS | S3 API | 8333 | 图片上传/读取 |
 | Mistake | Student (Learning) | gRPC | 5005 | GetProcessingUploadRecords（轮询采集）, RemoveProcessedImages（移除已处理图片）, CreateReturnedUploadRecord（退回记录） |
 | Mistake | SeaweedFS | S3 API | 8333 | 图片迁移（uploads/→mistakes/）、图片读取（缩略图生成） |
@@ -200,6 +211,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 | `ruoyu_study_vocabulary` | SQLite | 词汇数据 | Vocabulary |
 | `ruoyu_study_docretrieval` | PostgreSQL | 文档检索数据 | DocLibrary |
 | `ruoyu_teacher` | PostgreSQL | 教师账户数据 | Teacher Portal |
+| `ruoyu_assistant` | PostgreSQL | 助教账户数据 | Assistant Portal |
 | `ruoyu_study_admin` | PostgreSQL | 审计日志 | Admin Portal |
 
 ## 部署概览

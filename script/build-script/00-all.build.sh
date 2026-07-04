@@ -19,6 +19,22 @@ echo " Building all services in numeric order"
 echo "=========================================="
 echo ""
 
+# Pre-scan: list scripts that will be executed
+pending=()
+for script in "$SCRIPT_DIR"/[0-9]*-*.build.sh; do
+    name="$(basename "$script")"
+    [ "$name" = "$SELF" ] && continue
+    pending+=("$name")
+done
+
+echo "Scripts to be executed (${#pending[@]} total):"
+for s in "${pending[@]}"; do
+    echo "  - $s"
+done
+echo ""
+echo "=========================================="
+echo ""
+
 for script in "$SCRIPT_DIR"/[0-9]*-*.build.sh; do
     name="$(basename "$script")"
 
