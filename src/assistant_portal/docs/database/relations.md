@@ -11,6 +11,14 @@
 │  accounts.phone          │     │  assistant_accounts.phone   │
 └─────────────────────────┘     └────────────────────────────┘
                                           │
+                                          │ 物理外键（CASCADE）
+                                          ▼
+                                ┌────────────────────────────┐
+                                │  assistant_subjects         │
+                                │  assistant_id → accounts.id │
+                                │  subject (1-9)              │
+                                └────────────────────────────┘
+                                          │
                                           │ 互斥校验（应用层）
                                           ▼
                                 ┌────────────────────────────┐
@@ -26,6 +34,7 @@
 | 关联 | 类型 | 说明 |
 |------|------|------|
 | `assistant_accounts.user_id` → `identity.accounts.id` | 逻辑外键 | 跨服务，无物理约束 |
+| `assistant_subjects.assistant_id` → `assistant_accounts.id` | 物理外键 | CASCADE 删除 |
 | `assistant_accounts.user_id` ↔ `teacher_accounts.user_id` | 互斥 | 应用层校验，一个 Identity 账户不能同时存在 |
 
 ## 不存在关联的表

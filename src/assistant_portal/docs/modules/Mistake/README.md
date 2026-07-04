@@ -46,9 +46,9 @@
 
 ## 助教侧关键差异
 
-1. **不绑定科目**：`AssistantSubjectResolver` 返回 `[1..9]`，所有科目均可审核/查看
+1. **绑定科目**：`AssistantSubjectResolver` 查询 `assistant_subjects` 表返回当前助教授权的科目列表，与教师端 `TeacherSubjectResolver` 实现模式完全一致
 2. **ReviewerId 从 JWT 提取**：与教师一致，`User.FindFirst(ClaimTypes.NameIdentifier)`
-3. **不调用 TeacherDbService**：完全解耦教师数据库
+3. **不调用 TeacherDbService**：完全解耦教师数据库，使用独立的 `AssistantDbService`
 
 ## 不实现的端点
 
@@ -60,6 +60,7 @@
 - [x] 共享库创建（MistakeReviewBff.Shared + MistakeUploadBff.Shared + GrpcClients）
 - [x] teacher_portal 重构（移除 MistakeController，引用 MistakeReviewBff.Shared，实现 TeacherSubjectResolver）
 - [x] user_portal 重构（移除 ImageController + UploadRecordController，引用 MistakeUploadBff.Shared）
-- [x] assistant_portal 集成（引用两个共享库，实现 AssistantSubjectResolver，配置 JWT + gRPC Client）
-- [ ] assistant_portal AuthController（登录/回调/me/check-assistant）
+- [x] assistant_portal 集成（引用两个共享库，实现 AssistantSubjectResolver 查询 assistant_subjects 表，配置 JWT + gRPC Client + DbContext）
+- [x] assistant_portal AuthController（登录/回调/me/sso/check-assistant）
+- [x] assistant_portal AdminController（助教 CRUD + 学科 CRUD）
 - [x] assistant_portal 前端（复制教师端 Mistake 组件 + 学生端上传组件）

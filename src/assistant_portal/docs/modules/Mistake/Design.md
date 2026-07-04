@@ -32,7 +32,7 @@ public interface ISubjectResolver
 | 实现 | 位置 | 行为 |
 |------|------|------|
 | `TeacherSubjectResolver` | teacher_portal | 查 `teacher_subjects` 表，返回教师授权科目 |
-| `AssistantSubjectResolver` | assistant_portal | 返回全部科目 `[1..9]`（助教不绑定学科） |
+| `AssistantSubjectResolver` | assistant_portal | 查 `assistant_subjects` 表，返回助教授权科目（与教师一致） |
 
 ## 共享库项目结构
 
@@ -73,6 +73,6 @@ src/services/ruoyu.common/src/
 
 ## 文档策略
 
-- assistant_portal 的 `docs/modules/Mistake/` 记录"复用共享库 + 助教不绑定科目"
+- assistant_portal 的 `docs/modules/Mistake/` 记录"复用共享库 + 助教通过 assistant_subjects 表绑定学科"
 - teacher_portal / user_portal 的现有文档更新"代码已移到共享库"
 - 共享库本身不放文档（代码即事实）

@@ -72,11 +72,15 @@ Assistant Portal 的 API 通过 JWT Bearer Token 认证，与 Teacher Portal 模
 
 | 文件 | 用途 |
 |------|------|
-| `backend/AssistantWebApi/Program.cs` | 服务启动配置 + JWT Bearer (OIDC Authority) + gRPC Client + ISubjectResolver |
-| `backend/AssistantWebApi/Subjects/AssistantSubjectResolver.cs` | 助教 ISubjectResolver 实现，返回全部科目 [1..9] |
-| `backend/AssistantWebApi/Database/AssistantDbContext.cs` | EF Core DbContext（待创建） |
-| `backend/AssistantWebApi/Database/Entity/AssistantAccount.cs` | 助教账户实体（待创建） |
-| `backend/AssistantWebApi/Controllers/AuthController.cs` | 认证端点（待创建） |
+| `backend/AssistantWebApi/Program.cs` | 服务启动配置 + JWT Bearer (OIDC Authority) + gRPC Client + DbContext + ISubjectResolver |
+| `backend/AssistantWebApi/Subjects/AssistantSubjectResolver.cs` | 助教 ISubjectResolver 实现，查询 `assistant_subjects` 表返回当前助教授权科目 |
+| `backend/AssistantWebApi/Database/AssistantDbContext.cs` | EF Core DbContext（含 AssistantAccounts / AssistantSubjects） |
+| `backend/AssistantWebApi/Database/AssistantDbContextFactory.cs` | 设计时 DbContext 工厂（支持 `dotnet ef migrations add`） |
+| `backend/AssistantWebApi/Database/Entity/AssistantAccount.cs` | 助教账户实体 |
+| `backend/AssistantWebApi/Database/Entity/AssistantSubject.cs` | 助教科目实体 |
+| `backend/AssistantWebApi/Database/AssistantDbService.cs` | 账号 + 学科 CRUD 服务（Singleton，与 TeacherDbService 模式一致） |
+| `backend/AssistantWebApi/Controllers/AuthController.cs` | 认证端点：sms-login / callback / me / sso / check-assistant / send-sms-code |
+| `backend/AssistantWebApi/Controllers/AdminController.cs` | 管理端点：助教 CRUD + 学科 CRUD + available-subjects + Identity 用户搜索 |
 
 ## BFF 共享库引用
 
@@ -92,4 +96,10 @@ Assistant Portal 同时引用两个 BFF 共享库以复用教师端审核/查看
 
 ### ISubjectResolver 实现
 
-助教不绑定学科，`AssistantSubjectResolver.GetSubjectIds()` 直接返回 `[1..9]`，与教师端 `TeacherSubjectResolver`（查 `teacher_subjects` 表）形成对比。
+助教与教师一样绑定学科。`AssistantSubjectResolver.GetSubjectIds(user)` 从 JWT 提取 userId，查询 `assistant_subjects` 表返回该助教授权的科目列表：
+
+- 助教未分配任何科目 → 返回空列表 → Mistake 接口返回空结果（前端提示"请联系管理员分配科目"）
+- 助教分配多个科目 → 返回 `[2, 5, 7]` 等 → Mistake 接口按科目过滤
+- 助教分配全部 9 个科目 → 返回 `[1..9]` → Mistake 接口不过滤科目
+
+与教师端 `TeacherSubjectResolver` 实现模式完全一致，仅数据源从 `teacher_subjects` 改为 `assistant_subjects`。

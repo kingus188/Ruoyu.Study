@@ -15,11 +15,12 @@
 | 表名 | 用途 | 文档 |
 |------|------|------|
 | `assistant_accounts` | 助教账户事实表 | [tables/assistant_accounts.md](./tables/assistant_accounts.md) |
+| `assistant_subjects` | 助教分配科目表（与教师 teacher_subjects 一致） | [tables/assistant_subjects.md](./tables/assistant_subjects.md) |
 
 ## 数据主责
 
-- **Assistant Portal 拥有**：`assistant_accounts` 全部读写权限
-- **不拥有**：教师数据（在 `ruoyu_teacher.teacher_accounts`）、学生数据（在 `ruoyu_study_student`）、错题数据（在 `ruoyu_study_mistake`）
+- **Assistant Portal 拥有**：`assistant_accounts` / `assistant_subjects` 全部读写权限
+- **不拥有**：教师数据（在 `ruoyu_teacher.teacher_accounts` / `teacher_subjects`）、学生数据（在 `ruoyu_study_student`）、错题数据（在 `ruoyu_study_mistake`）
 
 ## 子文档
 

@@ -27,7 +27,7 @@
 ## 关联关系
 
 - **逻辑外键 → Identity `accounts.id`**：`user_id` 字段关联 Identity 服务的账户 ID，无物理外键约束（跨服务）
-- **无下游表**：当前不维护 `assistant_subjects` 等扩展表（与 Teacher Portal 不同，助教不绑定学科）
+- **下游表**：`assistant_subjects.assistant_id` 物理外键引用本表 `id`，级联删除（与 Teacher Portal 的 `teacher_accounts` ↔ `teacher_subjects` 关系一致）
 
 ## 关键约束
 
@@ -63,7 +63,7 @@
 
 ## 待实现
 
-- [ ] EF Core Entity: `backend/AssistantWebApi/Database/Entity/AssistantAccount.cs`
-- [ ] DbContext: `backend/AssistantWebApi/Database/AssistantDbContext.cs`
-- [ ] Migration: `backend/AssistantWebApi/Database/Migrations/`
-- [ ] 应用层互斥校验逻辑
+- [x] EF Core Entity: `backend/AssistantWebApi/Database/Entity/AssistantAccount.cs`
+- [x] DbContext: `backend/AssistantWebApi/Database/AssistantDbContext.cs`
+- [x] Migration: `backend/AssistantWebApi/Database/Migrations/`
+- [ ] 应用层互斥校验逻辑（登记助教时调 Teacher Portal `/api/auth/check-teacher` 校验非教师）

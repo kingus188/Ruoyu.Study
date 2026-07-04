@@ -1,16 +1,29 @@
+using System.Data.Common;
 using Grpc.Net.Client;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Ruoyu.Study.Common.Database;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.MistakeReviewBff.Shared;
 using Ruoyu.Study.MistakeUploadBff.Shared;
 using Ruoyu.Study.Student.Contract.Protos;
+using AssistantWebApi.Database;
 using AssistantWebApi.Subjects;
 
 AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
 
 var builder = WebApplication.CreateBuilder(args);
+
+var appId = builder.Configuration["IdentityService:AppId"];
+var appSecret = builder.Configuration["IdentityService:AppSecret"];
+if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
+{
+    throw new InvalidOperationException(
+        "IdentityService:AppId and IdentityService:AppSecret must be configured. " +
+        "Register an app in Identity service and set these values before starting.");
+}
 
 // ========== Authentication (JWT Bearer via Identity OIDC) ==========
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -47,6 +60,21 @@ builder.Services.AddCors(options =>
               .AllowAnyHeader()
               .AllowAnyMethod();
     });
+});
+
+// ========== Database (AssistantDbContext: SQLite + PostgreSQL dual provider) ==========
+var connectionString = builder.Configuration.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("ConnectionStrings:Default is required.");
+
+var isPostgreSql = !string.IsNullOrWhiteSpace(connectionString)
+    && (connectionString.Contains("Host=", StringComparison.OrdinalIgnoreCase)
+        || connectionString.Contains("Server=", StringComparison.OrdinalIgnoreCase));
+builder.Services.AddDbContext<AssistantDbContext>(options =>
+{
+    if (isPostgreSql)
+        options.UseNpgsql(connectionString);
+    else
+        options.UseSqlite(connectionString ?? "Data Source=data/sqlite/ruoyu_assistant.db");
 });
 
 // ========== Identity HTTP Client ==========
@@ -113,7 +141,8 @@ builder.Services.AddSingleton(sp =>
     return new MistakeGrpcService.MistakeGrpcServiceClient(channel);
 });
 
-// ========== Subject Resolver (assistant: returns all subjects [1..9]) ==========
+// ========== AssistantDbService (Singleton, CreateScope per call) + Subject Resolver ==========
+builder.Services.AddSingleton<AssistantDbService>();
 builder.Services.AddSingleton<ISubjectResolver, AssistantSubjectResolver>();
 
 // ========== Form / Memory Cache (for MistakeUploadBff.Shared) ==========
@@ -144,6 +173,23 @@ var app = builder.Build();
 
 app.Logger.LogInformation("Assistant Portal starting");
 app.Logger.LogInformation("Listening: {Urls}", Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ?? "(default)");
+if (isPostgreSql)
+{
+    var csb = new DbConnectionStringBuilder { ConnectionString = connectionString };
+    app.Logger.LogInformation("Database: PostgreSQL {Host}:{Port}/{Database}", csb["Host"], csb.TryGetValue("Port", out var dbPort) ? dbPort : "5432", csb["Database"]);
+}
+else
+{
+    app.Logger.LogInformation("Database: SQLite");
+}
+
+// ========== Database Migration (DatabaseInitializer) ==========
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AssistantDbContext>();
+    var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
+    await DatabaseInitializer.InitializeAsync(db, loggerFactory);
+}
 
 app.UseCors();
 
