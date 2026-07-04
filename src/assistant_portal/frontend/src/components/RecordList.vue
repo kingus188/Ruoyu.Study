@@ -17,7 +17,7 @@
       </div>
     </div>
 
-    <!-- Subject filter tags (assistant sees all subjects [1..9]) -->
+    <!-- Subject filter tags (only show when assistant has >1 authorized subjects) -->
     <div v-if="assistantSubjects.length > 1 && activeCategory !== 'upload'" class="subject-selector">
       <div class="subject-tags">
         <button

@@ -48,7 +48,7 @@
 
 ### 助教侧关键差异（vs Teacher Portal）
 
-1. **不绑定科目**：`assistantSubjects` 始终为 `[1..9]`，科目筛选器展示全部科目
+1. **绑定科目**：`assistantSubjects` 从 `/api/auth/me` 的 `userInfo.subjects` 获取（与教师端 `teacherSubjects` 一致），仅展示授权科目；仅 1 个授权科目时自动选中且不显示筛选条
 2. **不绑定学生**：`selectedStudent` 始终为 null，上传时通过 `targetStudentId` 手动指定目标学生
 3. **新增上传 tab**：第一个 category 为「错题上传」，复用 user_portal 的 UploadZone / AppendImages / PreviewGrid / UploadSuccess
 4. **移除 SSO**：不走 SSO 跳转，登录校验由后端 callback 机制保证

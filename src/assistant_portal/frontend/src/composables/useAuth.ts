@@ -10,8 +10,8 @@ const hasStudent = ref(true)
 const selectedStudent = ref<Student | null>(null)
 const showStudentSelector = ref(false)
 const defaultStudentId = ref<string | null>(null)
-// 助教不绑定科目，返回全部科目 [1..9]（与后端 AssistantSubjectResolver 一致）
-const assistantSubjects = ref<number[]>([1, 2, 3, 4, 5, 6, 7, 8, 9])
+// 助教授权科目，从 /api/auth/me 的 userInfo.subjects 获取（与教师端 teacherSubjects 一致）
+const assistantSubjects = ref<number[]>([])
 const selectedSubject = ref<number | null>(null)
 // 助教没有关联学生列表，上传时需手动指定目标学生 ID
 const targetStudentId = ref<string | null>(null)
@@ -74,12 +74,10 @@ const loadAssistantData = (): boolean => {
     if (data.students) students.value = data.students
     if (data.hasStudent !== undefined) hasStudent.value = data.hasStudent
 
-    // 加载科目信息（助教始终为全部科目 [1..9]）
+    // 加载科目信息（从 localStorage 恢复，登录后由 /api/auth/me 刷新）
     const subjectsRaw = localStorage.getItem(ASSISTANT_SUBJECTS_KEY)
     if (subjectsRaw) {
       assistantSubjects.value = JSON.parse(subjectsRaw)
-    } else {
-      assistantSubjects.value = [1, 2, 3, 4, 5, 6, 7, 8, 9]
     }
     const selectedRaw = localStorage.getItem(SELECTED_SUBJECT_KEY)
     if (selectedRaw) {
@@ -140,11 +138,17 @@ export function useAuth() {
     students.value = data.students || []
     hasStudent.value = data.hasStudent !== false
 
-    // 助教不绑定科目，始终为全部科目 [1..9]
-    assistantSubjects.value = [1, 2, 3, 4, 5, 6, 7, 8, 9]
-    // 若先前选中的科目不在全部科目列表内，重置为 null（"全部"）
+    // 初始化科目信息（从后端 userInfo.subjects 获取，与教师端一致）
+    assistantSubjects.value = data.userInfo?.subjects || []
+    // 若先前选中的科目已不在助教授权列表内，重置为 null（"全部"）。
+    // 否则保留用户先前选择（包括 null = "全部"），不强制默认到第一个科目。
     if (selectedSubject.value && !assistantSubjects.value.includes(selectedSubject.value)) {
       selectedSubject.value = null
+    }
+    // 仅 1 个授权科目时不显示科目筛选条（见 RecordList.vue 的 v-if 条件），
+    // 此时自动选中该唯一科目，查询时携带 subject 参数（与学生端单科目行为一致）。
+    if (assistantSubjects.value.length === 1 && selectedSubject.value == null) {
+      selectedSubject.value = assistantSubjects.value[0]
     }
 
     initSelectedStudent()
@@ -168,7 +172,7 @@ export function useAuth() {
     hasStudent.value = true
     selectedStudent.value = null
     defaultStudentId.value = null
-    assistantSubjects.value = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    assistantSubjects.value = []
     selectedSubject.value = null
     targetStudentId.value = null
     localStorage.removeItem(LAST_SELECTED_STUDENT_KEY)
@@ -272,10 +276,15 @@ export function useAuth() {
           students.value = data.students || []
           hasStudent.value = data.hasStudent !== false
 
-          // 助教不绑定科目，始终为全部科目 [1..9]
-          assistantSubjects.value = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+          // 更新科目信息（从后端 userInfo.subjects 获取，与教师端一致）
+          assistantSubjects.value = data.userInfo?.subjects || []
+          // 若先前选中的科目已不在助教授权列表内，重置为 null（"全部"）。
           if (selectedSubject.value && !assistantSubjects.value.includes(selectedSubject.value)) {
             selectedSubject.value = null
+          }
+          // 仅 1 个授权科目时自动选中（不显示科目筛选条，查询需携带 subject 参数）
+          if (assistantSubjects.value.length === 1 && selectedSubject.value == null) {
+            selectedSubject.value = assistantSubjects.value[0]
           }
 
           initSelectedStudent()
@@ -291,7 +300,7 @@ export function useAuth() {
         isLoggedIn.value = false
         userInfo.value = null
         students.value = []
-        assistantSubjects.value = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        assistantSubjects.value = []
         selectedSubject.value = null
         targetStudentId.value = null
       }
