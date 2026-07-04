@@ -62,4 +62,4 @@
 - [x] user_portal 重构（移除 ImageController + UploadRecordController，引用 MistakeUploadBff.Shared）
 - [x] assistant_portal 集成（引用两个共享库，实现 AssistantSubjectResolver，配置 JWT + gRPC Client）
 - [ ] assistant_portal AuthController（登录/回调/me/check-assistant）
-- [ ] assistant_portal 前端（复制教师端 Mistake 组件 + 学生端上传组件）
+- [x] assistant_portal 前端（复制教师端 Mistake 组件 + 学生端上传组件）

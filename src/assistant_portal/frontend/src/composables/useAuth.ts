@@ -1,0 +1,336 @@
+import { ref } from 'vue'
+import type { AssistantUserInfo, Student, LoginCredentials, LoginResponse, JwtPayload } from '@/types'
+
+const isLoggedIn = ref(false)
+const showLoginDialog = ref(false)
+const userInfo = ref<AssistantUserInfo | null>(null)
+const authToken = ref<string | null>(null)
+const students = ref<Student[]>([])
+const hasStudent = ref(true)
+const selectedStudent = ref<Student | null>(null)
+const showStudentSelector = ref(false)
+const defaultStudentId = ref<string | null>(null)
+// 助教不绑定科目，返回全部科目 [1..9]（与后端 AssistantSubjectResolver 一致）
+const assistantSubjects = ref<number[]>([1, 2, 3, 4, 5, 6, 7, 8, 9])
+const selectedSubject = ref<number | null>(null)
+// 助教没有关联学生列表，上传时需手动指定目标学生 ID
+const targetStudentId = ref<string | null>(null)
+
+const ASSISTANT_DATA_KEY = 'assistantData'
+const LAST_SELECTED_STUDENT_KEY = 'assistantLastSelectedStudentId'
+const ASSISTANT_SUBJECTS_KEY = 'assistantSubjects'
+const SELECTED_SUBJECT_KEY = 'assistantSelectedSubject'
+const TARGET_STUDENT_ID_KEY = 'assistantTargetStudentId'
+
+function apiUrl(path: string): string {
+  const base = import.meta.env.BASE_URL
+  return `${base}${path}`.replace(/\/\//g, '/')
+}
+
+function resolveImageUrl(url: string | undefined | null): string | undefined {
+  if (!url) return undefined
+  if (url.startsWith('/api/')) {
+    return apiUrl(url.slice(1))
+  }
+  return url
+}
+
+const decodeJwtPayload = (token: string): JwtPayload | null => {
+  try {
+    const parts = token.split('.')
+    if (parts.length < 2) return null
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const decoded = atob(base64)
+    return JSON.parse(decoded)
+  } catch {
+    return null
+  }
+}
+
+const isTokenExpired = (token: string): boolean => {
+  const payload = decodeJwtPayload(token)
+  if (!payload || !payload.exp) return false
+  return Date.now() >= payload.exp * 1000
+}
+
+const saveAssistantData = () => {
+  const data = {
+    userInfo: userInfo.value,
+    students: students.value,
+    hasStudent: hasStudent.value,
+  }
+  localStorage.setItem(ASSISTANT_DATA_KEY, JSON.stringify(data))
+  localStorage.setItem(ASSISTANT_SUBJECTS_KEY, JSON.stringify(assistantSubjects.value))
+  localStorage.setItem(SELECTED_SUBJECT_KEY, JSON.stringify(selectedSubject.value))
+  localStorage.setItem(TARGET_STUDENT_ID_KEY, JSON.stringify(targetStudentId.value))
+}
+
+const loadAssistantData = (): boolean => {
+  try {
+    const raw = localStorage.getItem(ASSISTANT_DATA_KEY)
+    if (!raw) return false
+    const data = JSON.parse(raw)
+    if (data.userInfo) userInfo.value = data.userInfo
+    if (data.students) students.value = data.students
+    if (data.hasStudent !== undefined) hasStudent.value = data.hasStudent
+
+    // 加载科目信息（助教始终为全部科目 [1..9]）
+    const subjectsRaw = localStorage.getItem(ASSISTANT_SUBJECTS_KEY)
+    if (subjectsRaw) {
+      assistantSubjects.value = JSON.parse(subjectsRaw)
+    } else {
+      assistantSubjects.value = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    }
+    const selectedRaw = localStorage.getItem(SELECTED_SUBJECT_KEY)
+    if (selectedRaw) {
+      selectedSubject.value = JSON.parse(selectedRaw)
+    }
+    const targetRaw = localStorage.getItem(TARGET_STUDENT_ID_KEY)
+    if (targetRaw) {
+      targetStudentId.value = JSON.parse(targetRaw)
+    }
+    return !!data.userInfo
+  } catch {
+    return false
+  }
+}
+
+const initSelectedStudent = () => {
+  // 助教没有关联学生列表，selectedStudent 始终为 null
+  selectedStudent.value = null
+  defaultStudentId.value = null
+}
+
+const setDefaultStudent = async (_studentId: string | null) => {
+  // 助教不绑定学生，此函数保留为空实现以兼容组件引用
+  defaultStudentId.value = null
+}
+
+export function useAuth() {
+  const login = async (credentials: LoginCredentials): Promise<LoginResponse> => {
+    let response: Response
+    try {
+      response = await fetch(apiUrl('api/auth/sms-login'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: credentials.phone,
+          code: credentials.code
+        })
+      })
+    } catch {
+      throw new Error('网络连接异常，请检查网络后重试')
+    }
+
+    let data: LoginResponse
+    try {
+      data = await response.json()
+    } catch {
+      throw new Error('服务器响应异常，请稍后重试')
+    }
+
+    if (!data.success) {
+      throw new Error(data.message || '登录失败')
+    }
+
+    // 助教端登录校验由后端 callback 机制保证，前端不再检查 isTeacher/isAssistant
+    isLoggedIn.value = true
+    authToken.value = data.accessToken
+    userInfo.value = data.userInfo
+    students.value = data.students || []
+    hasStudent.value = data.hasStudent !== false
+
+    // 助教不绑定科目，始终为全部科目 [1..9]
+    assistantSubjects.value = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    // 若先前选中的科目不在全部科目列表内，重置为 null（"全部"）
+    if (selectedSubject.value && !assistantSubjects.value.includes(selectedSubject.value)) {
+      selectedSubject.value = null
+    }
+
+    initSelectedStudent()
+
+    if (data.accessToken) {
+      localStorage.setItem('assistantAuthToken', data.accessToken)
+    }
+    if (data.refreshToken) {
+      localStorage.setItem('assistantRefreshToken', data.refreshToken)
+    }
+    saveAssistantData()
+
+    return data
+  }
+
+  const logout = () => {
+    isLoggedIn.value = false
+    userInfo.value = null
+    authToken.value = null
+    students.value = []
+    hasStudent.value = true
+    selectedStudent.value = null
+    defaultStudentId.value = null
+    assistantSubjects.value = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    selectedSubject.value = null
+    targetStudentId.value = null
+    localStorage.removeItem(LAST_SELECTED_STUDENT_KEY)
+    localStorage.removeItem('assistantAuthToken')
+    localStorage.removeItem('assistantRefreshToken')
+    localStorage.removeItem(ASSISTANT_DATA_KEY)
+    localStorage.removeItem(ASSISTANT_SUBJECTS_KEY)
+    localStorage.removeItem(SELECTED_SUBJECT_KEY)
+    localStorage.removeItem(TARGET_STUDENT_ID_KEY)
+  }
+
+  const showLogin = () => {
+    showLoginDialog.value = true
+  }
+
+  const hideLogin = () => {
+    showLoginDialog.value = false
+  }
+
+  const selectStudent = (_student: Student) => {
+    // 助教不绑定学生，此函数保留为空实现以兼容组件引用
+  }
+
+  const openStudentSelector = () => {
+    showStudentSelector.value = true
+  }
+
+  const closeStudentSelector = () => {
+    showStudentSelector.value = false
+  }
+
+  const setTargetStudentId = (id: string | null) => {
+    targetStudentId.value = id
+    localStorage.setItem(TARGET_STUDENT_ID_KEY, JSON.stringify(id))
+  }
+
+  const apiFetch = async (url: string, options: RequestInit = {}): Promise<Response> => {
+    const token = authToken.value || localStorage.getItem('assistantAuthToken')
+
+    if (!token || isTokenExpired(token)) {
+      isLoggedIn.value = false
+      authToken.value = null
+      localStorage.removeItem('assistantAuthToken')
+      throw new Error('登录已过期，请重新登录')
+    }
+
+    const headers: Record<string, string> = {
+      ...(options.headers as Record<string, string> || {}),
+    }
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
+    if (!(options.body instanceof FormData)) {
+      headers['Content-Type'] = headers['Content-Type'] || 'application/json'
+    }
+
+    const response = await fetch(apiUrl(url), { ...options, headers })
+
+    if (response.status === 401) {
+      isLoggedIn.value = false
+      authToken.value = null
+      localStorage.removeItem('assistantAuthToken')
+      localStorage.removeItem(ASSISTANT_DATA_KEY)
+      throw new Error('登录已过期，请重新登录')
+    }
+
+    return response
+  }
+
+  const restoreSession = async () => {
+    const token = localStorage.getItem('assistantAuthToken')
+    if (!token) return
+
+    if (isTokenExpired(token)) {
+      localStorage.removeItem('assistantAuthToken')
+      localStorage.removeItem(ASSISTANT_DATA_KEY)
+      localStorage.removeItem(ASSISTANT_SUBJECTS_KEY)
+      localStorage.removeItem(SELECTED_SUBJECT_KEY)
+      localStorage.removeItem(TARGET_STUDENT_ID_KEY)
+      authToken.value = null
+      return
+    }
+
+    authToken.value = token
+
+    const loaded = loadAssistantData()
+    if (loaded) {
+      initSelectedStudent()
+      isLoggedIn.value = true
+    }
+
+    try {
+      const response = await fetch(apiUrl('api/auth/me'), {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success) {
+          userInfo.value = data.userInfo
+          students.value = data.students || []
+          hasStudent.value = data.hasStudent !== false
+
+          // 助教不绑定科目，始终为全部科目 [1..9]
+          assistantSubjects.value = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+          if (selectedSubject.value && !assistantSubjects.value.includes(selectedSubject.value)) {
+            selectedSubject.value = null
+          }
+
+          initSelectedStudent()
+          saveAssistantData()
+        }
+      } else if (response.status === 401) {
+        localStorage.removeItem('assistantAuthToken')
+        localStorage.removeItem(ASSISTANT_DATA_KEY)
+        localStorage.removeItem(ASSISTANT_SUBJECTS_KEY)
+        localStorage.removeItem(SELECTED_SUBJECT_KEY)
+        localStorage.removeItem(TARGET_STUDENT_ID_KEY)
+        authToken.value = null
+        isLoggedIn.value = false
+        userInfo.value = null
+        students.value = []
+        assistantSubjects.value = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        selectedSubject.value = null
+        targetStudentId.value = null
+      }
+    } catch {
+    }
+  }
+
+  // 科目选择相关函数
+  const setSelectedSubject = (subjectId: number | null) => {
+    selectedSubject.value = subjectId
+    saveAssistantData()
+  }
+
+  return {
+    isLoggedIn,
+    userInfo,
+    authToken,
+    students,
+    hasStudent,
+    selectedStudent,
+    showLoginDialog,
+    showStudentSelector,
+    defaultStudentId,
+    assistantSubjects,
+    selectedSubject,
+    targetStudentId,
+    login,
+    logout,
+    showLogin,
+    hideLogin,
+    selectStudent,
+    setDefaultStudent,
+    openStudentSelector,
+    closeStudentSelector,
+    initSelectedStudent,
+    apiFetch,
+    restoreSession,
+    resolveImageUrl,
+    setSelectedSubject,
+    setTargetStudentId,
+  }
+}

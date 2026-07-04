@@ -1,166 +1,343 @@
-<script setup lang="ts">
-// Assistant Portal 骨架页面
-// 后续模块实现时替换为完整的登录 + 业务路由结构
-
-const appTitle = '若愚智库 · 助教后台'
-const buildTime = '2026-07-04'
-const phase = '骨架阶段'
-</script>
-
 <template>
-  <div class="container">
-    <header class="header">
-      <div class="logo">AP</div>
-      <h1>{{ appTitle }}</h1>
-    </header>
-    <main class="main">
-      <div class="placeholder-card">
-        <div class="phase-badge">{{ phase }}</div>
-        <h2>Assistant Portal 骨架已就位</h2>
-        <p class="subtitle">构建时间：{{ buildTime }}</p>
-        <p class="hint">
-          后续模块实现将包括：
-        </p>
-        <ul class="feature-list">
-          <li>助教认证（短信登录 + Identity 回调）</li>
-          <li>错题上传与审核（复用 Mistake 服务）</li>
-          <li>文档上传（复用 DocLibrary 服务）</li>
-          <li>题库管理（复用 QuestionBank 服务）</li>
-        </ul>
-        <p class="api-hint">
-          API 健康检查：<a href="/health" target="_blank">GET /health</a>
-        </p>
+  <div class="app-container">
+    <div class="top-header-area">
+      <Transition name="fade">
+        <div v-if="isLoggedIn" class="top-bar">
+          <div
+            v-if="selectedStudent"
+            class="top-bar-student"
+            :class="{ clickable: canSwitch }"
+            @click="handleStudentBarClick"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+            <span class="top-bar-student-name">{{ selectedStudent?.name }}</span>
+            <svg v-if="canSwitch" class="chevron" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </div>
+          <div class="top-bar-actions">
+            <button
+              class="top-bar-btn top-bar-btn--logout"
+              @click="handleLogout"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                <polyline points="16 17 21 12 16 7"/>
+                <line x1="21" y1="12" x2="9" y2="12"/>
+              </svg>
+              <span class="btn-label">退出</span>
+            </button>
+          </div>
+        </div>
+      </Transition>
+
+      <BrandHeader />
+    </div>
+
+    <RecordList ref="recordListRef" />
+
+    <LoginDialog />
+    <StudentSelector @confirm="handleStudentSelected" />
+
+    <Transition name="toast">
+      <div v-if="showNoStudentTip" class="no-student-tip">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <span>未找到关联的学生信息，请联系管理员绑定学生账号</span>
+        <button class="tip-close" @click="dismissTip">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
       </div>
-    </main>
-    <footer class="footer">
-      <span>Ruoyu.Study · Assistant Portal · v0.1.0</span>
-    </footer>
+    </Transition>
+
+    <ToastDisplay />
   </div>
 </template>
 
+<script setup lang="ts">
+import { ref, watch, computed, onMounted } from 'vue'
+import type { Student } from '@/types'
+import BrandHeader from './components/BrandHeader.vue'
+import LoginDialog from './components/LoginDialog.vue'
+import StudentSelector from './components/StudentSelector.vue'
+import RecordList from './components/RecordList.vue'
+import ToastDisplay from './components/ToastDisplay.vue'
+import { useAuth } from './composables/useAuth'
+import { useEnumOptions } from './composables/useEnumOptions'
+
+const { isLoggedIn, userInfo, hasStudent, students, selectedStudent, openStudentSelector, showLogin, logout, restoreSession } = useAuth()
+const { loadEnumOptions } = useEnumOptions()
+
+const showNoStudentTip = ref(false)
+const tipDismissed = ref(false)
+const recordListRef = ref<InstanceType<typeof RecordList> | null>(null)
+
+restoreSession()
+
+onMounted(async () => {
+  await loadEnumOptions()
+})
+
+const handleLogout = () => {
+  logout()
+}
+
+const canSwitch = computed(() => {
+  return students.value.length > 1
+})
+
+const handleStudentBarClick = () => {
+  if (canSwitch.value) {
+    openStudentSelector()
+  }
+}
+
+const handleStudentSelected = (_student: Student) => {
+}
+
+watch([isLoggedIn, hasStudent], ([loggedIn, hasStu]) => {
+  if (loggedIn && !hasStu && !tipDismissed.value) {
+    showNoStudentTip.value = true
+  } else {
+    showNoStudentTip.value = false
+  }
+})
+
+const dismissTip = () => {
+  showNoStudentTip.value = false
+  tipDismissed.value = true
+}
+</script>
+
+<style>
+@import './styles/global.css';
+</style>
+
 <style scoped>
-.container {
-  min-height: 100vh;
+.top-header-area {
   display: flex;
   flex-direction: column;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: #ffffff;
+  align-items: center;
+  width: 100%;
 }
 
-.header {
+.top-bar {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 24px 32px;
-  background: rgba(0, 0, 0, 0.15);
-}
-
-.logo {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: #ffffff;
-  color: #2563eb;
-  font-weight: 700;
-  font-size: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  letter-spacing: 1px;
-}
-
-.header h1 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 600;
-}
-
-.main {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px;
-}
-
-.placeholder-card {
-  background: rgba(255, 255, 255, 0.95);
-  color: #1f2937;
-  padding: 48px 56px;
-  border-radius: 16px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+  justify-content: space-between;
+  width: 100%;
   max-width: 560px;
-  text-align: center;
+  padding: 0 4px;
+  margin-top: max(2px, env(safe-area-inset-top));
+  margin-bottom: 0;
+  gap: 8px;
 }
 
-.phase-badge {
-  display: inline-block;
-  padding: 4px 12px;
-  background: #dbeafe;
-  color: #1e40af;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  margin-bottom: 16px;
-}
-
-h2 {
-  margin: 0 0 8px;
-  font-size: 24px;
-  color: #111827;
-}
-
-.subtitle {
-  margin: 0 0 24px;
-  color: #6b7280;
-  font-size: 14px;
-}
-
-.hint {
-  margin: 0 0 12px;
-  color: #374151;
-  font-size: 14px;
-  text-align: left;
-}
-
-.feature-list {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 24px;
-  text-align: left;
-}
-
-.feature-list li {
-  padding: 8px 0;
-  color: #4b5563;
-  font-size: 14px;
-  border-bottom: 1px dashed #e5e7eb;
-}
-
-.feature-list li:last-child {
-  border-bottom: none;
-}
-
-.api-hint {
-  margin: 0;
-  color: #6b7280;
+.top-bar-student {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-shrink: 1;
   font-size: 13px;
+  color: var(--color-text-secondary);
 }
 
-.api-hint a {
-  color: #2563eb;
-  text-decoration: none;
+.top-bar-student.clickable {
+  cursor: pointer;
+  user-select: none;
+  border-radius: 100px;
+  padding: 4px 10px 4px 6px;
+  transition: background 0.2s var(--ease-out-quart);
 }
 
-.api-hint a:hover {
-  text-decoration: underline;
+.top-bar-student.clickable:hover {
+  background: var(--color-surface-subtle);
 }
 
-.footer {
-  padding: 16px 32px;
-  text-align: center;
-  background: rgba(0, 0, 0, 0.15);
+.top-bar-student.clickable:active {
+  opacity: 0.7;
+}
+
+.top-bar-student svg {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.top-bar-student .chevron {
+  transition: transform 0.2s var(--ease-out-quart);
+}
+
+.top-bar-student.clickable:hover .chevron {
+  color: var(--color-text-tertiary);
+  transform: translateY(2px);
+}
+
+.top-bar-student-name {
+  font-weight: 600;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.top-bar-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border: none;
+  background: transparent;
+  border-radius: 100px;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.85);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out-quart);
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+
+.top-bar-btn svg {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.top-bar-btn:active {
+  transform: scale(0.97);
+}
+
+.top-bar-btn--logout:hover {
+  color: var(--color-text-tertiary);
+  background: var(--color-surface-subtle);
+}
+
+@media (min-width: 768px) {
+  .top-bar {
+    max-width: 600px;
+    padding: 0 8px;
+    gap: 12px;
+  }
+
+  .top-bar-student {
+    font-size: 14px;
+  }
+
+  .top-bar-student.clickable {
+    padding: 5px 14px 5px 8px;
+  }
+
+  .top-bar-btn {
+    font-size: 13px;
+    padding: 6px 14px;
+  }
+}
+
+.no-student-tip {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: var(--radius-md);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  z-index: 100;
+  box-shadow: var(--shadow-elevated);
+  max-width: 90vw;
+  backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--color-accent-yellow-bg) 95%, transparent);
+  border: 1px solid var(--color-accent-yellow-border);
+  color: var(--color-accent-yellow);
+}
+
+.tip-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: currentColor;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  opacity: 0.6;
+  transition: opacity 0.2s var(--ease-out-quart);
+}
+
+.tip-close:hover {
+  opacity: 1;
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s var(--ease-out-quart);
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.toast-enter-active {
+  animation: toastIn 0.4s var(--ease-out-quart) forwards;
+}
+
+.toast-leave-active {
+  animation: toastOut 0.3s var(--ease-out-quart) forwards;
+}
+
+.fade-slide-enter-active,
+.fade-slide-leave-active {
+  transition: all 0.3s var(--ease-out-quart);
+}
+
+.fade-slide-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
+
+@keyframes toastOut {
+  from {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-12px) scale(0.98);
+  }
 }
 </style>
