@@ -7,5 +7,8 @@
   </Folder>
   <Folder Name="/test/">
     <Project Path="test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj" />
+    <Project Path="test/Ruoyu.Study.Bff.Shared.TestHost/Ruoyu.Study.Bff.Shared.TestHost.csproj" />
+    <Project Path="test/Ruoyu.Study.MistakeReviewBff.Shared.Tests/Ruoyu.Study.MistakeReviewBff.Shared.Tests.csproj" />
+    <Project Path="test/Ruoyu.Study.MistakeUploadBff.Shared.Tests/Ruoyu.Study.MistakeUploadBff.Shared.Tests.csproj" />
   </Folder>
 </Solution>
