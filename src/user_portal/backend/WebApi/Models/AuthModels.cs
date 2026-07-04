@@ -59,6 +59,12 @@ public class IdentityUserInfo
     public string AuthMethod { get; set; } = string.Empty;
 }
 
+public class IdentitySmsCodeResponse
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+}
+
 public class StudentInfo
 {
     public string Id { get; set; } = string.Empty;

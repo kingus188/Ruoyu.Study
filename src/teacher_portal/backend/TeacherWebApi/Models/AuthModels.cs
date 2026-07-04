@@ -153,6 +153,12 @@ public class IdentityUserInfo
     public List<string> Permissions { get; set; } = new();
 }
 
+public class IdentitySmsCodeResponse
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+}
+
 public class MistakeListResponse
 {
     public bool Success { get; set; }

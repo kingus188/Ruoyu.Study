@@ -31,16 +31,48 @@ public class AuthController : ControllerBase
 
     [HttpPost("send-sms-code")]
     [AllowAnonymous]
-    public IActionResult SendSmsCode([FromBody] SmsSendCodeRequest request)
+    public async Task<IActionResult> SendSmsCode([FromBody] SmsSendCodeRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Phone) || request.Phone.Length != 11)
         {
             return BadRequest(new { success = false, message = "手机号格式不正确" });
         }
 
-        _logger.LogInformation("发送短信验证码请求, Phone: {Phone}", request.Phone);
+        try
+        {
+            var appId = _configuration["IdentityService:AppId"] ?? string.Empty;
+            var appSecret = _configuration["IdentityService:AppSecret"] ?? string.Empty;
 
-        return Ok(new { success = true, message = "验证码已发送" });
+            using var httpClient = _httpClientFactory.CreateClient("IdentityService");
+            if (!string.IsNullOrEmpty(appId))
+            {
+                httpClient.DefaultRequestHeaders.Add("X-Admin-AppId", appId);
+                httpClient.DefaultRequestHeaders.Add("X-Admin-AppSecret", appSecret);
+            }
+
+            var smsRequest = new { phone = request.Phone, clientType = "user" };
+            using var httpResponse = await httpClient.PostAsJsonAsync("/api/auth/sms-code", smsRequest);
+
+            if (!httpResponse.IsSuccessStatusCode)
+            {
+                _logger.LogError("Identity sms-code call failed: {StatusCode}, Phone: {Phone}", httpResponse.StatusCode, request.Phone);
+                return Ok(new { success = false, message = "验证码发送失败" });
+            }
+
+            var response = await httpResponse.Content.ReadFromJsonAsync<IdentitySmsCodeResponse>();
+            if (response != null && response.Success)
+            {
+                return Ok(new { success = true, message = "验证码已发送" });
+            }
+
+            _logger.LogWarning("Identity sms-code returned failure, Phone: {Phone}, Message: {Message}", request.Phone, response?.Message);
+            return Ok(new { success = false, message = "验证码发送失败" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Identity sms-code call failed, Phone: {Phone}", request.Phone);
+            return Ok(new { success = false, message = "验证码发送失败" });
+        }
     }
 
     [HttpPost("sms-login")]

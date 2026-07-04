@@ -122,7 +122,7 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddHttpClient("IdentityService", client =>
 {
     client.Timeout = TimeSpan.FromSeconds(10);
-});
+}).SetHandlerLifetime(TimeSpan.FromMinutes(5));
 
 builder.Services.AddSingleton<TeacherDbService>();
 

@@ -53,7 +53,7 @@ builder.Services.AddHttpClient("IdentityService", (sp, client) =>
     client.Timeout = TimeSpan.FromSeconds(10);
     var logger = sp.GetRequiredService<ILogger<Program>>();
     logger.LogInformation("Configuring Identity HTTP client: {Authority}", authority);
-});
+}).SetHandlerLifetime(TimeSpan.FromMinutes(5));
 
 builder.Services.AddSingleton(sp =>
 {
