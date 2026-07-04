@@ -34,12 +34,12 @@
         </div>
       </Transition>
 
-      <BrandHeader />
+      <BrandHeader title="若愚智库 · 教师" />
     </div>
 
     <RecordList ref="recordListRef" />
 
-    <LoginDialog />
+    <LoginDialog role="teacher" />
     <StudentSelector @confirm="handleStudentSelected" />
 
     <Transition name="toast">
@@ -83,8 +83,8 @@
 <script setup lang="ts">
 import { ref, watch, computed, onMounted } from 'vue'
 import type { Student } from '@/types'
-import BrandHeader from './components/BrandHeader.vue'
-import LoginDialog from './components/LoginDialog.vue'
+import BrandHeader from '@shared/components/common/BrandHeader.vue'
+import LoginDialog from '@shared/components/common/LoginDialog.vue'
 import StudentSelector from './components/StudentSelector.vue'
 import RecordList from './components/RecordList.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'

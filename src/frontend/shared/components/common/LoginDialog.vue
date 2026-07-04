@@ -5,15 +5,15 @@
     </template>
 
     <div class="login-header">
-      <h2 class="login-title">教师登录</h2>
-      <p class="login-subtitle">登录后访问教师专属功能</p>
+      <h2 class="login-title">{{ config.title }}</h2>
+      <p class="login-subtitle">{{ loginSubtitle }}</p>
     </div>
 
     <div class="context-tip">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
       </svg>
-      <span>仅限教师账号登录，同一手机号可同时用于学生端和教师端</span>
+      <span>{{ contextTipText }}</span>
     </div>
 
     <form @submit.prevent="handleLogin">
@@ -65,8 +65,12 @@
       </div>
 
       <div class="login-footer">
-        <p class="login-footer-text">
-          教师账号需由管理员开通权限<br>
+        <p v-if="role === 'student'" class="login-footer-text">
+          未注册手机号将自动创建账户<br>
+          登录即表示同意<a href="#">用户协议</a>和<a href="#">隐私政策</a>
+        </p>
+        <p v-else class="login-footer-text">
+          {{ config.footerAccount }}<br>
           未注册手机号将自动创建账户
         </p>
       </div>
@@ -77,15 +81,27 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useAuth } from '@/composables/useAuth'
-import BaseDrawer from './BaseDrawer.vue'
+import BaseDrawer from '@/components/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 
-const { showLoginDialog, hideLogin, login } = useAuth()
-
-const apiUrlFn = (path: string): string => {
-  const base = import.meta.env.BASE_URL
-  return `${base}${path}`.replace(/\/\//g, '/')
+interface Props {
+  role?: 'student' | 'teacher' | 'assistant'
 }
+
+const props = withDefaults(defineProps<Props>(), {
+  role: 'student'
+})
+
+const auth = useAuth()
+const { showLoginDialog, hideLogin, login } = auth
+
+// pendingAction is only available in user_portal's useAuth (Ref<PendingAction | null>).
+// For teacher/assistant roles, it is absent; safe-access via computed avoids TS errors.
+const pendingAction = computed(() => {
+  if (props.role !== 'student') return null
+  const a = auth as unknown as { pendingAction?: { value: string | null } }
+  return a.pendingAction?.value ?? null
+})
 
 const phone = ref('')
 const code = ref('')
@@ -98,9 +114,66 @@ const countdownText = computed(() => {
   return isCountingDown.value ? `${countdown.value}s` : '获取验证码'
 })
 
+const roleConfig = {
+  student: {
+    title: '欢迎回来',
+    submitText: '登录并继续',
+    subtitle: '登录后继续上传学习资料',
+    contextTip: '登录后自动保存到个人中心',
+    footerAccount: '',
+  },
+  teacher: {
+    title: '教师登录',
+    submitText: '教师登录',
+    subtitle: '登录后访问教师专属功能',
+    contextTip: '仅限教师账号登录，同一手机号可同时用于学生端和教师端',
+    footerAccount: '教师账号需由管理员开通权限',
+  },
+  assistant: {
+    title: '助教登录',
+    submitText: '助教登录',
+    subtitle: '登录后访问助教专属功能',
+    contextTip: '仅限助教账号登录，同一手机号可同时用于学生端和助教端',
+    footerAccount: '助教账号需由管理员开通权限',
+  },
+}
+
+const config = computed(() => roleConfig[props.role])
+
 const submitText = computed(() => {
-  return isSubmitting.value ? '登录中...' : '教师登录'
+  return isSubmitting.value ? '登录中...' : config.value.submitText
 })
+
+const loginSubtitle = computed(() => {
+  if (props.role === 'student') {
+    if (pendingAction.value === 'view-list') {
+      return '登录后查看我的学习记录'
+    }
+    if (pendingAction.value === 'upload') {
+      return '登录后开始上传学习资料'
+    }
+    return '登录后继续上传学习资料'
+  }
+  return config.value.subtitle
+})
+
+const contextTipText = computed(() => {
+  if (props.role === 'student') {
+    if (pendingAction.value === 'view-list') {
+      return '您正在查看学习记录，登录后自动跳转到我的页面'
+    }
+    if (pendingAction.value === 'upload') {
+      return '您正在上传图片，登录后自动开始上传'
+    }
+    return '登录后自动保存到个人中心'
+  }
+  return config.value.contextTip
+})
+
+const apiUrlFn = (path: string): string => {
+  const base = import.meta.env.BASE_URL
+  return `${base}${path}`.replace(/\/\//g, '/')
+}
 
 const sendCode = async () => {
   if (!phone.value || phone.value.length !== 11) {
@@ -172,7 +245,7 @@ const handleLogin = async () => {
   border-left: 3px solid var(--color-brand-lighter);
   padding: 12px 16px;
   margin-bottom: 24px;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   font-size: 13px;
   color: var(--color-text-tertiary);
   display: flex;
@@ -305,5 +378,16 @@ const handleLogin = async () => {
   font-size: 12px;
   color: var(--color-text-muted);
   line-height: 1.6;
+}
+
+.login-footer-text a {
+  color: var(--color-text-tertiary);
+  text-decoration: none;
+  transition: color 0.2s var(--ease-out-quart);
+}
+
+.login-footer-text a:hover {
+  color: var(--color-text-secondary);
+  text-decoration: underline;
 }
 </style>

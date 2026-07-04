@@ -52,7 +52,7 @@
 
     <RecordList ref="recordListRef" @need-select-student="openStudentSelector" />
 
-    <LoginDialog />
+    <LoginDialog role="student" />
     <StudentSelector @confirm="handleStudentSelected" />
 
     <Transition name="toast">
@@ -80,9 +80,9 @@
 import { ref, watch, computed } from 'vue'
 import type { Student } from '@/types'
 import FloatingParticles from '@shared/components/common/FloatingParticles.vue'
-import BrandHeader from './components/BrandHeader.vue'
+import BrandHeader from '@shared/components/common/BrandHeader.vue'
 import RecordList from './components/RecordList.vue'
-import LoginDialog from './components/LoginDialog.vue'
+import LoginDialog from '@shared/components/common/LoginDialog.vue'
 import StudentSelector from './components/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import { useAuth } from './composables/useAuth'

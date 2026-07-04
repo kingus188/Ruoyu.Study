@@ -20,8 +20,16 @@
 
 | 组件 | 路径 | props | 用途 |
 |------|------|-------|------|
-| `BrandHeader.vue` | `common/BrandHeader.vue` | `title: string`（默认"若愚智库"）、`subtitle?: string` | 顶部品牌头部；teacher 传 `· 教师`，assistant 传 `· 助教` |
-| `LoginDialog.vue` | `common/LoginDialog.vue` | `role: 'student' \| 'teacher' \| 'assistant'` | 登录对话框；内部根据 role 计算文案映射表 |
+| `BrandHeader.vue` | `common/BrandHeader.vue` | `title?: string`（默认 `"若愚智库"`）、`subtitle?: string` | 顶部品牌头部；user 传 `title="若愚智库"`（或省略），teacher 传 `title="若愚智库 · 教师"`，assistant 传 `title="若愚智库 · 助教"` |
+| `LoginDialog.vue` | `common/LoginDialog.vue` | `role?: 'student' \| 'teacher' \| 'assistant'`（默认 `'student'`） | 登录对话框；内部根据 role 计算文案映射表（标题/副标题/提示/按钮/页脚） |
+
+#### LoginDialog 设计说明
+
+- **BaseDrawer 依赖**：BaseDrawer 仍为 B 级未共享组件，各 Portal 保留自己的版本。共享 LoginDialog 通过 `@/components/BaseDrawer.vue` 引用各 Portal 自己的 BaseDrawer（`@` 别名在各 Portal 解析到各自的 `src/`）。
+- **useAuth 差异**：三端 `useAuth()` 签名不同——仅 user_portal 返回 `pendingAction`（`Ref<PendingAction | null>`，`PendingAction = 'view-list' | 'upload' | null`）。共享组件仅在 `role === 'student'` 时读取 `pendingAction` 驱动动态副标题/提示文案；teacher/assistant 使用 roleConfig 静态文案。通过 `as unknown as` 安全访问可选属性，避免 teacher/assistant 构建时的 TS 类型错误。
+- **fetch URL**：统一使用 `apiUrlFn('api/auth/send-sms-code')`（基于 `import.meta.env.BASE_URL` 拼接），兼容 user_portal（`BASE_URL = '/'`，结果同直连 `/api/...`）与 teacher/assistant（`BASE_URL = './'`）。
+- **页脚差异**：student 显示"未注册手机号将自动创建账户 + 用户协议/隐私政策链接"；teacher/assistant 显示"X 师账号需由管理员开通权限 + 未注册手机号将自动创建账户"，通过 `v-if/v-else` 按 role 渲染。
+- **CSS 合并**：`.context-tip` 统一使用 `var(--radius-sm)`（user_portal 原值）；`.login-footer-text a` 链接样式保留（仅 student 页脚含 `<a>`，对 teacher/assistant 无影响）。
 
 ### data/（B 级，功能开关 props）
 
@@ -52,21 +60,24 @@
 ```ts
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import BrandHeader from '@shared/components/common/BrandHeader.vue'
+import LoginDialog from '@shared/components/common/LoginDialog.vue'
 ```
 
 > 注：从各 Portal 的 `frontend/` 目录（即 `vite.config.ts` / `tsconfig.app.json` 所在目录）到 `src/frontend/shared` 的相对路径是 `../../frontend/shared`（不是 `../../../frontend/shared`，后者会错误地指向仓库根的 `frontend/shared`）。
 
-### 跨目录 npm 包解析（user_portal 特例）
+### 跨目录 npm 包解析
 
-共享目录 `src/frontend/shared/` 不在任何 Portal 的 `node_modules` 向上查找路径上。当某个共享组件直接 `import ... from 'vue'`（目前仅 `FloatingParticles.vue`）且被某 Portal 引用时，`vue-tsc` 会因找不到 `vue` 类型声明而报 `TS2307`。
+共享目录 `src/frontend/shared/` 不在任何 Portal 的 `node_modules` 向上查找路径上。当某个共享组件直接 `import ... from 'vue'`（目前 `FloatingParticles.vue` 与 `LoginDialog.vue`）且被某 Portal 引用时，`vue-tsc` 会因找不到 `vue` 类型声明而报 `TS2307`。
 
-- user_portal 引用了 `FloatingParticles.vue`，需在其 `tsconfig.app.json` 的 `paths` 中追加 `"vue": ["./node_modules/vue"]`，将 `vue` 显式映射到本地 `node_modules`。
-- teacher_portal / assistant_portal 当前未引用 `FloatingParticles.vue`，无需此映射。若未来引用，同样需追加。
+三端均引用了从 `vue` 导入的共享组件（user_portal 引用 `FloatingParticles.vue` + `LoginDialog.vue`；teacher_portal / assistant_portal 引用 `LoginDialog.vue`），因此三端的 `tsconfig.app.json` 的 `paths` 中均需追加 `"vue": ["./node_modules/vue"]`，将 `vue` 显式映射到本地 `node_modules`。
+
+- user_portal：已配置（`FloatingParticles.vue` 抽取时添加）。
+- teacher_portal / assistant_portal：随 `LoginDialog.vue` 抽取新增配置。
 
 ## 抽取原则
 
 1. **S 级（已完成）**：字节级相同组件已抽取至 `common/`，各 Portal 重复文件已删除，三端通过 `@shared` 别名引用，构建通过。
-2. **A 级 props 化文案**：将 Portal 特有文案（如"教师"/"助教"/"学生"）通过 props 注入。
+2. **A 级 props 化文案（已完成）**：将 Portal 特有文案（如"教师"/"助教"/"学生"）通过 props 注入。BrandHeader.vue 与 LoginDialog.vue 已抽取至 `common/`，三端重复文件已删除，三端引用 `@shared` 并传 `title` / `role` props，构建通过。
 3. **B 级功能开关**：通过 `showXxx?: boolean` props 控制功能分支。
 4. **保留 Portal 特有组件**：仅 Portal 独有的组件（如 user_portal 的 `UploadSuccess.vue`）不抽取。
 

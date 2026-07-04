@@ -1,9 +1,21 @@
 <template>
   <header class="brand-header">
-    <h1 class="brand-title brand-name">若愚智库 · 教师</h1>
-    <p class="brand-subtitle">RuoYu ZhiKu</p>
+    <h1 class="brand-title brand-name">{{ title }}</h1>
+    <p v-if="subtitle" class="brand-subtitle">{{ subtitle }}</p>
   </header>
 </template>
+
+<script setup lang="ts">
+interface Props {
+  title?: string
+  subtitle?: string
+}
+
+withDefaults(defineProps<Props>(), {
+  title: '若愚智库',
+  subtitle: 'RuoYu ZhiKu',
+})
+</script>
 
 <style scoped>
 .brand-header {

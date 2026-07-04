@@ -18,7 +18,8 @@
     "noFallthroughCasesInSwitch": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@shared/*": ["../../frontend/shared/*"]
+      "@shared/*": ["../../frontend/shared/*"],
+      "vue": ["./node_modules/vue"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.vue"]
