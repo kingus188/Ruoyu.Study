@@ -1,41 +1,22 @@
 # 图片上传 — 设计说明 (DESIGN)
 
+> **共享库文档引用**：本模块的端点清单（upload-part / upload / check-images）、DTO、控制器实现位于共享库 `Ruoyu.Study.MistakeUploadBff.Shared`，单一事实源位于 [common BFF 共享库文档 — MistakeUploadBff](../../../../../services/ruoyu.common/docs/bff-shared/MistakeUploadBff.md)。本文档仅保留 user_portal 视角的设计取舍与适配说明，控制器实现不在 user_portal 本地 backend 中。
+
 ## 本功能在项目中的目录与文件结构
 
 ```
-backend/
-├── Controllers/
-│   └── ImageController.cs         # upload-part, upload, check-images
-├── Models/
-│   └── AuthModels.cs              # ImageUploadCommitRequest, ImageUploadResponse, CheckImagesRequest/Response, DuplicateImageInfoItem, ImageExistenceResultItem
-└── Program.cs                     # StudentLearningGrpcServiceClient 注册, MistakeGrpcServiceClient 注册, FormOptions 配置, AddMemoryCache 注册
+src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/
+├── ImageUploadController.cs       # 3 个端点：upload-part, upload, check-images
+└── Models/
+    └── MistakeUploadModels.cs     # ImageUploadCommitRequest / ImageUploadResponse / CheckImagesRequest 等（DTO 清单详见 common 文档）
+
+src/user_portal/backend/
+└── Program.cs                     # 注册共享库所需依赖：StudentLearningGrpcServiceClient、MistakeGrpcServiceClient、AddMemoryCache、FormOptions
 ```
 
 ## 关键接口签名和数据结构定义
 
-```csharp
-[Route("api/image")]
-public class ImageController : ControllerBase
-{
-    // 注入：StudentLearningGrpcServiceClient, MistakeGrpcServiceClient, ILogger<ImageController>, IMemoryCache
-    [HttpPost("upload-part")] [RequestSizeLimit(20 * 1024 * 1024)]
-    Task<IActionResult> UploadPart();
-
-    [HttpPost("upload")]
-    Task<IActionResult> Upload(ImageUploadCommitRequest request, CancellationToken ct);
-
-    [HttpPost("check-images")]
-    Task<IActionResult> CheckImages(CheckImagesRequest request, CancellationToken ct);
-}
-
-// 请求/响应模型
-public class ImageUploadCommitRequest { string StudentId; List<string> PartIds; }
-public class ImageUploadResponse { bool Success; string Message; string UploadRecordId; int ImageCount; List<DuplicateImageInfoItem> Duplicates; }
-public class CheckImagesRequest { string StudentId; List<string> ImageHashes; }
-public class CheckImagesResponse { List<ImageExistenceResultItem> Results; }
-public class DuplicateImageInfoItem { int ImageIndex; string UploadRecordId; string CreatedAt; }
-public class ImageExistenceResultItem { int ImageIndex; bool Exists; string UploadRecordId; string CreatedAt; }
-```
+端点签名与 DTO 由共享库定义，单一事实源位于 [common BFF 共享库文档 — MistakeUploadBff](../../../../../services/ruoyu.common/docs/bff-shared/MistakeUploadBff.md)（含 3 个 ImageUpload 端点的方法 / 路径 / 用途表，以及 `ImageUploadResponse` / `CheckImagesRequest` 等 DTO 类型清单）。本文档不再重复列出，避免与共享库文档产生不一致。
 
 ## 依赖的数据库表/字段/索引
 

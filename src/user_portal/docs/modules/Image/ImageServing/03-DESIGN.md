@@ -1,5 +1,7 @@
 # 图片查看 — 设计说明 (DESIGN)
 
+> **Portal 特有逻辑**：本模块（`GET /api/image` 图片代理，302 重定向到预签名 URL）为 user_portal 本地 ImageController，不属于共享库。共享库 `Ruoyu.Study.MistakeUploadBff.Shared` 不提供图片代理端点（详见 [common BFF 共享库文档 — MistakeUploadBff](../../../../../services/ruoyu.common/docs/bff-shared/MistakeUploadBff.md) 注释），各 Portal 本地实现图片代理，待后续收敛。
+
 ## 本功能在项目中的目录与文件结构
 
 ```

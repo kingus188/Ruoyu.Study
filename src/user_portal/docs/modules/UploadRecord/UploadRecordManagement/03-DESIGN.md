@@ -1,44 +1,22 @@
 # 上传记录管理 — 设计说明 (DESIGN)
 
+> **共享库文档引用**：本模块的端点清单（8 个 UploadRecord 端点）、DTO、控制器实现位于共享库 `Ruoyu.Study.MistakeUploadBff.Shared`，单一事实源位于 [common BFF 共享库文档 — MistakeUploadBff](../../../../../services/ruoyu.common/docs/bff-shared/MistakeUploadBff.md)。本文档仅保留 user_portal 视角的设计取舍与适配说明，控制器实现不在 user_portal 本地 backend 中。
+
 ## 本功能在项目中的目录与文件结构
 
 ```
-backend/
-├── Controllers/
-│   └── UploadRecordController.cs  # pending/list, upload-record/list, upload-record/{id}, DELETE, append-images
-├── Models/
-│   └── AuthModels.cs              # PendingListResponse, PendingItem, UploadRecordListResponse, UploadRecordItem, UploadRecordDetailResponse, UploadRecordDeleteResponse, AppendImagesRequest, AppendImagesResponse
-└── Program.cs                     # StudentLearningGrpcServiceClient 注册
+src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/
+├── UploadRecordController.cs      # 8 个端点：pending/list, pending/batch-status, upload-record/list, upload-record/{id}, DELETE image, DELETE record, append-images, resubmit
+└── Models/
+    └── MistakeUploadModels.cs     # UploadRecordListResponse / UploadRecordItem / UploadRecordDetailResponse / AppendImagesRequest 等（DTO 清单详见 common 文档）
+
+src/user_portal/backend/
+└── Program.cs                     # 注册共享库所需依赖：StudentLearningGrpcServiceClient、MistakeGrpcServiceClient、AddMemoryCache、FormOptions
 ```
 
 ## 关键接口签名和数据结构定义
 
-```csharp
-[Route("api")]
-public class UploadRecordController : ControllerBase
-{
-    [HttpGet("pending/list")]
-    Task<IActionResult> PendingList(CancellationToken ct);
-
-    [HttpGet("upload-record/list")]
-    Task<IActionResult> UploadRecordList(CancellationToken ct);
-
-    [HttpGet("upload-record/{id}")]
-    Task<IActionResult> GetUploadRecord(string id, CancellationToken ct);
-
-    [HttpDelete("upload-record/{id}/image/{imageIndex}")]
-    Task<IActionResult> DeleteImageFromRecord(string id, int imageIndex, CancellationToken ct);
-
-    [HttpDelete("upload-record/{id}")]
-    Task<IActionResult> DeleteUploadRecord(string id, CancellationToken ct);
-
-    [HttpPost("upload-record/{id}/append-images")]
-    Task<IActionResult> AppendImages(string id, AppendImagesRequest request, CancellationToken ct);
-
-    [HttpPost("upload-record/{id}/resubmit")]
-    Task<IActionResult> ResubmitUploadRecord(string id, CancellationToken ct);
-}
-```
+端点签名与 DTO 由共享库定义，单一事实源位于 [common BFF 共享库文档 — MistakeUploadBff](../../../../../services/ruoyu.common/docs/bff-shared/MistakeUploadBff.md)（含 8 个 UploadRecord 端点的方法 / 路径 / 用途表，以及 DTO 类型清单）。本文档不再重复列出，避免与共享库文档产生不一致。
 
 ## 依赖的数据库表/字段/索引
 

@@ -1,5 +1,7 @@
 # 图片查看 — 详细需求规格 (SPEC)
 
+> **Portal 特有逻辑**：本模块（`GET /api/image` 图片代理，302 重定向到预签名 URL）为 user_portal 本地 ImageController，不属于共享库。共享库 `Ruoyu.Study.MistakeUploadBff.Shared` 不提供图片代理端点（详见 [common BFF 共享库文档 — MistakeUploadBff](../../../../../services/ruoyu.common/docs/bff-shared/MistakeUploadBff.md) 注释），各 Portal 本地实现图片代理，待后续收敛。
+
 ## 功能概述和用户故事
 
 作为前端应用，我希望按不同尺寸获取图片，以便优化加载体验和带宽使用。
