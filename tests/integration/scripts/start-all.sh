@@ -15,7 +15,8 @@ set -euo pipefail
 #   4. Mistake         :5006/:5007  错题服务 (gRPC + HTTP)
 #   5. UserPortal      :5003   用户门户
 #   6. TeacherPortal   :5004   教师门户
-#   7. AdminPortal     :5021   管理门户
+#   7. AssistantPortal :5022   助教门户
+#   8. AdminPortal     :5021   管理门户
 #
 # 数据库: 所有服务使用 SQLite（通过 ASPNETCORE_ENVIRONMENT=Testing 激活
 #         appsettings.Testing.json），不依赖 PostgreSQL，业务数据零风险。
@@ -85,7 +86,7 @@ if [[ "$NO_BUILD" == false ]]; then
 fi
 
 # 检查端口是否被占用（跨平台：Mac/Linux 用 lsof，Windows/Git Bash 用 netstat）
-PORTS=(8333 5020 5005 5006 5007 5003 5004 5021)
+PORTS=(8333 5020 5005 5006 5007 5003 5004 5021 5022)
 check_port() {
     local port="$1"
     if command -v lsof >/dev/null 2>&1; then
@@ -115,12 +116,14 @@ SQLITE_DIRS=(
     "$REPO_ROOT/src/services/ruoyu.mistake/src/Host/data"
     "$REPO_ROOT/src/admin_portal/backend/Admin.WebApi/data"
     "$REPO_ROOT/src/teacher_portal/backend/TeacherWebApi/data/sqlite"
+    "$REPO_ROOT/src/assistant_portal/backend/AssistantWebApi/data"
 )
 SQLITE_PATHS=(
     "$REPO_ROOT/src/services/ruoyu.student/src/Host/data/student.db"
     "$REPO_ROOT/src/services/ruoyu.mistake/src/Host/data/mistake.db"
     "$REPO_ROOT/src/admin_portal/backend/Admin.WebApi/data/admin.db"
     "$REPO_ROOT/src/teacher_portal/backend/TeacherWebApi/data/sqlite/ruoyu_teacher.db"
+    "$REPO_ROOT/src/assistant_portal/backend/AssistantWebApi/data/assistant.db"
 )
 for dir_path in "${SQLITE_DIRS[@]}"; do
     mkdir -p "$dir_path"
@@ -187,7 +190,18 @@ log "启动 TeacherPortal ..."
 log "  TeacherPortal PID: $(cat "$PID_DIR/pid_teacher_portal")"
 wait_for_health "http://localhost:5004" "TeacherPortal" 60 || exit 1
 
-# 7. AdminPortal — 使用 Testing 环境走 SQLite
+# 7. AssistantPortal — 使用 Testing 环境走 SQLite，端口 5022 避免与 AdminPortal 5021 冲突
+# 设置 IdentityService__Authority 指向 MockIdentity
+log "启动 AssistantPortal ..."
+(
+    cd "$REPO_ROOT/src/assistant_portal/backend/AssistantWebApi"
+    ASPNETCORE_ENVIRONMENT=Testing IdentityService__Authority="http://localhost:5020" dotnet run --urls "http://localhost:5022" --no-launch-profile > "$LOG_DIR/assistant_portal.log" 2>&1 &
+    echo $! > "$PID_DIR/pid_assistant_portal"
+)
+log "  AssistantPortal PID: $(cat "$PID_DIR/pid_assistant_portal")"
+wait_for_health "http://localhost:5022/health" "AssistantPortal" 60 || exit 1
+
+# 8. AdminPortal — 使用 Testing 环境走 SQLite
 # AdminPortal 用 ConfigureKestrel 硬绑定端口（从 AdminApi:Port 配置读取，默认 5020），
 # --urls 参数无效，需用环境变量 AdminApi__Port 覆盖为 5021 避免与 MockIdentity(5020) 冲突
 # --no-launch-profile 避免 launchSettings.json 中 ASPNETCORE_ENVIRONMENT=Development 覆盖
@@ -212,6 +226,7 @@ log "  Student:      http://localhost:5005 (gRPC)"
 log "  Mistake:      http://localhost:5006 (gRPC), http://localhost:5007 (HTTP)"
 log "  UserPortal:   http://localhost:5003"
 log "  TeacherPortal:http://localhost:5004"
+log "  AssistantPortal:http://localhost:5022"
 log "  AdminPortal:  http://localhost:5021"
 log ""
 log "日志目录: $LOG_DIR/"

@@ -114,6 +114,7 @@ SOLUTIONS=(
     "src/admin_portal/backend/AdminPortal.sln"
     "src/user_portal/backend/UserPortal.sln"
     "src/teacher_portal/backend/TeacherPortal.sln"
+    "src/assistant_portal/backend/AssistantPortal.sln"
 )
 
 echo ""
@@ -157,7 +158,7 @@ echo ""
 echo "步骤 1.3: 编译前端项目..."
 FRONTEND_SUCCESS=true
 FRONTEND_SKIPPED=()
-for dir in src/admin_portal/frontend src/user_portal/frontend src/teacher_portal/frontend; do
+for dir in src/admin_portal/frontend src/user_portal/frontend src/teacher_portal/frontend src/assistant_portal/frontend; do
     if [ -d "$dir" ] && [ -f "$dir/package.json" ]; then
         echo ""
         echo "  编译: $dir"
@@ -212,6 +213,7 @@ else
         "src/services/ruoyu.homework/src/Tests/Ruoyu.Study.Homework.Service.Tests/Ruoyu.Study.Homework.Service.Tests.csproj"
         "src/services/ruoyu.doclibrary/src/Tests/Ruoyu.Study.DocLibrary.Tests/Ruoyu.Study.DocLibrary.Tests.csproj"
         "src/teacher_portal/backend/Tests/TeacherWebApi.Tests.csproj"
+        "src/assistant_portal/backend/Tests/AssistantWebApi.Tests.csproj"
     )
 
     INTEGRATION_TEST_PROJECTS=(
@@ -300,7 +302,9 @@ elif [ "$DOCKER_CHECK_ONLY" = true ]; then
         "src/user_portal/backend/WebApi/Dockerfile" \
         "src/admin_portal/frontend/Dockerfile" \
         "src/user_portal/frontend/Dockerfile" \
-        "src/teacher_portal/frontend/Dockerfile"; do
+        "src/teacher_portal/frontend/Dockerfile" \
+        "src/assistant_portal/backend/AssistantWebApi/Dockerfile" \
+        "src/assistant_portal/frontend/Dockerfile"; do
         if [ -f "$dockerfile" ]; then
             if grep -q "^FROM" "$dockerfile"; then
                 echo "  ✅ 检查通过: $dockerfile"
@@ -330,6 +334,7 @@ else
         "script/build-script/10-admin-portal.build.sh"
         "script/build-script/20-teacher-portal-api.build.sh"
         "script/build-script/30-user-portal-api.build.sh"
+        "script/build-script/40-assistant-portal-api.build.sh"
     )
 
     DOCKER_SUCCESS=true
@@ -362,6 +367,7 @@ else
     WEB_BUILD_SCRIPTS=(
         "script/build-script/21-teacher-portal-web.build.sh"
         "script/build-script/31-user-portal-web.build.sh"
+        "script/build-script/41-assistant-portal-web.build.sh"
     )
 
     for script in "${WEB_BUILD_SCRIPTS[@]}"; do

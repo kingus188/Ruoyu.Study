@@ -24,6 +24,7 @@ PID_FILES=(
     "$PID_DIR/pid_user_portal"
     "$PID_DIR/pid_teacher_portal"
     "$PID_DIR/pid_admin_portal"
+    "$PID_DIR/pid_assistant_portal"
 )
 
 # 兼容旧脚本生成的 PID 文件
