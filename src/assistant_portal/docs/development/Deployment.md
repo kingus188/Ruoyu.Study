@@ -20,8 +20,8 @@ docker build -f frontend/Dockerfile -t ruoyu.assistant-web:20260704 .
 
 | 资源 | 端口 | 网络 |
 |------|------|------|
-| Assistant Portal API | 5021 | ruoyu-net |
-| Assistant Portal Frontend | 5176 (dev) / 80 (prod nginx) | ruoyu-net |
+| Assistant Portal API | 5021（容器内） | ruoyu-net |
+| Assistant Portal Frontend | 5176 (dev) / 80 (prod nginx，宿主机映射 8003) | ruoyu-net |
 
 ### Nginx 子路径访问
 

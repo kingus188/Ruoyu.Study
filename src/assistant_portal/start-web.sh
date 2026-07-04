@@ -6,7 +6,7 @@ IMAGE_TAG="20260704"
 IMAGE_NAME="ruoyu.assistant.web:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-assistant-web"
 NETWORK_NAME="ruoyu-net"
-HOST_PORT="8004"
+HOST_PORT="8003"
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
