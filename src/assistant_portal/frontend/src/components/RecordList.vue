@@ -18,7 +18,7 @@
     </div>
 
     <!-- Subject filter tags (only show when assistant has >1 authorized subjects) -->
-    <div v-if="assistantSubjects.length > 1 && activeCategory !== 'upload'" class="subject-selector">
+    <div v-if="assistantSubjects.length > 1 && activeCategory !== 'upload' && activeCategory !== 'uploads'" class="subject-selector">
       <div class="subject-tags">
         <button
           class="subject-tag-btn"
@@ -75,7 +75,7 @@
       <template v-else>
     <div class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
-      <span v-if="selectedStudent && activeCategory !== 'pending'" class="stats-student">· {{ selectedStudent.name }}</span>
+      <span v-if="(activeCategory === 'uploads' || activeCategory === 'mistake') && targetStudentId" class="stats-student">· 学生 {{ targetStudentId }}</span>
     </div>
 
     <div class="record-list-container">
@@ -168,6 +168,45 @@
       @reviewed="handleReviewed"
       @reanalyzed="handleReanalyzed"
     />
+
+    <UploadRecordDetail
+      :visible="showUploadDetail"
+      :record="selectedRecord"
+      :detail-data="detailData"
+      :loading="detailLoading"
+      :show-delete="true"
+      @close="showUploadDetail = false"
+      @delete-image="deleteSingleImage"
+      @delete-record="handleDetailDelete"
+      @open-preview="openDetailPreview"
+      @images-appended="handleImagesAppended"
+      @resubmitted="handleResubmitted"
+    />
+
+    <ConfirmDialog
+      :visible="showDeleteConfirm"
+      title="确认删除"
+      description="删除后将无法恢复，是否继续？"
+      icon="warning"
+      :confirm-disabled="isDeleting"
+      :confirm-loading-text="'删除中...'"
+      confirm-text="删除"
+      @confirm="executeDelete"
+      @cancel="cancelDelete"
+    />
+
+    <ConfirmDialog
+      :visible="showImageDeleteConfirm"
+      title="确认删除"
+      :description="deleteImageMessage"
+      icon="warning"
+      :confirm-disabled="isDeletingImage"
+      :confirm-loading-text="'删除中...'"
+      confirm-text="删除"
+      dialog-class="image-delete-dialog"
+      @confirm="executeImageDelete"
+      @cancel="cancelImageDelete"
+    />
   </div>
 </template>
 
@@ -181,7 +220,9 @@ import type { RecordItem } from '@/types'
 import RecordCard from './RecordCard.vue'
 import ImagePreview from './ImagePreview.vue'
 import RecordDetail from './RecordDetail.vue'
+import UploadRecordDetail from './UploadRecordDetail.vue'
 import ReviewDetail from './ReviewDetail.vue'
+import ConfirmDialog from './ConfirmDialog.vue'
 import EmptyState from './EmptyState.vue'
 import SkeletonCard from './SkeletonCard.vue'
 
@@ -216,11 +257,21 @@ const detailData = ref<RecordItem | null>(null)
 const showReviewDetail = ref(false)
 const reviewDetailItemId = ref<string | null>(null)
 
+const showUploadDetail = ref(false)
+const showDeleteConfirm = ref(false)
+const deleteTarget = ref<RecordItem | null>(null)
+const isDeleting = ref(false)
+const showImageDeleteConfirm = ref(false)
+const deleteImageIndex = ref(-1)
+const isDeletingImage = ref(false)
+const deleteImageMessage = ref('')
+
 const categoryBtnRefs = ref<HTMLButtonElement[]>([])
 const sliderStyle = ref<Record<string, string>>({})
 
 const categoryFilters: CategoryFilter[] = [
   { value: 'upload', label: '错题上传', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>' },
+  { value: 'uploads', label: '上传记录', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>' },
   { value: 'pending', label: '待审核', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' },
   { value: 'mistake', label: '错题本', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>' },
   { value: 'homework', label: '作业本', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>' },
@@ -291,6 +342,7 @@ const visiblePages = computed(() => {
 const emptyStateIcon = computed(() => {
   const map: Record<string, 'inbox' | 'search'> = {
     pending: 'inbox',
+    uploads: 'inbox',
     mistake: 'search',
     homework: 'inbox',
   }
@@ -300,6 +352,7 @@ const emptyStateIcon = computed(() => {
 const emptyStateTitle = computed(() => {
   const map: Record<string, string> = {
     pending: '暂无待审核记录',
+    uploads: '暂无上传记录',
     mistake: '暂无错题记录',
     homework: '暂无作业记录',
   }
@@ -309,6 +362,7 @@ const emptyStateTitle = computed(() => {
 const emptyStateDesc = computed(() => {
   const map: Record<string, string> = {
     pending: '学生上传的错题将通过审核后进入错题本',
+    uploads: '上传的记录将显示在这里，请先在上方指定学生 ID',
     mistake: '审核通过的错题将显示在这里',
     homework: '作业记录将显示在这里',
   }
@@ -371,6 +425,8 @@ const loadRecords = async () => {
   try {
     if (activeCategory.value === 'pending') {
       await loadPendingItems()
+    } else if (activeCategory.value === 'uploads') {
+      await loadUploadRecords()
     } else if (activeCategory.value === 'mistake') {
       await loadMistakeRecords()
     } else if (activeCategory.value === 'homework') {
@@ -420,11 +476,18 @@ const loadPendingItems = async () => {
 }
 
 const loadMistakeRecords = async () => {
+  if (!targetStudentId.value) {
+    recordList.value = []
+    totalCount.value = 0
+    totalPages.value = 0
+    showToast('请先在上方输入学生 ID', 'info', 4000)
+    return
+  }
   const params = new URLSearchParams({
     page: currentPage.value.toString(),
     pageSize: pageSize.value.toString(),
+    studentId: targetStudentId.value,
   })
-  if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
   if (selectedSubject.value != null) {
     params.append('subject', selectedSubject.value.toString())
   }
@@ -458,10 +521,95 @@ const loadHomeworkRecords = async () => {
   totalPages.value = 0
 }
 
+const loadUploadRecords = async () => {
+  if (!targetStudentId.value) {
+    recordList.value = []
+    totalCount.value = 0
+    totalPages.value = 0
+    showToast('请先在上方输入学生 ID', 'info', 4000)
+    return
+  }
+  const params = new URLSearchParams({
+    page: currentPage.value.toString(),
+    pageSize: pageSize.value.toString(),
+    studentId: targetStudentId.value,
+  })
+
+  const response = await apiFetch(`/api/pending/list?${params}`)
+  const result = await response.json()
+
+  if (result.success) {
+    recordList.value = (result.data || []).map((item: RecordItem) => ({
+      ...item,
+      thumbnailUrl: resolveImageUrl(item.thumbnailUrl || item.imageUrl),
+      imageUrl: resolveImageUrl(item.imageUrl),
+      imageUrls: item.imageUrls ? item.imageUrls.map((u: string) => resolveImageUrl(u)).filter(Boolean) as string[] : [],
+      imageCount: item.imageCount || 1,
+      subject: item.subjectName || item.subject,
+      type: 'upload',
+      status: String(item.status || 'pending'),
+    }))
+    totalCount.value = result.total || 0
+    totalPages.value = result.totalPages || 0
+    // 清理僵尸条目（已处理/已删除的记录）
+    await checkPendingStatuses()
+  } else {
+    recordList.value = []
+    totalCount.value = 0
+    totalPages.value = 0
+  }
+}
+
+/**
+ * 批量检查待处理列表现状。对于非退回的记录，调用 batch-status 确认
+ * 是否仍存在。若记录已被后端消费/完成，则局部移除，避免用户看到僵尸条目。
+ */
+const checkPendingStatuses = async () => {
+  const pendingItems = recordList.value.filter(r => r.status !== 'returned')
+  if (pendingItems.length === 0 || !targetStudentId.value) return
+
+  try {
+    const params = new URLSearchParams()
+    params.append('studentId', targetStudentId.value)
+    const response = await apiFetch(`/api/pending/batch-status?${params}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: pendingItems.map(r => r.id) }),
+    })
+    const result = await response.json()
+    if (!result.success || !result.data) return
+
+    const statusById = new Map<string, { exists: boolean; status: string | null }>(
+      (result.data as any[]).map((s: any) => [s.id, s])
+    )
+
+    let removed = 0
+    recordList.value = recordList.value.filter(r => {
+      const s = statusById.get(r.id)
+      if (!s || !s.exists || s.status === 'completed') {
+        removed++
+        return false
+      }
+      if (s.status && s.status !== r.status) {
+        ;(r as RecordItem).status = s.status
+      }
+      return true
+    })
+    totalCount.value = Math.max(0, totalCount.value - removed)
+    if (removed > 0) {
+      totalPages.value = Math.max(1, Math.ceil(totalCount.value / pageSize.value))
+    }
+  } catch {
+    // best-effort; silently ignore failures
+  }
+}
+
 const handleCardClick = (item: RecordItem) => {
   if (activeCategory.value === 'pending') {
     reviewDetailItemId.value = item.id
     showReviewDetail.value = true
+  } else if (activeCategory.value === 'uploads') {
+    openUploadDetail(item)
   } else if (activeCategory.value === 'mistake') {
     openDetail(item)
   }
@@ -500,6 +648,175 @@ const openDetailPreview = (urls: string[], index: number) => {
   previewImageUrls.value = urls
   previewImageIndex.value = index
   showImagePreview.value = true
+}
+
+const openUploadDetail = async (item: RecordItem) => {
+  selectedRecord.value = item
+  showUploadDetail.value = true
+  detailLoading.value = true
+  detailData.value = null
+
+  try {
+    const params = new URLSearchParams()
+    if (targetStudentId.value) params.append('studentId', targetStudentId.value)
+    const response = await apiFetch(`/api/upload-record/${item.id}?${params}`)
+    const result = await response.json()
+    if (result.success && result.data) {
+      detailData.value = {
+        ...result.data,
+        subject: result.data.subjectName || result.data.subject,
+        grade: result.data.gradeName || result.data.grade,
+        type: 'upload',
+        imageUrls: result.data.imageUrls || (result.data.imageUrl ? [result.data.imageUrl] : []),
+        thumbnailUrls: result.data.thumbnailUrls || (result.data.thumbnailUrl ? [result.data.thumbnailUrl] : []),
+      }
+    } else {
+      showToast('该记录已被处理完成', 'success', 2000)
+      recordList.value = recordList.value.filter(r => r.id !== item.id)
+      totalCount.value = Math.max(0, totalCount.value - 1)
+      showUploadDetail.value = false
+      detailLoading.value = false
+      return
+    }
+  } catch (error) {
+    // ignore
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+const handleImagesAppended = () => {
+  if (selectedRecord.value) {
+    openUploadDetail(selectedRecord.value)
+  }
+}
+
+const handleResubmitted = () => {
+  showUploadDetail.value = false
+  loadRecords()
+}
+
+const handleDetailDelete = (record: RecordItem) => {
+  showUploadDetail.value = false
+  confirmDelete(record)
+}
+
+const confirmDelete = (item: RecordItem) => {
+  deleteTarget.value = item
+  showDeleteConfirm.value = true
+}
+
+const cancelDelete = () => {
+  showDeleteConfirm.value = false
+  deleteTarget.value = null
+}
+
+const executeDelete = async () => {
+  if (!deleteTarget.value) return
+  if (!targetStudentId.value) {
+    showToast('请先指定目标学生 ID', 'warning', 3000)
+    return
+  }
+  isDeleting.value = true
+  try {
+    const response = await apiFetch(
+      `/api/upload-record/${deleteTarget.value.id}?studentId=${targetStudentId.value}`,
+      { method: 'DELETE' }
+    )
+    const result = await response.json()
+    if (result.success) {
+      recordList.value = recordList.value.filter(m => m.id !== deleteTarget.value!.id)
+      totalCount.value = Math.max(0, totalCount.value - 1)
+      showDeleteConfirm.value = false
+      deleteTarget.value = null
+      showToast('已删除', 'success', 2000)
+    } else {
+      showToast(result.message || '删除失败', 'warning', 3000)
+    }
+  } catch (error) {
+    showToast('删除失败，请稍后重试', 'warning', 3000)
+  } finally {
+    isDeleting.value = false
+  }
+}
+
+const deleteSingleImage = (imageIndex: number) => {
+  const record = detailData.value || selectedRecord.value
+  if (!record) return
+
+  const totalImages = (detailData.value?.imageUrls || []).length || (selectedRecord.value?.imageUrl ? 1 : 0)
+  const isLastImage = totalImages === 1
+  const remaining = totalImages - 1
+  deleteImageMessage.value = isLastImage
+    ? '这是最后一张图片，删除后记录将被移除'
+    : `确定删除第 ${imageIndex + 1} 张图片？删除后还剩 ${remaining} 张`
+  deleteImageIndex.value = imageIndex
+  showImageDeleteConfirm.value = true
+}
+
+const cancelImageDelete = () => {
+  showImageDeleteConfirm.value = false
+  deleteImageIndex.value = -1
+  deleteImageMessage.value = ''
+}
+
+const executeImageDelete = async () => {
+  const record = detailData.value || selectedRecord.value
+  const imageIndex = deleteImageIndex.value
+  if (!record || imageIndex < 0) return
+  if (!targetStudentId.value) {
+    showToast('请先指定目标学生 ID', 'warning', 3000)
+    return
+  }
+
+  isDeletingImage.value = true
+  try {
+    const response = await apiFetch(
+      `/api/upload-record/${record.id}/image/${imageIndex}?studentId=${targetStudentId.value}`,
+      { method: 'DELETE' }
+    )
+    const result = await response.json()
+
+    if (result.success) {
+      showImageDeleteConfirm.value = false
+      deleteImageIndex.value = -1
+      deleteImageMessage.value = ''
+
+      if (result.recordDeleted) {
+        showUploadDetail.value = false
+        recordList.value = recordList.value.filter(r => r.id !== record.id)
+        totalCount.value = Math.max(0, totalCount.value - 1)
+        showToast('已删除', 'success', 2000)
+      } else {
+        if (detailData.value) {
+          const newImageUrls = [...(detailData.value.imageUrls || [])]
+          const newThumbnailUrls = [...(detailData.value.thumbnailUrls || [])]
+          newImageUrls.splice(imageIndex, 1)
+          newThumbnailUrls.splice(imageIndex, 1)
+          detailData.value = {
+            ...detailData.value,
+            imageUrls: newImageUrls,
+            thumbnailUrls: newThumbnailUrls,
+            imageCount: newImageUrls.length,
+          }
+        }
+        const listIdx = recordList.value.findIndex(r => r.id === record.id)
+        if (listIdx !== -1) {
+          recordList.value[listIdx] = {
+            ...recordList.value[listIdx],
+            imageCount: result.imageCount,
+          }
+        }
+        showToast('图片已删除', 'success', 2000)
+      }
+    } else {
+      showToast(result.message || '删除失败', 'warning', 3000)
+    }
+  } catch (error) {
+    showToast('删除失败，请稍后重试', 'warning', 3000)
+  } finally {
+    isDeletingImage.value = false
+  }
 }
 
 const handleReviewed = () => {

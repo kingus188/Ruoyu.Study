@@ -144,7 +144,7 @@ const thumbnailItems = ref<HTMLElement[]>([])
 const showReanalyzeModal = ref(false)
 const reanalyzeNote = ref('')
 const isReanalyzing = ref(false) // 仅用于"提交中"按钮转圈；不阻塞 UI
-const { apiFetch, selectedStudent } = useAuth()
+const { apiFetch, targetStudentId } = useAuth()
 const { showToast } = useToast()
 const { trackJob, loadActiveOnMount, onJobDone, getStatusForItem, clearTerminalStatusForItem } = useReanalyzePolling()
 
@@ -262,8 +262,8 @@ const handleReanalyze = async () => {
   isReanalyzing.value = true
   try {
     const params = new URLSearchParams()
-    if (selectedStudent.value?.id) {
-      params.append('studentId', selectedStudent.value.id)
+    if (targetStudentId.value) {
+      params.append('studentId', targetStudentId.value)
     }
     const response = await apiFetch(`/api/mistake/${displayRecord.value.id}/reanalyze?${params}`, {
       method: 'POST',

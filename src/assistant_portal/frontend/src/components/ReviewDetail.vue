@@ -220,7 +220,7 @@ const emit = defineEmits<{
   reanalyzed: [payload: { itemId: string; newRootCause: string }]
 }>()
 
-const { apiFetch, resolveImageUrl, selectedStudent } = useAuth()
+const { apiFetch, resolveImageUrl, targetStudentId } = useAuth()
 const { enumOptions } = useEnumOptions()
 const { showToast } = useToast()
 const { trackJob, getStatusForItem, onJobDone, loadActiveOnMount, clearTerminalStatusForItem } = useReanalyzePolling()
@@ -449,8 +449,8 @@ const handleReanalyze = async () => {
   isReanalyzing.value = true
   try {
     const params = new URLSearchParams()
-    if (selectedStudent.value?.id) {
-      params.append('studentId', selectedStudent.value.id)
+    if (targetStudentId.value) {
+      params.append('studentId', targetStudentId.value)
     }
     const response = await apiFetch(`/api/mistake/${detail.value.id}/reanalyze?${params}`, {
       method: 'POST',
