@@ -1,15 +1,42 @@
-using Microsoft.AspNetCore.Http;
+using Grpc.Net.Client;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.IdentityModel.Tokens;
+using Ruoyu.Study.Mistake.Contract.Protos;
+using Ruoyu.Study.MistakeReviewBff.Shared;
+using Ruoyu.Study.MistakeUploadBff.Shared;
+using Ruoyu.Study.Student.Contract.Protos;
+using AssistantWebApi.Subjects;
+
+AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ========== Service Registrations ==========
-// 骨架阶段：仅注册基础服务，待后续模块实现时补充：
-// - JWT Bearer (OIDC Authority)
-// - DbContext (PostgreSQL ruoyu_assistant)
-// - gRPC Clients (Mistake / Student)
-// - HttpClient (IdentityService / DocLibrary / QuestionBank / TeacherPortal)
-// - Serilog + Loki
+// ========== Authentication (JWT Bearer via Identity OIDC) ==========
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.Authority = builder.Configuration["IdentityService:Authority"];
+        options.Audience = "QuantumZhou.microservices";
+        options.RequireHttpsMetadata = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = "QuantumZhou.Identity",
+            ValidateAudience = true,
+            ValidAudience = "QuantumZhou.microservices",
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
+        };
+    });
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 
+// ========== CORS ==========
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
@@ -20,6 +47,89 @@ builder.Services.AddCors(options =>
               .AllowAnyHeader()
               .AllowAnyMethod();
     });
+});
+
+// ========== Identity HTTP Client ==========
+builder.Services.AddHttpClient("IdentityService", (sp, client) =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    var authority = config["IdentityService:Authority"] ?? "http://localhost:5002";
+    client.BaseAddress = new Uri(authority);
+    client.Timeout = TimeSpan.FromSeconds(10);
+    var logger = sp.GetRequiredService<ILogger<Program>>();
+    logger.LogInformation("Configuring Identity HTTP client: {Authority}", authority);
+}).SetHandlerLifetime(TimeSpan.FromMinutes(5));
+
+// ========== gRPC Clients (Student / Mistake) ==========
+builder.Services.AddSingleton(sp =>
+{
+    var grpcUrl = builder.Configuration["StudentService:GrpcUrl"] ?? "http://localhost:5005";
+    var logger = sp.GetRequiredService<ILogger<Program>>();
+    logger.LogInformation("Connecting to Student gRPC: {Url}", grpcUrl);
+
+    var handler = new SocketsHttpHandler
+    {
+        ConnectTimeout = TimeSpan.FromSeconds(5),
+        MaxConnectionsPerServer = 10,
+        PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        EnableMultipleHttp2Connections = true,
+    };
+
+    var channel = GrpcChannel.ForAddress(grpcUrl, new GrpcChannelOptions
+    {
+        HttpHandler = handler,
+        MaxRetryAttempts = 3,
+        MaxSendMessageSize = 100 * 1024 * 1024,
+        MaxReceiveMessageSize = 100 * 1024 * 1024,
+    });
+
+    return new StudentLearningGrpcService.StudentLearningGrpcServiceClient(channel);
+});
+
+builder.Services.AddSingleton(sp =>
+{
+    var grpcUrl = builder.Configuration["MistakeService:GrpcUrl"] ?? "http://localhost:5006";
+    var logger = sp.GetRequiredService<ILogger<Program>>();
+    logger.LogInformation("Connecting to Mistake gRPC: {Url}", grpcUrl);
+
+    var handler = new SocketsHttpHandler
+    {
+        ConnectTimeout = TimeSpan.FromSeconds(5),
+        MaxConnectionsPerServer = 10,
+        PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        EnableMultipleHttp2Connections = true,
+    };
+
+    var channel = GrpcChannel.ForAddress(grpcUrl, new GrpcChannelOptions
+    {
+        HttpHandler = handler,
+        MaxRetryAttempts = 3,
+        MaxSendMessageSize = 100 * 1024 * 1024,
+        MaxReceiveMessageSize = 100 * 1024 * 1024,
+    });
+
+    return new MistakeGrpcService.MistakeGrpcServiceClient(channel);
+});
+
+// ========== Subject Resolver (assistant: returns all subjects [1..9]) ==========
+builder.Services.AddSingleton<ISubjectResolver, AssistantSubjectResolver>();
+
+// ========== Form / Memory Cache (for MistakeUploadBff.Shared) ==========
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 20 * 1024 * 1024;
+});
+
+// In-process cache for upload-part SHA-256 passthrough (Plan C): key=stagingPath,
+// TTL=1h. Shared by ImageUploadController and UploadRecordController so append-images
+// can read hashes written by upload-part. Registered as Singleton by AddMemoryCache.
+builder.Services.AddMemoryCache();
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 20 * 1024 * 1024;
 });
 
 builder.Services.AddControllers();
@@ -43,8 +153,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Assistant Portal API v1"));
 }
 
-// 骨架阶段：暂无鉴权中间件，所有端点匿名可访问
-// 后续实现时加入：app.UseAuthentication(); app.UseAuthorization();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 

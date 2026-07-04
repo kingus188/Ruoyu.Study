@@ -1,5 +1,6 @@
 using Grpc.Core;
 using Microsoft.AspNetCore.Mvc;
+using Ruoyu.Study.MistakeUploadBff.Shared.Models;
 using Ruoyu.Study.Student.Contract.Protos;
 using System.Security.Claims;
 using WebApi.Models;

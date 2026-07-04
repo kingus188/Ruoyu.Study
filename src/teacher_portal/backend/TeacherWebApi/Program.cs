@@ -6,8 +6,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Ruoyu.Study.Common.Database;
 using Ruoyu.Study.Mistake.Contract.Protos;
+using Ruoyu.Study.MistakeReviewBff.Shared;
 using Ruoyu.Study.Student.Contract.Protos;
 using TeacherWebApi.Database;
+using TeacherWebApi.Subjects;
 
 AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
 
@@ -125,6 +127,7 @@ builder.Services.AddHttpClient("IdentityService", client =>
 }).SetHandlerLifetime(TimeSpan.FromMinutes(5));
 
 builder.Services.AddSingleton<TeacherDbService>();
+builder.Services.AddSingleton<ISubjectResolver, TeacherSubjectResolver>();
 
 builder.Services.AddControllers();
 

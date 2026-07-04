@@ -11,11 +11,11 @@
 | **DocLibrary** | HTTP | 出 | 文档上传、解析结果查询 | 调用方重试或前端报错 |
 | **QuestionBank** | HTTP | 出 | 题目管理、标签管理 | 调用方重试或前端报错 |
 
-## HTTP API（入方向，待实现）
+## HTTP API（入方向）
 
-> 本节为后续实现规划，当前仅有 `/health` 健康检查。
+> 当前实现：Mistake 模块（错题上传/审核/查看，复用自共享库）+ 健康检查。Auth/Document/QuestionBank 模块待实现。
 
-### 认证端点（规划中）
+### 认证端点（规划中，待实现）
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
@@ -25,13 +25,15 @@
 | POST | `/api/auth/callback` | Identity 回调端点（返回 roles） |
 | GET | `/api/auth/check-assistant` | 远程查询是否助教（带 X-Admin-Key） |
 
-### 业务端点（规划中）
+### 业务端点
 
-| 方法 | 路径前缀 | 说明 |
-|------|---------|------|
-| `/api/mistake/*` | 错题上传/审核/查询 | 代理 Mistake 服务 |
-| `/api/document/*` | 文档上传/查询 | 代理 DocLibrary |
-| `/api/question-bank/*` | 题库管理 | 代理 QuestionBank |
+| 方法 | 路径前缀 | 说明 | 状态 |
+|------|---------|------|------|
+| `/api/mistake/*` | 错题上传/审核/查询（复用共享库 Controller） | 已实现 |
+| `/api/image/*` | 图片上传/代理（复用共享库 ImageUploadController） | 已实现 |
+| `/api/pending/*` `/api/upload-record/*` | 上传记录管理（复用共享库 UploadRecordController） | 已实现 |
+| `/api/document/*` | 文档上传/查询 | 规划中 |
+| `/api/question-bank/*` | 题库管理 | 规划中 |
 | `/health` | 健康检查 | 已实现 |
 
 ## 失败语义

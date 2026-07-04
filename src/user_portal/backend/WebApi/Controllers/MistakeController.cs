@@ -1,6 +1,7 @@
 using Grpc.Core;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.Mistake.Contract.Protos;
+using Ruoyu.Study.MistakeUploadBff.Shared.Models;
 using WebApi.Models;
 
 namespace WebApi.Controllers;

@@ -1,31 +1,38 @@
 using System.Security.Cryptography;
 using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.Student.Contract.Protos;
-using WebApi.Models;
+using Ruoyu.Study.MistakeUploadBff.Shared.Models;
 
-namespace WebApi.Controllers;
+namespace Ruoyu.Study.MistakeUploadBff.Shared;
 
+/// <summary>
+/// Image staging/upload/preview endpoints shared by user_portal and assistant_portal.
+/// The uploader identity is irrelevant — studentId is supplied per request, so an
+/// assistant can stage and commit images on behalf of any student.
+/// </summary>
 [Route("api/image")]
 [ApiController]
-public class ImageController : ControllerBase
+public class ImageUploadController : ControllerBase
 {
     private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
     private readonly MistakeGrpcService.MistakeGrpcServiceClient _mistakeClient;
-    private readonly ILogger<ImageController> _logger;
+    private readonly ILogger<ImageUploadController> _logger;
     private readonly IMemoryCache _memoryCache;
 
     // TTL for the staging-path → SHA-256 cache entry. Must comfortably exceed the
     // typical time between upload-part and upload/append-images in the same session.
     private static readonly TimeSpan HashCacheTtl = TimeSpan.FromHours(1);
 
-    public ImageController(
+    public ImageUploadController(
         StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
         MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
-        ILogger<ImageController> logger,
+        ILogger<ImageUploadController> logger,
         IMemoryCache memoryCache)
     {
         _studentClient = studentClient;
@@ -86,10 +93,9 @@ public class ImageController : ControllerBase
                 return BadRequest(new { success = false, message = grpcResponse.ErrorMessage });
             }
 
-            // Cache only after a successful stage; on failure there is no stagingPath.
             _memoryCache.Set(grpcResponse.StagingPath, hashHex, HashCacheTtl);
 
-            var partId = grpcResponse.StagingPath.Split('/')[2]; // uploads/staging/{partId}/upload.jpg
+            var partId = grpcResponse.StagingPath.Split('/')[2];
             _logger.LogDebug("Upload part saved via gRPC: {PartId}, Size: {Size}", partId, file.Length);
 
             return Ok(new { partId, ossPath = grpcResponse.StagingPath, size = file.Length });
@@ -155,9 +161,7 @@ public class ImageController : ControllerBase
             // Plan C: pass through the SHA-256 hashes cached during upload-part so the
             // backend can skip re-downloading the staging objects for dedup. The cache
             // is keyed by stagingPath with a 1h TTL. Adopt an all-or-nothing strategy:
-            // only forward hashes when every stagingPath for this batch is still cached;
-            // any miss (BFF restart, TTL expiry) leaves client_hashes empty and the
-            // backend falls back to downloading staging and hashing locally.
+            // only forward hashes when every stagingPath for this batch is still cached.
             var clientHashes = new List<string>(stagingPaths.Count);
             var allHashesCached = true;
             foreach (var stagingPath in stagingPaths)
@@ -278,7 +282,6 @@ public class ImageController : ControllerBase
 
         try
         {
-            // 根据路径前缀选择对应的 gRPC 服务
             string presignedUrl;
 
             if (objectPath.StartsWith("mistakes/", StringComparison.OrdinalIgnoreCase))
@@ -309,7 +312,6 @@ public class ImageController : ControllerBase
                 return NotFound();
             }
 
-            // 返回 302 重定向到预签名 URL
             return Redirect(presignedUrl);
         }
         catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)

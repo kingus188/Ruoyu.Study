@@ -1,41 +1,41 @@
 using Grpc.Core;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using StudentProto = Ruoyu.Study.Student.Contract.Protos;
 using System.Security.Claims;
-using TeacherWebApi.Database;
-using TeacherWebApi.Models;
+using Ruoyu.Study.MistakeReviewBff.Shared.Models;
 
-namespace TeacherWebApi.Controllers;
+namespace Ruoyu.Study.MistakeReviewBff.Shared;
 
+/// <summary>
+/// Shared Mistake review/view endpoints used by both teacher_portal and assistant_portal.
+/// Subject permission is delegated to <see cref="ISubjectResolver"/> so each Portal can
+/// decide which subjects the current user is allowed to review/view.
+/// </summary>
 [Route("api/mistake")]
 [ApiController]
-public class MistakeController : ControllerBase
+public class MistakeReviewController : ControllerBase
 {
     private readonly MistakeGrpcService.MistakeGrpcServiceClient _mistakeClient;
     private readonly StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
-    private readonly TeacherDbService _teacherDb;
-    private readonly ILogger<MistakeController> _logger;
+    private readonly ISubjectResolver _subjectResolver;
+    private readonly ILogger<MistakeReviewController> _logger;
 
-    public MistakeController(
+    public MistakeReviewController(
         MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
         StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
-        TeacherDbService teacherDb,
-        ILogger<MistakeController> logger)
+        ISubjectResolver subjectResolver,
+        ILogger<MistakeReviewController> logger)
     {
         _mistakeClient = mistakeClient;
         _studentClient = studentClient;
-        _teacherDb = teacherDb;
+        _subjectResolver = subjectResolver;
         _logger = logger;
     }
 
-    private List<int> GetTeacherSubjects()
-    {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                     ?? User.FindFirst("sub")?.Value;
-        if (string.IsNullOrWhiteSpace(userId)) return new List<int>();
-        return _teacherDb.GetSubjectsByUserId(userId) ?? new List<int>();
-    }
+    private List<int> GetReviewerSubjects() => _subjectResolver.GetSubjectIds(User);
 
     [HttpGet("pending-items")]
     public async Task<IActionResult> PendingItems(CancellationToken cancellationToken)
@@ -58,8 +58,8 @@ public class MistakeController : ControllerBase
 
         try
         {
-            var teacherSubjects = GetTeacherSubjects();
-            if (!hasSubjectFilter && teacherSubjects.Count == 0)
+            var reviewerSubjects = GetReviewerSubjects();
+            if (!hasSubjectFilter && reviewerSubjects.Count == 0)
             {
                 return Ok(new PendingReviewItemListResponse
                 {
@@ -74,11 +74,11 @@ public class MistakeController : ControllerBase
 
             if (subjects == null || subjects.Count == 0)
             {
-                subjects = teacherSubjects;
+                subjects = reviewerSubjects;
             }
             else
             {
-                subjects = subjects.Where(s => teacherSubjects.Contains(s)).ToList();
+                subjects = subjects.Where(s => reviewerSubjects.Contains(s)).ToList();
             }
 
             if (hasSubjectFilter && (subjects == null || subjects.Count == 0))
@@ -94,7 +94,6 @@ public class MistakeController : ControllerBase
                 });
             }
 
-            // Fetch all uploads with pagination to calculate total from PendingCount
             var allUploads = new List<PendingReviewUploadDto>();
             var uploadPage = 1;
             const int uploadPageSize = 50;
@@ -114,7 +113,6 @@ public class MistakeController : ControllerBase
                 uploadPage++;
             } while (grpcResponse.Uploads.Count == uploadPageSize);
 
-            // Calculate total from PendingCount — avoids fetching all items just to count them
             var total = allUploads.Sum(u => (int)u.PendingCount);
 
             if (total == 0)
@@ -130,8 +128,6 @@ public class MistakeController : ControllerBase
                 });
             }
 
-            // Server-side pagination: skip uploads whose items fall entirely before the current page,
-            // and only fetch items for uploads that overlap with the requested page range
             var skipCount = (page - 1) * pageSize;
             var seenUploadIds = new HashSet<string>();
             var seenItemIds = new HashSet<string>();
@@ -146,7 +142,6 @@ public class MistakeController : ControllerBase
                 if (!seenUploadIds.Add(upload.SourceUploadId))
                     continue;
 
-                // If all items in this upload are before our page, skip entirely (no gRPC call needed)
                 if (itemsSkipped + upload.PendingCount <= skipCount)
                 {
                     itemsSkipped += (int)upload.PendingCount;
@@ -159,11 +154,6 @@ public class MistakeController : ControllerBase
                         new GetMistakeItemsByUploadRequest { SourceUploadId = upload.SourceUploadId },
                         cancellationToken: cancellationToken);
 
-                    // 2026-06-27: GetMistakeItemsByUploadAsync returns ALL items under an upload
-                    // (regardless of subject). When the upload contains mixed subjects, the
-                    // upstream PendingCount has already been split by subject, but here we must
-                    // re-apply the subject filter — otherwise items of other subjects leak into
-                    // the page (mismatching `total` and producing extra cards).
                     foreach (var item in itemsResponse.Items
                         .Where(i => i.ReviewStatus == ReviewStatus.PendingReview
                                     && subjects.Contains(i.Subject)))
@@ -171,7 +161,6 @@ public class MistakeController : ControllerBase
                         if (!seenItemIds.Add(item.Id))
                             continue;
 
-                        // Skip items before the current page
                         if (itemsSkipped < skipCount)
                         {
                             itemsSkipped++;
@@ -240,7 +229,6 @@ public class MistakeController : ControllerBase
         if (pageSize <= 0) pageSize = 10;
         if (pageSize > 50) pageSize = 50;
 
-        // 解析科目参数，支持多个科目逗号分隔
         var subjectsParam = Request.Query["subjects"].ToString();
         List<int>? subjects = null;
         var hasSubjectFilter = !string.IsNullOrWhiteSpace(subjectsParam);
@@ -255,20 +243,17 @@ public class MistakeController : ControllerBase
         try
         {
             var request = new GetPendingReviewUploadsRequest { Page = page, Size = pageSize };
-            var teacherSubjects = GetTeacherSubjects();
-            
-            // 如果没有指定科目参数，使用教师的所有科目进行过滤
+            var reviewerSubjects = GetReviewerSubjects();
+
             if (subjects == null || subjects.Count == 0)
             {
-                subjects = teacherSubjects;
+                subjects = reviewerSubjects;
             }
             else
             {
-                // 确保只使用教师有权限的科目
-                subjects = subjects.Where(s => teacherSubjects.Contains(s)).ToList();
+                subjects = subjects.Where(s => reviewerSubjects.Contains(s)).ToList();
             }
 
-            // 如果用户指定了科目但过滤后为空（请求了无权限的科目），返回空结果
             if (hasSubjectFilter && (subjects == null || subjects.Count == 0))
             {
                 return Ok(new PendingReviewListResponse
@@ -383,18 +368,16 @@ public class MistakeController : ControllerBase
         if (request.ReviewStatus != 2 && request.ReviewStatus != 3)
             return BadRequest(new { success = false, message = "审核结果只能是确认(2)或退回(3)" });
 
-        // FR-05: Return reason is required when rejecting (ReviewStatus == 3).
         if (request.ReviewStatus == 3 && string.IsNullOrWhiteSpace(request.ReturnReason))
             return BadRequest(new { success = false, message = "退回原因不能为空" });
 
-        var teacherSubjects = GetTeacherSubjects();
-        if (teacherSubjects.Count == 0)
-            return Ok(new { success = false, message = "教师未分配科目，无法审核" });
+        var reviewerSubjects = GetReviewerSubjects();
+        if (reviewerSubjects.Count == 0)
+            return Ok(new { success = false, message = "未分配科目，无法审核" });
 
-        // Subject permission check
         if (request.Subject.HasValue)
         {
-            if (!teacherSubjects.Contains(request.Subject.Value))
+            if (!reviewerSubjects.Contains(request.Subject.Value))
                 return Ok(new { success = false, message = "您没有该科目的审核权限" });
         }
         else
@@ -403,7 +386,7 @@ public class MistakeController : ControllerBase
             {
                 var existingItem = await _mistakeClient.GetMistakeItemAsync(
                     new IdRequest { Id = request.Id }, cancellationToken: cancellationToken);
-                if (!teacherSubjects.Contains(existingItem.Subject))
+                if (!reviewerSubjects.Contains(existingItem.Subject))
                     return Ok(new { success = false, message = "您没有该科目的审核权限" });
             }
             catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
@@ -507,13 +490,13 @@ public class MistakeController : ControllerBase
             });
         }
 
-        var teacherSubjects = GetTeacherSubjects();
-        if (teacherSubjects.Count == 0)
+        var reviewerSubjects = GetReviewerSubjects();
+        if (reviewerSubjects.Count == 0)
         {
             return Ok(new MistakeListResponse
             {
                 Success = false,
-                Message = "教师未分配科目，请联系管理员"
+                Message = "未分配科目，请联系管理员"
             });
         }
 
@@ -522,12 +505,11 @@ public class MistakeController : ControllerBase
         if (pageSize <= 0) pageSize = 20;
         if (pageSize > 50) pageSize = 50;
 
-        // 解析科目参数，单选
         var subjectParam = Request.Query["subject"].ToString();
         int? selectedSubject = null;
         if (!string.IsNullOrWhiteSpace(subjectParam) && int.TryParse(subjectParam, out var subjectVal))
         {
-            if (subjectVal > 0 && teacherSubjects.Contains(subjectVal))
+            if (subjectVal > 0 && reviewerSubjects.Contains(subjectVal))
             {
                 selectedSubject = subjectVal;
             }
@@ -543,8 +525,6 @@ public class MistakeController : ControllerBase
                 ReviewStatus = ReviewStatus.Confirmed,
             };
 
-            // 如果指定了科目，使用指定科目；否则不设置 Subject（gRPC 默认 0 = 不过滤科目），
-            // 由 Mistake Service 返回全部科目的错题，再由下方 teacherSubjects.Contains 过滤教师授权范围。
             if (selectedSubject.HasValue)
             {
                 grpcRequest.Subject = selectedSubject.Value;
@@ -556,7 +536,7 @@ public class MistakeController : ControllerBase
             var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
 
             var items = grpcResponse.Items
-                .Where(item => teacherSubjects.Contains(item.Subject))
+                .Where(item => reviewerSubjects.Contains(item.Subject))
                 .Select(item =>
             {
                 var firstRegion = item.SourceRegions.FirstOrDefault();
@@ -673,7 +653,7 @@ public class MistakeController : ControllerBase
     }
 
     /// <summary>
-    /// AI 重新分析根因（异步任务版）。仅教师可调用（admin_portal 不实现此端点）。
+    /// AI 重新分析根因（异步任务版）。仅教师/助教可调用（admin_portal 不实现此端点）。
     /// 适用于 PendingReview 与 Confirmed 状态的错题；不重置 ReviewStatus。
     /// 立即返回 202 + jobId；VL 由 Mistake 服务侧 Hosted Service 异步执行。
     /// </summary>
@@ -696,19 +676,18 @@ public class MistakeController : ControllerBase
         var reviewerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(reviewerId))
         {
-            return Unauthorized(new ReanalyzeMistakeResponse { Success = false, Message = "未识别教师身份" });
+            return Unauthorized(new ReanalyzeMistakeResponse { Success = false, Message = "未识别身份" });
         }
 
-        // Subject permission check — same pattern as ReviewItem
-        var teacherSubjects = GetTeacherSubjects();
-        if (teacherSubjects.Count == 0)
-            return Ok(new ReanalyzeMistakeResponse { Success = false, Message = "教师未分配科目，无法操作" });
+        var reviewerSubjects = GetReviewerSubjects();
+        if (reviewerSubjects.Count == 0)
+            return Ok(new ReanalyzeMistakeResponse { Success = false, Message = "未分配科目，无法操作" });
 
         try
         {
             var existingItem = await _mistakeClient.GetMistakeItemAsync(
                 new IdRequest { Id = id }, cancellationToken: cancellationToken);
-            if (!teacherSubjects.Contains(existingItem.Subject))
+            if (!reviewerSubjects.Contains(existingItem.Subject))
                 return Ok(new ReanalyzeMistakeResponse { Success = false, Message = "您没有该科目的操作权限" });
         }
         catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
@@ -777,7 +756,7 @@ public class MistakeController : ControllerBase
 
     /// <summary>
     /// 批量查询 Reanalyze Job 状态。最多 100 个 jobId。
-    /// 返回的 Job 已被服务端按 reviewer_id 过滤，仅返回当前教师的 Job。
+    /// 返回的 Job 已被服务端按 reviewer_id 过滤，仅返回当前用户的 Job。
     /// </summary>
     [HttpGet("reanalyze/jobs")]
     public async Task<IActionResult> GetReanalyzeJobs(CancellationToken cancellationToken)
@@ -803,7 +782,7 @@ public class MistakeController : ControllerBase
         var reviewerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(reviewerId))
         {
-            return Unauthorized(new Models.GetReanalyzeJobsResponse { Success = false, Message = "未识别教师身份" });
+            return Unauthorized(new Models.GetReanalyzeJobsResponse { Success = false, Message = "未识别身份" });
         }
 
         try
@@ -832,7 +811,7 @@ public class MistakeController : ControllerBase
     }
 
     /// <summary>
-    /// 返回当前教师所有活跃（Pending / Running）Reanalyze Job。
+    /// 返回当前用户所有活跃（Pending / Running）Reanalyze Job。
     /// 用于页面刷新后恢复卡片角标与轮询。
     /// </summary>
     [HttpGet("reanalyze/active-jobs")]
@@ -841,7 +820,7 @@ public class MistakeController : ControllerBase
         var reviewerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(reviewerId))
         {
-            return Unauthorized(new Models.GetActiveReanalyzeJobsResponse { Success = false, Message = "未识别教师身份" });
+            return Unauthorized(new Models.GetActiveReanalyzeJobsResponse { Success = false, Message = "未识别身份" });
         }
 
         try
@@ -880,7 +859,6 @@ public class MistakeController : ControllerBase
         CreatedAt = string.IsNullOrEmpty(job.CreatedAt) ? null : job.CreatedAt,
         StartedAt = string.IsNullOrEmpty(job.StartedAt) ? null : job.StartedAt,
         CompletedAt = string.IsNullOrEmpty(job.CompletedAt) ? null : job.CompletedAt,
-        // gRPC uses -1 to mean "not measured" (Pending/Running or Failed early).
         VlDurationMs = job.VlDurationMs < 0 ? null : job.VlDurationMs,
     };
 
@@ -940,9 +918,4 @@ public class MistakeController : ControllerBase
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
-}
-
-public class ReturnMistakeRequest
-{
-    public string ReturnReason { get; set; } = string.Empty;
 }

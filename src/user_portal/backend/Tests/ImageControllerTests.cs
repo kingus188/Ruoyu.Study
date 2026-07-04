@@ -2,8 +2,8 @@ using System.Net.Http.Json;
 using FluentAssertions;
 using Grpc.Core;
 using Moq;
+using Ruoyu.Study.MistakeUploadBff.Shared.Models;
 using Ruoyu.Study.Student.Contract.Protos;
-using WebApi.Models;
 using Xunit;
 
 namespace WebApi.Tests;

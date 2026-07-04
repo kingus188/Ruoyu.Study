@@ -10,17 +10,17 @@ User Portal 采用 BFF（Backend for Frontend）架构，作为前端与后端�
 │                User Portal                   │
 │                                              │
 │  ┌──────────┐  ┌──────────┐  ┌───────────┐ │
-│  │AuthCtrl  │  │ImageCtrl │  │MistakeCtrl │ │
-│  └────┬─────┘  └────┬─────┘  └─────┬─────┘ │
-│       │              │               │       │
-│  ┌────┴─────┐  ┌────┴─────┐  ┌─────┴─────┐ │
-│  │StudentCtrl│  │UploadRec │  │EnumOpts   │ │
-│  └──────────┘  │  Ctrl    │  │  Ctrl     │ │
-│                └──────────┘  └───────────┘ │
-│                                              │
-│  ┌──────────────────────────────────────┐   │
-│  │  Mappings (枚举映射)                  │   │
-│  └──────────────────────────────────────┘   │
+│  │AuthCtrl │  │MistakeCtrl│  │StudentCtrl│ │
+│  └────┬─────┘  └─────┬────┘  └─────┬─────┘ │
+│       │              │             │        │
+│       │              │             │        │
+│  ┌────┴──────────────┴─────────────┴────┐  │
+│  │  Ruoyu.Study.MistakeUploadBff.Shared │  │
+│  │  - ImageUploadController             │  │
+│  │  - UploadRecordController            │  │
+│  │  - Mappings (枚举映射)               │  │
+│  │  - gRPC Client (Student + Mistake)  │  │
+│  └─────────────────────────────────────┘  │
 │                                              │
 │  ┌──────────────────────────────────────┐   │
 │  │  Infrastructure                      │   │
@@ -38,7 +38,7 @@ User Portal 采用 BFF（Backend for Frontend）架构，作为前端与后端�
 | 运行时 | .NET | 8.0 |
 | Web 框架 | ASP.NET Core | 8.0 |
 | 认证 | JWT Bearer | Microsoft.AspNetCore.Authentication.JwtBearer 8.0.11 |
-| gRPC 客户端 | Grpc.Net.Client | (通过 Contract 项目引用) |
+| gRPC 客户端 | Grpc.Net.Client | (通过共享库传递引用) |
 | API 文档 | Swashbuckle.AspNetCore | 6.5.0 |
 | 前端 | Vue 3 + Vite + TypeScript | (独立部署) |
 
@@ -46,11 +46,25 @@ User Portal 采用 BFF（Backend for Frontend）架构，作为前端与后端�
 
 | 项目 | 类型 | 说明 |
 |------|------|------|
-| Ruoyu.Study.Student.Contract | ProjectReference | Student Service gRPC 协议定义 |
-| Ruoyu.Study.Mistake.Contract | ProjectReference | Mistake Service gRPC 协议定义 |
 | Ruoyu.Study.Common | ProjectReference | 共享库：枚举常量 |
+| Ruoyu.Study.MistakeUploadBff.Shared | ProjectReference | 共享 BFF：图片上传 + 上传记录 Controller + gRPC Client + DTO |
 
-> 注：`QuantumZhou.Identity.Contract` 项目引用已在 Identity 去 gRPC Phase 1 中移除。Identity 服务通过命名 HttpClient `IdentityService` 调用 `POST /api/auth/token`。
+> 注：Student.Contract / Mistake.Contract 的 gRPC Client 由 `MistakeUploadBff.Shared` 传递提供，User Portal 不再单独引用 proto 文件。
+
+## BFF 共享库重构
+
+为支持 assistant_portal 复用 user_portal 的错题上传端点，将原 `ImageController` + `UploadRecordController` 抽到共享库：
+
+| 共享库 | 内容 | 引用方 |
+|--------|------|--------|
+| `Ruoyu.Study.MistakeUploadBff.Shared` | ImageUploadController（4 端点）+ UploadRecordController（8 端点）+ gRPC Client + DTO + Mappings | user_portal, assistant_portal |
+
+user_portal 自身保留：
+- `AuthController` — 学生端登录
+- `MistakeController` — 学生端错题 list/get/delete
+- `StudentController` / `EnumOptionsController`
+
+详细共享库设计见 `src/assistant_portal/docs/modules/Mistake/Design.md`。
 
 ## 分层说明
 

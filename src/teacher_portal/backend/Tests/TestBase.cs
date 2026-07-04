@@ -21,7 +21,6 @@ public class TestBase
     protected Mock<StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient> _mockStudentLearningClient;
     protected Mock<TeacherDbService> _mockTeacherDbService;
     protected Mock<ILogger<AuthController>> _mockAuthLogger;
-    protected Mock<ILogger<MistakeController>> _mockMistakeLogger;
     protected Mock<ILogger<TeacherDbService>> _mockTeacherDbLogger;
     protected Mock<IServiceProvider> _mockServiceProvider;
     protected Mock<IConfiguration> _mockConfiguration;
@@ -42,7 +41,6 @@ public class TestBase
         _mockMistakeClient = new Mock<MistakeGrpcService.MistakeGrpcServiceClient>();
         _mockStudentLearningClient = new Mock<StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient>();
         _mockAuthLogger = new Mock<ILogger<AuthController>>();
-        _mockMistakeLogger = new Mock<ILogger<MistakeController>>();
         _mockTeacherDbLogger = new Mock<ILogger<TeacherDbService>>();
         _mockServiceProvider = new Mock<IServiceProvider>();
         _mockConfiguration = new Mock<IConfiguration>();

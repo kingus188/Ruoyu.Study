@@ -72,7 +72,24 @@ Assistant Portal 的 API 通过 JWT Bearer Token 认证，与 Teacher Portal 模
 
 | 文件 | 用途 |
 |------|------|
-| `backend/AssistantWebApi/Program.cs` | 服务启动配置 + JWT Bearer (OIDC Authority) |
+| `backend/AssistantWebApi/Program.cs` | 服务启动配置 + JWT Bearer (OIDC Authority) + gRPC Client + ISubjectResolver |
+| `backend/AssistantWebApi/Subjects/AssistantSubjectResolver.cs` | 助教 ISubjectResolver 实现，返回全部科目 [1..9] |
 | `backend/AssistantWebApi/Database/AssistantDbContext.cs` | EF Core DbContext（待创建） |
 | `backend/AssistantWebApi/Database/Entity/AssistantAccount.cs` | 助教账户实体（待创建） |
 | `backend/AssistantWebApi/Controllers/AuthController.cs` | 认证端点（待创建） |
+
+## BFF 共享库引用
+
+Assistant Portal 同时引用两个 BFF 共享库以复用教师端审核/查看和学生端上传：
+
+| 共享库 | 内容 | 来源 Portal |
+|--------|------|------------|
+| `Ruoyu.Study.MistakeReviewBff.Shared` | MistakeReviewController（11 端点：审核/查看/重分析/退回）+ ISubjectResolver + DTO | teacher_portal |
+| `Ruoyu.Study.MistakeUploadBff.Shared` | ImageUploadController（4 端点）+ UploadRecordController（8 端点）+ DTO + Mappings | user_portal |
+| `Ruoyu.Study.MistakeBff.GrpcClients` | Mistake / Student gRPC Client 生成（集中生成避免两个 BFF 共享库重复定义类型） | 新建 |
+
+详细共享库设计见 [modules/Mistake/Design.md](../modules/Mistake/Design.md)。
+
+### ISubjectResolver 实现
+
+助教不绑定学科，`AssistantSubjectResolver.GetSubjectIds()` 直接返回 `[1..9]`，与教师端 `TeacherSubjectResolver`（查 `teacher_subjects` 表）形成对比。

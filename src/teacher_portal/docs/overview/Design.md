@@ -24,13 +24,15 @@ Teacher Portal 采用单体 Web API 架构，作为微服务系统中的 BFF（B
 ```
 TeacherPortal.sln
 ├── backend/TeacherWebApi          # 主项目
-│   ├── Controllers/               # HTTP API 入口层
+│   ├── Controllers/               # HTTP API 入口层（AuthController / ImageController / AdminController / StudentController / EnumOptionsController）
 │   ├── Database/                  # 数据访问层
 │   │   ├── Entity/                # EF Core 实体
 │   │   ├── Migrations/            # 数据库迁移
 │   │   ├── TeacherDbContext.cs    # DbContext
 │   │   └── TeacherDbService.cs    # 数据服务（封装 DbContext 操作）
-│   ├── Models/                    # 请求/响应模型
+│   ├── Models/                    # 请求/响应模型（Auth/Teacher DTO，Mistake DTO 已移入共享库）
+│   ├── Subjects/                  # ISubjectResolver 实现
+│   │   └── TeacherSubjectResolver.cs  # 查 teacher_subjects 表返回教师授权科目
 │   └── Program.cs                 # 启动配置
 └── test/TeacherWebApi.Tests/      # 单元测试
 ```
@@ -39,11 +41,39 @@ TeacherPortal.sln
 
 ```
 TeacherWebApi
-  ├── QuantumZhou.Identity.Contract  (gRPC 契约)
-  ├── Ruoyu.Study.Common             (通用库：常量、数据库初始化)
-  ├── Ruoyu.Study.Mistake.Contract   (gRPC 契约)
-  └── Ruoyu.Study.Student.Contract   (gRPC 契约)
+  ├── Ruoyu.Study.Common                   (通用库：常量、数据库初始化)
+  └── Ruoyu.Study.MistakeReviewBff.Shared  (共享 BFF：Mistake 审核/查看 Controller + gRPC Client)
+       ├── Ruoyu.Study.Common              (传递)
+       ├── Ruoyu.Study.Mistake.Contract    (gRPC 契约，传递)
+       └── Ruoyu.Study.Student.Contract    (gRPC 契约，传递)
 ```
+
+## BFF 共享库重构
+
+为支持 assistant_portal 复用 teacher_portal 的错题审核/查看端点，将原 `MistakeController` 抽到共享库：
+
+| 共享库 | 内容 | 引用方 |
+|--------|------|--------|
+| `Ruoyu.Study.MistakeReviewBff.Shared` | MistakeReviewController（11 个端点：审核/查看/重分析/退回）+ gRPC Client + DTO | teacher_portal, assistant_portal |
+
+### ISubjectResolver 接口
+
+教师端原 `MistakeController.GetTeacherSubjects()` 强耦合 `TeacherDbService`。重构为接口由各 Portal 自行实现：
+
+```csharp
+public interface ISubjectResolver
+{
+    List<int> GetSubjectIds(ClaimsPrincipal user);
+}
+```
+
+teacher_portal 实现 `TeacherSubjectResolver`：从 `teacher_subjects` 表查询当前教师的授权科目 ID。
+
+### gRPC Client 复用
+
+共享库通过 `<Protobuf Include="..." GrpcServices="Client" />` 生成 Mistake / Student 的 gRPC Client，teacher_portal 不再单独引用 proto 文件，所有 gRPC 类型由共享库传递提供。
+
+详细共享库设计见 `src/assistant_portal/docs/modules/Mistake/Design.md`。
 
 ## OSS 访问模式
 

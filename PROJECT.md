@@ -25,7 +25,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 | 子项目 | 目录 | 职责 | 后端协议/端口 | 前端端口 | 数据库 | 后端入口 |
 |--------|------|------|---------------|----------|--------|----------|
 | Teacher Portal | `src/teacher_portal` | 教师侧门户：认证、错题审核、学生与教师管理 | HTTP :5004 | :5174 | PostgreSQL `ruoyu_teacher` | `src/teacher_portal/backend/Program.cs` |
-| Assistant Portal | `src/assistant_portal` | 助教侧门户（骨架阶段）：助教认证、错题上传/审核、文档与题库上传（复用下游服务） | HTTP :5021 | :5176 | PostgreSQL `ruoyu_assistant` | `src/assistant_portal/backend/AssistantWebApi/Program.cs` |
+| Assistant Portal | `src/assistant_portal` | 助教侧门户：助教认证、错题上传/审核/查看（复用 BFF 共享库）、文档与题库上传（规划中） | HTTP :5021 | :5176 | PostgreSQL `ruoyu_assistant` | `src/assistant_portal/backend/AssistantWebApi/Program.cs` |
 | Admin Portal | `src/admin_portal` | 管理后台：学生管理、上传记录审核、错题管理、OSS 审计 | HTTP :5020 | :5175 | PostgreSQL `ruoyu_study_admin` | `src/admin_portal/backend/Program.cs` |
 | User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Mistake，SSO 至教师门户 | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/Program.cs` |
 
@@ -33,7 +33,10 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 
 | 子项目 | 目录 | 职责 | 被依赖方 |
 |--------|------|------|----------|
-| ruoyu.common | `src/services/ruoyu.common` | 共享常量（学科/年级/分类/状态枚举）、S3 兼容对象存储服务、数据库初始化工具 | Student、Mistake、Homework、DocLibrary、三个 Portal |
+| ruoyu.common | `src/services/ruoyu.common` | 共享常量（学科/年级/分类/状态枚举）、S3 兼容对象存储服务、数据库初始化工具 | Student、Mistake、Homework、DocLibrary、所有 Portal |
+| Ruoyu.Study.MistakeBff.GrpcClients | `src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.GrpcClients` | Mistake / Student gRPC Client 生成（集中生成避免重复定义） | MistakeReviewBff.Shared、MistakeUploadBff.Shared |
+| Ruoyu.Study.MistakeReviewBff.Shared | `src/services/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared` | 教师端错题审核/查看 BFF Controller + ISubjectResolver + DTO（11 端点） | teacher_portal、assistant_portal |
+| Ruoyu.Study.MistakeUploadBff.Shared | `src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared` | 学生端错题上传 BFF Controller + DTO + Mappings（12 端点） | user_portal、assistant_portal |
 
 ## 技术栈
 

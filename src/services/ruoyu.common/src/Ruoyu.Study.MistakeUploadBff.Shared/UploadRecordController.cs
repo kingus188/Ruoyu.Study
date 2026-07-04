@@ -1,11 +1,18 @@
 using Grpc.Core;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Student.Contract.Protos;
-using WebApi.Models;
+using Ruoyu.Study.MistakeUploadBff.Shared.Models;
 
-namespace WebApi.Controllers;
+namespace Ruoyu.Study.MistakeUploadBff.Shared;
 
+/// <summary>
+/// Upload-record management endpoints shared by user_portal and assistant_portal.
+/// As with ImageUploadController, studentId is supplied per request, allowing an
+/// assistant to manage upload records on behalf of any student.
+/// </summary>
 [Route("api")]
 [ApiController]
 public class UploadRecordController : ControllerBase
@@ -135,7 +142,6 @@ public class UploadRecordController : ControllerBase
 
         try
         {
-            // Fetch all upload records for this student and cross-reference requested IDs
             var grpcRequest = new GetUploadRecordsRequest
             {
                 StudentId = studentId,
@@ -197,7 +203,6 @@ public class UploadRecordController : ControllerBase
 
             if (category == "pending")
             {
-                // 优化：单次 gRPC 调用获取全部记录，客户端过滤 pending 状态（1=Pending, 2=Processing）
                 var pendingStatuses = new HashSet<int> { 1, 2, 4 };
                 var grpcRequest = new GetUploadRecordsRequest
                 {
@@ -223,7 +228,7 @@ public class UploadRecordController : ControllerBase
                         ImageCount = record.ImageEntries.Count,
                         Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
                         ReturnReason = string.IsNullOrWhiteSpace(record.ReturnReason) ? null : record.ReturnReason,
-                        FailReason = null, // Failed status removed
+                        FailReason = null,
                     };
 
                     if (record.ImageEntries.Count > 0)
@@ -268,7 +273,7 @@ public class UploadRecordController : ControllerBase
                         ImageCount = record.ImageEntries.Count,
                         Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
                         ReturnReason = string.IsNullOrWhiteSpace(record.ReturnReason) ? null : record.ReturnReason,
-                        FailReason = null, // Failed status removed
+                        FailReason = null,
                     };
 
                     if (record.ImageEntries.Count > 0)
@@ -347,7 +352,7 @@ public class UploadRecordController : ControllerBase
                 ImageCount = record.ImageEntries.Count,
                 Description = string.IsNullOrWhiteSpace(record.Comments) ? null : record.Comments,
                 ReturnReason = string.IsNullOrWhiteSpace(record.ReturnReason) ? null : record.ReturnReason,
-                FailReason = null, // Failed status removed
+                FailReason = null,
             };
 
             if (record.ImageEntries.Count > 0)
@@ -524,10 +529,7 @@ public class UploadRecordController : ControllerBase
             grpcRequest.StagingPaths.AddRange(stagingPaths);
 
             // Plan C: pass through the SHA-256 hashes cached during upload-part so the
-            // backend can skip re-downloading the staging objects for dedup. Same
-            // all-or-nothing strategy as ImageController.Upload: forward hashes only
-            // when every stagingPath for this batch is still cached; any miss leaves
-            // client_hashes empty and the backend falls back to hashing locally.
+            // backend can skip re-downloading the staging objects for dedup.
             var clientHashes = new List<string>(stagingPaths.Count);
             var allHashesCached = true;
             foreach (var stagingPath in stagingPaths)
@@ -609,7 +611,6 @@ public class UploadRecordController : ControllerBase
 
         try
         {
-            // 先查询记录，确认存在且状态为 Returned
             var getRequest = new GetUploadRecordRequest
             {
                 RecordId = id,
@@ -635,7 +636,6 @@ public class UploadRecordController : ControllerBase
                 });
             }
 
-            // 重置状态为 Pending 并重入分析队列
             var resetRequest = new ResetUploadRecordStatusRequest
             {
                 RecordId = id,
@@ -673,12 +673,4 @@ public class UploadRecordController : ControllerBase
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
-}
-
-/// <summary>
-/// Request model for POST /api/pending/batch-status
-/// </summary>
-public class BatchStatusRequest
-{
-    public List<string> Ids { get; set; } = new();
 }

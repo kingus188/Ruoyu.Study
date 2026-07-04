@@ -130,13 +130,13 @@ public class AuthControllerTests : TestBase
     // ========== Existing tests ==========
 
     [Fact]
-    public void SendSmsCode_WithValidPhone_ShouldReturnSuccess()
+    public async Task SendSmsCode_WithValidPhone_ShouldReturnSuccess()
     {
         // Arrange
         var request = new SmsSendCodeRequest { Phone = "13800138000" };
 
         // Act
-        var result = _controller.SendSmsCode(request) as OkObjectResult;
+        var result = await _controller.SendSmsCode(request) as OkObjectResult;
 
         // Assert
         result.Should().NotBeNull();
@@ -144,13 +144,13 @@ public class AuthControllerTests : TestBase
     }
 
     [Fact]
-    public void SendSmsCode_WithInvalidPhone_ShouldReturnBadRequest()
+    public async Task SendSmsCode_WithInvalidPhone_ShouldReturnBadRequest()
     {
         // Arrange
         var request = new SmsSendCodeRequest { Phone = "" };
 
         // Act
-        var result = _controller.SendSmsCode(request) as BadRequestObjectResult;
+        var result = await _controller.SendSmsCode(request) as BadRequestObjectResult;
 
         // Assert
         result.Should().NotBeNull();
@@ -834,7 +834,7 @@ public class AuthControllerTests : TestBase
     }
 
     [Fact]
-    public void SendSmsCode_WithInvalidPhoneLength_ShouldReturnBadRequest()
+    public async Task SendSmsCode_WithInvalidPhoneLength_ShouldReturnBadRequest()
     {
         // Arrange
         var request = new SmsSendCodeRequest { Phone = "12345678901" }; // 11 digits but not valid format
@@ -843,7 +843,7 @@ public class AuthControllerTests : TestBase
         var shortRequest = new SmsSendCodeRequest { Phone = "12345" };
 
         // Act
-        var result = _controller.SendSmsCode(shortRequest) as BadRequestObjectResult;
+        var result = await _controller.SendSmsCode(shortRequest) as BadRequestObjectResult;
 
         // Assert
         result.Should().NotBeNull();
