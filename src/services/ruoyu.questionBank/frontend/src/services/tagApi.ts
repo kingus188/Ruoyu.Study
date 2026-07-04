@@ -4,7 +4,7 @@ import type { Tag, CreateTagRequest, PagedResult, SingleResult, MutationResult }
 class TagAdminApiClient {
   private client: AxiosInstance
   constructor() {
-    this.client = axios.create({ timeout: 15000 })
+    this.client = axios.create({ timeout: 20000 })
   }
   async list(params: { name?: string; sortBy?: string; page?: number; size?: number }): Promise<PagedResult<Tag>> {
     const response = await this.client.get<PagedResult<Tag>>('/admin/tags', { params })
@@ -29,5 +29,3 @@ export function getTagAdminApiClient(): TagAdminApiClient {
   if (!_instance) _instance = new TagAdminApiClient()
   return _instance
 }
-export const tagApiClient = getTagAdminApiClient()
-export default tagApiClient

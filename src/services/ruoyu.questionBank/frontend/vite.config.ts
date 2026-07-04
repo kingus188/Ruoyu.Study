@@ -23,7 +23,6 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules/vue')) return 'vue'
-          if (id.includes('node_modules/element-plus')) return 'element-plus'
         },
         chunkFileNames: 'assets/js/[name]-[hash].js',
         entryFileNames: 'assets/js/[name]-[hash].js',

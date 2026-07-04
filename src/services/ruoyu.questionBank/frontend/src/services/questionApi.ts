@@ -25,5 +25,3 @@ export function getQuestionAdminApiClient(): QuestionAdminApiClient {
   if (!_instance) _instance = new QuestionAdminApiClient()
   return _instance
 }
-export const questionApiClient = getQuestionAdminApiClient()
-export default questionApiClient

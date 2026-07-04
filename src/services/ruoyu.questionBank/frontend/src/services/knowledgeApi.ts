@@ -4,7 +4,7 @@ import type { Knowledge, CreateKnowledgeRequest, PagedResult, SingleResult, Muta
 class KnowledgeAdminApiClient {
   private client: AxiosInstance
   constructor() {
-    this.client = axios.create({ timeout: 15000 })
+    this.client = axios.create({ timeout: 20000 })
   }
   async list(params: { parentId?: string; grade?: number; subject?: number; name?: string; page?: number; size?: number }): Promise<PagedResult<Knowledge>> {
     const response = await this.client.get<PagedResult<Knowledge>>('/admin/knowledges', { params })
@@ -29,5 +29,3 @@ export function getKnowledgeAdminApiClient(): KnowledgeAdminApiClient {
   if (!_instance) _instance = new KnowledgeAdminApiClient()
   return _instance
 }
-export const knowledgeApiClient = getKnowledgeAdminApiClient()
-export default knowledgeApiClient

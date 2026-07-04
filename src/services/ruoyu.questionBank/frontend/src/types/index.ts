@@ -17,12 +17,6 @@ export interface MutationResult {
   data: { id?: string; deleted?: boolean; taggedCount?: number; removed?: boolean }
 }
 
-export interface ErrorResponse {
-  success: false
-  message: string
-  errorCode: string
-}
-
 export interface Knowledge {
   id: string
   parentId: string | null
