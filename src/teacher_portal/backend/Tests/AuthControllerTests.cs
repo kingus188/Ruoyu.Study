@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Grpc.Core;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
@@ -8,9 +9,7 @@ using Xunit;
 using Moq;
 using TeacherWebApi.Controllers;
 using TeacherWebApi.Models;
-using QuantumZhou.Identity.Contract.Protos;
 using Ruoyu.Study.Student.Contract.Protos;
-using Grpc.Core;
 
 namespace TeacherWebApi.Tests;
 
@@ -21,7 +20,7 @@ public class AuthControllerTests : TestBase
     public AuthControllerTests()
     {
         _controller = new AuthController(
-            _mockAuthClient.Object,
+            _mockHttpClientFactory.Object,
             _mockStudentClient.Object,
             _mockTeacherDbService.Object,
             _mockConfiguration.Object,
@@ -89,16 +88,6 @@ public class AuthControllerTests : TestBase
         };
     }
 
-    private AsyncUnaryCall<TokenResponse> CreateTokenResponseCall(TokenResponse response)
-    {
-        return new AsyncUnaryCall<TokenResponse>(
-            Task.FromResult(response),
-            Task.FromResult(new Metadata()),
-            () => Status.DefaultSuccess,
-            () => new Metadata(),
-            () => { });
-    }
-
     private AsyncUnaryCall<StudentListResponse> CreateStudentListResponseCall(StudentListResponse response)
     {
         return new AsyncUnaryCall<StudentListResponse>(
@@ -109,7 +98,7 @@ public class AuthControllerTests : TestBase
             () => { });
     }
 
-    private TokenResponse CreateSuccessfulTokenResponse(
+    private IdentityTokenResponse CreateSuccessfulTokenResponse(
         string userId = "user-123",
         string username = "testteacher",
         string phone = "13800138000",
@@ -117,17 +106,16 @@ public class AuthControllerTests : TestBase
         string accessToken = "access-token-123",
         string refreshToken = "refresh-token-123")
     {
-        var userInfo = new UserInfo
+        var userInfo = new IdentityUserInfo
         {
             UserId = userId,
             Username = username,
-            Phone = phone,
             AuthMethod = "sms"
         };
         if (roles != null)
             userInfo.Roles.AddRange(roles);
 
-        return new TokenResponse
+        return new IdentityTokenResponse
         {
             Success = true,
             Message = "OK",
@@ -212,9 +200,7 @@ public class AuthControllerTests : TestBase
         _mockTeacherDbService.Setup(s => s.IsTeacherByPhone("13800138000")).Returns(true);
         _mockConfiguration.Setup(c => c["IdentityService:AppId"]).Returns("test-app-id");
         _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
-        _mockAuthClient
-            .Setup(c => c.GetTokenAsync(It.IsAny<GetTokenRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+        SetupIdentityHttpFailure(System.Net.HttpStatusCode.ServiceUnavailable);
 
         // Act
         var result = await _controller.SmsLogin(request, CancellationToken.None) as StatusCodeResult;
@@ -234,9 +220,7 @@ public class AuthControllerTests : TestBase
         _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
 
         var tokenResponse = CreateSuccessfulTokenResponse(roles: new[] { "student" });
-        _mockAuthClient
-            .Setup(c => c.GetTokenAsync(It.IsAny<GetTokenRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Returns(CreateTokenResponseCall(tokenResponse));
+        SetupIdentityHttpSuccess(tokenResponse);
 
         // Act
         var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
@@ -260,9 +244,7 @@ public class AuthControllerTests : TestBase
         _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
 
         var tokenResponse = CreateSuccessfulTokenResponse(userId: "user-456", roles: new[] { "teacher" });
-        _mockAuthClient
-            .Setup(c => c.GetTokenAsync(It.IsAny<GetTokenRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Returns(CreateTokenResponseCall(tokenResponse));
+        SetupIdentityHttpSuccess(tokenResponse);
 
         _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-456")).Returns(new List<int> { 1, 2 });
 
@@ -289,9 +271,7 @@ public class AuthControllerTests : TestBase
         _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
 
         var tokenResponse = CreateSuccessfulTokenResponse(roles: new[] { "teacher" });
-        _mockAuthClient
-            .Setup(c => c.GetTokenAsync(It.IsAny<GetTokenRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Returns(CreateTokenResponseCall(tokenResponse));
+        SetupIdentityHttpSuccess(tokenResponse);
 
         _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-123")).Returns(new List<int> { 1 });
 
@@ -325,9 +305,7 @@ public class AuthControllerTests : TestBase
             roles: new[] { "teacher" },
             accessToken: "at-123",
             refreshToken: "rt-456");
-        _mockAuthClient
-            .Setup(c => c.GetTokenAsync(It.IsAny<GetTokenRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Returns(CreateTokenResponseCall(tokenResponse));
+        SetupIdentityHttpSuccess(tokenResponse);
 
         _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-789")).Returns(new List<int> { 1, 2 });
 
@@ -430,9 +408,7 @@ public class AuthControllerTests : TestBase
             roles: new[] { "teacher" },
             accessToken: "sso-access-token",
             refreshToken: "sso-new-refresh-token");
-        _mockAuthClient
-            .Setup(c => c.GetTokenAsync(It.IsAny<GetTokenRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Returns(CreateTokenResponseCall(tokenResponse));
+        SetupIdentityHttpSuccess(tokenResponse);
 
         // Act
         var result = await _controller.Sso(CancellationToken.None) as ContentResult;
@@ -460,9 +436,7 @@ public class AuthControllerTests : TestBase
             origin: "http://localhost:5173");
 
         var tokenResponse = CreateSuccessfulTokenResponse(roles: new[] { "student" });
-        _mockAuthClient
-            .Setup(c => c.GetTokenAsync(It.IsAny<GetTokenRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Returns(CreateTokenResponseCall(tokenResponse));
+        SetupIdentityHttpSuccess(tokenResponse);
 
         // Act
         var result = await _controller.Sso(CancellationToken.None) as ContentResult;
@@ -486,9 +460,7 @@ public class AuthControllerTests : TestBase
             new Dictionary<string, string> { { "refreshToken", "valid-refresh-token" } },
             origin: "http://localhost:5173");
 
-        _mockAuthClient
-            .Setup(c => c.GetTokenAsync(It.IsAny<GetTokenRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Throws(new Exception("Identity service error"));
+        SetupIdentityHttpFailure(System.Net.HttpStatusCode.InternalServerError);
 
         // Act
         var result = await _controller.Sso(CancellationToken.None) as ContentResult;
@@ -710,14 +682,12 @@ public class AuthControllerTests : TestBase
         _mockConfiguration.Setup(c => c["IdentityService:AppId"]).Returns("test-app-id");
         _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
 
-        var tokenResponse = new TokenResponse
+        var tokenResponse = new IdentityTokenResponse
         {
             Success = false,
             Message = "验证码错误"
         };
-        _mockAuthClient
-            .Setup(c => c.GetTokenAsync(It.IsAny<GetTokenRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Returns(CreateTokenResponseCall(tokenResponse));
+        SetupIdentityHttpSuccess(tokenResponse);
 
         // Act
         var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
@@ -800,14 +770,12 @@ public class AuthControllerTests : TestBase
             new Dictionary<string, string> { { "refreshToken", "valid-refresh-token" } },
             origin: "http://localhost:5173");
 
-        var tokenResponse = new TokenResponse
+        var tokenResponse = new IdentityTokenResponse
         {
             Success = false,
             Message = "Token expired"
         };
-        _mockAuthClient
-            .Setup(c => c.GetTokenAsync(It.IsAny<GetTokenRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Returns(CreateTokenResponseCall(tokenResponse));
+        SetupIdentityHttpSuccess(tokenResponse);
 
         // Act
         var result = await _controller.Sso(CancellationToken.None) as ContentResult;
@@ -828,9 +796,7 @@ public class AuthControllerTests : TestBase
         _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
 
         var tokenResponse = CreateSuccessfulTokenResponse(userId: "user-student-test", roles: new[] { "teacher" });
-        _mockAuthClient
-            .Setup(c => c.GetTokenAsync(It.IsAny<GetTokenRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Returns(CreateTokenResponseCall(tokenResponse));
+        SetupIdentityHttpSuccess(tokenResponse);
 
         _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-student-test")).Returns(new List<int> { 1 });
 

@@ -2,7 +2,7 @@ using System.Net.Http.Json;
 using FluentAssertions;
 using Grpc.Core;
 using Moq;
-using QuantumZhou.Identity.Contract.Protos;
+using Moq.Protected;
 using Ruoyu.Study.Student.Contract.Protos;
 using WebApi.Models;
 using Xunit;
@@ -13,6 +13,23 @@ public class AuthControllerTests : TestBase
 {
     public AuthControllerTests(CustomWebApplicationFactory factory) : base(factory)
     {
+    }
+
+    private void SetupIdentityHttpSuccess(IdentityTokenResponse response)
+    {
+        Factory.MockIdentityHttpHandler.Protected()
+            .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+            .ReturnsAsync(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(response)
+            });
+    }
+
+    private void SetupIdentityHttpFailure(System.Net.HttpStatusCode statusCode)
+    {
+        Factory.MockIdentityHttpHandler.Protected()
+            .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+            .ReturnsAsync(new HttpResponseMessage(statusCode));
     }
 
     [Fact]
@@ -49,7 +66,7 @@ public class AuthControllerTests : TestBase
     // Arrange
     var loginRequest = new SmsLoginRequest { Phone = "13800138000", Code = "123456" };
 
-    var tokenResponse = new TokenResponse
+    var tokenResponse = new IdentityTokenResponse
     {
       Success = true,
       Message = "Success",
@@ -57,7 +74,7 @@ public class AuthControllerTests : TestBase
       RefreshToken = "test-refresh-token",
       ExpiresIn = 3600,
       ExpiresAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-      UserInfo = new QuantumZhou.Identity.Contract.Protos.UserInfo
+      UserInfo = new IdentityUserInfo
       {
         UserId = "test-user-id",
         Username = "test-user",
@@ -65,13 +82,7 @@ public class AuthControllerTests : TestBase
       }
     };
 
-    Factory.MockAuthClient
-        .Setup(x => x.GetTokenAsync(
-            It.IsAny<GetTokenRequest>(),
-            It.IsAny<Metadata>(),
-            It.IsAny<DateTime?>(),
-            It.IsAny<CancellationToken>()))
-        .Returns(GrpcMockHelper.CreateAsyncUnaryCall(tokenResponse));
+    SetupIdentityHttpSuccess(tokenResponse);
 
     var studentResponse = new StudentListResponse();
     studentResponse.Students.Add(new StudentDto
@@ -157,19 +168,13 @@ public class AuthControllerTests : TestBase
         // Arrange
         var loginRequest = new SmsLoginRequest { Phone = "13800138000", Code = "123456" };
 
-        var tokenResponse = new TokenResponse
+        var tokenResponse = new IdentityTokenResponse
         {
             Success = false,
             Message = "验证码错误"
         };
 
-        Factory.MockAuthClient
-            .Setup(x => x.GetTokenAsync(
-                It.IsAny<GetTokenRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(tokenResponse));
+        SetupIdentityHttpSuccess(tokenResponse);
 
         // Act
         var response = await Client.PostAsJsonAsync("/api/auth/sms-login", loginRequest);
@@ -183,18 +188,12 @@ public class AuthControllerTests : TestBase
     }
 
     [Fact]
-    public async Task SmsLogin_IdentityServiceRpcException_Returns502()
+    public async Task SmsLogin_IdentityServiceHttpFailure_Returns502()
     {
         // Arrange
         var loginRequest = new SmsLoginRequest { Phone = "13800138000", Code = "123456" };
 
-        Factory.MockAuthClient
-            .Setup(x => x.GetTokenAsync(
-                It.IsAny<GetTokenRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+        SetupIdentityHttpFailure(System.Net.HttpStatusCode.ServiceUnavailable);
 
         // Act
         var response = await Client.PostAsJsonAsync("/api/auth/sms-login", loginRequest);
@@ -209,7 +208,7 @@ public class AuthControllerTests : TestBase
         // Arrange
         var loginRequest = new SmsLoginRequest { Phone = "13800138000", Code = "123456" };
 
-        var tokenResponse = new TokenResponse
+        var tokenResponse = new IdentityTokenResponse
         {
             Success = true,
             Message = "Success",
@@ -217,7 +216,7 @@ public class AuthControllerTests : TestBase
             RefreshToken = "test-refresh-token",
             ExpiresIn = 3600,
             ExpiresAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            UserInfo = new QuantumZhou.Identity.Contract.Protos.UserInfo
+            UserInfo = new IdentityUserInfo
             {
                 UserId = "test-user-id",
                 Username = "test-user",
@@ -225,13 +224,7 @@ public class AuthControllerTests : TestBase
             }
         };
 
-        Factory.MockAuthClient
-            .Setup(x => x.GetTokenAsync(
-                It.IsAny<GetTokenRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
-                It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(tokenResponse));
+        SetupIdentityHttpSuccess(tokenResponse);
 
         Factory.MockStudentClient
             .Setup(x => x.GetStudentsByIdentityAccountIdAsync(

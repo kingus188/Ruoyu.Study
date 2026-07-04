@@ -4,7 +4,6 @@ set -e
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 PORTAL_DIR="$REPO_ROOT/src/user_portal"
-IDENTITY_CONTRACT_DIR="$REPO_ROOT/src/services/QuantumZhou.Identity/backend/Contract"
 STUDENT_CONTRACT_DIR="$REPO_ROOT/src/services/ruoyu.student/src/Contract"
 MISTAKE_CONTRACT_DIR="$REPO_ROOT/src/services/ruoyu.mistake/src/Contract"
 COMMON_DIR="$REPO_ROOT/src/services/ruoyu.common/src/Ruoyu.Study.Common"
@@ -14,11 +13,6 @@ CONTAINER_NAME="ruoyu-user-api"
 
 if [ ! -f "$PORTAL_DIR/backend/WebApi/WebApi.csproj" ]; then
     echo "Error: WebApi.csproj not found under build context: $PORTAL_DIR/backend/WebApi"
-    exit 1
-fi
-
-if [ ! -f "$IDENTITY_CONTRACT_DIR/QuantumZhou.Identity.Contract.csproj" ]; then
-    echo "Error: Identity contract project not found: $IDENTITY_CONTRACT_DIR"
     exit 1
 fi
 
