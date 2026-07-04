@@ -163,7 +163,7 @@ import ImagePreview from './ImagePreview.vue'
 import RecordDetail from './RecordDetail.vue'
 import ReviewDetail from './ReviewDetail.vue'
 import EmptyState from './EmptyState.vue'
-import SkeletonCard from './SkeletonCard.vue'
+import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 
 interface CategoryFilter {
   value: string

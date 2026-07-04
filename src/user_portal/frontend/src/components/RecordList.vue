@@ -199,10 +199,10 @@ import BaseDrawer from './BaseDrawer.vue'
 import ImagePreview from './ImagePreview.vue'
 import RecordCard from './RecordCard.vue'
 import RecordDetail from './RecordDetail.vue'
-import ConfirmDialog from './ConfirmDialog.vue'
+import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import UploadZone from './UploadZone.vue'
 import EmptyState from './EmptyState.vue'
-import SkeletonCard from './SkeletonCard.vue'
+import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 
 const openSubjects = ref<{ value: number; displayName: string }[]>([])
 const selectedSubject = ref<number | null>(null)

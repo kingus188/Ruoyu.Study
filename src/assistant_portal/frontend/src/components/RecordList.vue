@@ -222,9 +222,9 @@ import ImagePreview from './ImagePreview.vue'
 import RecordDetail from './RecordDetail.vue'
 import UploadRecordDetail from './UploadRecordDetail.vue'
 import ReviewDetail from './ReviewDetail.vue'
-import ConfirmDialog from './ConfirmDialog.vue'
+import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import EmptyState from './EmptyState.vue'
-import SkeletonCard from './SkeletonCard.vue'
+import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 
 interface CategoryFilter {
   value: string

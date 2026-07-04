@@ -79,12 +79,12 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import type { Student } from '@/types'
-import FloatingParticles from './components/FloatingParticles.vue'
+import FloatingParticles from '@shared/components/common/FloatingParticles.vue'
 import BrandHeader from './components/BrandHeader.vue'
 import RecordList from './components/RecordList.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import StudentSelector from './components/StudentSelector.vue'
-import ToastDisplay from './components/ToastDisplay.vue'
+import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import { useAuth } from './composables/useAuth'
 
 const { isLoggedIn, hasStudent, students, selectedStudent, openStudentSelector, showLogin, restoreSession, pendingAction, isTeacher, navigateToTeacherPortal, logout } = useAuth()

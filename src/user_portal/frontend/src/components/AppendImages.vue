@@ -80,7 +80,7 @@ import { computeImageHashes } from '@/composables/useImageFingerprint'
 import PreviewGrid from './PreviewGrid.vue'
 import type { ImageItem } from './PreviewGrid.vue'
 import BaseDrawer from './BaseDrawer.vue'
-import CloseButton from './CloseButton.vue'
+import CloseButton from '@shared/components/common/CloseButton.vue'
 
 const props = defineProps<{
   visible: boolean

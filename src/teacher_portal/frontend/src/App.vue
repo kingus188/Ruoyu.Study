@@ -87,7 +87,7 @@ import BrandHeader from './components/BrandHeader.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import StudentSelector from './components/StudentSelector.vue'
 import RecordList from './components/RecordList.vue'
-import ToastDisplay from './components/ToastDisplay.vue'
+import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import { useAuth } from './composables/useAuth'
 import { useEnumOptions } from './composables/useEnumOptions'
 

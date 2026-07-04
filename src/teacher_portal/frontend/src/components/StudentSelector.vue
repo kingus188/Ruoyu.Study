@@ -58,7 +58,7 @@ import { ref, watch, computed } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import type { Student } from '@/types'
 import BaseDrawer from './BaseDrawer.vue'
-import CloseButton from './CloseButton.vue'
+import CloseButton from '@shared/components/common/CloseButton.vue'
 
 const emit = defineEmits<{
   confirm: [student: Student]

@@ -206,7 +206,7 @@ import { toReanalyzeUiStatus, type ReanalyzeJobUiStatus } from '@/types'
 import type { ReviewDetailData } from '@/types'
 import { formatTime } from '@/utils/record'
 import BaseDrawer from './BaseDrawer.vue'
-import CloseButton from './CloseButton.vue'
+import CloseButton from '@shared/components/common/CloseButton.vue'
 import ImagePreview from './ImagePreview.vue'
 
 const props = defineProps<{
