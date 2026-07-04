@@ -1,10 +1,12 @@
 # Identity Service 集成 — 详细规格
 
-## GetToken (gRPC)
+## GetToken (HTTP)
 
-- **请求**：grant_type (sms/refresh_token), phone, code, refresh_token
-- **响应**：access_token, refresh_token, user_id, username, phone, roles[]
-- **失败**：gRPC 异常 → 502 Bad Gateway
+- **端点**：`POST {IdentityService:Authority}/api/auth/token`
+- **认证**：请求头 `X-Admin-AppId` + `X-Admin-AppSecret`
+- **请求体**（JSON）：`grant_type` (sms/refresh_token)，对应字段 `phone`+`code` 或 `refresh_token`
+- **响应体**（JSON）：`success`, `message`, `access_token`, `refresh_token`, `expires_in`, `expires_at`, `user_info`（含 `user_id`, `username`, `auth_method`, `roles[]`, `permissions[]`）
+- **失败**：HTTP 异常 → 502 Bad Gateway；业务失败 → `success=false` + `message`
 
 ## Callback (HTTP 入)
 

@@ -14,7 +14,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\services\ruoyu.common\src\Ruoyu.Study.Common\Ruoyu.Study.Common.csproj" />
-    <ProjectReference Include="..\..\..\services\QuantumZhou.Identity\backend\Contract\QuantumZhou.Identity.Contract.csproj" />
   </ItemGroup>
 
   <ItemGroup>

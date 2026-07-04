@@ -48,8 +48,9 @@ User Portal 采用 BFF（Backend for Frontend）架构，作为前端与后端�
 |------|------|------|
 | Ruoyu.Study.Student.Contract | ProjectReference | Student Service gRPC 协议定义 |
 | Ruoyu.Study.Mistake.Contract | ProjectReference | Mistake Service gRPC 协议定义 |
-| QuantumZhou.Identity.Contract | ProjectReference | Identity Service gRPC 协议定义 |
 | Ruoyu.Study.Common | ProjectReference | 共享库：枚举常量 |
+
+> 注：`QuantumZhou.Identity.Contract` 项目引用已在 Identity 去 gRPC Phase 1 中移除。Identity 服务通过命名 HttpClient `IdentityService` 调用 `POST /api/auth/token`。
 
 ## 分层说明
 

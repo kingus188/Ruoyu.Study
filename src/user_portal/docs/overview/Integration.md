@@ -4,7 +4,7 @@
 
 | 编号 | 外部系统 | 接口 | 方向 | 类型 | 用途 |
 |------|----------|------|------|------|------|
-| INT-01 | Identity Service | `AuthGrpcService.GetToken` | 出 | gRPC | SMS 登录获取 JWT |
+| INT-01 | Identity Service | `POST /api/auth/token` (grant_type=sms) | 出 | HTTP | SMS 登录获取 JWT（Phase 1 已从 gRPC 迁移到 HTTP；AppId/AppSecret 经 `X-Admin-AppId`/`X-Admin-AppSecret` 请求头传递） |
 | INT-02 | Student Service (Management) | `StudentManagementGrpcService.GetStudentsByIdentityAccountId` | 出 | gRPC | 查询用户关联的学生列表 |
 | INT-03 | Student Service (Management) | `StudentManagementGrpcService.SetDefaultStudent` | 出 | gRPC | 设置默认学生 |
 | INT-04 | Student Service (Learning) | `StudentLearningGrpcService.UploadImagesByPaths` | 出 | gRPC | 提交图片上传 |
@@ -27,7 +27,7 @@
 
 | 场景 | 失败处理策略 | 降级行为 |
 |------|-------------|---------|
-| Identity Service 不可用 | 返回 502 Bad Gateway | 登录不可用 |
+| Identity Service 不可用（HTTP） | 捕获 HttpRequestException / 非 2xx，返回 502 Bad Gateway | 登录不可用 |
 | Student Service 不可用 | 返回 502 Bad Gateway | 学生相关功能不可用 |
 | Mistake Service 不可用 | 返回 502 Bad Gateway | 错题功能不可用 |
 | Student Service 查询学生失败（登录时） | 捕获 RpcException，记录 Warning 日志 | 返回 `hasStudent: false`，登录仍成功 |
@@ -36,9 +36,17 @@
 | OSS 读取失败（GetPresignedUrl gRPC） | 返回 302 重定向失败或 502 Bad Gateway | 图片显示失败 |
 | 图片上传 gRPC 调用失败 | 清理已上传的 staging 文件，返回 502 | 避免孤立文件 |
 
+## HTTP 客户端配置（Identity）
+
+Identity 服务通过命名 HttpClient `IdentityService` 调用（定义在 `backend/Program.cs`）：
+
+- BaseAddress: `IdentityService:Authority`（默认 `http://localhost:5002`）
+- Timeout: 10s
+- 请求头：`X-Admin-AppId` / `X-Admin-AppSecret`（来自 `IdentityService:AppId` / `IdentityService:AppSecret`，未配置时不发送，Identity 端网关验证可选）
+
 ## gRPC 连接配置
 
-所有 gRPC 客户端共享以下配置（定义在 `backend/Program.cs`）：
+Student / Mistake gRPC 客户端共享以下配置（定义在 `backend/Program.cs`）：
 
 - ConnectTimeout: 5s
 - MaxConnectionsPerServer: 10
@@ -48,7 +56,7 @@
 - MaxRetryAttempts: 3
 - Student Learning / Mistake 客户端额外: MaxSendMessageSize/MaxReceiveMessageSize = 100MB
 
-详细配置见 `backend/Program.cs` 第 51-149 行。
+> 注：Identity gRPC 客户端已在 Phase 1 移除，改为 HTTP 调用。详细配置见 `backend/Program.cs`。
 
 ## 请求体大小限制
 

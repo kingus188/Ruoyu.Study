@@ -14,7 +14,7 @@
 - [ ] FR-01：接受手机号，发送短信验证码（当前为占位实现，仅记录日志）
 - [ ] FR-02：接受手机号和验证码，调用 Identity Service 获取 Token
 - [ ] FR-03：验证手机号是否在教师表中，非教师返回拒绝
-- [ ] FR-04：验证 Identity 返回的角色是否包含 teacher
+- [ ] FR-04：验证 Identity 返回角色是否包含 teacher
 - [ ] FR-05：登录成功后更新 teacher_accounts 的 user_id
 - [ ] FR-06：登录成功后查询关联的学生列表
 - [ ] FR-07：Student Service 查询失败时降级处理
@@ -58,13 +58,12 @@
 
 ## 非功能需求
 
-- Identity gRPC 连接超时：5 秒
-- gRPC 最大重试次数：3
-- 连接池：每服务器最大 10 连接
-- 空闲连接超时：2 分钟
-- 连接生命周期：5 分钟
+- Identity HTTP 客户端超时：10 秒（通过 AddHttpClient("IdentityService") 配置）
+- Identity HTTP 调用失败（HttpRequestException 或非成功状态码）→ 502 Bad Gateway
+- Identity 业务失败（success=false）→ 返回 200 + success=false + message
+- Student Service 查询失败降级，不阻塞登录主流程
 
 ## 测试策略
 
 - 单元测试覆盖：输入验证、教师身份检查
-- 当前无测试覆盖：gRPC 调用链路、Token 解析、学生列表降级 [当前无测试覆盖]
+- 当前无测试覆盖：HTTP 调用链路、Token 解析、学生列表降级 [当前无测试覆盖]

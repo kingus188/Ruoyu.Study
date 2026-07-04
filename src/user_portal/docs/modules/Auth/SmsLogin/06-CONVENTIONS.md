@@ -8,7 +8,9 @@
 | 请求模型 | {Action}Request | SmsLoginRequest, SmsSendCodeRequest |
 | 响应模型 | {Action}Response | LoginResponse |
 | API 路由 | api/{domain}/{action} | api/auth/sms-login |
-| gRPC 客户端字段 | _{service}Client | _authClient, _studentClient |
+| gRPC 客户端字段 | _{service}Client | _studentClient |
+| HttpClient 字段 | _httpClientFactory.CreateClient("{Service}") | _httpClientFactory.CreateClient("IdentityService") |
+| 下游 HTTP 集成 DTO | Identity{Action}Request/Response | IdentityTokenRequest, IdentityTokenResponse |
 
 ## 日志和安全要求
 

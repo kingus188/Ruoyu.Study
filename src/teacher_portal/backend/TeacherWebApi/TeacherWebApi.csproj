@@ -9,7 +9,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\services\QuantumZhou.Identity\backend\Contract\QuantumZhou.Identity.Contract.csproj" />
     <ProjectReference Include="..\..\..\services\ruoyu.common\src\Ruoyu.Study.Common\Ruoyu.Study.Common.csproj" />
   </ItemGroup>
 

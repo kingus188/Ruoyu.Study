@@ -4,6 +4,8 @@
 现有测试文件：test/WebApi.Tests/AuthControllerTests.cs
 测试基类：TestBase
 
+> 注：Identity 去 gRPC Phase 1 后，AuthController 的 SmsLogin 改用 HttpClient 调用 `POST /api/auth/token`，测试需将原 `AuthGrpcService.AuthGrpcServiceClient` 的 gRPC Mock 替换为 `HttpMessageHandler` Mock（或 `HttpClient` Mock）。UT-03 / UT-06 描述已同步更新；现有测试代码改造属于测试侧后续工作。
+
 ## 单元测试 — Given-When-Then 格式
 
 ### UT-01 SendSmsCode_WithValidPhone_ReturnsSuccess
@@ -20,13 +22,13 @@
 
 ### UT-03 SmsLogin_WithValidCredentials_ReturnsSuccess
 
-- **Given** Mock AuthGrpcService 返回成功 Token，Mock StudentManagement 返回学生列表
+- **Given** Mock Identity HTTP（`POST /api/auth/token`）返回成功 Token，Mock StudentLearningGrpc 返回学生列表
 - **When** 调用 POST /api/auth/sms-login
 - **Then** 返回 200，Success=true，AccessToken 非空，HasStudent=true，Students 有 1 条
 
 ### UT-04 Me_WithValidToken_ReturnsUserInfo
 
-- **Given** 请求携带有效 JWT Token，Mock StudentManagement 返回学生列表
+- **Given** 请求携带有效 JWT Token，Mock StudentLearningGrpc 返回学生列表
 - **When** 调用 GET /api/auth/me
 - **Then** 返回 200，UserInfo.UserId="test-user-id"
 
@@ -45,7 +47,7 @@
 ## 遗漏的测试场景
 
 - Identity Service 返回失败（success=false）的 sms-login 场景
-- Identity Service 抛出 RpcException 的 sms-login 场景
+- Identity Service 抛出 HttpRequestException 或返回非 2xx 的 sms-login 场景
 - Student Service 抛出 RpcException 的降级场景
 - 空手机号/空验证码的 sms-login 场景
 - /me 接口中 Student Service 降级场景

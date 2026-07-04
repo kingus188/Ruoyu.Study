@@ -105,7 +105,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 - Mistake → SeaweedFS (S3)：图片迁移（uploads/ → mistakes/）、图片读取
 - Mistake → VL Provider (HTTP)：视觉语言图片分析
 - Student → SeaweedFS (S3)：图片上传/读取
-- 所有 Portal → Identity gRPC：认证校验
+- 所有 Portal → Identity：认证校验（User Portal、Teacher Portal、DocLibrary 已在 Phase 1 迁移到 HTTP `POST /api/auth/token`；Admin Portal 用 HTTP :5002 代理）
 - User Portal → Student gRPC：图片暂存上传（StageImage）、获取预签名 URL（GetPresignedUrl）、上传记录管理
 - User Portal → Mistake gRPC：获取预签名 URL（GetPresignedUrl）、错题列表
 - Teacher Portal → Student gRPC：获取预签名 URL（GetPresignedUrl）
@@ -163,12 +163,11 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 
 | 调用方 | 被调用方 | 协议 | 端口 | 主要方法/用途 |
 |--------|----------|------|------|--------------|
-| User Portal API | Identity | gRPC | 5001 | 认证校验 |
+| User Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移） |
 | User Portal API | Student (Learning) | gRPC | 5005 | StageImage, GetPresignedUrl, 上传记录管理 |
 | User Portal API | Mistake | gRPC | 5006 | GetPresignedUrl, GetMistakeItemList, DeleteMistakeItem |
 | User Portal API | Teacher Portal | HTTP | 5004 | 教师身份检查 |
-| Teacher Portal API | Identity | gRPC | 5001 | 认证校验 |
-| Teacher Portal API | Identity | HTTP | 5002 | 用户搜索 |
+| Teacher Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、用户搜索 |
 | Teacher Portal API | Student (Learning) | gRPC | 5005 | GetPresignedUrl |
 | Teacher Portal API | Student (Management) | gRPC | 5005 | GetStudentsByIdentityAccountId, SetDefaultStudent |
 | Teacher Portal API | Mistake | gRPC | 5006 | GetPresignedUrl, ReviewMistakeItem, GetPendingReviewUploads, GetMistakeItemsByUpload, GetMistakeItemList, AddMistakeItem, CompleteUploadReview, DeleteMistakeItem |

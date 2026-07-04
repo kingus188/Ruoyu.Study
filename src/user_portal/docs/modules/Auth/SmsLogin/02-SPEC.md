@@ -9,7 +9,7 @@
 ## 功能要求清单
 
 - [ ] FR-01：接受短信验证码发送请求，校验手机号格式（当前不接入真实短信网关，仅校验格式后返回 success=true；验证码由 Identity Service 在 sms-login 时校验）
-- [ ] FR-02：通过 Identity Service gRPC 完成短信登录认证
+- [ ] FR-02：通过 Identity Service HTTP `POST /api/auth/token`（grant_type=sms）完成短信登录认证
 - [ ] FR-03：登录成功后查询用户关联的学生列表
 - [ ] FR-04：通过 JWT Token 获取当前用户信息和学生列表
 - [ ] FR-05：Student Service 不可用时降级返回 hasStudent=false
@@ -32,11 +32,11 @@
 - **When** 调用 POST /api/auth/sms-login
 - **Then** 返回 200，包含 accessToken、refreshToken、userInfo
 
-- **Given** Identity Service 返回失败
+- **Given** Identity Service 返回失败（success=false）
 - **When** 调用 POST /api/auth/sms-login
 - **Then** 返回 200，success=false，包含错误信息
 
-- **Given** Identity Service 不可用（RpcException）
+- **Given** Identity Service 不可用（HttpRequestException / 非 2xx 响应）
 - **When** 调用 POST /api/auth/sms-login
 - **Then** 返回 502 Bad Gateway
 
@@ -74,4 +74,4 @@
 
 - 覆盖率目标：核心路径 ≥ 80%
 - 必须测试的错误路径：Identity Service 不可用、Student Service 不可用、手机号格式错误、空手机号/验证码
-- 测试环境：使用 CustomWebApplicationFactory + gRPC Mock
+- 测试环境：使用 CustomWebApplicationFactory + Identity HTTP Mock（HttpMessageHandler）+ Student gRPC Mock

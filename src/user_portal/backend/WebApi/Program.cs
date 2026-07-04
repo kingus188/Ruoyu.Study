@@ -3,7 +3,6 @@ using Grpc.Net.Client;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.IdentityModel.Tokens;
-using QuantumZhou.Identity.Contract.Protos;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.Student.Contract.Protos;
 
@@ -46,28 +45,14 @@ builder.Services.AddCors(options =>
     });
 });
 
-builder.Services.AddSingleton(sp =>
+builder.Services.AddHttpClient("IdentityService", (sp, client) =>
 {
-    var grpcUrl = builder.Configuration["IdentityService:GrpcUrl"] ?? "http://localhost:5001";
+    var config = sp.GetRequiredService<IConfiguration>();
+    var authority = config["IdentityService:Authority"] ?? "http://localhost:5002";
+    client.BaseAddress = new Uri(authority);
+    client.Timeout = TimeSpan.FromSeconds(10);
     var logger = sp.GetRequiredService<ILogger<Program>>();
-    logger.LogInformation("Connecting to Identity gRPC: {Url}", grpcUrl);
-
-    var handler = new SocketsHttpHandler
-    {
-        ConnectTimeout = TimeSpan.FromSeconds(5),
-        MaxConnectionsPerServer = 10,
-        PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        EnableMultipleHttp2Connections = true,
-    };
-
-    var channel = GrpcChannel.ForAddress(grpcUrl, new GrpcChannelOptions
-    {
-        HttpHandler = handler,
-        MaxRetryAttempts = 3,
-    });
-
-    return new AuthGrpcService.AuthGrpcServiceClient(channel);
+    logger.LogInformation("Configuring Identity HTTP client: {Authority}", authority);
 });
 
 builder.Services.AddSingleton(sp =>

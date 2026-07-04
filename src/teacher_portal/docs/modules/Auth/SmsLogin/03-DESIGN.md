@@ -6,8 +6,8 @@
 backend/
 ├── Controllers/AuthController.cs      # API 入口：SendSmsCode, SmsLogin
 ├── Database/TeacherDbService.cs       # 数据服务：IsTeacherByPhone, UpdateUserId, GetSubjectsByUserId
-├── Models/AuthModels.cs               # 请求/响应模型
-└── Program.cs                         # gRPC 客户端注册
+├── Models/AuthModels.cs               # 请求/响应模型 + Identity HTTP token 响应 DTO
+└── Program.cs                         # AddHttpClient("IdentityService") 注册
 ```
 
 ## 关键接口签名和数据结构定义
@@ -47,7 +47,7 @@ Frontend
   │
   └─ POST /api/auth/sms-login ─────> AuthController.SmsLogin
                                        ├─ TeacherDbService.IsTeacherByPhone (local DB)
-                                       ├─ AuthGrpcService.GetToken (Identity Service)
+                                       ├─ HTTP POST {IdentityService:Authority}/api/auth/token (grant_type=sms)
                                        ├─ TeacherDbService.UpdateUserId (local DB)
                                        ├─ TeacherDbService.GetSubjectsByUserId (local DB)
                                        └─ StudentManagementGrpcService.GetStudentsByIdentityAccountId (Student Service)
@@ -58,3 +58,4 @@ Frontend
 1. **SendSmsCode 为占位实现**：当前仅记录日志返回成功，实际验证码发送由 Identity Service 处理 [推断]
 2. **Student Service 降级处理**：登录时不因学生服务不可用而阻塞教师登录
 3. **user_id 延迟绑定**：允许先通过手机号创建教师，首次登录时自动绑定 Identity userId
+4. **Identity HTTP 调用**：通过 `IHttpClientFactory("IdentityService")` 创建 HttpClient，附加 `X-Admin-AppId` / `X-Admin-AppSecret` 请求头，请求体 JSON 包含 `grant_type=sms` + `phone` + `code`

@@ -1,8 +1,8 @@
 using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using QuantumZhou.Identity.Contract.Protos;
 using Ruoyu.Study.Student.Contract.Protos;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using WebApi.Models;
 
@@ -12,20 +12,17 @@ namespace WebApi.Controllers;
 [ApiController]
 public class AuthController : ControllerBase
 {
-    private readonly AuthGrpcService.AuthGrpcServiceClient _authClient;
     private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
-        AuthGrpcService.AuthGrpcServiceClient authClient,
         StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
         ILogger<AuthController> logger)
     {
-        _authClient = authClient;
         _studentClient = studentClient;
         _httpClientFactory = httpClientFactory;
         _configuration = configuration;
@@ -61,17 +58,28 @@ public class AuthController : ControllerBase
 
         try
         {
-            var grpcRequest = new GetTokenRequest
+            var appId = _configuration["IdentityService:AppId"] ?? string.Empty;
+            var appSecret = _configuration["IdentityService:AppSecret"] ?? string.Empty;
+
+            using var httpClient = _httpClientFactory.CreateClient("IdentityService");
+            if (!string.IsNullOrEmpty(appId))
+            {
+                httpClient.DefaultRequestHeaders.Add("X-Admin-AppId", appId);
+                httpClient.DefaultRequestHeaders.Add("X-Admin-AppSecret", appSecret);
+            }
+
+            var tokenRequest = new IdentityTokenRequest
             {
                 GrantType = "sms",
-                Sms = new SmsCredential
-                {
-                    Phone = request.Phone,
-                    Code = request.Code
-                }
+                Phone = request.Phone,
+                Code = request.Code
             };
 
-            var response = await _authClient.GetTokenAsync(grpcRequest, cancellationToken: cancellationToken);
+            using var httpResponse = await httpClient.PostAsJsonAsync("/api/auth/token", tokenRequest, cancellationToken);
+            httpResponse.EnsureSuccessStatusCode();
+
+            var response = await httpResponse.Content.ReadFromJsonAsync<IdentityTokenResponse>(cancellationToken: cancellationToken)
+                ?? throw new InvalidOperationException("Identity token response is empty");
 
             if (!response.Success)
             {
@@ -132,7 +140,7 @@ public class AuthController : ControllerBase
 
             return Ok(loginResult);
         }
-        catch (RpcException ex)
+        catch (HttpRequestException ex)
         {
             _logger.LogError(ex, "身份服务调用失败, Phone: {Phone}", request.Phone);
             return StatusCode(StatusCodes.Status502BadGateway);

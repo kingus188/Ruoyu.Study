@@ -16,9 +16,9 @@
     "id": "TASK-02",
     "status": "implemented",
     "depends_on": [],
-    "action": "SMS 登录认证（调用 Identity Service gRPC）",
-    "files": ["backend/Controllers/AuthController.cs"],
-    "acceptance": "登录成功返回 Token 和用户信息；Identity 不可用返回 502"
+    "action": "SMS 登录认证（调用 Identity Service HTTP POST /api/auth/token，grant_type=sms）",
+    "files": ["backend/Controllers/AuthController.cs", "backend/Program.cs", "backend/WebApi/WebApi.csproj", "backend/WebApi/Models/AuthModels.cs"],
+    "acceptance": "登录成功返回 Token 和用户信息；Identity 不可用（HttpRequestException / 非 2xx）返回 502"
   },
   {
     "id": "TASK-03",

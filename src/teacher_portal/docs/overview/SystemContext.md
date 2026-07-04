@@ -53,7 +53,6 @@ Teacher Portal 是教师端的 Web 门户服务，为教师提供错题审核、
 | 库 | 用途 |
 |----|------|
 | Ruoyu.Study.Common | 通用数据库初始化、常量定义（科目/年级/审核状态等） |
-| QuantumZhou.Identity.Contract | Identity Service gRPC 契约 |
 | Ruoyu.Study.Student.Contract | Student Service gRPC 契约 |
 | Ruoyu.Study.Mistake.Contract | Mistake Service gRPC 契约 |
 

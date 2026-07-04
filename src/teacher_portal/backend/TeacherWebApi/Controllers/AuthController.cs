@@ -1,8 +1,8 @@
 using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using QuantumZhou.Identity.Contract.Protos;
 using Ruoyu.Study.Student.Contract.Protos;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using TeacherWebApi.Database;
 using TeacherWebApi.Models;
@@ -13,20 +13,20 @@ namespace TeacherWebApi.Controllers;
 [ApiController]
 public class AuthController : ControllerBase
 {
-    private readonly AuthGrpcService.AuthGrpcServiceClient _authClient;
+    private readonly IHttpClientFactory _httpClientFactory;
     private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
     private readonly TeacherDbService _teacherDb;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
-        AuthGrpcService.AuthGrpcServiceClient authClient,
+        IHttpClientFactory httpClientFactory,
         StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
         TeacherDbService teacherDb,
         IConfiguration configuration,
         ILogger<AuthController> logger)
     {
-        _authClient = authClient;
+        _httpClientFactory = httpClientFactory;
         _studentClient = studentClient;
         _teacherDb = teacherDb;
         _configuration = configuration;
@@ -72,19 +72,35 @@ public class AuthController : ControllerBase
 
         try
         {
-            var grpcRequest = new GetTokenRequest
+            var authority = _configuration["IdentityService:Authority"];
+            var appId = _configuration["IdentityService:AppId"];
+            var appSecret = _configuration["IdentityService:AppSecret"];
+
+            var client = _httpClientFactory.CreateClient("IdentityService");
+            var url = $"{authority.TrimEnd('/')}/api/auth/token";
+            var httpRequest = new HttpRequestMessage(HttpMethod.Post, url);
+            httpRequest.Headers.Add("X-Admin-AppId", appId);
+            httpRequest.Headers.Add("X-Admin-AppSecret", appSecret);
+            httpRequest.Content = JsonContent.Create(new IdentityTokenRequest
             {
                 GrantType = "sms",
-                AppId = _configuration["IdentityService:AppId"],
-                AppSecret = _configuration["IdentityService:AppSecret"],
-                Sms = new SmsCredential
-                {
-                    Phone = request.Phone,
-                    Code = request.Code
-                }
-            };
+                Phone = request.Phone,
+                Code = request.Code
+            });
 
-            var response = await _authClient.GetTokenAsync(grpcRequest, cancellationToken: cancellationToken);
+            var httpResponse = await client.SendAsync(httpRequest, cancellationToken);
+            if (!httpResponse.IsSuccessStatusCode)
+            {
+                _logger.LogError("Identity service call failed: {StatusCode}, Phone: {Phone}", httpResponse.StatusCode, request.Phone);
+                return StatusCode(StatusCodes.Status502BadGateway);
+            }
+
+            var response = await httpResponse.Content.ReadFromJsonAsync<IdentityTokenResponse>(cancellationToken: cancellationToken);
+            if (response == null)
+            {
+                _logger.LogError("Identity service returned empty response, Phone: {Phone}", request.Phone);
+                return StatusCode(StatusCodes.Status502BadGateway);
+            }
 
             if (!response.Success)
             {
@@ -174,7 +190,7 @@ public class AuthController : ControllerBase
 
             return Ok(loginResult);
         }
-        catch (RpcException ex)
+        catch (HttpRequestException ex)
         {
             _logger.LogError(ex, "Identity service call failed, Phone: {Phone}", request.Phone);
             return StatusCode(StatusCodes.Status502BadGateway);
@@ -227,22 +243,29 @@ public class AuthController : ControllerBase
 
         try
         {
-            var grpcRequest = new GetTokenRequest
+            var authority = _configuration["IdentityService:Authority"];
+            var appId = _configuration["IdentityService:AppId"];
+            var appSecret = _configuration["IdentityService:AppSecret"];
+
+            var client = _httpClientFactory.CreateClient("IdentityService");
+            var url = $"{authority.TrimEnd('/')}/api/auth/token";
+            var httpRequest = new HttpRequestMessage(HttpMethod.Post, url);
+            httpRequest.Headers.Add("X-Admin-AppId", appId);
+            httpRequest.Headers.Add("X-Admin-AppSecret", appSecret);
+            httpRequest.Content = JsonContent.Create(new IdentityTokenRequest
             {
                 GrantType = "refresh_token",
-                AppId = _configuration["IdentityService:AppId"],
-                AppSecret = _configuration["IdentityService:AppSecret"],
-                RefreshToken = new RefreshTokenCredential
-                {
-                    RefreshToken = refreshToken
-                }
-            };
+                RefreshToken = refreshToken
+            });
 
-            var response = await _authClient.GetTokenAsync(grpcRequest, cancellationToken: cancellationToken);
+            var httpResponse = await client.SendAsync(httpRequest, cancellationToken);
+            httpResponse.EnsureSuccessStatusCode();
 
-            if (!response.Success)
+            var response = await httpResponse.Content.ReadFromJsonAsync<IdentityTokenResponse>(cancellationToken: cancellationToken);
+
+            if (response == null || !response.Success)
             {
-                _logger.LogWarning("SSO token exchange failed: {Message}", response.Message);
+                _logger.LogWarning("SSO token exchange failed: {Message}", response?.Message ?? "empty response");
                 return Content(
                     "<html><body><script>" +
                     "localStorage.removeItem('teacherAuthToken');" +

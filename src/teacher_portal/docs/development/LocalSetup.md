@@ -24,7 +24,6 @@ dotnet restore backend/TeacherWebApi.csproj
 | 配置路径 | 说明 | 默认值 |
 |----------|------|--------|
 | ConnectionStrings:Default | 数据库连接字符串 | `Data Source=data/sqlite/ruoyu_teacher.db` |
-| IdentityService:GrpcUrl | Identity Service gRPC 地址 | `http://localhost:5001` |
 | IdentityService:Authority | Identity Service HTTP 地址 | `http://localhost:5002` |
 | StudentService:GrpcUrl | Student Service gRPC 地址 | `http://localhost:5005` |
 | MistakeService:GrpcUrl | Mistake Service gRPC 地址 | `http://localhost:5006` |

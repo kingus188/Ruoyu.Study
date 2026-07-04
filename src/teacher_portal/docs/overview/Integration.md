@@ -28,7 +28,7 @@
 
 | 场景 | 失败处理 |
 |------|----------|
-| Identity gRPC 调用失败（登录） | 返回 502 Bad Gateway |
+| Identity HTTP 调用失败（登录/Token 交换） | 返回 502 Bad Gateway |
 | Student gRPC 调用失败（登录时获取学生列表） | 降级：返回登录成功但 HasStudent=false，不阻塞登录 |
 | Student gRPC 调用失败（审核后清理） | 仅记录 Warning 日志，不阻塞审核主流程 |
 | Mistake gRPC 调用失败（查询） | 返回 502 Bad Gateway |
