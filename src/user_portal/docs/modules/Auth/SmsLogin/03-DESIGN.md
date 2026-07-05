@@ -1,14 +1,16 @@
 # 短信登录 — 设计说明 (DESIGN)
 
+> **共享库文档引用**：SendSmsCode / SmsLogin 中调用的 Identity HTTP 服务（验证码发送、token 交换）和学生列表拉取由共享库 `Ruoyu.Study.PortalAuthBff.Shared` 提供（`IIdentitySmsService` / `IIdentityTokenExchange` / `IStudentInfoFetcher`），单一事实源位于 [common BFF 共享库文档 — PortalAuthBff](../../../../../services/ruoyu.common/docs/bff-shared/PortalAuthBff.md)。本文档仅保留 user_portal 视角的设计取舍（学生直接登录、不继承 SSO 基类）。
+
 ## 本功能在项目中的目录与文件结构
 
 ```
 backend/
 ├── Controllers/
-│   └── AuthController.cs          # 认证相关 API 入口
+│   └── AuthController.cs          # user_portal 本地 Controller（不继承 PortalSsoControllerBase，无 SSO 业务）
 ├── Models/
-│   └── AuthModels.cs              # SmsLoginRequest, LoginResponse, UserInfo, StudentInfo, IdentityTokenRequest/Response
-└── Program.cs                     # HttpClient 注册、JWT 认证配置
+│   └── AuthModels.cs              # SmsLoginRequest, LoginResponse, UserInfo, StudentInfo
+└── Program.cs                     # 注册共享服务（IIdentitySmsService / IIdentityTokenExchange / IStudentInfoFetcher）
 ```
 
 ## 关键接口签名和数据结构定义
