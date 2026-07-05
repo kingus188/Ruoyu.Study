@@ -98,6 +98,31 @@ OSS 对象存储的路径命名空间前缀，是系统内部约定（不随环�
 
 源码：`Constants/OssPathPrefixConstants.cs`
 
+## RoleConstants — 角色
+
+JWT 中的角色字符串常量。角色由各 Portal 的 `/api/auth/callback` 端点返回给 Identity 服务，Identity 透传到 JWT 的 `role` claim（每个角色一个 claim，支持多角色）。
+
+| 常量 | 值 | 说明 |
+|------|----|------|
+| `Student` | `"student"` | 学生（仅可使用 tag，不可 CRUD） |
+| `Teacher` | `"teacher"` | 教师（可 CRUD 自己创建的 tag） |
+| `Assistant` | `"assistant"` | 助教（可 CRUD 自己创建的 tag） |
+| `Admin` | `"admin"` | 管理员（保留，未在 JWT 中使用，admin 走 Cookie 认证） |
+| `StaffRoles` | `[Teacher, Assistant, Admin]` | 教职工角色集合（用于 tag CRUD 等教职员操作） |
+
+### 使用场景
+
+- **Tag CRUD 权限**（QuestionBank）：写操作要求 `IsInAnyRole(StaffRoles)`，修改/删除附加 `CreatedBy == 当前 userId` 归属校验
+- **BFF 角色判定**：teacher_portal/assistant_portal 的 AuthController 角色字符串应统一引用 `RoleConstants.Teacher`/`RoleConstants.Assistant`，不再硬编码（后续清理任务）
+
+### 设计约束
+
+- **大小写**：JWT 写入时使用全小写；比较时使用 `StringComparison.OrdinalIgnoreCase`
+- **不与门户名混淆**：`teacher_portal` 是门户名（文档描述用），`RoleConstants.Teacher = "teacher"` 是 JWT claim 值（代码用）
+- **不引入枚举**：角色用字符串常量而非枚举，因 JWT claim 值本就是字符串，且未来可能扩展自定义角色
+
+源码：`Constants/RoleConstants.cs`
+
 > **历史记录**：`ErrorTypeConstants`（错误类型：概念理解/计算错误/审题不清/思路错误/步骤遗漏/其他）于 2026 年 6 月下线。错题的错误类型因枚举无法覆盖全部情况已弃用，未来可能改为由教师/学生打自由 tag。如需保留错误分析信息，请使用错题原因（`rootCause`）字段。
 
 ## 测试覆盖
@@ -112,6 +137,7 @@ OSS 对象存储的路径命名空间前缀，是系统内部约定（不随环�
 | `UploadStatusConstantsTests.cs` | Pending/Processing/UnderReview/Failed/Returned 常量、DisplayNames/EnglishNames 计数、GetDisplayName（有效/无效）、GetEnglishName（有效/无效） |
 | `ReviewStatusConstantsTests.cs` | Pending/Confirmed/Rejected 常量、DisplayNames/EnglishNames 计数、GetDisplayName（有效/无效）、GetEnglishName（有效/无效） |
 | `OssPathPrefixConstantsTests.cs` | Uploads/Mistakes/Homework 常量值、`All` 列表计数与顺序、所有常量以 `/` 结尾、`All` 包含全部已知前缀 |
+| `RoleConstantsTests.cs` | Student/Teacher/Assistant/Admin 常量值、`StaffRoles` 包含 Teacher/Assistant/Admin 但不含 Student |
 
 ### 测试设计要点
 
