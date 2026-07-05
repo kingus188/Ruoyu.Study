@@ -186,7 +186,9 @@ export function useAuth() {
     localStorage.removeItem(TARGET_STUDENT_ID_KEY)
   }
 
-  const showLogin = () => {
+  // action 参数仅为兼容共享组件 (UploadZone) 调用 showLogin('upload') 的签名，
+  // assistant_portal 不消费此参数（无 PendingAction 概念），保持空实现。
+  const showLogin = (_action?: string) => {
     showLoginDialog.value = true
   }
 

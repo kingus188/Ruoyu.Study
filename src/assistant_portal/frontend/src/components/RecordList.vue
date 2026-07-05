@@ -66,6 +66,7 @@
           />
         </div>
         <UploadZone
+          student-selection-mode="manual-input"
           @upload-success="handleUploadSuccess"
           @view-record-list="handleViewRecordList"
         />
@@ -222,6 +223,7 @@ import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordDetail from '@shared/components/data/RecordDetail.vue'
 import UploadRecordDetail from './UploadRecordDetail.vue'
 import ReviewDetail from '@shared/components/data/ReviewDetail.vue'
+import UploadZone from '@shared/components/data/UploadZone.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'

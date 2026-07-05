@@ -1,6 +1,6 @@
 <template>
   <div class="upload-zone-wrapper">
-    <div v-if="!targetStudentId" class="upload-zone-prompt">
+    <div v-if="props.studentSelectionMode === 'manual-input' && !currentStudentId" class="upload-zone-prompt">
       <svg class="prompt-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
         <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
         <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
@@ -114,27 +114,35 @@
       multiple
       @change="handleFileChange"
     />
-    </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, watch, computed, onBeforeUnmount } from 'vue'
 import { useAuth } from '@/composables/useAuth'
+import { useStudentContext } from '@shared/composables/useStudentContext'
 import { useToast } from '@/composables/useToast'
 import { computeImageHashes } from '@/composables/useImageFingerprint'
-import PreviewGrid from './PreviewGrid.vue'
-import type { ImageItem } from './PreviewGrid.vue'
-import UploadSuccess from './UploadSuccess.vue'
+import PreviewGrid from '@/components/PreviewGrid.vue'
+import type { ImageItem } from '@/components/PreviewGrid.vue'
+import UploadSuccess from '@/components/UploadSuccess.vue'
 
-type ImageStatus = ImageItem['status']
+interface Props {
+  studentSelectionMode?: 'selector' | 'manual-input'
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  studentSelectionMode: 'selector'
+})
 
 const emit = defineEmits<{
-  'upload-success': [file: File]
+  'upload-success': []
+  'need-select-student': []
   'view-record-list': []
 }>()
 
-const { isLoggedIn, showLoginDialog, showLogin, apiFetch, targetStudentId } = useAuth()
+const { isLoggedIn, showLoginDialog, showLogin, apiFetch } = useAuth()
+const { currentStudentId, students } = useStudentContext()
 const { showToast } = useToast()
 
 const MAX_COUNT = 9
@@ -181,6 +189,17 @@ watch(showLoginDialog, (newVal) => {
   }
 })
 
+// selector 模式：监听 currentStudentId 变化触发 pendingFiles 处理
+// manual-input 模式无此逻辑（用户手动输入 student ID 时不会触发 emit need-select-student）
+watch(currentStudentId, (newId) => {
+  if (props.studentSelectionMode !== 'selector') return
+  if (newId && pendingFiles.value.length > 0) {
+    const files = pendingFiles.value
+    pendingFiles.value = []
+    processFiles(files)
+  }
+})
+
 onBeforeUnmount(() => {
   objectUrls.value.forEach(url => URL.revokeObjectURL(url))
 })
@@ -207,7 +226,7 @@ const showLimitToast = () => {
 
 const handleZoneClick = () => {
   if (!isLoggedIn.value) {
-    showLogin()
+    showLogin('upload')
     pendingFileAction.value = () => {
       fileInputRef.value?.click()
     }
@@ -254,7 +273,7 @@ const handleDrop = (e: DragEvent) => {
   const files = Array.from(e.dataTransfer!.files).filter(f => f.type.startsWith('image/'))
   if (files.length > 0) {
     if (!isLoggedIn.value) {
-      showLogin()
+      showLogin('upload')
       pendingFileAction.value = () => {
         handleFiles(files)
       }
@@ -273,8 +292,20 @@ const handleFileChange = (e: Event) => {
   input.value = ''
 }
 
-const handleFiles = async (files: File[]) => {
-  await processFiles(files)
+const handleFiles = async (files: FileList | File[]) => {
+  const fileArray = Array.from(files)
+  if (fileArray.length === 0) return
+
+  // selector 模式：多学生且未选中时，暂存 pendingFiles 并通知外部打开选择器
+  if (props.studentSelectionMode === 'selector') {
+    if (students.value.length > 1 && !currentStudentId.value) {
+      pendingFiles.value = fileArray
+      emit('need-select-student')
+      return
+    }
+  }
+
+  await processFiles(fileArray)
 }
 
 const processFiles = async (files: File[]) => {
@@ -319,7 +350,7 @@ const checkDuplicates = async (rawItems: ImageItem[]) => {
 
   if (itemIds.length === 0) return
 
-  if (!targetStudentId.value) {
+  if (!currentStudentId.value) {
     setItemsPending(itemIds)
     return
   }
@@ -346,7 +377,7 @@ const checkDuplicates = async (rawItems: ImageItem[]) => {
     const response = await apiFetch('/api/image/check-images', {
       method: 'POST',
       body: JSON.stringify({
-        studentId: targetStudentId.value,
+        studentId: currentStudentId.value,
         imageHashes: hashes
       })
     })
@@ -479,7 +510,7 @@ const startUpload = async () => {
     const commitResponse = await apiFetch('/api/image/upload', {
       method: 'POST',
       body: JSON.stringify({
-        studentId: targetStudentId.value || '',
+        studentId: currentStudentId.value || '',
         partIds: partIds,
       }),
     })
@@ -496,7 +527,7 @@ const startUpload = async () => {
       uploadedRecordId.value = commitResult.uploadRecordId
       for (const item of pendingItems) {
         if (item.status === 'success') {
-          emit('upload-success', item.file)
+          emit('upload-success')
         }
       }
       const successCount = pendingItems.filter(i => i.status === 'success').length

@@ -35,6 +35,7 @@
     <div v-if="activeCategory === 'upload'" class="upload-panel">
       <UploadZone
         ref="uploadZoneRef"
+        student-selection-mode="selector"
         @upload-success="handleUploadSuccess"
         @need-select-student="$emit('need-select-student')"
       />
@@ -199,7 +200,7 @@ import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordCard from './RecordCard.vue'
 import RecordDetail from './RecordDetail.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
-import UploadZone from './UploadZone.vue'
+import UploadZone from '@shared/components/data/UploadZone.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 

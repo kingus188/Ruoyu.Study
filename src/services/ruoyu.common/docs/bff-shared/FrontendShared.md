@@ -204,11 +204,39 @@ const showSetDefaultAction = computed(() => {
 | `AppendImages.vue` | user + assistant 合并为 1（teacher 无此组件） | `data/AppendImages.vue` | 仅 4 处 useAuth 解构差异，用 `useStudentContext().currentStudentId` 替换 |
 | `RecordDetail.vue`（teacher/assistant 版本） | teacher + assistant 合并为 1（user 版本保留本地） | `data/RecordDetail.vue` | 仅 2 处 useAuth 解构差异，用 `useStudentContext().currentStudentId` 替换；保留 `useReanalyzePolling` 依赖（各 Portal 本地 composable，不抽取） |
 
-### 第二批（中等 ROI、需谨慎，待第一批稳定后推进）
+### 第二批（中等 ROI、需谨慎，本次推进）
 
 | 组件 | 抽取范围 | 差异处理 |
 |------|---------|---------|
-| `UploadZone.vue` | user + assistant 合并为 1（teacher 无此组件） | 引入 props `studentSelectionMode: 'selector' \| 'manual-input'`：selector 模式（user）保留 `need-select-student` emit + selectedStudent watch + `showLogin('upload')`；manual-input 模式（assistant）渲染 `.upload-zone-prompt` 提示，无 watch，studentId 取 `targetStudentId` |
+| `UploadZone.vue` | user + assistant 合并为 1（teacher 无此组件） | 引入 props `studentSelectionMode: 'selector' \| 'manual-input'`：selector 模式（user）保留 `need-select-student` emit + selectedStudent watch + `showLogin('upload')`；manual-input 模式（assistant）渲染 `.upload-zone-prompt` 提示，无 watch，studentId 取 `useStudentContext().currentStudentId` |
+
+#### UploadZone 抽取细节
+
+**模板差异**：
+- manual-input 模式：顶部渲染 `<div v-if="studentSelectionMode === 'manual-input' && !currentStudentId" class="upload-zone-prompt">请先在上方输入学生 ID</div>`
+- selector 模式：无此提示
+
+**emits 差异**：
+- selector 模式：`upload-success`、`need-select-student`、`view-record-list`
+- manual-input 模式：`upload-success`、`view-record-list`（不 emit `need-select-student`）
+
+**useAuth 解构差异**：
+- selector 模式：`isLoggedIn, showLoginDialog, showLogin, apiFetch`（移除 students/selectedStudent/pendingAction，改用 useStudentContext）
+- manual-input 模式：`isLoggedIn, showLoginDialog, showLogin, apiFetch`（移除 targetStudentId，改用 useStudentContext）
+
+**handleFiles 逻辑差异**：
+- selector 模式：检查 `students.value.length > 1 && !currentStudentId` 时 emit `need-select-student` 并暂存 pendingFiles
+- manual-input 模式：直接 `processFiles(files)`
+
+**selectedStudent watch**：仅 selector 模式保留（监听 currentStudentId 变化触发 pendingFiles 处理）
+
+**showLogin 调用**：
+- selector 模式：`showLogin('upload')`（user_portal 原 PendingAction）
+- manual-input 模式：`showLogin()`（无参）
+
+**studentId 来源**：统一用 `useStudentContext().currentStudentId`（替代 `selectedStudent.value?.id` 和 `targetStudentId.value`）
+
+**CSS 合并**：以 assistant_portal 为基准（含 `.upload-zone-prompt` 相关样式），user_portal 缺失的样式自然不影响（v-if 不渲染时 CSS 不生效）
 
 ### 不抽取清单（差异过大或业务逻辑分化）
 
