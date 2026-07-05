@@ -25,7 +25,7 @@
 
 #### LoginDialog 设计说明
 
-- **BaseDrawer 依赖**：BaseDrawer 仍为 B 级未共享组件，各 Portal 保留自己的版本。共享 LoginDialog 通过 `@/components/BaseDrawer.vue` 引用各 Portal 自己的 BaseDrawer（`@` 别名在各 Portal 解析到各自的 `src/`）。
+- **BaseDrawer 依赖**：BaseDrawer 已抽取为 B 级共享组件（`@shared/components/data/BaseDrawer.vue`）。共享 LoginDialog 通过 `@shared/components/data/BaseDrawer.vue` 引用，不再依赖各 Portal 本地副本。
 - **useAuth 差异**：三端 `useAuth()` 签名不同——仅 user_portal 返回 `pendingAction`（`Ref<PendingAction | null>`，`PendingAction = 'view-list' | 'upload' | null`）。共享组件仅在 `role === 'student'` 时读取 `pendingAction` 驱动动态副标题/提示文案；teacher/assistant 使用 roleConfig 静态文案。通过 `as unknown as` 安全访问可选属性，避免 teacher/assistant 构建时的 TS 类型错误。
 - **fetch URL**：统一使用 `apiUrlFn('api/auth/send-sms-code')`（基于 `import.meta.env.BASE_URL` 拼接），兼容 user_portal（`BASE_URL = '/'`，结果同直连 `/api/...`）与 teacher/assistant（`BASE_URL = './'`）。
 - **页脚差异**：student 显示"未注册手机号将自动创建账户 + 用户协议/隐私政策链接"；teacher/assistant 显示"X 师账号需由管理员开通权限 + 未注册手机号将自动创建账户"，通过 `v-if/v-else` 按 role 渲染。
@@ -33,13 +33,23 @@
 
 ### data/（B 级，功能开关 props）
 
-| 组件 | 路径 | props/slots | 用途 |
-|------|------|-------------|------|
-| `ImagePreview.vue` | `data/ImagePreview.vue` | `imageUrls: string[]`、`thumbnailUrls?: string[]`、`initialIndex?: number` | 图片预览（全屏）；`thumbnailUrls` 缺省时降级为单图模式 |
-| `EmptyState.vue` | `data/EmptyState.vue` | `title: string`、`description?: string`、`illustration?: 'default' \| 'empty-list' \| 'error'` + slot `#action` | 空状态占位 |
-| `StudentSelector.vue` | `data/StudentSelector.vue` | `mode: 'select' \| 'input'` | 学生选择器；user/teacher 用 select，assistant 用 input（targetStudentId） |
-| `BaseDrawer.vue` | `data/BaseDrawer.vue` | `visible: boolean`、`maxWidth?: string`、`drawerClass?: string` + slots `#header` / `#default` | 抽屉容器 |
-| `RecordCard.vue` | `data/RecordCard.vue` | `record: Record`、`showTaskBadge?: boolean`、`showUploadStatus?: boolean` | 错题/上传记录卡片 |
+> 三端实现调研结论：teacher_portal 与 assistant_portal 在所有 B 级组件上字节级相同；差异完全来自 user_portal 端的扩展功能。
+
+| 组件 | 路径 | props/slots | 用途 | 抽取优先级 |
+|------|------|-------------|------|-----------|
+| `ImagePreview.vue` | `data/ImagePreview.vue` | `visible: boolean`、`imageUrls: string[]`、`thumbnailUrls?: string[]`、`initialIndex?: number`；emits `update:visible`、`update:index` | 图片预览（全屏）；`thumbnailUrls` 缺省时降级为单图模式，传入时启用缩略图渐进加载 | 高（可直接抽取） |
+| `EmptyState.vue` | `data/EmptyState.vue` | `icon?: 'inbox' \| 'upload' \| 'search'`、`title: string`、`description?: string`、`actionText?: string`；emits `action` | 空状态占位；`actionText` 非空时显示按钮；`icon: 'upload'` 仅 user_portal 使用 | 高（可直接抽取） |
+| `BaseDrawer.vue` | `data/BaseDrawer.vue` | `visible: boolean`、`maxWidth?: string`、`drawerClass?: string` + slots `#header` / `#default`；emits `close` | 抽屉容器；采用 teacher_portal/assistant_portal 版本（含 `immediate: true` watch + `onUnmounted` `closeModal` 健壮性补丁） | 高（可直接抽取） |
+| `StudentSelector.vue` | — | 三端模板字节级相同，仅 1 处计算属性差异（user_portal 依赖 `defaultStudentId`，teacher/assistant 依赖 `selectedStudent.value?.isDefault`） | 学生选择器 | 中（需先抽 `useStudentContext` composable，与 C/D 级一并处理） |
+| `RecordCard.vue` | — | user_portal 有 task 分支/processing 徽章/3 个 action 按钮；teacher/assistant 字节级相同但依赖 `useReanalyzePolling`；状态文案与 `RecordItem` 类型字段不同 | 错题/上传记录卡片 | 低（建议保留 Portal 本地，差异过大；如需收敛仅抽取 teacher/assistant 同版本） |
+
+#### B 级第一批抽取范围
+
+仅抽取三个高优先级组件（ImagePreview / EmptyState / BaseDrawer）：
+- **基准版本**：ImagePreview 与 EmptyState 以 user_portal 为基准（功能最全，向后兼容）；BaseDrawer 以 teacher_portal/assistant_portal 为基准（更健壮，对 user_portal 形成隐含 bug 修复）。
+- **降级策略**：ImagePreview 通过 `thumbnailUrls.length > 0` 自动分支；EmptyState 通过 `v-if="actionText"` 控制按钮渲染；BaseDrawer 无开关。
+- **StudentSelector 推迟**：依赖 `useStudentContext` composable，与 C/D 级组件（ReviewDetail / AppendImages / UploadZone / RecordDetail / RecordList）一并处理。
+- **RecordCard 不抽取**：业务逻辑差异显著（task 类型 vs reanalyze 徽章），强行抽取会引入 4-5 个 `showXxx` 开关与类型复杂度，收益有限。
 
 ## 引用方式
 
@@ -78,8 +88,9 @@ import LoginDialog from '@shared/components/common/LoginDialog.vue'
 
 1. **S 级（已完成）**：字节级相同组件已抽取至 `common/`，各 Portal 重复文件已删除，三端通过 `@shared` 别名引用，构建通过。
 2. **A 级 props 化文案（已完成）**：将 Portal 特有文案（如"教师"/"助教"/"学生"）通过 props 注入。BrandHeader.vue 与 LoginDialog.vue 已抽取至 `common/`，三端重复文件已删除，三端引用 `@shared` 并传 `title` / `role` props，构建通过。
-3. **B 级功能开关**：通过 `showXxx?: boolean` props 控制功能分支。
-4. **保留 Portal 特有组件**：仅 Portal 独有的组件（如 user_portal 的 `UploadSuccess.vue`）不抽取。
+3. **B 级第一批（已完成）**：ImagePreview / EmptyState / BaseDrawer 三个高优先级组件已抽取至 `data/`，通过可选 prop（`thumbnailUrls`、`actionText`）和采用更健壮基准版本（BaseDrawer）控制差异。三端通过 `@shared/components/data/<Component>.vue` 引用，三端本地副本已删除，三端构建通过（user_portal / teacher_portal / assistant_portal）。
+4. **B 级第二批（推迟到 C/D 级前置）**：StudentSelector 依赖 `useStudentContext` composable，与 C/D 级组件一并处理。
+5. **不抽取**：RecordCard 差异过大，保留 Portal 本地；仅 Portal 独有的组件（如 user_portal 的 `UploadSuccess.vue`）不抽取。
 
 ## useStudentContext 抽象（C/D 级前置）
 

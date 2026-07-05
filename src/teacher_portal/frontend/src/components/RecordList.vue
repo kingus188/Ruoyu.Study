@@ -159,10 +159,10 @@ import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import { useToast } from '@/composables/useToast'
 import type { RecordItem } from '@/types'
 import RecordCard from './RecordCard.vue'
-import ImagePreview from './ImagePreview.vue'
+import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordDetail from './RecordDetail.vue'
 import ReviewDetail from './ReviewDetail.vue'
-import EmptyState from './EmptyState.vue'
+import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
 
 interface CategoryFilter {

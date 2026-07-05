@@ -52,10 +52,20 @@
         >
           <div class="preview-image-wrapper">
             <img
+              v-if="thumbnailUrls && thumbnailUrls.length > 0"
+              :src="currentThumbnailUrl"
+              alt=""
+              class="preview-image preview-image-thumb"
+              :class="{ 'thumb-hidden': isHighResLoaded }"
+              :style="imageStyle"
+              draggable="false"
+            />
+            <img
               ref="imageRef"
               :src="currentImageUrl"
               alt="预览图片"
-              class="preview-image"
+              class="preview-image preview-image-highres"
+              :class="{ 'highres-loaded': isHighResLoaded }"
               :style="imageStyle"
               draggable="false"
               @load="handleImageLoad"
@@ -96,15 +106,18 @@ import { useModalManager } from '@/composables/useModalManager'
 const props = withDefaults(defineProps<{
   visible?: boolean
   imageUrls?: string[]
+  thumbnailUrls?: string[]
   initialIndex?: number
 }>(), {
   visible: false,
   imageUrls: () => [],
+  thumbnailUrls: () => [],
   initialIndex: 0,
 })
 
 const emit = defineEmits<{
   'update:visible': [value: boolean]
+  'update:index': [value: number]
 }>()
 
 const { openModal, closeModal } = useModalManager()
@@ -130,13 +143,20 @@ const lastTouchDistance = ref(0)
 const lastTouchCenter = ref<{ x: number; y: number }>({ x: 0, y: 0 })
 const isPinching = ref(false)
 const isSingleTouch = ref(false)
+const touchStartTime = ref(0)
 
 const isMobile = ref(false)
 const isImageLoading = ref(false)
+const isHighResLoaded = ref(false)
 
 const currentImageUrl = computed(() => {
   if (!props.imageUrls.length) return ''
   return props.imageUrls[Math.max(0, Math.min(currentIndex.value, props.imageUrls.length - 1))]
+})
+
+const currentThumbnailUrl = computed(() => {
+  if (!props.thumbnailUrls.length) return ''
+  return props.thumbnailUrls[Math.max(0, Math.min(currentIndex.value, props.thumbnailUrls.length - 1))]
 })
 
 const imageCount = computed(() => props.imageUrls.length)
@@ -162,13 +182,18 @@ watch(() => props.initialIndex, (val) => {
   currentIndex.value = val
 })
 
-watch(currentIndex, () => {
+watch(currentIndex, (val, oldVal) => {
+  emit('update:index', val)
   resetTransform()
-  isImageLoading.value = true
+  if (val !== oldVal) {
+    isImageLoading.value = true
+    isHighResLoaded.value = false
+  }
 })
 
 watch(currentImageUrl, () => {
   isImageLoading.value = true
+  isHighResLoaded.value = false
 })
 
 const checkMobile = () => {
@@ -270,6 +295,7 @@ const handleTouchStart = (e: TouchEvent) => {
   } else if (e.touches.length === 1) {
     isSingleTouch.value = true
     isPinching.value = false
+    touchStartTime.value = Date.now()
     dragStartX.value = e.touches[0].clientX
     dragStartY.value = e.touches[0].clientY
     dragStartTranslateX.value = translateX.value
@@ -332,6 +358,7 @@ const nextImage = () => {
 
 const handleImageLoad = () => {
   isImageLoading.value = false
+  isHighResLoaded.value = true
 }
 </script>
 
@@ -440,6 +467,29 @@ const handleImageLoad = () => {
   will-change: transform, opacity;
 }
 
+.preview-image-thumb {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  filter: blur(8px) brightness(0.7);
+  opacity: 1;
+  transition: opacity 0.4s var(--ease-out-quart);
+}
+
+.preview-image-thumb.thumb-hidden {
+  opacity: 0;
+}
+
+.preview-image-highres {
+  position: relative;
+  opacity: 0;
+  transition: opacity 0.4s var(--ease-out-quart);
+}
+
+.preview-image-highres.highres-loaded {
+  opacity: 1;
+}
+
 .image-loading-indicator {
   position: absolute;
   inset: 0;
@@ -515,6 +565,7 @@ const handleImageLoad = () => {
   pointer-events: none;
 }
 
+/* 动画 */
 .preview-enter-active,
 .preview-leave-active {
   transition: all 0.35s var(--ease-out-quart);

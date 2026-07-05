@@ -237,7 +237,7 @@ import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
 import type { RecordItem } from '@/types'
 import { formatTime, formatDateTime, getScoreStatusClass, getScoreStatusText, getScoreRingOffset, getTaskEmoji, getTaskTypeLabel } from '@/utils/record'
-import BaseDrawer from './BaseDrawer.vue'
+import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import AppendImages from './AppendImages.vue'
 

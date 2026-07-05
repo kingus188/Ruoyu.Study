@@ -205,9 +205,9 @@ import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import { toReanalyzeUiStatus, type ReanalyzeJobUiStatus } from '@/types'
 import type { ReviewDetailData } from '@/types'
 import { formatTime } from '@/utils/record'
-import BaseDrawer from './BaseDrawer.vue'
+import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
-import ImagePreview from './ImagePreview.vue'
+import ImagePreview from '@shared/components/data/ImagePreview.vue'
 
 const props = defineProps<{
   visible: boolean

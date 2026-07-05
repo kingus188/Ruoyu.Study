@@ -81,7 +81,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useAuth } from '@/composables/useAuth'
-import BaseDrawer from '@/components/BaseDrawer.vue'
+import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 
 interface Props {

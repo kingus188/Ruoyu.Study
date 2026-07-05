@@ -79,7 +79,7 @@ import { useToast } from '@/composables/useToast'
 import { computeImageHashes } from '@/composables/useImageFingerprint'
 import PreviewGrid from './PreviewGrid.vue'
 import type { ImageItem } from './PreviewGrid.vue'
-import BaseDrawer from './BaseDrawer.vue'
+import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 
 const props = defineProps<{

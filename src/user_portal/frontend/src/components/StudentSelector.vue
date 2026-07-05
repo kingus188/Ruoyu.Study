@@ -57,7 +57,7 @@
 import { ref, watch, computed } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import type { Student } from '@/types'
-import BaseDrawer from './BaseDrawer.vue'
+import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 
 const emit = defineEmits<{
