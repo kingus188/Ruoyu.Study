@@ -21,6 +21,48 @@
 - HTTP：原生 `fetch`，通过 `useAuth().apiFetch` 注入 JWT Bearer 头
 - 样式：CSS 变量 + 全局样式表（`src/styles/global.css`）
 
+## 设计系统（色板选择）
+
+三端 Portal 共用同一套 CSS 变量名（共 30+ 个变量），仅在 `:root` 取值上差异化，**颜色不通过 props 传入**。组件 CSS 文件三端逐字一致。
+
+| Portal | 色系 | 主色 `--color-brand` | 设计气质 |
+|--------|------|----------------------|---------|
+| user_portal（学生） | Stone 暖色 | `#44403c` | 亲和、学习感 |
+| teacher_portal（教师） | Slate 冷色 | `#1e293b` | 专业、审慎 |
+| **assistant_portal（助教）** | **Indigo 蓝紫** | **`#4338ca`** | **辅助、智能** |
+
+### 助教端 Indigo 色板取值
+
+| 变量 | 取值 | 用途 |
+|------|------|------|
+| `--color-brand` | `#4338ca` | 主品牌色（header、按钮主色） |
+| `--color-brand-light` | `#6366f1` | 主色浅调（hover 态） |
+| `--color-brand-lighter` | `#818cf8` | 主色更浅（placeholder、轻提示） |
+| `--color-surface` | `#f8fafc` | 全局背景（保持冷调浅色） |
+| `--color-surface-subtle` | `#eef2ff` | 卡片次级背景（Indigo 染色） |
+| `--color-border` | `#e0e7ff` | 边框（Indigo 浅调） |
+| `--color-border-hover` | `#a5b4fc` | 边框 hover（Indigo 中调） |
+| `--color-text-primary` | `#1e1b4b` | 主文本（Indigo 深调） |
+| `--color-text-secondary` | `#3730a3` | 次级文本 |
+| `--color-text-tertiary` | `#6366f1` | 三级文本 |
+| `--color-text-muted` | `#818cf8` | 弱化文本 |
+| `--color-overlay` | `rgba(67, 56, 202, 0.35)` | 遮罩层 |
+| body 背景图 | `rgba(224, 231, 255, 0.5)` + `rgba(199, 210, 254, 0.3)` | 双层 radial-gradient |
+| shadow 基色 | `rgba(30, 27, 75, ...)` | 阴影 Indigo 深调 |
+
+### 与教师端 Slate 的视觉区分
+
+- 教师端 Slate 色板偏灰冷（`#1e293b` → `#94a3b8`）
+- 助教端 Indigo 色板偏蓝紫（`#4338ca` → `#818cf8`）
+- 强调色（橙/绿/红/蓝/黄）三端完全一致，避免功能性状态色混淆
+
+### 协作原则（三端共享）
+
+- 三端共用同一套 CSS 变量名（`:root` 中定义）
+- 圆角 / 阴影 / 缓动 / 动画时长三端完全一致
+- 共享组件库（`src/frontend/shared/components/`）三端通用
+- 若新增端，需选定第四种独立色系，避免与现有色板冲突
+
 ## 页面结构
 
 ```
