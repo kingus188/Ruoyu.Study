@@ -2,12 +2,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using AssistantWebApi.Database;
 using AssistantWebApi.Models;
+using Ruoyu.Study.PortalAuthBff.Shared.Controllers;
 
 namespace AssistantWebApi.Controllers;
 
 [Route("api/admin")]
 [ApiController]
-public class AdminController : ControllerBase
+public class AdminController : PortalAdminAuthControllerBase
 {
     private readonly AssistantDbService _assistantDb;
     private readonly IHttpClientFactory _httpClientFactory;
@@ -422,21 +423,5 @@ public class AdminController : ControllerBase
             new { value = 9, name = "政治" },
         };
         return Ok(new { success = true, data = subjects });
-    }
-
-    private IActionResult? ValidateAdminRequest()
-    {
-        var adminApiKey = _configuration["Admin:ApiKey"];
-        if (string.IsNullOrWhiteSpace(adminApiKey))
-        {
-            return StatusCode(StatusCodes.Status503ServiceUnavailable);
-        }
-
-        if (!HttpContext.Request.Headers.TryGetValue("X-Admin-Key", out var key) || key != adminApiKey)
-        {
-            return Unauthorized();
-        }
-
-        return null;
     }
 }

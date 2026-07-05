@@ -1,3 +1,5 @@
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
+
 namespace WebApi.Models;
 
 public class SmsLoginRequest
@@ -61,15 +63,6 @@ public class IdentitySmsCodeResponse
 {
     public bool Success { get; set; }
     public string Message { get; set; } = string.Empty;
-}
-
-public class StudentInfo
-{
-    public string Id { get; set; } = string.Empty;
-    public string Name { get; set; } = string.Empty;
-    public int Grade { get; set; }
-    public string GradeName { get; set; } = string.Empty;
-    public bool IsDefault { get; set; }
 }
 
 public class MistakeDeleteResponse

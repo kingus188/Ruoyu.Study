@@ -1,28 +1,33 @@
 using Grpc.Core;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Student.Contract.Protos;
 using System.Security.Claims;
-using TeacherWebApi.Models;
 
-namespace TeacherWebApi.Controllers;
+namespace Ruoyu.Study.PortalAuthBff.Shared.Controllers;
 
+/// <summary>
+/// Shared <c>POST api/student/set-default</c> endpoint extracted from user_portal and
+/// teacher_portal (byte-level identical apart from namespace and the <c>sub</c> claim fallback).
+/// </summary>
 [Route("api/student")]
 [ApiController]
-public class StudentController : ControllerBase
+public class SetDefaultStudentController : ControllerBase
 {
     private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
-    private readonly ILogger<StudentController> _logger;
+    private readonly ILogger<SetDefaultStudentController> _logger;
 
-    public StudentController(
+    public SetDefaultStudentController(
         StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
-        ILogger<StudentController> logger)
+        ILogger<SetDefaultStudentController> logger)
     {
         _studentClient = studentClient;
         _logger = logger;
     }
 
     [HttpPost("set-default")]
-    public async Task<IActionResult> SetDefault([FromBody] Models.SetDefaultStudentRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> SetDefault([FromBody] Ruoyu.Study.PortalAuthBff.Shared.Models.SetDefaultStudentRequest request, CancellationToken cancellationToken)
     {
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                      ?? User.FindFirst("sub")?.Value;

@@ -1,5 +1,4 @@
 using FluentAssertions;
-using Grpc.Core;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
@@ -7,6 +6,7 @@ using Microsoft.Extensions.Primitives;
 using System.Security.Claims;
 using Xunit;
 using Moq;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using TeacherWebApi.Controllers;
 using TeacherWebApi.Models;
 using Ruoyu.Study.Student.Contract.Protos;
@@ -21,7 +21,7 @@ public class AuthControllerTests : TestBase
     {
         _controller = new AuthController(
             _mockHttpClientFactory.Object,
-            _mockStudentClient.Object,
+            _mockStudentInfoFetcher.Object,
             _mockTeacherDbService.Object,
             _mockConfiguration.Object,
             _mockAuthLogger.Object
@@ -86,16 +86,6 @@ public class AuthControllerTests : TestBase
         {
             HttpContext = httpContext
         };
-    }
-
-    private AsyncUnaryCall<StudentListResponse> CreateStudentListResponseCall(StudentListResponse response)
-    {
-        return new AsyncUnaryCall<StudentListResponse>(
-            Task.FromResult(response),
-            Task.FromResult(new Metadata()),
-            () => Status.DefaultSuccess,
-            () => new Metadata(),
-            () => { });
     }
 
     private IdentityTokenResponse CreateSuccessfulTokenResponse(
@@ -248,10 +238,9 @@ public class AuthControllerTests : TestBase
 
         _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-456")).Returns(new List<int> { 1, 2 });
 
-        var studentResponse = new StudentListResponse();
-        _mockStudentClient
-            .Setup(c => c.GetStudentsByIdentityAccountIdAsync(It.IsAny<GetStudentsByAccountIdRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Returns(CreateStudentListResponseCall(studentResponse));
+        _mockStudentInfoFetcher
+            .Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StudentInfo>());
 
         // Act
         var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
@@ -275,9 +264,9 @@ public class AuthControllerTests : TestBase
 
         _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-123")).Returns(new List<int> { 1 });
 
-        _mockStudentClient
-            .Setup(c => c.GetStudentsByIdentityAccountIdAsync(It.IsAny<GetStudentsByAccountIdRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Student service down")));
+        _mockStudentInfoFetcher
+            .Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StudentInfo>());
 
         // Act
         var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
@@ -309,17 +298,13 @@ public class AuthControllerTests : TestBase
 
         _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-789")).Returns(new List<int> { 1, 2 });
 
-        var studentResponse = new StudentListResponse();
-        studentResponse.Students.Add(new StudentDto
+        var students = new List<StudentInfo>
         {
-            Id = "student-1",
-            Name = "Student A",
-            Grade = Grade.Middle1,
-            IsDefault = true
-        });
-        _mockStudentClient
-            .Setup(c => c.GetStudentsByIdentityAccountIdAsync(It.IsAny<GetStudentsByAccountIdRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Returns(CreateStudentListResponseCall(studentResponse));
+            new() { Id = "student-1", Name = "Student A", Grade = (int)Grade.Middle1, GradeName = "初一", IsDefault = true }
+        };
+        _mockStudentInfoFetcher
+            .Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(students);
 
         // Act
         var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
@@ -580,17 +565,13 @@ public class AuthControllerTests : TestBase
 
         _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("me-user-1")).Returns(new List<int> { 1, 2 });
 
-        var studentResponse = new StudentListResponse();
-        studentResponse.Students.Add(new StudentDto
+        var students = new List<StudentInfo>
         {
-            Id = "student-1",
-            Name = "Student A",
-            Grade = Grade.Middle1,
-            IsDefault = true
-        });
-        _mockStudentClient
-            .Setup(c => c.GetStudentsByIdentityAccountIdAsync(It.IsAny<GetStudentsByAccountIdRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Returns(CreateStudentListResponseCall(studentResponse));
+            new() { Id = "student-1", Name = "Student A", Grade = (int)Grade.Middle1, GradeName = "初一", IsDefault = true }
+        };
+        _mockStudentInfoFetcher
+            .Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(students);
 
         // Act
         var result = await _controller.Me(CancellationToken.None) as OkObjectResult;
@@ -623,10 +604,9 @@ public class AuthControllerTests : TestBase
 
         _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("me-user-2")).Returns(new List<int>());
 
-        var studentResponse = new StudentListResponse();
-        _mockStudentClient
-            .Setup(c => c.GetStudentsByIdentityAccountIdAsync(It.IsAny<GetStudentsByAccountIdRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Returns(CreateStudentListResponseCall(studentResponse));
+        _mockStudentInfoFetcher
+            .Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StudentInfo>());
 
         // Act
         var result = await _controller.Me(CancellationToken.None) as OkObjectResult;
@@ -654,9 +634,9 @@ public class AuthControllerTests : TestBase
 
         _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("me-user-3")).Returns(new List<int> { 1 });
 
-        _mockStudentClient
-            .Setup(c => c.GetStudentsByIdentityAccountIdAsync(It.IsAny<GetStudentsByAccountIdRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Student service down")));
+        _mockStudentInfoFetcher
+            .Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StudentInfo>());
 
         // Act
         var result = await _controller.Me(CancellationToken.None) as OkObjectResult;
@@ -800,24 +780,14 @@ public class AuthControllerTests : TestBase
 
         _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-student-test")).Returns(new List<int> { 1 });
 
-        var studentResponse = new StudentListResponse();
-        studentResponse.Students.Add(new StudentDto
+        var students = new List<StudentInfo>
         {
-            Id = "student-1",
-            Name = "Student A",
-            Grade = Grade.Middle1,
-            IsDefault = true
-        });
-        studentResponse.Students.Add(new StudentDto
-        {
-            Id = "student-2",
-            Name = "Student B",
-            Grade = Grade.Middle2,
-            IsDefault = false
-        });
-        _mockStudentClient
-            .Setup(c => c.GetStudentsByIdentityAccountIdAsync(It.IsAny<GetStudentsByAccountIdRequest>(), It.IsAny<Metadata>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()))
-            .Returns(CreateStudentListResponseCall(studentResponse));
+            new() { Id = "student-1", Name = "Student A", Grade = (int)Grade.Middle1, GradeName = "初一", IsDefault = true },
+            new() { Id = "student-2", Name = "Student B", Grade = (int)Grade.Middle2, GradeName = "初二", IsDefault = false }
+        };
+        _mockStudentInfoFetcher
+            .Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(students);
 
         // Act
         var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;

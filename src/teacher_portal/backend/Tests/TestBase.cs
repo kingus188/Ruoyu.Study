@@ -7,6 +7,7 @@ using TeacherWebApi.Database;
 using TeacherWebApi.Controllers;
 using TeacherWebApi.Models;
 using Ruoyu.Study.Mistake.Contract.Protos;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using StudentProto = Ruoyu.Study.Student.Contract.Protos;
 
 namespace TeacherWebApi.Tests;
@@ -19,6 +20,7 @@ public class TestBase
     protected Mock<StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient> _mockStudentClient;
     protected Mock<MistakeGrpcService.MistakeGrpcServiceClient> _mockMistakeClient;
     protected Mock<StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient> _mockStudentLearningClient;
+    protected Mock<IStudentInfoFetcher> _mockStudentInfoFetcher;
     protected Mock<TeacherDbService> _mockTeacherDbService;
     protected Mock<ILogger<AuthController>> _mockAuthLogger;
     protected Mock<ILogger<TeacherDbService>> _mockTeacherDbLogger;
@@ -40,6 +42,7 @@ public class TestBase
         _mockStudentClient = new Mock<StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient>();
         _mockMistakeClient = new Mock<MistakeGrpcService.MistakeGrpcServiceClient>();
         _mockStudentLearningClient = new Mock<StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient>();
+        _mockStudentInfoFetcher = new Mock<IStudentInfoFetcher>();
         _mockAuthLogger = new Mock<ILogger<AuthController>>();
         _mockTeacherDbLogger = new Mock<ILogger<TeacherDbService>>();
         _mockServiceProvider = new Mock<IServiceProvider>();

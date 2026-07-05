@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Configuration;
 using Moq;
@@ -42,7 +43,14 @@ public class AdminControllerTests : TestBase
 
     private void SetupAdminControllerContext()
     {
-        var httpContext = new DefaultHttpContext();
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(_mockConfiguration.Object);
+        var serviceProvider = services.BuildServiceProvider();
+
+        var httpContext = new DefaultHttpContext
+        {
+            RequestServices = serviceProvider
+        };
         httpContext.Request.Headers["X-Admin-Key"] = AdminKey;
         _controller.ControllerContext = new ControllerContext
         {

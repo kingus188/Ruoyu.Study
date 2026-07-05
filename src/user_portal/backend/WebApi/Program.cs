@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.IdentityModel.Tokens;
 using Ruoyu.Study.Mistake.Contract.Protos;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using Ruoyu.Study.Student.Contract.Protos;
 
 AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
@@ -127,6 +129,14 @@ builder.Services.AddMemoryCache();
 builder.WebHost.ConfigureKestrel(options =>
 {
     options.Limits.MaxRequestBodySize = 20 * 1024 * 1024;
+});
+
+// ========== PortalAuthBff.Shared (shared student fetcher + enum options) ==========
+builder.Services.AddSingleton<IStudentInfoFetcher, StudentInfoFetcher>();
+builder.Services.Configure<EnumOptionsSettings>(opts =>
+{
+    opts.IncludeClassifications = true;
+    opts.UseFullGradeDisplayNames = true;
 });
 
 builder.Services.AddControllers();

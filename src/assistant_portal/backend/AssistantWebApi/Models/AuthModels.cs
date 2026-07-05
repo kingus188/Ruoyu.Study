@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
 
 namespace AssistantWebApi.Models;
 
@@ -25,15 +26,6 @@ public class AssistantLoginResponse
     public bool IsAssistant { get; set; }
     public List<StudentInfo>? Students { get; set; }
     public bool HasStudent { get; set; } = true;
-}
-
-public class StudentInfo
-{
-    public string Id { get; set; } = string.Empty;
-    public string Name { get; set; } = string.Empty;
-    public int Grade { get; set; }
-    public string GradeName { get; set; } = string.Empty;
-    public bool IsDefault { get; set; }
 }
 
 public class SetDefaultStudentRequest

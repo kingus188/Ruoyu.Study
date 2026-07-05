@@ -1,8 +1,7 @@
-using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.MistakeReviewBff.Shared.Models;
-using Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using TeacherWebApi.Database;
@@ -15,20 +14,20 @@ namespace TeacherWebApi.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IHttpClientFactory _httpClientFactory;
-    private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
+    private readonly IStudentInfoFetcher _studentInfoFetcher;
     private readonly TeacherDbService _teacherDb;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         IHttpClientFactory httpClientFactory,
-        StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
+        IStudentInfoFetcher studentInfoFetcher,
         TeacherDbService teacherDb,
         IConfiguration configuration,
         ILogger<AuthController> logger)
     {
         _httpClientFactory = httpClientFactory;
-        _studentClient = studentClient;
+        _studentInfoFetcher = studentInfoFetcher;
         _teacherDb = teacherDb;
         _configuration = configuration;
         _logger = logger;
@@ -189,37 +188,10 @@ public class AuthController : ControllerBase
                 }
             };
 
-            try
-            {
-                var userId = response.UserInfo?.UserId ?? string.Empty;
-                var studentResponse = await _studentClient.GetStudentsByIdentityAccountIdAsync(
-                    new GetStudentsByAccountIdRequest { AccountId = userId },
-                    cancellationToken: cancellationToken);
-
-                if (studentResponse.Students.Count == 0)
-                {
-                    loginResult.HasStudent = false;
-                    loginResult.Students = [];
-                }
-                else
-                {
-                    loginResult.HasStudent = true;
-                    loginResult.Students = studentResponse.Students.Select(p => new StudentInfo
-                    {
-                        Id = p.Id,
-                        Name = p.Name,
-                        Grade = (int)p.Grade,
-                        GradeName = Mappings.GradeToName((int)p.Grade),
-                        IsDefault = p.IsDefault
-                    }).ToList();
-                }
-            }
-            catch (RpcException ex)
-            {
-                _logger.LogWarning(ex, "学生服务查询失败, UserId: {UserId}", response.UserInfo?.UserId ?? "unknown");
-                loginResult.HasStudent = false;
-                loginResult.Students = [];
-            }
+            var userId = response.UserInfo?.UserId ?? string.Empty;
+            var students = await _studentInfoFetcher.FetchAsync(userId, cancellationToken);
+            loginResult.HasStudent = students.Count > 0;
+            loginResult.Students = students;
 
             return Ok(loginResult);
         }
@@ -444,36 +416,9 @@ public class AuthController : ControllerBase
             }
         };
 
-        try
-        {
-            var studentResponse = await _studentClient.GetStudentsByIdentityAccountIdAsync(
-                new GetStudentsByAccountIdRequest { AccountId = userId },
-                cancellationToken: cancellationToken);
-
-            if (studentResponse.Students.Count == 0)
-            {
-                loginResult.HasStudent = false;
-                loginResult.Students = [];
-            }
-            else
-            {
-                loginResult.HasStudent = true;
-                loginResult.Students = studentResponse.Students.Select(p => new StudentInfo
-                {
-                    Id = p.Id,
-                    Name = p.Name,
-                    Grade = (int)p.Grade,
-                    GradeName = Mappings.GradeToName((int)p.Grade),
-                    IsDefault = p.IsDefault
-                }).ToList();
-            }
-        }
-        catch (RpcException ex)
-        {
-            _logger.LogWarning(ex, "学生服务查询失败, UserId: {UserId}", userId);
-            loginResult.HasStudent = false;
-            loginResult.Students = [];
-        }
+        var students = await _studentInfoFetcher.FetchAsync(userId, cancellationToken);
+        loginResult.HasStudent = students.Count > 0;
+        loginResult.Students = students;
 
         return Ok(loginResult);
     }

@@ -9,6 +9,8 @@ using Ruoyu.Study.Common.Database;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.MistakeReviewBff.Shared;
 using Ruoyu.Study.MistakeUploadBff.Shared;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using Ruoyu.Study.Student.Contract.Protos;
 using TeacherWebApi.Database;
 using TeacherWebApi.Subjects;
@@ -145,6 +147,14 @@ builder.Services.AddMemoryCache();
 builder.WebHost.ConfigureKestrel(options =>
 {
     options.Limits.MaxRequestBodySize = 20 * 1024 * 1024;
+});
+
+// ========== PortalAuthBff.Shared (shared student fetcher + enum options) ==========
+builder.Services.AddSingleton<IStudentInfoFetcher, StudentInfoFetcher>();
+builder.Services.Configure<EnumOptionsSettings>(opts =>
+{
+    opts.IncludeClassifications = false;
+    opts.UseFullGradeDisplayNames = false;
 });
 
 builder.Services.AddControllers();
