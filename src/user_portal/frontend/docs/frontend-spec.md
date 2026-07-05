@@ -18,33 +18,42 @@
 src/user_portal/frontend/src/
 ├── App.vue                          # 主应用，Tab 切换 + 全局布局
 ├── main.ts                          # 入口
-├── components/
-│   ├── FloatingParticles.vue        # 浮动粒子背景动效
-│   ├── BrandHeader.vue              # 品牌头部（Logo + 标题）
-│   ├── UploadZone.vue               # 图片上传区域（拖拽/选择）
-│   ├── UploadSuccess.vue            # 上传成功反馈
-│   ├── RecordList.vue               # 记录列表（分类筛选 + 卡片）
-│   ├── RecordCard.vue               # 单条记录卡片
-│   ├── RecordDetail.vue             # 记录详情（抽屉）
-│   ├── PreviewGrid.vue              # 图片预览网格
-│   ├── ImagePreview.vue             # 单图预览/放大
-│   ├── AppendImages.vue             # 追加图片
-│   ├── LoginDialog.vue              # 登录弹窗（手机号+验证码）
-│   ├── StudentSelector.vue          # 学生选择器（多学生切换）
-│   ├── ConfirmDialog.vue            # 确认对话框
-│   ├── CloseButton.vue              # 关闭按钮
-│   ├── ToastDisplay.vue             # 全局消息提示
-│   ├── EmptyState.vue               # 空状态占位组件（图标+标题+描述+可选操作）
-│   └── SkeletonCard.vue             # 记录卡片骨架屏（加载占位）
+├── components/                      # Portal 独有组件（共享组件见下方引用）
+│   ├── UploadSuccess.vue            # 上传成功反馈（user_portal 独有）
+│   ├── RecordList.vue               # 记录列表（分类筛选 + 卡片，user_portal 独有逻辑）
+│   ├── RecordCard.vue               # 单条记录卡片（user_portal 独有：task 分支/processing 徽章/3 action）
+│   ├── RecordDetail.vue            # 记录详情（抽屉，仅 mistake/task/homework 三类；upload 走共享 UploadRecordDetail）
+│   └── PreviewGrid.vue              # 图片预览网格（user_portal 独有）
 ├── composables/
-│   ├── useAuth.ts                   # 认证状态管理（核心）
+│   ├── useAuth.ts                   # 认证状态管理（核心；provide StudentContext）
 │   ├── useImageFingerprint.ts       # 图片 SHA256 指纹去重
-│   └── useToast.ts                  # 消息提示 Hook
+│   └── useModalManager.ts           # 模态框管理
 ├── types/
 │   └── index.ts                     # 类型定义
 └── utils/
-    └── record.ts                    # 记录工具函数（格式化时间等）
+    └── record.ts                    # 记录工具函数（re-export 共享 getSubjectClass/formatTime/formatDateTime + user 独有 score/task 函数）
 ```
+
+### @shared 引用（共享组件，路径 `src/frontend/shared/`）
+
+> 完整清单与抽取历史见 [`src/services/ruoyu.common/docs/bff-shared/FrontendShared.md`](../../../../../services/ruoyu.common/docs/bff-shared/FrontendShared.md)
+
+| 类别 | 组件 / 文件 | 引用路径 |
+|------|------------|---------|
+| common 组件 | `FloatingParticles.vue` | `@shared/components/common/FloatingParticles.vue` |
+| common 组件 | `BrandHeader.vue` | `@shared/components/common/BrandHeader.vue`（传 `title` props） |
+| common 组件 | `LoginDialog.vue` | `@shared/components/common/LoginDialog.vue`（传 `role="student"`） |
+| common 组件 | `ConfirmDialog.vue` / `CloseButton.vue` / `ToastDisplay.vue` / `SkeletonCard.vue` | `@shared/components/common/*` |
+| data 组件 | `UploadZone.vue` | `@shared/components/data/UploadZone.vue`（`studentSelectionMode="selector"`） |
+| data 组件 | `ImagePreview.vue` | `@shared/components/data/ImagePreview.vue` |
+| data 组件 | `AppendImages.vue` | `@shared/components/data/AppendImages.vue` |
+| data 组件 | `StudentSelector.vue` | `@shared/components/data/StudentSelector.vue` |
+| data 组件 | `EmptyState.vue` | `@shared/components/data/EmptyState.vue` |
+| data 组件 | `UploadRecordDetail.vue` | `@shared/components/data/UploadRecordDetail.vue`（upload 类型记录详情） |
+| composable | `useStudentContext.ts` | `@shared/composables/useStudentContext`（由 useAuth provide） |
+| composable | `useToast.ts` / `useLazyImage.ts` | `@shared/composables/*`（三端字节级一致已合并） |
+| utils | `url.ts` | `@shared/utils/url`（`apiUrl` / `resolveImageUrl`；user_portal 因 `BASE_URL='/'` 不使用） |
+| utils | `record.ts` | `@shared/utils/record`（`getSubjectClass` / `formatTime` / `formatDateTime`；user_portal 本地 `utils/record.ts` re-export 并保留 5 个独有函数） |
 
 ---
 
@@ -343,7 +352,7 @@ User Portal 与 Teacher Portal 共用同一套 CSS 自定义属性命名，以�
 ### 统一规则
 
 - 所有组件样式优先使用上述 CSS 变量，禁止在业务组件中直接写死色值（图片预览、视频播放器等全屏深色遮罩除外）。
-- 共享组件（BrandHeader、BaseDrawer、CloseButton、ConfirmDialog、ImagePreview、LoginDialog、RecordCard、RecordList、StudentSelector、ToastDisplay）在两个门户中保持结构、间距、动画一致，仅色板取值不同。
+- 共享组件（见 `FrontendShared.md` 清单，含 `BrandHeader`/`BaseDrawer`/`CloseButton`/`ConfirmDialog`/`ImagePreview`/`LoginDialog`/`StudentSelector`/`ToastDisplay`/`UploadZone`/`AppendImages`/`EmptyState`/`UploadRecordDetail` 等）在三端门户中保持结构、间距、动画一致，仅色板取值不同。`RecordCard`/`RecordList`/`RecordDetail` 因业务差异过大保留 Portal 本地。
 - 状态标签、按钮、卡片等交互元素的 hover / active / disabled 态必须使用变量，或 `rgba(..., 0.x)` / `color-mix(in srgb, var(--color-xxx) N%, transparent)` 形式，保持透明度一致。
 - 动画时长统一为 `0.2s`（微交互）、`0.3s`（通用过渡）、`0.35s`（页面/列表过渡）、`0.4s`（模态/抽屉入场）、`0.5s`（抽屉展开）。
 - 所有 `border-radius` 必须使用 `--radius-sm` / `--radius-md` / `--radius-lg` / `--radius-xl` / `--radius-full` 变量，禁止在业务组件中直接写死 `8px` / `12px` / `16px` / `20px`；组件级非标准圆角（如 `6px` / `10px` / `14px` / `50%` 等）可保留。

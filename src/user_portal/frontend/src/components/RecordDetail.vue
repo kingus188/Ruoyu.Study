@@ -234,7 +234,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
-import { useToast } from '@/composables/useToast'
+import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
 import { formatTime, formatDateTime, getScoreStatusClass, getScoreStatusText, getScoreRingOffset, getTaskEmoji, getTaskTypeLabel } from '@/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'

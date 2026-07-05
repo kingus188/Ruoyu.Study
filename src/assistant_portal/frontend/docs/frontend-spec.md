@@ -15,10 +15,10 @@
 
 ## 开发约定
 
-- 复制 Teacher Portal + User Portal 组件并适配，保持结构与样式一致
+- 通过 `@shared` 别名引用共享组件库（`src/frontend/shared/`），保持结构与样式与三端一致；本地仅保留 Portal 独有组件
 - 路由：单页应用，登录后通过 category tab 切换功能
-- 状态：composables（useAuth / useEnumOptions / useReanalyzePolling / useToast / useImageFingerprint）
-- HTTP：原生 `fetch`，通过 `useAuth().apiFetch` 注入 JWT Bearer 头
+- 状态：composables（useAuth / useEnumOptions / useReanalyzePolling / useImageFingerprint / useModalManager）；useToast / useLazyImage 走 `@shared/composables/*`
+- HTTP：原生 `fetch`，通过 `useAuth().apiFetch` 注入 JWT Bearer 头；`apiUrl` / `resolveImageUrl` 走 `@shared/utils/url`；`getSubjectClass` / `formatTime` / `formatDateTime` 走 `@shared/utils/record`
 - 样式：CSS 变量 + 全局样式表（`src/styles/global.css`）
 
 ## 设计系统（色板选择）
@@ -91,10 +91,11 @@
 ### 助教侧关键差异（vs Teacher Portal）
 
 1. **绑定科目**：`assistantSubjects` 从 `/api/auth/me` 的 `userInfo.subjects` 获取（与教师端 `teacherSubjects` 一致），仅展示授权科目；仅 1 个授权科目时自动选中且不显示筛选条
-2. **绑定学生**：与 user_portal 一致，从 `/api/auth/me` 返回的 `students` 列表派生 `selectedStudent`，通过 StudentSelector 共享组件选学生；localStorage 持久化 `lastSelectedStudentId`；StudentContext 的 `currentStudentId` 取自 `selectedStudent.value?.id`
-3. **新增上传 tab**：第一个 category 为「错题上传」，复用 user_portal 的 UploadZone / AppendImages / PreviewGrid / UploadSuccess
-4. **移除 SSO**：不走 SSO 跳转，登录校验由后端 callback 机制保证
-5. **localStorage key 前缀**：`assistantAuthToken` / `assistantRefreshToken` / `assistantData` 等
+2. **绑定学生**：与 user_portal 一致，从 `/api/auth/me` 返回的 `students` 列表派生 `selectedStudent`，通过 StudentSelector 共享组件选学生；localStorage 持久化 `lastSelectedStudentId`；StudentContext 的 `currentStudentId` 取自 `selectedStudent.value?.id`；空学生 ID 时 toast 提示并终止请求
+3. **新增上传 tab**：第一个 category 为「错题上传」，使用共享 UploadZone（selector 模式）+ AppendImages；本地保留 PreviewGrid / UploadSuccess（Portal 独有逻辑）
+4. **上传记录 tab**：使用共享 UploadRecordDetail 组件展示上传记录详情（与 user_portal 共用），学生 ID 来源统一为 `useStudentContext().currentStudentId`
+5. **移除 SSO**：不走 SSO 跳转，登录校验由后端 callback 机制保证
+6. **localStorage key 前缀**：`assistantAuthToken` / `assistantRefreshToken` / `assistantData` 等
 
 ## 当前阶段
 

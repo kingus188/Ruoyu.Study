@@ -135,9 +135,10 @@ public abstract class AiClientOptions
 
 ## UT 策略
 
-- 共享库无独立测试项目（参考 PortalAuthBff.Shared 模式）
+- 共享库暂无独立 Tests 项目（与 `UT-Strategy.md` 中「共享逻辑的 UT 在 common/test 下对应 Tests 项目中保留一份」原则不一致，待补齐）
 - doclibrary 现有 UT 通过 mock `HttpMessageHandler` 验证 LLM 调用，改造后 mock 方式不变
 - mistake 现有 UT 通过 mock `IHttpClientFactory` 验证 VL 调用，改造后改为 mock `OpenAiCompatibleClient`
+- **UT 缺口**：`OpenAiCompatibleClient`（重试/超时/SSE 流式/4xx 不重试）、`OpenAiSseReader`（流解析边界）、`SensitiveDataMasker`（ApiKey 脱敏）应通过独立 Tests 项目覆盖，建议新建 `Ruoyu.Study.Ai.Shared.Tests`
 
 ## 执行顺序
 

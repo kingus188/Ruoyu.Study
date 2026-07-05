@@ -117,10 +117,10 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useStudentContext } from '@shared/composables/useStudentContext'
-import { useToast } from '@/composables/useToast'
+import { useToast } from '@shared/composables/useToast'
 import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import type { RecordItem } from '@/types'
-import { formatTime } from '@/utils/record'
+import { formatTime } from '@shared/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 

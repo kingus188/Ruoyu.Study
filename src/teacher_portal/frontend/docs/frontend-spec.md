@@ -18,33 +18,39 @@
 src/teacher_portal/frontend/src/
 ├── App.vue                          # 主应用，Tab 布局（待审核 / 查看）
 ├── main.ts                          # 入口
-├── components/
-│   ├── BrandHeader.vue              # 品牌头部（Logo + 标题）
-│   ├── LoginDialog.vue              # 登录弹窗（BaseDrawer 包装）
-│   ├── StudentSelector.vue          # 学生选择器
-│   ├── BaseDrawer.vue               # 通用抽屉容器（支持拖拽关闭）
-│   ├── CloseButton.vue              # 关闭按钮
-│   ├── ImagePreview.vue             # 图片预览（支持缩放/拖拽/多图切换）
-│   ├── RecordCard.vue               # 错题记录卡片
-│   ├── ReviewDetail.vue             # 单条审核详情（含根因查看/编辑、确认/退回）
-│   ├── ConfirmDialog.vue            # 确认对话框
-│   ├── ToastDisplay.vue             # 全局 Toast 显示
-│   ├── RecordDetail.vue             # 错题详情抽屉（含 AI 重新分析根因）
-│   ├── RecordList.vue               # 错题本列表（含分类 Tab）
-│   ├── EmptyState.vue               # 空状态占位组件（图标+标题+描述+可选操作）
-│   └── SkeletonCard.vue             # 记录卡片骨架屏（加载占位）
+├── components/                      # Portal 独有组件（共享组件见下方引用）
+│   ├── RecordCard.vue               # 错题记录卡片（teacher_portal 独有：依赖 useReanalyzePolling）
+│   └── RecordList.vue               # 错题本列表（含分类 Tab，teacher_portal 独有逻辑）
 ├── composables/
-│   ├── useAuth.ts                   # 认证与用户状态
-│   ├── useToast.ts                  # Toast 提示
+│   ├── useAuth.ts                   # 认证与用户状态（provide StudentContext）
 │   ├── useEnumOptions.ts            # 枚举选项加载
-│   └── useModalManager.ts           # 模态层管理
+│   ├── useModalManager.ts           # 模态层管理
+│   └── useReanalyzePolling.ts       # AI 重新分析 Job 轮询
 ├── styles/
 │   └── global.css                   # 全局样式（CSS 自定义属性）
-├── types/
-│   └── index.ts                     # 类型定义
-└── utils/
-    └── record.ts                    # 工具函数
+└── types/
+    └── index.ts                     # 类型定义
 ```
+
+### @shared 引用（共享组件，路径 `src/frontend/shared/`）
+
+> 完整清单与抽取历史见 [`src/services/ruoyu.common/docs/bff-shared/FrontendShared.md`](../../../../../services/ruoyu.common/docs/bff-shared/FrontendShared.md)
+
+| 类别 | 组件 / 文件 | 引用路径 |
+|------|------------|---------|
+| common 组件 | `BrandHeader.vue` | `@shared/components/common/BrandHeader.vue`（传 `title="若愚智库 · 教师"`） |
+| common 组件 | `LoginDialog.vue` | `@shared/components/common/LoginDialog.vue`（传 `role="teacher"`） |
+| common 组件 | `ConfirmDialog.vue` / `CloseButton.vue` / `ToastDisplay.vue` / `SkeletonCard.vue` / `FloatingParticles.vue` | `@shared/components/common/*` |
+| data 组件 | `BaseDrawer.vue` | `@shared/components/data/BaseDrawer.vue` |
+| data 组件 | `ImagePreview.vue` | `@shared/components/data/ImagePreview.vue` |
+| data 组件 | `StudentSelector.vue` | `@shared/components/data/StudentSelector.vue` |
+| data 组件 | `EmptyState.vue` | `@shared/components/data/EmptyState.vue` |
+| data 组件 | `ReviewDetail.vue` | `@shared/components/data/ReviewDetail.vue`（教师审核详情） |
+| data 组件 | `RecordDetail.vue` | `@shared/components/data/RecordDetail.vue`（错题详情，teacher + assistant 共用版本） |
+| composable | `useStudentContext.ts` | `@shared/composables/useStudentContext`（由 useAuth provide） |
+| composable | `useToast.ts` / `useLazyImage.ts` | `@shared/composables/*`（三端字节级一致已合并） |
+| utils | `url.ts` | `@shared/utils/url`（`apiUrl` / `resolveImageUrl`） |
+| utils | `record.ts` | `@shared/utils/record`（`getSubjectClass` / `formatTime` / `formatDateTime`） |
 
 ---
 
@@ -308,7 +314,7 @@ Teacher Portal 与 User Portal 共用同一套 CSS 自定义属性命名，以�
 ### 统一规则
 
 - 所有组件样式优先使用上述 CSS 变量，禁止在业务组件中直接写死色值（图片预览、视频播放器等全屏深色遮罩除外）。
-- 共享组件（BrandHeader、BaseDrawer、CloseButton、ConfirmDialog、ImagePreview、LoginDialog、RecordCard、RecordList、StudentSelector、ToastDisplay）在两个门户中保持结构、间距、动画一致，仅色板取值不同。
+- 共享组件（见 `FrontendShared.md` 清单，含 `BrandHeader`/`BaseDrawer`/`CloseButton`/`ConfirmDialog`/`ImagePreview`/`LoginDialog`/`StudentSelector`/`ToastDisplay`/`ReviewDetail`/`RecordDetail`/`EmptyState`/`SkeletonCard` 等）在三端门户中保持结构、间距、动画一致，仅色板取值不同。`RecordCard`/`RecordList` 因业务差异过大保留 Portal 本地。
 - 状态标签、按钮、卡片等交互元素的 hover / active / disabled 态必须使用变量，或 `rgba(..., 0.x)` / `color-mix(in srgb, var(--color-xxx) N%, transparent)` 形式，保持透明度一致。
 - 动画时长统一为 `0.2s`（微交互）、`0.3s`（通用过渡）、`0.35s`（页面/列表过渡）、`0.4s`（模态/抽屉入场）、`0.5s`（抽屉展开）。
 - 所有 `border-radius` 必须使用 `--radius-sm` / `--radius-md` / `--radius-lg` / `--radius-xl` / `--radius-full` 变量，禁止在业务组件中直接写死 `8px` / `12px` / `16px` / `20px`；组件级非标准圆角（如 `6px` / `10px` / `14px` / `50%` 等）可保留。

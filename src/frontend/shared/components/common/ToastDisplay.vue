@@ -15,7 +15,7 @@
 </template>
 
 <script setup lang="ts">
-import { useToast } from '@/composables/useToast'
+import { useToast } from '@shared/composables/useToast'
 
 const { toastVisible, toastMessage, toastType } = useToast()
 </script>

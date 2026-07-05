@@ -31,17 +31,36 @@
 - **页脚差异**：student 显示"未注册手机号将自动创建账户 + 用户协议/隐私政策链接"；teacher/assistant 显示"X 师账号需由管理员开通权限 + 未注册手机号将自动创建账户"，通过 `v-if/v-else` 按 role 渲染。
 - **CSS 合并**：`.context-tip` 统一使用 `var(--radius-sm)`（user_portal 原值）；`.login-footer-text a` 链接样式保留（仅 student 页脚含 `<a>`，对 teacher/assistant 无影响）。
 
-### data/（B 级，功能开关 props）
+### data/（B 级及以上，已全部抽取完成）
 
-> 三端实现调研结论：teacher_portal 与 assistant_portal 在所有 B 级组件上字节级相同；差异完全来自 user_portal 端的扩展功能。
+> 三端实现调研结论：teacher_portal 与 assistant_portal 在所有 B 级组件上字节级相同；差异完全来自 user_portal 端的扩展功能。所有 data/ 组件均已抽取至共享路径，三端本地副本已删除。
 
-| 组件 | 路径 | props/slots | 用途 | 抽取优先级 |
-|------|------|-------------|------|-----------|
-| `ImagePreview.vue` | `data/ImagePreview.vue` | `visible: boolean`、`imageUrls: string[]`、`thumbnailUrls?: string[]`、`initialIndex?: number`；emits `update:visible`、`update:index` | 图片预览（全屏）；`thumbnailUrls` 缺省时降级为单图模式，传入时启用缩略图渐进加载 | 高（可直接抽取） |
-| `EmptyState.vue` | `data/EmptyState.vue` | `icon?: 'inbox' \| 'upload' \| 'search'`、`title: string`、`description?: string`、`actionText?: string`；emits `action` | 空状态占位；`actionText` 非空时显示按钮；`icon: 'upload'` 仅 user_portal 使用 | 高（可直接抽取） |
-| `BaseDrawer.vue` | `data/BaseDrawer.vue` | `visible: boolean`、`maxWidth?: string`、`drawerClass?: string` + slots `#header` / `#default`；emits `close` | 抽屉容器；采用 teacher_portal/assistant_portal 版本（含 `immediate: true` watch + `onUnmounted` `closeModal` 健壮性补丁） | 高（可直接抽取） |
-| `StudentSelector.vue` | — | 三端模板字节级相同，仅 1 处计算属性差异（user_portal 依赖 `defaultStudentId`，teacher/assistant 依赖 `selectedStudent.value?.isDefault`） | 学生选择器 | 中（需先抽 `useStudentContext` composable，与 C/D 级一并处理） |
-| `RecordCard.vue` | — | user_portal 有 task 分支/processing 徽章/3 个 action 按钮；teacher/assistant 字节级相同但依赖 `useReanalyzePolling`；状态文案与 `RecordItem` 类型字段不同 | 错题/上传记录卡片 | 低（建议保留 Portal 本地，差异过大；如需收敛仅抽取 teacher/assistant 同版本） |
+| 组件 | 路径 | props / emits | 用途 | 抽取批次 |
+|------|------|---------------|------|---------|
+| `ImagePreview.vue` | `data/ImagePreview.vue` | props: `visible?: boolean`（默认 false）、`imageUrls?: string[]`（默认 []）、`thumbnailUrls?: string[]`（默认 []）、`initialIndex?: number`（默认 0）；emits: `update:visible`、`update:index` | 图片预览（全屏）；`thumbnailUrls` 缺省时降级为单图模式，传入时启用缩略图渐进加载 | B 级第一批 |
+| `EmptyState.vue` | `data/EmptyState.vue` | props: `icon?: 'inbox' \| 'upload' \| 'search'`、`title: string`、`description?: string`、`actionText?: string`；emits: `action` | 空状态占位；`actionText` 非空时显示按钮；`icon: 'upload'` 仅 user_portal 使用 | B 级第一批 |
+| `BaseDrawer.vue` | `data/BaseDrawer.vue` | props: `visible: boolean`、`maxWidth?: string`、`drawerClass?: string`；slots: `#header` / `#default`；emits: `close` | 抽屉容器；采用 teacher_portal/assistant_portal 版本（含 `immediate: true` watch + `onUnmounted` `closeModal` 健壮性补丁） | B 级第一批 |
+| `StudentSelector.vue` | `data/StudentSelector.vue` | props: 无；emits: `confirm: [student: SharedStudent]`、`cancel: []` | 学生选择器；三端模板字节级相同，`showSetDefaultAction` 计算属性统一为合并判断 | B 级第二批（随 C/D 级第一批） |
+| `ReviewDetail.vue` | `data/ReviewDetail.vue` | props: `visible: boolean`、`itemId: string \| null`；emits: `close`、`reviewed`、`reanalyzed` | 待审核记录详情（teacher + assistant 共用，user 无此业务）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
+| `AppendImages.vue` | `data/AppendImages.vue` | props: `visible: boolean`、`recordId: string`；emits: `close`、`appended` | 追加图片（user + assistant 共用，teacher 无此业务）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
+| `RecordDetail.vue` | `data/RecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`；emits: `close`、`open-preview`、`reanalyzed` | 错题详情（teacher + assistant 共用；user_portal 保留本地版本，业务差异过大）；学生 ID 来源 `useStudentContext().currentStudentId` | C/D 级第一批 |
+| `UploadZone.vue` | `data/UploadZone.vue` | props: `studentSelectionMode: 'selector' \| 'manual-input'`（默认 `'selector'`）；emits: `upload-success`、`need-select-student`（仅 selector 模式）、`view-record-list` | 图片上传区；selector 模式（user/assistant）通过 StudentSelector 选人，manual-input 模式作为死代码保留 | C/D 级第二批 |
+| `UploadRecordDetail.vue` | `data/UploadRecordDetail.vue` | props: `visible: boolean`、`record: RecordItem \| null`、`detailData`、`loading: boolean`、`showDelete: boolean`；emits: `close`、`delete-image`、`delete-record`、`open-preview`、`images-appended`、`resubmitted` | 上传记录详情（user + assistant 共用）；学生 ID 来源 `useStudentContext().currentStudentId`；空学生 ID 时 toast 提示并终止请求 | C/D 级第三批 |
+
+### composables/
+
+| 文件 | 路径 | 用途 |
+|------|------|------|
+| `useStudentContext.ts` | `composables/useStudentContext.ts` | provide/inject 模式暴露 `currentStudentId` / `currentStudentIsDefault` / `students` / `selectedStudent` 等；三端 useAuth 内部 provide，共享组件通过 `useStudentContext()` inject 使用 |
+| `useToast.ts` | `composables/useToast.ts` | 全局单例 Toast 状态（`toastVisible` / `toastMessage` / `toastType` ref + `showToast(message, type?, duration?)` 函数）；三端原 `composables/useToast.ts` 字节级一致，已合并为共享版本，由 `ToastDisplay.vue` 与共享业务组件共用 |
+| `useLazyImage.ts` | `composables/useLazyImage.ts` | 基于 IntersectionObserver 的图片懒加载 hook；导出 `useLazyImage(containerRef, options?)` 返回 `{ state: { shouldLoad, loading, loaded, errored }, onLoad, onError }`；三端原 `composables/useLazyImage.ts` 字节级一致（101 行），已合并为共享版本，由三端 `RecordCard.vue` 共用 |
+
+### utils/
+
+| 文件 | 路径 | 导出 | 用途 |
+|------|------|------|------|
+| `url.ts` | `utils/url.ts` | `apiUrl(path: string): string`、`resolveImageUrl(url: string \| undefined \| null): string \| undefined` | BASE_URL 拼接与 `/api/` 路径重映射；teacher_portal + assistant_portal 共用（user_portal 因 `BASE_URL='/'` 不需此工具） |
+| `record.ts` | `utils/record.ts` | `getSubjectClass(subject: string): string`、`formatTime(dateStr: string): string`、`formatDateTime(dateStr: string): string` | 学科 CSS class 映射 + 时间格式化（今天/昨天/N天前/月日 时分）；三端共有函数抽取为共享版本。teacher_portal + assistant_portal 删除本地 `utils/record.ts` 全部引用 `@shared/utils/record`；user_portal 本地 `utils/record.ts` 仅 re-export 共享部分并保留 5 个 user 独有函数（`getScoreStatusClass` / `getScoreStatusText` / `getScoreRingOffset` / `getTaskEmoji` / `getTaskTypeLabel`） |
 
 #### B 级第一批抽取范围
 
@@ -116,7 +135,14 @@ import LoginDialog from '@shared/components/common/LoginDialog.vue'
 
 ```ts
 import type { InjectionKey, Ref, ComputedRef } from 'vue'
-import type { Student } from '@/types' // 各 Portal 本地类型
+import { inject } from 'vue'
+
+// 共享 Student 接口（最小集合，各 Portal 本地 Student 类型应 extends 此接口）
+export interface SharedStudent {
+  id: string
+  name: string
+  isDefault?: boolean
+}
 
 export interface StudentContext {
   // 统一学生 ID（三端均取 selectedStudent.value?.id）
@@ -124,12 +150,12 @@ export interface StudentContext {
   // 当前选中学生是否为 default（统一三端语义）
   currentStudentIsDefault: ComputedRef<boolean>
   // StudentSelector 需要的完整字段
-  students: Ref<Student[]>
-  selectedStudent: Ref<Student | null>
+  students: Ref<SharedStudent[]>
+  selectedStudent: Ref<SharedStudent | null>
   defaultStudentId: Ref<string | null>
   showStudentSelector: Ref<boolean>
   closeStudentSelector: () => void
-  selectStudent: (s: Student) => void
+  selectStudent: (s: SharedStudent) => void
   setDefaultStudent: (id: string | null) => Promise<void>
 }
 
@@ -141,6 +167,8 @@ export function useStudentContext(): StudentContext {
   return ctx
 }
 ```
+
+> 注：共享 `SharedStudent` 仅包含最小字段（`id`/`name`/`isDefault?`），不依赖各 Portal 本地 Student 类型的扩展字段（如 `taskType`/`returnReason`/`homeworkInfo`/`subjectName`）。各 Portal 的 useAuth 通过 `as unknown as Ref<SharedStudent[]>` 类型断言桥接本地 Student 类型与共享最小接口。
 
 ### 各 Portal 适配方式
 

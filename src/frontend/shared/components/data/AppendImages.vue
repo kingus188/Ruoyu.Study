@@ -76,7 +76,7 @@
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useStudentContext } from '@shared/composables/useStudentContext'
-import { useToast } from '@/composables/useToast'
+import { useToast } from '@shared/composables/useToast'
 import { computeImageHashes } from '@/composables/useImageFingerprint'
 import PreviewGrid from '@/components/PreviewGrid.vue'
 import type { ImageItem } from '@/components/PreviewGrid.vue'

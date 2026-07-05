@@ -9,7 +9,7 @@ export interface SharedStudent {
 }
 
 export interface StudentContext {
-  // 统一学生 ID（user/teacher 取 selectedStudent.value?.id，assistant 取 targetStudentId.value）
+  // 统一学生 ID（三端均取 selectedStudent.value?.id）
   currentStudentId: ComputedRef<string | null>
   // 当前选中学生是否为 default（统一三端语义）
   currentStudentIsDefault: ComputedRef<boolean>

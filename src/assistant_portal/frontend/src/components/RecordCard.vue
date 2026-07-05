@@ -70,9 +70,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { RecordItem, ReanalyzeJobUiStatus } from '@/types'
-import { formatTime, getSubjectClass } from '@/utils/record'
+import { formatTime, getSubjectClass } from '@shared/utils/record'
 import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
-import { useLazyImage } from '@/composables/useLazyImage'
+import { useLazyImage } from '@shared/composables/useLazyImage'
 
 const props = defineProps<{
   record: RecordItem

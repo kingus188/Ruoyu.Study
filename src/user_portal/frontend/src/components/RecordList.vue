@@ -208,7 +208,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
-import { useToast } from '@/composables/useToast'
+import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordCard from './RecordCard.vue'

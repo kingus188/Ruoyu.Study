@@ -103,7 +103,7 @@
 import { computed, ref } from 'vue'
 import type { RecordItem } from '@/types'
 import { formatTime, getSubjectClass, getTaskEmoji, getTaskTypeLabel } from '@/utils/record'
-import { useLazyImage } from '@/composables/useLazyImage'
+import { useLazyImage } from '@shared/composables/useLazyImage'
 
 const props = defineProps<{
   record: RecordItem

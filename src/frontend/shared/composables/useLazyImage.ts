@@ -27,7 +27,7 @@ export interface LazyImageOptions {
  * </template>
  *
  * <script setup lang="ts">
- * import { useLazyImage } from '@/composables/useLazyImage'
+ * import { useLazyImage } from '@shared/composables/useLazyImage'
  * const containerRef = ref<HTMLElement | null>(null)
  * const { state, onLoad, onError } = useLazyImage(containerRef)
  * </script>
