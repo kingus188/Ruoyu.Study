@@ -55,23 +55,24 @@
 
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
-import { useAuth } from '@/composables/useAuth'
-import type { Student } from '@/types'
+import { useStudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 
 const emit = defineEmits<{
-  confirm: [student: Student]
+  confirm: [student: SharedStudent]
   cancel: []
 }>()
 
-const { students, selectedStudent, defaultStudentId, showStudentSelector, closeStudentSelector, selectStudent, setDefaultStudent } = useAuth()
+const { students, selectedStudent, defaultStudentId, showStudentSelector, closeStudentSelector, selectStudent, setDefaultStudent } = useStudentContext()
 
 const selectedId = ref<string | null>(null)
 
+// 统一三端判断：当前选中 ≠ default OR 当前选中非 isDefault（合并 user_portal 与 teacher/assistant 逻辑）
 const showSetDefaultAction = computed(() => {
   if (!selectedId.value) return false
   return selectedId.value !== defaultStudentId.value
+    || !selectedStudent.value?.isDefault
 })
 
 const sortedStudents = computed(() => {
@@ -90,7 +91,7 @@ watch(showStudentSelector, (newVal) => {
   }
 })
 
-const handleSelect = (student: Student) => {
+const handleSelect = (student: SharedStudent) => {
   selectedId.value = student.id
 }
 
@@ -119,11 +120,13 @@ const getAvatarText = (name: string): string => {
   return name.slice(0, 1)
 }
 
-const formatMeta = (student: Student): string => {
+const formatMeta = (student: SharedStudent): string => {
   const parts = []
-  if (student.gradeName) parts.push(student.gradeName)
-  else if (student.grade) parts.push(student.grade)
-  if (student.school) parts.push(student.school)
+  // 兼容各 Portal Student 扩展字段（gradeName/grade/school），通过 as any 访问
+  const ext = student as unknown as { gradeName?: string; grade?: string; school?: string }
+  if (ext.gradeName) parts.push(ext.gradeName)
+  else if (ext.grade) parts.push(ext.grade)
+  if (ext.school) parts.push(ext.school)
   return parts.join(' · ') || '暂无信息'
 }
 </script>

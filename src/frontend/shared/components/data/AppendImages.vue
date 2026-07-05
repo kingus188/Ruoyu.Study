@@ -75,10 +75,11 @@
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useAuth } from '@/composables/useAuth'
+import { useStudentContext } from '@shared/composables/useStudentContext'
 import { useToast } from '@/composables/useToast'
 import { computeImageHashes } from '@/composables/useImageFingerprint'
-import PreviewGrid from './PreviewGrid.vue'
-import type { ImageItem } from './PreviewGrid.vue'
+import PreviewGrid from '@/components/PreviewGrid.vue'
+import type { ImageItem } from '@/components/PreviewGrid.vue'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 
@@ -93,7 +94,8 @@ const emit = defineEmits<{
   'append-success': []
 }>()
 
-const { apiFetch, selectedStudent } = useAuth()
+const { apiFetch } = useAuth()
+const { currentStudentId } = useStudentContext()
 const { showToast } = useToast()
 
 const MAX_TOTAL = 9
@@ -200,7 +202,7 @@ const processFiles = async (files: File[]) => {
 const findItem = (id: string) => imageList.value.find(i => i.id === id)
 
 const checkDuplicates = async (items: ImageItem[]) => {
-  if (!selectedStudent.value?.id) {
+  if (!currentStudentId.value) {
     items.forEach(i => { if (findItem(i.id)) i.status = 'pending' })
     return
   }
@@ -225,7 +227,7 @@ const checkDuplicates = async (items: ImageItem[]) => {
     const response = await apiFetch('/api/image/check-images', {
       method: 'POST',
       body: JSON.stringify({
-        studentId: selectedStudent.value.id,
+        studentId: currentStudentId.value,
         imageHashes: hashes,
       }),
     })
@@ -339,7 +341,7 @@ const startAppend = async () => {
     const appendResponse = await apiFetch(`/api/upload-record/${props.recordId}/append-images`, {
       method: 'POST',
       body: JSON.stringify({
-        studentId: selectedStudent.value?.id || '',
+        studentId: currentStudentId.value || '',
         partIds,
       }),
     })

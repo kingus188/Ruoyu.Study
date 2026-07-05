@@ -1,5 +1,7 @@
-import { ref } from 'vue'
+import { ref, provide, computed } from 'vue'
+import type { Ref } from 'vue'
 import type { TeacherUserInfo, Student, LoginCredentials, LoginResponse, JwtPayload } from '@/types'
+import { STUDENT_CONTEXT_KEY, type StudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
 
 const isLoggedIn = ref(false)
 const showLoginDialog = ref(false)
@@ -365,6 +367,20 @@ export function useAuth() {
     selectedSubject.value = subjectId
     saveTeacherData()
   }
+
+  // provide StudentContext for useStudentContext() consumers (StudentSelector / ReviewDetail / AppendImages / RecordDetail)
+  // 本地 Student 类型含 SharedStudent 全部字段（id/name/isDefault），通过 as unknown as 适配 Ref 不变性
+  provide(STUDENT_CONTEXT_KEY, {
+    currentStudentId: computed(() => selectedStudent.value?.id ?? null),
+    currentStudentIsDefault: computed(() => !!selectedStudent.value?.isDefault),
+    students: students as unknown as Ref<SharedStudent[]>,
+    selectedStudent: selectedStudent as unknown as Ref<SharedStudent | null>,
+    defaultStudentId,
+    showStudentSelector,
+    closeStudentSelector,
+    selectStudent: selectStudent as unknown as (s: SharedStudent) => void,
+    setDefaultStudent,
+  } satisfies StudentContext)
 
   return {
     isLoggedIn,

@@ -116,6 +116,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAuth } from '@/composables/useAuth'
+import { useStudentContext } from '@shared/composables/useStudentContext'
 import { useToast } from '@/composables/useToast'
 import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import type { RecordItem } from '@/types'
@@ -144,7 +145,8 @@ const thumbnailItems = ref<HTMLElement[]>([])
 const showReanalyzeModal = ref(false)
 const reanalyzeNote = ref('')
 const isReanalyzing = ref(false) // 仅用于"提交中"按钮转圈；不阻塞 UI
-const { apiFetch, selectedStudent } = useAuth()
+const { apiFetch } = useAuth()
+const { currentStudentId } = useStudentContext()
 const { showToast } = useToast()
 const { trackJob, loadActiveOnMount, onJobDone, getStatusForItem, clearTerminalStatusForItem } = useReanalyzePolling()
 
@@ -262,8 +264,8 @@ const handleReanalyze = async () => {
   isReanalyzing.value = true
   try {
     const params = new URLSearchParams()
-    if (selectedStudent.value?.id) {
-      params.append('studentId', selectedStudent.value.id)
+    if (currentStudentId.value) {
+      params.append('studentId', currentStudentId.value)
     }
     const response = await apiFetch(`/api/mistake/${displayRecord.value.id}/reanalyze?${params}`, {
       method: 'POST',

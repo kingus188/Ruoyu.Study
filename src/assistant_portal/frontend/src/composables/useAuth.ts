@@ -1,5 +1,7 @@
-import { ref } from 'vue'
+import { ref, provide, computed } from 'vue'
+import type { Ref } from 'vue'
 import type { AssistantUserInfo, Student, LoginCredentials, LoginResponse, JwtPayload } from '@/types'
+import { STUDENT_CONTEXT_KEY, type StudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
 
 const isLoggedIn = ref(false)
 const showLoginDialog = ref(false)
@@ -313,6 +315,21 @@ export function useAuth() {
     selectedSubject.value = subjectId
     saveAssistantData()
   }
+
+  // provide StudentContext for useStudentContext() consumers (StudentSelector / ReviewDetail / AppendImages / RecordDetail)
+  // assistant_portal: currentStudentId 取自 targetStudentId（手动输入），currentStudentIsDefault 始终 false
+  // students/selectedStudent 始终为空，selectStudent/setDefaultStudent 为空实现，保留以兼容 StudentSelector 引用
+  provide(STUDENT_CONTEXT_KEY, {
+    currentStudentId: computed(() => targetStudentId.value),
+    currentStudentIsDefault: computed(() => false),
+    students: students as unknown as Ref<SharedStudent[]>,
+    selectedStudent: selectedStudent as unknown as Ref<SharedStudent | null>,
+    defaultStudentId,
+    showStudentSelector,
+    closeStudentSelector,
+    selectStudent: selectStudent as unknown as (s: SharedStudent) => void,
+    setDefaultStudent,
+  } satisfies StudentContext)
 
   return {
     isLoggedIn,

@@ -239,7 +239,7 @@ import type { RecordItem } from '@/types'
 import { formatTime, formatDateTime, getScoreStatusClass, getScoreStatusText, getScoreRingOffset, getTaskEmoji, getTaskTypeLabel } from '@/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
-import AppendImages from './AppendImages.vue'
+import AppendImages from '@shared/components/data/AppendImages.vue'
 
 const props = defineProps<{
   visible: boolean

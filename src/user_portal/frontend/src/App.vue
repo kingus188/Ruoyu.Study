@@ -78,12 +78,12 @@
 
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
-import type { Student } from '@/types'
+import type { SharedStudent } from '@shared/composables/useStudentContext'
 import FloatingParticles from '@shared/components/common/FloatingParticles.vue'
 import BrandHeader from '@shared/components/common/BrandHeader.vue'
 import RecordList from './components/RecordList.vue'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
-import StudentSelector from './components/StudentSelector.vue'
+import StudentSelector from '@shared/components/data/StudentSelector.vue'
 import ToastDisplay from '@shared/components/common/ToastDisplay.vue'
 import { useAuth } from './composables/useAuth'
 
@@ -121,7 +121,7 @@ const dismissTip = () => {
   tipDismissed.value = true
 }
 
-const handleStudentSelected = (_student: Student) => {
+const handleStudentSelected = (_student: SharedStudent) => {
 }
 
 watch(isLoggedIn, (newVal) => {
