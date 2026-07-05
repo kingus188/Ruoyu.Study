@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 
 namespace AssistantWebApi.Models;
@@ -43,24 +42,6 @@ public class AssistantUserInfo
     public List<int> Subjects { get; set; } = [];
     public string SubjectsName { get; set; } = string.Empty;
     public bool HasSubjects => Subjects.Count > 0;
-}
-
-public class CallbackRequest
-{
-    [JsonPropertyName("user_id")]
-    public string UserId { get; set; } = string.Empty;
-}
-
-public class CallbackResponse
-{
-    [JsonPropertyName("roles")]
-    public List<string> Roles { get; set; } = [];
-
-    [JsonPropertyName("permissions")]
-    public List<string>? Permissions { get; set; }
-
-    [JsonPropertyName("custom_claims")]
-    public Dictionary<string, string>? CustomClaims { get; set; }
 }
 
 public class AddAssistantRequest
@@ -108,46 +89,5 @@ public record GatewayUserItem(
     string Phone,
     string DisplayName,
     bool IsActive);
-
-/// <summary>
-/// Identity HTTP POST /api/auth/token request body (OAuth2 grant_type mode).
-/// AppId/AppSecret are sent via X-Admin-AppId / X-Admin-AppSecret headers.
-/// </summary>
-public class IdentityTokenRequest
-{
-    public string GrantType { get; set; } = string.Empty;
-    public string? Phone { get; set; }
-    public string? Code { get; set; }
-    public string? RefreshToken { get; set; }
-}
-
-/// <summary>
-/// Identity HTTP POST /api/auth/token response body.
-/// </summary>
-public class IdentityTokenResponse
-{
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-    public string AccessToken { get; set; } = string.Empty;
-    public string RefreshToken { get; set; } = string.Empty;
-    public long ExpiresIn { get; set; }
-    public long ExpiresAt { get; set; }
-    public IdentityUserInfo? UserInfo { get; set; }
-}
-
-public class IdentityUserInfo
-{
-    public string UserId { get; set; } = string.Empty;
-    public string Username { get; set; } = string.Empty;
-    public string AuthMethod { get; set; } = string.Empty;
-    public List<string> Roles { get; set; } = new();
-    public List<string> Permissions { get; set; } = new();
-}
-
-public class IdentitySmsCodeResponse
-{
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-}
 
 public sealed record EnumOption(int Value, string Name, string DisplayName);

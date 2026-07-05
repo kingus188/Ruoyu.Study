@@ -191,3 +191,45 @@ public class EnumOptionsSettings
 3. **`StudentInfoFetcher` 使用 `DisplayNames`**：共享实现统一用 `GradeConstants.DisplayNames` 映射 GradeName。user_portal 原用 `Mappings.GradeToName`（行为与 `DisplayNames` 一致），三端行为一致。
 4. **teacher_portal UT 适配**：teacher_portal 使用直接构造 controller 的单元测试风格，`AuthControllerTests` 构造参数从 `StudentClient` 改为 `IStudentInfoFetcher`；`AdminControllerTests` 需构建 `ServiceProvider` 设置到 `HttpContext.RequestServices` 以满足基类的 `GetRequiredService<IConfiguration>()` 调用。
 5. **user_portal / assistant_portal UT 无需改动**：两端使用 `WebApplicationFactory` 集成测试，DI 自动注入 `IStudentInfoFetcher`（内部依赖被 mock 的 `StudentLearningGrpcServiceClient`），测试代码无需修改。
+
+## P1 完成状态
+
+### 已完成项
+
+| 项 | 状态 | 说明 |
+|------|------|------|
+| `IdentitySmsSettings` / `IdentitySmsResult` / `IdentitySmsCodeResponse` DTO | ✅ | 共享库 `Models/PortalAuthModels.cs` 新增 P1 DTO |
+| `IdentityTokenRequest` / `IdentityTokenResponse` / `IdentityUserInfo` DTO | ✅ | 共享库 record 类型 DTO，`IdentityTokenRequest` 为位置参数 record `(Phone, SmsCode, RefreshToken, ClientType)` |
+| `CallbackRequest` / `CallbackResponse` / `SsoRequest` / `CheckRoleRequest` DTO | ✅ | 共享库 SSO 相关 DTO |
+| `IIdentitySmsService` + `IdentitySmsService` | ✅ | 使用 `IHttpClientFactory` + `HttpRequestMessage` + 绝对 URL；异常和失败都返回 `IdentitySmsResult(false, "验证码发送失败")`，不抛异常 |
+| `IIdentityTokenExchange` + `IdentityTokenExchange` | ✅ | 根据 `SmsCode` 或 `RefreshToken` 是否非空决定请求体；HTTP 失败抛 `HttpRequestException`，业务失败 `Success=false` |
+| `IRoleStore` | ✅ | 接口含 `IsRoleByUserIdAsync` / `IsRoleByPhoneAsync` / `UpdateUserIdAsync` |
+| `PortalSsoControllerBase` | ✅ | 继承 `PortalAdminAuthControllerBase`，含 SSO/Callback 端点 + protected `CheckRoleCore()`；抽象属性 `Role`/`LocalStoragePrefix`/`DefaultOrigin`/`RoleFieldName`；用 `Dictionary<string, object?>` 构造动态字段名 |
+| teacher_portal `TeacherRoleStore` | ✅ | 包装 `TeacherDbService` |
+| assistant_portal `AssistantRoleStore` | ✅ | 包装 `AssistantDbService` |
+| 三端 Program.cs 注册 | ✅ | `IdentitySmsSettings` 配置 + `IIdentitySmsService` / `IIdentityTokenExchange` / `IRoleStore` 均已注册 |
+| user_portal AuthController 改造 | ✅ | 注入 `IIdentitySmsService` + `IIdentityTokenExchange`；`SendSmsCode` / `SmsLogin` 改用共享服务；保留 `CheckTeacher` / `GetTeacherPortalConfig`；不继承 SSO 基类 |
+| teacher_portal AuthController 改造 | ✅ | 继承 `PortalSsoControllerBase`；`SendSmsCode` / `SmsLogin` 改用共享服务；`CheckTeacher` 调用 `CheckRoleCore()`；删除本地 Sso/Callback/ValidateAdminRequest |
+| assistant_portal AuthController 改造 | ✅ | 继承 `PortalSsoControllerBase`；`SendSmsCode` / `SmsLogin` 改用共享服务；`CheckAssistant` 调用 `CheckRoleCore()`；删除本地 Sso/Callback/ValidateAdminRequest |
+| 三端 AuthModels.cs 清理 | ✅ | 删除本地 `CallbackRequest`/`CallbackResponse`/`IdentityTokenRequest`/`IdentityTokenResponse`/`IdentityUserInfo`/`IdentitySmsCodeResponse`（已由共享库提供） |
+| teacher_portal UT 适配 | ✅ | TestBase 添加 `IIdentitySmsService`/`IIdentityTokenExchange`/`IRoleStore` mock；AuthControllerTests 重写适配新构造函数和异步 `CheckRoleCore`；SSO 测试设置 `HttpContext.RequestServices` |
+| assistant_portal UT 适配 | ✅ | WebApplicationFactory 集成测试自动注入新服务；测试文件添加 `using Ruoyu.Study.PortalAuthBff.Shared.Models;` |
+
+### 构建与 UT 结果
+
+| 项目 | 构建 | UT |
+|------|------|-----|
+| PortalAuthBff.Shared | ✅ 0 错误 | 无独立测试项目 |
+| user_portal | ✅ 0 错误 | 97 通过 / 1 失败（预存：`SendSmsCode_WithValidPhone_ReturnsSuccess` 未设置 Identity HTTP mock，与本次改动无关） |
+| teacher_portal | ✅ 0 错误 | 55 通过 / 0 失败 |
+| assistant_portal | ✅ 0 错误 | 114 通过 / 0 失败 |
+
+### 设计决策
+
+1. **user_portal 不继承 PortalSsoControllerBase**：user_portal 无 SSO/Callback 业务，仅注入 `IIdentitySmsService` 和 `IIdentityTokenExchange`。保留 `CheckTeacher`（学生侧反向查询教师身份）和 `GetTeacherPortalConfig`（SSO 跳转入口）作为本地业务。
+2. **路由继承处理**：基类 Sso/Callback 用相对路由 `[HttpPost("sso")]` / `[HttpPost("callback")]`，子类不重复声明；`CheckRoleCore` 为 protected 无路由，子类用 `[HttpGet("check-teacher")]` / `[HttpGet("check-assistant")]` 调用。
+3. **动态字段名**：基类用 `Dictionary<string, object?>` 构造 `isTeacher`/`isAssistant` 字段名，避免硬编码。
+4. **HttpClient 模式统一**：user_portal 原用 `DefaultRequestHeaders` 模式，已统一改为共享服务内部的 `HttpRequestMessage` + 绝对 URL 模式（teacher/assistant 现状）。
+5. **teacher_portal UT SSO 测试适配**：基类 `Sso()` 通过 `HttpContext.RequestServices.GetRequiredService<IConfiguration>()` 读取配置，SSO 测试需构建 `ServiceProvider` 设置到 `HttpContext.RequestServices`。
+6. **user_portal / assistant_portal UT 适配**：两端使用 `WebApplicationFactory` 集成测试，DI 自动注入新共享服务；assistant_portal 测试文件添加 `using Ruoyu.Study.PortalAuthBff.Shared.Models;` 以引用被移至共享库的 DTO。
+7. **三端 AuthModels.cs 清理**：删除本地重复 DTO 定义（`IdentityTokenRequest`/`IdentityTokenResponse`/`IdentityUserInfo`/`IdentitySmsCodeResponse`/`CallbackRequest`/`CallbackResponse`），统一由共享库提供。`IdentityTokenRequest` 从 class 改为 record，object initializer 仍兼容。

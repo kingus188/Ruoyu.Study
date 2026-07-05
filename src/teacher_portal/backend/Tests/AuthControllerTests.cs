@@ -2,11 +2,13 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Primitives;
 using System.Security.Claims;
 using Xunit;
 using Moq;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using TeacherWebApi.Controllers;
 using TeacherWebApi.Models;
 using Ruoyu.Study.Student.Contract.Protos;
@@ -20,10 +22,11 @@ public class AuthControllerTests : TestBase
     public AuthControllerTests()
     {
         _controller = new AuthController(
-            _mockHttpClientFactory.Object,
+            _mockSmsService.Object,
+            _mockTokenExchange.Object,
+            _mockRoleStore.Object,
             _mockStudentInfoFetcher.Object,
             _mockTeacherDbService.Object,
-            _mockConfiguration.Object,
             _mockAuthLogger.Object
         );
         SetupControllerContext();
@@ -60,15 +63,33 @@ public class AuthControllerTests : TestBase
         };
     }
 
-    private void SetupHttpContextWithQueryAndHeaders(Dictionary<string, string> queryParams, Dictionary<string, string> headers)
+    private void SetupHttpContextWithRequestServices(
+        Dictionary<string, string>? query = null,
+        Dictionary<string, string>? headers = null,
+        IConfiguration? configuration = null)
     {
-        var httpContext = new DefaultHttpContext();
-        var queryCollection = new QueryCollection(
-            queryParams.ToDictionary(k => k.Key, v => new StringValues(v.Value))
-        );
-        httpContext.Request.Query = queryCollection;
-        foreach (var header in headers)
-            httpContext.Request.Headers[header.Key] = header.Value;
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(configuration ?? _mockConfiguration.Object);
+        var serviceProvider = services.BuildServiceProvider();
+
+        var httpContext = new DefaultHttpContext
+        {
+            RequestServices = serviceProvider
+        };
+
+        if (query != null)
+        {
+            var queryCollection = new QueryCollection(
+                query.ToDictionary(k => k.Key, v => new StringValues(v.Value))
+            );
+            httpContext.Request.Query = queryCollection;
+        }
+
+        if (headers != null)
+        {
+            foreach (var header in headers)
+                httpContext.Request.Headers[header.Key] = header.Value;
+        }
 
         _controller.ControllerContext = new ControllerContext
         {
@@ -117,13 +138,30 @@ public class AuthControllerTests : TestBase
         };
     }
 
-    // ========== Existing tests ==========
+    private void SetupTokenExchangeSuccess(IdentityTokenResponse response)
+    {
+        _mockTokenExchange
+            .Setup(x => x.ExchangeAsync(It.IsAny<IdentityTokenRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(response);
+    }
+
+    private void SetupTokenExchangeFailure(HttpRequestException ex)
+    {
+        _mockTokenExchange
+            .Setup(x => x.ExchangeAsync(It.IsAny<IdentityTokenRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(ex);
+    }
+
+    // ========== SendSmsCode tests ==========
 
     [Fact]
     public async Task SendSmsCode_WithValidPhone_ShouldReturnSuccess()
     {
         // Arrange
         var request = new SmsSendCodeRequest { Phone = "13800138000" };
+        _mockSmsService
+            .Setup(s => s.SendAsync(request.Phone, "teacher", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new IdentitySmsResult(true));
 
         // Act
         var result = await _controller.SendSmsCode(request) as OkObjectResult;
@@ -148,6 +186,22 @@ public class AuthControllerTests : TestBase
     }
 
     [Fact]
+    public async Task SendSmsCode_WithInvalidPhoneLength_ShouldReturnBadRequest()
+    {
+        // Arrange
+        var shortRequest = new SmsSendCodeRequest { Phone = "12345" };
+
+        // Act
+        var result = await _controller.SendSmsCode(shortRequest) as BadRequestObjectResult;
+
+        // Assert
+        result.Should().NotBeNull();
+        result.StatusCode.Should().Be(400);
+    }
+
+    // ========== SmsLogin tests ==========
+
+    [Fact]
     public async Task SmsLogin_WithEmptyPhoneOrCode_ShouldReturnBadRequest()
     {
         // Arrange
@@ -160,8 +214,6 @@ public class AuthControllerTests : TestBase
         result.Should().NotBeNull();
         result.StatusCode.Should().Be(400);
     }
-
-    // ========== SmsLogin missing tests ==========
 
     [Fact]
     public async Task SmsLogin_WithNonTeacherPhone_ShouldReturnNoPermission()
@@ -188,9 +240,7 @@ public class AuthControllerTests : TestBase
         // Arrange
         var request = new SmsLoginRequest { Phone = "13800138000", Code = "1234" };
         _mockTeacherDbService.Setup(s => s.IsTeacherByPhone("13800138000")).Returns(true);
-        _mockConfiguration.Setup(c => c["IdentityService:AppId"]).Returns("test-app-id");
-        _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
-        SetupIdentityHttpFailure(System.Net.HttpStatusCode.ServiceUnavailable);
+        SetupTokenExchangeFailure(new HttpRequestException("Connection refused"));
 
         // Act
         var result = await _controller.SmsLogin(request, CancellationToken.None) as StatusCodeResult;
@@ -206,11 +256,9 @@ public class AuthControllerTests : TestBase
         // Arrange
         var request = new SmsLoginRequest { Phone = "13800138000", Code = "1234" };
         _mockTeacherDbService.Setup(s => s.IsTeacherByPhone("13800138000")).Returns(true);
-        _mockConfiguration.Setup(c => c["IdentityService:AppId"]).Returns("test-app-id");
-        _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
 
         var tokenResponse = CreateSuccessfulTokenResponse(roles: new[] { "student" });
-        SetupIdentityHttpSuccess(tokenResponse);
+        SetupTokenExchangeSuccess(tokenResponse);
 
         // Act
         var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
@@ -230,11 +278,9 @@ public class AuthControllerTests : TestBase
         // Arrange
         var request = new SmsLoginRequest { Phone = "13800138000", Code = "1234" };
         _mockTeacherDbService.Setup(s => s.IsTeacherByPhone("13800138000")).Returns(true);
-        _mockConfiguration.Setup(c => c["IdentityService:AppId"]).Returns("test-app-id");
-        _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
 
         var tokenResponse = CreateSuccessfulTokenResponse(userId: "user-456", roles: new[] { "teacher" });
-        SetupIdentityHttpSuccess(tokenResponse);
+        SetupTokenExchangeSuccess(tokenResponse);
 
         _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-456")).Returns(new List<int> { 1, 2 });
 
@@ -256,11 +302,9 @@ public class AuthControllerTests : TestBase
         // Arrange
         var request = new SmsLoginRequest { Phone = "13800138000", Code = "1234" };
         _mockTeacherDbService.Setup(s => s.IsTeacherByPhone("13800138000")).Returns(true);
-        _mockConfiguration.Setup(c => c["IdentityService:AppId"]).Returns("test-app-id");
-        _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
 
         var tokenResponse = CreateSuccessfulTokenResponse(roles: new[] { "teacher" });
-        SetupIdentityHttpSuccess(tokenResponse);
+        SetupTokenExchangeSuccess(tokenResponse);
 
         _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-123")).Returns(new List<int> { 1 });
 
@@ -285,8 +329,6 @@ public class AuthControllerTests : TestBase
         // Arrange
         var request = new SmsLoginRequest { Phone = "13800138000", Code = "1234" };
         _mockTeacherDbService.Setup(s => s.IsTeacherByPhone("13800138000")).Returns(true);
-        _mockConfiguration.Setup(c => c["IdentityService:AppId"]).Returns("test-app-id");
-        _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
 
         var tokenResponse = CreateSuccessfulTokenResponse(
             userId: "user-789",
@@ -294,7 +336,7 @@ public class AuthControllerTests : TestBase
             roles: new[] { "teacher" },
             accessToken: "at-123",
             refreshToken: "rt-456");
-        SetupIdentityHttpSuccess(tokenResponse);
+        SetupTokenExchangeSuccess(tokenResponse);
 
         _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-789")).Returns(new List<int> { 1, 2 });
 
@@ -325,28 +367,100 @@ public class AuthControllerTests : TestBase
         response.UserInfo.Subjects.Should().BeEquivalentTo(new List<int> { 1, 2 });
     }
 
+    [Fact]
+    public async Task SmsLogin_WithUnsuccessfulTokenResponse_ShouldReturnFailure()
+    {
+        // Arrange
+        var request = new SmsLoginRequest { Phone = "13800138000", Code = "1234" };
+        _mockTeacherDbService.Setup(s => s.IsTeacherByPhone("13800138000")).Returns(true);
+
+        var tokenResponse = new IdentityTokenResponse
+        {
+            Success = false,
+            Message = "验证码错误"
+        };
+        SetupTokenExchangeSuccess(tokenResponse);
+
+        // Act
+        var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
+
+        // Assert
+        result.Should().NotBeNull();
+        var response = result.Value as TeacherLoginResponse;
+        response.Should().NotBeNull();
+        response.Success.Should().BeFalse();
+        response.Message.Should().Contain("验证码错误");
+    }
+
+    [Fact]
+    public async Task SmsLogin_WithStudents_ShouldReturnStudentInfo()
+    {
+        // Arrange
+        var request = new SmsLoginRequest { Phone = "13800138000", Code = "1234" };
+        _mockTeacherDbService.Setup(s => s.IsTeacherByPhone("13800138000")).Returns(true);
+
+        var tokenResponse = CreateSuccessfulTokenResponse(userId: "user-student-test", roles: new[] { "teacher" });
+        SetupTokenExchangeSuccess(tokenResponse);
+
+        _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-student-test")).Returns(new List<int> { 1 });
+
+        var students = new List<StudentInfo>
+        {
+            new() { Id = "student-1", Name = "Student A", Grade = (int)Grade.Middle1, GradeName = "初一", IsDefault = true },
+            new() { Id = "student-2", Name = "Student B", Grade = (int)Grade.Middle2, GradeName = "初二", IsDefault = false }
+        };
+        _mockStudentInfoFetcher
+            .Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(students);
+
+        // Act
+        var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
+
+        // Assert
+        result.Should().NotBeNull();
+        var response = result.Value as TeacherLoginResponse;
+        response.Should().NotBeNull();
+        response.Success.Should().BeTrue();
+        response.HasStudent.Should().BeTrue();
+        response.Students.Should().HaveCount(2);
+        response.Students[0].Name.Should().Be("Student A");
+        response.Students[1].Name.Should().Be("Student B");
+    }
+
     // ========== SsoLogin tests ==========
 
-    private void SetupSsoAllowedOrigins(string[] origins)
+    private IConfiguration BuildSsoConfiguration(string[]? origins = null, string? basePath = null)
     {
-        var configBuilder = new ConfigurationBuilder();
-        for (int i = 0; i < origins.Length; i++)
+        var configValues = new Dictionary<string, string?>();
+        if (origins != null)
         {
-            configBuilder.AddInMemoryCollection(new[] { new KeyValuePair<string, string?>($"Sso:AllowedOrigins:{i}", origins[i]) });
+            for (int i = 0; i < origins.Length; i++)
+            {
+                configValues[$"Sso:AllowedOrigins:{i}"] = origins[i];
+            }
         }
-        var config = configBuilder.Build();
-        _mockConfiguration.Setup(c => c.GetSection("Sso:AllowedOrigins")).Returns(config.GetSection("Sso:AllowedOrigins"));
+        if (basePath != null)
+        {
+            configValues["Deployment:BasePath"] = basePath;
+        }
+        return new ConfigurationBuilder().AddInMemoryCollection(configValues).Build();
     }
 
     [Fact]
     public async Task Sso_WithDisallowedOrigin_ShouldReturnForbid()
     {
         // Arrange
-        SetupSsoAllowedOrigins(new[] { "http://localhost:5173" });
+        var config = BuildSsoConfiguration(origins: new[] { "http://localhost:5173" }, basePath: "/");
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(config);
+        var sp = services.BuildServiceProvider();
 
-        SetupHttpContextWithForm(
-            new Dictionary<string, string> { { "refreshToken", "some-token" } },
-            origin: "http://evil-site.com");
+        var httpContext = new DefaultHttpContext { RequestServices = sp };
+        httpContext.Request.Form = new FormCollection(
+            new Dictionary<string, StringValues> { { "refreshToken", "some-token" } });
+        httpContext.Request.ContentType = "application/x-www-form-urlencoded";
+        httpContext.Request.Headers.Origin = "http://evil-site.com";
+        _controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
         // Act
         var result = await _controller.Sso(CancellationToken.None) as ForbidResult;
@@ -359,12 +473,17 @@ public class AuthControllerTests : TestBase
     public async Task Sso_WithMissingRefreshToken_ShouldReturnBadRequest()
     {
         // Arrange
-        SetupSsoAllowedOrigins(new[] { "http://localhost:5173" });
-        _mockConfiguration.Setup(c => c["Deployment:BasePath"]).Returns("/");
+        var config = BuildSsoConfiguration(origins: new[] { "http://localhost:5173" }, basePath: "/");
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(config);
+        var sp = services.BuildServiceProvider();
 
-        SetupHttpContextWithForm(
-            new Dictionary<string, string> { { "refreshToken", "" } },
-            origin: "http://localhost:5173");
+        var httpContext = new DefaultHttpContext { RequestServices = sp };
+        httpContext.Request.Form = new FormCollection(
+            new Dictionary<string, StringValues> { { "refreshToken", "" } });
+        httpContext.Request.ContentType = "application/x-www-form-urlencoded";
+        httpContext.Request.Headers.Origin = "http://localhost:5173";
+        _controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
         // Act
         var result = await _controller.Sso(CancellationToken.None) as BadRequestObjectResult;
@@ -378,14 +497,17 @@ public class AuthControllerTests : TestBase
     public async Task Sso_WithValidTokenAndTeacherRole_ShouldReturnHtml()
     {
         // Arrange
-        SetupSsoAllowedOrigins(new[] { "http://localhost:5173" });
-        _mockConfiguration.Setup(c => c["IdentityService:AppId"]).Returns("test-app-id");
-        _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
-        _mockConfiguration.Setup(c => c["Deployment:BasePath"]).Returns("/");
+        var config = BuildSsoConfiguration(origins: new[] { "http://localhost:5173" }, basePath: "/");
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(config);
+        var sp = services.BuildServiceProvider();
 
-        SetupHttpContextWithForm(
-            new Dictionary<string, string> { { "refreshToken", "valid-refresh-token" } },
-            origin: "http://localhost:5173");
+        var httpContext = new DefaultHttpContext { RequestServices = sp };
+        httpContext.Request.Form = new FormCollection(
+            new Dictionary<string, StringValues> { { "refreshToken", "valid-refresh-token" } });
+        httpContext.Request.ContentType = "application/x-www-form-urlencoded";
+        httpContext.Request.Headers.Origin = "http://localhost:5173";
+        _controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
         var tokenResponse = CreateSuccessfulTokenResponse(
             userId: "sso-user-1",
@@ -393,7 +515,7 @@ public class AuthControllerTests : TestBase
             roles: new[] { "teacher" },
             accessToken: "sso-access-token",
             refreshToken: "sso-new-refresh-token");
-        SetupIdentityHttpSuccess(tokenResponse);
+        SetupTokenExchangeSuccess(tokenResponse);
 
         // Act
         var result = await _controller.Sso(CancellationToken.None) as ContentResult;
@@ -411,17 +533,20 @@ public class AuthControllerTests : TestBase
     public async Task Sso_WithNonTeacherRole_ShouldReturnHtmlWithNoPermission()
     {
         // Arrange
-        SetupSsoAllowedOrigins(new[] { "http://localhost:5173" });
-        _mockConfiguration.Setup(c => c["IdentityService:AppId"]).Returns("test-app-id");
-        _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
-        _mockConfiguration.Setup(c => c["Deployment:BasePath"]).Returns("/");
+        var config = BuildSsoConfiguration(origins: new[] { "http://localhost:5173" }, basePath: "/");
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(config);
+        var sp = services.BuildServiceProvider();
 
-        SetupHttpContextWithForm(
-            new Dictionary<string, string> { { "refreshToken", "valid-refresh-token" } },
-            origin: "http://localhost:5173");
+        var httpContext = new DefaultHttpContext { RequestServices = sp };
+        httpContext.Request.Form = new FormCollection(
+            new Dictionary<string, StringValues> { { "refreshToken", "valid-refresh-token" } });
+        httpContext.Request.ContentType = "application/x-www-form-urlencoded";
+        httpContext.Request.Headers.Origin = "http://localhost:5173";
+        _controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
         var tokenResponse = CreateSuccessfulTokenResponse(roles: new[] { "student" });
-        SetupIdentityHttpSuccess(tokenResponse);
+        SetupTokenExchangeSuccess(tokenResponse);
 
         // Act
         var result = await _controller.Sso(CancellationToken.None) as ContentResult;
@@ -436,16 +561,19 @@ public class AuthControllerTests : TestBase
     public async Task Sso_WithIdentityError_ShouldReturnHtmlWithError()
     {
         // Arrange
-        SetupSsoAllowedOrigins(new[] { "http://localhost:5173" });
-        _mockConfiguration.Setup(c => c["IdentityService:AppId"]).Returns("test-app-id");
-        _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
-        _mockConfiguration.Setup(c => c["Deployment:BasePath"]).Returns("/");
+        var config = BuildSsoConfiguration(origins: new[] { "http://localhost:5173" }, basePath: "/");
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(config);
+        var sp = services.BuildServiceProvider();
 
-        SetupHttpContextWithForm(
-            new Dictionary<string, string> { { "refreshToken", "valid-refresh-token" } },
-            origin: "http://localhost:5173");
+        var httpContext = new DefaultHttpContext { RequestServices = sp };
+        httpContext.Request.Form = new FormCollection(
+            new Dictionary<string, StringValues> { { "refreshToken", "valid-refresh-token" } });
+        httpContext.Request.ContentType = "application/x-www-form-urlencoded";
+        httpContext.Request.Headers.Origin = "http://localhost:5173";
+        _controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
-        SetupIdentityHttpFailure(System.Net.HttpStatusCode.InternalServerError);
+        SetupTokenExchangeFailure(new HttpRequestException("Internal Server Error"));
 
         // Act
         var result = await _controller.Sso(CancellationToken.None) as ContentResult;
@@ -456,17 +584,51 @@ public class AuthControllerTests : TestBase
         result.Content.Should().Contain("sso=error");
     }
 
+    [Fact]
+    public async Task Sso_WithTokenExchangeFailure_ShouldReturnHtmlWithFailed()
+    {
+        // Arrange
+        var config = BuildSsoConfiguration(origins: new[] { "http://localhost:5173" }, basePath: "/");
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(config);
+        var sp = services.BuildServiceProvider();
+
+        var httpContext = new DefaultHttpContext { RequestServices = sp };
+        httpContext.Request.Form = new FormCollection(
+            new Dictionary<string, StringValues> { { "refreshToken", "valid-refresh-token" } });
+        httpContext.Request.ContentType = "application/x-www-form-urlencoded";
+        httpContext.Request.Headers.Origin = "http://localhost:5173";
+        _controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
+
+        var tokenResponse = new IdentityTokenResponse
+        {
+            Success = false,
+            Message = "Token expired"
+        };
+        SetupTokenExchangeSuccess(tokenResponse);
+
+        // Act
+        var result = await _controller.Sso(CancellationToken.None) as ContentResult;
+
+        // Assert
+        result.Should().NotBeNull();
+        result.ContentType.Should().Be("text/html");
+        result.Content.Should().Contain("sso=failed");
+    }
+
     // ========== IdentityCallback tests ==========
 
     [Fact]
-    public void Callback_WithTeacherUserId_ShouldReturnTeacherRole()
+    public async Task Callback_WithTeacherUserId_ShouldReturnTeacherRole()
     {
         // Arrange
         var request = new CallbackRequest { UserId = "teacher-user-1" };
-        _mockTeacherDbService.Setup(s => s.IsTeacherByUserId("teacher-user-1")).Returns(true);
+        _mockRoleStore
+            .Setup(s => s.IsRoleByUserIdAsync("teacher-user-1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
 
         // Act
-        var result = _controller.Callback(request) as OkObjectResult;
+        var result = await _controller.Callback(request) as OkObjectResult;
 
         // Assert
         result.Should().NotBeNull();
@@ -476,14 +638,16 @@ public class AuthControllerTests : TestBase
     }
 
     [Fact]
-    public void Callback_WithNonTeacherUserId_ShouldReturnEmptyRoles()
+    public async Task Callback_WithNonTeacherUserId_ShouldReturnEmptyRoles()
     {
         // Arrange
         var request = new CallbackRequest { UserId = "non-teacher-user" };
-        _mockTeacherDbService.Setup(s => s.IsTeacherByUserId("non-teacher-user")).Returns(false);
+        _mockRoleStore
+            .Setup(s => s.IsRoleByUserIdAsync("non-teacher-user", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
 
         // Act
-        var result = _controller.Callback(request) as OkObjectResult;
+        var result = await _controller.Callback(request) as OkObjectResult;
 
         // Assert
         result.Should().NotBeNull();
@@ -493,13 +657,13 @@ public class AuthControllerTests : TestBase
     }
 
     [Fact]
-    public void Callback_WithEmptyUserId_ShouldReturnEmptyRoles()
+    public async Task Callback_WithEmptyUserId_ShouldReturnEmptyRoles()
     {
         // Arrange
         var request = new CallbackRequest { UserId = "" };
 
         // Act
-        var result = _controller.Callback(request) as OkObjectResult;
+        var result = await _controller.Callback(request) as OkObjectResult;
 
         // Assert
         result.Should().NotBeNull();
@@ -511,40 +675,115 @@ public class AuthControllerTests : TestBase
     // ========== CheckTeacher tests ==========
 
     [Fact]
-    public void CheckTeacher_WithValidAdminKeyAndTeacherUserId_ShouldReturnTrue()
+    public async Task CheckTeacher_WithValidAdminKeyAndTeacherUserId_ShouldReturnTrue()
     {
         // Arrange
-        _mockConfiguration.Setup(c => c["Admin:ApiKey"]).Returns("valid-admin-key");
-        SetupHttpContextWithQueryAndHeaders(
-            new Dictionary<string, string> { { "userId", "teacher-user-1" } },
-            new Dictionary<string, string> { { "X-Admin-Key", "valid-admin-key" } });
-        _mockTeacherDbService.Setup(s => s.IsTeacherByUserId("teacher-user-1")).Returns(true);
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new[] { new KeyValuePair<string, string?>("Admin:ApiKey", "valid-admin-key") })
+            .Build();
+        SetupHttpContextWithRequestServices(
+            query: new Dictionary<string, string> { { "userId", "teacher-user-1" } },
+            headers: new Dictionary<string, string> { { "X-Admin-Key", "valid-admin-key" } },
+            configuration: config);
+        _mockRoleStore
+            .Setup(s => s.IsRoleByUserIdAsync("teacher-user-1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
 
         // Act
-        var result = _controller.CheckTeacher() as OkObjectResult;
+        var result = await _controller.CheckTeacher() as OkObjectResult;
 
         // Assert
         result.Should().NotBeNull();
-        var isTeacherProp = result.Value.GetType().GetProperty("isTeacher");
-        isTeacherProp.Should().NotBeNull();
-        ((bool)isTeacherProp.GetValue(result.Value)!).Should().BeTrue();
+        var payload = (Dictionary<string, object>)result.Value!;
+        ((bool)payload["isTeacher"]).Should().BeTrue();
     }
 
     [Fact]
-    public void CheckTeacher_WithInvalidAdminKey_ShouldReturn401()
+    public async Task CheckTeacher_WithInvalidAdminKey_ShouldReturn401()
     {
         // Arrange
-        _mockConfiguration.Setup(c => c["Admin:ApiKey"]).Returns("valid-admin-key");
-        SetupHttpContextWithQueryAndHeaders(
-            new Dictionary<string, string> { { "userId", "teacher-user-1" } },
-            new Dictionary<string, string> { { "X-Admin-Key", "wrong-key" } });
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new[] { new KeyValuePair<string, string?>("Admin:ApiKey", "valid-admin-key") })
+            .Build();
+        SetupHttpContextWithRequestServices(
+            query: new Dictionary<string, string> { { "userId", "teacher-user-1" } },
+            headers: new Dictionary<string, string> { { "X-Admin-Key", "wrong-key" } },
+            configuration: config);
 
         // Act
-        var result = _controller.CheckTeacher() as UnauthorizedResult;
+        var result = await _controller.CheckTeacher() as UnauthorizedResult;
 
         // Assert
         result.Should().NotBeNull();
         result.StatusCode.Should().Be(401);
+    }
+
+    [Fact]
+    public async Task CheckTeacher_WithNoAdminApiKey_ShouldReturn503()
+    {
+        // Arrange
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new[] { new KeyValuePair<string, string?>("Admin:ApiKey", "") })
+            .Build();
+        SetupHttpContextWithRequestServices(
+            query: new Dictionary<string, string> { { "userId", "teacher-user-1" } },
+            headers: new Dictionary<string, string>(),
+            configuration: config);
+
+        // Act
+        var result = await _controller.CheckTeacher() as StatusCodeResult;
+
+        // Assert
+        result.Should().NotBeNull();
+        result.StatusCode.Should().Be(503);
+    }
+
+    [Fact]
+    public async Task CheckTeacher_WithPhoneParam_ShouldCheckByPhone()
+    {
+        // Arrange
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new[] { new KeyValuePair<string, string?>("Admin:ApiKey", "valid-admin-key") })
+            .Build();
+        SetupHttpContextWithRequestServices(
+            query: new Dictionary<string, string> { { "phone", "13800138000" } },
+            headers: new Dictionary<string, string> { { "X-Admin-Key", "valid-admin-key" } },
+            configuration: config);
+        _mockRoleStore
+            .Setup(s => s.IsRoleByPhoneAsync("13800138000", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        // Act
+        var result = await _controller.CheckTeacher() as OkObjectResult;
+
+        // Assert
+        result.Should().NotBeNull();
+        var payload = (Dictionary<string, object>)result.Value!;
+        ((bool)payload["isTeacher"]).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CheckTeacher_WithNonTeacherUser_ShouldReturnFalse()
+    {
+        // Arrange
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new[] { new KeyValuePair<string, string?>("Admin:ApiKey", "valid-admin-key") })
+            .Build();
+        SetupHttpContextWithRequestServices(
+            query: new Dictionary<string, string> { { "userId", "non-teacher-user" } },
+            headers: new Dictionary<string, string> { { "X-Admin-Key", "valid-admin-key" } },
+            configuration: config);
+        _mockRoleStore
+            .Setup(s => s.IsRoleByUserIdAsync("non-teacher-user", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        // Act
+        var result = await _controller.CheckTeacher() as OkObjectResult;
+
+        // Assert
+        result.Should().NotBeNull();
+        var payload = (Dictionary<string, object>)result.Value!;
+        ((bool)payload["isTeacher"]).Should().BeFalse();
     }
 
     // ========== GetCurrentUser (Me) tests ==========
@@ -649,175 +888,6 @@ public class AuthControllerTests : TestBase
         response.HasStudent.Should().BeFalse();
         response.UserInfo.Should().NotBeNull();
         response.UserInfo.UserId.Should().Be("me-user-3");
-    }
-
-    // ========== Additional AuthController tests ==========
-
-    [Fact]
-    public async Task SmsLogin_WithUnsuccessfulTokenResponse_ShouldReturnFailure()
-    {
-        // Arrange
-        var request = new SmsLoginRequest { Phone = "13800138000", Code = "1234" };
-        _mockTeacherDbService.Setup(s => s.IsTeacherByPhone("13800138000")).Returns(true);
-        _mockConfiguration.Setup(c => c["IdentityService:AppId"]).Returns("test-app-id");
-        _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
-
-        var tokenResponse = new IdentityTokenResponse
-        {
-            Success = false,
-            Message = "验证码错误"
-        };
-        SetupIdentityHttpSuccess(tokenResponse);
-
-        // Act
-        var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
-
-        // Assert
-        result.Should().NotBeNull();
-        var response = result.Value as TeacherLoginResponse;
-        response.Should().NotBeNull();
-        response.Success.Should().BeFalse();
-        response.Message.Should().Contain("验证码错误");
-    }
-
-    [Fact]
-    public void CheckTeacher_WithNoAdminApiKey_ShouldReturn503()
-    {
-        // Arrange
-        _mockConfiguration.Setup(c => c["Admin:ApiKey"]).Returns(string.Empty);
-        SetupHttpContextWithQueryAndHeaders(
-            new Dictionary<string, string> { { "userId", "teacher-user-1" } },
-            new Dictionary<string, string>());
-
-        // Act
-        var result = _controller.CheckTeacher() as StatusCodeResult;
-
-        // Assert
-        result.Should().NotBeNull();
-        result.StatusCode.Should().Be(503);
-    }
-
-    [Fact]
-    public void CheckTeacher_WithPhoneParam_ShouldCheckByPhone()
-    {
-        // Arrange
-        _mockConfiguration.Setup(c => c["Admin:ApiKey"]).Returns("valid-admin-key");
-        SetupHttpContextWithQueryAndHeaders(
-            new Dictionary<string, string> { { "phone", "13800138000" } },
-            new Dictionary<string, string> { { "X-Admin-Key", "valid-admin-key" } });
-        _mockTeacherDbService.Setup(s => s.IsTeacherByPhone("13800138000")).Returns(true);
-
-        // Act
-        var result = _controller.CheckTeacher() as OkObjectResult;
-
-        // Assert
-        result.Should().NotBeNull();
-        var isTeacherProp = result.Value!.GetType().GetProperty("isTeacher");
-        isTeacherProp.Should().NotBeNull();
-        ((bool)isTeacherProp!.GetValue(result.Value)!).Should().BeTrue();
-    }
-
-    [Fact]
-    public void CheckTeacher_WithNonTeacherUser_ShouldReturnFalse()
-    {
-        // Arrange
-        _mockConfiguration.Setup(c => c["Admin:ApiKey"]).Returns("valid-admin-key");
-        SetupHttpContextWithQueryAndHeaders(
-            new Dictionary<string, string> { { "userId", "non-teacher-user" } },
-            new Dictionary<string, string> { { "X-Admin-Key", "valid-admin-key" } });
-        _mockTeacherDbService.Setup(s => s.IsTeacherByUserId("non-teacher-user")).Returns(false);
-
-        // Act
-        var result = _controller.CheckTeacher() as OkObjectResult;
-
-        // Assert
-        result.Should().NotBeNull();
-        var isTeacherProp = result.Value!.GetType().GetProperty("isTeacher");
-        isTeacherProp.Should().NotBeNull();
-        ((bool)isTeacherProp!.GetValue(result.Value)!).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task Sso_WithTokenExchangeFailure_ShouldReturnHtmlWithFailed()
-    {
-        // Arrange
-        SetupSsoAllowedOrigins(new[] { "http://localhost:5173" });
-        _mockConfiguration.Setup(c => c["IdentityService:AppId"]).Returns("test-app-id");
-        _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
-        _mockConfiguration.Setup(c => c["Deployment:BasePath"]).Returns("/");
-
-        SetupHttpContextWithForm(
-            new Dictionary<string, string> { { "refreshToken", "valid-refresh-token" } },
-            origin: "http://localhost:5173");
-
-        var tokenResponse = new IdentityTokenResponse
-        {
-            Success = false,
-            Message = "Token expired"
-        };
-        SetupIdentityHttpSuccess(tokenResponse);
-
-        // Act
-        var result = await _controller.Sso(CancellationToken.None) as ContentResult;
-
-        // Assert
-        result.Should().NotBeNull();
-        result.ContentType.Should().Be("text/html");
-        result.Content.Should().Contain("sso=failed");
-    }
-
-    [Fact]
-    public async Task SmsLogin_WithStudents_ShouldReturnStudentInfo()
-    {
-        // Arrange
-        var request = new SmsLoginRequest { Phone = "13800138000", Code = "1234" };
-        _mockTeacherDbService.Setup(s => s.IsTeacherByPhone("13800138000")).Returns(true);
-        _mockConfiguration.Setup(c => c["IdentityService:AppId"]).Returns("test-app-id");
-        _mockConfiguration.Setup(c => c["IdentityService:AppSecret"]).Returns("test-app-secret");
-
-        var tokenResponse = CreateSuccessfulTokenResponse(userId: "user-student-test", roles: new[] { "teacher" });
-        SetupIdentityHttpSuccess(tokenResponse);
-
-        _mockTeacherDbService.Setup(s => s.GetSubjectsByUserId("user-student-test")).Returns(new List<int> { 1 });
-
-        var students = new List<StudentInfo>
-        {
-            new() { Id = "student-1", Name = "Student A", Grade = (int)Grade.Middle1, GradeName = "初一", IsDefault = true },
-            new() { Id = "student-2", Name = "Student B", Grade = (int)Grade.Middle2, GradeName = "初二", IsDefault = false }
-        };
-        _mockStudentInfoFetcher
-            .Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(students);
-
-        // Act
-        var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
-
-        // Assert
-        result.Should().NotBeNull();
-        var response = result.Value as TeacherLoginResponse;
-        response.Should().NotBeNull();
-        response.Success.Should().BeTrue();
-        response.HasStudent.Should().BeTrue();
-        response.Students.Should().HaveCount(2);
-        response.Students[0].Name.Should().Be("Student A");
-        response.Students[1].Name.Should().Be("Student B");
-    }
-
-    [Fact]
-    public async Task SendSmsCode_WithInvalidPhoneLength_ShouldReturnBadRequest()
-    {
-        // Arrange
-        var request = new SmsSendCodeRequest { Phone = "12345678901" }; // 11 digits but not valid format
-        // Actually the controller only checks length == 11, so this should pass
-        // Let's test with a shorter phone
-        var shortRequest = new SmsSendCodeRequest { Phone = "12345" };
-
-        // Act
-        var result = await _controller.SendSmsCode(shortRequest) as BadRequestObjectResult;
-
-        // Assert
-        result.Should().NotBeNull();
-        result.StatusCode.Should().Be(400);
     }
 
     [Fact]

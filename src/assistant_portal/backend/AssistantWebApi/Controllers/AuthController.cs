@@ -1,8 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.MistakeReviewBff.Shared.Models;
+using Ruoyu.Study.PortalAuthBff.Shared.Controllers;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
-using System.Net.Http.Json;
 using System.Security.Claims;
 using AssistantWebApi.Database;
 using AssistantWebApi.Models;
@@ -11,25 +12,30 @@ namespace AssistantWebApi.Controllers;
 
 [Route("api/auth")]
 [ApiController]
-public class AuthController : ControllerBase
+public class AuthController : PortalSsoControllerBase
 {
-    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IIdentitySmsService _smsService;
     private readonly IStudentInfoFetcher _studentInfoFetcher;
     private readonly AssistantDbService _assistantDb;
-    private readonly IConfiguration _configuration;
     private readonly ILogger<AuthController> _logger;
 
+    protected override string Role => "assistant";
+    protected override string LocalStoragePrefix => "assistant";
+    protected override string DefaultOrigin => "http://localhost:5176";
+    protected override string RoleFieldName => "isAssistant";
+
     public AuthController(
-        IHttpClientFactory httpClientFactory,
+        IIdentitySmsService smsService,
+        IIdentityTokenExchange tokenExchange,
+        IRoleStore roleStore,
         IStudentInfoFetcher studentInfoFetcher,
         AssistantDbService assistantDb,
-        IConfiguration configuration,
         ILogger<AuthController> logger)
+        : base(tokenExchange, roleStore, logger)
     {
-        _httpClientFactory = httpClientFactory;
+        _smsService = smsService;
         _studentInfoFetcher = studentInfoFetcher;
         _assistantDb = assistantDb;
-        _configuration = configuration;
         _logger = logger;
     }
 
@@ -42,41 +48,13 @@ public class AuthController : ControllerBase
             return BadRequest(new { success = false, message = "手机号格式不正确" });
         }
 
-        try
+        var result = await _smsService.SendAsync(request.Phone, "assistant");
+        if (result.Success)
         {
-            var authority = _configuration["IdentityService:Authority"];
-            var appId = _configuration["IdentityService:AppId"];
-            var appSecret = _configuration["IdentityService:AppSecret"];
-
-            using var client = _httpClientFactory.CreateClient("IdentityService");
-            var url = $"{authority.TrimEnd('/')}/api/auth/sms-code";
-            var httpRequest = new HttpRequestMessage(HttpMethod.Post, url);
-            httpRequest.Headers.Add("X-Admin-AppId", appId);
-            httpRequest.Headers.Add("X-Admin-AppSecret", appSecret);
-            httpRequest.Content = JsonContent.Create(new { phone = request.Phone, clientType = "assistant" });
-
-            var httpResponse = await client.SendAsync(httpRequest);
-
-            if (!httpResponse.IsSuccessStatusCode)
-            {
-                _logger.LogError("Identity sms-code call failed: {StatusCode}, Phone: {Phone}", httpResponse.StatusCode, request.Phone);
-                return Ok(new { success = false, message = "验证码发送失败" });
-            }
-
-            var response = await httpResponse.Content.ReadFromJsonAsync<IdentitySmsCodeResponse>();
-            if (response != null && response.Success)
-            {
-                return Ok(new { success = true, message = "验证码已发送" });
-            }
-
-            _logger.LogWarning("Identity sms-code returned failure, Phone: {Phone}, Message: {Message}", request.Phone, response?.Message);
-            return Ok(new { success = false, message = "验证码发送失败" });
+            return Ok(new { success = true, message = "验证码已发送" });
         }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Identity sms-code call failed, Phone: {Phone}", request.Phone);
-            return Ok(new { success = false, message = "验证码发送失败" });
-        }
+
+        return Ok(new { success = false, message = result.ErrorMessage ?? "验证码发送失败" });
     }
 
     [HttpPost("sms-login")]
@@ -104,35 +82,9 @@ public class AuthController : ControllerBase
 
         try
         {
-            var authority = _configuration["IdentityService:Authority"];
-            var appId = _configuration["IdentityService:AppId"];
-            var appSecret = _configuration["IdentityService:AppSecret"];
-
-            using var client = _httpClientFactory.CreateClient("IdentityService");
-            var url = $"{authority.TrimEnd('/')}/api/auth/token";
-            var httpRequest = new HttpRequestMessage(HttpMethod.Post, url);
-            httpRequest.Headers.Add("X-Admin-AppId", appId);
-            httpRequest.Headers.Add("X-Admin-AppSecret", appSecret);
-            httpRequest.Content = JsonContent.Create(new IdentityTokenRequest
-            {
-                GrantType = "sms",
-                Phone = request.Phone,
-                Code = request.Code
-            });
-
-            var httpResponse = await client.SendAsync(httpRequest, cancellationToken);
-            if (!httpResponse.IsSuccessStatusCode)
-            {
-                _logger.LogError("Identity service call failed: {StatusCode}, Phone: {Phone}", httpResponse.StatusCode, request.Phone);
-                return StatusCode(StatusCodes.Status502BadGateway);
-            }
-
-            var response = await httpResponse.Content.ReadFromJsonAsync<IdentityTokenResponse>(cancellationToken: cancellationToken);
-            if (response == null)
-            {
-                _logger.LogError("Identity service returned empty response, Phone: {Phone}", request.Phone);
-                return StatusCode(StatusCodes.Status502BadGateway);
-            }
+            var response = await TokenExchange.ExchangeAsync(
+                new IdentityTokenRequest(request.Phone, request.Code, RefreshToken: null, ClientType: "assistant"),
+                cancellationToken);
 
             if (!response.Success)
             {
@@ -166,7 +118,7 @@ public class AuthController : ControllerBase
                 });
             }
 
-            var assistantSubjects = _assistantDb.GetSubjectsByUserId(response.UserInfo.UserId);
+            var assistantSubjects = _assistantDb.GetSubjectsByUserId(response.UserInfo!.UserId);
             var loginResult = new AssistantLoginResponse
             {
                 Success = true,
@@ -202,167 +154,11 @@ public class AuthController : ControllerBase
         }
     }
 
-    [HttpPost("callback")]
-    [AllowAnonymous]
-    public IActionResult Callback([FromBody] CallbackRequest request)
-    {
-        _logger.LogInformation("Identity callback received for user_id: {UserId}", request.UserId);
-
-        if (string.IsNullOrWhiteSpace(request.UserId))
-        {
-            return Ok(new CallbackResponse());
-        }
-
-        var isAssistant = _assistantDb.IsAssistantByUserId(request.UserId);
-        if (!isAssistant)
-        {
-            return Ok(new CallbackResponse());
-        }
-
-        return Ok(new CallbackResponse
-        {
-            Roles = ["assistant"]
-        });
-    }
-
-    [HttpPost("sso")]
-    [AllowAnonymous]
-    public async Task<IActionResult> Sso(CancellationToken cancellationToken)
-    {
-        var allowedOrigins = _configuration.GetSection("Sso:AllowedOrigins").Get<string[]>()
-            ?? ["http://localhost:5176"];
-        var origin = HttpContext.Request.Headers.Origin.ToString();
-        if (!string.IsNullOrWhiteSpace(origin) && !allowedOrigins.Contains(origin))
-        {
-            _logger.LogWarning("SSO request rejected from disallowed origin: {Origin}", origin);
-            return Forbid();
-        }
-
-        var frontendBasePath = ResolveFrontendBasePath();
-
-        var refreshToken = HttpContext.Request.Form["refreshToken"].ToString();
-        if (string.IsNullOrWhiteSpace(refreshToken))
-        {
-            return BadRequest("Missing refresh token");
-        }
-
-        try
-        {
-            var authority = _configuration["IdentityService:Authority"];
-            var appId = _configuration["IdentityService:AppId"];
-            var appSecret = _configuration["IdentityService:AppSecret"];
-
-            using var client = _httpClientFactory.CreateClient("IdentityService");
-            var url = $"{authority.TrimEnd('/')}/api/auth/token";
-            var httpRequest = new HttpRequestMessage(HttpMethod.Post, url);
-            httpRequest.Headers.Add("X-Admin-AppId", appId);
-            httpRequest.Headers.Add("X-Admin-AppSecret", appSecret);
-            httpRequest.Content = JsonContent.Create(new IdentityTokenRequest
-            {
-                GrantType = "refresh_token",
-                RefreshToken = refreshToken
-            });
-
-            var httpResponse = await client.SendAsync(httpRequest, cancellationToken);
-            httpResponse.EnsureSuccessStatusCode();
-
-            var response = await httpResponse.Content.ReadFromJsonAsync<IdentityTokenResponse>(cancellationToken: cancellationToken);
-
-            if (response == null || !response.Success)
-            {
-                _logger.LogWarning("SSO token exchange failed: {Message}", response?.Message ?? "empty response");
-                return Content(
-                    "<html><body><script>" +
-                    "localStorage.removeItem('assistantAuthToken');" +
-                    "localStorage.removeItem('assistantRefreshToken');" +
-                    "localStorage.removeItem('assistantData');" +
-                    $"window.location.href='{frontendBasePath}?sso=failed';" +
-                    "</script></body></html>",
-                    "text/html");
-            }
-
-            var isAssistant = response.UserInfo?.Roles.Any(r =>
-                string.Equals(r, "assistant", StringComparison.OrdinalIgnoreCase)) ?? false;
-
-            if (!isAssistant)
-            {
-                _logger.LogWarning("SSO user {UserId} does not have assistant role", response.UserInfo?.UserId);
-                return Content(
-                    "<html><body><script>" +
-                    "localStorage.removeItem('assistantAuthToken');" +
-                    "localStorage.removeItem('assistantRefreshToken');" +
-                    "localStorage.removeItem('assistantData');" +
-                    $"window.location.href='{frontendBasePath}?sso=no_permission';" +
-                    "</script></body></html>",
-                    "text/html");
-            }
-
-            var accessToken = response.AccessToken;
-            var newRefreshToken = response.RefreshToken;
-
-            var ssoPayload = new
-            {
-                accessToken,
-                refreshToken = newRefreshToken,
-                userInfo = new
-                {
-                    userInfo = new
-                    {
-                        userId = response.UserInfo?.UserId ?? "",
-                        username = response.UserInfo?.Username ?? "",
-                        phone = "",
-                        authMethod = response.UserInfo?.AuthMethod ?? "",
-                        roles = response.UserInfo?.Roles.ToList() ?? []
-                    },
-                    isAssistant
-                },
-                redirectUrl = frontendBasePath
-            };
-            var payloadJson = System.Text.Json.JsonSerializer.Serialize(ssoPayload);
-
-            _logger.LogInformation("SSO login success for user {UserId}", response.UserInfo?.UserId);
-
-            return Content(
-                "<html><body><script>" +
-                "(function(){" +
-                "var d=JSON.parse('" + payloadJson + "');" +
-                "localStorage.setItem('assistantAuthToken',d.accessToken);" +
-                "localStorage.setItem('assistantRefreshToken',d.refreshToken);" +
-                "localStorage.setItem('assistantData',JSON.stringify(d.userInfo));" +
-                "localStorage.setItem('refreshToken',d.refreshToken);" +
-                "window.location.href=d.redirectUrl;" +
-                "})()" +
-                "</script></body></html>",
-                "text/html");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "SSO token exchange error");
-            return Content(
-                "<html><body><script>" +
-                $"window.location.href='{frontendBasePath}?sso=error';" +
-                "</script></body></html>",
-                "text/html");
-        }
-    }
-
     [HttpGet("check-assistant")]
     [AllowAnonymous]
-    public IActionResult CheckAssistant()
+    public async Task<IActionResult> CheckAssistant()
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
-        var userId = HttpContext.Request.Query["userId"].ToString();
-        var phone = HttpContext.Request.Query["phone"].ToString();
-
-        var isAssistant = false;
-        if (!string.IsNullOrWhiteSpace(userId))
-            isAssistant = _assistantDb.IsAssistantByUserId(userId);
-        if (!isAssistant && !string.IsNullOrWhiteSpace(phone))
-            isAssistant = _assistantDb.IsAssistantByPhone(phone);
-
-        return Ok(new { isAssistant });
+        return await CheckRoleCore();
     }
 
     [HttpGet("me")]
@@ -421,38 +217,5 @@ public class AuthController : ControllerBase
         loginResult.Students = students;
 
         return Ok(loginResult);
-    }
-
-    private IActionResult? ValidateAdminRequest()
-    {
-        var adminApiKey = _configuration["Admin:ApiKey"];
-        if (string.IsNullOrWhiteSpace(adminApiKey))
-        {
-            return StatusCode(StatusCodes.Status503ServiceUnavailable);
-        }
-
-        if (!HttpContext.Request.Headers.TryGetValue("X-Admin-Key", out var key) || key != adminApiKey)
-        {
-            return Unauthorized();
-        }
-
-        return null;
-    }
-
-    private string ResolveFrontendBasePath()
-    {
-        var referer = HttpContext.Request.Headers.Referer.ToString();
-        if (!string.IsNullOrWhiteSpace(referer) && Uri.TryCreate(referer, UriKind.Absolute, out var refererUri))
-        {
-            var path = refererUri.AbsolutePath;
-            var apiIndex = path.IndexOf("/api/", StringComparison.OrdinalIgnoreCase);
-            if (apiIndex > 0)
-            {
-                return path[..apiIndex].TrimEnd('/') + "/";
-            }
-        }
-
-        var configuredBase = _configuration["Deployment:BasePath"] ?? "/";
-        return configuredBase.TrimEnd('/') + "/";
     }
 }

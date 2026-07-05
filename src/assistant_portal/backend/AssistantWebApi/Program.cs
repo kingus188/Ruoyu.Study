@@ -12,6 +12,7 @@ using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using Ruoyu.Study.Student.Contract.Protos;
 using AssistantWebApi.Database;
+using AssistantWebApi.Services;
 using AssistantWebApi.Subjects;
 
 AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
@@ -170,6 +171,17 @@ builder.Services.Configure<EnumOptionsSettings>(opts =>
     opts.IncludeClassifications = false;
     opts.UseFullGradeDisplayNames = false;
 });
+
+// ========== PortalAuthBff.Shared P1 (Identity SMS + token exchange + role store) ==========
+builder.Services.Configure<IdentitySmsSettings>(opts =>
+{
+    opts.Authority = builder.Configuration["IdentityService:Authority"] ?? "http://localhost:5002";
+    opts.AppId = builder.Configuration["IdentityService:AppId"] ?? string.Empty;
+    opts.AppSecret = builder.Configuration["IdentityService:AppSecret"] ?? string.Empty;
+});
+builder.Services.AddSingleton<IIdentitySmsService, IdentitySmsService>();
+builder.Services.AddSingleton<IIdentityTokenExchange, IdentityTokenExchange>();
+builder.Services.AddSingleton<IRoleStore, AssistantRoleStore>();
 
 builder.Services.AddControllers();
 
