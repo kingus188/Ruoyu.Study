@@ -135,10 +135,33 @@ public abstract class AiClientOptions
 
 ## UT 策略
 
-- 共享库暂无独立 Tests 项目（与 `UT-Strategy.md` 中「共享逻辑的 UT 在 common/test 下对应 Tests 项目中保留一份」原则不一致，待补齐）
+- **独立 Tests 项目**：`Ruoyu.Study.Ai.Shared.Tests`（xUnit + Moq + FluentAssertions），路径 `src/services/ruoyu.common/test/Ruoyu.Study.Ai.Shared.Tests/`
+- 覆盖范围与用例数：
+
+| 被测类 | 用例数 | 覆盖内容 |
+|--------|--------|---------|
+| `AiClientOptions` | 4 | IsConfigured 空值/空白/有值；默认值 |
+| `SensitiveDataMasker` | 5 | null/空串/短 key(<8)/标准 key/刚好 8 字符 |
+| `OpenAiResponseModels` (MessageContentConverter) | 6 | string 格式 / array+type:text / array+content / array 原始 string (join \n) / null / unknown type → null |
+| `OpenAiSseReader` | 7 | constructor 默认值/自定义值；正常 SSE + [DONE]；空行 + 注释跳过；malformed JSON 跳过；空流；无 [DONE] EOF 终止。**idle timeout 未覆盖**（见下文说明） |
+| `OpenAiCompatibleClient` | 8 | 构造函数 BaseAddress/Authorization/Timeout；CallAsync 成功；CallAsync 4xx 不重试；CallAsync 5xx 重试；CallStreamingAsync 无 SseReader 抛异常；CallStreamingAsync 成功；CallStreamingAsync 5xx 重试 |
+
+**OpenAiSseReader idle timeout 未覆盖说明**：`StreamReader.ReadLineAsync` 在 .NET 8 中可能通过 `Stream.Read(Span<byte>)` 默认实现走同步 `Read` 路径填充 buffer，而同步 `Read` 不响应 `CancellationToken`，因此难以用 `MemoryStream` 子类模拟 stalled stream 触发 idle timeout。该路径（`OperationCanceledException → TimeoutException`）已通过代码审查验证，并由 doclibrary/mistake 集成测试端到端覆盖。
+
 - doclibrary 现有 UT 通过 mock `HttpMessageHandler` 验证 LLM 调用，改造后 mock 方式不变
 - mistake 现有 UT 通过 mock `IHttpClientFactory` 验证 VL 调用，改造后改为 mock `OpenAiCompatibleClient`
-- **UT 缺口**：`OpenAiCompatibleClient`（重试/超时/SSE 流式/4xx 不重试）、`OpenAiSseReader`（流解析边界）、`SensitiveDataMasker`（ApiKey 脱敏）应通过独立 Tests 项目覆盖，建议新建 `Ruoyu.Study.Ai.Shared.Tests`
+
+## UT 暴露的 bug 修复
+
+UT 补充过程中发现以下 bug，已在补 UT 同时修复：
+
+### BUG-AISHARED-001：MessageContentConverter 对 plain string array 抛异常
+
+- **现象**：当 `content` 为 `["line1","line2"]` 这种纯字符串数组时，反序列化抛 `JsonException`
+- **根因**：`MessageContentConverter.Read` 的前两个 `foreach` 循环直接调用 `element.TryGetProperty(...)`，对 `JsonValueKind.String` 元素会抛 `InvalidOperationException`（"element of type 'Object', but target has type 'String'"）
+- **预期行为**：前两个循环（找 `type:text` / 找 `text` 属性）应跳过非 Object 元素，由第三个循环收集所有 plain string 并用 `\n` join
+- **修复**：在两个 `foreach` 开头加 `if (element.ValueKind != JsonValueKind.Object) continue;`
+- **覆盖 UT**：`OpenAiResponseModelsTests.MessageContent_ArrayOfPlainStrings_JoinsWithNewline`
 
 ## 执行顺序
 

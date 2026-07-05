@@ -72,6 +72,10 @@ public class MessageContentConverter : JsonConverter<string?>
 
             foreach (var element in doc.RootElement.EnumerateArray())
             {
+                // TryGetProperty throws InvalidOperationException for non-Object elements.
+                // Skip plain strings here; they are handled by the third pass below.
+                if (element.ValueKind != JsonValueKind.Object) continue;
+
                 if (element.TryGetProperty("type", out var typeProp) &&
                     typeProp.GetString() == "text")
                 {
@@ -90,6 +94,8 @@ public class MessageContentConverter : JsonConverter<string?>
 
             foreach (var element in doc.RootElement.EnumerateArray())
             {
+                if (element.ValueKind != JsonValueKind.Object) continue;
+
                 if (element.TryGetProperty("text", out var textProp) &&
                     textProp.ValueKind == JsonValueKind.String)
                 {

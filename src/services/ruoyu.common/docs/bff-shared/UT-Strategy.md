@@ -14,8 +14,9 @@
 | `Ruoyu.Study.MistakeReviewBff.Shared.Tests` | `src/services/ruoyu.common/test/Ruoyu.Study.MistakeReviewBff.Shared.Tests/` | 11 个审核端点（pending-items / pending-reviews / review-detail / review-item / add-item / list / get / reanalyze / reanalyze-jobs / active-jobs / return） |
 | `Ruoyu.Study.MistakeUploadBff.Shared.Tests` | `src/services/ruoyu.common/test/Ruoyu.Study.MistakeUploadBff.Shared.Tests/` | 11 个上传端点（upload-part / upload / check-images / pending/list / pending/batch-status / upload-record/list / upload-record/{id} / upload-record/{id}/image/{idx} / upload-record/{id} DELETE / append-images / resubmit） |
 | `Ruoyu.Study.Common.Tests` | `src/services/ruoyu.common/test/Ruoyu.Study.Common.Tests/` | 已有：常量、OSS、ThumbnailHelper 等 |
+| `Ruoyu.Study.Ai.Shared.Tests` | `src/services/ruoyu.common/test/Ruoyu.Study.Ai.Shared.Tests/` | Ai.Shared 共享库：AiClientOptions / SensitiveDataMasker / OpenAiResponseModels (MessageContentConverter) / OpenAiSseReader (SSE 解析) / OpenAiCompatibleClient (重试/4xx 不重试/CallAsync/CallStreamingAsync) |
 
-合计覆盖 22 个共享端点。
+合计覆盖 22 个共享端点 + Ai.Shared 共享逻辑。
 
 ## TestHost 项目结构
 
