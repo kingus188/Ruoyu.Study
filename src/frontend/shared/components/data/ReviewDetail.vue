@@ -209,6 +209,7 @@ import { formatTime } from '@/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
+import { resolveImageUrl } from '@shared/utils/url'
 
 const props = defineProps<{
   visible: boolean
@@ -221,7 +222,7 @@ const emit = defineEmits<{
   reanalyzed: [payload: { itemId: string; newRootCause: string }]
 }>()
 
-const { apiFetch, resolveImageUrl } = useAuth()
+const { apiFetch } = useAuth()
 const { currentStudentId } = useStudentContext()
 const { enumOptions } = useEnumOptions()
 const { showToast } = useToast()

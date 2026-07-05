@@ -56,19 +56,11 @@
     <template v-else>
       <!-- Upload tab: assistant uploads mistakes on behalf of a student -->
       <div v-if="activeCategory === 'upload'" class="upload-tab-section">
-        <div class="target-student-bar">
-          <label class="target-student-label">目标学生 ID</label>
-          <input
-            :value="targetStudentId ?? ''"
-            class="target-student-input"
-            placeholder="请输入学生 ID"
-            @input="onTargetStudentIdInput"
-          />
-        </div>
         <UploadZone
-          student-selection-mode="manual-input"
+          student-selection-mode="selector"
           @upload-success="handleUploadSuccess"
           @view-record-list="handleViewRecordList"
+          @need-select-student="$emit('need-select-student')"
         />
       </div>
 
@@ -76,7 +68,7 @@
       <template v-else>
     <div class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
-      <span v-if="(activeCategory === 'uploads' || activeCategory === 'mistake') && targetStudentId" class="stats-student">· 学生 {{ targetStudentId }}</span>
+      <span v-if="(activeCategory === 'uploads' || activeCategory === 'mistake') && selectedStudent" class="stats-student">· {{ selectedStudent.name }}</span>
     </div>
 
     <div class="record-list-container">
@@ -221,12 +213,13 @@ import type { RecordItem } from '@/types'
 import RecordCard from './RecordCard.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordDetail from '@shared/components/data/RecordDetail.vue'
-import UploadRecordDetail from './UploadRecordDetail.vue'
+import UploadRecordDetail from '@shared/components/data/UploadRecordDetail.vue'
 import ReviewDetail from '@shared/components/data/ReviewDetail.vue'
 import UploadZone from '@shared/components/data/UploadZone.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
+import { resolveImageUrl } from '@shared/utils/url'
 
 interface CategoryFilter {
   value: string
@@ -234,7 +227,11 @@ interface CategoryFilter {
   icon: string
 }
 
-const { isLoggedIn, selectedStudent, apiFetch, resolveImageUrl, assistantSubjects, targetStudentId, setTargetStudentId, selectedSubject, setSelectedSubject, showLogin } = useAuth()
+const emit = defineEmits<{
+  (e: 'need-select-student'): void
+}>()
+
+const { isLoggedIn, selectedStudent, apiFetch, assistantSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
 const { enumOptions, loadEnumOptions } = useEnumOptions()
 const { showToast } = useToast()
 
@@ -406,16 +403,11 @@ const goToPage = (page: number) => {
 }
 
 const handleUploadSuccess = () => {
-  // Stay on upload tab; UploadZone shows its own success state internally.
+  showToast('上传成功', 'success')
 }
 
 const handleViewRecordList = () => {
   setCategory('pending')
-}
-
-const onTargetStudentIdInput = (e: Event) => {
-  const value = (e.target as HTMLInputElement).value.trim()
-  setTargetStudentId(value || null)
 }
 
 const MIN_LOADING_TIME = 250
@@ -478,17 +470,17 @@ const loadPendingItems = async () => {
 }
 
 const loadMistakeRecords = async () => {
-  if (!targetStudentId.value) {
+  if (!selectedStudent.value?.id) {
     recordList.value = []
     totalCount.value = 0
     totalPages.value = 0
-    showToast('请先在上方输入学生 ID', 'info', 4000)
+    showToast('请先选择学生', 'warning', 3000)
     return
   }
   const params = new URLSearchParams({
     page: currentPage.value.toString(),
     pageSize: pageSize.value.toString(),
-    studentId: targetStudentId.value,
+    studentId: selectedStudent.value.id,
   })
   if (selectedSubject.value != null) {
     params.append('subject', selectedSubject.value.toString())
@@ -524,17 +516,17 @@ const loadHomeworkRecords = async () => {
 }
 
 const loadUploadRecords = async () => {
-  if (!targetStudentId.value) {
+  if (!selectedStudent.value?.id) {
     recordList.value = []
     totalCount.value = 0
     totalPages.value = 0
-    showToast('请先在上方输入学生 ID', 'info', 4000)
+    showToast('请先选择学生', 'warning', 3000)
     return
   }
   const params = new URLSearchParams({
     page: currentPage.value.toString(),
     pageSize: pageSize.value.toString(),
-    studentId: targetStudentId.value,
+    studentId: selectedStudent.value.id,
   })
 
   const response = await apiFetch(`/api/pending/list?${params}`)
@@ -568,11 +560,11 @@ const loadUploadRecords = async () => {
  */
 const checkPendingStatuses = async () => {
   const pendingItems = recordList.value.filter(r => r.status !== 'returned')
-  if (pendingItems.length === 0 || !targetStudentId.value) return
+  if (pendingItems.length === 0 || !selectedStudent.value?.id) return
 
   try {
     const params = new URLSearchParams()
-    params.append('studentId', targetStudentId.value)
+    params.append('studentId', selectedStudent.value.id)
     const response = await apiFetch(`/api/pending/batch-status?${params}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -660,7 +652,7 @@ const openUploadDetail = async (item: RecordItem) => {
 
   try {
     const params = new URLSearchParams()
-    if (targetStudentId.value) params.append('studentId', targetStudentId.value)
+    if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
     const response = await apiFetch(`/api/upload-record/${item.id}?${params}`)
     const result = await response.json()
     if (result.success && result.data) {
@@ -715,14 +707,14 @@ const cancelDelete = () => {
 
 const executeDelete = async () => {
   if (!deleteTarget.value) return
-  if (!targetStudentId.value) {
-    showToast('请先指定目标学生 ID', 'warning', 3000)
+  if (!selectedStudent.value?.id) {
+    showToast('请先选择学生', 'warning', 3000)
     return
   }
   isDeleting.value = true
   try {
     const response = await apiFetch(
-      `/api/upload-record/${deleteTarget.value.id}?studentId=${targetStudentId.value}`,
+      `/api/upload-record/${deleteTarget.value.id}?studentId=${selectedStudent.value.id}`,
       { method: 'DELETE' }
     )
     const result = await response.json()
@@ -766,15 +758,15 @@ const executeImageDelete = async () => {
   const record = detailData.value || selectedRecord.value
   const imageIndex = deleteImageIndex.value
   if (!record || imageIndex < 0) return
-  if (!targetStudentId.value) {
-    showToast('请先指定目标学生 ID', 'warning', 3000)
+  if (!selectedStudent.value?.id) {
+    showToast('请先选择学生', 'warning', 3000)
     return
   }
 
   isDeletingImage.value = true
   try {
     const response = await apiFetch(
-      `/api/upload-record/${record.id}/image/${imageIndex}?studentId=${targetStudentId.value}`,
+      `/api/upload-record/${record.id}/image/${imageIndex}?studentId=${selectedStudent.value.id}`,
       { method: 'DELETE' }
     )
     const result = await response.json()
@@ -1287,44 +1279,5 @@ const openImageViewer = (item: RecordItem) => {
   align-items: center;
   gap: 16px;
   width: 100%;
-}
-
-.target-student-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: min(360px, 90vw);
-  padding: 0 4px;
-}
-
-.target-student-label {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-text-secondary);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.target-student-input {
-  flex: 1;
-  height: 40px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 0 12px;
-  font-size: 14px;
-  color: var(--color-text-primary);
-  background: var(--color-surface);
-  transition: all 0.3s var(--ease-out-quart);
-  outline: none;
-}
-
-.target-student-input:focus {
-  border-color: var(--color-border-hover);
-  background: var(--color-surface-elevated);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-text-muted) 8%, transparent);
-}
-
-.target-student-input::placeholder {
-  color: var(--color-text-muted);
 }
 </style>

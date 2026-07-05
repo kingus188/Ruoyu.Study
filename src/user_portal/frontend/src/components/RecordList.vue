@@ -168,6 +168,20 @@
       @resubmitted="handleResubmitted"
     />
 
+    <UploadRecordDetail
+      :visible="showUploadDetail"
+      :record="selectedRecord"
+      :detail-data="detailData"
+      :loading="detailLoading"
+      :show-delete="activeCategory === 'pending'"
+      @close="closeUploadDetail"
+      @delete-image="deleteSingleImage"
+      @delete-record="handleDetailDelete"
+      @open-preview="handleOpenPreview"
+      @images-appended="handleImagesAppended"
+      @resubmitted="handleResubmitted"
+    />
+
     <ConfirmDialog
       :visible="showImageDeleteConfirm"
       title="确认删除"
@@ -199,6 +213,7 @@ import type { RecordItem } from '@/types'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordCard from './RecordCard.vue'
 import RecordDetail from './RecordDetail.vue'
+import UploadRecordDetail from '@shared/components/data/UploadRecordDetail.vue'
 import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import UploadZone from '@shared/components/data/UploadZone.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
@@ -243,6 +258,7 @@ const deleteImageIndex = ref(-1)
 const isDeletingImage = ref(false)
 const deleteImageMessage = ref('')
 const showDetail = ref(false)
+const showUploadDetail = ref(false)
 const selectedRecord = ref<RecordItem | null>(null)
 const detailLoading = ref(false)
 const detailData = ref<RecordItem | null>(null)
@@ -454,11 +470,18 @@ defineExpose({
 })
 
 const loadPendingRecords = async () => {
+  if (!selectedStudent.value?.id) {
+    showToast('请先选择学生', 'warning', 3000)
+    recordList.value = []
+    totalCount.value = 0
+    totalPages.value = 0
+    return
+  }
   const params = new URLSearchParams({
     page: currentPage.value.toString(),
     pageSize: pageSize.value.toString(),
   })
-  if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
+  params.append('studentId', selectedStudent.value.id)
 
   const response = await apiFetch(`/api/pending/list?${params}`)
   const result = await response.json()
@@ -528,6 +551,13 @@ const checkPendingStatuses = async () => {
 }
 
 const loadMistakeRecords = async () => {
+  if (!selectedStudent.value?.id) {
+    showToast('请先选择学生', 'warning', 3000)
+    recordList.value = []
+    totalCount.value = 0
+    totalPages.value = 0
+    return
+  }
   const params = new URLSearchParams({
     page: currentPage.value.toString(),
     pageSize: pageSize.value.toString(),
@@ -535,7 +565,7 @@ const loadMistakeRecords = async () => {
   if (selectedSubject.value != null) {
     params.append('subject', selectedSubject.value.toString())
   }
-  if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
+  params.append('studentId', selectedStudent.value.id)
 
   const response = await apiFetch(`/api/mistake/list?${params}`)
   const result = await response.json()
@@ -579,10 +609,14 @@ const cancelDelete = () => {
 
 const executeDelete = async () => {
   if (!deleteTarget.value) return
+  if (!selectedStudent.value?.id) {
+    showToast('请先选择学生', 'warning', 3000)
+    return
+  }
   isDeleting.value = true
   try {
     const apiBase = activeCategory.value === 'pending' ? '/api/upload-record' : '/api/mistake'
-    const response = await apiFetch(`${apiBase}/${deleteTarget.value.id}?studentId=${selectedStudent.value?.id || ''}`, {
+    const response = await apiFetch(`${apiBase}/${deleteTarget.value.id}?studentId=${selectedStudent.value.id}`, {
       method: 'DELETE',
     })
     const result = await response.json()
@@ -689,6 +723,10 @@ const openImageViewer = async (item: RecordItem) => {
 }
 
 const openDetail = async (item: RecordItem) => {
+  if (item.type === 'upload') {
+    openUploadDetail(item)
+    return
+  }
   selectedRecord.value = item
   showDetail.value = true
   detailLoading.value = true
@@ -698,10 +736,7 @@ const openDetail = async (item: RecordItem) => {
     const params = new URLSearchParams()
     if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
 
-    let apiBase = '/api/mistake'
-    if (item.type === 'upload') {
-      apiBase = '/api/upload-record'
-    }
+    const apiBase = '/api/mistake'
 
     const response = await apiFetch(`${apiBase}/${item.id}?${params}`)
     const result = await response.json()
@@ -729,24 +764,67 @@ const openDetail = async (item: RecordItem) => {
   }
 }
 
+const openUploadDetail = async (item: RecordItem) => {
+  selectedRecord.value = item
+  showUploadDetail.value = true
+  detailLoading.value = true
+  detailData.value = null
+
+  try {
+    const params = new URLSearchParams()
+    if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
+    const response = await apiFetch(`/api/upload-record/${item.id}?${params}`)
+    const result = await response.json()
+    if (result.success && result.data) {
+      detailData.value = {
+        ...result.data,
+        subject: result.data.subjectName || result.data.subject,
+        grade: result.data.gradeName || result.data.grade,
+        type: 'upload',
+        imageUrls: result.data.imageUrls || (result.data.imageUrl ? [result.data.imageUrl] : []),
+        thumbnailUrls: result.data.thumbnailUrls || (result.data.thumbnailUrl ? [result.data.thumbnailUrl] : []),
+      }
+    } else {
+      showToast('该记录已被处理完成', 'success', 2000)
+      recordList.value = recordList.value.filter(r => r.id !== item.id)
+      totalCount.value = Math.max(0, totalCount.value - 1)
+      showUploadDetail.value = false
+      detailLoading.value = false
+      return
+    }
+  } catch (error) {
+  } finally {
+    detailLoading.value = false
+  }
+}
+
 const closeDetail = () => {
   showDetail.value = false
 }
 
+const closeUploadDetail = () => {
+  showUploadDetail.value = false
+}
+
 const handleImagesAppended = () => {
   if (selectedRecord.value) {
-    openDetail(selectedRecord.value)
+    if (showUploadDetail.value) {
+      openUploadDetail(selectedRecord.value)
+    } else {
+      openDetail(selectedRecord.value)
+    }
   }
 }
 
 // 再次提交成功后，关闭详情、刷新列表
 const handleResubmitted = () => {
   showDetail.value = false
+  showUploadDetail.value = false
   loadRecords()
 }
 
-watch(showDetail, (newVal) => {
-  if (!newVal) {
+watch([showDetail, showUploadDetail], ([newDetail, newUploadDetail]) => {
+  if (!newDetail && !newUploadDetail) {
     selectedRecord.value = null
     detailData.value = null
   }
@@ -789,12 +867,16 @@ const executeImageDelete = async () => {
   const record = detailData.value || selectedRecord.value
   const imageIndex = deleteImageIndex.value
   if (!record || imageIndex < 0) return
+  if (!selectedStudent.value?.id) {
+    showToast('请先选择学生', 'warning', 3000)
+    return
+  }
 
   isDeletingImage.value = true
 
   try {
     const params = new URLSearchParams()
-    if (selectedStudent.value?.id) params.append('studentId', selectedStudent.value.id)
+    params.append('studentId', selectedStudent.value.id)
 
     const response = await apiFetch(
       `/api/upload-record/${record.id}/image/${imageIndex}?${params}`,
@@ -808,7 +890,8 @@ const executeImageDelete = async () => {
       deleteImageMessage.value = ''
 
       if (result.recordDeleted) {
-        closeDetail()
+        showDetail.value = false
+        showUploadDetail.value = false
         recordList.value = recordList.value.filter(r => r.id !== record.id)
         totalCount.value = Math.max(0, totalCount.value - 1)
         showToast('已删除', 'success', 2000)
@@ -860,7 +943,8 @@ const markTaskComplete = (record: RecordItem) => {
 }
 
 const handleDetailDelete = (record: RecordItem) => {
-  closeDetail()
+  showDetail.value = false
+  showUploadDetail.value = false
   confirmDelete(record)
 }
 </script>

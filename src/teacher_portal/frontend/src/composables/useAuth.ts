@@ -2,6 +2,7 @@ import { ref, provide, computed } from 'vue'
 import type { Ref } from 'vue'
 import type { TeacherUserInfo, Student, LoginCredentials, LoginResponse, JwtPayload } from '@/types'
 import { STUDENT_CONTEXT_KEY, type StudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
+import { apiUrl } from '@shared/utils/url'
 
 const isLoggedIn = ref(false)
 const showLoginDialog = ref(false)
@@ -19,19 +20,6 @@ const selectedSubject = ref<number | null>(null)
 
 const TEACHER_DATA_KEY = 'teacherData'
 const LAST_SELECTED_STUDENT_KEY = 'teacherLastSelectedStudentId'
-
-function apiUrl(path: string): string {
-  const base = import.meta.env.BASE_URL
-  return `${base}${path}`.replace(/\/\//g, '/')
-}
-
-function resolveImageUrl(url: string | undefined | null): string | undefined {
-  if (!url) return undefined
-  if (url.startsWith('/api/')) {
-    return apiUrl(url.slice(1))
-  }
-  return url
-}
 
 const decodeJwtPayload = (token: string): JwtPayload | null => {
   try {
@@ -406,7 +394,6 @@ export function useAuth() {
     initSelectedStudent,
     apiFetch,
     restoreSession,
-    resolveImageUrl,
     setSelectedSubject,
   }
 }

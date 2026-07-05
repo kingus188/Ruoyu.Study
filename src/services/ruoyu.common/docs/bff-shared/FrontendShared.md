@@ -100,9 +100,9 @@ import LoginDialog from '@shared/components/common/LoginDialog.vue'
 |--------|------------|------|------------------|------------------------------------|
 | user_portal | `selectedStudent.value?.id` | students 列表选中 | 真实派生（4 分支：empty/single/default/lastId） | 真实实现（写 localStorage + fetch） |
 | teacher_portal | `selectedStudent.value?.id` | students 列表选中 | 同 user | 同 user |
-| assistant_portal | `targetStudentId.value` | 用户手动输入 | 始终 null | 空实现（注释"以兼容组件引用"） |
+| assistant_portal | `selectedStudent.value?.id` | students 列表选中（与 user_portal 一致） | 真实派生（4 分支：empty/single/default/lastId） | 真实实现（写 localStorage + fetch） |
 
-> 注：assistant_portal 同时导出 `selectedStudent`（始终 null）、`students`（始终 []）、`defaultStudentId`（始终 null），用于兼容仍解构这些字段的组件（如 StudentSelector）。`targetStudentId` / `setTargetStudentId` 是 assistant 独有字段。
+> 注：三端学生 ID 来源已统一为 `selectedStudent.value?.id`，通过 `useStudentContext().currentStudentId` 暴露给共享组件。assistant_portal 早期版本的 `targetStudentId` / `setTargetStudentId` 手动输入模式已废弃移除。
 
 ### useStudentContext 设计方案
 
@@ -119,7 +119,7 @@ import type { InjectionKey, Ref, ComputedRef } from 'vue'
 import type { Student } from '@/types' // 各 Portal 本地类型
 
 export interface StudentContext {
-  // 统一学生 ID（user/teacher 取 selectedStudent.value?.id，assistant 取 targetStudentId.value）
+  // 统一学生 ID（三端均取 selectedStudent.value?.id）
   currentStudentId: ComputedRef<string | null>
   // 当前选中学生是否为 default（统一三端语义）
   currentStudentIsDefault: ComputedRef<boolean>
@@ -160,17 +160,17 @@ provide(STUDENT_CONTEXT_KEY, {
   setDefaultStudent,
 } satisfies StudentContext)
 
-// assistant_portal
+// assistant_portal（已统一为学生选择器模式，与 user_portal 一致）
 provide(STUDENT_CONTEXT_KEY, {
-  currentStudentId: computed(() => targetStudentId.value),
-  currentStudentIsDefault: computed(() => false), // assistant 无 default 概念
-  students,                  // 始终 []
-  selectedStudent,           // 始终 null
-  defaultStudentId,          // 始终 null
+  currentStudentId: computed(() => selectedStudent.value?.id ?? null),
+  currentStudentIsDefault: computed(() => !!selectedStudent.value?.isDefault),
+  students,                  // 从 /api/auth/me 真实派生
+  selectedStudent,           // 通过 StudentSelector 选择
+  defaultStudentId,          // 由 initSelectedStudent 4 分支逻辑派生
   showStudentSelector,
   closeStudentSelector,
-  selectStudent,             // 空实现
-  setDefaultStudent,         // 空实现
+  selectStudent,             // 真实实现（写 selectedStudent + localStorage）
+  setDefaultStudent,         // 真实实现（POST /api/student/set-default）
 } satisfies StudentContext)
 ```
 
@@ -238,14 +238,47 @@ const showSetDefaultAction = computed(() => {
 
 **CSS 合并**：以 assistant_portal 为基准（含 `.upload-zone-prompt` 相关样式），user_portal 缺失的样式自然不影响（v-if 不渲染时 CSS 不生效）
 
+### 第三批（本次推进：上传/待处理逻辑收敛）
+
+> 背景：经逐行对比 user_portal 与 assistant_portal 的「上传」与「待处理」两个 tab，确认两端在图片上传、上传记录列表、上传记录详情、追加图片、重新提交等所有端点上无业务差异，唯一差异是学生 ID 来源。assistant_portal 早期实现的 `targetStudentId` 手动输入框是「实现错误」而非业务差异——助教同样需要绑定学生并通过 StudentSelector 选人。本批次统一两端逻辑。
+
+| 组件 / 模块 | 抽取范围 | 共享路径 | 差异处理 |
+|------------|---------|---------|---------|
+| `UploadRecordDetail.vue` | assistant_portal 本地副本抽取为共享；user_portal 上传类型从本地 `RecordDetail.vue` 切到共享组件 | `data/UploadRecordDetail.vue` | 学生 ID 来源统一为 `useStudentContext().currentStudentId`；空学生 ID 时 toast 提示"请先选择学生"并终止请求 |
+| `utils/url.ts`（`apiUrl` + `resolveImageUrl`） | teacher_portal + assistant_portal 合并为 1（user_portal 因 `BASE_URL='/'` 不需此工具，保持原状） | `utils/url.ts` | 字节级相同，无差异处理 |
+| assistant_portal `useAuth.ts` | 启用真实 `selectedStudent` / `selectStudent` / `setDefaultStudent` / `initSelectedStudent`（4 分支逻辑）；删除 `targetStudentId` / `setTargetStudentId` / `TARGET_STUDENT_ID_KEY` 及 localStorage 持久化 | — | 与 user_portal 实现对齐 |
+| assistant_portal `RecordList.vue` | 删除 `.target-student-bar` 手动输入框；`UploadZone` 改为 `student-selection-mode="selector"`；`targetStudentId.value` 全部替换为 `useStudentContext().currentStudentId` | — | 列表查询 / 上传 / 重新分析前若学生 ID 为空则 toast 提示并终止 |
+| assistant_portal `App.vue` | 启用顶部学生 bar 点击打开 StudentSelector；监听 RecordList `@need-select-student` 事件触发 `openStudentSelector` | — | 与 user_portal App.vue 行为一致 |
+| user_portal `RecordList.vue` | upload 类型记录详情从本地 `RecordDetail.vue` 切到共享 `UploadRecordDetail.vue`；本地 `RecordDetail.vue` 仅保留 task/mistake/homework 三类分支 | — | 通过 `record.type === 'upload'` 分支判断使用哪个组件 |
+| UploadZone `manual-input` 模式 | assistant_portal 切换为 `selector` 模式后，`manual-input` 模式无消费方，作为死代码保留待下一批次清理（不本次移除以缩小改动面） | — | — |
+
+#### UploadRecordDetail 抽取细节
+
+**学生 ID 来源**：统一用 `useStudentContext().currentStudentId`（替代原 assistant 的 `targetStudentId.value` 与 user 的 `selectedStudent.value?.id`）
+
+**空学生 ID 提示**：在所有需要 studentId 的请求（`/api/upload-record/:id/resubmit` 等）前增加校验：
+
+```ts
+const studentId = useStudentContext().currentStudentId.value
+if (!studentId) {
+  showToast('请先选择学生', 'warning')
+  return
+}
+```
+
+**保留 props**：`visible` / `record` / `detailData` / `loading` / `showDelete`（与原 assistant 版本一致）
+
+**保留 emits**：`close` / `delete-image` / `delete-record` / `open-preview` / `images-appended` / `resubmitted`（与原 assistant 版本一致）
+
+**依赖**：`BaseDrawer` / `CloseButton` / `AppendImages`（已抽取的共享组件）；`useToast`（各 Portal 本地）；`useStudentContext`（共享 composable）
+
 ### 不抽取清单（差异过大或业务逻辑分化）
 
 | 组件 | 理由 |
 |------|------|
-| `RecordDetail.vue`（user_portal 版本） | 业务逻辑与 teacher/assistant 完全不同：支持 task/mistake/homework/upload 多类型，含 PDF iframe、删除按钮、追加图片、作业评分、老师评语等；props/emits 不兼容（user 7 个 emit，teacher 3 个），无法用 props 控制 |
+| `RecordDetail.vue`（user_portal 版本） | 业务逻辑与 teacher/assistant 完全不同：支持 task/mistake/homework 多类型（upload 类型已切到共享 `UploadRecordDetail.vue`），含 PDF iframe、删除按钮、追加图片、作业评分、老师评语等；props/emits 不兼容（user 7 个 emit，teacher 3 个），无法用 props 控制 |
 | `RecordList.vue` | 三端 tabs 不同（4/3/5）、内嵌组件差异大、useAuth 解构差异大（5/8/10 个字段）、学生科目筛选来源不同；强行抽取会引入 5+ props 和 3+ slots，违背"组件职责单一"原则 |
 | `RecordCard.vue` | 前次调研已确认差异过大（user 有 task 分支/processing 徽章/3 个 action 按钮；teacher/assistant 依赖 useReanalyzePolling；状态文案与 RecordItem 类型字段不同） |
-| `UploadRecordDetail.vue` | assistant 独有，无需抽取 |
 | `UploadSuccess.vue` | user + assistant 本地，仅 Portal 独有逻辑 |
 | `PreviewGrid.vue` | user + assistant 本地，仅 Portal 独有逻辑 |
 

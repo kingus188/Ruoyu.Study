@@ -77,8 +77,8 @@
 │  │  │ 错题上传 │ 待审核 │ 错题本 │作业│ │ │
 │  │  └────────────────────────────────┘ │ │
 │  │                                      │ │
-│  │  · 错题上传: 目标学生 ID 输入框 +    │ │
-│  │    UploadZone（来自 user_portal）    │ │
+│  │  · 错题上传: UploadZone（共享组件）  │ │
+│  │    + 顶部学生选择器（StudentSelector）│ │
 │  │  · 待审核: RecordCard → ReviewDetail │ │
 │  │  · 错题本: RecordCard → RecordDetail │ │
 │  │    （含 AI 重新分析轮询）            │ │
@@ -91,7 +91,7 @@
 ### 助教侧关键差异（vs Teacher Portal）
 
 1. **绑定科目**：`assistantSubjects` 从 `/api/auth/me` 的 `userInfo.subjects` 获取（与教师端 `teacherSubjects` 一致），仅展示授权科目；仅 1 个授权科目时自动选中且不显示筛选条
-2. **不绑定学生**：`selectedStudent` 始终为 null，上传时通过 `targetStudentId` 手动指定目标学生
+2. **绑定学生**：与 user_portal 一致，从 `/api/auth/me` 返回的 `students` 列表派生 `selectedStudent`，通过 StudentSelector 共享组件选学生；localStorage 持久化 `lastSelectedStudentId`；StudentContext 的 `currentStudentId` 取自 `selectedStudent.value?.id`
 3. **新增上传 tab**：第一个 category 为「错题上传」，复用 user_portal 的 UploadZone / AppendImages / PreviewGrid / UploadSuccess
 4. **移除 SSO**：不走 SSO 跳转，登录校验由后端 callback 机制保证
 5. **localStorage key 前缀**：`assistantAuthToken` / `assistantRefreshToken` / `assistantData` 等

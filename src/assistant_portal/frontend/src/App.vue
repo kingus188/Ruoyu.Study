@@ -37,7 +37,7 @@
       <BrandHeader title="若愚智库 · 助教" />
     </div>
 
-    <RecordList ref="recordListRef" />
+    <RecordList ref="recordListRef" @need-select-student="openStudentSelector" />
 
     <LoginDialog role="assistant" />
     <StudentSelector @confirm="handleStudentSelected" />

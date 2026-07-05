@@ -2,6 +2,7 @@ import { ref, provide, computed } from 'vue'
 import type { Ref } from 'vue'
 import type { AssistantUserInfo, Student, LoginCredentials, LoginResponse, JwtPayload } from '@/types'
 import { STUDENT_CONTEXT_KEY, type StudentContext, type SharedStudent } from '@shared/composables/useStudentContext'
+import { apiUrl } from '@shared/utils/url'
 
 const isLoggedIn = ref(false)
 const showLoginDialog = ref(false)
@@ -15,27 +16,11 @@ const defaultStudentId = ref<string | null>(null)
 // 助教授权科目，从 /api/auth/me 的 userInfo.subjects 获取（与教师端 teacherSubjects 一致）
 const assistantSubjects = ref<number[]>([])
 const selectedSubject = ref<number | null>(null)
-// 助教没有关联学生列表，上传时需手动指定目标学生 ID
-const targetStudentId = ref<string | null>(null)
 
 const ASSISTANT_DATA_KEY = 'assistantData'
 const LAST_SELECTED_STUDENT_KEY = 'assistantLastSelectedStudentId'
 const ASSISTANT_SUBJECTS_KEY = 'assistantSubjects'
 const SELECTED_SUBJECT_KEY = 'assistantSelectedSubject'
-const TARGET_STUDENT_ID_KEY = 'assistantTargetStudentId'
-
-function apiUrl(path: string): string {
-  const base = import.meta.env.BASE_URL
-  return `${base}${path}`.replace(/\/\//g, '/')
-}
-
-function resolveImageUrl(url: string | undefined | null): string | undefined {
-  if (!url) return undefined
-  if (url.startsWith('/api/')) {
-    return apiUrl(url.slice(1))
-  }
-  return url
-}
 
 const decodeJwtPayload = (token: string): JwtPayload | null => {
   try {
@@ -64,7 +49,6 @@ const saveAssistantData = () => {
   localStorage.setItem(ASSISTANT_DATA_KEY, JSON.stringify(data))
   localStorage.setItem(ASSISTANT_SUBJECTS_KEY, JSON.stringify(assistantSubjects.value))
   localStorage.setItem(SELECTED_SUBJECT_KEY, JSON.stringify(selectedSubject.value))
-  localStorage.setItem(TARGET_STUDENT_ID_KEY, JSON.stringify(targetStudentId.value))
 }
 
 const loadAssistantData = (): boolean => {
@@ -85,10 +69,6 @@ const loadAssistantData = (): boolean => {
     if (selectedRaw) {
       selectedSubject.value = JSON.parse(selectedRaw)
     }
-    const targetRaw = localStorage.getItem(TARGET_STUDENT_ID_KEY)
-    if (targetRaw) {
-      targetStudentId.value = JSON.parse(targetRaw)
-    }
     return !!data.userInfo
   } catch {
     return false
@@ -96,14 +76,71 @@ const loadAssistantData = (): boolean => {
 }
 
 const initSelectedStudent = () => {
-  // 助教没有关联学生列表，selectedStudent 始终为 null
-  selectedStudent.value = null
+  // 与 user_portal 一致的 4 分支逻辑
+  if (students.value.length === 0) {
+    selectedStudent.value = null
+    defaultStudentId.value = null
+    return
+  }
+  if (students.value.length === 1) {
+    selectedStudent.value = students.value[0]
+    defaultStudentId.value = students.value[0].id
+    students.value[0].isDefault = true
+    return
+  }
+  const defaultStu = students.value.find(s => s.isDefault)
+  if (defaultStu) {
+    selectedStudent.value = defaultStu
+    defaultStudentId.value = defaultStu.id
+    return
+  }
+  const lastId = localStorage.getItem(LAST_SELECTED_STUDENT_KEY)
+  if (lastId) {
+    const found = students.value.find(s => s.id === lastId)
+    if (found) {
+      selectedStudent.value = found
+      defaultStudentId.value = null
+      return
+    }
+  }
+  selectedStudent.value = students.value[0]
   defaultStudentId.value = null
 }
 
-const setDefaultStudent = async (_studentId: string | null) => {
-  // 助教不绑定学生，此函数保留为空实现以兼容组件引用
-  defaultStudentId.value = null
+const setDefaultStudent = async (studentId: string | null) => {
+  if (studentId) {
+    const prevId = defaultStudentId.value
+    defaultStudentId.value = studentId
+
+    const student = students.value.find(s => s.id === studentId)
+    if (student) {
+      students.value.forEach(s => { s.isDefault = s.id === studentId })
+    }
+
+    try {
+      const token = authToken.value || localStorage.getItem('assistantAuthToken')
+      const response = await fetch(apiUrl('api/student/set-default'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ studentId })
+      })
+
+      const data = await response.json()
+
+      if (!data.success) {
+        defaultStudentId.value = prevId
+        students.value.forEach(s => { s.isDefault = s.id === prevId })
+      }
+    } catch {
+      defaultStudentId.value = prevId
+      students.value.forEach(s => { s.isDefault = s.id === prevId })
+    }
+  } else {
+    defaultStudentId.value = null
+  }
 }
 
 export function useAuth() {
@@ -176,14 +213,12 @@ export function useAuth() {
     defaultStudentId.value = null
     assistantSubjects.value = []
     selectedSubject.value = null
-    targetStudentId.value = null
     localStorage.removeItem(LAST_SELECTED_STUDENT_KEY)
     localStorage.removeItem('assistantAuthToken')
     localStorage.removeItem('assistantRefreshToken')
     localStorage.removeItem(ASSISTANT_DATA_KEY)
     localStorage.removeItem(ASSISTANT_SUBJECTS_KEY)
     localStorage.removeItem(SELECTED_SUBJECT_KEY)
-    localStorage.removeItem(TARGET_STUDENT_ID_KEY)
   }
 
   // action 参数仅为兼容共享组件 (UploadZone) 调用 showLogin('upload') 的签名，
@@ -196,8 +231,11 @@ export function useAuth() {
     showLoginDialog.value = false
   }
 
-  const selectStudent = (_student: Student) => {
-    // 助教不绑定学生，此函数保留为空实现以兼容组件引用
+  const selectStudent = (student: Student) => {
+    selectedStudent.value = student
+    if (student && student.id) {
+      localStorage.setItem(LAST_SELECTED_STUDENT_KEY, student.id)
+    }
   }
 
   const openStudentSelector = () => {
@@ -206,11 +244,6 @@ export function useAuth() {
 
   const closeStudentSelector = () => {
     showStudentSelector.value = false
-  }
-
-  const setTargetStudentId = (id: string | null) => {
-    targetStudentId.value = id
-    localStorage.setItem(TARGET_STUDENT_ID_KEY, JSON.stringify(id))
   }
 
   const apiFetch = async (url: string, options: RequestInit = {}): Promise<Response> => {
@@ -255,7 +288,6 @@ export function useAuth() {
       localStorage.removeItem(ASSISTANT_DATA_KEY)
       localStorage.removeItem(ASSISTANT_SUBJECTS_KEY)
       localStorage.removeItem(SELECTED_SUBJECT_KEY)
-      localStorage.removeItem(TARGET_STUDENT_ID_KEY)
       authToken.value = null
       return
     }
@@ -299,14 +331,12 @@ export function useAuth() {
         localStorage.removeItem(ASSISTANT_DATA_KEY)
         localStorage.removeItem(ASSISTANT_SUBJECTS_KEY)
         localStorage.removeItem(SELECTED_SUBJECT_KEY)
-        localStorage.removeItem(TARGET_STUDENT_ID_KEY)
         authToken.value = null
         isLoggedIn.value = false
         userInfo.value = null
         students.value = []
         assistantSubjects.value = []
         selectedSubject.value = null
-        targetStudentId.value = null
       }
     } catch {
     }
@@ -318,12 +348,11 @@ export function useAuth() {
     saveAssistantData()
   }
 
-  // provide StudentContext for useStudentContext() consumers (StudentSelector / ReviewDetail / AppendImages / RecordDetail)
-  // assistant_portal: currentStudentId 取自 targetStudentId（手动输入），currentStudentIsDefault 始终 false
-  // students/selectedStudent 始终为空，selectStudent/setDefaultStudent 为空实现，保留以兼容 StudentSelector 引用
+  // provide StudentContext for useStudentContext() consumers (StudentSelector / ReviewDetail / AppendImages / RecordDetail / UploadRecordDetail)
+  // assistant_portal: 已统一为学生选择器模式，与 user_portal 一致
   provide(STUDENT_CONTEXT_KEY, {
-    currentStudentId: computed(() => targetStudentId.value),
-    currentStudentIsDefault: computed(() => false),
+    currentStudentId: computed(() => selectedStudent.value?.id ?? null),
+    currentStudentIsDefault: computed(() => !!selectedStudent.value?.isDefault),
     students: students as unknown as Ref<SharedStudent[]>,
     selectedStudent: selectedStudent as unknown as Ref<SharedStudent | null>,
     defaultStudentId,
@@ -345,7 +374,6 @@ export function useAuth() {
     defaultStudentId,
     assistantSubjects,
     selectedSubject,
-    targetStudentId,
     login,
     logout,
     showLogin,
@@ -357,8 +385,6 @@ export function useAuth() {
     initSelectedStudent,
     apiFetch,
     restoreSession,
-    resolveImageUrl,
     setSelectedSubject,
-    setTargetStudentId,
   }
 }

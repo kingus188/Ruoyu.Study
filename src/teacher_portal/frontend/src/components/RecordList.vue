@@ -164,6 +164,7 @@ import RecordDetail from '@shared/components/data/RecordDetail.vue'
 import ReviewDetail from '@shared/components/data/ReviewDetail.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
+import { resolveImageUrl } from '@shared/utils/url'
 
 interface CategoryFilter {
   value: string
@@ -171,7 +172,7 @@ interface CategoryFilter {
   icon: string
 }
 
-const { isLoggedIn, selectedStudent, apiFetch, resolveImageUrl, teacherSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
+const { isLoggedIn, selectedStudent, apiFetch, teacherSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
 const { enumOptions, loadEnumOptions } = useEnumOptions()
 const { showToast } = useToast()
 

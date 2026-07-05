@@ -119,68 +119,20 @@ public class AssistantSubjectResolver : ISubjectResolver
 
 ## 本轮修复方案
 
-### P0 BUG — AI 重分析 studentId 缺失
+### 学生选择器模式（统一为学生选择器，与 user_portal 一致）
 
-**根因**：助教端 `useAuth` 中 `selectedStudent` 恒为 null（助教不绑定单个学生），但 `ReviewDetail.vue` 和 `RecordDetail.vue` 中 AI 重分析调用使用 `selectedStudent.value?.id`，导致 `studentId` 不传，后端返回 400。
-
-**修复点**：
-
-1. `src/assistant_portal/frontend/src/components/ReviewDetail.vue`
-   - 从 `useAuth()` 解构 `targetStudentId` 替代 `selectedStudent`
-   - `handleReanalyze` 中 `params.append('studentId', targetStudentId.value)`
-
-2. `src/assistant_portal/frontend/src/components/RecordDetail.vue`
-   - 同上修复
-
-**后端校验位置**：`MistakeReviewController.cs:671-674`（共享库，不修改）
-
-### P1 功能缺失 — 列表查询未传 studentId
-
-**根因**：`RecordList.vue` 中 `loadMistakeRecords` 使用 `selectedStudent.value?.id`（恒为 null），而后端 `GET /api/mistake/list` 强制要求 `studentId` 非空（否则返回 `Success=false, Message="缺少学生ID"`），导致错题本 tab 始终加载失败。
-
-**说明**：`loadPendingItems` 调用的 `GET /api/mistake/pending-items` 是审核队列，后端不支持 studentId 参数（按授权科目过滤），无需修改。
-
-**修复点**：`src/assistant_portal/frontend/src/components/RecordList.vue`
-- `loadMistakeRecords`：`selectedStudent.value?.id` → `targetStudentId.value`
-- 当 `targetStudentId` 为空时，显示提示"请先输入学生 ID"而非加载失败
-
-### P1 功能缺失 — 上传记录管理 UI
-
-**根因**：助教端仅接入 4 个图片上传端点，7 个上传记录管理端点完全未接入。`AppendImages.vue` 是孤儿组件。
-
-**修复方案**：
-
-1. **新建 `UploadRecordDetail.vue`**
-   - 基于 user_portal 的 `RecordDetail.vue`（1263 行）
-   - 改造点：
-     - `const { apiFetch, selectedStudent } = useAuth()` → `const { apiFetch, targetStudentId } = useAuth()`
-     - `handleResubmit` 中 `selectedStudent.value?.id` → `targetStudentId.value`
-     - 移除 `isTask` 分支（助教端不需要任务详情）
-     - 移除 `homeworkInfo` 分支（助教端不需要作业批改信息）
-   - 保留：returned 状态下三按钮（删除此记录 / 再次提交 / 追加图片）
-   - 保留：AppendImages 抽屉嵌入
-
-2. **改造 `RecordList.vue`**
-   - 在 `upload` 和 `pending` 之间插入 `uploads` tab
-   - 新增 `loadUploadRecords`：GET `/api/pending/list?studentId={targetStudentId}`
-   - 新增 `checkPendingStatuses`：POST `/api/pending/batch-status?studentId=...`
-   - uploads tab 卡片点击 → 打开 `UploadRecordDetail`
-   - 新增 ConfirmDialog 实例（删除记录/删除单图）
-   - 处理 `images-appended` / `resubmitted` / `delete-record` / `delete-image` 事件
-
-3. **激活 `AppendImages.vue`**
-   - 被 `UploadRecordDetail.vue` import 引用
-
-### 前端 targetStudentId 模式说明
-
-助教端用 `targetStudentId`（string，手动输入文本框）替代学生端 `selectedStudent`（对象选择器）。所有需要 `studentId` 的端点调用必须使用 `targetStudentId.value`：
+助教端从 `/api/auth/me` 返回的 `students` 列表派生 `selectedStudent`，通过 StudentSelector 共享组件选学生。所有需要 `studentId` 的端点调用使用 `selectedStudent.value?.id`（通过 useStudentContext 暴露为 `currentStudentId`）。当学生未选择时，前端需提示"请先选择学生"，禁止直接发请求。
 
 | 端点类别 | 调用组件 | studentId 来源 |
 |---------|---------|---------------|
-| 图片上传 | UploadZone.vue / AppendImages.vue | `targetStudentId.value` |
-| 上传记录管理 | UploadRecordDetail.vue（新建） | `targetStudentId.value` |
-| 重新分析 | ReviewDetail.vue / RecordDetail.vue | `targetStudentId.value` |
-| 列表查询 | RecordList.vue（loadPendingItems / loadMistakeRecords） | `targetStudentId.value`（可选筛选） |
+| 图片上传 | UploadZone.vue / AppendImages.vue | `useStudentContext().currentStudentId` |
+| 上传记录管理 | 共享 UploadRecordDetail.vue（在 shared/components/data/） | `useStudentContext().currentStudentId` |
+| 重新分析 | ReviewDetail.vue / RecordDetail.vue | `useStudentContext().currentStudentId` |
+| 列表查询 | RecordList.vue（loadPendingItems / loadMistakeRecords / loadUploadRecords） | `useStudentContext().currentStudentId` |
+
+### 共享 UploadRecordDetail 抽取说明
+
+`UploadRecordDetail.vue` 已抽取到 `src/frontend/shared/components/data/UploadRecordDetail.vue`，user_portal 与 assistant_portal 共用。学生 ID 来源统一为 `useStudentContext().currentStudentId`。user_portal 本地 `RecordDetail.vue` 仅保留 task / homework / mistake 三类分支，upload 类型走共享组件。
 
 ## E2E 测试环境接入
 

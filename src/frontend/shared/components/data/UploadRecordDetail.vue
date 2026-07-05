@@ -144,6 +144,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
+import { useStudentContext } from '@shared/composables/useStudentContext'
 import { useToast } from '@/composables/useToast'
 import type { RecordItem } from '@/types'
 import { formatTime } from '@/utils/record'
@@ -168,7 +169,8 @@ const emit = defineEmits<{
   'resubmitted': [record: RecordItem]
 }>()
 
-const { apiFetch, targetStudentId } = useAuth()
+const { apiFetch } = useAuth()
+const { currentStudentId } = useStudentContext()
 const { showToast } = useToast()
 
 const currentImageIndex = ref(0)
@@ -290,15 +292,17 @@ const isResubmitting = ref(false)
 const handleResubmit = async () => {
   const r = displayRecord.value
   if (!r?.id || isResubmitting.value) return
-  if (!targetStudentId.value) {
-    showToast('请先指定目标学生 ID', 'warning')
+
+  const studentId = currentStudentId.value
+  if (!studentId) {
+    showToast('请先选择学生', 'warning', 3000)
     return
   }
 
   isResubmitting.value = true
   try {
     const params = new URLSearchParams()
-    params.append('studentId', targetStudentId.value)
+    params.append('studentId', studentId)
     const response = await apiFetch(`/api/upload-record/${r.id}/resubmit?${params}`, {
       method: 'POST',
     })
