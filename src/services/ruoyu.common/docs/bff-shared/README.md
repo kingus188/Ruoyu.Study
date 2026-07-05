@@ -1,6 +1,6 @@
 # BFF 共享库文档
 
-本目录记录所有 Portal（teacher_portal / user_portal / assistant_portal）共用的 BFF 共享库的设计、端点清单、UT 策略。各 Portal 文档只需引用本目录路径，并补充各自特有逻辑。
+本目录记录所有 Portal（teacher_portal / user_portal / assistant_portal）共用的 BFF 共享库，以及跨服务共享的 AI 调用共享库的设计、端点清单、UT 策略。各 Portal 文档只需引用本目录路径，并补充各自特有逻辑。
 
 ## 共享库清单
 
@@ -10,6 +10,7 @@
 | `Ruoyu.Study.MistakeUploadBff.Shared` | `src/Ruoyu.Study.MistakeUploadBff.Shared/` | user_portal, assistant_portal | 图片上传 / 上传记录管理 / 学生待处理端点 |
 | `Ruoyu.Study.PortalAuthBff.Shared` | `src/Ruoyu.Study.PortalAuthBff.Shared/` | user_portal, teacher_portal, assistant_portal | Portal 认证 / 学生 / 枚举 / SSO 等公共端点 |
 | `Ruoyu.Study.MistakeBff.GrpcClients` | `src/Ruoyu.Study.MistakeBff.GrpcClients/` | 上述两个 BFF 共享库 | 集中生成 gRPC Client，避免 CS0433 类型冲突 |
+| `Ruoyu.Study.Ai.Shared` | `src/Ruoyu.Study.Ai.Shared/` | doclibrary, mistake | OpenAI 兼容 API 客户端、SSE 流式读取器、ApiKey 脱敏 |
 
 ## 文档入口
 
@@ -17,6 +18,7 @@
 - [MistakeUploadBff.Shared — 错题上传共享库](./MistakeUploadBff.md) — 端点清单（含 GetImage 图片代理）、三段上传协议、上传记录管理
 - [PortalAuthBff.Shared — Portal 认证与公共 BFF 共享库](./PortalAuthBff.md) — SetDefault/EnumOptions/SSO/Identity 调用抽取
 - [MistakeBff.GrpcClients — gRPC Client 共享库](./MistakeBff.GrpcClients.md) — 集中生成 gRPC Client 的原因与依赖
+- [Ai.Shared — AI 调用共享库](./AiShared.md) — OpenAI 兼容 API 客户端、SSE 流式读取器、SensitiveDataMasker
 - [UT 策略](./UT-Strategy.md) — 共享库 UT 集中在 common/test，各 Portal 不重复写共享逻辑 UT
 - [前端共享组件](./FrontendShared.md) — 跨 Portal 重复前端组件抽取到 `src/frontend/shared/`，按级别分批收敛
 

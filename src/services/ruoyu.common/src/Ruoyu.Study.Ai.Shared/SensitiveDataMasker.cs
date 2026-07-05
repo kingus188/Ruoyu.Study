@@ -1,4 +1,4 @@
-namespace Ruoyu.Study.DocLibrary.Service;
+namespace Ruoyu.Study.Common.Ai;
 
 /// <summary>
 /// Sensitive data masking utility. All API keys and secrets written to logs (including Loki)
