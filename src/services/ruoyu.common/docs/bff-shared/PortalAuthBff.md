@@ -107,12 +107,79 @@ public class EnumOptionsSettings
 
 ## UT 策略
 
-复用现有 `src/services/ruoyu.common/test/Ruoyu.Study.Bff.Shared.TestHost/` 测试宿主：
-- `GrpcMockHelper` 已支持模拟 StudentLearningGrpcServiceClient 成功/失败响应
-- 新增 `PortalAuthControllerTests.cs` 覆盖 SetDefaultStudentController、EnumOptionsController
-- 新增 `StudentInfoFetcherTests.cs` 覆盖 gRPC 调用 + 映射 + RpcException 兜底
-- 新增 `IdentitySmsServiceTests.cs` 覆盖 HttpClient 调用（用 HttpMessageHandler mock）
-- 新增 `PortalSsoControllerBaseTests.cs` 覆盖 SSO/Callback/CheckXxx 端点
+### 共享库 UT 项目
+
+新建独立测试项目 `src/services/ruoyu.common/test/Ruoyu.Study.PortalAuthBff.Shared.Tests/`，**不复用** `Bff.Shared.TestHost`（后者面向 gRPC，本共享库面向 HTTP/SSO/Admin 配置，mock 需求差异大）。
+
+项目内自建 TestInfrastructure：
+- `CustomWebApplicationFactory<TStartup>`：注册 `MockIdentityHttpHandler`、`MockStudentClient`、`MockRoleStore`、SSO/Admin/EnumOptions 配置
+- `TestBase`：提供 `Client`、`Factory`、辅助 mock 方法（参考 assistant_portal `TestBase.cs`）
+- `TestAuthHandler`：认证 mock（参考 user_portal/assistant_portal）
+- `TestPortalSsoController`：测试用 `PortalSsoControllerBase` 子类，提供 `Role="testrole"` 等抽象属性
+
+### 共享库 UT 覆盖矩阵
+
+| 待测组件 | UT 文件 | 场景数 | 优先级 |
+|---------|---------|--------|--------|
+| `EnumOptionsController` | `EnumOptionsControllerTests.cs` | 3（user_portal 配置 / teacher 配置 / 匿名访问） | P0 |
+| `SetDefaultStudentController` | `SetDefaultStudentControllerTests.cs` | 5（成功 / 缺 studentId 400 / 未登录 401 / gRPC 不可用 502 / Success=false） | P0 |
+| `PortalAdminAuthControllerBase.ValidateAdminRequest` | `PortalAdminAuthControllerBaseTests.cs` | 3（未配置 503 / 不匹配 401 / 匹配通过） | P0 |
+| `StudentInfoFetcher.FetchAsync` | `StudentInfoFetcherTests.cs` | 3（gRPC 返回列表 / RpcException 返回空 / UserId 为空） | P0 |
+| `PortalSsoControllerBase.Sso` | `PortalSsoControllerBaseTests.cs` | 6（Origin Forbid / 缺 token 400 / 角色不符 / Exchange 失败 / Exchange 异常 / 成功 HTML） | P1 |
+| `PortalSsoControllerBase.Callback` | `PortalSsoControllerBaseTests.cs` | 3（UserId 空 / 角色匹配 / 角色不匹配） | P1 |
+| `PortalSsoControllerBase.CheckRoleCore` | `PortalSsoControllerBaseTests.cs` | 4（userId 命中 / phone 命中 / 都未命中 / RoleFieldName 变化） | P1 |
+| `IdentitySmsService.SendAsync` | `IdentitySmsServiceTests.cs` | 4（成功 / Success=false / HttpRequestException / 验证请求路径与体） | P1 |
+| `IdentityTokenExchange.ExchangeAsync` | `IdentityTokenExchangeTests.cs` | 3（成功透传 / 非 200 抛异常 / 验证请求路径与体） | P1 |
+
+### 三端重复 UT 清理计划
+
+**A. 立即可删（共享库已有 UT 覆盖）**：
+- `src/user_portal/backend/Tests/ImageControllerTests.cs` — `MistakeUploadBff.Shared.Tests/ImageUploadControllerTests.cs` 已覆盖
+- `src/user_portal/backend/Tests/UploadRecordControllerTests.cs` — `MistakeUploadBff.Shared.Tests/UploadRecordControllerTests.cs` 已覆盖
+  - **删除前比对**：本地含 `ResubmitUploadRecord_*` / `BatchStatus_*` / `AppendImages_*` 等场景，需确认共享库 UT 已覆盖，缺失的先迁移
+
+#### A.1 迁移执行计划（UploadRecordControllerTests）
+
+比对结果：共享库现有 9 个 UT 覆盖 happy path，user_portal 本地 40 个 UT 中 31 个场景缺失，需迁移到 `MistakeUploadBff.Shared.Tests/UploadRecordControllerTests.cs` 后再删除本地文件。
+
+迁移的 31 个场景（按端点分组，已剔除共享库覆盖的 happy path 与 `WithoutStudentId_ReturnsBadRequest` 校验）：
+
+- **PendingList**（2）：`ServiceUnavailable_Returns502` / `WithImages_ReturnsImageUrls`
+- **UploadRecordList**（4）：`WithCategoryPending_ReturnsFilteredRecords` / `WithoutStudentId_ReturnsBadRequest` / `ServiceUnavailable_Returns502` / `PageSizeOver50_CappedTo50`
+- **GetUploadRecord**（5）：`WithoutStudentId_ReturnsBadRequest` / `ServiceUnavailable_Returns502` / `NonExistentId_ReturnsError` / `WithImages_ReturnsImageUrls` / `WithProcessingStatus_ReturnsNoFailReason`
+- **DeleteUploadRecord**（4）：`WithoutStudentId_ReturnsBadRequest` / `ServiceUnavailable_Returns502` / `LockedRecord_ReturnsError` / `NonExistentId_ReturnsError`
+- **DeleteImageFromRecord**（3）：`WithoutStudentId_ReturnsBadRequest` / `ServiceUnavailable_Returns502` / `NonExistentRecord_ReturnsError`
+- **AppendImages**（5）：`WithoutStudentId_ReturnsBadRequest` / `InvalidPartId_ReturnsBadRequest` / `WithEmptyPartIds_ReturnsBadRequest` / `NonExistentRecord_ReturnsError` / `ServiceUnavailable_Returns502`
+- **ResubmitUploadRecord**（7）：`WithoutStudentId_ReturnsBadRequest` / `PendingRecord_ReturnsStatusError` / `ProcessingRecord_ReturnsStatusError` / `NonExistentRecord_ReturnsError` / `GrpcNotFound_ReturnsError` / `GrpcError_Returns502` / `ResetReturnsFalse_ReturnsFailureMessage`
+- **BatchStatus**（1）：`WithoutStudentId_ReturnsBadRequest`
+
+迁移后共享库 `UploadRecordControllerTests.cs` 共 40 个 UT（原 9 + 迁移 31），覆盖全部 8 个端点的 happy path + 错误路径 + 校验逻辑。
+
+**B. 待共享库 UT 建立后删除**：
+- `src/user_portal/backend/Tests/EnumOptionsControllerTests.cs` — 共享 `EnumOptionsControllerTests` 覆盖
+- `src/user_portal/backend/Tests/StudentControllerTests.cs`（5 个用例全测 set-default） — 共享 `SetDefaultStudentControllerTests` 覆盖
+- `src/assistant_portal/backend/Tests/EnumOptionsControllerTests.cs` — 共享 `EnumOptionsControllerTests` 覆盖
+
+**C. 部分迁移（teacher/assistant AuthControllerTests）**：
+- 删除测共享基类的端点用例：`Sso_*`（teacher 5 + assistant 4）、`Callback_*`（teacher 3 + assistant 3）、`CheckTeacher_*`/`CheckAssistant_*`（teacher 4 + assistant 5）
+- 共迁移 24 个用例到共享库 `PortalSsoControllerBaseTests`
+- 保留：`SendSmsCode_*` / `SmsLogin_*` / `Me_*`（测本地子类 portal-specific 逻辑）
+
+**D. 保留不动的本地 UT**（Portal 独有业务）：
+- user_portal：`AuthControllerTests.cs`、`MistakeControllerTests.cs`
+- teacher_portal：`AuthControllerTests.cs`（瘦身后）、`AdminControllerTests.cs`
+- assistant_portal：`AuthControllerTests.cs`（瘦身后）、`AdminControllerTests.cs`、`AssistantDbServiceTests.cs`、`AssistantSubjectResolverTests.cs`、`SmokeTests.cs`
+
+### user_portal 失败 UT 修复
+
+**失败测试**：`SendSmsCode_WithValidPhone_ReturnsSuccess`（`src/user_portal/backend/Tests/AuthControllerTests.cs:36-49`）
+
+**根因**：测试未对 Identity HTTP 调用做 mock，导致 `IdentitySmsService` 调用未配置的 `MockIdentityHttpHandler` 返回 null。
+
+**修复方案**（与 assistant_portal 对齐）：
+1. 将 `SetupIdentityHttpSuccess` 改为泛型方法 `<T>(T responseObject)`（参考 `assistant_portal/TestBase.cs:114-122`）
+2. 在测试方法 Arrange 区添加 `SetupIdentityHttpSuccess(new IdentitySmsCodeResponse { Success = true, Message = "OK" });`
+3. 顺手补充 `SendSmsCode_IdentityReturnsFailure_ReturnsFailure` 用例
 
 ## 引用方改造
 
@@ -233,3 +300,39 @@ public class EnumOptionsSettings
 5. **teacher_portal UT SSO 测试适配**：基类 `Sso()` 通过 `HttpContext.RequestServices.GetRequiredService<IConfiguration>()` 读取配置，SSO 测试需构建 `ServiceProvider` 设置到 `HttpContext.RequestServices`。
 6. **user_portal / assistant_portal UT 适配**：两端使用 `WebApplicationFactory` 集成测试，DI 自动注入新共享服务；assistant_portal 测试文件添加 `using Ruoyu.Study.PortalAuthBff.Shared.Models;` 以引用被移至共享库的 DTO。
 7. **三端 AuthModels.cs 清理**：删除本地重复 DTO 定义（`IdentityTokenRequest`/`IdentityTokenResponse`/`IdentityUserInfo`/`IdentitySmsCodeResponse`/`CallbackRequest`/`CallbackResponse`），统一由共享库提供。`IdentityTokenRequest` 从 class 改为 record，object initializer 仍兼容。
+
+## 三端重复 UT 清理完成状态
+
+### 已删除文件
+
+| Portal | 文件 | 删除原因 | 共享库覆盖 |
+|--------|------|---------|-----------|
+| user_portal | `Tests/ImageControllerTests.cs` | A.2 | `MistakeUploadBff.Shared.Tests/ImageUploadControllerTests.cs`（8 UT） |
+| user_portal | `Tests/UploadRecordControllerTests.cs` | A.3 | `MistakeUploadBff.Shared.Tests/UploadRecordControllerTests.cs`（40 UT，含迁移的 31 个场景） |
+| user_portal | `Tests/EnumOptionsControllerTests.cs` | B.1 | `PortalAuthBff.Shared.Tests/EnumOptionsControllerTests.cs` |
+| user_portal | `Tests/StudentControllerTests.cs` | B.2 | `PortalAuthBff.Shared.Tests/SetDefaultStudentControllerTests.cs` |
+| assistant_portal | `Tests/EnumOptionsControllerTests.cs` | B.3 | `PortalAuthBff.Shared.Tests/EnumOptionsControllerTests.cs` |
+
+### 瘦身文件
+
+| Portal | 文件 | 删除方法数 | 保留方法数 | 保留范围 |
+|--------|------|----------|----------|---------|
+| teacher_portal | `Tests/AuthControllerTests.cs` | 13 | 17 | `SendSmsCode_*`（3）/ `SmsLogin_*`（9）/ `CheckTeacher_*` happy path（1）/ `Me_*`（4） |
+| assistant_portal | `Tests/AuthControllerTests.cs` | 13 | 17 | `SendSmsCode_*`（5）/ `SmsLogin_*`（7）/ `Me_*`（5） |
+
+teacher_portal 删除：`Sso_*`（6）/ `Callback_*`（3）/ `CheckTeacher_*`（4）
+assistant_portal 删除：`Callback_*`（3）/ `Sso_*`（5）/ `CheckAssistant_*`（5）
+
+### 共享库 UT 迁移
+
+- `MistakeUploadBff.Shared.Tests/UploadRecordControllerTests.cs`：从 9 UT 扩展为 40 UT（迁移 31 个场景，覆盖 8 个端点的 happy path + 错误路径 + 校验逻辑）
+
+### 三端 UT 验证结果
+
+| Portal | UT 结果 |
+|--------|--------|
+| user_portal | 32 通过 / 0 失败 |
+| teacher_portal | 42 通过 / 0 失败 |
+| assistant_portal | 94 通过 / 0 失败 |
+
+三端 UT 全部通过，删除/瘦身未引入回归。

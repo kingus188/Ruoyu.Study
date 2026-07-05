@@ -10,7 +10,7 @@
 
 ### UT-01 SendSmsCode_WithValidPhone_ReturnsSuccess
 
-- **Given** 请求中包含 11 位手机号 "13800138000"
+- **Given** Mock Identity HTTP（`POST /api/auth/send-sms-code`）返回 `IdentitySmsCodeResponse { Success = true }`，请求中包含 11 位手机号 "13800138000"
 - **When** 调用 POST /api/auth/send-sms-code
 - **Then** 返回 200，success=true
 
@@ -19,6 +19,12 @@
 - **Given** 请求中手机号为 "123"（非 11 位）
 - **When** 调用 POST /api/auth/send-sms-code
 - **Then** 返回 400
+
+### UT-07 SendSmsCode_IdentityReturnsFailure_ReturnsFailure
+
+- **Given** Mock Identity HTTP（`POST /api/auth/send-sms-code`）返回 `IdentitySmsCodeResponse { Success = false, Message = "rate limited" }`，请求中包含 11 位手机号 "13800138000"
+- **When** 调用 POST /api/auth/send-sms-code
+- **Then** 返回 200，success=false（AuthController 将 Identity 失败透传为 200 + success=false）
 
 ### UT-03 SmsLogin_WithValidCredentials_ReturnsSuccess
 

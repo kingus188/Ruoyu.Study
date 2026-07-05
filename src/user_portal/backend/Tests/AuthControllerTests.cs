@@ -16,13 +16,13 @@ public class AuthControllerTests : TestBase
     {
     }
 
-    private void SetupIdentityHttpSuccess(IdentityTokenResponse response)
+    private void SetupIdentityHttpSuccess<T>(T responseObject)
     {
         Factory.MockIdentityHttpHandler.Protected()
             .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
             .ReturnsAsync(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
             {
-                Content = JsonContent.Create(response)
+                Content = JsonContent.Create(responseObject)
             });
     }
 
@@ -37,6 +37,8 @@ public class AuthControllerTests : TestBase
     public async Task SendSmsCode_WithValidPhone_ReturnsSuccess()
     {
         // Arrange
+        SetupIdentityHttpSuccess(new IdentitySmsCodeResponse { Success = true, Message = "OK" });
+
         var request = new SmsSendCodeRequest { Phone = "13800138000" };
 
         // Act
@@ -46,6 +48,24 @@ public class AuthControllerTests : TestBase
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
         result.GetProperty("success").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SendSmsCode_IdentityReturnsFailure_ReturnsFailure()
+    {
+        // Arrange
+        SetupIdentityHttpSuccess(new IdentitySmsCodeResponse { Success = false, Message = "rate limited" });
+
+        var request = new SmsSendCodeRequest { Phone = "13800138000" };
+
+        // Act
+        var response = await Client.PostAsJsonAsync("/api/auth/send-sms-code", request);
+
+        // Assert
+        // AuthController.SendSmsCode 将 Identity 返回的 Success=false 透传为 200 + success=false
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        result.GetProperty("success").GetBoolean().Should().BeFalse();
     }
 
     [Fact]
