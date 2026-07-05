@@ -1,8 +1,7 @@
-using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Ruoyu.Study.MistakeUploadBff.Shared.Models;
-using Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using WebApi.Models;
@@ -13,18 +12,24 @@ namespace WebApi.Controllers;
 [ApiController]
 public class AuthController : ControllerBase
 {
-    private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
+    private readonly IStudentInfoFetcher _studentInfoFetcher;
+    private readonly IIdentitySmsService _smsService;
+    private readonly IIdentityTokenExchange _tokenExchange;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
-        StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
+        IStudentInfoFetcher studentInfoFetcher,
+        IIdentitySmsService smsService,
+        IIdentityTokenExchange tokenExchange,
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
         ILogger<AuthController> logger)
     {
-        _studentClient = studentClient;
+        _studentInfoFetcher = studentInfoFetcher;
+        _smsService = smsService;
+        _tokenExchange = tokenExchange;
         _httpClientFactory = httpClientFactory;
         _configuration = configuration;
         _logger = logger;
@@ -39,41 +44,13 @@ public class AuthController : ControllerBase
             return BadRequest(new { success = false, message = "手机号格式不正确" });
         }
 
-        try
+        var result = await _smsService.SendAsync(request.Phone, "user");
+        if (result.Success)
         {
-            var appId = _configuration["IdentityService:AppId"] ?? string.Empty;
-            var appSecret = _configuration["IdentityService:AppSecret"] ?? string.Empty;
-
-            using var httpClient = _httpClientFactory.CreateClient("IdentityService");
-            if (!string.IsNullOrEmpty(appId))
-            {
-                httpClient.DefaultRequestHeaders.Add("X-Admin-AppId", appId);
-                httpClient.DefaultRequestHeaders.Add("X-Admin-AppSecret", appSecret);
-            }
-
-            var smsRequest = new { phone = request.Phone, clientType = "user" };
-            using var httpResponse = await httpClient.PostAsJsonAsync("/api/auth/sms-code", smsRequest);
-
-            if (!httpResponse.IsSuccessStatusCode)
-            {
-                _logger.LogError("Identity sms-code call failed: {StatusCode}, Phone: {Phone}", httpResponse.StatusCode, request.Phone);
-                return Ok(new { success = false, message = "验证码发送失败" });
-            }
-
-            var response = await httpResponse.Content.ReadFromJsonAsync<IdentitySmsCodeResponse>();
-            if (response != null && response.Success)
-            {
-                return Ok(new { success = true, message = "验证码已发送" });
-            }
-
-            _logger.LogWarning("Identity sms-code returned failure, Phone: {Phone}, Message: {Message}", request.Phone, response?.Message);
-            return Ok(new { success = false, message = "验证码发送失败" });
+            return Ok(new { success = true, message = "验证码已发送" });
         }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Identity sms-code call failed, Phone: {Phone}", request.Phone);
-            return Ok(new { success = false, message = "验证码发送失败" });
-        }
+
+        return Ok(new { success = false, message = result.ErrorMessage ?? "验证码发送失败" });
     }
 
     [HttpPost("sms-login")]
@@ -91,28 +68,9 @@ public class AuthController : ControllerBase
 
         try
         {
-            var appId = _configuration["IdentityService:AppId"] ?? string.Empty;
-            var appSecret = _configuration["IdentityService:AppSecret"] ?? string.Empty;
-
-            using var httpClient = _httpClientFactory.CreateClient("IdentityService");
-            if (!string.IsNullOrEmpty(appId))
-            {
-                httpClient.DefaultRequestHeaders.Add("X-Admin-AppId", appId);
-                httpClient.DefaultRequestHeaders.Add("X-Admin-AppSecret", appSecret);
-            }
-
-            var tokenRequest = new IdentityTokenRequest
-            {
-                GrantType = "sms",
-                Phone = request.Phone,
-                Code = request.Code
-            };
-
-            using var httpResponse = await httpClient.PostAsJsonAsync("/api/auth/token", tokenRequest, cancellationToken);
-            httpResponse.EnsureSuccessStatusCode();
-
-            var response = await httpResponse.Content.ReadFromJsonAsync<IdentityTokenResponse>(cancellationToken: cancellationToken)
-                ?? throw new InvalidOperationException("Identity token response is empty");
+            var response = await _tokenExchange.ExchangeAsync(
+                new IdentityTokenRequest(request.Phone, request.Code, RefreshToken: null, ClientType: "user"),
+                cancellationToken);
 
             if (!response.Success)
             {
@@ -139,37 +97,10 @@ public class AuthController : ControllerBase
                 }
             };
 
-            try
-            {
-                var userId = response.UserInfo?.UserId ?? string.Empty;
-                var studentResponse = await _studentClient.GetStudentsByIdentityAccountIdAsync(
-                    new GetStudentsByAccountIdRequest { AccountId = userId },
-                    cancellationToken: cancellationToken);
-
-                if (studentResponse.Students.Count == 0)
-                {
-                    loginResult.HasStudent = false;
-                    loginResult.Students = [];
-                }
-                else
-                {
-                    loginResult.HasStudent = true;
-                    loginResult.Students = studentResponse.Students.Select(p => new StudentInfo
-                    {
-                        Id = p.Id,
-                        Name = p.Name,
-                        Grade = (int)p.Grade,
-                        GradeName = Mappings.GradeToName((int)p.Grade),
-                        IsDefault = p.IsDefault
-                    }).ToList();
-                }
-            }
-            catch (RpcException ex)
-            {
-                _logger.LogWarning(ex, "学生服务查询失败, UserId: {UserId}", response.UserInfo?.UserId ?? "unknown");
-                loginResult.HasStudent = false;
-                loginResult.Students = [];
-            }
+            var userId = response.UserInfo?.UserId ?? string.Empty;
+            var students = await _studentInfoFetcher.FetchAsync(userId, cancellationToken);
+            loginResult.HasStudent = students.Count > 0;
+            loginResult.Students = students;
 
             return Ok(loginResult);
         }
@@ -205,36 +136,9 @@ public class AuthController : ControllerBase
             }
         };
 
-        try
-        {
-            var studentResponse = await _studentClient.GetStudentsByIdentityAccountIdAsync(
-                new GetStudentsByAccountIdRequest { AccountId = userId },
-                cancellationToken: cancellationToken);
-
-            if (studentResponse.Students.Count == 0)
-            {
-                loginResult.HasStudent = false;
-                loginResult.Students = [];
-            }
-            else
-            {
-                loginResult.HasStudent = true;
-                loginResult.Students = studentResponse.Students.Select(p => new StudentInfo
-                {
-                    Id = p.Id,
-                    Name = p.Name,
-                    Grade = (int)p.Grade,
-                    GradeName = Mappings.GradeToName((int)p.Grade),
-                    IsDefault = p.IsDefault
-                }).ToList();
-            }
-        }
-        catch (RpcException ex)
-        {
-            _logger.LogWarning(ex, "学生服务查询失败, UserId: {UserId}", userId);
-            loginResult.HasStudent = false;
-            loginResult.Students = [];
-        }
+        var students = await _studentInfoFetcher.FetchAsync(userId, cancellationToken);
+        loginResult.HasStudent = students.Count > 0;
+        loginResult.Students = students;
 
         return Ok(loginResult);
     }

@@ -3,6 +3,7 @@ using FluentAssertions;
 using Grpc.Core;
 using Moq;
 using Moq.Protected;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.Student.Contract.Protos;
 using WebApi.Models;
 using Xunit;

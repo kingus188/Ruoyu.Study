@@ -1,3 +1,5 @@
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
+
 namespace WebApi.Models;
 
 public class SmsLoginRequest
@@ -29,47 +31,6 @@ public class UserInfo
     public string UserId { get; set; } = string.Empty;
     public string Username { get; set; } = string.Empty;
     public string AuthMethod { get; set; } = string.Empty;
-}
-
-// Identity HTTP 集成 DTO（用于 POST /api/auth/token 请求/响应反序列化，仅 AuthController 内部使用）
-public class IdentityTokenRequest
-{
-    public string GrantType { get; set; } = string.Empty;
-    public string? Phone { get; set; }
-    public string? Code { get; set; }
-}
-
-public class IdentityTokenResponse
-{
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-    public string AccessToken { get; set; } = string.Empty;
-    public string RefreshToken { get; set; } = string.Empty;
-    public long ExpiresIn { get; set; }
-    public long ExpiresAt { get; set; }
-    public IdentityUserInfo? UserInfo { get; set; }
-}
-
-public class IdentityUserInfo
-{
-    public string UserId { get; set; } = string.Empty;
-    public string Username { get; set; } = string.Empty;
-    public string AuthMethod { get; set; } = string.Empty;
-}
-
-public class IdentitySmsCodeResponse
-{
-    public bool Success { get; set; }
-    public string Message { get; set; } = string.Empty;
-}
-
-public class StudentInfo
-{
-    public string Id { get; set; } = string.Empty;
-    public string Name { get; set; } = string.Empty;
-    public int Grade { get; set; }
-    public string GradeName { get; set; } = string.Empty;
-    public bool IsDefault { get; set; }
 }
 
 public class MistakeDeleteResponse
