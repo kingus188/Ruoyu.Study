@@ -5,6 +5,7 @@ ENV npm_config_replace_registry_host=always
 WORKDIR /app
 COPY src/assistant_portal/frontend/package*json ./
 RUN npm ci --registry=${NPM_REGISTRY}
+COPY src/frontend/shared/ ../../frontend/shared/
 COPY src/assistant_portal/frontend/ ./
 RUN npm run build
 
