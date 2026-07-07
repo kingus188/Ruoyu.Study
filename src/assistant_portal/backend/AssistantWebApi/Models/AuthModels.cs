@@ -69,6 +69,11 @@ public class SetSubjectsRequest
     public List<int> Subjects { get; set; } = [];
 }
 
+public class SetAssistantStudentsRequest
+{
+    public List<string> StudentIds { get; set; } = [];
+}
+
 public record IdentityUserItem(
     string UserId,
     string Username,

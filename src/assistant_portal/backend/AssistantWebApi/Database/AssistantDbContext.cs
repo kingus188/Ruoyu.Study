@@ -11,6 +11,7 @@ public class AssistantDbContext : DbContext
 
     public DbSet<AssistantAccount> AssistantAccounts => Set<AssistantAccount>();
     public DbSet<AssistantSubject> AssistantSubjects => Set<AssistantSubject>();
+    public DbSet<AssistantStudent> AssistantStudents => Set<AssistantStudent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -47,6 +48,23 @@ public class AssistantDbContext : DbContext
             entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("CURRENT_TIMESTAMP");
 
             entity.HasIndex(e => new { e.AssistantId, e.Subject }).IsUnique();
+        });
+
+        modelBuilder.Entity<AssistantStudent>(entity =>
+        {
+            entity.ToTable("assistant_students");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            entity.Property(e => e.AssistantId).HasColumnName("assistant_id");
+            entity.Property(e => e.StudentId).HasColumnName("student_id").HasColumnType("varchar(36)");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(e => new { e.AssistantId, e.StudentId }).IsUnique();
+
+            entity.HasOne(e => e.Assistant)
+                  .WithMany()
+                  .HasForeignKey(e => e.AssistantId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

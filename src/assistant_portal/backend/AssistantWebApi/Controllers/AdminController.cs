@@ -424,4 +424,73 @@ public class AdminController : PortalAdminAuthControllerBase
         };
         return Ok(new { success = true, data = subjects });
     }
+
+    // ========== Student associations ==========
+
+    [HttpGet("assistants/{userId}/students")]
+    [AllowAnonymous]
+    public IActionResult GetAssistantStudents(string userId)
+    {
+        var authResult = ValidateAdminRequest();
+        if (authResult != null) return authResult;
+
+        var studentIds = _assistantDb.GetStudentsByUserId(userId);
+        return Ok(new { success = true, data = studentIds });
+    }
+
+    [HttpPost("assistants/{userId}/students")]
+    [AllowAnonymous]
+    public IActionResult SetAssistantStudents(string userId, [FromBody] SetAssistantStudentsRequest request)
+    {
+        var authResult = ValidateAdminRequest();
+        if (authResult != null) return authResult;
+
+        if (request.StudentIds == null || request.StudentIds.Count == 0)
+        {
+            return BadRequest(new { success = false, message = "At least one student ID is required" });
+        }
+
+        var result = _assistantDb.SetStudentsByUserId(userId, request.StudentIds);
+        if (result.Count == 0 && request.StudentIds.Count > 0)
+        {
+            return Ok(new { success = false, message = "Assistant not found" });
+        }
+
+        _logger.LogInformation("Assistant students set: UserId={UserId}, Count={Count}", userId, result.Count);
+        return Ok(new { success = true, data = result });
+    }
+
+    [HttpPost("assistants/{userId}/students/{studentId}")]
+    [AllowAnonymous]
+    public IActionResult AddAssistantStudent(string userId, string studentId)
+    {
+        var authResult = ValidateAdminRequest();
+        if (authResult != null) return authResult;
+
+        var added = _assistantDb.AddStudentByUserId(userId, studentId);
+        if (!added)
+        {
+            return Ok(new { success = false, message = "Assistant not found" });
+        }
+
+        _logger.LogInformation("Assistant student added: UserId={UserId}, StudentId={StudentId}", userId, studentId);
+        return Ok(new { success = true });
+    }
+
+    [HttpDelete("assistants/{userId}/students/{studentId}")]
+    [AllowAnonymous]
+    public IActionResult RemoveAssistantStudent(string userId, string studentId)
+    {
+        var authResult = ValidateAdminRequest();
+        if (authResult != null) return authResult;
+
+        var removed = _assistantDb.RemoveStudentByUserId(userId, studentId);
+        if (!removed)
+        {
+            return Ok(new { success = false, message = "Association not found" });
+        }
+
+        _logger.LogInformation("Assistant student removed: UserId={UserId}, StudentId={StudentId}", userId, studentId);
+        return Ok(new { success = true });
+    }
 }
