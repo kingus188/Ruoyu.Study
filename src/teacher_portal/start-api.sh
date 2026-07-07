@@ -8,13 +8,19 @@ CONTAINER_NAME="ruoyu-teacher-api"
 NETWORK_NAME="ruoyu-net"
 LISTEN_URL="http://+:5004"
 
+# ===== Identity =====
 IDENTITY_HTTP_ADDR="ruoyu-identity:5002"
 IDENTITY_APP_ID=""
 IDENTITY_APP_SECRET=""
+
+# ===== Downstream services =====
 STUDENT_GRPC_ADDR="ruoyu-student:5005"
 MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"
+
+# ===== Admin =====
 ADMIN_API_KEY=""
 
+# ===== Database =====
 POSTGRES_HOST="ruoyu-postgres"
 POSTGRES_PORT="5432"
 POSTGRES_DB="ruoyu_teacher"
