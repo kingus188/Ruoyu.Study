@@ -19,10 +19,6 @@ MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"
 DOCLIBRARY_HTTP_ADDR="ruoyu-doclibrary:5012"
 QUESTIONBANK_HTTP_ADDR="ruoyu-questionbank:5007"
 
-# ===== Teacher Portal (互斥校验) =====
-TEACHER_PORTAL_INTERNAL_URL="http://ruoyu-teacher-api:5004"
-TEACHER_PORTAL_ADMIN_API_KEY="${TEACHER_PORTAL_ADMIN_API_KEY:-}"
-
 # ===== Admin =====
 ADMIN_API_KEY="${ADMIN_API_KEY:-}"
 
@@ -64,8 +60,6 @@ docker run -d \
   -e MistakeService__GrpcUrl="http://${MISTAKE_GRPC_ADDR}" \
   -e DocLibrary__Url="http://${DOCLIBRARY_HTTP_ADDR}" \
   -e QuestionBank__Url="http://${QUESTIONBANK_HTTP_ADDR}" \
-  -e TeacherPortal__InternalUrl="${TEACHER_PORTAL_INTERNAL_URL}" \
-  -e TeacherPortal__AdminApiKey="${TEACHER_PORTAL_ADMIN_API_KEY}" \
   -e Admin__ApiKey="${ADMIN_API_KEY}" \
   -e LOKI_URI="${LOKI_URI}" \
   "$IMAGE_NAME"
