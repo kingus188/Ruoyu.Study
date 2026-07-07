@@ -14,7 +14,6 @@ IDENTITY_APP_SECRET=""
 STUDENT_GRPC_ADDR="ruoyu-student:5005"
 MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"
 ADMIN_API_KEY=""
-DEPLOYMENT_BASE_PATH="/teacher"
 
 POSTGRES_HOST="ruoyu-postgres"
 POSTGRES_PORT="5432"
@@ -49,7 +48,6 @@ docker run -d \
   -e StudentService__GrpcUrl="http://${STUDENT_GRPC_ADDR}" \
   -e MistakeService__GrpcUrl="http://${MISTAKE_GRPC_ADDR}" \
   -e Admin__ApiKey="${ADMIN_API_KEY}" \
-  -e Deployment__BasePath="${DEPLOYMENT_BASE_PATH}" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
