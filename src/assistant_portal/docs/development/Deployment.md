@@ -38,6 +38,11 @@ docker build -f frontend/Dockerfile -t ruoyu.assistant-web:20260704 .
 
 前端 `vite.config.ts` 使用 `base: './'`（相对路径），`apiUrl()` 基于 `import.meta.env.BASE_URL` 拼接，因此子路径和根路径访问均可正常工作。
 
+补充说明：
+
+- 当前 `/assistant` 子路径访问由前端 Nginx 代理实现，不依赖后端 `Deployment:BasePath` 配置。
+- Nginx 会将 `/assistant/api/` 反代到后端裸 `/api/`，因此后端当前无需感知 `/assistant` 前缀。
+
 ## 环境变量
 
 | 变量名 | 说明 | 示例 |

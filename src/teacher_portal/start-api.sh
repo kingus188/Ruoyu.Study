@@ -8,7 +8,6 @@ CONTAINER_NAME="ruoyu-teacher-api"
 NETWORK_NAME="ruoyu-net"
 LISTEN_URL="http://+:5004"
 
-IDENTITY_GRPC_ADDR="ruoyu-identity:5001"
 IDENTITY_HTTP_ADDR="ruoyu-identity:5002"
 IDENTITY_APP_ID=""
 IDENTITY_APP_SECRET=""
@@ -44,7 +43,6 @@ docker run -d \
   -e ASPNETCORE_ENVIRONMENT=Production \
   -e ASPNETCORE_URLS="${LISTEN_URL}" \
   -e "ConnectionStrings__Default=Host=${POSTGRES_HOST};Port=${POSTGRES_PORT};Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}" \
-  -e IdentityService__GrpcUrl="http://${IDENTITY_GRPC_ADDR}" \
   -e IdentityService__Authority="http://${IDENTITY_HTTP_ADDR}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \

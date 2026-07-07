@@ -25,6 +25,8 @@ dotnet restore backend/TeacherWebApi.csproj
 |----------|------|--------|
 | ConnectionStrings:Default | 数据库连接字符串 | `Data Source=data/sqlite/ruoyu_teacher.db` |
 | IdentityService:Authority | Identity Service HTTP 地址 | `http://localhost:5002` |
+| IdentityService:AppId | Teacher Portal 在 Identity 注册的 AppId | 空 |
+| IdentityService:AppSecret | Teacher Portal 在 Identity 注册的 AppSecret | 空 |
 | StudentService:GrpcUrl | Student Service gRPC 地址 | `http://localhost:5005` |
 | MistakeService:GrpcUrl | Mistake Service gRPC 地址 | `http://localhost:5006` |
 
@@ -37,7 +39,12 @@ dotnet restore backend/TeacherWebApi.csproj
 | Cors:AllowedOrigins | CORS 允许的来源域名 | `["http://localhost:5174"]` |
 | Oss:Endpoint | OSS 端点 | `localhost:8333` |
 | Oss:BucketName | OSS 桶名 | `ruoyu-study` |
-| Deployment:BasePath | 部署基础路径 | `/` |
+
+### 子路径部署说明
+
+- 当前 `/teacher` 子路径访问由前端 Nginx 代理实现，不依赖后端 `Deployment:BasePath` 配置。
+- Nginx 会将 `/teacher/api/` 反代到后端裸 `/api/`，因此后端仍按根路径暴露接口。
+- 如果未来要让后端自己感知 `/teacher` 前缀，需要单独补 `UsePathBase` 等配套逻辑，而不是只加环境变量。
 
 ## 数据库初始化
 
@@ -52,7 +59,7 @@ dotnet ef database update
 ## 下游服务依赖
 
 Teacher Portal 依赖以下服务运行：
-- Identity Service (端口 5001/5002)
+- Identity Service (端口 5002，HTTP/OIDC)
 - Student Service (端口 5005)
 - Mistake Service (端口 5006)
 
