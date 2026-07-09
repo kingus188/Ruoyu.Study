@@ -4,7 +4,7 @@
 
 ## 仓库概览
 
-Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个后端微服务（7 个 .NET gRPC + 1 个 Python HTTP）、3 个 BFF 门户服务、1 个共享类库，以及配套的前端应用和基础设施。
+Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个后端微服务（各服务协议详见子项目清单）、1 个共享类库、3 个 BFF 门户服务，以及配套的前端应用和基础设施。
 
 ## 子项目清单
 
@@ -12,13 +12,13 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 
 | 子项目 | 目录 | 职责 | 协议/端口 | 数据库 | 入口文件 |
 |--------|------|------|-----------|--------|----------|
-| Identity | `src/services/QuantumZhou.Identity` | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验 | gRPC :5001 / HTTP :5002 / Admin :5010 | PostgreSQL `quantumzhou_identity` | `src/services/QuantumZhou.Identity/backend/Host/Program.cs` |
+| Identity | `src/services/QuantumZhou.Identity` | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验（纯 HTTP 服务，gRPC 已移除） | HTTP :5002 / Admin :5010 | PostgreSQL `quantumzhou_identity` | `src/services/QuantumZhou.Identity/backend/Host/Program.cs` |
 | Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理 | gRPC :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
 | Mistake | `src/services/ruoyu.mistake` | 错题轮询采集、VL 视觉语言分析（SiliconFlow Qwen3-VL）、错题提交与审核、错题条目 CRUD、练习追踪（举一反三）、审核工作流、处理日志 | gRPC :5006 | PostgreSQL `ruoyu_study_mistake` | `src/services/ruoyu.mistake/src/Host/Program.cs` |
 | Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志 | gRPC :5008 / HTTP :5009 | SQLite `ruoyu_study_homework.db` | `src/services/ruoyu.homework/src/Host/Program.cs` |
 | QuestionBank | `src/services/ruoyu.questionBank` | 题目管理、知识点管理（层级结构）、题目-知识点关联；含 Vue 3 管理前端（`src/services/ruoyu.questionBank/frontend/`，与后端同目录，部署时单 docker 集成） | HTTP :5007（API + WebUI） | PostgreSQL `ruoyu_study_questionbank` | `src/services/ruoyu.questionBank/src/Host/Program.cs` |
 | Vocabulary | `src/services/ruoyu.vocabulary` | 词汇管理、词汇书管理、词义管理 | HTTP :20100 | SQLite `ruoyu_study_vocabulary.db` | `src/services/ruoyu.vocabulary/src/Host/Program.cs` |
-| DocLibrary | `src/services/ruoyu.doclibrary` | 文档上传、解析、管理与精确搜索 | gRPC :5011 / HTTP :5012 | PostgreSQL `ruoyu_study_docretrieval` | `src/services/ruoyu.doclibrary/src/Host/Program.cs` |
+| DocLibrary | `src/services/ruoyu.doclibrary` | 文档上传、解析、管理与精确搜索（纯 HTTP 服务，gRPC 已移除） | HTTP :5012 | PostgreSQL `ruoyu_study_doclibrary` | `src/services/ruoyu.doclibrary/src/Host/Program.cs` |
 
 ### BFF 门户服务
 
@@ -45,7 +45,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 - **前端**：Vue 3.5 + TypeScript + Vite；Admin Portal 额外使用 Element Plus
 - **对象存储**：SeaweedFS（S3 兼容）
 - **全文检索**：OpenSearch
-- **向量检索**：Qdrant
 - **缓存**：Redis
 - **可观测性**：OpenTelemetry（Identity 服务已集成）
 
@@ -66,7 +65,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
           ▼               ▼     ▼  ▼     ▼     ▼   ▼  ▼  ▼  ▼      ▼  ▼  ▼  ▼
    ┌─────────────┐ ┌──────────┐ ┌──────────┐ ┌──────────────┐
    │  Identity   │ │ Student  │ │  Mistake │ │  Homework    │
-   │  :5001/5002 │ │  :5005   │ │  :5006   │ │  :5008/5009  │
+   │  :5002      │ │  :5005   │ │  :5006   │ │  :5008/5009  │
    └─────────────┘ └────┬─────┘ └──┬───┬───┘ └──────────────┘
                         │          │   │
                         │          │   │  Mistake → Student（轮询采集/移除图片/创建退回记录）
@@ -85,17 +84,11 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
           │                        │                │
    ┌──────┴──────┐ ┌──────────────┴──┐ ┌───────────┴───┐
    │ Vocabulary  │ │  DocLibrary   │ │ QuestionBank  │
-   │  :20100     │ │ :5011/5012      │ │  gRPC         │
+   │  :20100     │ │  :5012        │ │  HTTP :5007   │
    └─────────────┘ └────┬─────────┘ └───────────────┘
                           │
                    ┌──────┴──────┐
                    │ OpenSearch  │
-                   │   Qdrant    │
-                   └────┬──────┘
-                          │
-                   ┌──────┴──────┐
-                   │  DocParser  │
-                   │  :5013      │
                    └────┬──────┘
                           │
                    ┌──────┴──────┐
@@ -109,7 +102,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 - Mistake → SeaweedFS (S3)：图片迁移（uploads/ → mistakes/）、图片读取
 - Mistake → VL Provider (HTTP)：视觉语言图片分析
 - Student → SeaweedFS (S3)：图片上传/读取
-- 所有 Portal → Identity：认证校验（User Portal、Teacher Portal、DocLibrary 已在 Phase 1 迁移到 HTTP `POST /api/auth/token`；Admin Portal 用 HTTP :5002 代理）
+- 所有 Portal → Identity：认证校验（User Portal、Teacher Portal 已在 Phase 1 迁移到 HTTP `POST /api/auth/token`；Admin Portal 用 HTTP :5002 代理）
 - User Portal → Student gRPC：图片暂存上传（StageImage）、获取预签名 URL（GetPresignedUrl）、上传记录管理
 - User Portal → Mistake gRPC：获取预签名 URL（GetPresignedUrl）、错题列表
 - Teacher Portal → Student gRPC：获取预签名 URL（GetPresignedUrl）
@@ -121,9 +114,9 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 - Assistant Portal → Identity HTTP：认证 + Identity 回调（POST /api/auth/callback 返回 `roles: ["assistant"]`）
 - Assistant Portal → Teacher Portal HTTP：助教-教师身份互斥校验（GET /api/auth/check-teacher）
 - Assistant Portal → Mistake gRPC / DocLibrary HTTP / QuestionBank HTTP：业务 BFF 代理（规划）
-- DocLibrary → OpenSearch：全文检索；→ Qdrant：向量检索
-- DocLibrary → DocParser HTTP：文档解析（PDF/Word/PPT → Markdown + 图片）
-- DocParser → SeaweedFS (S3)：源文件下载、裁剪图片上传
+- DocLibrary → OpenSearch：全文检索（精确搜索 + 块索引）
+- DocLibrary → MinerU Precision API (HTTP)：文档解析（PDF/Word/PPT → Markdown + 图片）
+- DocLibrary → SeaweedFS (S3)：源文件存储、解析产物（ZIP/图片）存储
 
 ## 基础设施
 
@@ -133,7 +126,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 | Redis 8 | :6379 | 缓存 |
 | SeaweedFS 4 | :8333(S3) / :9333(Master) / :8888(Filer) | 对象存储 |
 | OpenSearch | :9200 | 全文检索 |
-| Qdrant | :6333 | 向量检索 |
 | Loki 3.7 | :3100 | 日志聚合（Identity 服务经 Serilog GrafanaLoki Sink 推送；单实例部署，详见 `script/env-script/04-loki/Configuration.md`） |
 | Grafana | :3000 | 日志可视化（admin/admin，自动配置 Loki 数据源） |
 
@@ -141,7 +133,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 
 | 端口 | 服务 | 协议 | 对外/内部 |
 |------|------|------|-----------|
-| 5001 | Identity | gRPC | 内部 |
 | 5002 | Identity | HTTP | 对外 |
 | 5004 | Teacher Portal API | HTTP | 对外 |
 | 5007 | QuestionBank | HTTP | 内部 |
@@ -150,9 +141,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 | 5008 | Homework | gRPC | 内部 |
 | 5009 | Homework | HTTP | 内部 |
 | 5010 | Identity Admin API | HTTP | 内部 |
-| 5011 | DocLibrary | gRPC | 内部 |
-| 5012 | DocLibrary Web Admin | HTTP | 内部 |
-| 5013 | DocParser | HTTP | 内部 |
+| 5012 | DocLibrary API / Admin | HTTP | 内部 |
 | 5020 | Admin Portal API | HTTP | 对外 |
 | 5021 | Assistant Portal API | HTTP | 对外 |
 | 5173 | 用户门户前端 | HTTP | 对外 |
@@ -196,11 +185,9 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 | Mistake | SeaweedFS | S3 API | 8333 | 图片迁移（uploads/→mistakes/）、图片读取（缩略图生成） |
 | Mistake | VL Provider | HTTP | — | 视觉语言图片分析（SiliconFlow Qwen3-VL） |
 | QuestionBank | SeaweedFS | S3 API | 8333 | 题目图片存储 |
-| DocLibrary | SeaweedFS | S3 API | 8333 | 文档存储 |
-| DocLibrary | OpenSearch | HTTP | 9200 | 全文检索 |
-| DocLibrary | Qdrant | HTTP | 6333 | 向量检索 |
-| DocLibrary | DocParser | HTTP | 5013 | 文档解析（PDF/Word/PPT → Markdown + 图片） |
-| DocParser | SeaweedFS | S3 API | 8333 | 源文件下载、裁剪图片上传 |
+| DocLibrary | SeaweedFS | S3 API | 8333 | 源文件存储、解析产物（ZIP/图片）存储 |
+| DocLibrary | OpenSearch | HTTP | 9200 | 精确搜索 + 块索引 |
+| DocLibrary | MinerU Precision API | HTTP | — | 文档解析（PDF/Word/PPT → Markdown + 图片） |
 
 ## 数据库清单
 
@@ -212,7 +199,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 8 个�
 | `ruoyu_study_homework` | SQLite | 作业数据 | Homework |
 | `ruoyu_study_questionbank` | PostgreSQL | 题库数据 | QuestionBank |
 | `ruoyu_study_vocabulary` | SQLite | 词汇数据 | Vocabulary |
-| `ruoyu_study_docretrieval` | PostgreSQL | 文档检索数据 | DocLibrary |
+| `ruoyu_study_doclibrary` | PostgreSQL | 文档检索数据 | DocLibrary |
 | `ruoyu_teacher` | PostgreSQL | 教师账户数据 | Teacher Portal |
 | `ruoyu_assistant` | PostgreSQL | 助教账户数据 | Assistant Portal |
 | `ruoyu_study_admin` | PostgreSQL | 审计日志 | Admin Portal |
