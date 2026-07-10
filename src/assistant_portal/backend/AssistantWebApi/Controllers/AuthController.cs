@@ -70,15 +70,11 @@ public class AuthController : PortalSsoControllerBase
             });
         }
 
-        if (!_assistantDb.IsAssistantByPhone(request.Phone))
-        {
-            return Ok(new AssistantLoginResponse
-            {
-                Success = false,
-                Message = "该账号暂无助教权限，请联系管理员开通",
-                IsAssistant = false
-            });
-        }
+        // Quick check by phone first; if found, proceed to Identity verification.
+        // If NOT found by phone, we still proceed with Identity verification and
+        // check by userId afterwards — the assistant record may have been created
+        // via GrantAssistantRole without a valid phone value.
+        var knownByPhone = _assistantDb.IsAssistantByPhone(request.Phone);
 
         try
         {
@@ -95,19 +91,36 @@ public class AuthController : PortalSsoControllerBase
                 });
             }
 
-            if (response.UserInfo != null && !string.IsNullOrWhiteSpace(response.UserInfo.UserId))
-            {
-                _assistantDb.UpdateUserId(request.Phone, response.UserInfo.UserId);
-            }
+            // Determine assistant status: check by userId (from JWT) first, then phone.
+            var isAssistant = knownByPhone;
+            var userId = response.UserInfo?.UserId;
 
-            var isAssistant = false;
-            if (response.UserInfo != null && response.UserInfo.Roles.Count > 0)
+            if (!isAssistant && !string.IsNullOrWhiteSpace(userId))
             {
-                isAssistant = response.UserInfo.Roles.Any(r =>
-                    string.Equals(r, "assistant", StringComparison.OrdinalIgnoreCase));
+                isAssistant = _assistantDb.IsAssistantByUserId(userId);
             }
 
             if (!isAssistant)
+            {
+                return Ok(new AssistantLoginResponse
+                {
+                    Success = false,
+                    Message = "该账号暂无助教权限，请联系管理员开通",
+                    IsAssistant = false
+                });
+            }
+
+            // Back-fill phone and userId into the assistant record.
+            if (!string.IsNullOrWhiteSpace(userId))
+            {
+                _assistantDb.UpdateUserId(request.Phone, userId);
+            }
+
+            // Verify the JWT contains the assistant role (set by Identity callback).
+            var jwtHasRole = response.UserInfo != null && response.UserInfo.Roles.Any(r =>
+                string.Equals(r, "assistant", StringComparison.OrdinalIgnoreCase));
+
+            if (!jwtHasRole)
             {
                 _logger.LogError("Assistant role not found in JWT for phone {Phone}, callback may not be registered or failed", request.Phone);
                 return Ok(new AssistantLoginResponse
@@ -140,8 +153,7 @@ public class AuthController : PortalSsoControllerBase
                 }
             };
 
-            var userId = response.UserInfo?.UserId ?? string.Empty;
-            var students = await _studentInfoFetcher.FetchAsync(userId, cancellationToken);
+            var students = await _studentInfoFetcher.FetchAsync(userId ?? string.Empty, cancellationToken);
             loginResult.HasStudent = students.Count > 0;
             loginResult.Students = students;
 

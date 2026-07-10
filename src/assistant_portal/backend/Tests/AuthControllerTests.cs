@@ -84,7 +84,22 @@ public class AuthControllerTests : TestBase
     [Fact]
     public async Task SmsLogin_NotAssistant_ReturnsFailureWithIsAssistantFalse()
     {
-        // Phone not in assistant DB
+        // Phone not in assistant DB; Identity returns success but userId also not in DB.
+        SetupIdentityHttpSuccess(new IdentityTokenResponse
+        {
+            Success = true,
+            AccessToken = "test-token",
+            RefreshToken = "test-refresh",
+            ExpiresIn = 3600,
+            UserInfo = new IdentityUserInfo
+            {
+                UserId = "user-not-assistant",
+                Username = "test",
+                AuthMethod = "sms",
+                Roles = new List<string>() // no assistant role
+            }
+        });
+
         var request = new { phone = "13900000000", code = "123456" };
         var response = await Client.PostAsJsonAsync("/api/auth/sms-login", request);
 
