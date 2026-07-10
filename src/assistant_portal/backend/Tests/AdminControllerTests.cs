@@ -494,4 +494,136 @@ public class AdminControllerTests : TestBase
         var response = await Client.GetAsync("/api/admin/available-subjects");
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
+
+    // ===== GET /api/admin/assistants/{userId}/students =====
+
+    [Fact]
+    public async Task GetAssistantStudents_NotFound_ReturnsEmptyList()
+    {
+        AddAdminApiKey();
+        var response = await Client.GetAsync("/api/admin/assistants/non-existent/students");
+
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(result.GetProperty("success").GetBoolean());
+        Assert.Empty(result.GetProperty("data").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task GetAssistantStudents_WithStudents_ReturnsIds()
+    {
+        AddAdminApiKey();
+        GetDbService().AddAssistantByUserId("user-1", [1]);
+        GetDbService().AddStudentByUserId("user-1", "student-a");
+        GetDbService().AddStudentByUserId("user-1", "student-b");
+
+        var response = await Client.GetAsync("/api/admin/assistants/user-1/students");
+
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(result.GetProperty("success").GetBoolean());
+        Assert.Equal(2, result.GetProperty("data").GetArrayLength());
+    }
+
+    // ===== POST /api/admin/assistants/{userId}/students/{studentId} =====
+
+    [Fact]
+    public async Task AddAssistantStudent_AssistantNotFound_ReturnsFailure()
+    {
+        AddAdminApiKey();
+        var response = await Client.PostAsJsonAsync("/api/admin/assistants/non-existent/students/student-a", (object?)null);
+
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(result.GetProperty("success").GetBoolean());
+    }
+
+    [Fact]
+    public async Task AddAssistantStudent_Success_ReturnsSuccess()
+    {
+        AddAdminApiKey();
+        GetDbService().AddAssistantByUserId("user-1", [1]);
+
+        var response = await Client.PostAsJsonAsync("/api/admin/assistants/user-1/students/student-a", (object?)null);
+
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(result.GetProperty("success").GetBoolean());
+    }
+
+    [Fact]
+    public async Task AddAssistantStudent_AlreadyLinked_ReturnsSuccess()
+    {
+        AddAdminApiKey();
+        GetDbService().AddAssistantByUserId("user-1", [1]);
+        GetDbService().AddStudentByUserId("user-1", "student-a");
+
+        var response = await Client.PostAsJsonAsync("/api/admin/assistants/user-1/students/student-a", (object?)null);
+
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(result.GetProperty("success").GetBoolean());
+    }
+
+    // ===== DELETE /api/admin/assistants/{userId}/students/{studentId} =====
+
+    [Fact]
+    public async Task RemoveAssistantStudent_AssistantNotFound_ReturnsFailure()
+    {
+        AddAdminApiKey();
+        var response = await Client.DeleteAsync("/api/admin/assistants/non-existent/students/student-a");
+
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(result.GetProperty("success").GetBoolean());
+    }
+
+    [Fact]
+    public async Task RemoveAssistantStudent_Success_ReturnsSuccess()
+    {
+        AddAdminApiKey();
+        GetDbService().AddAssistantByUserId("user-1", [1]);
+        GetDbService().AddStudentByUserId("user-1", "student-a");
+
+        var response = await Client.DeleteAsync("/api/admin/assistants/user-1/students/student-a");
+
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(result.GetProperty("success").GetBoolean());
+    }
+
+    // ===== POST /api/admin/assistants/{userId}/students (set) =====
+
+    [Fact]
+    public async Task SetAssistantStudents_AssistantNotFound_ReturnsFailure()
+    {
+        AddAdminApiKey();
+        var request = new { studentIds = new[] { "student-a" } };
+        var response = await Client.PostAsJsonAsync("/api/admin/assistants/non-existent/students", request);
+
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(result.GetProperty("success").GetBoolean());
+    }
+
+    [Fact]
+    public async Task SetAssistantStudents_Success_ReplacesStudents()
+    {
+        AddAdminApiKey();
+        GetDbService().AddAssistantByUserId("user-1", [1]);
+        GetDbService().AddStudentByUserId("user-1", "student-old");
+
+        var request = new { studentIds = new[] { "student-a", "student-b" } };
+        var response = await Client.PostAsJsonAsync("/api/admin/assistants/user-1/students", request);
+
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(result.GetProperty("success").GetBoolean());
+
+        // Verify the old student is replaced
+        var students = GetDbService().GetStudentsByUserId("user-1");
+        Assert.Equal(2, students.Count);
+        Assert.Contains("student-a", students);
+        Assert.Contains("student-b", students);
+    }
 }
