@@ -15,6 +15,7 @@ public class HomeworkDbContext : DbContext
     public DbSet<HomeworkEntity> Homeworks { get; set; } = null!;
     public DbSet<HomeworkDetailEntity> HomeworkDetails { get; set; } = null!;
     public DbSet<HomeworkProcessLogEntity> HomeworkProcessLogs { get; set; } = null!;
+    public DbSet<HomeworkDailySubmissionEntity> HomeworkDailySubmissions { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,6 +27,8 @@ public class HomeworkDbContext : DbContext
             entity.HasIndex(e => new { e.StudentId, e.Subject, e.Grade, e.Status });
             entity.HasIndex(e => e.Status);
             entity.HasIndex(e => e.CreatedAt);
+            entity.HasIndex(e => e.HomeworkType);
+            entity.HasIndex(e => e.TeacherId);
 
             entity.HasOne<HomeworkDetailEntity>()
                   .WithOne(d => d.Homework)
@@ -58,6 +61,29 @@ public class HomeworkDbContext : DbContext
                   .WithMany()
                   .HasForeignKey(e => e.HomeworkId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<HomeworkDailySubmissionEntity>(entity =>
+        {
+            entity.HasIndex(e => new { e.HomeworkId, e.StudentId, e.SubDate })
+                  .IsUnique();
+            entity.HasIndex(e => new { e.HomeworkId, e.StudentId });
+
+            entity.HasOne(e => e.Homework)
+                  .WithMany()
+                  .HasForeignKey(e => e.HomeworkId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            var imagePathsComparer = new ValueComparer<List<string>>(
+                (c1, c2) => c1 != null && c2 != null && c1.SequenceEqual(c2),
+                c => c.Aggregate(0, (a, v) => HashCode.Combine(a, v.GetHashCode())),
+                c => c.ToList());
+
+            entity.Property(e => e.ImagePaths)
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                    v => JsonSerializer.Deserialize<List<string>>(v, (JsonSerializerOptions?)null) ?? new List<string>())
+                .Metadata.SetValueComparer(imagePathsComparer);
         });
     }
 }

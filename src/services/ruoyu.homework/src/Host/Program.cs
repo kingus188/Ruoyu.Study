@@ -44,6 +44,7 @@ builder.Services.AddDbContext<HomeworkDbContext>(options =>
 builder.Services.AddScoped<IHomeworkRepository, HomeworkRepository>();
 builder.Services.AddScoped<IHomeworkDetailRepository, HomeworkDetailRepository>();
 builder.Services.AddScoped<IHomeworkProcessLogRepository, HomeworkProcessLogRepository>();
+builder.Services.AddScoped<IHomeworkDailySubmissionRepository, HomeworkDailySubmissionRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<HomeworkDomainService>();
 
@@ -69,6 +70,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.MapGrpcService<HomeworkServiceImpl>();
+app.MapPeriodicCheckInEndpoints();
 app.MapGet("/", () => "Homework gRPC host is running.");
 
 app.Run();

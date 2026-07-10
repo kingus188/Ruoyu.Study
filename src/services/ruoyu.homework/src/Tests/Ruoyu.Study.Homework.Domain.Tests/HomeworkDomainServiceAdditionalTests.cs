@@ -16,6 +16,7 @@ public class HomeworkDomainServiceAdditionalTests
     private readonly Mock<IHomeworkRepository> _mockHomeworkRepo;
     private readonly Mock<IHomeworkDetailRepository> _mockDetailRepo;
     private readonly Mock<IHomeworkProcessLogRepository> _mockLogRepo;
+    private readonly Mock<IHomeworkDailySubmissionRepository> _mockDailySubRepo;
     private readonly Mock<IUnitOfWork> _mockUow;
     private readonly Mock<ILogger<HomeworkDomainService>> _mockLogger;
     private readonly HomeworkDomainService _service;
@@ -25,6 +26,7 @@ public class HomeworkDomainServiceAdditionalTests
         _mockHomeworkRepo = new Mock<IHomeworkRepository>();
         _mockDetailRepo = new Mock<IHomeworkDetailRepository>();
         _mockLogRepo = new Mock<IHomeworkProcessLogRepository>();
+        _mockDailySubRepo = new Mock<IHomeworkDailySubmissionRepository>();
         _mockUow = new Mock<IUnitOfWork>();
         _mockLogger = new Mock<ILogger<HomeworkDomainService>>();
 
@@ -32,6 +34,7 @@ public class HomeworkDomainServiceAdditionalTests
             _mockHomeworkRepo.Object,
             _mockDetailRepo.Object,
             _mockLogRepo.Object,
+            _mockDailySubRepo.Object,
             _mockUow.Object,
             _mockLogger.Object);
     }
