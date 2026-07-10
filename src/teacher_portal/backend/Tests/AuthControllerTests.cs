@@ -196,9 +196,25 @@ public class AuthControllerTests : TestBase
     [Fact]
     public async Task SmsLogin_WithNonTeacherPhone_ShouldReturnNoPermission()
     {
-        // Arrange
+        // Arrange: phone not in teacher DB, Identity returns success but userId also not in DB.
         var request = new SmsLoginRequest { Phone = "13900139000", Code = "1234" };
         _mockTeacherDbService.Setup(s => s.IsTeacherByPhone("13900139000")).Returns(false);
+        _mockTeacherDbService.Setup(s => s.IsTeacherByUserId("user-not-teacher")).Returns(false);
+        _mockTokenExchange.Setup(s => s.ExchangeAsync(It.IsAny<IdentityTokenRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new IdentityTokenResponse
+            {
+                Success = true,
+                AccessToken = "test-token",
+                RefreshToken = "test-refresh",
+                ExpiresIn = 3600,
+                UserInfo = new IdentityUserInfo
+                {
+                    UserId = "user-not-teacher",
+                    Username = "test",
+                    AuthMethod = "sms",
+                    Roles = new List<string>() // no teacher role
+                }
+            });
 
         // Act
         var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;

@@ -33,6 +33,20 @@ public class TeacherDbService
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
         var account = db.TeacherAccounts.Include(t => t.Subjects).FirstOrDefault(t => t.Phone == phone);
+
+        // If not found by phone, try by userId and back-fill the phone.
+        if (account == null && !string.IsNullOrWhiteSpace(userId))
+        {
+            account = db.TeacherAccounts.Include(t => t.Subjects).FirstOrDefault(t => t.UserId == userId);
+            if (account != null)
+            {
+                if (string.IsNullOrWhiteSpace(account.Phone) || account.Phone != phone)
+                {
+                    account.Phone = phone;
+                }
+            }
+        }
+
         if (account != null && (account.UserId == null || account.UserId != userId))
         {
             account.UserId = userId;

@@ -70,15 +70,11 @@ public class AuthController : PortalSsoControllerBase
             });
         }
 
-        if (!_teacherDb.IsTeacherByPhone(request.Phone))
-        {
-            return Ok(new TeacherLoginResponse
-            {
-                Success = false,
-                Message = "该账号暂无教师权限，请联系管理员开通",
-                IsTeacher = false
-            });
-        }
+        // Quick check by phone first; if found, proceed to Identity verification.
+        // If NOT found by phone, we still proceed with Identity verification and
+        // check by userId afterwards — the teacher record may have been created
+        // via GrantTeacherRole without a valid phone value.
+        var knownByPhone = _teacherDb.IsTeacherByPhone(request.Phone);
 
         try
         {
@@ -95,19 +91,36 @@ public class AuthController : PortalSsoControllerBase
                 });
             }
 
-            if (response.UserInfo != null && !string.IsNullOrWhiteSpace(response.UserInfo.UserId))
-            {
-                _teacherDb.UpdateUserId(request.Phone, response.UserInfo.UserId);
-            }
+            // Determine teacher status: check by userId (from JWT) first, then phone.
+            var isTeacher = knownByPhone;
+            var userId = response.UserInfo?.UserId;
 
-            var isTeacher = false;
-            if (response.UserInfo != null && response.UserInfo.Roles.Count > 0)
+            if (!isTeacher && !string.IsNullOrWhiteSpace(userId))
             {
-                isTeacher = response.UserInfo.Roles.Any(r =>
-                    string.Equals(r, "teacher", StringComparison.OrdinalIgnoreCase));
+                isTeacher = _teacherDb.IsTeacherByUserId(userId);
             }
 
             if (!isTeacher)
+            {
+                return Ok(new TeacherLoginResponse
+                {
+                    Success = false,
+                    Message = "该账号暂无教师权限，请联系管理员开通",
+                    IsTeacher = false
+                });
+            }
+
+            // Back-fill phone and userId into the teacher record.
+            if (!string.IsNullOrWhiteSpace(userId))
+            {
+                _teacherDb.UpdateUserId(request.Phone, userId);
+            }
+
+            // Verify the JWT contains the teacher role (set by Identity callback).
+            var jwtHasRole = response.UserInfo != null && response.UserInfo.Roles.Any(r =>
+                string.Equals(r, "teacher", StringComparison.OrdinalIgnoreCase));
+
+            if (!jwtHasRole)
             {
                 _logger.LogError("Teacher role not found in JWT for phone {Phone}, callback may not be registered or failed", request.Phone);
                 return Ok(new TeacherLoginResponse
@@ -140,8 +153,7 @@ public class AuthController : PortalSsoControllerBase
                 }
             };
 
-            var userId = response.UserInfo?.UserId ?? string.Empty;
-            var students = await _studentInfoFetcher.FetchAsync(userId, cancellationToken);
+            var students = await _studentInfoFetcher.FetchAsync(userId ?? string.Empty, cancellationToken);
             loginResult.HasStudent = students.Count > 0;
             loginResult.Students = students;
 
