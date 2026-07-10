@@ -38,18 +38,23 @@ public class TeacherDbService
         if (account == null && !string.IsNullOrWhiteSpace(userId))
         {
             account = db.TeacherAccounts.Include(t => t.Subjects).FirstOrDefault(t => t.UserId == userId);
-            if (account != null)
-            {
-                if (string.IsNullOrWhiteSpace(account.Phone) || account.Phone != phone)
-                {
-                    account.Phone = phone;
-                }
-            }
         }
 
-        if (account != null && (account.UserId == null || account.UserId != userId))
+        if (account == null) return;
+
+        var changed = false;
+        if (string.IsNullOrWhiteSpace(account.Phone) || account.Phone != phone)
+        {
+            account.Phone = phone;
+            changed = true;
+        }
+        if (account.UserId == null || account.UserId != userId)
         {
             account.UserId = userId;
+            changed = true;
+        }
+        if (changed)
+        {
             account.UpdatedAt = DateTimeOffset.UtcNow;
             db.SaveChanges();
         }

@@ -70,10 +70,6 @@ public class AuthController : PortalSsoControllerBase
             });
         }
 
-        // Quick check by phone first; if found, proceed to Identity verification.
-        // If NOT found by phone, we still proceed with Identity verification and
-        // check by userId afterwards — the teacher record may have been created
-        // via GrantTeacherRole without a valid phone value.
         var knownByPhone = _teacherDb.IsTeacherByPhone(request.Phone);
 
         try
@@ -91,7 +87,7 @@ public class AuthController : PortalSsoControllerBase
                 });
             }
 
-            // Determine teacher status: check by userId (from JWT) first, then phone.
+            // Check teacher status: phone match first, then userId fallback.
             var isTeacher = knownByPhone;
             var userId = response.UserInfo?.UserId;
 
@@ -116,11 +112,10 @@ public class AuthController : PortalSsoControllerBase
                 _teacherDb.UpdateUserId(request.Phone, userId);
             }
 
-            // Verify the JWT contains the teacher role (set by Identity callback).
-            var jwtHasRole = response.UserInfo != null && response.UserInfo.Roles.Any(r =>
+            var isTeacherFromJwt = response.UserInfo != null && response.UserInfo.Roles.Any(r =>
                 string.Equals(r, "teacher", StringComparison.OrdinalIgnoreCase));
 
-            if (!jwtHasRole)
+            if (!isTeacherFromJwt)
             {
                 _logger.LogError("Teacher role not found in JWT for phone {Phone}, callback may not be registered or failed", request.Phone);
                 return Ok(new TeacherLoginResponse
