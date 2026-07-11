@@ -51,7 +51,7 @@
 
 当前计划先支持以下共享主题：
 
-- `config/ruoyu/infrastructure.json`
+- `config/ruoyu/shared.json`
   - `PostgreSql:Host`
   - `PostgreSql:Port`
   - `PostgreSql:Username`

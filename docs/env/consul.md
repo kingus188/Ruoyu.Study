@@ -169,7 +169,7 @@ script/env-script/06-consul/
 │   ├── server.json                 ← Consul Agent 最终配置（人工维护）
 │   └── kv/
 │       ├── serilog.json                               ← 写入 config/ruoyu/serilog.json
-│       ├── infrastructure.json                        ← 写入 config/ruoyu/infrastructure.json
+│       ├── shared.json                                ← 写入 config/ruoyu/shared.json
 │       └── service-endpoints.json                     ← 写入 config/ruoyu/service-endpoints.json
 ├── data/                           ← Consul Raft 数据（不提交到 git）
 ├── start.sh
@@ -211,7 +211,7 @@ consul/
 ├── config/
 │   └── ruoyu/                          ← Ruoyu 项目根命名空间
 │       ├── serilog.json                ← 日志最小级别 / Override
-│       ├── infrastructure.json         ← 共享基础设施地址（PostgreSql/Loki 等）
+│       ├── shared.json                 ← 共享基础设施地址（PostgreSql/Loki 等）
 │       └── service-endpoints.json      ← 跨服务共享入口地址 / Audience / RequireHttpsMetadata
 │
 └── service/                            ← 服务注册（由客户端自动写入，不手动维护）
@@ -226,8 +226,8 @@ consul/
 | 规则 | 说明 | 示例 |
 |------|------|------|
 | 命名空间固定 | `config/ruoyu/` 为全局前缀，避免未来与其他项目混用 | `config/ruoyu/...` |
-| 单层共享 | 所有共享配置统一落在 `config/ruoyu/`，不再拆层，也不再按环境加目录 | `config/ruoyu/infrastructure.json` |
-| 文件名有语义 | 一个文件一个主题，不混合 | `infrastructure.json` / `service-endpoints.json` |
+| 单层共享 | 所有共享配置统一落在 `config/ruoyu/`，不再拆层，也不再按环境加目录 | `config/ruoyu/shared.json` |
+| 文件名有语义 | 一个文件一个主题，不混合 | `shared.json` / `service-endpoints.json` |
 | Value 格式 | JSON 字符串，且根对象直接使用真实配置键 | `{"Loki":{"Uri":"http://ruoyu-loki:3100"}}` |
 | 注释字段保留字 | `__comment` 只用于人工说明，消费者必须忽略 | `{"__comment":"Shared PostgreSQL and Loki settings"}` |
 
@@ -389,10 +389,10 @@ start.sh
 |------|------------|-----------------|--------|
 | **所有服务 / 门户** | `IdentityService__Authority` env / appsettings | `config/ruoyu/service-endpoints.json` | P0 |
 | **多个消费方** | `StudentService__GrpcUrl` 等共享下游入口 | `config/ruoyu/service-endpoints.json` | P0 |
-| **所有服务** | `Loki:Uri` / Loki 地址 | `config/ruoyu/infrastructure.json` | P0 |
-| **使用 PostgreSQL 的服务** | DB Host / Port / Username / Password | `config/ruoyu/infrastructure.json` | P0 |
-| **多个服务** | `Oss__*` / S3 兼容 OSS 地址与凭证 | `config/ruoyu/infrastructure.json` | P0 |
-| **多个服务** | `OpenSearch:Url` | `config/ruoyu/infrastructure.json` | P0 |
+| **所有服务** | `Loki:Uri` / Loki 地址 | `config/ruoyu/shared.json` | P0 |
+| **使用 PostgreSQL 的服务** | DB Host / Port / Username / Password | `config/ruoyu/shared.json` | P0 |
+| **多个服务** | `Oss__*` / S3 兼容 OSS 地址与凭证 | `config/ruoyu/shared.json` | P0 |
+| **多个服务** | `OpenSearch:Url` | `config/ruoyu/shared.json` | P0 |
 | **Identity** | `Database:Provider` / `Database:Name` | `src/services/QuantumZhou.Identity/start.sh` | P0 |
 | **DocLibrary** | `Database:Name` / `OpenSearch:IndexName` / `LlmDocumentAnalysis:*` / `MinerU:*` | `src/services/ruoyu.doclibrary/start.sh` / `appsettings.json` | P0 |
 | **Homework** | `ConnectionStrings:Default` 中的数据库名、gRPC/HTTP 端口 | `src/services/ruoyu.homework/start.sh` / `appsettings.json` | P0 |
