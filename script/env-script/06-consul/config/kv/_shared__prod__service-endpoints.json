@@ -1,0 +1,7 @@
+{
+  "IdentityService": {
+    "Authority": "http://ruoyu-identity:5002",
+    "Audience": "QuantumZhou.microservices",
+    "RequireHttpsMetadata": false
+  }
+}

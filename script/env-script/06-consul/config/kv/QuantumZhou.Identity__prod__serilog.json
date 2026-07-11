@@ -1,9 +1,0 @@
-{
-  "MinimumLevel": {
-    "Default": "Information",
-    "Override": {
-      "Microsoft.AspNetCore": "Warning",
-      "Microsoft.EntityFrameworkCore": "Warning"
-    }
-  }
-}

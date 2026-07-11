@@ -94,7 +94,7 @@
 | 层级 | 存放位置 | 包含内容 | 动态刷新 |
 |------|---------|---------|---------|
 | **Layer 0 — 本地兜底** | 容器镜像内 `appsettings.json` | 开发默认值、Consul 自身地址 | 否 |
-| **Layer 1 — 配置中心** | Consul KV（`config/ruoyu/{service}/{profile}/...`） | 非密钥配置：下游地址、超时、开关、功能标志 | ✅ 支持 |
+| **Layer 1 — 配置中心** | Consul KV（`config/ruoyu/_global/*` + `config/ruoyu/_shared/{profile}/*` + `config/ruoyu/{service}/{profile}/*`） | 非密钥配置：共享入口、基础设施地址、超时、开关、功能标志、服务专属策略 | ✅ 支持 |
 | **Layer 2 — 密钥** | 环境变量（`start-api.sh` 密钥注入） | `RSA_MASTER_KEY`、数据库密码、App Secret | 否（重启生效） |
 | **Layer 3 — CLI 最高优** | 命令行参数 | 调试覆盖 | 否 |
 
@@ -168,8 +168,8 @@ script/env-script/06-consul/
 │   └── kv/
 │       ├── _global__feature-flags.json                ← 写入 config/ruoyu/_global/feature-flags.json
 │       ├── _global__serilog.json                      ← 写入 config/ruoyu/_global/serilog.json
-│       ├── QuantumZhou.Identity__prod__downstream.json ← 写入 config/ruoyu/QuantumZhou.Identity/prod/downstream.json
-│       └── QuantumZhou.Identity__prod__serilog.json    ← 写入 config/ruoyu/QuantumZhou.Identity/prod/serilog.json
+│       ├── _shared__prod__infrastructure.json         ← 写入 config/ruoyu/_shared/prod/infrastructure.json
+│       └── _shared__prod__service-endpoints.json      ← 写入 config/ruoyu/_shared/prod/service-endpoints.json
 ├── data/                           ← Consul Raft 数据（不提交到 git）
 ├── start.sh
 ```
@@ -185,7 +185,9 @@ script/env-script/06-consul/
 - **容器配置挂载**：以单文件方式挂载 `config/server.json` 到 `/consul/config/server.json`
 - **KV 自动导入**：Consul 启动就绪后，`start.sh` 自动遍历 `config/kv/`，按文件名规则导入缺失的 key：
 - `_global__foo.json` → `config/ruoyu/_global/foo.json`
+- `_shared__{Profile}__{FileName}.json` → `config/ruoyu/_shared/{Profile}/{FileName}.json`
 - `{ServiceName}__{Profile}__{FileName}.json` → `config/ruoyu/{ServiceName}/{Profile}/{FileName}.json`
+- **Value 约定**：每个 JSON 文件直接保存“最终配置节”的根对象；运行时按 JSON 实际键展开，不再依赖文件名推导配置节名称
 - **后续使用**：其他服务仍通过 `CONSUL_TOKEN` 使用同一个 ACL token
 
 ```bash
@@ -207,14 +209,18 @@ consul/
 ├── config/
 │   └── ruoyu/                          ← Ruoyu 项目根命名空间
 │       ├── _global/                    ← 全局共享（所有服务可读）
-│       │   ├── serilog.json            ← 日志配置覆盖
-│       │   └── feature-flags.json      ← 功能开关
+│       │   ├── serilog.json            ← 全局日志最小级别 / Override
+│       │   └── feature-flags.json      ← 全局功能开关
+│       │
+│       ├── _shared/                    ← 项目共享（按环境隔离）
+│       │   └── prod/
+│       │       ├── infrastructure.json   ← 共享基础设施地址（PostgreSql/Loki 等非密钥）
+│       │       └── service-endpoints.json ← 跨服务共享入口地址 / Audience / RequireHttpsMetadata
 │       │
 │       ├── QuantumZhou.Identity/       ← 服务级（按服务名分）
 │       │   ├── dev/                    ← 开发环境
 │       │   └── prod/                   ← 生产环境
-│       │       ├── downstream.json     ← 下游服务地址
-│       │       └── checkin-policy.json ← 签到策略
+│       │       └── checkin-policy.json ← 仅 Identity 自身生效的策略
 │       │
 │       ├── ruoyu.student/
 │       │   └── prod/
@@ -240,10 +246,11 @@ consul/
 | 规则 | 说明 | 示例 |
 |------|------|------|
 | 命名空间固定 | `config/ruoyu/` 为全局前缀，避免未来与其他项目混用 | `config/ruoyu/...` |
-| 服务名匹配镜像/脚本 | KV 路径中的服务名与构建脚本的 `build.sh` 命名一致 | `ruoyu.student` 对应 `03-student.build.sh` |
-| 环境隔离 | 必须带 profile 段（dev / testing / prod） | `QuantumZhou.Identity/prod/...` |
-| 文件名有语义 | 一个文件一个主题，不混合 | `downstream.json` / `feature-flags.json` |
-| Value 格式 | JSON 字符串 | Steeltoe 直接反序列化为配置节 |
+| 分层优先级 | 优先 `_global`，其次 `_shared/{profile}`，最后才是服务级路径 | `config/ruoyu/_shared/prod/...` |
+| 服务名匹配镜像/脚本 | 服务级 KV 路径中的服务名与构建脚本的 `build.sh` 命名一致 | `ruoyu.student` 对应 `03-student.build.sh` |
+| 环境隔离 | `_shared` 和服务级路径必须带 profile 段（dev / testing / prod） | `_shared/prod/...` |
+| 文件名有语义 | 一个文件一个主题，不混合 | `infrastructure.json` / `feature-flags.json` |
+| Value 格式 | JSON 字符串，且根对象直接使用真实配置键 | `{"Loki":{"Uri":"http://ruoyu-loki:3100"}}` |
 
 ## 6. 服务注册规范
 
@@ -275,9 +282,11 @@ consul/
 | `Steeltoe.Discovery.Consul` (4.2.0) | 服务注册 + 客户端服务发现 | **所有对外提供服务的服务** | ✅ 当前阶段唯一可用包 |
 | `Steeltoe.Management.Endpoint` | `/health` `/actuator` 健康检查端点 | **所有 HTTP 服务** | 未引入（Identity 已有 `/health` 端点） |
 
-> **当前阶段范围**：仅实现服务发现（`Steeltoe.Discovery.Consul 4.2.0`）。
-> KV 配置加载降级为"未来扩展点"，由 `ConsulCacheService` 占位，等 Steeltoe 后续发布 KV 配置包或自实现 KV 加载时启用。
-> 这不影响独立模式（默认）行为：CONSUL_MODE=Off 时无任何 Consul 调用。
+> **当前阶段范围**：
+> - `Identity` 已落地自研 HTTP KV Loader，按 `_global` → `_shared/{profile}` → `{service}/{profile}` 顺序拉取并合并到 `IConfiguration`
+> - 服务注册仍使用 `Steeltoe.Discovery.Consul 4.2.0`
+> - 其余服务暂未接入 KV Loader，后续按同一约定扩展
+> - 独立模式（`CONSUL_MODE=Off`）仍保持无任何 Consul 调用
 
 ### 7.2 `Program.cs` 最小集成模板
 
@@ -294,9 +303,9 @@ builder.Configuration
     .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true)
     .AddEnvironmentVariables("RUOYU_");
 
-// 【未来扩展点】Consul KV 配置加载
+// Consul KV 配置加载
 // Steeltoe.Configuration.Consul 包在 NuGet 上不存在（Steeltoe 4.x 未提供）。
-// 当前阶段：从本地缓存加载（ConsulCacheService），未来 Steeltoe 发布 KV 包后此处插入 AddConsul()。
+// 当前阶段：Identity 使用自研 HTTP KV Loader，把 _global/_shared/service 三层快照合并到 IConfiguration。
 builder.Configuration.AddConsulIfEnabled(builder.Configuration);
 
 // ==================== 服务注册 ====================
@@ -365,7 +374,7 @@ start-api.sh
 └── 其余非密钥配置 → 全部迁移到 Consul KV
 ```
 
-**收益**：脚本从 10 行 -e 降到 ~5 行；新增配置改 Consul KV 不动脚本。
+**收益**：共享基础设施地址、共享服务入口、全局开关等从脚本抽离到 Consul；新增配置优先改 Consul KV，不动服务脚本。
 
 ### 8.3 启动时序
 
@@ -381,7 +390,7 @@ start-api.sh
 4. 读取 CONSUL_HOST / CONSUL_SERVICE_NAME（环境变量）
    │
 5. 尝试连接 Consul KV
-   ├── 成功 → 拉取 config/ruoyu/{ServiceName}/{Profile}/* → 合并到 IConfiguration
+   ├── 成功 → 依次拉取 `_global`、`_shared/{Profile}`、`{ServiceName}/{Profile}` → 合并到 IConfiguration
    │         ↓
    │    注册服务到 Consul Catalog + 开启 Health Check
    │         ↓
@@ -398,14 +407,14 @@ start-api.sh
 
 | 服务 | 当前配置位置 | 迁移目标 KV 路径 | 优先级 |
 |------|------------|-----------------|--------|
-| **Identity** | `IdentityService__Authority` env | `config/ruoyu/QuantumZhou.Identity/prod/downstream.json` | P0 |
-| **Identity** | `Loki__Uri` env | `config/ruoyu/_global/serilog.json` | P0 |
+| **所有服务 / 门户** | `IdentityService__Authority` env / appsettings | `config/ruoyu/_shared/prod/service-endpoints.json` | P0 |
+| **所有服务** | `LOKI_URI` / Loki 地址 | `config/ruoyu/_shared/prod/infrastructure.json` | P0 |
+| **使用 PostgreSQL 的服务** | DB Host / Port / Username | `config/ruoyu/_shared/prod/infrastructure.json` | P0 |
 | **Identity** | `FeatureFlags` appsettings | `config/ruoyu/_global/feature-flags.json` | P1 |
-| **UserPortal** | `IdentityService__Authority` env | `config/ruoyu/ruoyu.userportal/prod/downstream.json` | P0 |
-| **TeacherPortal** | `IdentityService__Authority` env | `config/ruoyu/ruoyu.teacherportal/prod/downstream.json` | P0 |
-| **AssistantPortal** | `DocLibrary__Url` env | `config/ruoyu/ruoyu.assistantportal/prod/downstream.json` | P0 |
-| **Mistake** | `StudentLearningService:GrpcUrl` appsettings | `config/ruoyu/ruoyu.mistake/prod/downstream.json` | P1 |
-| **所有服务** | `Database:ConnectionString` appsettings | 保留在环境变量（含密码，不迁 KV） | - |
+| **所有服务** | 统一日志最小级别 / Override | `config/ruoyu/_global/serilog.json` | P0 |
+| **多个消费方** | `DocLibrary__Url` / `StudentLearningService__*` 等共享下游入口 | `config/ruoyu/_shared/prod/service-endpoints.json` | P1 |
+| **单服务专属策略** | 仅某服务自身使用的业务策略 | `config/ruoyu/{ServiceName}/prod/*.json` | P2 |
+| **所有服务** | `Database:ConnectionString` 中的密码部分 | 保留在环境变量（含密码，不迁 KV） | - |
 | **所有服务** | `RSA_MASTER_KEY` 等密钥 | 保留在环境变量，不迁移 | - |
 
 ### 9.2 不迁移项（保留现状）

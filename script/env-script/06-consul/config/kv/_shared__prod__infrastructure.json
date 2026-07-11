@@ -1,0 +1,10 @@
+{
+  "Loki": {
+    "Uri": "http://ruoyu-loki:3100"
+  },
+  "PostgreSql": {
+    "Host": "ruoyu-postgres",
+    "Port": 5432,
+    "Username": "postgres"
+  }
+}

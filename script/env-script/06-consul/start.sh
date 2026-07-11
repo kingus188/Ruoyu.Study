@@ -65,6 +65,14 @@ put_kv_file_if_absent() {
 
   if [ "$scope" = "_global" ]; then
     key="config/ruoyu/_global/${rest}.json"
+  elif [ "$scope" = "_shared" ]; then
+    profile="${rest%%__*}"
+    file_key="${rest#*__}"
+    if [ "$profile" = "$rest" ]; then
+      echo "[ERROR] Invalid shared KV file name: ${file_name}"
+      exit 1
+    fi
+    key="config/ruoyu/_shared/${profile}/${file_key}.json"
   else
     profile="${rest%%__*}"
     file_key="${rest#*__}"

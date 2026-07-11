@@ -1,4 +1,6 @@
 {
-  "EnableNewLogin": true,
-  "EnablePeriodicCheckIn": true
+  "FeatureFlags": {
+    "EnableNewLogin": true,
+    "EnablePeriodicCheckIn": true
+  }
 }
