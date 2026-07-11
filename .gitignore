@@ -68,6 +68,8 @@ nul
 # Environment data directories (postgres, redis, seaweedfs, opensearch, qdrant)
 script/env-script/*/data/
 script/env-script/*/runtime/
+script/env-script/06-consul/agent.token
+script/env-script/06-consul/server.json
 
 # Integration test runtime data
 tests/integration/data/

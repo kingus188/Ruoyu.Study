@@ -59,7 +59,7 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                      ruoyu-net (Docker 桥接网络)              │
+│                  宿主机 Docker 环境 + 本地端口映射             │
 │                                                              │
 │  ┌────────────────┐                                         │
 │  │  ruoyu-consul  │  ◄── 基础设施容器（8500/8300/8600）      │
@@ -108,10 +108,10 @@
 |------|---|
 | 镜像 | `hashicorp/consul:1.20` |
 | 容器名 | `ruoyu-consul` |
-| 网络 | `ruoyu-net` |
+| 网络 | Docker 默认 bridge（不加入 `ruoyu-net`） |
 | 重启策略 | `unless-stopped` |
 | 数据目录 | `/consul/data`（宿主机挂载到 `./data/consul`） |
-| 配置文件目录 | `/consul/config`（宿主机挂载到 `./config/consul`） |
+| 配置文件目录 | `/consul/config`（宿主机以单文件挂载 `./server.json` 到 `/consul/config/server.json`） |
 
 ### 4.2 端口映射
 
@@ -123,16 +123,17 @@
 | `8302` | TCP + UDP | WAN Serf（跨数据中心，暂不用） | ❌ 暂不用 |
 | `8600` | TCP + UDP | DNS 接口（`<service>.service.consul` 解析） | ❌ 仅容器间 |
 
-> **最小可用配置**：只需映射 `8500` 到宿主机供调试；容器间通信走 `ruoyu-net` 桥接网络，无需额外暴露。
+> **最小可用配置**：只需映射 `8500` 到宿主机供调试；不额外加入 `ruoyu-net`。
 
-### 4.3 `config/consul/server.json.template`（模板文件）
+### 4.3 `config/server.json.template`（模板文件）
 
 > **安全说明**：ACL agent token 不硬编码在 git 中。`server.json.template` 使用占位符 `__CONSUL_AGENT_TOKEN__`，
-> `start.sh` 启动时从 `CONSUL_AGENT_TOKEN` 环境变量读取（或自动生成随机 UUID），通过 sed 替换占位符生成
-> 运行时配置文件 `runtime/consul/server.json`（由仓库根目录 `.gitignore` 统一忽略）。
+> `start.sh` 启动时优先读取脚本目录下的 `agent.token`；若文件不存在，再回退到 `CONSUL_AGENT_TOKEN` 环境变量，
+> 仍为空时才自动生成随机 UUID。随后通过 sed 替换占位符生成运行时配置文件
+> `server.json`（由仓库根目录 `.gitignore` 统一忽略）。
 >
 > **职责边界**：`server.json.template` 仅承载 Consul Agent 自身启动参数（如 datacenter、ACL、bind_addr），
-> 不承载业务服务的 KV 配置。业务 KV 仍需在 Consul 启动后通过 HTTP API / CLI / 通用导入脚本写入 `config/ruoyu/...`。
+> 不承载业务服务的 KV 配置。`config/kv/` 仅保留需要人工维护的 KV 文件，文件名本身编码目标 key，`start.sh` 在 Consul 启动后自动导入到 `config/ruoyu/...`。
 
 ```json
 {
@@ -161,38 +162,47 @@
 ```
 script/env-script/06-consul/
 ├── config/
-│   └── consul/
-│       ├── server.json.template   ← 模板文件（token 为占位符，提交到 git）
-│       └── kv/
-│           └── config/ruoyu/...   ← 版本化业务 KV 文件（JSON 内容 = 最终 value）
-├── runtime/                        ← 新增：运行时生成的配置（由仓库根目录 .gitignore 统一忽略）
-│   └── consul/
-│       └── server.json             ← 临时生成，不提交到 git
-├── data/
-│   └── consul/                     ← Consul Raft 数据
+│   ├── server.json.template        ← 模板文件（token 为占位符，提交到 git）
+│   └── kv/
+│       ├── _global__feature-flags.json                ← 写入 config/ruoyu/_global/feature-flags.json
+│       ├── _global__serilog.json                      ← 写入 config/ruoyu/_global/serilog.json
+│       ├── QuantumZhou.Identity__prod__downstream.json ← 写入 config/ruoyu/QuantumZhou.Identity/prod/downstream.json
+│       └── QuantumZhou.Identity__prod__serilog.json    ← 写入 config/ruoyu/QuantumZhou.Identity/prod/serilog.json
+├── agent.token                     ← 持久化 ACL token（运行时生成，不提交到 git）
+├── server.json                     ← 模板替换后的运行时配置（不提交到 git）
+├── data/                           ← Consul Raft 数据（不提交到 git）
 ├── start.sh
-└── seed-kv.sh                      ← 通用 KV 导入脚本（遍历 config/consul/kv）
 ```
 
 ### 4.5 `script/env-script/06-consul/start.sh`
 
 ACL token 动态注入逻辑：
 
-- **token 来源优先级**：`CONSUL_AGENT_TOKEN` 环境变量 > 自动生成随机 UUID（python3 / /dev/urandom）
-- **运行时配置生成**：`sed` 替换模板占位符 → `runtime/consul/server.json`
-- **容器挂载**：`runtime/consul` 目录挂载到容器 `/consul/config`
-- **token 输出**：启动后 echo 到控制台，提示用户保存（后续 `seed-kv.sh` + Identity 服务需用此 token）
+- **token 来源优先级**：`agent.token` > `CONSUL_AGENT_TOKEN` 环境变量 > shell 生成随机 UUID（不依赖宿主机 Python）
+- **token 持久化**：首次生成后写入 `agent.token`，后续重启优先复用
+- **运行时配置生成**：`sed` 替换模板占位符 → `server.json`
+- **数据目录**：Consul Raft 数据写入 `data/`
+- **容器配置挂载**：以单文件方式挂载 `server.json` 到 `/consul/config/server.json`
+- **KV 自动导入**：Consul 启动就绪后，`start.sh` 自动遍历 `config/kv/`，按文件名规则导入缺失的 key：
+- `_global__foo.json` → `config/ruoyu/_global/foo.json`
+- `{ServiceName}__{Profile}__{FileName}.json` → `config/ruoyu/{ServiceName}/{Profile}/{FileName}.json`
+- **后续使用**：其他服务仍通过 `CONSUL_TOKEN` 使用同一个 ACL token
 
 ```bash
 # 核心逻辑（简化版，完整实现见 start.sh）
-CONSUL_AGENT_TOKEN="${CONSUL_AGENT_TOKEN:-}"
-if [ -z "$CONSUL_AGENT_TOKEN" ]; then
-  CONSUL_AGENT_TOKEN=$(python3 -c "import uuid; print(uuid.uuid4())")
+if [ -s "$TOKEN_FILE" ]; then
+  CONSUL_AGENT_TOKEN="$(tr -d '\r\n' < "$TOKEN_FILE")"
+elif [ -n "${CONSUL_AGENT_TOKEN:-}" ]; then
+  CONSUL_AGENT_TOKEN="${CONSUL_AGENT_TOKEN}"
+else
+  CONSUL_AGENT_TOKEN="$(generate_token)"
 fi
+printf '%s' "$CONSUL_AGENT_TOKEN" > "$TOKEN_FILE"
 sed "s|__CONSUL_AGENT_TOKEN__|${CONSUL_AGENT_TOKEN}|g" \
   "$TEMPLATE_FILE" > "$RUNTIME_CONFIG_FILE"
-docker run -d ... -v "$RUNTIME_DIR:/consul/config" ...
-echo "Consul Agent Token: ${CONSUL_AGENT_TOKEN}"
+docker run -d ... -v "$RUNTIME_CONFIG_FILE:/consul/config/server.json" ...
+wait_for_consul_ready
+seed_kv_if_absent
 ```
 
 ## 5. Consul KV 路径命名规范
@@ -260,8 +270,7 @@ consul/
 | 场景 | 查询方式 | 示例 |
 |------|---------|------|
 | .NET HttpClient / gRPC | Steeltoe Discovery（自动 LB） | `IDiscoveryClient.GetInstances("ruoyu-identity")` |
-| Shell 脚本 / 调试 | DNS | `dig @ruoyu-consul -p 8600 ruoyu-identity.service.consul` |
-| Shell 脚本 / 调试 | HTTP API | `curl ruoyu-consul:8500/v1/catalog/service/ruoyu-identity` |
+| Shell 脚本 / 调试 | HTTP API | `curl http://localhost:8500/v1/catalog/service/ruoyu-identity` |
 
 ## 7. .NET 客户端集成规格
 
@@ -354,7 +363,7 @@ start-api.sh
 
 ```
 start-api.sh
-├── -e CONSUL_HOST=ruoyu-consul                ← 新：配置中心地址（唯一新增）
+├── -e CONSUL_HOST=host.docker.internal        ← 新：配置中心地址（唯一新增）
 ├── -e CONSUL_SERVICE_NAME=QuantumZhou.Identity ← 新：服务名
 ├── -e ASPNETCORE_ENVIRONMENT=Production       ← 已有（决定加载 dev 还是 prod 配置）
 │
@@ -422,11 +431,11 @@ start-api.sh
 |---------|------|
 | **密钥不进 KV** | `RSA_MASTER_KEY`、`DB_PASSWORD`、AppSecret 仍只走 `-e` 环境变量 |
 | **Consul ACL 启用** | `acl.enabled=true`，匿名 token 只读空，写操作需分配 token |
-| **ACL agent token 动态注入** | `server.json.template` 使用占位符 `__CONSUL_AGENT_TOKEN__`，`start.sh` 启动时从 `CONSUL_AGENT_TOKEN` 环境变量读取（或自动生成随机 UUID），通过 sed 生成运行时配置（`runtime/consul/server.json`，由仓库根目录 `.gitignore` 统一忽略）。token 不硬编码在 git 中 |
-| **服务端 ACL token 传递** | Identity 服务通过 `CONSUL_TOKEN` 环境变量读取 ACL token，`ConsulOptions.Bind()` 注入到 `Consul:Token` 配置节，Steeltoe 客户端自动绑定使用。`seed-kv.sh` 通过 `CONSUL_TOKEN` 环境变量携带 `X-Consul-Token` header |
+| **ACL agent token 动态注入** | `server.json.template` 使用占位符 `__CONSUL_AGENT_TOKEN__`，`start.sh` 启动时优先复用 `agent.token`，缺失时再读取 `CONSUL_AGENT_TOKEN` 环境变量，仍为空时才自动生成，并通过 sed 生成运行时配置（`server.json`，由仓库根目录 `.gitignore` 统一忽略）。token 不硬编码在 git 中 |
+| **服务端 ACL token 传递** | Identity 服务通过 `CONSUL_TOKEN` 环境变量读取 ACL token，`ConsulOptions.Bind()` 注入到 `Consul:Token` 配置节，Steeltoe 客户端自动绑定使用。`start.sh` 内置的 KV 导入逻辑也通过 `CONSUL_TOKEN` / `agent.token` 携带 `X-Consul-Token` header |
 | **Consul 8500 端口不暴露公网** | 仅映射到宿主机 localhost，不绑定 0.0.0.0:8500 到公网网卡 |
 | **KV 写权限 token 分级** | 管理员 token（全读写）、部署 token（写）、服务 token（读自己的命名空间） |
-| **运行时配置隔离** | `runtime/` 目录通过仓库根目录 `.gitignore` 统一隔离，含动态生成 token 的配置文件不提交到 git |
+| **运行时配置隔离** | 脚本根目录下的 `agent.token`、`server.json`、`data/` 通过仓库根目录 `.gitignore` 精确隔离，不提交到 git；`config/` 仅保留人工维护的配置文件 |
 
 ## 11. 回滚预案
 
@@ -443,9 +452,9 @@ start-api.sh
 | # | 验证项 | 验证方法 | 期望结果 | 当前阶段 |
 |---|-------|---------|---------|---------|
 | V1 | Consul 容器可启动 | `docker run` 查看日志，访问 `http://localhost:8500` | UI 正常，无报错 | ✅ |
-| V2 | KV 读写 | 运行 `script/env-script/06-consul/seed-kv.sh` 或手动 `consul kv put config/ruoyu/_global/test hello` → `consul kv get ...` | 写入读取一致 | ⚠️ KV 导入可用，但应用层不自动加载 KV 到 IConfiguration |
+| V2 | KV 读写 | 运行 `script/env-script/06-consul/start.sh` 或手动 `consul kv put config/ruoyu/_global/test hello` → `consul kv get ...` | 写入读取一致 | ⚠️ KV 导入可用，但应用层不自动加载 KV 到 IConfiguration |
 | V3 | 服务注册成功 | 启动 Identity，查看 Consul UI Services | `ruoyu-identity` 出现在列表 | ✅（CONSUL_MODE=On 时） |
-| V4 | 服务发现查询 | `dig @ruoyu-consul -p 8600 ruoyu-identity.service.consul` | 返回容器 IP | ✅ |
+| V4 | 服务发现查询 | `curl http://localhost:8500/v1/catalog/service/ruoyu-identity` | 返回已注册实例列表 | ✅ |
 | V5 | 配置热更新 | 修改 Consul KV 中的功能标志 → 观察服务行为变化 | 无需重启服务，行为即时变化 | ❌ 暂未支持（KV 加载未实现） |
 | V6 | 健康检查生效 | 停止 Identity 容器 → 观察 Consul UI | 服务状态从 passing → critical | ✅ |
 | V7 | 兜底启动 | 停止 Consul 容器 → 启动任意服务 | 服务能启动（使用本地缓存），日志有告警 | ✅（独立模式默认行为） |
