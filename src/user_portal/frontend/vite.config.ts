@@ -12,14 +12,7 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api/student/homework': {
-        target: 'http://localhost:5009',
-        changeOrigin: true,
-      },
-      '/api/homework': {
-        target: 'http://localhost:5009',
-        changeOrigin: true,
-      },
+      // homework 请求经 BFF（5003）同源透传到 homework:5009，不再直连 5009
       '/api': {
         target: 'http://localhost:5003',
         changeOrigin: true,

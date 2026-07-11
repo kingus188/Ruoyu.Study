@@ -255,3 +255,21 @@ gRPC proto 文件在迁移完成后删除；迁移窗口期保留，见 ADR-003�
 - **图片**：SeaweedFS via S3OssService，路径落 `uploads/` 或 `uploads/homework_daily/{homework_id}/{student_id}/{date}/`
 - **师生关系**：不建新关系表；teacher_id 由 JWT claim（`ClaimTypes.NameIdentifier` / `sub`）在后端 endpoint 层解析，前端不传递
 - **身份校验**：HTTP 端点启用 JWT Bearer 认证（`AddRuoyuJwtBearer`），所有 `/api/admin/homework/*` 和 `/api/student/homework/*` 端点需 `[Authorize]`
+
+## 6. BFF 路由层（Portal 透传）
+
+前端不直连 homework 服务（5009），改为经 Portal BFF 同源访问：
+
+| Portal | BFF 端口 | 前端路由 | BFF 转发目标 | 说明 |
+|--------|---------|---------|-------------|------|
+| 学生 Portal (user_portal) | 5003 | `/api/homework`、`/api/student/homework` | homework:5009 | BFF 加 `[Authorize]`，透传 JWT + body/query |
+| 教师 Portal (teacher_portal) | 5004 | `/api/homework`、`/api/admin/homework` | homework:5009 | BFF 加 `[Authorize]`，透传 JWT + body/query |
+
+### BFF 职责边界
+
+- **鉴权拦截**：BFF controller 全部 `[Authorize]`，未认证请求在 BFF 层被拒
+- **JWT 透传**：BFF 通过 `JwtForwardingHandler` 将当前请求的 `Authorization: Bearer <token>` 头转发给 homework 服务
+- **不改写 body/query**：BFF 仅做透传，不注入或修改 studentId/teacherId 等字段
+  - `studentId` 仍由前端传（JWT 无 student_id claim，家长可有多学生）
+  - `teacherId` 由 homework 服务 PeriodicCheckIn 端点从 JWT claim 读取（已实现）
+- **homework 服务保持原样**：不在 homework 服务加 `[Authorize]`（HR-01~05 批复为空，禁动）

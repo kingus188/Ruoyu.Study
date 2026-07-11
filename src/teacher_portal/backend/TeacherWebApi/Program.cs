@@ -9,6 +9,7 @@ using Ruoyu.Study.Common.Database;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.MistakeReviewBff.Shared;
 using Ruoyu.Study.MistakeUploadBff.Shared;
+using Ruoyu.Study.PortalAuthBff.Shared.Http;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using Ruoyu.Study.Student.Contract.Protos;
@@ -130,6 +131,18 @@ builder.Services.AddHttpClient("IdentityService", client =>
 {
     client.Timeout = TimeSpan.FromSeconds(10);
 }).SetHandlerLifetime(TimeSpan.FromMinutes(5));
+
+// ========== Homework BFF 透传（5009） ==========
+// JwtForwardingHandler 从当前 HttpContext 读取 Authorization 头透传给 homework 服务。
+// BFF controller 仅透传 method/path/query/body，不注入或改写 studentId/teacherId。
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient("HomeworkService", client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Services:Homework:Url"] ?? "http://localhost:5009");
+    client.DefaultRequestHeaders.Add("Accept", "application/json");
+})
+.AddHttpMessageHandler<JwtForwardingHandler>();
+builder.Services.AddScoped<HomeworkProxyService>();
 
 builder.Services.AddSingleton<TeacherDbService>();
 builder.Services.AddSingleton<ISubjectResolver, TeacherSubjectResolver>();

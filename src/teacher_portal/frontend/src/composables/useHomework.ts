@@ -71,7 +71,7 @@ export function useHomework() {
 
   /**
    * 创建通用作业（Normal）
-   * POST /api/homework → homework:5009
+   * POST /api/homework → BFF(5004) → homework:5009
    * 响应信封: { success: true, data: { homework_id } }
    */
   const createNormalHomework = async (payload: NormalHomeworkPayload): Promise<{ success: boolean; homeworkId?: string; errorCode?: string; message?: string }> => {
@@ -103,7 +103,7 @@ export function useHomework() {
 
   /**
    * 创建周期性打卡任务（PeriodicCheckIn）
-   * POST /api/admin/homework/periodic → homework:5009
+   * POST /api/admin/homework/periodic → BFF(5004) → homework:5009
    * 注意：此端点成功响应不使用统一信封，直接返回 { homework_ids: [...] }
    * 错误响应才有 { success: false, errorCode, message } 格式
    */
@@ -139,7 +139,7 @@ export function useHomework() {
 
   /**
    * 查询打卡任务全部学生进度
-   * GET /api/admin/homework/{id}/students-progress → homework:5009
+   * GET /api/admin/homework/{id}/students-progress → BFF(5004) → homework:5009
    * 成功响应直接返回数组（无信封），错误响应有信封
    */
   const getStudentsProgress = async (homeworkId: string): Promise<{ success: boolean; data?: StudentProgress[]; errorCode?: string; message?: string }> => {
