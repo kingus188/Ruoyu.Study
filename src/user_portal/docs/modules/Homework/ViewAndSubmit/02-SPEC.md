@@ -20,7 +20,7 @@
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `student_id` | Guid | 是 | 学生 ID（后端从 JWT claim `sub` / `student_id` 解析，前端不传也可）|
+| `studentId` | Guid | 是 | 学生 ID（前端从 `useAuth.selectedStudent.id` 获取并传递；后端 `[FromQuery] string? studentId` 参数名 camelCase）|
 | `subject` | int | 否 | 学科过滤（不过滤不传）|
 | `status` | int | 否 | 状态过滤（0=全部 / 1=Pending / 2=Submitted / 3=Reviewed）|
 | `page` | int | 否 | 默认 1 |
@@ -65,7 +65,7 @@
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `student_id` | Guid | 否 | 鉴权用；后端校验作业属于该学生 |
+| `studentId` | Guid | 否 | 鉴权用；后端校验作业属于该学生 |
 
 **成功响应 (200)**：
 
@@ -107,21 +107,22 @@
 |------|------|------|
 | `id` | Guid | 作业 ID |
 
-**Body**：
+**Body**（后端 `SubmitHomeworkHttpRequest`，字段名 camelCase）：
 
 ```json
 {
   "studentId": "uuid",
   "imagePaths": ["uploads/.../photo1.jpg", "uploads/.../photo2.jpg"],
-  "comments": "已完成第一单元",
-  "score": 0
+  "comments": "已完成第一单元"
 }
 ```
+
+> 注：后端 DTO 无 `score` 字段（02-SPEC 早期版本曾列 `score: 0`，实际已移除）。
 
 **校验规则**：
 - `imagePaths` 与 `comments` 至少一个非空（`HOMEWORK_IMAGE_OR_COMMENT_REQUIRED`）
 - `imagePaths` 数组长度上限 9
-- 学生身份必须匹配作业所有者（后端校验）
+- `studentId` 必填，且必须匹配作业所有者（后端校验）
 
 **成功响应 (200)**：
 
@@ -138,6 +139,12 @@
 | 参数 | 类型 | 说明 |
 |------|------|------|
 | `id` | Guid | 打卡任务作业 ID |
+
+**Query Parameters**：
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `studentId` | Guid | 是 | 学生 ID（后端 `GetCalendar(id, studentId)` 签名要求；前端从 `useAuth.selectedStudent.id` 获取）|
 
 **成功响应 (200)**：返回裸数组（无信封）：
 
@@ -172,20 +179,23 @@
 |------|------|------|
 | `id` | Guid | 打卡任务作业 ID |
 
-**Body**：
+**Body**（后端 `DailySubmitRequest`，字段名 camelCase）：
 
 ```json
 {
-  "date": "2026-07-15",
-  "imagePaths": ["uploads/homework_daily/photo.jpg"],
-  "comments": "Day 1 done"
+  "studentId": "uuid",
+  "subDate": "2026-07-15",
+  "imagePaths": ["uploads/homework_daily/photo.jpg"]
 }
 ```
 
+> 注：后端 DTO 字段为 `SubDate`（序列化为 `subDate`），非 `date`；且无 `comments` 字段（02-SPEC 早期版本曾列 `comments`，实际 DTO 未实现）。
+
 **校验规则**：
+- `studentId` 必填（Guid）
+- `subDate` 日期格式合法（`DateOnly`）；`HOMEWORK_INVALID_DATE`
 - `imagePaths` 非空（至少一张图片）
-- 日期格式合法（0001-01-01 起）；`HOMEWORK_INVALID_DATE`
-- 幂等：同 `homework_id + student_id + date` 重复提交 → 后端覆盖
+- 幂等：同 `homework_id + student_id + subDate` 重复提交 → 后端覆盖
 
 **成功响应 (200)**：
 
@@ -214,7 +224,7 @@
 
 | NFR | 描述 |
 |-----|------|
-| NFR-01 | 仅接受 `student_id` 从 JWT claim 解析；前端不伪造身份（后端 Always 校验 claim == 作业所有者）|
+| NFR-01 | `studentId` 由前端从 `useAuth.selectedStudent.id` 获取并传递（后端尚未实现 JWT claim 自动解析，待 HumanReview 跟踪）；前端不伪造身份 |
 | NFR-02 | 图片上传复用 OSS presigned URL 流程（SeaweedFS），仅传路径引用 |
 | NFR-03 | 日历每日格子 hover 显示缩略图 + 打分（如有）|
 | NFR-04 | DailySubmit 幂等由后端保障；前端 submit 按钮 loading 态防重复 |

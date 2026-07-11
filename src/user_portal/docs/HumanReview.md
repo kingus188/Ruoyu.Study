@@ -85,3 +85,12 @@
 - **B**：移除 iframe，改用组件化加载
 - **C**：暂不处理，当前无外部输入
 - **批复**：
+
+### HR-11: homework 后端未从 JWT 解析 studentId
+
+- **问题**：homework 服务打卡端点 `GetCalendar(id, studentId)` / `DailySubmitRequest.StudentId` / `SubmitHomeworkHttpRequest.StudentId` 均要求前端传 `studentId`，未从 JWT claim 解析。前端需从 `useAuth.selectedStudent.id` 获取并传递，存在伪造身份风险（02-SPEC NFR-01 理想态要求 JWT 解析）。
+- **影响**：前端实现依赖 `selectedStudent` 非空，且无法在后端强校验请求方 == 作业所有者。
+- **A** (推荐)：后端打卡/提交端点改为从 `HttpContext.User` claims 解析 `studentId`（参考 `PeriodicCheckInEndpoints.ResolveTeacherId` 模式），`studentId` 参数改为可选 fallback
+- **B**：BFF 层注入 `studentId` claim（需改 user_portal BFF）
+- **C**：暂不处理，前端适配现状
+- **批复**：

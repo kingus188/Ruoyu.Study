@@ -12,6 +12,14 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      '/api/student/homework': {
+        target: 'http://localhost:5009',
+        changeOrigin: true,
+      },
+      '/api/homework': {
+        target: 'http://localhost:5009',
+        changeOrigin: true,
+      },
       '/api': {
         target: 'http://localhost:5003',
         changeOrigin: true,
