@@ -1,0 +1,494 @@
+# Consul 集成方案：服务发现 + 配置中心
+
+> 模式：ADR + 实现规格 + 配置清单 三合一文档
+
+## 状态
+
+- **决策状态**：已接受（Accepted）— 2026-07-11
+- **实施状态**：未开始
+- **负责人**：待分配
+
+## 1. 背景与问题
+
+### 1.1 当前部署痛点
+
+| 痛点 | 具体表现 | 影响 |
+|------|---------|------|
+| **硬编码服务地址** | `start-api.sh` 中写死 `ruoyu-identity:5002`、`ruoyu-student:5005` 等容器名 | 扩缩容 / 迁移需手动改脚本；地址写错排查成本高 |
+| **环境变量膨胀** | Identity 服务需注入 ~10 个环境变量（RSA_MASTER_KEY、DB_PASSWORD、App ID/Secret） | 脚本增长、参数传递链路过长、增删参数需改多个脚本 |
+| **无服务发现** | 无 Consul / Nacos / etcd 等注册中心，服务间通信依赖 Docker DNS | 容器名变动即故障；缺少健康检查驱动的流量摘除 |
+| **配置散落** | 非密钥配置散落在各服务 `appsettings.json`，密钥散落在各 `start-api.sh` | 配置变更需逐服务排查；无法统一审计 |
+| **无运行时动态刷新** | 配置变更需重启服务 | 生产环境变更窗口受限 |
+
+### 1.2 预期收益
+
+| 收益 | 说明 |
+|------|------|
+| **集中配置** | 所有非密钥配置统一存放到 Consul KV，脚本只需注入 1 个 Consul 地址 |
+| **服务发现** | 服务地址从硬编码 → 运行时查询，扩缩容自动感知 |
+| **健康检查** | Consul Health Check 自动摘除不健康实例 |
+| **运行时刷新** | 配置变更无需重启服务（通过 `IOptionsMonitor<T>`） |
+| **审计与回滚** | Consul KV API 天然支持历史版本；配合备份可回滚 |
+
+## 2. 方案选型
+
+### 2.1 候选方案对比
+
+| 维度 | **Consul（选择）** | Nacos | Apollo | 自建 Config Server |
+|------|-------------------|-------|--------|-------------------|
+| **一致性模型** | CP（Raft） | AP（Distro）/ CP 可选 | CP（DB） | 自定 |
+| **服务发现** | ✅ 内置 | ✅ 内置 | ❌（需配合 Nacos CMDB） | ❌（需自建） |
+| **KV 配置** | ✅ 内置 | ✅ 内置 | ✅ 内置（强项） | ✅ 自建 |
+| **健康检查** | ✅ 多种（HTTP/TCP/Script/TTL）| ✅ 心跳 | ✅ 依靠部署 | ❌（需自建） |
+| **.NET 支持** | Steeltoe 官方支持（成熟） | nacos-sdk-csharp（社区） | apollo.net（社区） | 自写 |
+| **运维复杂度** | 单节点 ≈ 0.1 人天/月 | 单节点 ≈ 0.1 人天/月 | 需 MySQL 依赖 | 需自维护 |
+| **中文生态** | 好 | 最好（阿里系） | 好（携程系） | 无 |
+| **许可证** | BSL → MPL 2.0 | Apache 2.0 | Apache 2.0 | - |
+
+### 2.2 选择理由
+
+1. **服务发现 + 配置中心 + KV 三位一体**，一个组件解决当前所有痛点，避免引入多个系统
+2. **CP 一致性**保证配置和服务注册数据准确，符合配置中心的语义要求
+3. **Steeltoe 官方支持**：`.NET 8` 的 `Steeltoe.Configuration.Consul` + `Steeltoe.Discovery.Consul` 是成熟集成路径，无需自写客户端
+4. **运维极简**：单节点镜像 <150MB，一个容器即可起步，后续可平滑升级到 3 节点 Raft 集群
+5. **环境脚本定位匹配**：Consul 与现有 `script/env-script/` 中的 Postgres/SeaweedFS/Loki 同级，都属于基础设施容器
+
+## 3. 架构设计
+
+### 3.1 整体架构
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                      ruoyu-net (Docker 桥接网络)              │
+│                                                              │
+│  ┌────────────────┐                                         │
+│  │  ruoyu-consul  │  ◄── 基础设施容器（8500/8300/8600）      │
+│  │  (单节点)       │                                         │
+│  └───────┬────────┘                                         │
+│          │ HTTP :8500 (KV + Service Query)                   │
+│          │ DNS  :8600 (Service Discovery)                    │
+│          │ Serf :8301 (LAN Gossip)                           │
+│          │                                                   │
+│  ┌───────┴─────────────────────────────────────────────┐    │
+│  │                    业务服务层                          │    │
+│  │                                                      │    │
+│  │  ┌──────────┐ ┌──────────┐ ┌──────────┐             │    │
+│  │  │ identity │ │ student  │ │ mistake  │ ... (10个)   │    │
+│  │  └────┬─────┘ └────┬─────┘ └────┬─────┘             │    │
+│  │       │ Steeltoe    │            │                    │    │
+│  │       │ ConsulClient│            │                    │    │
+│  │       ▼            ▼            ▼                    │    │
+│  │  ┌──────────────────────────────────┐               │    │
+│  │  │ 启动流程：                        │               │    │
+│  │  │ 1. 读本地最小配置（Consul地址）    │               │    │
+│  │  │ 2. 从 Consul KV 拉取自己配置      │               │    │
+│  │  │ 3. 注册服务 + 健康检查             │               │    │
+│  │  │ 4. 正常对外服务                   │               │    │
+│  │  └──────────────────────────────────┘               │    │
+│  └──────────────────────────────────────────────────────┘    │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### 3.2 配置分层模型
+
+| 层级 | 存放位置 | 包含内容 | 动态刷新 |
+|------|---------|---------|---------|
+| **Layer 0 — 本地兜底** | 容器镜像内 `appsettings.json` | 开发默认值、Consul 自身地址 | 否 |
+| **Layer 1 — 配置中心** | Consul KV（`config/ruoyu/{service}/{profile}/...`） | 非密钥配置：下游地址、超时、开关、功能标志 | ✅ 支持 |
+| **Layer 2 — 密钥** | 环境变量（`start-api.sh` 密钥注入） | `RSA_MASTER_KEY`、数据库密码、App Secret | 否（重启生效） |
+| **Layer 3 — CLI 最高优** | 命令行参数 | 调试覆盖 | 否 |
+
+> **原则**：密钥（密码、私钥、Secret）不走 Consul KV，继续走环境变量；Consul 管非密钥配置。
+
+## 4. Consul 容器部署规格
+
+### 4.1 容器基本信息
+
+| 属性 | 值 |
+|------|---|
+| 镜像 | `hashicorp/consul:1.20` |
+| 容器名 | `ruoyu-consul` |
+| 网络 | `ruoyu-net` |
+| 重启策略 | `unless-stopped` |
+| 数据目录 | `/consul/data`（宿主机挂载到 `./data/consul`） |
+| 配置文件目录 | `/consul/config`（宿主机挂载到 `./config/consul`） |
+
+### 4.2 端口映射
+
+| 端口 | 协议 | 作用 | 是否需暴露 |
+|------|------|------|-----------|
+| `8500` | HTTP | Consul API + Web UI | ✅ 宿主机暴露 |
+| `8300` | TCP | Server RPC（集群通信，单节点可不用） | ❌ 仅容器间 |
+| `8301` | TCP + UDP | LAN Serf（集群 gossip） | ❌ 仅容器间 |
+| `8302` | TCP + UDP | WAN Serf（跨数据中心，暂不用） | ❌ 暂不用 |
+| `8600` | TCP + UDP | DNS 接口（`<service>.service.consul` 解析） | ❌ 仅容器间 |
+
+> **最小可用配置**：只需映射 `8500` 到宿主机供调试；容器间通信走 `ruoyu-net` 桥接网络，无需额外暴露。
+
+### 4.3 `config/consul/server.json`
+
+```json
+{
+  "datacenter": "ruoyu-dc",
+  "server": true,
+  "bootstrap_expect": 1,
+  "ui_config": {
+    "enabled": true
+  },
+  "client_addr": "0.0.0.0",
+  "bind_addr": "0.0.0.0",
+  "data_dir": "/consul/data",
+  "log_level": "INFO",
+  "enable_syslog": false
+}
+```
+
+### 4.4 `script/env-script/06-consul/start.sh`（新文件）
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+CONTAINER_NAME="ruoyu-consul"
+IMAGE="hashicorp/consul:1.20"
+DATA_DIR="$(pwd)/data/consul"
+CONFIG_DIR="$(pwd)/config/consul"
+
+mkdir -p "$DATA_DIR" "$CONFIG_DIR"
+
+docker run -d \
+  --name "$CONTAINER_NAME" \
+  --network ruoyu-net \
+  --restart unless-stopped \
+  -p 8500:8500 \
+  -v "$DATA_DIR:/consul/data" \
+  -v "$CONFIG_DIR:/consul/config" \
+  "$IMAGE" agent -server -bootstrap-expect=1 \
+    -ui -client=0.0.0.0 \
+    -config-file=/consul/config/server.json || \
+docker start "$CONTAINER_NAME"
+
+echo "Consul started at http://localhost:8500"
+```
+
+## 5. Consul KV 路径命名规范
+
+### 5.1 根路径结构
+
+```
+consul/
+├── config/
+│   └── ruoyu/                          ← Ruoyu 项目根命名空间
+│       ├── _global/                    ← 全局共享（所有服务可读）
+│       │   ├── serilog.json            ← 日志配置覆盖
+│       │   ├── feature-flags.json      ← 功能开关
+│       │   └── grpc-settings.json      ← gRPC 全局策略（超时/重试）
+│       │
+│       ├── QuantumZhou.Identity/       ← 服务级（按服务名分）
+│       │   ├── dev/                    ← 开发环境
+│       │   └── prod/                   ← 生产环境
+│       │       ├── downstream.json     ← 下游服务地址
+│       │       └── checkin-policy.json ← 签到策略
+│       │
+│       ├── ruoyu.student/
+│       │   └── prod/
+│       ├── ruoyu.mistake/
+│       ├── ruoyu.homework/
+│       ├── ruoyu.questionbank/
+│       ├── ruoyu.vocabulary/
+│       ├── ruoyu.doclibrary/
+│       ├── ruoyu.userportal/
+│       ├── ruoyu.teacherportal/
+│       ├── ruoyu.assistantportal/
+│       └── ruoyu.adminportal/
+│
+└── service/                            ← 服务注册（由客户端自动写入，不手动维护）
+    └── {service-id}/
+        ├── address
+        ├── port
+        └── tags
+```
+
+### 5.2 路径规则
+
+| 规则 | 说明 | 示例 |
+|------|------|------|
+| 命名空间固定 | `config/ruoyu/` 为全局前缀，避免未来与其他项目混用 | `config/ruoyu/...` |
+| 服务名匹配镜像/脚本 | KV 路径中的服务名与构建脚本的 `build.sh` 命名一致 | `ruoyu.student` 对应 `03-student.build.sh` |
+| 环境隔离 | 必须带 profile 段（dev / testing / prod） | `QuantumZhou.Identity/prod/...` |
+| 文件名有语义 | 一个文件一个主题，不混合 | `downstream.json` / `feature-flags.json` |
+| Value 格式 | JSON 字符串 | Steeltoe 直接反序列化为配置节 |
+
+## 6. 服务注册规范
+
+### 6.1 注册元数据
+
+| 字段 | 值 | 说明 |
+|------|---|------|
+| Service Name | `ruoyu-{servicename}` | 如 `ruoyu-identity` |
+| Service ID | `ruoyu-{servicename}-{instance}` | 如 `ruoyu-identity-0`；多实例时递增 |
+| Tags | `["dotnet", "http", "v1"]` | 便于按标签过滤查询 |
+| Address | 容器 IP | 自动获取 |
+| Port | 5002 等 | Kestrel 监听端口 |
+| Health Check | `http://容器IP:端口/health` | 5s 间隔，2s 超时，连续 3 次失败摘除 |
+
+### 6.2 调用方查询方式
+
+| 场景 | 查询方式 | 示例 |
+|------|---------|------|
+| .NET HttpClient / gRPC | Steeltoe Discovery（自动 LB） | `IDiscoveryClient.GetInstances("ruoyu-identity")` |
+| Shell 脚本 / 调试 | DNS | `dig @ruoyu-consul -p 8600 ruoyu-identity.service.consul` |
+| Shell 脚本 / 调试 | HTTP API | `curl ruoyu-consul:8500/v1/catalog/service/ruoyu-identity` |
+
+## 7. .NET 客户端集成规格
+
+### 7.1 NuGet 包清单
+
+| 包名 | 作用 | 适用服务 |
+|------|------|---------|
+| `Steeltoe.Configuration.Consul` | 从 Consul KV 加载配置到 `IConfiguration` | **所有服务** |
+| `Steeltoe.Discovery.Consul` | 服务注册 + 客户端服务发现 | **所有对外提供服务的服务** |
+| `Steeltoe.Management.Endpoint` | `/health` `/actuator` 健康检查端点 | **所有 HTTP 服务** |
+
+> `Steeltoe.Configuration.Consul` 内部已包含 `Steeltoe.Common.Hosting` 和配置基础设施，无需额外引用兼容性包。
+
+### 7.2 `Program.cs` 最小集成模板
+
+```csharp
+using Steeltoe.Configuration.Consul;
+using Steeltoe.Discovery.Consul;
+using Steeltoe.Management.Endpoint;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// ==================== 配置加载 ====================
+builder.Configuration
+    .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
+    .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true)
+    .AddEnvironmentVariables("RUOYU_");
+
+// Consul KV 配置（仅在非 Development 环境启用）
+if (!builder.Environment.IsDevelopment())
+{
+    builder.Configuration.AddConsul(options =>
+    {
+        options.Host = builder.Configuration["Consul:Host"] ?? "ruoyu-consul";
+        options.Port = builder.Configuration.GetValue<int>("Consul:Port", 8500);
+        options.Prefix = "config/ruoyu";
+        options.Profile = builder.Environment.EnvironmentName.ToLowerInvariant();
+        options.Name = builder.Configuration["Consul:ServiceName"] ?? builder.Environment.ApplicationName;
+        options.FailFast = false;          // Consul 不可达时不阻断启动（用缓存兜底）
+        options.RetryEnabled = true;
+        options.RetryMaxAttempts = 6;
+        options.Timeout = 3000;
+    });
+}
+
+// ==================== 服务注册 ====================
+builder.Services.AddConsulDiscovery(options =>
+{
+    options.Host = builder.Configuration["Consul:Host"] ?? "ruoyu-consul";
+    options.Port = builder.Configuration.GetValue<int>("Consul:Port", 8500);
+    options.Scheme = "http";
+    options.InstanceId = $"{builder.Environment.ApplicationName}-{Guid.NewGuid():N}".Substring(0, 60);
+    options.Tags = new[] { "dotnet", "http", "ruoyu" };
+    optionsHealthCheckOptions = new()
+    {
+        Uri = new Uri("http://localhost:5002/health"),  // 按实际端口替换
+        Interval = TimeSpan.FromSeconds(5),
+        Timeout = TimeSpan.FromSeconds(2),
+        DeregisterCriticalServiceAfter = TimeSpan.FromSeconds(30)
+    };
+});
+
+// ==================== 健康检查端点 ====================
+builder.Services.AddHealthChecks()
+    .AddCheck("self", () => HealthCheckResult.Healthy());
+
+var app = builder.Build();
+
+// Actuator /health 端点
+app.MapHealthChecks("/health");
+
+app.Run();
+```
+
+### 7.3 强类型配置 + 动态刷新
+
+```csharp
+// 定义选项类
+public record DownstreamServiceOptions
+{
+    public string IdentityAddress { get; init; } = "http://localhost:5002";
+    public string StudentGrpcAddress { get; init; } = "http://localhost:5005";
+    public int ConnectTimeoutSeconds { get; init; } = 5;
+    public int MaxRetryAttempts { get; init; } = 3;
+}
+
+// 绑定
+builder.Services.AddOptions<DownstreamServiceOptions>()
+    .Bind(builder.Configuration.GetSection("Downstream"))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+// 注入使用（IOptionsMonitor 支持热更新）
+builder.Services.AddSingleton(sp =>
+{
+    var monitor = sp.GetRequiredService<IOptionsMonitor<DownstreamServiceOptions>>();
+    var opt = monitor.CurrentValue;  // Consul KV 变更后自动刷新
+    var channel = GrpcChannel.ForAddress(opt.StudentGrpcAddress);
+    return new StudentGrpcServiceClient(channel);
+});
+```
+
+## 8. 启动流程改造
+
+### 8.1 改造前（现状）
+
+```
+start-api.sh
+├── -e RSA_MASTER_KEY=xxx            ← 密钥
+├── -e DB_PASSWORD=xxx               ← 密钥
+├── -e IdentityService__Authority=http://ruoyu-identity:5002   ← 下游地址（硬编码）
+├── -e StudentGrpc__Url=http://ruoyu-student:5005              ← 下游地址（硬编码）
+├── -e Loki__Uri=http://ruoyu-loki:3100                        ← 下游地址（硬编码）
+├── -e FeatureFlag__EnableXxx=true                             ← 功能开关
+└── -e CheckIn__Policy=xxx                                     ← 业务配置
+```
+
+**问题**：每加一个下游依赖，要改脚本；每加一个开关，要改脚本。
+
+### 8.2 改造后
+
+```
+start-api.sh
+├── -e CONSUL_HOST=ruoyu-consul                ← 新：配置中心地址（唯一新增）
+├── -e CONSUL_SERVICE_NAME=QuantumZhou.Identity ← 新：服务名
+├── -e ASPNETCORE_ENVIRONMENT=Production       ← 已有（决定加载 dev 还是 prod 配置）
+│
+├── -e RSA_MASTER_KEY=xxx                      ← 保留：密钥仍走环境变量
+├── -e DB_PASSWORD=xxx                         ← 保留
+└── 其余非密钥配置 → 全部迁移到 Consul KV
+```
+
+**收益**：脚本从 10 行 -e 降到 ~5 行；新增配置改 Consul KV 不动脚本。
+
+### 8.3 启动时序
+
+```
+1. 容器启动
+   │
+2. 进程启动
+   │
+3. 读取本地最小配置
+   ├── appsettings.json（开发默认值）
+   └── appsettings.Production.json（生产兜底）
+   │
+4. 读取 CONSUL_HOST / CONSUL_SERVICE_NAME（环境变量）
+   │
+5. 尝试连接 Consul KV
+   ├── 成功 → 拉取 config/ruoyu/{ServiceName}/{Profile}/* → 合并到 IConfiguration
+   │         ↓
+   │    注册服务到 Consul Catalog + 开启 Health Check
+   │         ↓
+   │    正常对外服务
+   │
+   └── 失败（Consul 不可达）
+       ├── FailFast=false → 使用本地缓存兜底启动
+       └── 日志告警 + 后台持续重试连接 Consul
+```
+
+## 9. 配置迁移清单
+
+### 9.1 各服务配置迁移矩阵
+
+| 服务 | 当前配置位置 | 迁移目标 KV 路径 | 优先级 |
+|------|------------|-----------------|--------|
+| **Identity** | `IdentityService__Authority` env | `config/ruoyu/QuantumZhou.Identity/prod/downstream.json` | P0 |
+| **Identity** | `Loki__Uri` env | `config/ruoyu/_global/serilog.json` | P0 |
+| **Identity** | `FeatureFlags` appsettings | `config/ruoyu/_global/feature-flags.json` | P1 |
+| **UserPortal** | `IdentityService__Authority` env | `config/ruoyu/ruoyu.userportal/prod/downstream.json` | P0 |
+| **TeacherPortal** | `IdentityService__Authority` env | `config/ruoyu/ruoyu.teacherportal/prod/downstream.json` | P0 |
+| **AssistantPortal** | `DocLibrary__Url` env | `config/ruoyu/ruoyu.assistantportal/prod/downstream.json` | P0 |
+| **Mistake** | `StudentLearningService:GrpcUrl` appsettings | `config/ruoyu/ruoyu.mistake/prod/downstream.json` | P1 |
+| **所有服务** | `Database:ConnectionString` appsettings | 保留在环境变量（含密码，不迁 KV） | - |
+| **所有服务** | `RSA_MASTER_KEY` 等密钥 | 保留在环境变量，不迁移 | - |
+
+### 9.2 不迁移项（保留现状）
+
+| 配置类型 | 原因 |
+|---------|------|
+| 密钥（密码、私钥、Secret） | 安全：Consul KV 不提供静态加密，密钥走环境变量 + 后续考虑 Vault |
+| ASPNETCORE_URLS / 端口绑定 | 与容器强绑定，不需要集中管理 |
+| Database Provider（Postgres/SQLite） | 与部署模式强绑定，走 appsettings.{Environment}.json 更合适 |
+
+## 10. 密钥安全策略（当前阶段）
+
+> 暂不上 Vault，采用"环境变量 + ACL"的折中方案。
+
+| 安全措施 | 说明 |
+|---------|------|
+| **密钥不进 KV** | `RSA_MASTER_KEY`、`DB_PASSWORD`、AppSecret 仍只走 `-e` 环境变量 |
+| **Consul ACL 启用** | `acl.enabled=true`，匿名 token 只读空，写操作需分配 token |
+| **Consul 8500 端口不暴露公网** | 仅映射到宿主机 localhost，不绑定 0.0.0.0:8500 到公网网卡 |
+| **KV 写权限 token 分级** | 管理员 token（全读写）、部署 token（写）、服务 token（读自己的命名空间） |
+
+## 11. 回滚预案
+
+| 故障场景 | 检测方式 | 应对策略 |
+|---------|---------|---------|
+| **Consul 容器挂了** | 服务日志出现 `Consul request failed` | Consul 单容器恢复即可；不可达期间服务用本地缓存兜底运行 |
+| **Consul KV 数据损坏** | 配置获取返回异常值 | Consul `snapshot save/restore` 恢复；不可逆则从 Git 配置备份重建 |
+| **配置推送 typo** | `ValidateOnStart` 启动失败（强类型验证） | 代码层已兜底（`ValidateOnStart` 会阻止启动）→ 先合成校验再写入 |
+| **Consul 与本地不一致** | 监控告警 / 业务异常 | `consul kv delete` 删除错误 key → 重新推送正确值 |
+| **全量回滚到无 Consul 模式** | 致命 Consul bug | `FailFast=false` 已保证 Consul 不可用时用本地 appsettings 启动；回滚只需改回脚本的 `-e` 参数，Consul 下线 |
+
+## 12. 验证清单（实施完成后逐项验证）
+
+| # | 验证项 | 验证方法 | 期望结果 |
+|---|-------|---------|---------|
+| V1 | Consul 容器可启动 | `docker run` 查看日志，访问 `http://localhost:8500` | UI 正常，无报错 |
+| V2 | KV 读写 | `consul kv put config/ruoyu/_global/test hello` → `consul kv get ...` | 写入读取一致 |
+| V3 | 服务注册成功 | 启动 Identity，查看 Consul UI Services | `ruoyu-identity` 出现在列表 |
+| V4 | 服务发现查询 | `dig @ruoyu-consul -p 8600 ruoyu-identity.service.consul` | 返回容器 IP |
+| V5 | 配置热更新 | 修改 Consul KV 中的功能标志 → 观察服务行为变化 | 无需重启服务，行为即时变化 |
+| V6 | 健康检查生效 | 停止 Identity 容器 → 观察 Consul UI | 服务状态从 passing → critical |
+| V7 | 兜底启动 | 停止 Consul 容器 → 启动任意服务 | 服务能启动（使用本地缓存），日志有告警 |
+| V8 | Steeltoe Discovery | 通过 `IDiscoveryClient` 查询下游服务 | 返回健康实例列表 |
+| V9 | ACL 生效 | 无 token 尝试写入 KV | 返回 403 |
+| V10 | 配置环境隔离 | 同一 key 在 dev / prod 下读取 | 返回不同环境的值 |
+
+## 13. 风险与缓解
+
+| 风险 | 概率 | 影响 | 缓解 |
+|------|------|------|------|
+| Steeltoe 与 .NET 8 兼容性 | 低 | 高 | Steeltoe 4.0 已官方支持 .NET 8；先在试点服务（Identity）验证 |
+| Consul 单节点数据丢失 | 低 | 中 | 启用 Consul 自动快照（每日）+ 宿主机挂载数据目录备份 |
+| 启动时 Consul 不可达 | 中 | 低 | `FailFast=false` + 本地缓存兜底；Consul 容器启动顺序优先于业务服务 |
+| 团队学习成本 | 中 | 低 | 本 Steeltoe 集成模板已固化；新服务直接 copy-paste |
+| KV 路径规范违反 | 中 | 低 | 第 5 章节路径规范 + Code Review 把关；后续可写 lininter 校验 |
+
+## 14. 工作量估计
+
+| 阶段 | 任务 | 人天 |
+|------|------|------|
+| **阶段 1：基础设施** | Consul 容器脚本 + 配置 + ACL + 启动验证 | 0.5 |
+| **阶段 2：试点集成** | Identity 服务改造（Program.cs + HealthCheck + 服务注册） | 1 |
+| **阶段 3：脚手架固化** | 抽取 Steeltoe 公共扩展方法 / 共享类库 | 0.5 |
+| **阶段 4：批量迁移** | 其余 9 个服务逐个集成（每个 ~0.5 天） | 5 |
+| **阶段 5：配置迁移** | 把现有 env / appsettings 中的配置迁到 Consul KV | 2 |
+| **阶段 6：端到端验证** | 按验证清单 V1-V10 全量测试 | 1 |
+| **合计** | | **~10 人天** |
+
+> 可在非关键路径上并行执行（阶段 2 试点完成后，阶段 4 多人并行）。
+
+## 15. 参考
+
+- [Steeltoe 官方文档](https://docs.steeltoe.io)
+- [Steeltoe.Configuration.Consul NuGet](https://www.nuget.org/packages/Steeltoe.Configuration.Consul)
+- [Steeltoe.Discovery.Consul NuGet](https://www.nuget.org/packages/Steeltoe.Discovery.Consul)
+- [Consul 官方文档](https://developer.hashicorp.com/consul)
+- [Consul KV API](https://developer.hashicorp.com/consul/api-docs/kv)
+- [Consul 服务发现](https://developer.hashicorp.com/consul/docs/discovery/services)
+- [IOptionsMonitor .NET 文档](https://learn.microsoft.com/en-us/dotnet/api/microsoft.extensions.options.ioptionsmonitor-1)
+- 项目现状文档：`script/env-script/` 下现有基础设施启动脚本（Postgres/SeaweedFS/Loki/Grafana） 
