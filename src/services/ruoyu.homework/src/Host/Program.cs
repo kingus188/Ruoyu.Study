@@ -69,7 +69,8 @@ using (var scope = app.Services.CreateScope())
     await DatabaseInitializer.InitializeAsync(dbContext, loggerFactory);
 }
 
-app.MapGrpcService<HomeworkServiceImpl>();
+app.MapGrpcService<HomeworkServiceImpl>(); // deprecated: gRPC 迁移窗口期保留（ADR-003 C5）
+app.MapNormalHttpEndpoints();
 app.MapPeriodicCheckInEndpoints();
 app.MapGet("/", () => "Homework gRPC host is running.");
 
