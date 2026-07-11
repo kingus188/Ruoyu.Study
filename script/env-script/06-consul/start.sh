@@ -47,41 +47,12 @@ put_kv_file_if_absent() {
   local file_path="$1"
   local file_name
   local name_without_ext
-  local scope
-  local rest
-  local profile
-  local file_key
   local key
 
   file_name="$(basename "$file_path")"
   name_without_ext="${file_name%.json}"
-  scope="${name_without_ext%%__*}"
-  rest="${name_without_ext#*__}"
 
-  if [ "$scope" = "$name_without_ext" ]; then
-    echo "[ERROR] Invalid KV file name: ${file_name}"
-    exit 1
-  fi
-
-  if [ "$scope" = "_global" ]; then
-    key="config/ruoyu/_global/${rest}.json"
-  elif [ "$scope" = "_shared" ]; then
-    profile="${rest%%__*}"
-    file_key="${rest#*__}"
-    if [ "$profile" = "$rest" ]; then
-      echo "[ERROR] Invalid shared KV file name: ${file_name}"
-      exit 1
-    fi
-    key="config/ruoyu/_shared/${profile}/${file_key}.json"
-  else
-    profile="${rest%%__*}"
-    file_key="${rest#*__}"
-    if [ "$profile" = "$rest" ]; then
-      echo "[ERROR] Invalid service KV file name: ${file_name}"
-      exit 1
-    fi
-    key="config/ruoyu/${scope}/${profile}/${file_key}.json"
-  fi
+  key="config/ruoyu/${name_without_ext}.json"
 
   if curl -sf "${CONSUL_HTTP_ADDR}/v1/kv/${key}" "${TOKEN_HEADER_ARGS[@]}" >/dev/null 2>&1; then
     echo "[SKIP] ${key} (already exists)"
