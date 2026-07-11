@@ -1,0 +1,247 @@
+# Homework (User Portal) — 详细需求规格 (SPEC)
+
+## 功能概述
+
+学生站点"作业本" tab 提供以下 API 能力：
+
+1. 按学生 ID 查询作业清单（分组 / 分页 / 过滤）
+2. 查询单个作业详情
+3. 提交普通作业
+4. 获取打卡日历
+5. 每日打卡签到
+
+## 1. 接口规格
+
+### 1.1 作业清单 — GET /api/homework
+
+**身份**：Student
+
+**Query Parameters**：
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `student_id` | Guid | 是 | 学生 ID（后端从 JWT claim `sub` / `student_id` 解析，前端不传也可）|
+| `subject` | int | 否 | 学科过滤（不过滤不传）|
+| `status` | int | 否 | 状态过滤（0=全部 / 1=Pending / 2=Submitted / 3=Reviewed）|
+| `page` | int | 否 | 默认 1 |
+| `size` | int | 否 | 默认 20，最大 100 |
+
+**成功响应 (200)**：
+
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": "uuid",
+        "studentId": "uuid",
+        "subject": 1,
+        "title": "Unit 1-4 单词",
+        "status": 1,
+        "deadline": "2026-07-20T23:59:59Z",
+        "homeworkType": "Normal",
+        "teacherId": "uuid",
+        "createdAt": "...",
+        "updatedAt": null,
+        "detail": null
+      }
+    ],
+    "pageMeta": { "page": 1, "size": 20, "totalCount": 42, "totalPages": 3 }
+  }
+}
+```
+
+**分组逻辑（前端）**：按 `status` 分为 3 组：
+- Pending（橙色"待提交"）
+- Submitted（蓝色"已提交待批阅"）
+- Reviewed（绿色"已批阅"）
+
+### 1.2 作业详情 — GET /api/homework/{id}
+
+**身份**：Student
+
+**Query Parameters**：
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `student_id` | Guid | 否 | 鉴权用；后端校验作业属于该学生 |
+
+**成功响应 (200)**：
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "studentId": "uuid",
+    "subject": 1,
+    "title": "Unit 1-4 单词",
+    "status": 1,
+    "deadline": "2026-07-20T23:59:59Z",
+    "homeworkType": "Normal",
+    "teacherId": "uuid",
+    "createdAt": "...",
+    "updatedAt": "...",
+    "detail": {
+      "imagePaths": ["uploads/.../photo1.jpg"],
+      "comments": "All done"
+    }
+  }
+}
+```
+
+**错误响应 (404)**：
+
+```json
+{ "success": false, "errorCode": "HOMEWORK_NOT_FOUND", "message": "作业不存在或无权访问" }
+```
+
+### 1.3 提交普通作业 — POST /api/homework/{id}/submit
+
+**身份**：Student
+
+**Path Parameters**：
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `id` | Guid | 作业 ID |
+
+**Body**：
+
+```json
+{
+  "studentId": "uuid",
+  "imagePaths": ["uploads/.../photo1.jpg", "uploads/.../photo2.jpg"],
+  "comments": "已完成第一单元",
+  "score": 0
+}
+```
+
+**校验规则**：
+- `imagePaths` 与 `comments` 至少一个非空（`HOMEWORK_IMAGE_OR_COMMENT_REQUIRED`）
+- `imagePaths` 数组长度上限 9
+- 学生身份必须匹配作业所有者（后端校验）
+
+**成功响应 (200)**：
+
+```json
+{ "success": true, "data": null }
+```
+
+### 1.4 打卡日历 — GET /api/student/homework/{id}/calendar
+
+**身份**：Student
+
+**Path Parameters**：
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `id` | Guid | 打卡任务作业 ID |
+
+**成功响应 (200)**：返回裸数组（无信封）：
+
+```json
+[
+  {
+    "date": "2026-07-15",
+    "status": "submitted",
+    "imageCount": 1,
+    "score": null,
+    "penalty": 0
+  },
+  {
+    "date": "2026-07-16",
+    "status": "late",
+    "imageCount": 1,
+    "score": null,
+    "penalty": 0.5
+  }
+]
+```
+
+> 注：作业详情接口 `homeworkType = "PeriodicCheckIn"` 时前端主动调此接口；`Normal` 则不调。
+
+### 1.5 每日打卡签到 — POST /api/student/homework/{id}/daily-submit
+
+**身份**：Student
+
+**Path Parameters**：
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `id` | Guid | 打卡任务作业 ID |
+
+**Body**：
+
+```json
+{
+  "date": "2026-07-15",
+  "imagePaths": ["uploads/homework_daily/photo.jpg"],
+  "comments": "Day 1 done"
+}
+```
+
+**校验规则**：
+- `imagePaths` 非空（至少一张图片）
+- 日期格式合法（0001-01-01 起）；`HOMEWORK_INVALID_DATE`
+- 幂等：同 `homework_id + student_id + date` 重复提交 → 后端覆盖
+
+**成功响应 (200)**：
+
+```json
+{ "success: true, "data": { "submissionId": "uuid" } }
+```
+
+## 2. 错误码表
+
+| errorCode | HTTP | 场景 |
+|-----------|------|------|
+| `HOMEWORK_STUDENT_IDS_REQUIRED` | 400 | 缺少学生 ID |
+| `HOMEWORK_INVALID_SUBJECT` | 400 | subject 越界 |
+| `HOMEWORK_IMAGE_OR_COMMENT_REQUIRED` | 400 | 提交时 image+备注同时为空 |
+| `HOMEWORK_INVALID_PERIOD_DAYS` | 400 | periodDays <= 0 |
+| `HOMEWORK_INVALID_WINDOW_DAYS` | 400 | windowDays < periodDays |
+| `HOMEWORK_NOT_PERIODIC` | 400 | 打卡任务操作应用到普通作业 |
+| `HOMEWORK_INVALID_DATE` | 400 | 日期格式错误 |
+| `HOMEWORK_NOT_OWNER` | 403 | 非本人作业 |
+| `HOMEWORK_NOT_FOUND` | 404 | 作业不存在 |
+| `HOMEWORK_ALREADY_REVIEWED` | 409 | 已批阅作业重复提交 |
+| `HOMEWORK_VALIDATION_ERROR` | 400 | 其他参数校验失败 |
+| `HOMEWORK_INTERNAL` | 500 | 服务内部错误 |
+
+## 3. 非功能需求
+
+| NFR | 描述 |
+|-----|------|
+| NFR-01 | 仅接受 `student_id` 从 JWT claim 解析；前端不伪造身份（后端 Always 校验 claim == 作业所有者）|
+| NFR-02 | 图片上传复用 OSS presigned URL 流程（SeaweedFS），仅传路径引用 |
+| NFR-03 | 日历每日格子 hover 显示缩略图 + 打分（如有）|
+| NFR-04 | DailySubmit 幂等由后端保障；前端 submit 按钮 loading 态防重复 |
+| NFR-05 | 响应解析兼容 envelope 和裸数组两种格式（日历接口返回裸数组）|
+
+## 4. 删除清单（旧 homework 代码）
+
+| 文件 | 删除内容 |
+|------|---------|
+| `RecordCard.vue` | L148（`homework: 'homework-task'`）、L178（`if(record.type === 'homework')`）、L189-190（`homeworkInfo?.teacherComment`）、L316（`.card-task-icon.homework-task`）、L415（`.status-tag.homework`）|
+| `RecordDetail.vue` | L142-157（`<div v-if="displayRecord.homework-info">` 整个 homework-detail section）|
+| `RecordList.vue` | `categoryFilters` 中的 homework 项、`loadHomeworkRecords` 函数、homework-related switch/if 分支 |
+| `types/index.ts` | `RecordItem.homeworkInfo` 字段（L58-60）|
+| `styles` / `global.css` | `.card-task-icon.homework-task`、`.status-tag.homework` CSS 类 |
+
+## 5. 数据来源
+
+- **列表源**：homework + homework_detail 表（SQLite + PostgreSQL 双兼容）
+- **图片源**：SeaweedFS via S3OssService，路径 `uploads/`（Normal 提交）或 `uploads/homework_daily/{homework_id}/{student_id}/{date}`（打卡）
+- **日历源**：homework_daily_submission 表聚合
+
+## 6. 前后端契约对齐
+
+| 服务 | 前端路径 | 后端注册路径 | 验证 |
+|------|---------|------------|------|
+| 清单 | `GET /api/homework?...` | `MapGroup("/api/homework").MapGet("/", ListAsync)` | ✅ |
+| 详情 | `GET /api/homework/{id}` | `MapGroup("/api/homework").MapGet("/{id:guid}", GetAsync)` | ✅ |
+| 提交 | `POST /api/homework/{id}/submit` | `MapGroup("/api/homework").MapPost("/{id:guid}/submit", SubmitAsync)` | ✅ |
+| 日历 | `GET /api/student/homework/{id}/calendar` | `MapGroup("/api/student/homework").MapGet("/{id:guid}/calendar", GetCalendar)` | ✅ |
+| 签到 | `POST /api/student/homework/{id}/daily-submit` | `MapGroup("/api/student/homework").MapPost("/{id:guid}/daily-submit", DailySubmit)` | ✅ |

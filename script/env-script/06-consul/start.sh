@@ -1,48 +1,30 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Consul Agent 启动脚本（单节点，按 docs/env/consul.md §4 部署规格）
-# 容器：hashicorp/consul:1.20，暴露 8500 供宿主机调试
-#
-# ACL token 动态注入：
-# - 启用 ACL（server.json.template 中 acl.enabled=true）时需要 agent token
-# - token 来源优先级：agent.token > CONSUL_AGENT_TOKEN 环境变量 > shell 生成随机 UUID
-# - 首次生成后会写入 agent.token，后续启动优先复用
-# - 运行时配置文件存放在 server.json（gitignored）
-# - config/ 只保留需要人工维护的配置文件；启动后自动导入 config/kv/ 下的 KV
-
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 IMAGE="hashicorp/consul:1.20"
 CONTAINER_NAME="ruoyu-consul"
-CONFIG_DIR="${SCRIPT_DIR}/config"
-KV_ROOT="${CONFIG_DIR}/kv"
-DATA_DIR="${SCRIPT_DIR}/data"
-TEMPLATE_FILE="${CONFIG_DIR}/server.json.template"
-TOKEN_FILE="${SCRIPT_DIR}/agent.token"
-RUNTIME_CONFIG_FILE="${SCRIPT_DIR}/server.json"
-TOKEN_PLACEHOLDER="__CONSUL_AGENT_TOKEN__"
-CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR:-http://localhost:8500}"
+CONSUL_PORT="${CONSUL_PORT:-8500}"
+CONSUL_HTTP_ADDR="http://localhost:${CONSUL_PORT}"
 TOKEN_HEADER_ARGS=()
 
-generate_token() {
-  printf '%s' "$(cat /dev/urandom | LC_ALL=C tr -dc 'a-f0-9' | head -c 8)-$(cat /dev/urandom | LC_ALL=C tr -dc 'a-f0-9' | head -c 4)-4$(cat /dev/urandom | LC_ALL=C tr -dc 'a-f0-9' | head -c 3)-8$(cat /dev/urandom | LC_ALL=C tr -dc 'a-f0-9' | head -c 3)-$(cat /dev/urandom | LC_ALL=C tr -dc 'a-f0-9' | head -c 12)"
-}
+prepare_config() {
+  local consul_agent_token
 
-prepare_runtime_config() {
-  mkdir -p "$DATA_DIR"
+  mkdir -p "${SCRIPT_DIR}/data"
 
-  if [ -s "$TOKEN_FILE" ]; then
-    CONSUL_AGENT_TOKEN="$(tr -d '\r\n' < "$TOKEN_FILE")"
-  elif [ -n "${CONSUL_AGENT_TOKEN:-}" ]; then
-    CONSUL_AGENT_TOKEN="${CONSUL_AGENT_TOKEN}"
-    printf '%s' "$CONSUL_AGENT_TOKEN" > "$TOKEN_FILE"
-  else
-    CONSUL_AGENT_TOKEN="$(generate_token)"
-    printf '%s' "$CONSUL_AGENT_TOKEN" > "$TOKEN_FILE"
+  if [ ! -f "${SCRIPT_DIR}/config/server.json" ]; then
+    echo "[ERROR] Missing config file: ${SCRIPT_DIR}/config/server.json"
+    exit 1
   fi
 
-  sed "s|${TOKEN_PLACEHOLDER}|${CONSUL_AGENT_TOKEN}|g" "$TEMPLATE_FILE" > "$RUNTIME_CONFIG_FILE"
-  TOKEN_HEADER_ARGS=(-H "X-Consul-Token: ${CONSUL_AGENT_TOKEN}")
+  consul_agent_token="$(sed -n 's/.*"agent"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${SCRIPT_DIR}/config/server.json" | head -n 1)"
+  if [ -z "$consul_agent_token" ]; then
+    echo "[ERROR] Missing acl.tokens.agent in ${SCRIPT_DIR}/config/server.json"
+    exit 1
+  fi
+
+  TOKEN_HEADER_ARGS=(-H "X-Consul-Token: ${consul_agent_token}")
 }
 
 wait_for_consul_ready() {
@@ -102,11 +84,11 @@ put_kv_file_if_absent() {
 }
 
 seed_kv_if_absent() {
-  if [ ! -d "$KV_ROOT" ]; then
+  if [ ! -d "${SCRIPT_DIR}/config/kv" ]; then
     return 0
   fi
 
-  find "$KV_ROOT" -type f -name '*.json' | sort | while IFS= read -r file_path; do
+  find "${SCRIPT_DIR}/config/kv" -type f -name '*.json' | sort | while IFS= read -r file_path; do
     put_kv_file_if_absent "$file_path"
   done
 }
@@ -120,14 +102,14 @@ if [ -n "$(docker ps -aq --filter "name=^/${CONTAINER_NAME}$")" ]; then
   docker rm "$CONTAINER_NAME"
 fi
 
-prepare_runtime_config
+prepare_config
 
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
-  -p 8500:8500 \
-  -v "$DATA_DIR:/consul/data" \
-  -v "$RUNTIME_CONFIG_FILE:/consul/config/server.json" \
+  -p "${CONSUL_PORT}:8500" \
+  -v "${SCRIPT_DIR}/data:/consul/data" \
+  -v "${SCRIPT_DIR}/config/server.json:/consul/config/server.json" \
   "$IMAGE" agent -server -bootstrap-expect=1 \
     -ui -client=0.0.0.0 \
     -config-file=/consul/config/server.json
@@ -135,8 +117,8 @@ docker run -d \
 wait_for_consul_ready
 seed_kv_if_absent
 
-echo "Consul started at http://localhost:8500"
-echo "Consul token file: ${TOKEN_FILE}"
-echo "Consul data dir: ${DATA_DIR}"
+echo "Consul started at ${CONSUL_HTTP_ADDR}"
+echo "Consul config file: ${SCRIPT_DIR}/config/server.json"
+echo "Consul data dir: ${SCRIPT_DIR}/data"
 echo "=== Real-time Logs ==="
 docker logs -f -t "$CONTAINER_NAME"
