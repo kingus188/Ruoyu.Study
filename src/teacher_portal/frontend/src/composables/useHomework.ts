@@ -17,7 +17,6 @@ export interface NormalHomeworkPayload {
 
 export interface PeriodicTaskPayload {
   studentIds: string[]
-  teacherId?: string
   subject: number
   title: string
   periodMode: PeriodMode
@@ -68,7 +67,7 @@ export function getHomeworkErrorMessage(errorCode: string | undefined, fallback:
 // ===== API functions =====
 
 export function useHomework() {
-  const { apiFetch, userInfo } = useAuth()
+  const { apiFetch } = useAuth()
 
   /**
    * 创建通用作业（Normal）
@@ -113,7 +112,6 @@ export function useHomework() {
       method: 'POST',
       body: JSON.stringify({
         studentIds: payload.studentIds,
-        teacherId: payload.teacherId || userInfo.value?.userId || userInfo.value?.id || '',
         subject: payload.subject,
         title: payload.title,
         periodMode: payload.periodMode,

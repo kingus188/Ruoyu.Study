@@ -32,6 +32,7 @@ dotnet test --filter "FullyQualifiedName~NormalHttp"
 | `CreateHomework_OnlyImages_Success` | FR-01 |
 | `CreateHomework_WithDeadline_Success` | FR-01 |
 | `CreateHomework_DomainThrows_InvalidArgument` | FR-01 |
+| `CreateHomeworkAsync_WithoutImagesAndComments_SucceedsForNormalType` | FR-01（Normal 类型不再要求 images/comments） |
 
 #### GetHomework
 
@@ -184,6 +185,6 @@ dotnet test --filter "FullyQualifiedName~NormalHttp"
 
 ## 未覆盖项
 
-- **HTTP 端点参数校验**（query/body 绑定）：无独立单元测试（不存在 `NormalHttpEndpointsTests.cs`）。
+- **HTTP 端点参数校验**（query/body 绑定）：`NormalHttpEndpointsTests.cs` 已覆盖 Create/Submit/Get/Delete/Update/Review/LogProcess 的错误码与成功信封；`PeriodicCheckInEndpoints` 的 JWT teacherId 解析路径由集成测试覆盖（需 `WebApplicationFactory` + mock JWT）。
 - **gRPC 拦截器层身份校验**：迁移窗口期保留，不新增测试。
 - **OSS 真实上传**：集成测试范畴，需 SeaweedFS 容器。

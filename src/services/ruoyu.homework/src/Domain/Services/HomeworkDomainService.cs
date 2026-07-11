@@ -529,14 +529,29 @@ public class HomeworkDomainService
         if (homework.Subject < 0 || homework.Subject > 9)
             errors.Add($"{prefix}学科值无效（有效范围：0-9）");
 
-        var hasImages = imagePaths != null && imagePaths.Count > 0;
-        var hasComments = !string.IsNullOrWhiteSpace(comments);
+        // Fix: Normal 类型作业（教师创建任务）不强制 images/comments。
+        // 仅 PeriodicCheckIn 类型需要图片（学生每日打卡提交图片）。
+        // Normal 类型的图片/备注校验移至学生提交环节（SubmitHomeworkAsync）。
+        var isNormal = string.IsNullOrEmpty(homework.HomeworkType)
+                       || homework.HomeworkType == HomeworkTypeConstants.Normal;
 
-        if (!hasImages && !hasComments)
-            errors.Add($"{prefix}作业图片和备注不能同时为空，至少需要提供一项");
+        if (!isNormal)
+        {
+            var hasImages = imagePaths != null && imagePaths.Count > 0;
+            var hasComments = !string.IsNullOrWhiteSpace(comments);
 
-        if (hasImages && imagePaths!.Count > 9)
-            errors.Add($"{prefix}作业图片不能超过9张");
+            if (!hasImages && !hasComments)
+                errors.Add($"{prefix}作业图片和备注不能同时为空，至少需要提供一项");
+
+            if (hasImages && imagePaths!.Count > 9)
+                errors.Add($"{prefix}作业图片不能超过9张");
+        }
+        else
+        {
+            // Normal 类型仅校验图片数量上限（如提供了图片）
+            if (imagePaths != null && imagePaths.Count > 9)
+                errors.Add($"{prefix}作业图片不能超过9张");
+        }
 
         if (errors.Count > 0)
             throw new HomeworkValidationException(string.Join("; ", errors));

@@ -181,15 +181,16 @@ public class NormalHttpEndpointsTests
 
 
     [Fact]
-    public async Task CreateAsync_EmptyImagesAndComments_Returns_400_HOMEWORK_IMAGE_OR_COMMENT_REQUIRED()
+    public async Task CreateAsync_EmptyImagesAndComments_SucceedsForNormalType()
     {
-        var req = new CreateHomeworkHttpRequest { StudentId = "s1", Subject = 1, ImagePaths = null, Comments = "" };
+        // Fix: Normal 类型作业不再强制 images/comments（教师创建任务时标题+截止日期即可）
+        var req = new CreateHomeworkHttpRequest { StudentId = "s1", Subject = 1, Title = "测试作业", ImagePaths = null, Comments = "" };
 
         var result = await InvokeCreateAsync(req, _domainService);
         var env = ExtractEnvelope(result);
 
-        env.Success.Should().BeFalse();
-        env.ErrorCode.Should().Be("HOMEWORK_IMAGE_OR_COMMENT_REQUIRED");
+        env.Success.Should().BeTrue();
+        env.Data.Should().NotBeNull();
     }
 
     [Fact]

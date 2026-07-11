@@ -27,7 +27,7 @@
     </div>
 
     <!-- Empty -->
-    <div v-else-if="progressList.length === 0" class="progress-empty">
+    <div v-else-if="resolvedProgressList.length === 0" class="progress-empty">
       <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
         <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
         <circle cx="9" cy="7" r="4"/>
@@ -40,7 +40,7 @@
     <!-- Progress table -->
     <template v-else>
       <div class="progress-summary">
-        <span>共 {{ progressList.length }} 名学生</span>
+        <span>共 {{ resolvedProgressList.length }} 名学生</span>
         <button class="refresh-btn" :disabled="loading" @click="loadProgress">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="23 4 23 10 17 10"/>
@@ -60,7 +60,7 @@
           <div class="col-last">最后提交</div>
         </div>
         <div class="table-body">
-          <div v-for="item in progressList" :key="item.studentId" class="table-row">
+          <div v-for="item in resolvedProgressList" :key="item.studentId" class="table-row">
             <div class="col-name">
               <span class="student-avatar">{{ getAvatarText(item.studentName) }}</span>
               <span class="student-name-text">{{ item.studentName || '未知' }}</span>
@@ -93,7 +93,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, watch, computed } from 'vue'
+import { useAuth } from '@/composables/useAuth'
 import { useHomework, type StudentProgress } from '@/composables/useHomework'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
@@ -107,11 +108,21 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const { students } = useAuth()
 const { getStudentsProgress } = useHomework()
 
 const loading = ref(false)
 const errorMessage = ref('')
 const progressList = ref<StudentProgress[]>([])
+
+// Fix 3: 用 useAuth.students 本地列表反查学生姓名，避免后端 StudentProgressModel 无 name 字段时显示"未知"
+const resolvedProgressList = computed(() =>
+  progressList.value.map((item) => {
+    if (item.studentName) return item
+    const local = students.value.find((s) => s.id === item.studentId)
+    return { ...item, studentName: local?.name || item.studentId }
+  })
+)
 
 const shortHomeworkId = ref('')
 

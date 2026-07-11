@@ -364,7 +364,6 @@ const handleSubmit = async () => {
           subject,
           title: title.value.trim(),
           deadline: deadline.value ? new Date(deadline.value).toISOString() : undefined,
-          comments: title.value.trim(),
         })
 
         if (result.success) {

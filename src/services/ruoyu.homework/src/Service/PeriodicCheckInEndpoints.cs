@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -13,8 +14,8 @@ public static class PeriodicCheckInEndpoints
 {
     public static void MapPeriodicCheckInEndpoints(this WebApplication app)
     {
-        var admin = app.MapGroup("/api/admin/homework");
-        var student = app.MapGroup("/api/student/homework");
+        var admin = app.MapGroup("/api/admin/homework").RequireAuthorization();
+        var student = app.MapGroup("/api/student/homework").RequireAuthorization();
 
         admin.MapPost("/periodic", CreatePeriodicTask);
         admin.MapGet("/{id:guid}/students-progress", GetStudentsProgress);
@@ -26,13 +27,18 @@ public static class PeriodicCheckInEndpoints
 
     private static async Task<IResult> CreatePeriodicTask(
         [FromBody] CreatePeriodicTaskRequest request,
+        HttpContext httpContext,
         HomeworkDomainService service)
     {
         try
         {
+            // teacherId 从 JWT claims 读取（ClaimTypes.NameIdentifier / "sub"）。
+            // 兼容前端未传 teacherId 的旧场景：若 claims 中无值，回退到 request.TeacherId。
+            var teacherId = ResolveTeacherId(httpContext, request.TeacherId);
+
             var homeworkIds = await service.CreatePeriodicTaskAsync(
                 request.StudentIds,
-                request.TeacherId,
+                teacherId,
                 request.Subject,
                 request.Title,
                 request.PeriodMode,
@@ -47,6 +53,25 @@ public static class PeriodicCheckInEndpoints
         {
             return Results.BadRequest(new { success = false, message = ex.Message, errorCode = "HOMEWORK_VALIDATION_ERROR" });
         }
+    }
+
+    /// <summary>
+    /// 从 JWT claims 解析 teacherId（ClaimTypes.NameIdentifier 或 "sub" claim）。
+    /// 若 claims 中无有效值，回退到 request body 中的 TeacherId（向后兼容）。
+    /// </summary>
+    private static Guid ResolveTeacherId(HttpContext httpContext, Guid? fallback)
+    {
+        // ClaimTypes.NameIdentifier 在 JWT inbound 映射后会从 "sub" claim 还原
+        var claimValue = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                         ?? httpContext.User.FindFirst("sub")?.Value;
+
+        if (Guid.TryParse(claimValue, out var parsed) && parsed != Guid.Empty)
+            return parsed;
+
+        if (fallback.HasValue && fallback.Value != Guid.Empty)
+            return fallback.Value;
+
+        return Guid.Empty;
     }
 
     private static async Task<IResult> GetCalendar(
@@ -123,7 +148,11 @@ public static class PeriodicCheckInEndpoints
 public class CreatePeriodicTaskRequest
 {
     public List<string> StudentIds { get; set; } = new();
-    public Guid TeacherId { get; set; }
+    /// <summary>
+    /// 可选：前端不再传递 teacherId（由后端从 JWT claims 解析）。
+    /// 保留为 nullable 仅为向后兼容旧客户端。
+    /// </summary>
+    public Guid? TeacherId { get; set; }
     public int Subject { get; set; }
     public string? Title { get; set; }
     public string PeriodMode { get; set; } = "window_grace";
