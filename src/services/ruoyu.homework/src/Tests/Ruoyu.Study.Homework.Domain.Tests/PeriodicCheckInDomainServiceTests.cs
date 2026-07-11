@@ -404,9 +404,14 @@ public class PeriodicCheckInDomainServiceTests
     {
         var homeworkId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
+        var teacherId = Guid.NewGuid();
         var homework = new HomeworkModel
         {
             Id = homeworkId,
+            StudentId = studentId.ToString(),
+            TeacherId = teacherId,
+            Title = "10-day vocab",
+            StartDate = new DateOnly(2026, 7, 1),
             HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
             PeriodDays = 10,
             Status = 1 // Pending
@@ -420,7 +425,8 @@ public class PeriodicCheckInDomainServiceTests
         };
 
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
-        _mockDailySubRepo.Setup(x => x.GetByHomeworkAsync(homeworkId)).ReturnsAsync(submissions);
+        _mockHomeworkRepo.Setup(x => x.GetSiblingsByTaskConfigAsync(homework)).ReturnsAsync(new List<HomeworkModel> { homework });
+        _mockDailySubRepo.Setup(x => x.GetByHomeworkIdsAsync(It.Is<List<Guid>>(l => l.Contains(homeworkId)))).ReturnsAsync(submissions);
 
         var result = await _service.GetStudentsProgressAsync(homeworkId);
 
@@ -430,6 +436,106 @@ public class PeriodicCheckInDomainServiceTests
         result[0].CompletionRate.Should().BeApproximately(0.3, 0.01);
         result[0].FinalScore.Should().BeGreaterThan(0);
         result[0].Status.Should().Be("in_progress");
+    }
+
+    [Fact]
+    public async Task GetStudentsProgressAsync_MultipleStudentsInBatch_ReturnsAllStudents()
+    {
+        // R1 修复验证：教师指派 2 个学生的 PeriodicCheckIn 批次，应返回 2 个学生进度
+        var teacherId = Guid.NewGuid();
+        var student1Id = Guid.NewGuid();
+        var student2Id = Guid.NewGuid();
+        var homework1Id = Guid.NewGuid();
+        var homework2Id = Guid.NewGuid();
+
+        var homework1 = new HomeworkModel
+        {
+            Id = homework1Id,
+            StudentId = student1Id.ToString(),
+            TeacherId = teacherId,
+            Title = "10-day vocab",
+            StartDate = new DateOnly(2026, 7, 1),
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            PeriodDays = 10,
+            WindowDays = 14,
+            Status = 1
+        };
+        var homework2 = new HomeworkModel
+        {
+            Id = homework2Id,
+            StudentId = student2Id.ToString(),
+            TeacherId = teacherId,
+            Title = "10-day vocab",
+            StartDate = new DateOnly(2026, 7, 1),
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            PeriodDays = 10,
+            WindowDays = 14,
+            Status = 1
+        };
+
+        var siblings = new List<HomeworkModel> { homework1, homework2 };
+
+        var submissions = new List<HomeworkDailySubmissionModel>
+        {
+            // student1 提交 2 天
+            new() { HomeworkId = homework1Id, StudentId = student1Id, SubDate = new DateOnly(2026, 7, 1), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow },
+            new() { HomeworkId = homework1Id, StudentId = student1Id, SubDate = new DateOnly(2026, 7, 2), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow },
+            // student2 提交 5 天
+            new() { HomeworkId = homework2Id, StudentId = student2Id, SubDate = new DateOnly(2026, 7, 1), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow },
+            new() { HomeworkId = homework2Id, StudentId = student2Id, SubDate = new DateOnly(2026, 7, 2), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow },
+            new() { HomeworkId = homework2Id, StudentId = student2Id, SubDate = new DateOnly(2026, 7, 3), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow },
+            new() { HomeworkId = homework2Id, StudentId = student2Id, SubDate = new DateOnly(2026, 7, 4), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow },
+            new() { HomeworkId = homework2Id, StudentId = student2Id, SubDate = new DateOnly(2026, 7, 5), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow },
+        };
+
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homework1Id)).ReturnsAsync(homework1);
+        _mockHomeworkRepo.Setup(x => x.GetSiblingsByTaskConfigAsync(homework1)).ReturnsAsync(siblings);
+        _mockDailySubRepo.Setup(x => x.GetByHomeworkIdsAsync(It.Is<List<Guid>>(l => l.Contains(homework1Id) && l.Contains(homework2Id))))
+            .ReturnsAsync(submissions);
+
+        var result = await _service.GetStudentsProgressAsync(homework1Id);
+
+        result.Should().HaveCount(2);
+        result.Should().Contain(p => p.StudentId == student1Id.ToString() && p.ActualDays == 2);
+        result.Should().Contain(p => p.StudentId == student2Id.ToString() && p.ActualDays == 5);
+        // 两个学生 completion_rate 都基于同一 periodDays=10
+        result.Single(p => p.StudentId == student1Id.ToString()).CompletionRate.Should().BeApproximately(0.2, 0.01);
+        result.Single(p => p.StudentId == student2Id.ToString()).CompletionRate.Should().BeApproximately(0.5, 0.01);
+    }
+
+    [Fact]
+    public async Task GetStudentsProgressAsync_SingleStudent_NoSiblings_DegradedToCurrentBehavior()
+    {
+        // 边界：若 sibling 查询只返回自身，退化为单学生行为
+        var homeworkId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = studentId.ToString(),
+            TeacherId = Guid.NewGuid(),
+            Title = "Solo task",
+            StartDate = new DateOnly(2026, 7, 1),
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            PeriodDays = 5,
+            Status = 1
+        };
+
+        var submissions = new List<HomeworkDailySubmissionModel>
+        {
+            new() { HomeworkId = homeworkId, StudentId = studentId, SubDate = new DateOnly(2026, 7, 1), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow }
+        };
+
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockHomeworkRepo.Setup(x => x.GetSiblingsByTaskConfigAsync(homework)).ReturnsAsync(new List<HomeworkModel> { homework });
+        _mockDailySubRepo.Setup(x => x.GetByHomeworkIdsAsync(It.IsAny<List<Guid>>())).ReturnsAsync(submissions);
+
+        var result = await _service.GetStudentsProgressAsync(homeworkId);
+
+        result.Should().HaveCount(1);
+        result[0].StudentId.Should().Be(studentId.ToString());
+        result[0].ActualDays.Should().Be(1);
+        result[0].CompletionRate.Should().BeApproximately(0.2, 0.01);
     }
 
     #endregion

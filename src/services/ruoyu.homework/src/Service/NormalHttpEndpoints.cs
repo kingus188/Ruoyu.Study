@@ -13,6 +13,8 @@ namespace Ruoyu.Study.Homework.Service;
 /// <summary>
 /// Normal 作业 9 个 HTTP 端点（由 gRPC 9 RPC 1:1 迁移，按 ADR-003 C3）。
 /// 业务逻辑调用 HomeworkDomainService；gRPC HomeworkServiceImpl 迁移窗口期保留不动、不扩。
+/// 响应信封统一走 HomeworkHttpResponse（06-CONVENTIONS §响应信封）；
+/// 错误码按 02-SPEC §3 映射（M1 修复）。
 /// </summary>
 public static partial class NormalHttpEndpoints
 {
@@ -37,18 +39,18 @@ public static partial class NormalHttpEndpoints
         HomeworkDomainService service)
     {
         if (string.IsNullOrWhiteSpace(request.StudentId))
-            return Results.BadRequest(new { success = false, message = "缺少学生ID", errorCode = "HOMEWORK_STUDENT_IDS_REQUIRED" });
+            return HomeworkHttpResponse.BadRequest("HOMEWORK_STUDENT_IDS_REQUIRED", "缺少学生ID");
 
         if (request.Subject < 0 || request.Subject > 9)
-            return Results.BadRequest(new { success = false, message = "学科值无效（有效范围：0-9）", errorCode = "HOMEWORK_INVALID_SUBJECT" });
+            return HomeworkHttpResponse.BadRequest("HOMEWORK_INVALID_SUBJECT", "学科值无效（有效范围：0-9）");
 
         if (request.Grade < 0 || request.Grade > 12)
-            return Results.BadRequest(new { success = false, message = "年级值无效（有效范围：0-12）", errorCode = "HOMEWORK_INVALID_GRADE" });
+            return HomeworkHttpResponse.BadRequest("HOMEWORK_INVALID_GRADE", "年级值无效（有效范围：0-12）");
 
         var hasImages = request.ImagePaths is { Count: > 0 };
         var hasComments = !string.IsNullOrWhiteSpace(request.Comments);
         if (!hasImages && !hasComments)
-            return Results.BadRequest(new { success = false, message = "作业图片和备注不能同时为空，至少需要提供一项", errorCode = "HOMEWORK_IMAGE_OR_COMMENT_REQUIRED" });
+            return HomeworkHttpResponse.BadRequest("HOMEWORK_IMAGE_OR_COMMENT_REQUIRED", "作业图片和备注不能同时为空，至少需要提供一项");
 
         var homework = new HomeworkModel
         {
@@ -67,11 +69,11 @@ public static partial class NormalHttpEndpoints
                 hasImages ? request.ImagePaths : null,
                 request.Comments);
 
-            return Results.Ok(new { homework_id = created.Id.ToString() });
+            return HomeworkHttpResponse.Ok(new { homework_id = created.Id.ToString() });
         }
         catch (HomeworkValidationException ex)
         {
-            return Results.BadRequest(new { success = false, message = ex.Message, errorCode = "HOMEWORK_VALIDATION_ERROR" });
+            return HomeworkHttpResponse.BadRequest("HOMEWORK_VALIDATION_ERROR", ex.Message);
         }
     }
 
@@ -81,13 +83,13 @@ public static partial class NormalHttpEndpoints
     {
         var (homework, detail) = await service.GetHomeworkAsync(id);
         if (homework == null)
-            return Results.NotFound(new { success = false, message = "作业不存在", errorCode = "HOMEWORK_NOT_FOUND" });
+            return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在");
 
         // studentId 校验：若提供则必须匹配（避免越权查看他人作业）
         if (!string.IsNullOrEmpty(studentId) && homework.StudentId != studentId)
-            return Results.NotFound(new { success = false, message = "作业不存在", errorCode = "HOMEWORK_NOT_FOUND" });
+            return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在");
 
-        return Results.Ok(new HomeworkViewResponse
+        var view = new HomeworkViewResponse
         {
             Id = homework.Id,
             StudentId = homework.StudentId,
@@ -105,7 +107,9 @@ public static partial class NormalHttpEndpoints
                 ImagePaths = detail.ImagePaths,
                 Comments = detail.Comments
             } : null
-        });
+        };
+
+        return HomeworkHttpResponse.Ok(view);
     }
 
     // 3. GET /api/homework — 列表查询
@@ -137,7 +141,7 @@ public static partial class NormalHttpEndpoints
 
         var totalPages = normalizedSize > 0 ? (totalCount + normalizedSize - 1) / normalizedSize : 0;
 
-        return Results.Ok(new
+        return HomeworkHttpResponse.Ok(new
         {
             items,
             pageMeta = new { page = normalizedPage, size = normalizedSize, totalCount, totalPages }
@@ -166,13 +170,13 @@ public static partial class NormalHttpEndpoints
                 });
 
             if (!success)
-                return Results.NotFound(new { success = false, message = "作业不存在", errorCode = "HOMEWORK_NOT_FOUND" });
+                return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在");
 
-            return Results.Ok(new { success = true });
+            return HomeworkHttpResponse.Ok();
         }
         catch (HomeworkValidationException ex)
         {
-            return Results.BadRequest(new { success = false, message = ex.Message, errorCode = "HOMEWORK_VALIDATION_ERROR" });
+            return HomeworkHttpResponse.BadRequest("HOMEWORK_VALIDATION_ERROR", ex.Message);
         }
     }
 
@@ -182,9 +186,9 @@ public static partial class NormalHttpEndpoints
     {
         var success = await service.DeleteHomeworkAsync(id);
         if (!success)
-            return Results.NotFound(new { success = false, message = "作业不存在或状态不允许删除", errorCode = "HOMEWORK_NOT_FOUND" });
+            return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在或状态不允许删除");
 
-        return Results.Ok(new { success = true });
+        return HomeworkHttpResponse.Ok();
     }
 
     // 6. POST /api/homework/{id}/submit — 学生提交作业
@@ -195,7 +199,7 @@ public static partial class NormalHttpEndpoints
         var hasImages = request.ImagePaths is { Count: > 0 };
         var hasComments = !string.IsNullOrWhiteSpace(request.Comments);
         if (!hasImages && !hasComments)
-            return Results.BadRequest(new { success = false, message = "作业图片和备注不能同时为空", errorCode = "HOMEWORK_IMAGE_OR_COMMENT_REQUIRED" });
+            return HomeworkHttpResponse.BadRequest("HOMEWORK_IMAGE_OR_COMMENT_REQUIRED", "作业图片和备注不能同时为空");
 
         var success = await service.SubmitHomeworkAsync(
             id,
@@ -204,9 +208,9 @@ public static partial class NormalHttpEndpoints
             request.Comments);
 
         if (!success)
-            return Results.NotFound(new { success = false, message = "作业不存在或学生不匹配", errorCode = "HOMEWORK_NOT_FOUND" });
+            return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在或学生不匹配");
 
-        return Results.Ok(new { success = true });
+        return HomeworkHttpResponse.Ok();
     }
 
     // 7. POST /api/homework/{id}/review — 教师批阅
@@ -221,9 +225,9 @@ public static partial class NormalHttpEndpoints
             request.Score);
 
         if (!success)
-            return Results.NotFound(new { success = false, message = "作业不存在", errorCode = "HOMEWORK_NOT_FOUND" });
+            return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在");
 
-        return Results.Ok(new { success = true });
+        return HomeworkHttpResponse.Ok();
     }
 
     // 8. POST /api/homework/{id}/process-log — 记录流程日志
@@ -238,9 +242,9 @@ public static partial class NormalHttpEndpoints
             request.Details ?? string.Empty);
 
         if (!success)
-            return Results.NotFound(new { success = false, message = "作业不存在", errorCode = "HOMEWORK_NOT_FOUND" });
+            return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在");
 
-        return Results.Ok(new { success = true });
+        return HomeworkHttpResponse.Ok();
     }
 
     // 9. GET /api/homework/{id}/process-history — 查询流程日志
@@ -248,7 +252,7 @@ public static partial class NormalHttpEndpoints
         Guid id, HomeworkDomainService service)
     {
         var logs = await service.GetHomeworkProcessHistoryAsync(id);
-        return Results.Ok(new { items = logs });
+        return HomeworkHttpResponse.Ok(new { items = logs });
     }
 }
 

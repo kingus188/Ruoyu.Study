@@ -8,8 +8,8 @@
 
 | 项目 | 路径 | 覆盖范围 |
 |------|------|---------|
-| `Ruoyu.Study.Homework.Domain.Tests` | `src/Tests/Ruoyu.Study.Homework.Domain.Tests/` | Domain 层 `HomeworkDomainService` |
-| `Ruoyu.Study.Homework.Service.Tests` | `src/Tests/Ruoyu.Study.Homework.Service.Tests/` | Service 层 `HomeworkServiceImpl`（gRPC RPC 方法） |
+| `Ruoyu.Study.Homework.Domain.Tests` | `src/Tests/Ruoyu.Study.Homework.Domain.Tests/` | Domain 层 `HomeworkDomainService`（Normal 9 + PeriodicCheckIn 5 + CalculateScore） |
+| `Ruoyu.Study.Homework.Service.Tests` | `src/Tests/Ruoyu.Study.Homework.Service.Tests/` | Service 层 `HomeworkServiceImpl`（gRPC RPC 方法，迁移窗口期保留）+ `NormalHttpEndpoints`（HTTP 端点错误码映射） |
 
 ## 测试框架与依赖
 
@@ -23,6 +23,24 @@
 ## Service.Tests 覆盖范围
 
 `HomeworkServiceImpl` 共 9 个 RPC 方法，全部纳入测试覆盖。测试采用「真实 `HomeworkDomainService` + Mock 仓储接口」的方式，避免为 Domain Service 抽取接口而改动被测代码。
+
+### NormalHttpEndpointsTests（M1 修复新增）
+
+通过反射调用 `NormalHttpEndpoints` 的 private static 端点方法，验证 02-SPEC §3 定义的细粒度错误码映射：
+
+| 测试场景 | 期望 errorCode |
+|---------|---------------|
+| `CreateAsync_EmptyStudentId` | `HOMEWORK_STUDENT_IDS_REQUIRED` |
+| `CreateAsync_InvalidSubject` | `HOMEWORK_INVALID_SUBJECT` |
+| `CreateAsync_InvalidGrade` | `HOMEWORK_INVALID_GRADE` |
+| `CreateAsync_EmptyImagesAndComments` | `HOMEWORK_IMAGE_OR_COMMENT_REQUIRED` |
+| `SubmitAsync_EmptyImagesAndComments` | `HOMEWORK_IMAGE_OR_COMMENT_REQUIRED` |
+| `GetAsync_HomeworkNotFound` | `HOMEWORK_NOT_FOUND` |
+| `DeleteAsync_HomeworkNotFound` | `HOMEWORK_NOT_FOUND` |
+| `UpdateAsync_HomeworkNotFound` | `HOMEWORK_NOT_FOUND` |
+| `ReviewAsync_HomeworkNotFound` | `HOMEWORK_NOT_FOUND` |
+| `LogProcessAsync_HomeworkNotFound` | `HOMEWORK_NOT_FOUND` |
+| `CreateAsync_ValidRequest` | `success=true`（M2 响应信封验证）|
 
 ### 测试辅助类
 

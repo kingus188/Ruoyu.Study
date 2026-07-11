@@ -394,13 +394,13 @@ public class HomeworkDomainService
         if (homework.HomeworkType != HomeworkTypeConstants.PeriodicCheckIn)
             throw new HomeworkValidationException("Homework is not PeriodicCheckIn type");
 
-        // Find all homework rows for the same teacher+subject+grade+title+period config
-        // (same task assigned to multiple students share the same task config)
-        // For simplicity, we look up by teacher_id + title + start_date for the same task batch
-        // But the simplest approach: since each student has their own homework row,
-        // we need to find all sibling homework rows.
-        // For now, return progress for just this homeworkId (single student).
-        var submissions = await _dailySubmissionRepository.GetByHomeworkAsync(homeworkId);
+        // ADR-002 D1: PeriodicCheckIn 给每个学生建一行 homework，教师期望看到该批次全部学生进度。
+        // 通过 teacher_id + title + start_date + period_days 定位 sibling homework rows。
+        var siblings = await _homeworkRepository.GetSiblingsByTaskConfigAsync(homework);
+        var siblingHomeworkIds = siblings.Select(h => h.Id).ToList();
+        var homeworkById = siblings.ToDictionary(h => h.Id);
+
+        var submissions = await _dailySubmissionRepository.GetByHomeworkIdsAsync(siblingHomeworkIds);
 
         var periodDays = homework.PeriodDays ?? 0;
         var studentGroups = submissions.GroupBy(s => s.StudentId);
@@ -420,13 +420,17 @@ public class HomeworkDomainService
             var allOnTime = studentSubmissions.All(s => s.Status != SubmissionStatusConstants.Late);
             var scoring = CalculateScore(periodDays, actualDays, dailyScores, totalPenalty, allOnTime);
 
+            // 取该学生对应的 homework 行以读取其 status
+            var studentHomework = homeworkById.Values.FirstOrDefault(h => h.StudentId == group.Key.ToString());
+            var status = studentHomework?.Status == (int)HomeworkStatus.Reviewed ? "reviewed" : "in_progress";
+
             result.Add(new StudentProgressModel
             {
                 StudentId = group.Key.ToString(),
                 ActualDays = actualDays,
                 CompletionRate = completionRate,
                 FinalScore = scoring.FinalScore,
-                Status = homework.Status == (int)HomeworkStatus.Reviewed ? "reviewed" : "in_progress",
+                Status = status,
                 LastSubmittedOn = studentSubmissions
                     .Where(s => s.SubmittedAt.HasValue)
                     .OrderByDescending(s => s.SubDate)

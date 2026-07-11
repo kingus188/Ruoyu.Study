@@ -1,0 +1,306 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Threading.Tasks;
+using FluentAssertions;
+using FluentAssertions.Execution;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using Moq;
+using Ruoyu.Study.Homework.Contract.Protos;
+using Ruoyu.Study.Homework.Domain.Models;
+using Ruoyu.Study.Homework.Domain.Repositories;
+using Ruoyu.Study.Homework.Domain.Services;
+using Ruoyu.Study.Homework.Service;
+using Xunit;
+
+namespace Ruoyu.Study.Homework.Service.Tests;
+
+/// <summary>
+/// NormalHttpEndpoints 错误码映射 UT（M1 修复验证）。
+/// 通过反射调用 private static endpoint 方法，验证各校验场景返回 02-SPEC §3 定义的正确错误码。
+/// </summary>
+public class NormalHttpEndpointsTests
+{
+    private readonly Mock<IHomeworkRepository> _mockHomeworkRepo;
+    private readonly Mock<IHomeworkDetailRepository> _mockDetailRepo;
+    private readonly Mock<IHomeworkProcessLogRepository> _mockLogRepo;
+    private readonly Mock<IHomeworkDailySubmissionRepository> _mockDailySubRepo;
+    private readonly Mock<IUnitOfWork> _mockUow;
+    private readonly Mock<ILogger<HomeworkDomainService>> _mockLogger;
+    private readonly HomeworkDomainService _domainService;
+
+    public NormalHttpEndpointsTests()
+    {
+        _mockHomeworkRepo = new Mock<IHomeworkRepository>();
+        _mockDetailRepo = new Mock<IHomeworkDetailRepository>();
+        _mockLogRepo = new Mock<IHomeworkProcessLogRepository>();
+        _mockDailySubRepo = new Mock<IHomeworkDailySubmissionRepository>();
+        _mockUow = new Mock<IUnitOfWork>();
+        _mockLogger = new Mock<ILogger<HomeworkDomainService>>();
+
+        _domainService = new HomeworkDomainService(
+            _mockHomeworkRepo.Object,
+            _mockDetailRepo.Object,
+            _mockLogRepo.Object,
+            _mockDailySubRepo.Object,
+            _mockUow.Object,
+            _mockLogger.Object);
+    }
+
+    // 反射调用 NormalHttpEndpoints.CreateAsync
+    private static async Task<IResult> InvokeCreateAsync(CreateHomeworkHttpRequest req, HomeworkDomainService svc)
+    {
+        var method = typeof(NormalHttpEndpoints).GetMethod("CreateAsync",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+        return (IResult)await ((Task<IResult>)method.Invoke(null, new object[] { req, svc })!)!;
+    }
+
+    private static async Task<IResult> InvokeSubmitAsync(SubmitHomeworkHttpRequest req, HomeworkDomainService svc)
+    {
+        var method = typeof(NormalHttpEndpoints).GetMethod("SubmitAsync",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+        return (IResult)await ((Task<IResult>)method.Invoke(null, new object[] { Guid.NewGuid(), req, svc })!)!;
+    }
+
+    private static async Task<IResult> InvokeGetAsync(Guid id, string? studentId, HomeworkDomainService svc)
+    {
+        var method = typeof(NormalHttpEndpoints).GetMethod("GetAsync",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+        return (IResult)await ((Task<IResult>)method.Invoke(null, new object?[] { id, studentId, svc })!)!;
+    }
+
+    private static async Task<IResult> InvokeDeleteAsync(Guid id, HomeworkDomainService svc)
+    {
+        var method = typeof(NormalHttpEndpoints).GetMethod("DeleteAsync",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+        return (IResult)await ((Task<IResult>)method.Invoke(null, new object[] { id, svc })!)!;
+    }
+
+    private static async Task<IResult> InvokeUpdateAsync(Guid id, UpdateHomeworkHttpRequest req, HomeworkDomainService svc)
+    {
+        var method = typeof(NormalHttpEndpoints).GetMethod("UpdateAsync",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+        return (IResult)await ((Task<IResult>)method.Invoke(null, new object[] { id, req, svc })!)!;
+    }
+
+    private static async Task<IResult> InvokeReviewAsync(Guid id, ReviewHomeworkHttpRequest req, HomeworkDomainService svc)
+    {
+        var method = typeof(NormalHttpEndpoints).GetMethod("ReviewAsync",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+        return (IResult)await ((Task<IResult>)method.Invoke(null, new object[] { id, req, svc })!)!;
+    }
+
+    private static async Task<IResult> InvokeLogProcessAsync(Guid id, LogHomeworkProcessHttpRequest req, HomeworkDomainService svc)
+    {
+        var method = typeof(NormalHttpEndpoints).GetMethod("LogProcessAsync",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+        return (IResult)await ((Task<IResult>)method.Invoke(null, new object[] { id, req, svc })!)!;
+    }
+
+    /// <summary>
+    /// 从 IResult 中提取响应信封属性（success / errorCode / message / data）。
+    /// </summary>
+    private static Envelope ExtractEnvelope(IResult result)
+    {
+        var resultType = result.GetType();
+        object? inner = null;
+
+        // 尝试多种可能的属性名（不同 IResult 实现的属性名不同）
+        var valueProperty = resultType.GetProperty("Value")
+                         ?? resultType.GetProperty("ResponseValue");
+        if (valueProperty != null)
+        {
+            inner = valueProperty.GetValue(result);
+        }
+
+        if (inner == null)
+        {
+            // 尝试找任意可读属性中包含 success 字段的对象
+            foreach (var prop in resultType.GetProperties())
+            {
+                var val = prop.GetValue(result);
+                if (val != null && val.GetType().GetProperties().Any(p => p.Name == "success"))
+                {
+                    inner = val;
+                    break;
+                }
+            }
+        }
+
+        if (inner == null)
+            throw new InvalidOperationException($"Cannot extract envelope from {resultType.Name}");
+
+        var type = inner.GetType();
+        return new Envelope
+        {
+            Success = (bool?)type.GetProperty("success")?.GetValue(inner),
+            ErrorCode = (string?)type.GetProperty("errorCode")?.GetValue(inner),
+            Message = (string?)type.GetProperty("message")?.GetValue(inner),
+            Data = type.GetProperty("data")?.GetValue(inner)
+        };
+    }
+
+    private sealed class Envelope
+    {
+        public bool? Success { get; set; }
+        public string? ErrorCode { get; set; }
+        public string? Message { get; set; }
+        public object? Data { get; set; }
+    }
+
+    // ===== M1 错误码映射测试（02-SPEC §3）=====
+
+    [Fact]
+    public async Task CreateAsync_EmptyStudentId_Returns_400_HOMEWORK_STUDENT_IDS_REQUIRED()
+    {
+        var req = new CreateHomeworkHttpRequest { StudentId = "", Subject = 1, Grade = 9, ImagePaths = new List<string> { "img.jpg" } };
+
+        var result = await InvokeCreateAsync(req, _domainService);
+        var env = ExtractEnvelope(result);
+
+        using (new AssertionScope())
+        {
+            env.Success.Should().BeFalse();
+            env.ErrorCode.Should().Be("HOMEWORK_STUDENT_IDS_REQUIRED");
+        }
+    }
+
+    [Fact]
+    public async Task CreateAsync_InvalidSubject_Returns_400_HOMEWORK_INVALID_SUBJECT()
+    {
+        var req = new CreateHomeworkHttpRequest { StudentId = "s1", Subject = 99, Grade = 9, ImagePaths = new List<string> { "img.jpg" } };
+
+        var result = await InvokeCreateAsync(req, _domainService);
+        var env = ExtractEnvelope(result);
+
+        env.Success.Should().BeFalse();
+        env.ErrorCode.Should().Be("HOMEWORK_INVALID_SUBJECT");
+    }
+
+    [Fact]
+    public async Task CreateAsync_InvalidGrade_Returns_400_HOMEWORK_INVALID_GRADE()
+    {
+        var req = new CreateHomeworkHttpRequest { StudentId = "s1", Subject = 1, Grade = 99, ImagePaths = new List<string> { "img.jpg" } };
+
+        var result = await InvokeCreateAsync(req, _domainService);
+        var env = ExtractEnvelope(result);
+
+        env.Success.Should().BeFalse();
+        env.ErrorCode.Should().Be("HOMEWORK_INVALID_GRADE");
+    }
+
+    [Fact]
+    public async Task CreateAsync_EmptyImagesAndComments_Returns_400_HOMEWORK_IMAGE_OR_COMMENT_REQUIRED()
+    {
+        var req = new CreateHomeworkHttpRequest { StudentId = "s1", Subject = 1, Grade = 9, ImagePaths = null, Comments = "" };
+
+        var result = await InvokeCreateAsync(req, _domainService);
+        var env = ExtractEnvelope(result);
+
+        env.Success.Should().BeFalse();
+        env.ErrorCode.Should().Be("HOMEWORK_IMAGE_OR_COMMENT_REQUIRED");
+    }
+
+    [Fact]
+    public async Task SubmitAsync_EmptyImagesAndComments_Returns_400_HOMEWORK_IMAGE_OR_COMMENT_REQUIRED()
+    {
+        var req = new SubmitHomeworkHttpRequest { StudentId = "s1", ImagePaths = null, Comments = "" };
+
+        var result = await InvokeSubmitAsync(req, _domainService);
+        var env = ExtractEnvelope(result);
+
+        env.Success.Should().BeFalse();
+        env.ErrorCode.Should().Be("HOMEWORK_IMAGE_OR_COMMENT_REQUIRED");
+    }
+
+    [Fact]
+    public async Task GetAsync_HomeworkNotFound_Returns_404_HOMEWORK_NOT_FOUND()
+    {
+        var id = Guid.NewGuid();
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(id)).ReturnsAsync((HomeworkModel?)null);
+
+        var result = await InvokeGetAsync(id, null, _domainService);
+        var env = ExtractEnvelope(result);
+
+        env.Success.Should().BeFalse();
+        env.ErrorCode.Should().Be("HOMEWORK_NOT_FOUND");
+    }
+
+    [Fact]
+    public async Task DeleteAsync_HomeworkNotFound_Returns_404_HOMEWORK_NOT_FOUND()
+    {
+        var id = Guid.NewGuid();
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(id)).ReturnsAsync((HomeworkModel?)null);
+
+        var result = await InvokeDeleteAsync(id, _domainService);
+        var env = ExtractEnvelope(result);
+
+        env.Success.Should().BeFalse();
+        env.ErrorCode.Should().Be("HOMEWORK_NOT_FOUND");
+    }
+
+    [Fact]
+    public async Task UpdateAsync_HomeworkNotFound_Returns_404_HOMEWORK_NOT_FOUND()
+    {
+        var id = Guid.NewGuid();
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(id)).ReturnsAsync((HomeworkModel?)null);
+
+        var req = new UpdateHomeworkHttpRequest { Title = "updated" };
+        var result = await InvokeUpdateAsync(id, req, _domainService);
+        var env = ExtractEnvelope(result);
+
+        env.Success.Should().BeFalse();
+        env.ErrorCode.Should().Be("HOMEWORK_NOT_FOUND");
+    }
+
+    [Fact]
+    public async Task ReviewAsync_HomeworkNotFound_Returns_404_HOMEWORK_NOT_FOUND()
+    {
+        var id = Guid.NewGuid();
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(id)).ReturnsAsync((HomeworkModel?)null);
+
+        var req = new ReviewHomeworkHttpRequest { ReviewerId = "r1", Score = 90 };
+        var result = await InvokeReviewAsync(id, req, _domainService);
+        var env = ExtractEnvelope(result);
+
+        env.Success.Should().BeFalse();
+        env.ErrorCode.Should().Be("HOMEWORK_NOT_FOUND");
+    }
+
+    [Fact]
+    public async Task LogProcessAsync_HomeworkNotFound_Returns_404_HOMEWORK_NOT_FOUND()
+    {
+        var id = Guid.NewGuid();
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(id)).ReturnsAsync((HomeworkModel?)null);
+
+        var req = new LogHomeworkProcessHttpRequest { StudentId = "s1", Action = ProcessAction.Created };
+        var result = await InvokeLogProcessAsync(id, req, _domainService);
+        var env = ExtractEnvelope(result);
+
+        env.Success.Should().BeFalse();
+        env.ErrorCode.Should().Be("HOMEWORK_NOT_FOUND");
+    }
+
+    // ===== M2 响应信封测试 =====
+
+    [Fact]
+    public async Task CreateAsync_ValidRequest_Returns_Envelope_WithSuccessTrue()
+    {
+        var req = new CreateHomeworkHttpRequest
+        {
+            StudentId = "s1",
+            Subject = 1,
+            Grade = 9,
+            ImagePaths = new List<string> { "img.jpg" },
+            Comments = "test"
+        };
+
+        var result = await InvokeCreateAsync(req, _domainService);
+        var env = ExtractEnvelope(result);
+
+        env.Success.Should().BeTrue();
+        env.Data.Should().NotBeNull();
+    }
+}

@@ -87,4 +87,35 @@ public class HomeworkRepository : IHomeworkRepository
 
         return (items.Adapt<List<HomeworkModel>>(), totalCount);
     }
+
+    /// <summary>
+    /// 按 teacher_id + title + start_date + period_days 定位同一 PeriodicCheckIn 批次的所有 sibling homework 行。
+    /// 边界：若 title/start_date/period_days 为 null，退化为仅当前 homework 自身。
+    /// </summary>
+    public async Task<List<HomeworkModel>> GetSiblingsByTaskConfigAsync(HomeworkModel homework)
+    {
+        if (homework.TeacherId == null
+            || string.IsNullOrEmpty(homework.Title)
+            || homework.StartDate == null
+            || homework.PeriodDays == null)
+        {
+            return new List<HomeworkModel> { homework };
+        }
+
+        var teacherId = homework.TeacherId.Value;
+        var title = homework.Title;
+        var startDate = homework.StartDate.Value;
+        var periodDays = homework.PeriodDays.Value;
+
+        var entities = await _dbContext.Homeworks
+            .Where(h => h.TeacherId == teacherId
+                     && h.Title == title
+                     && h.StartDate == startDate
+                     && h.PeriodDays == periodDays
+                     && h.HomeworkType == HomeworkTypeConstants.PeriodicCheckIn)
+            .OrderBy(h => h.StudentId)
+            .ToListAsync();
+
+        return entities.Adapt<List<HomeworkModel>>();
+    }
 }

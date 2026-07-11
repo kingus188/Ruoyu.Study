@@ -4,16 +4,31 @@
 
 ## 新 API 错误处理（HTTP）
 
-新 HTTP 端点（含 PeriodicCheckIn / 所有未来功能）遵循：
+新 HTTP 端点（含 NormalHttpEndpoints / PeriodicCheckInEndpoints / 所有未来功能）遵循
+02-SPEC §3 定义的细粒度错误码表：
 
-| HTTP | 使用场景 | 错误码 |
-|------|----------|--------|
-| `400 Bad Request` | 请求参数验证失败 | `HOMEWORK_INVALID_ARGUMENT` |
-| `403 Forbidden` | 越权访问 | `HOMEWORK_PERMISSION_DENIED` |
-| `404 Not Found` | 资源不存在 | `HOMEWORK_NOT_FOUND` |
-| `409 Conflict` | 重复提交 / 业务冲突 | `HOMEWORK_ALREADY_EXISTS` |
-| `422 Unprocessable Entity` | 业务前置条件不满足 | `HOMEWORK_PRECONDITION_FAILED` |
-| `500 Internal Server Error` | 服务内部错误 | `HOMEWORK_INTERNAL` |
+| HTTP | errorCode | 触发场景 |
+|------|-----------|---------|
+| `400 Bad Request` | `HOMEWORK_STUDENT_IDS_REQUIRED` | 创建时 student_id(s) 为空 |
+| `400 Bad Request` | `HOMEWORK_INVALID_SUBJECT` | subject 越界（<0 或 >9）|
+| `400 Bad Request` | `HOMEWORK_INVALID_GRADE` | grade 越界（<0 或 >12）|
+| `400 Bad Request` | `HOMEWORK_IMAGE_OR_COMMENT_REQUIRED` | 提交时 image+备注同时为空 |
+| `400 Bad Request` | `HOMEWORK_INVALID_PERIOD_DAYS` | periodDays <= 0 |
+| `400 Bad Request` | `HOMEWORK_INVALID_WINDOW_DAYS` | windowDays < periodDays |
+| `400 Bad Request` | `HOMEWORK_NOT_PERIODIC` | DailySubmit 作业类型不是 PeriodicCheckIn |
+| `400 Bad Request` | `HOMEWORK_INVALID_DATE` | DailySubmit 日期格式错误 |
+| `400 Bad Request` | `HOMEWORK_VALIDATION_ERROR` | 其他参数校验失败（DomainService 抛 HomeworkValidationException 兜底）|
+| `403 Forbidden` | `HOMEWORK_NOT_OWNER` | 非本人操作自己的作业 |
+| `403 Forbidden` | `HOMEWORK_FORBIDDEN` | 学生不能 review / 教师不能 submit 他人 |
+| `404 Not Found` | `HOMEWORK_NOT_FOUND` | 作业不存在 |
+| `404 Not Found` | `HOMEWORK_DETAIL_NOT_FOUND` | 作业无 detail |
+| `409 Conflict` | `HOMEWORK_ALREADY_REVIEWED` | 已批阅的作业重复提交 |
+| `500 Internal Server Error` | `HOMEWORK_INTERNAL` | 数据库异常等内部错误 |
+
+> 统一响应信封 helper：`HomeworkHttpResponse`（`Ok` / `BadRequest` / `Forbidden` / `NotFound` /
+> `Conflict` / `Internal`）。NormalHttpEndpoints 全部 9 端点已接入。
+> PeriodicCheckInEndpoints 保持迁移窗口期实现（兜底 `HOMEWORK_VALIDATION_ERROR`），
+> 后续 task 统一收敛。
 
 新 API 错误响应采用 problem-details 风格：
 
