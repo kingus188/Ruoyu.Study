@@ -5,7 +5,7 @@
 ## 状态
 
 - **决策状态**：已接受（Accepted）— 2026-07-11
-- **实施状态**：未开始
+- **实施状态**：进行中（Identity 已验证通过；`DocLibrary` / `Homework` / `Mistake` 正在切换到 `Ruoyu.Study.Consul.Shared`）
 - **负责人**：待分配
 
 ## 1. 背景与问题
@@ -123,7 +123,7 @@
 | `8302` | TCP + UDP | WAN Serf（跨数据中心，暂不用） | ❌ 暂不用 |
 | `8600` | TCP + UDP | DNS 接口（`<service>.service.consul` 解析） | ❌ 仅容器间 |
 
-> **最小可用配置**：只需映射 `8500` 到宿主机供调试；不额外加入 `ruoyu-net`。
+> **最小可用配置**：只需映射 `8500` 到宿主机供业务服务和局域网调试访问；不额外加入 `ruoyu-net`。
 
 ### 4.3 `config/server.json`（人工维护）
 
@@ -179,7 +179,7 @@ script/env-script/06-consul/
 
 启动逻辑：
 
-- **端口配置**：仅支持通过 `CONSUL_PORT` 覆盖宿主机暴露端口，地址固定为 `localhost`
+- **端口配置**：仅支持通过 `CONSUL_PORT` 覆盖宿主机暴露端口；容器监听 `0.0.0.0`，便于宿主机和局域网访问
 - **配置文件读取**：直接读取 `config/server.json`
 - **ACL bootstrap token 读取**：从 `config/server.json` 的 `acl.tokens.initial_management` 中提取，并用于 KV 导入请求头
 - **Agent token 用途**：`acl.tokens.agent` 只给 Consul Agent 自己做内部操作；不能替代 ACL bootstrap token
@@ -263,13 +263,16 @@ consul/
 
 > **当前阶段范围**：
 > - `Identity` 已落地自研 HTTP KV Loader，按 `config/ruoyu/*` 单层共享路径拉取并合并到 `IConfiguration`
+> - `ruoyu.common` 新增独立共享项目 `Ruoyu.Study.Consul.Shared`，统一承载 KV Loader、缓存回退、配置优先级合并与 Steeltoe Discovery 注册
+> - `DocLibrary`、`Homework`、`Mistake` 作为首批复用方，直接在各自 `Host` 项目引用共享 Consul 项目
 > - 服务注册仍使用 `Steeltoe.Discovery.Consul 4.2.0`
+> - `Identity` 不引用该共享项目，继续保留本地实现，避免未来拆仓时反向依赖 `ruoyu.common`
 > - 其余服务暂未接入 KV Loader，后续按同一约定扩展
-> - Identity 不再保留 `Consul:Mode` / `CONSUL_MODE` 开关，部署侧固定接入 Consul
+> - `Identity` 不再保留 `Consul:Mode` / `CONSUL_MODE` 开关，部署侧固定接入 Consul
 
 ### 7.2 `Program.cs` 最小集成模板
 
-> **当前阶段**：仅服务发现（KV 配置加载未实现）。完整模板保留作为未来扩展目标。
+> **当前阶段**：`Identity` 已完成 KV 配置加载；`DocLibrary`、`Homework`、`Mistake` 通过 `Ruoyu.Study.Consul.Shared` 复用同一套启动接入代码。下面给出共享模板。
 
 ```csharp
 using Steeltoe.Discovery.Consul;
@@ -284,11 +287,11 @@ builder.Configuration
 
 // Consul KV 配置加载
 // Steeltoe.Configuration.Consul 包在 NuGet 上不存在（Steeltoe 4.x 未提供）。
-// 当前阶段：Identity 使用自研 HTTP KV Loader，把 config/ruoyu 下的共享配置快照合并到 IConfiguration。
-builder.Configuration.AddConsulIfEnabled(builder.Configuration);
+// 当前阶段：通过 ruoyu.common 下的共享项目使用自研 HTTP KV Loader，把 config/ruoyu 下的共享配置快照合并到 IConfiguration。
+builder.Configuration.AddRuoyuConsulConfiguration(builder.Configuration);
 
 // ==================== 服务注册 ====================
-builder.Services.AddConsulDiscoveryIfEnabled(builder.Configuration);
+builder.Services.AddRuoyuConsulDiscovery(builder.Configuration);
 
 var app = builder.Build();
 app.MapHealthChecks("/health");
@@ -342,11 +345,12 @@ start-api.sh
 ### 8.2 改造后
 
 ```
-start-api.sh
-├── -e CONSUL_HOST=host.docker.internal        ← 新：配置中心地址
-├── -e ASPNETCORE_ENVIRONMENT=Production       ← 已有（业务环境）
+start.sh
+├── -e CONSUL_HTTP_ADDR=host.docker.internal:8500   ← 新：配置中心地址
+├── -e CONSUL_TOKEN=xxx                             ← 新：Consul ACL token
+├── -e ASPNETCORE_ENVIRONMENT=Production            ← 已有（业务环境）
 │
-├── -e RSA_MASTER_KEY=xxx                      ← 保留：启动密钥仍走环境变量 / 文件
+├── -e RSA_MASTER_KEY=xxx                           ← 保留：启动密钥仍走环境变量 / 文件
 └── 共享基础设施配置 → 迁移到 Consul KV；项目独有配置 → 留在各自脚本
 ```
 
@@ -363,7 +367,7 @@ start-api.sh
    ├── appsettings.json（开发默认值）
    └── appsettings.Production.json（生产兜底）
    │
-4. 读取 CONSUL_HOST / CONSUL_PORT（环境变量）
+4. 读取 `CONSUL_HTTP_ADDR` / `CONSUL_TOKEN`（环境变量）
    │
 5. 尝试连接 Consul KV
    ├── 成功 → 拉取 `config/ruoyu/*` → 合并到 IConfiguration
@@ -384,12 +388,17 @@ start-api.sh
 | 服务 | 当前配置位置 | 迁移目标 KV 路径 | 优先级 |
 |------|------------|-----------------|--------|
 | **所有服务 / 门户** | `IdentityService__Authority` env / appsettings | `config/ruoyu/service-endpoints.json` | P0 |
-| **所有服务** | `LOKI_URI` / Loki 地址 | `config/ruoyu/infrastructure.json` | P0 |
+| **多个消费方** | `StudentLearningService__GrpcUrl` 等共享下游入口 | `config/ruoyu/service-endpoints.json` | P0 |
+| **所有服务** | `Loki:Uri` / Loki 地址 | `config/ruoyu/infrastructure.json` | P0 |
 | **使用 PostgreSQL 的服务** | DB Host / Port / Username / Password | `config/ruoyu/infrastructure.json` | P0 |
+| **多个服务** | `Oss__*` / S3 兼容 OSS 地址与凭证 | `config/ruoyu/infrastructure.json` | P0 |
+| **多个服务** | `OpenSearch:Url` | `config/ruoyu/infrastructure.json` | P0 |
 | **Identity** | `Database:Provider` / `Database:Name` | `src/services/QuantumZhou.Identity/start.sh` | P0 |
+| **DocLibrary** | `Database:Name` / `OpenSearch:IndexName` / `LlmDocumentAnalysis:*` / `MinerU:*` | `src/services/ruoyu.doclibrary/start.sh` / `appsettings.json` | P0 |
+| **Homework** | `ConnectionStrings:Default` 中的数据库名、gRPC/HTTP 端口 | `src/services/ruoyu.homework/start.sh` / `appsettings.json` | P0 |
+| **Mistake** | `ConnectionStrings:Default` 中的数据库名、`VlAnalyzer:*`、gRPC/HTTP 端口 | `src/services/ruoyu.mistake/start.sh` / `appsettings.json` | P0 |
 | **Identity** | `FeatureFlags` | `src/services/QuantumZhou.Identity/backend/Host/appsettings.json` | P1 |
 | **所有服务** | 统一日志最小级别 / Override | `config/ruoyu/serilog.json` | P0 |
-| **多个消费方** | `DocLibrary__Url` / `StudentLearningService__*` 等共享下游入口 | `config/ruoyu/service-endpoints.json` | P1 |
 | **单服务专属策略** | 仅某服务自身使用的业务策略 | 各自项目脚本 / 项目配置文件 | P2 |
 | **所有服务** | `RSA_MASTER_KEY` 等密钥 | 保留在环境变量，不迁移 | - |
 
@@ -399,6 +408,9 @@ start-api.sh
 |---------|------|
 | `RSA_MASTER_KEY`、管理员引导密码、AppSecret | 启动密钥，仍保留环境变量 / 文件 |
 | ASPNETCORE_URLS / 端口绑定 | 与容器强绑定，不需要集中管理 |
+| 各服务数据库名 | 属于项目私有配置，必须保留在各服务自己的脚本或配置文件中 |
+| `DocLibrary` 的 LLM / MinerU API Key | 属于服务私有配置，不进入共享 KV |
+| `Mistake` 的 `VlAnalyzer:ApiKey` | 属于服务私有配置，不进入共享 KV |
 
 ## 10. 密钥安全策略（当前阶段）
 
@@ -406,11 +418,11 @@ start-api.sh
 
 | 安全措施 | 说明 |
 |---------|------|
-| **Identity 业务配置留在项目内** | `Database:Provider`、`Database:Name`、`FeatureFlags` 等项目独有配置保留在服务自身配置中，不进入共享 KV |
+| **项目私有配置留在项目内** | `Identity.Database:*`、`DocLibrary.Database:Name`、`Homework/Mistake` 的数据库名、`Mistake.VlAnalyzer:ApiKey`、`DocLibrary.MinerU:ApiToken` 等项目独有配置保留在服务自身配置中，不进入共享 KV |
 | **Consul ACL 启用** | `acl.enabled=true`，匿名 token 只读空，写操作需分配 token |
 | **ACL agent token 配置** | `config/server.json` 直接保存 `acl.tokens.agent`，由人工填写固定值。建议使用至少 128 bit 的高熵随机值，最小样例可用 UUID v4；`start.sh` 不再自动生成或持久化 token |
 | **服务端 ACL token 传递** | 业务服务只能通过部署侧显式传入 `CONSUL_TOKEN`。Identity 服务通过 `CONSUL_TOKEN` 环境变量读取 ACL token，`ConsulOptions.Bind()` 注入到 `Consul:Token` 配置节，Steeltoe 客户端自动绑定使用；只有 `script/env-script/06-consul/start.sh` 这种 Consul 自身脚本才允许读取 `config/server.json` 并携带 `X-Consul-Token` header |
-| **Consul 8500 端口不暴露公网** | 仅映射到宿主机 localhost，不绑定 0.0.0.0:8500 到公网网卡 |
+| **Consul 8500 端口不暴露公网** | 允许宿主机与局域网访问，但必须通过宿主机防火墙或网段策略限制到受信网络，禁止直接暴露到公网 |
 | **KV 写权限 token 分级** | 管理员 token（全读写）、部署 token（写）、服务 token（读自己的命名空间） |
 | **运行时配置隔离** | 脚本目录下仅保留 `data/` 作为运行时数据；`config/` 只保留人工维护的配置文件 |
 
@@ -429,15 +441,15 @@ start-api.sh
 | # | 验证项 | 验证方法 | 期望结果 | 当前阶段 |
 |---|-------|---------|---------|---------|
 | V1 | Consul 容器可启动 | `docker run` 查看日志，访问 `http://localhost:8500` | UI 正常，无报错 | ✅ |
-| V2 | KV 读写 | 运行 `script/env-script/06-consul/start.sh` 或手动 `consul kv put config/ruoyu/test hello` → `consul kv get ...` | 写入读取一致 | ⚠️ KV 导入可用，但应用层不自动加载 KV 到 IConfiguration |
+| V2 | KV 读写 | 运行 `script/env-script/06-consul/start.sh` 或手动 `consul kv put config/ruoyu/test hello` → `consul kv get ...` | 写入读取一致 | ✅ |
 | V3 | 服务注册成功 | 启动 Identity，查看 Consul UI Services | `ruoyu-identity` 出现在列表 | ✅ |
 | V4 | 服务发现查询 | `curl http://localhost:8500/v1/catalog/service/ruoyu-identity` | 返回已注册实例列表 | ✅ |
-| V5 | 配置热更新 | 修改 Consul KV 中的功能标志 → 观察服务行为变化 | 无需重启服务，行为即时变化 | ❌ 暂未支持（KV 加载未实现） |
+| V5 | 配置热更新 | 修改 Consul KV 中的功能标志 → 观察服务行为变化 | 无需重启服务，行为即时变化 | ❌ 当前阶段未实现 |
 | V6 | 健康检查生效 | 停止 Identity 容器 → 观察 Consul UI | 服务状态从 passing → critical | ✅ |
 | V7 | 兜底启动 | 停止 Consul 容器 → 启动任意服务 | 服务能启动（使用本地缓存），日志有告警 | ✅（缓存回退行为） |
 | V8 | Steeltoe Discovery | 通过 `IDiscoveryClient` 查询下游服务 | 返回健康实例列表 | ✅ |
 | V9 | ACL 生效 | 无 token 尝试写入 KV | 返回 403 | ✅（Consul 内置） |
-| V10 | 配置环境隔离 | 同一 key 在 dev / prod 下读取 | 返回不同环境的值 | ❌ 暂未支持（KV 加载未实现） |
+| V10 | 配置环境隔离 | 同一 key 在 dev / prod 下读取 | 返回不同环境的值 | ❌ 当前阶段不做环境分层，统一使用 `config/ruoyu/*` |
 
 ## 13. 风险与缓解
 
@@ -455,11 +467,12 @@ start-api.sh
 |------|------|------|
 | **阶段 1：基础设施** | Consul 容器脚本 + 配置 + ACL + 启动验证 | 0.5 |
 | **阶段 2：试点集成** | Identity 服务改造（Program.cs + HealthCheck + 服务注册） | 1 |
-| **阶段 3：脚手架固化** | 抽取 Steeltoe 公共扩展方法 / 共享类库 | 0.5 |
-| **阶段 4：批量迁移** | 其余 9 个服务逐个集成（每个 ~0.5 天） | 5 |
-| **阶段 5：配置迁移** | 把现有 env / appsettings 中的配置迁到 Consul KV | 2 |
-| **阶段 6：端到端验证** | 按验证清单 V1-V10 全量测试 | 1 |
-| **合计** | | **~10 人天** |
+| **阶段 3：脚手架固化** | 抽取 Steeltoe 公共扩展方法 / `Ruoyu.Study.Consul.Shared` | 0.5 |
+| **阶段 4：首批迁移** | `DocLibrary` / `Homework` / `Mistake` 接入共享 Consul 能力 | 1.5 |
+| **阶段 5：批量迁移** | 其余服务逐个集成（每个 ~0.5 天） | 3.5 |
+| **阶段 6：配置迁移** | 把现有 env / appsettings 中的共享配置迁到 Consul KV | 2 |
+| **阶段 7：端到端验证** | 按验证清单 V1-V10 全量测试 | 1 |
+| **合计** | | **~9 人天** |
 
 > 可在非关键路径上并行执行（阶段 2 试点完成后，阶段 4 多人并行）。
 

@@ -12,10 +12,10 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 
 | 子项目 | 目录 | 职责 | 协议/端口 | 数据库 | 入口文件 |
 |--------|------|------|-----------|--------|----------|
-| Identity | `src/services/QuantumZhou.Identity` | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验（纯 HTTP 服务，gRPC 已移除） | HTTP :5002 / Admin :5010 | PostgreSQL `quantumzhou_identity` | `src/services/QuantumZhou.Identity/backend/Host/Program.cs` |
+| Identity | `src/services/QuantumZhou.Identity` | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验（纯 HTTP 服务，gRPC 已移除） | HTTP :5002 / Admin :5010 | PostgreSQL `ruoyu_identity` | `src/services/QuantumZhou.Identity/backend/Host/Program.cs` |
 | Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理 | gRPC :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
 | Mistake | `src/services/ruoyu.mistake` | 错题轮询采集、VL 视觉语言分析（SiliconFlow Qwen3-VL）、错题提交与审核、错题条目 CRUD、练习追踪（举一反三）、审核工作流、处理日志 | gRPC :5006 | PostgreSQL `ruoyu_study_mistake` | `src/services/ruoyu.mistake/src/Host/Program.cs` |
-| Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志 | gRPC :5008 / HTTP :5009 | SQLite `ruoyu_study_homework.db` | `src/services/ruoyu.homework/src/Host/Program.cs` |
+| Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志 | gRPC :5008 / HTTP :5009 | PostgreSQL `ruoyu_study_homework`（本地仍兼容 SQLite 兜底） | `src/services/ruoyu.homework/src/Host/Program.cs` |
 | QuestionBank | `src/services/ruoyu.questionBank` | 题目管理、知识点管理（层级结构）、题目-知识点关联；含 Vue 3 管理前端（`src/services/ruoyu.questionBank/frontend/`，与后端同目录，部署时单 docker 集成） | HTTP :5007（API + WebUI） | PostgreSQL `ruoyu_study_questionbank` | `src/services/ruoyu.questionBank/src/Host/Program.cs` |
 | Vocabulary | `src/services/ruoyu.vocabulary` | 词汇管理、词汇书管理、词义管理 | HTTP :20100 | SQLite `ruoyu_study_vocabulary.db` | `src/services/ruoyu.vocabulary/src/Host/Program.cs` |
 | DocLibrary | `src/services/ruoyu.doclibrary` | 文档上传、解析、管理与精确搜索（纯 HTTP 服务，gRPC 已移除） | HTTP :5012 | PostgreSQL `ruoyu_study_doclibrary` | `src/services/ruoyu.doclibrary/src/Host/Program.cs` |
@@ -34,6 +34,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 | 子项目 | 目录 | 职责 | 被依赖方 |
 |--------|------|------|----------|
 | ruoyu.common | `src/services/ruoyu.common` | 共享常量（学科/年级/分类/状态枚举）、S3 兼容对象存储服务、数据库初始化工具 | Student、Mistake、Homework、DocLibrary、所有 Portal |
+| Ruoyu.Study.Consul.Shared | `src/services/ruoyu.common/src/Ruoyu.Study.Consul.Shared` | Consul KV 读取、本地缓存回退、配置优先级合并、Steeltoe Discovery 注册 | DocLibrary、Homework、Mistake（首批） |
 | Ruoyu.Study.MistakeBff.GrpcClients | `src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.GrpcClients` | Mistake / Student gRPC Client 生成（集中生成避免重复定义） | MistakeReviewBff.Shared、MistakeUploadBff.Shared |
 | Ruoyu.Study.MistakeReviewBff.Shared | `src/services/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared` | 教师端错题审核/查看 BFF Controller + ISubjectResolver + DTO（11 端点） | teacher_portal、assistant_portal |
 | Ruoyu.Study.MistakeUploadBff.Shared | `src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared` | 学生端错题上传 BFF Controller + DTO + Mappings（12 端点） | user_portal、assistant_portal |
@@ -193,10 +194,10 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 
 | 数据库名称 | 类型 | 用途 | 所属服务 |
 |-----------|------|------|---------|
-| `quantumzhou_identity` | PostgreSQL | 用户认证数据 | Identity |
+| `ruoyu_identity` | PostgreSQL | 用户认证数据 | Identity |
 | `ruoyu_study_student` | PostgreSQL | 学生档案与上传记录 | Student |
 | `ruoyu_study_mistake` | PostgreSQL | 错题数据 | Mistake |
-| `ruoyu_study_homework` | SQLite | 作业数据 | Homework |
+| `ruoyu_study_homework` | PostgreSQL | 作业数据 | Homework |
 | `ruoyu_study_questionbank` | PostgreSQL | 题库数据 | QuestionBank |
 | `ruoyu_study_vocabulary` | SQLite | 词汇数据 | Vocabulary |
 | `ruoyu_study_doclibrary` | PostgreSQL | 文档检索数据 | DocLibrary |
