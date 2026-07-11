@@ -23,7 +23,7 @@
 | 03 | `script/env-script/03-opensearch/start.sh` | OpenSearch 2.19 | `ruoyu-opensearch` | 9200 |
 | 04 | `script/env-script/04-loki/start.sh` | Loki 3.7 | `ruoyu-loki` | 3100 |
 | 05 | `script/env-script/05-grafana/start.sh` | Grafana 12 | `ruoyu-grafana` | 3000 |
-| **06** | `script/env-script/06-consul/start.sh` | **Consul 1.20** | **`ruoyu-consul`** | **8500** |
+| **06** | `script/env-script/06-consul/start.sh` | **Consul 2.0.0** | **`ruoyu-consul`** | **8500** |
 
 ## 相关规则
 

@@ -106,7 +106,7 @@
 
 | 属性 | 值 |
 |------|---|
-| 镜像 | `hashicorp/consul:1.20` |
+| 镜像 | `hashicorp/consul:2.0.0` |
 | 容器名 | `ruoyu-consul` |
 | 网络 | Docker 默认 bridge（不加入 `ruoyu-net`） |
 | 重启策略 | `unless-stopped` |
@@ -182,16 +182,17 @@ script/env-script/06-consul/
 - **ACL token 读取**：从 `config/server.json` 的 `acl.tokens.agent` 中提取，并用于 KV 导入请求头
 - **数据目录**：Consul Raft 数据写入 `data/`
 - **容器配置挂载**：以单文件方式挂载 `config/server.json` 到 `/consul/config/server.json`
+- **镜像版本**：固定使用 `hashicorp/consul:2.0.0`，既然已经正式发布稳定版，就直接跟进当前最新稳定大版本
 - **KV 自动导入**：Consul 启动就绪后，`start.sh` 自动遍历 `config/kv/`，按文件名规则导入缺失的 key：
 - `{FileName}.json` → `config/ruoyu/{FileName}.json`
 - **Value 约定**：每个 JSON 文件直接保存“最终配置节”的根对象；运行时按 JSON 实际键展开，不再依赖文件名推导配置节名称
 - **注释约定**：`config/kv/*.json` 必须写清楚人工可读注释；普通 JSON 注释不合法，因此统一使用保留字段 `__comment`，运行时必须忽略该字段
 - **后续使用**：其他服务仍通过 `CONSUL_TOKEN` 使用同一个 ACL token
+- **结构原则**：脚本保持单文件、少函数；只保留“等待就绪”和“导入缺失 KV”两个步骤，避免再拆额外 `lib.sh`
 
 ```bash
 # 核心逻辑（简化版，完整实现见 start.sh）
 CONSUL_PORT="${CONSUL_PORT:-8500}"
-CONSUL_HTTP_ADDR="http://localhost:${CONSUL_PORT}"
 CONSUL_AGENT_TOKEN="$(sed -n 's/.*"agent"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$CONFIG_FILE" | head -n 1)"
 docker run -d ... -p "${CONSUL_PORT}:8500" -v "$CONFIG_FILE:/consul/config/server.json" ...
 wait_for_consul_ready
