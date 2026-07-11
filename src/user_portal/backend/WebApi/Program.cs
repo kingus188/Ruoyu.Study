@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.IdentityModel.Tokens;
 using Ruoyu.Study.Mistake.Contract.Protos;
+using Ruoyu.Study.PortalAuthBff.Shared.Http;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using Ruoyu.Study.Student.Contract.Protos;
@@ -115,6 +116,18 @@ builder.Services.AddHttpClient("TeacherPortal", (sp, client) =>
     client.BaseAddress = new Uri(config["TeacherPortal:InternalUrl"] ?? "http://localhost:5004");
     client.Timeout = TimeSpan.FromSeconds(3);
 });
+
+// ========== Homework BFF 透传（5009） ==========
+// JwtForwardingHandler 从当前 HttpContext 读取 Authorization 头透传给 homework 服务。
+// BFF controller 仅透传 method/path/query/body，不注入或改写 studentId/teacherId。
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient("HomeworkService", client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Services:Homework:Url"] ?? "http://localhost:5009");
+    client.DefaultRequestHeaders.Add("Accept", "application/json");
+})
+.AddHttpMessageHandler<JwtForwardingHandler>();
+builder.Services.AddScoped<HomeworkProxyService>();
 
 builder.Services.Configure<FormOptions>(options =>
 {

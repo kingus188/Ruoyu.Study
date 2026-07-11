@@ -27,6 +27,8 @@
 | INT-21 | Homework Service | POST /api/homework/periodic（创建打卡任务）| 出 | HTTP | 教师给学生创建 N 天打卡任务（按学生数批量落 homework 行）|
 | INT-22 | Homework Service | GET /api/homework/{id}/students-progress | 出 | HTTP | 查看打卡任务全部学生进度 |
 
+> 注：INT-20~22 现经教师 BFF（5004）同源访问，BFF 透传 JWT → homework:5009。详见下方 BFF 配置。
+
 ## 失败语义总结
 
 | 场景 | 失败处理 |
@@ -40,3 +42,15 @@
 | OSS 读取失败（GetPresignedUrl gRPC） | 返回 502 Bad Gateway |
 
 详细集成文档见 [Integration/](../Integration/README.md)。
+
+## Homework BFF 透传配置
+
+Homework 服务（5009）通过命名 HttpClient `HomeworkService` 调用（定义在 `backend/Program.cs`）：
+
+- BaseAddress: `Services:Homework:Url`（默认 `http://localhost:5009`）
+- 鉴权：BFF controller 全部 `[Authorize]`，未认证请求在 BFF 层被拒
+- JWT 透传：`JwtForwardingHandler` 从当前 `HttpContext` 读取 `Authorization` 头并转发给 homework 服务
+- body/query 不改写：BFF 仅透传，不注入 studentId/teacherId
+  - `teacherId` 由 homework 服务 PeriodicCheckIn 端点从 JWT claim 读取（已实现）
+  - `studentId` 在创建作业时作为目标学生由前端 body 传递
+- 路由：`/api/homework`、`/api/admin/homework` → homework:5009
