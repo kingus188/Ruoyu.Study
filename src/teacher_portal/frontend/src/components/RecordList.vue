@@ -57,6 +57,17 @@
     <div class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
       <span v-if="selectedStudent && activeCategory !== 'pending'" class="stats-student">· {{ selectedStudent.name }}</span>
+      <button
+        v-if="activeCategory === 'homework'"
+        class="create-task-btn"
+        @click="showCreateTask = true"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        新建任务
+      </button>
     </div>
 
     <div class="record-list-container">
@@ -148,6 +159,19 @@
       @reviewed="handleReviewed"
       @reanalyzed="handleReanalyzed"
     />
+
+    <CreateTaskModal
+      :visible="showCreateTask"
+      @close="showCreateTask = false"
+      @view-progress="handleViewProgress"
+      @created="loadRecords"
+    />
+
+    <TaskProgressModal
+      :visible="showTaskProgress"
+      :homework-id="progressHomeworkId"
+      @close="showTaskProgress = false"
+    />
   </div>
 </template>
 
@@ -159,6 +183,8 @@ import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
 import RecordCard from './RecordCard.vue'
+import CreateTaskModal from './CreateTaskModal.vue'
+import TaskProgressModal from './TaskProgressModal.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordDetail from '@shared/components/data/RecordDetail.vue'
 import ReviewDetail from '@shared/components/data/ReviewDetail.vue'
@@ -196,6 +222,10 @@ const detailData = ref<RecordItem | null>(null)
 
 const showReviewDetail = ref(false)
 const reviewDetailItemId = ref<string | null>(null)
+
+const showCreateTask = ref(false)
+const showTaskProgress = ref(false)
+const progressHomeworkId = ref<string | null>(null)
 
 const categoryBtnRefs = ref<HTMLButtonElement[]>([])
 const sliderStyle = ref<Record<string, string>>({})
@@ -474,6 +504,11 @@ const handleReviewed = () => {
   loadRecords()
 }
 
+const handleViewProgress = (homeworkId: string) => {
+  progressHomeworkId.value = homeworkId
+  showTaskProgress.value = true
+}
+
 /**
  * 局部更新：Reanalyze Job 完成时，只把列表/选中项里那一条 item 说明
  * 字段刷新，不重新拉整个列表。applyToItem 同时设置 rootCause 和
@@ -708,6 +743,31 @@ const openImageViewer = (item: RecordItem) => {
 
 .stats-student {
   color: var(--color-text-tertiary);
+}
+
+.create-task-btn {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border: none;
+  background: var(--color-brand);
+  color: var(--color-surface-elevated);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out-quart);
+}
+
+.create-task-btn:hover {
+  background: var(--color-brand-light);
+  transform: translateY(-1px);
+}
+
+.create-task-btn:active {
+  transform: translateY(0);
 }
 
 .record-list-container {
