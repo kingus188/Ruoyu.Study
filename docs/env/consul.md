@@ -244,20 +244,22 @@ consul/
 
 ### 7.1 NuGet 包清单
 
-| 包名 | 作用 | 适用服务 |
-|------|------|---------|
-| `Steeltoe.Configuration.Consul` | 从 Consul KV 加载配置到 `IConfiguration` | **所有服务** |
-| `Steeltoe.Discovery.Consul` | 服务注册 + 客户端服务发现 | **所有对外提供服务的服务** |
-| `Steeltoe.Management.Endpoint` | `/health` `/actuator` 健康检查端点 | **所有 HTTP 服务** |
+| 包名 | 作用 | 适用服务 | 当前状态 |
+|------|------|---------|---------|
+| ~~`Steeltoe.Configuration.Consul`~~ | 从 Consul KV 加载配置到 `IConfiguration` | **所有服务** | ❌ NuGet 不存在（Steeltoe 4.x 未提供 Consul KV 配置加载包） |
+| `Steeltoe.Discovery.Consul` (4.2.0) | 服务注册 + 客户端服务发现 | **所有对外提供服务的服务** | ✅ 当前阶段唯一可用包 |
+| `Steeltoe.Management.Endpoint` | `/health` `/actuator` 健康检查端点 | **所有 HTTP 服务** | 未引入（Identity 已有 `/health` 端点） |
 
-> `Steeltoe.Configuration.Consul` 内部已包含 `Steeltoe.Common.Hosting` 和配置基础设施，无需额外引用兼容性包。
+> **当前阶段范围**：仅实现服务发现（`Steeltoe.Discovery.Consul 4.2.0`）。
+> KV 配置加载降级为"未来扩展点"，由 `ConsulCacheService` 占位，等 Steeltoe 后续发布 KV 配置包或自实现 KV 加载时启用。
+> 这不影响独立模式（默认）行为：CONSUL_MODE=Off 时无任何 Consul 调用。
 
 ### 7.2 `Program.cs` 最小集成模板
 
+> **当前阶段**：仅服务发现（KV 配置加载未实现）。完整模板保留作为未来扩展目标。
+
 ```csharp
-using Steeltoe.Configuration.Consul;
 using Steeltoe.Discovery.Consul;
-using Steeltoe.Management.Endpoint;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -267,49 +269,16 @@ builder.Configuration
     .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true)
     .AddEnvironmentVariables("RUOYU_");
 
-// Consul KV 配置（仅在非 Development 环境启用）
-if (!builder.Environment.IsDevelopment())
-{
-    builder.Configuration.AddConsul(options =>
-    {
-        options.Host = builder.Configuration["Consul:Host"] ?? "ruoyu-consul";
-        options.Port = builder.Configuration.GetValue<int>("Consul:Port", 8500);
-        options.Prefix = "config/ruoyu";
-        options.Profile = builder.Environment.EnvironmentName.ToLowerInvariant();
-        options.Name = builder.Configuration["Consul:ServiceName"] ?? builder.Environment.ApplicationName;
-        options.FailFast = false;          // Consul 不可达时不阻断启动（用缓存兜底）
-        options.RetryEnabled = true;
-        options.RetryMaxAttempts = 6;
-        options.Timeout = 3000;
-    });
-}
+// 【未来扩展点】Consul KV 配置加载
+// Steeltoe.Configuration.Consul 包在 NuGet 上不存在（Steeltoe 4.x 未提供）。
+// 当前阶段：从本地缓存加载（ConsulCacheService），未来 Steeltoe 发布 KV 包后此处插入 AddConsul()。
+builder.Configuration.AddConsulIfEnabled(builder.Configuration);
 
 // ==================== 服务注册 ====================
-builder.Services.AddConsulDiscovery(options =>
-{
-    options.Host = builder.Configuration["Consul:Host"] ?? "ruoyu-consul";
-    options.Port = builder.Configuration.GetValue<int>("Consul:Port", 8500);
-    options.Scheme = "http";
-    options.InstanceId = $"{builder.Environment.ApplicationName}-{Guid.NewGuid():N}".Substring(0, 60);
-    options.Tags = new[] { "dotnet", "http", "ruoyu" };
-    optionsHealthCheckOptions = new()
-    {
-        Uri = new Uri("http://localhost:5002/health"),  // 按实际端口替换
-        Interval = TimeSpan.FromSeconds(5),
-        Timeout = TimeSpan.FromSeconds(2),
-        DeregisterCriticalServiceAfter = TimeSpan.FromSeconds(30)
-    };
-});
-
-// ==================== 健康检查端点 ====================
-builder.Services.AddHealthChecks()
-    .AddCheck("self", () => HealthCheckResult.Healthy());
+builder.Services.AddConsulDiscoveryIfEnabled(builder.Configuration);
 
 var app = builder.Build();
-
-// Actuator /health 端点
 app.MapHealthChecks("/health");
-
 app.Run();
 ```
 
@@ -445,18 +414,18 @@ start-api.sh
 
 ## 12. 验证清单（实施完成后逐项验证）
 
-| # | 验证项 | 验证方法 | 期望结果 |
-|---|-------|---------|---------|
-| V1 | Consul 容器可启动 | `docker run` 查看日志，访问 `http://localhost:8500` | UI 正常，无报错 |
-| V2 | KV 读写 | `consul kv put config/ruoyu/_global/test hello` → `consul kv get ...` | 写入读取一致 |
-| V3 | 服务注册成功 | 启动 Identity，查看 Consul UI Services | `ruoyu-identity` 出现在列表 |
-| V4 | 服务发现查询 | `dig @ruoyu-consul -p 8600 ruoyu-identity.service.consul` | 返回容器 IP |
-| V5 | 配置热更新 | 修改 Consul KV 中的功能标志 → 观察服务行为变化 | 无需重启服务，行为即时变化 |
-| V6 | 健康检查生效 | 停止 Identity 容器 → 观察 Consul UI | 服务状态从 passing → critical |
-| V7 | 兜底启动 | 停止 Consul 容器 → 启动任意服务 | 服务能启动（使用本地缓存），日志有告警 |
-| V8 | Steeltoe Discovery | 通过 `IDiscoveryClient` 查询下游服务 | 返回健康实例列表 |
-| V9 | ACL 生效 | 无 token 尝试写入 KV | 返回 403 |
-| V10 | 配置环境隔离 | 同一 key 在 dev / prod 下读取 | 返回不同环境的值 |
+| # | 验证项 | 验证方法 | 期望结果 | 当前阶段 |
+|---|-------|---------|---------|---------|
+| V1 | Consul 容器可启动 | `docker run` 查看日志，访问 `http://localhost:8500` | UI 正常，无报错 | ✅ |
+| V2 | KV 读写 | `consul kv put config/ruoyu/_global/test hello` → `consul kv get ...` | 写入读取一致 | ⚠️ 手动 KV 读写可用（Consul 内置），但应用层不自动加载 KV 到 IConfiguration |
+| V3 | 服务注册成功 | 启动 Identity，查看 Consul UI Services | `ruoyu-identity` 出现在列表 | ✅（CONSUL_MODE=On 时） |
+| V4 | 服务发现查询 | `dig @ruoyu-consul -p 8600 ruoyu-identity.service.consul` | 返回容器 IP | ✅ |
+| V5 | 配置热更新 | 修改 Consul KV 中的功能标志 → 观察服务行为变化 | 无需重启服务，行为即时变化 | ❌ 暂未支持（KV 加载未实现） |
+| V6 | 健康检查生效 | 停止 Identity 容器 → 观察 Consul UI | 服务状态从 passing → critical | ✅ |
+| V7 | 兜底启动 | 停止 Consul 容器 → 启动任意服务 | 服务能启动（使用本地缓存），日志有告警 | ✅（独立模式默认行为） |
+| V8 | Steeltoe Discovery | 通过 `IDiscoveryClient` 查询下游服务 | 返回健康实例列表 | ✅ |
+| V9 | ACL 生效 | 无 token 尝试写入 KV | 返回 403 | ✅（Consul 内置） |
+| V10 | 配置环境隔离 | 同一 key 在 dev / prod 下读取 | 返回不同环境的值 | ❌ 暂未支持（KV 加载未实现） |
 
 ## 13. 风险与缓解
 
