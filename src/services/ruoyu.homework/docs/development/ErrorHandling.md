@@ -1,6 +1,31 @@
 # 错误处理规范
 
-## gRPC 状态码使用规则
+> 协议策略（ADR-003）：homework 目标态为 **WebAPI-Only**。以下"gRPC 状态码"章节描述存量 gRPC RPC（迁移窗口期保留章节）；**新 API 不使用 gRPC，改用 HTTP 状态码 + problem-details**（参见 §新 API 错误处理）。禁止在新 API 中引用 gRPC 状态码。
+
+## 新 API 错误处理（HTTP）
+
+新 HTTP 端点（含 PeriodicCheckIn / 所有未来功能）遵循：
+
+| HTTP | 使用场景 | 错误码 |
+|------|----------|--------|
+| `400 Bad Request` | 请求参数验证失败 | `HOMEWORK_INVALID_ARGUMENT` |
+| `403 Forbidden` | 越权访问 | `HOMEWORK_PERMISSION_DENIED` |
+| `404 Not Found` | 资源不存在 | `HOMEWORK_NOT_FOUND` |
+| `409 Conflict` | 重复提交 / 业务冲突 | `HOMEWORK_ALREADY_EXISTS` |
+| `422 Unprocessable Entity` | 业务前置条件不满足 | `HOMEWORK_PRECONDITION_FAILED` |
+| `500 Internal Server Error` | 服务内部错误 | `HOMEWORK_INTERNAL` |
+
+新 API 错误响应采用 problem-details 风格：
+
+```json
+{
+  "success": false,
+  "errorCode": "HOMEWORK_NOT_FOUND",
+  "message": "作业不存在或已被删除"
+}
+```
+
+## gRPC 状态码使用规则（deprecated，迁移窗口期保留）
 
 gRPC 服务实现中必须使用标准的状态码，不得自定义状态码：
 

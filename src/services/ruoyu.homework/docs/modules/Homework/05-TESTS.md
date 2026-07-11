@@ -1,0 +1,189 @@
+# Homework — 测试计划 (TESTS)
+
+测试工具：`xUnit` + `Moq` + `FluentAssertions`。
+
+> 协议策略（ADR-003）：homework 目标态 WebAPI-Only。本文件描述 HTTP 端点 + DomainService 的 UT/IT。gRPC 测试（`HomeworkServiceImplTests`）处于迁移窗口期，保留但不再扩展。
+
+## 运行方式
+
+```bash
+cd src/services/ruoyu.homework/src
+dotnet test Ruoyu.Study.Homework.sln --configuration Release
+
+# 仅 PeriodCheckIn 测试
+dotnet test --filter "FullyQualifiedName~PeriodicCheckIn"
+
+# 仅 Normal HTTP 测试
+dotnet test --filter "FullyQualifiedName~NormalHttp"
+```
+
+## 单元测试清单
+
+### HomeworkDomainServiceTests（Normal 9 方法 + PeriodicCheckIn 5 方法 + 评分引擎）
+
+#### CreateHomework
+
+| 测试方法 | 覆盖 |
+|---------|------|
+| `CreateHomework_EmptyStudentId_ReturnsError` | FR-01, AC-01 |
+| `CreateHomework_InvalidSubject_ReturnsError` | FR-01 |
+| `CreateHomework_InvalidGrade_ReturnsError` | FR-01 |
+| `CreateHomework_OnlyComments_Success` | FR-01 |
+| `CreateHomework_OnlyImages_Success` | FR-01 |
+| `CreateHomework_WithDeadline_Success` | FR-01 |
+| `CreateHomework_DomainThrows_InvalidArgument` | FR-01 |
+
+#### GetHomework
+
+| 测试方法 | 覆盖 |
+|---------|------|
+| `GetHomework_NotFound_ReturnsNull` | FR-03, AC-03 |
+| `GetHomework_StudentIdMismatch_ReturnsNull` | FR-03 |
+| `GetHomework_WithDetail_FullView` | FR-03 |
+| `GetHomework_WithoutDetail_DetailNull` | FR-03 |
+
+#### GetHomeworkList
+
+| 测试方法 | 覆盖 |
+|---------|------|
+| `GetList_ReturnsPage` | FR-02 |
+| `GetList_Empty_ReturnsEmpty` | FR-02 |
+| `GetList_TotalPages_Ceil` | FR-02 |
+
+#### UpdateHomework
+
+| 测试方法 | 覆盖 |
+|---------|------|
+| `UpdateHomework_EmptyId_ReturnsError` | FR-04 |
+| `UpdateHomework_DomainThrows_InvalidArgument` | FR-04 |
+| `UpdateHomework_Success` | FR-04 |
+| `UpdateHomework_NotFound_ReturnsFalse` | FR-04 |
+
+#### DeleteHomework
+
+| 测试方法 | 覆盖 |
+|---------|------|
+| `DeleteHomework_Success` | FR-05 |
+| `DeleteHomework_NotFound_ReturnsFalse` | FR-05 |
+| `DeleteHomework_InvalidGuid_ThrowsFormatException` | FR-05 |
+
+#### SubmitHomework
+
+| 测试方法 | 覆盖 |
+|---------|------|
+| `SubmitHomework_Success` | FR-06, AC-03 |
+| `SubmitHomework_NotFound_ReturnsFalse` | FR-06 |
+| `SubmitHomework_StudentIdMismatch_ReturnsFalse` | FR-06 |
+| `SubmitHomework_EmptyImagesAndComments_ReturnsError` | FR-06 |
+| `SubmitHomework_EmptyImageList_Success` | FR-06 |
+
+#### ReviewHomework
+
+| 测试方法 | 覆盖 |
+|---------|------|
+| `ReviewHomework_Success` | FR-07, AC-04 |
+| `ReviewHomework_NotFound_ReturnsFalse` | FR-07 |
+
+#### LogHomeworkProcess
+
+| 测试方法 | 覆盖 |
+|---------|------|
+| `LogProcess_Success` | FR-08, AC-05 |
+| `LogProcess_NotFound_ReturnsFalse` | FR-08 |
+
+#### GetHomeworkProcessHistory
+
+| 测试方法 | 覆盖 |
+|---------|------|
+| `GetHistory_ReturnsLogs` | FR-09 |
+| `GetHistory_Empty_ReturnsEmpty` | FR-09 |
+
+### PeriodicCheckInDomainServiceTests
+
+#### CreatePeriodicTask
+
+| 测试方法 | 覆盖 |
+|---------|------|
+| `CreatePeriodic_EmptyStudentIds_ReturnsError` | FR-10, AC-06 |
+| `CreatePeriodic_InvalidPeriodDays_ReturnsError` | FR-10 |
+| `CreatePeriodic_InvalidWindowDays_ReturnsError` | FR-10 |
+| `CreatePeriodic_Success_ReturnsHomeworkIds` | FR-10 |
+
+#### DailySubmit
+
+| 测试方法 | 覆盖 |
+|---------|------|
+| `DailySubmit_FirstTime_Inserts` | FR-12, AC-07 |
+| `DailySubmit_DuplicateDate_Updates_Idempotent` | FR-12, NFR-02 |
+| `DailySubmit_NotPeriodicType_ReturnsError` | FR-12 |
+| `DailySubmit_WrongStudent_ReturnsError` | FR-12 |
+| `DailySubmit_Overdue_StatusLate_Penalty` | FR-12, AC-08 |
+
+#### GetCalendar
+
+| 测试方法 | 覆盖 |
+|---------|------|
+| `GetCalendar_ReturnsAllDays` | FR-11, AC-08 |
+| `GetCalendar_CorrectStatusPerDay` | FR-11 |
+
+#### GetStudentsProgress
+
+| 测试方法 | 覆盖 |
+|---------|------|
+| `GetProgress_ReturnsAllStudents` | FR-14 |
+| `GetProgress_CorrectCompletionRate` | FR-14 |
+
+#### ReviewPeriodic
+
+| 测试方法 | 覆盖 |
+|---------|------|
+| `ReviewPeriodic_Success_WritesDailyScores` | FR-15, AC-11 |
+| `ReviewPeriodic_ManualOverride_Applied` | FR-15, AC-11 |
+
+### ScoringEngineTests（评分引擎 static method）
+
+| 测试方法 | 覆盖 |
+|---------|------|
+| `CalculateScore_FullCompletion_NoPenalty` | FR-13, AC-09 |
+| `CalculateScore_PartialCompletion_Reduced` | FR-13, AC-10 |
+| `CalculateScore_WithPenalty_Deducted` | FR-13 |
+| `CalculateScore_AllOnTime_BonusApplied` | FR-13 |
+| `CalculateScore_ZeroDays_ZeroScore` | FR-13 |
+
+## FR/AC 映射
+
+| 测试方法 | 验证 FR | 验证 AC |
+|---------|---------|---------|
+| `CreateHomework_*` | FR-01 | AC-01 |
+| `GetHomework_*` | FR-03 | AC-03 |
+| `GetList_*` | FR-02 | — |
+| `UpdateHomework_*` | FR-04 | — |
+| `DeleteHomework_*` | FR-05 | — |
+| `SubmitHomework_*` | FR-06 | AC-03 |
+| `ReviewHomework_*` | FR-07 | AC-04 |
+| `LogProcess_*` | FR-08 | AC-05 |
+| `GetHistory_*` | FR-09 | — |
+| `CreatePeriodic_*` | FR-10 | AC-06 |
+| `DailySubmit_*` | FR-12 | AC-07, AC-08 |
+| `GetCalendar_*` | FR-11 | AC-08 |
+| `GetProgress_*` | FR-14 | — |
+| `ReviewPeriodic_*` | FR-15 | AC-11 |
+| `CalculateScore_*` | FR-13 | AC-09, AC-10 |
+
+## 集成测试（规划，未实现）
+
+依赖真实 SQLite + OSS mock：
+
+| 场景 | 覆盖 AC |
+|------|---------|
+| 创建 Normal 作业 → 提交 → 批阅 完整链路 | AC-01~AC-05 |
+| 创建 PeriodicCheckIn → 每日提交 → 评分 → 评审 | AC-06~AC-11 |
+| 图片上传 → OSS 路径写入 → 作业提交 | NFR-01 |
+| DailySubmit 幂等（同天重复提交覆盖）| NFR-02 |
+| 错误码返回符合 02-SPEC §3 | AC-13 |
+
+## 未覆盖项
+
+- **HTTP 端点参数校验**（query/body 绑定）：无独立单元测试（不存在 `NormalHttpEndpointsTests.cs`）。
+- **gRPC 拦截器层身份校验**：迁移窗口期保留，不新增测试。
+- **OSS 真实上传**：集成测试范畴，需 SeaweedFS 容器。

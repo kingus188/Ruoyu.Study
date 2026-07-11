@@ -12,7 +12,9 @@
 
 ### 为什么不建独立打卡服务
 
-ADR-002 决策：打卡是 homework 的扩展类型，复用现有 homework 服务基础设施（DB 上下文、仓储模式、gRPC 主机），避免跨服务分布式事务。
+ADR-002 决策：打卡是 homework 的扩展类型，复用现有 homework 服务基础设施（DB 上下文、仓储模式、HTTP 端点），避免跨服务分布式事务。
+
+> 协议约束（ADR-003）：homework 目标态为 **WebAPI-Only**。新 API 一律走 HTTP，禁止新增 gRPC 端点。现有 gRPC 主机（9 个存量 RPC）处于 deprecation / 迁移窗口期，按单独 task 迁移。
 
 ### 为什么 PeriodicCheckIn 不用 homework_detail
 
@@ -76,14 +78,15 @@ src/services/ruoyu.homework/
 │   │   └── Services/
 │   │       └── HomeworkDomainService.cs              # +PeriodicCheckIn 分支
 │   ├── Service/
-│   │   ├── HomeworkServiceImpl.cs                    # 不动（gRPC Normal 端点）
+│   │   ├── HomeworkServiceImpl.cs                    # deprecated（gRPC 存量 9 RPC，迁移窗口期不动、不扩）
+│   │   ├── NormalHttpEndpoints.cs                    # 新建（9 个 HTTP 端点 = 9 个 gRPC RPC 迁移）
 │   │   └── PeriodicCheckInEndpoints.cs               # 新建（5 个 HTTP 端点）
 │   └── Host/
-│       ├── Program.cs                                # +DI + MapPeriodicCheckInEndpoints
+│       ├── Program.cs                                # +DI + MapNormalHttpEndpoints + MapPeriodicCheckInEndpoints
 │       └── appsettings.json                          # 不动
 └── src/Tests/
     └── Ruoyu.Study.Homework.Domain.Tests/
-        ├── HomeworkDomainServiceTests.cs             # 不动
+        ├── HomeworkDomainServiceTests.cs             # +Normal HTTP 9 个方法测试
         ├── HomeworkDomainServiceAdditionalTests.cs   # 不动
         └── PeriodicCheckInDomainServiceTests.cs      # 新建
 ```
@@ -182,6 +185,58 @@ POST /api/admin/homework/{id}/review/{studentId}
       → CalculateScore(...)
       → 更新 homework.status = Reviewed
       → _unitOfWork.SaveChangesAsync()
+```
+
+## Normal HTTP 数据流
+
+### 创建作业
+
+```
+POST /api/homework
+  → NormalHttpEndpoints.CreateAsync
+  → HomeworkDomainService.CreateHomeworkAsync(studentId, subject, grade, title, images, comments, deadline)
+      → new HomeworkEntity { homework_type = "Normal", status = Pending }
+      → _homeworkRepository.AddAsync
+      → 写入 homework_detail（如有 images/comments）
+      → 写入 homework_process_log(action = Created)
+      → _unitOfWork.SaveChangesAsync()
+  → return { homeworkId }
+```
+
+### 提交作业
+
+```
+POST /api/homework/{id}/submit
+  → NormalHttpEndpoints.SubmitAsync
+  → HomeworkDomainService.SubmitHomeworkAsync(homeworkId, studentId, imagePaths, comments)
+      → 验证 homework 存在 + 类型=Normal + 学生匹配
+      → 更新 homework_detail(image_paths, comments)
+      → homework.status = Submitted
+      → process_log(Submitted)
+  → return { success }
+```
+
+### 批阅作业
+
+```
+POST /api/homework/{id}/review
+  → NormalHttpEndpoints.ReviewAsync
+  → HomeworkDomainService.ReviewHomeworkAsync(homeworkId, reviewerId, comments, score)
+      → 更新 detail.review_comments + score
+      → homework.status = Reviewed
+      → process_log(Reviewed)
+  → return { success }
+```
+
+### 查询 / 列表 / 更新 / 删除 / 流程日志
+
+```
+GET  /api/homework/{id}              → 查询单条（含 detail）
+GET  /api/homework?subject=&grade=   → 列表（按身份过滤：学生只看自己，教师看自己的 students）
+PUT  /api/homework/{id}              → 可选字段更新（title/subject/comments/deadline）
+DELETE /api/homework/{id}            → 软删? 硬删 todo
+POST /api/homework/{id}/process-log  → 写流程日志
+GET  /api/homework/{id}/process-history → 返回日志时间线
 ```
 
 ## 错误处理

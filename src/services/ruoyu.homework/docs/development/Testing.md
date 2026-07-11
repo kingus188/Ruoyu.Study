@@ -1,5 +1,7 @@
 # 单元测试规范
 
+> 协议策略（ADR-003）：homework 目标态为 **WebAPI-Only**。以下"gRPC RPC 方法测试"章节描述存量 `HomeworkServiceImplTests`（迁移窗口期保留章节）；**新 API 不再新增 gRPC 测试，改为 HTTP 端点集成测试**。
+
 本文件描述 `ruoyu.homework` 服务的单元测试项目结构、覆盖范围与约定。
 
 ## 测试项目结构
