@@ -26,9 +26,6 @@ public class HomeworkServiceImpl : HomeworkGrpcService.HomeworkGrpcServiceBase
         if (request.Subject < 0 || request.Subject > 9)
             throw new RpcException(new Status(StatusCode.InvalidArgument, "学科值无效（有效范围：0-9）"));
 
-        if (request.Grade < 0 || request.Grade > 12)
-            throw new RpcException(new Status(StatusCode.InvalidArgument, "年级值无效（有效范围：0-12）"));
-
         var hasImages = request.ImagePaths?.Count > 0;
         var hasComments = !string.IsNullOrWhiteSpace(request.Comments);
 
@@ -39,7 +36,6 @@ public class HomeworkServiceImpl : HomeworkGrpcService.HomeworkGrpcServiceBase
         {
             StudentId = request.StudentId,
             Subject = request.Subject,
-            Grade = request.Grade,
             Title = request.Title,
             Deadline = !string.IsNullOrEmpty(request.Deadline)
                 ? DateTimeOffset.Parse(request.Deadline)
@@ -90,7 +86,6 @@ public class HomeworkServiceImpl : HomeworkGrpcService.HomeworkGrpcServiceBase
         var (items, totalCount) = await _homeworkService.GetHomeworkListAsync(
             request.StudentId,
             request.Subject,
-            request.Grade,
             (int)request.Status,
             request.Page,
             request.Size
@@ -122,7 +117,6 @@ public class HomeworkServiceImpl : HomeworkGrpcService.HomeworkGrpcServiceBase
                 entity =>
                 {
                     if (request.Subject > 0) entity.Subject = request.Subject;
-                    if (request.Grade > 0) entity.Grade = request.Grade;
                     if (!string.IsNullOrEmpty(request.Title)) entity.Title = request.Title;
                     if (!string.IsNullOrEmpty(request.Deadline))
                         entity.Deadline = DateTimeOffset.Parse(request.Deadline);
@@ -199,7 +193,6 @@ public class HomeworkServiceImpl : HomeworkGrpcService.HomeworkGrpcServiceBase
             Id = homework.Id.ToString(),
             StudentId = homework.StudentId ?? string.Empty,
             Subject = homework.Subject,
-            Grade = homework.Grade,
             Title = homework.Title ?? string.Empty,
             Status = (HomeworkStatus)homework.Status,
             Deadline = homework.Deadline.HasValue

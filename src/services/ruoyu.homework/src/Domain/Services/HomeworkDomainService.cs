@@ -183,13 +183,13 @@ public class HomeworkDomainService
     }
 
     public async Task<(List<HomeworkModel> Items, int TotalCount)> GetHomeworkListAsync(
-        string studentId, int subject, int grade, int status, int page, int size)
+        string studentId, int subject, int status, int page, int size)
     {
         if (page <= 0) page = 1;
         if (size <= 0) size = 10;
         if (size > 100) size = 100;
 
-        return await _homeworkRepository.GetListAsync(studentId, subject, grade, status, page, size);
+        return await _homeworkRepository.GetListAsync(studentId, subject, status, page, size);
     }
 
     public async Task<bool> LogHomeworkProcessAsync(Guid homeworkId, string studentId,
@@ -219,7 +219,7 @@ public class HomeworkDomainService
     #region PeriodicCheckIn
 
     public async Task<List<Guid>> CreatePeriodicTaskAsync(
-        List<string> studentIds, Guid teacherId, int subject, int grade,
+        List<string> studentIds, Guid teacherId, int subject,
         string? title, string periodMode, int periodDays, int windowDays,
         DateOnly startDate, string scoringModel = "completion_rate")
     {
@@ -235,9 +235,6 @@ public class HomeworkDomainService
         if (subject < 0 || subject > 9)
             throw new HomeworkValidationException("Subject value invalid (valid: 0-9)");
 
-        if (grade < 0 || grade > 12)
-            throw new HomeworkValidationException("Grade value invalid (valid: 0-12)");
-
         var homeworkIds = new List<Guid>();
 
         foreach (var studentId in studentIds)
@@ -247,7 +244,6 @@ public class HomeworkDomainService
                 Id = Guid.NewGuid(),
                 StudentId = studentId,
                 Subject = subject,
-                Grade = grade,
                 Title = title,
                 Status = (int)HomeworkStatus.Pending,
                 HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
@@ -532,9 +528,6 @@ public class HomeworkDomainService
 
         if (homework.Subject < 0 || homework.Subject > 9)
             errors.Add($"{prefix}学科值无效（有效范围：0-9）");
-
-        if (homework.Grade < 0 || homework.Grade > 12)
-            errors.Add($"{prefix}年级值无效（有效范围：0-12）");
 
         var hasImages = imagePaths != null && imagePaths.Count > 0;
         var hasComments = !string.IsNullOrWhiteSpace(comments);

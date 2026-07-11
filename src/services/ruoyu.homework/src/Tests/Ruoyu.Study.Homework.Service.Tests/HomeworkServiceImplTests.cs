@@ -55,7 +55,6 @@ public class HomeworkServiceImplTests
         {
             StudentId = "",
             Subject = 1,
-            Grade = 3,
             ImagePaths = { "img.jpg" }
         };
 
@@ -73,7 +72,6 @@ public class HomeworkServiceImplTests
         {
             StudentId = "   ",
             Subject = 1,
-            Grade = 3,
             ImagePaths = { "img.jpg" }
         };
 
@@ -92,7 +90,6 @@ public class HomeworkServiceImplTests
         {
             StudentId = "student-1",
             Subject = subject,
-            Grade = 3,
             ImagePaths = { "img.jpg" }
         };
 
@@ -103,25 +100,6 @@ public class HomeworkServiceImplTests
         ex.Status.Detail.Should().Contain("学科");
     }
 
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(13)]
-    public async Task CreateHomework_WithInvalidGrade_ThrowsInvalidArgument(int grade)
-    {
-        var request = new CreateHomeworkRequest
-        {
-            StudentId = "student-1",
-            Subject = 1,
-            Grade = grade,
-            ImagePaths = { "img.jpg" }
-        };
-
-        var act = async () => await _service.CreateHomework(request, CreateContext());
-
-        var ex = (await act.Should().ThrowAsync<RpcException>()).Subject.Single();
-        ex.StatusCode.Should().Be(StatusCode.InvalidArgument);
-        ex.Status.Detail.Should().Contain("年级");
-    }
 
     [Fact]
     public async Task CreateHomework_WithoutImagesAndComments_ThrowsInvalidArgument()
@@ -129,8 +107,7 @@ public class HomeworkServiceImplTests
         var request = new CreateHomeworkRequest
         {
             StudentId = "student-1",
-            Subject = 1,
-            Grade = 3
+            Subject = 1
         };
 
         var act = async () => await _service.CreateHomework(request, CreateContext());
@@ -147,7 +124,6 @@ public class HomeworkServiceImplTests
         {
             StudentId = "student-1",
             Subject = 1,
-            Grade = 3,
             Comments = "only comments"
         };
 
@@ -167,7 +143,6 @@ public class HomeworkServiceImplTests
         {
             StudentId = "student-1",
             Subject = 1,
-            Grade = 3,
             ImagePaths = { "img1.jpg", "img2.jpg" }
         };
 
@@ -184,7 +159,6 @@ public class HomeworkServiceImplTests
         {
             StudentId = "student-1",
             Subject = 1,
-            Grade = 3,
             Comments = "with deadline",
             Deadline = "2026-12-31T23:59:59Z"
         };
@@ -210,7 +184,6 @@ public class HomeworkServiceImplTests
         {
             StudentId = "student-1",
             Subject = 1,
-            Grade = 3,
             ImagePaths = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "10" }
         };
 
@@ -228,7 +201,6 @@ public class HomeworkServiceImplTests
         {
             StudentId = "student-1",
             Subject = 2,
-            Grade = 5,
             Title = "Math Homework",
             ImagePaths = { "img1.jpg" },
             Comments = "test comments",
@@ -290,7 +262,6 @@ public class HomeworkServiceImplTests
             Id = homeworkId,
             StudentId = "student-1",
             Subject = 1,
-            Grade = 3,
             Title = "Test",
             Status = (int)HomeworkStatus.Pending,
             CreatedAt = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)
@@ -322,7 +293,6 @@ public class HomeworkServiceImplTests
             Id = homeworkId,
             StudentId = "student-1",
             Subject = 2,
-            Grade = 4,
             Title = "WithTitle",
             Status = (int)HomeworkStatus.Submitted,
             Deadline = new DateTimeOffset(2026, 6, 30, 12, 0, 0, TimeSpan.Zero),
@@ -366,7 +336,6 @@ public class HomeworkServiceImplTests
             Id = homeworkId,
             StudentId = "student-1",
             Subject = 1,
-            Grade = 1,
             Status = (int)HomeworkStatus.Pending,
             CreatedAt = DateTimeOffset.MinValue
         };
@@ -393,10 +362,10 @@ public class HomeworkServiceImplTests
     {
         var items = new List<HomeworkModel>
         {
-            new() { Id = Guid.NewGuid(), StudentId = "student-1", Subject = 1, Grade = 3 },
-            new() { Id = Guid.NewGuid(), StudentId = "student-1", Subject = 2, Grade = 4 }
+            new() { Id = Guid.NewGuid(), StudentId = "student-1", Subject = 1 },
+            new() { Id = Guid.NewGuid(), StudentId = "student-1", Subject = 2 }
         };
-        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 0, 0, 0, 1, 10))
+        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 0, 0, 1, 10))
             .ReturnsAsync((items, 2));
 
         var request = new GetHomeworkListRequest
@@ -418,7 +387,7 @@ public class HomeworkServiceImplTests
     [Fact]
     public async Task GetHomeworkList_WithEmptyResult_ReturnsEmptyItems()
     {
-        _mockHomeworkRepo.Setup(x => x.GetListAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>()))
+        _mockHomeworkRepo.Setup(x => x.GetListAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>()))
             .ReturnsAsync((new List<HomeworkModel>(), 0));
 
         var request = new GetHomeworkListRequest
@@ -438,7 +407,7 @@ public class HomeworkServiceImplTests
     [Fact]
     public async Task GetHomeworkList_WithNonDivisibleTotal_ComputesTotalPagesCeil()
     {
-        _mockHomeworkRepo.Setup(x => x.GetListAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>()))
+        _mockHomeworkRepo.Setup(x => x.GetListAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>()))
             .ReturnsAsync((new List<HomeworkModel>(), 25));
 
         var request = new GetHomeworkListRequest
@@ -504,7 +473,6 @@ public class HomeworkServiceImplTests
             HomeworkId = homeworkId.ToString(),
             Title = "New Title",
             Subject = 5,
-            Grade = 6,
             Comments = "New Comments",
             Deadline = "2026-12-31T23:59:59Z"
         };
@@ -514,7 +482,6 @@ public class HomeworkServiceImplTests
         response.Success.Should().BeTrue();
         homework.Title.Should().Be("New Title");
         homework.Subject.Should().Be(5);
-        homework.Grade.Should().Be(6);
         homework.Deadline.Should().NotBeNull();
         homework.UpdatedAt.Should().NotBeNull();
         detail.Comments.Should().Be("New Comments");
@@ -525,7 +492,7 @@ public class HomeworkServiceImplTests
     public async Task UpdateHomework_WithOnlyTitle_UpdatesOnlyTitle()
     {
         var homeworkId = Guid.NewGuid();
-        var homework = new HomeworkModel { Id = homeworkId, StudentId = "student-1", Subject = 2, Grade = 3 };
+        var homework = new HomeworkModel { Id = homeworkId, StudentId = "student-1", Subject = 2 };
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
         _mockDetailRepo.Setup(x => x.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync((HomeworkDetailModel?)null);
 
@@ -540,7 +507,6 @@ public class HomeworkServiceImplTests
         response.Success.Should().BeTrue();
         homework.Title.Should().Be("Only Title");
         homework.Subject.Should().Be(2); // 未被修改
-        homework.Grade.Should().Be(3);   // 未被修改
     }
 
     [Fact]

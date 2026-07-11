@@ -155,7 +155,7 @@ public class NormalHttpEndpointsTests
     [Fact]
     public async Task CreateAsync_EmptyStudentId_Returns_400_HOMEWORK_STUDENT_IDS_REQUIRED()
     {
-        var req = new CreateHomeworkHttpRequest { StudentId = "", Subject = 1, Grade = 9, ImagePaths = new List<string> { "img.jpg" } };
+        var req = new CreateHomeworkHttpRequest { StudentId = "", Subject = 1, ImagePaths = new List<string> { "img.jpg" } };
 
         var result = await InvokeCreateAsync(req, _domainService);
         var env = ExtractEnvelope(result);
@@ -170,7 +170,7 @@ public class NormalHttpEndpointsTests
     [Fact]
     public async Task CreateAsync_InvalidSubject_Returns_400_HOMEWORK_INVALID_SUBJECT()
     {
-        var req = new CreateHomeworkHttpRequest { StudentId = "s1", Subject = 99, Grade = 9, ImagePaths = new List<string> { "img.jpg" } };
+        var req = new CreateHomeworkHttpRequest { StudentId = "s1", Subject = 99, ImagePaths = new List<string> { "img.jpg" } };
 
         var result = await InvokeCreateAsync(req, _domainService);
         var env = ExtractEnvelope(result);
@@ -179,22 +179,11 @@ public class NormalHttpEndpointsTests
         env.ErrorCode.Should().Be("HOMEWORK_INVALID_SUBJECT");
     }
 
-    [Fact]
-    public async Task CreateAsync_InvalidGrade_Returns_400_HOMEWORK_INVALID_GRADE()
-    {
-        var req = new CreateHomeworkHttpRequest { StudentId = "s1", Subject = 1, Grade = 99, ImagePaths = new List<string> { "img.jpg" } };
-
-        var result = await InvokeCreateAsync(req, _domainService);
-        var env = ExtractEnvelope(result);
-
-        env.Success.Should().BeFalse();
-        env.ErrorCode.Should().Be("HOMEWORK_INVALID_GRADE");
-    }
 
     [Fact]
     public async Task CreateAsync_EmptyImagesAndComments_Returns_400_HOMEWORK_IMAGE_OR_COMMENT_REQUIRED()
     {
-        var req = new CreateHomeworkHttpRequest { StudentId = "s1", Subject = 1, Grade = 9, ImagePaths = null, Comments = "" };
+        var req = new CreateHomeworkHttpRequest { StudentId = "s1", Subject = 1, ImagePaths = null, Comments = "" };
 
         var result = await InvokeCreateAsync(req, _domainService);
         var env = ExtractEnvelope(result);
@@ -292,7 +281,6 @@ public class NormalHttpEndpointsTests
         {
             StudentId = "s1",
             Subject = 1,
-            Grade = 9,
             ImagePaths = new List<string> { "img.jpg" },
             Comments = "test"
         };

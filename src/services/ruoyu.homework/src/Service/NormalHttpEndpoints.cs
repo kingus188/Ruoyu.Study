@@ -44,9 +44,6 @@ public static partial class NormalHttpEndpoints
         if (request.Subject < 0 || request.Subject > 9)
             return HomeworkHttpResponse.BadRequest("HOMEWORK_INVALID_SUBJECT", "学科值无效（有效范围：0-9）");
 
-        if (request.Grade < 0 || request.Grade > 12)
-            return HomeworkHttpResponse.BadRequest("HOMEWORK_INVALID_GRADE", "年级值无效（有效范围：0-12）");
-
         var hasImages = request.ImagePaths is { Count: > 0 };
         var hasComments = !string.IsNullOrWhiteSpace(request.Comments);
         if (!hasImages && !hasComments)
@@ -56,7 +53,6 @@ public static partial class NormalHttpEndpoints
         {
             StudentId = request.StudentId,
             Subject = request.Subject,
-            Grade = request.Grade,
             Title = request.Title,
             HomeworkType = HomeworkTypeConstants.Normal,
             Deadline = request.Deadline
@@ -95,7 +91,6 @@ public static partial class NormalHttpEndpoints
             StudentId = homework.StudentId,
             TeacherId = homework.TeacherId,
             Subject = homework.Subject,
-            Grade = homework.Grade,
             Title = homework.Title,
             Status = homework.Status,
             Deadline = homework.Deadline,
@@ -116,7 +111,6 @@ public static partial class NormalHttpEndpoints
     private static async Task<IResult> ListAsync(
         [FromQuery] string? studentId,
         [FromQuery] int? subject,
-        [FromQuery] int? grade,
         [FromQuery] int? status,
         [FromQuery] int? page,
         [FromQuery] int? size,
@@ -134,7 +128,6 @@ public static partial class NormalHttpEndpoints
         var (items, totalCount) = await service.GetHomeworkListAsync(
             studentId ?? string.Empty,
             subject ?? 0,
-            grade ?? 0,
             status ?? 0,
             normalizedPage,
             normalizedSize);
@@ -161,7 +154,6 @@ public static partial class NormalHttpEndpoints
                 {
                     if (request.Title != null) h.Title = request.Title;
                     if (request.Subject.HasValue) h.Subject = request.Subject.Value;
-                    if (request.Grade.HasValue) h.Grade = request.Grade.Value;
                     if (request.Deadline.HasValue) h.Deadline = request.Deadline;
                 },
                 d =>
@@ -262,7 +254,6 @@ public class CreateHomeworkHttpRequest
 {
     public string StudentId { get; set; } = string.Empty;
     public int Subject { get; set; }
-    public int Grade { get; set; }
     public string? Title { get; set; }
     public List<string>? ImagePaths { get; set; }
     public string? Comments { get; set; }
@@ -273,7 +264,6 @@ public class UpdateHomeworkHttpRequest
 {
     public string? Title { get; set; }
     public int? Subject { get; set; }
-    public int? Grade { get; set; }
     public string? Comments { get; set; }
     public DateTimeOffset? Deadline { get; set; }
 }
@@ -307,7 +297,6 @@ public class HomeworkViewResponse
     public string StudentId { get; set; } = string.Empty;
     public Guid? TeacherId { get; set; }
     public int Subject { get; set; }
-    public int Grade { get; set; }
     public string? Title { get; set; }
     public int Status { get; set; }
     public DateTimeOffset? Deadline { get; set; }

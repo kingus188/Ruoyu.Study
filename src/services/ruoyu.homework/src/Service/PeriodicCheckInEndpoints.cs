@@ -34,7 +34,6 @@ public static class PeriodicCheckInEndpoints
                 request.StudentIds,
                 request.TeacherId,
                 request.Subject,
-                request.Grade,
                 request.Title,
                 request.PeriodMode,
                 request.PeriodDays,
@@ -126,7 +125,6 @@ public class CreatePeriodicTaskRequest
     public List<string> StudentIds { get; set; } = new();
     public Guid TeacherId { get; set; }
     public int Subject { get; set; }
-    public int Grade { get; set; }
     public string? Title { get; set; }
     public string PeriodMode { get; set; } = "window_grace";
     public int PeriodDays { get; set; }

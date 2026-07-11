@@ -71,7 +71,6 @@ gRPC proto 文件在迁移完成后删除；迁移窗口期保留，见 ADR-003�
 {
   "student_id": "uuid",
   "subject": 1,
-  "grade": 9,
   "title": "Unit 1-4 Vocabulary",
   "image_paths": [],
   "comments": "Daily word practice",
@@ -89,7 +88,6 @@ gRPC proto 文件在迁移完成后删除；迁移窗口期保留，见 ADR-003�
   "student_id": "uuid",
   "teacher_id": "uuid",
   "subject": 1,
-  "grade": 9,
   "title": "Unit 1-4",
   "status": "Pending | Submitted | Reviewed",
   "deadline": "2026-07-20T23:59:59Z",
@@ -109,7 +107,6 @@ gRPC proto 文件在迁移完成后删除；迁移窗口期保留，见 ADR-003�
 {
   "title": "Updated title",
   "subject": 2,
-  "grade": 10,
   "comments": "...",
   "deadline": "2026-07-25T23:59:59Z"
 }
@@ -153,7 +150,6 @@ gRPC proto 文件在迁移完成后删除；迁移窗口期保留，见 ADR-003�
 {
   "student_ids": ["uuid1", "uuid2"],
   "subject": 1,
-  "grade": 9,
   "title": "10-day vocab challenge",
   "period_mode": "window_grace",
   "period_days": 10,
@@ -228,7 +224,6 @@ gRPC proto 文件在迁移完成后删除；迁移窗口期保留，见 ADR-003�
 |------|-----------|---------|
 | 400 | `HOMEWORK_STUDENT_IDS_REQUIRED` | 创建时 student_id(s) 为空 |
 | 400 | `HOMEWORK_INVALID_SUBJECT` | subject 越界（<0 或 >9）|
-| 400 | `HOMEWORK_INVALID_GRADE` | grade 越界（<0 或 >12）|
 | 400 | `HOMEWORK_IMAGE_OR_COMMENT_REQUIRED` | 提交时 image+备注同时为空 |
 | 400 | `HOMEWORK_INVALID_PERIOD_DAYS` | periodDays <= 0 |
 | 400 | `HOMEWORK_INVALID_WINDOW_DAYS` | windowDays < periodDays |

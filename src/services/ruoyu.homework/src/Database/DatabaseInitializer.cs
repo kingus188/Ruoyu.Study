@@ -76,7 +76,6 @@ public static class DatabaseInitializer
                     id uuid NOT NULL,
                     student_id character varying(36) NOT NULL,
                     subject integer NOT NULL,
-                    grade integer NOT NULL,
                     title character varying(200) NULL,
                     status integer NOT NULL,
                     deadline timestamp with time zone NULL,
@@ -92,7 +91,7 @@ public static class DatabaseInitializer
                     CONSTRAINT PK_homework PRIMARY KEY (id)
                 );
                 CREATE INDEX IF NOT EXISTS IX_homework_student_id ON homework (student_id);
-                CREATE INDEX IF NOT EXISTS IX_homework_student_id_subject_grade_status ON homework (student_id, subject, grade, status);
+                CREATE INDEX IF NOT EXISTS IX_homework_student_id_subject_status ON homework (student_id, subject, status);
                 CREATE INDEX IF NOT EXISTS IX_homework_status ON homework (status);
                 CREATE INDEX IF NOT EXISTS IX_homework_created_at ON homework (created_at);
                 CREATE INDEX IF NOT EXISTS IX_homework_homework_type ON homework (homework_type);

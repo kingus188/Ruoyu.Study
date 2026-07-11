@@ -94,7 +94,7 @@ penalty 规则（可调）：
 
 ```
 POST /api/admin/homework/periodic
-  body: { studentIds[], title, subject, grade,
+  body: { studentIds[], title, subject,
           homework_type, period_mode, period_days, window_days,
           start_date, scoring_model }
 

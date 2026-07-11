@@ -12,7 +12,7 @@ public interface IHomeworkRepository
     Task<bool> UpdateAsync(HomeworkModel model);
     void Remove(HomeworkModel entity);
     Task<(List<HomeworkModel> Items, int TotalCount)> GetListAsync(
-        string studentId, int subject, int grade, int status, int page, int size);
+        string studentId, int subject, int status, int page, int size);
 
     /// <summary>
     /// 查找同一任务批次的所有 sibling homework 行（PeriodicCheckIn 多态扩展，ADR-002 D1）。

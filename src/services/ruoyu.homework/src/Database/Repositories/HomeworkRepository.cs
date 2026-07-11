@@ -38,7 +38,6 @@ public class HomeworkRepository : IHomeworkRepository
 
         entity.StudentId = model.StudentId;
         entity.Subject = model.Subject;
-        entity.Grade = model.Grade;
         entity.Title = model.Title;
         entity.Status = model.Status;
         entity.Deadline = model.Deadline;
@@ -70,12 +69,11 @@ public class HomeworkRepository : IHomeworkRepository
     }
 
     public async Task<(List<HomeworkModel> Items, int TotalCount)> GetListAsync(
-        string studentId, int subject, int grade, int status, int page, int size)
+        string studentId, int subject, int status, int page, int size)
     {
         var query = _dbContext.Homeworks.Where(h => h.StudentId == studentId);
 
         if (subject > 0) query = query.Where(h => h.Subject == subject);
-        if (grade > 0) query = query.Where(h => h.Grade == grade);
         if (status > 0) query = query.Where(h => h.Status == status);
 
         var totalCount = await query.CountAsync();

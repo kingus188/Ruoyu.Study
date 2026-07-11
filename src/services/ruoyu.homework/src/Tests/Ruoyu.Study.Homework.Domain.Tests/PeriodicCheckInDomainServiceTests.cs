@@ -134,7 +134,7 @@ public class PeriodicCheckInDomainServiceTests
         var teacherId = Guid.NewGuid();
 
         var result = await _service.CreatePeriodicTaskAsync(
-            studentIds, teacherId, 1, 3, "Daily English",
+            studentIds, teacherId, 1, "Daily English",
             PeriodModeConstants.WindowGrace, 10, 14,
             new DateOnly(2026, 7, 1));
 
@@ -147,7 +147,7 @@ public class PeriodicCheckInDomainServiceTests
     public async Task CreatePeriodicTaskAsync_EmptyStudentIds_ThrowsValidation()
     {
         var act = () => _service.CreatePeriodicTaskAsync(
-            new List<string>(), Guid.NewGuid(), 1, 3, "Test",
+            new List<string>(), Guid.NewGuid(), 1, "Test",
             PeriodModeConstants.WindowGrace, 10, 14, new DateOnly(2026, 7, 1));
 
         await act.Should().ThrowAsync<HomeworkValidationException>()
@@ -158,7 +158,7 @@ public class PeriodicCheckInDomainServiceTests
     public async Task CreatePeriodicTaskAsync_InvalidPeriodDays_ThrowsValidation()
     {
         var act = () => _service.CreatePeriodicTaskAsync(
-            new List<string> { "s1" }, Guid.NewGuid(), 1, 3, "Test",
+            new List<string> { "s1" }, Guid.NewGuid(), 1, "Test",
             PeriodModeConstants.WindowGrace, 0, 14, new DateOnly(2026, 7, 1));
 
         await act.Should().ThrowAsync<HomeworkValidationException>()
@@ -169,7 +169,7 @@ public class PeriodicCheckInDomainServiceTests
     public async Task CreatePeriodicTaskAsync_WindowLessThanPeriod_ThrowsValidation()
     {
         var act = () => _service.CreatePeriodicTaskAsync(
-            new List<string> { "s1" }, Guid.NewGuid(), 1, 3, "Test",
+            new List<string> { "s1" }, Guid.NewGuid(), 1, "Test",
             PeriodModeConstants.WindowGrace, 14, 10, new DateOnly(2026, 7, 1));
 
         await act.Should().ThrowAsync<HomeworkValidationException>()

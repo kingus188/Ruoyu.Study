@@ -42,7 +42,7 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_WithOnlyComments_CreatesSuccessfully()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1, Grade = 3 };
+        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1 };
 
         var result = await _service.CreateHomeworkAsync(homework, null, "only comments");
 
@@ -54,7 +54,7 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_WithBoundarySubject0_CreatesSuccessfully()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 0, Grade = 3 };
+        var homework = new HomeworkModel { StudentId = "student-1", Subject = 0 };
 
         var result = await _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
 
@@ -65,7 +65,7 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_WithBoundarySubject9_CreatesSuccessfully()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 9, Grade = 3 };
+        var homework = new HomeworkModel { StudentId = "student-1", Subject = 9 };
 
         var result = await _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
 
@@ -76,29 +76,27 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_WithBoundaryGrade0_CreatesSuccessfully()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1, Grade = 0 };
+        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1 };
 
         var result = await _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
 
         result.homework.Should().NotBeNull();
-        result.homework.Grade.Should().Be(0);
     }
 
     [Fact]
     public async Task CreateHomeworkAsync_WithBoundaryGrade12_CreatesSuccessfully()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1, Grade = 12 };
+        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1 };
 
         var result = await _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
 
         result.homework.Should().NotBeNull();
-        result.homework.Grade.Should().Be(12);
     }
 
     [Fact]
     public async Task CreateHomeworkAsync_WithExactly9Images_CreatesSuccessfully()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1, Grade = 3 };
+        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1 };
         var images = new List<string> { "1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg", "6.jpg", "7.jpg", "8.jpg", "9.jpg" };
 
         var result = await _service.CreateHomeworkAsync(homework, images, null);
@@ -110,7 +108,7 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_SetsPendingStatus()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1, Grade = 3 };
+        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1 };
 
         var result = await _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
 
@@ -120,7 +118,7 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_SetsNewGuid()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1, Grade = 3 };
+        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1 };
 
         var result = await _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
 
@@ -132,7 +130,7 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_CreatesProcessLog()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1, Grade = 3 };
+        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1 };
 
         await _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
 
@@ -144,21 +142,20 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_MultipleValidationErrors_ThrowsWithAllErrors()
     {
-        var homework = new HomeworkModel { StudentId = "", Subject = 10, Grade = 13 };
+        var homework = new HomeworkModel { StudentId = "", Subject = 10 };
 
         var act = () => _service.CreateHomeworkAsync(homework, null, null);
 
         var exception = await act.Should().ThrowAsync<HomeworkValidationException>();
         exception.Which.Message.Should().Contain("缺少学生ID");
         exception.Which.Message.Should().Contain("学科值无效");
-        exception.Which.Message.Should().Contain("年级值无效");
         exception.Which.Message.Should().Contain("图片和备注不能同时为空");
     }
 
     [Fact]
     public async Task CreateHomeworkAsync_NegativeSubject_ThrowsValidationException()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = -1, Grade = 3 };
+        var homework = new HomeworkModel { StudentId = "student-1", Subject = -1 };
 
         var act = () => _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
 
@@ -166,22 +163,12 @@ public class HomeworkDomainServiceAdditionalTests
             .WithMessage("*学科值无效*");
     }
 
-    [Fact]
-    public async Task CreateHomeworkAsync_NegativeGrade_ThrowsValidationException()
-    {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1, Grade = -1 };
-
-        var act = () => _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
-
-        await act.Should().ThrowAsync<HomeworkValidationException>()
-            .WithMessage("*年级值无效*");
-    }
 
     [Fact]
     public async Task UpdateHomeworkAsync_WithDetailUpdate_UpdatesBoth()
     {
         var homeworkId = Guid.NewGuid();
-        var homework = new HomeworkModel { Id = homeworkId, StudentId = "student-1", Subject = 1, Grade = 3 };
+        var homework = new HomeworkModel { Id = homeworkId, StudentId = "student-1", Subject = 1 };
         var detail = new HomeworkDetailModel { HomeworkId = homeworkId, ImagePaths = new List<string>(), Comments = "original" };
 
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
@@ -243,7 +230,7 @@ public class HomeworkDomainServiceAdditionalTests
     public async Task GetHomeworkAsync_WithDetail_ReturnsBoth()
     {
         var homeworkId = Guid.NewGuid();
-        var homework = new HomeworkModel { Id = homeworkId, StudentId = "student-1", Subject = 2, Grade = 5 };
+        var homework = new HomeworkModel { Id = homeworkId, StudentId = "student-1", Subject = 2 };
         var detail = new HomeworkDetailModel { HomeworkId = homeworkId, Comments = "Some comments", ImagePaths = new List<string> { "1.jpg" } };
 
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
@@ -275,34 +262,34 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task GetHomeworkListAsync_InvalidPageDefaultsTo1()
     {
-        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 1, 3, 0, 1, 10))
+        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 3, 0, 1, 10))
             .ReturnsAsync((new List<HomeworkModel>(), 0));
 
-        await _service.GetHomeworkListAsync("student-1", 1, 3, 0, 0, 10);
+        await _service.GetHomeworkListAsync("student-1", 3, 0, 0, 10);
 
-        _mockHomeworkRepo.Verify(x => x.GetListAsync("student-1", 1, 3, 0, 1, 10), Times.Once);
+        _mockHomeworkRepo.Verify(x => x.GetListAsync("student-1", 3, 0, 1, 10), Times.Once);
     }
 
     [Fact]
     public async Task GetHomeworkListAsync_InvalidSizeDefaultsTo10()
     {
-        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 1, 3, 0, 1, 10))
+        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 3, 0, 1, 10))
             .ReturnsAsync((new List<HomeworkModel>(), 0));
 
-        await _service.GetHomeworkListAsync("student-1", 1, 3, 0, 1, 0);
+        await _service.GetHomeworkListAsync("student-1", 3, 0, 1, 0);
 
-        _mockHomeworkRepo.Verify(x => x.GetListAsync("student-1", 1, 3, 0, 1, 10), Times.Once);
+        _mockHomeworkRepo.Verify(x => x.GetListAsync("student-1", 3, 0, 1, 10), Times.Once);
     }
 
     [Fact]
     public async Task GetHomeworkListAsync_SizeOver100_CappedTo100()
     {
-        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 1, 3, 0, 1, 100))
+        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 3, 0, 1, 100))
             .ReturnsAsync((new List<HomeworkModel>(), 0));
 
-        await _service.GetHomeworkListAsync("student-1", 1, 3, 0, 1, 200);
+        await _service.GetHomeworkListAsync("student-1", 3, 0, 1, 200);
 
-        _mockHomeworkRepo.Verify(x => x.GetListAsync("student-1", 1, 3, 0, 1, 100), Times.Once);
+        _mockHomeworkRepo.Verify(x => x.GetListAsync("student-1", 3, 0, 1, 100), Times.Once);
     }
 
     [Fact]

@@ -65,7 +65,7 @@
 |-----|------|
 | NFR-01 | 图片上传不在本任务创建流程内；学生端的打卡提交走 /api/student/homework/{id}/daily-submit |
 | NFR-02 | 学科选择器：教师仅 1 学科时不展示；多学科时必选 |
-| NFR-03 | 年级不填（学生自身年级已具备；任务不需要）|
+| NFR-03 | 无年级字段（作业模型已去掉 grade 列，见 homework 服务 database/tables/homework.md）|
 | NFR-04 | 天数/窗口/日期/评分模式仅在"打卡任务"类型时展示（条件渲染）|
 | NFR-05 | 多选学生后点"提交"，逐人显示创建结果（成功/失败 + homework_id）|
 | NFR-06 | 错误响应走 homework 服务 HOMEWORK_* 错误码；前端 toast/message 展示文案 |

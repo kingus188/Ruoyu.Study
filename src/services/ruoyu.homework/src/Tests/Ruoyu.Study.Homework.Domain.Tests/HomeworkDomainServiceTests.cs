@@ -45,8 +45,7 @@ public class HomeworkDomainServiceTests
         var homework = new HomeworkModel
         {
             StudentId = "student-1",
-            Subject = 1,
-            Grade = 3
+            Subject = 1
         };
         var imagePaths = new List<string> { "img1.jpg", "img2.jpg" };
 
@@ -69,8 +68,7 @@ public class HomeworkDomainServiceTests
     {
         var homework = new HomeworkModel
         {
-            Subject = 1,
-            Grade = 3
+            Subject = 1
         };
 
         var act = () => _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
@@ -85,8 +83,7 @@ public class HomeworkDomainServiceTests
         var homework = new HomeworkModel
         {
             StudentId = "student-1",
-            Subject = 10,
-            Grade = 3
+            Subject = 10
         };
 
         var act = () => _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
@@ -95,21 +92,6 @@ public class HomeworkDomainServiceTests
             .WithMessage("*学科值无效*");
     }
 
-    [Fact]
-    public async Task CreateHomeworkAsync_WithInvalidGrade_ShouldThrow()
-    {
-        var homework = new HomeworkModel
-        {
-            StudentId = "student-1",
-            Subject = 1,
-            Grade = 13
-        };
-
-        var act = () => _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
-
-        await act.Should().ThrowAsync<HomeworkValidationException>()
-            .WithMessage("*年级值无效*");
-    }
 
     [Fact]
     public async Task CreateHomeworkAsync_WithoutImagesAndComments_ShouldThrow()
@@ -117,8 +99,7 @@ public class HomeworkDomainServiceTests
         var homework = new HomeworkModel
         {
             StudentId = "student-1",
-            Subject = 1,
-            Grade = 3
+            Subject = 1
         };
 
         var act = () => _service.CreateHomeworkAsync(homework, null, null);
@@ -133,8 +114,7 @@ public class HomeworkDomainServiceTests
         var homework = new HomeworkModel
         {
             StudentId = "student-1",
-            Subject = 1,
-            Grade = 3
+            Subject = 1
         };
         var imagePaths = new List<string> { "1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg", "6.jpg", "7.jpg", "8.jpg", "9.jpg", "10.jpg" };
 
@@ -323,10 +303,10 @@ public class HomeworkDomainServiceTests
         {
             new() { Id = Guid.NewGuid(), StudentId = "student-1" }
         };
-        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 1, 3, 0, 1, 10))
+        _mockHomeworkRepo.Setup(x => x.GetListAsync("student-1", 3, 0, 1, 10))
             .ReturnsAsync((expectedItems, 1));
 
-        var result = await _service.GetHomeworkListAsync("student-1", 1, 3, 0, 1, 10);
+        var result = await _service.GetHomeworkListAsync("student-1", 3, 0, 1, 10);
 
         result.Items.Should().HaveCount(1);
         result.TotalCount.Should().Be(1);

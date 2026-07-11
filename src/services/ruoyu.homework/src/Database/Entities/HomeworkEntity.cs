@@ -19,9 +19,6 @@ public class HomeworkEntity
     [Column("subject")]
     public int Subject { get; set; }
 
-    [Column("grade")]
-    public int Grade { get; set; }
-
     [Column("title")]
     [MaxLength(200)]
     public string? Title { get; set; }

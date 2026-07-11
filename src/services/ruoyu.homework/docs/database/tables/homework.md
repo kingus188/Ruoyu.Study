@@ -15,7 +15,6 @@ CREATE TABLE IF NOT EXISTS homework (
     id              UUID NOT NULL,
     student_id      VARCHAR(36) NOT NULL,
     subject         INT NOT NULL,
-    grade           INT NOT NULL,
     title           VARCHAR(200) NULL,
     status          INT NOT NULL,
     deadline        TIMESTAMPTZ NULL,
@@ -46,7 +45,6 @@ CREATE INDEX IF NOT EXISTS IX_homework_teacher_id ON homework (teacher_id);
 | `id` | UUID | PK | 主键 |
 | `student_id` | VARCHAR(36) | NOT NULL | 学生 ID |
 | `subject` | INT | NOT NULL | 学科代码（0-9） |
-| `grade` | INT | NOT NULL | 年级代码（0-12） |
 | `title` | VARCHAR(200) | NULL | 作业标题 |
 | `status` | INT | NOT NULL | 状态：0=Unspecified, 1=Pending, 2=Submitted, 3=Reviewed |
 | `deadline` | TIMESTAMPTZ | NULL | 截止时间（Normal 类型使用） |
@@ -78,7 +76,7 @@ CREATE INDEX IF NOT EXISTS IX_homework_teacher_id ON homework (teacher_id);
 | 索引名 | 列 | 用途 |
 |--------|-----|------|
 | `IX_homework_student_id` | `student_id` | 按学生查询 |
-| `IX_homework_student_id_subject_grade_status` | `student_id, subject, grade, status` | 复合查询 |
+| `IX_homework_student_id_subject_status` | `student_id, subject, status` | 复合查询 |
 | `IX_homework_status` | `status` | 按状态查询 |
 | `IX_homework_created_at` | `created_at` | 按时间排序 |
 | `IX_homework_homework_type` | `homework_type` | 按类型过滤 |
