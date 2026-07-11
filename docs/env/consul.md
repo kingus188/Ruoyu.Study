@@ -130,8 +130,9 @@
 > **使用方式**：`config/server.json` 是 Consul Agent 的最终启动配置文件，`start.sh` 直接挂载它到容器内
 > `/consul/config/server.json`。脚本不再生成 token，也不再复制模板文件。
 >
-> **人工配置项**：启用 ACL 时，需手工填写 `acl.tokens.agent`。建议使用不可预测的高熵随机值，
-> 至少 128 bit；可直接使用 UUID v4 作为最小样例，或使用更长的 32~64 位十六进制随机串。
+> **人工配置项**：启用 ACL 时，需手工填写 `acl.tokens.initial_management`，用于用已知值完成 ACL bootstrap。
+> 当前这个单节点本地环境里，`acl.tokens.agent` 也直接复用同一个值，避免再额外创建第二个 token。
+> 建议使用不可预测的高熵随机值，至少 128 bit；可直接使用 UUID v4 作为最小样例，或使用更长的 32~64 位十六进制随机串。
 > 样例：`8f3b9d8e-6c4d-4f77-9c9a-2f0d5a7f8b31`
 >
 > **职责边界**：`config/server.json` 仅承载 Consul Agent 自身启动参数（如 datacenter、ACL、bind_addr），
@@ -153,7 +154,8 @@
     "default_policy": "deny",
     "enable_token_persistence": true,
     "tokens": {
-      "agent": "8f3b9d8e-6c4d-4f77-9c9a-2f0d5a7f8b31"
+      "agent": "8f3b9d8e-6c4d-4f77-9c9a-2f0d5a7f8b31",
+      "initial_management": "8f3b9d8e-6c4d-4f77-9c9a-2f0d5a7f8b31"
     }
   }
 }
@@ -179,7 +181,8 @@ script/env-script/06-consul/
 
 - **端口配置**：仅支持通过 `CONSUL_PORT` 覆盖宿主机暴露端口，地址固定为 `localhost`
 - **配置文件读取**：直接读取 `config/server.json`
-- **ACL token 读取**：从 `config/server.json` 的 `acl.tokens.agent` 中提取，并用于 KV 导入请求头
+- **ACL bootstrap token 读取**：从 `config/server.json` 的 `acl.tokens.initial_management` 中提取，并用于 KV 导入请求头
+- **Agent token 用途**：`acl.tokens.agent` 只给 Consul Agent 自己做内部操作；不能替代 ACL bootstrap token
 - **数据目录**：Consul Raft 数据写入 `data/`
 - **容器配置挂载**：以单文件方式挂载 `config/server.json` 到 `/consul/config/server.json`
 - **镜像版本**：固定使用 `hashicorp/consul:2.0.0`，既然已经正式发布稳定版，就直接跟进当前最新稳定大版本
@@ -193,7 +196,7 @@ script/env-script/06-consul/
 ```bash
 # 核心逻辑（简化版，完整实现见 start.sh）
 CONSUL_PORT="${CONSUL_PORT:-8500}"
-CONSUL_AGENT_TOKEN="$(sed -n 's/.*"agent"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$CONFIG_FILE" | head -n 1)"
+CONSUL_HTTP_TOKEN="$(sed -n 's/.*"initial_management"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$CONFIG_FILE" | head -n 1)"
 docker run -d ... -p "${CONSUL_PORT}:8500" -v "$CONFIG_FILE:/consul/config/server.json" ...
 wait_for_consul_ready
 seed_kv_if_absent

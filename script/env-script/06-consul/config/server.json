@@ -13,7 +13,8 @@
     "default_policy": "deny",
     "enable_token_persistence": true,
     "tokens": {
-      "agent": "8f3b9d8e-6c4d-4f77-9c9a-2f0d5a7f8b31"
+      "agent": "8f3b9d8e-6c4d-4f77-9c9a-2f0d5a7f8b31",
+      "initial_management": "8f3b9d8e-6c4d-4f77-9c9a-2f0d5a7f8b31"
     }
   }
 }

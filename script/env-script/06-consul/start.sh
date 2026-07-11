@@ -5,6 +5,7 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 IMAGE="hashicorp/consul:2.0.0"
 CONTAINER_NAME="ruoyu-consul"
 CONSUL_PORT="8500"
+
 wait_for_consul_ready() {
   local max_attempts=30
   local attempt=1
@@ -21,15 +22,15 @@ wait_for_consul_ready() {
   exit 1
 }
 
-load_consul_agent_token() {
+load_consul_http_token() {
   if [ ! -f "${SCRIPT_DIR}/config/server.json" ]; then
     echo "[ERROR] Missing config file: ${SCRIPT_DIR}/config/server.json"
     exit 1
   fi
 
-  CONSUL_AGENT_TOKEN="$(sed -n 's/.*"agent"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${SCRIPT_DIR}/config/server.json" | head -n 1)"
-  if [ -z "${CONSUL_AGENT_TOKEN}" ]; then
-    echo "[ERROR] Missing acl.tokens.agent in ${SCRIPT_DIR}/config/server.json"
+  CONSUL_HTTP_TOKEN="$(sed -n 's/.*"initial_management"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "${SCRIPT_DIR}/config/server.json" | head -n 1)"
+  if [ -z "${CONSUL_HTTP_TOKEN}" ]; then
+    echo "[ERROR] Missing acl.tokens.initial_management in ${SCRIPT_DIR}/config/server.json"
     exit 1
   fi
 }
@@ -47,10 +48,10 @@ seed_kv_if_absent() {
     file_name="$(basename "$file_path")"
     key="config/ruoyu/${file_name}"
 
-    if curl -sf "http://localhost:${CONSUL_PORT}/v1/kv/${key}" -H "X-Consul-Token: ${CONSUL_AGENT_TOKEN}" >/dev/null 2>&1; then
+    if curl -sf "http://localhost:${CONSUL_PORT}/v1/kv/${key}" -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" >/dev/null 2>&1; then
       echo "[SKIP] ${key} (already exists)"
     else
-      curl -s -X PUT "http://localhost:${CONSUL_PORT}/v1/kv/${key}" -H "X-Consul-Token: ${CONSUL_AGENT_TOKEN}" --data-binary "@${file_path}" >/dev/null
+      curl -fsS -X PUT "http://localhost:${CONSUL_PORT}/v1/kv/${key}" -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" --data-binary "@${file_path}" >/dev/null
       echo "[PUT]  ${key}"
     fi
   done
@@ -67,7 +68,7 @@ if [ -n "$(docker ps -aq --filter "name=^/${CONTAINER_NAME}$")" ]; then
   docker rm "$CONTAINER_NAME"
 fi
 
-load_consul_agent_token
+load_consul_http_token
 
 docker run -d \
   --name "$CONTAINER_NAME" \
