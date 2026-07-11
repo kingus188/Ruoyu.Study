@@ -1,6 +1,8 @@
 {
+  "__comment": "Shared Serilog baseline. Use this file only for cross-project logging defaults.",
   "Serilog": {
     "MinimumLevel": {
+      "__comment": "Default applies to all logs. Override narrows noisy framework categories.",
       "Default": "Information",
       "Override": {
         "Microsoft.AspNetCore": "Warning",

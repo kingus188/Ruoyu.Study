@@ -166,7 +166,6 @@ script/env-script/06-consul/
 ├── config/
 │   ├── server.json                 ← Consul Agent 最终配置（人工维护）
 │   └── kv/
-│       ├── feature-flags.json                         ← 写入 config/ruoyu/feature-flags.json
 │       ├── serilog.json                               ← 写入 config/ruoyu/serilog.json
 │       ├── infrastructure.json                        ← 写入 config/ruoyu/infrastructure.json
 │       └── service-endpoints.json                     ← 写入 config/ruoyu/service-endpoints.json
@@ -186,6 +185,7 @@ script/env-script/06-consul/
 - **KV 自动导入**：Consul 启动就绪后，`start.sh` 自动遍历 `config/kv/`，按文件名规则导入缺失的 key：
 - `{FileName}.json` → `config/ruoyu/{FileName}.json`
 - **Value 约定**：每个 JSON 文件直接保存“最终配置节”的根对象；运行时按 JSON 实际键展开，不再依赖文件名推导配置节名称
+- **注释约定**：`config/kv/*.json` 必须写清楚人工可读注释；普通 JSON 注释不合法，因此统一使用保留字段 `__comment`，运行时必须忽略该字段
 - **后续使用**：其他服务仍通过 `CONSUL_TOKEN` 使用同一个 ACL token
 
 ```bash
@@ -206,7 +206,6 @@ seed_kv_if_absent
 consul/
 ├── config/
 │   └── ruoyu/                          ← Ruoyu 项目根命名空间
-│       ├── feature-flags.json          ← 功能开关
 │       ├── serilog.json                ← 日志最小级别 / Override
 │       ├── infrastructure.json         ← 共享基础设施地址（PostgreSql/Loki 等）
 │       └── service-endpoints.json      ← 跨服务共享入口地址 / Audience / RequireHttpsMetadata
@@ -224,8 +223,9 @@ consul/
 |------|------|------|
 | 命名空间固定 | `config/ruoyu/` 为全局前缀，避免未来与其他项目混用 | `config/ruoyu/...` |
 | 单层共享 | 所有共享配置统一落在 `config/ruoyu/`，不再拆层，也不再按环境加目录 | `config/ruoyu/infrastructure.json` |
-| 文件名有语义 | 一个文件一个主题，不混合 | `infrastructure.json` / `feature-flags.json` |
+| 文件名有语义 | 一个文件一个主题，不混合 | `infrastructure.json` / `service-endpoints.json` |
 | Value 格式 | JSON 字符串，且根对象直接使用真实配置键 | `{"Loki":{"Uri":"http://ruoyu-loki:3100"}}` |
+| 注释字段保留字 | `__comment` 只用于人工说明，消费者必须忽略 | `{"__comment":"Shared PostgreSQL and Loki settings"}` |
 
 ## 6. 服务注册规范
 
@@ -346,7 +346,7 @@ start-api.sh
 └── 共享基础设施配置 → 迁移到 Consul KV；项目独有配置 → 留在各自脚本
 ```
 
-**收益**：共享基础设施地址、共享服务入口、全局开关等从脚本抽离到 Consul；新增配置优先改 Consul KV，不动服务脚本。
+**收益**：共享基础设施地址、共享服务入口等从脚本抽离到 Consul；新增共享配置优先改 Consul KV，不动服务脚本。
 
 ### 8.3 启动时序
 
@@ -383,7 +383,7 @@ start-api.sh
 | **所有服务** | `LOKI_URI` / Loki 地址 | `config/ruoyu/infrastructure.json` | P0 |
 | **使用 PostgreSQL 的服务** | DB Host / Port / Username / Password | `config/ruoyu/infrastructure.json` | P0 |
 | **Identity** | `Database:Provider` / `Database:Name` | `src/services/QuantumZhou.Identity/start.sh` | P0 |
-| **Identity** | `FeatureFlags` appsettings | `config/ruoyu/feature-flags.json` | P1 |
+| **Identity** | `FeatureFlags` | `src/services/QuantumZhou.Identity/backend/Host/appsettings.json` | P1 |
 | **所有服务** | 统一日志最小级别 / Override | `config/ruoyu/serilog.json` | P0 |
 | **多个消费方** | `DocLibrary__Url` / `StudentLearningService__*` 等共享下游入口 | `config/ruoyu/service-endpoints.json` | P1 |
 | **单服务专属策略** | 仅某服务自身使用的业务策略 | 各自项目脚本 / 项目配置文件 | P2 |
@@ -402,7 +402,7 @@ start-api.sh
 
 | 安全措施 | 说明 |
 |---------|------|
-| **Identity 业务配置进 KV** | `Database:Provider`、`Database:Name`、`PostgreSql:*`（含密码）、`Loki:Uri` 已迁入 Consul KV |
+| **Identity 业务配置留在项目内** | `Database:Provider`、`Database:Name`、`FeatureFlags` 等项目独有配置保留在服务自身配置中，不进入共享 KV |
 | **Consul ACL 启用** | `acl.enabled=true`，匿名 token 只读空，写操作需分配 token |
 | **ACL agent token 配置** | `config/server.json` 直接保存 `acl.tokens.agent`，由人工填写固定值。建议使用至少 128 bit 的高熵随机值，最小样例可用 UUID v4；`start.sh` 不再自动生成或持久化 token |
 | **服务端 ACL token 传递** | 业务服务只能通过部署侧显式传入 `CONSUL_TOKEN`。Identity 服务通过 `CONSUL_TOKEN` 环境变量读取 ACL token，`ConsulOptions.Bind()` 注入到 `Consul:Token` 配置节，Steeltoe 客户端自动绑定使用；只有 `script/env-script/06-consul/start.sh` 这种 Consul 自身脚本才允许读取 `config/server.json` 并携带 `X-Consul-Token` header |

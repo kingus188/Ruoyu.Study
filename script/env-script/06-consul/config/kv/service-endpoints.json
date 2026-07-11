@@ -1,5 +1,7 @@
 {
+  "__comment": "Shared service endpoints consumed by multiple services and portals.",
   "IdentityService": {
+    "__comment": "JWT issuer and audience settings used by downstream consumers.",
     "Authority": "http://ruoyu-identity:5002",
     "Audience": "QuantumZhou.microservices",
     "RequireHttpsMetadata": false

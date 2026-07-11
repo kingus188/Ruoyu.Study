@@ -1,8 +1,11 @@
 {
+  "__comment": "Shared infrastructure addresses and credentials used by multiple services.",
   "Loki": {
+    "__comment": "Central Loki endpoint for application log shipping.",
     "Uri": "http://ruoyu-loki:3100"
   },
   "PostgreSql": {
+    "__comment": "Shared PostgreSQL server connection info. Database name stays in each service.",
     "Host": "ruoyu-postgres",
     "Port": 5432,
     "Username": "postgres",
