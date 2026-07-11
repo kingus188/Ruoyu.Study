@@ -8,7 +8,7 @@ set -euo pipefail
 # - 启用 ACL（server.json.template 中 acl.enabled=true）时需要 agent token
 # - token 来源优先级：CONSUL_AGENT_TOKEN 环境变量 > 自动生成随机 UUID
 # - 运行时生成的配置文件存放在 runtime/consul/server.json（gitignored）
-# - 启动后输出 token 到控制台，提示用户保存（后续 seed 脚本 + Identity 服务需用此 token）
+# - 启动后输出 token 到控制台，提示用户保存（后续 seed-kv.sh + Identity 服务需用此 token）
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 IMAGE="hashicorp/consul:1.20"
@@ -68,7 +68,7 @@ if [ -z "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Consul Agent Token: ${CONSUL_AGENT_TOKEN}"
     echo "=========================================================="
     echo "请妥善保存此 token！后续操作需要："
-    echo "  1. seed-identity-kv.sh：export CONSUL_TOKEN=\${CONSUL_AGENT_TOKEN}"
+    echo "  1. seed-kv.sh：export CONSUL_TOKEN=\${CONSUL_AGENT_TOKEN}"
     echo "  2. Identity 服务：       export CONSUL_TOKEN=\${CONSUL_AGENT_TOKEN}"
     echo "=========================================================="
     echo ""

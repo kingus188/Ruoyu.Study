@@ -67,6 +67,7 @@ nul
 
 # Environment data directories (postgres, redis, seaweedfs, opensearch, qdrant)
 script/env-script/*/data/
+script/env-script/*/runtime/
 
 # Integration test runtime data
 tests/integration/data/

@@ -1,0 +1,5 @@
+{
+  "IdentityService": {
+    "Authority": "http://ruoyu-identity:5002"
+  }
+}

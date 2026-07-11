@@ -129,7 +129,10 @@
 
 > **安全说明**：ACL agent token 不硬编码在 git 中。`server.json.template` 使用占位符 `__CONSUL_AGENT_TOKEN__`，
 > `start.sh` 启动时从 `CONSUL_AGENT_TOKEN` 环境变量读取（或自动生成随机 UUID），通过 sed 替换占位符生成
-> 运行时配置文件 `runtime/consul/server.json`（gitignored）。
+> 运行时配置文件 `runtime/consul/server.json`（由仓库根目录 `.gitignore` 统一忽略）。
+>
+> **职责边界**：`server.json.template` 仅承载 Consul Agent 自身启动参数（如 datacenter、ACL、bind_addr），
+> 不承载业务服务的 KV 配置。业务 KV 仍需在 Consul 启动后通过 HTTP API / CLI / 通用导入脚本写入 `config/ruoyu/...`。
 
 ```json
 {
@@ -159,15 +162,16 @@
 script/env-script/06-consul/
 ├── config/
 │   └── consul/
-│       └── server.json.template   ← 模板文件（token 为占位符，提交到 git）
-├── runtime/                        ← 新增：运行时生成的配置（gitignored）
+│       ├── server.json.template   ← 模板文件（token 为占位符，提交到 git）
+│       └── kv/
+│           └── config/ruoyu/...   ← 版本化业务 KV 文件（JSON 内容 = 最终 value）
+├── runtime/                        ← 新增：运行时生成的配置（由仓库根目录 .gitignore 统一忽略）
 │   └── consul/
 │       └── server.json             ← 临时生成，不提交到 git
 ├── data/
 │   └── consul/                     ← Consul Raft 数据
 ├── start.sh
-├── seed-identity-kv.sh
-└── .gitignore                      ← 忽略 runtime/ 目录
+└── seed-kv.sh                      ← 通用 KV 导入脚本（遍历 config/consul/kv）
 ```
 
 ### 4.5 `script/env-script/06-consul/start.sh`
@@ -177,7 +181,7 @@ ACL token 动态注入逻辑：
 - **token 来源优先级**：`CONSUL_AGENT_TOKEN` 环境变量 > 自动生成随机 UUID（python3 / /dev/urandom）
 - **运行时配置生成**：`sed` 替换模板占位符 → `runtime/consul/server.json`
 - **容器挂载**：`runtime/consul` 目录挂载到容器 `/consul/config`
-- **token 输出**：启动后 echo 到控制台，提示用户保存（后续 seed 脚本 + Identity 服务需用此 token）
+- **token 输出**：启动后 echo 到控制台，提示用户保存（后续 `seed-kv.sh` + Identity 服务需用此 token）
 
 ```bash
 # 核心逻辑（简化版，完整实现见 start.sh）
@@ -201,8 +205,7 @@ consul/
 │   └── ruoyu/                          ← Ruoyu 项目根命名空间
 │       ├── _global/                    ← 全局共享（所有服务可读）
 │       │   ├── serilog.json            ← 日志配置覆盖
-│       │   ├── feature-flags.json      ← 功能开关
-│       │   └── grpc-settings.json      ← gRPC 全局策略（超时/重试）
+│       │   └── feature-flags.json      ← 功能开关
 │       │
 │       ├── QuantumZhou.Identity/       ← 服务级（按服务名分）
 │       │   ├── dev/                    ← 开发环境
@@ -419,11 +422,11 @@ start-api.sh
 |---------|------|
 | **密钥不进 KV** | `RSA_MASTER_KEY`、`DB_PASSWORD`、AppSecret 仍只走 `-e` 环境变量 |
 | **Consul ACL 启用** | `acl.enabled=true`，匿名 token 只读空，写操作需分配 token |
-| **ACL agent token 动态注入** | `server.json.template` 使用占位符 `__CONSUL_AGENT_TOKEN__`，`start.sh` 启动时从 `CONSUL_AGENT_TOKEN` 环境变量读取（或自动生成随机 UUID），通过 sed 生成运行时配置（`runtime/consul/server.json`，gitignored）。token 不硬编码在 git 中 |
-| **服务端 ACL token 传递** | Identity 服务通过 `CONSUL_TOKEN` 环境变量读取 ACL token，`ConsulOptions.Bind()` 注入到 `Consul:Token` 配置节，Steeltoe 客户端自动绑定使用。seed 脚本通过 `CONSUL_TOKEN` 环境变量携带 `X-Consul-Token` header |
+| **ACL agent token 动态注入** | `server.json.template` 使用占位符 `__CONSUL_AGENT_TOKEN__`，`start.sh` 启动时从 `CONSUL_AGENT_TOKEN` 环境变量读取（或自动生成随机 UUID），通过 sed 生成运行时配置（`runtime/consul/server.json`，由仓库根目录 `.gitignore` 统一忽略）。token 不硬编码在 git 中 |
+| **服务端 ACL token 传递** | Identity 服务通过 `CONSUL_TOKEN` 环境变量读取 ACL token，`ConsulOptions.Bind()` 注入到 `Consul:Token` 配置节，Steeltoe 客户端自动绑定使用。`seed-kv.sh` 通过 `CONSUL_TOKEN` 环境变量携带 `X-Consul-Token` header |
 | **Consul 8500 端口不暴露公网** | 仅映射到宿主机 localhost，不绑定 0.0.0.0:8500 到公网网卡 |
 | **KV 写权限 token 分级** | 管理员 token（全读写）、部署 token（写）、服务 token（读自己的命名空间） |
-| **运行时配置隔离** | `runtime/` 目录通过 `.gitignore` 隔离，含动态生成 token 的配置文件不提交到 git |
+| **运行时配置隔离** | `runtime/` 目录通过仓库根目录 `.gitignore` 统一隔离，含动态生成 token 的配置文件不提交到 git |
 
 ## 11. 回滚预案
 
@@ -440,7 +443,7 @@ start-api.sh
 | # | 验证项 | 验证方法 | 期望结果 | 当前阶段 |
 |---|-------|---------|---------|---------|
 | V1 | Consul 容器可启动 | `docker run` 查看日志，访问 `http://localhost:8500` | UI 正常，无报错 | ✅ |
-| V2 | KV 读写 | `consul kv put config/ruoyu/_global/test hello` → `consul kv get ...` | 写入读取一致 | ⚠️ 手动 KV 读写可用（Consul 内置），但应用层不自动加载 KV 到 IConfiguration |
+| V2 | KV 读写 | 运行 `script/env-script/06-consul/seed-kv.sh` 或手动 `consul kv put config/ruoyu/_global/test hello` → `consul kv get ...` | 写入读取一致 | ⚠️ KV 导入可用，但应用层不自动加载 KV 到 IConfiguration |
 | V3 | 服务注册成功 | 启动 Identity，查看 Consul UI Services | `ruoyu-identity` 出现在列表 | ✅（CONSUL_MODE=On 时） |
 | V4 | 服务发现查询 | `dig @ruoyu-consul -p 8600 ruoyu-identity.service.consul` | 返回容器 IP | ✅ |
 | V5 | 配置热更新 | 修改 Consul KV 中的功能标志 → 观察服务行为变化 | 无需重启服务，行为即时变化 | ❌ 暂未支持（KV 加载未实现） |
