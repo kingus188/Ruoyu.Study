@@ -1,14 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Ruoyu.Study.PortalAuthBff.Shared.Http;
+using WebApi.Services;
 
 namespace WebApi.Controllers;
 
 /// <summary>
-/// Student BFF proxy for Normal homework endpoints (homework:5009/api/homework/*).
-/// All methods [Authorize]; JwtForwardingHandler propagates the caller's token.
-/// Body/query are forwarded verbatim — studentId is passed by frontend (JWT has no
-/// student_id claim; one parent may have multiple students).
+/// 学生 BFF 代理 — Normal homework 端点（homework:5009/api/homework/*）。
+/// 全部 [Authorize]，BFF 是唯一鉴权边界。不透传 JWT，body/query 原样转发。
+/// studentId 由前端传（JWT 无 student_id claim，家长可有多学生）。
 /// </summary>
 [ApiController]
 [Authorize]
@@ -24,24 +23,28 @@ public class HomeworkController : ControllerBase
         _logger = logger;
     }
 
-    // 2. GET /api/homework/{id} — homework detail (studentId passed via query)
+    // 2. GET /api/homework/{id} — 作业详情（studentId 通过 query 传递）
     [HttpGet("{id:guid}")]
-    public Task<IActionResult> Get(Guid id, CancellationToken ct) =>
-        Proxy("GET", $"homework/{id}", ct);
-
-    // 3. GET /api/homework — list (studentId/subject/status/page/size via query)
-    [HttpGet]
-    public Task<IActionResult> List(CancellationToken ct) =>
-        Proxy("GET", "homework", ct);
-
-    // 6. POST /api/homework/{id}/submit — student submit homework
-    [HttpPost("{id:guid}/submit")]
-    public Task<IActionResult> Submit(Guid id, CancellationToken ct) =>
-        Proxy("POST", $"homework/{id}/submit", ct);
-
-    private async Task<IActionResult> Proxy(string method, string path, CancellationToken ct)
+    public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
-        var result = await _proxy.ForwardAsync(method, path, ct);
-        return result.ToActionResult();
+        var response = await _proxy.ForwardAsync("GET", $"homework/{id}", null, ct);
+        return await HomeworkProxyService.ToActionResultAsync(response);
+    }
+
+    // 3. GET /api/homework — 列表查询（studentId/subject/status/page/size 通过 query 传递）
+    [HttpGet]
+    public async Task<IActionResult> List(CancellationToken ct)
+    {
+        var response = await _proxy.ForwardAsync("GET", "homework", null, ct);
+        return await HomeworkProxyService.ToActionResultAsync(response);
+    }
+
+    // 6. POST /api/homework/{id}/submit — 学生提交作业
+    [HttpPost("{id:guid}/submit")]
+    public async Task<IActionResult> Submit(Guid id, CancellationToken ct)
+    {
+        var content = await _proxy.ReadBodyAsContentAsync(ct);
+        var response = await _proxy.ForwardAsync("POST", $"homework/{id}/submit", content, ct);
+        return await HomeworkProxyService.ToActionResultAsync(response);
     }
 }
