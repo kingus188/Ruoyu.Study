@@ -388,7 +388,7 @@ start.sh
 | 服务 | 当前配置位置 | 迁移目标 KV 路径 | 优先级 |
 |------|------------|-----------------|--------|
 | **所有服务 / 门户** | `IdentityService__Authority` env / appsettings | `config/ruoyu/service-endpoints.json` | P0 |
-| **多个消费方** | `StudentLearningService__GrpcUrl` 等共享下游入口 | `config/ruoyu/service-endpoints.json` | P0 |
+| **多个消费方** | `StudentService__GrpcUrl` 等共享下游入口 | `config/ruoyu/service-endpoints.json` | P0 |
 | **所有服务** | `Loki:Uri` / Loki 地址 | `config/ruoyu/infrastructure.json` | P0 |
 | **使用 PostgreSQL 的服务** | DB Host / Port / Username / Password | `config/ruoyu/infrastructure.json` | P0 |
 | **多个服务** | `Oss__*` / S3 兼容 OSS 地址与凭证 | `config/ruoyu/infrastructure.json` | P0 |

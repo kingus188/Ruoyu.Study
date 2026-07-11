@@ -6,7 +6,7 @@
     "Audience": "QuantumZhou.microservices",
     "RequireHttpsMetadata": false
   },
-  "StudentLearningService": {
+  "StudentService": {
     "__comment": "Shared gRPC endpoint consumed by mistake polling and review flow.",
     "GrpcUrl": "http://ruoyu-student:5005"
   }
