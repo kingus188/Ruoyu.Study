@@ -161,6 +161,8 @@ gRPC proto 文件在迁移完成后删除；迁移窗口期保留，见 ADR-003�
 
 响应：`[{ "homework_id": "uuid" }]`（每个 student 一行 homework）
 
+> **teacher_id 来源**：由后端 endpoint 从 JWT claim（`ClaimTypes.NameIdentifier` / `sub`）解析，前端 body 不再传递 `teacher_id`。若旧客户端仍在 body 中传 `teacher_id`，则作为 fallback（仅在 claim 缺失时使用）。
+
 #### DailySubmit（body）
 
 ```json
@@ -224,7 +226,7 @@ gRPC proto 文件在迁移完成后删除；迁移窗口期保留，见 ADR-003�
 |------|-----------|---------|
 | 400 | `HOMEWORK_STUDENT_IDS_REQUIRED` | 创建时 student_id(s) 为空 |
 | 400 | `HOMEWORK_INVALID_SUBJECT` | subject 越界（<0 或 >9）|
-| 400 | `HOMEWORK_IMAGE_OR_COMMENT_REQUIRED` | 提交时 image+备注同时为空 |
+| 400 | `HOMEWORK_IMAGE_OR_COMMENT_REQUIRED` | **学生提交时** image+备注同时为空（创建 Normal 作业不再触发）|
 | 400 | `HOMEWORK_INVALID_PERIOD_DAYS` | periodDays <= 0 |
 | 400 | `HOMEWORK_INVALID_WINDOW_DAYS` | windowDays < periodDays |
 | 400 | `HOMEWORK_NOT_PERIODIC` | DailySubmit 作业类型不是 PeriodicCheckIn |
@@ -251,5 +253,5 @@ gRPC proto 文件在迁移完成后删除；迁移窗口期保留，见 ADR-003�
 
 - **主库**：homework / homework_detail / homework_daily_submission / homework_process_log 表（SQLite）
 - **图片**：SeaweedFS via S3OssService，路径落 `uploads/` 或 `uploads/homework_daily/{homework_id}/{student_id}/{date}/`
-- **师生关系**：不建新关系表；teacher_id 由 JWT claim + TeacherPortalStudentContext 提供
-- **身份校验**：HTTP 网关层（禁止重复实现 gRPC 拦截器）
+- **师生关系**：不建新关系表；teacher_id 由 JWT claim（`ClaimTypes.NameIdentifier` / `sub`）在后端 endpoint 层解析，前端不传递
+- **身份校验**：HTTP 端点启用 JWT Bearer 认证（`AddRuoyuJwtBearer`），所有 `/api/admin/homework/*` 和 `/api/student/homework/*` 端点需 `[Authorize]`

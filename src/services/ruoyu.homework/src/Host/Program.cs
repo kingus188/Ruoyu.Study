@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Ruoyu.Study.Common.Authentication;
 using Ruoyu.Study.Homework.Database;
 using Ruoyu.Study.Homework.Database.Repositories;
 using Ruoyu.Study.Homework.Domain.Repositories;
@@ -48,6 +49,9 @@ builder.Services.AddScoped<IHomeworkDailySubmissionRepository, HomeworkDailySubm
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<HomeworkDomainService>();
 
+// JWT 认证：复用 Ruoyu.Study.Common 的共享配置（OIDC discovery + JWKS）
+builder.Services.AddRuoyuJwtBearer(builder.Configuration);
+
 var app = builder.Build();
 
 app.Logger.LogInformation("Homework Service starting");
@@ -68,6 +72,9 @@ using (var scope = app.Services.CreateScope())
     var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
     await DatabaseInitializer.InitializeAsync(dbContext, loggerFactory);
 }
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapGrpcService<HomeworkServiceImpl>(); // deprecated: gRPC 迁移窗口期保留（ADR-003 C5）
 app.MapNormalHttpEndpoints();

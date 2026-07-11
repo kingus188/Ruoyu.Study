@@ -142,14 +142,14 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_MultipleValidationErrors_ThrowsWithAllErrors()
     {
-        var homework = new HomeworkModel { StudentId = "", Subject = 10 };
+        // Fix: Normal 类型不再校验 images/comments，仅校验 studentId 和 subject
+        var homework = new HomeworkModel { StudentId = "", Subject = 10, HomeworkType = HomeworkTypeConstants.Normal };
 
         var act = () => _service.CreateHomeworkAsync(homework, null, null);
 
         var exception = await act.Should().ThrowAsync<HomeworkValidationException>();
         exception.Which.Message.Should().Contain("缺少学生ID");
         exception.Which.Message.Should().Contain("学科值无效");
-        exception.Which.Message.Should().Contain("图片和备注不能同时为空");
     }
 
     [Fact]

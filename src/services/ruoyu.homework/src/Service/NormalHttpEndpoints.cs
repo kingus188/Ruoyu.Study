@@ -44,10 +44,8 @@ public static partial class NormalHttpEndpoints
         if (request.Subject < 0 || request.Subject > 9)
             return HomeworkHttpResponse.BadRequest("HOMEWORK_INVALID_SUBJECT", "学科值无效（有效范围：0-9）");
 
-        var hasImages = request.ImagePaths is { Count: > 0 };
-        var hasComments = !string.IsNullOrWhiteSpace(request.Comments);
-        if (!hasImages && !hasComments)
-            return HomeworkHttpResponse.BadRequest("HOMEWORK_IMAGE_OR_COMMENT_REQUIRED", "作业图片和备注不能同时为空，至少需要提供一项");
+        // Fix: Normal 类型作业不再强制要求 images/comments（教师创建任务时标题+截止日期即可，
+        // 学生后续提交时才需要图片）。DomainService.CreateHomeworkAsync 内部对 Normal 类型也跳过此校验。
 
         var homework = new HomeworkModel
         {
@@ -62,7 +60,7 @@ public static partial class NormalHttpEndpoints
         {
             var (created, _) = await service.CreateHomeworkAsync(
                 homework,
-                hasImages ? request.ImagePaths : null,
+                request.ImagePaths,
                 request.Comments);
 
             return HomeworkHttpResponse.Ok(new { homework_id = created.Id.ToString() });

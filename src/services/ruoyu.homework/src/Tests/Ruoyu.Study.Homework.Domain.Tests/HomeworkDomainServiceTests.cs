@@ -94,18 +94,20 @@ public class HomeworkDomainServiceTests
 
 
     [Fact]
-    public async Task CreateHomeworkAsync_WithoutImagesAndComments_ShouldThrow()
+    public async Task CreateHomeworkAsync_WithoutImagesAndComments_SucceedsForNormalType()
     {
+        // Fix: Normal 类型作业不再强制 images/comments（教师创建任务时标题+截止日期即可）
         var homework = new HomeworkModel
         {
             StudentId = "student-1",
-            Subject = 1
+            Subject = 1,
+            HomeworkType = HomeworkTypeConstants.Normal
         };
 
-        var act = () => _service.CreateHomeworkAsync(homework, null, null);
+        var result = await _service.CreateHomeworkAsync(homework, null, null);
 
-        await act.Should().ThrowAsync<HomeworkValidationException>()
-            .WithMessage("*图片和备注不能同时为空*");
+        result.homework.Should().NotBeNull();
+        result.homework.Id.Should().NotBe(Guid.Empty);
     }
 
     [Fact]
