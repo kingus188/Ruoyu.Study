@@ -1,14 +1,17 @@
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Ruoyu.Study.PortalAuthBff.Shared.Http;
+using TeacherWebApi.Services;
 
 namespace TeacherWebApi.Controllers;
 
 /// <summary>
-/// Teacher BFF proxy for Periodic homework admin endpoints
-/// (homework:5009/api/admin/homework/*). All methods [Authorize];
-/// JwtForwardingHandler propagates the caller's token so homework service
-/// can resolve teacherId from JWT claims.
+/// 教师 BFF 代理 — Periodic homework admin 端点（homework:5009/api/admin/homework/*）。
+/// 全部 [Authorize]，BFF 是唯一鉴权边界。不透传 JWT。
+/// periodic create 时 BFF 从 JWT claims 读取 teacherId 注入 body（homework 服务 ResolveTeacherId 走 fallback）。
 /// </summary>
 [ApiController]
 [Authorize]
@@ -24,24 +27,61 @@ public class AdminHomeworkController : ControllerBase
         _logger = logger;
     }
 
-    // POST /api/admin/homework/periodic — create periodic check-in task
+    // POST /api/admin/homework/periodic — 创建打卡任务
+    // BFF 从 JWT claims 读取 teacherId 注入 body（前端不传 teacherId）
     [HttpPost("periodic")]
-    public Task<IActionResult> CreatePeriodic(CancellationToken ct) =>
-        Proxy("POST", "admin/homework/periodic", ct);
-
-    // GET /api/admin/homework/{id}/students-progress — view all students' progress
-    [HttpGet("{id:guid}/students-progress")]
-    public Task<IActionResult> GetStudentsProgress(Guid id, CancellationToken ct) =>
-        Proxy("GET", $"admin/homework/{id}/students-progress", ct);
-
-    // POST /api/admin/homework/{id}/review/{studentId} — teacher reviews periodic submission
-    [HttpPost("{id:guid}/review/{studentId:guid}")]
-    public Task<IActionResult> ReviewPeriodic(Guid id, Guid studentId, CancellationToken ct) =>
-        Proxy("POST", $"admin/homework/{id}/review/{studentId}", ct);
-
-    private async Task<IActionResult> Proxy(string method, string path, CancellationToken ct)
+    public async Task<IActionResult> CreatePeriodic(CancellationToken ct)
     {
-        var result = await _proxy.ForwardAsync(method, path, ct);
-        return result.ToActionResult();
+        // 读取前端 body
+        Request.EnableBuffering();
+        Request.Body.Position = 0;
+        using var reader = new StreamReader(Request.Body, Encoding.UTF8, leaveOpen: true);
+        var body = await reader.ReadToEndAsync(ct);
+
+        // 解析 JSON 并注入 teacherId
+        var jsonNode = string.IsNullOrEmpty(body)
+            ? new JsonObject()
+            : JsonNode.Parse(body) as JsonObject ?? new JsonObject();
+
+        var teacherId = ResolveTeacherIdFromClaims();
+        if (teacherId.HasValue)
+        {
+            jsonNode["teacherId"] = teacherId.Value.ToString();
+        }
+
+        var content = new StringContent(jsonNode.ToJsonString(), Encoding.UTF8);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        var response = await _proxy.ForwardAsync("POST", "admin/homework/periodic", content, ct);
+        return await HomeworkProxyService.ToActionResultAsync(response);
+    }
+
+    // GET /api/admin/homework/{id}/students-progress — 查看全部学生进度
+    [HttpGet("{id:guid}/students-progress")]
+    public async Task<IActionResult> GetStudentsProgress(Guid id, CancellationToken ct)
+    {
+        var response = await _proxy.ForwardAsync("GET", $"admin/homework/{id}/students-progress", null, ct);
+        return await HomeworkProxyService.ToActionResultAsync(response);
+    }
+
+    // POST /api/admin/homework/{id}/review/{studentId} — 教师评审打卡
+    [HttpPost("{id:guid}/review/{studentId:guid}")]
+    public async Task<IActionResult> ReviewPeriodic(Guid id, Guid studentId, CancellationToken ct)
+    {
+        var content = await _proxy.ReadBodyAsContentAsync(ct);
+        var response = await _proxy.ForwardAsync("POST", $"admin/homework/{id}/review/{studentId}", content, ct);
+        return await HomeworkProxyService.ToActionResultAsync(response);
+    }
+
+    /// <summary>
+    /// 从 JWT claims 解析 teacherId（ClaimTypes.NameIdentifier / "sub"）。
+    /// </summary>
+    private Guid? ResolveTeacherIdFromClaims()
+    {
+        var claimValue = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                         ?? User.FindFirst("sub")?.Value;
+
+        if (Guid.TryParse(claimValue, out var parsed) && parsed != Guid.Empty)
+            return parsed;
+        return null;
     }
 }

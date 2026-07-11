@@ -22,7 +22,7 @@
 | INT-16 | Student Service (Learning) | `StudentLearningGrpcService.GetPresignedUrl` | 出 | gRPC | 获取 uploads/ 路径图片预签名 URL |
 | INT-17 | Mistake Service | `MistakeGrpcService.GetPresignedUrl` | 出 | gRPC | 获取 mistakes/ 路径图片预签名 URL |
 | INT-18 | Vue 3 Frontend | 所有 REST API | 入 | HTTP | 前端请求入口 |
-| INT-19 | Homework Service | `GET/POST /api/homework`、`/api/student/homework/*` | 出 | HTTP | 学生作业清单/详情/提交/打卡签到（经 BFF 透传 JWT → homework:5009）|
+| INT-19 | Homework Service | `GET/POST /api/homework`、`/api/student/homework/*` | 出 | HTTP | 学生作业清单/详情/提交/打卡签到（经 BFF 同源访问，BFF 承担鉴权不透传 JWT → homework:5009）|
 
 ## 失败语义总结
 
@@ -65,8 +65,8 @@ Homework 服务（5009）通过命名 HttpClient `HomeworkService` 调用（定�
 
 - BaseAddress: `Services:Homework:Url`（默认 `http://localhost:5009`）
 - 鉴权：BFF controller 全部 `[Authorize]`，未认证请求在 BFF 层被拒
-- JWT 透传：`JwtForwardingHandler` 从当前 `HttpContext` 读取 `Authorization` 头并转发给 homework 服务
-- body/query 不改写：`studentId` 仍由前端传（JWT 无 student_id claim，家长可有多学生）；`teacherId` 由 homework 服务从 JWT claim 读取
+- **不透传 JWT**：BFF 不转发用户 JWT 给 homework 服务；homework 服务信任 BFF，不做鉴权
+- studentId 由前端传：JWT 无 student_id claim，家长可有多学生，studentId 始终由前端 body/query 传递
 - 路由：`/api/homework`、`/api/student/homework` → homework:5009
 
 ## 请求体大小限制

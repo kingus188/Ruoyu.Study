@@ -1,14 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Ruoyu.Study.PortalAuthBff.Shared.Http;
+using WebApi.Services;
 
 namespace WebApi.Controllers;
 
 /// <summary>
-/// Student BFF proxy for Periodic homework student endpoints
-/// (homework:5009/api/student/homework/*). All methods [Authorize];
-/// JwtForwardingHandler propagates the caller's token so homework service
-/// can authorize the student. Body/query forwarded verbatim (studentId in body).
+/// 学生 BFF 代理 — Periodic homework student 端点（homework:5009/api/student/homework/*）。
+/// 全部 [Authorize]，BFF 是唯一鉴权边界。不透传 JWT，body/query 原样转发。
+/// studentId 由前端 body 传递。
 /// </summary>
 [ApiController]
 [Authorize]
@@ -24,19 +23,20 @@ public class StudentHomeworkController : ControllerBase
         _logger = logger;
     }
 
-    // GET /api/student/homework/{id}/calendar — view check-in calendar
+    // GET /api/student/homework/{id}/calendar — 打卡日历
     [HttpGet("{id:guid}/calendar")]
-    public Task<IActionResult> GetCalendar(Guid id, CancellationToken ct) =>
-        Proxy("GET", $"student/homework/{id}/calendar", ct);
-
-    // POST /api/student/homework/{id}/daily-submit — daily check-in submit
-    [HttpPost("{id:guid}/daily-submit")]
-    public Task<IActionResult> DailySubmit(Guid id, CancellationToken ct) =>
-        Proxy("POST", $"student/homework/{id}/daily-submit", ct);
-
-    private async Task<IActionResult> Proxy(string method, string path, CancellationToken ct)
+    public async Task<IActionResult> GetCalendar(Guid id, CancellationToken ct)
     {
-        var result = await _proxy.ForwardAsync(method, path, ct);
-        return result.ToActionResult();
+        var response = await _proxy.ForwardAsync("GET", $"student/homework/{id}/calendar", null, ct);
+        return await HomeworkProxyService.ToActionResultAsync(response);
+    }
+
+    // POST /api/student/homework/{id}/daily-submit — 每日打卡
+    [HttpPost("{id:guid}/daily-submit")]
+    public async Task<IActionResult> DailySubmit(Guid id, CancellationToken ct)
+    {
+        var content = await _proxy.ReadBodyAsContentAsync(ct);
+        var response = await _proxy.ForwardAsync("POST", $"student/homework/{id}/daily-submit", content, ct);
+        return await HomeworkProxyService.ToActionResultAsync(response);
     }
 }

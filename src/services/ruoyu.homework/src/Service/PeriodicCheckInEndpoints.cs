@@ -14,8 +14,10 @@ public static class PeriodicCheckInEndpoints
 {
     public static void MapPeriodicCheckInEndpoints(this WebApplication app)
     {
-        var admin = app.MapGroup("/api/admin/homework").RequireAuthorization();
-        var student = app.MapGroup("/api/student/homework").RequireAuthorization();
+        // BFF 是唯一鉴权边界：homework 服务信任 BFF，不加 RequireAuthorization()。
+        // teacherId 由 BFF 从 JWT claims 解析后注入 body，homework 通过 ResolveTeacherId 读取。
+        var admin = app.MapGroup("/api/admin/homework");
+        var student = app.MapGroup("/api/student/homework");
 
         admin.MapPost("/periodic", CreatePeriodicTask);
         admin.MapGet("/{id:guid}/students-progress", GetStudentsProgress);

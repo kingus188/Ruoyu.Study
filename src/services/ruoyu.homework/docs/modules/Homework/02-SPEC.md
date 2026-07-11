@@ -253,8 +253,8 @@ gRPC proto 文件在迁移完成后删除；迁移窗口期保留，见 ADR-003�
 
 - **主库**：homework / homework_detail / homework_daily_submission / homework_process_log 表（SQLite）
 - **图片**：SeaweedFS via S3OssService，路径落 `uploads/` 或 `uploads/homework_daily/{homework_id}/{student_id}/{date}/`
-- **师生关系**：不建新关系表；teacher_id 由 JWT claim（`ClaimTypes.NameIdentifier` / `sub`）在后端 endpoint 层解析，前端不传递
-- **身份校验**：HTTP 端点启用 JWT Bearer 认证（`AddRuoyuJwtBearer`），所有 `/api/admin/homework/*` 和 `/api/student/homework/*` 端点需 `[Authorize]`
+- **师生关系**：不建新关系表；teacher_id 由 BFF 从 JWT claim（`ClaimTypes.NameIdentifier` / `sub`）解析后注入 body 传给 homework 服务，前端不传递
+- **身份校验**：homework 服务本身不加 `[Authorize]`（BFF 是唯一鉴权边界）；BFF controller 全部 `[Authorize]`，未认证请求在 BFF 层被拒
 
 ## 6. BFF 路由层（Portal 透传）
 
@@ -262,14 +262,13 @@ gRPC proto 文件在迁移完成后删除；迁移窗口期保留，见 ADR-003�
 
 | Portal | BFF 端口 | 前端路由 | BFF 转发目标 | 说明 |
 |--------|---------|---------|-------------|------|
-| 学生 Portal (user_portal) | 5003 | `/api/homework`、`/api/student/homework` | homework:5009 | BFF 加 `[Authorize]`，透传 JWT + body/query |
-| 教师 Portal (teacher_portal) | 5004 | `/api/homework`、`/api/admin/homework` | homework:5009 | BFF 加 `[Authorize]`，透传 JWT + body/query |
+| 学生 Portal (user_portal) | 5003 | `/api/homework`、`/api/student/homework` | homework:5009 | BFF 加 `[Authorize]`，转发 body/query（不透传 JWT） |
+| 教师 Portal (teacher_portal) | 5004 | `/api/homework`、`/api/admin/homework` | homework:5009 | BFF 加 `[Authorize]`，转发 body/query（不透传 JWT） |
 
 ### BFF 职责边界
 
 - **鉴权拦截**：BFF controller 全部 `[Authorize]`，未认证请求在 BFF 层被拒
-- **JWT 透传**：BFF 通过 `JwtForwardingHandler` 将当前请求的 `Authorization: Bearer <token>` 头转发给 homework 服务
-- **不改写 body/query**：BFF 仅做透传，不注入或修改 studentId/teacherId 等字段
-  - `studentId` 仍由前端传（JWT 无 student_id claim，家长可有多学生）
-  - `teacherId` 由 homework 服务 PeriodicCheckIn 端点从 JWT claim 读取（已实现）
-- **homework 服务保持原样**：不在 homework 服务加 `[Authorize]`（HR-01~05 批复为空，禁动）
+- **不透传 JWT**：BFF 不通过 `JwtForwardingHandler` 转发用户 JWT；homework 服务信任 BFF，不做鉴权
+- **teacherId 注入**：BFF 从 JWT claims（`ClaimTypes.NameIdentifier` / `sub`）读取 teacherId，注入 periodic create 请求 body 传给 homework 服务
+- **studentId 由前端传**：JWT 无 student_id claim，家长可有多学生，studentId 始终由前端 body/query 传递
+- **homework 服务不加 `[Authorize]`**：所有 `/api/admin/homework/*` 和 `/api/student/homework/*` 端点移除 `RequireAuthorization()`，由 BFF 做唯一鉴权边界

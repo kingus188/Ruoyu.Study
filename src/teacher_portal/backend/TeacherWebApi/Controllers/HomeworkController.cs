@@ -1,14 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Ruoyu.Study.PortalAuthBff.Shared.Http;
+using TeacherWebApi.Services;
 
 namespace TeacherWebApi.Controllers;
 
 /// <summary>
-/// Teacher BFF proxy for Normal homework endpoints (homework:5009/api/homework/*).
-/// All methods are [Authorize]; JwtForwardingHandler propagates the caller's token.
-/// Body/query are forwarded verbatim — studentId is passed by frontend (target student),
-/// teacherId is resolved by the homework service from JWT claims for periodic create.
+/// 教师 BFF 代理 — Normal homework 端点（homework:5009/api/homework/*）。
+/// 全部 [Authorize]，BFF 是唯一鉴权边界。不透传 JWT，body/query 原样转发。
+/// studentId 由前端传；teacherId 不在此 controller 处理（仅 periodic create 在 AdminHomeworkController 注入）。
 /// </summary>
 [ApiController]
 [Authorize]
@@ -24,44 +23,62 @@ public class HomeworkController : ControllerBase
         _logger = logger;
     }
 
-    // 1. POST /api/homework — create normal homework (teacher assigns to student)
+    // 1. POST /api/homework — 创建通用作业
     [HttpPost]
-    public Task<IActionResult> Create(CancellationToken ct) =>
-        Proxy("POST", "homework", ct);
-
-    // 2. GET /api/homework/{id} — homework detail
-    [HttpGet("{id:guid}")]
-    public Task<IActionResult> Get(Guid id, CancellationToken ct) =>
-        Proxy("GET", $"homework/{id}", ct);
-
-    // 3. GET /api/homework — list (filtered by studentId/subject/status query)
-    [HttpGet]
-    public Task<IActionResult> List(CancellationToken ct) =>
-        Proxy("GET", "homework", ct);
-
-    // 4. PUT /api/homework/{id} — update homework
-    [HttpPut("{id:guid}")]
-    public Task<IActionResult> Update(Guid id, CancellationToken ct) =>
-        Proxy("PUT", $"homework/{id}", ct);
-
-    // 5. DELETE /api/homework/{id} — delete homework
-    [HttpDelete("{id:guid}")]
-    public Task<IActionResult> Delete(Guid id, CancellationToken ct) =>
-        Proxy("DELETE", $"homework/{id}", ct);
-
-    // 7. POST /api/homework/{id}/review — teacher review normal homework
-    [HttpPost("{id:guid}/review")]
-    public Task<IActionResult> Review(Guid id, CancellationToken ct) =>
-        Proxy("POST", $"homework/{id}/review", ct);
-
-    // 9. GET /api/homework/{id}/process-history — process log history
-    [HttpGet("{id:guid}/process-history")]
-    public Task<IActionResult> GetHistory(Guid id, CancellationToken ct) =>
-        Proxy("GET", $"homework/{id}/process-history", ct);
-
-    private async Task<IActionResult> Proxy(string method, string path, CancellationToken ct)
+    public async Task<IActionResult> Create(CancellationToken ct)
     {
-        var result = await _proxy.ForwardAsync(method, path, ct);
-        return result.ToActionResult();
+        var content = await _proxy.ReadBodyAsContentAsync(ct);
+        var response = await _proxy.ForwardAsync("POST", "homework", content, ct);
+        return await HomeworkProxyService.ToActionResultAsync(response);
+    }
+
+    // 2. GET /api/homework/{id} — 作业详情
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> Get(Guid id, CancellationToken ct)
+    {
+        var response = await _proxy.ForwardAsync("GET", $"homework/{id}", null, ct);
+        return await HomeworkProxyService.ToActionResultAsync(response);
+    }
+
+    // 3. GET /api/homework — 列表查询
+    [HttpGet]
+    public async Task<IActionResult> List(CancellationToken ct)
+    {
+        var response = await _proxy.ForwardAsync("GET", "homework", null, ct);
+        return await HomeworkProxyService.ToActionResultAsync(response);
+    }
+
+    // 4. PUT /api/homework/{id} — 更新作业
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Update(Guid id, CancellationToken ct)
+    {
+        var content = await _proxy.ReadBodyAsContentAsync(ct);
+        var response = await _proxy.ForwardAsync("PUT", $"homework/{id}", content, ct);
+        return await HomeworkProxyService.ToActionResultAsync(response);
+    }
+
+    // 5. DELETE /api/homework/{id} — 删除作业
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        var response = await _proxy.ForwardAsync("DELETE", $"homework/{id}", null, ct);
+        return await HomeworkProxyService.ToActionResultAsync(response);
+    }
+
+    // 7. POST /api/homework/{id}/review — 教师批阅
+    [HttpPost("{id:guid}/review")]
+    public async Task<IActionResult> Review(Guid id, CancellationToken ct)
+    {
+        var content = await _proxy.ReadBodyAsContentAsync(ct);
+        var response = await _proxy.ForwardAsync("POST", $"homework/{id}/review", content, ct);
+        return await HomeworkProxyService.ToActionResultAsync(response);
+    }
+
+    // 9. GET /api/homework/{id}/process-history — 流程日志
+    [HttpGet("{id:guid}/process-history")]
+    public async Task<IActionResult> GetHistory(Guid id, CancellationToken ct)
+    {
+        var response = await _proxy.ForwardAsync("GET", $"homework/{id}/process-history", null, ct);
+        return await HomeworkProxyService.ToActionResultAsync(response);
     }
 }
