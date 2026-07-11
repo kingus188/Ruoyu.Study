@@ -55,11 +55,6 @@ export interface RecordItem {
   title?: string
   imageUrls?: string[]
   thumbnailUrls?: string[]
-  homeworkInfo?: {
-    score: number
-    teacherComment?: string
-    correctedAt?: string
-  }
   createdAt: string
   [key: string]: unknown
 }

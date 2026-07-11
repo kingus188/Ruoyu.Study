@@ -1,0 +1,412 @@
+<template>
+  <BaseDrawer :visible="visible" max-width="720px" drawer-class="homework-detail-drawer" @close="handleClose">
+    <template #header>
+      <CloseButton variant="floating" @click="handleClose" />
+    </template>
+
+    <!-- Loading -->
+    <div v-if="loading" class="detail-loading">
+      <div class="global-spinner"></div>
+      <span>加载中...</span>
+    </div>
+
+    <div v-else-if="homework" class="detail-content">
+      <!-- Basic info -->
+      <div class="detail-section">
+        <h2 class="detail-title">{{ homework.title || '未命名作业' }}</h2>
+        <div class="detail-meta">
+          <span v-if="subjectName" class="subject-pill" :class="getSubjectClass(subjectName)">{{ subjectName }}</span>
+          <span class="status-tag" :class="`tag-${statusKey}`">{{ statusLabel }}</span>
+          <span v-if="homework.homeworkType === 'PeriodicCheckIn'" class="type-badge">打卡任务</span>
+        </div>
+        <div v-if="homework.deadline" class="detail-deadline">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+          截止：{{ formatDeadline }}
+        </div>
+      </div>
+
+      <!-- Submitted content -->
+      <div v-if="homework.detail && (homework.detail.imagePaths?.length || homework.detail.comments)" class="detail-section">
+        <h3 class="section-heading">已提交内容</h3>
+        <div v-if="homework.detail.imagePaths?.length" class="image-grid">
+          <img
+            v-for="(path, idx) in homework.detail.imagePaths"
+            :key="idx"
+            :src="resolveImageUrl(path)"
+            alt="提交图片"
+            loading="lazy"
+            @click="openImagePreview(idx)"
+          />
+        </div>
+        <p v-if="homework.detail.comments" class="submitted-comments">{{ homework.detail.comments }}</p>
+      </div>
+
+      <!-- Calendar (PeriodicCheckIn only) -->
+      <div v-if="homework.homeworkType === 'PeriodicCheckIn'" class="detail-section">
+        <h3 class="section-heading">打卡日历</h3>
+        <CalendarGrid
+          ref="calendarRef"
+          :homework-id="homework.id"
+          @day-click="onDayClick"
+        />
+      </div>
+
+      <!-- Submit button (hidden when Reviewed) -->
+      <div v-if="homework.status !== 3" class="detail-actions">
+        <button
+          v-if="homework.homeworkType === 'PeriodicCheckIn'"
+          class="action-btn primary"
+          @click="openDailySubmit(todayDateStr)"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          今日签到
+        </button>
+        <button
+          v-else
+          class="action-btn primary"
+          @click="showSubmitModal = true"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+          提交作业
+        </button>
+      </div>
+    </div>
+
+    <!-- Submit Modal -->
+    <SubmitModal
+      :visible="showSubmitModal"
+      :homework="homework"
+      @close="showSubmitModal = false"
+      @submitted="handleSubmitSuccess"
+    />
+
+    <!-- Daily Submit Modal -->
+    <DailySubmitModal
+      :visible="showDailyModal"
+      :homework-id="homework?.id || ''"
+      :date="dailyDate"
+      @close="showDailyModal = false"
+      @submitted="handleDailySubmitSuccess"
+    />
+
+    <!-- Image Preview -->
+    <ImagePreview
+      v-model:visible="showImagePreview"
+      v-model:index="previewIndex"
+      :image-urls="previewUrls"
+      :thumbnail-urls="previewUrls"
+      :initial-index="previewIndex"
+    />
+  </BaseDrawer>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, watch } from 'vue'
+import { useHomework, type HomeworkView, type CalendarDay } from '@/composables/useHomework'
+import { useToast } from '@shared/composables/useToast'
+import { getSubjectClass } from '@/utils/record'
+import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
+import CloseButton from '@shared/components/common/CloseButton.vue'
+import CalendarGrid from './CalendarGrid.vue'
+import SubmitModal from './SubmitModal.vue'
+import DailySubmitModal from './DailySubmitModal.vue'
+import ImagePreview from '@shared/components/data/ImagePreview.vue'
+
+const props = defineProps<{
+  visible: boolean
+  homeworkId: string | null
+}>()
+
+const emit = defineEmits<{
+  close: []
+  refresh: []
+}>()
+
+const { fetchHomeworkDetail } = useHomework()
+const { showToast } = useToast()
+
+const homework = ref<HomeworkView | null>(null)
+const loading = ref(false)
+const showSubmitModal = ref(false)
+const showDailyModal = ref(false)
+const dailyDate = ref('')
+const calendarRef = ref<InstanceType<typeof CalendarGrid> | null>(null)
+
+const showImagePreview = ref(false)
+const previewIndex = ref(0)
+const previewUrls = ref<string[]>([])
+
+const SUBJECT_NAMES: Record<number, string> = {
+  1: '语文', 2: '数学', 3: '英语', 4: '物理', 5: '化学',
+  6: '生物', 7: '历史', 8: '地理', 9: '政治',
+}
+
+const subjectName = computed(() => homework.value ? SUBJECT_NAMES[homework.value.subject] || '' : '')
+
+const statusKey = computed(() => {
+  if (!homework.value) return 'pending'
+  const map: Record<number, string> = { 1: 'pending', 2: 'submitted', 3: 'reviewed' }
+  return map[homework.value.status] || 'pending'
+})
+
+const statusLabel = computed(() => {
+  if (!homework.value) return ''
+  const map: Record<number, string> = { 1: '待提交', 2: '已提交', 3: '已批阅' }
+  return map[homework.value.status] || ''
+})
+
+const formatDeadline = computed(() => {
+  if (!homework.value?.deadline) return ''
+  const date = new Date(homework.value.deadline)
+  return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+})
+
+const todayDateStr = computed(() => {
+  const d = new Date()
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+})
+
+const resolveImageUrl = (path: string): string => {
+  return `/api/image?path=${encodeURIComponent(path)}&size=medium`
+}
+
+const loadDetail = async () => {
+  if (!props.homeworkId) return
+  loading.value = true
+  try {
+    const result = await fetchHomeworkDetail(props.homeworkId)
+    if (result.success && result.data) {
+      homework.value = result.data
+    } else {
+      showToast(result.message || '获取详情失败', 'warning')
+    }
+  } catch {
+    showToast('获取详情失败，请稍后重试', 'warning')
+  } finally {
+    loading.value = false
+  }
+}
+
+const handleClose = () => {
+  emit('close')
+}
+
+const onDayClick = (day: CalendarDay) => {
+  // Note: future-day filtering is handled inside CalendarGrid before emit.
+  openDailySubmit(day.date)
+}
+
+const openDailySubmit = (date: string) => {
+  dailyDate.value = date
+  showDailyModal.value = true
+}
+
+const handleSubmitSuccess = () => {
+  showSubmitModal.value = false
+  loadDetail()
+  emit('refresh')
+}
+
+const handleDailySubmitSuccess = () => {
+  showDailyModal.value = false
+  calendarRef.value?.refresh()
+  loadDetail()
+  emit('refresh')
+}
+
+const openImagePreview = (idx: number) => {
+  if (!homework.value?.detail?.imagePaths) return
+  previewUrls.value = homework.value.detail.imagePaths.map(p => resolveImageUrl(p))
+  previewIndex.value = idx
+  showImagePreview.value = true
+}
+
+watch(() => props.visible, (val) => {
+  if (val && props.homeworkId) {
+    loadDetail()
+  }
+})
+
+watch(() => props.homeworkId, (val) => {
+  if (val && props.visible) {
+    loadDetail()
+  }
+})
+</script>
+
+<style scoped>
+.detail-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 64px 20px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.global-spinner {
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid var(--color-border);
+  border-top-color: var(--color-brand-lighter);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.detail-content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.detail-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.subject-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.subject-pill.math { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
+.subject-pill.chinese { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
+.subject-pill.english { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
+.subject-pill.physics { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); }
+.subject-pill.chemistry { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
+.subject-pill.biology { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
+.subject-pill.history { background: var(--color-accent-yellow-bg); color: var(--color-accent-yellow); }
+.subject-pill.geography { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
+.subject-pill.politics { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
+.subject-pill.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); }
+
+.status-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-tag.tag-pending { background: var(--color-accent-orange); color: var(--color-surface-elevated); }
+.status-tag.tag-submitted { background: var(--color-accent-blue); color: var(--color-surface-elevated); }
+.status-tag.tag-reviewed { background: var(--color-accent-green); color: var(--color-surface-elevated); }
+
+.type-badge {
+  padding: 2px 8px;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+
+.detail-deadline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.section-heading {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  margin: 0 0 8px 0;
+}
+
+.image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 8px;
+}
+
+.image-grid img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-out-quart);
+}
+
+.image-grid img:hover {
+  transform: scale(1.05);
+}
+
+.submitted-comments {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+  padding: 12px;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.detail-actions {
+  display: flex;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out-quart);
+}
+
+.action-btn.primary {
+  background: var(--color-brand);
+  color: var(--color-surface-elevated);
+}
+
+.action-btn.primary:hover {
+  background: var(--color-brand-light);
+  transform: translateY(-1px);
+}
+</style>

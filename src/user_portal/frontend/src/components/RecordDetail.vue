@@ -139,45 +139,6 @@
             </div>
           </div>
 
-          <div v-if="displayRecord.homeworkInfo" class="homework-detail">
-            <div class="homework-score-section">
-              <div class="score-ring">
-                <svg width="72" height="72" viewBox="0 0 72 72">
-                  <circle class="score-ring-bg" cx="36" cy="36" r="30"/>
-                  <circle
-                    class="score-ring-fill"
-                    cx="36"
-                    cy="36"
-                    r="30"
-                    :stroke-dasharray="2 * Math.PI * 30"
-                    :stroke-dashoffset="getScoreRingOffset(displayRecord.homeworkInfo.score)"
-                  />
-                </svg>
-                <div class="score-value-absolute">
-                  <span class="score-value">{{ displayRecord.homeworkInfo.score }}</span>
-                  <span class="score-label">分</span>
-                </div>
-              </div>
-              <div class="score-info">
-                <span class="score-status" :class="getScoreStatusClass(displayRecord.homeworkInfo.score)">
-                  {{ getScoreStatusText(displayRecord.homeworkInfo.score) }}
-                </span>
-                <span v-if="displayRecord.homeworkInfo.correctedAt" class="corrected-time">
-                  批改于 {{ formatDateTime(displayRecord.homeworkInfo.correctedAt) }}
-                </span>
-              </div>
-            </div>
-            <div v-if="displayRecord.homeworkInfo.teacherComment" class="teacher-comment">
-              <div class="comment-label">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-                </svg>
-                老师评语
-              </div>
-              <p class="comment-text">{{ displayRecord.homeworkInfo.teacherComment }}</p>
-            </div>
-          </div>
-
           <p v-if="displayRecord.status === 'returned' && displayRecord.returnReason" class="detail-comments">{{ displayRecord.returnReason }}</p>
           <p v-else-if="displayRecord.comments" class="detail-comments">{{ displayRecord.comments }}</p>
 
@@ -236,7 +197,7 @@ import { ref, computed, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
-import { formatTime, formatDateTime, getScoreStatusClass, getScoreStatusText, getScoreRingOffset, getTaskEmoji, getTaskTypeLabel } from '@/utils/record'
+import { formatTime, formatDateTime, getTaskEmoji, getTaskTypeLabel } from '@/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import AppendImages from '@shared/components/data/AppendImages.vue'
@@ -321,7 +282,7 @@ const statusLabel = computed(() => {
   const map: Record<string, string> = {
     pending: '待系统处理',
     processing: '待系统处理',
-    completed: r.type === 'upload' ? '已完成' : '作业',
+    completed: '已完成',
     failed: '处理失败',
     returned: '已退回',
   }
@@ -897,7 +858,6 @@ const handleAppendSuccess = () => {
 
 .detail-status-tag.processing { background: var(--color-surface-subtle); color: var(--color-text-tertiary); }
 .detail-status-tag.mistake { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
-.detail-status-tag.homework { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
 .detail-status-tag.failed { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
 .detail-status-tag.default { background: var(--color-surface-subtle); color: var(--color-text-secondary); }
 
@@ -925,128 +885,6 @@ const handleAppendSuccess = () => {
     line-height: 1.7;
     margin-bottom: 24px;
   }
-}
-
-.homework-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-bottom: 16px;
-  padding: 16px;
-  background: var(--color-surface);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border);
-}
-
-@media (min-width: 1024px) {
-  .homework-detail {
-    margin-bottom: 24px;
-    padding: 20px;
-  }
-}
-
-.homework-score-section {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.score-ring {
-  width: 72px;
-  height: 72px;
-  position: relative;
-  flex-shrink: 0;
-}
-
-.score-ring svg {
-  transform: rotate(-90deg);
-}
-
-.score-ring-bg {
-  fill: none;
-  stroke: var(--color-border);
-  stroke-width: 5;
-}
-
-.score-ring-fill {
-  fill: none;
-  stroke: var(--color-accent-green);
-  stroke-width: 5;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.8s var(--ease-out-quart);
-}
-
-.score-value-absolute {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.score-value {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--color-accent-green);
-  line-height: 1;
-}
-
-.score-label {
-  font-size: 10px;
-  color: var(--color-accent-green);
-  font-weight: 500;
-  margin-top: 2px;
-}
-
-.score-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.score-status {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.score-status.excellent { color: var(--color-accent-green); }
-.score-status.good { color: var(--color-accent-blue); }
-.score-status.pass { color: var(--color-accent-yellow); }
-.score-status.fail { color: var(--color-accent-red); }
-
-.corrected-time {
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-.teacher-comment {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.comment-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-brand);
-}
-
-.comment-label svg {
-  color: var(--color-text-muted);
-}
-
-.comment-text {
-  font-size: 14px;
-  color: var(--color-text-secondary);
-  line-height: 1.6;
-  padding: 12px;
-  background: var(--color-surface-elevated);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
 }
 
 .detail-tags {

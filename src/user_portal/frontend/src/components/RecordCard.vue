@@ -145,7 +145,6 @@ const taskEmoji = computed(() => getTaskEmoji(props.record.taskType))
 const taskIconClass = computed(() => {
   const map: Record<string, string> = {
     vocabulary: 'vocabulary',
-    homework: 'homework-task',
   }
   return map[props.record.taskType || ''] || 'default'
 })
@@ -175,7 +174,6 @@ const getStatusTagClass = (record: RecordItem): string => {
   if (record.recordType === 'task' || record.type === 'task') return 'task'
   // 错题本不显示状态标签
   if (record.type === 'mistake') return ''
-  if (record.type === 'homework') return 'homework'
   return 'default'
 }
 
@@ -186,9 +184,6 @@ const getRecordDesc = (record: RecordItem): string => {
   if (record.status === 'processing') return '图片正在处理，请稍后查看结果'
   if (record.status === 'failed') return '图片质量不佳或无法识别，建议重新上传'
   if (record.status === 'returned') return record.returnReason || '教师已退回此记录，请重新上传'
-  if (record.type === 'homework' && record.homeworkInfo?.teacherComment) {
-    return `评语：${record.homeworkInfo.teacherComment}`
-  }
   // 错题本不显示"暂无描述"
   if (record.type === 'mistake') return record.description || ''
   return record.description || '暂无描述'
@@ -313,11 +308,6 @@ const handleDelete = () => {
   border: 1px solid var(--color-accent-green-border);
 }
 
-.card-task-icon.homework-task {
-  background: linear-gradient(135deg, var(--color-accent-blue-bg) 0%, color-mix(in srgb, var(--color-accent-blue) 8%, var(--color-accent-blue-bg)) 100%);
-  border: 1px solid var(--color-accent-blue-border);
-}
-
 .card-task-icon.default {
   background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%);
   border: 1px solid #e9d5ff;
@@ -412,7 +402,6 @@ const handleDelete = () => {
 
 .status-tag.processing { background: var(--color-surface-subtle); color: var(--color-text-muted); }
 .status-tag.mistake { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
-.status-tag.homework { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }
 .status-tag.failed { background: var(--color-accent-red-bg); color: var(--color-accent-red); }
 .status-tag.returned { background: var(--color-accent-orange-bg); color: var(--color-accent-orange); }
 .status-tag.pending { background: var(--color-accent-blue-bg); color: var(--color-accent-blue); }

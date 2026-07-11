@@ -41,7 +41,13 @@
       />
     </div>
 
-    <!-- List content (when non-upload tab is active) -->
+    <!-- Homework tab: self-contained list with internal detail drawer -->
+    <HomeworkList
+      v-else-if="activeCategory === 'homework'"
+      ref="homeworkListRef"
+    />
+
+    <!-- List content (when pending/mistake tab is active) -->
     <template v-else>
     <div class="list-stats">
       <span class="stats-total">共 <strong>{{ totalCount }}</strong> 条记录</span>
@@ -218,6 +224,7 @@ import ConfirmDialog from '@shared/components/common/ConfirmDialog.vue'
 import UploadZone from '@shared/components/data/UploadZone.vue'
 import EmptyState from '@shared/components/data/EmptyState.vue'
 import SkeletonCard from '@shared/components/common/SkeletonCard.vue'
+import HomeworkList from './HomeworkList.vue'
 
 const openSubjects = ref<{ value: number; displayName: string }[]>([])
 const selectedSubject = ref<number | null>(null)
@@ -227,6 +234,7 @@ const emit = defineEmits<{
 }>()
 
 const uploadZoneRef = ref<InstanceType<typeof UploadZone> | null>(null)
+const homeworkListRef = ref<InstanceType<typeof HomeworkList> | null>(null)
 
 const handleUploadSuccess = () => {
   showToast('上传成功', 'success')
@@ -325,12 +333,13 @@ const handleResize = () => {
 
 onMounted(() => {
   window.addEventListener('resize', handleResize)
-  if (activeCategory.value !== 'upload') {
-    if (activeCategory.value === 'mistake') {
-      loadOpenSubjects().then(() => loadRecords())
-    } else {
-      loadRecords()
-    }
+  if (activeCategory.value === 'upload') return
+  // HomeworkList self-manages its data loading on mount; skip parent loadRecords
+  if (activeCategory.value === 'homework') return
+  if (activeCategory.value === 'mistake') {
+    loadOpenSubjects().then(() => loadRecords())
+  } else {
+    loadRecords()
   }
 })
 
@@ -405,6 +414,11 @@ watch(selectedStudent, () => {
   if (activeCategory.value === 'mistake') {
     loadOpenSubjects()
   }
+  // When homework tab is active, delegate refresh to HomeworkList (studentId is read from useAuth)
+  if (activeCategory.value === 'homework') {
+    homeworkListRef.value?.refresh?.()
+    return
+  }
   loadRecords()
 })
 
@@ -424,6 +438,8 @@ const setCategory = (category: string) => {
   selectedSubject.value = null
   openSubjects.value = []
   if (category === 'upload') return
+  // HomeworkList self-manages its data loading on mount; no need to call loadRecords
+  if (category === 'homework') return
   if (category === 'mistake') {
     loadOpenSubjects().then(() => loadRecords())
     return
@@ -440,6 +456,11 @@ const goToPage = (page: number) => {
 const MIN_LOADING_TIME = 250
 
 const loadRecords = async () => {
+  // Homework tab delegates to HomeworkList which self-manages data loading
+  if (activeCategory.value === 'homework') {
+    homeworkListRef.value?.refresh?.()
+    return
+  }
   const startTime = Date.now()
   isLoading.value = true
   try {
@@ -447,8 +468,6 @@ const loadRecords = async () => {
       await loadPendingRecords()
     } else if (activeCategory.value === 'mistake') {
       await loadMistakeRecords()
-    } else if (activeCategory.value === 'homework') {
-      await loadHomeworkRecords()
     }
     const elapsed = Date.now() - startTime
     if (elapsed < MIN_LOADING_TIME) {
@@ -580,7 +599,6 @@ const loadMistakeRecords = async () => {
       grade: item.gradeName || item.grade,
       type: 'mistake',
       failReason: undefined,
-      homeworkInfo: null,
     }))
     totalCount.value = result.total || 0
     totalPages.value = result.totalPages || 0
@@ -589,12 +607,6 @@ const loadMistakeRecords = async () => {
     totalCount.value = 0
     totalPages.value = 0
   }
-}
-
-const loadHomeworkRecords = async () => {
-  recordList.value = []
-  totalCount.value = 0
-  totalPages.value = 0
 }
 
 const confirmDelete = (item: RecordItem) => {
@@ -746,7 +758,6 @@ const openDetail = async (item: RecordItem) => {
         subject: result.data.subjectName || result.data.subject,
         grade: result.data.gradeName || result.data.grade,
         type: result.data.type || item.type || 'mistake',
-        homeworkInfo: result.data.homeworkInfo || null,
         imageUrls: result.data.imageUrls || (result.data.imageUrl ? [result.data.imageUrl] : []),
         thumbnailUrls: result.data.thumbnailUrls || (result.data.thumbnailUrl ? [result.data.thumbnailUrl] : []),
       }
