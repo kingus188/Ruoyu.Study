@@ -5,6 +5,7 @@
   "PostgreSql": {
     "Host": "ruoyu-postgres",
     "Port": 5432,
-    "Username": "postgres"
+    "Username": "postgres",
+    "Password": "postgres"
   }
 }

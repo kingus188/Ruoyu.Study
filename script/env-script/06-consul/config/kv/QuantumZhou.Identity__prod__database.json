@@ -1,0 +1,6 @@
+{
+  "Database": {
+    "Provider": "PostgreSQL",
+    "Name": "quantumzhou_identity"
+  }
+}

@@ -15,7 +15,7 @@
 | 痛点 | 具体表现 | 影响 |
 |------|---------|------|
 | **硬编码服务地址** | `start-api.sh` 中写死 `ruoyu-identity:5002`、`ruoyu-student:5005` 等容器名 | 扩缩容 / 迁移需手动改脚本；地址写错排查成本高 |
-| **环境变量膨胀** | Identity 服务需注入 ~10 个环境变量（RSA_MASTER_KEY、DB_PASSWORD、App ID/Secret） | 脚本增长、参数传递链路过长、增删参数需改多个脚本 |
+| **环境变量膨胀** | Identity 服务曾需注入大量环境变量（RSA_MASTER_KEY、数据库地址/密码、App ID/Secret） | 脚本增长、参数传递链路过长、增删参数需改多个脚本 |
 | **无服务发现** | 无 Consul / Nacos / etcd 等注册中心，服务间通信依赖 Docker DNS | 容器名变动即故障；缺少健康检查驱动的流量摘除 |
 | **配置散落** | 非密钥配置散落在各服务 `appsettings.json`，密钥散落在各 `start-api.sh` | 配置变更需逐服务排查；无法统一审计 |
 | **无运行时动态刷新** | 配置变更需重启服务 | 生产环境变更窗口受限 |
@@ -94,11 +94,11 @@
 | 层级 | 存放位置 | 包含内容 | 动态刷新 |
 |------|---------|---------|---------|
 | **Layer 0 — 本地兜底** | 容器镜像内 `appsettings.json` | 开发默认值、Consul 自身地址 | 否 |
-| **Layer 1 — 配置中心** | Consul KV（`config/ruoyu/_global/*` + `config/ruoyu/_shared/{profile}/*` + `config/ruoyu/{service}/{profile}/*`） | 非密钥配置：共享入口、基础设施地址、超时、开关、功能标志、服务专属策略 | ✅ 支持 |
-| **Layer 2 — 密钥** | 环境变量（`start-api.sh` 密钥注入） | `RSA_MASTER_KEY`、数据库密码、App Secret | 否（重启生效） |
+| **Layer 1 — 配置中心** | Consul KV（`config/ruoyu/_global/*` + `config/ruoyu/_shared/{profile}/*` + `config/ruoyu/{service}/{profile}/*`） | 共享入口、基础设施地址、超时、开关、功能标志、服务专属策略；Identity 当前也把 PostgreSQL 密码纳入 KV | ✅ 支持 |
+| **Layer 2 — 密钥** | 环境变量 / 文件 | `RSA_MASTER_KEY`、管理员引导密码、App Secret、Consul ACL Token | 否（重启生效） |
 | **Layer 3 — CLI 最高优** | 命令行参数 | 调试覆盖 | 否 |
 
-> **原则**：密钥（密码、私钥、Secret）不走 Consul KV，继续走环境变量；Consul 管非密钥配置。
+> **当前约束**：项目级共享配置优先进入 Consul；Identity 已明确把 `Database:Provider`、`Database:Name`、`PostgreSql:*`（含密码）和 `Loki:Uri` 迁到 Consul KV。
 
 ## 4. Consul 容器部署规格
 
@@ -169,7 +169,8 @@ script/env-script/06-consul/
 │       ├── _global__feature-flags.json                ← 写入 config/ruoyu/_global/feature-flags.json
 │       ├── _global__serilog.json                      ← 写入 config/ruoyu/_global/serilog.json
 │       ├── _shared__prod__infrastructure.json         ← 写入 config/ruoyu/_shared/prod/infrastructure.json
-│       └── _shared__prod__service-endpoints.json      ← 写入 config/ruoyu/_shared/prod/service-endpoints.json
+│       ├── _shared__prod__service-endpoints.json      ← 写入 config/ruoyu/_shared/prod/service-endpoints.json
+│       └── QuantumZhou.Identity__prod__database.json  ← 写入 config/ruoyu/QuantumZhou.Identity/prod/database.json
 ├── data/                           ← Consul Raft 数据（不提交到 git）
 ├── start.sh
 ```
@@ -351,7 +352,6 @@ builder.Services.AddSingleton(sp =>
 ```
 start-api.sh
 ├── -e RSA_MASTER_KEY=xxx            ← 密钥
-├── -e DB_PASSWORD=xxx               ← 密钥
 ├── -e IdentityService__Authority=http://ruoyu-identity:5002   ← 下游地址（硬编码）
 ├── -e StudentGrpc__Url=http://ruoyu-student:5005              ← 下游地址（硬编码）
 ├── -e Loki__Uri=http://ruoyu-loki:3100                        ← 下游地址（硬编码）
@@ -369,9 +369,8 @@ start-api.sh
 ├── -e CONSUL_SERVICE_NAME=QuantumZhou.Identity ← 新：服务名
 ├── -e ASPNETCORE_ENVIRONMENT=Production       ← 已有（决定加载 dev 还是 prod 配置）
 │
-├── -e RSA_MASTER_KEY=xxx                      ← 保留：密钥仍走环境变量
-├── -e DB_PASSWORD=xxx                         ← 保留
-└── 其余非密钥配置 → 全部迁移到 Consul KV
+├── -e RSA_MASTER_KEY=xxx                      ← 保留：启动密钥仍走环境变量 / 文件
+└── 数据库与 Loki 等运行配置 → 全部迁移到 Consul KV
 ```
 
 **收益**：共享基础设施地址、共享服务入口、全局开关等从脚本抽离到 Consul；新增配置优先改 Consul KV，不动服务脚本。
@@ -409,21 +408,20 @@ start-api.sh
 |------|------------|-----------------|--------|
 | **所有服务 / 门户** | `IdentityService__Authority` env / appsettings | `config/ruoyu/_shared/prod/service-endpoints.json` | P0 |
 | **所有服务** | `LOKI_URI` / Loki 地址 | `config/ruoyu/_shared/prod/infrastructure.json` | P0 |
-| **使用 PostgreSQL 的服务** | DB Host / Port / Username | `config/ruoyu/_shared/prod/infrastructure.json` | P0 |
+| **使用 PostgreSQL 的服务** | DB Host / Port / Username / Password | `config/ruoyu/_shared/prod/infrastructure.json` | P0 |
+| **Identity** | `Database:Provider` / `Database:Name` | `config/ruoyu/QuantumZhou.Identity/prod/database.json` | P0 |
 | **Identity** | `FeatureFlags` appsettings | `config/ruoyu/_global/feature-flags.json` | P1 |
 | **所有服务** | 统一日志最小级别 / Override | `config/ruoyu/_global/serilog.json` | P0 |
 | **多个消费方** | `DocLibrary__Url` / `StudentLearningService__*` 等共享下游入口 | `config/ruoyu/_shared/prod/service-endpoints.json` | P1 |
 | **单服务专属策略** | 仅某服务自身使用的业务策略 | `config/ruoyu/{ServiceName}/prod/*.json` | P2 |
-| **所有服务** | `Database:ConnectionString` 中的密码部分 | 保留在环境变量（含密码，不迁 KV） | - |
 | **所有服务** | `RSA_MASTER_KEY` 等密钥 | 保留在环境变量，不迁移 | - |
 
 ### 9.2 不迁移项（保留现状）
 
 | 配置类型 | 原因 |
 |---------|------|
-| 密钥（密码、私钥、Secret） | 安全：Consul KV 不提供静态加密，密钥走环境变量 + 后续考虑 Vault |
+| `RSA_MASTER_KEY`、管理员引导密码、AppSecret | 启动密钥，仍保留环境变量 / 文件 |
 | ASPNETCORE_URLS / 端口绑定 | 与容器强绑定，不需要集中管理 |
-| Database Provider（Postgres/SQLite） | 与部署模式强绑定，走 appsettings.{Environment}.json 更合适 |
 
 ## 10. 密钥安全策略（当前阶段）
 
@@ -431,10 +429,10 @@ start-api.sh
 
 | 安全措施 | 说明 |
 |---------|------|
-| **密钥不进 KV** | `RSA_MASTER_KEY`、`DB_PASSWORD`、AppSecret 仍只走 `-e` 环境变量 |
+| **Identity 业务配置进 KV** | `Database:Provider`、`Database:Name`、`PostgreSql:*`（含密码）、`Loki:Uri` 已迁入 Consul KV |
 | **Consul ACL 启用** | `acl.enabled=true`，匿名 token 只读空，写操作需分配 token |
 | **ACL agent token 配置** | `config/server.json` 直接保存 `acl.tokens.agent`，由人工填写固定值。建议使用至少 128 bit 的高熵随机值，最小样例可用 UUID v4；`start.sh` 不再自动生成或持久化 token |
-| **服务端 ACL token 传递** | Identity 服务通过 `CONSUL_TOKEN` 环境变量读取 ACL token，`ConsulOptions.Bind()` 注入到 `Consul:Token` 配置节，Steeltoe 客户端自动绑定使用。`start.sh` 内置的 KV 导入逻辑会从 `config/server.json` 读取同一个 token，并携带 `X-Consul-Token` header |
+| **服务端 ACL token 传递** | 业务服务只能通过部署侧显式传入 `CONSUL_TOKEN`。Identity 服务通过 `CONSUL_TOKEN` 环境变量读取 ACL token，`ConsulOptions.Bind()` 注入到 `Consul:Token` 配置节，Steeltoe 客户端自动绑定使用；只有 `script/env-script/06-consul/start.sh` 这种 Consul 自身脚本才允许读取 `config/server.json` 并携带 `X-Consul-Token` header |
 | **Consul 8500 端口不暴露公网** | 仅映射到宿主机 localhost，不绑定 0.0.0.0:8500 到公网网卡 |
 | **KV 写权限 token 分级** | 管理员 token（全读写）、部署 token（写）、服务 token（读自己的命名空间） |
 | **运行时配置隔离** | 脚本目录下仅保留 `data/` 作为运行时数据；`config/` 只保留人工维护的配置文件 |
@@ -447,7 +445,7 @@ start-api.sh
 | **Consul KV 数据损坏** | 配置获取返回异常值 | Consul `snapshot save/restore` 恢复；不可逆则从 Git 配置备份重建 |
 | **配置推送 typo** | `ValidateOnStart` 启动失败（强类型验证） | 代码层已兜底（`ValidateOnStart` 会阻止启动）→ 先合成校验再写入 |
 | **Consul 与本地不一致** | 监控告警 / 业务异常 | `consul kv delete` 删除错误 key → 重新推送正确值 |
-| **全量回滚到无 Consul 模式** | 致命 Consul bug | `FailFast=false` 已保证 Consul 不可用时用本地 appsettings 启动；回滚只需改回脚本的 `-e` 参数，Consul 下线 |
+| **全量回滚到无 Consul 模式** | 致命 Consul bug | 当前不再维护 Identity `start.sh` 的无 Consul 分支；如需回滚，需显式恢复脚本和文档中的本地配置注入方案 |
 
 ## 12. 验证清单（实施完成后逐项验证）
 
