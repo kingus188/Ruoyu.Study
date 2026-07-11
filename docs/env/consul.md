@@ -125,50 +125,70 @@
 
 > **最小可用配置**：只需映射 `8500` 到宿主机供调试；容器间通信走 `ruoyu-net` 桥接网络，无需额外暴露。
 
-### 4.3 `config/consul/server.json`
+### 4.3 `config/consul/server.json.template`（模板文件）
+
+> **安全说明**：ACL agent token 不硬编码在 git 中。`server.json.template` 使用占位符 `__CONSUL_AGENT_TOKEN__`，
+> `start.sh` 启动时从 `CONSUL_AGENT_TOKEN` 环境变量读取（或自动生成随机 UUID），通过 sed 替换占位符生成
+> 运行时配置文件 `runtime/consul/server.json`（gitignored）。
 
 ```json
 {
   "datacenter": "ruoyu-dc",
   "server": true,
   "bootstrap_expect": 1,
-  "ui_config": {
-    "enabled": true
-  },
+  "ui_config": { "enabled": true },
   "client_addr": "0.0.0.0",
   "bind_addr": "0.0.0.0",
   "data_dir": "/consul/data",
   "log_level": "INFO",
-  "enable_syslog": false
+  "enable_syslog": false,
+  "acl": {
+    "enabled": true,
+    "default_policy": "deny",
+    "enable_token_persistence": true,
+    "tokens": {
+      "agent": "__CONSUL_AGENT_TOKEN__"
+    }
+  }
 }
 ```
 
-### 4.4 `script/env-script/06-consul/start.sh`（新文件）
+### 4.4 目录结构
+
+```
+script/env-script/06-consul/
+├── config/
+│   └── consul/
+│       └── server.json.template   ← 模板文件（token 为占位符，提交到 git）
+├── runtime/                        ← 新增：运行时生成的配置（gitignored）
+│   └── consul/
+│       └── server.json             ← 临时生成，不提交到 git
+├── data/
+│   └── consul/                     ← Consul Raft 数据
+├── start.sh
+├── seed-identity-kv.sh
+└── .gitignore                      ← 忽略 runtime/ 目录
+```
+
+### 4.5 `script/env-script/06-consul/start.sh`
+
+ACL token 动态注入逻辑：
+
+- **token 来源优先级**：`CONSUL_AGENT_TOKEN` 环境变量 > 自动生成随机 UUID（python3 / /dev/urandom）
+- **运行时配置生成**：`sed` 替换模板占位符 → `runtime/consul/server.json`
+- **容器挂载**：`runtime/consul` 目录挂载到容器 `/consul/config`
+- **token 输出**：启动后 echo 到控制台，提示用户保存（后续 seed 脚本 + Identity 服务需用此 token）
 
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
-CONTAINER_NAME="ruoyu-consul"
-IMAGE="hashicorp/consul:1.20"
-DATA_DIR="$(pwd)/data/consul"
-CONFIG_DIR="$(pwd)/config/consul"
-
-mkdir -p "$DATA_DIR" "$CONFIG_DIR"
-
-docker run -d \
-  --name "$CONTAINER_NAME" \
-  --network ruoyu-net \
-  --restart unless-stopped \
-  -p 8500:8500 \
-  -v "$DATA_DIR:/consul/data" \
-  -v "$CONFIG_DIR:/consul/config" \
-  "$IMAGE" agent -server -bootstrap-expect=1 \
-    -ui -client=0.0.0.0 \
-    -config-file=/consul/config/server.json || \
-docker start "$CONTAINER_NAME"
-
-echo "Consul started at http://localhost:8500"
+# 核心逻辑（简化版，完整实现见 start.sh）
+CONSUL_AGENT_TOKEN="${CONSUL_AGENT_TOKEN:-}"
+if [ -z "$CONSUL_AGENT_TOKEN" ]; then
+  CONSUL_AGENT_TOKEN=$(python3 -c "import uuid; print(uuid.uuid4())")
+fi
+sed "s|__CONSUL_AGENT_TOKEN__|${CONSUL_AGENT_TOKEN}|g" \
+  "$TEMPLATE_FILE" > "$RUNTIME_CONFIG_FILE"
+docker run -d ... -v "$RUNTIME_DIR:/consul/config" ...
+echo "Consul Agent Token: ${CONSUL_AGENT_TOKEN}"
 ```
 
 ## 5. Consul KV 路径命名规范
@@ -399,8 +419,11 @@ start-api.sh
 |---------|------|
 | **密钥不进 KV** | `RSA_MASTER_KEY`、`DB_PASSWORD`、AppSecret 仍只走 `-e` 环境变量 |
 | **Consul ACL 启用** | `acl.enabled=true`，匿名 token 只读空，写操作需分配 token |
+| **ACL agent token 动态注入** | `server.json.template` 使用占位符 `__CONSUL_AGENT_TOKEN__`，`start.sh` 启动时从 `CONSUL_AGENT_TOKEN` 环境变量读取（或自动生成随机 UUID），通过 sed 生成运行时配置（`runtime/consul/server.json`，gitignored）。token 不硬编码在 git 中 |
+| **服务端 ACL token 传递** | Identity 服务通过 `CONSUL_TOKEN` 环境变量读取 ACL token，`ConsulOptions.Bind()` 注入到 `Consul:Token` 配置节，Steeltoe 客户端自动绑定使用。seed 脚本通过 `CONSUL_TOKEN` 环境变量携带 `X-Consul-Token` header |
 | **Consul 8500 端口不暴露公网** | 仅映射到宿主机 localhost，不绑定 0.0.0.0:8500 到公网网卡 |
 | **KV 写权限 token 分级** | 管理员 token（全读写）、部署 token（写）、服务 token（读自己的命名空间） |
+| **运行时配置隔离** | `runtime/` 目录通过 `.gitignore` 隔离，含动态生成 token 的配置文件不提交到 git |
 
 ## 11. 回滚预案
 

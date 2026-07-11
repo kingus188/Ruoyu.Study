@@ -4,11 +4,25 @@ set -euo pipefail
 # Identity 服务 Consul KV 种子推送（一次性）
 # 按 docs/env/consul.md §5 路径规范 + §12.2 推送示例
 # 幂等：已存在的 key 用 consul kv get 检查，存在则跳过；不存在则推送
+#
+# ACL token 支持：
+# - 启用 ACL 时：通过 CONSUL_TOKEN 环境变量传入 token，所有 curl 调用携带 X-Consul-Token header
+# - 未启用 ACL（CONSUL_TOKEN 为空）：curl 不带 token header，向后兼容
 
 CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR:-http://localhost:8500}"
+CONSUL_TOKEN="${CONSUL_TOKEN:-}"
+
+# 构造 token header 参数：启用 ACL 时携带，未启用时为空字符串（curl 忽略空 header）
+TOKEN_HEADER_ARGS=()
+if [ -n "$CONSUL_TOKEN" ]; then
+  TOKEN_HEADER_ARGS=(-H "X-Consul-Token: ${CONSUL_TOKEN}")
+  echo "[INFO] ACL token detected, all Consul API calls will carry X-Consul-Token header."
+else
+  echo "[INFO] CONSUL_TOKEN not set (ACL disabled or anonymous mode). curl calls will not carry token header."
+fi
 
 # 先检查 Consul 是否启动
-if ! curl -sf "${CONSUL_HTTP_ADDR}/v1/status/leader" >/dev/null 2>&1; then
+if ! curl -sf "${CONSUL_HTTP_ADDR}/v1/status/leader" "${TOKEN_HEADER_ARGS[@]}" >/dev/null 2>&1; then
   echo "[ERROR] Consul 未启动或不可达：${CONSUL_HTTP_ADDR}"
   echo "        请先执行 script/env-script/06-consul/start.sh"
   exit 1
@@ -20,10 +34,10 @@ put_kv_if_absent() {
   local key="$1"
   local value="$2"
 
-  if curl -sf "${CONSUL_HTTP_ADDR}/v1/kv/${key}" >/dev/null 2>&1; then
+  if curl -sf "${CONSUL_HTTP_ADDR}/v1/kv/${key}" "${TOKEN_HEADER_ARGS[@]}" >/dev/null 2>&1; then
     echo "[SKIP] ${key} (already exists)"
   else
-    curl -s -X PUT "${CONSUL_HTTP_ADDR}/v1/kv/${key}" -d "${value}" >/dev/null
+    curl -s -X PUT "${CONSUL_HTTP_ADDR}/v1/kv/${key}" "${TOKEN_HEADER_ARGS[@]}" -d "${value}" >/dev/null
     echo "[PUT]  ${key}"
   fi
 }

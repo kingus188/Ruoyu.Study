@@ -13,7 +13,7 @@
     "default_policy": "deny",
     "enable_token_persistence": true,
     "tokens": {
-      "agent": "80f5f9c0-da93-42a5-9aa8-0ec45bb5f62e"
+      "agent": "__CONSUL_AGENT_TOKEN__"
     }
   }
 }
