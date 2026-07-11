@@ -23,6 +23,9 @@
 | INT-17 | Identity Service | POST /api/auth/callback | 入 | HTTP | Identity 回调验证教师角色 |
 | INT-18 | Student Service (Learning) | StudentLearningGrpcService.GetPresignedUrl | 出 | gRPC | 获取非 mistakes/ 路径图片预签名 URL |
 | INT-19 | Mistake Service | MistakeGrpcService.GetPresignedUrl | 出 | gRPC | 获取 mistakes/ 路径图片预签名 URL |
+| INT-20 | Homework Service | POST /api/homework（创建通用作业）| 出 | HTTP | 教师给学生创建单次作业 |
+| INT-21 | Homework Service | POST /api/homework/periodic（创建打卡任务）| 出 | HTTP | 教师给学生创建 N 天打卡任务（按学生数批量落 homework 行）|
+| INT-22 | Homework Service | GET /api/homework/{id}/students-progress | 出 | HTTP | 查看打卡任务全部学生进度 |
 
 ## 失败语义总结
 
