@@ -104,6 +104,6 @@ Invoke-SSHCommand -SessionId $session.SessionId -Command "cd /mnt/data1/Ruoyu.St
 - 脚本假设容器名遵循 `ruoyu-<service>` 命名约定（见各 start.sh）
 - 脚本假设 Docker 网络 `ruoyu-net` 已存在（由 start.sh 自动创建）
 - 脚本用 `curlimages/curl:8.12.0` 镜像测试内部服务（首次会自动拉取）
-- `rebuild-and-test.sh` 用 `sudo` 调用 `00-all.build.sh`（构建需要 Docker 权限）
+- `rebuild-and-test.sh` 直接调用 `00-all.build.sh`（要求当前用户在 `docker` 用户组中，无需 sudo）
 - 基础设施容器（PostgreSQL/Consul/OpenSearch/SeaweedFS）需要**提前手动启动**，`rebuild-and-test.sh` 不会自动启动它们
 - 如果 start.sh 或镜像 tag 变了，`rebuild-and-test.sh` 不需要改（它调用的是 start.sh 本身）

@@ -112,11 +112,13 @@ echo ""
 # ---------- Phase 2: 重建所有镜像 ----------
 echo "### Phase 2: 重建所有 Docker 镜像（00-all.build.sh）"
 echo ""
-echo "  调用：sudo bash script/build-script/00-all.build.sh"
+echo "  调用：bash script/build-script/00-all.build.sh"
 echo "  （此步骤耗时较长，请耐心等待）"
 echo ""
+echo "  注：要求当前用户在 docker 用户组中（无需 sudo）"
+echo ""
 
-sudo bash "$REPO_ROOT/script/build-script/00-all.build.sh"
+bash "$REPO_ROOT/script/build-script/00-all.build.sh"
 
 echo ""
 echo "  [OK] 所有镜像构建完成"
