@@ -5,7 +5,6 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 PORTAL_DIR="$REPO_ROOT/src/teacher_portal"
 COMMON_DIR="$REPO_ROOT/src/services/ruoyu.common/src/Ruoyu.Study.Common"
-STUDENT_CONTRACT_DIR="$REPO_ROOT/src/services/ruoyu.student/src/Contract"
 IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.teacher.api:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-teacher-api"
@@ -17,11 +16,6 @@ fi
 
 if [ ! -f "$COMMON_DIR/Ruoyu.Study.Common.csproj" ]; then
     echo "Error: Common project not found: $COMMON_DIR"
-    exit 1
-fi
-
-if [ ! -f "$STUDENT_CONTRACT_DIR/Ruoyu.Study.Student.Contract.csproj" ]; then
-    echo "Error: Student contract project not found: $STUDENT_CONTRACT_DIR"
     exit 1
 fi
 

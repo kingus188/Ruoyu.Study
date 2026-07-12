@@ -8,10 +8,9 @@ CONTAINER_NAME="ruoyu-user-api"
 NETWORK_NAME="ruoyu-net"
 LISTEN_URL="http://+:5003"
 
-IDENTITY_GRPC_ADDR="ruoyu-identity:5001"
 IDENTITY_HTTP_ADDR="ruoyu-identity:5002"
-STUDENT_GRPC_ADDR="ruoyu-student:5005"
-MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"
+STUDENT_HTTP_ADDR="ruoyu-student:5005"
+MISTAKE_HTTP_ADDR="ruoyu-mistake:5007"
 TEACHER_API_ADDR="ruoyu-teacher-api:5004"
 TEACHER_ADMIN_API_KEY=""
 
@@ -35,10 +34,9 @@ docker run -d \
   -e TZ=Asia/Shanghai \
   -e ASPNETCORE_ENVIRONMENT=Production \
   -e ASPNETCORE_URLS="${LISTEN_URL}" \
-  -e IdentityService__GrpcUrl="http://${IDENTITY_GRPC_ADDR}" \
   -e IdentityService__Authority="http://${IDENTITY_HTTP_ADDR}" \
-  -e StudentService__GrpcUrl="http://${STUDENT_GRPC_ADDR}" \
-  -e MistakeService__GrpcUrl="http://${MISTAKE_GRPC_ADDR}" \
+  -e StudentService__Url="http://${STUDENT_HTTP_ADDR}" \
+  -e MistakeService__BaseUrl="http://${MISTAKE_HTTP_ADDR}" \
   -e TeacherPortal__InternalUrl="http://${TEACHER_API_ADDR}" \
   -e TeacherPortal__AdminApiKey="${TEACHER_ADMIN_API_KEY}" \
   "$IMAGE_NAME"

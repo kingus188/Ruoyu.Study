@@ -4,8 +4,6 @@ set -e
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 PORTAL_DIR="$REPO_ROOT/src/user_portal"
-STUDENT_CONTRACT_DIR="$REPO_ROOT/src/services/ruoyu.student/src/Contract"
-MISTAKE_CONTRACT_DIR="$REPO_ROOT/src/services/ruoyu.mistake/src/Contract"
 COMMON_DIR="$REPO_ROOT/src/services/ruoyu.common/src/Ruoyu.Study.Common"
 IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.user.api:${IMAGE_TAG}"
@@ -13,16 +11,6 @@ CONTAINER_NAME="ruoyu-user-api"
 
 if [ ! -f "$PORTAL_DIR/backend/WebApi/WebApi.csproj" ]; then
     echo "Error: WebApi.csproj not found under build context: $PORTAL_DIR/backend/WebApi"
-    exit 1
-fi
-
-if [ ! -f "$STUDENT_CONTRACT_DIR/Ruoyu.Study.Student.Contract.csproj" ]; then
-    echo "Error: Student contract project not found: $STUDENT_CONTRACT_DIR"
-    exit 1
-fi
-
-if [ ! -f "$MISTAKE_CONTRACT_DIR/Ruoyu.Study.Mistake.Contract.csproj" ]; then
-    echo "Error: Mistake contract project not found: $MISTAKE_CONTRACT_DIR"
     exit 1
 fi
 

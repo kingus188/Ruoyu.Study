@@ -13,8 +13,6 @@ using AssistantWebApi.Database;
 using AssistantWebApi.Services;
 using AssistantWebApi.Subjects;
 
-AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
-
 var builder = WebApplication.CreateBuilder(args);
 
 var appId = builder.Configuration["IdentityService:AppId"];

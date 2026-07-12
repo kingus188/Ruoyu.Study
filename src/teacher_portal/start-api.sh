@@ -14,8 +14,8 @@ IDENTITY_APP_ID=""
 IDENTITY_APP_SECRET=""
 
 # ===== Downstream services =====
-STUDENT_GRPC_ADDR="ruoyu-student:5005"
-MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"
+STUDENT_HTTP_ADDR="ruoyu-student:5005"
+MISTAKE_HTTP_ADDR="ruoyu-mistake:5007"
 
 # ===== Admin =====
 ADMIN_API_KEY=""
@@ -51,8 +51,8 @@ docker run -d \
   -e IdentityService__Authority="http://${IDENTITY_HTTP_ADDR}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
-  -e StudentService__GrpcUrl="http://${STUDENT_GRPC_ADDR}" \
-  -e MistakeService__GrpcUrl="http://${MISTAKE_GRPC_ADDR}" \
+  -e StudentService__Url="http://${STUDENT_HTTP_ADDR}" \
+  -e MistakeService__BaseUrl="http://${MISTAKE_HTTP_ADDR}" \
   -e Admin__ApiKey="${ADMIN_API_KEY}" \
   "$IMAGE_NAME"
 

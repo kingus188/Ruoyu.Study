@@ -14,8 +14,8 @@ IDENTITY_APP_ID="${IDENTITY_APP_ID:-}"
 IDENTITY_APP_SECRET="${IDENTITY_APP_SECRET:-}"
 
 # ===== Downstream services =====
-STUDENT_GRPC_ADDR="ruoyu-student:5005"
-MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"
+STUDENT_HTTP_ADDR="ruoyu-student:5005"
+MISTAKE_HTTP_ADDR="ruoyu-mistake:5007"
 DOCLIBRARY_HTTP_ADDR="ruoyu-doclibrary:5012"
 QUESTIONBANK_HTTP_ADDR="ruoyu-questionbank:5007"
 
@@ -56,8 +56,8 @@ docker run -d \
   -e IdentityService__Authority="http://${IDENTITY_HTTP_ADDR}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
-  -e StudentService__GrpcUrl="http://${STUDENT_GRPC_ADDR}" \
-  -e MistakeService__GrpcUrl="http://${MISTAKE_GRPC_ADDR}" \
+  -e StudentService__Url="http://${STUDENT_HTTP_ADDR}" \
+  -e MistakeService__BaseUrl="http://${MISTAKE_HTTP_ADDR}" \
   -e DocLibrary__Url="http://${DOCLIBRARY_HTTP_ADDR}" \
   -e QuestionBank__Url="http://${QUESTIONBANK_HTTP_ADDR}" \
   -e Admin__ApiKey="${ADMIN_API_KEY}" \
