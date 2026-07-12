@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Mistake.Contract.Protos;
-using Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using Ruoyu.Study.MistakeUploadBff.Shared.Models;
 
 namespace Ruoyu.Study.MistakeUploadBff.Shared;
@@ -20,7 +20,7 @@ namespace Ruoyu.Study.MistakeUploadBff.Shared;
 [ApiController]
 public class ImageUploadController : ControllerBase
 {
-    private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
+    private readonly IStudentHttpClient _studentClient;
     private readonly MistakeGrpcService.MistakeGrpcServiceClient _mistakeClient;
     private readonly ILogger<ImageUploadController> _logger;
     private readonly IMemoryCache _memoryCache;
@@ -30,7 +30,7 @@ public class ImageUploadController : ControllerBase
     private static readonly TimeSpan HashCacheTtl = TimeSpan.FromHours(1);
 
     public ImageUploadController(
-        StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
+        IStudentHttpClient studentClient,
         MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
         ILogger<ImageUploadController> logger,
         IMemoryCache memoryCache)
@@ -80,30 +80,19 @@ public class ImageUploadController : ControllerBase
             // re-downloading the staging object for dedup. Never logged or returned.
             var hashHex = Convert.ToHexString(SHA256.HashData(imageData)).ToLowerInvariant();
 
-            var grpcRequest = new StageImageRequest
-            {
-                ImageData = Google.Protobuf.ByteString.CopyFrom(imageData),
-                ContentType = file.ContentType ?? "image/jpeg"
-            };
+            var result = await _studentClient.StageImageAsync(imageData, file.ContentType ?? "image/jpeg");
 
-            var grpcResponse = await _studentClient.StageImageAsync(grpcRequest);
-
-            if (!grpcResponse.Success)
+            if (!result.Success)
             {
-                return BadRequest(new { success = false, message = grpcResponse.ErrorMessage });
+                return BadRequest(new { success = false, message = result.ErrorMessage });
             }
 
-            _memoryCache.Set(grpcResponse.StagingPath, hashHex, HashCacheTtl);
+            _memoryCache.Set(result.StagingPath, hashHex, HashCacheTtl);
 
-            var partId = grpcResponse.StagingPath.Split('/')[2];
-            _logger.LogDebug("Upload part saved via gRPC: {PartId}, Size: {Size}", partId, file.Length);
+            var partId = result.StagingPath.Split('/')[2];
+            _logger.LogDebug("Upload part saved via HTTP: {PartId}, Size: {Size}", partId, file.Length);
 
-            return Ok(new { partId, ossPath = grpcResponse.StagingPath, size = file.Length });
-        }
-        catch (RpcException ex)
-        {
-            _logger.LogWarning(ex, "上传片段保存失败, StatusCode: {StatusCode}", ex.StatusCode);
-            return StatusCode(StatusCodes.Status502BadGateway, new { success = false, message = "图片保存服务暂不可用" });
+            return Ok(new { partId, ossPath = result.StagingPath, size = file.Length });
         }
         catch (Exception ex)
         {
@@ -152,12 +141,6 @@ public class ImageUploadController : ControllerBase
                 stagingPaths.Add(stagingPath);
             }
 
-            var grpcRequest = new UploadImagesByPathsRequest
-            {
-                StudentId = request.StudentId,
-            };
-            grpcRequest.StagingPaths.AddRange(stagingPaths);
-
             // Plan C: pass through the SHA-256 hashes cached during upload-part so the
             // backend can skip re-downloading the staging objects for dedup. The cache
             // is keyed by stagingPath with a 1h TTL. Adopt an all-or-nothing strategy:
@@ -178,22 +161,17 @@ public class ImageUploadController : ControllerBase
                 }
             }
 
-            if (allHashesCached)
-            {
-                grpcRequest.ClientHashes.AddRange(clientHashes);
-            }
-
-            var grpcResponse = await _studentClient.UploadImagesByPathsAsync(grpcRequest, cancellationToken: cancellationToken);
+            var result = await _studentClient.UploadImagesByPathsAsync(request.StudentId, stagingPaths, allHashesCached ? clientHashes : null, null, cancellationToken);
 
             var response = new ImageUploadResponse
             {
-                Success = grpcResponse.Success,
-                Message = grpcResponse.Success ? "上传成功" : "部分图片已存在于系统中",
-                UploadRecordId = grpcResponse.Record?.Id ?? string.Empty,
-                ImageCount = grpcResponse.Record?.ImageEntries.Count ?? 0
+                Success = result.Success,
+                Message = result.Success ? "上传成功" : "部分图片已存在于系统中",
+                UploadRecordId = result.Record?.Id ?? string.Empty,
+                ImageCount = result.Record?.ImageEntries.Count ?? 0
             };
 
-            foreach (var dup in grpcResponse.Duplicates)
+            foreach (var dup in result.Duplicates)
             {
                 response.Duplicates.Add(new DuplicateImageInfoItem
                 {
@@ -205,15 +183,14 @@ public class ImageUploadController : ControllerBase
 
             return Ok(response);
         }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
-            _logger.LogError(ex, "图片上传服务调用失败, StudentId: {StudentId}, StatusCode: {StatusCode}, Detail: {Detail}",
-                request.StudentId, ex.StatusCode, ex.Status.Detail);
+            _logger.LogError(ex, "图片上传服务调用失败, StudentId: {StudentId}", request.StudentId);
 
             return StatusCode(StatusCodes.Status502BadGateway, new ImageUploadResponse
             {
                 Success = false,
-                Message = $"图片上传服务暂不可用 ({ex.StatusCode})"
+                Message = "图片上传服务暂不可用"
             });
         }
     }
@@ -233,16 +210,10 @@ public class ImageUploadController : ControllerBase
 
         try
         {
-            var grpcRequest = new CheckImagesExistRequest
-            {
-                StudentId = request.StudentId,
-            };
-            grpcRequest.ImageHashes.AddRange(request.ImageHashes);
-
-            var grpcResponse = await _studentClient.CheckImagesExistAsync(grpcRequest, cancellationToken: cancellationToken);
+            var result = await _studentClient.CheckImagesExistAsync(request.StudentId, request.ImageHashes, cancellationToken);
 
             var response = new CheckImagesResponse();
-            foreach (var r in grpcResponse.Items)
+            foreach (var r in result.Items)
             {
                 response.Results.Add(new ImageExistenceResultItem
                 {
@@ -255,7 +226,7 @@ public class ImageUploadController : ControllerBase
 
             return Ok(response);
         }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "图片预检服务调用失败, StudentId: {StudentId}", request.StudentId);
             return new StatusCodeResult(StatusCodes.Status502BadGateway);
@@ -297,14 +268,8 @@ public class ImageUploadController : ControllerBase
             }
             else
             {
-                var grpcResponse = await _studentClient.GetPresignedUrlAsync(
-                    new Ruoyu.Study.Student.Contract.Protos.GetPresignedUrlRequest
-                    {
-                        ObjectPath = objectPath,
-                        ExpirySeconds = 3600,
-                        Size = sizeStr
-                    }, cancellationToken: cancellationToken);
-                presignedUrl = grpcResponse.Url;
+                var result = await _studentClient.GetPresignedUrlAsync(objectPath, 3600, sizeStr, cancellationToken);
+                presignedUrl = result.Url;
             }
 
             if (string.IsNullOrWhiteSpace(presignedUrl))

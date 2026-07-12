@@ -35,7 +35,6 @@ docker run -d \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
   -e TZ=Asia/Shanghai \
-  -e Endpoints__Grpc="${GRPC_PORT}" \
   -e ConnectionStrings__StudentDb="${CONNECTION_STRING}" \
   -e Oss__Endpoint="${OSS_ENDPOINT}" \
   -e Oss__AccessKey="${OSS_ACCESS_KEY}" \

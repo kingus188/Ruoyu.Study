@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Moq;
 using Moq.Protected;
-using Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using Xunit;
 
 namespace AssistantWebApi.Tests;
@@ -135,27 +135,23 @@ public abstract class TestBase : IClassFixture<CustomWebApplicationFactory>, IAs
             .Throws(exception);
     }
 
-    // ===== Student gRPC mock helpers =====
+    // ===== Student HTTP mock helpers =====
 
-    protected void SetupStudentClientSuccess(StudentListResponse response)
+    protected void SetupStudentClientSuccess(StudentsByAccountResult response)
     {
         Factory.MockStudentClient
             .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
-                It.IsAny<GetStudentsByAccountIdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(response));
+            .ReturnsAsync(response);
     }
 
     protected void SetupStudentClientRpcException()
     {
         Factory.MockStudentClient
             .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
-                It.IsAny<GetStudentsByAccountIdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new Grpc.Core.RpcException(new Grpc.Core.Status(Grpc.Core.StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
     }
 }

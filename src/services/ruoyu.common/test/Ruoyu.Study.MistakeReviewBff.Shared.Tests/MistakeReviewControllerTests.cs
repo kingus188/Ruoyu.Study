@@ -3,6 +3,7 @@ using Grpc.Core;
 using Moq;
 using Ruoyu.Study.Bff.Shared.TestHost.TestInfrastructure;
 using Ruoyu.Study.Mistake.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -566,11 +567,12 @@ public class MistakeReviewControllerTests : TestBase
 
         Factory.MockStudentClient
             .Setup(c => c.MarkUploadRecordAsReturnedAsync(
-                It.IsAny<Ruoyu.Study.Student.Contract.Protos.MarkUploadRecordAsReturnedRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new Ruoyu.Study.Student.Contract.Protos.BoolResponse { Success = true }));
+            .Returns(Task.CompletedTask);
 
         var body = JsonContent.Create(new { returnReason = "test reason" });
 

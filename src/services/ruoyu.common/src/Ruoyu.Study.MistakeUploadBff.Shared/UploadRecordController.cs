@@ -1,9 +1,8 @@
-using Grpc.Core;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
-using Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using Ruoyu.Study.MistakeUploadBff.Shared.Models;
 
 namespace Ruoyu.Study.MistakeUploadBff.Shared;
@@ -17,12 +16,12 @@ namespace Ruoyu.Study.MistakeUploadBff.Shared;
 [ApiController]
 public class UploadRecordController : ControllerBase
 {
-    private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
+    private readonly IStudentHttpClient _studentClient;
     private readonly ILogger<UploadRecordController> _logger;
     private readonly IMemoryCache _memoryCache;
 
     public UploadRecordController(
-        StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
+        IStudentHttpClient studentClient,
         ILogger<UploadRecordController> logger,
         IMemoryCache memoryCache)
     {
@@ -53,19 +52,11 @@ public class UploadRecordController : ControllerBase
         {
             var items = new List<PendingItem>();
 
-            var grpcRequest = new GetUploadRecordsRequest
-            {
-                StudentId = studentId,
-                Status = (Ruoyu.Study.Student.Contract.Protos.UploadStatus)0,
-                Page = page,
-                PageSize = pageSize,
-            };
+            var result = await _studentClient.GetUploadRecordsAsync(studentId, 0, page, pageSize, cancellationToken);
 
-            var grpcResponse = await _studentClient.GetUploadRecordsAsync(grpcRequest, cancellationToken: cancellationToken);
-
-            foreach (var record in grpcResponse.Items)
+            foreach (var record in result.Items)
             {
-                var statusVal = (int)record.Status;
+                var statusVal = record.Status;
                 var statusStr = Mappings.UploadStatusToString(statusVal);
 
                 var item = new PendingItem
@@ -79,11 +70,6 @@ public class UploadRecordController : ControllerBase
                     ReturnReason = string.IsNullOrWhiteSpace(record.ReturnReason) ? null : record.ReturnReason,
                     ImageCount = record.ImageEntries.Count,
                 };
-
-                if (false) // Failed status removed
-                {
-                    item.FailReason = "图片处理失败，请重新上传";
-                }
 
                 if (record.ImageEntries.Count > 0)
                 {
@@ -105,7 +91,7 @@ public class UploadRecordController : ControllerBase
                 .ThenByDescending(i => i.CreatedAt)
                 .ToList();
 
-            var totalCount = (int)grpcResponse.TotalCount;
+            var totalCount = result.TotalCount;
             var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
             var pagedItems = allItems.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
@@ -119,7 +105,7 @@ public class UploadRecordController : ControllerBase
                 Data = pagedItems,
             });
         }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "待处理列表查询失败, StudentId: {StudentId}", studentId);
             return StatusCode(StatusCodes.Status502BadGateway);
@@ -142,20 +128,12 @@ public class UploadRecordController : ControllerBase
 
         try
         {
-            var grpcRequest = new GetUploadRecordsRequest
-            {
-                StudentId = studentId,
-                Status = (Ruoyu.Study.Student.Contract.Protos.UploadStatus)0,
-                Page = 1,
-                PageSize = 500,
-            };
-
-            var grpcResponse = await _studentClient.GetUploadRecordsAsync(grpcRequest, cancellationToken: cancellationToken);
+            var result = await _studentClient.GetUploadRecordsAsync(studentId, 0, 1, 500, cancellationToken);
 
             var existingById = new Dictionary<string, string>();
-            foreach (var record in grpcResponse.Items)
+            foreach (var record in result.Items)
             {
-                existingById[record.Id] = Mappings.UploadStatusToString((int)record.Status);
+                existingById[record.Id] = Mappings.UploadStatusToString(record.Status);
             }
 
             var results = request.Ids.Select(id =>
@@ -169,7 +147,7 @@ public class UploadRecordController : ControllerBase
 
             return Ok(new { success = true, data = results });
         }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "批量状态查询失败, StudentId: {StudentId}", studentId);
             return StatusCode(StatusCodes.Status502BadGateway);
@@ -204,19 +182,11 @@ public class UploadRecordController : ControllerBase
             if (category == "pending")
             {
                 var pendingStatuses = new HashSet<int> { 1, 2, 4 };
-                var grpcRequest = new GetUploadRecordsRequest
-                {
-                    StudentId = studentId,
-                    Status = (Ruoyu.Study.Student.Contract.Protos.UploadStatus)0,
-                    Page = 1,
-                    PageSize = 100,
-                };
+                var result = await _studentClient.GetUploadRecordsAsync(studentId, 0, 1, 100, cancellationToken);
 
-                var grpcResponse = await _studentClient.GetUploadRecordsAsync(grpcRequest, cancellationToken: cancellationToken);
-
-                foreach (var record in grpcResponse.Items)
+                foreach (var record in result.Items)
                 {
-                    var statusVal = (int)record.Status;
+                    var statusVal = record.Status;
                     if (!pendingStatuses.Contains(statusVal)) continue;
 
                     var statusStr = Mappings.UploadStatusToString(statusVal);
@@ -251,20 +221,12 @@ public class UploadRecordController : ControllerBase
             }
             else
             {
-                var grpcRequest = new GetUploadRecordsRequest
-                {
-                    StudentId = studentId,
-                    Status = (Ruoyu.Study.Student.Contract.Protos.UploadStatus)0,
-                    Page = page,
-                    PageSize = pageSize,
-                };
+                var result = await _studentClient.GetUploadRecordsAsync(studentId, 0, page, pageSize, cancellationToken);
+                totalCount = result.TotalCount;
 
-                var grpcResponse = await _studentClient.GetUploadRecordsAsync(grpcRequest, cancellationToken: cancellationToken);
-                totalCount = (int)grpcResponse.TotalCount;
-
-                foreach (var record in grpcResponse.Items)
+                foreach (var record in result.Items)
                 {
-                    var statusStr = Mappings.UploadStatusToString((int)record.Status);
+                    var statusStr = Mappings.UploadStatusToString(record.Status);
                     var item = new UploadRecordItem
                     {
                         Id = record.Id,
@@ -304,7 +266,7 @@ public class UploadRecordController : ControllerBase
                 Data = items,
             });
         }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "上传记录列表查询失败, StudentId: {StudentId}", studentId);
             return StatusCode(StatusCodes.Status502BadGateway);
@@ -326,13 +288,7 @@ public class UploadRecordController : ControllerBase
 
         try
         {
-            var grpcRequest = new GetUploadRecordRequest
-            {
-                RecordId = id,
-                StudentId = studentId,
-            };
-
-            var record = await _studentClient.GetUploadRecordAsync(grpcRequest, cancellationToken: cancellationToken);
+            var record = await _studentClient.GetUploadRecordAsync(studentId, id, cancellationToken);
 
             if (record == null || string.IsNullOrWhiteSpace(record.Id))
             {
@@ -343,7 +299,7 @@ public class UploadRecordController : ControllerBase
                 });
             }
 
-            var statusStr = Mappings.UploadStatusToString((int)record.Status);
+            var statusStr = Mappings.UploadStatusToString(record.Status);
             var item = new UploadRecordItem
             {
                 Id = record.Id,
@@ -373,15 +329,7 @@ public class UploadRecordController : ControllerBase
                 Data = item,
             });
         }
-        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
-        {
-            return Ok(new UploadRecordDetailResponse
-            {
-                Success = false,
-                Message = "记录不存在"
-            });
-        }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "上传记录详情查询失败, Id: {Id}", id);
             return StatusCode(StatusCodes.Status502BadGateway);
@@ -399,14 +347,7 @@ public class UploadRecordController : ControllerBase
 
         try
         {
-            var grpcRequest = new RemoveImageFromRecordRequest
-            {
-                RecordId = id,
-                StudentId = studentId,
-                ImageIndex = imageIndex,
-            };
-
-            var result = await _studentClient.RemoveImageFromRecordAsync(grpcRequest, cancellationToken: cancellationToken);
+            var result = await _studentClient.RemoveImageFromRecordAsync(studentId, id, imageIndex, cancellationToken);
 
             return Ok(new
             {
@@ -416,11 +357,7 @@ public class UploadRecordController : ControllerBase
                 imageCount = result.RemainingImageCount,
             });
         }
-        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
-        {
-            return Ok(new { success = false, message = "记录不存在或无权操作" });
-        }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "删除图片失败, RecordId: {Id}, ImageIndex: {Index}", id, imageIndex);
             return StatusCode(StatusCodes.Status502BadGateway);
@@ -442,14 +379,7 @@ public class UploadRecordController : ControllerBase
 
         try
         {
-            var deleteRequest = new DeleteUploadRecordRequest
-            {
-                RecordId = id,
-                StudentId = studentId,
-                DeleteOssFiles = true,
-            };
-
-            var deleteResponse = await _studentClient.DeleteUploadRecordAsync(deleteRequest, cancellationToken: cancellationToken);
+            var deleteResponse = await _studentClient.DeleteUploadRecordAsync(studentId, id, true, cancellationToken);
 
             if (!deleteResponse.Success)
             {
@@ -466,15 +396,7 @@ public class UploadRecordController : ControllerBase
                 Message = "删除成功"
             });
         }
-        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
-        {
-            return Ok(new UploadRecordDeleteResponse
-            {
-                Success = false,
-                Message = "记录不存在或无权操作"
-            });
-        }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "上传记录删除失败, Id: {Id}", id);
             return StatusCode(StatusCodes.Status502BadGateway);
@@ -521,13 +443,6 @@ public class UploadRecordController : ControllerBase
                 stagingPaths.Add(stagingPath);
             }
 
-            var grpcRequest = new AppendImagesToRecordRequest
-            {
-                RecordId = id,
-                StudentId = request.StudentId,
-            };
-            grpcRequest.StagingPaths.AddRange(stagingPaths);
-
             // Plan C: pass through the SHA-256 hashes cached during upload-part so the
             // backend can skip re-downloading the staging objects for dedup.
             var clientHashes = new List<string>(stagingPaths.Count);
@@ -546,21 +461,16 @@ public class UploadRecordController : ControllerBase
                 }
             }
 
-            if (allHashesCached)
-            {
-                grpcRequest.ClientHashes.AddRange(clientHashes);
-            }
-
-            var grpcResponse = await _studentClient.AppendImagesToRecordAsync(grpcRequest, cancellationToken: cancellationToken);
+            var result = await _studentClient.AppendImagesToRecordAsync(request.StudentId, id, stagingPaths, allHashesCached ? clientHashes : null, cancellationToken);
 
             var response = new AppendImagesResponse
             {
-                Success = grpcResponse.Success,
-                Message = grpcResponse.Success ? "追加成功" : grpcResponse.ErrorMessage,
-                ImageCount = grpcResponse.Record?.ImageEntries.Count ?? 0
+                Success = result.Success,
+                Message = result.Success ? "追加成功" : result.ErrorMessage,
+                ImageCount = result.Record?.ImageEntries.Count ?? 0
             };
 
-            foreach (var dup in grpcResponse.Duplicates)
+            foreach (var dup in result.Duplicates)
             {
                 response.Duplicates.Add(new DuplicateImageInfoItem
                 {
@@ -572,15 +482,7 @@ public class UploadRecordController : ControllerBase
 
             return Ok(response);
         }
-        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
-        {
-            return Ok(new AppendImagesResponse
-            {
-                Success = false,
-                Message = "记录不存在或无权操作"
-            });
-        }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "追加图片服务调用失败, RecordId: {Id}", id);
             return StatusCode(StatusCodes.Status502BadGateway);
@@ -611,12 +513,7 @@ public class UploadRecordController : ControllerBase
 
         try
         {
-            var getRequest = new GetUploadRecordRequest
-            {
-                RecordId = id,
-                StudentId = studentId,
-            };
-            var record = await _studentClient.GetUploadRecordAsync(getRequest, cancellationToken: cancellationToken);
+            var record = await _studentClient.GetUploadRecordAsync(studentId, id, cancellationToken);
 
             if (record == null || string.IsNullOrWhiteSpace(record.Id))
             {
@@ -627,7 +524,7 @@ public class UploadRecordController : ControllerBase
                 });
             }
 
-            if (record.Status != Ruoyu.Study.Student.Contract.Protos.UploadStatus.Returned)
+            if (record.Status != 5) // UploadStatus.Returned = 5
             {
                 return Ok(new UploadRecordResubmitResponse
                 {
@@ -636,13 +533,7 @@ public class UploadRecordController : ControllerBase
                 });
             }
 
-            var resetRequest = new ResetUploadRecordStatusRequest
-            {
-                RecordId = id,
-                StudentId = studentId,
-                TargetStatus = Ruoyu.Study.Student.Contract.Protos.UploadStatus.Pending,
-            };
-            var resetResponse = await _studentClient.ResetUploadRecordStatusAsync(resetRequest, cancellationToken: cancellationToken);
+            var resetResponse = await _studentClient.ResetUploadRecordStatusAsync(studentId, id, 1, cancellationToken); // UploadStatus.Pending = 1
 
             if (!resetResponse.Success)
             {
@@ -659,15 +550,7 @@ public class UploadRecordController : ControllerBase
                 Message = "已重新提交，等待处理"
             });
         }
-        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
-        {
-            return Ok(new UploadRecordResubmitResponse
-            {
-                Success = false,
-                Message = "记录不存在或无权操作"
-            });
-        }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "再次提交失败, Id: {Id}", id);
             return StatusCode(StatusCodes.Status502BadGateway);

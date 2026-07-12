@@ -8,7 +8,6 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 
-COPY src/services/ruoyu.student/src/Contract/Ruoyu.Study.Student.Contract.csproj src/services/ruoyu.student/src/Contract/
 COPY src/services/ruoyu.student/src/Database/Ruoyu.Study.Student.Database.csproj src/services/ruoyu.student/src/Database/
 COPY src/services/ruoyu.student/src/Domain/Ruoyu.Study.Student.Domain.csproj src/services/ruoyu.student/src/Domain/
 COPY src/services/ruoyu.student/src/Service/Ruoyu.Study.Student.Service.csproj src/services/ruoyu.student/src/Service/

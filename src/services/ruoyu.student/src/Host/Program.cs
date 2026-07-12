@@ -12,13 +12,13 @@ using Ruoyu.Study.Student.Service;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var grpcPort = builder.Configuration.GetValue<int?>("Endpoints:Grpc") ?? 5005;
+var httpPort = builder.Configuration.GetValue<int?>("Endpoints:Http") ?? 5005;
 
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.ListenAnyIP(grpcPort, listenOptions =>
+    options.ListenAnyIP(httpPort, listenOptions =>
     {
-        listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http2;
+        listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
     });
 });
 
@@ -68,13 +68,6 @@ if (isPostgreSql)
     builder.Services.AddHostedService<ImageClassificationWorker>();
 }
 
-builder.Services.AddGrpc(options =>
-{
-    options.MaxReceiveMessageSize = 100 * 1024 * 1024;
-    options.MaxSendMessageSize = 100 * 1024 * 1024;
-});
-builder.Services.AddGrpcHealthChecks();
-
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<StudentDbContext>("studentdb");
 
@@ -88,7 +81,7 @@ if (isPostgreSql)
 var app = builder.Build();
 
 app.Logger.LogInformation("Student Learning Service starting");
-app.Logger.LogInformation("Endpoints: gRPC={GrpcPort}", grpcPort);
+app.Logger.LogInformation("Endpoints: HTTP={HttpPort}", httpPort);
 if (isPostgreSql && !string.IsNullOrEmpty(connectionString))
 {
     var csb = new DbConnectionStringBuilder { ConnectionString = connectionString };
@@ -111,10 +104,12 @@ using (var scope = app.Services.CreateScope())
     await DatabaseInitializer.InitializeAsync(dbContext, loggerFactory);
 }
 
-app.MapGrpcService<StudentLearningServiceImpl>();
-app.MapGrpcHealthChecksService();
+app.MapStudentHttpEndpoints();
+app.MapImageUploadHttpEndpoints();
+app.MapOssHttpEndpoints();
+app.MapHealthChecks("/health");
 
-app.MapGet("/", () => "Student Learning gRPC Service is running.");
+app.MapGet("/", () => "Student Learning WebAPI Service is running.");
 
 // 一次性迁移清理：删除 uploads/thumbnails/ 下的旧缩略图
 // 此逻辑为一次性迁移清理，后续版本可删除

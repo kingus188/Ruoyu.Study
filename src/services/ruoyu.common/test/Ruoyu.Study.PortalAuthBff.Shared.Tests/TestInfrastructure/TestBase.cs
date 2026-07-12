@@ -3,13 +3,12 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
-using Grpc.Core;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.IdentityModel.Tokens;
 using Moq;
 using Moq.Protected;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
-using Ruoyu.Study.Student.Contract.Protos;
 using Xunit;
 
 namespace Ruoyu.Study.PortalAuthBff.Shared.Tests.TestInfrastructure;
@@ -141,49 +140,43 @@ public abstract class TestBase : IClassFixture<CustomWebApplicationFactory>, IAs
             .Throws(exception);
     }
 
-    // ===== Student gRPC mock helpers =====
+    // ===== Student HTTP client mock helpers =====
 
-    protected void SetupStudentClientSuccess(StudentListResponse response)
+    protected void SetupStudentClientSuccess(StudentsByAccountResult response)
     {
         Factory.MockStudentClient
             .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
-                It.IsAny<GetStudentsByAccountIdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(response));
+            .ReturnsAsync(response);
     }
 
     protected void SetupStudentClientRpcException()
     {
         Factory.MockStudentClient
             .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
-                It.IsAny<GetStudentsByAccountIdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
     }
 
-    protected void SetupSetDefaultStudentSuccess(BoolResponse response)
+    protected void SetupSetDefaultStudentSuccess(SetDefaultResult response)
     {
         Factory.MockStudentClient
             .Setup(x => x.SetDefaultStudentAsync(
-                It.IsAny<Ruoyu.Study.Student.Contract.Protos.SetDefaultStudentRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(response));
+            .ReturnsAsync(response);
     }
 
     protected void SetupSetDefaultStudentRpcException()
     {
         Factory.MockStudentClient
             .Setup(x => x.SetDefaultStudentAsync(
-                It.IsAny<Ruoyu.Study.Student.Contract.Protos.SetDefaultStudentRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
     }
 }

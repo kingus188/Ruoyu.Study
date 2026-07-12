@@ -26,7 +26,6 @@
     <ProjectReference Include="..\Database\Ruoyu.Study.Student.Database.csproj" />
 
     <ProjectReference Include="..\Host\Ruoyu.Study.Student.Host.csproj" />
-    <ProjectReference Include="..\..\ruoyu.mistake\src\Contract\Ruoyu.Study.Mistake.Contract.csproj" />
   </ItemGroup>
 
 </Project>

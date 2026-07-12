@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Mistake.Contract.Protos;
-using StudentProto = Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using System.Security.Claims;
 using Ruoyu.Study.MistakeReviewBff.Shared.Models;
 
@@ -19,13 +19,13 @@ namespace Ruoyu.Study.MistakeReviewBff.Shared;
 public class MistakeReviewController : ControllerBase
 {
     private readonly MistakeGrpcService.MistakeGrpcServiceClient _mistakeClient;
-    private readonly StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
+    private readonly IStudentHttpClient _studentClient;
     private readonly ISubjectResolver _subjectResolver;
     private readonly ILogger<MistakeReviewController> _logger;
 
     public MistakeReviewController(
         MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
-        StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
+        IStudentHttpClient studentClient,
         ISubjectResolver subjectResolver,
         ILogger<MistakeReviewController> logger)
     {
@@ -892,14 +892,8 @@ public class MistakeReviewController : ControllerBase
 
             try
             {
-                var returnRequest = new StudentProto.MarkUploadRecordAsReturnedRequest
-                {
-                    RecordId = sourceUploadId,
-                    StudentId = studentId,
-                    Comments = string.IsNullOrWhiteSpace(request.ReturnReason) ? "错题退回" : $"错题退回: {request.ReturnReason}",
-                };
-
-                await _studentClient.MarkUploadRecordAsReturnedAsync(returnRequest, cancellationToken: cancellationToken);
+                var comments = string.IsNullOrWhiteSpace(request.ReturnReason) ? "错题退回" : $"错题退回: {request.ReturnReason}";
+                await _studentClient.MarkUploadRecordAsReturnedAsync(studentId, sourceUploadId, comments, null, cancellationToken);
             }
             catch (Exception ex)
             {

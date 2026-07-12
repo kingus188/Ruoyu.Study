@@ -11,7 +11,7 @@ using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using TeacherWebApi.Controllers;
 using TeacherWebApi.Models;
-using Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 
 namespace TeacherWebApi.Tests;
 
@@ -336,7 +336,7 @@ public class AuthControllerTests : TestBase
 
         var students = new List<StudentInfo>
         {
-            new() { Id = "student-1", Name = "Student A", Grade = (int)Grade.Middle1, GradeName = "初一", IsDefault = true }
+            new() { Id = "student-1", Name = "Student A", Grade = 7, GradeName = "初一", IsDefault = true }
         };
         _mockStudentInfoFetcher
             .Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -400,8 +400,8 @@ public class AuthControllerTests : TestBase
 
         var students = new List<StudentInfo>
         {
-            new() { Id = "student-1", Name = "Student A", Grade = (int)Grade.Middle1, GradeName = "初一", IsDefault = true },
-            new() { Id = "student-2", Name = "Student B", Grade = (int)Grade.Middle2, GradeName = "初二", IsDefault = false }
+            new() { Id = "student-1", Name = "Student A", Grade = 7, GradeName = "初一", IsDefault = true },
+            new() { Id = "student-2", Name = "Student B", Grade = 8, GradeName = "初二", IsDefault = false }
         };
         _mockStudentInfoFetcher
             .Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -467,7 +467,7 @@ public class AuthControllerTests : TestBase
 
         var students = new List<StudentInfo>
         {
-            new() { Id = "student-1", Name = "Student A", Grade = (int)Grade.Middle1, GradeName = "初一", IsDefault = true }
+            new() { Id = "student-1", Name = "Student A", Grade = 7, GradeName = "初一", IsDefault = true }
         };
         _mockStudentInfoFetcher
             .Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))

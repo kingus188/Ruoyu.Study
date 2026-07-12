@@ -9,7 +9,7 @@ using TeacherWebApi.Models;
 using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
-using StudentProto = Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 
 namespace TeacherWebApi.Tests;
 
@@ -18,9 +18,9 @@ public class TestBase
     protected Mock<HttpMessageHandler> _mockIdentityHttpHandler;
     protected Mock<IHttpClientFactory> _mockHttpClientFactory;
     protected HttpClient _mockIdentityHttpClient;
-    protected Mock<StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient> _mockStudentClient;
+    protected Mock<IStudentHttpClient> _mockStudentClient;
     protected Mock<MistakeGrpcService.MistakeGrpcServiceClient> _mockMistakeClient;
-    protected Mock<StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient> _mockStudentLearningClient;
+    protected Mock<IStudentHttpClient> _mockStudentLearningClient;
     protected Mock<IStudentInfoFetcher> _mockStudentInfoFetcher;
     protected Mock<IIdentitySmsService> _mockSmsService;
     protected Mock<IIdentityTokenExchange> _mockTokenExchange;
@@ -43,9 +43,9 @@ public class TestBase
             .Setup(f => f.CreateClient("IdentityService"))
             .Returns(_mockIdentityHttpClient);
 
-        _mockStudentClient = new Mock<StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient>();
+        _mockStudentClient = new Mock<IStudentHttpClient>();
         _mockMistakeClient = new Mock<MistakeGrpcService.MistakeGrpcServiceClient>();
-        _mockStudentLearningClient = new Mock<StudentProto.StudentLearningGrpcService.StudentLearningGrpcServiceClient>();
+        _mockStudentLearningClient = new Mock<IStudentHttpClient>();
         _mockStudentInfoFetcher = new Mock<IStudentInfoFetcher>();
         _mockSmsService = new Mock<IIdentitySmsService>();
         _mockTokenExchange = new Mock<IIdentityTokenExchange>();

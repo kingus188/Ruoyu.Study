@@ -2,7 +2,7 @@ using FluentAssertions;
 using Grpc.Core;
 using Moq;
 using Ruoyu.Study.Bff.Shared.TestHost.TestInfrastructure;
-using Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -24,15 +24,15 @@ public class ImageUploadControllerTests : TestBase
         // Arrange
         SetupAuthenticatedClient();
 
-        var grpcResponse = new CheckImagesExistResponse();
-        grpcResponse.Items.Add(new ImageExistenceInfo
+        var grpcResponse = new CheckImagesExistResult();
+        grpcResponse.Items.Add(new ImageExistenceInfoDto
         {
             ImageIndex = 0,
             Exists = true,
             UploadRecordId = "record-1",
             CreatedAt = "2024-01-01",
         });
-        grpcResponse.Items.Add(new ImageExistenceInfo
+        grpcResponse.Items.Add(new ImageExistenceInfoDto
         {
             ImageIndex = 1,
             Exists = false,
@@ -40,11 +40,10 @@ public class ImageUploadControllerTests : TestBase
 
         Factory.MockStudentClient
             .Setup(c => c.CheckImagesExistAsync(
-                It.IsAny<CheckImagesExistRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(grpcResponse));
+            .ReturnsAsync(grpcResponse);
 
         var content = new StringContent(
             JsonSerializer.Serialize(new { studentId = "student-1", imageHashes = new[] { "hash1", "hash2" } }),
@@ -72,15 +71,14 @@ public class ImageUploadControllerTests : TestBase
 
         Factory.MockStudentClient
             .Setup(c => c.StageImageAsync(
-                It.IsAny<StageImageRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<byte[]>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new StageImageResponse
+            .ReturnsAsync(new StageImageResult
             {
                 Success = true,
                 StagingPath = "uploads/staging/part1/upload.jpg",
-            }));
+            });
 
         using var multipart = new MultipartFormDataContent();
         var imageBytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 }; // minimal JPEG header
@@ -109,21 +107,22 @@ public class ImageUploadControllerTests : TestBase
         var recordDto = new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.Pending,
+            Status = 1,
         };
-        recordDto.ImageEntries.Add(new ImageEntry { Path = "uploads/student-1/img1.jpg", Type = "mistake" });
+        recordDto.ImageEntries.Add(new ImageEntryDto { Path = "uploads/student-1/img1.jpg", Type = "mistake" });
 
         Factory.MockStudentClient
             .Setup(c => c.UploadImagesByPathsAsync(
-                It.IsAny<UploadImagesByPathsRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>>(),
+                It.IsAny<List<string>>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new UploadImagesResponse
+            .ReturnsAsync(new UploadImagesResult
             {
                 Success = true,
                 Record = recordDto,
-            }));
+            });
 
         var content = new StringContent(
             JsonSerializer.Serialize(new { studentId = "student-1", partIds = new[] { "part1" } }),
@@ -189,14 +188,14 @@ public class ImageUploadControllerTests : TestBase
     {
         Factory.MockStudentClient
             .Setup(c => c.GetPresignedUrlAsync(
-                It.IsAny<GetPresignedUrlRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new PresignedUrlResponse
+            .ReturnsAsync(new PresignedUrlResult
             {
                 Url = "https://oss.example.com/presigned/uploads/img1.jpg"
-            }));
+            });
 
         var noRedirectClient = Factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
         {

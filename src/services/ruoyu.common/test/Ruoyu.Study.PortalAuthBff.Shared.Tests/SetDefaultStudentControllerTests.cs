@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using Ruoyu.Study.PortalAuthBff.Shared.Tests.TestInfrastructure;
-using Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using Xunit;
 
 namespace Ruoyu.Study.PortalAuthBff.Shared.Tests;
@@ -21,7 +21,7 @@ public class SetDefaultStudentControllerTests : TestBase
     {
         // Arrange
         SetupAuthenticatedClient();
-        SetupSetDefaultStudentSuccess(new BoolResponse { Success = true, ErrorMessage = "" });
+        SetupSetDefaultStudentSuccess(new SetDefaultResult { Success = true, ErrorMessage = "" });
 
         // Act
         var response = await Client.PostAsJsonAsync("/api/student/set-default", new { studentId = "student-1" });
@@ -79,7 +79,7 @@ public class SetDefaultStudentControllerTests : TestBase
     {
         // Arrange — gRPC returns Success=false with an error message
         SetupAuthenticatedClient();
-        SetupSetDefaultStudentSuccess(new BoolResponse { Success = false, ErrorMessage = "学生不存在" });
+        SetupSetDefaultStudentSuccess(new SetDefaultResult { Success = false, ErrorMessage = "学生不存在" });
 
         // Act
         var response = await Client.PostAsJsonAsync("/api/student/set-default", new { studentId = "student-1" });

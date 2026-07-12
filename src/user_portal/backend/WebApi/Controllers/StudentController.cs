@@ -1,7 +1,6 @@
-using Grpc.Core;
 using Microsoft.AspNetCore.Mvc;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using Ruoyu.Study.MistakeUploadBff.Shared.Models;
-using Ruoyu.Study.Student.Contract.Protos;
 
 namespace WebApi.Controllers;
 
@@ -9,11 +8,11 @@ namespace WebApi.Controllers;
 [ApiController]
 public class StudentController : ControllerBase
 {
-    private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
+    private readonly IStudentHttpClient _studentClient;
     private readonly ILogger<StudentController> _logger;
 
     public StudentController(
-        StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
+        IStudentHttpClient studentClient,
         ILogger<StudentController> logger)
     {
         _studentClient = studentClient;
@@ -29,11 +28,9 @@ public class StudentController : ControllerBase
 
         try
         {
-            var grpcResponse = await _studentClient.GetStudentOpenSubjectsAsync(
-                new GetStudentOpenSubjectsRequest { StudentId = studentId, ActiveOnly = true },
-                cancellationToken: cancellationToken);
+            var result = await _studentClient.GetStudentOpenSubjectsAsync(studentId, true, cancellationToken);
 
-            var subjects = grpcResponse.Subjects.Select(s => new
+            var subjects = result.Subjects.Select(s => new
             {
                 subject = s.Subject,
                 subjectName = Mappings.SubjectToName(s.Subject),
@@ -42,7 +39,7 @@ public class StudentController : ControllerBase
 
             return Ok(new { success = true, data = subjects });
         }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "获取开通学科失败, StudentId: {StudentId}", studentId);
             return StatusCode(StatusCodes.Status502BadGateway);

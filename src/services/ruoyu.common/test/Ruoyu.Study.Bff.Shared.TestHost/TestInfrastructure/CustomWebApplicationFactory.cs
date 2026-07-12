@@ -6,8 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
 using Ruoyu.Study.Mistake.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using Ruoyu.Study.MistakeReviewBff.Shared;
-using Ruoyu.Study.Student.Contract.Protos;
 using System.Security.Claims;
 
 namespace Ruoyu.Study.Bff.Shared.TestHost.TestInfrastructure;
@@ -15,7 +15,7 @@ namespace Ruoyu.Study.Bff.Shared.TestHost.TestInfrastructure;
 public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 {
     public Mock<MistakeGrpcService.MistakeGrpcServiceClient> MockMistakeClient { get; } = new();
-    public Mock<StudentLearningGrpcService.StudentLearningGrpcServiceClient> MockStudentClient { get; } = new();
+    public Mock<IStudentHttpClient> MockStudentClient { get; } = new();
     public Mock<ISubjectResolver> MockSubjectResolver { get; } = new();
 
     public CustomWebApplicationFactory()
@@ -32,7 +32,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll(typeof(MistakeGrpcService.MistakeGrpcServiceClient));
             services.AddSingleton(MockMistakeClient.Object);
 
-            services.RemoveAll(typeof(StudentLearningGrpcService.StudentLearningGrpcServiceClient));
+            services.RemoveAll(typeof(IStudentHttpClient));
             services.AddSingleton(MockStudentClient.Object);
 
             services.RemoveAll(typeof(ISubjectResolver));

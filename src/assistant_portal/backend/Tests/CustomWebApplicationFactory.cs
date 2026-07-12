@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
 using Ruoyu.Study.Mistake.Contract.Protos;
-using Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using AssistantWebApi.Database;
 using Xunit;
 
@@ -22,7 +22,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     private readonly string _dbPath;
 
     public Mock<HttpMessageHandler> MockIdentityHttpHandler { get; } = new();
-    public Mock<StudentLearningGrpcService.StudentLearningGrpcServiceClient> MockStudentClient { get; } = new();
+    public Mock<IStudentHttpClient> MockStudentClient { get; } = new();
     public Mock<MistakeGrpcService.MistakeGrpcServiceClient> MockMistakeClient { get; } = new();
 
     public CustomWebApplicationFactory()
@@ -44,7 +44,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.AddHttpClient("IdentityService")
                 .ConfigurePrimaryHttpMessageHandler(() => MockIdentityHttpHandler.Object);
 
-            services.RemoveAll(typeof(StudentLearningGrpcService.StudentLearningGrpcServiceClient));
+            services.RemoveAll(typeof(IStudentHttpClient));
             services.AddSingleton(MockStudentClient.Object);
 
             services.RemoveAll(typeof(MistakeGrpcService.MistakeGrpcServiceClient));

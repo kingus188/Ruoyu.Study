@@ -6,9 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Moq;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
-using Ruoyu.Study.Student.Contract.Protos;
 using Xunit;
 
 // Disable test parallelization so only one WebApplicationFactory builds its host at a time
@@ -29,7 +29,7 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Tests.TestInfrastructure;
 
 /// <summary>
 /// WebApplicationFactory for PortalAuthBff.Shared tests. Registers mocks for
-/// Identity HTTP handler, StudentLearning gRPC client, and IRoleStore, plus
+/// Identity HTTP handler, IStudentHttpClient, and IRoleStore, plus
 /// mutable <see cref="EnumOptions"/> / <see cref="IdentitySettings"/> instances
 /// that tests can modify per-scenario (modifications are visible to controllers
 /// because <see cref="Options.Create{TOptions}"/> wraps the instance by reference).
@@ -37,7 +37,7 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Tests.TestInfrastructure;
 public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 {
     public Mock<HttpMessageHandler> MockIdentityHttpHandler { get; } = new();
-    public Mock<StudentLearningGrpcService.StudentLearningGrpcServiceClient> MockStudentClient { get; } = new();
+    public Mock<IStudentHttpClient> MockStudentClient { get; } = new();
     public Mock<IRoleStore> MockRoleStore { get; } = new();
 
     /// <summary>Mutable <see cref="EnumOptionsSettings"/> — tests can change properties per-scenario.</summary>
@@ -62,8 +62,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.AddHttpClient("IdentityService")
                 .ConfigurePrimaryHttpMessageHandler(() => MockIdentityHttpHandler.Object);
 
-            // gRPC client mock
-            services.RemoveAll(typeof(StudentLearningGrpcService.StudentLearningGrpcServiceClient));
+            // IStudentHttpClient mock (replaces former gRPC client)
+            services.RemoveAll(typeof(IStudentHttpClient));
             services.AddSingleton(MockStudentClient.Object);
 
             // IRoleStore mock

@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AssistantWebApi.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
-using Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using Xunit;
 
 namespace AssistantWebApi.Tests;
@@ -189,12 +189,12 @@ public class AuthControllerTests : TestBase
             }
         });
 
-        var studentResponse = new StudentListResponse();
-        studentResponse.Students.Add(new StudentDto
+        var studentResponse = new StudentsByAccountResult();
+        studentResponse.Students.Add(new StudentInfoDto
         {
             Id = "student-1",
             Name = "张三",
-            Grade = Grade.Primary1,
+            Grade = 1,
             IsDefault = true
         });
         SetupStudentClientSuccess(studentResponse);
@@ -258,7 +258,7 @@ public class AuthControllerTests : TestBase
     public async Task Me_WithAssistantRole_ReturnsUserInfo()
     {
         SetupAuthenticatedClient(roles: ["assistant"]);
-        SetupStudentClientSuccess(new StudentListResponse());
+        SetupStudentClientSuccess(new StudentsByAccountResult());
 
         var response = await Client.GetAsync("/api/auth/me");
         response.EnsureSuccessStatusCode();
@@ -274,7 +274,7 @@ public class AuthControllerTests : TestBase
     {
         GetDbService().AddAssistantByUserId("user-1", [1]);
         SetupAuthenticatedClient(userId: "user-1", roles: null);
-        SetupStudentClientSuccess(new StudentListResponse());
+        SetupStudentClientSuccess(new StudentsByAccountResult());
 
         var response = await Client.GetAsync("/api/auth/me");
         response.EnsureSuccessStatusCode();
@@ -287,12 +287,12 @@ public class AuthControllerTests : TestBase
     public async Task Me_StudentServiceSuccess_ReturnsWithStudents()
     {
         SetupAuthenticatedClient(roles: ["assistant"]);
-        var studentResponse = new StudentListResponse();
-        studentResponse.Students.Add(new StudentDto
+        var studentResponse = new StudentsByAccountResult();
+        studentResponse.Students.Add(new StudentInfoDto
         {
             Id = "student-1",
             Name = "张三",
-            Grade = Grade.Primary1,
+            Grade = 1,
             IsDefault = true
         });
         SetupStudentClientSuccess(studentResponse);

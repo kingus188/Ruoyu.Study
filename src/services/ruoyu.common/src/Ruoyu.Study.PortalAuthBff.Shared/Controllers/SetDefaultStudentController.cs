@@ -1,8 +1,7 @@
-using Grpc.Core;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
-using Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using System.Security.Claims;
 
 namespace Ruoyu.Study.PortalAuthBff.Shared.Controllers;
@@ -15,11 +14,11 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Controllers;
 [ApiController]
 public class SetDefaultStudentController : ControllerBase
 {
-    private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
+    private readonly IStudentHttpClient _studentClient;
     private readonly ILogger<SetDefaultStudentController> _logger;
 
     public SetDefaultStudentController(
-        StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
+        IStudentHttpClient studentClient,
         ILogger<SetDefaultStudentController> logger)
     {
         _studentClient = studentClient;
@@ -43,17 +42,11 @@ public class SetDefaultStudentController : ControllerBase
 
         try
         {
-            var grpcRequest = new Ruoyu.Study.Student.Contract.Protos.SetDefaultStudentRequest
-            {
-                StudentId = request.StudentId,
-                IdentityAccountId = userId
-            };
+            var result = await _studentClient.SetDefaultStudentAsync(request.StudentId, userId, cancellationToken);
 
-            var grpcResponse = await _studentClient.SetDefaultStudentAsync(grpcRequest, cancellationToken: cancellationToken);
-
-            return Ok(new { success = grpcResponse.Success, message = grpcResponse.Success ? "设置成功" : grpcResponse.ErrorMessage });
+            return Ok(new { success = result.Success, message = result.Success ? "设置成功" : result.ErrorMessage });
         }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "设置默认学生失败, StudentId: {StudentId}", request.StudentId);
             return StatusCode(StatusCodes.Status502BadGateway);

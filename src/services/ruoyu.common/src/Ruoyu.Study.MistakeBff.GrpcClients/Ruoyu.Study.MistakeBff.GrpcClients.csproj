@@ -15,7 +15,6 @@
   <ItemGroup>
     <Protobuf Include="..\..\..\ruoyu.mistake\src\Contract\Protos\mistake.proto" GrpcServices="Client" ProtoRoot="..\..\..\ruoyu.mistake\src\Contract" />
     <Protobuf Include="..\..\..\ruoyu.mistake\src\Contract\Protos\mistake.common.proto" GrpcServices="None" ProtoRoot="..\..\..\ruoyu.mistake\src\Contract" />
-    <Protobuf Include="..\..\..\ruoyu.student\src\Contract\Protos\student.proto" GrpcServices="Client" ProtoRoot="..\..\..\ruoyu.student\src\Contract" />
   </ItemGroup>
 
   <ItemGroup>
@@ -25,6 +24,8 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Http" Version="8.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
   </ItemGroup>
 
 </Project>

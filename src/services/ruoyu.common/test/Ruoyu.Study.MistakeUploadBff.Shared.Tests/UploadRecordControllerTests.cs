@@ -1,8 +1,7 @@
 using FluentAssertions;
-using Grpc.Core;
 using Moq;
 using Ruoyu.Study.Bff.Shared.TestHost.TestInfrastructure;
-using Ruoyu.Study.Student.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -23,21 +22,22 @@ public class UploadRecordControllerTests : TestBase
         // Arrange
         SetupAuthenticatedClient();
 
-        var mockResponse = new UploadRecordsPageResult { TotalCount = 1 };
+        var mockResponse = new UploadRecordsPage { TotalCount = 1 };
         mockResponse.Items.Add(new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.Returned,
+            Status = 5,
             CreatedAt = "2024-01-01",
         });
 
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordsAsync(
-                It.IsAny<GetUploadRecordsRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .ReturnsAsync(mockResponse);
 
         // Act
         var response = await Client.GetAsync("/api/pending/list?studentId=student-1");
@@ -69,11 +69,12 @@ public class UploadRecordControllerTests : TestBase
         SetupAuthenticatedClient();
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordsAsync(
-                It.IsAny<GetUploadRecordsRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
 
         // Act
         var response = await Client.GetAsync("/api/pending/list?studentId=student-1");
@@ -87,23 +88,24 @@ public class UploadRecordControllerTests : TestBase
     {
         // Arrange
         SetupAuthenticatedClient();
-        var mockResponse = new UploadRecordsPageResult { TotalCount = 1 };
+        var mockResponse = new UploadRecordsPage { TotalCount = 1 };
         var record = new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.Processing,
+            Status = 2,
             CreatedAt = "2024-01-01",
         };
-        record.ImageEntries.Add(new ImageEntry { Path = "uploads/student-1/img1.jpg", Type = "mistake" });
+        record.ImageEntries.Add(new ImageEntryDto { Path = "uploads/student-1/img1.jpg", Type = "mistake" });
         mockResponse.Items.Add(record);
 
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordsAsync(
-                It.IsAny<GetUploadRecordsRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .ReturnsAsync(mockResponse);
 
         // Act
         var response = await Client.GetAsync("/api/pending/list?studentId=student-1");
@@ -123,17 +125,18 @@ public class UploadRecordControllerTests : TestBase
         // Arrange
         SetupAuthenticatedClient();
 
-        var mockResponse = new UploadRecordsPageResult { TotalCount = 2 };
-        mockResponse.Items.Add(new UploadRecordDto { Id = "record-1", Status = UploadStatus.Pending });
-        mockResponse.Items.Add(new UploadRecordDto { Id = "record-2", Status = UploadStatus.Processing });
+        var mockResponse = new UploadRecordsPage { TotalCount = 2 };
+        mockResponse.Items.Add(new UploadRecordDto { Id = "record-1", Status = 1 });
+        mockResponse.Items.Add(new UploadRecordDto { Id = "record-2", Status = 2 });
 
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordsAsync(
-                It.IsAny<GetUploadRecordsRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .ReturnsAsync(mockResponse);
 
         var content = new StringContent(
             JsonSerializer.Serialize(new { ids = new[] { "record-1", "record-2", "record-3" } }),
@@ -176,21 +179,22 @@ public class UploadRecordControllerTests : TestBase
         // Arrange
         SetupAuthenticatedClient();
 
-        var mockResponse = new UploadRecordsPageResult { TotalCount = 1 };
+        var mockResponse = new UploadRecordsPage { TotalCount = 1 };
         mockResponse.Items.Add(new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.Processing,
+            Status = 2,
             CreatedAt = "2024-01-01",
         });
 
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordsAsync(
-                It.IsAny<GetUploadRecordsRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .ReturnsAsync(mockResponse);
 
         // Act
         var response = await Client.GetAsync("/api/upload-record/list?studentId=student-1");
@@ -207,19 +211,20 @@ public class UploadRecordControllerTests : TestBase
     {
         // Arrange
         SetupAuthenticatedClient();
-        var mockResponse = new UploadRecordsPageResult { TotalCount = 3 };
-        mockResponse.Items.Add(new UploadRecordDto { Id = "r1", Status = UploadStatus.Pending, CreatedAt = "2024-01-03" });
-        mockResponse.Items.Add(new UploadRecordDto { Id = "r2", Status = UploadStatus.Processing, CreatedAt = "2024-01-02" });
-        mockResponse.Items.Add(new UploadRecordDto { Id = "r3", Status = UploadStatus.Returned, CreatedAt = "2024-01-01" });
-        mockResponse.Items.Add(new UploadRecordDto { Id = "r4", Status = UploadStatus.Processing, CreatedAt = "2024-01-04" });
+        var mockResponse = new UploadRecordsPage { TotalCount = 3 };
+        mockResponse.Items.Add(new UploadRecordDto { Id = "r1", Status = 1, CreatedAt = "2024-01-03" });
+        mockResponse.Items.Add(new UploadRecordDto { Id = "r2", Status = 2, CreatedAt = "2024-01-02" });
+        mockResponse.Items.Add(new UploadRecordDto { Id = "r3", Status = 5, CreatedAt = "2024-01-01" });
+        mockResponse.Items.Add(new UploadRecordDto { Id = "r4", Status = 2, CreatedAt = "2024-01-04" });
 
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordsAsync(
-                It.IsAny<GetUploadRecordsRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .ReturnsAsync(mockResponse);
 
         // Act
         var response = await Client.GetAsync("/api/upload-record/list?studentId=student-1&category=pending");
@@ -254,11 +259,12 @@ public class UploadRecordControllerTests : TestBase
         SetupAuthenticatedClient();
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordsAsync(
-                It.IsAny<GetUploadRecordsRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
 
         // Act
         var response = await Client.GetAsync("/api/upload-record/list?studentId=student-1");
@@ -272,25 +278,25 @@ public class UploadRecordControllerTests : TestBase
     {
         // Arrange
         SetupAuthenticatedClient();
-        var mockResponse = new UploadRecordsPageResult { TotalCount = 0 };
+        var mockResponse = new UploadRecordsPage { TotalCount = 0 };
 
-        GetUploadRecordsRequest? capturedRequest = null;
+        int capturedPageSize = 0;
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordsAsync(
-                It.IsAny<GetUploadRecordsRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<GetUploadRecordsRequest, Metadata, DateTime?, CancellationToken>((req, _, _, _) => capturedRequest = req)
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .Callback<string, int, int, int, CancellationToken>((_, _, _, pageSize, _) => capturedPageSize = pageSize)
+            .ReturnsAsync(mockResponse);
 
         // Act
         var response = await Client.GetAsync("/api/upload-record/list?studentId=student-1&pageSize=200");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        capturedRequest.Should().NotBeNull();
-        capturedRequest!.PageSize.Should().Be(50);
+        capturedPageSize.Should().Be(50);
     }
 
     // ========== GET /api/upload-record/{id} ==========
@@ -303,16 +309,15 @@ public class UploadRecordControllerTests : TestBase
 
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordAsync(
-                It.IsAny<GetUploadRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new UploadRecordDto
+            .ReturnsAsync(new UploadRecordDto
             {
                 Id = "record-1",
-                Status = UploadStatus.Processing,
+                Status = 2,
                 CreatedAt = "2024-01-01",
-            }));
+            });
 
         // Act
         var response = await Client.GetAsync("/api/upload-record/record-1?studentId=student-1");
@@ -344,11 +349,10 @@ public class UploadRecordControllerTests : TestBase
         SetupAuthenticatedClient();
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordAsync(
-                It.IsAny<GetUploadRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
 
         // Act
         var response = await Client.GetAsync("/api/upload-record/record-1?studentId=student-1");
@@ -360,15 +364,14 @@ public class UploadRecordControllerTests : TestBase
     [Fact]
     public async Task GetUploadRecord_NonExistentId_ReturnsError()
     {
-        // Arrange
+        // Arrange — IStudentHttpClient returns empty DTO (Id="") for not-found
         SetupAuthenticatedClient();
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordAsync(
-                It.IsAny<GetUploadRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.NotFound, "Not found")));
+            .ReturnsAsync(new UploadRecordDto());
 
         // Act
         var response = await Client.GetAsync("/api/upload-record/nonexistent?studentId=student-1");
@@ -387,19 +390,18 @@ public class UploadRecordControllerTests : TestBase
         var mockResponse = new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.Processing,
+            Status = 2,
             CreatedAt = "2024-01-01",
         };
-        mockResponse.ImageEntries.Add(new ImageEntry { Path = "uploads/student-1/img1.jpg", Type = "mistake" });
-        mockResponse.ImageEntries.Add(new ImageEntry { Path = "uploads/student-1/img2.jpg", Type = "mistake" });
+        mockResponse.ImageEntries.Add(new ImageEntryDto { Path = "uploads/student-1/img1.jpg", Type = "mistake" });
+        mockResponse.ImageEntries.Add(new ImageEntryDto { Path = "uploads/student-1/img2.jpg", Type = "mistake" });
 
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordAsync(
-                It.IsAny<GetUploadRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .ReturnsAsync(mockResponse);
 
         // Act
         var response = await Client.GetAsync("/api/upload-record/record-1?studentId=student-1");
@@ -419,17 +421,16 @@ public class UploadRecordControllerTests : TestBase
         var mockResponse = new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.Processing,
+            Status = 2,
             CreatedAt = "2024-01-01",
         };
 
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordAsync(
-                It.IsAny<GetUploadRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .ReturnsAsync(mockResponse);
 
         // Act
         var response = await Client.GetAsync("/api/upload-record/record-1?studentId=student-1");
@@ -450,11 +451,11 @@ public class UploadRecordControllerTests : TestBase
 
         Factory.MockStudentClient
             .Setup(c => c.DeleteUploadRecordAsync(
-                It.IsAny<DeleteUploadRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new BoolResponse { Success = true }));
+            .ReturnsAsync(new DeleteRecordResult { Success = true });
 
         // Act
         var response = await Client.DeleteAsync("/api/upload-record/record-1?studentId=student-1");
@@ -486,11 +487,11 @@ public class UploadRecordControllerTests : TestBase
         SetupAuthenticatedClient();
         Factory.MockStudentClient
             .Setup(c => c.DeleteUploadRecordAsync(
-                It.IsAny<DeleteUploadRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
 
         // Act
         var response = await Client.DeleteAsync("/api/upload-record/record-1?studentId=student-1");
@@ -504,15 +505,15 @@ public class UploadRecordControllerTests : TestBase
     {
         // Arrange
         SetupAuthenticatedClient();
-        var mockResponse = new BoolResponse { Success = false, ErrorMessage = "记录已锁定" };
+        var mockResponse = new DeleteRecordResult { Success = false };
 
         Factory.MockStudentClient
             .Setup(c => c.DeleteUploadRecordAsync(
-                It.IsAny<DeleteUploadRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .ReturnsAsync(mockResponse);
 
         // Act
         var response = await Client.DeleteAsync("/api/upload-record/record-1?studentId=student-1");
@@ -526,23 +527,23 @@ public class UploadRecordControllerTests : TestBase
     [Fact]
     public async Task DeleteUploadRecord_NonExistentId_ReturnsError()
     {
-        // Arrange
+        // Arrange — IStudentHttpClient returns Success=false for not-found
         SetupAuthenticatedClient();
         Factory.MockStudentClient
             .Setup(c => c.DeleteUploadRecordAsync(
-                It.IsAny<DeleteUploadRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.NotFound, "Not found")));
+            .ReturnsAsync(new DeleteRecordResult { Success = false });
 
         // Act
         var response = await Client.DeleteAsync("/api/upload-record/nonexistent?studentId=student-1");
 
-        // Assert
+        // Assert — controller returns "记录已锁定" for Success=false
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadAsStringAsync();
-        body.Should().Contain("记录不存在或无权操作");
+        body.Should().Contain("记录已锁定，无法删除");
     }
 
     // ========== DELETE /api/upload-record/{id}/image/{imageIndex} ==========
@@ -555,17 +556,17 @@ public class UploadRecordControllerTests : TestBase
 
         Factory.MockStudentClient
             .Setup(c => c.RemoveImageFromRecordAsync(
-                It.IsAny<RemoveImageFromRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new RemoveImageFromRecordResponse
+            .ReturnsAsync(new RemoveImageResult
             {
                 Success = true,
                 Message = "删除成功",
                 RecordDeleted = false,
                 RemainingImageCount = 1,
-            }));
+            });
 
         // Act
         var response = await Client.DeleteAsync("/api/upload-record/record-1/image/0?studentId=student-1");
@@ -597,11 +598,11 @@ public class UploadRecordControllerTests : TestBase
         SetupAuthenticatedClient();
         Factory.MockStudentClient
             .Setup(c => c.RemoveImageFromRecordAsync(
-                It.IsAny<RemoveImageFromRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
 
         // Act
         var response = await Client.DeleteAsync("/api/upload-record/record-1/image/0?studentId=student-1");
@@ -613,20 +614,20 @@ public class UploadRecordControllerTests : TestBase
     [Fact]
     public async Task DeleteImageFromRecord_NonExistentRecord_ReturnsError()
     {
-        // Arrange
+        // Arrange — IStudentHttpClient returns Success=false with error message for not-found
         SetupAuthenticatedClient();
         Factory.MockStudentClient
             .Setup(c => c.RemoveImageFromRecordAsync(
-                It.IsAny<RemoveImageFromRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.NotFound, "Not found")));
+            .ReturnsAsync(new RemoveImageResult { Success = false, Message = "记录不存在或无权操作" });
 
         // Act
         var response = await Client.DeleteAsync("/api/upload-record/record-1/image/0?studentId=student-1");
 
-        // Assert
+        // Assert — controller passes through result.Message
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadAsStringAsync();
         body.Should().Contain("记录不存在或无权操作");
@@ -643,21 +644,22 @@ public class UploadRecordControllerTests : TestBase
         var recordDto = new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.Processing,
+            Status = 2,
         };
-        recordDto.ImageEntries.Add(new ImageEntry { Path = "uploads/staging/part1/upload.jpg", Type = "mistake" });
+        recordDto.ImageEntries.Add(new ImageEntryDto { Path = "uploads/staging/part1/upload.jpg", Type = "mistake" });
 
         Factory.MockStudentClient
             .Setup(c => c.AppendImagesToRecordAsync(
-                It.IsAny<AppendImagesToRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>>(),
+                It.IsAny<List<string>>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new AppendImagesToRecordResponse
+            .ReturnsAsync(new AppendImagesResult
             {
                 Success = true,
                 Record = recordDto,
-            }));
+            });
 
         var content = new StringContent(
             JsonSerializer.Serialize(new { studentId = "student-1", partIds = new[] { "part1" } }),
@@ -727,15 +729,16 @@ public class UploadRecordControllerTests : TestBase
     [Fact]
     public async Task AppendImages_NonExistentRecord_ReturnsError()
     {
-        // Arrange
+        // Arrange — IStudentHttpClient returns Success=false with error message for not-found
         SetupAuthenticatedClient();
         Factory.MockStudentClient
             .Setup(c => c.AppendImagesToRecordAsync(
-                It.IsAny<AppendImagesToRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>>(),
+                It.IsAny<List<string>>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.NotFound, "Not found")));
+            .ReturnsAsync(new AppendImagesResult { Success = false, ErrorMessage = "记录不存在或无权操作" });
 
         var content = new StringContent(
             JsonSerializer.Serialize(new { studentId = "student-1", partIds = new[] { "part1" } }),
@@ -745,7 +748,7 @@ public class UploadRecordControllerTests : TestBase
         // Act
         var response = await Client.PostAsync("/api/upload-record/nonexistent/append-images", content);
 
-        // Assert
+        // Assert — controller passes through result.ErrorMessage when Success=false
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadAsStringAsync();
         body.Should().Contain("记录不存在或无权操作");
@@ -758,11 +761,12 @@ public class UploadRecordControllerTests : TestBase
         SetupAuthenticatedClient();
         Factory.MockStudentClient
             .Setup(c => c.AppendImagesToRecordAsync(
-                It.IsAny<AppendImagesToRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<List<string>>(),
+                It.IsAny<List<string>>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
 
         var content = new StringContent(
             JsonSerializer.Serialize(new { studentId = "student-1", partIds = new[] { "part1" } }),
@@ -786,24 +790,23 @@ public class UploadRecordControllerTests : TestBase
 
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordAsync(
-                It.IsAny<GetUploadRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new UploadRecordDto
+            .ReturnsAsync(new UploadRecordDto
             {
                 Id = "record-1",
-                Status = UploadStatus.Returned,
+                Status = 5,
                 CreatedAt = "2024-01-01",
-            }));
+            });
 
         Factory.MockStudentClient
             .Setup(c => c.ResetUploadRecordStatusAsync(
-                It.IsAny<ResetUploadRecordStatusRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new BoolResponse { Success = true }));
+            .ReturnsAsync(new ResetStatusResult { Success = true });
 
         // Act
         var response = await Client.PostAsync("/api/upload-record/record-1/resubmit?studentId=student-1", null);
@@ -836,17 +839,16 @@ public class UploadRecordControllerTests : TestBase
         var getResponse = new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.Pending,
+            Status = 1,
             CreatedAt = "2024-01-01",
         };
 
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordAsync(
-                It.IsAny<GetUploadRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(getResponse));
+            .ReturnsAsync(getResponse);
 
         // Act
         var response = await Client.PostAsync("/api/upload-record/record-1/resubmit?studentId=student-1", null);
@@ -866,17 +868,16 @@ public class UploadRecordControllerTests : TestBase
         var getResponse = new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.Processing,
+            Status = 2,
             CreatedAt = "2024-01-01",
         };
 
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordAsync(
-                It.IsAny<GetUploadRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(getResponse));
+            .ReturnsAsync(getResponse);
 
         // Act
         var response = await Client.PostAsync("/api/upload-record/record-1/resubmit?studentId=student-1", null);
@@ -896,11 +897,10 @@ public class UploadRecordControllerTests : TestBase
 
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordAsync(
-                It.IsAny<GetUploadRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(emptyResponse));
+            .ReturnsAsync(emptyResponse);
 
         // Act
         var response = await Client.PostAsync("/api/upload-record/nonexistent/resubmit?studentId=student-1", null);
@@ -914,20 +914,19 @@ public class UploadRecordControllerTests : TestBase
     [Fact]
     public async Task ResubmitUploadRecord_GrpcNotFound_ReturnsError()
     {
-        // Arrange
+        // Arrange — IStudentHttpClient returns empty DTO (Id="") for not-found
         SetupAuthenticatedClient();
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordAsync(
-                It.IsAny<GetUploadRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.NotFound, "Not found")));
+            .ReturnsAsync(new UploadRecordDto());
 
         // Act
         var response = await Client.PostAsync("/api/upload-record/record-1/resubmit?studentId=student-1", null);
 
-        // Assert
+        // Assert — controller returns "记录不存在或无权操作" when record.Id is empty
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadAsStringAsync();
         body.Should().Contain("记录不存在或无权操作");
@@ -941,22 +940,21 @@ public class UploadRecordControllerTests : TestBase
         var getResponse = new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.Returned,
+            Status = 5,
         };
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordAsync(
-                It.IsAny<GetUploadRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(getResponse));
+            .ReturnsAsync(getResponse);
         Factory.MockStudentClient
             .Setup(c => c.ResetUploadRecordStatusAsync(
-                It.IsAny<ResetUploadRecordStatusRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
 
         // Act
         var response = await Client.PostAsync("/api/upload-record/record-1/resubmit?studentId=student-1", null);
@@ -973,23 +971,22 @@ public class UploadRecordControllerTests : TestBase
         var getResponse = new UploadRecordDto
         {
             Id = "record-1",
-            Status = UploadStatus.Returned,
+            Status = 5,
         };
-        var resetResponse = new BoolResponse { Success = false, ErrorMessage = "Reset failed" };
+        var resetResponse = new ResetStatusResult { Success = false };
         Factory.MockStudentClient
             .Setup(c => c.GetUploadRecordAsync(
-                It.IsAny<GetUploadRecordRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(getResponse));
+            .ReturnsAsync(getResponse);
         Factory.MockStudentClient
             .Setup(c => c.ResetUploadRecordStatusAsync(
-                It.IsAny<ResetUploadRecordStatusRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(resetResponse));
+            .ReturnsAsync(resetResponse);
 
         // Act
         var response = await Client.PostAsync("/api/upload-record/record-1/resubmit?studentId=student-1", null);

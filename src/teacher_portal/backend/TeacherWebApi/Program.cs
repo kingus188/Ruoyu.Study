@@ -7,11 +7,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Ruoyu.Study.Common.Database;
 using Ruoyu.Study.Mistake.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using Ruoyu.Study.MistakeReviewBff.Shared;
 using Ruoyu.Study.MistakeUploadBff.Shared;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
-using Ruoyu.Study.Student.Contract.Protos;
 using TeacherWebApi.Database;
 using TeacherWebApi.Services;
 using TeacherWebApi.Subjects;
@@ -78,29 +78,7 @@ builder.Services.AddDbContext<TeacherDbContext>(options =>
         options.UseSqlite(connectionString ?? "Data Source=data/sqlite/ruoyu_teacher.db");
 });
 
-builder.Services.AddSingleton(sp =>
-{
-    var grpcUrl = builder.Configuration["StudentService:GrpcUrl"] ?? "http://localhost:5005";
-    var logger = sp.GetRequiredService<ILogger<Program>>();
-    logger.LogInformation("Connecting to Student gRPC: {Url}", grpcUrl);
-
-    var handler = new SocketsHttpHandler
-    {
-        ConnectTimeout = TimeSpan.FromSeconds(5),
-        MaxConnectionsPerServer = 10,
-        PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        EnableMultipleHttp2Connections = true,
-    };
-
-    var channel = GrpcChannel.ForAddress(grpcUrl, new GrpcChannelOptions
-    {
-        HttpHandler = handler,
-        MaxRetryAttempts = 3,
-    });
-
-    return new StudentLearningGrpcService.StudentLearningGrpcServiceClient(channel);
-});
+builder.Services.AddStudentHttpClient(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
 
 builder.Services.AddSingleton(sp =>
 {

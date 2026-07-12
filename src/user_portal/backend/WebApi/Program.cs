@@ -4,9 +4,9 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.IdentityModel.Tokens;
 using Ruoyu.Study.Mistake.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
-using Ruoyu.Study.Student.Contract.Protos;
 
 AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
 
@@ -57,31 +57,7 @@ builder.Services.AddHttpClient("IdentityService", (sp, client) =>
     logger.LogInformation("Configuring Identity HTTP client: {Authority}", authority);
 }).SetHandlerLifetime(TimeSpan.FromMinutes(5));
 
-builder.Services.AddSingleton(sp =>
-{
-    var grpcUrl = builder.Configuration["StudentService:GrpcUrl"] ?? "http://localhost:5005";
-    var logger = sp.GetRequiredService<ILogger<Program>>();
-    logger.LogInformation("Connecting to Student gRPC: {Url}", grpcUrl);
-
-    var handler = new SocketsHttpHandler
-    {
-        ConnectTimeout = TimeSpan.FromSeconds(5),
-        MaxConnectionsPerServer = 10,
-        PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        EnableMultipleHttp2Connections = true,
-    };
-
-    var channel = GrpcChannel.ForAddress(grpcUrl, new GrpcChannelOptions
-    {
-        HttpHandler = handler,
-        MaxRetryAttempts = 3,
-        MaxSendMessageSize = 100 * 1024 * 1024,
-        MaxReceiveMessageSize = 100 * 1024 * 1024,
-    });
-
-    return new StudentLearningGrpcService.StudentLearningGrpcServiceClient(channel);
-});
+builder.Services.AddStudentHttpClient(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
 
 builder.Services.AddSingleton(sp =>
 {

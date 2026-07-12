@@ -1,23 +1,22 @@
-using Grpc.Core;
 using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Common.Constants;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
-using Ruoyu.Study.Student.Contract.Protos;
 
 namespace Ruoyu.Study.PortalAuthBff.Shared.Services;
 
 /// <summary>
 /// Default <see cref="IStudentInfoFetcher"/> implementation backed by
-/// <c>StudentLearningGrpcServiceClient</c>. Encapsulates the gRPC call, grade-name mapping,
-/// and <c>RpcException</c> fallback that was previously duplicated across all three portals.
+/// <c>IStudentHttpClient</c>. Encapsulates the HTTP call, grade-name mapping,
+/// and error fallback that was previously duplicated across all three portals.
 /// </summary>
 public class StudentInfoFetcher : IStudentInfoFetcher
 {
-    private readonly StudentLearningGrpcService.StudentLearningGrpcServiceClient _studentClient;
+    private readonly IStudentHttpClient _studentClient;
     private readonly ILogger<StudentInfoFetcher> _logger;
 
     public StudentInfoFetcher(
-        StudentLearningGrpcService.StudentLearningGrpcServiceClient studentClient,
+        IStudentHttpClient studentClient,
         ILogger<StudentInfoFetcher> logger)
     {
         _studentClient = studentClient;
@@ -28,9 +27,7 @@ public class StudentInfoFetcher : IStudentInfoFetcher
     {
         try
         {
-            var studentResponse = await _studentClient.GetStudentsByIdentityAccountIdAsync(
-                new GetStudentsByAccountIdRequest { AccountId = userId },
-                cancellationToken: cancellationToken);
+            var studentResponse = await _studentClient.GetStudentsByIdentityAccountIdAsync(userId, cancellationToken);
 
             if (studentResponse.Students.Count == 0)
             {
@@ -41,12 +38,12 @@ public class StudentInfoFetcher : IStudentInfoFetcher
             {
                 Id = p.Id,
                 Name = p.Name,
-                Grade = (int)p.Grade,
-                GradeName = GradeConstants.DisplayNames.TryGetValue((int)p.Grade, out var name) ? name : "其他",
+                Grade = p.Grade,
+                GradeName = GradeConstants.DisplayNames.TryGetValue(p.Grade, out var name) ? name : "其他",
                 IsDefault = p.IsDefault
             }).ToList();
         }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogWarning(ex, "学生服务查询失败, UserId: {UserId}", userId ?? "unknown");
             return [];

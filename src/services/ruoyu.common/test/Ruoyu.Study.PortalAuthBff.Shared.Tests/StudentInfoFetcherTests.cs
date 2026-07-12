@@ -1,21 +1,20 @@
 using FluentAssertions;
-using Grpc.Core;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using Ruoyu.Study.PortalAuthBff.Shared.Tests.TestInfrastructure;
-using Ruoyu.Study.Student.Contract.Protos;
 using Xunit;
 
 namespace Ruoyu.Study.PortalAuthBff.Shared.Tests;
 
 /// <summary>
-/// UT for <c>StudentInfoFetcher</c> (P0). Verifies the gRPC success path, the
-/// RpcException fallback (returns empty list), and the empty-userId path.
+/// UT for <c>StudentInfoFetcher</c> (P0). Verifies the HTTP success path, the
+/// HttpRequestException fallback (returns empty list), and the empty-userId path.
 /// </summary>
 public class StudentInfoFetcherTests
 {
-    private readonly Mock<StudentLearningGrpcService.StudentLearningGrpcServiceClient> _studentClient = new();
+    private readonly Mock<IStudentHttpClient> _studentClient = new();
     private readonly NullLogger<StudentInfoFetcher> _logger = new();
 
     private StudentInfoFetcher CreateFetcher() => new(_studentClient.Object, _logger);
@@ -24,29 +23,27 @@ public class StudentInfoFetcherTests
     public async Task FetchAsync_WithValidUserId_ReturnsStudentList()
     {
         // Arrange
-        var response = new StudentListResponse();
-        response.Students.Add(new StudentDto
+        var response = new StudentsByAccountResult();
+        response.Students.Add(new StudentInfoDto
         {
             Id = "student-1",
             Name = "张三",
-            Grade = Grade.Primary1,
+            Grade = 1,
             IsDefault = true
         });
-        response.Students.Add(new StudentDto
+        response.Students.Add(new StudentInfoDto
         {
             Id = "student-2",
             Name = "李四",
-            Grade = Grade.Middle1,
+            Grade = 7,
             IsDefault = false
         });
 
         _studentClient
             .Setup(c => c.GetStudentsByIdentityAccountIdAsync(
-                It.IsAny<GetStudentsByAccountIdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(response));
+            .ReturnsAsync(response);
 
         // Act
         var result = await CreateFetcher().FetchAsync("user-1");
@@ -67,33 +64,29 @@ public class StudentInfoFetcherTests
     [Fact]
     public async Task FetchAsync_WithRpcException_ReturnsEmptyList()
     {
-        // Arrange — gRPC throws Unavailable
+        // Arrange — HTTP client throws
         _studentClient
             .Setup(c => c.GetStudentsByIdentityAccountIdAsync(
-                It.IsAny<GetStudentsByAccountIdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
 
         // Act
         var result = await CreateFetcher().FetchAsync("user-1");
 
-        // Assert — RpcException is swallowed and an empty list returned
+        // Assert — exception is swallowed and an empty list returned
         result.Should().BeEmpty();
     }
 
     [Fact]
     public async Task FetchAsync_WithEmptyUserId_ReturnsEmptyList()
     {
-        // Arrange — gRPC returns an empty student list for an empty AccountId
+        // Arrange — returns an empty student list for an empty AccountId
         _studentClient
             .Setup(c => c.GetStudentsByIdentityAccountIdAsync(
-                It.IsAny<GetStudentsByAccountIdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new StudentListResponse()));
+            .ReturnsAsync(new StudentsByAccountResult());
 
         // Act
         var result = await CreateFetcher().FetchAsync("");

@@ -1,10 +1,9 @@
 using System.Net.Http.Json;
 using FluentAssertions;
-using Grpc.Core;
 using Moq;
 using Moq.Protected;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
-using Ruoyu.Study.Student.Contract.Protos;
 using WebApi.Models;
 using Xunit;
 
@@ -105,22 +104,20 @@ public class AuthControllerTests : TestBase
 
     SetupIdentityHttpSuccess(tokenResponse);
 
-    var studentResponse = new StudentListResponse();
-    studentResponse.Students.Add(new StudentDto
+    var studentResponse = new StudentsByAccountResult();
+    studentResponse.Students.Add(new StudentInfoDto
     {
       Id = "student-1",
       Name = "张三",
-      Grade = Ruoyu.Study.Student.Contract.Protos.Grade.Primary1,
+      Grade = 1,
       IsDefault = true
     });
 
     Factory.MockStudentClient
         .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
-            It.IsAny<GetStudentsByAccountIdRequest>(),
-            It.IsAny<Metadata>(),
-            It.IsAny<DateTime?>(),
+            It.IsAny<string>(),
             It.IsAny<CancellationToken>()))
-        .Returns(GrpcMockHelper.CreateAsyncUnaryCall(studentResponse));
+        .ReturnsAsync(studentResponse);
 
     // Act
     var response = await Client.PostAsJsonAsync("/api/auth/sms-login", loginRequest);
@@ -141,22 +138,20 @@ public class AuthControllerTests : TestBase
     // Arrange
     SetupAuthenticatedClient();
 
-    var studentResponse = new StudentListResponse();
-    studentResponse.Students.Add(new StudentDto
+    var studentResponse = new StudentsByAccountResult();
+    studentResponse.Students.Add(new StudentInfoDto
     {
       Id = "student-1",
       Name = "张三",
-      Grade = Ruoyu.Study.Student.Contract.Protos.Grade.Primary1,
+      Grade = 1,
       IsDefault = true
     });
 
     Factory.MockStudentClient
         .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
-            It.IsAny<GetStudentsByAccountIdRequest>(),
-            It.IsAny<Metadata>(),
-            It.IsAny<DateTime?>(),
+            It.IsAny<string>(),
             It.IsAny<CancellationToken>()))
-        .Returns(GrpcMockHelper.CreateAsyncUnaryCall(studentResponse));
+        .ReturnsAsync(studentResponse);
 
     // Act
     var response = await Client.GetAsync("/api/auth/me");
@@ -249,11 +244,9 @@ public class AuthControllerTests : TestBase
 
         Factory.MockStudentClient
             .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
-                It.IsAny<GetStudentsByAccountIdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
 
         // Act
         var response = await Client.PostAsJsonAsync("/api/auth/sms-login", loginRequest);
@@ -288,11 +281,9 @@ public class AuthControllerTests : TestBase
 
         Factory.MockStudentClient
             .Setup(x => x.GetStudentsByIdentityAccountIdAsync(
-                It.IsAny<GetStudentsByAccountIdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
 
         // Act
         var response = await Client.GetAsync("/api/auth/me");
