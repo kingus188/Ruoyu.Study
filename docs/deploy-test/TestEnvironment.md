@@ -229,7 +229,8 @@ sudo rm -rf script/env-script/01-postgres/data/*
 | 文档 | 用途 |
 |------|------|
 | `PROJECT.md` | 仓库级项目事实索引（服务 / 入口文件 / 许可证） |
-| `docs/TEST-PLAN.md` | 自动测试验收契约 |
-| `docs/env/consul.md` | Consul 接入细节 |
-| `src/services/QuantumZhou.Identity/docs/development/Deployment.md` | Identity 部署与运维细节 |
+| `TEST-PLAN.md` | 自动测试验收契约（同目录） |
+| `DEPLOY-AND-TEST.md` | 远程部署与联调测试执行指南（同目录） |
+| `../env/consul.md` | Consul 接入细节 |
+| `../../src/services/QuantumZhou.Identity/docs/development/Deployment.md` | Identity 部署与运维细节 |
 | 各服务 `docs/modules/<模块>.md` | 模块内部业务逻辑描述 |

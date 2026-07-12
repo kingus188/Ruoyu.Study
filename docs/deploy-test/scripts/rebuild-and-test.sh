@@ -1,0 +1,237 @@
+#!/bin/bash
+# rebuild-and-test.sh
+# 一键重建镜像 + 重启服务 + 联调测试
+#
+# 设计原则：
+#   - 充分利用现有的 script/build-script/00-all.build.sh 和各 start.sh
+#   - 不重新实现 build/start 逻辑，只做串联编排
+#   - 每次执行都重建所有镜像（强制要求）
+#
+# 执行顺序：
+#   1. 停止并清理所有业务容器（保留基础设施）
+#   2. 调用 00-all.build.sh 重建所有镜像
+#   3. 按依赖顺序调用各 start.sh 启动服务
+#   4. 执行 init-db-tables.sh 兜底建表（N3/N6）
+#   5. 执行 run-all-tests.sh 跑 T1-T7
+#
+# 详见 docs/deploy-test/01-runbook.md
+
+set -e
+
+# 项目根目录（脚本从 docs/deploy-test/scripts/ 调用）
+REPO_ROOT="$( cd "$( dirname "${BASH_SOURCE[0]}" )/../../.." && pwd )"
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+
+cd "$REPO_ROOT"
+
+echo "================================================"
+echo "Ruoyu.Study Rebuild + Test Pipeline"
+echo "Date: $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+echo "Repo: $REPO_ROOT"
+echo "================================================"
+echo ""
+
+# ---------- Phase 0: 环境前置检查 ----------
+echo "### Phase 0: 环境前置检查"
+echo ""
+
+# 0.1 确认代码位置
+if [ ! -f "$REPO_ROOT/PROJECT.md" ]; then
+    echo "FAIL: PROJECT.md not found at $REPO_ROOT"
+    echo "      请确认在 Ruoyu.Study 仓库根目录执行"
+    exit 1
+fi
+echo "  [OK] 代码位置: $REPO_ROOT"
+
+# 0.2 确认 Docker 可用
+if ! docker info > /dev/null 2>&1; then
+    echo "FAIL: Docker not available"
+    exit 1
+fi
+echo "  [OK] Docker: $(docker --version | cut -d' ' -f3 | tr -d ',')"
+
+# 0.3 确认基础设施（PostgreSQL/Consul/OpenSearch/SeaweedFS）
+echo ""
+echo "  检查基础设施容器..."
+for c in ruoyu-postgres ruoyu-consul ruoyu-opensearch ruoyu-seaweedfs; do
+    if docker ps --filter "name=^/${c}$" --filter "status=running" | grep -q "$c"; then
+        echo "  [OK] $c running"
+    else
+        echo "  [FAIL] $c not running"
+        echo "         请先启动基础设施："
+        echo "         cd script/env-script && ./01-postgres/start.sh && ./02-seaweedfs/start.sh && ./03-opensearch/start.sh && ./06-consul/start.sh"
+        exit 1
+    fi
+done
+
+# 0.4 确认 Consul Token
+if [ -z "$CONSUL_TOKEN" ]; then
+    echo ""
+    echo "  [WARN] CONSUL_TOKEN 未设置，部分服务可能读取 Consul 配置失败"
+    echo "         默认 token: 8f3b9d8e-6c4d-4f77-9c9a-2f0d5a7f8b31"
+    export CONSUL_TOKEN="8f3b9d8e-6c4d-4f77-9c9a-2f0d5a7f8b31"
+    echo "         已使用默认 token 继续"
+fi
+echo ""
+
+# 0.5 确认业务数据库存在
+echo "  确认业务数据库..."
+for db in ruoyu_identity ruoyu_study_student ruoyu_study_mistake ruoyu_study_homework \
+          ruoyu_study_questionbank ruoyu_study_vocabulary ruoyu_study_doclibrary \
+          ruoyu_teacher ruoyu_assistant ruoyu_admin; do
+    exists=$(docker exec ruoyu-postgres psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$db'" 2>/dev/null || echo "")
+    if [ "$exists" = "1" ]; then
+        echo "  [OK] $db"
+    else
+        echo "  [CREATE] $db"
+        docker exec -i ruoyu-postgres psql -U postgres -c "CREATE DATABASE $db" > /dev/null 2>&1 || true
+    fi
+done
+echo ""
+
+# ---------- Phase 1: 停止并清理所有业务容器 ----------
+echo "### Phase 1: 停止并清理业务容器（保留基础设施）"
+echo ""
+BUSINESS_CONTAINERS=(
+    ruoyu-admin ruoyu-user-web ruoyu-teacher-web ruoyu-assistant-web
+    ruoyu-user-api ruoyu-teacher-api ruoyu-assistant-api
+    ruoyu-vocabulary ruoyu-doclibrary ruoyu-questionbank
+    ruoyu-homework ruoyu-mistake ruoyu-student ruoyu-identity
+)
+for c in "${BUSINESS_CONTAINERS[@]}"; do
+    docker stop "$c" 2>/dev/null || true
+    docker rm "$c" 2>/dev/null || true
+done
+echo "  [OK] 业务容器已清理"
+echo ""
+
+# ---------- Phase 2: 重建所有镜像 ----------
+echo "### Phase 2: 重建所有 Docker 镜像（00-all.build.sh）"
+echo ""
+echo "  调用：sudo bash script/build-script/00-all.build.sh"
+echo "  （此步骤耗时较长，请耐心等待）"
+echo ""
+
+sudo bash "$REPO_ROOT/script/build-script/00-all.build.sh"
+
+echo ""
+echo "  [OK] 所有镜像构建完成"
+echo ""
+
+# ---------- Phase 3: 按依赖顺序启动服务 ----------
+echo "### Phase 3: 按依赖顺序启动服务"
+echo ""
+
+# 3.1 Identity（其他服务依赖）
+echo "--- 3.1 启动 Identity ---"
+bash "$REPO_ROOT/src/services/QuantumZhou.Identity/start.sh" &
+IDENTITY_PID=$!
+# Identity 的 start.sh 末尾有 docker logs -f，等 15 秒让它起来
+sleep 15
+kill $IDENTITY_PID 2>/dev/null || true
+if docker ps --filter "name=^/ruoyu-identity$" --filter "status=running" | grep -q ruoyu-identity; then
+    echo "  [OK] ruoyu-identity running"
+else
+    echo "  [FAIL] ruoyu-identity not running"
+    docker logs --tail 20 ruoyu-identity 2>&1
+    exit 1
+fi
+echo ""
+
+# 3.2 Student/Mistake/Homework/QuestionBank/Vocabulary/DocLibrary
+echo "--- 3.2 启动微服务 ---"
+MICROSERVICES=(
+    "src/services/ruoyu.student/start.sh"
+    "src/services/ruoyu.mistake/start.sh"
+    "src/services/ruoyu.homework/start.sh"
+    "src/services/ruoyu.questionBank/start.sh"
+    "src/services/ruoyu.vocabulary/start.sh"
+    "src/services/ruoyu.doclibrary/start.sh"
+)
+for script in "${MICROSERVICES[@]}"; do
+    name=$(basename "$(dirname "$script")")
+    echo "  Starting $name..."
+    bash "$REPO_ROOT/$script" &
+    SCRIPT_PID=$!
+    sleep 10
+    kill $SCRIPT_PID 2>/dev/null || true  # 杀掉 docker logs -f
+done
+echo ""
+
+# 3.3 BFF 门户后端 API
+echo "--- 3.3 启动 BFF 门户后端 API ---"
+BFF_APIS=(
+    "src/teacher_portal/start-api.sh"
+    "src/user_portal/start-api.sh"
+    "src/assistant_portal/start-api.sh"
+    "src/admin_portal/start.sh"
+)
+for script in "${BFF_APIS[@]}"; do
+    name=$(basename "$(dirname "$script")")
+    echo "  Starting $name..."
+    bash "$REPO_ROOT/$script" &
+    SCRIPT_PID=$!
+    sleep 8
+    kill $SCRIPT_PID 2>/dev/null || true
+done
+echo ""
+
+# 3.4 BFF 门户前端
+echo "--- 3.4 启动 BFF 门户前端 ---"
+BFF_WEBS=(
+    "src/teacher_portal/start-web.sh"
+    "src/user_portal/start-web.sh"
+    "src/assistant_portal/start-web.sh"
+)
+for script in "${BFF_WEBS[@]}"; do
+    name=$(basename "$(dirname "$script")")
+    echo "  Starting $name..."
+    bash "$REPO_ROOT/$script" &
+    SCRIPT_PID=$!
+    sleep 3
+    kill $SCRIPT_PID 2>/dev/null || true
+done
+echo ""
+
+# 3.5 等待服务就绪
+echo "--- 3.5 等待服务就绪（15 秒）---"
+sleep 15
+
+# 3.6 容器状态总览
+echo ""
+echo "--- 3.6 容器状态总览 ---"
+docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" | grep -E "ruoyu|NAMES"
+CONTAINER_COUNT=$(docker ps -q --filter 'name=ruoyu-' | wc -l)
+echo ""
+echo "  Total ruoyu containers: $CONTAINER_COUNT"
+if [ "$CONTAINER_COUNT" -lt 18 ]; then
+    echo "  [WARN] Expected at least 18 containers, got $CONTAINER_COUNT"
+    echo "         检查未启动的容器日志：docker logs <name>"
+fi
+echo ""
+
+# ---------- Phase 4: 兜底建表（N3/N6）----------
+echo "### Phase 4: 兜底建表（N3/N6）"
+echo ""
+echo "  调用：bash docs/deploy-test/scripts/init-db-tables.sh"
+bash "$SCRIPT_DIR/init-db-tables.sh"
+echo ""
+
+# ---------- Phase 5: 联调测试 ----------
+echo "### Phase 5: 联调测试（T1-T7）"
+echo ""
+echo "  调用：bash docs/deploy-test/scripts/run-all-tests.sh"
+bash "$SCRIPT_DIR/run-all-tests.sh"
+TEST_EXIT=$?
+
+echo ""
+echo "================================================"
+if [ $TEST_EXIT -eq 0 ]; then
+    echo "Pipeline complete: ALL TESTS PASSED"
+else
+    echo "Pipeline complete: SOME TESTS FAILED (see report above)"
+fi
+echo "Report: /mnt/data1/deployment-report.md"
+echo "================================================"
+
+exit $TEST_EXIT

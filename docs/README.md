@@ -8,14 +8,25 @@
 ```
 docs/
 ├── README.md          ← 当前文件（入口）
-├── DEPLOY-AND-TEST.md → 远程部署与联调测试执行指南（供 Agent follow）
-├── TEST-PLAN.md       → 自动测试验收契约
-├── TestEnvironment.md → 测试环境接入手册
 ├── env/               → 环境 / 基础设施 / 部署相关
 │   ├── README.md
 │   └── consul.md      → Consul 服务发现 + 配置中心集成方案
+├── deploy-test/       → 远程部署与集成测试文档统一归集处
+│   ├── README.md            → 本目录总入口索引
+│   ├── DEPLOY-AND-TEST.md   → 远程部署与联调测试执行指南（Agent follow 主文档）
+│   ├── TEST-PLAN.md         → 自动测试验收契约
+│   ├── TestEnvironment.md   → 测试环境接入手册
+│   ├── prompt-run-deploy-test.md → 启动测试的 Agent prompt（可直接 copy）
+│   ├── 01-runbook.md        → 实战执行手册（步骤 + 踩坑）
+│   ├── 02-test-cases.md     → T1-T7 测试用例规格
+│   ├── 03-known-issues.md   → 已知问题清单
+│   ├── 04-troubleshooting.md → 故障排查指南
+│   └── scripts/             → 可执行 bash 脚本
 └── overview/          → 项目全局概览（待扩展）
 ```
+
+> 📌 **集成测试相关文档**已统一归集到 [`deploy-test/`](./deploy-test/README.md) 目录，
+> 包括原 `DEPLOY-AND-TEST.md`、`TEST-PLAN.md`、`TestEnvironment.md` 和配套的实战手册/脚本。
 
 ## 平台级文档 vs 子项目文档
 

@@ -3,6 +3,19 @@
 > 本档供 AI Agent 在远程 Debian 测试机上执行**全栈部署 + 联调测试**时 follow。
 > Agent 读取本档后，按章节顺序执行即可，无需用户在对话中补充业务信息。
 > SSH 连接信息（IP / 用户 / 密码或密钥）由用户在对话中临时提供，**不写入本档、不提交 repo**。
+>
+> 📖 **配套实战手册**：本档是**入口指南**，详细的踩坑、修复脚本和可执行测试用例沉淀在
+> 同目录下的其他文件：
+> - [README.md](./README.md) — 本目录总入口索引
+> - [01-runbook.md](./01-runbook.md) — 实战执行手册（步骤 + 踩坑警告）
+> - [02-test-cases.md](./02-test-cases.md) — T1-T7 测试用例规格
+> - [03-known-issues.md](./03-known-issues.md) — 已知问题清单（含修复状态）
+> - [04-troubleshooting.md](./04-troubleshooting.md) — 故障排查指南
+> - [TEST-PLAN.md](./TEST-PLAN.md) — 自动测试验收契约
+> - [TestEnvironment.md](./TestEnvironment.md) — 测试环境接入手册
+> - [scripts/](./scripts/) — 可执行 bash 脚本（`rebuild-and-test.sh` 等）
+>
+> **首次执行建议**：先通读本档 1-4 节建立认知，遇到问题时查阅同目录下对应章节。
 
 ---
 
@@ -21,7 +34,7 @@
 - 不执行 `git commit` / `git push`（仅 `git pull` 更新代码）
 - SSH 凭据只用于连接，不写入任何文件、不提交 repo
 - 所有数据（Docker volume、容器卷挂载、日志、构建产物）必须落在 `/mnt/data1`，禁止写系统盘
-- 长字符串（如公钥）写入文件用 `nano` 编辑器，**不要**用 echo / heredoc / tee 拼命令行（详见 `docs/TEST-PLAN.md` 0×00 节）
+- 长字符串（如公钥）写入文件用 `nano` 编辑器，**不要**用 echo / heredoc / tee 拼命令行（详见 `TEST-PLAN.md` 0×00 节）
 - 遇到阻塞（代码路径不对、Docker 数据目录不在 /mnt/data1、关键服务起不来）先停下问用户，不要在错误路径上反复重试
 
 ---
@@ -425,6 +438,10 @@ cd /mnt/data1/Ruoyu.Study
 6. **已知问题**：区分「本档已知陷阱（1.4 节）」和「新发现问题」
 7. **下一步建议**：哪些服务需要修复、哪些需要补测
 
+> 🛠️ **自动化**：执行 [`scripts/run-all-tests.sh`](./scripts/run-all-tests.sh)
+> 会自动完成 T1-T7 测试并生成报告到 `/mnt/data1/deployment-report.md`，覆盖上述 1/2/3/5 项。
+> Consul 清单、已知问题归类仍需人工补充。
+
 ---
 
 ## 5. 回滚与重置
@@ -469,12 +486,15 @@ sudo rm -rf /mnt/data1/Ruoyu.Study/script/env-script/01-postgres/data/*
 | 文档 | 用途 |
 |------|------|
 | `PROJECT.md` | 仓库级项目事实索引（服务清单、技术栈、端口分配，部分端口已过时，以本档 1.2 节为准） |
-| `docs/TEST-PLAN.md` | 自动测试验收契约（含 SSH 接入实战经验） |
-| `docs/TestEnvironment.md` | 测试环境接入手册 |
-| `docs/env/consul.md` | Consul 接入细节 |
-| `src/services/QuantumZhou.Identity/docs/development/Deployment.md` | Identity 部署与运维细节 |
+| `TEST-PLAN.md` | 自动测试验收契约（含 SSH 接入实战经验，同目录） |
+| `TestEnvironment.md` | 测试环境接入手册（同目录） |
+| `README.md` | 本目录总入口索引（同目录） |
+| `01-runbook.md` / `02-test-cases.md` / `03-known-issues.md` / `04-troubleshooting.md` | 实战配套手册（同目录） |
+| `prompt-run-deploy-test.md` | 启动测试的 Agent prompt（同目录，可直接 copy 给 Agent） |
+| `../env/consul.md` | Consul 接入细节 |
+| `../../src/services/QuantumZhou.Identity/docs/development/Deployment.md` | Identity 部署与运维细节 |
 | 各服务 `docs/modules/<模块>.md` | 模块内部业务逻辑描述 |
-| `tests/integration/docs/README.md` | 集成测试指南 |
+| `../../tests/integration/docs/README.md` | 集成测试指南 |
 
 ---
 

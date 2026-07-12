@@ -1,0 +1,409 @@
+# 实战执行手册
+
+> 按章节顺序执行即可完成一次完整部署 + 联调测试。
+> 本手册沉淀自 2026-07-12 一次真实执行，每一步都标注**踩坑警告**和**如何识别**。
+
+---
+
+## 0. 前置准备
+
+### 0.1 SSH 连接
+
+```bash
+# Windows (PowerShell + Posh-SSH)
+Install-Module Posh-SSH -Force -SkipPublisherCheck -Scope CurrentUser
+$pwd = ConvertTo-SecureString '<password>' -AsPlainText -Force
+$cred = New-Object System.Management.Automation.PSCredential('<user>', $pwd)
+$session = New-SSHSession -ComputerName '<ip>' -Credential $cred -AcceptKey
+
+# Linux / macOS
+ssh <user>@<ip>
+```
+
+### 0.2 验证目标机环境
+
+```bash
+# 1. 确认代码位置
+ls /mnt/data1/Ruoyu.Study/PROJECT.md
+
+# 2. 更新代码到最新
+cd /mnt/data1/Ruoyu.Study && git pull
+
+# 3. 确认 Docker 可用
+docker --version && docker info | head -5
+
+# 4. 确认磁盘空间（/mnt/data1 至少 50G 可用）
+df -h /mnt/data1
+
+# 5. 确认 Docker 数据目录
+docker info | grep "Docker Root Dir"
+```
+
+> ⚠️ **踩坑警告 N4：Docker Root Dir 不在 /mnt/data1**
+>
+> 若 `Docker Root Dir` 显示 `/var/lib/docker`（系统盘），意味着 Docker 镜像/容器数据写系统盘。
+> 本次执行中此值为 `/var/lib/docker`，未阻塞测试但属于运维风险。
+>
+> **修复方法**（如需迁移，需停 Docker 服务，本手册不强制）：
+> ```bash
+> # 迁移前先停 Docker
+> sudo systemctl stop docker
+> # 修改 /etc/docker/daemon.json 加 {"data-root": "/mnt/data1/docker"}
+> # 迁移数据
+> sudo rsync -aP /var/lib/docker/ /mnt/data1/docker/
+> sudo systemctl start docker
+> ```
+
+---
+
+## 1. 启动基础设施
+
+### 1.1 按编号顺序启动
+
+```bash
+cd /mnt/data1/Ruoyu.Study/script/env-script
+
+./01-postgres/start.sh       # PostgreSQL，必须先起
+./02-seaweedfs/start.sh      # SeaweedFS S3
+./03-opensearch/start.sh     # OpenSearch
+./04-loki/start.sh           # 可选，失败不阻塞
+./05-grafana/start.sh        # 可选，失败不阻塞
+./06-consul/start.sh         # Consul
+```
+
+> **注意**：部分脚本末尾有 `docker logs -f`，会阻塞当前 shell。用 `&` 后台运行或 `Ctrl+C` 退出日志跟随（容器继续在后台运行）。
+
+### 1.2 验证基础设施
+
+```bash
+# PostgreSQL
+docker exec ruoyu-postgres pg_isready
+# 预期：/var/run/postgresql:5432 - accepting connections
+
+# Consul KV
+curl -s http://localhost:8500/v1/kv/config/ruoyu?recurse=true | head -c 200
+
+# OpenSearch
+curl -s http://localhost:9200/_cluster/health | python3 -m json.tool
+# 预期：status=green
+
+# SeaweedFS（S3 协议端口）
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8333/
+# 预期：000（S3 协议响应，端口已开）
+```
+
+### 1.3 创建业务数据库
+
+> ⚠️ **踩坑警告**：服务启动时报 "database does not exist" 时执行此步。
+
+```bash
+docker exec -i ruoyu-postgres psql -U postgres <<'SQL'
+CREATE DATABASE ruoyu_identity;
+CREATE DATABASE ruoyu_study_student;
+CREATE DATABASE ruoyu_study_mistake;
+CREATE DATABASE ruoyu_study_homework;
+CREATE DATABASE ruoyu_study_questionbank;
+CREATE DATABASE ruoyu_study_vocabulary;
+CREATE DATABASE ruoyu_study_doclibrary;
+CREATE DATABASE ruoyu_teacher;
+CREATE DATABASE ruoyu_assistant;
+CREATE DATABASE ruoyu_admin;
+SQL
+```
+
+> **经验**：第一次部署时数据库不会自动创建，必须在启动微服务前先建好。
+
+---
+
+## 2. 构建所有服务 Docker 镜像
+
+> ⚠️ **硬性要求**：每次测试都必须重建所有镜像，不复用旧镜像。
+
+### 2.1 推荐：用一键脚本（构建+启动+测试一条龙）
+
+```bash
+cd /mnt/data1/Ruoyu.Study
+bash docs/deploy-test/scripts/rebuild-and-test.sh
+```
+
+脚本会自动完成：环境检查 → 停业务容器 → 调用 `00-all.build.sh` 重建镜像 → 调用各 `start.sh` 启动服务 → 兜底建表 → 跑 T1-T7 测试。
+
+### 2.2 手动构建（仅调试用）
+
+```bash
+cd /mnt/data1/Ruoyu.Study
+sudo bash script/build-script/00-all.build.sh
+```
+
+**常见失败**：
+- NuGet 还原失败 → 检查网络/DNS
+- Dockerfile 缺少 Consul.Shared COPY → 不要回退已有修复（DocLibrary/Homework/Mistake 已含）
+- 前端 npm install 失败 → 检查 Node 版本 ≥ 20.19
+
+可单独构建：`sudo bash script/build-script/01-identity.build.sh`
+
+---
+
+## 3. 启动所有微服务容器
+
+> 如果用了 2.1 的 `rebuild-and-test.sh`，本节已自动完成，可跳到 [第 4 节](#4-健康检查)。
+> 本节仅手动执行参考。
+
+### 3.1 启动 Identity（其他服务依赖）
+
+```bash
+cd /mnt/data1/Ruoyu.Study
+bash src/services/QuantumZhou.Identity/start.sh &
+```
+
+> ✅ **N5 已修复**：start.sh 已设置 `Database__AutoMigrate=true`（默认值），首次部署会自动创建 `security_keys` 等表。
+
+### 3.2 启动其他微服务
+
+```bash
+# 这些服务使用 Consul 配置，需要先 export CONSUL_TOKEN
+export CONSUL_TOKEN="8f3b9d8e-6c4d-4f77-9c9a-2f0d5a7f8b31"
+
+bash src/services/ruoyu.student/start.sh &
+bash src/services/ruoyu.mistake/start.sh &
+bash src/services/ruoyu.homework/start.sh &
+bash src/services/ruoyu.questionBank/start.sh &
+bash src/services/ruoyu.vocabulary/start.sh &
+bash src/services/ruoyu.doclibrary/start.sh &
+```
+
+> ✅ **N1 已修复**：Vocabulary 的 `appsettings.json` 已移除硬编码 Kestrel 端口，`start.sh` 的 `ASPNETCORE_URLS=http://+:5008` 现在生效。
+
+> ⚠️ **踩坑警告 N6：Homework/DocLibrary 表缺失**
+>
+> `DatabaseInitializer.EnsureSchemaIntegrityAsync` 按实体类型任意顺序建表，FK 依赖顺序错误导致失败。
+>
+> **识别方法**：服务日志报 `relation "homework" does not exist` 或 `relation "document_parses" does not exist`。
+>
+> **修复**：执行 [scripts/init-db-tables.sh](./scripts/init-db-tables.sh)
+> 该脚本按 FK 依赖顺序手动 CREATE TABLE。
+
+### 3.3 启动 BFF 门户后端 API
+
+```bash
+bash src/admin_portal/start.sh &
+bash src/teacher_portal/start-api.sh &
+bash src/user_portal/start-api.sh &
+bash src/assistant_portal/start-api.sh &
+```
+
+> ✅ **N2 已修复**：`admin_portal/start.sh` 已将 `StudentGrpcService__Address` 改为 `StudentService__Url`，Admin Portal 调用 Student 服务正常。
+
+> ⚠️ **踩坑警告 N3：Admin Portal OssAuditRecords 表未创建**
+>
+> `src/admin_portal/backend/Admin.WebApi/Program.cs:146` 的 switch 语句只处理 `OssAuditRuns`，
+> `OssAuditRecords` 返回 null 被跳过。
+>
+> **识别方法**：访问 `/api/admin/oss-audit/status` 报 500，日志显示 `relation "OssAuditRecords" does not exist`。
+>
+> **修复**：执行 [scripts/init-db-tables.sh](./scripts/init-db-tables.sh)（已包含 Admin 表创建）
+
+### 3.4 注册 Teacher/Assistant Portal App
+
+> ⚠️ **踩坑警告**：Teacher/Assistant Portal 启动时若日志报
+> `IdentityService:AppId and IdentityService:AppSecret must be configured`，需要先注册 app。
+
+```bash
+# 1. 登录 Identity admin（cookie 认证）
+COOKIE_FILE=/tmp/admin-cookies.txt
+curl -c "$COOKIE_FILE" -X POST http://localhost:5002/api/admin/session/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"Qwer1234"}'
+
+# 2. 注册 Teacher Portal app
+TEACHER_RESP=$(curl -b "$COOKIE_FILE" -X POST http://localhost:5002/api/admin/apps \
+  -H "Content-Type: application/json" \
+  -d '{"appName":"Teacher Portal","callbackUrl":"http://ruoyu-teacher-api:5004/api/auth/callback","ttlSeconds":-1}')
+TEACHER_APP_ID=$(echo "$TEACHER_RESP" | python3 -c "import sys,json;print(json.load(sys.stdin).get('appId',''))")
+TEACHER_APP_SECRET=$(echo "$TEACHER_RESP" | python3 -c "import sys,json;print(json.load(sys.stdin).get('appSecret',''))")
+echo "Teacher Portal: AppId=$TEACHER_APP_ID"
+
+# 3. 重启 Teacher Portal 容器时加环境变量
+docker stop ruoyu-teacher-api && docker rm ruoyu-teacher-api
+# 参考 src/teacher_portal/start-api.sh，追加：
+#   -e IdentityService__AppId="$TEACHER_APP_ID" \
+#   -e IdentityService__AppSecret="$TEACHER_APP_SECRET" \
+# Assistant Portal 同理（callbackUrl=http://ruoyu-assistant-api:5021/api/auth/callback）
+```
+
+### 3.5 启动 BFF 门户前端
+
+```bash
+bash src/teacher_portal/start-web.sh &
+bash src/user_portal/start-web.sh &
+bash src/assistant_portal/start-web.sh &
+```
+
+---
+
+## 4. 健康检查
+
+### 4.1 宿主机直达端口
+
+```bash
+for port in 5002 5012 8500 9200 8333 10901 8001 8002 8003; do
+  code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 http://localhost:$port/ 2>/dev/null || echo "000")
+  echo "localhost:$port/ -> HTTP $code"
+done
+```
+
+预期全部为 200（8333 返回 000 属正常，S3 协议响应）。
+
+### 4.2 内部服务探测
+
+```bash
+for svc in "ruoyu-student:5005" "ruoyu-mistake:5007" "ruoyu-homework:5009" \
+           "ruoyu-questionbank:5007" "ruoyu-vocabulary:5008" \
+           "ruoyu-user-api:5003" "ruoyu-teacher-api:5004" "ruoyu-assistant-api:5021"; do
+  name="${svc%%:*}"
+  port="${svc##*:}"
+  code=$(docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \
+    -s -o /dev/null -w "%{http_code}" --max-time 5 "http://$name:$port/" 2>/dev/null || echo "000")
+  echo "$name:$port/ -> HTTP $code"
+done
+```
+
+预期全部为 200 或 401（Homework/QuestionBank 需认证）。
+
+### 4.3 Identity OIDC 发现端点
+
+```bash
+curl -s http://localhost:5002/.well-known/openid-configuration | head -c 300
+```
+
+应返回包含 `issuer`、`jwks_uri`、`token_endpoint` 的 JSON。
+
+---
+
+## 5. 联调测试
+
+### 5.1 推荐：一键脚本（已包含此步）
+
+如果用了 2.1 的 `rebuild-and-test.sh`，测试已自动执行，可跳到 [第 6 节](#6-关键概念与陷阱速查)。
+
+### 5.2 手动执行测试
+
+只跑测试（不重建镜像，适用于已部署环境）：
+
+```bash
+cd /mnt/data1/Ruoyu.Study
+bash docs/deploy-test/scripts/run-all-tests.sh
+```
+
+测试用例规格详见 [02-test-cases.md](./02-test-cases.md)。
+
+脚本会自动完成：
+- 健康检查（宿主机 + 内部服务 + OIDC）
+- T1 Identity 认证冒烟（admin/学生/教师三种登录）
+- T2 前端门户可达性
+- T3 Admin Portal → Identity 链路（cookie 认证 + 5 个端点）
+- T4 User Portal → Student → SeaweedFS 链路
+- T5 Mistake 服务冒烟
+- T6 DocLibrary + OpenSearch
+- T7 Homework/QuestionBank/Vocabulary 冒烟
+
+输出会同时打印到终端和 `/mnt/data1/deployment-report.md`。
+
+---
+
+## 6. 关键概念与陷阱速查
+
+### 6.1 端口映射表（以 start.sh 为准）
+
+**宿主机直达**（有 -p 映射）：
+
+| 服务 | 宿主机端口 | 容器内端口 |
+|------|-----------|-----------|
+| Identity | 5002 | 5002 |
+| DocLibrary | 5012 | 5012 |
+| Admin Portal | 10901 | 5020 |
+| User/Teacher/Assistant Web | 8001/8002/8003 | 80 |
+
+**内部端口**（仅 ruoyu-net 内可访问）：
+
+| 服务 | 容器内端口 |
+|------|-----------|
+| Student | 5005 |
+| Mistake | 5007 |
+| Homework | 5009 |
+| QuestionBank | 5007 |
+| Vocabulary | 5008 |
+| User API | 5003 |
+| Teacher API | 5004 |
+| Assistant API | 5021 |
+
+> ⚠️ **Mistake 与 QuestionBank 端口冲突**：两者容器内都监听 5007。由于无 -p 映射，通过容器名访问不冲突（`ruoyu-mistake:5007` vs `ruoyu-questionbank:5007`）。
+
+### 6.2 Identity Token 端点 JSON 字段命名
+
+> ⚠️ **重要**：Identity 使用 **camelCase**，不是 OAuth2 标准的 snake_case。
+
+```json
+// 正确（camelCase）
+{"grantType":"password","username":"admin","password":"Qwer1234"}
+{"grantType":"sms","phone":"13800001111","code":"666666"}
+
+// 错误（snake_case 会被拒绝，报 unsupported_grant_type）
+{"grant_type":"password","username":"admin","password":"Qwer1234"}
+```
+
+支持的 grantType：`password`, `sms`, `wechat_code`, `refresh_token`
+
+### 6.3 curlimages/curl 容器技巧
+
+.NET runtime 镜像不含 curl/wget。测试内部服务时用 `curlimages/curl` 临时容器：
+
+```bash
+docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \
+  -s -o /dev/null -w "%{http_code}" http://ruoyu-student:5005/
+```
+
+### 6.4 Consul 仅作 KV，无服务自注册
+
+各微服务只用 Consul 作为 KV 配置源（`AddConsulConfiguration`），未启用服务注册。
+所以 `curl http://localhost:8500/v1/catalog/services` 返回 `{}` 是**正常现象**，不是故障。
+
+### 6.5 已知非 bug（不用上报）
+
+- Vocabulary 的 `GetWordsAsync` 未实现，返回空列表
+- Student 大文件去重（>50MB）可能有静默错误，测试文件保持 <50MB
+- Mistake start.sh 残留空 `Endpoints__Grpc` 环境变量，不影响运行
+
+---
+
+## 7. 本次执行结果（2026-07-12）
+
+### 7.1 测试汇总
+
+| 用例 | 结果 | 说明 |
+|------|------|------|
+| T1 认证冒烟 | ✅ PASS | admin/学生/教师三种登录均返回 JWT |
+| T2 前端门户 | ✅ PASS | 8001/8002/8003/10901 全部 HTTP 200 |
+| T3 Admin→Identity | ✅ PASS（修复后） | 5 个 Admin API 端点全部 200 |
+| T4 图片上传链路 | ⚠️ PARTIAL | 三端服务存活，端到端业务路径待补测 |
+| T5 错题审核链路 | ⚠️ PARTIAL | Mistake 服务 200，完整流程待补测 |
+| T6 DocLibrary | ✅ PASS | 服务 + OpenSearch 均 healthy |
+| T7 Homework/QB/Vocab | ✅ PASS | 三服务均 HTTP 200 |
+
+### 7.2 本次发现的问题（详见 [03-known-issues.md](./03-known-issues.md)）
+
+| # | 问题 | 修复状态 |
+|---|------|---------|
+| N1 | Vocabulary Kestrel 端口被 appsettings 硬编码为 20100 | ✅ 已代码修复（移除 appsettings Kestrel 段） |
+| N2 | Admin Portal start.sh 用错配置键名 | ✅ 已代码修复（`StudentGrpcService__Address`→`StudentService__Url`） |
+| N3 | Admin Portal OssAuditRecords 表缺失 | ⏳ 待代码修复（init-db-tables.sh 兜底） |
+| N4 | Docker Root Dir 不在 /mnt/data1 | 未修复（运维项） |
+| N5 | Identity 需 AutoMigrate=true | ✅ 已代码修复（start.sh 默认 true） |
+| N6 | Homework/DocLibrary 表未自动创建 | ⏳ 待代码修复（init-db-tables.sh 兜底） |
+
+### 7.3 后续建议
+
+- **待修复**（需改 repo 代码）：N3（Admin Portal switch 补 case）、N6（DatabaseInitializer 拓扑排序）
+  详见 [03-known-issues.md](./03-known-issues.md) 的"代码修复进度"表
+- **补测**：T4 端到端图片上传、T5 错题审核全流程
+- **运维**：Docker data-root 迁移到 /mnt/data1；启用 Loki/Grafana 监控
