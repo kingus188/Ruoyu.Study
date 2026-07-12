@@ -10,8 +10,8 @@ LISTEN_URL="http://+:5004"
 
 # ===== Identity =====
 IDENTITY_HTTP_ADDR="ruoyu-identity:5002"
-IDENTITY_APP_ID=""
-IDENTITY_APP_SECRET=""
+IDENTITY_APP_ID="${IDENTITY_APP_ID:-}"
+IDENTITY_APP_SECRET="${IDENTITY_APP_SECRET:-}"
 
 # ===== Downstream services =====
 STUDENT_HTTP_ADDR="ruoyu-student:5005"
