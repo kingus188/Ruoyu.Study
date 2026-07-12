@@ -14,7 +14,7 @@
 
 ADR-002 决策：打卡是 homework 的扩展类型，复用现有 homework 服务基础设施（DB 上下文、仓储模式、HTTP 端点），避免跨服务分布式事务。
 
-> 协议约束（ADR-003）：homework 目标态为 **WebAPI-Only**。新 API 一律走 HTTP，禁止新增 gRPC 端点。现有 gRPC 主机（9 个存量 RPC）处于 deprecation / 迁移窗口期，按单独 task 迁移。
+> 协议约束（ADR-003）：homework 目标态为 **WebAPI-Only**。全部 14 个 API 端点通过 HTTP 暴露（Normal 9 + PeriodicCheckIn 5），gRPC 主机已于 2026-07-12 下线。
 
 ### 为什么 PeriodicCheckIn 不用 homework_detail
 
@@ -78,9 +78,9 @@ src/services/ruoyu.homework/
 │   │   └── Services/
 │   │       └── HomeworkDomainService.cs              # +PeriodicCheckIn 分支
 │   ├── Service/
-│   │   ├── HomeworkServiceImpl.cs                    # deprecated（gRPC 存量 9 RPC，迁移窗口期不动、不扩）
-│   │   ├── NormalHttpEndpoints.cs                    # 新建（9 个 HTTP 端点 = 9 个 gRPC RPC 迁移）
-│   │   └── PeriodicCheckInEndpoints.cs               # 新建（5 个 HTTP 端点）
+│   │   ├── NormalHttpEndpoints.cs                    # Normal 9 个 HTTP 端点（gRPC 已下线）
+│   │   ├── PeriodicCheckInEndpoints.cs               # PeriodicCheckIn 5 个 HTTP 端点
+│   │   └── HomeworkHttpResponse.cs                   # 统一响应信封 helper
 │   └── Host/
 │       ├── Program.cs                                # +DI + MapNormalHttpEndpoints + MapPeriodicCheckInEndpoints
 │       └── appsettings.json                          # 不动

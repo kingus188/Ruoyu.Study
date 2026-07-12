@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
-using Ruoyu.Study.Homework.Contract.Protos;
 using Ruoyu.Study.Homework.Domain.Models;
 using Ruoyu.Study.Homework.Domain.Repositories;
 using Ruoyu.Study.Homework.Domain.Services;

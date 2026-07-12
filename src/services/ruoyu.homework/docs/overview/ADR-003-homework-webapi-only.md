@@ -2,7 +2,7 @@
 
 ## 状态
 
-已接受（Accepted） — 2026-07-10
+已实施（Implemented） — 2026-07-10 接受，2026-07-12 迁移完成（gRPC 已下线）
 
 ## 背景
 
@@ -25,18 +25,18 @@ ruoyu.homework 服务当前是 **WebAPI/gRPC 混合态**：
 | C2 | **所有新 API 仅通过 HTTP 端点暴露**（`NormalHttpEndpoints.cs` + `PeriodicCheckInEndpoints.cs`）。|
 | C3 | **Normal 9 个存量 gRPC RPC 实现 1:1 HTTP 迁移**（迁移路径 = proto 消息 → JSON DTO，方法签名对应 02-SPEC §1.2）。|
 | C4 | **评分 / 幂等 / 错误码逻辑保留在 `HomeworkDomainService`**（gRPC `HomeworkServiceImpl` 内的业务代码搬迁到 DomainService，服务层 HTTP endpoint 调 DomainService）。|
-| C5 | **迁移完成前** gRPC `HomeworkServiceImpl` + port 5008 保留不动、不扩，保证存量调用零回归；`HomeworkServiceImplTests` 不删除。|
-| C6 | **迁移完成后**：`AddGrpc()` / `MapGrpcService<>()` 调用移除；`homework.proto` 删除；端口 5008 下线。|
+| C5 | **迁移完成前** gRPC `HomeworkServiceImpl` + port 5008 保留不动、不扩，保证存量调用零回归；`HomeworkServiceImplTests` 不删除。✅ 迁移窗口期已结束（2026-07-12）。|
+| C6 | **迁移完成后**：`AddGrpc()` / `MapGrpcService<>()` 调用移除；`homework.proto` 删除；端口 5008 下线。✅ 已于 2026-07-12 执行。|
 | C7 | **PeriodicCheckIn 已是 HTTP**，本 ADR 不重写其实现，仅补全文档使其与 Normal HTTP 在编码/错误/测试约定层对齐。|
 
 ### 范围
 
-| 维度 | 现状 | 目标态 |
+| 维度 | 迁移前 | 目标态（已达成） |
 |------|------|--------|
 | 新业务功能（PeriodicCheckIn + 所有未来功能）| ✅ HTTP | ✅ HTTP |
-| 存量 Normal 作业 RPC（9 个）| gRPC | 迁移到 HTTP（单独 task）|
-| 端口 5008（gRPC）| 在线 | 迁移完成后下线 |
-| 端口 5009（HTTP）| 在线 | 合并后唯一端口 |
+| 存量 Normal 作业 RPC（9 个）| gRPC | ✅ 已迁移到 HTTP（`NormalHttpEndpoints.cs`）|
+| 端口 5008（gRPC）| 在线 | ✅ 已下线 |
+| 端口 5009（HTTP）| 在线 | ✅ 唯一端口 |
 
 ### 动机
 
@@ -58,11 +58,11 @@ ruoyu.homework 服务当前是 **WebAPI/gRPC 混合态**：
 
 | 文档 | 更新内容 |
 |------|---------|
-| `docs/modules/Homework/03-DESIGN.md` §15 "复用 gRPC 主机" | 改为："复用 homework 基础设施（DB + 仓储 + HTTP 端点），gRPC 主机已 deprecating" |
-| `docs/modules/Homework/03-DESIGN.md` §79-80 架构树 | 标注 `HomeworkServiceImpl.cs # deprecated(gRPC存量,迁移窗口)` |
-| `docs/development/Deployment.md` 端口表 | 5008 标 `deprecated`；加迁移窗口说明 |
-| `docs/development/ErrorHandling.md` 章节 | 顶部加 deprecated 横幅，新增"新 API 改为 HTTP 状态码 + problem-details 风格"的未来章节占位 |
-| `docs/development/Testing.md` 章节 | 顶部加 deprecated 横幅，保留 HomeworkServiceImplTests 现状但标注"迁移窗口期" |
+| `docs/modules/Homework/03-DESIGN.md` §15 "复用 gRPC 主机" | 改为："复用 homework 基础设施（DB + 仓储 + HTTP 端点），gRPC 主机已下线" |
+| `docs/modules/Homework/03-DESIGN.md` §79-80 架构树 | 移除 `HomeworkServiceImpl.cs` 条目（gRPC 实现已删除） |
+| `docs/development/Deployment.md` 端口表 | 移除 5008 端口；仅保留 5009 HTTP |
+| `docs/development/ErrorHandling.md` 章节 | 移除 gRPC 状态码章节（gRPC 已下线） |
+| `docs/development/Testing.md` 章节 | 移除 gRPC 测试章节；保留 `NormalHttpEndpointsTests` |
 
 ## 约束
 

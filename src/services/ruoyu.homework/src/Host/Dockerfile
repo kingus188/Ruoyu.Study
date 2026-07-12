@@ -1,13 +1,11 @@
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
 WORKDIR /app
-EXPOSE 5008
 EXPOSE 5009
 
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 
-COPY src/services/ruoyu.homework/src/Contract/Ruoyu.Study.Homework.Contract.csproj src/services/ruoyu.homework/src/Contract/
 COPY src/services/ruoyu.homework/src/Database/Ruoyu.Study.Homework.Database.csproj src/services/ruoyu.homework/src/Database/
 COPY src/services/ruoyu.homework/src/Domain/Ruoyu.Study.Homework.Domain.csproj src/services/ruoyu.homework/src/Domain/
 COPY src/services/ruoyu.homework/src/Service/Ruoyu.Study.Homework.Service.csproj src/services/ruoyu.homework/src/Service/

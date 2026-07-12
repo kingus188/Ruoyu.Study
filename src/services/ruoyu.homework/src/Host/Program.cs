@@ -15,27 +15,16 @@ builder.Configuration.AddRuoyuConsulConfiguration(builder.Configuration);
 var consulOptions = RuoyuConsulOptions.Bind(builder.Configuration);
 var consulRuntimeState = RuoyuConsulRuntimeState.Instance;
 
-var grpcPort = builder.Configuration.GetValue<int?>("Endpoints:Grpc") ?? 5008;
 var httpPort = builder.Configuration.GetValue<int?>("Endpoints:Http") ?? 5009;
 
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.ListenAnyIP(grpcPort, listenOptions =>
-    {
-        listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http2;
-    });
-
     options.ListenAnyIP(httpPort, listenOptions =>
     {
         listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
     });
 });
 
-builder.Services.AddGrpc(options =>
-{
-    options.MaxReceiveMessageSize = 100 * 1024 * 1024;
-    options.MaxSendMessageSize = 100 * 1024 * 1024;
-});
 var connectionString = SharedPostgreSqlConnectionStringFactory.BuildOrFallback(
     builder.Configuration,
     builder.Configuration.GetConnectionString("Default"));
@@ -63,7 +52,7 @@ builder.Services.AddRuoyuJwtBearer(builder.Configuration);
 var app = builder.Build();
 
 app.Logger.LogInformation("Homework Service starting");
-app.Logger.LogInformation("Endpoints: gRPC={GrpcPort}, HTTP={HttpPort}", grpcPort, httpPort);
+app.Logger.LogInformation("Endpoints: HTTP={HttpPort}", httpPort);
 app.Logger.LogInformation(
     "Consul startup diagnostics: Address={Address}, Token={Token}, Source={Source}, KeyCount={KeyCount}, Prefixes={Prefixes}, LastError={LastError}",
     $"{consulOptions.Host}:{consulOptions.Port}",
@@ -100,9 +89,8 @@ using (var scope = app.Services.CreateScope())
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGrpcService<HomeworkServiceImpl>(); // deprecated: gRPC 迁移窗口期保留（ADR-003 C5）
 app.MapNormalHttpEndpoints();
 app.MapPeriodicCheckInEndpoints();
-app.MapGet("/", () => "Homework gRPC host is running.");
+app.MapGet("/", () => "Homework WebAPI host is running.");
 
 app.Run();

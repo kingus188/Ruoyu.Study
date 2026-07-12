@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Ruoyu.Study.Homework.Contract.Protos;
 using Ruoyu.Study.Homework.Domain.Models;
 using Ruoyu.Study.Homework.Domain.Repositories;
 

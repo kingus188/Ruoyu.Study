@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Ruoyu.Study.Homework.Contract.Protos;
 using Ruoyu.Study.Homework.Domain.Models;
 using Ruoyu.Study.Homework.Domain.Services;
 

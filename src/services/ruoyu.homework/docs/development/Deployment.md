@@ -9,10 +9,9 @@
 
 | 端口 | 协议 | 用途 |
 |------|------|------|
-| 5008 | gRPC | 作业服务（**deprecated**，存量 9 RPC 迁移窗口期保留） |
-| 5009 | HTTP | 作业服务 HTTP（唯一长期协议） |
+| 5009 | HTTP | 作业服务唯一端口（Normal 9 + PeriodicCheckIn 5 HTTP 端点） |
 
-> 协议策略遵循 [ADR-003](../overview/ADR-003-homework-webapi-only.md)：新能力只走 HTTP，gRPC 5008 仅保留存量兼容窗口。
+> 协议策略遵循 [ADR-003](../overview/ADR-003-homework-webapi-only.md)：WebAPI-Only，gRPC 端口 5008 已于 2026-07-12 下线。
 
 ## Consul 接入
 
@@ -33,7 +32,6 @@
 服务私有配置仍保留在 Homework 自身：
 
 - `Database:Name=ruoyu_study_homework`
-- `Endpoints:Grpc=5008`
 - `Endpoints:Http=5009`
 
 ## 环境变量
@@ -64,7 +62,6 @@ Homework 代码仍兼容 SQLite 与 PostgreSQL 两种连接串判定方式，但
 
 - `CONSUL_HTTP_ADDR`
 - `CONSUL_TOKEN`
-- `Endpoints__Grpc`
 - `Endpoints__Http`
 - `Database__Name`
 
