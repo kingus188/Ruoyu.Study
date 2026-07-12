@@ -35,7 +35,7 @@ load_consul_http_token() {
   fi
 }
 
-seed_kv_if_absent() {
+seed_kv() {
   local file_path
   local file_name
   local key
@@ -48,12 +48,8 @@ seed_kv_if_absent() {
     file_name="$(basename "$file_path")"
     key="config/ruoyu/${file_name}"
 
-    if curl -sf "http://localhost:${CONSUL_PORT}/v1/kv/${key}" -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" >/dev/null 2>&1; then
-      echo "[SKIP] ${key} (already exists)"
-    else
-      curl -fsS -X PUT "http://localhost:${CONSUL_PORT}/v1/kv/${key}" -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" --data-binary "@${file_path}" >/dev/null
-      echo "[PUT]  ${key}"
-    fi
+    curl -fsS -X PUT "http://localhost:${CONSUL_PORT}/v1/kv/${key}" -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" --data-binary "@${file_path}" >/dev/null
+    echo "[PUT]  ${key}"
   done
 }
 
@@ -81,7 +77,7 @@ docker run -d \
     -config-file=/consul/config/server.json
 
 wait_for_consul_ready
-seed_kv_if_absent
+seed_kv
 
 echo "=== Real-time Logs ==="
 docker logs -f -t "$CONTAINER_NAME"
