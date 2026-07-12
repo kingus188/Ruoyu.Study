@@ -16,10 +16,9 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 1. 环境前置检查（代码位置、Docker、基础设施、Consul Token、业务数据库）
 2. 停止并清理所有业务容器（保留基础设施）
 3. 调用 `script/build-script/00-all.build.sh` 重建所有镜像
-4. 按依赖顺序调用各 `start.sh` 启动服务（Identity → 微服务 → BFF API → BFF Web）
-5. 调用 `init-db-tables.sh` 兜底建表（N3/N6）
-6. 调用 `run-all-tests.sh` 跑 T1-T7
-7. 报告生成在 `/mnt/data1/deployment-report.md`
+4. 按依赖顺序调用各 `start.sh` 启动服务（Identity → 微服务 → BFF API → BFF Web），服务启动时自动建表/迁移
+5. 调用 `run-all-tests.sh` 跑 T1-T7
+6. 报告生成在 `/mnt/data1/deployment-report.md`
 
 ## 单步执行（调试用）
 
@@ -35,9 +34,6 @@ sudo bash script/build-script/00-all.build.sh
 bash src/services/QuantumZhou.Identity/start.sh &
 bash src/admin_portal/start.sh &
 
-# 只跑兜底建表
-bash docs/deploy-test/scripts/init-db-tables.sh
-
 # 只跑测试（不重建镜像，适用于已部署环境）
 bash docs/deploy-test/scripts/run-all-tests.sh
 ```
@@ -46,11 +42,14 @@ bash docs/deploy-test/scripts/run-all-tests.sh
 
 | 脚本 | 作用 | 调用现有脚本 |
 |------|------|-------------|
-| [rebuild-and-test.sh](./rebuild-and-test.sh) | **一键重建+测试** | `00-all.build.sh` + 各 `start.sh` + `init-db-tables.sh` + `run-all-tests.sh` |
+| [rebuild-and-test.sh](./rebuild-and-test.sh) | **一键重建+测试** | `00-all.build.sh` + 各 `start.sh` + `run-all-tests.sh` |
 | [run-all-tests.sh](./run-all-tests.sh) | 主测试脚本：健康检查 + T1-T7 | 无（独立执行） |
-| [init-db-tables.sh](./init-db-tables.sh) | 兜底建表（Homework/DocLibrary/Admin） | 无（独立执行） |
 
-> ✅ `fix-vocabulary-port.sh` 和 `fix-admin-portal.sh` 已删除——对应的代码 bug（N1/N2）已在 start.sh/appsettings.json 中修复。
+> ✅ `fix-vocabulary-port.sh`、`fix-admin-portal.sh`、`init-db-tables.sh` 已删除——对应的代码 bug（N1/N2/N3/N6）已在源码中修复：
+> - N1：移除 `appsettings.json` Kestrel 硬编码段
+> - N2：`admin_portal/start.sh` 配置键改为 `StudentService__Url`
+> - N3：`Admin.WebApi/Program.cs` switch 补全 `OssAuditRecords` case
+> - N6：`DatabaseInitializer.cs` 新增 `TopologicalSortTables` 按 FK 依赖顺序建表
 
 ## 设计原则
 

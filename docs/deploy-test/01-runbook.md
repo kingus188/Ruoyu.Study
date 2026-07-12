@@ -174,14 +174,7 @@ bash src/services/ruoyu.doclibrary/start.sh &
 
 > ✅ **N1 已修复**：Vocabulary 的 `appsettings.json` 已移除硬编码 Kestrel 端口，`start.sh` 的 `ASPNETCORE_URLS=http://+:5008` 现在生效。
 
-> ⚠️ **踩坑警告 N6：Homework/DocLibrary 表缺失**
->
-> `DatabaseInitializer.EnsureSchemaIntegrityAsync` 按实体类型任意顺序建表，FK 依赖顺序错误导致失败。
->
-> **识别方法**：服务日志报 `relation "homework" does not exist` 或 `relation "document_parses" does not exist`。
->
-> **修复**：执行 [scripts/init-db-tables.sh](./scripts/init-db-tables.sh)
-> 该脚本按 FK 依赖顺序手动 CREATE TABLE。
+> ✅ **N6 已修复**：`DatabaseInitializer.EnsureSchemaIntegrityAsync` 已新增 `TopologicalSortTables` 方法，按 FK 依赖关系对缺失表做拓扑排序后建表，被依赖的父表先创建。服务启动时会自动建表，无需手动干预。
 
 ### 3.3 启动 BFF 门户后端 API
 
@@ -194,14 +187,7 @@ bash src/assistant_portal/start-api.sh &
 
 > ✅ **N2 已修复**：`admin_portal/start.sh` 已将 `StudentGrpcService__Address` 改为 `StudentService__Url`，Admin Portal 调用 Student 服务正常。
 
-> ⚠️ **踩坑警告 N3：Admin Portal OssAuditRecords 表未创建**
->
-> `src/admin_portal/backend/Admin.WebApi/Program.cs:146` 的 switch 语句只处理 `OssAuditRuns`，
-> `OssAuditRecords` 返回 null 被跳过。
->
-> **识别方法**：访问 `/api/admin/oss-audit/status` 报 500，日志显示 `relation "OssAuditRecords" does not exist`。
->
-> **修复**：执行 [scripts/init-db-tables.sh](./scripts/init-db-tables.sh)（已包含 Admin 表创建）
+> ✅ **N3 已修复**：`src/admin_portal/backend/Admin.WebApi/Program.cs` 的 switch 语句已补全 `OssAuditRecords` case，服务启动时会自动创建该表。
 
 ### 3.4 注册 Teacher/Assistant Portal App
 
@@ -396,14 +382,13 @@ docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \
 |---|------|---------|
 | N1 | Vocabulary Kestrel 端口被 appsettings 硬编码为 20100 | ✅ 已代码修复（移除 appsettings Kestrel 段） |
 | N2 | Admin Portal start.sh 用错配置键名 | ✅ 已代码修复（`StudentGrpcService__Address`→`StudentService__Url`） |
-| N3 | Admin Portal OssAuditRecords 表缺失 | ⏳ 待代码修复（init-db-tables.sh 兜底） |
+| N3 | Admin Portal OssAuditRecords 表缺失 | ✅ 已代码修复（Program.cs 补全 switch case） |
 | N4 | Docker Root Dir 不在 /mnt/data1 | 未修复（运维项） |
 | N5 | Identity 需 AutoMigrate=true | ✅ 已代码修复（start.sh 默认 true） |
-| N6 | Homework/DocLibrary 表未自动创建 | ⏳ 待代码修复（init-db-tables.sh 兜底） |
+| N6 | Homework/DocLibrary 表未自动创建 | ✅ 已代码修复（DatabaseInitializer 拓扑排序） |
 
 ### 7.3 后续建议
 
-- **待修复**（需改 repo 代码）：N3（Admin Portal switch 补 case）、N6（DatabaseInitializer 拓扑排序）
-  详见 [03-known-issues.md](./03-known-issues.md) 的"代码修复进度"表
+- **所有代码层问题（N1/N2/N3/N5/N6）已修复**，本轮仅需重建镜像即可验证
 - **补测**：T4 端到端图片上传、T5 错题审核全流程
 - **运维**：Docker data-root 迁移到 /mnt/data1；启用 Loki/Grafana 监控

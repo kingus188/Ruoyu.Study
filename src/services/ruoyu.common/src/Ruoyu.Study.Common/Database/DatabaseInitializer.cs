@@ -206,9 +206,13 @@ public static class DatabaseInitializer
             return;
         }
 
-        logger.LogWarning("检测到缺失的数据库表：{Tables}，正在自动修复", string.Join(", ", missingTables));
+        // 按 FK 依赖关系做拓扑排序，被依赖的父表先创建，避免 FK 约束失败（修复 N6）
+        var orderedMissingTables = TopologicalSortTables(entityTypes, missingTables);
 
-        foreach (var tableName in missingTables)
+        logger.LogWarning("检测到缺失的数据库表：{Tables}，正在按 FK 依赖顺序自动修复：{OrderedTables}",
+            string.Join(", ", missingTables), string.Join(", ", orderedMissingTables));
+
+        foreach (var tableName in orderedMissingTables)
         {
             var sql = getTableCreationSql(tableName);
             if (sql != null)
@@ -221,5 +225,70 @@ public static class DatabaseInitializer
                 logger.LogError("无法自动创建表 {Table}：缺少建表SQL定义，请手动创建", tableName);
             }
         }
+    }
+
+    /// <summary>
+    /// 对缺失的表按外键依赖关系做拓扑排序，被依赖的父表排在前面先创建。
+    /// 解决 EnsureSchemaIntegrityAsync 按实体类型任意顺序建表导致 FK 约束失败的问题（N6）。
+    /// </summary>
+    private static List<string> TopologicalSortTables(
+        System.Collections.Generic.IEnumerable<Microsoft.EntityFrameworkCore.Metadata.IEntityType> entityTypes,
+        List<string> missingTables)
+    {
+        var missingSet = new HashSet<string>(missingTables);
+        var entityTypeByTable = entityTypes
+            .Where(e => !string.IsNullOrEmpty(e.GetTableName()))
+            .ToDictionary(e => e.GetTableName()!, StringComparer.OrdinalIgnoreCase);
+
+        // 依赖图：tableName -> 依赖的 missing 父表名列表
+        var dependencies = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var table in missingTables)
+        {
+            var deps = new List<string>();
+            if (entityTypeByTable.TryGetValue(table, out var entityType))
+            {
+                foreach (var fk in entityType.GetForeignKeys())
+                {
+                    var principalTable = fk.PrincipalEntityType.GetTableName();
+                    if (!string.IsNullOrEmpty(principalTable)
+                        && missingSet.Contains(principalTable)
+                        && !principalTable.Equals(table, StringComparison.OrdinalIgnoreCase))
+                    {
+                        deps.Add(principalTable);
+                    }
+                }
+            }
+            dependencies[table] = deps;
+        }
+
+        var result = new List<string>();
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void Visit(string table)
+        {
+            if (visited.Contains(table)) return;
+            if (visiting.Contains(table)) return; // 循环依赖，跳过避免死循环
+            visiting.Add(table);
+
+            if (dependencies.TryGetValue(table, out var deps))
+            {
+                foreach (var dep in deps)
+                {
+                    Visit(dep);
+                }
+            }
+
+            visiting.Remove(table);
+            visited.Add(table);
+            result.Add(table);
+        }
+
+        foreach (var table in missingTables)
+        {
+            Visit(table);
+        }
+
+        return result;
     }
 }

@@ -59,11 +59,13 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 
 | 现象 | 问题编号 | 修复方式 |
 |------|---------|---------|
-| Homework/DocLibrary 表不存在 | N6 | 执行 `docs/deploy-test/scripts/init-db-tables.sh` |
-| Admin Portal OssAuditRecords 表不存在 | N3 | 同上（init-db-tables.sh 已包含） |
+| Homework/DocLibrary 表不存在 | N6 | ✅ 已代码修复（DatabaseInitializer 拓扑排序），重建镜像即可 |
+| Admin Portal OssAuditRecords 表不存在 | N3 | ✅ 已代码修复（Program.cs 补 case），重建镜像即可 |
 | Vocabulary 端口 5008 不通 | N1 | ✅ 已代码修复，重建镜像即可 |
 | Admin Portal 调 Student 失败 | N2 | ✅ 已代码修复，重建镜像即可 |
 | Identity security_keys 表不存在 | N5 | ✅ 已代码修复，start.sh 默认 AutoMigrate=true |
+
+> **所有已知问题（N1-N3/N5/N6）已通过代码修复解决**，服务启动时自动建表/迁移，不再需要任何运行时兜底脚本。
 
 ### 输出要求
 

@@ -27,7 +27,7 @@ docker logs <container-name>
 | 137 | OOM Killed | `docker stats` 看内存，限制调大 |
 | 1 | 应用异常 | 看 `docker logs` 的 stack trace |
 
-**典型场景**：Admin Portal 启动报 139，日志显示 `Failed to connect to 127.0.0.1:5432` → 触发 N2，环境变量键名错误，用 [scripts/fix-admin-portal.sh](./scripts/fix-admin-portal.sh) 修复。
+**典型场景**：Admin Portal 启动报 139，日志显示 `Failed to connect to 127.0.0.1:5432` → 触发 N2，环境变量键名错误（✅ 已代码修复：`admin_portal/start.sh` 已将 `StudentGrpcService__Address` 改为 `StudentService__Url`，重建镜像即可）。
 
 ### 1.2 容器状态 Restarting
 
@@ -127,10 +127,12 @@ docker logs <container> 2>&1 | grep "does not exist" | head -3
 
 | 服务 | 缺失表 | 修复 |
 |------|--------|------|
-| Identity | `security_keys` 等 | 重启容器加 `Database__AutoMigrate=true`（N5） |
-| Homework | `homework` 等 4 张 | [scripts/init-db-tables.sh](./scripts/init-db-tables.sh) 的 `init_homework_tables`（N6） |
-| DocLibrary | `document_parses` 等 5 张 | [scripts/init-db-tables.sh](./scripts/init-db-tables.sh) 的 `init_doclibrary_tables`（N6） |
-| Admin | `OssAuditRecords` | [scripts/init-db-tables.sh](./scripts/init-db-tables.sh) 的 `init_admin_tables`（N3） |
+| Identity | `security_keys` 等 | 重启容器加 `Database__AutoMigrate=true`（N5，已默认开启） |
+| Homework | `homework` 等 4 张 | ✅ 已代码修复（DatabaseInitializer 拓扑排序，N6） |
+| DocLibrary | `document_parses` 等 5 张 | ✅ 已代码修复（DatabaseInitializer 拓扑排序，N6） |
+| Admin | `OssAuditRecords` | ✅ 已代码修复（Program.cs switch 补全 case，N3） |
+
+> 所有缺失表问题（N3/N6）已通过代码修复解决，服务启动时会自动按 FK 依赖顺序创建表，不再需要手动建表脚本。
 
 ### 3.3 DB 连接失败
 

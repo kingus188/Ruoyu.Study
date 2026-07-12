@@ -10,9 +10,13 @@
 # 执行顺序：
 #   1. 停止并清理所有业务容器（保留基础设施）
 #   2. 调用 00-all.build.sh 重建所有镜像
-#   3. 按依赖顺序调用各 start.sh 启动服务
-#   4. 执行 init-db-tables.sh 兜底建表（N3/N6）
-#   5. 执行 run-all-tests.sh 跑 T1-T7
+#   3. 按依赖顺序调用各 start.sh 启动服务（服务自身负责建表/迁移）
+#   4. 执行 run-all-tests.sh 跑 T1-T7
+#
+# 注：N3/N6 已通过代码修复解决
+#   - N3：Admin Portal Program.cs 已补全 OssAuditRecords 建表 case
+#   - N6：DatabaseInitializer.cs 已按 FK 依赖关系拓扑排序建表
+# 不再需要 init-db-tables.sh 兜底脚本。
 #
 # 详见 docs/deploy-test/01-runbook.md
 
@@ -210,15 +214,8 @@ if [ "$CONTAINER_COUNT" -lt 18 ]; then
 fi
 echo ""
 
-# ---------- Phase 4: 兜底建表（N3/N6）----------
-echo "### Phase 4: 兜底建表（N3/N6）"
-echo ""
-echo "  调用：bash docs/deploy-test/scripts/init-db-tables.sh"
-bash "$SCRIPT_DIR/init-db-tables.sh"
-echo ""
-
-# ---------- Phase 5: 联调测试 ----------
-echo "### Phase 5: 联调测试（T1-T7）"
+# ---------- Phase 4: 联调测试 ----------
+echo "### Phase 4: 联调测试（T1-T7）"
 echo ""
 echo "  调用：bash docs/deploy-test/scripts/run-all-tests.sh"
 bash "$SCRIPT_DIR/run-all-tests.sh"

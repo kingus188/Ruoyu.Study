@@ -33,7 +33,8 @@
 |------|------|
 | [scripts/rebuild-and-test.sh](./scripts/rebuild-and-test.sh) | **一键重建镜像+启动+测试**（推荐） |
 | [scripts/run-all-tests.sh](./scripts/run-all-tests.sh) | 主测试脚本：健康检查 + T1-T7 |
-| [scripts/init-db-tables.sh](./scripts/init-db-tables.sh) | 兜底建表（Homework/DocLibrary/Admin） |
+
+> 所有服务在启动时会通过 `DatabaseInitializer` 自动建表/迁移，无需额外的初始化脚本（已删除 `init-db-tables.sh`）。
 
 脚本详细说明见 [scripts/README.md](./scripts/README.md)。
 
@@ -53,8 +54,7 @@ docs/deploy-test/
 └── scripts/                  ← 可执行 bash 脚本（在远程机上执行）
     ├── README.md             ← 脚本说明与执行顺序
     ├── rebuild-and-test.sh   ← 一键重建镜像+启动+测试（推荐）
-    ├── run-all-tests.sh      ← 主测试脚本：健康检查 + T1-T7
-    └── init-db-tables.sh     ← Homework/DocLibrary/Admin 兜底建表
+    └── run-all-tests.sh      ← 主测试脚本：健康检查 + T1-T7
 ```
 
 ## 快速开始
@@ -69,7 +69,7 @@ cd /mnt/data1/Ruoyu.Study
 bash docs/deploy-test/scripts/rebuild-and-test.sh
 ```
 
-脚本会自动完成：环境检查 → 停业务容器 → 调用 `00-all.build.sh` 重建镜像 → 调用各 `start.sh` 启动服务 → 兜底建表 → 跑 T1-T7 测试 → 生成报告到 `/mnt/data1/deployment-report.md`。
+脚本会自动完成：环境检查 → 停业务容器 → 调用 `00-all.build.sh` 重建镜像 → 调用各 `start.sh` 启动服务（服务自带建表逻辑）→ 跑 T1-T7 测试 → 生成报告到 `/mnt/data1/deployment-report.md`。
 
 **单步执行**（调试用）见 [scripts/README.md](./scripts/README.md#单步执行调试用)。
 
@@ -110,7 +110,7 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 - 18 个容器全部 Running
 - T1/T2/T3/T6/T7 全部 PASS
 - T4/T5 PARTIAL（服务存活，端到端业务流程待补测）
-- N1/N2/N5 已代码修复，N3/N6 用 init-db-tables.sh 兜底
+- N1/N2/N3/N5/N6 全部已代码修复，重建镜像即可验证
 - 详见 [01-runbook.md 第 7 节：本次执行结果](./01-runbook.md#7-本次执行结果2026-07-12)
 
 ## 关联文档（不在本目录）

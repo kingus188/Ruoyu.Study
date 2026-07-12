@@ -56,9 +56,9 @@
 | **根因** | `src/admin_portal/backend/Admin.WebApi/Program.cs:146` 的 switch 语句只处理 `OssAuditRuns`，`OssAuditRecords` 返回 null 被跳过 |
 | **识别命令** | `docker logs ruoyu-admin 2>&1 \| grep "OssAuditRecords"` |
 | **影响** | OSS 审计相关端点全部 500 |
-| **运行时修复** | 手动在 `ruoyu_admin` 数据库执行 CREATE TABLE SQL |
-| **修复脚本** | [scripts/init-db-tables.sh](./scripts/init-db-tables.sh) 的 `init_admin_tables` 函数 |
-| **代码层修复建议** | **P0**：在 `Program.cs:148` 的 switch 中追加 `"OssAuditRecords"` case，提供 CREATE TABLE SQL |
+| **状态** | ✅ **已代码修复** |
+| **代码修复方案** | 在 `Program.cs` 的 switch 中追加 `"OssAuditRecords"` case，提供 CREATE TABLE + 4 个索引的 SQL |
+| **修复后验证** | 重建镜像 + 重启容器后，`GET /api/admin/oss-audit/status` 应返回 200 |
 
 ### N4：Docker Root Dir 不在 /mnt/data1
 
@@ -79,8 +79,9 @@
 | **根因** | `appsettings.Production.json` 设置 `AutoMigrate:false`，但首次部署需要迁移 |
 | **识别命令** | `docker logs ruoyu-identity 2>&1 \| grep "security_keys"` |
 | **影响** | Identity 认证完全不可用 |
-| **运行时修复** | 重启容器时加 `-e Database__AutoMigrate=true` |
-| **代码层修复建议** | P2：`appsettings.Production.json` 改为 `AutoMigrate:true`，或在 start.sh 中显式设置 |
+| **状态** | ✅ **已代码修复** |
+| **代码修复方案** | `start.sh` 已设置 `Database__AutoMigrate=true`（默认值，可用 `DATABASE_AUTO_MIGRATE` 环境变量覆盖） |
+| **修复后验证** | 重建镜像 + 重启容器后，`docker logs ruoyu-identity \| grep "security_keys"` 应无错误 |
 
 ### N6：Homework / DocLibrary 表未自动创建
 
@@ -90,9 +91,9 @@
 | **根因** | `DatabaseInitializer.EnsureSchemaIntegrityAsync` 在 `ruoyu.common/Database/DatabaseInitializer.cs` 中按实体类型任意顺序建表，FK 依赖顺序错误导致失败 |
 | **识别命令** | `docker logs ruoyu-homework 2>&1 \| grep "does not exist"` |
 | **影响** | 服务启动后无可用业务表 |
-| **运行时修复** | 手动按 FK 依赖顺序执行 CREATE TABLE |
-| **修复脚本** | [scripts/init-db-tables.sh](./scripts/init-db-tables.sh)（Homework 4 张表 + DocLibrary 5 张表 + 触发器） |
-| **代码层修复建议** | **P1**：在 `EnsureSchemaIntegrityAsync` 中对实体类型做拓扑排序后再建表 |
+| **状态** | ✅ **已代码修复** |
+| **代码修复方案** | 在 `EnsureSchemaIntegrityAsync` 中对 missing 表按外键依赖做拓扑排序后再建表，被依赖的父表先创建 |
+| **修复后验证** | 重建镜像 + 重启容器后，服务日志应显示"已创建缺失的表：homework, homework_detail, ..."且无 FK 错误 |
 
 ---
 
@@ -102,23 +103,17 @@
 |--------|---------|---------|---------|------|
 | **P0** | N2 | start.sh 环境变量名改为 `StudentService__Url` | `src/admin_portal/start.sh:53` | ✅ 已修复 |
 | **P1** | N1 | Vocabulary appsettings.json 移除 Kestrel 硬编码端口 | `src/services/ruoyu.vocabulary/src/Host/appsettings.json` | ✅ 已修复 |
-| **P0** | N3 | switch 补 `OssAuditRecords` case | `src/admin_portal/backend/Admin.WebApi/Program.cs:148` | ⏳ 待修复（用 init-db-tables.sh 兜底） |
-| **P1** | N6 | DatabaseInitializer 按拓扑排序建表 | `src/services/ruoyu.common/src/Ruoyu.Study.Common/Database/DatabaseInitializer.cs` | ⏳ 待修复（用 init-db-tables.sh 兜底） |
-| **P2** | N5 | Identity AutoMigrate 默认 true 或 start.sh 显式设置 | `src/services/QuantumZhou.Identity/.../appsettings.Production.json` 或 `start.sh` | ✅ 已修复（start.sh 默认 true） |
+| **P0** | N3 | switch 补 `OssAuditRecords` case | `src/admin_portal/backend/Admin.WebApi/Program.cs:146` | ✅ 已修复 |
+| **P1** | N6 | DatabaseInitializer 按拓扑排序建表 | `src/services/ruoyu.common/src/Ruoyu.Study.Common/Database/DatabaseInitializer.cs` | ✅ 已修复 |
+| **P2** | N5 | Identity AutoMigrate 默认 true | `src/services/QuantumZhou.Identity/start.sh` | ✅ 已修复 |
 
-> ✅ N1/N2/N5 已通过代码修复解决，不再需要运行时绕过。
-> N3/N6 仍需通过 `init-db-tables.sh` 兜底，待后续代码层修复。
+> ✅ **所有问题（N1-N6）已通过代码修复解决，所有服务将自动建表/迁移，不再需要任何运行时兜底脚本。**
+> `init-db-tables.sh` 已删除。
 
 ---
 
 ## 四、运行时兜底修复速查
 
-> N1/N2/N5 已通过代码修复解决，不再需要运行时绕过。
-> 以下仅剩 N3/N6 的兜底手段，待代码层修复后可移除。
-> 兜底脚本由 [scripts/init-db-tables.sh](./scripts/init-db-tables.sh) 统一执行。
-
-| # | 容器 | 修复内容 | 环境变量 / SQL | 对应问题 |
-|---|------|---------|--------------|---------|
-| 1 | ruoyu-homework | 手动建表（4 张，按 FK 顺序） | SQL: homework → homework_detail → homework_process_log → homework_daily_submission | N6 |
-| 2 | ruoyu-doclibrary | 手动建表（5 张 + 触发器，按 FK 顺序） | SQL: document_files → document_parses → document_parse_images → document_parse_blocks → document_parse_imports | N6 |
-| 3 | ruoyu_admin DB | 手动建 OssAuditRecords 表 | SQL: CREATE TABLE "OssAuditRecords" + 4 索引 | N3 |
+> ✅ **所有问题（N1-N6）已通过代码修复解决，所有服务将自动建表/迁移。**
+> 不再需要任何运行时兜底脚本或环境变量覆盖。
+> `init-db-tables.sh` 已删除。

@@ -122,8 +122,8 @@
 **断言**：5 个端点全部返回 200。
 
 **失败排查**：
-- 500 + `Connection refused localhost:5005` → 触发踩坑 N2，执行 [scripts/fix-admin-portal.sh](./scripts/fix-admin-portal.sh)
-- 500 + `relation "OssAuditRecords" does not exist` → 触发踩坑 N3，执行 [scripts/init-db-tables.sh](./scripts/init-db-tables.sh)
+- 500 + `Connection refused localhost:5005` → 触发踩坑 N2（✅ 已代码修复，重建镜像即可）
+- 500 + `relation "OssAuditRecords" does not exist` → 触发踩坑 N3（✅ 已代码修复，重建镜像即可）
 - 401 → cookie 失效，重新执行 T3.1
 
 ---
@@ -198,7 +198,7 @@
 
 **失败排查**：
 - 503 + OpenSearch logs 报连接失败 → OpenSearch 容器未起
-- 500 + `relation "document_parses" does not exist` → 触发踩坑 N6，执行 [scripts/init-db-tables.sh](./scripts/init-db-tables.sh)
+- 500 + `relation "document_parses" does not exist` → 触发踩坑 N6（✅ 已代码修复，重建镜像即可）
 
 ---
 
@@ -217,8 +217,8 @@
 **断言**：三服务均返回 200。
 
 **失败排查**：
-- Vocabulary 000 → 触发踩坑 N1，执行 [scripts/fix-vocabulary-port.sh](./scripts/fix-vocabulary-port.sh)
-- Homework 500 + 表不存在 → 触发踩坑 N6，执行 [scripts/init-db-tables.sh](./scripts/init-db-tables.sh)
+- Vocabulary 000 → 触发踩坑 N1（✅ 已代码修复，重建镜像即可）
+- Homework 500 + 表不存在 → 触发踩坑 N6（✅ 已代码修复，重建镜像即可）
 - QuestionBank 401 → 正常，需 JWT 认证
 
 ---
