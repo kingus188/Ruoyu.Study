@@ -1,6 +1,7 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Ruoyu.Study.Common.Oss;
+using Ruoyu.Study.Consul.Shared;
 using Ruoyu.Study.Student.Database;
 using Ruoyu.Study.Student.Database.Repositories;
 using Ruoyu.Study.Student.Domain.Models;
@@ -12,6 +13,11 @@ using Ruoyu.Study.Student.Service;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Configuration.AddRuoyuConsulConfiguration(builder.Configuration);
+
+var consulOptions = RuoyuConsulOptions.Bind(builder.Configuration);
+var consulRuntimeState = RuoyuConsulRuntimeState.Instance;
+
 var httpPort = builder.Configuration.GetValue<int?>("Endpoints:Http") ?? 5005;
 
 builder.WebHost.ConfigureKestrel(options =>
@@ -22,7 +28,8 @@ builder.WebHost.ConfigureKestrel(options =>
     });
 });
 
-var connectionString = builder.Configuration.GetConnectionString("StudentDb");
+var fallbackConnectionString = builder.Configuration.GetConnectionString("StudentDb");
+var connectionString = SharedPostgreSqlConnectionStringFactory.BuildOrFallback(builder.Configuration, fallbackConnectionString);
 var isPostgreSql = !string.IsNullOrWhiteSpace(connectionString)
     && (connectionString.Contains("Host=", StringComparison.OrdinalIgnoreCase)
         || connectionString.Contains("Server=", StringComparison.OrdinalIgnoreCase));
@@ -82,6 +89,14 @@ var app = builder.Build();
 
 app.Logger.LogInformation("Student Learning Service starting");
 app.Logger.LogInformation("Endpoints: HTTP={HttpPort}", httpPort);
+app.Logger.LogInformation(
+    "Consul startup diagnostics: Address={Address}, Token={Token}, Source={Source}, KeyCount={KeyCount}, Prefixes={Prefixes}, LastError={LastError}",
+    $"{consulOptions.Host}:{consulOptions.Port}",
+    StartupDiagnosticsFormatter.MaskSecret(consulOptions.Token),
+    consulRuntimeState.Source,
+    consulRuntimeState.KeyCount,
+    StartupDiagnosticsFormatter.SummarizePrefixes(consulRuntimeState.LoadedPrefixes),
+    StartupDiagnosticsFormatter.SummarizeError(consulRuntimeState.LastError));
 if (isPostgreSql && !string.IsNullOrEmpty(connectionString))
 {
     var csb = new DbConnectionStringBuilder { ConnectionString = connectionString };
@@ -91,6 +106,13 @@ else
 {
     app.Logger.LogInformation("Database: SQLite");
 }
+app.Logger.LogInformation(
+    "Effective configuration diagnostics: PostgreSqlHost={PostgreSqlHost}, PostgreSqlPort={PostgreSqlPort}, PostgreSqlUsername={PostgreSqlUsername}, PostgreSqlPassword={PostgreSqlPassword}, DatabaseName={DatabaseName}",
+    StartupDiagnosticsFormatter.SummarizeValue(builder.Configuration["PostgreSql:Host"]),
+    StartupDiagnosticsFormatter.SummarizeValue(builder.Configuration["PostgreSql:Port"]),
+    StartupDiagnosticsFormatter.SummarizeValue(builder.Configuration["PostgreSql:Username"]),
+    StartupDiagnosticsFormatter.SummarizePassword(builder.Configuration["PostgreSql:Password"]),
+    StartupDiagnosticsFormatter.SummarizeValue(builder.Configuration["Database:Name"]));
 app.Logger.LogInformation("OSS: {OssType}", useLocalOss ? "local" : $"{ossOptions.Endpoint}/{ossOptions.BucketName}");
 
 app.Logger.LogInformation("VL Analyzer: Moved to Mistake service (Student uses simple classification only)");

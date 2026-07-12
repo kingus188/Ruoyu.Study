@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Service\Ruoyu.Study.Student.Service.csproj" />
     <ProjectReference Include="..\Database\Ruoyu.Study.Student.Database.csproj" />
+    <ProjectReference Include="..\..\..\ruoyu.common\src\Ruoyu.Study.Consul.Shared\Ruoyu.Study.Consul.Shared.csproj" />
   </ItemGroup>
 
 </Project>
