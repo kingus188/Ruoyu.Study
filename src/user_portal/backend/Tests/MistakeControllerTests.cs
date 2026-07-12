@@ -1,7 +1,6 @@
 using FluentAssertions;
-using Grpc.Core;
 using Moq;
-using Ruoyu.Study.Mistake.Contract.Protos;
+using Ruoyu.Study.MistakeBff.GrpcClients;
 using Xunit;
 
 namespace WebApi.Tests;
@@ -17,12 +16,12 @@ public class MistakeControllerTests : TestBase
         SetupAuthenticatedClient();
         var mockResponse = new MistakeItemPageResult
         {
-            PageMeta = new PageMeta { TotalCount = 1 },
+            PageMeta = new MistakePageMetaDto { TotalCount = 1 },
         };
         mockResponse.Items.Add(new MistakeItemDto
         {
             Id = "mistake-1",
-            ReviewStatus = ReviewStatus.Confirmed,
+            ReviewStatus = MistakeReviewStatus.Confirmed,
             Subject = 1,
             Grade = 7,
             CreatedAt = "2024-01-01",
@@ -30,11 +29,14 @@ public class MistakeControllerTests : TestBase
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemListAsync(
-                It.IsAny<GetMistakeItemListRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<MistakeReviewStatus>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .ReturnsAsync(mockResponse);
 
         // Act
         var response = await Client.GetAsync("/api/mistake/list?studentId=student-1");
@@ -63,11 +65,14 @@ public class MistakeControllerTests : TestBase
         SetupAuthenticatedClient();
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemListAsync(
-                It.IsAny<GetMistakeItemListRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<MistakeReviewStatus>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
 
         // Act
         var response = await Client.GetAsync("/api/mistake/list?studentId=student-1");
@@ -84,7 +89,7 @@ public class MistakeControllerTests : TestBase
         var mockResponse = new MistakeItemDto
         {
             Id = "mistake-1",
-            ReviewStatus = ReviewStatus.Confirmed,
+            ReviewStatus = MistakeReviewStatus.Confirmed,
             Subject = 1,
             Grade = 7,
             CreatedAt = "2024-01-01",
@@ -92,11 +97,9 @@ public class MistakeControllerTests : TestBase
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .ReturnsAsync(mockResponse);
 
         // Act
         var response = await Client.GetAsync("/api/mistake/mistake-1");
@@ -115,11 +118,9 @@ public class MistakeControllerTests : TestBase
         SetupAuthenticatedClient();
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.NotFound, "Not found")));
+            .ReturnsAsync((MistakeItemDto?)null);
 
         // Act
         var response = await Client.GetAsync("/api/mistake/nonexistent");
@@ -138,24 +139,20 @@ public class MistakeControllerTests : TestBase
         var getResponse = new MistakeItemDto
         {
             Id = "mistake-1",
-            ReviewStatus = ReviewStatus.PendingReview,
+            ReviewStatus = MistakeReviewStatus.PendingReview,
         };
-        var deleteResponse = new BoolResponse { Success = true };
+        var deleteResponse = new DeleteMistakeItemResult { Success = true };
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(getResponse));
+            .ReturnsAsync(getResponse);
         Factory.MockMistakeClient
             .Setup(c => c.DeleteMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(deleteResponse));
+            .ReturnsAsync(deleteResponse);
 
         // Act
         var response = await Client.DeleteAsync("/api/mistake/mistake-1");
@@ -174,16 +171,14 @@ public class MistakeControllerTests : TestBase
         var getResponse = new MistakeItemDto
         {
             Id = "mistake-1",
-            ReviewStatus = ReviewStatus.Confirmed,
+            ReviewStatus = MistakeReviewStatus.Confirmed,
         };
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(getResponse));
+            .ReturnsAsync(getResponse);
 
         // Act
         var response = await Client.DeleteAsync("/api/mistake/mistake-1");
@@ -201,11 +196,9 @@ public class MistakeControllerTests : TestBase
         SetupAuthenticatedClient();
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.NotFound, "Not found")));
+            .ReturnsAsync((MistakeItemDto?)null);
 
         // Act
         var response = await Client.DeleteAsync("/api/mistake/nonexistent");
@@ -223,11 +216,9 @@ public class MistakeControllerTests : TestBase
         SetupAuthenticatedClient();
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
 
         // Act
         var response = await Client.DeleteAsync("/api/mistake/mistake-1");
@@ -243,26 +234,28 @@ public class MistakeControllerTests : TestBase
         SetupAuthenticatedClient();
         var mockResponse = new MistakeItemPageResult
         {
-            PageMeta = new PageMeta { TotalCount = 0 },
+            PageMeta = new MistakePageMetaDto { TotalCount = 0 },
         };
 
-        GetMistakeItemListRequest? capturedRequest = null;
+        int capturedSize = 0;
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemListAsync(
-                It.IsAny<GetMistakeItemListRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<MistakeReviewStatus>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<GetMistakeItemListRequest, Metadata, DateTime?, CancellationToken>((req, _, _, _) => capturedRequest = req)
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .Callback<string, int, int, MistakeReviewStatus, int, int, CancellationToken>((_, _, _, _, _, size, _) => capturedSize = size)
+            .ReturnsAsync(mockResponse);
 
         // Act
         var response = await Client.GetAsync("/api/mistake/list?studentId=student-1&pageSize=100");
 
         // Assert
         response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
-        capturedRequest.Should().NotBeNull();
-        capturedRequest!.Size.Should().Be(50);
+        capturedSize.Should().Be(50);
     }
 
     // ========== Additional tests ==========
@@ -274,26 +267,28 @@ public class MistakeControllerTests : TestBase
         SetupAuthenticatedClient();
         var mockResponse = new MistakeItemPageResult
         {
-            PageMeta = new PageMeta { TotalCount = 0 },
+            PageMeta = new MistakePageMetaDto { TotalCount = 0 },
         };
 
-        GetMistakeItemListRequest? capturedRequest = null;
+        int capturedSubject = 0;
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemListAsync(
-                It.IsAny<GetMistakeItemListRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<MistakeReviewStatus>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<GetMistakeItemListRequest, Metadata, DateTime?, CancellationToken>((req, _, _, _) => capturedRequest = req)
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .Callback<string, int, int, MistakeReviewStatus, int, int, CancellationToken>((_, subject, _, _, _, _, _) => capturedSubject = subject)
+            .ReturnsAsync(mockResponse);
 
         // Act
         var response = await Client.GetAsync("/api/mistake/list?studentId=student-1&subject=2");
 
         // Assert
         response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
-        capturedRequest.Should().NotBeNull();
-        capturedRequest!.Subject.Should().Be(2);
+        capturedSubject.Should().Be(2);
     }
 
     [Fact]
@@ -303,26 +298,28 @@ public class MistakeControllerTests : TestBase
         SetupAuthenticatedClient();
         var mockResponse = new MistakeItemPageResult
         {
-            PageMeta = new PageMeta { TotalCount = 0 },
+            PageMeta = new MistakePageMetaDto { TotalCount = 0 },
         };
 
-        GetMistakeItemListRequest? capturedRequest = null;
+        int capturedGrade = 0;
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemListAsync(
-                It.IsAny<GetMistakeItemListRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<MistakeReviewStatus>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<GetMistakeItemListRequest, Metadata, DateTime?, CancellationToken>((req, _, _, _) => capturedRequest = req)
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .Callback<string, int, int, MistakeReviewStatus, int, int, CancellationToken>((_, _, grade, _, _, _, _) => capturedGrade = grade)
+            .ReturnsAsync(mockResponse);
 
         // Act
         var response = await Client.GetAsync("/api/mistake/list?studentId=student-1&grade=7");
 
         // Assert
         response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
-        capturedRequest.Should().NotBeNull();
-        capturedRequest!.Grade.Should().Be(7);
+        capturedGrade.Should().Be(7);
     }
 
     [Fact]
@@ -332,17 +329,17 @@ public class MistakeControllerTests : TestBase
         SetupAuthenticatedClient();
         var mockResponse = new MistakeItemPageResult
         {
-            PageMeta = new PageMeta { TotalCount = 1 },
+            PageMeta = new MistakePageMetaDto { TotalCount = 1 },
         };
         var item = new MistakeItemDto
         {
             Id = "mistake-1",
-            ReviewStatus = ReviewStatus.Confirmed,
+            ReviewStatus = MistakeReviewStatus.Confirmed,
             Subject = 1,
             Grade = 7,
             CreatedAt = "2024-01-01",
         };
-        item.SourceRegions.Add(new Ruoyu.Study.Mistake.Contract.Protos.SourceRegion
+        item.SourceRegions.Add(new MistakeSourceRegionDto
         {
             SourceImagePath = "uploads/student-1/img1.jpg"
         });
@@ -350,11 +347,14 @@ public class MistakeControllerTests : TestBase
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemListAsync(
-                It.IsAny<GetMistakeItemListRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<MistakeReviewStatus>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .ReturnsAsync(mockResponse);
 
         // Act
         var response = await Client.GetAsync("/api/mistake/list?studentId=student-1");
@@ -374,27 +374,25 @@ public class MistakeControllerTests : TestBase
         var mockResponse = new MistakeItemDto
         {
             Id = "mistake-1",
-            ReviewStatus = ReviewStatus.Confirmed,
+            ReviewStatus = MistakeReviewStatus.Confirmed,
             Subject = 1,
             Grade = 7,
             CreatedAt = "2024-01-01",
         };
-        mockResponse.SourceRegions.Add(new Ruoyu.Study.Mistake.Contract.Protos.SourceRegion
+        mockResponse.SourceRegions.Add(new MistakeSourceRegionDto
         {
             SourceImagePath = "uploads/student-1/img1.jpg"
         });
-        mockResponse.SourceRegions.Add(new Ruoyu.Study.Mistake.Contract.Protos.SourceRegion
+        mockResponse.SourceRegions.Add(new MistakeSourceRegionDto
         {
             SourceImagePath = "uploads/student-1/img2.jpg"
         });
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .ReturnsAsync(mockResponse);
 
         // Act
         var response = await Client.GetAsync("/api/mistake/mistake-1");
@@ -413,11 +411,9 @@ public class MistakeControllerTests : TestBase
         SetupAuthenticatedClient();
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
 
         // Act
         var response = await Client.GetAsync("/api/mistake/mistake-1");
@@ -434,24 +430,20 @@ public class MistakeControllerTests : TestBase
         var getResponse = new MistakeItemDto
         {
             Id = "mistake-1",
-            ReviewStatus = ReviewStatus.Rejected,
+            ReviewStatus = MistakeReviewStatus.Rejected,
         };
-        var deleteResponse = new BoolResponse { Success = true };
+        var deleteResponse = new DeleteMistakeItemResult { Success = true };
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(getResponse));
+            .ReturnsAsync(getResponse);
         Factory.MockMistakeClient
             .Setup(c => c.DeleteMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(deleteResponse));
+            .ReturnsAsync(deleteResponse);
 
         // Act
         var response = await Client.DeleteAsync("/api/mistake/mistake-1");
@@ -470,23 +462,19 @@ public class MistakeControllerTests : TestBase
         var getResponse = new MistakeItemDto
         {
             Id = "mistake-1",
-            ReviewStatus = ReviewStatus.PendingReview,
+            ReviewStatus = MistakeReviewStatus.PendingReview,
         };
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(getResponse));
+            .ReturnsAsync(getResponse);
         Factory.MockMistakeClient
             .Setup(c => c.DeleteMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Throws(new RpcException(new Status(StatusCode.Unavailable, "Service unavailable")));
+            .ThrowsAsync(new HttpRequestException("Service unavailable"));
 
         // Act
         var response = await Client.DeleteAsync("/api/mistake/mistake-1");
@@ -502,26 +490,33 @@ public class MistakeControllerTests : TestBase
         SetupAuthenticatedClient();
         var mockResponse = new MistakeItemPageResult
         {
-            PageMeta = new PageMeta { TotalCount = 10 },
+            PageMeta = new MistakePageMetaDto { TotalCount = 10 },
         };
 
-        GetMistakeItemListRequest? capturedRequest = null;
+        int capturedPage = 0;
+        int capturedSize = 0;
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemListAsync(
-                It.IsAny<GetMistakeItemListRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<MistakeReviewStatus>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<GetMistakeItemListRequest, Metadata, DateTime?, CancellationToken>((req, _, _, _) => capturedRequest = req)
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(mockResponse));
+            .Callback<string, int, int, MistakeReviewStatus, int, int, CancellationToken>((_, _, _, _, page, size, _) =>
+            {
+                capturedPage = page;
+                capturedSize = size;
+            })
+            .ReturnsAsync(mockResponse);
 
         // Act
         var response = await Client.GetAsync("/api/mistake/list?studentId=student-1&page=3&pageSize=5");
 
         // Assert
         response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
-        capturedRequest.Should().NotBeNull();
-        capturedRequest!.Page.Should().Be(3);
-        capturedRequest.Size.Should().Be(5);
+        capturedPage.Should().Be(3);
+        capturedSize.Should().Be(5);
     }
 }

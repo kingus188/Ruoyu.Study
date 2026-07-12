@@ -186,6 +186,23 @@ public class RemoveImagesResult
     public int RemainingImageCount { get; set; }
 }
 
+// ===== DTOs for mistake→student calls (added per ADR-001-mistake-webapi-only) =====
+
+public class CreateReturnedRecordRequest
+{
+    public List<ImageEntryDto> ImageEntries { get; set; } = new();
+    public string? Comments { get; set; }
+    public string? ReturnReason { get; set; }
+}
+
+public class RemoveProcessedImagesResult
+{
+    public bool Success { get; set; }
+    public bool RecordDeleted { get; set; }
+    public int RemainingImageCount { get; set; }
+    public string ErrorMessage { get; set; } = string.Empty;
+}
+
 public class AccountIdsResult
 {
     public List<string> AccountIds { get; set; } = new();
@@ -225,6 +242,11 @@ public interface IStudentHttpClient
     Task RotateUploadImageAsync(string studentId, string recordId, int imageIndex, int rotation, CancellationToken ct = default);
     Task<RemoveImagesResult> RemoveImagesFromRecordAsync(string studentId, string recordId, List<string> imagePaths, CancellationToken ct = default);
     Task DeleteUploadRecordAfterReviewAsync(string studentId, string recordId, CancellationToken ct = default);
+
+    // ===== Mistake service extensions (mistake→student calls per ADR-001-mistake-webapi-only) =====
+    Task CreateReturnedRecordAsync(string studentId, List<ImageEntryDto> imageEntries, string? comments, string? returnReason, CancellationToken ct = default);
+    Task<UploadRecordsPage> GetProcessingUploadRecordsAsync(int page, int pageSize, CancellationToken ct = default);
+    Task<RemoveProcessedImagesResult> RemoveProcessedImagesAsync(string recordId, List<string> imagePaths, CancellationToken ct = default);
 }
 
 // ===== Implementation =====
@@ -799,6 +821,77 @@ public class StudentHttpClient : IStudentHttpClient
             var msg = envelope?.Message ?? "DeleteUploadRecordAfterReview failed";
             _logger.LogWarning("DeleteUploadRecordAfterReview failed: {Message}, Status: {Status}", msg, response.StatusCode);
             throw new HttpRequestException(msg, null, response.StatusCode);
+        }
+    }
+
+    // ===== Mistake service extensions (mistake→student calls per ADR-001-mistake-webapi-only) =====
+
+    public async Task CreateReturnedRecordAsync(string studentId, List<ImageEntryDto> imageEntries, string? comments, string? returnReason, CancellationToken ct = default)
+    {
+        try
+        {
+            var body = new CreateReturnedRecordRequest
+            {
+                ImageEntries = imageEntries,
+                Comments = comments,
+                ReturnReason = returnReason
+            };
+            using var response = await _httpClient.PostAsJsonAsync($"/api/students/{studentId}/uploads/returned", body, JsonOptions, ct);
+            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<object>>(JsonOptions, ct);
+            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
+            {
+                var msg = envelope?.Message ?? "CreateReturnedRecord failed";
+                _logger.LogWarning("CreateReturnedRecord failed: {Message}, Status: {Status}", msg, response.StatusCode);
+            }
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(ex, "CreateReturnedRecord HTTP request failed");
+        }
+    }
+
+    public async Task<UploadRecordsPage> GetProcessingUploadRecordsAsync(int page, int pageSize, CancellationToken ct = default)
+    {
+        try
+        {
+            using var response = await _httpClient.GetAsync($"/api/uploads/processing?page={page}&pageSize={pageSize}", ct);
+            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<UploadRecordsPage>>(JsonOptions, ct);
+            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
+            {
+                var msg = envelope?.Message ?? "GetProcessingUploadRecords failed";
+                _logger.LogWarning("GetProcessingUploadRecords failed: {Message}, Status: {Status}", msg, response.StatusCode);
+                return new UploadRecordsPage();
+            }
+
+            return envelope.Data ?? new UploadRecordsPage();
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(ex, "GetProcessingUploadRecords HTTP request failed");
+            return new UploadRecordsPage();
+        }
+    }
+
+    public async Task<RemoveProcessedImagesResult> RemoveProcessedImagesAsync(string recordId, List<string> imagePaths, CancellationToken ct = default)
+    {
+        try
+        {
+            var body = new { imagePaths };
+            using var response = await _httpClient.PostAsJsonAsync($"/api/uploads/{recordId}/remove-processed", body, JsonOptions, ct);
+            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<RemoveProcessedImagesResult>>(JsonOptions, ct);
+            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
+            {
+                var msg = envelope?.Message ?? "RemoveProcessedImages failed";
+                _logger.LogWarning("RemoveProcessedImages failed: {Message}, Status: {Status}", msg, response.StatusCode);
+                return new RemoveProcessedImagesResult { Success = false, ErrorMessage = msg };
+            }
+
+            return envelope.Data ?? new RemoveProcessedImagesResult { Success = false };
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(ex, "RemoveProcessedImages HTTP request failed");
+            return new RemoveProcessedImagesResult { Success = false, ErrorMessage = ex.Message };
         }
     }
 

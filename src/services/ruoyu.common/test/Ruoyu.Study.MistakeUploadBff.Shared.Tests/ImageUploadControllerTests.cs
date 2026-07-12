@@ -1,5 +1,4 @@
 using FluentAssertions;
-using Grpc.Core;
 using Moq;
 using Ruoyu.Study.Bff.Shared.TestHost.TestInfrastructure;
 using Ruoyu.Study.MistakeBff.GrpcClients;
@@ -8,7 +7,6 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Xunit;
-using MistakeProto = Ruoyu.Study.Mistake.Contract.Protos;
 
 namespace Ruoyu.Study.MistakeUploadBff.Shared.Tests;
 
@@ -161,14 +159,14 @@ public class ImageUploadControllerTests : TestBase
     {
         Factory.MockMistakeClient
             .Setup(c => c.GetPresignedUrlAsync(
-                It.IsAny<MistakeProto.GetPresignedUrlRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new MistakeProto.PresignedUrlResponse
+            .ReturnsAsync(new MistakePresignedUrlResult
             {
                 Url = "https://oss.example.com/presigned/mistakes/img1.jpg"
-            }));
+            });
 
         // HttpClient follows redirects by default; use AllowAutoRedirect=false to inspect 302
         var noRedirectClient = Factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
@@ -211,14 +209,15 @@ public class ImageUploadControllerTests : TestBase
     [Fact]
     public async Task GetImage_NotFound_ReturnsNotFound()
     {
-        var notFoundStatus = new Status(StatusCode.NotFound, "not found");
+        // Empty Url simulates the HTTP client returning an empty result when the
+        // mistake service responds 404 — the controller treats a blank URL as NotFound.
         Factory.MockMistakeClient
             .Setup(c => c.GetPresignedUrlAsync(
-                It.IsAny<MistakeProto.GetPresignedUrlRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall<MistakeProto.PresignedUrlResponse>(null, notFoundStatus));
+            .ReturnsAsync(new MistakePresignedUrlResult());
 
         var response = await Client.GetAsync("/api/image?path=mistakes/notexist.jpg");
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);

@@ -10,17 +10,17 @@
 
 | 方法 | 路径 | 用途 | 实现位置（行号） |
 |------|------|------|-----------------|
-| GET | `/api/mistake/pending-items` | 待审核错题条目分页 | `MistakeReviewController.cs:40` |
-| GET | `/api/mistake/pending-reviews` | 待审核上传列表 | `MistakeReviewController.cs:224` |
-| GET | `/api/mistake/review-detail/{sourceUploadId}` | 审核详情 | `MistakeReviewController.cs:309` |
-| POST | `/api/mistake/review-item` | 审核单条错题（确认/退回） | `MistakeReviewController.cs:362` |
-| POST | `/api/mistake/add-item` | 手动补录错题 | `MistakeReviewController.cs:436` |
-| GET | `/api/mistake/list` | 学生错题列表 | `MistakeReviewController.cs:480` |
-| GET | `/api/mistake/{id}` | 错题详情 | `MistakeReviewController.cs:590` |
-| POST | `/api/mistake/{id}/reanalyze` | 重新分析（需 `studentId` 查询参数） | `MistakeReviewController.cs:660` |
-| GET | `/api/mistake/reanalyze/jobs` | 批量查询 Job 状态 | `MistakeReviewController.cs:761` |
-| GET | `/api/mistake/reanalyze/active-jobs` | 活跃 Job | `MistakeReviewController.cs:817` |
-| POST | `/api/mistake/{id}/return` | 退回错题 | `MistakeReviewController.cs:865` |
+| GET | `/api/mistake/pending-items` | 待审核错题条目分页 | `MistakeReviewController.cs:38` |
+| GET | `/api/mistake/pending-reviews` | 待审核上传列表 | `MistakeReviewController.cs:215` |
+| GET | `/api/mistake/review-detail/{sourceUploadId}` | 审核详情 | `MistakeReviewController.cs:293` |
+| POST | `/api/mistake/review-item` | 审核单条错题（确认/退回） | `MistakeReviewController.cs:345` |
+| POST | `/api/mistake/add-item` | 手动补录错题 | `MistakeReviewController.cs:416` |
+| GET | `/api/mistake/list` | 学生错题列表 | `MistakeReviewController.cs:453` |
+| GET | `/api/mistake/{id}` | 错题详情 | `MistakeReviewController.cs:557` |
+| POST | `/api/mistake/{id}/reanalyze` | 重新分析（需 `studentId` 查询参数） | `MistakeReviewController.cs:624` |
+| GET | `/api/mistake/reanalyze/jobs` | 批量查询 Job 状态 | `MistakeReviewController.cs:706` |
+| GET | `/api/mistake/reanalyze/active-jobs` | 活跃 Job | `MistakeReviewController.cs:760` |
+| POST | `/api/mistake/{id}/return` | 退回错题 | `MistakeReviewController.cs:806` |
 
 ## ISubjectResolver 接口
 
@@ -69,6 +69,6 @@ if (string.IsNullOrWhiteSpace(studentId))
 
 ## 依赖
 
-- `Ruoyu.Study.MistakeBff.GrpcClients`（gRPC Client）
+- `Ruoyu.Study.MistakeBff.GrpcClients`（Mistake HTTP Client `IMistakeHttpClient` + Student HTTP Client `IStudentHttpClient`）
 - `Ruoyu.Study.Common`（共享常量）
 - ASP.NET Core（Controller 基础设施）

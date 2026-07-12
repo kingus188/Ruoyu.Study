@@ -1,11 +1,9 @@
 using System.Security.Cryptography;
-using Grpc.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
-using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.MistakeBff.GrpcClients;
 using Ruoyu.Study.MistakeUploadBff.Shared.Models;
 
@@ -21,7 +19,7 @@ namespace Ruoyu.Study.MistakeUploadBff.Shared;
 public class ImageUploadController : ControllerBase
 {
     private readonly IStudentHttpClient _studentClient;
-    private readonly MistakeGrpcService.MistakeGrpcServiceClient _mistakeClient;
+    private readonly IMistakeHttpClient _mistakeClient;
     private readonly ILogger<ImageUploadController> _logger;
     private readonly IMemoryCache _memoryCache;
 
@@ -31,7 +29,7 @@ public class ImageUploadController : ControllerBase
 
     public ImageUploadController(
         IStudentHttpClient studentClient,
-        MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
+        IMistakeHttpClient mistakeClient,
         ILogger<ImageUploadController> logger,
         IMemoryCache memoryCache)
     {
@@ -258,12 +256,7 @@ public class ImageUploadController : ControllerBase
             if (objectPath.StartsWith("mistakes/", StringComparison.OrdinalIgnoreCase))
             {
                 var grpcResponse = await _mistakeClient.GetPresignedUrlAsync(
-                    new Ruoyu.Study.Mistake.Contract.Protos.GetPresignedUrlRequest
-                    {
-                        ObjectPath = objectPath,
-                        ExpirySeconds = 3600,
-                        Size = sizeStr
-                    }, cancellationToken: cancellationToken);
+                    objectPath, 3600, sizeStr, cancellationToken);
                 presignedUrl = grpcResponse.Url;
             }
             else
@@ -278,16 +271,6 @@ public class ImageUploadController : ControllerBase
             }
 
             return Redirect(presignedUrl);
-        }
-        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
-        {
-            _logger.LogWarning("图片不存在, Path: {Path}", objectPath);
-            return NotFound();
-        }
-        catch (RpcException ex)
-        {
-            _logger.LogError(ex, "获取图片预签名URL失败, Path: {Path}, StatusCode: {StatusCode}", objectPath, ex.StatusCode);
-            return new StatusCodeResult(StatusCodes.Status502BadGateway);
         }
         catch (Exception ex)
         {

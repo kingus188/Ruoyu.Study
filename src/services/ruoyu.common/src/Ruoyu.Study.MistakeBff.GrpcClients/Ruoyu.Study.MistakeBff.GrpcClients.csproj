@@ -13,17 +13,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Protobuf Include="..\..\..\ruoyu.mistake\src\Contract\Protos\mistake.proto" GrpcServices="Client" ProtoRoot="..\..\..\ruoyu.mistake\src\Contract" />
-    <Protobuf Include="..\..\..\ruoyu.mistake\src\Contract\Protos\mistake.common.proto" GrpcServices="None" ProtoRoot="..\..\..\ruoyu.mistake\src\Contract" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Google.Protobuf" Version="3.26.1" />
-    <PackageReference Include="Grpc.Net.Client" Version="2.62.0" />
-    <PackageReference Include="Grpc.Tools" Version="2.62.0">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
     <PackageReference Include="Microsoft.Extensions.Http" Version="8.0.1" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
   </ItemGroup>

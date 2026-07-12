@@ -1,12 +1,9 @@
 using System.Data.Common;
-using Grpc.Core;
-using Grpc.Net.Client;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Ruoyu.Study.Common.Database;
-using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.MistakeBff.GrpcClients;
 using Ruoyu.Study.MistakeReviewBff.Shared;
 using Ruoyu.Study.MistakeUploadBff.Shared;
@@ -15,8 +12,6 @@ using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using TeacherWebApi.Database;
 using TeacherWebApi.Services;
 using TeacherWebApi.Subjects;
-
-AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -80,29 +75,7 @@ builder.Services.AddDbContext<TeacherDbContext>(options =>
 
 builder.Services.AddStudentHttpClient(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
 
-builder.Services.AddSingleton(sp =>
-{
-    var grpcUrl = builder.Configuration["MistakeService:GrpcUrl"] ?? "http://localhost:5006";
-    var logger = sp.GetRequiredService<ILogger<Program>>();
-    logger.LogInformation("Connecting to Mistake gRPC: {Url}", grpcUrl);
-
-    var handler = new SocketsHttpHandler
-    {
-        ConnectTimeout = TimeSpan.FromSeconds(5),
-        MaxConnectionsPerServer = 10,
-        PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        EnableMultipleHttp2Connections = true,
-    };
-
-    var channel = GrpcChannel.ForAddress(grpcUrl, new GrpcChannelOptions
-    {
-        HttpHandler = handler,
-        MaxRetryAttempts = 3,
-    });
-
-    return new MistakeGrpcService.MistakeGrpcServiceClient(channel);
-});
+builder.Services.AddMistakeHttpClient(builder.Configuration["MistakeService:BaseUrl"] ?? "http://localhost:5007");
 
 builder.Services.AddHttpClient("IdentityService", client =>
 {

@@ -6,7 +6,6 @@ using System.Net.Http.Json;
 using TeacherWebApi.Database;
 using TeacherWebApi.Controllers;
 using TeacherWebApi.Models;
-using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using Ruoyu.Study.MistakeBff.GrpcClients;
@@ -19,7 +18,7 @@ public class TestBase
     protected Mock<IHttpClientFactory> _mockHttpClientFactory;
     protected HttpClient _mockIdentityHttpClient;
     protected Mock<IStudentHttpClient> _mockStudentClient;
-    protected Mock<MistakeGrpcService.MistakeGrpcServiceClient> _mockMistakeClient;
+    protected Mock<IMistakeHttpClient> _mockMistakeClient;
     protected Mock<IStudentHttpClient> _mockStudentLearningClient;
     protected Mock<IStudentInfoFetcher> _mockStudentInfoFetcher;
     protected Mock<IIdentitySmsService> _mockSmsService;
@@ -44,7 +43,7 @@ public class TestBase
             .Returns(_mockIdentityHttpClient);
 
         _mockStudentClient = new Mock<IStudentHttpClient>();
-        _mockMistakeClient = new Mock<MistakeGrpcService.MistakeGrpcServiceClient>();
+        _mockMistakeClient = new Mock<IMistakeHttpClient>();
         _mockStudentLearningClient = new Mock<IStudentHttpClient>();
         _mockStudentInfoFetcher = new Mock<IStudentInfoFetcher>();
         _mockSmsService = new Mock<IIdentitySmsService>();

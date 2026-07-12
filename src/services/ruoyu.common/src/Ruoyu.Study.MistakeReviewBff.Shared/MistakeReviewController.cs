@@ -1,8 +1,6 @@
-using Grpc.Core;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
-using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.MistakeBff.GrpcClients;
 using System.Security.Claims;
 using Ruoyu.Study.MistakeReviewBff.Shared.Models;
@@ -18,13 +16,13 @@ namespace Ruoyu.Study.MistakeReviewBff.Shared;
 [ApiController]
 public class MistakeReviewController : ControllerBase
 {
-    private readonly MistakeGrpcService.MistakeGrpcServiceClient _mistakeClient;
+    private readonly IMistakeHttpClient _mistakeClient;
     private readonly IStudentHttpClient _studentClient;
     private readonly ISubjectResolver _subjectResolver;
     private readonly ILogger<MistakeReviewController> _logger;
 
     public MistakeReviewController(
-        MistakeGrpcService.MistakeGrpcServiceClient mistakeClient,
+        IMistakeHttpClient mistakeClient,
         IStudentHttpClient studentClient,
         ISubjectResolver subjectResolver,
         ILogger<MistakeReviewController> logger)
@@ -97,18 +95,12 @@ public class MistakeReviewController : ControllerBase
             var allUploads = new List<PendingReviewUploadDto>();
             var uploadPage = 1;
             const int uploadPageSize = 50;
-            PendingReviewUploadListResponse grpcResponse;
+            PendingReviewUploadListResult grpcResponse;
 
             do
             {
-                var uploadRequest = new GetPendingReviewUploadsRequest { Page = uploadPage, Size = uploadPageSize };
-                if (subjects != null && subjects.Count > 0)
-                {
-                    uploadRequest.Subjects.AddRange(subjects);
-                }
-
                 grpcResponse = await _mistakeClient.GetPendingReviewUploadsAsync(
-                    uploadRequest, cancellationToken: cancellationToken);
+                    uploadPage, uploadPageSize, subjects, cancellationToken);
                 allUploads.AddRange(grpcResponse.Uploads);
                 uploadPage++;
             } while (grpcResponse.Uploads.Count == uploadPageSize);
@@ -151,11 +143,10 @@ public class MistakeReviewController : ControllerBase
                 try
                 {
                     var itemsResponse = await _mistakeClient.GetMistakeItemsByUploadAsync(
-                        new GetMistakeItemsByUploadRequest { SourceUploadId = upload.SourceUploadId },
-                        cancellationToken: cancellationToken);
+                        upload.SourceUploadId, cancellationToken);
 
                     foreach (var item in itemsResponse.Items
-                        .Where(i => i.ReviewStatus == ReviewStatus.PendingReview
+                        .Where(i => i.ReviewStatus == MistakeReviewStatus.PendingReview
                                     && subjects.Contains(i.Subject)))
                     {
                         if (!seenItemIds.Add(item.Id))
@@ -214,7 +205,7 @@ public class MistakeReviewController : ControllerBase
                 Data = pagedItems,
             });
         }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "获取待审核错题条目列表失败");
             return StatusCode(StatusCodes.Status502BadGateway);
@@ -242,7 +233,6 @@ public class MistakeReviewController : ControllerBase
 
         try
         {
-            var request = new GetPendingReviewUploadsRequest { Page = page, Size = pageSize };
             var reviewerSubjects = GetReviewerSubjects();
 
             if (subjects == null || subjects.Count == 0)
@@ -267,14 +257,8 @@ public class MistakeReviewController : ControllerBase
                 });
             }
 
-            if (subjects != null && subjects.Count > 0)
-            {
-                request.Subjects.AddRange(subjects);
-            }
-
             var grpcResponse = await _mistakeClient.GetPendingReviewUploadsAsync(
-                request,
-                cancellationToken: cancellationToken);
+                page, pageSize, subjects, cancellationToken);
 
             var items = grpcResponse.Uploads.Select(u => new PendingReviewUploadItem
             {
@@ -299,7 +283,7 @@ public class MistakeReviewController : ControllerBase
                 Data = items,
             });
         }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "获取待审核列表失败");
             return StatusCode(StatusCodes.Status502BadGateway);
@@ -312,8 +296,7 @@ public class MistakeReviewController : ControllerBase
         try
         {
             var grpcResponse = await _mistakeClient.GetMistakeItemsByUploadAsync(
-                new GetMistakeItemsByUploadRequest { SourceUploadId = sourceUploadId },
-                cancellationToken: cancellationToken);
+                sourceUploadId, cancellationToken);
 
             var items = grpcResponse.Items.Select(item => new MistakeItemReviewDetail
             {
@@ -352,7 +335,7 @@ public class MistakeReviewController : ControllerBase
                 Items = items,
             });
         }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "获取审核详情失败, SourceUploadId: {Id}", sourceUploadId);
             return StatusCode(StatusCodes.Status502BadGateway);
@@ -385,15 +368,15 @@ public class MistakeReviewController : ControllerBase
             try
             {
                 var existingItem = await _mistakeClient.GetMistakeItemAsync(
-                    new IdRequest { Id = request.Id }, cancellationToken: cancellationToken);
+                    request.Id, cancellationToken);
+                if (existingItem == null)
+                {
+                    return NotFound(new { success = false, message = "错题不存在" });
+                }
                 if (!reviewerSubjects.Contains(existingItem.Subject))
                     return Ok(new { success = false, message = "您没有该科目的审核权限" });
             }
-            catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
-            {
-                return NotFound(new { success = false, message = "错题不存在" });
-            }
-            catch (RpcException ex)
+            catch (Exception ex)
             {
                 _logger.LogError(ex, "获取错题信息失败（权限校验）, Id: {Id}", request.Id);
                 return StatusCode(StatusCodes.Status502BadGateway);
@@ -402,22 +385,19 @@ public class MistakeReviewController : ControllerBase
 
         try
         {
-            var grpcRequest = new Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest
-            {
-                Id = request.Id,
-                ReviewStatus = (ReviewStatus)request.ReviewStatus,
-                ReviewerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            var reviewerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                              ?? User.FindFirst("sub")?.Value
-                             ?? string.Empty,
-                RootCause = request.RootCause ?? string.Empty,
-                Grade = request.Grade ?? 0,
-                Subject = request.Subject ?? 0,
-                ReturnReason = request.ReturnReason ?? string.Empty,
-            };
+                             ?? string.Empty;
 
             var grpcResponse = await _mistakeClient.ReviewMistakeItemAsync(
-                grpcRequest,
-                cancellationToken: cancellationToken);
+                request.Id,
+                (MistakeReviewStatus)request.ReviewStatus,
+                reviewerId,
+                request.RootCause ?? string.Empty,
+                request.Grade ?? 0,
+                request.Subject ?? 0,
+                request.ReturnReason ?? string.Empty,
+                cancellationToken);
 
             if (!grpcResponse.Success)
             {
@@ -426,7 +406,7 @@ public class MistakeReviewController : ControllerBase
 
             return Ok(new { success = true });
         }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "审核错题失败, Id: {Id}", request.Id);
             return StatusCode(StatusCodes.Status502BadGateway);
@@ -438,39 +418,32 @@ public class MistakeReviewController : ControllerBase
     {
         try
         {
-            var grpcRequest = new AddMistakeItemRequest
+            var sourceRegions = request.SourceRegions.Select(region => new MistakeSourceRegionDto
             {
-                StudentId = request.StudentId,
-                Subject = request.Subject,
-                Grade = request.Grade,
-                SourceUploadId = request.SourceUploadId,
-                RootCause = request.Comments ?? string.Empty,
-            };
-
-            foreach (var region in request.SourceRegions)
-            {
-                var regionProto = new Ruoyu.Study.Mistake.Contract.Protos.SourceRegion
-                {
-                    SourceImagePath = region.SourceImagePath,
-                };
-                if (region.BoundingBox != null)
-                {
-                    regionProto.BoundingBox = new Ruoyu.Study.Mistake.Contract.Protos.BoundingBox
+                SourceImagePath = region.SourceImagePath,
+                BoundingBox = region.BoundingBox != null
+                    ? new MistakeBoundingBoxDto
                     {
                         X1 = region.BoundingBox.X1,
                         Y1 = region.BoundingBox.Y1,
                         X2 = region.BoundingBox.X2,
                         Y2 = region.BoundingBox.Y2,
-                    };
-                }
-                grpcRequest.SourceRegions.Add(regionProto);
-            }
+                    }
+                    : null,
+            }).ToList();
 
-            var grpcResponse = await _mistakeClient.AddMistakeItemAsync(grpcRequest, cancellationToken: cancellationToken);
+            var grpcResponse = await _mistakeClient.AddMistakeItemAsync(
+                request.StudentId,
+                request.Subject,
+                request.Grade,
+                request.SourceUploadId,
+                request.Comments ?? string.Empty,
+                sourceRegions,
+                cancellationToken);
 
             return Ok(new { success = true, id = grpcResponse.Id });
         }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "添加错题条目失败");
             return StatusCode(StatusCodes.Status502BadGateway);
@@ -517,20 +490,14 @@ public class MistakeReviewController : ControllerBase
 
         try
         {
-            var grpcRequest = new GetMistakeItemListRequest
-            {
-                StudentId = studentId,
-                Page = page,
-                Size = pageSize,
-                ReviewStatus = ReviewStatus.Confirmed,
-            };
-
-            if (selectedSubject.HasValue)
-            {
-                grpcRequest.Subject = selectedSubject.Value;
-            }
-
-            var grpcResponse = await _mistakeClient.GetMistakeItemListAsync(grpcRequest, cancellationToken: cancellationToken);
+            var grpcResponse = await _mistakeClient.GetMistakeItemListAsync(
+                studentId,
+                selectedSubject ?? 0,
+                0,
+                MistakeReviewStatus.Confirmed,
+                page,
+                pageSize,
+                cancellationToken);
 
             var totalCount = grpcResponse.PageMeta?.TotalCount ?? 0;
             var totalPages = pageSize > 0 ? (int)Math.Ceiling((double)totalCount / pageSize) : 0;
@@ -580,7 +547,7 @@ public class MistakeReviewController : ControllerBase
                 Data = items,
             });
         }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "错题列表查询失败, StudentId: {StudentId}", studentId);
             return StatusCode(StatusCodes.Status502BadGateway);
@@ -593,9 +560,11 @@ public class MistakeReviewController : ControllerBase
         _logger.LogInformation("GetMistake called with Id: {Id}", id);
         try
         {
-            var grpcResponse = await _mistakeClient.GetMistakeItemAsync(
-                new IdRequest { Id = id },
-                cancellationToken: cancellationToken);
+            var grpcResponse = await _mistakeClient.GetMistakeItemAsync(id, cancellationToken);
+            if (grpcResponse == null)
+            {
+                return NotFound(new { success = false, message = "错题不存在" });
+            }
 
             var firstRegion = grpcResponse.SourceRegions.FirstOrDefault();
             var imageUrls = grpcResponse.SourceRegions
@@ -640,15 +609,10 @@ public class MistakeReviewController : ControllerBase
 
             return Ok(new { success = true, data });
         }
-        catch (RpcException ex)
-        {
-            _logger.LogError(ex, "获取错题详情失败 (gRPC), Id: {Id}, StatusCode: {StatusCode}", id, ex.StatusCode);
-            return StatusCode(StatusCodes.Status502BadGateway);
-        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "获取错题详情失败, Id: {Id}", id);
-            return StatusCode(StatusCodes.Status500InternalServerError);
+            return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
 
@@ -685,16 +649,15 @@ public class MistakeReviewController : ControllerBase
 
         try
         {
-            var existingItem = await _mistakeClient.GetMistakeItemAsync(
-                new IdRequest { Id = id }, cancellationToken: cancellationToken);
+            var existingItem = await _mistakeClient.GetMistakeItemAsync(id, cancellationToken);
+            if (existingItem == null)
+            {
+                return NotFound(new ReanalyzeMistakeResponse { Success = false, Message = "错题不存在" });
+            }
             if (!reviewerSubjects.Contains(existingItem.Subject))
                 return Ok(new ReanalyzeMistakeResponse { Success = false, Message = "您没有该科目的操作权限" });
         }
-        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
-        {
-            return NotFound(new ReanalyzeMistakeResponse { Success = false, Message = "错题不存在" });
-        }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "获取错题信息失败（权限校验）, Id: {Id}", id);
             return StatusCode(StatusCodes.Status502BadGateway);
@@ -704,14 +667,8 @@ public class MistakeReviewController : ControllerBase
 
         try
         {
-            var grpcRequest = new ReanalyzeMistakeItemRequest
-            {
-                Id = id,
-                ReviewerId = reviewerId,
-                StudentId = studentId,
-                TeacherDescription = teacherDescription ?? string.Empty
-            };
-            var response = await _mistakeClient.ReanalyzeMistakeItemAsync(grpcRequest, cancellationToken: cancellationToken);
+            var response = await _mistakeClient.ReanalyzeMistakeItemAsync(
+                id, reviewerId, studentId, teacherDescription, cancellationToken);
 
             if (response.Success && !string.IsNullOrEmpty(response.JobId))
             {
@@ -735,21 +692,9 @@ public class MistakeReviewController : ControllerBase
                 Message = response.ErrorMessage ?? "重新分析失败"
             });
         }
-        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
+        catch (Exception ex)
         {
-            return NotFound(new ReanalyzeMistakeResponse { Success = false, Message = ex.Status.Detail });
-        }
-        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.InvalidArgument)
-        {
-            return BadRequest(new ReanalyzeMistakeResponse { Success = false, Message = ex.Status.Detail });
-        }
-        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.FailedPrecondition)
-        {
-            return UnprocessableEntity(new ReanalyzeMistakeResponse { Success = false, Message = ex.Status.Detail });
-        }
-        catch (RpcException ex)
-        {
-            _logger.LogError(ex, "ReanalyzeMistake gRPC error: id={Id}", id);
+            _logger.LogError(ex, "ReanalyzeMistake error: id={Id}", id);
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
@@ -787,9 +732,7 @@ public class MistakeReviewController : ControllerBase
 
         try
         {
-            var grpcRequest = new GetReanalyzeJobsRequest { ReviewerId = reviewerId };
-            grpcRequest.JobIds.AddRange(ids);
-            var response = await _mistakeClient.GetReanalyzeJobsAsync(grpcRequest, cancellationToken: cancellationToken);
+            var response = await _mistakeClient.GetReanalyzeJobsAsync(reviewerId, ids, cancellationToken);
 
             if (!response.Success)
             {
@@ -803,9 +746,9 @@ public class MistakeReviewController : ControllerBase
             var data = response.Jobs.Select(MapJobDto).ToList();
             return Ok(new Models.GetReanalyzeJobsResponse { Success = true, Data = data });
         }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
-            _logger.LogError(ex, "GetReanalyzeJobs gRPC error");
+            _logger.LogError(ex, "GetReanalyzeJobs error");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
@@ -825,9 +768,7 @@ public class MistakeReviewController : ControllerBase
 
         try
         {
-            var response = await _mistakeClient.GetActiveReanalyzeJobsAsync(
-                new GetActiveReanalyzeJobsRequest { ReviewerId = reviewerId },
-                cancellationToken: cancellationToken);
+            var response = await _mistakeClient.GetActiveReanalyzeJobsAsync(reviewerId, cancellationToken);
 
             if (!response.Success)
             {
@@ -841,9 +782,9 @@ public class MistakeReviewController : ControllerBase
             var data = response.Jobs.Select(MapJobDto).ToList();
             return Ok(new Models.GetActiveReanalyzeJobsResponse { Success = true, Data = data });
         }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
-            _logger.LogError(ex, "GetActiveReanalyzeJobs gRPC error");
+            _logger.LogError(ex, "GetActiveReanalyzeJobs error");
             return StatusCode(StatusCodes.Status502BadGateway);
         }
     }
@@ -873,8 +814,11 @@ public class MistakeReviewController : ControllerBase
 
         try
         {
-            var mistakeItem = await _mistakeClient.GetMistakeItemAsync(
-                new IdRequest { Id = id }, cancellationToken: cancellationToken);
+            var mistakeItem = await _mistakeClient.GetMistakeItemAsync(id, cancellationToken);
+            if (mistakeItem == null)
+            {
+                return Ok(new { success = false, message = "错题不存在" });
+            }
 
             var sourceUploadId = mistakeItem.SourceUploadId;
             if (string.IsNullOrWhiteSpace(sourceUploadId))
@@ -882,8 +826,7 @@ public class MistakeReviewController : ControllerBase
                 return BadRequest(new { success = false, message = "缺少源上传记录ID" });
             }
 
-            var deleteResponse = await _mistakeClient.DeleteMistakeItemAsync(
-                new IdRequest { Id = id }, cancellationToken: cancellationToken);
+            var deleteResponse = await _mistakeClient.DeleteMistakeItemAsync(id, cancellationToken);
 
             if (!deleteResponse.Success)
             {
@@ -902,11 +845,7 @@ public class MistakeReviewController : ControllerBase
 
             return Ok(new { success = true, message = "退回成功" });
         }
-        catch (RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.NotFound)
-        {
-            return Ok(new { success = false, message = "错题不存在" });
-        }
-        catch (RpcException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "退回错题失败, Id: {Id}", id);
             return StatusCode(StatusCodes.Status502BadGateway);

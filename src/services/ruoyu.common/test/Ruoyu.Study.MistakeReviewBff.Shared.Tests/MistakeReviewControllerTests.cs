@@ -1,8 +1,6 @@
 using FluentAssertions;
-using Grpc.Core;
 using Moq;
 using Ruoyu.Study.Bff.Shared.TestHost.TestInfrastructure;
-using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.MistakeBff.GrpcClients;
 using System.Net;
 using System.Net.Http.Json;
@@ -35,7 +33,7 @@ public class MistakeReviewControllerTests : TestBase
         SetupAuthenticatedClient();
         ResetMistakeMock();
 
-        var uploadsResponse = new PendingReviewUploadListResponse();
+        var uploadsResponse = new PendingReviewUploadListResult();
         uploadsResponse.Uploads.Add(new PendingReviewUploadDto
         {
             SourceUploadId = "upload-1",
@@ -47,13 +45,13 @@ public class MistakeReviewControllerTests : TestBase
 
         Factory.MockMistakeClient
             .Setup(c => c.GetPendingReviewUploadsAsync(
-                It.IsAny<GetPendingReviewUploadsRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<IReadOnlyList<int>?>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(uploadsResponse));
+            .ReturnsAsync(uploadsResponse);
 
-        var itemsResponse = new MistakeItemListResponse();
+        var itemsResponse = new MistakeItemsByUploadResult();
         itemsResponse.Items.Add(new MistakeItemDto
         {
             Id = "item-1",
@@ -61,17 +59,15 @@ public class MistakeReviewControllerTests : TestBase
             Subject = 1,
             Grade = 1,
             SourceUploadId = "upload-1",
-            ReviewStatus = ReviewStatus.PendingReview,
+            ReviewStatus = MistakeReviewStatus.PendingReview,
             CreatedAt = "2024-01-01",
         });
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemsByUploadAsync(
-                It.IsAny<GetMistakeItemsByUploadRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(itemsResponse));
+            .ReturnsAsync(itemsResponse);
 
         // Act
         var response = await Client.GetAsync("/api/mistake/pending-items");
@@ -90,7 +86,7 @@ public class MistakeReviewControllerTests : TestBase
         SetupAuthenticatedClient();
         ResetMistakeMock();
 
-        var uploadsResponse = new PendingReviewUploadListResponse();
+        var uploadsResponse = new PendingReviewUploadListResult();
         uploadsResponse.Uploads.Add(new PendingReviewUploadDto
         {
             SourceUploadId = "upload-1",
@@ -102,13 +98,13 @@ public class MistakeReviewControllerTests : TestBase
 
         Factory.MockMistakeClient
             .Setup(c => c.GetPendingReviewUploadsAsync(
-                It.IsAny<GetPendingReviewUploadsRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<IReadOnlyList<int>?>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(uploadsResponse));
+            .ReturnsAsync(uploadsResponse);
 
-        var itemsResponse = new MistakeItemListResponse();
+        var itemsResponse = new MistakeItemsByUploadResult();
         itemsResponse.Items.Add(new MistakeItemDto
         {
             Id = "item-1",
@@ -116,16 +112,14 @@ public class MistakeReviewControllerTests : TestBase
             Subject = 1,
             Grade = 1,
             SourceUploadId = "upload-1",
-            ReviewStatus = ReviewStatus.PendingReview,
+            ReviewStatus = MistakeReviewStatus.PendingReview,
         });
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemsByUploadAsync(
-                It.IsAny<GetMistakeItemsByUploadRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(itemsResponse));
+            .ReturnsAsync(itemsResponse);
 
         // Act
         var response = await Client.GetAsync("/api/mistake/pending-items?subjects=1,2");
@@ -165,9 +159,9 @@ public class MistakeReviewControllerTests : TestBase
         SetupAuthenticatedClient();
         ResetMistakeMock();
 
-        var grpcResponse = new PendingReviewUploadListResponse
+        var grpcResponse = new PendingReviewUploadListResult
         {
-            PageMeta = new PageMeta { TotalCount = 1 },
+            PageMeta = new MistakePageMetaDto { TotalCount = 1 },
         };
         grpcResponse.Uploads.Add(new PendingReviewUploadDto
         {
@@ -182,11 +176,11 @@ public class MistakeReviewControllerTests : TestBase
 
         Factory.MockMistakeClient
             .Setup(c => c.GetPendingReviewUploadsAsync(
-                It.IsAny<GetPendingReviewUploadsRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<IReadOnlyList<int>?>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(grpcResponse));
+            .ReturnsAsync(grpcResponse);
 
         // Act
         var response = await Client.GetAsync("/api/mistake/pending-reviews");
@@ -207,7 +201,7 @@ public class MistakeReviewControllerTests : TestBase
         SetupAuthenticatedClient();
         ResetMistakeMock();
 
-        var grpcResponse = new MistakeItemListResponse();
+        var grpcResponse = new MistakeItemsByUploadResult();
         grpcResponse.Items.Add(new MistakeItemDto
         {
             Id = "item-1",
@@ -215,18 +209,16 @@ public class MistakeReviewControllerTests : TestBase
             Subject = 1,
             Grade = 1,
             SourceUploadId = "upload-1",
-            ReviewStatus = ReviewStatus.PendingReview,
+            ReviewStatus = MistakeReviewStatus.PendingReview,
             RootCause = "test cause",
             CreatedAt = "2024-01-01",
         });
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemsByUploadAsync(
-                It.IsAny<GetMistakeItemsByUploadRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(grpcResponse));
+            .ReturnsAsync(grpcResponse);
 
         // Act
         var response = await Client.GetAsync("/api/mistake/review-detail/upload-1");
@@ -249,11 +241,15 @@ public class MistakeReviewControllerTests : TestBase
 
         Factory.MockMistakeClient
             .Setup(c => c.ReviewMistakeItemAsync(
-                It.IsAny<Ruoyu.Study.Mistake.Contract.Protos.ReviewMistakeItemRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<MistakeReviewStatus>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new ReviewMistakeItemResponse { Success = true }));
+            .ReturnsAsync(new ReviewMistakeItemResult { Success = true });
 
         var body = JsonContent.Create(new { id = "item-1", reviewStatus = 2, subject = 1 });
 
@@ -277,11 +273,14 @@ public class MistakeReviewControllerTests : TestBase
 
         Factory.MockMistakeClient
             .Setup(c => c.AddMistakeItemAsync(
-                It.IsAny<AddMistakeItemRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<IReadOnlyList<MistakeSourceRegionDto>>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new MistakeItemDto { Id = "new-item-1" }));
+            .ReturnsAsync(new AddMistakeItemResult { Id = "new-item-1" });
 
         var body = JsonContent.Create(new
         {
@@ -313,7 +312,7 @@ public class MistakeReviewControllerTests : TestBase
 
         var grpcResponse = new MistakeItemPageResult
         {
-            PageMeta = new PageMeta { TotalCount = 1 },
+            PageMeta = new MistakePageMetaDto { TotalCount = 1 },
         };
         grpcResponse.Items.Add(new MistakeItemDto
         {
@@ -322,17 +321,20 @@ public class MistakeReviewControllerTests : TestBase
             Subject = 1,
             Grade = 1,
             SourceUploadId = "upload-1",
-            ReviewStatus = ReviewStatus.Confirmed,
+            ReviewStatus = MistakeReviewStatus.Confirmed,
             CreatedAt = "2024-01-01",
         });
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemListAsync(
-                It.IsAny<GetMistakeItemListRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<MistakeReviewStatus>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(grpcResponse));
+            .ReturnsAsync(grpcResponse);
 
         // Act
         var response = await Client.GetAsync("/api/mistake/list?studentId=student-1");
@@ -372,21 +374,19 @@ public class MistakeReviewControllerTests : TestBase
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new MistakeItemDto
+            .ReturnsAsync(new MistakeItemDto
             {
                 Id = "item-1",
                 StudentId = "student-1",
                 Subject = 1,
                 Grade = 1,
                 SourceUploadId = "upload-1",
-                ReviewStatus = ReviewStatus.Confirmed,
+                ReviewStatus = MistakeReviewStatus.Confirmed,
                 RootCause = "test cause",
                 CreatedAt = "2024-01-01",
-            }));
+            });
 
         // Act
         var response = await Client.GetAsync("/api/mistake/item-1");
@@ -409,28 +409,27 @@ public class MistakeReviewControllerTests : TestBase
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new MistakeItemDto
+            .ReturnsAsync(new MistakeItemDto
             {
                 Id = "item-1",
                 Subject = 1,
                 SourceUploadId = "upload-1",
-            }));
+            });
 
         Factory.MockMistakeClient
             .Setup(c => c.ReanalyzeMistakeItemAsync(
-                It.IsAny<ReanalyzeMistakeItemRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new ReanalyzeMistakeItemResponse
+            .ReturnsAsync(new ReanalyzeMistakeItemResult
             {
                 Success = true,
                 JobId = "job-1",
-            }));
+            });
 
         var body = JsonContent.Create(new { teacherDescription = "test" });
 
@@ -470,23 +469,22 @@ public class MistakeReviewControllerTests : TestBase
         SetupAuthenticatedClient();
         ResetMistakeMock();
 
-        var grpcResponse = new GetReanalyzeJobsResponse { Success = true };
+        var grpcResponse = new GetReanalyzeJobsResult { Success = true };
         grpcResponse.Jobs.Add(new ReanalyzeJobDto
         {
             JobId = "job-1",
             ItemId = "item-1",
             StudentId = "student-1",
-            Status = ReanalyzeJobStatus.Completed,
+            Status = MistakeReanalyzeJobStatus.Completed,
             CreatedAt = "2024-01-01",
         });
 
         Factory.MockMistakeClient
             .Setup(c => c.GetReanalyzeJobsAsync(
-                It.IsAny<GetReanalyzeJobsRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
+                It.IsAny<IReadOnlyList<string>>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(grpcResponse));
+            .ReturnsAsync(grpcResponse);
 
         // Act
         var response = await Client.GetAsync("/api/mistake/reanalyze/jobs?ids=job-1");
@@ -507,23 +505,21 @@ public class MistakeReviewControllerTests : TestBase
         SetupAuthenticatedClient();
         ResetMistakeMock();
 
-        var grpcResponse = new GetActiveReanalyzeJobsResponse { Success = true };
+        var grpcResponse = new GetActiveReanalyzeJobsResult { Success = true };
         grpcResponse.Jobs.Add(new ReanalyzeJobDto
         {
             JobId = "job-1",
             ItemId = "item-1",
             StudentId = "student-1",
-            Status = ReanalyzeJobStatus.Running,
+            Status = MistakeReanalyzeJobStatus.Running,
             CreatedAt = "2024-01-01",
         });
 
         Factory.MockMistakeClient
             .Setup(c => c.GetActiveReanalyzeJobsAsync(
-                It.IsAny<GetActiveReanalyzeJobsRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(grpcResponse));
+            .ReturnsAsync(grpcResponse);
 
         // Act
         var response = await Client.GetAsync("/api/mistake/reanalyze/active-jobs");
@@ -546,24 +542,20 @@ public class MistakeReviewControllerTests : TestBase
 
         Factory.MockMistakeClient
             .Setup(c => c.GetMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new MistakeItemDto
+            .ReturnsAsync(new MistakeItemDto
             {
                 Id = "item-1",
                 Subject = 1,
                 SourceUploadId = "upload-1",
-            }));
+            });
 
         Factory.MockMistakeClient
             .Setup(c => c.DeleteMistakeItemAsync(
-                It.IsAny<IdRequest>(),
-                It.IsAny<Metadata>(),
-                It.IsAny<DateTime?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(GrpcMockHelper.CreateAsyncUnaryCall(new BoolResponse { Success = true }));
+            .ReturnsAsync(new DeleteMistakeItemResult { Success = true });
 
         Factory.MockStudentClient
             .Setup(c => c.MarkUploadRecordAsReturnedAsync(

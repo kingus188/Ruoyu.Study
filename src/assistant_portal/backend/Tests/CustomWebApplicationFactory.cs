@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
-using Ruoyu.Study.Mistake.Contract.Protos;
 using Ruoyu.Study.MistakeBff.GrpcClients;
 using AssistantWebApi.Database;
 using Xunit;
@@ -23,7 +22,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     public Mock<HttpMessageHandler> MockIdentityHttpHandler { get; } = new();
     public Mock<IStudentHttpClient> MockStudentClient { get; } = new();
-    public Mock<MistakeGrpcService.MistakeGrpcServiceClient> MockMistakeClient { get; } = new();
+    public Mock<IMistakeHttpClient> MockMistakeClient { get; } = new();
 
     public CustomWebApplicationFactory()
     {
@@ -47,7 +46,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll(typeof(IStudentHttpClient));
             services.AddSingleton(MockStudentClient.Object);
 
-            services.RemoveAll(typeof(MistakeGrpcService.MistakeGrpcServiceClient));
+            services.RemoveAll(typeof(IMistakeHttpClient));
             services.AddSingleton(MockMistakeClient.Object);
 
             services.AddAuthentication(TestAuthHandler.AuthenticationScheme)
