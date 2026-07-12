@@ -8,6 +8,9 @@
 ```
 docs/
 ├── README.md          ← 当前文件（入口）
+├── DEPLOY-AND-TEST.md → 远程部署与联调测试执行指南（供 Agent follow）
+├── TEST-PLAN.md       → 自动测试验收契约
+├── TestEnvironment.md → 测试环境接入手册
 ├── env/               → 环境 / 基础设施 / 部署相关
 │   ├── README.md
 │   └── consul.md      → Consul 服务发现 + 配置中心集成方案
