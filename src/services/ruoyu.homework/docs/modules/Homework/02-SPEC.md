@@ -51,7 +51,7 @@ Homework 服务提供两大能力：
 | `LogHomeworkProcess` | `POST /api/homework/{id}/process-log` | |
 | `GetHomeworkProcessHistory` | `GET /api/homework/{id}/process-history` | |
 
-gRPC proto 文件在迁移完成后删除；迁移窗口期保留，见 ADR-003。
+gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 
 ## 2. 请求 / 响应 DTO（JSON）
 

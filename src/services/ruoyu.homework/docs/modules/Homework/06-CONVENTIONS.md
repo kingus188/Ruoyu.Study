@@ -2,10 +2,10 @@
 
 ## 协议约束
 
-> **ADR-003 已冻结：homework 目标态 WebAPI-Only。**
-> - 所有新 API 仅通过 HTTP 协议暴露。
-> - 禁止新增 gRPC 端点、禁止扩展 `.proto` RPC 定义、禁止在 `Program.cs` 新增 `MapGrpcService<>()`。
-> - 存量 gRPC `HomeworkServiceImpl` 在迁移窗口期保留不动、不扩，按单独 task 迁移到 HTTP。
+> **ADR-003 已实施（2026-07-12）：homework 为 WebAPI-Only。**
+> - 所有 API 仅通过 HTTP 协议暴露（Normal 9 + PeriodicCheckIn 5 = 14 端点）。
+> - gRPC 主机已下线：`homework.proto` 删除、`HomeworkServiceImpl.cs` 删除、端口 5008 关闭。
+> - 禁止重新引入 gRPC 端点或 `.proto` 定义。
 
 ## 命名约定
 
@@ -13,7 +13,6 @@
 - **HTTP 端点类**：`NormalHttpEndpoints`（static partial，9 个 Normal 端点）+ `PeriodicCheckInEndpoints`（5 个打卡）。
 - **端点方法**：动词开头，如 `CreateAsync` / `GetAsync` / `SubmitAsync` / `ReviewAsync`。
 - **请求/响应 DTO**：`XxxRequest` / `XxxResponse`，JSON 序列化（camelCase）。
-- **gRPC 存量类**：`HomeworkServiceImpl`（不动、不扩）；proto-generated DTO 仅在迁移窗口期使用。
 
 ## HTTP 响应信封
 
@@ -26,7 +25,7 @@
 ```
 
 - `data` 可为 null（查询不存在时 success=true, data=null 是**禁止的** — 此时返回 success=false + errorCode）。
-- `message` 面向终端用户可读（中文 / 英文按项目统一，现有 HomeworkServiceImpl 异常消息使用中文，迁移期保留）。
+- `message` 面向终端用户可读（中文 / 英文按项目统一，现有 HTTP 端点异常消息使用中文）。
 
 ## 错误消息约定
 
@@ -64,7 +63,7 @@
 1. **身份解析优先**：从 JWT claim 解析 `studentId` / `teacherId`，HTTP body 中的 `student_id` 字段仅用于 admin 为自己学生操作场景。
 2. **分页**：列表端点必须接受 `page` (default 1) + `size` (default 20, max 100)，返回 `data.items[]` + `data.pageMeta`。
 3. **作业类型分支**：端点在入口处校验 `homework.homework_type`（DailySubmit 仅 PeriodicCheckIn，Submit 仅 Normal），类型不匹配返回 400。
-4. **禁用 gRPC 拦截器**：迁移完成后，Program.cs 中 `AddGrpc()` / `MapperGrpcService<HomeworkServiceImpl>()` 调用移除；迁移窗口期保留但标注 deprecated。
+4. **gRPC 已下线**：Program.cs 中不再有 `AddGrpc()` / `MapGrpcService<>()` 调用（2026-07-12 移除）。
 
 ## 图片上传约定
 
@@ -76,7 +75,7 @@
 
 - 文件作用域命名空间，移除未用 `using`。
 - 异步方法 `Async` 后缀，避免 `async void`。
-- 注释/日志/异常消息用中文（继承现有 HomeworkServiceImpl 习惯，迁移到 HTTP 时保留；未来可统一为英文 + i18n DisplayName）。
+- 注释/日志/异常消息用中文（继承现有 HTTP 端点习惯；未来可统一为英文 + i18n DisplayName）。
 - 构造函数注入依赖与 DI 容器注册顺序一致。
 - `IHomeworkRepository` 等仓储接口注册为 **Scoped**；`HomeworkDomainService` 注册为 **Scoped**。
 

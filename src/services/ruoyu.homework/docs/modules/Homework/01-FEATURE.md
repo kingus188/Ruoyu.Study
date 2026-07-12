@@ -90,10 +90,10 @@ Homework 服务管理学生作业全生命周期，支持两种作业类型：
 
 | 组件 | 影响 |
 |------|------|
-| `NormalHttpEndpoints.cs`（新建）| 9 个 Normal HTTP 端点 |
-| `PeriodicCheckInEndpoints.cs`（已有）| 5 个打卡 HTTP 端点 |
-| `HomeworkDomainServices.cs` | Normal 9 个方法 + PeriodicCheckIn 5 个方法 + 评分引擎 |
-| `HomeworkServiceImpl.cs`（gRPC）| 迁移窗口期保留不动、不扩 |
+| `NormalHttpEndpoints.cs` | 9 个 Normal HTTP 端点（gRPC 已下线） |
+| `PeriodicCheckInEndpoints.cs` | 5 个打卡 HTTP 端点 |
+| `HomeworkDomainService.cs` | Normal 9 个方法 + PeriodicCheckIn 5 个方法 + 评分引擎 |
+| `HomeworkHttpResponse.cs` | 统一响应信封 helper |
 
 ## 文档索引
 

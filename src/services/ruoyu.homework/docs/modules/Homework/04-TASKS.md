@@ -1,6 +1,6 @@
 # Homework 模块 — 任务清单 (TASKS)
 
-> **协议策略（ADR-003）**：Homework 目标态 WebAPI-Only。Normal 作业 9 个 gRPC RPC 全部迁移为 HTTP；新建 NormalHttpEndpoints（9 个 HTTP 端点）；gRPC HomeworkServiceImpl 迁移窗口期保留不动、不扩。
+> **协议策略（ADR-003）**：Homework 为 WebAPI-Only（2026-07-12 实施）。Normal 作业 9 个 gRPC RPC 已全部迁移为 HTTP；gRPC HomeworkServiceImpl 已删除、端口 5008 已下线。
 
 ## 任务拆解
 
@@ -33,7 +33,7 @@
 | HW-16 | Domain Service：PeriodicCheckIn 5 个方法（CreatePeriodicTaskAsync / DailySubmitAsync / GetCalendarAsync / GetStudentsProgressAsync / ReviewPeriodicAsync）| pending | HomeworkDomainService.cs |
 | HW-17 | Domain Service：评分引擎 CalculateScore（internal static）| pending | HomeworkDomainService.cs |
 | HW-18 | HTTP 端点：PeriodicCheckInEndpoints.cs（5 个 HTTP 端点）| pending | PeriodicCheckInEndpoints.cs |
-| HW-19 | DI 注册 + Program.cs（MapNormalHttpEndpoints + MapPeriodicCheckInEndpoints，gRPC 注册保留 deprecated）| pending | Program.cs |
+| HW-19 | DI 注册 + Program.cs（MapNormalHttpEndpoints + MapPeriodicCheckInEndpoints，gRPC 已移除）| completed | Program.cs |
 | HW-20 | UT：评分引擎 CalculateScore | pending | PeriodicCheckInDomainServiceTests.cs |
 | HW-21 | UT：DailySubmit 幂等 | pending | PeriodicCheckInDomainServiceTests.cs |
 | HW-22 | UT：日历视图聚合 | pending | PeriodicCheckInDomainServiceTests.cs |

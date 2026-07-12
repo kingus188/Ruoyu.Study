@@ -11,7 +11,7 @@ namespace Ruoyu.Study.Homework.Service;
 
 /// <summary>
 /// Normal 作业 9 个 HTTP 端点（由 gRPC 9 RPC 1:1 迁移，按 ADR-003 C3）。
-/// 业务逻辑调用 HomeworkDomainService；gRPC HomeworkServiceImpl 迁移窗口期保留不动、不扩。
+/// 业务逻辑调用 HomeworkDomainService；gRPC 已于 2026-07-12 下线（ADR-003 C6）。
 /// 响应信封统一走 HomeworkHttpResponse（06-CONVENTIONS §响应信封）；
 /// 错误码按 02-SPEC §3 映射（M1 修复）。
 /// </summary>

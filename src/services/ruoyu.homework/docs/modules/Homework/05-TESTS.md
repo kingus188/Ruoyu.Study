@@ -2,7 +2,7 @@
 
 测试工具：`xUnit` + `Moq` + `FluentAssertions`。
 
-> 协议策略（ADR-003）：homework 目标态 WebAPI-Only。本文件描述 HTTP 端点 + DomainService 的 UT/IT。gRPC 测试（`HomeworkServiceImplTests`）处于迁移窗口期，保留但不再扩展。
+> 协议策略（ADR-003）：homework 为 WebAPI-Only（2026-07-12 实施）。本文件描述 HTTP 端点 + DomainService 的 UT/IT。gRPC 测试已随 `HomeworkServiceImpl` 删除而移除。
 
 ## 运行方式
 
@@ -186,5 +186,4 @@ dotnet test --filter "FullyQualifiedName~NormalHttp"
 ## 未覆盖项
 
 - **HTTP 端点参数校验**（query/body 绑定）：`NormalHttpEndpointsTests.cs` 已覆盖 Create/Submit/Get/Delete/Update/Review/LogProcess 的错误码与成功信封；`PeriodicCheckInEndpoints` 的 JWT teacherId 解析路径由集成测试覆盖（需 `WebApplicationFactory` + mock JWT）。
-- **gRPC 拦截器层身份校验**：迁移窗口期保留，不新增测试。
 - **OSS 真实上传**：集成测试范畴，需 SeaweedFS 容器。

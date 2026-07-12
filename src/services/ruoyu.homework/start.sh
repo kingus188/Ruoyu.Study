@@ -6,7 +6,6 @@ IMAGE_TAG="20260501"
 IMAGE_NAME="ruoyu.study.homework:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-homework"
 NETWORK_NAME="ruoyu-net"
-GRPC_PORT="5008"
 HTTP_PORT="5009"
 
 CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR:-host.docker.internal:8500}"
@@ -32,7 +31,6 @@ docker run -d \
   -e TZ=Asia/Shanghai \
   -e CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR}" \
   -e CONSUL_TOKEN="${CONSUL_TOKEN}" \
-  -e Endpoints__Grpc="${GRPC_PORT}" \
   -e Endpoints__Http="${HTTP_PORT}" \
   -e Database__Name="${DB_NAME}" \
   "$IMAGE_NAME"
