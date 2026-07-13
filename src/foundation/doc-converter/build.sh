@@ -3,8 +3,7 @@ set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 PROJECT_DIR="$SCRIPT_DIR"
-IMAGE_TAG="latest"
-IMAGE_NAME="doc-converter:${IMAGE_TAG}"
+IMAGE_NAME="doc-converter:20260713"
 CONTAINER_NAME="doc-converter"
 
 if [ ! -f "$PROJECT_DIR/Dockerfile" ]; then
