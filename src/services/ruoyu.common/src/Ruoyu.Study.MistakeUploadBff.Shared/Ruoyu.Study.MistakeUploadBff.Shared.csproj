@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Ruoyu.Study.Common\Ruoyu.Study.Common.csproj" />
-    <ProjectReference Include="..\Ruoyu.Study.MistakeBff.GrpcClients\Ruoyu.Study.MistakeBff.GrpcClients.csproj" />
+    <ProjectReference Include="..\Ruoyu.Study.MistakeBff.HttpClients\Ruoyu.Study.MistakeBff.HttpClients.csproj" />
   </ItemGroup>
 
 </Project>

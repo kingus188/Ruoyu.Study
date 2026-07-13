@@ -77,7 +77,7 @@
 | 3 | `src/services/ruoyu.mistake/src/Ruoyu.Study.Mistake.sln` | 错题服务 |
 | 4 | `src/services/ruoyu.questionBank/src/Ruoyu.Study.QuestionBank.sln` | 题库服务 |
 | 5 | `src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln` | 作业服务 |
-| 6 | `src/services/ruoyu.vocabulary/src/Ruoyu.Study.Grpc.Vocabulary.sln` | 词汇服务 |
+| 6 | `src/services/ruoyu.vocabulary/src/Ruoyu.Study.Vocabulary.sln` | 词汇服务 |
 | 7 | `src/services/ruoyu.doclibrary/src/Ruoyu.Study.DocLibrary.sln` | 文档检索服务 |
 | 8 | `src/admin_portal/backend/AdminPortal.sln` | 管理门户 |
 | 9 | `src/user_portal/backend/UserPortal.sln` | 用户门户 |

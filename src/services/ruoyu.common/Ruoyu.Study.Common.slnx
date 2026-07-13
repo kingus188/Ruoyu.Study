@@ -3,7 +3,7 @@
     <Project Path="src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj" />
     <Project Path="src/Ruoyu.Study.Consul.Shared/Ruoyu.Study.Consul.Shared.csproj" />
     <Project Path="src/Ruoyu.Study.Ai.Shared/Ruoyu.Study.Ai.Shared.csproj" />
-    <Project Path="src/Ruoyu.Study.MistakeBff.GrpcClients/Ruoyu.Study.MistakeBff.GrpcClients.csproj" />
+    <Project Path="src/Ruoyu.Study.MistakeBff.HttpClients/Ruoyu.Study.MistakeBff.HttpClients.csproj" />
     <Project Path="src/Ruoyu.Study.MistakeReviewBff.Shared/Ruoyu.Study.MistakeReviewBff.Shared.csproj" />
     <Project Path="src/Ruoyu.Study.MistakeUploadBff.Shared/Ruoyu.Study.MistakeUploadBff.Shared.csproj" />
     <Project Path="src/Ruoyu.Study.PortalAuthBff.Shared/Ruoyu.Study.PortalAuthBff.Shared.csproj" />

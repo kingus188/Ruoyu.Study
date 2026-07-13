@@ -107,7 +107,7 @@ teacher_portal 仍保留本地 `backend/TeacherWebApi/Controllers/ImageControlle
 
 ## 实现状态
 
-- [x] 共享库创建（MistakeReviewBff.Shared + MistakeBff.GrpcClients）
+- [x] 共享库创建（MistakeReviewBff.Shared + MistakeBff.HttpClients）
 - [x] teacher_portal 重构（移除 MistakeController，引用 MistakeReviewBff.Shared）
 - [x] TeacherSubjectResolver 实现（查 teacher_subjects 表）
 - [x] overview/Design.md 同步共享库依赖关系

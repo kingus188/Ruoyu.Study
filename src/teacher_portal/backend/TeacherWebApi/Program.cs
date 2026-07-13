@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Ruoyu.Study.Common.Database;
-using Ruoyu.Study.MistakeBff.GrpcClients;
+using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.MistakeReviewBff.Shared;
 using Ruoyu.Study.MistakeUploadBff.Shared;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;

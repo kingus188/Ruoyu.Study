@@ -7,7 +7,7 @@ COPY src/services/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj 
 COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared/Ruoyu.Study.MistakeReviewBff.Shared.csproj ./src/services/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared/
 COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/Ruoyu.Study.MistakeUploadBff.Shared.csproj ./src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/
 COPY src/services/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/Ruoyu.Study.PortalAuthBff.Shared.csproj ./src/services/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/
-COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.GrpcClients/Ruoyu.Study.MistakeBff.GrpcClients.csproj ./src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.GrpcClients/
+COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.HttpClients/Ruoyu.Study.MistakeBff.HttpClients.csproj ./src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.HttpClients/
 RUN dotnet restore "src/assistant_portal/backend/AssistantWebApi/AssistantWebApi.csproj"
 
 COPY src/assistant_portal/backend/ ./src/assistant_portal/backend/
@@ -15,7 +15,7 @@ COPY src/services/ruoyu.common/src/Ruoyu.Study.Common/ ./src/services/ruoyu.comm
 COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared/ ./src/services/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared/
 COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/ ./src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/
 COPY src/services/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/ ./src/services/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/
-COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.GrpcClients/ ./src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.GrpcClients/
+COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.HttpClients/ ./src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.HttpClients/
 RUN dotnet publish "src/assistant_portal/backend/AssistantWebApi/AssistantWebApi.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-restore
 
 # ========== Stage 2: Runtime ==========

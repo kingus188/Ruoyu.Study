@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace Ruoyu.Study.MistakeBff.GrpcClients;
+namespace Ruoyu.Study.MistakeBff.HttpClients;
 
 // ===== Mistake service DTOs (mirror of Ruoyu.Study.Mistake.Service.Dtos) =====
 // These DTOs are duplicated here so the BFF layer does not need a project reference

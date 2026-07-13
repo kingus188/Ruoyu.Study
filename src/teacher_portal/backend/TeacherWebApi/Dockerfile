@@ -6,7 +6,7 @@ COPY src/services/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj 
 COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared/Ruoyu.Study.MistakeReviewBff.Shared.csproj /services/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared/
 COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/Ruoyu.Study.MistakeUploadBff.Shared.csproj /services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/
 COPY src/services/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/Ruoyu.Study.PortalAuthBff.Shared.csproj /services/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/
-COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.GrpcClients/Ruoyu.Study.MistakeBff.GrpcClients.csproj /services/ruoyu.common/src/Ruoyu.Study.MistakeBff.GrpcClients/
+COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.HttpClients/Ruoyu.Study.MistakeBff.HttpClients.csproj /services/ruoyu.common/src/Ruoyu.Study.MistakeBff.HttpClients/
 RUN dotnet restore "backend/TeacherWebApi/TeacherWebApi.csproj"
 
 COPY src/teacher_portal/backend/TeacherWebApi/ ./backend/TeacherWebApi/
@@ -14,7 +14,7 @@ COPY src/services/ruoyu.common/src/Ruoyu.Study.Common/ /services/ruoyu.common/sr
 COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared/ /services/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared/
 COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/ /services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/
 COPY src/services/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/ /services/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/
-COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.GrpcClients/ /services/ruoyu.common/src/Ruoyu.Study.MistakeBff.GrpcClients/
+COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.HttpClients/ /services/ruoyu.common/src/Ruoyu.Study.MistakeBff.HttpClients/
 RUN dotnet publish "backend/TeacherWebApi/TeacherWebApi.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final

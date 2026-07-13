@@ -210,9 +210,7 @@
 |------|------|------|
 | `http://ruoyu-homework:5009/` | GET | 200，`"Homework WebAPI host is running."` |
 | `http://ruoyu-questionbank:5007/` | GET | 200，HTML 前端页面 |
-| `http://ruoyu-vocabulary:5008/` | GET | 200，含 "Communication with gRPC endpoints..." 消息 |
-
-> ⚠️ Vocabulary 返回的 "Communication with gRPC endpoints must be made through a gRPC client." 是 gRPC 兼容中间件的默认消息，服务本身在 HTTP 上运行正常，**不算故障**。
+| `http://ruoyu-vocabulary:5008/` | GET | 200，`"Vocabulary WebAPI host is running."` |
 
 **断言**：三服务均返回 200。
 

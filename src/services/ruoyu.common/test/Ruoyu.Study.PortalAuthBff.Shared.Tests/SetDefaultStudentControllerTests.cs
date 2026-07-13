@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using Ruoyu.Study.PortalAuthBff.Shared.Tests.TestInfrastructure;
-using Ruoyu.Study.MistakeBff.GrpcClients;
+using Ruoyu.Study.MistakeBff.HttpClients;
 using Xunit;
 
 namespace Ruoyu.Study.PortalAuthBff.Shared.Tests;

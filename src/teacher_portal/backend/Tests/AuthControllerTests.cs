@@ -11,7 +11,7 @@ using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
 using TeacherWebApi.Controllers;
 using TeacherWebApi.Models;
-using Ruoyu.Study.MistakeBff.GrpcClients;
+using Ruoyu.Study.MistakeBff.HttpClients;
 
 namespace TeacherWebApi.Tests;
 

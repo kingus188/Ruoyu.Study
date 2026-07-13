@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Common.Constants;
-using Ruoyu.Study.MistakeBff.GrpcClients;
+using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 
 namespace Ruoyu.Study.PortalAuthBff.Shared.Services;

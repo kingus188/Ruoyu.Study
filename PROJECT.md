@@ -35,7 +35,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 |--------|------|------|----------|
 | ruoyu.common | `src/services/ruoyu.common` | 共享常量（学科/年级/分类/状态枚举）、S3 兼容对象存储服务、数据库初始化工具 | Student、Mistake、Homework、DocLibrary、所有 Portal |
 | Ruoyu.Study.Consul.Shared | `src/services/ruoyu.common/src/Ruoyu.Study.Consul.Shared` | Consul KV 读取、本地缓存回退、配置优先级合并、Steeltoe Discovery 注册 | DocLibrary、Homework、Mistake（首批） |
-| Ruoyu.Study.MistakeBff.GrpcClients | `src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.GrpcClients` | Mistake / Student gRPC Client 生成（集中生成避免重复定义） | MistakeReviewBff.Shared、MistakeUploadBff.Shared |
+| Ruoyu.Study.MistakeBff.HttpClients | `src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.HttpClients` | Mistake / Student HTTP Client（集中定义 DTO + HttpClient，避免重复） | MistakeReviewBff.Shared、MistakeUploadBff.Shared |
 | Ruoyu.Study.MistakeReviewBff.Shared | `src/services/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared` | 教师端错题审核/查看 BFF Controller + ISubjectResolver + DTO（11 端点） | teacher_portal、assistant_portal |
 | Ruoyu.Study.MistakeUploadBff.Shared | `src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared` | 学生端错题上传 BFF Controller + DTO + Mappings（12 端点） | user_portal、assistant_portal |
 

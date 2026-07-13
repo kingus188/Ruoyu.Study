@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace Ruoyu.Study.MistakeBff.GrpcClients;
+namespace Ruoyu.Study.MistakeBff.HttpClients;
 
 // ===== DTOs matching student service HTTP response payload (the "data" portion) =====
 

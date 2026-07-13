@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Moq;
 using Ruoyu.Study.Bff.Shared.TestHost.TestInfrastructure;
-using Ruoyu.Study.MistakeBff.GrpcClients;
+using Ruoyu.Study.MistakeBff.HttpClients;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;

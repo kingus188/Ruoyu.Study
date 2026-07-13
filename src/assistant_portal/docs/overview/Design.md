@@ -90,7 +90,7 @@ Assistant Portal 同时引用两个 BFF 共享库以复用教师端审核/查看
 |--------|------|------------|
 | `Ruoyu.Study.MistakeReviewBff.Shared` | MistakeReviewController（11 端点：审核/查看/重分析/退回）+ ISubjectResolver + DTO | teacher_portal |
 | `Ruoyu.Study.MistakeUploadBff.Shared` | ImageUploadController（4 端点）+ UploadRecordController（8 端点）+ DTO + Mappings | user_portal |
-| `Ruoyu.Study.MistakeBff.GrpcClients` | Mistake / Student gRPC Client 生成（集中生成避免两个 BFF 共享库重复定义类型） | 新建 |
+| `Ruoyu.Study.MistakeBff.HttpClients` | Mistake / Student gRPC Client 生成（集中生成避免两个 BFF 共享库重复定义类型） | 新建 |
 
 详细共享库设计见 [modules/Mistake/Design.md](../modules/Mistake/Design.md)。
 

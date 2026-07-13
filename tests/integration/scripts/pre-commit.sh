@@ -109,7 +109,7 @@ SOLUTIONS=(
     "src/services/ruoyu.mistake/src/Ruoyu.Study.Mistake.sln"
     "src/services/ruoyu.questionBank/src/Ruoyu.Study.QuestionBank.sln"
     "src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln"
-    "src/services/ruoyu.vocabulary/src/Ruoyu.Study.Grpc.Vocabulary.sln"
+    "src/services/ruoyu.vocabulary/src/Ruoyu.Study.Vocabulary.sln"
     "src/services/ruoyu.doclibrary/src/Ruoyu.Study.DocLibrary.sln"
     "src/admin_portal/backend/AdminPortal.sln"
     "src/user_portal/backend/UserPortal.sln"

@@ -16,7 +16,7 @@ Assistant Portal 是面向系统对外助教的门户服务，承接助教认证
 
 助教端与教师端、学生端共用的 BFF 共享库逻辑文档统一在 ruoyu.common：
 
-- [BFF 共享库文档](../../services/ruoyu.common/docs/bff-shared/README.md) — MistakeReviewBff.Shared / MistakeUploadBff.Shared / MistakeBff.GrpcClients 的端点清单、设计、UT 策略
+- [BFF 共享库文档](../../services/ruoyu.common/docs/bff-shared/README.md) — MistakeReviewBff.Shared / MistakeUploadBff.Shared / MistakeBff.HttpClients 的端点清单、设计、UT 策略
 
 各模块文档只记录助教侧特有逻辑，引用 common 路径。
 

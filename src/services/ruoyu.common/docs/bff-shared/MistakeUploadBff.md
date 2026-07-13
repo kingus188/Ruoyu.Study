@@ -86,6 +86,6 @@
 
 ## 依赖
 
-- `Ruoyu.Study.MistakeBff.GrpcClients`（Mistake HTTP Client `IMistakeHttpClient` + Student HTTP Client `IStudentHttpClient`）
+- `Ruoyu.Study.MistakeBff.HttpClients`（Mistake HTTP Client `IMistakeHttpClient` + Student HTTP Client `IStudentHttpClient`）
 - `Ruoyu.Study.Common`（共享常量、OSS 服务）
 - ASP.NET Core（Controller 基础设施、MemoryCache、FormOptions）

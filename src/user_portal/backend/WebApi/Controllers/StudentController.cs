@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using Ruoyu.Study.MistakeBff.GrpcClients;
+using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.MistakeUploadBff.Shared.Models;
 
 namespace WebApi.Controllers;

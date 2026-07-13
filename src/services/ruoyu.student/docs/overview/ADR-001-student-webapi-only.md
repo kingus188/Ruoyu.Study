@@ -29,7 +29,7 @@ ruoyu.student 服务当前是**纯 gRPC 服务**：
 | C3 | **proto 生成的 DTO 迁移为 C# record/class**，放在 Domain.Models 或 Service.Dtos 中。|
 | C4 | **proto 枚举（Grade / UploadStatus）迁移为 C# 枚举**，放在 Domain.Models 中（如已有则复用）。|
 | C5 | **mistake→student 的 3 个 gRPC 调用改为 HTTP**（CreateReturnedRecord / GetProcessingUploadRecords / RemoveProcessedImages）。|
-| C6 | **4 个共享 BFF 库从 gRPC client 改为 HTTP client**（MistakeBff.GrpcClients 删除 proto，改用 HttpClient）。|
+| C6 | **4 个共享 BFF 库从 gRPC client 改为 HTTP client**（MistakeBff.HttpClients 删除 proto，改用 HttpClient）。|
 | C7 | **4 个 portal 的 gRPC client 注册改为 HttpClient 注册**。|
 | C8 | **不补充 JWT 认证**，鉴权仍在 BFF 层。|
 | C9 | **gRPC 下线后**：`AddGrpc()` / `MapGrpcService<>()` 移除；`student.proto` 删除；端口 5005 下线；Contract 项目删除。|
@@ -56,7 +56,7 @@ ruoyu.student 服务当前是**纯 gRPC 服务**：
 | teacher_portal | gRPC client → HttpClient（共享库）|
 | assistant_portal | gRPC client → HttpClient（共享库）|
 | admin_portal | gRPC client → HttpClient（5 个本地 Controller）|
-| MistakeBff.GrpcClients | 删除 proto 编译，改为纯 DTO 共享库或删除 |
+| MistakeBff.HttpClients | 删除 proto 编译，改为纯 DTO 共享库或删除 |
 | MistakeReviewBff.Shared | gRPC client → HttpClient |
 | MistakeUploadBff.Shared | gRPC client → HttpClient |
 | PortalAuthBff.Shared | gRPC client → HttpClient |

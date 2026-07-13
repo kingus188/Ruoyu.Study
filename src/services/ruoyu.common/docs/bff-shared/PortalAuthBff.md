@@ -66,7 +66,7 @@ src/services/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/
 ## 依赖关系
 
 - 引用 `Ruoyu.Study.Common`（基础常量、OSS 服务）
-- 引用 `Ruoyu.Study.MistakeBff.GrpcClients`（StudentLearningGrpcServiceClient）
+- 引用 `Ruoyu.Study.MistakeBff.HttpClients`（StudentLearningGrpcServiceClient）
 - 引用 `Ruoyu.Study.Student.Contract.Protos`（学生 gRPC proto）
 - 不引用任何 Portal 主项目（避免循环依赖）
 
