@@ -56,12 +56,12 @@ echo ""
 # ---------- Section A: Container status ----------
 echo "### A. Container Status"
 echo ""
-docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" | grep -E "ruoyu|NAMES"
-CONTAINER_COUNT=$(docker ps -q --filter 'name=ruoyu-' | wc -l)
+docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" | grep -E "ruoyu|doc-converter|NAMES"
+CONTAINER_COUNT=$(docker ps -q --filter 'name=ruoyu-' --filter 'name=doc-converter' | wc -l)
 echo ""
-echo "Total ruoyu containers: $CONTAINER_COUNT"
-if [ "$CONTAINER_COUNT" -lt 18 ]; then
-    echo "WARNING: Expected at least 18 containers, got $CONTAINER_COUNT"
+echo "Total containers (ruoyu + doc-converter): $CONTAINER_COUNT"
+if [ "$CONTAINER_COUNT" -lt 19 ]; then
+    echo "WARNING: Expected at least 19 containers (18 ruoyu + 1 doc-converter), got $CONTAINER_COUNT"
 fi
 echo ""
 
@@ -69,7 +69,7 @@ echo ""
 echo "### B. Host-Reachable Port Health"
 echo ""
 HOST_PASS=true
-for port in 5002 5012 8500 9200 8333 10901 8001 8002 8003; do
+for port in 5002 5012 5050 8500 9200 8333 10901 8001 8002 8003; do
     code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://localhost:$port/" 2>/dev/null || echo "000")
     echo "  localhost:$port/ -> HTTP $code"
     # 8333 是 SeaweedFS S3 协议端口：任何纯 0 响应（000、000000 等）都视为端口可达（PASS）
@@ -112,7 +112,8 @@ echo ""
 INTERNAL_PASS=true
 for svc in "ruoyu-student:5005" "ruoyu-mistake:5007" "ruoyu-homework:5009" \
            "ruoyu-questionbank:5007" "ruoyu-vocabulary:5008" \
-           "ruoyu-user-api:5003" "ruoyu-teacher-api:5004" "ruoyu-assistant-api:5021"; do
+           "ruoyu-user-api:5003" "ruoyu-teacher-api:5004" "ruoyu-assistant-api:5021" \
+           "doc-converter:5050"; do
     name="${svc%%:*}"
     port="${svc##*:}"
     code=$(docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \
@@ -453,8 +454,8 @@ else
 fi
 echo ""
 
-# ---------- T10: DocLibrary + OpenSearch Index ----------
-echo "### T10: DocLibrary Health + OpenSearch Index"
+# ---------- T10: DocLibrary + OpenSearch Index + doc-converter ----------
+echo "### T10: DocLibrary Health + OpenSearch Index + doc-converter"
 echo ""
 T10_PASS=true
 T10_DETAIL=""
@@ -479,11 +480,31 @@ if [ "$T10_IDX_COUNT" -ge 0 ]; then
 else
     T10_PASS=false
 fi
+echo ""
+
+echo "--- T10.3: doc-converter health (LibreOffice availability) ---"
+T10_DC_HEALTH=$(curl -s --max-time 5 http://localhost:5050/health 2>/dev/null)
+echo "  doc-converter /health: $(echo "$T10_DC_HEALTH" | head -c 200)"
+T10_DC_STATUS=$(echo "$T10_DC_HEALTH" | python3 -c "import sys,json;print(json.load(sys.stdin).get('status',''))" 2>/dev/null)
+T10_DC_LO=$(echo "$T10_DC_HEALTH" | python3 -c "import sys,json;print(json.load(sys.stdin).get('libreoffice',''))" 2>/dev/null)
+T10_DETAIL="${T10_DETAIL}docConverter=$T10_DC_STATUS,libreoffice=$T10_DC_LO; "
+if [ "$T10_DC_STATUS" != "ok" ]; then T10_PASS=false; fi
+echo ""
+
+echo "--- T10.4: Consul KV contains FileConversion config ---"
+T10_KV=$(curl -s --max-time 5 -H "X-Consul-Token: ${CONSUL_TOKEN:-}" "http://localhost:8500/v1/kv/config/ruoyu/service-endpoints.json?raw" 2>/dev/null)
+T10_FC_URL=$(echo "$T10_KV" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('FileConversion',{}).get('BaseUrl',''))" 2>/dev/null)
+echo "  Consul FileConversion.BaseUrl: $T10_FC_URL"
+T10_DETAIL="${T10_DETAIL}consulFileConversion=$T10_FC_URL; "
+if [ -z "$T10_FC_URL" ]; then
+    T10_PASS=false
+    T10_DETAIL="${T10_DETAIL}consulMissing=FAIL; "
+fi
 
 if [ "$T10_PASS" = "true" ]; then
-    record_result "T10. DocLibrary+OS" "PASS" "$T10_DETAIL"
+    record_result "T10. DocLibrary+OS+docConv" "PASS" "$T10_DETAIL"
 else
-    record_result "T10. DocLibrary+OS" "FAIL" "$T10_DETAIL"
+    record_result "T10. DocLibrary+OS+docConv" "FAIL" "$T10_DETAIL"
 fi
 echo ""
 

@@ -63,12 +63,14 @@ bash docs/deploy-test/scripts/run-all-tests.sh
 
 | 现有脚本 | 位置 | 作用 |
 |---------|------|------|
-| `00-all.build.sh` | `script/build-script/` | 按编号顺序构建所有镜像 |
+| `00-all.build.sh` | `script/build-script/` | 按编号顺序构建所有镜像（含 01b-doc-converter） |
+| `01b-doc-converter.build.sh` | `script/build-script/` | doc-converter 基础服务（委托 `src/foundation/doc-converter/build.sh`） |
 | `01-postgres/start.sh` | `script/env-script/` | PostgreSQL（基础设施，需提前启动） |
 | `02-seaweedfs/start.sh` | `script/env-script/` | SeaweedFS（基础设施） |
 | `03-opensearch/start.sh` | `script/env-script/` | OpenSearch（基础设施） |
 | `06-consul/start.sh` | `script/env-script/` | Consul（基础设施） |
 | `QuantumZhou.Identity/start.sh` | `src/services/` | Identity 服务 |
+| `doc-converter/start.sh` | `src/foundation/` | doc-converter 基础服务（DocLibrary 依赖，必须在 DocLibrary 之前启动） |
 | `ruoyu.student/start.sh` | `src/services/` | Student 服务 |
 | `ruoyu.mistake/start.sh` | `src/services/` | Mistake 服务 |
 | `ruoyu.homework/start.sh` | `src/services/` | Homework 服务 |

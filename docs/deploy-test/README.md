@@ -31,8 +31,8 @@
 
 | 脚本 | 作用 |
 |------|------|
-| [scripts/rebuild-and-test.sh](./scripts/rebuild-and-test.sh) | **一键重建镜像+启动+测试**（推荐） |
-| [scripts/run-all-tests.sh](./scripts/run-all-tests.sh) | 主测试脚本：健康检查 + T1-T7 |
+| [scripts/rebuild-and-test.sh](./scripts/rebuild-and-test.sh) | **一键重建镜像+启动+测试**（推荐，含 doc-converter） |
+| [scripts/run-all-tests.sh](./scripts/run-all-tests.sh) | 主测试脚本：健康检查 + T1-T10（含 doc-converter 健康检查） |
 
 > 所有服务在启动时会通过 `DatabaseInitializer` 自动建表/迁移，无需额外的初始化脚本（已删除 `init-db-tables.sh`）。
 
@@ -80,6 +80,7 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 | 维度 | 覆盖点 |
 |------|--------|
 | 基础设施 | PostgreSQL / SeaweedFS / OpenSearch / Consul |
+| 基础服务 | doc-converter (FastAPI + LibreOffice) / Consul KV FileConversion 配置注入 |
 | 认证 | Identity 密码登录 + SMS 旁路码登录（admin/学生/教师） |
 | 认证深度 | T8: Refresh Token 轮换 + 旧 token 失效验证 |
 | BFF 链路 | Admin Portal → Identity / Student / Mistake |
@@ -88,7 +89,7 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 | 微服务冒烟 | Student / Mistake / Homework / QuestionBank / Vocabulary / DocLibrary |
 | 对象存储 | SeaweedFS S3 端口可达性 |
 | 搜索后端 | OpenSearch 集群健康 + T10: 索引列表 |
-| UT 盲区覆盖 | T8/T9/T10 针对无 UT 的 RefreshTokenService / BFF 代理 / DocLibrary 流水线做集成测试 |
+| UT 盲区覆盖 | T8/T9/T10 针对无 UT 的 RefreshTokenService / BFF 代理 / DocLibrary 流水线 / doc-converter 做集成测试 |
 
 ## 测试账号
 

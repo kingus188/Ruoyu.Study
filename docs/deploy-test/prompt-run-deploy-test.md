@@ -1,7 +1,7 @@
 # 启动远程部署联调测试的 Agent Prompt
 
 > **使用方法**：将下方"Prompt 正文"整段 copy 给 Agent（如 Trae / Claude Code），并填入 SSH 连接信息。
-> Agent 会自动完成：SSH 连接 → 重建所有镜像 → 启动服务 → 跑 T1-T7 联调测试 → 生成报告。
+> Agent 会自动完成：SSH 连接 → 重建所有镜像 → 启动服务 → 跑 T1-T10 联调测试 → 生成报告。
 
 ---
 
@@ -26,7 +26,7 @@
    - 阶段 2：**重建所有服务 Docker 镜像**（调用 `script/build-script/00-all.build.sh`）
    - 阶段 3：启动所有微服务容器（调用各 `start.sh`，按依赖顺序）
    - 阶段 4：健康检查与服务发现验证
-   - 联调测试：用例 T1-T7（详见 `docs/deploy-test/02-test-cases.md`）
+   - 联调测试：用例 T1-T10（详见 `docs/deploy-test/02-test-cases.md`）
    - 输出 Markdown 报告到 `/mnt/data1/deployment-report.md`
 
 ### 推荐执行方式

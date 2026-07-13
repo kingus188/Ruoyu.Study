@@ -9,5 +9,10 @@
   "StudentService": {
     "__comment": "Shared HTTP endpoint consumed by mistake polling/review and portal downstream calls.",
     "Url": "http://ruoyu-student:5005"
+  },
+  "FileConversion": {
+    "__comment": "doc-converter base service endpoint. Consumed by doclibrary for non-PDF to PDF conversion.",
+    "BaseUrl": "http://doc-converter:5050",
+    "TimeoutSeconds": 120
   }
 }

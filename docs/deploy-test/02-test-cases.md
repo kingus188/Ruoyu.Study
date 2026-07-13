@@ -276,9 +276,9 @@
 
 ---
 
-## T10：DocLibrary 文档上传 + OpenSearch 索引验证
+## T10：DocLibrary 文档上传 + OpenSearch 索引 + doc-converter 验证
 
-**目标**：验证 DocLibrary 的文档上传与搜索链路（覆盖 `DocumentAnalysisService` / `MinerUFileParseWorker` 未测的解析流水线）。
+**目标**：验证 DocLibrary 的文档上传与搜索链路（覆盖 `DocumentAnalysisService` / `MinerUFileParseWorker` 未测的解析流水线），并验证 doc-converter 基础服务可用性及 Consul KV 配置注入。
 
 ### T10.1 DocLibrary 健康检查（含依赖状态）
 
@@ -295,6 +295,28 @@
 | 请求 | `GET http://localhost:9200/_cat/indices?v` |
 | 预期 | HTTP 200，返回索引列表文本 |
 | 断言 | 至少存在一个 doclibrary 相关索引（或返回空列表但无错误） |
+
+### T10.3 doc-converter 健康检查（含 LibreOffice 状态）
+
+| 项目 | 内容 |
+|------|------|
+| 前置 | doc-converter 容器已启动（`rebuild-and-test.sh` Phase 3.2） |
+| 请求 | `GET http://localhost:5050/health` |
+| 预期 | HTTP 200，JSON 包含 `"status":"ok"` 和 `"libreoffice":"available"` |
+| 断言 | `status` = `ok`；`libreoffice` = `available` |
+| 失败排查 | LibreOffice 未安装 → 检查 Dockerfile 是否包含 `libreoffice-writer/impress/calc` |
+
+### T10.4 Consul KV FileConversion 配置验证
+
+| 项目 | 内容 |
+|------|------|
+| 前置 | Consul 已启动，`service-endpoints.json` 已注入 KV |
+| 请求 | `GET http://localhost:8500/v1/kv/config/ruoyu/service-endpoints.json?raw` (带 X-Consul-Token) |
+| 预期 | JSON 中包含 `FileConversion.BaseUrl = http://doc-converter:5050` |
+| 断言 | `FileConversion.BaseUrl` 非空且指向 `doc-converter` 容器 |
+| 失败排查 | 空 → Consul start.sh 未重新注入 KV（需重启 Consul 或手动 curl PUT） |
+
+**架构说明**：DocLibrary 启动时通过 `AddRuoyuConsulConfiguration` 从 Consul KV 读取 `FileConversion:BaseUrl`，覆盖 `appsettings.json` 的默认值。这样 doc-converter 的地址由 Consul 集中管理，部署时可灵活调整。
 
 ---
 

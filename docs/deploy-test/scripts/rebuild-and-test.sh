@@ -101,6 +101,7 @@ BUSINESS_CONTAINERS=(
     ruoyu-user-api ruoyu-teacher-api ruoyu-assistant-api
     ruoyu-vocabulary ruoyu-doclibrary ruoyu-questionbank
     ruoyu-homework ruoyu-mistake ruoyu-student ruoyu-identity
+    doc-converter
 )
 for c in "${BUSINESS_CONTAINERS[@]}"; do
     docker stop "$c" 2>/dev/null || true
@@ -144,8 +145,22 @@ else
 fi
 echo ""
 
-# 3.2 Student/Mistake/Homework/QuestionBank/Vocabulary/DocLibrary
-echo "--- 3.2 启动微服务 ---"
+# 3.2 doc-converter（基础服务，DocLibrary 依赖它，必须在 DocLibrary 之前启动）
+echo "--- 3.2 启动 doc-converter ---"
+bash "$REPO_ROOT/src/foundation/doc-converter/start.sh" &
+DOC_CONV_PID=$!
+sleep 8
+kill $DOC_CONV_PID 2>/dev/null || true  # 杀掉 docker logs -f
+if docker ps --filter "name=^/doc-converter$" --filter "status=running" | grep -q doc-converter; then
+    echo "  [OK] doc-converter running"
+else
+    echo "  [WARN] doc-converter not running (DocLibrary PDF conversion will fail)"
+    docker logs --tail 20 doc-converter 2>&1
+fi
+echo ""
+
+# 3.3 Student/Mistake/Homework/QuestionBank/Vocabulary/DocLibrary
+echo "--- 3.3 启动微服务 ---"
 MICROSERVICES=(
     "src/services/ruoyu.student/start.sh"
     "src/services/ruoyu.mistake/start.sh"
@@ -164,8 +179,8 @@ for script in "${MICROSERVICES[@]}"; do
 done
 echo ""
 
-# 3.3 BFF 门户后端 API
-echo "--- 3.3 启动 BFF 门户后端 API ---"
+# 3.4 BFF 门户后端 API
+echo "--- 3.4 启动 BFF 门户后端 API ---"
 BFF_APIS=(
     "src/teacher_portal/start-api.sh"
     "src/user_portal/start-api.sh"
@@ -182,8 +197,8 @@ for script in "${BFF_APIS[@]}"; do
 done
 echo ""
 
-# 3.4 BFF 门户前端
-echo "--- 3.4 启动 BFF 门户前端 ---"
+# 3.5 BFF 门户前端
+echo "--- 3.5 启动 BFF 门户前端 ---"
 BFF_WEBS=(
     "src/teacher_portal/start-web.sh"
     "src/user_portal/start-web.sh"
@@ -199,25 +214,25 @@ for script in "${BFF_WEBS[@]}"; do
 done
 echo ""
 
-# 3.5 等待服务就绪
-echo "--- 3.5 等待服务就绪（15 秒）---"
+# 3.6 等待服务就绪
+echo "--- 3.6 等待服务就绪（15 秒）---"
 sleep 15
 
-# 3.6 容器状态总览
+# 3.7 容器状态总览
 echo ""
-echo "--- 3.6 容器状态总览 ---"
-docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" | grep -E "ruoyu|NAMES"
-CONTAINER_COUNT=$(docker ps -q --filter 'name=ruoyu-' | wc -l)
+echo "--- 3.7 容器状态总览 ---"
+docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" | grep -E "ruoyu|doc-converter|NAMES"
+CONTAINER_COUNT=$(docker ps -q --filter 'name=ruoyu-' --filter 'name=doc-converter' | wc -l)
 echo ""
-echo "  Total ruoyu containers: $CONTAINER_COUNT"
-if [ "$CONTAINER_COUNT" -lt 18 ]; then
-    echo "  [WARN] Expected at least 18 containers, got $CONTAINER_COUNT"
+echo "  Total containers (ruoyu + doc-converter): $CONTAINER_COUNT"
+if [ "$CONTAINER_COUNT" -lt 19 ]; then
+    echo "  [WARN] Expected at least 19 containers (18 ruoyu + 1 doc-converter), got $CONTAINER_COUNT"
     echo "         检查未启动的容器日志：docker logs <name>"
 fi
 echo ""
 
 # ---------- Phase 4: 联调测试 ----------
-echo "### Phase 4: 联调测试（T1-T7）"
+echo "### Phase 4: 联调测试（T1-T10）"
 echo ""
 echo "  调用：bash docs/deploy-test/scripts/run-all-tests.sh"
 bash "$SCRIPT_DIR/run-all-tests.sh"
