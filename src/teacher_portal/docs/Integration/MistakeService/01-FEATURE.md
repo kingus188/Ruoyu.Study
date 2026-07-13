@@ -8,14 +8,14 @@
 
 | 接口 | 方向 | 类型 | 用途 |
 |------|------|------|------|
-| MistakeGrpcService.GetPendingReviewUploads | 出 | gRPC | 获取待审核上传记录列表 |
-| MistakeGrpcService.GetMistakeItemsByUpload | 出 | gRPC | 获取上传记录下的错题条目 |
-| MistakeGrpcService.GetMistakeItem | 出 | gRPC | 获取单条错题详情 |
-| MistakeGrpcService.GetMistakeItemList | 出 | gRPC | 获取学生错题列表 |
-| MistakeGrpcService.ReviewMistakeItem | 出 | gRPC | 审核错题条目（确认/退回） |
-| MistakeGrpcService.DeleteMistakeItem | 出 | gRPC | 删除错题条目 |
-| MistakeGrpcService.AddMistakeItem | 出 | gRPC | 添加错题条目 |
-| MistakeGrpcService.CompleteUploadReview | 出 | gRPC | 完成上传记录的审核 |
+| IMistakeHttpClient.GetPendingReviewUploadsAsync | 出 | HTTP | 获取待审核上传记录列表 |
+| IMistakeHttpClient.GetMistakeItemsByUploadAsync | 出 | HTTP | 获取上传记录下的错题条目 |
+| IMistakeHttpClient.GetMistakeItemAsync | 出 | HTTP | 获取单条错题详情 |
+| IMistakeHttpClient.GetMistakeItemListAsync | 出 | HTTP | 获取学生错题列表 |
+| IMistakeHttpClient.ReviewMistakeItemAsync | 出 | HTTP | 审核错题条目（确认/退回） |
+| IMistakeHttpClient.DeleteMistakeItemAsync | 出 | HTTP | 删除错题条目 |
+| IMistakeHttpClient.AddMistakeItemAsync | 出 | HTTP | 添加错题条目 |
+| IMistakeHttpClient.CompleteUploadReviewAsync | 出 | HTTP | 完成上传记录的审核 |
 
 ## 失败语义
 
@@ -28,7 +28,7 @@
 
 | 配置项 | 说明 |
 |--------|------|
-| MistakeService:GrpcUrl | gRPC 地址（默认 localhost:5006） |
+| MistakeService:BaseUrl | HTTP 地址（默认 localhost:5007） |
 
 ## 文档索引
 

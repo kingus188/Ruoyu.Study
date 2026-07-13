@@ -65,7 +65,7 @@
   - `Loki:Uri`
 - `config/ruoyu/service-endpoints.json`
   - `IdentityService:*`
-  - `StudentService:GrpcUrl`
+  - `StudentService:Url`
 - `config/ruoyu/serilog.json`
   - `Serilog:MinimumLevel:*`
 

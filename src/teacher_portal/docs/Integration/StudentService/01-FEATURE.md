@@ -8,11 +8,11 @@
 
 | 接口 | 方向 | 类型 | 用途 |
 |------|------|------|------|
-| StudentManagementGrpcService.GetStudentsByIdentityAccountId | 出 | gRPC | 获取教师关联的学生列表 |
-| StudentManagementGrpcService.SetDefaultStudent | 出 | gRPC | 设置默认学生 |
-| StudentLearningGrpcService.MarkUploadRecordAsReturned | 出 | gRPC | 退回后标记上传记录为已退回 |
-| StudentLearningGrpcService.RemoveImagesFromRecord | 出 | gRPC | 确认审核后移除已处理图片 |
-| StudentLearningGrpcService.DeleteUploadRecordAfterReview | 出 | gRPC | 审核完成后删除上传记录 |
+| IStudentHttpClient.GetStudentsByIdentityAccountIdAsync | 出 | HTTP | 获取教师关联的学生列表 |
+| IStudentHttpClient.SetDefaultStudentAsync | 出 | HTTP | 设置默认学生 |
+| IStudentHttpClient.MarkUploadRecordAsReturnedAsync | 出 | HTTP | 退回后标记上传记录为已退回 |
+| IStudentHttpClient.RemoveImagesFromRecordAsync | 出 | HTTP | 确认审核后移除已处理图片 |
+| IStudentHttpClient.DeleteUploadRecordAfterReviewAsync | 出 | HTTP | 审核完成后删除上传记录 |
 
 ## 失败语义
 
@@ -26,7 +26,7 @@
 
 | 配置项 | 说明 |
 |--------|------|
-| StudentService:GrpcUrl | gRPC 地址（默认 localhost:5005） |
+| StudentService:Url | HTTP 地址（默认 localhost:5005） |
 
 ## 文档索引
 

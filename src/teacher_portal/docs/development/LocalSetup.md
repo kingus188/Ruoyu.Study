@@ -27,8 +27,8 @@ dotnet restore backend/TeacherWebApi.csproj
 | IdentityService:Authority | Identity Service HTTP 地址 | `http://localhost:5002` |
 | IdentityService:AppId | Teacher Portal 在 Identity 注册的 AppId | 空 |
 | IdentityService:AppSecret | Teacher Portal 在 Identity 注册的 AppSecret | 空 |
-| StudentService:GrpcUrl | Student Service gRPC 地址 | `http://localhost:5005` |
-| MistakeService:GrpcUrl | Mistake Service gRPC 地址 | `http://localhost:5006` |
+| StudentService:Url | Student Service HTTP 地址 | `http://localhost:5005` |
+| MistakeService:BaseUrl | Mistake Service HTTP 地址 | `http://localhost:5007` |
 
 ### 可选配置项
 
@@ -60,7 +60,7 @@ dotnet ef database update
 
 Teacher Portal 依赖以下服务运行：
 - Identity Service (端口 5002，HTTP/OIDC)
-- Student Service (端口 5005)
-- Mistake Service (端口 5006)
+- Student Service (端口 5005，HTTP)
+- Mistake Service (端口 5007，HTTP)
 
 如需完整启动所有服务，参考项目根目录的 `start-all.sh` 脚本。

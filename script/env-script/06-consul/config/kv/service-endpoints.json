@@ -7,7 +7,7 @@
     "RequireHttpsMetadata": false
   },
   "StudentService": {
-    "__comment": "Shared gRPC endpoint consumed by mistake polling and review flow.",
-    "GrpcUrl": "http://ruoyu-student:5005"
+    "__comment": "Shared HTTP endpoint consumed by mistake polling/review and portal downstream calls.",
+    "Url": "http://ruoyu-student:5005"
   }
 }

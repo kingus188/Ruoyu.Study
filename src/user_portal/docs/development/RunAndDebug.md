@@ -14,9 +14,9 @@ dotnet run
 | 环境变量 | 示例 | 说明 |
 |----------|------|------|
 | ASPNETCORE_ENVIRONMENT | Development | 运行环境 |
-| IdentityService__GrpcUrl | http://identity:5001 | Identity gRPC 地址 |
-| StudentService__GrpcUrl | http://student:5005 | Student gRPC 地址 |
-| MistakeService__GrpcUrl | http://mistake:5006 | Mistake gRPC 地址 |
+| IdentityService__Authority | http://localhost:5002 | Identity HTTP 认证地址 |
+| StudentService__Url | http://localhost:5005 | Student Service HTTP 地址 |
+| MistakeService__BaseUrl | http://localhost:5007 | Mistake Service HTTP 地址 |
 
 > 环境变量使用 `__`（双下划线）替代 JSON 中的 `:` 分隔层级。
 
@@ -64,10 +64,9 @@ dotnet test
 
 | 组件 | 说明 |
 |------|------|
-| CustomWebApplicationFactory | 替换所有 gRPC 客户端为 Mock |
+| CustomWebApplicationFactory | 替换所有 HTTP 客户端为 Mock |
 | TestAuthHandler | 自定义认证处理器，解析 Bearer Token 中的 Claims |
 | TestBase | 测试基类，提供 HttpClient 和 JWT Token 生成 |
-| GrpcMockHelper | 创建 `AsyncUnaryCall<T>` 包装 Mock 返回值 |
 
 ### 测试中模拟认证
 
@@ -82,8 +81,8 @@ Client.DefaultRequestHeaders.Authorization =
 
 | 问题 | 原因 | 解决 |
 |------|------|------|
-| 启动报 gRPC 连接失败 | 下游服务未启动 | 先启动 Identity/Student/Mistake 服务 |
-| 图片上传 400 | Student Service 不可用 | 确保 Student Service 在 5005 端口运行（OSS 通过 gRPC 代理访问） |
+| 启动报 HTTP 连接失败 | 下游服务未启动 | 先启动 Identity/Student/Mistake 服务 |
+| 图片上传 400 | Student Service 不可用 | 确保 Student Service 在 5005 端口运行（OSS 通过 HTTP 代理访问） |
 | Swagger 不可访问 | 非 Development 环境 | 确认 ASPNETCORE_ENVIRONMENT=Development |
 | CORS 错误 | 前端源不在白名单 | 检查 appsettings.json 的 Cors:AllowedOrigins |
 | JWT 验证失败 | Authority 不可达 | 确保 Identity Service 在 5002 端口运行 |

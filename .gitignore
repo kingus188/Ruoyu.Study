@@ -62,6 +62,9 @@ yarn-error.log*
 !.agent/
 !.agent/**
 
+# Trae IDE temporary scratch files (not versioned)
+.trae/tmp/
+
 # Windows null device artifact (Git Bash treats "nul" as regular file)
 nul
 
