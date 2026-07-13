@@ -137,7 +137,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 | OpenSearch | :9200 | 全文检索 |
 | Loki 3.7 | :3100 | 日志聚合（Identity 服务经 Serilog GrafanaLoki Sink 推送；单实例部署，详见 `script/env-script/04-loki/Configuration.md`） |
 | Grafana | :3000 | 日志可视化（admin/admin，自动配置 Loki 数据源） |
-| Jenkins 2.568.1 LTS | :8080 / :50000 | CI/CD（Web UI :8080，JNLP agents :50000；启动脚本 `script/env-script/07-jenkins/start.sh`，须复制到代码库外执行） |
+| Jenkins 2.568.1 LTS | :8080 / :50000 | CI/CD（Web UI :8080，JNLP agents :50000；启动脚本 `script/env-script/07-jenkins/start.sh`，须复制到代码库外执行。容器挂载宿主机 `/var/run/docker.sock` 与仓库目录（只读），并通过 `--group-add <host docker gid>` 让容器内 jenkins 用户可操作宿主 Docker） |
 
 ## 端口分配总表
 
