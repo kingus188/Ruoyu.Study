@@ -1,15 +1,18 @@
-# Custom Jenkins image with Docker CLI pre-installed.
+# Custom Jenkins image with Docker CLI and Pipeline plugins pre-installed.
 #
-# The official jenkins/jenkins:lts image does NOT include the docker CLI.
-# Jenkins Pipelines need to call `docker` to build images and run containers
-# against the host Docker daemon (via bind-mounted /var/run/docker.sock).
+# The official jenkins/jenkins:lts image does NOT include:
+#   - the docker CLI binary  (needed to build/run containers on the host daemon)
+#   - the Workflow (Pipeline) plugin suite  (needed for flow-definition jobs)
 #
-# We install only docker-ce-cli (not the full docker engine) from Docker's
-# apt repository. The host lib bind-mount approach was rejected
-# because mounting /usr/lib/x86_64-linux-gnu overwrites the Jenkins image's
-# fontconfig, causing "Fontconfig head is null" at startup.
+# This Dockerfile installs both:
+#   1. docker-ce-cli from Aliyun's Docker CE apt mirror
+#   2. Pipeline plugins (workflow-aggregator + git + JCasC) via jenkins-plugin-cli
 #
-# Chinese mirrors (Aliyun) are used for both Debian apt and Docker CE apt
+# The host lib bind-mount approach was rejected because mounting
+# /usr/lib/x86_64-linux-gnu overwrites the Jenkins image's fontconfig,
+# causing "Fontconfig head is null" at startup.
+#
+# Chinese mirrors (Aliyun) are used for Debian apt and Docker CE apt
 # repositories to accelerate downloads inside China.
 #
 # Build:  docker build -t ruoyu-jenkins:custom script/env-script/07-jenkins/
@@ -44,5 +47,12 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         docker-ce-cli \
     && rm -rf /var/lib/apt/lists/*
+
+# Pre-install Pipeline plugins via jenkins-plugin-cli.
+# The base jenkins/jenkins:lts image does NOT include the Workflow (Pipeline)
+# suite, so flow-definition jobs fail with CannotResolveClassException.
+# The plugins.txt file lists the plugins (one "name:version" per line).
+COPY plugins.txt /usr/share/jenkins/ref/plugins.txt
+RUN jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
 
 USER jenkins
