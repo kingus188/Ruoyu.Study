@@ -137,6 +137,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 | OpenSearch | :9200 | 全文检索 |
 | Loki 3.7 | :3100 | 日志聚合（Identity 服务经 Serilog GrafanaLoki Sink 推送；单实例部署，详见 `script/env-script/04-loki/Configuration.md`） |
 | Grafana | :3000 | 日志可视化（admin/admin，自动配置 Loki 数据源） |
+| Jenkins 2.568.1 LTS | :8080 / :50000 | CI/CD（Web UI :8080，JNLP agents :50000；启动脚本 `script/env-script/07-jenkins/start.sh`，须复制到代码库外执行） |
 
 ## 端口分配总表
 
@@ -162,6 +163,8 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 | 9200 | OpenSearch | HTTP | 内部 |
 | 3100 | Loki | HTTP | 内部（防火墙对外屏蔽） |
 | 3000 | Grafana | HTTP | 对外（admin/admin） |
+| 8080 | Jenkins Web UI | HTTP | 对外 |
+| 50000 | Jenkins JNLP agents | TCP | 内部 |
 | 9333 | SeaweedFS Master | HTTP | 内部 |
 | 20100 | Vocabulary | HTTP | 内部 |
 
@@ -217,7 +220,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 所有服务通过 Docker 容器部署在 `ruoyu-net` 桥接网络中，服务间通过容器名解析通信。
 
 部署脚本组织在 `script/` 目录下：
-- `script/env-script/` — 基础设施启动（PostgreSQL、Redis、SeaweedFS、OpenSearch、Loki、Grafana），Loki 部署说明见 `script/env-script/04-loki/Configuration.md`
+- `script/env-script/` — 基础设施启动（PostgreSQL、Redis、SeaweedFS、OpenSearch、Loki、Grafana、Consul、Jenkins），Loki 部署说明见 `script/env-script/04-loki/Configuration.md`
 - `script/build-script/` — 各服务 Docker 构建脚本（Dockerfile 已移至各项目 `deploy/` 目录）
 
 部署顺序：基础设施 → 微服务 → Portal。
