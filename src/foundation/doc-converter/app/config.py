@@ -12,6 +12,7 @@ class Settings:
     max_concurrency: int
     conversion_timeout: int
     libreoffice_path: str
+    loki_uri: str
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -21,6 +22,7 @@ class Settings:
             max_concurrency=int(os.environ.get("MAX_CONCURRENCY", "3")),
             conversion_timeout=int(os.environ.get("CONVERSION_TIMEOUT", "60")),
             libreoffice_path=os.environ.get("LIBREOFFICE_PATH", ""),
+            loki_uri=os.environ.get("LOKI_URI", ""),
         )
 
 

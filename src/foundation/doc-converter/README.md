@@ -58,6 +58,15 @@ curl -X POST http://localhost:5050/convert \
 | `MAX_CONCURRENCY` | `3` | 最大并发转换数 |
 | `CONVERSION_TIMEOUT` | `60` | 单次转换超时（秒） |
 | `LIBREOFFICE_PATH` | 自动探测 | LibreOffice 路径 |
+| `LOKI_URI` | `http://ruoyu-loki:3100`（start.sh 默认） | Loki 推送地址，留空则仅输出控制台日志 |
+
+### 日志接入 Loki
+
+doc-converter 不接入 Consul，Loki 地址通过 `LOKI_URI` 环境变量注入。start.sh 默认值 `http://ruoyu-loki:3100` 适用于 Loki 在本机 Docker `ruoyu-net` 网络内的部署场景。
+
+- **Loki 不可达时不影响服务**：日志推送是 best-effort，失败静默丢弃
+- **未配置 `LOKI_URI`**：仅输出控制台日志，服务正常启动
+- **Grafana 查询**：用 `{job="doc-converter"}` 标签过滤
 
 ## 运行测试
 

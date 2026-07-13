@@ -8,11 +8,13 @@ from fastapi.responses import JSONResponse, Response
 
 from .config import Settings, detect_libreoffice_path
 from .converter import LibreOfficeConverter
+from .loki_handler import setup_logging
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(name)s - %(message)s",
-)
+# Setup logging (console + optional Loki) — LOKI_URI read from env
+import os
+
+setup_logging(os.environ.get("LOKI_URI", ""))
+
 logger = logging.getLogger(__name__)
 
 # Global converter instance (initialized in lifespan)

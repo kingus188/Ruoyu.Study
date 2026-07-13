@@ -98,9 +98,21 @@ curl -X POST http://localhost:5050/convert \
 - **框架**：FastAPI + Uvicorn
 - **转换引擎**：LibreOffice headless（libreoffice-writer + libreoffice-impress）
 - **并发控制**：asyncio.Semaphore
+- **日志**：控制台 + 可选 Loki（HTTP 推送，无额外依赖）
 - **测试**：pytest + httpx
 
-### 3.2 调用流程
+### 3.2 日志接入
+
+doc-converter 是基础服务，**不接入 Consul**，Loki 地址通过环境变量 `LOKI_URI` 直接注入。
+
+- 未配置 `LOKI_URI`：仅输出控制台日志，服务正常启动
+- 配置了 `LOKI_URI`：同时输出控制台 + 推送到 Loki
+
+Loki 容器（`ruoyu-loki`）与本服务同在 `ruoyu-net` 网络，容器内用 `http://ruoyu-loki:3100` 访问。日志推送用标准库 `logging.handlers.HTTPHandler`，**无额外 Python 依赖**。
+
+日志标签：`job=doc-converter`（供 Grafana 查询过滤）。
+
+### 3.3 调用流程
 
 ```
 调用方（如 doclibrary）
@@ -172,6 +184,7 @@ doclibrary (5012) ──HTTP──► doc-converter (5050)
 | `MAX_CONCURRENCY` | `3` | 最大并发转换数 |
 | `CONVERSION_TIMEOUT` | `60` | 单次转换超时（秒） |
 | `LIBREOFFICE_PATH` | 自动探测 | LibreOffice 可执行文件路径 |
+| `LOKI_URI` | 空（不推送） | Loki 推送地址（如 `http://ruoyu-loki:3100`），空则仅输出控制台日志 |
 
 ### 4.2 资源规划
 

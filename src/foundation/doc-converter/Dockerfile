@@ -32,6 +32,7 @@ EXPOSE 5050
 ENV PORT=5050
 ENV MAX_CONCURRENCY=3
 ENV CONVERSION_TIMEOUT=60
+ENV LOKI_URI=
 
 # Health check (LibreOffice availability is checked via /health endpoint)
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
