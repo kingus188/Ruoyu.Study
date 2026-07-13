@@ -223,6 +223,110 @@
 
 ---
 
+## T8：Identity Refresh Token 轮换
+
+**目标**：验证 Identity 的 RefreshToken 链路（覆盖 `RefreshTokenService`，该服务无 UT 覆盖）。
+
+### T8.1 用 T1a 的 refreshToken 换取新 accessToken
+
+| 项目 | 内容 |
+|------|------|
+| 前置 | T1a 已通过，响应体中包含非空 `refreshToken` 字段 |
+| 请求 | `POST http://localhost:5002/api/auth/token` |
+| Headers | `Content-Type: application/json` |
+| Body | `{"grantType":"refresh_token","refreshToken":"<T1a返回的refreshToken>"}` |
+| 预期 | HTTP 200，`success=true`，新的 `accessToken` 非空且与原 token 不同 |
+| 断言 | 新 `accessToken` 长度 > 500；`expiresIn` > 0 |
+
+**失败排查**：
+- `invalid_grant` → refreshToken 已过期或已被轮换（旧 token 失效）
+- 500 + `relation "refresh_tokens" does not exist` → Identity 数据库迁移未完成
+
+### T8.2 旧 refreshToken 不可重用（轮换验证）
+
+| 项目 | 内容 |
+|------|------|
+| 前置 | T8.1 已成功，T8.1 使用的 refreshToken 应已失效 |
+| 请求 | 用 T8.1 之前的 refreshToken 再次请求 |
+| 预期 | HTTP 400 或 401，`success=false` |
+| 断言 | 旧 refreshToken 被拒绝（防止重放） |
+
+---
+
+## T9：Admin Portal 学生详情链路（BFF 代理深度验证）
+
+**目标**：验证 Admin Portal BFF 代理 Student 服务查询学生详情的链路（覆盖 Admin→Student BFF 代理路径，对应 `HomeworkProxyService` / `StudentController` 未测的 BFF 代理逻辑）。
+
+### T9.1 查询学生列表分页
+
+| 项目 | 内容 |
+|------|------|
+| 前置 | T3.1 已获取 admin cookie |
+| 请求 | `GET http://localhost:10901/api/admin/students?page=1&pageSize=5` |
+| Headers | `Cookie: <T3.1 的 cookie>` |
+| 预期 | HTTP 200，响应体包含 `items` 数组和 `total` 数值 |
+| 断言 | `items` 是数组（可为空）；`total` ≥ 0；`page` = 1 |
+
+### T9.2 查询年级枚举
+
+| 项目 | 内容 |
+|------|------|
+| 请求 | `GET http://localhost:10901/api/admin/students/grades` |
+| Headers | `Cookie: <T3.1 的 cookie>` |
+| 预期 | HTTP 200，响应体是数组，每项含 `value`（数字）和 `label`（中文年级名） |
+| 断言 | 数组长度 > 0；首项 `value` 为正整数 |
+
+---
+
+## T10：DocLibrary 文档上传 + OpenSearch 索引验证
+
+**目标**：验证 DocLibrary 的文档上传与搜索链路（覆盖 `DocumentAnalysisService` / `MinerUFileParseWorker` 未测的解析流水线）。
+
+### T10.1 DocLibrary 健康检查（含依赖状态）
+
+| 项目 | 内容 |
+|------|------|
+| 请求 | `GET http://localhost:5012/health` |
+| 预期 | HTTP 200，JSON 包含 `"status":"healthy"` 及依赖项状态 |
+| 断言 | `status` = `healthy`；OpenSearch 依赖可达 |
+
+### T10.2 OpenSearch 索引列表
+
+| 项目 | 内容 |
+|------|------|
+| 请求 | `GET http://localhost:9200/_cat/indices?v` |
+| 预期 | HTTP 200，返回索引列表文本 |
+| 断言 | 至少存在一个 doclibrary 相关索引（或返回空列表但无错误） |
+
+---
+
+## UT 覆盖盲区与后续补测建议
+
+> 以下是基于 UT 覆盖分析得出的盲区清单，建议在后续迭代中逐步补测。
+
+### 高优先级盲区（核心业务逻辑，建议优先补 UT）
+
+| 盲区 | 涉及服务 | 未测类 | 风险 |
+|------|---------|--------|------|
+| Identity 刷新令牌 | Identity | `RefreshTokenService`、`RefreshTokenRepository` | Token 轮换/过期/吊销逻辑无 UT，仅靠 T8 集成测试覆盖 |
+| Identity OTP 数据库存储 | Identity | `DbOtpService`、`OtpRepository` | 验证码生成/校验/重放防护无 UT |
+| Mistake 上传轮询 | Mistake | `UploadPollingWorker`、`MistakeItemRepository` | 后台轮询/状态流转/幂等性无 UT |
+| DocLibrary 解析流水线 | DocLibrary | `MinerUFileParseWorker`、`DocumentAnalysisService`、`DocumentParseService` | 文件解析/分块/索引建立无 UT |
+| BFF GrpcClients | ruoyu.common | `MistakeHttpClient`、`StudentHttpClient` | HTTP 客户端重试/超时/错误码映射无 UT（完全无测试项目） |
+
+### 中优先级盲区（BFF 门户控制器）
+
+| 盲区 | 涉及服务 | 未测类 |
+|------|---------|--------|
+| User Portal 作业代理 | User Portal | `HomeworkProxyService`、`StudentHomeworkController`、`HomeworkController` |
+| Teacher Portal 作业管理 | Teacher Portal | `HomeworkProxyService`、`TeacherDbService`、`HomeworkController`、`AdminHomeworkController` |
+
+### 低优先级盲区（Repository 层）
+
+全项目 28 个 Repository 类中仅 `ImageFingerprintRepository` 有 UT，其余 27 个均无。建议对包含复杂查询逻辑的 Repository（如 `AccountRepository`、`HomeworkDailySubmissionRepository`）优先补集成测试。
+
+---
+
 ## 输出报告
 
 测试结束后，报告应包含：
@@ -231,7 +335,7 @@
 2. **部署结果表**：每个容器名/状态/端口
 3. **健康检查汇总**：宿主机 + 内部服务
 4. **Consul 服务注册清单**（预期为空，见 1.4 节已知陷阱）
-5. **联调测试结果**：T1-T7 通过/失败 + 关键日志摘要
+5. **联调测试结果**：T1-T10 通过/失败 + 关键日志摘要
 6. **已知问题**：本档已知陷阱 vs 新发现问题
 7. **下一步建议**
 

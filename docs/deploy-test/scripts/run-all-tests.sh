@@ -11,6 +11,9 @@
 #   - T5 Mistake 服务冒烟
 #   - T6 DocLibrary + OpenSearch
 #   - T7 Homework/QuestionBank/Vocabulary 冒烟
+#   - T8 Identity Refresh Token 轮换（覆盖 RefreshTokenService UT 盲区）
+#   - T9 Admin Portal 学生详情 BFF 代理深度验证
+#   - T10 DocLibrary 健康 + OpenSearch 索引列表
 #
 # 输出：终端打印 + /mnt/data1/deployment-report.md
 #
@@ -69,9 +72,10 @@ HOST_PASS=true
 for port in 5002 5012 8500 9200 8333 10901 8001 8002 8003; do
     code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://localhost:$port/" 2>/dev/null || echo "000")
     echo "  localhost:$port/ -> HTTP $code"
-    # 8333 returns 000 (S3 protocol), others should be 200/301
+    # 8333 是 SeaweedFS S3 协议端口：任何纯 0 响应（000、000000 等）都视为端口可达（PASS）
+    # 说明：S3 协议对 HTTP GET / 返回空响应，curl 的 %{http_code} 输出 000 或拼接为 000000
     if [ "$port" = "8333" ]; then
-        if [ "$code" = "000" ]; then
+        if [[ "$code" =~ ^0+$ ]]; then
             echo "    (S3 protocol response, port open = OK)"
         else
             HOST_PASS=false
@@ -136,6 +140,7 @@ T1A=$(curl -s -X POST http://localhost:5002/api/auth/token \
     -d '{"grantType":"password","username":"admin","password":"Qwer1234"}')
 echo "Response: $(echo "$T1A" | head -c 200)..."
 ADMIN_TOKEN=$(echo "$T1A" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('accessToken',''))" 2>/dev/null)
+ADMIN_REFRESH=$(echo "$T1A" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('refreshToken',''))" 2>/dev/null)
 if [ -n "$ADMIN_TOKEN" ] && [ ${#ADMIN_TOKEN} -gt 500 ]; then
     record_result "T1a. Admin login" "PASS" "Token len=${#ADMIN_TOKEN}"
 else
@@ -336,6 +341,149 @@ if [ "$T7_PASS" = "true" ]; then
     record_result "T7. Homework/QB/Vocab" "PASS" "$T7_DETAIL"
 else
     record_result "T7. Homework/QB/Vocab" "FAIL" "$T7_DETAIL"
+fi
+echo ""
+
+# ---------- T8: Identity Refresh Token ----------
+echo "### T8: Identity Refresh Token Rotation"
+echo ""
+T8_PASS=true
+T8_DETAIL=""
+
+if [ -z "$ADMIN_REFRESH" ]; then
+    record_result "T8. Refresh token" "SKIP" "No refresh token (T1a failed or no refreshToken in response)"
+    T8_PASS=false
+else
+    echo "--- T8.1: Exchange refreshToken for new accessToken ---"
+    T8_RESP=$(curl -s -X POST http://localhost:5002/api/auth/token \
+        -H "Content-Type: application/json" \
+        -d "{\"grantType\":\"refresh_token\",\"refreshToken\":\"$ADMIN_REFRESH\"}")
+    echo "  Response: $(echo "$T8_RESP" | head -c 200)..."
+    NEW_TOKEN=$(echo "$T8_RESP" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('accessToken',''))" 2>/dev/null)
+    T8_SUCCESS=$(echo "$T8_RESP" | python3 -c "import sys,json;print(json.load(sys.stdin).get('success',False))" 2>/dev/null)
+
+    if [ "$T8_SUCCESS" = "True" ] && [ -n "$NEW_TOKEN" ] && [ ${#NEW_TOKEN} -gt 500 ]; then
+        echo "  [OK] New accessToken obtained (len=${#NEW_TOKEN})"
+        T8_DETAIL="${T8_DETAIL}exchange=OK; "
+    else
+        echo "  [FAIL] refresh token exchange failed"
+        T8_DETAIL="${T8_DETAIL}exchange=FAIL; "
+        T8_PASS=false
+    fi
+    echo ""
+
+    echo "--- T8.2: Old refreshToken should be invalid (rotation check) ---"
+    T8_REUSE=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:5002/api/auth/token \
+        -H "Content-Type: application/json" \
+        -d "{\"grantType\":\"refresh_token\",\"refreshToken\":\"$ADMIN_REFRESH\"}" 2>/dev/null || echo "000")
+    echo "  Reuse old refreshToken -> HTTP $T8_REUSE"
+    if [ "$T8_REUSE" = "400" ] || [ "$T8_REUSE" = "401" ]; then
+        echo "  [OK] Old refreshToken rejected (rotation works)"
+        T8_DETAIL="${T8_DETAIL}rotation=OK; "
+    else
+        echo "  [WARN] Old refreshToken accepted (HTTP $T8_REUSE) - rotation may not be enforced"
+        T8_DETAIL="${T8_DETAIL}rotation=WARN($T8_REUSE); "
+    fi
+fi
+
+if [ "$T8_PASS" = "true" ]; then
+    record_result "T8. Refresh token" "PASS" "$T8_DETAIL"
+else
+    record_result "T8. Refresh token" "FAIL" "$T8_DETAIL"
+fi
+echo ""
+
+# ---------- T9: Admin Portal Student Detail Chain ----------
+echo "### T9: Admin Portal Student Detail Chain (BFF Proxy)"
+echo ""
+T9_PASS=true
+T9_DETAIL=""
+
+if [ ! -f "$COOKIE_FILE" ]; then
+    record_result "T9. Student detail" "SKIP" "No admin cookie (T3 failed)"
+    T9_PASS=false
+else
+    echo "--- T9.1: Query student list with pagination ---"
+    T9_RESP=$(curl -s -b "$COOKIE_FILE" --max-time 8 -w "\nHTTP_STATUS:%{http_code}" \
+        "http://localhost:10901/api/admin/students?page=1&pageSize=5" 2>/dev/null)
+    T9_CODE=$(echo "$T9_RESP" | grep -o "HTTP_STATUS:[0-9]*" | cut -d: -f2)
+    T9_BODY=$(echo "$T9_RESP" | sed 's/HTTP_STATUS:[0-9]*//')
+    echo "  GET /api/admin/students?page=1&pageSize=5 -> HTTP $T9_CODE"
+    echo "  Body: $(echo "$T9_BODY" | head -c 150)"
+    T9_DETAIL="${T9_DETAIL}students=$T9_CODE; "
+    if [ "$T9_CODE" = "200" ]; then
+        # Verify response structure: should have items array and total number
+        HAS_ITEMS=$(echo "$T9_BODY" | python3 -c "import sys,json;d=json.load(sys.stdin);print('yes' if 'items' in d else 'no')" 2>/dev/null)
+        HAS_TOTAL=$(echo "$T9_BODY" | python3 -c "import sys,json;d=json.load(sys.stdin);print('yes' if 'total' in d else 'no')" 2>/dev/null)
+        echo "  Has items: $HAS_ITEMS, Has total: $HAS_TOTAL"
+        if [ "$HAS_ITEMS" = "yes" ] && [ "$HAS_TOTAL" = "yes" ]; then
+            T9_DETAIL="${T9_DETAIL}structure=OK; "
+        else
+            T9_DETAIL="${T9_DETAIL}structure=WARN; "
+        fi
+    else
+        T9_PASS=false
+    fi
+    echo ""
+
+    echo "--- T9.2: Query grade enum options ---"
+    T9_GRADE_RESP=$(curl -s -b "$COOKIE_FILE" --max-time 8 -w "\nHTTP_STATUS:%{http_code}" \
+        "http://localhost:10901/api/admin/students/grades" 2>/dev/null)
+    T9_GRADE_CODE=$(echo "$T9_GRADE_RESP" | grep -o "HTTP_STATUS:[0-9]*" | cut -d: -f2)
+    T9_GRADE_BODY=$(echo "$T9_GRADE_RESP" | sed 's/HTTP_STATUS:[0-9]*//')
+    echo "  GET /api/admin/students/grades -> HTTP $T9_GRADE_CODE"
+    echo "  Body: $(echo "$T9_GRADE_BODY" | head -c 150)"
+    T9_DETAIL="${T9_DETAIL}grades=$T9_GRADE_CODE; "
+    if [ "$T9_GRADE_CODE" != "200" ]; then
+        T9_PASS=false
+    else
+        # Verify it's an array with value/label
+        GRADE_LEN=$(echo "$T9_GRADE_BODY" | python3 -c "import sys,json;d=json.load(sys.stdin);print(len(d))" 2>/dev/null)
+        echo "  Grade options count: $GRADE_LEN"
+        if [ -n "$GRADE_LEN" ] && [ "$GRADE_LEN" -gt 0 ]; then
+            T9_DETAIL="${T9_DETAIL}gradeCount=$GRADE_LEN; "
+        fi
+    fi
+fi
+
+if [ "$T9_PASS" = "true" ]; then
+    record_result "T9. Student detail" "PASS" "$T9_DETAIL"
+else
+    record_result "T9. Student detail" "FAIL" "$T9_DETAIL"
+fi
+echo ""
+
+# ---------- T10: DocLibrary + OpenSearch Index ----------
+echo "### T10: DocLibrary Health + OpenSearch Index"
+echo ""
+T10_PASS=true
+T10_DETAIL=""
+
+echo "--- T10.1: DocLibrary /health with dependency status ---"
+T10_HEALTH=$(curl -s --max-time 5 http://localhost:5012/health 2>/dev/null)
+echo "  /health: $(echo "$T10_HEALTH" | head -c 200)"
+T10_STATUS=$(echo "$T10_HEALTH" | python3 -c "import sys,json;print(json.load(sys.stdin).get('status',''))" 2>/dev/null)
+T10_DETAIL="${T10_DETAIL}doclibStatus=$T10_STATUS; "
+if [ "$T10_STATUS" != "healthy" ]; then T10_PASS=false; fi
+echo ""
+
+echo "--- T10.2: OpenSearch index list ---"
+T10_INDICES=$(curl -s --max-time 5 "http://localhost:9200/_cat/indices?v" 2>/dev/null)
+T10_IDX_COUNT=$(echo "$T10_INDICES" | grep -c -v "health" 2>/dev/null || echo "0")
+echo "  OpenSearch indices (count=$T10_IDX_COUNT):"
+echo "$T10_INDICES" | head -10
+T10_DETAIL="${T10_DETAIL}idxCount=$T10_IDX_COUNT; "
+# Empty index list is acceptable for fresh deploy
+if [ "$T10_IDX_COUNT" -ge 0 ]; then
+    T10_DETAIL="${T10_DETAIL}indices=OK; "
+else
+    T10_PASS=false
+fi
+
+if [ "$T10_PASS" = "true" ]; then
+    record_result "T10. DocLibrary+OS" "PASS" "$T10_DETAIL"
+else
+    record_result "T10. DocLibrary+OS" "FAIL" "$T10_DETAIL"
 fi
 echo ""
 

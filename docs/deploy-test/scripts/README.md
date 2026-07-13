@@ -83,21 +83,39 @@ bash docs/deploy-test/scripts/run-all-tests.sh
 | `assistant_portal/start-api.sh` | `src/` | Assistant Portal API |
 | `assistant_portal/start-web.sh` | `src/` | Assistant Portal Web |
 
-## 从 Windows 调用
+## 从开发机调用（推荐：SSH + git pull 模式）
 
-如果 Agent 在 Windows 上运行，用 Posh-SSH 上传并执行：
+**设计原则**：脚本必须**始终从目标机的仓库目录内执行**，不在开发机本地运行。
+开发机可能频繁更换（Windows / macOS / Linux），而测试机恒为 Debian，因此采用以下稳定流程：
+
+1. 开发机提交脚本变更到 git 仓库并 `git push`
+2. 开发机通过 SSH 连接到目标机
+3. 目标机执行 `git pull` 拉取最新脚本
+4. 目标机在仓库目录内执行脚本
+
+**禁止**用 SFTP 把脚本上传到 `/tmp/` 再执行——脚本内部使用相对路径定位仓库根目录（`../../..`），放到 `/tmp/` 会找不到 `script/build-script/` 和 `src/services/`。
+
+### Windows（PowerShell + Posh-SSH）
 
 ```powershell
-# 上传脚本目录
-$sftp = New-SFTPSession -ComputerName '<ip>' -Credential $cred -AcceptKey
-Get-ChildItem D:\Code\Ruoyu.Study\docs\deploy-test\scripts\ | ForEach-Object {
-    Set-SFTPContent -SessionId $sftp.SessionId -Path "/tmp/$($_.Name)" -Value (Get-Content -Raw $_.FullName)
-}
-
-# 执行一键脚本
+$pwd = ConvertTo-SecureString '<password>' -AsPlainText -Force
+$cred = New-Object System.Management.Automation.PSCredential('<user>', $pwd)
 $session = New-SSHSession -ComputerName '<ip>' -Credential $cred -AcceptKey
-Invoke-SSHCommand -SessionId $session.SessionId -Command "cd /mnt/data1/Ruoyu.Study && bash /tmp/rebuild-and-test.sh 2>&1"
+
+# 1. git pull 最新代码（含最新脚本）
+Invoke-SSHCommand -SessionId $session.SessionId -Command "cd /mnt/data1/Ruoyu.Study && git pull"
+
+# 2. 在仓库目录内执行一键脚本
+Invoke-SSHCommand -SessionId $session.SessionId -Command "cd /mnt/data1/Ruoyu.Study && bash docs/deploy-test/scripts/rebuild-and-test.sh 2>&1"
 ```
+
+### Linux / macOS
+
+```bash
+ssh <user>@<ip> "cd /mnt/data1/Ruoyu.Study && git pull && bash docs/deploy-test/scripts/rebuild-and-test.sh"
+```
+
+> **关键**：脚本路径是 `docs/deploy-test/scripts/rebuild-and-test.sh`（相对仓库根），不是 `/tmp/rebuild-and-test.sh`。
 
 ## 注意事项
 

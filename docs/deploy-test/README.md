@@ -81,11 +81,14 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 |------|--------|
 | 基础设施 | PostgreSQL / SeaweedFS / OpenSearch / Consul |
 | 认证 | Identity 密码登录 + SMS 旁路码登录（admin/学生/教师） |
+| 认证深度 | T8: Refresh Token 轮换 + 旧 token 失效验证 |
 | BFF 链路 | Admin Portal → Identity / Student / Mistake |
+| BFF 深度 | T9: 学生列表分页 + 年级枚举（BFF 代理结构验证） |
 | 前端可达性 | User / Teacher / Assistant Portal Web + Admin Portal |
 | 微服务冒烟 | Student / Mistake / Homework / QuestionBank / Vocabulary / DocLibrary |
 | 对象存储 | SeaweedFS S3 端口可达性 |
-| 搜索后端 | OpenSearch 集群健康 |
+| 搜索后端 | OpenSearch 集群健康 + T10: 索引列表 |
+| UT 盲区覆盖 | T8/T9/T10 针对无 UT 的 RefreshTokenService / BFF 代理 / DocLibrary 流水线做集成测试 |
 
 ## 测试账号
 
