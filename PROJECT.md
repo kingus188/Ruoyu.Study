@@ -39,6 +39,14 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 | Ruoyu.Study.MistakeReviewBff.Shared | `src/services/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared` | 教师端错题审核/查看 BFF Controller + ISubjectResolver + DTO（11 端点） | teacher_portal、assistant_portal |
 | Ruoyu.Study.MistakeUploadBff.Shared | `src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared` | 学生端错题上传 BFF Controller + DTO + Mappings（12 端点） | user_portal、assistant_portal |
 
+### 基础服务 (foundation/)
+
+无业务逻辑的独立工具服务，不带 ruoyu 前缀，独立构建/部署，不进入 `script/build-script/` 流程。
+
+| 子项目 | 目录 | 职责 | 协议/端口 | 技术栈 | 入口文件 |
+|--------|------|------|-----------|--------|----------|
+| doc-converter | `src/foundation/doc-converter` | 文档转 PDF（Word/Excel/PPT → PDF），LibreOffice headless 封装 | HTTP :5050 | Python 3.11 + FastAPI + Uvicorn | `src/foundation/doc-converter/app/main.py` |
+
 ## 技术栈
 
 - **后端**：.NET 8 + ASP.NET Core / gRPC
