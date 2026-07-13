@@ -181,6 +181,28 @@ echo ""
 
 # 3.4 BFF 门户后端 API
 echo "--- 3.4 启动 BFF 门户后端 API ---"
+
+# Teacher/Assistant Portal API 需要 Identity App 凭证（IDENTITY_APP_ID/IDENTITY_APP_SECRET）
+# 自动注册 Identity App 并获取凭证
+echo "  Registering Identity Apps for Teacher/Assistant Portal..."
+CREDS_FILE="/tmp/portal-creds.sh"
+if [ -f "$REPO_ROOT/docs/deploy-test/scripts/register-apps.sh" ]; then
+    bash "$REPO_ROOT/docs/deploy-test/scripts/register-apps.sh" 2>&1 | tail -5
+else
+    echo "  [WARN] register-apps.sh not found, Teacher/Assistant API may fail to start"
+fi
+if [ -f "$CREDS_FILE" ]; then
+    source "$CREDS_FILE"
+    echo "  [OK] Identity App credentials loaded"
+else
+    echo "  [WARN] No credentials file, Teacher/Assistant API will use empty credentials"
+    export IDENTITY_APP_ID_TEACHER=""
+    export IDENTITY_APP_SECRET_TEACHER=""
+    export IDENTITY_APP_ID_ASSISTANT=""
+    export IDENTITY_APP_SECRET_ASSISTANT=""
+fi
+echo ""
+
 BFF_APIS=(
     "src/teacher_portal/start-api.sh"
     "src/user_portal/start-api.sh"
@@ -190,7 +212,18 @@ BFF_APIS=(
 for script in "${BFF_APIS[@]}"; do
     name=$(basename "$(dirname "$script")")
     echo "  Starting $name..."
-    bash "$REPO_ROOT/$script" &
+    # Teacher/Assistant Portal API 需要注入 Identity App 凭证
+    if [ "$name" = "teacher_portal" ]; then
+        IDENTITY_APP_ID="$IDENTITY_APP_ID_TEACHER" \
+        IDENTITY_APP_SECRET="$IDENTITY_APP_SECRET_TEACHER" \
+        bash "$REPO_ROOT/$script" &
+    elif [ "$name" = "assistant_portal" ]; then
+        IDENTITY_APP_ID="$IDENTITY_APP_ID_ASSISTANT" \
+        IDENTITY_APP_SECRET="$IDENTITY_APP_SECRET_ASSISTANT" \
+        bash "$REPO_ROOT/$script" &
+    else
+        bash "$REPO_ROOT/$script" &
+    fi
     SCRIPT_PID=$!
     sleep 8
     kill $SCRIPT_PID 2>/dev/null || true

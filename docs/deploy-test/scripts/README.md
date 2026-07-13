@@ -42,8 +42,9 @@ bash docs/deploy-test/scripts/run-all-tests.sh
 
 | 脚本 | 作用 | 调用现有脚本 |
 |------|------|-------------|
-| [rebuild-and-test.sh](./rebuild-and-test.sh) | **一键重建+测试** | `00-all.build.sh` + 各 `start.sh` + `run-all-tests.sh` |
-| [run-all-tests.sh](./run-all-tests.sh) | 主测试脚本：健康检查 + T1-T7 | 无（独立执行） |
+| [rebuild-and-test.sh](./rebuild-and-test.sh) | **一键重建+测试** | `00-all.build.sh` + 各 `start.sh` + `register-apps.sh` + `run-all-tests.sh` |
+| [register-apps.sh](./register-apps.sh) | 注册 Identity App 凭证（Teacher/Assistant Portal） | 无（调用 Identity admin API） |
+| [run-all-tests.sh](./run-all-tests.sh) | 主测试脚本：健康检查 + T1-T10 | 无（独立执行） |
 
 > ✅ `fix-vocabulary-port.sh`、`fix-admin-portal.sh`、`init-db-tables.sh` 已删除——对应的代码 bug（N1/N2/N3/N6）已在源码中修复：
 > - N1：移除 `appsettings.json` Kestrel 硬编码段
