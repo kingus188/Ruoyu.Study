@@ -18,7 +18,7 @@ if [ ! -f "$DOC_CONVERTER_DIR/build.sh" ]; then
 fi
 
 CONTAINER_NAME="doc-converter"
-IMAGE_NAME="doc-converter:latest"
+IMAGE_NAME="doc-converter:20260713"
 
 # Stop and remove existing container if present (image rebuild requires it)
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
