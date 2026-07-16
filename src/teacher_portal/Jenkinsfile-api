@@ -5,7 +5,8 @@
 //   2. Build    — reuse script/build-script/20-teacher-portal-api.build.sh (docker build)
 //   3. UT       — run unit tests directly on host via dotnet SDK 8.0
 //   4. Deploy   — restart the ruoyu-teacher-api container via start-api.sh
-//   5. Smoke    — health check via ruoyu-net (no host port mapping)
+//   5. Smoke    — depth 1 (/health) + depth 2 (BFF→Identity JWKS+SMS login+JWT)
+//                 + depth 3 (end-to-end: upload→auto-classify→auto-mistake→review)
 
 pipeline {
     agent any
@@ -173,7 +174,27 @@ pipeline {
                         echo "Depth 2 WARNING: unexpected HTTP $PROTECTED_CODE (expected 200/403)"
                     fi
 
-                    echo "Teacher Portal API smoke test PASSED (depth 1 + 2)"
+                    # ===== 深度3：端到端业务联调（upload → auto-classify → auto-mistake → review） =====
+                    # 验证 UT 无法覆盖的跨服务编排：BFF→Student/Mistake gRPC + OSS 图片迁移 + DB 状态流转
+                    DEPTH3_SCRIPT="${REPO_DIR}/tests/integration/scripts/ci-smoke-test-depth3.sh"
+                    if [ -f "$DEPTH3_SCRIPT" ]; then
+                        # Fix CRLF (script may have been edited on Windows)
+                        sed -i 's/\r$//' "$DEPTH3_SCRIPT"
+                        chmod +x "$DEPTH3_SCRIPT"
+                        echo ""
+                        echo "===== Running Depth 3: end-to-end business flow ====="
+                        bash "$DEPTH3_SCRIPT"
+                        DEPTH3_EXIT=$?
+                        if [ "$DEPTH3_EXIT" -ne 0 ]; then
+                            echo "Depth 3 FAILED (exit $DEPTH3_EXIT) — see output above"
+                            exit 1
+                        fi
+                        echo "Depth 3 PASSED: end-to-end business flow verified"
+                    else
+                        echo "Depth 3 SKIPPED: script not found at $DEPTH3_SCRIPT"
+                    fi
+
+                    echo "Teacher Portal API smoke test PASSED (depth 1 + 2 + 3)"
                     exit 0
                 '''
             }

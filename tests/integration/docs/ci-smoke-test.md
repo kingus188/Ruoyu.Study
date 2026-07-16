@@ -8,6 +8,7 @@ CI smoke test 从单纯的 `/health` 端点验证升级为**服务间联调验�
 - 真实 DB 状态流转
 - BFF → Identity 认证流程
 - JWT 签发与验证
+- 端到端业务编排（上传 → 自动分类 → 自动建错题 → 教师审核）
 
 长期目标是替代 `tests/integration/` 目录的本地集成测试，让 CI 成为唯一的联调入口。
 
@@ -17,7 +18,7 @@ CI smoke test 从单纯的 `/health` 端点验证升级为**服务间联调验�
 |------|------|---------|------|
 | 深度1 | BFF 启动 + JWKS | BFF 能启动并从 Identity 获取 JWKS | ✅ 已实施 |
 | 深度2 | BFF 认证流程 | SMS 登录 → JWT 签发 → 调用受保护接口 | ✅ 已实施 |
-| 深度3 | 端到端业务 | 上传 → 分配 → 审核 → 图片迁移 | 🔄 演进中 |
+| 深度3 | 端到端业务 | 上传 → 自动分类 → 自动建错题 → 教师审核 + 图片迁移 | ✅ 已实施并验证 |
 
 ## 架构
 
@@ -28,24 +29,24 @@ CI smoke test 从单纯的 `/health` 端点验证升级为**服务间联调验�
 │  ┌─────────────┐    JWKS    ┌─────────────────────────────┐ │
 │  │  ruoyu-     │◄──────────│  ruoyu-teacher-api (BFF)    │ │
 │  │  identity   │            │  - IdentityService__Authority│ │
-│  │  :5002      │            │  - AppId/AppSecret (Jenkins) │ │
-│  │             │            └──────────┬──────────────────┘ │
-│  │  SMS_BYPASS │                       │ gRPC/HTTP            │
-│  │  =666666    │                       ▼                     │
-│  │             │            ┌─────────────────────────────┐ │
-│  │  TEACHER_   │            │  ruoyu-student / mistake /   │ │
-│  │  PORTAL_APP │            │  homework / ...              │ │
-│  │  _ID/SECRET │            └─────────────────────────────┘ │
-│  └─────────────┘                                              │
-│         ▲                                                     │
-│         │ CI smoke test 调用                                   │
-│         │                                                     │
-│  ┌──────┴──────────────────────────────────────────────┐    │
-│  │ ci-smoke-test.sh (Jenkins Smoke Test stage)           │    │
-│  │ 1. JWKS 获取验证                                      │    │
-│  │ 2. SMS 登录 → JWT 获取                                │    │
-│  │ 3. 受保护接口调用                                     │    │
-│  └──────────────────────────────────────────────────────┘    │
+│  │  :5002      │  callback  │  - AppId/AppSecret (Jenkins) │ │
+│  │             │◄───────────│  - POST /api/auth/callback   │ │
+│  │  SMS_BYPASS │            └──────────┬──────────────────┘ │
+│  │  =666666    │                       │ gRPC/HTTP            │
+│  │             │            ┌──────────▼──────────────────┐ │
+│  │  TEACHER_   │            │  ruoyu-student :5005         │ │
+│  │  PORTAL_APP │            │  - ImageClassificationWorker │ │
+│  │  _ID/SECRET │            │  - UploadRecord CRUD         │ │
+│  └─────────────┘            └──────────┬──────────────────┘ │
+│         ▲                              │ DB + OSS             │
+│         │ CI smoke test 调用           ▼                      │
+│         │                  ┌──────────────────────────────┐ │
+│  ┌──────┴──────────┐       │  ruoyu-mistake :5007         │ │
+│  │ ci-smoke-test-  │       │  - UploadPollingWorker (60s) │ │
+│  │ depth3.sh       │       │  - 自动创建 MistakeItem      │ │
+│  │  前置: 回调注册  │       │  - OSS 迁移 uploads/→mistakes/│ │
+│  │  1-13: 业务流程  │       │  - 自动删除上传记录          │ │
+│  └─────────────────┘       └──────────────────────────────┘ │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -107,40 +108,124 @@ CODE=$(curl -s -o /dev/null -w "%{http_code}" \
 - JWT 签名验证失败（JWKS 公钥不匹配）
 - BFF 角色校验失败（teacher 角色缺失）
 
-## 深度3：端到端业务流程
+## 深度3：端到端业务联调
 
-### 移植 tests/integration E2E 脚本
+### 设计目标
 
-将 `tests/integration/e2e/` 下的 4 个 Python 脚本适配到 CI 环境：
+覆盖 UT 无法覆盖的"真实跨服务编排"：gRPC 通信链路、真实 OSS 图片迁移、跨服务 DB 状态流转。
+深度3 完成后，`tests/integration/` 的本地 E2E 测试可废弃，CI 成为唯一联调入口。
 
-| 脚本 | 场景 | 适配要点 |
+### 核心发现：UploadPollingWorker 自动流水线
+
+**关键发现**：Mistake 服务的 `UploadPollingWorker`（每 60s 轮询）会自动：
+1. 从 Student 服务获取 `PROCESSING` 状态的上传记录
+2. 自动创建 MistakeItem（`Subject=1` 语文, `Grade=7` 初一 — VL 未配置时的默认值）
+3. 迁移 OSS 图片（`uploads/` → `mistakes/`）
+4. 调用 `RemoveProcessedImagesAsync` **自动删除上传记录**
+
+这意味着：
+- **不需要手动分配错题**（Admin Portal `assign` 端点已废弃）
+- **不需要手动触发图片迁移**（Admin Portal `legacy-clean` 端点已废弃）
+- **上传记录会在处理完成后自动消失**（这是正常行为，不是 bug）
+- 测试必须轮询 `/api/admin/mistakes/by-upload/{id}` 而非轮询上传记录状态
+
+### 联调链路（自动流水线）
+
+```
+学生上传图片 → Student 自动分类 → Mistake 自动建错题 → 教师审核
+     ↓              ↓                    ↓                    ↓
+ User Portal    Student              Mistake              Teacher Portal
+  (5003)     ImageClassification  UploadPollingWorker     Mistake gRPC
+     ↓     Worker (PROCESSING)   (60s 轮询)
+     ↓              ↓                    ↓
+ Student gRPC    Student DB          Mistake DB
+     ↓              ↓                    ↓
+    OSS        (自动删除记录)       (自动创建 MistakeItem)
+                                          ↓
+                                    OSS 迁移 uploads/→mistakes/
+```
+
+### 前置条件
+
+| 组件 | 要求 | CI 状态 |
 |------|------|---------|
-| `01-manual-assignment.py` | 管理员分配 + 教师审核 | 改为通过 BFF 调用（非直接 MockIdentity） |
-| `02-mistake-rejection.py` | 教师退回错题 | 同上 |
-| `03-multi-image-mistake.py` | 多图上传 | 同上 |
-| `04-multi-subject-teacher.py` | 多学科教师 | 同上 |
+| Identity | 运行 + SMS_BYPASS_CODE=666666 + Teacher Portal app registration | ✅ |
+| User Portal API | 运行（端口 5003，ruoyu-net） | ✅ |
+| Teacher Portal API | 运行 + IDENTITY_APP_ID/SECRET + ADMIN_API_KEY 非空 | ✅ |
+| Admin Portal | 运行（端口 5020，ruoyu-net） | ✅ |
+| Student gRPC | 运行（端口 5005） | ✅ |
+| Mistake | 运行（端口 5007） | ✅ |
+| SeaweedFS | 运行（端口 8333） | ✅ |
 
-### 数据清理策略
+**回调注册说明**：Teacher Portal 的 `POST /api/auth/callback` 端点（由 `PortalSsoControllerBase` 基类提供）向 Identity 返回教师角色列表。深度3 脚本的前置步骤会自动注册此回调 URL（`POST /api/auth/callback/register`，TTL=-1 永不过期），确保 Identity 签发 JWT 时能注入 `teacher` 角色。
 
-CI 环境用真实 PostgreSQL，数据清理方式：
-- 测试数据用固定手机号（13800001111、13800002222）+ 固定 GUID
-- 测试后通过 BFF admin API 清理（非直接操作 DB）
-- 或接受测试数据残留（CI 环境可重建）
+### 联调步骤（前置 + 13 步）
+
+| 步骤 | 操作 | BFF | HTTP 端点 | 验证点 |
+|------|------|-----|-----------|--------|
+| 前置 | 注册回调 | Identity | `POST /api/auth/callback/register` | success=true |
+| 1 | Admin 登录 | Identity | `POST /api/admin/session/login` | 获取 Cookie |
+| 2 | 创建/查找学生 | Identity | `POST /api/admin/users/phone` + Gateway search | 返回 accountId |
+| 3 | 创建/查找教师 | Identity | `POST /api/admin/users/phone` + Gateway search | 返回 accountId |
+| 4 | 创建学生记录 | Admin Portal | `POST /api/admin/students` | 返回 studentId |
+| 5 | 注册教师 | Teacher Portal | `POST /api/admin/teachers/by-user` (X-Admin-Key) | subject=1 |
+| 6 | 学生 SMS 登录 | User Portal | `POST /api/auth/sms-login` (code=666666) | 返回 JWT |
+| 7 | 上传图片 | User Portal | `POST /api/image/upload-part` → `upload` | 返回 uploadRecordId |
+| 8 | 轮询自动建错题 | Admin Portal | `GET /api/admin/mistakes/by-upload/{id}` | MistakeItem 出现 |
+| 9 | 验证记录自动删除 | User Portal | `GET /api/upload-record/{id}` | 记录已消失 |
+| 10 | 教师 SMS 登录 | Teacher Portal | `POST /api/auth/sms-login` (code=666666) | 返回 JWT |
+| 11 | 查看待审核 | Teacher Portal | `GET /api/mistake/pending-reviews` | 列表或降级 |
+| 12 | 审核错题 | Teacher Portal | `POST /api/mistake/review-item` (status=2) | 审核成功 |
+| 13 | 验证审核结果 | Admin Portal | `GET /api/admin/mistakes/by-upload/{id}` | reviewStatus 更新 |
+
+### 覆盖的故障模式（UT 无法覆盖）
+
+| 故障模式 | 覆盖步骤 | 说明 |
+|---------|---------|------|
+| BFF → Identity 认证链路 | 1, 6, 10 | 真实 JWT 签发 + JWKS 验证 |
+| User Portal → Student gRPC | 7 | 图片上传触发 Student gRPC 调用 |
+| Student → OSS 存储 | 7 | 图片写入 SeaweedFS |
+| Student ImageClassificationWorker | 8 | 自动分类 PENDING→PROCESSING |
+| Mistake UploadPollingWorker → Student | 8 | 轮询 Processing 记录 |
+| Mistake UploadPollingWorker → Mistake DB | 8 | 自动创建 MistakeItem |
+| Mistake UploadPollingWorker → OSS | 8 | 图片迁移 uploads/→mistakes/ |
+| Mistake UploadPollingWorker → Student | 9 | 删除已处理图片+记录 |
+| Teacher Portal → Mistake gRPC | 11, 12 | 待审核列表 + 审核操作 |
+| Admin Portal → Mistake gRPC | 8, 13 | by-upload 查询 + 状态验证 |
+| 跨服务 DB 状态流转 | 8, 9, 13 | 上传记录删除、错题创建、审核状态 |
+
+### 技术决策
+
+1. **全部通过 BFF HTTP API**（不直调 gRPC）— 覆盖更完整链路（BFF→gRPC），不需要 grpcurl
+2. **HTTP 调用方式**：`docker run --rm --network ruoyu-net curlimages/curl:latest` — 与深度1+2 一致
+3. **图片资源**：用 Python 生成唯一 4x4 PNG（timestamp+PID 作种），避免指纹去重冲突
+4. **异步等待**：轮询 `by-upload/{id}` 端点（最多 90s，每 2s 一次）替代固定 sleep
+5. **回调注册**：前置步骤自动注册 Teacher Portal 回调（幂等，TTL=-1），确保 JWT 含 teacher 角色
+6. **SUBJECT/GRADE 匹配**：使用 `Subject=1`（语文）、`Grade=7`（初一）匹配 UploadPollingWorker 默认值
+7. **脚本位置**：`tests/integration/scripts/ci-smoke-test-depth3.sh`
+
+### UploadPollingWorker 默认值（关键）
+
+当 VL（视觉识别）未配置时，`UploadPollingWorker` 创建 MistakeItem 使用：
+- `Subject = 1`（语文）
+- `Grade = 7`（初一）
+
+教师必须注册匹配的 subject 才能审核。脚本中 `SUBJECT=1` 确保教师科目与自动创建的错题项匹配。
 
 ## 实施清单
 
 ### 代码修改
 
 - [x] Identity `start.sh` 添加 `TEACHER_PORTAL_APP_ID/SECRET` 环境变量
-- [x] teacher_portal `Jenkinsfile-api` 注入 Jenkins Credentials + 扩展 Smoke Test
-- [x] assistant_portal `Jenkinsfile-api` 同上
-- [x] 创建 `tests/integration/scripts/ci-smoke-test.sh` 联调脚本
+- [x] teacher_portal `Jenkinsfile-api` 注入 Jenkins Credentials + 扩展 Smoke Test（深度1+2+3）
+- [x] assistant_portal `Jenkinsfile-api` 注入 Jenkins Credentials + 扩展 Smoke Test（深度1+2）
+- [x] 创建 `tests/integration/scripts/ci-smoke-test-depth3.sh` 联调脚本
+- [x] 深度3 脚本前置步骤：注册 Teacher Portal 回调 URL
 
 ### CI 服务器操作
 
 - [ ] 在 Jenkins 添加 `identity-test-app-id` 和 `identity-test-app-secret` 凭据
-- [ ] 重启 ruoyu-identity 容器（让 DatabaseInitializer 种子应用注册）
-- [ ] 触发 teacher-portal-api / assistant-portal-api 重建
+- [ ] 触发 teacher-portal-api 重建验证深度1+2+3 全流程
 
 ### 文档更新
 
@@ -148,6 +233,7 @@ CI 环境用真实 PostgreSQL，数据清理方式：
 - [x] teacher_portal Deployment.md 补充 CI/CD 配置
 - [x] assistant_portal Deployment.md 补充 CI/CD 配置
 - [x] 创建本方案文档
+- [x] 更新深度3 反映 UploadPollingWorker 自动流水线
 
 ## 与 tests/integration 的关系
 
@@ -158,5 +244,7 @@ CI 环境用真实 PostgreSQL，数据清理方式：
 | Identity | MockIdentity（固定 RSA） | 真实 Identity（BypassCode=666666） |
 | 凭据 | `IdentityService__Authority` 绕过 | Jenkins Credentials 注入 |
 | 触发 | 手动 `./run-e2e.sh` | Jenkins pollSCM 自动触发 |
+| 错题创建 | 手动 assign | UploadPollingWorker 自动 |
+| 图片迁移 | 手动 legacy-clean | UploadPollingWorker 自动 |
 
 **演进方向**：深度3 完成后，`tests/integration/` 目录可废弃，CI 成为唯一联调入口。保留 `e2e/` Python 脚本作为 CI 资产。

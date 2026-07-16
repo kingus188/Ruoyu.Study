@@ -19,7 +19,7 @@ MISTAKE_HTTP_ADDR="ruoyu-mistake:5007"
 HOMEWORK_HTTP_ADDR="ruoyu-homework:5009"
 
 # ===== Admin =====
-ADMIN_API_KEY=""
+ADMIN_API_KEY="${ADMIN_API_KEY:-}"
 
 # ===== Database =====
 POSTGRES_HOST="ruoyu-postgres"
