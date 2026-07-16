@@ -241,7 +241,8 @@ Jenkinsfile-api 中 `send-sms-code` 失败降级为 WARNING：记录响应内容
 - [x] 在 Jenkins 添加 `identity-test-app-id` 和 `identity-test-app-secret` 凭据（通过 Script Console 完成）
 - [x] 触发 teacher-portal-api 重建验证深度1+2+3 全流程（Build #7：深度1通过，深度2 send-sms-code 失败）
 - [x] 修复 Jenkinsfile-api：send-sms-code 失败降级为 WARNING，不阻断（CI 容器 Production 环境用 ThrowingSmsSender，BypassCode 只作用于 sms-login 不作用于 send-sms-code）
-- [ ] 触发 Build #8 验证修复后深度1+2+3 全流程通过
+- [x] 修复 Jenkinsfile-api：sh 块加 `#!/bin/bash` shebang（Jenkins 默认 sh 是 dash，不支持 `${var:0:200}` 子字符串切片语法，Build #8 报 `Bad substitution`）
+- [ ] 触发 Build #9 验证修复后深度1+2+3 全流程通过
 
 ### 文档更新
 

@@ -114,7 +114,7 @@ pipeline {
 
         stage('Smoke Test') {
             steps {
-                sh '''
+                sh '''#!/bin/bash
                     set +e
                     # ===== 深度1：/health 端点验证 =====
                     for i in $(seq 1 30); do
