@@ -8,7 +8,7 @@
 //   - Lowest friction: reuse scripts that are already maintained and tested
 //   - The Jenkins controller runs inside Docker; it uses the host Docker socket
 //     (bind-mounted at /var/run/docker.sock) to build images and run containers.
-//   - The repo is mounted read-only at /srv/repo by start.sh, so we read
+//   - The repo is mounted read-only at /mnt/data1/Ruoyu.Study by start.sh, so we read
 //     Jenkinsfile / build scripts / source from there and never need to clone.
 //
 // Migration path to per-service pipelines (Phase 2):
@@ -27,8 +27,8 @@ pipeline {
     }
 
     environment {
-        // The repo is mounted read-only at /srv/repo by the Jenkins container.
-        REPO_DIR = '/srv/repo'
+        // The repo is mounted read-only at /mnt/data1/Ruoyu.Study by the Jenkins container.
+        REPO_DIR = '/mnt/data1/Ruoyu.Study'
         // Where to write test report artifacts (must be writable by jenkins user).
         REPORT_DIR = "${env.WORKSPACE}/reports"
     }
