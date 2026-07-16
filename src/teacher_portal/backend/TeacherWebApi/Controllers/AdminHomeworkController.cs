@@ -51,7 +51,7 @@ public class AdminHomeworkController : ControllerBase
 
         var content = new StringContent(jsonNode.ToJsonString(), Encoding.UTF8);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        var response = await _proxy.ForwardAsync("POST", "admin/homework/periodic", content, ct);
+        var response = await _proxy.ForwardAsync("POST", "api/admin/homework/periodic", content, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -59,7 +59,7 @@ public class AdminHomeworkController : ControllerBase
     [HttpGet("{id:guid}/students-progress")]
     public async Task<IActionResult> GetStudentsProgress(Guid id, CancellationToken ct)
     {
-        var response = await _proxy.ForwardAsync("GET", $"admin/homework/{id}/students-progress", null, ct);
+        var response = await _proxy.ForwardAsync("GET", $"api/admin/homework/{id}/students-progress", null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -68,7 +68,7 @@ public class AdminHomeworkController : ControllerBase
     public async Task<IActionResult> ReviewPeriodic(Guid id, Guid studentId, CancellationToken ct)
     {
         var content = await _proxy.ReadBodyAsContentAsync(ct);
-        var response = await _proxy.ForwardAsync("POST", $"admin/homework/{id}/review/{studentId}", content, ct);
+        var response = await _proxy.ForwardAsync("POST", $"api/admin/homework/{id}/review/{studentId}", content, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 

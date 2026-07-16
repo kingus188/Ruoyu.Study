@@ -63,11 +63,11 @@ Student / Mistake gRPC 客户端共享以下配置（定义在 `backend/Program.
 
 Homework 服务（5009）通过命名 HttpClient `HomeworkService` 调用（定义在 `backend/Program.cs`）：
 
-- BaseAddress: `Services:Homework:Url`（默认 `http://localhost:5009`）
+- BaseAddress: `Services:Homework:Url`（本地开发默认 `http://localhost:5009`；Docker 部署通过 `start-api.sh` 注入 `Services__Homework__Url=http://ruoyu-homework:5009`）
 - 鉴权：BFF controller 全部 `[Authorize]`，未认证请求在 BFF 层被拒
-- **不透传 JWT**：BFF 不转发用户 JWT 给 homework 服务；homework 服务信任 BFF，不做鉴权
+- **不透传 JWT**：BFF 不转发用户 JWT 给 homework 服务；homework 服务**完全不配置 JWT 认证**（不调用 `AddRuoyuJwtBearer`、不调用 `UseAuthentication`/`UseAuthorization`、不设 `FallbackPolicy`），信任 BFF 做唯一鉴权边界
 - studentId 由前端传：JWT 无 student_id claim，家长可有多学生，studentId 始终由前端 body/query 传递
-- 路由：`/api/homework`、`/api/student/homework` → homework:5009
+- 路由：前端 `/api/homework`、`/api/student/homework`（BFF 同源）→ BFF `ForwardAsync` 的 path 必须含 `api/` 前缀（如 `api/homework`、`api/student/homework/{id}/calendar`）→ homework:5009 的 `/api/*` 路由
 
 ## 请求体大小限制
 

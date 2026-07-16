@@ -16,6 +16,7 @@ IDENTITY_APP_SECRET="${IDENTITY_APP_SECRET:-}"
 # ===== Downstream services =====
 STUDENT_HTTP_ADDR="ruoyu-student:5005"
 MISTAKE_HTTP_ADDR="ruoyu-mistake:5007"
+HOMEWORK_HTTP_ADDR="ruoyu-homework:5009"
 
 # ===== Admin =====
 ADMIN_API_KEY=""
@@ -53,6 +54,7 @@ docker run -d \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
   -e StudentService__Url="http://${STUDENT_HTTP_ADDR}" \
   -e MistakeService__BaseUrl="http://${MISTAKE_HTTP_ADDR}" \
+  -e Services__Homework__Url="http://${HOMEWORK_HTTP_ADDR}" \
   -e Admin__ApiKey="${ADMIN_API_KEY}" \
   "$IMAGE_NAME"
 

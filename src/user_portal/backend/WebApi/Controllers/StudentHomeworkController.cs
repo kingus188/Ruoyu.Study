@@ -27,7 +27,7 @@ public class StudentHomeworkController : ControllerBase
     [HttpGet("{id:guid}/calendar")]
     public async Task<IActionResult> GetCalendar(Guid id, CancellationToken ct)
     {
-        var response = await _proxy.ForwardAsync("GET", $"student/homework/{id}/calendar", null, ct);
+        var response = await _proxy.ForwardAsync("GET", $"api/student/homework/{id}/calendar", null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -36,7 +36,7 @@ public class StudentHomeworkController : ControllerBase
     public async Task<IActionResult> DailySubmit(Guid id, CancellationToken ct)
     {
         var content = await _proxy.ReadBodyAsContentAsync(ct);
-        var response = await _proxy.ForwardAsync("POST", $"student/homework/{id}/daily-submit", content, ct);
+        var response = await _proxy.ForwardAsync("POST", $"api/student/homework/{id}/daily-submit", content, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 }

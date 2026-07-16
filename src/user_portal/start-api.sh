@@ -11,6 +11,7 @@ LISTEN_URL="http://+:5003"
 IDENTITY_HTTP_ADDR="ruoyu-identity:5002"
 STUDENT_HTTP_ADDR="ruoyu-student:5005"
 MISTAKE_HTTP_ADDR="ruoyu-mistake:5007"
+HOMEWORK_HTTP_ADDR="ruoyu-homework:5009"
 TEACHER_API_ADDR="ruoyu-teacher-api:5004"
 TEACHER_ADMIN_API_KEY=""
 
@@ -37,6 +38,7 @@ docker run -d \
   -e IdentityService__Authority="http://${IDENTITY_HTTP_ADDR}" \
   -e StudentService__Url="http://${STUDENT_HTTP_ADDR}" \
   -e MistakeService__BaseUrl="http://${MISTAKE_HTTP_ADDR}" \
+  -e Services__Homework__Url="http://${HOMEWORK_HTTP_ADDR}" \
   -e TeacherPortal__InternalUrl="http://${TEACHER_API_ADDR}" \
   -e TeacherPortal__AdminApiKey="${TEACHER_ADMIN_API_KEY}" \
   "$IMAGE_NAME"

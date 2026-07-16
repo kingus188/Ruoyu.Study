@@ -1,6 +1,5 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
-using Ruoyu.Study.Common.Authentication;
 using Ruoyu.Study.Homework.Database;
 using Ruoyu.Study.Homework.Database.Repositories;
 using Ruoyu.Study.Homework.Domain.Repositories;
@@ -46,8 +45,8 @@ builder.Services.AddScoped<IHomeworkDailySubmissionRepository, HomeworkDailySubm
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<HomeworkDomainService>();
 
-// JWT 认证：复用 Ruoyu.Study.Common 的共享配置（OIDC discovery + JWKS）
-builder.Services.AddRuoyuJwtBearer(builder.Configuration);
+// 不配置 JWT 认证：BFF 是唯一鉴权边界，homework 服务信任 BFF，不调用 AddRuoyuJwtBearer/UseAuthentication/UseAuthorization。
+// teacherId 由 BFF 从 JWT claims 解析后注入 body，homework 通过 ResolveTeacherId 读取。
 
 var app = builder.Build();
 
@@ -86,11 +85,8 @@ using (var scope = app.Services.CreateScope())
     await DatabaseInitializer.InitializeAsync(dbContext, loggerFactory);
 }
 
-app.UseAuthentication();
-app.UseAuthorization();
-
 app.MapNormalHttpEndpoints();
 app.MapPeriodicCheckInEndpoints();
-app.MapGet("/", () => "Homework WebAPI host is running.");
+app.MapGet("/", () => "Homework WebAPI host is running.").AllowAnonymous();
 
 app.Run();

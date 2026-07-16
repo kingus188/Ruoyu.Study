@@ -27,7 +27,7 @@ public class HomeworkController : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
-        var response = await _proxy.ForwardAsync("GET", $"homework/{id}", null, ct);
+        var response = await _proxy.ForwardAsync("GET", $"api/homework/{id}", null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -35,7 +35,7 @@ public class HomeworkController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {
-        var response = await _proxy.ForwardAsync("GET", "homework", null, ct);
+        var response = await _proxy.ForwardAsync("GET", "api/homework", null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -44,7 +44,7 @@ public class HomeworkController : ControllerBase
     public async Task<IActionResult> Submit(Guid id, CancellationToken ct)
     {
         var content = await _proxy.ReadBodyAsContentAsync(ct);
-        var response = await _proxy.ForwardAsync("POST", $"homework/{id}/submit", content, ct);
+        var response = await _proxy.ForwardAsync("POST", $"api/homework/{id}/submit", content, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 }

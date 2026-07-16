@@ -179,6 +179,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
+import { useHomework } from '@/composables/useHomework'
 import { useReanalyzePolling } from '@/composables/useReanalyzePolling'
 import { useToast } from '@shared/composables/useToast'
 import type { RecordItem } from '@/types'
@@ -200,6 +201,7 @@ interface CategoryFilter {
 
 const { isLoggedIn, selectedStudent, apiFetch, teacherSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
 const { enumOptions, loadEnumOptions } = useEnumOptions()
+const { fetchHomeworkList } = useHomework()
 const { showToast } = useToast()
 
 const recordList = ref<RecordItem[]>([])
@@ -449,9 +451,35 @@ const loadMistakeRecords = async () => {
 }
 
 const loadHomeworkRecords = async () => {
-  recordList.value = []
-  totalCount.value = 0
-  totalPages.value = 0
+  const result = await fetchHomeworkList({
+    subject: selectedSubject.value ?? undefined,
+    page: currentPage.value,
+    size: pageSize.value,
+  })
+
+  if (result.success && result.items) {
+    recordList.value = result.items.map((item): RecordItem => ({
+      id: item.id,
+      title: item.title ?? '',
+      subject: item.subject,
+      status: String(item.status),
+      imageCount: item.detail?.imagePaths?.length ?? 0,
+      imageUrls: item.detail?.imagePaths ?? [],
+      comments: item.detail?.comments,
+      createdAt: item.createdAt,
+      type: 'homework',
+      taskType: item.homeworkType,
+    }))
+    totalCount.value = result.totalCount ?? 0
+    totalPages.value = result.totalPages ?? 0
+  } else {
+    recordList.value = []
+    totalCount.value = 0
+    totalPages.value = 0
+    if (result.errorCode && result.errorCode !== 'HOMEWORK_NOT_FOUND') {
+      showToast(result.message || '获取作业列表失败', 'warning')
+    }
+  }
 }
 
 const handleCardClick = (item: RecordItem) => {

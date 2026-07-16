@@ -28,7 +28,7 @@ public class HomeworkController : ControllerBase
     public async Task<IActionResult> Create(CancellationToken ct)
     {
         var content = await _proxy.ReadBodyAsContentAsync(ct);
-        var response = await _proxy.ForwardAsync("POST", "homework", content, ct);
+        var response = await _proxy.ForwardAsync("POST", "api/homework", content, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -36,7 +36,7 @@ public class HomeworkController : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
-        var response = await _proxy.ForwardAsync("GET", $"homework/{id}", null, ct);
+        var response = await _proxy.ForwardAsync("GET", $"api/homework/{id}", null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -44,7 +44,7 @@ public class HomeworkController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {
-        var response = await _proxy.ForwardAsync("GET", "homework", null, ct);
+        var response = await _proxy.ForwardAsync("GET", "api/homework", null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -53,7 +53,7 @@ public class HomeworkController : ControllerBase
     public async Task<IActionResult> Update(Guid id, CancellationToken ct)
     {
         var content = await _proxy.ReadBodyAsContentAsync(ct);
-        var response = await _proxy.ForwardAsync("PUT", $"homework/{id}", content, ct);
+        var response = await _proxy.ForwardAsync("PUT", $"api/homework/{id}", content, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -61,7 +61,7 @@ public class HomeworkController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
-        var response = await _proxy.ForwardAsync("DELETE", $"homework/{id}", null, ct);
+        var response = await _proxy.ForwardAsync("DELETE", $"api/homework/{id}", null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -70,7 +70,7 @@ public class HomeworkController : ControllerBase
     public async Task<IActionResult> Review(Guid id, CancellationToken ct)
     {
         var content = await _proxy.ReadBodyAsContentAsync(ct);
-        var response = await _proxy.ForwardAsync("POST", $"homework/{id}/review", content, ct);
+        var response = await _proxy.ForwardAsync("POST", $"api/homework/{id}/review", content, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -78,7 +78,7 @@ public class HomeworkController : ControllerBase
     [HttpGet("{id:guid}/process-history")]
     public async Task<IActionResult> GetHistory(Guid id, CancellationToken ct)
     {
-        var response = await _proxy.ForwardAsync("GET", $"homework/{id}/process-history", null, ct);
+        var response = await _proxy.ForwardAsync("GET", $"api/homework/{id}/process-history", null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 }

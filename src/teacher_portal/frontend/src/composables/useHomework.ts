@@ -37,6 +37,32 @@ export interface StudentProgress {
   lastSubmittedOn: string | null
 }
 
+export interface HomeworkListItem {
+  id: string
+  studentId: string
+  teacherId?: string | null
+  subject: number
+  title?: string | null
+  status: number
+  deadline?: string | null
+  createdAt: string
+  updatedAt?: string | null
+  homeworkType: string
+  detail?: {
+    imagePaths: string[]
+    comments?: string
+  } | null
+}
+
+export interface HomeworkListResult {
+  success: boolean
+  items?: HomeworkListItem[]
+  totalCount?: number
+  totalPages?: number
+  errorCode?: string
+  message?: string
+}
+
 export interface HomeworkErrorCodeMap {
   [key: string]: string
 }
@@ -171,9 +197,45 @@ export function useHomework() {
     }
   }
 
+  /**
+   * 查询作业列表（教师视角，不按 studentId 过滤，可选 subject/status 过滤）
+   * GET /api/homework?subject=&status=&page=&size=
+   * 响应信封: { success, data: { items, pageMeta: { page, size, totalCount, totalPages } } }
+   */
+  const fetchHomeworkList = async (params: {
+    subject?: number
+    status?: number
+    page?: number
+    size?: number
+  }): Promise<HomeworkListResult> => {
+    const query = new URLSearchParams()
+    if (params.subject !== undefined && params.subject > 0) query.set('subject', String(params.subject))
+    if (params.status && params.status > 0) query.set('status', String(params.status))
+    query.set('page', String(params.page ?? 1))
+    query.set('size', String(params.size ?? 20))
+
+    const response = await apiFetch(`/api/homework?${query.toString()}`)
+    const result = await response.json()
+
+    if (response.ok && result.success) {
+      return {
+        success: true,
+        items: result.data?.items ?? [],
+        totalCount: result.data?.pageMeta?.totalCount ?? 0,
+        totalPages: result.data?.pageMeta?.totalPages ?? 0,
+      }
+    }
+    return {
+      success: false,
+      errorCode: result.errorCode,
+      message: getHomeworkErrorMessage(result.errorCode, result.message || '获取作业列表失败'),
+    }
+  }
+
   return {
     createNormalHomework,
     createPeriodicTask,
     getStudentsProgress,
+    fetchHomeworkList,
   }
 }

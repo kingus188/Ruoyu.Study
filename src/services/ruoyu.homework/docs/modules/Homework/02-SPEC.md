@@ -31,11 +31,11 @@ Homework 服务提供两大能力：
 
 | # | HTTP | 端点 | 身份 | 说明 |
 |---|------|------|------|------|
-| 10 | POST | `/api/homework/periodic` | 教师/管理员 | 创建周期性打卡任务 |
+| 10 | POST | `/api/admin/homework/periodic` | 教师/管理员 | 创建周期性打卡任务 |
 | 11 | GET | `/api/student/homework/{id}/calendar` | 学生 | 日历视图（每日提交状态）|
 | 12 | POST | `/api/student/homework/{id}/daily-submit` | 学生 | 每日打卡提交（图片，幂等）|
-| 13 | GET | `/api/teacher/homework/{id}/students-progress` | 教师 | 全部学生进度 |
-| 14 | POST | `/api/teacher/homework/{id}/review/{studentId}` | 教师 | 评审打卡（每日打分+总分）|
+| 13 | GET | `/api/admin/homework/{id}/students-progress` | 教师 | 全部学生进度 |
+| 14 | POST | `/api/admin/homework/{id}/review/{studentId}` | 教师 | 评审打卡（每日打分+总分）|
 
 ### 1.2 对应关系（gRPC → HTTP）
 
@@ -254,7 +254,7 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 - **主库**：homework / homework_detail / homework_daily_submission / homework_process_log 表（SQLite）
 - **图片**：SeaweedFS via S3OssService，路径落 `uploads/` 或 `uploads/homework_daily/{homework_id}/{student_id}/{date}/`
 - **师生关系**：不建新关系表；teacher_id 由 BFF 从 JWT claim（`ClaimTypes.NameIdentifier` / `sub`）解析后注入 body 传给 homework 服务，前端不传递
-- **身份校验**：homework 服务本身不加 `[Authorize]`（BFF 是唯一鉴权边界）；BFF controller 全部 `[Authorize]`，未认证请求在 BFF 层被拒
+- **身份校验**：homework 服务**完全不配置 JWT 认证**（不调用 `AddRuoyuJwtBearer`、不调用 `UseAuthentication`/`UseAuthorization`、不设 `FallbackPolicy`），信任 BFF 做唯一鉴权边界；BFF controller 全部 `[Authorize]`，未认证请求在 BFF 层被拒
 
 ## 6. BFF 路由层（Portal 透传）
 
@@ -271,4 +271,5 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 - **不透传 JWT**：BFF 不通过 `JwtForwardingHandler` 转发用户 JWT；homework 服务信任 BFF，不做鉴权
 - **teacherId 注入**：BFF 从 JWT claims（`ClaimTypes.NameIdentifier` / `sub`）读取 teacherId，注入 periodic create 请求 body 传给 homework 服务
 - **studentId 由前端传**：JWT 无 student_id claim，家长可有多学生，studentId 始终由前端 body/query 传递
-- **homework 服务不加 `[Authorize]`**：所有 `/api/admin/homework/*` 和 `/api/student/homework/*` 端点移除 `RequireAuthorization()`，由 BFF 做唯一鉴权边界
+- **homework 服务不配置 JWT 认证**：Program.cs 不调用 `AddRuoyuJwtBearer`、不调用 `UseAuthentication`/`UseAuthorization`、不设 `FallbackPolicy`；所有 `/api/admin/homework/*` 和 `/api/student/homework/*` 端点移除 `RequireAuthorization()`，由 BFF 做唯一鉴权边界
+- **BFF 转发 path 含 `/api` 前缀**：BFF controller 调用 `HomeworkProxyService.ForwardAsync` 时，path 实参必须以 `api/` 开头（如 `api/homework`、`api/admin/homework/periodic`、`api/student/homework/{id}/calendar`），与 homework 服务注册的 `/api/*` 路由前缀匹配
