@@ -40,9 +40,6 @@ pipeline {
                     echo "=== Docker access ==="
                     docker info --format 'Server Version: {{.ServerVersion}}'
                     echo ""
-                    echo "=== Node version ==="
-                    node --version
-                    echo ""
                     echo "=== Repo symlink ==="
                     ls -la "$REPO_DIR" | head -10
                     echo ""
