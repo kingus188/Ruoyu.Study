@@ -29,6 +29,8 @@ pipeline {
         // Identity 测试凭据（CI 环境复用，与 Identity start.sh 中 TEACHER_PORTAL_APP_ID/SECRET 一致）
         IDENTITY_APP_ID     = credentials('identity-test-app-id')
         IDENTITY_APP_SECRET = credentials('identity-test-app-secret')
+        // CI 管理密钥（深度3脚本 Step 5 用 X-Admin-Key 头注册教师）
+        ADMIN_API_KEY       = 'ci-admin-key-2026'
     }
 
     triggers { pollSCM('H/5 * * * *') }
@@ -103,7 +105,7 @@ pipeline {
                 sh '''
                     set -e
                     cd "$SERVICE_DIR"
-                    IDENTITY_APP_ID="$IDENTITY_APP_ID" IDENTITY_APP_SECRET="$IDENTITY_APP_SECRET" bash "$START_SCRIPT" &
+                    IDENTITY_APP_ID="$IDENTITY_APP_ID" IDENTITY_APP_SECRET="$IDENTITY_APP_SECRET" ADMIN_API_KEY="$ADMIN_API_KEY" bash "$START_SCRIPT" &
                     START_PID=$!
                     sleep 20
                     kill $START_PID 2>/dev/null || true

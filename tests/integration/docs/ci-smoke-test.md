@@ -64,6 +64,15 @@ CI smoke test 从单纯的 `/health` 端点验证升级为**服务间联调验�
    - `identity-test-app-id`（Secret Text）
    - `identity-test-app-secret`（Secret Text）
 
+3. Teacher Portal `Jenkinsfile-api` Deploy 阶段需注入以下环境变量：
+   - `IDENTITY_APP_ID` / `IDENTITY_APP_SECRET`（从 Jenkins Credentials 读取）
+   - `ADMIN_API_KEY=ci-admin-key-2026`（硬编码 CI 管理密钥，深度3脚本 Step 5 用 `X-Admin-Key` 头注册教师）
+
+4. CI 容器网络（`ruoyu-net`）需包含所有联调依赖容器：
+   - `ruoyu-identity` `ruoyu-user-api` `ruoyu-teacher-api` `ruoyu-admin`
+   - `ruoyu-student` `ruoyu-mistake` `ruoyu-seaweedfs`
+   - 容器缺失或不在 `ruoyu-net` 时，BFF 的 .NET HttpClient 会缓存 DNS 解析失败结果，需重启 BFF 容器清除缓存
+
 ### 验证流程
 
 1. BFF 容器启动时注入 `IDENTITY_APP_ID` 和 `IDENTITY_APP_SECRET`
@@ -242,7 +251,11 @@ Jenkinsfile-api 中 `send-sms-code` 失败降级为 WARNING：记录响应内容
 - [x] 触发 teacher-portal-api 重建验证深度1+2+3 全流程（Build #7：深度1通过，深度2 send-sms-code 失败）
 - [x] 修复 Jenkinsfile-api：send-sms-code 失败降级为 WARNING，不阻断（CI 容器 Production 环境用 ThrowingSmsSender，BypassCode 只作用于 sms-login 不作用于 send-sms-code）
 - [x] 修复 Jenkinsfile-api：sh 块加 `#!/bin/bash` shebang（Jenkins 默认 sh 是 dash，不支持 `${var:0:200}` 子字符串切片语法，Build #8 报 `Bad substitution`）
-- [ ] 触发 Build #9 验证修复后深度1+2+3 全流程通过
+- [x] Build #9：深度1+2通过，深度3 Step 5 失败（Teacher Portal → Mistake 503 — `ruoyu-mistake` 容器不在 `ruoyu-net`）
+- [x] 修复 CI 容器缺失：手动启动 `ruoyu-mistake`、`ruoyu-student`、`ruoyu-user-api` 并加入 `ruoyu-net`
+- [x] 手动运行 depth3 脚本验证全流程通过（15 通过, 0 失败, exit 0）
+- [x] 修复 Jenkinsfile-api：Deploy 阶段注入 `ADMIN_API_KEY=ci-admin-key-2026`（Build #10 缺失导致 Step 5 返回 503）
+- [ ] 触发 Build #11 验证修复后深度1+2+3 全流程通过
 
 ### 文档更新
 
