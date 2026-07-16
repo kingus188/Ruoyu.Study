@@ -131,7 +131,7 @@
 > 3. E2E 测试将使用 **MockIdentity**（`TestJwtHelper`）和 **MockS3Server** 两个 Mock 服务，不再需要真实 Identity 服务和 MockDbServer。
 > 4. `testcode/` 目录已重命名为 `tests/integration/`，反映其作为集成测试基础设施的定位。
 >
-> 详见 [ruoyu.common 测试基础设施文档](../../src/services/ruoyu.common/docs/testing-infrastructure.md)。
+> 详见 [ruoyu.common 测试基础设施文档](../../src/ruoyu.common/docs/testing-infrastructure.md)。
 
 ### 3.3 E2E 测试工具
 - **grpcurl**: gRPC 服务调用工具

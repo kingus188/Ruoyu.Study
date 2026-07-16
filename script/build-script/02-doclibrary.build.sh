@@ -8,7 +8,7 @@ IMAGE_TAG="20260619"
 IMAGE_NAME="ruoyu.doclibrary:${IMAGE_TAG}"
 CONTAINER_NAME="ruoyu-doclibrary"
 
-COMMON_DIR="$REPO_ROOT/src/services/ruoyu.common/src/Ruoyu.Study.Common"
+COMMON_DIR="$REPO_ROOT/src/ruoyu.common/backend/Ruoyu.Study.Common"
 
 HOST_CSProj="$DOCLIBRARY_DIR/src/Host/Ruoyu.Study.DocLibrary.Host.csproj"
 

@@ -7,7 +7,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': resolve(__dirname, 'src'),
-      '@shared': resolve(__dirname, '../../frontend/shared'),
+      '@shared': resolve(__dirname, '../../ruoyu.common/frontend/shared'),
     },
   },
   server: {

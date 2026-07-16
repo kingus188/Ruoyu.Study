@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj" />
+    <Project Path="backend/Ruoyu.Study.Consul.Shared/Ruoyu.Study.Consul.Shared.csproj" />
+    <Project Path="backend/Ruoyu.Study.Ai.Shared/Ruoyu.Study.Ai.Shared.csproj" />
+    <Project Path="backend/Ruoyu.Study.MistakeBff.HttpClients/Ruoyu.Study.MistakeBff.HttpClients.csproj" />
+    <Project Path="backend/Ruoyu.Study.MistakeReviewBff.Shared/Ruoyu.Study.MistakeReviewBff.Shared.csproj" />
+    <Project Path="backend/Ruoyu.Study.MistakeUploadBff.Shared/Ruoyu.Study.MistakeUploadBff.Shared.csproj" />
+    <Project Path="backend/Ruoyu.Study.PortalAuthBff.Shared/Ruoyu.Study.PortalAuthBff.Shared.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj" />
+    <Project Path="test/Ruoyu.Study.Consul.Shared.Tests/Ruoyu.Study.Consul.Shared.Tests.csproj" />
+    <Project Path="test/Ruoyu.Study.Bff.Shared.TestHost/Ruoyu.Study.Bff.Shared.TestHost.csproj" />
+    <Project Path="test/Ruoyu.Study.MistakeReviewBff.Shared.Tests/Ruoyu.Study.MistakeReviewBff.Shared.Tests.csproj" />
+    <Project Path="test/Ruoyu.Study.MistakeUploadBff.Shared.Tests/Ruoyu.Study.MistakeUploadBff.Shared.Tests.csproj" />
+    <Project Path="test/Ruoyu.Study.PortalAuthBff.Shared.Tests/Ruoyu.Study.PortalAuthBff.Shared.Tests.csproj" />
+    <Project Path="test/Ruoyu.Study.Ai.Shared.Tests/Ruoyu.Study.Ai.Shared.Tests.csproj" />
+  </Folder>
+</Solution>

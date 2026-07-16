@@ -15,7 +15,7 @@ Ruoyu.Study 是英语学习平台，微服务架构：
 |------|------|------|
 | **微服务 (7)** | Identity / Student / Mistake / Homework / QuestionBank / Vocabulary / DocLibrary | `src/services/` |
 | **BFF 门户 (3)** | User Portal / Teacher Portal / Admin Portal | `src/user_portal/` / `src/teacher_portal/` / `src/admin_portal/` |
-| **共享库** | ruoyu.common | `src/services/ruoyu.common/` |
+| **共享库** | ruoyu.common | `src/ruoyu.common/`（含后端共享库 + 前端共享组件 `frontend/shared/`） |
 | **前端** | 各门户 + Identity 管理端 | 各项目下 `frontend/` 或 `admin_frontend/` |
 
 技术栈：.NET 8 + ASP.NET Core / gRPC / EF Core 8 / Vue 3.5 + TypeScript + Vite

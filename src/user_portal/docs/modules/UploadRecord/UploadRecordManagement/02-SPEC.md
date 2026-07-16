@@ -1,6 +1,6 @@
 # 上传记录管理 — 详细需求规格 (SPEC)
 
-> **共享库文档引用**：本模块的端点清单（8 个 UploadRecord 端点 + 3 个 ImageUpload 端点）、DTO、三段上传协议、SHA-256 去重、僵尸条目清理等设计由共享库 `Ruoyu.Study.MistakeUploadBff.Shared` 提供，单一事实源位于 [common BFF 共享库文档 — MistakeUploadBff](../../../../../services/ruoyu.common/docs/bff-shared/MistakeUploadBff.md)。本文档仅保留 user_portal 视角的验收标准与适配说明，端点实现位于共享库，不在 user_portal 本地 backend 中。
+> **共享库文档引用**：本模块的端点清单（8 个 UploadRecord 端点 + 3 个 ImageUpload 端点）、DTO、三段上传协议、SHA-256 去重、僵尸条目清理等设计由共享库 `Ruoyu.Study.MistakeUploadBff.Shared` 提供，单一事实源位于 [common BFF 共享库文档 — MistakeUploadBff](../../../../../ruoyu.common/docs/bff-shared/MistakeUploadBff.md)。本文档仅保留 user_portal 视角的验收标准与适配说明，端点实现位于共享库，不在 user_portal 本地 backend 中。
 
 ## 功能概述和用户故事
 

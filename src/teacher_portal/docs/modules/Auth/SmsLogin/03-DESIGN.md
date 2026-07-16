@@ -1,6 +1,6 @@
 # 短信登录 — 设计说明 (DESIGN)
 
-> **共享库文档引用**：SendSmsCode / SmsLogin 中调用的 Identity HTTP 服务（验证码发送、token 交换）和学生列表拉取由共享库 `Ruoyu.Study.PortalAuthBff.Shared` 提供（`IIdentitySmsService` / `IIdentityTokenExchange` / `IStudentInfoFetcher`），单一事实源位于 [common BFF 共享库文档 — PortalAuthBff](../../../../../services/ruoyu.common/docs/bff-shared/PortalAuthBff.md)。本文档仅保留 teacher_portal 子类特有的设计取舍。
+> **共享库文档引用**：SendSmsCode / SmsLogin 中调用的 Identity HTTP 服务（验证码发送、token 交换）和学生列表拉取由共享库 `Ruoyu.Study.PortalAuthBff.Shared` 提供（`IIdentitySmsService` / `IIdentityTokenExchange` / `IStudentInfoFetcher`），单一事实源位于 [common BFF 共享库文档 — PortalAuthBff](../../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)。本文档仅保留 teacher_portal 子类特有的设计取舍。
 
 ## 本功能在项目中的目录与文件结构
 

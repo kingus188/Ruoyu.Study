@@ -24,7 +24,7 @@
 - `src/teacher_portal/frontend/src/components/RecordList.vue` — 含 `homework` 分类 (L203-207) + `loadHomeworkRecords` stub (L421-423)
 - `src/teacher_portal/frontend/src/composables/useAuth.ts` — 提供 `students: SharedStudent[]`、`teacherSubjects: number[]`、`api_fetch`
 - `src/teacher_portal/frontend/src/composables/useModalManager.ts` — 模态开闭
-- `src/frontend/shared/composables/useStudentContext.ts` — `SharedStudent = { id, name, isDefault }`
+- `src/ruoyu.common/frontend/shared/composables/useStudentContext.ts` — `SharedStudent = { id, name, isDefault }`
 - `@shared/components/data/BaseDrawer.vue` — 抽屉组件
 - `@shared/components/common/EmptyState.vue` — 空态组件
 - `@shared/components/common/SkeletonCard.vue` — 骨架屏

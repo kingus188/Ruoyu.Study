@@ -1,4 +1,4 @@
-﻿# OssObjectMove — 任务与验证 (TASKS)
+# OssObjectMove — 任务与验证 (TASKS)
 
 > 说明：OssObjectMove 的生产代码已实现完成。以下任务面向代码审查、可测性验证与回归保障，每个任务都有一条可自动执行的命令或一组断言。
 
@@ -49,7 +49,7 @@
     "depends_on": [],
     "action": "审查 IOssService.CopyObjectAsync 签名：确认参数为 (string sourcePath, string destPath)，返回 Task（非 Task<bool>）。",
     "files": [
-      "../ruoyu.common/src/Ruoyu.Study.Common/Oss/S3OssService.cs"
+      "../ruoyu.common/backend/Ruoyu.Study.Common/Oss/S3OssService.cs"
     ],
     "acceptance": "dotnet build --no-restore Ruoyu.Study.sln",
     "notes": "CopyObjectAsync 失败时抛异常而非返回 false。"

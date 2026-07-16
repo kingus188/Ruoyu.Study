@@ -1,11 +1,11 @@
 # 图片上传 — 设计说明 (DESIGN)
 
-> **共享库文档引用**：本模块的端点清单（upload-part / upload / check-images）、DTO、控制器实现位于共享库 `Ruoyu.Study.MistakeUploadBff.Shared`，单一事实源位于 [common BFF 共享库文档 — MistakeUploadBff](../../../../../services/ruoyu.common/docs/bff-shared/MistakeUploadBff.md)。本文档仅保留 user_portal 视角的设计取舍与适配说明，控制器实现不在 user_portal 本地 backend 中。
+> **共享库文档引用**：本模块的端点清单（upload-part / upload / check-images）、DTO、控制器实现位于共享库 `Ruoyu.Study.MistakeUploadBff.Shared`，单一事实源位于 [common BFF 共享库文档 — MistakeUploadBff](../../../../../ruoyu.common/docs/bff-shared/MistakeUploadBff.md)。本文档仅保留 user_portal 视角的设计取舍与适配说明，控制器实现不在 user_portal 本地 backend 中。
 
 ## 本功能在项目中的目录与文件结构
 
 ```
-src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/
+src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/
 ├── ImageUploadController.cs       # 3 个端点：upload-part, upload, check-images
 └── Models/
     └── MistakeUploadModels.cs     # ImageUploadCommitRequest / ImageUploadResponse / CheckImagesRequest 等（DTO 清单详见 common 文档）
@@ -16,7 +16,7 @@ src/user_portal/backend/
 
 ## 关键接口签名和数据结构定义
 
-端点签名与 DTO 由共享库定义，单一事实源位于 [common BFF 共享库文档 — MistakeUploadBff](../../../../../services/ruoyu.common/docs/bff-shared/MistakeUploadBff.md)（含 3 个 ImageUpload 端点的方法 / 路径 / 用途表，以及 `ImageUploadResponse` / `CheckImagesRequest` 等 DTO 类型清单）。本文档不再重复列出，避免与共享库文档产生不一致。
+端点签名与 DTO 由共享库定义，单一事实源位于 [common BFF 共享库文档 — MistakeUploadBff](../../../../../ruoyu.common/docs/bff-shared/MistakeUploadBff.md)（含 3 个 ImageUpload 端点的方法 / 路径 / 用途表，以及 `ImageUploadResponse` / `CheckImagesRequest` 等 DTO 类型清单）。本文档不再重复列出，避免与共享库文档产生不一致。
 
 ## 依赖的数据库表/字段/索引
 

@@ -1,6 +1,6 @@
 # 错题管理 — 详细需求规格 (SPEC)
 
-> **Portal 特有逻辑**：本模块为 user_portal 本地 MistakeController（学生端 list / get / delete），不属于共享库。错题相关的共享逻辑（上传 / 审核）已迁移至 common 共享库文档（[MistakeUploadBff](../../../../../services/ruoyu.common/docs/bff-shared/MistakeUploadBff.md)、[MistakeReviewBff](../../../../../services/ruoyu.common/docs/bff-shared/MistakeReviewBff.md)），本控制器保留在 user_portal 本地。
+> **Portal 特有逻辑**：本模块为 user_portal 本地 MistakeController（学生端 list / get / delete），不属于共享库。错题相关的共享逻辑（上传 / 审核）已迁移至 common 共享库文档（[MistakeUploadBff](../../../../../ruoyu.common/docs/bff-shared/MistakeUploadBff.md)、[MistakeReviewBff](../../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md)），本控制器保留在 user_portal 本地。
 
 ## 功能概述和用户故事
 

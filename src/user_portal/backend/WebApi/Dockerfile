@@ -2,17 +2,17 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS backend-build
 WORKDIR /src
 
 COPY src/user_portal/backend/WebApi/WebApi.csproj ./backend/WebApi/
-COPY src/services/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj /services/ruoyu.common/src/Ruoyu.Study.Common/
-COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/Ruoyu.Study.MistakeUploadBff.Shared.csproj /services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/
-COPY src/services/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/Ruoyu.Study.PortalAuthBff.Shared.csproj /services/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/
-COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.HttpClients/Ruoyu.Study.MistakeBff.HttpClients.csproj /services/ruoyu.common/src/Ruoyu.Study.MistakeBff.HttpClients/
+COPY src/ruoyu.common/backend/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj /ruoyu.common/backend/Ruoyu.Study.Common/
+COPY src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/Ruoyu.Study.MistakeUploadBff.Shared.csproj /ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/
+COPY src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/Ruoyu.Study.PortalAuthBff.Shared.csproj /ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/
+COPY src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/Ruoyu.Study.MistakeBff.HttpClients.csproj /ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/
 RUN dotnet restore "backend/WebApi/WebApi.csproj"
 
 COPY src/user_portal/backend/WebApi/ ./backend/WebApi/
-COPY src/services/ruoyu.common/src/Ruoyu.Study.Common/ /services/ruoyu.common/src/Ruoyu.Study.Common/
-COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/ /services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/
-COPY src/services/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/ /services/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/
-COPY src/services/ruoyu.common/src/Ruoyu.Study.MistakeBff.HttpClients/ /services/ruoyu.common/src/Ruoyu.Study.MistakeBff.HttpClients/
+COPY src/ruoyu.common/backend/Ruoyu.Study.Common/ /ruoyu.common/backend/Ruoyu.Study.Common/
+COPY src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/ /ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/
+COPY src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/ /ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/
+COPY src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/ /ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/
 RUN dotnet publish "backend/WebApi/WebApi.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final

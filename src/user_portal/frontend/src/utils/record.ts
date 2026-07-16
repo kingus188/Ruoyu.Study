@@ -1,5 +1,5 @@
 // 共享部分（getSubjectClass / formatTime / formatDateTime）已抽取至
-// `src/frontend/shared/utils/record.ts`；本文件仅 re-export 以保持 user_portal
+// `src/ruoyu.common/frontend/shared/utils/record.ts`；本文件仅 re-export 以保持 user_portal
 // 现有 `@/utils/record` 引用不变，并保留 user_portal 独有的 score / task 工具函数。
 export { getSubjectClass, formatTime, formatDateTime } from '@shared/utils/record'
 

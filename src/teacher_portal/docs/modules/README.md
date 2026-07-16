@@ -2,13 +2,13 @@
 
 > **共享库文档引用**
 >
-> 以下端点的端点清单、DTO、设计、UT 策略由共享库提供，单一事实源位于 [common BFF 共享库文档](../../../../services/ruoyu.common/docs/bff-shared/README.md)：
-> - 错题审核 11 端点 `/api/mistake/*` → [MistakeReviewBff.Shared](../../../../services/ruoyu.common/docs/bff-shared/MistakeReviewBff.md)
-> - 图片代理 `GET /api/image` → [MistakeUploadBff.Shared](../../../../services/ruoyu.common/docs/bff-shared/MistakeUploadBff.md)（含 GetImage 端点）
-> - SSO / Callback / CheckTeacher 端点 → [PortalAuthBff.Shared](../../../../services/ruoyu.common/docs/bff-shared/PortalAuthBff.md)（PortalSsoControllerBase）
-> - SendSmsCode / SmsLogin 内的 Identity 调用、学生列表拉取 → [PortalAuthBff.Shared](../../../../services/ruoyu.common/docs/bff-shared/PortalAuthBff.md)
-> - 设置默认学生 `POST /api/student/set-default` → [PortalAuthBff.Shared](../../../../services/ruoyu.common/docs/bff-shared/PortalAuthBff.md)
-> - 枚举选项 `GET /api/enum-options` → [PortalAuthBff.Shared](../../../../services/ruoyu.common/docs/bff-shared/PortalAuthBff.md)
+> 以下端点的端点清单、DTO、设计、UT 策略由共享库提供，单一事实源位于 [common BFF 共享库文档](../../../../ruoyu.common/docs/bff-shared/README.md)：
+> - 错题审核 11 端点 `/api/mistake/*` → [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md)
+> - 图片代理 `GET /api/image` → [MistakeUploadBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeUploadBff.md)（含 GetImage 端点）
+> - SSO / Callback / CheckTeacher 端点 → [PortalAuthBff.Shared](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)（PortalSsoControllerBase）
+> - SendSmsCode / SmsLogin 内的 Identity 调用、学生列表拉取 → [PortalAuthBff.Shared](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)
+> - 设置默认学生 `POST /api/student/set-default` → [PortalAuthBff.Shared](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)
+> - 枚举选项 `GET /api/enum-options` → [PortalAuthBff.Shared](../../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md)
 
 | 业务域 | 功能点入口 | 说明 |
 |--------|------------|------|

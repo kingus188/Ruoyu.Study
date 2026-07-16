@@ -18,7 +18,7 @@
     "noFallthroughCasesInSwitch": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@shared/*": ["../../frontend/shared/*"],
+      "@shared/*": ["../../ruoyu.common/frontend/shared/*"],
       "vue": ["./node_modules/vue"]
     }
   },

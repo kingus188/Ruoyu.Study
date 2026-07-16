@@ -94,4 +94,4 @@ dotnet test --verbosity normal
 | `TestAuthHandler` | ASP.NET Core 测试认证 Handler | 迁移到 `Ruoyu.Study.Testing`，配合 `TestJwtHelper` 使用 |
 | `CustomWebApplicationFactory` | 集成测试 WebApplicationFactory 基类 | 迁移到 `Ruoyu.Study.Testing`，供所有 Portal 服务共享 |
 
-> 详见 [ruoyu.common 测试基础设施文档](../../../services/ruoyu.common/docs/testing-infrastructure.md)。
+> 详见 [ruoyu.common 测试基础设施文档](../../../ruoyu.common/docs/testing-infrastructure.md)。

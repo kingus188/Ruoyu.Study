@@ -1,6 +1,6 @@
 # Assistant Portal 模块文档
 
-按业务域组织模块文档。共享逻辑（MistakeReviewBff.Shared / MistakeUploadBff.Shared）文档在 [ruoyu.common BFF 共享库](../../../services/ruoyu.common/docs/bff-shared/README.md)，本目录只记录助教侧特有逻辑。
+按业务域组织模块文档。共享逻辑（MistakeReviewBff.Shared / MistakeUploadBff.Shared）文档在 [ruoyu.common BFF 共享库](../../../ruoyu.common/docs/bff-shared/README.md)，本目录只记录助教侧特有逻辑。
 
 ## 模块清单
 
