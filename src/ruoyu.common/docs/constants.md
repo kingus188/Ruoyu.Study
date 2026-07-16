@@ -2,7 +2,7 @@
 
 系统中的枚举值统一以 `int` 类型存储，通过常量类定义取值范围和显示名称映射。
 
-源码位置：`src/services/ruoyu.common/src/Ruoyu.Study.Common/Constants/`
+源码位置：`src/ruoyu.common/src/Ruoyu.Study.Common/Constants/`
 
 ## SubjectConstants — 学科
 

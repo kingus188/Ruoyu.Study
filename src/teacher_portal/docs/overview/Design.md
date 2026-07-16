@@ -73,7 +73,7 @@ teacher_portal 实现 `TeacherSubjectResolver`：从 `teacher_subjects` 表查�
 
 共享库通过 `<Protobuf Include="..." GrpcServices="Client" />` 生成 Mistake / Student 的 gRPC Client，teacher_portal 不再单独引用 proto 文件，所有 gRPC 类型由共享库传递提供。
 
-详细共享库设计见 [ruoyu.common BFF 共享库文档](../../../../services/ruoyu.common/docs/bff-shared/README.md)（端点清单、DTO、ISubjectResolver 接口、UT 策略的单一事实源）。教师侧特有逻辑见 [modules/Mistake/README.md](../modules/Mistake/README.md)。
+详细共享库设计见 [ruoyu.common BFF 共享库文档](../../../../ruoyu.common/docs/bff-shared/README.md)（端点清单、DTO、ISubjectResolver 接口、UT 策略的单一事实源）。教师侧特有逻辑见 [modules/Mistake/README.md](../modules/Mistake/README.md)。
 
 ## OSS 访问模式
 

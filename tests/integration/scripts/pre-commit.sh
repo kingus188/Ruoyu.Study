@@ -202,7 +202,7 @@ else
         "src/admin_portal/backend/Tests/Admin.WebApi.Tests.csproj"
         "src/services/QuantumZhou.Identity/backend/Tests/unit/QuantumZhou.Identity.Tests.csproj"
         "src/services/QuantumZhou.Identity/backend/Tests/unit/Client/QuantumZhou.Identity.Client.Tests.csproj"
-        "src/services/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj"
+        "src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj"
         "src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Domain.Tests/Ruoyu.Study.Mistake.Domain.Tests.csproj"
         "src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/Ruoyu.Study.Mistake.Service.Tests.csproj"
         "src/services/ruoyu.questionBank/src/Tests/QuestionBank.Test.csproj"

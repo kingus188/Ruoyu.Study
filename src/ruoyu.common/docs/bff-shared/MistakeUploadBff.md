@@ -1,6 +1,6 @@
 # MistakeUploadBff.Shared — 错题上传共享库
 
-路径：`src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/`
+路径：`src/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/`
 
 引用方：user_portal、assistant_portal
 
@@ -10,7 +10,7 @@
 
 ### ImageUploadController（4 个）
 
-路径：`src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/ImageUploadController.cs`
+路径：`src/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/ImageUploadController.cs`
 
 | 方法 | 路径 | 用途 | 实现位置（行号） |
 |------|------|------|-----------------|
@@ -21,7 +21,7 @@
 
 ### UploadRecordController（8 个）
 
-路径：`src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/UploadRecordController.cs`
+路径：`src/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/UploadRecordController.cs`
 
 | 方法 | 路径 | 用途 | 实现位置（行号） |
 |------|------|------|-----------------|
@@ -74,7 +74,7 @@
 
 ## DTO 定义
 
-路径：`src/services/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/Models/MistakeUploadModels.cs`
+路径：`src/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/Models/MistakeUploadModels.cs`
 
 主要类型：
 - `ImageUploadResponse` / `ImageUploadCommitRequest`

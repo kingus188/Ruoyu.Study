@@ -134,7 +134,7 @@ cd teacher_portal/frontend && npm run build
 |------|-------------|------|
 | 1 | `admin_portal/test/Admin.WebApi.Tests/` | 管理门户测试 |
 | 2 | `src/services/QuantumZhou.Identity/test/QuantumZhou.Identity.Tests/` | 身份认证单元测试 |
-| 3 | `src/services/ruoyu.common/test/` | 公共库测试 |
+| 3 | `src/ruoyu.common/test/` | 公共库测试 |
 | 4 | `src/services/ruoyu.mistake/test/` | 错题服务测试 |
 | 5 | `src/services/ruoyu.questionBank/test/` | 题库服务测试 |
 | 6 | `src/services/ruoyu.student/test/` | 学生服务测试 |

@@ -9,7 +9,7 @@
 
 | 服务 | 服务类型 | 自动测试重点 | 参考文档 |
 |------|---------|-------------|---------|
-| **ruoyu.common** | 共享库 | S3OssService / DatabaseInitializer 基础能力 | `src/services/ruoyu.common/docs/` |
+| **ruoyu.common** | 共享库 | S3OssService / DatabaseInitializer 基础能力 | `src/ruoyu.common/docs/` |
 | **ruoyu.student** | 微服务 | gRPC 接口、去重/哈希、上传下载 | `src/services/ruoyu.student/docs/modules/` |
 | **ruoyu.mistake** | 微服务 | 审核流程、OSS 迁移一致性、process_log 迁移验证 | `src/services/ruoyu.mistake/docs/modules/` |
 | **ruoyu.homework** | 微服务 | 作业 CRUD、Subject 过滤 | `src/services/ruoyu.homework/docs/modules/` |

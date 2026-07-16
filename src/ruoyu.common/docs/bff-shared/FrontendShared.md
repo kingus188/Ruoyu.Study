@@ -1,6 +1,6 @@
 # 前端共享组件
 
-路径：`src/frontend/shared/`
+路径：`src/ruoyu.common/frontend/shared/`
 
 引用方：user_portal、teacher_portal、assistant_portal（admin_portal 使用 Element Plus，不参与手写 CSS 共享）
 
@@ -74,13 +74,13 @@
 
 各 Portal 需配置两处 alias（vite 构建解析 + tsconfig 类型检查解析）：
 
-1. **`vite.config.ts`** 配置 alias `@shared` → `../../frontend/shared`（从各 Portal 的 `frontend/` 目录上溯 2 级到 `src/`，再进入 `frontend/shared`，最终解析为 `src/frontend/shared`）。
+1. **`vite.config.ts`** 配置 alias `@shared` → `../../ruoyu.common/frontend/shared`（从各 Portal 的 `frontend/` 目录上溯 2 级到 `src/`，再进入 `ruoyu.common/frontend/shared`，最终解析为 `src/ruoyu.common/frontend/shared`）。
 2. **`tsconfig.app.json`** 的 `compilerOptions.paths` 同步配置 `@shared/*`，否则 `vue-tsc -b` 类型检查会报 `Cannot find module '@shared/...'`：
 
 ```jsonc
 "paths": {
   "@/*": ["./src/*"],
-  "@shared/*": ["../../frontend/shared/*"]
+  "@shared/*": ["../../ruoyu.common/frontend/shared/*"]
 }
 ```
 
@@ -92,11 +92,11 @@ import BrandHeader from '@shared/components/common/BrandHeader.vue'
 import LoginDialog from '@shared/components/common/LoginDialog.vue'
 ```
 
-> 注：从各 Portal 的 `frontend/` 目录（即 `vite.config.ts` / `tsconfig.app.json` 所在目录）到 `src/frontend/shared` 的相对路径是 `../../frontend/shared`（不是 `../../../frontend/shared`，后者会错误地指向仓库根的 `frontend/shared`）。
+> 注：从各 Portal 的 `frontend/` 目录（即 `vite.config.ts` / `tsconfig.app.json` 所在目录）到 `src/ruoyu.common/frontend/shared` 的相对路径是 `../../ruoyu.common/frontend/shared`（不是 `../../../ruoyu.common/frontend/shared`，后者会错误地指向仓库根目录之外）。
 
 ### 跨目录 npm 包解析
 
-共享目录 `src/frontend/shared/` 不在任何 Portal 的 `node_modules` 向上查找路径上。当某个共享组件直接 `import ... from 'vue'`（目前 `FloatingParticles.vue` 与 `LoginDialog.vue`）且被某 Portal 引用时，`vue-tsc` 会因找不到 `vue` 类型声明而报 `TS2307`。
+共享目录 `src/ruoyu.common/frontend/shared/` 不在任何 Portal 的 `node_modules` 向上查找路径上。当某个共享组件直接 `import ... from 'vue'`（目前 `FloatingParticles.vue` 与 `LoginDialog.vue`）且被某 Portal 引用时，`vue-tsc` 会因找不到 `vue` 类型声明而报 `TS2307`。
 
 三端均引用了从 `vue` 导入的共享组件（user_portal 引用 `FloatingParticles.vue` + `LoginDialog.vue`；teacher_portal / assistant_portal 引用 `LoginDialog.vue`），因此三端的 `tsconfig.app.json` 的 `paths` 中均需追加 `"vue": ["./node_modules/vue"]`，将 `vue` 显式映射到本地 `node_modules`。
 
@@ -129,7 +129,7 @@ import LoginDialog from '@shared/components/common/LoginDialog.vue'
 - 优势：可测试性（测试时 provide mock 实例）、类型安全（`InjectionKey<T>`）、符合 Vue 3 组合式 API 习惯、未来可扩展多实例
 - 各 Portal 的 useAuth 内部 provide 一次适配后的 StudentContext，组件层 inject 使用
 
-**路径**：`src/frontend/shared/composables/useStudentContext.ts`
+**路径**：`src/ruoyu.common/frontend/shared/composables/useStudentContext.ts`
 
 **导出接口**：
 
@@ -218,10 +218,10 @@ const showSetDefaultAction = computed(() => {
 
 ### 第一批（已完成）
 
-**落地结果**：`useStudentContext.ts` composable + 4 个组件（StudentSelector / ReviewDetail / AppendImages / RecordDetail）已抽取至 `src/frontend/shared/`，三端 useAuth 已 provide StudentContext，9 个本地副本已删除（3 × StudentSelector + 2 × ReviewDetail + 2 × AppendImages + 2 × RecordDetail），三端构建通过（user_portal / teacher_portal / assistant_portal）。
+**落地结果**：`useStudentContext.ts` composable + 4 个组件（StudentSelector / ReviewDetail / AppendImages / RecordDetail）已抽取至 `src/ruoyu.common/frontend/shared/`，三端 useAuth 已 provide StudentContext，9 个本地副本已删除（3 × StudentSelector + 2 × ReviewDetail + 2 × AppendImages + 2 × RecordDetail），三端构建通过（user_portal / teacher_portal / assistant_portal）。
 
-- `useStudentContext.ts` 路径：`src/frontend/shared/composables/useStudentContext.ts`
-- 4 个组件路径：`src/frontend/shared/components/data/{StudentSelector,ReviewDetail,AppendImages,RecordDetail}.vue`
+- `useStudentContext.ts` 路径：`src/ruoyu.common/frontend/shared/composables/useStudentContext.ts`
+- 4 个组件路径：`src/ruoyu.common/frontend/shared/components/data/{StudentSelector,ReviewDetail,AppendImages,RecordDetail}.vue`
 - user_portal RecordDetail.vue 主逻辑未抽取（业务差异过大），仅 AppendImages 引用路径改为 `@shared/components/data/AppendImages.vue`
 - 三端 useAuth 通过 `as unknown as Ref<SharedStudent[]>` 类型断言桥接 Portal 本地 Student 类型与共享最小接口 SharedStudent（id/name/isDefault?）
 

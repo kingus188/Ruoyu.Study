@@ -382,7 +382,7 @@ UT 位于 `QuantumZhou.Identity.Client.Tests` 项目（`JwksAuthPipelineTests`�
 | `CustomWebApplicationFactory` | 集成测试 WebApplicationFactory 基类 |
 | `SqliteTestBase` | SQLite InMemory 测试基类 |
 
-> 详细说明见 [ruoyu.common 测试基础设施文档](../../src/services/ruoyu.common/docs/testing-infrastructure.md)。
+> 详细说明见 [ruoyu.common 测试基础设施文档](../../src/ruoyu.common/docs/testing-infrastructure.md)。
 
 ## 提交前检查清单
 

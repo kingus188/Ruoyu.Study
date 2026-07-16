@@ -1,6 +1,6 @@
 # Ai.Shared — AI 调用共享库
 
-路径：`src/services/ruoyu.common/src/Ruoyu.Study.Ai.Shared/`
+路径：`src/ruoyu.common/src/Ruoyu.Study.Ai.Shared/`
 
 引用方：doclibrary（LLM 文档分析）、mistake（VL 图片分析）
 
@@ -30,7 +30,7 @@
 ## 项目结构
 
 ```
-src/services/ruoyu.common/src/Ruoyu.Study.Ai.Shared/
+src/ruoyu.common/src/Ruoyu.Study.Ai.Shared/
 ├── Ruoyu.Study.Ai.Shared.csproj
 ├── OpenAiCompatibleClient.cs       # 统一 OpenAI 兼容 API 客户端
 ├── OpenAiSseReader.cs              # SSE 流式读取器
@@ -135,7 +135,7 @@ public abstract class AiClientOptions
 
 ## UT 策略
 
-- **独立 Tests 项目**：`Ruoyu.Study.Ai.Shared.Tests`（xUnit + Moq + FluentAssertions），路径 `src/services/ruoyu.common/test/Ruoyu.Study.Ai.Shared.Tests/`
+- **独立 Tests 项目**：`Ruoyu.Study.Ai.Shared.Tests`（xUnit + Moq + FluentAssertions），路径 `src/ruoyu.common/test/Ruoyu.Study.Ai.Shared.Tests/`
 - 覆盖范围与用例数：
 
 | 被测类 | 用例数 | 覆盖内容 |

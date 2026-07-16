@@ -2,7 +2,7 @@
 
 ruoyu.common 为所有微服务提供共享的常量定义、OSS 服务和数据库初始化工具。
 
-项目路径：`src/services/ruoyu.common/src/Ruoyu.Study.Common/`
+项目路径：`src/ruoyu.common/src/Ruoyu.Study.Common/`
 
 ## 文档入口
 

@@ -34,9 +34,9 @@ src/user_portal/frontend/src/
     └── record.ts                    # 记录工具函数（re-export 共享 getSubjectClass/formatTime/formatDateTime + user 独有 score/task 函数）
 ```
 
-### @shared 引用（共享组件，路径 `src/frontend/shared/`）
+### @shared 引用（共享组件，路径 `src/ruoyu.common/frontend/shared/`）
 
-> 完整清单与抽取历史见 [`src/services/ruoyu.common/docs/bff-shared/FrontendShared.md`](../../../../../services/ruoyu.common/docs/bff-shared/FrontendShared.md)
+> 完整清单与抽取历史见 [`src/ruoyu.common/docs/bff-shared/FrontendShared.md`](../../../../../ruoyu.common/docs/bff-shared/FrontendShared.md)
 
 | 类别 | 组件 / 文件 | 引用路径 |
 |------|------------|---------|

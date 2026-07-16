@@ -1,6 +1,6 @@
 # PortalAuthBff.Shared — Portal 认证与公共 BFF 共享库
 
-路径：`src/services/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/`
+路径：`src/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/`
 
 引用方：user_portal / teacher_portal / assistant_portal（三端均引用）
 
@@ -45,7 +45,7 @@
 ## 项目结构
 
 ```
-src/services/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/
+src/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/
 ├── Ruoyu.Study.PortalAuthBff.Shared.csproj
 ├── Controllers/
 │   ├── SetDefaultStudentController.cs       # P0
@@ -109,7 +109,7 @@ public class EnumOptionsSettings
 
 ### 共享库 UT 项目
 
-新建独立测试项目 `src/services/ruoyu.common/test/Ruoyu.Study.PortalAuthBff.Shared.Tests/`，**不复用** `Bff.Shared.TestHost`（后者面向 gRPC，本共享库面向 HTTP/SSO/Admin 配置，mock 需求差异大）。
+新建独立测试项目 `src/ruoyu.common/test/Ruoyu.Study.PortalAuthBff.Shared.Tests/`，**不复用** `Bff.Shared.TestHost`（后者面向 gRPC，本共享库面向 HTTP/SSO/Admin 配置，mock 需求差异大）。
 
 项目内自建 TestInfrastructure：
 - `CustomWebApplicationFactory<TStartup>`：注册 `MockIdentityHttpHandler`、`MockStudentClient`、`MockRoleStore`、SSO/Admin/EnumOptions 配置

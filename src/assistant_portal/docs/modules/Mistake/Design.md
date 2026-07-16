@@ -1,6 +1,6 @@
 # Mistake BFF 共享库设计（助教侧视角）
 
-> 共享库的端点清单、DTO、ISubjectResolver 接口等共享设计见 [ruoyu.common BFF 共享库文档](../../../../../services/ruoyu.common/docs/bff-shared/README.md)。本设计文档只记录助教侧特有设计与本轮修复方案。
+> 共享库的端点清单、DTO、ISubjectResolver 接口等共享设计见 [ruoyu.common BFF 共享库文档](../../../../../ruoyu.common/docs/bff-shared/README.md)。本设计文档只记录助教侧特有设计与本轮修复方案。
 
 ## 背景
 
@@ -9,7 +9,7 @@ assistant_portal 需要实现：
 2. 与教师相同的错题审核（复用 teacher_portal 的 MistakeController → MistakeReviewBff.Shared）
 3. 与教师相同的错题查看（复用 teacher_portal 的 MistakeController → MistakeReviewBff.Shared）
 
-共享库拆分原因、ISubjectResolver 接口、GrpcClients 项目等共享设计见 [common/docs/bff-shared/](../../../../../services/ruoyu.common/docs/bff-shared/README.md)。
+共享库拆分原因、ISubjectResolver 接口、GrpcClients 项目等共享设计见 [common/docs/bff-shared/](../../../../../ruoyu.common/docs/bff-shared/README.md)。
 
 ## 助教侧 ISubjectResolver 实现
 
@@ -35,7 +35,7 @@ public class AssistantSubjectResolver : ISubjectResolver
 
 ## UT 策略
 
-共享逻辑的 UT 在 common/test 下对应 Tests 项目中保留一份，各 Portal 不重复写共享逻辑 UT。详见 [UT 策略](../../../../../services/ruoyu.common/docs/bff-shared/UT-Strategy.md)。
+共享逻辑的 UT 在 common/test 下对应 Tests 项目中保留一份，各 Portal 不重复写共享逻辑 UT。详见 [UT 策略](../../../../../ruoyu.common/docs/bff-shared/UT-Strategy.md)。
 
 ### 助教侧本地 UT 范围
 
@@ -84,7 +84,7 @@ public class AssistantSubjectResolver : ISubjectResolver
 
 #### 共享库 UT 边界
 
-- 助教端 UT **不测试** MistakeReviewController / UploadRecordController / ImageUploadController（共享库 UT 在 `services/ruoyu.common/test/` 下维护）
+- 助教端 UT **不测试** MistakeReviewController / UploadRecordController / ImageUploadController（共享库 UT 在 `ruoyu.common/test/` 下维护）
 - `SmokeTests.cs` 保持不变（2 个冒烟用例：Health 和 Root 端点）
 
 #### 已修复事项
@@ -114,7 +114,7 @@ public class AssistantSubjectResolver : ISubjectResolver
 
 ## 文档策略
 
-- 共享库的端点清单、设计、UT 策略在 [common/docs/bff-shared/](../../../../../services/ruoyu.common/docs/bff-shared/README.md) 记录一次
+- 共享库的端点清单、设计、UT 策略在 [common/docs/bff-shared/](../../../../../ruoyu.common/docs/bff-shared/README.md) 记录一次
 - 各 Portal 的 `docs/modules/Mistake/` 只记录 Portal 适配差异，引用 common 路径
 
 ## 本轮修复方案
@@ -132,7 +132,7 @@ public class AssistantSubjectResolver : ISubjectResolver
 
 ### 共享 UploadRecordDetail 抽取说明
 
-`UploadRecordDetail.vue` 已抽取到 `src/frontend/shared/components/data/UploadRecordDetail.vue`，user_portal 与 assistant_portal 共用。学生 ID 来源统一为 `useStudentContext().currentStudentId`。user_portal 本地 `RecordDetail.vue` 仅保留 task / homework / mistake 三类分支，upload 类型走共享组件。
+`UploadRecordDetail.vue` 已抽取到 `src/ruoyu.common/frontend/shared/components/data/UploadRecordDetail.vue`，user_portal 与 assistant_portal 共用。学生 ID 来源统一为 `useStudentContext().currentStudentId`。user_portal 本地 `RecordDetail.vue` 仅保留 task / homework / mistake 三类分支，upload 类型走共享组件。
 
 ## E2E 测试环境接入
 

@@ -15,7 +15,7 @@
 
 ## 开发约定
 
-- 通过 `@shared` 别名引用共享组件库（`src/frontend/shared/`），保持结构与样式与三端一致；本地仅保留 Portal 独有组件
+- 通过 `@shared` 别名引用共享组件库（`src/ruoyu.common/frontend/shared/`），保持结构与样式与三端一致；本地仅保留 Portal 独有组件
 - 路由：单页应用，登录后通过 category tab 切换功能
 - 状态：composables（useAuth / useEnumOptions / useReanalyzePolling / useImageFingerprint / useModalManager）；useToast / useLazyImage 走 `@shared/composables/*`
 - HTTP：原生 `fetch`，通过 `useAuth().apiFetch` 注入 JWT Bearer 头；`apiUrl` / `resolveImageUrl` 走 `@shared/utils/url`；`getSubjectClass` / `formatTime` / `formatDateTime` 走 `@shared/utils/record`
@@ -60,7 +60,7 @@
 
 - 三端共用同一套 CSS 变量名（`:root` 中定义）
 - 圆角 / 阴影 / 缓动 / 动画时长三端完全一致
-- 共享组件库（`src/frontend/shared/components/`）三端通用
+- 共享组件库（`src/ruoyu.common/frontend/shared/components/`）三端通用
 - 若新增端，需选定第四种独立色系，避免与现有色板冲突
 
 ## 页面结构
