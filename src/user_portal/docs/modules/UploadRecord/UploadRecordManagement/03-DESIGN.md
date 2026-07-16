@@ -5,7 +5,7 @@
 ## 本功能在项目中的目录与文件结构
 
 ```
-src/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/
+src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/
 ├── UploadRecordController.cs      # 8 个端点：pending/list, pending/batch-status, upload-record/list, upload-record/{id}, DELETE image, DELETE record, append-images, resubmit
 └── Models/
     └── MistakeUploadModels.cs     # UploadRecordListResponse / UploadRecordItem / UploadRecordDetailResponse / AppendImagesRequest 等（DTO 清单详见 common 文档）

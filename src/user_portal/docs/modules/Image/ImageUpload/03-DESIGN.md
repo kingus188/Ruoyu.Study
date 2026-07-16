@@ -5,7 +5,7 @@
 ## 本功能在项目中的目录与文件结构
 
 ```
-src/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared/
+src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/
 ├── ImageUploadController.cs       # 3 个端点：upload-part, upload, check-images
 └── Models/
     └── MistakeUploadModels.cs     # ImageUploadCommitRequest / ImageUploadResponse / CheckImagesRequest 等（DTO 清单详见 common 文档）

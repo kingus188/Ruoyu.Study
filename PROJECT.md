@@ -36,12 +36,12 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 | 子项目 | 目录 | 职责 | 被依赖方 |
 |--------|------|------|----------|
 | ruoyu.common | `src/ruoyu.common` | 共享常量（学科/年级/分类/状态枚举）、S3 兼容对象存储服务、数据库初始化工具；同时承载前端共享组件（`frontend/shared/`） | Student、Mistake、Homework、DocLibrary、所有 Portal |
-| Ruoyu.Study.Consul.Shared | `src/ruoyu.common/src/Ruoyu.Study.Consul.Shared` | Consul KV 读取、本地缓存回退、配置优先级合并、Steeltoe Discovery 注册 | DocLibrary、Homework、Mistake（首批） |
-| Ruoyu.Study.MistakeBff.HttpClients | `src/ruoyu.common/src/Ruoyu.Study.MistakeBff.HttpClients` | Mistake / Student HTTP Client（集中定义 DTO + HttpClient，避免重复） | MistakeReviewBff.Shared、MistakeUploadBff.Shared |
-| Ruoyu.Study.MistakeReviewBff.Shared | `src/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared` | 教师端错题审核/查看 BFF Controller + ISubjectResolver + DTO（11 端点） | teacher_portal、assistant_portal |
-| Ruoyu.Study.MistakeUploadBff.Shared | `src/ruoyu.common/src/Ruoyu.Study.MistakeUploadBff.Shared` | 学生端错题上传 BFF Controller + DTO + Mappings（12 端点） | user_portal、assistant_portal |
-| Ruoyu.Study.PortalAuthBff.Shared | `src/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared` | Portal 认证 / 学生 / 枚举 / SSO 公共 BFF 端点共享库 | user_portal、teacher_portal、assistant_portal |
-| Ruoyu.Study.Ai.Shared | `src/ruoyu.common/src/Ruoyu.Study.Ai.Shared` | OpenAI 兼容 API 客户端、SSE 流式读取器、SensitiveDataMasker | doclibrary、mistake |
+| Ruoyu.Study.Consul.Shared | `src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared` | Consul KV 读取、本地缓存回退、配置优先级合并、Steeltoe Discovery 注册 | DocLibrary、Homework、Mistake（首批） |
+| Ruoyu.Study.MistakeBff.HttpClients | `src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients` | Mistake / Student HTTP Client（集中定义 DTO + HttpClient，避免重复） | MistakeReviewBff.Shared、MistakeUploadBff.Shared |
+| Ruoyu.Study.MistakeReviewBff.Shared | `src/ruoyu.common/backend/Ruoyu.Study.MistakeReviewBff.Shared` | 教师端错题审核/查看 BFF Controller + ISubjectResolver + DTO（11 端点） | teacher_portal、assistant_portal |
+| Ruoyu.Study.MistakeUploadBff.Shared | `src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared` | 学生端错题上传 BFF Controller + DTO + Mappings（12 端点） | user_portal、assistant_portal |
+| Ruoyu.Study.PortalAuthBff.Shared | `src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared` | Portal 认证 / 学生 / 枚举 / SSO 公共 BFF 端点共享库 | user_portal、teacher_portal、assistant_portal |
+| Ruoyu.Study.Ai.Shared | `src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared` | OpenAI 兼容 API 客户端、SSE 流式读取器、SensitiveDataMasker | doclibrary、mistake |
 | 前端共享组件 | `src/ruoyu.common/frontend/shared/` | 跨 Portal 重复 Vue 3 组件抽取（common/、data/、composables/、utils/），三端通过 `@shared` alias 引用 | user_portal、teacher_portal、assistant_portal |
 
 ### 基础服务 (foundation/)

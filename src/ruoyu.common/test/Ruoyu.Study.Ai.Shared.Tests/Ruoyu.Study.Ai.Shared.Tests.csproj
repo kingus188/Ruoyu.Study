@@ -25,7 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Ruoyu.Study.Ai.Shared\Ruoyu.Study.Ai.Shared.csproj" />
+    <ProjectReference Include="..\..\backend\Ruoyu.Study.Ai.Shared\Ruoyu.Study.Ai.Shared.csproj" />
   </ItemGroup>
 
 </Project>

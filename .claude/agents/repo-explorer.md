@@ -35,7 +35,7 @@ src/
 - proto 文件在 `src/Contract/Protos/`，gRPC 实现在 `src/Service/`
 - 数据库实体在 `src/Database/Entities/`，仓储在 `src/Database/Repositories/`
 - 跨服务调用通过 gRPC 客户端，搜索 `GrpcServiceClient` 找调用方
-- 共享常量在 `ruoyu.common/src/Ruoyu.Study.Common/Constants/`
+- 共享常量在 `ruoyu.common/backend/Ruoyu.Study.Common/Constants/`
 
 ## 输出格式
 

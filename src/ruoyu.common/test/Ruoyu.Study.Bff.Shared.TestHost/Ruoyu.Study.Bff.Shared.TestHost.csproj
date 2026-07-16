@@ -15,8 +15,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Ruoyu.Study.MistakeReviewBff.Shared\Ruoyu.Study.MistakeReviewBff.Shared.csproj" />
-    <ProjectReference Include="..\..\src\Ruoyu.Study.MistakeUploadBff.Shared\Ruoyu.Study.MistakeUploadBff.Shared.csproj" />
+    <ProjectReference Include="..\..\backend\Ruoyu.Study.MistakeReviewBff.Shared\Ruoyu.Study.MistakeReviewBff.Shared.csproj" />
+    <ProjectReference Include="..\..\backend\Ruoyu.Study.MistakeUploadBff.Shared\Ruoyu.Study.MistakeUploadBff.Shared.csproj" />
   </ItemGroup>
 
 </Project>

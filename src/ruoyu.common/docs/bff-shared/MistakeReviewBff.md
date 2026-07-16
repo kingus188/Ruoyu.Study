@@ -1,6 +1,6 @@
 # MistakeReviewBff.Shared — 错题审核共享库
 
-路径：`src/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared/`
+路径：`src/ruoyu.common/backend/Ruoyu.Study.MistakeReviewBff.Shared/`
 
 引用方：teacher_portal、assistant_portal
 
@@ -24,7 +24,7 @@
 
 ## ISubjectResolver 接口
 
-路径：`src/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared/ISubjectResolver.cs`
+路径：`src/ruoyu.common/backend/Ruoyu.Study.MistakeReviewBff.Shared/ISubjectResolver.cs`
 
 科目权限通过接口解耦，各 Portal 实现自己的 Resolver：
 
@@ -57,7 +57,7 @@ if (string.IsNullOrWhiteSpace(studentId))
 
 ## DTO 定义
 
-路径：`src/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared/Models/MistakeReviewModels.cs`
+路径：`src/ruoyu.common/backend/Ruoyu.Study.MistakeReviewBff.Shared/Models/MistakeReviewModels.cs`
 
 主要类型：
 - `MistakeListResponse` / `MistakeItem`

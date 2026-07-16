@@ -1,6 +1,6 @@
 # Ai.Shared — AI 调用共享库
 
-路径：`src/ruoyu.common/src/Ruoyu.Study.Ai.Shared/`
+路径：`src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared/`
 
 引用方：doclibrary（LLM 文档分析）、mistake（VL 图片分析）
 
@@ -30,7 +30,7 @@
 ## 项目结构
 
 ```
-src/ruoyu.common/src/Ruoyu.Study.Ai.Shared/
+src/ruoyu.common/backend/Ruoyu.Study.Ai.Shared/
 ├── Ruoyu.Study.Ai.Shared.csproj
 ├── OpenAiCompatibleClient.cs       # 统一 OpenAI 兼容 API 客户端
 ├── OpenAiSseReader.cs              # SSE 流式读取器

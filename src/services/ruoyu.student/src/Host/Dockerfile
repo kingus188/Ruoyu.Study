@@ -10,8 +10,8 @@ COPY src/services/ruoyu.student/src/Database/Ruoyu.Study.Student.Database.csproj
 COPY src/services/ruoyu.student/src/Domain/Ruoyu.Study.Student.Domain.csproj src/services/ruoyu.student/src/Domain/
 COPY src/services/ruoyu.student/src/Service/Ruoyu.Study.Student.Service.csproj src/services/ruoyu.student/src/Service/
 COPY src/services/ruoyu.student/src/Host/Ruoyu.Study.Student.Host.csproj src/services/ruoyu.student/src/Host/
-COPY src/ruoyu.common/src/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj src/ruoyu.common/src/Ruoyu.Study.Common/
-COPY src/ruoyu.common/src/Ruoyu.Study.Consul.Shared/Ruoyu.Study.Consul.Shared.csproj src/ruoyu.common/src/Ruoyu.Study.Consul.Shared/
+COPY src/ruoyu.common/backend/Ruoyu.Study.Common/Ruoyu.Study.Common.csproj src/ruoyu.common/backend/Ruoyu.Study.Common/
+COPY src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared/Ruoyu.Study.Consul.Shared.csproj src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared/
 
 RUN dotnet restore "src/services/ruoyu.student/src/Host/Ruoyu.Study.Student.Host.csproj"
 

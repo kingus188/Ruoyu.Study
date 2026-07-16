@@ -13,9 +13,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\ruoyu.common\src\Ruoyu.Study.Common\Ruoyu.Study.Common.csproj" />
-    <ProjectReference Include="..\..\..\ruoyu.common\src\Ruoyu.Study.MistakeUploadBff.Shared\Ruoyu.Study.MistakeUploadBff.Shared.csproj" />
-    <ProjectReference Include="..\..\..\ruoyu.common\src\Ruoyu.Study.PortalAuthBff.Shared\Ruoyu.Study.PortalAuthBff.Shared.csproj" />
+    <ProjectReference Include="..\..\..\ruoyu.common\backend\Ruoyu.Study.Common\Ruoyu.Study.Common.csproj" />
+    <ProjectReference Include="..\..\..\ruoyu.common\backend\Ruoyu.Study.MistakeUploadBff.Shared\Ruoyu.Study.MistakeUploadBff.Shared.csproj" />
+    <ProjectReference Include="..\..\..\ruoyu.common\backend\Ruoyu.Study.PortalAuthBff.Shared\Ruoyu.Study.PortalAuthBff.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>

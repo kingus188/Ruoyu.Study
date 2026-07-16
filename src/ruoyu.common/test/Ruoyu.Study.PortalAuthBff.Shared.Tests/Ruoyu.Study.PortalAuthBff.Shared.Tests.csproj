@@ -22,7 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Ruoyu.Study.PortalAuthBff.Shared\Ruoyu.Study.PortalAuthBff.Shared.csproj" />
+    <ProjectReference Include="..\..\backend\Ruoyu.Study.PortalAuthBff.Shared\Ruoyu.Study.PortalAuthBff.Shared.csproj" />
   </ItemGroup>
 
   <!--

@@ -2,7 +2,7 @@
 
 本文件描述 `ruoyu.common` 提供的 JWT 认证与授权基础设施。所有微服务（QuestionBank、DocLibrary 等）应复用这些组件，避免在各服务中重复实现或硬编码角色字符串。
 
-源码位置：`src/ruoyu.common/src/Ruoyu.Study.Common/Authentication/`
+源码位置：`src/ruoyu.common/backend/Ruoyu.Study.Common/Authentication/`
 
 ## 1. JWT 体系背景
 
@@ -119,7 +119,7 @@ app.UseAuthorization();
 |------|----------|
 | `src/teacher_portal/backend/TeacherWebApi/Controllers/AuthController.cs` | 5 处 `"teacher"` |
 | `src/assistant_portal/backend/AssistantWebApi/Controllers/AuthController.cs` | 5 处 `"assistant"` |
-| `src/ruoyu.common/src/Ruoyu.Study.MistakeReviewBff.Shared/MistakeReviewController.cs` | userId 提取写法不一致（两处） |
+| `src/ruoyu.common/backend/Ruoyu.Study.MistakeReviewBff.Shared/MistakeReviewController.cs` | userId 提取写法不一致（两处） |
 | `src/user_portal/backend/WebApi/Program.cs` 等 3 个 BFF | `AddJwtBearer` 配置三份重复，未使用 `AddRuoyuJwtBearer` |
 
 后续应一次性替换为 `RoleConstants` + `ClaimsPrincipalExtensions` + `AddRuoyuJwtBearer`，消除重复。

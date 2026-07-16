@@ -22,7 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Ruoyu.Study.Consul.Shared\Ruoyu.Study.Consul.Shared.csproj" />
+    <ProjectReference Include="..\..\backend\Ruoyu.Study.Consul.Shared\Ruoyu.Study.Consul.Shared.csproj" />
   </ItemGroup>
 
 </Project>

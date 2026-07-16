@@ -1,6 +1,6 @@
 # PortalAuthBff.Shared — Portal 认证与公共 BFF 共享库
 
-路径：`src/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/`
+路径：`src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/`
 
 引用方：user_portal / teacher_portal / assistant_portal（三端均引用）
 
@@ -45,7 +45,7 @@
 ## 项目结构
 
 ```
-src/ruoyu.common/src/Ruoyu.Study.PortalAuthBff.Shared/
+src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/
 ├── Ruoyu.Study.PortalAuthBff.Shared.csproj
 ├── Controllers/
 │   ├── SetDefaultStudentController.cs       # P0

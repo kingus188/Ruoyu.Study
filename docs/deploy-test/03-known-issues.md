@@ -104,7 +104,7 @@
 | **P0** | N2 | start.sh 环境变量名改为 `StudentService__Url` | `src/admin_portal/start.sh:53` | ✅ 已修复 |
 | **P1** | N1 | Vocabulary appsettings.json 移除 Kestrel 硬编码端口 | `src/services/ruoyu.vocabulary/src/Host/appsettings.json` | ✅ 已修复 |
 | **P0** | N3 | switch 补 `OssAuditRecords` case | `src/admin_portal/backend/Admin.WebApi/Program.cs:146` | ✅ 已修复 |
-| **P1** | N6 | DatabaseInitializer 按拓扑排序建表 | `src/ruoyu.common/src/Ruoyu.Study.Common/Database/DatabaseInitializer.cs` | ✅ 已修复 |
+| **P1** | N6 | DatabaseInitializer 按拓扑排序建表 | `src/ruoyu.common/backend/Ruoyu.Study.Common/Database/DatabaseInitializer.cs` | ✅ 已修复 |
 | **P2** | N5 | Identity AutoMigrate 默认 true | `src/services/QuantumZhou.Identity/start.sh` | ✅ 已修复 |
 
 > ✅ **所有问题（N1-N6）已通过代码修复解决，所有服务将自动建表/迁移，不再需要任何运行时兜底脚本。**

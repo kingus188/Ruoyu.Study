@@ -1,6 +1,6 @@
 # MistakeBff.HttpClients — HTTP Client 共享库
 
-路径：`src/ruoyu.common/src/Ruoyu.Study.MistakeBff.HttpClients/`
+路径：`src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/`
 
 引用方：`MistakeReviewBff.Shared`、`MistakeUploadBff.Shared`（不直接被 Portal 引用）
 

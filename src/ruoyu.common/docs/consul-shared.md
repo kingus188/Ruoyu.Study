@@ -6,7 +6,7 @@
 
 ## 放置位置
 
-- 共享项目路径：`src/ruoyu.common/src/Ruoyu.Study.Consul.Shared/`
+- 共享项目路径：`src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared/`
 - 目标消费方：各服务的 `Host` 项目
 - 非消费方：`Identity` 当前不引用该项目，继续保留本地实现，避免后续拆仓时反向依赖 `ruoyu.common`
 

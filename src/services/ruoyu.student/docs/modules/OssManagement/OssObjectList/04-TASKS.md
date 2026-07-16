@@ -1,4 +1,4 @@
-﻿# OssObjectList — 任务与验证 (TASKS)
+# OssObjectList — 任务与验证 (TASKS)
 
 > 说明：OssObjectList 的生产代码已实现完成。以下任务面向代码审查、可测性验证与回归保障，每个任务都有一条可自动执行的命令或一组断言。
 
@@ -39,7 +39,7 @@
     "depends_on": ["T01", "T02"],
     "action": "审查 IOssService.ListObjectsWithBucketAsync 签名与返回类型：确认返回 List<OssObjectInfo>，其中 OssObjectInfo 包含 ObjectPath / Size / LastModified 字段。",
     "files": [
-      "../ruoyu.common/src/Ruoyu.Study.Common/Oss/S3OssService.cs"
+      "../ruoyu.common/backend/Ruoyu.Study.Common/Oss/S3OssService.cs"
     ],
     "acceptance": "dotnet build --no-restore Ruoyu.Study.sln",
     "notes": "gRPC 响应中仅映射 ObjectPath / Size / LastModified 三个字段。"
