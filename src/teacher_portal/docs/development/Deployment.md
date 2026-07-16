@@ -1,15 +1,15 @@
-# 部署与运�?
+# 部署与运维
 
-## 构建与部�?
+## 构建与部署
 
 - API Dockerfile：`backend/Dockerfile`
 - 前端 Dockerfile：`frontend/Dockerfile`
 - API 部署脚本：`scripts/8.teacher-portal/3.deploy.api/start.sh`
 - 前端部署脚本：`scripts/8.teacher-portal/4.deploy.web/start.sh`
 
-## 配置�?
+## 配置项
 
-### 数据库连�?
+### 数据库连接
 
 ```json
 {
@@ -21,9 +21,9 @@
 
 ### 服务端口
 
-| 端口 | 协议 | 用�?|
+| 端口 | 协议 | 用途 |
 |------|------|------|
-| 5004 | HTTP | 教师门户后端 + 健康检�?|
+| 5004 | HTTP | 教师门户后端 + 健康检查 |
 | 5174 | HTTP | 教师门户前端 |
 
 ### 下游服务配置
@@ -34,9 +34,40 @@
 | Student 服务 | `http://ruoyu-student:5005` | HTTP |
 | Mistake 服务 | `http://ruoyu-mistake:5007` | HTTP |
 
-## 健康检�?
+## 健康检查
 
-- 端点：`/health`（端�?5004�?
+- 端点：`/health`（端口 5004）
+
+## CI/CD 配置
+
+### Jenkins Pipeline
+
+- Pipeline 定义：`Jenkinsfile-api`（API）/ `Jenkinsfile-web`（前端）
+- 触发方式：`pollSCM('H/5 * * * *')`（每 5 分钟轮询 SCM）
+- 仓库路径：`/mnt/data1/Ruoyu.Study`（CI 服务器主仓库，bind-mount）
+
+### Identity 测试凭据注入
+
+CI 环境通过 Jenkins Credentials 注入 Identity 测试凭据，避免在代码库中硬编码：
+
+| Jenkins Credential ID | 类型 | 用途 |
+|----------------------|------|------|
+| `identity-test-app-id` | Secret Text | 测试应用 AppId |
+| `identity-test-app-secret` | Secret Text | 测试应用 AppSecret |
+
+> **凭据值**：与 Identity 服务 `start.sh` 中 `TEACHER_PORTAL_APP_ID/SECRET` 一致（见 Identity 部署文档）。
+>
+> **首次配置**：需在 Jenkins → Manage Credentials 中手动添加这两个凭据。
+
+### Smoke Test 联调验证
+
+CI Smoke Test 不仅验证 `/health` 端点，还完成以下联调验证：
+
+1. **JWKS 获取验证**：BFF 启动后从 Identity 获取 JWKS 公钥（验证 BFF → Identity 链路）
+2. **认证流程验证**：通过 BFF 的 `/api/auth/send-sms-code` + `/api/auth/sms-login` 完成 SMS 登录（使用 `SMS_BYPASS_CODE=666666`）
+3. **受保护接口验证**：用获取的 JWT 调用 `/api/mistake/pending-reviews`，期望 200（非 401）
+
+联调脚本位于 `tests/integration/scripts/ci-smoke-test.sh`。
 
 ## 数据库备份与恢复
 

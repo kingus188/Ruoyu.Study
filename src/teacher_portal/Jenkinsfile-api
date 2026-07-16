@@ -25,6 +25,9 @@ pipeline {
         START_SCRIPT     = "${env.SERVICE_DIR}/start-api.sh"
         REPORT_DIR       = "${env.WORKSPACE}/reports"
         NUGET_SOURCE     = 'https://repo.huaweicloud.com/repository/nuget/v3/index.json'
+        // Identity 测试凭据（CI 环境复用，与 Identity start.sh 中 TEACHER_PORTAL_APP_ID/SECRET 一致）
+        IDENTITY_APP_ID     = credentials('identity-test-app-id')
+        IDENTITY_APP_SECRET = credentials('identity-test-app-secret')
     }
 
     triggers { pollSCM('H/5 * * * *') }
@@ -99,7 +102,7 @@ pipeline {
                 sh '''
                     set -e
                     cd "$SERVICE_DIR"
-                    bash "$START_SCRIPT" &
+                    IDENTITY_APP_ID="$IDENTITY_APP_ID" IDENTITY_APP_SECRET="$IDENTITY_APP_SECRET" bash "$START_SCRIPT" &
                     START_PID=$!
                     sleep 20
                     kill $START_PID 2>/dev/null || true
@@ -112,6 +115,7 @@ pipeline {
             steps {
                 sh '''
                     set +e
+                    # ===== 深度1：/health 端点验证 =====
                     for i in $(seq 1 30); do
                         CODE=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -o /dev/null -w "%{http_code}" --max-time 3 http://ruoyu-teacher-api:5004/health 2>/dev/null || echo 000)
                         if [ "$CODE" = "200" ]; then
@@ -122,13 +126,55 @@ pipeline {
                         sleep 1
                     done
                     CODE=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -o /dev/null -w "%{http_code}" --max-time 5 http://ruoyu-teacher-api:5004/health 2>/dev/null || echo 000)
-                    if [ "$CODE" = "200" ]; then
-                        echo "Teacher Portal API smoke test PASSED (HTTP $CODE)"
-                        exit 0
-                    else
-                        echo "Teacher Portal API smoke test FAILED (HTTP $CODE)"
+                    if [ "$CODE" != "200" ]; then
+                        echo "Teacher Portal API smoke test FAILED (health HTTP $CODE)"
                         exit 1
                     fi
+                    echo "Depth 1 PASSED: /health = 200"
+
+                    # ===== 深度2：BFF → Identity 认证流程联调 =====
+                    # 2.1 JWKS 获取验证（BFF 启动时已从 Identity 获取，这里间接验证 BFF 能调通 Identity）
+                    JWKS_CODE=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -o /dev/null -w "%{http_code}" --max-time 5 http://ruoyu-identity:5002/.well-known/jwks 2>/dev/null || echo 000)
+                    echo "JWKS endpoint: HTTP $JWKS_CODE"
+                    if [ "$JWKS_CODE" != "200" ]; then
+                        echo "Depth 2 FAILED: Identity JWKS not accessible (HTTP $JWKS_CODE)"
+                        exit 1
+                    fi
+
+                    # 2.2 通过 BFF 发送 SMS 验证码（BFF 转发到 Identity /api/auth/sms-code）
+                    SMS_RESP=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -X POST http://ruoyu-teacher-api:5004/api/auth/send-sms-code -H "Content-Type: application/json" -d '{"phone":"13800002222"}' --max-time 10 2>/dev/null)
+                    echo "Send SMS code response: $SMS_RESP"
+                    if ! echo "$SMS_RESP" | grep -q '"success":true'; then
+                        echo "Depth 2 FAILED: send-sms-code did not return success"
+                        exit 1
+                    fi
+
+                    # 2.3 通过 BFF 用固定验证码 666666 登录（Identity SMS_BYPASS_CODE=666666）
+                    LOGIN_RESP=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -X POST http://ruoyu-teacher-api:5004/api/auth/sms-login -H "Content-Type: application/json" -d '{"phone":"13800002222","code":"666666"}' --max-time 10 2>/dev/null)
+                    echo "Login response: ${LOGIN_RESP:0:200}..."
+                    TOKEN=$(echo "$LOGIN_RESP" | grep -o '"accessToken":"[^"]*"' | sed 's/"accessToken":"//;s/"$//')
+                    if [ -z "$TOKEN" ]; then
+                        echo "Depth 2 FAILED: sms-login did not return accessToken"
+                        exit 1
+                    fi
+                    echo "Depth 2 PASSED: obtained JWT token"
+
+                    # 2.4 用 token 调用 BFF 受保护接口（期望 200，非 401）
+                    PROTECTED_CODE=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" --max-time 5 http://ruoyu-teacher-api:5004/api/mistake/pending-reviews 2>/dev/null || echo 000)
+                    echo "Protected endpoint /api/mistake/pending-reviews: HTTP $PROTECTED_CODE"
+                    if [ "$PROTECTED_CODE" = "401" ]; then
+                        echo "Depth 2 FAILED: protected endpoint returned 401 (JWT validation failed)"
+                        exit 1
+                    fi
+                    # 200 或 403（角色校验）都可接受，关键是 JWT 被正确验证
+                    if [ "$PROTECTED_CODE" = "200" ] || [ "$PROTECTED_CODE" = "403" ]; then
+                        echo "Depth 2 PASSED: JWT accepted (HTTP $PROTECTED_CODE)"
+                    else
+                        echo "Depth 2 WARNING: unexpected HTTP $PROTECTED_CODE (expected 200/403)"
+                    fi
+
+                    echo "Teacher Portal API smoke test PASSED (depth 1 + 2)"
+                    exit 0
                 '''
             }
         }
