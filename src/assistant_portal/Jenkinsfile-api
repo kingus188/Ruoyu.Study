@@ -28,6 +28,8 @@ pipeline {
         // Identity 测试凭据（CI 环境复用，与 Identity start.sh 中 TEACHER_PORTAL_APP_ID/SECRET 一致）
         IDENTITY_APP_ID     = credentials('identity-test-app-id')
         IDENTITY_APP_SECRET = credentials('identity-test-app-secret')
+        // CI 管理密钥（深度2前置步骤用 X-Admin-Key 头注册助教）
+        ADMIN_API_KEY       = 'ci-admin-key-2026'
     }
 
     triggers { pollSCM('H/5 * * * *') }
@@ -102,7 +104,7 @@ pipeline {
                 sh '''
                     set -e
                     cd "$SERVICE_DIR"
-                    IDENTITY_APP_ID="$IDENTITY_APP_ID" IDENTITY_APP_SECRET="$IDENTITY_APP_SECRET" bash "$START_SCRIPT" &
+                    IDENTITY_APP_ID="$IDENTITY_APP_ID" IDENTITY_APP_SECRET="$IDENTITY_APP_SECRET" ADMIN_API_KEY="$ADMIN_API_KEY" bash "$START_SCRIPT" &
                     START_PID=$!
                     sleep 20
                     kill $START_PID 2>/dev/null || true
@@ -131,6 +133,87 @@ pipeline {
                         exit 1
                     fi
                     echo "Depth 1 PASSED: /health = 200"
+
+                    # ===== 前置步骤：注册回调 + 创建助教账户 + 注册助教 =====
+                    # sms-login 要求 JWT 中包含 assistant 角色，该角色由 Identity 通过回调机制注入。
+                    # 必须在深度2之前完成：注册回调 URL + 在 Assistant Portal 注册助教账号。
+                    IDENTITY_URL="http://ruoyu-identity:5002"
+                    ASSISTANT_PORTAL_URL="http://ruoyu-assistant-api:5021"
+                    ASSISTANT_PHONE="13800003333"
+                    ASSISTANT_NAME="CI Assistant"
+                    SUBJECT=1
+
+                    # 前置1：注册 Assistant Portal 回调 URL（幂等，TTL=-1 永不过期）
+                    ASSISTANT_CALLBACK_URL="${ASSISTANT_PORTAL_URL}/api/auth/callback"
+                    REGISTER_RESP=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s --max-time 10 \
+                        -X POST "${IDENTITY_URL}/api/auth/callback/register" \
+                        -H "X-Admin-AppId: ${IDENTITY_APP_ID}" \
+                        -H "X-Admin-AppSecret: ${IDENTITY_APP_SECRET}" \
+                        -H "Content-Type: application/json" \
+                        -d "{\"callbackUrl\":\"${ASSISTANT_CALLBACK_URL}\",\"ttlSeconds\":-1}" 2>/dev/null || echo "")
+                    echo "Callback register response: ${REGISTER_RESP:0:200}"
+                    if echo "$REGISTER_RESP" | grep -q '"success":true' 2>/dev/null; then
+                        echo "Pre-step 1 PASSED: 回调注册成功"
+                    else
+                        echo "Pre-step 1 WARNING: 回调注册未确认成功（可能已注册，继续测试）"
+                    fi
+
+                    # 前置2：Identity Admin 登录获取 cookie
+                    LOGIN_HEADERS=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -D - -o /dev/null --max-time 10 \
+                        -X POST "${IDENTITY_URL}/api/admin/session/login" \
+                        -H "Content-Type: application/json" \
+                        -d '{"username":"admin","password":"Qwer1234","rememberMe":false}' 2>/dev/null || echo "")
+                    ADMIN_COOKIE=$(echo "$LOGIN_HEADERS" | grep -i "^Set-Cookie:" | head -1 | sed 's/^[Ss]et-[Cc]ookie: //;s/;.*//' || true)
+                    if [ -z "$ADMIN_COOKIE" ]; then
+                        echo "Pre-step 2 FAILED: 未获取到 Admin Cookie（登录失败）"
+                        echo "Headers: $LOGIN_HEADERS"
+                        exit 1
+                    fi
+                    echo "Pre-step 2 PASSED: 获取 Admin Session Cookie"
+
+                    # 前置3：创建/查找助教 Identity 账户
+                    CREATE_RESP=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s --max-time 10 \
+                        -X POST "${IDENTITY_URL}/api/admin/users/phone" \
+                        -H "Content-Type: application/json" \
+                        -H "Cookie: ${ADMIN_COOKIE}" \
+                        -d "{\"phone\":\"${ASSISTANT_PHONE}\",\"displayName\":\"${ASSISTANT_NAME}\"}" 2>/dev/null || echo "")
+                    ASSISTANT_USER_ID=$(echo "$CREATE_RESP" | grep -o '"userId":"[^"]*"' | head -1 | sed 's/.*"userId":"//;s/".*//' || true)
+                    if [ -z "$ASSISTANT_USER_ID" ]; then
+                        # 可能已存在，通过 Gateway API 搜索
+                        echo "Pre-step 3 INFO: 创建失败（可能已存在），通过 Gateway API 搜索..."
+                        SEARCH_RESP=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s --max-time 10 \
+                            "${IDENTITY_URL}/api/gateway/users/search?phone=${ASSISTANT_PHONE}" \
+                            -H "X-Admin-AppId: ${IDENTITY_APP_ID}" \
+                            -H "X-Admin-AppSecret: ${IDENTITY_APP_SECRET}" 2>/dev/null || echo "")
+                        ASSISTANT_USER_ID=$(echo "$SEARCH_RESP" | grep -o '"userId":"[^"]*"' | head -1 | sed 's/.*"userId":"//;s/".*//' || true)
+                    fi
+                    if [ -z "$ASSISTANT_USER_ID" ]; then
+                        echo "Pre-step 3 FAILED: 无法创建或查找助教 Identity 账户"
+                        echo "Create response: $CREATE_RESP"
+                        echo "Search response: $SEARCH_RESP"
+                        exit 1
+                    fi
+                    echo "Pre-step 3 PASSED: 助教 Identity 账户 userId=$ASSISTANT_USER_ID"
+
+                    # 前置4：在 Assistant Portal 注册助教（X-Admin-Key 头保护，幂等）
+                    REGISTER_CODE=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -o /dev/null -w "%{http_code}" --max-time 10 \
+                        -X POST "${ASSISTANT_PORTAL_URL}/api/admin/assistants/by-user" \
+                        -H "Content-Type: application/json" \
+                        -H "X-Admin-Key: ${ADMIN_API_KEY}" \
+                        -d "{\"userId\":\"${ASSISTANT_USER_ID}\",\"phone\":\"${ASSISTANT_PHONE}\",\"subjects\":[${SUBJECT}],\"username\":\"${ASSISTANT_NAME}\"}" 2>/dev/null || echo 000)
+                    # 200 = created/updated, 400 = already exists (idempotent)
+                    if [ "$REGISTER_CODE" = "200" ] || [ "$REGISTER_CODE" = "400" ]; then
+                        echo "Pre-step 4 PASSED: 助教注册成功（HTTP $REGISTER_CODE, subject=$SUBJECT）"
+                    else
+                        echo "Pre-step 4 FAILED: 助教注册失败（HTTP $REGISTER_CODE）"
+                        REGISTER_RESP=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s --max-time 10 \
+                            -X POST "${ASSISTANT_PORTAL_URL}/api/admin/assistants/by-user" \
+                            -H "Content-Type: application/json" \
+                            -H "X-Admin-Key: ${ADMIN_API_KEY}" \
+                            -d "{\"userId\":\"${ASSISTANT_USER_ID}\",\"phone\":\"${ASSISTANT_PHONE}\",\"subjects\":[${SUBJECT}],\"username\":\"${ASSISTANT_NAME}\"}" 2>/dev/null || echo "")
+                        echo "Response: $REGISTER_RESP"
+                        exit 1
+                    fi
 
                     # ===== 深度2：BFF → Identity 认证流程联调 =====
                     # 2.1 JWKS 获取验证

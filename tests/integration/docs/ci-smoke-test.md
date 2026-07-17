@@ -68,8 +68,12 @@ CI smoke test 从单纯的 `/health` 端点验证升级为**服务间联调验�
    - `IDENTITY_APP_ID` / `IDENTITY_APP_SECRET`（从 Jenkins Credentials 读取）
    - `ADMIN_API_KEY=ci-admin-key-2026`（硬编码 CI 管理密钥，深度3脚本 Step 5 用 `X-Admin-Key` 头注册教师）
 
-4. CI 容器网络（`ruoyu-net`）需包含所有联调依赖容器：
-   - `ruoyu-identity` `ruoyu-user-api` `ruoyu-teacher-api` `ruoyu-admin`
+4. Assistant Portal `Jenkinsfile-api` Deploy 阶段需注入以下环境变量：
+   - `IDENTITY_APP_ID` / `IDENTITY_APP_SECRET`（从 Jenkins Credentials 读取，与 Teacher Portal 复用）
+   - `ADMIN_API_KEY=ci-admin-key-2026`（硬编码 CI 管理密钥，Smoke Test 前置步骤用 `X-Admin-Key` 头注册助教）
+
+5. CI 容器网络（`ruoyu-net`）需包含所有联调依赖容器：
+   - `ruoyu-identity` `ruoyu-user-api` `ruoyu-teacher-api` `ruoyu-admin` `ruoyu-assistant-api`
    - `ruoyu-student` `ruoyu-mistake` `ruoyu-seaweedfs`
    - 容器缺失或不在 `ruoyu-net` 时，BFF 的 .NET HttpClient 会缓存 DNS 解析失败结果，需重启 BFF 容器清除缓存
 
@@ -243,6 +247,7 @@ Jenkinsfile-api 中 `send-sms-code` 失败降级为 WARNING：记录响应内容
 - [x] teacher_portal `Jenkinsfile-api` 注入 Jenkins Credentials + 扩展 Smoke Test（深度1+2+3）
 - [x] assistant_portal `Jenkinsfile-api` 注入 Jenkins Credentials + 扩展 Smoke Test（深度1+2）
 - [x] 修复 assistant_portal `Jenkinsfile-api`：send-sms-code 失败降级为 WARNING + `#!/bin/bash` shebang（与 teacher_portal 同样问题，Build 失败在 Depth 2）
+- [x] 修复 assistant_portal `Jenkinsfile-api`：注入 `ADMIN_API_KEY=ci-admin-key-2026` + Smoke Test 深度2 之前添加前置步骤（注册回调 URL + 创建助教 Identity 账户 + 注册助教账号），解决 Build #9 `该账号暂无助教权限` 失败
 - [x] 创建 `tests/integration/scripts/ci-smoke-test-depth3.sh` 联调脚本
 - [x] 深度3 脚本前置步骤：注册 Teacher Portal 回调 URL
 

@@ -86,6 +86,16 @@ CI 环境通过 Jenkins Credentials 注入 Identity 测试凭据，避免在代�
 >
 > **首次配置**：需在 Jenkins → Manage Credentials 中手动添加这两个凭据。
 
+### CI 管理密钥（ADMIN_API_KEY）
+
+Assistant Portal 的 `POST /api/admin/assistants/by-user` 端点（用于注册助教）受 `X-Admin-Key` 头保护。`start-api.sh` 读取 `ADMIN_API_KEY` 环境变量并注入容器 `Admin__ApiKey`。
+
+| 配置项 | CI 环境值 | 说明 |
+|--------|---------|------|
+| `ADMIN_API_KEY` | `ci-admin-key-2026` | 硬编码 CI 管理密钥，与 Teacher Portal 保持一致 |
+
+> **Jenkinsfile-api 配置**：`ADMIN_API_KEY` 在 `environment` 块硬编码，并在 Deploy 阶段通过环境变量传递给 `start-api.sh`。Smoke Test 前置步骤使用 `X-Admin-Key: ci-admin-key-2026` 头注册助教账号。
+
 ### Smoke Test 联调验证
 
 CI Smoke Test 不仅验证 `/health` 端点，还完成以下联调验证：
@@ -94,7 +104,22 @@ CI Smoke Test 不仅验证 `/health` 端点，还完成以下联调验证：
 2. **认证流程验证**：通过 BFF 的 `/api/auth/send-sms-code` + `/api/auth/sms-login` 完成 SMS 登录（使用 `SMS_BYPASS_CODE=666666`）
 3. **受保护接口验证**：用获取的 JWT 调用受保护接口，期望 200（非 401）
 
-联调脚本位于 `tests/integration/scripts/ci-smoke-test.sh`。
+#### 前置步骤（深度2 之前必须执行）
+
+sms-login 要求 JWT 中包含 `assistant` 角色，该角色由 Identity 通过回调机制注入。因此 Smoke Test 在深度2 之前必须完成以下前置步骤：
+
+1. **注册回调 URL**：`POST {Identity}/api/auth/callback/register`，注册 `http://ruoyu-assistant-api:5021/api/auth/callback`（TTL=-1 永不过期，幂等可重复执行）
+2. **Identity Admin 登录**：`POST {Identity}/api/admin/session/login`，获取 Admin Cookie
+3. **创建/查找助教 Identity 账户**：`POST {Identity}/api/admin/users/phone`（phone=13800003333），失败时通过 Gateway API 搜索已存在账户
+4. **注册助教**：`POST {AssistantPortal}/api/admin/assistants/by-user`，Header `X-Admin-Key: ci-admin-key-2026`，Body `{userId, phone, subjects:[1], username}`（200/400 均视为成功，幂等）
+
+> **与 Teacher Portal 一致**：Assistant Portal 的回调机制和助教注册流程与 Teacher Portal 完全对称（`teachers/by-user` vs `assistants/by-user`），仅端点路径和角色名不同。
+
+#### send-sms-code 失败降级
+
+CI 容器默认 Production 环境，`ISmsSender` 注册为 `ThrowingSmsSender`，`send-sms-code` 端点会抛异常。`SMS_BYPASS_CODE=666666` 只在 `sms-login` 校验阶段生效，不作用于 `send-sms-code`。因此 Jenkinsfile-api 中 `send-sms-code` 失败降级为 WARNING，不阻断后续验证。
+
+Smoke Test 脚本内联在 `Jenkinsfile-api` 的 `Smoke Test` stage 中。
 
 ## Identity AppId/AppSecret 注册
 
