@@ -150,7 +150,7 @@ pipeline {
                         -H "X-Admin-AppId: ${IDENTITY_APP_ID}" \
                         -H "X-Admin-AppSecret: ${IDENTITY_APP_SECRET}" \
                         -H "Content-Type: application/json" \
-                        -d "{\"callbackUrl\":\"${ASSISTANT_CALLBACK_URL}\",\"ttlSeconds\":-1}" 2>/dev/null || echo "")
+                        -d '{"callbackUrl":"'"${ASSISTANT_CALLBACK_URL}"'","ttlSeconds":-1}' 2>/dev/null || echo "")
                     echo "Callback register response: ${REGISTER_RESP:0:200}"
                     if echo "$REGISTER_RESP" | grep -q '"success":true' 2>/dev/null; then
                         echo "Pre-step 1 PASSED: 回调注册成功"
@@ -176,7 +176,7 @@ pipeline {
                         -X POST "${IDENTITY_URL}/api/admin/users/phone" \
                         -H "Content-Type: application/json" \
                         -H "Cookie: ${ADMIN_COOKIE}" \
-                        -d "{\"phone\":\"${ASSISTANT_PHONE}\",\"displayName\":\"${ASSISTANT_NAME}\"}" 2>/dev/null || echo "")
+                        -d '{"phone":"'"${ASSISTANT_PHONE}"'","displayName":"'"${ASSISTANT_NAME}"'"}' 2>/dev/null || echo "")
                     ASSISTANT_USER_ID=$(echo "$CREATE_RESP" | grep -o '"userId":"[^"]*"' | head -1 | sed 's/.*"userId":"//;s/".*//' || true)
                     if [ -z "$ASSISTANT_USER_ID" ]; then
                         # 可能已存在，通过 Gateway API 搜索
@@ -200,7 +200,7 @@ pipeline {
                         -X POST "${ASSISTANT_PORTAL_URL}/api/admin/assistants/by-user" \
                         -H "Content-Type: application/json" \
                         -H "X-Admin-Key: ${ADMIN_API_KEY}" \
-                        -d "{\"userId\":\"${ASSISTANT_USER_ID}\",\"phone\":\"${ASSISTANT_PHONE}\",\"subjects\":[${SUBJECT}],\"username\":\"${ASSISTANT_NAME}\"}" 2>/dev/null || echo 000)
+                        -d '{"userId":"'"${ASSISTANT_USER_ID}"'","phone":"'"${ASSISTANT_PHONE}"'","subjects":['"${SUBJECT}"'],"username":"'"${ASSISTANT_NAME}"'"}' 2>/dev/null || echo 000)
                     # 200 = created/updated, 400 = already exists (idempotent)
                     if [ "$REGISTER_CODE" = "200" ] || [ "$REGISTER_CODE" = "400" ]; then
                         echo "Pre-step 4 PASSED: 助教注册成功（HTTP $REGISTER_CODE, subject=$SUBJECT）"
@@ -210,7 +210,7 @@ pipeline {
                             -X POST "${ASSISTANT_PORTAL_URL}/api/admin/assistants/by-user" \
                             -H "Content-Type: application/json" \
                             -H "X-Admin-Key: ${ADMIN_API_KEY}" \
-                            -d "{\"userId\":\"${ASSISTANT_USER_ID}\",\"phone\":\"${ASSISTANT_PHONE}\",\"subjects\":[${SUBJECT}],\"username\":\"${ASSISTANT_NAME}\"}" 2>/dev/null || echo "")
+                            -d '{"userId":"'"${ASSISTANT_USER_ID}"'","phone":"'"${ASSISTANT_PHONE}"'","subjects":['"${SUBJECT}"'],"username":"'"${ASSISTANT_NAME}"'"}' 2>/dev/null || echo "")
                         echo "Response: $REGISTER_RESP"
                         exit 1
                     fi
