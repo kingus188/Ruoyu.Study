@@ -12,7 +12,7 @@
   },
   "MistakeService": {
     "__comment": "Mistake HTTP endpoint consumed by user/teacher/assistant/admin portals.",
-    "BaseUrl": "http://ruoyu-mistake:5007"
+    "Url": "http://ruoyu-mistake:5007"
   },
   "Services": {
     "Homework": {
@@ -38,7 +38,7 @@
   },
   "FileConversion": {
     "__comment": "doc-converter base service endpoint. Consumed by doclibrary for non-PDF to PDF conversion.",
-    "BaseUrl": "http://doc-converter:5050",
+    "Url": "http://doc-converter:5050",
     "TimeoutSeconds": 120
   }
 }

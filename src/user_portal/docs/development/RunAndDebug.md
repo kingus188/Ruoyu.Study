@@ -16,7 +16,7 @@ dotnet run
 | ASPNETCORE_ENVIRONMENT | Development | 运行环境 |
 | IdentityService__Authority | http://localhost:5002 | Identity HTTP 认证地址 |
 | StudentService__Url | http://localhost:5005 | Student Service HTTP 地址 |
-| MistakeService__BaseUrl | http://localhost:5007 | Mistake Service HTTP 地址 |
+| MistakeService__Url | http://localhost:5007 | Mistake Service HTTP 地址 |
 
 > 环境变量使用 `__`（双下划线）替代 JSON 中的 `:` 分隔层级。
 

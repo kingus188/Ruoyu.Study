@@ -15,7 +15,7 @@ CONSUL_TOKEN="${CONSUL_TOKEN:-}"
 # - TeacherPortal AdminApiKey (per-portal admin access key)
 TEACHER_ADMIN_API_KEY="${TEACHER_ADMIN_API_KEY:-}"
 
-# Non-sensitive endpoints (IdentityService.Authority, StudentService.Url, MistakeService.BaseUrl,
+# Non-sensitive endpoints (IdentityService.Authority, StudentService.Url, MistakeService.Url,
 # Services.Homework.Url, TeacherPortal.InternalUrl) are sourced from Consul
 # config/ruoyu/service-endpoints.json.
 

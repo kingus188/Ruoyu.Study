@@ -28,7 +28,7 @@
 
 | 配置项 | 说明 |
 |--------|------|
-| MistakeService:BaseUrl | HTTP 地址（默认 localhost:5007） |
+| MistakeService:Url | HTTP 地址（默认 localhost:5007） |
 
 ## 文档索引
 

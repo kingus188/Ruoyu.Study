@@ -495,8 +495,8 @@ echo "--- T10.4: Consul KV contains FileConversion config ---"
 # Consul ACL requires token; use CONSUL_TOKEN env or default token from rebuild-and-test.sh
 T10_CONSUL_TOKEN="${CONSUL_TOKEN:-8f3b9d8e-6c4d-4f77-9c9a-2f0d5a7f8b31}"
 T10_KV=$(curl -s --max-time 5 -H "X-Consul-Token: $T10_CONSUL_TOKEN" "http://localhost:8500/v1/kv/config/ruoyu/service-endpoints.json?raw" 2>/dev/null)
-T10_FC_URL=$(echo "$T10_KV" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('FileConversion',{}).get('BaseUrl',''))" 2>/dev/null)
-echo "  Consul FileConversion.BaseUrl: $T10_FC_URL"
+T10_FC_URL=$(echo "$T10_KV" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('FileConversion',{}).get('Url',''))" 2>/dev/null)
+echo "  Consul FileConversion.Url: $T10_FC_URL"
 T10_DETAIL="${T10_DETAIL}consulFileConversion=$T10_FC_URL; "
 if [ -z "$T10_FC_URL" ]; then
     T10_PASS=false

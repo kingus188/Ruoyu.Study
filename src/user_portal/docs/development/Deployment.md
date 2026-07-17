@@ -27,7 +27,7 @@
     "Url": "http://ruoyu-student:5005"
   },
   "MistakeService": {
-    "BaseUrl": "http://ruoyu-mistake:5007"
+    "Url": "http://ruoyu-mistake:5007"
   },
   "TeacherPortal": {
     "InternalUrl": "http://ruoyu-teacher-portal-api:5004",

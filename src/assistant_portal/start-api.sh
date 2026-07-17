@@ -25,7 +25,7 @@ DB_NAME="ruoyu_study_assistant"
 # for local dev where Consul may not be running.
 LOKI_URI="${LOKI_URI:-}"
 
-# Non-sensitive endpoints (IdentityService.Authority, StudentService.Url, MistakeService.BaseUrl,
+# Non-sensitive endpoints (IdentityService.Authority, StudentService.Url, MistakeService.Url,
 # DocLibrary.Url, QuestionBank.Url) are sourced from Consul config/ruoyu/service-endpoints.json.
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"

@@ -255,7 +255,7 @@ docker logs <bff-container> 2>&1 | grep "localhost:"
 | 服务 | start.sh 错误键名 | Program.cs 正确键名 |
 |------|------------------|---------------------|
 | Admin Portal | `StudentGrpcService__Address` | `StudentService:Url` |
-| Admin Portal | `MistakeService__BaseUrl`（正确） | `MistakeService:BaseUrl` |
+| Admin Portal | `MistakeService__Url`（正确，旧名 `MistakeService__BaseUrl`，已改为 `Url`） | `MistakeService:Url` |
 | Admin Portal | `ConnectionStrings__AuditDb`（正确） | `ConnectionStrings:AuditDb` |
 | Admin Portal | `Oss__BucketName`（正确） | `Oss:BucketName` |
 

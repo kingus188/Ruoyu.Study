@@ -68,13 +68,13 @@
 - `config/ruoyu/service-endpoints.json`
   - `IdentityService:Authority` / `IdentityService:Audience` / `IdentityService:RequireHttpsMetadata`（JWT 验证 + admin portal HTTP 代理共用 Authority；AppId/AppSecret 为敏感凭据,保留在各 portal 的 start.sh）
   - `StudentService:Url`
-  - `MistakeService:BaseUrl`
+  - `MistakeService:Url`
   - `Services:Homework:Url`
   - `TeacherPortal:InternalUrl`（user_portal check-teacher + admin_portal HTTP 代理共用；AdminApiKey 为敏感凭据,保留在各消费者 start.sh）
   - `AssistantPortal:InternalUrl`（admin_portal HTTP 代理；AdminApiKey 为敏感凭据,保留在 admin_portal start.sh）
   - `DocLibrary:Url`（assistant_portal 消费）
   - `QuestionBank:Url`（assistant_portal 消费）
-  - `FileConversion:BaseUrl` / `FileConversion:TimeoutSeconds`
+  - `FileConversion:Url` / `FileConversion:TimeoutSeconds`
 - `config/ruoyu/serilog.json`
   - `Serilog:MinimumLevel:*`
 
@@ -116,7 +116,7 @@
 - **Consul 配置源**：`AddRuoyuConsulConfiguration` 从 Consul KV 读取共享配置
 - **BuildOrFallback DB**：`SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 从 Consul 获取 PostgreSQL 主机/端口/账号/密码，与本地 `ConnectionStrings` 合并
 - **OSS 共享配置**：`OssOptions` 从 `Oss` 配置节 bind，由 Consul KV 提供
-- **服务间调用地址**：`StudentService:Url` / `MistakeService:BaseUrl` 等由 Consul KV `config/ruoyu/service-endpoints.json` 提供
+- **服务间调用地址**：`StudentService:Url` / `MistakeService:Url` 等由 Consul KV `config/ruoyu/service-endpoints.json` 提供
 
 ## 后续演进
 

@@ -312,11 +312,11 @@
 |------|------|
 | 前置 | Consul 已启动，`service-endpoints.json` 已注入 KV |
 | 请求 | `GET http://localhost:8500/v1/kv/config/ruoyu/service-endpoints.json?raw` (带 X-Consul-Token) |
-| 预期 | JSON 中包含 `FileConversion.BaseUrl = http://doc-converter:5050` |
-| 断言 | `FileConversion.BaseUrl` 非空且指向 `doc-converter` 容器 |
+| 预期 | JSON 中包含 `FileConversion.Url = http://doc-converter:5050` |
+| 断言 | `FileConversion.Url` 非空且指向 `doc-converter` 容器 |
 | 失败排查 | 空 → Consul start.sh 未重新注入 KV（需重启 Consul 或手动 curl PUT） |
 
-**架构说明**：DocLibrary 启动时通过 `AddRuoyuConsulConfiguration` 从 Consul KV 读取 `FileConversion:BaseUrl`，覆盖 `appsettings.json` 的默认值。这样 doc-converter 的地址由 Consul 集中管理，部署时可灵活调整。
+**架构说明**：DocLibrary 启动时通过 `AddRuoyuConsulConfiguration` 从 Consul KV 读取 `FileConversion:Url`，覆盖 `appsettings.json` 的默认值。这样 doc-converter 的地址由 Consul 集中管理，部署时可灵活调整。
 
 ---
 

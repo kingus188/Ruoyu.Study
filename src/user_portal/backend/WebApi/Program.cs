@@ -64,7 +64,7 @@ builder.Services.AddHttpClient("IdentityService", (sp, client) =>
 
 builder.Services.AddStudentHttpClient(builder.Configuration["StudentService:Url"] ?? "http://localhost:5005");
 
-builder.Services.AddMistakeHttpClient(builder.Configuration["MistakeService:BaseUrl"] ?? "http://localhost:5007");
+builder.Services.AddMistakeHttpClient(builder.Configuration["MistakeService:Url"] ?? "http://localhost:5007");
 
 builder.Services.AddHttpClient("TeacherPortal", (sp, client) =>
 {

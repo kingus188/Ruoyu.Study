@@ -102,5 +102,5 @@ doc-converter/
 
 - 部署在 `ruoyu-net` Docker 网络，容器名 `doc-converter`
 - 被 `doclibrary` 服务通过 HTTP 调用（替代原内嵌的 LibreOffice 进程调用）
-- doclibrary 配置键：`FileConversion:BaseUrl`（通过 Consul KV `service-endpoints.json` 注入，值为 `http://doc-converter:5050`）
+- doclibrary 配置键：`FileConversion:Url`（通过 Consul KV `service-endpoints.json` 注入，值为 `http://doc-converter:5050`）
 - doclibrary 的 `RemoteFileConversionService` 通过 `HttpClient` 调用 `POST /convert` 端点

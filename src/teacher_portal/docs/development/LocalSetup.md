@@ -30,7 +30,7 @@ dotnet restore backend/TeacherWebApi.csproj
 | IdentityService:AppId | Teacher Portal 在 Identity 注册的 AppId | 空 |
 | IdentityService:AppSecret | Teacher Portal 在 Identity 注册的 AppSecret | 空 |
 | StudentService:Url | Student Service HTTP 地址 | `http://localhost:5005` |
-| MistakeService:BaseUrl | Mistake Service HTTP 地址 | `http://localhost:5007` |
+| MistakeService:Url | Mistake Service HTTP 地址 | `http://localhost:5007` |
 
 ### 数据库连接策略
 
