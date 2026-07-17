@@ -14,11 +14,9 @@
     "__comment": "Mistake HTTP endpoint consumed by user/teacher/assistant/admin portals.",
     "Url": "http://ruoyu-mistake:5007"
   },
-  "Services": {
-    "Homework": {
-      "__comment": "Homework HTTP endpoint consumed by user/teacher portals via BFF passthrough.",
-      "Url": "http://ruoyu-homework:5009"
-    }
+  "Homework": {
+    "__comment": "Homework HTTP endpoint consumed by user/teacher portals via BFF passthrough.",
+    "Url": "http://ruoyu-homework:5009"
   },
   "TeacherPortal": {
     "__comment": "Teacher portal internal endpoint. Consumed by user_portal (check-teacher) and admin_portal (HTTP proxy). AdminApiKey stays in each consumer's start.sh.",

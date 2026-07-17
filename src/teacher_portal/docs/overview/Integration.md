@@ -47,7 +47,7 @@
 
 Homework 服务（5009）通过命名 HttpClient `HomeworkService` 调用（定义在 `backend/Program.cs`）：
 
-- BaseAddress: `Services:Homework:Url`（本地开发默认 `http://localhost:5009`；Docker 部署通过 `start-api.sh` 注入 `Services__Homework__Url=http://ruoyu-homework:5009`）
+- BaseAddress: `Homework:Url`（本地开发默认 `http://localhost:5009`；Docker 部署通过 `start-api.sh` 注入 `Homework__Url=http://ruoyu-homework:5009`）
 - 鉴权：BFF controller 全部 `[Authorize]`，未认证请求在 BFF 层被拒
 - **不透传 JWT**：BFF 不转发用户 JWT 给 homework 服务；homework 服务**完全不配置 JWT 认证**（不调用 `AddRuoyuJwtBearer`、不调用 `UseAuthentication`/`UseAuthorization`、不设 `FallbackPolicy`），信任 BFF 做唯一鉴权边界
 - teacherId 注入：BFF 从 JWT claims（`ClaimTypes.NameIdentifier` / `sub`）读取 teacherId，注入 periodic create 请求 body

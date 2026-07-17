@@ -98,7 +98,7 @@ builder.Services.AddHttpClient("IdentityService", client =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient("HomeworkService", client =>
 {
-    client.BaseAddress = new Uri(builder.Configuration["Services:Homework:Url"] ?? "http://localhost:5009");
+    client.BaseAddress = new Uri(builder.Configuration["Homework:Url"] ?? "http://localhost:5009");
     client.DefaultRequestHeaders.Add("Accept", "application/json");
 });
 builder.Services.AddScoped<HomeworkProxyService>();

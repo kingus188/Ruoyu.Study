@@ -16,7 +16,7 @@ CONSUL_TOKEN="${CONSUL_TOKEN:-}"
 TEACHER_ADMIN_API_KEY="${TEACHER_ADMIN_API_KEY:-}"
 
 # Non-sensitive endpoints (IdentityService.Authority, StudentService.Url, MistakeService.Url,
-# Services.Homework.Url, TeacherPortal.Url) are sourced from Consul
+# Homework.Url, TeacherPortal.Url) are sourced from Consul
 # config/ruoyu/service-endpoints.json.
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
