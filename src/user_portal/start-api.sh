@@ -11,12 +11,13 @@ LISTEN_URL="http://+:5003"
 CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR:-host.docker.internal:8500}"
 CONSUL_TOKEN="${CONSUL_TOKEN:-}"
 
-IDENTITY_HTTP_ADDR="ruoyu-identity:5002"
-STUDENT_HTTP_ADDR="ruoyu-student:5005"
-MISTAKE_HTTP_ADDR="ruoyu-mistake:5007"
-HOMEWORK_HTTP_ADDR="ruoyu-homework:5009"
-TEACHER_API_ADDR="ruoyu-teacher-api:5004"
-TEACHER_ADMIN_API_KEY=""
+# Sensitive credentials stay in start.sh (not in Consul):
+# - TeacherPortal AdminApiKey (per-portal admin access key)
+TEACHER_ADMIN_API_KEY="${TEACHER_ADMIN_API_KEY:-}"
+
+# Non-sensitive endpoints (IdentityService.Authority, StudentService.Url, MistakeService.BaseUrl,
+# Services.Homework.Url, TeacherPortal.InternalUrl) are sourced from Consul
+# config/ruoyu/service-endpoints.json.
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
@@ -41,11 +42,6 @@ docker run -d \
   -e ASPNETCORE_URLS="${LISTEN_URL}" \
   -e CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR}" \
   -e CONSUL_TOKEN="${CONSUL_TOKEN}" \
-  -e IdentityService__Authority="http://${IDENTITY_HTTP_ADDR}" \
-  -e StudentService__Url="http://${STUDENT_HTTP_ADDR}" \
-  -e MistakeService__BaseUrl="http://${MISTAKE_HTTP_ADDR}" \
-  -e Services__Homework__Url="http://${HOMEWORK_HTTP_ADDR}" \
-  -e TeacherPortal__InternalUrl="http://${TEACHER_API_ADDR}" \
   -e TeacherPortal__AdminApiKey="${TEACHER_ADMIN_API_KEY}" \
   "$IMAGE_NAME"
 

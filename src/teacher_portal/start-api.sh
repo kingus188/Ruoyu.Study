@@ -12,21 +12,16 @@ LISTEN_URL="http://+:5004"
 CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR:-host.docker.internal:8500}"
 CONSUL_TOKEN="${CONSUL_TOKEN:-}"
 
-# ===== Identity =====
-IDENTITY_HTTP_ADDR="ruoyu-identity:5002"
+# ===== Sensitive credentials (stay in start.sh, not in Consul) =====
 IDENTITY_APP_ID="${IDENTITY_APP_ID:-}"
 IDENTITY_APP_SECRET="${IDENTITY_APP_SECRET:-}"
-
-# ===== Downstream services =====
-STUDENT_HTTP_ADDR="ruoyu-student:5005"
-MISTAKE_HTTP_ADDR="ruoyu-mistake:5007"
-HOMEWORK_HTTP_ADDR="ruoyu-homework:5009"
-
-# ===== Admin =====
 ADMIN_API_KEY="${ADMIN_API_KEY:-}"
 
 # ===== Database =====
 DB_NAME="ruoyu_study_teacher"
+
+# Non-sensitive endpoints (IdentityService.Authority, StudentService.Url, MistakeService.BaseUrl,
+# Services.Homework.Url) are sourced from Consul config/ruoyu/service-endpoints.json.
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
@@ -52,12 +47,8 @@ docker run -d \
   -e CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR}" \
   -e CONSUL_TOKEN="${CONSUL_TOKEN}" \
   -e Database__Name="${DB_NAME}" \
-  -e IdentityService__Authority="http://${IDENTITY_HTTP_ADDR}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
-  -e StudentService__Url="http://${STUDENT_HTTP_ADDR}" \
-  -e MistakeService__BaseUrl="http://${MISTAKE_HTTP_ADDR}" \
-  -e Services__Homework__Url="http://${HOMEWORK_HTTP_ADDR}" \
   -e Admin__ApiKey="${ADMIN_API_KEY}" \
   "$IMAGE_NAME"
 
