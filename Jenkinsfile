@@ -8,8 +8,12 @@
 //   - Lowest friction: reuse scripts that are already maintained and tested
 //   - The Jenkins controller runs inside Docker; it uses the host Docker socket
 //     (bind-mounted at /var/run/docker.sock) to build images and run containers.
-//   - The repo is mounted read-only at /mnt/data1/Ruoyu.Study by start.sh, so we read
+//   - The repo is mounted read-only at /srv/repo by start.sh, so we read
 //     Jenkinsfile / build scripts / source from there and never need to clone.
+//
+// Path parameterization:
+//   - REPO_DIR defaults to /srv/repo (container mount point from start.sh).
+//     Override via Jenkins env or -e REPO_DIR=... if running outside the container.
 //
 // Migration path to per-service pipelines (Phase 2):
 //   - Extract this Jenkinsfile's shared logic into ci/jenkins-shared/vars/
@@ -26,9 +30,12 @@ pipeline {
         disableConcurrentBuilds()
     }
 
+    triggers { pollSCM('H/5 * * * *') }
+
     environment {
-        // The repo is mounted read-only at /mnt/data1/Ruoyu.Study by the Jenkins container.
-        REPO_DIR = '/mnt/data1/Ruoyu.Study'
+        // The repo is mounted read-only at /srv/repo by the Jenkins container.
+        // Override REPO_DIR only if running Jenkins outside the standard container.
+        REPO_DIR = "${env.REPO_DIR ?: '/srv/repo'}"
         // Where to write test report artifacts (must be writable by jenkins user).
         REPORT_DIR = "${env.WORKSPACE}/reports"
     }
@@ -91,8 +98,9 @@ pipeline {
             // The deployment report (if the script wrote it) and the raw test log.
             script {
                 sh '''
+                    set +e
                     mkdir -p "$REPORT_DIR"
-                    cp /mnt/data1/deployment-report.md "$REPORT_DIR/" 2>/dev/null || echo "(no deployment-report.md found)"
+                    cp "$REPO_DIR/deployment-report.md" "$REPORT_DIR/" 2>/dev/null || echo "(no deployment-report.md found)"
                     ls -la "$REPORT_DIR/"
                 '''
             }

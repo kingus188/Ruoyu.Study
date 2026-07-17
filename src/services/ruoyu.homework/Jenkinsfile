@@ -20,7 +20,7 @@ pipeline {
     }
 
     environment {
-        REPO_DIR         = '/mnt/data1/Ruoyu.Study'
+        REPO_DIR         = "${env.REPO_DIR ?: '/srv/repo'}"
         SERVICE_DIR      = "${env.REPO_DIR}/src/services/ruoyu.homework"
         BUILD_SCRIPT     = "${env.REPO_DIR}/script/build-script/05-homework.build.sh"
         TEST_PROJ        = "${env.SERVICE_DIR}/src/Tests/Ruoyu.Study.Homework.Service.Tests/Ruoyu.Study.Homework.Service.Tests.csproj"

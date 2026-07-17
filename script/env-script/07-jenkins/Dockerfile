@@ -1,12 +1,14 @@
-# Custom Jenkins image with Docker CLI and Pipeline plugins pre-installed.
+# Custom Jenkins image with Docker CLI, .NET 8 SDK, and Pipeline plugins.
 #
 # The official jenkins/jenkins:lts image does NOT include:
 #   - the docker CLI binary  (needed to build/run containers on the host daemon)
+#   - the .NET 8 SDK         (needed to run dotnet restore/test/publish in UT stages)
 #   - the Workflow (Pipeline) plugin suite  (needed for flow-definition jobs)
 #
-# This Dockerfile installs both:
+# This Dockerfile installs all three:
 #   1. docker-ce-cli from Aliyun's Docker CE apt mirror
-#   2. Pipeline plugins (workflow-aggregator + git + JCasC) via jenkins-plugin-cli
+#   2. .NET 8 SDK via Microsoft's dotnet-install script (uses Azure CN mirror)
+#   3. Pipeline plugins (workflow-aggregator + git + JCasC + pipeline-utility-steps)
 #
 # The host lib bind-mount approach was rejected because mounting
 # /usr/lib/x86_64-linux-gnu overwrites the Jenkins image's fontconfig,
@@ -48,6 +50,23 @@ RUN apt-get update \
         docker-ce-cli \
     && rm -rf /var/lib/apt/lists/*
 
+# Install .NET 8 SDK via Microsoft's dotnet-install script.
+# Uses the Azure China mirror (mirror.bj.azure.cn) for faster downloads.
+# The SDK is installed to /usr/share/dotnet and symlinked into /usr/bin.
+# This lets Jenkinsfiles run `dotnet restore` / `dotnet test` directly in UT stages.
+RUN curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \
+    && chmod +x /tmp/dotnet-install.sh \
+    && /tmp/dotnet-install.sh --channel 8.0 --install-dir /usr/share/dotnet \
+    && rm /tmp/dotnet-install.sh \
+    && ln -sf /usr/share/dotnet/dotnet /usr/bin/dotnet \
+    && ln -sf /usr/share/dotnet/dotnet /usr/local/bin/dotnet
+
+# Configure NuGet to use the Huawei Cloud mirror for faster package restores.
+RUN mkdir -p /var/jenkins_home/.nuget/NuGet \
+    && printf '<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <add key="huaweicloud" value="https://repo.huaweicloud.com/repository/nuget/v3/index.json" />\n  </packageSources>\n</configuration>\n' \
+       > /var/jenkins_home/.nuget/NuGet/NuGet.Config \
+    && chown -R 1000:1000 /var/jenkins_home/.nuget
+
 # Pre-install Pipeline plugins via jenkins-plugin-cli.
 # The base jenkins/jenkins:lts image does NOT include the Workflow (Pipeline)
 # suite, so flow-definition jobs fail with CannotResolveClassException.
@@ -56,3 +75,4 @@ COPY plugins.txt /usr/share/jenkins/ref/plugins.txt
 RUN jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
 
 USER jenkins
+

@@ -43,9 +43,14 @@ JENKINS_AGENT_PORT="50000"
 # Host paths the container needs to see. The repo is mounted READ-ONLY so
 # Jenkins Pipelines can read Jenkinsfile / build scripts / source from the
 # checked-out code without having to clone the repo inside the container.
-# Override via env vars if your layout differs.
+# Override REPO_PATH if your checkout lives elsewhere (see docs/development/jenkins-setup.md §8).
 REPO_PATH="${REPO_PATH:-/mnt/data1/Ruoyu.Study}"
 DOCKER_SOCK="${DOCKER_SOCK:-/var/run/docker.sock}"
+
+# JCasC configuration file (lives next to this script). Mounted into the
+# container at /var/jenkins_home/casc_configs/jenkins.yaml so the
+# configuration-as-code plugin auto-creates the 4 pipeline jobs on startup.
+JCASC_CONFIG="${SCRIPT_DIR}/jenkins.yaml"
 
 # Discover the host docker group GID so we can add the jenkins user to it.
 # Default to 990 (the GID observed on the Debian test VM) if discovery fails.
@@ -80,6 +85,7 @@ chown -R 1000:1000 "${VOLUME_PATH}" 2>/dev/null || \
 # Sanity checks for the bind-mount sources.
 [ -e "${DOCKER_SOCK}" ] || echo "[WARN] Docker socket not found at ${DOCKER_SOCK}; docker commands from inside Jenkins will fail."
 [ -d "${REPO_PATH}" ] || echo "[WARN] Repo path not found at ${REPO_PATH}; Jenkins will not be able to read Jenkinsfile/scripts."
+[ -f "${JCASC_CONFIG}" ] || echo "[WARN] JCasC config not found at ${JCASC_CONFIG}; pipeline jobs will NOT be auto-created."
 
 docker run -d \
   --name "$CONTAINER_NAME" \
@@ -90,9 +96,11 @@ docker run -d \
   --group-add "${HOST_DOCKER_GID}" \
   -e TZ=Asia/Shanghai \
   -e JAVA_OPTS="-Duser.timezone=Asia/Shanghai" \
+  -e CASC_JENKINS_CONFIG=/var/jenkins_home/casc_configs \
   -v "${VOLUME_PATH}":/var/jenkins_home \
   -v "${DOCKER_SOCK}":/var/run/docker.sock \
   -v "${REPO_PATH}":/srv/repo:ro \
+  -v "${JCASC_CONFIG}":/var/jenkins_home/casc_configs/jenkins.yaml:ro \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"
@@ -104,6 +112,8 @@ echo "-> Data: ${VOLUME_PATH}"
 echo "-> Repo (read-only): ${REPO_PATH} -> /srv/repo"
 echo "-> Docker socket: ${DOCKER_SOCK} (via --group-add ${HOST_DOCKER_GID})"
 echo "-> Docker CLI: pre-installed in image (docker-ce-cli)"
+echo "-> .NET SDK: pre-installed in image (see Dockerfile)"
+echo "-> JCasC: ${JCASC_CONFIG} -> /var/jenkins_home/casc_configs/jenkins.yaml"
 echo ""
 echo "=== First-time setup ==="
 echo "Initial admin password:"

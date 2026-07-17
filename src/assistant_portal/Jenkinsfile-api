@@ -18,7 +18,7 @@ pipeline {
     }
 
     environment {
-        REPO_DIR         = '/mnt/data1/Ruoyu.Study'
+        REPO_DIR         = "${env.REPO_DIR ?: '/srv/repo'}"
         SERVICE_DIR      = "${env.REPO_DIR}/src/assistant_portal"
         BUILD_SCRIPT     = "${env.REPO_DIR}/script/build-script/40-assistant-portal-api.build.sh"
         TEST_PROJ        = "${env.SERVICE_DIR}/backend/Tests/AssistantWebApi.Tests.csproj"
@@ -29,7 +29,8 @@ pipeline {
         IDENTITY_APP_ID     = credentials('identity-test-app-id')
         IDENTITY_APP_SECRET = credentials('identity-test-app-secret')
         // CI 管理密钥（深度2前置步骤用 X-Admin-Key 头注册助教）
-        ADMIN_API_KEY       = 'ci-admin-key-2026'
+        // 从 Jenkins 凭据库读取，不硬编码；创建方式见 docs/development/jenkins-setup.md §4
+        ADMIN_API_KEY       = credentials('admin-api-key')
     }
 
     triggers { pollSCM('H/5 * * * *') }
