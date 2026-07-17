@@ -35,8 +35,7 @@
     "Url": "http://ruoyu-questionbank:5007"
   },
   "FileConversionService": {
-    "__comment": "doc-converter base service endpoint. Consumed by doclibrary for non-PDF to PDF conversion. Renamed from FileConversion to unify microservice naming (Service suffix).",
-    "Url": "http://doc-converter:5050",
-    "TimeoutSeconds": 120
+    "__comment": "doc-converter base service endpoint. Consumed by doclibrary for non-PDF to PDF conversion. Renamed from FileConversion to unify microservice naming (Service suffix). Timeout is hardcoded to 180s in RemoteFileConversionService.",
+    "Url": "http://doc-converter:5050"
   }
 }

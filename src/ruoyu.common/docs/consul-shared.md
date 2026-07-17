@@ -74,7 +74,7 @@
   - `AssistantPortal:Url`（admin_portal HTTP 代理；AdminApiKey 为敏感凭据,保留在 admin_portal start.sh）
   - `DocLibraryService:Url`（assistant_portal 消费）
   - `QuestionBankService:Url`（assistant_portal 消费）
-  - `FileConversionService:Url` / `FileConversionService:TimeoutSeconds`
+  - `FileConversionService:Url`（超时硬编码 180s，不在此处配置）
 - `config/ruoyu/serilog.json`
   - `Serilog:MinimumLevel:*`
 
