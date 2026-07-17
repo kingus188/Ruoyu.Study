@@ -5,7 +5,7 @@
 ```
 ┌─────────────────────────┐     ┌────────────────────────────┐
 │  Identity Service        │     │  Assistant Portal           │
-│  quantumzhou_identity    │     │  ruoyu_assistant            │
+│  quantumzhou_identity    │     │  ruoyu_study_assistant      │
 │  ─────────────────       │     │  ────────────────           │
 │  accounts.id (UUID) ◄───┼─────┼── assistant_accounts.user_id │
 │  accounts.phone          │     │  assistant_accounts.phone   │
@@ -23,7 +23,7 @@
                                           ▼
                                 ┌────────────────────────────┐
                                 │  Teacher Portal            │
-                                │  ruoyu_teacher             │
+                                │  ruoyu_study_teacher       │
                                 │  ─────────────             │
                                 │  teacher_accounts.user_id  │
                                 └────────────────────────────┘

@@ -47,7 +47,8 @@ docker build -f frontend/Dockerfile -t ruoyu.assistant-web:20260704 .
 
 | 变量名 | 说明 | 示例 |
 |--------|------|------|
-| `ConnectionStrings__Default` | PostgreSQL 连接串 | `Host=ruoyu-postgres;Database=ruoyu_assistant;...` |
+| `ConnectionStrings__Default` | PostgreSQL 连接串（dev 兜底，生产由 Consul `PostgreSql:*` + `Database:Name` 合成） | `Host=ruoyu-postgres;Database=ruoyu_study_assistant;...` |
+| `Database__Name` | 数据库名（与 Consul 共享配置合成连接串） | `ruoyu_study_assistant` |
 | `IdentityService__Authority` | Identity 服务地址 | `http://ruoyu-identity:5002` |
 | `IdentityService__AppId` | Assistant Portal 在 Identity 注册的 AppId | （部署时获取） |
 | `IdentityService__AppSecret` | Assistant Portal 在 Identity 注册的 AppSecret | （部署时获取） |

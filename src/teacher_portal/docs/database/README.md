@@ -26,8 +26,10 @@ teacher_accounts (1) ----< (N) teacher_subjects
 
 ## 数据库类型
 
-- 开发环境：SQLite（连接字符串：`Data Source=data/sqlite/ruoyu_teacher.db`）
-- 生产环境：PostgreSQL（通过 Npgsql EF Core Provider）
+- 开发环境：PostgreSQL（默认，`Host=localhost;Port=5432;Database=ruoyu_study_teacher;Username=phil`）或 SQLite（`Data Source=data/sqlite/ruoyu_teacher.db`）
+- 生产环境：PostgreSQL（通过 Npgsql EF Core Provider，连接串由 Consul `PostgreSql:*` 与本地 `Database:Name` 经 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 合成）
+
+数据库类型判定：连接串包含 `Host=` 或 `Server=` → PostgreSQL，否则 SQLite。详见 [development/LocalSetup.md](../development/LocalSetup.md#数据库连接策略)。
 
 ## 已移除的表
 

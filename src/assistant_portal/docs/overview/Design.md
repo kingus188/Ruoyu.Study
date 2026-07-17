@@ -65,7 +65,7 @@ Assistant Portal 的 API 通过 JWT Bearer Token 认证，与 Teacher Portal 模
 |------|-----|
 | 后端 HTTP | 5021 |
 | 前端 dev | 5176 |
-| 数据库 | `ruoyu_assistant` (PostgreSQL) |
+| 数据库 | `ruoyu_study_assistant` (PostgreSQL，Consul 共享配置) |
 | Identity AppId | 部署时通过 Identity 注册接口登记获取 |
 
 ## 关键文件

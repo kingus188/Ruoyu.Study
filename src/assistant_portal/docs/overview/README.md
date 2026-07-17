@@ -13,7 +13,7 @@
 
 - **身份互斥**：一个 Identity 账户不能同时是教师和助教
 - **独立 BFF**：与 Teacher Portal 平级，拥有独立的 AppId/AppSecret/CallbackUrl
-- **独立数据库**：`ruoyu_assistant`（PostgreSQL），维护 `assistant_accounts` 表
+- **独立数据库**：`ruoyu_study_assistant`（PostgreSQL，Consul 共享配置），维护 `assistant_accounts` 表
 - **复用下游服务**：不重新实现业务能力，通过 HTTP/gRPC 调用现有微服务
 
 ## 子文档

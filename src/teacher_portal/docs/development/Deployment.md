@@ -11,13 +11,18 @@
 
 ### 数据库连接
 
+Teacher Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 组装连接串：生产环境由 Consul `PostgreSql:Host/Port/Username/Password` 与本地 `Database:Name=ruoyu_study_teacher` 合成；未配置 Consul 时回退到 `ConnectionStrings:Default`。
+
 ```json
 {
+  "Database": { "Name": "ruoyu_study_teacher" },
   "ConnectionStrings": {
-    "Default": "Host=ruoyu-postgres;Port=5432;Database=ruoyu_teacher;Username=postgres;Password=postgres"
+    "Default": "Host=localhost;Port=5432;Database=ruoyu_study_teacher;Username=phil"
   }
 }
 ```
+
+> 容器部署下 `ConnectionStrings:Default` 仅作兜底；生产连接串由 Consul 共享配置 + `Database:Name` 合成，`start.sh` 不再硬编码完整连接串。
 
 ### 服务端口
 
@@ -83,8 +88,8 @@ CI Smoke Test 不仅验证 `/health` 端点，还完成以下联调验证：
 
 ```bash
 # 备份
-docker exec ruoyu-postgres pg_dump -U postgres ruoyu_teacher | gzip > backup_teacher_$(date +%Y%m%d_%H%M%S).sql.gz
+docker exec ruoyu-postgres pg_dump -U postgres ruoyu_study_teacher | gzip > backup_teacher_$(date +%Y%m%d_%H%M%S).sql.gz
 
 # 恢复
-gunzip -c backup_teacher_20240101_020000.sql.gz | docker exec -i ruoyu-postgres psql -U postgres -d ruoyu_teacher
+gunzip -c backup_teacher_20240101_020000.sql.gz | docker exec -i ruoyu-postgres psql -U postgres -d ruoyu_study_teacher
 ```

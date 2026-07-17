@@ -86,6 +86,31 @@
 - 服务端口
 - 服务私有参数，如数据库名、索引名、API Key
 
+## 全量接入状态
+
+除 `Identity` 保持独立实现外，所有服务均通过 `Ruoyu.Study.Consul.Shared` 接入共享配置：
+
+| 服务 | Consul 配置源 | BuildOrFallback DB | OSS 共享配置 | 服务间调用地址 | 备注 |
+|------|:---:|:---:|:---:|:---:|------|
+| mistake | ✅ | ✅ | ✅ | ✅ StudentService | 参考标准 |
+| doclibrary | ✅ | ✅ | ✅ | — | 无下游调用 |
+| student | ✅ | ✅ | ✅ | — | 被调用方 |
+| homework | ✅ | ✅ | — | — | 无 OSS |
+| questionBank | ✅ | ✅ | ✅ | — | |
+| vocabulary | ✅ | ✅ | — | — | 无 OSS |
+| TeacherPortal | ✅ | ✅ | — | ✅ Student/Mistake/Homework | BFF |
+| UserPortal | ✅ | — | — | ✅ Student/Mistake/TeacherPortal/Homework | 无 DB |
+| AssistantPortal | ✅ | ✅ | — | ✅ Student/Mistake | BFF |
+| AdminPortal | ✅ | ✅ | ✅ | ✅ Student/Mistake | BFF |
+| **Identity** | — | — | — | — | **保持独立，不接入** |
+
+共享配置说明：
+
+- **Consul 配置源**：`AddRuoyuConsulConfiguration` 从 Consul KV 读取共享配置
+- **BuildOrFallback DB**：`SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 从 Consul 获取 PostgreSQL 主机/端口/账号/密码，与本地 `ConnectionStrings` 合并
+- **OSS 共享配置**：`OssOptions` 从 `Oss` 配置节 bind，由 Consul KV 提供
+- **服务间调用地址**：`StudentService:Url` / `MistakeService:BaseUrl` 等由 Consul KV `config/ruoyu/service-endpoints.json` 提供
+
 ## 后续演进
 
 - `Identity` 继续保留当前本地实现，后续如需完全脱离仓库，可直接带走，不依赖 `ruoyu.common`
