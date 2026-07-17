@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Ruoyu.Study.Common.Database;
+using Ruoyu.Study.Consul.Shared;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.MistakeReviewBff.Shared;
 using Ruoyu.Study.MistakeUploadBff.Shared;
@@ -14,6 +15,15 @@ using TeacherWebApi.Services;
 using TeacherWebApi.Subjects;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// ========== Consul Configuration Source ==========
+builder.Configuration.AddRuoyuConsulConfiguration(builder.Configuration);
+var consulOptions = RuoyuConsulOptions.Bind(builder.Configuration);
+var consulRuntimeState = RuoyuConsulRuntimeState.Instance;
+
+// ========== Serilog (Console + Grafana Loki) ==========
+builder.Configuration.AddRuoyuLokiSink();
+builder.Host.UseRuoyuSerilog("Ruoyu.Study.TeacherPortal");
 
 var appId = builder.Configuration["IdentityService:AppId"];
 var appSecret = builder.Configuration["IdentityService:AppSecret"];
@@ -142,6 +152,14 @@ builder.Services.AddSwaggerGen(c =>
 var app = builder.Build();
 
 app.Logger.LogInformation("Teacher Portal starting");
+app.Logger.LogInformation(
+    "Consul startup diagnostics: Address={Address}, Token={Token}, Source={Source}, KeyCount={KeyCount}, Prefixes={Prefixes}, LastError={LastError}",
+    $"{consulOptions.Host}:{consulOptions.Port}",
+    StartupDiagnosticsFormatter.MaskSecret(consulOptions.Token),
+    consulRuntimeState.Source,
+    consulRuntimeState.KeyCount,
+    StartupDiagnosticsFormatter.SummarizePrefixes(consulRuntimeState.LoadedPrefixes),
+    StartupDiagnosticsFormatter.SummarizeError(consulRuntimeState.LastError));
 app.Logger.LogInformation("Listening: {Urls}", Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ?? "(default: 5000)");
 if (isPostgreSql)
 {

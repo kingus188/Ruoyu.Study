@@ -29,6 +29,8 @@
 - 各服务的数据库名、端口、健康检查路径
 - 各服务特有的启动日志摘要
 
+> 注：Serilog + Loki 日志接入扩展也放在本项目中（`AddRuoyuLokiSink` / `UseRuoyuSerilog`），详见 [logging-shared.md](./logging-shared.md)。Loki:Uri 通过 Consul KV 共享，与本项目天然耦合。
+
 ## 共享 API 形态
 
 建议对外暴露以下公共类型和扩展方法：

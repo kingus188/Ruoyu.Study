@@ -15,6 +15,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Configuration.AddRuoyuConsulConfiguration(builder.Configuration);
 
+// ========== Serilog (Console + Grafana Loki) ==========
+builder.Configuration.AddRuoyuLokiSink();
+builder.Host.UseRuoyuSerilog("Ruoyu.Study.Student");
+
 var consulOptions = RuoyuConsulOptions.Bind(builder.Configuration);
 var consulRuntimeState = RuoyuConsulRuntimeState.Instance;
 
