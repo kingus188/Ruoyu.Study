@@ -66,8 +66,13 @@
   - `OpenSearch:Url`
   - `Loki:Uri`
 - `config/ruoyu/service-endpoints.json`
-  - `IdentityService:*`
+  - `IdentityService:*`（Authority / Address / Audience / RequireHttpsMetadata / AppId / AppSecret）
   - `StudentService:Url`
+  - `MistakeService:BaseUrl`
+  - `Services:Homework:Url`
+  - `FileConversion:BaseUrl` / `FileConversion:TimeoutSeconds`
+  - `TeacherPortal:InternalUrl` / `TeacherPortal:Address` / `TeacherPortal:AdminApiKey`
+  - `AssistantPortal:Address` / `AssistantPortal:AdminApiKey`
 - `config/ruoyu/serilog.json`
   - `Serilog:MinimumLevel:*`
 

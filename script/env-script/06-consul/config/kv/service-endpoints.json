@@ -1,18 +1,42 @@
 {
-  "__comment": "Shared service endpoints consumed by multiple services and portals.",
+  "__comment": "Shared service endpoints consumed by multiple services and portals. All service-to-service addresses are centralized here; start.sh scripts no longer inject endpoint env vars.",
   "IdentityService": {
-    "__comment": "JWT issuer and audience settings used by downstream consumers.",
+    "__comment": "JWT issuer/audience for downstream consumers + admin portal proxy address. AppId/AppSecret are deployment-sensitive, left empty by default.",
     "Authority": "http://ruoyu-identity:5002",
+    "Address": "http://ruoyu-identity:5002",
     "Audience": "QuantumZhou.microservices",
-    "RequireHttpsMetadata": false
+    "RequireHttpsMetadata": false,
+    "AppId": "",
+    "AppSecret": ""
   },
   "StudentService": {
     "__comment": "Shared HTTP endpoint consumed by mistake polling/review and portal downstream calls.",
     "Url": "http://ruoyu-student:5005"
   },
+  "MistakeService": {
+    "__comment": "Mistake HTTP endpoint consumed by user/teacher/assistant/admin portals.",
+    "BaseUrl": "http://ruoyu-mistake:5007"
+  },
+  "Services": {
+    "Homework": {
+      "__comment": "Homework HTTP endpoint consumed by user/teacher portals via BFF passthrough.",
+      "Url": "http://ruoyu-homework:5009"
+    }
+  },
   "FileConversion": {
     "__comment": "doc-converter base service endpoint. Consumed by doclibrary for non-PDF to PDF conversion.",
     "BaseUrl": "http://doc-converter:5050",
     "TimeoutSeconds": 120
+  },
+  "TeacherPortal": {
+    "__comment": "Teacher portal internal endpoints. InternalUrl used by user_portal; Address+AdminApiKey used by admin_portal proxy.",
+    "InternalUrl": "http://ruoyu-teacher-api:5004",
+    "Address": "http://ruoyu-teacher-api:5004",
+    "AdminApiKey": ""
+  },
+  "AssistantPortal": {
+    "__comment": "Assistant portal admin API endpoint consumed by admin_portal proxy.",
+    "Address": "http://ruoyu-assistant-api:5021",
+    "AdminApiKey": ""
   }
 }
