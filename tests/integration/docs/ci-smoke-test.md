@@ -68,11 +68,16 @@ CI smoke test 从单纯的 `/health` 端点验证升级为**服务间联调验�
    - `IDENTITY_APP_ID` / `IDENTITY_APP_SECRET`（从 Jenkins Credentials 读取）
    - `ADMIN_API_KEY=ci-admin-key-2026`（硬编码 CI 管理密钥，深度3脚本 Step 5 用 `X-Admin-Key` 头注册教师）
 
-4. Assistant Portal `Jenkinsfile-api` Deploy 阶段需注入以下环境变量：
+4. Teacher Portal `Jenkinsfile-api` Smoke Test 深度2之前需注册回调 URL：
+   - 前置1：`POST /api/auth/callback/register`（Identity，TTL=-1 永不过期，幂等）
+   - 回调端点：`http://ruoyu-teacher-api:5004/api/auth/callback`（由 `PortalSsoControllerBase` 基类提供）
+   - 目的：Identity 签发 JWT 时通过回调注入 `teacher` 角色；Identity 重启后内存中的回调注册会丢失，因此每次 Smoke Test 都需重新注册
+
+5. Assistant Portal `Jenkinsfile-api` Deploy 阶段需注入以下环境变量：
    - `IDENTITY_APP_ID` / `IDENTITY_APP_SECRET`（从 Jenkins Credentials 读取，与 Teacher Portal 复用）
    - `ADMIN_API_KEY=ci-admin-key-2026`（硬编码 CI 管理密钥，Smoke Test 前置步骤用 `X-Admin-Key` 头注册助教）
 
-5. CI 容器网络（`ruoyu-net`）需包含所有联调依赖容器：
+6. CI 容器网络（`ruoyu-net`）需包含所有联调依赖容器：
    - `ruoyu-identity` `ruoyu-user-api` `ruoyu-teacher-api` `ruoyu-admin` `ruoyu-assistant-api`
    - `ruoyu-student` `ruoyu-mistake` `ruoyu-seaweedfs`
    - 容器缺失或不在 `ruoyu-net` 时，BFF 的 .NET HttpClient 会缓存 DNS 解析失败结果，需重启 BFF 容器清除缓存

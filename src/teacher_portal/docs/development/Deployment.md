@@ -67,6 +67,16 @@ CI Smoke Test 不仅验证 `/health` 端点，还完成以下联调验证：
 2. **认证流程验证**：通过 BFF 的 `/api/auth/send-sms-code` + `/api/auth/sms-login` 完成 SMS 登录（使用 `SMS_BYPASS_CODE=666666`）
 3. **受保护接口验证**：用获取的 JWT 调用 `/api/mistake/pending-reviews`，期望 200（非 401）
 
+#### 前置步骤：回调 URL 注册
+
+深度2之前必须完成回调 URL 注册，否则 `sms-login` 会返回 `教师权限验证失败`：
+
+- 端点：`POST http://ruoyu-identity:5002/api/auth/callback/register`
+- 请求头：`X-Admin-AppId` / `X-Admin-AppSecret`（从 Jenkins Credentials 读取）
+- 请求体：`{"callbackUrl":"http://ruoyu-teacher-api:5004/api/auth/callback","ttlSeconds":-1}`
+- 行为：幂等，TTL=-1 永不过期；Identity 重启后内存中的回调注册会丢失，因此每次 Smoke Test 都需重新注册
+- 目的：Identity 签发 JWT 时通过回调注入 `teacher` 角色（由 `PortalSsoControllerBase` 基类提供）
+
 联调脚本位于 `tests/integration/scripts/ci-smoke-test.sh`。
 
 ## 数据库备份与恢复

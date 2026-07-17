@@ -135,6 +135,25 @@ pipeline {
                     fi
                     echo "Depth 1 PASSED: /health = 200"
 
+                    # ===== 前置步骤：注册回调 URL =====
+                    # sms-login 要求 JWT 中包含 teacher 角色，该角色由 Identity 通过回调机制注入。
+                    # 必须在深度2之前完成：注册 Teacher Portal 回调 URL。
+                    # Identity 重启后内存中的回调注册会丢失，因此每次 Smoke Test 都需重新注册（幂等，TTL=-1）。
+                    IDENTITY_URL="http://ruoyu-identity:5002"
+                    TEACHER_CALLBACK_URL="http://ruoyu-teacher-api:5004/api/auth/callback"
+                    REGISTER_RESP=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s --max-time 10 \
+                        -X POST "${IDENTITY_URL}/api/auth/callback/register" \
+                        -H "X-Admin-AppId: ${IDENTITY_APP_ID}" \
+                        -H "X-Admin-AppSecret: ${IDENTITY_APP_SECRET}" \
+                        -H "Content-Type: application/json" \
+                        -d '{"callbackUrl":"'"${TEACHER_CALLBACK_URL}"'","ttlSeconds":-1}' 2>/dev/null || echo "")
+                    echo "Callback register response: ${REGISTER_RESP:0:200}"
+                    if echo "$REGISTER_RESP" | grep -q '"success":true' 2>/dev/null; then
+                        echo "Pre-step 1 PASSED: 回调注册成功"
+                    else
+                        echo "Pre-step 1 WARNING: 回调注册未确认成功（可能已注册，继续测试）"
+                    fi
+
                     # ===== 深度2：BFF → Identity 认证流程联调 =====
                     # 2.1 JWKS 获取验证（BFF 启动时已从 Identity 获取，这里间接验证 BFF 能调通 Identity）
                     JWKS_CODE=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -o /dev/null -w "%{http_code}" --max-time 5 http://ruoyu-identity:5002/.well-known/jwks 2>/dev/null || echo 000)
