@@ -1,11 +1,8 @@
 {
-  "__comment": "Shared infrastructure addresses and credentials used by multiple services.",
   "Loki": {
-    "__comment": "Central Loki endpoint for application log shipping.",
     "Uri": "http://ruoyu-loki:3100"
   },
   "Oss": {
-    "__comment": "Shared S3-compatible object storage settings used by mistake, doclibrary and other services.",
     "Endpoint": "ruoyu-seaweedfs:8333",
     "AccessKey": "seaweedfs_admin",
     "SecretKey": "seaweedfs_admin",
@@ -13,11 +10,9 @@
     "PublicEndpoint": "https://ry.zhoufan.asia"
   },
   "OpenSearch": {
-    "__comment": "Shared OpenSearch endpoint. Service-private index names stay inside each service.",
     "Url": "http://ruoyu-opensearch:9200"
   },
   "PostgreSql": {
-    "__comment": "Shared PostgreSQL server connection info. Database name stays in each service.",
     "Host": "ruoyu-postgres",
     "Port": 5432,
     "Username": "postgres",

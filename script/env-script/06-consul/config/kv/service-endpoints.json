@@ -1,41 +1,31 @@
 {
-  "__comment": "Shared service endpoints consumed by multiple services and portals. All non-sensitive service-to-service addresses are centralized here; AppId/AppSecret/AdminApiKey remain in each portal's start.sh as deployment-sensitive credentials.",
   "IdentityService": {
-    "__comment": "JWT issuer/audience for downstream consumers (user/teacher/assistant portals, homework). Admin portal HTTP proxy also reads this Authority. AppId/AppSecret are NOT here — each portal keeps its own in start.sh.",
     "Authority": "http://ruoyu-identity:5002",
     "Audience": "QuantumZhou.microservices",
     "RequireHttpsMetadata": false
   },
   "StudentService": {
-    "__comment": "Shared HTTP endpoint consumed by mistake polling/review and portal downstream calls.",
     "Url": "http://ruoyu-student:5005"
   },
   "MistakeService": {
-    "__comment": "Mistake HTTP endpoint consumed by user/teacher/assistant/admin portals.",
     "Url": "http://ruoyu-mistake:5007"
   },
   "HomeworkService": {
-    "__comment": "Homework HTTP endpoint consumed by user/teacher portals via BFF passthrough. Renamed from Homework to unify microservice naming (Service suffix).",
     "Url": "http://ruoyu-homework:5009"
   },
   "TeacherPortal": {
-    "__comment": "Teacher portal internal endpoint. Consumed by user_portal (check-teacher) and admin_portal (HTTP proxy). AdminApiKey stays in each consumer's start.sh.",
     "Url": "http://ruoyu-teacher-api:5004"
   },
   "AssistantPortal": {
-    "__comment": "Assistant portal admin API endpoint consumed by admin_portal proxy. AdminApiKey stays in admin_portal start.sh.",
     "Url": "http://ruoyu-assistant-api:5021"
   },
   "DocLibraryService": {
-    "__comment": "DocLibrary HTTP endpoint consumed by assistant_portal. Renamed from DocLibrary to unify microservice naming (Service suffix).",
     "Url": "http://ruoyu-doclibrary:5012"
   },
   "QuestionBankService": {
-    "__comment": "QuestionBank HTTP endpoint consumed by assistant_portal. Renamed from QuestionBank to unify microservice naming (Service suffix).",
     "Url": "http://ruoyu-questionbank:5007"
   },
   "FileConversionService": {
-    "__comment": "doc-converter base service endpoint. Consumed by doclibrary for non-PDF to PDF conversion. Renamed from FileConversion to unify microservice naming (Service suffix). Timeout is hardcoded to 180s in RemoteFileConversionService.",
     "Url": "http://doc-converter:5050"
   }
 }
