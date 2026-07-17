@@ -242,6 +242,7 @@ Jenkinsfile-api 中 `send-sms-code` 失败降级为 WARNING：记录响应内容
 - [x] Identity `start.sh` 添加 `TEACHER_PORTAL_APP_ID/SECRET` 环境变量
 - [x] teacher_portal `Jenkinsfile-api` 注入 Jenkins Credentials + 扩展 Smoke Test（深度1+2+3）
 - [x] assistant_portal `Jenkinsfile-api` 注入 Jenkins Credentials + 扩展 Smoke Test（深度1+2）
+- [x] 修复 assistant_portal `Jenkinsfile-api`：send-sms-code 失败降级为 WARNING + `#!/bin/bash` shebang（与 teacher_portal 同样问题，Build 失败在 Depth 2）
 - [x] 创建 `tests/integration/scripts/ci-smoke-test-depth3.sh` 联调脚本
 - [x] 深度3 脚本前置步骤：注册 Teacher Portal 回调 URL
 
@@ -255,7 +256,7 @@ Jenkinsfile-api 中 `send-sms-code` 失败降级为 WARNING：记录响应内容
 - [x] 修复 CI 容器缺失：手动启动 `ruoyu-mistake`、`ruoyu-student`、`ruoyu-user-api` 并加入 `ruoyu-net`
 - [x] 手动运行 depth3 脚本验证全流程通过（15 通过, 0 失败, exit 0）
 - [x] 修复 Jenkinsfile-api：Deploy 阶段注入 `ADMIN_API_KEY=ci-admin-key-2026`（Build #10 缺失导致 Step 5 返回 503）
-- [ ] 触发 Build #11 验证修复后深度1+2+3 全流程通过
+- [x] Build #11：深度1+2+3 全流程通过（Build 602s, 15 checks, 0 failures）
 
 ### 文档更新
 
