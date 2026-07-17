@@ -14,8 +14,8 @@
     "__comment": "Mistake HTTP endpoint consumed by user/teacher/assistant/admin portals.",
     "Url": "http://ruoyu-mistake:5007"
   },
-  "Homework": {
-    "__comment": "Homework HTTP endpoint consumed by user/teacher portals via BFF passthrough.",
+  "HomeworkService": {
+    "__comment": "Homework HTTP endpoint consumed by user/teacher portals via BFF passthrough. Renamed from Homework to unify microservice naming (Service suffix).",
     "Url": "http://ruoyu-homework:5009"
   },
   "TeacherPortal": {
@@ -26,16 +26,16 @@
     "__comment": "Assistant portal admin API endpoint consumed by admin_portal proxy. AdminApiKey stays in admin_portal start.sh.",
     "Url": "http://ruoyu-assistant-api:5021"
   },
-  "DocLibrary": {
-    "__comment": "DocLibrary HTTP endpoint consumed by assistant_portal. Key name matches assistant_portal appsettings.json DocLibrary:Url.",
+  "DocLibraryService": {
+    "__comment": "DocLibrary HTTP endpoint consumed by assistant_portal. Renamed from DocLibrary to unify microservice naming (Service suffix).",
     "Url": "http://ruoyu-doclibrary:5012"
   },
-  "QuestionBank": {
-    "__comment": "QuestionBank HTTP endpoint consumed by assistant_portal. Key name matches assistant_portal appsettings.json QuestionBank:Url.",
+  "QuestionBankService": {
+    "__comment": "QuestionBank HTTP endpoint consumed by assistant_portal. Renamed from QuestionBank to unify microservice naming (Service suffix).",
     "Url": "http://ruoyu-questionbank:5007"
   },
-  "FileConversion": {
-    "__comment": "doc-converter base service endpoint. Consumed by doclibrary for non-PDF to PDF conversion.",
+  "FileConversionService": {
+    "__comment": "doc-converter base service endpoint. Consumed by doclibrary for non-PDF to PDF conversion. Renamed from FileConversion to unify microservice naming (Service suffix).",
     "Url": "http://doc-converter:5050",
     "TimeoutSeconds": 120
   }

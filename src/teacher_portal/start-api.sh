@@ -21,7 +21,7 @@ ADMIN_API_KEY="${ADMIN_API_KEY:-}"
 DB_NAME="ruoyu_study_teacher"
 
 # Non-sensitive endpoints (IdentityService.Authority, StudentService.Url, MistakeService.Url,
-# Homework.Url) are sourced from Consul config/ruoyu/service-endpoints.json.
+# HomeworkService.Url) are sourced from Consul config/ruoyu/service-endpoints.json.
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then

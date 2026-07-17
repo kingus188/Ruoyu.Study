@@ -54,8 +54,8 @@ docker build -f frontend/Dockerfile -t ruoyu.assistant-web:20260704 .
 | `IdentityService__AppSecret` | Assistant Portal 在 Identity 注册的 AppSecret | （部署时获取） |
 | `MistakeService__Url` | Mistake 服务地址 | `http://ruoyu-mistake:5007` |
 | `StudentService__Url` | Student 服务地址 | `http://ruoyu-student:5005` |
-| `DocLibrary__Url` | DocLibrary 服务地址 | `http://ruoyu-doclibrary:5012` |
-| `QuestionBank__Url` | QuestionBank 服务地址 | `http://ruoyu-questionbank:5007` |
+| `DocLibraryService__Url` | DocLibrary 服务地址 | `http://ruoyu-doclibrary:5012` |
+| `QuestionBankService__Url` | QuestionBank 服务地址 | `http://ruoyu-questionbank:5007` |
 | `Cors__AllowedOrigins__0` | 前端 origin | `http://localhost:5176` |
 
 ## 部署顺序

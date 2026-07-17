@@ -316,7 +316,7 @@
 | 断言 | `FileConversion.Url` 非空且指向 `doc-converter` 容器 |
 | 失败排查 | 空 → Consul start.sh 未重新注入 KV（需重启 Consul 或手动 curl PUT） |
 
-**架构说明**：DocLibrary 启动时通过 `AddRuoyuConsulConfiguration` 从 Consul KV 读取 `FileConversion:Url`，覆盖 `appsettings.json` 的默认值。这样 doc-converter 的地址由 Consul 集中管理，部署时可灵活调整。
+**架构说明**：DocLibrary 启动时通过 `AddRuoyuConsulConfiguration` 从 Consul KV 读取 `FileConversionService:Url`，覆盖 `appsettings.json` 的默认值。这样 doc-converter 的地址由 Consul 集中管理，部署时可灵活调整。
 
 ---
 

@@ -79,7 +79,7 @@ builder.Services.AddHttpClient("TeacherPortal", (sp, client) =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient("HomeworkService", client =>
 {
-    client.BaseAddress = new Uri(builder.Configuration["Homework:Url"] ?? "http://localhost:5009");
+    client.BaseAddress = new Uri(builder.Configuration["HomeworkService:Url"] ?? "http://localhost:5009");
     client.DefaultRequestHeaders.Add("Accept", "application/json");
 });
 builder.Services.AddScoped<WebApi.Services.HomeworkProxyService>();
