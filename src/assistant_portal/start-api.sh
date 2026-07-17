@@ -8,6 +8,10 @@ CONTAINER_NAME="ruoyu-assistant-api"
 NETWORK_NAME="ruoyu-net"
 LISTEN_URL="http://+:5021"
 
+# ===== Consul =====
+CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR:-host.docker.internal:8500}"
+CONSUL_TOKEN="${CONSUL_TOKEN:-}"
+
 # ===== Identity =====
 IDENTITY_HTTP_ADDR="ruoyu-identity:5002"
 IDENTITY_APP_ID="${IDENTITY_APP_ID:-}"
@@ -23,11 +27,7 @@ QUESTIONBANK_HTTP_ADDR="ruoyu-questionbank:5007"
 ADMIN_API_KEY="${ADMIN_API_KEY:-}"
 
 # ===== Database =====
-POSTGRES_HOST="ruoyu-postgres"
-POSTGRES_PORT="5432"
-POSTGRES_DB="ruoyu_assistant"
-POSTGRES_USER="postgres"
-POSTGRES_PASSWORD="postgres"
+DB_NAME="ruoyu_study_assistant"
 
 # ===== Loki =====
 LOKI_URI="${LOKI_URI:-}"
@@ -46,13 +46,16 @@ docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
+  --add-host=host.docker.internal:host-gateway \
   --cpus="2" \
   --memory="512m" \
   --memory-reservation="256m" \
   -e TZ=Asia/Shanghai \
   -e ASPNETCORE_ENVIRONMENT=Production \
   -e ASPNETCORE_URLS="${LISTEN_URL}" \
-  -e "ConnectionStrings__Default=Host=${POSTGRES_HOST};Port=${POSTGRES_PORT};Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}" \
+  -e CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR}" \
+  -e CONSUL_TOKEN="${CONSUL_TOKEN}" \
+  -e Database__Name="${DB_NAME}" \
   -e IdentityService__Authority="http://${IDENTITY_HTTP_ADDR}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \

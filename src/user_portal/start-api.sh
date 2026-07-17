@@ -8,6 +8,9 @@ CONTAINER_NAME="ruoyu-user-api"
 NETWORK_NAME="ruoyu-net"
 LISTEN_URL="http://+:5003"
 
+CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR:-host.docker.internal:8500}"
+CONSUL_TOKEN="${CONSUL_TOKEN:-}"
+
 IDENTITY_HTTP_ADDR="ruoyu-identity:5002"
 STUDENT_HTTP_ADDR="ruoyu-student:5005"
 MISTAKE_HTTP_ADDR="ruoyu-mistake:5007"
@@ -29,12 +32,15 @@ docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
+  --add-host=host.docker.internal:host-gateway \
   --cpus="2" \
   --memory="512m" \
   --memory-reservation="256m" \
   -e TZ=Asia/Shanghai \
   -e ASPNETCORE_ENVIRONMENT=Production \
   -e ASPNETCORE_URLS="${LISTEN_URL}" \
+  -e CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR}" \
+  -e CONSUL_TOKEN="${CONSUL_TOKEN}" \
   -e IdentityService__Authority="http://${IDENTITY_HTTP_ADDR}" \
   -e StudentService__Url="http://${STUDENT_HTTP_ADDR}" \
   -e MistakeService__BaseUrl="http://${MISTAKE_HTTP_ADDR}" \
