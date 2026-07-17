@@ -26,7 +26,7 @@
 
 ### 教师身份互斥校验失败
 
-1. 检查 `TeacherPortal:InternalUrl` 和 `TeacherPortal:AdminApiKey` 配置
+1. 检查 `TeacherPortal:Url` 和 `TeacherPortal:AdminApiKey` 配置
 2. 检查 Teacher Portal 是否可达
 3. 查看是否该账户已在 `teacher_accounts` 表中
 

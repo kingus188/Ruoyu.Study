@@ -70,8 +70,8 @@
   - `StudentService:Url`
   - `MistakeService:Url`
   - `Services:Homework:Url`
-  - `TeacherPortal:InternalUrl`（user_portal check-teacher + admin_portal HTTP 代理共用；AdminApiKey 为敏感凭据,保留在各消费者 start.sh）
-  - `AssistantPortal:InternalUrl`（admin_portal HTTP 代理；AdminApiKey 为敏感凭据,保留在 admin_portal start.sh）
+  - `TeacherPortal:Url`（user_portal check-teacher + admin_portal HTTP 代理共用；AdminApiKey 为敏感凭据,保留在各消费者 start.sh）
+  - `AssistantPortal:Url`（admin_portal HTTP 代理；AdminApiKey 为敏感凭据,保留在 admin_portal start.sh）
   - `DocLibrary:Url`（assistant_portal 消费）
   - `QuestionBank:Url`（assistant_portal 消费）
   - `FileConversion:Url` / `FileConversion:TimeoutSeconds`

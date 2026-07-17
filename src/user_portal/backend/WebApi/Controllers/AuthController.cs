@@ -158,7 +158,7 @@ public class AuthController : ControllerBase
             return Ok(new { isTeacher = false });
         }
 
-        var teacherPortalUrl = _configuration["TeacherPortal:InternalUrl"] ?? "http://localhost:5004";
+        var teacherPortalUrl = _configuration["TeacherPortal:Url"] ?? "http://localhost:5004";
         var adminApiKey = _configuration["TeacherPortal:AdminApiKey"] ?? "";
 
         if (string.IsNullOrWhiteSpace(adminApiKey))

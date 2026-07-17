@@ -69,7 +69,7 @@ builder.Services.AddMistakeHttpClient(builder.Configuration["MistakeService:Url"
 builder.Services.AddHttpClient("TeacherPortal", (sp, client) =>
 {
     var config = sp.GetRequiredService<IConfiguration>();
-    client.BaseAddress = new Uri(config["TeacherPortal:InternalUrl"] ?? "http://localhost:5004");
+    client.BaseAddress = new Uri(config["TeacherPortal:Url"] ?? "http://localhost:5004");
     client.Timeout = TimeSpan.FromSeconds(3);
 });
 
@@ -138,7 +138,7 @@ app.Logger.LogInformation(
     StartupDiagnosticsFormatter.SummarizeError(consulRuntimeState.LastError));
 app.Logger.LogInformation("Listening: {Urls}", Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ?? "(default: 5000)");
 app.Logger.LogInformation("Downstream: Teacher Portal={TeacherPortal}",
-    builder.Configuration["TeacherPortal:InternalUrl"] ?? "(not configured)");
+    builder.Configuration["TeacherPortal:Url"] ?? "(not configured)");
 
 app.UseCors();
 

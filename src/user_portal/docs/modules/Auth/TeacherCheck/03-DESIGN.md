@@ -21,7 +21,7 @@ IActionResult GetTeacherPortalConfig();
 
 // 配置节
 "TeacherPortal": {
-    "InternalUrl": "http://localhost:5004",
+    "Url": "http://localhost:5004",
     "AdminApiKey": "",
     "SsoPath": "/api/auth/sso"
 }

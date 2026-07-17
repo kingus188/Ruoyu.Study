@@ -4,7 +4,7 @@
 
 | 类别 | 约定 | 示例 |
 |------|------|------|
-| 配置节 | TeacherPortal:{Key} | TeacherPortal:InternalUrl |
+| 配置节 | TeacherPortal:{Key} | TeacherPortal:Url |
 | HTTP 头 | X-Admin-Key | 内部服务间认证 |
 | HttpClient | IHttpClientFactory.CreateClient("TeacherPortal") | 避免端口耗尽，Program.cs 注册 |
 

@@ -30,7 +30,7 @@
     "Url": "http://ruoyu-mistake:5007"
   },
   "TeacherPortal": {
-    "InternalUrl": "http://ruoyu-teacher-portal-api:5004",
+    "Url": "http://ruoyu-teacher-portal-api:5004",
     "AdminApiKey": "",
     "SsoPath": "/api/auth/sso"
   }

@@ -22,11 +22,11 @@
   },
   "TeacherPortal": {
     "__comment": "Teacher portal internal endpoint. Consumed by user_portal (check-teacher) and admin_portal (HTTP proxy). AdminApiKey stays in each consumer's start.sh.",
-    "InternalUrl": "http://ruoyu-teacher-api:5004"
+    "Url": "http://ruoyu-teacher-api:5004"
   },
   "AssistantPortal": {
     "__comment": "Assistant portal admin API endpoint consumed by admin_portal proxy. AdminApiKey stays in admin_portal start.sh.",
-    "InternalUrl": "http://ruoyu-assistant-api:5021"
+    "Url": "http://ruoyu-assistant-api:5021"
   },
   "DocLibrary": {
     "__comment": "DocLibrary HTTP endpoint consumed by assistant_portal. Key name matches assistant_portal appsettings.json DocLibrary:Url.",
