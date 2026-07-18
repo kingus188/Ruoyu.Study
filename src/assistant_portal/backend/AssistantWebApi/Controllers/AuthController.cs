@@ -167,7 +167,7 @@ public class AuthController : PortalSsoControllerBase
     }
 
     [HttpGet("check-assistant")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<IActionResult> CheckAssistant()
     {
         return await CheckRoleCore();

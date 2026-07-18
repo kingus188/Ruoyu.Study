@@ -15,7 +15,6 @@ CONSUL_TOKEN="${CONSUL_TOKEN:-}"
 # ===== Sensitive credentials (stay in start.sh, not in Consul) =====
 IDENTITY_APP_ID="${IDENTITY_APP_ID:-}"
 IDENTITY_APP_SECRET="${IDENTITY_APP_SECRET:-}"
-ADMIN_API_KEY="${ADMIN_API_KEY:-}"
 
 # ===== Database =====
 DB_NAME="ruoyu_study_assistant"
@@ -54,7 +53,6 @@ docker run -d \
   -e Database__Name="${DB_NAME}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
-  -e Admin__ApiKey="${ADMIN_API_KEY}" \
   -e LOKI_URI="${LOKI_URI}" \
   "$IMAGE_NAME"
 

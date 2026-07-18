@@ -22,8 +22,6 @@ namespace AssistantWebApi.Tests;
 /// </summary>
 public abstract class TestBase : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
 {
-    private const string AdminApiKey = "test-assistant-admin-key-2026";
-
     protected readonly CustomWebApplicationFactory Factory;
     protected readonly HttpClient Client;
 
@@ -95,12 +93,6 @@ public abstract class TestBase : IClassFixture<CustomWebApplicationFactory>, IAs
     {
         var token = GenerateJwtToken(userId, username, phone, roles);
         Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-    }
-
-    protected void AddAdminApiKey()
-    {
-        Client.DefaultRequestHeaders.Remove("X-Admin-Key");
-        Client.DefaultRequestHeaders.Add("X-Admin-Key", AdminApiKey);
     }
 
     protected AssistantDbService GetDbService()

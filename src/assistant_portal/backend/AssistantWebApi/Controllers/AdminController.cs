@@ -8,7 +8,8 @@ namespace AssistantWebApi.Controllers;
 
 [Route("api/admin")]
 [ApiController]
-public class AdminController : PortalAdminAuthControllerBase
+[Authorize(Roles = "admin")]
+public class AdminController : ControllerBase
 {
     private readonly AssistantDbService _assistantDb;
     private readonly IHttpClientFactory _httpClientFactory;
@@ -28,12 +29,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpGet("assistants")]
-    [AllowAnonymous]
     public IActionResult GetAssistants()
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var assistants = _assistantDb.GetAllAssistants();
         return Ok(new { success = true, data = assistants.Select(t => new {
             t.Id,
@@ -48,12 +45,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpPost("assistants")]
-    [AllowAnonymous]
     public IActionResult AddAssistant([FromBody] AddAssistantRequest request)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         if (string.IsNullOrWhiteSpace(request.Phone) || request.Phone.Length != 11)
         {
             return BadRequest(new { success = false, message = "Invalid phone number format" });
@@ -85,12 +78,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpPost("assistants/by-user")]
-    [AllowAnonymous]
     public IActionResult AddAssistantByUserId([FromBody] AddAssistantByUserIdRequest request)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         if (string.IsNullOrWhiteSpace(request.UserId))
         {
             return BadRequest(new { success = false, message = "UserId is required" });
@@ -137,12 +126,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpDelete("assistants/by-user/{userId}")]
-    [AllowAnonymous]
     public IActionResult RemoveAssistantByUserId(string userId)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var removed = _assistantDb.RemoveAssistantByUserId(userId);
         if (!removed)
         {
@@ -154,12 +139,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpDelete("assistants/{phone}")]
-    [AllowAnonymous]
     public IActionResult RemoveAssistant(string phone)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var removed = _assistantDb.RemoveAssistant(phone);
         if (!removed)
         {
@@ -171,12 +152,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpGet("identity-users")]
-    [AllowAnonymous]
     public async Task<IActionResult> SearchIdentityUsers([FromQuery] string? keyword, [FromQuery] int? page, [FromQuery] int? pageSize)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var gatewayAddress = _configuration["IdentityService:Authority"];
         var gatewayAppId = _configuration["IdentityService:AppId"];
         var gatewayAppSecret = _configuration["IdentityService:AppSecret"];
@@ -233,12 +210,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpPost("identity-users/{userId}/grant-assistant")]
-    [AllowAnonymous]
     public async Task<IActionResult> GrantAssistantRole(string userId, [FromBody] GrantAssistantRequest? request)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         if (string.IsNullOrWhiteSpace(userId))
         {
             return BadRequest(new { success = false, message = "UserId is required" });
@@ -307,12 +280,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpPost("identity-users/{userId}/revoke-assistant")]
-    [AllowAnonymous]
     public IActionResult RevokeAssistantRole(string userId)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var removed = _assistantDb.RemoveAssistantByUserId(userId);
         if (!removed)
         {
@@ -324,23 +293,15 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpGet("assistants/{userId}/subjects")]
-    [AllowAnonymous]
     public IActionResult GetAssistantSubjects(string userId)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var subjects = _assistantDb.GetSubjectsByUserId(userId);
         return Ok(new { success = true, data = subjects });
     }
 
     [HttpPut("assistants/{userId}/subjects")]
-    [AllowAnonymous]
     public IActionResult SetAssistantSubjects(string userId, [FromBody] SetSubjectsRequest request)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         if (request.Subjects.Count == 0)
         {
             return BadRequest(new { success = false, message = "At least one subject is required" });
@@ -365,12 +326,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpPost("assistants/{userId}/subjects/{subject}")]
-    [AllowAnonymous]
     public IActionResult AddAssistantSubject(string userId, int subject)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         if (subject < 1 || subject > 9)
         {
             return BadRequest(new { success = false, message = "Invalid subject value (must be 1-9)" });
@@ -387,12 +344,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpDelete("assistants/{userId}/subjects/{subject}")]
-    [AllowAnonymous]
     public IActionResult RemoveAssistantSubject(string userId, int subject)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var account = _assistantDb.RemoveSubjectByUserId(userId, subject);
         if (account == null)
         {
@@ -404,12 +357,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpGet("available-subjects")]
-    [AllowAnonymous]
     public IActionResult GetAvailableSubjects()
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var subjects = new[]
         {
             new { value = 1, name = "语文" },
@@ -428,23 +377,15 @@ public class AdminController : PortalAdminAuthControllerBase
     // ========== Student associations ==========
 
     [HttpGet("assistants/{userId}/students")]
-    [AllowAnonymous]
     public IActionResult GetAssistantStudents(string userId)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var studentIds = _assistantDb.GetStudentsByUserId(userId);
         return Ok(new { success = true, data = studentIds });
     }
 
     [HttpPost("assistants/{userId}/students")]
-    [AllowAnonymous]
     public IActionResult SetAssistantStudents(string userId, [FromBody] SetAssistantStudentsRequest request)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         if (request.StudentIds == null || request.StudentIds.Count == 0)
         {
             return BadRequest(new { success = false, message = "At least one student ID is required" });
@@ -461,12 +402,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpPost("assistants/{userId}/students/{studentId}")]
-    [AllowAnonymous]
     public IActionResult AddAssistantStudent(string userId, string studentId)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var added = _assistantDb.AddStudentByUserId(userId, studentId);
         if (!added)
         {
@@ -478,12 +415,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpDelete("assistants/{userId}/students/{studentId}")]
-    [AllowAnonymous]
     public IActionResult RemoveAssistantStudent(string userId, string studentId)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var removed = _assistantDb.RemoveStudentByUserId(userId, studentId);
         if (!removed)
         {

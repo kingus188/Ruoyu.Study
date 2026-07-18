@@ -24,7 +24,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task GetAssistants_Empty_ReturnsEmptyList()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var response = await Client.GetAsync("/api/admin/assistants");
 
         response.EnsureSuccessStatusCode();
@@ -36,7 +36,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task GetAssistants_WithAssistants_ReturnsList()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistant("13800138000", [1, 2], "user1");
         GetDbService().AddAssistant("13800138001", [3], "user2");
 
@@ -53,7 +53,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistant_InvalidPhone_ReturnsBadRequest()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var request = new { phone = "123", subjects = new[] { 1 } };
         var response = await Client.PostAsJsonAsync("/api/admin/assistants", request);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -62,7 +62,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistant_EmptySubjects_ReturnsBadRequest()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var request = new { phone = "13800138000", subjects = Array.Empty<int>() };
         var response = await Client.PostAsJsonAsync("/api/admin/assistants", request);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -71,7 +71,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistant_InvalidSubject_ReturnsBadRequest()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var request = new { phone = "13800138000", subjects = new[] { 10 } };
         var response = await Client.PostAsJsonAsync("/api/admin/assistants", request);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -80,7 +80,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistant_ExistingPhone_ReturnsFailure()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistant("13800138000", [1]);
 
         var request = new { phone = "13800138000", subjects = new[] { 1 } };
@@ -94,7 +94,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistant_Success_ReturnsCreated()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var request = new { phone = "13800138000", subjects = new[] { 1, 2 }, username = "test" };
         var response = await Client.PostAsJsonAsync("/api/admin/assistants", request);
 
@@ -109,7 +109,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistantByUserId_EmptyUserId_ReturnsBadRequest()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var request = new { userId = "", subjects = new[] { 1 } };
         var response = await Client.PostAsJsonAsync("/api/admin/assistants/by-user", request);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -118,7 +118,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistantByUserId_ExistingUserId_ReturnsFailure()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1]);
 
         var request = new { userId = "user-1", subjects = new[] { 1 } };
@@ -132,7 +132,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistantByUserId_ExistingPhoneNoUserId_LinksAndReturns()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistant("13800138000", [1]);
 
         var request = new { userId = "user-1", phone = "13800138000", subjects = new[] { 1 } };
@@ -146,7 +146,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistantByUserId_ExistingPhoneWithUserId_ReturnsFailure()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1], "13800138000");
 
         var request = new { userId = "user-2", phone = "13800138000", subjects = new[] { 1 } };
@@ -160,7 +160,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistantByUserId_Success_ReturnsCreated()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var request = new { userId = "user-1", phone = "13800138000", subjects = new[] { 1, 2 } };
         var response = await Client.PostAsJsonAsync("/api/admin/assistants/by-user", request);
 
@@ -174,7 +174,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task RemoveAssistantByUserId_NotExists_ReturnsFailure()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var response = await Client.DeleteAsync("/api/admin/assistants/by-user/non-existent");
 
         response.EnsureSuccessStatusCode();
@@ -185,7 +185,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task RemoveAssistantByUserId_Exists_ReturnsSuccess()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1]);
 
         var response = await Client.DeleteAsync("/api/admin/assistants/by-user/user-1");
@@ -200,7 +200,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task RemoveAssistant_NotExists_ReturnsFailure()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var response = await Client.DeleteAsync("/api/admin/assistants/13800138000");
 
         response.EnsureSuccessStatusCode();
@@ -211,7 +211,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task RemoveAssistant_Exists_ReturnsSuccess()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistant("13800138000", [1]);
 
         var response = await Client.DeleteAsync("/api/admin/assistants/13800138000");
@@ -226,7 +226,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task SearchIdentityUsers_Success_ReturnsList()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var searchResponse = new GatewaySearchResponse(
             new List<GatewayUserItem>
             {
@@ -246,7 +246,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task SearchIdentityUsers_HttpFailure_ReturnsEmptyList()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         SetupIdentityHttpException(new HttpRequestException("Connection refused"));
 
         var response = await Client.GetAsync("/api/admin/identity-users?keyword=user");
@@ -262,7 +262,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task GrantAssistant_EmptyUserId_ReturnsBadRequest()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var request = new { subjects = new[] { 1 } };
         var response = await Client.PostAsJsonAsync("/api/admin/identity-users/ /grant-assistant", request);
         // Space in URL is decoded to " " by routing; controller validates via IsNullOrWhiteSpace -> BadRequest
@@ -272,7 +272,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task GrantAssistant_EmptySubjects_ReturnsBadRequest()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var request = new { subjects = Array.Empty<int>() };
         var response = await Client.PostAsJsonAsync("/api/admin/identity-users/user-1/grant-assistant", request);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -281,7 +281,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task GrantAssistant_AlreadyAssistant_ReturnsFailure()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1]);
 
         var request = new { subjects = new[] { 1 } };
@@ -295,7 +295,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task GrantAssistant_Success_ReturnsCreated()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var batchResponse = new List<GatewayUserItem>
         {
             new("user-1", "user1", "13800138000", "User One", true)
@@ -315,7 +315,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task RevokeAssistant_NotExists_ReturnsFailure()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var response = await Client.PostAsJsonAsync("/api/admin/identity-users/non-existent/revoke-assistant", (object?)null);
 
         response.EnsureSuccessStatusCode();
@@ -326,7 +326,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task RevokeAssistant_Exists_ReturnsSuccess()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1]);
 
         var response = await Client.PostAsJsonAsync("/api/admin/identity-users/user-1/revoke-assistant", (object?)null);
@@ -341,7 +341,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task GetAssistantSubjects_ReturnsSubjects()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1, 3]);
 
         var response = await Client.GetAsync("/api/admin/assistants/user-1/subjects");
@@ -360,7 +360,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task SetAssistantSubjects_EmptySubjects_ReturnsBadRequest()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var request = new { subjects = Array.Empty<int>() };
         var response = await Client.PutAsJsonAsync("/api/admin/assistants/user-1/subjects", request);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -369,7 +369,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task SetAssistantSubjects_InvalidSubject_ReturnsBadRequest()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var request = new { subjects = new[] { 10 } };
         var response = await Client.PutAsJsonAsync("/api/admin/assistants/user-1/subjects", request);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -378,7 +378,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task SetAssistantSubjects_NotFound_ReturnsFailure()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var request = new { subjects = new[] { 1 } };
         var response = await Client.PutAsJsonAsync("/api/admin/assistants/non-existent/subjects", request);
 
@@ -390,7 +390,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task SetAssistantSubjects_Success_ReturnsUpdated()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1, 2]);
 
         var request = new { subjects = new[] { 2, 3 } };
@@ -406,7 +406,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistantSubject_InvalidSubject_ReturnsBadRequest()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var response = await Client.PostAsync("/api/admin/assistants/user-1/subjects/10", null);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -414,7 +414,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistantSubject_NotFound_ReturnsFailure()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var response = await Client.PostAsync("/api/admin/assistants/non-existent/subjects/1", null);
 
         response.EnsureSuccessStatusCode();
@@ -425,7 +425,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistantSubject_AlreadyExists_ReturnsExisting()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1]);
 
         var response = await Client.PostAsync("/api/admin/assistants/user-1/subjects/1", null);
@@ -438,7 +438,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistantSubject_Success_ReturnsUpdated()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1]);
 
         var response = await Client.PostAsync("/api/admin/assistants/user-1/subjects/2", null);
@@ -453,7 +453,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task RemoveAssistantSubject_NotFound_ReturnsFailure()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var response = await Client.DeleteAsync("/api/admin/assistants/non-existent/subjects/1");
 
         response.EnsureSuccessStatusCode();
@@ -464,7 +464,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task RemoveAssistantSubject_Success_ReturnsUpdated()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1, 2]);
 
         var response = await Client.DeleteAsync("/api/admin/assistants/user-1/subjects/1");
@@ -479,7 +479,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task GetAvailableSubjects_ReturnsNineSubjects()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var response = await Client.GetAsync("/api/admin/available-subjects");
 
         response.EnsureSuccessStatusCode();
@@ -500,7 +500,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task GetAssistantStudents_NotFound_ReturnsEmptyList()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var response = await Client.GetAsync("/api/admin/assistants/non-existent/students");
 
         response.EnsureSuccessStatusCode();
@@ -512,7 +512,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task GetAssistantStudents_WithStudents_ReturnsIds()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1]);
         GetDbService().AddStudentByUserId("user-1", "student-a");
         GetDbService().AddStudentByUserId("user-1", "student-b");
@@ -530,7 +530,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistantStudent_AssistantNotFound_ReturnsFailure()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var response = await Client.PostAsJsonAsync("/api/admin/assistants/non-existent/students/student-a", (object?)null);
 
         response.EnsureSuccessStatusCode();
@@ -541,7 +541,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistantStudent_Success_ReturnsSuccess()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1]);
 
         var response = await Client.PostAsJsonAsync("/api/admin/assistants/user-1/students/student-a", (object?)null);
@@ -554,7 +554,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task AddAssistantStudent_AlreadyLinked_ReturnsSuccess()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1]);
         GetDbService().AddStudentByUserId("user-1", "student-a");
 
@@ -570,7 +570,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task RemoveAssistantStudent_AssistantNotFound_ReturnsFailure()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var response = await Client.DeleteAsync("/api/admin/assistants/non-existent/students/student-a");
 
         response.EnsureSuccessStatusCode();
@@ -581,7 +581,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task RemoveAssistantStudent_Success_ReturnsSuccess()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1]);
         GetDbService().AddStudentByUserId("user-1", "student-a");
 
@@ -597,7 +597,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task SetAssistantStudents_AssistantNotFound_ReturnsFailure()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         var request = new { studentIds = new[] { "student-a" } };
         var response = await Client.PostAsJsonAsync("/api/admin/assistants/non-existent/students", request);
 
@@ -609,7 +609,7 @@ public class AdminControllerTests : TestBase
     [Fact]
     public async Task SetAssistantStudents_Success_ReplacesStudents()
     {
-        AddAdminApiKey();
+        SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1]);
         GetDbService().AddStudentByUserId("user-1", "student-old");
 
