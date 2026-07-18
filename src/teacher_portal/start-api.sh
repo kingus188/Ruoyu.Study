@@ -2,26 +2,19 @@
 set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-IMAGE_TAG="20260501"
-IMAGE_NAME="ruoyu.teacher.api:${IMAGE_TAG}"
+IMAGE_NAME="ruoyu.teacher.api:20260501"
 CONTAINER_NAME="ruoyu-teacher-api"
 NETWORK_NAME="ruoyu-net"
 LISTEN_URL="http://+:5004"
 
-# ===== Consul =====
 CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR:-host.docker.internal:8500}"
 CONSUL_TOKEN="${CONSUL_TOKEN:-}"
 
-# ===== Sensitive credentials (stay in start.sh, not in Consul) =====
 IDENTITY_APP_ID="${IDENTITY_APP_ID:-}"
 IDENTITY_APP_SECRET="${IDENTITY_APP_SECRET:-}"
 ADMIN_API_KEY="${ADMIN_API_KEY:-}"
 
-# ===== Database =====
 DB_NAME="ruoyu_study_teacher"
-
-# Non-sensitive endpoints (IdentityService.Authority, StudentService.Url, MistakeService.Url,
-# HomeworkService.Url) are sourced from Consul config/ruoyu/service-endpoints.json.
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
@@ -38,9 +31,6 @@ docker run -d \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
   --add-host=host.docker.internal:host-gateway \
-  --cpus="2" \
-  --memory="512m" \
-  --memory-reservation="256m" \
   -e TZ=Asia/Shanghai \
   -e ASPNETCORE_ENVIRONMENT=Production \
   -e ASPNETCORE_URLS="${LISTEN_URL}" \

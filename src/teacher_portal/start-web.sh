@@ -2,11 +2,10 @@
 set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-IMAGE_TAG="20260501"
-IMAGE_NAME="ruoyu.teacher.web:${IMAGE_TAG}"
+IMAGE_NAME="ruoyu.teacher.web:20260501"
 CONTAINER_NAME="ruoyu-teacher-web"
 NETWORK_NAME="ruoyu-net"
-HOST_PORT="8002"
+PORT="8002"
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
@@ -22,7 +21,7 @@ docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
-  -p "${HOST_PORT}:80" \
+  -p "${PORT}:80" \
   -e TZ=Asia/Shanghai \
   "$IMAGE_NAME"
 
