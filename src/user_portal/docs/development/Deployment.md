@@ -19,6 +19,18 @@
 
 > **HTTP 监听端口固定为 5003**：硬编码在 `Program.cs` 的 `ConfigureKestrel` 中，不通过 `ASPNETCORE_URLS` 环境变量控制，Dockerfile 也不再设置 `ENV ASPNETCORE_URLS`。host 端口映射通过 `start-api.sh` 的 `Port` 变量控制。
 
+### 部署环境变量
+
+`start-api.sh` 从宿主环境读取以下变量并注入容器，部署前必须设置：
+
+| 环境变量 | 容器配置键 | 用途 |
+|---------|-----------|------|
+| `IDENTITY_APP_ID` | `IdentityService:AppId` | user_portal 调用 Identity SMS 发送 / token 交换的 X-Admin-AppId 头 |
+| `IDENTITY_APP_SECRET` | `IdentityService:AppSecret` | user_portal 调用 Identity SMS 发送 / token 交换的 X-Admin-AppSecret 头 |
+| `TEACHER_ADMIN_API_KEY` | `TeacherPortal:AdminApiKey` | user_portal 调用 teacher_portal `/api/auth/check-teacher` 的 X-Admin-Key 头（为空时 check-teacher 自动降级返回 isTeacher=false） |
+
+> **AppId/AppSecret 取值**：在 Identity 服务注册一个独立应用后获取，不要复用 teacher_portal 的凭据。`TEACHER_ADMIN_API_KEY` 需与 teacher_portal `start-api.sh` 的 `ADMIN_API_KEY` 一致。
+
 ### 下游服务配置
 
 ```json
