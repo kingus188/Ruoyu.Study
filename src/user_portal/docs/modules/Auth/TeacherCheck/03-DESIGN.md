@@ -22,7 +22,7 @@ IActionResult GetTeacherPortalConfig();
 // 配置节
 "TeacherPortal": {
     "Url": "http://localhost:5004",        // 后端→teacher portal 内部调用地址（check-teacher）
-    "PublicUrl": "https://ry.zhoufan.asia", // teacher portal 公共访问 URL（前端 SSO 导航用）
+    "PublicUrl": "https://ry.zhoufan.asia/teacher", // teacher portal 公共访问 URL（含子路径前缀，前端 SSO 导航用）
     "SsoPath": "/api/auth/sso"
 }
 ```
