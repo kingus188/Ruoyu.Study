@@ -25,6 +25,5 @@ WORKDIR /app
 COPY --from=backend-build /app/publish .
 
 EXPOSE 5021
-ENV ASPNETCORE_URLS=http://+:5021
 
 ENTRYPOINT ["dotnet", "AssistantWebApi.dll"]
