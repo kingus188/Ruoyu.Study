@@ -6,7 +6,6 @@ using Ruoyu.Study.PortalAuthBff.Shared.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // Default configuration (overridable per-test via WithWebHostBuilder or factory overrides)
-builder.Configuration["Admin:ApiKey"] = "test-admin-key";
 builder.Configuration["Sso:AllowedOrigins:0"] = "http://localhost:5000";
 builder.Configuration["IdentityService:Authority"] = "http://identity-test";
 builder.Configuration["IdentityService:AppId"] = "test-app-id";

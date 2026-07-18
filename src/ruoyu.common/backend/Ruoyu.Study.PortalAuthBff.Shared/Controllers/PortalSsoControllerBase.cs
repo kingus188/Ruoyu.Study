@@ -23,7 +23,7 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Controllers;
 /// no route attribute — each subclass declares its own <c>[HttpGet("check-xxx")]</c>
 /// method that calls it (the teacher/assistant check routes differ).
 /// </remarks>
-public abstract class PortalSsoControllerBase : PortalAdminAuthControllerBase
+public abstract class PortalSsoControllerBase : ControllerBase
 {
     protected abstract string Role { get; }              // "teacher" / "assistant"
     protected abstract string LocalStoragePrefix { get; } // "teacher" / "assistant"
@@ -167,20 +167,14 @@ public abstract class PortalSsoControllerBase : PortalAdminAuthControllerBase
     }
 
     /// <summary>
-    /// Shared logic for <c>GET api/auth/check-{role}</c>. Validates the admin key
-    /// (inherited from <see cref="PortalAdminAuthControllerBase"/>), then checks the
-    /// role store by <c>userId</c> first, falling back to <c>phone</c>.
+    /// Shared logic for <c>GET api/auth/check-{role}</c>. Checks the role store by
+    /// <c>userId</c> first, falling back to <c>phone</c>. Requires a valid JWT
+    /// (enforced by <c>[Authorize]</c> on the caller / portal FallbackPolicy).
     /// Returns a 200 with a JSON object whose single property is <see cref="RoleFieldName"/>
     /// (built via <see cref="Dictionary{TKey, TValue}"/> so the key can vary per portal).
     /// </summary>
     protected async Task<IActionResult> CheckRoleCore()
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null)
-        {
-            return authResult;
-        }
-
         var userId = HttpContext.Request.Query["userId"].ToString();
         var phone = HttpContext.Request.Query["phone"].ToString();
 

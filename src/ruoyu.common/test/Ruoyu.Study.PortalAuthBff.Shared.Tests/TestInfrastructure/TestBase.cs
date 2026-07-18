@@ -20,8 +20,6 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Tests.TestInfrastructure;
 /// </summary>
 public abstract class TestBase : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
 {
-    protected const string AdminApiKey = "test-admin-key";
-
     protected readonly CustomWebApplicationFactory Factory;
     protected readonly HttpClient Client;
 
@@ -95,12 +93,6 @@ public abstract class TestBase : IClassFixture<CustomWebApplicationFactory>, IAs
     {
         var token = GenerateJwtToken(userId, username, phone, roles);
         Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-    }
-
-    protected void AddAdminApiKey()
-    {
-        Client.DefaultRequestHeaders.Remove("X-Admin-Key");
-        Client.DefaultRequestHeaders.Add("X-Admin-Key", AdminApiKey);
     }
 
     // ===== Identity HTTP mock helpers =====

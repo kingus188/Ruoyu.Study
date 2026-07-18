@@ -14,7 +14,6 @@
 |--------|------|--------|---------|---------|
 | `SetDefaultStudentController` | `Controllers/SetDefaultStudentController.cs` | user + teacher | 字节级一致，仅命名空间不同；直接抽取，路由保持 `api/student/set-default` | ~57 行 |
 | `EnumOptionsController` | `Controllers/EnumOptionsController.cs` | 三端 | 通过 `EnumOptionsSettings` 配置控制差异：`IncludeClassifications: bool` 控制 user_portal 多返回一组；`UseFullGradeDisplayNames: bool` 控制 user_portal 使用 `FullDisplayNames`（"小学一年级"）而 teacher/assistant 使用 `DisplayNames`（"一年级"）；命名风格统一为 camelCase（teacher/assistant 现状） | ~125 行 |
-| `ValidateAdminRequest` 基类方法 | `Controllers/PortalAdminAuthControllerBase.cs` | teacher + assistant | 字节级一致；实际行为为读取 `Admin:ApiKey` 配置 + `X-Admin-Key` 请求头比较（非 HttpContext.Items）；作为 AdminController 的共享基类受保护方法 | ~30 行 |
 | `IStudentInfoFetcher` | `Services/IStudentInfoFetcher.cs` + `Services/StudentInfoFetcher.cs` | 三端 SmsLogin + Me 共 6 处 | 字节级一致子块；通过 `StudentLearningGrpcServiceClient` 注入；返回 `List<StudentInfo>` | ~150 行 |
 
 ### P1 — 高收益、需小幅设计（第二批）
@@ -41,6 +40,7 @@
 | `user_portal StudentController.GetOpenSubjects` | 仅学生有"开通科目"概念，业务独有 |
 | `user_portal AuthController.CheckTeacher`/`GetTeacherPortalConfig` | 学生侧反向查询教师身份 + SSO 跳转入口，业务独有 |
 | `teacher_portal SubjectController` | 已合并入 AdminController（含科目管理） |
+| `PortalAdminAuthControllerBase.ValidateAdminRequest` | P0/历史遗留的 `X-Admin-Key` 静态共享密钥认证；admin 端点现统一改用 JWT（`[Authorize(Roles="admin")]`），此基类已移除并删除该共享项 |
 
 ## 项目结构
 
@@ -99,11 +99,14 @@ public class EnumOptionsSettings
 - 三端 `Program.cs` 注册 `services.AddSingleton<IStudentInfoFetcher, StudentInfoFetcher>()`
 - AuthController 的 SmsLogin / Me 中"学生列表拉取"子块替换为 `await _fetcher.FetchAsync(userId, ct)`，调用方根据 `list.Count > 0` 设置 `HasStudent`
 
-### PortalAdminAuthControllerBase
+### Admin 认证策略（JWT，已替代 `PortalAdminAuthControllerBase`）
 
-- 抽象基类 `[ApiController] abstract class PortalAdminAuthControllerBase : ControllerBase`
-- `protected IActionResult? ValidateAdminRequest()`：通过 `HttpContext.RequestServices` 获取 `IConfiguration`，读取 `Admin:ApiKey`，与 `X-Admin-Key` 请求头比较
-- AdminController 改为继承此基类，删除本地 `ValidateAdminRequest` 私有方法（AuthController 暂保留本地副本，P1 阶段统一）
+历史上 `PortalAdminAuthControllerBase` 提供 `ValidateAdminRequest()`（读取 `Admin:ApiKey` + 比较 `X-Admin-Key` 请求头），作为 teacher/assistant `AdminController` 和 `PortalSsoControllerBase.CheckRoleCore` 的认证方式。
+
+该机制已随 JWT 集成而废弃：
+- teacher/assistant 的 `/api/admin/*` 端点改为 `[Authorize(Roles="admin")]`，依赖 Identity 签发的 JWT（通过 admin_portal 的 callback 注入 `role:admin`）
+- `check-teacher` / `check-assistant` 改为 `[Authorize]`（任意已认证用户），由调用方（user_portal / assistant_portal）透传 JWT
+- `PortalAdminAuthControllerBase` 已删除；`PortalSsoControllerBase` 不再继承它，直接继承 `ControllerBase`
 
 ## UT 策略
 
@@ -123,7 +126,6 @@ public class EnumOptionsSettings
 |---------|---------|--------|--------|
 | `EnumOptionsController` | `EnumOptionsControllerTests.cs` | 3（user_portal 配置 / teacher 配置 / 匿名访问） | P0 |
 | `SetDefaultStudentController` | `SetDefaultStudentControllerTests.cs` | 5（成功 / 缺 studentId 400 / 未登录 401 / gRPC 不可用 502 / Success=false） | P0 |
-| `PortalAdminAuthControllerBase.ValidateAdminRequest` | `PortalAdminAuthControllerBaseTests.cs` | 3（未配置 503 / 不匹配 401 / 匹配通过） | P0 |
 | `StudentInfoFetcher.FetchAsync` | `StudentInfoFetcherTests.cs` | 3（gRPC 返回列表 / RpcException 返回空 / UserId 为空） | P0 |
 | `PortalSsoControllerBase.Sso` | `PortalSsoControllerBaseTests.cs` | 6（Origin Forbid / 缺 token 400 / 角色不符 / Exchange 失败 / Exchange 异常 / 成功 HTML） | P1 |
 | `PortalSsoControllerBase.Callback` | `PortalSsoControllerBaseTests.cs` | 3（UserId 空 / 角色匹配 / 角色不匹配） | P1 |
@@ -204,7 +206,7 @@ public class EnumOptionsSettings
   - SendSmsCode 改用 `IIdentitySmsService`
   - SSO/Callback/CheckXxx 端点改为继承 `PortalSsoControllerBase`，子类提供 4 个抽象属性
   - Token 交换逻辑改用 `IIdentityTokenExchange`
-- `AdminController.cs` 继承 `PortalAdminAuthControllerBase`（P0 阶段仅迁移 `ValidateAdminRequest` 方法）
+- `AdminController.cs` 直接继承 `ControllerBase`，端点标注 `[Authorize(Roles="admin")]`（JWT 认证，不再使用 `PortalAdminAuthControllerBase`）
 - `Program.cs` 注册相关服务 + `IRoleStore` 实现
 
 ## 风险点
@@ -235,11 +237,11 @@ public class EnumOptionsSettings
 | 项目骨架 | ✅ | `Ruoyu.Study.PortalAuthBff.Shared.csproj` 创建完成，已加入 `Ruoyu.Study.Common.slnx` |
 | `SetDefaultStudentController` | ✅ | 共享库 `Controllers/SetDefaultStudentController.cs`，路由 `api/student/set-default`，参数用完全限定名避免 proto 歧义 |
 | `EnumOptionsController` | ✅ | 共享库 `Controllers/EnumOptionsController.cs`，通过 `IOptions<EnumOptionsSettings>` 注入配置 |
-| `PortalAdminAuthControllerBase` | ✅ | 共享库 `Controllers/PortalAdminAuthControllerBase.cs`，通过 `HttpContext.RequestServices` 读取 `IConfiguration` |
+| `PortalAdminAuthControllerBase` | ✅→已移除 | 原提供 `ValidateAdminRequest()`（`X-Admin-Key` 静态密钥）；随 JWT 集成废弃并删除，admin 端点改用 `[Authorize(Roles="admin")]` |
 | `IStudentInfoFetcher` | ✅ | 共享库 `Services/IStudentInfoFetcher.cs` + `Services/StudentInfoFetcher.cs`，使用 `GradeConstants.DisplayNames` 映射 |
 | user_portal 改造 | ✅ | 保留 `StudentController.GetOpenSubjects`；删除本地 `EnumOptionsController`；`AuthController` 改用 `IStudentInfoFetcher` |
-| teacher_portal 改造 | ✅ | 删除 `StudentController` + `EnumOptionsController`；`AuthController` 改用 `IStudentInfoFetcher`；`AdminController` 继承基类 |
-| assistant_portal 改造 | ✅ | 删除 `EnumOptionsController`；`AuthController` 改用 `IStudentInfoFetcher`；`AdminController` 继承基类 |
+| teacher_portal 改造 | ✅ | 删除 `StudentController` + `EnumOptionsController`；`AuthController` 改用 `IStudentInfoFetcher`；`AdminController` 直接继承 `ControllerBase` + `[Authorize(Roles="admin")]` |
+| assistant_portal 改造 | ✅ | 删除 `EnumOptionsController`；`AuthController` 改用 `IStudentInfoFetcher`；`AdminController` 直接继承 `ControllerBase` + `[Authorize(Roles="admin")]` |
 | 三端 Program.cs 注册 | ✅ | `IStudentInfoFetcher` + `EnumOptionsSettings` 均已注册 |
 
 ### 构建与 UT 结果
@@ -271,7 +273,7 @@ public class EnumOptionsSettings
 | `IIdentitySmsService` + `IdentitySmsService` | ✅ | 使用 `IHttpClientFactory` + `HttpRequestMessage` + 绝对 URL；异常和失败都返回 `IdentitySmsResult(false, "验证码发送失败")`，不抛异常 |
 | `IIdentityTokenExchange` + `IdentityTokenExchange` | ✅ | 根据 `SmsCode` 或 `RefreshToken` 是否非空决定请求体；HTTP 失败抛 `HttpRequestException`，业务失败 `Success=false` |
 | `IRoleStore` | ✅ | 接口含 `IsRoleByUserIdAsync` / `IsRoleByPhoneAsync` / `UpdateUserIdAsync` |
-| `PortalSsoControllerBase` | ✅ | 继承 `PortalAdminAuthControllerBase`，含 SSO/Callback 端点 + protected `CheckRoleCore()`；抽象属性 `Role`/`LocalStoragePrefix`/`DefaultOrigin`/`RoleFieldName`；用 `Dictionary<string, object?>` 构造动态字段名 |
+| `PortalSsoControllerBase` | ✅ | 直接继承 `ControllerBase`（不再继承 `PortalAdminAuthControllerBase`），含 SSO/Callback 端点 + protected `CheckRoleCore()`；抽象属性 `Role`/`LocalStoragePrefix`/`DefaultOrigin`/`RoleFieldName`；用 `Dictionary<string, object?>` 构造动态字段名 |
 | teacher_portal `TeacherRoleStore` | ✅ | 包装 `TeacherDbService` |
 | assistant_portal `AssistantRoleStore` | ✅ | 包装 `AssistantDbService` |
 | 三端 Program.cs 注册 | ✅ | `IdentitySmsSettings` 配置 + `IIdentitySmsService` / `IIdentityTokenExchange` / `IRoleStore` 均已注册 |

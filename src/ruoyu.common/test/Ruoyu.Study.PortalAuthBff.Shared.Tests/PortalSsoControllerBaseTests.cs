@@ -235,7 +235,7 @@ public class PortalSsoControllerBaseTests : TestBase
     public async Task CheckRole_WithUserIdMatch_ReturnsTrue()
     {
         // Arrange
-        AddAdminApiKey();
+        SetupAuthenticatedClient();
         Factory.MockRoleStore
             .Setup(x => x.IsRoleByUserIdAsync("user-1", It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
@@ -253,7 +253,7 @@ public class PortalSsoControllerBaseTests : TestBase
     public async Task CheckRole_WithPhoneMatch_ReturnsTrue()
     {
         // Arrange — userId lookup returns false, phone lookup returns true
-        AddAdminApiKey();
+        SetupAuthenticatedClient();
         Factory.MockRoleStore
             .Setup(x => x.IsRoleByUserIdAsync("user-2", It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
@@ -274,7 +274,7 @@ public class PortalSsoControllerBaseTests : TestBase
     public async Task CheckRole_WithNoMatch_ReturnsFalse()
     {
         // Arrange — neither userId nor phone matches
-        AddAdminApiKey();
+        SetupAuthenticatedClient();
         Factory.MockRoleStore
             .Setup(x => x.IsRoleByUserIdAsync("unknown", It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
@@ -296,7 +296,7 @@ public class PortalSsoControllerBaseTests : TestBase
     {
         // Arrange — the TestPortalSsoController uses RoleFieldName="isTestRole"
         // (instead of "isTeacher" / "isAssistant"). Verify the response key matches.
-        AddAdminApiKey();
+        SetupAuthenticatedClient();
 
         // Act
         var response = await Client.GetAsync("/api/auth/check-test?userId=nobody");
