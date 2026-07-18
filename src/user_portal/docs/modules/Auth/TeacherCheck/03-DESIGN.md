@@ -21,27 +21,26 @@ IActionResult GetTeacherPortalConfig();
 
 // 配置节（AdminApiKey 已移除，改为透传调用方 JWT）
 "TeacherPortal": {
-    "Url": "http://localhost:5004",                  // 内部 URL：用于 user_portal 后端 → teacher_portal 后端的服务间 HTTP 调用（CheckTeacher）
-    "PublicUrl": "",                                  // 公开 URL：返回给前端构造跨源 SSO 表单 POST（生产环境必须配置，如 https://ry.zhoufan.asia）
+    "Url": "http://localhost:5004",    // 内部 URL：用于 user_portal 后端 → teacher_portal 后端的服务间 HTTP 调用（CheckTeacher）
     "SsoPath": "/api/auth/sso"
 }
 ```
 
-`GetTeacherPortalConfig` 实现必须读取 `TeacherPortal:PublicUrl` 配置并原样返回 `url` 字段，**禁止硬编码为空字符串**，**禁止返回内部 URL `TeacherPortal:Url`**：
+`GetTeacherPortalConfig` 实现固定返回 `url = ""`，前端基于当前 host 用相对路径构造表单 POST：
 
 ```csharp
 [HttpGet("teacher-portal-config")]
 [AllowAnonymous]
 public IActionResult GetTeacherPortalConfig()
 {
-    // PublicUrl is the browser-facing URL (e.g. https://ry.zhoufan.asia) used for
-    // cross-origin SSO form POST. Falls back to empty string for local dev, where the
-    // frontend uses a relative "/teacher{ ssoPath }" path via the vite proxy.
-    // Do NOT return TeacherPortal:Url here — it is the internal docker-network URL
-    // (e.g. http://ruoyu-teacher-portal-api:5004) which the browser cannot resolve.
-    var url = _configuration["TeacherPortal:PublicUrl"] ?? string.Empty;
+    // url is intentionally empty: user_portal and teacher_portal are deployed under the
+    // same domain (e.g. https://ry.zhoufan.asia) with teacher_portal at the /teacher/ path
+    // prefix. The frontend builds a relative "/teacher{ ssoPath }" form action, which the
+    // browser resolves against the current origin. Same-origin → localStorage is shared,
+    // so SSO response HTML's localStorage.setItem('teacherAuthToken', ...) is readable by
+    // teacher_portal. Changing the deployment domain requires NO config update.
     var ssoPath = _configuration["TeacherPortal:SsoPath"] ?? "/api/auth/sso";
-    return Ok(new { url, ssoPath });
+    return Ok(new { url = "", ssoPath });
 }
 ```
 
@@ -63,15 +62,15 @@ GET /api/auth/check-teacher
 
 GET /api/auth/teacher-portal-config
   → AuthController.GetTeacherPortalConfig()
-    → 读取 TeacherPortal:PublicUrl（公开 URL）与 TeacherPortal:SsoPath 配置
-    → 返回 { url = PublicUrl, ssoPath }
-    → 前端拿到非空 url 后构造跨源表单 POST：
-        form.action = `${url}${ssoPath}`
+    → 读取 TeacherPortal:SsoPath 配置
+    → 返回 { url = "", ssoPath }
+    → 前端拿到空 url 后构造相对路径表单 POST：
+        form.action = `/teacher${ssoPath}`
         form.method = 'POST'
         hidden input: refreshToken
-        form.submit()  // 浏览器真实导航到 Teacher Portal 源
+        form.submit()  // 浏览器基于当前 host 解析为 ${origin}/teacher${ssoPath}
     → Teacher Portal SSO 端点返回 HTML（含 localStorage.setItem 脚本）
-    → HTML 在 Teacher Portal 源下执行，写入 teacherAuthToken/teacherRefreshToken
+    → HTML 在当前源执行（user_portal 与 teacher_portal 同域同源），写入 teacherAuthToken/teacherRefreshToken
     → window.location.href = redirectUrl（Teacher Portal 主页，已登录态）
 ```
 
@@ -80,12 +79,8 @@ GET /api/auth/teacher-portal-config
 1. **使用 HTTP 而非 gRPC 调用 Teacher Portal**：Teacher Portal 是独立服务，可能使用不同技术栈，HTTP 是更通用的集成方式。
 2. **透传调用方 JWT（替代 X-Admin-Key）**：不再使用静态共享密钥 `TeacherPortal:AdminApiKey`，改为透传调用方自身的 `Authorization: Bearer` 头。Teacher Portal 的 `check-teacher` 改为 `[Authorize]`，接受任意已认证用户。
 3. **使用 IHttpClientFactory 创建 HttpClient**：已从 `new HttpClient()` 改为通过 DI 注入 `IHttpClientFactory.CreateClient("TeacherPortal")`，避免 TCP 端口耗尽（TIME_WAIT 积累）和 DNS 刷新失效问题。命名客户端 "TeacherPortal" 在 Program.cs 中注册，配置了 BaseAddress 和 3 秒超时。
-4. **`teacher-portal-config` 必须返回公开绝对 URL（跨源 SSO 关键）**：`url` 字段必须返回 `TeacherPortal:PublicUrl` 配置的原值（公开 URL），不得硬编码为空，也不得返回 `TeacherPortal:Url`（内部 docker URL）。若返回空或相对路径，前端将退化为相对路径 `/teacher/api/auth/sso`，表单 POST 仍在 user_portal 源执行，导致：
-   - SSO 响应 HTML 中的 `localStorage.setItem('teacherAuthToken', ...)` 写入 **user_portal 的 localStorage**（按源隔离），Teacher Portal 永远读不到。
-   - `window.location.href = redirectUrl` 即使跳到 Teacher Portal，也无 token 可读，被迫回到登录页。
-   - 通过 vite 代理或外层 nginx 代理 `/teacher/` 前缀只能让请求"打到"Teacher Portal 后端，但浏览器源仍是 user_portal，无法解决 localStorage 隔离问题。**必须跨源导航**才能让响应 HTML 在 Teacher Portal 源下执行。
-5. **内部 URL 与公开 URL 分离**：`TeacherPortal:Url` 是 user_portal 后端调用 teacher_portal 后端的服务间 HTTP 地址（如 `http://ruoyu-teacher-portal-api:5004`，docker 网络主机名），浏览器无法解析。`TeacherPortal:PublicUrl` 是返回给前端用于跨源 SSO 表单 POST 的公开 URL（如 `https://ry.zhoufan.asia`）。两者必须分开配置，不能混用。
-6. **生产环境配置覆盖**：`appsettings.json` 中 `TeacherPortal:Url = "http://localhost:5004"` 用于本地开发服务间调用。生产环境必须通过 Consul KV 或环境变量覆盖：
-   - `TeacherPortal:Url`（或 `TeacherPortal__Url`）：覆盖为 docker 网络内部 URL，如 `http://ruoyu-teacher-portal-api:5004`
-   - `TeacherPortal:PublicUrl`（或 `TeacherPortal__PublicUrl`）：覆盖为 Teacher Portal 的公开 URL，如 `https://ry.zhoufan.asia`（若 Teacher Portal 部署在根路径）或 `https://ry.zhoufan.asia/teacher`（若部署在子路径，注意 SSO 端点的实际访问路径需匹配）。前端构造的 SSO URL 是 `${url}${ssoPath}`，因此 `PublicUrl` 不应以 `/` 结尾，`ssoPath` 必须以 `/` 开头。
-7. **退化模式（`PublicUrl` 为空）**：仅用于本地开发，前端构造 `/teacher${ssoPath}` 相对路径，依赖 vite 代理（`vite.config.ts` 中 `/teacher` → `http://localhost:5004`）。此模式在浏览器源层面无法实现真正的跨源 SSO，仅用于调试 SSO 端点逻辑；正式部署禁止使用。
+4. **`teacher-portal-config` 固定返回空 `url`（同域相对路径方案）**：生产部署中 user_portal 与 teacher_portal 共用同一域名（如 `https://ry.zhoufan.asia`），通过路径前缀区分（teacher_portal 在 `/teacher/` 下）。前端基于当前 host 用相对路径 `/teacher${ssoPath}` 构造表单 POST，浏览器解析为 `${当前origin}/teacher${ssoPath}`。
+   - 由于 user_portal 与 teacher_portal **同域同源**，localStorage **同源共享**（localStorage 按 origin 隔离，不按路径隔离），SSO 响应 HTML 写入的 `teacherAuthToken` 可被 teacher_portal 前端读取。
+   - **换域名部署无需改任何配置**：相对路径基于当前 host 自动适配。
+   - `TeacherPortal:Url`（内部 docker URL，如 `http://ruoyu-teacher-portal-api:5004`）仅用于后端服务间 HTTP 调用（如 `CheckTeacher`），不返回给前端。
+5. **本地开发使用 vite 代理**：`vite.config.ts` 中 `/teacher` → `http://localhost:5004`，前端构造的相对路径 `/teacher/api/auth/sso` 在开发环境下通过 vite 代理打到 teacher_portal 后端。开发环境 user_portal (:5173) 与 teacher_portal (:5174) 不同源，但 vite 代理让请求表现为同源。

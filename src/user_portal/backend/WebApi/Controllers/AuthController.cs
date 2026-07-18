@@ -197,20 +197,13 @@ public class AuthController : ControllerBase
     [AllowAnonymous]
     public IActionResult GetTeacherPortalConfig()
     {
-        // Returns the configured TeacherPortal:PublicUrl (browser-facing absolute URL, e.g.
-        // https://ry.zhoufan.asia) so the frontend builds a cross-origin form POST and the
-        // SSO response HTML executes under Teacher Portal's origin — see
-        // docs/modules/Auth/TeacherCheck/03-DESIGN.md for the full rationale.
-        //
-        // DO NOT return TeacherPortal:Url here — it is the internal docker-network URL
-        // (e.g. http://ruoyu-teacher-portal-api:5004) used only for server-to-server calls
-        // like CheckTeacher; the browser cannot resolve it.
-        //
-        // When PublicUrl is unset (local dev), url falls back to "" and the frontend uses
-        // a relative "/teacher{ ssoPath }" path via the vite proxy. This relative mode
-        // cannot achieve true cross-origin SSO and is for local debugging only.
-        var url = _configuration["TeacherPortal:PublicUrl"] ?? string.Empty;
+        // url is intentionally empty: user_portal and teacher_portal are deployed under the
+        // same domain (e.g. https://ry.zhoufan.asia) with teacher_portal at the /teacher/ path
+        // prefix. The frontend builds a relative "/teacher{ ssoPath }" form action, which the
+        // browser resolves against the current origin. Same-origin → localStorage is shared,
+        // so SSO response HTML's localStorage.setItem('teacherAuthToken', ...) is readable by
+        // teacher_portal. Changing the deployment domain requires NO config update.
         var ssoPath = _configuration["TeacherPortal:SsoPath"] ?? "/api/auth/sso";
-        return Ok(new { url, ssoPath });
+        return Ok(new { url = "", ssoPath });
     }
 }

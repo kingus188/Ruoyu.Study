@@ -218,33 +218,31 @@ public class EnumOptionsSettings
 5. **IIdentityTokenExchange 跨场景**：SmsLogin 和 Sso 的 token 交换请求/响应结构略有不同（SmsLogin 含 smsCode，Sso 含 refreshToken）。需用泛型或联合参数处理。
 6. **测试覆盖**：三端后端 UT 现状不均（teacher_portal/assistant_portal 有 AuthControllerTests，user_portal 是否有需确认）。抽取后需确保现有 UT 仍通过。
 
-## 跨源 SSO 契约（Cross-Origin SSO Contract）
+## 同域 SSO 契约（Same-Origin SSO Contract）
 
-`PortalSsoControllerBase.Sso()` 返回的 HTML 通过内联 `<script>` 调用 `localStorage.setItem('{prefix}AuthToken', ...)` 写入 token，再通过 `window.location.href = d.redirectUrl` 跳转。该机制强依赖**浏览器源（origin）隔离**：
+`PortalSsoControllerBase.Sso()` 返回的 HTML 通过内联 `<script>` 调用 `localStorage.setItem('{prefix}AuthToken', ...)` 写入 token，再通过 `window.location.href = d.redirectUrl` 跳转。
 
-- localStorage 按源隔离。`localStorage.setItem` 写入的 key 只能在当前源下被读取。
-- 因此 SSO 设计要求：表单 POST 必须是**跨源导航**（即 form.action 为绝对 URL，指向 Teacher/Assistant Portal 的源），使浏览器实际导航到目标 Portal 的源，响应 HTML 才能在目标源下执行 `localStorage.setItem`，写入的 token 才能被目标 Portal 前端读取。
-- 若 form.action 为相对路径（如 `/teacher/api/auth/sso`），即使经过 vite 代理或外层 nginx 代理"打到"目标 Portal 后端，浏览器源仍是发起方 Portal 的源，`localStorage.setItem` 写入的是发起方 Portal 的 localStorage，目标 Portal 永远读不到 → 跳转后仍要求重新登录。
+### 部署假设
+
+生产部署中 user_portal / assistant_portal 与 teacher_portal **共用同一域名**（如 `https://ry.zhoufan.asia`），通过路径前缀区分（teacher_portal 在 `/teacher/`，assistant_portal 在 `/assistant/`）。因此：
+- 表单 POST 用**相对路径**（如 `/teacher/api/auth/sso`），浏览器基于当前 host 解析。
+- 由于**同域同源**，localStorage **同源共享**（localStorage 按 origin 隔离，不按路径隔离），SSO 响应 HTML 写入的 `{prefix}AuthToken` 可被目标 Portal 前端读取。
+- **换域名部署无需改任何配置**：相对路径基于当前 host 自动适配。
 
 ### 调用方契约（user_portal → teacher_portal / assistant_portal）
 
-1. **`teacher-portal-config` / `assistant-portal-config` 必须返回目标 Portal 的公开绝对 URL**：
-   - `url` 字段返回 `TeacherPortal:PublicUrl` / `AssistantPortal:PublicUrl` 配置的原值（公开 URL，如 `https://ry.zhoufan.asia`），**禁止硬编码为空字符串**，**禁止返回内部 URL `TeacherPortal:Url`**。
-   - 配置为空时返回空字符串（仅用于本地开发退化模式，依赖 vite 代理）。
-   - 内部 URL `TeacherPortal:Url`（如 `http://ruoyu-teacher-portal-api:5004`）仅用于后端服务间 HTTP 调用（如 `CheckTeacher`），不能返回给前端——浏览器无法解析 docker 网络主机名。
-2. **前端构造绝对 URL 表单 POST**：
-   - `form.action = ${url}${ssoPath}`（绝对跨源 URL），`form.method = 'POST'`，hidden input `refreshToken`。
-   - `form.submit()` 触发浏览器真实导航到目标 Portal 源。
-3. **生产环境配置覆盖**：`appsettings.json` 中 `TeacherPortal:Url = "http://localhost:5004"` 用于本地开发服务间调用。生产环境必须通过 Consul KV 或环境变量覆盖：
-   - `TeacherPortal:Url` / `TeacherPortal__Url`：docker 网络内部 URL（如 `http://ruoyu-teacher-portal-api:5004`）
-   - `TeacherPortal:PublicUrl` / `TeacherPortal__PublicUrl`：目标 Portal 的公开 URL（如 `https://ry.zhoufan.asia`）
+1. **`teacher-portal-config` / `assistant-portal-config` 固定返回空 `url`**：
+   - `url` 字段固定为空字符串，前端基于当前 host 用相对路径 `/teacher${ssoPath}` 构造表单 POST。
+   - 不需要配置公开域名，换域名无需改配置。
+2. **前端构造相对路径表单 POST**：
+   - `form.action = /teacher${ssoPath}`（相对路径），`form.method = 'POST'`，hidden input `refreshToken`。
+   - `form.submit()` 触发浏览器导航，URL 解析为 `${当前origin}/teacher${ssoPath}`。
+3. **外层反向代理要求**：生产环境的反向代理（如 nginx）必须把 `/teacher/` 前缀路由到 teacher_portal 后端（去掉 `/teacher` 前缀后转发），`/assistant/` 前缀路由到 assistant_portal 后端。
 
 ### 服务方契约（teacher_portal / assistant_portal SSO 端点）
 
-1. **响应 HTML 必须假设自己在目标 Portal 源下执行**：`localStorage.setItem` 的 key 前缀（如 `teacher` / `assistant`）必须与目标 Portal 前端读取的 key 前缀一致。
-2. **`redirectUrl` 解析**：`ResolveFrontendBasePath` 通过 Referer 的路径（截到 `/api/` 之前）或 `Deployment:BasePath` 配置推导前端基路径。跨源 SSO 场景下，Referer 来自发起方 Portal 的源，与目标 Portal 前端的实际基路径**不同源**，因此：
-   - 若目标 Portal 部署在根路径（如 `https://ry.zhoufan.asia/`），生产环境应配置 `Deployment:BasePath = "/"`，使 `ResolveFrontendBasePath` 在 Referer 不含 `/api/` 时返回 `/`，`redirectUrl = "/"`。
-   - 若目标 Portal 部署在子路径（如 `https://example.com/teacher/`），应配置 `Deployment:BasePath = "/teacher/"`，使 `redirectUrl = "/teacher/"`。
+1. **响应 HTML 在当前源执行**：`localStorage.setItem` 的 key 前缀（如 `teacher` / `assistant`）必须与目标 Portal 前端读取的 key 前缀一致。由于同域同源，写入的 token 可被目标 Portal 前端读取。
+2. **`redirectUrl` 解析**：`ResolveFrontendBasePath` 通过 Referer 的路径（截到 `/api/` 之前）或 `Deployment:BasePath` 配置推导前端基路径。
 3. **失败重定向**：`sso=failed` / `sso=no_permission` / `sso=error` 三种失败状态同样重定向到 `frontendBasePath?{status}`，由目标 Portal 前端读取 query 参数并显示错误提示。
 
 ## 执行顺序
