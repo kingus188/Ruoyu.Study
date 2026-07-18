@@ -31,7 +31,6 @@ docker run -d \
   --add-host=host.docker.internal:host-gateway \
   -p "${Port}:5003" \
   -e TZ=Asia/Shanghai \
-  -e ASPNETCORE_ENVIRONMENT=Production \
   -e CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR}" \
   -e CONSUL_TOKEN="${CONSUL_TOKEN}" \
   -e TeacherPortal__AdminApiKey="${TEACHER_ADMIN_API_KEY}" \

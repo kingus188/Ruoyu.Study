@@ -35,7 +35,6 @@ docker run -d \
   --add-host=host.docker.internal:host-gateway \
   -p "${Port}:5004" \
   -e TZ=Asia/Shanghai \
-  -e ASPNETCORE_ENVIRONMENT=Production \
   -e CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR}" \
   -e CONSUL_TOKEN="${CONSUL_TOKEN}" \
   -e Database__Name="${DB_NAME}" \
