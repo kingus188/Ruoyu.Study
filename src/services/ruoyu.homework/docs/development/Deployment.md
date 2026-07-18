@@ -9,7 +9,10 @@
 
 | 端口 | 协议 | 用途 |
 |------|------|------|
-| 5009 | HTTP | 作业服务唯一端口（Normal 9 + PeriodicCheckIn 5 HTTP 端点） |
+| 5009（容器内固定） | HTTP | 作业服务唯一端口（Normal 9 + PeriodicCheckIn 5 HTTP 端点） |
+| host 映射端口 | — | host 访问容器服务的映射端口（`start.sh` 的 `Port` 变量，`-p ${Port}:5009`） |
+
+> **HTTP 监听端口固定为 5009**：硬编码在 `Program.cs` 的 `ConfigureKestrel` 中，不通过配置键 `Endpoints:Http` 读取，启动脚本也不再注入 `Endpoints__Http` 环境变量。host 端口映射通过 `start.sh` 的 `Port` 变量控制。
 
 > 协议策略遵循 [ADR-003](../overview/ADR-003-homework-webapi-only.md)：WebAPI-Only，gRPC 端口 5008 已于 2026-07-12 下线。
 
@@ -32,7 +35,8 @@
 服务私有配置仍保留在 Homework 自身：
 
 - `Database:Name=ruoyu_study_homework`
-- `Endpoints:Http=5009`
+
+> HTTP 监听端口固定为 5009，不再通过 `Endpoints:Http` 配置。
 
 ## 环境变量
 
@@ -62,8 +66,8 @@ Homework 代码仍兼容 SQLite 与 PostgreSQL 两种连接串判定方式，但
 
 - `CONSUL_HTTP_ADDR`
 - `CONSUL_TOKEN`
-- `Endpoints__Http`
 - `Database__Name`
+- `Port`（host 端口映射变量，`-p ${Port}:5009`）
 
 Docker 启动命令必须包含：
 
