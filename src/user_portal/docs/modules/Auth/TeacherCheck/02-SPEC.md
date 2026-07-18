@@ -15,7 +15,7 @@
 
 ### AC-FR-01：检查教师身份
 
-- **Given** 用户已登录，AdminApiKey 已配置，Teacher Portal 可用
+- **Given** 用户已登录，Teacher Portal 可用
 - **When** 调用 GET /api/auth/check-teacher
 - **Then** 返回 200，包含 isTeacher 布尔值
 
@@ -23,15 +23,19 @@
 - **When** 调用 GET /api/auth/check-teacher
 - **Then** 返回 200，isTeacher=false
 
-- **Given** AdminApiKey 未配置
-- **When** 调用 GET /api/auth/check-teacher
-- **Then** 返回 200，isTeacher=false
-
 ### AC-FR-02：获取教师门户配置
 
 - **Given** 任意请求
 - **When** 调用 GET /api/auth/teacher-portal-config
-- **Then** 返回 200，包含 ssoPath 字段
+- **Then** 返回 200，包含 url（teacher portal 公共访问 URL）与 ssoPath 字段
+
+- **Given** TeacherPortal:PublicUrl 已配置
+- **When** 调用 GET /api/auth/teacher-portal-config
+- **Then** url 字段为该公共 URL，前端据此 POST 表单到教师门户
+
+- **Given** TeacherPortal:PublicUrl 未配置
+- **When** 调用 GET /api/auth/teacher-portal-config
+- **Then** url 字段为空字符串，前端回退到相对路径 `/teacher${ssoPath}`
 
 ## 非功能需求
 
