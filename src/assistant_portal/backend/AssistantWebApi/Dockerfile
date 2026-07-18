@@ -8,6 +8,7 @@ COPY src/ruoyu.common/backend/Ruoyu.Study.MistakeReviewBff.Shared/Ruoyu.Study.Mi
 COPY src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/Ruoyu.Study.MistakeUploadBff.Shared.csproj ./src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/
 COPY src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/Ruoyu.Study.PortalAuthBff.Shared.csproj ./src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/
 COPY src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/Ruoyu.Study.MistakeBff.HttpClients.csproj ./src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/
+COPY src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared/Ruoyu.Study.Consul.Shared.csproj ./src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared/
 RUN dotnet restore "src/assistant_portal/backend/AssistantWebApi/AssistantWebApi.csproj"
 
 COPY src/assistant_portal/backend/ ./src/assistant_portal/backend/
@@ -16,6 +17,7 @@ COPY src/ruoyu.common/backend/Ruoyu.Study.MistakeReviewBff.Shared/ ./src/ruoyu.c
 COPY src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/ ./src/ruoyu.common/backend/Ruoyu.Study.MistakeUploadBff.Shared/
 COPY src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/ ./src/ruoyu.common/backend/Ruoyu.Study.PortalAuthBff.Shared/
 COPY src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/ ./src/ruoyu.common/backend/Ruoyu.Study.MistakeBff.HttpClients/
+COPY src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared/ ./src/ruoyu.common/backend/Ruoyu.Study.Consul.Shared/
 RUN dotnet publish "src/assistant_portal/backend/AssistantWebApi/AssistantWebApi.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-restore
 
 # ========== Stage 2: Runtime ==========
