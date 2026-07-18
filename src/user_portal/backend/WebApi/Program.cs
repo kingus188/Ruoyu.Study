@@ -17,6 +17,15 @@ var consulRuntimeState = RuoyuConsulRuntimeState.Instance;
 builder.Configuration.AddRuoyuLokiSink();
 builder.Host.UseRuoyuSerilog("Ruoyu.Study.UserPortal");
 
+var appId = builder.Configuration["IdentityService:AppId"];
+var appSecret = builder.Configuration["IdentityService:AppSecret"];
+if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
+{
+    throw new InvalidOperationException(
+        "IdentityService:AppId and IdentityService:AppSecret must be configured. " +
+        "Register an app in Identity service and set these values before starting.");
+}
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {

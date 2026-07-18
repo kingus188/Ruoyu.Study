@@ -31,6 +31,8 @@
 
 > **AppId/AppSecret 取值**：在 Identity 服务注册一个独立应用后获取，不要复用 teacher_portal 的凭据。`TEACHER_ADMIN_API_KEY` 需与 teacher_portal `start-api.sh` 的 `ADMIN_API_KEY` 一致。
 
+> **启动强制校验**：`Program.cs` 在启动时强校验 `IdentityService:AppId` 和 `IdentityService:AppSecret`，未配置或为空时直接抛 `InvalidOperationException` 拒绝启动（与 teacher_portal 一致），避免"启动成功但 SMS 登录运行时失败"的隐性 bug。
+
 ### 下游服务配置
 
 ```json
