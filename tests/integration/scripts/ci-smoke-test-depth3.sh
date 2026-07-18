@@ -40,7 +40,6 @@ USER_PORTAL_URL="http://ruoyu-user-api:5003"
 TEACHER_PORTAL_URL="http://ruoyu-teacher-api:5004"
 ADMIN_PORTAL_URL="http://ruoyu-admin:5020"
 SMS_BYPASS_CODE="666666"
-ADMIN_API_KEY="ci-admin-key-2026"
 
 # Identity AppId/AppSecret for Gateway API (user search)
 IDENTITY_APP_ID="${IDENTITY_APP_ID:-a6eab9bd87404c0ababc910114d11a62}"
@@ -107,9 +106,11 @@ log "=== CI Smoke Test 深度3：端到端业务联调 ==="
 log ""
 
 # =============================================================================
-# PRE-STEP: Register Teacher Portal callback URL with Identity
-# Ensures Identity can fetch "teacher" role when issuing JWTs during SMS login.
-# This is idempotent — safe to run every time (TTL=-1, never expires).
+# PRE-STEP: Register Teacher Portal + Admin Portal callback URLs with Identity
+# Ensures Identity can fetch "teacher" / "admin" roles when issuing JWTs.
+# Idempotent — safe to run every time (TTL=-1, never expires).
+# Admin Portal callback registration requires admin_portal's AppId/AppSecret,
+# which is passed via ADMIN_PORTAL_APP_ID / ADMIN_PORTAL_APP_SECRET env vars.
 # =============================================================================
 log "[前置] 注册 Teacher Portal 回调 URL（确保 Identity 能注入 teacher 角色）..."
 TEACHER_CALLBACK_URL="${TEACHER_PORTAL_URL}/api/auth/callback"
@@ -121,19 +122,43 @@ REGISTER_RESP=$(curl_in_net -s --max-time 10 \
     -d "{\"callbackUrl\":\"${TEACHER_CALLBACK_URL}\",\"ttlSeconds\":-1}" 2>/dev/null || echo "")
 
 if echo "$REGISTER_RESP" | grep -q '"success":true' 2>/dev/null; then
-    log "  PASS: 回调注册成功（TTL=-1，永不过期）"
+    log "  PASS: Teacher 回调注册成功（TTL=-1，永不过期）"
     PASS=$((PASS + 1))
 else
-    log "  WARNING: 回调注册未确认成功（可能已注册，继续测试）"
+    log "  WARNING: Teacher 回调注册未确认成功（可能已注册，继续测试）"
     log "  Response: $REGISTER_RESP"
+fi
+
+ADMIN_PORTAL_APP_ID="${ADMIN_PORTAL_APP_ID:-}"
+ADMIN_PORTAL_APP_SECRET="${ADMIN_PORTAL_APP_SECRET:-}"
+if [ -n "$ADMIN_PORTAL_APP_ID" ] && [ -n "$ADMIN_PORTAL_APP_SECRET" ]; then
+    log "[前置] 注册 Admin Portal 回调 URL（确保 Identity 能注入 admin 角色）..."
+    ADMIN_CALLBACK_URL="${ADMIN_PORTAL_URL}/api/auth/callback"
+    AREG_RESP=$(curl_in_net -s --max-time 10 \
+        -X POST "${IDENTITY_URL}/api/auth/callback/register" \
+        -H "X-Admin-AppId: ${ADMIN_PORTAL_APP_ID}" \
+        -H "X-Admin-AppSecret: ${ADMIN_PORTAL_APP_SECRET}" \
+        -H "Content-Type: application/json" \
+        -d "{\"callbackUrl\":\"${ADMIN_CALLBACK_URL}\",\"ttlSeconds\":-1}" 2>/dev/null || echo "")
+    if echo "$AREG_RESP" | grep -q '"success":true' 2>/dev/null; then
+        log "  PASS: Admin 回调注册成功（TTL=-1，永不过期）"
+        PASS=$((PASS + 1))
+    else
+        log "  WARNING: Admin 回调注册未确认成功（可能已注册；需配置 AdminPortal:AdminUserIds 以注入 admin 角色）"
+        log "  Response: $AREG_RESP"
+    fi
+else
+    log "[前置] 跳过 Admin Portal 回调注册（未配置 ADMIN_PORTAL_APP_ID/SECRET）"
 fi
 log ""
 
 # =============================================================================
-# STEP 1: Identity Admin Session Login (cookie-based)
+# STEP 1: Identity Admin Session Login (cookie-based) + Admin JWT (password grant)
+# The cookie is used for Identity admin APIs (create users); the JWT is used for
+# portal admin APIs (role:admin) which no longer accept the static X-Admin-Key.
 # =============================================================================
 STEP=$((STEP + 1))
-log "[步骤 $STEP] Identity Admin 登录（cookie 认证）..."
+log "[步骤 $STEP] Identity Admin 登录（cookie 认证 + password grant JWT）..."
 
 LOGIN_HEADERS=$(curl_in_net -s -D - -o /dev/null --max-time 10 \
     -X POST "${IDENTITY_URL}/api/admin/session/login" \
@@ -144,12 +169,33 @@ ADMIN_COOKIE=$(echo "$LOGIN_HEADERS" | grep -i "^Set-Cookie:" | head -1 | sed 's
 
 if [ -n "$ADMIN_COOKIE" ]; then
     log "  PASS: 获取 Admin Session Cookie"
-    PASS=$((PASS + 1))
 else
     log "  FAIL: 未获取到 Cookie（登录失败）"
     log "  Headers: $LOGIN_HEADERS"
     FAIL=$((FAIL + 1))
     exit 1
+fi
+
+# Password grant: admin user + admin_portal AppId -> Identity triggers admin callback
+# and returns a JWT carrying role:admin.
+ADMIN_TOKEN=""
+if [ -n "$ADMIN_PORTAL_APP_ID" ] && [ -n "$ADMIN_PORTAL_APP_SECRET" ]; then
+    TOKEN_RESP=$(curl_in_net -s --max-time 10 \
+        -X POST "${IDENTITY_URL}/api/auth/token" \
+        -H "Content-Type: application/json" \
+        -H "X-Admin-AppId: ${ADMIN_PORTAL_APP_ID}" \
+        -H "X-Admin-AppSecret: ${ADMIN_PORTAL_APP_SECRET}" \
+        -d '{"grant_type":"password","username":"admin","password":"Qwer1234"}' 2>/dev/null || echo "")
+    ADMIN_TOKEN=$(json_get "$TOKEN_RESP" "accessToken")
+    if [ -n "$ADMIN_TOKEN" ]; then
+        log "  PASS: 获取 Admin JWT（role:admin，通过 admin_portal callback 注入）"
+        PASS=$((PASS + 1))
+    else
+        log "  WARNING: 未获取到 Admin JWT（admin_portal callback 可能未注册，或 AdminUserIds 未配置）"
+        log "  Response: $TOKEN_RESP"
+    fi
+else
+    log "  INFO: 跳过 Admin JWT 获取（未配置 ADMIN_PORTAL_APP_ID/SECRET）"
 fi
 
 # =============================================================================
@@ -278,20 +324,27 @@ fi
 # =============================================================================
 # STEP 5: Register teacher in Teacher Portal (idempotent)
 # Subject must match UploadPollingWorker default (Subject=1 Chinese)
+# Uses Admin JWT (Bearer) — the static X-Admin-Key header is no longer accepted
+# by teacher_portal/assistant_portal admin endpoints ([Authorize(Roles="admin")]).
 # =============================================================================
 STEP=$((STEP + 1))
-log "[步骤 $STEP] 注册教师（Teacher Portal admin API, subject=$SUBJECT）..."
+log "[步骤 $STEP] 注册教师（Teacher Portal admin API via Admin JWT, subject=$SUBJECT）..."
+
+if [ -z "$ADMIN_TOKEN" ]; then
+    log "  SKIP: 无 Admin JWT（admin_portal callback 未注册或配置不完整），跳过教师注册"
+    exit 1
+fi
 
 REGISTER_RESP=$(curl_in_net -s --max-time 10 \
     -X POST "${TEACHER_PORTAL_URL}/api/admin/teachers/by-user" \
     -H "Content-Type: application/json" \
-    -H "X-Admin-Key: ${ADMIN_API_KEY}" \
+    -H "Authorization: Bearer ${ADMIN_TOKEN}" \
     -d "{\"userId\":\"${TEACHER_ACCOUNT_ID}\",\"phone\":\"${TEACHER_PHONE}\",\"subjects\":[${SUBJECT}],\"username\":\"${TEACHER_NAME}\"}" 2>/dev/null || echo "")
 
 REGISTER_CODE=$(curl_in_net -s -o /dev/null -w "%{http_code}" --max-time 10 \
     -X POST "${TEACHER_PORTAL_URL}/api/admin/teachers/by-user" \
     -H "Content-Type: application/json" \
-    -H "X-Admin-Key: ${ADMIN_API_KEY}" \
+    -H "Authorization: Bearer ${ADMIN_TOKEN}" \
     -d "{\"userId\":\"${TEACHER_ACCOUNT_ID}\",\"phone\":\"${TEACHER_PHONE}\",\"subjects\":[${SUBJECT}],\"username\":\"${TEACHER_NAME}\"}" 2>/dev/null || echo 000)
 
 # 200 = created/updated, 400 = already exists (idempotent)
