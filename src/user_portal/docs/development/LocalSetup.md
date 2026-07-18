@@ -28,7 +28,8 @@ dotnet restore
 | IdentityService:Authority | http://localhost:5002 | Identity Service HTTP 认证地址 |
 | StudentService:Url | http://localhost:5005 | Student Service HTTP 地址 |
 | MistakeService:Url | http://localhost:5007 | Mistake Service HTTP 地址 |
-| TeacherPortal:Url | http://localhost:5004 | Teacher Portal 内部地址 |
+| TeacherPortal:Url | http://localhost:5004 | Teacher Portal 内部地址（后端服务间调用） |
+| TeacherPortal:PublicUrl | (空) | Teacher Portal 公开 URL；本地开发留空，前端走 vite 代理 `/teacher` |
 | TeacherPortal:AdminApiKey | (空) | 为空时 check-teacher 返回 false |
 | Cors:AllowedOrigins | localhost:5173, 5174 | 允许的前端源 |
 

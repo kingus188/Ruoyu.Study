@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using FluentAssertions;
+using Microsoft.AspNetCore.Hosting;
 using Moq;
 using Moq.Protected;
 using Ruoyu.Study.MistakeBff.HttpClients;
@@ -344,13 +345,34 @@ public class AuthControllerTests : TestBase
     [Fact]
     public async Task GetTeacherPortalConfig_ReturnsConfig()
     {
-        // Arrange
+        // Arrange — set TeacherPortal:PublicUrl to simulate production config
+        var factory = new CustomWebApplicationFactory()
+            .WithWebHostBuilder(b => b.UseSetting("TeacherPortal:PublicUrl", "https://test-teacher.example.com"));
+
+        // Act
+        using var client = factory.CreateClient();
+        var response = await client.GetAsync("/api/auth/teacher-portal-config");
+
+        // Assert — url must come from TeacherPortal:PublicUrl (not hardcoded "" and not
+        // the internal TeacherPortal:Url), so the frontend can build a cross-origin form POST
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        var url = result.GetProperty("url").GetString();
+        url.Should().Be("https://test-teacher.example.com");
+        result.GetProperty("ssoPath").GetString().Should().Be("/api/auth/sso");
+    }
+
+    [Fact]
+    public async Task GetTeacherPortalConfig_WithEmptyPublicUrl_ReturnsEmptyUrl()
+    {
+        // Arrange — PublicUrl unset (default state) simulates local dev (vite proxy mode)
         // Act
         var response = await Client.GetAsync("/api/auth/teacher-portal-config");
 
-        // Assert
+        // Assert — url is empty (frontend will fall back to relative "/teacher{ ssoPath }")
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        result.GetProperty("url").GetString().Should().BeEmpty();
         result.GetProperty("ssoPath").GetString().Should().NotBeNullOrEmpty();
     }
 }

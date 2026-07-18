@@ -14,9 +14,15 @@
 
 ### UT-02 GetTeacherPortalConfig_ReturnsConfig
 
-- **Given** 任意请求（无需认证）
+- **Given** 任意请求（无需认证），`TeacherPortal:PublicUrl` 配置非空
 - **When** 调用 GET /api/auth/teacher-portal-config
-- **Then** 返回 200，ssoPath 非空
+- **Then** 返回 200，`url` 字段等于 `TeacherPortal:PublicUrl` 配置值（非空），`ssoPath` 非空
+
+### UT-02a GetTeacherPortalConfig_WithEmptyPublicUrl_ReturnsEmptyUrl
+
+- **Given** 任意请求（无需认证），`TeacherPortal:PublicUrl` 配置为空或未设置
+- **When** 调用 GET /api/auth/teacher-portal-config
+- **Then** 返回 200，`url` 字段为空字符串（前端将退化为相对路径模式，仅适用于开发环境），`ssoPath` 非空
 
 ## 遗漏的测试场景
 

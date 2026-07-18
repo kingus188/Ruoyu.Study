@@ -48,11 +48,16 @@
   },
   "TeacherPortal": {
     "Url": "http://ruoyu-teacher-portal-api:5004",
-    "AdminApiKey": "",
+    "PublicUrl": "https://ry.zhoufan.asia",
     "SsoPath": "/api/auth/sso"
   }
 }
 ```
+
+> **`TeacherPortal:Url` vs `TeacherPortal:PublicUrl`**：
+> - `Url`：user_portal 后端 → teacher_portal 后端的服务间 HTTP 调用地址（如 `CheckTeacher`），使用 docker 网络内部主机名。
+> - `PublicUrl`：返回给前端用于跨源 SSO 表单 POST 的公开 URL（如 `https://ry.zhoufan.asia`）。生产环境必须配置，否则前端将退化为相对路径模式导致 SSO 失败（详见 `docs/modules/Auth/TeacherCheck/03-DESIGN.md`）。
+> - 两者必须分开配置，不能混用。`PublicUrl` 不应以 `/` 结尾，`SsoPath` 必须以 `/` 开头，前端构造的 SSO URL 是 `${PublicUrl}${SsoPath}`。
 
 ## 健康检�?
 
