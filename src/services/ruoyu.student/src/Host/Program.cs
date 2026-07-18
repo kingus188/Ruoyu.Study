@@ -121,7 +121,6 @@ app.Logger.LogInformation(
     StartupDiagnosticsFormatter.SummarizeValue(builder.Configuration["Database:Name"]));
 app.Logger.LogInformation("OSS: {OssType}", useLocalOss ? "local" : $"{ossOptions.Endpoint}/{ossOptions.BucketName}");
 
-app.Logger.LogInformation("VL Analyzer: Moved to Mistake service (Student uses simple classification only)");
 app.Logger.LogInformation("ImageClassificationWorker: Enabled={Enabled}", isPostgreSql);
 app.Logger.LogInformation("FingerprintCleanupWorker: Enabled={Enabled}", isPostgreSql);
 
