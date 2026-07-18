@@ -297,20 +297,37 @@ export function useAuth() {
 
     const baseUrl = teacherPortalUrl.value
     const ssoPath = teacherPortalSsoPath.value
+    // Path prefix of teacher_portal under the shared domain. Used to build both the
+    // form action URL (same-origin mode) and the redirectUrl field below.
+    const pathPrefix = '/teacher'
     const teacherPortalSsoUrl = baseUrl
       ? `${baseUrl.replace(/\/$/, '')}${ssoPath}`
-      : `/teacher${ssoPath}`
+      : `${pathPrefix}${ssoPath}`
+
+    // redirectUrl tells the SSO endpoint where the browser should navigate after
+    // localStorage is populated. Same-origin mode → target portal's sub-path
+    // (/teacher/); cross-origin mode → target portal's root (/). Passing this in the
+    // form eliminates the need for the reverse proxy to set X-Forwarded-Prefix, which
+    // is unreliable under multi-layer proxies (outer host nginx may bypass the inner
+    // container nginx where the header would be set).
+    const redirectUrl = baseUrl ? '/' : `${pathPrefix}/`
 
     const form = document.createElement('form')
     form.method = 'POST'
     form.action = teacherPortalSsoUrl
     form.style.display = 'none'
 
-    const input = document.createElement('input')
-    input.type = 'hidden'
-    input.name = 'refreshToken'
-    input.value = refreshToken
-    form.appendChild(input)
+    const tokenInput = document.createElement('input')
+    tokenInput.type = 'hidden'
+    tokenInput.name = 'refreshToken'
+    tokenInput.value = refreshToken
+    form.appendChild(tokenInput)
+
+    const redirectInput = document.createElement('input')
+    redirectInput.type = 'hidden'
+    redirectInput.name = 'redirectUrl'
+    redirectInput.value = redirectUrl
+    form.appendChild(redirectInput)
 
     document.body.appendChild(form)
     form.submit()

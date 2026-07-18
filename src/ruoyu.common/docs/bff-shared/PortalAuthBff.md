@@ -237,18 +237,25 @@ public class EnumOptionsSettings
 2. **前端构造相对路径表单 POST**：
    - `form.action = /teacher${ssoPath}`（相对路径），`form.method = 'POST'`，hidden input `refreshToken`。
    - `form.submit()` 触发浏览器导航，URL 解析为 `${当前origin}/teacher${ssoPath}`。
-3. **外层反向代理要求**：生产环境的反向代理（如 nginx）必须把 `/teacher/` 前缀路由到 teacher_portal 后端（去掉 `/teacher` 前缀后转发），`/assistant/` 前缀路由到 assistant_portal 后端。
+3. **前端必须传递 `redirectUrl` 隐藏字段**：
+   - 前端在表单中追加 hidden input `redirectUrl`，值由前端根据路径前缀推导：
+     - 同域相对路径模式（`url=""`）：`redirectUrl = /teacher/`（或 `/assistant/`），即表单 action 路径前缀 + `/`。
+     - 跨域绝对 URL 模式（`url` 非空）：`redirectUrl = /`（目标 Portal 部署在根路径）。
+   - 该字段让后端无需依赖反向代理 header 即可知道浏览器应跳转到的目标 Portal 前端基路径。
+4. **外层反向代理要求**：生产环境的反向代理（如 nginx）必须把 `/teacher/` 前缀路由到 teacher_portal 后端（去掉 `/teacher` 前缀后转发），`/assistant/` 前缀路由到 assistant_portal 后端。
 
 ### 服务方契约（teacher_portal / assistant_portal SSO 端点）
 
 1. **响应 HTML 在当前源执行**：`localStorage.setItem` 的 key 前缀（如 `teacher` / `assistant`）必须与目标 Portal 前端读取的 key 前缀一致。由于同域同源，写入的 token 可被目标 Portal 前端读取。
-2. **`redirectUrl` 解析**：`ResolveFrontendBasePath` 通过反向代理设置的 `X-Forwarded-Prefix` 请求头推导前端基路径。
-   - 反向代理在 `/teacher/api/` 或 `/assistant/api/` location 块中必须设置 `proxy_set_header X-Forwarded-Prefix /teacher;`（或 `/assistant`），告诉后端浏览器原始导航的路径前缀。
-   - 例：`X-Forwarded-Prefix: /teacher` → `redirectUrl = /teacher/`。
-   - 例：头缺失或为空 → `redirectUrl = /`（无前缀，部署在根路径）。
-   - **不依赖任何后端配置**：换路径部署只需改 nginx location 块和 `X-Forwarded-Prefix` 值，后端无需配置 `Deployment:BasePath`。
+2. **`redirectUrl` 解析（`ResolveFrontendBasePath`）**：按以下优先级推导前端基路径：
+   1. **优先读 form data 中的 `redirectUrl` 字段**：前端在表单中显式传递，最可靠，不依赖任何代理配置。后端取该值并规范化（去末尾 `/`，再补一个 `/`），例如 `/teacher` 或 `/teacher/` → `/teacher/`。
+   2. **fallback 到 `X-Forwarded-Prefix` 请求头**：仅当 form data 未传 `redirectUrl` 时使用，保留兼容性。反向代理在 `/teacher/api/` location 块中可设置 `proxy_set_header X-Forwarded-Prefix /teacher;`。
+   3. **都没有 → 返回 `/`**：表示目标 Portal 部署在根路径。
+   - **不依赖任何后端配置**：换路径部署只需前端改路径前缀（已在 action URL 中体现），后端无需配置 `Deployment:BasePath`。
    - 不再使用 Referer 头（Referer 来自发起方 Portal 的页面 URL，不含目标 Portal 的路径前缀，会误导）。
 3. **失败重定向**：`sso=failed` / `sso=no_permission` / `sso=error` 三种失败状态同样重定向到 `frontendBasePath?{status}`，由目标 Portal 前端读取 query 参数并显示错误提示。
+
+> **设计说明**：早期方案仅依赖 `X-Forwarded-Prefix` 请求头，但生产部署中存在多层反向代理（外层 host nginx + 容器内 nginx），外层代理可能直接路由 `/teacher/api/` 到后端，绕过容器内 nginx 的 `proxy_set_header`，导致 header 丢失。改用前端在表单中显式传递 `redirectUrl` 字段，彻底消除对代理配置的依赖，是更优雅可靠的方案。
 
 ## 执行顺序
 

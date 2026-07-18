@@ -209,33 +209,66 @@ public abstract class PortalSsoControllerBase : ControllerBase
     }
 
     /// <summary>
-    /// Resolves the frontend base path for SSO redirects by inspecting the
-    /// <c>X-Forwarded-Prefix</c> header set by the reverse proxy.
+    /// Resolves the frontend base path for SSO redirects. Resolution order:
     ///
-    /// Why X-Forwarded-Prefix (not Referer / config / Request.Path): the SSO form POST is
-    /// submitted from the SOURCE portal's page (user_portal), so the Referer header carries
-    /// the source portal's URL — which has NO knowledge of the target portal's path prefix
-    /// (e.g. /teacher/). The reverse proxy (nginx) knows the prefix (it's the location
-    /// block that matched), and forwards it via the standard <c>X-Forwarded-Prefix</c>
-    /// header. Using this header makes the redirect URL auto-adapt to any deployment path
-    /// prefix without any per-deployment backend config.
+    /// 1. <c>redirectUrl</c> form field — the frontend explicitly passes the target portal's
+    ///    base path (e.g. <c>/teacher/</c>) as a hidden input. This is the most reliable
+    ///    source because the frontend already knows the path prefix it used to build the
+    ///    form action URL, and it does NOT depend on any reverse-proxy header being set.
+    ///    Production deployments often have multi-layer proxies (outer host nginx + inner
+    ///    container nginx); the outer proxy may route <c>/teacher/api/</c> directly to the
+    ///    backend, bypassing the inner nginx where <c>X-Forwarded-Prefix</c> would be set.
+    ///    Passing the value in form data eliminates that dependency entirely.
+    /// 2. <c>X-Forwarded-Prefix</c> header — kept as a fallback for backward compatibility
+    ///    with deployments that already set this header. The reverse proxy may set it in
+    ///    its <c>/teacher/api/</c> location block, e.g.
+    ///    <code>
+    ///    location /teacher/api/ {
+    ///        proxy_pass http://api_backend/api/;
+    ///        proxy_set_header X-Forwarded-Prefix /teacher;
+    ///    }
+    ///    </code>
+    /// 3. Neither present → returns <c>/</c> (target portal deployed at root path).
     ///
-    /// The reverse proxy must set this header in its <c>/teacher/api/</c> (or
-    /// <c>/assistant/api/</c>) location block, e.g.:
-    /// <code>
-    /// location /teacher/api/ {
-    ///     proxy_pass http://api_backend/api/;
-    ///     proxy_set_header X-Forwarded-Prefix /teacher;
-    /// }
-    /// </code>
+    /// The returned value is always normalized to end with a single trailing slash, e.g.
+    /// <c>/teacher</c> or <c>/teacher/</c> → <c>/teacher/</c>.
     ///
-    /// Examples:
-    ///   X-Forwarded-Prefix: /teacher  → /teacher/
-    ///   (header absent or empty)     → /           (no prefix, deployed at root)
+    /// Why not Referer / config / Request.Path: the SSO form POST is submitted from the
+    /// SOURCE portal's page (user_portal), so the Referer header carries the source
+    /// portal's URL — which has NO knowledge of the target portal's path prefix. The
+    /// reverse proxy's <c>proxy_pass</c> strips the location prefix, so Request.Path is
+    /// <c>/api/auth/sso</c> with no trace of <c>/teacher</c>. A per-deployment backend
+    /// config (e.g. <c>Deployment:BasePath</c>) would require reconfiguration when the
+    /// path prefix changes, defeating the goal of zero-config redeployment.
     /// </summary>
     private string ResolveFrontendBasePath()
     {
+        // Priority 1: explicit redirectUrl form field (set by the frontend).
+        var formRedirectUrl = HttpContext.Request.Form["redirectUrl"].ToString();
+        if (!string.IsNullOrWhiteSpace(formRedirectUrl))
+        {
+            return NormalizeBasePath(formRedirectUrl);
+        }
+
+        // Priority 2: X-Forwarded-Prefix header (set by the reverse proxy, optional).
         var forwardedPrefix = HttpContext.Request.Headers["X-Forwarded-Prefix"].ToString();
-        return forwardedPrefix.TrimEnd('/') + "/";
+        if (!string.IsNullOrWhiteSpace(forwardedPrefix))
+        {
+            return NormalizeBasePath(forwardedPrefix);
+        }
+
+        // Priority 3: no prefix information available — assume root deployment.
+        return "/";
+    }
+
+    /// <summary>
+    /// Normalizes a path prefix to a base path ending with exactly one trailing slash.
+    /// Examples: "/teacher" → "/teacher/", "/teacher/" → "/teacher/", "/" → "/",
+    /// "" → "/".
+    /// </summary>
+    private static string NormalizeBasePath(string value)
+    {
+        var trimmed = value.TrimEnd('/');
+        return trimmed.Length == 0 ? "/" : trimmed + "/";
     }
 }

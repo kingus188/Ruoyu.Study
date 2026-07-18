@@ -171,8 +171,9 @@ public class PortalSsoControllerBaseTests : TestBase
     [Fact]
     public async Task Sso_WithNoPathPrefix_ReturnsRootRedirectUrl()
     {
-        // Arrange — request path has NO prefix (e.g. /api/auth/sso). ResolveFrontendBasePath
-        // should return "/" so the browser redirects to the portal's root page.
+        // Arrange — request has NO prefix info (no form redirectUrl, no X-Forwarded-Prefix
+        // header). ResolveFrontendBasePath should return "/" so the browser redirects to
+        // the portal's root page.
         SetupIdentityHttpSuccess(new IdentityTokenResponse
         {
             Success = true,
@@ -198,11 +199,9 @@ public class PortalSsoControllerBaseTests : TestBase
     [Fact]
     public async Task Sso_WithPathPrefix_ReturnsPrefixedRedirectUrl()
     {
-        // Arrange — simulates production nginx forwarding /teacher/api/auth/sso to backend
-        // /api/auth/sso with X-Forwarded-Prefix: /teacher header.
-        // ResolveFrontendBasePath reads the header and returns "/teacher/" so the browser
-        // redirects to the portal's sub-path page (NOT the source portal's root).
-        // This is the core fix for cross-portal SSO under same-domain sub-path deployment.
+        // Arrange — simulates a deployment where the reverse proxy sets X-Forwarded-Prefix
+        // (legacy / fallback path). ResolveFrontendBasePath reads the header and returns
+        // "/teacher/" so the browser redirects to the portal's sub-path page.
         SetupIdentityHttpSuccess(new IdentityTokenResponse
         {
             Success = true,
@@ -225,6 +224,97 @@ public class PortalSsoControllerBaseTests : TestBase
         var response = await Client.SendAsync(request);
 
         // Assert — redirectUrl should be "/teacher/" (preserves the prefix, adds trailing slash)
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("\"redirectUrl\":\"/teacher/\"");
+    }
+
+    [Fact]
+    public async Task Sso_WithRedirectUrlFormField_ReturnsRedirectUrlFromForm()
+    {
+        // Arrange — the frontend passes redirectUrl as a hidden form field (the primary
+        // production path, NOT relying on any reverse-proxy header). ResolveFrontendBasePath
+        // reads the form field and returns "/teacher/".
+        SetupIdentityHttpSuccess(new IdentityTokenResponse
+        {
+            Success = true,
+            AccessToken = "access-token",
+            RefreshToken = "refresh-token",
+            UserInfo = new IdentityUserInfo { UserId = "u1", Roles = ["testrole"] }
+        });
+
+        var content = new FormUrlEncodedContent(new[]
+        {
+            new KeyValuePair<string, string>("refreshToken", "rt-abc"),
+            new KeyValuePair<string, string>("redirectUrl", "/teacher/")
+        });
+
+        // Act
+        var response = await Client.PostAsync("/api/auth/sso", content);
+
+        // Assert — redirectUrl should be "/teacher/" (from form field, no header needed)
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("\"redirectUrl\":\"/teacher/\"");
+    }
+
+    [Fact]
+    public async Task Sso_WithRedirectUrlFormField_TakesPrecedenceOverHeader()
+    {
+        // Arrange — both form field and X-Forwarded-Prefix header are present but disagree.
+        // The form field must win (it's the explicit, frontend-supplied value).
+        SetupIdentityHttpSuccess(new IdentityTokenResponse
+        {
+            Success = true,
+            AccessToken = "access-token",
+            RefreshToken = "refresh-token",
+            UserInfo = new IdentityUserInfo { UserId = "u1", Roles = ["testrole"] }
+        });
+
+        var content = new FormUrlEncodedContent(new[]
+        {
+            new KeyValuePair<string, string>("refreshToken", "rt-abc"),
+            new KeyValuePair<string, string>("redirectUrl", "/teacher/")
+        });
+
+        // Act — send request with CONFLICTING X-Forwarded-Prefix header
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/sso")
+        {
+            Content = content
+        };
+        request.Headers.Add("X-Forwarded-Prefix", "/assistant");
+        var response = await Client.SendAsync(request);
+
+        // Assert — redirectUrl should be "/teacher/" (from form field, NOT "/assistant/" from header)
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("\"redirectUrl\":\"/teacher/\"");
+        body.Should().NotContain("\"redirectUrl\":\"/assistant/\"");
+    }
+
+    [Fact]
+    public async Task Sso_WithRedirectUrlFormField_NormalizesTrailingSlash()
+    {
+        // Arrange — frontend passes redirectUrl WITHOUT trailing slash (e.g. "/teacher").
+        // NormalizeBasePath should add the trailing slash → "/teacher/".
+        SetupIdentityHttpSuccess(new IdentityTokenResponse
+        {
+            Success = true,
+            AccessToken = "access-token",
+            RefreshToken = "refresh-token",
+            UserInfo = new IdentityUserInfo { UserId = "u1", Roles = ["testrole"] }
+        });
+
+        var content = new FormUrlEncodedContent(new[]
+        {
+            new KeyValuePair<string, string>("refreshToken", "rt-abc"),
+            new KeyValuePair<string, string>("redirectUrl", "/teacher")
+        });
+
+        // Act
+        var response = await Client.PostAsync("/api/auth/sso", content);
+
+        // Assert — redirectUrl should be normalized to "/teacher/" (with trailing slash)
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadAsStringAsync();
         body.Should().Contain("\"redirectUrl\":\"/teacher/\"");
