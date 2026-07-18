@@ -249,13 +249,13 @@ public class EnumOptionsSettings
 1. **响应 HTML 在当前源执行**：`localStorage.setItem` 的 key 前缀（如 `teacher` / `assistant`）必须与目标 Portal 前端读取的 key 前缀一致。由于同域同源，写入的 token 可被目标 Portal 前端读取。
 2. **`redirectUrl` 解析（`ResolveFrontendBasePath`）**：按以下优先级推导前端基路径：
    1. **优先读 form data 中的 `redirectUrl` 字段**：前端在表单中显式传递，最可靠，不依赖任何代理配置。后端取该值并规范化（去末尾 `/`，再补一个 `/`），例如 `/teacher` 或 `/teacher/` → `/teacher/`。
-   2. **fallback 到 `X-Forwarded-Prefix` 请求头**：仅当 form data 未传 `redirectUrl` 时使用，保留兼容性。反向代理在 `/teacher/api/` location 块中可设置 `proxy_set_header X-Forwarded-Prefix /teacher;`。
+   2. **fallback 到 `X-Forwarded-Prefix` 请求头**：仅当 form data 未传 `redirectUrl` 时使用，保留作为向后兼容的兜底。**生产 nginx 不需要主动配置此 header**（多层反向代理下不可靠，外层代理可能绕过容器内 nginx 的 `proxy_set_header`）。
    3. **都没有 → 返回 `/`**：表示目标 Portal 部署在根路径。
    - **不依赖任何后端配置**：换路径部署只需前端改路径前缀（已在 action URL 中体现），后端无需配置 `Deployment:BasePath`。
    - 不再使用 Referer 头（Referer 来自发起方 Portal 的页面 URL，不含目标 Portal 的路径前缀，会误导）。
 3. **失败重定向**：`sso=failed` / `sso=no_permission` / `sso=error` 三种失败状态同样重定向到 `frontendBasePath?{status}`，由目标 Portal 前端读取 query 参数并显示错误提示。
 
-> **设计说明**：早期方案仅依赖 `X-Forwarded-Prefix` 请求头，但生产部署中存在多层反向代理（外层 host nginx + 容器内 nginx），外层代理可能直接路由 `/teacher/api/` 到后端，绕过容器内 nginx 的 `proxy_set_header`，导致 header 丢失。改用前端在表单中显式传递 `redirectUrl` 字段，彻底消除对代理配置的依赖，是更优雅可靠的方案。
+> **设计说明**：早期方案依赖 nginx 在 `/teacher/api/` location 块中设置 `proxy_set_header X-Forwarded-Prefix /teacher;`，但生产部署中存在多层反向代理（外层 host nginx + 容器内 nginx），外层代理直接路由 `/teacher/api/` 到后端时，会绕过容器内 nginx 的 `proxy_set_header`，导致 header 丢失。现改为前端在表单中显式传递 `redirectUrl` 字段作为主路径，**nginx 不再需要配置 `X-Forwarded-Prefix`**；后端保留该 header 解析仅作为兜底，不影响主流程。
 
 ## 执行顺序
 
