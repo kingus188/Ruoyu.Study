@@ -358,7 +358,6 @@ docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \
 
 - Vocabulary 的 `GetWordsAsync` 未实现，返回空列表
 - Student 大文件去重（>50MB）可能有静默错误，测试文件保持 <50MB
-- Mistake start.sh 残留空 `Endpoints__Grpc` 环境变量，不影响运行
 
 ---
 

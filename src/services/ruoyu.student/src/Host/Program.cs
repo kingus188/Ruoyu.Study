@@ -22,7 +22,9 @@ builder.Host.UseRuoyuSerilog("Ruoyu.Study.Student");
 var consulOptions = RuoyuConsulOptions.Bind(builder.Configuration);
 var consulRuntimeState = RuoyuConsulRuntimeState.Instance;
 
-var httpPort = builder.Configuration.GetValue<int?>("Endpoints:Http") ?? 5005;
+// HTTP listen port is hardcoded to 5005 (not configurable via Endpoints:Http).
+// host port mapping is controlled by start.sh: -p ${Port}:5005.
+const int httpPort = 5005;
 
 builder.WebHost.ConfigureKestrel(options =>
 {

@@ -16,8 +16,8 @@
 | D4 | Identity 纯 HTTP + admin bootstrap | ✅ 确认 | admin/Qwer1234 登录成功 |
 | D5 | Student/Mistake/Homework gRPC→HTTP 迁移 | ✅ 确认 | 三服务 HTTP 均响应 |
 | D6 | BFF start.sh 残留 gRPC 地址引用 | ⚠️ 触发 | **实际触发 N2**，见下表 |
-| D7 | Mistake/QuestionBank 端口冲突（均 5007） | ✅ 无冲突 | 无 -p 映射，通过容器名区分 |
-| D8 | Mistake start.sh 残留空 `Endpoints__Grpc` | ✅ 无影响 | 不影响运行 |
+| D7 | Mistake/QuestionBank 端口冲突（均 5007） | ✅ 无冲突 | mistake 已加 `-p ${Port}:5007` 映射，QuestionBank 通过容器名区分 |
+| D8 | Mistake start.sh 残留空 `Endpoints__Grpc` | ✅ 已修复 | 2026-07-18 移除 `Endpoints__Grpc` 和 `Endpoints__Http` 环境变量，HTTP 端口固定为 5007（`Program.cs` 硬编码） |
 | D9 | Vocabulary GetWordsAsync 未实现 | 未测 | 不在冒烟范围 |
 
 ---

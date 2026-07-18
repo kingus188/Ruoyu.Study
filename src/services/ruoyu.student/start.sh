@@ -5,7 +5,9 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 IMAGE_NAME="ruoyu.study.student:20260501"
 CONTAINER_NAME="ruoyu-student"
 NETWORK_NAME="ruoyu-net"
-HTTP_PORT="5005"
+# HTTP listen port is hardcoded to 5005 inside the container (Program.cs).
+# Port is the host port mapped to the container's 5005.
+Port="5005"
 
 CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR:-host.docker.internal:8500}"
 CONSUL_TOKEN="${CONSUL_TOKEN:-}"
@@ -27,10 +29,10 @@ docker run -d \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
   --add-host=host.docker.internal:host-gateway \
+  -p "${Port}:5005" \
   -e TZ=Asia/Shanghai \
   -e CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR}" \
   -e CONSUL_TOKEN="${CONSUL_TOKEN}" \
-  -e Endpoints__Http="${HTTP_PORT}" \
   -e Database__Name="${DB_NAME}" \
   "$IMAGE_NAME"
 

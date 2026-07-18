@@ -128,9 +128,9 @@
    - `src/assistant_portal/start-api.sh` 引用 `MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"` 和 `STUDENT_GRPC_ADDR="ruoyu-student:5005"`
    - 这些 BFF 门户可能需要代码层适配才能调用已迁移的下游服务，**遇到调用失败时优先排查此点**
 
-7. **Mistake 与 QuestionBank 端口冲突**：两者容器内都监听 5007。由于都没有 `-p` 映射到宿主机，容器间通过容器名访问不冲突（`ruoyu-mistake:5007` vs `ruoyu-questionbank:5007`）。但若尝试手动加 `-p` 映射会冲突。
+7. **Mistake 与 QuestionBank 端口冲突**：两者容器内都监听 5007。mistake 通过 `-p ${Port}:5007` 映射到 host 端口（默认 5007），QuestionBank 无 `-p` 映射，容器间通过容器名访问不冲突（`ruoyu-mistake:5007` vs `ruoyu-questionbank:5007`）。
 
-8. **Mistake start.sh 残留**：`src/services/ruoyu.mistake/start.sh` 有一行 `-e Endpoints__Grpc="${GRPC_PORT}"`，但 `GRPC_PORT` 变量未定义，会传空值。属已知遗留，不影响 HTTP 服务运行。
+8. **Mistake start.sh 端口配置**：`src/services/ruoyu.mistake/start.sh` 已于 2026-07-18 移除 `Endpoints__Grpc` 和 `Endpoints__Http` 环境变量。HTTP 监听端口固定为 5007（`Program.cs` 硬编码），host 端口映射通过 `Port` 变量控制（`-p ${Port}:5007`）。
 
 9. **已知限制（不作为 bug 上报）**：
    - Vocabulary 的 `GetWordsAsync` 未实现，返回空列表

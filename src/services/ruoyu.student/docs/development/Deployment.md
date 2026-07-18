@@ -9,7 +9,9 @@
 
 ### 配置加载策略
 
-Student 服务采用 Consul KV 作为共享基础设施配置源，与 DocLibrary / Homework 服务保持一致。启动时通过 `AddRuoyuConsulConfiguration` 从 Consul 加载 PostgreSQL 连接信息、OSS 配置等共享参数；`start.sh` 仅传递 Consul 地址和服务标识（数据库名、端口），不再硬编码连接串或凭证。
+Student 服务采用 Consul KV 作为共享基础设施配置源，与 DocLibrary / Homework 服务保持一致。启动时通过 `AddRuoyuConsulConfiguration` 从 Consul 加载 PostgreSQL 连接信息、OSS 配置等共享参数；`start.sh` 仅传递 Consul 地址和服务标识（数据库名），不再硬编码连接串或凭证。
+
+> **HTTP 监听端口固定为 5005**：硬编码在 `Program.cs` 的 `ConfigureKestrel` 中，不通过配置键 `Endpoints:Http` 读取，启动脚本也不再注入 `Endpoints__Http` 环境变量。host 端口映射通过 `start.sh` 的 `Port` 变量控制（`-p ${Port}:5005`）。
 
 启动顺序：
 1. 从 `appsettings.json` 读取 Consul 连接参数（Host/Port/Token 等）
@@ -52,16 +54,18 @@ Student 服务采用 Consul KV 作为共享基础设施配置源，与 DocLibrar
 
 | 配置键 | 说明 | 来源 |
 |--------|------|------|
-| `Endpoints:Http` | HTTP 端口（默认 5005） | 环境变量 / appsettings.json |
 | `Database:Name` | 数据库名（`ruoyu_study_student`） | 环境变量 / appsettings.json |
 | `ConnectionStrings:StudentDb` | 连接串兜底（开发环境 SQLite） | appsettings.json |
 | `FingerprintCleanup` | 指纹清理配置 | appsettings.json |
+
+> HTTP 监听端口固定为 5005，不再通过 `Endpoints:Http` 配置。
 
 ### 服务端口
 
 | 端口 | 协议 | 用途 |
 |------|------|------|
-| 5005 | HTTP | 学生服务唯一端口（32 个 HTTP 端点，gRPC 已下线） |
+| 5005（容器内固定） | HTTP | 学生服务唯一端口（32 个 HTTP 端点，gRPC 已下线） |
+| host 映射端口 | — | host 访问容器服务的映射端口（`start.sh` 的 `Port` 变量，`-p ${Port}:5005`） |
 
 > 协议策略遵循 [ADR-001](../overview/ADR-001-student-webapi-only.md)：WebAPI-Only，gRPC 端口 5005 已于 2026-07-12 转为 HTTP。
 
