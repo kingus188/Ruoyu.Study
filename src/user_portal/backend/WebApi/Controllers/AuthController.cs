@@ -197,8 +197,7 @@ public class AuthController : ControllerBase
     [AllowAnonymous]
     public IActionResult GetTeacherPortalConfig()
     {
-        var url = _configuration["TeacherPortal:PublicUrl"] ?? "";
         var ssoPath = _configuration["TeacherPortal:SsoPath"] ?? "/api/auth/sso";
-        return Ok(new { url, ssoPath });
+        return Ok(new { url = "", ssoPath });
     }
 }

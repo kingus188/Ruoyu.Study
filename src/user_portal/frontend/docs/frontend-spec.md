@@ -224,10 +224,8 @@ src/user_portal/frontend/src/
 | 功能 | 说明 |
 |------|------|
 | 按钮显示 | 仅 `isTeacher=true` 时显示"我是老师"按钮 |
-| 配置获取 | 先调用 `/api/auth/teacher-portal-config` 获取 `url`（公共 URL）与 `ssoPath` |
-| SSO 跳转 | 通过 POST 表单提交 refreshToken 到教师门户；优先使用 `${url}${ssoPath}`（绝对 URL），`url` 为空时回退到 `/teacher${ssoPath}`（仅开发环境 Vite proxy 可用） |
-
-> 生产环境依赖后端 `TeacherPortal:PublicUrl` 返回公共域名。若未配置，前端回退到相对路径 `/teacher/api/auth/sso`，但 user portal nginx 无 `/teacher/` 反代规则，SSO 请求无法到达 teacher portal 后端。
+| SSO 跳转 | 通过 POST 表单提交 refreshToken 到教师门户，相对路径 `/teacher/api/auth/sso` |
+| 配置获取 | 先调用 `/api/auth/teacher-portal-config` 获取门户配置 |
 
 ---
 
