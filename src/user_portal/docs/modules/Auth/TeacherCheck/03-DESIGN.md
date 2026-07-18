@@ -19,10 +19,9 @@ Task<IActionResult> CheckTeacher();
 [HttpGet("teacher-portal-config")] [AllowAnonymous]
 IActionResult GetTeacherPortalConfig();
 
-// 配置节
+// 配置节（AdminApiKey 已移除，改为透传调用方 JWT）
 "TeacherPortal": {
     "Url": "http://localhost:5004",
-    "AdminApiKey": "",
     "SsoPath": "/api/auth/sso"
 }
 ```
@@ -37,14 +36,15 @@ IActionResult GetTeacherPortalConfig();
 GET /api/auth/check-teacher
   → AuthController.CheckTeacher()
     → 从 JWT Claims 提取 userId, phone
-    → 检查 AdminApiKey 是否配置
+    → 透传调用方 Authorization: Bearer 头
     → HTTP GET {TeacherPortal}/api/auth/check-teacher?userId=...&phone=...
-       (Header: X-Admin-Key)
+       (Header: Authorization: Bearer {user's JWT})
+    → Teacher Portal 以 [Authorize] 校验任意已认证用户
     → 返回 { isTeacher: bool }
 ```
 
 ## 关键设计决策和取舍理由
 
 1. **使用 HTTP 而非 gRPC 调用 Teacher Portal**：Teacher Portal 是独立服务，可能使用不同技术栈，HTTP 是更通用的集成方式。
-2. **AdminApiKey 为空时直接返回 false**：避免在未配置密钥时发起无效请求，这是安全防护。
+2. **透传调用方 JWT（替代 X-Admin-Key）**：不再使用静态共享密钥 `TeacherPortal:AdminApiKey`，改为透传调用方自身的 `Authorization: Bearer` 头。Teacher Portal 的 `check-teacher` 改为 `[Authorize]`，接受任意已认证用户。
 3. **使用 IHttpClientFactory 创建 HttpClient**：已从 `new HttpClient()` 改为通过 DI 注入 `IHttpClientFactory.CreateClient("TeacherPortal")`，避免 TCP 端口耗尽（TIME_WAIT 积累）和 DNS 刷新失效问题。命名客户端 "TeacherPortal" 在 Program.cs 中注册，配置了 BaseAddress 和 3 秒超时。

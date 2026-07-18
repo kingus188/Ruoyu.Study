@@ -144,6 +144,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpGet("check-teacher")]
+    [Authorize]
     public async Task<IActionResult> CheckTeacher()
     {
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
@@ -159,21 +160,23 @@ public class AuthController : ControllerBase
         }
 
         var teacherPortalUrl = _configuration["TeacherPortal:Url"] ?? "http://localhost:5004";
-        var adminApiKey = _configuration["TeacherPortal:AdminApiKey"] ?? "";
-
-        if (string.IsNullOrWhiteSpace(adminApiKey))
-        {
-            return Ok(new { isTeacher = false });
-        }
 
         try
         {
             using var httpClient = _httpClientFactory.CreateClient("TeacherPortal");
-            httpClient.DefaultRequestHeaders.Add("X-Admin-Key", adminApiKey);
             httpClient.Timeout = TimeSpan.FromSeconds(3);
 
-            var response = await httpClient.GetAsync(
+            // Passthrough the caller's JWT so Teacher Portal can authorize the request
+            // via its [Authorize] policy on the check-teacher endpoint.
+            var request = new HttpRequestMessage(HttpMethod.Get,
                 $"{teacherPortalUrl}/api/auth/check-teacher?userId={Uri.EscapeDataString(userId)}&phone={Uri.EscapeDataString(phone)}");
+            var authorization = Request.Headers.Authorization.ToString();
+            if (!string.IsNullOrEmpty(authorization))
+            {
+                request.Headers.TryAddWithoutValidation("Authorization", authorization);
+            }
+
+            var response = await httpClient.SendAsync(request);
 
             if (response.IsSuccessStatusCode)
             {
