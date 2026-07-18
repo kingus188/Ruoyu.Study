@@ -28,8 +28,11 @@ Teacher Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 
 
 | 端口 | 协议 | 用途 |
 |------|------|------|
-| 5004 | HTTP | 教师门户后端 + 健康检查 |
-| 5174 | HTTP | 教师门户前端 |
+| 5004（容器内固定） | HTTP | 教师门户后端 + 健康检查 |
+| host 映射端口 | — | host 访问容器服务的映射端口（`start-api.sh` 的 `Port` 变量，`-p ${Port}:5004`） |
+| 5174 | HTTP | 教师门户前端（独立容器） |
+
+> **HTTP 监听端口固定为 5004**：硬编码在 `Program.cs` 的 `ConfigureKestrel` 中，不通过 `ASPNETCORE_URLS` 环境变量控制，Dockerfile 也不再设置 `ENV ASPNETCORE_URLS`。host 端口映射通过 `start-api.sh` 的 `Port` 变量控制。
 
 ### 下游服务配置
 

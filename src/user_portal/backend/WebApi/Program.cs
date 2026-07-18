@@ -94,8 +94,16 @@ builder.Services.Configure<FormOptions>(options =>
 // read hashes written by upload-part. Registered as Singleton by AddMemoryCache.
 builder.Services.AddMemoryCache();
 
+// HTTP listen port is hardcoded to 5003 (not configurable via ASPNETCORE_URLS).
+// host port mapping is controlled by start-api.sh: -p ${Port}:5003.
+const int httpPort = 5003;
+
 builder.WebHost.ConfigureKestrel(options =>
 {
+    options.ListenAnyIP(httpPort, listenOptions =>
+    {
+        listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
+    });
     options.Limits.MaxRequestBodySize = 20 * 1024 * 1024;
 });
 
@@ -136,7 +144,7 @@ app.Logger.LogInformation(
     consulRuntimeState.KeyCount,
     StartupDiagnosticsFormatter.SummarizePrefixes(consulRuntimeState.LoadedPrefixes),
     StartupDiagnosticsFormatter.SummarizeError(consulRuntimeState.LastError));
-app.Logger.LogInformation("Listening: {Urls}", Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ?? "(default: 5000)");
+app.Logger.LogInformation("Listening: http://+:{Port}", httpPort);
 app.Logger.LogInformation("Downstream: Teacher Portal={TeacherPortal}",
     builder.Configuration["TeacherPortal:Url"] ?? "(not configured)");
 

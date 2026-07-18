@@ -5,7 +5,9 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 IMAGE_NAME="ruoyu.teacher.api:20260501"
 CONTAINER_NAME="ruoyu-teacher-api"
 NETWORK_NAME="ruoyu-net"
-LISTEN_URL="http://+:5004"
+# HTTP listen port is hardcoded to 5004 inside the container (Program.cs).
+# Port is the host port mapped to the container's 5004.
+Port="5004"
 
 CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR:-host.docker.internal:8500}"
 CONSUL_TOKEN="${CONSUL_TOKEN:-}"
@@ -31,9 +33,9 @@ docker run -d \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
   --add-host=host.docker.internal:host-gateway \
+  -p "${Port}:5004" \
   -e TZ=Asia/Shanghai \
   -e ASPNETCORE_ENVIRONMENT=Production \
-  -e ASPNETCORE_URLS="${LISTEN_URL}" \
   -e CONSUL_HTTP_ADDR="${CONSUL_HTTP_ADDR}" \
   -e CONSUL_TOKEN="${CONSUL_TOKEN}" \
   -e Database__Name="${DB_NAME}" \

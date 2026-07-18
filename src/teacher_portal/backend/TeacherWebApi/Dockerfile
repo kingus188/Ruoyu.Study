@@ -22,6 +22,5 @@ WORKDIR /app
 COPY --from=backend-build /app/publish .
 
 EXPOSE 5004
-ENV ASPNETCORE_URLS=http://+:5004
 
 ENTRYPOINT ["dotnet", "TeacherWebApi.dll"]
