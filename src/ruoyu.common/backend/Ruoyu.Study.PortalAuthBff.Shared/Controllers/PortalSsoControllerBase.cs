@@ -64,7 +64,7 @@ public abstract class PortalSsoControllerBase : ControllerBase
             return Forbid();
         }
 
-        var frontendBasePath = ResolveFrontendBasePath(configuration);
+        var frontendBasePath = ResolveFrontendBasePath();
 
         var refreshToken = HttpContext.Request.Form["refreshToken"].ToString();
         if (string.IsNullOrWhiteSpace(refreshToken))
@@ -209,23 +209,33 @@ public abstract class PortalSsoControllerBase : ControllerBase
     }
 
     /// <summary>
-    /// Resolves the frontend base path for SSO redirects. Uses the Referer header's path
-    /// (up to <c>/api/</c>) when available, falling back to <c>Deployment:BasePath</c>.
+    /// Resolves the frontend base path for SSO redirects by inspecting the
+    /// <c>X-Forwarded-Prefix</c> header set by the reverse proxy.
+    ///
+    /// Why X-Forwarded-Prefix (not Referer / config / Request.Path): the SSO form POST is
+    /// submitted from the SOURCE portal's page (user_portal), so the Referer header carries
+    /// the source portal's URL — which has NO knowledge of the target portal's path prefix
+    /// (e.g. /teacher/). The reverse proxy (nginx) knows the prefix (it's the location
+    /// block that matched), and forwards it via the standard <c>X-Forwarded-Prefix</c>
+    /// header. Using this header makes the redirect URL auto-adapt to any deployment path
+    /// prefix without any per-deployment backend config.
+    ///
+    /// The reverse proxy must set this header in its <c>/teacher/api/</c> (or
+    /// <c>/assistant/api/</c>) location block, e.g.:
+    /// <code>
+    /// location /teacher/api/ {
+    ///     proxy_pass http://api_backend/api/;
+    ///     proxy_set_header X-Forwarded-Prefix /teacher;
+    /// }
+    /// </code>
+    ///
+    /// Examples:
+    ///   X-Forwarded-Prefix: /teacher  → /teacher/
+    ///   (header absent or empty)     → /           (no prefix, deployed at root)
     /// </summary>
-    private string ResolveFrontendBasePath(IConfiguration configuration)
+    private string ResolveFrontendBasePath()
     {
-        var referer = HttpContext.Request.Headers.Referer.ToString();
-        if (!string.IsNullOrWhiteSpace(referer) && Uri.TryCreate(referer, UriKind.Absolute, out var refererUri))
-        {
-            var path = refererUri.AbsolutePath;
-            var apiIndex = path.IndexOf("/api/", StringComparison.OrdinalIgnoreCase);
-            if (apiIndex > 0)
-            {
-                return path[..apiIndex].TrimEnd('/') + "/";
-            }
-        }
-
-        var configuredBase = configuration["Deployment:BasePath"] ?? "/";
-        return configuredBase.TrimEnd('/') + "/";
+        var forwardedPrefix = HttpContext.Request.Headers["X-Forwarded-Prefix"].ToString();
+        return forwardedPrefix.TrimEnd('/') + "/";
     }
 }

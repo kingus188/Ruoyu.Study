@@ -242,7 +242,12 @@ public class EnumOptionsSettings
 ### 服务方契约（teacher_portal / assistant_portal SSO 端点）
 
 1. **响应 HTML 在当前源执行**：`localStorage.setItem` 的 key 前缀（如 `teacher` / `assistant`）必须与目标 Portal 前端读取的 key 前缀一致。由于同域同源，写入的 token 可被目标 Portal 前端读取。
-2. **`redirectUrl` 解析**：`ResolveFrontendBasePath` 通过 Referer 的路径（截到 `/api/` 之前）或 `Deployment:BasePath` 配置推导前端基路径。
+2. **`redirectUrl` 解析**：`ResolveFrontendBasePath` 通过反向代理设置的 `X-Forwarded-Prefix` 请求头推导前端基路径。
+   - 反向代理在 `/teacher/api/` 或 `/assistant/api/` location 块中必须设置 `proxy_set_header X-Forwarded-Prefix /teacher;`（或 `/assistant`），告诉后端浏览器原始导航的路径前缀。
+   - 例：`X-Forwarded-Prefix: /teacher` → `redirectUrl = /teacher/`。
+   - 例：头缺失或为空 → `redirectUrl = /`（无前缀，部署在根路径）。
+   - **不依赖任何后端配置**：换路径部署只需改 nginx location 块和 `X-Forwarded-Prefix` 值，后端无需配置 `Deployment:BasePath`。
+   - 不再使用 Referer 头（Referer 来自发起方 Portal 的页面 URL，不含目标 Portal 的路径前缀，会误导）。
 3. **失败重定向**：`sso=failed` / `sso=no_permission` / `sso=error` 三种失败状态同样重定向到 `frontendBasePath?{status}`，由目标 Portal 前端读取 query 参数并显示错误提示。
 
 ## 执行顺序

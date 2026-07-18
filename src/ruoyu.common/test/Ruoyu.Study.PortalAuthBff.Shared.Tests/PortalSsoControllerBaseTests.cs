@@ -168,6 +168,68 @@ public class PortalSsoControllerBaseTests : TestBase
         body.Should().Contain("window.location.href=d.redirectUrl");
     }
 
+    [Fact]
+    public async Task Sso_WithNoPathPrefix_ReturnsRootRedirectUrl()
+    {
+        // Arrange — request path has NO prefix (e.g. /api/auth/sso). ResolveFrontendBasePath
+        // should return "/" so the browser redirects to the portal's root page.
+        SetupIdentityHttpSuccess(new IdentityTokenResponse
+        {
+            Success = true,
+            AccessToken = "access-token",
+            RefreshToken = "refresh-token",
+            UserInfo = new IdentityUserInfo { UserId = "u1", Roles = ["testrole"] }
+        });
+
+        var content = new FormUrlEncodedContent(new[]
+        {
+            new KeyValuePair<string, string>("refreshToken", "rt-abc")
+        });
+
+        // Act
+        var response = await Client.PostAsync("/api/auth/sso", content);
+
+        // Assert — redirectUrl in the JSON payload should be "/"
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("\"redirectUrl\":\"/\"");
+    }
+
+    [Fact]
+    public async Task Sso_WithPathPrefix_ReturnsPrefixedRedirectUrl()
+    {
+        // Arrange — simulates production nginx forwarding /teacher/api/auth/sso to backend
+        // /api/auth/sso with X-Forwarded-Prefix: /teacher header.
+        // ResolveFrontendBasePath reads the header and returns "/teacher/" so the browser
+        // redirects to the portal's sub-path page (NOT the source portal's root).
+        // This is the core fix for cross-portal SSO under same-domain sub-path deployment.
+        SetupIdentityHttpSuccess(new IdentityTokenResponse
+        {
+            Success = true,
+            AccessToken = "access-token",
+            RefreshToken = "refresh-token",
+            UserInfo = new IdentityUserInfo { UserId = "u1", Roles = ["testrole"] }
+        });
+
+        var content = new FormUrlEncodedContent(new[]
+        {
+            new KeyValuePair<string, string>("refreshToken", "rt-abc")
+        });
+
+        // Act — send request with X-Forwarded-Prefix header (as nginx would)
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/sso")
+        {
+            Content = content
+        };
+        request.Headers.Add("X-Forwarded-Prefix", "/teacher");
+        var response = await Client.SendAsync(request);
+
+        // Assert — redirectUrl should be "/teacher/" (preserves the prefix, adds trailing slash)
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("\"redirectUrl\":\"/teacher/\"");
+    }
+
     // ===== Callback (3 scenarios) =====
 
     [Fact]

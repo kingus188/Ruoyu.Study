@@ -59,7 +59,7 @@ Teacher Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 
 
 ### 子路径部署说明
 
-- 当前 `/teacher` 子路径访问由前端 Nginx 代理实现，不依赖后端 `Deployment:BasePath` 配置。
+- 当前 `/teacher` 子路径访问由前端 Nginx 代理实现。SSO 端点通过请求自身路径推断前端基路径，无需后端 `Deployment:BasePath` 配置。
 - Nginx 会将 `/teacher/api/` 反代到后端裸 `/api/`，因此后端仍按根路径暴露接口。
 - 如果未来要让后端自己感知 `/teacher` 前缀，需要单独补 `UsePathBase` 等配套逻辑，而不是只加环境变量。
 
