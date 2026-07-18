@@ -55,10 +55,9 @@ CI smoke test 从单纯的 `/health` 端点验证升级为**服务间联调验�
 ### 前置条件
 
 1. Identity 服务已配置（`start.sh` 中）：
-   - `TEACHER_PORTAL_APP_ID=a6eab9bd87404c0ababc910114d11a62`
-   - `TEACHER_PORTAL_APP_SECRET=cGzoAwXaP+PahtD3qXYVY75IJiPWtfbt/4SIt+WrKoQ=`
    - `SMS_BYPASS_CODE=666666`
    - `ADMIN_BOOTSTRAP_USERNAME=admin` / `ADMIN_BOOTSTRAP_PASSWORD=Qwer1234`
+   - `data/bootstrap-apps.json`（CI 脚本在启动 Identity 容器前生成，包含 Teacher Portal 测试应用凭据）
 
 2. Jenkins Credentials 已配置：
    - `identity-test-app-id`（Secret Text）
@@ -248,7 +247,7 @@ Jenkinsfile-api 中 `send-sms-code` 失败降级为 WARNING：记录响应内容
 
 ### 代码修改
 
-- [x] Identity `start.sh` 添加 `TEACHER_PORTAL_APP_ID/SECRET` 环境变量
+- [x] Identity `start.sh` 支持通过挂载 `data/bootstrap-apps.json` 预置应用注册信息
 - [x] teacher_portal `Jenkinsfile-api` 注入 Jenkins Credentials + 扩展 Smoke Test（深度1+2+3）
 - [x] assistant_portal `Jenkinsfile-api` 注入 Jenkins Credentials + 扩展 Smoke Test（深度1+2）
 - [x] 修复 assistant_portal `Jenkinsfile-api`：send-sms-code 失败降级为 WARNING + `#!/bin/bash` shebang（与 teacher_portal 同样问题，Build 失败在 Depth 2）
