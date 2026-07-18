@@ -424,16 +424,19 @@ public class AuthControllerTests : TestBase
     // ========== CheckTeacher tests ==========
 
     [Fact]
-    public async Task CheckTeacher_WithValidAdminKeyAndTeacherUserId_ShouldReturnTrue()
+    public async Task CheckTeacher_WithAuthenticatedUserAndTeacherUserId_ShouldReturnTrue()
     {
-        // Arrange
-        var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new[] { new KeyValuePair<string, string?>("Admin:ApiKey", "valid-admin-key") })
-            .Build();
+        // Arrange — check-teacher now requires any authenticated JWT (no admin role needed);
+        // the caller (user_portal / assistant_portal) passes its own bearer token through.
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, "caller-user-1"),
+            new(ClaimTypes.Role, "student"),
+            new("role", "student")
+        };
+        SetupHttpContextWithClaims(claims);
         SetupHttpContextWithRequestServices(
-            query: new Dictionary<string, string> { { "userId", "teacher-user-1" } },
-            headers: new Dictionary<string, string> { { "X-Admin-Key", "valid-admin-key" } },
-            configuration: config);
+            query: new Dictionary<string, string> { { "userId", "teacher-user-1" } });
         _mockRoleStore
             .Setup(s => s.IsRoleByUserIdAsync("teacher-user-1", It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);

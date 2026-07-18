@@ -9,7 +9,8 @@ namespace TeacherWebApi.Controllers;
 
 [Route("api/admin")]
 [ApiController]
-public class AdminController : PortalAdminAuthControllerBase
+[Authorize(Roles = "admin")]
+public class AdminController : ControllerBase
 {
     private readonly TeacherDbService _teacherDb;
     private readonly IHttpClientFactory _httpClientFactory;
@@ -29,12 +30,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpGet("teachers")]
-    [AllowAnonymous]
     public IActionResult GetTeachers()
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var teachers = _teacherDb.GetAllTeachers();
         return Ok(new { success = true, data = teachers.Select(t => new {
             t.Id,
@@ -48,12 +45,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpPost("teachers")]
-    [AllowAnonymous]
     public IActionResult AddTeacher([FromBody] AddTeacherRequest request)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         if (string.IsNullOrWhiteSpace(request.Phone) || request.Phone.Length != 11)
         {
             return BadRequest(new { success = false, message = "Invalid phone number format" });
@@ -85,12 +78,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpPost("teachers/by-user")]
-    [AllowAnonymous]
     public IActionResult AddTeacherByUserId([FromBody] AddTeacherByUserIdRequest request)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         if (string.IsNullOrWhiteSpace(request.UserId))
         {
             return BadRequest(new { success = false, message = "UserId is required" });
@@ -137,12 +126,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpDelete("teachers/by-user/{userId}")]
-    [AllowAnonymous]
     public IActionResult RemoveTeacherByUserId(string userId)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var removed = _teacherDb.RemoveTeacherByUserId(userId);
         if (!removed)
         {
@@ -154,12 +139,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpDelete("teachers/{phone}")]
-    [AllowAnonymous]
     public IActionResult RemoveTeacher(string phone)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var removed = _teacherDb.RemoveTeacher(phone);
         if (!removed)
         {
@@ -171,12 +152,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpGet("identity-users")]
-    [AllowAnonymous]
     public async Task<IActionResult> SearchIdentityUsers([FromQuery] string? keyword, [FromQuery] int? page, [FromQuery] int? pageSize)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var gatewayAddress = _configuration["IdentityService:Authority"];
         var gatewayAppId = _configuration["IdentityService:AppId"];
         var gatewayAppSecret = _configuration["IdentityService:AppSecret"];
@@ -233,12 +210,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpPost("identity-users/{userId}/grant-teacher")]
-    [AllowAnonymous]
     public async Task<IActionResult> GrantTeacherRole(string userId, [FromBody] GrantTeacherRequest? request)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         if (string.IsNullOrWhiteSpace(userId))
         {
             return BadRequest(new { success = false, message = "UserId is required" });
@@ -307,12 +280,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpPost("identity-users/{userId}/revoke-teacher")]
-    [AllowAnonymous]
     public IActionResult RevokeTeacherRole(string userId)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var removed = _teacherDb.RemoveTeacherByUserId(userId);
         if (!removed)
         {
@@ -324,23 +293,15 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpGet("teachers/{userId}/subjects")]
-    [AllowAnonymous]
     public IActionResult GetTeacherSubjects(string userId)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var subjects = _teacherDb.GetSubjectsByUserId(userId);
         return Ok(new { success = true, data = subjects });
     }
 
     [HttpPut("teachers/{userId}/subjects")]
-    [AllowAnonymous]
     public IActionResult SetTeacherSubjects(string userId, [FromBody] SetSubjectsRequest request)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         if (request.Subjects.Count == 0)
         {
             return BadRequest(new { success = false, message = "At least one subject is required" });
@@ -365,12 +326,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpPost("teachers/{userId}/subjects/{subject}")]
-    [AllowAnonymous]
     public IActionResult AddTeacherSubject(string userId, int subject)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         if (subject < 1 || subject > 9)
         {
             return BadRequest(new { success = false, message = "Invalid subject value (must be 1-9)" });
@@ -387,12 +344,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpDelete("teachers/{userId}/subjects/{subject}")]
-    [AllowAnonymous]
     public IActionResult RemoveTeacherSubject(string userId, int subject)
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var account = _teacherDb.RemoveSubjectByUserId(userId, subject);
         if (account == null)
         {
@@ -404,12 +357,8 @@ public class AdminController : PortalAdminAuthControllerBase
     }
 
     [HttpGet("available-subjects")]
-    [AllowAnonymous]
     public IActionResult GetAvailableSubjects()
     {
-        var authResult = ValidateAdminRequest();
-        if (authResult != null) return authResult;
-
         var subjects = new[]
         {
             new { value = 1, name = "语文" },

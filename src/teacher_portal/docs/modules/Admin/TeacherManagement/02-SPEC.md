@@ -12,7 +12,7 @@
 ## 详细的验收标准
 
 ### AC-FR-01：通过手机号添加
-- Given 手机号 "13800138000"，科目 [1,2]，Admin-Key 合法
+- Given 手机号 "13800138000"，科目 [1,2]，JWT 合法且具备 `admin` 角色
 - When 调用 POST /api/admin/teachers
 - Then 返回 success=true，data 包含教师信息
 
@@ -22,7 +22,7 @@
 - Then 返回 success=false，message="Phone number is already a teacher account"
 
 ### AC-FR-02：通过用户ID添加
-- Given userId "user-123"，科目 [1]，Admin-Key 合法
+- Given userId "user-123"，科目 [1]，JWT 合法且具备 `admin` 角色
 - When 调用 POST /api/admin/teachers/by-user
 - Then 返回 success=true
 

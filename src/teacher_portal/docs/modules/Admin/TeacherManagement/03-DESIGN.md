@@ -24,5 +24,5 @@ backend/Database/TeacherDbService.cs    # GetAllTeachers, AddTeacher, AddTeacher
 
 ## 关键设计决策
 
-1. **Admin 接口使用 AllowAnonymous + X-Admin-Key**：不走 JWT 认证，使用独立的 API Key 机制
+1. **Admin 接口使用 JWT 认证（`[Authorize(Roles="admin")]`）**：不再使用 `AllowAnonymous` + `X-Admin-Key` 静态密钥，改为依赖 Identity 签发的 JWT（通过 admin_portal 的 callback 注入 `role:admin`）
 2. **级联删除**：删除教师时 EF Core 自动级联删除关联科目

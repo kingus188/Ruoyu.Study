@@ -12,7 +12,6 @@ CONSUL_TOKEN="${CONSUL_TOKEN:-}"
 
 IDENTITY_APP_ID="${IDENTITY_APP_ID:-}"
 IDENTITY_APP_SECRET="${IDENTITY_APP_SECRET:-}"
-ADMIN_API_KEY="${ADMIN_API_KEY:-}"
 
 DB_NAME="ruoyu_study_teacher"
 
@@ -38,7 +37,6 @@ docker run -d \
   -e Database__Name="${DB_NAME}" \
   -e IdentityService__AppId="${IDENTITY_APP_ID}" \
   -e IdentityService__AppSecret="${IDENTITY_APP_SECRET}" \
-  -e Admin__ApiKey="${ADMIN_API_KEY}" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"

@@ -20,15 +20,11 @@ public class AdminControllerTests : TestBase
     private readonly AdminController _controller;
     private readonly Mock<IHttpClientFactory> _mockHttpClientFactory;
     private readonly Mock<ILogger<AdminController>> _mockAdminLogger;
-    private const string AdminKey = "test-admin-key";
 
     public AdminControllerTests()
     {
         _mockHttpClientFactory = new Mock<IHttpClientFactory>();
         _mockAdminLogger = new Mock<ILogger<AdminController>>();
-
-        // Set up admin key in configuration
-        _mockConfiguration.Setup(c => c["Admin:ApiKey"]).Returns(AdminKey);
 
         _controller = new AdminController(
             _mockTeacherDbService.Object,
@@ -37,21 +33,27 @@ public class AdminControllerTests : TestBase
             _mockAdminLogger.Object
         );
 
-        // Set up HttpContext with X-Admin-Key header
+        // Set up HttpContext with an authenticated admin user (role:admin).
+        // Admin endpoints now require JWT with the admin role, validated by the
+        // JwtBearer handler at runtime. Tests mock the authenticated principal directly.
         SetupAdminControllerContext();
     }
 
     private void SetupAdminControllerContext()
     {
-        var services = new ServiceCollection();
-        services.AddSingleton<IConfiguration>(_mockConfiguration.Object);
-        var serviceProvider = services.BuildServiceProvider();
+        var claims = new List<System.Security.Claims.Claim>
+        {
+            new(System.Security.Claims.ClaimTypes.NameIdentifier, "admin-user-id"),
+            new(System.Security.Claims.ClaimTypes.Role, "admin"),
+            new("role", "admin")
+        };
+        var identity = new System.Security.Claims.ClaimsIdentity(claims, "TestAuth");
+        var principal = new System.Security.Claims.ClaimsPrincipal(identity);
 
         var httpContext = new DefaultHttpContext
         {
-            RequestServices = serviceProvider
+            User = principal
         };
-        httpContext.Request.Headers["X-Admin-Key"] = AdminKey;
         _controller.ControllerContext = new ControllerContext
         {
             HttpContext = httpContext

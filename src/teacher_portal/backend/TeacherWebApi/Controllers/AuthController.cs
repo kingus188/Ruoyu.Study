@@ -162,7 +162,7 @@ public class AuthController : PortalSsoControllerBase
     }
 
     [HttpGet("check-teacher")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<IActionResult> CheckTeacher()
     {
         return await CheckRoleCore();

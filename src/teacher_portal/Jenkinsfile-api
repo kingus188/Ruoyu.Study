@@ -29,8 +29,8 @@ pipeline {
         // Identity 测试凭据（CI 环境复用，与 Identity start.sh 中 TEACHER_PORTAL_APP_ID/SECRET 一致）
         IDENTITY_APP_ID     = credentials('identity-test-app-id')
         IDENTITY_APP_SECRET = credentials('identity-test-app-secret')
-        // CI 管理密钥（深度3脚本 Step 5 用 X-Admin-Key 头注册教师）
-        ADMIN_API_KEY       = 'ci-admin-key-2026'
+        // 教师管理端点现改用 JWT（role:admin）认证，不再需要静态 ADMIN_API_KEY。
+        // 深度3脚本 Step 5 注册教师改用 admin 角色的 Bearer JWT（通过 admin_portal callback 注入）。
     }
 
     triggers { pollSCM('H/5 * * * *') }

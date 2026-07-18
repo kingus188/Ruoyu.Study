@@ -6,8 +6,8 @@
 
 ## 已有测试场景
 
-### UT-01 GetTeachers_WithValidAdminKey_ShouldReturnTeachers
-- **Given**：合法 Admin-Key，数据库中有教师记录
+### UT-01 GetTeachers_WithValidAdminJwt_ShouldReturnTeachers
+- **Given**：合法 JWT 且具备 `admin` 角色，数据库中有教师记录
 - **When**：调用 GetTeachers
 - **Then**：返回 200，success=true
 
@@ -42,7 +42,7 @@
 - **Then**：返回 200，success=false
 
 ### UT-08 AddTeacherByUserId_WithValidData_ShouldReturnSuccess
-- **Given**：合法 UserId、手机号、用户名、科目，UserId 和手机号均不重复
+- **Given**：合法 UserId、手机号、用户名、科目，UserId 和手机号均不重复，JWT 具备 `admin` 角色
 - **When**：调用 AddTeacherByUserId
 - **Then**：返回 200，success=true
 
