@@ -2,8 +2,7 @@
 set -e
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-IMAGE_TAG="20260704"
-IMAGE_NAME="ruoyu.assistant.web:${IMAGE_TAG}"
+IMAGE_NAME="ruoyu.assistant.web:20260704"
 CONTAINER_NAME="ruoyu-assistant-web"
 NETWORK_NAME="ruoyu-net"
 HOST_PORT="8003"

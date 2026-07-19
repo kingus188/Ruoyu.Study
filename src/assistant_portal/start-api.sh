@@ -13,7 +13,7 @@ CONSUL_TOKEN="${CONSUL_TOKEN:-}"
 IDENTITY_APP_ID="${IDENTITY_APP_ID:-}"
 IDENTITY_APP_SECRET="${IDENTITY_APP_SECRET:-}"
 
-DB_NAME="ruoyu_study_assistant"
+DB_NAME="ruoyu_assistant"
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
