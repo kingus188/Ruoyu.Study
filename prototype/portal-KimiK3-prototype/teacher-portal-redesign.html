@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#F3F4F7">
+<title>若愚智库 · 教师端（重设计样稿）</title>
+<style>
+/* ============================================================
+   设计令牌 Design Tokens（三端共用）
+   ============================================================ */
+:root{
+  --bg:#F3F4F7;
+  --surface:#FFFFFF;
+  --surface-2:#F7F8FA;
+  --border:#E6E8EE;
+  --border-soft:#EFF0F4;
+  --ink:#131A2A;
+  --ink-2:#4A5468;
+  --ink-3:#8B93A7;
+  --ink-4:#C2C7D3;
+  --brand:#4F46E5;
+  --brand-deep:#4338CA;
+  --brand-bg:#EEF0FE;
+  --brand-soft:rgba(79,70,229,.08);
+  --ok:#0E9F6E;    --ok-bg:#E5F6EF;
+  --warn:#C77414;  --warn-bg:#FBF2E2;
+  --bad:#D33636;   --bad-bg:#FBEAEA;
+  --info:#2563EB;  --info-bg:#EAF1FE;
+  --r-card:12px; --r-btn:8px; --r-input:6px; --r-sheet:16px;
+  --sh-1:0 1px 2px rgba(19,26,42,.05);
+  --sh-2:0 8px 20px -8px rgba(19,26,42,.14);
+  --sh-pop:0 20px 48px -16px rgba(19,26,42,.22);
+  --eo:cubic-bezier(.22,.8,.3,1);
+  --spring:cubic-bezier(.34,1.32,.44,1);
+  --sp-1:8px; --sp-2:16px; --sp-3:24px; --sp-4:32px; --sp-6:48px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:#E9EBF0;color:var(--ink);
+  display:flex;align-items:center;justify-content:center;
+  font-size:14px;line-height:1.55;
+  overflow:hidden;
+}
+.stage{
+  position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:40px;
+  background:
+    radial-gradient(900px 500px at 15% 0%,rgba(79,70,229,.06),transparent 60%),
+    radial-gradient(800px 500px at 90% 100%,rgba(37,99,235,.05),transparent 60%),
+    repeating-linear-gradient(0deg,transparent 0 31px,rgba(19,26,42,.035) 31px 32px),
+    repeating-linear-gradient(90deg,transparent 0 31px,rgba(19,26,42,.035) 31px 32px),
+    #EBEDF1;
+}
+.stage-note{display:none;width:260px;color:var(--ink-3);font-size:13px;line-height:1.9}
+@media(min-width:1100px){.stage-note{display:block}}
+.stage-note b{color:var(--ink-2);display:block;font-size:15px;margin-bottom:8px}
+.stage-note a{color:var(--brand);text-decoration:none;font-weight:600}
+.stage-note a:hover{text-decoration:underline}
+.stage-note code{background:#fff;border:1px solid var(--border);border-radius:4px;padding:1px 6px;font-size:12px}
+
+.device{
+  position:relative;width:min(402px,100vw);height:min(868px,100dvh);
+  background:var(--bg);overflow:hidden;display:flex;flex-direction:column;
+}
+@media(min-width:480px){
+  .device{border-radius:40px;border:1px solid rgba(19,26,42,.1);box-shadow:0 40px 90px -30px rgba(19,26,42,.35),0 0 0 8px #fff}
+}
+
+.appbar{
+  flex:none;height:calc(60px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:10px;padding:env(safe-area-inset-top,0px) 16px 0;
+  background:rgba(255,255,255,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--border-soft);z-index:30;
+}
+.who{
+  display:flex;align-items:center;gap:10px;border:none;background:none;cursor:pointer;
+  padding:4px 8px 4px 4px;border-radius:99px;transition:background .18s var(--eo);
+}
+.who:hover{background:var(--surface-2)}
+.who:active{transform:scale(.97)}
+.avatar{
+  width:34px;height:34px;border-radius:50%;flex:none;
+  display:flex;align-items:center;justify-content:center;
+  color:#fff;font-size:14px;font-weight:600;
+  background:linear-gradient(135deg,var(--brand),#7C73F0);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);
+}
+.who-meta{text-align:left;line-height:1.2}
+.who-name{font-size:14px;font-weight:600;display:flex;align-items:center;gap:4px}
+.who-sub{font-size:11px;color:var(--ink-3)}
+.chev{width:12px;height:12px;color:var(--ink-3)}
+.appbar-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.icon-btn{
+  position:relative;width:36px;height:36px;border-radius:10px;border:1px solid var(--border);
+  background:var(--surface);display:flex;align-items:center;justify-content:center;
+  color:var(--ink-2);cursor:pointer;transition:all .18s var(--eo);
+}
+.icon-btn:hover{border-color:var(--ink-4);color:var(--ink)}
+.icon-btn .dot{position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px #fff}
+.portal-tag{
+  display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;font-family:inherit;
+  color:var(--brand-deep);background:var(--brand-bg);border:1px solid rgba(79,70,229,.2);
+  border-radius:99px;padding:6px 11px;cursor:pointer;transition:all .18s var(--eo);
+}
+.portal-tag:hover{background:#E3E7FD}
+
+.view{
+  flex:1;overflow-y:auto;overflow-x:hidden;position:relative;
+  padding:20px 16px 108px;scrollbar-width:none;
+  transition:opacity .2s var(--eo),filter .2s var(--eo),transform .2s var(--eo);
+}
+.view::-webkit-scrollbar{display:none}
+.view.leaving{opacity:0;filter:blur(10px);transform:translateY(6px)}
+.view.entering{animation:pageIn .28s var(--eo)}
+@keyframes pageIn{from{opacity:0;filter:blur(8px);transform:translateY(8px)}to{opacity:1;filter:blur(0);transform:none}}
+
+.sec{margin-bottom:28px;animation:rise .4s var(--eo) both}
+.sec:nth-child(2){animation-delay:.05s}.sec:nth-child(3){animation-delay:.1s}
+.sec:nth-child(4){animation-delay:.15s}.sec:nth-child(5){animation-delay:.2s}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.sec-head{display:flex;align-items:baseline;margin-bottom:12px;padding:0 2px}
+.sec-title{font-size:15px;font-weight:700;letter-spacing:.01em}
+.sec-sub{font-size:12px;color:var(--ink-3);margin-left:8px}
+.sec-more{margin-left:auto;font-size:12px;color:var(--brand);font-weight:600;border:none;background:none;cursor:pointer;padding:4px}
+.card{
+  background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--r-card);
+  box-shadow:var(--sh-1);
+  transition:transform .22s var(--eo),box-shadow .22s var(--eo),border-color .22s var(--eo);
+}
+@media(hover:hover){
+  .card.hoverable:hover{transform:translateY(-2px);box-shadow:var(--sh-2);border-color:var(--border)}
+}
+.card.pressable{cursor:pointer}
+.card.pressable:active{transform:scale(.985)}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+
+.btn{
+  border:none;cursor:pointer;font-family:inherit;font-weight:600;
+  border-radius:var(--r-btn);transition:all .18s var(--eo);
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+}
+.btn:active{transform:scale(.96)}
+.btn-primary{background:var(--brand);color:#fff;padding:10px 18px;font-size:14px}
+.btn-primary:hover{background:var(--brand-deep)}
+.btn-ghost{background:var(--surface);border:1px solid var(--border);color:var(--ink-2);padding:9px 16px;font-size:13px}
+.btn-ghost:hover{border-color:var(--ink-4);color:var(--ink)}
+.btn-sm{padding:7px 12px;font-size:12px;border-radius:7px}
+.btn-danger-soft{background:var(--bad-bg);color:var(--bad);padding:9px 16px;font-size:13px}
+.btn-block{width:100%;padding:12px}
+.btn[disabled]{opacity:.55;pointer-events:none}
+
+.pill{
+  display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;
+  padding:2px 8px;border-radius:99px;line-height:1.6;white-space:nowrap;
+}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none;margin-bottom:10px}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:none;border:1px solid var(--border);background:var(--surface);color:var(--ink-2);
+  font-size:12px;font-weight:500;padding:6px 14px;border-radius:99px;cursor:pointer;
+  transition:all .2s var(--eo);font-family:inherit;
+}
+.chip:hover{border-color:var(--ink-4)}
+.chip.on{background:var(--brand-bg);border-color:rgba(79,70,229,.35);color:var(--brand-deep);font-weight:600}
+.chip .n{opacity:.65;font-size:11px;margin-left:2px}
+
+.seg{display:flex;background:#ECEEF3;border-radius:10px;padding:3px;position:relative;margin-bottom:14px}
+.seg-ind{
+  position:absolute;top:3px;bottom:3px;border-radius:8px;background:#fff;box-shadow:var(--sh-1);
+  transition:left .32s var(--spring),width .32s var(--spring);
+}
+.seg button{
+  flex:1;position:relative;z-index:1;border:none;background:none;cursor:pointer;
+  font-size:13px;font-weight:500;color:var(--ink-3);padding:8px 4px;border-radius:8px;
+  transition:color .2s var(--eo);font-family:inherit;
+}
+.seg button.on{color:var(--ink);font-weight:600}
+.seg .cnt{
+  display:inline-block;min-width:17px;text-align:center;font-size:10px;font-weight:700;
+  border-radius:99px;padding:0 4px;margin-left:4px;line-height:15px;vertical-align:1px;
+  background:#DDE0E8;color:var(--ink-2);transition:all .2s var(--eo);
+}
+.seg button.on .cnt{background:var(--brand);color:#fff}
+
+.greet{padding:4px 2px 18px}
+.greet h1{font-size:22px;font-weight:700;letter-spacing:-.01em}
+.greet p{color:var(--ink-3);font-size:13px;margin-top:2px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{padding:16px;position:relative;overflow:hidden}
+.stat .ic{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+.stat .v{font-size:26px;font-weight:700;line-height:1.1;letter-spacing:-.02em}
+.stat .v small{font-size:13px;font-weight:600;color:var(--ink-3);margin-left:2px}
+.stat .l{font-size:12px;color:var(--ink-3);margin-top:3px}
+
+.hw{display:block;padding:16px;margin-bottom:10px;width:100%;text-align:left}
+.hw-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.hw-title{font-size:14px;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hw-meta{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ink-3)}
+.hw-meta .warn-c{color:var(--warn);font-weight:600}
+
+.empty{padding:56px 24px;text-align:center;color:var(--ink-3)}
+.empty .eic{width:64px;height:64px;border-radius:18px;background:var(--surface-2);margin:0 auto 14px;display:flex;align-items:center;justify-content:center;color:var(--ink-4)}
+
+.spin{width:13px;height:13px;border:2px solid rgba(79,70,229,.25);border-top-color:var(--brand);border-radius:50%;animation:rot .7s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+
+/* 审核队列 */
+.queue-head{
+  display:flex;align-items:center;gap:12px;padding:16px 18px;margin-bottom:14px;
+  background:linear-gradient(150deg,#1E1B4B,#312E81);color:#fff;border-radius:var(--r-card);
+  position:relative;overflow:hidden;
+}
+.queue-head::after{content:"";position:absolute;right:-30px;top:-30px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.07)}
+.qh-num{font-size:34px;font-weight:700;line-height:1;letter-spacing:-.02em}
+.qh-label{font-size:12px;opacity:.75;margin-top:3px}
+.qh-side{margin-left:auto;text-align:right;font-size:11px;opacity:.8;line-height:1.7;z-index:1}
+.rv{padding:14px;margin-bottom:10px;position:relative}
+.rv.selecting{padding-left:40px;cursor:pointer}
+.rv.selecting .rv-acts .btn-primary,.rv.selecting .rv-acts .btn-danger-soft{display:none}
+.rv-check{
+  position:absolute;left:14px;top:20px;width:20px;height:20px;border-radius:6px;
+  border:1.5px solid var(--ink-4);background:#fff;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;color:#fff;
+  transition:all .2s var(--spring);
+}
+.rv-check.on{background:var(--brand);border-color:var(--brand);transform:scale(1.05)}
+.rv-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.rv-stu{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600}
+.mini-av{width:24px;height:24px;border-radius:50%;font-size:10px;font-weight:700;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.rv-time{margin-left:auto;font-size:11px;color:var(--ink-4)}
+.rv-cause{
+  font-size:13px;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--border-soft);
+  border-radius:8px;padding:9px 11px;line-height:1.55;margin-bottom:10px;
+}
+.rv-cause .ai-tag{display:inline-flex;align-items:center;gap:3px;color:var(--brand);font-size:11px;font-weight:700;margin-right:6px;vertical-align:1px}
+.rv-acts{display:flex;gap:8px;align-items:center}
+.rv-acts .spacer{flex:1}
+.conf{font-size:11px;color:var(--ink-3)}
+.conf b{color:var(--ok)}
+.rv.leaving-card{transition:all .35s var(--eo);opacity:0;transform:translateX(24px) scale(.96);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:0;overflow:hidden}
+.batch-bar{
+  position:absolute;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:25;
+  background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px;
+  display:flex;align-items:center;gap:10px;box-shadow:var(--sh-pop);
+  transform:translateY(140%);opacity:0;transition:transform .38s var(--spring),opacity .3s var(--eo);
+}
+.batch-bar.show{transform:none;opacity:1}
+.batch-bar .cnt-w{font-size:13px;font-weight:600}
+.batch-bar .cnt-w b{color:#A5B4FC}
+.batch-bar button{border:none;cursor:pointer;border-radius:8px;font-weight:600;font-family:inherit;transition:all .18s var(--eo)}
+.bb-ok{background:var(--brand);color:#fff;padding:9px 16px;font-size:13px;margin-left:auto}
+.bb-cancel{background:rgba(255,255,255,.12);color:#fff;padding:9px 12px;font-size:13px}
+
+/* 作业/进度 */
+.asg{padding:16px;margin-bottom:10px}
+.asg-prog{display:flex;align-items:center;gap:10px;margin-top:12px}
+.asg-bar{flex:1;height:6px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.asg-bar i{display:block;height:100%;background:var(--brand);border-radius:99px;width:0;transition:width .9s var(--eo)}
+.asg-bar.full i{background:var(--ok)}
+.asg-num{font-size:12px;font-weight:700;white-space:nowrap}
+.stu-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border-soft)}
+.stu-row:first-of-type{border-top:none}
+.stu-name{font-size:13px;font-weight:600;width:64px}
+.stu-bar{flex:1;height:6px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.stu-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--brand),#8B85F2);width:0;transition:width .8s var(--eo)}
+.stu-pct{font-size:12px;font-weight:700;width:38px;text-align:right;color:var(--ink-2)}
+.fab{
+  position:absolute;right:18px;bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:24;
+  height:46px;border-radius:99px;border:none;cursor:pointer;padding:0 20px;
+  background:var(--brand);color:#fff;font-weight:600;font-size:14px;font-family:inherit;
+  display:flex;align-items:center;gap:7px;box-shadow:0 14px 28px -8px rgba(79,70,229,.55);
+  transition:transform .25s var(--spring),box-shadow .25s var(--eo);
+}
+.fab:hover{transform:translateY(-2px);box-shadow:0 18px 34px -8px rgba(79,70,229,.6)}
+.fab:active{transform:scale(.94)}
+
+/* 我的 */
+.me-hero{display:flex;align-items:center;gap:14px;padding:20px}
+.me-hero .avatar{width:54px;height:54px;font-size:20px;border-radius:16px}
+.me-name{font-size:17px;font-weight:700}
+.me-sub{font-size:12px;color:var(--ink-3);margin-top:2px}
+.me-list{overflow:hidden}
+.me-item{
+  display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;
+  transition:background .15s var(--eo);border:none;background:none;width:100%;text-align:left;font-family:inherit;
+}
+.me-item:hover{background:var(--surface-2)}
+.me-item + .me-item{border-top:1px solid var(--border-soft)}
+.me-item .mi-ic{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none}
+.me-item .mi-t{flex:1;font-size:14px;font-weight:500;color:var(--ink)}
+.me-item .mi-v{font-size:12px;color:var(--ink-3)}
+.kid-card{display:flex;align-items:center;gap:12px;padding:14px 16px}
+.kid-card + .kid-card{border-top:1px solid var(--border-soft)}
+.kid-main{flex:1}
+.kid-name{font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px}
+.kid-sub{font-size:12px;color:var(--ink-3);margin-top:1px}
+
+/* 底部导航 */
+.tabbar{
+  position:absolute;left:0;right:0;bottom:0;z-index:28;height:calc(72px + env(safe-area-inset-bottom,0px));
+  padding:8px 10px calc(10px + env(safe-area-inset-bottom,0px));
+  background:rgba(255,255,255,.88);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-top:1px solid var(--border-soft);
+  display:flex;align-items:flex-start;
+}
+.tabbar .ind{
+  position:absolute;top:8px;height:56px;border-radius:14px;background:var(--brand-soft);
+  transition:left .36s var(--spring),width .36s var(--spring),opacity .2s var(--eo);opacity:0;
+}
+.tabbar .ind.show{opacity:1}
+.tab-btn{
+  flex:1;border:none;background:none;cursor:pointer;height:56px;position:relative;z-index:1;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  color:var(--ink-3);font-family:inherit;font-size:10.5px;font-weight:500;
+  transition:color .22s var(--eo);
+}
+.tab-btn svg{transition:transform .3s var(--spring)}
+.tab-btn.on{color:var(--brand);font-weight:600}
+.tab-btn.on svg{transform:translateY(-1px) scale(1.06)}
+.tab-btn .bdg{
+  position:absolute;top:6px;left:calc(50% + 6px);min-width:16px;height:16px;border-radius:99px;
+  background:var(--bad);color:#fff;font-size:9.5px;font-weight:700;line-height:16px;padding:0 4px;text-align:center;
+}
+
+/* Sheet & 遮罩 */
+.scrim{
+  position:absolute;inset:0;background:rgba(19,26,42,.44);z-index:40;
+  opacity:0;pointer-events:none;transition:opacity .25s var(--eo);
+  backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
+}
+.scrim.show{opacity:1;pointer-events:auto}
+.sheet{
+  position:absolute;left:0;right:0;bottom:0;z-index:41;max-height:84%;
+  background:var(--surface);border-radius:var(--r-sheet) var(--r-sheet) 0 0;
+  box-shadow:var(--sh-pop);display:flex;flex-direction:column;
+  transform:translateY(103%);transition:transform .4s var(--spring);
+}
+.sheet.show{transform:none}
+.sheet-handle{flex:none;padding:10px 0 4px;display:flex;justify-content:center;cursor:grab}
+.sheet-handle i{width:38px;height:4.5px;border-radius:99px;background:var(--ink-4);opacity:.5}
+.sheet-head{flex:none;display:flex;align-items:center;padding:6px 20px 12px;border-bottom:1px solid var(--border-soft)}
+.sheet-title{font-size:16px;font-weight:700}
+.sheet-x{margin-left:auto;width:30px;height:30px;border-radius:8px;border:none;background:var(--surface-2);color:var(--ink-3);cursor:pointer;font-size:14px;transition:all .18s var(--eo)}
+.sheet-x:hover{background:var(--border-soft);color:var(--ink)}
+.sheet-body{flex:1;overflow-y:auto;padding:18px 20px 20px;scrollbar-width:none}
+.sheet-body::-webkit-scrollbar{display:none}
+.sheet-foot{flex:none;padding:12px 20px calc(16px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border-soft);display:flex;gap:10px}
+.d-fig{border-radius:10px;height:170px;position:relative;overflow:hidden;margin-bottom:14px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border-soft)}
+.d-fig .bbox{position:absolute;border:2px solid var(--bad);border-radius:6px;background:rgba(211,54,54,.08);animation:bboxPulse 2.2s var(--eo) infinite}
+@keyframes bboxPulse{0%,100%{box-shadow:0 0 0 0 rgba(211,54,54,.25)}50%{box-shadow:0 0 0 6px rgba(211,54,54,0)}}
+.d-fig .bbox em{position:absolute;top:-20px;left:-2px;background:var(--bad);color:#fff;font-size:10px;font-style:normal;font-weight:600;border-radius:4px;padding:1px 6px;white-space:nowrap}
+.d-thumbs{display:flex;gap:8px;margin:-6px 0 14px}
+.d-thumb{width:44px;height:44px;border-radius:8px;border:2px solid transparent;cursor:pointer;padding:0;transition:all .18s var(--eo);opacity:.65}
+.d-thumb.on{border-color:var(--brand);opacity:1}
+.d-thumb:hover{opacity:1}
+/* Appended: mistake book cards + knowledge tag (kept identical in both teacher files) */
+.mk-list{display:flex;flex-direction:column;gap:10px}
+.mk{display:flex;gap:12px;padding:14px}
+.mk-thumb{width:58px;height:58px;border-radius:10px;flex:none;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.mk-thumb svg{width:26px;height:26px;opacity:.9}
+.mk-thumb .imgs{position:absolute;right:3px;bottom:3px;background:rgba(19,26,42,.65);color:#fff;font-size:9px;font-weight:600;border-radius:5px;padding:0 4px;line-height:14px}
+.mk-main{flex:1;min-width:0}
+.mk-tags{display:flex;gap:6px;align-items:center;margin-bottom:5px;flex-wrap:wrap}
+.know-tag{font-size:11px;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--border-soft);border-radius:5px;padding:1px 7px;font-weight:500}
+.mk-cause{font-size:13px;color:var(--ink-2);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mk-foot{display:flex;align-items:center;margin-top:7px;font-size:11px;color:var(--ink-4)}
+.mk-foot .ai{color:var(--brand);font-weight:600;display:flex;align-items:center;gap:3px}
+.d-row{margin-bottom:14px}
+.d-label{font-size:11px;font-weight:700;color:var(--ink-3);letter-spacing:.06em;margin-bottom:6px;text-transform:uppercase}
+.d-text{font-size:14px;line-height:1.65;color:var(--ink)}
+.d-cause{background:var(--brand-bg);border:1px solid rgba(79,70,229,.18);border-radius:10px;padding:12px 14px;font-size:13.5px;line-height:1.65}
+.reason-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.f-label{font-size:12px;font-weight:600;color:var(--ink-2);margin:16px 0 8px}
+.f-label:first-child{margin-top:0}
+.f-input,.f-textarea{
+  width:100%;border:1px solid var(--border);border-radius:var(--r-input);padding:10px 12px;
+  font-size:14px;font-family:inherit;color:var(--ink);background:var(--surface);
+  transition:border-color .18s var(--eo),box-shadow .18s var(--eo);outline:none;
+}
+.f-input:focus,.f-textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.f-textarea{resize:none;min-height:76px}
+.pick-grid{display:flex;flex-wrap:wrap;gap:8px}
+.pick{
+  border:1px solid var(--border);background:var(--surface);border-radius:99px;padding:7px 14px;
+  font-size:12.5px;font-weight:500;color:var(--ink-2);cursor:pointer;font-family:inherit;
+  transition:all .2s var(--eo);display:inline-flex;align-items:center;gap:6px;
+}
+.pick.on{background:var(--brand-bg);border-color:rgba(79,70,229,.4);color:var(--brand-deep);font-weight:600}
+
+.toast-zone{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:0;right:0;z-index:60;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.toast{
+  background:var(--ink);color:#fff;font-size:13px;font-weight:500;border-radius:99px;
+  padding:9px 18px;display:flex;align-items:center;gap:8px;box-shadow:var(--sh-pop);
+  animation:toastIn .38s var(--spring) both;max-width:86%;
+}
+.toast.ok .t-ic{color:#4ADE80}
+.toast.err .t-ic{color:#F87171}
+.toast.bye{animation:toastOut .3s var(--eo) both}
+@keyframes toastIn{from{opacity:0;transform:translateY(-18px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateY(-12px) scale(.95)}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="stage-note">
+    <b>若愚智库 · 教师端</b>
+    待审核是主战场：<br>
+    · 确认/退回下沉到卡片，支持批量<br>
+    · 退回用预设原因，成本最低<br>
+    · 布置任务 / 打卡进度一站完成<br>
+    支持 hash 深链，如 <code>#/review</code>
+  </aside>
+
+  <div class="device" id="device">
+    <header class="appbar" id="appbar"></header>
+    <main class="view" id="view"></main>
+    <nav class="tabbar" id="tabbar"></nav>
+    <div id="floatZone"></div>
+    <div class="scrim" id="scrim"></div>
+    <section class="sheet" id="sheet">
+      <div class="sheet-handle"><i></i></div>
+      <div class="sheet-head"><div class="sheet-title" id="sheetTitle"></div><button class="sheet-x" id="sheetX">✕</button></div>
+      <div class="sheet-body" id="sheetBody"></div>
+      <div class="sheet-foot" id="sheetFoot" style="display:none"></div>
+    </section>
+    <div class="toast-zone" id="toastZone"></div>
+  </div>
+
+  <aside class="stage-note">
+    <b>同系列演示</b>
+    <a href="user-portal-redesign.html">家长端 →</a> 拍照上传 · 错题 · 作业<br>
+    <a href="assistant-portal-redesign.html">助教端 →</a> 代传 · 审核 · 记录<br><br>
+    <b>SSO 演示</b>
+    从家长端「我的 → 我是老师」可免密跳入本端。
+  </aside>
+</div>
+
+<script>
+/* ============================================================
+ * Mock 数据层（字段沿用 teacher_portal 真实结构）
+ * ============================================================ */
+const SUBJ = {
+  1:{n:'语文', c:'#B45309', bg:'#F8EFE3'},
+  2:{n:'数学', c:'#4F46E5', bg:'#EEF0FE'},
+  3:{n:'英语', c:'#0E7490', bg:'#E6F4F8'},
+  4:{n:'物理', c:'#0369A1', bg:'#E8F1FA'},
+  5:{n:'化学', c:'#BE185D', bg:'#FBE9F1'}
+};
+
+const DB = {
+  t:{ name:'王立群', title:'数学 / 英语', school:'南山第二外国语学校', phone:'139****8210' },
+  students:['陈若愚','李雨桐','张昊然','王思远','刘梦琪','赵子轩'],
+  queue:[
+    { id:'q1', stu:'陈若愚', subj:2, know:'二次函数', ai:'配方时漏掉一次项系数一半的平方，顶点坐标错误。', conf:96, time:'5 分钟前', imgs:2 },
+    { id:'q2', stu:'李雨桐', subj:3, know:'时态', ai:'since 引导时间状语，主句误用一般过去时，应为现在完成时。', conf:93, time:'12 分钟前', imgs:1 },
+    { id:'q3', stu:'张昊然', subj:2, know:'几何证明', ai:'误用 SSA 判定全等，需补充夹角条件。', conf:88, time:'26 分钟前', imgs:1 },
+    { id:'q4', stu:'王思远', subj:3, know:'完形填空', ai:'however 转折逻辑未识别，错选递进连词 moreover。', conf:91, time:'40 分钟前', imgs:1 },
+    { id:'q5', stu:'刘梦琪', subj:2, know:'概率', ai:'不放回抽样按放回计算，条件概率分母错误。', conf:84, time:'1 小时前', imgs:3 },
+    { id:'q6', stu:'赵子轩', subj:2, know:'因式分解', ai:'十字相乘常数项符号处理错误。', conf:97, time:'2 小时前', imgs:1 },
+    { id:'q7', stu:'陈若愚', subj:3, know:'阅读理解', ai:'推断题过度引申，原文仅支持弱结论。', conf:79, time:'3 小时前', imgs:2 }
+  ],
+  mistakes:[
+    { id:'m1', stu:'陈若愚', subj:2, know:'二次函数', cause:'配方时漏掉一次项系数一半的平方，导致顶点坐标计算错误。', time:'今天 09:24', imgs:2 },
+    { id:'m2', stu:'李雨桐', subj:3, know:'时态', cause:'since 引导时间状语从句时，主句误用一般过去时，应为现在完成时。', time:'今天 08:10', imgs:1 },
+    { id:'m3', stu:'张昊然', subj:2, know:'几何证明', cause:'误用 SSA 判定三角形全等，SSA 不是全等判定条件。', time:'昨天 17:42', imgs:1 },
+    { id:'m4', stu:'王思远', subj:3, know:'完形填空', cause:'however 转折逻辑未识别，错选递进连词 moreover。', time:'昨天 16:05', imgs:1 },
+    { id:'m5', stu:'刘梦琪', subj:2, know:'概率', cause:'不放回抽样按放回计算，条件概率分母错误。', time:'昨天 14:30', imgs:3 },
+    { id:'m6', stu:'赵子轩', subj:2, know:'因式分解', cause:'十字相乘常数项符号处理错误，拆项后未回代检验。', time:'3 天前', imgs:1 },
+    { id:'m7', stu:'陈若愚', subj:3, know:'阅读理解', cause:'推断题过度引申，原文仅支持弱结论。', time:'3 天前', imgs:2 },
+    { id:'m8', stu:'李雨桐', subj:2, know:'一次函数', cause:'待定系数法解方程组时移项忘变号，k 值符号求反。', time:'上周', imgs:1 }
+  ],
+  asgDoing:[
+    { id:'a1', type:'normal', subj:2, title:'《二次函数》练习册 P45–47', ddl:'今天 21:00', submitted:18, total:24 },
+    { id:'a2', type:'checkin', subj:3, title:'21 天英语单词打卡', day:12, total:21, avg:71,
+      stu:[ {n:'李雨桐',p:90}, {n:'张昊然',p:81}, {n:'陈若愚',p:57}, {n:'王思远',p:43} ] }
+  ],
+  asgDone:[
+    { id:'a3', type:'normal', subj:2, title:'一元二次方程周测', submitted:24, total:24, avgScore:86.5 }
+  ]
+};
+
+/* 图标 */
+const IC = {
+  home:  '<path d="M3.5 10.5 12 3l8.5 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/>',
+  book:  '<path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v17.5H7.5A2.5 2.5 0 0 0 5 22z"/><path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H19"/>',
+  pen:   '<path d="M12 20h9"/><path d="M16.6 3.6a2.1 2.1 0 0 1 3 3L8 18.2 3.8 19.3 5 15z"/>',
+  user:  '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c1.4-3.8 4.4-5.3 7.5-5.3s6.1 1.5 7.5 5.3"/>',
+  bell:  '<path d="M18 9.2a6 6 0 1 0-12 0c0 5.8-2 6.8-2 6.8h16s-2-1-2-6.8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/>',
+  chevD: '<path d="m6 9 6 6 6-6"/>',
+  check: '<path d="M4.5 12.5 9.5 17.5 19.5 6.5"/>',
+  back:  '<path d="M3 12a9 9 0 1 0 2.8-6.5L3 8"/><path d="M3 3v5h5"/>',
+  spark: '<path d="M12 2.5l2 5.6 5.6 2-5.6 2-2 5.6-2-5.6-5.6-2 5.6-2z"/><path d="M18.6 15.5l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9z"/>',
+  image: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.8" cy="10" r="1.6"/><path d="m21 16-4.8-4.8L8.5 19"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  plus:  '<path d="M12 5v14M5 12h14"/>',
+  refresh:'<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3.5v4h-4"/>',
+  users: '<circle cx="9" cy="8.5" r="3.4"/><path d="M2.8 20c.8-3 3.2-4.4 6.2-4.4s5.4 1.4 6.2 4.4"/><circle cx="17" cy="9.5" r="2.6"/><path d="M17.4 15.7c2 .4 3.4 1.6 3.9 4.1"/>',
+  right: '<path d="m9.5 6 6 6-6 6"/>',
+  okC:   '<circle cx="12" cy="12" r="8.5"/><path d="m8.3 12.4 2.5 2.5 5-5.2"/>',
+  alert: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v5"/><path d="M12 16.4v.2"/>',
+  send:  '<path d="M21.5 2.5 11 13"/><path d="M21.5 2.5 14.8 21.5l-3.8-8.5-8.5-3.8z"/>'
+};
+function ic(name, size=18, cls=''){
+  return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[name]||''}</svg>`;
+}
+
+/* 工具层 */
+const $  = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+
+function countUp(el, target, dur=900){
+  const t0 = performance.now();
+  const tick = t => {
+    const p = Math.min(1, Math.max(0, (t - t0) / dur));
+    const e = 1 - Math.pow(1 - p, 4);
+    el.textContent = Math.round(target * e);
+    if (p < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function animateNumbers(root){
+  root.querySelectorAll('[data-count]').forEach(el => countUp(el, +el.dataset.count, +el.dataset.dur || 900));
+}
+function animateBars(root){
+  root.querySelectorAll('[data-w]').forEach((el, i) => {
+    setTimeout(() => { el.style.width = el.dataset.w + '%'; }, 120 + i * 90);
+  });
+}
+function toast(msg, type='ok'){
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `<span class="t-ic">${ic(type==='err'?'alert':'okC', 15)}</span>${esc(msg)}`;
+  $('#toastZone').appendChild(t);
+  setTimeout(() => { t.classList.add('bye'); setTimeout(() => t.remove(), 320); }, 2400);
+}
+
+let sheetOpenFlag = false;
+function openSheet({ title, body, foot }){
+  $('#sheetTitle').textContent = title;
+  $('#sheetBody').innerHTML = body;
+  const f = $('#sheetFoot');
+  if (foot){ f.innerHTML = foot; f.style.display = 'flex'; } else { f.style.display = 'none'; }
+  $('#scrim').classList.add('show');
+  $('#sheet').classList.add('show');
+  sheetOpenFlag = true;
+}
+function closeSheet(){
+  $('#scrim').classList.remove('show');
+  $('#sheet').classList.remove('show');
+  sheetOpenFlag = false;
+}
+$('#scrim').addEventListener('click', closeSheet);
+$('#sheetX').addEventListener('click', closeSheet);
+$('.sheet-handle').addEventListener('click', closeSheet);
+
+function subjPill(id){
+  const s = SUBJ[id];
+  return `<span class="pill" style="color:${s.c};background:${s.bg}">${s.n}</span>`;
+}
+function thumbStyle(subj, seed=0){
+  const s = SUBJ[subj];
+  const angs = [135, 150, 120, 160];
+  return `background:linear-gradient(${angs[seed % angs.length]}deg, ${s.bg}, ${s.c}22)`;
+}
+function emptyCard(icon, text){
+  return `<div class="card empty"><div class="eic">${ic(icon,26)}</div>${text}</div>`;
+}
+const AV_COLORS = ['#4F46E5','#0E7490','#B45309','#BE185D','#0369A1','#0E9F6E'];
+function avColor(name){ let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 997; return AV_COLORS[h % AV_COLORS.length]; }
+</script>
+
+<script>
+/* ============================================================
+ * 状态 & hash 路由（深链：#/review、#/work；?from=sso 演示免密登录）
+ * ============================================================ */
+const PORTAL = { key:'teacher', name:'教师端', file:'teacher-portal-redesign.html' };
+const PORTALS = [
+  { key:'parent',    name:'家长端', desc:'拍照上传 · 错题本 · 作业打卡', file:'user-portal-redesign.html' },
+  { key:'teacher',   name:'教师端', desc:'待审核队列 · 布置任务 · 进度', file:'teacher-portal-redesign.html' },
+  { key:'assistant', name:'助教端', desc:'代传 · 审核 · 上传记录维护',   file:'assistant-portal-redesign.html' }
+];
+const TABS = [
+  { id:'review', label:'待审核', icon:'okC' },
+  { id:'mistake', label:'错题本', icon:'book', title:'错题本' },
+  { id:'work',   label:'作业',  icon:'pen' },
+  { id:'me',     label:'我的',  icon:'user' }
+];
+const state = { tab:'review', rvSubj:0, rvStu:'all', batch:false, sel:new Set(), tAsgSeg:'doing', mkStu:'all', mkSubj:0 };
+
+function parseHash(){
+  const m = location.hash.match(/^#\/([a-z]+)/);
+  state.tab = m ? m[1] : 'review';
+  if (!['review','mistake','work','me'].includes(state.tab)) state.tab = 'review';
+}
+function go(tab){ location.hash = `#/${tab}`; }
+window.addEventListener('hashchange', () => { parseHash(); render(); });
+
+/* ============================================================
+ * 顶栏
+ * ============================================================ */
+function renderAppbar(){
+  const t = DB.t;
+  $('#appbar').innerHTML = `
+    <button class="who" id="whoBtn">
+      <span class="avatar" style="background:linear-gradient(135deg,#312E81,#4F46E5)">${t.name[0]}</span>
+      <span class="who-meta">
+        <span class="who-name">${t.name} 老师</span>
+        <span class="who-sub">${t.title} · ${DB.students.length} 名学生</span>
+      </span>
+    </button>
+    <div class="appbar-right">
+      <button class="icon-btn" id="bellBtn" aria-label="通知">${ic('bell',17)}<span class="dot"></span></button>
+      <button class="portal-tag" id="portalTag">${PORTAL.name}${ic('chevD',11)}</button>
+    </div>`;
+  $('#whoBtn').onclick = openWhoSheet;
+  $('#bellBtn').onclick = () => toast('暂无新通知', 'ok');
+  $('#portalTag').onclick = openPortalSheet;
+}
+function openPortalSheet(){
+  openSheet({ title:'演示门户', body:`
+    <div class="card me-list">
+      ${PORTALS.map(p => `
+        <button class="me-item" data-file="${p.file}">
+          <span class="mi-ic" style="background:${p.key===PORTAL.key?'var(--brand-bg)':'var(--surface-2)'};color:${p.key===PORTAL.key?'var(--brand)':'var(--ink-2)'}">${ic(p.key==='parent'?'user':p.key==='teacher'?'pen':'users',15)}</span>
+          <span class="mi-t">${p.name}<div style="font-size:11px;color:var(--ink-3);font-weight:400">${p.desc}</div></span>
+          ${p.key===PORTAL.key ? `<span style="color:var(--brand)">${ic('check',16)}</span>` : ic('right',14)}
+        </button>`).join('')}
+    </div>
+    <p style="font-size:12px;color:var(--ink-3);margin-top:12px;text-align:center">三个角色共用同一条错题流水线</p>` });
+  $$('#sheetBody [data-file]').forEach(b => b.onclick = () => { location.href = b.dataset.file; });
+}
+function openWhoSheet(){
+  openSheet({ title:'教师身份', body:`
+    <div class="card" style="padding:18px">
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px">
+        <span class="avatar" style="width:44px;height:44px;font-size:17px;background:linear-gradient(135deg,#312E81,#4F46E5)">王</span>
+        <div><div style="font-weight:700;font-size:15px">王立群 老师</div>
+        <div style="font-size:12px;color:var(--ink-3)">${DB.t.school}</div></div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${subjPill(2)}${subjPill(3)}<span class="pill" style="background:var(--surface-2);color:var(--ink-2)">任教 2 个科目</span></div>
+    </div>
+    <p style="font-size:12px;color:var(--ink-3);margin-top:12px;text-align:center">可授权科目与学生名单由管理端统一配置</p>` });
+}
+
+/* ============================================================
+ * 底部导航
+ * ============================================================ */
+function renderTabbar(){
+  const badge = { review: DB.queue.length };
+  let html = '<span class="ind" id="tabInd"></span>';
+  TABS.forEach(d => {
+    const b = badge[d.id];
+    html += `<button class="tab-btn ${state.tab===d.id?'on':''}" data-tab="${d.id}">
+      ${ic(d.icon,21)}<span>${d.label}</span>${b?`<span class="bdg">${b}</span>`:''}</button>`;
+  });
+  $('#tabbar').innerHTML = html;
+  $$('#tabbar [data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
+  requestAnimationFrame(moveTabInd);
+}
+function moveTabInd(){
+  const ind = $('#tabInd');
+  if (!ind) return;
+  const active = $$('#tabbar .tab-btn').find(b => b.classList.contains('on'));
+  if (!active){ ind.classList.remove('show'); return; }
+  ind.style.left = active.offsetLeft + 2 + 'px';
+  ind.style.width = active.offsetWidth - 4 + 'px';
+  ind.classList.add('show');
+}
+window.addEventListener('resize', moveTabInd);
+
+/* ============================================================
+ * 待审核（裁决下沉到卡片 + 批量模式）
+ * ============================================================ */
+function rReview(){
+  const q = DB.queue;
+  const subjects = [...new Set(q.map(i => i.subj))];
+  const counts = s => s === 0 ? q.length : q.filter(i => i.subj === s).length;
+  let shown = state.rvSubj === 0 ? q : q.filter(i => i.subj === state.rvSubj);
+  if (state.rvStu !== 'all') shown = shown.filter(i => i.stu === state.rvStu);
+  return `
+  <section class="sec">
+    <div class="queue-head">
+      <div><div class="qh-num num" data-count="${q.length}">0</div><div class="qh-label">条错题待审核</div></div>
+      <div class="qh-side"><div style="font-size:15px;font-weight:700;margin-bottom:2px">今日已审 <span class="num" data-count="23">0</span> 条</div>AI 已完成错因初判<br>确认即入库，退回将通知重拍</div>
+    </div>
+    <div class="chips">
+      <button class="chip ${state.rvSubj===0?'on':''}" data-rsubj="0">全部 <span class="n">${counts(0)}</span></button>
+      ${subjects.map(s => `<button class="chip ${state.rvSubj===s?'on':''}" data-rsubj="${s}">${SUBJ[s].n} <span class="n">${counts(s)}</span></button>`).join('')}
+      <button class="chip" id="batchToggle" style="margin-left:auto;${state.batch?'background:var(--ink);color:#fff;border-color:var(--ink)':''}">
+        ${state.batch ? '退出批量' : '批量处理'}</button>
+    </div>
+    <div class="chips">
+      <button class="chip ${state.rvStu==='all'?'on':''}" data-rstu="all">全部学生 <span class="n">${q.length}</span></button>
+      ${DB.students.map(s => `<button class="chip ${state.rvStu===s?'on':''}" data-rstu="${s}">${s} <span class="n">${q.filter(i => i.stu === s).length}</span>`).join('')}
+    </div>
+    <div id="rvList">
+      ${shown.length ? shown.map(rvCard).join('') : emptyCard('okC', '队列已清空，喝杯茶吧')}
+    </div>
+  </section>`;
+}
+function rvCard(i){
+  return `
+  <div class="card rv hoverable ${state.batch?'selecting':''}" data-rv="${i.id}">
+    ${state.batch ? `<button class="rv-check ${state.sel.has(i.id)?'on':''}" data-check="${i.id}">${state.sel.has(i.id)?ic('check',12):''}</button>` : ''}
+    <div class="rv-top">
+      <span class="rv-stu"><span class="mini-av" style="background:${avColor(i.stu)}">${i.stu[0]}</span>${i.stu}</span>
+      ${subjPill(i.subj)}<span class="know-tag">${esc(i.know)}</span>
+      <span class="rv-time">${i.time}</span>
+    </div>
+    <div class="rv-cause"><span class="ai-tag">${ic('spark',11)} AI 初判</span>${esc(i.ai)}</div>
+    <div class="rv-acts">
+      <span class="conf">置信度 <b>${i.conf}%</b> · ${i.imgs} 图</span>
+      <span class="spacer"></span>
+      <button class="btn btn-ghost btn-sm" data-act="rdetail" data-id="${i.id}">详情</button>
+      <button class="btn btn-danger-soft btn-sm" data-act="return" data-id="${i.id}">${ic('back',13)} 退回</button>
+      <button class="btn btn-primary btn-sm" data-act="confirm" data-id="${i.id}">${ic('check',13)} 确认</button>
+    </div>
+  </div>`;
+}
+function bindReview(root){
+  root.querySelectorAll('[data-rsubj]').forEach(b => b.onclick = () => { state.rvSubj = +b.dataset.rsubj; render(); });
+  root.querySelectorAll('[data-rstu]').forEach(b => b.onclick = () => { state.rvStu = b.dataset.rstu; render(); });
+  const bt = $('#batchToggle');
+  if (bt) bt.onclick = () => { state.batch = !state.batch; state.sel.clear(); render(); };
+  root.querySelectorAll('[data-check]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const id = b.dataset.check;
+    state.sel.has(id) ? state.sel.delete(id) : state.sel.add(id);
+    b.classList.toggle('on'); b.innerHTML = state.sel.has(id) ? ic('check',12) : '';
+    updateBatchBar();
+  });
+  if (state.batch){
+    root.querySelectorAll('.rv.selecting').forEach(card => card.onclick = () => {
+      const chk = card.querySelector('[data-check]');
+      if (chk) chk.click();
+    });
+  }
+  updateBatchBar();
+}
+function updateBatchBar(){
+  const zone = $('#floatZone');
+  if (state.tab !== 'review' || !state.batch){ zone.innerHTML = ''; return; }
+  zone.innerHTML = `<div class="batch-bar show">
+    <span class="cnt-w">已选 <b>${state.sel.size}</b> 条</span>
+    <button class="bb-ok" id="bbOk">${ic('check',14)} 批量确认</button>
+    <button class="bb-cancel" id="bbCancel">取消</button></div>`;
+  $('#bbOk').onclick = () => {
+    if (!state.sel.size){ toast('请先勾选要确认的错题', 'err'); return; }
+    const n = state.sel.size;
+    removeQueueItems([...state.sel]);
+    state.sel.clear(); state.batch = false;
+    toast(`已批量确认 ${n} 条错题`);
+    setTimeout(render, 380);
+  };
+  $('#bbCancel').onclick = () => { state.batch = false; state.sel.clear(); render(); };
+}
+function removeQueueItems(ids){
+  ids.forEach(id => {
+    const el = document.querySelector(`[data-rv="${id}"]`);
+    if (el) el.classList.add('leaving-card');
+  });
+  setTimeout(() => {
+    DB.queue = DB.queue.filter(i => !ids.includes(i.id));
+  }, 320);
+}
+function confirmOne(id){
+  const item = DB.queue.find(i => i.id === id);
+  removeQueueItems([id]);
+  toast(`已确认入库 · ${item ? item.stu : ''}`);
+  setTimeout(render, 380);
+}
+function openReturn(id){
+  const item = DB.queue.find(i => i.id === id);
+  if (!item) return;
+  const reasons = ['图片模糊，无法识别', '拍摄内容不是错题', '学科识别错误', '需要补充完整题目'];
+  openSheet({
+    title:`退回 · ${item.stu}`,
+    body:`<div class="d-label">选择退回原因（将通知学生/家长重拍）</div>
+      <div class="reason-chips">${reasons.map((r,i) => `<button class="pick ${i===0?'on':''}" data-r="${r}">${r}</button>`).join('')}</div>
+      <textarea class="f-textarea" id="rtNote" placeholder="补充说明（可选）"></textarea>`,
+    foot:`<button class="btn btn-ghost" id="rtCancel">取消</button>
+          <button class="btn btn-primary" style="flex:1" id="rtOk">确认退回</button>`
+  });
+  $$('#sheetBody [data-r]').forEach(b => b.onclick = () => {
+    $$('#sheetBody [data-r]').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  });
+  $('#rtCancel').onclick = closeSheet;
+  $('#rtOk').onclick = () => { closeSheet(); confirmReturn(id); };
+}
+function confirmReturn(id){
+  removeQueueItems([id]);
+  toast('已退回并通知上传人', 'ok');
+  setTimeout(render, 380);
+}
+function openReviewDetail(id){
+  const item = DB.queue.find(i => i.id === id);
+  if (!item) return;
+  const s = SUBJ[item.subj];
+  openSheet({
+    title:'审核详情',
+    body:`
+      <div class="d-fig" id="rdFig" style="${thumbStyle(item.subj, 2)}">
+        <span style="color:${s.c};opacity:.55">${ic('image',40)}</span>
+        <div class="bbox" style="left:24%;top:26%;width:40%;height:36%"><em>AI 框选</em></div>
+      </div>
+      <div class="d-thumbs">${Array.from({length:item.imgs}, (_, i) => `<button class="d-thumb ${i===0?'on':''}" data-th="${i}" style="${thumbStyle(item.subj, i)}" aria-label="图 ${i+1}"></button>`).join('')}</div>
+      <div class="d-row"><div class="d-label">学生 / 学科 / 知识点</div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <span class="rv-stu"><span class="mini-av" style="background:${avColor(item.stu)}">${item.stu[0]}</span>${item.stu}</span>
+          ${subjPill(item.subj)}<span class="know-tag">${esc(item.know)}</span></div></div>
+      <div class="d-row"><div class="d-label">AI 错因初判 · 置信度 ${item.conf}%</div>
+        <div class="d-cause" id="rdCause">${esc(item.ai)}</div></div>
+      <div class="d-row"><div class="d-label">修正错因（可选，提交时以修正为准）</div>
+        <textarea class="f-textarea" id="rdEdit" placeholder="AI 判断不准确时在此修正"></textarea></div>`,
+    foot:`<button class="btn btn-ghost" id="rdRe">${ic('refresh',14)} 重新分析</button>
+          <button class="btn btn-primary" style="flex:1" id="rdOk">${ic('check',14)} 确认入库</button>`
+  });
+  bindThumbs('rdFig', item.subj);
+  $('#rdRe').onclick = () => {
+    $('#rdRe').innerHTML = '<span class="spin"></span> 分析中…';
+    setTimeout(() => {
+      $('#rdCause').textContent = item.ai + '（重新分析后补充：建议回顾课本对应例题。）';
+      $('#rdRe').innerHTML = `${ic('refresh',14)} 重新分析`;
+      toast('AI 重新分析完成');
+    }, 1400);
+  };
+  $('#rdOk').onclick = () => { closeSheet(); confirmOne(id); };
+}
+</script>
+
+<script>
+/* ============================================================
+ * 作业（进度可视化 + 布置）
+ * ============================================================ */
+function rWork(){
+  const segs = [
+    { id:'doing', label:'进行中', n: DB.asgDoing.length },
+    { id:'done',  label:'已结束', n: DB.asgDone.length }
+  ];
+  const segHtml = `<div class="seg" id="asgSeg"><span class="seg-ind"></span>
+    ${segs.map(s => `<button class="${state.tAsgSeg===s.id?'on':''}" data-aseg="${s.id}">${s.label}<span class="cnt">${s.n}</span></button>`).join('')}</div>`;
+  let body = '';
+  if (state.tAsgSeg === 'doing'){
+    body = DB.asgDoing.map(a => {
+      if (a.type === 'checkin'){
+        return `<div class="card asg hoverable">
+          <div class="hw-top">${subjPill(a.subj)}<span class="hw-title">${esc(a.title)}</span>
+            <span class="pill" style="background:var(--warn-bg);color:var(--warn)">打卡</span></div>
+          <div class="hw-meta"><span>第 ${a.day} 天 / 共 ${a.total} 天</span><span style="margin-left:auto;font-weight:700;color:var(--warn)">平均完成 ${a.avg}%</span></div>
+          <div style="margin-top:12px">
+            ${a.stu.map(s => `<div class="stu-row"><span class="mini-av" style="background:${avColor(s.n)};width:22px;height:22px">${s.n[0]}</span>
+              <span class="stu-name">${s.n}</span><div class="stu-bar"><i data-w="${s.p}"></i></div><span class="stu-pct num" data-count="${s.p}" data-dur="700">0</span><span style="font-size:11px;color:var(--ink-4)">%</span></div>`).join('')}
+          </div></div>`;
+      }
+      const pct = Math.round(a.submitted / a.total * 100);
+      return `<div class="card asg hoverable pressable" data-asg="${a.id}">
+        <div class="hw-top">${subjPill(a.subj)}<span class="hw-title">${esc(a.title)}</span></div>
+        <div class="hw-meta"><span style="display:inline-flex;align-items:center;gap:4px">${ic('clock',13)}<span class="warn-c">截止 ${a.ddl}</span></span></div>
+        <div class="asg-prog"><div class="asg-bar ${pct>=100?'full':''}"><i data-w="${pct}"></i></div>
+          <span class="asg-num num"><span data-count="${a.submitted}" data-dur="700">0</span> / ${a.total} 已交</span></div>
+      </div>`;
+    }).join('');
+  } else {
+    body = DB.asgDone.map(a => `
+      <div class="card asg">
+        <div class="hw-top">${subjPill(a.subj)}<span class="hw-title">${esc(a.title)}</span>
+          <span class="pill" style="background:var(--ok-bg);color:var(--ok)">全部提交</span></div>
+        <div class="asg-prog"><div class="asg-bar full"><i data-w="100"></i></div>
+          <span class="asg-num">${a.submitted} / ${a.total}</span></div>
+        <div class="hw-meta" style="margin-top:10px"><span>班级平均 <b style="color:var(--brand)">${a.avgScore}</b> 分</span></div>
+      </div>`).join('');
+  }
+  return `<section class="sec">${segHtml}${body}</section>`;
+}
+function bindWork(root){
+  const seg = $('#asgSeg');
+  if (seg){
+    const ind = seg.querySelector('.seg-ind');
+    const btns = [...seg.querySelectorAll('button')];
+    requestAnimationFrame(() => {
+      const on = btns.find(b => b.classList.contains('on'));
+      if (on){ ind.style.left = on.offsetLeft + 'px'; ind.style.width = on.offsetWidth + 'px'; }
+    });
+    btns.forEach(b => b.onclick = () => { state.tAsgSeg = b.dataset.aseg; render(); });
+    root.querySelectorAll('[data-asg]').forEach(c => c.onclick = () => {
+      const a = DB.asgDoing.find(x => x.id === c.dataset.asg);
+      if (a) openAsgDetail(a);
+    });
+  }
+  $('#floatZone').innerHTML = `<button class="fab" id="fabAssign">${ic('plus',17)} 布置任务</button>`;
+  $('#fabAssign').onclick = openAssign;
+}
+function openAssign(initialType){
+  const stu = DB.students;
+  openSheet({
+    title:'布置任务',
+    body:`
+      <div class="f-label">任务类型</div>
+      <div class="seg" id="asgType" style="margin-bottom:4px"><span class="seg-ind"></span>
+        <button class="on" data-t="normal">普通作业</button><button data-t="checkin">打卡任务</button></div>
+      <div class="f-label">选择学生</div>
+      <div class="pick-grid" id="stuPick">
+        <button class="pick on" data-all="1">全班（${stu.length} 人）</button>
+        ${stu.map(s => `<button class="pick" data-s="${s}">${s}</button>`).join('')}
+      </div>
+      <div class="f-label">标题</div>
+      <input class="f-input" id="asgTitle" placeholder="例如：《一次函数》练习册 P20–22">
+      <div id="normalFields">
+        <div class="f-label">截止时间</div>
+        <input class="f-input" id="asgDdl" placeholder="例如：明天 21:00">
+      </div>
+      <div id="checkinFields" style="display:none">
+        <div class="f-label">打卡方式</div>
+        <div class="seg" id="ckMode" style="margin-bottom:4px;max-width:none"><span class="seg-ind"></span>
+          <button class="on" data-m="连续打卡">连续打卡</button><button data-m="宽松窗口">宽松窗口</button></div>
+        <div class="f-label">要求打卡天数</div>
+        <input class="f-input" id="ckDays" placeholder="例如：21 天周期内打卡 18 天">
+        <div id="ckWindowRow" style="display:none">
+          <div class="f-label">窗口期天数</div>
+          <input class="f-input" id="ckWindow" placeholder="例如：窗口 23 天，允许补签 2 次">
+        </div>
+        <div class="f-label">评分模式</div>
+        <div class="pick-grid" id="ckScore">
+          <button class="pick on" data-p="完成率">完成率</button>
+          <button class="pick" data-p="每日均分">每日均分</button>
+          <button class="pick" data-p="人工评分">人工评分</button>
+        </div>
+      </div>`,
+    foot:`<button class="btn btn-ghost" id="asCancel">取消</button>
+          <button class="btn btn-primary" style="flex:1" id="asOk">${ic('send',14)} 发布</button>`
+  });
+  const seg = $('#asgType'), ind = seg.querySelector('.seg-ind'), bs = [...seg.querySelectorAll('button')];
+  const place = () => { const on = bs.find(b => b.classList.contains('on')); if (on){ ind.style.left = on.offsetLeft+'px'; ind.style.width = on.offsetWidth+'px'; } };
+  requestAnimationFrame(place);
+  bs.forEach(b => b.onclick = () => {
+    bs.forEach(x => x.classList.remove('on')); b.classList.add('on'); place();
+    $('#normalFields').style.display = b.dataset.t === 'normal' ? 'block' : 'none';
+    $('#checkinFields').style.display = b.dataset.t === 'checkin' ? 'block' : 'none';
+    if (b.dataset.t === 'checkin') requestAnimationFrame(ckPlace);
+  });
+  // Check-in mode seg (mirrors the asgType pattern) + scoring single-select
+  const ckSeg = $('#ckMode'), ckInd = ckSeg.querySelector('.seg-ind'), ckBs = [...ckSeg.querySelectorAll('button')];
+  const ckPlace = () => { const on = ckBs.find(b => b.classList.contains('on')); if (on){ ckInd.style.left = on.offsetLeft+'px'; ckInd.style.width = on.offsetWidth+'px'; } };
+  requestAnimationFrame(ckPlace);
+  ckBs.forEach(b => b.onclick = () => {
+    ckBs.forEach(x => x.classList.remove('on')); b.classList.add('on'); ckPlace();
+    $('#ckWindowRow').style.display = b.dataset.m === '宽松窗口' ? 'block' : 'none';
+  });
+  $('#ckScore').addEventListener('click', e => {
+    const p = e.target.closest('.pick'); if (!p) return;
+    $$('#ckScore .pick').forEach(x => x.classList.remove('on')); p.classList.add('on');
+  });
+  if (initialType === 'checkin'){ const b0 = bs.find(b => b.dataset.t === 'checkin'); if (b0) b0.click(); }
+  $('#stuPick').addEventListener('click', e => {
+    const p = e.target.closest('.pick'); if (!p) return;
+    if (p.dataset.all){ $$('#stuPick .pick').forEach(x => x.classList.remove('on')); p.classList.add('on'); }
+    else { $('#stuPick [data-all]').classList.remove('on'); p.classList.toggle('on'); }
+  });
+  $('#asCancel').onclick = closeSheet;
+  $('#asOk').onclick = () => {
+    const title = $('#asgTitle').value.trim();
+    if (!title){ toast('请填写任务标题', 'err'); return; }
+    if ($('#asgType button.on').dataset.t === 'checkin'){
+      const mode = $('#ckMode button.on').dataset.m;
+      const score = $('#ckScore .pick.on').dataset.p;
+      const days = parseInt($('#ckDays').value, 10) || 21;
+      DB.asgDoing.unshift({ id:'a' + Date.now(), type:'checkin', subj:3, title, day:1, total:days, avg:0,
+        stu: DB.students.slice(0, 4).map(n => ({ n, p:0 })) });
+      closeSheet(); toast(`打卡任务已发布（${mode} · ${score}）`);
+    } else {
+      DB.asgDoing.unshift({ id:'a' + Date.now(), type:'normal', subj:2, title, ddl: $('#asgDdl').value || '待定', submitted:0, total:6 });
+      closeSheet(); toast('任务已发布，学生端即时可见');
+    }
+    state.tAsgSeg = 'doing'; setTimeout(render, 300);
+  };
+}
+
+/* ============================================================
+ * 错题本（学科 + 学生双筛选）
+ * ============================================================ */
+function rMistake(){
+  const list = DB.mistakes;
+  const subjects = [...new Set(list.map(m => m.subj))];
+  let shown = list;
+  if (state.mkSubj !== 0) shown = shown.filter(m => m.subj === state.mkSubj);
+  if (state.mkStu !== 'all') shown = shown.filter(m => m.stu === state.mkStu);
+  const cards = shown.map((m,i) => `
+    <div class="card mk hoverable pressable" data-mk="${m.id}">
+      <div class="mk-thumb" style="${thumbStyle(m.subj, i)}">
+        <span style="color:${SUBJ[m.subj].c}">${ic('image',24)}</span>
+        <span class="imgs">${m.imgs} 图</span>
+      </div>
+      <div class="mk-main">
+        <div class="mk-tags">
+          <span class="rv-stu"><span class="mini-av" style="background:${avColor(m.stu)};width:20px;height:20px;font-size:9px">${m.stu[0]}</span><span style="font-size:12px">${m.stu}</span></span>
+          ${subjPill(m.subj)}<span class="know-tag">${esc(m.know)}</span>
+        </div>
+        <div class="mk-cause">${esc(m.cause)}</div>
+        <div class="mk-foot"><span class="ai">${ic('spark',11)} AI 错因</span><span style="margin-left:auto">${m.time}</span></div>
+      </div>
+    </div>`).join('');
+  return `
+  <section class="sec">
+    <div class="chips">
+      <button class="chip ${state.mkSubj===0?'on':''}" data-msubj="0">全部 <span class="n">${list.length}</span></button>
+      ${subjects.map(s => `<button class="chip ${state.mkSubj===s?'on':''}" data-msubj="${s}">${SUBJ[s].n} <span class="n">${list.filter(m=>m.subj===s).length}</span>`).join('')}
+    </div>
+    <div class="chips">
+      <button class="chip ${state.mkStu==='all'?'on':''}" data-mstu="all">全部学生 <span class="n">${list.length}</span></button>
+      ${DB.students.map(s => `<button class="chip ${state.mkStu===s?'on':''}" data-mstu="${s}">${s} <span class="n">${list.filter(m=>m.stu===s).length}</span>`).join('')}
+    </div>
+    ${shown.length ? `<div class="mk-list">${cards}</div>` : emptyCard('book', '没有符合条件的错题')}
+  </section>`;
+}
+function bindMistake(root){
+  root.querySelectorAll('[data-msubj]').forEach(b => b.onclick = () => { state.mkSubj = +b.dataset.msubj; render(); });
+  root.querySelectorAll('[data-mstu]').forEach(b => b.onclick = () => { state.mkStu = b.dataset.mstu; render(); });
+  root.querySelectorAll('[data-mk]').forEach(c => c.onclick = () => openMistake(c.dataset.mk));
+}
+function openMistake(id){
+  const m = DB.mistakes.find(x => x.id === id);
+  if (!m) return;
+  const s = SUBJ[m.subj];
+  openSheet({
+    title:'错题详情',
+    body:`
+      <div class="d-fig" id="mkFig" style="${thumbStyle(m.subj, 1)}">
+        <span style="color:${s.c};opacity:.55">${ic('image',40)}</span>
+        <div class="bbox" style="left:18%;top:30%;width:44%;height:34%"><em>AI 框选</em></div>
+      </div>
+      <div class="d-thumbs">${Array.from({length:m.imgs}, (_, i) => `<button class="d-thumb ${i===0?'on':''}" data-th="${i}" style="${thumbStyle(m.subj, i)}" aria-label="图 ${i+1}"></button>`).join('')}</div>
+      <div class="d-row"><div class="d-label">学生 / 学科 / 知识点</div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <span class="rv-stu"><span class="mini-av" style="background:${avColor(m.stu)}">${m.stu[0]}</span>${m.stu}</span>
+          ${subjPill(m.subj)}<span class="know-tag">${esc(m.know)}</span></div></div>
+      <div class="d-row"><div class="d-label">AI 错因分析</div>
+        <div class="d-cause" id="mdCause">${esc(m.cause)}</div></div>
+      <div class="d-row"><div class="d-label">收录信息</div>
+        <div class="d-text" style="color:var(--ink-3);font-size:13px">${m.time} 入库 · ${m.imgs} 张原图 · 审核通过</div></div>`,
+    foot:`<button class="btn btn-ghost" id="dRe">${ic('refresh',14)} AI 重新分析</button>
+          <button class="btn btn-primary" style="flex:1" id="dOk">${ic('check',14)} 确认无误</button>`
+  });
+  bindThumbs('mkFig', m.subj);
+  $('#dOk').onclick = () => { closeSheet(); toast('已核对，无需调整'); };
+  $('#dRe').onclick = () => {
+    $('#dRe').innerHTML = '<span class="spin"></span> 分析中…';
+    setTimeout(() => {
+      $('#mdCause').textContent = m.cause + '（重新分析后补充：建议安排同类题巩固。）';
+      $('#dRe').innerHTML = `${ic('refresh',14)} AI 重新分析`;
+      toast('AI 重新分析完成');
+    }, 1300);
+  };
+}
+/* Shared binder: thumbnail row swaps the main figure gradient */
+function bindThumbs(figId, subj){
+  $$('#sheetBody .d-thumb').forEach(b => b.onclick = () => {
+    $$('#sheetBody .d-thumb').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    const fig = document.getElementById(figId);
+    if (fig) fig.setAttribute('style', thumbStyle(subj, +b.dataset.th));
+  });
+}
+
+/* ============================================================
+ * 作业详情 & 批阅（普通作业闭环）
+ * ============================================================ */
+function openAsgDetail(a){
+  const pct = Math.round(a.submitted / a.total * 100);
+  // Mock submission list: 3 pending review, 2 already graded
+  const subs = [
+    { n: DB.students[0], time:'今天 18:24', score:null },
+    { n: DB.students[1], time:'今天 17:58', score:92 },
+    { n: DB.students[2], time:'今天 17:31', score:null },
+    { n: DB.students[3], time:'今天 16:47', score:85 },
+    { n: DB.students[4], time:'今天 15:20', score:null }
+  ];
+  openSheet({
+    title:'作业详情',
+    body:`
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">${subjPill(a.subj)}<span style="font-size:15px;font-weight:700;min-width:0">${esc(a.title)}</span></div>
+      <div class="hw-meta" style="margin-bottom:12px"><span style="display:inline-flex;align-items:center;gap:4px">${ic('clock',13)}<span class="warn-c">截止 ${a.ddl}</span></span></div>
+      <div class="asg-prog" style="margin-top:0;margin-bottom:16px"><div class="asg-bar ${pct>=100?'full':''}"><i data-w="${pct}"></i></div>
+        <span class="asg-num num">${a.submitted} / ${a.total} 已交</span></div>
+      <div class="d-label">提交情况（已交 ${subs.length} 人）</div>
+      <div class="card" style="padding:2px 14px;margin-bottom:14px" id="subList">
+        ${subs.map((s, i) => `
+        <div class="stu-row" style="flex-wrap:wrap" data-row="${i}">
+          <span class="mini-av" style="background:${avColor(s.n)};width:24px;height:24px">${s.n[0]}</span>
+          <span class="stu-name">${s.n}</span>
+          <span style="font-size:11px;color:var(--ink-4)">${s.time}</span>
+          <span style="margin-left:auto" data-pill>${s.score != null
+            ? `<span class="pill" style="background:var(--ok-bg);color:var(--ok)">已批阅 · ${s.score} 分</span>`
+            : `<span class="pill" style="background:var(--warn-bg);color:var(--warn)">待批阅</span>`}</span>
+          ${s.score != null ? '' : `<button class="btn btn-primary btn-sm" data-grade="${i}">批阅</button>`}
+          <div data-form style="display:none;flex-basis:100%;padding-top:10px">
+            <input class="f-input" data-score placeholder="0–100" style="margin-bottom:8px">
+            <textarea class="f-textarea" data-comment placeholder="写点鼓励或改进建议" style="min-height:60px;margin-bottom:8px"></textarea>
+            <button class="btn btn-primary btn-sm" data-submit>提交批阅</button>
+          </div>
+        </div>`).join('')}
+      </div>
+      <div style="color:var(--ink-4);font-size:11px">发布于 今天 08:00 · 截止 ${a.ddl} · 已通知 3 位未交学生家长</div>`
+  });
+  animateBars($('#sheetBody'));
+  $$('#subList [data-grade]').forEach(b => b.onclick = () => {
+    const form = b.closest('[data-row]').querySelector('[data-form]');
+    const opening = form.style.display === 'none';
+    $$('#subList [data-form]').forEach(f => f.style.display = 'none');
+    if (opening) form.style.display = 'block';
+  });
+  $$('#subList [data-submit]').forEach(b => b.onclick = () => {
+    const row = b.closest('[data-row]');
+    const raw = row.querySelector('[data-score]').value.trim();
+    const score = Number(raw);
+    if (!raw || isNaN(score) || score < 0 || score > 100){ toast('请填写 0–100 的分数', 'err'); return; }
+    row.querySelector('[data-pill]').innerHTML = `<span class="pill" style="background:var(--ok-bg);color:var(--ok)">已批阅 · ${score} 分</span>`;
+    row.querySelector('[data-grade]').remove();
+    row.querySelector('[data-form]').style.display = 'none';
+    toast('批阅完成，已通知家长');
+  });
+}
+
+/* ============================================================
+ * 我的
+ * ============================================================ */
+function rMe(){
+  const t = DB.t;
+  return `
+  <section class="sec">
+    <div class="card me-hero">
+      <span class="avatar" style="border-radius:16px;background:linear-gradient(135deg,#312E81,#4F46E5)">${t.name[0]}</span>
+      <div style="flex:1"><div class="me-name">${t.name} 老师</div>
+      <div class="me-sub">${t.phone} · ${t.school}</div></div>
+    </div>
+  </section>
+  <section class="sec">
+    <div class="sec-head"><span class="sec-title">任教信息</span></div>
+    <div class="card me-list">
+      <button class="me-item"><span class="mi-ic" style="background:var(--brand-bg);color:var(--brand)">${ic('book',15)}</span><span class="mi-t">授权科目</span><span class="mi-v">${t.title}</span></button>
+      <button class="me-item"><span class="mi-ic" style="background:var(--ok-bg);color:var(--ok)">${ic('users',15)}</span><span class="mi-t">我的学生</span><span class="mi-v num">${DB.students.length} 人</span>${ic('right',14)}</button>
+      <button class="me-item"><span class="mi-ic" style="background:var(--info-bg);color:var(--info)">${ic('spark',15)}</span><span class="mi-t">本周审核</span><span class="mi-v num">47 条</span>${ic('right',14)}</button>
+    </div>
+  </section>
+  <section class="sec">
+    <div class="sec-head"><span class="sec-title">学生名单</span></div>
+    <div class="card">
+      ${DB.students.map(s => `
+        <div class="kid-card"><span class="avatar" style="width:36px;height:36px;font-size:14px;background:${avColor(s)}">${s[0]}</span>
+        <div class="kid-main"><div class="kid-name">${s}</div><div class="kid-sub">错题 ${8 + s.length * 3} 道 · 本周打卡 ${4 + s.length % 3} 天</div></div>
+        <span style="color:var(--ink-4)">${ic('right',15)}</span></div>`).join('')}
+    </div>
+  </section>
+  <section class="sec">
+    <div class="sec-head"><span class="sec-title">通用</span></div>
+    <div class="card me-list">
+      <button class="me-item" id="logout"><span class="mi-ic" style="background:var(--bad-bg);color:var(--bad)">${ic('back',15)}</span><span class="mi-t" style="color:var(--bad)">退出登录</span></button>
+    </div>
+  </section>`;
+}
+
+/* ============================================================
+ * 短信验证码登录（抽屉式，对应共享组件 LoginDialog / sms-login）
+ * ============================================================ */
+let loginTimer = null;
+function openLogin(){
+  openSheet({
+    title:'登录',
+    body:`
+      <div style="text-align:center;padding:8px 0 20px">
+        <span class="avatar" style="width:52px;height:52px;border-radius:16px;font-size:20px;background:linear-gradient(135deg,#312E81,#4F46E5)">若</span>
+        <div style="font-size:17px;font-weight:700;margin-top:10px">若愚智库 · 教师端</div>
+        <div style="font-size:12px;color:var(--ink-3);margin-top:3px">仅限已授权教师账号，短信验证码登录</div>
+      </div>
+      <div class="f-label">手机号</div>
+      <input class="f-input" id="lgPhone" type="tel" maxlength="11" placeholder="请输入 11 位手机号">
+      <div class="f-label">验证码</div>
+      <div style="display:flex;gap:10px">
+        <input class="f-input" id="lgCode" type="tel" maxlength="6" placeholder="6 位验证码" style="flex:1">
+        <button class="btn btn-ghost" id="lgSend" style="flex:none;min-width:112px">获取验证码</button>
+      </div>
+      <p style="font-size:11px;color:var(--ink-4);margin-top:14px;text-align:center">演示环境验证码固定为 <b style="color:var(--brand)">666666</b> · 教师账号由管理端统一开通</p>
+      <p style="text-align:center;margin-top:2px"><a id="lgSkip" style="font-size:12px;color:var(--brand);font-weight:600;cursor:pointer">暂不登录，先看看 →</a></p>`,
+    foot:`<button class="btn btn-primary btn-block" id="lgOk">登录</button>`
+  });
+  const phone = $('#lgPhone'), code = $('#lgCode'), send = $('#lgSend'), ok = $('#lgOk');
+  phone.oninput = () => { phone.value = phone.value.replace(/\D/g, ''); };
+  code.oninput  = () => { code.value  = code.value.replace(/\D/g, ''); };
+  send.onclick = () => {
+    if (phone.value.length !== 11){ toast('请输入 11 位手机号', 'err'); return; }
+    let n = 60;
+    send.disabled = true; send.textContent = `${n}s 后重发`;
+    toast('验证码已发送（演示：666666）');
+    loginTimer = setInterval(() => {
+      if (!document.contains(send)){ clearInterval(loginTimer); return; }
+      n--;
+      if (n <= 0){ clearInterval(loginTimer); send.disabled = false; send.textContent = '获取验证码'; }
+      else send.textContent = `${n}s 后重发`;
+    }, 1000);
+  };
+  ok.onclick = () => {
+    if (phone.value.length !== 11){ toast('请输入 11 位手机号', 'err'); return; }
+    if (code.value.length !== 6){ toast('请输入 6 位验证码', 'err'); return; }
+    if (code.value !== '666666'){ toast('验证码错误，演示请用 666666', 'err'); return; }
+    ok.innerHTML = '<span class="spin"></span> 登录中…'; ok.disabled = true;
+    setTimeout(() => { closeSheet(); toast('登录成功，欢迎回来'); }, 700);
+  };
+  $('#lgSkip').onclick = () => { closeSheet(); toast('演示模式：数据均为 mock'); };
+}
+
+/* ============================================================
+ * 渲染调度（200ms 模糊过渡）
+ * ============================================================ */
+function render(instant=false){
+  renderAppbar();
+  renderTabbar();
+  const view = $('#view');
+  const doRender = () => {
+    const html = state.tab === 'review' ? rReview()
+               : state.tab === 'mistake' ? rMistake()
+               : state.tab === 'work' ? rWork()
+               : rMe();
+    view.innerHTML = html;
+    view.scrollTop = 0;
+    $('#floatZone').innerHTML = '';
+    if (state.tab === 'review') bindReview(view);
+    if (state.tab === 'mistake') bindMistake(view);
+    if (state.tab === 'work') bindWork(view);
+    view.querySelectorAll('[data-act="confirm"]').forEach(b => b.onclick = () => confirmOne(b.dataset.id));
+    view.querySelectorAll('[data-act="return"]').forEach(b => b.onclick = () => openReturn(b.dataset.id));
+    view.querySelectorAll('[data-act="rdetail"]').forEach(b => b.onclick = () => openReviewDetail(b.dataset.id));
+    const lo = $('#logout'); if (lo) lo.onclick = openLogin;
+    animateNumbers(view);
+    animateBars(view);
+    // 深链自动打开抽屉：#/review?open=rdetail 等
+    const om = location.hash.match(/[?&]open=([a-z]+)/);
+    if (om){
+      const v = om[1];
+      setTimeout(() => {
+        if (v === 'rdetail' && DB.queue[0]) openReviewDetail(DB.queue[0].id);
+        else if (v === 'return' && DB.queue[0]) openReturn(DB.queue[0].id);
+        else if (v === 'assign') openAssign();
+        else if (v === 'assignck') openAssign('checkin');
+        else if (v === 'asg'){ const a = DB.asgDoing.find(x => x.type === 'normal'); if (a) openAsgDetail(a); }
+        else if (v === 'mistake' && DB.mistakes[0]) openMistake(DB.mistakes[0].id);
+        else if (v === 'who') openWhoSheet();
+        else if (v === 'login') openLogin();
+        else if (v === 'batch'){ state.batch = true; render(true); }
+      }, 320);
+    }
+    view.classList.remove('leaving');
+    view.classList.add('entering');
+    setTimeout(() => view.classList.remove('entering'), 300);
+  };
+  if (instant){ doRender(); return; }
+  view.classList.add('leaving');
+  setTimeout(doRender, 200);
+}
+
+/* 初始化 */
+parseHash();
+render(true);
+if (!location.hash || location.hash === '#/') setTimeout(openLogin, 500);
+if (/from=sso/.test(location.hash)) setTimeout(() => toast('已通过家长端免密登录'), 600);
+</script>
+</body>
+</html>

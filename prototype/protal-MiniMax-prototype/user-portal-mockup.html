@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>若愚智库 · 学生端 (Mockup)</title>
+<style>
+/* ================= 设计令牌 ================= */
+:root {
+  /* 品牌：Violet 紫罗兰 */
+  --brand-50:  #F5F3FF;
+  --brand-100: #EDE9FE;
+  --brand-200: #DDD6FE;
+  --brand-300: #C4B5FD;
+  --brand-500: #7C3AED;
+  --brand-600: #6D28D9;
+  --brand-700: #5B21B6;
+
+  /* 中性 */
+  --bg:           #FAFAFA;
+  --surface:      #FFFFFF;
+  --surface-sub:  #F4F4F5;
+  --surface-hover:#F1F1F3;
+  --border:       #E4E4E7;
+  --border-sub:   #F4F4F5;
+  --text-1:       #18181B;
+  --text-2:       #3F3F46;
+  --text-3:       #71717A;
+  --text-muted:   #A1A1AA;
+
+  /* 语义色 */
+  --warn:  #EA580C; --warn-bg:  #FFF7ED; --warn-border:  #FED7AA;
+  --ok:    #16A34A; --ok-bg:    #F0FDF4; --ok-border:    #B5EBC9;
+  --err:   #DC2626; --err-bg:   #FEF2F2; --err-border:   #FECACA;
+  --info:  #2563EB; --info-bg:  #EFF6FF; --info-border:  #BFDBFE;
+  --tip:   #A16207; --tip-bg:   #FFFBEB; --tip-border:   #FDE68A;
+
+  /* 阴影 */
+  --shadow-1: 0 1px 2px rgba(24,24,27,0.04);
+  --shadow-2: 0 1px 3px rgba(24,24,27,0.04), 0 1px 2px rgba(24,24,27,0.02);
+  --shadow-3: 0 8px 24px -6px rgba(24,24,27,0.08), 0 4px 8px rgba(24,24,27,0.03);
+  --shadow-4: 0 20px 48px -12px rgba(24,24,27,0.18);
+
+  /* 缓动 */
+  --ease-out:   cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring:cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-soft:  cubic-bezier(0.25, 1, 0.5, 1);
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  background: linear-gradient(135deg, #F3F0FF 0%, #FAFAFA 40%, #FAFAFA 100%);
+  min-height: 100vh;
+  color: var(--text-1);
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 20px 60px;
+}
+
+/* ================= 页面标题 ================= */
+.page-header {
+  width: 100%;
+  max-width: 460px;
+  text-align: center;
+  margin-bottom: 32px;
+}
+.page-header h1 {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0 0 6px;
+  letter-spacing: -0.01em;
+  color: var(--text-1);
+}
+.page-header p {
+  font-size: 13px;
+  color: var(--text-3);
+  margin: 0;
+}
+
+/* ================= 手机框架 ================= */
+.phone {
+  width: 390px;
+  height: 844px;
+  background: var(--bg);
+  border-radius: 48px;
+  box-shadow: var(--shadow-4), 0 0 0 12px #1A1A1F, 0 0 0 14px #2A2A30;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.phone::before {
+  content: "";
+  position: absolute;
+  top: 12px; left: 50%;
+  transform: translateX(-50%);
+  width: 120px; height: 32px;
+  background: #1A1A1F;
+  border-radius: 0 0 18px 18px;
+  z-index: 100;
+}
+.status-bar {
+  height: 54px;
+  padding: 16px 32px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-1);
+  flex-shrink: 0;
+}
+.status-bar .icons {
+  display: flex; gap: 6px; align-items: center;
+}
+.status-bar svg { display: block; }
+
+/* ================= App Bar ================= */
+.app-bar {
+  padding: 8px 20px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+  background: var(--bg);
+}
+.app-bar .greeting {
+  font-size: 12px;
+  color: var(--text-3);
+  margin-bottom: 2px;
+}
+.app-bar .title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-1);
+}
+.app-bar .actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.icon-btn {
+  width: 40px; height: 40px;
+  border: none;
+  background: var(--surface);
+  border-radius: var(--radius-pill);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  color: var(--text-2);
+  box-shadow: var(--shadow-1);
+  transition: all 0.2s var(--ease-out);
+}
+.icon-btn:hover { background: var(--surface-hover); }
+.icon-btn:active { transform: scale(0.94); }
+
+/* ================= 主内容 ================= */
+.content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 20px 120px;
+  scroll-behavior: smooth;
+}
+.content::-webkit-scrollbar { display: none; }
+
+/* ================= 统计卡片 ================= */
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.stat-card {
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border-sub);
+  transition: all 0.25s var(--ease-out);
+}
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-3);
+}
+.stat-card .label {
+  font-size: 12px;
+  color: var(--text-3);
+  margin-bottom: 8px;
+  display: flex; align-items: center; gap: 6px;
+}
+.stat-card .num {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+.stat-card .delta {
+  font-size: 11px;
+  margin-top: 4px;
+  display: flex; align-items: center; gap: 2px;
+  color: var(--text-3);
+}
+.stat-card .delta.up { color: var(--ok); }
+.stat-card .delta.down { color: var(--err); }
+.stat-card .icon-bg {
+  position: absolute;
+  top: 14px; right: 14px;
+  width: 32px; height: 32px;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+}
+.stat-card.brand .icon-bg { background: var(--brand-100); color: var(--brand-600); }
+.stat-card.warn .icon-bg { background: var(--warn-bg); color: var(--warn); }
+.stat-card.ok .icon-bg { background: var(--ok-bg); color: var(--ok); }
+.stat-card.info .icon-bg { background: var(--info-bg); color: var(--info); }
+
+/* ================= Section ================= */
+.section {
+  margin-bottom: 24px;
+}
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 0 2px;
+}
+.section-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-1);
+  display: flex; align-items: center; gap: 8px;
+}
+.section-title .badge {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  background: var(--brand-100);
+  color: var(--brand-600);
+  border-radius: var(--radius-pill);
+}
+.section-more {
+  font-size: 12px;
+  color: var(--text-3);
+  display: flex; align-items: center; gap: 2px;
+  cursor: pointer;
+  border: none; background: none;
+  padding: 4px;
+}
+.section-more:hover { color: var(--brand-500); }
+
+/* ================= 今日待办 ================= */
+.todo-card {
+  background: linear-gradient(135deg, var(--brand-500), var(--brand-600));
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  color: white;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.todo-card::before {
+  content: "";
+  position: absolute;
+  top: -50px; right: -50px;
+  width: 180px; height: 180px;
+  background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%);
+  pointer-events: none;
+}
+.todo-card .label {
+  font-size: 12px;
+  opacity: 0.85;
+  margin-bottom: 6px;
+  display: flex; align-items: center; gap: 6px;
+}
+.todo-card .num {
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.todo-card .desc {
+  font-size: 13px;
+  opacity: 0.9;
+  margin-bottom: 14px;
+  line-height: 1.5;
+}
+.todo-card .action {
+  background: rgba(255,255,255,0.2);
+  border: 1px solid rgba(255,255,255,0.3);
+  color: white;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  display: inline-flex; align-items: center; gap: 6px;
+  transition: all 0.2s var(--ease-out);
+}
+.todo-card .action:hover { background: rgba(255,255,255,0.3); }
+.todo-card .action:active { transform: scale(0.97); }
+
+/* ================= 学科分布 ================= */
+.subject-list {
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  border: 1px solid var(--border-sub);
+}
+.subject-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 0;
+}
+.subject-row + .subject-row { border-top: 1px solid var(--border-sub); }
+.subject-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.subject-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-1);
+  min-width: 40px;
+}
+.subject-bar {
+  flex: 1;
+  height: 6px;
+  background: var(--surface-sub);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  position: relative;
+}
+.subject-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  width: 0;
+  transition: width 1s var(--ease-out);
+}
+.subject-count {
+  font-size: 12px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  min-width: 30px;
+  text-align: right;
+}
+
+/* ================= 记录卡片 ================= */
+.record-list {
+  display: flex; flex-direction: column; gap: 10px;
+}
+.record-card {
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  display: flex;
+  gap: 12px;
+  border: 1px solid var(--border-sub);
+  transition: all 0.2s var(--ease-out);
+  cursor: pointer;
+  position: relative;
+}
+.record-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-2);
+}
+.record-thumb {
+  width: 64px; height: 64px;
+  border-radius: 12px;
+  background: var(--brand-50);
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+.record-thumb svg { color: var(--brand-500); }
+.record-thumb.multi::after {
+  content: attr(data-count);
+  position: absolute;
+  top: 4px; right: 4px;
+  background: rgba(0,0,0,0.6);
+  color: white;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  font-weight: 500;
+}
+.record-body { flex: 1; min-width: 0; }
+.record-row1 {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 6px;
+}
+.status-tag {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.status-tag.returned { background: var(--warn-bg); color: var(--warn); }
+.status-tag.pending  { background: var(--info-bg); color: var(--info); }
+.status-tag.completed{ background: var(--ok-bg); color: var(--ok); }
+.status-tag.failed   { background: var(--err-bg); color: var(--err); }
+.status-tag.confirmed{ background: var(--ok-bg); color: var(--ok); }
+.record-time {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.record-row2 {
+  display: flex; gap: 6px;
+  margin-bottom: 4px;
+}
+.subject-pill {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 6px;
+  letter-spacing: 0.02em;
+}
+.grade-pill {
+  font-size: 10px;
+  color: var(--text-3);
+  background: var(--surface-sub);
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.record-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-1);
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+.record-reason {
+  font-size: 12px;
+  color: var(--warn);
+  line-height: 1.5;
+  margin-top: 4px;
+  padding: 6px 8px;
+  background: var(--warn-bg);
+  border-radius: 8px;
+  display: flex; gap: 6px;
+  align-items: flex-start;
+}
+
+/* ================= 浮动操作按钮 ================= */
+.fab {
+  position: absolute;
+  right: 20px;
+  bottom: 100px;
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  background: var(--brand-500);
+  color: white;
+  border: none;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(124, 58, 237, 0.4);
+  z-index: 50;
+  transition: all 0.25s var(--ease-spring);
+}
+.fab:hover { transform: scale(1.05); }
+.fab:active { transform: scale(0.95); }
+
+/* ================= 底部 Tab ================= */
+.tab-bar {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  background: rgba(255,255,255,0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border-sub);
+  display: flex;
+  padding: 8px 8px 24px;
+  z-index: 40;
+}
+.tab-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  cursor: pointer;
+  color: var(--text-muted);
+  background: none; border: none;
+  font-family: inherit;
+  font-size: 11px;
+  position: relative;
+  transition: color 0.2s var(--ease-out);
+}
+.tab-item svg { transition: transform 0.2s var(--ease-spring); }
+.tab-item.active { color: var(--brand-500); }
+.tab-item.active svg { transform: scale(1.05); }
+.tab-item .dot {
+  position: absolute;
+  top: 6px; right: 28%;
+  width: 6px; height: 6px;
+  background: var(--err);
+  border-radius: 50%;
+  border: 2px solid white;
+}
+
+/* ================= 页面容器（用于切换 tab 内容） ================= */
+.page { display: none; }
+.page.active { display: block; animation: pageIn 0.35s var(--ease-out); }
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(8px); filter: blur(2px); }
+  to   { opacity: 1; transform: translateY(0);    filter: blur(0); }
+}
+
+/* ================= 上传页面 ================= */
+.upload-area {
+  background: var(--surface);
+  border: 2px dashed var(--brand-300);
+  border-radius: var(--radius-lg);
+  padding: 40px 20px;
+  text-align: center;
+  margin: 16px 0 24px;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out);
+  position: relative;
+  overflow: hidden;
+}
+.upload-area:hover {
+  border-color: var(--brand-500);
+  background: var(--brand-50);
+}
+.upload-area .icon {
+  width: 56px; height: 56px;
+  border-radius: 16px;
+  background: var(--brand-100);
+  color: var(--brand-600);
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 16px;
+}
+.upload-area h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 6px;
+  color: var(--text-1);
+}
+.upload-area p {
+  font-size: 12px;
+  color: var(--text-3);
+  margin: 0 0 16px;
+}
+.upload-area .btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--brand-500);
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+}
+.upload-area .btn:active { transform: scale(0.97); }
+
+.upload-tips {
+  display: flex; flex-direction: column; gap: 10px;
+  margin-top: 8px;
+}
+.upload-tip {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border-radius: 12px;
+  font-size: 12px;
+  color: var(--text-2);
+  border: 1px solid var(--border-sub);
+}
+.upload-tip .ic {
+  width: 32px; height: 32px;
+  border-radius: 10px;
+  background: var(--brand-50);
+  color: var(--brand-500);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ================= 我的页面 ================= */
+.tabs-pill {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface-sub);
+  border-radius: var(--radius-pill);
+  margin-bottom: 16px;
+}
+.tabs-pill button {
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 8px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-3);
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s var(--ease-out);
+}
+.tabs-pill button.active {
+  background: var(--surface);
+  color: var(--brand-500);
+  box-shadow: var(--shadow-1);
+  font-weight: 600;
+}
+
+/* ================= 详情 Bottom Sheet ================= */
+.sheet-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  z-index: 60;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s var(--ease-out);
+  backdrop-filter: blur(2px);
+}
+.sheet-mask.open { opacity: 1; pointer-events: auto; }
+.sheet {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  background: var(--surface);
+  border-radius: 24px 24px 0 0;
+  z-index: 70;
+  transform: translateY(100%);
+  transition: transform 0.4s var(--ease-out);
+  max-height: 80%;
+  display: flex; flex-direction: column;
+}
+.sheet.open { transform: translateY(0); }
+.sheet-handle {
+  width: 40px; height: 4px;
+  background: var(--border);
+  border-radius: var(--radius-pill);
+  margin: 10px auto 0;
+}
+.sheet-head {
+  padding: 16px 20px 12px;
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid var(--border-sub);
+}
+.sheet-head .h-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+.sheet-body {
+  padding: 16px 20px 100px;
+  overflow-y: auto;
+  flex: 1;
+}
+.sheet-body::-webkit-scrollbar { display: none; }
+.sheet-close {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: var(--surface-sub);
+  border: none;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  color: var(--text-2);
+}
+
+.sheet-img {
+  width: 100%;
+  aspect-ratio: 4/3;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #F8F4FF, #FFF6E5);
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 16px;
+  border: 1px solid var(--border-sub);
+  position: relative;
+  overflow: hidden;
+}
+.sheet-img::before {
+  content: "";
+  position: absolute;
+  inset: 16px;
+  border: 2px dashed rgba(124,58,237,0.2);
+  border-radius: 12px;
+}
+.sheet-img .math {
+  font-size: 48px;
+  color: var(--brand-500);
+  font-family: "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 600;
+  z-index: 1;
+}
+
+.sheet-meta {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  margin-bottom: 16px;
+}
+
+.sheet-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  margin: 0 0 8px;
+  display: flex; align-items: center; gap: 6px;
+}
+.ai-box {
+  background: linear-gradient(135deg, var(--brand-50), #FAFAFA);
+  border: 1px solid var(--brand-100);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-2);
+  margin-bottom: 16px;
+  position: relative;
+}
+.ai-box .ai-tag {
+  position: absolute;
+  top: 10px; right: 10px;
+  font-size: 10px;
+  background: var(--brand-500);
+  color: white;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-weight: 500;
+  display: flex; align-items: center; gap: 3px;
+}
+
+.sheet-actions {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  background: var(--surface);
+  padding: 12px 20px 28px;
+  border-top: 1px solid var(--border-sub);
+  display: flex; gap: 10px;
+}
+.btn-secondary, .btn-primary {
+  flex: 1;
+  border: none;
+  padding: 14px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  transition: all 0.2s var(--ease-out);
+}
+.btn-secondary {
+  background: var(--surface-sub);
+  color: var(--text-1);
+}
+.btn-primary {
+  background: var(--brand-500);
+  color: white;
+  box-shadow: 0 4px 12px rgba(124,58,237,0.3);
+}
+.btn-secondary:active, .btn-primary:active { transform: scale(0.97); }
+
+/* ================= 数字滚动动画 ================= */
+@keyframes countUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.num.animated { animation: countUp 0.6s var(--ease-out) backwards; }
+
+/* ================= 工具样式 ================= */
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--text-3);
+}
+.empty-state .ic {
+  width: 64px; height: 64px;
+  border-radius: 16px;
+  background: var(--surface-sub);
+  color: var(--text-muted);
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 16px;
+}
+.empty-state h4 {
+  font-size: 14px; font-weight: 500;
+  color: var(--text-2);
+  margin: 0 0 6px;
+}
+.empty-state p { font-size: 12px; margin: 0; }
+
+/* ================= 我的页面顶部信息 ================= */
+.profile-card {
+  background: linear-gradient(135deg, var(--brand-500) 0%, var(--brand-600) 100%);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  color: white;
+  margin-bottom: 20px;
+  position: relative;
+  overflow: hidden;
+}
+.profile-card::after {
+  content: "";
+  position: absolute;
+  bottom: -40px; right: -40px;
+  width: 160px; height: 160px;
+  background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+}
+.profile-row { display: flex; align-items: center; gap: 14px; position: relative; }
+.avatar {
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.2);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px;
+  font-weight: 700;
+  border: 2px solid rgba(255,255,255,0.3);
+}
+.profile-info .name { font-size: 17px; font-weight: 600; }
+.profile-info .sub { font-size: 12px; opacity: 0.85; margin-top: 2px; }
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 18px;
+  position: relative;
+}
+.profile-stats .item { text-align: center; }
+.profile-stats .item .v { font-size: 20px; font-weight: 700; }
+.profile-stats .item .l { font-size: 11px; opacity: 0.85; margin-top: 2px; }
+.profile-stats .item + .item { border-left: 1px solid rgba(255,255,255,0.2); }
+
+.menu-list {
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border-sub);
+}
+.menu-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+  border: none;
+  background: none;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--text-1);
+  transition: background 0.15s var(--ease-out);
+}
+.menu-item:hover { background: var(--surface-sub); }
+.menu-item + .menu-item { border-top: 1px solid var(--border-sub); }
+.menu-item .ic {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  background: var(--brand-50);
+  color: var(--brand-500);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.menu-item .label { flex: 1; }
+.menu-item .arrow { color: var(--text-muted); }
+
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <h1>若愚智库 · 学生端</h1>
+  <p>移动优先 · Violet 紫罗兰主色 · 4 Tab 工作台</p>
+</div>
+
+<div class="phone" id="phone">
+
+  <!-- 状态栏 -->
+  <div class="status-bar">
+    <span>9:41</span>
+    <div class="icons">
+      <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor"><path d="M1 9h2v2H1zm4-2h2v4H5zm4-2h2v6H9zm4-2h2v8h-2z"/></svg>
+      <svg width="14" height="10" viewBox="0 0 14 10" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 9c.5 0 1-.2 1.4-.5C8.6 8.3 7.8 8 7 8s-1.6.3-2.4.5C5 8.8 6 9 7 9z"/><path d="M3 5c1.2-1.1 2.6-1.7 4-1.7s2.8.6 4 1.7"/><path d="M1 3c1.7-1.6 3.7-2.5 6-2.5s4.3.9 6 2.5"/></svg>
+      <svg width="22" height="11" viewBox="0 0 22 11" fill="none"><rect x="0" y="1" width="18" height="9" rx="2" stroke="currentColor" stroke-width="1"/><rect x="2" y="3" width="13" height="5" rx="1" fill="currentColor"/><rect x="19.5" y="3.5" width="1.5" height="4" rx="0.5" fill="currentColor"/></svg>
+    </div>
+  </div>
+
+  <!-- App Bar -->
+  <div class="app-bar">
+    <div>
+      <div class="greeting">下午好 👋</div>
+      <div class="title">小明</div>
+    </div>
+    <div class="actions">
+      <button class="icon-btn" title="搜索">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </button>
+      <button class="icon-btn" title="通知">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- 主内容区 -->
+  <div class="content">
+
+    <!-- 页面 1: 主屏 (Dashboard) -->
+    <div class="page active" data-page="home">
+      <!-- 今日待办 -->
+      <div class="todo-card">
+        <div class="label">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          今日待办
+        </div>
+        <div class="num"><span class="counter" data-target="3">0</span> 条错题待订正</div>
+        <div class="desc">教师已完成审核，请尽快查看并订正</div>
+        <button class="action" onclick="openSheet()">
+          立即查看
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+
+      <!-- 4 个统计卡 -->
+      <div class="stats-grid">
+        <div class="stat-card brand">
+          <div class="icon-bg">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          </div>
+          <div class="label">待处理</div>
+          <div class="num"><span class="counter" data-target="2">0</span></div>
+          <div class="delta">+1 较昨日</div>
+        </div>
+        <div class="stat-card warn">
+          <div class="icon-bg">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          </div>
+          <div class="label">错题本</div>
+          <div class="num"><span class="counter" data-target="28">0</span></div>
+          <div class="delta up">↑ 本周 +5</div>
+        </div>
+        <div class="stat-card ok">
+          <div class="icon-bg">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          </div>
+          <div class="label">已订正</div>
+          <div class="num"><span class="counter" data-target="19">0</span></div>
+          <div class="delta">订正率 68%</div>
+        </div>
+        <div class="stat-card info">
+          <div class="icon-bg">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          </div>
+          <div class="label">本周作业</div>
+          <div class="num"><span class="counter" data-target="6">0</span></div>
+          <div class="delta">已完成 4</div>
+        </div>
+      </div>
+
+      <!-- 学科分布 -->
+      <div class="section">
+        <div class="section-header">
+          <div class="section-title">学科分布</div>
+          <button class="section-more">详情
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+        <div class="subject-list" id="subjectList">
+          <div class="subject-row">
+            <span class="subject-dot" style="background:#7C3AED"></span>
+            <span class="subject-name">数学</span>
+            <div class="subject-bar"><div class="subject-bar-fill" data-width="78" style="background:#7C3AED"></div></div>
+            <span class="subject-count">12</span>
+          </div>
+          <div class="subject-row">
+            <span class="subject-dot" style="background:#EA580C"></span>
+            <span class="subject-name">语文</span>
+            <div class="subject-bar"><div class="subject-bar-fill" data-width="52" style="background:#EA580C"></div></div>
+            <span class="subject-count">8</span>
+          </div>
+          <div class="subject-row">
+            <span class="subject-dot" style="background:#10B981"></span>
+            <span class="subject-name">英语</span>
+            <div class="subject-bar"><div class="subject-bar-fill" data-width="32" style="background:#10B981"></div></div>
+            <span class="subject-count">5</span>
+          </div>
+          <div class="subject-row">
+            <span class="subject-dot" style="background:#3B82F6"></span>
+            <span class="subject-name">物理</span>
+            <div class="subject-bar"><div class="subject-bar-fill" data-width="19" style="background:#3B82F6"></div></div>
+            <span class="subject-count">3</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 最近活动 -->
+      <div class="section">
+        <div class="section-header">
+          <div class="section-title">最近错题
+            <span class="badge">3</span>
+          </div>
+          <button class="section-more">全部
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+        <div class="record-list">
+
+          <div class="record-card" onclick="openSheet()">
+            <div class="record-thumb multi" data-count="3">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </div>
+            <div class="record-body">
+              <div class="record-row1">
+                <span class="status-tag returned">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+                  已退回
+                </span>
+                <span class="record-time">5 分钟前</span>
+              </div>
+              <div class="record-row2">
+                <span class="subject-pill" style="background:#EDE9FE;color:#7C3AED">数学</span>
+                <span class="grade-pill">七年级</span>
+              </div>
+              <div class="record-title">分式方程应用题</div>
+              <div class="record-reason">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <span>第 3 步去分母时漏乘常数项，请重新整理</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="record-card" onclick="openSheet()">
+            <div class="record-thumb">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </div>
+            <div class="record-body">
+              <div class="record-row1">
+                <span class="status-tag completed">已完成</span>
+                <span class="record-time">2 小时前</span>
+              </div>
+              <div class="record-row2">
+                <span class="subject-pill" style="background:#FFF7ED;color:#EA580C">语文</span>
+                <span class="grade-pill">七年级</span>
+              </div>
+              <div class="record-title">文言文虚词辨析</div>
+            </div>
+          </div>
+
+          <div class="record-card">
+            <div class="record-thumb">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </div>
+            <div class="record-body">
+              <div class="record-row1">
+                <span class="status-tag pending">
+                  <span style="width:6px;height:6px;background:currentColor;border-radius:50%;display:inline-block;animation:pulse 1.5s ease infinite"></span>
+                  处理中
+                </span>
+                <span class="record-time">昨天 20:31</span>
+              </div>
+              <div class="record-row2">
+                <span class="subject-pill" style="background:#F0FDF4;color:#16A34A">英语</span>
+                <span class="grade-pill">七年级</span>
+              </div>
+              <div class="record-title">完形填空 - 被动语态</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- 页面 2: 上传 -->
+    <div class="page" data-page="upload">
+      <div style="margin: 8px 0 20px;">
+        <div style="font-size:13px;color:var(--text-3)">快速上传</div>
+        <div style="font-size:20px;font-weight:700;margin-top:2px">拍下今天的错题</div>
+      </div>
+
+      <div class="upload-area">
+        <div class="icon">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <h3>拖拽图片到这里</h3>
+        <p>支持 JPG/PNG，最多 9 张，自动去重</p>
+        <button class="btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          选择图片
+        </button>
+      </div>
+
+      <div class="upload-tips">
+        <div class="upload-tip">
+          <div class="ic">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          </div>
+          <div>
+            <div style="font-weight:600;color:var(--text-1)">自动识别学科</div>
+            <div style="color:var(--text-3);font-size:11px;margin-top:2px">AI 智能分析题目所属学科与年级</div>
+          </div>
+        </div>
+        <div class="upload-tip">
+          <div class="ic">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          </div>
+          <div>
+            <div style="font-weight:600;color:var(--text-1)">智能去重</div>
+            <div style="color:var(--text-3);font-size:11px;margin-top:2px">相同图片自动跳过，无需重复上传</div>
+          </div>
+        </div>
+        <div class="upload-tip">
+          <div class="ic">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div>
+            <div style="font-weight:600;color:var(--text-1)">教师 1 小时内审核</div>
+            <div style="color:var(--text-3);font-size:11px;margin-top:2px">提交后系统将自动通知负责教师</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 页面 3: 我的记录 -->
+    <div class="page" data-page="records">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 16px">
+        <div style="font-size:20px;font-weight:700">我的记录</div>
+        <button class="icon-btn" style="width:32px;height:32px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+        </button>
+      </div>
+
+      <div class="tabs-pill">
+        <button class="active">待处理 <span style="opacity:0.6">2</span></button>
+        <button>错题本</button>
+        <button>作业本</button>
+      </div>
+
+      <div class="record-list">
+        <div class="record-card" onclick="openSheet()">
+          <div class="record-thumb multi" data-count="3">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          </div>
+          <div class="record-body">
+            <div class="record-row1">
+              <span class="status-tag returned">已退回</span>
+              <span class="record-time">5 分钟前</span>
+            </div>
+            <div class="record-row2">
+              <span class="subject-pill" style="background:#EDE9FE;color:#7C3AED">数学</span>
+              <span class="grade-pill">七年级</span>
+            </div>
+            <div class="record-title">分式方程应用题</div>
+            <div class="record-reason">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <span>第 3 步去分母时漏乘常数项，请重新整理</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="record-card">
+          <div class="record-thumb">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          </div>
+          <div class="record-body">
+            <div class="record-row1">
+              <span class="status-tag pending">
+                <span style="width:6px;height:6px;background:currentColor;border-radius:50%;display:inline-block;animation:pulse 1.5s ease infinite"></span>
+                处理中
+              </span>
+              <span class="record-time">昨天 20:31</span>
+            </div>
+            <div class="record-row2">
+              <span class="subject-pill" style="background:#F0FDF4;color:#16A34A">英语</span>
+              <span class="grade-pill">七年级</span>
+            </div>
+            <div class="record-title">完形填空 - 被动语态</div>
+          </div>
+        </div>
+
+        <div class="empty-state">
+          <div class="ic">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="20 6 9 17 4 12"/></svg>
+          </div>
+          <h4>已全部处理完成</h4>
+          <p>没有更多待办事项 ✨</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 页面 4: 我的 (Profile) -->
+    <div class="page" data-page="me">
+      <div class="profile-card">
+        <div class="profile-row">
+          <div class="avatar">明</div>
+          <div class="profile-info">
+            <div class="name">小明 · 七年级</div>
+            <div class="sub">学校: 实验中学 · 已开通 4 个学科</div>
+          </div>
+        </div>
+        <div class="profile-stats">
+          <div class="item">
+            <div class="v">28</div>
+            <div class="l">错题数</div>
+          </div>
+          <div class="item">
+            <div class="v">68%</div>
+            <div class="l">订正率</div>
+          </div>
+          <div class="item">
+            <div class="v">12</div>
+            <div class="l">连续打卡</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="menu-list">
+        <button class="menu-item">
+          <div class="ic">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
+          <span class="label">切换学生</span>
+          <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button class="menu-item">
+          <div class="ic">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          </div>
+          <span class="label">切换到教师端</span>
+          <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button class="menu-item">
+          <div class="ic">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </div>
+          <span class="label">账号设置</span>
+          <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button class="menu-item">
+          <div class="ic">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </div>
+          <span class="label">帮助与反馈</span>
+          <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button class="menu-item" style="color:var(--err)">
+          <div class="ic" style="background:var(--err-bg);color:var(--err)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </div>
+          <span class="label">退出登录</span>
+          <svg class="arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 浮动操作按钮 (仅在主屏与记录页显示) -->
+  <button class="fab" id="fab" onclick="goToUpload()" title="上传错题">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="12" y1="5" x2="12" y2="19"/>
+      <line x1="5" y1="12" x2="19" y2="12"/>
+    </svg>
+  </button>
+
+  <!-- 底部 Tab Bar -->
+  <div class="tab-bar">
+    <button class="tab-item active" data-tab="home" onclick="switchTab('home')">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>主屏</span>
+    </button>
+    <button class="tab-item" data-tab="records" onclick="switchTab('records')">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></svg>
+      <span>记录</span>
+      <span class="dot"></span>
+    </button>
+    <button class="tab-item" data-tab="upload" onclick="switchTab('upload')">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <span>上传</span>
+    </button>
+    <button class="tab-item" data-tab="me" onclick="switchTab('me')">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <span>我的</span>
+    </button>
+  </div>
+
+  <!-- Bottom Sheet (详情) -->
+  <div class="sheet-mask" id="sheetMask" onclick="closeSheet()"></div>
+  <div class="sheet" id="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="h-title">错题详情</div>
+      <button class="sheet-close" onclick="closeSheet()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <div class="sheet-img">
+        <span class="math">x² + 5x + 6 = 0</span>
+      </div>
+
+      <div class="sheet-meta">
+        <span class="status-tag returned">已退回</span>
+        <span class="subject-pill" style="background:#EDE9FE;color:#7C3AED">数学</span>
+        <span class="grade-pill">七年级</span>
+        <span class="grade-pill">3 张图</span>
+      </div>
+
+      <h4 class="sheet-section-title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        教师批注
+      </h4>
+      <div class="ai-box" style="background:var(--warn-bg);border-color:var(--warn-border);color:var(--warn)">
+        <span class="ai-tag" style="background:var(--warn)">教师</span>
+        第 3 步去分母时漏乘常数项，请重新整理。另外注意分式方程必须验根，最后一步检查是否代入原分母为 0。
+      </div>
+
+      <h4 class="sheet-section-title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        AI 错误分析
+      </h4>
+      <div class="ai-box">
+        <span class="ai-tag">AI</span>
+        <strong>概念混淆：</strong>解分式方程的核心步骤是"去分母 → 解整式方程 → 验根"。本题在去分母阶段漏乘右侧常数项 2，导致后续求解方向偏移。建议重新通读课本第 87 例 2，掌握去分母的"分数基本性质"。
+      </div>
+
+      <h4 class="sheet-section-title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+        举一反三练习
+      </h4>
+      <div style="background:var(--surface-sub);border-radius:12px;padding:12px;font-size:13px;color:var(--text-2);line-height:1.6">
+        类似题型 3 道 · 已完成 1/3
+      </div>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn-secondary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        删除
+      </button>
+      <button class="btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        重新上传
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<style>
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+</style>
+
+<script>
+/* ================= 切换 Tab ================= */
+function switchTab(name) {
+  document.querySelectorAll('.tab-item').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.dataset.page === name));
+  // FAB 在 records / home 显示
+  const fab = document.getElementById('fab');
+  fab.style.display = (name === 'home' || name === 'records') ? 'flex' : 'none';
+}
+
+/* ================= 跳到上传 Tab ================= */
+function goToUpload() {
+  switchTab('upload');
+}
+
+/* ================= Bottom Sheet ================= */
+function openSheet() {
+  document.getElementById('sheet').classList.add('open');
+  document.getElementById('sheetMask').classList.add('open');
+}
+function closeSheet() {
+  document.getElementById('sheet').classList.remove('open');
+  document.getElementById('sheetMask').classList.remove('open');
+}
+
+/* ================= 数字滚动计数 ================= */
+function animateCount(el) {
+  const target = parseInt(el.dataset.target, 10);
+  const duration = 900;
+  const start = performance.now();
+  function step(now) {
+    const p = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(target * eased);
+    if (p < 1) requestAnimationFrame(step);
+    else el.textContent = target;
+  }
+  requestAnimationFrame(step);
+}
+
+/* ================= Subject bar 动画 ================= */
+function animateBars() {
+  document.querySelectorAll('.subject-bar-fill').forEach(b => {
+    setTimeout(() => { b.style.width = b.dataset.width + '%'; }, 200);
+  });
+}
+
+/* ================= Init ================= */
+window.addEventListener('load', () => {
+  // 数字滚动
+  document.querySelectorAll('.counter').forEach((el, i) => {
+    setTimeout(() => animateCount(el), i * 80);
+  });
+  // 学科条
+  animateBars();
+});
+
+// tabs pill
+document.querySelectorAll('.tabs-pill button').forEach(b => {
+  b.addEventListener('click', () => {
+    b.parentElement.querySelectorAll('button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+  });
+});
+</script>
+
+</body>
+</html>
