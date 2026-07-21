@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#F8F6FE">
+<title>若愚智库 · 三端功能细节 Demo 集</title>
+<style>
+:root{
+  --v-brand:#7C3AED; --v-bg:#F4F2FB; --v-surface:#FFFFFF; --v-ink:#1A1626; --v-ink-3:#7C7497; --v-border:#E7E3F0;
+  --s-brand:#0F4C81; --s-bg:#EEF3F8; --s-surface:#FFFFFF; --s-ink:#0F1B2D; --s-ink-3:#5A6B82; --s-border:#D8E2EE;
+  --t-brand:#0D9488; --t-bg:#E8F5F1; --t-surface:#FFFFFF; --t-ink:#0F2A26; --t-ink-3:#5C7A74; --t-border:#D2E7E2;
+  --r-card:14px; --r-btn:10px;
+  --sh-1:0 1px 2px rgba(0,0,0,.05);
+  --sh-2:0 8px 20px -8px rgba(0,0,0,.14);
+  --sh-pop:0 24px 56px -16px rgba(0,0,0,.24);
+  --eo:cubic-bezier(.22,.8,.3,1);
+  --spring:cubic-bezier(.34,1.32,.44,1);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:#EEEAE0;color:#1A1626;font-size:14px;line-height:1.55;overflow-x:hidden;
+}
+.top{
+  position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  background:rgba(238,234,224,.85);border-bottom:1px solid rgba(0,0,0,.08);
+  padding:14px 32px;display:flex;align-items:center;gap:16px;
+}
+.top h1{font-size:18px;font-weight:700}
+.top .sub{color:#5C5A55;font-size:12px;margin-left:8px}
+.top .nav{margin-left:auto;display:flex;gap:8px}
+.top .nav a{
+  font-size:12px;text-decoration:none;color:#5C5A55;font-weight:600;padding:6px 12px;
+  border-radius:99px;transition:all .18s var(--eo);
+}
+.top .nav a:hover{background:rgba(0,0,0,.06);color:#1A1626}
+.top .nav a.cur{background:#1A1626;color:#fff}
+
+.container{max-width:1480px;margin:0 auto;padding:32px}
+
+.intro{padding:0 4px 32px}
+.intro h2{font-size:24px;font-weight:700;letter-spacing:-.01em;margin-bottom:6px}
+.intro p{color:#5C5A55;font-size:14px;line-height:1.7;max-width:680px}
+
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-bottom:40px}
+@media(max-width:1180px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+
+.tile{
+  background:var(--surface);border-radius:18px;overflow:hidden;box-shadow:var(--sh-2);
+  position:relative;border:1px solid rgba(0,0,0,.06);
+  display:flex;flex-direction:column;
+}
+.tile.v{--brand:var(--v-brand);--bg:var(--v-bg);--surface:var(--v-surface);--ink:var(--v-ink);--ink-3:var(--v-ink-3);--border:var(--v-border)}
+.tile.s{--brand:var(--s-brand);--bg:var(--s-bg);--surface:var(--s-surface);--ink:var(--s-ink);--ink-3:var(--s-ink-3);--border:var(--s-border)}
+.tile.t{--brand:var(--t-brand);--bg:var(--t-bg);--surface:var(--t-surface);--ink:var(--t-ink);--ink-3:var(--t-ink-3);--border:var(--t-border)}
+
+.tile-head{
+  display:flex;align-items:center;gap:10px;padding:18px 20px 14px;
+  border-bottom:1px solid var(--border);
+}
+.tile-tag{
+  font-size:10px;font-weight:700;padding:3px 8px;border-radius:99px;
+  background:var(--brand);color:#fff;letter-spacing:.04em;
+}
+.tile-name{font-size:15px;font-weight:700}
+.tile-sub{font-size:11px;color:var(--ink-3);margin-left:auto}
+.tile-body{padding:22px;flex:1;background:var(--bg);position:relative;min-height:300px}
+.tile-foot{padding:12px 20px;border-top:1px solid var(--border);display:flex;align-items:center;gap:8px;background:var(--surface)}
+.tile-foot .desc{font-size:12px;color:var(--ink-3)}
+.tile-foot a{font-size:12px;color:var(--brand);text-decoration:none;font-weight:600;margin-left:auto}
+
+.btn{border:none;cursor:pointer;font-family:inherit;font-weight:600;border-radius:8px;transition:all .18s var(--eo);display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:7px 12px;font-size:12px;background:var(--brand);color:#fff}
+.btn:hover{filter:brightness(.92)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--border)}
+.btn.ghost:hover{background:var(--surface)}
+.btn.sm{padding:5px 9px;font-size:11px}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.pill{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:600;padding:2px 7px;border-radius:99px;line-height:1.6}
+
+/* 1. 学生端：错题详情 bbox 高亮 */
+.mk-detail .fig{
+  border-radius:10px;height:170px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#F3EEFE,#7C3AED22);
+}
+.mk-detail .fig svg.icon{opacity:.4}
+.mk-detail .bbox{
+  position:absolute;border:2px solid #DC2626;border-radius:5px;background:rgba(220,38,38,.08);
+  animation:bboxPulse 2.2s var(--eo) infinite;
+}
+.mk-detail .bbox em{position:absolute;top:-19px;left:-2px;background:#DC2626;color:#fff;font-size:9px;font-style:normal;font-weight:600;border-radius:4px;padding:1px 5px;white-space:nowrap}
+.mk-detail .bbox.b2{left:55%;top:55%;width:30%;height:28%;border-color:#EA580C;background:rgba(234,88,12,.08)}
+.mk-detail .bbox.b2 em{background:#EA580C}
+@keyframes bboxPulse{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.25)}50%{box-shadow:0 0 0 5px rgba(220,38,38,0)}}
+.thumbs{display:flex;gap:6px;margin:10px 0 12px}
+.thumb{width:36px;height:36px;border-radius:6px;border:2px solid transparent;cursor:pointer;background:linear-gradient(135deg,#F3EEFE,#7C3AED22)}
+.thumb.on{border-color:var(--v-brand)}
+.know-line{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.cause-box{background:#fff;border:1px solid var(--v-border);border-left:3px solid var(--v-brand);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.55;color:var(--v-ink)}
+
+/* 2. 学生端：21天打卡日历 */
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-cell{aspect-ratio:1;border-radius:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;color:var(--ink-3);background:var(--surface);border:1px solid var(--border);position:relative}
+.cal-cell b{font-size:10px;font-weight:600}
+.cal-cell.ok{background:#ECFDF3;color:#16A34A} .cal-cell.ok b{color:#16A34A}
+.cal-cell.late{background:#FFF6EC;color:#EA580C} .cal-cell.late b{color:#EA580C}
+.cal-cell.miss{background:#FEF1F1;color:#DC2626} .cal-cell.miss b{color:#DC2626}
+.cal-cell.today{box-shadow:inset 0 0 0 1.5px var(--v-brand);background:linear-gradient(135deg,#fff,#F3EEFE)}
+.cal-cell.future{opacity:.45}
+.cal-cell .crown{position:absolute;top:-4px;right:-4px;font-size:11px}
+.streak-bar{display:flex;align-items:center;gap:10px;padding:10px 0}
+.streak-bar i{flex:1;height:6px;border-radius:99px;background:var(--border);overflow:hidden}
+.streak-bar i span{display:block;height:100%;background:linear-gradient(90deg,#EA580C,#F0A93C);border-radius:99px}
+.cal-legend{display:flex;gap:8px;margin-top:8px;font-size:10px;color:var(--ink-3);flex-wrap:wrap}
+.cal-legend .lg{display:inline-flex;align-items:center;gap:3px}
+.cal-legend .lg i{width:9px;height:9px;border-radius:2px;display:inline-block}
+
+/* 3. 学生端：上传流水线 + 处理队列 */
+.pipe{display:flex;align-items:stretch;gap:0;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;position:relative}
+.pipe-step{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative;padding:0 4px}
+.pipe-step::after{content:"";position:absolute;top:14px;left:50%;right:-50%;height:2px;background:var(--border);z-index:0}
+.pipe-step:last-child::after{display:none}
+.pipe-step .ic{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--ink-3);border:2px solid var(--border);position:relative;z-index:1;font-size:11px}
+.pipe-step.done .ic{background:#ECFDF3;border-color:#16A34A;color:#16A34A}
+.pipe-step.run .ic{background:#F3EEFE;border-color:#7C3AED;color:#7C3AED;animation:pulse 1.4s ease-in-out infinite}
+.pipe-step .t{font-size:10px;font-weight:600;color:var(--ink-2);text-align:center;line-height:1.3}
+.pipe-step .s{font-size:9px;color:var(--ink-3);text-align:center;line-height:1.2}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(124,58,237,.12)}}
+.proc-list{margin-top:10px;background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.proc{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:8px 12px}
+.proc + .proc{border-top:1px solid var(--border)}
+.proc .ph{width:28px;height:28px;border-radius:6px;background:linear-gradient(135deg,#F3EEFE,#7C3AED22);display:flex;align-items:center;justify-content:center;color:#7C3AED;font-size:10px}
+.proc .tt{font-size:11px;font-weight:600}
+.proc .ss{font-size:10px;color:var(--ink-3);margin-top:1px}
+.proc .pp{font-size:10px;font-weight:700;color:var(--brand)}
+
+/* 4. 教师端：错题复核 + AI 置信度 */
+.review-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px}
+.review-head{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.review-stu{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+.review-stu .av{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,#7C3AED,#7C3AEDD);color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.confidence{display:flex;align-items:center;gap:6px;padding:8px 10px;background:#EFF6FE;border:1px solid #BFDBFE;border-radius:8px;margin-bottom:8px}
+.confidence .lab{font-size:10px;color:#1E40AF;font-weight:600}
+.confidence .bar{flex:1;height:4px;border-radius:99px;background:#DBEAFE;overflow:hidden}
+.confidence .bar i{display:block;height:100%;background:linear-gradient(90deg,#3B82F6,#1E40AF);border-radius:99px}
+.confidence .v{font-size:11px;font-weight:700;color:#1E40AF}
+.cause-edit{width:100%;min-height:60px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-family:inherit;font-size:12px;line-height:1.55;background:var(--bg);color:var(--ink);resize:none;outline:none}
+.cause-edit:focus{border-color:var(--s-brand);box-shadow:0 0 0 3px rgba(15,76,129,.1)}
+.actions{display:flex;gap:6px;margin-top:8px}
+.actions .btn{flex:1}
+.actions .btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--border)}
+.actions .btn.danger{background:#FCE7EC;color:#C73E5A}
+.actions .btn.ok{background:#E6F4F8;color:#0E7490}
+
+/* 5. 教师端：学生进度 + 错因分布 */
+.stu-list{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.stu-row{display:grid;grid-template-columns:auto 80px 1fr 40px;gap:8px;align-items:center;padding:8px 12px}
+.stu-row + .stu-row{border-top:1px solid var(--border)}
+.stu-row .av{width:24px;height:24px;border-radius:50%;font-size:10px;font-weight:700;color:#fff;display:flex;align-items:center;justify-content:center}
+.stu-row .nm{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stu-row .bar{height:5px;border-radius:99px;background:var(--bg);overflow:hidden}
+.stu-row .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--s-brand),#1E6BAA);border-radius:99px;width:0;transition:width .8s var(--eo)}
+.stu-row .pc{font-size:11px;font-weight:700;text-align:right}
+.dist{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.donut{position:relative;width:80px;height:80px;margin:0 auto}
+.donut svg{transform:rotate(-90deg)}
+.donut .pc{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:var(--ink)}
+.donut-legend{font-size:10px;color:var(--ink-3);line-height:1.7}
+.donut-legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:1px}
+
+/* 6. 助教端：代传抽屉 */
+.upload-form .label{font-size:10px;font-weight:700;color:var(--ink-3);letter-spacing:.06em;margin-bottom:6px;text-transform:uppercase}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.chip{
+  border:1px solid var(--border);background:var(--surface);color:var(--ink-2);
+  font-size:11px;font-weight:500;padding:5px 10px;border-radius:99px;cursor:pointer;
+  transition:all .2s var(--eo);font-family:inherit;
+}
+.chip.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.up-mini{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.up-mini .m{aspect-ratio:1;border-radius:6px;position:relative;background:linear-gradient(135deg,#E0F2F1,#0D948822);display:flex;align-items:center;justify-content:center}
+.up-mini .m.done::after{content:"";position:absolute;inset:0;background:rgba(22,163,74,.16);border-radius:6px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316A34A' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M4.5 12.5 9.5 17.5 19.5 6.5'/></svg>");background-repeat:no-repeat;background-position:center;background-size:18px}
+.up-mini .m.add{border:1.5px dashed var(--t-ink-3);background:transparent;cursor:pointer;color:var(--t-ink-3);font-size:11px;font-weight:700}
+.t-area{width:100%;min-height:50px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-family:inherit;font-size:11.5px;background:var(--surface);resize:none;outline:none;margin-bottom:10px}
+
+/* 7. 助教端：上传记录 */
+.rec-list{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.rec{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:8px 12px}
+.rec + .rec{border-top:1px solid var(--border)}
+.rec .ph{width:28px;height:28px;border-radius:6px;background:linear-gradient(135deg,#E0F2F1,#0D948822);display:flex;align-items:center;justify-content:center;color:#0D9488;font-size:9px}
+.rec .tt{font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec .ss{font-size:9.5px;color:var(--ink-3);margin-top:1px}
+.rec .st{font-size:10px;font-weight:600;padding:2px 7px;border-radius:99px}
+.rec .st.run{background:#E0F2F1;color:#0D9488}
+.rec .st.done{background:#ECFDF3;color:#16A34A}
+.rec .st.err{background:#FCE7EC;color:#C73E5A}
+
+/* 8. 助教端：清理工具 */
+.clean-tool{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px}
+.clean-stat{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#FEF1F1;border:1px solid #FECACA;border-radius:8px;margin-bottom:8px}
+.clean-stat .v{font-size:20px;font-weight:700;color:#C73E5A}
+.clean-stat .l{font-size:11px;color:var(--ink-3)}
+.clean-row{display:flex;align-items:center;gap:6px;padding:6px 0;font-size:11px}
+.clean-row input{accent-color:var(--t-brand)}
+.scan-line{height:3px;border-radius:99px;background:var(--border);overflow:hidden;margin:8px 0}
+.scan-line i{display:block;height:100%;background:linear-gradient(90deg,var(--t-brand),var(--t-brand-2,#14B8A6));width:0;animation:scan 1.6s var(--eo) infinite}
+@keyframes scan{0%{width:0;margin-left:0}50%{width:60%}100%{width:0;margin-left:100%}}
+
+/* icon helper */
+.ic{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.icon-svg{width:48px;height:48px;color:#7C3AED;opacity:.4}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>若愚智库 · 三端功能细节 Demo 集</h1>
+  <span class="sub">Violet / Sapphire / Teal · 共 8 个核心交互场景</span>
+  <nav class="nav">
+    <a class="cur" href="#all">全部</a>
+    <a href="#student">学生端</a>
+    <a href="#teacher">教师端</a>
+    <a href="#assistant">助教端</a>
+  </nav>
+</header>
+<div class="container">
+  <div class="intro">
+    <h2>三端 · 8 个细节场景</h2>
+    <p>本页汇聚三端最有代表性的 8 个交互场景：错题 bbox 高亮、21 天打卡日历、上传流水线、教师复核与置信度、学生进度与错因分布、助手代传抽屉、上传记录、清理工具。每个场景独立呈现，演示完整状态。</p>
+  </div>
+
+  <div class="grid">
+    <!-- 1. 学生端：错题详情 -->
+    <div class="tile v" id="student">
+      <div class="tile-head">
+        <span class="tile-tag">Violet · 01</span>
+        <span class="tile-name">错题详情 · bbox 框选</span>
+        <span class="tile-sub">家长端</span>
+      </div>
+      <div class="tile-body mk-detail">
+        <div class="fig">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.8" cy="10" r="1.6"/><path d="m21 16-4.8-4.8L8.5 19"/></svg>
+          <div class="bbox" style="left:14%;top:18%;width:42%;height:36%"><em>错题 · 主因</em></div>
+          <div class="bbox b2" style="left:60%;top:58%;width:28%;height:24%"><em>举一反三</em></div>
+        </div>
+        <div class="thumbs">
+          <div class="thumb on" style="background:linear-gradient(135deg,#F3EEFE,#7C3AED22)"></div>
+          <div class="thumb" style="background:linear-gradient(135deg,#FBF1E0,#B4530922)"></div>
+        </div>
+        <div class="know-line">
+          <span class="pill" style="background:#F3EEFE;color:#7C3AED">数学</span>
+          <span class="pill" style="background:#F4F2FB;color:#1A1626">二次函数</span>
+          <span class="pill" style="background:#EFF4FE;color:#2563EB">95% 置信</span>
+        </div>
+        <div class="cause-box">
+          配方时漏掉一次项系数一半的平方，导致顶点坐标计算错误。AI 建议重点复习 <b>顶点公式 y = a(x-h)² + k</b> 的几何意义。
+        </div>
+      </div>
+      <div class="tile-foot"><span class="desc">2 张原图 · AI 错因 · 人工审核</span><a href="user-portal.html">查看完整 →</a></div>
+    </div>
+
+    <!-- 2. 学生端：21天打卡 -->
+    <div class="tile v">
+      <div class="tile-head">
+        <span class="tile-tag">Violet · 02</span>
+        <span class="tile-name">21 天打卡日历</span>
+        <span class="tile-sub">家长端</span>
+      </div>
+      <div class="tile-body">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+          <div style="font-size:24px;font-weight:700;color:#EA580C;line-height:1">12</div>
+          <div>
+            <div style="font-size:12px;font-weight:600">连续打卡</div>
+            <div style="font-size:10px;color:var(--ink-3)">距离 21 天纪录还差 9 天</div>
+          </div>
+          <div style="margin-left:auto;font-size:10px;color:var(--ink-3)">第 12 / 21 天</div>
+        </div>
+        <div class="cal-grid">
+          <div class="cal-cell ok"><b>1</b></div>
+          <div class="cal-cell ok"><b>2</b></div>
+          <div class="cal-cell ok"><b>3</b></div>
+          <div class="cal-cell late"><b>4</b></div>
+          <div class="cal-cell ok"><b>5</b></div>
+          <div class="cal-cell ok"><b>6</b></div>
+          <div class="cal-cell miss"><b>7</b></div>
+          <div class="cal-cell ok"><b>8</b></div>
+          <div class="cal-cell ok"><b>9</b></div>
+          <div class="cal-cell ok"><b>10</b></div>
+          <div class="cal-cell late"><b>11</b></div>
+          <div class="cal-cell ok today"><b>12</b><span class="crown">🔥</span></div>
+          <div class="cal-cell future"><b>13</b></div>
+          <div class="cal-cell future"><b>14</b></div>
+          <div class="cal-cell future"><b>15</b></div>
+          <div class="cal-cell future"><b>16</b></div>
+          <div class="cal-cell future"><b>17</b></div>
+          <div class="cal-cell future"><b>18</b></div>
+          <div class="cal-cell future"><b>19</b></div>
+          <div class="cal-cell future"><b>20</b></div>
+          <div class="cal-cell future"><b>21</b></div>
+        </div>
+        <div class="streak-bar" style="margin-top:10px">
+          <span style="font-size:11px;font-weight:600;color:var(--ink-2)">12 / 21</span>
+          <i><span style="width:57%"></span></i>
+          <span style="font-size:11px;font-weight:700;color:#EA580C">57%</span>
+        </div>
+        <div class="cal-legend">
+          <span class="lg"><i style="background:#ECFDF3"></i>已打卡</span>
+          <span class="lg"><i style="background:#FFF6EC"></i>迟到</span>
+          <span class="lg"><i style="background:#FEF1F1"></i>缺卡</span>
+          <span class="lg"><i style="background:#F3EEFE"></i>今天</span>
+          <span class="lg"><i style="background:#fff;border:1px solid #E7E3F0"></i>未来</span>
+        </div>
+      </div>
+      <div class="tile-foot"><span class="desc">5 状态 · 火焰特效 · 进度条</span><a href="user-portal.html">查看完整 →</a></div>
+    </div>
+
+    <!-- 3. 学生端：上传流水线 -->
+    <div class="tile v">
+      <div class="tile-head">
+        <span class="tile-tag">Violet · 03</span>
+        <span class="tile-name">上传流水线 + 处理队列</span>
+        <span class="tile-sub">家长端</span>
+      </div>
+      <div class="tile-body">
+        <div class="pipe">
+          <div class="pipe-step done">
+            <div class="ic"><svg class="ic" viewBox="0 0 24 24"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></svg></div>
+            <div class="t">上传</div>
+            <div class="s">分片</div>
+          </div>
+          <div class="pipe-step done">
+            <div class="ic"><svg class="ic" viewBox="0 0 24 24"><path d="M4.5 12.5 9.5 17.5 19.5 6.5"/></svg></div>
+            <div class="t">去重</div>
+            <div class="s">指纹</div>
+          </div>
+          <div class="pipe-step run">
+            <div class="ic">
+              <svg width="10" height="10" viewBox="0 0 24 24" style="animation:rot .7s linear infinite"><path d="M12 2a10 10 0 0 1 10 10" fill="none" stroke="currentColor" stroke-width="4"/></svg>
+            </div>
+            <div class="t">AI 识别</div>
+            <div class="s">62%</div>
+          </div>
+          <div class="pipe-step">
+            <div class="ic"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c1.4-3.8 4.4-5.3 7.5-5.3"/></svg></div>
+            <div class="t">审核</div>
+            <div class="s">待</div>
+          </div>
+          <div class="pipe-step">
+            <div class="ic"><svg class="ic" viewBox="0 0 24 24"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v17.5H7.5"/></svg></div>
+            <div class="t">入库</div>
+            <div class="s">-</div>
+          </div>
+        </div>
+        <style>@keyframes rot{to{transform:rotate(360deg)}}</style>
+        <div class="proc-list">
+          <div class="proc">
+            <div class="ph"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.8" cy="10" r="1.6"/><path d="m21 16-4.8-4.8L8.5 19"/></svg></div>
+            <div><div class="tt">数学 · 3 张</div><div class="ss">AI 识别中</div></div>
+            <div class="pp">62%</div>
+          </div>
+          <div class="proc">
+            <div class="ph" style="background:linear-gradient(135deg,#E6F4F8,#0E749022);color:#0E7490"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.8" cy="10" r="1.6"/><path d="m21 16-4.8-4.8L8.5 19"/></svg></div>
+            <div><div class="tt">英语 · 2 张</div><div class="ss">分片上传中</div></div>
+            <div class="pp" style="color:#0E7490">34%</div>
+          </div>
+          <div class="proc">
+            <div class="ph" style="background:linear-gradient(135deg,#FCE7EC,#C73E5A22);color:#C73E5A"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v5"/><path d="M12 16.4v.2"/></svg></div>
+            <div><div class="tt">物理 · 1 张</div><div class="ss" style="color:#C73E5A">图片模糊</div></div>
+            <div class="pp" style="color:#C73E5A">失败</div>
+          </div>
+        </div>
+      </div>
+      <div class="tile-foot"><span class="desc">4 步骤 · 实时进度 · 错误处理</span><a href="user-portal.html">查看完整 →</a></div>
+    </div>
+
+    <!-- 4. 教师端：复核 + 置信度 -->
+    <div class="tile s" id="teacher">
+      <div class="tile-head">
+        <span class="tile-tag">Sapphire · 01</span>
+        <span class="tile-name">错题复核 + AI 置信度</span>
+        <span class="tile-sub">教师端</span>
+      </div>
+      <div class="tile-body">
+        <div class="review-card">
+          <div class="review-head">
+            <div class="review-stu"><span class="av">陈</span>陈若愚 · <span class="pill" style="background:#E4EEF7;color:#0F4C81">数学</span> <span class="pill" style="background:#F2F6FA;color:#0F1B2D">二次函数</span></div>
+            <span style="margin-left:auto;font-size:10px;color:var(--ink-3)">5 分钟前</span>
+          </div>
+          <div class="confidence">
+            <span class="lab">AI 置信度</span>
+            <div class="bar"><i style="width:96%"></i></div>
+            <span class="v num">96%</span>
+          </div>
+          <div style="font-size:10px;color:var(--ink-3);margin-bottom:4px">AI 错因（可编辑）</div>
+          <textarea class="cause-edit">配方时漏掉一次项系数一半的平方，导致顶点坐标计算错误。建议重点复习顶点公式 y = a(x-h)² + k 的几何意义。</textarea>
+          <div class="actions">
+            <button class="btn ghost">驳回</button>
+            <button class="btn ok">补充</button>
+            <button class="btn">确认归档</button>
+          </div>
+        </div>
+      </div>
+      <div class="tile-foot"><span class="desc">置信度条 · 可编辑错因 · 三段操作</span><a href="teacher-portal.html">查看完整 →</a></div>
+    </div>
+
+    <!-- 5. 教师端：学生进度 + 错因分布 -->
+    <div class="tile s">
+      <div class="tile-head">
+        <span class="tile-tag">Sapphire · 02</span>
+        <span class="tile-name">学生进度 + 错因分布</span>
+        <span class="tile-sub">教师端</span>
+      </div>
+      <div class="tile-body">
+        <div class="stu-list">
+          <div class="stu-row"><div class="av" style="background:linear-gradient(135deg,#7C3AED,#7C3AEDD)">陈</div><div class="nm">陈若愚</div><div class="bar"><i data-w="95"></i></div><div class="pc num">95%</div></div>
+          <div class="stu-row"><div class="av" style="background:linear-gradient(135deg,#0E7490,#0E7490DD)">林</div><div class="nm">林小满</div><div class="bar"><i data-w="90"></i></div><div class="pc num">90%</div></div>
+          <div class="stu-row"><div class="av" style="background:linear-gradient(135deg,#BE185D,#BE185DDD)">赵</div><div class="nm">赵一鸣</div><div class="bar"><i data-w="88"></i></div><div class="pc num">88%</div></div>
+          <div class="stu-row"><div class="av" style="background:linear-gradient(135deg,#EA580C,#EA580CDD)">孙</div><div class="nm">孙小禾</div><div class="bar"><i data-w="82"></i></div><div class="pc num">82%</div></div>
+          <div class="stu-row"><div class="av" style="background:linear-gradient(135deg,#7C3AED,#7C3AEDD)">周</div><div class="nm">周逸</div><div class="bar"><i data-w="78"></i></div><div class="pc num">78%</div></div>
+        </div>
+        <div class="dist">
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">
+            <div style="font-size:11px;font-weight:600;margin-bottom:8px">错因分布</div>
+            <div class="donut">
+              <svg width="80" height="80" viewBox="0 0 80 80">
+                <circle cx="40" cy="40" r="30" fill="none" stroke="#E6EEF6" stroke-width="14"/>
+                <circle cx="40" cy="40" r="30" fill="none" stroke="#0F4C81" stroke-width="14" stroke-dasharray="113 188" stroke-linecap="round"/>
+                <circle cx="40" cy="40" r="30" fill="none" stroke="#1E6BAA" stroke-width="14" stroke-dasharray="47 188" stroke-dashoffset="-113" stroke-linecap="round"/>
+                <circle cx="40" cy="40" r="30" fill="none" stroke="#3B82C4" stroke-width="14" stroke-dasharray="28 188" stroke-dashoffset="-160" stroke-linecap="round"/>
+              </svg>
+              <div class="pc num">142</div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;justify-content:center;gap:6px">
+            <div class="donut-legend"><i style="background:#0F4C81"></i>概念理解 60%</div>
+            <div class="donut-legend"><i style="background:#1E6BAA"></i>计算错误 25%</div>
+            <div class="donut-legend"><i style="background:#3B82C4"></i>审题不严 15%</div>
+            <div style="font-size:10px;color:var(--ink-3);margin-top:4px">本周共 142 道错题</div>
+          </div>
+        </div>
+      </div>
+      <div class="tile-foot"><span class="desc">完成率排行 + 错因环形图</span><a href="teacher-portal.html">查看完整 →</a></div>
+    </div>
+
+    <!-- 6. 教师端：批阅 + 评语 -->
+    <div class="tile s">
+      <div class="tile-head">
+        <span class="tile-tag">Sapphire · 03</span>
+        <span class="tile-name">批阅记录 + 评语</span>
+        <span class="tile-sub">教师端</span>
+      </div>
+      <div class="tile-body">
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
+            <div class="review-stu"><span class="av" style="background:linear-gradient(135deg,#7C3AED,#7C3AEDD)">陈</span>陈若愚</div>
+            <span class="pill" style="background:#E4EEF7;color:#0F4C81">数学</span>
+            <span class="pill" style="background:#ECFDF3;color:#16A34A">已确认</span>
+            <span style="margin-left:auto;font-size:10px;color:var(--ink-3)">今早 09:14</span>
+          </div>
+          <div style="font-size:11px;color:var(--ink-2);margin-bottom:8px">第 6 题步骤不完整，注意写清配方过程。配方法的第二步最容易漏掉一次项系数一半的平方。</div>
+          <div style="display:flex;align-items:center;gap:10px;padding-top:8px;border-top:1px dashed var(--border)">
+            <div style="font-size:18px;font-weight:700;color:#0F4C81" class="num">92</div>
+            <div style="flex:1;height:5px;border-radius:99px;background:var(--bg);overflow:hidden">
+              <div style="height:100%;width:92%;background:linear-gradient(90deg,#0F4C81,#1E6BAA);border-radius:99px"></div>
+            </div>
+            <div style="font-size:10px;color:var(--ink-3)">满分 100</div>
+          </div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
+            <div class="review-stu"><span class="av" style="background:linear-gradient(135deg,#0E7490,#0E7490DD)">林</span>林小满</div>
+            <span class="pill" style="background:#E4EEF7;color:#0F4C81">数学</span>
+            <span class="pill" style="background:#FCE7EC;color:#C73E5A">已驳回</span>
+            <span style="margin-left:auto;font-size:10px;color:var(--ink-3)">今早 08:30</span>
+          </div>
+          <div style="font-size:11px;color:var(--ink-2)">三角形全等判定问题需要重新做一遍，重点是 SSA 不是全等判定条件。</div>
+        </div>
+      </div>
+      <div class="tile-foot"><span class="desc">分数条 + 评语 + 通过/驳回状态</span><a href="teacher-portal.html">查看完整 →</a></div>
+    </div>
+
+    <!-- 7. 助教端：代传抽屉 -->
+    <div class="tile t" id="assistant">
+      <div class="tile-head">
+        <span class="tile-tag">Teal · 01</span>
+        <span class="tile-name">代传抽屉 · 全流程</span>
+        <span class="tile-sub">助教端</span>
+      </div>
+      <div class="tile-body upload-form">
+        <div class="label">选择学生</div>
+        <div class="chips">
+          <span class="chip on">陈若愚 <span style="opacity:.7">初二</span></span>
+          <span class="chip">林小满 <span style="opacity:.7">初二</span></span>
+          <span class="chip">赵一鸣 <span style="opacity:.7">初二</span></span>
+          <span class="chip">孙小禾 <span style="opacity:.7">初二</span></span>
+          <span class="chip">周逸 <span style="opacity:.7">初二</span></span>
+        </div>
+        <div class="label">选择学科</div>
+        <div class="chips">
+          <span class="chip on" style="background:#E4EEF7;color:#0F4C81;border-color:#0F4C8155">数学</span>
+          <span class="chip">语文</span>
+          <span class="chip">英语</span>
+          <span class="chip">物理</span>
+        </div>
+        <div class="label">拍照 / 选择图片</div>
+        <div class="up-mini">
+          <div class="m done"></div>
+          <div class="m done"></div>
+          <div class="m" style="position:relative"><div style="position:absolute;left:0;right:0;bottom:0;height:3px;background:#0D948833;border-radius:0 0 6px 6px;overflow:hidden"><div style="height:100%;width:48%;background:#0D9488"></div></div></div>
+          <div class="m add">+</div>
+        </div>
+        <div class="label">备注（可选）</div>
+        <textarea class="t-area" placeholder="如：第 3 题不太确定，麻烦老师重点看下">第 3 题用了新的解法，麻烦老师看下</textarea>
+        <div style="display:flex;gap:6px">
+          <button class="btn ghost" style="flex:1">取消</button>
+          <button class="btn" style="flex:2">提交代传</button>
+        </div>
+      </div>
+      <div class="tile-foot"><span class="desc">选学生 → 选学科 → 拍照 → 备注</span><a href="assistant-portal.html">查看完整 →</a></div>
+    </div>
+
+    <!-- 8. 助教端：上传记录 + 清理 -->
+    <div class="tile t">
+      <div class="tile-head">
+        <span class="tile-tag">Teal · 02</span>
+        <span class="tile-name">上传记录 + 清理工具</span>
+        <span class="tile-sub">助教端</span>
+      </div>
+      <div class="tile-body">
+        <div class="rec-list" style="margin-bottom:10px">
+          <div class="rec">
+            <div class="ph"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4.5" width="18" height="15" rx="2"/></svg></div>
+            <div><div class="tt">陈若愚 · 《二次函数》</div><div class="ss">数学 · 4 张 · 5 分钟前 · 代传中</div></div>
+            <span class="st run">62%</span>
+          </div>
+          <div class="rec">
+            <div class="ph"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4.5" width="18" height="15" rx="2"/></svg></div>
+            <div><div class="tt">林小满 · 几何证明</div><div class="ss">数学 · 2 张 · 23 分钟前 · 已入库</div></div>
+            <span class="st done">完成</span>
+          </div>
+          <div class="rec">
+            <div class="ph"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v5"/><path d="M12 16.4v.2"/></svg></div>
+            <div><div class="tt">赵一鸣 · 浮力卷</div><div class="ss" style="color:#C73E5A">物理 · 3 张 · 1 小时前 · 图片模糊</div></div>
+            <span class="st err">失败</span>
+          </div>
+          <div class="rec">
+            <div class="ph"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4.5" width="18" height="15" rx="2"/></svg></div>
+            <div><div class="tt">孙小禾 · 时态填空</div><div class="ss">英语 · 1 张 · 2 小时前 · 已入库</div></div>
+            <span class="st done">完成</span>
+          </div>
+        </div>
+        <div class="clean-tool">
+          <div class="clean-stat">
+            <div class="v num">5</div>
+            <div class="l">条失败记录可清理</div>
+            <button class="btn" style="margin-left:auto">一键扫描</button>
+          </div>
+          <div class="scan-line"><i></i></div>
+          <div style="font-size:10px;color:var(--ink-3);margin-bottom:6px">已发现的可清理项</div>
+          <div class="clean-row"><input type="checkbox" checked> <span>赵一鸣 · 浮力卷（图片模糊）</span><span style="margin-left:auto;font-size:10px;color:var(--ink-3)">3 张</span></div>
+          <div class="clean-row"><input type="checkbox" checked> <span>周逸 · 物理题（手写体识别失败）</span><span style="margin-left:auto;font-size:10px;color:var(--ink-3)">2 张</span></div>
+          <div class="clean-row"><input type="checkbox"> <span>徐子谦 · 应用题（OCR 错误率高）</span><span style="margin-left:auto;font-size:10px;color:var(--ink-3)">4 张</span></div>
+          <button class="btn" style="width:100%;margin-top:8px">批量清理（2 项）</button>
+        </div>
+      </div>
+      <div class="tile-foot"><span class="desc">3 状态记录 + 智能清理工具</span><a href="assistant-portal.html">查看完整 →</a></div>
+    </div>
+  </div>
+
+  <div style="text-align:center;padding:32px 0;border-top:1px solid rgba(0,0,0,.08);margin-top:24px">
+    <div style="font-size:13px;color:#5C5A55;margin-bottom:14px">若愚智库 · 三端独立设计 · 主色调差异化</div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <a class="btn" style="background:#7C3AED" href="user-portal.html">家长端（Violet）</a>
+      <a class="btn" style="background:#0F4C81" href="user-portal-pc.html">家长端 PC</a>
+      <a class="btn" style="background:#0F4C81" href="teacher-portal.html">教师端（Sapphire）</a>
+      <a class="btn" style="background:#0F4C81" href="teacher-portal-pc.html">教师端 PC</a>
+      <a class="btn" style="background:#0D9488" href="assistant-portal.html">助教端（Teal）</a>
+      <a class="btn" style="background:#0D9488" href="assistant-portal-pc.html">助教端 PC</a>
+    </div>
+  </div>
+</div>
+<script>
+// 简单条形图动画
+requestAnimationFrame(() => {
+  document.querySelectorAll('[data-w]').forEach((el, i) => {
+    setTimeout(() => el.style.width = el.dataset.w + '%', 100 + i * 80);
+  });
+  document.querySelectorAll('.num').forEach(el => {
+    if (el.dataset.count) return;
+    const text = el.textContent;
+    const n = parseInt(text.replace(/[^\d]/g, ''), 10);
+    if (isNaN(n)) return;
+    el.dataset.count = n;
+    let t0 = performance.now();
+    const tick = t => {
+      const p = Math.min(1, (t - t0) / 900);
+      const e = 1 - Math.pow(1 - p, 4);
+      const v = Math.round(n * e);
+      el.textContent = text.replace(/[\d,]+/, v.toLocaleString());
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+});
+</script>
+</body>
+</html>
