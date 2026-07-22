@@ -25,11 +25,8 @@ public static class DatabaseInitializer
         var columns = new (string Name, string Definition)[]
         {
             ("homework_type", "VARCHAR(30) NOT NULL DEFAULT 'Normal'"),
-            ("period_mode", "VARCHAR(30) NULL"),
             ("period_days", "INT NULL"),
-            ("window_days", "INT NULL"),
             ("start_date", "DATE NULL"),
-            ("scoring_model", "VARCHAR(30) NOT NULL DEFAULT 'completion_rate'"),
             ("teacher_id", "UUID NULL"),
         };
 
@@ -82,11 +79,8 @@ public static class DatabaseInitializer
                     created_at timestamp with time zone NOT NULL,
                     updated_at timestamp with time zone NULL,
                     homework_type character varying(30) NOT NULL DEFAULT 'Normal',
-                    period_mode character varying(30) NULL,
                     period_days integer NULL,
-                    window_days integer NULL,
                     start_date date NULL,
-                    scoring_model character varying(30) NOT NULL DEFAULT 'completion_rate',
                     teacher_id uuid NULL,
                     CONSTRAINT PK_homework PRIMARY KEY (id)
                 );
@@ -130,12 +124,8 @@ public static class DatabaseInitializer
                     student_id uuid NOT NULL,
                     sub_date date NOT NULL,
                     image_paths jsonb NOT NULL DEFAULT '[]',
-                    status character varying(20) NOT NULL DEFAULT 'submitted',
-                    score real NULL,
-                    penalty real NOT NULL DEFAULT 0,
+                    status character varying(20) NOT NULL DEFAULT 'absent',
                     submitted_at timestamp with time zone NULL,
-                    reviewed_by uuid NULL,
-                    reviewed_at timestamp with time zone NULL,
                     created_at timestamp with time zone NOT NULL DEFAULT now(),
                     CONSTRAINT PK_homework_daily_submission PRIMARY KEY (id),
                     CONSTRAINT FK_homework_daily_submission_homework
