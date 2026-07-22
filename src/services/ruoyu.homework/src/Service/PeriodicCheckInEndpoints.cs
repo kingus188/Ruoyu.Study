@@ -69,7 +69,7 @@ public static class PeriodicCheckInEndpoints
         if (fallback.HasValue && fallback.Value != Guid.Empty)
             return fallback.Value;
 
-        return Guid.Empty;
+        throw new HomeworkValidationException("Teacher ID is required");
     }
 
     private static async Task<IResult> GetCalendar(

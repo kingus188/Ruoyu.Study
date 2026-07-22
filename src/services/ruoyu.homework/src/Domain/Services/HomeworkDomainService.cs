@@ -227,6 +227,9 @@ public class HomeworkDomainService
         if (periodDays <= 0)
             throw new HomeworkValidationException("Period days must be positive");
 
+        if (startDate == default)
+            throw new HomeworkValidationException("Start date is invalid");
+
         if (subject < 0 || subject > 9)
             throw new HomeworkValidationException("Subject value invalid (valid: 0-9)");
 
@@ -393,26 +396,28 @@ public class HomeworkDomainService
         var siblingHomeworkIds = siblings.Select(h => h.Id).ToList();
 
         var submissions = await _dailySubmissionRepository.GetByHomeworkIdsAsync(siblingHomeworkIds);
+        var submissionsByStudent = submissions.ToLookup(s => s.StudentId);
 
         var periodDays = homework.PeriodDays ?? 0;
-        var studentGroups = submissions.GroupBy(s => s.StudentId);
-
         var result = new List<StudentProgressModel>();
 
-        foreach (var group in studentGroups)
+        foreach (var sibling in siblings)
         {
-            var studentSubmissions = group.ToList();
+            if (!Guid.TryParse(sibling.StudentId, out var studentGuid))
+                continue;
+
+            var studentSubmissions = submissionsByStudent[studentGuid].ToList();
             var actualDays = studentSubmissions.Count(s => s.Status == SubmissionStatusConstants.Submitted);
             var completionRate = periodDays > 0 ? (double)actualDays / periodDays : 0;
 
             result.Add(new StudentProgressModel
             {
-                StudentId = group.Key.ToString(),
+                StudentId = sibling.StudentId,
                 ActualDays = actualDays,
                 RequiredDays = periodDays,
                 CompletionRate = Math.Round(completionRate, 4),
                 LastSubmittedOn = studentSubmissions
-                    .Where(s => s.SubmittedAt.HasValue)
+                    .Where(s => s.Status == SubmissionStatusConstants.Submitted && s.SubmittedAt.HasValue)
                     .OrderByDescending(s => s.SubDate)
                     .Select(s => s.SubDate)
                     .FirstOrDefault()

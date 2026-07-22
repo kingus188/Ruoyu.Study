@@ -41,7 +41,7 @@ public class PeriodicCheckInDomainServiceTests
 
     private static DateOnly UserToday(int timezoneOffsetMinutes = 0)
     {
-        var userLocalNow = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromMinutes(-timezoneOffsetMinutes));
+        var userLocalNow = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromMinutes(timezoneOffsetMinutes));
         return DateOnly.FromDateTime(userLocalNow.Date);
     }
 
@@ -427,7 +427,7 @@ public class PeriodicCheckInDomainServiceTests
     }
 
     [Fact]
-    public async Task GetStudentsProgressAsync_NoSubmissions_ReturnsEmpty()
+    public async Task GetStudentsProgressAsync_NoSubmissions_ReturnsStudentWithZeroProgress()
     {
         var homeworkId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
@@ -451,7 +451,10 @@ public class PeriodicCheckInDomainServiceTests
 
         var result = await _service.GetStudentsProgressAsync(homeworkId);
 
-        result.Should().BeEmpty();
+        result.Should().ContainSingle();
+        result[0].StudentId.Should().Be(studentId.ToString());
+        result[0].ActualDays.Should().Be(0);
+        result[0].CompletionRate.Should().Be(0);
     }
 
     #endregion

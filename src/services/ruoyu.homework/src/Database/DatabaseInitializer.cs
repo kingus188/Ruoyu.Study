@@ -20,7 +20,18 @@ public static class DatabaseInitializer
         var logger = loggerFactory.CreateLogger("DatabaseInitializer");
         var isPostgreSql = context.Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL";
 
-        if (!isPostgreSql) return; // SQLite uses EnsureCreated which auto-includes all columns
+        if (!isPostgreSql)
+        {
+            // SQLite uses EnsureCreated, which only creates the database/file when it does not exist.
+            // An existing SQLite file will keep obsolete columns; delete it in dev/test to recreate with the latest schema.
+            return;
+        }
+
+        await DropObsoleteColumnsAsync(context, logger, "homework",
+            new[] { "period_mode", "window_days", "scoring_model" });
+
+        await DropObsoleteColumnsAsync(context, logger, "homework_daily_submission",
+            new[] { "score", "penalty", "reviewed_by", "reviewed_at" });
 
         var columns = new (string Name, string Definition)[]
         {
@@ -61,6 +72,22 @@ public static class DatabaseInitializer
             {
                 await context.Database.CloseConnectionAsync();
             }
+        }
+    }
+
+    private static async Task DropObsoleteColumnsAsync(
+        HomeworkDbContext context, Microsoft.Extensions.Logging.ILogger logger,
+        string tableName, string[] columns)
+    {
+        foreach (var column in columns)
+        {
+            // Table and column names are hardcoded by the caller; no user input is interpolated.
+#pragma warning disable EF1002
+            await context.Database.ExecuteSqlRawAsync(
+                $"ALTER TABLE {tableName} DROP COLUMN IF EXISTS {column}");
+#pragma warning restore EF1002
+            logger.LogInformation(
+                "Dropped obsolete column {Column} from {Table}", column, tableName);
         }
     }
 
