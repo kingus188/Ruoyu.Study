@@ -63,15 +63,6 @@ public class AdminHomeworkController : ControllerBase
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
-    // POST /api/admin/homework/{id}/review/{studentId} — 教师评审打卡
-    [HttpPost("{id:guid}/review/{studentId:guid}")]
-    public async Task<IActionResult> ReviewPeriodic(Guid id, Guid studentId, CancellationToken ct)
-    {
-        var content = await _proxy.ReadBodyAsContentAsync(ct);
-        var response = await _proxy.ForwardAsync("POST", $"api/admin/homework/{id}/review/{studentId}", content, ct);
-        return await HomeworkProxyService.ToActionResultAsync(response);
-    }
-
     /// <summary>
     /// 从 JWT claims 解析 teacherId（ClaimTypes.NameIdentifier / "sub"）。
     /// </summary>
