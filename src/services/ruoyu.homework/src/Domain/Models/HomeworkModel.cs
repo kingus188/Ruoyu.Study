@@ -16,11 +16,8 @@ public class HomeworkModel
 
     // PeriodicCheckIn fields
     public string HomeworkType { get; set; } = "Normal";
-    public string? PeriodMode { get; set; }
     public int? PeriodDays { get; set; }
-    public int? WindowDays { get; set; }
     public DateOnly? StartDate { get; set; }
-    public string ScoringModel { get; set; } = "completion_rate";
     public Guid? TeacherId { get; set; }
 }
 

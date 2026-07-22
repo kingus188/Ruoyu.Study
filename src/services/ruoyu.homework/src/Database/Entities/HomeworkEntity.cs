@@ -40,22 +40,11 @@ public class HomeworkEntity
     [MaxLength(30)]
     public string HomeworkType { get; set; } = "Normal";
 
-    [Column("period_mode")]
-    [MaxLength(30)]
-    public string? PeriodMode { get; set; }
-
     [Column("period_days")]
     public int? PeriodDays { get; set; }
 
-    [Column("window_days")]
-    public int? WindowDays { get; set; }
-
     [Column("start_date")]
     public DateOnly? StartDate { get; set; }
-
-    [Column("scoring_model")]
-    [MaxLength(30)]
-    public string ScoringModel { get; set; } = "completion_rate";
 
     [Column("teacher_id")]
     public Guid? TeacherId { get; set; }
