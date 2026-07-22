@@ -77,11 +77,7 @@ public class HomeworkDailySubmissionRepository : IHomeworkDailySubmissionReposit
 
         entity.ImagePaths = model.ImagePaths;
         entity.Status = model.Status;
-        entity.Score = model.Score;
-        entity.Penalty = model.Penalty;
         entity.SubmittedAt = model.SubmittedAt;
-        entity.ReviewedBy = model.ReviewedBy;
-        entity.ReviewedAt = model.ReviewedAt;
 
         _dbContext.HomeworkDailySubmissions.Update(entity);
     }
