@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
@@ -38,92 +39,11 @@ public class PeriodicCheckInDomainServiceTests
             _mockLogger.Object);
     }
 
-    #region CalculateScore — Scoring Engine
-
-    [Fact]
-    public void CalculateScore_FullAttendanceNoPenalty_ReturnsMaxScore()
+    private static DateOnly UserToday(int timezoneOffsetMinutes = 0)
     {
-        // 10/10 days, avg score 1.0, penalty 0, all on time
-        var result = HomeworkDomainService.CalculateScore(10, 10, new List<double> { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }, 0, true);
-
-        result.FinalScore.Should().Be(95);   // 60 + 30 + 5
-        result.CompletionRate.Should().Be(1.0);
-        result.Bonus.Should().Be(5);
-        result.TotalPenalty.Should().Be(0);
+        var userLocalNow = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromMinutes(-timezoneOffsetMinutes));
+        return DateOnly.FromDateTime(userLocalNow.Date);
     }
-
-    [Fact]
-    public void CalculateScore_HalfAttendance_ReturnsHalfCompletion()
-    {
-        // 5/10 days, avg score 0.8, penalty 5 (5 absences * 1.0), not all on time
-        var result = HomeworkDomainService.CalculateScore(10, 5, new List<double> { 0.8, 0.8, 0.8, 0.8, 0.8 }, 5.0, false);
-
-        result.FinalScore.Should().BeApproximately(49, 0.01); // (0.5*60) + (0.8*30) - 5 + 0 = 30+24-5 = 49
-        result.CompletionRate.Should().Be(0.5);
-        result.Bonus.Should().Be(0);
-    }
-
-    [Fact]
-    public void CalculateScore_WithPenalty_DeductsFromScore()
-    {
-        // 8/10 days, avg score 0.9, penalty 2 (2 absences), not all on time
-        var result = HomeworkDomainService.CalculateScore(10, 8, new List<double> { 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9 }, 2.0, false);
-
-        // (0.8*60) + (0.9*30) - 2 + 0 = 48 + 27 - 2 = 73
-        result.FinalScore.Should().Be(73);
-        result.Bonus.Should().Be(0);
-    }
-
-    [Fact]
-    public void CalculateScore_AllOnTimeButNotFullAttendance_NoBonus()
-    {
-        // 8/10 days (not full), all on time, no penalty
-        var result = HomeworkDomainService.CalculateScore(10, 8, new List<double> { 1, 1, 1, 1, 1, 1, 1, 1 }, 0, true);
-
-        // (0.8*60) + (1*30) - 0 + 0 = 48 + 30 = 78
-        result.FinalScore.Should().Be(78);
-        result.Bonus.Should().Be(0);
-    }
-
-    [Fact]
-    public void CalculateScore_FullAttendanceButLate_NoBonus()
-    {
-        // 10/10 days, all on time = false
-        var result = HomeworkDomainService.CalculateScore(10, 10, new List<double> { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }, 0, false);
-
-        result.FinalScore.Should().Be(90); // 60 + 30 + 0 (no bonus)
-        result.Bonus.Should().Be(0);
-    }
-
-    [Fact]
-    public void CalculateScore_ZeroDays_ReturnsZero()
-    {
-        var result = HomeworkDomainService.CalculateScore(10, 0, new List<double>(), 10, false);
-
-        result.FinalScore.Should().Be(-10); // 0 + 0 - 10 + 0
-        result.CompletionRate.Should().Be(0);
-    }
-
-    [Fact]
-    public void CalculateScore_NoDailyScores_AvgIsZero()
-    {
-        var result = HomeworkDomainService.CalculateScore(10, 5, new List<double>(), 0, false);
-
-        // (0.5*60) + (0*30) - 0 + 0 = 30
-        result.FinalScore.Should().Be(30);
-        result.AvgDailyScore.Should().Be(0);
-    }
-
-    [Fact]
-    public void CalculateScore_PeriodDaysZero_ReturnsZeroCompletion()
-    {
-        var result = HomeworkDomainService.CalculateScore(0, 0, new List<double>(), 0, true);
-
-        result.CompletionRate.Should().Be(0);
-        result.Bonus.Should().Be(0); // periodDays == 0, no bonus
-    }
-
-    #endregion
 
     #region CreatePeriodicTaskAsync
 
@@ -134,9 +54,7 @@ public class PeriodicCheckInDomainServiceTests
         var teacherId = Guid.NewGuid();
 
         var result = await _service.CreatePeriodicTaskAsync(
-            studentIds, teacherId, 1, "Daily English",
-            PeriodModeConstants.WindowGrace, 10, 14,
-            new DateOnly(2026, 7, 1));
+            studentIds, teacherId, 1, "Daily English", 10, new DateOnly(2026, 7, 1));
 
         result.Should().HaveCount(2);
         _mockHomeworkRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkModel>()), Times.Exactly(2));
@@ -147,8 +65,7 @@ public class PeriodicCheckInDomainServiceTests
     public async Task CreatePeriodicTaskAsync_EmptyStudentIds_ThrowsValidation()
     {
         var act = () => _service.CreatePeriodicTaskAsync(
-            new List<string>(), Guid.NewGuid(), 1, "Test",
-            PeriodModeConstants.WindowGrace, 10, 14, new DateOnly(2026, 7, 1));
+            new List<string>(), Guid.NewGuid(), 1, "Test", 10, new DateOnly(2026, 7, 1));
 
         await act.Should().ThrowAsync<HomeworkValidationException>()
             .WithMessage("*Student IDs*");
@@ -158,22 +75,20 @@ public class PeriodicCheckInDomainServiceTests
     public async Task CreatePeriodicTaskAsync_InvalidPeriodDays_ThrowsValidation()
     {
         var act = () => _service.CreatePeriodicTaskAsync(
-            new List<string> { "s1" }, Guid.NewGuid(), 1, "Test",
-            PeriodModeConstants.WindowGrace, 0, 14, new DateOnly(2026, 7, 1));
+            new List<string> { "s1" }, Guid.NewGuid(), 1, "Test", 0, new DateOnly(2026, 7, 1));
 
         await act.Should().ThrowAsync<HomeworkValidationException>()
             .WithMessage("*Period days*");
     }
 
     [Fact]
-    public async Task CreatePeriodicTaskAsync_WindowLessThanPeriod_ThrowsValidation()
+    public async Task CreatePeriodicTaskAsync_InvalidSubject_ThrowsValidation()
     {
         var act = () => _service.CreatePeriodicTaskAsync(
-            new List<string> { "s1" }, Guid.NewGuid(), 1, "Test",
-            PeriodModeConstants.WindowGrace, 14, 10, new DateOnly(2026, 7, 1));
+            new List<string> { "s1" }, Guid.NewGuid(), 99, "Test", 10, new DateOnly(2026, 7, 1));
 
         await act.Should().ThrowAsync<HomeworkValidationException>()
-            .WithMessage("*Window days*");
+            .WithMessage("*Subject value invalid*");
     }
 
     #endregion
@@ -185,28 +100,28 @@ public class PeriodicCheckInDomainServiceTests
     {
         var homeworkId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
+        var today = UserToday();
         var homework = new HomeworkModel
         {
             Id = homeworkId,
             StudentId = studentId.ToString(),
             HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
-            StartDate = new DateOnly(2026, 7, 1),
+            StartDate = today.AddDays(-2),
             PeriodDays = 10,
-            WindowDays = 14
+            Status = (int)HomeworkStatus.Pending
         };
 
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
-        _mockDailySubRepo.Setup(x => x.GetAsync(homeworkId, studentId, new DateOnly(2026, 7, 5)))
+        _mockDailySubRepo.Setup(x => x.GetAsync(homeworkId, studentId, today))
             .ReturnsAsync((HomeworkDailySubmissionModel?)null);
 
         var result = await _service.DailySubmitAsync(
-            homeworkId, studentId, new DateOnly(2026, 7, 5),
-            new List<string> { "img1.jpg" });
+            homeworkId, studentId, today, new List<string> { "img1.jpg" }, 0);
 
         result.Should().NotBeNull();
         result.Status.Should().Be(SubmissionStatusConstants.Submitted);
-        result.Penalty.Should().Be(0);
         _mockDailySubRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkDailySubmissionModel>()), Times.Once);
+        _mockHomeworkRepo.Verify(x => x.UpdateAsync(It.IsAny<HomeworkModel>()), Times.Once);
     }
 
     [Fact]
@@ -214,15 +129,14 @@ public class PeriodicCheckInDomainServiceTests
     {
         var homeworkId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
-        var subDate = new DateOnly(2026, 7, 5);
+        var today = UserToday();
         var homework = new HomeworkModel
         {
             Id = homeworkId,
             StudentId = studentId.ToString(),
             HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
-            StartDate = new DateOnly(2026, 7, 1),
-            PeriodDays = 10,
-            WindowDays = 14
+            StartDate = today.AddDays(-1),
+            PeriodDays = 10
         };
 
         var existing = new HomeworkDailySubmissionModel
@@ -230,50 +144,21 @@ public class PeriodicCheckInDomainServiceTests
             Id = Guid.NewGuid(),
             HomeworkId = homeworkId,
             StudentId = studentId,
-            SubDate = subDate,
+            SubDate = today,
             ImagePaths = new List<string> { "old.jpg" },
             Status = SubmissionStatusConstants.Submitted
         };
 
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
-        _mockDailySubRepo.Setup(x => x.GetAsync(homeworkId, studentId, subDate))
-            .ReturnsAsync(existing);
+        _mockDailySubRepo.Setup(x => x.GetAsync(homeworkId, studentId, today)).ReturnsAsync(existing);
 
         var result = await _service.DailySubmitAsync(
-            homeworkId, studentId, subDate,
-            new List<string> { "new1.jpg", "new2.jpg" });
+            homeworkId, studentId, today, new List<string> { "new1.jpg", "new2.jpg" }, 0);
 
         result.ImagePaths.Should().HaveCount(2);
-        result.ImagePaths.Should().Contain("new1.jpg");
+        result.ImagePaths.Should().ContainInOrder("new1.jpg", "new2.jpg");
         _mockDailySubRepo.Verify(x => x.UpdateAsync(It.IsAny<HomeworkDailySubmissionModel>()), Times.Once);
         _mockDailySubRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkDailySubmissionModel>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task DailySubmitAsync_LateSubmission_SetsLateStatusAndPenalty()
-    {
-        var homeworkId = Guid.NewGuid();
-        var studentId = Guid.NewGuid();
-        var homework = new HomeworkModel
-        {
-            Id = homeworkId,
-            StudentId = studentId.ToString(),
-            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
-            StartDate = new DateOnly(2026, 7, 1),
-            PeriodDays = 10,
-            WindowDays = 14 // window ends 7/14
-        };
-
-        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
-        _mockDailySubRepo.Setup(x => x.GetAsync(homeworkId, studentId, new DateOnly(2026, 7, 16)))
-            .ReturnsAsync((HomeworkDailySubmissionModel?)null);
-
-        var result = await _service.DailySubmitAsync(
-            homeworkId, studentId, new DateOnly(2026, 7, 16), // past window end
-            new List<string> { "late.jpg" });
-
-        result.Status.Should().Be(SubmissionStatusConstants.Late);
-        result.Penalty.Should().Be(0.5f);
     }
 
     [Fact]
@@ -284,14 +169,15 @@ public class PeriodicCheckInDomainServiceTests
         {
             Id = homeworkId,
             StudentId = "student-1",
-            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            StartDate = UserToday(),
+            PeriodDays = 10
         };
 
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
 
         var act = () => _service.DailySubmitAsync(
-            homeworkId, Guid.NewGuid(), new DateOnly(2026, 7, 5),
-            new List<string> { "img.jpg" });
+            homeworkId, Guid.NewGuid(), UserToday(), new List<string> { "img.jpg" }, 0);
 
         await act.Should().ThrowAsync<HomeworkValidationException>()
             .WithMessage("*not the owner*");
@@ -301,21 +187,71 @@ public class PeriodicCheckInDomainServiceTests
     public async Task DailySubmitAsync_NormalHomework_ThrowsValidation()
     {
         var homeworkId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
         var homework = new HomeworkModel
         {
             Id = homeworkId,
-            StudentId = "student-1",
-            HomeworkType = HomeworkTypeConstants.Normal
+            StudentId = studentId.ToString(),
+            HomeworkType = HomeworkTypeConstants.Normal,
+            StartDate = UserToday(),
+            PeriodDays = 10
         };
 
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
 
         var act = () => _service.DailySubmitAsync(
-            homeworkId, Guid.Parse("student-1" == "student-1" ? Guid.NewGuid().ToString() : "student-1"),
-            new DateOnly(2026, 7, 5), new List<string> { "img.jpg" });
+            homeworkId, studentId, UserToday(), new List<string> { "img.jpg" }, 0);
 
         await act.Should().ThrowAsync<HomeworkValidationException>()
             .WithMessage("*not PeriodicCheckIn*");
+    }
+
+    [Fact]
+    public async Task DailySubmitAsync_OutOfRange_ThrowsValidation()
+    {
+        var homeworkId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var today = UserToday();
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = studentId.ToString(),
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            StartDate = today,
+            PeriodDays = 10
+        };
+
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+
+        var act = () => _service.DailySubmitAsync(
+            homeworkId, studentId, today.AddDays(10), new List<string> { "img.jpg" }, 0);
+
+        await act.Should().ThrowAsync<HomeworkValidationException>()
+            .WithMessage("*out of task range*");
+    }
+
+    [Fact]
+    public async Task DailySubmitAsync_NotToday_ThrowsValidation()
+    {
+        var homeworkId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var today = UserToday();
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = studentId.ToString(),
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            StartDate = today.AddDays(-5),
+            PeriodDays = 10
+        };
+
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+
+        var act = () => _service.DailySubmitAsync(
+            homeworkId, studentId, today.AddDays(-1), new List<string> { "img.jpg" }, 0);
+
+        await act.Should().ThrowAsync<HomeworkValidationException>()
+            .WithMessage("*Can only submit for today*");
     }
 
     #endregion
@@ -333,21 +269,18 @@ public class PeriodicCheckInDomainServiceTests
             Id = homeworkId,
             HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
             StartDate = startDate,
-            PeriodDays = 3,
-            WindowDays = 5
+            PeriodDays = 3
         };
 
         var submissions = new List<HomeworkDailySubmissionModel>
         {
             new()
             {
-                HomeworkId = homeworkId, StudentId = studentId, SubDate = new DateOnly(2026, 7, 1),
-                Status = SubmissionStatusConstants.Submitted, ImagePaths = new List<string> { "a.jpg" }
-            },
-            new()
-            {
-                HomeworkId = homeworkId, StudentId = studentId, SubDate = new DateOnly(2026, 7, 3),
-                Status = SubmissionStatusConstants.Late, Penalty = 0.5f, ImagePaths = new List<string> { "b.jpg" }
+                HomeworkId = homeworkId,
+                StudentId = studentId,
+                SubDate = new DateOnly(2026, 7, 1),
+                Status = SubmissionStatusConstants.Submitted,
+                ImagePaths = new List<string> { "a.jpg" }
             }
         };
 
@@ -359,8 +292,8 @@ public class PeriodicCheckInDomainServiceTests
 
         result.RequiredDays.Should().Be(3);
         result.WindowStart.Should().Be(startDate);
-        result.WindowEnd.Should().Be(new DateOnly(2026, 7, 5));
-        result.Submissions.Should().HaveCount(5); // 5 window days
+        result.WindowEnd.Should().Be(new DateOnly(2026, 7, 3));
+        result.Submissions.Should().HaveCount(3);
 
         result.Submissions[0].Date.Should().Be(new DateOnly(2026, 7, 1));
         result.Submissions[0].Status.Should().Be(SubmissionStatusConstants.Submitted);
@@ -370,11 +303,7 @@ public class PeriodicCheckInDomainServiceTests
         result.Submissions[1].Status.Should().Be(SubmissionStatusConstants.Absent);
 
         result.Submissions[2].Date.Should().Be(new DateOnly(2026, 7, 3));
-        result.Submissions[2].Status.Should().Be(SubmissionStatusConstants.Late);
-        result.Submissions[2].Penalty.Should().Be(0.5f);
-
-        result.Submissions[3].Status.Should().Be(SubmissionStatusConstants.Absent);
-        result.Submissions[4].Status.Should().Be(SubmissionStatusConstants.Absent);
+        result.Submissions[2].Status.Should().Be(SubmissionStatusConstants.Absent);
     }
 
     [Fact]
@@ -414,34 +343,35 @@ public class PeriodicCheckInDomainServiceTests
             StartDate = new DateOnly(2026, 7, 1),
             HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
             PeriodDays = 10,
-            Status = 1 // Pending
+            Status = 1
         };
 
         var submissions = new List<HomeworkDailySubmissionModel>
         {
-            new() { HomeworkId = homeworkId, StudentId = studentId, SubDate = new DateOnly(2026, 7, 1), Status = SubmissionStatusConstants.Submitted, Score = 0.8f },
-            new() { HomeworkId = homeworkId, StudentId = studentId, SubDate = new DateOnly(2026, 7, 2), Status = SubmissionStatusConstants.Submitted, Score = 0.9f },
-            new() { HomeworkId = homeworkId, StudentId = studentId, SubDate = new DateOnly(2026, 7, 3), Status = SubmissionStatusConstants.Late, Penalty = 0.5f },
+            new() { HomeworkId = homeworkId, StudentId = studentId, SubDate = new DateOnly(2026, 7, 1), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow },
+            new() { HomeworkId = homeworkId, StudentId = studentId, SubDate = new DateOnly(2026, 7, 2), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow },
+            new() { HomeworkId = homeworkId, StudentId = studentId, SubDate = new DateOnly(2026, 7, 3), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow }
         };
 
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
-        _mockHomeworkRepo.Setup(x => x.GetSiblingsByTaskConfigAsync(homework)).ReturnsAsync(new List<HomeworkModel> { homework });
-        _mockDailySubRepo.Setup(x => x.GetByHomeworkIdsAsync(It.Is<List<Guid>>(l => l.Contains(homeworkId)))).ReturnsAsync(submissions);
+        _mockHomeworkRepo.Setup(x => x.GetSiblingsByTaskConfigAsync(homework))
+            .ReturnsAsync(new List<HomeworkModel> { homework });
+        _mockDailySubRepo.Setup(x => x.GetByHomeworkIdsAsync(It.Is<List<Guid>>(l => l.Contains(homeworkId))))
+            .ReturnsAsync(submissions);
 
         var result = await _service.GetStudentsProgressAsync(homeworkId);
 
         result.Should().HaveCount(1);
         result[0].StudentId.Should().Be(studentId.ToString());
         result[0].ActualDays.Should().Be(3);
+        result[0].RequiredDays.Should().Be(10);
         result[0].CompletionRate.Should().BeApproximately(0.3, 0.01);
-        result[0].FinalScore.Should().BeGreaterThan(0);
-        result[0].Status.Should().Be("in_progress");
+        result[0].LastSubmittedOn.Should().Be(new DateOnly(2026, 7, 3));
     }
 
     [Fact]
     public async Task GetStudentsProgressAsync_MultipleStudentsInBatch_ReturnsAllStudents()
     {
-        // R1 修复验证：教师指派 2 个学生的 PeriodicCheckIn 批次，应返回 2 个学生进度
         var teacherId = Guid.NewGuid();
         var student1Id = Guid.NewGuid();
         var student2Id = Guid.NewGuid();
@@ -457,7 +387,6 @@ public class PeriodicCheckInDomainServiceTests
             StartDate = new DateOnly(2026, 7, 1),
             HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
             PeriodDays = 10,
-            WindowDays = 14,
             Status = 1
         };
         var homework2 = new HomeworkModel
@@ -469,7 +398,6 @@ public class PeriodicCheckInDomainServiceTests
             StartDate = new DateOnly(2026, 7, 1),
             HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
             PeriodDays = 10,
-            WindowDays = 14,
             Status = 1
         };
 
@@ -477,15 +405,11 @@ public class PeriodicCheckInDomainServiceTests
 
         var submissions = new List<HomeworkDailySubmissionModel>
         {
-            // student1 提交 2 天
-            new() { HomeworkId = homework1Id, StudentId = student1Id, SubDate = new DateOnly(2026, 7, 1), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow },
-            new() { HomeworkId = homework1Id, StudentId = student1Id, SubDate = new DateOnly(2026, 7, 2), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow },
-            // student2 提交 5 天
-            new() { HomeworkId = homework2Id, StudentId = student2Id, SubDate = new DateOnly(2026, 7, 1), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow },
-            new() { HomeworkId = homework2Id, StudentId = student2Id, SubDate = new DateOnly(2026, 7, 2), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow },
-            new() { HomeworkId = homework2Id, StudentId = student2Id, SubDate = new DateOnly(2026, 7, 3), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow },
-            new() { HomeworkId = homework2Id, StudentId = student2Id, SubDate = new DateOnly(2026, 7, 4), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow },
-            new() { HomeworkId = homework2Id, StudentId = student2Id, SubDate = new DateOnly(2026, 7, 5), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow },
+            new() { HomeworkId = homework1Id, StudentId = student1Id, SubDate = new DateOnly(2026, 7, 1), Status = SubmissionStatusConstants.Submitted },
+            new() { HomeworkId = homework1Id, StudentId = student1Id, SubDate = new DateOnly(2026, 7, 2), Status = SubmissionStatusConstants.Submitted },
+            new() { HomeworkId = homework2Id, StudentId = student2Id, SubDate = new DateOnly(2026, 7, 1), Status = SubmissionStatusConstants.Submitted },
+            new() { HomeworkId = homework2Id, StudentId = student2Id, SubDate = new DateOnly(2026, 7, 2), Status = SubmissionStatusConstants.Submitted },
+            new() { HomeworkId = homework2Id, StudentId = student2Id, SubDate = new DateOnly(2026, 7, 3), Status = SubmissionStatusConstants.Submitted }
         };
 
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homework1Id)).ReturnsAsync(homework1);
@@ -497,16 +421,14 @@ public class PeriodicCheckInDomainServiceTests
 
         result.Should().HaveCount(2);
         result.Should().Contain(p => p.StudentId == student1Id.ToString() && p.ActualDays == 2);
-        result.Should().Contain(p => p.StudentId == student2Id.ToString() && p.ActualDays == 5);
-        // 两个学生 completion_rate 都基于同一 periodDays=10
+        result.Should().Contain(p => p.StudentId == student2Id.ToString() && p.ActualDays == 3);
         result.Single(p => p.StudentId == student1Id.ToString()).CompletionRate.Should().BeApproximately(0.2, 0.01);
-        result.Single(p => p.StudentId == student2Id.ToString()).CompletionRate.Should().BeApproximately(0.5, 0.01);
+        result.Single(p => p.StudentId == student2Id.ToString()).CompletionRate.Should().BeApproximately(0.3, 0.01);
     }
 
     [Fact]
-    public async Task GetStudentsProgressAsync_SingleStudent_NoSiblings_DegradedToCurrentBehavior()
+    public async Task GetStudentsProgressAsync_NoSubmissions_ReturnsEmpty()
     {
-        // 边界：若 sibling 查询只返回自身，退化为单学生行为
         var homeworkId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
         var homework = new HomeworkModel
@@ -521,21 +443,15 @@ public class PeriodicCheckInDomainServiceTests
             Status = 1
         };
 
-        var submissions = new List<HomeworkDailySubmissionModel>
-        {
-            new() { HomeworkId = homeworkId, StudentId = studentId, SubDate = new DateOnly(2026, 7, 1), Status = SubmissionStatusConstants.Submitted, SubmittedAt = DateTimeOffset.UtcNow }
-        };
-
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
-        _mockHomeworkRepo.Setup(x => x.GetSiblingsByTaskConfigAsync(homework)).ReturnsAsync(new List<HomeworkModel> { homework });
-        _mockDailySubRepo.Setup(x => x.GetByHomeworkIdsAsync(It.IsAny<List<Guid>>())).ReturnsAsync(submissions);
+        _mockHomeworkRepo.Setup(x => x.GetSiblingsByTaskConfigAsync(homework))
+            .ReturnsAsync(new List<HomeworkModel> { homework });
+        _mockDailySubRepo.Setup(x => x.GetByHomeworkIdsAsync(It.IsAny<List<Guid>>()))
+            .ReturnsAsync(new List<HomeworkDailySubmissionModel>());
 
         var result = await _service.GetStudentsProgressAsync(homeworkId);
 
-        result.Should().HaveCount(1);
-        result[0].StudentId.Should().Be(studentId.ToString());
-        result[0].ActualDays.Should().Be(1);
-        result[0].CompletionRate.Should().BeApproximately(0.2, 0.01);
+        result.Should().BeEmpty();
     }
 
     #endregion

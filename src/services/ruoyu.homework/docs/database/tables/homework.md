@@ -21,11 +21,8 @@ CREATE TABLE IF NOT EXISTS homework (
     created_at      TIMESTAMPTZ NOT NULL,
     updated_at      TIMESTAMPTZ NULL,
     homework_type   VARCHAR(30) NOT NULL DEFAULT 'Normal',
-    period_mode     VARCHAR(30) NULL,
     period_days     INT NULL,
-    window_days     INT NULL,
     start_date      DATE NULL,
-    scoring_model   VARCHAR(30) NOT NULL DEFAULT 'completion_rate',
     teacher_id      UUID NULL,
     CONSTRAINT PK_homework PRIMARY KEY (id)
 );
@@ -51,11 +48,8 @@ CREATE INDEX IF NOT EXISTS IX_homework_teacher_id ON homework (teacher_id);
 | `created_at` | TIMESTAMPTZ | NOT NULL | 创建时间 |
 | `updated_at` | TIMESTAMPTZ | NULL | 更新时间 |
 | `homework_type` | VARCHAR(30) | NOT NULL DEFAULT 'Normal' | 作业类型：Normal / PeriodicCheckIn / PrintThenSubmit(reserved) |
-| `period_mode` | VARCHAR(30) | NULL | 周期模式：consecutive_days / window_grace（仅 PeriodicCheckIn） |
-| `period_days` | INT | NULL | 要求打卡天数（仅 PeriodicCheckIn） |
-| `window_days` | INT | NULL | 窗口长度（>= period_days，容忍中断，仅 PeriodicCheckIn） |
+| `period_days` | INT | NULL | 连续打卡天数（仅 PeriodicCheckIn） |
 | `start_date` | DATE | NULL | 打卡开始日期（仅 PeriodicCheckIn） |
-| `scoring_model` | VARCHAR(30) | NOT NULL DEFAULT 'completion_rate' | 评分模型：completion_rate / daily_avg / manual(reserved) |
 | `teacher_id` | UUID | NULL | 指派教师 ID（仅 PeriodicCheckIn） |
 
 ## 类型多态契约
@@ -68,8 +62,7 @@ CREATE INDEX IF NOT EXISTS IX_homework_teacher_id ON homework (teacher_id);
 
 ## 兼容性
 
-- 历史 Normal 行：`homework_type` 默认 `'Normal'`，新列均为 NULL，不影响现有查询。
-- `scoring_model` 默认 `'completion_rate'`，Normal 类型不读取此字段。
+- 历史 Normal 行：`homework_type` 默认 `'Normal'`，打卡相关列均为 NULL，不影响现有查询。
 
 ## 索引
 

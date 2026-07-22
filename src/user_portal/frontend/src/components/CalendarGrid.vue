@@ -7,12 +7,12 @@
         <span class="stat-value">{{ requiredDays }}</span>
       </div>
       <div class="header-stat">
-        <span class="stat-label">已完成</span>
+        <span class="stat-label">已提交</span>
         <span class="stat-value" :class="{ complete: actualDays >= requiredDays }">{{ actualDays }}</span>
       </div>
       <div class="header-stat">
-        <span class="stat-label">今日</span>
-        <span class="stat-value">{{ todayStr }}</span>
+        <span class="stat-label">完成率</span>
+        <span class="stat-value" :class="{ complete: completionRate >= 100 }">{{ completionRate }}%</span>
       </div>
     </div>
 
@@ -32,21 +32,19 @@
           v-for="day in calendarCells"
           :key="day.date"
           class="day-cell"
-          :class="[`status-${day.status}`, { today: day.isToday, disabled: day.isFuture }]"
-          :disabled="day.isFuture"
+          :class="[`status-${day.status}`, { today: day.isToday, disabled: !day.isToday }]"
+          :disabled="!day.isToday"
           @click="onDayClick(day)"
         >
           <span class="day-number">{{ day.dayOfMonth }}</span>
           <span v-if="day.imageCount > 0" class="day-badge">{{ day.imageCount }}</span>
-          <span v-else-if="day.status === 'submitted' || day.status === 'late' || day.status === 'reviewed'" class="day-check">✓</span>
+          <span v-else-if="day.status === 'submitted'" class="day-check">✓</span>
         </button>
       </div>
 
       <!-- Legend -->
       <div class="calendar-legend">
         <span class="legend-item"><span class="legend-dot status-submitted"></span>已提交</span>
-        <span class="legend-item"><span class="legend-dot status-late"></span>迟到</span>
-        <span class="legend-item"><span class="legend-dot status-reviewed"></span>已批阅</span>
         <span class="legend-item"><span class="legend-dot status-absent"></span>未提交</span>
       </div>
     </template>
@@ -55,7 +53,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { useHomework, type CalendarDay, type CalendarDayStatus } from '@/composables/useHomework'
+import { useHomework, type CalendarDay, type CalendarViewModel } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
 
 const props = defineProps<{
@@ -70,16 +68,10 @@ const { fetchCalendar } = useHomework()
 const { showToast } = useToast()
 
 const weekdays = ['一', '二', '三', '四', '五', '六', '日']
-const calendarDays = ref<CalendarDay[]>([])
+const calendarView = ref<CalendarViewModel | null>(null)
 const isLoading = ref(false)
 
 const today = new Date()
-const todayStr = computed(() => {
-  const y = today.getFullYear()
-  const m = String(today.getMonth() + 1).padStart(2, '0')
-  const d = String(today.getDate()).padStart(2, '0')
-  return `${m}/${d}`
-})
 
 const todayDateStr = computed(() => {
   const y = today.getFullYear()
@@ -88,19 +80,21 @@ const todayDateStr = computed(() => {
   return `${y}-${m}-${d}`
 })
 
+const calendarDays = computed<CalendarDay[]>(() => calendarView.value?.submissions ?? [])
+
+const requiredDays = computed(() => calendarView.value?.requiredDays ?? calendarDays.value.length)
+
 const actualDays = computed(() => {
-  return calendarDays.value.filter(d => d.status !== 'absent').length
+  return calendarDays.value.filter(d => d.status === 'submitted').length
 })
 
-// Build a full calendar grid from the sparse calendar data
-const requiredDays = computed(() => {
-  // Approximate from calendar data: count days in window
-  return calendarDays.value.length
+const completionRate = computed(() => {
+  if (requiredDays.value === 0) return 0
+  return Math.round((actualDays.value / requiredDays.value) * 100)
 })
 
 interface CalendarCell extends CalendarDay {
   isToday: boolean
-  isFuture: boolean
   dayOfMonth: number
 }
 
@@ -111,7 +105,6 @@ const calendarCells = computed<CalendarCell[]>(() => {
     return {
       ...d,
       isToday: d.date === todayDateStr.value,
-      isFuture: d.date > todayDateStr.value,
       dayOfMonth: dayNum,
     }
   })
@@ -122,7 +115,7 @@ const loadCalendar = async () => {
   try {
     const result = await fetchCalendar(props.homeworkId)
     if (result.success && result.data) {
-      calendarDays.value = result.data
+      calendarView.value = result.data
     } else {
       showToast(result.message || '获取日历失败', 'warning')
     }
@@ -134,7 +127,7 @@ const loadCalendar = async () => {
 }
 
 const onDayClick = (day: CalendarCell) => {
-  if (day.isFuture) return
+  if (!day.isToday) return
   emit('day-click', day)
 }
 
@@ -253,16 +246,6 @@ defineExpose({
   border-color: var(--color-accent-green-border);
 }
 
-.day-cell.status-late {
-  background: var(--color-accent-orange-bg);
-  border-color: var(--color-accent-orange-border);
-}
-
-.day-cell.status-reviewed {
-  background: var(--color-accent-blue-bg);
-  border-color: var(--color-accent-blue-border);
-}
-
 .day-cell.status-absent {
   background: var(--color-surface-subtle);
 }
@@ -310,8 +293,6 @@ defineExpose({
 }
 
 .legend-dot.status-submitted { background: var(--color-accent-green); }
-.legend-dot.status-late { background: var(--color-accent-orange); }
-.legend-dot.status-reviewed { background: var(--color-accent-blue); }
 .legend-dot.status-absent { background: var(--color-surface-subtle); border: 1px solid var(--color-border); }
 
 .global-spinner {

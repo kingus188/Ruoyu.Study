@@ -9,48 +9,65 @@
       <p class="modal-subtitle">{{ formatDate(date) }}</p>
     </div>
 
-    <!-- Image upload (single) -->
+    <!-- Image upload (multi) -->
     <div class="form-section">
       <div class="section-label">
         <span>签到图片 <span class="required-mark">*</span></span>
+        <span class="count-hint">{{ imageList.length }}/{{ MAX_COUNT }}</span>
       </div>
 
-      <div class="upload-area">
-        <div v-if="imageItem" class="preview-single">
-          <img :src="imageItem.previewUrl" alt="预览" />
-          <button v-if="imageItem.status === 'uploading'" class="upload-status uploading">上传中...</button>
-          <button v-else-if="imageItem.status === 'error'" class="upload-status error" @click="retryUpload">重试</button>
-          <button class="remove-btn" @click="removeImage">×</button>
-        </div>
+      <div class="upload-actions-row">
         <button
-          v-else
-          class="add-btn"
-          :disabled="isUploading"
-          @click="triggerFileInput"
+          class="upload-source-btn"
+          :disabled="imageList.length >= MAX_COUNT || isUploading"
+          @click="cameraInputRef?.click()"
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="17 8 12 3 7 8"/>
-            <line x1="12" y1="3" x2="12" y2="15"/>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
           </svg>
-          <span>上传签到图片</span>
+          <span>拍照</span>
         </button>
-        <input ref="fileInputRef" type="file" accept="image/*" class="file-input" @change="handleFileChange" />
+        <button
+          class="upload-source-btn"
+          :disabled="imageList.length >= MAX_COUNT || isUploading"
+          @click="albumInputRef?.click()"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <polyline points="21 15 16 10 5 21"/>
+          </svg>
+          <span>相册</span>
+        </button>
       </div>
-    </div>
 
-    <!-- Comments (optional, but backend DTO has no comments field — kept for future) -->
-    <div class="form-section">
-      <div class="section-label">
-        <span>备注（可选）</span>
+      <input
+        ref="cameraInputRef"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        class="file-input"
+        @change="handleFileChange"
+      />
+      <input
+        ref="albumInputRef"
+        type="file"
+        accept="image/*"
+        multiple
+        class="file-input"
+        @change="handleFileChange"
+      />
+
+      <div class="preview-wrapper">
+        <PreviewGrid
+          :image-list="imageList"
+          :max-count="MAX_COUNT"
+          @remove="removeImage"
+          @add-more="albumInputRef?.click()"
+          @limit-reached="showLimitToast"
+        />
       </div>
-      <textarea
-        v-model="comments"
-        class="comments-input"
-        placeholder="补充说明..."
-        rows="2"
-        maxlength="500"
-      ></textarea>
     </div>
 
     <!-- Submit -->
@@ -74,6 +91,12 @@ import { useHomework } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import PreviewGrid from '@/components/PreviewGrid.vue'
+import type { ImageItem } from '@/components/PreviewGrid.vue'
+
+interface DailyImageItem extends ImageItem {
+  ossPath: string | null
+}
 
 const props = defineProps<{
   visible: boolean
@@ -90,29 +113,23 @@ const { apiFetch } = useAuth()
 const { dailySubmit } = useHomework()
 const { showToast } = useToast()
 
-interface ImageItem {
-  file: File
-  previewUrl: string
-  ossPath: string | null
-  status: 'uploading' | 'done' | 'error'
-}
+const MAX_COUNT = 9
 
-const fileInputRef = ref<HTMLInputElement | null>(null)
-const imageItem = ref<ImageItem | null>(null)
-const comments = ref('')
+const cameraInputRef = ref<HTMLInputElement | null>(null)
+const albumInputRef = ref<HTMLInputElement | null>(null)
+const imageList = ref<DailyImageItem[]>([])
 const isUploading = ref(false)
 const isSubmitting = ref(false)
 const objectUrls = ref<string[]>([])
 
 const canSubmit = computed(() => {
-  return imageItem.value?.ossPath !== null && imageItem.value?.status === 'done'
+  return imageList.value.length > 0 && imageList.value.every(item => item.status === 'success')
 })
 
 // Reset when modal opens
 watch(() => props.visible, (val) => {
   if (val) {
-    comments.value = ''
-    resetImage()
+    resetImages()
   }
 })
 
@@ -120,15 +137,12 @@ onBeforeUnmount(() => {
   objectUrls.value.forEach(url => URL.revokeObjectURL(url))
 })
 
-const resetImage = () => {
-  if (imageItem.value) {
-    const urlIdx = objectUrls.value.indexOf(imageItem.value.previewUrl)
-    if (urlIdx !== -1) {
-      URL.revokeObjectURL(imageItem.value.previewUrl)
-      objectUrls.value.splice(urlIdx, 1)
-    }
-  }
-  imageItem.value = null
+const generateId = () => Math.random().toString(36).slice(2, 10)
+
+const resetImages = () => {
+  objectUrls.value.forEach(url => URL.revokeObjectURL(url))
+  objectUrls.value = []
+  imageList.value = []
 }
 
 const formatDate = (dateStr: string): string => {
@@ -138,76 +152,119 @@ const formatDate = (dateStr: string): string => {
   return `${parts[1]}月${parts[2]}日`
 }
 
-const triggerFileInput = () => {
-  fileInputRef.value?.click()
+const showLimitToast = () => {
+  showToast(`最多只能上传 ${MAX_COUNT} 张图片`, 'warning', 3000)
 }
 
-const handleFileChange = async (e: Event) => {
+const handleFileChange = (e: Event) => {
   const input = e.target as HTMLInputElement
-  const file = Array.from(input.files || []).find(f => f.type.startsWith('image/'))
+  const files = Array.from(input.files || []).filter(f => f.type.startsWith('image/'))
   input.value = ''
-  if (!file) return
+  if (files.length === 0) return
 
-  resetImage()
+  const remainingSlots = MAX_COUNT - imageList.value.length
+  if (remainingSlots <= 0) {
+    showLimitToast()
+    return
+  }
 
-  const previewUrl = URL.createObjectURL(file)
-  objectUrls.value.push(previewUrl)
-  imageItem.value = { file, previewUrl, ossPath: null, status: 'uploading' }
-  await uploadSingleImage(imageItem.value)
+  const filesToAdd = files.slice(0, remainingSlots)
+  const skippedCount = files.length - filesToAdd.length
+  if (skippedCount > 0) {
+    showToast(`已达到 ${MAX_COUNT} 张上限，仅添加 ${filesToAdd.length} 张`, 'warning', 3000)
+  }
+
+  for (const file of filesToAdd) {
+    const previewUrl = URL.createObjectURL(file)
+    objectUrls.value.push(previewUrl)
+    imageList.value.push({
+      id: generateId(),
+      file,
+      previewUrl,
+      ossPath: null,
+      status: 'pending',
+      progress: 0,
+      hash: null,
+      duplicateHint: '',
+    })
+  }
+
+  uploadPendingImages()
 }
 
-const uploadSingleImage = async (item: ImageItem) => {
+const uploadPendingImages = async () => {
+  if (isUploading.value) return
+
+  const pendingItems = imageList.value.filter(item => item.status === 'pending')
+  if (pendingItems.length === 0) return
+
   isUploading.value = true
   try {
-    const formData = new FormData()
-    formData.append('image', item.file)
+    for (const item of pendingItems) {
+      item.status = 'uploading'
+      const formData = new FormData()
+      formData.append('image', item.file)
 
-    const response = await apiFetch('/api/image/upload-part', {
-      method: 'POST',
-      body: formData,
-    })
+      const response = await apiFetch('/api/image/upload-part', {
+        method: 'POST',
+        body: formData,
+      })
 
-    if (!response.ok) {
-      item.status = 'error'
-      showToast('图片上传失败', 'warning')
-      return
+      if (!response.ok) {
+        item.status = 'error'
+        showToast('图片上传失败', 'warning')
+        continue
+      }
+
+      const result = await response.json()
+      item.ossPath = result.ossPath
+      item.status = 'success'
     }
-
-    const result = await response.json()
-    item.ossPath = result.ossPath
-    item.status = 'done'
   } catch {
-    item.status = 'error'
+    for (const item of pendingItems) {
+      if (item.status === 'uploading') {
+        item.status = 'error'
+      }
+    }
     showToast('图片上传失败，请重试', 'warning')
   } finally {
     isUploading.value = false
   }
 }
 
-const retryUpload = async () => {
-  if (!imageItem.value) return
-  imageItem.value.status = 'uploading'
-  imageItem.value.ossPath = null
-  await uploadSingleImage(imageItem.value)
-}
-
-const removeImage = () => {
-  resetImage()
+const removeImage = (index: number) => {
+  const item = imageList.value[index]
+  if (item) {
+    const urlIdx = objectUrls.value.indexOf(item.previewUrl)
+    if (urlIdx !== -1) {
+      URL.revokeObjectURL(item.previewUrl)
+      objectUrls.value.splice(urlIdx, 1)
+    }
+  }
+  imageList.value.splice(index, 1)
 }
 
 const handleClose = () => {
   emit('close')
 }
 
+const timezoneOffsetMinutes = () => {
+  // getTimezoneOffset returns minutes west of UTC; negate to get UTC offset (east positive).
+  return -new Date().getTimezoneOffset()
+}
+
 const handleSubmit = async () => {
-  if (!canSubmit.value || isSubmitting.value || !imageItem.value?.ossPath) return
+  if (!canSubmit.value || isSubmitting.value) return
+
+  const ossPaths = imageList.value.map(item => item.ossPath).filter((path): path is string => !!path)
+  if (ossPaths.length === 0) return
 
   isSubmitting.value = true
   try {
     const result = await dailySubmit(props.homeworkId, {
       date: props.date,
-      imagePaths: [imageItem.value.ossPath],
-      comments: comments.value.trim() || undefined,
+      imagePaths: ossPaths,
+      timezoneOffsetMinutes: timezoneOffsetMinutes(),
     })
 
     if (result.success) {
@@ -254,113 +311,64 @@ const handleSubmit = async () => {
   font-size: 13px;
   font-weight: 500;
   color: var(--color-text-secondary);
-  margin-bottom: 8px;
+  margin-bottom: 10px;
+}
+
+.count-hint {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  font-weight: 400;
 }
 
 .required-mark {
   color: var(--color-accent-red);
 }
 
-.preview-single {
-  position: relative;
-  width: 100%;
-  max-width: 200px;
-  aspect-ratio: 1;
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-}
-
-.preview-single img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.upload-status {
-  position: absolute;
-  inset: 0;
+.upload-actions-row {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.5);
-  color: var(--color-surface-elevated);
-  font-size: 12px;
-  border: none;
-  cursor: pointer;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 
-.upload-status.error {
-  background: rgba(220, 38, 38, 0.7);
-}
-
-.remove-btn {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.6);
-  color: var(--color-surface-elevated);
-  border: none;
-  cursor: pointer;
+.upload-source-btn {
+  flex: 1;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-  line-height: 1;
-}
-
-.add-btn {
-  width: 100%;
-  max-width: 200px;
-  aspect-ratio: 1;
-  border: 1.5px dashed var(--color-border-hover);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  padding: 12px;
+  border: 1.5px dashed var(--color-border-hover);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
-  color: var(--color-text-muted);
   transition: all 0.2s var(--ease-out-quart);
-  font-size: 12px;
 }
 
-.add-btn:hover:not(:disabled) {
+.upload-source-btn:hover:not(:disabled) {
   border-color: var(--color-brand);
   color: var(--color-brand);
   background: var(--color-surface-subtle);
 }
 
-.add-btn:disabled {
+.upload-source-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.upload-source-btn svg {
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .file-input {
   display: none;
 }
 
-.comments-input {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text-primary);
-  font-size: 14px;
-  resize: vertical;
-  font-family: inherit;
-  min-height: 50px;
-}
-
-.comments-input:focus {
-  outline: none;
-  border-color: var(--color-brand);
+.preview-wrapper {
+  margin-top: 8px;
 }
 
 .submit-section {

@@ -9,7 +9,7 @@ export type HomeworkStatus = 0 | 1 | 2 | 3
 export type HomeworkType = 'Normal' | 'PeriodicCheckIn'
 
 /** 日历每日状态 */
-export type CalendarDayStatus = 'absent' | 'submitted' | 'late' | 'reviewed'
+export type CalendarDayStatus = 'absent' | 'submitted'
 
 export interface HomeworkDetailView {
   imagePaths: string[]
@@ -46,8 +46,13 @@ export interface CalendarDay {
   date: string
   status: CalendarDayStatus
   imageCount: number
-  score: number | null
-  penalty: number
+}
+
+export interface CalendarViewModel {
+  requiredDays: number
+  windowStart: string
+  windowEnd: string
+  submissions: CalendarDay[]
 }
 
 export interface HomeworkResult<T> {
@@ -63,14 +68,14 @@ const ERROR_CODE_MESSAGES: Record<string, string> = {
   HOMEWORK_INVALID_SUBJECT: '学科值无效',
   HOMEWORK_IMAGE_OR_COMMENT_REQUIRED: '图片和备注不能同时为空',
   HOMEWORK_INVALID_PERIOD_DAYS: '天数必须 >= 1',
-  HOMEWORK_INVALID_WINDOW_DAYS: '窗口天数必须 >= 要求天数',
   HOMEWORK_NOT_PERIODIC: '作业类型不是打卡任务',
+  HOMEWORK_OUT_OF_RANGE: '提交日期不在任务范围内',
+  HOMEWORK_NOT_TODAY: '只能提交今天的打卡',
   HOMEWORK_INVALID_DATE: '日期格式错误',
   HOMEWORK_NOT_OWNER: '无权操作此作业',
   HOMEWORK_FORBIDDEN: '无权执行此操作',
   HOMEWORK_NOT_FOUND: '作业不存在',
   HOMEWORK_DETAIL_NOT_FOUND: '作业详情不存在',
-  HOMEWORK_ALREADY_REVIEWED: '作业已批阅，不能重复提交',
   HOMEWORK_VALIDATION_ERROR: '参数校验失败',
   HOMEWORK_INTERNAL: '服务器内部错误，请稍后重试',
 }
@@ -175,9 +180,9 @@ export function useHomework() {
 
   /**
    * 4. 打卡日历 GET /api/student/homework/{id}/calendar?studentId=
-   * 返回裸数组（无信封）：CalendarDay[]
+   * 返回 { requiredDays, windowStart, windowEnd, submissions }
    */
-  const fetchCalendar = async (id: string): Promise<HomeworkResult<CalendarDay[]>> => {
+  const fetchCalendar = async (id: string): Promise<HomeworkResult<CalendarViewModel>> => {
     const studentId = getStudentId()
     const response = await apiFetch(
       `/api/student/homework/${id}/calendar?studentId=${encodeURIComponent(studentId)}`
@@ -185,16 +190,23 @@ export function useHomework() {
 
     if (response.ok) {
       const result = await response.json()
-      // 裸数组响应（无信封），兼容数组或 { data: [...] } 两种格式
-      const rawDays = Array.isArray(result) ? result : (result.data || [])
+      const rawDays = Array.isArray(result.submissions)
+        ? result.submissions
+        : Array.isArray(result)
+          ? result
+          : (result.data || [])
       const normalized: CalendarDay[] = rawDays.map((d: Record<string, unknown>) => ({
         date: d.date as string,
         status: (d.status as CalendarDayStatus) ?? 'absent',
         imageCount: (d.imageCount ?? d.image_count ?? 0) as number,
-        score: (d.score ?? null) as number | null,
-        penalty: (d.penalty ?? 0) as number,
       }))
-      return { success: true, data: normalized }
+      const viewModel: CalendarViewModel = {
+        requiredDays: (result.requiredDays ?? result.required_days ?? normalized.length) as number,
+        windowStart: (result.windowStart ?? result.window_start ?? '') as string,
+        windowEnd: (result.windowEnd ?? result.window_end ?? '') as string,
+        submissions: normalized,
+      }
+      return { success: true, data: viewModel }
     }
 
     const errorResult = await response.json().catch(() => ({}))
@@ -207,13 +219,13 @@ export function useHomework() {
 
   /**
    * 5. 每日打卡签到 POST /api/student/homework/{id}/daily-submit
-   * Body: { studentId, subDate, imagePaths }
+   * Body: { studentId, subDate, imagePaths, timezoneOffsetMinutes }
    * 响应信封: { success, data: { submissionId } }
    * 注：后端 DTO 用 SubDate（非 date），且无 comments 字段
    */
   const dailySubmit = async (
     id: string,
-    body: { date: string; imagePaths: string[]; comments?: string }
+    body: { date: string; imagePaths: string[]; timezoneOffsetMinutes: number }
   ): Promise<HomeworkResult<{ submissionId: string }>> => {
     const studentId = getStudentId()
     const response = await apiFetch(`/api/student/homework/${id}/daily-submit`, {
@@ -222,7 +234,7 @@ export function useHomework() {
         studentId,
         subDate: body.date,
         imagePaths: body.imagePaths,
-        // 后端 DailySubmitRequest 无 comments 字段，此处不传
+        timezoneOffsetMinutes: body.timezoneOffsetMinutes,
       }),
     })
     const result = await response.json()

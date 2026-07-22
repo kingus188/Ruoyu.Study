@@ -324,8 +324,9 @@ public class HomeworkDomainService
         if (subDate < startDate || subDate > windowEnd)
             throw new HomeworkValidationException("Submission date is out of task range");
 
-        // Validate subDate equals today in user's local timezone
-        var userLocalNow = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromMinutes(-timezoneOffsetMinutes));
+        // Validate subDate equals today in user's local timezone.
+        // timezoneOffsetMinutes: minutes to add to UTC to get local time (positive east of UTC).
+        var userLocalNow = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromMinutes(timezoneOffsetMinutes));
         var userToday = DateOnly.FromDateTime(userLocalNow.Date);
         if (subDate != userToday)
             throw new HomeworkValidationException("Can only submit for today");

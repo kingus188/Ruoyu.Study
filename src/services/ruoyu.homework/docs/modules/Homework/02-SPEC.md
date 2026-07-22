@@ -5,7 +5,7 @@
 Homework 服务提供两大能力：
 
 1. **Normal 作业**：一次性作业提交-批阅链路（原 gRPC 9 RPC → 迁移为 HTTP）。学生上传图片/备注完成作业，教师批阅打分。
-2. **PeriodicCheckIn 周期性打卡**：教师指派 N 天打卡任务，学生每日上传图片，系统按 completion_rate + daily_avg 评分。
+2. **PeriodicCheckIn 周期性打卡**：教师指派连续 N 天打卡任务，学生每日上传图片，双方查看完成统计；无评分、无补交、仅 `submitted`/`absent` 两种每日状态。
 
 本模块的 WebAPI-Only 目标态已冻结在 ADR-003。**所有 API 仅通过 HTTP 协议暴露，禁止新增 gRPC 端点。**
 
@@ -27,15 +27,14 @@ Homework 服务提供两大能力：
 | 8 | POST | `/api/homework/{id}/process-log` | 系统 | 记录流程日志 |
 | 9 | GET | `/api/homework/{id}/process-history` | 学生/教师/管理员 | 查询流程日志 |
 
-#### PeriodicCheckIn 打卡（5 个，纯 HTTP，无 gRPC 历史）
+#### PeriodicCheckIn 打卡（4 个，纯 HTTP，无 gRPC 历史）
 
 | # | HTTP | 端点 | 身份 | 说明 |
 |---|------|------|------|------|
 | 10 | POST | `/api/admin/homework/periodic` | 教师/管理员 | 创建周期性打卡任务 |
 | 11 | GET | `/api/student/homework/{id}/calendar` | 学生 | 日历视图（每日提交状态）|
-| 12 | POST | `/api/student/homework/{id}/daily-submit` | 学生 | 每日打卡提交（图片，幂等）|
+| 12 | POST | `/api/student/homework/{id}/daily-submit` | 学生 | 每日打卡提交（图片，幂等，仅当天）|
 | 13 | GET | `/api/admin/homework/{id}/students-progress` | 教师 | 全部学生进度 |
-| 14 | POST | `/api/admin/homework/{id}/review/{studentId}` | 教师 | 评审打卡（每日打分+总分）|
 
 ### 1.2 对应关系（gRPC → HTTP）
 
@@ -151,15 +150,12 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
   "student_ids": ["uuid1", "uuid2"],
   "subject": 1,
   "title": "10-day vocab challenge",
-  "period_mode": "window_grace",
   "period_days": 10,
-  "window_days": 12,
-  "start_date": "2026-07-15",
-  "scoring_model": "completion_rate"
+  "start_date": "2026-07-15"
 }
 ```
 
-响应：`[{ "homework_id": "uuid" }]`（每个 student 一行 homework）
+响应：`{ "homework_ids": ["uuid1", "uuid2"] }`（每个 student 一行 homework）
 
 > **teacher_id 来源**：由后端 endpoint 从 JWT claim（`ClaimTypes.NameIdentifier` / `sub`）解析，前端 body 不再传递 `teacher_id`。若旧客户端仍在 body 中传 `teacher_id`，则作为 fallback（仅在 claim 缺失时使用）。
 
@@ -167,29 +163,33 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 
 ```json
 {
-  "date": "2026-07-15",
+  "sub_date": "2026-07-15",
   "image_paths": ["uploads/homework_daily/.../photo.jpg"],
-  "comments": "Day 1 done"
+  "timezone_offset_minutes": 480
 }
 ```
 
-幂等：同一 `homework_id + student_id + date` 重复提交 → 覆盖 image_paths + submitted_at。
+- `timezone_offset_minutes` 表示从 UTC 转换到用户本地时间需要加的分钟数（东时区为正，如 UTC+8 传 `480`）。
+- 仅允许提交当天（按该偏移转换的用户本地时区判断，当天 23:59 前均算当天）。
+- 幂等：同一 `homework_id + student_id + sub_date` 重复提交 → 覆盖 image_paths + submitted_at。
+- 不允许补交：非今天日期直接返回 `HOMEWORK_NOT_TODAY`。
 
 #### CalendarView（response）
 
 ```json
 {
-  "homework_id": "uuid",
   "required_days": 10,
   "window_start": "2026-07-15",
-  "window_end": "2026-07-26",
+  "window_end": "2026-07-24",
   "submissions": [
-    { "date": "2026-07-15", "status": "submitted", "image_count": 1, "score": null, "penalty": 0 },
-    { "date": "2026-07-16", "status": "late",       "image_count": 1, "score": null, "penalty": 0.5 },
-    { "date": "2026-07-17", "status": "absent",     "image_count": 0, "score": null, "penalty": 1.0 }
+    { "date": "2026-07-15", "status": "submitted", "image_count": 2 },
+    { "date": "2026-07-16", "status": "absent",     "image_count": 0 },
+    { "date": "2026-07-17", "status": "submitted", "image_count": 1 }
   ]
 }
 ```
+
+- `status` 仅 `submitted` / `absent` 两种。
 
 #### StudentProgress（response）
 
@@ -201,23 +201,9 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
     "actual_days": 7,
     "required_days": 10,
     "completion_rate": 0.70,
-    "final_score": 68.5,
-    "status": "Pending | Reviewed",
     "last_submitted_on": "2026-07-24"
   }
 ]
-```
-
-#### ReviewPeriodic（body）
-
-```json
-{
-  "daily_scores": [
-    { "date": "2026-07-15", "score": 100, "comment": "Perfect" },
-    { "date": "2026-07-16", "score": 80,  "comment": "Minor errors" }
-  ],
-  "overall_comment": "Great improvement"
-}
 ```
 
 ## 3. 错误码表
@@ -228,14 +214,14 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 | 400 | `HOMEWORK_INVALID_SUBJECT` | subject 越界（<0 或 >9）|
 | 400 | `HOMEWORK_IMAGE_OR_COMMENT_REQUIRED` | **学生提交时** image+备注同时为空（创建 Normal 作业不再触发）|
 | 400 | `HOMEWORK_INVALID_PERIOD_DAYS` | periodDays <= 0 |
-| 400 | `HOMEWORK_INVALID_WINDOW_DAYS` | windowDays < periodDays |
 | 400 | `HOMEWORK_NOT_PERIODIC` | DailySubmit 作业类型不是 PeriodicCheckIn |
+| 400 | `HOMEWORK_OUT_OF_RANGE` | DailySubmit 日期不在任务窗口内 |
+| 400 | `HOMEWORK_NOT_TODAY` | DailySubmit 日期不是今天（按用户本地时区）|
 | 400 | `HOMEWORK_INVALID_DATE` | DailySubmit 日期格式错误 |
 | 403 | `HOMEWORK_NOT_OWNER` | 非本人操作自己的作业 |
 | 403 | `HOMEWORK_FORBIDDEN` | 学生不能 review / 教师不能 submit 他人 |
 | 404 | `HOMEWORK_NOT_FOUND` | 作业不存在 |
 | 404 | `HOMEWORK_DETAIL_NOT_FOUND` | 作业无 detail |
-| 409 | `HOMEWORK_ALREADY_REVIEWED` | 已批阅的作业重复提交 |
 | 500 | `HOMEWORK_INTERNAL` | 数据库异常等内部错误 |
 
 ## 4. 非功能需求
@@ -244,8 +230,8 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 |-----|------|
 | NFR-01 | 图片路径由前端通过 OSS presigned URL 上传到 `uploads/`，服务端只存路径引用；不可接受 base64 上传 |
 | NFR-02 | DailySubmit 幂等由 DB UNIQUE 约束 + 应用层 upsert 双保险 |
-| NFR-03 | 所有操作记录 homework_process_log（Created / Submitted / Reviewed / penalty events）|
-| NFR-04 | 评分计算在 HomeworkDomainService 内 static 方法，internal 可测试 |
+| NFR-03 | 所有操作记录 homework_process_log（Created / Submitted / Reviewed）|
+| NFR-04 | 打卡统计以 `actual_days / period_days` 计算完成率，不计算分数 |
 | NFR-05 | 列表查询分页（page + size），默认 page=1, size=20 |
 | NFR-06 | 错误响应 problem-details 风格（参见 ErrorHandling.md）|
 

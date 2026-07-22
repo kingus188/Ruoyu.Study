@@ -98,32 +98,10 @@
 
     <!-- Periodic: task parameters -->
     <template v-if="taskType === 'periodic'">
-      <div class="form-section">
-        <div class="section-label">
-          <span>打卡模式</span>
-        </div>
-        <div class="segmented-bar segmented-sm">
-          <button
-            class="segmented-btn"
-            :class="{ active: periodMode === 'window_grace' }"
-            @click="periodMode = 'window_grace'"
-          >
-            宽松窗口
-          </button>
-          <button
-            class="segmented-btn"
-            :class="{ active: periodMode === 'consecutive_days' }"
-            @click="periodMode = 'consecutive_days'"
-          >
-            连续打卡
-          </button>
-        </div>
-      </div>
-
       <div class="form-row">
         <div class="form-section form-col">
           <div class="section-label">
-            <span>要求天数 <span class="required-mark">*</span></span>
+            <span>连续天数 <span class="required-mark">*</span></span>
           </div>
           <input
             v-model.number="periodDays"
@@ -135,56 +113,13 @@
         </div>
         <div class="form-section form-col">
           <div class="section-label">
-            <span>窗口天数 <span class="required-mark">*</span></span>
+            <span>开始日期 <span class="required-mark">*</span></span>
           </div>
           <input
-            v-model.number="windowDays"
-            type="number"
-            min="1"
+            v-model="startDate"
+            type="date"
             class="text-input"
-            placeholder="如 12"
           />
-        </div>
-      </div>
-      <div v-if="windowDaysError" class="field-error">{{ windowDaysError }}</div>
-
-      <div class="form-section">
-        <div class="section-label">
-          <span>开始日期 <span class="required-mark">*</span></span>
-        </div>
-        <input
-          v-model="startDate"
-          type="date"
-          class="text-input"
-        />
-      </div>
-
-      <div class="form-section">
-        <div class="section-label">
-          <span>评分模式</span>
-        </div>
-        <div class="segmented-bar segmented-sm">
-          <button
-            class="segmented-btn"
-            :class="{ active: scoringModel === 'completion_rate' }"
-            @click="scoringModel = 'completion_rate'"
-          >
-            完成率
-          </button>
-          <button
-            class="segmented-btn"
-            :class="{ active: scoringModel === 'daily_avg' }"
-            @click="scoringModel = 'daily_avg'"
-          >
-            日均分
-          </button>
-          <button
-            class="segmented-btn"
-            :class="{ active: scoringModel === 'manual' }"
-            @click="scoringModel = 'manual'"
-          >
-            手动
-          </button>
         </div>
       </div>
     </template>
@@ -245,7 +180,7 @@
 import { ref, computed, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
-import { useHomework, type TaskType, type PeriodMode, type ScoringModel } from '@/composables/useHomework'
+import { useHomework, type TaskType } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
@@ -272,11 +207,16 @@ const title = ref('')
 const deadline = ref('')
 
 // Periodic fields
-const periodMode = ref<PeriodMode>('window_grace')
 const periodDays = ref<number>(7)
-const windowDays = ref<number>(10)
 const startDate = ref('')
-const scoringModel = ref<ScoringModel>('completion_rate')
+
+const todayDateString = (): string => {
+  const d = new Date()
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
 
 const isSubmitting = ref(false)
 const resultPanel = ref<{
@@ -298,21 +238,12 @@ const getSubjectName = (subj: number): string => {
   return option?.displayName || `学科 ${subj}`
 }
 
-const windowDaysError = computed(() => {
-  if (taskType.value !== 'periodic') return ''
-  if (windowDays.value > 0 && periodDays.value > 0 && windowDays.value < periodDays.value) {
-    return '窗口天数必须 >= 要求天数'
-  }
-  return ''
-})
-
 const canSubmit = computed(() => {
   if (selectedStudentIds.value.length === 0) return false
   if (teacherSubjects.value.length > 1 && selectedSubjectValue.value === null) return false
   if (!title.value.trim()) return false
   if (taskType.value === 'periodic') {
     if (periodDays.value < 1) return false
-    if (windowDays.value < periodDays.value) return false
     if (!startDate.value) return false
   }
   return true
@@ -336,11 +267,14 @@ const handleClose = () => {
   emit('close')
 }
 
-// Reset form when modal closes
+// Reset form when modal opens
 watch(() => props.visible, (newVal) => {
   if (newVal) {
     resultPanel.value = null
     isSubmitting.value = false
+    if (!startDate.value) {
+      startDate.value = todayDateString()
+    }
   }
 })
 
@@ -392,11 +326,8 @@ const handleSubmit = async () => {
         studentIds: selectedStudentIds.value,
         subject,
         title: title.value.trim(),
-        periodMode: periodMode.value,
         periodDays: periodDays.value,
-        windowDays: windowDays.value,
         startDate: startDate.value,
-        scoringModel: scoringModel.value,
       })
 
       if (result.success) {

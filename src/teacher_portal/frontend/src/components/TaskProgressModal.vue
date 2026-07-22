@@ -55,8 +55,6 @@
           <div class="col-name">学生</div>
           <div class="col-days">天数</div>
           <div class="col-rate">完成率</div>
-          <div class="col-score">总分</div>
-          <div class="col-status">状态</div>
           <div class="col-last">最后提交</div>
         </div>
         <div class="table-body">
@@ -71,16 +69,10 @@
             <div class="col-rate">
               <div class="rate-bar-wrapper">
                 <div class="rate-bar">
-                  <div class="rate-bar-fill" :style="{ width: `${Math.min(100, item.completionRate)}%` }" :class="getRateClass(item.completionRate)"></div>
+                  <div class="rate-bar-fill" :style="{ width: `${Math.min(100, item.completionRate * 100)}%` }" :class="getRateClass(item.completionRate)"></div>
                 </div>
-                <span class="rate-text">{{ item.completionRate }}%</span>
+                <span class="rate-text">{{ Math.round(item.completionRate * 100) }}%</span>
               </div>
-            </div>
-            <div class="col-score">
-              <span class="score-value" :class="getScoreClass(item.finalScore)">{{ item.finalScore }}</span>
-            </div>
-            <div class="col-status">
-              <span class="status-badge" :class="getStatusClass(item.status)">{{ getStatusText(item.status) }}</span>
             </div>
             <div class="col-last">
               <span class="last-text">{{ item.lastSubmittedOn ? formatDate(item.lastSubmittedOn) : '—' }}</span>
@@ -167,6 +159,10 @@ const getAvatarText = (name: string): string => {
 
 const formatDate = (dateStr: string): string => {
   try {
+    const parts = dateStr.split('-')
+    if (parts.length === 3) {
+      return `${parts[1]}-${parts[2]}`
+    }
     const date = new Date(dateStr)
     if (isNaN(date.getTime())) return dateStr
     const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -178,33 +174,10 @@ const formatDate = (dateStr: string): string => {
 }
 
 const getRateClass = (rate: number): string => {
-  if (rate >= 80) return 'rate-high'
-  if (rate >= 50) return 'rate-mid'
+  const pct = rate * 100
+  if (pct >= 80) return 'rate-high'
+  if (pct >= 50) return 'rate-mid'
   return 'rate-low'
-}
-
-const getScoreClass = (score: number): string => {
-  if (score >= 80) return 'score-high'
-  if (score >= 60) return 'score-mid'
-  return 'score-low'
-}
-
-const getStatusClass = (status: string): string => {
-  const normalized = (status || '').toLowerCase()
-  if (normalized === 'completed' || normalized === 'done' || normalized === '已完成') return 'status-done'
-  if (normalized === 'in_progress' || normalized === 'active' || normalized === '进行中') return 'status-active'
-  if (normalized === 'expired' || normalized === 'overdue' || normalized === '已过期') return 'status-expired'
-  if (normalized === 'pending' || normalized === '待开始') return 'status-pending'
-  return 'status-default'
-}
-
-const getStatusText = (status: string): string => {
-  const normalized = (status || '').toLowerCase()
-  if (normalized === 'completed' || normalized === 'done') return '已完成'
-  if (normalized === 'in_progress' || normalized === 'active') return '进行中'
-  if (normalized === 'expired' || normalized === 'overdue') return '已过期'
-  if (normalized === 'pending') return '待开始'
-  return status || '未知'
 }
 </script>
 
@@ -332,7 +305,7 @@ const getStatusText = (status: string): string => {
 
 .table-head {
   display: grid;
-  grid-template-columns: 1.4fr 0.8fr 1.2fr 0.6fr 0.9fr 0.9fr;
+  grid-template-columns: 1.6fr 0.9fr 1.6fr 0.9fr;
   gap: 4px;
   padding: 10px 12px;
   background: var(--color-surface-subtle);
@@ -349,7 +322,7 @@ const getStatusText = (status: string): string => {
 
 .table-row {
   display: grid;
-  grid-template-columns: 1.4fr 0.8fr 1.2fr 0.6fr 0.9fr 0.9fr;
+  grid-template-columns: 1.6fr 0.9fr 1.6fr 0.9fr;
   gap: 4px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--color-border-subtle);
@@ -445,64 +418,6 @@ const getStatusText = (status: string): string => {
   flex-shrink: 0;
 }
 
-.col-score {
-  font-size: 13px;
-}
-
-.score-value {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.score-high {
-  color: var(--color-accent-green);
-}
-
-.score-mid {
-  color: var(--color-accent-orange, #f59e0b);
-}
-
-.score-low {
-  color: var(--color-accent-red);
-}
-
-.col-status {
-  display: flex;
-}
-
-.status-badge {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: var(--radius-full);
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.status-done {
-  background: var(--color-accent-green-bg);
-  color: var(--color-accent-green);
-}
-
-.status-active {
-  background: var(--color-accent-blue-bg);
-  color: var(--color-accent-blue);
-}
-
-.status-expired {
-  background: var(--color-accent-red-bg);
-  color: var(--color-accent-red);
-}
-
-.status-pending {
-  background: var(--color-surface-subtle);
-  color: var(--color-text-muted);
-}
-
-.status-default {
-  background: var(--color-surface-subtle);
-  color: var(--color-text-muted);
-}
-
 .col-last {
   font-size: 12px;
   color: var(--color-text-muted);
@@ -515,7 +430,7 @@ const getStatusText = (status: string): string => {
 @media (max-width: 540px) {
   .table-head,
   .table-row {
-    grid-template-columns: 1.2fr 0.7fr 1fr 0.5fr 0.8fr 0.8fr;
+    grid-template-columns: 1.4fr 0.8fr 1.2fr 0.8fr;
     padding: 8px;
     font-size: 12px;
   }
