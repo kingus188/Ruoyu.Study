@@ -43,11 +43,8 @@ public class HomeworkRepository : IHomeworkRepository
         entity.Deadline = model.Deadline;
         entity.UpdatedAt = model.UpdatedAt;
         entity.HomeworkType = model.HomeworkType;
-        entity.PeriodMode = model.PeriodMode;
         entity.PeriodDays = model.PeriodDays;
-        entity.WindowDays = model.WindowDays;
         entity.StartDate = model.StartDate;
-        entity.ScoringModel = model.ScoringModel;
         entity.TeacherId = model.TeacherId;
 
         _dbContext.Homeworks.Update(entity);
