@@ -57,17 +57,17 @@ E2E 测试基础设施正在进行 Mock 化重构，主要变更如下：
 | 变更项 | 变更前 | 变更后 |
 |--------|--------|--------|
 | 目录名 | `testcode/` | `tests/integration/`（已完成） |
-| MockDbServer | 端口 5544，提供 HTTP SQL 执行接口 | **删除**，由 SQLite InMemory（`SqliteTestBase`）或 gRPC 接口查询替代 |
+| MockDbServer | 端口 5544，提供 HTTP SQL 执行接口 | **删除**，E2E 测试改用 PostgreSQL 测试数据库（每个服务独立的测试数据库），数据清理通过 psql 命令行工具 |
 | Identity 依赖 | E2E 测试依赖真实 Identity 服务 | 使用 **MockIdentity**（`TestJwtHelper` 签发固定 RSA 密钥 JWT） |
 | S3 存储 | MockS3Server（端口 8333） | 保留 **MockS3Server**，E2E 测试继续使用 |
-| DB 查询方式 | `psql_*` 函数直连 PostgreSQL / `mockdb_*` 函数调用 MockDbServer | `psql_*` 函数替换为 gRPC 接口查询，`mockdb_*` 函数移除 |
+| DB 查询方式 | `psql_*` 函数直连 PostgreSQL / `mockdb_*` 函数调用 MockDbServer | `mockdb_*` 函数已移除，数据清理通过 psql 命令行工具操作独立测试数据库 |
 
 ### 影响范围
 
-- `e2e/lib/test_helpers.py`：`mockdb_*` 系列函数（`mockdb_list`、`mockdb_get`、`mockdb_reset`、`_mockdb_exec`）将被移除；`psql_student`/`psql_mistake` 将替换为 gRPC 接口查询
-- `src/Ruoyu.Study.MockDbServer/`：整个项目将被删除
-- `SERVICES["mock_db"]` 配置项将被移除
-- `USE_MOCK_DB` 环境变量将被移除
+- `e2e/lib/test_helpers.py`：`mockdb_*` 系列函数已移除；`clean_db` 通过 psql 命令行工具清理 PostgreSQL 测试数据库
+- `src/Ruoyu.Study.MockDbServer/`：整个项目已删除
+- `SERVICES["mock_db"]` 配置项已移除
+- `USE_MOCK_DB` 环境变量已移除
 
 ## 本地环境要求
 
@@ -77,10 +77,12 @@ E2E 测试基础设施正在进行 Mock 化重构，主要变更如下：
 |------|------|---------|------|
 | .NET SDK | 8.0+ | `dotnet --version` | 必需 |
 | Node.js | 20.19+ | `node --version` | 必需 |
-| Python 3 | 3.8+ | `python3 --version` | 必需（含内置 sqlite3 模块） |
+| Python 3 | 3.8+ | `python3 --version` | 必需 |
 | grpcurl | 1.9+ | `grpcurl --version` | 必需 |
 | npm | 9+ | `npm --version` | 必需 |
 | Bash | 4+ | `bash --version` | Mac 自带；Windows 需 Git Bash 或 WSL |
+| PostgreSQL | 15+ | `psql --version` | 必需，E2E 测试使用独立测试数据库 |
+| psql CLI | 15+ | `psql --version` | 必需，用于清理测试数据库 |
 
 ### 跨平台支持
 
@@ -92,9 +94,8 @@ E2E 测试支持 **macOS** 和 **Windows** 两种环境：
 | Windows | Git Bash 或 WSL | 推荐 WSL 以获得最佳兼容性；Git Bash 也可用 |
 
 **无需安装的外部工具**：
-- ~~PostgreSQL~~ — 已移除依赖，所有服务使用 SQLite
-- ~~sqlite3 CLI~~ — 使用 Python 内置 `sqlite3` 模块，无需额外安装
-- ~~psql~~ — 已移除依赖
+- ~~MinIO~~ — 使用 MockS3Server（端口 8333）替代
+- ~~Identity Server~~ — 使用 MockIdentity（端口 5020）替代
 
 ### Mock 环境（无需外部依赖）
 
@@ -105,29 +106,28 @@ E2E 测试支持 **macOS** 和 **Windows** 两种环境：
 | .NET SDK | 8.0+ | `dotnet --version` |
 | Python 3 | 3.8+ | `python3 --version` |
 
-无需 PostgreSQL、MinIO、Identity Server。详见 [AI 集成测试指南](./ai-integration-test-guide.md)。
+无需 MinIO、Identity Server。详见 [AI 集成测试指南](./ai-integration-test-guide.md)。
 
 ### 数据库说明
 
-E2E 测试**不依赖 PostgreSQL**，所有服务使用 SQLite（通过 `ASPNETCORE_ENVIRONMENT=Testing` 激活 `appsettings.Testing.json`）：
+E2E 测试使用 PostgreSQL 测试数据库（每个服务独立的测试数据库，通过 `ASPNETCORE_ENVIRONMENT=Testing` 激活 `appsettings.Testing.json`）。测试数据库与业务数据库隔离，通过独立的库名区分：
 
-| 服务 | 测试数据库路径 | 说明 |
-|------|---------------|------|
-| Student | `src/services/ruoyu.student/src/Host/data/student.db` | SQLite，启动时 EnsureCreated 自动建表 |
-| Mistake | `src/services/ruoyu.mistake/src/Host/data/mistake.db` | SQLite，启动时 EnsureCreated 自动建表 |
-| AdminPortal | `src/admin_portal/backend/Admin.WebApi/data/admin.db` | SQLite，启动时 EnsureCreated 自动建表 |
-| TeacherPortal | `src/teacher_portal/backend/TeacherWebApi/data/sqlite/ruoyu_teacher.db` | SQLite（默认即 SQLite） |
+| 服务 | 测试数据库名 | 说明 |
+|------|-------------|------|
+| Student | `ruoyu_test_student` | PostgreSQL 测试数据库，启动时 EnsureCreated 自动建表 |
+| Mistake | `ruoyu_test_mistake` | PostgreSQL 测试数据库，启动时 EnsureCreated 自动建表 |
+| AdminPortal | `ruoyu_test_admin` | PostgreSQL 测试数据库，启动时 EnsureCreated 自动建表 |
+| TeacherPortal | `ruoyu_test_teacher` | PostgreSQL 测试数据库，启动时 EnsureCreated 自动建表 |
+| AssistantPortal | `ruoyu_test_assistant` | PostgreSQL 测试数据库，启动时 EnsureCreated 自动建表 |
 
-**SQLite 路径使用相对路径**（如 `Data Source=data/student.db`），基准目录为服务启动时的工作目录（即各服务的 `Host/` 目录）。`start-all.sh` 在启动每个服务前会 `cd` 到对应目录，确保相对路径正确解析。跨平台兼容（`/` 分隔符在 Windows 上也能被 SQLite 正确识别）。
-
-业务系统的 PostgreSQL 数据库完全不被测试触碰，零数据风险。
+**PostgreSQL 连接配置**：所有测试数据库连接本地 PostgreSQL（默认 `localhost:5432`，用户 `postgres`/`postgres`），通过 `appsettings.Testing.json` 中的 `PostgreSql` + `Database:Name` 节配置。`start-all.sh` 在启动每个服务前会 DROP + CREATE 对应测试数据库，确保干净状态。
 
 ### 环境变量
 
-E2E 测试不需要配置任何数据库连接参数。`start-all.sh` 会自动：
-1. 设置 `ASPNETCORE_ENVIRONMENT=Testing` 让服务读取 `appsettings.Testing.json`（Student/Mistake/AdminPortal）
-2. 启动前创建 SQLite 目录并清理旧的 `.db` 文件（确保干净状态）
-3. TeacherPortal 默认使用 SQLite（appsettings.json 已配置），无需 Testing 环境
+E2E 测试通过 `ASPNETCORE_ENVIRONMENT=Testing` 让服务读取 `appsettings.Testing.json` 中的 PostgreSQL 连接配置。`start-all.sh` 会自动：
+1. 设置 `ASPNETCORE_ENVIRONMENT=Testing` 让服务读取 `appsettings.Testing.json`
+2. 启动前 DROP + CREATE 所有 PostgreSQL 测试数据库（确保干净状态）
+3. 所有服务使用独立的测试数据库（`ruoyu_test_*`），与业务数据库隔离
 
 ## 快速开始
 
@@ -279,17 +279,17 @@ MockIdentity 签发的 JWT：
 
 | 函数 | 说明 |
 |------|------|
-| `clean_db()` | 清理 SQLite 测试数据库中的数据（通过 sqlite3 命令） |
+| `clean_db()` | 清理 PostgreSQL 测试数据库中的数据（通过 psql 命令行工具） |
 | `clean_oss()` | 清理 MockS3 中的测试文件 |
 | `clean_all()` | 清理数据库 + OSS |
 
 ### 数据库查询
 
-E2E 测试通过 gRPC/HTTP 接口查询服务状态，不直接访问数据库。如需调试，可手动用 sqlite3 查询：
+E2E 测试通过 gRPC/HTTP 接口查询服务状态，不直接访问数据库。如需调试，可手动用 psql 查询测试数据库：
 
 ```bash
-sqlite3 src/services/ruoyu.student/src/Host/data/student.db "SELECT * FROM image_upload_record;"
-sqlite3 src/services/ruoyu.mistake/src/Host/data/mistake.db "SELECT * FROM mistake_item;"
+psql -h localhost -U postgres -d ruoyu_test_student -c "SELECT * FROM image_upload_record;"
+psql -h localhost -U postgres -d ruoyu_test_mistake -c "SELECT * FROM mistake_item;"
 ```
 
 ### 测试结果
@@ -380,7 +380,6 @@ UT 位于 `QuantumZhou.Identity.Client.Tests` 项目（`JwksAuthPipelineTests`�
 | `TestJwtHelper` | 用固定 RSA 密钥签发测试用 JWT |
 | `TestAuthHandler` | ASP.NET Core 测试认证 Handler |
 | `CustomWebApplicationFactory` | 集成测试 WebApplicationFactory 基类 |
-| `SqliteTestBase` | SQLite InMemory 测试基类 |
 
 > 详细说明见 [ruoyu.common 测试基础设施文档](../../src/ruoyu.common/docs/testing-infrastructure.md)。
 
@@ -433,4 +432,4 @@ lsof -i :5005
 
 ---
 
-**最后更新：** 2026-06-18（E2E 测试切换到 SQLite，移除 PostgreSQL 依赖）
+**最后更新：** 2026-07-22（E2E 测试切换到 PostgreSQL 测试数据库，移除 SQLite 依赖）

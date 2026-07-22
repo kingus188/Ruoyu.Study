@@ -54,7 +54,7 @@ public class AssistantSubjectResolver : ISubjectResolver
 
 | 文件 | 职责 |
 |------|------|
-| `Tests/CustomWebApplicationFactory.cs` | 继承 `WebApplicationFactory<Program>`；用 Moq mock gRPC client（Student/Mistake）与 `IHttpClientFactory`（Identity）；注册 `TestAuthHandler` 替换 JwtBearer；通过环境变量设置 SQLite 临时数据库；暴露 `ResetDatabaseAsync` / `ResetMocks` 供测试间重置 |
+| `Tests/CustomWebApplicationFactory.cs` | 继承 `WebApplicationFactory<Program>`；用 Moq mock gRPC client（Student/Mistake）与 `IHttpClientFactory`（Identity）；注册 `TestAuthHandler` 替换 JwtBearer；通过环境变量设置测试数据库；暴露 `ResetDatabaseAsync` / `ResetMocks` 供测试间重置 |
 | `Tests/TestBase.cs` | 实现 `IClassFixture<CustomWebApplicationFactory>` + `IAsyncLifetime`；提供 `GenerateJwtToken(userId, username, phone, roles)` 和 `SetupAuthenticatedClient(roles)`；每个测试前自动重置数据库与 mock |
 | `Tests/TestAuthHandler.cs` | 解析 Bearer JWT 为 `ClaimsPrincipal`，绕过真实 JWKS 验证 |
 | `Tests/GrpcMockHelper.cs` | 创建 `AsyncUnaryCall<T>` 辅助方法 |
@@ -62,7 +62,7 @@ public class AssistantSubjectResolver : ISubjectResolver
 #### 环境与配置
 
 - 测试环境：`UseEnvironment("Testing")` 加载 `appsettings.Testing.json`（含 `Admin:ApiKey`、`IdentityService` 配置）
-- 数据库：SQLite 临时文件，通过 `Environment.SetEnvironmentVariable("ConnectionStrings__Default", ...)` 覆盖。Program.cs 在 host 构建早期（`WebApplication.CreateBuilder`）捕获连接字符串，环境变量优先级高于 appsettings，故必须用环境变量而非 `ConfigureTestServices` 配置覆盖
+- 数据库：通过 `Environment.SetEnvironmentVariable("ConnectionStrings__Default", ...)` 覆盖连接串。Program.cs 在 host 构建早期（`WebApplication.CreateBuilder`）捕获连接字符串，环境变量优先级高于 appsettings，故必须用环境变量而非 `ConfigureTestServices` 配置覆盖
 - Admin ApiKey：`appsettings.Testing.json` 中 `"Admin": {"ApiKey": "test-assistant-admin-key-2026"}`，测试通过 `X-Admin-Key` header 传入
 - 测试并行化：通过 `[assembly: CollectionBehavior(DisableTestParallelization = true)]` 禁用，避免进程级环境变量在不同 WebApplicationFactory 实例间竞争
 
@@ -72,8 +72,8 @@ public class AssistantSubjectResolver : ISubjectResolver
 |------|---------|
 | AuthController（6 端点） | mock Identity HTTP（send-sms-code / sms-login / sso）+ Student gRPC（sms-login / me）；`me` 需 JWT 认证；`check-assistant` 需 `X-Admin-Key`；`sso` 返回 HTML 内容（需检查 body） |
 | AdminController（13 端点） | 全部需 `X-Admin-Key`；`identity-users` 搜索与 `grant-assistant` 调用 Identity HTTP（GET /api/gateway/users/search、POST /api/gateway/users/batch）；DB 增删改查覆盖参数校验（phone 11 位、subject 1-9）与边界 |
-| AssistantSubjectResolver（1 方法） | 独立 `ServiceProvider` + SQLite 临时库直接测试，不依赖 WebApplicationFactory；覆盖 userId 空 / 无记录 / 有记录 |
-| AssistantDbService（14 方法） | 独立 `ServiceProvider` + SQLite 临时库直接测试，每测试创建新实例；逐方法覆盖正常 / 边界 / 异常路径 |
+| AssistantSubjectResolver（1 方法） | 独立 `ServiceProvider` + 测试数据库直接测试，不依赖 WebApplicationFactory；覆盖 userId 空 / 无记录 / 有记录 |
+| AssistantDbService（14 方法） | 独立 `ServiceProvider` + 测试数据库直接测试，每测试创建新实例；逐方法覆盖正常 / 边界 / 异常路径 |
 | EnumOptionsController（1 端点） | 验证返回 4 个数组（uploadStatuses=5、grades=12、subjects=9、reviewStatuses=3），允许匿名访问 |
 
 #### 依赖变更
@@ -86,24 +86,6 @@ public class AssistantSubjectResolver : ISubjectResolver
 
 - 助教端 UT **不测试** MistakeReviewController / UploadRecordController / ImageUploadController（共享库 UT 在 `ruoyu.common/test/` 下维护）
 - `SmokeTests.cs` 保持不变（2 个冒烟用例：Health 和 Root 端点）
-
-#### 已修复事项
-
-##### BUG-001：`AssistantDbService.GetAllAssistants()` 在 SQLite 下抛 `NotSupportedException`
-
-- **发现时间**：本轮 UT 编写
-- **发现位置**：`src/assistant_portal/backend/AssistantWebApi/Database/AssistantDbService.cs:48-51`
-- **现象**：调用 `GetAllAssistants()` 时抛出 `System.NotSupportedException : SQLite does not support expressions of type 'DateTimeOffset' in ORDER BY clauses.`
-- **根因**：`OrderByDescending(t => t.CreatedAt)` 中 `CreatedAt` 为 `DateTimeOffset`，SQLite EF Core 提供程序无法在 ORDER BY 子句中翻译 `DateTimeOffset` 类型（PostgreSQL 提供程序可正常翻译）
-- **影响范围**：
-  - 生产环境（PostgreSQL）：原代码正常工作
-  - 测试环境（SQLite）：4 个测试用例失败
-- **修复方案**（已执行）：采用方案 A，将 `OrderByDescending(t => t.CreatedAt)` 改为 `OrderByDescending(t => t.Id)`（自增主键，与创建时间倒序等价）。此修改对 PostgreSQL 行为无影响（Id 单调递增等价于 CreatedAt 倒序），且让 SQLite 测试环境可用。
-- **修复提交后**：移除 4 个测试用例的 `Skip` 标记：
-  - `AssistantDbServiceTests.GetAllAssistants_Empty_ReturnsEmptyList`
-  - `AssistantDbServiceTests.GetAllAssistants_MultipleRecords_ReturnsByCreatedAtDesc`
-  - `AdminControllerTests.GetAssistants_Empty_ReturnsEmptyList`
-  - `AdminControllerTests.GetAssistants_WithAssistants_ReturnsList`
 
 ### 共享库 UT 范围（在 common/test 下）
 
@@ -160,8 +142,7 @@ assistant_portal 后端在 E2E 环境通过 `--urls "http://localhost:5022"` 指
 ### start-all.sh 接入
 
 - **启动顺序**：在 TeacherPortal（#6）之后、AdminPortal 之前插入，编号为 #7，原 AdminPortal 编号顺延为 #8。
-- **环境变量**：`ASPNETCORE_ENVIRONMENT=Testing`（激活 appsettings.Testing.json 中的 SQLite 连接字符串 `Data Source=data/assistant.db`），`IdentityService__Authority="http://localhost:5020"`（指向 MockIdentity）。
-- **SQLite 清理**：在 `SQLITE_DIRS` 加入 `src/assistant_portal/backend/AssistantWebApi/data`，在 `SQLITE_PATHS` 加入 `src/assistant_portal/backend/AssistantWebApi/data/assistant.db`。
+- **环境变量**：`ASPNETCORE_ENVIRONMENT=Testing`（激活 appsettings.Testing.json 配置），`IdentityService__Authority="http://localhost:5020"`（指向 MockIdentity）。
 - **端口检查**：`PORTS` 数组追加 5022。
 - **健康检查**：`wait_for_health "http://localhost:5022/health" "AssistantPortal" 60`。
 - **PID 文件**：`$PID_DIR/pid_assistant_portal`。

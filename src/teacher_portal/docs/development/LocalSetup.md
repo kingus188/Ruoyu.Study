@@ -6,8 +6,7 @@
 |------|------|------|
 | .NET SDK | 8.0 | 编译运行后端 |
 | Node.js | 18+ | 前端开发（如需） |
-| PostgreSQL | 12+ | 开发数据库（默认） |
-| SQLite | 内置于 EF Core | 兜底开发数据库（无需 PostgreSQL 时使用） |
+| PostgreSQL | 12+ | 开发数据库 |
 
 ## 克隆与还原
 
@@ -41,11 +40,8 @@ Teacher Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 
 3. 当 `PostgreSql:Host`、`PostgreSql:Username`、`Database:Name` 均非空时，与本地 `Database:Name` 合成 PostgreSQL 连接串
 4. 否则回退到本地 `ConnectionStrings:Default`
 
-数据库类型判定：连接串包含 `Host=` 或 `Server=`（不区分大小写）→ PostgreSQL（Npgsql），否则 SQLite（默认路径 `data/sqlite/ruoyu_teacher.db`）。
-
 - 本地开发：`ConnectionStrings:Default` 指向本地 PostgreSQL（`Host=localhost;Username=phil`，无密码），无需 Consul 即可运行
 - 生产环境：由 Consul 的 `PostgreSql:*` 覆盖，`ConnectionStrings:Default` 仅作兜底
-- SQLite 模式：将 `ConnectionStrings:Default` 改为 `Data Source=data/sqlite/ruoyu_teacher.db` 即可
 
 ### 可选配置项
 

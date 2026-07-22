@@ -280,7 +280,7 @@ Jenkinsfile-api 中 `send-sms-code` 失败降级为 WARNING：记录响应内容
 | 维度 | tests/integration | CI smoke test |
 |------|-------------------|---------------|
 | 启动方式 | `dotnet run`（本地进程） | Docker 容器（ruoyu-net） |
-| 数据库 | SQLite（零数据风险） | PostgreSQL（业务 DB） |
+| 数据库 | PostgreSQL 测试数据库（`ruoyu_test_*`，与业务库隔离） | PostgreSQL（业务 DB） |
 | Identity | MockIdentity（固定 RSA） | 真实 Identity（BypassCode=666666） |
 | 凭据 | `IdentityService__Authority` 绕过 | Jenkins Credentials 注入 |
 | 触发 | 手动 `./run-e2e.sh` | Jenkins pollSCM 自动触发 |

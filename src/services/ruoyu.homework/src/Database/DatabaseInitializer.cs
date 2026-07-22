@@ -18,14 +18,6 @@ public static class DatabaseInitializer
         HomeworkDbContext context, Microsoft.Extensions.Logging.ILoggerFactory loggerFactory)
     {
         var logger = loggerFactory.CreateLogger("DatabaseInitializer");
-        var isPostgreSql = context.Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL";
-
-        if (!isPostgreSql)
-        {
-            // SQLite uses EnsureCreated, which only creates the database/file when it does not exist.
-            // An existing SQLite file will keep obsolete columns; delete it in dev/test to recreate with the latest schema.
-            return;
-        }
 
         await DropObsoleteColumnsAsync(context, logger, "homework",
             new[] { "period_mode", "window_days", "scoring_model" });

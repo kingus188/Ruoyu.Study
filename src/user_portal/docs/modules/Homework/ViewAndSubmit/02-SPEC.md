@@ -242,7 +242,7 @@
 
 ## 5. 数据来源
 
-- **列表源**：homework + homework_detail 表（SQLite + PostgreSQL 双兼容）
+- **列表源**：homework + homework_detail 表（PostgreSQL）
 - **图片源**：SeaweedFS via S3OssService，路径 `uploads/`（Normal 提交）或 `uploads/homework_daily/{homework_id}/{student_id}/{date}`（打卡）
 - **日历源**：homework_daily_submission 表聚合
 

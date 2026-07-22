@@ -92,4 +92,4 @@
 - `[Method]_[Scenario]_[ExpectedBehavior]`。
 - 异常断言使用 `FluentAssertions` (`Should().ThrowAsync<HomeworkNotFoundException>()`)。
 - Mock 仓储通过 Moq `Mock<IHomeworkRepository>`；DomainService 用真实实例 + Mock 仓储（不抽接口）。
-- 禁止连接真实 OSS / SQLite 跑 UT；集成测试需 TestContainerLocal。
+- 禁止连接真实 OSS / PostgreSQL 跑 UT；集成测试需 TestContainerLocal。

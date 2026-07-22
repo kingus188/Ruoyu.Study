@@ -15,9 +15,9 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 | Identity | `src/services/QuantumZhou.Identity` | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验（纯 HTTP 服务，gRPC 已移除） | HTTP :5002（业务/认证/管理控制台同端口） | PostgreSQL `ruoyu_identity` | `src/services/QuantumZhou.Identity/backend/Host/Program.cs` |
 | Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理 | gRPC :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
 | Mistake | `src/services/ruoyu.mistake` | 错题轮询采集、VL 视觉语言分析（SiliconFlow Qwen3-VL）、错题提交与审核、错题条目 CRUD、练习追踪（举一反三）、审核工作流、处理日志 | gRPC :5006 | PostgreSQL `ruoyu_study_mistake` | `src/services/ruoyu.mistake/src/Host/Program.cs` |
-| Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志、周期性打卡（纯 HTTP 服务，gRPC 已移除） | HTTP :5009 | PostgreSQL `ruoyu_study_homework`（本地仍兼容 SQLite 兜底） | `src/services/ruoyu.homework/src/Host/Program.cs` |
+| Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志、周期性打卡（纯 HTTP 服务，gRPC 已移除） | HTTP :5009 | PostgreSQL `ruoyu_study_homework` | `src/services/ruoyu.homework/src/Host/Program.cs` |
 | QuestionBank | `src/services/ruoyu.questionBank` | 题目管理、知识点管理（层级结构）、题目-知识点关联；含 Vue 3 管理前端（`src/services/ruoyu.questionBank/frontend/`，与后端同目录，部署时单 docker 集成） | HTTP :5007（API + WebUI） | PostgreSQL `ruoyu_study_questionbank` | `src/services/ruoyu.questionBank/src/Host/Program.cs` |
-| Vocabulary | `src/services/ruoyu.vocabulary` | 词汇管理、词汇书管理、词义管理 | HTTP :20100 | SQLite `ruoyu_study_vocabulary.db` | `src/services/ruoyu.vocabulary/src/Host/Program.cs` |
+| Vocabulary | `src/services/ruoyu.vocabulary` | 词汇管理、词汇书管理、词义管理 | HTTP :20100 | PostgreSQL `ruoyu_study_vocabulary` | `src/services/ruoyu.vocabulary/src/Host/Program.cs` |
 | DocLibrary | `src/services/ruoyu.doclibrary` | 文档上传、解析、管理与精确搜索（纯 HTTP 服务，gRPC 已移除） | HTTP :5012 | PostgreSQL `ruoyu_study_doclibrary` | `src/services/ruoyu.doclibrary/src/Host/Program.cs` |
 
 ### BFF 门户服务
@@ -55,7 +55,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 ## 技术栈
 
 - **后端**：.NET 8 + ASP.NET Core / gRPC
-- **ORM**：EF Core 8.0 + Npgsql（PostgreSQL）/ Microsoft.Data.Sqlite（SQLite）
+- **ORM**：EF Core 8.0 + Npgsql（PostgreSQL）
 - **前端**：Vue 3.5 + TypeScript + Vite；Admin Portal 额外使用 Element Plus
 - **对象存储**：SeaweedFS（S3 兼容）
 - **全文检索**：OpenSearch
@@ -213,7 +213,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 | `ruoyu_study_mistake` | PostgreSQL | 错题数据 | Mistake |
 | `ruoyu_study_homework` | PostgreSQL | 作业数据 | Homework |
 | `ruoyu_study_questionbank` | PostgreSQL | 题库数据 | QuestionBank |
-| `ruoyu_study_vocabulary` | SQLite | 词汇数据 | Vocabulary |
+| `ruoyu_study_vocabulary` | PostgreSQL | 词汇数据 | Vocabulary |
 | `ruoyu_study_doclibrary` | PostgreSQL | 文档检索数据 | DocLibrary |
 | `ruoyu_teacher` | PostgreSQL | 教师账户数据 | Teacher Portal |
 | `ruoyu_assistant` | PostgreSQL | 助教账户数据 | Assistant Portal |

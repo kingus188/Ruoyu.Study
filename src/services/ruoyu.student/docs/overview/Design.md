@@ -13,8 +13,8 @@
 |  - Consul KV 配置加载                               |
 |  - 依赖注入配置                                     |
 |  - 后台 Worker：                                    |
-|    - ImageClassificationWorker（仅 PostgreSQL）     |
-|    - FingerprintCleanupWorker（仅 PostgreSQL）      |
+|    - ImageClassificationWorker                      |
+|    - FingerprintCleanupWorker                       |
 |  - 健康检查                                         |
 +---------------------------------------------------+
 |  Service (Ruoyu.Study.Student.Service)            |
@@ -95,26 +95,20 @@ Host --> Service --> Domain
 | 通信 | HTTP (ASP.NET Core WebAPI) | - |
 | 配置中心 | Consul KV (Ruoyu.Study.Consul.Shared) | - |
 | ORM | Entity Framework Core | 8.0.11 |
-| 数据库 | PostgreSQL（生产）/ SQLite（开发/测试） | (通过 Npgsql 8.0.11 / Microsoft.Data.Sqlite) |
+| 数据库 | PostgreSQL | (通过 Npgsql 8.0.11) |
 | 映射 | 手动映射（MapToDto / MapToUploadRecordDto） | - |
 | 图片处理 | SixLabors.ImageSharp | 3.1.12 |
 | 测试 | xUnit + Moq | 2.6.6 |
 
-## 7. 数据库双模式
+## 7. 数据库
 
-本服务支持 PostgreSQL 和 SQLite 双数据库模式，由连接字符串自动判断：
+本服务使用 PostgreSQL（Npgsql）作为唯一数据库，连接串由 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 构建：优先从 Consul 共享配置（`PostgreSql:Host`/`Port`/`Username`/`Password` + `Database:Name`）合成生产连接串，无法合成时回退到本地 `ConnectionStrings:Default`。
 
-- 连接字符串包含 `Host=` 或 `Server=` → 使用 PostgreSQL（Npgsql）
-- 否则 → 使用 SQLite（默认路径 `data/sqlite/ruoyu_study_student.db`）
+后台 Worker：
+- `ImageClassificationWorker`：上传图片分类
+- `FingerprintCleanupWorker`：指纹清理
 
-**PostgreSQL 独有功能**：
-- `UploadAnalysisWorker`：仅在 PostgreSQL 模式下注册
-- `FingerprintCleanupWorker`：仅在 PostgreSQL 模式下注册
-
-**SQLite 模式限制**：
-- 不启动上传分析 Worker
-- 不启动指纹清理 Worker
-- VL 分析器未配置时，上传记录直接标记为 UnderReview
+VL 分析器未配置时，上传记录直接标记为 UnderReview。
 
 ## 8. 本文档边界
 

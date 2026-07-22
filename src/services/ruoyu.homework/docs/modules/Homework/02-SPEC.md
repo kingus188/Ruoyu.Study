@@ -237,7 +237,7 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 
 ## 5. 数据来源
 
-- **主库**：homework / homework_detail / homework_daily_submission / homework_process_log 表（SQLite）
+- **主库**：homework / homework_detail / homework_daily_submission / homework_process_log 表（PostgreSQL）
 - **图片**：SeaweedFS via S3OssService，路径落 `uploads/` 或 `uploads/homework_daily/{homework_id}/{student_id}/{date}/`
 - **师生关系**：不建新关系表；teacher_id 由 BFF 从 JWT claim（`ClaimTypes.NameIdentifier` / `sub`）解析后注入 body 传给 homework 服务，前端不传递
 - **身份校验**：homework 服务**完全不配置 JWT 认证**（不调用 `AddRuoyuJwtBearer`、不调用 `UseAuthentication`/`UseAuthorization`、不设 `FallbackPolicy`），信任 BFF 做唯一鉴权边界；BFF controller 全部 `[Authorize]`，未认证请求在 BFF 层被拒

@@ -8,7 +8,7 @@ using Xunit;
 namespace AssistantWebApi.Tests;
 
 /// <summary>
-/// Base class that provisions a fresh SQLite database (via a temporary file)
+/// Base class that provisions a fresh EF Core InMemory database
 /// and registers <see cref="AssistantDbService"/> in a real DI container so
 /// that the service's internal <c>CreateScope</c> calls resolve correctly.
 /// Each test class instance gets an isolated database.
@@ -16,15 +16,13 @@ namespace AssistantWebApi.Tests;
 public abstract class DbTestBase : IDisposable
 {
     private readonly ServiceProvider _provider;
-    private readonly string _dbPath;
 
     protected AssistantDbService DbService { get; }
 
     protected DbTestBase()
     {
-        _dbPath = Path.Combine(Path.GetTempPath(), $"assistant_dbtest_{Guid.NewGuid():N}.db");
         var services = new ServiceCollection();
-        services.AddDbContext<AssistantDbContext>(o => o.UseSqlite($"Data Source={_dbPath}"));
+        services.AddDbContext<AssistantDbContext>(o => o.UseInMemoryDatabase($"assistant_test_{Guid.NewGuid():N}"));
         services.AddSingleton<AssistantDbService>();
         services.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
         _provider = services.BuildServiceProvider();
@@ -42,18 +40,6 @@ public abstract class DbTestBase : IDisposable
     public void Dispose()
     {
         _provider.Dispose();
-        try
-        {
-            if (File.Exists(_dbPath))
-            {
-                File.Delete(_dbPath);
-            }
-        }
-        catch
-        {
-            // SQLite file may still be locked briefly after ServiceProvider disposal;
-            // temp files will be cleaned by the OS eventually.
-        }
     }
 }
 

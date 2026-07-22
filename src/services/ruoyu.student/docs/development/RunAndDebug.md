@@ -1,4 +1,4 @@
-﻿# 启动与调试 (RunAndDebug)
+# 启动与调试 (RunAndDebug)
 
 ## 启动服务
 
@@ -54,10 +54,6 @@ grpcurl -plaintext -d '{"identity_account_id": "test-user"}' localhost:5005 Stud
 开发时如需查看 EF Core SQL 日志，将 `Microsoft.EntityFrameworkCore` 改为 `Information`。
 
 ## 常见问题
-
-### SQLite 模式下 Worker 不启动
-
-FingerprintCleanupWorker 仅在 PostgreSQL 模式下注册。这是设计行为，不是 bug。
 
 ### gRPC 消息过大
 

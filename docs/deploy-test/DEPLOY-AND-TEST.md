@@ -98,7 +98,7 @@
 | ruoyu_study_mistake | PostgreSQL | Mistake | |
 | ruoyu_study_homework | PostgreSQL | Homework | |
 | ruoyu_study_questionbank | PostgreSQL | QuestionBank | |
-| ruoyu_study_vocabulary | PostgreSQL | Vocabulary | ⚠️ 实际用 PostgreSQL，非 SQLite（与 PROJECT.md 不符） |
+| ruoyu_study_vocabulary | PostgreSQL | Vocabulary | ⚠️ 实际用 PostgreSQL（与 PROJECT.md 描述不符，以实际为准） |
 | ruoyu_study_doclibrary | PostgreSQL | DocLibrary | |
 | ruoyu_teacher | PostgreSQL | Teacher Portal | |
 | ruoyu_assistant | PostgreSQL | Assistant Portal | |
@@ -417,7 +417,7 @@ docker exec ruoyu-vocabulary curl -s http://localhost:5008/
 
 ### 3.3 可选：跑仓库自带的 E2E 测试脚本
 
-若手动用例受限，可跑仓库自带 E2E（注意：这套测试用 SQLite + MockS3 / MockIdentity，与真实部署环境不同，**仅作补充**）：
+若手动用例受限，可跑仓库自带 E2E（注意：这套测试用 PostgreSQL 测试数据库 + MockS3 / MockIdentity，与真实部署环境不同，**仅作补充**）：
 
 ```bash
 cd /mnt/data1/Ruoyu.Study

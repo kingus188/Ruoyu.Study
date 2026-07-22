@@ -64,9 +64,8 @@ public class AssistantDbService
     {
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AssistantDbContext>();
-        // Order by Id (auto-increment) instead of CreatedAt (DateTimeOffset) to support
-        // SQLite EF Core provider which cannot translate DateTimeOffset in ORDER BY.
-        // Id is monotonically increasing, equivalent to CreatedAt descending order.
+        // Order by Id (auto-increment) which is monotonically increasing,
+        // equivalent to CreatedAt descending order.
         return db.AssistantAccounts
             .Include(t => t.Subjects)
             .OrderByDescending(t => t.Id)

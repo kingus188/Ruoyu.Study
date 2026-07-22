@@ -40,7 +40,7 @@ cd test/TeacherWebApi.Tests
 dotnet test
 ```
 
-测试使用 `appsettings.Testing.json` 配置，自动使用 SQLite 内存数据库。
+测试使用 `appsettings.Testing.json` 配置。
 
 ## Swagger
 
@@ -52,4 +52,3 @@ dotnet test
 |------|------|------|
 | 端口 5004 被占用 | 其他进程占用 | 修改 `launchSettings.json` 中的端口 |
 | gRPC 连接失败 | 下游服务未启动 | 先启动 Identity/Student/Mistake 服务 |
-| 数据库迁移失败 | 数据库文件权限 | 检查 `data/sqlite/` 目录权限 |

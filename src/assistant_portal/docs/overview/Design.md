@@ -57,7 +57,7 @@ Assistant Portal 的 API 通过 JWT Bearer Token 认证，与 Teacher Portal 模
 | 复用 Identity 而非自建认证 | 统一身份中心，避免账户分裂 |
 | 复用下游服务而非重写 | 错题/文档/题库能力已成熟，无需重复造轮子 |
 | 互斥身份而非多角色叠加 | 业务上助教和教师权限边界清晰，无需兼任；避免 Identity 多 Callback 聚合改造 |
-| PostgreSQL 而非 SQLite | 助教需持久化且需事务一致性，与 Teacher Portal 一致 |
+| PostgreSQL | 助教需持久化且需事务一致性，与 Teacher Portal 一致 |
 
 ## 端口与数据库
 

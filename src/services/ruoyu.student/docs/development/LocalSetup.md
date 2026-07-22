@@ -5,12 +5,10 @@
 | 依赖 | 用途 | 版本要求 |
 |------|------|----------|
 | .NET SDK | 编译运行 | 8.0 |
-| PostgreSQL | 生产数据库 | 12+（可选，可用 SQLite 替代） |
+| PostgreSQL | 数据库 | 12+ |
 | SeaweedFS | OSS 存储 | 可选，可用本地文件系统替代 |
 
 ## 数据库配置
-
-### PostgreSQL 模式（推荐用于完整功能测试）
 
 在 `appsettings.json` 或环境变量中配置连接字符串：
 
@@ -22,18 +20,7 @@
 }
 ```
 
-连接字符串包含 `Host=` 或 `Server=` 时自动使用 PostgreSQL。
-
-### SQLite 模式（开发/测试快捷方式）
-
-连接字符串为空或不包含 `Host=`/`Server=` 时自动使用 SQLite，默认路径：
-
-```
-data/sqlite/ruoyu_study_student.db
-```
-
-**SQLite 模式限制**：
-- 不启动 FingerprintCleanupWorker
+连接串由 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 构建：优先从 Consul 共享配置合成生产连接串，无法合成时回退到本地 `ConnectionStrings:StudentDb`。
 
 ### 数据库初始化
 
@@ -65,7 +52,7 @@ data/sqlite/ruoyu_study_student.db
 | ruoyu.mistake | `http://localhost:5006` | `MistakeService:Address` |
 | ruoyu.homework | `http://localhost:5008` | `HomeworkService:Address` |
 
-## 指纹清理 Worker 配置（仅 PostgreSQL）
+## 指纹清理 Worker 配置
 
 ```json
 {

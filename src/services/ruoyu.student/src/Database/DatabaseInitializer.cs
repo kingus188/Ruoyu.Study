@@ -101,11 +101,6 @@ public static class DatabaseInitializer
         StudentDbContext context,
         Microsoft.Extensions.Logging.ILogger logger)
     {
-        if (context.Database.ProviderName != "Npgsql.EntityFrameworkCore.PostgreSQL")
-        {
-            return;
-        }
-
         var alterSql = new[]
         {
             "ALTER TABLE image_upload_record ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 0",

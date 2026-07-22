@@ -14,7 +14,7 @@
 - **覆盖目标**: 核心业务逻辑 80%+ 覆盖率
 - **Mock 依赖**:
   - 使用 Moq 隔离 gRPC 客户端等外部依赖
-  - 使用 `SqliteTestBase`（SQLite InMemory）替代真实数据库
+  - 使用 EF Core InMemory 替代真实数据库
   - 使用 `TestJwtHelper` 签发测试 JWT，无需启动 Identity 服务
 
 ### 1.2 集成测试 (Integration Tests)
@@ -30,7 +30,7 @@
   - 使用 `CustomWebApplicationFactory` 构建测试服务器
   - 使用 `TestAuthHandler` + `TestJwtHelper` 替代真实 Identity 服务
   - 使用 `LocalFileOssService` 替代真实 S3 存储
-  - 使用 `SqliteTestBase` 或 EF Core InMemory 替代 MockDbServer
+  - 使用 EF Core InMemory 替代 MockDbServer
 
 ### 1.3 端到端测试 (E2E Tests)
 - **目标**: 验证完整业务流程从用户角度的正确性
@@ -43,8 +43,8 @@
 - **Mock 依赖**:
   - 使用 **MockIdentity**（`TestJwtHelper` 签发固定 RSA 密钥 JWT）替代真实 Identity 服务
   - 保留 **MockS3Server**（端口 8333）模拟 S3 对象存储
-  - **删除 MockDbServer**，数据验证改为通过 gRPC 接口查询
-  - `psql_*` 函数将替换为 gRPC 接口查询，`mockdb_*` 函数将被移除
+  - **删除 MockDbServer**，E2E 测试改用 PostgreSQL 测试数据库（每个服务独立的测试数据库，通过 `ASPNETCORE_ENVIRONMENT=Testing` 激活 `appsettings.Testing.json`）
+  - `mockdb_*` 函数已被移除，数据清理通过 psql 命令行工具操作独立测试数据库
 
 ## 2. 各服务测试覆盖策略
 
@@ -116,7 +116,6 @@
   - `TestJwtHelper`: 用固定 RSA 密钥签发测试用 JWT（替代对真实 Identity 服务的依赖）
   - `TestAuthHandler`: ASP.NET Core 测试认证 Handler（迁移自 user_portal）
   - `CustomWebApplicationFactory`: 集成测试 WebApplicationFactory 基类（迁移自 user_portal）
-  - `SqliteTestBase`: SQLite InMemory 测试基类（替代 MockDbServer）
 - **Ruoyu.Study.TestInfrastructure**: 测试基础设施项目
   - `LocalFileOssService`: 本地文件系统 OSS 模拟
 - **Ruoyu.Study.MockS3Server**: Mock S3 服务
@@ -127,7 +126,7 @@
 > **测试体系 Mock 化重构说明**：
 >
 > 1. `Ruoyu.Study.Testing` 项目将各服务中重复的测试工具类集中到共享项目中，避免重复维护。Mock Identity 服务使用固定 RSA 密钥签发 JWT，集成测试不再依赖真实 Identity 服务。
-> 2. 原有 `MockDbServer`（`Ruoyu.Study.MockDbServer`）将被删除，由 `SqliteTestBase`（SQLite InMemory）或 EF Core InMemory 替代。E2E 测试中的 `mockdb_*` 函数将被移除，`psql_*` 函数将替换为 gRPC 接口查询。
+> 2. 原有 `MockDbServer`（`Ruoyu.Study.MockDbServer`）已被删除，单元/集成测试由 EF Core InMemory 替代；E2E 测试改用 PostgreSQL 测试数据库（每个服务独立的测试数据库，通过 `ASPNETCORE_ENVIRONMENT=Testing` 激活 `appsettings.Testing.json`）。E2E 测试中的 `mockdb_*` 函数已被移除，数据清理通过 psql 命令行工具操作独立测试数据库。
 > 3. E2E 测试将使用 **MockIdentity**（`TestJwtHelper`）和 **MockS3Server** 两个 Mock 服务，不再需要真实 Identity 服务和 MockDbServer。
 > 4. `testcode/` 目录已重命名为 `tests/integration/`，反映其作为集成测试基础设施的定位。
 >

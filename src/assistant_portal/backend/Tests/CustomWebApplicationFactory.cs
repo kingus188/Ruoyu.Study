@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
@@ -9,7 +10,7 @@ using Ruoyu.Study.MistakeBff.HttpClients;
 using AssistantWebApi.Database;
 using Xunit;
 
-// Integration tests share the process-wide ConnectionStrings__Default env var
+// Integration tests share the process-wide PostgreSQL env vars
 // (read by Program.cs during host build). Disable parallelization so that
 // only one WebApplicationFactory instance builds its host at a time.
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
@@ -18,20 +19,22 @@ namespace AssistantWebApi.Tests;
 
 public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 {
-    private readonly string _dbPath;
-
     public Mock<HttpMessageHandler> MockIdentityHttpHandler { get; } = new();
     public Mock<IStudentHttpClient> MockStudentClient { get; } = new();
     public Mock<IMistakeHttpClient> MockMistakeClient { get; } = new();
 
     public CustomWebApplicationFactory()
     {
-        // Program.cs captures the connection string into a local variable early
+        // Program.cs captures the PostgreSQL config into a local variable early
         // during host build (before ConfigureTestServices overrides apply), so
-        // an environment variable (highest priority) must be used. Using a
-        // unique temp file keeps each factory's database isolated.
-        _dbPath = Path.Combine(Path.GetTempPath(), $"assistant_test_{Guid.NewGuid():N}.db");
-        Environment.SetEnvironmentVariable("ConnectionStrings__Default", $"Data Source={_dbPath}");
+        // environment variables (highest priority) must be used. The DbContext
+        // is then overridden with EF Core InMemory in ConfigureTestServices to
+        // avoid requiring a real PostgreSQL instance for unit/integration tests.
+        Environment.SetEnvironmentVariable("PostgreSql__Host", "localhost");
+        Environment.SetEnvironmentVariable("PostgreSql__Port", "5432");
+        Environment.SetEnvironmentVariable("PostgreSql__Username", "postgres");
+        Environment.SetEnvironmentVariable("PostgreSql__Password", "postgres");
+        Environment.SetEnvironmentVariable("Database__Name", "ruoyu_test_assistant");
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -48,6 +51,10 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
             services.RemoveAll(typeof(IMistakeHttpClient));
             services.AddSingleton(MockMistakeClient.Object);
+
+            // Override DbContext with EF Core InMemory to avoid needing a real PostgreSQL instance.
+            services.RemoveAll<DbContextOptions<AssistantDbContext>>();
+            services.AddDbContext<AssistantDbContext>(o => o.UseInMemoryDatabase($"assistant_integration_{Guid.NewGuid():N}"));
 
             services.AddAuthentication(TestAuthHandler.AuthenticationScheme)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.AuthenticationScheme, null);

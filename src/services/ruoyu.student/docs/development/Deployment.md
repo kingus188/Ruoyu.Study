@@ -55,7 +55,7 @@ Student 服务采用 Consul KV 作为共享基础设施配置源，与 DocLibrar
 | 配置键 | 说明 | 来源 |
 |--------|------|------|
 | `Database:Name` | 数据库名（`ruoyu_study_student`） | 环境变量 / appsettings.json |
-| `ConnectionStrings:StudentDb` | 连接串兜底（开发环境 SQLite） | appsettings.json |
+| `ConnectionStrings:StudentDb` | 连接串兜底（开发环境） | appsettings.json |
 | `FingerprintCleanup` | 指纹清理配置 | appsettings.json |
 
 > HTTP 监听端口固定为 5005，不再通过 `Endpoints:Http` 配置。

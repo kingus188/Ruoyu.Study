@@ -36,15 +36,9 @@ builder.WebHost.ConfigureKestrel(options =>
 
 var fallbackConnectionString = builder.Configuration.GetConnectionString("StudentDb");
 var connectionString = SharedPostgreSqlConnectionStringFactory.BuildOrFallback(builder.Configuration, fallbackConnectionString);
-var isPostgreSql = !string.IsNullOrWhiteSpace(connectionString)
-    && (connectionString.Contains("Host=", StringComparison.OrdinalIgnoreCase)
-        || connectionString.Contains("Server=", StringComparison.OrdinalIgnoreCase));
 builder.Services.AddDbContext<StudentDbContext>(options =>
 {
-    if (isPostgreSql)
-        options.UseNpgsql(connectionString);
-    else
-        options.UseSqlite(connectionString ?? "Data Source=data/sqlite/ruoyu_study_student.db");
+    options.UseNpgsql(connectionString);
 });
 
 var ossOptions = builder.Configuration.GetSection("Oss").Get<OssOptions>() ?? new OssOptions();
@@ -76,20 +70,14 @@ builder.Services.AddScoped<ImageUploadDomainService>();
 builder.Services.AddSingleton<IUploadAnalysisQueue, UploadAnalysisQueue>();
 builder.Services.AddScoped<IImageClassifier, SimpleImageClassifier>();
 
-if (isPostgreSql)
-{
-    builder.Services.AddHostedService<ImageClassificationWorker>();
-}
+builder.Services.AddHostedService<ImageClassificationWorker>();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<StudentDbContext>("studentdb");
 
-if (isPostgreSql)
-{
-    builder.Services.Configure<FingerprintCleanupOptions>(
-        builder.Configuration.GetSection("FingerprintCleanup"));
-    builder.Services.AddHostedService<FingerprintCleanupWorker>();
-}
+builder.Services.Configure<FingerprintCleanupOptions>(
+    builder.Configuration.GetSection("FingerprintCleanup"));
+builder.Services.AddHostedService<FingerprintCleanupWorker>();
 
 var app = builder.Build();
 
@@ -103,14 +91,10 @@ app.Logger.LogInformation(
     consulRuntimeState.KeyCount,
     StartupDiagnosticsFormatter.SummarizePrefixes(consulRuntimeState.LoadedPrefixes),
     StartupDiagnosticsFormatter.SummarizeError(consulRuntimeState.LastError));
-if (isPostgreSql && !string.IsNullOrEmpty(connectionString))
+if (!string.IsNullOrEmpty(connectionString))
 {
     var csb = new DbConnectionStringBuilder { ConnectionString = connectionString };
     app.Logger.LogInformation("Database: PostgreSQL {Host}:{Port}/{Database}", csb["Host"], csb.TryGetValue("Port", out var dbPort) ? dbPort : "5432", csb["Database"]);
-}
-else
-{
-    app.Logger.LogInformation("Database: SQLite");
 }
 app.Logger.LogInformation(
     "Effective configuration diagnostics: PostgreSqlHost={PostgreSqlHost}, PostgreSqlPort={PostgreSqlPort}, PostgreSqlUsername={PostgreSqlUsername}, PostgreSqlPassword={PostgreSqlPassword}, DatabaseName={DatabaseName}",
@@ -121,8 +105,8 @@ app.Logger.LogInformation(
     StartupDiagnosticsFormatter.SummarizeValue(builder.Configuration["Database:Name"]));
 app.Logger.LogInformation("OSS: {OssType}", useLocalOss ? "local" : $"{ossOptions.Endpoint}/{ossOptions.BucketName}");
 
-app.Logger.LogInformation("ImageClassificationWorker: Enabled={Enabled}", isPostgreSql);
-app.Logger.LogInformation("FingerprintCleanupWorker: Enabled={Enabled}", isPostgreSql);
+app.Logger.LogInformation("ImageClassificationWorker: Enabled=true");
+app.Logger.LogInformation("FingerprintCleanupWorker: Enabled=true");
 
 using (var scope = app.Services.CreateScope())
 {

@@ -157,4 +157,4 @@ public S3OssService(string endpoint, string accessKey, string secretKey, string 
 - 自动检测并应用待执行的 EF Core 迁移
 - 兼容遗留数据库（由 EnsureCreated 创建）迁移到 Migrations 模式
 - 支持缺失表自动修复（需提供建表 SQL 回调）
-- 同时支持 PostgreSQL 和 SQLite
+- 支持 PostgreSQL

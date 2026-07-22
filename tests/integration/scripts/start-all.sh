@@ -18,8 +18,8 @@ set -euo pipefail
 #   7. AssistantPortal :5022   助教门户
 #   8. AdminPortal     :5021   管理门户
 #
-# 数据库: 所有服务使用 SQLite（通过 ASPNETCORE_ENVIRONMENT=Testing 激活
-#         appsettings.Testing.json），不依赖 PostgreSQL，业务数据零风险。
+# 数据库: 所有服务使用 PostgreSQL 测试数据库（通过 ASPNETCORE_ENVIRONMENT=Testing 激活
+#         appsettings.Testing.json），每个服务使用独立的测试数据库。
 # =============================================================================
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
@@ -106,34 +106,32 @@ for port in "${PORTS[@]}"; do
     fi
 done
 
-# --- 清理旧 SQLite 文件（确保干净状态）----------------------------------------
+# --- 清理旧 PostgreSQL 测试数据库（确保干净状态）----------------------------------------
 # 服务以 ASPNETCORE_ENVIRONMENT=Testing 启动，使用 appsettings.Testing.json
-# 中的 SQLite 连接字符串（相对路径 data/xxx.db）。启动前创建目录并删除旧 .db 文件，
-# 让 EnsureCreated 重建空库。
-log "清理旧 SQLite 测试数据库..."
-SQLITE_DIRS=(
-    "$REPO_ROOT/src/services/ruoyu.student/src/Host/data"
-    "$REPO_ROOT/src/services/ruoyu.mistake/src/Host/data"
-    "$REPO_ROOT/src/admin_portal/backend/Admin.WebApi/data"
-    "$REPO_ROOT/src/teacher_portal/backend/TeacherWebApi/data/sqlite"
-    "$REPO_ROOT/src/assistant_portal/backend/AssistantWebApi/data"
+# 中的 PostgreSQL 连接配置。启动前删除旧测试数据库并重建空库。
+log "清理旧 PostgreSQL 测试数据库..."
+PG_HOST="${PostgreSql__Host:-localhost}"
+PG_PORT="${PostgreSql__Port:-5432}"
+PG_USER="${PostgreSql__Username:-postgres}"
+PG_PASSWORD="${PostgreSql__Password:-postgres}"
+export PGPASSWORD="$PG_PASSWORD"
+
+TEST_DATABASES=(
+    "ruoyu_test_student"
+    "ruoyu_test_mistake"
+    "ruoyu_test_admin"
+    "ruoyu_test_teacher"
+    "ruoyu_test_assistant"
 )
-SQLITE_PATHS=(
-    "$REPO_ROOT/src/services/ruoyu.student/src/Host/data/student.db"
-    "$REPO_ROOT/src/services/ruoyu.mistake/src/Host/data/mistake.db"
-    "$REPO_ROOT/src/admin_portal/backend/Admin.WebApi/data/admin.db"
-    "$REPO_ROOT/src/teacher_portal/backend/TeacherWebApi/data/sqlite/ruoyu_teacher.db"
-    "$REPO_ROOT/src/assistant_portal/backend/AssistantWebApi/data/assistant.db"
-)
-for dir_path in "${SQLITE_DIRS[@]}"; do
-    mkdir -p "$dir_path"
+
+for db_name in "${TEST_DATABASES[@]}"; do
+    # Drop and recreate test database
+    psql -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -d postgres -c "DROP DATABASE IF EXISTS \"$db_name\";" 2>/dev/null || true
+    psql -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -d postgres -c "CREATE DATABASE \"$db_name\";" 2>/dev/null || true
+    log "  已重建: $db_name"
 done
-for db_path in "${SQLITE_PATHS[@]}"; do
-    if [[ -f "$db_path" ]]; then
-        rm -f "$db_path"
-        log "  已删除: $db_path"
-    fi
-done
+
+unset PGPASSWORD
 
 # --- 启动服务 ----------------------------------------------------------------
 
@@ -147,7 +145,7 @@ start_service "MockIdentity" "$PID_DIR/pid_mock_identity" "$LOG_DIR/mock_identit
     "$TEST_DIR/src/Ruoyu.Study.MockIdentity" "http://localhost:5020"
 wait_for_health "http://localhost:5020/.well-known/jwks.json" "MockIdentity" 30 || exit 1
 
-# 3. Student (gRPC :5005) — 使用 Testing 环境走 SQLite
+# 3. Student (gRPC :5005) — 使用 Testing 环境走 PostgreSQL 测试数据库
 # --no-launch-profile 避免 launchSettings.json 中 ASPNETCORE_ENVIRONMENT=Development 覆盖
 log "启动 Student ..."
 (
@@ -158,7 +156,7 @@ log "启动 Student ..."
 log "  Student PID: $(cat "$PID_DIR/pid_student")"
 wait_for_health "http://localhost:5005" "Student" 60 || exit 1
 
-# 4. Mistake (gRPC :5006 + HTTP :5007) — 使用 Testing 环境走 SQLite
+# 4. Mistake (gRPC :5006 + HTTP :5007) — 使用 Testing 环境走 PostgreSQL 测试数据库
 log "启动 Mistake ..."
 (
     cd "$REPO_ROOT/src/services/ruoyu.mistake/src/Host"
@@ -190,7 +188,7 @@ log "启动 TeacherPortal ..."
 log "  TeacherPortal PID: $(cat "$PID_DIR/pid_teacher_portal")"
 wait_for_health "http://localhost:5004" "TeacherPortal" 60 || exit 1
 
-# 7. AssistantPortal — 使用 Testing 环境走 SQLite，端口 5022 避免与 AdminPortal 5021 冲突
+# 7. AssistantPortal — 使用 Testing 环境走 PostgreSQL 测试数据库，端口 5022 避免与 AdminPortal 5021 冲突
 # 设置 IdentityService__Authority 指向 MockIdentity
 log "启动 AssistantPortal ..."
 (
@@ -201,7 +199,7 @@ log "启动 AssistantPortal ..."
 log "  AssistantPortal PID: $(cat "$PID_DIR/pid_assistant_portal")"
 wait_for_health "http://localhost:5022/health" "AssistantPortal" 60 || exit 1
 
-# 8. AdminPortal — 使用 Testing 环境走 SQLite
+# 8. AdminPortal — 使用 Testing 环境走 PostgreSQL 测试数据库
 # AdminPortal 用 ConfigureKestrel 硬绑定端口（从 AdminApi:Port 配置读取，默认 5020），
 # --urls 参数无效，需用环境变量 AdminApi__Port 覆盖为 5021 避免与 MockIdentity(5020) 冲突
 # --no-launch-profile 避免 launchSettings.json 中 ASPNETCORE_ENVIRONMENT=Development 覆盖

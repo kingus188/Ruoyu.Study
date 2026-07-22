@@ -173,7 +173,7 @@ dotnet test --filter "FullyQualifiedName~NormalHttp"
 
 ## 集成测试（规划，未实现）
 
-依赖真实 SQLite + OSS mock：
+依赖真实 PostgreSQL + OSS mock：
 
 | 场景 | 覆盖 AC |
 |------|---------|

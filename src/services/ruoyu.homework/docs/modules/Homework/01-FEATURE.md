@@ -81,7 +81,7 @@ Homework 服务管理学生作业全生命周期，支持两种作业类型：
 
 ## 数据来源
 
-- **主库**：homework + homework_detail + homework_daily_submission + homework_process_log（SQLite）
+- **主库**：homework + homework_detail + homework_daily_submission + homework_process_log（PostgreSQL）
 - **OSS 图片**：SeaweedFS via S3OssService，路径引用落 `uploads/` 或 `uploads/homework_daily/{homework_id}/{student_id}/{date}/`
 - **作业类型**：homework.homework_type 字段 discriminator（Normal / PeriodicCheckIn）
 - **师生关系**：不建新关系表，依赖 JWT claim + TeacherPortalStudentContext

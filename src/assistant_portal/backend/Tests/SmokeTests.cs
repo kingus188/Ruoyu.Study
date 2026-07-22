@@ -1,5 +1,10 @@
+using AssistantWebApi.Database;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Net;
 using System.Net.Http.Json;
 using Xunit;
@@ -16,14 +21,25 @@ public class SmokeTests : IClassFixture<WebApplicationFactory<Program>>
         // (empty AppId/AppSecret) and fails Program.cs startup validation. Switch to
         // "Testing" so appsettings.Testing.json (with test AppId/AppSecret) is loaded.
         //
-        // The connection string override uses an environment variable (higher priority
-        // than appsettings) because Program.cs captures the connection string into a
-        // local variable at line 66 before ConfigureAppConfiguration overrides apply.
-        var dbPath = Path.Combine(Path.GetTempPath(), $"assistant_smoke_{Guid.NewGuid():N}.db");
-        Environment.SetEnvironmentVariable("ConnectionStrings__Default", $"Data Source={dbPath}");
+        // PostgreSQL env vars are set so Program.cs startup validation passes; the
+        // DbContext is then overridden with EF Core InMemory in ConfigureTestServices
+        // to avoid requiring a real PostgreSQL instance.
+        Environment.SetEnvironmentVariable("PostgreSql__Host", "localhost");
+        Environment.SetEnvironmentVariable("PostgreSql__Port", "5432");
+        Environment.SetEnvironmentVariable("PostgreSql__Username", "postgres");
+        Environment.SetEnvironmentVariable("PostgreSql__Password", "postgres");
+        Environment.SetEnvironmentVariable("Database__Name", "ruoyu_test_assistant");
 
         _client = factory
-            .WithWebHostBuilder(builder => builder.UseEnvironment("Testing"))
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseEnvironment("Testing");
+                builder.ConfigureTestServices(services =>
+                {
+                    services.RemoveAll<DbContextOptions<AssistantDbContext>>();
+                    services.AddDbContext<AssistantDbContext>(o => o.UseInMemoryDatabase($"assistant_smoke_{Guid.NewGuid():N}"));
+                });
+            })
             .CreateClient();
     }
 

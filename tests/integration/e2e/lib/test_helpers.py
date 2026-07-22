@@ -5,7 +5,6 @@ import os
 import sys
 import tempfile
 import uuid
-import sqlite3
 
 SERVICES = {
     "mock_s3": "http://localhost:8333",
@@ -365,49 +364,39 @@ def get_pending_reviews(teacher_token, page=1, page_size=20, **kwargs):
                 headers={"Authorization": f"Bearer {teacher_token}"})
 
 
-def _sqlite_delete(db_path, statements):
-    """Execute DELETE statements on a SQLite DB using Python's built-in sqlite3 module.
+def _psql_delete(database, statements):
+    """Execute DELETE statements on a PostgreSQL test database using psql.
 
-    Uses Python's stdlib sqlite3 — no external sqlite3 CLI dependency.
-    Works cross-platform (Windows/Mac/Linux) without extra installs.
+    Uses psql command-line tool — requires PostgreSQL client installed.
+    Connects to local PostgreSQL with test credentials.
     """
-    if not os.path.exists(db_path):
-        return
-    try:
-        conn = sqlite3.connect(db_path)
+    pg_host = os.environ.get("PostgreSql__Host", "localhost")
+    pg_port = os.environ.get("PostgreSql__Port", "5432")
+    pg_user = os.environ.get("PostgreSql__Username", "postgres")
+    pg_password = os.environ.get("PostgreSql__Password", "postgres")
+
+    env = os.environ.copy()
+    env["PGPASSWORD"] = pg_password
+
+    for stmt in statements:
         try:
-            cur = conn.cursor()
-            for stmt in statements:
-                try:
-                    cur.execute(stmt)
-                except sqlite3.OperationalError:
-                    # Table may not exist yet (fresh DB) — skip
-                    pass
-            conn.commit()
-        finally:
-            conn.close()
-    except sqlite3.Error as e:
-        print(f"  [warn] clean_db: failed to clean {db_path}: {e}", file=sys.stderr)
+            subprocess.run(
+                ["psql", "-h", pg_host, "-p", str(pg_port), "-U", pg_user, "-d", database, "-c", stmt],
+                check=False, capture_output=True, env=env
+            )
+        except Exception as e:
+            print(f"  [warn] clean_db: failed to clean {database}: {e}", file=sys.stderr)
 
 
 def clean_db():
-    """Clean test data via Python sqlite3 module (E2E services run with
-    ASPNETCORE_ENVIRONMENT=Testing, which uses SQLite files defined in
-    appsettings.Testing.json).
+    """Clean test data via psql (E2E services run with
+    ASPNETCORE_ENVIRONMENT=Testing, which uses PostgreSQL test databases
+    defined in appsettings.Testing.json).
 
-    Uses Python's built-in sqlite3 — no external sqlite3 CLI required.
-    Cross-platform compatible (Windows/Mac/Linux).
-    Business PostgreSQL databases are never touched — zero data risk.
+    Each service uses an independent test database on the local PostgreSQL instance.
     """
-    repo_root = _find_repo_root()
-    sqlite_paths = {
-        "student": os.path.join(repo_root, "src/services/ruoyu.student/src/Host/data/student.db"),
-        "mistake": os.path.join(repo_root, "src/services/ruoyu.mistake/src/Host/data/mistake.db"),
-        "teacher": os.path.join(repo_root, "src/teacher_portal/backend/TeacherWebApi/data/sqlite/ruoyu_teacher.db"),
-    }
-
     # Student DB: clear all test tables
-    _sqlite_delete(sqlite_paths["student"], [
+    _psql_delete("ruoyu_test_student", [
         "DELETE FROM image_fingerprint",
         "DELETE FROM image_upload_record",
         "DELETE FROM check_in_item",
@@ -418,14 +407,14 @@ def clean_db():
     ])
 
     # Mistake DB: clear all test tables
-    _sqlite_delete(sqlite_paths["mistake"], [
+    _psql_delete("ruoyu_test_mistake", [
         "DELETE FROM mistake_practice",
         "DELETE FROM process_log",
         "DELETE FROM mistake_item",
     ])
 
     # Teacher DB: clear teacher accounts and subjects
-    _sqlite_delete(sqlite_paths["teacher"], [
+    _psql_delete("ruoyu_test_teacher", [
         "DELETE FROM teacher_subjects",
         "DELETE FROM teacher_accounts",
     ])

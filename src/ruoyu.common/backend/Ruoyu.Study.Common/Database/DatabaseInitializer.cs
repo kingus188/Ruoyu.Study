@@ -10,8 +10,6 @@ namespace Ruoyu.Study.Common.Database;
 
 public static class DatabaseInitializer
 {
-    private const string NpgsqlProvider = "Npgsql.EntityFrameworkCore.PostgreSQL";
-
     public static async Task InitializeAsync<TDbContext>(
         TDbContext context,
         ILoggerFactory loggerFactory,
@@ -19,18 +17,6 @@ public static class DatabaseInitializer
         where TDbContext : DbContext
     {
         var logger = loggerFactory.CreateLogger("DatabaseInitializer");
-        var providerName = context.Database.ProviderName;
-        var isPostgreSql = providerName == NpgsqlProvider;
-
-        if (!isPostgreSql)
-        {
-            var created = await context.Database.EnsureCreatedAsync();
-            if (created)
-                logger.LogInformation("数据库已创建 (Provider: {Provider})", providerName);
-            else
-                logger.LogInformation("数据库已存在 (Provider: {Provider})", providerName);
-            return;
-        }
 
         var pendingMigrations = (await context.Database.GetPendingMigrationsAsync()).ToList();
 
@@ -96,8 +82,6 @@ public static class DatabaseInitializer
         var typeName = ex.GetType().FullName;
         if (typeName == "Npgsql.PostgresException" && ex.GetType().GetProperty("SqlState")?.GetValue(ex) is string sqlState)
             return sqlState == "42P07";
-        if (typeName == "Microsoft.Data.Sqlite.SqliteException")
-            return ex.Message.Contains("already exists", StringComparison.OrdinalIgnoreCase);
         return false;
     }
 
@@ -156,8 +140,6 @@ public static class DatabaseInitializer
         var entityTypes = context.Model.GetEntityTypes();
         var missingTables = new List<string>();
 
-        var isPostgreSql = context.Database.ProviderName == NpgsqlProvider;
-
         await context.Database.OpenConnectionAsync();
         try
         {
@@ -167,21 +149,12 @@ public static class DatabaseInitializer
                 if (string.IsNullOrEmpty(tableName)) continue;
 
                 await using var cmd = context.Database.GetDbConnection().CreateCommand();
-                if (isPostgreSql)
-                {
-                    cmd.CommandText = @"
-                        SELECT EXISTS (
-                            SELECT FROM information_schema.tables 
-                            WHERE table_schema = 'public' 
-                            AND table_name = @tableName
-                        )";
-                }
-                else
-                {
-                    cmd.CommandText = @"
-                        SELECT COUNT(*) FROM sqlite_master 
-                        WHERE type = 'table' AND name = @tableName";
-                }
+                cmd.CommandText = @"
+                    SELECT EXISTS (
+                        SELECT FROM information_schema.tables
+                        WHERE table_schema = 'public'
+                        AND table_name = @tableName
+                    )";
 
                 var param = cmd.CreateParameter();
                 param.ParameterName = "@tableName";
@@ -189,7 +162,7 @@ public static class DatabaseInitializer
                 cmd.Parameters.Add(param);
 
                 var result = await cmd.ExecuteScalarAsync();
-                var exists = isPostgreSql ? (bool)result! : Convert.ToInt64(result) > 0;
+                var exists = (bool)result!;
                 if (!exists)
                 {
                     missingTables.Add(tableName);

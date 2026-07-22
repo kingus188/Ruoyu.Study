@@ -51,14 +51,14 @@
 
 ## 数据库模式
 
-Homework 代码仍兼容 SQLite 与 PostgreSQL 两种连接串判定方式，但容器部署默认使用 PostgreSQL。
+Homework 服务使用 PostgreSQL 作为唯一数据库，连接串由 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 构建。
 
 运行时连接串由以下两部分拼合得到：
 
 - 共享 Consul 配置：`PostgreSql:Host/Port/Username/Password`
 - 服务私有配置：`Database:Name=ruoyu_study_homework`
 
-本地开发如需 SQLite，仍可直接在 `appsettings.json` 中保留 `ConnectionStrings:Default=Data Source=...`，不经过 Consul。
+本地开发的 `ConnectionStrings:Default` 仅保留无密码的 PostgreSQL dev 连接串作为 Consul 兜底。
 
 ## 启动脚本约束
 
