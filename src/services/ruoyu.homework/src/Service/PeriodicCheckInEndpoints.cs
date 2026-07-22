@@ -21,7 +21,6 @@ public static class PeriodicCheckInEndpoints
 
         admin.MapPost("/periodic", CreatePeriodicTask);
         admin.MapGet("/{id:guid}/students-progress", GetStudentsProgress);
-        admin.MapPost("/{id:guid}/review/{studentId:guid}", ReviewPeriodic);
 
         student.MapGet("/{id:guid}/calendar", GetCalendar);
         student.MapPost("/{id:guid}/daily-submit", DailySubmit);
@@ -43,11 +42,8 @@ public static class PeriodicCheckInEndpoints
                 teacherId,
                 request.Subject,
                 request.Title,
-                request.PeriodMode,
                 request.PeriodDays,
-                request.WindowDays,
-                request.StartDate,
-                request.ScoringModel ?? "completion_rate");
+                request.StartDate);
 
             return Results.Ok(new { homework_ids = homeworkIds.ConvertAll(id => id.ToString()) });
         }
@@ -98,7 +94,7 @@ public static class PeriodicCheckInEndpoints
         try
         {
             var submission = await service.DailySubmitAsync(
-                id, request.StudentId, request.SubDate, request.ImagePaths);
+                id, request.StudentId, request.SubDate, request.ImagePaths, request.TimezoneOffsetMinutes);
             return Results.Ok(submission);
         }
         catch (HomeworkValidationException ex)
@@ -107,6 +103,10 @@ public static class PeriodicCheckInEndpoints
                 return Results.NotFound(new { success = false, message = ex.Message, errorCode = "HOMEWORK_NOT_FOUND" });
             if (ex.Message.Contains("not the owner"))
                 return Results.Json(new { success = false, message = ex.Message, errorCode = "HOMEWORK_NOT_OWNER" }, statusCode: 403);
+            if (ex.Message.Contains("out of task range"))
+                return Results.BadRequest(new { success = false, message = ex.Message, errorCode = "HOMEWORK_OUT_OF_RANGE" });
+            if (ex.Message.Contains("Can only submit for today"))
+                return Results.BadRequest(new { success = false, message = ex.Message, errorCode = "HOMEWORK_NOT_TODAY" });
             return Results.BadRequest(new { success = false, message = ex.Message, errorCode = "HOMEWORK_NOT_PERIODIC" });
         }
     }
@@ -126,24 +126,6 @@ public static class PeriodicCheckInEndpoints
             return Results.BadRequest(new { success = false, message = ex.Message, errorCode = "HOMEWORK_NOT_PERIODIC" });
         }
     }
-
-    private static async Task<IResult> ReviewPeriodic(
-        Guid id, Guid studentId, [FromBody] ReviewPeriodicRequest request,
-        HomeworkDomainService service)
-    {
-        try
-        {
-            var success = await service.ReviewPeriodicAsync(
-                id, studentId, request.ReviewerId, request.DailyScores, request.OverallComment);
-            if (!success)
-                return Results.NotFound(new { success = false, message = "Homework not found", errorCode = "HOMEWORK_NOT_FOUND" });
-            return Results.Ok(new { success = true });
-        }
-        catch (HomeworkValidationException ex)
-        {
-            return Results.BadRequest(new { success = false, message = ex.Message, errorCode = "HOMEWORK_NOT_PERIODIC" });
-        }
-    }
 }
 
 // Request DTOs
@@ -157,11 +139,8 @@ public class CreatePeriodicTaskRequest
     public Guid? TeacherId { get; set; }
     public int Subject { get; set; }
     public string? Title { get; set; }
-    public string PeriodMode { get; set; } = "window_grace";
     public int PeriodDays { get; set; }
-    public int WindowDays { get; set; }
     public DateOnly StartDate { get; set; }
-    public string? ScoringModel { get; set; }
 }
 
 public class DailySubmitRequest
@@ -169,11 +148,5 @@ public class DailySubmitRequest
     public Guid StudentId { get; set; }
     public DateOnly SubDate { get; set; }
     public List<string> ImagePaths { get; set; } = new();
-}
-
-public class ReviewPeriodicRequest
-{
-    public string ReviewerId { get; set; } = string.Empty;
-    public List<DailyScoreInput> DailyScores { get; set; } = new();
-    public string? OverallComment { get; set; }
+    public int TimezoneOffsetMinutes { get; set; }
 }
