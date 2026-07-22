@@ -32,22 +32,10 @@ public class HomeworkDailySubmissionEntity
     [Column("status")]
     [MaxLength(20)]
     [Required]
-    public string Status { get; set; } = "submitted";
-
-    [Column("score")]
-    public float? Score { get; set; }
-
-    [Column("penalty")]
-    public float Penalty { get; set; }
+    public string Status { get; set; } = "absent";
 
     [Column("submitted_at")]
     public DateTimeOffset? SubmittedAt { get; set; }
-
-    [Column("reviewed_by")]
-    public Guid? ReviewedBy { get; set; }
-
-    [Column("reviewed_at")]
-    public DateTimeOffset? ReviewedAt { get; set; }
 
     [Column("created_at")]
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
