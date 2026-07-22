@@ -12,7 +12,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 
 | 子项目 | 目录 | 职责 | 协议/端口 | 数据库 | 入口文件 |
 |--------|------|------|-----------|--------|----------|
-| Identity | `src/services/QuantumZhou.Identity` | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验（纯 HTTP 服务，gRPC 已移除） | HTTP :5002 / Admin :5010 | PostgreSQL `ruoyu_identity` | `src/services/QuantumZhou.Identity/backend/Host/Program.cs` |
+| Identity | `src/services/QuantumZhou.Identity` | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验（纯 HTTP 服务，gRPC 已移除） | HTTP :5002（业务/认证/管理控制台同端口） | PostgreSQL `ruoyu_identity` | `src/services/QuantumZhou.Identity/backend/Host/Program.cs` |
 | Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理 | gRPC :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
 | Mistake | `src/services/ruoyu.mistake` | 错题轮询采集、VL 视觉语言分析（SiliconFlow Qwen3-VL）、错题提交与审核、错题条目 CRUD、练习追踪（举一反三）、审核工作流、处理日志 | gRPC :5006 | PostgreSQL `ruoyu_study_mistake` | `src/services/ruoyu.mistake/src/Host/Program.cs` |
 | Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志、周期性打卡（纯 HTTP 服务，gRPC 已移除） | HTTP :5009 | PostgreSQL `ruoyu_study_homework`（本地仍兼容 SQLite 兜底） | `src/services/ruoyu.homework/src/Host/Program.cs` |
@@ -154,7 +154,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 | 5005 | Student | gRPC | 内部 |
 | 5006 | Mistake | gRPC | 内部 |
 | 5009 | Homework | HTTP | 内部 |
-| 5010 | Identity Admin API | HTTP | 内部 |
 | 5012 | DocLibrary API / Admin | HTTP | 内部 |
 | 5020 | Admin Portal API | HTTP | 对外 |
 | 5021 | Assistant Portal API | HTTP | 对外 |
