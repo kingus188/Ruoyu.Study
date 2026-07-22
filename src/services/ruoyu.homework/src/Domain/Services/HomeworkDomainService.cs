@@ -219,17 +219,13 @@ public class HomeworkDomainService
 
     public async Task<List<Guid>> CreatePeriodicTaskAsync(
         List<string> studentIds, Guid teacherId, int subject,
-        string? title, string periodMode, int periodDays, int windowDays,
-        DateOnly startDate, string scoringModel = "completion_rate")
+        string? title, int periodDays, DateOnly startDate)
     {
         if (studentIds == null || studentIds.Count == 0)
             throw new HomeworkValidationException("Student IDs cannot be empty");
 
         if (periodDays <= 0)
             throw new HomeworkValidationException("Period days must be positive");
-
-        if (windowDays < periodDays)
-            throw new HomeworkValidationException("Window days must be >= period days");
 
         if (subject < 0 || subject > 9)
             throw new HomeworkValidationException("Subject value invalid (valid: 0-9)");
@@ -246,11 +242,8 @@ public class HomeworkDomainService
                 Title = title,
                 Status = (int)HomeworkStatus.Pending,
                 HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
-                PeriodMode = periodMode,
                 PeriodDays = periodDays,
-                WindowDays = windowDays,
                 StartDate = startDate,
-                ScoringModel = scoringModel,
                 TeacherId = teacherId,
                 CreatedAt = DateTimeOffset.UtcNow
             };
@@ -281,8 +274,7 @@ public class HomeworkDomainService
 
         var startDate = homework.StartDate ?? DateOnly.FromDateTime(DateTimeOffset.UtcNow.Date);
         var periodDays = homework.PeriodDays ?? 0;
-        var windowDays = homework.WindowDays ?? periodDays;
-        var windowEnd = startDate.AddDays(windowDays - 1);
+        var windowEnd = startDate.AddDays(periodDays - 1);
 
         var entries = new List<CalendarDayEntry>();
         for (var date = startDate; date <= windowEnd; date = date.AddDays(1))
@@ -293,8 +285,6 @@ public class HomeworkDomainService
             {
                 entry.Status = sub.Status;
                 entry.ImageCount = sub.ImagePaths.Count;
-                entry.Score = sub.Score;
-                entry.Penalty = sub.Penalty;
             }
             else
             {
@@ -315,7 +305,7 @@ public class HomeworkDomainService
     }
 
     public async Task<HomeworkDailySubmissionModel> DailySubmitAsync(
-        Guid homeworkId, Guid studentId, DateOnly subDate, List<string> imagePaths)
+        Guid homeworkId, Guid studentId, DateOnly subDate, List<string> imagePaths, int timezoneOffsetMinutes)
     {
         var homework = await _homeworkRepository.GetByIdAsync(homeworkId);
         if (homework == null)
@@ -326,6 +316,19 @@ public class HomeworkDomainService
 
         if (homework.StudentId != studentId.ToString())
             throw new HomeworkValidationException("Student is not the owner of this homework");
+
+        var startDate = homework.StartDate ?? DateOnly.FromDateTime(DateTimeOffset.UtcNow.Date);
+        var periodDays = homework.PeriodDays ?? 0;
+        var windowEnd = startDate.AddDays(periodDays - 1);
+
+        if (subDate < startDate || subDate > windowEnd)
+            throw new HomeworkValidationException("Submission date is out of task range");
+
+        // Validate subDate equals today in user's local timezone
+        var userLocalNow = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromMinutes(-timezoneOffsetMinutes));
+        var userToday = DateOnly.FromDateTime(userLocalNow.Date);
+        if (subDate != userToday)
+            throw new HomeworkValidationException("Can only submit for today");
 
         var existing = await _dailySubmissionRepository.GetAsync(homeworkId, studentId, subDate);
 
@@ -344,20 +347,6 @@ public class HomeworkDomainService
             return existing;
         }
 
-        // Check if late
-        var startDate = homework.StartDate ?? DateOnly.FromDateTime(DateTimeOffset.UtcNow.Date);
-        var windowDays = homework.WindowDays ?? homework.PeriodDays ?? 0;
-        var windowEnd = startDate.AddDays(windowDays - 1);
-        var isLate = subDate > windowEnd;
-        var penalty = 0f;
-        var status = SubmissionStatusConstants.Submitted;
-
-        if (isLate)
-        {
-            penalty = 0.5f;
-            status = SubmissionStatusConstants.Late;
-        }
-
         var submission = new HomeworkDailySubmissionModel
         {
             Id = Guid.NewGuid(),
@@ -365,18 +354,26 @@ public class HomeworkDomainService
             StudentId = studentId,
             SubDate = subDate,
             ImagePaths = imagePaths,
-            Status = status,
-            Penalty = penalty,
+            Status = SubmissionStatusConstants.Submitted,
             SubmittedAt = DateTimeOffset.UtcNow,
             CreatedAt = DateTimeOffset.UtcNow
         };
 
         await _dailySubmissionRepository.AddAsync(submission);
+
+        // Update homework status to Submitted on first daily submit
+        if (homework.Status == (int)HomeworkStatus.Pending)
+        {
+            homework.Status = (int)HomeworkStatus.Submitted;
+            homework.UpdatedAt = DateTimeOffset.UtcNow;
+            await _homeworkRepository.UpdateAsync(homework);
+        }
+
         await _unitOfWork.SaveChangesAsync();
 
         _logger.LogInformation(
-            "DailySubmit created: Homework={HomeworkId}, Student={StudentId}, Date={SubDate}, Status={Status}",
-            homeworkId, studentId, subDate, status);
+            "DailySubmit created: Homework={HomeworkId}, Student={StudentId}, Date={SubDate}",
+            homeworkId, studentId, subDate);
         return submission;
     }
 
@@ -393,7 +390,6 @@ public class HomeworkDomainService
         // 通过 teacher_id + title + start_date + period_days 定位 sibling homework rows。
         var siblings = await _homeworkRepository.GetSiblingsByTaskConfigAsync(homework);
         var siblingHomeworkIds = siblings.Select(h => h.Id).ToList();
-        var homeworkById = siblings.ToDictionary(h => h.Id);
 
         var submissions = await _dailySubmissionRepository.GetByHomeworkIdsAsync(siblingHomeworkIds);
 
@@ -405,27 +401,15 @@ public class HomeworkDomainService
         foreach (var group in studentGroups)
         {
             var studentSubmissions = group.ToList();
-            var actualDays = studentSubmissions.Count(s => s.Status != SubmissionStatusConstants.Absent);
+            var actualDays = studentSubmissions.Count(s => s.Status == SubmissionStatusConstants.Submitted);
             var completionRate = periodDays > 0 ? (double)actualDays / periodDays : 0;
-            var dailyScores = studentSubmissions
-                .Where(s => s.Score.HasValue)
-                .Select(s => (double)s.Score!.Value)
-                .ToList();
-            var totalPenalty = studentSubmissions.Sum(s => s.Penalty);
-            var allOnTime = studentSubmissions.All(s => s.Status != SubmissionStatusConstants.Late);
-            var scoring = CalculateScore(periodDays, actualDays, dailyScores, totalPenalty, allOnTime);
-
-            // 取该学生对应的 homework 行以读取其 status
-            var studentHomework = homeworkById.Values.FirstOrDefault(h => h.StudentId == group.Key.ToString());
-            var status = studentHomework?.Status == (int)HomeworkStatus.Reviewed ? "reviewed" : "in_progress";
 
             result.Add(new StudentProgressModel
             {
                 StudentId = group.Key.ToString(),
                 ActualDays = actualDays,
-                CompletionRate = completionRate,
-                FinalScore = scoring.FinalScore,
-                Status = status,
+                RequiredDays = periodDays,
+                CompletionRate = Math.Round(completionRate, 4),
                 LastSubmittedOn = studentSubmissions
                     .Where(s => s.SubmittedAt.HasValue)
                     .OrderByDescending(s => s.SubDate)
@@ -435,84 +419,6 @@ public class HomeworkDomainService
         }
 
         return result;
-    }
-
-    public async Task<bool> ReviewPeriodicAsync(
-        Guid homeworkId, Guid studentId, string reviewerId,
-        List<DailyScoreInput> dailyScores, string? overallComment)
-    {
-        var homework = await _homeworkRepository.GetByIdAsync(homeworkId);
-        if (homework == null) return false;
-
-        if (homework.HomeworkType != HomeworkTypeConstants.PeriodicCheckIn)
-            throw new HomeworkValidationException("Homework is not PeriodicCheckIn type");
-
-        var submissions = await _dailySubmissionRepository.GetByHomeworkAndStudentAsync(homeworkId, studentId);
-        var submissionMap = submissions.ToDictionary(s => s.SubDate);
-
-        foreach (var scoreInput in dailyScores)
-        {
-            if (submissionMap.TryGetValue(scoreInput.Date, out var sub))
-            {
-                sub.Score = (float)scoreInput.Score;
-                sub.ReviewedBy = Guid.Parse(reviewerId);
-                sub.ReviewedAt = DateTimeOffset.UtcNow;
-                sub.Status = SubmissionStatusConstants.Reviewed;
-                await _dailySubmissionRepository.UpdateAsync(sub);
-            }
-        }
-
-        // Recalculate final score
-        var periodDays = homework.PeriodDays ?? 0;
-        var actualDays = submissions.Count;
-        var dailyScoreValues = submissions
-            .Where(s => s.Score.HasValue)
-            .Select(s => (double)s.Score!.Value)
-            .ToList();
-        var totalPenalty = submissions.Sum(s => s.Penalty);
-        var allOnTime = submissions.All(s => s.Status != SubmissionStatusConstants.Late);
-        var scoring = CalculateScore(periodDays, actualDays, dailyScoreValues, totalPenalty, allOnTime);
-
-        homework.Status = (int)HomeworkStatus.Reviewed;
-        homework.UpdatedAt = DateTimeOffset.UtcNow;
-        await _homeworkRepository.UpdateAsync(homework);
-
-        await _unitOfWork.SaveChangesAsync();
-
-        _logger.LogInformation(
-            "PeriodicCheckIn reviewed: Homework={HomeworkId}, Student={StudentId}, FinalScore={FinalScore:F2}",
-            homeworkId, studentId, scoring.FinalScore);
-        return true;
-    }
-
-    /// <summary>
-    /// Scoring engine for completion_rate model.
-    /// Formula: final_score = (actual_days / period_days) * 60
-    ///                        + avg(daily_score) * 30
-    ///                        - SUM(penalty)
-    ///                        + (full_attendance_and_on_time ? +5 : 0)
-    /// </summary>
-    internal static ScoringResult CalculateScore(
-        int periodDays, int actualDays, List<double> dailyScores,
-        double totalPenalty, bool allOnTime)
-    {
-        var completionRate = periodDays > 0 ? (double)actualDays / periodDays : 0;
-        var avgDailyScore = dailyScores.Count > 0 ? dailyScores.Average() : 0;
-        var bonus = (actualDays == periodDays && allOnTime && periodDays > 0) ? 5.0 : 0;
-
-        var finalScore = completionRate * 60
-                       + avgDailyScore * 30
-                       - totalPenalty
-                       + bonus;
-
-        return new ScoringResult
-        {
-            FinalScore = Math.Round(finalScore, 2),
-            CompletionRate = Math.Round(completionRate, 4),
-            AvgDailyScore = Math.Round(avgDailyScore, 2),
-            TotalPenalty = totalPenalty,
-            Bonus = bonus
-        };
     }
 
     #endregion
