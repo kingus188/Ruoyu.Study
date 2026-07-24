@@ -32,13 +32,15 @@
           v-for="day in calendarCells"
           :key="day.date"
           class="day-cell"
-          :class="[`status-${day.status}`, { today: day.isToday, disabled: !day.isToday }]"
-          :disabled="!day.isToday"
+          :class="[`status-${day.status}`, { today: day.isToday, disabled: !day.isToday, 'is-placeholder': day.isPlaceholder }]"
+          :disabled="!day.isToday || day.isPlaceholder"
           @click="onDayClick(day)"
         >
-          <span class="day-number">{{ day.dayOfMonth }}</span>
-          <span v-if="day.imageCount > 0" class="day-badge">{{ day.imageCount }}</span>
-          <span v-else-if="day.status === 'submitted'" class="day-check">✓</span>
+          <template v-if="!day.isPlaceholder">
+            <span class="day-number">{{ day.dayOfMonth }}</span>
+            <span v-if="day.imageCount > 0" class="day-badge">{{ day.imageCount }}</span>
+            <span v-else-if="day.status === 'submitted'" class="day-check">✓</span>
+          </template>
         </button>
       </div>
 
@@ -71,6 +73,14 @@ const weekdays = ['一', '二', '三', '四', '五', '六', '日']
 const calendarView = ref<CalendarViewModel | null>(null)
 const isLoading = ref(false)
 
+/** Convert "YYYY-MM-DD" to Monday-first weekday index (Mon=0..Sun=6). */
+const mondayWeekdayIndex = (dateStr: string): number => {
+  const [y, m, d] = dateStr.split('-').map(Number)
+  if (!y || !m || !d) return 0
+  const dt = new Date(y, m - 1, d) // local-time to avoid UTC shift on the date
+  return (dt.getDay() + 6) % 7 // Mon=0..Sun=6
+}
+
 const today = new Date()
 
 const todayDateStr = computed(() => {
@@ -96,18 +106,39 @@ const completionRate = computed(() => {
 interface CalendarCell extends CalendarDay {
   isToday: boolean
   dayOfMonth: number
+  isPlaceholder: boolean
 }
 
 const calendarCells = computed<CalendarCell[]>(() => {
-  return calendarDays.value.map(d => {
+  const cells: CalendarCell[] = []
+
+  // Prepend empty placeholder cells so the first date aligns under its weekday column.
+  if (calendarDays.value.length > 0) {
+    const offset = mondayWeekdayIndex(calendarDays.value[0].date)
+    for (let i = 0; i < offset; i++) {
+      cells.push({
+        date: `placeholder-${i}`,
+        status: 'absent',
+        imageCount: 0,
+        isToday: false,
+        dayOfMonth: 0,
+        isPlaceholder: true,
+      })
+    }
+  }
+
+  for (const d of calendarDays.value) {
     const parts = d.date.split('-')
     const dayNum = parseInt(parts[2], 10) || 0
-    return {
+    cells.push({
       ...d,
       isToday: d.date === todayDateStr.value,
       dayOfMonth: dayNum,
-    }
-  })
+      isPlaceholder: false,
+    })
+  }
+
+  return cells
 })
 
 const loadCalendar = async () => {
@@ -234,6 +265,11 @@ defineExpose({
 .day-cell.disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+.day-cell.is-placeholder {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .day-cell.today {
