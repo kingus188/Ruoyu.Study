@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using AssistantWebApi.Database;
 using AssistantWebApi.Models;
+using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Controllers;
 
 namespace AssistantWebApi.Controllers;
@@ -15,17 +16,20 @@ public class AdminController : ControllerBase
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AdminController> _logger;
+    private readonly IStudentHttpClient _studentClient;
 
     public AdminController(
         AssistantDbService assistantDb,
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
-        ILogger<AdminController> logger)
+        ILogger<AdminController> logger,
+        IStudentHttpClient studentClient)
     {
         _assistantDb = assistantDb;
         _httpClientFactory = httpClientFactory;
         _configuration = configuration;
         _logger = logger;
+        _studentClient = studentClient;
     }
 
     [HttpGet("assistants")]
@@ -374,56 +378,61 @@ public class AdminController : ControllerBase
         return Ok(new { success = true, data = subjects });
     }
 
-    // ========== Student associations ==========
+    // ========== Student associations (delegated to Student service via IStudentHttpClient) ==========
 
     [HttpGet("assistants/{userId}/students")]
-    public IActionResult GetAssistantStudents(string userId)
+    public async Task<IActionResult> GetAssistantStudents(string userId)
     {
-        var studentIds = _assistantDb.GetStudentsByUserId(userId);
-        return Ok(new { success = true, data = studentIds });
-    }
-
-    [HttpPost("assistants/{userId}/students")]
-    public IActionResult SetAssistantStudents(string userId, [FromBody] SetAssistantStudentsRequest request)
-    {
-        if (request.StudentIds == null || request.StudentIds.Count == 0)
+        if (!_assistantDb.IsAssistantByUserId(userId))
         {
-            return BadRequest(new { success = false, message = "At least one student ID is required" });
+            return Ok(new { success = false, message = "User is not an assistant" });
         }
 
-        var result = _assistantDb.SetStudentsByUserId(userId, request.StudentIds);
-        if (result.Count == 0 && request.StudentIds.Count > 0)
-        {
-            return Ok(new { success = false, message = "Assistant not found" });
-        }
-
-        _logger.LogInformation("Assistant students set: UserId={UserId}, Count={Count}", userId, result.Count);
-        return Ok(new { success = true, data = result });
+        var result = await _studentClient.GetStudentsByIdentityAccountIdAsync(userId);
+        return Ok(new { success = true, data = result.Students.Select(s => s.Id) });
     }
 
     [HttpPost("assistants/{userId}/students/{studentId}")]
-    public IActionResult AddAssistantStudent(string userId, string studentId)
+    public async Task<IActionResult> AddAssistantStudent(string userId, string studentId)
     {
-        var added = _assistantDb.AddStudentByUserId(userId, studentId);
-        if (!added)
+        if (!_assistantDb.IsAssistantByUserId(userId))
         {
-            return Ok(new { success = false, message = "Assistant not found" });
+            return Ok(new { success = false, message = "User is not an assistant" });
         }
 
-        _logger.LogInformation("Assistant student added: UserId={UserId}, StudentId={StudentId}", userId, studentId);
-        return Ok(new { success = true });
+        try
+        {
+            await _studentClient.LinkIdentityAccountToStudentAsync(studentId, userId);
+            _logger.LogInformation("Assistant student added: UserId={UserId}, StudentId={StudentId}", userId, studentId);
+            return Ok(new { success = true });
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return Ok(new { success = false, message = "Student not found or already linked" });
+        }
     }
 
     [HttpDelete("assistants/{userId}/students/{studentId}")]
-    public IActionResult RemoveAssistantStudent(string userId, string studentId)
+    public async Task<IActionResult> RemoveAssistantStudent(string userId, string studentId)
     {
-        var removed = _assistantDb.RemoveStudentByUserId(userId, studentId);
-        if (!removed)
+        if (!_assistantDb.IsAssistantByUserId(userId))
+        {
+            return Ok(new { success = false, message = "User is not an assistant" });
+        }
+
+        try
+        {
+            await _studentClient.UnlinkIdentityAccountFromStudentAsync(studentId, userId);
+            _logger.LogInformation("Assistant student removed: UserId={UserId}, StudentId={StudentId}", userId, studentId);
+            return Ok(new { success = true });
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.BadRequest)
+        {
+            return Ok(new { success = false, message = "Student must have at least one linked account" });
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
             return Ok(new { success = false, message = "Association not found" });
         }
-
-        _logger.LogInformation("Assistant student removed: UserId={UserId}, StudentId={StudentId}", userId, studentId);
-        return Ok(new { success = true });
     }
 }

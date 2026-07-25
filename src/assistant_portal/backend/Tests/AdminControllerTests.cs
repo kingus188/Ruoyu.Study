@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AssistantWebApi.Models;
+using Moq;
+using Ruoyu.Study.MistakeBff.HttpClients;
 using Xunit;
 
 namespace AssistantWebApi.Tests;
@@ -498,15 +500,14 @@ public class AdminControllerTests : TestBase
     // ===== GET /api/admin/assistants/{userId}/students =====
 
     [Fact]
-    public async Task GetAssistantStudents_NotFound_ReturnsEmptyList()
+    public async Task GetAssistantStudents_NotAssistant_ReturnsFailure()
     {
         SetupAuthenticatedClient(roles: new[] { "admin" });
         var response = await Client.GetAsync("/api/admin/assistants/non-existent/students");
 
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.True(result.GetProperty("success").GetBoolean());
-        Assert.Empty(result.GetProperty("data").EnumerateArray());
+        Assert.False(result.GetProperty("success").GetBoolean());
     }
 
     [Fact]
@@ -514,8 +515,14 @@ public class AdminControllerTests : TestBase
     {
         SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1]);
-        GetDbService().AddStudentByUserId("user-1", "student-a");
-        GetDbService().AddStudentByUserId("user-1", "student-b");
+        SetupStudentClientSuccess(new StudentsByAccountResult
+        {
+            Students = new List<StudentInfoDto>
+            {
+                new() { Id = "student-a" },
+                new() { Id = "student-b" }
+            }
+        });
 
         var response = await Client.GetAsync("/api/admin/assistants/user-1/students");
 
@@ -543,20 +550,9 @@ public class AdminControllerTests : TestBase
     {
         SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1]);
-
-        var response = await Client.PostAsJsonAsync("/api/admin/assistants/user-1/students/student-a", (object?)null);
-
-        response.EnsureSuccessStatusCode();
-        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.True(result.GetProperty("success").GetBoolean());
-    }
-
-    [Fact]
-    public async Task AddAssistantStudent_AlreadyLinked_ReturnsSuccess()
-    {
-        SetupAuthenticatedClient(roles: new[] { "admin" });
-        GetDbService().AddAssistantByUserId("user-1", [1]);
-        GetDbService().AddStudentByUserId("user-1", "student-a");
+        Factory.MockStudentClient
+            .Setup(x => x.LinkIdentityAccountToStudentAsync("student-a", "user-1", It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
 
         var response = await Client.PostAsJsonAsync("/api/admin/assistants/user-1/students/student-a", (object?)null);
 
@@ -583,47 +579,14 @@ public class AdminControllerTests : TestBase
     {
         SetupAuthenticatedClient(roles: new[] { "admin" });
         GetDbService().AddAssistantByUserId("user-1", [1]);
-        GetDbService().AddStudentByUserId("user-1", "student-a");
+        Factory.MockStudentClient
+            .Setup(x => x.UnlinkIdentityAccountFromStudentAsync("student-a", "user-1", It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
 
         var response = await Client.DeleteAsync("/api/admin/assistants/user-1/students/student-a");
 
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(result.GetProperty("success").GetBoolean());
-    }
-
-    // ===== POST /api/admin/assistants/{userId}/students (set) =====
-
-    [Fact]
-    public async Task SetAssistantStudents_AssistantNotFound_ReturnsFailure()
-    {
-        SetupAuthenticatedClient(roles: new[] { "admin" });
-        var request = new { studentIds = new[] { "student-a" } };
-        var response = await Client.PostAsJsonAsync("/api/admin/assistants/non-existent/students", request);
-
-        response.EnsureSuccessStatusCode();
-        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.False(result.GetProperty("success").GetBoolean());
-    }
-
-    [Fact]
-    public async Task SetAssistantStudents_Success_ReplacesStudents()
-    {
-        SetupAuthenticatedClient(roles: new[] { "admin" });
-        GetDbService().AddAssistantByUserId("user-1", [1]);
-        GetDbService().AddStudentByUserId("user-1", "student-old");
-
-        var request = new { studentIds = new[] { "student-a", "student-b" } };
-        var response = await Client.PostAsJsonAsync("/api/admin/assistants/user-1/students", request);
-
-        response.EnsureSuccessStatusCode();
-        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.True(result.GetProperty("success").GetBoolean());
-
-        // Verify the old student is replaced
-        var students = GetDbService().GetStudentsByUserId("user-1");
-        Assert.Equal(2, students.Count);
-        Assert.Contains("student-a", students);
-        Assert.Contains("student-b", students);
     }
 }

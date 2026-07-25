@@ -160,13 +160,6 @@ public class AssistantDbService
         var account = db.AssistantAccounts.FirstOrDefault(t => t.UserId == userId);
         if (account == null) return false;
 
-        // Cascade: remove student associations before removing the account.
-        var studentLinks = db.AssistantStudents.Where(s => s.AssistantId == account.Id).ToList();
-        if (studentLinks.Count > 0)
-        {
-            db.AssistantStudents.RemoveRange(studentLinks);
-        }
-
         db.AssistantAccounts.Remove(account);
         db.SaveChanges();
         return true;
@@ -311,102 +304,4 @@ public class AssistantDbService
             .FirstOrDefault(t => t.Id == account.Id);
     }
 
-    // ========== Student associations ==========
-
-    public virtual List<string> GetStudentsByUserId(string userId)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AssistantDbContext>();
-        var account = db.AssistantAccounts.FirstOrDefault(t => t.UserId == userId);
-        if (account == null) return new List<string>();
-
-        return db.AssistantStudents
-            .Where(s => s.AssistantId == account.Id)
-            .Select(s => s.StudentId)
-            .ToList();
-    }
-
-    public virtual List<string> SetStudentsByUserId(string userId, List<string> studentIds)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AssistantDbContext>();
-        var account = db.AssistantAccounts.FirstOrDefault(t => t.UserId == userId);
-        if (account == null) return new List<string>();
-
-        // Remove existing associations, then add new ones.
-        var existing = db.AssistantStudents.Where(s => s.AssistantId == account.Id).ToList();
-        if (existing.Count > 0)
-        {
-            db.AssistantStudents.RemoveRange(existing);
-        }
-
-        foreach (var studentId in studentIds.Distinct())
-        {
-            db.AssistantStudents.Add(new AssistantStudent
-            {
-                AssistantId = account.Id,
-                StudentId = studentId,
-                CreatedAt = DateTimeOffset.UtcNow
-            });
-        }
-
-        db.SaveChanges();
-
-        return db.AssistantStudents
-            .Where(s => s.AssistantId == account.Id)
-            .Select(s => s.StudentId)
-            .ToList();
-    }
-
-    public virtual bool AddStudentByUserId(string userId, string studentId)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AssistantDbContext>();
-        var account = db.AssistantAccounts.FirstOrDefault(t => t.UserId == userId);
-        if (account == null) return false;
-
-        var exists = db.AssistantStudents
-            .Any(s => s.AssistantId == account.Id && s.StudentId == studentId);
-        if (exists) return true; // Idempotent
-
-        db.AssistantStudents.Add(new AssistantStudent
-        {
-            AssistantId = account.Id,
-            StudentId = studentId,
-            CreatedAt = DateTimeOffset.UtcNow
-        });
-        db.SaveChanges();
-        return true;
-    }
-
-    public virtual bool RemoveStudentByUserId(string userId, string studentId)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AssistantDbContext>();
-        var account = db.AssistantAccounts.FirstOrDefault(t => t.UserId == userId);
-        if (account == null) return false;
-
-        var link = db.AssistantStudents
-            .FirstOrDefault(s => s.AssistantId == account.Id && s.StudentId == studentId);
-        if (link == null) return false;
-
-        db.AssistantStudents.Remove(link);
-        db.SaveChanges();
-        return true;
-    }
-
-    public virtual int RemoveAllStudentsByUserId(string userId)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AssistantDbContext>();
-        var account = db.AssistantAccounts.FirstOrDefault(t => t.UserId == userId);
-        if (account == null) return 0;
-
-        var links = db.AssistantStudents.Where(s => s.AssistantId == account.Id).ToList();
-        if (links.Count == 0) return 0;
-
-        db.AssistantStudents.RemoveRange(links);
-        db.SaveChanges();
-        return links.Count;
-    }
 }

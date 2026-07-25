@@ -184,6 +184,14 @@ using (var scope = app.Services.CreateScope())
     await DatabaseInitializer.InitializeAsync(db, loggerFactory);
 }
 
+// Clean up deprecated assistant_students table (unified to student_user_mapping)
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AssistantDbContext>();
+    await db.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS assistant_students");
+    app.Logger.LogInformation("Dropped deprecated assistant_students table");
+}
+
 app.UseCors();
 
 if (app.Environment.IsDevelopment())
