@@ -174,6 +174,24 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 - 幂等：同一 `homework_id + student_id + sub_date` 重复提交 → 覆盖 image_paths + submitted_at。
 - 不允许补交：非今天日期直接返回 `HOMEWORK_NOT_TODAY`。
 
+响应（统一信封）：
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "homeworkId": "uuid",
+    "studentId": "uuid",
+    "subDate": "2026-07-15",
+    "imagePaths": ["uploads/homework_daily/.../photo.jpg"],
+    "status": "submitted",
+    "submittedAt": "2026-07-15T08:30:00Z",
+    "createdAt": "2026-07-15T08:30:00Z"
+  }
+}
+```
+
 #### CalendarView（response）
 
 ```json

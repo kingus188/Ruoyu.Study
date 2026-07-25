@@ -95,7 +95,7 @@ public static class PeriodicCheckInEndpoints
         {
             var submission = await service.DailySubmitAsync(
                 id, request.StudentId, request.SubDate, request.ImagePaths, request.TimezoneOffsetMinutes);
-            return Results.Ok(submission);
+            return Results.Ok(new { success = true, data = submission });
         }
         catch (HomeworkValidationException ex)
         {
