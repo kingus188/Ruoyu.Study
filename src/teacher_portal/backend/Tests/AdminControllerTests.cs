@@ -11,6 +11,7 @@ using TeacherWebApi.Controllers;
 using TeacherWebApi.Database;
 using TeacherWebApi.Database.Entity;
 using TeacherWebApi.Models;
+using Ruoyu.Study.MistakeBff.HttpClients;
 using Xunit;
 
 namespace TeacherWebApi.Tests;
@@ -30,7 +31,8 @@ public class AdminControllerTests : TestBase
             _mockTeacherDbService.Object,
             _mockHttpClientFactory.Object,
             _mockConfiguration.Object,
-            _mockAdminLogger.Object
+            _mockAdminLogger.Object,
+            _mockStudentClient.Object
         );
 
         // Set up HttpContext with an authenticated admin user (role:admin).
@@ -610,6 +612,135 @@ public class AdminControllerTests : TestBase
         result!.StatusCode.Should().Be(200);
         dynamic data = result.Value!;
         ((bool)data.GetType().GetProperty("success")!.GetValue(data)!).Should().BeFalse();
+    }
+
+    #endregion
+
+    #region StudentAssociations
+
+    [Fact]
+    public async Task GetTeacherStudents_NotATeacher_ShouldReturnFailure()
+    {
+        // Arrange
+        var userId = "nonteacher";
+        _mockTeacherDbService.Setup(s => s.IsTeacherByUserId(userId)).Returns(false);
+
+        // Act
+        var result = await _controller.GetTeacherStudents(userId) as OkObjectResult;
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.StatusCode.Should().Be(200);
+        dynamic data = result.Value!;
+        ((bool)data.GetType().GetProperty("success")!.GetValue(data)!).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetTeacherStudents_HappyPath_ShouldReturnStudentList()
+    {
+        // Arrange
+        var userId = "user123";
+        _mockTeacherDbService.Setup(s => s.IsTeacherByUserId(userId)).Returns(true);
+        var studentsResult = new StudentsByAccountResult
+        {
+            Students = new List<StudentInfoDto>
+            {
+                new() { Id = "student1" },
+                new() { Id = "student2" }
+            }
+        };
+        _mockStudentClient.Setup(s => s.GetStudentsByIdentityAccountIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(studentsResult);
+
+        // Act
+        var result = await _controller.GetTeacherStudents(userId) as OkObjectResult;
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.StatusCode.Should().Be(200);
+        dynamic data = result.Value!;
+        ((bool)data.GetType().GetProperty("success")!.GetValue(data)!).Should().BeTrue();
+        _mockStudentClient.Verify(s => s.GetStudentsByIdentityAccountIdAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task AddTeacherStudent_NotATeacher_ShouldReturnFailure()
+    {
+        // Arrange
+        var userId = "nonteacher";
+        var studentId = "student1";
+        _mockTeacherDbService.Setup(s => s.IsTeacherByUserId(userId)).Returns(false);
+
+        // Act
+        var result = await _controller.AddTeacherStudent(userId, studentId) as OkObjectResult;
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.StatusCode.Should().Be(200);
+        dynamic data = result.Value!;
+        ((bool)data.GetType().GetProperty("success")!.GetValue(data)!).Should().BeFalse();
+        _mockStudentClient.Verify(s => s.LinkIdentityAccountToStudentAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task AddTeacherStudent_HappyPath_ShouldLinkAndReturnSuccess()
+    {
+        // Arrange
+        var userId = "user123";
+        var studentId = "student1";
+        _mockTeacherDbService.Setup(s => s.IsTeacherByUserId(userId)).Returns(true);
+        _mockStudentClient.Setup(s => s.LinkIdentityAccountToStudentAsync(studentId, userId, It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        // Act
+        var result = await _controller.AddTeacherStudent(userId, studentId) as OkObjectResult;
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.StatusCode.Should().Be(200);
+        dynamic data = result.Value!;
+        ((bool)data.GetType().GetProperty("success")!.GetValue(data)!).Should().BeTrue();
+        _mockStudentClient.Verify(s => s.LinkIdentityAccountToStudentAsync(studentId, userId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task RemoveTeacherStudent_NotATeacher_ShouldReturnFailure()
+    {
+        // Arrange
+        var userId = "nonteacher";
+        var studentId = "student1";
+        _mockTeacherDbService.Setup(s => s.IsTeacherByUserId(userId)).Returns(false);
+
+        // Act
+        var result = await _controller.RemoveTeacherStudent(userId, studentId) as OkObjectResult;
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.StatusCode.Should().Be(200);
+        dynamic data = result.Value!;
+        ((bool)data.GetType().GetProperty("success")!.GetValue(data)!).Should().BeFalse();
+        _mockStudentClient.Verify(s => s.UnlinkIdentityAccountFromStudentAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RemoveTeacherStudent_HappyPath_ShouldUnlinkAndReturnSuccess()
+    {
+        // Arrange
+        var userId = "user123";
+        var studentId = "student1";
+        _mockTeacherDbService.Setup(s => s.IsTeacherByUserId(userId)).Returns(true);
+        _mockStudentClient.Setup(s => s.UnlinkIdentityAccountFromStudentAsync(studentId, userId, It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        // Act
+        var result = await _controller.RemoveTeacherStudent(userId, studentId) as OkObjectResult;
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.StatusCode.Should().Be(200);
+        dynamic data = result.Value!;
+        ((bool)data.GetType().GetProperty("success")!.GetValue(data)!).Should().BeTrue();
+        _mockStudentClient.Verify(s => s.UnlinkIdentityAccountFromStudentAsync(studentId, userId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     #endregion
