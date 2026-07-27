@@ -277,36 +277,6 @@ public class TeacherDbService
             .FirstOrDefault(t => t.Id == account.Id);
     }
 
-    public virtual TeacherAccount? UpdateTeacherUserId(string currentUserId, string newUserId)
-    {
-        if (string.IsNullOrWhiteSpace(newUserId))
-        {
-            return null;
-        }
-
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
-
-        var existingNew = db.TeacherAccounts.FirstOrDefault(t => t.UserId == newUserId);
-        if (existingNew != null)
-        {
-            return null;
-        }
-
-        var account = db.TeacherAccounts
-            .Include(t => t.Subjects)
-            .FirstOrDefault(t => t.UserId == currentUserId);
-        if (account == null) return null;
-
-        account.UserId = newUserId;
-        account.UpdatedAt = DateTimeOffset.UtcNow;
-        db.SaveChanges();
-
-        return db.TeacherAccounts
-            .Include(t => t.Subjects)
-            .FirstOrDefault(t => t.Id == account.Id);
-    }
-
     public virtual TeacherAccount? RemoveSubjectByUserId(string userId, int subject)
     {
         using var scope = _serviceProvider.CreateScope();
