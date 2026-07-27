@@ -380,6 +380,60 @@ public class AdminController : ControllerBase
 
     // ========== Student associations (delegated to Student service via IStudentHttpClient) ==========
 
+    [HttpPut("assistants/{userId}/user-id")]
+    public async Task<IActionResult> UpdateAssistantUserId(string userId, [FromBody] UpdateAssistantUserIdRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.NewUserId))
+        {
+            return BadRequest(new { success = false, message = "NewUserId is required" });
+        }
+
+        if (userId == request.NewUserId)
+        {
+            return Ok(new { success = true, message = "UserId unchanged" });
+        }
+
+        var existing = _assistantDb.GetByUserId(request.NewUserId);
+        if (existing != null)
+        {
+            return Ok(new { success = false, message = "NewUserId is already bound to another assistant" });
+        }
+
+        await UnlinkAllStudentsAsync(userId);
+
+        var updated = _assistantDb.UpdateAssistantUserId(userId, request.NewUserId);
+        if (updated == null)
+        {
+            return Ok(new { success = false, message = "Assistant not found" });
+        }
+
+        _logger.LogInformation("Assistant userId updated: Old={OldUserId}, New={NewUserId}", userId, request.NewUserId);
+        return Ok(new { success = true, data = updated });
+    }
+
+    private async Task UnlinkAllStudentsAsync(string userId)
+    {
+        try
+        {
+            var result = await _studentClient.GetStudentsByIdentityAccountIdAsync(userId);
+            foreach (var student in result.Students)
+            {
+                try
+                {
+                    await _studentClient.UnlinkIdentityAccountFromStudentAsync(student.Id, userId);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to unlink student {StudentId} from userId {UserId}", student.Id, userId);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to get students for userId {UserId} during unlink", userId);
+        }
+    }
+
     [HttpGet("assistants/{userId}/students")]
     public async Task<IActionResult> GetAssistantStudents(string userId)
     {

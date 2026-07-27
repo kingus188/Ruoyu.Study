@@ -378,6 +378,60 @@ public class AdminController : ControllerBase
         return Ok(new { success = true, data = subjects });
     }
 
+    [HttpPut("teachers/{userId}/user-id")]
+    public async Task<IActionResult> UpdateTeacherUserId(string userId, [FromBody] UpdateTeacherUserIdRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.NewUserId))
+        {
+            return BadRequest(new { success = false, message = "NewUserId is required" });
+        }
+
+        if (userId == request.NewUserId)
+        {
+            return Ok(new { success = true, message = "UserId unchanged" });
+        }
+
+        var existing = _teacherDb.GetByUserId(request.NewUserId);
+        if (existing != null)
+        {
+            return Ok(new { success = false, message = "NewUserId is already bound to another teacher" });
+        }
+
+        await UnlinkAllStudentsAsync(userId);
+
+        var updated = _teacherDb.UpdateTeacherUserId(userId, request.NewUserId);
+        if (updated == null)
+        {
+            return Ok(new { success = false, message = "Teacher not found" });
+        }
+
+        _logger.LogInformation("Teacher userId updated: Old={OldUserId}, New={NewUserId}", userId, request.NewUserId);
+        return Ok(new { success = true, data = updated });
+    }
+
+    private async Task UnlinkAllStudentsAsync(string userId)
+    {
+        try
+        {
+            var result = await _studentClient.GetStudentsByIdentityAccountIdAsync(userId);
+            foreach (var student in result.Students)
+            {
+                try
+                {
+                    await _studentClient.UnlinkIdentityAccountFromStudentAsync(student.Id, userId);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to unlink student {StudentId} from userId {UserId}", student.Id, userId);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to get students for userId {UserId} during unlink", userId);
+        }
+    }
+
     [HttpGet("teachers/{userId}/students")]
     public async Task<IActionResult> GetTeacherStudents(string userId)
     {
