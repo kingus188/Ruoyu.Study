@@ -69,6 +69,11 @@ public class SetSubjectsRequest
     public List<int> Subjects { get; set; } = [];
 }
 
+public class UpdateAssistantUserIdRequest
+{
+    public string NewUserId { get; set; } = string.Empty;
+}
+
 public record IdentityUserItem(
     string UserId,
     string Username,
