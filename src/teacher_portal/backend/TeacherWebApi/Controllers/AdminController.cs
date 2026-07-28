@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Controllers;
 using TeacherWebApi.Database;
 using TeacherWebApi.Database.Entity;
@@ -17,20 +16,17 @@ public class AdminController : ControllerBase
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AdminController> _logger;
-    private readonly IStudentHttpClient _studentClient;
 
     public AdminController(
         TeacherDbService teacherDb,
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
-        ILogger<AdminController> logger,
-        IStudentHttpClient studentClient)
+        ILogger<AdminController> logger)
     {
         _teacherDb = teacherDb;
         _httpClientFactory = httpClientFactory;
         _configuration = configuration;
         _logger = logger;
-        _studentClient = studentClient;
     }
 
     [HttpGet("teachers")]
@@ -376,61 +372,5 @@ public class AdminController : ControllerBase
             new { value = 9, name = "政治" },
         };
         return Ok(new { success = true, data = subjects });
-    }
-
-    [HttpGet("teachers/{userId}/students")]
-    public async Task<IActionResult> GetTeacherStudents(string userId)
-    {
-        if (!_teacherDb.IsTeacherByUserId(userId))
-        {
-            return Ok(new { success = false, message = "User is not a teacher" });
-        }
-
-        var result = await _studentClient.GetStudentsByIdentityAccountIdAsync(userId);
-        return Ok(new { success = true, data = result.Students.Select(s => s.Id) });
-    }
-
-    [HttpPost("teachers/{userId}/students/{studentId}")]
-    public async Task<IActionResult> AddTeacherStudent(string userId, string studentId)
-    {
-        if (!_teacherDb.IsTeacherByUserId(userId))
-        {
-            return Ok(new { success = false, message = "User is not a teacher" });
-        }
-
-        try
-        {
-            await _studentClient.LinkIdentityAccountToStudentAsync(studentId, userId);
-            _logger.LogInformation("Teacher student added: UserId={UserId}, StudentId={StudentId}", userId, studentId);
-            return Ok(new { success = true });
-        }
-        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
-        {
-            return Ok(new { success = false, message = "Student not found or already linked" });
-        }
-    }
-
-    [HttpDelete("teachers/{userId}/students/{studentId}")]
-    public async Task<IActionResult> RemoveTeacherStudent(string userId, string studentId)
-    {
-        if (!_teacherDb.IsTeacherByUserId(userId))
-        {
-            return Ok(new { success = false, message = "User is not a teacher" });
-        }
-
-        try
-        {
-            await _studentClient.UnlinkIdentityAccountFromStudentAsync(studentId, userId);
-            _logger.LogInformation("Teacher student removed: UserId={UserId}, StudentId={StudentId}", userId, studentId);
-            return Ok(new { success = true });
-        }
-        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.BadRequest)
-        {
-            return Ok(new { success = false, message = "Student must have at least one linked account" });
-        }
-        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
-        {
-            return Ok(new { success = false, message = "Association not found" });
-        }
     }
 }

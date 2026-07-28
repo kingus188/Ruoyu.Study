@@ -8,7 +8,7 @@
 
 | 接口 | 方向 | 类型 | 用途 |
 |------|------|------|------|
-| IStudentHttpClient.GetStudentsByIdentityAccountIdAsync | 出 | HTTP | 获取教师关联的学生列表 |
+| IStudentHttpClient.GetStudentsByIdentityAccountIdAsync | 出 | HTTP | 登录时获取当前账户关联的学生列表 |
 | IStudentHttpClient.SetDefaultStudentAsync | 出 | HTTP | 设置默认学生 |
 | IStudentHttpClient.MarkUploadRecordAsReturnedAsync | 出 | HTTP | 退回后标记上传记录为已退回 |
 | IStudentHttpClient.RemoveImagesFromRecordAsync | 出 | HTTP | 确认审核后移除已处理图片 |
