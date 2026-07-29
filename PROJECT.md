@@ -17,7 +17,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 | Mistake | `src/services/ruoyu.mistake` | 错题轮询采集、VL 视觉语言分析（SiliconFlow Qwen3-VL）、错题提交与审核、错题条目 CRUD、练习追踪（举一反三）、审核工作流、处理日志 | gRPC :5006 | PostgreSQL `ruoyu_study_mistake` | `src/services/ruoyu.mistake/src/Host/Program.cs` |
 | Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志、周期性打卡（纯 HTTP 服务，gRPC 已移除） | HTTP :5009 | PostgreSQL `ruoyu_study_homework` | `src/services/ruoyu.homework/src/Host/Program.cs` |
 | QuestionBank | `src/services/ruoyu.questionBank` | 题目管理、知识点管理（层级结构）、题目-知识点关联；含 Vue 3 管理前端（`src/services/ruoyu.questionBank/frontend/`，与后端同目录，部署时单 docker 集成） | HTTP :5007（API + WebUI） | PostgreSQL `ruoyu_study_questionbank` | `src/services/ruoyu.questionBank/src/Host/Program.cs` |
-| Vocabulary | `src/services/ruoyu.vocabulary` | 词汇管理、词汇书管理、词义管理 | HTTP :20100 | PostgreSQL `ruoyu_study_vocabulary` | `src/services/ruoyu.vocabulary/src/Host/Program.cs` |
+| Vocabulary | `src/services/ruoyu.vocabulary` | 词汇管理、词汇书管理、词义管理；含自托管 Vue 管理端和 Identity 管理员认证 | HTTP :5008（API + WebUI） | PostgreSQL `ruoyu_study_vocabulary` | `src/services/ruoyu.vocabulary/src/Host/Program.cs` |
 | DocLibrary | `src/services/ruoyu.doclibrary` | 文档上传、解析、管理与精确搜索；自托管 Vue 管理端使用 Identity `role=admin` 认证，并向 QuestionBank 提供服务密钥保护的只读解析接口（纯 HTTP，gRPC 已移除） | HTTP :5012 | PostgreSQL `ruoyu_study_doclibrary` | `src/services/ruoyu.doclibrary/src/Host/Program.cs` |
 
 ### BFF 门户服务
@@ -98,7 +98,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
           │                        │                │
    ┌──────┴──────┐ ┌──────────────┴──┐ ┌───────────┴───┐
    │ Vocabulary  │ │  DocLibrary   │ │ QuestionBank  │
-   │  :20100     │ │  :5012        │ │  HTTP :5007   │
+   │  :5008      │ │  :5012        │ │  HTTP :5007   │
    └─────────────┘ └────┬─────────┘ └───────────────┘
                           │
                    ┌──────┴──────┐
@@ -128,6 +128,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 - Assistant Portal → Identity HTTP：认证 + Identity 回调（POST /api/auth/callback 返回 `roles: ["assistant"]`）
 - Assistant Portal → Teacher Portal HTTP：助教-教师身份互斥校验（GET /api/auth/check-teacher）
 - Assistant Portal → Mistake gRPC / DocLibrary HTTP / QuestionBank HTTP：业务 BFF 代理（规划）
+- Vocabulary → Identity HTTP/OIDC：管理员登录代理（POST /api/auth/token）和 JWT discovery/JWKS 校验
 - DocLibrary → Identity HTTP/OIDC：管理员密码登录、Token刷新/撤销、OIDC discovery/JWKS 校验
 - QuestionBank → DocLibrary HTTP：携带服务密钥只读拉取 parsed parse、blocks 和 images；导入幂等由 QuestionBank 自己负责
 - DocLibrary → OpenSearch：全文检索（精确搜索 + 块索引）
@@ -172,7 +173,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 | 8080 | Jenkins Web UI | HTTP | 对外 |
 | 50000 | Jenkins JNLP agents | TCP | 内部 |
 | 9333 | SeaweedFS Master | HTTP | 内部 |
-| 20100 | Vocabulary | HTTP | 内部 |
+| 5008 | Vocabulary API / Admin WebUI | HTTP | 内部 |
 
 ## 服务间通信矩阵
 
@@ -203,6 +204,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 | Mistake | VL Provider | HTTP | — | 视觉语言图片分析（SiliconFlow Qwen3-VL） |
 | QuestionBank | SeaweedFS | S3 API | 8333 | 题目图片存储 |
 | QuestionBank | DocLibrary | HTTP | 5012 | 服务密钥保护的只读解析数据拉取（规划客户端） |
+| Vocabulary | Identity | HTTP/OIDC | 5002 | 管理员登录代理、OIDC discovery/JWKS、Identity JWT 校验 |
 | DocLibrary | Identity | HTTP/OIDC | 5002 | 管理员登录、Token刷新/撤销、OIDC discovery/JWKS |
 | DocLibrary | SeaweedFS | S3 API | 8333 | 源文件存储、解析产物（ZIP/图片）存储 |
 | DocLibrary | OpenSearch | HTTP | 9200 | 精确搜索 + 块索引 |
