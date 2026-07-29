@@ -1,156 +1,133 @@
-# 07 - DocLibrary JWKS 认证端到端验证
+# 07 — DocLibrary Identity 管理员 Cookie/JWKS 验证
 
-## 背景
+## 目标
 
-2026-06-16 发现：DocLibrary 管理后台登录成功后，调用 `/admin/documents` 返回 401。
+验证完整链路：
 
-**根因**：Identity Client SDK 中 `ConfigurationManager` + `HttpDocumentRetriever` 在 Docker 容器内静默失败（TCP 连通、HTTP 可达，但 .NET 内部的 `HttpDocumentRetriever` 行为异常）。替换为普通 `HttpClient` 手动获取 JWKS 后解决。
-
-**教训**：
-- `ConfigurationManager` / `HttpDocumentRetriever` 在容器环境中有不可预测的行为
-- JWKS 获取失败时无日志输出，排查困难
-- 此前无端到端认证集成测试覆盖此路径
-
-> **2026-07 更新**：DocLibrary 已完成 Identity 去 gRPC Phase 1 改造，不再引用 `QuantumZhou.Identity.Client` SDK。登录/刷新改为通过 `IHttpClientFactory` 调用 Identity HTTP 端点 `POST /api/auth/token`；JWT 验证改为标准 ASP.NET Core JWT Bearer 的 OIDC Authority 模式，自动从 `/.well-known/openid-configuration` 发现 JWKS 端点。OIDC discovery 仍可能受容器网络/DNS 影响，本测试用例保持有效。
-
-## 测试目标
-
-验证"微服务通过 HTTP 调用 Identity 接入认证"的完整链路：
-
-```
-浏览器 → 登录(POST /admin/auth/login) → HTTP POST /api/auth/token → Identity 签发 JWT
-浏览器 → 调用 API(GET /admin/documents, Bearer token) → JWT Bearer 验证(OIDC discovery → JWKS) → 200 OK
+```text
+Browser/curl
+  -> DocLibrary POST /admin/auth/login
+  -> Identity POST /api/auth/token
+  -> DocLibrary OIDC/JWKS 验证签名、issuer、audience、有效期、role=admin
+  -> HttpOnly Access/Refresh Cookie
+  -> /admin/* 管理 API
 ```
 
 ## 前置条件
 
-- Identity 服务运行中（HTTP 5002，提供 `/api/auth/token` + `/.well-known/openid-configuration` + `/.well-known/jwks`）
-- DocLibrary 服务运行中（HTTP 5012）
-- 两个容器在同一 Docker 网络（ruoyu-net）
-- 已有管理员账号（admin / Qwer1234）
-- DocLibrary 配置 `IdentityService:Authority` 指向 Identity HTTP 地址（容器内为 `http://ruoyu-identity:5002`）
+- Identity HTTP 5002 与 DocLibrary HTTP 5012 正常运行
+- 两个容器在 `ruoyu-net`
+- Identity 已配置 `AdminBootstrap:Username` 和 `ADMIN_BOOTSTRAP_PASSWORD`
+- DocLibrary `IdentityService:Authority` 指向容器内 Identity 地址
+- 测试时通过本地环境变量提供管理员密码，不把密码写入本文档或命令历史
 
-## 测试用例
+示例：
 
-### Case 1: 登录成功并获取 JWT
-
-**步骤**：
 ```bash
-curl -s -X POST http://<host>:5012/admin/auth/login \
+read -s -p "Identity admin password: " ADMIN_PASSWORD
+echo
+```
+
+## Case 1：匿名入口
+
+```bash
+curl -i http://localhost:5012/
+curl -i http://localhost:5012/health
+```
+
+预期：静态入口和健康检查不是 401；健康检查为 200。
+
+## Case 2：未登录管理 API
+
+```bash
+curl -i http://localhost:5012/admin/document-files
+```
+
+预期：401。
+
+## Case 3：管理员登录
+
+```bash
+curl -i -X POST http://localhost:5012/admin/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"Qwer1234"}'
+  -d "{\"username\":\"admin\",\"password\":\"${ADMIN_PASSWORD}\"}" \
+  -c doclibrary.cookies
 ```
 
-**预期**：
-- HTTP 200
-- `success: true`
-- `data.accessToken` 非空，长度 > 100
-- `data.expiresIn: 7200`
-- `data.userInfo.username: "admin"`
+预期：
 
-### Case 2: JWT Token 结构正确
+- 200
+- 响应 JSON 不含 `accessToken`、`refreshToken` 或 Cookie值
+- `Set-Cookie` 包含 `doclibraryAccessToken` 和 `doclibraryRefreshToken`
+- 两个 Cookie 都有 HttpOnly、SameSite=Strict
 
-**步骤**：从 Case 1 获取 accessToken，解码 header 和 payload（Base64Url）。
+## Case 4：错误密码
 
-**预期**：
-- Header: `alg: "RS256"`, `kid` 非空
-- Payload:
-  - `iss: "QuantumZhou.Identity"`
-  - `aud: "QuantumZhou.microservices"`
-  - `exp` = 当前时间 + 7200 秒（误差 < 60 秒）
-  - `sub` 或 `nameidentifier` 包含用户 ID
+使用错误密码重复 Case 3。
 
-### Case 3: JWKS 端点返回有效密钥
+预期：401、统一错误消息、无认证 Cookie；响应不说明账户是否存在。
 
-**步骤**：
+## Case 5：普通账户
+
+使用有效普通 Identity 账户登录。
+
+预期：403、无认证 Cookie。
+
+## Case 6：管理员会话
+
 ```bash
-curl -s http://<host>:10891/.well-known/jwks
+curl -i http://localhost:5012/admin/auth/session -b doclibrary.cookies
+curl -i http://localhost:5012/admin/document-files -b doclibrary.cookies
 ```
 
-**预期**：
-- HTTP 200
-- Content-Type: application/json
-- `keys` 数组长度 >= 1
-- 每个 key 包含: `kty: "RSA"`, `use: "sig"`, `kid`, `alg: "RS256"`, `n`, `e`
-- Token header 中的 `kid` 在 JWKS `keys` 数组中能找到匹配项
+预期：均为 200，session roles 包含 `admin`，响应不含 Token。
 
-### Case 4: Token kid 与 JWKS kid 匹配
+## Case 7：刷新轮换
 
-**步骤**：
-1. 从 Case 1 获取 token，解码 header 取 `kid`
-2. 从 Case 3 获取 JWKS，取所有 key 的 `kid`
-3. 比较
-
-**预期**：Token header 的 `kid` 存在于 JWKS 的 `keys` 数组中。
-
-### Case 5: 受保护 API 使用有效 token 返回 200
-
-**步骤**：
 ```bash
-curl -s -w "\n%{http_code}" http://<host>:5012/admin/documents?page=1&pageSize=5 \
-  -H "Authorization: Bearer <accessToken>"
+curl -i -X POST http://localhost:5012/admin/auth/refresh \
+  -b doclibrary.cookies \
+  -c doclibrary.cookies
 ```
 
-**预期**：
-- HTTP 200
-- 响应包含 `success: true` 和 `data` 数组
+预期：200，两个 Cookie 被轮换，响应不含 Token。
 
-### Case 6: 受保护 API 无 token 返回 401
+## Case 8：登出
 
-**步骤**：
 ```bash
-curl -s -w "\n%{http_code}" http://<host>:5012/admin/documents?page=1&pageSize=5
+curl -i -X POST http://localhost:5012/admin/auth/logout \
+  -b doclibrary.cookies \
+  -c doclibrary.cookies
+
+curl -i http://localhost:5012/admin/document-files -b doclibrary.cookies
 ```
 
-**预期**：
-- HTTP 401
+预期：登出 200，后续管理请求 401。
 
-### Case 7: 受保护 API 使用过期 token 返回 401
+## Case 9：QuestionBank internal API
 
-**步骤**：构造一个已过期的 JWT（exp 设为过去时间），用 JWKS 中的私钥签名。由于我们没有私钥，此 case 需要等待 token 过期或使用 MockIdentity。
-
-**预期**：HTTP 401
-
-### Case 8: 容器内部 JWKS 可达性
-
-**步骤**：
 ```bash
-docker exec ruoyu-doclibrary bash -c '
-exec 3<>/dev/tcp/ruoyu-identity/5002
-echo -e "GET /.well-known/jwks HTTP/1.1\r\nHost: ruoyu-identity:5002\r\nConnection: close\r\n\r\n" >&3
-cat <&3
-'
+curl -i http://localhost:5012/internal/question-bank/document-parses \
+  -H "X-DocLibrary-Service-Key: ${QUESTIONBANK_SERVICE_KEY}"
 ```
 
-**预期**：
-- HTTP 200
-- 响应包含有效的 JWKS JSON
+预期：正确服务密钥 200；缺少或错误密钥 401。管理员 Cookie不能替代该服务密钥。
 
-### Case 9: DocLibrary 启动日志确认 Identity Authority 配置
+## Case 10：容器内 OIDC/JWKS 可达
 
-**步骤**：
 ```bash
-docker logs ruoyu-doclibrary 2>&1 | grep -i "Identity"
+docker exec ruoyu-doclibrary sh -c \
+  'wget -qO- http://ruoyu-identity:5002/.well-known/openid-configuration'
+
+docker exec ruoyu-doclibrary sh -c \
+  'wget -qO- http://ruoyu-identity:5002/.well-known/jwks'
 ```
 
-**预期**：
-- 包含 `Identity: Authority=http://ruoyu-identity:5002`（或对应配置值）
-- 不包含异常堆栈或连接失败错误
-- 首次请求受保护 API 时，ASP.NET Core JWT Bearer 中间件会自动通过 OIDC discovery 获取 JWKS，无显式预热日志
+预期：discovery 和 JWKS 均返回 200 JSON，JWKS 至少包含一把 RS256 公钥。
 
-## 自动化方式
+## 回归触发条件
 
-Case 1-6 可使用 curl 或脚本手动验证 JWKS 端点和 JWT 校验流程。
-
-Case 8-9 需要在 Docker 宿主机上手动执行。
-
-## 回归检查清单
-
-当以下变更发生时，必须执行本测试：
-
-- [ ] DocLibrary 的 `IdentityService` 配置或 JWT Bearer 选项变更
-- [ ] Identity 服务的 JWKS 端点或 `/.well-known/openid-configuration` 实现变更
-- [ ] Identity RSA 密钥管理逻辑变更
-- [ ] DocLibrary 的 Dockerfile 或部署脚本变更
-- [ ] Docker 网络配置变更
-- [ ] .NET 运行时版本升级
+- DocLibrary Identity/JWT/Cookie 配置变化
+- Identity discovery、JWKS、Token或 bootstrap admin 角色逻辑变化
+- DocLibrary Docker/网络配置变化
+- QuestionBank internal 服务密钥策略变化

@@ -93,12 +93,15 @@
 - **单元测试**: `Ruoyu.Study.DocLibrary.Tests/`
   - 文档上传、解析、索引、检索领域逻辑
   - OpenSearchIndexService 索引管理
-- **JWKS 认证管线 UT**（本轮新增，位于 `QuantumZhou.Identity.Client.Tests` / `JwksAuthPipelineTests`）：
-  - 验证 `AddIdentityClient` 注册的 JWT Bearer 认证（DocLibrary 及所有使用该 SDK 的服务共享同一认证行为）
+- **管理员认证与 JWKS 管线 UT**：
+  - 验证 DocLibrary 标准 JwtBearer + OIDC/JWKS 配置、显式登录 Token 验证和 HttpOnly Cookie 提取
   - 无 token 访问受保护端点 → 401
-  - 有效 JWT（JWKS 端点返回匹配 RSA 公钥）→ 200
+  - 有效 admin JWT → 允许；有效普通用户 JWT → 403
   - 无效 token / 错误密钥签名 / 过期 token / 错误 Issuer/Audience → 401
-  - 实现方式：`TestServer` + 可注入 `HttpClient` 的 `JwksFetcher`，Mock JWKS 端点
+  - 管理员登录、错误密码、刷新轮换、登出和 Token不出现在响应中
+- **QuestionBank internal API UT**：
+  - 三个只读 GET 的正确/错误/缺失服务密钥
+  - 旧 admin internal 路径和 import-status 写接口不再映射
 - **E2E 参考**: [07-doclibrary-jwks-auth.md](./e2e/07-doclibrary-jwks-auth.md)（仅文档，作为 UT 设计参考）
 
 ## 3. 测试工具与框架

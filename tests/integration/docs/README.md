@@ -359,15 +359,17 @@ psql -h localhost -U postgres -d ruoyu_test_mistake -c "SELECT * FROM mistake_it
 
 > **测试数说明**：精确测试数以 `dotnet test` 实际执行结果为准。本轮已验证 Identity.Tests（253）、Identity.Client.Tests（26，含新增 JWKS 认证管线 UT）、DocLibrary.Tests（119）全部通过。其余项目上一轮 UT 扩充后已验证通过，精确数以实际执行为准。
 
-### DocLibrary JWKS 认证 UT 覆盖说明
+### DocLibrary JWKS 认证测试演进说明
 
-DocLibrary 服务的 JWT Bearer 认证管线（`AddIdentityClient` 注册的 `JwksFetcher` + `OnMessageReceived` 事件）原本仅有 E2E 文档 [07-doclibrary-jwks-auth.md](./e2e/07-doclibrary-jwks-auth.md) 描述，无 UT 覆盖。本轮补充 UT，验证以下场景：
+历史 `QuantumZhou.Identity.Client.Tests/JwksAuthPipelineTests` 覆盖共享 SDK 的 JWKS 行为。DocLibrary 当前不引用该 SDK；DocLibrary 管理员认证使用标准 JwtBearer OIDC/JWKS、显式登录 Token 验证和 HttpOnly Cookie，会在 DocLibrary 测试项目中独立覆盖：
 
 - 无 token 访问受保护端点 → 401
-- 有效 JWT（由与 JWKS 端点匹配的 RSA 密钥签名）→ 200
+- 有效 admin JWT → 允许；普通用户 JWT → 403
 - 无效 token / 错误密钥签名 / 过期 token / 错误 Issuer/Audience → 401
+- 管理员登录、错误密码、刷新轮换、登出和 Token不出现在响应中
+- QuestionBank 三个只读 internal GET 的服务密钥边界
 
-UT 位于 `QuantumZhou.Identity.Client.Tests` 项目（`JwksAuthPipelineTests`），因为认证管线由 `AddIdentityClient` 配置，是 Identity Client SDK 的共享基础设施，DocLibrary 及所有使用该 SDK 的服务共享同一认证行为。通过 `TestServer` + 可注入 `HttpClient` 的 `JwksFetcher` 实现，Mock JWKS 端点返回固定 RSA 公钥，无需启动真实 Identity 服务或 DocLibrary 服务。
+端到端 Cookie/JWKS 验证见 [07-doclibrary-jwks-auth.md](./e2e/07-doclibrary-jwks-auth.md)。
 
 ## 共享测试基础设施
 
