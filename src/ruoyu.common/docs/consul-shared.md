@@ -100,7 +100,7 @@
 | 服务 | Consul 配置源 | BuildOrFallback DB | OSS 共享配置 | 服务间调用地址 | 备注 |
 |------|:---:|:---:|:---:|:---:|------|
 | mistake | ✅ | ✅ | ✅ | ✅ StudentService | 参考标准 |
-| doclibrary | ✅ | ✅ | ✅ | — | 无下游调用 |
+| doclibrary | ✅ | ✅ | ✅ | ✅ IdentityService | 管理员登录与 OIDC/JWKS |
 | student | ✅ | ✅ | ✅ | — | 被调用方 |
 | homework | ✅ | ✅ | — | — | 无 OSS |
 | questionBank | ✅ | ✅ | ✅ | — | |
