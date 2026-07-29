@@ -65,6 +65,9 @@ yarn-error.log*
 # Trae IDE temporary scratch files (not versioned)
 .trae/tmp/
 
+# Local Git worktrees used for isolated agent tasks
+.worktrees/
+
 # Windows null device artifact (Git Bash treats "nul" as regular file)
 nul
 
