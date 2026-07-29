@@ -21,8 +21,9 @@ public abstract class DbTestBase : IDisposable
 
     protected DbTestBase()
     {
+        var databaseName = $"assistant_test_{Guid.NewGuid():N}";
         var services = new ServiceCollection();
-        services.AddDbContext<AssistantDbContext>(o => o.UseInMemoryDatabase($"assistant_test_{Guid.NewGuid():N}"));
+        services.AddDbContext<AssistantDbContext>(o => o.UseInMemoryDatabase(databaseName));
         services.AddSingleton<AssistantDbService>();
         services.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
         _provider = services.BuildServiceProvider();
@@ -124,6 +125,20 @@ public class AssistantDbServiceTests : DbTestBase
         // Latest inserted should be first (OrderByDescending by Id, equivalent to CreatedAt desc)
         Assert.Equal("13800138002", result[0].Phone);
         Assert.Equal("13800138001", result[1].Phone);
+    }
+
+    [Fact]
+    public void GetAssistantsPage_FiltersCountsAndReturnsRequestedPage()
+    {
+        DbService.AddAssistantByUserId("alpha-1", [1, 2], "13800138001", "Alpha One");
+        DbService.AddAssistantByUserId("alpha-2", [2], "13800138002", "Alpha Two");
+        DbService.AddAssistantByUserId("beta-1", [3], "13800138003", "Beta");
+
+        var (items, total) = DbService.GetAssistantsPage("alpha", 2, 2, 1);
+
+        Assert.Equal(2, total);
+        Assert.Single(items);
+        Assert.Equal("alpha-1", items[0].UserId);
     }
 
     // ===== GetByPhone / GetByUserId =====

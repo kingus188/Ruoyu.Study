@@ -8,8 +8,18 @@
 
 ### UT-01 GetTeachers_WithValidAdminJwt_ShouldReturnTeachers
 - **Given**：合法 JWT 且具备 `admin` 角色，数据库中有教师记录
+- **When**：调用 GetTeachers(keyword, subject, page, pageSize)
+- **Then**：返回 200，success=true，并包含 total/page/pageSize
+
+### UT-01b GetTeachers_NormalizesPaginationAndPassesFilters
+- **Given**：page 小于 1、pageSize 大于 100，并传入 keyword/subject
 - **When**：调用 GetTeachers
-- **Then**：返回 200，success=true
+- **Then**：数据库服务收到 page=1、pageSize=100 及原始筛选值
+
+### UT-01c GetTeachersPage_FiltersCountsAndPagesInDatabase
+- **Given**：数据库存在跨多个学科、用户名和页码的教师记录
+- **When**：调用 GetTeachersPage
+- **Then**：total 为过滤后总数，items 仅为请求页且顺序稳定
 
 ### UT-02 AddTeacher_WithValidData_ShouldReturnSuccess
 - **Given**：合法手机号、用户名、科目，手机号不重复

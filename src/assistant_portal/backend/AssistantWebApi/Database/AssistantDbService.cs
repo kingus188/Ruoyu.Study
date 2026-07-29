@@ -72,6 +72,42 @@ public class AssistantDbService
             .ToList();
     }
 
+    public virtual (List<AssistantAccount> Items, int Total) GetAssistantsPage(
+        string? keyword,
+        int? subject,
+        int page,
+        int pageSize)
+    {
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AssistantDbContext>();
+        var query = db.AssistantAccounts.AsNoTracking().AsQueryable();
+
+        var normalizedKeyword = keyword?.Trim().ToLower();
+        if (!string.IsNullOrEmpty(normalizedKeyword))
+        {
+            query = query.Where(a =>
+                (a.UserId != null && a.UserId.ToLower().Contains(normalizedKeyword)) ||
+                a.Phone.ToLower().Contains(normalizedKeyword) ||
+                (a.Username != null && a.Username.ToLower().Contains(normalizedKeyword)));
+        }
+
+        if (subject.HasValue)
+        {
+            query = query.Where(a => a.Subjects.Any(s => s.Subject == subject.Value));
+        }
+
+        var total = query.Count();
+        var items = query
+            .Include(a => a.Subjects)
+            .OrderByDescending(a => a.CreatedAt)
+            .ThenByDescending(a => a.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+
+        return (items, total);
+    }
+
     public virtual AssistantAccount? GetByPhone(string phone)
     {
         using var scope = _serviceProvider.CreateScope();

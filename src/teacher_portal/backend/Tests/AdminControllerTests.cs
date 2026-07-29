@@ -64,7 +64,7 @@ public class AdminControllerTests : TestBase
     #region TeacherManagement
 
     [Fact]
-    public void GetTeachers_WithValidAdminKey_ShouldReturnTeachers()
+    public void GetTeachers_NormalizesPaginationAndReturnsPageMetadata()
     {
         // Arrange
         var teachers = new List<TeacherAccount>
@@ -76,16 +76,22 @@ public class AdminControllerTests : TestBase
                 CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
             }
         };
-        _mockTeacherDbService.Setup(s => s.GetAllTeachers()).Returns(teachers);
+        _mockTeacherDbService
+            .Setup(s => s.GetTeachersPage("teacher", 1, 1, 100))
+            .Returns((teachers, 21));
 
         // Act
-        var result = _controller.GetTeachers() as OkObjectResult;
+        var result = _controller.GetTeachers("teacher", 1, 0, 500) as OkObjectResult;
 
         // Assert
         result.Should().NotBeNull();
         result!.StatusCode.Should().Be(200);
         dynamic data = result.Value!;
         ((bool)data.GetType().GetProperty("success")!.GetValue(data)!).Should().BeTrue();
+        ((int)data.GetType().GetProperty("total")!.GetValue(data)!).Should().Be(21);
+        ((int)data.GetType().GetProperty("page")!.GetValue(data)!).Should().Be(1);
+        ((int)data.GetType().GetProperty("pageSize")!.GetValue(data)!).Should().Be(100);
+        _mockTeacherDbService.Verify(s => s.GetTeachersPage("teacher", 1, 1, 100), Times.Once);
     }
 
     [Fact]

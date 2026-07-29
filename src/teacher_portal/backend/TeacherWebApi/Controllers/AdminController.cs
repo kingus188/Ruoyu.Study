@@ -30,9 +30,20 @@ public class AdminController : ControllerBase
     }
 
     [HttpGet("teachers")]
-    public IActionResult GetTeachers()
+    public IActionResult GetTeachers(
+        [FromQuery] string? keyword = null,
+        [FromQuery] int? subject = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
-        var teachers = _teacherDb.GetAllTeachers();
+        var normalizedPage = Math.Max(1, page);
+        var normalizedPageSize = Math.Clamp(pageSize, 1, 100);
+        var (teachers, total) = _teacherDb.GetTeachersPage(
+            keyword,
+            subject,
+            normalizedPage,
+            normalizedPageSize);
+
         return Ok(new { success = true, data = teachers.Select(t => new {
             t.Id,
             t.UserId,
@@ -41,7 +52,7 @@ public class AdminController : ControllerBase
             subjects = t.Subjects.Select(s => s.Subject).ToList(),
             t.CreatedAt,
             t.UpdatedAt,
-        }) });
+        }), total, page = normalizedPage, pageSize = normalizedPageSize });
     }
 
     [HttpPost("teachers")]

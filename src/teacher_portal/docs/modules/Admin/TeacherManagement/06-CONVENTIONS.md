@@ -3,7 +3,9 @@
 ## 命名约定
 
 - 路由：/api/admin/teachers, /api/admin/teachers/by-user
-- 响应格式：{ success: bool, data?: object, message?: string }
+- 列表响应格式：`{ success: bool, data: TeacherAccount[], total: number, page: number, pageSize: number }`
+- 列表查询参数：`keyword?`、`subject?`、`page=1`、`pageSize=20`；pageSize 限制为 1-100
+- 变更类响应格式：`{ success: bool, data?: object, message?: string }`
 
 ## 日志和安全要求
 

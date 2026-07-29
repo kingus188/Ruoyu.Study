@@ -70,6 +70,42 @@ public class TeacherDbService
             .ToList();
     }
 
+    public virtual (List<TeacherAccount> Items, int Total) GetTeachersPage(
+        string? keyword,
+        int? subject,
+        int page,
+        int pageSize)
+    {
+        using var scope = _serviceProvider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TeacherDbContext>();
+        var query = db.TeacherAccounts.AsNoTracking().AsQueryable();
+
+        var normalizedKeyword = keyword?.Trim().ToLower();
+        if (!string.IsNullOrEmpty(normalizedKeyword))
+        {
+            query = query.Where(t =>
+                (t.UserId != null && t.UserId.ToLower().Contains(normalizedKeyword)) ||
+                t.Phone.ToLower().Contains(normalizedKeyword) ||
+                (t.Username != null && t.Username.ToLower().Contains(normalizedKeyword)));
+        }
+
+        if (subject.HasValue)
+        {
+            query = query.Where(t => t.Subjects.Any(s => s.Subject == subject.Value));
+        }
+
+        var total = query.Count();
+        var items = query
+            .Include(t => t.Subjects)
+            .OrderByDescending(t => t.CreatedAt)
+            .ThenByDescending(t => t.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+
+        return (items, total);
+    }
+
     public virtual TeacherAccount? GetByPhone(string phone)
     {
         using var scope = _serviceProvider.CreateScope();
