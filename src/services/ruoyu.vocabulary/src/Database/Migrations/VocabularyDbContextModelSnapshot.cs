@@ -17,7 +17,7 @@ namespace Ruoyu.Study.Vocabulary.Database.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.4")
+                .HasAnnotation("ProductVersion", "8.0.11")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -37,7 +37,7 @@ namespace Ruoyu.Study.Vocabulary.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("category");
 
-                    b.Property<DateTime>("CreatedAt")
+                    b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
@@ -69,7 +69,7 @@ namespace Ruoyu.Study.Vocabulary.Database.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("status");
 
-                    b.Property<DateTime>("UpdatedAt")
+                    b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
@@ -84,7 +84,7 @@ namespace Ruoyu.Study.Vocabulary.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("id");
 
-                    b.Property<DateTime>("CreatedAt")
+                    b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
@@ -92,7 +92,7 @@ namespace Ruoyu.Study.Vocabulary.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("phonetic");
 
-                    b.Property<DateTime>("UpdatedAt")
+                    b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
@@ -116,10 +116,11 @@ namespace Ruoyu.Study.Vocabulary.Database.Migrations
                         .HasColumnName("id");
 
                     b.Property<string>("BookId")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("book_id");
 
-                    b.Property<DateTime>("CreatedAt")
+                    b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
@@ -136,7 +137,7 @@ namespace Ruoyu.Study.Vocabulary.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("part_of_speech");
 
-                    b.Property<DateTime>("UpdatedAt")
+                    b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
@@ -147,22 +148,35 @@ namespace Ruoyu.Study.Vocabulary.Database.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BookId");
-
                     b.HasIndex("VocabularyId");
+
+                    b.HasIndex("BookId", "VocabularyId");
 
                     b.ToTable("vocabulary_meaning");
                 });
 
             modelBuilder.Entity("Ruoyu.Study.Vocabulary.Database.Entities.VocabularyMeaningEntity", b =>
                 {
+                    b.HasOne("Ruoyu.Study.Vocabulary.Database.Entities.VocabularyBookEntity", "Book")
+                        .WithMany("Meanings")
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Ruoyu.Study.Vocabulary.Database.Entities.VocabularyEntity", "Vocabulary")
                         .WithMany()
                         .HasForeignKey("VocabularyId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.Navigation("Book");
+
                     b.Navigation("Vocabulary");
+                });
+
+            modelBuilder.Entity("Ruoyu.Study.Vocabulary.Database.Entities.VocabularyBookEntity", b =>
+                {
+                    b.Navigation("Meanings");
                 });
 #pragma warning restore 612, 618
         }
