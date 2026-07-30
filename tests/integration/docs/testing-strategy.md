@@ -133,7 +133,7 @@
 > 3. E2E 测试将使用 **MockIdentity**（`TestJwtHelper`）和 **MockS3Server** 两个 Mock 服务，不再需要真实 Identity 服务和 MockDbServer。
 > 4. `testcode/` 目录已重命名为 `tests/integration/`，反映其作为集成测试基础设施的定位。
 >
-> 详见 [ruoyu.common 测试基础设施文档](../../src/ruoyu.common/docs/testing-infrastructure.md)。
+> 共享测试基础设施的入口和组件清单见 [集成测试文档](./README.md#共享测试基础设施)。
 
 ### 3.3 E2E 测试工具
 - **grpcurl**: gRPC 服务调用工具
@@ -333,7 +333,7 @@ dotnet build tests/integration/Ruoyu.Study.IntegrationTests.sln --configuration 
 - [AI 集成测试指南](./ai-integration-test-guide.md) - AI Agent 集成测试自动化执行指南
 - [提交前检查规格](./pre-commit-check.md) - 文档、编译、测试、Docker、E2E 检查流程
 - 各服务 test 目录下的测试代码
-- [系统架构文档](../../docs/architecture.md) - 系统架构文档
+- [平台级文档入口](../../../docs/README.md) - 跨服务决策、基础设施约定和全局集成规范
 
 ### B. 工具安装
 ```bash

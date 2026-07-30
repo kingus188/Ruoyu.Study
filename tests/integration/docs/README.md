@@ -389,7 +389,7 @@ psql -h localhost -U postgres -d ruoyu_test_mistake -c "SELECT * FROM mistake_it
 | `TestAuthHandler` | ASP.NET Core 测试认证 Handler |
 | `CustomWebApplicationFactory` | 集成测试 WebApplicationFactory 基类 |
 
-> 详细说明见 [ruoyu.common 测试基础设施文档](../../src/ruoyu.common/docs/testing-infrastructure.md)。
+> 本节是共享测试基础设施的文档入口；具体实现以 `tests/integration/src/` 为准。
 
 ## 提交前检查清单
 

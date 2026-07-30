@@ -2,22 +2,6 @@
   "version": 1,
   "broken_links": [
     [
-      "src/admin_portal/docs/README.md",
-      "./AgentAnnotationResolutionAudit.md"
-    ],
-    [
-      "src/admin_portal/docs/README.md",
-      "./AgentExecutionAudit.md"
-    ],
-    [
-      "src/admin_portal/docs/README.md",
-      "./AgentReviewNotes.md"
-    ],
-    [
-      "src/admin_portal/docs/README.md",
-      "./deployment.md"
-    ],
-    [
       "src/admin_portal/docs/api.md",
       "../ruoyu.common/docs/constants.md"
     ],
@@ -28,26 +12,6 @@
     [
       "src/admin_portal/docs/overview/Design.md",
       "../deployment.md"
-    ],
-    [
-      "src/assistant_portal/docs/modules/Mistake/Design.md",
-      "../../../../../ruoyu.common/docs/bff-shared/README.md"
-    ],
-    [
-      "src/assistant_portal/docs/modules/Mistake/Design.md",
-      "../../../../../ruoyu.common/docs/bff-shared/UT-Strategy.md"
-    ],
-    [
-      "src/assistant_portal/docs/modules/Mistake/README.md",
-      "../../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md"
-    ],
-    [
-      "src/assistant_portal/docs/modules/Mistake/README.md",
-      "../../../../../ruoyu.common/docs/bff-shared/MistakeUploadBff.md"
-    ],
-    [
-      "src/assistant_portal/docs/modules/Mistake/README.md",
-      "../../../../../ruoyu.common/docs/bff-shared/README.md"
     ],
     [
       "src/services/QuantumZhou.Identity/docs/development/Deployment.md",
@@ -190,22 +154,6 @@
       "images/test.jpg"
     ],
     [
-      "src/services/ruoyu.mistake/README.md",
-      "../../.agent/rules/coding-policy.md"
-    ],
-    [
-      "src/services/ruoyu.mistake/README.md",
-      "docs/Design.md"
-    ],
-    [
-      "src/services/ruoyu.mistake/README.md",
-      "docs/Requirements.md"
-    ],
-    [
-      "src/services/ruoyu.mistake/README.md",
-      "docs/database.md"
-    ],
-    [
       "src/services/ruoyu.mistake/docs/modules/MistakeManagement/GetMistakeItem/03-DESIGN.md",
       "../../database/tables/mistake_item.md"
     ],
@@ -338,14 +286,6 @@
       "../../../../../ruoyu.common/docs/bff-shared/FrontendShared.md"
     ],
     [
-      "src/user_portal/docs/README.md",
-      "./AgentExecutionAudit.md"
-    ],
-    [
-      "src/user_portal/docs/README.md",
-      "./deployment.md"
-    ],
-    [
       "src/user_portal/docs/development/Verification.md",
       "../../../ruoyu.common/docs/testing-infrastructure.md"
     ],
@@ -364,30 +304,6 @@
     [
       "src/user_portal/frontend/docs/frontend-spec.md",
       "../../../../../ruoyu.common/docs/bff-shared/FrontendShared.md"
-    ],
-    [
-      "tests/integration/docs/README.md",
-      "../../src/ruoyu.common/docs/testing-infrastructure.md"
-    ],
-    [
-      "tests/integration/docs/pre-commit-check.md",
-      "../../docs/architecture.md"
-    ],
-    [
-      "tests/integration/docs/pre-commit-check.md",
-      "../../docs/deployment.md"
-    ],
-    [
-      "tests/integration/docs/pre-commit-check.md",
-      "../README.md"
-    ],
-    [
-      "tests/integration/docs/testing-strategy.md",
-      "../../docs/architecture.md"
-    ],
-    [
-      "tests/integration/docs/testing-strategy.md",
-      "../../src/ruoyu.common/docs/testing-infrastructure.md"
     ]
   ],
   "legacy_suite_masks": {

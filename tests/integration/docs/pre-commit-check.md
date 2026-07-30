@@ -403,10 +403,10 @@ chmod +x .git/hooks/pre-commit
 ## 附录
 
 ### 相关文档
-- [测试文档入口](../README.md)
+- [测试文档入口](./README.md)
 - [测试策略](./testing-strategy.md)
-- [部署规格文档](../../docs/deployment.md)
-- [系统架构文档](../../docs/architecture.md)
+- [远程部署与集成测试文档](../../../docs/deploy-test/README.md)
+- [平台级文档入口](../../../docs/README.md)
 
 ### 相关脚本
 - `scripts/verify.sh` - 本地代码验证

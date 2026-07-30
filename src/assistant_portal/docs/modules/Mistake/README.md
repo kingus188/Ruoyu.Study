@@ -1,6 +1,6 @@
 # Mistake 模块（助教侧）
 
-> 共享逻辑文档（端点清单、设计、UT 策略）见 [ruoyu.common BFF 共享库文档](../../../../../ruoyu.common/docs/bff-shared/README.md)。本文档只记录助教侧特有逻辑。
+> 共享逻辑文档（端点清单、设计、UT 策略）见 [ruoyu.common BFF 共享库文档](../../../../ruoyu.common/docs/bff-shared/README.md)。本文档只记录助教侧特有逻辑。
 
 ## 助教侧职责
 
@@ -8,10 +8,10 @@
 
 | 能力 | 共享库来源 | 助教侧差异 |
 |------|-----------|-----------|
-| 错题上传（图片上传 + 上传记录管理） | [MistakeUploadBff.Shared](../../../../../ruoyu.common/docs/bff-shared/MistakeUploadBff.md) | 与学生端一致：从 `/api/auth/me` 返回的 `students` 列表派生 `selectedStudent`，通过共享 StudentSelector 选学生 |
-| 错题审核（pending-items / review-item / return） | [MistakeReviewBff.Shared](../../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | 助教通过 `assistant_subjects` 表绑定授权科目（与教师 `teacher_subjects` 实现模式一致） |
-| 错题查看（list / get） | [MistakeReviewBff.Shared](../../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | 按助教授权科目过滤 |
-| 重新分析（reanalyze） | [MistakeReviewBff.Shared](../../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | `studentId` 来自 `useStudentContext().currentStudentId`（与 user_portal 一致） |
+| 错题上传（图片上传 + 上传记录管理） | [MistakeUploadBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeUploadBff.md) | 与学生端一致：从 `/api/auth/me` 返回的 `students` 列表派生 `selectedStudent`，通过共享 StudentSelector 选学生 |
+| 错题审核（pending-items / review-item / return） | [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | 助教通过 `assistant_subjects` 表绑定授权科目（与教师 `teacher_subjects` 实现模式一致） |
+| 错题查看（list / get） | [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | 按助教授权科目过滤 |
+| 重新分析（reanalyze） | [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | `studentId` 来自 `useStudentContext().currentStudentId`（与 user_portal 一致） |
 
 ## 助教侧关键差异
 

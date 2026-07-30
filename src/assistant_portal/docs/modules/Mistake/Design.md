@@ -1,6 +1,6 @@
 # Mistake BFF 共享库设计（助教侧视角）
 
-> 共享库的端点清单、DTO、ISubjectResolver 接口等共享设计见 [ruoyu.common BFF 共享库文档](../../../../../ruoyu.common/docs/bff-shared/README.md)。本设计文档只记录助教侧特有设计与本轮修复方案。
+> 共享库的端点清单、DTO、ISubjectResolver 接口等共享设计见 [ruoyu.common BFF 共享库文档](../../../../ruoyu.common/docs/bff-shared/README.md)。本设计文档只记录助教侧特有设计与本轮修复方案。
 
 ## 背景
 
@@ -9,7 +9,7 @@ assistant_portal 需要实现：
 2. 与教师相同的错题审核（复用 teacher_portal 的 MistakeController → MistakeReviewBff.Shared）
 3. 与教师相同的错题查看（复用 teacher_portal 的 MistakeController → MistakeReviewBff.Shared）
 
-共享库拆分原因、ISubjectResolver 接口、GrpcClients 项目等共享设计见 [common/docs/bff-shared/](../../../../../ruoyu.common/docs/bff-shared/README.md)。
+共享库拆分原因、ISubjectResolver 接口、GrpcClients 项目等共享设计见 [common/docs/bff-shared/](../../../../ruoyu.common/docs/bff-shared/README.md)。
 
 ## 助教侧 ISubjectResolver 实现
 
@@ -35,7 +35,7 @@ public class AssistantSubjectResolver : ISubjectResolver
 
 ## UT 策略
 
-共享逻辑的 UT 在 common/test 下对应 Tests 项目中保留一份，各 Portal 不重复写共享逻辑 UT。详见 [UT 策略](../../../../../ruoyu.common/docs/bff-shared/UT-Strategy.md)。
+共享逻辑的 UT 在 common/test 下对应 Tests 项目中保留一份，各 Portal 不重复写共享逻辑 UT。详见 [UT 策略](../../../../ruoyu.common/docs/bff-shared/UT-Strategy.md)。
 
 ### 助教侧本地 UT 范围
 
@@ -96,7 +96,7 @@ public class AssistantSubjectResolver : ISubjectResolver
 
 ## 文档策略
 
-- 共享库的端点清单、设计、UT 策略在 [common/docs/bff-shared/](../../../../../ruoyu.common/docs/bff-shared/README.md) 记录一次
+- 共享库的端点清单、设计、UT 策略在 [common/docs/bff-shared/](../../../../ruoyu.common/docs/bff-shared/README.md) 记录一次
 - 各 Portal 的 `docs/modules/Mistake/` 只记录 Portal 适配差异，引用 common 路径
 
 ## 本轮修复方案
