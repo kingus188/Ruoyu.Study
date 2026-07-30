@@ -1,6 +1,6 @@
 # Mistake Service 集成 — 设计说明
 
-> ⚠️ 共享逻辑（端点实现、DTO、ISubjectResolver 接口、gRPC Client）已迁入 [MistakeReviewBff.Shared 共享库](../../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md)（gRPC Client 详见 [MistakeBff.HttpClients 共享库](../../../../../ruoyu.common/docs/bff-shared/MistakeBff.HttpClients.md)）。本文档保留教师侧 BFF 数据流与前端设计说明；其中 `backend/Controllers/MistakeController.cs` 引用已过期，实际实现在共享库 `MistakeReviewController.cs`。
+> ⚠️ 共享逻辑（端点实现、DTO、ISubjectResolver 接口、HTTP Client）已迁入 [MistakeReviewBff.Shared 共享库](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md)（HTTP Client 详见 [MistakeBff.HttpClients 共享库](../../../../ruoyu.common/docs/bff-shared/MistakeBff.HttpClients.md)）。本文档保留教师侧 BFF 数据流与前端设计说明；其中 `backend/Controllers/MistakeController.cs` 引用已过期，实际实现在共享库 `MistakeReviewController.cs`。
 
 ## 代码文件
 

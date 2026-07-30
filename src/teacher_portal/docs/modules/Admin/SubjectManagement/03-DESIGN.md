@@ -19,4 +19,4 @@ backend/Database/TeacherDbService.cs    # GetSubjectsByUserId, SetSubjectsByUser
 
 ## 依赖的数据库表
 
-- [teacher_subjects](../../database/tables/teacher_subjects.md)
+- [teacher_subjects](../../../database/tables/teacher_subjects.md)

@@ -30,4 +30,4 @@ AdminController.RevokeTeacherRole
 
 ## 依赖的数据库表
 
-- [teacher_accounts](../../database/tables/teacher_accounts.md)
+- [teacher_accounts](../../../database/tables/teacher_accounts.md)

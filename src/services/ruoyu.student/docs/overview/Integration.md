@@ -12,7 +12,6 @@
 - [Integration/Portals/README.md](../Integration/Portals/README.md)
 - [Integration/Identity/README.md](../Integration/Identity/README.md)
 - [Integration/Oss/README.md](../Integration/Oss/README.md)
-- [Integration/VlProvider/README.md](../Integration/VlProvider/README.md)
 
 ## 依赖矩阵
 

@@ -18,7 +18,7 @@ dotnet test
 
 `TestServerCallContextHelper`（原在本项目测试中定义）已迁移到共享测试基础设施项目 `Ruoyu.Study.Testing`。该工具用于构造 gRPC `ServerCallContext` 的测试替身，供 `StudentManagementGrpcServiceTests`、`StudentLearningGrpcServiceTests`、`StudentProfileGrpcServiceTests` 等测试类使用。
 
-> 详见 [ruoyu.common 测试基础设施文档](../../../ruoyu.common/docs/testing-infrastructure.md)。
+> 详见 [共享测试基础设施](../../../../../tests/integration/docs/README.md#共享测试基础设施)。
 
 ### 测试覆盖范围
 

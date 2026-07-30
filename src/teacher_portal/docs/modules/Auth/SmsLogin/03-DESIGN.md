@@ -37,8 +37,8 @@ class TeacherLoginResponse { bool Success; string? Token; string? RefreshToken; 
 
 ## 依赖的数据库表/字段/索引
 
-- [teacher_accounts](../../database/tables/teacher_accounts.md)：通过 phone 查询教师记录，更新 user_id
-- [teacher_subjects](../../database/tables/teacher_subjects.md)：通过 user_id 查询教师科目
+- [teacher_accounts](../../../database/tables/teacher_accounts.md)：通过 phone 查询教师记录，更新 user_id
+- [teacher_subjects](../../../database/tables/teacher_subjects.md)：通过 user_id 查询教师科目
 
 ## 数据流/调用链
 

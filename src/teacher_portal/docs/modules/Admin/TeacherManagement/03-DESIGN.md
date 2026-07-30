@@ -19,8 +19,8 @@ backend/Database/TeacherDbService.cs    # GetTeachersPage, AddTeacher, AddTeache
 
 ## 依赖的数据库表
 
-- [teacher_accounts](../../database/tables/teacher_accounts.md)
-- [teacher_subjects](../../database/tables/teacher_subjects.md)
+- [teacher_accounts](../../../database/tables/teacher_accounts.md)
+- [teacher_subjects](../../../database/tables/teacher_subjects.md)
 
 ## 关键设计决策
 

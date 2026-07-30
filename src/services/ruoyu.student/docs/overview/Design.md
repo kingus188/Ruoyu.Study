@@ -115,7 +115,6 @@ VL 分析器未配置时，上传记录直接标记为 UnderReview。
 本文件只保留服务级架构和统一约束。以下内容已下沉：
 
 - 详细数据模型 → [database/](../database/README.md)
-- 上传分析流程 → [modules/VlImageAnalysis/](../modules/VlImageAnalysis/)
+- 上传分析流程已迁移到 [Mistake 服务模块文档](../../../ruoyu.mistake/docs/modules/README.md)
 - 图片迁移与清理 → [modules/ImageUpload/](../modules/ImageUpload/)
-- gRPC 消息类型细节 → [student.proto](../../src/Contract/Protos/student.proto)
 - 跨服务边界 → [Integration.md](./Integration.md)

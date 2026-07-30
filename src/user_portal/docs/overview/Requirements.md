@@ -11,11 +11,11 @@ User Portal 是面向学生用户的 BFF 服务，为 Vue 3 前端提供统一�
 | REQ-01 | 学生用户通过短信验证码登录系统 | [Auth/SmsLogin](../modules/Auth/SmsLogin/01-FEATURE.md) |
 | REQ-02 | 已登录用户检查是否为教师身份 | [Auth/TeacherCheck](../modules/Auth/TeacherCheck/01-FEATURE.md) |
 | REQ-03 | 学生用户上传错题图片（两阶段：暂存 + 提交） | [Image/ImageUpload](../modules/Image/ImageUpload/01-FEATURE.md) |
-| REQ-04 | 前端按不同尺寸获取图片（含缩略图） | [Image/ImageServing](../modules/Image/ImageServing/01-FEATURE.md) |
+| REQ-04 | 前端按不同尺寸获取图片（含缩略图） | [MistakeUploadBff.Shared](../../../ruoyu.common/docs/bff-shared/MistakeUploadBff.md) |
 | REQ-05 | 学生用户查看和删除错题 | [Mistake/MistakeManagement](../modules/Mistake/MistakeManagement/01-FEATURE.md) |
-| REQ-06 | 学生用户设置默认学生身份 | [Student/DefaultStudent](../modules/Student/DefaultStudent/01-FEATURE.md) |
+| REQ-06 | 学生用户设置默认学生身份 | [PortalAuthBff.Shared](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md) |
 | REQ-07 | 学生用户管理上传记录（查看、删除、追加图片） | [UploadRecord/UploadRecordManagement](../modules/UploadRecord/UploadRecordManagement/01-FEATURE.md) |
-| REQ-08 | 前端获取枚举选项（年级、学科、状态等） | [EnumOptions/EnumOptionsQuery](../modules/EnumOptions/EnumOptionsQuery/01-FEATURE.md) |
+| REQ-08 | 前端获取枚举选项（年级、学科、状态等） | [PortalAuthBff.Shared](../../../ruoyu.common/docs/bff-shared/PortalAuthBff.md) |
 
 ## 非功能需求
 

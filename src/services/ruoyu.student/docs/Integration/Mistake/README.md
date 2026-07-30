@@ -4,9 +4,9 @@
 
 ## 当前功能点
 
-- [GetProcessingUploadRecords](./GetProcessingUploadRecords/01-FEATURE.md) — mistake 轮询已分类的上传记录
-- [RemoveProcessedImages](./RemoveProcessedImages/01-FEATURE.md) — mistake 处理完图片后移除已处理路径
-- [CreateReturnedUploadRecord](./CreateReturnedUploadRecord/01-FEATURE.md) — mistake 审核退回后创建退回记录
+- `GetProcessingUploadRecords` — mistake 轮询已分类的上传记录
+- `RemoveProcessedImages` — mistake 处理完图片后移除已处理路径
+- `CreateReturnedUploadRecord` — mistake 审核退回后创建退回记录
 
 ## 边界说明
 

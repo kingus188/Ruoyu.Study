@@ -65,7 +65,7 @@
 - When 详情抽屉打开
 - Then 错题原因区域**留白**，不显示任何占位文字
 
-> **历史变更**：原 FR-09/AC-FR-09（详情页错误类型为"其他"时不显示）于 2026 年 6 月因 ErrorType 字段完全下线而废弃，编号已释放并被当前 FR-09（审核时 AI 重新分析）复用，详见 [ruoyu.common/constants.md](../../../../ruoyu.common/docs/constants.md) 历史记录。
+> **历史变更**：原 FR-09/AC-FR-09（详情页错误类型为"其他"时不显示）于 2026 年 6 月因 ErrorType 字段完全下线而废弃，编号已释放并被当前 FR-09（审核时 AI 重新分析）复用，详见 [ruoyu.common/constants.md](../../../../../ruoyu.common/docs/constants.md) 历史记录。
 
 ### AC-FR-09：审核时触发 AI 重新分析（教师专属，异步版）
 

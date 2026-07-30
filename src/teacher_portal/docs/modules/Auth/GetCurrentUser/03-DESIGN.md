@@ -21,5 +21,5 @@ Task<IActionResult> Me(CancellationToken cancellationToken)
 
 ## 依赖的数据库表
 
-- [teacher_accounts](../../database/tables/teacher_accounts.md)：通过 user_id/phone 查询教师身份
-- [teacher_subjects](../../database/tables/teacher_subjects.md)：查询教师科目
+- [teacher_accounts](../../../database/tables/teacher_accounts.md)：通过 user_id/phone 查询教师身份
+- [teacher_subjects](../../../database/tables/teacher_subjects.md)：查询教师科目
