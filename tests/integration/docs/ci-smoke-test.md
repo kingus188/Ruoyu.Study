@@ -128,7 +128,7 @@ CODE=$(curl -s -o /dev/null -w "%{http_code}" \
 
 ### CI 环境 send-sms-code 行为说明
 
-**事实源**：[SmsValidator.cs:49-59](file:///d:/Code/Ruoyu.Study/src/services/QuantumZhou.Identity/backend/Domain/Validators/SmsValidator.cs#L49-L59)、[ServiceCollectionExtensions.cs:164-172](file:///d:/Code/Ruoyu.Study/src/services/QuantumZhou.Identity/backend/Host/ServiceCollectionExtensions.cs#L164-L172)
+**事实源**：[SmsValidator.cs](https://github.com/philfanzhou/QuantumZhou.Identity/blob/main/backend/Domain/Validators/SmsValidator.cs)、[ServiceCollectionExtensions.cs](https://github.com/philfanzhou/QuantumZhou.Identity/blob/main/backend/Host/ServiceCollectionExtensions.cs)
 
 `SMS_BYPASS_CODE=666666` 的设计语义**只在 `sms-login` 校验阶段生效**，不作用于 `send-sms-code` 端点：
 

@@ -1,7 +1,7 @@
 // Ruoyu.Study - Phase 1 Jenkins Pipeline
 //
 // Single orchestrator pipeline that reuses the existing build + test scripts:
-//   - script/build-script/00-all.build.sh   (build all 15 docker images)
+//   - script/build-script/00-all.build.sh   (build all Docker images owned by this repository)
 //   - docs/deploy-test/scripts/run-all-tests.sh  (T1-T10 integration tests)
 //
 // Why this shape first:

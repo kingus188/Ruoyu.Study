@@ -68,7 +68,7 @@
 
 ### 4.1 Identity and Access
 
-- **代码位置**：`src/services/QuantumZhou.Identity/`
+- **代码位置**：独立仓库 [QuantumZhou.Identity](https://github.com/philfanzhou/QuantumZhou.Identity)
 - **类型**：通用 supporting context
 - **拥有语言**：Account、Credential、Token、App Registration、Authentication
 - **明确不拥有**：Student、Teacher、Assistant 等业务身份和业务权限定义

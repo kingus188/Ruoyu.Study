@@ -158,4 +158,4 @@ sudo ufw allow in on docker0
 
 - `README.md`（同级）— 启动、停止、验证
 - `script/env-script/05-grafana/conf/provisioning/datasources/loki.yaml` — Grafana 数据源配置
-- `src/services/QuantumZhou.Identity/docs/development/Configuration.md` — Identity 端 Loki URI 注入与连通性探活
+- [QuantumZhou.Identity Configuration](https://github.com/philfanzhou/QuantumZhou.Identity/blob/main/docs/development/Configuration.md) — Identity 端 Loki URI 注入与连通性探活

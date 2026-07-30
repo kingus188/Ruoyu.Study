@@ -53,7 +53,7 @@ curl -s http://<host>:3100/loki/api/v1/labels
 
 ## 与 Identity 服务的连接
 
-Identity 服务通过 Serilog 的 GrafanaLoki Sink 推送日志。地址通过环境变量 `LOKI_URI` 注入（详见 `src/services/QuantumZhou.Identity/docs/development/Configuration.md`）。Identity 启动时会做一次连通性探活（HTTP `/ready` + push smoke test），失败仅记录警告，不阻塞服务启动。
+Identity 服务通过 Serilog 的 GrafanaLoki Sink 推送日志。地址通过环境变量 `LOKI_URI` 注入（详见独立仓库的 [Configuration](https://github.com/philfanzhou/QuantumZhou.Identity/blob/main/docs/development/Configuration.md)）。Identity 启动时会做一次连通性探活（HTTP `/ready` + push smoke test），失败仅记录警告，不阻塞服务启动。
 
 ## 跨容器访问的防火墙坑
 

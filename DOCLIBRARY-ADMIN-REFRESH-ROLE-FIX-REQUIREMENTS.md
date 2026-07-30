@@ -19,6 +19,9 @@ DocLibrary 继续只提交 Refresh Token，并继续对新 Access Token执行完
 **Tech Stack:** .NET 8、ASP.NET Core Web API、EF Core 8、xUnit、Moq、
 QuantumZhou.Identity、DocLibrary HttpOnly Cookie/JWT 会话。
 
+> Identity 已迁移到独立仓库。本文中的 `$IDENTITY_REPO_DIR` 表示
+> `https://github.com/philfanzhou/QuantumZhou.Identity` 的本地克隆根目录。
+
 ## Global Constraints
 
 - 必须先更新正式文档，再修改实现代码。
@@ -68,7 +71,7 @@ DocLibrary
 Identity 当前在以下位置调用 bootstrap 管理员角色注入：
 
 ```text
-src/services/QuantumZhou.Identity/backend/Host/Controllers/AuthController.cs
+$IDENTITY_REPO_DIR/backend/Host/Controllers/AuthController.cs
 ```
 
 当前实现使用：
@@ -156,7 +159,7 @@ refresh 请求中的 username -> role=admin
 Identity 已存在：
 
 ```text
-src/services/QuantumZhou.Identity/backend/Database/Repositories/
+$IDENTITY_REPO_DIR/backend/Database/Repositories/
 IAccountRepository.cs
 ```
 
@@ -289,14 +292,14 @@ _accountRepository = accountRepository;
 ### 必须修改的正式文档
 
 ```text
-src/services/QuantumZhou.Identity/docs/modules/Auth/GetToken/01-FEATURE.md
-src/services/QuantumZhou.Identity/docs/modules/Auth/GetToken/02-SPEC.md
-src/services/QuantumZhou.Identity/docs/modules/Auth/GetToken/03-DESIGN.md
-src/services/QuantumZhou.Identity/docs/modules/Auth/GetToken/04-TASKS.md
-src/services/QuantumZhou.Identity/docs/modules/Auth/GetToken/05-TESTS.md
-src/services/QuantumZhou.Identity/docs/development/Configuration.md
-src/services/QuantumZhou.Identity/docs/development/Deployment.md
-src/services/QuantumZhou.Identity/docs/development/Verification.md
+$IDENTITY_REPO_DIR/docs/modules/Auth/GetToken/01-FEATURE.md
+$IDENTITY_REPO_DIR/docs/modules/Auth/GetToken/02-SPEC.md
+$IDENTITY_REPO_DIR/docs/modules/Auth/GetToken/03-DESIGN.md
+$IDENTITY_REPO_DIR/docs/modules/Auth/GetToken/04-TASKS.md
+$IDENTITY_REPO_DIR/docs/modules/Auth/GetToken/05-TESTS.md
+$IDENTITY_REPO_DIR/docs/development/Configuration.md
+$IDENTITY_REPO_DIR/docs/development/Deployment.md
+$IDENTITY_REPO_DIR/docs/development/Verification.md
 ```
 
 文档必须明确：
@@ -321,13 +324,13 @@ src/services/ruoyu.doclibrary/docs/development/verification.md
 ### 必须修改的实现
 
 ```text
-src/services/QuantumZhou.Identity/backend/Host/Controllers/AuthController.cs
+$IDENTITY_REPO_DIR/backend/Host/Controllers/AuthController.cs
 ```
 
 ### 必须修改的测试
 
 ```text
-src/services/QuantumZhou.Identity/backend/Tests/unit/
+$IDENTITY_REPO_DIR/backend/Tests/unit/
 Host/Controllers/AuthControllerTests.cs
 ```
 
@@ -340,10 +343,10 @@ IdentityAuthenticationService.cs
 src/services/ruoyu.doclibrary/src/Host/Authentication/
 AdminAuthEndpoints.cs
 
-src/services/QuantumZhou.Identity/backend/Domain/Validators/
+$IDENTITY_REPO_DIR/backend/Domain/Validators/
 RefreshTokenValidator.cs
 
-src/services/QuantumZhou.Identity/backend/Database/
+$IDENTITY_REPO_DIR/backend/Database/
 ```
 
 如果实施时发现必须修改这些文件，应先给出代码证据并更新正式设计文档，不能
@@ -358,21 +361,21 @@ src/services/QuantumZhou.Identity/backend/Database/
 **Files:**
 
 - Modify:
-  `src/services/QuantumZhou.Identity/docs/modules/Auth/GetToken/01-FEATURE.md`
+  `$IDENTITY_REPO_DIR/docs/modules/Auth/GetToken/01-FEATURE.md`
 - Modify:
-  `src/services/QuantumZhou.Identity/docs/modules/Auth/GetToken/02-SPEC.md`
+  `$IDENTITY_REPO_DIR/docs/modules/Auth/GetToken/02-SPEC.md`
 - Modify:
-  `src/services/QuantumZhou.Identity/docs/modules/Auth/GetToken/03-DESIGN.md`
+  `$IDENTITY_REPO_DIR/docs/modules/Auth/GetToken/03-DESIGN.md`
 - Modify:
-  `src/services/QuantumZhou.Identity/docs/modules/Auth/GetToken/04-TASKS.md`
+  `$IDENTITY_REPO_DIR/docs/modules/Auth/GetToken/04-TASKS.md`
 - Modify:
-  `src/services/QuantumZhou.Identity/docs/modules/Auth/GetToken/05-TESTS.md`
+  `$IDENTITY_REPO_DIR/docs/modules/Auth/GetToken/05-TESTS.md`
 - Modify:
-  `src/services/QuantumZhou.Identity/docs/development/Configuration.md`
+  `$IDENTITY_REPO_DIR/docs/development/Configuration.md`
 - Modify:
-  `src/services/QuantumZhou.Identity/docs/development/Deployment.md`
+  `$IDENTITY_REPO_DIR/docs/development/Deployment.md`
 - Modify:
-  `src/services/QuantumZhou.Identity/docs/development/Verification.md`
+  `$IDENTITY_REPO_DIR/docs/development/Verification.md`
 
 **Interfaces:**
 
@@ -415,14 +418,14 @@ DocLibrary 配置或发送 AppId/AppSecret。
 
 ```bash
 git add -- \
-  src/services/QuantumZhou.Identity/docs/modules/Auth/GetToken/01-FEATURE.md \
-  src/services/QuantumZhou.Identity/docs/modules/Auth/GetToken/02-SPEC.md \
-  src/services/QuantumZhou.Identity/docs/modules/Auth/GetToken/03-DESIGN.md \
-  src/services/QuantumZhou.Identity/docs/modules/Auth/GetToken/04-TASKS.md \
-  src/services/QuantumZhou.Identity/docs/modules/Auth/GetToken/05-TESTS.md \
-  src/services/QuantumZhou.Identity/docs/development/Configuration.md \
-  src/services/QuantumZhou.Identity/docs/development/Deployment.md \
-  src/services/QuantumZhou.Identity/docs/development/Verification.md
+  $IDENTITY_REPO_DIR/docs/modules/Auth/GetToken/01-FEATURE.md \
+  $IDENTITY_REPO_DIR/docs/modules/Auth/GetToken/02-SPEC.md \
+  $IDENTITY_REPO_DIR/docs/modules/Auth/GetToken/03-DESIGN.md \
+  $IDENTITY_REPO_DIR/docs/modules/Auth/GetToken/04-TASKS.md \
+  $IDENTITY_REPO_DIR/docs/modules/Auth/GetToken/05-TESTS.md \
+  $IDENTITY_REPO_DIR/docs/development/Configuration.md \
+  $IDENTITY_REPO_DIR/docs/development/Deployment.md \
+  $IDENTITY_REPO_DIR/docs/development/Verification.md
 git commit -m "docs(identity): specify bootstrap admin refresh role"
 ```
 
@@ -433,7 +436,7 @@ git commit -m "docs(identity): specify bootstrap admin refresh role"
 **Files:**
 
 - Modify:
-  `src/services/QuantumZhou.Identity/backend/Tests/unit/Host/Controllers/AuthControllerTests.cs`
+  `$IDENTITY_REPO_DIR/backend/Tests/unit/Host/Controllers/AuthControllerTests.cs`
 
 **Interfaces:**
 
@@ -521,7 +524,7 @@ SMS/微信 grant 不因账户恰好是 bootstrap account 而自动获得管理�
 - [ ] **Step 5：运行聚焦测试并确认先失败**
 
 ```bash
-cd src/services/QuantumZhou.Identity/backend
+cd $IDENTITY_REPO_DIR/backend
 dotnet test Tests/unit/QuantumZhou.Identity.Tests.csproj \
   --configuration Release \
   --filter "FullyQualifiedName~AuthControllerTests"
@@ -541,9 +544,9 @@ Task 3 完成绿灯后，将测试与对应实现放在同一个可用提交中�
 **Files:**
 
 - Modify:
-  `src/services/QuantumZhou.Identity/backend/Host/Controllers/AuthController.cs`
+  `$IDENTITY_REPO_DIR/backend/Host/Controllers/AuthController.cs`
 - Test:
-  `src/services/QuantumZhou.Identity/backend/Tests/unit/Host/Controllers/AuthControllerTests.cs`
+  `$IDENTITY_REPO_DIR/backend/Tests/unit/Host/Controllers/AuthControllerTests.cs`
 
 **Interfaces:**
 
@@ -581,7 +584,7 @@ await InjectBootstrapAdminRoleAsync(request, account, claims);
 - [ ] **Step 4：运行聚焦测试并确认通过**
 
 ```bash
-cd src/services/QuantumZhou.Identity/backend
+cd $IDENTITY_REPO_DIR/backend
 dotnet test Tests/unit/QuantumZhou.Identity.Tests.csproj \
   --configuration Release \
   --filter "FullyQualifiedName~AuthControllerTests"
@@ -592,8 +595,8 @@ dotnet test Tests/unit/QuantumZhou.Identity.Tests.csproj \
 - [ ] **Step 5：提交实现**
 
 ```bash
-git add src/services/QuantumZhou.Identity/backend/Host/Controllers/AuthController.cs
-git add src/services/QuantumZhou.Identity/backend/Tests/unit/Host/Controllers/AuthControllerTests.cs
+git add $IDENTITY_REPO_DIR/backend/Host/Controllers/AuthController.cs
+git add $IDENTITY_REPO_DIR/backend/Tests/unit/Host/Controllers/AuthControllerTests.cs
 git commit -m "fix(identity): preserve bootstrap admin role on refresh"
 ```
 
@@ -653,7 +656,7 @@ rg -n \
 ### 6.1 Identity 构建
 
 ```bash
-cd src/services/QuantumZhou.Identity/backend
+cd $IDENTITY_REPO_DIR/backend
 dotnet build QuantumZhou.Identity.sln --configuration Release
 ```
 
@@ -666,7 +669,7 @@ dotnet build QuantumZhou.Identity.sln --configuration Release
 ### 6.2 Identity 单元测试
 
 ```bash
-cd src/services/QuantumZhou.Identity/backend
+cd $IDENTITY_REPO_DIR/backend
 dotnet test Tests/unit/QuantumZhou.Identity.Tests.csproj \
   --configuration Release
 ```
@@ -708,7 +711,7 @@ rg -n \
 ```bash
 rg -n -C 6 \
   "InjectBootstrapAdminRole|GrantTypeRefreshToken|request.Username" \
-  src/services/QuantumZhou.Identity/backend/Host/Controllers/AuthController.cs
+  $IDENTITY_REPO_DIR/backend/Host/Controllers/AuthController.cs
 ```
 
 人工核对：

@@ -80,4 +80,4 @@
 # 输入
 
 - 设计样稿（唯一视觉与交互标准）：`【设计样稿HTML路径，如 D:/Code/Ruoyu.Study/prototype/admin-console-redesign.html】`
-- 目标前端工程：`【目标前端项目路径，如 D:/Code/Ruoyu.Study/src/services/QuantumZhou.Identity/admin_frontend】`
+- 目标前端工程：`【目标前端项目路径，如 D:/Code/QuantumZhou.Identity/admin_frontend】`

@@ -42,7 +42,7 @@ Assistant Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback
 ## 启动 Identity
 
 ```bash
-./src/services/QuantumZhou.Identity/start.sh
+bash ../QuantumZhou.Identity/start.sh
 ```
 
 ## 配置 AppId/AppSecret

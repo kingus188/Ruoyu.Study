@@ -56,7 +56,7 @@
 
 | 服务 | 容器名 | 宿主机端口 | 容器内端口 | 启动脚本 |
 |------|--------|-----------|-----------|---------|
-| Identity | ruoyu-identity | 5002 | 5002 | `src/services/QuantumZhou.Identity/start.sh` |
+| Identity | ruoyu-identity | 5002 | 5002 | 独立仓库 `start.sh` |
 | DocLibrary | ruoyu-doclibrary | 5012 | 5012 | `src/services/ruoyu.doclibrary/start.sh` |
 | Admin Portal (API) | ruoyu-admin | 10901 | 5020 | `src/admin_portal/start.sh` |
 | User Portal Web (前端) | ruoyu-user-web | 8001 | 80 | `src/user_portal/start-web.sh` |
@@ -223,7 +223,7 @@ sudo bash script/build-script/00-all.build.sh
 - Dockerfile 缺少 Consul.Shared COPY → 不要回退已有修复
 - 前端 npm install 失败 → 检查 Node 版本 ≥ 20.19
 
-可单独构建某服务排查：`sudo bash script/build-script/01-identity.build.sh`
+Identity 需从独立仓库构建：`sudo bash "$IDENTITY_REPO_DIR/build.sh"`。
 
 ### 阶段 3：启动所有微服务容器
 
@@ -231,9 +231,10 @@ sudo bash script/build-script/00-all.build.sh
 
 ```bash
 cd /mnt/data1/Ruoyu.Study
+export IDENTITY_REPO_DIR=/mnt/data1/QuantumZhou.Identity
 
 # 1. Identity（其他服务认证依赖它）
-bash src/services/QuantumZhou.Identity/start.sh &
+bash "$IDENTITY_REPO_DIR/start.sh" &
 
 # 2. 各微服务（可并行启动，但建议依次确认）
 bash src/services/ruoyu.student/start.sh &
@@ -492,7 +493,7 @@ sudo rm -rf /mnt/data1/Ruoyu.Study/script/env-script/01-postgres/data/*
 | `01-runbook.md` / `02-test-cases.md` / `03-known-issues.md` / `04-troubleshooting.md` | 实战配套手册（同目录） |
 | `prompt-run-deploy-test.md` | 启动测试的 Agent prompt（同目录，可直接 copy 给 Agent） |
 | `../env/consul.md` | Consul 接入细节 |
-| `../../src/services/QuantumZhou.Identity/docs/development/Deployment.md` | Identity 部署与运维细节 |
+| [QuantumZhou.Identity Deployment](https://github.com/philfanzhou/QuantumZhou.Identity/blob/main/docs/development/Deployment.md) | Identity 部署与运维细节 |
 | 各服务 `docs/modules/<模块>.md` | 模块内部业务逻辑描述 |
 | `../../tests/integration/docs/README.md` | 集成测试指南 |
 

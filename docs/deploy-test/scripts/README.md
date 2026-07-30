@@ -1,7 +1,7 @@
 # 测试脚本说明
 
 > 所有脚本在**远程 Debian 测试机上**执行（不是本地 Windows）。
-> 前置条件：已 SSH 登录目标机，代码已就位于 `/mnt/data1/Ruoyu.Study`。
+> 前置条件：已 SSH 登录目标机，Ruoyu.Study 与独立的 QuantumZhou.Identity 已分别克隆。
 
 ## 一键执行（推荐）
 
@@ -9,13 +9,14 @@
 
 ```bash
 cd /mnt/data1/Ruoyu.Study
+export IDENTITY_REPO_DIR=/mnt/data1/QuantumZhou.Identity
 bash docs/deploy-test/scripts/rebuild-and-test.sh
 ```
 
 这个脚本会自动串联：
 1. 环境前置检查（代码位置、Docker、基础设施、Consul Token、业务数据库）
 2. 停止并清理所有业务容器（保留基础设施）
-3. 调用 `script/build-script/00-all.build.sh` 重建所有镜像
+3. 调用 `script/build-script/00-all.build.sh` 和独立 Identity 的 `build.sh` 重建镜像
 4. 按依赖顺序调用各 `start.sh` 启动服务（Identity → 微服务 → BFF API → BFF Web），服务启动时自动建表/迁移
 5. 调用 `run-all-tests.sh` 跑 T1-T7
 6. 报告生成在 `/mnt/data1/deployment-report.md`
@@ -30,8 +31,8 @@ cd /mnt/data1/Ruoyu.Study
 # 只重建镜像（调用现有的 00-all.build.sh）
 sudo bash script/build-script/00-all.build.sh
 
-# 只启动某个服务（调用现有的 start.sh）
-bash src/services/QuantumZhou.Identity/start.sh &
+# 只启动某个服务（调用各自仓库的 start.sh）
+bash ../QuantumZhou.Identity/start.sh &
 bash src/admin_portal/start.sh &
 
 # 只跑测试（不重建镜像，适用于已部署环境）
@@ -70,7 +71,7 @@ bash docs/deploy-test/scripts/run-all-tests.sh
 | `02-seaweedfs/start.sh` | `script/env-script/` | SeaweedFS（基础设施） |
 | `03-opensearch/start.sh` | `script/env-script/` | OpenSearch（基础设施） |
 | `06-consul/start.sh` | `script/env-script/` | Consul（基础设施） |
-| `QuantumZhou.Identity/start.sh` | `src/services/` | Identity 服务 |
+| `build.sh` / `start.sh` | 独立 `QuantumZhou.Identity` 仓库 | Identity 服务 |
 | `doc-converter/start.sh` | `src/foundation/` | doc-converter 基础服务（DocLibrary 依赖，必须在 DocLibrary 之前启动） |
 | `ruoyu.student/start.sh` | `src/services/` | Student 服务 |
 | `ruoyu.mistake/start.sh` | `src/services/` | Mistake 服务 |

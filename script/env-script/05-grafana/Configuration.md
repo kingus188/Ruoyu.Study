@@ -132,7 +132,7 @@ meet this requirement, but app=~".+" will
 
 - Loki 单实例部署详见 `script/env-script/04-loki/Configuration.md`
 - Identity 服务启动时通过 Serilog GrafanaLoki Sink 推送日志，service label 固定为 `QuantumZhou.Identity`（其他服务用对应名）
-- 详见 `src/services/QuantumZhou.Identity/docs/development/Configuration.md`
+- 详见独立仓库的 [QuantumZhou.Identity Configuration](https://github.com/philfanzhou/QuantumZhou.Identity/blob/main/docs/development/Configuration.md)
 
 ## 相关文档
 

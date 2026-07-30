@@ -393,11 +393,11 @@ start.sh
 | **使用 PostgreSQL 的服务** | DB Host / Port / Username / Password | `config/ruoyu/shared.json` | P0 |
 | **多个服务** | `Oss__*` / S3 兼容 OSS 地址与凭证 | `config/ruoyu/shared.json` | P0 |
 | **多个服务** | `OpenSearch:Url` | `config/ruoyu/shared.json` | P0 |
-| **Identity** | `Database:Provider` / `Database:Name` | `src/services/QuantumZhou.Identity/start.sh` | P0 |
+| **Identity** | `Database:Provider` / `Database:Name` | 独立 `QuantumZhou.Identity/start.sh` | P0 |
 | **DocLibrary** | `Database:Name` / `OpenSearch:IndexName` / `LlmDocumentAnalysis:*` / `MinerU:*` | `src/services/ruoyu.doclibrary/start.sh` / `appsettings.json` | P0 |
 | **Homework** | `ConnectionStrings:Default` 中的数据库名、gRPC/HTTP 端口 | `src/services/ruoyu.homework/start.sh` / `appsettings.json` | P0 |
 | **Mistake** | `ConnectionStrings:Default` 中的数据库名、`VlAnalyzer:*`、gRPC/HTTP 端口 | `src/services/ruoyu.mistake/start.sh` / `appsettings.json` | P0 |
-| **Identity** | `FeatureFlags` | `src/services/QuantumZhou.Identity/backend/Host/appsettings.json` | P1 |
+| **Identity** | `FeatureFlags` | 独立 `QuantumZhou.Identity/backend/Host/appsettings.json` | P1 |
 | **所有服务** | 统一日志最小级别 / Override | `config/ruoyu/serilog.json` | P0 |
 | **单服务专属策略** | 仅某服务自身使用的业务策略 | 各自项目脚本 / 项目配置文件 | P2 |
 | **所有服务** | `RSA_MASTER_KEY` 等密钥 | 保留在环境变量，不迁移 | - |

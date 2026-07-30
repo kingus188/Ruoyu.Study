@@ -59,7 +59,7 @@ docs/
 
 | 子项目 | 文档入口 |
 |--------|---------|
-| QuantumZhou.Identity | `src/services/QuantumZhou.Identity/docs/README.md` |
+| QuantumZhou.Identity（独立仓库） | [github.com/philfanzhou/QuantumZhou.Identity](https://github.com/philfanzhou/QuantumZhou.Identity/blob/main/docs/README.md) |
 | Student | `src/services/ruoyu.student/docs/README.md` |
 | Mistake | `src/services/ruoyu.mistake/docs/README.md` |
 | Homework | `src/services/ruoyu.homework/docs/README.md` |

@@ -109,8 +109,8 @@ cd Ruoyu.Study/script/env-script
 ```bash
 cd Ruoyu.Study/script/build-script
 
-# 一键构建并启动所有 15 个组件（按编号顺序）：
-#     01-identity → 02-doclibrary → 03-student → 04-mistake
+# 一键构建 Ruoyu.Study 仓库拥有的组件（按编号顺序）：
+#     02-doclibrary → 03-student → 04-mistake
 #     → 05-homework → 06-questionbank → 07-vocabulary
 #     → 10-admin-portal → 20/21-teacher-portal
 #     → 30/31-user-portal → 40/41-assistant-portal
@@ -118,7 +118,7 @@ sudo bash 00-all.build.sh
 ```
 
 > 查看构建脚本全览：`ls script/build-script/[0-9]*-*.build.sh`
-> 单独构建某服务：`sudo bash script/build-script/01-identity.build.sh`
+> Identity 由独立仓库维护和构建：`sudo bash ../QuantumZhou.Identity/build.sh`
 
 ### 3.4 验证服务健康
 
@@ -232,5 +232,5 @@ sudo rm -rf script/env-script/01-postgres/data/*
 | `TEST-PLAN.md` | 自动测试验收契约（同目录） |
 | `DEPLOY-AND-TEST.md` | 远程部署与联调测试执行指南（同目录） |
 | `../env/consul.md` | Consul 接入细节 |
-| `../../src/services/QuantumZhou.Identity/docs/development/Deployment.md` | Identity 部署与运维细节 |
+| [QuantumZhou.Identity Deployment](https://github.com/philfanzhou/QuantumZhou.Identity/blob/main/docs/development/Deployment.md) | Identity 部署与运维细节 |
 | 各服务 `docs/modules/<模块>.md` | 模块内部业务逻辑描述 |

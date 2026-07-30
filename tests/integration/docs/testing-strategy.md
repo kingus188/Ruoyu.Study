@@ -48,15 +48,9 @@
 
 ## 2. 各服务测试覆盖策略
 
-### 2.1 Identity 服务
-- **单元测试**: `QuantumZhou.Identity.Tests/`
-  - Domain 服务 (密码哈希、令牌服务、验证器)
-  - Repository 模式测试
-- **集成测试**:
-  - 数据库迁移测试
-  - gRPC 接口测试
-  - OAuth 流程测试
-- **测试覆盖**: 认证授权核心逻辑 100% 覆盖
+Identity 服务的单元测试和数据库契约测试由独立
+[QuantumZhou.Identity](https://github.com/philfanzhou/QuantumZhou.Identity)
+仓库维护；本仓库只覆盖消费端契约和 MockIdentity 集成。
 
 ### 2.2 Student 服务
 - **单元测试**: `Ruoyu.Study.Student.Domain.Tests/`
@@ -202,10 +196,6 @@
 ### 6.1 运行单元测试
 ```bash
 # 运行所有单元测试
-dotnet test
-
-# 运行特定项目测试
-cd src/services/QuantumZhou.Identity/test
 dotnet test
 
 # 带覆盖率报告

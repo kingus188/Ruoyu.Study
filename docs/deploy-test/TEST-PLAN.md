@@ -16,7 +16,7 @@
 | **ruoyu.questionBank** | 微服务 | Search/KnowledgeService 循环依赖检测 | `src/services/ruoyu.questionBank/docs/modules/` |
 | **ruoyu.vocabulary** | 微服务 | HTTP 端点与 Vocabulary Book 词汇查询 | `src/services/ruoyu.vocabulary/docs/` |
 | **ruoyu.doclibrary** | 微服务 | 文档上传/下载/转换 | `src/services/ruoyu.doclibrary/docs/modules/` |
-| **QuantumZhou.Identity** | 身份服务 | 鉴权/JWT/用户注册 | `src/services/QuantumZhou.Identity/docs/` |
+| **QuantumZhou.Identity** | 身份服务 | 鉴权/JWT/用户注册 | [独立仓库文档](https://github.com/philfanzhou/QuantumZhou.Identity/tree/main/docs) |
 | **门户 BFF** (3) | 前端代理 | 端到端 HTTP 请求 | `src/user_portal/`, `src/teacher_portal/`, `src/admin_portal/` |
 
 ### 基础设施依赖（必须启动）
@@ -263,6 +263,6 @@ ssh -i /tmp/ruoyu-test-keys/temp_key \
 
 - 仓库级服务总览：`PROJECT.md`
 - Consul 接入方案：`docs/env/consul.md`
-- Identity 部署与运维：`src/services/QuantumZhou.Identity/docs/development/Deployment.md`
+- Identity 部署与运维：[独立仓库 Deployment](https://github.com/philfanzhou/QuantumZhou.Identity/blob/main/docs/development/Deployment.md)
 - 各服务内部模块文档：各服务 `src/services/<name>/docs/modules/README.md`
 - 集成测试代码：`tests/integration/`

@@ -140,7 +140,8 @@ sudo bash script/build-script/00-all.build.sh
 - Dockerfile 缺少 Consul.Shared COPY → 不要回退已有修复（DocLibrary/Homework/Mistake 已含）
 - 前端 npm install 失败 → 检查 Node 版本 ≥ 20.19
 
-可单独构建：`sudo bash script/build-script/01-identity.build.sh`
+Identity 需从独立仓库构建：`sudo bash "$IDENTITY_REPO_DIR/build.sh"`；默认联调脚本使用
+Ruoyu.Study 同级的 `QuantumZhou.Identity` 克隆，也可显式设置 `IDENTITY_REPO_DIR`。
 
 ---
 
@@ -152,8 +153,8 @@ sudo bash script/build-script/00-all.build.sh
 ### 3.1 启动 Identity（其他服务依赖）
 
 ```bash
-cd /mnt/data1/Ruoyu.Study
-bash src/services/QuantumZhou.Identity/start.sh &
+export IDENTITY_REPO_DIR=/mnt/data1/QuantumZhou.Identity
+bash "$IDENTITY_REPO_DIR/start.sh" &
 ```
 
 > ✅ **N5 已修复**：start.sh 已设置 `Database__AutoMigrate=true`（默认值），首次部署会自动创建 `security_keys` 等表。

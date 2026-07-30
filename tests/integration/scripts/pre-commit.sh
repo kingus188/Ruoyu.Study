@@ -151,7 +151,6 @@ echo "阶段 1: 代码编译验证"
 echo "=========================================="
 
 SOLUTIONS=(
-    "src/services/QuantumZhou.Identity/backend/QuantumZhou.Identity.sln"
     "src/services/ruoyu.student/src/Ruoyu.Study.Student.sln"
     "src/services/ruoyu.mistake/src/Ruoyu.Study.Mistake.sln"
     "src/services/ruoyu.questionBank/src/Ruoyu.Study.QuestionBank.sln"
@@ -247,8 +246,6 @@ else
 
     UNIT_TEST_PROJECTS=(
         "src/admin_portal/backend/Tests/Admin.WebApi.Tests.csproj"
-        "src/services/QuantumZhou.Identity/backend/Tests/unit/QuantumZhou.Identity.Tests.csproj"
-        "src/services/QuantumZhou.Identity/backend/Tests/unit/Client/QuantumZhou.Identity.Client.Tests.csproj"
         "src/ruoyu.common/test/Ruoyu.Study.Common.Tests/Ruoyu.Study.Common.Tests.csproj"
         "src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Domain.Tests/Ruoyu.Study.Mistake.Domain.Tests.csproj"
         "src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/Ruoyu.Study.Mistake.Service.Tests.csproj"
@@ -264,7 +261,6 @@ else
     )
 
     INTEGRATION_TEST_PROJECTS=(
-        "src/services/QuantumZhou.Identity/backend/Tests/integration/QuantumZhou.Identity.IntegrationTests.csproj"
         "src/user_portal/backend/Tests/WebApi.Tests.csproj"
     )
 
@@ -337,7 +333,6 @@ elif [ "$DOCKER_CHECK_ONLY" = true ]; then
     echo "⚙️  Dockerfile 语法检查模式"
     echo ""
     for dockerfile in \
-        "src/services/QuantumZhou.Identity/backend/Host/Dockerfile" \
         "src/services/ruoyu.doclibrary/src/Host/Dockerfile" \
         "src/services/ruoyu.student/src/Host/Dockerfile" \
         "src/services/ruoyu.homework/src/Host/Dockerfile" \
@@ -371,7 +366,6 @@ else
     echo "步骤 3.1: 构建 API 服务镜像..."
 
     DOCKER_BUILD_SCRIPTS=(
-        "script/build-script/01-identity.build.sh"
         "script/build-script/02-doclibrary.build.sh"
         "script/build-script/03-student.build.sh"
         "script/build-script/04-mistake.build.sh"

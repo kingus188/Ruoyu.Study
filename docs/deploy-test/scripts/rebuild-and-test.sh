@@ -25,6 +25,7 @@ set -e
 # 项目根目录（脚本从 docs/deploy-test/scripts/ 调用）
 REPO_ROOT="$( cd "$( dirname "${BASH_SOURCE[0]}" )/../../.." && pwd )"
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+IDENTITY_REPO_DIR="${IDENTITY_REPO_DIR:-$(cd "$REPO_ROOT/.." && pwd)/QuantumZhou.Identity}"
 
 cd "$REPO_ROOT"
 
@@ -46,6 +47,13 @@ if [ ! -f "$REPO_ROOT/PROJECT.md" ]; then
     exit 1
 fi
 echo "  [OK] 代码位置: $REPO_ROOT"
+
+if [ ! -f "$IDENTITY_REPO_DIR/build.sh" ] || [ ! -f "$IDENTITY_REPO_DIR/start.sh" ]; then
+    echo "FAIL: standalone QuantumZhou.Identity repository not found at $IDENTITY_REPO_DIR"
+    echo "      Clone https://github.com/philfanzhou/QuantumZhou.Identity or set IDENTITY_REPO_DIR"
+    exit 1
+fi
+echo "  [OK] Identity 独立仓库: $IDENTITY_REPO_DIR"
 
 # 0.2 确认 Docker 可用
 if ! docker info > /dev/null 2>&1; then
@@ -123,6 +131,9 @@ bash "$REPO_ROOT/script/build-script/00-all.build.sh"
 
 echo ""
 echo "  [OK] 所有镜像构建完成"
+echo "  构建独立 Identity 镜像..."
+bash "$IDENTITY_REPO_DIR/build.sh"
+echo "  [OK] Identity 镜像构建完成"
 echo ""
 
 # ---------- Phase 3: 按依赖顺序启动服务 ----------
@@ -131,7 +142,7 @@ echo ""
 
 # 3.1 Identity（其他服务依赖）
 echo "--- 3.1 启动 Identity ---"
-bash "$REPO_ROOT/src/services/QuantumZhou.Identity/start.sh" &
+bash "$IDENTITY_REPO_DIR/start.sh" &
 IDENTITY_PID=$!
 # Identity 的 start.sh 末尾有 docker logs -f，等 15 秒让它起来
 sleep 15
