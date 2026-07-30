@@ -18,8 +18,9 @@ model: inherit
 ## 边界
 
 - 不为内部重构、格式整理或单纯测试补充制造无意义文档变化。
-- 不创建新的 `HumanReview.md`。
-- 阶段三前不批量迁移现有 HumanReview。
+- 不创建或恢复 `HumanReview.md`。
+- 只有真正未决的设计取舍才能写入唯一的 `docs/pending-decisions.md`。
+- 决定形成后将其迁入权威文档或实施 Issue，并从 pending 文件移除。
 - 不默认创建六件套；新能力优先使用单能力文档。
 - 不把推断、执行日志或完成状态写成稳定项目事实。
 

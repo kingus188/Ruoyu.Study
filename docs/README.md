@@ -10,6 +10,7 @@ docs/
 ├── README.md          ← 当前文件（入口）
 ├── adr/               → 跨上下文架构决策
 │   └── 0001-bounded-context-boundaries.md
+├── pending-decisions.md → 尚未做出的仓库级决定（仅非空时存在）
 ├── contexts/          → 跨多个部署单元的上下文术语
 │   └── teaching-staff/
 │       └── CONTEXT.md
@@ -47,6 +48,7 @@ docs/
 | [`CONTEXT-MAP.md`](../CONTEXT-MAP.md) | bounded context、语义关系、Shared Kernel 与适配层索引 |
 | [`docs/contexts/`](./contexts/) | 跨多个部署单元的上下文术语；当前为 Teaching Staff |
 | [`docs/adr/`](./adr/) | 跨上下文边界、数据主责和集成模式决策 |
+| [`pending-decisions.md`](./pending-decisions.md) | 当前仍需用户或架构取舍的决定；只阻塞声明范围 |
 | `<context>/CONTEXT.md` | 单个上下文的领域术语 |
 | `<context>/docs/adr/` | 单个上下文内部的架构决策 |
 
@@ -88,3 +90,4 @@ docs/
 3. 本 `docs/` 目录的变更需在 PR 描述中说明。
 4. 跨上下文 ADR 写入 `docs/adr/`，上下文内部 ADR 写入目标上下文的 `docs/adr/`。
 5. 现有 `docs/overview/ADR-*.md` 触及时迁移，不进行批量移动。
+6. 不创建分散的 `HumanReview.md`；未决设计只进入唯一的 `pending-decisions.md`，决定形成后立即迁出。

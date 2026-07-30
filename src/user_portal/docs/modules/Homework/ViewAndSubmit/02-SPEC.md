@@ -224,7 +224,7 @@
 
 | NFR | 描述 |
 |-----|------|
-| NFR-01 | `studentId` 由前端从 `useAuth.selectedStudent.id` 获取并传递（后端尚未实现 JWT claim 自动解析，待 HumanReview 跟踪）；前端不伪造身份 |
+| NFR-01 | 当前 `studentId` 由前端从 `useAuth.selectedStudent.id` 获取并传递；后端尚未把认证 Account 到 Student 的映射作为权威来源，目标方案见 [PD-006](../../../../../../docs/pending-decisions.md#pd-006-homework-学生身份的权威来源) |
 | NFR-02 | 图片上传复用 OSS presigned URL 流程（SeaweedFS），仅传路径引用 |
 | NFR-03 | 日历每日格子 hover 显示缩略图 + 打分（如有）|
 | NFR-04 | DailySubmit 幂等由后端保障；前端 submit 按钮 loading 态防重复 |

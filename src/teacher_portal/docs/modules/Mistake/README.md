@@ -1,6 +1,6 @@
 # Mistake 模块（教师侧）
 
-> 共享逻辑文档（端点清单、DTO、ISubjectResolver 接口、UT 策略）见 [ruoyu.common BFF 共享库文档](../../../../../ruoyu.common/docs/bff-shared/README.md)。本文档只记录教师侧特有逻辑。
+> 共享逻辑文档（端点清单、DTO、ISubjectResolver 接口、UT 策略）见 [ruoyu.common BFF 共享库文档](../../../../ruoyu.common/docs/bff-shared/README.md)。本文档只记录教师侧特有逻辑。
 
 ## 教师侧职责
 
@@ -8,10 +8,10 @@
 
 | 能力 | 共享库来源 | 教师侧差异 |
 |------|-----------|-----------|
-| 错题审核（pending-items / review-item / return） | [MistakeReviewBff.Shared](../../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | 通过 `TeacherSubjectResolver` 查 `teacher_subjects` 表返回教师授权科目 |
-| 错题查看（list / get） | [MistakeReviewBff.Shared](../../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | 按教师授权科目过滤；前端科目选择器为单选 |
-| 重新分析（reanalyze） | [MistakeReviewBff.Shared](../../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | `studentId` 来自 `selectedStudent.value?.id`（学生选择器） |
-| 手动补录（add-item） | [MistakeReviewBff.Shared](../../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | 教师为指定学生补录错题 |
+| 错题审核（pending-items / review-item / return） | [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | 通过 `TeacherSubjectResolver` 查 `teacher_subjects` 表返回教师授权科目 |
+| 错题查看（list / get） | [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | 按教师授权科目过滤；前端科目选择器为单选 |
+| 重新分析（reanalyze） | [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | `studentId` 来自 `selectedStudent.value?.id`（学生选择器） |
+| 手动补录（add-item） | [MistakeReviewBff.Shared](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md) | 教师为指定学生补录错题 |
 
 ## 教师侧关键差异
 
@@ -34,17 +34,13 @@ teacher_portal 除引用 `MistakeReviewBff.Shared` 共享库外，仍保留以�
 | Controller | 职责 | 状态 |
 |-----------|------|------|
 | AuthController | 短信登录 / SSO 回调 / 获取当前用户 / 校验教师 | 保留 |
-| TeacherController | 教师管理（admin） | 保留 |
-| AdminController | Admin API（API Key 鉴权） | 保留 |
-| StudentController | SetDefaultStudent | 保留 |
-| EnumOptionsController | 枚举选项 | 保留 |
-| ImageController | 图片代理（GET /api/image） | ⚠️ 待收敛到共享库 |
+| AdminController | 教师账号与 Identity 用户管理（admin role） | 保留 |
+| HomeworkController | 教师作业查询与评审代理 | 保留 |
+| AdminHomeworkController | 管理侧作业代理 | 保留 |
 
-### ImageController 待收敛到共享库
-
-teacher_portal 仍保留本地 `backend/TeacherWebApi/Controllers/ImageController.cs`，与 user_portal 已迁移到 `MistakeUploadBff.Shared` 的实现重复。后续应收敛到共享库。
-
-参考人工审核事项：[HumanReview.md HR-03](../../HumanReview.md)（ImageController 匿名访问 + 路径遍历风险）。
+图片上传与预览由 `MistakeUploadBff.Shared` 提供，不再保留教师端本地
+`ImageController`。图片资源的学生归属授权仍需统一设计，见
+[PD-002](../../../../../docs/pending-decisions.md#pd-002-图片资源授权与学生归属边界)。
 
 ## 前端结构
 
@@ -72,32 +68,29 @@ teacher_portal 仍保留本地 `backend/TeacherWebApi/Controllers/ImageControlle
 - [ReviewAction](../MistakeReview/ReviewAction/01-FEATURE.md) — 审核操作
 - [ReviewDetail](../MistakeReview/ReviewDetail/01-FEATURE.md) — 审核详情
 
-> 注意：上述子模块文档中的 `backend/Controllers/MistakeController.cs` 引用已过期，实际端点实现在共享库 `MistakeReviewController.cs`（详见 [common 共享库文档](../../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md)）。子模块文档保留的是教师侧 BFF 数据流与前端设计说明。
+> 注意：上述子模块文档中的 `backend/Controllers/MistakeController.cs` 引用已过期，实际端点实现在共享库 `MistakeReviewController.cs`（详见 [common 共享库文档](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md)）。子模块文档保留的是教师侧 BFF 数据流与前端设计说明。
 
 ## 引用关系
 
 | Portal | 引用共享库 | 自有 Controller |
 |--------|-----------|----------------|
-| teacher_portal | MistakeReviewBff.Shared | AuthController, TeacherController, AdminController, StudentController, EnumOptionsController, ImageController（待收敛） |
+| teacher_portal | MistakeReviewBff.Shared + MistakeUploadBff.Shared | AuthController, AdminController, HomeworkController, AdminHomeworkController |
 | user_portal | MistakeUploadBff.Shared | MistakeController（学生端 list/get/delete）, AuthController |
 | assistant_portal | MistakeReviewBff.Shared + MistakeUploadBff.Shared | AuthController（6 端点）, AdminController（13 端点）, EnumOptionsController |
 
 ## UT 策略
 
-共享逻辑的 UT 在 `src/ruoyu.common/test/` 下对应 Tests 项目中保留一份，teacher_portal 不重复写共享逻辑 UT。详见 [UT 策略](../../../../../ruoyu.common/docs/bff-shared/UT-Strategy.md)。
+共享逻辑的 UT 在 `src/ruoyu.common/test/` 下对应 Tests 项目中保留一份，teacher_portal 不重复写共享逻辑 UT。详见 [UT 策略](../../../../ruoyu.common/docs/bff-shared/UT-Strategy.md)。
 
 ### 教师侧本地 UT 范围
 
 | 对象 | 范围 |
 |------|------|
 | AuthController | SMS 登录 / SSO 回调 / GetCurrentUser / CheckTeacher |
-| TeacherController | 教师管理 |
 | AdminController | Admin API |
-| StudentController | SetDefaultStudent |
-| EnumOptionsController | 枚举选项 |
-| TeacherSubjectResolver | ISubjectResolver 实现 |
+| HomeworkController / AdminHomeworkController | Homework HTTP 代理与身份注入 |
+| TeacherSubjectResolver | `ISubjectResolver` 实现 |
 | TeacherDbService | teacher_subjects 等数据访问 |
-| ImageController | 待收敛，UT 暂保留本地 |
 
 ### 共享库 UT 范围（在 common/test 下）
 
@@ -111,5 +104,5 @@ teacher_portal 仍保留本地 `backend/TeacherWebApi/Controllers/ImageControlle
 - [x] teacher_portal 重构（移除 MistakeController，引用 MistakeReviewBff.Shared）
 - [x] TeacherSubjectResolver 实现（查 teacher_subjects 表）
 - [x] overview/Design.md 同步共享库依赖关系
-- [ ] ImageController 收敛到共享库（待办，见 HumanReview HR-03）
+- [x] ImageController 收敛到 MistakeUploadBff.Shared
 - [ ] MistakeReview 子模块文档中 MistakeController.cs 引用清理（待办）

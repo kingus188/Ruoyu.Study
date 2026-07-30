@@ -54,12 +54,13 @@
 - 跨上下文决策写入 `docs/adr/`，上下文内部决策写入该上下文的 `docs/adr/`。
 - 仓库正确性不得依赖个人环境是否安装某个 Skill。
 
-## 6. Legacy Review Files
+## 6. Pending Decisions
 
-- 现有各项目 `docs/HumanReview.md` 属于待迁移的历史机制。
-- 阶段三前不得新建 `HumanReview.md`，也不得把普通执行结果写入其中。
-- 未批复事项只阻塞其明确影响的范围，不冻结无关任务。
-- 本轮不处理的历史事项不得被误写为已解决。
+- 不得创建或恢复分散的 `HumanReview.md`。
+- 仓库级尚未做出的决定只写入 `docs/pending-decisions.md`。
+- 待决事项只阻塞文件中声明的范围，不冻结无关任务。
+- 决定形成后迁入 ADR、CONTEXT、能力文档或实施 Issue，并从 pending 文件移除。
+- 完成记录、测试结果、普通缺陷和代码卫生建议不得写入 pending 文件。
 
 ## 7. Coding
 

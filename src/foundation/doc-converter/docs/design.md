@@ -226,4 +226,4 @@ doclibrary (5012) ──HTTP──► doc-converter (5050)
 
 - 本档是 doc-converter 的唯一事实源
 - API 变更、配置变更、架构变更必须先更新本档
-- 不写 HumanReview.md（本服务无业务逻辑，不涉及人工审核事项）
+- 未决架构取舍按仓库规则进入 `docs/pending-decisions.md`，不在服务内创建人工审核留存文件

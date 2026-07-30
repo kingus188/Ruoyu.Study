@@ -14,7 +14,7 @@
 | **ruoyu.mistake** | 微服务 | 审核流程、OSS 迁移一致性、process_log 迁移验证 | `src/services/ruoyu.mistake/docs/modules/` |
 | **ruoyu.homework** | 微服务 | 作业 CRUD、Subject 过滤 | `src/services/ruoyu.homework/docs/modules/` |
 | **ruoyu.questionBank** | 微服务 | Search/KnowledgeService 循环依赖检测 | `src/services/ruoyu.questionBank/docs/modules/` |
-| **ruoyu.vocabulary** | 微服务 | **仅 GetWordsAsync 外的其余接口**（HR-01 标注：未实现，不测试） | `src/services/ruoyu.vocabulary/docs/modules/` |
+| **ruoyu.vocabulary** | 微服务 | HTTP 端点与 Vocabulary Book 词汇查询 | `src/services/ruoyu.vocabulary/docs/` |
 | **ruoyu.doclibrary** | 微服务 | 文档上传/下载/转换 | `src/services/ruoyu.doclibrary/docs/modules/` |
 | **QuantumZhou.Identity** | 身份服务 | 鉴权/JWT/用户注册 | `src/services/QuantumZhou.Identity/docs/` |
 | **门户 BFF** (3) | 前端代理 | 端到端 HTTP 请求 | `src/user_portal/`, `src/teacher_portal/`, `src/admin_portal/` |
@@ -47,35 +47,32 @@
 
 **ruoyu.student**
 - 文件去重流程：上传相同文件哈希时返回已有记录，不重复存储
-- ⚠️ 已知限制（HR-02 B）：测试不使用大文件（> 50MB），避开 stream.ReadAsync 的边界
-- ⚠️ 已知行为（HR-03 B）：下载失败时"哈希存在但文件不存在"属预期，不作为 bug
+- ⚠️ 临时测试限制：测试不使用大文件（> 50MB），当前 fallback 哈希读取使用单次 `ReadAsync`
+- ⚠️ 已知行为：创建退回记录时 OSS 下载失败会写入随机占位哈希；该场景必须标记为 KNOWN，不能据此声称文件存在
 
 **ruoyu.mistake**
-- ✅ HR-01 A（已批复纳入测试）：部署后**自动验证** `process_log` 表 `student_id` 列存在、EF Core 迁移记录与表结构一致
+- 部署后必须验证 `process_log.student_id` 列存在，且 EF Core 迁移记录与表结构一致
 - 审核通过/驳回流程：OSS 文件迁移完成后，DB 状态同步变为 Reviewed
 
 **ruoyu.vocabulary**
-- ⚠️ **Vocabulary.GetWordsAsync 不在自动测试范围**（HR-01 标注：逻辑未实现，返回空列表）
-- gRPC 错误场景测试需设容差（HR-03 B）：异常统一包装为 Internal 属已知行为，不作为 bug
+- Vocabulary Book 词汇查询必须覆盖正常、空词书和不存在词书场景
+- HTTP 错误响应必须按当前 `VocabularyExceptionMiddleware` 契约断言，不再沿用旧 gRPC 容差
 
 **ruoyu.homework**
-- 作业创建/更新：Subject 字段设为 0 不会出现异常（当前业务无清零需求，HR-04 C）
+- 作业创建、更新、提交和周期性打卡按 Homework 正式规格断言，不设置历史人工审核豁免
 
 ---
 
-## 已批复的 Known Issues（不作为失败项）
+## 明确的临时测试限制
 
-以下 HumanReview 已批复项在自动测试中视为 **Known Issue**，遇到对应行为时不作为失败报告：
+只有当前代码可复现且在下表明确列出的限制可以标记为 **KNOWN**：
 
-| 编号 | 服务 | 测试影响 | 测试应对 |
-|------|------|---------|---------|
-| HR-02 B | student | 大文件去重可能有静默错误 | 测试文件大小 < 50MB |
-| HR-03 B | student | 下载失败时伪造哈希 | 不把"哈希存在文件不存在"当 bug |
-| HR-01 C | vocabulary | GetWordsAsync 未实现 | **不测该接口** |
-| HR-03 B | vocabulary | gRPC 吞没异常类型 | 错误场景设容差，不检查精确 gRPC status code |
-| 其余 40 项 C | 全部 | 代码卫生/性能/规范类 | 不影响功能正确性，均不纳入失败判断 |
+| 服务 | 测试影响 | 临时应对 | 退出条件 |
+|------|---------|---------|---------|
+| student | fallback 哈希读取对大流可能不完整 | 测试文件大小 < 50MB，并在报告中标记未覆盖大流 | 改为完整流读取并增加边界测试 |
+| student | 退回记录下载失败时使用随机占位哈希 | 断言并报告该已知行为，不把占位哈希解释为文件存在 | 明确失败状态或重试模型并更新规格 |
 
-> 自动测试遇到上述 Known Issues 时，应在报告中标记为 **⚠️ KNOWN**，而非 **❌ FAIL**。
+不得使用“历史已批复”或“其余问题”作为宽泛豁免。未列入上表且违反正式契约的行为必须报告为失败。
 
 ---
 
@@ -108,8 +105,8 @@
 1. ✅ 所有 7 个微服务 + Identity 服务**成功启动并进入 running 状态**
 2. ✅ Consol 服务注册成功（所有服务能在 Consul 发现彼此）
 3. ✅ 各服务核心 gRPC/HTTP 接口**冒烟用例**通过
-4. ✅ ruoyu.mistake HR-01 A：process_log 迁移验证通过
-5. ✅ 未产生**未在 Known Issues 列表中**的 FAIL 级异常
+4. ✅ `process_log.student_id` 与迁移记录一致
+5. ✅ 未产生**未在明确临时限制中**的 FAIL 级异常
 
 ---
 

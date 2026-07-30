@@ -20,7 +20,7 @@ model: inherit
 - 默认不修改业务实现；若测试暴露实现缺陷，报告证据并等待修复范围。
 - 单纯增加已有行为的测试覆盖，不要求修改功能文档。
 - 测试表达了新的行为契约时，按 documentation policy 同步权威文档。
-- 不从历史 `HumanReview.md` 自动扩大任务范围。
+- 不从 `docs/pending-decisions.md` 自动扩大任务范围；待决事项只阻塞其声明范围。
 
 ## 输出
 
