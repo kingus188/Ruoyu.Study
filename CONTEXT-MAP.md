@@ -1,0 +1,51 @@
+# Context Map
+
+Ruoyu.Study 包含多个 bounded context。上下文由领域语言和数据主责划分，不与微服务或 Portal 数量机械对应。
+
+## Contexts
+
+- [Identity and Access](./src/services/QuantumZhou.Identity/CONTEXT.md) — 定义认证账户、凭据、令牌和应用注册。
+- [Teaching Staff](./docs/contexts/teaching-staff/CONTEXT.md) — 定义教师、助教、教职身份和学科分配；代码分布在 `src/teacher_portal/` 与 `src/assistant_portal/`。
+- [Learner](./src/services/ruoyu.student/CONTEXT.md) — 定义学生档案、账户映射、开放学科和学习图片采集。
+- [Mistake Learning](./src/services/ruoyu.mistake/CONTEXT.md) — 定义学习者错题、审核、练习和错因。
+- [Homework](./src/services/ruoyu.homework/CONTEXT.md) — 定义作业布置、提交、评审和周期性打卡。
+- [Question Catalog](./src/services/ruoyu.questionBank/CONTEXT.md) — 定义可复用题目、题目内容、知识点和标签。
+- [Vocabulary Catalog](./src/services/ruoyu.vocabulary/CONTEXT.md) — 定义词条、词书和词义。
+- [Document Library](./src/services/ruoyu.doclibrary/CONTEXT.md) — 定义文档文件、解析结果、内容块和解析图片。
+- [Storage Audit](./src/admin_portal/CONTEXT.md) — 定义存储审计运行、审计记录、孤儿对象和处置结果。
+
+## Relationships
+
+- **Teaching Staff → Identity and Access**：Teaching Staff 提供 Teacher 或 Assistant 业务身份事实；Identity and Access 将认证结果与业务身份声明组合。
+- **Learner → Identity and Access**：Learner 通过 Account Mapping 将认证账户与 Student 关联。
+- **Learner → Mistake Learning**：Learner 提供 Student、Source Upload 和已分类学习图片；Mistake Learning 独立拥有审核与练习生命周期。
+- **Learner → Homework**：Learner 提供 Student 和学习图片采集结果；Homework 独立拥有布置、提交和评分生命周期。
+- **Teaching Staff → Learner**：Staff Membership 决定教职人员身份；Learner 仍独立拥有 Student。
+- **Teaching Staff → Mistake Learning**：Staff 以 reviewer 身份审核 Mistake Item，不取得其所有权。
+- **Teaching Staff → Homework**：Teacher 布置和评审 Homework；Staff Membership 与 Homework 数据保持分离。
+- **Storage Audit → Learner / Mistake Learning**：Storage Audit 汇总业务引用以识别 Orphan Object，不改写业务主数据。
+- **Question Catalog 与 Mistake Learning**：当前没有直接集成；Question 是可复用内容，Mistake Item 是学习者特定记录。
+- **Document Library 与 Question Catalog**：当前没有已实施的导入契约，不建立规划依赖。
+- **Vocabulary Catalog 与其他学习上下文**：当前只共享 Subject、Grade 等有限语言，不共享业务生命周期。
+
+## Shared Language
+
+`ruoyu.common` 提供有限 Shared Kernel：
+
+- **Subject**：学习内容所属学科。
+- **Grade**：学习者或学习内容所属年级。
+- **Actor Role**：认证声明中的业务角色名称。
+- **Classification**：学习图片被分发到 Mistake Learning 或 Homework 的类别。
+
+Shared Kernel 不拥有各上下文的状态机、实体生命周期或数据主责。
+
+## Adapters and Infrastructure
+
+- User Portal 是无业务数据主责的学生端 BFF。
+- Teacher Portal 与 Assistant Portal 除 Teaching Staff 之外的能力属于 BFF 适配。
+- Admin Portal 除 Storage Audit 之外的能力属于管理适配。
+- `ruoyu.common`、`doc-converter`、对象存储、搜索、缓存、服务发现和 AI Provider 不是领域上下文。
+
+## Decisions
+
+- [ADR-0001：按领域语言划分 bounded context](./docs/adr/0001-bounded-context-boundaries.md)

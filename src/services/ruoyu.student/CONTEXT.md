@@ -1,0 +1,25 @@
+# Learner
+
+Learner 定义学生身份、学习范围和学生侧学习图片采集。它不拥有认证账户、错题或作业生命周期。
+
+## Language
+
+**Student**:
+参与学习活动并拥有学习档案的主体。
+_Avoid_: Account、User
+
+**Account Mapping**:
+Account 与 Student 之间的授权关联，使一个认证账户能够进入学生上下文。
+_Avoid_: Credential、Staff Membership
+
+**Open Subject**:
+Student 当前可参与学习活动的 Subject。
+_Avoid_: Subject Assignment、Question Tag
+
+**Upload Record**:
+Student 提交的一批学习图片及其采集生命周期，是向其他学习上下文分发内容的来源。
+_Avoid_: Mistake Item、Homework、Document File
+
+**Image Fingerprint**:
+学习图片的内容身份，用于识别同一图片在采集生命周期中的重复出现。
+_Avoid_: Image Path、Upload Record
