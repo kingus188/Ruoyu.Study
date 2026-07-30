@@ -55,14 +55,16 @@ docs/
 
 | 文件 | 作用 |
 |------|------|
-| `PROJECT.md` | 仓库结构事实索引（服务清单、技术栈、端口分配） |
-| `AGENTS.md` | Agent 执行规则（文档先行、代码为准） |
-| `.claude/rules/` | Claude Code 会话常驻规则 |
-| `.agent/rules/` | 共享规则库（编码规范、文档策略、最佳实践） |
-| `.agent/prompts/` | 任务模板（文档生成 / 执行 / 审查） |
+| `PROJECT.md` | 仓库结构事实索引 |
+| `AGENTS.md` | 跨 Agent 核心规则 |
+| `CLAUDE.md` | Claude Code 对 `AGENTS.md` 的导入入口 |
+| `.agent/rules/documentation-policy.md` | 文档权威位置与同步条件 |
+| `.agent/rules/coding-policy.md` | .NET 与 Vue/TypeScript 编码规范 |
+| `.agent/designs/` | 已批准的治理设计 |
 
 ## 维护约定
 
-1. **行为变化先改文档，后改代码**
-2. 本 `docs/` 目录的变更需在 PR 描述中说明
-3. 独立 ADR 使用全局统一编号（如 Consul ADR-001），放在 `docs/adr/`（待建）或 `docs/env/`（基础设施类）
+1. 用户可观察行为、公共契约、领域规则、数据、架构、部署和关键验证入口变化时，同步对应权威文档。
+2. 不改变行为的内部重构、格式整理和单纯测试补充不强制制造文档变化。
+3. 本 `docs/` 目录的变更需在 PR 描述中说明。
+4. 跨服务 ADR 的正式路由在文档治理阶段二建立；此前不要新增平行 ADR 目录。

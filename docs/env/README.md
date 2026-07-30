@@ -29,5 +29,6 @@
 
 ## 相关规则
 
-- `.agent/rules/30-backend-routing.md` — 后端任务路由（涉及 Program.cs 配置改造时参考）
-- `.agent/rules/docs-structure-policy.md` — 文档结构约定
+- `AGENTS.md` — 仓库级执行与验证契约
+- `.agent/rules/documentation-policy.md` — 文档权威位置与同步条件
+- `.agent/rules/coding-policy.md` — 后端、前端与依赖约束
