@@ -73,14 +73,11 @@
 - 适用于 `*.vue`、`*.ts`、`*.tsx`、`*.js`、`*.jsx`、`*.css`、`*.scss`、`*.html` 及前端配置文件。
 - 当任务涉及前端代码时，agent 必须先读本部分，再读目标项目的 `frontend/docs/frontend-spec.md`。
 
-## 9. 技术栈总览
+## 9. 项目识别
 
-| 前端项目 | 框架 | UI 库 | HTTP | 构建 |
-|----------|------|-------|------|------|
-| admin_portal | Vue 3 + TS | Element Plus | Axios | Vite |
-| teacher_portal | Vue 3 + TS | 纯手写 CSS | 原生 fetch | Vite |
-| user_portal | Vue 3 + TS | — | — | Vite |
-| QuantumZhou.Identity | Vue 3 + TS | — | — | Vite |
+- 前端项目清单、目录和职责以 `PROJECT.md` 为准，不在本文件复制。
+- 修改前先读目标项目的 `frontend/docs/frontend-spec.md` 或 `admin_frontend/docs/frontend-spec.md`。
+- 若项目缺少前端 spec，以实际 `package.json`、Vite 配置和现有组件为准，并报告文档缺口。
 
 ## 10. 编码约定
 

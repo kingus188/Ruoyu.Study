@@ -1,15 +1,21 @@
-# .agent 目录说明
+# Agent Configuration
 
-- `prompts/`：按任务类型拆分的工作流参考模板（agent 自动按路由读取，用户无需复制粘贴）
-  - `doc-generation-prompt.md` — 文档生成/整理/重构
-  - `agent-execution-prompt.md` — 基于 docs 的功能落地/修复/审计
-  - `general-change-execution-prompt.md` — 基于 bug/需求/日志的通用变更
-  - `code-review-prompt.md` — 代码审查/架构审计/安全审查
-  - `test-enhancement-prompt.md` — 测试补充/覆盖率提升
-- `rules/`：共享规则
-  - `docs-structure-policy.md` — 仓库级共享 docs 结构规则
-  - `execution-baseline-policy.md` — 跨场景执行基线
-  - `human-review-file-policy.md` — 人工审核文件规则
-  - `coding-policy.md` — .NET 编码规范
-- `skills/`：agent 技能素材（预留）
-- 运行时路由规则：`.claude/rules/10-docs-routing.md`、`.claude/rules/30-backend-routing.md`、`.claude/rules/40-frontend-routing.md`、`.trae/rules/10-docs-routing.md`、`.trae/rules/30-backend-routing.md`、`.trae/rules/40-frontend-routing.md`
+`AGENTS.md` 是跨 Agent 核心规则的唯一权威入口。
+
+## Shared policies
+
+- `rules/documentation-policy.md`：文档权威位置、同步条件和过渡规则。
+- `rules/coding-policy.md`：.NET 与 Vue/TypeScript 编码规范。
+
+## Design records
+
+- `designs/`：已批准的 Agent 与仓库治理设计。
+- `plans/`：待执行的阶段性计划；执行完成后按计划清理。
+
+## Runtime adapters
+
+- Claude Code：根目录 `CLAUDE.md` 导入 `AGENTS.md`。
+- Trae：`.trae/rules/00-baseline.md` 指向 `AGENTS.md`。
+- Codex：直接读取 `AGENTS.md`。
+
+通用设计、调试、测试、审查和验证工作流由用户指令与当前环境可用 Skill 提供，不在本目录维护重复 Prompt。
