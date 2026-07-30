@@ -1,6 +1,6 @@
 # Ruoyu.Study 阶段二领域上下文与 ADR 路由设计
 
-- **状态**：草案，待领域边界确认
+- **状态**：已接受并实施
 - **日期**：2026-07-30
 - **范围**：`CONTEXT-MAP.md`、领域术语文件、跨上下文关系和 ADR 落点
 - **前置设计**：[文档治理重构设计](./2026-07-30-documentation-governance.md)
@@ -64,7 +64,7 @@
 5. `CONTEXT-MAP.md` 记录上下文、代码位置和语义关系，不复制完整通信矩阵。
 6. 关系描述使用业务语义；协议与端口继续由 `PROJECT.md` 和集成文档维护。
 
-## 4. 候选上下文
+## 4. 已确认上下文
 
 ### 4.1 Identity and Access
 
@@ -173,7 +173,7 @@ Admin Portal 的其他管理 API 是适配/编排层，不因此成为独立领�
 
 ## 7. 文件布局
 
-阶段二批准后创建：
+阶段二已创建：
 
 ```text
 CONTEXT-MAP.md
@@ -279,7 +279,7 @@ docs/contexts/teaching-staff/adr/NNNN-slug.md
 - 旧 ADR 被实质修改时，迁入对应 `docs/adr/` 并同步引用。
 - 不满足当前 ADR 门槛的历史文件在触及时改为 design 文档，不做机械迁移。
 
-阶段二批准后，首个跨上下文 ADR 为：
+阶段二已创建首个跨上下文 ADR：
 
 ```text
 docs/adr/0001-bounded-context-boundaries.md
@@ -289,7 +289,7 @@ docs/adr/0001-bounded-context-boundaries.md
 
 ## 10. 规则更新
 
-阶段二实施时同步：
+阶段二已同步：
 
 - `AGENTS.md`：领域或架构任务先读 `CONTEXT-MAP.md`；进入上下文后读对应 `CONTEXT.md`。
 - `.agent/rules/documentation-policy.md`：加入 CONTEXT 与 ADR 权威路由。
@@ -329,16 +329,16 @@ docs/adr/0001-bounded-context-boundaries.md
 - `grill-with-docs` 能从地图定位目标上下文，且不会自动创建仓库根单一 `CONTEXT.md`。
 - 阶段二提交不包含 `src/**/*.cs`、前端代码、配置或业务数据变更。
 
-## 14. 待确认边界
+## 14. 已确认边界
 
 ### 决策 A：Teaching Staff
 
-**推荐**：Teacher 与 Assistant 是同一 Teaching Staff 上下文中的两种 Membership。
+**已确认**：Teacher 与 Assistant 是同一 Teaching Staff 上下文中的两种 Membership。
 
 选择拆分为两个上下文的条件：二者出现不同术语、不同生命周期或不再共享 Subject Assignment 与互斥规则。
 
 ### 决策 B：Learner
 
-**推荐**：Student Profile 与学习图片 Intake 暂时保留在同一 Learner 上下文。
+**已确认**：Student Profile 与学习图片 Intake 暂时保留在同一 Learner 上下文。
 
 选择拆分 Learning Intake 的条件：出现非 Student 主体上传、独立于 Student 生命周期的采集规则，或多个业务上下文直接管理 Intake 生命周期。
