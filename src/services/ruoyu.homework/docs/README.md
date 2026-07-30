@@ -1,0 +1,15 @@
+# ruoyu.homework 文档
+
+ruoyu.homework 负责作业布置、学生提交、教师评审和周期性打卡。
+
+## 入口
+
+| 入口 | 用途 |
+|------|------|
+| [领域语言](../CONTEXT.md) | Homework 上下文术语 |
+| [overview/](./overview/README.md) | 服务总览与历史 ADR |
+| [Homework 能力](./modules/Homework/01-FEATURE.md) | 作业与周期性打卡功能入口 |
+| [homework](./database/tables/homework.md) | 作业主数据 |
+| [homework_detail](./database/tables/homework_detail.md) | 普通作业提交明细 |
+| [homework_daily_submission](./database/tables/homework_daily_submission.md) | 周期性打卡每日提交 |
+| [development/](./development/README.md) | 部署、错误处理和测试入口 |
