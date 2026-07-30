@@ -58,17 +58,19 @@ teacher_portal 除引用 `MistakeReviewBff.Shared` 共享库外，仍保留以�
 
 ## 详细功能文档
 
-教师侧各端点的详细功能/规格/设计/任务/测试/约定见 [MistakeReview/](../MistakeReview/) 目录：
+教师侧各端点的能力文档见 [MistakeReview/](../MistakeReview/) 目录：
 
-- [AddMistakeItem](../MistakeReview/AddMistakeItem/01-FEATURE.md) — 手动补录错题
-- [CompleteReview](../MistakeReview/CompleteReview/01-FEATURE.md) — 完成审核
+- [AddMistakeItem](../MistakeReview/AddMistakeItem.md) — 手动补录错题
 - [MistakeList](../MistakeReview/MistakeList/01-FEATURE.md) — 错题列表
 - [PendingReview](../MistakeReview/PendingReview/01-FEATURE.md) — 待审核列表
-- [ReturnMistake](../MistakeReview/ReturnMistake/01-FEATURE.md) — 退回错题
+- [ReturnMistake](../MistakeReview/ReturnMistake.md) — 退回错题
 - [ReviewAction](../MistakeReview/ReviewAction/01-FEATURE.md) — 审核操作
 - [ReviewDetail](../MistakeReview/ReviewDetail/01-FEATURE.md) — 审核详情
 
-> 注意：上述子模块文档中的 `backend/Controllers/MistakeController.cs` 引用已过期，实际端点实现在共享库 `MistakeReviewController.cs`（详见 [common 共享库文档](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md)）。子模块文档保留的是教师侧 BFF 数据流与前端设计说明。
+`AddMistakeItem` 和 `ReturnMistake` 已收敛为单能力文档。其余历史六件套中对
+`backend/Controllers/MistakeController.cs` 的引用已过期，当前端点实现在共享库
+`MistakeReviewController.cs`；这些文档在被实质修改时再按仓库规则收敛。共享实现见
+[common 共享库文档](../../../../ruoyu.common/docs/bff-shared/MistakeReviewBff.md)。
 
 ## 引用关系
 
@@ -105,4 +107,4 @@ teacher_portal 除引用 `MistakeReviewBff.Shared` 共享库外，仍保留以�
 - [x] TeacherSubjectResolver 实现（查 teacher_subjects 表）
 - [x] overview/Design.md 同步共享库依赖关系
 - [x] ImageController 收敛到 MistakeUploadBff.Shared
-- [ ] MistakeReview 子模块文档中 MistakeController.cs 引用清理（待办）
+- [ ] 其余 MistakeReview 历史六件套在触及时清理过期的 MistakeController.cs 引用

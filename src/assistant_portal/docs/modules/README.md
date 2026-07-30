@@ -6,8 +6,8 @@
 
 | 模块 | 路径 | 状态 |
 |------|------|------|
-| Auth | `Auth/`（待补充六件套） | 已实现（AuthController 6 端点） |
-| Admin | `Admin/`（待补充六件套） | 已实现（AdminController 13 端点） |
+| Auth | `Auth/`（待补充能力文档） | 已实现（AuthController 6 端点） |
+| Admin | `Admin/`（待补充能力文档） | 已实现（AdminController 13 端点） |
 | Mistake | [Mistake/](./Mistake/README.md) | 已实现（含本轮 P0/P1 修复） |
 | Document | `Document/` | 待实现 |
 | QuestionBank | `QuestionBank/` | 待实现 |
