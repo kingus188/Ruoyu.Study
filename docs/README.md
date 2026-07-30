@@ -8,6 +8,11 @@
 ```
 docs/
 ├── README.md          ← 当前文件（入口）
+├── adr/               → 跨上下文架构决策
+│   └── 0001-bounded-context-boundaries.md
+├── contexts/          → 跨多个部署单元的上下文术语
+│   └── teaching-staff/
+│       └── CONTEXT.md
 ├── env/               → 环境 / 基础设施 / 部署相关
 │   ├── README.md
 │   └── consul.md      → Consul 服务发现 + 配置中心集成方案
@@ -35,6 +40,19 @@ docs/
 | **平台级** | `docs/` | 跨服务决策（ADR）、基础设施约定、全局集成规范 |
 | **子项目级** | `<service>/docs/` | 模块内部设计、API 契约、数据模型、单元测试 |
 
+## 领域上下文与决策
+
+| 入口 | 作用 |
+|------|------|
+| [`CONTEXT-MAP.md`](../CONTEXT-MAP.md) | bounded context、语义关系、Shared Kernel 与适配层索引 |
+| [`docs/contexts/`](./contexts/) | 跨多个部署单元的上下文术语；当前为 Teaching Staff |
+| [`docs/adr/`](./adr/) | 跨上下文边界、数据主责和集成模式决策 |
+| `<context>/CONTEXT.md` | 单个上下文的领域术语 |
+| `<context>/docs/adr/` | 单个上下文内部的架构决策 |
+
+仓库是多上下文模型，不创建根 `CONTEXT.md`。Context 与 ADR 的详细路由见
+`.agent/rules/documentation-policy.md`。
+
 ## 子项目文档入口速查
 
 | 子项目 | 文档入口 |
@@ -56,6 +74,7 @@ docs/
 | 文件 | 作用 |
 |------|------|
 | `PROJECT.md` | 仓库结构事实索引 |
+| `CONTEXT-MAP.md` | 领域上下文、术语入口和关系索引 |
 | `AGENTS.md` | 跨 Agent 核心规则 |
 | `CLAUDE.md` | Claude Code 对 `AGENTS.md` 的导入入口 |
 | `.agent/rules/documentation-policy.md` | 文档权威位置与同步条件 |
@@ -67,4 +86,5 @@ docs/
 1. 用户可观察行为、公共契约、领域规则、数据、架构、部署和关键验证入口变化时，同步对应权威文档。
 2. 不改变行为的内部重构、格式整理和单纯测试补充不强制制造文档变化。
 3. 本 `docs/` 目录的变更需在 PR 描述中说明。
-4. 跨服务 ADR 的正式路由在文档治理阶段二建立；此前不要新增平行 ADR 目录。
+4. 跨上下文 ADR 写入 `docs/adr/`，上下文内部 ADR 写入目标上下文的 `docs/adr/`。
+5. 现有 `docs/overview/ADR-*.md` 触及时迁移，不进行批量移动。

@@ -9,6 +9,10 @@
 | 内容 | 权威位置 |
 |---|---|
 | 项目清单、职责、依赖、端口、基础设施 | `PROJECT.md` |
+| 领域上下文和上下文关系 | `CONTEXT-MAP.md` |
+| 上下文术语 | 地图指向的 `<context>/CONTEXT.md` |
+| 跨上下文架构决策 | `docs/adr/` |
+| 上下文内部架构决策 | `<context>/docs/adr/` |
 | 平台级跨服务事实 | `docs/` |
 | 服务边界和关键流程 | `<project>/docs/overview/` |
 | 内部能力和行为契约 | `<project>/docs/modules/` |
@@ -17,14 +21,15 @@
 | 运行、调试和验证入口 | `<project>/docs/development/` |
 | 当前实现事实 | 代码、测试、配置和脚本 |
 
-阶段二将补充 `CONTEXT-MAP.md`、`CONTEXT.md` 和 ADR 的权威位置；阶段二完成前不得自动创建仓库根 `CONTEXT.md`。
+Ruoyu.Study 是多上下文仓库。不得创建仓库根单一 `CONTEXT.md`；Teaching Staff 跨两个 Portal，其术语文件位于 `docs/contexts/teaching-staff/CONTEXT.md`。
 
 ## 3. Read Order
 
 1. 读 `PROJECT.md` 确认目标项目和依赖。
-2. 从目标项目 `docs/README.md` 进入。
-3. 按内容类型进入 overview、modules、Integration、database 或 development。
-4. 读取代码、测试、配置和脚本核对当前实现。
+2. 涉及领域术语、业务边界或架构决策时，从 `CONTEXT-MAP.md` 定位上下文并读取目标 `CONTEXT.md`。
+3. 从目标项目 `docs/README.md` 进入。
+4. 按内容类型进入 overview、modules、Integration、database、development 或 ADR。
+5. 读取代码、测试、配置和脚本核对当前实现。
 
 入口缺失时应报告并按实际目录定位，不得假设文件存在。
 
@@ -49,17 +54,28 @@
 - 长期任务状态不写入稳定事实文档。
 - 具体测试用例由测试代码负责，文档只记录验证策略和命令。
 - 通用约定提升到模块、项目或仓库级，不在每个功能点复制。
+- `CONTEXT.md` 只定义领域术语，不写端口、协议、数据库、框架、API、任务或完成状态。
 
 现有六件套只在后续阶段或触及时迁移，本阶段不得批量改写。
 
-## 6. Legacy HumanReview
+## 6. Context and ADR Routing
+
+- `CONTEXT-MAP.md` 只记录上下文、代码位置、语义关系、有限 Shared Kernel 和适配层定位。
+- 术语解决后立即写入目标 `CONTEXT.md`；每个术语使用一至两句定义，必要时用 `_Avoid_` 排除混淆词。
+- 跨上下文边界、数据主责和集成模式决策写入 `docs/adr/NNNN-slug.md`。
+- 上下文内部决策写入 `<context>/docs/adr/NNNN-slug.md`；Teaching Staff 使用 `docs/contexts/teaching-staff/adr/`。
+- 每个 ADR 目录独立使用四位顺序号，新建前扫描该目录的最大编号。
+- 只有难以逆转、缺少解释会令人意外、且存在真实方案取舍的决定才创建 ADR。
+- 现有 `docs/overview/ADR-*.md` 保持原位；被实质修改时再迁入新路由并同步引用。
+
+## 7. Legacy HumanReview
 
 - 现有 `docs/HumanReview.md` 属于待迁移历史文件。
 - 不得新建 HumanReview，不得把完成记录、测试结果或执行总结写入其中。
 - 空批复只阻塞该事项明确影响的范围。
 - 在阶段三前，不得批量删除或改写现有 HumanReview。
 
-## 7. Change Safety
+## 8. Change Safety
 
 - 文档修改必须基于仓库证据，不得把推断写成事实。
 - 不得覆盖无关用户修改。

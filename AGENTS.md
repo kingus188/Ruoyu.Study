@@ -5,6 +5,7 @@
 - 用户当前请求优先于仓库默认工作流。
 - `AGENTS.md` 是跨 Agent 的仓库级核心规则。
 - `PROJECT.md` 是项目清单、职责、依赖、端口和基础设施的权威索引。
+- `CONTEXT-MAP.md` 是领域上下文、术语入口和上下文关系的权威索引。
 - `.agent/rules/documentation-policy.md` 定义文档落点与同步条件。
 - `.agent/rules/coding-policy.md` 定义 .NET 与 Vue/TypeScript 编码约束。
 - 不在多个规则文件中复制容易变化的项目清单或技术栈事实。
@@ -12,9 +13,10 @@
 ## 2. Read Before Change
 
 1. 先读 `PROJECT.md`，确认目标项目、职责和依赖。
-2. 再读目标项目的 `docs/README.md`；若入口缺失，按实际目录定位文档并报告缺口，不得编造入口。
-3. 按任务读取相关 overview、module、integration、database 或 development 文档。
-4. 最后读取代码、测试、配置和脚本，再修改文件。
+2. 涉及领域术语、业务边界或架构决策时，读 `CONTEXT-MAP.md` 和目标上下文的 `CONTEXT.md`。
+3. 再读目标项目的 `docs/README.md`；若入口缺失，按实际目录定位文档并报告缺口，不得编造入口。
+4. 按任务读取相关 overview、module、integration、database、development 或 ADR。
+5. 最后读取代码、测试、配置和脚本，再修改文件。
 
 ## 3. Truth Model
 
@@ -48,7 +50,8 @@
 
 - `grill-with-docs` 仅在用户显式调用时使用，适合跨服务设计、术语冲突、多方案取舍和难以逆转的决策。
 - 明确缺陷、机械重构、测试补充和只读审查不强制使用 Grill。
-- 在阶段二建立 `CONTEXT-MAP.md` 前，不得让 Grill 自动创建仓库根 `CONTEXT.md`；术语和决策先写入现有权威文档或等待用户指定落点。
+- 使用 Grill 时先从 `CONTEXT-MAP.md` 定位上下文；术语写入目标 `CONTEXT.md`，不得创建仓库根单一 `CONTEXT.md`。
+- 跨上下文决策写入 `docs/adr/`，上下文内部决策写入该上下文的 `docs/adr/`。
 - 仓库正确性不得依赖个人环境是否安装某个 Skill。
 
 ## 6. Legacy Review Files
@@ -99,6 +102,8 @@
 ## 10. Project Navigation
 
 - 仓库结构和服务通信关系：`PROJECT.md`
+- 领域上下文和术语入口：`CONTEXT-MAP.md`
+- 跨上下文决策：`docs/adr/`
 - 平台级文档入口：`docs/README.md`
 - 子项目内部文档入口：`<project>/docs/README.md`
 - 集成测试入口：`tests/integration/docs/README.md`

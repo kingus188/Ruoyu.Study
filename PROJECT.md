@@ -241,4 +241,4 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，包含 7 个�
 |------|------|
 | `script/` | 脚本集合：Docker 构建脚本（build-script/）、基础设施启动脚本（env-script/）、仓库克隆与同步脚本 |
 | `tests/integration/` | E2E 测试、Mock 服务、测试脚本与 fixtures |
-| `.agent/` | Agent 共享规则、提示词模板（项目无关） |
+| `.agent/` | Agent 共享 policy、治理设计与阶段性计划 |
