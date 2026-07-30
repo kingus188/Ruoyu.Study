@@ -5,6 +5,7 @@ using Ruoyu.Study.Consul.Shared;
 using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Ruoyu.Study.PortalAuthBff.Shared.Services;
+using WebApi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -82,9 +83,8 @@ builder.Services.AddHttpClient("TeacherPortal", (sp, client) =>
     client.Timeout = TimeSpan.FromSeconds(3);
 });
 
-// ========== Homework BFF 透传（5009） ==========
-// BFF 是唯一鉴权边界：controller [Authorize] 拦截未认证请求，不透传 JWT 给 homework 服务。
-// homework 服务信任 BFF，不做鉴权。studentId 由前端 body/query 传递。
+// Homework BFF forwarding to port 5009.
+// The BFF is the authorization boundary and does not forward user JWTs to Homework.
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient("HomeworkService", client =>
 {
@@ -92,6 +92,8 @@ builder.Services.AddHttpClient("HomeworkService", client =>
     client.DefaultRequestHeaders.Add("Accept", "application/json");
 });
 builder.Services.AddScoped<WebApi.Services.HomeworkProxyService>();
+// Verify that client-selected studentId values belong to the authenticated account.
+builder.Services.AddScoped<StudentAuthorizationService>();
 
 builder.Services.Configure<FormOptions>(options =>
 {

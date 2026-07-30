@@ -15,9 +15,16 @@ public interface IHomeworkRepository
         string studentId, int subject, int status, int page, int size);
 
     /// <summary>
-    /// 查找同一任务批次的所有 sibling homework 行（PeriodicCheckIn 多态扩展，ADR-002 D1）。
-    /// 批次定位：teacher_id + title + start_date + period_days 相同即为同批次。
-    /// 用于 GetStudentsProgressAsync 聚合全部学生进度。
+    /// Finds every Homework row in the same PeriodicCheckIn batch.
+    /// BatchId is preferred; legacy rows use
+    /// (teacher_id, title, subject, start_date, period_days).
     /// </summary>
-    Task<List<HomeworkModel>> GetSiblingsByTaskConfigAsync(HomeworkModel homework);
+    Task<List<HomeworkModel>> GetSiblingsByBatchAsync(HomeworkModel homework);
+
+    /// <summary>
+    /// Lists PeriodicCheckIn batches for a teacher with filtering and pagination.
+    /// A batch represents one assignment request rather than one student row.
+    /// </summary>
+    Task<(List<PeriodicBatchSummaryModel> Items, int TotalCount)> GetPeriodicBatchesByTeacherAsync(
+        Guid teacherId, int subject, int page, int size);
 }

@@ -9,13 +9,14 @@
 
 前端直接调 homework 服务的 HTTP API（`/api/homework` 系列），与现有 `/api/mistake/...` 调用模式一致。
 
-## 内部 HTTP 端点（前端 → homework 服务）
+## 内部 HTTP 端点（前端 → BFF → homework 服务）
 
 | HTTP | 端点 | 说明 |
 |------|------|------|
 | POST | `/api/homework` | 创建通用作业（Normal）|
-| POST | `/api/homework/periodic` | 创建周期性打卡任务（PeriodicCheckIn）|
-| GET | `/api/homework/{id}/students-progress` | 查询打卡任务全部学生进度 |
+| POST | `/api/admin/homework/periodic` | 创建周期性打卡任务（PeriodicCheckIn，BFF 注入 teacherId，校验教师身份/学科/学生归属）|
+| GET | `/api/admin/homework/{id}/students-progress` | 查询打卡任务全部学生进度（BFF 注入 teacherId 校验任务归属）|
+| GET | `/api/admin/homework/teacher/periodic-tasks` | 当前教师打卡任务列表（BFF 注入 teacherId，前端不传）|
 
 ## 数据契约
 
@@ -34,30 +35,25 @@
 
 ```json
 {
-  "student_ids": ["uuid1", "uuid2"],
+  "studentIds": ["uuid1", "uuid2"],
   "subject": 1,
   "title": "10天单词挑战",
-  "period_mode": "window_grace",
-  "period_days": 10,
-  "window_days": 12,
-  "start_date": "2026-07-15",
-  "scoring_model": "completion_rate"
+  "periodDays": 10,
+  "startDate": "2026-07-15"
 }
 ```
+
+> **teacherId 注入**：`teacherId` 只能由 BFF 从 JWT claims 注入，客户端不传。
 
 通用字段说明：
 
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `student_id(s)` | string / string[] | 是 | 单学生 / 多学生通用；多学生批量创建（同任务配置每人一行 homework）|
+| `studentIds` | string[] | 是 | BFF 替换为 Student 服务 canonical ID，大小写不敏感去重并保留首次出现顺序；每名学生一行 homework |
 | `subject` | int | 是 | 教师任教学科；仅 1 学科时自动填入不展示选择器 |
 | `title` | string | 是 | 作业标题 |
-| `deadline` | datetime? | 否 | 通用作业截止日期 |
-| `period_mode` | string | 打卡必填 | `consecutive_days` / `window_grace` |
-| `period_days` | int | 打卡必填 | 要求打卡天数（>= 1）|
-| `window_days` | int | 打卡必填 | 窗口长度（>= period_days）|
-| `start_date` | date | 打卡必填 | 任务生效日（窗口起算日）|
-| `scoring_model` | string | 打卡必填 | `completion_rate`（默认）/ `daily_avg` / `manual` |
+| `periodDays` | int | 打卡必填 | 要求打卡天数（>= 1）|
+| `startDate` | string | 打卡必填 | 严格 `yyyy-MM-dd`；BFF 以 invariant culture 校验并按相同格式转发 |
 
 ## 非功能需求
 
@@ -69,6 +65,7 @@
 | NFR-04 | 天数/窗口/日期/评分模式仅在"打卡任务"类型时展示（条件渲染）|
 | NFR-05 | 多选学生后点"提交"，逐人显示创建结果（成功/失败 + homework_id）|
 | NFR-06 | 错误响应走 homework 服务 HOMEWORK_* 错误码；前端 toast/message 展示文案 |
+| NFR-07 | startDate 格式错误或日期不存在返回 `HOMEWORK_INVALID_DATE`；null/非字符串返回 `HOMEWORK_INVALID_REQUEST` |
 
 ## 前端集成约束
 
@@ -76,22 +73,56 @@
 2. **数据来源**：
    - 学生列表：`useAuth` 返回的 `students: Student[]`（字段: `id`, `name`, `isDefault`）
    - 教师任教学科：`useAuth` 返回的 `teacherSubjects: int[]`
-   - 教师 ID：JWT claim（前端不直接读取，后端 homework.teacher_id 由网关解析）
+   - 教师 ID：JWT claim（前端不直接读取，BFF 从 claims 解析后注入 teacherId）
 3. **UI 模式**：在 `RecordList.vue` 的 `homework` tab 加一个 primary button "新建任务"，点击弹出 modal/drawer，沿用 `useModalManager` 模式。
 4. **路由**：不新建路由，modal 内完成全部操作。
+5. **教师作业本列表**：使用 `/api/admin/homework/teacher/periodic-tasks`（BFF 注入 teacherId），不再使用按 studentId 过滤的 `/api/homework`（避免教师刷新后为空）。
+6. **卡片点击**：点击 PeriodicCheckIn 任务卡片应打开 `TaskProgressModal` 查看学生进度。
 
 ## 响应示例
 
-### 成功（200）
+### CreatePeriodic 成功（200）
 
 ```json
 { "success": true, "data": { "homework_ids": ["uuid1", "uuid2"] } }
+```
+
+### GetTeacherPeriodicTasks 成功（200）
+
+一个批次 = 一次教师指派请求（一个 `batch_id`），而不是"一名学生 = 一个列表项"。
+
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "batchId": "uuid",
+        "representativeHomeworkId": "uuid",
+        "title": "10天单词挑战",
+        "subject": 1,
+        "startDate": "2026-07-15",
+        "periodDays": 10,
+        "createdAt": "2026-07-15T08:30:00Z",
+        "studentCount": 3,
+        "homeworkType": "PeriodicCheckIn"
+      }
+    ],
+    "pageMeta": { "page": 1, "size": 20, "totalCount": 1, "totalPages": 1 }
+  }
+}
 ```
 
 ### 失败（400）
 
 ```json
 { "success": false, "errorCode": "HOMEWORK_STUDENT_IDS_REQUIRED", "message": "请选择学生" }
+```
+
+### JSON 大小写重复字段冲突（400）
+
+```json
+{ "success": false, "errorCode": "HOMEWORK_INVALID_REQUEST", "message": "请求体格式无效或存在冲突的重复字段" }
 ```
 
 ## 错误码表
@@ -102,7 +133,7 @@
 |------|-----------|---------|
 | 未选学生 | `HOMEWORK_STUDENT_IDS_REQUIRED` | toast |
 | 学科越界 | `HOMEWORK_INVALID_SUBJECT` | toast |
-| 图片+备注同时为空 | `HOMEWORK_IMAGE_OR_COMMENT_REQUIRED` | toast |
 | 打卡 period_days <= 0 | `HOMEWORK_INVALID_PERIOD_DAYS` | toast |
-| 打卡 window_days < period_days | `HOMEWORK_INVALID_WINDOW_DAYS` | toast |
+| startDate 非严格 `yyyy-MM-dd` 或日期不存在 | `HOMEWORK_INVALID_DATE` | toast |
+| JSON 请求体格式无效或存在冲突的重复字段 | `HOMEWORK_INVALID_REQUEST` | toast |
 | 其他参数校验失败 | `HOMEWORK_VALIDATION_ERROR` | toast |

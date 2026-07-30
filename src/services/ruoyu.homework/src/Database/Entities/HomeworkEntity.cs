@@ -48,4 +48,12 @@ public class HomeworkEntity
 
     [Column("teacher_id")]
     public Guid? TeacherId { get; set; }
+
+    /// <summary>
+    /// Stable batch identifier for PeriodicCheckIn tasks. All homework rows created by a single
+    /// CreatePeriodic request share the same BatchId. Null for Normal tasks and legacy
+    /// PeriodicCheckIn rows created before this column existed.
+    /// </summary>
+    [Column("batch_id")]
+    public Guid? BatchId { get; set; }
 }

@@ -7,9 +7,26 @@ using Ruoyu.Study.Homework.Domain.Repositories;
 
 namespace Ruoyu.Study.Homework.Domain.Services;
 
+/// <summary>
+/// Structured domain exception for Homework. Carries a stable <see cref="ErrorCode"/>
+/// (HOMEWORK_* series, see 02-SPEC §3) so endpoints never need to parse <see cref="Exception.Message"/>
+/// to decide the HTTP status code.
+/// </summary>
 public class HomeworkValidationException : Exception
 {
-    public HomeworkValidationException(string message) : base(message) { }
+    public string ErrorCode { get; }
+
+    public HomeworkValidationException(string message)
+        : base(message)
+    {
+        ErrorCode = "HOMEWORK_VALIDATION_ERROR";
+    }
+
+    public HomeworkValidationException(string errorCode, string message)
+        : base(message)
+    {
+        ErrorCode = errorCode;
+    }
 }
 
 public class HomeworkDomainService
@@ -221,21 +238,24 @@ public class HomeworkDomainService
         List<string> studentIds, Guid teacherId, int subject,
         string? title, int periodDays, DateOnly startDate)
     {
-        if (studentIds == null || studentIds.Count == 0)
-            throw new HomeworkValidationException("Student IDs cannot be empty");
+        var distinctStudentIds = NormalizeDistinctStudentIds(studentIds);
+        if (distinctStudentIds.Count == 0)
+            throw new HomeworkValidationException("HOMEWORK_STUDENT_IDS_REQUIRED", "Student IDs cannot be empty");
 
         if (periodDays <= 0)
-            throw new HomeworkValidationException("Period days must be positive");
+            throw new HomeworkValidationException("HOMEWORK_INVALID_PERIOD_DAYS", "Period days must be positive");
 
         if (startDate == default)
-            throw new HomeworkValidationException("Start date is invalid");
+            throw new HomeworkValidationException("HOMEWORK_INVALID_DATE", "Start date is invalid");
 
         if (subject < 0 || subject > 9)
-            throw new HomeworkValidationException("Subject value invalid (valid: 0-9)");
+            throw new HomeworkValidationException("HOMEWORK_INVALID_SUBJECT", "Subject value invalid (valid: 0-9)");
 
+        // One stable batch id for the whole request: every student homework row shares it.
+        var batchId = Guid.NewGuid();
         var homeworkIds = new List<Guid>();
 
-        foreach (var studentId in studentIds)
+        foreach (var studentId in distinctStudentIds)
         {
             var homework = new HomeworkModel
             {
@@ -248,6 +268,7 @@ public class HomeworkDomainService
                 PeriodDays = periodDays,
                 StartDate = startDate,
                 TeacherId = teacherId,
+                BatchId = batchId,
                 CreatedAt = DateTimeOffset.UtcNow
             };
 
@@ -255,8 +276,8 @@ public class HomeworkDomainService
             homeworkIds.Add(homework.Id);
 
             _logger.LogInformation(
-                "PeriodicCheckIn homework created: Id={HomeworkId}, Student={StudentId}, Teacher={TeacherId}, Days={PeriodDays}",
-                homework.Id, studentId, teacherId, periodDays);
+                "PeriodicCheckIn homework created: Id={HomeworkId}, Student={StudentId}, Teacher={TeacherId}, Batch={BatchId}, Days={PeriodDays}",
+                homework.Id, studentId, teacherId, batchId, periodDays);
         }
 
         await _unitOfWork.SaveChangesAsync();
@@ -267,10 +288,12 @@ public class HomeworkDomainService
     {
         var homework = await _homeworkRepository.GetByIdAsync(homeworkId);
         if (homework == null)
-            throw new HomeworkValidationException("Homework not found");
+            throw new HomeworkValidationException("HOMEWORK_NOT_FOUND", "Homework not found");
 
         if (homework.HomeworkType != HomeworkTypeConstants.PeriodicCheckIn)
-            throw new HomeworkValidationException("Homework is not PeriodicCheckIn type");
+            throw new HomeworkValidationException("HOMEWORK_NOT_PERIODIC", "Homework is not PeriodicCheckIn type");
+
+        EnsureStudentOwnsHomework(homework, studentId);
 
         var submissions = await _dailySubmissionRepository.GetByHomeworkAndStudentAsync(homeworkId, studentId);
         var submissionMap = submissions.ToDictionary(s => s.SubDate);
@@ -312,27 +335,26 @@ public class HomeworkDomainService
     {
         var homework = await _homeworkRepository.GetByIdAsync(homeworkId);
         if (homework == null)
-            throw new HomeworkValidationException("Homework not found");
+            throw new HomeworkValidationException("HOMEWORK_NOT_FOUND", "Homework not found");
 
         if (homework.HomeworkType != HomeworkTypeConstants.PeriodicCheckIn)
-            throw new HomeworkValidationException("Homework is not PeriodicCheckIn type");
+            throw new HomeworkValidationException("HOMEWORK_NOT_PERIODIC", "Homework is not PeriodicCheckIn type");
 
-        if (homework.StudentId != studentId.ToString())
-            throw new HomeworkValidationException("Student is not the owner of this homework");
+        EnsureStudentOwnsHomework(homework, studentId);
 
         var startDate = homework.StartDate ?? DateOnly.FromDateTime(DateTimeOffset.UtcNow.Date);
         var periodDays = homework.PeriodDays ?? 0;
         var windowEnd = startDate.AddDays(periodDays - 1);
 
         if (subDate < startDate || subDate > windowEnd)
-            throw new HomeworkValidationException("Submission date is out of task range");
+            throw new HomeworkValidationException("HOMEWORK_OUT_OF_RANGE", "Submission date is out of task range");
 
         // Validate subDate equals today in user's local timezone.
         // timezoneOffsetMinutes: minutes to add to UTC to get local time (positive east of UTC).
         var userLocalNow = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromMinutes(timezoneOffsetMinutes));
         var userToday = DateOnly.FromDateTime(userLocalNow.Date);
         if (subDate != userToday)
-            throw new HomeworkValidationException("Can only submit for today");
+            throw new HomeworkValidationException("HOMEWORK_NOT_TODAY", "Can only submit for today");
 
         var existing = await _dailySubmissionRepository.GetAsync(homeworkId, studentId, subDate);
 
@@ -381,38 +403,50 @@ public class HomeworkDomainService
         return submission;
     }
 
-    public async Task<List<StudentProgressModel>> GetStudentsProgressAsync(Guid homeworkId)
+    public async Task<List<StudentProgressModel>> GetStudentsProgressAsync(Guid homeworkId, Guid teacherId)
     {
         var homework = await _homeworkRepository.GetByIdAsync(homeworkId);
         if (homework == null)
-            throw new HomeworkValidationException("Homework not found");
+            throw new HomeworkValidationException("HOMEWORK_NOT_FOUND", "Homework not found");
 
         if (homework.HomeworkType != HomeworkTypeConstants.PeriodicCheckIn)
-            throw new HomeworkValidationException("Homework is not PeriodicCheckIn type");
+            throw new HomeworkValidationException("HOMEWORK_NOT_PERIODIC", "Homework is not PeriodicCheckIn type");
 
-        // ADR-002 D1: PeriodicCheckIn 给每个学生建一行 homework，教师期望看到该批次全部学生进度。
-        // 通过 teacher_id + title + start_date + period_days 定位 sibling homework rows。
-        var siblings = await _homeworkRepository.GetSiblingsByTaskConfigAsync(homework);
-        var siblingHomeworkIds = siblings.Select(h => h.Id).ToList();
+        // Only the owning teacher may view student progress.
+        if (homework.TeacherId != teacherId)
+            throw new HomeworkValidationException("HOMEWORK_TASK_NOT_OWNED", "Task does not belong to the current teacher");
+
+        // PeriodicCheckIn stores one Homework row per student and aggregates the complete batch.
+        // BatchId is preferred; legacy rows use the full task configuration signature.
+        var siblings = await _homeworkRepository.GetSiblingsByBatchAsync(homework);
+        var siblingHomeworkIds = siblings.Select(h => h.Id).Distinct().ToList();
 
         var submissions = await _dailySubmissionRepository.GetByHomeworkIdsAsync(siblingHomeworkIds);
         var submissionsByStudent = submissions.ToLookup(s => s.StudentId);
 
         var periodDays = homework.PeriodDays ?? 0;
         var result = new List<StudentProgressModel>();
+        var seenStudentIds = new HashSet<Guid>();
 
         foreach (var sibling in siblings)
         {
-            if (!Guid.TryParse(sibling.StudentId, out var studentGuid))
+            if (!Guid.TryParse(sibling.StudentId, out var studentGuid)
+                || !seenStudentIds.Add(studentGuid))
                 continue;
 
             var studentSubmissions = submissionsByStudent[studentGuid].ToList();
-            var actualDays = studentSubmissions.Count(s => s.Status == SubmissionStatusConstants.Submitted);
-            var completionRate = periodDays > 0 ? (double)actualDays / periodDays : 0;
+            var actualDays = studentSubmissions
+                .Where(s => s.Status == SubmissionStatusConstants.Submitted)
+                .Select(s => s.SubDate)
+                .Distinct()
+                .Count();
+            var completionRate = periodDays > 0
+                ? Math.Min((double)actualDays / periodDays, 1d)
+                : 0;
 
             result.Add(new StudentProgressModel
             {
-                StudentId = sibling.StudentId,
+                StudentId = studentGuid.ToString(),
                 ActualDays = actualDays,
                 RequiredDays = periodDays,
                 CompletionRate = Math.Round(completionRate, 4),
@@ -425,6 +459,50 @@ public class HomeworkDomainService
         }
 
         return result;
+    }
+
+    private static List<string> NormalizeDistinctStudentIds(IEnumerable<string>? studentIds)
+    {
+        var result = new List<string>();
+        if (studentIds == null)
+            return result;
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var studentId in studentIds)
+        {
+            if (string.IsNullOrWhiteSpace(studentId))
+                continue;
+
+            var normalizedStudentId = studentId.Trim();
+            if (seen.Add(normalizedStudentId))
+                result.Add(normalizedStudentId);
+        }
+
+        return result;
+    }
+
+    private static void EnsureStudentOwnsHomework(HomeworkModel homework, Guid requestStudentId)
+    {
+        if (!Guid.TryParse(homework.StudentId, out var ownerStudentId)
+            || ownerStudentId != requestStudentId)
+        {
+            throw new HomeworkValidationException(
+                "HOMEWORK_NOT_OWNER",
+                "Student is not the owner of this homework");
+        }
+    }
+
+    /// <summary>
+    /// Lists PeriodicCheckIn batches for the teacher ID injected by the trusted BFF.
+    /// </summary>
+    public async Task<(List<PeriodicBatchSummaryModel> Items, int TotalCount)> GetTeacherPeriodicTasksAsync(
+        Guid teacherId, int subject, int page, int size)
+    {
+        if (page <= 0) page = 1;
+        if (size <= 0) size = 20;
+        if (size > 100) size = 100;
+
+        return await _homeworkRepository.GetPeriodicBatchesByTeacherAsync(teacherId, subject, page, size);
     }
 
     #endregion
@@ -440,9 +518,8 @@ public class HomeworkDomainService
         if (homework.Subject < 0 || homework.Subject > 9)
             errors.Add($"{prefix}学科值无效（有效范围：0-9）");
 
-        // Fix: Normal 类型作业（教师创建任务）不强制 images/comments。
-        // 仅 PeriodicCheckIn 类型需要图片（学生每日打卡提交图片）。
-        // Normal 类型的图片/备注校验移至学生提交环节（SubmitHomeworkAsync）。
+        // Normal homework creation does not require images or comments.
+        // Submission validation remains in SubmitHomeworkAsync.
         var isNormal = string.IsNullOrEmpty(homework.HomeworkType)
                        || homework.HomeworkType == HomeworkTypeConstants.Normal;
 
@@ -459,7 +536,7 @@ public class HomeworkDomainService
         }
         else
         {
-            // Normal 类型仅校验图片数量上限（如提供了图片）
+            // For normal homework, validate only the image limit when images are provided.
             if (imagePaths != null && imagePaths.Count > 9)
                 errors.Add($"{prefix}作业图片不能超过9张");
         }

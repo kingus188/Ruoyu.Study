@@ -10,7 +10,7 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Tests;
 
 /// <summary>
 /// UT for <c>StudentInfoFetcher</c> (P0). Verifies the HTTP success path, the
-/// HttpRequestException fallback (returns empty list), and the empty-userId path.
+/// downstream failure fallback, request cancellation propagation, and the empty-userId path.
 /// </summary>
 public class StudentInfoFetcherTests
 {
@@ -62,7 +62,7 @@ public class StudentInfoFetcherTests
     }
 
     [Fact]
-    public async Task FetchAsync_WithRpcException_ReturnsEmptyList()
+    public async Task FetchAsync_WithHttpRequestException_ReturnsEmptyList()
     {
         // Arrange — HTTP client throws
         _studentClient
@@ -75,6 +75,50 @@ public class StudentInfoFetcherTests
         var result = await CreateFetcher().FetchAsync("user-1");
 
         // Assert — exception is swallowed and an empty list returned
+        result.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task FetchAsync_WithCanceledRequestToken_PropagatesOperationCanceledException()
+    {
+        using var cancellationSource = new CancellationTokenSource();
+        cancellationSource.Cancel();
+        _studentClient
+            .Setup(c => c.GetStudentsByIdentityAccountIdAsync(
+                "user-1",
+                cancellationSource.Token))
+            .ThrowsAsync(new OperationCanceledException(cancellationSource.Token));
+
+        var action = () => CreateFetcher().FetchAsync("user-1", cancellationSource.Token);
+
+        await action.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task FetchAsync_WithDownstreamTaskCanceledException_ReturnsEmptyList()
+    {
+        _studentClient
+            .Setup(c => c.GetStudentsByIdentityAccountIdAsync(
+                "user-1",
+                CancellationToken.None))
+            .ThrowsAsync(new TaskCanceledException("Downstream timeout"));
+
+        var result = await CreateFetcher().FetchAsync("user-1", CancellationToken.None);
+
+        result.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task FetchAsync_WithDownstreamOperationCanceledException_ReturnsEmptyList()
+    {
+        _studentClient
+            .Setup(c => c.GetStudentsByIdentityAccountIdAsync(
+                "user-1",
+                CancellationToken.None))
+            .ThrowsAsync(new OperationCanceledException("Downstream cancellation"));
+
+        var result = await CreateFetcher().FetchAsync("user-1", CancellationToken.None);
+
         result.Should().BeEmpty();
     }
 

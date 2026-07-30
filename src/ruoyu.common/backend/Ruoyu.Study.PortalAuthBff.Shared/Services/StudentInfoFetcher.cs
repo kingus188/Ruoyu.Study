@@ -43,9 +43,15 @@ public class StudentInfoFetcher : IStudentInfoFetcher
                 IsDefault = p.IsDefault
             }).ToList();
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _logger.LogWarning(ex, "学生服务查询失败, UserId: {UserId}", userId ?? "unknown");
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(
+                "The student information service request failed; returning an empty student list. ErrorType={ErrorType}",
+                exception.GetType().Name);
             return [];
         }
     }

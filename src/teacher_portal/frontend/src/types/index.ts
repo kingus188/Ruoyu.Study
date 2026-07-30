@@ -42,7 +42,9 @@ export interface RecordItem {
   id: string
   recordType?: string
   type?: string
-  status: string
+  // status 仅 pending/mistake 卡片由后端可靠返回；
+  // PeriodicCheckIn 批次无稳定批次状态，禁止伪造（如 status: "0"），允许 null/undefined。
+  status?: string | null
   taskType?: string
   thumbnailUrl?: string
   imageUrl?: string

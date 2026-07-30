@@ -56,16 +56,6 @@
 - **C**：接受当前全局 IP 限流。
 - **阻塞范围**：只阻塞短信发送防滥用策略。
 
-## PD-006 Homework 学生身份的权威来源
-
-- **状态**：待决定
-- **影响范围**：User Portal、Homework 的列表、详情、提交和打卡
-- **当前证据**：BFF 和 Homework 当前仍接受前端传入的 `studentId`；Student 与 Account 的映射没有在请求边界强制校验。
-- **A（推荐）**：User Portal 从认证 Account 解析允许的 Student，并向 Homework 注入已验证身份；客户端参数不再作为权威。
-- **B**：Homework 直接验证 JWT，并调用 Learner 校验 Account Mapping。
-- **C**：继续信任前端传入的 `studentId`。
-- **阻塞范围**：只阻塞 Homework 学生端身份契约和相关授权修复。
-
 ## PD-007 Portal 聚合查询的批量契约
 
 - **状态**：待决定

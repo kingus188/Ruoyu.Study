@@ -45,8 +45,8 @@ builder.Services.AddScoped<IHomeworkDailySubmissionRepository, HomeworkDailySubm
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<HomeworkDomainService>();
 
-// 不配置 JWT 认证：BFF 是唯一鉴权边界，homework 服务信任 BFF，不调用 AddRuoyuJwtBearer/UseAuthentication/UseAuthorization。
-// teacherId 由 BFF 从 JWT claims 解析后注入 body，homework 通过 ResolveTeacherId 读取。
+// The BFF is the user authentication and authorization boundary. This internal service trusts
+// canonical identifiers injected into request bodies and queries and does not parse user JWTs.
 
 var app = builder.Build();
 

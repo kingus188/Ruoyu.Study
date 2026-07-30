@@ -6,10 +6,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace TeacherWebApi.Services;
 
 /// <summary>
-/// 透明代理服务：将 BFF 请求转发到 homework 服务（5009）。
-/// 不透传用户 JWT（BFF 是唯一鉴权边界）；body/query 原样转发。
+/// Forwards BFF requests to Homework without forwarding the user JWT.
 /// </summary>
-public sealed class HomeworkProxyService
+public class HomeworkProxyService
 {
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IHttpContextAccessor _httpContextAccessor;
@@ -23,9 +22,9 @@ public sealed class HomeworkProxyService
     }
 
     /// <summary>
-    /// 转发请求到 homework 服务。query string 从当前 HttpContext 读取并附加。
+    /// Forwards a request and appends the query string from the current HttpContext.
     /// </summary>
-    public async Task<HttpResponseMessage> ForwardAsync(
+    public virtual Task<HttpResponseMessage> ForwardAsync(
         string method,
         string path,
         HttpContent? content,
@@ -36,11 +35,27 @@ public sealed class HomeworkProxyService
         var request = new HttpRequestMessage(new HttpMethod(method), $"{path}{queryString}");
         if (content != null)
             request.Content = content;
-        return await client.SendAsync(request, cancellationToken);
+        return client.SendAsync(request, cancellationToken);
     }
 
     /// <summary>
-    /// 从当前请求读取 raw body 并作为 HttpContent 返回（POST/PUT 转发用）。
+    /// Forwards a request using an explicit path and BFF-injected authorization values.
+    /// </summary>
+    public virtual Task<HttpResponseMessage> ForwardWithPathAsync(
+        string method,
+        string path,
+        HttpContent? content,
+        CancellationToken cancellationToken)
+    {
+        var client = _httpClientFactory.CreateClient("HomeworkService");
+        var request = new HttpRequestMessage(new HttpMethod(method), path);
+        if (content != null)
+            request.Content = content;
+        return client.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads the raw request body as HttpContent for POST and PUT forwarding.
     /// </summary>
     public async Task<HttpContent?> ReadBodyAsContentAsync(CancellationToken cancellationToken)
     {
@@ -69,7 +84,7 @@ public sealed class HomeworkProxyService
     }
 
     /// <summary>
-    /// 将 upstream HttpResponseMessage 转为 IActionResult（原样转发 body + status code）。
+    /// Converts an upstream response to an IActionResult while preserving body and status.
     /// </summary>
     public static async Task<IActionResult> ToActionResultAsync(HttpResponseMessage response)
     {

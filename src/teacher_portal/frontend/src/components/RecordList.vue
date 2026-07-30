@@ -201,7 +201,7 @@ interface CategoryFilter {
 
 const { isLoggedIn, selectedStudent, apiFetch, teacherSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
 const { enumOptions, loadEnumOptions } = useEnumOptions()
-const { fetchHomeworkList } = useHomework()
+const { fetchTeacherPeriodicTasks } = useHomework()
 const { showToast } = useToast()
 
 const recordList = ref<RecordItem[]>([])
@@ -451,7 +451,8 @@ const loadMistakeRecords = async () => {
 }
 
 const loadHomeworkRecords = async () => {
-  const result = await fetchHomeworkList({
+  // 教师作业本使用教师打卡任务列表接口（BFF 注入 teacherId），刷新后仍能看到已创建的打卡任务。
+  const result = await fetchTeacherPeriodicTasks({
     subject: selectedSubject.value ?? undefined,
     page: currentPage.value,
     size: pageSize.value,
@@ -462,11 +463,17 @@ const loadHomeworkRecords = async () => {
       id: item.id,
       title: item.title ?? '',
       subject: item.subject,
-      status: String(item.status),
-      imageCount: item.detail?.imagePaths?.length ?? 0,
-      imageUrls: item.detail?.imagePaths ?? [],
-      comments: item.detail?.comments,
+      // PeriodicCheckIn 批次无稳定批次状态，不展示伪造的"0"状态。
+      status: item.status ? String(item.status) : null,
+      // 注意：studentCount 是学生数量，不得复用为 imageCount。
+      // PeriodicCheckIn 卡片不展示图片数量角标（除非接口确实返回任务图片）。
+      imageCount: 0,
+      imageUrls: [],
+      comments: undefined,
       createdAt: item.createdAt,
+      startDate: item.startDate,
+      periodDays: item.periodDays,
+      studentCount: item.studentCount,
       type: 'homework',
       taskType: item.homeworkType,
     }))
@@ -488,6 +495,11 @@ const handleCardClick = (item: RecordItem) => {
     showReviewDetail.value = true
   } else if (activeCategory.value === 'mistake') {
     openDetail(item)
+  } else if (activeCategory.value === 'homework') {
+    // 点击打卡任务卡片应打开学生进度查看面板。
+    if (item.taskType === 'PeriodicCheckIn' || item.homeworkType === 'PeriodicCheckIn') {
+      handleViewProgress(item.id)
+    }
   }
 }
 

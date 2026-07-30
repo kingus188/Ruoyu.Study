@@ -1,0 +1,270 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using FluentAssertions;
+using Mapster;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Moq;
+using Ruoyu.Study.Homework.Database;
+using Ruoyu.Study.Homework.Database.Entities;
+using Ruoyu.Study.Homework.Database.Repositories;
+using Ruoyu.Study.Homework.Domain.Models;
+using Ruoyu.Study.Homework.Domain.Repositories;
+using Ruoyu.Study.Homework.Domain.Services;
+using Xunit;
+
+namespace Ruoyu.Study.Homework.Service.Tests;
+
+/// <summary>
+/// Batch-grouping tests against the real HomeworkRepository with EF Core InMemory.
+/// Covers subject separation for legacy rows, distinct new BatchIds, student counts,
+/// and consistent legacy grouping across list, sibling, and progress queries.
+/// </summary>
+public class HomeworkRepositoryBatchTests : IDisposable
+{
+    private readonly HomeworkDbContext _dbContext;
+    private readonly HomeworkRepository _repository;
+
+    public HomeworkRepositoryBatchTests()
+    {
+        var options = new DbContextOptionsBuilder<HomeworkDbContext>()
+            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+            .Options;
+        _dbContext = new HomeworkDbContext(options);
+        _repository = new HomeworkRepository(_dbContext);
+    }
+
+    public void Dispose()
+    {
+        _dbContext.Database.EnsureDeleted();
+        _dbContext.Dispose();
+    }
+
+    private static HomeworkEntity MakeEntity(
+        Guid teacherId, string? title, int subject, DateOnly? startDate, int? periodDays,
+        Guid? batchId, string studentId)
+    {
+        return new HomeworkEntity
+        {
+            Id = Guid.NewGuid(),
+            StudentId = studentId,
+            Subject = subject,
+            Title = title,
+            Status = 1, // Pending
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            PeriodDays = periodDays,
+            StartDate = startDate,
+            TeacherId = teacherId,
+            BatchId = batchId,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+    }
+
+    // Legacy rows with different subjects remain separate.
+
+    [Fact]
+    public async Task GetPeriodicBatches_LegacyRowsDifferentSubject_ReturnsTwoBatches()
+    {
+        var teacherId = Guid.NewGuid();
+        var startDate = new DateOnly(2026, 7, 15);
+        const int periodDays = 10;
+        const string title = "10天单词挑战";
+
+        // These legacy rows differ only by subject.
+        _dbContext.Homeworks.AddRange(
+            MakeEntity(teacherId, title, subject: 1, startDate, periodDays, batchId: null, studentId: "s1"),
+            MakeEntity(teacherId, title, subject: 2, startDate, periodDays, batchId: null, studentId: "s2")
+        );
+        await _dbContext.SaveChangesAsync();
+
+        var (items, totalCount) = await _repository.GetPeriodicBatchesByTeacherAsync(teacherId, subject: 0, page: 1, size: 20);
+
+        totalCount.Should().Be(2, "two legacy rows with different subjects must produce two distinct batches");
+        items.Should().HaveCount(2);
+        items.Select(i => i.Subject).Should().ContainInOrder(2, 1);
+    }
+
+    // Legacy sibling lookup includes subject in the grouping key.
+
+    [Fact]
+    public async Task GetSiblings_LegacyRowsDifferentSubject_DoNotMerge()
+    {
+        var teacherId = Guid.NewGuid();
+        var startDate = new DateOnly(2026, 7, 15);
+        const int periodDays = 10;
+        const string title = "10天单词挑战";
+
+        var englishRow = MakeEntity(teacherId, title, subject: 1, startDate, periodDays, batchId: null, studentId: "s-english");
+        var mathRow = MakeEntity(teacherId, title, subject: 2, startDate, periodDays, batchId: null, studentId: "s-math");
+        _dbContext.Homeworks.AddRange(englishRow, mathRow);
+        await _dbContext.SaveChangesAsync();
+
+        // The subject 1 group must not include the subject 2 row.
+        var englishModel = englishRow.Adapt<HomeworkModel>();
+        var siblings = await _repository.GetSiblingsByBatchAsync(englishModel);
+
+        siblings.Should().HaveCount(1, "legacy siblings must not merge rows with different subjects");
+        siblings[0].StudentId.Should().Be("s-english");
+    }
+
+    // New rows with different BatchIds remain separate.
+
+    [Fact]
+    public async Task GetPeriodicBatches_NewRowsDifferentBatchId_ReturnsTwoBatches()
+    {
+        var teacherId = Guid.NewGuid();
+        var startDate = new DateOnly(2026, 7, 15);
+        const int periodDays = 10;
+        const string title = "10天单词挑战";
+        var batchId1 = Guid.NewGuid();
+        var batchId2 = Guid.NewGuid();
+
+        // These new rows share configuration but use different BatchIds.
+        _dbContext.Homeworks.AddRange(
+            MakeEntity(teacherId, title, subject: 1, startDate, periodDays, batchId: batchId1, studentId: "n1"),
+            MakeEntity(teacherId, title, subject: 1, startDate, periodDays, batchId: batchId2, studentId: "n2")
+        );
+        await _dbContext.SaveChangesAsync();
+
+        var (items, totalCount) = await _repository.GetPeriodicBatchesByTeacherAsync(teacherId, subject: 0, page: 1, size: 20);
+
+        totalCount.Should().Be(2, "two new rows with different BatchIds must produce two distinct batches");
+        items.Should().HaveCount(2);
+    }
+
+    // Rows sharing one BatchId produce one batch with the full student count.
+
+    [Fact]
+    public async Task GetPeriodicBatches_SameBatchIdThreeStudents_ReturnsOneBatchWithCount3()
+    {
+        var teacherId = Guid.NewGuid();
+        var startDate = new DateOnly(2026, 7, 15);
+        const int periodDays = 10;
+        const string title = "10天单词挑战";
+        var batchId = Guid.NewGuid();
+
+        // Three students belong to the same stable batch.
+        _dbContext.Homeworks.AddRange(
+            MakeEntity(teacherId, title, subject: 1, startDate, periodDays, batchId: batchId, studentId: "c1"),
+            MakeEntity(teacherId, title, subject: 1, startDate, periodDays, batchId: batchId, studentId: "c2"),
+            MakeEntity(teacherId, title, subject: 1, startDate, periodDays, batchId: batchId, studentId: "c3")
+        );
+        await _dbContext.SaveChangesAsync();
+
+        var (items, totalCount) = await _repository.GetPeriodicBatchesByTeacherAsync(teacherId, subject: 0, page: 1, size: 20);
+
+        totalCount.Should().Be(1, "three student rows with the same BatchId must produce exactly one batch");
+        items.Should().HaveCount(1);
+        items[0].StudentCount.Should().Be(3, "the batch must report all three students");
+        items[0].BatchId.Should().Be(batchId);
+    }
+
+    [Fact]
+    public async Task GetPeriodicBatches_LegacyDuplicateRows_CountsDistinctStudents()
+    {
+        var teacherId = Guid.NewGuid();
+        var duplicatedStudentId = Guid.NewGuid().ToString();
+        var otherStudentId = Guid.NewGuid().ToString();
+        var startDate = new DateOnly(2026, 7, 15);
+        _dbContext.Homeworks.AddRange(
+            MakeEntity(
+                teacherId,
+                "Legacy",
+                subject: 1,
+                startDate,
+                periodDays: 10,
+                batchId: null,
+                studentId: duplicatedStudentId),
+            MakeEntity(
+                teacherId,
+                "Legacy",
+                subject: 1,
+                startDate,
+                periodDays: 10,
+                batchId: null,
+                studentId: duplicatedStudentId.ToUpperInvariant()),
+            MakeEntity(
+                teacherId,
+                "Legacy",
+                subject: 1,
+                startDate,
+                periodDays: 10,
+                batchId: null,
+                studentId: otherStudentId));
+        await _dbContext.SaveChangesAsync();
+
+        var (items, totalCount) = await _repository.GetPeriodicBatchesByTeacherAsync(
+            teacherId,
+            subject: 0,
+            page: 1,
+            size: 20);
+
+        totalCount.Should().Be(1);
+        items.Should().ContainSingle();
+        items[0].StudentCount.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task LegacyBatch_NullTitleAndNullableConfiguration_UsesConsistentGrouping()
+    {
+        await AssertLegacyBatchConsistencyAsync(title: null, startDate: null, periodDays: null);
+    }
+
+    [Fact]
+    public async Task LegacyBatch_EmptyTitle_UsesConsistentGrouping()
+    {
+        await AssertLegacyBatchConsistencyAsync(
+            title: string.Empty,
+            startDate: new DateOnly(2026, 7, 15),
+            periodDays: 10);
+    }
+
+    private async Task AssertLegacyBatchConsistencyAsync(
+        string? title,
+        DateOnly? startDate,
+        int? periodDays)
+    {
+        var teacherId = Guid.NewGuid();
+        var rows = Enumerable.Range(0, 3)
+            .Select(_ => MakeEntity(
+                teacherId,
+                title,
+                subject: 1,
+                startDate,
+                periodDays,
+                batchId: null,
+                studentId: Guid.NewGuid().ToString()))
+            .ToList();
+        _dbContext.Homeworks.AddRange(rows);
+        await _dbContext.SaveChangesAsync();
+
+        var (batches, totalCount) = await _repository.GetPeriodicBatchesByTeacherAsync(
+            teacherId,
+            subject: 0,
+            page: 1,
+            size: 20);
+        var representative = rows[0].Adapt<HomeworkModel>();
+        var siblings = await _repository.GetSiblingsByBatchAsync(representative);
+
+        var dailyRepository = new Mock<IHomeworkDailySubmissionRepository>();
+        dailyRepository
+            .Setup(repository => repository.GetByHomeworkIdsAsync(It.IsAny<List<Guid>>()))
+            .ReturnsAsync(new List<HomeworkDailySubmissionModel>());
+        var domainService = new HomeworkDomainService(
+            _repository,
+            Mock.Of<IHomeworkDetailRepository>(),
+            Mock.Of<IHomeworkProcessLogRepository>(),
+            dailyRepository.Object,
+            Mock.Of<IUnitOfWork>(),
+            Mock.Of<ILogger<HomeworkDomainService>>());
+        var progress = await domainService.GetStudentsProgressAsync(representative.Id, teacherId);
+
+        totalCount.Should().Be(1);
+        batches.Should().ContainSingle();
+        batches[0].StudentCount.Should().Be(3);
+        siblings.Should().HaveCount(3);
+        progress.Should().HaveCount(3);
+    }
+}

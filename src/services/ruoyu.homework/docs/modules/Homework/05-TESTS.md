@@ -185,5 +185,5 @@ dotnet test --filter "FullyQualifiedName~NormalHttp"
 
 ## 未覆盖项
 
-- **HTTP 端点参数校验**（query/body 绑定）：`NormalHttpEndpointsTests.cs` 已覆盖 Create/Submit/Get/Delete/Update/Review/LogProcess 的错误码与成功信封；`PeriodicCheckInEndpoints` 的 JWT teacherId 解析路径由集成测试覆盖（需 `WebApplicationFactory` + mock JWT）。
+- **HTTP 端点参数校验**（query/body 绑定）：`NormalHttpEndpointsTests.cs` 已覆盖 Create/Submit/Get/Delete/Update/Review/LogProcess 的错误码与成功信封；`PeriodicCheckInEndpointsTests.cs` 覆盖 BFF 注入的 `teacherId` 缺失或为空时的稳定错误码，以及 DailySubmit 的服务端校验。
 - **OSS 真实上传**：集成测试范畴，需 SeaweedFS 容器。

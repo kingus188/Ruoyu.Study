@@ -10,10 +10,8 @@ using Ruoyu.Study.Homework.Domain.Services;
 namespace Ruoyu.Study.Homework.Service;
 
 /// <summary>
-/// Normal 作业 9 个 HTTP 端点（由 gRPC 9 RPC 1:1 迁移，按 ADR-003 C3）。
-/// 业务逻辑调用 HomeworkDomainService；gRPC 已于 2026-07-12 下线（ADR-003 C6）。
-/// 响应信封统一走 HomeworkHttpResponse（06-CONVENTIONS §响应信封）；
-/// 错误码按 02-SPEC §3 映射（M1 修复）。
+/// Nine HTTP endpoints for normal Homework operations, migrated from the retired gRPC surface.
+/// Business logic is delegated to HomeworkDomainService and responses use HomeworkHttpResponse.
 /// </summary>
 public static partial class NormalHttpEndpoints
 {
@@ -32,7 +30,7 @@ public static partial class NormalHttpEndpoints
         group.MapGet("/{id:guid}/process-history", GetHistoryAsync);
     }
 
-    // 1. POST /api/homework — 创建作业
+    // POST /api/homework: create homework.
     private static async Task<IResult> CreateAsync(
         [FromBody] CreateHomeworkHttpRequest request,
         HomeworkDomainService service)
@@ -43,8 +41,7 @@ public static partial class NormalHttpEndpoints
         if (request.Subject < 0 || request.Subject > 9)
             return HomeworkHttpResponse.BadRequest("HOMEWORK_INVALID_SUBJECT", "学科值无效（有效范围：0-9）");
 
-        // Fix: Normal 类型作业不再强制要求 images/comments（教师创建任务时标题+截止日期即可，
-        // 学生后续提交时才需要图片）。DomainService.CreateHomeworkAsync 内部对 Normal 类型也跳过此校验。
+        // Normal homework creation does not require images or comments; those belong to submission.
 
         var homework = new HomeworkModel
         {
@@ -66,11 +63,11 @@ public static partial class NormalHttpEndpoints
         }
         catch (HomeworkValidationException ex)
         {
-            return HomeworkHttpResponse.BadRequest("HOMEWORK_VALIDATION_ERROR", ex.Message);
+            return HomeworkHttpResponse.BadRequest(ex.ErrorCode, ex.Message);
         }
     }
 
-    // 2. GET /api/homework/{id} — 查询作业详情
+    // GET /api/homework/{id}: get homework details.
     private static async Task<IResult> GetAsync(
         Guid id, [FromQuery] string? studentId, HomeworkDomainService service)
     {
@@ -78,7 +75,7 @@ public static partial class NormalHttpEndpoints
         if (homework == null)
             return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在");
 
-        // studentId 校验：若提供则必须匹配（避免越权查看他人作业）
+        // When provided, studentId must match the homework owner.
         if (!string.IsNullOrEmpty(studentId) && homework.StudentId != studentId)
             return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在");
 
@@ -104,7 +101,7 @@ public static partial class NormalHttpEndpoints
         return HomeworkHttpResponse.Ok(view);
     }
 
-    // 3. GET /api/homework — 列表查询
+    // GET /api/homework: list homework.
     private static async Task<IResult> ListAsync(
         [FromQuery] string? studentId,
         [FromQuery] int? subject,
@@ -113,7 +110,7 @@ public static partial class NormalHttpEndpoints
         [FromQuery] int? size,
         HomeworkDomainService service)
     {
-        // 与 DomainService 内部分页规范化保持一致（size<=0→10, size>100→100, page<=0→1）
+        // Keep pagination normalization aligned with HomeworkDomainService.
         var normalizedPage = (page is null or <= 0) ? 1 : page.Value;
         var normalizedSize = size switch
         {
@@ -138,7 +135,7 @@ public static partial class NormalHttpEndpoints
         });
     }
 
-    // 4. PUT /api/homework/{id} — 更新作业
+    // PUT /api/homework/{id}: update homework.
     private static async Task<IResult> UpdateAsync(
         Guid id, [FromBody] UpdateHomeworkHttpRequest request,
         HomeworkDomainService service)
@@ -165,11 +162,11 @@ public static partial class NormalHttpEndpoints
         }
         catch (HomeworkValidationException ex)
         {
-            return HomeworkHttpResponse.BadRequest("HOMEWORK_VALIDATION_ERROR", ex.Message);
+            return HomeworkHttpResponse.BadRequest(ex.ErrorCode, ex.Message);
         }
     }
 
-    // 5. DELETE /api/homework/{id} — 删除作业
+    // DELETE /api/homework/{id}: delete homework.
     private static async Task<IResult> DeleteAsync(
         Guid id, HomeworkDomainService service)
     {
@@ -180,7 +177,7 @@ public static partial class NormalHttpEndpoints
         return HomeworkHttpResponse.Ok();
     }
 
-    // 6. POST /api/homework/{id}/submit — 学生提交作业
+    // POST /api/homework/{id}/submit: submit homework.
     private static async Task<IResult> SubmitAsync(
         Guid id, [FromBody] SubmitHomeworkHttpRequest request,
         HomeworkDomainService service)
@@ -202,7 +199,7 @@ public static partial class NormalHttpEndpoints
         return HomeworkHttpResponse.Ok();
     }
 
-    // 7. POST /api/homework/{id}/review — 教师批阅
+    // POST /api/homework/{id}/review: review homework.
     private static async Task<IResult> ReviewAsync(
         Guid id, [FromBody] ReviewHomeworkHttpRequest request,
         HomeworkDomainService service)
@@ -219,7 +216,7 @@ public static partial class NormalHttpEndpoints
         return HomeworkHttpResponse.Ok();
     }
 
-    // 8. POST /api/homework/{id}/process-log — 记录流程日志
+    // POST /api/homework/{id}/process-log: append a process log.
     private static async Task<IResult> LogProcessAsync(
         Guid id, [FromBody] LogHomeworkProcessHttpRequest request,
         HomeworkDomainService service)
@@ -236,7 +233,7 @@ public static partial class NormalHttpEndpoints
         return HomeworkHttpResponse.Ok();
     }
 
-    // 9. GET /api/homework/{id}/process-history — 查询流程日志
+    // GET /api/homework/{id}/process-history: get process history.
     private static async Task<IResult> GetHistoryAsync(
         Guid id, HomeworkDomainService service)
     {

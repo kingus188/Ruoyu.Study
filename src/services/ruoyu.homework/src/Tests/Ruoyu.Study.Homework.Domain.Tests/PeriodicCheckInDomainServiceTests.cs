@@ -62,6 +62,90 @@ public class PeriodicCheckInDomainServiceTests
     }
 
     [Fact]
+    public async Task CreatePeriodicTaskAsync_DuplicateStudent_CreatesOneHomework()
+    {
+        var created = new List<HomeworkModel>();
+        _mockHomeworkRepo
+            .Setup(repository => repository.AddAsync(It.IsAny<HomeworkModel>()))
+            .Callback<HomeworkModel>(created.Add)
+            .Returns(Task.CompletedTask);
+
+        var result = await _service.CreatePeriodicTaskAsync(
+            new List<string> { "A", "A" },
+            Guid.NewGuid(),
+            1,
+            "Daily English",
+            10,
+            new DateOnly(2026, 7, 1));
+
+        result.Should().ContainSingle();
+        created.Should().ContainSingle();
+        created[0].StudentId.Should().Be("A");
+    }
+
+    [Fact]
+    public async Task CreatePeriodicTaskAsync_GuidCaseVariants_CreatesOneHomework()
+    {
+        var canonicalStudentId = Guid.NewGuid().ToString();
+        var created = new List<HomeworkModel>();
+        _mockHomeworkRepo
+            .Setup(repository => repository.AddAsync(It.IsAny<HomeworkModel>()))
+            .Callback<HomeworkModel>(created.Add)
+            .Returns(Task.CompletedTask);
+
+        await _service.CreatePeriodicTaskAsync(
+            new List<string> { canonicalStudentId, canonicalStudentId.ToUpperInvariant() },
+            Guid.NewGuid(),
+            1,
+            "Daily English",
+            10,
+            new DateOnly(2026, 7, 1));
+
+        created.Should().ContainSingle();
+        created[0].StudentId.Should().Be(canonicalStudentId);
+    }
+
+    [Fact]
+    public async Task CreatePeriodicTaskAsync_DuplicatesPreserveFirstOccurrenceOrder()
+    {
+        var created = new List<HomeworkModel>();
+        _mockHomeworkRepo
+            .Setup(repository => repository.AddAsync(It.IsAny<HomeworkModel>()))
+            .Callback<HomeworkModel>(created.Add)
+            .Returns(Task.CompletedTask);
+
+        await _service.CreatePeriodicTaskAsync(
+            new List<string> { "A", "B", "A" },
+            Guid.NewGuid(),
+            1,
+            "Daily English",
+            10,
+            new DateOnly(2026, 7, 1));
+
+        created.Select(homework => homework.StudentId)
+            .Should().ContainInOrder("A", "B");
+        created.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task CreatePeriodicTaskAsync_WhitespaceOnlyStudentIds_ThrowsRequired()
+    {
+        var action = () => _service.CreatePeriodicTaskAsync(
+            new List<string> { string.Empty, " ", "\t" },
+            Guid.NewGuid(),
+            1,
+            "Daily English",
+            10,
+            new DateOnly(2026, 7, 1));
+
+        await action.Should().ThrowAsync<HomeworkValidationException>()
+            .Where(exception => exception.ErrorCode == "HOMEWORK_STUDENT_IDS_REQUIRED");
+        _mockHomeworkRepo.Verify(
+            repository => repository.AddAsync(It.IsAny<HomeworkModel>()),
+            Times.Never);
+    }
+
+    [Fact]
     public async Task CreatePeriodicTaskAsync_EmptyStudentIds_ThrowsValidation()
     {
         var act = () => _service.CreatePeriodicTaskAsync(
@@ -165,10 +249,11 @@ public class PeriodicCheckInDomainServiceTests
     public async Task DailySubmitAsync_WrongStudent_ThrowsValidation()
     {
         var homeworkId = Guid.NewGuid();
+        var ownerStudentId = Guid.NewGuid();
         var homework = new HomeworkModel
         {
             Id = homeworkId,
-            StudentId = "student-1",
+            StudentId = ownerStudentId.ToString(),
             HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
             StartDate = UserToday(),
             PeriodDays = 10
@@ -180,7 +265,65 @@ public class PeriodicCheckInDomainServiceTests
             homeworkId, Guid.NewGuid(), UserToday(), new List<string> { "img.jpg" }, 0);
 
         await act.Should().ThrowAsync<HomeworkValidationException>()
-            .WithMessage("*not the owner*");
+            .Where(exception => exception.ErrorCode == "HOMEWORK_NOT_OWNER");
+    }
+
+    [Fact]
+    public async Task DailySubmitAsync_UppercaseStoredGuid_AllowsOwner()
+    {
+        var homeworkId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var today = UserToday();
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = studentId.ToString().ToUpperInvariant(),
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            StartDate = today,
+            PeriodDays = 1,
+            Status = (int)HomeworkStatus.Submitted,
+        };
+        _mockHomeworkRepo.Setup(repository => repository.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockDailySubRepo
+            .Setup(repository => repository.GetAsync(homeworkId, studentId, today))
+            .ReturnsAsync((HomeworkDailySubmissionModel?)null);
+
+        var result = await _service.DailySubmitAsync(
+            homeworkId,
+            studentId,
+            today,
+            new List<string> { "img.jpg" },
+            0);
+
+        result.StudentId.Should().Be(studentId);
+        _mockDailySubRepo.Verify(
+            repository => repository.AddAsync(It.IsAny<HomeworkDailySubmissionModel>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task DailySubmitAsync_InvalidStoredStudentId_ThrowsNotOwner()
+    {
+        var homeworkId = Guid.NewGuid();
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = "not-a-guid",
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            StartDate = UserToday(),
+            PeriodDays = 1,
+        };
+        _mockHomeworkRepo.Setup(repository => repository.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+
+        var action = () => _service.DailySubmitAsync(
+            homeworkId,
+            Guid.NewGuid(),
+            UserToday(),
+            new List<string> { "img.jpg" },
+            0);
+
+        await action.Should().ThrowAsync<HomeworkValidationException>()
+            .Where(exception => exception.ErrorCode == "HOMEWORK_NOT_OWNER");
     }
 
     [Fact]
@@ -267,6 +410,7 @@ public class PeriodicCheckInDomainServiceTests
         var homework = new HomeworkModel
         {
             Id = homeworkId,
+            StudentId = studentId.ToString(),
             HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
             StartDate = startDate,
             PeriodDays = 3
@@ -354,12 +498,12 @@ public class PeriodicCheckInDomainServiceTests
         };
 
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
-        _mockHomeworkRepo.Setup(x => x.GetSiblingsByTaskConfigAsync(homework))
+        _mockHomeworkRepo.Setup(x => x.GetSiblingsByBatchAsync(homework))
             .ReturnsAsync(new List<HomeworkModel> { homework });
         _mockDailySubRepo.Setup(x => x.GetByHomeworkIdsAsync(It.Is<List<Guid>>(l => l.Contains(homeworkId))))
             .ReturnsAsync(submissions);
 
-        var result = await _service.GetStudentsProgressAsync(homeworkId);
+        var result = await _service.GetStudentsProgressAsync(homeworkId, teacherId);
 
         result.Should().HaveCount(1);
         result[0].StudentId.Should().Be(studentId.ToString());
@@ -413,11 +557,11 @@ public class PeriodicCheckInDomainServiceTests
         };
 
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homework1Id)).ReturnsAsync(homework1);
-        _mockHomeworkRepo.Setup(x => x.GetSiblingsByTaskConfigAsync(homework1)).ReturnsAsync(siblings);
+        _mockHomeworkRepo.Setup(x => x.GetSiblingsByBatchAsync(homework1)).ReturnsAsync(siblings);
         _mockDailySubRepo.Setup(x => x.GetByHomeworkIdsAsync(It.Is<List<Guid>>(l => l.Contains(homework1Id) && l.Contains(homework2Id))))
             .ReturnsAsync(submissions);
 
-        var result = await _service.GetStudentsProgressAsync(homework1Id);
+        var result = await _service.GetStudentsProgressAsync(homework1Id, teacherId);
 
         result.Should().HaveCount(2);
         result.Should().Contain(p => p.StudentId == student1Id.ToString() && p.ActualDays == 2);
@@ -431,11 +575,12 @@ public class PeriodicCheckInDomainServiceTests
     {
         var homeworkId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
+        var teacherId = Guid.NewGuid();
         var homework = new HomeworkModel
         {
             Id = homeworkId,
             StudentId = studentId.ToString(),
-            TeacherId = Guid.NewGuid(),
+            TeacherId = teacherId,
             Title = "Solo task",
             StartDate = new DateOnly(2026, 7, 1),
             HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
@@ -444,17 +589,281 @@ public class PeriodicCheckInDomainServiceTests
         };
 
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
-        _mockHomeworkRepo.Setup(x => x.GetSiblingsByTaskConfigAsync(homework))
+        _mockHomeworkRepo.Setup(x => x.GetSiblingsByBatchAsync(homework))
             .ReturnsAsync(new List<HomeworkModel> { homework });
         _mockDailySubRepo.Setup(x => x.GetByHomeworkIdsAsync(It.IsAny<List<Guid>>()))
             .ReturnsAsync(new List<HomeworkDailySubmissionModel>());
 
-        var result = await _service.GetStudentsProgressAsync(homeworkId);
+        var result = await _service.GetStudentsProgressAsync(homeworkId, teacherId);
 
         result.Should().ContainSingle();
         result[0].StudentId.Should().Be(studentId.ToString());
         result[0].ActualDays.Should().Be(0);
         result[0].CompletionRate.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task GetStudentsProgressAsync_DuplicateHomeworkRows_ReturnsDistinctStudentAndDate()
+    {
+        var teacherId = Guid.NewGuid();
+        var batchId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var firstHomeworkId = Guid.NewGuid();
+        var duplicateHomeworkId = Guid.NewGuid();
+        var firstHomework = new HomeworkModel
+        {
+            Id = firstHomeworkId,
+            StudentId = studentId.ToString(),
+            TeacherId = teacherId,
+            BatchId = batchId,
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            PeriodDays = 1,
+        };
+        var duplicateHomework = new HomeworkModel
+        {
+            Id = duplicateHomeworkId,
+            StudentId = studentId.ToString().ToUpperInvariant(),
+            TeacherId = teacherId,
+            BatchId = batchId,
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            PeriodDays = 1,
+        };
+        var subDate = new DateOnly(2026, 7, 1);
+        var submissions = new List<HomeworkDailySubmissionModel>
+        {
+            new()
+            {
+                HomeworkId = firstHomeworkId,
+                StudentId = studentId,
+                SubDate = subDate,
+                Status = SubmissionStatusConstants.Submitted,
+                SubmittedAt = DateTimeOffset.UtcNow,
+            },
+            new()
+            {
+                HomeworkId = duplicateHomeworkId,
+                StudentId = studentId,
+                SubDate = subDate,
+                Status = SubmissionStatusConstants.Submitted,
+                SubmittedAt = DateTimeOffset.UtcNow,
+            },
+        };
+        _mockHomeworkRepo.Setup(repository => repository.GetByIdAsync(firstHomeworkId))
+            .ReturnsAsync(firstHomework);
+        _mockHomeworkRepo.Setup(repository => repository.GetSiblingsByBatchAsync(firstHomework))
+            .ReturnsAsync(new List<HomeworkModel> { firstHomework, duplicateHomework });
+        _mockDailySubRepo.Setup(repository => repository.GetByHomeworkIdsAsync(
+                It.Is<List<Guid>>(ids => ids.Contains(firstHomeworkId) && ids.Contains(duplicateHomeworkId))))
+            .ReturnsAsync(submissions);
+
+        var result = await _service.GetStudentsProgressAsync(firstHomeworkId, teacherId);
+
+        result.Should().ContainSingle();
+        result[0].StudentId.Should().Be(studentId.ToString());
+        result[0].ActualDays.Should().Be(1);
+        result[0].CompletionRate.Should().Be(1);
+    }
+
+    #endregion
+
+    #region GetCalendarAsync ownership
+
+    [Fact]
+    public async Task GetCalendarAsync_StudentNotOwner_ThrowsNotOwner()
+    {
+        var homeworkId = Guid.NewGuid();
+        var ownerId = Guid.NewGuid();
+        var otherStudentId = Guid.NewGuid();
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = ownerId.ToString(),
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            StartDate = new DateOnly(2026, 7, 1),
+            PeriodDays = 3
+        };
+
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+
+        var act = () => _service.GetCalendarAsync(homeworkId, otherStudentId);
+
+        await act.Should().ThrowAsync<HomeworkValidationException>()
+            .Where(ex => ex.ErrorCode == "HOMEWORK_NOT_OWNER");
+    }
+
+    [Fact]
+    public async Task GetCalendarAsync_UppercaseStoredGuid_AllowsOwner()
+    {
+        var homeworkId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var startDate = new DateOnly(2026, 7, 1);
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = studentId.ToString().ToUpperInvariant(),
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            StartDate = startDate,
+            PeriodDays = 1,
+        };
+        _mockHomeworkRepo.Setup(repository => repository.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockDailySubRepo
+            .Setup(repository => repository.GetByHomeworkAndStudentAsync(homeworkId, studentId))
+            .ReturnsAsync(new List<HomeworkDailySubmissionModel>());
+
+        var result = await _service.GetCalendarAsync(homeworkId, studentId);
+
+        result.WindowStart.Should().Be(startDate);
+        result.Submissions.Should().ContainSingle();
+    }
+
+    #endregion
+
+    #region GetStudentsProgressAsync ownership
+
+    [Fact]
+    public async Task GetStudentsProgressAsync_TeacherNotOwner_ThrowsForbidden()
+    {
+        var homeworkId = Guid.NewGuid();
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = Guid.NewGuid().ToString(),
+            TeacherId = Guid.NewGuid(),
+            Title = "Task",
+            StartDate = new DateOnly(2026, 7, 1),
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            PeriodDays = 5
+        };
+
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+
+        var act = () => _service.GetStudentsProgressAsync(homeworkId, Guid.NewGuid());
+
+        await act.Should().ThrowAsync<HomeworkValidationException>()
+            .Where(ex => ex.ErrorCode == "HOMEWORK_TASK_NOT_OWNED");
+    }
+
+    #endregion
+
+    #region GetTeacherPeriodicTasksAsync
+
+    [Fact]
+    public async Task GetTeacherPeriodicTasksAsync_ReturnsOnlyCurrentTeacherTasks()
+    {
+        var teacherId = Guid.NewGuid();
+        var summaries = new List<PeriodicBatchSummaryModel>
+        {
+            new() { RepresentativeHomeworkId = Guid.NewGuid(), Title = "Batch1", StudentCount = 3 },
+            new() { RepresentativeHomeworkId = Guid.NewGuid(), Title = "Batch2", StudentCount = 5 },
+        };
+        _mockHomeworkRepo.Setup(x => x.GetPeriodicBatchesByTeacherAsync(teacherId, 0, 1, 20))
+            .ReturnsAsync((summaries, 2));
+
+        var (items, total) = await _service.GetTeacherPeriodicTasksAsync(teacherId, 0, 1, 20);
+
+        items.Should().HaveCount(2);
+        items.Should().BeEquivalentTo(summaries);
+        total.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task GetTeacherPeriodicTasksAsync_InvalidPage_NormalizesToPage1()
+    {
+        var teacherId = Guid.NewGuid();
+        _mockHomeworkRepo.Setup(x => x.GetPeriodicBatchesByTeacherAsync(teacherId, 0, 1, 20))
+            .ReturnsAsync((new List<PeriodicBatchSummaryModel>(), 0));
+
+        var (items, _) = await _service.GetTeacherPeriodicTasksAsync(teacherId, 0, -1, 20);
+
+        items.Should().BeEmpty();
+    }
+
+    #endregion
+
+    #region CreatePeriodicTaskAsync — batch id assignment
+
+    [Fact]
+    public async Task CreatePeriodicTaskAsync_AssignsSameBatchId_ToAllStudentRows()
+    {
+        var studentIds = new List<string> { "s1", "s2", "s3" };
+        var teacherId = Guid.NewGuid();
+
+        // Capture the batch ids from the AddAsync calls.
+        var capturedBatchIds = new List<Guid?>();
+        _mockHomeworkRepo.Setup(x => x.AddAsync(It.IsAny<HomeworkModel>()))
+            .Callback<HomeworkModel>(m => capturedBatchIds.Add(m.BatchId))
+            .Returns(Task.CompletedTask);
+
+        var result = await _service.CreatePeriodicTaskAsync(
+            studentIds, teacherId, 1, "Daily", 10, new DateOnly(2026, 7, 1));
+
+        result.Should().HaveCount(3);
+        capturedBatchIds.Should().HaveCount(3);
+
+        // All three rows share the same non-empty BatchId.
+        var distinctBatchIds = capturedBatchIds.Distinct().ToList();
+        distinctBatchIds.Should().HaveCount(1, "all student rows from one request share a single batch id");
+        distinctBatchIds[0].Should().NotBe(Guid.Empty);
+        distinctBatchIds[0].Should().HaveValue();
+    }
+
+    #endregion
+
+    #region GetStudentsProgressAsync — batch-based sibling lookup
+
+    [Fact]
+    public async Task GetStudentsProgressAsync_UsesBatchId_NotOtherTasks()
+    {
+        var teacherId = Guid.NewGuid();
+        var batchId = Guid.NewGuid();
+        var student1Id = Guid.NewGuid();
+        var student2Id = Guid.NewGuid();
+        var homework1Id = Guid.NewGuid();
+        var homework2Id = Guid.NewGuid();
+
+        var homework1 = new HomeworkModel
+        {
+            Id = homework1Id,
+            StudentId = student1Id.ToString(),
+            TeacherId = teacherId,
+            BatchId = batchId,
+            Title = "10-day vocab",
+            StartDate = new DateOnly(2026, 7, 1),
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            PeriodDays = 10,
+            Status = 1,
+        };
+        var homework2 = new HomeworkModel
+        {
+            Id = homework2Id,
+            StudentId = student2Id.ToString(),
+            TeacherId = teacherId,
+            BatchId = batchId,
+            Title = "10-day vocab",
+            StartDate = new DateOnly(2026, 7, 1),
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            PeriodDays = 10,
+            Status = 1,
+        };
+
+        var siblings = new List<HomeworkModel> { homework1, homework2 };
+
+        var submissions = new List<HomeworkDailySubmissionModel>
+        {
+            new() { HomeworkId = homework1Id, StudentId = student1Id, SubDate = new DateOnly(2026, 7, 1), Status = SubmissionStatusConstants.Submitted },
+            new() { HomeworkId = homework2Id, StudentId = student2Id, SubDate = new DateOnly(2026, 7, 1), Status = SubmissionStatusConstants.Submitted },
+        };
+
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homework1Id)).ReturnsAsync(homework1);
+        _mockHomeworkRepo.Setup(x => x.GetSiblingsByBatchAsync(homework1)).ReturnsAsync(siblings);
+        _mockDailySubRepo.Setup(x => x.GetByHomeworkIdsAsync(It.Is<List<Guid>>(l => l.Contains(homework1Id) && l.Contains(homework2Id))))
+            .ReturnsAsync(submissions);
+
+        var result = await _service.GetStudentsProgressAsync(homework1Id, teacherId);
+
+        result.Should().HaveCount(2);
+        result.Should().Contain(p => p.StudentId == student1Id.ToString() && p.ActualDays == 1);
+        result.Should().Contain(p => p.StudentId == student2Id.ToString() && p.ActualDays == 1);
     }
 
     #endregion

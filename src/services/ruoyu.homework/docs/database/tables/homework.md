@@ -24,15 +24,19 @@ CREATE TABLE IF NOT EXISTS homework (
     period_days     INT NULL,
     start_date      DATE NULL,
     teacher_id      UUID NULL,
+    batch_id        UUID NULL,
     CONSTRAINT PK_homework PRIMARY KEY (id)
 );
+-- 注意：batch_id 列和 IX_homework_batch_id 索引必须同时存在。
+-- 初始化顺序：先确保列存在（ALTER TABLE ADD COLUMN），再确保索引存在（CREATE INDEX IF NOT EXISTS）。
 
 CREATE INDEX IF NOT EXISTS IX_homework_student_id ON homework (student_id);
-CREATE INDEX IF NOT EXISTS IX_homework_student_id_subject_grade_status ON homework (student_id, subject, grade, status);
+CREATE INDEX IF NOT EXISTS IX_homework_student_id_subject_status ON homework (student_id, subject, status);
 CREATE INDEX IF NOT EXISTS IX_homework_status ON homework (status);
 CREATE INDEX IF NOT EXISTS IX_homework_created_at ON homework (created_at);
 CREATE INDEX IF NOT EXISTS IX_homework_homework_type ON homework (homework_type);
 CREATE INDEX IF NOT EXISTS IX_homework_teacher_id ON homework (teacher_id);
+CREATE INDEX IF NOT EXISTS IX_homework_batch_id ON homework (batch_id);
 ```
 
 ## 字段说明
@@ -51,6 +55,7 @@ CREATE INDEX IF NOT EXISTS IX_homework_teacher_id ON homework (teacher_id);
 | `period_days` | INT | NULL | 连续打卡天数（仅 PeriodicCheckIn） |
 | `start_date` | DATE | NULL | 打卡开始日期（仅 PeriodicCheckIn） |
 | `teacher_id` | UUID | NULL | 指派教师 ID（仅 PeriodicCheckIn） |
+| `batch_id` | UUID | NULL | 稳定批次标识（仅 PeriodicCheckIn）。同一 CreatePeriodic 请求创建的所有学生 homework 行共享同一 batch_id；Normal 类型与旧数据为 NULL |
 
 ## 类型多态契约
 
@@ -74,3 +79,4 @@ CREATE INDEX IF NOT EXISTS IX_homework_teacher_id ON homework (teacher_id);
 | `IX_homework_created_at` | `created_at` | 按时间排序 |
 | `IX_homework_homework_type` | `homework_type` | 按类型过滤 |
 | `IX_homework_teacher_id` | `teacher_id` | 按教师查询 |
+| `IX_homework_batch_id` | `batch_id` | 按批次聚合（教师列表/学生进度查询） |

@@ -30,9 +30,18 @@ ADR-002 决策：打卡是 homework 的扩展类型，复用现有 homework 服�
 completion_rate = actual_days / period_days
 ```
 
-- `actual_days`：该学生 `status = 'submitted'` 的提交天数。
-- 教师端按任务批次（`teacher_id + title + start_date + period_days`）聚合全部学生的进度。
+- `actual_days`：该学生 `status = 'submitted'` 的 distinct `sub_date` 数量。历史重复 homework 行按可解析的 Student GUID 合并，同一天跨重复行只计算一次，完成率上限为 1。
+- 教师端按任务批次聚合全部学生的进度。新数据按稳定 `batch_id` 聚合；旧数据（`batch_id` 为 NULL）退化为 `(teacher_id, title, subject, start_date, period_days)` 兼容聚合，**subject 必须参与聚合签名**，避免不同学科的旧任务被错误合并。
 - 不补交：学生只能提交今天（按本地时区 23:59 前算当天）的打卡。
+
+### 任务批次标识（batch_id）
+
+一次教师指派 = 一个任务批次。`CreatePeriodicTaskAsync` 每次请求生成一个稳定的 `batch_id`（UUID），同一请求创建的所有学生 homework 行共享该 `batch_id`。
+
+- **每名学生一行**：Teacher BFF 使用 Student 服务 canonical ID，按大小写不敏感语义稳定去重；Domain 对所有调用再次过滤空白并去重。
+- **新数据**：`batch_id` 非空，教师列表和学生进度查询按 `batch_id` 精确聚合。
+- **旧数据兼容**：`batch_id` 为 NULL 的历史行按 `(teacher_id, title, subject, start_date, period_days)` 签名聚合，避免不同学科混在一起，且不得静默丢失旧任务。
+- **教师列表**：按任务批次分页和计数（`totalCount` 按批次数，不是 homework 学生行数）；`studentCount` 按大小写不敏感的 distinct student ID 计算。每个批次摘要至少返回 `batchId`、`representativeHomeworkId`、`title`、`subject`、`startDate`、`periodDays`、`createdAt`、`studentCount`、`homeworkType`。
 
 ### DailySubmit 幂等
 
@@ -119,8 +128,12 @@ Task<HomeworkDailySubmissionModel> DailySubmitAsync(
     Guid homeworkId, Guid studentId, DateOnly subDate,
     List<string> imagePaths, int timezoneOffsetMinutes);
 
-// 获取所有学生进度
-Task<List<StudentProgressModel>> GetStudentsProgressAsync(Guid homeworkId);
+// 获取所有学生进度（需 teacherId 校验任务归属）
+Task<List<StudentProgressModel>> GetStudentsProgressAsync(Guid homeworkId, Guid teacherId);
+
+// 获取当前教师打卡任务列表（teacherId 由 BFF 注入）
+Task<(List<Guid> ItemIds, int TotalCount)> GetTeacherPeriodicTasksAsync(
+    Guid teacherId, int subject, int page, int size);
 ```
 
 ## 数据流

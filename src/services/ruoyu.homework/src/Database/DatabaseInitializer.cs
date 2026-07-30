@@ -25,12 +25,14 @@ public static class DatabaseInitializer
         await DropObsoleteColumnsAsync(context, logger, "homework_daily_submission",
             new[] { "score", "penalty", "reviewed_by", "reviewed_at" });
 
+        // Step 1: ensure columns exist. Must run BEFORE index creation so the indexed column exists.
         var columns = new (string Name, string Definition)[]
         {
             ("homework_type", "VARCHAR(30) NOT NULL DEFAULT 'Normal'"),
             ("period_days", "INT NULL"),
             ("start_date", "DATE NULL"),
             ("teacher_id", "UUID NULL"),
+            ("batch_id", "UUID NULL"),
         };
 
         foreach (var (name, definition) in columns)
@@ -64,6 +66,33 @@ public static class DatabaseInitializer
             {
                 await context.Database.CloseConnectionAsync();
             }
+        }
+
+        // Step 2: ensure indexes exist — only after columns are guaranteed to exist.
+        // Idempotent: safe to run on every startup (CREATE INDEX IF NOT EXISTS).
+        await EnsureIndexAsync(context, logger, "IX_homework_batch_id", "homework", "batch_id");
+    }
+
+    /// <summary>
+    /// Creates an index idempotently after its target columns exist.
+    /// </summary>
+    private static async Task EnsureIndexAsync(
+        HomeworkDbContext context, Microsoft.Extensions.Logging.ILogger logger,
+        string indexName, string tableName, string columnName)
+    {
+        await context.Database.OpenConnectionAsync();
+        try
+        {
+            await using var cmd = context.Database.GetDbConnection().CreateCommand();
+            cmd.CommandText = $@"
+                CREATE INDEX IF NOT EXISTS {indexName}
+                ON {tableName} ({columnName})";
+            await cmd.ExecuteNonQueryAsync();
+            logger.LogInformation("Ensured index {Index} on {Table}({Column})", indexName, tableName, columnName);
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync();
         }
     }
 
@@ -101,6 +130,7 @@ public static class DatabaseInitializer
                     period_days integer NULL,
                     start_date date NULL,
                     teacher_id uuid NULL,
+                    batch_id uuid NULL,
                     CONSTRAINT PK_homework PRIMARY KEY (id)
                 );
                 CREATE INDEX IF NOT EXISTS IX_homework_student_id ON homework (student_id);
@@ -108,7 +138,8 @@ public static class DatabaseInitializer
                 CREATE INDEX IF NOT EXISTS IX_homework_status ON homework (status);
                 CREATE INDEX IF NOT EXISTS IX_homework_created_at ON homework (created_at);
                 CREATE INDEX IF NOT EXISTS IX_homework_homework_type ON homework (homework_type);
-                CREATE INDEX IF NOT EXISTS IX_homework_teacher_id ON homework (teacher_id);",
+                CREATE INDEX IF NOT EXISTS IX_homework_teacher_id ON homework (teacher_id);
+                CREATE INDEX IF NOT EXISTS IX_homework_batch_id ON homework (batch_id);",
 
             "homework_detail" => @"
                 CREATE TABLE IF NOT EXISTS homework_detail (

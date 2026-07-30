@@ -4,8 +4,12 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Ruoyu.Study.MistakeBff.HttpClients;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
 
 namespace WebApi.Tests;
 
@@ -15,11 +19,45 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public Mock<IStudentHttpClient> MockStudentClient { get; } = new();
     public Mock<IMistakeHttpClient> MockMistakeClient { get; } = new();
 
+    /// <summary>
+    /// Students accessible to the current test account.
+    /// A null value falls back to the real StudentInfoFetcher backed by MockStudentClient.
+    /// </summary>
+    public List<StudentInfo>? AllowedStudents { get; set; }
+
+    /// <summary>
+    /// Exception thrown by the mocked IStudentInfoFetcher, or null for normal behavior.
+    /// </summary>
+    public Exception? StudentFetcherException
+    {
+        get => _studentFetcherException;
+        set
+        {
+            _studentFetcherException = value;
+            // The failure path must take precedence over a previously configured student list.
+            if (value != null) AllowedStudents = null;
+        }
+    }
+    private Exception? _studentFetcherException;
+
+    /// <summary>
+    /// Account IDs received by IStudentInfoFetcher.FetchAsync.
+    /// </summary>
+    public List<string> FetcherRequestedAccountIds { get; } = new();
+
+    /// <summary>
+    /// Number of calls made to IStudentInfoFetcher.FetchAsync.
+    /// </summary>
+    public int FetcherCallCount => FetcherRequestedAccountIds.Count;
+
+    /// <summary>
+    /// Captures outbound requests sent to HomeworkService.
+    /// </summary>
+    public FakeHomeworkHandler HomeworkHandler { get; } = new();
+
     public CustomWebApplicationFactory()
     {
-        // Program.cs 强校验 IdentityService:AppId/AppSecret, 测试需注入占位值避免启动 throw.
-        // 必须用环境变量而非 UseSetting, 因为 Program.cs 的校验在 builder.Build() 之前执行,
-        // UseSetting 通过 ConfigureAppConfiguration 注入, 时机太晚.
+        // Program validates these settings before the test host can apply UseSetting.
         Environment.SetEnvironmentVariable("IdentityService__AppId", "test-app-id");
         Environment.SetEnvironmentVariable("IdentityService__AppSecret", "test-app-secret");
     }
@@ -37,8 +75,61 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll(typeof(IMistakeHttpClient));
             services.AddSingleton(MockMistakeClient.Object);
 
+            // Replace IStudentInfoFetcher while retaining a fallback to the real mapping logic.
+            var mockFetcher = new Mock<IStudentInfoFetcher>();
+            mockFetcher.Setup(f => f.FetchAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Returns<string, CancellationToken>(async (userId, ct) =>
+                {
+                    FetcherRequestedAccountIds.Add(userId);
+
+                    if (AllowedStudents != null) return AllowedStudents;
+                    var studentFetcherException = StudentFetcherException;
+                    if (studentFetcherException != null) throw studentFetcherException;
+                    var loggerFactory = services.BuildServiceProvider().GetService<ILoggerFactory>();
+                    var logger = loggerFactory?.CreateLogger<StudentInfoFetcher>() ?? NullLogger<StudentInfoFetcher>.Instance;
+                    var realFetcher = new StudentInfoFetcher(MockStudentClient.Object, logger);
+                    return await realFetcher.FetchAsync(userId, ct);
+                });
+            services.RemoveAll(typeof(IStudentInfoFetcher));
+            services.AddSingleton(mockFetcher.Object);
+
+            // Replace the HomeworkService handler so tests can inspect outbound requests.
+            services.RemoveAll(typeof(Microsoft.Extensions.DependencyInjection.IHttpClientBuilder));
+            services.AddHttpClient("HomeworkService")
+                .ConfigurePrimaryHttpMessageHandler(() => HomeworkHandler);
+
             services.AddAuthentication(TestAuthHandler.AuthenticationScheme)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.AuthenticationScheme, null);
         });
+    }
+}
+
+/// <summary>
+/// In-memory HomeworkService handler that records requests and returns a configured response.
+/// </summary>
+public class FakeHomeworkHandler : HttpMessageHandler
+{
+    public List<HttpRequestMessage> Requests { get; } = new();
+
+    /// <summary>Configured downstream response.</summary>
+    public HttpResponseMessage NextResponse { get; set; } = new(System.Net.HttpStatusCode.OK)
+    {
+        Content = new StringContent("{\"success\":true}"),
+    };
+
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        // Clone the request so the test can inspect it after the client disposes it.
+        var cloned = new HttpRequestMessage(request.Method, request.RequestUri);
+        if (request.Content != null)
+        {
+            var body = request.Content.ReadAsStringAsync(cancellationToken).Result;
+            cloned.Content = new StringContent(body);
+            if (request.Content.Headers.ContentType != null)
+                cloned.Content.Headers.ContentType = request.Content.Headers.ContentType;
+        }
+        Requests.Add(cloned);
+        return Task.FromResult(NextResponse);
     }
 }

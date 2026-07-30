@@ -10,8 +10,10 @@ namespace Ruoyu.Study.PortalAuthBff.Shared.Services;
 public interface IStudentInfoFetcher
 {
     /// <summary>
-    /// Returns the students bound to <paramref name="userId"/>. On gRPC failure the method
-    /// logs a warning and returns an empty list (matching the original per-portal behavior).
+    /// Returns the students bound to <paramref name="userId"/>.
+    /// A cancellation requested through <paramref name="cancellationToken"/> is propagated.
+    /// Other downstream failures, including downstream timeouts when the request token was
+    /// not canceled, are logged and converted to an empty list.
     /// </summary>
     Task<List<StudentInfo>> FetchAsync(string userId, CancellationToken cancellationToken = default);
 }

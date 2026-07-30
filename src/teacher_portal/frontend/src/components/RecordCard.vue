@@ -4,7 +4,8 @@
     :class="[`status-${record.status}`, `type-${record.recordType || record.type}`]"
     @click="handleCardClick"
   >
-    <div ref="imageContainerRef" class="card-image" @click.stop="handleImageClick">
+    <!-- 图片区域：仅 pending/mistake 卡片展示。PeriodicCheckIn 不展示图片占位区域。 -->
+    <div v-if="!isPeriodicCheckIn(record)" ref="imageContainerRef" class="card-image" @click.stop="handleImageClick">
       <div v-if="imgState.loading.value" class="img-loading" aria-label="图片加载中">
         <div class="img-loading-spinner"></div>
       </div>
@@ -15,6 +16,7 @@
         @load="onImgLoad"
         @error="handleImgError"
       />
+      <!-- 图片数量角标：仅在有真实图片时展示（pending/mistake）。PeriodicCheckIn 不展示图片数量角标。 -->
       <div v-if="record.imageCount > 1" class="image-count">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="3" y="3" width="18" height="18" rx="2"/>
@@ -26,6 +28,26 @@
     </div>
 
     <div class="card-info">
+      <!-- PeriodicCheckIn 任务卡片：展示 title/subject/startDate/periodDays/studentCount/createdAt -->
+      <template v-if="isPeriodicCheckIn(record)">
+        <div class="info-header">
+          <div class="header-left header-tags">
+            <span v-if="record.subjectName || record.subject" class="subject-pill" :class="getSubjectClass(String(record.subjectName || record.subject))">{{ record.subjectName || record.subject }}</span>
+          </div>
+          <span class="upload-time">{{ formatTime(record.createdAt) }}</span>
+        </div>
+        <div class="info-body">
+          <p v-if="record.title" class="record-title">{{ record.title }}</p>
+          <div class="periodic-meta">
+            <span v-if="record.startDate" class="meta-item">开始：{{ record.startDate }}</span>
+            <span v-if="record.periodDays" class="meta-item">连续 {{ record.periodDays }} 天</span>
+            <span v-if="record.studentCount" class="meta-item">{{ record.studentCount }} 名学生</span>
+          </div>
+        </div>
+      </template>
+
+      <!-- 原有 pending/mistake 卡片 -->
+      <template v-else>
       <div class="info-header">
         <div v-if="getStatusLabel(record)" class="header-left">
           <div class="status-tag" :class="getStatusTagClass(record)">
@@ -43,6 +65,7 @@
         <span v-if="record.subjectName || record.subject" class="subject-pill" :class="getSubjectClass(String(record.subjectName || record.subject))">{{ record.subjectName || record.subject }}</span>
         <span v-if="record.gradeName || record.grade" class="subject-pill default">{{ record.gradeName || record.grade }}</span>
       </div>
+      </template>
 
       <!-- Reanalyze Job status badge — applies to both 'mistake' and 'pending' type items.
            useReanalyzePolling is a singleton keyed by item.id, so the status is independent
@@ -101,7 +124,14 @@ const handleImgError = (e: Event) => {
   ;(e.target as HTMLImageElement).src = placeholderImage
 }
 
+// 判断是否为 PeriodicCheckIn 任务卡片（type==="homework" 且 taskType==="PeriodicCheckIn"）。
+const isPeriodicCheckIn = (record: RecordItem): boolean => {
+  return record.type === 'homework' && record.taskType === 'PeriodicCheckIn'
+}
+
 const getStatusLabel = (record: RecordItem): string => {
+  // PeriodicCheckIn 批次无稳定批次状态，不展示状态标签。
+  if (isPeriodicCheckIn(record)) return ''
   if (record.type === 'mistake') return ''
   const map: Record<string, string> = {
     processing: '处理中',
@@ -110,7 +140,9 @@ const getStatusLabel = (record: RecordItem): string => {
     returned: '已退回',
     pending: '待处理',
   }
-  return map[record.status] || record.status
+  const status = record.status
+  if (!status) return ''
+  return map[status] || status
 }
 
 const getStatusTagClass = (record: RecordItem): string => {
@@ -362,6 +394,33 @@ const handleImageClick = () => {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.record-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  line-height: 1.5;
+  margin: 0 0 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.periodic-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.meta-item {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  padding: 2px 8px;
+  border-radius: 6px;
 }
 
 .record-card.status-failed .record-comments {

@@ -22,7 +22,7 @@ Ruoyu.Study 包含多个 bounded context。上下文由领域语言和数据主�
 - **Learner → Homework**：Learner 提供 Student 和学习图片采集结果；Homework 独立拥有布置、提交和评分生命周期。
 - **Teaching Staff → Learner**：Staff Membership 决定教职人员身份；Learner 仍独立拥有 Student。
 - **Teaching Staff → Mistake Learning**：Staff 以 reviewer 身份审核 Mistake Item，不取得其所有权。
-- **Teaching Staff → Homework**：Teacher 布置和评审 Homework；Staff Membership 与 Homework 数据保持分离。
+- **Teaching Staff → Homework**：Teacher 布置和评审 Homework；Staff Membership 与 Homework 数据保持分离。教师身份、管辖学生与学科权限由 Teacher Portal BFF 在请求边界校验（PD-006 方案 A，参见 [ADR-0002](docs/adr/0002-homework-identity-authority.md)）。
 - **Storage Audit → Learner / Mistake Learning**：Storage Audit 汇总业务引用以识别 Orphan Object，不改写业务主数据。
 - **Question Catalog 与 Mistake Learning**：当前没有直接集成；Question 是可复用内容，Mistake Item 是学习者特定记录。
 - **Document Library 与 Question Catalog**：当前没有已实施的导入契约，不建立规划依赖。

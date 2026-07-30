@@ -1,0 +1,602 @@
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using FluentAssertions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using Moq;
+using Ruoyu.Study.MistakeReviewBff.Shared;
+using Ruoyu.Study.PortalAuthBff.Shared.Models;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
+using TeacherWebApi.Controllers;
+using TeacherWebApi.Database;
+using TeacherWebApi.Services;
+using Xunit;
+
+namespace TeacherWebApi.Tests;
+
+/// <summary>
+/// Authorization and request-normalization tests for AdminHomeworkController.
+/// Covers Teacher identity, managed students, authorized subjects, claims-derived teacherId,
+/// progress ownership, and current-teacher task listing.
+/// </summary>
+public class AdminHomeworkAuthorizationTests
+{
+    private readonly Mock<TeacherDbService> _mockTeacherDb;
+    private readonly Mock<IStudentInfoFetcher> _mockStudentFetcher;
+    private readonly Mock<ISubjectResolver> _mockSubjectResolver;
+    private readonly FakeHomeworkProxy _fakeProxy;
+    private readonly Mock<ILogger<AdminHomeworkController>> _mockLogger;
+    private readonly AdminHomeworkController _controller;
+
+    public AdminHomeworkAuthorizationTests()
+    {
+        _mockTeacherDb = new Mock<TeacherDbService>(
+            Mock.Of<IServiceProvider>(), Mock.Of<ILogger<TeacherDbService>>());
+        _mockStudentFetcher = new Mock<IStudentInfoFetcher>();
+        _mockSubjectResolver = new Mock<ISubjectResolver>();
+        _fakeProxy = new FakeHomeworkProxy();
+        _mockLogger = new Mock<ILogger<AdminHomeworkController>>();
+        _controller = new AdminHomeworkController(
+            _fakeProxy,
+            _mockTeacherDb.Object,
+            _mockStudentFetcher.Object,
+            _mockSubjectResolver.Object,
+            _mockLogger.Object);
+    }
+
+    /// <summary>
+    /// In-memory proxy that records calls and returns a configured response.
+    /// </summary>
+    private sealed class FakeHomeworkProxy : HomeworkProxyService
+    {
+        public List<string> ForwardPaths { get; } = new();
+        public List<(string Method, string Path, string? Body)> ForwardBodies { get; } = new();
+        public HttpResponseMessage NextResponse { get; set; } = new(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent("{\"success\":true}"),
+        };
+
+        public FakeHomeworkProxy() : base(Mock.Of<IHttpClientFactory>(), Mock.Of<IHttpContextAccessor>()) { }
+
+        public override Task<HttpResponseMessage> ForwardAsync(
+            string method, string path, HttpContent? content, CancellationToken cancellationToken)
+        {
+            var body = content?.ReadAsStringAsync().Result;
+            ForwardBodies.Add((method, path, body));
+            return Task.FromResult(NextResponse);
+        }
+
+        public override Task<HttpResponseMessage> ForwardWithPathAsync(
+            string method, string path, HttpContent? content, CancellationToken cancellationToken)
+        {
+            ForwardPaths.Add(path);
+            return Task.FromResult(NextResponse);
+        }
+    }
+
+    private void SetTeacherUser(string userId)
+    {
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, userId),
+            new("sub", userId),
+        };
+        var httpContext = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(claims, "TestAuth")),
+            Request = { Body = new MemoryStream() },
+        };
+        _controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
+    }
+
+    private void SetupTeacher(string userId, List<int> subjects, List<StudentInfo> students)
+    {
+        _mockTeacherDb.Setup(d => d.IsTeacherByUserId(userId)).Returns(true);
+        _mockSubjectResolver.Setup(s => s.GetSubjectIds(It.IsAny<ClaimsPrincipal>())).Returns(subjects);
+        _mockStudentFetcher.Setup(f => f.FetchAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(students);
+    }
+
+    private void SetRequestBody(string json)
+    {
+        var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
+        _controller.ControllerContext.HttpContext!.Request.Body = stream;
+    }
+
+    private const string TeacherUserId = "00000000-0000-0000-0000-000000000001";
+    private const string NonTeacherUserId = "00000000-0000-0000-0000-000000000002";
+
+    // Non-teachers cannot create periodic tasks.
+
+    [Fact]
+    public async Task CreatePeriodic_NonTeacher_Forbidden()
+    {
+        SetTeacherUser(NonTeacherUserId);
+        _mockTeacherDb.Setup(d => d.IsTeacherByUserId(NonTeacherUserId)).Returns(false);
+        SetRequestBody("{}");
+
+        var result = await _controller.CreatePeriodic(CancellationToken.None);
+
+        var obj = result as ObjectResult;
+        obj!.StatusCode.Should().Be(403);
+        JsonResponse(obj.Value).Should().Contain("HOMEWORK_FORBIDDEN");
+    }
+
+    // Teachers cannot use unauthorized subjects.
+
+    [Fact]
+    public async Task CreatePeriodic_UnauthorizedSubject_BadRequest()
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1, 2 }, new List<StudentInfo>
+        {
+            new() { Id = "s1", Name = "A", Grade = 7, IsDefault = true },
+        });
+        SetRequestBody(JsonSerializer.Serialize(new { studentIds = new[] { "s1" }, subject = 5, title = "T", periodDays = 10, startDate = "2026-07-01" }));
+
+        var result = await _controller.CreatePeriodic(CancellationToken.None);
+
+        var obj = result as ObjectResult;
+        obj!.StatusCode.Should().Be(400);
+        JsonResponse(obj.Value).Should().Contain("HOMEWORK_SUBJECT_NOT_ASSIGNED");
+    }
+
+    // Teachers cannot assign tasks to unmanaged students.
+
+    [Fact]
+    public async Task CreatePeriodic_UnmanagedStudent_Forbidden()
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = "s1", Name = "A", Grade = 7, IsDefault = true },
+        });
+        SetRequestBody(JsonSerializer.Serialize(new { studentIds = new[] { "s1", "intruder" }, subject = 1, title = "T", periodDays = 10, startDate = "2026-07-01" }));
+
+        var result = await _controller.CreatePeriodic(CancellationToken.None);
+
+        var obj = result as ObjectResult;
+        obj!.StatusCode.Should().Be(403);
+        JsonResponse(obj.Value).Should().Contain("HOMEWORK_FORBIDDEN");
+    }
+
+    // Valid task creation injects teacherId from claims.
+
+    [Fact]
+    public async Task CreatePeriodic_ValidTeacher_ProxyCalledWithInjectedTeacherId()
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = "s1", Name = "A", Grade = 7, IsDefault = true },
+        });
+        SetRequestBody(JsonSerializer.Serialize(new { studentIds = new[] { "s1" }, subject = 1, title = "T", periodDays = 10, startDate = "2026-07-01", teacherId = "client-fake-id" }));
+
+        await _controller.CreatePeriodic(CancellationToken.None);
+
+        _fakeProxy.ForwardBodies.Should().HaveCount(1);
+        var forwarded = _fakeProxy.ForwardBodies[0].Body;
+        forwarded.Should().NotBeNull();
+
+        // Assert the canonical outbound body structure, not just string Contains.
+        using var doc = JsonDocument.Parse(forwarded!);
+        var root = doc.RootElement;
+
+        // teacherId must be exactly the claims value, never the client-supplied value.
+        root.GetProperty("teacherId").GetString().Should().Be(TeacherUserId);
+        forwarded.Should().NotContain("client-fake-id");
+
+        // Each logical field appears exactly once (camelCase), no case-duplicate leakage.
+        root.TryGetProperty("TeacherId", out _).Should().BeFalse();
+        root.TryGetProperty("StudentIds", out _).Should().BeFalse();
+        root.TryGetProperty("Subject", out _).Should().BeFalse();
+
+        // studentIds contains only the managed student.
+        root.GetProperty("studentIds").EnumerateArray().Select(e => e.GetString()).Should().ContainSingle("s1");
+        root.GetProperty("subject").GetInt32().Should().Be(1);
+        root.GetProperty("title").GetString().Should().Be("T");
+        root.GetProperty("periodDays").GetInt32().Should().Be(10);
+        root.GetProperty("startDate").GetString().Should().Be("2026-07-01");
+    }
+
+    [Fact]
+    public async Task CreatePeriodic_DuplicateStudentIds_ForwardsOneCanonicalStudent()
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = "A", Name = "A", Grade = 7, IsDefault = true },
+        });
+        SetRequestBody(JsonSerializer.Serialize(new
+        {
+            studentIds = new[] { "A", "A" },
+            subject = 1,
+            title = "T",
+            periodDays = 10,
+            startDate = "2026-07-01",
+        }));
+
+        await _controller.CreatePeriodic(CancellationToken.None);
+
+        using var document = JsonDocument.Parse(_fakeProxy.ForwardBodies.Single().Body!);
+        document.RootElement.GetProperty("studentIds").EnumerateArray()
+            .Select(element => element.GetString())
+            .Should().ContainSingle().Which.Should().Be("A");
+    }
+
+    [Fact]
+    public async Task CreatePeriodic_GuidCaseVariants_ForwardsCanonicalStudentOnce()
+    {
+        var canonicalStudentId = Guid.NewGuid().ToString();
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = canonicalStudentId, Name = "A", Grade = 7, IsDefault = true },
+        });
+        SetRequestBody(JsonSerializer.Serialize(new
+        {
+            studentIds = new[] { canonicalStudentId.ToUpperInvariant(), canonicalStudentId },
+            subject = 1,
+            title = "T",
+            periodDays = 10,
+            startDate = "2026-07-01",
+        }));
+
+        await _controller.CreatePeriodic(CancellationToken.None);
+
+        using var document = JsonDocument.Parse(_fakeProxy.ForwardBodies.Single().Body!);
+        document.RootElement.GetProperty("studentIds").EnumerateArray()
+            .Select(element => element.GetString())
+            .Should().ContainSingle().Which.Should().Be(canonicalStudentId);
+    }
+
+    [Fact]
+    public async Task CreatePeriodic_DuplicatesPreserveFirstOccurrenceOrder()
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = "A", Name = "A", Grade = 7, IsDefault = true },
+            new() { Id = "B", Name = "B", Grade = 7, IsDefault = false },
+        });
+        SetRequestBody(JsonSerializer.Serialize(new
+        {
+            studentIds = new[] { "A", "B", "A" },
+            subject = 1,
+            title = "T",
+            periodDays = 10,
+            startDate = "2026-07-01",
+        }));
+
+        await _controller.CreatePeriodic(CancellationToken.None);
+
+        using var document = JsonDocument.Parse(_fakeProxy.ForwardBodies.Single().Body!);
+        document.RootElement.GetProperty("studentIds").EnumerateArray()
+            .Select(element => element.GetString())
+            .Should().ContainInOrder("A", "B");
+    }
+
+    [Fact]
+    public async Task CreatePeriodic_WhitespaceOnlyStudentIds_ReturnsRequired_NoForwarding()
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = "A", Name = "A", Grade = 7, IsDefault = true },
+        });
+        SetRequestBody(JsonSerializer.Serialize(new
+        {
+            studentIds = new[] { string.Empty, " ", "\t" },
+            subject = 1,
+            title = "T",
+            periodDays = 10,
+            startDate = "2026-07-01",
+        }));
+
+        var result = await _controller.CreatePeriodic(CancellationToken.None);
+
+        var response = result.Should().BeOfType<ObjectResult>().Subject;
+        response.StatusCode.Should().Be(400);
+        JsonResponse(response.Value).Should().Contain("HOMEWORK_STUDENT_IDS_REQUIRED");
+        _fakeProxy.ForwardBodies.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("2026/07/01")]
+    [InlineData("07/01/2026")]
+    [InlineData("2026-02-30")]
+    public async Task CreatePeriodic_InvalidStartDate_ReturnsInvalidDate_NoForwarding(string startDate)
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = "s1", Name = "A", Grade = 7, IsDefault = true },
+        });
+        SetRequestBody(JsonSerializer.Serialize(new
+        {
+            studentIds = new[] { "s1" },
+            subject = 1,
+            title = "T",
+            periodDays = 10,
+            startDate,
+        }));
+
+        var result = await _controller.CreatePeriodic(CancellationToken.None);
+
+        var response = result.Should().BeOfType<ObjectResult>().Subject;
+        response.StatusCode.Should().Be(400);
+        JsonResponse(response.Value).Should().Contain("HOMEWORK_INVALID_DATE");
+        _fakeProxy.ForwardBodies.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreatePeriodic_NonStringStartDate_ReturnsInvalidRequest_NoForwarding()
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = "s1", Name = "A", Grade = 7, IsDefault = true },
+        });
+        SetRequestBody(new JsonObject
+        {
+            ["studentIds"] = new JsonArray("s1"),
+            ["subject"] = 1,
+            ["title"] = "T",
+            ["periodDays"] = 10,
+            ["startDate"] = 20260701,
+        }.ToJsonString());
+
+        var result = await _controller.CreatePeriodic(CancellationToken.None);
+
+        var response = result.Should().BeOfType<ObjectResult>().Subject;
+        response.StatusCode.Should().Be(400);
+        JsonResponse(response.Value).Should().Contain("HOMEWORK_INVALID_REQUEST");
+        _fakeProxy.ForwardBodies.Should().BeEmpty();
+    }
+
+    // Conflicting case variants return 400.
+
+    private static string BuildConflictingBody(string canonicalKey, string canonicalValue, string duplicateKey, string duplicateValue)
+    {
+        var json = new JsonObject { [canonicalKey] = canonicalValue, [duplicateKey] = duplicateValue };
+        return json.ToJsonString();
+    }
+
+    private static string BuildConflictingBody(JsonObject extra)
+    {
+        var json = new JsonObject
+        {
+            ["studentIds"] = new JsonArray("s1"),
+            ["subject"] = 1,
+            ["title"] = "T",
+            ["periodDays"] = 10,
+            ["startDate"] = "2026-07-01",
+        };
+        foreach (var kv in extra)
+            json[kv.Key] = kv.Value?.DeepClone();
+        return json.ToJsonString();
+    }
+
+    [Fact]
+    public async Task CreatePeriodic_ConflictingCaseDuplicateStudentIds_Returns400()
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = "s1", Name = "A", Grade = 7, IsDefault = true },
+        });
+        // studentIds + StudentIds with conflicting values → ambiguous.
+        var body = BuildConflictingBody(new JsonObject
+        {
+            ["studentIds"] = new JsonArray("s1"),
+            ["StudentIds"] = new JsonArray("intruder"),
+        });
+        SetRequestBody(body);
+
+        var result = await _controller.CreatePeriodic(CancellationToken.None);
+
+        var obj = result as ObjectResult;
+        obj!.StatusCode.Should().Be(400);
+        JsonResponse(obj.Value).Should().Contain("HOMEWORK_INVALID_REQUEST");
+        _fakeProxy.ForwardBodies.Should().BeEmpty(); // must not forward anything
+    }
+
+    [Fact]
+    public async Task CreatePeriodic_ConflictingCaseDuplicateSubject_Returns400()
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1, 9 }, new List<StudentInfo>
+        {
+            new() { Id = "s1", Name = "A", Grade = 7, IsDefault = true },
+        });
+        var body = BuildConflictingBody(new JsonObject
+        {
+            ["subject"] = 1,
+            ["Subject"] = 9,
+        });
+        SetRequestBody(body);
+
+        var result = await _controller.CreatePeriodic(CancellationToken.None);
+
+        var obj = result as ObjectResult;
+        obj!.StatusCode.Should().Be(400);
+        JsonResponse(obj.Value).Should().Contain("HOMEWORK_INVALID_REQUEST");
+        _fakeProxy.ForwardBodies.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreatePeriodic_ConflictingCaseDuplicateTeacherId_Returns400()
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = "s1", Name = "A", Grade = 7, IsDefault = true },
+        });
+        var body = BuildConflictingBody(new JsonObject
+        {
+            ["teacherId"] = TeacherUserId,
+            ["TeacherId"] = "00000000-0000-0000-0000-000000000099",
+        });
+        SetRequestBody(body);
+
+        var result = await _controller.CreatePeriodic(CancellationToken.None);
+
+        var obj = result as ObjectResult;
+        obj!.StatusCode.Should().Be(400);
+        JsonResponse(obj.Value).Should().Contain("HOMEWORK_INVALID_REQUEST");
+        _fakeProxy.ForwardBodies.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreatePeriodic_MalformedJson_Returns400()
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = "s1", Name = "A", Grade = 7, IsDefault = true },
+        });
+        SetRequestBody("{ not valid json");
+
+        var result = await _controller.CreatePeriodic(CancellationToken.None);
+
+        var obj = result as ObjectResult;
+        obj!.StatusCode.Should().Be(400);
+        JsonResponse(obj.Value).Should().Contain("HOMEWORK_INVALID_REQUEST");
+        _fakeProxy.ForwardBodies.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreatePeriodic_StudentIdsNotArray_Returns400()
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = "s1", Name = "A", Grade = 7, IsDefault = true },
+        });
+        SetRequestBody(JsonSerializer.Serialize(new
+        {
+            studentIds = "not-an-array",
+            subject = 1,
+            title = "T",
+            periodDays = 10,
+            startDate = "2026-07-01",
+        }));
+
+        var result = await _controller.CreatePeriodic(CancellationToken.None);
+
+        var obj = result as ObjectResult;
+        obj!.StatusCode.Should().Be(400);
+        JsonResponse(obj.Value).Should().Contain("HOMEWORK_INVALID_REQUEST");
+        _fakeProxy.ForwardBodies.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("studentIds")]
+    [InlineData("subject")]
+    [InlineData("periodDays")]
+    [InlineData("startDate")]
+    public async Task CreatePeriodic_NullTypedField_Returns400_NoForwarding(string fieldName)
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = "s1", Name = "A", Grade = 7, IsDefault = true },
+        });
+        var payload = new JsonObject
+        {
+            ["studentIds"] = new JsonArray("s1"),
+            ["subject"] = 1,
+            ["title"] = "T",
+            ["periodDays"] = 10,
+            ["startDate"] = "2026-07-01",
+        };
+        payload[fieldName] = null;
+        SetRequestBody(payload.ToJsonString());
+
+        var result = await _controller.CreatePeriodic(CancellationToken.None);
+
+        var response = result.Should().BeOfType<ObjectResult>().Subject;
+        response.StatusCode.Should().Be(400);
+        JsonResponse(response.Value).Should().Contain("HOMEWORK_INVALID_REQUEST");
+        _fakeProxy.ForwardBodies.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreatePeriodic_EmptyBody_Returns400()
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = "s1", Name = "A", Grade = 7, IsDefault = true },
+        });
+        SetRequestBody("");
+
+        var result = await _controller.CreatePeriodic(CancellationToken.None);
+
+        var obj = result as ObjectResult;
+        obj!.StatusCode.Should().Be(400);
+        JsonResponse(obj.Value).Should().Contain("HOMEWORK_INVALID_REQUEST");
+        _fakeProxy.ForwardBodies.Should().BeEmpty();
+    }
+
+    // Non-teachers cannot view progress.
+
+    [Fact]
+    public async Task GetStudentsProgress_NonTeacher_Forbidden()
+    {
+        SetTeacherUser(NonTeacherUserId);
+        _mockTeacherDb.Setup(d => d.IsTeacherByUserId(NonTeacherUserId)).Returns(false);
+
+        var result = await _controller.GetStudentsProgress(Guid.NewGuid(), CancellationToken.None);
+
+        var obj = result as ObjectResult;
+        obj!.StatusCode.Should().Be(403);
+    }
+
+    // Valid progress requests inject teacherId into the query.
+
+    [Fact]
+    public async Task GetStudentsProgress_ValidTeacher_ProxyCalledWithTeacherId()
+    {
+        SetTeacherUser(TeacherUserId);
+        _mockTeacherDb.Setup(d => d.IsTeacherByUserId(TeacherUserId)).Returns(true);
+
+        await _controller.GetStudentsProgress(Guid.NewGuid(), CancellationToken.None);
+
+        _fakeProxy.ForwardPaths.Should().HaveCount(1);
+        _fakeProxy.ForwardPaths[0].Should().Contain($"teacherId={TeacherUserId}");
+    }
+
+    // Teacher task lists inject teacherId at the BFF.
+
+    [Fact]
+    public async Task GetTeacherPeriodicTasks_ValidTeacher_ProxyCalledWithTeacherId()
+    {
+        SetTeacherUser(TeacherUserId);
+        _mockTeacherDb.Setup(d => d.IsTeacherByUserId(TeacherUserId)).Returns(true);
+
+        await _controller.GetTeacherPeriodicTasks(null, null, null, CancellationToken.None);
+
+        _fakeProxy.ForwardPaths.Should().HaveCount(1);
+        _fakeProxy.ForwardPaths[0].Should().Contain($"teacher/periodic-tasks?teacherId={TeacherUserId}");
+    }
+
+    [Fact]
+    public async Task GetTeacherPeriodicTasks_NonTeacher_Forbidden()
+    {
+        SetTeacherUser(NonTeacherUserId);
+        _mockTeacherDb.Setup(d => d.IsTeacherByUserId(NonTeacherUserId)).Returns(false);
+
+        var result = await _controller.GetTeacherPeriodicTasks(null, null, null, CancellationToken.None);
+
+        var obj = result as ObjectResult;
+        obj!.StatusCode.Should().Be(403);
+    }
+
+    private static string JsonResponse(object? value)
+    {
+        return JsonSerializer.Serialize(value);
+    }
+}

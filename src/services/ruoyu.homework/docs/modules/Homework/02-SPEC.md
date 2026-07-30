@@ -27,14 +27,15 @@ Homework 服务提供两大能力：
 | 8 | POST | `/api/homework/{id}/process-log` | 系统 | 记录流程日志 |
 | 9 | GET | `/api/homework/{id}/process-history` | 学生/教师/管理员 | 查询流程日志 |
 
-#### PeriodicCheckIn 打卡（4 个，纯 HTTP，无 gRPC 历史）
+#### PeriodicCheckIn 打卡（5 个，纯 HTTP，无 gRPC 历史）
 
 | # | HTTP | 端点 | 身份 | 说明 |
 |---|------|------|------|------|
 | 10 | POST | `/api/admin/homework/periodic` | 教师/管理员 | 创建周期性打卡任务 |
 | 11 | GET | `/api/student/homework/{id}/calendar` | 学生 | 日历视图（每日提交状态）|
 | 12 | POST | `/api/student/homework/{id}/daily-submit` | 学生 | 每日打卡提交（图片，幂等，仅当天）|
-| 13 | GET | `/api/admin/homework/{id}/students-progress` | 教师 | 全部学生进度 |
+| 13 | GET | `/api/admin/homework/{id}/students-progress` | 教师 | 全部学生进度（需 teacherId query 校验归属）|
+| 14 | GET | `/api/admin/homework/teacher/periodic-tasks` | 教师 | 当前教师打卡任务列表（teacherId 由 BFF 注入）|
 
 ### 1.2 对应关系（gRPC → HTTP）
 
@@ -157,7 +158,10 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 
 响应：`{ "homework_ids": ["uuid1", "uuid2"] }`（每个 student 一行 homework）
 
-> **teacher_id 来源**：由后端 endpoint 从 JWT claim（`ClaimTypes.NameIdentifier` / `sub`）解析，前端 body 不再传递 `teacher_id`。若旧客户端仍在 body 中传 `teacher_id`，则作为 fallback（仅在 claim 缺失时使用）。
+> **teacher_id 来源**：`teacher_id` **只能由 Teacher Portal BFF 从 JWT claims（`ClaimTypes.NameIdentifier` / `sub`）注入**，Homework 服务**不验证用户 JWT**，只信任内部 BFF 注入值。真实链路：BFF 验证 JWT 和 Teacher 身份 → BFF 从 claims 获取 teacherId → BFF 构造 canonical body 注入 teacherId → Homework 服务信任该值。客户端传入的 `teacher_id` 被忽略或覆盖。
+
+- `student_ids` 由 Teacher Portal BFF 替换为 Student 服务返回的 canonical ID，并按大小写不敏感语义去重，保留第一次出现的顺序。Homework Domain 再做防御性去重，保证每名学生只创建一条 homework。
+- `start_date` 必须是严格的 `yyyy-MM-dd` 字符串。BFF 使用 invariant culture 校验并按同一格式转发；格式错误或不存在的日期返回 `HOMEWORK_INVALID_DATE`，null 或非字符串返回 `HOMEWORK_INVALID_REQUEST`。
 
 #### DailySubmit（body）
 
@@ -170,6 +174,7 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 ```
 
 - `timezone_offset_minutes` 表示从 UTC 转换到用户本地时间需要加的分钟数（东时区为正，如 UTC+8 传 `480`）。
+- `sub_date` 必须是严格的 `yyyy-MM-dd` 字符串。BFF 使用 invariant culture 校验并按同一格式转发；格式错误或不存在的日期返回 `HOMEWORK_INVALID_DATE`，null 或非字符串返回 `HOMEWORK_INVALID_REQUEST`。
 - 仅允许提交当天（按该偏移转换的用户本地时区判断，当天 23:59 前均算当天）。
 - 幂等：同一 `homework_id + student_id + sub_date` 重复提交 → 覆盖 image_paths + submitted_at。
 - 不允许补交：非今天日期直接返回 `HOMEWORK_NOT_TODAY`。
@@ -224,6 +229,39 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 ]
 ```
 
+#### TeacherPeriodicTasks（response）
+
+教师打卡任务批次列表。一个批次 = 一次教师指派请求（一个 `batch_id`），而不是"一名学生 = 一个列表项"。
+按任务批次分页和计数（`pageMeta.totalCount` 和 `totalPages` 按批次数计算）。
+
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "batchId": "uuid",
+        "representativeHomeworkId": "uuid",
+        "title": "10天单词挑战",
+        "subject": 1,
+        "startDate": "2026-07-15",
+        "periodDays": 10,
+        "createdAt": "2026-07-15T08:30:00Z",
+        "studentCount": 3,
+        "homeworkType": "PeriodicCheckIn"
+      }
+    ],
+    "pageMeta": { "page": 1, "size": 20, "totalCount": 1, "totalPages": 1 }
+  }
+}
+```
+
+- `batchId`：稳定批次标识。新数据非空；旧数据（`batch_id` 为 NULL）为 null。
+- `representativeHomeworkId`：该批次第一个学生 homework 行 id，用于打开学生进度查看。
+- `studentCount`：该批次 distinct student 数；历史重复 homework 行不重复计数。
+- 列表按 `startDate` 降序 + `createdAt` 降序 + `representativeHomeworkId` 稳定排序。
+- `subject` 过滤在批次查询中生效。
+
 ## 3. 错误码表
 
 | HTTP | errorCode | 触发场景 |
@@ -235,9 +273,15 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 | 400 | `HOMEWORK_NOT_PERIODIC` | DailySubmit 作业类型不是 PeriodicCheckIn |
 | 400 | `HOMEWORK_OUT_OF_RANGE` | DailySubmit 日期不在任务窗口内 |
 | 400 | `HOMEWORK_NOT_TODAY` | DailySubmit 日期不是今天（按用户本地时区）|
-| 400 | `HOMEWORK_INVALID_DATE` | DailySubmit 日期格式错误 |
+| 400 | `HOMEWORK_INVALID_DATE` | startDate/subDate 不是严格 `yyyy-MM-dd` 或日期不存在 |
+| 400 | `HOMEWORK_INVALID_REQUEST` | 日期字段为 null/非字符串，或其他 JSON 类型/重复字段冲突 |
+| 400 | `HOMEWORK_INVALID_IMAGE_COUNT` | DailySubmit 图片超过九张 |
+| 400 | `HOMEWORK_INVALID_TIMEZONE` | DailySubmit 时区偏移超出合法范围（-720 ~ +840 分钟）|
+| 400 | `HOMEWORK_TEACHER_ID_REQUIRED` | 教师列表缺少 teacherId |
 | 403 | `HOMEWORK_NOT_OWNER` | 非本人操作自己的作业 |
 | 403 | `HOMEWORK_FORBIDDEN` | 学生不能 review / 教师不能 submit 他人 |
+| 403 | `HOMEWORK_TASK_NOT_OWNED` | 教师查看/操作其他教师的任务 |
+| 403 | `HOMEWORK_NOT_TEACHER` | 非教师访问教师接口 |
 | 404 | `HOMEWORK_NOT_FOUND` | 作业不存在 |
 | 404 | `HOMEWORK_DETAIL_NOT_FOUND` | 作业无 detail |
 | 500 | `HOMEWORK_INTERNAL` | 数据库异常等内部错误 |
@@ -249,7 +293,7 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 | NFR-01 | 图片路径由前端通过 OSS presigned URL 上传到 `uploads/`，服务端只存路径引用；不可接受 base64 上传 |
 | NFR-02 | DailySubmit 幂等由 DB UNIQUE 约束 + 应用层 upsert 双保险 |
 | NFR-03 | 所有操作记录 homework_process_log（Created / Submitted / Reviewed）|
-| NFR-04 | 打卡统计以 `actual_days / period_days` 计算完成率，不计算分数 |
+| NFR-04 | 打卡统计按 distinct `sub_date` 计算 `actual_days`；历史重复 homework 行按 Student GUID 合并，完成率最大为 1 |
 | NFR-05 | 列表查询分页（page + size），默认 page=1, size=20 |
 | NFR-06 | 错误响应 problem-details 风格（参见 ErrorHandling.md）|
 
@@ -259,6 +303,7 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 - **图片**：SeaweedFS via S3OssService，路径落 `uploads/` 或 `uploads/homework_daily/{homework_id}/{student_id}/{date}/`
 - **师生关系**：不建新关系表；teacher_id 由 BFF 从 JWT claim（`ClaimTypes.NameIdentifier` / `sub`）解析后注入 body 传给 homework 服务，前端不传递
 - **身份校验**：homework 服务**完全不配置 JWT 认证**（不调用 `AddRuoyuJwtBearer`、不调用 `UseAuthentication`/`UseAuthorization`、不设 `FallbackPolicy`），信任 BFF 做唯一鉴权边界；BFF controller 全部 `[Authorize]`，未认证请求在 BFF 层被拒
+- **结构化错误码**：领域异常统一使用 `HomeworkValidationException(errorCode, message)`，携带稳定 `ErrorCode`（HOMEWORK_* 系列）；端点通过 `MapDomainException` 按 `ErrorCode` 映射 HTTP 状态，不再解析异常消息字符串
 
 ## 6. BFF 路由层（Portal 透传）
 
@@ -267,7 +312,7 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 | Portal | BFF 端口 | 前端路由 | BFF 转发目标 | 说明 |
 |--------|---------|---------|-------------|------|
 | 学生 Portal (user_portal) | 5003 | `/api/homework`、`/api/student/homework` | homework:5009 | BFF 加 `[Authorize]`，转发 body/query（不透传 JWT） |
-| 教师 Portal (teacher_portal) | 5004 | `/api/homework`、`/api/admin/homework` | homework:5009 | BFF 加 `[Authorize]`，转发 body/query（不透传 JWT） |
+| 教师 Portal (teacher_portal) | 5004 | `/api/homework`、`/api/admin/homework`、`/api/admin/homework/teacher/periodic-tasks` | homework:5009 | BFF 加 `[Authorize]`，转发 body/query（不透传 JWT）；教师列表与进度接口由 BFF 注入 teacherId |
 
 ### BFF 职责边界
 
