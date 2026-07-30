@@ -8,7 +8,7 @@ tests/integration/                          # 集成测试基础设施
 │   ├── README.md                # 本文件（测试指南入口）
 │   ├── testing-strategy.md      # 测试策略（层级、覆盖、工具、CI/CD）
 │   ├── ai-integration-test-guide.md  # AI 集成测试自动化指南
-│   ├── pre-commit-check.md      # 提交前检查规格（4 阶段检查）
+│   ├── pre-commit-check.md      # 提交前检查规格（文档 + 编译 + 测试 + Docker + E2E）
 │   └── e2e/                     # E2E 测试场景文档
 │       ├── 01-manual-assignment.md
 │       ├── 02-mistake-rejection.md
@@ -203,6 +203,12 @@ python3 tests/integration/e2e/04-multi-subject-teacher.py
 
 > 详细的检查阶段、报告格式等请参考 [pre-commit-check.md](./pre-commit-check.md)。
 
+提交前入口会先运行仓库级文档治理检查。也可以单独执行：
+
+```bash
+./tests/integration/scripts/pre-commit.sh --docs-only
+```
+
 ```bash
 # 仅编译 + 单元测试（快速，约 2 分钟）
 ./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e --skip-integration
@@ -396,7 +402,7 @@ psql -h localhost -U postgres -d ruoyu_test_mistake -c "SELECT * FROM mistake_it
 
 - [测试策略](./testing-strategy.md) - 测试层级、覆盖策略、CI/CD 流程
 - [AI 集成测试指南](./ai-integration-test-guide.md) - AI Agent 集成测试自动化执行指南
-- [提交前检查规格](./pre-commit-check.md) - 4 阶段检查详细规格与报告格式
+- [提交前检查规格](./pre-commit-check.md) - 文档、编译、测试、Docker、E2E 检查规格
 - E2E 场景文档位于 [`e2e/`](./e2e/) 目录
 
 ## 常见问题
@@ -434,4 +440,4 @@ lsof -i :5005
 
 ---
 
-**最后更新：** 2026-07-22（E2E 测试切换到 PostgreSQL 测试数据库，移除 SQLite 依赖）
+**最后更新：** 2026-07-30（增加提交前文档治理阶段）

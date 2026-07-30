@@ -82,6 +82,7 @@ docs/
 | `.agent/rules/documentation-policy.md` | 文档权威位置与同步条件 |
 | `.agent/rules/coding-policy.md` | .NET 与 Vue/TypeScript 编码规范 |
 | `.agent/designs/` | 已批准的治理设计 |
+| [`tests/documentation/`](../tests/documentation/README.md) | 文档结构、链接与历史基线自动检查 |
 
 ## 维护约定
 

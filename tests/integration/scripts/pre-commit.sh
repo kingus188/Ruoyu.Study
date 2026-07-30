@@ -2,13 +2,14 @@
 set -e
 
 # =============================================================================
-# pre-commit.sh — 提交前检查（4 阶段：编译 → 测试 → Docker → E2E）
+# pre-commit.sh — 提交前检查（5 阶段：文档 → 编译 → 测试 → Docker → E2E）
 #
 # 用法:
 #   ./tests/integration/scripts/pre-commit.sh                           # 全部检查
 #   ./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e  # 快速（编译+UT）
 #   ./tests/integration/scripts/pre-commit.sh --skip-docker --skip-e2e --skip-integration
 #   ./tests/integration/scripts/pre-commit.sh --docker-check-only       # 仅 Dockerfile 语法
+#   ./tests/integration/scripts/pre-commit.sh --docs-only               # 仅文档治理检查
 #   ./tests/integration/scripts/pre-commit.sh --help
 # =============================================================================
 
@@ -23,6 +24,7 @@ SKIP_TESTS=false
 SKIP_E2E=false
 SKIP_INTEGRATION=false
 DOCKER_CHECK_ONLY=false
+DOCS_ONLY=false
 SHOW_HELP=false
 
 print_usage() {
@@ -34,12 +36,14 @@ print_usage() {
     echo "  --skip-tests         跳过单元测试检查"
     echo "  --skip-e2e           跳过端到端测试检查"
     echo "  --skip-integration   跳过集成测试检查（默认启用）"
+    echo "  --docs-only          仅运行文档治理检查"
     echo "  --help, -h           显示此帮助信息"
     echo ""
     echo "示例:"
     echo "  $0                                          运行所有检查"
     echo "  $0 --skip-docker --skip-e2e                 编译 + UT（约 2 分钟）"
     echo "  $0 --skip-docker --skip-e2e --skip-integration  仅纯单元测试"
+    echo "  $0 --docs-only                               仅文档治理检查"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -49,6 +53,7 @@ while [[ $# -gt 0 ]]; do
         --skip-tests)         SKIP_TESTS=true; shift ;;
         --skip-e2e)           SKIP_E2E=true; shift ;;
         --skip-integration)   SKIP_INTEGRATION=true; shift ;;
+        --docs-only)          DOCS_ONLY=true; shift ;;
         --help|-h)            SHOW_HELP=true; shift ;;
         *) echo "未知选项: $1"; print_usage; exit 1 ;;
     esac
@@ -64,6 +69,7 @@ echo "提交前检查 (Pre-Commit Check)"
 echo "=========================================="
 echo ""
 echo "配置:"
+echo "  - 文档治理检查: 启用"
 echo "  - Docker 检查: $([ "$SKIP_DOCKER" = true ] && echo "跳过" || echo "启用")"
 echo "  - 单元测试: $([ "$SKIP_TESTS" = true ] && echo "跳过" || echo "启用")"
 echo "  - E2E 测试: $([ "$SKIP_E2E" = true ] && echo "跳过" || echo "启用")"
@@ -95,6 +101,47 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
+
+# ==========================================
+# 阶段 0: 文档治理检查
+# ==========================================
+echo "=========================================="
+echo "阶段 0: 文档治理检查"
+echo "=========================================="
+echo ""
+
+if ! command -v python3 > /dev/null 2>&1; then
+    FAILED_STAGE="阶段 0: 文档治理检查"
+    FAILED_ERROR="未找到 python3"
+    FAILED_SUGGESTIONS+=("安装 Python 3.8+，然后运行 'python3 tests/documentation/check_docs.py'")
+    exit 1
+fi
+
+if ! python3 tests/documentation/check_docs.py; then
+    FAILED_STAGE="阶段 0: 文档治理检查"
+    FAILED_ERROR="文档结构、链接或历史基线检查失败"
+    FAILED_SUGGESTIONS+=("运行 'python3 tests/documentation/check_docs.py' 查看详细问题")
+    FAILED_SUGGESTIONS+=("修复问题；只有确认历史债务变化后才能刷新 baseline.json")
+    exit 1
+fi
+
+if ! python3 tests/documentation/test_check_docs.py; then
+    FAILED_STAGE="阶段 0: 文档治理检查"
+    FAILED_ERROR="文档 checker 单元测试失败"
+    FAILED_SUGGESTIONS+=("运行 'python3 tests/documentation/test_check_docs.py' 查看失败用例")
+    exit 1
+fi
+
+echo ""
+echo "✅ 阶段 0 完成: 文档治理检查通过"
+echo ""
+
+if [ "$DOCS_ONLY" = true ]; then
+    echo "=========================================="
+    echo "✅ DOCUMENTATION CHECK PASSED"
+    echo "=========================================="
+    exit 0
+fi
 
 # ==========================================
 # 阶段 1: 代码编译验证

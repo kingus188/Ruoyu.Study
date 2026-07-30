@@ -41,6 +41,10 @@ node_modules/
 dist/
 coverage/
 
+# Python
+__pycache__/
+*.py[cod]
+
 # Environment files
 .env.local
 .env.development.local

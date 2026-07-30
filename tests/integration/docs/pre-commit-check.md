@@ -6,6 +6,7 @@
 
 - [概述](#概述)
 - [检查阶段](#检查阶段)
+- [阶段0：文档治理检查](#阶段0文档治理检查)
 - [阶段1：代码编译验证](#阶段1代码编译验证)
 - [阶段2：单元测试](#阶段2单元测试)
 - [阶段3：Docker 镜像构建](#阶段3docker-镜像构建)
@@ -33,6 +34,12 @@
 开始
   │
   ▼
+阶段0: 文档治理检查
+  │
+  ├─ 失败? ─┬─ 是 ─→ 终止提交
+  │          │
+  │          └─ 否
+  ▼
 阶段1: 代码编译验证
   │
   ├─ 失败? ─┬─ 是 ─→ 终止提交
@@ -59,6 +66,37 @@
   ▼
 完成 - 允许提交
 ```
+
+## 阶段0：文档治理检查
+
+### 目标
+
+在代码编译前快速阻止新增失效链接、项目文档入口缺失、Context/ADR 结构错误、已解决待决事项和新增历史六件套。
+
+### 命令
+
+```bash
+python3 tests/documentation/check_docs.py
+python3 tests/documentation/test_check_docs.py
+
+# 通过统一入口只运行阶段 0
+./tests/integration/scripts/pre-commit.sh --docs-only
+```
+
+历史失效链接和六件套使用精确基线。修复历史问题后必须同步收紧
+[`baseline.json`](../../documentation/baseline.json)，新增问题不得写入基线。
+完整说明见[文档治理检查入口](../../documentation/README.md)。
+
+### 失败标准
+
+- 新增失效相对链接；
+- 历史链接已修复但基线未更新；
+- `PROJECT.md` 数量、项目路径或正式项目文档入口不一致；
+- `CONTEXT-MAP.md` 引用失效或 ADR 编号重复；
+- 出现 `HumanReview.md`，或 pending decision 缺少有效待决状态；
+- 新增、恢复或迁移六件套后未同步更新基线。
+
+---
 
 ## 阶段1：代码编译验证
 
@@ -316,19 +354,19 @@ cd admin_portal/frontend && npm audit
 
 ```bash
 # 运行所有检查
-./scripts/pre-commit.sh
+./tests/integration/scripts/pre-commit.sh
 
 # 跳过 Docker 构建
-./scripts/pre-commit.sh --skip-docker
+./tests/integration/scripts/pre-commit.sh --skip-docker
 
-# 包含 E2E 测试
-./scripts/pre-commit.sh --include-e2e
+# 仅文档治理检查
+./tests/integration/scripts/pre-commit.sh --docs-only
 
 # 跳过测试（仅编译）
-./scripts/pre-commit.sh --skip-tests
+./tests/integration/scripts/pre-commit.sh --skip-tests
 
 # 查看帮助
-./scripts/pre-commit.sh --help
+./tests/integration/scripts/pre-commit.sh --help
 ```
 
 ### 在 Git Hook 中使用

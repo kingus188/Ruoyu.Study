@@ -331,7 +331,7 @@ dotnet build tests/integration/Ruoyu.Study.IntegrationTests.sln --configuration 
 ### A. 参考文档
 - [E2E 测试场景文档](./e2e/) - E2E 测试详细文档
 - [AI 集成测试指南](./ai-integration-test-guide.md) - AI Agent 集成测试自动化执行指南
-- [提交前检查规格](./pre-commit-check.md) - 4 阶段检查流程
+- [提交前检查规格](./pre-commit-check.md) - 文档、编译、测试、Docker、E2E 检查流程
 - 各服务 test 目录下的测试代码
 - [系统架构文档](../../docs/architecture.md) - 系统架构文档
 
