@@ -1,0 +1,7 @@
+{
+  "Database": {
+    "Provider": "PostgreSQL",
+    "ServerVersion": "15",
+    "ConnectionString": "Host=ruoyu-postgres;Port=5432;Database=ruoyu_identity;Username=postgres;Password=postgres"
+  }
+}
