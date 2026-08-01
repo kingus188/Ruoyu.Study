@@ -26,8 +26,11 @@
 | INT-20 | Homework Service | POST /api/homework（创建通用作业）| 出 | HTTP | 教师给学生创建单次作业 |
 | INT-21 | Homework Service | POST /api/homework/periodic（创建打卡任务）| 出 | HTTP | 教师给学生创建 N 天打卡任务（按学生数批量落 homework 行）|
 | INT-22 | Homework Service | GET /api/homework/{id}/students-progress | 出 | HTTP | 查看打卡任务全部学生进度 |
+| INT-23 | Homework Service | GET /api/admin/homework/{id}/student-calendar | 出 | HTTP | 查看单个学生的打卡日历与每日图片路径；BFF 注入 teacherId 并先校验学生归属 |
 
-> 注：INT-20~22 现经教师 BFF（5004）同源访问，BFF 承担鉴权不透传 JWT，body/query 原样转发 → homework:5009。详见下方 BFF 配置。
+> 注：INT-20~23 现经教师 BFF（5004）同源访问，BFF 承担鉴权不透传 JWT，body/query 原样转发 → homework:5009。详见下方 BFF 配置。
+>
+> INT-23 返回的是 OSS 图片路径，实际取图仍走 INT-18/INT-19 的预签名 URL（前端 `/api/image?path=...`）。
 
 ## 失败语义总结
 

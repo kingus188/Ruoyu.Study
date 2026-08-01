@@ -64,6 +64,19 @@ public class PeriodicCheckInEndpointsTests
         return (IResult)await ((Task<IResult>)method.Invoke(null, new object[] { request, service })!)!;
     }
 
+    private static async Task<IResult> InvokeGetStudentCalendarForTeacher(
+        Guid homeworkId,
+        Guid teacherId,
+        Guid studentId,
+        HomeworkDomainService service)
+    {
+        var method = typeof(PeriodicCheckInEndpoints).GetMethod(
+            "GetStudentCalendarForTeacher",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+        return (IResult)await ((Task<IResult>)method.Invoke(
+            null, new object[] { homeworkId, teacherId, studentId, service })!)!;
+    }
+
     private static Envelope ExtractEnvelope(IResult result)
     {
         var resultType = result.GetType();
@@ -132,6 +145,104 @@ public class PeriodicCheckInEndpointsTests
         _mockHomeworkRepo.Verify(
             repository => repository.AddAsync(It.IsAny<HomeworkModel>()),
             Times.Never);
+    }
+
+    // GetStudentCalendarForTeacher: the BFF injects both identifiers, so missing values are
+    // rejected before any repository is touched.
+
+    [Fact]
+    public async Task GetStudentCalendarForTeacher_EmptyTeacherId_Returns_400_HOMEWORK_TEACHER_ID_REQUIRED()
+    {
+        var result = await InvokeGetStudentCalendarForTeacher(
+            Guid.NewGuid(), Guid.Empty, Guid.NewGuid(), _domainService);
+        var envelope = ExtractEnvelope(result);
+
+        envelope.Success.Should().BeFalse();
+        envelope.ErrorCode.Should().Be("HOMEWORK_TEACHER_ID_REQUIRED");
+        _mockHomeworkRepo.Verify(repository => repository.GetByIdAsync(It.IsAny<Guid>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetStudentCalendarForTeacher_EmptyStudentId_Returns_400_HOMEWORK_STUDENT_IDS_REQUIRED()
+    {
+        var result = await InvokeGetStudentCalendarForTeacher(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.Empty, _domainService);
+        var envelope = ExtractEnvelope(result);
+
+        envelope.Success.Should().BeFalse();
+        envelope.ErrorCode.Should().Be("HOMEWORK_STUDENT_IDS_REQUIRED");
+        _mockHomeworkRepo.Verify(repository => repository.GetByIdAsync(It.IsAny<Guid>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetStudentCalendarForTeacher_TeacherNotOwner_Returns_403_HOMEWORK_TASK_NOT_OWNED()
+    {
+        var homeworkId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        _mockHomeworkRepo.Setup(repository => repository.GetByIdAsync(homeworkId)).ReturnsAsync(
+            new HomeworkModel
+            {
+                Id = homeworkId,
+                StudentId = studentId.ToString(),
+                TeacherId = Guid.NewGuid(),
+                HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+                StartDate = new DateOnly(2026, 7, 1),
+                PeriodDays = 3,
+            });
+
+        var result = await InvokeGetStudentCalendarForTeacher(
+            homeworkId, Guid.NewGuid(), studentId, _domainService);
+        var envelope = ExtractEnvelope(result);
+
+        envelope.Success.Should().BeFalse();
+        envelope.ErrorCode.Should().Be("HOMEWORK_TASK_NOT_OWNED");
+    }
+
+    [Fact]
+    public async Task GetStudentCalendarForTeacher_OwningTeacher_ReturnsCalendarWithImagePaths()
+    {
+        var homeworkId = Guid.NewGuid();
+        var teacherId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var startDate = new DateOnly(2026, 7, 1);
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = studentId.ToString(),
+            TeacherId = teacherId,
+            BatchId = Guid.NewGuid(),
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            StartDate = startDate,
+            PeriodDays = 2,
+        };
+
+        _mockHomeworkRepo.Setup(repository => repository.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockHomeworkRepo.Setup(repository => repository.GetSiblingsByBatchAsync(homework))
+            .ReturnsAsync(new List<HomeworkModel> { homework });
+        _mockDailySubRepo
+            .Setup(repository => repository.GetByHomeworkAndStudentAsync(homeworkId, studentId))
+            .ReturnsAsync(new List<HomeworkDailySubmissionModel>
+            {
+                new()
+                {
+                    HomeworkId = homeworkId,
+                    StudentId = studentId,
+                    SubDate = startDate,
+                    Status = SubmissionStatusConstants.Submitted,
+                    ImagePaths = new List<string> { "uploads/a.jpg" },
+                },
+            });
+
+        var result = await InvokeGetStudentCalendarForTeacher(
+            homeworkId, teacherId, studentId, _domainService);
+
+        result.GetType().Name.Should().NotContain("BadRequest");
+        var value = result.GetType().GetProperty("Value")!.GetValue(result);
+        value.Should().BeOfType<CalendarViewModel>();
+        var calendar = (CalendarViewModel)value!;
+        calendar.RequiredDays.Should().Be(2);
+        calendar.Submissions.Should().HaveCount(2);
+        calendar.Submissions[0].ImagePaths.Should().Equal("uploads/a.jpg");
     }
 
     // DailySubmit server-side validation.

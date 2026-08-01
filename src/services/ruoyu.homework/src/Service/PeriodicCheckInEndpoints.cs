@@ -20,6 +20,7 @@ public static class PeriodicCheckInEndpoints
 
         admin.MapPost("/periodic", CreatePeriodicTask);
         admin.MapGet("/{id:guid}/students-progress", GetStudentsProgress);
+        admin.MapGet("/{id:guid}/student-calendar", GetStudentCalendarForTeacher);
         admin.MapGet("/teacher/periodic-tasks", GetTeacherPeriodicTasks);
 
         student.MapGet("/{id:guid}/calendar", GetCalendar);
@@ -165,6 +166,31 @@ public static class PeriodicCheckInEndpoints
         {
             var progress = await service.GetStudentsProgressAsync(id, teacherId);
             return Results.Ok(progress);
+        }
+        catch (HomeworkValidationException ex)
+        {
+            return MapDomainException(ex);
+        }
+    }
+
+    /// <summary>
+    /// Returns one student's check-in calendar, including the images uploaded each day, for the
+    /// teacher identifier injected by the trusted BFF. <paramref name="id"/> is the batch's
+    /// representative homework; the student's own row is resolved inside the domain service.
+    /// </summary>
+    private static async Task<IResult> GetStudentCalendarForTeacher(
+        Guid id, Guid teacherId, Guid studentId, HomeworkDomainService service)
+    {
+        if (teacherId == Guid.Empty)
+            return Results.BadRequest(new { success = false, message = "Teacher ID is required", errorCode = "HOMEWORK_TEACHER_ID_REQUIRED" });
+
+        if (studentId == Guid.Empty)
+            return Results.BadRequest(new { success = false, message = "Student ID is required", errorCode = "HOMEWORK_STUDENT_IDS_REQUIRED" });
+
+        try
+        {
+            var calendar = await service.GetStudentCalendarForTeacherAsync(id, teacherId, studentId);
+            return Results.Ok(calendar);
         }
         catch (HomeworkValidationException ex)
         {

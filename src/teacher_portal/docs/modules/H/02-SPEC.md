@@ -6,6 +6,7 @@
 
 1. 给学生（单个或多个）指派**通用作业**（一次性提交、可选截止日期）。
 2. 给学生（单个或多个）指派**周期性打卡任务**（连续/窗口 N 天、每日上传图片、系统评分 + 教师评审）。
+3. 查看打卡任务的学生进度，并**逐个学生查看其每日提交的打卡照片**（只读）。
 
 前端直接调 homework 服务的 HTTP API（`/api/homework` 系列），与现有 `/api/mistake/...` 调用模式一致。
 
@@ -17,6 +18,7 @@
 | POST | `/api/admin/homework/periodic` | 创建周期性打卡任务（PeriodicCheckIn，BFF 注入 teacherId，校验教师身份/学科/学生归属）|
 | GET | `/api/admin/homework/{id}/students-progress` | 查询打卡任务全部学生进度（BFF 注入 teacherId 校验任务归属）|
 | GET | `/api/admin/homework/teacher/periodic-tasks` | 当前教师打卡任务列表（BFF 注入 teacherId，前端不传）|
+| GET | `/api/admin/homework/{id}/student-calendar?studentId=` | 查看单个学生的打卡日历（含每日图片路径，供教师查看打卡照片）|
 
 ## 数据契约
 
@@ -78,6 +80,7 @@
 4. **路由**：不新建路由，modal 内完成全部操作。
 5. **教师作业本列表**：使用 `/api/admin/homework/teacher/periodic-tasks`（BFF 注入 teacherId），不再使用按 studentId 过滤的 `/api/homework`（避免教师刷新后为空）。
 6. **卡片点击**：点击 PeriodicCheckIn 任务卡片应打开 `TaskProgressModal` 查看学生进度。
+7. **查看打卡照片**：`TaskProgressModal` 的学生行可点击（含键盘 Enter/Space），打开 `StudentCalendarDrawer` 展示该生只读打卡日历；点击有照片的日期弹出 `ImagePreview` 大图预览。日历格与学生端 `CalendarGrid` 同构（周一起始、占位对齐、角标为当天图片数），但教师视角**只有有照片的日期可点**，不提供"今日签到"等写操作。
 
 ## 响应示例
 
@@ -112,6 +115,26 @@
   }
 }
 ```
+
+### GetStudentCalendar 成功（200）
+
+响应与学生端打卡日历同构（无信封）：
+
+```json
+{
+  "requiredDays": 10,
+  "windowStart": "2026-07-15",
+  "windowEnd": "2026-07-24",
+  "submissions": [
+    { "date": "2026-07-15", "status": "submitted", "imageCount": 2, "imagePaths": ["uploads/homework_daily/a.jpg", "uploads/homework_daily/b.jpg"] },
+    { "date": "2026-07-16", "status": "absent", "imageCount": 0, "imagePaths": [] }
+  ]
+}
+```
+
+- `{id}` 传批次的 `representativeHomeworkId`（与 students-progress 相同），homework 服务在批次内定位该学生自己那行作业。
+- `teacherId` 由 BFF 从 JWT claims 注入；`studentId` 由前端传，BFF 先用 `IStudentInfoFetcher` 校验该学生属于当前教师管辖范围，再把 canonical ID 注入 query。未管辖返回 403 且不转发。
+- 前端把 `imagePaths` 拼成 `/api/image?path=...&size=full|medium` 交给 `ImagePreview`；该端点由 `MistakeUploadBff.Shared/ImageUploadController` 提供，教师门户已具备，无需新增取图链路。
 
 ### 失败（400）
 

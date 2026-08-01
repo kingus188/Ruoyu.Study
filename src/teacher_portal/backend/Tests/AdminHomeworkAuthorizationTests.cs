@@ -569,6 +569,81 @@ public class AdminHomeworkAuthorizationTests
         _fakeProxy.ForwardPaths[0].Should().Contain($"teacherId={TeacherUserId}");
     }
 
+    // Check-in calendar: the BFF gates on Teacher identity and managed students before any
+    // of a student's uploaded images can be reached.
+
+    [Fact]
+    public async Task GetStudentCalendar_NonTeacher_Forbidden_NoForwarding()
+    {
+        SetTeacherUser(NonTeacherUserId);
+        _mockTeacherDb.Setup(d => d.IsTeacherByUserId(NonTeacherUserId)).Returns(false);
+
+        var result = await _controller.GetStudentCalendar(Guid.NewGuid(), "s1", CancellationToken.None);
+
+        var obj = result as ObjectResult;
+        obj!.StatusCode.Should().Be(403);
+        _fakeProxy.ForwardPaths.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetStudentCalendar_UnmanagedStudent_Forbidden_NoForwarding()
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = "s1", Name = "A", Grade = 7, IsDefault = true },
+        });
+
+        var result = await _controller.GetStudentCalendar(Guid.NewGuid(), "intruder", CancellationToken.None);
+
+        var obj = result as ObjectResult;
+        obj!.StatusCode.Should().Be(403);
+        JsonResponse(obj.Value).Should().Contain("HOMEWORK_FORBIDDEN");
+        _fakeProxy.ForwardPaths.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task GetStudentCalendar_MissingStudentId_BadRequest_NoForwarding(string? studentId)
+    {
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = "s1", Name = "A", Grade = 7, IsDefault = true },
+        });
+
+        var result = await _controller.GetStudentCalendar(Guid.NewGuid(), studentId, CancellationToken.None);
+
+        var obj = result as ObjectResult;
+        obj!.StatusCode.Should().Be(400);
+        JsonResponse(obj.Value).Should().Contain("HOMEWORK_STUDENT_IDS_REQUIRED");
+        _fakeProxy.ForwardPaths.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetStudentCalendar_ValidTeacher_ProxyCalledWithTeacherIdAndCanonicalStudentId()
+    {
+        var canonicalStudentId = Guid.NewGuid().ToString();
+        var homeworkId = Guid.NewGuid();
+        SetTeacherUser(TeacherUserId);
+        SetupTeacher(TeacherUserId, new List<int> { 1 }, new List<StudentInfo>
+        {
+            new() { Id = canonicalStudentId, Name = "A", Grade = 7, IsDefault = true },
+        });
+
+        // Client casing must not change the outbound value: the canonical ID is forwarded.
+        await _controller.GetStudentCalendar(
+            homeworkId, canonicalStudentId.ToUpperInvariant(), CancellationToken.None);
+
+        _fakeProxy.ForwardPaths.Should().HaveCount(1);
+        var path = _fakeProxy.ForwardPaths[0];
+        path.Should().StartWith($"api/admin/homework/{homeworkId}/student-calendar");
+        path.Should().Contain($"teacherId={TeacherUserId}");
+        path.Should().Contain($"studentId={canonicalStudentId}");
+    }
+
     // Teacher task lists inject teacherId at the BFF.
 
     [Fact]

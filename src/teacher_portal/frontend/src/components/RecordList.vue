@@ -170,6 +170,7 @@
     <TaskProgressModal
       :visible="showTaskProgress"
       :homework-id="progressHomeworkId"
+      :task-title="progressTaskTitle"
       @close="showTaskProgress = false"
     />
   </div>
@@ -228,6 +229,7 @@ const reviewDetailItemId = ref<string | null>(null)
 const showCreateTask = ref(false)
 const showTaskProgress = ref(false)
 const progressHomeworkId = ref<string | null>(null)
+const progressTaskTitle = ref('')
 
 const categoryBtnRefs = ref<HTMLButtonElement[]>([])
 const sliderStyle = ref<Record<string, string>>({})
@@ -498,7 +500,7 @@ const handleCardClick = (item: RecordItem) => {
   } else if (activeCategory.value === 'homework') {
     // 点击打卡任务卡片应打开学生进度查看面板。
     if (item.taskType === 'PeriodicCheckIn' || item.homeworkType === 'PeriodicCheckIn') {
-      handleViewProgress(item.id)
+      handleViewProgress(item.id, item.title ?? '')
     }
   }
 }
@@ -544,8 +546,9 @@ const handleReviewed = () => {
   loadRecords()
 }
 
-const handleViewProgress = (homeworkId: string) => {
+const handleViewProgress = (homeworkId: string, taskTitle = '') => {
   progressHomeworkId.value = homeworkId
+  progressTaskTitle.value = taskTitle
   showTaskProgress.value = true
 }
 

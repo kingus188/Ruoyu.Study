@@ -154,6 +154,38 @@ public class AdminHomeworkController : ControllerBase
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
+    // GET /api/admin/homework/{id}/student-calendar: view one student's check-in calendar,
+    // including the images uploaded on each day.
+    [HttpGet("{id:guid}/student-calendar")]
+    public async Task<IActionResult> GetStudentCalendar(
+        Guid id, [FromQuery] string? studentId, CancellationToken ct)
+    {
+        var teacherId = ResolveTeacherIdFromClaims();
+        if (teacherId == null)
+            return ForbidResult("无法识别教师身份");
+
+        if (!_teacherDb.IsTeacherByUserId(teacherId.Value.ToString()))
+            return ForbidResult("当前账号不具备教师权限");
+
+        if (string.IsNullOrWhiteSpace(studentId))
+            return BadRequestResult("HOMEWORK_STUDENT_IDS_REQUIRED", "请选择学生");
+
+        // Verify that the requested student is managed by the current teacher before exposing
+        // any of that student's uploaded images. Task ownership is validated downstream via teacherId.
+        var canonicalStudentId = await ResolveManagedStudentIdAsync(teacherId.Value, studentId, ct);
+        if (canonicalStudentId == null)
+        {
+            _logger.LogWarning("Check-in calendar denied because the requested student is not managed by the teacher.");
+            return ForbidResult("无权查看未管辖学生的打卡记录");
+        }
+
+        var path = $"api/admin/homework/{id}/student-calendar"
+                   + $"?teacherId={teacherId.Value}"
+                   + $"&studentId={Uri.EscapeDataString(canonicalStudentId)}";
+        var response = await _proxy.ForwardWithPathAsync("GET", path, null, ct);
+        return await HomeworkProxyService.ToActionResultAsync(response);
+    }
+
     // GET /api/admin/homework/teacher/periodic-tasks: list the current teacher's tasks.
     [HttpGet("teacher/periodic-tasks")]
     public async Task<IActionResult> GetTeacherPeriodicTasks(
@@ -176,6 +208,31 @@ public class AdminHomeworkController : ControllerBase
 
         var response = await _proxy.ForwardWithPathAsync("GET", query.ToString(), null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
+    }
+
+    /// <summary>
+    /// Returns the canonical Student service ID when the requested student is managed by the
+    /// teacher, or null when the student is unknown or out of the teacher's scope.
+    /// Matching is case-insensitive so client casing never changes the authorization outcome.
+    /// </summary>
+    private async Task<string?> ResolveManagedStudentIdAsync(
+        Guid teacherId, string requestedStudentId, CancellationToken ct)
+    {
+        var lookupStudentId = requestedStudentId.Trim();
+        if (lookupStudentId.Length == 0)
+            return null;
+
+        var managedStudents = await _studentInfoFetcher.FetchAsync(teacherId.ToString(), ct);
+        foreach (var student in managedStudents)
+        {
+            if (!string.IsNullOrWhiteSpace(student.Id)
+                && string.Equals(student.Id, lookupStudentId, StringComparison.OrdinalIgnoreCase))
+            {
+                return student.Id;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

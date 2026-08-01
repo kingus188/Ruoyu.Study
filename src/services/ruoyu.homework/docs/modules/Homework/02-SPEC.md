@@ -11,7 +11,7 @@ Homework 服务提供两大能力：
 
 ## 1. 接口变更
 
-### 1.1 WebAPI 端点清单（全部 14 个）
+### 1.1 WebAPI 端点清单（全部 15 个）
 
 #### Normal 作业（9 个，由 gRPC 迁移）
 
@@ -27,15 +27,16 @@ Homework 服务提供两大能力：
 | 8 | POST | `/api/homework/{id}/process-log` | 系统 | 记录流程日志 |
 | 9 | GET | `/api/homework/{id}/process-history` | 学生/教师/管理员 | 查询流程日志 |
 
-#### PeriodicCheckIn 打卡（5 个，纯 HTTP，无 gRPC 历史）
+#### PeriodicCheckIn 打卡（6 个，纯 HTTP，无 gRPC 历史）
 
 | # | HTTP | 端点 | 身份 | 说明 |
 |---|------|------|------|------|
 | 10 | POST | `/api/admin/homework/periodic` | 教师/管理员 | 创建周期性打卡任务 |
-| 11 | GET | `/api/student/homework/{id}/calendar` | 学生 | 日历视图（每日提交状态）|
+| 11 | GET | `/api/student/homework/{id}/calendar` | 学生 | 日历视图（每日提交状态 + 当天图片路径）|
 | 12 | POST | `/api/student/homework/{id}/daily-submit` | 学生 | 每日打卡提交（图片，幂等，仅当天）|
 | 13 | GET | `/api/admin/homework/{id}/students-progress` | 教师 | 全部学生进度（需 teacherId query 校验归属）|
 | 14 | GET | `/api/admin/homework/teacher/periodic-tasks` | 教师 | 当前教师打卡任务列表（teacherId 由 BFF 注入）|
+| 15 | GET | `/api/admin/homework/{id}/student-calendar` | 教师 | 单个学生的打卡日历（含每日图片路径，teacherId/studentId 由 BFF 注入）|
 
 ### 1.2 对应关系（gRPC → HTTP）
 
@@ -217,6 +218,24 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 - `status` 仅 `submitted` / `absent` 两种。
 - `imagePaths` 为当天已提交的图片路径，`absent` 的日期恒为空数组。学生端据此回看已完成的打卡，无需再打开提交界面。
 
+#### StudentCalendarForTeacher（`GET /api/admin/homework/{id}/student-calendar`）
+
+query: `teacherId`（BFF 从 JWT claims 注入）、`studentId`（BFF 校验学生归属后注入 canonical 值）。
+
+响应体与 `CalendarView` 完全一致（同一 `CalendarViewModel`），教师据此查看该学生每日提交的打卡照片。
+
+- `{id}` 传批次的 `representativeHomeworkId` 即可。PeriodicCheckIn 每名学生一行 homework，服务端按 `BatchId`（legacy 行按任务配置签名）在批次内定位 `studentId` 自己那行，再构建日历；不会误用代表行的提交记录。
+- 归属校验做两次：先校验 `{id}` 归属 `teacherId`，再校验批次内定位到的学生行同样归属 `teacherId`。后者防止 legacy 分组签名碰撞让教师读到他人学生的图片。
+- 教师视角只读，不提供任何打卡写操作。
+
+| 场景 | HTTP | errorCode |
+|------|------|-----------|
+| `teacherId` 缺失或为空 GUID | 400 | `HOMEWORK_TEACHER_ID_REQUIRED` |
+| `studentId` 缺失或为空 GUID | 400 | `HOMEWORK_STUDENT_IDS_REQUIRED` |
+| 作业不存在 / 学生不在该批次内 | 404 | `HOMEWORK_NOT_FOUND` |
+| 作业非 PeriodicCheckIn | 400 | `HOMEWORK_NOT_PERIODIC` |
+| 任务或学生行不属于当前教师 | 403 | `HOMEWORK_TASK_NOT_OWNED` |
+
 #### StudentProgress（response）
 
 ```json
@@ -315,7 +334,7 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 | Portal | BFF 端口 | 前端路由 | BFF 转发目标 | 说明 |
 |--------|---------|---------|-------------|------|
 | 学生 Portal (user_portal) | 5003 | `/api/homework`、`/api/student/homework` | homework:5009 | BFF 加 `[Authorize]`，转发 body/query（不透传 JWT） |
-| 教师 Portal (teacher_portal) | 5004 | `/api/homework`、`/api/admin/homework`、`/api/admin/homework/teacher/periodic-tasks` | homework:5009 | BFF 加 `[Authorize]`，转发 body/query（不透传 JWT）；教师列表与进度接口由 BFF 注入 teacherId |
+| 教师 Portal (teacher_portal) | 5004 | `/api/homework`、`/api/admin/homework`、`/api/admin/homework/teacher/periodic-tasks`、`/api/admin/homework/{id}/student-calendar` | homework:5009 | BFF 加 `[Authorize]`，转发 body/query（不透传 JWT）；教师列表、进度与学生日历接口由 BFF 注入 teacherId |
 
 ### BFF 职责边界
 
@@ -323,5 +342,6 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 - **不透传 JWT**：BFF 不通过 `JwtForwardingHandler` 转发用户 JWT；homework 服务信任 BFF，不做鉴权
 - **teacherId 注入**：BFF 从 JWT claims（`ClaimTypes.NameIdentifier` / `sub`）读取 teacherId，注入 periodic create 请求 body 传给 homework 服务
 - **studentId 由前端传**：JWT 无 student_id claim，家长可有多学生，studentId 始终由前端 body/query 传递
+- **教师侧 studentId 需先校验归属**：`/api/admin/homework/{id}/student-calendar` 会暴露某个学生上传的图片路径，因此教师 BFF 必须先用 `IStudentInfoFetcher` 确认该学生在当前教师管辖范围内（大小写不敏感匹配），再把 canonical ID 注入 query；未管辖直接 403，不发起转发
 - **homework 服务不配置 JWT 认证**：Program.cs 不调用 `AddRuoyuJwtBearer`、不调用 `UseAuthentication`/`UseAuthorization`、不设 `FallbackPolicy`；所有 `/api/admin/homework/*` 和 `/api/student/homework/*` 端点移除 `RequireAuthorization()`，由 BFF 做唯一鉴权边界
 - **BFF 转发 path 含 `/api` 前缀**：BFF controller 调用 `HomeworkProxyService.ForwardAsync` 时，path 实参必须以 `api/` 开头（如 `api/homework`、`api/admin/homework/periodic`、`api/student/homework/{id}/calendar`），与 homework 服务注册的 `/api/*` 路由前缀匹配

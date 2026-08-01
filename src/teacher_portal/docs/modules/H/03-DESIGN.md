@@ -67,6 +67,16 @@
 - 创建打卡任务成功后，modal 内切到"结果面板" → 每个学生的 homework_id + "查看进度"按钮。
 - 点进度 → 调 `GET /api/homework/{id}/students-progress` → 渲染表格：学生名 / 实际天数 / 完成率 / 总分 / 状态 / 最后提交日。
 
+### 查看学生打卡照片
+
+教师需要能看到学生每天交了什么，而 `students-progress` 只返回天数和完成率，不含图片路径。因此在进度表格之上再下钻一层：
+
+- 进度表格的学生行可点（`role="button"` + Enter/Space），打开 `StudentCalendarDrawer`。
+- Drawer 调 `GET /api/admin/homework/{id}/student-calendar?studentId=`，`{id}` 沿用进度用的 `representativeHomeworkId`，`teacherId` 由 BFF 注入。
+- 日历格与学生端 `CalendarGrid` 同构（周一起始、前置占位对齐、角标为当天图片数），但**只有有照片的日期可点**：教师视角只读，没有"今日签到"分支。
+- 点日期 → `imagePaths` 映射为 `/api/image?path=...&size=full`（缩略图用 `size=medium` 做渐进占位）→ 复用 `@shared/components/data/ImagePreview.vue`。
+- Drawer 嵌在 `TaskProgressModal` 内。两层 `BaseDrawer` 都 Teleport 到 body 且 z-index 相同，后挂载的子 drawer 叠在上层；`ImagePreview` z-index 100 高于两者，因此大图始终在最上。`useModalManager` 是计数器，嵌套开关不会提前解除 body 滚动锁。
+
 ### 组件结构
 
 ```
@@ -109,6 +119,9 @@ apiFetch('/api/homework/periodic', {
 
 // 查询打卡进度
 apiFetch(`/api/homework/${homeworkId}/students-progress`);
+
+// 查询单个学生的打卡日历（含每日 imagePaths）
+apiFetch(`/api/admin/homework/${homeworkId}/student-calendar?studentId=${studentId}`);
 ```
 
 ## 复用资产

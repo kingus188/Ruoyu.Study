@@ -134,6 +134,21 @@ dotnet test --filter "FullyQualifiedName~NormalHttp"
 | `GetProgress_ReturnsAllStudents` | FR-14 |
 | `GetProgress_CorrectCompletionRate` | FR-14 |
 
+#### GetStudentCalendarForTeacher（教师查看单个学生打卡照片）
+
+| 测试方法 | 覆盖 |
+|---------|------|
+| `GetStudentCalendarForTeacherAsync_ResolvesRequestedStudentRowInBatch` | 批次内按 studentId 定位该生自己那行，返回其 imagePaths；不读代表行 |
+| `GetStudentCalendarForTeacherAsync_UppercaseStoredGuid_ResolvesStudentRow` | 存储大小写不影响学生行定位 |
+| `GetStudentCalendarForTeacherAsync_DoesNotAliasRepositoryImagePaths` | 返回的 imagePaths 是拷贝，调用方修改不污染仓储对象 |
+| `GetStudentCalendarForTeacherAsync_TeacherNotOwner_ThrowsTaskNotOwned` | 非任务归属教师 → `HOMEWORK_TASK_NOT_OWNED`，不触达提交仓储 |
+| `GetStudentCalendarForTeacherAsync_StudentNotInBatch_ThrowsNotFound` | 学生不在批次内 → `HOMEWORK_NOT_FOUND` |
+| `GetStudentCalendarForTeacherAsync_LegacySiblingOwnedByOtherTeacher_ThrowsTaskNotOwned` | legacy 分组签名碰撞不得越权读到他人学生的图片 |
+| `GetStudentCalendarForTeacherAsync_NonPeriodicHomework_ThrowsNotPeriodic` | 非打卡类型 → `HOMEWORK_NOT_PERIODIC` |
+| `GetStudentCalendarForTeacherAsync_HomeworkMissing_ThrowsNotFound` | 作业不存在 → `HOMEWORK_NOT_FOUND` |
+
+端点层（`PeriodicCheckInEndpointsTests`）另覆盖：`teacherId` / `studentId` 为空 GUID 时返回 400 且不触达仓储、归属失败映射 403、正常路径返回含 `imagePaths` 的 `CalendarViewModel`。
+
 #### ReviewPeriodic
 
 | 测试方法 | 覆盖 |

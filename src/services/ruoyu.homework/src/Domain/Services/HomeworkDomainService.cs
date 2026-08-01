@@ -295,7 +295,53 @@ public class HomeworkDomainService
 
         EnsureStudentOwnsHomework(homework, studentId);
 
-        var submissions = await _dailySubmissionRepository.GetByHomeworkAndStudentAsync(homeworkId, studentId);
+        return await BuildCalendarAsync(homework, studentId);
+    }
+
+    /// <summary>
+    /// Returns one student's check-in calendar for the teacher who owns the task, so the teacher
+    /// can review the images the student uploaded on each day.
+    ///
+    /// <paramref name="homeworkId"/> is the batch's representative Homework row (the identifier the
+    /// teacher task list hands out). PeriodicCheckIn stores one Homework row per student, so the
+    /// requested student's own row is resolved within the batch before the calendar is built.
+    /// </summary>
+    public async Task<CalendarViewModel> GetStudentCalendarForTeacherAsync(
+        Guid homeworkId, Guid teacherId, Guid studentId)
+    {
+        var homework = await _homeworkRepository.GetByIdAsync(homeworkId);
+        if (homework == null)
+            throw new HomeworkValidationException("HOMEWORK_NOT_FOUND", "Homework not found");
+
+        if (homework.HomeworkType != HomeworkTypeConstants.PeriodicCheckIn)
+            throw new HomeworkValidationException("HOMEWORK_NOT_PERIODIC", "Homework is not PeriodicCheckIn type");
+
+        // Only the owning teacher may review a student's check-in images.
+        if (homework.TeacherId != teacherId)
+            throw new HomeworkValidationException("HOMEWORK_TASK_NOT_OWNED", "Task does not belong to the current teacher");
+
+        var siblings = await _homeworkRepository.GetSiblingsByBatchAsync(homework);
+        var studentHomework = siblings.FirstOrDefault(h =>
+            Guid.TryParse(h.StudentId, out var siblingStudentId) && siblingStudentId == studentId);
+
+        if (studentHomework == null)
+            throw new HomeworkValidationException("HOMEWORK_NOT_FOUND", "Student is not assigned to this task");
+
+        // Legacy batches are grouped by task configuration rather than BatchId. Re-check ownership
+        // on the resolved row so that grouping fallback can never widen the teacher's reach.
+        if (studentHomework.TeacherId != teacherId)
+            throw new HomeworkValidationException("HOMEWORK_TASK_NOT_OWNED", "Task does not belong to the current teacher");
+
+        return await BuildCalendarAsync(studentHomework, studentId);
+    }
+
+    /// <summary>
+    /// Builds the day-by-day view over a PeriodicCheckIn task window. Days without a submission
+    /// are reported as absent so both the student and the teacher see the same window shape.
+    /// </summary>
+    private async Task<CalendarViewModel> BuildCalendarAsync(HomeworkModel homework, Guid studentId)
+    {
+        var submissions = await _dailySubmissionRepository.GetByHomeworkAndStudentAsync(homework.Id, studentId);
         var submissionMap = submissions.ToDictionary(s => s.SubDate);
 
         var startDate = homework.StartDate ?? DateOnly.FromDateTime(DateTimeOffset.UtcNow.Date);

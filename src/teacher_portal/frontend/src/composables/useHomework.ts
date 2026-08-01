@@ -30,6 +30,24 @@ export interface StudentProgress {
   lastSubmittedOn: string | null
 }
 
+/** 打卡日历每日状态 */
+export type CalendarDayStatus = 'absent' | 'submitted'
+
+export interface CalendarDay {
+  date: string
+  status: CalendarDayStatus
+  imageCount: number
+  /** 当天已提交的图片 OSS 路径；未打卡的日期为空数组 */
+  imagePaths: string[]
+}
+
+export interface CalendarViewModel {
+  requiredDays: number
+  windowStart: string
+  windowEnd: string
+  submissions: CalendarDay[]
+}
+
 export interface HomeworkListItem {
   id: string
   batchId?: string
@@ -76,6 +94,7 @@ const ERROR_CODE_MESSAGES: HomeworkErrorCodeMap = {
   HOMEWORK_INVALID_DATE: '日期格式错误',
   HOMEWORK_NOT_OWNER: '无权操作此作业',
   HOMEWORK_FORBIDDEN: '无权执行此操作',
+  HOMEWORK_TASK_NOT_OWNED: '该任务不属于当前教师',
   HOMEWORK_NOT_FOUND: '作业不存在',
   HOMEWORK_DETAIL_NOT_FOUND: '作业详情不存在',
   HOMEWORK_VALIDATION_ERROR: '参数校验失败',
@@ -247,10 +266,61 @@ export function useHomework() {
     }
   }
 
+  /**
+   * 查询某个学生在打卡任务中的日历（含每日提交的图片路径），供教师查看打卡照片。
+   * GET /api/admin/homework/{id}/student-calendar?studentId= → BFF(5004) → homework:5009
+   *
+   * homeworkId 传批次的 representativeHomeworkId 即可，服务端按批次定位该学生自己那行作业。
+   * teacherId 由 BFF 从 JWT claims 注入，前端不传。
+   * 成功响应直接返回日历对象（无信封），错误响应有信封。
+   */
+  const fetchStudentCalendar = async (
+    homeworkId: string,
+    studentId: string
+  ): Promise<{ success: boolean; data?: CalendarViewModel; errorCode?: string; message?: string }> => {
+    const response = await apiFetch(
+      `/api/admin/homework/${homeworkId}/student-calendar?studentId=${encodeURIComponent(studentId)}`
+    )
+    const result = await response.json()
+
+    if (response.ok) {
+      const rawDays: Record<string, unknown>[] = Array.isArray(result.submissions)
+        ? result.submissions
+        : Array.isArray(result)
+          ? result
+          : (result.data?.submissions ?? [])
+      const submissions: CalendarDay[] = rawDays.map((d) => {
+        const rawPaths = d.imagePaths ?? d.image_paths
+        return {
+          date: d.date as string,
+          status: (d.status as CalendarDayStatus) ?? 'absent',
+          imageCount: (d.imageCount ?? d.image_count ?? 0) as number,
+          imagePaths: Array.isArray(rawPaths) ? (rawPaths as string[]) : [],
+        }
+      })
+      return {
+        success: true,
+        data: {
+          requiredDays: (result.requiredDays ?? result.required_days ?? submissions.length) as number,
+          windowStart: (result.windowStart ?? result.window_start ?? '') as string,
+          windowEnd: (result.windowEnd ?? result.window_end ?? '') as string,
+          submissions,
+        },
+      }
+    }
+
+    return {
+      success: false,
+      errorCode: result.errorCode,
+      message: getHomeworkErrorMessage(result.errorCode, result.message || '获取打卡日历失败'),
+    }
+  }
+
   return {
     createNormalHomework,
     createPeriodicTask,
     getStudentsProgress,
     fetchTeacherPeriodicTasks,
+    fetchStudentCalendar,
   }
 }

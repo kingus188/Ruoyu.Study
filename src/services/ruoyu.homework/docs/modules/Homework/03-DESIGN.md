@@ -131,6 +131,11 @@ Task<HomeworkDailySubmissionModel> DailySubmitAsync(
 // 获取所有学生进度（需 teacherId 校验任务归属）
 Task<List<StudentProgressModel>> GetStudentsProgressAsync(Guid homeworkId, Guid teacherId);
 
+// 教师查看单个学生的打卡日历（含每日 imagePaths）
+// homeworkId 传批次的 representativeHomeworkId，服务端在批次内定位 studentId 自己那行
+Task<CalendarViewModel> GetStudentCalendarForTeacherAsync(
+    Guid homeworkId, Guid teacherId, Guid studentId);
+
 // 获取当前教师打卡任务列表（teacherId 由 BFF 注入）
 Task<(List<Guid> ItemIds, int TotalCount)> GetTeacherPeriodicTasksAsync(
     Guid teacherId, int subject, int page, int size);
@@ -169,6 +174,27 @@ POST /api/student/homework/{id}/daily-submit
       → else: create new submission with status = submitted
       → _unitOfWork.SaveChangesAsync()
 ```
+
+### 教师查看单个学生的打卡照片
+
+教师侧列表拿到的是批次的 `representativeHomeworkId`，而 PeriodicCheckIn 每名学生一行 homework，
+因此不能把这个 ID 直接当成目标学生的作业行。
+
+```
+GET /api/admin/homework/{id}/student-calendar?teacherId=&studentId=
+  → PeriodicCheckInEndpoints.GetStudentCalendarForTeacher（校验两个 ID 非空 GUID）
+  → HomeworkDomainService.GetStudentCalendarForTeacherAsync(homeworkId, teacherId, studentId)
+      → 查找 homework（验证 PeriodicCheckIn 类型 + teacher_id == teacherId）
+      → repo.GetSiblingsByBatchAsync(homework) 取批次内全部学生行
+      → 在批次内按 GUID 语义（大小写不敏感）定位 studentId 自己那行
+          → 找不到 → HOMEWORK_NOT_FOUND
+          → 该行 teacher_id != teacherId → HOMEWORK_TASK_NOT_OWNED
+      → BuildCalendarAsync(studentHomework, studentId)  ← 与学生端日历共用
+```
+
+- 第二次归属校验针对 legacy 行：`batch_id` 为 NULL 时按任务配置签名聚合，签名碰撞不得让教师读到他人学生的图片。
+- 日历构建逻辑（窗口展开 + `ImagePaths` 拷贝）由 `BuildCalendarAsync` 与学生端 `GetCalendarAsync` 共用，保证两端看到的窗口形状和图片集合一致。
+- 教师视角只读：本端点不提供任何打卡写操作。
 
 ## Normal HTTP 数据流
 

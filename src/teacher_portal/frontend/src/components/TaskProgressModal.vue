@@ -40,7 +40,7 @@
     <!-- Progress table -->
     <template v-else>
       <div class="progress-summary">
-        <span>共 {{ resolvedProgressList.length }} 名学生</span>
+        <span>共 {{ resolvedProgressList.length }} 名学生 · 点击查看打卡照片</span>
         <button class="refresh-btn" :disabled="loading" @click="loadProgress">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="23 4 23 10 17 10"/>
@@ -56,9 +56,20 @@
           <div class="col-days">天数</div>
           <div class="col-rate">完成率</div>
           <div class="col-last">最后提交</div>
+          <div class="col-chevron" aria-hidden="true"></div>
         </div>
         <div class="table-body">
-          <div v-for="item in resolvedProgressList" :key="item.studentId" class="table-row">
+          <div
+            v-for="item in resolvedProgressList"
+            :key="item.studentId"
+            class="table-row"
+            role="button"
+            tabindex="0"
+            :title="`查看 ${item.studentName || '该学生'} 的打卡照片`"
+            @click="openStudentCalendar(item)"
+            @keydown.enter.prevent="openStudentCalendar(item)"
+            @keydown.space.prevent="openStudentCalendar(item)"
+          >
             <div class="col-name">
               <span class="student-avatar">{{ getAvatarText(item.studentName) }}</span>
               <span class="student-name-text">{{ item.studentName || '未知' }}</span>
@@ -77,10 +88,24 @@
             <div class="col-last">
               <span class="last-text">{{ item.lastSubmittedOn ? formatDate(item.lastSubmittedOn) : '—' }}</span>
             </div>
+            <div class="col-chevron">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"/>
+              </svg>
+            </div>
           </div>
         </div>
       </div>
     </template>
+
+    <StudentCalendarDrawer
+      :visible="showStudentCalendar"
+      :homework-id="homeworkId"
+      :student-id="selectedStudentId"
+      :student-name="selectedStudentName"
+      :task-title="taskTitle"
+      @close="showStudentCalendar = false"
+    />
   </BaseDrawer>
 </template>
 
@@ -90,10 +115,12 @@ import { useAuth } from '@/composables/useAuth'
 import { useHomework, type StudentProgress } from '@/composables/useHomework'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import StudentCalendarDrawer from './StudentCalendarDrawer.vue'
 
 const props = defineProps<{
   visible: boolean
   homeworkId: string | null
+  taskTitle?: string
 }>()
 
 const emit = defineEmits<{
@@ -117,6 +144,16 @@ const resolvedProgressList = computed(() =>
 )
 
 const shortHomeworkId = ref('')
+
+const showStudentCalendar = ref(false)
+const selectedStudentId = ref<string | null>(null)
+const selectedStudentName = ref('')
+
+const openStudentCalendar = (item: StudentProgress) => {
+  selectedStudentId.value = item.studentId
+  selectedStudentName.value = item.studentName || item.studentId
+  showStudentCalendar.value = true
+}
 
 const loadProgress = async () => {
   if (!props.homeworkId) return
@@ -145,6 +182,8 @@ watch(() => props.visible, (newVal) => {
   } else {
     progressList.value = []
     errorMessage.value = ''
+    showStudentCalendar.value = false
+    selectedStudentId.value = null
   }
 })
 
@@ -305,7 +344,7 @@ const getRateClass = (rate: number): string => {
 
 .table-head {
   display: grid;
-  grid-template-columns: 1.6fr 0.9fr 1.6fr 0.9fr;
+  grid-template-columns: 1.6fr 0.9fr 1.6fr 0.9fr 18px;
   gap: 4px;
   padding: 10px 12px;
   background: var(--color-surface-subtle);
@@ -322,17 +361,32 @@ const getRateClass = (rate: number): string => {
 
 .table-row {
   display: grid;
-  grid-template-columns: 1.6fr 0.9fr 1.6fr 0.9fr;
+  grid-template-columns: 1.6fr 0.9fr 1.6fr 0.9fr 18px;
   gap: 4px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--color-border-subtle);
   align-items: center;
   font-size: 13px;
   color: var(--color-text-primary);
+  cursor: pointer;
+  transition: background 0.2s var(--ease-out-quart);
+}
+
+.table-row:hover,
+.table-row:focus-visible {
+  background: var(--color-surface-subtle);
+  outline: none;
 }
 
 .table-row:last-child {
   border-bottom: none;
+}
+
+.col-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--color-text-muted);
 }
 
 .col-name {
@@ -430,7 +484,7 @@ const getRateClass = (rate: number): string => {
 @media (max-width: 540px) {
   .table-head,
   .table-row {
-    grid-template-columns: 1.4fr 0.8fr 1.2fr 0.8fr;
+    grid-template-columns: 1.4fr 0.8fr 1.2fr 0.8fr 14px;
     padding: 8px;
     font-size: 12px;
   }
