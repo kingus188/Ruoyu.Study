@@ -51,8 +51,8 @@ if (useLocalOss)
 else
 {
     builder.Services.AddSingleton<IOssService>(new S3OssService(
-        ossOptions.Endpoint, ossOptions.AccessKey, ossOptions.SecretKey, ossOptions.BucketName,
-        new[] { "uploads/", "mistakes/" }, ossOptions.PublicEndpoint));
+        ossOptions,
+        new[] { "uploads/", "mistakes/" }));
 }
 
 builder.Services.AddScoped<IStudentProfileRepository, StudentProfileRepository>();
@@ -103,7 +103,7 @@ app.Logger.LogInformation(
     StartupDiagnosticsFormatter.SummarizeValue(builder.Configuration["PostgreSql:Username"]),
     StartupDiagnosticsFormatter.SummarizePassword(builder.Configuration["PostgreSql:Password"]),
     StartupDiagnosticsFormatter.SummarizeValue(builder.Configuration["Database:Name"]));
-app.Logger.LogInformation("OSS: {OssType}", useLocalOss ? "local" : $"{ossOptions.Endpoint}/{ossOptions.BucketName}");
+app.Logger.LogInformation("OSS: {OssType}", useLocalOss ? "local" : $"{ossOptions.InternalEndpoint}/{ossOptions.BucketName}");
 
 app.Logger.LogInformation("ImageClassificationWorker: Enabled=true");
 app.Logger.LogInformation("FingerprintCleanupWorker: Enabled=true");

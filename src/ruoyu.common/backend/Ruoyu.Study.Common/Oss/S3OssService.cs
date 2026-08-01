@@ -46,21 +46,45 @@ public class OssObjectInfo
 
 public class S3OssService : IOssService
 {
-    private readonly IMinioClient _s3Client;
+    private readonly IMinioClient _internalClient;
+    private readonly IMinioClient _presignClient;
     private readonly string _bucketName;
     private readonly PathPrefixValidator? _prefixValidator;
-    private readonly string? _publicEndpoint;
+    private readonly Uri? _publicBaseUri;
 
-    public S3OssService(string endpoint, string accessKey, string secretKey, string bucketName, string[]? allowedPrefixes = null, string? publicEndpoint = null)
+    public S3OssService(OssOptions options, string[]? allowedPrefixes = null)
     {
-        _bucketName = bucketName;
-        _prefixValidator = allowedPrefixes != null ? new PathPrefixValidator(allowedPrefixes) : null;
-        _publicEndpoint = publicEndpoint;
+        ArgumentNullException.ThrowIfNull(options);
 
-        _s3Client = new MinioClient()
+        _bucketName = options.BucketName;
+        _prefixValidator = allowedPrefixes != null ? new PathPrefixValidator(allowedPrefixes) : null;
+        _internalClient = BuildClient(
+            options.InternalEndpoint,
+            options.AccessKey,
+            options.SecretKey,
+            options.InternalSecure);
+
+        _publicBaseUri = ParsePublicBaseUri(options.PublicBaseUrl);
+        _presignClient = _publicBaseUri == null
+            ? _internalClient
+            : BuildClient(
+                _publicBaseUri.Authority,
+                options.AccessKey,
+                options.SecretKey,
+                string.Equals(_publicBaseUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static IMinioClient BuildClient(string endpoint, string accessKey, string secretKey, bool secure)
+    {
+        if (string.IsNullOrWhiteSpace(endpoint))
+        {
+            throw new ArgumentException("The S3 endpoint is required.", nameof(endpoint));
+        }
+
+        return new MinioClient()
             .WithEndpoint(endpoint)
             .WithCredentials(accessKey, secretKey)
-            .WithSSL(false)
+            .WithSSL(secure)
             .Build();
     }
 
@@ -78,7 +102,7 @@ public class S3OssService : IOssService
             .WithObjectSize(stream.Length)
             .WithContentType(contentType);
 
-        await _s3Client.PutObjectAsync(putObjectArgs);
+        await _internalClient.PutObjectAsync(putObjectArgs);
 
         return objectPath;
     }
@@ -108,7 +132,7 @@ public class S3OssService : IOssService
                 .WithObjectSize(stream.Length)
                 .WithContentType(contentType);
 
-            await _s3Client.PutObjectAsync(putObjectArgs);
+            await _internalClient.PutObjectAsync(putObjectArgs);
             paths.Add(objectPath);
             index++;
         }
@@ -129,7 +153,7 @@ public class S3OssService : IOssService
                 memoryStream.Position = 0;
             });
 
-        await _s3Client.GetObjectAsync(getObjectArgs);
+        await _internalClient.GetObjectAsync(getObjectArgs);
 
         return memoryStream;
     }
@@ -157,7 +181,7 @@ public class S3OssService : IOssService
             .WithObjectSize(stream.Length)
             .WithContentType("image/jpeg");
 
-        await _s3Client.PutObjectAsync(putObjectArgs);
+        await _internalClient.PutObjectAsync(putObjectArgs);
     }
 
     public async Task<bool> ObjectExistsAsync(string objectPath)
@@ -168,7 +192,7 @@ public class S3OssService : IOssService
                 .WithBucket(_bucketName)
                 .WithObject(objectPath);
 
-            var stat = await _s3Client.StatObjectAsync(statArgs);
+            var stat = await _internalClient.StatObjectAsync(statArgs);
             return stat != null && stat.Size > 0;
         }
         catch
@@ -194,7 +218,7 @@ public class S3OssService : IOssService
                         var removeThumbArgs = new RemoveObjectArgs()
                             .WithBucket(_bucketName)
                             .WithObject(thumbPath);
-                        await _s3Client.RemoveObjectAsync(removeThumbArgs);
+                        await _internalClient.RemoveObjectAsync(removeThumbArgs);
                     }
                     catch
                     {
@@ -207,7 +231,7 @@ public class S3OssService : IOssService
                 .WithBucket(_bucketName)
                 .WithObject(objectPath);
 
-            await _s3Client.RemoveObjectAsync(removeObjectArgs);
+            await _internalClient.RemoveObjectAsync(removeObjectArgs);
             return true;
         }
         catch
@@ -236,12 +260,11 @@ public class S3OssService : IOssService
             .WithObject(objectPath)
             .WithExpiry(expirySeconds);
 
-        var url = await _s3Client.PresignedGetObjectAsync(presignedGetObjectArgs);
+        var url = await _presignClient.PresignedGetObjectAsync(presignedGetObjectArgs);
 
-        // 如果配置了 PublicEndpoint，替换内部 URL 的 scheme+host 为公开端点 + /oss 路径
-        if (!string.IsNullOrEmpty(_publicEndpoint) && !string.IsNullOrEmpty(url))
+        if (_publicBaseUri != null && !string.IsNullOrEmpty(url))
         {
-            url = ReplaceHostWithPublicEndpoint(url);
+            url = PresignedUrlPathPrefixer.AddPrefix(url, _publicBaseUri);
         }
 
         return url;
@@ -262,7 +285,7 @@ public class S3OssService : IOssService
         try
         {
             var beArgs = new BucketExistsArgs().WithBucket(_bucketName);
-            return await _s3Client.BucketExistsAsync(beArgs);
+            return await _internalClient.BucketExistsAsync(beArgs);
         }
         catch
         {
@@ -281,7 +304,7 @@ public class S3OssService : IOssService
                 .WithPrefix(prefix)
                 .WithRecursive(true);
 
-            var observable = _s3Client.ListObjectsAsync(listArgs);
+            var observable = _internalClient.ListObjectsAsync(listArgs);
             var items = await observable.ToList();
 
             foreach (var item in items)
@@ -325,35 +348,32 @@ public class S3OssService : IOssService
     private async Task EnsureBucketExistsAsync()
     {
         var beArgs = new BucketExistsArgs().WithBucket(_bucketName);
-        if (!await _s3Client.BucketExistsAsync(beArgs))
+        if (!await _internalClient.BucketExistsAsync(beArgs))
         {
             var mbArgs = new MakeBucketArgs().WithBucket(_bucketName);
-            await _s3Client.MakeBucketAsync(mbArgs);
+            await _internalClient.MakeBucketAsync(mbArgs);
         }
     }
 
-    /// <summary>
-    /// 将内部 S3 URL 的 scheme+host 替换为 PublicEndpoint + /oss 路径前缀。
-    /// 保留原始 path 和 query string（签名参数）。
-    /// 示例：http://ruoyu-seaweedfs:8333/ruoyu-study/uploads/...?X-Amz-Algorithm=...
-    ///   → https://ry.zhoufan.asia/oss/ruoyu-study/uploads/...?X-Amz-Algorithm=...
-    /// </summary>
-    private string ReplaceHostWithPublicEndpoint(string url)
+    private static Uri? ParsePublicBaseUri(string? publicBaseUrl)
     {
-        try
+        if (string.IsNullOrWhiteSpace(publicBaseUrl))
         {
-            var uri = new Uri(url);
-            var publicUri = new Uri(_publicEndpoint!.TrimEnd('/'));
-            // 构建新 URL：PublicEndpoint + /oss + 原始 path + query
-            var newPath = "/oss" + uri.AbsolutePath;
-            var newUrl = $"{publicUri.Scheme}://{publicUri.Authority}{newPath}{uri.Query}";
-            return newUrl;
+            return null;
         }
-        catch
+
+        if (!Uri.TryCreate(publicBaseUrl.TrimEnd('/'), UriKind.Absolute, out var publicBaseUri) ||
+            (publicBaseUri.Scheme != Uri.UriSchemeHttp && publicBaseUri.Scheme != Uri.UriSchemeHttps) ||
+            !string.IsNullOrEmpty(publicBaseUri.Query) ||
+            !string.IsNullOrEmpty(publicBaseUri.Fragment) ||
+            !string.IsNullOrEmpty(publicBaseUri.UserInfo))
         {
-            // URL 解析失败时返回原始 URL
-            return url;
+            throw new ArgumentException(
+                "Oss:PublicBaseUrl must be an absolute HTTP or HTTPS URL without query, fragment, or user information.",
+                nameof(publicBaseUrl));
         }
+
+        return publicBaseUri;
     }
 
     private static string GenerateObjectPath(string fileName, OssBucket bucket, string? folder = null)
@@ -380,11 +400,10 @@ public class S3OssService : IOssService
 
 public class OssOptions
 {
-    public string Endpoint { get; set; } = "localhost:8333";
+    public string InternalEndpoint { get; set; } = "localhost:8333";
+    public bool InternalSecure { get; set; }
     public string AccessKey { get; set; } = "seaweedfs_admin";
     public string SecretKey { get; set; } = "seaweedfs_admin";
     public string BucketName { get; set; } = "ruoyu-study";
-    public bool IsSecure { get; set; } = false;
-    /// <summary>公开访问端点，用于替换 presigned URL 的内部主机地址。格式：https://ry.zhoufan.asia</summary>
-    public string? PublicEndpoint { get; set; }
+    public string? PublicBaseUrl { get; set; }
 }

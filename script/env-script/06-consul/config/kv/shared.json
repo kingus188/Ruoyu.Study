@@ -3,11 +3,12 @@
     "Uri": "http://ruoyu-loki:3100"
   },
   "Oss": {
-    "Endpoint": "ruoyu-seaweedfs:8333",
+    "InternalEndpoint": "ruoyu-seaweedfs:8333",
+    "InternalSecure": false,
     "AccessKey": "seaweedfs_admin",
     "SecretKey": "seaweedfs_admin",
     "BucketName": "ruoyu-study",
-    "PublicEndpoint": "https://ry.zhoufan.asia"
+    "PublicBaseUrl": "https://ry.zhoufan.asia/oss"
   },
   "OpenSearch": {
     "Url": "http://ruoyu-opensearch:9200"
