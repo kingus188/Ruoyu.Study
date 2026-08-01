@@ -311,6 +311,7 @@ public class HomeworkDomainService
             {
                 entry.Status = sub.Status;
                 entry.ImageCount = sub.ImagePaths.Count;
+                entry.ImagePaths = new List<string>(sub.ImagePaths);
             }
             else
             {

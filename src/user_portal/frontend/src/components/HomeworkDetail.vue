@@ -51,23 +51,40 @@
           ref="calendarRef"
           :homework-id="homework.id"
           @day-click="onDayClick"
+          @loaded="calendarView = $event"
         />
+        <p class="calendar-tip">点击已打卡的日期可查看当天提交的照片</p>
       </div>
 
       <!-- Submit button (hidden when Reviewed) -->
       <div v-if="homework.status !== 3" class="detail-actions">
-        <button
-          v-if="homework.homeworkType === 'PeriodicCheckIn'"
-          class="action-btn primary"
-          @click="openDailySubmit(todayDateStr)"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="17 8 12 3 7 8"/>
-            <line x1="12" y1="3" x2="12" y2="15"/>
-          </svg>
-          今日签到
-        </button>
+        <template v-if="homework.homeworkType === 'PeriodicCheckIn'">
+          <!-- 今天已打卡：只允许回看照片，不再提供提交入口 -->
+          <button
+            v-if="isTodayCheckedIn"
+            class="action-btn secondary"
+            @click="openDailyPreview(todayEntry!)"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+            查看今日打卡
+          </button>
+          <button
+            v-else
+            class="action-btn primary"
+            :disabled="!canCheckInToday"
+            @click="openDailySubmit(todayDateStr)"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            {{ checkInLabel }}
+          </button>
+        </template>
         <button
           v-else
           class="action-btn primary"
@@ -103,7 +120,7 @@
       v-model:visible="showImagePreview"
       v-model:index="previewIndex"
       :image-urls="previewUrls"
-      :thumbnail-urls="previewUrls"
+      :thumbnail-urls="previewThumbUrls"
       :initial-index="previewIndex"
     />
   </BaseDrawer>
@@ -111,7 +128,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { useHomework, type HomeworkView, type CalendarDay } from '@/composables/useHomework'
+import { useHomework, type HomeworkView, type CalendarDay, type CalendarViewModel } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
 import { getSubjectClass } from '@/utils/record'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
@@ -140,10 +157,13 @@ const showSubmitModal = ref(false)
 const showDailyModal = ref(false)
 const dailyDate = ref('')
 const calendarRef = ref<InstanceType<typeof CalendarGrid> | null>(null)
+/** 由 CalendarGrid 加载完成后回传，用于判断今天是否已打卡（避免重复请求日历接口） */
+const calendarView = ref<CalendarViewModel | null>(null)
 
 const showImagePreview = ref(false)
 const previewIndex = ref(0)
 const previewUrls = ref<string[]>([])
+const previewThumbUrls = ref<string[]>([])
 
 const SUBJECT_NAMES: Record<number, string> = {
   1: '语文', 2: '数学', 3: '英语', 4: '物理', 5: '化学',
@@ -170,21 +190,41 @@ const formatDeadline = computed(() => {
   return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 })
 
-const todayDateStr = computed(() => {
-  const d = new Date()
+const localDateStr = (d: Date): string => {
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
   return `${y}-${m}-${day}`
+}
+
+// 组件常驻不卸载，用 computed 会把"今天"永久缓存住，跨零点后按钮判断会错；每次打开详情时重算。
+const todayDateStr = ref(localDateStr(new Date()))
+
+/** 今天在打卡周期内对应的日历格；今天不在周期内时为 null */
+const todayEntry = computed<CalendarDay | null>(() => {
+  return calendarView.value?.submissions.find(d => d.date === todayDateStr.value) ?? null
 })
 
-const resolveImageUrl = (path: string): string => {
-  return `/api/image?path=${encodeURIComponent(path)}&size=medium`
+const isTodayCheckedIn = computed(() => todayEntry.value?.status === 'submitted')
+
+/** 日历未加载完、或今天不在打卡周期内时，不允许调出打卡界面 */
+const canCheckInToday = computed(() => calendarView.value !== null && todayEntry.value !== null)
+
+const checkInLabel = computed(() => {
+  if (calendarView.value === null) return '今日签到'
+  return todayEntry.value === null ? '不在打卡周期内' : '今日签到'
+})
+
+const resolveImageUrl = (path: string, size: 'medium' | 'full' = 'medium'): string => {
+  return `/api/image?path=${encodeURIComponent(path)}&size=${size}`
 }
 
 const loadDetail = async () => {
   if (!props.homeworkId) return
   loading.value = true
+  todayDateStr.value = localDateStr(new Date())
+  // 切换作业时先清空，避免用上一个作业的日历判断今天是否已打卡
+  calendarView.value = null
   try {
     const result = await fetchHomeworkDetail(props.homeworkId)
     if (result.success && result.data) {
@@ -204,8 +244,20 @@ const handleClose = () => {
 }
 
 const onDayClick = (day: CalendarDay) => {
-  // Note: future-day filtering is handled inside CalendarGrid before emit.
+  // Note: CalendarGrid only emits clickable days — an already-submitted day, or today.
+  if (day.status === 'submitted') {
+    openDailyPreview(day)
+    return
+  }
   openDailySubmit(day.date)
+}
+
+const openDailyPreview = (day: CalendarDay) => {
+  if (day.imagePaths.length === 0) {
+    showToast('当天没有可查看的打卡照片', 'warning')
+    return
+  }
+  openPreview(day.imagePaths, 0)
 }
 
 const openDailySubmit = (date: string) => {
@@ -227,8 +279,15 @@ const handleDailySubmitSuccess = () => {
 }
 
 const openImagePreview = (idx: number) => {
-  if (!homework.value?.detail?.imagePaths) return
-  previewUrls.value = homework.value.detail.imagePaths.map(p => resolveImageUrl(p))
+  const paths = homework.value?.detail?.imagePaths
+  if (!paths?.length) return
+  openPreview(paths, idx)
+}
+
+/** 大图看全尺寸，缩略图先占位，复用 ImagePreview 的渐进加载 */
+const openPreview = (paths: string[], idx: number) => {
+  previewUrls.value = paths.map(p => resolveImageUrl(p, 'full'))
+  previewThumbUrls.value = paths.map(p => resolveImageUrl(p, 'medium'))
   previewIndex.value = idx
   showImagePreview.value = true
 }
@@ -405,8 +464,31 @@ watch(() => props.homeworkId, (val) => {
   color: var(--color-surface-elevated);
 }
 
-.action-btn.primary:hover {
+.action-btn.primary:hover:not(:disabled) {
   background: var(--color-brand-light);
   transform: translateY(-1px);
+}
+
+.action-btn.secondary {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+}
+
+.action-btn.secondary:hover {
+  border-color: var(--color-border-hover);
+  color: var(--color-text-primary);
+  transform: translateY(-1px);
+}
+
+.action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.calendar-tip {
+  margin: 4px 0 0 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
 }
 </style>

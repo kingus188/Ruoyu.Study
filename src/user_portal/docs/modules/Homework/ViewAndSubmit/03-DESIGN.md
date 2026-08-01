@@ -121,7 +121,7 @@ src/user_portal/frontend/src/
 ### 每日打卡签到
 
 ```
-学生在日历中点击某日期 或 "今日签到"
+学生点击今天的日历格（今天未打卡）或 "今日签到"
   → DailySubmitModal 打开
   → 上传 1 张图片 + 备注（可选）
   → 点击"签到"
@@ -129,6 +129,22 @@ src/user_portal/frontend/src/
   → 成功 → toast "签到成功" → 刷新日历
   → 失败 → toast errorCode 中文
 ```
+
+### 回看已打卡照片
+
+```
+CalendarGrid 加载完日历 → emit('loaded', view) → HomeworkDetail 持有 calendarView
+  → todayEntry = submissions.find(date === 今天)
+      ├── todayEntry.status === 'submitted' → 主按钮 "查看今日打卡"
+      ├── todayEntry === null（今天不在周期内）→ 主按钮禁用 "不在打卡周期内"
+      └── 其余 → 主按钮 "今日签到"
+
+点击日历格（CalendarGrid 只对 status==='submitted' 或今天放行）
+  → status === 'submitted' → ImagePreview（imagePaths → size=full，缩略图 size=medium）
+  → 否则（今天未打卡）→ DailySubmitModal
+```
+
+> 日历只由 CalendarGrid 请求一次，通过 `loaded` 事件回传给 HomeworkDetail 判断按钮状态，避免父子各请求一遍。
 
 ## 错误处理
 

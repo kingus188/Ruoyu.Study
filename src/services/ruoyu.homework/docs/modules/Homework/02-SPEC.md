@@ -199,20 +199,23 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 
 #### CalendarView（response）
 
+序列化为 camelCase（服务未配置 `PropertyNamingPolicy`，走 ASP.NET Core 默认策略）：
+
 ```json
 {
-  "required_days": 10,
-  "window_start": "2026-07-15",
-  "window_end": "2026-07-24",
+  "requiredDays": 10,
+  "windowStart": "2026-07-15",
+  "windowEnd": "2026-07-24",
   "submissions": [
-    { "date": "2026-07-15", "status": "submitted", "image_count": 2 },
-    { "date": "2026-07-16", "status": "absent",     "image_count": 0 },
-    { "date": "2026-07-17", "status": "submitted", "image_count": 1 }
+    { "date": "2026-07-15", "status": "submitted", "imageCount": 2, "imagePaths": ["uploads/homework_daily/a.jpg", "uploads/homework_daily/b.jpg"] },
+    { "date": "2026-07-16", "status": "absent",    "imageCount": 0, "imagePaths": [] },
+    { "date": "2026-07-17", "status": "submitted", "imageCount": 1, "imagePaths": ["uploads/homework_daily/c.jpg"] }
   ]
 }
 ```
 
 - `status` 仅 `submitted` / `absent` 两种。
+- `imagePaths` 为当天已提交的图片路径，`absent` 的日期恒为空数组。学生端据此回看已完成的打卡，无需再打开提交界面。
 
 #### StudentProgress（response）
 

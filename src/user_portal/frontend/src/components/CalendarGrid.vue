@@ -32,8 +32,9 @@
           v-for="day in calendarCells"
           :key="day.date"
           class="day-cell"
-          :class="[`status-${day.status}`, { today: day.isToday, disabled: !day.isToday, 'is-placeholder': day.isPlaceholder }]"
-          :disabled="!day.isToday || day.isPlaceholder"
+          :class="[`status-${day.status}`, { today: day.isToday, disabled: !day.isClickable, 'is-placeholder': day.isPlaceholder }]"
+          :disabled="!day.isClickable"
+          :title="day.hint"
           @click="onDayClick(day)"
         >
           <template v-if="!day.isPlaceholder">
@@ -64,6 +65,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'day-click': [day: CalendarDay]
+  /** 日历加载完成后回传给父组件，避免父组件为了判断"今天是否已打卡"重复请求接口 */
+  loaded: [view: CalendarViewModel]
 }>()
 
 const { fetchCalendar } = useHomework()
@@ -81,14 +84,15 @@ const mondayWeekdayIndex = (dateStr: string): number => {
   return (dt.getDay() + 6) % 7 // Mon=0..Sun=6
 }
 
-const today = new Date()
-
-const todayDateStr = computed(() => {
-  const y = today.getFullYear()
-  const m = String(today.getMonth() + 1).padStart(2, '0')
-  const d = String(today.getDate()).padStart(2, '0')
+const localDateStr = (date: Date): string => {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
   return `${y}-${m}-${d}`
-})
+}
+
+// 每次拉日历时重算，避免长时间挂载后跨零点仍把昨天当成"今天"。
+const todayDateStr = ref(localDateStr(new Date()))
 
 const calendarDays = computed<CalendarDay[]>(() => calendarView.value?.submissions ?? [])
 
@@ -107,6 +111,9 @@ interface CalendarCell extends CalendarDay {
   isToday: boolean
   dayOfMonth: number
   isPlaceholder: boolean
+  /** 已打卡的日期可点开查看照片；今天未打卡时可点开签到；其余日期不可点 */
+  isClickable: boolean
+  hint: string
 }
 
 const calendarCells = computed<CalendarCell[]>(() => {
@@ -120,9 +127,12 @@ const calendarCells = computed<CalendarCell[]>(() => {
         date: `placeholder-${i}`,
         status: 'absent',
         imageCount: 0,
+        imagePaths: [],
         isToday: false,
         dayOfMonth: 0,
         isPlaceholder: true,
+        isClickable: false,
+        hint: '',
       })
     }
   }
@@ -130,11 +140,15 @@ const calendarCells = computed<CalendarCell[]>(() => {
   for (const d of calendarDays.value) {
     const parts = d.date.split('-')
     const dayNum = parseInt(parts[2], 10) || 0
+    const isToday = d.date === todayDateStr.value
+    const isSubmitted = d.status === 'submitted'
     cells.push({
       ...d,
-      isToday: d.date === todayDateStr.value,
+      isToday,
       dayOfMonth: dayNum,
       isPlaceholder: false,
+      isClickable: isSubmitted || isToday,
+      hint: isSubmitted ? '查看当天打卡照片' : isToday ? '今日签到' : '',
     })
   }
 
@@ -143,10 +157,12 @@ const calendarCells = computed<CalendarCell[]>(() => {
 
 const loadCalendar = async () => {
   isLoading.value = true
+  todayDateStr.value = localDateStr(new Date())
   try {
     const result = await fetchCalendar(props.homeworkId)
     if (result.success && result.data) {
       calendarView.value = result.data
+      emit('loaded', result.data)
     } else {
       showToast(result.message || '获取日历失败', 'warning')
     }
@@ -158,7 +174,7 @@ const loadCalendar = async () => {
 }
 
 const onDayClick = (day: CalendarCell) => {
-  if (!day.isToday) return
+  if (!day.isClickable) return
   emit('day-click', day)
 }
 

@@ -46,6 +46,8 @@ export interface CalendarDay {
   date: string
   status: CalendarDayStatus
   imageCount: number
+  /** 当天已提交的图片路径；未打卡的日期为空数组 */
+  imagePaths: string[]
 }
 
 export interface CalendarViewModel {
@@ -195,11 +197,15 @@ export function useHomework() {
         : Array.isArray(result)
           ? result
           : (result.data || [])
-      const normalized: CalendarDay[] = rawDays.map((d: Record<string, unknown>) => ({
-        date: d.date as string,
-        status: (d.status as CalendarDayStatus) ?? 'absent',
-        imageCount: (d.imageCount ?? d.image_count ?? 0) as number,
-      }))
+      const normalized: CalendarDay[] = rawDays.map((d: Record<string, unknown>) => {
+        const rawPaths = d.imagePaths ?? d.image_paths
+        return {
+          date: d.date as string,
+          status: (d.status as CalendarDayStatus) ?? 'absent',
+          imageCount: (d.imageCount ?? d.image_count ?? 0) as number,
+          imagePaths: Array.isArray(rawPaths) ? (rawPaths as string[]) : [],
+        }
+      })
       const viewModel: CalendarViewModel = {
         requiredDays: (result.requiredDays ?? result.required_days ?? normalized.length) as number,
         windowStart: (result.windowStart ?? result.window_start ?? '') as string,

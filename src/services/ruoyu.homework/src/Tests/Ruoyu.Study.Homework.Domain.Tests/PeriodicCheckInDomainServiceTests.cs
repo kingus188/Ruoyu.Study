@@ -424,7 +424,7 @@ public class PeriodicCheckInDomainServiceTests
                 StudentId = studentId,
                 SubDate = new DateOnly(2026, 7, 1),
                 Status = SubmissionStatusConstants.Submitted,
-                ImagePaths = new List<string> { "a.jpg" }
+                ImagePaths = new List<string> { "a.jpg", "b.jpg" }
             }
         };
 
@@ -441,13 +441,55 @@ public class PeriodicCheckInDomainServiceTests
 
         result.Submissions[0].Date.Should().Be(new DateOnly(2026, 7, 1));
         result.Submissions[0].Status.Should().Be(SubmissionStatusConstants.Submitted);
-        result.Submissions[0].ImageCount.Should().Be(1);
+        result.Submissions[0].ImageCount.Should().Be(2);
+        // Submitted days carry their images so the student can review a finished check-in.
+        result.Submissions[0].ImagePaths.Should().Equal("a.jpg", "b.jpg");
 
         result.Submissions[1].Date.Should().Be(new DateOnly(2026, 7, 2));
         result.Submissions[1].Status.Should().Be(SubmissionStatusConstants.Absent);
+        result.Submissions[1].ImagePaths.Should().BeEmpty();
 
         result.Submissions[2].Date.Should().Be(new DateOnly(2026, 7, 3));
         result.Submissions[2].Status.Should().Be(SubmissionStatusConstants.Absent);
+        result.Submissions[2].ImagePaths.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetCalendarAsync_DoesNotAliasRepositoryImagePaths()
+    {
+        var homeworkId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        var startDate = new DateOnly(2026, 7, 1);
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = studentId.ToString(),
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            StartDate = startDate,
+            PeriodDays = 1
+        };
+
+        var storedPaths = new List<string> { "a.jpg" };
+        var submissions = new List<HomeworkDailySubmissionModel>
+        {
+            new()
+            {
+                HomeworkId = homeworkId,
+                StudentId = studentId,
+                SubDate = startDate,
+                Status = SubmissionStatusConstants.Submitted,
+                ImagePaths = storedPaths
+            }
+        };
+
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockDailySubRepo.Setup(x => x.GetByHomeworkAndStudentAsync(homeworkId, studentId))
+            .ReturnsAsync(submissions);
+
+        var result = await _service.GetCalendarAsync(homeworkId, studentId);
+        result.Submissions[0].ImagePaths.Add("injected.jpg");
+
+        storedPaths.Should().Equal("a.jpg");
     }
 
     [Fact]

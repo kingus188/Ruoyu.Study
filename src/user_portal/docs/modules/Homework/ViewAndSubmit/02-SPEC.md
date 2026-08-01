@@ -146,26 +146,32 @@
 |------|------|------|------|
 | `studentId` | Guid | 是 | 学生 ID（后端 `GetCalendar(id, studentId)` 签名要求；前端从 `useAuth.selectedStudent.id` 获取）|
 
-**成功响应 (200)**：返回裸数组（无信封）：
+**成功响应 (200)**：原样透传 Homework 服务的 `CalendarViewModel`（camelCase，无信封）：
 
 ```json
-[
-  {
-    "date": "2026-07-15",
-    "status": "submitted",
-    "imageCount": 1,
-    "score": null,
-    "penalty": 0
-  },
-  {
-    "date": "2026-07-16",
-    "status": "late",
-    "imageCount": 1,
-    "score": null,
-    "penalty": 0.5
-  }
-]
+{
+  "requiredDays": 10,
+  "windowStart": "2026-07-15",
+  "windowEnd": "2026-07-24",
+  "submissions": [
+    {
+      "date": "2026-07-15",
+      "status": "submitted",
+      "imageCount": 2,
+      "imagePaths": ["uploads/homework_daily/xxx/a.jpg", "uploads/homework_daily/xxx/b.jpg"]
+    },
+    {
+      "date": "2026-07-16",
+      "status": "absent",
+      "imageCount": 0,
+      "imagePaths": []
+    }
+  ]
+}
 ```
+
+- `status` 仅 `submitted` / `absent` 两种。
+- `imagePaths` 为当天已提交的图片路径，`absent` 的日期恒为空数组；前端用它渲染"查看当天打卡照片"，不再另外请求接口。
 
 > 注：作业详情接口 `homeworkType = "PeriodicCheckIn"` 时前端主动调此接口；`Normal` 则不调。
 

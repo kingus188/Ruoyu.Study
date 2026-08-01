@@ -27,6 +27,12 @@ public class CalendarDayEntry
     public DateOnly Date { get; set; }
     public string Status { get; set; } = SubmissionStatusConstants.Absent; // absent / submitted
     public int ImageCount { get; set; }
+
+    /// <summary>
+    /// Images submitted on this day, empty for absent days. Lets a student review a finished
+    /// check-in without reopening the submission flow.
+    /// </summary>
+    public List<string> ImagePaths { get; set; } = new();
 }
 
 public class StudentProgressModel
