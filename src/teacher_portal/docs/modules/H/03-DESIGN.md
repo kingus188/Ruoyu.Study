@@ -65,17 +65,20 @@
 ### 进度查看
 
 - 创建打卡任务成功后，modal 内切到"结果面板" → 每个学生的 homework_id + "查看进度"按钮。
-- 点进度 → 调 `GET /api/homework/{id}/students-progress` → 渲染表格：学生名 / 实际天数 / 完成率 / 总分 / 状态 / 最后提交日。
+- 点进度 → 打开 `TaskProgressModal`。该 modal 现在直接展示打卡日历，见下节；`students-progress` 的返回值用于确定学生集合与 chip 上的完成率。
 
 ### 查看学生打卡照片
 
-教师需要能看到学生每天交了什么，而 `students-progress` 只返回天数和完成率，不含图片路径。因此在进度表格之上再下钻一层：
+教师需要能看到学生每天交了什么，而 `students-progress` 只返回天数和完成率，不含图片路径。
 
-- 进度表格的学生行可点（`role="button"` + Enter/Space），打开 `StudentCalendarDrawer`。
-- Drawer 调 `GET /api/admin/homework/{id}/student-calendar?studentId=`，`{id}` 沿用进度用的 `representativeHomeworkId`，`teacherId` 由 BFF 注入。
+**为什么不做成"进度表 → 日历"两层**：日历才是教师打开任务真正想看的东西，进度表只是一张通往它的中转页。任务大多只指派给少数几名学生，为一张表多点一次、再退回来换人，纯属绕路。因此 `TaskProgressModal` 打开即渲染日历，把学生切换降级为同一层里的一排 chip：
+
+- 打开 modal → `GET .../students-progress` → **默认选中第一名学生** → `StudentCheckInCalendar` 调 `GET /api/admin/homework/{id}/student-calendar?studentId=`。两次请求有先后依赖（先拿到 studentId 才能查日历），无法并行；日历区域自带 loading 态，不阻塞 modal 打开。
+- `{id}` 沿用进度用的 `representativeHomeworkId`，`teacherId` 由 BFF 注入。
+- 多学生时日历上方展示学生 chip（姓名 + 完成率，横向滚动）；**单学生任务不渲染切换条**。切换 chip 只改 `selectedStudentId`，`StudentCheckInCalendar` 内部 watch 到变化后重新拉日历。
 - 日历格与学生端 `CalendarGrid` 同构（周一起始、前置占位对齐、角标为当天图片数），但**只有有照片的日期可点**：教师视角只读，没有"今日签到"分支。
-- 点日期 → `imagePaths` 映射为 `/api/image?path=...&size=full`（缩略图用 `size=medium` 做渐进占位）→ 复用 `@shared/components/data/ImagePreview.vue`。
-- Drawer 嵌在 `TaskProgressModal` 内。两层 `BaseDrawer` 都 Teleport 到 body 且 z-index 相同，后挂载的子 drawer 叠在上层；`ImagePreview` z-index 100 高于两者，因此大图始终在最上。`useModalManager` 是计数器，嵌套开关不会提前解除 body 滚动锁。
+- 点日期 → `imagePaths` 映射为 `/api/image?path=...&size=full`（缩略图用 `size=medium` 做渐进占位）→ 复用 `@shared/components/data/ImagePreview.vue`。`ImagePreview` z-index 100 高于 `BaseDrawer` 的 50，大图始终在最上。
+- **代价**：不再有一屏对比全部学生完成率的表格。完成率改由 chip 上的百分比承载，逐个学生的天数/最后提交日需要切到该学生查看。若后续需要横向对比，应另开入口，不要退回中转页。
 
 ### 组件结构
 

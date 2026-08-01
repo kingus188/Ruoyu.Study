@@ -80,7 +80,8 @@
 4. **路由**：不新建路由，modal 内完成全部操作。
 5. **教师作业本列表**：使用 `/api/admin/homework/teacher/periodic-tasks`（BFF 注入 teacherId），不再使用按 studentId 过滤的 `/api/homework`（避免教师刷新后为空）。
 6. **卡片点击**：点击 PeriodicCheckIn 任务卡片应打开 `TaskProgressModal` 查看学生进度。
-7. **查看打卡照片**：`TaskProgressModal` 的学生行可点击（含键盘 Enter/Space），打开 `StudentCalendarDrawer` 展示该生只读打卡日历；点击有照片的日期弹出 `ImagePreview` 大图预览。日历格与学生端 `CalendarGrid` 同构（周一起始、占位对齐、角标为当天图片数），但教师视角**只有有照片的日期可点**，不提供"今日签到"等写操作。
+7. **查看打卡照片**：点击打卡任务卡片打开 `TaskProgressModal`，**直接展示日历**（默认选中第一名学生），点有照片的日期弹出 `ImagePreview` 大图预览。日历由 `StudentCheckInCalendar` 渲染，格子与学生端 `CalendarGrid` 同构（周一起始、占位对齐、角标为当天图片数），但教师视角**只有有照片的日期可点**，不提供"今日签到"等写操作。
+8. **多学生切换**：批次含多名学生时，日历上方展示一排学生 chip（姓名 + 完成率，横向滚动），点击切换；**单学生任务不渲染该切换条**，避免多一层无意义的选择。教师从卡片到看图固定两次点击（任务 → 日期）。
 
 ## 响应示例
 

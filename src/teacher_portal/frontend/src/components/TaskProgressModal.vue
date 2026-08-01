@@ -1,12 +1,12 @@
 <template>
-  <BaseDrawer :visible="visible" max-width="640px" drawer-class="task-progress-drawer" @close="handleClose">
+  <BaseDrawer :visible="visible" max-width="560px" drawer-class="task-progress-drawer" @close="handleClose">
     <template #header>
       <CloseButton variant="floating" @click="handleClose" />
     </template>
 
     <div class="progress-title-section">
-      <h2 class="progress-title">学生打卡进度</h2>
-      <p class="progress-subtitle">作业 {{ shortHomeworkId }}</p>
+      <h2 class="progress-title">{{ taskTitle || '打卡任务' }}</h2>
+      <p class="progress-subtitle">{{ subtitleText }}</p>
     </div>
 
     <!-- Loading -->
@@ -37,75 +37,32 @@
       <span>暂无学生进度数据</span>
     </div>
 
-    <!-- Progress table -->
     <template v-else>
-      <div class="progress-summary">
-        <span>共 {{ resolvedProgressList.length }} 名学生 · 点击查看打卡照片</span>
-        <button class="refresh-btn" :disabled="loading" @click="loadProgress">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="23 4 23 10 17 10"/>
-            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
-          </svg>
-          刷新
+      <!-- 学生切换：单学生任务不展示，避免多一层无意义的选择 -->
+      <div v-if="resolvedProgressList.length > 1" class="student-tabs" role="tablist">
+        <button
+          v-for="item in resolvedProgressList"
+          :key="item.studentId"
+          class="student-tab"
+          :class="{ active: item.studentId === selectedStudentId }"
+          role="tab"
+          :aria-selected="item.studentId === selectedStudentId"
+          :title="`${item.studentName || '未知'} · ${item.actualDays}/${item.requiredDays} 天`"
+          @click="selectedStudentId = item.studentId"
+        >
+          <span class="tab-avatar">{{ getAvatarText(item.studentName) }}</span>
+          <span class="tab-name">{{ item.studentName || '未知' }}</span>
+          <span class="tab-rate" :class="getRateClass(item.completionRate)">
+            {{ Math.round(item.completionRate * 100) }}%
+          </span>
         </button>
       </div>
 
-      <div class="progress-table">
-        <div class="table-head">
-          <div class="col-name">学生</div>
-          <div class="col-days">天数</div>
-          <div class="col-rate">完成率</div>
-          <div class="col-last">最后提交</div>
-          <div class="col-chevron" aria-hidden="true"></div>
-        </div>
-        <div class="table-body">
-          <div
-            v-for="item in resolvedProgressList"
-            :key="item.studentId"
-            class="table-row"
-            role="button"
-            tabindex="0"
-            :title="`查看 ${item.studentName || '该学生'} 的打卡照片`"
-            @click="openStudentCalendar(item)"
-            @keydown.enter.prevent="openStudentCalendar(item)"
-            @keydown.space.prevent="openStudentCalendar(item)"
-          >
-            <div class="col-name">
-              <span class="student-avatar">{{ getAvatarText(item.studentName) }}</span>
-              <span class="student-name-text">{{ item.studentName || '未知' }}</span>
-            </div>
-            <div class="col-days">
-              <span class="days-value">{{ item.actualDays }}/{{ item.requiredDays }}</span>
-            </div>
-            <div class="col-rate">
-              <div class="rate-bar-wrapper">
-                <div class="rate-bar">
-                  <div class="rate-bar-fill" :style="{ width: `${Math.min(100, item.completionRate * 100)}%` }" :class="getRateClass(item.completionRate)"></div>
-                </div>
-                <span class="rate-text">{{ Math.round(item.completionRate * 100) }}%</span>
-              </div>
-            </div>
-            <div class="col-last">
-              <span class="last-text">{{ item.lastSubmittedOn ? formatDate(item.lastSubmittedOn) : '—' }}</span>
-            </div>
-            <div class="col-chevron">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="9 18 15 12 9 6"/>
-              </svg>
-            </div>
-          </div>
-        </div>
-      </div>
+      <StudentCheckInCalendar
+        :homework-id="homeworkId"
+        :student-id="selectedStudentId"
+      />
     </template>
-
-    <StudentCalendarDrawer
-      :visible="showStudentCalendar"
-      :homework-id="homeworkId"
-      :student-id="selectedStudentId"
-      :student-name="selectedStudentName"
-      :task-title="taskTitle"
-      @close="showStudentCalendar = false"
-    />
   </BaseDrawer>
 </template>
 
@@ -115,7 +72,7 @@ import { useAuth } from '@/composables/useAuth'
 import { useHomework, type StudentProgress } from '@/composables/useHomework'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
-import StudentCalendarDrawer from './StudentCalendarDrawer.vue'
+import StudentCheckInCalendar from './StudentCheckInCalendar.vue'
 
 const props = defineProps<{
   visible: boolean
@@ -133,8 +90,9 @@ const { getStudentsProgress } = useHomework()
 const loading = ref(false)
 const errorMessage = ref('')
 const progressList = ref<StudentProgress[]>([])
+const selectedStudentId = ref<string | null>(null)
 
-// Fix 3: 用 useAuth.students 本地列表反查学生姓名，避免后端 StudentProgressModel 无 name 字段时显示"未知"
+// 用 useAuth.students 本地列表反查学生姓名，避免后端 StudentProgressModel 无 name 字段时显示"未知"
 const resolvedProgressList = computed(() =>
   progressList.value.map((item) => {
     if (item.studentName) return item
@@ -143,28 +101,30 @@ const resolvedProgressList = computed(() =>
   })
 )
 
-const shortHomeworkId = ref('')
+const selectedStudent = computed(() =>
+  resolvedProgressList.value.find((item) => item.studentId === selectedStudentId.value) ?? null
+)
 
-const showStudentCalendar = ref(false)
-const selectedStudentId = ref<string | null>(null)
-const selectedStudentName = ref('')
-
-const openStudentCalendar = (item: StudentProgress) => {
-  selectedStudentId.value = item.studentId
-  selectedStudentName.value = item.studentName || item.studentId
-  showStudentCalendar.value = true
-}
+const subtitleText = computed(() => {
+  const count = resolvedProgressList.value.length
+  if (count === 0) return '打卡记录'
+  if (count === 1) return `${resolvedProgressList.value[0].studentName || '学生'} 的打卡记录`
+  return `共 ${count} 名学生 · 当前查看 ${selectedStudent.value?.studentName || '学生'}`
+})
 
 const loadProgress = async () => {
   if (!props.homeworkId) return
   loading.value = true
   errorMessage.value = ''
   progressList.value = []
+  selectedStudentId.value = null
 
   try {
     const result = await getStudentsProgress(props.homeworkId)
     if (result.success) {
       progressList.value = result.data || []
+      // 直接选中第一名学生，打开任务即可看到日历，不再多一层进入动作
+      selectedStudentId.value = progressList.value[0]?.studentId ?? null
     } else {
       errorMessage.value = result.message || '获取进度失败'
     }
@@ -177,12 +137,10 @@ const loadProgress = async () => {
 
 watch(() => props.visible, (newVal) => {
   if (newVal && props.homeworkId) {
-    shortHomeworkId.value = props.homeworkId.slice(0, 8)
     loadProgress()
   } else {
     progressList.value = []
     errorMessage.value = ''
-    showStudentCalendar.value = false
     selectedStudentId.value = null
   }
 })
@@ -196,22 +154,6 @@ const getAvatarText = (name: string): string => {
   return name.slice(0, 1)
 }
 
-const formatDate = (dateStr: string): string => {
-  try {
-    const parts = dateStr.split('-')
-    if (parts.length === 3) {
-      return `${parts[1]}-${parts[2]}`
-    }
-    const date = new Date(dateStr)
-    if (isNaN(date.getTime())) return dateStr
-    const month = String(date.getMonth() + 1).padStart(2, '0')
-    const day = String(date.getDate()).padStart(2, '0')
-    return `${month}-${day}`
-  } catch {
-    return dateStr
-  }
-}
-
 const getRateClass = (rate: number): string => {
   const pct = rate * 100
   if (pct >= 80) return 'rate-high'
@@ -222,7 +164,7 @@ const getRateClass = (rate: number): string => {
 
 <style scoped>
 .progress-title-section {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .progress-title {
@@ -236,10 +178,11 @@ const getRateClass = (rate: number): string => {
   font-size: 13px;
   color: var(--color-text-muted);
   margin: 0;
-  font-family: monospace;
 }
 
-.progress-loading {
+.progress-loading,
+.progress-error,
+.progress-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -248,6 +191,7 @@ const getRateClass = (rate: number): string => {
   gap: 12px;
   color: var(--color-text-muted);
   font-size: 13px;
+  text-align: center;
 }
 
 .global-spinner {
@@ -261,18 +205,6 @@ const getRateClass = (rate: number): string => {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
-}
-
-.progress-error {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 32px 20px;
-  gap: 12px;
-  color: var(--color-text-muted);
-  font-size: 13px;
-  text-align: center;
 }
 
 .retry-btn {
@@ -291,114 +223,56 @@ const getRateClass = (rate: number): string => {
   color: var(--color-brand);
 }
 
-.progress-empty {
+/* 学生较多时横向滚动，不挤压下方日历 */
+.student-tabs {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 20px;
-  gap: 12px;
-  color: var(--color-text-muted);
-  font-size: 13px;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 10px;
+  margin-bottom: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-border) 60%, transparent) transparent;
+  -webkit-overflow-scrolling: touch;
 }
 
-.progress-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 0 12px;
-  font-size: 13px;
-  color: var(--color-text-muted);
+.student-tabs::-webkit-scrollbar {
+  height: 4px;
 }
 
-.refresh-btn {
-  display: flex;
+.student-tabs::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.student-tabs::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-border) 60%, transparent);
+  border-radius: 2px;
+}
+
+.student-tab {
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 6px 10px 6px 6px;
   border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  border-radius: var(--radius-sm);
-  font-size: 12px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-elevated);
   cursor: pointer;
   transition: all 0.2s var(--ease-out-quart);
 }
 
-.refresh-btn:hover:not(:disabled) {
+.student-tab:hover {
+  border-color: var(--color-border-hover);
+}
+
+.student-tab.active {
   border-color: var(--color-brand);
-  color: var(--color-brand);
-}
-
-.refresh-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.progress-table {
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: var(--color-surface-elevated);
-}
-
-.table-head {
-  display: grid;
-  grid-template-columns: 1.6fr 0.9fr 1.6fr 0.9fr 18px;
-  gap: 4px;
-  padding: 10px 12px;
   background: var(--color-surface-subtle);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-muted);
-  border-bottom: 1px solid var(--color-border-subtle);
 }
 
-.table-body {
-  display: flex;
-  flex-direction: column;
-}
-
-.table-row {
-  display: grid;
-  grid-template-columns: 1.6fr 0.9fr 1.6fr 0.9fr 18px;
-  gap: 4px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--color-border-subtle);
-  align-items: center;
-  font-size: 13px;
-  color: var(--color-text-primary);
-  cursor: pointer;
-  transition: background 0.2s var(--ease-out-quart);
-}
-
-.table-row:hover,
-.table-row:focus-visible {
-  background: var(--color-surface-subtle);
-  outline: none;
-}
-
-.table-row:last-child {
-  border-bottom: none;
-}
-
-.col-chevron {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  color: var(--color-text-muted);
-}
-
-.col-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.student-avatar {
-  width: 24px;
-  height: 24px;
+.tab-avatar {
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: var(--color-border);
   display: flex;
@@ -410,93 +284,28 @@ const getRateClass = (rate: number): string => {
   flex-shrink: 0;
 }
 
-.student-name-text {
+.student-tab.active .tab-avatar {
+  background: var(--color-brand);
+  color: var(--color-surface-elevated);
+}
+
+.tab-name {
   font-size: 13px;
   font-weight: 500;
   color: var(--color-text-primary);
   white-space: nowrap;
+  max-width: 88px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.col-days {
-  font-size: 13px;
-  color: var(--color-text-secondary);
-}
-
-.days-value {
-  font-variant-numeric: tabular-nums;
-}
-
-.col-rate {
-  min-width: 0;
-}
-
-.rate-bar-wrapper {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.rate-bar {
-  flex: 1;
-  height: 6px;
-  background: var(--color-border);
-  border-radius: var(--radius-full);
-  overflow: hidden;
-  min-width: 40px;
-}
-
-.rate-bar-fill {
-  height: 100%;
-  border-radius: var(--radius-full);
-  transition: width 0.3s var(--ease-out-quart);
-}
-
-.rate-bar-fill.rate-high {
-  background: var(--color-accent-green);
-}
-
-.rate-bar-fill.rate-mid {
-  background: var(--color-accent-orange, #f59e0b);
-}
-
-.rate-bar-fill.rate-low {
-  background: var(--color-accent-red);
-}
-
-.rate-text {
-  font-size: 12px;
-  color: var(--color-text-muted);
+.tab-rate {
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
 
-.col-last {
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-
-.last-text {
-  font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 540px) {
-  .table-head,
-  .table-row {
-    grid-template-columns: 1.4fr 0.8fr 1.2fr 0.8fr 14px;
-    padding: 8px;
-    font-size: 12px;
-  }
-
-  .student-avatar {
-    width: 20px;
-    height: 20px;
-    font-size: 10px;
-  }
-
-  .student-name-text {
-    font-size: 12px;
-  }
-}
+.tab-rate.rate-high { color: var(--color-accent-green); }
+.tab-rate.rate-mid { color: var(--color-accent-orange, #f59e0b); }
+.tab-rate.rate-low { color: var(--color-accent-red); }
 </style>

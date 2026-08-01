@@ -1,23 +1,14 @@
 <template>
-  <BaseDrawer :visible="visible" max-width="560px" drawer-class="student-calendar-drawer" @close="handleClose">
-    <template #header>
-      <CloseButton variant="floating" @click="handleClose" />
-    </template>
-
-    <div class="calendar-title-section">
-      <h2 class="calendar-title">{{ studentName || '学生' }} 的打卡记录</h2>
-      <p class="calendar-subtitle">{{ taskTitle || '打卡任务' }}</p>
-    </div>
-
+  <div class="checkin-calendar">
     <!-- Loading -->
     <div v-if="loading" class="calendar-loading">
       <div class="global-spinner"></div>
-      <span>加载中...</span>
+      <span>加载打卡日历...</span>
     </div>
 
     <!-- Error -->
     <div v-else-if="errorMessage" class="calendar-error">
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
         <circle cx="12" cy="12" r="10"/>
         <line x1="12" y1="8" x2="12" y2="12"/>
         <line x1="12" y1="16" x2="12.01" y2="16"/>
@@ -64,7 +55,7 @@
       </div>
 
       <div class="calendar-legend">
-        <span class="legend-item"><span class="legend-dot status-submitted"></span>已打卡（点击查看照片）</span>
+        <span class="legend-item"><span class="legend-dot status-submitted"></span>已打卡（点击看照片）</span>
         <span class="legend-item"><span class="legend-dot status-absent"></span>未打卡</span>
       </div>
     </template>
@@ -75,29 +66,20 @@
       :thumbnail-urls="previewThumbUrls"
       :initial-index="previewImageIndex"
     />
-  </BaseDrawer>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useHomework, type CalendarDay, type CalendarViewModel } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
 import { resolveImageUrl } from '@shared/utils/url'
-import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
-import CloseButton from '@shared/components/common/CloseButton.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 
 const props = defineProps<{
-  visible: boolean
   /** 打卡批次的 representativeHomeworkId */
   homeworkId: string | null
   studentId: string | null
-  studentName?: string
-  taskTitle?: string
-}>()
-
-const emit = defineEmits<{
-  close: []
 }>()
 
 const { fetchStudentCalendar } = useHomework()
@@ -180,6 +162,7 @@ const loadCalendar = async () => {
   if (!props.homeworkId || !props.studentId) return
   loading.value = true
   errorMessage.value = ''
+  // 切学生时先清空，避免短暂显示上一名学生的日历
   calendarView.value = null
 
   try {
@@ -212,38 +195,21 @@ const onDayClick = (day: CalendarCell) => {
 const buildImageUrl = (path: string, size: 'medium' | 'full'): string =>
   resolveImageUrl(`/api/image?path=${encodeURIComponent(path)}&size=${size}`) ?? ''
 
-const handleClose = () => {
+// 切学生/切任务时重新拉日历；挂载时的首次加载走 onMounted，不重复请求。
+watch([() => props.homeworkId, () => props.studentId], () => {
   showImagePreview.value = false
-  emit('close')
-}
-
-watch(() => props.visible, (newVal) => {
-  if (newVal) {
-    loadCalendar()
-  } else {
-    calendarView.value = null
-    errorMessage.value = ''
-    showImagePreview.value = false
-  }
+  loadCalendar()
 })
+
+onMounted(loadCalendar)
+
+defineExpose({ refresh: loadCalendar })
 </script>
 
 <style scoped>
-.calendar-title-section {
-  margin-bottom: 20px;
-}
-
-.calendar-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  margin: 0 0 4px 0;
-}
-
-.calendar-subtitle {
-  font-size: 13px;
-  color: var(--color-text-muted);
-  margin: 0;
+.checkin-calendar {
+  display: flex;
+  flex-direction: column;
 }
 
 .calendar-loading,
@@ -252,7 +218,7 @@ watch(() => props.visible, (newVal) => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 48px 20px;
+  padding: 40px 20px;
   gap: 12px;
   color: var(--color-text-muted);
   font-size: 13px;
