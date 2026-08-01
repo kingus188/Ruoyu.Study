@@ -50,8 +50,6 @@ Teacher Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 
 | Admin:ApiKey | 管理员接口认证 Key | `test-admin-key-2026` |
 | Sso:AllowedOrigins | SSO 允许的来源域名 | `["http://localhost:5173", "https://ry.zhoufan.asia"]` |
 | Cors:AllowedOrigins | CORS 允许的来源域名 | `["http://localhost:5174"]` |
-| Oss:Endpoint | OSS 端点 | `localhost:8333` |
-| Oss:BucketName | OSS 桶名 | `ruoyu-study` |
 
 ### 子路径部署说明
 

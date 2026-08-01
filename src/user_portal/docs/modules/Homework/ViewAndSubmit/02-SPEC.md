@@ -234,7 +234,7 @@
 | NFR-01 | 学生授权（PD-006 方案 A 已落地）：User Portal 从 JWT `NameIdentifier`/`sub` 获取 Account ID，通过 `IStudentInfoFetcher` 取得允许访问的 Student 集合，校验客户端选择的 `studentId` 属于该集合。通过后再向 Homework 注入经过验证的 `studentId`。客户端 `studentId` 只是"选择目标"，不能作为身份权威。访问未关联 Student 返回 403 `HOMEWORK_FORBIDDEN`。 |
 | NFR-01b | JSON 大小写重复字段防绕过：BFF 不修改/转发原始 JsonObject，而是解析为规范 DTO 后重新构造全新 outbound JSON。outbound 中每个逻辑字段只出现一次（统一 camelCase）。同一逻辑字段以多种大小写形式出现且值冲突时返回 400 `HOMEWORK_INVALID_REQUEST`。无效 JSON、字段类型错误、空 body 稳定返回 400，不抛成 500。 |
 | NFR-01c | query 参数保留：`BuildVerifiedQuery` 从原始 `Request.Query` 构建新 query，移除所有大小写形式的 studentId，注入唯一的 verifiedStudentId，保留其他合法参数（subject/status/page/size 及多值参数）并正确 URL encode，不透传未验证值。 |
-| NFR-02 | 图片上传复用 OSS presigned URL 流程（SeaweedFS），仅传路径引用 |
+| NFR-02 | 图片上传复用 BFF → Student `StageImage` → SeaweedFS 流程，仅传路径引用；公网 `/oss/` 只用于预签名读取 |
 | NFR-03 | 日历每日格子 hover 显示缩略图 + 打分（如有）|
 | NFR-04 | DailySubmit 幂等由后端保障；前端 submit 按钮 loading 态防重复 |
 | NFR-05 | 响应解析兼容 envelope 和裸数组两种格式（日历接口返回裸数组）|

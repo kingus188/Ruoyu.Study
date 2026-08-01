@@ -58,11 +58,12 @@
   - `PostgreSql:Port`
   - `PostgreSql:Username`
   - `PostgreSql:Password`
-  - `Oss:Endpoint`
+  - `Oss:InternalEndpoint`
+  - `Oss:InternalSecure`
   - `Oss:AccessKey`
   - `Oss:SecretKey`
   - `Oss:BucketName`
-  - `Oss:PublicEndpoint`
+  - `Oss:PublicBaseUrl`
   - `OpenSearch:Url`
   - `Loki:Uri`
 - `config/ruoyu/service-endpoints.json`
@@ -117,6 +118,20 @@
 - **BuildOrFallback DB**：`SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 从 Consul 获取 PostgreSQL 主机/端口/账号/密码，与本地 `ConnectionStrings` 合并
 - **OSS 共享配置**：`OssOptions` 从 `Oss` 配置节 bind，由 Consul KV 提供
 - **服务间调用地址**：`StudentService:Url` / `MistakeService:Url` 等由 Consul KV `config/ruoyu/service-endpoints.json` 提供
+
+### OSS 配置迁移
+
+`06-consul/start.sh` 只在 KV 不存在时写入初始值（Consul CAS=0），不会覆盖已经存在的
+`config/ruoyu/shared.json`。从旧配置升级时，运维人员必须手动将以下键迁移后重启 OSS
+消费服务：
+
+- `Oss:Endpoint` → `Oss:InternalEndpoint`
+- `Oss:IsSecure` → `Oss:InternalSecure`
+- `Oss:PublicEndpoint` → `Oss:PublicBaseUrl`
+
+推荐生产值为：内部地址使用 SeaweedFS 独立服务器的 `IP:端口`，公网地址使用
+`https://ry.zhoufan.asia/oss`。User Web 的 Nginx 上游不从 Consul 渲染，SeaweedFS
+地址变化时还需同步修改部署目录的 `conf/nginx.conf` 并重启 User Web。
 
 ## 后续演进
 

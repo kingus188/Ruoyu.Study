@@ -34,7 +34,6 @@ docker build -f frontend/Dockerfile -t ruoyu.assistant-web:20260704 .
 | `/assistant/api/` | API 反向代理（剥离 `/assistant` 前缀） |
 | `/assistant/assets/` | 静态资源 |
 | `/assistant/health` | 健康检查代理 |
-| `/oss/` | SeaweedFS 代理（预签名 URL 直连） |
 
 前端 `vite.config.ts` 使用 `base: './'`（相对路径），`apiUrl()` 基于 `import.meta.env.BASE_URL` 拼接，因此子路径和根路径访问均可正常工作。
 

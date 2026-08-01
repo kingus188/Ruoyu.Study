@@ -81,7 +81,7 @@
 | 组件 | 容器名 | 宿主机端口 | 启动脚本 |
 |------|--------|-----------|---------|
 | PostgreSQL 15 | ruoyu-postgres | 5432 | `script/env-script/01-postgres/start.sh` |
-| SeaweedFS (S3) | ruoyu-seaweedfs | 8333 / 9333 | `script/env-script/02-seaweedfs/start.sh` |
+| SeaweedFS (S3) | ruoyu-seaweedfs | 8333 | `script/env-script/02-seaweedfs/start.sh` |
 | OpenSearch | ruoyu-opensearch | 9200 | `script/env-script/03-opensearch/start.sh` |
 | Loki（可选） | ruoyu-loki | 3100 | `script/env-script/04-loki/start.sh` |
 | Grafana（可选） | ruoyu-grafana | 3000 | `script/env-script/05-grafana/start.sh` |
@@ -111,7 +111,7 @@
    - `<服务目录>/start.sh`（或 `start-api.sh` + `start-web.sh`）—— **启动容器**
    - 部署流程必须先 build 后 start，二者不能混淆
 
-2. **Consul 配置**：`script/env-script/06-consul/start.sh` 每次执行会**强制覆盖** KV 条目（用 `config/kv/*.json` 的内容），这是设计行为，不要修改
+2. **Consul 配置**：`script/env-script/06-consul/start.sh` 使用 `cas=0`，只初始化不存在的 KV，不覆盖已经人工维护的条目。已有环境从旧 OSS 字段迁移时必须手动更新 `config/ruoyu/shared.json`
 
 3. **Consul.Shared 依赖**：DocLibrary / Homework / Mistake 三个服务的 Dockerfile 已包含对 `Ruoyu.Study.Consul.Shared` 的 COPY 语句，不要回退
 
@@ -251,6 +251,8 @@ bash src/user_portal/start-api.sh &
 bash src/assistant_portal/start-api.sh &
 
 # 4. BFF 门户前端
+# 启动 User Web 前先准备 src/user_portal/conf/nginx.conf；其中 /oss/ 的
+# proxy_pass 指向 SeaweedFS 实际 IP:端口，并保留 proxy_set_header Host $host。
 bash src/teacher_portal/start-web.sh &
 bash src/user_portal/start-web.sh &
 bash src/assistant_portal/start-web.sh &

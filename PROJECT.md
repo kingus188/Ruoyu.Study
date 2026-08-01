@@ -145,7 +145,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 |------|------|------|
 | PostgreSQL 15 | :5432 | 主数据库 |
 | Redis 8 | :6379 | 缓存 |
-| SeaweedFS 4 | :8333(S3) / :9333(Master) / :8888(Filer) | 对象存储 |
+| SeaweedFS 4 | :8333(S3，宿主机发布) / :9333(Master) / :8888(Filer) | 对象存储；后端地址由 Consul `Oss:InternalEndpoint` 配置 |
 | OpenSearch | :9200 | 全文检索 |
 | Loki 3.7 | :3100 | 日志聚合（Identity 服务经 Serilog GrafanaLoki Sink 推送；单实例部署，详见 `script/env-script/04-loki/Configuration.md`） |
 | Grafana | :3000 | 日志可视化（admin/admin，自动配置 Loki 数据源） |
@@ -170,7 +170,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 5176 | 助教门户前端 | HTTP | 对外 |
 | 5432 | PostgreSQL | TCP | 内部 |
 | 6379 | Redis | TCP | 内部 |
-| 8333 | SeaweedFS | HTTP/S3 | 内部 |
+| 8333 | SeaweedFS | HTTP/S3 | 宿主机发布；访问范围由防火墙/安全组控制 |
 | 9200 | OpenSearch | HTTP | 内部 |
 | 3100 | Loki | HTTP | 内部（防火墙对外屏蔽） |
 | 3000 | Grafana | HTTP | 对外（admin/admin） |
@@ -212,6 +212,8 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | DocLibrary | SeaweedFS | S3 API | 8333 | 源文件存储、解析产物（ZIP/图片）存储 |
 | DocLibrary | OpenSearch | HTTP | 9200 | 精确搜索 + 块索引 |
 | DocLibrary | MinerU Precision API | HTTP | — | 文档解析（PDF/Word/PPT → Markdown + 图片） |
+
+SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student、Mistake、QuestionBank、DocLibrary 和 Admin Portal 通过 Consul `Oss:InternalEndpoint/InternalSecure` 直连实际 S3 地址；浏览器使用 `Oss:PublicBaseUrl` 返回的公共预签名 URL。仓库内只有 User Web Nginx 代理 `/oss/`，其 SeaweedFS 上游由部署目录的 `conf/nginx.conf` 显式配置。
 
 ## 数据库清单
 

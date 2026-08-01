@@ -33,13 +33,18 @@
 ```json
 {
   "Oss": {
-    "Endpoint": "localhost:8333",
+    "InternalEndpoint": "localhost:8333",
+    "InternalSecure": false,
     "AccessKey": "mock_access_key",
     "SecretKey": "mock_secret_key",
-    "BucketName": "ruoyu-study"
+    "BucketName": "ruoyu-study",
+    "PublicBaseUrl": "https://ry.zhoufan.asia/oss"
   }
 }
 ```
+
+本地直连时可将 `PublicBaseUrl` 留空，让预签名地址使用 `InternalEndpoint`；接入共享
+Consul 后，上述键由 `config/ruoyu/shared.json` 覆盖。
 
 ### 本地文件系统模式
 

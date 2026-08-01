@@ -284,11 +284,11 @@ docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \
 # 看 Consul KV 实际值
 curl -s http://localhost:8500/v1/kv/config/ruoyu?recurse=true | python3 -m json.tool
 
-# 看 Consul start.sh 是否强制覆盖
+# 确认 Consul start.sh 使用只初始化缺失键的 seed 逻辑
 grep -i "seed_kv" /mnt/data1/Ruoyu.Study/script/env-script/06-consul/start.sh
 ```
 
-**注意**：Consul start.sh 每次执行会**强制覆盖** KV（设计行为）。如果你手动改了 KV 但没改 `config/kv/*.json`，重启 Consul 后会被覆盖。
+**注意**：Consul start.sh 使用 `cas=0`，已有 KV 会保留。仓库 `config/kv/*.json` 只负责首次初始化；后续手动修改不会在重启时被覆盖。
 
 ### 6.2 Consul 服务列表为空
 

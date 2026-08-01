@@ -154,8 +154,7 @@
 
 | 端点 | 预期 |
 |------|------|
-| `curl -o /dev/null -w "%{http_code}" http://localhost:8333/` | 000（S3 协议，端口已开即视为正常） |
-| `curl -u seaweedfs_admin:seaweedfs_admin http://localhost:8333/` | 返回 S3 bucket XML 列表 |
+| `curl -s -o /dev/null -w '%{http_code}' http://localhost:8333/` | 返回非 `000` 状态码，证明 S3 端口可达；未签名请求通常返回 403 |
 
 **断言**：三端服务（User Portal、Student、SeaweedFS）均存活。
 

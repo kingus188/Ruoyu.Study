@@ -23,11 +23,12 @@ S3 兼容的对象存储服务，用于上传/下载/删除文件。底层对接
 ```json
 {
   "Oss": {
-    "Endpoint": "ruoyu-seaweedfs:8333",
+    "InternalEndpoint": "10.20.30.40:8333",
+    "InternalSecure": false,
     "AccessKey": "seaweedfs_admin",
     "SecretKey": "seaweedfs_admin",
     "BucketName": "ruoyu-study",
-    "PublicEndpoint": "https://admin.example.com"
+    "PublicBaseUrl": "https://ry.zhoufan.asia/oss"
   }
 }
 ```
@@ -36,36 +37,37 @@ S3 兼容的对象存储服务，用于上传/下载/删除文件。底层对接
 
 | 属性 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
-| Endpoint | string | `localhost:8333` | S3 服务端点（内部地址） |
+| InternalEndpoint | string | `localhost:8333` | 后端上传、下载、删除和连通性检查使用的 S3 地址，格式为 `host:port` |
+| InternalSecure | bool | `false` | 内部 S3 连接是否使用 HTTPS |
 | AccessKey | string | `seaweedfs_admin` | 访问密钥 |
 | SecretKey | string | `seaweedfs_admin` | 密钥 |
 | BucketName | string | `ruoyu-study` | 存储桶名称 |
-| IsSecure | bool | `false` | 是否启用 SSL |
-| PublicEndpoint | string? | `null` | 公共访问端点（用于 presigned URL 替换） |
+| PublicBaseUrl | string? | `null` | 浏览器访问预签名对象的公共基础 URL，可包含路径前缀 |
 
-### PublicEndpoint 与 presigned URL 替换
+### 内部访问与公共预签名地址
 
-当 `PublicEndpoint` 非空时，`GetPresignedUrlAsync` 生成的预签名 URL 会进行 scheme+host 替换：
+`S3OssService` 使用两个职责不同的 MinIO 客户端：
 
-- **原始 URL**：`http://ruoyu-seaweedfs:8333/ruoyu-study/mistakes/xxx/image.jpg?X-Amz-Algorithm=...&X-Amz-Signature=...`
-- **替换后 URL**：`https://admin.example.com/oss/mistakes/xxx/image.jpg?X-Amz-Algorithm=...&X-Amz-Signature=...`
+- 内部客户端连接 `InternalEndpoint`，执行上传、下载、复制、删除、列表和连通性检查。
+- 预签名客户端使用 `PublicBaseUrl` 的 scheme 和 authority 生成签名，因此签名中的 `Host` 是公共域名，不依赖 Docker DNS 或 SeaweedFS 内网地址。
 
-替换规则：
-1. 将 scheme+host 替换为 `{PublicEndpoint}/oss`
-2. 保留原始 path 和 query string（包括 S3 签名参数），确保签名验证通过
+当 `PublicBaseUrl=https://ry.zhoufan.asia/oss` 时，返回地址形如：
 
-用途：前端通过 Nginx 反向代理访问 OSS 对象，无需直连内部 SeaweedFS。Nginx `/oss/` location 代理到 SeaweedFS 并 strip `/oss/` 前缀，同时设置 `proxy_set_header Host ruoyu-seaweedfs:8333` 确保 S3 签名验证通过。
+```text
+https://ry.zhoufan.asia/oss/ruoyu-study/mistakes/.../image.jpg?X-Amz-Algorithm=...&X-Amz-Signature=...
+```
 
-> `PublicEndpoint` 为 `null` 时（默认），不进行 URL 替换，行为与变更前一致。
+公共路径前缀 `/oss` 在签名生成后插入；公网 Nginx 必须 strip 该前缀，并把公共请求的 `Host` 原样转发给 SeaweedFS。仓库内只有 User Web 的 Nginx 提供此只读代理（`GET`/`HEAD`），实际 `proxy_pass` 地址由部署人员在挂载的 `conf/nginx.conf` 中维护。上传、复制和删除继续走后端内部客户端。
+
+`PublicBaseUrl` 为 `null` 时，预签名 URL 使用 `InternalEndpoint`。
 
 ### S3OssService 构造函数
 
 ```csharp
-public S3OssService(string endpoint, string accessKey, string secretKey, string bucketName,
-    string[]? allowedPrefixes = null, string? publicEndpoint = null)
+public S3OssService(OssOptions options, string[]? allowedPrefixes = null)
 ```
 
-新增 `publicEndpoint` 参数，对应 `OssOptions.PublicEndpoint`。各服务在 DI 注册时传入此参数。
+构造函数从统一的 `OssOptions` 创建内部客户端和预签名客户端；调用方只需按需传入允许操作的对象路径前缀。
 
 ### DeleteAsync 自动清理缩略图
 
@@ -137,10 +139,10 @@ public S3OssService(string endpoint, string accessKey, string secretKey, string 
 | 服务 | 允许路径前缀 | 说明 |
 |------|-------------|------|
 | Student | `uploads/`、`mistakes/` | 图片上传、迁移、缩略图 |
-| Mistake | `mistakes/` | 错题图片读取、缩略图、删除 |
-| QuestionBank | `questions/` | 题目图片 |
-| DocLibrary | `documents/` | 文档文件 |
-| Vocabulary | `vocabulary/` | 词汇图片发音 |
+| Mistake | `mistakes/`、`uploads/` | 错题图片读取、迁移、缩略图、删除 |
+| QuestionBank | 未配置 | 当前可访问整个桶 |
+| DocLibrary | 未配置 | 当前可访问整个桶 |
+| Admin Portal | 未配置 | 审计浏览、僵尸清理和迁移辅助 |
 
 ### 示例
 

@@ -6,7 +6,7 @@
 
 | 文档 | 内容 | 状态 |
 |------|------|------|
-| [consul.md](./consul.md) | Consul 服务发现 + 配置中心集成方案（ADR + 实现规格 + 迁移清单） | 决策已接受，待实施 |
+| [consul.md](./consul.md) | Consul 服务发现 + 配置中心集成方案（ADR + 实现规格 + 迁移清单） | 已实施 |
 | [../development/jenkins-setup.md](../development/jenkins-setup.md) | Jenkins CI/CD 搭建指南（容器化部署、JCasC 自动配置、凭据清单、触发器、冒烟判定） | 已实施 |
 
 ## 关联目录
@@ -26,6 +26,13 @@
 | 05 | `script/env-script/05-grafana/start.sh` | Grafana 12 | `ruoyu-grafana` | 3000 |
 | **06** | `script/env-script/06-consul/start.sh` | **Consul 2.0.0** | **`ruoyu-consul`** | **8500** |
 | **07** | `script/env-script/07-jenkins/start.sh` | **Jenkins 2.568.1 LTS**（含 docker CLI + .NET 8 SDK + JCasC） | **`ruoyu-jenkins`** | **8080 / 50000** |
+
+## SeaweedFS 部署约定
+
+- `02-seaweedfs/start.sh` 通过 `${SEAWEEDFS_S3_PORT:-8333}:8333` 发布 S3 端口；不在脚本中绑定固定宿主机 IP。
+- S3 身份和权限来自同目录的 `s3.json`，以只读方式挂载到 `/etc/seaweedfs/s3.json`。
+- 应用后端从 Consul 的 `Oss:InternalEndpoint` 读取实际连接地址；同机 Docker 环境可使用 `ruoyu-seaweedfs:8333`，独立服务器部署使用服务器 IP 和发布端口。
+- 公网 `/oss/` 访问不直接暴露给业务服务，由 User Web Nginx 统一反向代理。详见 [ADR-0003](../adr/0003-separate-internal-oss-access-from-public-presigned-routing.md)。
 
 ## 相关规则
 

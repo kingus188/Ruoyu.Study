@@ -44,11 +44,12 @@ Student 服务采用 Consul KV 作为共享基础设施配置源，与 DocLibrar
 | `PostgreSql:Port` | PostgreSQL 端口 |
 | `PostgreSql:Username` | PostgreSQL 用户名 |
 | `PostgreSql:Password` | PostgreSQL 密码 |
-| `Oss:Endpoint` | S3/SeaweedFS 端点 |
+| `Oss:InternalEndpoint` | 后端实际连接的 S3/SeaweedFS 地址（`host:port`） |
+| `Oss:InternalSecure` | 内部 S3 连接是否使用 HTTPS |
 | `Oss:AccessKey` | OSS Access Key |
 | `Oss:SecretKey` | OSS Secret Key |
 | `Oss:BucketName` | OSS Bucket 名 |
-| `Oss:PublicEndpoint` | OSS 公网端点 |
+| `Oss:PublicBaseUrl` | OSS 预签名公共基础 URL（当前为 `https://ry.zhoufan.asia/oss`） |
 
 ### 服务本地配置
 
@@ -104,5 +105,5 @@ gunzip -c backup_student_20240101_020000.sql.gz | docker exec -i ruoyu-postgres 
 ### 文件上传失败
 
 1. 检查 SeaweedFS 状态：`docker ps | grep seaweedfs`
-2. 检查 OSS 配置（Endpoint、AccessKey、SecretKey）
+2. 检查 OSS 配置（InternalEndpoint、InternalSecure、AccessKey、SecretKey）
 3. 检查磁盘空间：`df -h /path/to/seaweedfs/data`

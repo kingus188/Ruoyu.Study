@@ -11,7 +11,7 @@
 | # | 陷阱 | 状态 | 备注 |
 |---|------|------|------|
 | D1 | 构建脚本 vs 启动脚本区分 | ✅ 已遵循 | build 脚本只构建镜像，start.sh 启动容器 |
-| D2 | Consul start.sh 强制覆盖 KV | ✅ 确认 | 设计行为，不要修改 |
+| D2 | Consul KV 初始化策略 | ✅ 已修复 | start.sh 使用 `cas=0`，只初始化缺失键，不覆盖人工修改 |
 | D3 | DocLibrary/Homework/Mistake 的 Consul.Shared COPY | ✅ 确认 | Dockerfile 已含 COPY 语句，不要回退 |
 | D4 | Identity 纯 HTTP + admin bootstrap | ✅ 确认 | admin/Qwer1234 登录成功 |
 | D5 | Student/Mistake/Homework gRPC→HTTP 迁移 | ✅ 确认 | 三服务 HTTP 均响应 |

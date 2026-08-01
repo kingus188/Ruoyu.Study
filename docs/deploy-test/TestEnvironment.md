@@ -54,7 +54,7 @@
 
 ### 基础设施默认凭据（测试环境，prod 需替换）
 
-> 以下凭据在 `script/env-script/*/start.sh` 中定义为默认值。若测试环境仍用默认值，需特别注意安全边界。
+> 以下为仓库测试环境默认值。SeaweedFS 身份配置位于 `script/env-script/02-seaweedfs/s3.json`，其他组件以各自配置和启动脚本为准。
 
 | 服务 | 默认用户名 | 默认密码 / Key | 访问方式 |
 |------|-----------|---------------|---------|
@@ -214,7 +214,7 @@ sudo rm -rf script/env-script/01-postgres/data/*
 |------|---------|------|
 | PostgreSQL | 5432 | TCP |
 | SeaweedFS S3 | 8333 | HTTP |
-| SeaweedFS API | 9333 | HTTP |
+| SeaweedFS Master | 9333 | HTTP（仅 Docker 网络内部） |
 | OpenSearch | 9200 / 9600 | HTTP |
 | Consul | 8500 | HTTP |
 | Loki | 3100 | HTTP |

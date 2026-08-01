@@ -36,7 +36,8 @@ RecordList.vue (tab 框架，保留)
 ### 图片上传链路
 
 复用学生站点的现有上传流程：
-1. 前端：`multipart/form-data` 上传到 `/api/student/upload`（OSS presigned URL 生成 + 直传 SeaweedFS）。
+1. 前端：`multipart/form-data` 上传到 `/api/student/upload`，BFF 调用 Student
+   `StageImage`，由 Student 后端写入 SeaweedFS。
 2. 返回 `image_paths: string[]`。
 3. 提交时随 `POST .../submit` body 一起传。
 

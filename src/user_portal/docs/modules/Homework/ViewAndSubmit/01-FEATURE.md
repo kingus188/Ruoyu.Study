@@ -43,7 +43,8 @@
 
 ### FR-03：提交普通作业（Normal）
 - 学生点击"提交作业"按钮 → 弹出 Submit Modal（复用 `BaseDrawer`）。
-- 图片上传复用现有 OSS presigned URL 流程（`StageImage` + presigned upload → SeaweedFS），仅传路径引用。
+- 图片上传复用现有 `StageImage` 流程：前端把文件提交给 BFF，BFF 转发给 Student
+  Service，由 Student 后端写入 SeaweedFS；作业提交时只传路径引用。
 - 备注文本框（可选，但至少图片或备注之一非空）。
 - 上传图片数量上限 9 张（复用现有上传组件限制）。
 - 提交 → `POST /api/homework/{id}/submit`，body: `{ student_id, image_paths, comments }`。

@@ -89,7 +89,7 @@ curl -s http://localhost:9200/_cluster/health | python3 -m json.tool
 
 # SeaweedFS（S3 协议端口）
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8333/
-# 预期：000（S3 协议响应，端口已开）
+# 预期：非 000；未签名请求通常返回 403
 ```
 
 ### 1.3 创建业务数据库
@@ -219,6 +219,8 @@ docker stop ruoyu-teacher-api && docker rm ruoyu-teacher-api
 ```
 
 ### 3.5 启动 BFF 门户前端
+
+启动前确认 `src/user_portal/conf/nginx.conf` 已存在。其 `/oss/` location 是仓库内唯一的 SeaweedFS 公网代理；`proxy_pass` 应指向实际 SeaweedFS IP 和端口。
 
 ```bash
 bash src/teacher_portal/start-web.sh &

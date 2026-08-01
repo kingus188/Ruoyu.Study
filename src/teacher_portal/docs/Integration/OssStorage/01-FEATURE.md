@@ -21,5 +21,7 @@
 
 - Teacher Portal 不直接访问 OSS，不持有 OSS 凭证
 - 所有 OSS 操作通过 gRPC 代理到 Student/Mistake 服务完成
-- 图片查看接口返回 302 重定向到预签名 URL，由 OSS/CDN 直接提供图片服务
+- 图片查看接口返回 302 重定向到预签名 URL；生产地址使用平台公共
+  `https://ry.zhoufan.asia/oss/`，由 User Web Nginx 统一代理
+- Teacher Portal 的 Nginx 不维护 `/oss/` location，也不需要配置 SeaweedFS 上游地址
 - 缩略图由后端服务在 GetPresignedUrl 中通过 size 参数处理

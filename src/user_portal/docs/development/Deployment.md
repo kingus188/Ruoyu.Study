@@ -55,6 +55,26 @@
 
 > **SSO 跳转说明**：`teacher-portal-config` 端点固定返回 `url=""`，前端基于当前 host 用相对路径 `/teacher/api/auth/sso` 构造表单 POST。生产部署要求外层反向代理把 `/teacher/` 前缀路由到 teacher_portal 后端，且 user_portal 与 teacher_portal 必须同域（同源）部署，以便 localStorage 同源共享。换域名无需改此配置。
 
+### 前端 Nginx 与 OSS 公网入口
+
+User Web 是仓库内唯一的 `/oss/` 代理入口。`start-web.sh` 从脚本同级目录挂载完整配置：
+
+```text
+conf/nginx.conf -> /etc/nginx/nginx.conf
+```
+
+部署目录中的配置必须满足：
+
+```nginx
+location ^~ /oss/ {
+    limit_except GET HEAD { deny all; }
+    proxy_pass http://<seaweedfs-ip>:8333/;
+    proxy_set_header Host $host;
+}
+```
+
+`proxy_pass` 末尾的 `/` 用于移除公共路径前缀 `/oss/`。`Host` 必须保留公共请求域名，与后端 `Oss:PublicBaseUrl` 的 authority 一致。SeaweedFS 地址变化时，部署人员修改此挂载文件并重启 User Web；该地址不从 Consul 动态渲染。
+
 ## 健康检�?
 
 - 无独立健康检查端点（�?BFF 代理，无独立数据库）
