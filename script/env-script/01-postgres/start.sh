@@ -7,6 +7,7 @@ CONTAINER_NAME="ruoyu-postgres"
 VOLUME_PATH="$SCRIPT_DIR/data"
 DB_USER="postgres"
 DB_PASS="postgres"
+HOST_PORT=5432
 NETWORK_NAME="ruoyu-net"
 
 docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
@@ -24,16 +25,9 @@ docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   --network "$NETWORK_NAME" \
+  -p "${HOST_PORT}:5432" \
   -e POSTGRES_USER="${DB_USER}" \
   -e POSTGRES_PASSWORD="${DB_PASS}" \
   -e TZ=Asia/Shanghai \
   -v "${VOLUME_PATH}":/var/lib/postgresql/data \
   "$IMAGE_NAME"
-
-echo "${CONTAINER_NAME} started"
-echo "-> Network: ${NETWORK_NAME}"
-echo "-> User: ${DB_USER}"
-echo "-> Password: ${DB_PASS}"
-echo "-> Image: ${IMAGE_NAME}"
-echo "-> Data: ${VOLUME_PATH}"
-echo "=== Real-time Logs ==="; docker logs -f -t "$CONTAINER_NAME"
