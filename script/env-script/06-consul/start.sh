@@ -39,6 +39,8 @@ docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   --memory "${MEMORY_LIMIT}" \
+  --log-opt max-size=50m \
+  --log-opt max-file=3 \
   -p "${CONSUL_PORT}:8500" \
   -v "${SCRIPT_DIR}/data:/consul/data" \
   -v "${SCRIPT_DIR}/config/server.json:/consul/config/server.json" \

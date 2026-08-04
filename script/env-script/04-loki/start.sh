@@ -28,6 +28,8 @@ docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   --memory "${MEMORY_LIMIT}" \
+  --log-opt max-size=50m \
+  --log-opt max-file=3 \
   -p 3100:3100 \
   -e TZ=Asia/Shanghai \
   -v "${CONFIG_FILE}":/etc/loki/local-config.yaml \

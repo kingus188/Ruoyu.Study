@@ -28,6 +28,8 @@ docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   --memory "${MEMORY_LIMIT}" \
+  --log-opt max-size=50m \
+  --log-opt max-file=3 \
   --add-host=host.docker.internal:host-gateway \
   -p 3000:3000 \
   -e TZ=Asia/Shanghai \

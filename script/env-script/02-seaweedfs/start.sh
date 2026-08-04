@@ -23,6 +23,8 @@ docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   --memory "${MEMORY_LIMIT}" \
+  --log-opt max-size=50m \
+  --log-opt max-file=3 \
   --network "$NETWORK_NAME" \
   -p "${S3_HOST_PORT}:8333" \
   -e TZ=Asia/Shanghai \
