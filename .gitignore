@@ -84,3 +84,6 @@ tests/integration/data/
 
 # Frontend build output (generated during Docker build)
 **/wwwroot/
+
+# local git credentials (never commit)
+.git-credentials
