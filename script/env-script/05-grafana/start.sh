@@ -4,6 +4,7 @@ set -e
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 IMAGE_NAME="grafana/grafana:12.0.0"
 CONTAINER_NAME="ruoyu-grafana"
+MEMORY_LIMIT="512m"
 VOLUME_PATH="$SCRIPT_DIR/data"
 PROVISIONING_DIR="$SCRIPT_DIR/conf/provisioning"
 
@@ -21,11 +22,12 @@ fi
 
 mkdir -p "${VOLUME_PATH}"
 # Grafana 容器内以 UID 472 (grafana user) 运行，宿主机目录需授权
-chown -R 472:472 "${VOLUME_PATH}"
+chown -R 472:472 "${VOLUME_PATH}" 2>/dev/null || echo "[WARN] chown 非致命失败(属主通常已正确)，继续"
 
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
+  --memory "${MEMORY_LIMIT}" \
   --add-host=host.docker.internal:host-gateway \
   -p 3000:3000 \
   -e TZ=Asia/Shanghai \

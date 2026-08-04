@@ -4,6 +4,7 @@ set -e
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 IMAGE_NAME="chrislusf/seaweedfs:4.21"
 CONTAINER_NAME="ruoyu-seaweedfs"
+MEMORY_LIMIT="512m"
 VOLUME_PATH="$SCRIPT_DIR/data"
 NETWORK_NAME="ruoyu-net"
 S3_HOST_PORT="${SEAWEEDFS_S3_PORT:-8333}"
@@ -21,6 +22,7 @@ fi
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
+  --memory "${MEMORY_LIMIT}" \
   --network "$NETWORK_NAME" \
   -p "${S3_HOST_PORT}:8333" \
   -e TZ=Asia/Shanghai \

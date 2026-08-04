@@ -4,6 +4,7 @@ set -e
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 IMAGE_NAME="opensearchproject/opensearch:2.19.5"
 CONTAINER_NAME="ruoyu-opensearch"
+MEMORY_LIMIT="2g"
 VOLUME_PATH="$SCRIPT_DIR/data"
 
 DISABLE_SECURITY_PLUGIN="true"
@@ -21,6 +22,7 @@ chown -R 1000:1000 "${VOLUME_PATH}"
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
+  --memory "${MEMORY_LIMIT}" \
   -p 9200:9200 \
   -e TZ=Asia/Shanghai \
   -e "DISABLE_SECURITY_PLUGIN=${DISABLE_SECURITY_PLUGIN}" \

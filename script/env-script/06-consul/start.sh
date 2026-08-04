@@ -4,6 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 IMAGE="hashicorp/consul:2.0.0"
 CONTAINER_NAME="ruoyu-consul"
+MEMORY_LIMIT="512m"
 CONSUL_PORT="8500"
 
 wait_for_consul_ready() {
@@ -37,6 +38,7 @@ CONSUL_HTTP_TOKEN="$(sed -n 's/.*"initial_management"[[:space:]]*:[[:space:]]*"\
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
+  --memory "${MEMORY_LIMIT}" \
   -p "${CONSUL_PORT}:8500" \
   -v "${SCRIPT_DIR}/data:/consul/data" \
   -v "${SCRIPT_DIR}/config/server.json:/consul/config/server.json" \
