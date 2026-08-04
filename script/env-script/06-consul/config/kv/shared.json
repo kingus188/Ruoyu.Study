@@ -14,7 +14,7 @@
     "Url": "http://ruoyu-opensearch:9200"
   },
   "PostgreSql": {
-    "Host": "ruoyu-postgres",
+    "Host": "192.168.100.10",
     "Port": 5432,
     "Username": "postgres",
     "Password": "postgres"
