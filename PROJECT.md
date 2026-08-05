@@ -24,7 +24,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 |--------|------|------|---------------|----------|--------|----------|
 | Teacher Portal | `src/teacher_portal` | 教师侧门户：认证、错题审核、学生与教师管理 | HTTP :5004 | :5174 | PostgreSQL `ruoyu_teacher` | `src/teacher_portal/backend/Program.cs` |
 | Assistant Portal | `src/assistant_portal` | 助教侧门户：助教认证、错题上传/审核/查看（复用 BFF 共享库）、文档与题库上传（规划中） | HTTP :5021 | :5176 | PostgreSQL `ruoyu_assistant` | `src/assistant_portal/backend/AssistantWebApi/Program.cs` |
-| Admin Portal | `src/admin_portal` | 管理后台：学生管理、上传记录审核、错题管理、OSS 审计 | HTTP :5020 | :5175 | PostgreSQL `ruoyu_study_admin` | `src/admin_portal/backend/Program.cs` |
+| Admin Portal | `src/admin_portal` | 管理后台：学生管理、上传记录审核、错题管理、OSS 审计 | HTTP :5020 | :5175 | PostgreSQL `ruoyu_admin` | `src/admin_portal/backend/Program.cs` |
 | User Portal | `src/user_portal` | 学生用户门户：聚合前端入口，代理 Identity/Student/Mistake，SSO 至教师门户 | HTTP | :5173 | 无（纯 BFF 代理） | `src/user_portal/backend/Program.cs` |
 
 ### 共享库
@@ -229,11 +229,11 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 | `ruoyu_study_doclibrary` | PostgreSQL | 文档检索数据 | DocLibrary |
 | `ruoyu_teacher` | PostgreSQL | 教师账户数据 | Teacher Portal |
 | `ruoyu_assistant` | PostgreSQL | 助教账户数据 | Assistant Portal |
-| `ruoyu_study_admin` | PostgreSQL | 审计日志 | Admin Portal |
+| `ruoyu_admin` | PostgreSQL | 审计日志 | Admin Portal |
 
 ## 部署概览
 
-服务均通过 Docker 容器部署。Student、Mistake、Identity、Homework、DocLibrary、Teacher Portal API 与基础设施可位于局域网独立宿主机，调用方通过 Consul KV 中的局域网地址和 host 映射端口访问；仍在同一宿主机的服务可以继续通过 `ruoyu-net` 和容器名通信。
+服务均通过 Docker 容器部署。Student、Mistake、Identity、Homework、DocLibrary、Teacher Portal API、Assistant Portal API、User Portal API、Admin Portal 与基础设施可位于局域网独立宿主机，调用方通过 Consul KV 中的局域网地址和 host 映射端口访问；仍在同一宿主机的服务可以继续通过 `ruoyu-net` 和容器名通信。
 
 部署脚本组织在 `script/` 目录下：
 - `script/env-script/` — 基础设施启动（PostgreSQL、Redis、SeaweedFS、OpenSearch、Loki、Grafana、Consul、Jenkins），Loki 部署说明见 `script/env-script/04-loki/Configuration.md`
