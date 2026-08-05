@@ -66,6 +66,10 @@ yarn-error.log*
 !.agent/
 !.agent/**
 
+# Agent temporary credential helpers (hold plaintext secrets, never versioned).
+# Must stay after the .agent/** negation above, or it is overridden.
+.agent/.tmp_*
+
 # Trae IDE temporary scratch files (not versioned)
 .trae/tmp/
 
