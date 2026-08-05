@@ -23,6 +23,7 @@ docker run -d \
   --network "$NETWORK_NAME" \
   -p "${PORT}:80" \
   -e TZ=Asia/Shanghai \
+  -v "${SCRIPT_DIR}/conf/nginx.conf:/etc/nginx/nginx.conf:ro" \
   "$IMAGE_NAME"
 
 echo "${CONTAINER_NAME} started"

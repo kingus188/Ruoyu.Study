@@ -232,7 +232,7 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 
 ## 部署概览
 
-服务均通过 Docker 容器部署。Student、Mistake、Identity、Homework、DocLibrary 与基础设施可位于局域网独立宿主机，调用方通过 Consul KV 中的局域网地址和 host 映射端口访问；仍在同一宿主机的服务可以继续通过 `ruoyu-net` 和容器名通信。
+服务均通过 Docker 容器部署。Student、Mistake、Identity、Homework、DocLibrary、Teacher Portal API 与基础设施可位于局域网独立宿主机，调用方通过 Consul KV 中的局域网地址和 host 映射端口访问；仍在同一宿主机的服务可以继续通过 `ruoyu-net` 和容器名通信。
 
 部署脚本组织在 `script/` 目录下：
 - `script/env-script/` — 基础设施启动（PostgreSQL、Redis、SeaweedFS、OpenSearch、Loki、Grafana、Consul、Jenkins），Loki 部署说明见 `script/env-script/04-loki/Configuration.md`

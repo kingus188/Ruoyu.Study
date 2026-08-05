@@ -4,20 +4,21 @@
 
 - API Dockerfile：`backend/Dockerfile`
 - 前端 Dockerfile：`frontend/Dockerfile`
-- API 部署脚本：`scripts/8.teacher-portal/3.deploy.api/start.sh`
-- 前端部署脚本：`scripts/8.teacher-portal/4.deploy.web/start.sh`
+- API 部署脚本：`start-api.sh`
+- 前端部署脚本：`start-web.sh`
+- 前端运行时 Nginx 配置：`conf/nginx.conf`
 
 ## 配置项
 
 ### 数据库连接
 
-Teacher Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 组装连接串：生产环境由 Consul `PostgreSql:Host/Port/Username/Password` 与本地 `Database:Name=ruoyu_study_teacher` 合成；未配置 Consul 时回退到 `ConnectionStrings:Default`。
+Teacher Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 组装连接串：生产环境由 Consul `PostgreSql:Host/Port/Username/Password` 与本地 `Database:Name=ruoyu_teacher` 合成；未配置 Consul 时回退到 `ConnectionStrings:Default`。
 
 ```json
 {
-  "Database": { "Name": "ruoyu_study_teacher" },
+  "Database": { "Name": "ruoyu_teacher" },
   "ConnectionStrings": {
-    "Default": "Host=localhost;Port=5432;Database=ruoyu_study_teacher;Username=phil"
+    "Default": "Host=localhost;Port=5432;Database=ruoyu_teacher;Username=phil"
   }
 }
 ```
@@ -30,9 +31,24 @@ Teacher Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 
 |------|------|------|
 | 5004（容器内固定） | HTTP | 教师门户后端 + 健康检查 |
 | host 映射端口 | — | host 访问容器服务的映射端口（`start-api.sh` 的 `Port` 变量，`-p ${Port}:5004`） |
-| 5174 | HTTP | 教师门户前端（独立容器） |
+| 8002（host 映射） | HTTP | 教师门户前端容器的对外端口；容器内监听 80 |
 
 > **HTTP 监听端口固定为 5004**：硬编码在 `Program.cs` 的 `ConfigureKestrel` 中，不通过 `ASPNETCORE_URLS` 环境变量控制，Dockerfile 也不再设置 `ENV ASPNETCORE_URLS`。host 端口映射通过 `start-api.sh` 的 `Port` 变量控制。
+
+## 跨主机部署
+
+Teacher Portal API 可以部署到独立局域网宿主机。`start-api.sh` 不创建或加入 `ruoyu-net`，通过 `-p 5004:5004` 发布服务，并通过 `CONSUL_HTTP_ADDR` 访问 Consul。仓库默认值 `192.168.100.10:8500` 是假内网示例，实际部署时必须替换为可达地址。
+
+Teacher Web 可以保留在原宿主机。`start-web.sh` 将同目录的 `conf/nginx.conf` 挂载到 `/etc/nginx/nginx.conf`；部署前必须把其中 `upstream api_backend` 的示例地址改为 Teacher Portal API 的实际局域网 IP 和端口。修改外挂配置后需要重新创建前端容器才能稳定加载。
+
+API 地址变化时还必须同步：
+
+1. Consul seed 文件 `script/env-script/06-consul/config/kv/service-endpoints.json` 中的 `TeacherPortal:Url`；
+2. Consul live KV `config/ruoyu/service-endpoints.json` 中的 `TeacherPortal:Url`；
+3. Identity 中现有 Teacher 应用的 callback URL；
+4. 所有读取 `TeacherPortal:Url` 的服务。更新 live KV 后应重启这些服务以加载新值。
+
+只修改 seed 文件不会覆盖 Consul 中已经存在的 live KV。
 
 ### 下游服务配置
 
@@ -77,15 +93,21 @@ CI Smoke Test 不仅验证 `/health` 端点，还完成以下联调验证：
 2. **认证流程验证**：通过 BFF 的 `/api/auth/send-sms-code` + `/api/auth/sms-login` 完成 SMS 登录（使用 `SMS_BYPASS_CODE=666666`）
 3. **受保护接口验证**：用获取的 JWT 调用 `/api/mistake/pending-reviews`，期望 200（非 401）
 
-#### 前置步骤：回调 URL 注册
+#### 前置步骤：更新 Identity 回调 URL
 
-深度2之前必须完成回调 URL 注册，否则 `sms-login` 会返回 `教师权限验证失败`：
+联调前必须在 Identity 管理端更新现有 Teacher 应用，不能新建应用或重置 AppSecret。callback 必须是 Identity 容器可达的 Teacher API host 地址，例如 `http://192.168.100.10:5004/api/auth/callback`。
 
-- 端点：`POST http://192.168.100.10:5002/api/auth/callback/register`（仓库假内网示例）
-- 请求头：`X-Admin-AppId` / `X-Admin-AppSecret`（从 Jenkins Credentials 读取）
-- 请求体：`{"callbackUrl":"http://192.168.100.20:5004/api/auth/callback","ttlSeconds":-1}`（仓库假内网示例；部署时替换为 Identity 容器可达的 Teacher API host 地址）
-- 行为：幂等，TTL=-1 永不过期；Identity 重启后内存中的回调注册会丢失，因此每次 Smoke Test 都需重新注册
-- 目的：Identity 签发 JWT 时通过回调注入 `teacher` 角色（由 `PortalSsoControllerBase` 基类提供）
+使用 Identity 管理 API 更新时，`PUT /api/admin/apps/{appId}/callback` 的请求体必须同时包含全部字段：
+
+```json
+{
+  "callbackUrl": "http://192.168.100.10:5004/api/auth/callback",
+  "ttlSeconds": -1,
+  "isActive": true
+}
+```
+
+遗漏 `isActive` 或 `ttlSeconds` 可能导致应用被禁用或回调过期。更新后必须回读应用状态，确认 `isActive=true`、callback 地址正确且 `callbackExpiresAt=null`。该配置持久化后不需要重启 Identity。
 
 联调脚本位于 `tests/integration/scripts/ci-smoke-test.sh`。
 
@@ -93,8 +115,8 @@ CI Smoke Test 不仅验证 `/health` 端点，还完成以下联调验证：
 
 ```bash
 # 备份
-docker exec ruoyu-postgres pg_dump -U postgres ruoyu_study_teacher | gzip > backup_teacher_$(date +%Y%m%d_%H%M%S).sql.gz
+docker exec ruoyu-postgres pg_dump -U postgres ruoyu_teacher | gzip > backup_teacher_$(date +%Y%m%d_%H%M%S).sql.gz
 
 # 恢复
-gunzip -c backup_teacher_20240101_020000.sql.gz | docker exec -i ruoyu-postgres psql -U postgres -d ruoyu_study_teacher
+gunzip -c backup_teacher_20240101_020000.sql.gz | docker exec -i ruoyu-postgres psql -U postgres -d ruoyu_teacher
 ```
