@@ -8,9 +8,11 @@ public class OssServiceTests
     [Fact]
     public void OssBucket_ShouldHaveExpectedValues()
     {
-        Assert.True(Enum.IsDefined(typeof(OssBucket), OssBucket.Mistakes));
-        Assert.True(Enum.IsDefined(typeof(OssBucket), OssBucket.Uploads));
-        Assert.True(Enum.IsDefined(typeof(OssBucket), OssBucket.Questions));
+        string[] expected = ["Uploads", "Mistakes", "Questions", "Documents"];
+
+        Assert.Equal(
+            expected,
+            Enum.GetNames<OssBucket>());
     }
 
     [Fact]

@@ -136,7 +136,6 @@ builder.Host.UseRuoyuSerilog("Ruoyu.Study.<ServiceName>");
 | student | 已接入 Consul | 新增 Loki 代码 + appsettings 配置节 |
 | homework | 已接入 Consul | 同上 |
 | questionBank | 未接入 Consul | 接入 Consul + Loki + appsettings 配置节 |
-| vocabulary | 未接入 Consul | 同上 |
 | TeacherWebApi | 未接入 Consul | 同上 |
 | UserPortal WebApi | 未接入 Consul | 同上 |
 | AssistantWebApi | 未接入 Consul | 同上 |

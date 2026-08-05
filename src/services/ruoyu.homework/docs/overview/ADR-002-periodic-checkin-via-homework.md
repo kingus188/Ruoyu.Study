@@ -134,7 +134,7 @@ schema / API 当前不实施打印相关表与端点。仅文档契约如下：
 
 ## 图片路径存储规范（复用现有 student OSS 链路）
 
-按天落桶：`uploads/homework_daily/{homework_id}/{student_id}/{date}/`。前端用 picture 现有 `StageImage` + presigned URL 流程（同 mistake / question / vocabulary 复用）。
+按天落桶：`uploads/homework_daily/{homework_id}/{student_id}/{date}/`。前端用 picture 现有 `StageImage` + presigned URL 流程（同 mistake / question 复用）。
 
 ## 后果
 

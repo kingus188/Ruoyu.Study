@@ -15,7 +15,6 @@ public enum OssBucket
     Mistakes,     // mistakes/
     Questions,    // questions/
     Documents,    // documents/
-    Vocabulary,   // vocabulary/
 }
 
 public interface IOssService
@@ -334,7 +333,6 @@ public class S3OssService : IOssService
             OssBucket.Mistakes => "mistakes",
             OssBucket.Questions => "questions",
             OssBucket.Documents => "documents",
-            OssBucket.Vocabulary => "vocabulary",
             _ => "others"
         };
 
@@ -384,7 +382,6 @@ public class S3OssService : IOssService
             OssBucket.Mistakes => "mistakes",
             OssBucket.Questions => "questions",
             OssBucket.Documents => "documents",
-            OssBucket.Vocabulary => "vocabulary",
             _ => "others"
         };
 

@@ -165,8 +165,6 @@ public static class ThumbnailHelper
             return OssBucket.Questions;
         if (path.StartsWith("documents/", StringComparison.OrdinalIgnoreCase))
             return OssBucket.Documents;
-        if (path.StartsWith("vocabulary/", StringComparison.OrdinalIgnoreCase))
-            return OssBucket.Vocabulary;
         return OssBucket.Uploads;
     }
 }

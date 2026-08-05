@@ -105,7 +105,6 @@
 | student | ✅ | ✅ | ✅ | — | 被调用方 |
 | homework | ✅ | ✅ | — | — | 无 OSS |
 | questionBank | ✅ | ✅ | ✅ | — | |
-| vocabulary | ✅ | ✅ | — | — | 无 OSS |
 | TeacherPortal | ✅ | ✅ | — | ✅ Student/Mistake/Homework | BFF |
 | UserPortal | ✅ | — | — | ✅ Student/Mistake/TeacherPortal/Homework | 无 DB |
 | AssistantPortal | ✅ | ✅ | — | ✅ Student/Mistake | BFF |

@@ -94,7 +94,7 @@ OSS 对象存储的路径命名空间前缀，是系统内部约定（不随环�
 
 - **不可配置**：前缀是系统内部命名空间约定，不随环境变化。做成配置项会被运维误改导致去重失效（曾发生的坑：生产环境只配 `uploads/` 导致已审核错题的指纹被误删）。
 - **新增前缀需走代码评审**：新增前缀意味着新的 OSS 命名空间，需同步更新文档和受影响服务的懒验证逻辑。
-- **与 `OssBucket` 枚举的关系**：`OssBucket`（见 [shared-services.md](./shared-services.md)）是 S3 桶的逻辑枚举，包含 `Questions`/`Documents`/`Vocabulary` 等非图片桶；`OssPathPrefixConstants` 只包含图片相关的前缀（指纹懒验证只跨图片前缀查找）。
+- **与 `OssBucket` 枚举的关系**：`OssBucket`（见 [shared-services.md](./shared-services.md)）是 S3 桶的逻辑枚举，包含 `Questions`/`Documents` 等非图片桶；`OssPathPrefixConstants` 只包含图片相关的前缀（指纹懒验证只跨图片前缀查找）。
 
 源码：`Constants/OssPathPrefixConstants.cs`
 

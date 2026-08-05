@@ -14,9 +14,6 @@ S3 兼容的对象存储服务，用于上传/下载/删除文件。底层对接
 | Uploads | uploads/ | 通用上传 |
 | Questions | questions/ | 题目图片 |
 | Documents | documents/ | 文档文件 |
-| Vocabulary | vocabulary/ | 词汇图片发音 |
-
-> `Documents` 和 `Vocabulary` 为新增枚举值，分别供 DocLibrary 和 Vocabulary 服务使用。
 
 ### 配置示例（各服务 appsettings.json）
 
