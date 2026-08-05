@@ -52,10 +52,12 @@ docker build -f frontend/Dockerfile -t ruoyu.assistant-web:20260704 .
 | `IdentityService__AppId` | Assistant Portal 在 Identity 注册的 AppId | （部署时获取） |
 | `IdentityService__AppSecret` | Assistant Portal 在 Identity 注册的 AppSecret | （部署时获取） |
 | `MistakeService__Url` | Mistake 服务地址 | `http://ruoyu-mistake:5007` |
-| `StudentService__Url` | Student 服务地址 | `http://ruoyu-student:5005` |
+| `StudentService__Url` | Student 服务地址 | `http://192.168.100.10:5005`（示例内网地址） |
 | `DocLibraryService__Url` | DocLibrary 服务地址 | `http://ruoyu-doclibrary:5012` |
 | `QuestionBankService__Url` | QuestionBank 服务地址 | `http://ruoyu-questionbank:5007` |
 | `Cors__AllowedOrigins__0` | 前端 origin | `http://localhost:5176` |
+
+Student 地址由 Consul `StudentService:Url` 提供，环境变量可覆盖。跨主机迁移时需要同时更新 seed/live KV，并重启 Assistant Portal API 才会加载新值。
 
 ## 部署顺序
 

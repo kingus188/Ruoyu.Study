@@ -41,7 +41,7 @@
     "Authority": "http://ruoyu-identity:5002"
   },
   "StudentService": {
-    "Url": "http://ruoyu-student:5005"
+    "Url": "http://192.168.100.10:5005"
   },
   "MistakeService": {
     "Url": "http://ruoyu-mistake:5007"
@@ -52,6 +52,8 @@
   }
 }
 ```
+
+`192.168.100.10` 是仓库示例内网地址。Student 跨主机部署时，应在 Consul live KV 中改为实际可达地址并重启 User Portal API；只修改 seed JSON 不会覆盖已有 KV。
 
 > **SSO 跳转说明**：`teacher-portal-config` 端点固定返回 `url=""`，前端基于当前 host 用相对路径 `/teacher/api/auth/sso` 构造表单 POST。生产部署要求外层反向代理把 `/teacher/` 前缀路由到 teacher_portal 后端，且 user_portal 与 teacher_portal 必须同域（同源）部署，以便 localStorage 同源共享。换域名无需改此配置。
 

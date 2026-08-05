@@ -248,7 +248,7 @@ docker logs <container> 2>&1 | grep "Now listening on"
 docker logs <bff-container> 2>&1 | grep "localhost:"
 ```
 
-**典型场景**：Admin Portal 调用 `localhost:5005`（N2），应该是 `ruoyu-student:5005`。
+**典型场景**：Admin Portal 调用 `localhost:5005`（N2），应改为 Consul `StudentService:Url` 中配置的可达地址；跨主机示例为 `http://192.168.100.10:5005`。
 
 **修复**：用正确的环境变量名重启容器。关键对照表：
 

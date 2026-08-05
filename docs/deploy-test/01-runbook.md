@@ -246,7 +246,7 @@ done
 ### 4.2 内部服务探测
 
 ```bash
-for svc in "ruoyu-student:5005" "ruoyu-mistake:5007" \
+for svc in "ruoyu-mistake:5007" \
            "ruoyu-questionbank:5007" "ruoyu-vocabulary:5008" \
            "ruoyu-user-api:5003" "ruoyu-teacher-api:5004" "ruoyu-assistant-api:5021"; do
   name="${svc%%:*}"
@@ -255,6 +255,10 @@ for svc in "ruoyu-student:5005" "ruoyu-mistake:5007" \
     -s -o /dev/null -w "%{http_code}" --max-time 5 "http://$name:$port/" 2>/dev/null || echo "000")
   echo "$name:$port/ -> HTTP $code"
 done
+
+STUDENT_URL="${STUDENT_URL:-http://192.168.100.10:5005}"
+curl -s -o /dev/null -w "${STUDENT_URL%/}/health -> HTTP %{http_code}\n" \
+  --max-time 5 "${STUDENT_URL%/}/health"
 
 HOMEWORK_URL="${HOMEWORK_URL:-http://192.168.100.10:5009}"
 curl -s -o /dev/null -w "${HOMEWORK_URL%/}/ -> HTTP %{http_code}\n" \
@@ -265,7 +269,7 @@ curl -s -o /dev/null -w "${DOCLIBRARY_URL%/}/health -> HTTP %{http_code}\n" \
   --max-time 5 "${DOCLIBRARY_URL%/}/health"
 ```
 
-`192.168.100.10` 是仓库示例地址，执行前通过 `HOMEWORK_URL` 和 `DOCLIBRARY_URL` 指定实际地址。预期全部为 200 或 401（QuestionBank 可能需要认证）。
+`192.168.100.10` 是仓库示例地址，执行前通过 `STUDENT_URL`、`HOMEWORK_URL` 和 `DOCLIBRARY_URL` 指定实际地址。预期全部为 200 或 401（QuestionBank 可能需要认证）。
 
 ### 4.3 Identity OIDC 发现端点
 
@@ -321,11 +325,12 @@ bash docs/deploy-test/scripts/run-all-tests.sh
 | Admin Portal | 10901 | 5020 |
 | User/Teacher/Assistant Web | 8001/8002/8003 | 80 |
 
+**局域网独立宿主机端口**：Student 使用 host 映射端口 5005；通过 `STUDENT_URL` 指定实际地址。
+
 **内部端口**（仅 ruoyu-net 内可访问）：
 
 | 服务 | 容器内端口 |
 |------|-----------|
-| Student | 5005 |
 | Mistake | 5007 |
 | Homework | 5009 |
 | QuestionBank | 5007 |
@@ -356,8 +361,8 @@ bash docs/deploy-test/scripts/run-all-tests.sh
 .NET runtime 镜像不含 curl/wget。测试内部服务时用 `curlimages/curl` 临时容器：
 
 ```bash
-docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \
-  -s -o /dev/null -w "%{http_code}" http://ruoyu-student:5005/
+STUDENT_URL="${STUDENT_URL:-http://192.168.100.10:5005}"
+curl -s -o /dev/null -w "%{http_code}" "${STUDENT_URL%/}/health"
 ```
 
 ### 6.4 Consul 仅作 KV，无服务自注册

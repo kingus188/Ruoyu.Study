@@ -66,6 +66,7 @@
 
 | 服务 | 容器名 | 对外端口 | 启动脚本 |
 |------|--------|---------|---------|
+| Student | ruoyu-student | 5005 | `src/services/ruoyu.student/start.sh` |
 | Homework | ruoyu-homework | 5009 | `src/services/ruoyu.homework/start.sh` |
 | DocLibrary | ruoyu-doclibrary | 5012 | `src/services/ruoyu.doclibrary/start.sh` |
 
@@ -73,7 +74,6 @@
 
 | 服务 | 容器名 | 容器内端口 | 协议 | 启动脚本 |
 |------|--------|-----------|------|---------|
-| Student | ruoyu-student | 5005 | HTTP（gRPC 已下线） | `src/services/ruoyu.student/start.sh` |
 | Mistake | ruoyu-mistake | 5007 | HTTP（gRPC :5006 已下线） | `src/services/ruoyu.mistake/start.sh` |
 | QuestionBank | ruoyu-questionbank | 5007 | HTTP | `src/services/ruoyu.questionBank/start.sh` |
 | Vocabulary | ruoyu-vocabulary | 5008 | HTTP | `src/services/ruoyu.vocabulary/start.sh` |
@@ -92,9 +92,9 @@
 | Grafana（可选） | ruoyu-grafana | 3000 | `script/env-script/05-grafana/start.sh` |
 | Consul | ruoyu-consul | 8500 | `script/env-script/06-consul/start.sh` |
 
-DocLibrary 和 Homework 部署在局域网独立宿主机。仓库示例地址分别为 `http://192.168.100.10:5012` 和 `http://192.168.100.10:5009`；执行检查时通过 `DOCLIBRARY_URL`、`HOMEWORK_URL` 覆盖为实际地址。
+Student、DocLibrary 和 Homework 部署在局域网独立宿主机。仓库示例地址分别为 `http://192.168.100.10:5005`、`http://192.168.100.10:5012` 和 `http://192.168.100.10:5009`；执行检查时通过 `STUDENT_URL`、`DOCLIBRARY_URL`、`HOMEWORK_URL` 覆盖为实际地址。
 
-其余同机容器通过 `ruoyu-net` Docker 桥接网络互通，用容器名解析（如 `http://ruoyu-student:5005`）。
+其余同机容器通过 `ruoyu-net` Docker 桥接网络互通，用容器名解析。
 
 ### 1.3 数据库对应表
 
@@ -120,7 +120,7 @@ DocLibrary 和 Homework 部署在局域网独立宿主机。仓库示例地址�
 
 2. **Consul 配置**：`script/env-script/06-consul/start.sh` 使用 `cas=0`，只初始化不存在的 KV，不覆盖已经人工维护的条目。已有环境从旧 OSS 字段迁移时必须手动更新 `config/ruoyu/shared.json`
 
-3. **Consul.Shared 依赖**：DocLibrary / Homework / Mistake 三个服务的 Dockerfile 已包含对 `Ruoyu.Study.Consul.Shared` 的 COPY 语句，不要回退
+3. **Consul.Shared 依赖**：Student、Mistake、Homework、DocLibrary 和各 Portal 已通过共享 Consul 代码读取 KV；对应 Dockerfile 必须保留对 `Ruoyu.Study.Consul.Shared` 的构建上下文
 
 4. **Identity 服务**：纯 HTTP 服务（gRPC 已移除），`start.sh` 用环境变量注入 admin 账户（`admin` / `Qwer1234`）和 SMS 旁路码（`666666`）
 
@@ -129,17 +129,11 @@ DocLibrary 和 Homework 部署在局域网独立宿主机。仓库示例地址�
    - Mistake 原 gRPC :5006 → HTTP :5007（端口变了）
    - Homework 原 gRPC :5008 → HTTP :5009（端口变了）
 
-6. **⚠️ 已知配置不一致（部署后可能导致 BFF 调用下游失败，写进报告但不改代码）**：
-   - `src/teacher_portal/start-api.sh` 仍引用 `MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"`，但 Mistake 已迁移到 HTTP :5007
-   - `src/user_portal/start-api.sh` 同样引用 `MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"`
-   - `src/assistant_portal/start-api.sh` 引用 `MISTAKE_GRPC_ADDR="ruoyu-mistake:5006"` 和 `STUDENT_GRPC_ADDR="ruoyu-student:5005"`
-   - 这些 BFF 门户可能需要代码层适配才能调用已迁移的下游服务，**遇到调用失败时优先排查此点**
+6. **Mistake 与 QuestionBank 端口冲突**：两者容器内都监听 5007。mistake 通过 `-p ${Port}:5007` 映射到 host 端口（默认 5007），QuestionBank 无 `-p` 映射，容器间通过容器名访问不冲突（`ruoyu-mistake:5007` vs `ruoyu-questionbank:5007`）。
 
-7. **Mistake 与 QuestionBank 端口冲突**：两者容器内都监听 5007。mistake 通过 `-p ${Port}:5007` 映射到 host 端口（默认 5007），QuestionBank 无 `-p` 映射，容器间通过容器名访问不冲突（`ruoyu-mistake:5007` vs `ruoyu-questionbank:5007`）。
+7. **Mistake start.sh 端口配置**：`src/services/ruoyu.mistake/start.sh` 已于 2026-07-18 移除 `Endpoints__Grpc` 和 `Endpoints__Http` 环境变量。HTTP 监听端口固定为 5007（`Program.cs` 硬编码），host 端口映射通过 `Port` 变量控制（`-p ${Port}:5007`）。
 
-8. **Mistake start.sh 端口配置**：`src/services/ruoyu.mistake/start.sh` 已于 2026-07-18 移除 `Endpoints__Grpc` 和 `Endpoints__Http` 环境变量。HTTP 监听端口固定为 5007（`Program.cs` 硬编码），host 端口映射通过 `Port` 变量控制（`-p ${Port}:5007`）。
-
-9. **已知限制（不作为 bug 上报）**：
+8. **已知限制（不作为 bug 上报）**：
    - Vocabulary 的 `GetWordsAsync` 未实现，返回空列表
    - Student 大文件去重（>50MB）可能有静默错误，测试文件保持 <50MB
 
@@ -285,11 +279,11 @@ done
 curl -s http://localhost:5002/.well-known/openid-configuration | head -c 300
 ```
 
-**内部服务的健康检查（同机服务通过 Docker 网络，Homework 和 DocLibrary 通过局域网地址访问）**：
+**内部服务的健康检查（同机服务通过 Docker 网络，Student、Homework 和 DocLibrary 通过局域网地址访问）**：
 
 ```bash
 # 方法 1：docker exec 进入容器内 curl
-for svc in ruoyu-student:5005 ruoyu-mistake:5007 \
+for svc in ruoyu-mistake:5007 \
            ruoyu-questionbank:5007 ruoyu-vocabulary:5008 \
            ruoyu-user-api:5003 ruoyu-teacher-api:5004 ruoyu-assistant-api:5021; do
   name="${svc%%:*}"
@@ -298,22 +292,22 @@ for svc in ruoyu-student:5005 ruoyu-mistake:5007 \
   docker exec "$name" curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 "http://localhost:$port/health" 2>/dev/null || echo "unreachable"
 done
 
-# Homework 已部署到独立宿主机；仓库地址仅为示例，执行时覆盖 HOMEWORK_URL
+# 以下服务已部署到独立宿主机；仓库地址仅为示例，执行时覆盖对应变量
+STUDENT_URL="${STUDENT_URL:-http://192.168.100.10:5005}"
+curl -fsS "${STUDENT_URL%/}/health"
+
 HOMEWORK_URL="${HOMEWORK_URL:-http://192.168.100.10:5009}"
 curl -fsS "${HOMEWORK_URL%/}/"
 
 DOCLIBRARY_URL="${DOCLIBRARY_URL:-http://192.168.100.10:5012}"
 curl -fsS "${DOCLIBRARY_URL%/}/health"
 
-# 方法 2：从 ruoyu-net 网络内的容器访问其他容器
-docker run --rm --network ruoyu-net curlimages/curl \
-  curl -s -o /dev/null -w "%{http_code}" http://ruoyu-student:5005/health
 ```
 
 **Consul 共享配置检查**：
 
 ```bash
-# 当前应用读取 Consul KV，不依赖 Catalog 注册；检查 Homework 和 DocLibrary 实际地址
+# 当前应用读取 Consul KV，不依赖 Catalog 注册；检查 Student、Homework 和 DocLibrary 实际地址
 curl -s -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" \
   "http://localhost:8500/v1/kv/config/ruoyu/service-endpoints.json?raw" \
   | python3 -m json.tool
@@ -327,7 +321,7 @@ docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" | grep -E "ruoyu|
 | 现象 | 可能原因 | 排查命令 |
 |------|---------|---------|
 | 容器启动失败 | 端口冲突、镜像构建失败 | `docker logs <container>` |
-| 服务间调用失败 | BFF start.sh 仍引用旧 gRPC 地址（见 1.4 节第 6 点） | 查看对应 BFF 日志 |
+| 服务间调用失败 | Consul live KV 地址未更新，或调用方尚未重启加载新值 | 检查 `service-endpoints.json` live KV 和对应 BFF 日志 |
 | DB 连接失败 | Postgres 未起 / 数据库未创建 / 密码不对 | `docker exec -it ruoyu-postgres pg_isready` |
 | 数据库不存在 | 业务库未创建 | 见阶段 1 的 CREATE DATABASE 命令 |
 | OSS 上传失败 | SeaweedFS S3 端口未访问 | `curl localhost:8333` |
@@ -398,7 +392,7 @@ echo "Token: ${TOKEN:0:30}..."
 #    具体 endpoint 见 src/user_portal/docs/api.md
 #    和 tests/integration/e2e/lib/test_helpers.py 的 upload_image() 函数
 
-# ⚠️ 注意：若 User Portal 调用 Mistake 失败，检查 1.4 节第 6 点的 gRPC 地址不一致问题
+# 若 User Portal 调用下游失败，检查 Consul live KV 地址并确认 Portal API 已重启
 ```
 
 **用例 T5：错题审核全链路（Admin → Mistake → Student → 教师 Portal 审核）**
@@ -410,7 +404,7 @@ echo "Token: ${TOKEN:0:30}..."
 3. Teacher Portal 审核错题 → Mistake 服务
 4. 审核通过触发图片迁移 `uploads/` → `mistakes/`（Mistake → SeaweedFS）
 
-⚠️ 此链路涉及多个 BFF 调用下游服务，若失败优先排查 1.4 节第 6 点的 gRPC/HTTP 地址不一致问题。
+此链路涉及多个 BFF 调用下游服务，若失败优先检查 Consul live KV 地址和各 Portal API 的启动日志。
 
 **用例 T6：DocLibrary 文档上传 + 搜索（局域网独立宿主机）**
 

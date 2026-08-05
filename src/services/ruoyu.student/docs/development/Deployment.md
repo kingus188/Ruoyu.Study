@@ -11,6 +11,8 @@
 
 Student 服务采用 Consul KV 作为共享基础设施配置源，与 DocLibrary / Homework 服务保持一致。启动时通过 `AddRuoyuConsulConfiguration` 从 Consul 加载 PostgreSQL 连接信息、OSS 配置等共享参数；`start.sh` 仅传递 Consul 地址和服务标识（数据库名），不再硬编码连接串或凭证。
 
+Student 可部署在独立的局域网宿主机。调用方通过 Consul `config/ruoyu/service-endpoints.json` 中的 `StudentService:Url` 访问其 host 映射端口，不依赖 Docker 容器名解析。
+
 > **HTTP 监听端口固定为 5005**：硬编码在 `Program.cs` 的 `ConfigureKestrel` 中，不通过配置键 `Endpoints:Http` 读取，启动脚本也不再注入 `Endpoints__Http` 环境变量。host 端口映射通过 `start.sh` 的 `Port` 变量控制（`-p ${Port}:5005`）。
 
 启动顺序：
@@ -24,7 +26,7 @@ Student 服务采用 Consul KV 作为共享基础设施配置源，与 DocLibrar
 ```json
 {
   "Consul": {
-    "Host": "host.docker.internal",
+    "Host": "192.168.100.10",
     "Port": 8500,
     "ServiceName": "Ruoyu.Study.Student",
     "KvPrefix": "config/ruoyu",
@@ -61,6 +63,31 @@ Student 服务采用 Consul KV 作为共享基础设施配置源，与 DocLibrar
 
 > HTTP 监听端口固定为 5005，不再通过 `Endpoints:Http` 配置。
 
+### 启动脚本与跨主机地址
+
+| 变量 | 默认值 | 说明 |
+|------|--------|------|
+| `CONSUL_HTTP_ADDR` | `192.168.100.10:8500` | Consul HTTP API 地址；仓库值是示例内网地址，部署时替换为实际地址 |
+| `CONSUL_TOKEN` | （空） | Consul ACL token（启用 ACL 时必需） |
+| `Database__Name` | `ruoyu_study_student` | Student 数据库名 |
+| `Port` | `5005` | host 端口映射 |
+
+`start.sh` 使用 Docker 默认 bridge 网络，不再创建或加入 `ruoyu-net`，也不再通过 `host.docker.internal` 访问 Consul。部署时必须保证容器能访问 `CONSUL_HTTP_ADDR`、Consul 中的 PostgreSQL 地址和 `Oss:InternalEndpoint`。
+
+调用方使用以下共享配置：
+
+```json
+{
+  "StudentService": {
+    "Url": "http://192.168.100.10:5005"
+  }
+}
+```
+
+仓库地址仅为示例。Consul 初始化脚本使用 `cas=0`，修改 seed JSON 不会覆盖已有实时 KV；迁移时必须同时更新 live KV。Mistake、User Portal API、Teacher Portal API、Admin Portal API 和 Assistant Portal API 在启动时读取该配置，更新 live KV 后需要逐个重启并检查。
+
+Jenkins 部署阶段必须运行在 Student 的目标宿主机上。冒烟检查通过 host 网络访问映射端口，默认地址为 `http://127.0.0.1:5005/health`，可使用 `STUDENT_SMOKE_URL` 覆盖。
+
 ### 服务端口
 
 | 端口 | 协议 | 用途 |
@@ -87,8 +114,9 @@ Student 服务采用 Consul KV 作为共享基础设施配置源，与 DocLibrar
 
 ## 健康检查
 
-- HTTP 健康检查端点：`GET /` 返回服务状态字符串
-- 包含数据库检查
+- `GET /`：返回服务状态字符串。
+- `GET /health`：执行包含 PostgreSQL 的健康检查，成功时返回 `Healthy`。
+- 跨主机切换后，应从每个调用方宿主机或其 Docker 网络访问 `http://<student-host>:5005/health`。
 
 ## 数据库备份与恢复
 
@@ -104,6 +132,6 @@ gunzip -c backup_student_20240101_020000.sql.gz | docker exec -i ruoyu-postgres 
 
 ### 文件上传失败
 
-1. 检查 SeaweedFS 状态：`docker ps | grep seaweedfs`
-2. 检查 OSS 配置（InternalEndpoint、InternalSecure、AccessKey、SecretKey）
-3. 检查磁盘空间：`df -h /path/to/seaweedfs/data`
+1. 检查 Consul 中的 `Oss:InternalEndpoint`、`InternalSecure`、AccessKey 和 SecretKey。
+2. 从 Student 容器所在宿主机验证实际 SeaweedFS 地址可达。
+3. 在 SeaweedFS 所在宿主机检查服务状态和磁盘空间。

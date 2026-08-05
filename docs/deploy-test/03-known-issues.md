@@ -45,7 +45,7 @@
 | **识别命令** | `docker logs ruoyu-admin 2>&1 \| grep "localhost:5005"` 看到 `GET http://localhost:5005/api/students` |
 | **影响** | Admin Portal 所有调用 Student 服务的端点失败（`/api/admin/students` 等） |
 | **状态** | 🔧 **待代码修复**（不再需要运行时绕过） |
-| **代码修复方案** | 将 `src/admin_portal/start.sh:53` 的 `StudentGrpcService__Address` 改为 `StudentService__Url`，值保持 `http://ruoyu-student:5005` |
+| **代码修复方案** | Admin Portal 使用 `StudentService__Url`；实际地址由 Consul `StudentService:Url` 提供，跨主机部署时使用调用方可达的局域网地址 |
 | **修复后验证** | 重建镜像 + 重启容器后，`docker logs ruoyu-admin 2>&1 \| grep "localhost:5005"` 应无输出 |
 
 ### N3：Admin Portal OssAuditRecords 表未创建

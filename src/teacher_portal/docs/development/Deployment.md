@@ -39,8 +39,10 @@ Teacher Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 
 | 依赖服务 | 地址 | 协议 |
 |----------|------|------|
 | Identity 服务 | `http://ruoyu-identity:5002` | HTTP |
-| Student 服务 | `http://ruoyu-student:5005` | HTTP |
+| Student 服务 | `http://192.168.100.10:5005`（示例内网地址） | HTTP |
 | Mistake 服务 | `http://ruoyu-mistake:5007` | HTTP |
+
+Student 地址来自 Consul `StudentService:Url`。跨主机迁移时需要同时更新 seed/live KV，并重启 Teacher Portal API 才会加载新值。
 
 ## 健康检查
 

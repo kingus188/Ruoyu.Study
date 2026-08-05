@@ -147,8 +147,10 @@
 
 | 端点 | 预期 |
 |------|------|
-| `GET http://ruoyu-student:5005/` | 200 |
-| `GET http://ruoyu-student:5005/api/students` | 200，`{"items":[],...}` |
+| `GET ${STUDENT_URL}/health` | 200，返回 `Healthy` |
+| `GET ${STUDENT_URL}/api/students` | 200，`{"items":[],...}` |
+
+`STUDENT_URL` 默认示例值为 `http://192.168.100.10:5005`，执行时必须覆盖为实际局域网地址。
 
 ### T4.4 SeaweedFS 可达性
 

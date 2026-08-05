@@ -28,6 +28,8 @@ set +e  # 不立即退出，让所有测试都跑完
 REPORT_FILE="/mnt/data1/deployment-report.md"
 NO_REPORT=false
 if [ "$1" = "--no-report" ]; then NO_REPORT=true; fi
+STUDENT_URL="${STUDENT_URL:-http://192.168.100.10:5005}"
+STUDENT_URL="${STUDENT_URL%/}"
 HOMEWORK_URL="${HOMEWORK_URL:-http://192.168.100.10:5009}"
 HOMEWORK_URL="${HOMEWORK_URL%/}"
 DOCLIBRARY_URL="${DOCLIBRARY_URL:-http://192.168.100.10:5012}"
@@ -108,10 +110,10 @@ fi
 echo ""
 
 # ---------- Section D: Internal service health ----------
-echo "### D. Internal Service Health (ruoyu-net + LAN Homework)"
+echo "### D. Internal Service Health (ruoyu-net + LAN Student/Homework)"
 echo ""
 INTERNAL_PASS=true
-for svc in "ruoyu-student:5005" "ruoyu-mistake:5007" \
+for svc in "ruoyu-mistake:5007" \
            "ruoyu-questionbank:5007" "ruoyu-vocabulary:5008" \
            "ruoyu-user-api:5003" "ruoyu-teacher-api:5004" "ruoyu-assistant-api:5021" \
            "doc-converter:5050"; do
@@ -125,6 +127,11 @@ for svc in "ruoyu-student:5005" "ruoyu-mistake:5007" \
         INTERNAL_PASS=false
     fi
 done
+code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "$STUDENT_URL/health" 2>/dev/null || echo "000")
+echo "  $STUDENT_URL/health -> HTTP $code"
+if [ "$code" != "200" ]; then
+    INTERNAL_PASS=false
+fi
 code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "$HOMEWORK_URL/" 2>/dev/null || echo "000")
 echo "  $HOMEWORK_URL/ -> HTTP $code"
 if [ "$code" != "200" ]; then
@@ -254,11 +261,10 @@ else
 
     echo ""
     echo "--- Student service direct ---"
-    code=$(docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \
-        -s -o /dev/null -w "%{http_code}" --max-time 5 \
+    code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 \
         -H "Authorization: Bearer $STUDENT_TOKEN" \
-        "http://ruoyu-student:5005/api/students" 2>/dev/null || echo "000")
-    echo "  ruoyu-student:5005/api/students -> HTTP $code"
+        "$STUDENT_URL/api/students" 2>/dev/null || echo "000")
+    echo "  $STUDENT_URL/api/students -> HTTP $code"
     T4_DETAIL="${T4_DETAIL}student:5005/api/students=$code; "
     if [ "$code" != "200" ]; then T4_PASS=false; fi
 
