@@ -30,6 +30,8 @@ NO_REPORT=false
 if [ "$1" = "--no-report" ]; then NO_REPORT=true; fi
 HOMEWORK_URL="${HOMEWORK_URL:-http://192.168.100.10:5009}"
 HOMEWORK_URL="${HOMEWORK_URL%/}"
+DOCLIBRARY_URL="${DOCLIBRARY_URL:-http://192.168.100.10:5012}"
+DOCLIBRARY_URL="${DOCLIBRARY_URL%/}"
 
 # 测试结果收集
 PASS_COUNT=0
@@ -68,7 +70,7 @@ echo ""
 echo "### B. Host-Reachable Port Health"
 echo ""
 HOST_PASS=true
-for port in 5002 5012 5050 8500 9200 8333 10901 8001 8002 8003; do
+for port in 5002 5050 8500 9200 8333 10901 8001 8002 8003; do
     code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://localhost:$port/" 2>/dev/null || echo "000")
     echo "  localhost:$port/ -> HTTP $code"
     # 8333 是 SeaweedFS S3 协议端口：任何纯 0 响应（000、000000 等）都视为端口可达（PASS）
@@ -302,8 +304,8 @@ T6_DETAIL=""
 
 # DocLibrary endpoints
 for path in "/" "/health" "/swagger"; do
-    code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://localhost:5012${path}" 2>/dev/null || echo "000")
-    echo "  localhost:5012${path} -> HTTP $code"
+    code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "${DOCLIBRARY_URL}${path}" 2>/dev/null || echo "000")
+    echo "  ${DOCLIBRARY_URL}${path} -> HTTP $code"
     T6_DETAIL="${T6_DETAIL}doclib${path}=$code; "
     if [ "$code" != "200" ]; then T6_PASS=false; fi
 done
@@ -472,7 +474,7 @@ T10_PASS=true
 T10_DETAIL=""
 
 echo "--- T10.1: DocLibrary /health with dependency status ---"
-T10_HEALTH=$(curl -s --max-time 5 http://localhost:5012/health 2>/dev/null)
+T10_HEALTH=$(curl -s --max-time 5 "${DOCLIBRARY_URL}/health" 2>/dev/null)
 echo "  /health: $(echo "$T10_HEALTH" | head -c 200)"
 T10_STATUS=$(echo "$T10_HEALTH" | python3 -c "import sys,json;print(json.load(sys.stdin).get('status',''))" 2>/dev/null)
 T10_DETAIL="${T10_DETAIL}doclibStatus=$T10_STATUS; "

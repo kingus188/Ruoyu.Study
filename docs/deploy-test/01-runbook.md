@@ -235,7 +235,7 @@ bash src/assistant_portal/start-web.sh &
 ### 4.1 宿主机直达端口
 
 ```bash
-for port in 5002 5012 8500 9200 8333 10901 8001 8002 8003; do
+for port in 5002 8500 9200 8333 10901 8001 8002 8003; do
   code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 http://localhost:$port/ 2>/dev/null || echo "000")
   echo "localhost:$port/ -> HTTP $code"
 done
@@ -259,9 +259,13 @@ done
 HOMEWORK_URL="${HOMEWORK_URL:-http://192.168.100.10:5009}"
 curl -s -o /dev/null -w "${HOMEWORK_URL%/}/ -> HTTP %{http_code}\n" \
   --max-time 5 "${HOMEWORK_URL%/}/"
+
+DOCLIBRARY_URL="${DOCLIBRARY_URL:-http://192.168.100.10:5012}"
+curl -s -o /dev/null -w "${DOCLIBRARY_URL%/}/health -> HTTP %{http_code}\n" \
+  --max-time 5 "${DOCLIBRARY_URL%/}/health"
 ```
 
-`192.168.100.10` 是仓库示例地址，执行前通过 `HOMEWORK_URL` 指定实际 Homework 地址。预期全部为 200 或 401（QuestionBank 可能需要认证）。
+`192.168.100.10` 是仓库示例地址，执行前通过 `HOMEWORK_URL` 和 `DOCLIBRARY_URL` 指定实际地址。预期全部为 200 或 401（QuestionBank 可能需要认证）。
 
 ### 4.3 Identity OIDC 发现端点
 

@@ -188,9 +188,9 @@
 
 | 端点 | 预期 |
 |------|------|
-| `GET http://localhost:5012/` | 200，返回 HTML 前端页面 |
-| `GET http://localhost:5012/health` | 200，`{"status":"healthy",...}` |
-| `GET http://localhost:5012/swagger` | 200，Swagger UI |
+| `GET ${DOCLIBRARY_URL}/` | 200，返回 HTML 前端页面 |
+| `GET ${DOCLIBRARY_URL}/health` | 200，`{"status":"healthy",...}` |
+| `GET ${DOCLIBRARY_URL}/swagger` | 200，Swagger UI |
 | `GET http://localhost:9200/_cluster/health` | 200，`{"status":"green",...}` |
 
 **断言**：DocLibrary 服务 + OpenSearch 集群均 healthy。
@@ -283,7 +283,7 @@
 
 | 项目 | 内容 |
 |------|------|
-| 请求 | `GET http://localhost:5012/health` |
+| 请求 | `GET ${DOCLIBRARY_URL}/health` |
 | 预期 | HTTP 200，JSON 包含 `"status":"healthy"` 及依赖项状态 |
 | 断言 | `status` = `healthy`；OpenSearch 依赖可达 |
 

@@ -57,11 +57,17 @@
 | 服务 | 容器名 | 宿主机端口 | 容器内端口 | 启动脚本 |
 |------|--------|-----------|-----------|---------|
 | Identity | ruoyu-identity | 5002 | 5002 | 独立仓库 `start.sh` |
-| DocLibrary | ruoyu-doclibrary | 5012 | 5012 | `src/services/ruoyu.doclibrary/start.sh` |
 | Admin Portal (API) | ruoyu-admin | 10901 | 5020 | `src/admin_portal/start.sh` |
 | User Portal Web (前端) | ruoyu-user-web | 8001 | 80 | `src/user_portal/start-web.sh` |
 | Teacher Portal Web (前端) | ruoyu-teacher-web | 8002 | 80 | `src/teacher_portal/start-web.sh` |
 | Assistant Portal Web (前端) | ruoyu-assistant-web | 8003 | 80 | `src/assistant_portal/start-web.sh` |
+
+**局域网独立宿主机服务**：
+
+| 服务 | 容器名 | 对外端口 | 启动脚本 |
+|------|--------|---------|---------|
+| Homework | ruoyu-homework | 5009 | `src/services/ruoyu.homework/start.sh` |
+| DocLibrary | ruoyu-doclibrary | 5012 | `src/services/ruoyu.doclibrary/start.sh` |
 
 **内部端口（无 -p 映射，只能通过容器名在 ruoyu-net 网络内访问）**：
 
@@ -69,7 +75,6 @@
 |------|--------|-----------|------|---------|
 | Student | ruoyu-student | 5005 | HTTP（gRPC 已下线） | `src/services/ruoyu.student/start.sh` |
 | Mistake | ruoyu-mistake | 5007 | HTTP（gRPC :5006 已下线） | `src/services/ruoyu.mistake/start.sh` |
-| Homework | ruoyu-homework | 5009 | HTTP（gRPC 已下线） | `src/services/ruoyu.homework/start.sh` |
 | QuestionBank | ruoyu-questionbank | 5007 | HTTP | `src/services/ruoyu.questionBank/start.sh` |
 | Vocabulary | ruoyu-vocabulary | 5008 | HTTP | `src/services/ruoyu.vocabulary/start.sh` |
 | User Portal API | ruoyu-user-api | 5003 | HTTP | `src/user_portal/start-api.sh` |
@@ -87,7 +92,9 @@
 | Grafana（可选） | ruoyu-grafana | 3000 | `script/env-script/05-grafana/start.sh` |
 | Consul | ruoyu-consul | 8500 | `script/env-script/06-consul/start.sh` |
 
-所有容器通过 `ruoyu-net` Docker 桥接网络互通，用容器名解析（如 `http://ruoyu-student:5005`）。
+DocLibrary 和 Homework 部署在局域网独立宿主机。仓库示例地址分别为 `http://192.168.100.10:5012` 和 `http://192.168.100.10:5009`；执行检查时通过 `DOCLIBRARY_URL`、`HOMEWORK_URL` 覆盖为实际地址。
+
+其余同机容器通过 `ruoyu-net` Docker 桥接网络互通，用容器名解析（如 `http://ruoyu-student:5005`）。
 
 ### 1.3 数据库对应表
 
@@ -269,7 +276,7 @@ bash src/assistant_portal/start-web.sh &
 
 ```bash
 # 这些端口有 -p 映射，从宿主机可直接 curl
-for port in 5002 5012 8500 9200 8333 10901 8001 8002 8003; do
+for port in 5002 8500 9200 8333 10901 8001 8002 8003; do
   echo -n "Host port $port: "
   curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://localhost:$port/ 2>/dev/null || echo "unreachable"
 done
@@ -278,7 +285,7 @@ done
 curl -s http://localhost:5002/.well-known/openid-configuration | head -c 300
 ```
 
-**内部服务的健康检查（同机服务通过 Docker 网络，Homework 通过局域网地址访问）**：
+**内部服务的健康检查（同机服务通过 Docker 网络，Homework 和 DocLibrary 通过局域网地址访问）**：
 
 ```bash
 # 方法 1：docker exec 进入容器内 curl
@@ -295,6 +302,9 @@ done
 HOMEWORK_URL="${HOMEWORK_URL:-http://192.168.100.10:5009}"
 curl -fsS "${HOMEWORK_URL%/}/"
 
+DOCLIBRARY_URL="${DOCLIBRARY_URL:-http://192.168.100.10:5012}"
+curl -fsS "${DOCLIBRARY_URL%/}/health"
+
 # 方法 2：从 ruoyu-net 网络内的容器访问其他容器
 docker run --rm --network ruoyu-net curlimages/curl \
   curl -s -o /dev/null -w "%{http_code}" http://ruoyu-student:5005/health
@@ -303,7 +313,7 @@ docker run --rm --network ruoyu-net curlimages/curl \
 **Consul 共享配置检查**：
 
 ```bash
-# 当前应用读取 Consul KV，不依赖 Catalog 注册；检查 Homework 实际地址
+# 当前应用读取 Consul KV，不依赖 Catalog 注册；检查 Homework 和 DocLibrary 实际地址
 curl -s -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" \
   "http://localhost:8500/v1/kv/config/ruoyu/service-endpoints.json?raw" \
   | python3 -m json.tool
@@ -402,13 +412,14 @@ echo "Token: ${TOKEN:0:30}..."
 
 ⚠️ 此链路涉及多个 BFF 调用下游服务，若失败优先排查 1.4 节第 6 点的 gRPC/HTTP 地址不一致问题。
 
-**用例 T6：DocLibrary 文档上传 + 搜索（宿主机直达 :5012）**
+**用例 T6：DocLibrary 文档上传 + 搜索（局域网独立宿主机）**
 
 ```bash
-# DocLibrary 是少数有 -p 映射的微服务，宿主机 :5012 可直达
+# 仓库地址仅为示例，执行时覆盖 DOCLIBRARY_URL
+DOCLIBRARY_URL="${DOCLIBRARY_URL:-http://192.168.100.10:5012}"
 # 上传文档 → 触发解析 → 写入 OpenSearch 索引 → 精确搜索
 # 见 src/services/ruoyu.doclibrary/docs/overview/KeyFlows.md
-curl -s http://localhost:5012/...
+curl -s "${DOCLIBRARY_URL%/}/..."
 ```
 
 **用例 T7：Homework / QuestionBank / Vocabulary 冒烟（内部服务，需 docker exec）**

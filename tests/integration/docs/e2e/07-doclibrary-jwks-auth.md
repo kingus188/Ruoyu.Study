@@ -16,9 +16,9 @@ Browser/curl
 ## 前置条件
 
 - Identity HTTP 5002 与 DocLibrary HTTP 5012 正常运行
-- 两个容器在 `ruoyu-net`
+- DocLibrary 容器能够通过局域网地址访问 Identity
 - Identity 已配置 `AdminBootstrap:Username` 和 `ADMIN_BOOTSTRAP_PASSWORD`
-- DocLibrary `IdentityService:Authority` 指向容器内 Identity 地址
+- DocLibrary `IdentityService:Authority` 指向可达的 Identity 局域网地址
 - 测试时通过本地环境变量提供管理员密码，不把密码写入本文档或命令历史
 
 示例：
@@ -26,13 +26,17 @@ Browser/curl
 ```bash
 read -s -p "Identity admin password: " ADMIN_PASSWORD
 echo
+DOCLIBRARY_URL="${DOCLIBRARY_URL:-http://192.168.100.10:5012}"
+IDENTITY_URL="${IDENTITY_URL:-http://192.168.100.10:5002}"
 ```
+
+仓库中的 `192.168.100.10` 是示例内网地址，执行前应通过环境变量替换为实际地址。
 
 ## Case 1：匿名入口
 
 ```bash
-curl -i http://localhost:5012/
-curl -i http://localhost:5012/health
+curl -i "${DOCLIBRARY_URL%/}/"
+curl -i "${DOCLIBRARY_URL%/}/health"
 ```
 
 预期：静态入口和健康检查不是 401；健康检查为 200。
@@ -40,7 +44,7 @@ curl -i http://localhost:5012/health
 ## Case 2：未登录管理 API
 
 ```bash
-curl -i http://localhost:5012/admin/document-files
+curl -i "${DOCLIBRARY_URL%/}/admin/document-files"
 ```
 
 预期：401。
@@ -48,7 +52,7 @@ curl -i http://localhost:5012/admin/document-files
 ## Case 3：管理员登录
 
 ```bash
-curl -i -X POST http://localhost:5012/admin/auth/login \
+curl -i -X POST "${DOCLIBRARY_URL%/}/admin/auth/login" \
   -H "Content-Type: application/json" \
   -d "{\"username\":\"admin\",\"password\":\"${ADMIN_PASSWORD}\"}" \
   -c doclibrary.cookies
@@ -76,8 +80,8 @@ curl -i -X POST http://localhost:5012/admin/auth/login \
 ## Case 6：管理员会话
 
 ```bash
-curl -i http://localhost:5012/admin/auth/session -b doclibrary.cookies
-curl -i http://localhost:5012/admin/document-files -b doclibrary.cookies
+curl -i "${DOCLIBRARY_URL%/}/admin/auth/session" -b doclibrary.cookies
+curl -i "${DOCLIBRARY_URL%/}/admin/document-files" -b doclibrary.cookies
 ```
 
 预期：均为 200，session roles 包含 `admin`，响应不含 Token。
@@ -85,7 +89,7 @@ curl -i http://localhost:5012/admin/document-files -b doclibrary.cookies
 ## Case 7：刷新轮换
 
 ```bash
-curl -i -X POST http://localhost:5012/admin/auth/refresh \
+curl -i -X POST "${DOCLIBRARY_URL%/}/admin/auth/refresh" \
   -b doclibrary.cookies \
   -c doclibrary.cookies
 ```
@@ -95,11 +99,11 @@ curl -i -X POST http://localhost:5012/admin/auth/refresh \
 ## Case 8：登出
 
 ```bash
-curl -i -X POST http://localhost:5012/admin/auth/logout \
+curl -i -X POST "${DOCLIBRARY_URL%/}/admin/auth/logout" \
   -b doclibrary.cookies \
   -c doclibrary.cookies
 
-curl -i http://localhost:5012/admin/document-files -b doclibrary.cookies
+curl -i "${DOCLIBRARY_URL%/}/admin/document-files" -b doclibrary.cookies
 ```
 
 预期：登出 200，后续管理请求 401。
@@ -107,7 +111,7 @@ curl -i http://localhost:5012/admin/document-files -b doclibrary.cookies
 ## Case 9：QuestionBank internal API
 
 ```bash
-curl -i http://localhost:5012/internal/question-bank/document-parses \
+curl -i "${DOCLIBRARY_URL%/}/internal/question-bank/document-parses" \
   -H "X-DocLibrary-Service-Key: ${QUESTIONBANK_SERVICE_KEY}"
 ```
 
@@ -116,11 +120,11 @@ curl -i http://localhost:5012/internal/question-bank/document-parses \
 ## Case 10：容器内 OIDC/JWKS 可达
 
 ```bash
-docker exec ruoyu-doclibrary sh -c \
-  'wget -qO- http://ruoyu-identity:5002/.well-known/openid-configuration'
+docker exec ruoyu-doclibrary wget -qO- \
+  "${IDENTITY_URL%/}/.well-known/openid-configuration"
 
-docker exec ruoyu-doclibrary sh -c \
-  'wget -qO- http://ruoyu-identity:5002/.well-known/jwks'
+docker exec ruoyu-doclibrary wget -qO- \
+  "${IDENTITY_URL%/}/.well-known/jwks"
 ```
 
 预期：discovery 和 JWKS 均返回 200 JSON，JWKS 至少包含一把 RS256 公钥。
