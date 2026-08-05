@@ -81,7 +81,7 @@ Admin Portal 前端只渲染服务端返回的当前页，不允许先加载全�
 |------|-----|
 | 后端 HTTP | 5021 |
 | 前端 dev | 5176 |
-| 数据库 | `ruoyu_study_assistant` (PostgreSQL，Consul 共享配置) |
+| 数据库 | `ruoyu_assistant` (PostgreSQL，Consul 共享配置) |
 | Identity AppId | 部署时通过 Identity 注册接口登记获取 |
 
 ## 关键文件

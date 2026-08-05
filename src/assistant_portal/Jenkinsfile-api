@@ -5,7 +5,7 @@
 //   2. Build    — reuse script/build-script/40-assistant-portal-api.build.sh (docker build)
 //   3. UT       — run unit tests directly on host via dotnet SDK 8.0
 //   4. Deploy   — restart the ruoyu-assistant-api container via start-api.sh
-//   5. Smoke    — health check via ruoyu-net (no host port mapping)
+//   5. Smoke    — health and integration checks through configurable LAN URLs
 
 pipeline {
     agent any
@@ -25,6 +25,9 @@ pipeline {
         START_SCRIPT     = "${env.SERVICE_DIR}/start-api.sh"
         REPORT_DIR       = "${env.WORKSPACE}/reports"
         NUGET_SOURCE     = 'https://repo.huaweicloud.com/repository/nuget/v3/index.json'
+        CONSUL_HTTP_ADDR = "${env.CONSUL_HTTP_ADDR ?: '192.168.100.10:8500'}"
+        IDENTITY_URL     = "${env.IDENTITY_URL ?: 'http://192.168.100.10:5002'}"
+        ASSISTANT_PORTAL_URL = "${env.ASSISTANT_PORTAL_URL ?: 'http://192.168.100.10:5021'}"
         // Identity 测试凭据（CI 环境复用，与 Identity start.sh 中 TEACHER_PORTAL_APP_ID/SECRET 一致）
         IDENTITY_APP_ID     = credentials('identity-test-app-id')
         IDENTITY_APP_SECRET = credentials('identity-test-app-secret')
@@ -105,10 +108,7 @@ pipeline {
                 sh '''
                     set -e
                     cd "$SERVICE_DIR"
-                    IDENTITY_APP_ID="$IDENTITY_APP_ID" IDENTITY_APP_SECRET="$IDENTITY_APP_SECRET" ADMIN_API_KEY="$ADMIN_API_KEY" bash "$START_SCRIPT" &
-                    START_PID=$!
-                    sleep 20
-                    kill $START_PID 2>/dev/null || true
+                    IDENTITY_APP_ID="$IDENTITY_APP_ID" IDENTITY_APP_SECRET="$IDENTITY_APP_SECRET" ADMIN_API_KEY="$ADMIN_API_KEY" bash "$START_SCRIPT"
                     docker ps --filter 'name=ruoyu-assistant-api' --format '{{.Names}} {{.Status}}'
                 '''
             }
@@ -120,7 +120,7 @@ pipeline {
                     set +e
                     # ===== 深度1：/health 端点验证 =====
                     for i in $(seq 1 30); do
-                        CODE=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -o /dev/null -w "%{http_code}" --max-time 3 http://ruoyu-assistant-api:5021/health 2>/dev/null || echo 000)
+                        CODE=$(docker run --rm curlimages/curl:latest -s -o /dev/null -w "%{http_code}" --max-time 3 "${ASSISTANT_PORTAL_URL}/health" 2>/dev/null || echo 000)
                         if [ "$CODE" = "200" ]; then
                             echo "Assistant Portal API ready after ${i}s"
                             break
@@ -128,7 +128,7 @@ pipeline {
                         echo "Attempt $i: HTTP $CODE, retrying..."
                         sleep 1
                     done
-                    CODE=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -o /dev/null -w "%{http_code}" --max-time 5 http://ruoyu-assistant-api:5021/health 2>/dev/null || echo 000)
+                    CODE=$(docker run --rm curlimages/curl:latest -s -o /dev/null -w "%{http_code}" --max-time 5 "${ASSISTANT_PORTAL_URL}/health" 2>/dev/null || echo 000)
                     if [ "$CODE" != "200" ]; then
                         echo "Assistant Portal API smoke test FAILED (health HTTP $CODE)"
                         exit 1
@@ -138,15 +138,13 @@ pipeline {
                     # ===== 前置步骤：注册回调 + 创建助教账户 + 注册助教 =====
                     # sms-login 要求 JWT 中包含 assistant 角色，该角色由 Identity 通过回调机制注入。
                     # 必须在深度2之前完成：注册回调 URL + 在 Assistant Portal 注册助教账号。
-                    IDENTITY_URL="http://ruoyu-identity:5002"
-                    ASSISTANT_PORTAL_URL="http://ruoyu-assistant-api:5021"
                     ASSISTANT_PHONE="13800003333"
                     ASSISTANT_NAME="CI Assistant"
                     SUBJECT=1
 
                     # 前置1：注册 Assistant Portal 回调 URL（幂等，TTL=-1 永不过期）
                     ASSISTANT_CALLBACK_URL="${ASSISTANT_PORTAL_URL}/api/auth/callback"
-                    REGISTER_RESP=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s --max-time 10 \
+                    REGISTER_RESP=$(docker run --rm curlimages/curl:latest -s --max-time 10 \
                         -X POST "${IDENTITY_URL}/api/auth/callback/register" \
                         -H "X-Admin-AppId: ${IDENTITY_APP_ID}" \
                         -H "X-Admin-AppSecret: ${IDENTITY_APP_SECRET}" \
@@ -160,7 +158,7 @@ pipeline {
                     fi
 
                     # 前置2：Identity Admin 登录获取 cookie
-                    LOGIN_HEADERS=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -D - -o /dev/null --max-time 10 \
+                    LOGIN_HEADERS=$(docker run --rm curlimages/curl:latest -s -D - -o /dev/null --max-time 10 \
                         -X POST "${IDENTITY_URL}/api/admin/session/login" \
                         -H "Content-Type: application/json" \
                         -d '{"username":"admin","password":"Qwer1234","rememberMe":false}' 2>/dev/null || echo "")
@@ -173,7 +171,7 @@ pipeline {
                     echo "Pre-step 2 PASSED: 获取 Admin Session Cookie"
 
                     # 前置3：创建/查找助教 Identity 账户
-                    CREATE_RESP=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s --max-time 10 \
+                    CREATE_RESP=$(docker run --rm curlimages/curl:latest -s --max-time 10 \
                         -X POST "${IDENTITY_URL}/api/admin/users/phone" \
                         -H "Content-Type: application/json" \
                         -H "Cookie: ${ADMIN_COOKIE}" \
@@ -182,7 +180,7 @@ pipeline {
                     if [ -z "$ASSISTANT_USER_ID" ]; then
                         # 可能已存在，通过 Gateway API 搜索
                         echo "Pre-step 3 INFO: 创建失败（可能已存在），通过 Gateway API 搜索..."
-                        SEARCH_RESP=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s --max-time 10 \
+                        SEARCH_RESP=$(docker run --rm curlimages/curl:latest -s --max-time 10 \
                             "${IDENTITY_URL}/api/gateway/users/search?phone=${ASSISTANT_PHONE}" \
                             -H "X-Admin-AppId: ${IDENTITY_APP_ID}" \
                             -H "X-Admin-AppSecret: ${IDENTITY_APP_SECRET}" 2>/dev/null || echo "")
@@ -197,7 +195,7 @@ pipeline {
                     echo "Pre-step 3 PASSED: 助教 Identity 账户 userId=$ASSISTANT_USER_ID"
 
                     # 前置4：在 Assistant Portal 注册助教（X-Admin-Key 头保护，幂等）
-                    REGISTER_CODE=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -o /dev/null -w "%{http_code}" --max-time 10 \
+                    REGISTER_CODE=$(docker run --rm curlimages/curl:latest -s -o /dev/null -w "%{http_code}" --max-time 10 \
                         -X POST "${ASSISTANT_PORTAL_URL}/api/admin/assistants/by-user" \
                         -H "Content-Type: application/json" \
                         -H "X-Admin-Key: ${ADMIN_API_KEY}" \
@@ -207,7 +205,7 @@ pipeline {
                         echo "Pre-step 4 PASSED: 助教注册成功（HTTP $REGISTER_CODE, subject=$SUBJECT）"
                     else
                         echo "Pre-step 4 FAILED: 助教注册失败（HTTP $REGISTER_CODE）"
-                        REGISTER_RESP=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s --max-time 10 \
+                        REGISTER_RESP=$(docker run --rm curlimages/curl:latest -s --max-time 10 \
                             -X POST "${ASSISTANT_PORTAL_URL}/api/admin/assistants/by-user" \
                             -H "Content-Type: application/json" \
                             -H "X-Admin-Key: ${ADMIN_API_KEY}" \
@@ -218,7 +216,7 @@ pipeline {
 
                     # ===== 深度2：BFF → Identity 认证流程联调 =====
                     # 2.1 JWKS 获取验证
-                    JWKS_CODE=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -o /dev/null -w "%{http_code}" --max-time 5 http://ruoyu-identity:5002/.well-known/jwks 2>/dev/null || echo 000)
+                    JWKS_CODE=$(docker run --rm curlimages/curl:latest -s -o /dev/null -w "%{http_code}" --max-time 5 "${IDENTITY_URL}/.well-known/jwks" 2>/dev/null || echo 000)
                     echo "JWKS endpoint: HTTP $JWKS_CODE"
                     if [ "$JWKS_CODE" != "200" ]; then
                         echo "Depth 2 FAILED: Identity JWKS not accessible (HTTP $JWKS_CODE)"
@@ -229,7 +227,7 @@ pipeline {
                     # CI 行为说明：BypassCode=666666 只在 sms-login 校验阶段生效，不作用于 send-sms-code。
                     # CI 容器默认 Production 环境，ISmsSender 注册为 ThrowingSmsSender，send-sms-code 会失败。
                     # 这是预期行为——HTTP 调用本身能完成即证明 BFF→Identity 链路可达，失败降级为 WARNING。
-                    SMS_RESP=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -X POST http://ruoyu-assistant-api:5021/api/auth/send-sms-code -H "Content-Type: application/json" -d '{"phone":"13800003333"}' --max-time 10 2>/dev/null)
+                    SMS_RESP=$(docker run --rm curlimages/curl:latest -s -X POST "${ASSISTANT_PORTAL_URL}/api/auth/send-sms-code" -H "Content-Type: application/json" -d '{"phone":"13800003333"}' --max-time 10 2>/dev/null)
                     echo "Send SMS code response: $SMS_RESP"
                     if echo "$SMS_RESP" | grep -q '"success":true'; then
                         echo "Depth 2 INFO: send-sms-code returned success"
@@ -238,7 +236,7 @@ pipeline {
                     fi
 
                     # 2.3 通过 BFF 用固定验证码 666666 登录
-                    LOGIN_RESP=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -X POST http://ruoyu-assistant-api:5021/api/auth/sms-login -H "Content-Type: application/json" -d '{"phone":"13800003333","code":"666666"}' --max-time 10 2>/dev/null)
+                    LOGIN_RESP=$(docker run --rm curlimages/curl:latest -s -X POST "${ASSISTANT_PORTAL_URL}/api/auth/sms-login" -H "Content-Type: application/json" -d '{"phone":"13800003333","code":"666666"}' --max-time 10 2>/dev/null)
                     echo "Login response: ${LOGIN_RESP:0:200}..."
                     TOKEN=$(echo "$LOGIN_RESP" | grep -o '"accessToken":"[^"]*"' | sed 's/"accessToken":"//;s/"$//')
                     if [ -z "$TOKEN" ]; then
@@ -248,7 +246,7 @@ pipeline {
                     echo "Depth 2 PASSED: obtained JWT token"
 
                     # 2.4 用 token 调用 BFF 受保护接口（期望非 401）
-                    PROTECTED_CODE=$(docker run --rm --network ruoyu-net curlimages/curl:latest -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" --max-time 5 http://ruoyu-assistant-api:5021/api/mistake/pending-reviews 2>/dev/null || echo 000)
+                    PROTECTED_CODE=$(docker run --rm curlimages/curl:latest -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" --max-time 5 "${ASSISTANT_PORTAL_URL}/api/mistake/pending-reviews" 2>/dev/null || echo 000)
                     echo "Protected endpoint /api/mistake/pending-reviews: HTTP $PROTECTED_CODE"
                     if [ "$PROTECTED_CODE" = "401" ]; then
                         echo "Depth 2 FAILED: protected endpoint returned 401 (JWT validation failed)"

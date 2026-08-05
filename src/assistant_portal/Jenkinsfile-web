@@ -68,10 +68,7 @@ pipeline {
                 sh '''
                     set -e
                     cd "$SERVICE_DIR"
-                    bash "$START_SCRIPT" &
-                    START_PID=$!
-                    sleep 20
-                    kill $START_PID 2>/dev/null || true
+                    bash "$START_SCRIPT"
                     docker ps --filter 'name=ruoyu-assistant-web' --format '{{.Names}} {{.Status}}'
                 '''
             }

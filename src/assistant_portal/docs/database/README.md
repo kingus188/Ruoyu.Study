@@ -5,7 +5,7 @@
 | 项 | 值 |
 |----|----|
 | 数据库类型 | PostgreSQL 15 |
-| 数据库名称 | `ruoyu_study_assistant` |
+| 数据库名称 | `ruoyu_assistant` |
 | 连接字符串配置键 | `ConnectionStrings:Default`（dev 兜底）/ Consul `PostgreSql:*` + `Database:Name`（生产合成） |
 | 字符集 | UTF-8 |
 | 时区 | UTC（TIMESTAMPTZ） |
@@ -13,7 +13,7 @@
 
 ## 数据库连接策略
 
-通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 组装连接串：Consul 的 `PostgreSql:Host/Port/Username/Password` 与本地 `Database:Name=ruoyu_study_assistant` 合成 PostgreSQL 连接串；未配置 Consul 时回退到本地 `ConnectionStrings:Default`。详见 [development/LocalSetup.md](../development/LocalSetup.md#数据库连接策略)。
+通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 组装连接串：Consul 的 `PostgreSql:Host/Port/Username/Password` 与本地 `Database:Name=ruoyu_assistant` 合成 PostgreSQL 连接串；未配置 Consul 时回退到本地 `ConnectionStrings:Default`。详见 [development/LocalSetup.md](../development/LocalSetup.md#数据库连接策略)。
 
 ## 表清单
 

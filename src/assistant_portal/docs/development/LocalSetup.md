@@ -17,7 +17,7 @@
 创建数据库：
 
 ```sql
-CREATE DATABASE ruoyu_study_assistant;
+CREATE DATABASE ruoyu_assistant;
 ```
 
 ## 数据库连接策略
@@ -33,8 +33,8 @@ Assistant Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback
 
 | 配置路径 | 说明 | 默认值 |
 |----------|------|--------|
-| ConnectionStrings:Default | 本地开发数据库连接串（仅 dev 兜底，生产由 Consul 覆盖） | `Host=localhost;Port=5432;Database=ruoyu_study_assistant;Username=phil` |
-| Database:Name | 数据库名（与 Consul 的 `PostgreSql:*` 合成连接串时使用） | `ruoyu_study_assistant` |
+| ConnectionStrings:Default | 本地开发数据库连接串（仅 dev 兜底，生产由 Consul 覆盖） | `Host=localhost;Port=5432;Database=ruoyu_assistant;Username=phil` |
+| Database:Name | 数据库名（与 Consul 的 `PostgreSql:*` 合成连接串时使用） | `ruoyu_assistant` |
 
 - 本地开发：`ConnectionStrings:Default` 指向本地 PostgreSQL（`Host=localhost;Username=phil`，无密码），无需 Consul 即可运行
 - 生产环境：由 Consul 的 `PostgreSql:*` 覆盖，`ConnectionStrings:Default` 仅作兜底

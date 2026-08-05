@@ -17,7 +17,7 @@
     "Url": "http://192.168.100.10:5004"
   },
   "AssistantPortal": {
-    "Url": "http://ruoyu-assistant-api:5021"
+    "Url": "http://192.168.100.10:5021"
   },
   "DocLibraryService": {
     "Url": "http://192.168.100.10:5012"

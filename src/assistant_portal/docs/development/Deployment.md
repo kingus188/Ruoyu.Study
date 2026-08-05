@@ -3,27 +3,35 @@
 ## 镜像构建
 
 ```bash
-# 后端镜像
-docker build -f backend/AssistantWebApi/Dockerfile -t ruoyu.assistant:20260704 .
+# 从仓库根目录构建后端镜像
+bash script/build-script/40-assistant-portal-api.build.sh
 
-# 前端镜像
-docker build -f frontend/Dockerfile -t ruoyu.assistant-web:20260704 .
+# 构建前端镜像
+bash script/build-script/41-assistant-portal-web.build.sh
 ```
 
 ## 容器启动
 
 ```bash
-./start.sh
+# Assistant API 所在主机
+CONSUL_HTTP_ADDR=192.168.100.10:8500 ./start-api.sh
+
+# Assistant Web 所在主机；先将 conf/nginx.conf 中的假内网地址替换为实际 API 地址
+./start-web.sh
 ```
+
+仓库中的 `192.168.100.10` 是不可直接用于生产的假内网示例。部署人员必须在服务器实际脚本、Jenkins 环境变量、Consul live KV 和 `conf/nginx.conf` 中替换为真实地址。
 
 ## 网络与端口
 
 | 资源 | 端口 | 网络 |
 |------|------|------|
-| Assistant Portal API | 5021（容器内） | ruoyu-net |
-| Assistant Portal Frontend | 5176 (dev) / 80 (prod nginx，宿主机映射 8003) | ruoyu-net |
+| Assistant Portal API | 容器 5021 / 宿主机 5021 | 使用宿主机发布端口，不依赖 `ruoyu-net` |
+| Assistant Portal Frontend | 5176 (dev) / 容器 80（宿主机映射 8003） | 可保留部署主机的 `ruoyu-net`，通过 LAN IP 访问 API |
 
 ### Nginx 子路径访问
+
+生产前端通过 `start-web.sh` 将部署目录下的 `conf/nginx.conf` 挂载到容器 `/etc/nginx/nginx.conf`。该文件中的 `upstream api_backend` 必须指向 Assistant API 的真实 LAN IP 和端口；API 地址变化时只需修改外挂配置并重启 Web 容器，无需重建镜像。
 
 前端 nginx 同时支持根路径和 `/assistant/` 子路径访问（与 teacher_portal `/teacher/` 模式一致）：
 
@@ -46,18 +54,19 @@ docker build -f frontend/Dockerfile -t ruoyu.assistant-web:20260704 .
 
 | 变量名 | 说明 | 示例 |
 |--------|------|------|
-| `ConnectionStrings__Default` | PostgreSQL 连接串（dev 兜底，生产由 Consul `PostgreSql:*` + `Database:Name` 合成） | `Host=ruoyu-postgres;Database=ruoyu_study_assistant;...` |
-| `Database__Name` | 数据库名（与 Consul 共享配置合成连接串） | `ruoyu_study_assistant` |
+| `CONSUL_HTTP_ADDR` | Consul 地址，由 `start-api.sh` 注入容器 | `192.168.100.10:8500`（仓库假内网示例） |
+| `ConnectionStrings__Default` | PostgreSQL 连接串（dev 兜底，生产由 Consul `PostgreSql:*` + `Database:Name` 合成） | `Host=192.168.100.10;Database=ruoyu_assistant;...` |
+| `Database__Name` | 数据库名（与 Consul 共享配置合成连接串） | `ruoyu_assistant` |
 | `IdentityService__Authority` | Identity 服务地址（实际由 Consul提供） | `http://192.168.100.10:5002`（仓库假内网示例） |
 | `IdentityService__AppId` | Assistant Portal 在 Identity 注册的 AppId | （部署时获取） |
 | `IdentityService__AppSecret` | Assistant Portal 在 Identity 注册的 AppSecret | （部署时获取） |
 | `MistakeService__Url` | Mistake 服务地址（实际由 Consul提供） | `http://192.168.100.10:5007`（仓库假内网示例） |
 | `StudentService__Url` | Student 服务地址 | `http://192.168.100.10:5005`（示例内网地址） |
-| `DocLibraryService__Url` | DocLibrary 服务地址 | `http://ruoyu-doclibrary:5012` |
+| `DocLibraryService__Url` | DocLibrary 服务地址 | `http://192.168.100.10:5012`（仓库假内网示例） |
 | `QuestionBankService__Url` | QuestionBank 服务地址 | `http://ruoyu-questionbank:5007` |
 | `Cors__AllowedOrigins__0` | 前端 origin | `http://localhost:5176` |
 
-Student 地址由 Consul `StudentService:Url` 提供，环境变量可覆盖。跨主机迁移时需要同时更新 seed/live KV，并重启 Assistant Portal API 才会加载新值。
+下游地址由 Consul `config/ruoyu/service-endpoints.json` 提供，环境变量可覆盖。仓库 seed 只用于首次初始化：已有 Consul live KV 不会因为修改 seed 或重启 Consul 而自动覆盖。跨主机迁移时必须显式更新 live KV，再重启 Assistant Portal API 使新值生效。
 
 ## 部署顺序
 
@@ -74,6 +83,7 @@ Assistant Portal 必须在 Identity 之后启动（依赖 Identity 签发 Token�
 - Pipeline 定义：`Jenkinsfile-api`（API）/ `Jenkinsfile-web`（前端）
 - 触发方式：`pollSCM('H/5 * * * *')`（每 5 分钟轮询 SCM）
 - 仓库路径：`/mnt/data1/Ruoyu.Study`（CI 服务器主仓库，bind-mount）
+- API Pipeline 通过 `CONSUL_HTTP_ADDR`、`IDENTITY_URL`、`ASSISTANT_PORTAL_URL` 接收实际 LAN 地址；仓库默认值仅为假内网示例
 
 ### Identity 测试凭据注入
 
@@ -110,7 +120,7 @@ CI Smoke Test 不仅验证 `/health` 端点，还完成以下联调验证：
 
 sms-login 要求 JWT 中包含 `assistant` 角色，该角色由 Identity 通过回调机制注入。因此 Smoke Test 在深度2 之前必须完成以下前置步骤：
 
-1. **注册回调 URL**：`POST {Identity}/api/auth/callback/register`，注册 Identity 容器可达的 Assistant API host 地址；仓库假内网示例为 `http://192.168.100.20:5021/api/auth/callback`（TTL=-1 永不过期，幂等可重复执行）
+1. **注册回调 URL**：`POST {Identity}/api/auth/callback/register`，注册 Identity 主机可达的 Assistant API 地址；仓库假内网示例为 `http://192.168.100.10:5021/api/auth/callback`（TTL=-1 永不过期，幂等可重复执行，并校验响应 `success=true`）
 2. **Identity Admin 登录**：`POST {Identity}/api/admin/session/login`，获取 Admin Cookie
 3. **创建/查找助教 Identity 账户**：`POST {Identity}/api/admin/users/phone`（phone=13800003333），失败时通过 Gateway API 搜索已存在账户
 4. **注册助教**：`POST {AssistantPortal}/api/admin/assistants/by-user`，Header `X-Admin-Key: ci-admin-key-2026`，Body `{userId, phone, subjects:[1], username}`（200/400 均视为成功，幂等）
@@ -129,11 +139,14 @@ Smoke Test 脚本内联在 `Jenkinsfile-api` 的 `Smoke Test` stage 中。
 
 ```http
 POST /api/auth/callback/register
+X-Admin-AppId: <Assistant Portal AppId>
+X-Admin-AppSecret: <Assistant Portal AppSecret>
+Content-Type: application/json
+
 {
-  "appId": "<Assistant Portal AppId>",
-  "appSecret": "<Assistant Portal AppSecret>",
-  "callbackUrl": "http://192.168.100.20:5021/api/auth/callback"
+  "callbackUrl": "http://192.168.100.10:5021/api/auth/callback",
+  "ttlSeconds": -1
 }
 ```
 
-详见 Identity 服务文档。
+HTTP 200 不代表业务注册成功，必须确认响应 JSON 中 `success` 为 `true`。详见 Identity 服务文档。
