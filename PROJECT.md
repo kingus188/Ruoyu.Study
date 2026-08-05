@@ -16,7 +16,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Mistake | `src/services/ruoyu.mistake` | 错题轮询采集、OpenAI 兼容 VL 视觉语言分析、错题提交与审核、错题条目 CRUD、练习追踪（举一反三）、审核工作流、处理日志 | HTTP :5007 | PostgreSQL `ruoyu_study_mistake` | `src/services/ruoyu.mistake/src/Host/Program.cs` |
 | Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志、周期性打卡（纯 HTTP 服务，gRPC 已移除） | HTTP :5009 | PostgreSQL `ruoyu_study_homework` | `src/services/ruoyu.homework/src/Host/Program.cs` |
 | QuestionBank | `src/services/ruoyu.questionBank` | 题目管理、知识点管理（层级结构）、题目-知识点关联；含 Vue 3 管理前端（`src/services/ruoyu.questionBank/frontend/`，与后端同目录，部署时单 docker 集成） | HTTP :5007（API + WebUI） | PostgreSQL `ruoyu_study_questionbank` | `src/services/ruoyu.questionBank/src/Host/Program.cs` |
-| Vocabulary | `src/services/ruoyu.vocabulary` | 词汇管理、词汇书管理、词义管理；含自托管 Vue 管理端和 Identity 管理员认证 | HTTP :5008（API + WebUI） | PostgreSQL `ruoyu_study_vocabulary` | `src/services/ruoyu.vocabulary/src/Host/Program.cs` |
+| Vocabulary | `src/services/ruoyu.vocabulary` | 词汇管理、词汇书管理、词义管理；含 300 词启动词书、自托管 Vue 管理端和 Identity 管理员认证 | HTTP :5008（API + WebUI） | SQLite `data/vocabulary.db` | `src/services/ruoyu.vocabulary/src/Host/Program.cs` |
 | DocLibrary | `src/services/ruoyu.doclibrary` | 文档上传、解析、管理与精确搜索；自托管 Vue 管理端使用 Identity `role=admin` 认证（纯 HTTP，gRPC 已移除） | HTTP :5012 | PostgreSQL `ruoyu_study_doclibrary` | `src/services/ruoyu.doclibrary/src/Host/Program.cs` |
 
 ### BFF 门户服务
@@ -60,7 +60,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 ## 技术栈
 
 - **后端**：.NET 8 + ASP.NET Core / gRPC
-- **ORM**：EF Core 8.0 + Npgsql（PostgreSQL）
+- **ORM**：EF Core 8.0 + Npgsql（多数服务）；Vocabulary 使用 EF Core SQLite
 - **前端**：Vue 3.5 + TypeScript + Vite；Admin Portal 额外使用 Element Plus
 - **对象存储**：SeaweedFS（S3 兼容）
 - **全文检索**：OpenSearch
@@ -224,7 +224,7 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 | `ruoyu_study_mistake` | PostgreSQL | 错题数据 | Mistake |
 | `ruoyu_study_homework` | PostgreSQL | 作业数据 | Homework |
 | `ruoyu_study_questionbank` | PostgreSQL | 题库数据 | QuestionBank |
-| `ruoyu_study_vocabulary` | PostgreSQL | 词汇数据 | Vocabulary |
+| `data/vocabulary.db` | SQLite 文件 | 词汇数据；Vocabulary 单实例持久卷主责 | Vocabulary |
 | `ruoyu_study_doclibrary` | PostgreSQL | 文档检索数据 | DocLibrary |
 | `ruoyu_teacher` | PostgreSQL | 教师账户数据 | Teacher Portal |
 | `ruoyu_assistant` | PostgreSQL | 助教账户数据 | Assistant Portal |
