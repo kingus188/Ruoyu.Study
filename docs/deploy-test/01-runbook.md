@@ -205,7 +205,7 @@ curl -c "$COOKIE_FILE" -X POST http://localhost:5002/api/admin/session/login \
 # 2. 注册 Teacher Portal app
 TEACHER_RESP=$(curl -b "$COOKIE_FILE" -X POST http://localhost:5002/api/admin/apps \
   -H "Content-Type: application/json" \
-  -d '{"appName":"Teacher Portal","callbackUrl":"http://ruoyu-teacher-api:5004/api/auth/callback","ttlSeconds":-1}')
+  -d '{"appName":"Teacher Portal","callbackUrl":"http://192.168.100.20:5004/api/auth/callback","ttlSeconds":-1}')
 TEACHER_APP_ID=$(echo "$TEACHER_RESP" | python3 -c "import sys,json;print(json.load(sys.stdin).get('appId',''))")
 TEACHER_APP_SECRET=$(echo "$TEACHER_RESP" | python3 -c "import sys,json;print(json.load(sys.stdin).get('appSecret',''))")
 echo "Teacher Portal: AppId=$TEACHER_APP_ID"
@@ -215,7 +215,7 @@ docker stop ruoyu-teacher-api && docker rm ruoyu-teacher-api
 # 参考 src/teacher_portal/start-api.sh，追加：
 #   -e IdentityService__AppId="$TEACHER_APP_ID" \
 #   -e IdentityService__AppSecret="$TEACHER_APP_SECRET" \
-# Assistant Portal 同理（callbackUrl=http://ruoyu-assistant-api:5021/api/auth/callback）
+# Assistant Portal 同理（仓库示例 callbackUrl=http://192.168.100.20:5021/api/auth/callback）
 ```
 
 ### 3.5 启动 BFF 门户前端
@@ -246,8 +246,7 @@ done
 ### 4.2 内部服务探测
 
 ```bash
-for svc in "ruoyu-mistake:5007" \
-           "ruoyu-questionbank:5007" "ruoyu-vocabulary:5008" \
+for svc in "ruoyu-questionbank:5007" "ruoyu-vocabulary:5008" \
            "ruoyu-user-api:5003" "ruoyu-teacher-api:5004" "ruoyu-assistant-api:5021"; do
   name="${svc%%:*}"
   port="${svc##*:}"
@@ -256,9 +255,17 @@ for svc in "ruoyu-mistake:5007" \
   echo "$name:$port/ -> HTTP $code"
 done
 
+IDENTITY_URL="${IDENTITY_URL:-http://192.168.100.10:5002}"
+curl -s -o /dev/null -w "${IDENTITY_URL%/}/health -> HTTP %{http_code}\n" \
+  --max-time 5 "${IDENTITY_URL%/}/health"
+
 STUDENT_URL="${STUDENT_URL:-http://192.168.100.10:5005}"
 curl -s -o /dev/null -w "${STUDENT_URL%/}/health -> HTTP %{http_code}\n" \
   --max-time 5 "${STUDENT_URL%/}/health"
+
+MISTAKE_URL="${MISTAKE_URL:-http://192.168.100.10:5007}"
+curl -s -o /dev/null -w "${MISTAKE_URL%/}/ -> HTTP %{http_code}\n" \
+  --max-time 5 "${MISTAKE_URL%/}/"
 
 HOMEWORK_URL="${HOMEWORK_URL:-http://192.168.100.10:5009}"
 curl -s -o /dev/null -w "${HOMEWORK_URL%/}/ -> HTTP %{http_code}\n" \
@@ -267,14 +274,19 @@ curl -s -o /dev/null -w "${HOMEWORK_URL%/}/ -> HTTP %{http_code}\n" \
 DOCLIBRARY_URL="${DOCLIBRARY_URL:-http://192.168.100.10:5012}"
 curl -s -o /dev/null -w "${DOCLIBRARY_URL%/}/health -> HTTP %{http_code}\n" \
   --max-time 5 "${DOCLIBRARY_URL%/}/health"
+
+DOC_CONVERTER_URL="${DOC_CONVERTER_URL:-http://192.168.100.10:5050}"
+curl -s -o /dev/null -w "${DOC_CONVERTER_URL%/}/health -> HTTP %{http_code}\n" \
+  --max-time 5 "${DOC_CONVERTER_URL%/}/health"
 ```
 
-`192.168.100.10` 是仓库示例地址，执行前通过 `STUDENT_URL`、`HOMEWORK_URL` 和 `DOCLIBRARY_URL` 指定实际地址。预期全部为 200 或 401（QuestionBank 可能需要认证）。
+`192.168.100.10` 是仓库示例地址，执行前必须通过对应 URL 变量指定实际地址。预期全部为 200 或 401（QuestionBank 可能需要认证）。
 
 ### 4.3 Identity OIDC 发现端点
 
 ```bash
-curl -s http://localhost:5002/.well-known/openid-configuration | head -c 300
+IDENTITY_URL="${IDENTITY_URL:-http://192.168.100.10:5002}"
+curl -s "${IDENTITY_URL%/}/.well-known/openid-configuration" | head -c 300
 ```
 
 应返回包含 `issuer`、`jwks_uri`、`token_endpoint` 的 JSON。
@@ -320,26 +332,22 @@ bash docs/deploy-test/scripts/run-all-tests.sh
 
 | 服务 | 宿主机端口 | 容器内端口 |
 |------|-----------|-----------|
-| Identity | 5002 | 5002 |
-| DocLibrary | 5012 | 5012 |
 | Admin Portal | 10901 | 5020 |
 | User/Teacher/Assistant Web | 8001/8002/8003 | 80 |
 
-**局域网独立宿主机端口**：Student 使用 host 映射端口 5005；通过 `STUDENT_URL` 指定实际地址。
+**局域网独立宿主机端口**：Identity 5002、Student 5005、Mistake 5007、Homework 5009、DocLibrary 5012、doc-converter 5050；通过对应 URL 变量指定实际地址。
 
 **内部端口**（仅 ruoyu-net 内可访问）：
 
 | 服务 | 容器内端口 |
 |------|-----------|
-| Mistake | 5007 |
-| Homework | 5009 |
 | QuestionBank | 5007 |
 | Vocabulary | 5008 |
 | User API | 5003 |
 | Teacher API | 5004 |
 | Assistant API | 5021 |
 
-> ⚠️ **Mistake 与 QuestionBank 端口冲突**：两者容器内都监听 5007。由于无 -p 映射，通过容器名访问不冲突（`ruoyu-mistake:5007` vs `ruoyu-questionbank:5007`）。
+> ⚠️ **Mistake 与 QuestionBank 端口冲突**：两者容器内都监听 5007。未来在 Mistake 同一宿主机部署 QuestionBank 时，必须为 QuestionBank 分配不同的 host 端口或使用其他主机，并同步更新 Consul。
 
 ### 6.2 Identity Token 端点 JSON 字段命名
 
@@ -365,10 +373,9 @@ STUDENT_URL="${STUDENT_URL:-http://192.168.100.10:5005}"
 curl -s -o /dev/null -w "%{http_code}" "${STUDENT_URL%/}/health"
 ```
 
-### 6.4 Consul 仅作 KV，无服务自注册
+### 6.4 调用链不依赖 Consul Catalog
 
-各微服务只用 Consul 作为 KV 配置源（`AddConsulConfiguration`），未启用服务注册。
-所以 `curl http://localhost:8500/v1/catalog/services` 返回 `{}` 是**正常现象**，不是故障。
+跨服务地址从 Consul KV 读取，不依赖 Catalog 查询。部分服务可能注册实例，但 Catalog 是否为空不能作为调用链健康与否的判断标准；应检查 live KV、目标 host 端口和调用方缓存配置。
 
 ### 6.5 已知非 bug（不用上报）
 

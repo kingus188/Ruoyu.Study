@@ -1,9 +1,9 @@
 {
   "Loki": {
-    "Uri": "http://ruoyu-loki:3100"
+    "Uri": "http://192.168.100.10:3100"
   },
   "Oss": {
-    "InternalEndpoint": "ruoyu-seaweedfs:8333",
+    "InternalEndpoint": "192.168.100.10:8333",
     "InternalSecure": false,
     "AccessKey": "seaweedfs_admin",
     "SecretKey": "seaweedfs_admin",
@@ -11,7 +11,7 @@
     "PublicBaseUrl": "https://ry.zhoufan.asia/oss"
   },
   "OpenSearch": {
-    "Url": "http://ruoyu-opensearch:9200"
+    "Url": "http://192.168.100.10:9200"
   },
   "PostgreSql": {
     "Host": "192.168.100.10",

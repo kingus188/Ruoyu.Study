@@ -48,15 +48,12 @@
 
 ### 1.2 容器与端口映射表（以各服务 start.sh 为准）
 
-> ⚠️ **重要**：本表以各服务 `start.sh` / `start-api.sh` / `start-web.sh` 的实际 `-p` 参数为准。
-> `PROJECT.md` 中的端口分配表部分已过时（Vocabulary 端口、Admin Portal 宿主机端口等），
-> **以本档为准**。若发现 start.sh 与本档不符，以 start.sh 为最终事实源并回头修正本档。
+> ⚠️ **重要**：`PROJECT.md` 是端口与依赖的权威索引；本表应与各服务 `start.sh` / `start-api.sh` / `start-web.sh` 的实际 `-p` 参数保持一致。发现冲突时先核对运行事实，再同步修正文档。
 
 **映射到宿主机的端口（从宿主机 localhost 可直达）**：
 
 | 服务 | 容器名 | 宿主机端口 | 容器内端口 | 启动脚本 |
 |------|--------|-----------|-----------|---------|
-| Identity | ruoyu-identity | 5002 | 5002 | 独立仓库 `start.sh` |
 | Admin Portal (API) | ruoyu-admin | 10901 | 5020 | `src/admin_portal/start.sh` |
 | User Portal Web (前端) | ruoyu-user-web | 8001 | 80 | `src/user_portal/start-web.sh` |
 | Teacher Portal Web (前端) | ruoyu-teacher-web | 8002 | 80 | `src/teacher_portal/start-web.sh` |
@@ -66,15 +63,17 @@
 
 | 服务 | 容器名 | 对外端口 | 启动脚本 |
 |------|--------|---------|---------|
+| Identity | ruoyu-identity | 5002 | 独立仓库 `start.sh` |
 | Student | ruoyu-student | 5005 | `src/services/ruoyu.student/start.sh` |
+| Mistake | ruoyu-mistake | 5007 | `src/services/ruoyu.mistake/start.sh` |
 | Homework | ruoyu-homework | 5009 | `src/services/ruoyu.homework/start.sh` |
 | DocLibrary | ruoyu-doclibrary | 5012 | `src/services/ruoyu.doclibrary/start.sh` |
+| doc-converter | doc-converter | 5050 | `src/foundation/doc-converter/start.sh` |
 
 **内部端口（无 -p 映射，只能通过容器名在 ruoyu-net 网络内访问）**：
 
 | 服务 | 容器名 | 容器内端口 | 协议 | 启动脚本 |
 |------|--------|-----------|------|---------|
-| Mistake | ruoyu-mistake | 5007 | HTTP（gRPC :5006 已下线） | `src/services/ruoyu.mistake/start.sh` |
 | QuestionBank | ruoyu-questionbank | 5007 | HTTP | `src/services/ruoyu.questionBank/start.sh` |
 | Vocabulary | ruoyu-vocabulary | 5008 | HTTP | `src/services/ruoyu.vocabulary/start.sh` |
 | User Portal API | ruoyu-user-api | 5003 | HTTP | `src/user_portal/start-api.sh` |
@@ -92,9 +91,9 @@
 | Grafana（可选） | ruoyu-grafana | 3000 | `script/env-script/05-grafana/start.sh` |
 | Consul | ruoyu-consul | 8500 | `script/env-script/06-consul/start.sh` |
 
-Student、DocLibrary 和 Homework 部署在局域网独立宿主机。仓库示例地址分别为 `http://192.168.100.10:5005`、`http://192.168.100.10:5012` 和 `http://192.168.100.10:5009`；执行检查时通过 `STUDENT_URL`、`DOCLIBRARY_URL`、`HOMEWORK_URL` 覆盖为实际地址。
+Identity、Student、Mistake、Homework、DocLibrary 和 doc-converter 可部署在局域网独立宿主机。仓库统一使用 `192.168.100.10` 作为假内网主机；执行检查时通过对应 URL 变量覆盖为实际地址。
 
-其余同机容器通过 `ruoyu-net` Docker 桥接网络互通，用容器名解析。
+仍在同一业务宿主机的 Portal 和未迁移服务可以继续通过 `ruoyu-net` Docker 桥接网络互通，用容器名解析。
 
 ### 1.3 数据库对应表
 
@@ -129,7 +128,7 @@ Student、DocLibrary 和 Homework 部署在局域网独立宿主机。仓库示�
    - Mistake 原 gRPC :5006 → HTTP :5007（端口变了）
    - Homework 原 gRPC :5008 → HTTP :5009（端口变了）
 
-6. **Mistake 与 QuestionBank 端口冲突**：两者容器内都监听 5007。mistake 通过 `-p ${Port}:5007` 映射到 host 端口（默认 5007），QuestionBank 无 `-p` 映射，容器间通过容器名访问不冲突（`ruoyu-mistake:5007` vs `ruoyu-questionbank:5007`）。
+6. **Mistake 与 QuestionBank 端口冲突**：两者容器内都监听 5007。Mistake 已发布 host 端口 5007；未来在同一宿主机部署 QuestionBank 时，必须为 QuestionBank 分配不同的 host 端口或部署到其他主机，并同步更新 Consul。
 
 7. **Mistake start.sh 端口配置**：`src/services/ruoyu.mistake/start.sh` 已于 2026-07-18 移除 `Endpoints__Grpc` 和 `Endpoints__Http` 环境变量。HTTP 监听端口固定为 5007（`Program.cs` 硬编码），host 端口映射通过 `Port` 变量控制（`-p ${Port}:5007`）。
 
@@ -275,16 +274,16 @@ for port in 5002 8500 9200 8333 10901 8001 8002 8003; do
   curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://localhost:$port/ 2>/dev/null || echo "unreachable"
 done
 
-# Identity JWKS 端点（BFF 认证依赖）
-curl -s http://localhost:5002/.well-known/openid-configuration | head -c 300
+# Identity JWKS 端点（BFF 认证依赖；仓库地址仅为示例）
+IDENTITY_URL="${IDENTITY_URL:-http://192.168.100.10:5002}"
+curl -s "${IDENTITY_URL%/}/.well-known/openid-configuration" | head -c 300
 ```
 
-**内部服务的健康检查（同机服务通过 Docker 网络，Student、Homework 和 DocLibrary 通过局域网地址访问）**：
+**服务健康检查（同机服务通过 Docker 网络，独立宿主机服务通过局域网地址访问）**：
 
 ```bash
 # 方法 1：docker exec 进入容器内 curl
-for svc in ruoyu-mistake:5007 \
-           ruoyu-questionbank:5007 ruoyu-vocabulary:5008 \
+for svc in ruoyu-questionbank:5007 ruoyu-vocabulary:5008 \
            ruoyu-user-api:5003 ruoyu-teacher-api:5004 ruoyu-assistant-api:5021; do
   name="${svc%%:*}"
   port="${svc##*:}"
@@ -293,8 +292,14 @@ for svc in ruoyu-mistake:5007 \
 done
 
 # 以下服务已部署到独立宿主机；仓库地址仅为示例，执行时覆盖对应变量
+IDENTITY_URL="${IDENTITY_URL:-http://192.168.100.10:5002}"
+curl -fsS "${IDENTITY_URL%/}/health"
+
 STUDENT_URL="${STUDENT_URL:-http://192.168.100.10:5005}"
 curl -fsS "${STUDENT_URL%/}/health"
+
+MISTAKE_URL="${MISTAKE_URL:-http://192.168.100.10:5007}"
+curl -fsS "${MISTAKE_URL%/}/"
 
 HOMEWORK_URL="${HOMEWORK_URL:-http://192.168.100.10:5009}"
 curl -fsS "${HOMEWORK_URL%/}/"
@@ -302,12 +307,15 @@ curl -fsS "${HOMEWORK_URL%/}/"
 DOCLIBRARY_URL="${DOCLIBRARY_URL:-http://192.168.100.10:5012}"
 curl -fsS "${DOCLIBRARY_URL%/}/health"
 
+DOC_CONVERTER_URL="${DOC_CONVERTER_URL:-http://192.168.100.10:5050}"
+curl -fsS "${DOC_CONVERTER_URL%/}/health"
+
 ```
 
 **Consul 共享配置检查**：
 
 ```bash
-# 当前应用读取 Consul KV，不依赖 Catalog 注册；检查 Student、Homework 和 DocLibrary 实际地址
+# 当前应用读取 Consul KV，不依赖 Catalog 注册；检查所有跨主机服务的实际地址
 curl -s -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" \
   "http://localhost:8500/v1/kv/config/ruoyu/service-endpoints.json?raw" \
   | python3 -m json.tool

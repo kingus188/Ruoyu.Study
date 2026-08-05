@@ -51,7 +51,7 @@ sudo lsof -i :<port>   # Linux
 sudo netstat -tlnp | grep <port>
 ```
 
-**注意**：Mistake 和 QuestionBank 都用 5007，但都无 `-p` 映射，不冲突。如果你手动加了 `-p 5007:5007` 就会冲突。
+**注意**：Mistake 已发布 host 端口 5007。未来在同一宿主机部署同样监听 5007 的 QuestionBank 时，必须为 QuestionBank 分配其他 host 端口或使用其他主机。
 
 ---
 
@@ -75,10 +75,19 @@ docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \
   -s -o /dev/null -w "%{http_code}" http://<container-b>:<port>/
 ```
 
-**常见原因**：
+**同机 Docker 网络的常见原因**：
 - 容器未加入 `ruoyu-net` 网络
 - 容器名拼写错误
 - 目标端口不对（参见端口映射表）
+
+跨主机服务不能使用 Docker 容器名。应从调用方宿主机和调用方容器分别检查 Consul 中的局域网地址：
+
+```bash
+curl -fsS http://192.168.100.10:<host-port>/health
+docker exec <caller> sh -c 'cat /app/data/consul/cache.json'
+```
+
+`192.168.100.10` 只是仓库示例，执行时替换为实际地址。
 
 ### 2.2 宿主机无法访问端口
 
@@ -271,6 +280,16 @@ docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \
   -s -o /dev/null -w "%{http_code}" http://<target>:<port>/
 ```
 
+目标位于其他宿主机时，不要附加 `--network ruoyu-net`，直接访问其局域网 host 端口。
+
+### 5.4 前端 Nginx 在 API 容器重建后返回 502
+
+**现象**：API 的 host 端口直连正常，公网 `/api/` 返回 502，Loki 中没有对应 API 请求。
+
+**根因**：前端 Nginx 在启动时解析了 Docker 上游容器名；API 容器重建后 IP 改变，Nginx 仍缓存旧地址。
+
+**修复**：确认新 API 健康后重启对应前端容器，让 Nginx 重新解析上游。User、Teacher、Assistant Portal 均适用。若前端直接代理局域网 API，应在部署目录的 Nginx 配置中使用实际 host 地址。
+
 ---
 
 ## 六、Consul 问题
@@ -294,7 +313,7 @@ grep -i "seed_kv" /mnt/data1/Ruoyu.Study/script/env-script/06-consul/start.sh
 
 **现象**：`curl http://localhost:8500/v1/catalog/services` 返回 `{}`。
 
-**结论**：**正常现象**，不是故障。各微服务仅用 Consul 作 KV 配置源，未启用服务注册。
+**结论**：调用链从 KV 获取地址，不依赖 Catalog；部分服务可能注册实例。Catalog 为空本身不能证明故障，应检查 live KV、目标 host 端口和调用方本地缓存。
 
 ---
 
@@ -348,8 +367,8 @@ npm config set registry https://registry.npmmirror.com
 1. **看容器状态**：`docker ps -a --filter "name=ruoyu-"`
 2. **看容器日志**：`docker logs --tail 50 <container>`
 3. **看环境变量**：`docker exec <container> env | grep -iE "url|service|connection"`
-4. **看数据库**：`docker exec ruoyu-postgres psql -U postgres -l`（列数据库）
-5. **看网络**：`docker network inspect ruoyu-net`
+4. **看数据库**：在 PostgreSQL 宿主机执行 `docker exec ruoyu-postgres psql -U postgres -l`，或从调用方使用 `psql -h <postgres-host> -p 5432`
+5. **看网络**：同机容器检查 `docker network inspect ruoyu-net`；跨主机服务检查 Consul 地址、host 端口和防火墙
 6. **看 Consul KV**：`curl -s http://localhost:8500/v1/kv/config/ruoyu?recurse=true | python3 -m json.tool`
 7. **跑测试脚本**：`bash docs/deploy-test/scripts/run-all-tests.sh`
 

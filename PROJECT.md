@@ -13,7 +13,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 子项目 | 目录 | 职责 | 协议/端口 | 数据库 | 入口文件 |
 |--------|------|------|-----------|--------|----------|
 | Student | `src/services/ruoyu.student` | 学生档案、账户映射、开放学科、图片上传与指纹去重、图片分类（错题/作业）、上传记录生命周期管理 | HTTP :5005 | PostgreSQL `ruoyu_study_student` | `src/services/ruoyu.student/src/Host/Program.cs` |
-| Mistake | `src/services/ruoyu.mistake` | 错题轮询采集、VL 视觉语言分析（SiliconFlow Qwen3-VL）、错题提交与审核、错题条目 CRUD、练习追踪（举一反三）、审核工作流、处理日志 | gRPC :5006 | PostgreSQL `ruoyu_study_mistake` | `src/services/ruoyu.mistake/src/Host/Program.cs` |
+| Mistake | `src/services/ruoyu.mistake` | 错题轮询采集、OpenAI 兼容 VL 视觉语言分析、错题提交与审核、错题条目 CRUD、练习追踪（举一反三）、审核工作流、处理日志 | HTTP :5007 | PostgreSQL `ruoyu_study_mistake` | `src/services/ruoyu.mistake/src/Host/Program.cs` |
 | Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志、周期性打卡（纯 HTTP 服务，gRPC 已移除） | HTTP :5009 | PostgreSQL `ruoyu_study_homework` | `src/services/ruoyu.homework/src/Host/Program.cs` |
 | QuestionBank | `src/services/ruoyu.questionBank` | 题目管理、知识点管理（层级结构）、题目-知识点关联；含 Vue 3 管理前端（`src/services/ruoyu.questionBank/frontend/`，与后端同目录，部署时单 docker 集成） | HTTP :5007（API + WebUI） | PostgreSQL `ruoyu_study_questionbank` | `src/services/ruoyu.questionBank/src/Host/Program.cs` |
 | Vocabulary | `src/services/ruoyu.vocabulary` | 词汇管理、词汇书管理、词义管理；含自托管 Vue 管理端和 Identity 管理员认证 | HTTP :5008（API + WebUI） | PostgreSQL `ruoyu_study_vocabulary` | `src/services/ruoyu.vocabulary/src/Host/Program.cs` |
@@ -91,7 +91,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
                         │          │   │  Mistake → SeaweedFS（图片迁移/读取）
                         │          │   │  Mistake → VL Provider（视觉语言分析）
                         │          │   │
-                        │          │   └──► VL Provider (SiliconFlow Qwen3-VL)
+                        │          │   └──► OpenAI-compatible VL Provider
                         │          │
                         │          ▼
                         │   ┌──────────────┐
@@ -123,16 +123,16 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 - Student → SeaweedFS (S3)：图片上传/读取
 - 所有 Portal → Identity：认证校验（User Portal、Teacher Portal 已在 Phase 1 迁移到 HTTP `POST /api/auth/token`；Admin Portal 用 HTTP :5002 代理）
 - User Portal → Student HTTP：图片暂存上传（StageImage）、获取预签名 URL（GetPresignedUrl）、上传记录管理
-- User Portal → Mistake gRPC：获取预签名 URL（GetPresignedUrl）、错题列表
+- User Portal → Mistake HTTP：获取预签名 URL（GetPresignedUrl）、错题列表
 - Teacher Portal → Student HTTP：获取预签名 URL（GetPresignedUrl）
-- Teacher Portal → Mistake gRPC：获取预签名 URL（GetPresignedUrl）、错题审核（ReviewMistakeItem）
+- Teacher Portal → Mistake HTTP：获取预签名 URL（GetPresignedUrl）、错题审核（ReviewMistakeItem）
 - Admin Portal → Student HTTP：学生管理、上传记录管理、图片预签名 URL（GetPresignedUrl）
-- Admin Portal → Mistake gRPC：错题管理、VL 分析手动触发、图片预签名 URL（GetPresignedUrl）
+- Admin Portal → Mistake HTTP：错题管理、VL 分析手动触发、图片预签名 URL（GetPresignedUrl）
 - Admin Portal → IOssService：审计浏览（ListObjects）、僵尸清理（Delete）、迁移辅助（CopyObject），权限降级为只读+有限写
 - Admin Portal → Identity HTTP / Teacher Portal HTTP：代理调用
 - Assistant Portal → Identity HTTP：认证 + Identity 回调（POST /api/auth/callback 返回 `roles: ["assistant"]`）
 - Assistant Portal → Teacher Portal HTTP：助教-教师身份互斥校验（GET /api/auth/check-teacher）
-- Assistant Portal → Mistake gRPC / DocLibrary HTTP / QuestionBank HTTP：业务 BFF 代理（规划）
+- Assistant Portal → Mistake HTTP / DocLibrary HTTP / QuestionBank HTTP：业务 BFF 代理（规划）
 - Vocabulary → Identity HTTP/OIDC：管理员登录代理（POST /api/auth/token）和 JWT discovery/JWKS 校验
 - DocLibrary → Identity HTTP/OIDC：管理员密码登录、Token刷新/撤销、OIDC discovery/JWKS 校验
 - DocLibrary → OpenSearch：全文检索（精确搜索 + 块索引）
@@ -159,7 +159,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 5004 | Teacher Portal API | HTTP | 对外 |
 | 5007 | QuestionBank | HTTP | 内部 |
 | 5005 | Student | HTTP | 内部（host 映射，地址由 Consul 配置） |
-| 5006 | Mistake | gRPC | 内部 |
+| 5007 | Mistake | HTTP | 内部（host 映射，地址由 Consul 配置） |
 | 5009 | Homework | HTTP | 内部 |
 | 5012 | DocLibrary API / Admin | HTTP | 内部 |
 | 5020 | Admin Portal API | HTTP | 对外 |
@@ -185,27 +185,27 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 |--------|----------|------|------|--------------|
 | User Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移） |
 | User Portal API | Student (Learning) | HTTP | 5005 | StageImage, GetPresignedUrl, 上传记录管理 |
-| User Portal API | Mistake | gRPC | 5006 | GetPresignedUrl, GetMistakeItemList, DeleteMistakeItem |
+| User Portal API | Mistake | HTTP | 5007 | GetPresignedUrl, GetMistakeItemList, DeleteMistakeItem |
 | User Portal API | Teacher Portal | HTTP | 5004 | 教师身份检查 |
 | Teacher Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token，Phase 1 已从 gRPC 迁移）、用户搜索 |
 | Teacher Portal API | Student (Learning) | HTTP | 5005 | GetPresignedUrl |
 | Teacher Portal API | Student (Management) | HTTP | 5005 | GetStudentsByIdentityAccountId, SetDefaultStudent |
-| Teacher Portal API | Mistake | gRPC | 5006 | GetPresignedUrl, ReviewMistakeItem, GetPendingReviewUploads, GetMistakeItemsByUpload, GetMistakeItemList, AddMistakeItem, CompleteUploadReview, DeleteMistakeItem |
+| Teacher Portal API | Mistake | HTTP | 5007 | GetPresignedUrl, ReviewMistakeItem, GetPendingReviewUploads, GetMistakeItemsByUpload, GetMistakeItemList, AddMistakeItem, CompleteUploadReview, DeleteMistakeItem |
 | Admin Portal API | Identity | HTTP | 5002 | 认证代理、批量查询账户 |
 | Admin Portal API | Student (Learning) | HTTP | 5005 | GetPresignedUrl, GetAllUploadRecords, GetUploadRecord, RotateUploadImage, RemoveImageFromRecord, DeleteUploadRecordAfterReview, ResetUploadRecordStatus |
 | Admin Portal API | Student (Learning) | HTTP | 5005 | 学生管理: ListStudents, GetStudent, CreateStudent, UpdateStudent, DeleteStudent, GetIdentityAccountsByStudentId, LinkIdentityAccountToStudent, UnlinkIdentityAccountFromStudent, GetStudentOpenSubjects, SetStudentOpenSubjects, GetAvailableSubjects |
-| Admin Portal API | Mistake | gRPC | 5006 | GetPresignedUrl, GetMistakeItemList, GetMistakeItem, GetMistakeItemsByUpload, UpdateMistakeItem, SubmitMistakeUpload, AnalyzeUploadRecord |
+| Admin Portal API | Mistake | HTTP | 5007 | GetPresignedUrl, GetMistakeItemList, GetMistakeItem, GetMistakeItemsByUpload, UpdateMistakeItem, SubmitMistakeUpload, AnalyzeUploadRecord |
 | Admin Portal API | Teacher Portal | HTTP | 5004 | 教师端代理 |
 | Admin Portal API | SeaweedFS | S3 API (IOssService) | 8333 | 审计浏览(ListObjects)、僵尸清理(Delete)、迁移辅助(CopyObject)，权限只读+有限写 |
 | Assistant Portal API | Identity | HTTP | 5002 | 认证（POST /api/auth/token）+ Identity 回调（POST /api/auth/callback） |
-| Assistant Portal API | Mistake | gRPC | 5006 | 错题上传/审核/查询（规划） |
+| Assistant Portal API | Mistake | HTTP | 5007 | 错题上传/审核/查询（规划） |
 | Assistant Portal API | DocLibrary | HTTP | 5012 | 文档上传/解析（规划） |
 | Assistant Portal API | QuestionBank | HTTP | 5007 | 题库管理（规划） |
 | Assistant Portal API | Teacher Portal | HTTP | 5004 | 助教-教师身份互斥校验（GET /api/auth/check-teacher） |
 | Student | SeaweedFS | S3 API | 8333 | 图片上传/读取 |
 | Mistake | Student (Learning) | HTTP | 5005 | GetProcessingUploadRecords（轮询采集）, RemoveProcessedImages（移除已处理图片）, CreateReturnedUploadRecord（退回记录） |
 | Mistake | SeaweedFS | S3 API | 8333 | 图片迁移（uploads/→mistakes/）、图片读取（缩略图生成） |
-| Mistake | VL Provider | HTTP | — | 视觉语言图片分析（SiliconFlow Qwen3-VL） |
+| Mistake | VL Provider | HTTP | — | OpenAI 兼容视觉语言图片分析 |
 | QuestionBank | SeaweedFS | S3 API | 8333 | 题目图片存储 |
 | Vocabulary | Identity | HTTP/OIDC | 5002 | 管理员登录代理、OIDC discovery/JWKS、Identity JWT 校验 |
 | DocLibrary | Identity | HTTP/OIDC | 5002 | 管理员登录、Token刷新/撤销、OIDC discovery/JWKS |
@@ -232,7 +232,7 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 
 ## 部署概览
 
-服务均通过 Docker 容器部署。Student、Identity、Homework、DocLibrary 与基础设施可位于局域网独立宿主机，调用方通过 Consul KV 中的局域网地址和 host 映射端口访问；仍在同一宿主机的服务可以继续通过 `ruoyu-net` 和容器名通信。
+服务均通过 Docker 容器部署。Student、Mistake、Identity、Homework、DocLibrary 与基础设施可位于局域网独立宿主机，调用方通过 Consul KV 中的局域网地址和 host 映射端口访问；仍在同一宿主机的服务可以继续通过 `ruoyu-net` 和容器名通信。
 
 部署脚本组织在 `script/` 目录下：
 - `script/env-script/` — 基础设施启动（PostgreSQL、Redis、SeaweedFS、OpenSearch、Loki、Grafana、Consul、Jenkins），Loki 部署说明见 `script/env-script/04-loki/Configuration.md`

@@ -172,10 +172,12 @@
 
 | 端点 | 预期 |
 |------|------|
-| `GET http://ruoyu-mistake:5007/` | 200，`"Mistake WebAPI host is running."` |
+| `GET ${MISTAKE_URL}/` | 200，`"Mistake WebAPI host is running."` |
 | `GET http://localhost:10901/api/admin/mistakes` (带 cookie) | 200，`{"items":[],...}` |
 
 **当前状态**：本次仅完成服务存活冒烟。完整流程需准备测试数据，参考 `tests/integration/e2e/01-manual-assignment.md`：
+
+`MISTAKE_URL` 默认示例值为 `http://192.168.100.10:5007`，执行时必须覆盖为实际局域网地址。
 
 1. 学生上传图片 → User Portal → Student 服务
 2. Admin Portal 分配错题 → Mistake 服务
@@ -293,7 +295,7 @@
 
 | 项目 | 内容 |
 |------|------|
-| 请求 | `GET http://localhost:9200/_cat/indices?v` |
+| 请求 | `GET ${OPENSEARCH_URL}/_cat/indices?v` |
 | 预期 | HTTP 200，返回索引列表文本 |
 | 断言 | 至少存在一个 doclibrary 相关索引（或返回空列表但无错误） |
 
@@ -302,7 +304,7 @@
 | 项目 | 内容 |
 |------|------|
 | 前置 | doc-converter 容器已启动（`rebuild-and-test.sh` Phase 3.2） |
-| 请求 | `GET http://localhost:5050/health` |
+| 请求 | `GET ${DOC_CONVERTER_URL}/health` |
 | 预期 | HTTP 200，JSON 包含 `"status":"ok"` 和 `"libreoffice":"available"` |
 | 断言 | `status` = `ok`；`libreoffice` = `available` |
 | 失败排查 | LibreOffice 未安装 → 检查 Dockerfile 是否包含 `libreoffice-writer/impress/calc` |
@@ -313,11 +315,13 @@
 |------|------|
 | 前置 | Consul 已启动，`service-endpoints.json` 已注入 KV |
 | 请求 | `GET http://localhost:8500/v1/kv/config/ruoyu/service-endpoints.json?raw` (带 X-Consul-Token) |
-| 预期 | JSON 中包含 `FileConversion.Url = http://doc-converter:5050` |
-| 断言 | `FileConversion.Url` 非空且指向 `doc-converter` 容器 |
-| 失败排查 | 空 → Consul start.sh 未重新注入 KV（需重启 Consul 或手动 curl PUT） |
+| 预期 | JSON 中包含 `FileConversionService.Url = http://192.168.100.10:5050`（仓库示例） |
+| 断言 | `FileConversionService.Url` 非空且为 DocLibrary 可达的 host 地址 |
+| 失败排查 | seed 与 live KV 不一致 → 显式更新 live KV；仅重启 Consul不会覆盖已有值 |
 
 **架构说明**：DocLibrary 启动时通过 `AddRuoyuConsulConfiguration` 从 Consul KV 读取 `FileConversionService:Url`，覆盖 `appsettings.json` 的默认值。这样 doc-converter 的地址由 Consul 集中管理，部署时可灵活调整。
+
+`OPENSEARCH_URL` 与 `DOC_CONVERTER_URL` 的仓库示例分别为 `http://192.168.100.10:9200` 和 `http://192.168.100.10:5050`，执行时必须覆盖为实际地址。
 
 ---
 

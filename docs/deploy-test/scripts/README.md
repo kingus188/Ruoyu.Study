@@ -36,8 +36,20 @@ bash ../QuantumZhou.Identity/start.sh &
 bash src/admin_portal/start.sh &
 
 # 只跑测试（不重建镜像，适用于已部署环境）
+export IDENTITY_URL=http://<service-host>:5002
+export STUDENT_URL=http://<service-host>:5005
+export MISTAKE_URL=http://<service-host>:5007
+export HOMEWORK_URL=http://<service-host>:5009
+export DOCLIBRARY_URL=http://<service-host>:5012
+export DOC_CONVERTER_URL=http://<service-host>:5050
+export OPENSEARCH_URL=http://<service-host>:9200
+export SEAWEEDFS_S3_URL=http://<service-host>:8333
+export TEACHER_CALLBACK_URL=http://<portal-host>:5004/api/auth/callback
+export ASSISTANT_CALLBACK_URL=http://<portal-host>:5021/api/auth/callback
 bash docs/deploy-test/scripts/run-all-tests.sh
 ```
+
+`run-all-tests.sh` 中的 `192.168.100.10` 只是仓库示例。混合宿主机部署必须显式设置以上变量；同一变量可以分别指向不同主机。
 
 ## 脚本清单
 
@@ -124,7 +136,7 @@ ssh <user>@<ip> "cd /mnt/data1/Ruoyu.Study && git pull && bash docs/deploy-test/
 ## 注意事项
 
 - 脚本假设容器名遵循 `ruoyu-<service>` 命名约定（见各 start.sh）
-- 脚本假设 Docker 网络 `ruoyu-net` 已存在（由 start.sh 自动创建）
+- 仍以容器名访问的 Portal/未迁移服务要求 `ruoyu-net` 已存在；局域网独立宿主机服务通过上述 URL 变量访问
 - 脚本用 `curlimages/curl:8.12.0` 镜像测试内部服务（首次会自动拉取）
 - `rebuild-and-test.sh` 直接调用 `00-all.build.sh`（要求当前用户在 `docker` 用户组中，无需 sudo）
 - 基础设施容器（PostgreSQL/Consul/OpenSearch/SeaweedFS）需要**提前手动启动**，`rebuild-and-test.sh` 不会自动启动它们

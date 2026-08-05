@@ -48,10 +48,10 @@ docker build -f frontend/Dockerfile -t ruoyu.assistant-web:20260704 .
 |--------|------|------|
 | `ConnectionStrings__Default` | PostgreSQL 连接串（dev 兜底，生产由 Consul `PostgreSql:*` + `Database:Name` 合成） | `Host=ruoyu-postgres;Database=ruoyu_study_assistant;...` |
 | `Database__Name` | 数据库名（与 Consul 共享配置合成连接串） | `ruoyu_study_assistant` |
-| `IdentityService__Authority` | Identity 服务地址 | `http://ruoyu-identity:5002` |
+| `IdentityService__Authority` | Identity 服务地址（实际由 Consul提供） | `http://192.168.100.10:5002`（仓库假内网示例） |
 | `IdentityService__AppId` | Assistant Portal 在 Identity 注册的 AppId | （部署时获取） |
 | `IdentityService__AppSecret` | Assistant Portal 在 Identity 注册的 AppSecret | （部署时获取） |
-| `MistakeService__Url` | Mistake 服务地址 | `http://ruoyu-mistake:5007` |
+| `MistakeService__Url` | Mistake 服务地址（实际由 Consul提供） | `http://192.168.100.10:5007`（仓库假内网示例） |
 | `StudentService__Url` | Student 服务地址 | `http://192.168.100.10:5005`（示例内网地址） |
 | `DocLibraryService__Url` | DocLibrary 服务地址 | `http://ruoyu-doclibrary:5012` |
 | `QuestionBankService__Url` | QuestionBank 服务地址 | `http://ruoyu-questionbank:5007` |
@@ -110,7 +110,7 @@ CI Smoke Test 不仅验证 `/health` 端点，还完成以下联调验证：
 
 sms-login 要求 JWT 中包含 `assistant` 角色，该角色由 Identity 通过回调机制注入。因此 Smoke Test 在深度2 之前必须完成以下前置步骤：
 
-1. **注册回调 URL**：`POST {Identity}/api/auth/callback/register`，注册 `http://ruoyu-assistant-api:5021/api/auth/callback`（TTL=-1 永不过期，幂等可重复执行）
+1. **注册回调 URL**：`POST {Identity}/api/auth/callback/register`，注册 Identity 容器可达的 Assistant API host 地址；仓库假内网示例为 `http://192.168.100.20:5021/api/auth/callback`（TTL=-1 永不过期，幂等可重复执行）
 2. **Identity Admin 登录**：`POST {Identity}/api/admin/session/login`，获取 Admin Cookie
 3. **创建/查找助教 Identity 账户**：`POST {Identity}/api/admin/users/phone`（phone=13800003333），失败时通过 Gateway API 搜索已存在账户
 4. **注册助教**：`POST {AssistantPortal}/api/admin/assistants/by-user`，Header `X-Admin-Key: ci-admin-key-2026`，Body `{userId, phone, subjects:[1], username}`（200/400 均视为成功，幂等）
@@ -132,7 +132,7 @@ POST /api/auth/callback/register
 {
   "appId": "<Assistant Portal AppId>",
   "appSecret": "<Assistant Portal AppSecret>",
-  "callbackUrl": "http://ruoyu-assistant:5021/api/auth/callback"
+  "callbackUrl": "http://192.168.100.20:5021/api/auth/callback"
 }
 ```
 

@@ -5,7 +5,7 @@
 ## 状态
 
 - **决策状态**：已接受（Accepted）— 2026-07-11
-- **实施状态**：进行中（Identity 已验证通过；`DocLibrary` / `Homework` / `Mistake` 正在切换到 `Ruoyu.Study.Consul.Shared`）
+- **实施状态**：已实施（Identity 使用独立 Loader；Ruoyu.Study 服务通过 `Ruoyu.Study.Consul.Shared` 读取共享 KV）
 - **负责人**：待分配
 
 ## 1. 背景与问题
@@ -234,8 +234,15 @@ consul/
 | 命名空间固定 | `config/ruoyu/` 为全局前缀，避免未来与其他项目混用 | `config/ruoyu/...` |
 | 单层共享 | 所有共享配置统一落在 `config/ruoyu/`，不再拆层，也不再按环境加目录 | `config/ruoyu/shared.json` |
 | 文件名有语义 | 一个文件一个主题，不混合 | `shared.json` / `service-endpoints.json` |
-| Value 格式 | JSON 字符串，且根对象直接使用真实配置键 | `{"Loki":{"Uri":"http://ruoyu-loki:3100"}}` |
+| Value 格式 | JSON 字符串，且根对象直接使用真实配置键 | `{"Loki":{"Uri":"http://192.168.100.10:3100"}}` |
 | 注释字段保留字 | `__comment` 只用于人工说明，消费者必须忽略 | `{"__comment":"Shared PostgreSQL and Loki settings"}` |
+
+### 5.3 Seed 文件与 live KV
+
+- `script/env-script/06-consul/config/kv/*.json` 是新环境初始化模板，不是每次启动时强制覆盖 live KV 的同步源。
+- `start.sh` 使用 Consul `cas=0` 写入，只会创建不存在的 key。修改 seed 文件并重启 Consul，不会更新已经存在的值。
+- 已有环境调整地址时，必须同时更新服务器上的 seed 文件和 Consul live KV；随后重启依赖该配置的服务，使其重新加载配置。
+- 仓库模板统一使用 `192.168.100.10` 作为假内网主机。部署人员必须替换成各调用方实际可达的地址，不得把仓库示例直接用于生产。
 
 ## 6. 服务注册规范
 
@@ -270,15 +277,14 @@ consul/
 > **当前阶段范围**：
 > - `Identity` 已落地自研 HTTP KV Loader，按 `config/ruoyu/*` 单层共享路径拉取并合并到 `IConfiguration`
 > - `ruoyu.common` 新增独立共享项目 `Ruoyu.Study.Consul.Shared`，统一承载 KV Loader、缓存回退、配置优先级合并与 Steeltoe Discovery 注册
-> - `DocLibrary`、`Homework`、`Mistake` 作为首批复用方，直接在各自 `Host` 项目引用共享 Consul 项目
+> - `Student`、`DocLibrary`、`Homework`、`Mistake` 与各 Portal 直接引用共享 Consul 项目
 > - 服务注册仍使用 `Steeltoe.Discovery.Consul 4.2.0`
 > - `Identity` 不引用该共享项目，继续保留本地实现，避免未来拆仓时反向依赖 `ruoyu.common`
-> - 其余服务暂未接入 KV Loader，后续按同一约定扩展
 > - `Identity` 不再保留 `Consul:Mode` / `CONSUL_MODE` 开关，部署侧固定接入 Consul
 
 ### 7.2 `Program.cs` 最小集成模板
 
-> **当前阶段**：`Identity` 已完成 KV 配置加载；`DocLibrary`、`Homework`、`Mistake` 通过 `Ruoyu.Study.Consul.Shared` 复用同一套启动接入代码。下面给出共享模板。
+> **当前阶段**：`Identity` 已完成 KV 配置加载；Ruoyu.Study 服务通过 `Ruoyu.Study.Consul.Shared` 复用同一套启动接入代码。下面给出共享模板。
 
 ```csharp
 using Steeltoe.Discovery.Consul;
@@ -352,7 +358,7 @@ start-api.sh
 
 ```
 start.sh
-├── -e CONSUL_HTTP_ADDR=host.docker.internal:8500   ← 新：配置中心地址
+├── -e CONSUL_HTTP_ADDR=192.168.100.10:8500         ← 配置中心局域网示例地址
 ├── -e CONSUL_TOKEN=xxx                             ← 新：Consul ACL token
 ├── -e ASPNETCORE_ENVIRONMENT=Production            ← 已有（业务环境）
 │

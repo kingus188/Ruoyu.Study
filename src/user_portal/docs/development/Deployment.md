@@ -38,13 +38,13 @@
 ```json
 {
   "IdentityService": {
-    "Authority": "http://ruoyu-identity:5002"
+    "Authority": "http://192.168.100.10:5002"
   },
   "StudentService": {
     "Url": "http://192.168.100.10:5005"
   },
   "MistakeService": {
-    "Url": "http://ruoyu-mistake:5007"
+    "Url": "http://192.168.100.10:5007"
   },
   "TeacherPortal": {
     "Url": "http://ruoyu-teacher-portal-api:5004",
@@ -52,6 +52,8 @@
   }
 }
 ```
+
+`192.168.100.10` 是仓库假内网示例。Identity、Student 和 Mistake 的实际地址来自 Consul，部署时必须同时维护 seed/live KV，并在地址变化后重启 User Portal API。
 
 `192.168.100.10` 是仓库示例内网地址。Student 跨主机部署时，应在 Consul live KV 中改为实际可达地址并重启 User Portal API；只修改 seed JSON 不会覆盖已有 KV。
 

@@ -38,9 +38,9 @@ Teacher Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 
 
 | 依赖服务 | 地址 | 协议 |
 |----------|------|------|
-| Identity 服务 | `http://ruoyu-identity:5002` | HTTP |
+| Identity 服务 | `http://192.168.100.10:5002`（仓库假内网示例） | HTTP |
 | Student 服务 | `http://192.168.100.10:5005`（示例内网地址） | HTTP |
-| Mistake 服务 | `http://ruoyu-mistake:5007` | HTTP |
+| Mistake 服务 | `http://192.168.100.10:5007`（仓库假内网示例） | HTTP |
 
 Student 地址来自 Consul `StudentService:Url`。跨主机迁移时需要同时更新 seed/live KV，并重启 Teacher Portal API 才会加载新值。
 
@@ -81,9 +81,9 @@ CI Smoke Test 不仅验证 `/health` 端点，还完成以下联调验证：
 
 深度2之前必须完成回调 URL 注册，否则 `sms-login` 会返回 `教师权限验证失败`：
 
-- 端点：`POST http://ruoyu-identity:5002/api/auth/callback/register`
+- 端点：`POST http://192.168.100.10:5002/api/auth/callback/register`（仓库假内网示例）
 - 请求头：`X-Admin-AppId` / `X-Admin-AppSecret`（从 Jenkins Credentials 读取）
-- 请求体：`{"callbackUrl":"http://ruoyu-teacher-api:5004/api/auth/callback","ttlSeconds":-1}`
+- 请求体：`{"callbackUrl":"http://192.168.100.20:5004/api/auth/callback","ttlSeconds":-1}`（仓库假内网示例；部署时替换为 Identity 容器可达的 Teacher API host 地址）
 - 行为：幂等，TTL=-1 永不过期；Identity 重启后内存中的回调注册会丢失，因此每次 Smoke Test 都需重新注册
 - 目的：Identity 签发 JWT 时通过回调注入 `teacher` 角色（由 `PortalSsoControllerBase` 基类提供）
 

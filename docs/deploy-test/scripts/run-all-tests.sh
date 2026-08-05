@@ -28,12 +28,22 @@ set +e  # 不立即退出，让所有测试都跑完
 REPORT_FILE="/mnt/data1/deployment-report.md"
 NO_REPORT=false
 if [ "$1" = "--no-report" ]; then NO_REPORT=true; fi
+IDENTITY_URL="${IDENTITY_URL:-http://192.168.100.10:5002}"
+IDENTITY_URL="${IDENTITY_URL%/}"
 STUDENT_URL="${STUDENT_URL:-http://192.168.100.10:5005}"
 STUDENT_URL="${STUDENT_URL%/}"
+MISTAKE_URL="${MISTAKE_URL:-http://192.168.100.10:5007}"
+MISTAKE_URL="${MISTAKE_URL%/}"
 HOMEWORK_URL="${HOMEWORK_URL:-http://192.168.100.10:5009}"
 HOMEWORK_URL="${HOMEWORK_URL%/}"
 DOCLIBRARY_URL="${DOCLIBRARY_URL:-http://192.168.100.10:5012}"
 DOCLIBRARY_URL="${DOCLIBRARY_URL%/}"
+DOC_CONVERTER_URL="${DOC_CONVERTER_URL:-http://192.168.100.10:5050}"
+DOC_CONVERTER_URL="${DOC_CONVERTER_URL%/}"
+OPENSEARCH_URL="${OPENSEARCH_URL:-http://192.168.100.10:9200}"
+OPENSEARCH_URL="${OPENSEARCH_URL%/}"
+SEAWEEDFS_S3_URL="${SEAWEEDFS_S3_URL:-http://192.168.100.10:8333}"
+SEAWEEDFS_S3_URL="${SEAWEEDFS_S3_URL%/}"
 
 # 测试结果收集
 PASS_COUNT=0
@@ -99,7 +109,7 @@ echo ""
 # ---------- Section C: Identity OIDC discovery ----------
 echo "### C. Identity OIDC Discovery"
 echo ""
-DISC=$(curl -s --max-time 5 http://localhost:5002/.well-known/openid-configuration 2>/dev/null | head -c 200)
+DISC=$(curl -s --max-time 5 "$IDENTITY_URL/.well-known/openid-configuration" 2>/dev/null | head -c 200)
 if [ -n "$DISC" ] && echo "$DISC" | grep -q "issuer"; then
     echo "  OK: $DISC"
     record_result "C. OIDC discovery" "PASS" "Discovery document present"
@@ -110,13 +120,11 @@ fi
 echo ""
 
 # ---------- Section D: Internal service health ----------
-echo "### D. Internal Service Health (ruoyu-net + LAN Student/Homework)"
+echo "### D. Service Health (ruoyu-net + LAN services)"
 echo ""
 INTERNAL_PASS=true
-for svc in "ruoyu-mistake:5007" \
-           "ruoyu-questionbank:5007" "ruoyu-vocabulary:5008" \
-           "ruoyu-user-api:5003" "ruoyu-teacher-api:5004" "ruoyu-assistant-api:5021" \
-           "doc-converter:5050"; do
+for svc in "ruoyu-questionbank:5007" "ruoyu-vocabulary:5008" \
+           "ruoyu-user-api:5003" "ruoyu-teacher-api:5004" "ruoyu-assistant-api:5021"; do
     name="${svc%%:*}"
     port="${svc##*:}"
     code=$(docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \
@@ -132,8 +140,18 @@ echo "  $STUDENT_URL/health -> HTTP $code"
 if [ "$code" != "200" ]; then
     INTERNAL_PASS=false
 fi
+code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "$MISTAKE_URL/" 2>/dev/null || echo "000")
+echo "  $MISTAKE_URL/ -> HTTP $code"
+if [ "$code" != "200" ]; then
+    INTERNAL_PASS=false
+fi
 code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "$HOMEWORK_URL/" 2>/dev/null || echo "000")
 echo "  $HOMEWORK_URL/ -> HTTP $code"
+if [ "$code" != "200" ]; then
+    INTERNAL_PASS=false
+fi
+code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "$DOC_CONVERTER_URL/health" 2>/dev/null || echo "000")
+echo "  $DOC_CONVERTER_URL/health -> HTTP $code"
 if [ "$code" != "200" ]; then
     INTERNAL_PASS=false
 fi
@@ -149,7 +167,7 @@ echo "### T1: Identity Authentication Smoke"
 echo ""
 
 echo "--- T1a: Admin password login ---"
-T1A=$(curl -s -X POST http://localhost:5002/api/auth/token \
+T1A=$(curl -s -X POST "$IDENTITY_URL/api/auth/token" \
     -H "Content-Type: application/json" \
     -d '{"grantType":"password","username":"admin","password":"Qwer1234"}')
 echo "Response: $(echo "$T1A" | head -c 200)..."
@@ -163,7 +181,7 @@ fi
 echo ""
 
 echo "--- T1b: Student SMS login ---"
-T1B=$(curl -s -X POST http://localhost:5002/api/auth/token \
+T1B=$(curl -s -X POST "$IDENTITY_URL/api/auth/token" \
     -H "Content-Type: application/json" \
     -d '{"grantType":"sms","phone":"13800001111","code":"666666"}')
 echo "Response: $(echo "$T1B" | head -c 200)..."
@@ -176,7 +194,7 @@ fi
 echo ""
 
 echo "--- T1c: Teacher SMS login ---"
-T1C=$(curl -s -X POST http://localhost:5002/api/auth/token \
+T1C=$(curl -s -X POST "$IDENTITY_URL/api/auth/token" \
     -H "Content-Type: application/json" \
     -d '{"grantType":"sms","phone":"13800002222","code":"666666"}')
 echo "Response: $(echo "$T1C" | head -c 200)..."
@@ -212,7 +230,7 @@ COOKIE_FILE="/tmp/admin-cookies-test.txt"
 rm -f "$COOKIE_FILE"
 
 echo "--- Step 1: Login via Identity admin session ---"
-LOGIN_RESP=$(curl -s -c "$COOKIE_FILE" -X POST "http://localhost:5002/api/admin/session/login" \
+LOGIN_RESP=$(curl -s -c "$COOKIE_FILE" -X POST "$IDENTITY_URL/api/admin/session/login" \
     -H "Content-Type: application/json" \
     -d '{"username":"admin","password":"Qwer1234"}')
 echo "Login response: $(echo "$LOGIN_RESP" | head -c 200)"
@@ -270,9 +288,10 @@ else
 
     echo ""
     echo "--- SeaweedFS S3 ---"
-    s3_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://localhost:8333/" 2>/dev/null || echo "000")
-    echo "  SeaweedFS S3 (localhost:8333/) -> HTTP $s3_code (000 = S3 protocol, port open = OK)"
-    T4_DETAIL="${T4_DETAIL}seaweedfs=reachable; "
+    s3_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "$SEAWEEDFS_S3_URL/" 2>/dev/null || echo "000")
+    echo "  SeaweedFS S3 ($SEAWEEDFS_S3_URL/) -> HTTP $s3_code"
+    T4_DETAIL="${T4_DETAIL}seaweedfs=$s3_code; "
+    if [ "$s3_code" = "000" ]; then T4_PASS=false; fi
 fi
 
 if [ "$T4_PASS" = "true" ]; then
@@ -285,10 +304,9 @@ echo ""
 # ---------- T5: Mistake service ----------
 echo "### T5: Mistake Service Smoke"
 echo ""
-MISTAKE_CODE=$(docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \
-    -s -o /dev/null -w "%{http_code}" --max-time 5 \
-    "http://ruoyu-mistake:5007/" 2>/dev/null || echo "000")
-echo "  ruoyu-mistake:5007/ -> HTTP $MISTAKE_CODE"
+MISTAKE_CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 \
+    "$MISTAKE_URL/" 2>/dev/null || echo "000")
+echo "  $MISTAKE_URL/ -> HTTP $MISTAKE_CODE"
 
 MISTAKE_ADMIN=$(curl -s -b "$COOKIE_FILE" --max-time 8 -w "\nHTTP_STATUS:%{http_code}" \
     "http://localhost:10901/api/admin/mistakes" 2>/dev/null)
@@ -318,7 +336,7 @@ done
 
 # OpenSearch
 echo ""
-OS_HEALTH=$(curl -s --max-time 5 http://localhost:9200/_cluster/health 2>/dev/null)
+OS_HEALTH=$(curl -s --max-time 5 "$OPENSEARCH_URL/_cluster/health" 2>/dev/null)
 OS_STATUS=$(echo "$OS_HEALTH" | python3 -c "import sys,json;print(json.load(sys.stdin).get('status',''))" 2>/dev/null)
 echo "  OpenSearch cluster status: $OS_STATUS"
 T6_DETAIL="${T6_DETAIL}opensearch=$OS_STATUS; "
@@ -375,7 +393,7 @@ if [ -z "$ADMIN_REFRESH" ]; then
     T8_PASS=false
 else
     echo "--- T8.1: Exchange refreshToken for new accessToken ---"
-    T8_RESP=$(curl -s -X POST http://localhost:5002/api/auth/token \
+    T8_RESP=$(curl -s -X POST "$IDENTITY_URL/api/auth/token" \
         -H "Content-Type: application/json" \
         -d "{\"grantType\":\"refresh_token\",\"refreshToken\":\"$ADMIN_REFRESH\"}")
     echo "  Response: $(echo "$T8_RESP" | head -c 200)..."
@@ -393,7 +411,7 @@ else
     echo ""
 
     echo "--- T8.2: Old refreshToken should be invalid (rotation check) ---"
-    T8_REUSE=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://localhost:5002/api/auth/token \
+    T8_REUSE=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$IDENTITY_URL/api/auth/token" \
         -H "Content-Type: application/json" \
         -d "{\"grantType\":\"refresh_token\",\"refreshToken\":\"$ADMIN_REFRESH\"}" 2>/dev/null || echo "000")
     echo "  Reuse old refreshToken -> HTTP $T8_REUSE"
@@ -488,7 +506,7 @@ if [ "$T10_STATUS" != "healthy" ]; then T10_PASS=false; fi
 echo ""
 
 echo "--- T10.2: OpenSearch index list ---"
-T10_INDICES=$(curl -s --max-time 5 "http://localhost:9200/_cat/indices?v" 2>/dev/null)
+T10_INDICES=$(curl -s --max-time 5 "$OPENSEARCH_URL/_cat/indices?v" 2>/dev/null)
 T10_IDX_COUNT=$(echo "$T10_INDICES" | grep -c -v "health" 2>/dev/null || echo "0")
 echo "  OpenSearch indices (count=$T10_IDX_COUNT):"
 echo "$T10_INDICES" | head -10
@@ -502,7 +520,7 @@ fi
 echo ""
 
 echo "--- T10.3: doc-converter health (LibreOffice availability) ---"
-T10_DC_HEALTH=$(curl -s --max-time 5 http://localhost:5050/health 2>/dev/null)
+T10_DC_HEALTH=$(curl -s --max-time 5 "$DOC_CONVERTER_URL/health" 2>/dev/null)
 echo "  doc-converter /health: $(echo "$T10_DC_HEALTH" | head -c 200)"
 T10_DC_STATUS=$(echo "$T10_DC_HEALTH" | python3 -c "import sys,json;print(json.load(sys.stdin).get('status',''))" 2>/dev/null)
 T10_DC_LO=$(echo "$T10_DC_HEALTH" | python3 -c "import sys,json;print(json.load(sys.stdin).get('libreoffice',''))" 2>/dev/null)

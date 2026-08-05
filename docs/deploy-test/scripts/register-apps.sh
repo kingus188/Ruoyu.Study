@@ -4,11 +4,14 @@
 # Outputs credentials to /tmp/portal-creds.sh (shell-sourceable)
 #
 # Called by rebuild-and-test.sh Phase 3.4 before starting BFF API containers.
-# Requires Identity service to be running on localhost:5002.
+# Requires Identity service to be reachable through IDENTITY_URL.
 
 set -e
 
-IDENTITY_URL="http://localhost:5002"
+IDENTITY_URL="${IDENTITY_URL:-http://192.168.100.10:5002}"
+IDENTITY_URL="${IDENTITY_URL%/}"
+TEACHER_CALLBACK_URL="${TEACHER_CALLBACK_URL:-http://192.168.100.20:5004/api/auth/callback}"
+ASSISTANT_CALLBACK_URL="${ASSISTANT_CALLBACK_URL:-http://192.168.100.20:5021/api/auth/callback}"
 ADMIN_USER="admin"
 ADMIN_PASS="Qwer1234"
 COOKIE_FILE="/tmp/admin-cookies-reg.txt"
@@ -35,7 +38,6 @@ rm -f "$COOKIE_FILE"
 LOGIN_RESP=$(curl -s -c "$COOKIE_FILE" -X POST "$IDENTITY_URL/api/admin/session/login" \
     -H "Content-Type: application/json" \
     -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}")
-echo "Login response: $(echo "$LOGIN_RESP" | head -c 200)"
 
 if [ ! -f "$COOKIE_FILE" ]; then
     echo "FAIL: No cookie file created after login"
@@ -56,8 +58,7 @@ echo ""
 echo "--- Step 2: Register Teacher Portal app ---"
 TEACHER_RESP=$(curl -s -b "$COOKIE_FILE" -X POST "$IDENTITY_URL/api/admin/apps" \
     -H "Content-Type: application/json" \
-    -d '{"appName":"Teacher Portal","callbackUrl":"http://ruoyu-teacher-api:5004/api/auth/callback","ttlSeconds":-1}')
-echo "Teacher Portal response: $TEACHER_RESP"
+    -d "{\"appName\":\"Teacher Portal\",\"callbackUrl\":\"$TEACHER_CALLBACK_URL\",\"ttlSeconds\":-1}")
 
 TEACHER_APP_ID=$(echo "$TEACHER_RESP" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('appId',d.get('id','')))" 2>/dev/null || echo "")
 TEACHER_APP_SECRET=$(echo "$TEACHER_RESP" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('appSecret',d.get('secret','')))" 2>/dev/null || echo "")
@@ -67,15 +68,13 @@ if [ -z "$TEACHER_APP_ID" ] || [ -z "$TEACHER_APP_SECRET" ]; then
     echo "Raw response: $TEACHER_RESP"
     exit 1
 fi
-echo "Teacher Portal: appId=$TEACHER_APP_ID"
 echo ""
 
 # Step 3: Register Assistant Portal app
 echo "--- Step 3: Register Assistant Portal app ---"
 ASSISTANT_RESP=$(curl -s -b "$COOKIE_FILE" -X POST "$IDENTITY_URL/api/admin/apps" \
     -H "Content-Type: application/json" \
-    -d '{"appName":"Assistant Portal","callbackUrl":"http://ruoyu-assistant-api:5021/api/auth/callback","ttlSeconds":-1}')
-echo "Assistant Portal response: $ASSISTANT_RESP"
+    -d "{\"appName\":\"Assistant Portal\",\"callbackUrl\":\"$ASSISTANT_CALLBACK_URL\",\"ttlSeconds\":-1}")
 
 ASSISTANT_APP_ID=$(echo "$ASSISTANT_RESP" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('appId',d.get('id','')))" 2>/dev/null || echo "")
 ASSISTANT_APP_SECRET=$(echo "$ASSISTANT_RESP" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('appSecret',d.get('secret','')))" 2>/dev/null || echo "")
@@ -85,7 +84,6 @@ if [ -z "$ASSISTANT_APP_ID" ] || [ -z "$ASSISTANT_APP_SECRET" ]; then
     echo "Raw response: $ASSISTANT_RESP"
     exit 1
 fi
-echo "Assistant Portal: appId=$ASSISTANT_APP_ID"
 echo ""
 
 # Step 4: Write credentials file (shell-sourceable)
@@ -98,8 +96,3 @@ export IDENTITY_APP_SECRET_ASSISTANT="$ASSISTANT_APP_SECRET"
 EOF
 chmod 600 "$CREDS_FILE"
 echo "Credentials written to $CREDS_FILE"
-echo ""
-
-echo "=== Registration Summary ==="
-echo "Teacher Portal:   appId=$TEACHER_APP_ID"
-echo "Assistant Portal: appId=$ASSISTANT_APP_ID"
