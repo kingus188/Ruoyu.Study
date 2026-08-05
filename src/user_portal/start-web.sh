@@ -24,5 +24,3 @@ docker run -d \
   -e TZ=Asia/Shanghai \
   -v "${SCRIPT_DIR}/conf/nginx.conf:/etc/nginx/nginx.conf:ro" \
   "$IMAGE_NAME"
-
-docker logs -f -t "$CONTAINER_NAME"

@@ -48,6 +48,9 @@ pipeline {
                     echo ""
                     echo "=== Build script ==="
                     ls -la "$BUILD_SCRIPT"
+                    echo ""
+                    echo "=== Runtime nginx config ==="
+                    ls -la "$SERVICE_DIR/conf/nginx.conf"
                 '''
             }
         }
@@ -68,10 +71,7 @@ pipeline {
                 sh '''
                     set -e
                     cd "$SERVICE_DIR"
-                    bash "$START_SCRIPT" &
-                    START_PID=$!
-                    sleep 20
-                    kill $START_PID 2>/dev/null || true
+                    bash "$START_SCRIPT"
                     docker ps --filter 'name=ruoyu-user-web' --format '{{.Names}} {{.Status}}'
                 '''
             }
