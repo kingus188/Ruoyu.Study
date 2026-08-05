@@ -103,7 +103,6 @@ CREATE DATABASE ruoyu_study_student;
 CREATE DATABASE ruoyu_study_mistake;
 CREATE DATABASE ruoyu_study_homework;
 CREATE DATABASE ruoyu_study_questionbank;
-CREATE DATABASE ruoyu_study_vocabulary;
 CREATE DATABASE ruoyu_study_doclibrary;
 CREATE DATABASE ruoyu_teacher;
 CREATE DATABASE ruoyu_assistant;
@@ -169,11 +168,8 @@ bash src/services/ruoyu.student/start.sh &
 bash src/services/ruoyu.mistake/start.sh &
 bash src/services/ruoyu.homework/start.sh &
 bash src/services/ruoyu.questionBank/start.sh &
-bash src/services/ruoyu.vocabulary/start.sh &
 bash src/services/ruoyu.doclibrary/start.sh &
 ```
-
-> ✅ **N1 已修复**：Vocabulary 的 `appsettings.json` 已移除硬编码 Kestrel 端口，`start.sh` 的 `ASPNETCORE_URLS=http://+:5008` 现在生效。
 
 > ✅ **N6 已修复**：`DatabaseInitializer.EnsureSchemaIntegrityAsync` 已新增 `TopologicalSortTables` 方法，按 FK 依赖关系对缺失表做拓扑排序后建表，被依赖的父表先创建。服务启动时会自动建表，无需手动干预。
 
@@ -246,7 +242,7 @@ done
 ### 4.2 内部服务探测
 
 ```bash
-for svc in "ruoyu-questionbank:5007" "ruoyu-vocabulary:5008" \
+for svc in "ruoyu-questionbank:5007" \
            "ruoyu-user-api:5003" "ruoyu-teacher-api:5004" "ruoyu-assistant-api:5021"; do
   name="${svc%%:*}"
   port="${svc##*:}"
@@ -318,7 +314,7 @@ bash docs/deploy-test/scripts/run-all-tests.sh
 - T4 User Portal → Student → SeaweedFS 链路
 - T5 Mistake 服务冒烟
 - T6 DocLibrary + OpenSearch
-- T7 Homework/QuestionBank/Vocabulary 冒烟
+- T7 Homework/QuestionBank 冒烟
 
 输出会同时打印到终端和 `/mnt/data1/deployment-report.md`。
 
@@ -342,7 +338,6 @@ bash docs/deploy-test/scripts/run-all-tests.sh
 | 服务 | 容器内端口 |
 |------|-----------|
 | QuestionBank | 5007 |
-| Vocabulary | 5008 |
 | User API | 5003 |
 | Teacher API | 5004 |
 | Assistant API | 5021 |
@@ -379,7 +374,6 @@ curl -s -o /dev/null -w "%{http_code}" "${STUDENT_URL%/}/health"
 
 ### 6.5 已知非 bug（不用上报）
 
-- Vocabulary 的 `GetWordsAsync` 未实现，返回空列表
 - Student 大文件去重（>50MB）可能有静默错误，测试文件保持 <50MB
 
 ---
@@ -402,7 +396,6 @@ curl -s -o /dev/null -w "%{http_code}" "${STUDENT_URL%/}/health"
 
 | # | 问题 | 修复状态 |
 |---|------|---------|
-| N1 | Vocabulary Kestrel 端口被 appsettings 硬编码为 20100 | ✅ 已代码修复（移除 appsettings Kestrel 段） |
 | N2 | Admin Portal start.sh 用错配置键名 | ✅ 已代码修复（`StudentGrpcService__Address`→`StudentService__Url`） |
 | N3 | Admin Portal OssAuditRecords 表缺失 | ✅ 已代码修复（Program.cs 补全 switch case） |
 | N4 | Docker Root Dir 不在 /mnt/data1 | 未修复（运维项） |

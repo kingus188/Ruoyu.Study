@@ -1,5 +1,7 @@
 # Secure Vocabulary Service Implementation Plan
 
+> Historical plan: the service moved to [Lexarbor](https://github.com/philfanzhou/Lexarbor) on 2026-08-05. Paths and commands below describe the pre-extraction repository and are not current Ruoyu.Study instructions.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 把 Vocabulary 完善为由 Identity 管理员认证保护、数据关系可靠、错误响应统一、题目生成无跨词书污染，并继续自包含部署的词汇管理服务。

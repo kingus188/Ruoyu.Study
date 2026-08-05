@@ -61,7 +61,6 @@ bash docs/deploy-test/scripts/rebuild-and-test.sh
 |------|---------|---------|
 | Homework/DocLibrary 表不存在 | N6 | ✅ 已代码修复（DatabaseInitializer 拓扑排序），重建镜像即可 |
 | Admin Portal OssAuditRecords 表不存在 | N3 | ✅ 已代码修复（Program.cs 补 case），重建镜像即可 |
-| Vocabulary 端口 5008 不通 | N1 | ✅ 已代码修复，重建镜像即可 |
 | Admin Portal 调 Student 失败 | N2 | ✅ 已代码修复，重建镜像即可 |
 | Identity security_keys 表不存在 | N5 | ✅ 已代码修复，start.sh 默认 AutoMigrate=true |
 

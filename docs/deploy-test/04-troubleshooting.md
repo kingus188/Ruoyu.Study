@@ -242,8 +242,6 @@ docker logs <container> 2>&1 | grep "Now listening on"
 
 如果显示的端口和预期不符，说明被 appsettings 中的 Kestrel 配置覆盖。
 
-**典型场景**：Vocabulary 显示 `:20100` 而非 `:5008`（N1）。
-
 **修复**：
 - 方案 A：重启容器加 `-e Kestrel__Endpoints__Http__Url="http://*:<port>"`
 - 方案 B：方案 A 不行时加 `-e ASPNETCORE_URLS="http://+:<port>"` 并移除 Kestrel 配置段

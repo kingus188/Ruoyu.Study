@@ -358,8 +358,6 @@ psql -h localhost -U postgres -d ruoyu_test_mistake -c "SELECT * FROM mistake_it
 | Ruoyu.Study.Mistake.Service.Tests | 待验证 |
 | Ruoyu.Study.Homework.Domain.Tests | 待验证 |
 | Ruoyu.Study.Homework.Service.Tests | 待验证 |
-| Ruoyu.Study.Vocabulary.Domain.Tests | 待验证 |
-| Ruoyu.Study.Vocabulary.Service.Tests | 待验证 |
 | QuestionBank.Test | 待验证 |
 | Ruoyu.Study.DocLibrary.Tests | 119 |
 

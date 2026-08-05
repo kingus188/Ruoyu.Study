@@ -10,7 +10,6 @@ Ruoyu.Study 包含多个 bounded context。上下文由领域语言和数据主�
 - [Mistake Learning](./src/services/ruoyu.mistake/CONTEXT.md) — 定义学习者错题、审核、练习和错因。
 - [Homework](./src/services/ruoyu.homework/CONTEXT.md) — 定义作业布置、提交、评审和周期性打卡。
 - [Question Catalog](./src/services/ruoyu.questionBank/CONTEXT.md) — 定义可复用题目、题目内容、知识点和标签。
-- [Vocabulary Catalog](./src/services/ruoyu.vocabulary/CONTEXT.md) — 定义词条、词书和词义。
 - [Document Library](./src/services/ruoyu.doclibrary/CONTEXT.md) — 定义文档文件、解析结果、内容块和解析图片。
 - [Storage Audit](./src/admin_portal/CONTEXT.md) — 定义存储审计运行、审计记录、孤儿对象和处置结果。
 
@@ -26,7 +25,6 @@ Ruoyu.Study 包含多个 bounded context。上下文由领域语言和数据主�
 - **Storage Audit → Learner / Mistake Learning**：Storage Audit 汇总业务引用以识别 Orphan Object，不改写业务主数据。
 - **Question Catalog 与 Mistake Learning**：当前没有直接集成；Question 是可复用内容，Mistake Item 是学习者特定记录。
 - **Document Library 与 Question Catalog**：当前没有已实施的导入契约，不建立规划依赖。
-- **Vocabulary Catalog 与其他学习上下文**：当前只共享 Subject、Grade 等有限语言，不共享业务生命周期。
 
 ## Shared Language
 

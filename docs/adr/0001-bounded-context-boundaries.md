@@ -9,7 +9,7 @@ Ruoyu.Study 采用多上下文模型，并以领域语言、数据主责和业�
 
 ## Decision
 
-当前确认 9 个上下文：Identity and Access、Teaching Staff、Learner、Mistake Learning、Homework、Question Catalog、Vocabulary Catalog、Document Library 和 Storage Audit。
+当前确认 8 个上下文：Identity and Access、Teaching Staff、Learner、Mistake Learning、Homework、Question Catalog、Document Library 和 Storage Audit。Vocabulary Catalog 后续已随 Lexarbor 迁出，见 [ADR-0004](./0004-extract-lexarbor.md)。
 
 Teacher 与 Assistant 是 Teaching Staff 中的两种 Staff Membership；Student Profile 与学习图片采集暂时共同属于 Learner。User Portal 是纯 BFF，其他 Portal 只有具备独立语言和不变量的部分承载上下文。
 

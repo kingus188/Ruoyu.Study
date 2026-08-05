@@ -75,7 +75,6 @@
 | 服务 | 容器名 | 容器内端口 | 协议 | 启动脚本 |
 |------|--------|-----------|------|---------|
 | QuestionBank | ruoyu-questionbank | 5007 | HTTP | `src/services/ruoyu.questionBank/start.sh` |
-| Vocabulary | ruoyu-vocabulary | 5008 | HTTP | `src/services/ruoyu.vocabulary/start.sh` |
 | User Portal API | ruoyu-user-api | 5003 | HTTP | `src/user_portal/start-api.sh` |
 | Teacher Portal API | ruoyu-teacher-api | 5004 | HTTP | `src/teacher_portal/start-api.sh` |
 | Assistant Portal API | ruoyu-assistant-api | 5021 | HTTP | `src/assistant_portal/start-api.sh` |
@@ -104,7 +103,6 @@ Identity、Student、Mistake、Homework、DocLibrary 和 doc-converter 可部署
 | ruoyu_study_mistake | PostgreSQL | Mistake | |
 | ruoyu_study_homework | PostgreSQL | Homework | |
 | ruoyu_study_questionbank | PostgreSQL | QuestionBank | |
-| ruoyu_study_vocabulary | PostgreSQL | Vocabulary | ⚠️ 实际用 PostgreSQL（与 PROJECT.md 描述不符，以实际为准） |
 | ruoyu_study_doclibrary | PostgreSQL | DocLibrary | |
 | ruoyu_teacher | PostgreSQL | Teacher Portal | |
 | ruoyu_assistant | PostgreSQL | Assistant Portal | |
@@ -133,7 +131,6 @@ Identity、Student、Mistake、Homework、DocLibrary 和 doc-converter 可部署
 7. **Mistake start.sh 端口配置**：`src/services/ruoyu.mistake/start.sh` 已于 2026-07-18 移除 `Endpoints__Grpc` 和 `Endpoints__Http` 环境变量。HTTP 监听端口固定为 5007（`Program.cs` 硬编码），host 端口映射通过 `Port` 变量控制（`-p ${Port}:5007`）。
 
 8. **已知限制（不作为 bug 上报）**：
-   - Vocabulary 的 `GetWordsAsync` 未实现，返回空列表
    - Student 大文件去重（>50MB）可能有静默错误，测试文件保持 <50MB
 
 ---
@@ -200,7 +197,6 @@ CREATE DATABASE ruoyu_study_student;
 CREATE DATABASE ruoyu_study_mistake;
 CREATE DATABASE ruoyu_study_homework;
 CREATE DATABASE ruoyu_study_questionbank;
-CREATE DATABASE ruoyu_study_vocabulary;
 CREATE DATABASE ruoyu_study_doclibrary;
 CREATE DATABASE ruoyu_teacher;
 CREATE DATABASE ruoyu_assistant;
@@ -241,7 +237,6 @@ bash src/services/ruoyu.student/start.sh &
 bash src/services/ruoyu.mistake/start.sh &
 bash src/services/ruoyu.homework/start.sh &
 bash src/services/ruoyu.questionBank/start.sh &
-bash src/services/ruoyu.vocabulary/start.sh &
 bash src/services/ruoyu.doclibrary/start.sh &
 
 # 3. BFF 门户后端 API
@@ -283,7 +278,7 @@ curl -s "${IDENTITY_URL%/}/.well-known/openid-configuration" | head -c 300
 
 ```bash
 # 方法 1：docker exec 进入容器内 curl
-for svc in ruoyu-questionbank:5007 ruoyu-vocabulary:5008 \
+for svc in ruoyu-questionbank:5007 \
            ruoyu-user-api:5003 ruoyu-teacher-api:5004 ruoyu-assistant-api:5021; do
   name="${svc%%:*}"
   port="${svc##*:}"
@@ -424,7 +419,7 @@ DOCLIBRARY_URL="${DOCLIBRARY_URL:-http://192.168.100.10:5012}"
 curl -s "${DOCLIBRARY_URL%/}/..."
 ```
 
-**用例 T7：Homework / QuestionBank / Vocabulary 冒烟（内部服务，需 docker exec）**
+**用例 T7：Homework / QuestionBank 冒烟（内部服务，需 docker exec）**
 
 ```bash
 # Homework（内部 :5009）
@@ -433,8 +428,6 @@ docker exec ruoyu-homework curl -s http://localhost:5009/
 # QuestionBank（内部 :5007）
 docker exec ruoyu-questionbank curl -s http://localhost:5007/
 
-# Vocabulary（内部 :5008）
-docker exec ruoyu-vocabulary curl -s http://localhost:5008/
 ```
 
 ### 3.3 可选：跑仓库自带的 E2E 测试脚本

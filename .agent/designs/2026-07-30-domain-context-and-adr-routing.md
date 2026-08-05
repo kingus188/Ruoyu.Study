@@ -1,5 +1,7 @@
 # Ruoyu.Study 阶段二领域上下文与 ADR 路由设计
 
+> 历史说明：Vocabulary Catalog 已于 2026-08-05 迁出为 [Lexarbor](https://github.com/philfanzhou/Lexarbor)。本文保留当时的上下文设计，不代表当前仓库结构；当前边界见 `CONTEXT-MAP.md` 和 ADR-0004。
+
 - **状态**：已接受并实施
 - **日期**：2026-07-30
 - **范围**：`CONTEXT-MAP.md`、领域术语文件、跨上下文关系和 ADR 落点

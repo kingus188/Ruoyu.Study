@@ -205,20 +205,18 @@
 
 ---
 
-## T7：Homework / QuestionBank / Vocabulary 冒烟
+## T7：Homework / QuestionBank 冒烟
 
-**目标**：验证三个内部微服务正常响应。
+**目标**：验证两个内部微服务正常响应。
 
 | 端点 | 方法 | 预期 |
 |------|------|------|
 | `${HOMEWORK_URL}/`（默认示例为 `http://192.168.100.10:5009/`） | GET | 200，`"Homework WebAPI host is running."` |
 | `http://ruoyu-questionbank:5007/` | GET | 200，HTML 前端页面 |
-| `http://ruoyu-vocabulary:5008/` | GET | 200，`"Vocabulary WebAPI host is running."` |
 
-**断言**：三服务均返回 200。
+**断言**：两个服务均返回 200。
 
 **失败排查**：
-- Vocabulary 000 → 触发踩坑 N1（✅ 已代码修复，重建镜像即可）
 - Homework 500 + 表不存在 → 触发踩坑 N6（✅ 已代码修复，重建镜像即可）
 - QuestionBank 401 → 正常，需 JWT 认证
 

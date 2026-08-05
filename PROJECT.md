@@ -4,7 +4,7 @@
 
 ## 仓库概览
 
-Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包含 6 个后端微服务（各服务协议详见子项目清单）、1 个共享类库、4 个 BFF 门户服务，以及配套的前端应用和基础设施。认证由独立仓库 `QuantumZhou.Identity` 提供。
+Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包含 5 个后端微服务（各服务协议详见子项目清单）、1 个共享类库、4 个 BFF 门户服务，以及配套的前端应用和基础设施。认证由独立仓库 `QuantumZhou.Identity` 提供。
 
 ## 子项目清单
 
@@ -16,7 +16,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Mistake | `src/services/ruoyu.mistake` | 错题轮询采集、OpenAI 兼容 VL 视觉语言分析、错题提交与审核、错题条目 CRUD、练习追踪（举一反三）、审核工作流、处理日志 | HTTP :5007 | PostgreSQL `ruoyu_study_mistake` | `src/services/ruoyu.mistake/src/Host/Program.cs` |
 | Homework | `src/services/ruoyu.homework` | 作业创建/查询/提交/审核评分、处理日志、周期性打卡（纯 HTTP 服务，gRPC 已移除） | HTTP :5009 | PostgreSQL `ruoyu_study_homework` | `src/services/ruoyu.homework/src/Host/Program.cs` |
 | QuestionBank | `src/services/ruoyu.questionBank` | 题目管理、知识点管理（层级结构）、题目-知识点关联；含 Vue 3 管理前端（`src/services/ruoyu.questionBank/frontend/`，与后端同目录，部署时单 docker 集成） | HTTP :5007（API + WebUI） | PostgreSQL `ruoyu_study_questionbank` | `src/services/ruoyu.questionBank/src/Host/Program.cs` |
-| Vocabulary | `src/services/ruoyu.vocabulary` | 词汇管理、词汇书管理、词义管理；含 300 词启动词书、自托管 Vue 管理端和 Identity 管理员认证 | HTTP :5008（API + WebUI） | SQLite `data/vocabulary.db` | `src/services/ruoyu.vocabulary/src/Host/Program.cs` |
 | DocLibrary | `src/services/ruoyu.doclibrary` | 文档上传、解析、管理与精确搜索；自托管 Vue 管理端使用 Identity `role=admin` 认证（纯 HTTP，gRPC 已移除） | HTTP :5012 | PostgreSQL `ruoyu_study_doclibrary` | `src/services/ruoyu.doclibrary/src/Host/Program.cs` |
 
 ### BFF 门户服务
@@ -57,10 +56,16 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 |--------|------|------|-----------|--------|
 | Identity | [QuantumZhou.Identity](https://github.com/philfanzhou/QuantumZhou.Identity) | 统一认证鉴权，JWT 签发，多种登录方式（账密/短信/微信），JWKS 发现，AppId/AppSecret 网关校验 | HTTP :5002 | PostgreSQL `ruoyu_identity` |
 
+### 已迁出的独立产品
+
+| 项目 | 仓库 | 说明 |
+|------|------|------|
+| Lexarbor | [philfanzhou/Lexarbor](https://github.com/philfanzhou/Lexarbor) | 原 Vocabulary 服务；已迁为通用开源产品，本仓库不再构建、部署或拥有其数据 |
+
 ## 技术栈
 
 - **后端**：.NET 8 + ASP.NET Core / gRPC
-- **ORM**：EF Core 8.0 + Npgsql（多数服务）；Vocabulary 使用 EF Core SQLite
+- **ORM**：EF Core 8.0 + Npgsql
 - **前端**：Vue 3.5 + TypeScript + Vite；Admin Portal 额外使用 Element Plus
 - **对象存储**：SeaweedFS（S3 兼容）
 - **全文检索**：OpenSearch
@@ -100,11 +105,11 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
                             └──────────────┘
                                    ▲
           ┌────────────────────────┼────────────────┐
-          │                        │                │
-   ┌──────┴──────┐ ┌──────────────┴──┐ ┌───────────┴───┐
-   │ Vocabulary  │ │  DocLibrary   │ │ QuestionBank  │
-   │  :5008      │ │  :5012        │ │  HTTP :5007   │
-   └─────────────┘ └────┬─────────┘ └───────────────┘
+          │                                         │
+   ┌──────┴─────────┐                         ┌─────┴─────────┐
+   │  DocLibrary    │                         │ QuestionBank │
+   │  :5012         │                         │ HTTP :5007   │
+   └──────┬─────────┘                         └───────────────┘
                           │
                    ┌──────┴──────┐
                    │ OpenSearch  │
@@ -133,7 +138,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 - Assistant Portal → Identity HTTP：认证 + Identity 回调（POST /api/auth/callback 返回 `roles: ["assistant"]`）
 - Assistant Portal → Teacher Portal HTTP：助教-教师身份互斥校验（GET /api/auth/check-teacher）
 - Assistant Portal → Mistake HTTP / DocLibrary HTTP / QuestionBank HTTP：业务 BFF 代理（规划）
-- Vocabulary → Identity HTTP/OIDC：管理员登录代理（默认 QuantumZhou provider，POST /api/auth/token；provider 可插拔，见 Vocabulary ADR-001）和 JWT discovery/JWKS 校验
 - DocLibrary → Identity HTTP/OIDC：管理员密码登录、Token刷新/撤销、OIDC discovery/JWKS 校验
 - DocLibrary → OpenSearch：全文检索（精确搜索 + 块索引）
 - DocLibrary → MinerU Precision API (HTTP)：文档解析（PDF/Word/PPT → Markdown + 图片）
@@ -177,7 +181,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 8080 | Jenkins Web UI | HTTP | 对外 |
 | 50000 | Jenkins JNLP agents | TCP | 内部 |
 | 9333 | SeaweedFS Master | HTTP | 内部 |
-| 5008 | Vocabulary API / Admin WebUI | HTTP | 内部 |
 
 ## 服务间通信矩阵
 
@@ -207,7 +210,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | Mistake | SeaweedFS | S3 API | 8333 | 图片迁移（uploads/→mistakes/）、图片读取（缩略图生成） |
 | Mistake | VL Provider | HTTP | — | OpenAI 兼容视觉语言图片分析 |
 | QuestionBank | SeaweedFS | S3 API | 8333 | 题目图片存储 |
-| Vocabulary | Identity | HTTP/OIDC | 5002 | 管理员登录代理、OIDC discovery/JWKS、Identity JWT 校验 |
 | DocLibrary | Identity | HTTP/OIDC | 5002 | 管理员登录、Token刷新/撤销、OIDC discovery/JWKS |
 | DocLibrary | SeaweedFS | S3 API | 8333 | 源文件存储、解析产物（ZIP/图片）存储 |
 | DocLibrary | OpenSearch | HTTP | 9200 | 精确搜索 + 块索引 |
@@ -224,7 +226,6 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 | `ruoyu_study_mistake` | PostgreSQL | 错题数据 | Mistake |
 | `ruoyu_study_homework` | PostgreSQL | 作业数据 | Homework |
 | `ruoyu_study_questionbank` | PostgreSQL | 题库数据 | QuestionBank |
-| `data/vocabulary.db` | SQLite 文件 | 词汇数据；Vocabulary 单实例持久卷主责 | Vocabulary |
 | `ruoyu_study_doclibrary` | PostgreSQL | 文档检索数据 | DocLibrary |
 | `ruoyu_teacher` | PostgreSQL | 教师账户数据 | Teacher Portal |
 | `ruoyu_assistant` | PostgreSQL | 助教账户数据 | Assistant Portal |

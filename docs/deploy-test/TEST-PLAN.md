@@ -14,7 +14,6 @@
 | **ruoyu.mistake** | 微服务 | 审核流程、OSS 迁移一致性、process_log 迁移验证 | `src/services/ruoyu.mistake/docs/modules/` |
 | **ruoyu.homework** | 微服务 | 作业 CRUD、Subject 过滤 | `src/services/ruoyu.homework/docs/modules/` |
 | **ruoyu.questionBank** | 微服务 | Search/KnowledgeService 循环依赖检测 | `src/services/ruoyu.questionBank/docs/modules/` |
-| **ruoyu.vocabulary** | 微服务 | HTTP 端点与 Vocabulary Book 词汇查询 | `src/services/ruoyu.vocabulary/docs/` |
 | **ruoyu.doclibrary** | 微服务 | 文档上传/下载/转换 | `src/services/ruoyu.doclibrary/docs/modules/` |
 | **QuantumZhou.Identity** | 身份服务 | 鉴权/JWT/用户注册 | [独立仓库文档](https://github.com/philfanzhou/QuantumZhou.Identity/tree/main/docs) |
 | **门户 BFF** (3) | 前端代理 | 端到端 HTTP 请求 | `src/user_portal/`, `src/teacher_portal/`, `src/admin_portal/` |
@@ -53,10 +52,6 @@
 **ruoyu.mistake**
 - 部署后必须验证 `process_log.student_id` 列存在，且 EF Core 迁移记录与表结构一致
 - 审核通过/驳回流程：OSS 文件迁移完成后，DB 状态同步变为 Reviewed
-
-**ruoyu.vocabulary**
-- Vocabulary Book 词汇查询必须覆盖正常、空词书和不存在词书场景
-- HTTP 错误响应必须按当前 `VocabularyExceptionMiddleware` 契约断言，不再沿用旧 gRPC 容差
 
 **ruoyu.homework**
 - 作业创建、更新、提交和周期性打卡按 Homework 正式规格断言，不设置历史人工审核豁免

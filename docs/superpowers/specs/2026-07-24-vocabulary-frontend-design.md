@@ -1,5 +1,7 @@
 # 词汇服务前端 + 自包含部署设计文档
 
+> 历史文档：该服务已于 2026-08-05 迁出为 [Lexarbor](https://github.com/philfanzhou/Lexarbor)。下列路径和命令仅描述迁出前的实现，不可作为当前 Ruoyu.Study 运行手册。
+
 ## 背景与目标
 
 `ruoyu.vocabulary` 服务的后端已完整（编译通过、48 个测试全过、16 个 HTTP 端点），但**缺少前端管理页面**，且未按姊妹服务的"服务自包含"模式构建为独立 Docker 镜像。

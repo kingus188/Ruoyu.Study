@@ -59,8 +59,7 @@ bash docs/deploy-test/scripts/run-all-tests.sh
 | [register-apps.sh](./register-apps.sh) | 注册 Identity App 凭证（Teacher/Assistant Portal） | 无（调用 Identity admin API） |
 | [run-all-tests.sh](./run-all-tests.sh) | 主测试脚本：健康检查 + T1-T10 | 无（独立执行） |
 
-> ✅ `fix-vocabulary-port.sh`、`fix-admin-portal.sh`、`init-db-tables.sh` 已删除——对应的代码 bug（N1/N2/N3/N6）已在源码中修复：
-> - N1：移除 `appsettings.json` Kestrel 硬编码段
+> ✅ `fix-admin-portal.sh`、`init-db-tables.sh` 已删除——对应的代码 bug（N2/N3/N6）已在源码中修复：
 > - N2：`admin_portal/start.sh` 配置键改为 `StudentService__Url`
 > - N3：`Admin.WebApi/Program.cs` switch 补全 `OssAuditRecords` case
 > - N6：`DatabaseInitializer.cs` 新增 `TopologicalSortTables` 按 FK 依赖顺序建表
@@ -89,7 +88,6 @@ bash docs/deploy-test/scripts/run-all-tests.sh
 | `ruoyu.mistake/start.sh` | `src/services/` | Mistake 服务 |
 | `ruoyu.homework/start.sh` | `src/services/` | Homework 服务 |
 | `ruoyu.questionBank/start.sh` | `src/services/` | QuestionBank 服务 |
-| `ruoyu.vocabulary/start.sh` | `src/services/` | Vocabulary 服务 |
 | `ruoyu.doclibrary/start.sh` | `src/services/` | DocLibrary 服务 |
 | `admin_portal/start.sh` | `src/` | Admin Portal BFF |
 | `teacher_portal/start-api.sh` | `src/` | Teacher Portal API |

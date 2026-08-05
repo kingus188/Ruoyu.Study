@@ -114,11 +114,10 @@ python3 tests/documentation/test_check_docs.py
 | 2 | `src/services/ruoyu.mistake/src/Ruoyu.Study.Mistake.sln` | 错题服务 |
 | 3 | `src/services/ruoyu.questionBank/src/Ruoyu.Study.QuestionBank.sln` | 题库服务 |
 | 4 | `src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln` | 作业服务 |
-| 5 | `src/services/ruoyu.vocabulary/src/Ruoyu.Study.Vocabulary.sln` | 词汇服务 |
-| 6 | `src/services/ruoyu.doclibrary/src/Ruoyu.Study.DocLibrary.sln` | 文档检索服务 |
-| 7 | `src/admin_portal/backend/AdminPortal.sln` | 管理门户 |
-| 8 | `src/user_portal/backend/UserPortal.sln` | 用户门户 |
-| 9 | `src/teacher_portal/backend/TeacherPortal.sln` | 教师门户 |
+| 5 | `src/services/ruoyu.doclibrary/src/Ruoyu.Study.DocLibrary.sln` | 文档检索服务 |
+| 6 | `src/admin_portal/backend/AdminPortal.sln` | 管理门户 |
+| 7 | `src/user_portal/backend/UserPortal.sln` | 用户门户 |
+| 8 | `src/teacher_portal/backend/TeacherPortal.sln` | 教师门户 |
 
 #### 前端 (Vue/TypeScript) 项目
 | 序号 | 项目路径 | 说明 |
@@ -174,9 +173,8 @@ cd teacher_portal/frontend && npm run build
 | 3 | `src/services/ruoyu.mistake/test/` | 错题服务测试 |
 | 4 | `src/services/ruoyu.questionBank/test/` | 题库服务测试 |
 | 5 | `src/services/ruoyu.student/test/` | 学生服务测试 |
-| 6 | `src/services/ruoyu.vocabulary/test/` | 词汇服务测试 |
-| 7 | `src/services/ruoyu.homework/test/` | 作业服务测试 |
-| 8 | `teacher_portal/test/TeacherWebApi.Tests/` | 教师门户测试 |
+| 6 | `src/services/ruoyu.homework/test/` | 作业服务测试 |
+| 7 | `teacher_portal/test/TeacherWebApi.Tests/` | 教师门户测试 |
 
 #### 集成测试项目
 | 序号 | 测试项目路径 | 说明 |
@@ -214,10 +212,9 @@ dotnet test --configuration Release --verbosity normal
 | 3 | ruoyu.homework | `scripts/4.homework/1.build/Dockerfile` |
 | 4 | ruoyu.mistake | `scripts/5.mistake/1.build/Dockerfile` |
 | 5 | ruoyu.questionbank | `scripts/6.questionbank/1.build/Dockerfile` |
-| 6 | ruoyu.vocabulary | `scripts/7.vocabulary/1.build/Dockerfile` |
-| 7 | ruoyu.teacher.api | `scripts/8.teacher-portal/1.build.api/Dockerfile` |
-| 8 | ruoyu.admin.api | `scripts/9.admin-portal/1.build/Dockerfile` |
-| 9 | ruoyu.user.api | `scripts/10.user-portal/1.build.api/Dockerfile` |
+| 6 | ruoyu.teacher.api | `scripts/8.teacher-portal/1.build.api/Dockerfile` |
+| 7 | ruoyu.admin.api | `scripts/9.admin-portal/1.build/Dockerfile` |
+| 8 | ruoyu.user.api | `scripts/10.user-portal/1.build.api/Dockerfile` |
 
 #### Web 前端
 | 序号 | 服务名称 | Dockerfile 路径 |

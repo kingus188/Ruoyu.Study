@@ -11,7 +11,8 @@ docs/
 ├── adr/               → 跨上下文架构决策
 │   ├── 0001-bounded-context-boundaries.md
 │   ├── 0002-shared-kernel-and-integration-adapters.md
-│   └── 0003-separate-internal-oss-access-from-public-presigned-routing.md
+│   ├── 0003-separate-internal-oss-access-from-public-presigned-routing.md
+│   └── 0004-extract-lexarbor.md
 ├── pending-decisions.md → 尚未做出的仓库级决定（仅非空时存在）
 ├── contexts/          → 跨多个部署单元的上下文术语
 │   └── teaching-staff/
@@ -66,7 +67,7 @@ docs/
 | Mistake | `src/services/ruoyu.mistake/docs/README.md` |
 | Homework | `src/services/ruoyu.homework/docs/README.md` |
 | QuestionBank | `src/services/ruoyu.questionBank/docs/README.md` |
-| Vocabulary | `src/services/ruoyu.vocabulary/docs/README.md` |
+| Lexarbor（已迁出） | [github.com/philfanzhou/Lexarbor](https://github.com/philfanzhou/Lexarbor) |
 | DocLibrary | `src/services/ruoyu.doclibrary/docs/README.md` |
 | Admin Portal | `src/admin_portal/docs/README.md` |
 | Teacher Portal | `src/teacher_portal/docs/README.md` |

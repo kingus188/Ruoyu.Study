@@ -10,7 +10,7 @@
 #   - T4 User Portal → Student → SeaweedFS 链路
 #   - T5 Mistake 服务冒烟
 #   - T6 DocLibrary + OpenSearch
-#   - T7 Homework/QuestionBank/Vocabulary 冒烟
+#   - T7 Homework/QuestionBank 冒烟
 #   - T8 Identity Refresh Token 轮换（覆盖 RefreshTokenService UT 盲区）
 #   - T9 Admin Portal 学生详情 BFF 代理深度验证
 #   - T10 DocLibrary 健康 + OpenSearch 索引列表
@@ -123,7 +123,7 @@ echo ""
 echo "### D. Service Health (ruoyu-net + LAN services)"
 echo ""
 INTERNAL_PASS=true
-for svc in "ruoyu-questionbank:5007" "ruoyu-vocabulary:5008" \
+for svc in "ruoyu-questionbank:5007" \
            "ruoyu-user-api:5003" "ruoyu-teacher-api:5004" "ruoyu-assistant-api:5021"; do
     name="${svc%%:*}"
     port="${svc##*:}"
@@ -349,8 +349,8 @@ else
 fi
 echo ""
 
-# ---------- T7: Homework / QuestionBank / Vocabulary ----------
-echo "### T7: Homework / QuestionBank / Vocabulary Smoke"
+# ---------- T7: Homework / QuestionBank ----------
+echo "### T7: Homework / QuestionBank Smoke"
 echo ""
 T7_PASS=true
 T7_DETAIL=""
@@ -362,7 +362,7 @@ echo "  $HOMEWORK_URL/ -> HTTP $code"
 T7_DETAIL="homework=$code; "
 if [ "$code" != "200" ]; then T7_PASS=false; fi
 
-for svc in "ruoyu-questionbank:5007" "ruoyu-vocabulary:5008"; do
+for svc in "ruoyu-questionbank:5007"; do
     name="${svc%%:*}"
     port="${svc##*:}"
     code=$(docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \

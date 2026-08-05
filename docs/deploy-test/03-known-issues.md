@@ -18,23 +18,10 @@
 | D6 | BFF start.sh 残留 gRPC 地址引用 | ⚠️ 触发 | **实际触发 N2**，见下表 |
 | D7 | Mistake/QuestionBank 端口冲突（均 5007） | ✅ 无冲突 | mistake 已加 `-p ${Port}:5007` 映射，QuestionBank 通过容器名区分 |
 | D8 | Mistake start.sh 残留空 `Endpoints__Grpc` | ✅ 已修复 | 2026-07-18 移除 `Endpoints__Grpc` 和 `Endpoints__Http` 环境变量，HTTP 端口固定为 5007（`Program.cs` 硬编码） |
-| D9 | Vocabulary GetWordsAsync 未实现 | 未测 | 不在冒烟范围 |
 
 ---
 
 ## 二、本次执行新发现问题
-
-### N1：Vocabulary 服务监听端口错误
-
-| 项 | 内容 |
-|----|------|
-| **现象** | Vocabulary 容器 Up，但 `http://ruoyu-vocabulary:5008/` 返回 000（连接失败） |
-| **根因** | `src/services/ruoyu.vocabulary/src/Host/appsettings.json` 硬编码 `Kestrel:Endpoints:Http:Url=http://*:20100`，覆盖了 start.sh 设置的 `ASPNETCORE_URLS=http://+:5008` 环境变量 |
-| **识别命令** | `docker logs --tail 15 ruoyu-vocabulary 2>&1 \| grep "Now listening on"` 看到 `:20100` |
-| **影响** | 所有调用 Vocabulary :5008 的请求失败 |
-| **状态** | 🔧 **待代码修复**（不再需要运行时绕过） |
-| **代码修复方案** | 删除 `appsettings.json` 中的 `Kestrel` 配置段，让 `ASPNETCORE_URLS` 环境变量生效。修复后 `start.sh` 的 `-e ASPNETCORE_URLS=http://+:5008` 即可正确绑定端口 |
-| **修复后验证** | 重建镜像 + 重启容器后，`docker logs ruoyu-vocabulary \| grep "Now listening on"` 应显示 `:5008` |
 
 ### N2：Admin Portal StudentService 配置键名错误
 
@@ -102,7 +89,6 @@
 | 优先级 | 问题编号 | 修复内容 | 涉及文件 | 状态 |
 |--------|---------|---------|---------|------|
 | **P0** | N2 | start.sh 环境变量名改为 `StudentService__Url` | `src/admin_portal/start.sh:53` | ✅ 已修复 |
-| **P1** | N1 | Vocabulary appsettings.json 移除 Kestrel 硬编码端口 | `src/services/ruoyu.vocabulary/src/Host/appsettings.json` | ✅ 已修复 |
 | **P0** | N3 | switch 补 `OssAuditRecords` case | `src/admin_portal/backend/Admin.WebApi/Program.cs:146` | ✅ 已修复 |
 | **P1** | N6 | DatabaseInitializer 按拓扑排序建表 | `src/ruoyu.common/backend/Ruoyu.Study.Common/Database/DatabaseInitializer.cs` | ✅ 已修复 |
 | **P2** | N5 | Identity 自动迁移默认启用 | 独立 `QuantumZhou.Identity/start.sh` | ✅ 已修复 |

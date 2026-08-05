@@ -155,7 +155,6 @@ SOLUTIONS=(
     "src/services/ruoyu.mistake/src/Ruoyu.Study.Mistake.sln"
     "src/services/ruoyu.questionBank/src/Ruoyu.Study.QuestionBank.sln"
     "src/services/ruoyu.homework/src/Ruoyu.Study.Homework.sln"
-    "src/services/ruoyu.vocabulary/src/Ruoyu.Study.Vocabulary.sln"
     "src/services/ruoyu.doclibrary/src/Ruoyu.Study.DocLibrary.sln"
     "src/admin_portal/backend/AdminPortal.sln"
     "src/user_portal/backend/UserPortal.sln"
@@ -251,8 +250,6 @@ else
         "src/services/ruoyu.mistake/src/Tests/Ruoyu.Study.Mistake.Service.Tests/Ruoyu.Study.Mistake.Service.Tests.csproj"
         "src/services/ruoyu.questionBank/src/Tests/QuestionBank.Test.csproj"
         "src/services/ruoyu.student/src/Tests/Ruoyu.Study.Student.Domain.Tests.csproj"
-        "src/services/ruoyu.vocabulary/src/Tests/Ruoyu.Study.Vocabulary.Domain.Tests/Ruoyu.Study.Vocabulary.Domain.Tests.csproj"
-        "src/services/ruoyu.vocabulary/src/Tests/Ruoyu.Study.Vocabulary.Service.Tests/Ruoyu.Study.Vocabulary.Service.Tests.csproj"
         "src/services/ruoyu.homework/src/Tests/Ruoyu.Study.Homework.Domain.Tests/Ruoyu.Study.Homework.Domain.Tests.csproj"
         "src/services/ruoyu.homework/src/Tests/Ruoyu.Study.Homework.Service.Tests/Ruoyu.Study.Homework.Service.Tests.csproj"
         "src/services/ruoyu.doclibrary/src/Tests/Ruoyu.Study.DocLibrary.Tests/Ruoyu.Study.DocLibrary.Tests.csproj"
@@ -338,7 +335,6 @@ elif [ "$DOCKER_CHECK_ONLY" = true ]; then
         "src/services/ruoyu.homework/src/Host/Dockerfile" \
         "src/services/ruoyu.mistake/src/Host/Dockerfile" \
         "src/services/ruoyu.questionBank/src/Host/Dockerfile" \
-        "src/services/ruoyu.vocabulary/src/Host/Dockerfile" \
         "src/teacher_portal/backend/TeacherWebApi/Dockerfile" \
         "src/admin_portal/backend/Admin.WebApi/Dockerfile" \
         "src/user_portal/backend/WebApi/Dockerfile" \
@@ -371,7 +367,6 @@ else
         "script/build-script/04-mistake.build.sh"
         "script/build-script/05-homework.build.sh"
         "script/build-script/06-questionbank.build.sh"
-        "script/build-script/07-vocabulary.build.sh"
         "script/build-script/10-admin-portal.build.sh"
         "script/build-script/20-teacher-portal-api.build.sh"
         "script/build-script/30-user-portal-api.build.sh"

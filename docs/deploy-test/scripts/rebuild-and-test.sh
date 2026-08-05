@@ -89,7 +89,7 @@ echo ""
 # 0.5 确认业务数据库存在
 echo "  确认业务数据库..."
 for db in ruoyu_identity ruoyu_study_student ruoyu_study_mistake ruoyu_study_homework \
-          ruoyu_study_questionbank ruoyu_study_vocabulary ruoyu_study_doclibrary \
+          ruoyu_study_questionbank ruoyu_study_doclibrary \
           ruoyu_teacher ruoyu_assistant ruoyu_admin; do
     exists=$(docker exec ruoyu-postgres psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$db'" 2>/dev/null || echo "")
     if [ "$exists" = "1" ]; then
@@ -107,7 +107,7 @@ echo ""
 BUSINESS_CONTAINERS=(
     ruoyu-admin ruoyu-user-web ruoyu-teacher-web ruoyu-assistant-web
     ruoyu-user-api ruoyu-teacher-api ruoyu-assistant-api
-    ruoyu-vocabulary ruoyu-doclibrary ruoyu-questionbank
+    ruoyu-doclibrary ruoyu-questionbank
     ruoyu-homework ruoyu-mistake ruoyu-student ruoyu-identity
     doc-converter
 )
@@ -170,14 +170,13 @@ else
 fi
 echo ""
 
-# 3.3 Student/Mistake/Homework/QuestionBank/Vocabulary/DocLibrary
+# 3.3 Student/Mistake/Homework/QuestionBank/DocLibrary
 echo "--- 3.3 启动微服务 ---"
 MICROSERVICES=(
     "src/services/ruoyu.student/start.sh"
     "src/services/ruoyu.mistake/start.sh"
     "src/services/ruoyu.homework/start.sh"
     "src/services/ruoyu.questionBank/start.sh"
-    "src/services/ruoyu.vocabulary/start.sh"
     "src/services/ruoyu.doclibrary/start.sh"
 )
 for script in "${MICROSERVICES[@]}"; do
