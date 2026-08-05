@@ -246,7 +246,7 @@ done
 ### 4.2 内部服务探测
 
 ```bash
-for svc in "ruoyu-student:5005" "ruoyu-mistake:5007" "ruoyu-homework:5009" \
+for svc in "ruoyu-student:5005" "ruoyu-mistake:5007" \
            "ruoyu-questionbank:5007" "ruoyu-vocabulary:5008" \
            "ruoyu-user-api:5003" "ruoyu-teacher-api:5004" "ruoyu-assistant-api:5021"; do
   name="${svc%%:*}"
@@ -255,9 +255,13 @@ for svc in "ruoyu-student:5005" "ruoyu-mistake:5007" "ruoyu-homework:5009" \
     -s -o /dev/null -w "%{http_code}" --max-time 5 "http://$name:$port/" 2>/dev/null || echo "000")
   echo "$name:$port/ -> HTTP $code"
 done
+
+HOMEWORK_URL="${HOMEWORK_URL:-http://192.168.100.10:5009}"
+curl -s -o /dev/null -w "${HOMEWORK_URL%/}/ -> HTTP %{http_code}\n" \
+  --max-time 5 "${HOMEWORK_URL%/}/"
 ```
 
-预期全部为 200 或 401（Homework/QuestionBank 需认证）。
+`192.168.100.10` 是仓库示例地址，执行前通过 `HOMEWORK_URL` 指定实际 Homework 地址。预期全部为 200 或 401（QuestionBank 可能需要认证）。
 
 ### 4.3 Identity OIDC 发现端点
 

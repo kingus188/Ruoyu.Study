@@ -11,7 +11,7 @@
     "Url": "http://ruoyu-mistake:5007"
   },
   "HomeworkService": {
-    "Url": "http://ruoyu-homework:5009"
+    "Url": "http://192.168.100.10:5009"
   },
   "TeacherPortal": {
     "Url": "http://ruoyu-teacher-api:5004"

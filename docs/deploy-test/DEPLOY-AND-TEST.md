@@ -278,11 +278,11 @@ done
 curl -s http://localhost:5002/.well-known/openid-configuration | head -c 300
 ```
 
-**内部服务的健康检查（通过 docker exec 进入容器或从同一网络的容器访问）**：
+**内部服务的健康检查（同机服务通过 Docker 网络，Homework 通过局域网地址访问）**：
 
 ```bash
 # 方法 1：docker exec 进入容器内 curl
-for svc in ruoyu-student:5005 ruoyu-mistake:5007 ruoyu-homework:5009 \
+for svc in ruoyu-student:5005 ruoyu-mistake:5007 \
            ruoyu-questionbank:5007 ruoyu-vocabulary:5008 \
            ruoyu-user-api:5003 ruoyu-teacher-api:5004 ruoyu-assistant-api:5021; do
   name="${svc%%:*}"
@@ -291,16 +291,22 @@ for svc in ruoyu-student:5005 ruoyu-mistake:5007 ruoyu-homework:5009 \
   docker exec "$name" curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 "http://localhost:$port/health" 2>/dev/null || echo "unreachable"
 done
 
+# Homework 已部署到独立宿主机；仓库地址仅为示例，执行时覆盖 HOMEWORK_URL
+HOMEWORK_URL="${HOMEWORK_URL:-http://192.168.100.10:5009}"
+curl -fsS "${HOMEWORK_URL%/}/"
+
 # 方法 2：从 ruoyu-net 网络内的容器访问其他容器
 docker run --rm --network ruoyu-net curlimages/curl \
   curl -s -o /dev/null -w "%{http_code}" http://ruoyu-student:5005/health
 ```
 
-**Consul 服务注册检查**：
+**Consul 共享配置检查**：
 
 ```bash
-# 确认所有服务在 Consul 注册
-curl -s http://localhost:8500/v1/catalog/services | python3 -m json.tool
+# 当前应用读取 Consul KV，不依赖 Catalog 注册；检查 Homework 实际地址
+curl -s -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" \
+  "http://localhost:8500/v1/kv/config/ruoyu/service-endpoints.json?raw" \
+  | python3 -m json.tool
 
 # 查看所有容器状态
 docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" | grep -E "ruoyu|portal"

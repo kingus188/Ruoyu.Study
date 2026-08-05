@@ -207,7 +207,7 @@
 
 | 端点 | 方法 | 预期 |
 |------|------|------|
-| `http://ruoyu-homework:5009/` | GET | 200，`"Homework WebAPI host is running."` |
+| `${HOMEWORK_URL}/`（默认示例为 `http://192.168.100.10:5009/`） | GET | 200，`"Homework WebAPI host is running."` |
 | `http://ruoyu-questionbank:5007/` | GET | 200，HTML 前端页面 |
 | `http://ruoyu-vocabulary:5008/` | GET | 200，`"Vocabulary WebAPI host is running."` |
 

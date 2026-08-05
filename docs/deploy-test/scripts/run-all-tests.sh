@@ -28,6 +28,8 @@ set +e  # 不立即退出，让所有测试都跑完
 REPORT_FILE="/mnt/data1/deployment-report.md"
 NO_REPORT=false
 if [ "$1" = "--no-report" ]; then NO_REPORT=true; fi
+HOMEWORK_URL="${HOMEWORK_URL:-http://192.168.100.10:5009}"
+HOMEWORK_URL="${HOMEWORK_URL%/}"
 
 # 测试结果收集
 PASS_COUNT=0
@@ -60,9 +62,6 @@ docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" | grep -E "ruoyu|
 CONTAINER_COUNT=$(docker ps -q --filter 'name=ruoyu-' --filter 'name=doc-converter' | wc -l)
 echo ""
 echo "Total containers (ruoyu + doc-converter): $CONTAINER_COUNT"
-if [ "$CONTAINER_COUNT" -lt 19 ]; then
-    echo "WARNING: Expected at least 19 containers (18 ruoyu + 1 doc-converter), got $CONTAINER_COUNT"
-fi
 echo ""
 
 # ---------- Section B: Host-reachable port checks ----------
@@ -107,10 +106,10 @@ fi
 echo ""
 
 # ---------- Section D: Internal service health ----------
-echo "### D. Internal Service Health (via ruoyu-net)"
+echo "### D. Internal Service Health (ruoyu-net + LAN Homework)"
 echo ""
 INTERNAL_PASS=true
-for svc in "ruoyu-student:5005" "ruoyu-mistake:5007" "ruoyu-homework:5009" \
+for svc in "ruoyu-student:5005" "ruoyu-mistake:5007" \
            "ruoyu-questionbank:5007" "ruoyu-vocabulary:5008" \
            "ruoyu-user-api:5003" "ruoyu-teacher-api:5004" "ruoyu-assistant-api:5021" \
            "doc-converter:5050"; do
@@ -124,6 +123,11 @@ for svc in "ruoyu-student:5005" "ruoyu-mistake:5007" "ruoyu-homework:5009" \
         INTERNAL_PASS=false
     fi
 done
+code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "$HOMEWORK_URL/" 2>/dev/null || echo "000")
+echo "  $HOMEWORK_URL/ -> HTTP $code"
+if [ "$code" != "200" ]; then
+    INTERNAL_PASS=false
+fi
 if [ "$INTERNAL_PASS" = "true" ]; then
     record_result "D. Internal service health" "PASS" "All internal services reachable"
 else
@@ -325,7 +329,14 @@ echo ""
 T7_PASS=true
 T7_DETAIL=""
 
-for svc in "ruoyu-homework:5009" "ruoyu-questionbank:5007" "ruoyu-vocabulary:5008"; do
+code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 \
+    -H "Authorization: Bearer ${STUDENT_TOKEN:-dummy}" \
+    "$HOMEWORK_URL/" 2>/dev/null || echo "000")
+echo "  $HOMEWORK_URL/ -> HTTP $code"
+T7_DETAIL="homework=$code; "
+if [ "$code" != "200" ]; then T7_PASS=false; fi
+
+for svc in "ruoyu-questionbank:5007" "ruoyu-vocabulary:5008"; do
     name="${svc%%:*}"
     port="${svc##*:}"
     code=$(docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \

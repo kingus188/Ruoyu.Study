@@ -18,7 +18,7 @@
 
 ## Consul 接入
 
-`ruoyu.homework` 现在固定接入 Consul，通过 `ruoyu.common` 下的共享 Consul 代码读取共享配置并注册服务。
+`ruoyu.homework` 通过 `ruoyu.common` 下的共享 Consul 代码在进程启动时读取共享配置；当前不向 Consul Catalog 注册服务。
 
 共享 Consul 配置承载：
 
@@ -31,6 +31,7 @@
   - `IdentityService:Authority`
   - `IdentityService:Audience`
   - `IdentityService:RequireHttpsMetadata`
+  - `HomeworkService:Url`（供 User Portal、Teacher Portal 调用 Homework）
 
 服务私有配置仍保留在 Homework 自身：
 
@@ -42,7 +43,7 @@
 
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
-| `CONSUL_HTTP_ADDR` | `host.docker.internal:8500` | Consul HTTP API 地址 |
+| `CONSUL_HTTP_ADDR` | `192.168.100.10:8500` | Consul HTTP API 地址；仓库值是示例内网地址，部署时替换为实际地址 |
 | `CONSUL_TOKEN` | （空） | Consul ACL token（启用 ACL 时必需） |
 | `CONSUL_KV_PREFIX` | `config/ruoyu` | Consul 共享 KV 前缀 |
 | `CONSUL_CACHE_DIR` | `./data/consul` | Consul 本地缓存目录 |
@@ -62,17 +63,25 @@ Homework 服务使用 PostgreSQL 作为唯一数据库，连接串由 `SharedPos
 
 ## 启动脚本约束
 
-`start.sh` 现在只保留：
+`start.sh` 只保留：
 
 - `CONSUL_HTTP_ADDR`
 - `CONSUL_TOKEN`
 - `Database__Name`
 - `Port`（host 端口映射变量，`-p ${Port}:5009`）
 
-Docker 启动命令必须包含：
+Homework 容器使用 Docker 默认 bridge 网络，不再加入 `ruoyu-net`，也不再依赖 Docker 容器名访问 Consul。部署时必须保证容器能够访问 `CONSUL_HTTP_ADDR` 指向的局域网地址。
 
-```bash
---add-host=host.docker.internal:host-gateway
+调用方通过 Consul `config/ruoyu/service-endpoints.json` 中的 `HomeworkService:Url` 访问 Homework。跨主机部署时该值必须是调用方可达的局域网 IP 和 host 映射端口，例如：
+
+```json
+{
+  "HomeworkService": {
+    "Url": "http://192.168.100.10:5009"
+  }
+}
 ```
 
-用于 Linux Docker 容器访问宿主机上的 Consul。
+Consul 初始化脚本使用 `cas=0`，只创建尚不存在的 KV。修改初始化 JSON 不会覆盖已有值；迁移时还需更新实时 KV。User Portal API 和 Teacher Portal API 在启动时读取该配置，因此实时 KV 更新后需要重启这两个调用方。
+
+Jenkins 部署阶段必须运行在 Homework 的目标宿主机上。冒烟检查启动临时 curl 容器并使用 host 网络访问映射端口，默认地址为 `http://127.0.0.1:5009/`，可使用 `HOMEWORK_SMOKE_URL` 覆盖。

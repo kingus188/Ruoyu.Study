@@ -50,9 +50,11 @@
 
 Homework 服务（5009）通过命名 HttpClient `HomeworkService` 调用（定义在 `backend/Program.cs`）：
 
-- BaseAddress: `HomeworkService:Url`（本地开发默认 `http://localhost:5009`；Docker 部署通过 `start-api.sh` 注入 `HomeworkService__Url=http://ruoyu-homework:5009`）
+- BaseAddress: `HomeworkService:Url`（本地开发默认 `http://localhost:5009`；部署值从 Consul `config/ruoyu/service-endpoints.json` 读取，跨主机时使用 Homework 宿主机的局域网 IP 和端口，例如 `http://192.168.100.10:5009`）
 - 鉴权：BFF controller 全部 `[Authorize]`，未认证请求在 BFF 层被拒
 - **不透传 JWT**：BFF 不转发用户 JWT 给 homework 服务；homework 服务**完全不配置 JWT 认证**（不调用 `AddRuoyuJwtBearer`、不调用 `UseAuthentication`/`UseAuthorization`、不设 `FallbackPolicy`），信任 BFF 做唯一鉴权边界
 - teacherId 注入：BFF 从 JWT claims（`ClaimTypes.NameIdentifier` / `sub`）读取 teacherId，注入 periodic create 请求 body
 - studentId 由前端传：JWT 无 student_id claim，家长可有多学生，studentId 始终由前端 body/query 传递
-- 路由：前端 `/api/homework`、`/api/admin/homework`（BFF 同源）→ BFF `ForwardAsync` 的 path 必须含 `api/` 前缀（如 `api/homework`、`api/admin/homework/periodic`）→ homework:5009 的 `/api/*` 路由
+- 路由：前端 `/api/homework`、`/api/admin/homework`（BFF 同源）→ BFF `ForwardAsync` 的 path 必须含 `api/` 前缀（如 `api/homework`、`api/admin/homework/periodic`）→ `HomeworkService:Url` 的 `/api/*` 路由
+
+> Consul 配置在进程启动时加载。修改 `HomeworkService:Url` 后需要重启 Teacher Portal API 才会生效。
