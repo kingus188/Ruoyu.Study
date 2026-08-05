@@ -133,7 +133,7 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 - Assistant Portal → Identity HTTP：认证 + Identity 回调（POST /api/auth/callback 返回 `roles: ["assistant"]`）
 - Assistant Portal → Teacher Portal HTTP：助教-教师身份互斥校验（GET /api/auth/check-teacher）
 - Assistant Portal → Mistake HTTP / DocLibrary HTTP / QuestionBank HTTP：业务 BFF 代理（规划）
-- Vocabulary → Identity HTTP/OIDC：管理员登录代理（POST /api/auth/token）和 JWT discovery/JWKS 校验
+- Vocabulary → Identity HTTP/OIDC：管理员登录代理（默认 QuantumZhou provider，POST /api/auth/token；provider 可插拔，见 Vocabulary ADR-001）和 JWT discovery/JWKS 校验
 - DocLibrary → Identity HTTP/OIDC：管理员密码登录、Token刷新/撤销、OIDC discovery/JWKS 校验
 - DocLibrary → OpenSearch：全文检索（精确搜索 + 块索引）
 - DocLibrary → MinerU Precision API (HTTP)：文档解析（PDF/Word/PPT → Markdown + 图片）
