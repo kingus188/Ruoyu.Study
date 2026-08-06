@@ -27,7 +27,7 @@ CONSUL_HTTP_ADDR=192.168.100.10:8500 ./start-api.sh
 | 资源 | 端口 | 网络 |
 |------|------|------|
 | Assistant Portal API | 容器 5021 / 宿主机 5021 | 使用宿主机发布端口，不依赖 `ruoyu-net` |
-| Assistant Portal Frontend | 5176 (dev) / 容器 80（宿主机映射 8003） | 可保留部署主机的 `ruoyu-net`，通过 LAN IP 访问 API |
+| Assistant Portal Frontend | 5176 (dev) / 容器 80（宿主机映射 8003） | 使用 Docker 默认 bridge，不依赖 `ruoyu-net`；通过 LAN IP 访问 API |
 
 ### Nginx 子路径访问
 
@@ -49,6 +49,20 @@ CONSUL_HTTP_ADDR=192.168.100.10:8500 ./start-api.sh
 
 - 当前 `/assistant` 子路径访问由前端 Nginx 代理实现，不依赖后端 `Deployment:BasePath` 配置。
 - Nginx 会将 `/assistant/api/` 反代到后端裸 `/api/`，因此后端当前无需感知 `/assistant` 前缀。
+
+### 通过 User Web 暴露公网路径
+
+Assistant Web 可以部署在局域网独立宿主机，由保留在公网入口侧的 User Web 统一代理。User Web 的 `conf/nginx.conf` 通过 LAN 地址访问 Assistant Web 的 host 映射端口，公网 Nginx 只需访问 User Web，不需要直连 Assistant Web 所在宿主机。
+
+两层代理都必须保留原始 `/assistant/` 前缀：`proxy_pass` 只写 upstream，不附加结尾 `/`。完整的 User Web 和公网 Nginx 配置见 [User Portal 部署文档](../../../user_portal/docs/development/Deployment.md#assistant-web-统一边缘代理)。
+
+跨主机迁移顺序：
+
+1. 在目标宿主机准备镜像、`start-web.sh` 和 `conf/nginx.conf`，将 API upstream 改为实际 LAN 地址。
+2. 先启动新 Assistant Web，验证 `/assistant/` 与 `/assistant/health`。
+3. 在 User Web 外挂配置中加入新 Assistant Web upstream，验证配置后重启或重新创建 User Web，使单文件 bind mount 重新加载。
+4. 先从 User Web 的 host 端口验证 `/assistant/`，再切换公网 Nginx。
+5. 完成登录和常用业务验证后停止旧 Assistant Web；稳定后再清理旧容器。
 
 ## 环境变量
 

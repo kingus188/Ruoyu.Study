@@ -106,14 +106,64 @@ location ^~ /oss/ {
 
 `proxy_pass` 末尾的 `/` 用于移除公共路径前缀 `/oss/`。`Host` 必须保留公共请求域名，与后端 `Oss:PublicBaseUrl` 的 authority 一致。API 或 SeaweedFS 地址变化时，修改外挂配置，执行 `nginx -t`，然后重启 User Web；这两个 upstream 都不会从 Consul 动态渲染。
 
+外挂文件如果通过覆盖、补丁或原子替换写入，运行中容器的单文件 bind mount 可能仍指向旧 inode。此时仅执行 `nginx -s reload` 不会读取新文件；应先用相同镜像对宿主机文件执行 `nginx -t`，再重启现有 User Web 容器以重新建立挂载，不需要重建镜像。
+
+### Assistant Web 统一边缘代理
+
+User Web 同时承担公网 `/assistant/` 的统一边缘代理。Assistant Web 可以部署在另一台局域网宿主机，公网 Nginx 仍只访问 User Web 的 8001 端口：
+
+```text
+公网 Nginx -> User Web :8001 -> Assistant Web :8003 -> Assistant API :5021
+```
+
+User Web 外挂配置使用 Assistant Web 的 LAN host 映射地址：
+
+```nginx
+upstream assistant_web {
+    server <assistant-web-ip>:8003;
+    keepalive 16;
+}
+
+location /assistant/ {
+    proxy_pass http://assistant_web;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+    proxy_request_buffering off;
+}
+```
+
+公网 Nginx 将 `/assistant/` 转发到 User Web。两个 `proxy_pass` 都不能附加结尾 `/`，否则会移除 `/assistant/` 前缀，导致 User Web 或 Assistant Web 命中错误的 SPA/API location：
+
+```nginx
+location = /assistant {
+    return 301 /assistant/;
+}
+
+location /assistant/ {
+    proxy_pass http://<user-web-edge-ip>:8001;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_request_buffering off;
+}
+```
+
+Assistant Web 地址来自 User Web 外挂 Nginx 配置，不读取 Consul。地址变化后应依次验证 User Web 的 `/assistant/`、`/assistant/health`，再切换公网入口并完成登录和业务验证。
+
 ## SSO 跳转
 
-`teacher-portal-config` 端点返回 `url=""`，前端基于当前 host 使用相对路径 `/teacher/api/auth/sso` 构造表单 POST。生产环境的外层反向代理必须把 `/teacher/` 路由到 Teacher Portal，并保持 User Portal 与 Teacher Portal 同域部署，以便浏览器同源存储可用。
+`teacher-portal-config` 端点返回 `url=""`，前端基于当前 host 使用相对路径 `/teacher/api/auth/sso` 构造表单 POST。生产环境必须把 `/teacher/` 路由到 Teacher Portal，并保持 User Portal 与 Teacher Portal 同域部署，以便浏览器同源存储可用。Teacher Web 尚未接入上述 User Web 统一边缘代理时，可继续由公网 Nginx 直接转发；迁移后应采用与 `/assistant/` 相同的前缀保留规则。
 
 ## 健康检查
 
 - API：`GET /health`，默认端口 5003，成功返回 HTTP 200。
 - Web：`GET /`，默认 host 端口 8001，成功返回 HTTP 200。
+- Assistant 代理：`GET /assistant/health`，成功时返回 Assistant API 的健康 JSON。
 
 ## Jenkins 参数
 

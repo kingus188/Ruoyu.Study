@@ -4,10 +4,8 @@ set -e
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 IMAGE_NAME="ruoyu.assistant.web:20260704"
 CONTAINER_NAME="ruoyu-assistant-web"
-NETWORK_NAME="ruoyu-net"
 HOST_PORT="8003"
 
-docker network inspect "$NETWORK_NAME" >/dev/null 2>&1 || docker network create "$NETWORK_NAME"
 if [ -n "$(docker ps -q --filter "name=^/${CONTAINER_NAME}$")" ]; then
     echo "Container is already running, stopping it..."
     docker stop "$CONTAINER_NAME"
@@ -20,7 +18,6 @@ fi
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
-  --network "$NETWORK_NAME" \
   -p "${HOST_PORT}:80" \
   -e TZ=Asia/Shanghai \
   -v "${SCRIPT_DIR}/conf/nginx.conf:/etc/nginx/nginx.conf:ro" \
