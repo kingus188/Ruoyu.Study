@@ -39,7 +39,26 @@ Teacher Portal 通过 `SharedPostgreSqlConnectionStringFactory.BuildOrFallback` 
 
 Teacher Portal API 可以部署到独立局域网宿主机。`start-api.sh` 不创建或加入 `ruoyu-net`，通过 `-p 5004:5004` 发布服务，并通过 `CONSUL_HTTP_ADDR` 访问 Consul。仓库默认值 `192.168.100.10:8500` 是假内网示例，实际部署时必须替换为可达地址。
 
-Teacher Web 可以保留在原宿主机。`start-web.sh` 将同目录的 `conf/nginx.conf` 挂载到 `/etc/nginx/nginx.conf`；部署前必须把其中 `upstream api_backend` 的示例地址改为 Teacher Portal API 的实际局域网 IP 和端口。修改外挂配置后需要重新创建前端容器才能稳定加载。
+Teacher Web 可以与 API 部署在同一台局域网宿主机，也可以独立部署。`start-web.sh` 使用 Docker 默认网络，不加入 `ruoyu-net`，通过 `-p 8002:80` 发布前端，并将同目录的 `conf/nginx.conf` 挂载到 `/etc/nginx/nginx.conf`。部署前必须把其中 `upstream api_backend` 的示例地址改为 Teacher Portal API 的实际局域网 IP 和端口。修改外挂配置后需要重新创建前端容器才能稳定加载。
+
+生产环境通常由原公网入口侧的 User Web 统一代理教师和助教前端：
+
+```text
+公网 Nginx -> User Web :8001 -> Teacher Web :8002 -> Teacher API :5004
+                              -> Assistant Web :8003 -> Assistant API :5021
+```
+
+User Web 的外挂 `conf/nginx.conf` 中，`/teacher/` 必须使用 Teacher Web 的实际局域网地址，并保留路径前缀（`proxy_pass http://teacher_web;` 末尾不加 `/`）。公网 Nginx 只需把 `/teacher/` 转发到 User Web 的 8001 端口，同样不能在 `proxy_pass` 后附加 `/`。修改配置后先执行 Nginx 配置检查，再重启承载外挂配置的现有 User Web 容器；不需要重建镜像。
+
+Teacher Web 迁移顺序如下：
+
+1. 在目标宿主机准备同版本镜像、`start-web.sh` 和 `conf/nginx.conf`，将 `api_backend` 改为 Teacher API 的局域网地址。
+2. 启动目标 Teacher Web，验证 `http://<teacher-web-ip>:8002/`、`/teacher/` 和 `/health`。
+3. 修改原 User Web 的外挂 Nginx 配置，将 `/teacher/` 指向目标 Teacher Web；执行 `nginx -t` 后重新创建 User Web 容器以重新建立配置文件挂载。
+4. 修改公网 Nginx，将 `/teacher/` 转发到 User Web，验证页面、资源、健康检查、教师登录和业务流程。
+5. 确认新链路稳定后，再停止旧 Teacher Web 容器；旧镜像、脚本和配置保留至回滚窗口结束。
+
+本次仅迁移 Web 时，Teacher API 的 Identity callback、Consul 服务地址和数据库配置均不需要变化；只有 Teacher API 地址发生变化时，才按下文同步 callback、Consul seed/live KV 和相关服务。
 
 API 地址变化时还必须同步：
 
