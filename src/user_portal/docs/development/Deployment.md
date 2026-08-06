@@ -155,27 +155,24 @@ location /assistant/ {
 }
 ```
 
-公网 Nginx 将 `/teacher/` 和 `/assistant/` 转发到 User Web。这里的四个 `proxy_pass` 都不能附加结尾 `/`，否则会移除对应的路径前缀，导致 User Web 或下游 Web 命中错误的 SPA/API location：
+User Web 同时负责无尾斜线路径的规范化跳转。由于 User Web 位于 HTTPS 公网网关之后，精确重定向必须关闭绝对 URL，避免内部 HTTP 地址被返回给浏览器：
 
 ```nginx
 location = /teacher {
-    return 301 /teacher/;
-}
-
-location /teacher/ {
-    proxy_pass http://<user-web-edge-ip>:8001;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_request_buffering off;
+    absolute_redirect off;
+    return 301 /teacher/$is_args$args;
 }
 
 location = /assistant {
-    return 301 /assistant/;
+    absolute_redirect off;
+    return 301 /assistant/$is_args$args;
 }
+```
 
-location /assistant/ {
+公网 Nginx 不再单独处理 Teacher/Assistant 路径，只需将所有请求转发到 User Web：
+
+```nginx
+location / {
     proxy_pass http://<user-web-edge-ip>:8001;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
@@ -185,11 +182,11 @@ location /assistant/ {
 }
 ```
 
-Teacher Web 和 Assistant Web 地址均来自 User Web 外挂 Nginx 配置，不读取 Consul。地址变化后应依次验证 User Web 的 `/teacher/`、`/teacher/health`、`/assistant/` 和 `/assistant/health`，再切换公网入口并完成登录和业务验证。
+公网网关的 `proxy_pass` 不能附加结尾 `/`，以保留 `/teacher/`、`/assistant/`、`/oss/` 和 `/api/` 等路径。Teacher Web 和 Assistant Web 地址均来自 User Web 外挂 Nginx 配置，不读取 Consul。地址变化后应依次验证 User Web 的 `/teacher/`、`/teacher/health`、`/assistant/` 和 `/assistant/health`，再切换公网入口并完成登录和业务验证。
 
 ## SSO 跳转
 
-`teacher-portal-config` 端点返回 `url=""`，前端基于当前 host 使用相对路径 `/teacher/api/auth/sso` 构造表单 POST。生产环境必须把 `/teacher/` 路由到 User Web 的统一边缘代理，并保持 User Portal 与 Teacher Portal 同域部署，以便浏览器同源存储可用。公网 Nginx 与 User Web 的 `/teacher/` 代理都必须保留路径前缀。
+`teacher-portal-config` 端点返回 `url=""`，前端基于当前 host 使用相对路径 `/teacher/api/auth/sso` 构造表单 POST。生产环境必须把 `/teacher/` 路由到 User Web 的统一边缘代理，并保持 User Portal 与 Teacher Portal 同域部署，以便浏览器同源存储可用。公网网关和 User Web 的代理配置都必须保留路径前缀。
 
 ## 健康检查
 
