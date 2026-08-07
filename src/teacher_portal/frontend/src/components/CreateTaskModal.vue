@@ -84,21 +84,22 @@
       />
     </div>
 
-    <!-- Normal: deadline -->
-    <div v-if="taskType === 'normal'" class="form-section">
+    <!-- Normal: deadline date; submitted as the end of the selected local day. -->
+    <div v-if="taskType === 'normal'" class="form-section task-specific-section">
       <div class="section-label">
         <span>截止日期（可选）</span>
+        <span class="section-hint">截止至当日 24:00</span>
       </div>
       <input
         v-model="deadline"
-        type="datetime-local"
+        type="date"
         class="text-input"
       />
     </div>
 
     <!-- Periodic: task parameters -->
-    <template v-if="taskType === 'periodic'">
-      <div class="form-row">
+    <template v-else>
+      <div class="form-row task-specific-section">
         <div class="form-section form-col">
           <div class="section-label">
             <span>连续天数 <span class="required-mark">*</span></span>
@@ -132,7 +133,7 @@
         @click="handleSubmit"
       >
         <span v-if="isSubmitting" class="btn-spinner"></span>
-        <span>{{ isSubmitting ? '提交中...' : '调度和创建' }}</span>
+        <span>{{ isSubmitting ? '创建中...' : '创建' }}</span>
       </button>
     </div>
 
@@ -218,6 +219,11 @@ const todayDateString = (): string => {
   return `${y}-${m}-${day}`
 }
 
+const endOfLocalDayIso = (date: string): string => {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Date(year, month - 1, day, 23, 59, 59, 999).toISOString()
+}
+
 const isSubmitting = ref(false)
 const resultPanel = ref<{
   success: boolean
@@ -297,7 +303,7 @@ const handleSubmit = async () => {
           studentId,
           subject,
           title: title.value.trim(),
-          deadline: deadline.value ? new Date(deadline.value).toISOString() : undefined,
+          deadline: deadline.value ? endOfLocalDayIso(deadline.value) : undefined,
         })
 
         if (result.success) {
@@ -384,6 +390,17 @@ const handleSubmit = async () => {
 </script>
 
 <style scoped>
+:global(.create-task-drawer) {
+  width: min(560px, 100%);
+  height: min(760px, 90vh);
+}
+
+@media (min-width: 768px) {
+  :global(.create-task-drawer) {
+    width: min(560px, calc(100vw - 48px));
+  }
+}
+
 .modal-title-section {
   margin-bottom: 20px;
 }
@@ -457,6 +474,10 @@ const handleSubmit = async () => {
   flex: 1;
 }
 
+.task-specific-section {
+  min-height: 67px;
+}
+
 .section-label {
   display: flex;
   align-items: center;
@@ -470,6 +491,12 @@ const handleSubmit = async () => {
 .section-count {
   font-size: 12px;
   color: var(--color-accent-blue);
+  font-weight: 400;
+}
+
+.section-hint {
+  font-size: 12px;
+  color: var(--color-text-muted);
   font-weight: 400;
 }
 

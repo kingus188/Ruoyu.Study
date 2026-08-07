@@ -54,6 +54,7 @@
 | `studentIds` | string[] | 是 | BFF 替换为 Student 服务 canonical ID，大小写不敏感去重并保留首次出现顺序；每名学生一行 homework |
 | `subject` | int | 是 | 教师任教学科；仅 1 学科时自动填入不展示选择器 |
 | `title` | string | 是 | 作业标题 |
+| `deadline` | ISO 8601 string | 通用作业可选 | UI 只选择日期；前端按浏览器本地时区转换为所选日期当天 `23:59:59.999` 后提交 |
 | `periodDays` | int | 打卡必填 | 要求打卡天数（>= 1）|
 | `startDate` | string | 打卡必填 | 严格 `yyyy-MM-dd`；BFF 以 invariant culture 校验并按相同格式转发 |
 
@@ -68,6 +69,7 @@
 | NFR-05 | 多选学生后点"提交"，逐人显示创建结果（成功/失败 + homework_id）|
 | NFR-06 | 错误响应走 homework 服务 HOMEWORK_* 错误码；前端 toast/message 展示文案 |
 | NFR-07 | startDate 格式错误或日期不存在返回 `HOMEWORK_INVALID_DATE`；null/非字符串返回 `HOMEWORK_INVALID_REQUEST` |
+| NFR-08 | 新建任务 Drawer 使用稳定的响应式宽高，类型切换不改变外框尺寸；溢出内容在 Drawer 内滚动 |
 
 ## 前端集成约束
 

@@ -11,8 +11,9 @@
 ### 任务类型如何切换
 
 - Modal 顶部用 `<segmented>` / `<radio-group>` 二选一：`通用作业` / `打卡任务`。
+- Drawer 使用固定的响应式宽高（桌面最大 560×760，且不超过视口 90% 高度），类型切换只替换字段区域，不改变外框尺寸；小屏和内容溢出由 Drawer 内部滚动承载。
 - 类型切换时，表单下半部分**条件渲染**：
-  - 通用作业 → 显示 `title` + `deadline (datetime picker)`
+  - 通用作业 → 显示 `title` + `deadline (date picker)`；提交时转换为浏览器本地所选日的 `23:59:59.999`
   - 打卡任务 → 显示 `period_mode` + `period_days` + `window_days` + `start_date` + `scoring_model`
 - 切换类型不清空已选学生 / 学科。
 
@@ -46,7 +47,7 @@
   ↓
 用户选学生 + 学科 + 填参数
   ↓
-点击"调度和创建"
+点击"创建"
   ↓
 前端校验 → 不通过显示 inline error
   ↓
