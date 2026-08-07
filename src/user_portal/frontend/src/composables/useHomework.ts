@@ -13,6 +13,13 @@ export type CalendarDayStatus = 'absent' | 'submitted'
 
 export interface HomeworkDetailView {
   imagePaths: string[]
+  assignmentInstructions?: string
+  submissionComments?: string
+  submittedAt?: string
+  score?: number
+  reviewComments?: string
+  reviewedBy?: string
+  reviewedAt?: string
   comments?: string
 }
 
@@ -157,14 +164,14 @@ export function useHomework() {
    */
   const submitHomework = async (
     id: string,
-    body: { imagePaths: string[]; comments?: string }
+    body: { partIds: string[]; comments?: string }
   ): Promise<HomeworkResult<null>> => {
     const studentId = getStudentId()
     const response = await apiFetch(`/api/homework/${id}/submit`, {
       method: 'POST',
       body: JSON.stringify({
         studentId,
-        imagePaths: body.imagePaths,
+        partIds: body.partIds,
         comments: body.comments,
       }),
     })

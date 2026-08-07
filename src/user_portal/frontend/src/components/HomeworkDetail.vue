@@ -28,8 +28,13 @@
         </div>
       </div>
 
+      <div v-if="homework.detail?.assignmentInstructions" class="detail-section">
+        <h3 class="section-heading">作业要求</h3>
+        <p class="submitted-comments">{{ homework.detail.assignmentInstructions }}</p>
+      </div>
+
       <!-- Submitted content -->
-      <div v-if="homework.detail && (homework.detail.imagePaths?.length || homework.detail.comments)" class="detail-section">
+      <div v-if="homework.detail && (homework.detail.imagePaths?.length || homework.detail.submissionComments || homework.detail.comments)" class="detail-section">
         <h3 class="section-heading">已提交内容</h3>
         <div v-if="homework.detail.imagePaths?.length" class="image-grid">
           <img
@@ -41,7 +46,15 @@
             @click="openImagePreview(idx)"
           />
         </div>
-        <p v-if="homework.detail.comments" class="submitted-comments">{{ homework.detail.comments }}</p>
+        <p v-if="homework.detail.submissionComments || homework.detail.comments" class="submitted-comments">
+          {{ homework.detail.submissionComments || homework.detail.comments }}
+        </p>
+      </div>
+
+      <div v-if="homework.status === 3 && homework.detail" class="detail-section">
+        <h3 class="section-heading">教师批阅</h3>
+        <p v-if="homework.detail.score !== undefined" class="submitted-comments">得分：{{ homework.detail.score }}</p>
+        <p v-if="homework.detail.reviewComments" class="submitted-comments">{{ homework.detail.reviewComments }}</p>
       </div>
 
       <!-- Calendar (PeriodicCheckIn only) -->
@@ -86,7 +99,7 @@
           </button>
         </template>
         <button
-          v-else
+          v-else-if="homework.status === 1"
           class="action-btn primary"
           @click="showSubmitModal = true"
         >

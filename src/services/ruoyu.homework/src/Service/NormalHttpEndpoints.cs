@@ -28,6 +28,8 @@ public static partial class NormalHttpEndpoints
         group.MapPost("/{id:guid}/review", ReviewAsync);
         group.MapPost("/{id:guid}/process-log", LogProcessAsync);
         group.MapGet("/{id:guid}/process-history", GetHistoryAsync);
+        app.MapGet("/api/admin/homework/teacher/tasks", GetTeacherTasksAsync);
+        app.MapGet("/api/admin/storage/image-references", GetImageReferencesAsync);
     }
 
     // POST /api/homework: create homework.
@@ -41,6 +43,9 @@ public static partial class NormalHttpEndpoints
         if (request.Subject < 0 || request.Subject > 9)
             return HomeworkHttpResponse.BadRequest("HOMEWORK_INVALID_SUBJECT", "学科值无效（有效范围：0-9）");
 
+        if (!Guid.TryParse(request.TeacherId, out var teacherId) || teacherId == Guid.Empty)
+            return HomeworkHttpResponse.BadRequest("HOMEWORK_TEACHER_ID_REQUIRED", "缺少教师ID");
+
         // Normal homework creation does not require images or comments; those belong to submission.
 
         var homework = new HomeworkModel
@@ -49,6 +54,7 @@ public static partial class NormalHttpEndpoints
             Subject = request.Subject,
             Title = request.Title,
             HomeworkType = HomeworkTypeConstants.Normal,
+            TeacherId = teacherId,
             Deadline = request.Deadline
         };
 
@@ -69,7 +75,10 @@ public static partial class NormalHttpEndpoints
 
     // GET /api/homework/{id}: get homework details.
     private static async Task<IResult> GetAsync(
-        Guid id, [FromQuery] string? studentId, HomeworkDomainService service)
+        Guid id,
+        [FromQuery] string? studentId,
+        [FromQuery] Guid? teacherId,
+        HomeworkDomainService service)
     {
         var (homework, detail) = await service.GetHomeworkAsync(id);
         if (homework == null)
@@ -77,6 +86,8 @@ public static partial class NormalHttpEndpoints
 
         // When provided, studentId must match the homework owner.
         if (!string.IsNullOrEmpty(studentId) && homework.StudentId != studentId)
+            return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在");
+        if (teacherId.HasValue && homework.TeacherId != teacherId)
             return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在");
 
         var view = new HomeworkViewResponse
@@ -94,7 +105,14 @@ public static partial class NormalHttpEndpoints
             Detail = detail != null ? new HomeworkDetailViewResponse
             {
                 ImagePaths = detail.ImagePaths,
-                Comments = detail.Comments
+                Comments = detail.SubmissionComments ?? detail.Comments,
+                AssignmentInstructions = detail.AssignmentInstructions,
+                SubmissionComments = detail.SubmissionComments,
+                SubmittedAt = detail.SubmittedAt,
+                Score = detail.Score,
+                ReviewComments = detail.ReviewComments,
+                ReviewedBy = detail.ReviewedBy,
+                ReviewedAt = detail.ReviewedAt,
             } : null
         };
 
@@ -152,7 +170,7 @@ public static partial class NormalHttpEndpoints
                 },
                 d =>
                 {
-                    if (request.Comments != null) d.Comments = request.Comments;
+                    if (request.Comments != null) d.AssignmentInstructions = request.Comments;
                 });
 
             if (!success)
@@ -187,16 +205,23 @@ public static partial class NormalHttpEndpoints
         if (!hasImages && !hasComments)
             return HomeworkHttpResponse.BadRequest("HOMEWORK_IMAGE_OR_COMMENT_REQUIRED", "作业图片和备注不能同时为空");
 
-        var success = await service.SubmitHomeworkAsync(
-            id,
-            request.StudentId,
-            hasImages ? request.ImagePaths : null,
-            request.Comments);
+        try
+        {
+            var success = await service.SubmitHomeworkAsync(
+                id,
+                request.StudentId,
+                hasImages ? request.ImagePaths : null,
+                request.Comments);
 
-        if (!success)
-            return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在或学生不匹配");
+            if (!success)
+                return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在或学生不匹配");
 
-        return HomeworkHttpResponse.Ok();
+            return HomeworkHttpResponse.Ok();
+        }
+        catch (HomeworkValidationException ex)
+        {
+            return HomeworkHttpResponse.BadRequest(ex.ErrorCode, ex.Message);
+        }
     }
 
     // POST /api/homework/{id}/review: review homework.
@@ -204,16 +229,23 @@ public static partial class NormalHttpEndpoints
         Guid id, [FromBody] ReviewHomeworkHttpRequest request,
         HomeworkDomainService service)
     {
-        var success = await service.ReviewHomeworkAsync(
-            id,
-            request.ReviewerId,
-            request.ReviewComments,
-            request.Score);
+        try
+        {
+            var success = await service.ReviewHomeworkAsync(
+                id,
+                request.ReviewerId,
+                request.ReviewComments,
+                request.Score);
 
-        if (!success)
-            return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在");
+            if (!success)
+                return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在");
 
-        return HomeworkHttpResponse.Ok();
+            return HomeworkHttpResponse.Ok();
+        }
+        catch (HomeworkValidationException ex)
+        {
+            return HomeworkHttpResponse.BadRequest(ex.ErrorCode, ex.Message);
+        }
     }
 
     // POST /api/homework/{id}/process-log: append a process log.
@@ -240,6 +272,43 @@ public static partial class NormalHttpEndpoints
         var logs = await service.GetHomeworkProcessHistoryAsync(id);
         return HomeworkHttpResponse.Ok(new { items = logs });
     }
+
+    private static async Task<IResult> GetTeacherTasksAsync(
+        [FromQuery] Guid teacherId,
+        [FromQuery] int? subject,
+        [FromQuery] int? status,
+        [FromQuery] string? homeworkType,
+        [FromQuery] int? page,
+        [FromQuery] int? size,
+        HomeworkDomainService service)
+    {
+        var normalizedPage = page is null or <= 0 ? 1 : page.Value;
+        var normalizedSize = size is null or <= 0 ? 20 : Math.Min(size.Value, 100);
+        var (items, totalCount) = await service.GetTeacherTasksAsync(
+            teacherId,
+            subject ?? 0,
+            status ?? 0,
+            homeworkType,
+            normalizedPage,
+            normalizedSize);
+        var totalPages = (totalCount + normalizedSize - 1) / normalizedSize;
+        return HomeworkHttpResponse.Ok(new
+        {
+            items,
+            pageMeta = new { page = normalizedPage, size = normalizedSize, totalCount, totalPages },
+        });
+    }
+
+    private static async Task<IResult> GetImageReferencesAsync(
+        [FromQuery] int? page,
+        [FromQuery] int? size,
+        HomeworkDomainService service)
+    {
+        var normalizedPage = page is null or <= 0 ? 1 : page.Value;
+        var normalizedSize = size is null or <= 0 ? 500 : Math.Min(size.Value, 1000);
+        var (paths, hasMore) = await service.GetImageReferencesAsync(normalizedPage, normalizedSize);
+        return HomeworkHttpResponse.Ok(new { paths, page = normalizedPage, size = normalizedSize, hasMore });
+    }
 }
 
 // ===== HTTP Request DTOs =====
@@ -247,6 +316,7 @@ public static partial class NormalHttpEndpoints
 public class CreateHomeworkHttpRequest
 {
     public string StudentId { get; set; } = string.Empty;
+    public string TeacherId { get; set; } = string.Empty;
     public int Subject { get; set; }
     public string? Title { get; set; }
     public List<string>? ImagePaths { get; set; }
@@ -304,4 +374,11 @@ public class HomeworkDetailViewResponse
 {
     public List<string> ImagePaths { get; set; } = new();
     public string? Comments { get; set; }
+    public string? AssignmentInstructions { get; set; }
+    public string? SubmissionComments { get; set; }
+    public DateTimeOffset? SubmittedAt { get; set; }
+    public int? Score { get; set; }
+    public string? ReviewComments { get; set; }
+    public Guid? ReviewedBy { get; set; }
+    public DateTimeOffset? ReviewedAt { get; set; }
 }

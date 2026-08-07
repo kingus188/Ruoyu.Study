@@ -33,7 +33,15 @@ public class HomeworkDetailModel
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid HomeworkId { get; set; }
     public List<string> ImagePaths { get; set; } = new();
+    // Legacy compatibility field. New writes use the explicit fields below.
     public string? Comments { get; set; }
+    public string? AssignmentInstructions { get; set; }
+    public string? SubmissionComments { get; set; }
+    public DateTimeOffset? SubmittedAt { get; set; }
+    public int? Score { get; set; }
+    public string? ReviewComments { get; set; }
+    public Guid? ReviewedBy { get; set; }
+    public DateTimeOffset? ReviewedAt { get; set; }
 }
 
 public class HomeworkProcessLogModel
@@ -66,4 +74,20 @@ public class PeriodicBatchSummaryModel
     public DateTimeOffset CreatedAt { get; set; }
     public int StudentCount { get; set; }
     public string HomeworkType { get; set; } = HomeworkTypeConstants.PeriodicCheckIn;
+}
+
+public class TeacherTaskSummaryModel
+{
+    public Guid Id { get; set; }
+    public Guid? BatchId { get; set; }
+    public string StudentId { get; set; } = string.Empty;
+    public int Subject { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public int? Status { get; set; }
+    public DateOnly? StartDate { get; set; }
+    public int? PeriodDays { get; set; }
+    public int StudentCount { get; set; }
+    public DateTimeOffset? Deadline { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public string HomeworkType { get; set; } = HomeworkTypeConstants.Normal;
 }

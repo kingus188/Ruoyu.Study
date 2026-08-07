@@ -173,6 +173,12 @@
       :task-title="progressTaskTitle"
       @close="showTaskProgress = false"
     />
+    <NormalHomeworkReviewModal
+      :visible="showNormalHomework"
+      :homework-id="normalHomeworkId"
+      @close="showNormalHomework = false"
+      @reviewed="loadRecords"
+    />
   </div>
 </template>
 
@@ -187,6 +193,7 @@ import type { RecordItem } from '@/types'
 import RecordCard from './RecordCard.vue'
 import CreateTaskModal from './CreateTaskModal.vue'
 import TaskProgressModal from './TaskProgressModal.vue'
+import NormalHomeworkReviewModal from './NormalHomeworkReviewModal.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
 import RecordDetail from '@shared/components/data/RecordDetail.vue'
 import ReviewDetail from '@shared/components/data/ReviewDetail.vue'
@@ -202,7 +209,7 @@ interface CategoryFilter {
 
 const { isLoggedIn, selectedStudent, apiFetch, teacherSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
 const { enumOptions, loadEnumOptions } = useEnumOptions()
-const { fetchTeacherPeriodicTasks } = useHomework()
+const { fetchTeacherTasks } = useHomework()
 const { showToast } = useToast()
 
 const recordList = ref<RecordItem[]>([])
@@ -230,6 +237,8 @@ const showCreateTask = ref(false)
 const showTaskProgress = ref(false)
 const progressHomeworkId = ref<string | null>(null)
 const progressTaskTitle = ref('')
+const showNormalHomework = ref(false)
+const normalHomeworkId = ref<string | null>(null)
 
 const categoryBtnRefs = ref<HTMLButtonElement[]>([])
 const sliderStyle = ref<Record<string, string>>({})
@@ -454,7 +463,7 @@ const loadMistakeRecords = async () => {
 
 const loadHomeworkRecords = async () => {
   // 教师作业本使用教师打卡任务列表接口（BFF 注入 teacherId），刷新后仍能看到已创建的打卡任务。
-  const result = await fetchTeacherPeriodicTasks({
+  const result = await fetchTeacherTasks({
     subject: selectedSubject.value ?? undefined,
     page: currentPage.value,
     size: pageSize.value,
@@ -501,6 +510,9 @@ const handleCardClick = (item: RecordItem) => {
     // 点击打卡任务卡片应打开学生进度查看面板。
     if (item.taskType === 'PeriodicCheckIn' || item.homeworkType === 'PeriodicCheckIn') {
       handleViewProgress(item.id, item.title ?? '')
+    } else {
+      normalHomeworkId.value = item.id
+      showNormalHomework.value = true
     }
   }
 }

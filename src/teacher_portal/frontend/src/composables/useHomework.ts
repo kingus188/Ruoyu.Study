@@ -67,6 +67,12 @@ export interface HomeworkListItem {
   homeworkType: string
   detail?: {
     imagePaths: string[]
+    assignmentInstructions?: string
+    submissionComments?: string
+    submittedAt?: string
+    score?: number
+    reviewComments?: string
+    reviewedAt?: string
     comments?: string
   } | null
 }
@@ -266,6 +272,49 @@ export function useHomework() {
     }
   }
 
+  const fetchTeacherTasks = async (params: {
+    subject?: number
+    status?: number
+    page?: number
+    size?: number
+  }): Promise<HomeworkListResult> => {
+    const query = new URLSearchParams()
+    if (params.subject !== undefined && params.subject > 0) query.set('subject', String(params.subject))
+    if (params.status !== undefined && params.status > 0) query.set('status', String(params.status))
+    query.set('page', String(params.page ?? 1))
+    query.set('size', String(params.size ?? 20))
+    const response = await apiFetch(`/api/homework?${query.toString()}`)
+    const result = await response.json()
+    if (response.ok && result.success) {
+      return {
+        success: true,
+        items: (result.data?.items ?? []) as HomeworkListItem[],
+        totalCount: result.data?.pageMeta?.totalCount ?? 0,
+        totalPages: result.data?.pageMeta?.totalPages ?? 0,
+      }
+    }
+    return { success: false, errorCode: result.errorCode, message: result.message || '获取作业列表失败' }
+  }
+
+  const fetchHomeworkDetail = async (id: string) => {
+    const response = await apiFetch(`/api/homework/${id}`)
+    const result = await response.json()
+    return response.ok && result.success
+      ? { success: true, data: result.data as HomeworkListItem }
+      : { success: false, errorCode: result.errorCode, message: result.message || '获取作业详情失败' }
+  }
+
+  const reviewHomework = async (id: string, score: number, reviewComments?: string) => {
+    const response = await apiFetch(`/api/homework/${id}/review`, {
+      method: 'POST',
+      body: JSON.stringify({ score, reviewComments }),
+    })
+    const result = await response.json()
+    return response.ok && result.success
+      ? { success: true }
+      : { success: false, errorCode: result.errorCode, message: result.message || '批阅失败' }
+  }
+
   /**
    * 查询某个学生在打卡任务中的日历（含每日提交的图片路径），供教师查看打卡照片。
    * GET /api/admin/homework/{id}/student-calendar?studentId= → BFF(5004) → homework:5009
@@ -321,6 +370,9 @@ export function useHomework() {
     createPeriodicTask,
     getStudentsProgress,
     fetchTeacherPeriodicTasks,
+    fetchTeacherTasks,
+    fetchHomeworkDetail,
+    reviewHomework,
     fetchStudentCalendar,
   }
 }

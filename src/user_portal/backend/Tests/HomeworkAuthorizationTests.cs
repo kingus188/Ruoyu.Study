@@ -4,6 +4,8 @@ using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.IdentityModel.Tokens;
+using Moq;
+using Ruoyu.Study.MistakeBff.HttpClients;
 using Ruoyu.Study.PortalAuthBff.Shared.Models;
 using Xunit;
 
@@ -33,6 +35,14 @@ public class HomeworkAuthorizationTests : IClassFixture<CustomWebApplicationFact
             Content = new StringContent("{\"success\":true}"),
         };
         _factory.FetcherRequestedAccountIds.Clear();
+        _factory.MockStudentClient
+            .Setup(client => client.PromoteHomeworkImagesAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<List<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HomeworkImagesResult
+            {
+                Success = true,
+                ImagePaths = new List<string> { "uploads/homework/final.jpg" },
+            });
         var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var token = GenerateJwtToken(userId);
         client.DefaultRequestHeaders.Authorization =
@@ -143,14 +153,14 @@ public class HomeworkAuthorizationTests : IClassFixture<CustomWebApplicationFact
         var student = MakeStudent("student-allowed-3");
         var client = CreateClient("account-1", new List<StudentInfo> { student });
 
-        var body = JsonSerializer.Serialize(new { studentId = student.Id, imagePaths = new[] { "img.jpg" }, comments = "" });
+        var body = JsonSerializer.Serialize(new { studentId = student.Id, partIds = new[] { "11111111111111111111111111111111" }, comments = "" });
         var content = new StringContent(body, Encoding.UTF8, "application/json");
         var response = await client.PostAsync($"/api/homework/{Guid.NewGuid()}/submit", content);
 
         response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
 
-        _factory.HomeworkHandler.Requests.Should().HaveCount(1);
-        var req = _factory.HomeworkHandler.Requests[0];
+        _factory.HomeworkHandler.Requests.Should().HaveCount(2);
+        var req = _factory.HomeworkHandler.Requests[^1];
         req.Method.Should().Be(HttpMethod.Post);
         req.RequestUri!.ToString().Should().Contain("/submit");
         req.Content!.Headers.ContentType!.ToString().Should().Contain("application/json");
@@ -491,7 +501,7 @@ public class HomeworkAuthorizationTests : IClassFixture<CustomWebApplicationFact
         var payload = new System.Text.Json.Nodes.JsonObject
         {
             ["studentId"] = student.Id,
-            ["imagePaths"] = null,
+            ["partIds"] = null,
         };
 
         var response = await client.PostAsync(
@@ -513,7 +523,7 @@ public class HomeworkAuthorizationTests : IClassFixture<CustomWebApplicationFact
         var payload = new System.Text.Json.Nodes.JsonObject
         {
             ["studentId"] = 12345,
-            ["imagePaths"] = new System.Text.Json.Nodes.JsonArray("img.jpg"),
+            ["partIds"] = new System.Text.Json.Nodes.JsonArray("11111111111111111111111111111111"),
         };
         var content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json");
         var response = await client.PostAsync($"/api/homework/{Guid.NewGuid()}/submit", content);
@@ -670,7 +680,7 @@ public class HomeworkAuthorizationTests : IClassFixture<CustomWebApplicationFact
         {
             ["studentId"] = student.Id,
             ["StudentId"] = student.Id,
-            ["imagePaths"] = new System.Text.Json.Nodes.JsonArray("img.jpg"),
+            ["partIds"] = new System.Text.Json.Nodes.JsonArray("11111111111111111111111111111111"),
         };
         var content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json");
         var response = await client.PostAsync($"/api/homework/{Guid.NewGuid()}/submit", content);
@@ -694,8 +704,8 @@ public class HomeworkAuthorizationTests : IClassFixture<CustomWebApplicationFact
         var payload = new System.Text.Json.Nodes.JsonObject
         {
             ["studentId"] = student.Id,
-            ["imagePaths"] = new System.Text.Json.Nodes.JsonArray("one.jpg", "two.jpg"),
-            ["ImagePaths"] = new System.Text.Json.Nodes.JsonArray("one.jpg", "two.jpg"),
+            ["partIds"] = new System.Text.Json.Nodes.JsonArray("11111111111111111111111111111111", "22222222222222222222222222222222"),
+            ["PartIds"] = new System.Text.Json.Nodes.JsonArray("11111111111111111111111111111111", "22222222222222222222222222222222"),
         };
 
         var response = await client.PostAsync(
@@ -706,8 +716,8 @@ public class HomeworkAuthorizationTests : IClassFixture<CustomWebApplicationFact
         using var document = JsonDocument.Parse(GetForwardedBody(_factory.HomeworkHandler)!);
         document.RootElement.GetProperty("imagePaths").EnumerateArray()
             .Select(element => element.GetString())
-            .Should().ContainInOrder("one.jpg", "two.jpg");
-        document.RootElement.TryGetProperty("ImagePaths", out _).Should().BeFalse();
+            .Should().ContainSingle("uploads/homework/final.jpg");
+        document.RootElement.TryGetProperty("PartIds", out _).Should().BeFalse();
     }
 
     [Fact]
@@ -718,8 +728,8 @@ public class HomeworkAuthorizationTests : IClassFixture<CustomWebApplicationFact
         var payload = new System.Text.Json.Nodes.JsonObject
         {
             ["studentId"] = student.Id,
-            ["imagePaths"] = new System.Text.Json.Nodes.JsonArray("one.jpg", "two.jpg"),
-            ["ImagePaths"] = new System.Text.Json.Nodes.JsonArray("two.jpg", "one.jpg"),
+            ["partIds"] = new System.Text.Json.Nodes.JsonArray("11111111111111111111111111111111", "22222222222222222222222222222222"),
+            ["PartIds"] = new System.Text.Json.Nodes.JsonArray("22222222222222222222222222222222", "11111111111111111111111111111111"),
         };
 
         var response = await client.PostAsync(
@@ -837,7 +847,7 @@ public class HomeworkAuthorizationTests : IClassFixture<CustomWebApplicationFact
         var payload = new System.Text.Json.Nodes.JsonObject
         {
             ["studentId"] = student.Id,
-            ["imagePaths"] = new System.Text.Json.Nodes.JsonArray("img.jpg", 123),
+            ["partIds"] = new System.Text.Json.Nodes.JsonArray("11111111111111111111111111111111", 123),
         };
         var content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json");
         var response = await client.PostAsync($"/api/homework/{Guid.NewGuid()}/submit", content);

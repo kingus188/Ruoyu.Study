@@ -37,40 +37,78 @@ public static class DatabaseInitializer
 
         foreach (var (name, definition) in columns)
         {
-            await context.Database.OpenConnectionAsync();
-            try
-            {
-                await using var cmd = context.Database.GetDbConnection().CreateCommand();
-                cmd.CommandText = @"
-                    SELECT EXISTS (
-                        SELECT 1 FROM information_schema.columns
-                        WHERE table_schema = 'public'
-                        AND table_name = 'homework'
-                        AND column_name = @columnName
-                    )";
-                var param = cmd.CreateParameter();
-                param.ParameterName = "@columnName";
-                param.Value = name;
-                cmd.Parameters.Add(param);
+            await EnsureColumnAsync(context, logger, "homework", name, definition);
+        }
 
-                var exists = (bool)(await cmd.ExecuteScalarAsync())!;
-                if (!exists)
-                {
-                    await using var alterCmd = context.Database.GetDbConnection().CreateCommand();
-                    alterCmd.CommandText = $"ALTER TABLE homework ADD COLUMN {name} {definition}";
-                    await alterCmd.ExecuteNonQueryAsync();
-                    logger.LogInformation("Added column {Column} to homework table", name);
-                }
-            }
-            finally
-            {
-                await context.Database.CloseConnectionAsync();
-            }
+        var detailColumns = new (string Name, string Definition)[]
+        {
+            ("assignment_instructions", "TEXT NULL"),
+            ("submission_comments", "TEXT NULL"),
+            ("submitted_at", "TIMESTAMPTZ NULL"),
+            ("score", "INT NULL"),
+            ("review_comments", "TEXT NULL"),
+            ("reviewed_by", "UUID NULL"),
+            ("reviewed_at", "TIMESTAMPTZ NULL"),
+        };
+
+        foreach (var (name, definition) in detailColumns)
+        {
+            await EnsureColumnAsync(context, logger, "homework_detail", name, definition);
         }
 
         // Step 2: ensure indexes exist — only after columns are guaranteed to exist.
         // Idempotent: safe to run on every startup (CREATE INDEX IF NOT EXISTS).
         await EnsureIndexAsync(context, logger, "IX_homework_batch_id", "homework", "batch_id");
+        await EnsureCompositeIndexAsync(
+            context,
+            logger,
+            "IX_homework_teacher_type_created",
+            "homework",
+            "teacher_id, homework_type, created_at DESC");
+    }
+
+    private static async Task EnsureColumnAsync(
+        HomeworkDbContext context,
+        Microsoft.Extensions.Logging.ILogger logger,
+        string tableName,
+        string columnName,
+        string definition)
+    {
+        await context.Database.OpenConnectionAsync();
+        try
+        {
+            await using var cmd = context.Database.GetDbConnection().CreateCommand();
+            cmd.CommandText = @"
+                SELECT EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public'
+                    AND table_name = @tableName
+                    AND column_name = @columnName
+                )";
+
+            var tableParam = cmd.CreateParameter();
+            tableParam.ParameterName = "@tableName";
+            tableParam.Value = tableName;
+            cmd.Parameters.Add(tableParam);
+
+            var columnParam = cmd.CreateParameter();
+            columnParam.ParameterName = "@columnName";
+            columnParam.Value = columnName;
+            cmd.Parameters.Add(columnParam);
+
+            var exists = (bool)(await cmd.ExecuteScalarAsync())!;
+            if (exists) return;
+
+            await using var alterCmd = context.Database.GetDbConnection().CreateCommand();
+            // Identifiers and definitions are fixed constants declared in this initializer.
+            alterCmd.CommandText = $"ALTER TABLE {tableName} ADD COLUMN {columnName} {definition}";
+            await alterCmd.ExecuteNonQueryAsync();
+            logger.LogInformation("Added column {Column} to {Table}", columnName, tableName);
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync();
+        }
     }
 
     /// <summary>
@@ -89,6 +127,27 @@ public static class DatabaseInitializer
                 ON {tableName} ({columnName})";
             await cmd.ExecuteNonQueryAsync();
             logger.LogInformation("Ensured index {Index} on {Table}({Column})", indexName, tableName, columnName);
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync();
+        }
+    }
+
+    private static async Task EnsureCompositeIndexAsync(
+        HomeworkDbContext context,
+        Microsoft.Extensions.Logging.ILogger logger,
+        string indexName,
+        string tableName,
+        string columns)
+    {
+        await context.Database.OpenConnectionAsync();
+        try
+        {
+            await using var cmd = context.Database.GetDbConnection().CreateCommand();
+            cmd.CommandText = $"CREATE INDEX IF NOT EXISTS {indexName} ON {tableName} ({columns})";
+            await cmd.ExecuteNonQueryAsync();
+            logger.LogInformation("Ensured index {Index} on {Table}", indexName, tableName);
         }
         finally
         {
@@ -139,6 +198,8 @@ public static class DatabaseInitializer
                 CREATE INDEX IF NOT EXISTS IX_homework_created_at ON homework (created_at);
                 CREATE INDEX IF NOT EXISTS IX_homework_homework_type ON homework (homework_type);
                 CREATE INDEX IF NOT EXISTS IX_homework_teacher_id ON homework (teacher_id);
+                CREATE INDEX IF NOT EXISTS IX_homework_teacher_type_created
+                    ON homework (teacher_id, homework_type, created_at DESC);
                 CREATE INDEX IF NOT EXISTS IX_homework_batch_id ON homework (batch_id);",
 
             "homework_detail" => @"
@@ -147,6 +208,13 @@ public static class DatabaseInitializer
                     homework_id uuid NOT NULL,
                     image_paths text NOT NULL DEFAULT '[]',
                     comments text NULL,
+                    assignment_instructions text NULL,
+                    submission_comments text NULL,
+                    submitted_at timestamp with time zone NULL,
+                    score integer NULL,
+                    review_comments text NULL,
+                    reviewed_by uuid NULL,
+                    reviewed_at timestamp with time zone NULL,
                     CONSTRAINT PK_homework_detail PRIMARY KEY (id),
                     CONSTRAINT FK_homework_detail_homework_homework_id 
                         FOREIGN KEY (homework_id) REFERENCES homework(id) ON DELETE CASCADE

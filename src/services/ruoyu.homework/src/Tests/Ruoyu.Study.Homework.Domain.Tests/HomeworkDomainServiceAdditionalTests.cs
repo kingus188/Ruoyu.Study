@@ -12,6 +12,7 @@ namespace Ruoyu.Study.Homework.Domain.Tests;
 
 public class HomeworkDomainServiceAdditionalTests
 {
+    private static readonly Guid TeacherId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private readonly Mock<IHomeworkRepository> _mockHomeworkRepo;
     private readonly Mock<IHomeworkDetailRepository> _mockDetailRepo;
     private readonly Mock<IHomeworkProcessLogRepository> _mockLogRepo;
@@ -41,19 +42,19 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_WithOnlyComments_CreatesSuccessfully()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1 };
+        var homework = new HomeworkModel { TeacherId = TeacherId, StudentId = "student-1", Subject = 1 };
 
         var result = await _service.CreateHomeworkAsync(homework, null, "only comments");
 
         result.homework.Should().NotBeNull();
         result.detail.ImagePaths.Should().BeEmpty();
-        result.detail.Comments.Should().Be("only comments");
+        result.detail.AssignmentInstructions.Should().Be("only comments");
     }
 
     [Fact]
     public async Task CreateHomeworkAsync_WithBoundarySubject0_CreatesSuccessfully()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 0 };
+        var homework = new HomeworkModel { TeacherId = TeacherId, StudentId = "student-1", Subject = 0 };
 
         var result = await _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
 
@@ -64,7 +65,7 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_WithBoundarySubject9_CreatesSuccessfully()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 9 };
+        var homework = new HomeworkModel { TeacherId = TeacherId, StudentId = "student-1", Subject = 9 };
 
         var result = await _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
 
@@ -75,7 +76,7 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_WithBoundaryGrade0_CreatesSuccessfully()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1 };
+        var homework = new HomeworkModel { TeacherId = TeacherId, StudentId = "student-1", Subject = 1 };
 
         var result = await _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
 
@@ -85,7 +86,7 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_WithBoundaryGrade12_CreatesSuccessfully()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1 };
+        var homework = new HomeworkModel { TeacherId = TeacherId, StudentId = "student-1", Subject = 1 };
 
         var result = await _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
 
@@ -95,7 +96,7 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_WithExactly9Images_CreatesSuccessfully()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1 };
+        var homework = new HomeworkModel { TeacherId = TeacherId, StudentId = "student-1", Subject = 1 };
         var images = new List<string> { "1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg", "6.jpg", "7.jpg", "8.jpg", "9.jpg" };
 
         var result = await _service.CreateHomeworkAsync(homework, images, null);
@@ -107,7 +108,7 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_SetsPendingStatus()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1 };
+        var homework = new HomeworkModel { TeacherId = TeacherId, StudentId = "student-1", Subject = 1 };
 
         var result = await _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
 
@@ -117,7 +118,7 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_SetsNewGuid()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1 };
+        var homework = new HomeworkModel { TeacherId = TeacherId, StudentId = "student-1", Subject = 1 };
 
         var result = await _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
 
@@ -129,7 +130,7 @@ public class HomeworkDomainServiceAdditionalTests
     [Fact]
     public async Task CreateHomeworkAsync_CreatesProcessLog()
     {
-        var homework = new HomeworkModel { StudentId = "student-1", Subject = 1 };
+        var homework = new HomeworkModel { TeacherId = TeacherId, StudentId = "student-1", Subject = 1 };
 
         await _service.CreateHomeworkAsync(homework, new List<string> { "img.jpg" }, null);
 
@@ -324,7 +325,7 @@ public class HomeworkDomainServiceAdditionalTests
     }
 
     [Fact]
-    public async Task SubmitHomeworkAsync_WithNoNewImages_KeepsExistingImages()
+    public async Task SubmitHomeworkAsync_WithNoNewImages_StoresCommentOnlySubmission()
     {
         var homeworkId = Guid.NewGuid();
         var homework = new HomeworkModel { Id = homeworkId, StudentId = "student-1", Status = (int)HomeworkStatus.Pending };
@@ -336,8 +337,8 @@ public class HomeworkDomainServiceAdditionalTests
         var result = await _service.SubmitHomeworkAsync(homeworkId, "student-1", null, "submitted");
 
         result.Should().BeTrue();
-        detail.ImagePaths.Should().Contain("existing.jpg");
-        detail.ImagePaths.Should().HaveCount(1);
+        detail.ImagePaths.Should().BeEmpty();
+        detail.SubmissionComments.Should().Be("submitted");
     }
 
     [Fact]
@@ -350,7 +351,8 @@ public class HomeworkDomainServiceAdditionalTests
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
         _mockDetailRepo.Setup(x => x.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync(detail);
 
-        var result = await _service.SubmitHomeworkAsync(homeworkId, "student-1", new List<string> { "new.jpg" }, "");
+        var imagePath = $"uploads/homework/{homeworkId:D}/student-1/new.jpg";
+        var result = await _service.SubmitHomeworkAsync(homeworkId, "student-1", new List<string> { imagePath }, "");
 
         result.Should().BeTrue();
         detail.Comments.Should().Be("original comments");
@@ -360,15 +362,19 @@ public class HomeworkDomainServiceAdditionalTests
     public async Task ReviewHomeworkAsync_SetsReviewedStatusAndLogs()
     {
         var homeworkId = Guid.NewGuid();
-        var homework = new HomeworkModel { Id = homeworkId, Status = (int)HomeworkStatus.Submitted };
+        var detail = new HomeworkDetailModel { HomeworkId = homeworkId };
+        var homework = new HomeworkModel { Id = homeworkId, TeacherId = TeacherId, HomeworkType = HomeworkTypeConstants.Normal, Status = (int)HomeworkStatus.Submitted };
 
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockDetailRepo.Setup(x => x.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync(detail);
 
-        var result = await _service.ReviewHomeworkAsync(homeworkId, "teacher-1", "Excellent work", 95);
+        var result = await _service.ReviewHomeworkAsync(homeworkId, TeacherId.ToString(), "Excellent work", 95);
 
         result.Should().BeTrue();
         homework.Status.Should().Be((int)HomeworkStatus.Reviewed);
         homework.UpdatedAt.Should().NotBeNull();
+        detail.Score.Should().Be(95);
+        detail.ReviewComments.Should().Be("Excellent work");
         _mockLogRepo.Verify(x => x.AddAsync(It.Is<HomeworkProcessLogModel>(
             log => log.Action == (int)ProcessAction.Reviewed)), Times.Once);
         _mockUow.Verify(x => x.SaveChangesAsync(), Times.Once);

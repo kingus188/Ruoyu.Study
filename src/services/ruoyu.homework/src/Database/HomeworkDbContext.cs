@@ -29,6 +29,7 @@ public class HomeworkDbContext : DbContext
             entity.HasIndex(e => e.CreatedAt);
             entity.HasIndex(e => e.HomeworkType);
             entity.HasIndex(e => e.TeacherId);
+            entity.HasIndex(e => new { e.TeacherId, e.HomeworkType, e.CreatedAt });
             entity.HasIndex(e => e.BatchId);
 
             entity.HasOne<HomeworkDetailEntity>()

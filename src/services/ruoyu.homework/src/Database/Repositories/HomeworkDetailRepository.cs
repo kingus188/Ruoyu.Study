@@ -39,6 +39,13 @@ public class HomeworkDetailRepository : IHomeworkDetailRepository
 
         entity.ImagePaths = model.ImagePaths;
         entity.Comments = model.Comments;
+        entity.AssignmentInstructions = model.AssignmentInstructions;
+        entity.SubmissionComments = model.SubmissionComments;
+        entity.SubmittedAt = model.SubmittedAt;
+        entity.Score = model.Score;
+        entity.ReviewComments = model.ReviewComments;
+        entity.ReviewedBy = model.ReviewedBy;
+        entity.ReviewedAt = model.ReviewedAt;
         _dbContext.HomeworkDetails.Update(entity);
         return true;
     }

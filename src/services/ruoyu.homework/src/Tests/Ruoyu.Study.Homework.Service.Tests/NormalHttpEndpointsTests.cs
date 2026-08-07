@@ -22,6 +22,7 @@ namespace Ruoyu.Study.Homework.Service.Tests;
 /// </summary>
 public class NormalHttpEndpointsTests
 {
+    private const string TeacherId = "11111111-1111-1111-1111-111111111111";
     private readonly Mock<IHomeworkRepository> _mockHomeworkRepo;
     private readonly Mock<IHomeworkDetailRepository> _mockDetailRepo;
     private readonly Mock<IHomeworkProcessLogRepository> _mockLogRepo;
@@ -67,7 +68,7 @@ public class NormalHttpEndpointsTests
     {
         var method = typeof(NormalHttpEndpoints).GetMethod("GetAsync",
             BindingFlags.NonPublic | BindingFlags.Static)!;
-        return (IResult)await ((Task<IResult>)method.Invoke(null, new object?[] { id, studentId, svc })!)!;
+        return (IResult)await ((Task<IResult>)method.Invoke(null, new object?[] { id, studentId, null, svc })!)!;
     }
 
     private static async Task<IResult> InvokeDeleteAsync(Guid id, HomeworkDomainService svc)
@@ -183,7 +184,7 @@ public class NormalHttpEndpointsTests
     public async Task CreateAsync_EmptyImagesAndComments_SucceedsForNormalType()
     {
         // Fix: Normal 类型作业不再强制 images/comments（教师创建任务时标题+截止日期即可）
-        var req = new CreateHomeworkHttpRequest { StudentId = "s1", Subject = 1, Title = "测试作业", ImagePaths = null, Comments = "" };
+        var req = new CreateHomeworkHttpRequest { StudentId = "s1", TeacherId = TeacherId, Subject = 1, Title = "测试作业", ImagePaths = null, Comments = "" };
 
         var result = await InvokeCreateAsync(req, _domainService);
         var env = ExtractEnvelope(result);
@@ -280,6 +281,7 @@ public class NormalHttpEndpointsTests
         var req = new CreateHomeworkHttpRequest
         {
             StudentId = "s1",
+            TeacherId = TeacherId,
             Subject = 1,
             ImagePaths = new List<string> { "img.jpg" },
             Comments = "test"

@@ -240,6 +240,26 @@ public class StageImageResponse
     public string ErrorMessage { get; set; } = string.Empty;
 }
 
+public class PromoteHomeworkImagesRequest
+{
+    public string StudentId { get; set; } = string.Empty;
+    public string HomeworkId { get; set; } = string.Empty;
+    public List<string> PartIds { get; set; } = new();
+}
+
+public class HomeworkImagesRequest
+{
+    public string StudentId { get; set; } = string.Empty;
+    public string HomeworkId { get; set; } = string.Empty;
+    public List<string> ImagePaths { get; set; } = new();
+}
+
+public class HomeworkImagesResponse
+{
+    public bool Success { get; set; }
+    public List<string> ImagePaths { get; set; } = new();
+}
+
 public class GetPresignedUrlRequest
 {
     public string ObjectPath { get; set; } = string.Empty;

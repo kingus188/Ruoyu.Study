@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ruoyu.Study.Common.Services;
+using Ruoyu.Study.MistakeBff.HttpClients;
 using WebApi.Services;
 
 namespace WebApi.Controllers;
@@ -23,15 +24,18 @@ public class HomeworkController : ControllerBase
 {
     private readonly HomeworkProxyService _proxy;
     private readonly StudentAuthorizationService _authz;
+    private readonly IStudentHttpClient _studentClient;
     private readonly ILogger<HomeworkController> _logger;
 
     public HomeworkController(
         HomeworkProxyService proxy,
         StudentAuthorizationService authz,
+        IStudentHttpClient studentClient,
         ILogger<HomeworkController> logger)
     {
         _proxy = proxy;
         _authz = authz;
+        _studentClient = studentClient;
         _logger = logger;
     }
 
@@ -75,11 +79,43 @@ public class HomeworkController : ControllerBase
         if (verifiedStudentId == null)
             return StudentAuthorizationService.Forbidden("无权访问该学生的作业");
 
-        // Replace the selection with the canonical server-verified student ID.
-        normalized["studentId"] = verifiedStudentId;
+        using (var preflight = await _proxy.ForwardWithPathAsync(
+                   "GET", $"api/homework/{id}?studentId={Uri.EscapeDataString(verifiedStudentId)}", null, ct))
+        {
+            if (!preflight.IsSuccessStatusCode)
+                return await HomeworkProxyService.ToActionResultAsync(preflight);
+        }
 
-        var content = HomeworkJsonParser.ToJsonContent(normalized);
+        var partIds = normalized["partIds"] is JsonArray partArray
+            ? partArray.Select(node => node?.GetValue<string>() ?? string.Empty)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+            : new List<string>();
+        var comments = normalized["comments"]?.GetValue<string>();
+        if (partIds.Count > 9 || (partIds.Count == 0 && string.IsNullOrWhiteSpace(comments)))
+            return BadRequestResult("HOMEWORK_INVALID_SUBMISSION", "A submission requires comments or up to 9 images");
+
+        var finalPaths = new List<string>();
+        if (partIds.Count > 0)
+        {
+            var promoted = await _studentClient.PromoteHomeworkImagesAsync(
+                verifiedStudentId, id.ToString("D"), partIds, ct);
+            if (!promoted.Success)
+                return BadRequestResult("HOMEWORK_IMAGE_PROMOTION_FAILED", "Homework images expired; upload them again");
+            finalPaths = promoted.ImagePaths;
+        }
+
+        var outbound = new JsonObject
+        {
+            ["studentId"] = verifiedStudentId,
+            ["imagePaths"] = new JsonArray(finalPaths.Select(path => JsonValue.Create(path)!).ToArray()),
+        };
+        if (comments != null) outbound["comments"] = comments;
+
+        var content = HomeworkJsonParser.ToJsonContent(outbound);
         var response = await _proxy.ForwardAsync("POST", $"api/homework/{id}/submit", content, ct);
+        if (!response.IsSuccessStatusCode && finalPaths.Count > 0)
+            await _studentClient.DeleteHomeworkImagesAsync(
+                verifiedStudentId, id.ToString("D"), finalPaths, CancellationToken.None);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -93,7 +129,7 @@ public class HomeworkController : ControllerBase
         var result = HomeworkJsonParser.Parse(body, new[]
         {
             new HomeworkJsonParser.FieldDefinition("studentId", HomeworkJsonParser.FieldType.String),
-            new HomeworkJsonParser.FieldDefinition("imagePaths", HomeworkJsonParser.FieldType.StringArray),
+            new HomeworkJsonParser.FieldDefinition("partIds", HomeworkJsonParser.FieldType.StringArray),
             new HomeworkJsonParser.FieldDefinition("comments", HomeworkJsonParser.FieldType.String),
         });
 

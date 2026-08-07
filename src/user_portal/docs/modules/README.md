@@ -16,4 +16,4 @@
 | Image | [ImageUpload](./Image/ImageUpload/01-FEATURE.md) | user_portal 视角设计取舍（client_hashes 透传），端点在共享库 |
 | Mistake | [MistakeManagement](./Mistake/MistakeManagement/01-FEATURE.md) | user_portal 独有业务（学生端错题 list/get/delete） |
 | UploadRecord | [UploadRecordManagement](./UploadRecord/UploadRecordManagement/01-FEATURE.md) | user_portal 视角验收标准，端点在共享库 |
-| Homework | [ViewAndSubmit](./Homework/ViewAndSubmit/01-FEATURE.md) | 学生查看教师布置的作业 + 提交作业 / 每日打卡签到；替换旧 homework 分类（已删除）|
+| Homework | [ViewAndSubmit](./Homework/ViewAndSubmit/01-FEATURE.md), [一次性作业提交](./Homework/NormalHomeworkSubmission.md) | 学生查看教师布置的作业 + 提交作业 / 每日打卡签到；替换旧 homework 分类（已删除）|

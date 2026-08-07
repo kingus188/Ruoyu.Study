@@ -12,7 +12,8 @@ docs/
 │   ├── 0001-bounded-context-boundaries.md
 │   ├── 0002-shared-kernel-and-integration-adapters.md
 │   ├── 0003-separate-internal-oss-access-from-public-presigned-routing.md
-│   └── 0004-extract-lexarbor.md
+│   ├── 0004-extract-lexarbor.md
+│   └── 0005-homework-image-promotion-and-reference-ownership.md
 ├── pending-decisions.md → 尚未做出的仓库级决定（仅非空时存在）
 ├── contexts/          → 跨多个部署单元的上下文术语
 │   └── teaching-staff/

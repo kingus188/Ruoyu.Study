@@ -16,4 +16,4 @@
 | Auth | [GetCurrentUser](./Auth/GetCurrentUser/01-FEATURE.md), [SmsLogin](./Auth/SmsLogin/01-FEATURE.md) | teacher_portal 子类特有（DB 角色校验、TeacherDbService 调用） |
 | Mistake | [Mistake 模块（教师侧）](./Mistake/README.md) | 教师侧特有逻辑（TeacherSubjectResolver 查 teacher_subjects 表） |
 | MistakeReview | [AddMistakeItem](./MistakeReview/AddMistakeItem.md), [MistakeList](./MistakeReview/MistakeList/01-FEATURE.md), [PendingReview](./MistakeReview/PendingReview/01-FEATURE.md), [ReturnMistake](./MistakeReview/ReturnMistake.md), [ReviewAction](./MistakeReview/ReviewAction/01-FEATURE.md), [ReviewDetail](./MistakeReview/ReviewDetail/01-FEATURE.md) | 教师侧错题审核与查看能力 |
-| Homework | [Homework 模块](./H/01-FEATURE.md) | 教师给学生指派通用作业 / 打卡任务（新建任务 modal + 进度查看，复用 useAuth.apiFetch 直调 homework 服务 HTTP API）|
+| Homework | [Homework 模块](./H/01-FEATURE.md), [一次性作业查询与批阅](./H/NormalHomeworkReview.md) | 教师给学生指派通用作业 / 打卡任务并查看、批阅提交 |

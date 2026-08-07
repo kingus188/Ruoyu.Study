@@ -5,6 +5,7 @@
 当前功能点：
 
 - [OssImageStorage](./OssImageStorage/01-FEATURE.md)
+- [Homework 图片转正](./HomeworkImagePromotion.md)
 
 边界说明：
 

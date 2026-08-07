@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Homework.Domain.Models;
@@ -69,7 +70,7 @@ public class HomeworkDomainService
         {
             Id = Guid.NewGuid(),
             HomeworkId = homework.Id,
-            Comments = comments,
+            AssignmentInstructions = comments,
             ImagePaths = imagePaths ?? new List<string>()
         };
         await _homeworkDetailRepository.AddAsync(detail);
@@ -141,6 +142,26 @@ public class HomeworkDomainService
         var homework = await _homeworkRepository.GetByIdAsync(homeworkId);
         if (homework == null) return false;
         if (homework.StudentId != studentId) return false;
+        if (homework.HomeworkType != HomeworkTypeConstants.Normal)
+            throw new HomeworkValidationException("HOMEWORK_NOT_NORMAL", "作业类型不是一次性作业");
+        if (homework.Status != (int)HomeworkStatus.Pending)
+            throw new HomeworkValidationException("HOMEWORK_INVALID_STATUS", "只有待提交作业可以提交");
+
+        var normalizedPaths = imagePaths?
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Select(path => path.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList() ?? new List<string>();
+        if (normalizedPaths.Count == 0 && string.IsNullOrWhiteSpace(comments))
+            throw new HomeworkValidationException(
+                "HOMEWORK_IMAGE_OR_COMMENT_REQUIRED",
+                "作业图片和备注不能同时为空");
+        if (normalizedPaths.Count > 9)
+            throw new HomeworkValidationException("HOMEWORK_INVALID_IMAGE_COUNT", "作业图片不能超过9张");
+
+        var expectedPrefix = $"uploads/homework/{homeworkId:D}/{studentId}/";
+        if (normalizedPaths.Any(path => !path.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase)))
+            throw new HomeworkValidationException("HOMEWORK_INVALID_IMAGE_PATH", "作业图片路径无效");
 
         homework.Status = (int)HomeworkStatus.Submitted;
         homework.UpdatedAt = DateTimeOffset.UtcNow;
@@ -148,15 +169,14 @@ public class HomeworkDomainService
         var detail = await _homeworkDetailRepository.GetByHomeworkIdAsync(homeworkId);
         if (detail != null)
         {
-            if (imagePaths != null && imagePaths.Count > 0)
-            {
-                detail.ImagePaths.AddRange(imagePaths);
-            }
-            if (!string.IsNullOrEmpty(comments))
-            {
-                detail.Comments = comments;
-            }
+            detail.ImagePaths = normalizedPaths;
+            detail.SubmissionComments = string.IsNullOrWhiteSpace(comments) ? null : comments.Trim();
+            detail.SubmittedAt = DateTimeOffset.UtcNow;
             await _homeworkDetailRepository.UpdateAsync(detail);
+        }
+        else
+        {
+            throw new HomeworkValidationException("HOMEWORK_DETAIL_NOT_FOUND", "作业详情不存在");
         }
 
         var processLog = new HomeworkProcessLogModel
@@ -179,20 +199,39 @@ public class HomeworkDomainService
     {
         var homework = await _homeworkRepository.GetByIdAsync(homeworkId);
         if (homework == null) return false;
+        if (!Guid.TryParse(reviewerId, out var reviewerGuid) || reviewerGuid == Guid.Empty)
+            throw new HomeworkValidationException("HOMEWORK_FORBIDDEN", "无法识别批阅教师");
+        if (homework.TeacherId != reviewerGuid)
+            throw new HomeworkValidationException("HOMEWORK_TASK_NOT_OWNED", "该作业不属于当前教师");
+        if (homework.HomeworkType != HomeworkTypeConstants.Normal)
+            throw new HomeworkValidationException("HOMEWORK_NOT_NORMAL", "作业类型不是一次性作业");
+        if (homework.Status != (int)HomeworkStatus.Submitted)
+            throw new HomeworkValidationException("HOMEWORK_INVALID_STATUS", "只有已提交作业可以批阅");
+        if (score is < 0 or > 100)
+            throw new HomeworkValidationException("HOMEWORK_INVALID_SCORE", "评分必须在0到100之间");
+
+        var detail = await _homeworkDetailRepository.GetByHomeworkIdAsync(homeworkId);
+        if (detail == null)
+            throw new HomeworkValidationException("HOMEWORK_DETAIL_NOT_FOUND", "作业详情不存在");
 
         homework.Status = (int)HomeworkStatus.Reviewed;
         homework.UpdatedAt = DateTimeOffset.UtcNow;
+        detail.Score = score;
+        detail.ReviewComments = string.IsNullOrWhiteSpace(reviewComments) ? null : reviewComments.Trim();
+        detail.ReviewedBy = reviewerGuid;
+        detail.ReviewedAt = DateTimeOffset.UtcNow;
 
         var processLog = new HomeworkProcessLogModel
         {
             Id = Guid.NewGuid(),
             HomeworkId = homeworkId,
             Action = (int)ProcessAction.Reviewed,
-            Details = $"Homework reviewed by {reviewerId}. Score: {score}. Comments: {reviewComments}",
+            Details = $"Homework reviewed. Score: {score}",
             CreatedAt = DateTimeOffset.UtcNow
         };
         await _processLogRepository.AddAsync(processLog);
 
+        await _homeworkDetailRepository.UpdateAsync(detail);
         await _homeworkRepository.UpdateAsync(homework);
         await _unitOfWork.SaveChangesAsync();
         return true;
@@ -552,6 +591,27 @@ public class HomeworkDomainService
         return await _homeworkRepository.GetPeriodicBatchesByTeacherAsync(teacherId, subject, page, size);
     }
 
+    public async Task<(List<TeacherTaskSummaryModel> Items, int TotalCount)> GetTeacherTasksAsync(
+        Guid teacherId, int subject, int status, string? homeworkType, int page, int size)
+    {
+        if (teacherId == Guid.Empty)
+            throw new HomeworkValidationException("HOMEWORK_FORBIDDEN", "无法识别教师身份");
+        if (page <= 0) page = 1;
+        if (size <= 0) size = 20;
+        if (size > 100) size = 100;
+
+        return await _homeworkRepository.GetTeacherTasksAsync(
+            teacherId, subject, status, homeworkType, page, size);
+    }
+
+    public Task<(List<string> Paths, bool HasMore)> GetImageReferencesAsync(int page, int size)
+    {
+        if (page <= 0) page = 1;
+        if (size <= 0) size = 500;
+        if (size > 1000) size = 1000;
+        return _homeworkRepository.GetImageReferencesAsync(page, size);
+    }
+
     #endregion
 
     private static void ValidateHomeworkData(HomeworkModel homework,
@@ -569,6 +629,9 @@ public class HomeworkDomainService
         // Submission validation remains in SubmitHomeworkAsync.
         var isNormal = string.IsNullOrEmpty(homework.HomeworkType)
                        || homework.HomeworkType == HomeworkTypeConstants.Normal;
+
+        if (isNormal && (!homework.TeacherId.HasValue || homework.TeacherId == Guid.Empty))
+            errors.Add($"{prefix}缺少教师ID");
 
         if (!isNormal)
         {

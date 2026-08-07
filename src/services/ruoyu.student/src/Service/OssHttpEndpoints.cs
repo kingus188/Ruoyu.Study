@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -24,8 +25,78 @@ public static partial class OssHttpEndpoints
         group.MapPost("/stage-image", StageImage)
             .DisableAntiforgery();
         group.MapPost("/presigned-url", GetPresignedUrl);
+        group.MapPost("/homework-images/promote", PromoteHomeworkImages);
+        group.MapPost("/homework-images/delete", DeleteHomeworkImages);
 
         return app;
+    }
+
+    private static async Task<IResult> PromoteHomeworkImages(
+        [FromBody] PromoteHomeworkImagesRequest request,
+        IOssService ossService,
+        ILoggerFactory loggerFactory)
+    {
+        var logger = loggerFactory.CreateLogger("OssHttpEndpoints");
+        if (!Guid.TryParse(request.StudentId, out var studentId) || studentId == Guid.Empty
+            || !Guid.TryParse(request.HomeworkId, out var homeworkId) || homeworkId == Guid.Empty)
+            return StudentHttpResponse.BadRequest("studentId and homeworkId must be valid IDs");
+
+        var partIds = request.PartIds
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (partIds.Count == 0 || partIds.Count > 9
+            || partIds.Any(value => !Guid.TryParseExact(value, "N", out _)))
+            return StudentHttpResponse.BadRequest("partIds must contain 1 to 9 staging IDs");
+
+        var createdPaths = new List<string>();
+        var finalPaths = new List<string>();
+        try
+        {
+            foreach (var partId in partIds)
+            {
+                var normalizedPartId = Guid.ParseExact(partId, "N").ToString("N");
+                var sourcePath = $"uploads/staging/{normalizedPartId}/upload.jpg";
+                var finalPath = $"uploads/homework/{homeworkId:D}/{studentId:D}/{normalizedPartId}.jpg";
+                if (!await ossService.ObjectExistsAsync(finalPath).ConfigureAwait(false))
+                {
+                    if (!await ossService.ObjectExistsAsync(sourcePath).ConfigureAwait(false))
+                        throw new InvalidOperationException($"Staging image does not exist: {normalizedPartId}");
+                    await ossService.CopyObjectAsync(sourcePath, finalPath).ConfigureAwait(false);
+                    createdPaths.Add(finalPath);
+                }
+                finalPaths.Add(finalPath);
+            }
+
+            foreach (var partId in partIds)
+                await ossService.DeleteAsync($"uploads/staging/{Guid.ParseExact(partId, "N"):N}/upload.jpg").ConfigureAwait(false);
+
+            return StudentHttpResponse.Ok(new HomeworkImagesResponse { Success = true, ImagePaths = finalPaths });
+        }
+        catch (Exception ex)
+        {
+            await ossService.DeleteManyAsync(createdPaths).ConfigureAwait(false);
+            logger.LogWarning(ex, "Failed to promote homework images for homework {HomeworkId}", homeworkId);
+            return StudentHttpResponse.BadRequest("One or more staged images could not be promoted");
+        }
+    }
+
+    private static async Task<IResult> DeleteHomeworkImages(
+        [FromBody] HomeworkImagesRequest request,
+        IOssService ossService)
+    {
+        if (!Guid.TryParse(request.StudentId, out var studentId) || studentId == Guid.Empty
+            || !Guid.TryParse(request.HomeworkId, out var homeworkId) || homeworkId == Guid.Empty)
+            return StudentHttpResponse.BadRequest("studentId and homeworkId must be valid IDs");
+
+        var expectedPrefix = $"uploads/homework/{homeworkId:D}/{studentId:D}/";
+        var paths = request.ImagePaths.Distinct(StringComparer.Ordinal).ToList();
+        if (paths.Any(path => !path.StartsWith(expectedPrefix, StringComparison.Ordinal)))
+            return StudentHttpResponse.BadRequest("imagePaths contain an invalid homework path");
+
+        await ossService.DeleteManyAsync(paths).ConfigureAwait(false);
+        return StudentHttpResponse.Ok();
     }
 
     // 1. POST /api/oss/stage-image — 暂存图片到 OSS（multipart/form-data）

@@ -1,5 +1,19 @@
 # homework_detail
 
+## 当前扩展字段（2026-08）
+
+| 列名 | 类型 | 说明 |
+|------|------|------|
+| `assignment_instructions` | TEXT NULL | 教师创建时填写的作业要求 |
+| `submission_comments` | TEXT NULL | 学生提交备注 |
+| `submitted_at` | TIMESTAMPTZ NULL | 学生提交时间 |
+| `score` | INT NULL | 教师评分，范围 0–100 |
+| `review_comments` | TEXT NULL | 教师评语 |
+| `reviewed_by` | UUID NULL | 批阅教师 ID |
+| `reviewed_at` | TIMESTAMPTZ NULL | 批阅时间 |
+
+`comments` 仅作为历史兼容列保留；新写入流程使用上述阶段化字段。服务启动时通过幂等 DDL 为存量数据库补列。
+
 ## 表名
 
 `homework_detail`

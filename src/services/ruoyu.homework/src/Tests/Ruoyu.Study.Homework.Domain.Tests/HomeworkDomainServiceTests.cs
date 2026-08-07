@@ -12,6 +12,7 @@ namespace Ruoyu.Study.Homework.Domain.Tests;
 
 public class HomeworkDomainServiceTests
 {
+    private static readonly Guid TeacherId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private readonly Mock<IHomeworkRepository> _mockHomeworkRepo;
     private readonly Mock<IHomeworkDetailRepository> _mockDetailRepo;
     private readonly Mock<IHomeworkProcessLogRepository> _mockLogRepo;
@@ -43,6 +44,7 @@ public class HomeworkDomainServiceTests
     {
         var homework = new HomeworkModel
         {
+            TeacherId = TeacherId,
             StudentId = "student-1",
             Subject = 1
         };
@@ -55,7 +57,7 @@ public class HomeworkDomainServiceTests
         result.homework.Status.Should().Be((int)HomeworkStatus.Pending);
         result.detail.Should().NotBeNull();
         result.detail.ImagePaths.Should().HaveCount(2);
-        result.detail.Comments.Should().Be("test comments");
+        result.detail.AssignmentInstructions.Should().Be("test comments");
         _mockHomeworkRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkModel>()), Times.Once);
         _mockDetailRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkDetailModel>()), Times.Once);
         _mockLogRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkProcessLogModel>()), Times.Once);
@@ -81,6 +83,7 @@ public class HomeworkDomainServiceTests
     {
         var homework = new HomeworkModel
         {
+            TeacherId = TeacherId,
             StudentId = "student-1",
             Subject = 10
         };
@@ -98,6 +101,7 @@ public class HomeworkDomainServiceTests
         // Fix: Normal 类型作业不再强制 images/comments（教师创建任务时标题+截止日期即可）
         var homework = new HomeworkModel
         {
+            TeacherId = TeacherId,
             StudentId = "student-1",
             Subject = 1,
             HomeworkType = HomeworkTypeConstants.Normal
@@ -230,20 +234,43 @@ public class HomeworkDomainServiceTests
     public async Task SubmitHomeworkAsync_WhenValid_ShouldSubmit()
     {
         var homeworkId = Guid.NewGuid();
-        var homework = new HomeworkModel { Id = homeworkId, StudentId = "student-1", Status = (int)HomeworkStatus.Pending };
+        var homework = new HomeworkModel { Id = homeworkId, TeacherId = TeacherId, StudentId = "student-1", Status = (int)HomeworkStatus.Pending };
         var detail = new HomeworkDetailModel { HomeworkId = homeworkId };
 
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
         _mockDetailRepo.Setup(x => x.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync(detail);
 
-        var result = await _service.SubmitHomeworkAsync(homeworkId, "student-1", new List<string> { "new.jpg" }, "submitted");
+        var imagePath = $"uploads/homework/{homeworkId:D}/student-1/new.jpg";
+        var result = await _service.SubmitHomeworkAsync(homeworkId, "student-1", new List<string> { imagePath }, "submitted");
 
         result.Should().BeTrue();
         homework.Status.Should().Be((int)HomeworkStatus.Submitted);
-        detail.ImagePaths.Should().Contain("new.jpg");
-        detail.Comments.Should().Be("submitted");
+        detail.ImagePaths.Should().Contain(imagePath);
+        detail.SubmissionComments.Should().Be("submitted");
         _mockLogRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkProcessLogModel>()), Times.Once);
         _mockUow.Verify(x => x.SaveChangesAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task SubmitHomeworkAsync_WithForeignImagePath_ShouldReject()
+    {
+        var homeworkId = Guid.NewGuid();
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            TeacherId = TeacherId,
+            StudentId = "student-1",
+            HomeworkType = HomeworkTypeConstants.Normal,
+            Status = (int)HomeworkStatus.Pending,
+        };
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+
+        var act = () => _service.SubmitHomeworkAsync(
+            homeworkId, "student-1", new List<string> { "uploads/homework/other/student-2/image.jpg" }, null);
+
+        await act.Should().ThrowAsync<HomeworkValidationException>()
+            .Where(error => error.ErrorCode == "HOMEWORK_INVALID_IMAGE_PATH");
+        _mockUow.Verify(x => x.SaveChangesAsync(), Times.Never);
     }
 
     [Fact]
@@ -274,16 +301,41 @@ public class HomeworkDomainServiceTests
     public async Task ReviewHomeworkAsync_WhenValid_ShouldReview()
     {
         var homeworkId = Guid.NewGuid();
-        var homework = new HomeworkModel { Id = homeworkId, Status = (int)HomeworkStatus.Submitted };
+        var detail = new HomeworkDetailModel { HomeworkId = homeworkId };
+        var homework = new HomeworkModel { Id = homeworkId, TeacherId = TeacherId, HomeworkType = HomeworkTypeConstants.Normal, Status = (int)HomeworkStatus.Submitted };
 
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockDetailRepo.Setup(x => x.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync(detail);
 
-        var result = await _service.ReviewHomeworkAsync(homeworkId, "teacher-1", "good job", 90);
+        var result = await _service.ReviewHomeworkAsync(homeworkId, TeacherId.ToString(), "good job", 90);
 
         result.Should().BeTrue();
         homework.Status.Should().Be((int)HomeworkStatus.Reviewed);
+        detail.Score.Should().Be(90);
+        detail.ReviewComments.Should().Be("good job");
         _mockLogRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkProcessLogModel>()), Times.Once);
         _mockUow.Verify(x => x.SaveChangesAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task ReviewHomeworkAsync_ByDifferentTeacher_ShouldReject()
+    {
+        var homeworkId = Guid.NewGuid();
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            TeacherId = TeacherId,
+            HomeworkType = HomeworkTypeConstants.Normal,
+            Status = (int)HomeworkStatus.Submitted,
+        };
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+
+        var act = () => _service.ReviewHomeworkAsync(
+            homeworkId, Guid.NewGuid().ToString(), "not allowed", 90);
+
+        await act.Should().ThrowAsync<HomeworkValidationException>()
+            .Where(error => error.ErrorCode == "HOMEWORK_TASK_NOT_OWNED");
+        _mockUow.Verify(x => x.SaveChangesAsync(), Times.Never);
     }
 
     [Fact]

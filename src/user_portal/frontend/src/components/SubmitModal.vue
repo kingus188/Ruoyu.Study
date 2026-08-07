@@ -13,7 +13,7 @@
     <div class="form-section">
       <div class="section-label">
         <span>作业图片</span>
-        <span class="section-hint">{{ uploadedPaths.length }}/9 张</span>
+        <span class="section-hint">{{ uploadedPartIds.length }}/9 张</span>
       </div>
 
       <div class="upload-area">
@@ -95,7 +95,7 @@ const { showToast } = useToast()
 interface ImageItem {
   file: File
   previewUrl: string
-  ossPath: string | null
+  partId: string | null
   status: 'uploading' | 'done' | 'error'
 }
 
@@ -107,10 +107,10 @@ const isUploading = ref(false)
 const isSubmitting = ref(false)
 const objectUrls = ref<string[]>([])
 
-const uploadedPaths = computed(() => imageList.value.filter(i => i.ossPath).map(i => i.ossPath!))
+const uploadedPartIds = computed(() => imageList.value.filter(i => i.partId).map(i => i.partId!))
 
 const canSubmit = computed(() => {
-  return uploadedPaths.value.length > 0 || comments.value.trim().length > 0
+  return uploadedPartIds.value.length > 0 || comments.value.trim().length > 0
 })
 
 // Reset when modal opens
@@ -155,7 +155,7 @@ const handleFileChange = async (e: Event) => {
   for (const file of filesToProcess) {
     const previewUrl = URL.createObjectURL(file)
     objectUrls.value.push(previewUrl)
-    const item: ImageItem = { file, previewUrl, ossPath: null, status: 'uploading' }
+    const item: ImageItem = { file, previewUrl, partId: null, status: 'uploading' }
     imageList.value.push(item)
     await uploadSingleImage(item)
   }
@@ -179,7 +179,7 @@ const uploadSingleImage = async (item: ImageItem) => {
     }
 
     const result = await response.json()
-    item.ossPath = result.ossPath
+    item.partId = result.partId
     item.status = 'done'
   } catch {
     item.status = 'error'
@@ -193,7 +193,7 @@ const retryUpload = async (idx: number) => {
   const item = imageList.value[idx]
   if (!item) return
   item.status = 'uploading'
-  item.ossPath = null
+  item.partId = null
   await uploadSingleImage(item)
 }
 
@@ -232,7 +232,7 @@ const handleSubmit = async () => {
   isSubmitting.value = true
   try {
     const result = await submitHomework(props.homework.id, {
-      imagePaths: uploadedPaths.value,
+      partIds: uploadedPartIds.value,
       comments: comments.value.trim() || undefined,
     })
 

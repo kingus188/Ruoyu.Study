@@ -1,13 +1,19 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Ruoyu.Study.Common.Services;
+using Ruoyu.Study.MistakeReviewBff.Shared;
+using Ruoyu.Study.PortalAuthBff.Shared.Services;
+using TeacherWebApi.Database;
 using TeacherWebApi.Services;
 
 namespace TeacherWebApi.Controllers;
 
 /// <summary>
-/// 教师 BFF 代理 — Normal homework 端点（homework:5009/api/homework/*）。
-/// 全部 [Authorize]，BFF 是唯一鉴权边界。不透传 JWT，body/query 原样转发。
-/// studentId 由前端传；teacherId 不在此 controller 处理（仅 periodic create 在 AdminHomeworkController 注入）。
+/// Authorized teacher BFF for Normal homework. Every outbound request is rebuilt from verified
+/// values; teacher identity is derived from claims and never trusted from the browser.
 /// </summary>
 [ApiController]
 [Authorize]
@@ -15,70 +21,214 @@ namespace TeacherWebApi.Controllers;
 public class HomeworkController : ControllerBase
 {
     private readonly HomeworkProxyService _proxy;
-    private readonly ILogger<HomeworkController> _logger;
+    private readonly TeacherDbService _teacherDb;
+    private readonly IStudentInfoFetcher _studentInfoFetcher;
+    private readonly ISubjectResolver _subjectResolver;
 
-    public HomeworkController(HomeworkProxyService proxy, ILogger<HomeworkController> logger)
+    public HomeworkController(
+        HomeworkProxyService proxy,
+        TeacherDbService teacherDb,
+        IStudentInfoFetcher studentInfoFetcher,
+        ISubjectResolver subjectResolver)
     {
         _proxy = proxy;
-        _logger = logger;
+        _teacherDb = teacherDb;
+        _studentInfoFetcher = studentInfoFetcher;
+        _subjectResolver = subjectResolver;
     }
 
-    // 1. POST /api/homework — 创建通用作业
     [HttpPost]
     public async Task<IActionResult> Create(CancellationToken ct)
     {
-        var content = await _proxy.ReadBodyAsContentAsync(ct);
-        var response = await _proxy.ForwardAsync("POST", "api/homework", content, ct);
+        var teacherId = ResolveTeacherId();
+        if (teacherId == null || !_teacherDb.IsTeacherByUserId(teacherId.Value.ToString()))
+            return Forbidden("当前账号不具备教师权限");
+
+        var parsed = await ParseBodyAsync(ct, new[]
+        {
+            new HomeworkJsonParser.FieldDefinition("studentId", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("subject", HomeworkJsonParser.FieldType.Int),
+            new HomeworkJsonParser.FieldDefinition("title", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("deadline", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("comments", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("teacherId", HomeworkJsonParser.FieldType.String),
+        });
+        if (!parsed.IsValid || parsed.Normalized == null)
+            return BadRequestResult("HOMEWORK_INVALID_REQUEST", "请求体格式无效或存在冲突字段");
+
+        var studentId = GetString(parsed.Normalized, "studentId");
+        var subject = GetInt(parsed.Normalized, "subject");
+        if (string.IsNullOrWhiteSpace(studentId))
+            return BadRequestResult("HOMEWORK_STUDENT_IDS_REQUIRED", "请选择学生");
+        if (!_subjectResolver.GetSubjectIds(User).Contains(subject))
+            return BadRequestResult("HOMEWORK_SUBJECT_NOT_ASSIGNED", "当前教师未授权该学科");
+
+        var canonicalStudentId = await ResolveManagedStudentIdAsync(teacherId.Value, studentId, ct);
+        if (canonicalStudentId == null)
+            return Forbidden("无权给未管辖的学生创建作业");
+
+        var outbound = new JsonObject
+        {
+            ["studentId"] = canonicalStudentId,
+            ["teacherId"] = teacherId.Value.ToString(),
+            ["subject"] = subject,
+            ["title"] = GetString(parsed.Normalized, "title") ?? string.Empty,
+        };
+        CopyOptionalString(parsed.Normalized, outbound, "comments");
+
+        var deadline = GetString(parsed.Normalized, "deadline");
+        if (!string.IsNullOrWhiteSpace(deadline))
+        {
+            if (!DateTimeOffset.TryParse(deadline, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var value))
+                return BadRequestResult("HOMEWORK_INVALID_DATE", "截止时间格式无效");
+            outbound["deadline"] = value.ToString("O", CultureInfo.InvariantCulture);
+        }
+
+        var response = await _proxy.ForwardAsync(
+            "POST", "api/homework", HomeworkJsonParser.ToJsonContent(outbound), ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
-    // 2. GET /api/homework/{id} — 作业详情
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
-        var response = await _proxy.ForwardAsync("GET", $"api/homework/{id}", null, ct);
+        var teacherId = ResolveAuthorizedTeacherId();
+        if (teacherId == null) return Forbidden("当前账号不具备教师权限");
+        var response = await _proxy.ForwardWithPathAsync(
+            "GET", $"api/homework/{id}?teacherId={teacherId.Value}", null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
-    // 3. GET /api/homework — 列表查询
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {
-        var response = await _proxy.ForwardAsync("GET", "api/homework", null, ct);
+        var teacherId = ResolveAuthorizedTeacherId();
+        if (teacherId == null) return Forbidden("当前账号不具备教师权限");
+
+        var query = new StringBuilder($"api/admin/homework/teacher/tasks?teacherId={teacherId.Value}");
+        foreach (var key in new[] { "subject", "status", "homeworkType", "page", "size" })
+        {
+            if (Request.Query.TryGetValue(key, out var value) && value.Count > 0)
+                query.Append('&').Append(key).Append('=').Append(Uri.EscapeDataString(value[0]!));
+        }
+
+        var response = await _proxy.ForwardWithPathAsync("GET", query.ToString(), null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
-    // 4. PUT /api/homework/{id} — 更新作业
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid id, CancellationToken ct)
     {
+        var teacherId = ResolveAuthorizedTeacherId();
+        if (teacherId == null || !await IsOwnedAsync(id, teacherId.Value, ct))
+            return Forbidden("该作业不属于当前教师");
         var content = await _proxy.ReadBodyAsContentAsync(ct);
         var response = await _proxy.ForwardAsync("PUT", $"api/homework/{id}", content, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
-    // 5. DELETE /api/homework/{id} — 删除作业
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
+        var teacherId = ResolveAuthorizedTeacherId();
+        if (teacherId == null || !await IsOwnedAsync(id, teacherId.Value, ct))
+            return Forbidden("该作业不属于当前教师");
         var response = await _proxy.ForwardAsync("DELETE", $"api/homework/{id}", null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
-    // 7. POST /api/homework/{id}/review — 教师批阅
     [HttpPost("{id:guid}/review")]
     public async Task<IActionResult> Review(Guid id, CancellationToken ct)
     {
-        var content = await _proxy.ReadBodyAsContentAsync(ct);
-        var response = await _proxy.ForwardAsync("POST", $"api/homework/{id}/review", content, ct);
+        var teacherId = ResolveAuthorizedTeacherId();
+        if (teacherId == null || !await IsOwnedAsync(id, teacherId.Value, ct))
+            return Forbidden("该作业不属于当前教师");
+
+        var parsed = await ParseBodyAsync(ct, new[]
+        {
+            new HomeworkJsonParser.FieldDefinition("score", HomeworkJsonParser.FieldType.Int),
+            new HomeworkJsonParser.FieldDefinition("reviewComments", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("reviewerId", HomeworkJsonParser.FieldType.String),
+        });
+        if (!parsed.IsValid || parsed.Normalized == null)
+            return BadRequestResult("HOMEWORK_INVALID_REQUEST", "批阅请求格式无效");
+
+        var outbound = new JsonObject
+        {
+            ["reviewerId"] = teacherId.Value.ToString(),
+            ["score"] = GetInt(parsed.Normalized, "score"),
+        };
+        CopyOptionalString(parsed.Normalized, outbound, "reviewComments");
+        var response = await _proxy.ForwardAsync(
+            "POST", $"api/homework/{id}/review", HomeworkJsonParser.ToJsonContent(outbound), ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
-    // 9. GET /api/homework/{id}/process-history — 流程日志
     [HttpGet("{id:guid}/process-history")]
     public async Task<IActionResult> GetHistory(Guid id, CancellationToken ct)
     {
+        var teacherId = ResolveAuthorizedTeacherId();
+        if (teacherId == null || !await IsOwnedAsync(id, teacherId.Value, ct))
+            return Forbidden("该作业不属于当前教师");
         var response = await _proxy.ForwardAsync("GET", $"api/homework/{id}/process-history", null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
+
+    private Guid? ResolveAuthorizedTeacherId()
+    {
+        var teacherId = ResolveTeacherId();
+        return teacherId.HasValue && _teacherDb.IsTeacherByUserId(teacherId.Value.ToString())
+            ? teacherId
+            : null;
+    }
+
+    private Guid? ResolveTeacherId()
+    {
+        var value = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                    ?? User.FindFirst("sub")?.Value;
+        return Guid.TryParse(value, out var id) && id != Guid.Empty ? id : null;
+    }
+
+    private async Task<bool> IsOwnedAsync(Guid homeworkId, Guid teacherId, CancellationToken ct)
+    {
+        using var response = await _proxy.ForwardWithPathAsync(
+            "GET", $"api/homework/{homeworkId}?teacherId={teacherId}", null, ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    private async Task<string?> ResolveManagedStudentIdAsync(Guid teacherId, string requested, CancellationToken ct)
+    {
+        var students = await _studentInfoFetcher.FetchAsync(teacherId.ToString(), ct);
+        return students.FirstOrDefault(student =>
+            !string.IsNullOrWhiteSpace(student.Id)
+            && string.Equals(student.Id, requested.Trim(), StringComparison.OrdinalIgnoreCase))?.Id;
+    }
+
+    private async Task<HomeworkJsonParser.ParseResult> ParseBodyAsync(
+        CancellationToken ct,
+        IReadOnlyList<HomeworkJsonParser.FieldDefinition> fields)
+    {
+        Request.EnableBuffering();
+        Request.Body.Position = 0;
+        using var reader = new StreamReader(Request.Body, Encoding.UTF8, leaveOpen: true);
+        return HomeworkJsonParser.Parse(await reader.ReadToEndAsync(ct), fields, extractStudentId: false);
+    }
+
+    private static string? GetString(JsonObject value, string name)
+        => value[name] is JsonValue item && item.TryGetValue<string>(out var result) ? result : null;
+
+    private static int GetInt(JsonObject value, string name)
+        => value[name] is JsonValue item && item.TryGetValue<int>(out var result) ? result : 0;
+
+    private static void CopyOptionalString(JsonObject source, JsonObject target, string name)
+    {
+        var value = GetString(source, name);
+        if (value != null) target[name] = value;
+    }
+
+    private static IActionResult Forbidden(string message)
+        => new ObjectResult(new { success = false, errorCode = "HOMEWORK_FORBIDDEN", message }) { StatusCode = 403 };
+
+    private static IActionResult BadRequestResult(string errorCode, string message)
+        => new ObjectResult(new { success = false, errorCode, message }) { StatusCode = 400 };
 }

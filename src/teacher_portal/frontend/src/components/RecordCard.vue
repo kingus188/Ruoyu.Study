@@ -134,6 +134,9 @@ const getStatusLabel = (record: RecordItem): string => {
   if (isPeriodicCheckIn(record)) return ''
   if (record.type === 'mistake') return ''
   const map: Record<string, string> = {
+    '1': '待提交',
+    '2': '待批阅',
+    '3': '已批阅',
     processing: '处理中',
     completed: '已完成',
     failed: '处理失败',
@@ -146,6 +149,9 @@ const getStatusLabel = (record: RecordItem): string => {
 }
 
 const getStatusTagClass = (record: RecordItem): string => {
+  if (record.status === '1') return 'pending'
+  if (record.status === '2') return 'processing'
+  if (record.status === '3') return 'default'
   if (record.status === 'processing') return 'processing'
   if (record.status === 'failed') return 'failed'
   if (record.status === 'returned') return 'returned'

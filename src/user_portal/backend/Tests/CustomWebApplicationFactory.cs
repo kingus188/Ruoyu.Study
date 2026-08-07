@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -130,6 +131,12 @@ public class FakeHomeworkHandler : HttpMessageHandler
                 cloned.Content.Headers.ContentType = request.Content.Headers.ContentType;
         }
         Requests.Add(cloned);
-        return Task.FromResult(NextResponse);
+        var response = new HttpResponseMessage(NextResponse.StatusCode);
+        if (NextResponse.Content != null)
+        {
+            var responseBody = NextResponse.Content.ReadAsStringAsync(cancellationToken).Result;
+            response.Content = new StringContent(responseBody, Encoding.UTF8, "application/json");
+        }
+        return Task.FromResult(response);
     }
 }

@@ -48,7 +48,7 @@
 
 ## 5. Design Workflows
 
-- `grill-with-docs` 仅在用户显式调用时使用，适合跨服务设计、术语冲突、多方案取舍和难以逆转的决策。
+- `grill-with-docs` 适合跨服务设计、术语冲突、多方案取舍和难以逆转的决策；用户可以显式调用，Agent 也可以在任务明显符合这些条件时主动调用，并应说明原因。
 - 明确缺陷、机械重构、测试补充和只读审查不强制使用 Grill。
 - 使用 Grill 时先从 `CONTEXT-MAP.md` 定位上下文；术语写入目标 `CONTEXT.md`，不得创建仓库根单一 `CONTEXT.md`。
 - 跨上下文决策写入 `docs/adr/`，上下文内部决策写入该上下文的 `docs/adr/`。
