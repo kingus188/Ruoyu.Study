@@ -50,4 +50,3 @@ docker run -d \
 
 wait_for_consul_ready
 seed_kv
-docker logs -f -t "$CONTAINER_NAME"

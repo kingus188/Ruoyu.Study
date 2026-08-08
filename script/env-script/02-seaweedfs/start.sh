@@ -29,4 +29,3 @@ docker run -d \
   -v "${SCRIPT_DIR}/s3.json":/etc/seaweedfs/s3.json:ro \
   "$IMAGE_NAME" server -s3 -s3.config=/etc/seaweedfs/s3.json -dir=/data
 
-docker logs -f -t "$CONTAINER_NAME"
