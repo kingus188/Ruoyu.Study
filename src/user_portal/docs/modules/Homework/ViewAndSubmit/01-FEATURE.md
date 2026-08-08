@@ -46,7 +46,7 @@
 - 图片上传复用现有 `StageImage` 流程：前端把文件提交给 BFF，BFF 转发给 Student
   Service，由 Student 后端写入 SeaweedFS；作业提交时只传路径引用。
 - 备注文本框（可选，但至少图片或备注之一非空）。
-- 上传图片数量上限 9 张（复用现有上传组件限制）。
+- 每次上传图片数量上限 9 张，单个 Normal 作业累计上限 30 张；`Submitted` 和 `Reviewed` 状态仍可继续追加。
 - 提交 → `POST /api/homework/{id}/submit`，body: `{ student_id, image_paths, comments }`。
 - 成功 → 关闭 modal，刷新详情 + 列表。
 

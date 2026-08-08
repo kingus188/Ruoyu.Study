@@ -13,7 +13,9 @@
     <div class="form-section">
       <div class="section-label">
         <span>作业图片</span>
-        <span class="section-hint">{{ uploadedPartIds.length }}/9 张</span>
+        <span class="section-hint">
+          本次 {{ imageList.length }}/{{ maxBatchCount }} 张 · 累计 {{ existingImageCount + imageList.length }}/{{ MAX_TOTAL_COUNT }} 张
+        </span>
       </div>
 
       <div class="upload-area">
@@ -21,13 +23,13 @@
           <div v-for="(img, idx) in imageList" :key="idx" class="preview-item">
             <img :src="img.previewUrl" alt="预览" />
             <button v-if="img.status === 'uploading'" class="upload-status uploading">...</button>
-            <button v-else-if="img.status === 'error'" class="upload-status error" @click="retryUpload(idx)">重试</button>
-            <button class="remove-btn" @click="removeImage(idx)">×</button>
+            <button v-else-if="img.status === 'error'" class="upload-status error" :disabled="isSubmitting" @click="markForRetry(idx)">重试</button>
+            <button class="remove-btn" :disabled="isSubmitting" @click="removeImage(idx)">×</button>
           </div>
           <button
-            v-if="imageList.length < 9"
+            v-if="imageList.length < maxBatchCount"
             class="add-btn"
-            :disabled="isUploading"
+            :disabled="isSubmitting"
             @click="triggerFileInput"
           >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -96,10 +98,11 @@ interface ImageItem {
   file: File
   previewUrl: string
   partId: string | null
-  status: 'uploading' | 'done' | 'error'
+  status: 'pending' | 'uploading' | 'done' | 'error'
 }
 
-const MAX_COUNT = 9
+const MAX_BATCH_COUNT = 9
+const MAX_TOTAL_COUNT = 30
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const imageList = ref<ImageItem[]>([])
 const comments = ref('')
@@ -108,9 +111,14 @@ const isSubmitting = ref(false)
 const objectUrls = ref<string[]>([])
 
 const uploadedPartIds = computed(() => imageList.value.filter(i => i.partId).map(i => i.partId!))
+const existingImageCount = computed(() => new Set(props.homework?.detail?.imagePaths ?? []).size)
+const maxBatchCount = computed(() => Math.min(
+  MAX_BATCH_COUNT,
+  Math.max(0, MAX_TOTAL_COUNT - existingImageCount.value),
+))
 
 const canSubmit = computed(() => {
-  return uploadedPartIds.value.length > 0 || comments.value.trim().length > 0
+  return imageList.value.length > 0 || comments.value.trim().length > 0
 })
 
 // Reset when modal opens
@@ -135,15 +143,20 @@ const triggerFileInput = () => {
   fileInputRef.value?.click()
 }
 
-const handleFileChange = async (e: Event) => {
+const handleFileChange = (e: Event) => {
   const input = e.target as HTMLInputElement
   const files = Array.from(input.files || []).filter(f => f.type.startsWith('image/'))
   input.value = ''
   if (files.length === 0) return
 
-  const remaining = MAX_COUNT - imageList.value.length
+  const remaining = maxBatchCount.value - imageList.value.length
   if (remaining <= 0) {
-    showToast(`最多上传 ${MAX_COUNT} 张图片`, 'warning')
+    showToast(
+      existingImageCount.value >= MAX_TOTAL_COUNT
+        ? `本作业最多累计上传 ${MAX_TOTAL_COUNT} 张图片`
+        : `单次最多上传 ${MAX_BATCH_COUNT} 张图片`,
+      'warning',
+    )
     return
   }
 
@@ -155,14 +168,13 @@ const handleFileChange = async (e: Event) => {
   for (const file of filesToProcess) {
     const previewUrl = URL.createObjectURL(file)
     objectUrls.value.push(previewUrl)
-    const item: ImageItem = { file, previewUrl, partId: null, status: 'uploading' }
+    const item: ImageItem = { file, previewUrl, partId: null, status: 'pending' }
     imageList.value.push(item)
-    await uploadSingleImage(item)
   }
 }
 
-const uploadSingleImage = async (item: ImageItem) => {
-  isUploading.value = true
+const uploadSingleImage = async (item: ImageItem): Promise<boolean> => {
+  item.status = 'uploading'
   try {
     const formData = new FormData()
     formData.append('image', item.file)
@@ -175,29 +187,41 @@ const uploadSingleImage = async (item: ImageItem) => {
     if (!response.ok) {
       item.status = 'error'
       showToast('图片上传失败', 'warning')
-      return
+      return false
     }
 
     const result = await response.json()
+    if (!result.partId) {
+      item.status = 'error'
+      showToast('图片上传失败', 'warning')
+      return false
+    }
     item.partId = result.partId
     item.status = 'done'
+    return true
   } catch {
     item.status = 'error'
     showToast('图片上传失败，请重试', 'warning')
-  } finally {
-    isUploading.value = false
+    return false
   }
 }
 
-const retryUpload = async (idx: number) => {
+const markForRetry = (idx: number) => {
   const item = imageList.value[idx]
   if (!item) return
-  item.status = 'uploading'
+  item.status = 'pending'
   item.partId = null
-  await uploadSingleImage(item)
+}
+
+const resetUploadedPartsForRetry = () => {
+  for (const item of imageList.value) {
+    item.partId = null
+    item.status = 'pending'
+  }
 }
 
 const removeImage = (idx: number) => {
+  if (isSubmitting.value) return
   const item = imageList.value[idx]
   if (item) {
     const urlIdx = objectUrls.value.indexOf(item.previewUrl)
@@ -210,27 +234,29 @@ const removeImage = (idx: number) => {
 }
 
 const handleClose = () => {
+  if (isSubmitting.value) return
   emit('close')
 }
 
 const handleSubmit = async () => {
   if (!canSubmit.value || isSubmitting.value || !props.homework) return
 
-  // Ensure all images are uploaded
-  const pendingImages = imageList.value.filter(i => i.status === 'uploading')
-  if (pendingImages.length > 0) {
-    showToast('请等待图片上传完成', 'warning')
-    return
-  }
-
-  const errorImages = imageList.value.filter(i => i.status === 'error')
-  if (errorImages.length > 0) {
-    showToast('有图片上传失败，请移除或重试', 'warning')
-    return
-  }
-
   isSubmitting.value = true
   try {
+    const imagesToUpload = imageList.value.filter(i => !i.partId && i.status !== 'uploading')
+    if (imagesToUpload.length > 0) {
+      isUploading.value = true
+      for (const item of imagesToUpload) {
+        await uploadSingleImage(item)
+      }
+      isUploading.value = false
+    }
+
+    if (imageList.value.some(i => i.status === 'error' || !i.partId)) {
+      showToast('有图片上传失败，请重试或移除后再提交', 'warning')
+      return
+    }
+
     const result = await submitHomework(props.homework.id, {
       partIds: uploadedPartIds.value,
       comments: comments.value.trim() || undefined,
@@ -241,11 +267,13 @@ const handleSubmit = async () => {
       emit('submitted')
       emit('close')
     } else {
+      resetUploadedPartsForRetry()
       showToast(result.message || '提交失败', 'warning')
     }
   } catch {
     showToast('提交失败，请稍后重试', 'warning')
   } finally {
+    isUploading.value = false
     isSubmitting.value = false
   }
 }

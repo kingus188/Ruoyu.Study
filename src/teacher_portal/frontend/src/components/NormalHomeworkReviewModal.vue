@@ -6,7 +6,13 @@
       <h2>{{ homework.title || '一次性作业' }}</h2>
       <p v-if="homework.detail?.assignmentInstructions" class="text">{{ homework.detail.assignmentInstructions }}</p>
       <div v-if="homework.detail?.imagePaths?.length" class="images">
-        <img v-for="path in homework.detail.imagePaths" :key="path" :src="buildImageUrl(path)" alt="学生作业" />
+        <img
+          v-for="(path, index) in homework.detail.imagePaths"
+          :key="path"
+          :src="buildImageUrl(path, 'medium')"
+          alt="学生作业"
+          @click="openImagePreview(index)"
+        />
       </div>
       <p v-if="homework.detail?.submissionComments || homework.detail?.comments" class="text">
         {{ homework.detail.submissionComments || homework.detail.comments }}
@@ -24,6 +30,14 @@
       </div>
       <p v-else class="state">学生尚未提交</p>
     </div>
+
+    <ImagePreview
+      v-model:visible="showImagePreview"
+      v-model:index="previewImageIndex"
+      :image-urls="previewImageUrls"
+      :thumbnail-urls="previewThumbUrls"
+      :initial-index="previewImageIndex"
+    />
   </BaseDrawer>
 </template>
 
@@ -34,6 +48,7 @@ import { useToast } from '@shared/composables/useToast'
 import { resolveImageUrl } from '@shared/utils/url'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
+import ImagePreview from '@shared/components/data/ImagePreview.vue'
 
 const props = defineProps<{ visible: boolean; homeworkId: string | null }>()
 const emit = defineEmits<{ close: []; reviewed: [] }>()
@@ -44,12 +59,28 @@ const loading = ref(false)
 const submitting = ref(false)
 const score = ref(100)
 const reviewComments = ref('')
+const showImagePreview = ref(false)
+const previewImageUrls = ref<string[]>([])
+const previewThumbUrls = ref<string[]>([])
+const previewImageIndex = ref(0)
 
-const buildImageUrl = (path: string): string =>
-  resolveImageUrl(`/api/image?path=${encodeURIComponent(path)}&size=medium`) ?? ''
+const buildImageUrl = (path: string, size: 'medium' | 'full'): string =>
+  resolveImageUrl(`/api/image?path=${encodeURIComponent(path)}&size=${size}`) ?? ''
+
+const openImagePreview = (index: number) => {
+  const paths = homework.value?.detail?.imagePaths
+  if (!paths?.length) return
+  previewImageUrls.value = paths.map(path => buildImageUrl(path, 'full'))
+  previewThumbUrls.value = paths.map(path => buildImageUrl(path, 'medium'))
+  previewImageIndex.value = index
+  showImagePreview.value = true
+}
 
 watch(() => [props.visible, props.homeworkId] as const, async ([visible, id]) => {
-  if (!visible || !id) return
+  if (!visible || !id) {
+    showImagePreview.value = false
+    return
+  }
   loading.value = true
   const result = await fetchHomeworkDetail(id)
   homework.value = result.success ? result.data ?? null : null
@@ -79,7 +110,8 @@ const submitReview = async () => {
 .content h2 { margin: 0; color: var(--color-text-primary); }
 .text, .state, .review-result { color: var(--color-text-secondary); white-space: pre-wrap; }
 .images { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-.images img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-sm); }
+.images img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-sm); cursor: pointer; transition: transform 0.2s var(--ease-out-quart); }
+.images img:hover { transform: scale(1.03); }
 .review-form { display: flex; flex-direction: column; gap: 12px; }
 .review-form label { display: flex; flex-direction: column; gap: 6px; color: var(--color-text-secondary); }
 .review-form input, .review-form textarea { padding: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text-primary); }

@@ -297,7 +297,7 @@ query: `teacherId`（BFF 从 JWT claims 注入）、`studentId`（BFF 校验学�
 | 400 | `HOMEWORK_NOT_TODAY` | DailySubmit 日期不是今天（按用户本地时区）|
 | 400 | `HOMEWORK_INVALID_DATE` | startDate/subDate 不是严格 `yyyy-MM-dd` 或日期不存在 |
 | 400 | `HOMEWORK_INVALID_REQUEST` | 日期字段为 null/非字符串，或其他 JSON 类型/重复字段冲突 |
-| 400 | `HOMEWORK_INVALID_IMAGE_COUNT` | DailySubmit 图片超过九张 |
+| 400 | `HOMEWORK_INVALID_IMAGE_COUNT` | Normal 单次新增超过 9 张、累计超过 30 张，或 DailySubmit 图片超过 9 张 |
 | 400 | `HOMEWORK_INVALID_TIMEZONE` | DailySubmit 时区偏移超出合法范围（-720 ~ +840 分钟）|
 | 400 | `HOMEWORK_TEACHER_ID_REQUIRED` | 教师列表缺少 teacherId |
 | 403 | `HOMEWORK_NOT_OWNER` | 非本人操作自己的作业 |

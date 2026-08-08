@@ -121,8 +121,9 @@
 
 **校验规则**：
 - `imagePaths` 与 `comments` 至少一个非空（`HOMEWORK_IMAGE_OR_COMMENT_REQUIRED`）
-- `imagePaths` 数组长度上限 9
+- 每次请求的新增 `imagePaths` 数组长度上限 9；与已有图片合并后，单个作业累计上限 30
 - `studentId` 必填，且必须匹配作业所有者（后端校验）
+- `Pending` 首次提交后更新为 `Submitted`；`Submitted` 和 `Reviewed` 可继续追加图片，追加后保持当前状态和已有批阅结果
 
 **成功响应 (200)**：
 
@@ -221,6 +222,7 @@
 | `HOMEWORK_NOT_PERIODIC` | 400 | 打卡任务操作应用到普通作业 |
 | `HOMEWORK_INVALID_DATE` | 400 | subDate 非严格 `yyyy-MM-dd` 或日期不存在 |
 | `HOMEWORK_INVALID_REQUEST` | 400 | JSON 请求体格式无效或存在冲突的重复字段 |
+| `HOMEWORK_INVALID_IMAGE_COUNT` | 400 | Normal 单次新增图片超过 9 张或作业累计超过 30 张 |
 | `HOMEWORK_NOT_OWNER` | 403 | 非本人作业 |
 | `HOMEWORK_FORBIDDEN` | 403 | 访问未关联学生 |
 | `HOMEWORK_NOT_FOUND` | 404 | 作业不存在 |

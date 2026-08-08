@@ -32,6 +32,9 @@ public class HomeworkValidationException : Exception
 
 public class HomeworkDomainService
 {
+    private const int MaxSubmissionImageCount = 9;
+    private const int MaxHomeworkImageCount = 30;
+
     private readonly IHomeworkRepository _homeworkRepository;
     private readonly IHomeworkDetailRepository _homeworkDetailRepository;
     private readonly IHomeworkProcessLogRepository _processLogRepository;
@@ -144,8 +147,10 @@ public class HomeworkDomainService
         if (homework.StudentId != studentId) return false;
         if (homework.HomeworkType != HomeworkTypeConstants.Normal)
             throw new HomeworkValidationException("HOMEWORK_NOT_NORMAL", "作业类型不是一次性作业");
-        if (homework.Status != (int)HomeworkStatus.Pending)
-            throw new HomeworkValidationException("HOMEWORK_INVALID_STATUS", "只有待提交作业可以提交");
+        if (homework.Status != (int)HomeworkStatus.Pending
+            && homework.Status != (int)HomeworkStatus.Submitted
+            && homework.Status != (int)HomeworkStatus.Reviewed)
+            throw new HomeworkValidationException("HOMEWORK_INVALID_STATUS", "当前作业状态不允许提交");
 
         var normalizedPaths = imagePaths?
             .Where(path => !string.IsNullOrWhiteSpace(path))
@@ -156,35 +161,48 @@ public class HomeworkDomainService
             throw new HomeworkValidationException(
                 "HOMEWORK_IMAGE_OR_COMMENT_REQUIRED",
                 "作业图片和备注不能同时为空");
-        if (normalizedPaths.Count > 9)
-            throw new HomeworkValidationException("HOMEWORK_INVALID_IMAGE_COUNT", "作业图片不能超过9张");
+        if (normalizedPaths.Count > MaxSubmissionImageCount)
+            throw new HomeworkValidationException(
+                "HOMEWORK_INVALID_IMAGE_COUNT",
+                $"单次作业图片不能超过{MaxSubmissionImageCount}张");
 
         var expectedPrefix = $"uploads/homework/{homeworkId:D}/{studentId}/";
         if (normalizedPaths.Any(path => !path.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase)))
             throw new HomeworkValidationException("HOMEWORK_INVALID_IMAGE_PATH", "作业图片路径无效");
 
-        homework.Status = (int)HomeworkStatus.Submitted;
-        homework.UpdatedAt = DateTimeOffset.UtcNow;
-
         var detail = await _homeworkDetailRepository.GetByHomeworkIdAsync(homeworkId);
-        if (detail != null)
-        {
-            detail.ImagePaths = normalizedPaths;
-            detail.SubmissionComments = string.IsNullOrWhiteSpace(comments) ? null : comments.Trim();
-            detail.SubmittedAt = DateTimeOffset.UtcNow;
-            await _homeworkDetailRepository.UpdateAsync(detail);
-        }
-        else
-        {
+        if (detail == null)
             throw new HomeworkValidationException("HOMEWORK_DETAIL_NOT_FOUND", "作业详情不存在");
-        }
+
+        var mergedPaths = detail.ImagePaths
+            .Concat(normalizedPaths)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (mergedPaths.Count > MaxHomeworkImageCount)
+            throw new HomeworkValidationException(
+                "HOMEWORK_INVALID_IMAGE_COUNT",
+                $"单个作业图片总数不能超过{MaxHomeworkImageCount}张");
+
+        var previousStatus = homework.Status;
+        var submittedAt = DateTimeOffset.UtcNow;
+        if (previousStatus == (int)HomeworkStatus.Pending)
+            homework.Status = (int)HomeworkStatus.Submitted;
+        homework.UpdatedAt = submittedAt;
+
+        detail.ImagePaths = mergedPaths;
+        if (!string.IsNullOrWhiteSpace(comments))
+            detail.SubmissionComments = comments.Trim();
+        detail.SubmittedAt = submittedAt;
+        await _homeworkDetailRepository.UpdateAsync(detail);
 
         var processLog = new HomeworkProcessLogModel
         {
             Id = Guid.NewGuid(),
             HomeworkId = homeworkId,
             Action = (int)ProcessAction.Submitted,
-            Details = "Homework submitted",
+            Details = previousStatus == (int)HomeworkStatus.Pending
+                ? "Homework submitted"
+                : "Homework submission updated",
             CreatedAt = DateTimeOffset.UtcNow
         };
         await _processLogRepository.AddAsync(processLog);

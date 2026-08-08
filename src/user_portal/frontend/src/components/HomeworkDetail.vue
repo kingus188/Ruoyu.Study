@@ -35,7 +35,7 @@
 
       <!-- Submitted content -->
       <div v-if="homework.detail && (homework.detail.imagePaths?.length || homework.detail.submissionComments || homework.detail.comments)" class="detail-section">
-        <h3 class="section-heading">已提交内容</h3>
+        <h3 class="section-heading">已提交内容<span v-if="homework.detail.imagePaths?.length">（{{ normalImageCount }}/{{ MAX_TOTAL_IMAGE_COUNT }} 张）</span></h3>
         <div v-if="homework.detail.imagePaths?.length" class="image-grid">
           <img
             v-for="(path, idx) in homework.detail.imagePaths"
@@ -69,8 +69,8 @@
         <p class="calendar-tip">点击已打卡的日期可查看当天提交的照片</p>
       </div>
 
-      <!-- Submit button (hidden when Reviewed) -->
-      <div v-if="homework.status !== 3" class="detail-actions">
+      <!-- Normal homework always allows appending until the 30-image total is reached. -->
+      <div v-if="homework.homeworkType === 'Normal' || homework.status !== 3" class="detail-actions">
         <template v-if="homework.homeworkType === 'PeriodicCheckIn'">
           <!-- 今天已打卡：只允许回看照片，不再提供提交入口 -->
           <button
@@ -98,16 +98,19 @@
             {{ checkInLabel }}
           </button>
         </template>
-        <button
-          v-else-if="homework.status === 1"
-          class="action-btn primary"
-          @click="showSubmitModal = true"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="20 6 9 17 4 12"/>
-          </svg>
-          提交作业
-        </button>
+        <template v-else>
+          <button
+            v-if="normalImageCount < MAX_TOTAL_IMAGE_COUNT"
+            class="action-btn primary"
+            @click="showSubmitModal = true"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+            {{ homework.status === 1 ? '提交作业' : '继续上传' }}
+          </button>
+          <p v-else class="image-limit-tip">已达到单个作业 {{ MAX_TOTAL_IMAGE_COUNT }} 张图片上限</p>
+        </template>
       </div>
     </div>
 
@@ -183,7 +186,9 @@ const SUBJECT_NAMES: Record<number, string> = {
   6: '生物', 7: '历史', 8: '地理', 9: '政治',
 }
 
+const MAX_TOTAL_IMAGE_COUNT = 30
 const subjectName = computed(() => homework.value ? SUBJECT_NAMES[homework.value.subject] || '' : '')
+const normalImageCount = computed(() => new Set(homework.value?.detail?.imagePaths ?? []).size)
 
 const statusKey = computed(() => {
   if (!homework.value) return 'pending'
@@ -457,6 +462,12 @@ watch(() => props.homeworkId, (val) => {
   display: flex;
   gap: 10px;
   padding-top: 8px;
+}
+
+.image-limit-tip {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
 }
 
 .action-btn {

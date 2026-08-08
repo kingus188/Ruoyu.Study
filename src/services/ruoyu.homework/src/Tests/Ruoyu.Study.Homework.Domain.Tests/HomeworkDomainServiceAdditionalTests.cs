@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
@@ -325,7 +326,7 @@ public class HomeworkDomainServiceAdditionalTests
     }
 
     [Fact]
-    public async Task SubmitHomeworkAsync_WithNoNewImages_StoresCommentOnlySubmission()
+    public async Task SubmitHomeworkAsync_WithNoNewImages_PreservesExistingImages()
     {
         var homeworkId = Guid.NewGuid();
         var homework = new HomeworkModel { Id = homeworkId, StudentId = "student-1", Status = (int)HomeworkStatus.Pending };
@@ -337,7 +338,7 @@ public class HomeworkDomainServiceAdditionalTests
         var result = await _service.SubmitHomeworkAsync(homeworkId, "student-1", null, "submitted");
 
         result.Should().BeTrue();
-        detail.ImagePaths.Should().BeEmpty();
+        detail.ImagePaths.Should().Equal("existing.jpg");
         detail.SubmissionComments.Should().Be("submitted");
     }
 
@@ -356,6 +357,161 @@ public class HomeworkDomainServiceAdditionalTests
 
         result.Should().BeTrue();
         detail.Comments.Should().Be("original comments");
+    }
+
+    [Fact]
+    public async Task SubmitHomeworkAsync_SubmittedHomework_AppendsImagesAndPreservesStatus()
+    {
+        var homeworkId = Guid.NewGuid();
+        var prefix = $"uploads/homework/{homeworkId:D}/student-1/";
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = "student-1",
+            Status = (int)HomeworkStatus.Submitted
+        };
+        var detail = new HomeworkDetailModel
+        {
+            HomeworkId = homeworkId,
+            ImagePaths = new List<string> { $"{prefix}existing.jpg" },
+            SubmissionComments = "original"
+        };
+
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockDetailRepo.Setup(x => x.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync(detail);
+
+        var result = await _service.SubmitHomeworkAsync(
+            homeworkId,
+            "student-1",
+            new List<string> { $"{prefix}new.jpg" },
+            null);
+
+        result.Should().BeTrue();
+        homework.Status.Should().Be((int)HomeworkStatus.Submitted);
+        detail.ImagePaths.Should().Equal($"{prefix}existing.jpg", $"{prefix}new.jpg");
+        detail.SubmissionComments.Should().Be("original");
+        _mockLogRepo.Verify(x => x.AddAsync(It.Is<HomeworkProcessLogModel>(
+            log => log.Details == "Homework submission updated")), Times.Once);
+    }
+
+    [Fact]
+    public async Task SubmitHomeworkAsync_ReviewedHomework_AppendsImagesAndPreservesReview()
+    {
+        var homeworkId = Guid.NewGuid();
+        var prefix = $"uploads/homework/{homeworkId:D}/student-1/";
+        var reviewerId = Guid.NewGuid();
+        var reviewedAt = DateTimeOffset.UtcNow.AddMinutes(-10);
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = "student-1",
+            Status = (int)HomeworkStatus.Reviewed
+        };
+        var detail = new HomeworkDetailModel
+        {
+            HomeworkId = homeworkId,
+            ImagePaths = new List<string> { $"{prefix}existing.jpg" },
+            Score = 95,
+            ReviewComments = "Great work",
+            ReviewedBy = reviewerId,
+            ReviewedAt = reviewedAt
+        };
+
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockDetailRepo.Setup(x => x.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync(detail);
+
+        var result = await _service.SubmitHomeworkAsync(
+            homeworkId,
+            "student-1",
+            new List<string> { $"{prefix}after-review.jpg" },
+            null);
+
+        result.Should().BeTrue();
+        homework.Status.Should().Be((int)HomeworkStatus.Reviewed);
+        detail.ImagePaths.Should().Equal($"{prefix}existing.jpg", $"{prefix}after-review.jpg");
+        detail.Score.Should().Be(95);
+        detail.ReviewComments.Should().Be("Great work");
+        detail.ReviewedBy.Should().Be(reviewerId);
+        detail.ReviewedAt.Should().Be(reviewedAt);
+    }
+
+    [Fact]
+    public async Task SubmitHomeworkAsync_NineNewImages_AllowsThirtyTotal()
+    {
+        var homeworkId = Guid.NewGuid();
+        var prefix = $"uploads/homework/{homeworkId:D}/student-1/";
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = "student-1",
+            Status = (int)HomeworkStatus.Submitted
+        };
+        var detail = new HomeworkDetailModel
+        {
+            HomeworkId = homeworkId,
+            ImagePaths = Enumerable.Range(0, 21).Select(i => $"{prefix}existing-{i}.jpg").ToList()
+        };
+        var newPaths = Enumerable.Range(0, 9).Select(i => $"{prefix}new-{i}.jpg").ToList();
+
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockDetailRepo.Setup(x => x.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync(detail);
+
+        var result = await _service.SubmitHomeworkAsync(homeworkId, "student-1", newPaths, null);
+
+        result.Should().BeTrue();
+        detail.ImagePaths.Should().HaveCount(30);
+    }
+
+    [Fact]
+    public async Task SubmitHomeworkAsync_WhenTotalWouldExceedThirty_RejectsSubmission()
+    {
+        var homeworkId = Guid.NewGuid();
+        var prefix = $"uploads/homework/{homeworkId:D}/student-1/";
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = "student-1",
+            Status = (int)HomeworkStatus.Submitted
+        };
+        var detail = new HomeworkDetailModel
+        {
+            HomeworkId = homeworkId,
+            ImagePaths = Enumerable.Range(0, 22).Select(i => $"{prefix}existing-{i}.jpg").ToList()
+        };
+        var newPaths = Enumerable.Range(0, 9).Select(i => $"{prefix}new-{i}.jpg").ToList();
+
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockDetailRepo.Setup(x => x.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync(detail);
+
+        var act = () => _service.SubmitHomeworkAsync(homeworkId, "student-1", newPaths, null);
+
+        await act.Should().ThrowAsync<HomeworkValidationException>()
+            .Where(error => error.ErrorCode == "HOMEWORK_INVALID_IMAGE_COUNT");
+        detail.ImagePaths.Should().HaveCount(22);
+        _mockUow.Verify(x => x.SaveChangesAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task SubmitHomeworkAsync_MoreThanNineNewImages_RejectsSubmission()
+    {
+        var homeworkId = Guid.NewGuid();
+        var prefix = $"uploads/homework/{homeworkId:D}/student-1/";
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = "student-1",
+            Status = (int)HomeworkStatus.Submitted
+        };
+        var newPaths = Enumerable.Range(0, 10).Select(i => $"{prefix}new-{i}.jpg").ToList();
+
+        _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+
+        var act = () => _service.SubmitHomeworkAsync(homeworkId, "student-1", newPaths, null);
+
+        await act.Should().ThrowAsync<HomeworkValidationException>()
+            .Where(error => error.ErrorCode == "HOMEWORK_INVALID_IMAGE_COUNT");
+        _mockDetailRepo.Verify(x => x.GetByHomeworkIdAsync(It.IsAny<Guid>()), Times.Never);
+        _mockUow.Verify(x => x.SaveChangesAsync(), Times.Never);
     }
 
     [Fact]

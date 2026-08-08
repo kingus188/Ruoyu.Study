@@ -159,7 +159,7 @@ export function useHomework() {
 
   /**
    * 3. 提交普通作业 POST /api/homework/{id}/submit
-   * Body: { studentId, imagePaths, comments }
+   * Body: { studentId, partIds, comments }
    * 响应信封: { success, data: null }
    */
   const submitHomework = async (
