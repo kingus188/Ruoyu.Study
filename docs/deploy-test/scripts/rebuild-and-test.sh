@@ -1,6 +1,6 @@
 #!/bin/bash
 # rebuild-and-test.sh
-# 一键重建镜像 + 重启服务 + 联调测试
+# 一键重建镜像 + 重启服务
 #
 # 设计原则：
 #   - 充分利用现有的 script/build-script/00-all.build.sh 和各 start.sh
@@ -11,7 +11,7 @@
 #   1. 停止并清理所有业务容器（保留基础设施）
 #   2. 调用 00-all.build.sh 重建所有镜像
 #   3. 按依赖顺序调用各 start.sh 启动服务（服务自身负责建表/迁移）
-#   4. 执行 run-all-tests.sh 跑 T1-T7
+#   4. 部署完成；生产同构 E2E 另行运行 tests/e2e/run.sh
 #
 # 注：N3/N6 已通过代码修复解决
 #   - N3：Admin Portal Program.cs 已补全 OssAuditRecords 建表 case
@@ -274,21 +274,9 @@ if [ "$CONTAINER_COUNT" -lt 19 ]; then
 fi
 echo ""
 
-# ---------- Phase 4: 联调测试 ----------
-echo "### Phase 4: 联调测试（T1-T10）"
-echo ""
-echo "  调用：bash docs/deploy-test/scripts/run-all-tests.sh"
-bash "$SCRIPT_DIR/run-all-tests.sh"
-TEST_EXIT=$?
-
 echo ""
 echo "================================================"
-if [ $TEST_EXIT -eq 0 ]; then
-    echo "Pipeline complete: ALL TESTS PASSED"
-else
-    echo "Pipeline complete: SOME TESTS FAILED (see report above)"
-fi
-echo "Report: /mnt/data1/deployment-report.md"
+echo "Pipeline complete: DEPLOYMENT READY"
+echo "Run production-like E2E separately: bash tests/e2e/run.sh"
 echo "================================================"
-
-exit $TEST_EXIT
+exit 0

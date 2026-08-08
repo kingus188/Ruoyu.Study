@@ -195,13 +195,6 @@ location / {
 - Teacher 代理：`GET /teacher/health`，成功时返回 Teacher Web 的健康 JSON。
 - Assistant 代理：`GET /assistant/health`，成功时返回 Assistant API 的健康 JSON。
 
-## Jenkins 参数
+## 联调验证
 
-`Jenkinsfile-api` 支持以下部署参数：
-
-| 参数 | 仓库示例默认值 | 用途 |
-|------|----------------|------|
-| `CONSUL_HTTP_ADDR` | `192.168.100.10:8500` | API 启动时访问 Consul |
-| `USER_PORTAL_URL` | `http://192.168.100.10:5003` | API Smoke Test 地址 |
-
-在实际 Jenkins 环境中必须用真实局域网地址覆盖这些示例值。
+部署完成后的服务存活、认证和跨服务业务验证统一见 [`docs/deploy-test/`](../../../../docs/deploy-test/README.md)。生产同构 E2E case 见 [`tests/e2e/`](../../../../tests/e2e/README.md)。

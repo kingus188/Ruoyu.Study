@@ -20,7 +20,7 @@ CONSUL_HTTP_ADDR=192.168.100.10:8500 ./start-api.sh
 ./start-web.sh
 ```
 
-仓库中的 `192.168.100.10` 是不可直接用于生产的假内网示例。部署人员必须在服务器实际脚本、Jenkins 环境变量、Consul live KV 和 `conf/nginx.conf` 中替换为真实地址。
+仓库中的 `192.168.100.10` 是不可直接用于生产的假内网示例。部署人员必须在服务器实际脚本、Consul live KV 和 `conf/nginx.conf` 中替换为真实地址。
 
 ## 网络与端口
 
@@ -90,62 +90,9 @@ Assistant Web 可以部署在局域网独立宿主机，由保留在公网入口
 
 Assistant Portal 必须在 Identity 之后启动（依赖 Identity 签发 Token）。
 
-## CI/CD 配置
+## 联调验证
 
-### Jenkins Pipeline
-
-- Pipeline 定义：`Jenkinsfile-api`（API）/ `Jenkinsfile-web`（前端）
-- 触发方式：`pollSCM('H/5 * * * *')`（每 5 分钟轮询 SCM）
-- 仓库路径：`/mnt/data1/Ruoyu.Study`（CI 服务器主仓库，bind-mount）
-- API Pipeline 通过 `CONSUL_HTTP_ADDR`、`IDENTITY_URL`、`ASSISTANT_PORTAL_URL` 接收实际 LAN 地址；仓库默认值仅为假内网示例
-
-### Identity 测试凭据注入
-
-CI 环境通过 Jenkins Credentials 注入 Identity 测试凭据，避免在代码库中硬编码：
-
-| Jenkins Credential ID | 类型 | 用途 |
-|----------------------|------|------|
-| `identity-test-app-id` | Secret Text | 测试应用 AppId |
-| `identity-test-app-secret` | Secret Text | 测试应用 AppSecret |
-
-> **凭据值**：与 Identity 服务 `start.sh` 中 `TEACHER_PORTAL_APP_ID/SECRET` 一致。CI 环境中 Teacher Portal 和 Assistant Portal 复用同一组凭据（Identity 的 `GatewayValidationService` 不绑定具体业务系统）。
->
-> **首次配置**：需在 Jenkins → Manage Credentials 中手动添加这两个凭据。
-
-### CI 管理密钥（ADMIN_API_KEY）
-
-Assistant Portal 的 `POST /api/admin/assistants/by-user` 端点（用于注册助教）受 `X-Admin-Key` 头保护。`start-api.sh` 读取 `ADMIN_API_KEY` 环境变量并注入容器 `Admin__ApiKey`。
-
-| 配置项 | CI 环境值 | 说明 |
-|--------|---------|------|
-| `ADMIN_API_KEY` | `ci-admin-key-2026` | 硬编码 CI 管理密钥，与 Teacher Portal 保持一致 |
-
-> **Jenkinsfile-api 配置**：`ADMIN_API_KEY` 在 `environment` 块硬编码，并在 Deploy 阶段通过环境变量传递给 `start-api.sh`。Smoke Test 前置步骤使用 `X-Admin-Key: ci-admin-key-2026` 头注册助教账号。
-
-### Smoke Test 联调验证
-
-CI Smoke Test 不仅验证 `/health` 端点，还完成以下联调验证：
-
-1. **JWKS 获取验证**：BFF 启动后从 Identity 获取 JWKS 公钥（验证 BFF → Identity 链路）
-2. **认证流程验证**：通过 BFF 的 `/api/auth/send-sms-code` + `/api/auth/sms-login` 完成 SMS 登录（使用 `SMS_BYPASS_CODE=666666`）
-3. **受保护接口验证**：用获取的 JWT 调用受保护接口，期望 200（非 401）
-
-#### 前置步骤（深度2 之前必须执行）
-
-sms-login 要求 JWT 中包含 `assistant` 角色，该角色由 Identity 通过回调机制注入。因此 Smoke Test 在深度2 之前必须完成以下前置步骤：
-
-1. **注册回调 URL**：`POST {Identity}/api/auth/callback/register`，注册 Identity 主机可达的 Assistant API 地址；仓库假内网示例为 `http://192.168.100.10:5021/api/auth/callback`（TTL=-1 永不过期，幂等可重复执行，并校验响应 `success=true`）
-2. **Identity Admin 登录**：`POST {Identity}/api/admin/session/login`，获取 Admin Cookie
-3. **创建/查找助教 Identity 账户**：`POST {Identity}/api/admin/users/phone`（phone=13800003333），失败时通过 Gateway API 搜索已存在账户
-4. **注册助教**：`POST {AssistantPortal}/api/admin/assistants/by-user`，Header `X-Admin-Key: ci-admin-key-2026`，Body `{userId, phone, subjects:[1], username}`（200/400 均视为成功，幂等）
-
-> **与 Teacher Portal 一致**：Assistant Portal 的回调机制和助教注册流程与 Teacher Portal 完全对称（`teachers/by-user` vs `assistants/by-user`），仅端点路径和角色名不同。
-
-#### send-sms-code 失败降级
-
-CI 容器默认 Production 环境，`ISmsSender` 注册为 `ThrowingSmsSender`，`send-sms-code` 端点会抛异常。`SMS_BYPASS_CODE=666666` 只在 `sms-login` 校验阶段生效，不作用于 `send-sms-code`。因此 Jenkinsfile-api 中 `send-sms-code` 失败降级为 WARNING，不阻断后续验证。
-
-Smoke Test 脚本内联在 `Jenkinsfile-api` 的 `Smoke Test` stage 中。
+部署完成后的服务存活、认证和跨服务业务验证统一见 [`docs/deploy-test/`](../../../../docs/deploy-test/README.md)。生产同构 E2E case 见 [`tests/e2e/`](../../../../tests/e2e/README.md)。
 
 ## Identity AppId/AppSecret 注册
 

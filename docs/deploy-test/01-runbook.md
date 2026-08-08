@@ -125,7 +125,7 @@ cd /mnt/data1/Ruoyu.Study
 bash docs/deploy-test/scripts/rebuild-and-test.sh
 ```
 
-脚本会自动完成：环境检查 → 停业务容器 → 调用 `00-all.build.sh` 重建镜像 → 调用各 `start.sh` 启动服务 → 兜底建表 → 跑 T1-T7 测试。
+脚本会自动完成：环境检查 → 停业务容器 → 调用 `00-all.build.sh` 重建镜像 → 调用各 `start.sh` 启动服务。部署完成后，按 [`tests/e2e/README.md`](../../tests/e2e/README.md) 单独运行生产同构 E2E。
 
 ### 2.2 手动构建（仅调试用）
 
@@ -242,13 +242,12 @@ done
 ### 4.2 内部服务探测
 
 ```bash
-for svc in "ruoyu-questionbank:5007" \
-           "ruoyu-user-api:5003" "ruoyu-teacher-api:5004" "ruoyu-assistant-api:5021"; do
+TEST_HOST="${TEST_HOST:-192.168.55.10}"
+for svc in "user-api:5003" "teacher-api:5004" "assistant-api:5021"; do
   name="${svc%%:*}"
   port="${svc##*:}"
-  code=$(docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \
-    -s -o /dev/null -w "%{http_code}" --max-time 5 "http://$name:$port/" 2>/dev/null || echo "000")
-  echo "$name:$port/ -> HTTP $code"
+  code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://$TEST_HOST:$port/" 2>/dev/null || echo "000")
+  echo "$TEST_HOST:$port/ -> HTTP $code"
 done
 
 IDENTITY_URL="${IDENTITY_URL:-http://192.168.100.10:5002}"
@@ -293,7 +292,7 @@ curl -s "${IDENTITY_URL%/}/.well-known/openid-configuration" | head -c 300
 
 ### 5.1 推荐：一键脚本（已包含此步）
 
-如果用了 2.1 的 `rebuild-and-test.sh`，测试已自动执行，可跳到 [第 6 节](#6-关键概念与陷阱速查)。
+如果用了 2.1 的 `rebuild-and-test.sh`，服务已完成重建和启动；配置 E2E 账号后运行 `bash tests/e2e/run.sh`，再跳到 [第 6 节](#6-关键概念与陷阱速查)。
 
 ### 5.2 手动执行测试
 
@@ -301,22 +300,12 @@ curl -s "${IDENTITY_URL%/}/.well-known/openid-configuration" | head -c 300
 
 ```bash
 cd /mnt/data1/Ruoyu.Study
-bash docs/deploy-test/scripts/run-all-tests.sh
+bash tests/e2e/run.sh
 ```
 
 测试用例规格详见 [02-test-cases.md](./02-test-cases.md)。
 
-脚本会自动完成：
-- 健康检查（宿主机 + 内部服务 + OIDC）
-- T1 Identity 认证冒烟（admin/学生/教师三种登录）
-- T2 前端门户可达性
-- T3 Admin Portal → Identity 链路（cookie 认证 + 5 个端点）
-- T4 User Portal → Student → SeaweedFS 链路
-- T5 Mistake 服务冒烟
-- T6 DocLibrary + OpenSearch
-- T7 Homework/QuestionBank 冒烟
-
-输出会同时打印到终端和 `/mnt/data1/deployment-report.md`。
+脚本会依次执行 `tests/e2e/cases/` 下的三个业务 case：单图审核通过、审核退回和多图审核。健康检查属于部署验证，不与业务 E2E 混合；执行结果和失败日志由 Agent 汇总。
 
 ---
 
@@ -333,7 +322,7 @@ bash docs/deploy-test/scripts/run-all-tests.sh
 
 **局域网独立宿主机端口**：Identity 5002、Student 5005、Mistake 5007、Homework 5009、DocLibrary 5012、doc-converter 5050；通过对应 URL 变量指定实际地址。
 
-**内部端口**（仅 ruoyu-net 内可访问）：
+**可能未发布到宿主机的服务**：
 
 | 服务 | 容器内端口 |
 |------|-----------|

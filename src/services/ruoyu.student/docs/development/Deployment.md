@@ -86,7 +86,7 @@ Student 可部署在独立的局域网宿主机。调用方通过 Consul `config
 
 仓库地址仅为示例。Consul 初始化脚本使用 `cas=0`，修改 seed JSON 不会覆盖已有实时 KV；迁移时必须同时更新 live KV。Mistake、User Portal API、Teacher Portal API、Admin Portal API 和 Assistant Portal API 在启动时读取该配置，更新 live KV 后需要逐个重启并检查。
 
-Jenkins 部署阶段必须运行在 Student 的目标宿主机上。冒烟检查通过 host 网络访问映射端口，默认地址为 `http://127.0.0.1:5005/health`，可使用 `STUDENT_SMOKE_URL` 覆盖。
+部署后的冒烟检查应在 Student 目标宿主机上通过 host 映射端口访问，默认地址为 `http://127.0.0.1:5005/health`；跨服务业务验证见 [`docs/deploy-test/`](../../../../../docs/deploy-test/README.md)。
 
 ### 服务端口
 

@@ -58,7 +58,7 @@
   │          │
   │          └─ 否
   ▼
-阶段4: 端到端测试 (可选，默认跳过)
+阶段4: 端到端测试 (可选，需要显式配置测试环境)
   │
   ├─ 失败? ─┬─ 是 ─→ 终止提交
   │          │
@@ -253,22 +253,19 @@ done
 #### E2E 测试场景
 | 序号 | 测试名称 | 测试文件 | 说明 |
 |------|---------|---------|------|
-| 1 | 手动指派错题 | `run_test1.sh` | 核心业务流程 |
-| 2 | 教师退回调错题 | `run_test2.py` | 审核流程 |
-| 3 | 多图错题上传 | - | 多图处理 |
-| 4 | 多学科教师 | `run-multi-subject-test.py` | 多角色场景 |
+| 1 | Worker 产出并审核通过 | `tests/e2e/cases/01-upload-worker-approve.py` | 核心跨服务流程 |
+| 2 | Worker 产出后教师退回 | `tests/e2e/cases/02-upload-worker-reject.py` | OSS 回迁与退回记录 |
+| 3 | 多图错题审核 | `tests/e2e/cases/03-multi-image-review.py` | 多图 sourceRegions 与迁移 |
 
 ### 命令
 
 ```bash
-# 一键运行 E2E（构建→启动→测试→清理）
-./tests/integration/scripts/run-e2e.sh
-
-# 或分步操作：
-./tests/integration/scripts/start-all.sh
-# 运行测试...
-python3 tests/integration/e2e/01-manual-assignment.py
-./tests/integration/scripts/stop-all.sh
+# 生产同构环境 E2E（不会启动/停止容器）
+export E2E_BASE_URL=http://192.168.55.10
+export E2E_ADMIN_PASSWORD='...'
+export E2E_STUDENT_PHONE='...'
+export E2E_TEACHER_PHONE='...'
+bash tests/e2e/run.sh
 ```
 
 ### 失败标准
@@ -278,7 +275,7 @@ python3 tests/integration/e2e/01-manual-assignment.py
 ### 注意事项
 - E2E 测试需要所有后端服务运行
 - 测试时间较长，建议在 CI/CD 环境运行
-- **默认跳过此检查**，使用 `--include-e2e` 参数启用
+- 未配置 `E2E_BASE_URL` 时默认跳过远程 E2E；配置测试环境地址后由脚本自动执行，或直接运行 `bash tests/e2e/run.sh`
 
 ---
 
@@ -375,7 +372,9 @@ chmod +x .git/hooks/pre-commit
 
 ```bash
 # 在 CI/CD 环境中运行完整检查
-./scripts/pre-commit.sh --include-e2e
+E2E_BASE_URL=http://<test-host> E2E_ADMIN_PASSWORD='...' \
+E2E_STUDENT_PHONE='...' E2E_TEACHER_PHONE='...' \
+bash tests/e2e/run.sh
 ```
 
 ---

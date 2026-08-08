@@ -28,7 +28,7 @@ docs/
 │   ├── TestEnvironment.md   → 测试环境接入手册
 │   ├── prompt-run-deploy-test.md → 启动测试的 Agent prompt（可直接 copy）
 │   ├── 01-runbook.md        → 实战执行手册（步骤 + 踩坑）
-│   ├── 02-test-cases.md     → T1-T7 测试用例规格
+│   ├── 02-test-cases.md     → E2E 保留/删除决策与 case 索引
 │   ├── 03-known-issues.md   → 已知问题清单
 │   ├── 04-troubleshooting.md → 故障排查指南
 │   └── scripts/             → 可执行 bash 脚本

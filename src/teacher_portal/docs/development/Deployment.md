@@ -83,52 +83,9 @@ Student 地址来自 Consul `StudentService:Url`。跨主机迁移时需要同�
 
 - 端点：`/health`（端口 5004）
 
-## CI/CD 配置
+## 联调验证
 
-### Jenkins Pipeline
-
-- Pipeline 定义：`Jenkinsfile-api`（API）/ `Jenkinsfile-web`（前端）
-- 触发方式：`pollSCM('H/5 * * * *')`（每 5 分钟轮询 SCM）
-- 仓库路径：`/mnt/data1/Ruoyu.Study`（CI 服务器主仓库，bind-mount）
-
-### Identity 测试凭据注入
-
-CI 环境通过 Jenkins Credentials 注入 Identity 测试凭据，避免在代码库中硬编码：
-
-| Jenkins Credential ID | 类型 | 用途 |
-|----------------------|------|------|
-| `identity-test-app-id` | Secret Text | 测试应用 AppId |
-| `identity-test-app-secret` | Secret Text | 测试应用 AppSecret |
-
-> **凭据值**：与 Identity 服务 `start.sh` 中 `TEACHER_PORTAL_APP_ID/SECRET` 一致（见 Identity 部署文档）。
->
-> **首次配置**：需在 Jenkins → Manage Credentials 中手动添加这两个凭据。
-
-### Smoke Test 联调验证
-
-CI Smoke Test 不仅验证 `/health` 端点，还完成以下联调验证：
-
-1. **JWKS 获取验证**：BFF 启动后从 Identity 获取 JWKS 公钥（验证 BFF → Identity 链路）
-2. **认证流程验证**：通过 BFF 的 `/api/auth/send-sms-code` + `/api/auth/sms-login` 完成 SMS 登录（使用 `SMS_BYPASS_CODE=666666`）
-3. **受保护接口验证**：用获取的 JWT 调用 `/api/mistake/pending-reviews`，期望 200（非 401）
-
-#### 前置步骤：更新 Identity 回调 URL
-
-联调前必须在 Identity 管理端更新现有 Teacher 应用，不能新建应用或重置 AppSecret。callback 必须是 Identity 容器可达的 Teacher API host 地址，例如 `http://192.168.100.10:5004/api/auth/callback`。
-
-使用 Identity 管理 API 更新时，`PUT /api/admin/apps/{appId}/callback` 的请求体必须同时包含全部字段：
-
-```json
-{
-  "callbackUrl": "http://192.168.100.10:5004/api/auth/callback",
-  "ttlSeconds": -1,
-  "isActive": true
-}
-```
-
-遗漏 `isActive` 或 `ttlSeconds` 可能导致应用被禁用或回调过期。更新后必须回读应用状态，确认 `isActive=true`、callback 地址正确且 `callbackExpiresAt=null`。该配置持久化后不需要重启 Identity。
-
-联调脚本位于 `tests/integration/scripts/ci-smoke-test.sh`。
+部署完成后的服务存活、认证和跨服务业务验证统一见 [`docs/deploy-test/`](../../../../docs/deploy-test/README.md)。生产同构 E2E case 见 [`tests/e2e/`](../../../../tests/e2e/README.md)。
 
 ## 数据库备份与恢复
 

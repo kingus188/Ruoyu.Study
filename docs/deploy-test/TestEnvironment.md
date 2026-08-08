@@ -23,7 +23,7 @@
 
 ```
 ┌─────────────────────── Debian VM ───────────────────────┐
-│  Docker bridge network: ruoyu-net                        │
+│  Docker 默认 bridge；服务通过 host 端口/Consul 通信          │
 │                                                         │
 │  基础设施                                                │
 │  ├─ ruoyu-postgres      (postgres:15.17-alpine3.22)      │

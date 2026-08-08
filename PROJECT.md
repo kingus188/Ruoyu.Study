@@ -153,7 +153,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | OpenSearch | :9200 | 全文检索 |
 | Loki 3.7 | :3100 | 日志聚合（Identity 服务经 Serilog GrafanaLoki Sink 推送；单实例部署，详见 `script/env-script/04-loki/Configuration.md`） |
 | Grafana | :3000 | 日志可视化（admin/admin，自动配置 Loki 数据源） |
-| Jenkins 2.568.1 LTS | :8080 / :50000 | CI/CD（Web UI :8080，JNLP agents :50000；容器化部署 `script/env-script/07-jenkins/`，含 `Dockerfile`/`start.sh`/`jenkins.yaml`/`plugins.txt`。自定义镜像 `ruoyu-jenkins:custom` 基于 `jenkins/jenkins:2.568.1-lts`，内置 docker-ce-cli + .NET 8 SDK + Pipeline 插件 + JCasC。仓库只读挂载至 `/srv/repo`，所有 Jenkinsfile 通过 `REPO_DIR` 环境变量引用（默认 `/srv/repo`，宿主路径由 `start.sh` 的 `REPO_PATH` 决定，不硬编码）。JCasC 自动创建 4 个 pipeline Job（ruoyu-all/admin-portal/assistant-portal-api/assistant-portal-web）。搭建详见 `docs/development/jenkins-setup.md`） |
 
 ## 端口分配总表
 
@@ -178,8 +177,6 @@ Ruoyu.Study 是一个英语学习平台，采用微服务架构，仓库内包�
 | 9200 | OpenSearch | HTTP | 内部 |
 | 3100 | Loki | HTTP | 内部（防火墙对外屏蔽） |
 | 3000 | Grafana | HTTP | 对外（admin/admin） |
-| 8080 | Jenkins Web UI | HTTP | 对外 |
-| 50000 | Jenkins JNLP agents | TCP | 内部 |
 | 9333 | SeaweedFS Master | HTTP | 内部 |
 
 ## 服务间通信矩阵
@@ -236,7 +233,7 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 服务均通过 Docker 容器部署。Student、Mistake、Identity、Homework、DocLibrary、Teacher Portal API、Teacher Web、Assistant Portal API、Assistant Web、User Portal API、Admin Portal 与基础设施可位于局域网独立宿主机，调用方通过 Consul KV、外挂 Nginx 中的局域网地址和 host 映射端口访问；仍在同一宿主机的服务可以继续通过 `ruoyu-net` 和容器名通信。User Web 可保留在公网入口侧作为统一边缘代理，将 `/teacher/` 和 `/assistant/` 转发到对应的局域网 Web 服务，公网 Nginx 只需访问 User Web 的 8001 端口。
 
 部署脚本组织在 `script/` 目录下：
-- `script/env-script/` — 基础设施启动（PostgreSQL、Redis、SeaweedFS、OpenSearch、Loki、Grafana、Consul、Jenkins），Loki 部署说明见 `script/env-script/04-loki/Configuration.md`
+- `script/env-script/` — 基础设施启动（PostgreSQL、Redis、SeaweedFS、OpenSearch、Loki、Grafana、Consul），Loki 部署说明见 `script/env-script/04-loki/Configuration.md`
 - `script/build-script/` — 各服务 Docker 构建脚本（Dockerfile 已移至各项目 `deploy/` 目录）
 
 部署顺序：基础设施 → 微服务 → Portal。
@@ -248,5 +245,6 @@ SeaweedFS 可以位于 `ruoyu-net`，也可以部署在独立服务器。Student
 | 目录 | 用途 |
 |------|------|
 | `script/` | 脚本集合：Docker 构建脚本（build-script/）、基础设施启动脚本（env-script/）、仓库克隆与同步脚本 |
-| `tests/integration/` | E2E 测试、Mock 服务、测试脚本与 fixtures |
+| `tests/integration/` | .NET 集成测试基础设施、Mock 服务与 fixtures |
+| `tests/e2e/` | 面向已部署生产同构测试环境的跨服务 E2E case |
 | `.agent/` | Agent 共享 policy、治理设计与阶段性计划 |

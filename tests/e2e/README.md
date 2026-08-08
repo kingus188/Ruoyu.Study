@@ -1,0 +1,38 @@
+# 生产同构测试环境 E2E
+
+这组测试只访问已经运行的生产同构测试环境（当前为 `192.168.55.10`）。它不负责构建镜像、启动容器、停止容器、清空数据库，也不创建 Docker 网络。
+
+## Case 取舍
+
+| Case | 处理 | 原因 |
+|------|------|------|
+| `01-upload-worker-approve.py` | 保留 | 覆盖真实登录、User → Student → Mistake Worker → OSS、Teacher 审核通过和状态收敛 |
+| `02-upload-worker-reject.py` | 保留 | 覆盖 Worker 产出、教师退回、OSS 回迁、错题删除和退回上传记录 |
+| `03-multi-image-review.py` | 保留 | 覆盖 Worker 多图分组、`sourceRegions` 序列化、OSS 迁移和记录清理 |
+| 原 `04-multi-subject-teacher` | 删除 | 科目解析、权限过滤和 BFF 过滤已有 UT；旧 E2E 没有提供额外的跨服务断言 |
+| 原 `07-doclibrary-jwks-auth` | 删除 | DocLibrary Cookie/JWKS、角色边界和错误 Token 已由认证 UT 覆盖 |
+
+UT 仍然负责单个类、控制器、状态机和错误分支；这里仅保留需要真实 JWT、HTTP、数据库、后台 Worker 或 OSS 同时参与的链路。
+
+当前实现由 `ruoyu.mistake` 的 `UploadPollingWorker` 处理 Student 的 Processing 上传记录；旧的 status=3 等待和 `complete-review` 聚合接口已不再作为 E2E 前置。case 会按需为测试教师临时补充 Worker 默认科目 1，并在结束时撤销这条临时授权。
+
+## 运行
+
+测试凭据不写入仓库。示例：
+
+```bash
+export E2E_BASE_URL=http://192.168.55.10
+export E2E_ADMIN_PASSWORD='测试环境管理员密码'
+export E2E_STUDENT_PHONE='测试学生手机号'
+export E2E_TEACHER_PHONE='测试教师手机号'
+
+# 全部保留 case
+bash tests/e2e/run.sh
+
+# 单独运行一个 case
+python3 tests/e2e/cases/01-upload-worker-approve.py
+```
+
+默认端口为 Admin `10901`、User `5003`、Teacher `5004`、Student `5005`、Mistake `5007`；特殊部署可用 `E2E_*_URL` 覆盖。验证码默认使用测试环境约定的 `666666`，可用 `E2E_SMS_CODE` 覆盖。
+
+每个 case 都记录自己的错题和上传记录，只清理本次新增数据；若使用的是已有学生，不会删除该学生及其既有数据。测试运行期间不要同时在测试环境手工操作同一测试账号。

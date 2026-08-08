@@ -317,5 +317,5 @@ if (!studentId) {
 3. **三端 useAuth 单例 + provide 初始化时机**：useAuth 是模块级单例，第一次 `useAuth()` 调用发生在 App.vue 根 setup。provide 必须在最早调用 useAuth 的根组件中触发。
 4. **teacher/assistant 的 RecordDetail.vue 合并**：两版本字节级相同，仅 2 处 useAuth 解构差异。但 `useReanalyzePolling` composable 三端都有，未抽取到 shared，未来可一并抽取。
 5. **UploadZone 的差异处理**：`need-select-student` 事件 + `pendingAction` 字段是 user_portal 独有功能（多学生时触发外部学生选择器）。需通过 props 控制，并保留两条模板分支。
-6. **无 UT 兜底**：三端前端均无 vitest 配置，抽取后只能靠 `tests/integration/e2e/` E2E 测试 + 手动回归验证。建议先补关键路径 UT（至少覆盖 StudentSelector 的 `showSetDefaultAction` 三端语义）再抽取。
+6. **无 UT 兜底**：三端前端均无 vitest 配置，抽取后依靠 `tests/e2e/` 的生产同构 E2E 测试 + 手动回归验证。涉及纯组件状态时仍应优先补 UT，避免把可隔离逻辑放入慢速 E2E。
 7. **`Student` 类型在三端字段不同**：user_portal 有 `taskType`/`returnReason`/`homeworkInfo`；teacher_portal/assistant_portal 有 `subjectName`。共享组件中应仅使用学生 ID 字段（`id`、`isDefault`、`name`），不依赖其他字段。

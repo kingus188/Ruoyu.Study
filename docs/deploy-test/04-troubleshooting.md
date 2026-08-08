@@ -63,21 +63,17 @@ sudo netstat -tlnp | grep <port>
 
 **排查**：
 ```bash
-# 确认两容器在同一网络
+# 确认容器网络模式和已发布端口
 docker inspect <container-a> | grep -A 20 "Networks"
 docker inspect <container-b> | grep -A 20 "Networks"
 
-# 从容器 A 内 ping 容器 B
-docker exec <container-a> ping <container-b>
-
-# 用 curlimages/curl 测试
-docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \
-  -s -o /dev/null -w "%{http_code}" http://<container-b>:<port>/
+# 从调用方宿主机访问目标服务的 host 端口
+curl -s -o /dev/null -w "%{http_code}" http://<target-host>:<host-port>/
 ```
 
-**同机 Docker 网络的常见原因**：
-- 容器未加入 `ruoyu-net` 网络
-- 容器名拼写错误
+**同机 Docker/服务通信的常见原因**：
+- 服务没有发布目标 host 端口
+- Consul KV 中的地址或端口错误
 - 目标端口不对（参见端口映射表）
 
 跨主机服务不能使用 Docker 容器名。应从调用方宿主机和调用方容器分别检查 Consul 中的局域网地址：
@@ -272,13 +268,10 @@ docker logs <bff-container> 2>&1 | grep "localhost:"
 
 **根因**：.NET runtime 镜像不含 curl/wget。
 
-**修复**：用 `curlimages/curl` 临时容器：
+**修复**：直接从目标机或调用方宿主机访问已发布端口：
 ```bash
-docker run --rm --network ruoyu-net curlimages/curl:8.12.0 \
-  -s -o /dev/null -w "%{http_code}" http://<target>:<port>/
+curl -s -o /dev/null -w "%{http_code}" http://<target-host>:<host-port>/
 ```
-
-目标位于其他宿主机时，不要附加 `--network ruoyu-net`，直接访问其局域网 host 端口。
 
 ### 5.4 前端 Nginx 在 API 容器重建后返回 502
 
@@ -366,9 +359,9 @@ npm config set registry https://registry.npmmirror.com
 2. **看容器日志**：`docker logs --tail 50 <container>`
 3. **看环境变量**：`docker exec <container> env | grep -iE "url|service|connection"`
 4. **看数据库**：在 PostgreSQL 宿主机执行 `docker exec ruoyu-postgres psql -U postgres -l`，或从调用方使用 `psql -h <postgres-host> -p 5432`
-5. **看网络**：同机容器检查 `docker network inspect ruoyu-net`；跨主机服务检查 Consul 地址、host 端口和防火墙
+5. **看网络**：检查容器的默认 bridge、Consul 地址、host 端口和防火墙；不要为 E2E 临时创建自定义 Docker 网络
 6. **看 Consul KV**：`curl -s http://localhost:8500/v1/kv/config/ruoyu?recurse=true | python3 -m json.tool`
-7. **跑测试脚本**：`bash docs/deploy-test/scripts/run-all-tests.sh`
+7. **跑生产同构 E2E**：先按 [`tests/e2e/README.md`](../../tests/e2e/README.md) 配置账号，再执行 `bash tests/e2e/run.sh`
 
 ---
 

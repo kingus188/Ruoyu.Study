@@ -441,25 +441,23 @@ if [ "$SKIP_E2E" = true ]; then
     echo "⏭️  已跳过 (使用 --skip-e2e)"
 else
     echo ""
-    echo "⚠️  E2E 测试需要 PostgreSQL 和全部后端服务运行"
-    echo "   这可能需要较长时间..."
-    echo ""
-
-    echo "步骤 4.1: 运行 E2E 测试（自动启动/停止环境）..."
-    if [ -f "tests/integration/scripts/run-e2e.sh" ]; then
-        if tests/integration/scripts/run-e2e.sh --no-build; then
+    if [ -z "${E2E_BASE_URL:-}" ]; then
+        echo "⏭️  未设置 E2E_BASE_URL，跳过远程生产同构环境 E2E"
+        echo "   需要运行时请先按 tests/e2e/README.md 配置凭据和地址"
+    elif [ -f "tests/e2e/run.sh" ]; then
+        echo "步骤 4.1: 运行生产同构环境 E2E..."
+        if bash tests/e2e/run.sh; then
             echo ""
             echo "✅ 阶段 4 完成: 所有 E2E 测试通过"
         else
             FAILED_STAGE="阶段 4: 端到端测试"
             FAILED_ERROR="E2E 测试失败"
-            FAILED_SUGGESTIONS+=("查看 tests/integration/logs/ 目录下的日志")
-            FAILED_SUGGESTIONS+=("确保 PostgreSQL 可用且数据库已创建")
-            FAILED_SUGGESTIONS+=("确保端口 8333/5020/5003-5007/5021 未被占用")
+            FAILED_SUGGESTIONS+=("查看 E2E case 输出，并确认测试环境服务和测试账户可用")
+            FAILED_SUGGESTIONS+=("确认 E2E_BASE_URL、E2E_ADMIN_PASSWORD、E2E_STUDENT_PHONE、E2E_TEACHER_PHONE 已设置")
             exit 1
         fi
     else
-        echo "⚠️  E2E 测试脚本未找到，跳过此检查"
+        echo "⚠️  E2E 测试入口未找到，跳过此检查"
     fi
 fi
 

@@ -84,4 +84,4 @@ Homework 容器使用 Docker 默认 bridge 网络，不再加入 `ruoyu-net`，�
 
 Consul 初始化脚本使用 `cas=0`，只创建尚不存在的 KV。修改初始化 JSON 不会覆盖已有值；迁移时还需更新实时 KV。User Portal API 和 Teacher Portal API 在启动时读取该配置，因此实时 KV 更新后需要重启这两个调用方。
 
-Jenkins 部署阶段必须运行在 Homework 的目标宿主机上。冒烟检查启动临时 curl 容器并使用 host 网络访问映射端口，默认地址为 `http://127.0.0.1:5009/`，可使用 `HOMEWORK_SMOKE_URL` 覆盖。
+部署后的冒烟检查应在 Homework 目标宿主机上通过 host 映射端口访问，默认地址为 `http://127.0.0.1:5009/`；跨服务业务验证见 [`docs/deploy-test/`](../../../../../docs/deploy-test/README.md)。
