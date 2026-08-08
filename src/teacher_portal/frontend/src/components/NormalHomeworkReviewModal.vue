@@ -6,7 +6,7 @@
       <h2>{{ homework.title || '一次性作业' }}</h2>
       <p v-if="homework.detail?.assignmentInstructions" class="text">{{ homework.detail.assignmentInstructions }}</p>
       <div v-if="homework.detail?.imagePaths?.length" class="images">
-        <img v-for="path in homework.detail.imagePaths" :key="path" :src="resolveImageUrl(path)" alt="学生作业" />
+        <img v-for="path in homework.detail.imagePaths" :key="path" :src="buildImageUrl(path)" alt="学生作业" />
       </div>
       <p v-if="homework.detail?.submissionComments || homework.detail?.comments" class="text">
         {{ homework.detail.submissionComments || homework.detail.comments }}
@@ -44,6 +44,9 @@ const loading = ref(false)
 const submitting = ref(false)
 const score = ref(100)
 const reviewComments = ref('')
+
+const buildImageUrl = (path: string): string =>
+  resolveImageUrl(`/api/image?path=${encodeURIComponent(path)}&size=medium`) ?? ''
 
 watch(() => [props.visible, props.homeworkId] as const, async ([visible, id]) => {
   if (!visible || !id) return
