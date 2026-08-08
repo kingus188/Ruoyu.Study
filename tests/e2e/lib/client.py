@@ -183,7 +183,7 @@ class E2EClient:
         self._admin_token = str(response["accessToken"])
         return self._admin_token
 
-    def portal_login(self, base: str, phone: str, client_type: str) -> Tuple[str, Dict[str, Any]]:
+    def portal_login_response(self, base: str, phone: str, client_type: str) -> Dict[str, Any]:
         response = self.call(
             "POST",
             base,
@@ -197,7 +197,11 @@ class E2EClient:
         user_id = user_info.get("userId")
         if not user_id:
             raise AssertionError(f"{client_type}登录响应缺少 userInfo.userId")
-        return str(response["accessToken"]), user_info
+        return response
+
+    def portal_login(self, base: str, phone: str, client_type: str) -> Tuple[str, Dict[str, Any]]:
+        response = self.portal_login_response(base, phone, client_type)
+        return str(response["accessToken"]), response.get("userInfo") or {}
 
     def user_login(self) -> Tuple[str, Dict[str, Any]]:
         return self.portal_login(self.user_url, self.student_phone, "学生")

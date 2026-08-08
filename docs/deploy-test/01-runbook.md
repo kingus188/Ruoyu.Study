@@ -305,7 +305,7 @@ bash tests/e2e/run.sh
 
 测试用例规格详见 [02-test-cases.md](./02-test-cases.md)。
 
-脚本会依次执行 `tests/e2e/cases/` 下的三个业务 case：单图审核通过、审核退回和多图审核。健康检查属于部署验证，不与业务 E2E 混合；执行结果和失败日志由 Agent 汇总。
+脚本会依次执行 `tests/e2e/cases/` 下的四个业务 case：单图审核通过、审核退回、多图审核和 Admin 绑定学生。健康检查属于部署验证，不与业务 E2E 混合；执行结果和失败日志由 Agent 汇总。
 
 ---
 

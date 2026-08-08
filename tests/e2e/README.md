@@ -9,6 +9,7 @@
 | `01-upload-worker-approve.py` | 保留 | 覆盖真实登录、User → Student → Mistake Worker → OSS、Teacher 审核通过和状态收敛 |
 | `02-upload-worker-reject.py` | 保留 | 覆盖 Worker 产出、教师退回、OSS 回迁、错题删除和退回上传记录 |
 | `03-multi-image-review.py` | 保留 | 覆盖 Worker 多图分组、`sourceRegions` 序列化、OSS 迁移和记录清理 |
+| `04-admin-bind-student.py` | 保留 | 覆盖无学生账号经 Admin 创建并绑定学生后，User Portal 登录返回学生关系 |
 | 原 `04-multi-subject-teacher` | 删除 | 科目解析、权限过滤和 BFF 过滤已有 UT；旧 E2E 没有提供额外的跨服务断言 |
 | 原 `07-doclibrary-jwks-auth` | 删除 | DocLibrary Cookie/JWKS、角色边界和错误 Token 已由认证 UT 覆盖 |
 

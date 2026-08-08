@@ -74,6 +74,7 @@ bash tests/e2e/run.sh
 python3 tests/e2e/cases/01-upload-worker-approve.py
 python3 tests/e2e/cases/02-upload-worker-reject.py
 python3 tests/e2e/cases/03-multi-image-review.py
+python3 tests/e2e/cases/04-admin-bind-student.py
 ```
 
 每个 case 只清理自己创建的错题、上传记录和学生；使用已有学生时不会删除该学生及其既有记录。测试期间不要在前端同时操作同一测试账号。
