@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Ruoyu.Study.Homework.Domain.Models;
 using Ruoyu.Study.Homework.Domain.Repositories;
@@ -39,6 +40,7 @@ public class HomeworkDomainService
     private readonly IHomeworkDetailRepository _homeworkDetailRepository;
     private readonly IHomeworkProcessLogRepository _processLogRepository;
     private readonly IHomeworkDailySubmissionRepository _dailySubmissionRepository;
+    private readonly IHomeworkAnnotationRepository? _annotationRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<HomeworkDomainService> _logger;
 
@@ -49,6 +51,19 @@ public class HomeworkDomainService
         IHomeworkDailySubmissionRepository dailySubmissionRepository,
         IUnitOfWork unitOfWork,
         ILogger<HomeworkDomainService> logger)
+        : this(homeworkRepository, homeworkDetailRepository, processLogRepository,
+            dailySubmissionRepository, unitOfWork, logger, null)
+    {
+    }
+
+    public HomeworkDomainService(
+        IHomeworkRepository homeworkRepository,
+        IHomeworkDetailRepository homeworkDetailRepository,
+        IHomeworkProcessLogRepository processLogRepository,
+        IHomeworkDailySubmissionRepository dailySubmissionRepository,
+        IUnitOfWork unitOfWork,
+        ILogger<HomeworkDomainService> logger,
+        IHomeworkAnnotationRepository? annotationRepository)
     {
         _homeworkRepository = homeworkRepository;
         _homeworkDetailRepository = homeworkDetailRepository;
@@ -56,6 +71,179 @@ public class HomeworkDomainService
         _dailySubmissionRepository = dailySubmissionRepository;
         _unitOfWork = unitOfWork;
         _logger = logger;
+        _annotationRepository = annotationRepository;
+    }
+
+    public async Task<List<HomeworkAnnotationModel>> GetAnnotationsAsync(Guid homeworkId)
+    {
+        if (_annotationRepository == null) return new List<HomeworkAnnotationModel>();
+        return await _annotationRepository.GetByHomeworkIdAsync(homeworkId);
+    }
+
+    public async Task<HomeworkAnnotationRevisionModel> SaveAnnotationRevisionAsync(
+        Guid homeworkId,
+        Guid revisionId,
+        string sourceImagePath,
+        string renderedImagePath,
+        string documentJson,
+        Guid teacherId,
+        int baseRevisionNumber,
+        string changeKind = "save")
+    {
+        if (revisionId == Guid.Empty)
+            throw new HomeworkValidationException("HOMEWORK_INVALID_ANNOTATION", "批注版本标识无效");
+        var repository = _annotationRepository
+            ?? throw new InvalidOperationException("Annotation repository is not configured");
+        var homework = await _homeworkRepository.GetByIdAsync(homeworkId)
+            ?? throw new HomeworkValidationException("HOMEWORK_NOT_FOUND", "作业不存在");
+        if (homework.HomeworkType != HomeworkTypeConstants.Normal)
+            throw new HomeworkValidationException("HOMEWORK_NOT_NORMAL", "作业类型不是一次性作业");
+        if (homework.TeacherId != teacherId)
+            throw new HomeworkValidationException("HOMEWORK_TASK_NOT_OWNED", "该作业不属于当前教师");
+        if (homework.Status is not ((int)HomeworkStatus.Submitted) and not ((int)HomeworkStatus.Reviewed))
+            throw new HomeworkValidationException("HOMEWORK_INVALID_STATUS", "只有已提交作业可以添加批注");
+
+        var detail = await _homeworkDetailRepository.GetByHomeworkIdAsync(homeworkId)
+            ?? throw new HomeworkValidationException("HOMEWORK_DETAIL_NOT_FOUND", "作业详情不存在");
+        var normalizedSource = sourceImagePath.Trim();
+        if (!detail.ImagePaths.Contains(normalizedSource, StringComparer.Ordinal))
+            throw new HomeworkValidationException("HOMEWORK_INVALID_IMAGE_PATH", "批注原图不属于该作业");
+        if (!Guid.TryParse(homework.StudentId, out var studentId) || studentId == Guid.Empty)
+            throw new HomeworkValidationException("HOMEWORK_VALIDATION_ERROR", "作业学生标识无效");
+        var expectedRenderedPath = $"uploads/homework/{homeworkId:D}/{studentId:D}/reviews/{revisionId:D}.jpg";
+        if (!string.Equals(renderedImagePath, expectedRenderedPath, StringComparison.Ordinal))
+            throw new HomeworkValidationException("HOMEWORK_INVALID_IMAGE_PATH", "批改图片路径无效");
+        ValidateAnnotationDocument(documentJson);
+        var normalizedChangeKind = NormalizeAnnotationChangeKind(changeKind);
+
+        var duplicate = await repository.GetRevisionAsync(revisionId);
+        if (duplicate != null) return duplicate;
+
+        var annotation = await repository.GetByHomeworkAndSourceAsync(homeworkId, normalizedSource);
+        var now = DateTimeOffset.UtcNow;
+        if (annotation == null)
+        {
+            if (baseRevisionNumber != 0)
+                throw new HomeworkValidationException("HOMEWORK_ANNOTATION_CONFLICT", "批注版本已经变化，请刷新后重试");
+            annotation = new HomeworkAnnotationModel
+            {
+                Id = Guid.NewGuid(), HomeworkId = homeworkId, SourceImagePath = normalizedSource,
+                CreatedAt = now, UpdatedAt = now
+            };
+            await repository.AddAsync(annotation);
+        }
+        else if (annotation.CurrentRevisionNumber != baseRevisionNumber)
+        {
+            throw new HomeworkValidationException("HOMEWORK_ANNOTATION_CONFLICT", "批注版本已经变化，请刷新后重试");
+        }
+
+        var revision = new HomeworkAnnotationRevisionModel
+        {
+            Id = revisionId,
+            AnnotationId = annotation.Id,
+            RevisionNumber = annotation.CurrentRevisionNumber + 1,
+            BaseRevisionId = annotation.CurrentRevisionId,
+            DocumentJson = documentJson,
+            RenderedImagePath = renderedImagePath,
+            TeacherId = teacherId,
+            ChangeKind = normalizedChangeKind,
+            CreatedAt = now
+        };
+        await repository.AddRevisionAsync(revision);
+        annotation.CurrentRevisionId = revision.Id;
+        annotation.CurrentRevisionNumber = revision.RevisionNumber;
+        annotation.UpdatedAt = now;
+        await repository.UpdateAsync(annotation);
+        await _unitOfWork.SaveChangesAsync();
+        return revision;
+    }
+
+    public async Task<HomeworkAnnotationRevisionModel> GetAnnotationRevisionAsync(
+        Guid homeworkId, Guid annotationId, Guid revisionId, Guid teacherId)
+    {
+        var repository = _annotationRepository
+            ?? throw new InvalidOperationException("Annotation repository is not configured");
+        var homework = await _homeworkRepository.GetByIdAsync(homeworkId)
+            ?? throw new HomeworkValidationException("HOMEWORK_NOT_FOUND", "作业不存在");
+        if (homework.TeacherId != teacherId)
+            throw new HomeworkValidationException("HOMEWORK_TASK_NOT_OWNED", "该作业不属于当前教师");
+        var annotation = await repository.GetByIdAsync(annotationId)
+            ?? throw new HomeworkValidationException("HOMEWORK_ANNOTATION_NOT_FOUND", "批注不存在");
+        var revision = await repository.GetRevisionAsync(revisionId)
+            ?? throw new HomeworkValidationException("HOMEWORK_ANNOTATION_NOT_FOUND", "批注版本不存在");
+        if (annotation.HomeworkId != homeworkId || revision.AnnotationId != annotationId)
+            throw new HomeworkValidationException("HOMEWORK_ANNOTATION_NOT_FOUND", "批注版本不存在");
+        return revision;
+    }
+
+    public async Task<HomeworkAnnotationRevisionModel> RollbackAnnotationAsync(
+        Guid homeworkId, Guid annotationId, Guid targetRevisionId, Guid newRevisionId,
+        Guid teacherId, int baseRevisionNumber)
+    {
+        if (newRevisionId == Guid.Empty)
+            throw new HomeworkValidationException("HOMEWORK_INVALID_ANNOTATION", "批注版本标识无效");
+        var repository = _annotationRepository
+            ?? throw new InvalidOperationException("Annotation repository is not configured");
+        var homework = await _homeworkRepository.GetByIdAsync(homeworkId)
+            ?? throw new HomeworkValidationException("HOMEWORK_NOT_FOUND", "作业不存在");
+        if (homework.TeacherId != teacherId)
+            throw new HomeworkValidationException("HOMEWORK_TASK_NOT_OWNED", "该作业不属于当前教师");
+        var annotation = await repository.GetByIdAsync(annotationId)
+            ?? throw new HomeworkValidationException("HOMEWORK_ANNOTATION_NOT_FOUND", "批注不存在");
+        var target = await repository.GetRevisionAsync(targetRevisionId)
+            ?? throw new HomeworkValidationException("HOMEWORK_ANNOTATION_NOT_FOUND", "批注版本不存在");
+        if (annotation.HomeworkId != homeworkId || target.AnnotationId != annotationId)
+            throw new HomeworkValidationException("HOMEWORK_ANNOTATION_NOT_FOUND", "批注版本不存在");
+        if (annotation.CurrentRevisionNumber != baseRevisionNumber)
+            throw new HomeworkValidationException("HOMEWORK_ANNOTATION_CONFLICT", "批注版本已经变化，请刷新后重试");
+
+        var now = DateTimeOffset.UtcNow;
+        var revision = new HomeworkAnnotationRevisionModel
+        {
+            Id = newRevisionId,
+            AnnotationId = annotationId,
+            RevisionNumber = annotation.CurrentRevisionNumber + 1,
+            BaseRevisionId = annotation.CurrentRevisionId,
+            DocumentJson = target.DocumentJson,
+            RenderedImagePath = target.RenderedImagePath,
+            TeacherId = teacherId,
+            ChangeKind = "rollback",
+            CreatedAt = now
+        };
+        await repository.AddRevisionAsync(revision);
+        annotation.CurrentRevisionId = revision.Id;
+        annotation.CurrentRevisionNumber = revision.RevisionNumber;
+        annotation.UpdatedAt = now;
+        await repository.UpdateAsync(annotation);
+        await _unitOfWork.SaveChangesAsync();
+        return revision;
+    }
+
+    private static void ValidateAnnotationDocument(string documentJson)
+    {
+        if (string.IsNullOrWhiteSpace(documentJson) || documentJson.Length > 1_000_000)
+            throw new HomeworkValidationException("HOMEWORK_INVALID_ANNOTATION", "批注数据为空或过大");
+        try
+        {
+            using var document = JsonDocument.Parse(documentJson);
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("marks", out var marks)
+                || marks.ValueKind != JsonValueKind.Array
+                || marks.GetArrayLength() > 2000)
+                throw new HomeworkValidationException("HOMEWORK_INVALID_ANNOTATION", "批注数据格式无效");
+        }
+        catch (JsonException)
+        {
+            throw new HomeworkValidationException("HOMEWORK_INVALID_ANNOTATION", "批注数据格式无效");
+        }
+    }
+
+    private static string NormalizeAnnotationChangeKind(string? changeKind)
+    {
+        var normalized = string.IsNullOrWhiteSpace(changeKind) ? "save" : changeKind.Trim().ToLowerInvariant();
+        return normalized is "save" or "mark_revert" or "batch_revert" or "mark_restore" or "batch_restore"
+            ? normalized
+            : throw new HomeworkValidationException("HOMEWORK_INVALID_ANNOTATION", "批注变更类型无效");
     }
 
     public async Task<(HomeworkModel homework, HomeworkDetailModel detail)> CreateHomeworkAsync(

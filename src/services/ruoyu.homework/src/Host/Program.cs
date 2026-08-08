@@ -42,6 +42,7 @@ builder.Services.AddScoped<IHomeworkRepository, HomeworkRepository>();
 builder.Services.AddScoped<IHomeworkDetailRepository, HomeworkDetailRepository>();
 builder.Services.AddScoped<IHomeworkProcessLogRepository, HomeworkProcessLogRepository>();
 builder.Services.AddScoped<IHomeworkDailySubmissionRepository, HomeworkDailySubmissionRepository>();
+builder.Services.AddScoped<IHomeworkAnnotationRepository, HomeworkAnnotationRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<HomeworkDomainService>();
 

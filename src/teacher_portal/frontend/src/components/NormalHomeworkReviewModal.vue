@@ -6,13 +6,18 @@
       <h2>{{ homework.title || '一次性作业' }}</h2>
       <p v-if="homework.detail?.assignmentInstructions" class="text">{{ homework.detail.assignmentInstructions }}</p>
       <div v-if="homework.detail?.imagePaths?.length" class="images">
-        <img
+        <div
           v-for="(path, index) in homework.detail.imagePaths"
           :key="path"
-          :src="buildImageUrl(path, 'medium')"
-          alt="学生作业"
-          @click="openImagePreview(index)"
-        />
+          class="image-card"
+        >
+          <img :src="buildImageUrl(displayPath(path), 'medium')" alt="学生作业" @click="openImagePreview(index)" />
+          <span v-if="annotationFor(path)" class="annotated-badge">已批注 · 第 {{ annotationFor(path)?.currentRevisionNumber }} 版</span>
+          <div class="image-actions">
+            <button @click="openAnnotation(path)">{{ annotationFor(path) ? '继续批改' : '在线批改' }}</button>
+            <button v-if="annotationFor(path)" @click="openOriginalPreview(index)">查看原图</button>
+          </div>
+        </div>
       </div>
       <p v-if="homework.detail?.submissionComments || homework.detail?.comments" class="text">
         {{ homework.detail.submissionComments || homework.detail.comments }}
@@ -38,6 +43,15 @@
       :thumbnail-urls="previewThumbUrls"
       :initial-index="previewImageIndex"
     />
+    <HomeworkAnnotationEditor
+      v-if="annotationSourcePath"
+      :visible="showAnnotationEditor"
+      :homework-id="homeworkId ?? ''"
+      :source-image-path="annotationSourcePath"
+      :annotation="annotationFor(annotationSourcePath)"
+      @close="showAnnotationEditor = false"
+      @saved="handleAnnotationSaved"
+    />
   </BaseDrawer>
 </template>
 
@@ -49,6 +63,7 @@ import { resolveImageUrl } from '@shared/utils/url'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
 import ImagePreview from '@shared/components/data/ImagePreview.vue'
+import HomeworkAnnotationEditor from './HomeworkAnnotationEditor.vue'
 
 const props = defineProps<{ visible: boolean; homeworkId: string | null }>()
 const emit = defineEmits<{ close: []; reviewed: [] }>()
@@ -63,11 +78,22 @@ const showImagePreview = ref(false)
 const previewImageUrls = ref<string[]>([])
 const previewThumbUrls = ref<string[]>([])
 const previewImageIndex = ref(0)
+const showAnnotationEditor = ref(false)
+const annotationSourcePath = ref<string | null>(null)
 
 const buildImageUrl = (path: string, size: 'medium' | 'full'): string =>
   resolveImageUrl(`/api/image?path=${encodeURIComponent(path)}&size=${size}`) ?? ''
 
 const openImagePreview = (index: number) => {
+  const paths = homework.value?.detail?.imagePaths
+  if (!paths?.length) return
+  previewImageUrls.value = paths.map(path => buildImageUrl(displayPath(path), 'full'))
+  previewThumbUrls.value = paths.map(path => buildImageUrl(displayPath(path), 'medium'))
+  previewImageIndex.value = index
+  showImagePreview.value = true
+}
+
+const openOriginalPreview = (index: number) => {
   const paths = homework.value?.detail?.imagePaths
   if (!paths?.length) return
   previewImageUrls.value = paths.map(path => buildImageUrl(path, 'full'))
@@ -76,11 +102,11 @@ const openImagePreview = (index: number) => {
   showImagePreview.value = true
 }
 
-watch(() => [props.visible, props.homeworkId] as const, async ([visible, id]) => {
-  if (!visible || !id) {
-    showImagePreview.value = false
-    return
-  }
+const annotationFor = (sourcePath: string) => homework.value?.detail?.annotations?.find(item => item.sourceImagePath === sourcePath) ?? null
+const displayPath = (sourcePath: string) => annotationFor(sourcePath)?.currentRenderedImagePath || sourcePath
+const openAnnotation = (sourcePath: string) => { annotationSourcePath.value = sourcePath; showAnnotationEditor.value = true }
+
+const loadDetail = async (id: string) => {
   loading.value = true
   const result = await fetchHomeworkDetail(id)
   homework.value = result.success ? result.data ?? null : null
@@ -88,6 +114,18 @@ watch(() => [props.visible, props.homeworkId] as const, async ([visible, id]) =>
   score.value = homework.value?.detail?.score ?? 100
   reviewComments.value = homework.value?.detail?.reviewComments ?? ''
   loading.value = false
+}
+
+const handleAnnotationSaved = async () => {
+  if (props.homeworkId) await loadDetail(props.homeworkId)
+}
+
+watch(() => [props.visible, props.homeworkId] as const, async ([visible, id]) => {
+  if (!visible || !id) {
+    showImagePreview.value = false
+    return
+  }
+  await loadDetail(id)
 }, { immediate: true })
 
 const submitReview = async () => {
@@ -110,8 +148,11 @@ const submitReview = async () => {
 .content h2 { margin: 0; color: var(--color-text-primary); }
 .text, .state, .review-result { color: var(--color-text-secondary); white-space: pre-wrap; }
 .images { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-.images img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-sm); cursor: pointer; transition: transform 0.2s var(--ease-out-quart); }
-.images img:hover { transform: scale(1.03); }
+.image-card { position: relative; display: flex; flex-direction: column; gap: 7px; }
+.image-card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-sm); cursor: pointer; transition: transform 0.2s var(--ease-out-quart); }
+.image-card img:hover { transform: scale(1.03); }
+.annotated-badge { position: absolute; top: 7px; left: 7px; padding: 4px 7px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-brand) 88%, transparent); color: white; font-size: 11px; }
+.image-actions { display: flex; gap: 6px; }.image-actions button { flex: 1; padding: 7px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-text-secondary); cursor: pointer; }
 .review-form { display: flex; flex-direction: column; gap: 12px; }
 .review-form label { display: flex; flex-direction: column; gap: 6px; color: var(--color-text-secondary); }
 .review-form input, .review-form textarea { padding: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text-primary); }

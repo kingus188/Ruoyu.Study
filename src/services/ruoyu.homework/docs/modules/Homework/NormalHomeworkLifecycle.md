@@ -8,5 +8,9 @@ Normal 作业必须记录创建教师。教师列表同时返回 Normal 单项�
 - 仅作业所属教师可在 `Submitted` 状态批阅，分数范围 0–100；成功后持久化 `score`、`review_comments`、`reviewed_by`、`reviewed_at`。
 - 作业要求、学生提交备注、教师评语分别使用 `assignment_instructions`、`submission_comments`、`review_comments`。
 - `/api/admin/homework/teacher/tasks` 提供教师统一任务列表；`/api/admin/storage/image-references` 向 OSS 审计提供正式图片引用。
+- 教师可在 `Submitted` 或 `Reviewed` 状态为任一学生原图保存批注。原始 `image_paths` 不被替换；每次保存创建新的 Annotation Revision，记录完整矢量文档和独立渲染图。
+- 批注写入使用 `baseRevisionNumber` 做乐观并发校验。整版回退以及按 mark、按 `batchId` 的选择性撤回或恢复，都追加新 Revision 并移动当前指针，不删除原版本、原图或历史 OSS 对象。
+- Revision 的 `changeKind` 区分普通保存、整版回退、单标记/整批撤回和单标记/整批恢复。详情列表只内嵌当前矢量文档；教师可通过指定 Revision 查询接口读取历史完整文档，再将选定内容合并为新版本。
+- 教师详情默认展示当前 Revision 的渲染图，同时保留原图查看入口。所有批改渲染图必须进入 `/api/admin/storage/image-references`，避免 OSS 审计误删。
 
 跨上下文的图片转正与引用主责见 [ADR-0005](../../../../../../docs/adr/0005-homework-image-promotion-and-reference-ownership.md)。

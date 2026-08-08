@@ -19,7 +19,6 @@ namespace TeacherWebApi.Tests;
 public class AdminControllerTests : TestBase
 {
     private readonly AdminController _controller;
-    private readonly Mock<IHttpClientFactory> _mockHttpClientFactory;
     private readonly Mock<ILogger<AdminController>> _mockAdminLogger;
 
     public AdminControllerTests()

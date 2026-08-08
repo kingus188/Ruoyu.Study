@@ -274,11 +274,21 @@ public class HomeworkRepository : IHomeworkRepository
             .OrderBy(detail => detail.Id)
             .Skip((page - 1) * size)
             .Take(size + 1)
-            .Select(detail => detail.ImagePaths)
+            .Select(detail => new { detail.HomeworkId, detail.ImagePaths })
             .ToListAsync();
-
         var hasMore = details.Count > size;
-        var paths = details.Take(size).SelectMany(value => value).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var pageDetails = details.Take(size).ToList();
+        var homeworkIds = pageDetails.Select(detail => detail.HomeworkId).ToList();
+        var reviewPaths = await _dbContext.HomeworkAnnotationRevisions
+            .AsNoTracking()
+            .Where(revision => _dbContext.HomeworkAnnotations
+                .Any(annotation => annotation.Id == revision.AnnotationId
+                    && homeworkIds.Contains(annotation.HomeworkId)))
+            .Select(revision => revision.RenderedImagePath)
+            .ToListAsync();
+        var paths = pageDetails.SelectMany(detail => detail.ImagePaths).Concat(reviewPaths)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
         return (paths, hasMore);
     }
 }

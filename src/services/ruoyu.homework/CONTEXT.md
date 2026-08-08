@@ -16,6 +16,14 @@ _Avoid_: Homework、Upload Record
 Teacher 对 Submission 给出的评分和评语。
 _Avoid_: Mistake Review、Storage Resolution
 
+**Annotation Mark**:
+Teacher 在 Submission 原图上创建的一次可独立选择的勾画、笔迹或文字标记。
+_Avoid_: Rendered Review Image、Review Comment
+
+**Annotation Revision**:
+一张 Submission 原图在某次保存后的完整批注状态；历史 Revision 只追加、不覆盖。
+_Avoid_: Student Submission、Image Upload Record
+
 **Periodic Check-In**:
 要求 Student 在一个时间窗口内重复提交的 Homework 类型。
 _Avoid_: Independent Check-In Task、Habit Context

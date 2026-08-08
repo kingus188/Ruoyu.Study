@@ -130,6 +130,13 @@ public class AuthControllerTests : TestBase
             .ThrowsAsync(ex);
     }
 
+    private static TResult AssertResult<TResult>(IActionResult result)
+        where TResult : IActionResult
+        => result.Should().BeOfType<TResult>().Subject;
+
+    private static TValue AssertValue<TValue>(ObjectResult result)
+        => result.Value.Should().BeOfType<TValue>().Subject;
+
     // ========== SendSmsCode tests ==========
 
     [Fact]
@@ -142,10 +149,9 @@ public class AuthControllerTests : TestBase
             .ReturnsAsync(new IdentitySmsResult(true));
 
         // Act
-        var result = await _controller.SendSmsCode(request) as OkObjectResult;
+        var result = AssertResult<OkObjectResult>(await _controller.SendSmsCode(request));
 
         // Assert
-        result.Should().NotBeNull();
         result.StatusCode.Should().Be(200);
     }
 
@@ -156,10 +162,9 @@ public class AuthControllerTests : TestBase
         var request = new SmsSendCodeRequest { Phone = "" };
 
         // Act
-        var result = await _controller.SendSmsCode(request) as BadRequestObjectResult;
+        var result = AssertResult<BadRequestObjectResult>(await _controller.SendSmsCode(request));
 
         // Assert
-        result.Should().NotBeNull();
         result.StatusCode.Should().Be(400);
     }
 
@@ -170,10 +175,9 @@ public class AuthControllerTests : TestBase
         var shortRequest = new SmsSendCodeRequest { Phone = "12345" };
 
         // Act
-        var result = await _controller.SendSmsCode(shortRequest) as BadRequestObjectResult;
+        var result = AssertResult<BadRequestObjectResult>(await _controller.SendSmsCode(shortRequest));
 
         // Assert
-        result.Should().NotBeNull();
         result.StatusCode.Should().Be(400);
     }
 
@@ -186,10 +190,10 @@ public class AuthControllerTests : TestBase
         var request = new SmsLoginRequest { Phone = "", Code = "" };
 
         // Act
-        var result = await _controller.SmsLogin(request, CancellationToken.None) as BadRequestObjectResult;
+        var result = AssertResult<BadRequestObjectResult>(
+            await _controller.SmsLogin(request, CancellationToken.None));
 
         // Assert
-        result.Should().NotBeNull();
         result.StatusCode.Should().Be(400);
     }
 
@@ -217,12 +221,11 @@ public class AuthControllerTests : TestBase
             });
 
         // Act
-        var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
+        var result = AssertResult<OkObjectResult>(
+            await _controller.SmsLogin(request, CancellationToken.None));
 
         // Assert
-        result.Should().NotBeNull();
-        var response = result.Value as TeacherLoginResponse;
-        response.Should().NotBeNull();
+        var response = AssertValue<TeacherLoginResponse>(result);
         response.Success.Should().BeFalse();
         response.IsTeacher.Should().BeFalse();
         response.Message.Should().Contain("教师权限");
@@ -237,10 +240,10 @@ public class AuthControllerTests : TestBase
         SetupTokenExchangeFailure(new HttpRequestException("Connection refused"));
 
         // Act
-        var result = await _controller.SmsLogin(request, CancellationToken.None) as StatusCodeResult;
+        var result = AssertResult<StatusCodeResult>(
+            await _controller.SmsLogin(request, CancellationToken.None));
 
         // Assert
-        result.Should().NotBeNull();
         result.StatusCode.Should().Be(502);
     }
 
@@ -255,12 +258,11 @@ public class AuthControllerTests : TestBase
         SetupTokenExchangeSuccess(tokenResponse);
 
         // Act
-        var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
+        var result = AssertResult<OkObjectResult>(
+            await _controller.SmsLogin(request, CancellationToken.None));
 
         // Assert
-        result.Should().NotBeNull();
-        var response = result.Value as TeacherLoginResponse;
-        response.Should().NotBeNull();
+        var response = AssertValue<TeacherLoginResponse>(result);
         response.Success.Should().BeFalse();
         response.IsTeacher.Should().BeFalse();
         response.Message.Should().Contain("教师权限验证失败");
@@ -283,10 +285,10 @@ public class AuthControllerTests : TestBase
             .ReturnsAsync(new List<StudentInfo>());
 
         // Act
-        var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
+        _ = AssertResult<OkObjectResult>(
+            await _controller.SmsLogin(request, CancellationToken.None));
 
         // Assert
-        result.Should().NotBeNull();
         _mockTeacherDbService.Verify(s => s.UpdateUserId("13800138000", "user-456"), Times.Once);
     }
 
@@ -307,12 +309,11 @@ public class AuthControllerTests : TestBase
             .ReturnsAsync(new List<StudentInfo>());
 
         // Act
-        var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
+        var result = AssertResult<OkObjectResult>(
+            await _controller.SmsLogin(request, CancellationToken.None));
 
         // Assert
-        result.Should().NotBeNull();
-        var response = result.Value as TeacherLoginResponse;
-        response.Should().NotBeNull();
+        var response = AssertValue<TeacherLoginResponse>(result);
         response.Success.Should().BeTrue();
         response.HasStudent.Should().BeFalse();
     }
@@ -343,22 +344,21 @@ public class AuthControllerTests : TestBase
             .ReturnsAsync(students);
 
         // Act
-        var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
+        var result = AssertResult<OkObjectResult>(
+            await _controller.SmsLogin(request, CancellationToken.None));
 
         // Assert
-        result.Should().NotBeNull();
-        var response = result.Value as TeacherLoginResponse;
-        response.Should().NotBeNull();
+        var response = AssertValue<TeacherLoginResponse>(result);
         response.Success.Should().BeTrue();
         response.IsTeacher.Should().BeTrue();
         response.AccessToken.Should().Be("at-123");
         response.RefreshToken.Should().Be("rt-456");
-        response.UserInfo.Should().NotBeNull();
-        response.UserInfo.UserId.Should().Be("user-789");
-        response.UserInfo.Username.Should().Be("teacher1");
-        response.UserInfo.Phone.Should().Be("13800138000");
-        response.UserInfo.Roles.Should().Contain("teacher");
-        response.UserInfo.Subjects.Should().BeEquivalentTo(new List<int> { 1, 2 });
+        var userInfo = response.UserInfo.Should().BeOfType<TeacherUserInfo>().Subject;
+        userInfo.UserId.Should().Be("user-789");
+        userInfo.Username.Should().Be("teacher1");
+        userInfo.Phone.Should().Be("13800138000");
+        userInfo.Roles.Should().Contain("teacher");
+        userInfo.Subjects.Should().BeEquivalentTo(new List<int> { 1, 2 });
     }
 
     [Fact]
@@ -376,12 +376,11 @@ public class AuthControllerTests : TestBase
         SetupTokenExchangeSuccess(tokenResponse);
 
         // Act
-        var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
+        var result = AssertResult<OkObjectResult>(
+            await _controller.SmsLogin(request, CancellationToken.None));
 
         // Assert
-        result.Should().NotBeNull();
-        var response = result.Value as TeacherLoginResponse;
-        response.Should().NotBeNull();
+        var response = AssertValue<TeacherLoginResponse>(result);
         response.Success.Should().BeFalse();
         response.Message.Should().Contain("验证码错误");
     }
@@ -408,17 +407,17 @@ public class AuthControllerTests : TestBase
             .ReturnsAsync(students);
 
         // Act
-        var result = await _controller.SmsLogin(request, CancellationToken.None) as OkObjectResult;
+        var result = AssertResult<OkObjectResult>(
+            await _controller.SmsLogin(request, CancellationToken.None));
 
         // Assert
-        result.Should().NotBeNull();
-        var response = result.Value as TeacherLoginResponse;
-        response.Should().NotBeNull();
+        var response = AssertValue<TeacherLoginResponse>(result);
         response.Success.Should().BeTrue();
         response.HasStudent.Should().BeTrue();
-        response.Students.Should().HaveCount(2);
-        response.Students[0].Name.Should().Be("Student A");
-        response.Students[1].Name.Should().Be("Student B");
+        var returnedStudents = response.Students.Should().BeOfType<List<StudentInfo>>().Subject;
+        returnedStudents.Should().HaveCount(2);
+        returnedStudents[0].Name.Should().Be("Student A");
+        returnedStudents[1].Name.Should().Be("Student B");
     }
 
     // ========== CheckTeacher tests ==========
@@ -442,11 +441,10 @@ public class AuthControllerTests : TestBase
             .ReturnsAsync(true);
 
         // Act
-        var result = await _controller.CheckTeacher() as OkObjectResult;
+        var result = AssertResult<OkObjectResult>(await _controller.CheckTeacher());
 
         // Assert
-        result.Should().NotBeNull();
-        var payload = (Dictionary<string, object>)result.Value!;
+        var payload = AssertValue<Dictionary<string, object>>(result);
         ((bool)payload["isTeacher"]).Should().BeTrue();
     }
 
@@ -477,20 +475,18 @@ public class AuthControllerTests : TestBase
             .ReturnsAsync(students);
 
         // Act
-        var result = await _controller.Me(CancellationToken.None) as OkObjectResult;
+        var result = AssertResult<OkObjectResult>(await _controller.Me(CancellationToken.None));
 
         // Assert
-        result.Should().NotBeNull();
-        var response = result.Value as TeacherLoginResponse;
-        response.Should().NotBeNull();
+        var response = AssertValue<TeacherLoginResponse>(result);
         response.Success.Should().BeTrue();
         response.IsTeacher.Should().BeTrue();
-        response.UserInfo.Should().NotBeNull();
-        response.UserInfo.UserId.Should().Be("me-user-1");
-        response.UserInfo.Username.Should().Be("TestTeacher");
-        response.UserInfo.Phone.Should().Be("13800138000");
-        response.UserInfo.Roles.Should().Contain("teacher");
-        response.UserInfo.Subjects.Should().BeEquivalentTo(new List<int> { 1, 2 });
+        var userInfo = response.UserInfo.Should().BeOfType<TeacherUserInfo>().Subject;
+        userInfo.UserId.Should().Be("me-user-1");
+        userInfo.Username.Should().Be("TestTeacher");
+        userInfo.Phone.Should().Be("13800138000");
+        userInfo.Roles.Should().Contain("teacher");
+        userInfo.Subjects.Should().BeEquivalentTo(new List<int> { 1, 2 });
     }
 
     [Fact]
@@ -512,12 +508,10 @@ public class AuthControllerTests : TestBase
             .ReturnsAsync(new List<StudentInfo>());
 
         // Act
-        var result = await _controller.Me(CancellationToken.None) as OkObjectResult;
+        var result = AssertResult<OkObjectResult>(await _controller.Me(CancellationToken.None));
 
         // Assert
-        result.Should().NotBeNull();
-        var response = result.Value as TeacherLoginResponse;
-        response.Should().NotBeNull();
+        var response = AssertValue<TeacherLoginResponse>(result);
         response.Success.Should().BeTrue();
         response.IsTeacher.Should().BeTrue();
         response.Message.Should().Contain("尚未分配科目");
@@ -542,16 +536,14 @@ public class AuthControllerTests : TestBase
             .ReturnsAsync(new List<StudentInfo>());
 
         // Act
-        var result = await _controller.Me(CancellationToken.None) as OkObjectResult;
+        var result = AssertResult<OkObjectResult>(await _controller.Me(CancellationToken.None));
 
         // Assert
-        result.Should().NotBeNull();
-        var response = result.Value as TeacherLoginResponse;
-        response.Should().NotBeNull();
+        var response = AssertValue<TeacherLoginResponse>(result);
         response.Success.Should().BeTrue();
         response.HasStudent.Should().BeFalse();
-        response.UserInfo.Should().NotBeNull();
-        response.UserInfo.UserId.Should().Be("me-user-3");
+        var userInfo = response.UserInfo.Should().BeOfType<TeacherUserInfo>().Subject;
+        userInfo.UserId.Should().Be("me-user-3");
     }
 
     [Fact]
@@ -562,10 +554,9 @@ public class AuthControllerTests : TestBase
         SetupHttpContextWithClaims(claims);
 
         // Act
-        var result = await _controller.Me(CancellationToken.None) as UnauthorizedResult;
+        var result = AssertResult<UnauthorizedResult>(await _controller.Me(CancellationToken.None));
 
         // Assert
-        result.Should().NotBeNull();
         result.StatusCode.Should().Be(401);
     }
 }

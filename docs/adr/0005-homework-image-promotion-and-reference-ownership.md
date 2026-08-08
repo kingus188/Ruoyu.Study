@@ -15,6 +15,7 @@ User Portal 的分片上传接口只生成 `uploads/staging/{partId}/upload.jpg`
 4. BFF 只把 Student 返回的正式路径提交给 Homework；Homework 再校验每个路径都位于当前作业和学生的专属前缀内。
 5. Homework 提交失败时，BFF 调用 Student 的受限删除接口补偿本次正式图片。
 6. Homework 是一次性作业图片引用的事实主责，通过只读分页接口向 Admin OSS 审计提供所有引用路径。Homework 引用服务不可用时，审计必须失败关闭，不能把未知对象当成孤儿删除。
+7. 教师批改渲染图沿用 Student OSS 写代理，但使用独立 `reviews/{revisionId}.jpg` 路径和受限转正/删除接口；Homework 独立拥有原图关联、矢量批注文档、版本历史及全部批改图引用。教师批改不得覆盖 `homework_detail.image_paths`。
 
 ## 结果
 

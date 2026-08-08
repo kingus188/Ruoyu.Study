@@ -254,6 +254,42 @@ public static class DatabaseInitializer
                 CREATE INDEX IF NOT EXISTS idx_hds_calendar
                     ON homework_daily_submission (homework_id, student_id, sub_date);",
 
+            "homework_annotation" => @"
+                CREATE TABLE IF NOT EXISTS homework_annotation (
+                    id uuid NOT NULL,
+                    homework_id uuid NOT NULL,
+                    source_image_path text NOT NULL,
+                    current_revision_id uuid NULL,
+                    current_revision_number integer NOT NULL DEFAULT 0,
+                    created_at timestamp with time zone NOT NULL,
+                    updated_at timestamp with time zone NOT NULL,
+                    CONSTRAINT PK_homework_annotation PRIMARY KEY (id),
+                    CONSTRAINT FK_homework_annotation_homework
+                        FOREIGN KEY (homework_id) REFERENCES homework(id) ON DELETE CASCADE
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS UX_homework_annotation_homework_source
+                    ON homework_annotation (homework_id, source_image_path);",
+
+            "homework_annotation_revision" => @"
+                CREATE TABLE IF NOT EXISTS homework_annotation_revision (
+                    id uuid NOT NULL,
+                    annotation_id uuid NOT NULL,
+                    revision_number integer NOT NULL,
+                    base_revision_id uuid NULL,
+                    document_json jsonb NOT NULL,
+                    rendered_image_path text NOT NULL,
+                    teacher_id uuid NOT NULL,
+                    change_kind varchar(20) NOT NULL DEFAULT 'save',
+                    created_at timestamp with time zone NOT NULL,
+                    CONSTRAINT PK_homework_annotation_revision PRIMARY KEY (id),
+                    CONSTRAINT FK_homework_annotation_revision_annotation
+                        FOREIGN KEY (annotation_id) REFERENCES homework_annotation(id) ON DELETE CASCADE
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS UX_homework_annotation_revision_number
+                    ON homework_annotation_revision (annotation_id, revision_number);
+                CREATE INDEX IF NOT EXISTS IX_homework_annotation_revision_rendered_path
+                    ON homework_annotation_revision (rendered_image_path);",
+
             _ => null
         };
     }

@@ -74,7 +74,28 @@ export interface HomeworkListItem {
     reviewComments?: string
     reviewedAt?: string
     comments?: string
+    annotations?: HomeworkAnnotation[]
   } | null
+}
+
+export interface HomeworkAnnotationRevision {
+  id: string
+  revisionNumber: number
+  baseRevisionId?: string | null
+  documentJson: string
+  renderedImagePath: string
+  changeKind: string
+  createdAt: string
+}
+
+export interface HomeworkAnnotation {
+  id: string
+  sourceImagePath: string
+  currentRevisionId?: string | null
+  currentRevisionNumber: number
+  currentRenderedImagePath?: string | null
+  currentDocumentJson?: string | null
+  revisions: HomeworkAnnotationRevision[]
 }
 
 export interface HomeworkListResult {
@@ -315,6 +336,55 @@ export function useHomework() {
       : { success: false, errorCode: result.errorCode, message: result.message || '批阅失败' }
   }
 
+  const saveHomeworkAnnotation = async (
+    id: string,
+    sourceImagePath: string,
+    documentJson: string,
+    baseRevisionNumber: number,
+    image: Blob,
+    changeKind = 'save'
+  ) => {
+    const body = new FormData()
+    body.append('file', image, 'review.jpg')
+    body.append('sourceImagePath', sourceImagePath)
+    body.append('documentJson', documentJson)
+    body.append('baseRevisionNumber', String(baseRevisionNumber))
+    body.append('changeKind', changeKind)
+    const response = await apiFetch(`/api/homework/${id}/annotations`, { method: 'POST', body })
+    const result = await response.json()
+    return response.ok && result.success
+      ? { success: true, data: result.data as HomeworkAnnotationRevision }
+      : { success: false, errorCode: result.errorCode, message: result.message || '保存批注失败' }
+  }
+
+  const fetchHomeworkAnnotationRevision = async (
+    id: string,
+    annotationId: string,
+    revisionId: string
+  ) => {
+    const response = await apiFetch(`/api/homework/${id}/annotations/${annotationId}/revisions/${revisionId}`)
+    const result = await response.json()
+    return response.ok && result.success
+      ? { success: true, data: result.data as HomeworkAnnotationRevision }
+      : { success: false, errorCode: result.errorCode, message: result.message || '获取批注版本失败' }
+  }
+
+  const rollbackHomeworkAnnotation = async (
+    id: string,
+    annotationId: string,
+    targetRevisionId: string,
+    baseRevisionNumber: number
+  ) => {
+    const response = await apiFetch(`/api/homework/${id}/annotations/${annotationId}/rollback`, {
+      method: 'POST',
+      body: JSON.stringify({ targetRevisionId, baseRevisionNumber }),
+    })
+    const result = await response.json()
+    return response.ok && result.success
+      ? { success: true, data: result.data as HomeworkAnnotationRevision }
+      : { success: false, errorCode: result.errorCode, message: result.message || '回退批注失败' }
+  }
+
   /**
    * 查询某个学生在打卡任务中的日历（含每日提交的图片路径），供教师查看打卡照片。
    * GET /api/admin/homework/{id}/student-calendar?studentId= → BFF(5004) → homework:5009
@@ -373,6 +443,9 @@ export function useHomework() {
     fetchTeacherTasks,
     fetchHomeworkDetail,
     reviewHomework,
+    saveHomeworkAnnotation,
+    fetchHomeworkAnnotationRevision,
+    rollbackHomeworkAnnotation,
     fetchStudentCalendar,
   }
 }
