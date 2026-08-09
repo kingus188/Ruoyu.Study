@@ -2,43 +2,7 @@
   <Teleport to="body">
     <div v-if="visible" class="editor-overlay">
       <header class="editor-header">
-        <div>
-          <strong>在线批改</strong>
-          <span>原图始终保留 · 当前为第 {{ annotation?.currentRevisionNumber ?? 0 }} 版</span>
-        </div>
-        <button class="icon-button close" title="关闭" aria-label="关闭" @click="emit('close')">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-        </button>
-      </header>
-
-      <div class="toolbar" role="toolbar" aria-label="批改工具">
-        <div class="tool-group mode-tools">
-          <button class="icon-button" :class="{ active: tool === 'pan' }" title="拖动" aria-label="拖动" @click="activateTool('pan')">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V6.5a1.5 1.5 0 0 1 3 0V11m0 0V5.5a1.5 1.5 0 0 1 3 0V11m0 0V7a1.5 1.5 0 0 1 3 0v6m0-2a1.5 1.5 0 0 1 3 0v3.5c0 4.1-2.8 6.5-6.5 6.5H12c-2.2 0-3.6-.8-5-2.4l-3-3.5a1.6 1.6 0 0 1 2.3-2.2L8 14.5V11Z" /></svg>
-          </button>
-          <button class="icon-button" :class="{ active: tool === 'select' }" title="选择批注" aria-label="选择批注" @click="activateTool('select')">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 14 9-6.2 1.2L10 19 5 3Z" /></svg>
-          </button>
-        </div>
-        <span class="toolbar-divider" />
-        <div class="tool-group annotation-tools">
-          <button class="icon-button" :class="{ active: tool === 'pen' }" title="画笔" aria-label="画笔" @click="activateTool('pen')">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.3-1 10.9-10.9a2.1 2.1 0 0 0-3-3L5.3 16 4 20Zm10.8-13.5 3 3" /></svg>
-          </button>
-          <button class="icon-button" :class="{ active: tool === 'check' }" title="打勾" aria-label="打勾" @click="activateTool('check')">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 5 5L20 6" /></svg>
-          </button>
-          <button class="icon-button text-tool" :class="{ active: tool === 'text' }" title="文字" aria-label="文字" @click="activateTool('text')">T</button>
-          <label class="color-control" title="批注颜色">
-            <input v-model="color" type="color" aria-label="批注颜色" />
-          </label>
-          <label class="width-control" title="画笔粗细">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 13h16M4 18h16" /></svg>
-            <input v-model.number="lineWidth" type="range" min="2" max="16" aria-label="画笔粗细" />
-          </label>
-        </div>
-        <span class="toolbar-divider" />
-        <div class="tool-group action-tools">
+        <div class="tool-group header-actions" role="group" aria-label="批改操作">
           <button class="icon-button" :disabled="historyIndex <= 0" title="撤销" aria-label="撤销" @click="undo">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M5 12h8a6 6 0 0 1 6 6" /></svg>
           </button>
@@ -48,6 +12,37 @@
           <button class="icon-button save" :class="{ saving }" :disabled="saving || loading" :title="saving ? '保存中' : '保存'" :aria-label="saving ? '保存中' : '保存'" @click="save">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12l2 2v14H5V4Zm3 0v6h8V4M8 20v-7h8v7" /></svg>
           </button>
+        </div>
+        <button class="icon-button close" title="关闭" aria-label="关闭" @click="emit('close')">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </header>
+
+      <div class="toolbar" role="toolbar" aria-label="批改工具">
+        <div class="tool-group mode-tools">
+          <button class="icon-button" :class="{ active: tool === 'pan' }" :aria-pressed="tool === 'pan'" title="拖动" aria-label="拖动" @click="activateTool('pan')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V6.5a1.5 1.5 0 0 1 3 0V11m0 0V5.5a1.5 1.5 0 0 1 3 0V11m0 0V7a1.5 1.5 0 0 1 3 0v6m0-2a1.5 1.5 0 0 1 3 0v3.5c0 4.1-2.8 6.5-6.5 6.5H12c-2.2 0-3.6-.8-5-2.4l-3-3.5a1.6 1.6 0 0 1 2.3-2.2L8 14.5V11Z" /></svg>
+          </button>
+          <button class="icon-button" :class="{ active: tool === 'select' }" :aria-pressed="tool === 'select'" title="选择批注" aria-label="选择批注" @click="activateTool('select')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 14 9-6.2 1.2L10 19 5 3Z" /></svg>
+          </button>
+        </div>
+        <span class="toolbar-divider" />
+        <div class="tool-group annotation-tools">
+          <button class="icon-button" :class="{ active: tool === 'pen' }" :aria-pressed="tool === 'pen'" title="画笔" aria-label="画笔" @click="activateTool('pen')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.3-1 10.9-10.9a2.1 2.1 0 0 0-3-3L5.3 16 4 20Zm10.8-13.5 3 3" /></svg>
+          </button>
+          <button class="icon-button" :class="{ active: tool === 'check' }" :aria-pressed="tool === 'check'" title="打勾" aria-label="打勾" @click="activateTool('check')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 5 5L20 6" /></svg>
+          </button>
+          <button class="icon-button text-tool" :class="{ active: tool === 'text' }" :aria-pressed="tool === 'text'" title="文字" aria-label="文字" @click="activateTool('text')">T</button>
+          <label class="color-control" title="批注颜色">
+            <input v-model="color" type="color" aria-label="批注颜色" />
+          </label>
+          <label class="width-control" title="画笔粗细">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 13h16M4 18h16" /></svg>
+            <input v-model.number="lineWidth" type="range" min="2" max="16" aria-label="画笔粗细" />
+          </label>
         </div>
       </div>
 
@@ -82,7 +77,7 @@
           <div
             v-show="!loading"
             class="image-surface"
-            :class="{ panning: tool === 'pan', dragging: panning || pinching }"
+            :class="{ panning: tool === 'pan', dragging: panning || pinching, selecting: tool === 'select', transforming: !!selectionTransform }"
             :style="surfaceStyle"
           >
             <img v-if="imageObjectUrl" :src="imageObjectUrl" alt="学生作业原图" draggable="false" />
@@ -102,6 +97,8 @@ import { useToast } from '@shared/composables/useToast'
 
 type Tool = 'select' | 'pen' | 'check' | 'text' | 'pan'
 type Point = { x: number; y: number }
+type ResizeHandle = 'nw' | 'ne' | 'se' | 'sw'
+type MarkBounds = { x: number; y: number; w: number; h: number }
 interface AnnotationMark {
   id: string
   batchId: string
@@ -117,6 +114,16 @@ interface AnnotationMark {
   createdAt?: string
 }
 interface AnnotationDocument { version: 1; marks: AnnotationMark[] }
+interface SelectionTransform {
+  pointerId: number
+  markId: string
+  mode: 'move' | 'resize'
+  start: Point
+  original: AnnotationMark
+  changed: boolean
+  handle?: ResizeHandle
+  anchor?: Point
+}
 
 const props = defineProps<{
   visible: boolean
@@ -158,6 +165,7 @@ const maxZoom = 5
 const zoomStep = .25
 const activePointers = new Map<number, Point>()
 const pinchStart = ref({ distance: 0, centerX: 0, centerY: 0, zoom: 1, translateX: 0, translateY: 0 })
+const selectionTransform = ref<SelectionTransform | null>(null)
 const surfaceStyle = computed(() => ({
   width: `${surfaceWidth.value}px`,
   height: `${surfaceHeight.value}px`,
@@ -170,6 +178,9 @@ const activateTool = (value: Tool) => {
   activePointers.clear()
   panning.value = false
   pinching.value = false
+  selectionTransform.value = null
+  if (value !== 'select') selectedMarkId.value = null
+  redraw()
 }
 
 const cloneMarks = (value: readonly AnnotationMark[]): AnnotationMark[] => value.map(mark => ({
@@ -190,6 +201,7 @@ const load = async () => {
   try {
     tool.value = 'pan'
     selectedMarkId.value = null
+    selectionTransform.value = null
     batchId.value = crypto.randomUUID()
     pendingChangeKind.value = 'save'
     resetViewport()
@@ -255,9 +267,17 @@ const drawMark = (ctx: CanvasRenderingContext2D, mark: AnnotationMark, width: nu
     ctx.textBaseline = 'top'; ctx.fillText(mark.text ?? '', (mark.x ?? 0) * width, (mark.y ?? 0) * height)
   }
   if (selected) {
-    const box = bounds(mark)
+    const box = selectionBounds(mark)
     ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2 * pixelRatio; ctx.setLineDash([6 * pixelRatio, 4 * pixelRatio])
-    ctx.strokeRect(box.x * width - 6 * pixelRatio, box.y * height - 6 * pixelRatio, box.w * width + 12 * pixelRatio, box.h * height + 12 * pixelRatio)
+    ctx.strokeRect(box.x * width, box.y * height, box.w * width, box.h * height)
+    ctx.setLineDash([])
+    const handleSize = 9 * pixelRatio
+    ctx.fillStyle = '#f8fafc'
+    ctx.strokeStyle = '#2563eb'
+    for (const corner of Object.values(handlePoints(box))) {
+      ctx.fillRect(corner.x * width - handleSize / 2, corner.y * height - handleSize / 2, handleSize, handleSize)
+      ctx.strokeRect(corner.x * width - handleSize / 2, corner.y * height - handleSize / 2, handleSize, handleSize)
+    }
   }
   ctx.restore()
 }
@@ -301,7 +321,24 @@ const pointerDown = (event: PointerEvent) => {
     return
   }
   const point = normalizedPoint(event)
-  if (tool.value === 'select') { selectedMarkId.value = hitTest(point)?.id ?? null; redraw(); return }
+  if (tool.value === 'select') {
+    const selectedMark = marks.value.find(mark => mark.id === selectedMarkId.value)
+    const handle = selectedMark ? resizeHandleAt(point, selectedMark) : null
+    const hit = handle ? selectedMark : hitTest(point)
+    selectedMarkId.value = hit?.id ?? null
+    selectionTransform.value = hit ? {
+      pointerId: event.pointerId,
+      markId: hit.id,
+      mode: handle ? 'resize' : 'move',
+      start: point,
+      original: cloneMarks([hit])[0],
+      changed: false,
+      handle: handle ?? undefined,
+      anchor: handle ? oppositeCorner(bounds(hit), handle) : undefined,
+    } : null
+    redraw()
+    return
+  }
   if (tool.value === 'pen') {
     drawingMark.value = {
       id: crypto.randomUUID(),
@@ -345,6 +382,19 @@ const pointerMove = (event: PointerEvent) => {
     panY.value = panStart.value.translateY + event.clientY - panStart.value.y
     return
   }
+  const transform = selectionTransform.value
+  if (tool.value === 'select' && transform?.pointerId === event.pointerId) {
+    const point = normalizedPoint(event)
+    const index = marks.value.findIndex(mark => mark.id === transform.markId)
+    if (index < 0) return
+    const nextMark = transform.mode === 'move'
+      ? moveMark(transform.original, point.x - transform.start.x, point.y - transform.start.y)
+      : resizeMark(transform, point)
+    marks.value[index] = nextMark
+    transform.changed = transform.changed || Math.hypot(point.x - transform.start.x, point.y - transform.start.y) > .00001
+    redraw()
+    return
+  }
   if (!drawingMark.value?.points) return
   drawingMark.value.points.push(normalizedPoint(event)); redraw()
 }
@@ -366,6 +416,18 @@ const pointerUp = (event: PointerEvent) => {
     if (shell?.hasPointerCapture(event.pointerId)) shell.releasePointerCapture(event.pointerId)
     return
   }
+  if (tool.value === 'select' && selectionTransform.value?.pointerId === event.pointerId) {
+    const transform = selectionTransform.value
+    selectionTransform.value = null
+    if (event.type === 'pointercancel') {
+      const index = marks.value.findIndex(mark => mark.id === transform.markId)
+      if (index >= 0) marks.value[index] = transform.original
+    } else if (transform.changed) commit(true)
+    redraw()
+    const shell = shellRef.value
+    if (shell?.hasPointerCapture(event.pointerId)) shell.releasePointerCapture(event.pointerId)
+    return
+  }
   if (drawingMark.value) {
     if ((drawingMark.value.points?.length ?? 0) > 1) marks.value.push(drawingMark.value)
     drawingMark.value = null; commit(); redraw()
@@ -374,11 +436,12 @@ const pointerUp = (event: PointerEvent) => {
   if (shell?.hasPointerCapture(event.pointerId)) shell.releasePointerCapture(event.pointerId)
 }
 const redraw = () => { if (canvasRef.value) render(canvasRef.value) }
-const commit = () => {
+const commit = (preserveSelection = false) => {
   history.value = history.value.slice(0, historyIndex.value + 1)
-  history.value.push(cloneMarks(marks.value)); historyIndex.value++; selectedMarkId.value = null
+  history.value.push(cloneMarks(marks.value)); historyIndex.value++
+  if (!preserveSelection) selectedMarkId.value = null
 }
-const undo = () => { if (historyIndex.value > 0) { historyIndex.value--; marks.value = cloneMarks(history.value[historyIndex.value]); redraw() } }
+const undo = () => { if (historyIndex.value > 0) { historyIndex.value--; marks.value = cloneMarks(history.value[historyIndex.value]); selectedMarkId.value = null; redraw() } }
 const removeSelected = () => revertSelectedMark()
 const revertSelectedMark = () => {
   if (!selectedMarkId.value) return
@@ -414,7 +477,7 @@ const handleWheel = (event: WheelEvent) => {
   setZoom(zoom.value + (event.deltaY > 0 ? -zoomStep : zoomStep), anchorX, anchorY)
 }
 
-const bounds = (mark: AnnotationMark) => {
+const bounds = (mark: AnnotationMark): MarkBounds => {
   if (mark.type === 'pen' && mark.points?.length) {
     const xs = mark.points.map(p => p.x), ys = mark.points.map(p => p.y)
     return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(.01, Math.max(...xs) - Math.min(...xs)), h: Math.max(.01, Math.max(...ys) - Math.min(...ys)) }
@@ -423,6 +486,72 @@ const bounds = (mark: AnnotationMark) => {
   return { x: mark.x ?? 0, y: mark.y ?? 0, w: Math.min(.5, Math.max(.06, (mark.text?.length ?? 1) * .022)), h: mark.fontSize ?? .04 }
 }
 const hitTest = (point: Point) => [...marks.value].reverse().find(mark => { const b = bounds(mark), pad = .025; return point.x >= b.x-pad && point.x <= b.x+b.w+pad && point.y >= b.y-pad && point.y <= b.y+b.h+pad })
+
+const selectionBounds = (mark: AnnotationMark): MarkBounds => {
+  const box = bounds(mark)
+  const padX = 6 / Math.max(1, surfaceWidth.value)
+  const padY = 6 / Math.max(1, surfaceHeight.value)
+  return { x: box.x - padX, y: box.y - padY, w: box.w + padX * 2, h: box.h + padY * 2 }
+}
+const handlePoints = (box: MarkBounds): Record<ResizeHandle, Point> => ({
+  nw: { x: box.x, y: box.y },
+  ne: { x: box.x + box.w, y: box.y },
+  se: { x: box.x + box.w, y: box.y + box.h },
+  sw: { x: box.x, y: box.y + box.h },
+})
+const resizeHandleAt = (point: Point, mark: AnnotationMark): ResizeHandle | null => {
+  const hitRadiusX = 16 / Math.max(1, surfaceWidth.value)
+  const hitRadiusY = 16 / Math.max(1, surfaceHeight.value)
+  for (const [handle, corner] of Object.entries(handlePoints(selectionBounds(mark))) as [ResizeHandle, Point][]) {
+    if (Math.abs(point.x - corner.x) <= hitRadiusX && Math.abs(point.y - corner.y) <= hitRadiusY) return handle
+  }
+  return null
+}
+const cornerPoint = (box: MarkBounds, handle: ResizeHandle): Point => handlePoints(box)[handle]
+const oppositeCorner = (box: MarkBounds, handle: ResizeHandle): Point => cornerPoint(box, ({ nw: 'se', ne: 'sw', se: 'nw', sw: 'ne' } satisfies Record<ResizeHandle, ResizeHandle>)[handle])
+const moveMark = (mark: AnnotationMark, requestedX: number, requestedY: number): AnnotationMark => {
+  const box = bounds(mark)
+  const deltaX = Math.min(Math.max(requestedX, -box.x), 1 - box.x - box.w)
+  const deltaY = Math.min(Math.max(requestedY, -box.y), 1 - box.y - box.h)
+  const moved = cloneMarks([mark])[0]
+  if (moved.points) moved.points = moved.points.map(point => ({ x: point.x + deltaX, y: point.y + deltaY }))
+  if (moved.x != null) moved.x += deltaX
+  if (moved.y != null) moved.y += deltaY
+  return moved
+}
+const maxScaleInsideImage = (box: MarkBounds, anchor: Point, handle: ResizeHandle) => {
+  const corner = cornerPoint(box, handle)
+  const deltaX = corner.x - anchor.x
+  const deltaY = corner.y - anchor.y
+  const limitX = deltaX > 0 ? (1 - anchor.x) / deltaX : (0 - anchor.x) / deltaX
+  const limitY = deltaY > 0 ? (1 - anchor.y) / deltaY : (0 - anchor.y) / deltaY
+  return Math.max(.1, Math.min(10, limitX, limitY))
+}
+const resizeMark = (transform: SelectionTransform, point: Point): AnnotationMark => {
+  const handle = transform.handle!
+  const anchor = transform.anchor!
+  const startVector = { x: transform.start.x - anchor.x, y: transform.start.y - anchor.y }
+  const currentVector = { x: point.x - anchor.x, y: point.y - anchor.y }
+  const denominator = startVector.x ** 2 + startVector.y ** 2
+  const requestedScale = denominator > 0
+    ? (currentVector.x * startVector.x + currentVector.y * startVector.y) / denominator
+    : 1
+  const originalBounds = bounds(transform.original)
+  const minimumScale = Math.max(.1, .012 / Math.max(originalBounds.w, originalBounds.h))
+  const scale = Math.min(maxScaleInsideImage(originalBounds, anchor, handle), Math.max(minimumScale, requestedScale))
+  const resized = cloneMarks([transform.original])[0]
+  const scalePoint = (value: Point): Point => ({ x: anchor.x + (value.x - anchor.x) * scale, y: anchor.y + (value.y - anchor.y) * scale })
+  if (resized.points) resized.points = resized.points.map(scalePoint)
+  if (resized.x != null && resized.y != null) {
+    const position = scalePoint({ x: resized.x, y: resized.y })
+    resized.x = position.x
+    resized.y = position.y
+  }
+  resized.width *= scale
+  if (resized.size != null) resized.size *= scale
+  if (resized.fontSize != null) resized.fontSize *= scale
+  return resized
+}
 
 const exportImage = async (): Promise<Blob> => {
   const source = image.value!
@@ -457,19 +586,19 @@ onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (
 <style scoped>
 .editor-overlay { position: fixed; inset: 0; z-index: 160; display: flex; flex-direction: column; background: #0f172a; color: white; }
 .editor-header, .toolbar { display: flex; align-items: center; padding: 10px 16px; background: #111827; border-bottom: 1px solid rgba(255,255,255,.12); }
-.editor-header { justify-content: space-between; }.editor-header div { display: flex; flex-direction: column; gap: 2px; }.editor-header span { color: #94a3b8; font-size: 12px; }
+.editor-header { justify-content: space-between; }
 .toolbar { gap: 10px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
-.tool-group { display: flex; align-items: center; gap: 6px; flex: none; }.action-tools { margin-left: auto; }
+.tool-group { display: flex; align-items: center; gap: 6px; flex: none; }
 .toolbar-divider { width: 1px; height: 26px; flex: none; background: rgba(255,255,255,.14); }
 .icon-button, .viewport-button { width: 38px; height: 38px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); color: white; cursor: pointer; transition: background 0.2s var(--ease-out-quart), opacity 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart); }
-.icon-button:hover:not(:disabled), .icon-button.active, .viewport-button:hover:not(:disabled) { background: #334155; }.icon-button:active:not(:disabled), .viewport-button:active:not(:disabled) { transform: scale(.95); }.icon-button:disabled, .viewport-button:disabled { opacity: .35; cursor: not-allowed; }
+.icon-button:hover:not(:disabled), .viewport-button:hover:not(:disabled) { background: #334155; }.icon-button.active { border-color: #93c5fd; background: #2563eb; color: #fff; box-shadow: 0 0 0 2px rgba(96,165,250,.38); }.icon-button:active:not(:disabled), .viewport-button:active:not(:disabled) { transform: scale(.95); }.icon-button:disabled, .viewport-button:disabled { opacity: .35; cursor: not-allowed; }
 .icon-button svg, .viewport-button svg, .width-control svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .text-tool { font: 600 19px/1 Inter, sans-serif; }.close { width: 36px; height: 36px; }
 .color-control { position: relative; width: 38px; height: 38px; flex: none; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); overflow: hidden; cursor: pointer; }
 .color-control input { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
 .color-control input::-webkit-color-swatch-wrapper { padding: 0; }.color-control input::-webkit-color-swatch { border: 0; border-radius: 5px; }.color-control input::-moz-color-swatch { border: 0; border-radius: 5px; }
 .width-control { height: 38px; display: flex; align-items: center; gap: 7px; padding: 0 8px; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); color: #cbd5e1; }.width-control svg { width: 17px; }.width-control input { width: 82px; accent-color: #ef4444; cursor: pointer; }
-.save { background: #2563eb; }.save:hover:not(:disabled) { background: #1d4ed8; }.save.saving { opacity: .65; }
+.save.saving { opacity: .65; }
 .editor-main { flex: 1; min-height: 0; display: flex; }
 .canvas-shell { position: relative; min-width: 0; min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 12px; touch-action: none; }
 .viewport-controls { position: absolute; top: 12px; right: 12px; z-index: 3; display: flex; gap: 6px; padding: 6px; border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius-md); background: rgba(15,23,42,.68); box-shadow: var(--shadow-elevated); backdrop-filter: blur(10px); }
@@ -478,15 +607,22 @@ onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (
 .image-surface img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; image-rendering: auto; }
 .image-surface canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 .image-surface.panning canvas { cursor: grab; }.image-surface.dragging canvas { cursor: grabbing; }
+.image-surface.selecting canvas { cursor: default; }.image-surface.transforming canvas { cursor: move; }
 .loading-preview { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .loading-preview img { max-width: 100%; max-height: 100%; object-fit: contain; filter: blur(3px) brightness(.68); box-shadow: 0 12px 40px rgba(0,0,0,.45); }
 .loading-mask { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #e2e8f0; font-size: 13px; background: rgba(15,23,42,.18); pointer-events: none; }
 .loading-spinner { width: 36px; height: 36px; border: 3px solid rgba(255,255,255,.2); border-top-color: rgba(255,255,255,.9); border-radius: 50%; animation: annotationSpin .8s var(--ease-in-out-quart) infinite; }
 @keyframes annotationSpin { to { transform: rotate(360deg); } }
 @media (max-width: 760px) {
-  .editor-header, .toolbar { padding: 8px 10px; }.editor-header span { font-size: 11px; }
-  .toolbar { gap: 7px; }.tool-group { gap: 4px; }.action-tools { margin-left: 0; }.toolbar-divider { height: 24px; }
+  .editor-header { padding: 8px 10px; }.toolbar { padding: 8px 10px; gap: 7px; }.tool-group { gap: 4px; }.toolbar-divider { height: 24px; }
   .icon-button { width: 36px; height: 36px; }.width-control { height: 36px; padding: 0 6px; }.width-control input { width: 62px; }.color-control { width: 36px; height: 36px; }
   .viewport-controls { top: 8px; right: 8px; gap: 4px; padding: 4px; }.viewport-button { width: 36px; height: 36px; }
+}
+@media (max-width: 380px) {
+  .toolbar { padding-right: 4px; padding-left: 4px; gap: 5px; overflow-x: hidden; }
+  .toolbar .tool-group { gap: 3px; }
+  .toolbar .icon-button, .toolbar .color-control { width: 34px; height: 34px; }
+  .toolbar .width-control { height: 34px; gap: 5px; padding: 0 5px; }
+  .toolbar .width-control input { width: 32px; }
 }
 </style>
