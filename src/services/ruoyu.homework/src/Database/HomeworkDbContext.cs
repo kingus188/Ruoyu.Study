@@ -17,7 +17,6 @@ public class HomeworkDbContext : DbContext
     public DbSet<HomeworkProcessLogEntity> HomeworkProcessLogs { get; set; } = null!;
     public DbSet<HomeworkDailySubmissionEntity> HomeworkDailySubmissions { get; set; } = null!;
     public DbSet<HomeworkAnnotationEntity> HomeworkAnnotations { get; set; } = null!;
-    public DbSet<HomeworkAnnotationRevisionEntity> HomeworkAnnotationRevisions { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -94,13 +93,7 @@ public class HomeworkDbContext : DbContext
         {
             entity.HasIndex(e => new { e.HomeworkId, e.SourceImagePath }).IsUnique();
             entity.HasOne(e => e.Homework).WithMany().HasForeignKey(e => e.HomeworkId).OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<HomeworkAnnotationRevisionEntity>(entity =>
-        {
-            entity.HasIndex(e => new { e.AnnotationId, e.RevisionNumber }).IsUnique();
-            entity.HasOne(e => e.Annotation).WithMany(a => a.Revisions)
-                .HasForeignKey(e => e.AnnotationId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.EditToken).IsConcurrencyToken();
         });
     }
 }

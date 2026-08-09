@@ -27,8 +27,6 @@ public static partial class OssHttpEndpoints
         group.MapPost("/presigned-url", GetPresignedUrl);
         group.MapPost("/homework-images/promote", PromoteHomeworkImages);
         group.MapPost("/homework-images/delete", DeleteHomeworkImages);
-        group.MapPost("/homework-review-images/promote", PromoteHomeworkReviewImage);
-        group.MapPost("/homework-review-images/delete", DeleteHomeworkReviewImage);
         group.MapGet("/homework-image-content", GetHomeworkImageContent);
 
         return app;
@@ -99,51 +97,6 @@ public static partial class OssHttpEndpoints
             return StudentHttpResponse.BadRequest("imagePaths contain an invalid homework path");
 
         await ossService.DeleteManyAsync(paths).ConfigureAwait(false);
-        return StudentHttpResponse.Ok();
-    }
-
-    private static async Task<IResult> PromoteHomeworkReviewImage(
-        [FromBody] PromoteHomeworkReviewImageRequest request,
-        IOssService ossService,
-        ILoggerFactory loggerFactory)
-    {
-        if (!Guid.TryParse(request.StudentId, out var studentId) || studentId == Guid.Empty
-            || !Guid.TryParse(request.HomeworkId, out var homeworkId) || homeworkId == Guid.Empty
-            || !Guid.TryParse(request.RevisionId, out var revisionId) || revisionId == Guid.Empty
-            || !Guid.TryParseExact(request.PartId, "N", out var partId))
-            return StudentHttpResponse.BadRequest("studentId, homeworkId, revisionId and partId must be valid IDs");
-
-        var sourcePath = $"uploads/staging/{partId:N}/upload.jpg";
-        var finalPath = $"uploads/homework/{homeworkId:D}/{studentId:D}/reviews/{revisionId:D}.jpg";
-        try
-        {
-            if (!await ossService.ObjectExistsAsync(finalPath).ConfigureAwait(false))
-            {
-                if (!await ossService.ObjectExistsAsync(sourcePath).ConfigureAwait(false))
-                    return StudentHttpResponse.BadRequest("Staged review image does not exist");
-                await ossService.CopyObjectAsync(sourcePath, finalPath).ConfigureAwait(false);
-            }
-            await ossService.DeleteAsync(sourcePath).ConfigureAwait(false);
-            return StudentHttpResponse.Ok(new HomeworkReviewImageResponse { Success = true, ImagePath = finalPath });
-        }
-        catch (Exception ex)
-        {
-            loggerFactory.CreateLogger("OssHttpEndpoints").LogWarning(
-                ex, "Failed to promote homework review image {RevisionId}", revisionId);
-            return StudentHttpResponse.BadRequest("Review image could not be promoted");
-        }
-    }
-
-    private static async Task<IResult> DeleteHomeworkReviewImage(
-        [FromBody] HomeworkReviewImageRequest request, IOssService ossService)
-    {
-        if (!Guid.TryParse(request.StudentId, out var studentId) || studentId == Guid.Empty
-            || !Guid.TryParse(request.HomeworkId, out var homeworkId) || homeworkId == Guid.Empty)
-            return StudentHttpResponse.BadRequest("studentId and homeworkId must be valid IDs");
-        var expectedPrefix = $"uploads/homework/{homeworkId:D}/{studentId:D}/reviews/";
-        if (!request.ImagePath.StartsWith(expectedPrefix, StringComparison.Ordinal))
-            return StudentHttpResponse.BadRequest("imagePath is not a homework review image");
-        await ossService.DeleteAsync(request.ImagePath).ConfigureAwait(false);
         return StudentHttpResponse.Ok();
     }
 

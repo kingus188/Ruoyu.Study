@@ -188,16 +188,17 @@ public class HomeworkController : ControllerBase
         {
             new HomeworkJsonParser.FieldDefinition("sourceImagePath", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("documentJson", HomeworkJsonParser.FieldType.String),
-            new HomeworkJsonParser.FieldDefinition("baseRevisionNumber", HomeworkJsonParser.FieldType.Int),
-            new HomeworkJsonParser.FieldDefinition("changeKind", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("baseEditToken", HomeworkJsonParser.FieldType.String),
         });
         if (!parsed.IsValid || parsed.Normalized == null)
             return BadRequestResult("HOMEWORK_INVALID_REQUEST", "请求体格式无效或存在冲突字段");
 
         var sourceImagePath = GetString(parsed.Normalized, "sourceImagePath") ?? string.Empty;
         var documentJson = GetString(parsed.Normalized, "documentJson") ?? string.Empty;
-        var baseRevisionNumber = GetInt(parsed.Normalized, "baseRevisionNumber");
-        var changeKind = GetString(parsed.Normalized, "changeKind");
+        var baseEditTokenValue = GetString(parsed.Normalized, "baseEditToken");
+        if (!string.IsNullOrWhiteSpace(baseEditTokenValue)
+            && !Guid.TryParse(baseEditTokenValue, out _))
+            return BadRequestResult("HOMEWORK_INVALID_REQUEST", "批注编辑标识无效");
 
         var ownedHomework = await GetOwnedHomeworkAsync(id, teacherId.Value, ct);
         if (ownedHomework == null) return Forbidden("该作业不属于当前教师");
@@ -206,33 +207,15 @@ public class HomeworkController : ControllerBase
             || !imagePaths.Any(node => string.Equals(node?.GetValue<string>(), sourceImagePath, StringComparison.Ordinal)))
             return BadRequestResult("HOMEWORK_INVALID_IMAGE_PATH", "批注原图不属于该作业");
 
-        var revisionId = Guid.NewGuid();
         var outbound = new JsonObject
         {
-            ["revisionId"] = revisionId.ToString(),
             ["sourceImagePath"] = sourceImagePath,
             ["documentJson"] = documentJson,
             ["teacherId"] = teacherId.Value.ToString(),
-            ["baseRevisionNumber"] = baseRevisionNumber,
-            ["changeKind"] = string.IsNullOrWhiteSpace(changeKind) ? "save" : changeKind
+            ["baseEditToken"] = string.IsNullOrWhiteSpace(baseEditTokenValue) ? null : baseEditTokenValue
         };
         var response = await _proxy.ForwardWithPathAsync(
             "POST", $"api/homework/{id}/annotations", HomeworkJsonParser.ToJsonContent(outbound), ct);
-        return await HomeworkProxyService.ToActionResultAsync(response);
-    }
-
-    [HttpGet("{id:guid}/annotations/{annotationId:guid}/revisions/{revisionId:guid}")]
-    public async Task<IActionResult> GetAnnotationRevision(
-        Guid id, Guid annotationId, Guid revisionId, CancellationToken ct)
-    {
-        var teacherId = ResolveAuthorizedTeacherId();
-        if (teacherId == null || !await IsOwnedAsync(id, teacherId.Value, ct))
-            return Forbidden("该作业不属于当前教师");
-        var response = await _proxy.ForwardWithPathAsync(
-            "GET",
-            $"api/homework/{id}/annotations/{annotationId}/revisions/{revisionId}?teacherId={teacherId.Value}",
-            null,
-            ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -249,33 +232,6 @@ public class HomeworkController : ControllerBase
             return BadRequestResult("HOMEWORK_INVALID_IMAGE_PATH", "批注原图不属于该作业");
         var content = await _studentClient.DownloadHomeworkImageAsync(sourceImagePath, ct);
         return content.Success ? File(content.Data, content.ContentType) : NotFound();
-    }
-
-    [HttpPost("{id:guid}/annotations/{annotationId:guid}/rollback")]
-    public async Task<IActionResult> RollbackAnnotation(Guid id, Guid annotationId, CancellationToken ct)
-    {
-        var teacherId = ResolveAuthorizedTeacherId();
-        if (teacherId == null || !await IsOwnedAsync(id, teacherId.Value, ct))
-            return Forbidden("该作业不属于当前教师");
-        var parsed = await ParseBodyAsync(ct, new[]
-        {
-            new HomeworkJsonParser.FieldDefinition("targetRevisionId", HomeworkJsonParser.FieldType.String),
-            new HomeworkJsonParser.FieldDefinition("baseRevisionNumber", HomeworkJsonParser.FieldType.Int)
-        });
-        if (!parsed.IsValid || parsed.Normalized == null
-            || !Guid.TryParse(GetString(parsed.Normalized, "targetRevisionId"), out var targetRevisionId))
-            return BadRequestResult("HOMEWORK_INVALID_REQUEST", "回退请求格式无效");
-        var outbound = new JsonObject
-        {
-            ["targetRevisionId"] = targetRevisionId.ToString(),
-            ["newRevisionId"] = Guid.NewGuid().ToString(),
-            ["teacherId"] = teacherId.Value.ToString(),
-            ["baseRevisionNumber"] = GetInt(parsed.Normalized, "baseRevisionNumber")
-        };
-        var response = await _proxy.ForwardWithPathAsync(
-            "POST", $"api/homework/{id}/annotations/{annotationId}/rollback",
-            HomeworkJsonParser.ToJsonContent(outbound), ct);
-        return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
     private Guid? ResolveAuthorizedTeacherId()

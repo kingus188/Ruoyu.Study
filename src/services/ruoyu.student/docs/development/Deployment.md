@@ -92,7 +92,7 @@ Student 可部署在独立的局域网宿主机。调用方通过 Consul `config
 
 | 端口 | 协议 | 用途 |
 |------|------|------|
-| 5005（容器内固定） | HTTP | 学生服务唯一端口（32 个 HTTP 端点，gRPC 已下线） |
+| 5005（容器内固定） | HTTP | 学生服务唯一端口（gRPC 已下线） |
 | host 映射端口 | — | host 访问容器服务的映射端口（`start.sh` 的 `Port` 变量，`-p ${Port}:5005`） |
 
 > 协议策略遵循 [ADR-001](../overview/ADR-001-student-webapi-only.md)：WebAPI-Only，gRPC 端口 5005 已于 2026-07-12 转为 HTTP。

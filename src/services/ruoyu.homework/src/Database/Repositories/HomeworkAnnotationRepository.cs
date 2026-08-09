@@ -12,21 +12,13 @@ public class HomeworkAnnotationRepository : IHomeworkAnnotationRepository
     public HomeworkAnnotationRepository(HomeworkDbContext dbContext) => _dbContext = dbContext;
 
     public async Task<List<HomeworkAnnotationModel>> GetByHomeworkIdAsync(Guid homeworkId)
-        => (await _dbContext.HomeworkAnnotations.AsNoTracking().Include(x => x.Revisions)
+        => (await _dbContext.HomeworkAnnotations.AsNoTracking()
             .Where(x => x.HomeworkId == homeworkId).ToListAsync()).Adapt<List<HomeworkAnnotationModel>>();
 
     public async Task<HomeworkAnnotationModel?> GetByHomeworkAndSourceAsync(Guid homeworkId, string sourceImagePath)
-        => (await _dbContext.HomeworkAnnotations.Include(x => x.Revisions)
+        => (await _dbContext.HomeworkAnnotations.AsNoTracking()
             .SingleOrDefaultAsync(x => x.HomeworkId == homeworkId && x.SourceImagePath == sourceImagePath))
             ?.Adapt<HomeworkAnnotationModel>();
-
-    public async Task<HomeworkAnnotationModel?> GetByIdAsync(Guid id)
-        => (await _dbContext.HomeworkAnnotations.Include(x => x.Revisions).SingleOrDefaultAsync(x => x.Id == id))
-            ?.Adapt<HomeworkAnnotationModel>();
-
-    public async Task<HomeworkAnnotationRevisionModel?> GetRevisionAsync(Guid revisionId)
-        => (await _dbContext.HomeworkAnnotationRevisions.AsNoTracking().SingleOrDefaultAsync(x => x.Id == revisionId))
-            ?.Adapt<HomeworkAnnotationRevisionModel>();
 
     public Task AddAsync(HomeworkAnnotationModel annotation)
     {
@@ -34,18 +26,12 @@ public class HomeworkAnnotationRepository : IHomeworkAnnotationRepository
         return Task.CompletedTask;
     }
 
-    public Task AddRevisionAsync(HomeworkAnnotationRevisionModel revision)
-    {
-        _dbContext.HomeworkAnnotationRevisions.Add(revision.Adapt<HomeworkAnnotationRevisionEntity>());
-        return Task.CompletedTask;
-    }
-
-    public async Task UpdateAsync(HomeworkAnnotationModel annotation)
-    {
-        var entity = await _dbContext.HomeworkAnnotations.FindAsync(annotation.Id)
-            ?? throw new InvalidOperationException("Homework annotation does not exist");
-        entity.CurrentRevisionId = annotation.CurrentRevisionId;
-        entity.CurrentRevisionNumber = annotation.CurrentRevisionNumber;
-        entity.UpdatedAt = annotation.UpdatedAt;
-    }
+    public async Task<bool> TryUpdateAsync(HomeworkAnnotationModel annotation, Guid expectedEditToken)
+        => await _dbContext.HomeworkAnnotations
+            .Where(entity => entity.Id == annotation.Id && entity.EditToken == expectedEditToken)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(entity => entity.DocumentJson, annotation.DocumentJson)
+                .SetProperty(entity => entity.EditToken, annotation.EditToken)
+                .SetProperty(entity => entity.UpdatedBy, annotation.UpdatedBy)
+                .SetProperty(entity => entity.UpdatedAt, annotation.UpdatedAt)) == 1;
 }

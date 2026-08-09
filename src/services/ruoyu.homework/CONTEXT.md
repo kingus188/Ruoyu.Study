@@ -20,11 +20,11 @@ _Avoid_: Mistake Review、Storage Resolution
 Teacher 在 Submission 原图上创建的一次可独立选择的勾画、笔迹或文字标记。
 _Avoid_: Rendered Review Image、Review Comment
 
-**Annotation Revision**:
-一张 Submission 原图在某次保存后的完整批注状态；历史 Revision 只追加、不覆盖。
-_Avoid_: Student Submission、Image Upload Record
+**Annotation Document**:
+一张 Submission 原图当前有效的完整批注状态，由可独立选择的 Annotation Mark 组成。保存会更新当前文档，不表示批阅次数，也不保留历史整版快照。
+_Avoid_: Annotation Revision、Rendered Review Image
 
-Annotation Revision 的 `document_json` 是批注权威数据。前端显示时将其叠加到 Submission 原图；合成图片若存在，只能作为可重建的派生缓存。
+Annotation Document 的 `document_json` 是批注权威数据。前端显示时将其叠加到 Submission 原图；批改流程不持久化合成图片。
 
 **Periodic Check-In**:
 要求 Student 在一个时间窗口内重复提交的 Homework 类型。

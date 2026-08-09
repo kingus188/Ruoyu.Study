@@ -13,11 +13,10 @@
         >
           <HomeworkAnnotationThumbnail
             :image-url="buildImageUrl(path, 'medium')"
-            :document-json="annotationFor(path)?.currentDocumentJson"
+            :document-json="annotationFor(path)?.documentJson"
             alt="打开在线批改"
             @click="openAnnotation(path)"
           />
-          <span v-if="annotationFor(path)" class="annotated-badge">已批注 · 第 {{ annotationFor(path)?.currentRevisionNumber }} 版</span>
           <div class="image-actions">
             <button @click="openAnnotation(path)">{{ annotationFor(path) ? '继续批改' : '在线批改' }}</button>
           </div>
@@ -60,7 +59,7 @@
 import { computed, ref, watch } from 'vue'
 import {
   useHomework,
-  type HomeworkAnnotationRevision,
+  type HomeworkAnnotation,
   type HomeworkListItem,
 } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
@@ -106,32 +105,16 @@ const loadDetail = async (id: string) => {
   loading.value = false
 }
 
-const handleAnnotationSaved = (saved: {
-  sourceImagePath: string
-  documentJson: string
-  revision: HomeworkAnnotationRevision
-}) => {
+const handleAnnotationSaved = (saved: HomeworkAnnotation) => {
   const detail = homework.value?.detail
   if (!detail) return
   const annotations = detail.annotations ?? (detail.annotations = [])
   const current = annotations.find(item => item.sourceImagePath === saved.sourceImagePath)
   if (current) {
-    current.currentRevisionId = saved.revision.id
-    current.currentRevisionNumber = saved.revision.revisionNumber
-    current.currentRenderedImagePath = null
-    current.currentDocumentJson = saved.documentJson
-    current.revisions = [saved.revision, ...current.revisions.filter(item => item.id !== saved.revision.id)]
+    Object.assign(current, saved)
     return
   }
-  annotations.push({
-    id: `local:${saved.sourceImagePath}`,
-    sourceImagePath: saved.sourceImagePath,
-    currentRevisionId: saved.revision.id,
-    currentRevisionNumber: saved.revision.revisionNumber,
-    currentRenderedImagePath: null,
-    currentDocumentJson: saved.documentJson,
-    revisions: [saved.revision],
-  })
+  annotations.push(saved)
 }
 
 watch(() => [props.visible, props.homeworkId] as const, async ([visible, id]) => {
@@ -163,7 +146,6 @@ const submitReview = async () => {
 .text, .state, .review-result { color: var(--color-text-secondary); white-space: pre-wrap; }
 .images { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .image-card { position: relative; display: flex; flex-direction: column; gap: 7px; }
-.annotated-badge { position: absolute; top: 7px; left: 7px; padding: 4px 7px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-brand) 88%, transparent); color: white; font-size: 11px; }
 .image-actions { display: flex; gap: 6px; }.image-actions button { flex: 1; padding: 7px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-elevated); color: var(--color-text-secondary); cursor: pointer; }
 .review-form { display: flex; flex-direction: column; gap: 12px; }
 .review-form label { display: flex; flex-direction: column; gap: 6px; color: var(--color-text-secondary); }

@@ -65,10 +65,7 @@ public static class DatabaseInitializer
             "IX_homework_teacher_type_created",
             "homework",
             "teacher_id, homework_type, created_at DESC");
-        await EnsureColumnAsync(
-            context, logger, "homework_annotation_revision", "rendered_image_path", "TEXT NULL");
-        await MakeColumnNullableAsync(
-            context, logger, "homework_annotation_revision", "rendered_image_path");
+        await MigrateHomeworkAnnotationsAsync(context, logger);
     }
 
     private static async Task EnsureColumnAsync(
@@ -159,19 +156,55 @@ public static class DatabaseInitializer
         }
     }
 
-    private static async Task MakeColumnNullableAsync(
+    private static async Task MigrateHomeworkAnnotationsAsync(
         HomeworkDbContext context,
-        Microsoft.Extensions.Logging.ILogger logger,
-        string tableName,
-        string columnName)
+        Microsoft.Extensions.Logging.ILogger logger)
     {
+        await EnsureColumnAsync(
+            context,
+            logger,
+            "homework_annotation",
+            "document_json",
+            "JSONB NOT NULL DEFAULT '{\"version\":1,\"marks\":[]}'::jsonb");
+        await EnsureColumnAsync(context, logger, "homework_annotation", "edit_token", "UUID NULL");
+        await EnsureColumnAsync(context, logger, "homework_annotation", "updated_by", "UUID NULL");
+
         await context.Database.OpenConnectionAsync();
         try
         {
             await using var cmd = context.Database.GetDbConnection().CreateCommand();
-            cmd.CommandText = $"ALTER TABLE {tableName} ALTER COLUMN {columnName} DROP NOT NULL";
+            cmd.CommandText = @"
+                DO $$
+                BEGIN
+                    IF to_regclass('public.homework_annotation_revision') IS NOT NULL
+                       AND EXISTS (
+                           SELECT 1 FROM information_schema.columns
+                           WHERE table_schema = 'public'
+                             AND table_name = 'homework_annotation'
+                             AND column_name = 'current_revision_id') THEN
+                        EXECUTE '
+                            UPDATE homework_annotation AS annotation
+                            SET document_json = revision.document_json,
+                                edit_token = COALESCE(annotation.current_revision_id, annotation.id),
+                                updated_by = revision.teacher_id,
+                                updated_at = GREATEST(annotation.updated_at, revision.created_at)
+                            FROM homework_annotation_revision AS revision
+                            WHERE revision.id = annotation.current_revision_id';
+                    END IF;
+                END $$;
+
+                UPDATE homework_annotation
+                SET edit_token = id
+                WHERE edit_token IS NULL;
+
+                ALTER TABLE homework_annotation ALTER COLUMN edit_token SET NOT NULL;
+                ALTER TABLE homework_annotation DROP COLUMN IF EXISTS current_revision_id;
+                ALTER TABLE homework_annotation DROP COLUMN IF EXISTS current_revision_number;
+                DROP TABLE IF EXISTS homework_annotation_revision;
+            ";
             await cmd.ExecuteNonQueryAsync();
-            logger.LogInformation("Ensured column {Column} on {Table} is nullable", columnName, tableName);
+            logger.LogInformation(
+                "Migrated homework annotations to current JSON storage and removed obsolete revision data");
         }
         finally
         {
@@ -283,8 +316,9 @@ public static class DatabaseInitializer
                     id uuid NOT NULL,
                     homework_id uuid NOT NULL,
                     source_image_path text NOT NULL,
-                    current_revision_id uuid NULL,
-                    current_revision_number integer NOT NULL DEFAULT 0,
+                    document_json jsonb NOT NULL DEFAULT '{""version"":1,""marks"":[]}'::jsonb,
+                    edit_token uuid NOT NULL,
+                    updated_by uuid NULL,
                     created_at timestamp with time zone NOT NULL,
                     updated_at timestamp with time zone NOT NULL,
                     CONSTRAINT PK_homework_annotation PRIMARY KEY (id),
@@ -293,26 +327,6 @@ public static class DatabaseInitializer
                 );
                 CREATE UNIQUE INDEX IF NOT EXISTS UX_homework_annotation_homework_source
                     ON homework_annotation (homework_id, source_image_path);",
-
-            "homework_annotation_revision" => @"
-                CREATE TABLE IF NOT EXISTS homework_annotation_revision (
-                    id uuid NOT NULL,
-                    annotation_id uuid NOT NULL,
-                    revision_number integer NOT NULL,
-                    base_revision_id uuid NULL,
-                    document_json jsonb NOT NULL,
-                    rendered_image_path text NULL,
-                    teacher_id uuid NOT NULL,
-                    change_kind varchar(20) NOT NULL DEFAULT 'save',
-                    created_at timestamp with time zone NOT NULL,
-                    CONSTRAINT PK_homework_annotation_revision PRIMARY KEY (id),
-                    CONSTRAINT FK_homework_annotation_revision_annotation
-                        FOREIGN KEY (annotation_id) REFERENCES homework_annotation(id) ON DELETE CASCADE
-                );
-                CREATE UNIQUE INDEX IF NOT EXISTS UX_homework_annotation_revision_number
-                    ON homework_annotation_revision (annotation_id, revision_number);
-                CREATE INDEX IF NOT EXISTS IX_homework_annotation_revision_rendered_path
-                    ON homework_annotation_revision (rendered_image_path);",
 
             _ => null
         };

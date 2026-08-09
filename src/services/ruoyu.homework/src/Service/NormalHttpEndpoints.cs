@@ -10,7 +10,7 @@ using Ruoyu.Study.Homework.Domain.Services;
 namespace Ruoyu.Study.Homework.Service;
 
 /// <summary>
-/// Nine HTTP endpoints for normal Homework operations, migrated from the retired gRPC surface.
+/// HTTP endpoints for normal Homework operations, migrated from the retired gRPC surface.
 /// Business logic is delegated to HomeworkDomainService and responses use HomeworkHttpResponse.
 /// </summary>
 public static partial class NormalHttpEndpoints
@@ -29,8 +29,6 @@ public static partial class NormalHttpEndpoints
         group.MapPost("/{id:guid}/process-log", LogProcessAsync);
         group.MapGet("/{id:guid}/process-history", GetHistoryAsync);
         group.MapPost("/{id:guid}/annotations", SaveAnnotationAsync);
-        group.MapPost("/{id:guid}/annotations/{annotationId:guid}/rollback", RollbackAnnotationAsync);
-        group.MapGet("/{id:guid}/annotations/{annotationId:guid}/revisions/{revisionId:guid}", GetAnnotationRevisionAsync);
         app.MapGet("/api/admin/homework/teacher/tasks", GetTeacherTasksAsync);
         app.MapGet("/api/admin/storage/image-references", GetImageReferencesAsync);
     }
@@ -129,10 +127,10 @@ public static partial class NormalHttpEndpoints
     {
         try
         {
-            var revision = await service.SaveAnnotationRevisionAsync(
-                id, request.RevisionId, request.SourceImagePath, request.DocumentJson,
-                request.TeacherId, request.BaseRevisionNumber, request.ChangeKind);
-            return HomeworkHttpResponse.Ok(ToRevisionView(revision));
+            var annotation = await service.SaveAnnotationAsync(
+                id, request.SourceImagePath, request.DocumentJson,
+                request.TeacherId, request.BaseEditToken);
+            return HomeworkHttpResponse.Ok(ToAnnotationView(annotation));
         }
         catch (HomeworkValidationException ex)
         {
@@ -140,64 +138,13 @@ public static partial class NormalHttpEndpoints
         }
     }
 
-    private static async Task<IResult> GetAnnotationRevisionAsync(
-        Guid id, Guid annotationId, Guid revisionId, [FromQuery] Guid teacherId,
-        HomeworkDomainService service)
+    private static HomeworkAnnotationViewResponse ToAnnotationView(HomeworkAnnotationModel annotation) => new()
     {
-        try
-        {
-            var revision = await service.GetAnnotationRevisionAsync(id, annotationId, revisionId, teacherId);
-            return HomeworkHttpResponse.Ok(ToRevisionView(revision));
-        }
-        catch (HomeworkValidationException ex)
-        {
-            return HomeworkHttpResponse.BadRequest(ex.ErrorCode, ex.Message);
-        }
-    }
-
-    private static async Task<IResult> RollbackAnnotationAsync(
-        Guid id, Guid annotationId, [FromBody] RollbackHomeworkAnnotationHttpRequest request,
-        HomeworkDomainService service)
-    {
-        try
-        {
-            var revision = await service.RollbackAnnotationAsync(
-                id, annotationId, request.TargetRevisionId, request.NewRevisionId,
-                request.TeacherId, request.BaseRevisionNumber);
-            return HomeworkHttpResponse.Ok(ToRevisionView(revision));
-        }
-        catch (HomeworkValidationException ex)
-        {
-            return HomeworkHttpResponse.BadRequest(ex.ErrorCode, ex.Message);
-        }
-    }
-
-    private static HomeworkAnnotationViewResponse ToAnnotationView(HomeworkAnnotationModel annotation)
-    {
-        var models = annotation.Revisions.OrderByDescending(x => x.RevisionNumber).ToList();
-        var current = models.FirstOrDefault(x => x.Id == annotation.CurrentRevisionId);
-        return new HomeworkAnnotationViewResponse
-        {
-            Id = annotation.Id,
-            SourceImagePath = annotation.SourceImagePath,
-            CurrentRevisionId = annotation.CurrentRevisionId,
-            CurrentRevisionNumber = annotation.CurrentRevisionNumber,
-            CurrentRenderedImagePath = current?.RenderedImagePath,
-            CurrentDocumentJson = current?.DocumentJson,
-            Revisions = models.Select(x => ToRevisionView(x, includeDocument: x.Id == annotation.CurrentRevisionId)).ToList()
-        };
-    }
-
-    private static HomeworkAnnotationRevisionViewResponse ToRevisionView(
-        HomeworkAnnotationRevisionModel revision, bool includeDocument = true) => new()
-    {
-        Id = revision.Id,
-        RevisionNumber = revision.RevisionNumber,
-        BaseRevisionId = revision.BaseRevisionId,
-        DocumentJson = includeDocument ? revision.DocumentJson : string.Empty,
-        RenderedImagePath = revision.RenderedImagePath,
-        ChangeKind = revision.ChangeKind,
-        CreatedAt = revision.CreatedAt
+        Id = annotation.Id,
+        SourceImagePath = annotation.SourceImagePath,
+        EditToken = annotation.EditToken,
+        DocumentJson = annotation.DocumentJson,
+        UpdatedAt = annotation.UpdatedAt
     };
 
     // GET /api/homework: list homework.
@@ -429,20 +376,10 @@ public class ReviewHomeworkHttpRequest
 
 public class SaveHomeworkAnnotationHttpRequest
 {
-    public Guid RevisionId { get; set; }
     public string SourceImagePath { get; set; } = string.Empty;
     public string DocumentJson { get; set; } = string.Empty;
     public Guid TeacherId { get; set; }
-    public int BaseRevisionNumber { get; set; }
-    public string ChangeKind { get; set; } = "save";
-}
-
-public class RollbackHomeworkAnnotationHttpRequest
-{
-    public Guid TargetRevisionId { get; set; }
-    public Guid NewRevisionId { get; set; }
-    public Guid TeacherId { get; set; }
-    public int BaseRevisionNumber { get; set; }
+    public Guid? BaseEditToken { get; set; }
 }
 
 public class LogHomeworkProcessHttpRequest
@@ -487,20 +424,7 @@ public class HomeworkAnnotationViewResponse
 {
     public Guid Id { get; set; }
     public string SourceImagePath { get; set; } = string.Empty;
-    public Guid? CurrentRevisionId { get; set; }
-    public int CurrentRevisionNumber { get; set; }
-    public string? CurrentRenderedImagePath { get; set; }
-    public string? CurrentDocumentJson { get; set; }
-    public List<HomeworkAnnotationRevisionViewResponse> Revisions { get; set; } = new();
-}
-
-public class HomeworkAnnotationRevisionViewResponse
-{
-    public Guid Id { get; set; }
-    public int RevisionNumber { get; set; }
-    public Guid? BaseRevisionId { get; set; }
+    public Guid EditToken { get; set; }
     public string DocumentJson { get; set; } = string.Empty;
-    public string? RenderedImagePath { get; set; }
-    public string ChangeKind { get; set; } = string.Empty;
-    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
 }

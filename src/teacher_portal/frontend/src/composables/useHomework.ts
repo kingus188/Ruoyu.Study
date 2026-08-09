@@ -78,24 +78,12 @@ export interface HomeworkListItem {
   } | null
 }
 
-export interface HomeworkAnnotationRevision {
-  id: string
-  revisionNumber: number
-  baseRevisionId?: string | null
-  documentJson: string
-  renderedImagePath?: string | null
-  changeKind: string
-  createdAt: string
-}
-
 export interface HomeworkAnnotation {
   id: string
   sourceImagePath: string
-  currentRevisionId?: string | null
-  currentRevisionNumber: number
-  currentRenderedImagePath?: string | null
-  currentDocumentJson?: string | null
-  revisions: HomeworkAnnotationRevision[]
+  editToken: string
+  documentJson: string
+  updatedAt: string
 }
 
 export interface HomeworkListResult {
@@ -340,45 +328,16 @@ export function useHomework() {
     id: string,
     sourceImagePath: string,
     documentJson: string,
-    baseRevisionNumber: number,
-    changeKind = 'save'
+    baseEditToken?: string
   ) => {
     const response = await apiFetch(`/api/homework/${id}/annotations`, {
       method: 'POST',
-      body: JSON.stringify({ sourceImagePath, documentJson, baseRevisionNumber, changeKind }),
+      body: JSON.stringify({ sourceImagePath, documentJson, baseEditToken }),
     })
     const result = await response.json()
     return response.ok && result.success
-      ? { success: true, data: result.data as HomeworkAnnotationRevision }
+      ? { success: true, data: result.data as HomeworkAnnotation }
       : { success: false, errorCode: result.errorCode, message: result.message || '保存批注失败' }
-  }
-
-  const fetchHomeworkAnnotationRevision = async (
-    id: string,
-    annotationId: string,
-    revisionId: string
-  ) => {
-    const response = await apiFetch(`/api/homework/${id}/annotations/${annotationId}/revisions/${revisionId}`)
-    const result = await response.json()
-    return response.ok && result.success
-      ? { success: true, data: result.data as HomeworkAnnotationRevision }
-      : { success: false, errorCode: result.errorCode, message: result.message || '获取批注版本失败' }
-  }
-
-  const rollbackHomeworkAnnotation = async (
-    id: string,
-    annotationId: string,
-    targetRevisionId: string,
-    baseRevisionNumber: number
-  ) => {
-    const response = await apiFetch(`/api/homework/${id}/annotations/${annotationId}/rollback`, {
-      method: 'POST',
-      body: JSON.stringify({ targetRevisionId, baseRevisionNumber }),
-    })
-    const result = await response.json()
-    return response.ok && result.success
-      ? { success: true, data: result.data as HomeworkAnnotationRevision }
-      : { success: false, errorCode: result.errorCode, message: result.message || '回退批注失败' }
   }
 
   /**
@@ -440,8 +399,6 @@ export function useHomework() {
     fetchHomeworkDetail,
     reviewHomework,
     saveHomeworkAnnotation,
-    fetchHomeworkAnnotationRevision,
-    rollbackHomeworkAnnotation,
     fetchStudentCalendar,
   }
 }

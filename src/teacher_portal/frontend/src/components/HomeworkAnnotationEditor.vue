@@ -105,7 +105,6 @@ import { useAuth } from '@/composables/useAuth'
 import {
   useHomework,
   type HomeworkAnnotation,
-  type HomeworkAnnotationRevision,
 } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
 import {
@@ -142,7 +141,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   navigate: [index: number]
-  saved: [value: { sourceImagePath: string; documentJson: string; revision: HomeworkAnnotationRevision }]
+  saved: [value: HomeworkAnnotation]
 }>()
 const { apiFetch } = useAuth()
 const { saveHomeworkAnnotation } = useHomework()
@@ -162,8 +161,7 @@ const drawingMark = ref<AnnotationMark | null>(null)
 const history = ref<AnnotationMark[][]>([[]])
 const historyIndex = ref(0)
 const batchId = ref(crypto.randomUUID())
-const pendingChangeKind = ref('save')
-const baseRevisionNumber = ref(0)
+const baseEditToken = ref<string | undefined>()
 const savedDocumentJson = ref('')
 const hasUnsavedChanges = ref(false)
 const zoom = ref(1)
@@ -204,7 +202,7 @@ const cloneMarks = (value: readonly AnnotationMark[]): AnnotationMark[] => value
   points: mark.points?.map(point => ({ ...point })),
 }))
 const parseDocument = (): AnnotationMark[] => {
-  return parseAnnotationDocument(props.annotation?.currentDocumentJson).marks
+  return parseAnnotationDocument(props.annotation?.documentJson).marks
 }
 
 const load = async () => {
@@ -215,12 +213,11 @@ const load = async () => {
     selectedMarkId.value = null
     selectionTransform.value = null
     batchId.value = crypto.randomUUID()
-    pendingChangeKind.value = 'save'
     resetViewport()
     marks.value = parseDocument()
     savedDocumentJson.value = serializeDocument()
     hasUnsavedChanges.value = false
-    baseRevisionNumber.value = props.annotation?.currentRevisionNumber ?? 0
+    baseEditToken.value = props.annotation?.editToken
     history.value = [cloneMarks(marks.value)]
     historyIndex.value = 0
     const response = await apiFetch(`/api/homework/${props.homeworkId}/annotation-source?sourceImagePath=${encodeURIComponent(props.sourceImagePath)}`)
@@ -459,7 +456,7 @@ const removeSelected = () => revertSelectedMark()
 const revertSelectedMark = () => {
   if (!selectedMarkId.value) return
   marks.value = marks.value.filter(mark => mark.id !== selectedMarkId.value)
-  pendingChangeKind.value = 'mark_revert'; commit(); redraw()
+  commit(); redraw()
 }
 
 const setZoom = (value: number, anchorX = 0, anchorY = 0) => {
@@ -575,14 +572,13 @@ const save = async () => {
     const documentJson = serializeDocument()
     const result = await saveHomeworkAnnotation(
       props.homeworkId, props.sourceImagePath, documentJson,
-      baseRevisionNumber.value, pendingChangeKind.value)
+      baseEditToken.value)
     if (!result.success || !result.data) throw new Error(result.message)
-    baseRevisionNumber.value = result.data.revisionNumber
+    baseEditToken.value = result.data.editToken
     savedDocumentJson.value = documentJson
     hasUnsavedChanges.value = false
-    pendingChangeKind.value = 'save'
     showToast('批注已保存', 'success')
-    emit('saved', { sourceImagePath: props.sourceImagePath, documentJson, revision: result.data })
+    emit('saved', result.data)
   } catch (error) { showToast(error instanceof Error ? error.message : '保存批注失败', 'warning') }
   finally { saving.value = false }
 }

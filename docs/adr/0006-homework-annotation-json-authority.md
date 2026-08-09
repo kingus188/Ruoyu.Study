@@ -1,8 +1,9 @@
 # ADR-0006: 作业批注以 JSON Revision 为权威数据
 
-- 状态：Accepted
+- 状态：Superseded by [ADR-0007](./0007-homework-annotation-current-document.md)
 - 日期：2026-08-09
 - 修订：取代 ADR-0005 第 7 条中的“每次保存生成批改渲染图”部分；学生原图转正与引用主责决定保持不变。
+- 后续修订：ADR-0007 保留“原图 + JSON”为权威数据的方向，但取消追加式 Revision、批阅次数和历史渲染图兼容字段。
 
 ## 背景
 

@@ -23,13 +23,6 @@ public class HomeworkImagesResult
     public string ErrorMessage { get; set; } = string.Empty;
 }
 
-public class HomeworkReviewImageResult
-{
-    public bool Success { get; set; }
-    public string ImagePath { get; set; } = string.Empty;
-    public string ErrorMessage { get; set; } = string.Empty;
-}
-
 public class HomeworkImageContentResult
 {
     public bool Success { get; set; }
@@ -236,8 +229,6 @@ public interface IStudentHttpClient
     Task<StageImageResult> StageImageAsync(byte[] imageData, string contentType, CancellationToken ct = default);
     Task<HomeworkImagesResult> PromoteHomeworkImagesAsync(string studentId, string homeworkId, List<string> partIds, CancellationToken ct = default);
     Task DeleteHomeworkImagesAsync(string studentId, string homeworkId, List<string> imagePaths, CancellationToken ct = default);
-    Task<HomeworkReviewImageResult> PromoteHomeworkReviewImageAsync(string studentId, string homeworkId, string revisionId, string partId, CancellationToken ct = default);
-    Task DeleteHomeworkReviewImageAsync(string studentId, string homeworkId, string imagePath, CancellationToken ct = default);
     Task<HomeworkImageContentResult> DownloadHomeworkImageAsync(string objectPath, CancellationToken ct = default);
     Task<UploadImagesResult> UploadImagesByPathsAsync(string studentId, List<string> stagingPaths, List<string>? clientHashes, string? comments, CancellationToken ct = default);
     Task<CheckImagesExistResult> CheckImagesExistAsync(string studentId, List<string> imageHashes, CancellationToken ct = default);
@@ -358,41 +349,6 @@ public class StudentHttpClient : IStudentHttpClient
         catch (HttpRequestException ex)
         {
             _logger.LogError(ex, "DeleteHomeworkImages compensation request failed");
-        }
-    }
-
-    public async Task<HomeworkReviewImageResult> PromoteHomeworkReviewImageAsync(
-        string studentId, string homeworkId, string revisionId, string partId, CancellationToken ct = default)
-    {
-        try
-        {
-            var body = new { studentId, homeworkId, revisionId, partId };
-            using var response = await _httpClient.PostAsJsonAsync("/api/oss/homework-review-images/promote", body, JsonOptions, ct);
-            var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<HomeworkReviewImageResult>>(JsonOptions, ct);
-            if (!response.IsSuccessStatusCode || envelope is null || !envelope.Success)
-                return new HomeworkReviewImageResult { Success = false, ErrorMessage = envelope?.Message ?? "Review image promotion failed" };
-            return envelope.Data ?? new HomeworkReviewImageResult { Success = false, ErrorMessage = "Empty response data" };
-        }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException)
-        {
-            _logger.LogError(ex, "Homework review image promotion failed");
-            return new HomeworkReviewImageResult { Success = false, ErrorMessage = ex.Message };
-        }
-    }
-
-    public async Task DeleteHomeworkReviewImageAsync(
-        string studentId, string homeworkId, string imagePath, CancellationToken ct = default)
-    {
-        try
-        {
-            using var response = await _httpClient.PostAsJsonAsync(
-                "/api/oss/homework-review-images/delete", new { studentId, homeworkId, imagePath }, JsonOptions, ct);
-            if (!response.IsSuccessStatusCode)
-                _logger.LogWarning("DeleteHomeworkReviewImage compensation failed with status {Status}", response.StatusCode);
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "DeleteHomeworkReviewImage compensation request failed");
         }
     }
 

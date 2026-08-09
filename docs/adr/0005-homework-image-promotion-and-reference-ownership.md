@@ -2,7 +2,7 @@
 
 - 状态：Accepted
 - 日期：2026-08-07
-- 后续修订：第 7 条中教师批改渲染图的保存决定已由 [ADR-0006](./0006-homework-annotation-json-authority.md) 取代；其他决定继续有效。
+- 后续修订：第 7 条中教师批改渲染图的保存决定先由 ADR-0006 取代，现行决定见 [ADR-0007](./0007-homework-annotation-current-document.md)；其他决定继续有效。
 
 ## 背景
 

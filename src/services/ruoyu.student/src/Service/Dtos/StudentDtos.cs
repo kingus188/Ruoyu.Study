@@ -260,27 +260,6 @@ public class HomeworkImagesResponse
     public List<string> ImagePaths { get; set; } = new();
 }
 
-public class PromoteHomeworkReviewImageRequest
-{
-    public string StudentId { get; set; } = string.Empty;
-    public string HomeworkId { get; set; } = string.Empty;
-    public string RevisionId { get; set; } = string.Empty;
-    public string PartId { get; set; } = string.Empty;
-}
-
-public class HomeworkReviewImageRequest
-{
-    public string StudentId { get; set; } = string.Empty;
-    public string HomeworkId { get; set; } = string.Empty;
-    public string ImagePath { get; set; } = string.Empty;
-}
-
-public class HomeworkReviewImageResponse
-{
-    public bool Success { get; set; }
-    public string ImagePath { get; set; } = string.Empty;
-}
-
 public class GetPresignedUrlRequest
 {
     public string ObjectPath { get; set; } = string.Empty;

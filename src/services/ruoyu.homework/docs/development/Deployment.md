@@ -9,7 +9,7 @@
 
 | 端口 | 协议 | 用途 |
 |------|------|------|
-| 5009（容器内固定） | HTTP | 作业服务唯一端口（Normal 9 + PeriodicCheckIn 5 HTTP 端点） |
+| 5009（容器内固定） | HTTP | 作业服务唯一 HTTP 端口 |
 | host 映射端口 | — | host 访问容器服务的映射端口（`start.sh` 的 `Port` 变量，`-p ${Port}:5009`） |
 
 > **HTTP 监听端口固定为 5009**：硬编码在 `Program.cs` 的 `ConfigureKestrel` 中，不通过配置键 `Endpoints:Http` 读取，启动脚本也不再注入 `Endpoints__Http` 环境变量。host 端口映射通过 `start.sh` 的 `Port` 变量控制。
@@ -60,6 +60,10 @@ Homework 服务使用 PostgreSQL 作为唯一数据库，连接串由 `SharedPos
 - 服务私有配置：`Database:Name=ruoyu_study_homework`
 
 本地开发的 `ConnectionStrings:Default` 仅保留无密码的 PostgreSQL dev 连接串作为 Consul 兜底。
+
+### 批注存储升级
+
+部署包含 ADR-0007 的版本时无需手工执行 SQL。Homework 启动初始化会先把旧 `homework_annotation_revision` 当前指针对应的 `document_json` 迁入 `homework_annotation`，填充 `edit_token` 和最近保存教师，再删除旧 Revision 表及 `current_revision_id/current_revision_number` 列。升级前仍应按常规流程备份 `ruoyu_study_homework`；应先确认 Homework 健康后再更新调用方。
 
 ## 启动脚本约束
 

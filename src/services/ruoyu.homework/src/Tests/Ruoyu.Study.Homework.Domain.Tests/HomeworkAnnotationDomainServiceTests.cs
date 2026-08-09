@@ -25,23 +25,22 @@ public class HomeworkAnnotationDomainServiceTests
     }
 
     [Fact]
-    public async Task SaveAnnotation_FirstRevision_PreservesSourceAndCreatesCurrentRevision()
+    public async Task SaveAnnotation_FirstSave_PreservesSourceAndStoresCurrentDocument()
     {
         var fixture = SetupHomework(HomeworkStatus.Submitted);
         _annotations.Setup(x => x.GetByHomeworkAndSourceAsync(fixture.HomeworkId, fixture.SourcePath))
             .ReturnsAsync((HomeworkAnnotationModel?)null);
-        var revisionId = Guid.NewGuid();
 
-        var result = await _service.SaveAnnotationRevisionAsync(
-            fixture.HomeworkId, revisionId, fixture.SourcePath, Document(), fixture.TeacherId, 0);
+        var result = await _service.SaveAnnotationAsync(
+            fixture.HomeworkId, fixture.SourcePath, Document(), fixture.TeacherId, null);
 
-        result.RevisionNumber.Should().Be(1);
-        result.Id.Should().Be(revisionId);
-        result.RenderedImagePath.Should().BeNull();
-        _annotations.Verify(x => x.AddAsync(It.Is<HomeworkAnnotationModel>(a =>
-            a.HomeworkId == fixture.HomeworkId && a.SourceImagePath == fixture.SourcePath)), Times.Once);
-        _annotations.Verify(x => x.AddRevisionAsync(It.Is<HomeworkAnnotationRevisionModel>(r =>
-            r.Id == revisionId && r.RevisionNumber == 1)), Times.Once);
+        result.DocumentJson.Should().Be(Document());
+        result.EditToken.Should().NotBeEmpty();
+        result.UpdatedBy.Should().Be(fixture.TeacherId);
+        _annotations.Verify(x => x.AddAsync(It.Is<HomeworkAnnotationModel>(annotation =>
+            annotation.HomeworkId == fixture.HomeworkId
+            && annotation.SourceImagePath == fixture.SourcePath
+            && annotation.DocumentJson == Document())), Times.Once);
         _details.Verify(x => x.UpdateAsync(It.IsAny<HomeworkDetailModel>()), Times.Never);
         _unitOfWork.Verify(x => x.SaveChangesAsync(), Times.Once);
     }
@@ -52,101 +51,96 @@ public class HomeworkAnnotationDomainServiceTests
         var fixture = SetupHomework(HomeworkStatus.Reviewed);
         _annotations.Setup(x => x.GetByHomeworkAndSourceAsync(fixture.HomeworkId, fixture.SourcePath))
             .ReturnsAsync((HomeworkAnnotationModel?)null);
-        var revisionId = Guid.NewGuid();
 
-        var result = await _service.SaveAnnotationRevisionAsync(
-            fixture.HomeworkId, revisionId, fixture.SourcePath, Document(), fixture.TeacherId, 0);
+        var result = await _service.SaveAnnotationAsync(
+            fixture.HomeworkId, fixture.SourcePath, Document(), fixture.TeacherId, null);
 
-        result.RevisionNumber.Should().Be(1);
+        result.DocumentJson.Should().Be(Document());
     }
 
     [Fact]
-    public async Task SaveAnnotation_MarkRevert_PersistsChangeKind()
+    public async Task SaveAnnotation_ExistingDocument_ReplacesCurrentDataWithoutCountingSaves()
     {
         var fixture = SetupHomework(HomeworkStatus.Submitted);
+        var currentToken = Guid.NewGuid();
         _annotations.Setup(x => x.GetByHomeworkAndSourceAsync(fixture.HomeworkId, fixture.SourcePath))
-            .ReturnsAsync((HomeworkAnnotationModel?)null);
-        var revisionId = Guid.NewGuid();
+            .ReturnsAsync(new HomeworkAnnotationModel
+            {
+                Id = Guid.NewGuid(),
+                HomeworkId = fixture.HomeworkId,
+                SourceImagePath = fixture.SourcePath,
+                EditToken = currentToken,
+                DocumentJson = "{\"version\":1,\"marks\":[]}"
+            });
+        _annotations.Setup(x => x.TryUpdateAsync(It.IsAny<HomeworkAnnotationModel>(), currentToken))
+            .ReturnsAsync(true);
 
-        var result = await _service.SaveAnnotationRevisionAsync(
-            fixture.HomeworkId, revisionId, fixture.SourcePath,
-            Document(), fixture.TeacherId, 0, "mark_revert");
+        var result = await _service.SaveAnnotationAsync(
+            fixture.HomeworkId, fixture.SourcePath, Document(), fixture.TeacherId, currentToken);
 
-        result.ChangeKind.Should().Be("mark_revert");
-        _annotations.Verify(x => x.AddRevisionAsync(It.Is<HomeworkAnnotationRevisionModel>(r =>
-            r.ChangeKind == "mark_revert")), Times.Once);
+        result.DocumentJson.Should().Be(Document());
+        result.EditToken.Should().NotBe(currentToken);
+        _annotations.Verify(x => x.TryUpdateAsync(It.Is<HomeworkAnnotationModel>(annotation =>
+            annotation.DocumentJson == Document() && annotation.UpdatedBy == fixture.TeacherId), currentToken), Times.Once);
+        _unitOfWork.Verify(x => x.SaveChangesAsync(), Times.Never);
     }
 
     [Fact]
-    public async Task SaveAnnotation_UnsupportedChangeKind_IsRejectedWithoutWriting()
-    {
-        var fixture = SetupHomework(HomeworkStatus.Submitted);
-        var revisionId = Guid.NewGuid();
-
-        var action = () => _service.SaveAnnotationRevisionAsync(
-            fixture.HomeworkId, revisionId, fixture.SourcePath,
-            Document(), fixture.TeacherId, 0, "unknown");
-
-        (await action.Should().ThrowAsync<HomeworkValidationException>())
-            .Which.ErrorCode.Should().Be("HOMEWORK_INVALID_ANNOTATION");
-        _annotations.Verify(x => x.AddRevisionAsync(It.IsAny<HomeworkAnnotationRevisionModel>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task SaveAnnotation_StaleBaseRevision_RejectsWithoutWriting()
+    public async Task SaveAnnotation_StaleEditToken_RejectsWithoutWriting()
     {
         var fixture = SetupHomework(HomeworkStatus.Submitted);
         _annotations.Setup(x => x.GetByHomeworkAndSourceAsync(fixture.HomeworkId, fixture.SourcePath))
             .ReturnsAsync(new HomeworkAnnotationModel
             {
-                Id = Guid.NewGuid(), HomeworkId = fixture.HomeworkId,
-                SourceImagePath = fixture.SourcePath, CurrentRevisionNumber = 3
+                Id = Guid.NewGuid(),
+                HomeworkId = fixture.HomeworkId,
+                SourceImagePath = fixture.SourcePath,
+                EditToken = Guid.NewGuid()
             });
-        var revisionId = Guid.NewGuid();
 
-        var action = () => _service.SaveAnnotationRevisionAsync(
-            fixture.HomeworkId, revisionId, fixture.SourcePath,
-            Document(), fixture.TeacherId, 2);
+        var action = () => _service.SaveAnnotationAsync(
+            fixture.HomeworkId, fixture.SourcePath, Document(), fixture.TeacherId, Guid.NewGuid());
 
         (await action.Should().ThrowAsync<HomeworkValidationException>())
             .Which.ErrorCode.Should().Be("HOMEWORK_ANNOTATION_CONFLICT");
-        _annotations.Verify(x => x.AddRevisionAsync(It.IsAny<HomeworkAnnotationRevisionModel>()), Times.Never);
+        _annotations.Verify(
+            x => x.TryUpdateAsync(It.IsAny<HomeworkAnnotationModel>(), It.IsAny<Guid>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task SaveAnnotation_ConcurrentUpdate_RejectsWhenTokenWasAlreadyConsumed()
+    {
+        var fixture = SetupHomework(HomeworkStatus.Submitted);
+        var currentToken = Guid.NewGuid();
+        _annotations.Setup(x => x.GetByHomeworkAndSourceAsync(fixture.HomeworkId, fixture.SourcePath))
+            .ReturnsAsync(new HomeworkAnnotationModel
+            {
+                Id = Guid.NewGuid(),
+                HomeworkId = fixture.HomeworkId,
+                SourceImagePath = fixture.SourcePath,
+                EditToken = currentToken
+            });
+        _annotations.Setup(x => x.TryUpdateAsync(It.IsAny<HomeworkAnnotationModel>(), currentToken))
+            .ReturnsAsync(false);
+
+        var action = () => _service.SaveAnnotationAsync(
+            fixture.HomeworkId, fixture.SourcePath, Document(), fixture.TeacherId, currentToken);
+
+        (await action.Should().ThrowAsync<HomeworkValidationException>())
+            .Which.ErrorCode.Should().Be("HOMEWORK_ANNOTATION_CONFLICT");
     }
 
     [Fact]
     public async Task SaveAnnotation_SourceImageOutsideSubmission_IsRejected()
     {
         var fixture = SetupHomework(HomeworkStatus.Submitted);
-        var revisionId = Guid.NewGuid();
 
-        var action = () => _service.SaveAnnotationRevisionAsync(
-            fixture.HomeworkId, revisionId, "uploads/homework/other.jpg",
-            Document(), fixture.TeacherId, 0);
+        var action = () => _service.SaveAnnotationAsync(
+            fixture.HomeworkId, "uploads/homework/other.jpg",
+            Document(), fixture.TeacherId, null);
 
         (await action.Should().ThrowAsync<HomeworkValidationException>())
             .Which.ErrorCode.Should().Be("HOMEWORK_INVALID_IMAGE_PATH");
-    }
-
-    [Fact]
-    public async Task GetAnnotationRevision_RevisionBelongsToAnotherAnnotation_IsRejected()
-    {
-        var fixture = SetupHomework(HomeworkStatus.Submitted);
-        var annotationId = Guid.NewGuid();
-        var revisionId = Guid.NewGuid();
-        _annotations.Setup(x => x.GetByIdAsync(annotationId)).ReturnsAsync(new HomeworkAnnotationModel
-        {
-            Id = annotationId, HomeworkId = fixture.HomeworkId, SourceImagePath = fixture.SourcePath
-        });
-        _annotations.Setup(x => x.GetRevisionAsync(revisionId)).ReturnsAsync(new HomeworkAnnotationRevisionModel
-        {
-            Id = revisionId, AnnotationId = Guid.NewGuid(), DocumentJson = Document()
-        });
-
-        var action = () => _service.GetAnnotationRevisionAsync(
-            fixture.HomeworkId, annotationId, revisionId, fixture.TeacherId);
-
-        (await action.Should().ThrowAsync<HomeworkValidationException>())
-            .Which.ErrorCode.Should().Be("HOMEWORK_ANNOTATION_NOT_FOUND");
     }
 
     private Fixture SetupHomework(HomeworkStatus status)
@@ -157,16 +151,23 @@ public class HomeworkAnnotationDomainServiceTests
         var sourcePath = $"uploads/homework/{homeworkId:D}/{studentId:D}/source.jpg";
         _homeworks.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(new HomeworkModel
         {
-            Id = homeworkId, StudentId = studentId.ToString(), TeacherId = teacherId,
-            HomeworkType = HomeworkTypeConstants.Normal, Status = (int)status
+            Id = homeworkId,
+            StudentId = studentId.ToString(),
+            TeacherId = teacherId,
+            HomeworkType = HomeworkTypeConstants.Normal,
+            Status = (int)status
         });
         _details.Setup(x => x.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync(new HomeworkDetailModel
         {
-            Id = Guid.NewGuid(), HomeworkId = homeworkId, ImagePaths = new List<string> { sourcePath }
+            Id = Guid.NewGuid(),
+            HomeworkId = homeworkId,
+            ImagePaths = new List<string> { sourcePath }
         });
         return new Fixture(homeworkId, teacherId, studentId, sourcePath);
     }
 
-    private static string Document() => "{\"version\":1,\"marks\":[{\"id\":\"m1\",\"batchId\":\"b1\",\"type\":\"check\"}]}";
+    private static string Document()
+        => "{\"version\":1,\"marks\":[{\"id\":\"m1\",\"batchId\":\"b1\",\"type\":\"check\"}]}";
+
     private sealed record Fixture(Guid HomeworkId, Guid TeacherId, Guid StudentId, string SourcePath);
 }

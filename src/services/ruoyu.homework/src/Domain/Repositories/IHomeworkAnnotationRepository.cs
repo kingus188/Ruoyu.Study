@@ -6,9 +6,6 @@ public interface IHomeworkAnnotationRepository
 {
     Task<List<HomeworkAnnotationModel>> GetByHomeworkIdAsync(Guid homeworkId);
     Task<HomeworkAnnotationModel?> GetByHomeworkAndSourceAsync(Guid homeworkId, string sourceImagePath);
-    Task<HomeworkAnnotationModel?> GetByIdAsync(Guid id);
-    Task<HomeworkAnnotationRevisionModel?> GetRevisionAsync(Guid revisionId);
     Task AddAsync(HomeworkAnnotationModel annotation);
-    Task AddRevisionAsync(HomeworkAnnotationRevisionModel revision);
-    Task UpdateAsync(HomeworkAnnotationModel annotation);
+    Task<bool> TryUpdateAsync(HomeworkAnnotationModel annotation, Guid expectedEditToken);
 }
