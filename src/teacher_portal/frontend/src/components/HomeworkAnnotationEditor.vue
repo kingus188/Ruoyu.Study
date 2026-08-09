@@ -149,7 +149,10 @@ const recoverableGroups = computed(() => {
   return [...groups.entries()].map(([batchId, groupMarks]) => ({ batchId, marks: groupMarks }))
 })
 
-const cloneMarks = (value: AnnotationMark[]) => structuredClone(value)
+const cloneMarks = (value: readonly AnnotationMark[]): AnnotationMark[] => value.map(mark => ({
+  ...mark,
+  points: mark.points?.map(point => ({ ...point })),
+}))
 const parseDocument = (): AnnotationMark[] => {
   if (!props.annotation?.currentDocumentJson) return []
   try {
@@ -161,15 +164,15 @@ const parseDocument = (): AnnotationMark[] => {
 const load = async () => {
   if (!props.visible || !props.homeworkId || !props.sourceImagePath) return
   loading.value = true
-  selectedMarkId.value = null
-  batchId.value = crypto.randomUUID()
-  pendingChangeKind.value = 'save'
-  recoveryRevisionNumber.value = null
-  recoveryMarks.value = []
-  marks.value = parseDocument()
-  history.value = [cloneMarks(marks.value)]
-  historyIndex.value = 0
   try {
+    selectedMarkId.value = null
+    batchId.value = crypto.randomUUID()
+    pendingChangeKind.value = 'save'
+    recoveryRevisionNumber.value = null
+    recoveryMarks.value = []
+    marks.value = parseDocument()
+    history.value = [cloneMarks(marks.value)]
+    historyIndex.value = 0
     const response = await apiFetch(`/api/homework/${props.homeworkId}/annotation-source?sourceImagePath=${encodeURIComponent(props.sourceImagePath)}`)
     if (!response.ok) throw new Error('load failed')
     const blob = await response.blob()
