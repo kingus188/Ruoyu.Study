@@ -48,6 +48,7 @@
       :visible="showAnnotationEditor"
       :homework-id="homeworkId ?? ''"
       :source-image-path="annotationSourcePath"
+      :thumbnail-url="buildImageUrl(annotationSourcePath, 'medium')"
       :annotation="annotationFor(annotationSourcePath)"
       @close="showAnnotationEditor = false"
       @saved="handleAnnotationSaved"

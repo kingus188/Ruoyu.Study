@@ -15,62 +15,36 @@
         </button>
         <label>颜色 <input v-model="color" type="color" /></label>
         <label>粗细 <input v-model.number="lineWidth" type="range" min="2" max="16" /></label>
+        <div class="zoom-controls">
+          <button :disabled="zoom <= minZoom" title="缩小" @click="zoomOut">−</button>
+          <button class="zoom-level" title="恢复适应窗口" @click="resetViewport">{{ Math.round(zoom * 100) }}%</button>
+          <button :disabled="zoom >= maxZoom" title="放大" @click="zoomIn">＋</button>
+        </div>
         <button :disabled="historyIndex <= 0" @click="undo">撤销</button>
-        <button :disabled="historyIndex >= history.length - 1" @click="redo">重做</button>
-        <button :disabled="!selectedMarkId" @click="removeSelected">删除所选</button>
-        <button class="save" :disabled="saving || loading" @click="save">{{ saving ? '保存中…' : '保存新版本' }}</button>
-      </div>
-      <div v-if="selectedMark" class="selection-bar">
-        <span>已选择：{{ markLabel(selectedMark) }} · 本批次共 {{ selectedBatchMarks.length }} 个标记</span>
-        <button @click="revertSelectedMark">撤回此标记</button>
-        <button @click="revertSelectedBatch">撤回本批次</button>
+        <button :disabled="!selectedMarkId" @click="removeSelected">删除</button>
+        <button class="save" :disabled="saving || loading" @click="save">{{ saving ? '保存中…' : '保存' }}</button>
       </div>
 
       <main class="editor-main">
-        <div class="canvas-shell" ref="shellRef">
-          <div v-if="loading" class="loading">正在加载原图…</div>
+        <div ref="shellRef" class="canvas-shell" @wheel.prevent="handleWheel">
+          <div v-if="loading" class="loading-preview">
+            <img v-if="thumbnailUrl" :src="thumbnailUrl" alt="学生作业缩略图" />
+            <div class="loading-mask">
+              <span class="loading-spinner" />
+              <span>正在加载原图…</span>
+            </div>
+          </div>
           <canvas
             v-show="!loading"
             ref="canvasRef"
+            :class="{ panning: tool === 'pan', dragging: panning }"
+            :style="canvasStyle"
             @pointerdown="pointerDown"
             @pointermove="pointerMove"
             @pointerup="pointerUp"
             @pointercancel="pointerUp"
           />
         </div>
-        <aside class="history-panel">
-          <h3>版本历史</h3>
-          <p v-if="!annotation?.revisions.length" class="muted">尚未保存批注</p>
-          <div
-            v-for="revision in annotation?.revisions ?? []"
-            :key="revision.id"
-            class="revision"
-          >
-            <span>第 {{ revision.revisionNumber }} 版</span>
-            <small>{{ formatTime(revision.createdAt) }} · {{ changeKindLabel(revision.changeKind) }}</small>
-            <em v-if="revision.id === annotation?.currentRevisionId">当前</em>
-            <div v-else class="revision-actions">
-              <button :disabled="rollingBack" @click="rollback(revision.id)">整体回退</button>
-              <button :disabled="loadingRecovery" @click="inspectRevision(revision.id, revision.revisionNumber)">选择性恢复</button>
-            </div>
-          </div>
-
-          <section v-if="recoveryRevisionNumber" class="recovery-panel">
-            <h4>从第 {{ recoveryRevisionNumber }} 版恢复</h4>
-            <p v-if="recoverableGroups.length === 0" class="muted">该版本没有当前已撤回的标记。</p>
-            <div v-for="(group, groupIndex) in recoverableGroups" :key="group.batchId" class="recovery-group">
-              <div>
-                <strong>批次 {{ groupIndex + 1 }}</strong>
-                <small>{{ group.marks.length }} 个可恢复标记</small>
-                <button @click="restoreBatch(group.marks)">恢复整批</button>
-              </div>
-              <button v-for="mark in group.marks" :key="mark.id" class="restore-mark" @click="restoreMark(mark)">
-                恢复{{ markLabel(mark) }}
-              </button>
-            </div>
-          </section>
-          <p class="tip">撤回或恢复会先更新当前画布；点击“保存新版本”后持久化。历史版本和学生原图始终保留。</p>
-        </aside>
       </main>
     </div>
   </Teleport>
@@ -82,7 +56,7 @@ import { useAuth } from '@/composables/useAuth'
 import { useHomework, type HomeworkAnnotation } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
 
-type Tool = 'select' | 'pen' | 'check' | 'text'
+type Tool = 'select' | 'pen' | 'check' | 'text' | 'pan'
 type Point = { x: number; y: number }
 interface AnnotationMark {
   id: string
@@ -104,11 +78,12 @@ const props = defineProps<{
   visible: boolean
   homeworkId: string
   sourceImagePath: string
+  thumbnailUrl?: string
   annotation?: HomeworkAnnotation | null
 }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
 const { apiFetch } = useAuth()
-const { saveHomeworkAnnotation, rollbackHomeworkAnnotation, fetchHomeworkAnnotationRevision } = useHomework()
+const { saveHomeworkAnnotation } = useHomework()
 const { showToast } = useToast()
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const shellRef = ref<HTMLElement | null>(null)
@@ -116,7 +91,6 @@ const image = ref<HTMLImageElement | null>(null)
 const imageObjectUrl = ref<string | null>(null)
 const loading = ref(false)
 const saving = ref(false)
-const rollingBack = ref(false)
 const tool = ref<Tool>('pen')
 const color = ref('#dc2626')
 const lineWidth = ref(5)
@@ -127,27 +101,23 @@ const history = ref<AnnotationMark[][]>([[]])
 const historyIndex = ref(0)
 const batchId = ref(crypto.randomUUID())
 const pendingChangeKind = ref('save')
-const recoveryRevisionNumber = ref<number | null>(null)
-const recoveryMarks = ref<AnnotationMark[]>([])
-const loadingRecovery = ref(false)
+const zoom = ref(1)
+const panX = ref(0)
+const panY = ref(0)
+const panning = ref(false)
+const panStart = ref({ x: 0, y: 0, translateX: 0, translateY: 0 })
+const minZoom = .5
+const maxZoom = 5
+const zoomStep = .25
 const tools: { value: Tool; label: string }[] = [
   { value: 'select', label: '选择' }, { value: 'pen', label: '画笔' },
   { value: 'check', label: '打勾' }, { value: 'text', label: '文字' },
+  { value: 'pan', label: '拖动' },
 ]
-const selectedMark = computed(() => marks.value.find(mark => mark.id === selectedMarkId.value) ?? null)
-const selectedBatchMarks = computed(() => selectedMark.value
-  ? marks.value.filter(mark => mark.batchId === selectedMark.value!.batchId)
-  : [])
-const recoverableGroups = computed(() => {
-  const currentIds = new Set(marks.value.map(mark => mark.id))
-  const groups = new Map<string, AnnotationMark[]>()
-  for (const mark of recoveryMarks.value.filter(mark => !currentIds.has(mark.id))) {
-    const key = mark.batchId || `legacy-${mark.id}`
-    const group = groups.get(key) ?? []
-    group.push(mark); groups.set(key, group)
-  }
-  return [...groups.entries()].map(([batchId, groupMarks]) => ({ batchId, marks: groupMarks }))
-})
+const canvasStyle = computed(() => ({
+  transform: `translate(${panX.value}px, ${panY.value}px) scale(${zoom.value})`,
+  transition: panning.value ? 'none' : 'transform 0.2s var(--ease-out-quart)',
+}))
 
 const cloneMarks = (value: readonly AnnotationMark[]): AnnotationMark[] => value.map(mark => ({
   ...mark,
@@ -168,8 +138,7 @@ const load = async () => {
     selectedMarkId.value = null
     batchId.value = crypto.randomUUID()
     pendingChangeKind.value = 'save'
-    recoveryRevisionNumber.value = null
-    recoveryMarks.value = []
+    resetViewport()
     marks.value = parseDocument()
     history.value = [cloneMarks(marks.value)]
     historyIndex.value = 0
@@ -240,8 +209,13 @@ const normalizedPoint = (event: PointerEvent): Point => {
   return { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height }
 }
 const pointerDown = (event: PointerEvent) => {
-  const point = normalizedPoint(event)
   canvasRef.value?.setPointerCapture(event.pointerId)
+  if (tool.value === 'pan') {
+    panning.value = true
+    panStart.value = { x: event.clientX, y: event.clientY, translateX: panX.value, translateY: panY.value }
+    return
+  }
+  const point = normalizedPoint(event)
   if (tool.value === 'select') { selectedMarkId.value = hitTest(point)?.id ?? null; redraw(); return }
   if (tool.value === 'pen') {
     drawingMark.value = {
@@ -262,10 +236,20 @@ const pointerDown = (event: PointerEvent) => {
   redraw()
 }
 const pointerMove = (event: PointerEvent) => {
+  if (panning.value) {
+    panX.value = panStart.value.translateX + event.clientX - panStart.value.x
+    panY.value = panStart.value.translateY + event.clientY - panStart.value.y
+    return
+  }
   if (!drawingMark.value?.points) return
   drawingMark.value.points.push(normalizedPoint(event)); redraw()
 }
-const pointerUp = () => {
+const pointerUp = (event: PointerEvent) => {
+  if (panning.value) {
+    panning.value = false
+    canvasRef.value?.releasePointerCapture(event.pointerId)
+    return
+  }
   if (!drawingMark.value) return
   if ((drawingMark.value.points?.length ?? 0) > 1) marks.value.push(drawingMark.value)
   drawingMark.value = null; commit(); redraw()
@@ -276,18 +260,32 @@ const commit = () => {
   history.value.push(cloneMarks(marks.value)); historyIndex.value++; selectedMarkId.value = null
 }
 const undo = () => { if (historyIndex.value > 0) { historyIndex.value--; marks.value = cloneMarks(history.value[historyIndex.value]); redraw() } }
-const redo = () => { if (historyIndex.value < history.value.length - 1) { historyIndex.value++; marks.value = cloneMarks(history.value[historyIndex.value]); redraw() } }
 const removeSelected = () => revertSelectedMark()
 const revertSelectedMark = () => {
   if (!selectedMarkId.value) return
   marks.value = marks.value.filter(mark => mark.id !== selectedMarkId.value)
   pendingChangeKind.value = 'mark_revert'; commit(); redraw()
 }
-const revertSelectedBatch = () => {
-  if (!selectedMark.value) return
-  const targetBatchId = selectedMark.value.batchId
-  marks.value = marks.value.filter(mark => mark.batchId !== targetBatchId)
-  pendingChangeKind.value = 'batch_revert'; commit(); redraw()
+
+const setZoom = (value: number, anchorX = 0, anchorY = 0) => {
+  const nextZoom = Math.min(maxZoom, Math.max(minZoom, value))
+  if (nextZoom === zoom.value) return
+  const ratio = nextZoom / zoom.value
+  panX.value = anchorX - (anchorX - panX.value) * ratio
+  panY.value = anchorY - (anchorY - panY.value) * ratio
+  zoom.value = nextZoom
+  if (zoom.value <= 1) { panX.value = 0; panY.value = 0 }
+}
+const zoomIn = () => setZoom(zoom.value + zoomStep)
+const zoomOut = () => setZoom(zoom.value - zoomStep)
+const resetViewport = () => { zoom.value = 1; panX.value = 0; panY.value = 0; panning.value = false }
+const handleWheel = (event: WheelEvent) => {
+  const shell = shellRef.value
+  if (!shell || loading.value) return
+  const rect = shell.getBoundingClientRect()
+  const anchorX = event.clientX - rect.left - rect.width / 2
+  const anchorY = event.clientY - rect.top - rect.height / 2
+  setZoom(zoom.value + (event.deltaY > 0 ? -zoomStep : zoomStep), anchorX, anchorY)
 }
 
 const bounds = (mark: AnnotationMark) => {
@@ -321,47 +319,10 @@ const save = async () => {
       props.homeworkId, props.sourceImagePath, documentJson,
       props.annotation?.currentRevisionNumber ?? 0, blob, pendingChangeKind.value)
     if (!result.success) throw new Error(result.message)
-    showToast('批注已保存为新版本', 'success'); emit('saved')
+    showToast('批注已保存', 'success'); emit('saved')
   } catch (error) { showToast(error instanceof Error ? error.message : '保存批注失败', 'warning') }
   finally { saving.value = false }
 }
-const rollback = async (revisionId: string) => {
-  if (!props.annotation || rollingBack.value || !window.confirm('确定回退到这个版本吗？原有历史仍会保留。')) return
-  rollingBack.value = true
-  const result = await rollbackHomeworkAnnotation(props.homeworkId, props.annotation.id, revisionId, props.annotation.currentRevisionNumber)
-  rollingBack.value = false
-  if (!result.success) { showToast(result.message || '回退失败', 'warning'); return }
-  showToast('已回退并生成新的历史记录', 'success'); emit('saved')
-}
-const inspectRevision = async (revisionId: string, revisionNumber: number) => {
-  if (!props.annotation || loadingRecovery.value) return
-  loadingRecovery.value = true
-  const result = await fetchHomeworkAnnotationRevision(props.homeworkId, props.annotation.id, revisionId)
-  loadingRecovery.value = false
-  if (!result.success || !result.data) { showToast(result.message || '获取历史批注失败', 'warning'); return }
-  try {
-    const document = JSON.parse(result.data.documentJson) as AnnotationDocument
-    recoveryMarks.value = Array.isArray(document.marks) ? document.marks : []
-    recoveryRevisionNumber.value = revisionNumber
-  } catch { showToast('历史批注数据格式无效', 'warning') }
-}
-const restoreMark = (mark: AnnotationMark) => {
-  if (marks.value.some(current => current.id === mark.id)) return
-  marks.value.push(cloneMarks([mark])[0]); pendingChangeKind.value = 'mark_restore'; commit(); redraw()
-}
-const restoreBatch = (batchMarks: AnnotationMark[]) => {
-  const currentIds = new Set(marks.value.map(mark => mark.id))
-  const missing = batchMarks.filter(mark => !currentIds.has(mark.id))
-  if (!missing.length) return
-  marks.value.push(...cloneMarks(missing)); pendingChangeKind.value = 'batch_restore'; commit(); redraw()
-}
-const markLabel = (mark: AnnotationMark) => mark.type === 'pen' ? '笔迹' : mark.type === 'check' ? '勾号' : `文字“${(mark.text ?? '').slice(0, 12)}”`
-const changeKindLabel = (value: string) => ({
-  save: '保存', rollback: '整体回退', mark_revert: '撤回标记', batch_revert: '撤回批次',
-  mark_restore: '恢复标记', batch_restore: '恢复批次',
-}[value] ?? value)
-const formatTime = (value: string) => new Date(value).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
-
 watch(() => [props.visible, props.sourceImagePath, props.annotation?.currentRevisionId], load, { immediate: true })
 window.addEventListener('resize', resizeCanvas)
 onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (imageObjectUrl.value) URL.revokeObjectURL(imageObjectUrl.value) })
@@ -373,9 +334,15 @@ onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (
 .editor-header { justify-content: space-between; }.editor-header div { display: flex; flex-direction: column; gap: 2px; }.editor-header span { color: #94a3b8; font-size: 12px; }
 button { border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); padding: 8px 11px; background: rgba(255,255,255,.08); color: white; cursor: pointer; } button:hover:not(:disabled), button.active { background: #334155; } button:disabled { opacity: .4; cursor: not-allowed; }
 .toolbar { flex-wrap: wrap; }.toolbar label { display: flex; align-items: center; gap: 5px; font-size: 13px; color: #cbd5e1; }.toolbar input[type=color] { width: 30px; height: 28px; border: 0; padding: 0; background: transparent; }.toolbar .save { margin-left: auto; background: #2563eb; }
-.selection-bar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: #1e3a5f; border-bottom: 1px solid rgba(255,255,255,.12); font-size: 13px; }.selection-bar span { margin-right: auto; }
-.editor-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 240px; }.canvas-shell { min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: auto; padding: 12px; }.canvas-shell canvas { max-width: 100%; box-shadow: 0 12px 40px rgba(0,0,0,.45); touch-action: none; cursor: crosshair; }.loading { color: #cbd5e1; }
-.history-panel { overflow: auto; padding: 14px; background: #111827; border-left: 1px solid rgba(255,255,255,.12); }.history-panel h3 { margin: 0 0 12px; }.revision { position: relative; width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin-bottom: 8px; padding: 9px; border: 1px solid rgba(255,255,255,.14); border-radius: var(--radius-sm); background: rgba(255,255,255,.05); }.revision small { color: #94a3b8; }.revision em { position: absolute; right: 8px; top: 8px; color: #93c5fd; font-size: 11px; font-style: normal; }.revision-actions { display: flex; gap: 5px; margin-top: 5px; }.revision-actions button { padding: 5px 7px; font-size: 11px; }.muted,.tip { color: #94a3b8; font-size: 12px; line-height: 1.6; }
-.recovery-panel { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.12); }.recovery-panel h4 { margin: 0 0 9px; }.recovery-group { margin-bottom: 9px; padding: 8px; border-radius: var(--radius-sm); background: rgba(37,99,235,.12); }.recovery-group > div { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }.recovery-group small { color: #94a3b8; }.recovery-group button { padding: 5px 7px; font-size: 11px; }.restore-mark { margin: 6px 5px 0 0; }
-@media (max-width: 760px) { .editor-main { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }.history-panel { max-height: 160px; border-left: 0; border-top: 1px solid rgba(255,255,255,.12); }.toolbar .save { margin-left: 0; } }
+.zoom-controls { display: flex; align-items: center; gap: 4px; }.zoom-controls button { min-width: 34px; padding: 8px; }.zoom-controls .zoom-level { min-width: 58px; font-variant-numeric: tabular-nums; }
+.editor-main { flex: 1; min-height: 0; display: flex; }
+.canvas-shell { position: relative; min-width: 0; min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 12px; }
+.canvas-shell canvas { flex: none; box-shadow: 0 12px 40px rgba(0,0,0,.45); touch-action: none; cursor: crosshair; transform-origin: center; will-change: transform; }
+.canvas-shell canvas.panning { cursor: grab; }.canvas-shell canvas.dragging { cursor: grabbing; }
+.loading-preview { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.loading-preview img { max-width: 100%; max-height: 100%; object-fit: contain; filter: blur(3px) brightness(.68); box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+.loading-mask { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #e2e8f0; font-size: 13px; background: rgba(15,23,42,.18); pointer-events: none; }
+.loading-spinner { width: 36px; height: 36px; border: 3px solid rgba(255,255,255,.2); border-top-color: rgba(255,255,255,.9); border-radius: 50%; animation: annotationSpin .8s var(--ease-in-out-quart) infinite; }
+@keyframes annotationSpin { to { transform: rotate(360deg); } }
+@media (max-width: 760px) { .toolbar .save { margin-left: 0; } }
 </style>
