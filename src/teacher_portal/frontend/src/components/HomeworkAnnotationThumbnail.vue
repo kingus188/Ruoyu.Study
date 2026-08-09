@@ -1,0 +1,79 @@
+<template>
+  <button ref="containerRef" type="button" class="homework-thumbnail" :aria-label="alt">
+    <img ref="imageRef" :src="imageUrl" :alt="alt" draggable="false" @load="redraw" />
+    <canvas ref="canvasRef" aria-hidden="true" />
+  </button>
+</template>
+
+<script setup lang="ts">
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { drawAnnotationMark, parseAnnotationDocument } from '@/utils/homeworkAnnotation'
+
+const props = withDefaults(defineProps<{
+  imageUrl: string
+  documentJson?: string | null
+  alt?: string
+}>(), {
+  documentJson: null,
+  alt: '学生作业',
+})
+
+const containerRef = ref<HTMLElement | null>(null)
+const imageRef = ref<HTMLImageElement | null>(null)
+const canvasRef = ref<HTMLCanvasElement | null>(null)
+let resizeObserver: ResizeObserver | null = null
+
+const redraw = () => {
+  const container = containerRef.value
+  const image = imageRef.value
+  const canvas = canvasRef.value
+  if (!container || !image || !canvas || !image.complete || !image.naturalWidth) return
+
+  const width = Math.max(1, container.clientWidth)
+  const height = Math.max(1, container.clientHeight)
+  const pixelRatio = Math.min(2, window.devicePixelRatio || 1)
+  canvas.width = Math.round(width * pixelRatio)
+  canvas.height = Math.round(height * pixelRatio)
+
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
+  ctx.clearRect(0, 0, width, height)
+  ctx.beginPath()
+  ctx.rect(0, 0, width, height)
+  ctx.clip()
+
+  const coverScale = Math.max(width / image.naturalWidth, height / image.naturalHeight)
+  const renderedWidth = image.naturalWidth * coverScale
+  const renderedHeight = image.naturalHeight * coverScale
+  const offsetX = (width - renderedWidth) / 2
+  const offsetY = (height - renderedHeight) / 2
+  const document = parseAnnotationDocument(props.documentJson)
+  document.marks.forEach(mark => drawAnnotationMark(ctx, mark, renderedWidth, renderedHeight, {
+    offsetX,
+    offsetY,
+    minimumLineWidth: 1.5,
+    minimumFontSize: 10,
+  }))
+}
+
+watch(() => props.documentJson, () => nextTick(redraw))
+watch(() => props.imageUrl, () => nextTick(redraw))
+
+onMounted(() => {
+  resizeObserver = new ResizeObserver(redraw)
+  if (containerRef.value) resizeObserver.observe(containerRef.value)
+  redraw()
+})
+
+onBeforeUnmount(() => resizeObserver?.disconnect())
+</script>
+
+<style scoped>
+.homework-thumbnail { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-sm); background: var(--color-surface); cursor: pointer; transition: transform 0.2s var(--ease-out-quart); }
+.homework-thumbnail:hover { transform: scale(1.03); }
+.homework-thumbnail:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.homework-thumbnail img, .homework-thumbnail canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.homework-thumbnail img { object-fit: cover; }
+.homework-thumbnail canvas { pointer-events: none; }
+</style>

@@ -83,7 +83,7 @@ export interface HomeworkAnnotationRevision {
   revisionNumber: number
   baseRevisionId?: string | null
   documentJson: string
-  renderedImagePath: string
+  renderedImagePath?: string | null
   changeKind: string
   createdAt: string
 }
@@ -341,16 +341,12 @@ export function useHomework() {
     sourceImagePath: string,
     documentJson: string,
     baseRevisionNumber: number,
-    image: Blob,
     changeKind = 'save'
   ) => {
-    const body = new FormData()
-    body.append('file', image, 'review.jpg')
-    body.append('sourceImagePath', sourceImagePath)
-    body.append('documentJson', documentJson)
-    body.append('baseRevisionNumber', String(baseRevisionNumber))
-    body.append('changeKind', changeKind)
-    const response = await apiFetch(`/api/homework/${id}/annotations`, { method: 'POST', body })
+    const response = await apiFetch(`/api/homework/${id}/annotations`, {
+      method: 'POST',
+      body: JSON.stringify({ sourceImagePath, documentJson, baseRevisionNumber, changeKind }),
+    })
     const result = await response.json()
     return response.ok && result.success
       ? { success: true, data: result.data as HomeworkAnnotationRevision }

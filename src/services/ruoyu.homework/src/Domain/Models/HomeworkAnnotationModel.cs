@@ -19,7 +19,7 @@ public class HomeworkAnnotationRevisionModel
     public int RevisionNumber { get; set; }
     public Guid? BaseRevisionId { get; set; }
     public string DocumentJson { get; set; } = "{\"version\":1,\"marks\":[]}";
-    public string RenderedImagePath { get; set; } = string.Empty;
+    public string? RenderedImagePath { get; set; }
     public Guid TeacherId { get; set; }
     public string ChangeKind { get; set; } = "save";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

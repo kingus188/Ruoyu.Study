@@ -65,6 +65,10 @@ public static class DatabaseInitializer
             "IX_homework_teacher_type_created",
             "homework",
             "teacher_id, homework_type, created_at DESC");
+        await EnsureColumnAsync(
+            context, logger, "homework_annotation_revision", "rendered_image_path", "TEXT NULL");
+        await MakeColumnNullableAsync(
+            context, logger, "homework_annotation_revision", "rendered_image_path");
     }
 
     private static async Task EnsureColumnAsync(
@@ -148,6 +152,26 @@ public static class DatabaseInitializer
             cmd.CommandText = $"CREATE INDEX IF NOT EXISTS {indexName} ON {tableName} ({columns})";
             await cmd.ExecuteNonQueryAsync();
             logger.LogInformation("Ensured index {Index} on {Table}", indexName, tableName);
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync();
+        }
+    }
+
+    private static async Task MakeColumnNullableAsync(
+        HomeworkDbContext context,
+        Microsoft.Extensions.Logging.ILogger logger,
+        string tableName,
+        string columnName)
+    {
+        await context.Database.OpenConnectionAsync();
+        try
+        {
+            await using var cmd = context.Database.GetDbConnection().CreateCommand();
+            cmd.CommandText = $"ALTER TABLE {tableName} ALTER COLUMN {columnName} DROP NOT NULL";
+            await cmd.ExecuteNonQueryAsync();
+            logger.LogInformation("Ensured column {Column} on {Table} is nullable", columnName, tableName);
         }
         finally
         {
@@ -277,7 +301,7 @@ public static class DatabaseInitializer
                     revision_number integer NOT NULL,
                     base_revision_id uuid NULL,
                     document_json jsonb NOT NULL,
-                    rendered_image_path text NOT NULL,
+                    rendered_image_path text NULL,
                     teacher_id uuid NOT NULL,
                     change_kind varchar(20) NOT NULL DEFAULT 'save',
                     created_at timestamp with time zone NOT NULL,

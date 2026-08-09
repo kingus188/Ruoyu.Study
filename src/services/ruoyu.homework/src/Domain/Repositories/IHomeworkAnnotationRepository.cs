@@ -11,5 +11,4 @@ public interface IHomeworkAnnotationRepository
     Task AddAsync(HomeworkAnnotationModel annotation);
     Task AddRevisionAsync(HomeworkAnnotationRevisionModel revision);
     Task UpdateAsync(HomeworkAnnotationModel annotation);
-    Task<List<string>> GetRenderedImageReferencesAsync();
 }

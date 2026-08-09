@@ -48,8 +48,4 @@ public class HomeworkAnnotationRepository : IHomeworkAnnotationRepository
         entity.CurrentRevisionNumber = annotation.CurrentRevisionNumber;
         entity.UpdatedAt = annotation.UpdatedAt;
     }
-
-    public Task<List<string>> GetRenderedImageReferencesAsync()
-        => _dbContext.HomeworkAnnotationRevisions.AsNoTracking()
-            .Select(x => x.RenderedImagePath).Distinct().ToListAsync();
 }

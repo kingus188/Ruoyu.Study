@@ -130,8 +130,8 @@ public static partial class NormalHttpEndpoints
         try
         {
             var revision = await service.SaveAnnotationRevisionAsync(
-                id, request.RevisionId, request.SourceImagePath, request.RenderedImagePath,
-                request.DocumentJson, request.TeacherId, request.BaseRevisionNumber, request.ChangeKind);
+                id, request.RevisionId, request.SourceImagePath, request.DocumentJson,
+                request.TeacherId, request.BaseRevisionNumber, request.ChangeKind);
             return HomeworkHttpResponse.Ok(ToRevisionView(revision));
         }
         catch (HomeworkValidationException ex)
@@ -431,7 +431,6 @@ public class SaveHomeworkAnnotationHttpRequest
 {
     public Guid RevisionId { get; set; }
     public string SourceImagePath { get; set; } = string.Empty;
-    public string RenderedImagePath { get; set; } = string.Empty;
     public string DocumentJson { get; set; } = string.Empty;
     public Guid TeacherId { get; set; }
     public int BaseRevisionNumber { get; set; }
@@ -501,7 +500,7 @@ public class HomeworkAnnotationRevisionViewResponse
     public int RevisionNumber { get; set; }
     public Guid? BaseRevisionId { get; set; }
     public string DocumentJson { get; set; } = string.Empty;
-    public string RenderedImagePath { get; set; } = string.Empty;
+    public string? RenderedImagePath { get; set; }
     public string ChangeKind { get; set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; set; }
 }

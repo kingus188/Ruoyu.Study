@@ -33,11 +33,11 @@ public class HomeworkAnnotationDomainServiceTests
         var revisionId = Guid.NewGuid();
 
         var result = await _service.SaveAnnotationRevisionAsync(
-            fixture.HomeworkId, revisionId, fixture.SourcePath,
-            RenderedPath(fixture, revisionId), Document(), fixture.TeacherId, 0);
+            fixture.HomeworkId, revisionId, fixture.SourcePath, Document(), fixture.TeacherId, 0);
 
         result.RevisionNumber.Should().Be(1);
         result.Id.Should().Be(revisionId);
+        result.RenderedImagePath.Should().BeNull();
         _annotations.Verify(x => x.AddAsync(It.Is<HomeworkAnnotationModel>(a =>
             a.HomeworkId == fixture.HomeworkId && a.SourceImagePath == fixture.SourcePath)), Times.Once);
         _annotations.Verify(x => x.AddRevisionAsync(It.Is<HomeworkAnnotationRevisionModel>(r =>
@@ -55,8 +55,7 @@ public class HomeworkAnnotationDomainServiceTests
         var revisionId = Guid.NewGuid();
 
         var result = await _service.SaveAnnotationRevisionAsync(
-            fixture.HomeworkId, revisionId, fixture.SourcePath,
-            RenderedPath(fixture, revisionId), Document(), fixture.TeacherId, 0);
+            fixture.HomeworkId, revisionId, fixture.SourcePath, Document(), fixture.TeacherId, 0);
 
         result.RevisionNumber.Should().Be(1);
     }
@@ -71,7 +70,7 @@ public class HomeworkAnnotationDomainServiceTests
 
         var result = await _service.SaveAnnotationRevisionAsync(
             fixture.HomeworkId, revisionId, fixture.SourcePath,
-            RenderedPath(fixture, revisionId), Document(), fixture.TeacherId, 0, "mark_revert");
+            Document(), fixture.TeacherId, 0, "mark_revert");
 
         result.ChangeKind.Should().Be("mark_revert");
         _annotations.Verify(x => x.AddRevisionAsync(It.Is<HomeworkAnnotationRevisionModel>(r =>
@@ -86,7 +85,7 @@ public class HomeworkAnnotationDomainServiceTests
 
         var action = () => _service.SaveAnnotationRevisionAsync(
             fixture.HomeworkId, revisionId, fixture.SourcePath,
-            RenderedPath(fixture, revisionId), Document(), fixture.TeacherId, 0, "unknown");
+            Document(), fixture.TeacherId, 0, "unknown");
 
         (await action.Should().ThrowAsync<HomeworkValidationException>())
             .Which.ErrorCode.Should().Be("HOMEWORK_INVALID_ANNOTATION");
@@ -107,7 +106,7 @@ public class HomeworkAnnotationDomainServiceTests
 
         var action = () => _service.SaveAnnotationRevisionAsync(
             fixture.HomeworkId, revisionId, fixture.SourcePath,
-            RenderedPath(fixture, revisionId), Document(), fixture.TeacherId, 2);
+            Document(), fixture.TeacherId, 2);
 
         (await action.Should().ThrowAsync<HomeworkValidationException>())
             .Which.ErrorCode.Should().Be("HOMEWORK_ANNOTATION_CONFLICT");
@@ -122,7 +121,7 @@ public class HomeworkAnnotationDomainServiceTests
 
         var action = () => _service.SaveAnnotationRevisionAsync(
             fixture.HomeworkId, revisionId, "uploads/homework/other.jpg",
-            RenderedPath(fixture, revisionId), Document(), fixture.TeacherId, 0);
+            Document(), fixture.TeacherId, 0);
 
         (await action.Should().ThrowAsync<HomeworkValidationException>())
             .Which.ErrorCode.Should().Be("HOMEWORK_INVALID_IMAGE_PATH");
@@ -168,8 +167,6 @@ public class HomeworkAnnotationDomainServiceTests
         return new Fixture(homeworkId, teacherId, studentId, sourcePath);
     }
 
-    private static string RenderedPath(Fixture fixture, Guid revisionId)
-        => $"uploads/homework/{fixture.HomeworkId:D}/{fixture.StudentId:D}/reviews/{revisionId:D}.jpg";
     private static string Document() => "{\"version\":1,\"marks\":[{\"id\":\"m1\",\"batchId\":\"b1\",\"type\":\"check\"}]}";
     private sealed record Fixture(Guid HomeworkId, Guid TeacherId, Guid StudentId, string SourcePath);
 }

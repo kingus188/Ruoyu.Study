@@ -10,7 +10,6 @@
 |------|------|------|------|
 | StudentLearningGrpcService.GetPresignedUrl | 出 | gRPC | 获取非 mistakes/ 路径图片预签名 URL |
 | MistakeGrpcService.GetPresignedUrl | 出 | gRPC | 获取 mistakes/ 路径图片预签名 URL |
-| Student HTTP Stage/Promote Review Image | 出 | HTTP | 暂存并转正教师批改渲染图 |
 
 ## 失败语义
 
@@ -27,4 +26,4 @@
 - Teacher Portal 的 Nginx 不维护 `/oss/` location，也不需要配置 SeaweedFS 上游地址
 - 缩略图由后端服务在 GetPresignedUrl 中通过 size 参数处理
 - 批注编辑器读取原图时由 Teacher BFF 校验作业归属并同源返回图片字节，避免预签名重定向导致浏览器 Canvas 被跨域污染。
-- 批改渲染图只能转正到 `uploads/homework/{homeworkId}/{studentId}/reviews/{revisionId}.jpg`；Homework 元数据写入失败时 BFF 调用受限删除接口补偿。
+- 批注保存只提交 JSON，不再生成或上传批改渲染图。Teacher BFF 仍通过 Student HTTP 读取经作业归属校验的学生原图，供浏览器 Canvas 渲染。

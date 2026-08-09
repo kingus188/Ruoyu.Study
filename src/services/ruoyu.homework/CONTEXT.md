@@ -24,6 +24,8 @@ _Avoid_: Rendered Review Image、Review Comment
 一张 Submission 原图在某次保存后的完整批注状态；历史 Revision 只追加、不覆盖。
 _Avoid_: Student Submission、Image Upload Record
 
+Annotation Revision 的 `document_json` 是批注权威数据。前端显示时将其叠加到 Submission 原图；合成图片若存在，只能作为可重建的派生缓存。
+
 **Periodic Check-In**:
 要求 Student 在一个时间窗口内重复提交的 Homework 类型。
 _Avoid_: Independent Check-In Task、Habit Context

@@ -9,11 +9,12 @@
           <button class="icon-button" :disabled="!selectedMarkId" title="删除所选批注" aria-label="删除所选批注" @click="removeSelected">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg>
           </button>
-          <button class="icon-button save" :class="{ saving }" :disabled="saving || loading" :title="saving ? '保存中' : '保存'" :aria-label="saving ? '保存中' : '保存'" @click="save">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12l2 2v14H5V4Zm3 0v6h8V4M8 20v-7h8v7" /></svg>
+          <button class="icon-button save" :class="{ saving }" :disabled="saving || loading || !hasUnsavedChanges" :title="saveButtonLabel" :aria-label="saveButtonLabel" @click="save">
+            <span v-if="saving" class="button-spinner" aria-hidden="true" />
+            <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12l2 2v14H5V4Zm3 0v6h8V4M8 20v-7h8v7" /></svg>
           </button>
         </div>
-        <button class="icon-button close" title="关闭" aria-label="关闭" @click="emit('close')">
+        <button class="icon-button close" :disabled="saving" title="关闭" aria-label="关闭" @click="requestClose">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>
       </header>
@@ -74,6 +75,15 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V5h5M5 7a8 8 0 1 1-1 8" /></svg>
             </button>
           </div>
+          <div v-if="imageCount > 1" class="image-navigation" role="group" aria-label="切换作业图片" @pointerdown.stop @pointermove.stop @pointerup.stop>
+            <button class="navigation-button" :disabled="loading || saving" title="上一张" aria-label="上一张" @click="navigateBy(-1)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+            </button>
+            <span class="navigation-counter">{{ imageIndex + 1 }} / {{ imageCount }}</span>
+            <button class="navigation-button" :disabled="loading || saving" title="下一张" aria-label="下一张" @click="navigateBy(1)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+            </button>
+          </div>
           <div
             v-show="!loading"
             class="image-surface"
@@ -92,28 +102,23 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
-import { useHomework, type HomeworkAnnotation } from '@/composables/useHomework'
+import {
+  useHomework,
+  type HomeworkAnnotation,
+  type HomeworkAnnotationRevision,
+} from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
+import {
+  drawAnnotationMark,
+  parseAnnotationDocument,
+  type AnnotationDocument,
+  type AnnotationMark,
+  type AnnotationPoint as Point,
+} from '@/utils/homeworkAnnotation'
 
 type Tool = 'select' | 'pen' | 'check' | 'text' | 'pan'
-type Point = { x: number; y: number }
 type ResizeHandle = 'nw' | 'ne' | 'se' | 'sw'
 type MarkBounds = { x: number; y: number; w: number; h: number }
-interface AnnotationMark {
-  id: string
-  batchId: string
-  type: 'pen' | 'check' | 'text'
-  color: string
-  width: number
-  points?: Point[]
-  x?: number
-  y?: number
-  size?: number
-  text?: string
-  fontSize?: number
-  createdAt?: string
-}
-interface AnnotationDocument { version: 1; marks: AnnotationMark[] }
 interface SelectionTransform {
   pointerId: number
   markId: string
@@ -131,8 +136,14 @@ const props = defineProps<{
   sourceImagePath: string
   thumbnailUrl?: string
   annotation?: HomeworkAnnotation | null
+  imageIndex: number
+  imageCount: number
 }>()
-const emit = defineEmits<{ close: []; saved: [] }>()
+const emit = defineEmits<{
+  close: []
+  navigate: [index: number]
+  saved: [value: { sourceImagePath: string; documentJson: string; revision: HomeworkAnnotationRevision }]
+}>()
 const { apiFetch } = useAuth()
 const { saveHomeworkAnnotation } = useHomework()
 const { showToast } = useToast()
@@ -152,6 +163,9 @@ const history = ref<AnnotationMark[][]>([[]])
 const historyIndex = ref(0)
 const batchId = ref(crypto.randomUUID())
 const pendingChangeKind = ref('save')
+const baseRevisionNumber = ref(0)
+const savedDocumentJson = ref('')
+const hasUnsavedChanges = ref(false)
 const zoom = ref(1)
 const panX = ref(0)
 const panY = ref(0)
@@ -172,6 +186,8 @@ const surfaceStyle = computed(() => ({
   transform: `translate(${panX.value}px, ${panY.value}px) scale(${zoom.value})`,
   transition: panning.value || pinching.value ? 'none' : 'transform 0.2s var(--ease-out-quart)',
 }))
+const serializeDocument = () => JSON.stringify({ version: 1, marks: marks.value } satisfies AnnotationDocument)
+const saveButtonLabel = computed(() => saving.value ? '保存中' : hasUnsavedChanges.value ? '保存' : '没有未保存的修改')
 
 const activateTool = (value: Tool) => {
   tool.value = value
@@ -188,11 +204,7 @@ const cloneMarks = (value: readonly AnnotationMark[]): AnnotationMark[] => value
   points: mark.points?.map(point => ({ ...point })),
 }))
 const parseDocument = (): AnnotationMark[] => {
-  if (!props.annotation?.currentDocumentJson) return []
-  try {
-    const data = JSON.parse(props.annotation.currentDocumentJson) as AnnotationDocument
-    return Array.isArray(data.marks) ? data.marks : []
-  } catch { return [] }
+  return parseAnnotationDocument(props.annotation?.currentDocumentJson).marks
 }
 
 const load = async () => {
@@ -206,6 +218,9 @@ const load = async () => {
     pendingChangeKind.value = 'save'
     resetViewport()
     marks.value = parseDocument()
+    savedDocumentJson.value = serializeDocument()
+    hasUnsavedChanges.value = false
+    baseRevisionNumber.value = props.annotation?.currentRevisionNumber ?? 0
     history.value = [cloneMarks(marks.value)]
     historyIndex.value = 0
     const response = await apiFetch(`/api/homework/${props.homeworkId}/annotation-source?sourceImagePath=${encodeURIComponent(props.sourceImagePath)}`)
@@ -251,33 +266,23 @@ const render = (canvas: HTMLCanvasElement, source?: HTMLImageElement) => {
 
 const drawMark = (ctx: CanvasRenderingContext2D, mark: AnnotationMark, width: number, height: number, selected: boolean) => {
   const pixelRatio = width / Math.max(1, surfaceWidth.value)
+  drawAnnotationMark(ctx, mark, width, height, {
+    minimumLineWidth: 2 * pixelRatio,
+    minimumFontSize: 14 * pixelRatio,
+  })
+  if (!selected) return
+
   ctx.save()
-  ctx.strokeStyle = mark.color
-  ctx.fillStyle = mark.color
-  ctx.lineWidth = Math.max(2 * pixelRatio, mark.width * width)
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round'
-  if (mark.type === 'pen' && mark.points?.length) {
-    ctx.beginPath(); ctx.moveTo(mark.points[0].x * width, mark.points[0].y * height)
-    mark.points.slice(1).forEach(p => ctx.lineTo(p.x * width, p.y * height)); ctx.stroke()
-  } else if (mark.type === 'check') {
-    const x = (mark.x ?? 0) * width, y = (mark.y ?? 0) * height, size = (mark.size ?? .07) * width
-    ctx.beginPath(); ctx.moveTo(x - size * .45, y); ctx.lineTo(x - size * .1, y + size * .38); ctx.lineTo(x + size * .55, y - size * .45); ctx.stroke()
-  } else if (mark.type === 'text') {
-    ctx.font = `600 ${Math.max(14 * pixelRatio, (mark.fontSize ?? .035) * width)}px sans-serif`
-    ctx.textBaseline = 'top'; ctx.fillText(mark.text ?? '', (mark.x ?? 0) * width, (mark.y ?? 0) * height)
-  }
-  if (selected) {
-    const box = selectionBounds(mark)
-    ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2 * pixelRatio; ctx.setLineDash([6 * pixelRatio, 4 * pixelRatio])
-    ctx.strokeRect(box.x * width, box.y * height, box.w * width, box.h * height)
-    ctx.setLineDash([])
-    const handleSize = 9 * pixelRatio
-    ctx.fillStyle = '#f8fafc'
-    ctx.strokeStyle = '#2563eb'
-    for (const corner of Object.values(handlePoints(box))) {
-      ctx.fillRect(corner.x * width - handleSize / 2, corner.y * height - handleSize / 2, handleSize, handleSize)
-      ctx.strokeRect(corner.x * width - handleSize / 2, corner.y * height - handleSize / 2, handleSize, handleSize)
-    }
+  const box = selectionBounds(mark)
+  ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2 * pixelRatio; ctx.setLineDash([6 * pixelRatio, 4 * pixelRatio])
+  ctx.strokeRect(box.x * width, box.y * height, box.w * width, box.h * height)
+  ctx.setLineDash([])
+  const handleSize = 9 * pixelRatio
+  ctx.fillStyle = '#f8fafc'
+  ctx.strokeStyle = '#2563eb'
+  for (const corner of Object.values(handlePoints(box))) {
+    ctx.fillRect(corner.x * width - handleSize / 2, corner.y * height - handleSize / 2, handleSize, handleSize)
+    ctx.strokeRect(corner.x * width - handleSize / 2, corner.y * height - handleSize / 2, handleSize, handleSize)
   }
   ctx.restore()
 }
@@ -439,9 +444,17 @@ const redraw = () => { if (canvasRef.value) render(canvasRef.value) }
 const commit = (preserveSelection = false) => {
   history.value = history.value.slice(0, historyIndex.value + 1)
   history.value.push(cloneMarks(marks.value)); historyIndex.value++
+  hasUnsavedChanges.value = true
   if (!preserveSelection) selectedMarkId.value = null
 }
-const undo = () => { if (historyIndex.value > 0) { historyIndex.value--; marks.value = cloneMarks(history.value[historyIndex.value]); selectedMarkId.value = null; redraw() } }
+const undo = () => {
+  if (historyIndex.value <= 0) return
+  historyIndex.value--
+  marks.value = cloneMarks(history.value[historyIndex.value])
+  hasUnsavedChanges.value = serializeDocument() !== savedDocumentJson.value
+  selectedMarkId.value = null
+  redraw()
+}
 const removeSelected = () => revertSelectedMark()
 const revertSelectedMark = () => {
   if (!selectedMarkId.value) return
@@ -553,32 +566,35 @@ const resizeMark = (transform: SelectionTransform, point: Point): AnnotationMark
   return resized
 }
 
-const exportImage = async (): Promise<Blob> => {
-  const source = image.value!
-  const scale = Math.min(1, 4096 / Math.max(source.naturalWidth, source.naturalHeight))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(source.naturalWidth * scale); canvas.height = Math.round(source.naturalHeight * scale)
-  const previousSelection = selectedMarkId.value
-  selectedMarkId.value = null
-  render(canvas, source)
-  selectedMarkId.value = previousSelection
-  return await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('export failed')), 'image/jpeg', .92))
-}
 const save = async () => {
-  if (saving.value) return
+  if (saving.value || !hasUnsavedChanges.value) return
   saving.value = true
   try {
-    const blob = await exportImage()
-    const documentJson = JSON.stringify({ version: 1, marks: marks.value } satisfies AnnotationDocument)
+    await nextTick()
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+    const documentJson = serializeDocument()
     const result = await saveHomeworkAnnotation(
       props.homeworkId, props.sourceImagePath, documentJson,
-      props.annotation?.currentRevisionNumber ?? 0, blob, pendingChangeKind.value)
-    if (!result.success) throw new Error(result.message)
-    showToast('批注已保存', 'success'); emit('saved')
+      baseRevisionNumber.value, pendingChangeKind.value)
+    if (!result.success || !result.data) throw new Error(result.message)
+    baseRevisionNumber.value = result.data.revisionNumber
+    savedDocumentJson.value = documentJson
+    hasUnsavedChanges.value = false
+    pendingChangeKind.value = 'save'
+    showToast('批注已保存', 'success')
+    emit('saved', { sourceImagePath: props.sourceImagePath, documentJson, revision: result.data })
   } catch (error) { showToast(error instanceof Error ? error.message : '保存批注失败', 'warning') }
   finally { saving.value = false }
 }
-watch(() => [props.visible, props.sourceImagePath, props.annotation?.currentRevisionId], load, { immediate: true })
+const confirmDiscardChanges = () => !hasUnsavedChanges.value || window.confirm('当前图片有未保存的批注，继续操作将丢失这些修改。')
+const navigateBy = (offset: number) => {
+  if (loading.value || saving.value || props.imageCount <= 1 || !confirmDiscardChanges()) return
+  emit('navigate', (props.imageIndex + offset + props.imageCount) % props.imageCount)
+}
+const requestClose = () => {
+  if (!saving.value && confirmDiscardChanges()) emit('close')
+}
+watch(() => [props.visible, props.sourceImagePath], load, { immediate: true })
 window.addEventListener('resize', resizeCanvas)
 onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (imageObjectUrl.value) URL.revokeObjectURL(imageObjectUrl.value) })
 </script>
@@ -592,17 +608,19 @@ onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (
 .toolbar-divider { width: 1px; height: 26px; flex: none; background: rgba(255,255,255,.14); }
 .icon-button, .viewport-button { width: 38px; height: 38px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); color: white; cursor: pointer; transition: background 0.2s var(--ease-out-quart), opacity 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart); }
 .icon-button:hover:not(:disabled), .viewport-button:hover:not(:disabled) { background: #334155; }.icon-button.active { border-color: #93c5fd; background: #2563eb; color: #fff; box-shadow: 0 0 0 2px rgba(96,165,250,.38); }.icon-button:active:not(:disabled), .viewport-button:active:not(:disabled) { transform: scale(.95); }.icon-button:disabled, .viewport-button:disabled { opacity: .35; cursor: not-allowed; }
-.icon-button svg, .viewport-button svg, .width-control svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-button svg, .viewport-button svg, .navigation-button svg, .width-control svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .text-tool { font: 600 19px/1 Inter, sans-serif; }.close { width: 36px; height: 36px; }
 .color-control { position: relative; width: 38px; height: 38px; flex: none; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); overflow: hidden; cursor: pointer; }
 .color-control input { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
 .color-control input::-webkit-color-swatch-wrapper { padding: 0; }.color-control input::-webkit-color-swatch { border: 0; border-radius: 5px; }.color-control input::-moz-color-swatch { border: 0; border-radius: 5px; }
 .width-control { height: 38px; display: flex; align-items: center; gap: 7px; padding: 0 8px; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); color: #cbd5e1; }.width-control svg { width: 17px; }.width-control input { width: 82px; accent-color: #ef4444; cursor: pointer; }
-.save.saving { opacity: .65; }
+.save.saving { opacity: .75; }.button-spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: annotationSpin .7s linear infinite; }
 .editor-main { flex: 1; min-height: 0; display: flex; }
 .canvas-shell { position: relative; min-width: 0; min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 12px; touch-action: none; }
 .viewport-controls { position: absolute; top: 12px; right: 12px; z-index: 3; display: flex; gap: 6px; padding: 6px; border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius-md); background: rgba(15,23,42,.68); box-shadow: var(--shadow-elevated); backdrop-filter: blur(10px); }
 .viewport-button { width: 38px; height: 38px; border-color: transparent; background: rgba(255,255,255,.08); }
+.image-navigation { position: absolute; bottom: 16px; left: 50%; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 7px 12px; border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius-full); background: rgba(15,23,42,.72); box-shadow: var(--shadow-elevated); backdrop-filter: blur(10px); transform: translateX(-50%); }
+.navigation-button { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.1); color: white; cursor: pointer; }.navigation-button:hover:not(:disabled) { background: rgba(255,255,255,.22); }.navigation-button:disabled { opacity: .35; cursor: not-allowed; }.navigation-counter { min-width: 44px; color: #e2e8f0; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
 .image-surface { position: relative; flex: none; transform-origin: center; box-shadow: 0 12px 40px rgba(0,0,0,.45); will-change: transform; }
 .image-surface img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; image-rendering: auto; }
 .image-surface canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }

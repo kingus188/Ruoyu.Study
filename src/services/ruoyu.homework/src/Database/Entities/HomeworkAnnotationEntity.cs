@@ -38,7 +38,7 @@ public class HomeworkAnnotationRevisionEntity
     [Column("document_json", TypeName = "jsonb")]
     public string DocumentJson { get; set; } = "{}";
     [Column("rendered_image_path")]
-    public string RenderedImagePath { get; set; } = string.Empty;
+    public string? RenderedImagePath { get; set; }
     [Column("teacher_id")]
     public Guid TeacherId { get; set; }
     [Column("change_kind")]

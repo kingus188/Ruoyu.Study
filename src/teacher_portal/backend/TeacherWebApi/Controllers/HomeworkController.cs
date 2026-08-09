@@ -179,57 +179,38 @@ public class HomeworkController : ControllerBase
     }
 
     [HttpPost("{id:guid}/annotations")]
-    [RequestSizeLimit(20 * 1024 * 1024)]
-    public async Task<IActionResult> SaveAnnotation(
-        Guid id,
-        [FromForm] IFormFile file,
-        [FromForm] string sourceImagePath,
-        [FromForm] string documentJson,
-        [FromForm] int baseRevisionNumber,
-        [FromForm] string? changeKind,
-        CancellationToken ct)
+    [RequestSizeLimit(2 * 1024 * 1024)]
+    public async Task<IActionResult> SaveAnnotation(Guid id, CancellationToken ct)
     {
         var teacherId = ResolveAuthorizedTeacherId();
         if (teacherId == null) return Forbidden("当前账号不具备教师权限");
-        if (file == null || file.Length == 0 || file.Length > 15 * 1024 * 1024)
-            return BadRequestResult("HOMEWORK_INVALID_ANNOTATION", "批改图片为空或超过15MB");
-        if (!string.Equals(file.ContentType, "image/jpeg", StringComparison.OrdinalIgnoreCase))
-            return BadRequestResult("HOMEWORK_INVALID_ANNOTATION", "批改图片必须为 JPEG 格式");
+        var parsed = await ParseBodyAsync(ct, new[]
+        {
+            new HomeworkJsonParser.FieldDefinition("sourceImagePath", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("documentJson", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("baseRevisionNumber", HomeworkJsonParser.FieldType.Int),
+            new HomeworkJsonParser.FieldDefinition("changeKind", HomeworkJsonParser.FieldType.String),
+        });
+        if (!parsed.IsValid || parsed.Normalized == null)
+            return BadRequestResult("HOMEWORK_INVALID_REQUEST", "请求体格式无效或存在冲突字段");
+
+        var sourceImagePath = GetString(parsed.Normalized, "sourceImagePath") ?? string.Empty;
+        var documentJson = GetString(parsed.Normalized, "documentJson") ?? string.Empty;
+        var baseRevisionNumber = GetInt(parsed.Normalized, "baseRevisionNumber");
+        var changeKind = GetString(parsed.Normalized, "changeKind");
 
         var ownedHomework = await GetOwnedHomeworkAsync(id, teacherId.Value, ct);
         if (ownedHomework == null) return Forbidden("该作业不属于当前教师");
-        var studentId = ownedHomework["studentId"]?.GetValue<string>();
         var imagePaths = ownedHomework["detail"]?["imagePaths"] as JsonArray;
-        if (string.IsNullOrWhiteSpace(studentId)
-            || imagePaths == null
+        if (imagePaths == null
             || !imagePaths.Any(node => string.Equals(node?.GetValue<string>(), sourceImagePath, StringComparison.Ordinal)))
             return BadRequestResult("HOMEWORK_INVALID_IMAGE_PATH", "批注原图不属于该作业");
 
-        byte[] imageData;
-        await using (var stream = file.OpenReadStream())
-        using (var memory = new MemoryStream())
-        {
-            await stream.CopyToAsync(memory, ct);
-            imageData = memory.ToArray();
-        }
-        var staged = await _studentClient.StageImageAsync(imageData, "image/jpeg", ct);
-        if (!staged.Success)
-            return BadRequestResult("HOMEWORK_REVIEW_IMAGE_UPLOAD_FAILED", "批改图片上传失败");
-        var parts = staged.StagingPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length < 3)
-            return BadRequestResult("HOMEWORK_REVIEW_IMAGE_UPLOAD_FAILED", "批改图片暂存路径无效");
-
         var revisionId = Guid.NewGuid();
-        var promoted = await _studentClient.PromoteHomeworkReviewImageAsync(
-            studentId, id.ToString(), revisionId.ToString(), parts[2], ct);
-        if (!promoted.Success)
-            return BadRequestResult("HOMEWORK_REVIEW_IMAGE_UPLOAD_FAILED", "批改图片转正失败");
-
         var outbound = new JsonObject
         {
             ["revisionId"] = revisionId.ToString(),
             ["sourceImagePath"] = sourceImagePath,
-            ["renderedImagePath"] = promoted.ImagePath,
             ["documentJson"] = documentJson,
             ["teacherId"] = teacherId.Value.ToString(),
             ["baseRevisionNumber"] = baseRevisionNumber,
@@ -237,8 +218,6 @@ public class HomeworkController : ControllerBase
         };
         var response = await _proxy.ForwardWithPathAsync(
             "POST", $"api/homework/{id}/annotations", HomeworkJsonParser.ToJsonContent(outbound), ct);
-        if (!response.IsSuccessStatusCode)
-            await _studentClient.DeleteHomeworkReviewImageAsync(studentId, id.ToString(), promoted.ImagePath, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 

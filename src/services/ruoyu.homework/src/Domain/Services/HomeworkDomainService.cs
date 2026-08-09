@@ -84,7 +84,6 @@ public class HomeworkDomainService
         Guid homeworkId,
         Guid revisionId,
         string sourceImagePath,
-        string renderedImagePath,
         string documentJson,
         Guid teacherId,
         int baseRevisionNumber,
@@ -108,11 +107,6 @@ public class HomeworkDomainService
         var normalizedSource = sourceImagePath.Trim();
         if (!detail.ImagePaths.Contains(normalizedSource, StringComparer.Ordinal))
             throw new HomeworkValidationException("HOMEWORK_INVALID_IMAGE_PATH", "批注原图不属于该作业");
-        if (!Guid.TryParse(homework.StudentId, out var studentId) || studentId == Guid.Empty)
-            throw new HomeworkValidationException("HOMEWORK_VALIDATION_ERROR", "作业学生标识无效");
-        var expectedRenderedPath = $"uploads/homework/{homeworkId:D}/{studentId:D}/reviews/{revisionId:D}.jpg";
-        if (!string.Equals(renderedImagePath, expectedRenderedPath, StringComparison.Ordinal))
-            throw new HomeworkValidationException("HOMEWORK_INVALID_IMAGE_PATH", "批改图片路径无效");
         ValidateAnnotationDocument(documentJson);
         var normalizedChangeKind = NormalizeAnnotationChangeKind(changeKind);
 
@@ -144,7 +138,7 @@ public class HomeworkDomainService
             RevisionNumber = annotation.CurrentRevisionNumber + 1,
             BaseRevisionId = annotation.CurrentRevisionId,
             DocumentJson = documentJson,
-            RenderedImagePath = renderedImagePath,
+            RenderedImagePath = null,
             TeacherId = teacherId,
             ChangeKind = normalizedChangeKind,
             CreatedAt = now
@@ -205,7 +199,7 @@ public class HomeworkDomainService
             RevisionNumber = annotation.CurrentRevisionNumber + 1,
             BaseRevisionId = annotation.CurrentRevisionId,
             DocumentJson = target.DocumentJson,
-            RenderedImagePath = target.RenderedImagePath,
+            RenderedImagePath = null,
             TeacherId = teacherId,
             ChangeKind = "rollback",
             CreatedAt = now

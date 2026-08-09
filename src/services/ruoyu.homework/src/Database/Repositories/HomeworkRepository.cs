@@ -283,8 +283,10 @@ public class HomeworkRepository : IHomeworkRepository
             .AsNoTracking()
             .Where(revision => _dbContext.HomeworkAnnotations
                 .Any(annotation => annotation.Id == revision.AnnotationId
-                    && homeworkIds.Contains(annotation.HomeworkId)))
-            .Select(revision => revision.RenderedImagePath)
+                    && homeworkIds.Contains(annotation.HomeworkId))
+                && revision.RenderedImagePath != null
+                && revision.RenderedImagePath != string.Empty)
+            .Select(revision => revision.RenderedImagePath!)
             .ToListAsync();
         var paths = pageDetails.SelectMany(detail => detail.ImagePaths).Concat(reviewPaths)
             .Distinct(StringComparer.OrdinalIgnoreCase)
