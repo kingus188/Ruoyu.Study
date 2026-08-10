@@ -30,20 +30,23 @@
         </div>
         <span class="toolbar-divider" />
         <div class="tool-group annotation-tools">
-          <button class="icon-button" :class="{ active: tool === 'pen' }" :aria-pressed="tool === 'pen'" title="画笔" aria-label="画笔" @click="activateTool('pen')">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.3-1 10.9-10.9a2.1 2.1 0 0 0-3-3L5.3 16 4 20Zm10.8-13.5 3 3" /></svg>
-          </button>
-          <button class="icon-button" :class="{ active: tool === 'check' }" :aria-pressed="tool === 'check'" title="打勾" aria-label="打勾" @click="activateTool('check')">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 5 5L20 6" /></svg>
-          </button>
-          <button class="icon-button text-tool" :class="{ active: tool === 'text' }" :aria-pressed="tool === 'text'" title="文字" aria-label="文字" @click="activateTool('text')">T</button>
-          <label class="color-control" title="批注颜色">
-            <input v-model="color" type="color" aria-label="批注颜色" />
-          </label>
-          <label class="width-control" title="画笔粗细">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 13h16M4 18h16" /></svg>
-            <input v-model.number="lineWidth" type="range" min="2" max="16" aria-label="画笔粗细" />
-          </label>
+          <div class="tool-group brush-tools" role="group" aria-label="画笔设置">
+            <button class="icon-button" :class="{ active: tool === 'pen' }" :aria-pressed="tool === 'pen'" title="画笔" aria-label="画笔" @click="activateTool('pen')">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.3-1 10.9-10.9a2.1 2.1 0 0 0-3-3L5.3 16 4 20Zm10.8-13.5 3 3" /></svg>
+            </button>
+            <label class="color-control" title="批注颜色">
+              <input v-model="color" type="color" aria-label="批注颜色" />
+            </label>
+            <label class="width-control" title="画笔粗细">
+              <input v-model.number="lineWidth" type="range" min="2" max="16" aria-label="画笔粗细" />
+            </label>
+          </div>
+          <div class="tool-group mark-tools" role="group" aria-label="其他批注工具">
+            <button class="icon-button" :class="{ active: tool === 'check' }" :aria-pressed="tool === 'check'" title="打勾" aria-label="打勾" @click="activateTool('check')">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 5 5L20 6" /></svg>
+            </button>
+            <button class="icon-button text-tool" :class="{ active: tool === 'text' }" :aria-pressed="tool === 'text'" title="文字" aria-label="文字" @click="activateTool('text')">T</button>
+          </div>
         </div>
       </div>
 
@@ -601,6 +604,9 @@ onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (
 .editor-header { justify-content: space-between; }
 .toolbar { gap: 10px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
 .tool-group { display: flex; align-items: center; gap: 6px; flex: none; }
+.annotation-tools { min-width: 0; flex: 1 1 auto; }
+.brush-tools { min-width: 0; flex: 1 1 auto; }
+.mark-tools { flex: none; }
 .toolbar-divider { width: 1px; height: 26px; flex: none; background: rgba(255,255,255,.14); }
 .icon-button, .viewport-button { width: 38px; height: 38px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); color: white; cursor: pointer; transition: background 0.2s var(--ease-out-quart), opacity 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart); }
 .icon-button:hover:not(:disabled), .viewport-button:hover:not(:disabled) { background: #334155; }.icon-button.active { border-color: #93c5fd; background: #2563eb; color: #fff; box-shadow: 0 0 0 2px rgba(96,165,250,.38); }.icon-button:active:not(:disabled), .viewport-button:active:not(:disabled) { transform: scale(.95); }.icon-button:disabled, .viewport-button:disabled { opacity: .35; cursor: not-allowed; }
@@ -609,7 +615,7 @@ onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (
 .color-control { position: relative; width: 38px; height: 38px; flex: none; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); overflow: hidden; cursor: pointer; }
 .color-control input { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
 .color-control input::-webkit-color-swatch-wrapper { padding: 0; }.color-control input::-webkit-color-swatch { border: 0; border-radius: 5px; }.color-control input::-moz-color-swatch { border: 0; border-radius: 5px; }
-.width-control { height: 38px; display: flex; align-items: center; gap: 7px; padding: 0 8px; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); color: #cbd5e1; }.width-control svg { width: 17px; }.width-control input { width: 82px; accent-color: #ef4444; cursor: pointer; }
+.width-control { height: 38px; min-width: 80px; max-width: 320px; flex: 1 1 140px; display: flex; align-items: center; padding: 0 8px; border: 1px solid rgba(255,255,255,.18); border-radius: var(--radius-sm); background: rgba(255,255,255,.08); color: #cbd5e1; }.width-control input { min-width: 0; width: 100%; accent-color: #ef4444; cursor: pointer; }
 .save.saving { opacity: .75; }.button-spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: annotationSpin .7s linear infinite; }
 .editor-main { flex: 1; min-height: 0; display: flex; }
 .canvas-shell { position: relative; min-width: 0; min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 12px; touch-action: none; }
@@ -629,14 +635,13 @@ onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (
 @keyframes annotationSpin { to { transform: rotate(360deg); } }
 @media (max-width: 760px) {
   .editor-header { padding: 8px 10px; }.toolbar { padding: 8px 10px; gap: 7px; }.tool-group { gap: 4px; }.toolbar-divider { height: 24px; }
-  .icon-button { width: 36px; height: 36px; }.width-control { height: 36px; padding: 0 6px; }.width-control input { width: 62px; }.color-control { width: 36px; height: 36px; }
+  .icon-button { width: 36px; height: 36px; }.width-control { height: 36px; min-width: 72px; max-width: none; padding: 0 6px; }.color-control { width: 36px; height: 36px; }
   .viewport-controls { top: 8px; right: 8px; gap: 4px; padding: 4px; }.viewport-button { width: 36px; height: 36px; }
 }
 @media (max-width: 380px) {
   .toolbar { padding-right: 4px; padding-left: 4px; gap: 5px; overflow-x: hidden; }
   .toolbar .tool-group { gap: 3px; }
   .toolbar .icon-button, .toolbar .color-control { width: 34px; height: 34px; }
-  .toolbar .width-control { height: 34px; gap: 5px; padding: 0 5px; }
-  .toolbar .width-control input { width: 32px; }
+  .toolbar .width-control { height: 34px; min-width: 64px; padding: 0 5px; }
 }
 </style>
