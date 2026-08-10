@@ -207,10 +207,10 @@ public class HomeworkRepository : IHomeworkRepository
         return (items, totalCount);
     }
 
-    public async Task<(List<TeacherTaskSummaryModel> Items, int TotalCount)> GetTeacherTasksAsync(
-        Guid teacherId, int subject, int status, string? homeworkType, int page, int size)
+    public async Task<(List<TeacherTaskSummaryModel> Items, int TotalCount)> GetStudentTasksAsync(
+        string studentId, int subject, int status, string? homeworkType, int page, int size)
     {
-        var query = _dbContext.Homeworks.Where(h => h.TeacherId == teacherId);
+        var query = _dbContext.Homeworks.Where(h => h.StudentId == studentId);
         if (subject > 0) query = query.Where(h => h.Subject == subject);
         if (!string.IsNullOrWhiteSpace(homeworkType))
             query = query.Where(h => h.HomeworkType == homeworkType);
@@ -226,6 +226,7 @@ public class HomeworkRepository : IHomeworkRepository
             {
                 Id = h.Id,
                 StudentId = h.StudentId,
+                TeacherId = h.TeacherId,
                 Subject = h.Subject,
                 Title = h.Title ?? string.Empty,
                 Status = h.Status,
@@ -239,7 +240,7 @@ public class HomeworkRepository : IHomeworkRepository
             .Where(h => h.HomeworkType == HomeworkTypeConstants.PeriodicCheckIn)
             .GroupBy(h => h.BatchId.HasValue
                 ? $"batch:{h.BatchId.Value:N}"
-                : $"legacy:{h.Title}|{h.Subject}|{h.StartDate}|{h.PeriodDays}");
+                : $"legacy:{h.TeacherId}|{h.Title}|{h.Subject}|{h.StartDate}|{h.PeriodDays}");
 
         foreach (var group in periodicGroups)
         {
@@ -248,6 +249,8 @@ public class HomeworkRepository : IHomeworkRepository
             {
                 Id = first.Id,
                 BatchId = first.BatchId,
+                StudentId = first.StudentId,
+                TeacherId = first.TeacherId,
                 Subject = first.Subject,
                 Title = first.Title ?? string.Empty,
                 Status = null,

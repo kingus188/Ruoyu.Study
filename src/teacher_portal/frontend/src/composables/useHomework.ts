@@ -53,6 +53,8 @@ export interface HomeworkListItem {
   batchId?: string
   studentId: string
   teacherId?: string | null
+  /** 当前教师是否为任务创建者；其他管辖教师只能查看。 */
+  canManage?: boolean
   subject: number
   title?: string | null
   // status 仅 Normal 作业由后端可靠返回；PeriodicCheckIn 批次无稳定批次状态，禁止伪造（如 status: 0）。
@@ -192,12 +194,14 @@ export function useHomework() {
   }
 
   /**
-   * 查询打卡任务全部学生进度
+   * 查询当前选中且已由 BFF 校验管辖关系的学生进度
    * GET /api/admin/homework/{id}/students-progress → BFF(5004) → homework:5009
    * 成功响应直接返回数组（无信封），错误响应有信封
    */
-  const getStudentsProgress = async (homeworkId: string): Promise<{ success: boolean; data?: StudentProgress[]; errorCode?: string; message?: string }> => {
-    const response = await apiFetch(`/api/admin/homework/${homeworkId}/students-progress`)
+  const getStudentsProgress = async (homeworkId: string, studentId: string): Promise<{ success: boolean; data?: StudentProgress[]; errorCode?: string; message?: string }> => {
+    const response = await apiFetch(
+      `/api/admin/homework/${homeworkId}/students-progress?studentId=${encodeURIComponent(studentId)}`
+    )
 
     const result = await response.json()
 
@@ -282,12 +286,14 @@ export function useHomework() {
   }
 
   const fetchTeacherTasks = async (params: {
+    studentId: string
     subject?: number
     status?: number
     page?: number
     size?: number
   }): Promise<HomeworkListResult> => {
     const query = new URLSearchParams()
+    query.set('studentId', params.studentId)
     if (params.subject !== undefined && params.subject > 0) query.set('subject', String(params.subject))
     if (params.status !== undefined && params.status > 0) query.set('status', String(params.status))
     query.set('page', String(params.page ?? 1))

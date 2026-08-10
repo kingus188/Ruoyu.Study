@@ -141,13 +141,13 @@ dotnet test --filter "FullyQualifiedName~NormalHttp"
 | `GetStudentCalendarForTeacherAsync_ResolvesRequestedStudentRowInBatch` | 批次内按 studentId 定位该生自己那行，返回其 imagePaths；不读代表行 |
 | `GetStudentCalendarForTeacherAsync_UppercaseStoredGuid_ResolvesStudentRow` | 存储大小写不影响学生行定位 |
 | `GetStudentCalendarForTeacherAsync_DoesNotAliasRepositoryImagePaths` | 返回的 imagePaths 是拷贝，调用方修改不污染仓储对象 |
-| `GetStudentCalendarForTeacherAsync_TeacherNotOwner_ThrowsTaskNotOwned` | 非任务归属教师 → `HOMEWORK_TASK_NOT_OWNED`，不触达提交仓储 |
+| `GetStudentCalendarForTeacherAsync_TaskCreatorDoesNotRestrictReadAccess` | 创建教师不限制已由 BFF 完成管辖学生校验后的只读访问 |
 | `GetStudentCalendarForTeacherAsync_StudentNotInBatch_ThrowsNotFound` | 学生不在批次内 → `HOMEWORK_NOT_FOUND` |
-| `GetStudentCalendarForTeacherAsync_LegacySiblingOwnedByOtherTeacher_ThrowsTaskNotOwned` | legacy 分组签名碰撞不得越权读到他人学生的图片 |
+| `GetStudentCalendarForTeacherAsync_UsesRequestedStudentRowRegardlessOfCreator` | 按 studentId 定位学生行，不按创建教师拒绝读取 |
 | `GetStudentCalendarForTeacherAsync_NonPeriodicHomework_ThrowsNotPeriodic` | 非打卡类型 → `HOMEWORK_NOT_PERIODIC` |
 | `GetStudentCalendarForTeacherAsync_HomeworkMissing_ThrowsNotFound` | 作业不存在 → `HOMEWORK_NOT_FOUND` |
 
-端点层（`PeriodicCheckInEndpointsTests`）另覆盖：`teacherId` / `studentId` 为空 GUID 时返回 400 且不触达仓储、归属失败映射 403、正常路径返回含 `imagePaths` 的 `CalendarViewModel`。
+端点层（`PeriodicCheckInEndpointsTests`）另覆盖：`studentId` 为空 GUID 时返回 400 且不触达仓储、不同创建教师不影响读取、正常路径返回含 `imagePaths` 的 `CalendarViewModel`。教师与学生的管辖关系由 Teacher Portal BFF 测试覆盖。
 
 #### ReviewPeriodic
 

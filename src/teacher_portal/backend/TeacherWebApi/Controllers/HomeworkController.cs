@@ -98,9 +98,24 @@ public class HomeworkController : ControllerBase
     {
         var teacherId = ResolveAuthorizedTeacherId();
         if (teacherId == null) return Forbidden("当前账号不具备教师权限");
-        var response = await _proxy.ForwardWithPathAsync(
-            "GET", $"api/homework/{id}?teacherId={teacherId.Value}", null, ct);
-        return await HomeworkProxyService.ToActionResultAsync(response);
+        using var response = await _proxy.ForwardWithPathAsync("GET", $"api/homework/{id}", null, ct);
+        if (!response.IsSuccessStatusCode)
+            return await HomeworkProxyService.ToActionResultAsync(response);
+
+        var body = await response.Content.ReadAsStringAsync(ct);
+        var root = JsonNode.Parse(body) as JsonObject;
+        var homework = root?["data"] as JsonObject;
+        var studentId = homework?["studentId"]?.GetValue<string>();
+        if (string.IsNullOrWhiteSpace(studentId)
+            || await ResolveManagedStudentIdAsync(teacherId.Value, studentId, ct) == null)
+        {
+            return Forbidden("无权查看未管辖学生的作业");
+        }
+
+        var ownerValue = homework?["teacherId"]?.GetValue<string>();
+        homework!["canManage"] = Guid.TryParse(ownerValue, out var ownerId)
+                                  && ownerId == teacherId.Value;
+        return Content(root!.ToJsonString(), "application/json");
     }
 
     [HttpGet]
@@ -109,7 +124,19 @@ public class HomeworkController : ControllerBase
         var teacherId = ResolveAuthorizedTeacherId();
         if (teacherId == null) return Forbidden("当前账号不具备教师权限");
 
-        var query = new StringBuilder($"api/admin/homework/teacher/tasks?teacherId={teacherId.Value}");
+        var requestedStudentId = Request.Query.TryGetValue("studentId", out var studentIdValues)
+            ? studentIdValues.FirstOrDefault()
+            : null;
+        if (string.IsNullOrWhiteSpace(requestedStudentId))
+            return BadRequestResult("HOMEWORK_STUDENT_IDS_REQUIRED", "请选择学生");
+
+        var canonicalStudentId = await ResolveManagedStudentIdAsync(
+            teacherId.Value, requestedStudentId, ct);
+        if (canonicalStudentId == null)
+            return Forbidden("无权查看未管辖学生的作业");
+
+        var query = new StringBuilder("api/admin/homework/teacher/tasks?studentId=")
+            .Append(Uri.EscapeDataString(canonicalStudentId));
         foreach (var key in new[] { "subject", "status", "homeworkType", "page", "size" })
         {
             if (Request.Query.TryGetValue(key, out var value) && value.Count > 0)

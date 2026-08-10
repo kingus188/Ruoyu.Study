@@ -170,6 +170,7 @@
     <TaskProgressModal
       :visible="showTaskProgress"
       :homework-id="progressHomeworkId"
+      :student-id="selectedStudent?.id ?? null"
       :task-title="progressTaskTitle"
       @close="showTaskProgress = false"
     />
@@ -462,9 +463,20 @@ const loadMistakeRecords = async () => {
 }
 
 const loadHomeworkRecords = async () => {
-  // 教师作业本使用教师打卡任务列表接口（BFF 注入 teacherId），刷新后仍能看到已创建的打卡任务。
+  if (!selectedStudent.value?.id) {
+    recordList.value = []
+    totalCount.value = 0
+    totalPages.value = 0
+    return
+  }
+
+  // 作业列表以当前学生为主体；BFF 校验当前教师确实管辖该学生。
   const result = await fetchTeacherTasks({
-    subject: selectedSubject.value ?? undefined,
+    studentId: selectedStudent.value.id,
+    // 单学科教师没有可见筛选器，不能让隐式默认科目遮蔽其他教师给该生布置的任务。
+    subject: teacherSubjects.value.length > 1
+      ? selectedSubject.value ?? undefined
+      : undefined,
     page: currentPage.value,
     size: pageSize.value,
   })

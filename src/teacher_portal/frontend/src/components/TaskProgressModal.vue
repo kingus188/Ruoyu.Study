@@ -77,6 +77,7 @@ import StudentCheckInCalendar from './StudentCheckInCalendar.vue'
 const props = defineProps<{
   visible: boolean
   homeworkId: string | null
+  studentId: string | null
   taskTitle?: string
 }>()
 
@@ -113,14 +114,14 @@ const subtitleText = computed(() => {
 })
 
 const loadProgress = async () => {
-  if (!props.homeworkId) return
+  if (!props.homeworkId || !props.studentId) return
   loading.value = true
   errorMessage.value = ''
   progressList.value = []
   selectedStudentId.value = null
 
   try {
-    const result = await getStudentsProgress(props.homeworkId)
+    const result = await getStudentsProgress(props.homeworkId, props.studentId)
     if (result.success) {
       progressList.value = result.data || []
       // 直接选中第一名学生，打开任务即可看到日历，不再多一层进入动作

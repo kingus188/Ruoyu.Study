@@ -28,8 +28,8 @@ public interface IHomeworkRepository
     Task<(List<PeriodicBatchSummaryModel> Items, int TotalCount)> GetPeriodicBatchesByTeacherAsync(
         Guid teacherId, int subject, int page, int size);
 
-    Task<(List<TeacherTaskSummaryModel> Items, int TotalCount)> GetTeacherTasksAsync(
-        Guid teacherId, int subject, int status, string? homeworkType, int page, int size);
+    Task<(List<TeacherTaskSummaryModel> Items, int TotalCount)> GetStudentTasksAsync(
+        string studentId, int subject, int status, string? homeworkType, int page, int size);
 
     Task<(List<string> Paths, bool HasMore)> GetImageReferencesAsync(int page, int size);
 }

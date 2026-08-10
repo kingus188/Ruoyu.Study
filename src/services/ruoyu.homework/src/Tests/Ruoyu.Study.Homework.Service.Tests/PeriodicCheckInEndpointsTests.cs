@@ -66,7 +66,6 @@ public class PeriodicCheckInEndpointsTests
 
     private static async Task<IResult> InvokeGetStudentCalendarForTeacher(
         Guid homeworkId,
-        Guid teacherId,
         Guid studentId,
         HomeworkDomainService service)
     {
@@ -74,7 +73,7 @@ public class PeriodicCheckInEndpointsTests
             "GetStudentCalendarForTeacher",
             BindingFlags.NonPublic | BindingFlags.Static)!;
         return (IResult)await ((Task<IResult>)method.Invoke(
-            null, new object[] { homeworkId, teacherId, studentId, service })!)!;
+            null, new object[] { homeworkId, studentId, service })!)!;
     }
 
     private static Envelope ExtractEnvelope(IResult result)
@@ -147,26 +146,14 @@ public class PeriodicCheckInEndpointsTests
             Times.Never);
     }
 
-    // GetStudentCalendarForTeacher: the BFF injects both identifiers, so missing values are
-    // rejected before any repository is touched.
-
-    [Fact]
-    public async Task GetStudentCalendarForTeacher_EmptyTeacherId_Returns_400_HOMEWORK_TEACHER_ID_REQUIRED()
-    {
-        var result = await InvokeGetStudentCalendarForTeacher(
-            Guid.NewGuid(), Guid.Empty, Guid.NewGuid(), _domainService);
-        var envelope = ExtractEnvelope(result);
-
-        envelope.Success.Should().BeFalse();
-        envelope.ErrorCode.Should().Be("HOMEWORK_TEACHER_ID_REQUIRED");
-        _mockHomeworkRepo.Verify(repository => repository.GetByIdAsync(It.IsAny<Guid>()), Times.Never);
-    }
+    // GetStudentCalendarForTeacher trusts the BFF's managed-student authorization and rejects
+    // a missing student identifier before any repository is touched.
 
     [Fact]
     public async Task GetStudentCalendarForTeacher_EmptyStudentId_Returns_400_HOMEWORK_STUDENT_IDS_REQUIRED()
     {
         var result = await InvokeGetStudentCalendarForTeacher(
-            Guid.NewGuid(), Guid.NewGuid(), Guid.Empty, _domainService);
+            Guid.NewGuid(), Guid.Empty, _domainService);
         var envelope = ExtractEnvelope(result);
 
         envelope.Success.Should().BeFalse();
@@ -175,27 +162,29 @@ public class PeriodicCheckInEndpointsTests
     }
 
     [Fact]
-    public async Task GetStudentCalendarForTeacher_TeacherNotOwner_Returns_403_HOMEWORK_TASK_NOT_OWNED()
+    public async Task GetStudentCalendarForTeacher_DifferentCreatorStillReturnsManagedStudentCalendar()
     {
         var homeworkId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
-        _mockHomeworkRepo.Setup(repository => repository.GetByIdAsync(homeworkId)).ReturnsAsync(
-            new HomeworkModel
-            {
-                Id = homeworkId,
-                StudentId = studentId.ToString(),
-                TeacherId = Guid.NewGuid(),
-                HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
-                StartDate = new DateOnly(2026, 7, 1),
-                PeriodDays = 3,
-            });
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            StudentId = studentId.ToString(),
+            TeacherId = Guid.NewGuid(),
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            StartDate = new DateOnly(2026, 7, 1),
+            PeriodDays = 3,
+        };
+        _mockHomeworkRepo.Setup(repository => repository.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockHomeworkRepo.Setup(repository => repository.GetSiblingsByBatchAsync(homework))
+            .ReturnsAsync(new List<HomeworkModel> { homework });
+        _mockDailySubRepo.Setup(repository => repository.GetByHomeworkAndStudentAsync(homeworkId, studentId))
+            .ReturnsAsync(new List<HomeworkDailySubmissionModel>());
 
         var result = await InvokeGetStudentCalendarForTeacher(
-            homeworkId, Guid.NewGuid(), studentId, _domainService);
-        var envelope = ExtractEnvelope(result);
+            homeworkId, studentId, _domainService);
 
-        envelope.Success.Should().BeFalse();
-        envelope.ErrorCode.Should().Be("HOMEWORK_TASK_NOT_OWNED");
+        result.GetType().Name.Should().NotContain("BadRequest");
     }
 
     [Fact]
@@ -234,7 +223,7 @@ public class PeriodicCheckInEndpointsTests
             });
 
         var result = await InvokeGetStudentCalendarForTeacher(
-            homeworkId, teacherId, studentId, _domainService);
+            homeworkId, studentId, _domainService);
 
         result.GetType().Name.Should().NotContain("BadRequest");
         var value = result.GetType().GetProperty("Value")!.GetValue(result);

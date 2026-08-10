@@ -467,7 +467,7 @@ public class HomeworkDomainService
     /// requested student's own row is resolved within the batch before the calendar is built.
     /// </summary>
     public async Task<CalendarViewModel> GetStudentCalendarForTeacherAsync(
-        Guid homeworkId, Guid teacherId, Guid studentId)
+        Guid homeworkId, Guid studentId)
     {
         var homework = await _homeworkRepository.GetByIdAsync(homeworkId);
         if (homework == null)
@@ -476,10 +476,8 @@ public class HomeworkDomainService
         if (homework.HomeworkType != HomeworkTypeConstants.PeriodicCheckIn)
             throw new HomeworkValidationException("HOMEWORK_NOT_PERIODIC", "Homework is not PeriodicCheckIn type");
 
-        // Only the owning teacher may review a student's check-in images.
-        if (homework.TeacherId != teacherId)
-            throw new HomeworkValidationException("HOMEWORK_TASK_NOT_OWNED", "Task does not belong to the current teacher");
-
+        // Teacher Portal already verified that the caller manages the requested student.
+        // The task creator therefore does not participate in this read authorization.
         var siblings = await _homeworkRepository.GetSiblingsByBatchAsync(homework);
         var studentHomework = siblings.FirstOrDefault(h =>
             Guid.TryParse(h.StudentId, out var siblingStudentId) && siblingStudentId == studentId);
@@ -487,11 +485,8 @@ public class HomeworkDomainService
         if (studentHomework == null)
             throw new HomeworkValidationException("HOMEWORK_NOT_FOUND", "Student is not assigned to this task");
 
-        // Legacy batches are grouped by task configuration rather than BatchId. Re-check ownership
-        // on the resolved row so that grouping fallback can never widen the teacher's reach.
-        if (studentHomework.TeacherId != teacherId)
-            throw new HomeworkValidationException("HOMEWORK_TASK_NOT_OWNED", "Task does not belong to the current teacher");
-
+        // The repository keeps legacy batches scoped by creator and task configuration, so this
+        // lookup cannot merge unrelated legacy assignments that happen to share a title and dates.
         return await BuildCalendarAsync(studentHomework, studentId);
     }
 
@@ -668,6 +663,49 @@ public class HomeworkDomainService
         return result;
     }
 
+    public async Task<List<StudentProgressModel>> GetStudentProgressAsync(
+        Guid homeworkId, Guid studentId)
+    {
+        var homework = await _homeworkRepository.GetByIdAsync(homeworkId);
+        if (homework == null)
+            throw new HomeworkValidationException("HOMEWORK_NOT_FOUND", "Homework not found");
+
+        if (homework.HomeworkType != HomeworkTypeConstants.PeriodicCheckIn)
+            throw new HomeworkValidationException("HOMEWORK_NOT_PERIODIC", "Homework is not PeriodicCheckIn type");
+
+        var siblings = await _homeworkRepository.GetSiblingsByBatchAsync(homework);
+        var studentHomework = siblings.FirstOrDefault(h =>
+            Guid.TryParse(h.StudentId, out var siblingStudentId) && siblingStudentId == studentId);
+        if (studentHomework == null)
+            throw new HomeworkValidationException("HOMEWORK_NOT_FOUND", "Homework not found");
+
+        var submissions = await _dailySubmissionRepository.GetByHomeworkAndStudentAsync(
+            studentHomework.Id, studentId);
+        var submitted = submissions
+            .Where(s => s.Status == SubmissionStatusConstants.Submitted)
+            .ToList();
+        var periodDays = studentHomework.PeriodDays ?? 0;
+        var actualDays = submitted.Select(s => s.SubDate).Distinct().Count();
+
+        return new List<StudentProgressModel>
+        {
+            new()
+            {
+                StudentId = studentId.ToString(),
+                ActualDays = actualDays,
+                RequiredDays = periodDays,
+                CompletionRate = periodDays > 0
+                    ? Math.Round(Math.Min((double)actualDays / periodDays, 1d), 4)
+                    : 0,
+                LastSubmittedOn = submitted
+                    .Where(s => s.SubmittedAt.HasValue)
+                    .OrderByDescending(s => s.SubDate)
+                    .Select(s => s.SubDate)
+                    .FirstOrDefault()
+            }
+        };
+    }
+
     private static List<string> NormalizeDistinctStudentIds(IEnumerable<string>? studentIds)
     {
         var result = new List<string>();
@@ -712,17 +750,17 @@ public class HomeworkDomainService
         return await _homeworkRepository.GetPeriodicBatchesByTeacherAsync(teacherId, subject, page, size);
     }
 
-    public async Task<(List<TeacherTaskSummaryModel> Items, int TotalCount)> GetTeacherTasksAsync(
-        Guid teacherId, int subject, int status, string? homeworkType, int page, int size)
+    public async Task<(List<TeacherTaskSummaryModel> Items, int TotalCount)> GetStudentTasksAsync(
+        string studentId, int subject, int status, string? homeworkType, int page, int size)
     {
-        if (teacherId == Guid.Empty)
-            throw new HomeworkValidationException("HOMEWORK_FORBIDDEN", "无法识别教师身份");
+        if (string.IsNullOrWhiteSpace(studentId))
+            throw new HomeworkValidationException("HOMEWORK_STUDENT_IDS_REQUIRED", "请选择学生");
         if (page <= 0) page = 1;
         if (size <= 0) size = 20;
         if (size > 100) size = 100;
 
-        return await _homeworkRepository.GetTeacherTasksAsync(
-            teacherId, subject, status, homeworkType, page, size);
+        return await _homeworkRepository.GetStudentTasksAsync(
+            studentId.Trim(), subject, status, homeworkType, page, size);
     }
 
     public Task<(List<string> Paths, bool HasMore)> GetImageReferencesAsync(int page, int size)

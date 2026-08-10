@@ -139,7 +139,8 @@ public class AdminHomeworkController : ControllerBase
 
     // GET /api/admin/homework/{id}/students-progress: view student progress.
     [HttpGet("{id:guid}/students-progress")]
-    public async Task<IActionResult> GetStudentsProgress(Guid id, CancellationToken ct)
+    public async Task<IActionResult> GetStudentsProgress(
+        Guid id, [FromQuery] string? studentId, CancellationToken ct)
     {
         var teacherId = ResolveTeacherIdFromClaims();
         if (teacherId == null)
@@ -148,8 +149,15 @@ public class AdminHomeworkController : ControllerBase
         if (!_teacherDb.IsTeacherByUserId(teacherId.Value.ToString()))
             return ForbidResult("当前账号不具备教师权限");
 
-        // Inject teacherId so Homework can validate task ownership.
-        var path = $"api/admin/homework/{id}/students-progress?teacherId={teacherId.Value}";
+        if (string.IsNullOrWhiteSpace(studentId))
+            return BadRequestResult("HOMEWORK_STUDENT_IDS_REQUIRED", "请选择学生");
+
+        var canonicalStudentId = await ResolveManagedStudentIdAsync(teacherId.Value, studentId, ct);
+        if (canonicalStudentId == null)
+            return ForbidResult("无权查看未管辖学生的打卡进度");
+
+        var path = $"api/admin/homework/{id}/students-progress"
+                   + $"?studentId={Uri.EscapeDataString(canonicalStudentId)}";
         var response = await _proxy.ForwardWithPathAsync("GET", path, null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
@@ -171,7 +179,7 @@ public class AdminHomeworkController : ControllerBase
             return BadRequestResult("HOMEWORK_STUDENT_IDS_REQUIRED", "请选择学生");
 
         // Verify that the requested student is managed by the current teacher before exposing
-        // any of that student's uploaded images. Task ownership is validated downstream via teacherId.
+        // any of that student's uploaded images.
         var canonicalStudentId = await ResolveManagedStudentIdAsync(teacherId.Value, studentId, ct);
         if (canonicalStudentId == null)
         {
@@ -180,8 +188,7 @@ public class AdminHomeworkController : ControllerBase
         }
 
         var path = $"api/admin/homework/{id}/student-calendar"
-                   + $"?teacherId={teacherId.Value}"
-                   + $"&studentId={Uri.EscapeDataString(canonicalStudentId)}";
+                   + $"?studentId={Uri.EscapeDataString(canonicalStudentId)}";
         var response = await _proxy.ForwardWithPathAsync("GET", path, null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }

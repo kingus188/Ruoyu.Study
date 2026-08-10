@@ -131,10 +131,13 @@ Task<HomeworkDailySubmissionModel> DailySubmitAsync(
 // 获取所有学生进度（需 teacherId 校验任务归属）
 Task<List<StudentProgressModel>> GetStudentsProgressAsync(Guid homeworkId, Guid teacherId);
 
+// 教师端读取一个经 BFF 校验的管辖学生进度；任务创建教师不参与读取授权
+Task<List<StudentProgressModel>> GetStudentProgressAsync(Guid homeworkId, Guid studentId);
+
 // 教师查看单个学生的打卡日历（含每日 imagePaths）
 // homeworkId 传批次的 representativeHomeworkId，服务端在批次内定位 studentId 自己那行
 Task<CalendarViewModel> GetStudentCalendarForTeacherAsync(
-    Guid homeworkId, Guid teacherId, Guid studentId);
+    Guid homeworkId, Guid studentId);
 
 // 获取当前教师打卡任务列表（teacherId 由 BFF 注入）
 Task<(List<Guid> ItemIds, int TotalCount)> GetTeacherPeriodicTasksAsync(

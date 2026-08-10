@@ -14,10 +14,10 @@
           <HomeworkAnnotationThumbnail
             :image-url="buildImageUrl(path, 'medium')"
             :document-json="annotationFor(path)?.documentJson"
-            alt="打开在线批改"
-            @click="openAnnotation(path)"
+            :alt="canManage ? '打开在线批改' : '学生作业图片'"
+            @click="handleImageClick(path)"
           />
-          <div class="image-actions">
+          <div v-if="canManage" class="image-actions">
             <button @click="openAnnotation(path)">{{ annotationFor(path) ? '继续批改' : '在线批改' }}</button>
           </div>
         </div>
@@ -25,13 +25,14 @@
       <p v-if="homework.detail?.submissionComments || homework.detail?.comments" class="text">
         {{ homework.detail.submissionComments || homework.detail.comments }}
       </p>
-      <div v-if="homework.status === 2" class="review-form">
+      <div v-if="homework.status === 2 && canManage" class="review-form">
         <label>得分（0–100）<input v-model.number="score" type="number" min="0" max="100" /></label>
         <label>评语<textarea v-model="reviewComments" rows="4" maxlength="1000" /></label>
         <button :disabled="submitting || score < 0 || score > 100" @click="submitReview">
           {{ submitting ? '提交中...' : '完成批阅' }}
         </button>
       </div>
+      <p v-else-if="homework.status === 2" class="state">该作业由其他教师指派，仅指派教师可完成批阅。</p>
       <div v-else-if="homework.status === 3" class="review-result">
         <strong>得分：{{ homework.detail?.score ?? '-' }}</strong>
         <p>{{ homework.detail?.reviewComments || '无评语' }}</p>
@@ -40,7 +41,7 @@
     </div>
 
     <HomeworkAnnotationEditor
-      v-if="annotationSourcePath"
+      v-if="annotationSourcePath && canManage"
       :visible="showAnnotationEditor"
       :homework-id="homeworkId ?? ''"
       :source-image-path="annotationSourcePath"
@@ -85,7 +86,11 @@ const buildImageUrl = (path: string, size: 'medium' | 'full'): string =>
   resolveImageUrl(`/api/image?path=${encodeURIComponent(path)}&size=${size}`) ?? ''
 
 const annotationFor = (sourcePath: string) => homework.value?.detail?.annotations?.find(item => item.sourceImagePath === sourcePath) ?? null
+const canManage = computed(() => homework.value?.canManage === true)
 const openAnnotation = (sourcePath: string) => { annotationSourcePath.value = sourcePath; showAnnotationEditor.value = true }
+const handleImageClick = (sourcePath: string) => {
+  if (canManage.value) openAnnotation(sourcePath)
+}
 const annotationImageIndex = computed(() => {
   const paths = homework.value?.detail?.imagePaths ?? []
   return annotationSourcePath.value ? Math.max(0, paths.indexOf(annotationSourcePath.value)) : 0

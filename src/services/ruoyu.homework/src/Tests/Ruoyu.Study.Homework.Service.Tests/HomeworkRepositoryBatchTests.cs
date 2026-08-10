@@ -267,4 +267,50 @@ public class HomeworkRepositoryBatchTests : IDisposable
         siblings.Should().HaveCount(3);
         progress.Should().HaveCount(3);
     }
+
+    [Fact]
+    public async Task GetStudentTasks_SameStudentDifferentTeachers_ReturnsBothAndExcludesOtherStudents()
+    {
+        var studentId = Guid.NewGuid().ToString();
+        var otherStudentId = Guid.NewGuid().ToString();
+        var teacherA = Guid.NewGuid();
+        var teacherB = Guid.NewGuid();
+        var normal = new HomeworkEntity
+        {
+            Id = Guid.NewGuid(),
+            StudentId = studentId,
+            TeacherId = teacherA,
+            Subject = 1,
+            Title = "Teacher A normal task",
+            Status = (int)HomeworkStatus.Pending,
+            HomeworkType = HomeworkTypeConstants.Normal,
+            CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-1),
+        };
+        var periodic = MakeEntity(
+            teacherB,
+            "Teacher B check-in",
+            subject: 2,
+            startDate: new DateOnly(2026, 8, 10),
+            periodDays: 7,
+            batchId: Guid.NewGuid(),
+            studentId: studentId);
+        var unrelated = MakeEntity(
+            teacherA,
+            "Other student's task",
+            subject: 1,
+            startDate: new DateOnly(2026, 8, 10),
+            periodDays: 7,
+            batchId: Guid.NewGuid(),
+            studentId: otherStudentId);
+        _dbContext.Homeworks.AddRange(normal, periodic, unrelated);
+        await _dbContext.SaveChangesAsync();
+
+        var (items, totalCount) = await _repository.GetStudentTasksAsync(
+            studentId, subject: 0, status: 0, homeworkType: null, page: 1, size: 20);
+
+        totalCount.Should().Be(2);
+        items.Should().HaveCount(2);
+        items.Select(item => item.TeacherId).Should().BeEquivalentTo(new Guid?[] { teacherA, teacherB });
+        items.Should().OnlyContain(item => item.StudentId == studentId);
+    }
 }

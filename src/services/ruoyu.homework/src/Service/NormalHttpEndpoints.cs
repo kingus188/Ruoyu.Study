@@ -302,7 +302,7 @@ public static partial class NormalHttpEndpoints
     }
 
     private static async Task<IResult> GetTeacherTasksAsync(
-        [FromQuery] Guid teacherId,
+        [FromQuery] string? studentId,
         [FromQuery] int? subject,
         [FromQuery] int? status,
         [FromQuery] string? homeworkType,
@@ -312,8 +312,11 @@ public static partial class NormalHttpEndpoints
     {
         var normalizedPage = page is null or <= 0 ? 1 : page.Value;
         var normalizedSize = size is null or <= 0 ? 20 : Math.Min(size.Value, 100);
-        var (items, totalCount) = await service.GetTeacherTasksAsync(
-            teacherId,
+        if (string.IsNullOrWhiteSpace(studentId))
+            return HomeworkHttpResponse.BadRequest("HOMEWORK_STUDENT_IDS_REQUIRED", "请选择学生");
+
+        var (items, totalCount) = await service.GetStudentTasksAsync(
+            studentId,
             subject ?? 0,
             status ?? 0,
             homeworkType,

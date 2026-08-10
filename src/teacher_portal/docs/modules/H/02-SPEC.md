@@ -7,6 +7,7 @@
 1. 给学生（单个或多个）指派**通用作业**（一次性提交、可选截止日期）。
 2. 给学生（单个或多个）指派**周期性打卡任务**（连续/窗口 N 天、每日上传图片、系统评分 + 教师评审）。
 3. 查看打卡任务的学生进度，并**逐个学生查看其每日提交的打卡照片**（只读）。
+4. 按当前选中学生查看全部任务；共同管辖该学生的教师可以看到其他教师指派的任务，但只能管理自己指派的任务。
 
 前端直接调 homework 服务的 HTTP API（`/api/homework` 系列），与现有 `/api/mistake/...` 调用模式一致。
 
@@ -15,8 +16,9 @@
 | HTTP | 端点 | 说明 |
 |------|------|------|
 | POST | `/api/homework` | 创建通用作业（Normal）|
+| GET | `/api/homework?studentId=` | 当前学生的统一任务列表（BFF 校验教师管辖关系；不按创建教师过滤）|
 | POST | `/api/admin/homework/periodic` | 创建周期性打卡任务（PeriodicCheckIn，BFF 注入 teacherId，校验教师身份/学科/学生归属）|
-| GET | `/api/admin/homework/{id}/students-progress` | 查询打卡任务全部学生进度（BFF 注入 teacherId 校验任务归属）|
+| GET | `/api/admin/homework/{id}/students-progress?studentId=` | 查询当前管辖学生的打卡进度（BFF 校验并注入 canonical studentId）|
 | GET | `/api/admin/homework/teacher/periodic-tasks` | 当前教师打卡任务列表（BFF 注入 teacherId，前端不传）|
 | GET | `/api/admin/homework/{id}/student-calendar?studentId=` | 查看单个学生的打卡日历（含每日图片路径，供教师查看打卡照片）|
 
@@ -63,7 +65,7 @@
 | NFR | 说明 |
 |-----|------|
 | NFR-01 | 图片上传不在本任务创建流程内；学生端的打卡提交走 /api/student/homework/{id}/daily-submit |
-| NFR-02 | 学科选择器：教师仅 1 学科时不展示；多学科时必选 |
+| NFR-02 | 学科选择器：教师仅 1 学科时不展示，作业列表不做隐式学科过滤；多学科时可主动筛选 |
 | NFR-03 | 无年级字段（作业模型已去掉 grade 列，见 homework 服务 database/tables/homework.md）|
 | NFR-04 | 天数/窗口/日期/评分模式仅在"打卡任务"类型时展示（条件渲染）|
 | NFR-05 | 多选学生后点"提交"，逐人显示创建结果（成功/失败 + homework_id）|
@@ -77,7 +79,7 @@
 2. **数据来源**：
    - 学生列表：`useAuth` 返回的 `students: Student[]`（字段: `id`, `name`, `isDefault`）
    - 教师任教学科：`useAuth` 返回的 `teacherSubjects: int[]`
-   - 教师 ID：JWT claim（前端不直接读取，BFF 从 claims 解析后注入 teacherId）
+   - 教师 ID：JWT claim（前端不直接读取，BFF 从 claims 解析；创建和写操作使用 teacherId，读取按经校验的 studentId 授权）
 3. **UI 模式**：在 `RecordList.vue` 的 `homework` tab 加一个 primary button "新建任务"，点击弹出 modal/drawer，沿用 `useModalManager` 模式。
 4. **路由**：不新建路由，modal 内完成全部操作。
 5. **教师作业本列表**：使用 `/api/admin/homework/teacher/periodic-tasks`（BFF 注入 teacherId），不再使用按 studentId 过滤的 `/api/homework`（避免教师刷新后为空）。

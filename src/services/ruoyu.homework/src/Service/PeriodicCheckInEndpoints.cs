@@ -160,11 +160,14 @@ public static class PeriodicCheckInEndpoints
     }
 
     private static async Task<IResult> GetStudentsProgress(
-        Guid id, Guid teacherId, HomeworkDomainService service)
+        Guid id, Guid studentId, HomeworkDomainService service)
     {
+        if (studentId == Guid.Empty)
+            return Results.BadRequest(new { success = false, message = "Student ID is required", errorCode = "HOMEWORK_STUDENT_IDS_REQUIRED" });
+
         try
         {
-            var progress = await service.GetStudentsProgressAsync(id, teacherId);
+            var progress = await service.GetStudentProgressAsync(id, studentId);
             return Results.Ok(progress);
         }
         catch (HomeworkValidationException ex)
@@ -175,21 +178,18 @@ public static class PeriodicCheckInEndpoints
 
     /// <summary>
     /// Returns one student's check-in calendar, including the images uploaded each day, for the
-    /// teacher identifier injected by the trusted BFF. <paramref name="id"/> is the batch's
-    /// representative homework; the student's own row is resolved inside the domain service.
+    /// trusted BFF. <paramref name="id"/> is the batch's representative homework; the student's
+    /// own row is resolved inside the domain service.
     /// </summary>
     private static async Task<IResult> GetStudentCalendarForTeacher(
-        Guid id, Guid teacherId, Guid studentId, HomeworkDomainService service)
+        Guid id, Guid studentId, HomeworkDomainService service)
     {
-        if (teacherId == Guid.Empty)
-            return Results.BadRequest(new { success = false, message = "Teacher ID is required", errorCode = "HOMEWORK_TEACHER_ID_REQUIRED" });
-
         if (studentId == Guid.Empty)
             return Results.BadRequest(new { success = false, message = "Student ID is required", errorCode = "HOMEWORK_STUDENT_IDS_REQUIRED" });
 
         try
         {
-            var calendar = await service.GetStudentCalendarForTeacherAsync(id, teacherId, studentId);
+            var calendar = await service.GetStudentCalendarForTeacherAsync(id, studentId);
             return Results.Ok(calendar);
         }
         catch (HomeworkValidationException ex)

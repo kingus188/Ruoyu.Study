@@ -81,6 +81,7 @@ public class TeacherTaskSummaryModel
     public Guid Id { get; set; }
     public Guid? BatchId { get; set; }
     public string StudentId { get; set; } = string.Empty;
+    public Guid? TeacherId { get; set; }
     public int Subject { get; set; }
     public string Title { get; set; } = string.Empty;
     public int? Status { get; set; }

@@ -19,7 +19,7 @@ Homework 服务提供两大能力：
 |---|------|------|------|------|
 | 1 | POST | `/api/homework` | 教师/管理员 | 创建作业（指派给学生）|
 | 2 | GET | `/api/homework/{id}` | 学生/教师/管理员 | 查询作业详情 |
-| 3 | GET | `/api/homework` | 学生/教师/管理员 | 列表查询（按身份过滤）|
+| 3 | GET | `/api/homework` | 学生/教师/管理员 | 列表查询；教师端按经 BFF 校验的当前学生过滤，不按任务创建教师过滤 |
 | 4 | PUT | `/api/homework/{id}` | 教师/管理员 | 更新作业（标题/学科/截止日期）|
 | 5 | DELETE | `/api/homework/{id}` | 教师/管理员 | 删除作业 |
 | 6 | POST | `/api/homework/{id}/submit` | 学生 | 提交作业（图片+备注）|
@@ -34,9 +34,9 @@ Homework 服务提供两大能力：
 | 10 | POST | `/api/admin/homework/periodic` | 教师/管理员 | 创建周期性打卡任务 |
 | 11 | GET | `/api/student/homework/{id}/calendar` | 学生 | 日历视图（每日提交状态 + 当天图片路径）|
 | 12 | POST | `/api/student/homework/{id}/daily-submit` | 学生 | 每日打卡提交（图片，幂等，仅当天）|
-| 13 | GET | `/api/admin/homework/{id}/students-progress` | 教师 | 全部学生进度（需 teacherId query 校验归属）|
+| 13 | GET | `/api/admin/homework/{id}/students-progress` | 教师 | 指定管辖学生进度（studentId 由 BFF 校验并注入）|
 | 14 | GET | `/api/admin/homework/teacher/periodic-tasks` | 教师 | 当前教师打卡任务列表（teacherId 由 BFF 注入）|
-| 15 | GET | `/api/admin/homework/{id}/student-calendar` | 教师 | 单个学生的打卡日历（含每日图片路径，teacherId/studentId 由 BFF 注入）|
+| 15 | GET | `/api/admin/homework/{id}/student-calendar` | 教师 | 单个学生的打卡日历（含每日图片路径，studentId 由 BFF 校验并注入）|
 
 ### 1.2 对应关系（gRPC → HTTP）
 
@@ -220,21 +220,19 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 
 #### StudentCalendarForTeacher（`GET /api/admin/homework/{id}/student-calendar`）
 
-query: `teacherId`（BFF 从 JWT claims 注入）、`studentId`（BFF 校验学生归属后注入 canonical 值）。
+query: `studentId`（BFF 校验学生归属后注入 canonical 值）。
 
 响应体与 `CalendarView` 完全一致（同一 `CalendarViewModel`），教师据此查看该学生每日提交的打卡照片。
 
 - `{id}` 传批次的 `representativeHomeworkId` 即可。PeriodicCheckIn 每名学生一行 homework，服务端按 `BatchId`（legacy 行按任务配置签名）在批次内定位 `studentId` 自己那行，再构建日历；不会误用代表行的提交记录。
-- 归属校验做两次：先校验 `{id}` 归属 `teacherId`，再校验批次内定位到的学生行同样归属 `teacherId`。后者防止 legacy 分组签名碰撞让教师读到他人学生的图片。
+- Teacher Portal BFF 先校验当前教师管辖 `studentId`；Homework 再校验批次内确实存在该学生行。任务创建教师不参与只读授权，legacy 行仍通过包含创建教师的完整批次签名避免错误合并。
 - 教师视角只读，不提供任何打卡写操作。
 
 | 场景 | HTTP | errorCode |
 |------|------|-----------|
-| `teacherId` 缺失或为空 GUID | 400 | `HOMEWORK_TEACHER_ID_REQUIRED` |
 | `studentId` 缺失或为空 GUID | 400 | `HOMEWORK_STUDENT_IDS_REQUIRED` |
 | 作业不存在 / 学生不在该批次内 | 404 | `HOMEWORK_NOT_FOUND` |
 | 作业非 PeriodicCheckIn | 400 | `HOMEWORK_NOT_PERIODIC` |
-| 任务或学生行不属于当前教师 | 403 | `HOMEWORK_TASK_NOT_OWNED` |
 
 #### StudentProgress（response）
 
@@ -334,14 +332,13 @@ query: `teacherId`（BFF 从 JWT claims 注入）、`studentId`（BFF 校验学�
 | Portal | BFF 端口 | 前端路由 | BFF 转发目标 | 说明 |
 |--------|---------|---------|-------------|------|
 | 学生 Portal (user_portal) | 5003 | `/api/homework`、`/api/student/homework` | homework:5009 | BFF 加 `[Authorize]`，转发 body/query（不透传 JWT） |
-| 教师 Portal (teacher_portal) | 5004 | `/api/homework`、`/api/admin/homework`、`/api/admin/homework/teacher/periodic-tasks`、`/api/admin/homework/{id}/student-calendar` | homework:5009 | BFF 加 `[Authorize]`，转发 body/query（不透传 JWT）；教师列表、进度与学生日历接口由 BFF 注入 teacherId |
+| 教师 Portal (teacher_portal) | 5004 | `/api/homework`、`/api/admin/homework`、`/api/admin/homework/teacher/periodic-tasks`、`/api/admin/homework/{id}/student-calendar` | homework:5009 | BFF 加 `[Authorize]`，转发 canonical body/query（不透传 JWT）；创建注入 teacherId，列表、进度与学生日历先校验教师管辖关系再注入 studentId |
 
 ### BFF 职责边界
 
 - **鉴权拦截**：BFF controller 全部 `[Authorize]`，未认证请求在 BFF 层被拒
 - **不透传 JWT**：BFF 不通过 `JwtForwardingHandler` 转发用户 JWT；homework 服务信任 BFF，不做鉴权
 - **teacherId 注入**：BFF 从 JWT claims（`ClaimTypes.NameIdentifier` / `sub`）读取 teacherId，注入 periodic create 请求 body 传给 homework 服务
-- **studentId 由前端传**：JWT 无 student_id claim，家长可有多学生，studentId 始终由前端 body/query 传递
-- **教师侧 studentId 需先校验归属**：`/api/admin/homework/{id}/student-calendar` 会暴露某个学生上传的图片路径，因此教师 BFF 必须先用 `IStudentInfoFetcher` 确认该学生在当前教师管辖范围内（大小写不敏感匹配），再把 canonical ID 注入 query；未管辖直接 403，不发起转发
+- **studentId 由前端选择**：JWT 无 student_id claim，前端在列表、进度和日历请求中传当前学生；教师 BFF 必须先用 `IStudentInfoFetcher` 确认该学生在当前教师管辖范围内（大小写不敏感匹配），再把 canonical ID 注入 Homework query；未管辖直接 403，不发起转发
 - **homework 服务不配置 JWT 认证**：Program.cs 不调用 `AddRuoyuJwtBearer`、不调用 `UseAuthentication`/`UseAuthorization`、不设 `FallbackPolicy`；所有 `/api/admin/homework/*` 和 `/api/student/homework/*` 端点移除 `RequireAuthorization()`，由 BFF 做唯一鉴权边界
 - **BFF 转发 path 含 `/api` 前缀**：BFF controller 调用 `HomeworkProxyService.ForwardAsync` 时，path 实参必须以 `api/` 开头（如 `api/homework`、`api/admin/homework/periodic`、`api/student/homework/{id}/calendar`），与 homework 服务注册的 `/api/*` 路由前缀匹配
