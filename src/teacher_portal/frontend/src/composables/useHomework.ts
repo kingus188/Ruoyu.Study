@@ -53,8 +53,10 @@ export interface HomeworkListItem {
   batchId?: string
   studentId: string
   teacherId?: string | null
-  /** 当前教师是否为任务创建者；其他管辖教师只能查看。 */
+  /** 当前教师是否为任务创建者，可编辑任务和保存图片批注。 */
   canManage?: boolean
+  /** 当前教师是否管辖任务所属学生并可完成批阅。 */
+  canReview?: boolean
   subject: number
   title?: string | null
   // status 仅 Normal 作业由后端可靠返回；PeriodicCheckIn 批次无稳定批次状态，禁止伪造（如 status: 0）。

@@ -322,8 +322,6 @@ public class HomeworkDomainService
         if (homework == null) return false;
         if (!Guid.TryParse(reviewerId, out var reviewerGuid) || reviewerGuid == Guid.Empty)
             throw new HomeworkValidationException("HOMEWORK_FORBIDDEN", "无法识别批阅教师");
-        if (homework.TeacherId != reviewerGuid)
-            throw new HomeworkValidationException("HOMEWORK_TASK_NOT_OWNED", "该作业不属于当前教师");
         if (homework.HomeworkType != HomeworkTypeConstants.Normal)
             throw new HomeworkValidationException("HOMEWORK_NOT_NORMAL", "作业类型不是一次性作业");
         if (homework.Status != (int)HomeworkStatus.Submitted)

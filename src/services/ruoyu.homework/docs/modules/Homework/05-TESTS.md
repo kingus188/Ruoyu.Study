@@ -83,6 +83,7 @@ dotnet test --filter "FullyQualifiedName~NormalHttp"
 | 测试方法 | 覆盖 |
 |---------|------|
 | `ReviewHomework_Success` | FR-07, AC-04 |
+| `ReviewHomeworkAsync_ByDifferentTeacher_ShouldReview` | FR-07：任务创建教师不限制批阅，记录实际 reviewer |
 | `ReviewHomework_NotFound_ReturnsFalse` | FR-07 |
 
 #### LogHomeworkProcess

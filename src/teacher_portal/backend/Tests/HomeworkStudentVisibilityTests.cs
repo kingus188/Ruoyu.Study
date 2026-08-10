@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text;
 using System.Text.Json.Nodes;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
@@ -102,12 +103,71 @@ public class HomeworkStudentVisibilityTests
         var content = result.Should().BeOfType<ContentResult>().Subject;
         var data = JsonNode.Parse(content.Content!)!["data"]!;
         data["canManage"]!.GetValue<bool>().Should().BeFalse();
+        data["canReview"]!.GetValue<bool>().Should().BeTrue();
         _proxy.Paths.Should().ContainSingle($"api/homework/{homeworkId}");
     }
+
+    [Fact]
+    public async Task Review_TaskCreatedByAnotherTeacher_ForManagedStudent_IsForwarded()
+    {
+        var homeworkId = Guid.NewGuid();
+        _studentFetcher.Setup(fetcher => fetcher.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StudentInfo> { new() { Id = "student-1", Name = "Student" } });
+        _proxy.NextResponse = HomeworkDetailResponse(homeworkId, "student-1", Guid.NewGuid());
+        SetRequestBody("{\"score\":88,\"reviewComments\":\"good\",\"reviewerId\":\"client-value\"}");
+
+        var result = await _controller.Review(homeworkId, CancellationToken.None);
+
+        result.Should().BeOfType<ContentResult>().Which.StatusCode.Should().Be(200);
+        _proxy.Paths.Should().Equal($"api/homework/{homeworkId}", $"api/homework/{homeworkId}/review");
+        _proxy.ForwardedBodies.Should().ContainSingle();
+        var body = JsonNode.Parse(_proxy.ForwardedBodies[0])!;
+        body["reviewerId"]!.GetValue<string>().Should().Be(TeacherId.ToString());
+        body["score"]!.GetValue<int>().Should().Be(88);
+    }
+
+    [Fact]
+    public async Task Review_UnmanagedStudent_IsForbiddenWithoutForwardingReview()
+    {
+        var homeworkId = Guid.NewGuid();
+        _studentFetcher.Setup(fetcher => fetcher.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StudentInfo> { new() { Id = "student-1", Name = "Student" } });
+        _proxy.NextResponse = HomeworkDetailResponse(homeworkId, "other-student", Guid.NewGuid());
+        SetRequestBody("{\"score\":88}");
+
+        var result = await _controller.Review(homeworkId, CancellationToken.None);
+
+        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
+        _proxy.Paths.Should().ContainSingle($"api/homework/{homeworkId}");
+        _proxy.ForwardedBodies.Should().BeEmpty();
+    }
+
+    private void SetRequestBody(string json)
+    {
+        _controller.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(json));
+        _controller.Request.ContentType = "application/json";
+    }
+
+    private static HttpResponseMessage HomeworkDetailResponse(
+        Guid homeworkId, string studentId, Guid teacherId)
+        => new(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent(new JsonObject
+            {
+                ["success"] = true,
+                ["data"] = new JsonObject
+                {
+                    ["id"] = homeworkId.ToString(),
+                    ["studentId"] = studentId,
+                    ["teacherId"] = teacherId.ToString(),
+                },
+            }.ToJsonString()),
+        };
 
     private sealed class RecordingHomeworkProxy : HomeworkProxyService
     {
         public List<string> Paths { get; } = new();
+        public List<string> ForwardedBodies { get; } = new();
         public HttpResponseMessage NextResponse { get; set; } = new(System.Net.HttpStatusCode.OK)
         {
             Content = new StringContent("{\"success\":true}"),
@@ -118,11 +178,18 @@ public class HomeworkStudentVisibilityTests
         {
         }
 
-        public override Task<HttpResponseMessage> ForwardWithPathAsync(
+        public override async Task<HttpResponseMessage> ForwardWithPathAsync(
             string method, string path, HttpContent? content, CancellationToken cancellationToken)
         {
             Paths.Add(path);
-            return Task.FromResult(NextResponse);
+            if (content != null)
+                ForwardedBodies.Add(await content.ReadAsStringAsync(cancellationToken));
+            return HttpMethods.IsPost(method)
+                ? new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"success\":true}"),
+                }
+                : NextResponse;
         }
     }
 }

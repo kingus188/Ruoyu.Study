@@ -115,6 +115,7 @@ public class HomeworkController : ControllerBase
         var ownerValue = homework?["teacherId"]?.GetValue<string>();
         homework!["canManage"] = Guid.TryParse(ownerValue, out var ownerId)
                                   && ownerId == teacherId.Value;
+        homework["canReview"] = true;
         return Content(root!.ToJsonString(), "application/json");
     }
 
@@ -172,8 +173,10 @@ public class HomeworkController : ControllerBase
     public async Task<IActionResult> Review(Guid id, CancellationToken ct)
     {
         var teacherId = ResolveAuthorizedTeacherId();
-        if (teacherId == null || !await IsOwnedAsync(id, teacherId.Value, ct))
-            return Forbidden("该作业不属于当前教师");
+        if (teacherId == null)
+            return Forbidden("当前账号不具备教师权限");
+        if (await GetManagedHomeworkAsync(id, teacherId.Value, ct) == null)
+            return Forbidden("无权批阅未管辖学生的作业");
 
         var parsed = await ParseBodyAsync(ct, new[]
         {
@@ -190,7 +193,7 @@ public class HomeworkController : ControllerBase
             ["score"] = GetInt(parsed.Normalized, "score"),
         };
         CopyOptionalString(parsed.Normalized, outbound, "reviewComments");
-        var response = await _proxy.ForwardAsync(
+        var response = await _proxy.ForwardWithPathAsync(
             "POST", $"api/homework/{id}/review", HomeworkJsonParser.ToJsonContent(outbound), ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
@@ -291,6 +294,23 @@ public class HomeworkController : ControllerBase
         var body = await response.Content.ReadAsStringAsync(ct);
         var root = JsonNode.Parse(body) as JsonObject;
         return root?["data"] as JsonObject;
+    }
+
+    private async Task<JsonObject?> GetManagedHomeworkAsync(
+        Guid homeworkId, Guid teacherId, CancellationToken ct)
+    {
+        using var response = await _proxy.ForwardWithPathAsync(
+            "GET", $"api/homework/{homeworkId}", null, ct);
+        if (!response.IsSuccessStatusCode) return null;
+
+        var body = await response.Content.ReadAsStringAsync(ct);
+        var root = JsonNode.Parse(body) as JsonObject;
+        var homework = root?["data"] as JsonObject;
+        var studentId = homework?["studentId"]?.GetValue<string>();
+        return !string.IsNullOrWhiteSpace(studentId)
+               && await ResolveManagedStudentIdAsync(teacherId, studentId, ct) != null
+            ? homework
+            : null;
     }
 
     private async Task<string?> ResolveManagedStudentIdAsync(Guid teacherId, string requested, CancellationToken ct)

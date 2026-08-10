@@ -318,9 +318,11 @@ public class HomeworkDomainServiceTests
     }
 
     [Fact]
-    public async Task ReviewHomeworkAsync_ByDifferentTeacher_ShouldReject()
+    public async Task ReviewHomeworkAsync_ByDifferentTeacher_ShouldReview()
     {
         var homeworkId = Guid.NewGuid();
+        var reviewerId = Guid.NewGuid();
+        var detail = new HomeworkDetailModel { HomeworkId = homeworkId };
         var homework = new HomeworkModel
         {
             Id = homeworkId,
@@ -329,13 +331,16 @@ public class HomeworkDomainServiceTests
             Status = (int)HomeworkStatus.Submitted,
         };
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockDetailRepo.Setup(x => x.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync(detail);
 
-        var act = () => _service.ReviewHomeworkAsync(
-            homeworkId, Guid.NewGuid().ToString(), "not allowed", 90);
+        var result = await _service.ReviewHomeworkAsync(
+            homeworkId, reviewerId.ToString(), "reviewed by another teacher", 90);
 
-        await act.Should().ThrowAsync<HomeworkValidationException>()
-            .Where(error => error.ErrorCode == "HOMEWORK_TASK_NOT_OWNED");
-        _mockUow.Verify(x => x.SaveChangesAsync(), Times.Never);
+        result.Should().BeTrue();
+        homework.Status.Should().Be((int)HomeworkStatus.Reviewed);
+        detail.ReviewedBy.Should().Be(reviewerId);
+        detail.ReviewComments.Should().Be("reviewed by another teacher");
+        _mockUow.Verify(x => x.SaveChangesAsync(), Times.Once);
     }
 
     [Fact]

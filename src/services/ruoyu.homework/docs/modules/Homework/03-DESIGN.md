@@ -232,9 +232,11 @@ POST /api/homework/{id}/submit
 
 ```
 POST /api/homework/{id}/review
+  → Teacher Portal BFF 读取任务并按 studentId 校验当前教师管辖关系
+  → BFF 从 JWT 注入 reviewerId（任务创建教师不参与批阅授权）
   → NormalHttpEndpoints.ReviewAsync
   → HomeworkDomainService.ReviewHomeworkAsync(homeworkId, reviewerId, comments, score)
-      → 更新 detail.review_comments + score
+      → 更新 detail.review_comments + score + reviewed_by
       → homework.status = Reviewed
       → process_log(Reviewed)
   → return { success }

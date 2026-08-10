@@ -23,7 +23,7 @@ Homework 服务提供两大能力：
 | 4 | PUT | `/api/homework/{id}` | 教师/管理员 | 更新作业（标题/学科/截止日期）|
 | 5 | DELETE | `/api/homework/{id}` | 教师/管理员 | 删除作业 |
 | 6 | POST | `/api/homework/{id}/submit` | 学生 | 提交作业（图片+备注）|
-| 7 | POST | `/api/homework/{id}/review` | 教师 | 批阅打分 |
+| 7 | POST | `/api/homework/{id}/review` | 教师 | 批阅打分；Teacher Portal BFF 按任务所属学生的管辖关系授权，不要求批阅教师为任务创建者 |
 | 8 | POST | `/api/homework/{id}/process-log` | 系统 | 记录流程日志 |
 | 9 | GET | `/api/homework/{id}/process-history` | 学生/教师/管理员 | 查询流程日志 |
 
@@ -132,6 +132,8 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
   "score": 95
 }
 ```
+
+`reviewer_id` 由受信任的 Teacher Portal BFF 从当前 JWT 注入。BFF 必须先读取任务所属 `student_id`，并通过 Student 服务确认当前教师管辖该学生；任务创建教师不参与批阅授权。Homework 服务据此记录实际批阅教师到 `reviewed_by`。
 
 #### LogHomeworkProcess（body）
 
@@ -300,7 +302,7 @@ query: `studentId`（BFF 校验学生归属后注入 canonical 值）。
 | 400 | `HOMEWORK_TEACHER_ID_REQUIRED` | 教师列表缺少 teacherId |
 | 403 | `HOMEWORK_NOT_OWNER` | 非本人操作自己的作业 |
 | 403 | `HOMEWORK_FORBIDDEN` | 学生不能 review / 教师不能 submit 他人 |
-| 403 | `HOMEWORK_TASK_NOT_OWNED` | 教师查看/操作其他教师的任务 |
+| 403 | `HOMEWORK_TASK_NOT_OWNED` | 教师修改、删除或保存其他教师任务的图片批注；不用于批阅授权 |
 | 403 | `HOMEWORK_NOT_TEACHER` | 非教师访问教师接口 |
 | 404 | `HOMEWORK_NOT_FOUND` | 作业不存在 |
 | 404 | `HOMEWORK_DETAIL_NOT_FOUND` | 作业无 detail |
