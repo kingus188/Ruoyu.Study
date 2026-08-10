@@ -219,6 +219,43 @@ public class HomeworkRepository : IHomeworkRepository
         if (status > 0)
             rows = rows.Where(h => h.HomeworkType == HomeworkTypeConstants.Normal && h.Status == status).ToList();
 
+        var homeworkIds = rows.Select(h => h.Id).ToList();
+        var normalThumbnailByHomework = (await _dbContext.HomeworkDetails
+                .AsNoTracking()
+                .Where(detail => homeworkIds.Contains(detail.HomeworkId))
+                .Select(detail => new { detail.HomeworkId, detail.ImagePaths })
+                .ToListAsync())
+            .Select(detail => new
+            {
+                detail.HomeworkId,
+                ThumbnailImagePath = detail.ImagePaths.FirstOrDefault(path => !string.IsNullOrWhiteSpace(path)),
+            })
+            .Where(detail => detail.ThumbnailImagePath != null)
+            .ToDictionary(detail => detail.HomeworkId, detail => detail.ThumbnailImagePath!);
+
+        var periodicThumbnailByHomework = (await _dbContext.HomeworkDailySubmissions
+                .AsNoTracking()
+                .Where(submission => homeworkIds.Contains(submission.HomeworkId))
+                .OrderBy(submission => submission.SubDate)
+                .ThenBy(submission => submission.SubmittedAt)
+                .ThenBy(submission => submission.CreatedAt)
+                .Select(submission => new
+                {
+                    submission.HomeworkId,
+                    submission.ImagePaths,
+                })
+                .ToListAsync())
+            .GroupBy(submission => submission.HomeworkId)
+            .Select(group => new
+            {
+                HomeworkId = group.Key,
+                ThumbnailImagePath = group
+                    .SelectMany(submission => submission.ImagePaths)
+                    .FirstOrDefault(path => !string.IsNullOrWhiteSpace(path)),
+            })
+            .Where(submission => submission.ThumbnailImagePath != null)
+            .ToDictionary(submission => submission.HomeworkId, submission => submission.ThumbnailImagePath!);
+
         var summaries = new List<TeacherTaskSummaryModel>();
         summaries.AddRange(rows
             .Where(h => h.HomeworkType == HomeworkTypeConstants.Normal)
@@ -234,6 +271,7 @@ public class HomeworkRepository : IHomeworkRepository
                 Deadline = h.Deadline,
                 CreatedAt = h.CreatedAt,
                 HomeworkType = HomeworkTypeConstants.Normal,
+                ThumbnailImagePath = normalThumbnailByHomework.GetValueOrDefault(h.Id),
             }));
 
         var periodicGroups = rows
@@ -259,6 +297,9 @@ public class HomeworkRepository : IHomeworkRepository
                 StudentCount = group.Select(h => h.StudentId).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
                 CreatedAt = group.Max(h => h.CreatedAt),
                 HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+                ThumbnailImagePath = group
+                    .Select(h => periodicThumbnailByHomework.GetValueOrDefault(h.Id))
+                    .FirstOrDefault(path => !string.IsNullOrWhiteSpace(path)),
             });
         }
 

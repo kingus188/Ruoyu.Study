@@ -69,6 +69,7 @@ export interface HomeworkListItem {
   createdAt: string
   updatedAt?: string | null
   homeworkType: string
+  thumbnailImagePath?: string | null
   detail?: {
     imagePaths: string[]
     assignmentInstructions?: string

@@ -65,6 +65,16 @@
 | `periodDays` | int | 打卡必填 | 要求打卡天数（>= 1）|
 | `startDate` | string | 打卡必填 | 严格 `yyyy-MM-dd`；BFF 以 invariant culture 校验并按相同格式转发 |
 
+### 教师统一任务列表项（GET /api/homework?studentId=）
+
+通用作业与打卡任务都返回 `title`、`subject`、`createdAt` 和 `homeworkType`。列表项额外返回可空的 `thumbnailImagePath`：
+
+- Normal：取该任务 `detail.imagePaths` 中第一张有效图片。
+- PeriodicCheckIn：取当前学生最早有图的 Daily Submission 中第一张有效图片。
+- 任务不要求上传图片或尚未上传时返回 `null`；前端不渲染图片占位区域。
+
+前端使用枚举选项把 `subject` 转成学科名称，禁止直接显示数字枚举值。两类任务使用相同的任务标题结构；点击任务缩略图与点击卡片一致，进入通用作业详情或打卡进度详情。
+
 ## 非功能需求
 
 | NFR | 说明 |

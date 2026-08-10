@@ -46,6 +46,7 @@ export interface RecordItem {
   // PeriodicCheckIn 批次无稳定批次状态，禁止伪造（如 status: "0"），允许 null/undefined。
   status?: string | null
   taskType?: string
+  deadline?: string | null
   thumbnailUrl?: string
   imageUrl?: string
   imageCount: number

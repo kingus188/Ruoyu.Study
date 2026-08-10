@@ -209,7 +209,7 @@ interface CategoryFilter {
 }
 
 const { isLoggedIn, selectedStudent, apiFetch, teacherSubjects, selectedSubject, setSelectedSubject, showLogin } = useAuth()
-const { enumOptions, loadEnumOptions } = useEnumOptions()
+const { enumOptions, loadEnumOptions, getSubjectName } = useEnumOptions()
 const { fetchTeacherTasks } = useHomework()
 const { showToast } = useToast()
 
@@ -470,6 +470,8 @@ const loadHomeworkRecords = async () => {
     return
   }
 
+  await loadEnumOptions()
+
   // 作业列表以当前学生为主体；BFF 校验当前教师确实管辖该学生。
   const result = await fetchTeacherTasks({
     studentId: selectedStudent.value.id,
@@ -486,14 +488,18 @@ const loadHomeworkRecords = async () => {
       id: item.id,
       title: item.title ?? '',
       subject: item.subject,
+      subjectName: getSubjectName(item.subject),
       // PeriodicCheckIn 批次无稳定批次状态，不展示伪造的"0"状态。
       status: item.status ? String(item.status) : null,
-      // 注意：studentCount 是学生数量，不得复用为 imageCount。
-      // PeriodicCheckIn 卡片不展示图片数量角标（除非接口确实返回任务图片）。
+      thumbnailUrl: item.thumbnailImagePath
+        ? resolveImageUrl(`/api/image?path=${encodeURIComponent(item.thumbnailImagePath)}&size=medium`)
+        : undefined,
+      // 列表只展示首张已上传图片，不在卡片上展示数量角标。
       imageCount: 0,
       imageUrls: [],
       comments: undefined,
       createdAt: item.createdAt,
+      deadline: item.deadline,
       startDate: item.startDate,
       periodDays: item.periodDays,
       studentCount: item.studentCount,

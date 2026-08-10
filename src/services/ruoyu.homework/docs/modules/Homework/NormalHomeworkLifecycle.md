@@ -7,7 +7,7 @@ Normal 作业必须记录创建教师作为审计信息。教师端列表和权�
 - 提交后持久化 `submission_comments` 和 `submitted_at`。
 - 任何经 Teacher Portal BFF 校验为当前 Student 管辖教师的 Teacher 均可在 `Submitted` 状态批阅，分数范围 0–100；成功后持久化 `score`、`review_comments`、实际批阅教师 `reviewed_by` 和 `reviewed_at`。任务创建教师不限制批阅权限。
 - 作业要求、学生提交备注、教师评语分别使用 `assignment_instructions`、`submission_comments`、`review_comments`。
-- `/api/admin/homework/teacher/tasks?studentId=...` 提供教师端统一任务列表。Teacher Portal BFF 必须先通过 Student 服务校验当前教师管辖该 Student，再传入 canonical studentId；Homework 服务据此返回不同创建教师为该 Student 指派的任务。返回的 `teacherId` 仅表示原创建者，不用于计算 `canManage`。`/api/admin/storage/image-references` 向 OSS 审计提供正式图片引用。
+- `/api/admin/homework/teacher/tasks?studentId=...` 提供教师端统一任务列表。Teacher Portal BFF 必须先通过 Student 服务校验当前教师管辖该 Student，再传入 canonical studentId；Homework 服务据此返回不同创建教师为该 Student 指派的任务。返回的 `teacherId` 仅表示原创建者，不用于计算 `canManage`。每项的 `thumbnailImagePath` 只在任务已有学生上传图片时返回：Normal 取 `homework_detail.image_paths` 首张，PeriodicCheckIn 取最早有图的 Daily Submission 首张；无图时为 `null`。`/api/admin/storage/image-references` 向 OSS 审计提供正式图片引用。
 - 教师读取详情、批阅、修改、删除、读取流程历史、保存/读取图片批注，以及读取 PeriodicCheckIn 单个学生进度和日历时，均由 BFF 执行管辖学生校验。Homework 内部接口不以任务创建教师限制任何这些操作。
 - 任一管辖该 Student 的教师可在 `Submitted` 或 `Reviewed` 状态为学生原图保存批注，`updated_by` 记录实际编辑教师。原始 `image_paths` 不被替换；每张原图只保存一份当前完整 Annotation Document JSON，不生成永久批改图片，也不累计 Revision 或保存次数。
 - 批注写入使用不带计数含义的 `baseEditToken` 做乐观并发校验。每个 mark 的 `id` 和 `batchId` 保留，因此教师重新进入后仍可选择、移动、缩放或删除以前保存的元素；保存会更新当前 JSON。

@@ -312,5 +312,74 @@ public class HomeworkRepositoryBatchTests : IDisposable
         items.Should().HaveCount(2);
         items.Select(item => item.TeacherId).Should().BeEquivalentTo(new Guid?[] { teacherA, teacherB });
         items.Should().OnlyContain(item => item.StudentId == studentId);
+        items.Should().OnlyContain(item => item.ThumbnailImagePath == null);
+    }
+
+    [Fact]
+    public async Task GetStudentTasks_WithUploadedImages_ReturnsFirstThumbnailForEachTaskType()
+    {
+        var studentGuid = Guid.NewGuid();
+        var studentId = studentGuid.ToString();
+        var teacherId = Guid.NewGuid();
+        var normal = new HomeworkEntity
+        {
+            Id = Guid.NewGuid(),
+            StudentId = studentId,
+            TeacherId = teacherId,
+            Subject = 3,
+            Title = "Normal homework",
+            Status = (int)HomeworkStatus.Submitted,
+            HomeworkType = HomeworkTypeConstants.Normal,
+            CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-1),
+        };
+        var periodic = MakeEntity(
+            teacherId,
+            "Periodic homework",
+            subject: 3,
+            startDate: new DateOnly(2026, 8, 10),
+            periodDays: 7,
+            batchId: Guid.NewGuid(),
+            studentId: studentId);
+
+        _dbContext.Homeworks.AddRange(normal, periodic);
+        _dbContext.HomeworkDetails.Add(new HomeworkDetailEntity
+        {
+            Id = Guid.NewGuid(),
+            HomeworkId = normal.Id,
+            ImagePaths = new List<string> { "normal/first.jpg", "normal/second.jpg" },
+        });
+        _dbContext.HomeworkDailySubmissions.AddRange(
+            new HomeworkDailySubmissionEntity
+            {
+                Id = Guid.NewGuid(),
+                HomeworkId = periodic.Id,
+                StudentId = studentGuid,
+                SubDate = new DateOnly(2026, 8, 11),
+                ImagePaths = new List<string> { "periodic/second-day.jpg" },
+                Status = "submitted",
+                SubmittedAt = DateTimeOffset.UtcNow,
+                CreatedAt = DateTimeOffset.UtcNow,
+            },
+            new HomeworkDailySubmissionEntity
+            {
+                Id = Guid.NewGuid(),
+                HomeworkId = periodic.Id,
+                StudentId = studentGuid,
+                SubDate = new DateOnly(2026, 8, 10),
+                ImagePaths = new List<string> { "periodic/first-day.jpg", "periodic/another.jpg" },
+                Status = "submitted",
+                SubmittedAt = DateTimeOffset.UtcNow.AddDays(-1),
+                CreatedAt = DateTimeOffset.UtcNow.AddDays(-1),
+            });
+        await _dbContext.SaveChangesAsync();
+
+        var (items, totalCount) = await _repository.GetStudentTasksAsync(
+            studentId, subject: 0, status: 0, homeworkType: null, page: 1, size: 20);
+
+        totalCount.Should().Be(2);
+        items.Single(item => item.HomeworkType == HomeworkTypeConstants.Normal)
+            .ThumbnailImagePath.Should().Be("normal/first.jpg");
+        items.Single(item => item.HomeworkType == HomeworkTypeConstants.PeriodicCheckIn)
+            .ThumbnailImagePath.Should().Be("periodic/first-day.jpg");
     }
 }

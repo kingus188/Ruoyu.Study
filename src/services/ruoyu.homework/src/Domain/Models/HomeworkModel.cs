@@ -91,4 +91,5 @@ public class TeacherTaskSummaryModel
     public DateTimeOffset? Deadline { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public string HomeworkType { get; set; } = HomeworkTypeConstants.Normal;
+    public string? ThumbnailImagePath { get; set; }
 }
