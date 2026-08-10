@@ -3,12 +3,15 @@
     <div v-if="visible" class="editor-overlay">
       <header class="editor-header">
         <div class="tool-group header-actions" role="group" aria-label="批改操作">
-          <button class="icon-button" :disabled="historyIndex <= 0" title="撤销" aria-label="撤销" @click="undo">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M5 12h8a6 6 0 0 1 6 6" /></svg>
-          </button>
-          <button class="icon-button" :disabled="!selectedMarkId" title="删除所选批注" aria-label="删除所选批注" @click="removeSelected">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg>
-          </button>
+          <div class="tool-group history-tools">
+            <button class="icon-button" :disabled="historyIndex <= 0" title="撤销" aria-label="撤销" @click="undo">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M5 12h8a6 6 0 0 1 6 6" /></svg>
+            </button>
+            <button class="icon-button" :disabled="!selectedMarkId" title="删除所选批注" aria-label="删除所选批注" @click="removeSelected">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" /></svg>
+            </button>
+          </div>
+          <span class="toolbar-divider" />
           <button class="icon-button save" :class="{ saving }" :disabled="saving || loading || !hasUnsavedChanges" :title="saveButtonLabel" :aria-label="saveButtonLabel" @click="save">
             <span v-if="saving" class="button-spinner" aria-hidden="true" />
             <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12l2 2v14H5V4Zm3 0v6h8V4M8 20v-7h8v7" /></svg>
@@ -30,10 +33,7 @@
         </div>
         <span class="toolbar-divider" />
         <div class="tool-group annotation-tools">
-          <div class="tool-group brush-tools" role="group" aria-label="画笔设置">
-            <button class="icon-button" :class="{ active: tool === 'pen' }" :aria-pressed="tool === 'pen'" title="画笔" aria-label="画笔" @click="activateTool('pen')">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.3-1 10.9-10.9a2.1 2.1 0 0 0-3-3L5.3 16 4 20Zm10.8-13.5 3 3" /></svg>
-            </button>
+          <div class="tool-group brush-tools" role="group" aria-label="批注样式">
             <label class="color-control" title="批注颜色">
               <input v-model="color" type="color" aria-label="批注颜色" />
             </label>
@@ -41,7 +41,10 @@
               <input v-model.number="lineWidth" type="range" min="2" max="16" aria-label="画笔粗细" />
             </label>
           </div>
-          <div class="tool-group mark-tools" role="group" aria-label="其他批注工具">
+          <div class="tool-group mark-tools" role="group" aria-label="批注工具">
+            <button class="icon-button" :class="{ active: tool === 'pen' }" :aria-pressed="tool === 'pen'" title="画笔" aria-label="画笔" @click="activateTool('pen')">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.3-1 10.9-10.9a2.1 2.1 0 0 0-3-3L5.3 16 4 20Zm10.8-13.5 3 3" /></svg>
+            </button>
             <button class="icon-button" :class="{ active: tool === 'check' }" :aria-pressed="tool === 'check'" title="打勾" aria-label="打勾" @click="activateTool('check')">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 5 5L20 6" /></svg>
             </button>
@@ -599,11 +602,12 @@ onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (
 </script>
 
 <style scoped>
-.editor-overlay { position: fixed; inset: 0; z-index: 160; display: flex; flex-direction: column; background: #0f172a; color: white; }
-.editor-header, .toolbar { display: flex; align-items: center; padding: 10px 16px; background: #111827; border-bottom: 1px solid rgba(255,255,255,.12); }
+.editor-overlay { --editor-inline-padding: 16px; --viewport-controls-padding: 6px; position: fixed; inset: 0; z-index: 160; display: flex; flex-direction: column; background: #0f172a; color: white; }
+.editor-header, .toolbar { display: flex; align-items: center; padding: 10px var(--editor-inline-padding); background: #111827; border-bottom: 1px solid rgba(255,255,255,.12); }
 .editor-header { justify-content: space-between; }
 .toolbar { gap: 10px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
 .tool-group { display: flex; align-items: center; gap: 6px; flex: none; }
+.header-actions { gap: 10px; }
 .annotation-tools { min-width: 0; flex: 1 1 auto; }
 .brush-tools { min-width: 0; flex: 1 1 auto; }
 .mark-tools { flex: none; }
@@ -619,7 +623,7 @@ onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (
 .save.saving { opacity: .75; }.button-spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: annotationSpin .7s linear infinite; }
 .editor-main { flex: 1; min-height: 0; display: flex; }
 .canvas-shell { position: relative; min-width: 0; min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 12px; touch-action: none; }
-.viewport-controls { position: absolute; top: 12px; right: 12px; z-index: 3; display: flex; gap: 6px; padding: 6px; border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius-md); background: rgba(15,23,42,.68); box-shadow: var(--shadow-elevated); backdrop-filter: blur(10px); }
+.viewport-controls { position: absolute; top: 12px; right: calc(var(--editor-inline-padding) - var(--viewport-controls-padding) - 1px); z-index: 3; display: flex; gap: 6px; padding: var(--viewport-controls-padding); border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius-md); background: rgba(15,23,42,.68); box-shadow: var(--shadow-elevated); backdrop-filter: blur(10px); }
 .viewport-button { width: 38px; height: 38px; border-color: transparent; background: rgba(255,255,255,.08); }
 .image-navigation { position: absolute; bottom: 16px; left: 50%; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 7px 12px; border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius-full); background: rgba(15,23,42,.72); box-shadow: var(--shadow-elevated); backdrop-filter: blur(10px); transform: translateX(-50%); }
 .navigation-button { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.1); color: white; cursor: pointer; }.navigation-button:hover:not(:disabled) { background: rgba(255,255,255,.22); }.navigation-button:disabled { opacity: .35; cursor: not-allowed; }.navigation-counter { min-width: 44px; color: #e2e8f0; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
@@ -634,14 +638,17 @@ onBeforeUnmount(() => { window.removeEventListener('resize', resizeCanvas); if (
 .loading-spinner { width: 36px; height: 36px; border: 3px solid rgba(255,255,255,.2); border-top-color: rgba(255,255,255,.9); border-radius: 50%; animation: annotationSpin .8s var(--ease-in-out-quart) infinite; }
 @keyframes annotationSpin { to { transform: rotate(360deg); } }
 @media (max-width: 760px) {
-  .editor-header { padding: 8px 10px; }.toolbar { padding: 8px 10px; gap: 7px; }.tool-group { gap: 4px; }.toolbar-divider { height: 24px; }
+  .editor-overlay { --editor-inline-padding: 10px; --viewport-controls-padding: 4px; }
+  .editor-header { padding-block: 8px; }.toolbar { padding-block: 8px; gap: 7px; }.tool-group { gap: 4px; }.header-actions { gap: 7px; }.toolbar-divider { height: 24px; }
   .icon-button { width: 36px; height: 36px; }.width-control { height: 36px; min-width: 72px; max-width: none; padding: 0 6px; }.color-control { width: 36px; height: 36px; }
-  .viewport-controls { top: 8px; right: 8px; gap: 4px; padding: 4px; }.viewport-button { width: 36px; height: 36px; }
+  .viewport-controls { top: 8px; gap: 4px; }.viewport-button { width: 36px; height: 36px; }
 }
 @media (max-width: 380px) {
-  .toolbar { padding-right: 4px; padding-left: 4px; gap: 5px; overflow-x: hidden; }
-  .toolbar .tool-group { gap: 3px; }
-  .toolbar .icon-button, .toolbar .color-control { width: 34px; height: 34px; }
+  .editor-overlay { --editor-inline-padding: 4px; }
+  .toolbar { gap: 5px; overflow-x: hidden; }
+  .toolbar .tool-group, .history-tools { gap: 3px; }
+  .header-actions { gap: 5px; }
+  .toolbar .icon-button, .toolbar .color-control, .editor-header .icon-button { width: 34px; height: 34px; }
   .toolbar .width-control { height: 34px; min-width: 64px; padding: 0 5px; }
 }
 </style>
