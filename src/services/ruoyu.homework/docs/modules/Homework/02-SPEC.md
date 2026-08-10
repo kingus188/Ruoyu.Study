@@ -18,14 +18,14 @@ Homework 服务提供两大能力：
 | # | HTTP | 端点 | 身份 | 说明 |
 |---|------|------|------|------|
 | 1 | POST | `/api/homework` | 教师/管理员 | 创建作业（指派给学生）|
-| 2 | GET | `/api/homework/{id}` | 学生/教师/管理员 | 查询作业详情 |
+| 2 | GET | `/api/homework/{id}` | 学生/教师/管理员 | 查询作业详情；教师权限由 BFF 按任务所属学生授权，不按创建者授权 |
 | 3 | GET | `/api/homework` | 学生/教师/管理员 | 列表查询；教师端按经 BFF 校验的当前学生过滤，不按任务创建教师过滤 |
-| 4 | PUT | `/api/homework/{id}` | 教师/管理员 | 更新作业（标题/学科/截止日期）|
-| 5 | DELETE | `/api/homework/{id}` | 教师/管理员 | 删除作业 |
+| 4 | PUT | `/api/homework/{id}` | 教师/管理员 | 更新作业（标题/学科/截止日期）；教师按学生管辖关系授权 |
+| 5 | DELETE | `/api/homework/{id}` | 教师/管理员 | 删除作业；教师按学生管辖关系授权 |
 | 6 | POST | `/api/homework/{id}/submit` | 学生 | 提交作业（图片+备注）|
 | 7 | POST | `/api/homework/{id}/review` | 教师 | 批阅打分；Teacher Portal BFF 按任务所属学生的管辖关系授权，不要求批阅教师为任务创建者 |
 | 8 | POST | `/api/homework/{id}/process-log` | 系统 | 记录流程日志 |
-| 9 | GET | `/api/homework/{id}/process-history` | 学生/教师/管理员 | 查询流程日志 |
+| 9 | GET | `/api/homework/{id}/process-history` | 学生/教师/管理员 | 查询流程日志；教师按学生管辖关系授权 |
 
 #### PeriodicCheckIn 打卡（6 个，纯 HTTP，无 gRPC 历史）
 
@@ -302,7 +302,7 @@ query: `studentId`（BFF 校验学生归属后注入 canonical 值）。
 | 400 | `HOMEWORK_TEACHER_ID_REQUIRED` | 教师列表缺少 teacherId |
 | 403 | `HOMEWORK_NOT_OWNER` | 非本人操作自己的作业 |
 | 403 | `HOMEWORK_FORBIDDEN` | 学生不能 review / 教师不能 submit 他人 |
-| 403 | `HOMEWORK_TASK_NOT_OWNED` | 教师修改、删除或保存其他教师任务的图片批注；不用于批阅授权 |
+| 403 | `HOMEWORK_TASK_NOT_OWNED` | 兼容旧客户端的历史错误码；教师端现行授权不再按任务创建者触发 |
 | 403 | `HOMEWORK_NOT_TEACHER` | 非教师访问教师接口 |
 | 404 | `HOMEWORK_NOT_FOUND` | 作业不存在 |
 | 404 | `HOMEWORK_DETAIL_NOT_FOUND` | 作业无 detail |
@@ -323,7 +323,7 @@ query: `studentId`（BFF 校验学生归属后注入 canonical 值）。
 
 - **主库**：homework / homework_detail / homework_daily_submission / homework_process_log 表（PostgreSQL）
 - **图片**：SeaweedFS via S3OssService，路径落 `uploads/` 或 `uploads/homework_daily/{homework_id}/{student_id}/{date}/`
-- **师生关系**：不建新关系表；teacher_id 由 BFF 从 JWT claim（`ClaimTypes.NameIdentifier` / `sub`）解析后注入 body 传给 homework 服务，前端不传递
+- **师生关系**：不建新关系表；BFF 从 JWT claim（`ClaimTypes.NameIdentifier` / `sub`）识别当前教师，并通过 Student 服务校验任务所属学生在其管辖范围内。homework 的 `teacher_id` 记录创建者，仅作审计和历史批次兼容，不用于教师操作授权
 - **身份校验**：homework 服务**完全不配置 JWT 认证**（不调用 `AddRuoyuJwtBearer`、不调用 `UseAuthentication`/`UseAuthorization`、不设 `FallbackPolicy`），信任 BFF 做唯一鉴权边界；BFF controller 全部 `[Authorize]`，未认证请求在 BFF 层被拒
 - **结构化错误码**：领域异常统一使用 `HomeworkValidationException(errorCode, message)`，携带稳定 `ErrorCode`（HOMEWORK_* 系列）；端点通过 `MapDomainException` 按 `ErrorCode` 映射 HTTP 状态，不再解析异常消息字符串
 

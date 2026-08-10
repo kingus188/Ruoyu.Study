@@ -112,9 +112,7 @@ public class HomeworkController : ControllerBase
             return Forbidden("无权查看未管辖学生的作业");
         }
 
-        var ownerValue = homework?["teacherId"]?.GetValue<string>();
-        homework!["canManage"] = Guid.TryParse(ownerValue, out var ownerId)
-                                  && ownerId == teacherId.Value;
+        homework!["canManage"] = true;
         homework["canReview"] = true;
         return Content(root!.ToJsonString(), "application/json");
     }
@@ -152,10 +150,12 @@ public class HomeworkController : ControllerBase
     public async Task<IActionResult> Update(Guid id, CancellationToken ct)
     {
         var teacherId = ResolveAuthorizedTeacherId();
-        if (teacherId == null || !await IsOwnedAsync(id, teacherId.Value, ct))
-            return Forbidden("该作业不属于当前教师");
+        if (teacherId == null)
+            return Forbidden("当前账号不具备教师权限");
+        if (await GetManagedHomeworkAsync(id, teacherId.Value, ct) == null)
+            return Forbidden("无权修改未管辖学生的作业");
         var content = await _proxy.ReadBodyAsContentAsync(ct);
-        var response = await _proxy.ForwardAsync("PUT", $"api/homework/{id}", content, ct);
+        var response = await _proxy.ForwardWithPathAsync("PUT", $"api/homework/{id}", content, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -163,9 +163,11 @@ public class HomeworkController : ControllerBase
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         var teacherId = ResolveAuthorizedTeacherId();
-        if (teacherId == null || !await IsOwnedAsync(id, teacherId.Value, ct))
-            return Forbidden("该作业不属于当前教师");
-        var response = await _proxy.ForwardAsync("DELETE", $"api/homework/{id}", null, ct);
+        if (teacherId == null)
+            return Forbidden("当前账号不具备教师权限");
+        if (await GetManagedHomeworkAsync(id, teacherId.Value, ct) == null)
+            return Forbidden("无权删除未管辖学生的作业");
+        var response = await _proxy.ForwardWithPathAsync("DELETE", $"api/homework/{id}", null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -202,9 +204,12 @@ public class HomeworkController : ControllerBase
     public async Task<IActionResult> GetHistory(Guid id, CancellationToken ct)
     {
         var teacherId = ResolveAuthorizedTeacherId();
-        if (teacherId == null || !await IsOwnedAsync(id, teacherId.Value, ct))
-            return Forbidden("该作业不属于当前教师");
-        var response = await _proxy.ForwardAsync("GET", $"api/homework/{id}/process-history", null, ct);
+        if (teacherId == null)
+            return Forbidden("当前账号不具备教师权限");
+        if (await GetManagedHomeworkAsync(id, teacherId.Value, ct) == null)
+            return Forbidden("无权查看未管辖学生的作业记录");
+        var response = await _proxy.ForwardWithPathAsync(
+            "GET", $"api/homework/{id}/process-history", null, ct);
         return await HomeworkProxyService.ToActionResultAsync(response);
     }
 
@@ -230,9 +235,9 @@ public class HomeworkController : ControllerBase
             && !Guid.TryParse(baseEditTokenValue, out _))
             return BadRequestResult("HOMEWORK_INVALID_REQUEST", "批注编辑标识无效");
 
-        var ownedHomework = await GetOwnedHomeworkAsync(id, teacherId.Value, ct);
-        if (ownedHomework == null) return Forbidden("该作业不属于当前教师");
-        var imagePaths = ownedHomework["detail"]?["imagePaths"] as JsonArray;
+        var managedHomework = await GetManagedHomeworkAsync(id, teacherId.Value, ct);
+        if (managedHomework == null) return Forbidden("无权批改未管辖学生的作业");
+        var imagePaths = managedHomework["detail"]?["imagePaths"] as JsonArray;
         if (imagePaths == null
             || !imagePaths.Any(node => string.Equals(node?.GetValue<string>(), sourceImagePath, StringComparison.Ordinal)))
             return BadRequestResult("HOMEWORK_INVALID_IMAGE_PATH", "批注原图不属于该作业");
@@ -255,8 +260,9 @@ public class HomeworkController : ControllerBase
     {
         var teacherId = ResolveAuthorizedTeacherId();
         if (teacherId == null) return Forbidden("当前账号不具备教师权限");
-        var ownedHomework = await GetOwnedHomeworkAsync(id, teacherId.Value, ct);
-        var imagePaths = ownedHomework?["detail"]?["imagePaths"] as JsonArray;
+        var managedHomework = await GetManagedHomeworkAsync(id, teacherId.Value, ct);
+        if (managedHomework == null) return Forbidden("无权批改未管辖学生的作业");
+        var imagePaths = managedHomework["detail"]?["imagePaths"] as JsonArray;
         if (imagePaths == null
             || !imagePaths.Any(node => string.Equals(node?.GetValue<string>(), sourceImagePath, StringComparison.Ordinal)))
             return BadRequestResult("HOMEWORK_INVALID_IMAGE_PATH", "批注原图不属于该作业");
@@ -277,23 +283,6 @@ public class HomeworkController : ControllerBase
         var value = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
                     ?? User.FindFirst("sub")?.Value;
         return Guid.TryParse(value, out var id) && id != Guid.Empty ? id : null;
-    }
-
-    private async Task<bool> IsOwnedAsync(Guid homeworkId, Guid teacherId, CancellationToken ct)
-    {
-        using var response = await _proxy.ForwardWithPathAsync(
-            "GET", $"api/homework/{homeworkId}?teacherId={teacherId}", null, ct);
-        return response.IsSuccessStatusCode;
-    }
-
-    private async Task<JsonObject?> GetOwnedHomeworkAsync(Guid homeworkId, Guid teacherId, CancellationToken ct)
-    {
-        using var response = await _proxy.ForwardWithPathAsync(
-            "GET", $"api/homework/{homeworkId}?teacherId={teacherId}", null, ct);
-        if (!response.IsSuccessStatusCode) return null;
-        var body = await response.Content.ReadAsStringAsync(ct);
-        var root = JsonNode.Parse(body) as JsonObject;
-        return root?["data"] as JsonObject;
     }
 
     private async Task<JsonObject?> GetManagedHomeworkAsync(

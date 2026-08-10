@@ -128,7 +128,7 @@ Task<HomeworkDailySubmissionModel> DailySubmitAsync(
     Guid homeworkId, Guid studentId, DateOnly subDate,
     List<string> imagePaths, int timezoneOffsetMinutes);
 
-// 获取所有学生进度（需 teacherId 校验任务归属）
+// 获取批次全部学生进度；teacherId 参数仅兼容旧内部调用，不再校验任务创建者
 Task<List<StudentProgressModel>> GetStudentsProgressAsync(Guid homeworkId, Guid teacherId);
 
 // 教师端读取一个经 BFF 校验的管辖学生进度；任务创建教师不参与读取授权
@@ -241,6 +241,10 @@ POST /api/homework/{id}/review
       → process_log(Reviewed)
   → return { success }
 ```
+
+### 教师操作授权
+
+Teacher Portal BFF 对 Normal 详情、更新、删除、批阅、流程历史、批注保存和批注原图使用同一授权规则：先读取任务取得 `studentId`，再通过 Student 服务确认当前教师管辖该学生。通过后所有教师权限一致；任务 `teacherId` 仅为创建审计信息，不参与授权。Homework 服务信任 BFF 注入的实际操作教师，并在 `reviewed_by`、批注 `updated_by` 等字段记录实际操作者。
 
 ### 查询 / 列表 / 更新 / 删除 / 流程日志
 

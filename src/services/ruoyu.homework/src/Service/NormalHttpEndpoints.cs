@@ -88,8 +88,8 @@ public static partial class NormalHttpEndpoints
         // When provided, studentId must match the homework owner.
         if (!string.IsNullOrEmpty(studentId) && homework.StudentId != studentId)
             return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在");
-        if (teacherId.HasValue && homework.TeacherId != teacherId)
-            return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在");
+        // teacherId is retained as a compatibility query parameter only. Teacher authorization
+        // is student-scoped and is enforced by the trusted Portal BFF, not by task creator ID.
 
         var annotations = await service.GetAnnotationsAsync(id);
         var view = new HomeworkViewResponse

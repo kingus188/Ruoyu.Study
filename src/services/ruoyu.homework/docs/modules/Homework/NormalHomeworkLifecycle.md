@@ -1,15 +1,15 @@
 # 一次性作业生命周期
 
-Normal 作业必须记录创建教师。教师端列表以 Student 为查询主体，同时返回该 Student 的 Normal 单项和 PeriodicCheckIn 摘要；创建教师仅决定任务编辑、删除和图片批注权限，不限制其他管辖该 Student 的教师读取和批阅。
+Normal 作业必须记录创建教师作为审计信息。教师端列表和权限都以 Student 为主体：共同管辖该 Student 的教师对任务拥有相同权限，包括读取、批阅、图片批注、编辑、删除和流程记录读取；创建教师不参与授权。
 
 - Normal 在 `Pending`、`Submitted` 和 `Reviewed` 状态都允许提交图片；首次提交将 `Pending` 更新为 `Submitted`，后续提交追加图片并保持当前状态和已有批阅结果。
 - 每次提交最多包含 9 张新图片，单个作业累计最多 30 张；正式路径必须匹配 `uploads/homework/{homeworkId}/{studentId}/`。未提供新备注时保留原提交备注。
 - 提交后持久化 `submission_comments` 和 `submitted_at`。
 - 任何经 Teacher Portal BFF 校验为当前 Student 管辖教师的 Teacher 均可在 `Submitted` 状态批阅，分数范围 0–100；成功后持久化 `score`、`review_comments`、实际批阅教师 `reviewed_by` 和 `reviewed_at`。任务创建教师不限制批阅权限。
 - 作业要求、学生提交备注、教师评语分别使用 `assignment_instructions`、`submission_comments`、`review_comments`。
-- `/api/admin/homework/teacher/tasks?studentId=...` 提供教师端统一任务列表。Teacher Portal BFF 必须先通过 Student 服务校验当前教师管辖该 Student，再传入 canonical studentId；Homework 服务据此返回不同创建教师为该 Student 指派的任务，并保留 `teacherId` 供 BFF 判定只读或可管理状态。`/api/admin/storage/image-references` 向 OSS 审计提供正式图片引用。
-- 教师读取 Normal 详情、批阅 Normal、读取 PeriodicCheckIn 单个学生进度和日历时，均由 BFF 执行管辖学生校验。Homework 内部接口不以任务创建教师限制读取或批阅；修改、删除和批注仍仅限创建教师。
-- 教师可在 `Submitted` 或 `Reviewed` 状态为任一学生原图保存批注。原始 `image_paths` 不被替换；每张原图只保存一份当前完整 Annotation Document JSON，不生成永久批改图片，也不累计 Revision 或保存次数。
+- `/api/admin/homework/teacher/tasks?studentId=...` 提供教师端统一任务列表。Teacher Portal BFF 必须先通过 Student 服务校验当前教师管辖该 Student，再传入 canonical studentId；Homework 服务据此返回不同创建教师为该 Student 指派的任务。返回的 `teacherId` 仅表示原创建者，不用于计算 `canManage`。`/api/admin/storage/image-references` 向 OSS 审计提供正式图片引用。
+- 教师读取详情、批阅、修改、删除、读取流程历史、保存/读取图片批注，以及读取 PeriodicCheckIn 单个学生进度和日历时，均由 BFF 执行管辖学生校验。Homework 内部接口不以任务创建教师限制任何这些操作。
+- 任一管辖该 Student 的教师可在 `Submitted` 或 `Reviewed` 状态为学生原图保存批注，`updated_by` 记录实际编辑教师。原始 `image_paths` 不被替换；每张原图只保存一份当前完整 Annotation Document JSON，不生成永久批改图片，也不累计 Revision 或保存次数。
 - 批注写入使用不带计数含义的 `baseEditToken` 做乐观并发校验。每个 mark 的 `id` 和 `batchId` 保留，因此教师重新进入后仍可选择、移动、缩放或删除以前保存的元素；保存会更新当前 JSON。
 - 详情只返回当前 JSON 和 `editToken`，不返回批阅次数、历史版本列表、渲染图片路径或整版回退入口。
 - 服务启动时把旧当前 Revision JSON 迁入批注主表，再自动删除 Revision 表和次数列。Homework 图片引用接口只保留学生原图；旧 `reviews/` 派生图由 Admin Portal 启动清理。

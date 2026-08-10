@@ -78,7 +78,7 @@ public class HomeworkStudentVisibilityTests
     }
 
     [Fact]
-    public async Task Get_TaskCreatedByAnotherTeacher_ReturnsReadOnlyDetailForManagedStudent()
+    public async Task Get_TaskCreatedByAnotherTeacher_ReturnsEqualAccessForManagedStudent()
     {
         var homeworkId = Guid.NewGuid();
         var otherTeacherId = Guid.NewGuid();
@@ -102,7 +102,7 @@ public class HomeworkStudentVisibilityTests
 
         var content = result.Should().BeOfType<ContentResult>().Subject;
         var data = JsonNode.Parse(content.Content!)!["data"]!;
-        data["canManage"]!.GetValue<bool>().Should().BeFalse();
+        data["canManage"]!.GetValue<bool>().Should().BeTrue();
         data["canReview"]!.GetValue<bool>().Should().BeTrue();
         _proxy.Paths.Should().ContainSingle($"api/homework/{homeworkId}");
     }
@@ -142,6 +142,79 @@ public class HomeworkStudentVisibilityTests
         _proxy.ForwardedBodies.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task SaveAnnotation_TaskCreatedByAnotherTeacher_ForManagedStudent_IsForwarded()
+    {
+        var homeworkId = Guid.NewGuid();
+        const string sourcePath = "uploads/homework/source.jpg";
+        _studentFetcher.Setup(fetcher => fetcher.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StudentInfo> { new() { Id = "student-1", Name = "Student" } });
+        _proxy.NextResponse = HomeworkDetailResponse(
+            homeworkId, "student-1", Guid.NewGuid(), sourcePath);
+        SetRequestBody(new JsonObject
+        {
+            ["sourceImagePath"] = sourcePath,
+            ["documentJson"] = "{\"version\":1,\"marks\":[]}",
+        }.ToJsonString());
+
+        var result = await _controller.SaveAnnotation(homeworkId, CancellationToken.None);
+
+        result.Should().BeOfType<ContentResult>().Which.StatusCode.Should().Be(200);
+        _proxy.Paths.Should().Equal($"api/homework/{homeworkId}", $"api/homework/{homeworkId}/annotations");
+        var body = JsonNode.Parse(_proxy.ForwardedBodies.Should().ContainSingle().Subject)!;
+        body["teacherId"]!.GetValue<string>().Should().Be(TeacherId.ToString());
+        body["sourceImagePath"]!.GetValue<string>().Should().Be(sourcePath);
+    }
+
+    [Fact]
+    public async Task SaveAnnotation_UnmanagedStudent_IsForbiddenWithoutForwardingWrite()
+    {
+        var homeworkId = Guid.NewGuid();
+        const string sourcePath = "uploads/homework/source.jpg";
+        _studentFetcher.Setup(fetcher => fetcher.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StudentInfo> { new() { Id = "student-1", Name = "Student" } });
+        _proxy.NextResponse = HomeworkDetailResponse(
+            homeworkId, "other-student", Guid.NewGuid(), sourcePath);
+        SetRequestBody(new JsonObject
+        {
+            ["sourceImagePath"] = sourcePath,
+            ["documentJson"] = "{\"version\":1,\"marks\":[]}",
+        }.ToJsonString());
+
+        var result = await _controller.SaveAnnotation(homeworkId, CancellationToken.None);
+
+        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
+        _proxy.Paths.Should().ContainSingle($"api/homework/{homeworkId}");
+        _proxy.ForwardedBodies.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ManagedStudent_TaskCreatedByAnotherTeacher_AllTaskOperationsAreForwarded()
+    {
+        var homeworkId = Guid.NewGuid();
+        var otherTeacherId = Guid.NewGuid();
+        _studentFetcher.Setup(fetcher => fetcher.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StudentInfo> { new() { Id = "student-1", Name = "Student" } });
+
+        _proxy.NextResponse = HomeworkDetailResponse(homeworkId, "student-1", otherTeacherId);
+        (await _controller.Update(homeworkId, CancellationToken.None))
+            .Should().BeOfType<ContentResult>().Which.StatusCode.Should().Be(200);
+
+        _proxy.NextResponse = HomeworkDetailResponse(homeworkId, "student-1", otherTeacherId);
+        (await _controller.Delete(homeworkId, CancellationToken.None))
+            .Should().BeOfType<ContentResult>().Which.StatusCode.Should().Be(200);
+
+        _proxy.NextResponse = HomeworkDetailResponse(homeworkId, "student-1", otherTeacherId);
+        (await _controller.GetHistory(homeworkId, CancellationToken.None))
+            .Should().BeOfType<ContentResult>().Which.StatusCode.Should().Be(200);
+
+        _proxy.Paths.Should().Equal(
+            $"api/homework/{homeworkId}", $"api/homework/{homeworkId}",
+            $"api/homework/{homeworkId}", $"api/homework/{homeworkId}",
+            $"api/homework/{homeworkId}", $"api/homework/{homeworkId}/process-history");
+        _proxy.Paths.Should().OnlyContain(path => !path.Contains("teacherId=", StringComparison.Ordinal));
+    }
+
     private void SetRequestBody(string json)
     {
         _controller.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(json));
@@ -149,7 +222,7 @@ public class HomeworkStudentVisibilityTests
     }
 
     private static HttpResponseMessage HomeworkDetailResponse(
-        Guid homeworkId, string studentId, Guid teacherId)
+        Guid homeworkId, string studentId, Guid teacherId, string? sourceImagePath = null)
         => new(System.Net.HttpStatusCode.OK)
         {
             Content = new StringContent(new JsonObject
@@ -160,6 +233,12 @@ public class HomeworkStudentVisibilityTests
                     ["id"] = homeworkId.ToString(),
                     ["studentId"] = studentId,
                     ["teacherId"] = teacherId.ToString(),
+                    ["detail"] = sourceImagePath == null
+                        ? null
+                        : new JsonObject
+                        {
+                            ["imagePaths"] = new JsonArray(sourceImagePath),
+                        },
                 },
             }.ToJsonString()),
         };
@@ -184,7 +263,7 @@ public class HomeworkStudentVisibilityTests
             Paths.Add(path);
             if (content != null)
                 ForwardedBodies.Add(await content.ReadAsStringAsync(cancellationToken));
-            return HttpMethods.IsPost(method)
+            return !HttpMethods.IsGet(method) || path.EndsWith("/process-history", StringComparison.Ordinal)
                 ? new HttpResponseMessage(System.Net.HttpStatusCode.OK)
                 {
                     Content = new StringContent("{\"success\":true}"),

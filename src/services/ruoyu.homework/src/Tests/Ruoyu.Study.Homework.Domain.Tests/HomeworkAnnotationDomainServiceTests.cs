@@ -59,6 +59,23 @@ public class HomeworkAnnotationDomainServiceTests
     }
 
     [Fact]
+    public async Task SaveAnnotation_DifferentTeacher_IsAllowedAndRecordsActualEditor()
+    {
+        var fixture = SetupHomework(HomeworkStatus.Submitted);
+        var editingTeacherId = Guid.NewGuid();
+        _annotations.Setup(x => x.GetByHomeworkAndSourceAsync(fixture.HomeworkId, fixture.SourcePath))
+            .ReturnsAsync((HomeworkAnnotationModel?)null);
+
+        var result = await _service.SaveAnnotationAsync(
+            fixture.HomeworkId, fixture.SourcePath, Document(), editingTeacherId, null);
+
+        result.UpdatedBy.Should().Be(editingTeacherId);
+        result.UpdatedBy.Should().NotBe(fixture.TeacherId);
+        _annotations.Verify(x => x.AddAsync(It.Is<HomeworkAnnotationModel>(annotation =>
+            annotation.UpdatedBy == editingTeacherId)), Times.Once);
+    }
+
+    [Fact]
     public async Task SaveAnnotation_ExistingDocument_ReplacesCurrentDataWithoutCountingSaves()
     {
         var fixture = SetupHomework(HomeworkStatus.Submitted);

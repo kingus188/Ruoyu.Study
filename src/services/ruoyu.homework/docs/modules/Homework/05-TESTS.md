@@ -84,6 +84,7 @@ dotnet test --filter "FullyQualifiedName~NormalHttp"
 |---------|------|
 | `ReviewHomework_Success` | FR-07, AC-04 |
 | `ReviewHomeworkAsync_ByDifferentTeacher_ShouldReview` | FR-07：任务创建教师不限制批阅，记录实际 reviewer |
+| `SaveAnnotation_DifferentTeacher_IsAllowedAndRecordsActualEditor` | 任务创建教师不限制图片批注，记录实际 editor |
 | `ReviewHomework_NotFound_ReturnsFalse` | FR-07 |
 
 #### LogHomeworkProcess
@@ -142,6 +143,7 @@ dotnet test --filter "FullyQualifiedName~NormalHttp"
 | `GetStudentCalendarForTeacherAsync_ResolvesRequestedStudentRowInBatch` | 批次内按 studentId 定位该生自己那行，返回其 imagePaths；不读代表行 |
 | `GetStudentCalendarForTeacherAsync_UppercaseStoredGuid_ResolvesStudentRow` | 存储大小写不影响学生行定位 |
 | `GetStudentCalendarForTeacherAsync_DoesNotAliasRepositoryImagePaths` | 返回的 imagePaths 是拷贝，调用方修改不污染仓储对象 |
+| `GetStudentsProgressAsync_TaskCreatorDoesNotRestrictAccess` | 创建教师不限制已由 BFF 完成管辖学生校验后的进度访问 |
 | `GetStudentCalendarForTeacherAsync_TaskCreatorDoesNotRestrictReadAccess` | 创建教师不限制已由 BFF 完成管辖学生校验后的只读访问 |
 | `GetStudentCalendarForTeacherAsync_StudentNotInBatch_ThrowsNotFound` | 学生不在批次内 → `HOMEWORK_NOT_FOUND` |
 | `GetStudentCalendarForTeacherAsync_UsesRequestedStudentRowRegardlessOfCreator` | 按 studentId 定位学生行，不按创建教师拒绝读取 |

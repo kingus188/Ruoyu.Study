@@ -53,7 +53,7 @@ export interface HomeworkListItem {
   batchId?: string
   studentId: string
   teacherId?: string | null
-  /** 当前教师是否为任务创建者，可编辑任务和保存图片批注。 */
+  /** 当前教师是否管辖任务所属学生并可编辑任务、保存图片批注。 */
   canManage?: boolean
   /** 当前教师是否管辖任务所属学生并可完成批阅。 */
   canReview?: boolean

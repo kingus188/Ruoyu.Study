@@ -16,7 +16,8 @@ namespace TeacherWebApi.Controllers;
 /// <summary>
 /// Teacher Portal BFF proxy for periodic Homework administration endpoints.
 /// The BFF is the authorization boundary and does not forward the user JWT.
-/// It verifies the Teacher role, managed students, authorized subjects, and task ownership.
+/// It verifies the Teacher role, managed students, and authorized subjects. Task creator identity
+/// is audit data and does not restrict access for teachers managing the same student.
 /// teacherId is always injected from authenticated claims.
 ///
 /// CreatePeriodic rebuilds the body as a canonical object. Conflicting case variants are rejected,

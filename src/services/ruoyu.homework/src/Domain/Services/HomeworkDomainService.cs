@@ -91,10 +91,10 @@ public class HomeworkDomainService
             ?? throw new InvalidOperationException("Annotation repository is not configured");
         var homework = await _homeworkRepository.GetByIdAsync(homeworkId)
             ?? throw new HomeworkValidationException("HOMEWORK_NOT_FOUND", "作业不存在");
+        if (teacherId == Guid.Empty)
+            throw new HomeworkValidationException("HOMEWORK_FORBIDDEN", "无法识别批改教师");
         if (homework.HomeworkType != HomeworkTypeConstants.Normal)
             throw new HomeworkValidationException("HOMEWORK_NOT_NORMAL", "作业类型不是一次性作业");
-        if (homework.TeacherId != teacherId)
-            throw new HomeworkValidationException("HOMEWORK_TASK_NOT_OWNED", "该作业不属于当前教师");
         if (homework.Status is not ((int)HomeworkStatus.Submitted) and not ((int)HomeworkStatus.Reviewed))
             throw new HomeworkValidationException("HOMEWORK_INVALID_STATUS", "只有已提交作业可以添加批注");
 
@@ -611,10 +611,6 @@ public class HomeworkDomainService
 
         if (homework.HomeworkType != HomeworkTypeConstants.PeriodicCheckIn)
             throw new HomeworkValidationException("HOMEWORK_NOT_PERIODIC", "Homework is not PeriodicCheckIn type");
-
-        // Only the owning teacher may view student progress.
-        if (homework.TeacherId != teacherId)
-            throw new HomeworkValidationException("HOMEWORK_TASK_NOT_OWNED", "Task does not belong to the current teacher");
 
         // PeriodicCheckIn stores one Homework row per student and aggregates the complete batch.
         // BatchId is preferred; legacy rows use the full task configuration signature.

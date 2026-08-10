@@ -7,7 +7,7 @@
 1. 给学生（单个或多个）指派**通用作业**（一次性提交、可选截止日期）。
 2. 给学生（单个或多个）指派**周期性打卡任务**（连续/窗口 N 天、每日上传图片、系统评分 + 教师评审）。
 3. 查看打卡任务的学生进度，并**逐个学生查看其每日提交的打卡照片**（只读）。
-4. 按当前选中学生查看全部任务；共同管辖该学生的教师可以看到并批阅其他教师指派的任务，但任务编辑、删除和图片批注仍仅限任务创建教师。
+4. 按当前选中学生查看全部任务；共同管辖该学生的教师对任务拥有相同权限，包括查看、批阅、图片勾画批注、编辑、删除和流程记录读取。任务创建教师仅作为审计信息，不参与授权。
 
 前端直接调 homework 服务的 HTTP API（`/api/homework` 系列），与现有 `/api/mistake/...` 调用模式一致。
 
@@ -17,8 +17,11 @@
 |------|------|------|
 | POST | `/api/homework` | 创建通用作业（Normal）|
 | GET | `/api/homework?studentId=` | 当前学生的统一任务列表（BFF 校验教师管辖关系；不按创建教师过滤）|
-| GET | `/api/homework/{id}` | 查询 Normal 详情；返回 `canManage` 和按学生管辖关系确定的 `canReview` |
+| GET | `/api/homework/{id}` | 查询 Normal 详情；管辖学生校验通过后返回 `canManage=true`、`canReview=true`，与创建者无关 |
 | POST | `/api/homework/{id}/review` | 批阅 Normal；BFF 按任务所属学生校验管辖关系并注入当前 reviewerId，不校验任务创建者 |
+| POST | `/api/homework/{id}/annotations` | 保存图片勾画批注；按任务所属学生校验管辖关系并注入实际 teacherId，不校验任务创建者 |
+| GET | `/api/homework/{id}/annotation-source` | 读取批改原图；按任务所属学生校验管辖关系，不校验任务创建者 |
+| PUT/DELETE | `/api/homework/{id}` | 修改/删除 Normal；按任务所属学生校验管辖关系，不校验任务创建者 |
 | POST | `/api/admin/homework/periodic` | 创建周期性打卡任务（PeriodicCheckIn，BFF 注入 teacherId，校验教师身份/学科/学生归属）|
 | GET | `/api/admin/homework/{id}/students-progress?studentId=` | 查询当前管辖学生的打卡进度（BFF 校验并注入 canonical studentId）|
 | GET | `/api/admin/homework/teacher/periodic-tasks` | 当前教师打卡任务列表（BFF 注入 teacherId，前端不传）|

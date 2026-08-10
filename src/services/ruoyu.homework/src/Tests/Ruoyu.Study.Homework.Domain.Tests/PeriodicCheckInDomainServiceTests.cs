@@ -800,10 +800,10 @@ public class PeriodicCheckInDomainServiceTests
 
     #endregion
 
-    #region GetStudentsProgressAsync ownership
+    #region GetStudentsProgressAsync authorization
 
     [Fact]
-    public async Task GetStudentsProgressAsync_TeacherNotOwner_ThrowsForbidden()
+    public async Task GetStudentsProgressAsync_TaskCreatorDoesNotRestrictAccess()
     {
         var homeworkId = Guid.NewGuid();
         var homework = new HomeworkModel
@@ -818,11 +818,14 @@ public class PeriodicCheckInDomainServiceTests
         };
 
         _mockHomeworkRepo.Setup(x => x.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockHomeworkRepo.Setup(x => x.GetSiblingsByBatchAsync(homework))
+            .ReturnsAsync(new List<HomeworkModel> { homework });
+        _mockDailySubRepo.Setup(x => x.GetByHomeworkIdsAsync(It.IsAny<List<Guid>>()))
+            .ReturnsAsync(new List<HomeworkDailySubmissionModel>());
 
-        var act = () => _service.GetStudentsProgressAsync(homeworkId, Guid.NewGuid());
+        var result = await _service.GetStudentsProgressAsync(homeworkId, Guid.NewGuid());
 
-        await act.Should().ThrowAsync<HomeworkValidationException>()
-            .Where(ex => ex.ErrorCode == "HOMEWORK_TASK_NOT_OWNED");
+        result.Should().ContainSingle().Which.StudentId.Should().Be(homework.StudentId);
     }
 
     #endregion
