@@ -1,5 +1,11 @@
 <template>
-  <button ref="containerRef" type="button" class="homework-thumbnail" :aria-label="alt">
+  <button
+    ref="containerRef"
+    type="button"
+    class="homework-thumbnail"
+    :class="{ 'fit-contain': fit === 'contain' }"
+    :aria-label="alt"
+  >
     <img ref="imageRef" :src="imageUrl" :alt="alt" draggable="false" @load="redraw" />
     <canvas ref="canvasRef" aria-hidden="true" />
   </button>
@@ -13,9 +19,11 @@ const props = withDefaults(defineProps<{
   imageUrl: string
   documentJson?: string | null
   alt?: string
+  fit?: 'cover' | 'contain'
 }>(), {
   documentJson: null,
   alt: '学生作业',
+  fit: 'cover',
 })
 
 const containerRef = ref<HTMLElement | null>(null)
@@ -43,9 +51,11 @@ const redraw = () => {
   ctx.rect(0, 0, width, height)
   ctx.clip()
 
-  const coverScale = Math.max(width / image.naturalWidth, height / image.naturalHeight)
-  const renderedWidth = image.naturalWidth * coverScale
-  const renderedHeight = image.naturalHeight * coverScale
+  const imageScale = props.fit === 'contain'
+    ? Math.min(width / image.naturalWidth, height / image.naturalHeight)
+    : Math.max(width / image.naturalWidth, height / image.naturalHeight)
+  const renderedWidth = image.naturalWidth * imageScale
+  const renderedHeight = image.naturalHeight * imageScale
   const offsetX = (width - renderedWidth) / 2
   const offsetY = (height - renderedHeight) / 2
   const document = parseAnnotationDocument(props.documentJson)
@@ -59,6 +69,7 @@ const redraw = () => {
 
 watch(() => props.documentJson, () => nextTick(redraw))
 watch(() => props.imageUrl, () => nextTick(redraw))
+watch(() => props.fit, () => nextTick(redraw))
 
 onMounted(() => {
   resizeObserver = new ResizeObserver(redraw)
@@ -75,5 +86,6 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
 .homework-thumbnail:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .homework-thumbnail img, .homework-thumbnail canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .homework-thumbnail img { object-fit: cover; }
+.homework-thumbnail.fit-contain img { object-fit: contain; }
 .homework-thumbnail canvas { pointer-events: none; }
 </style>
