@@ -12,6 +12,10 @@ _Avoid_: Submission、Mistake Item
 Student 为完成 Homework 提交的学习成果或证明。
 _Avoid_: Homework、Upload Record
 
+**Assignment Instructions**:
+Teacher 在布置 Homework 时填写、供 Student 在任务详情中查看的详情及完成要求；适用于普通作业和周期性打卡。
+_Avoid_: Submission Comments、Review Comments
+
 **Review**:
 Teacher 对 Submission 给出的评分和评语。
 _Avoid_: Mistake Review、Storage Resolution

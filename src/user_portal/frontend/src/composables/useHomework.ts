@@ -29,6 +29,7 @@ export interface HomeworkView {
   teacherId?: string | null
   subject: number
   title?: string | null
+  assignmentInstructions?: string | null
   status: number
   deadline?: string | null
   createdAt: string

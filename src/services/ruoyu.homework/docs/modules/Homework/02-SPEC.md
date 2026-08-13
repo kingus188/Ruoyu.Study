@@ -73,6 +73,7 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
   "student_id": "uuid",
   "subject": 1,
   "title": "Unit 1-4 Vocabulary",
+  "assignmentInstructions": "完成第 1—5 题并上传清晰照片",
   "image_paths": [],
   "comments": "Daily word practice",
   "deadline": "2026-07-20T23:59:59Z"
@@ -90,6 +91,7 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
   "teacher_id": "uuid",
   "subject": 1,
   "title": "Unit 1-4",
+  "assignmentInstructions": "完成第 1—5 题并上传清晰照片",
   "status": "Pending | Submitted | Reviewed",
   "deadline": "2026-07-20T23:59:59Z",
   "created_at": "...",
@@ -154,6 +156,7 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
   "student_ids": ["uuid1", "uuid2"],
   "subject": 1,
   "title": "10-day vocab challenge",
+  "assignmentInstructions": "每天完成一页练习并上传照片",
   "period_days": 10,
   "start_date": "2026-07-15"
 }
@@ -164,6 +167,7 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 > **teacher_id 来源**：`teacher_id` **只能由 Teacher Portal BFF 从 JWT claims（`ClaimTypes.NameIdentifier` / `sub`）注入**，Homework 服务**不验证用户 JWT**，只信任内部 BFF 注入值。真实链路：BFF 验证 JWT 和 Teacher 身份 → BFF 从 claims 获取 teacherId → BFF 构造 canonical body 注入 teacherId → Homework 服务信任该值。客户端传入的 `teacher_id` 被忽略或覆盖。
 
 - `student_ids` 由 Teacher Portal BFF 替换为 Student 服务返回的 canonical ID，并按大小写不敏感语义去重，保留第一次出现的顺序。Homework Domain 再做防御性去重，保证每名学生只创建一条 homework。
+- `assignmentInstructions` 为两类任务共同的可选详情及要求，去除首尾空白后最多 2000 字符；详情接口在顶层返回，供学生端展示。超过限制返回 `HOMEWORK_INVALID_INSTRUCTIONS`。
 - `start_date` 必须是严格的 `yyyy-MM-dd` 字符串。BFF 使用 invariant culture 校验并按同一格式转发；格式错误或不存在的日期返回 `HOMEWORK_INVALID_DATE`，null 或非字符串返回 `HOMEWORK_INVALID_REQUEST`。
 
 #### DailySubmit（body）

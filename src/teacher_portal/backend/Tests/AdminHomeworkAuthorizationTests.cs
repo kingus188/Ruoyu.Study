@@ -172,7 +172,16 @@ public class AdminHomeworkAuthorizationTests
         {
             new() { Id = "s1", Name = "A", Grade = 7, IsDefault = true },
         });
-        SetRequestBody(JsonSerializer.Serialize(new { studentIds = new[] { "s1" }, subject = 1, title = "T", periodDays = 10, startDate = "2026-07-01", teacherId = "client-fake-id" }));
+        SetRequestBody(JsonSerializer.Serialize(new
+        {
+            studentIds = new[] { "s1" },
+            subject = 1,
+            title = "T",
+            assignmentInstructions = "每天上传练习照片",
+            periodDays = 10,
+            startDate = "2026-07-01",
+            teacherId = "client-fake-id",
+        }));
 
         await _controller.CreatePeriodic(CancellationToken.None);
 
@@ -197,6 +206,7 @@ public class AdminHomeworkAuthorizationTests
         root.GetProperty("studentIds").EnumerateArray().Select(e => e.GetString()).Should().ContainSingle("s1");
         root.GetProperty("subject").GetInt32().Should().Be(1);
         root.GetProperty("title").GetString().Should().Be("T");
+        root.GetProperty("assignmentInstructions").GetString().Should().Be("每天上传练习照片");
         root.GetProperty("periodDays").GetInt32().Should().Be(10);
         root.GetProperty("startDate").GetString().Should().Be("2026-07-01");
     }

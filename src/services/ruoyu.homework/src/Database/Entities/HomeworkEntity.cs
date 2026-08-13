@@ -23,6 +23,9 @@ public class HomeworkEntity
     [MaxLength(200)]
     public string? Title { get; set; }
 
+    [Column("assignment_instructions")]
+    public string? AssignmentInstructions { get; set; }
+
     [Column("status")]
     public int Status { get; set; }
 

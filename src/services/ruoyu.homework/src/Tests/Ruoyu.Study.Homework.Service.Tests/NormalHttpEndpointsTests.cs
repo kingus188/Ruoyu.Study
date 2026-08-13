@@ -219,6 +219,28 @@ public class NormalHttpEndpointsTests
     }
 
     [Fact]
+    public async Task GetAsync_PeriodicHomework_ReturnsAssignmentInstructionsAtTopLevel()
+    {
+        var id = Guid.NewGuid();
+        _mockHomeworkRepo.Setup(repository => repository.GetByIdAsync(id)).ReturnsAsync(new HomeworkModel
+        {
+            Id = id,
+            StudentId = "s1",
+            HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
+            AssignmentInstructions = "每天上传练习照片",
+        });
+        _mockDetailRepo.Setup(repository => repository.GetByHomeworkIdAsync(id))
+            .ReturnsAsync((HomeworkDetailModel?)null);
+
+        var result = await InvokeGetAsync(id, "s1", _domainService);
+        var env = ExtractEnvelope(result);
+        var instructions = env.Data?.GetType().GetProperty("AssignmentInstructions")?.GetValue(env.Data);
+
+        env.Success.Should().BeTrue();
+        instructions.Should().Be("每天上传练习照片");
+    }
+
+    [Fact]
     public async Task DeleteAsync_HomeworkNotFound_Returns_404_HOMEWORK_NOT_FOUND()
     {
         var id = Guid.NewGuid();

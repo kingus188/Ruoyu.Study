@@ -64,7 +64,7 @@ public static partial class NormalHttpEndpoints
             var (created, _) = await service.CreateHomeworkAsync(
                 homework,
                 request.ImagePaths,
-                request.Comments);
+                request.AssignmentInstructions ?? request.Comments);
 
             return HomeworkHttpResponse.Ok(new { homework_id = created.Id.ToString() });
         }
@@ -104,6 +104,7 @@ public static partial class NormalHttpEndpoints
             CreatedAt = homework.CreatedAt,
             UpdatedAt = homework.UpdatedAt,
             HomeworkType = homework.HomeworkType,
+            AssignmentInstructions = homework.AssignmentInstructions ?? detail?.AssignmentInstructions,
             Detail = detail != null ? new HomeworkDetailViewResponse
             {
                 ImagePaths = detail.ImagePaths,
@@ -186,6 +187,7 @@ public static partial class NormalHttpEndpoints
         Guid id, [FromBody] UpdateHomeworkHttpRequest request,
         HomeworkDomainService service)
     {
+        var assignmentInstructions = request.AssignmentInstructions ?? request.Comments;
         try
         {
             var success = await service.UpdateHomeworkAsync(
@@ -195,10 +197,11 @@ public static partial class NormalHttpEndpoints
                     if (request.Title != null) h.Title = request.Title;
                     if (request.Subject.HasValue) h.Subject = request.Subject.Value;
                     if (request.Deadline.HasValue) h.Deadline = request.Deadline;
+                    if (assignmentInstructions != null) h.AssignmentInstructions = assignmentInstructions;
                 },
                 d =>
                 {
-                    if (request.Comments != null) d.AssignmentInstructions = request.Comments;
+                    if (assignmentInstructions != null) d.AssignmentInstructions = assignmentInstructions;
                 });
 
             if (!success)
@@ -351,6 +354,8 @@ public class CreateHomeworkHttpRequest
     public int Subject { get; set; }
     public string? Title { get; set; }
     public List<string>? ImagePaths { get; set; }
+    public string? AssignmentInstructions { get; set; }
+    // Legacy request alias retained for compatibility.
     public string? Comments { get; set; }
     public DateTimeOffset? Deadline { get; set; }
 }
@@ -359,6 +364,8 @@ public class UpdateHomeworkHttpRequest
 {
     public string? Title { get; set; }
     public int? Subject { get; set; }
+    public string? AssignmentInstructions { get; set; }
+    // Legacy request alias retained for compatibility.
     public string? Comments { get; set; }
     public DateTimeOffset? Deadline { get; set; }
 }
@@ -406,6 +413,7 @@ public class HomeworkViewResponse
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
     public string HomeworkType { get; set; } = "Normal";
+    public string? AssignmentInstructions { get; set; }
     public HomeworkDetailViewResponse? Detail { get; set; }
 }
 

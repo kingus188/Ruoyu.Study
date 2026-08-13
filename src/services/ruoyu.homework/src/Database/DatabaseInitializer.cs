@@ -33,6 +33,7 @@ public static class DatabaseInitializer
             ("start_date", "DATE NULL"),
             ("teacher_id", "UUID NULL"),
             ("batch_id", "UUID NULL"),
+            ("assignment_instructions", "TEXT NULL"),
         };
 
         foreach (var (name, definition) in columns)
@@ -247,6 +248,7 @@ public static class DatabaseInitializer
                     start_date date NULL,
                     teacher_id uuid NULL,
                     batch_id uuid NULL,
+                    assignment_instructions text NULL,
                     CONSTRAINT PK_homework PRIMARY KEY (id)
                 );
                 CREATE INDEX IF NOT EXISTS IX_homework_student_id ON homework (student_id);

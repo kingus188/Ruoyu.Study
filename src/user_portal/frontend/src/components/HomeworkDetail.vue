@@ -28,9 +28,9 @@
         </div>
       </div>
 
-      <div v-if="homework.detail?.assignmentInstructions" class="detail-section">
-        <h3 class="section-heading">作业要求</h3>
-        <p class="submitted-comments">{{ homework.detail.assignmentInstructions }}</p>
+      <div v-if="assignmentInstructions" class="detail-section">
+        <h3 class="section-heading">详情及要求</h3>
+        <p class="submitted-comments requirements-text">{{ assignmentInstructions }}</p>
       </div>
 
       <!-- Submitted content -->
@@ -189,6 +189,9 @@ const SUBJECT_NAMES: Record<number, string> = {
 const MAX_TOTAL_IMAGE_COUNT = 30
 const subjectName = computed(() => homework.value ? SUBJECT_NAMES[homework.value.subject] || '' : '')
 const normalImageCount = computed(() => new Set(homework.value?.detail?.imagePaths ?? []).size)
+const assignmentInstructions = computed(() =>
+  homework.value?.assignmentInstructions || homework.value?.detail?.assignmentInstructions || ''
+)
 
 const statusKey = computed(() => {
   if (!homework.value) return 'pending'
@@ -462,6 +465,11 @@ watch(() => props.homeworkId, (val) => {
   display: flex;
   gap: 10px;
   padding-top: 8px;
+}
+
+.requirements-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .image-limit-tip {

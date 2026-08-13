@@ -22,6 +22,7 @@ public class HomeworkStudentVisibilityTests
     private static readonly Guid TeacherId = Guid.Parse("00000000-0000-0000-0000-000000000001");
     private readonly Mock<TeacherDbService> _teacherDb;
     private readonly Mock<IStudentInfoFetcher> _studentFetcher;
+    private readonly Mock<ISubjectResolver> _subjectResolver;
     private readonly RecordingHomeworkProxy _proxy;
     private readonly HomeworkController _controller;
 
@@ -30,12 +31,13 @@ public class HomeworkStudentVisibilityTests
         _teacherDb = new Mock<TeacherDbService>(
             Mock.Of<IServiceProvider>(), Mock.Of<ILogger<TeacherDbService>>());
         _studentFetcher = new Mock<IStudentInfoFetcher>();
+        _subjectResolver = new Mock<ISubjectResolver>();
         _proxy = new RecordingHomeworkProxy();
         _controller = new HomeworkController(
             _proxy,
             _teacherDb.Object,
             _studentFetcher.Object,
-            Mock.Of<ISubjectResolver>(),
+            _subjectResolver.Object,
             Mock.Of<IStudentHttpClient>());
 
         _teacherDb.Setup(service => service.IsTeacherByUserId(TeacherId.ToString())).Returns(true);
@@ -46,6 +48,25 @@ public class HomeworkStudentVisibilityTests
                 "TestAuth")),
         };
         _controller.ControllerContext = new ControllerContext { HttpContext = context };
+    }
+
+    [Fact]
+    public async Task Create_NormalHomework_ForwardsAssignmentInstructions()
+    {
+        _subjectResolver.Setup(resolver => resolver.GetSubjectIds(It.IsAny<ClaimsPrincipal>()))
+            .Returns(new List<int> { 1 });
+        _studentFetcher.Setup(fetcher => fetcher.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<StudentInfo> { new() { Id = "student-1", Name = "Student" } });
+        SetRequestBody("""
+            {"studentId":"student-1","subject":1,"title":"练习","assignmentInstructions":"完成第1至5题"}
+            """);
+
+        var result = await _controller.Create(CancellationToken.None);
+
+        result.Should().BeOfType<ContentResult>().Which.StatusCode.Should().Be(200);
+        var body = JsonNode.Parse(_proxy.ForwardedBodies.Should().ContainSingle().Subject)!;
+        body["assignmentInstructions"]!.GetValue<string>().Should().Be("完成第1至5题");
+        body["teacherId"]!.GetValue<string>().Should().Be(TeacherId.ToString());
     }
 
     [Fact]
@@ -255,6 +276,18 @@ public class HomeworkStudentVisibilityTests
         public RecordingHomeworkProxy()
             : base(Mock.Of<IHttpClientFactory>(), Mock.Of<IHttpContextAccessor>())
         {
+        }
+
+        public override async Task<HttpResponseMessage> ForwardAsync(
+            string method, string path, HttpContent? content, CancellationToken cancellationToken)
+        {
+            Paths.Add(path);
+            if (content != null)
+                ForwardedBodies.Add(await content.ReadAsStringAsync(cancellationToken));
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"success\":true}"),
+            };
         }
 
         public override async Task<HttpResponseMessage> ForwardWithPathAsync(

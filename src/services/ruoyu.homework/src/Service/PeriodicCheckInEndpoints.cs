@@ -49,7 +49,8 @@ public static class PeriodicCheckInEndpoints
                 request.Subject,
                 request.Title,
                 request.PeriodDays,
-                request.StartDate);
+                request.StartDate,
+                request.AssignmentInstructions);
 
             return Results.Ok(new { homework_ids = homeworkIds.ConvertAll(id => id.ToString()) });
         }
@@ -225,6 +226,7 @@ public class CreatePeriodicTaskRequest
     public Guid? TeacherId { get; set; }
     public int Subject { get; set; }
     public string? Title { get; set; }
+    public string? AssignmentInstructions { get; set; }
     public int PeriodDays { get; set; }
     public DateOnly StartDate { get; set; }
 }

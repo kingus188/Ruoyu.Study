@@ -35,6 +35,7 @@ public class HomeworkDomainService
 {
     private const int MaxSubmissionImageCount = 9;
     private const int MaxHomeworkImageCount = 30;
+    private const int MaxAssignmentInstructionsLength = 2000;
 
     private readonly IHomeworkRepository _homeworkRepository;
     private readonly IHomeworkDetailRepository _homeworkDetailRepository;
@@ -162,9 +163,11 @@ public class HomeworkDomainService
     }
 
     public async Task<(HomeworkModel homework, HomeworkDetailModel detail)> CreateHomeworkAsync(
-        HomeworkModel homework, List<string>? imagePaths, string? comments)
+        HomeworkModel homework, List<string>? imagePaths, string? assignmentInstructions)
     {
-        ValidateHomeworkData(homework, imagePaths, comments, "作业");
+        ValidateHomeworkData(homework, imagePaths, assignmentInstructions, "作业");
+        var normalizedInstructions = NormalizeAssignmentInstructions(assignmentInstructions);
+        homework.AssignmentInstructions = normalizedInstructions;
 
         homework.Id = Guid.NewGuid();
         homework.CreatedAt = DateTimeOffset.UtcNow;
@@ -176,7 +179,7 @@ public class HomeworkDomainService
         {
             Id = Guid.NewGuid(),
             HomeworkId = homework.Id,
-            AssignmentInstructions = comments,
+            AssignmentInstructions = normalizedInstructions,
             ImagePaths = imagePaths ?? new List<string>()
         };
         await _homeworkDetailRepository.AddAsync(detail);
@@ -394,7 +397,7 @@ public class HomeworkDomainService
 
     public async Task<List<Guid>> CreatePeriodicTaskAsync(
         List<string> studentIds, Guid teacherId, int subject,
-        string? title, int periodDays, DateOnly startDate)
+        string? title, int periodDays, DateOnly startDate, string? assignmentInstructions = null)
     {
         var distinctStudentIds = NormalizeDistinctStudentIds(studentIds);
         if (distinctStudentIds.Count == 0)
@@ -409,6 +412,8 @@ public class HomeworkDomainService
         if (subject < 0 || subject > 9)
             throw new HomeworkValidationException("HOMEWORK_INVALID_SUBJECT", "Subject value invalid (valid: 0-9)");
 
+        var normalizedInstructions = NormalizeAssignmentInstructions(assignmentInstructions);
+
         // One stable batch id for the whole request: every student homework row shares it.
         var batchId = Guid.NewGuid();
         var homeworkIds = new List<Guid>();
@@ -421,6 +426,7 @@ public class HomeworkDomainService
                 StudentId = studentId,
                 Subject = subject,
                 Title = title,
+                AssignmentInstructions = normalizedInstructions,
                 Status = (int)HomeworkStatus.Pending,
                 HomeworkType = HomeworkTypeConstants.PeriodicCheckIn,
                 PeriodDays = periodDays,
@@ -806,5 +812,21 @@ public class HomeworkDomainService
 
         if (errors.Count > 0)
             throw new HomeworkValidationException(string.Join("; ", errors));
+    }
+
+    private static string? NormalizeAssignmentInstructions(string? assignmentInstructions)
+    {
+        if (string.IsNullOrWhiteSpace(assignmentInstructions))
+            return null;
+
+        var normalized = assignmentInstructions.Trim();
+        if (normalized.Length > MaxAssignmentInstructionsLength)
+        {
+            throw new HomeworkValidationException(
+                "HOMEWORK_INVALID_INSTRUCTIONS",
+                $"作业详情及要求不能超过{MaxAssignmentInstructionsLength}个字符");
+        }
+
+        return normalized;
     }
 }

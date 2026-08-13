@@ -50,14 +50,14 @@ public class HomeworkDomainServiceTests
         };
         var imagePaths = new List<string> { "img1.jpg", "img2.jpg" };
 
-        var result = await _service.CreateHomeworkAsync(homework, imagePaths, "test comments");
+        var result = await _service.CreateHomeworkAsync(homework, imagePaths, "  test requirements  ");
 
         result.homework.Should().NotBeNull();
         result.homework.Id.Should().NotBe(Guid.Empty);
         result.homework.Status.Should().Be((int)HomeworkStatus.Pending);
         result.detail.Should().NotBeNull();
         result.detail.ImagePaths.Should().HaveCount(2);
-        result.detail.AssignmentInstructions.Should().Be("test comments");
+        result.detail.AssignmentInstructions.Should().Be("test requirements");
         _mockHomeworkRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkModel>()), Times.Once);
         _mockDetailRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkDetailModel>()), Times.Once);
         _mockLogRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkProcessLogModel>()), Times.Once);
@@ -127,6 +127,23 @@ public class HomeworkDomainServiceTests
 
         await act.Should().ThrowAsync<HomeworkValidationException>()
             .WithMessage("*不能超过9张*");
+    }
+
+    [Fact]
+    public async Task CreateHomeworkAsync_AssignmentInstructionsTooLong_ShouldThrowStableError()
+    {
+        var homework = new HomeworkModel
+        {
+            TeacherId = TeacherId,
+            StudentId = "student-1",
+            Subject = 1,
+        };
+
+        var act = () => _service.CreateHomeworkAsync(homework, null, new string('a', 2001));
+
+        await act.Should().ThrowAsync<HomeworkValidationException>()
+            .Where(exception => exception.ErrorCode == "HOMEWORK_INVALID_INSTRUCTIONS");
+        _mockHomeworkRepo.Verify(repository => repository.AddAsync(It.IsAny<HomeworkModel>()), Times.Never);
     }
 
     [Fact]

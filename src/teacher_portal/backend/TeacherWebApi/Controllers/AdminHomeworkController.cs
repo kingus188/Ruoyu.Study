@@ -128,6 +128,7 @@ public class AdminHomeworkController : ControllerBase
             ["studentIds"] = studentIdsArray,
             ["subject"] = JsonValue.Create(parsed.Subject)!,
             ["title"] = JsonValue.Create(parsed.Title ?? string.Empty)!,
+            ["assignmentInstructions"] = JsonValue.Create(parsed.AssignmentInstructions),
             ["periodDays"] = JsonValue.Create(parsed.PeriodDays)!,
             ["startDate"] = JsonValue.Create(parsed.StartDate)!,
             ["teacherId"] = JsonValue.Create(teacherId.Value.ToString())!,
@@ -275,6 +276,7 @@ public class AdminHomeworkController : ControllerBase
             new HomeworkJsonParser.FieldDefinition("studentIds", HomeworkJsonParser.FieldType.StringArray),
             new HomeworkJsonParser.FieldDefinition("subject", HomeworkJsonParser.FieldType.Int),
             new HomeworkJsonParser.FieldDefinition("title", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("assignmentInstructions", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("periodDays", HomeworkJsonParser.FieldType.Int),
             new HomeworkJsonParser.FieldDefinition("startDate", HomeworkJsonParser.FieldType.String),
             // Ignore the client teacherId value but still reject conflicting variants.
@@ -314,6 +316,13 @@ public class AdminHomeworkController : ControllerBase
         if (normalized["title"] is JsonValue titleValue && titleValue.TryGetValue<string>(out var parsedTitle))
             title = parsedTitle;
 
+        string? assignmentInstructions = null;
+        if (normalized["assignmentInstructions"] is JsonValue instructionsValue
+            && instructionsValue.TryGetValue<string>(out var parsedInstructions))
+        {
+            assignmentInstructions = parsedInstructions;
+        }
+
         // Extract periodDays (int).
         int periodDays = 0;
         if (normalized["periodDays"] is JsonValue pdJv && pdJv.TryGetValue<int>(out var pdVal))
@@ -341,6 +350,7 @@ public class AdminHomeworkController : ControllerBase
             StudentIds = studentIds,
             Subject = subject,
             Title = title,
+            AssignmentInstructions = assignmentInstructions,
             PeriodDays = periodDays,
             StartDate = startDate,
         };
@@ -361,6 +371,7 @@ public class AdminHomeworkController : ControllerBase
         public List<string> StudentIds { get; set; } = new();
         public int Subject { get; set; }
         public string? Title { get; set; }
+        public string? AssignmentInstructions { get; set; }
         public int PeriodDays { get; set; }
         public string? StartDate { get; set; }
     }

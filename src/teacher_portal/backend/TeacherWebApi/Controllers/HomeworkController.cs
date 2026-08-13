@@ -54,6 +54,7 @@ public class HomeworkController : ControllerBase
             new HomeworkJsonParser.FieldDefinition("subject", HomeworkJsonParser.FieldType.Int),
             new HomeworkJsonParser.FieldDefinition("title", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("deadline", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("assignmentInstructions", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("comments", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("teacherId", HomeworkJsonParser.FieldType.String),
         });
@@ -78,6 +79,7 @@ public class HomeworkController : ControllerBase
             ["subject"] = subject,
             ["title"] = GetString(parsed.Normalized, "title") ?? string.Empty,
         };
+        CopyOptionalString(parsed.Normalized, outbound, "assignmentInstructions");
         CopyOptionalString(parsed.Normalized, outbound, "comments");
 
         var deadline = GetString(parsed.Normalized, "deadline");

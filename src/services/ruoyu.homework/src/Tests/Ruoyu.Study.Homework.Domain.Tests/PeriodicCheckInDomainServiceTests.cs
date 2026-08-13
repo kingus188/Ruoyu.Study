@@ -52,11 +52,19 @@ public class PeriodicCheckInDomainServiceTests
     {
         var studentIds = new List<string> { "student-1", "student-2" };
         var teacherId = Guid.NewGuid();
+        var created = new List<HomeworkModel>();
+        _mockHomeworkRepo
+            .Setup(repository => repository.AddAsync(It.IsAny<HomeworkModel>()))
+            .Callback<HomeworkModel>(created.Add)
+            .Returns(Task.CompletedTask);
 
         var result = await _service.CreatePeriodicTaskAsync(
-            studentIds, teacherId, 1, "Daily English", 10, new DateOnly(2026, 7, 1));
+            studentIds, teacherId, 1, "Daily English", 10, new DateOnly(2026, 7, 1),
+            "  Upload one practice photo every day.  ");
 
         result.Should().HaveCount(2);
+        created.Should().OnlyContain(homework =>
+            homework.AssignmentInstructions == "Upload one practice photo every day.");
         _mockHomeworkRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkModel>()), Times.Exactly(2));
         _mockUow.Verify(x => x.SaveChangesAsync(), Times.Once);
     }
@@ -173,6 +181,18 @@ public class PeriodicCheckInDomainServiceTests
 
         await act.Should().ThrowAsync<HomeworkValidationException>()
             .WithMessage("*Subject value invalid*");
+    }
+
+    [Fact]
+    public async Task CreatePeriodicTaskAsync_AssignmentInstructionsTooLong_ShouldThrowStableError()
+    {
+        var act = () => _service.CreatePeriodicTaskAsync(
+            new List<string> { "s1" }, Guid.NewGuid(), 1, "Test", 10,
+            new DateOnly(2026, 7, 1), new string('a', 2001));
+
+        await act.Should().ThrowAsync<HomeworkValidationException>()
+            .Where(exception => exception.ErrorCode == "HOMEWORK_INVALID_INSTRUCTIONS");
+        _mockHomeworkRepo.Verify(repository => repository.AddAsync(It.IsAny<HomeworkModel>()), Times.Never);
     }
 
     #endregion

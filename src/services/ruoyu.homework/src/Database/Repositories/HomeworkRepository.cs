@@ -39,6 +39,7 @@ public class HomeworkRepository : IHomeworkRepository
         entity.StudentId = model.StudentId;
         entity.Subject = model.Subject;
         entity.Title = model.Title;
+        entity.AssignmentInstructions = model.AssignmentInstructions;
         entity.Status = model.Status;
         entity.Deadline = model.Deadline;
         entity.UpdatedAt = model.UpdatedAt;

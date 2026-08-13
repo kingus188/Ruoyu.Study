@@ -9,6 +9,7 @@ public class HomeworkModel
     public string StudentId { get; set; } = string.Empty;
     public int Subject { get; set; }
     public string? Title { get; set; }
+    public string? AssignmentInstructions { get; set; }
     public int Status { get; set; }
     public DateTimeOffset? Deadline { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

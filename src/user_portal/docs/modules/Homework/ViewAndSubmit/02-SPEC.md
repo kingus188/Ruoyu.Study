@@ -77,6 +77,7 @@
     "studentId": "uuid",
     "subject": 1,
     "title": "Unit 1-4 单词",
+    "assignmentInstructions": "完成第 1—5 题并上传清晰照片",
     "status": 1,
     "deadline": "2026-07-20T23:59:59Z",
     "homeworkType": "Normal",
@@ -90,6 +91,8 @@
   }
 }
 ```
+
+`assignmentInstructions` 适用于 Normal 和 PeriodicCheckIn。字段非空时，学生作业详情在提交内容和打卡日历之前显示“详情及要求”，并保留教师输入的换行；历史 Normal 数据可由详情内同名字段兼容读取。
 
 **错误响应 (404)**：
 

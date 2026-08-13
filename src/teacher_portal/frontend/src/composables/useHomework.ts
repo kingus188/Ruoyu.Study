@@ -8,6 +8,7 @@ export interface NormalHomeworkPayload {
   studentId: string
   subject: number
   title: string
+  assignmentInstructions?: string
   deadline?: string
   imagePaths?: string[]
   comments?: string
@@ -17,6 +18,7 @@ export interface PeriodicTaskPayload {
   studentIds: string[]
   subject: number
   title: string
+  assignmentInstructions?: string
   periodDays: number
   startDate: string
 }
@@ -143,6 +145,7 @@ export function useHomework() {
         studentId: payload.studentId,
         subject: payload.subject,
         title: payload.title,
+        assignmentInstructions: payload.assignmentInstructions,
         deadline: payload.deadline,
         imagePaths: payload.imagePaths,
         comments: payload.comments,
@@ -176,6 +179,7 @@ export function useHomework() {
         studentIds: payload.studentIds,
         subject: payload.subject,
         title: payload.title,
+        assignmentInstructions: payload.assignmentInstructions,
         periodDays: payload.periodDays,
         startDate: payload.startDate,
       }),

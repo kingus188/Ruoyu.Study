@@ -84,6 +84,21 @@
       />
     </div>
 
+    <div class="form-section">
+      <div class="section-label">
+        <span>详情及要求（可选）</span>
+        <span class="section-hint">学生可在作业详情中查看</span>
+      </div>
+      <textarea
+        v-model="assignmentInstructions"
+        class="text-input textarea-input"
+        placeholder="例如：完成第 1—5 题，书写过程清晰；打卡时上传当天练习照片"
+        maxlength="2000"
+        rows="4"
+      ></textarea>
+      <div class="input-counter">{{ assignmentInstructions.length }}/2000</div>
+    </div>
+
     <!-- Normal: deadline date; submitted as the end of the selected local day. -->
     <div v-if="taskType === 'normal'" class="form-section task-specific-section">
       <div class="section-label">
@@ -205,6 +220,7 @@ const taskType = ref<TaskType>('normal')
 const selectedStudentIds = ref<string[]>([])
 const selectedSubjectValue = ref<number | null>(null)
 const title = ref('')
+const assignmentInstructions = ref('')
 const deadline = ref('')
 
 // Periodic fields
@@ -303,6 +319,7 @@ const handleSubmit = async () => {
           studentId,
           subject,
           title: title.value.trim(),
+          assignmentInstructions: assignmentInstructions.value.trim() || undefined,
           deadline: deadline.value ? endOfLocalDayIso(deadline.value) : undefined,
         })
 
@@ -332,6 +349,7 @@ const handleSubmit = async () => {
         studentIds: selectedStudentIds.value,
         subject,
         title: title.value.trim(),
+        assignmentInstructions: assignmentInstructions.value.trim() || undefined,
         periodDays: periodDays.value,
         startDate: startDate.value,
       })
@@ -632,6 +650,20 @@ const handleSubmit = async () => {
 }
 
 .text-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.textarea-input {
+  min-height: 96px;
+  resize: vertical;
+  line-height: 1.6;
+  font-family: inherit;
+}
+
+.input-counter {
+  margin-top: 5px;
+  text-align: right;
+  font-size: 11px;
   color: var(--color-text-muted);
 }
 

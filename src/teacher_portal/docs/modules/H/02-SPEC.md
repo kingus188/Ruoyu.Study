@@ -6,8 +6,9 @@
 
 1. 给学生（单个或多个）指派**通用作业**（一次性提交、可选截止日期）。
 2. 给学生（单个或多个）指派**周期性打卡任务**（连续/窗口 N 天、每日上传图片、系统评分 + 教师评审）。
-3. 查看打卡任务的学生进度，并**逐个学生查看其每日提交的打卡照片**（只读）。
-4. 按当前选中学生查看全部任务；共同管辖该学生的教师对任务拥有相同权限，包括查看、批阅、图片勾画批注、编辑、删除和流程记录读取。任务创建教师仅作为审计信息，不参与授权。
+3. 布置两类任务时填写可选的“详情及要求”，学生提交后可在任务详情中查看。
+4. 查看打卡任务的学生进度，并**逐个学生查看其每日提交的打卡照片**（只读）。
+5. 按当前选中学生查看全部任务；共同管辖该学生的教师对任务拥有相同权限，包括查看、批阅、图片勾画批注、编辑、删除和流程记录读取。任务创建教师仅作为审计信息，不参与授权。
 
 前端直接调 homework 服务的 HTTP API（`/api/homework` 系列），与现有 `/api/mistake/...` 调用模式一致。
 
@@ -36,6 +37,7 @@
   "student_id": "uuid",
   "subject": 1,
   "title": "Unit 1-4 单词打卡",
+  "assignmentInstructions": "完成第 1—5 题并上传清晰照片",
   "deadline": "2026-07-20T23:59:59Z"
 }
 ```
@@ -47,6 +49,7 @@
   "studentIds": ["uuid1", "uuid2"],
   "subject": 1,
   "title": "10天单词挑战",
+  "assignmentInstructions": "每天完成一页练习并上传照片",
   "periodDays": 10,
   "startDate": "2026-07-15"
 }
@@ -61,6 +64,7 @@
 | `studentIds` | string[] | 是 | BFF 替换为 Student 服务 canonical ID，大小写不敏感去重并保留首次出现顺序；每名学生一行 homework |
 | `subject` | int | 是 | 教师任教学科；仅 1 学科时自动填入不展示选择器 |
 | `title` | string | 是 | 作业标题 |
+| `assignmentInstructions` | string | 否 | 通用作业和打卡任务共用的详情及要求；去除首尾空白后最多 2000 字符，学生在作业详情中可见 |
 | `deadline` | ISO 8601 string | 通用作业可选 | UI 只选择日期；前端按浏览器本地时区转换为所选日期当天 `23:59:59.999` 后提交 |
 | `periodDays` | int | 打卡必填 | 要求打卡天数（>= 1）|
 | `startDate` | string | 打卡必填 | 严格 `yyyy-MM-dd`；BFF 以 invariant culture 校验并按相同格式转发 |
@@ -89,6 +93,7 @@ Normal 详情一次只渲染当前选中的一张 `size=medium` 图片。多图�
 | NFR-06 | 错误响应走 homework 服务 HOMEWORK_* 错误码；前端 toast/message 展示文案 |
 | NFR-07 | startDate 格式错误或日期不存在返回 `HOMEWORK_INVALID_DATE`；null/非字符串返回 `HOMEWORK_INVALID_REQUEST` |
 | NFR-08 | 新建任务 Drawer 使用稳定的响应式宽高，类型切换不改变外框尺寸；溢出内容在 Drawer 内滚动 |
+| NFR-09 | “详情及要求”为两类任务共用的多行可选输入，前端限制 2000 字符，BFF 规范化字段名后转发，Homework 服务执行最终长度校验 |
 
 ## 前端集成约束
 

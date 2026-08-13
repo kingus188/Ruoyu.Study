@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS homework (
     student_id      VARCHAR(36) NOT NULL,
     subject         INT NOT NULL,
     title           VARCHAR(200) NULL,
+    assignment_instructions TEXT NULL,
     status          INT NOT NULL,
     deadline        TIMESTAMPTZ NULL,
     created_at      TIMESTAMPTZ NOT NULL,
@@ -47,6 +48,7 @@ CREATE INDEX IF NOT EXISTS IX_homework_batch_id ON homework (batch_id);
 | `student_id` | VARCHAR(36) | NOT NULL | 学生 ID |
 | `subject` | INT | NOT NULL | 学科代码（0-9） |
 | `title` | VARCHAR(200) | NULL | 作业标题 |
+| `assignment_instructions` | TEXT | NULL | 教师填写的任务详情及要求，Normal 与 PeriodicCheckIn 共用；新建内容最多 2000 字符 |
 | `status` | INT | NOT NULL | 状态：0=Unspecified, 1=Pending, 2=Submitted, 3=Reviewed |
 | `deadline` | TIMESTAMPTZ | NULL | 截止时间（Normal 类型使用） |
 | `created_at` | TIMESTAMPTZ | NOT NULL | 创建时间 |
@@ -68,6 +70,7 @@ CREATE INDEX IF NOT EXISTS IX_homework_batch_id ON homework (batch_id);
 ## 兼容性
 
 - 历史 Normal 行：`homework_type` 默认 `'Normal'`，打卡相关列均为 NULL，不影响现有查询。
+- 新建任务把详情及要求写入 `homework.assignment_instructions`；为兼容旧 Normal 数据，详情读取会回退到 `homework_detail.assignment_instructions`，新建 Normal 同时保留该明细镜像。
 
 ## 索引
 
