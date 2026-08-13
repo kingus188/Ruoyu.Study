@@ -55,6 +55,8 @@ public class HomeworkDomainServiceTests
         result.homework.Should().NotBeNull();
         result.homework.Id.Should().NotBe(Guid.Empty);
         result.homework.Status.Should().Be((int)HomeworkStatus.Pending);
+        result.homework.GradingType.Should().Be(GradingTypeConstants.Points);
+        result.homework.MaxScore.Should().Be(100m);
         result.detail.Should().NotBeNull();
         result.detail.ImagePaths.Should().HaveCount(2);
         result.detail.AssignmentInstructions.Should().Be("test requirements");
@@ -127,6 +129,43 @@ public class HomeworkDomainServiceTests
 
         await act.Should().ThrowAsync<HomeworkValidationException>()
             .WithMessage("*不能超过9张*");
+    }
+
+    [Fact]
+    public async Task CreateHomeworkAsync_WithPercentageGrading_ShouldPersistScheme()
+    {
+        var homework = new HomeworkModel
+        {
+            TeacherId = TeacherId,
+            StudentId = "student-1",
+            Subject = 1,
+            GradingType = GradingTypeConstants.Percentage,
+            MaxScore = 150m,
+        };
+
+        var result = await _service.CreateHomeworkAsync(homework, null, null);
+
+        result.homework.GradingType.Should().Be(GradingTypeConstants.Percentage);
+        result.homework.MaxScore.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task CreateHomeworkAsync_WithInvalidMaxScore_ShouldReject()
+    {
+        var homework = new HomeworkModel
+        {
+            TeacherId = TeacherId,
+            StudentId = "student-1",
+            Subject = 1,
+            GradingType = GradingTypeConstants.Points,
+            MaxScore = 10_000.01m,
+        };
+
+        var action = () => _service.CreateHomeworkAsync(homework, null, null);
+
+        await action.Should().ThrowAsync<HomeworkValidationException>()
+            .Where(exception => exception.ErrorCode == "HOMEWORK_INVALID_MAX_SCORE");
+        _mockHomeworkRepo.Verify(repository => repository.AddAsync(It.IsAny<HomeworkModel>()), Times.Never);
     }
 
     [Fact]
@@ -329,9 +368,114 @@ public class HomeworkDomainServiceTests
         result.Should().BeTrue();
         homework.Status.Should().Be((int)HomeworkStatus.Reviewed);
         detail.Score.Should().Be(90);
+        detail.GradeValue.Should().Be(90m);
         detail.ReviewComments.Should().Be("good job");
         _mockLogRepo.Verify(x => x.AddAsync(It.IsAny<HomeworkProcessLogModel>()), Times.Once);
         _mockUow.Verify(x => x.SaveChangesAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task ReviewHomeworkAsync_WithPercentage_ShouldAcceptDecimalResult()
+    {
+        var homeworkId = Guid.NewGuid();
+        var detail = new HomeworkDetailModel { HomeworkId = homeworkId };
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            TeacherId = TeacherId,
+            HomeworkType = HomeworkTypeConstants.Normal,
+            GradingType = GradingTypeConstants.Percentage,
+            Status = (int)HomeworkStatus.Submitted,
+        };
+        _mockHomeworkRepo.Setup(repository => repository.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockDetailRepo.Setup(repository => repository.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync(detail);
+
+        var result = await _service.ReviewHomeworkAsync(
+            homeworkId, TeacherId.ToString(), "准确率不错", 87.5m);
+
+        result.Should().BeTrue();
+        detail.GradeValue.Should().Be(87.5m);
+        detail.Score.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ReviewHomeworkAsync_With150PointScheme_ShouldAcceptDecimalResult()
+    {
+        var homeworkId = Guid.NewGuid();
+        var detail = new HomeworkDetailModel { HomeworkId = homeworkId };
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            TeacherId = TeacherId,
+            HomeworkType = HomeworkTypeConstants.Normal,
+            GradingType = GradingTypeConstants.Points,
+            MaxScore = 150m,
+            Status = (int)HomeworkStatus.Submitted,
+        };
+        _mockHomeworkRepo.Setup(repository => repository.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockDetailRepo.Setup(repository => repository.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync(detail);
+
+        await _service.ReviewHomeworkAsync(homeworkId, TeacherId.ToString(), null, 138.5m);
+
+        detail.GradeValue.Should().Be(138.5m);
+        detail.Score.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ReviewHomeworkAsync_WhenAlreadyReviewed_ShouldUpdateResultAndLog()
+    {
+        var homeworkId = Guid.NewGuid();
+        var detail = new HomeworkDetailModel
+        {
+            HomeworkId = homeworkId,
+            Score = 80,
+            GradeValue = 80m,
+            ReviewComments = "first",
+        };
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            TeacherId = TeacherId,
+            HomeworkType = HomeworkTypeConstants.Normal,
+            GradingType = GradingTypeConstants.Points,
+            MaxScore = 100m,
+            Status = (int)HomeworkStatus.Reviewed,
+        };
+        HomeworkProcessLogModel? savedLog = null;
+        _mockHomeworkRepo.Setup(repository => repository.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockDetailRepo.Setup(repository => repository.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync(detail);
+        _mockLogRepo.Setup(repository => repository.AddAsync(It.IsAny<HomeworkProcessLogModel>()))
+            .Callback<HomeworkProcessLogModel>(log => savedLog = log)
+            .Returns(Task.CompletedTask);
+
+        await _service.ReviewHomeworkAsync(homeworkId, TeacherId.ToString(), "revised", 92m);
+
+        homework.Status.Should().Be((int)HomeworkStatus.Reviewed);
+        detail.GradeValue.Should().Be(92m);
+        detail.ReviewComments.Should().Be("revised");
+        savedLog!.Details.Should().Contain("review updated").And.Contain("80 -> 92");
+    }
+
+    [Fact]
+    public async Task ReviewHomeworkAsync_WithCommentOnly_ShouldNotRequireValue()
+    {
+        var homeworkId = Guid.NewGuid();
+        var detail = new HomeworkDetailModel { HomeworkId = homeworkId };
+        var homework = new HomeworkModel
+        {
+            Id = homeworkId,
+            TeacherId = TeacherId,
+            HomeworkType = HomeworkTypeConstants.Normal,
+            GradingType = GradingTypeConstants.CommentOnly,
+            Status = (int)HomeworkStatus.Submitted,
+        };
+        _mockHomeworkRepo.Setup(repository => repository.GetByIdAsync(homeworkId)).ReturnsAsync(homework);
+        _mockDetailRepo.Setup(repository => repository.GetByHomeworkIdAsync(homeworkId)).ReturnsAsync(detail);
+
+        await _service.ReviewHomeworkAsync(homeworkId, TeacherId.ToString(), "完成认真", null);
+
+        detail.GradeValue.Should().BeNull();
+        detail.ReviewComments.Should().Be("完成认真");
     }
 
     [Fact]

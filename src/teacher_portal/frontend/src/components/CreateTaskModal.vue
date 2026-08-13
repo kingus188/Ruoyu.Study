@@ -99,18 +99,50 @@
       <div class="input-counter">{{ assignmentInstructions.length }}/2000</div>
     </div>
 
-    <!-- Normal: deadline date; submitted as the end of the selected local day. -->
-    <div v-if="taskType === 'normal'" class="form-section task-specific-section">
-      <div class="section-label">
-        <span>截止日期（可选）</span>
-        <span class="section-hint">截止至当日 24:00</span>
+    <template v-if="taskType === 'normal'">
+      <div class="form-section task-specific-section">
+        <div class="section-label">
+          <span>批阅方式 <span class="required-mark">*</span></span>
+          <span class="section-hint">学生提交前可见</span>
+        </div>
+        <div class="grading-options">
+          <label
+            v-for="option in gradingOptions"
+            :key="option.value"
+            class="grading-option"
+            :class="{ active: gradingType === option.value }"
+          >
+            <input v-model="gradingType" type="radio" :value="option.value" />
+            <span>{{ option.label }}</span>
+          </label>
+        </div>
+        <label v-if="gradingType === 'Points'" class="max-score-field">
+          <span>满分</span>
+          <input
+            v-model.number="maxScore"
+            type="number"
+            min="0.01"
+            max="10000"
+            step="0.01"
+            class="text-input"
+          />
+          <span>分</span>
+        </label>
       </div>
-      <input
-        v-model="deadline"
-        type="date"
-        class="text-input"
-      />
-    </div>
+
+      <!-- Normal: deadline date; submitted as the end of the selected local day. -->
+      <div class="form-section task-specific-section">
+        <div class="section-label">
+          <span>截止日期（可选）</span>
+          <span class="section-hint">截止至当日 24:00</span>
+        </div>
+        <input
+          v-model="deadline"
+          type="date"
+          class="text-input"
+        />
+      </div>
+    </template>
 
     <!-- Periodic: task parameters -->
     <template v-else>
@@ -196,7 +228,7 @@
 import { ref, computed, watch } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useEnumOptions } from '@/composables/useEnumOptions'
-import { useHomework, type TaskType } from '@/composables/useHomework'
+import { useHomework, type GradingType, type TaskType } from '@/composables/useHomework'
 import { useToast } from '@shared/composables/useToast'
 import BaseDrawer from '@shared/components/data/BaseDrawer.vue'
 import CloseButton from '@shared/components/common/CloseButton.vue'
@@ -222,6 +254,13 @@ const selectedSubjectValue = ref<number | null>(null)
 const title = ref('')
 const assignmentInstructions = ref('')
 const deadline = ref('')
+const gradingType = ref<GradingType>('Points')
+const maxScore = ref<number>(100)
+const gradingOptions: { value: GradingType; label: string }[] = [
+  { value: 'Percentage', label: '正确率' },
+  { value: 'Points', label: '分数制' },
+  { value: 'CommentOnly', label: '仅评语' },
+]
 
 // Periodic fields
 const periodDays = ref<number>(7)
@@ -264,6 +303,11 @@ const canSubmit = computed(() => {
   if (selectedStudentIds.value.length === 0) return false
   if (teacherSubjects.value.length > 1 && selectedSubjectValue.value === null) return false
   if (!title.value.trim()) return false
+  if (taskType.value === 'normal' && gradingType.value === 'Points') {
+    if (!Number.isFinite(maxScore.value) || maxScore.value < 0.01 || maxScore.value > 10000) return false
+    const scaledMaxScore = maxScore.value * 100
+    if (Math.abs(scaledMaxScore - Math.round(scaledMaxScore)) > 1e-8) return false
+  }
   if (taskType.value === 'periodic') {
     if (periodDays.value < 1) return false
     if (!startDate.value) return false
@@ -320,6 +364,8 @@ const handleSubmit = async () => {
           subject,
           title: title.value.trim(),
           assignmentInstructions: assignmentInstructions.value.trim() || undefined,
+          gradingType: gradingType.value,
+          maxScore: gradingType.value === 'Points' ? maxScore.value : undefined,
           deadline: deadline.value ? endOfLocalDayIso(deadline.value) : undefined,
         })
 
@@ -494,6 +540,51 @@ const handleSubmit = async () => {
 
 .task-specific-section {
   min-height: 67px;
+}
+
+.grading-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.grading-option {
+  padding: 9px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-out-quart);
+}
+
+.grading-option:hover {
+  border-color: var(--color-border-hover);
+}
+
+.grading-option.active {
+  border-color: var(--color-brand);
+  background: color-mix(in srgb, var(--color-brand) 7%, var(--color-surface-elevated));
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.grading-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.max-score-field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 150px) auto;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
 }
 
 .section-label {

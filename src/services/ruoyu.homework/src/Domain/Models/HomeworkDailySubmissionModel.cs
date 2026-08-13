@@ -52,6 +52,13 @@ public static class HomeworkTypeConstants
     public const string PrintThenSubmit = "PrintThenSubmit"; // reserved
 }
 
+public static class GradingTypeConstants
+{
+    public const string Percentage = "Percentage";
+    public const string Points = "Points";
+    public const string CommentOnly = "CommentOnly";
+}
+
 public static class SubmissionStatusConstants
 {
     public const string Submitted = "submitted";

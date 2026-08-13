@@ -56,6 +56,8 @@ public static partial class NormalHttpEndpoints
             Title = request.Title,
             HomeworkType = HomeworkTypeConstants.Normal,
             TeacherId = teacherId,
+            GradingType = request.GradingType,
+            MaxScore = request.MaxScore,
             Deadline = request.Deadline
         };
 
@@ -105,6 +107,13 @@ public static partial class NormalHttpEndpoints
             UpdatedAt = homework.UpdatedAt,
             HomeworkType = homework.HomeworkType,
             AssignmentInstructions = homework.AssignmentInstructions ?? detail?.AssignmentInstructions,
+            GradingType = homework.HomeworkType == HomeworkTypeConstants.Normal
+                ? homework.GradingType ?? GradingTypeConstants.Points
+                : null,
+            MaxScore = homework.HomeworkType == HomeworkTypeConstants.Normal
+                && (homework.GradingType == null || homework.GradingType == GradingTypeConstants.Points)
+                    ? homework.MaxScore ?? 100m
+                    : null,
             Detail = detail != null ? new HomeworkDetailViewResponse
             {
                 ImagePaths = detail.ImagePaths,
@@ -113,6 +122,7 @@ public static partial class NormalHttpEndpoints
                 SubmissionComments = detail.SubmissionComments,
                 SubmittedAt = detail.SubmittedAt,
                 Score = detail.Score,
+                GradeValue = detail.GradeValue ?? detail.Score,
                 ReviewComments = detail.ReviewComments,
                 ReviewedBy = detail.ReviewedBy,
                 ReviewedAt = detail.ReviewedAt,
@@ -266,7 +276,7 @@ public static partial class NormalHttpEndpoints
                 id,
                 request.ReviewerId,
                 request.ReviewComments,
-                request.Score);
+                request.GradeValue ?? request.Score);
 
             if (!success)
                 return HomeworkHttpResponse.NotFound("HOMEWORK_NOT_FOUND", "作业不存在");
@@ -355,6 +365,8 @@ public class CreateHomeworkHttpRequest
     public string? Title { get; set; }
     public List<string>? ImagePaths { get; set; }
     public string? AssignmentInstructions { get; set; }
+    public string? GradingType { get; set; }
+    public decimal? MaxScore { get; set; }
     // Legacy request alias retained for compatibility.
     public string? Comments { get; set; }
     public DateTimeOffset? Deadline { get; set; }
@@ -381,7 +393,9 @@ public class ReviewHomeworkHttpRequest
 {
     public string ReviewerId { get; set; } = string.Empty;
     public string? ReviewComments { get; set; }
-    public int Score { get; set; }
+    public decimal? GradeValue { get; set; }
+    // Legacy request alias retained for 100-point integer clients.
+    public int? Score { get; set; }
 }
 
 public class SaveHomeworkAnnotationHttpRequest
@@ -414,6 +428,8 @@ public class HomeworkViewResponse
     public DateTimeOffset? UpdatedAt { get; set; }
     public string HomeworkType { get; set; } = "Normal";
     public string? AssignmentInstructions { get; set; }
+    public string? GradingType { get; set; }
+    public decimal? MaxScore { get; set; }
     public HomeworkDetailViewResponse? Detail { get; set; }
 }
 
@@ -425,6 +441,7 @@ public class HomeworkDetailViewResponse
     public string? SubmissionComments { get; set; }
     public DateTimeOffset? SubmittedAt { get; set; }
     public int? Score { get; set; }
+    public decimal? GradeValue { get; set; }
     public string? ReviewComments { get; set; }
     public Guid? ReviewedBy { get; set; }
     public DateTimeOffset? ReviewedAt { get; set; }

@@ -55,25 +55,36 @@
         </section>
 
         <section class="detail-info">
-          <div v-if="homework.detail?.assignmentInstructions" class="info-block">
+          <div v-if="homework.assignmentInstructions || homework.detail?.assignmentInstructions" class="info-block">
             <span class="info-label">作业要求</span>
-            <p class="text">{{ homework.detail.assignmentInstructions }}</p>
+            <p class="text">{{ homework.assignmentInstructions || homework.detail?.assignmentInstructions }}</p>
+          </div>
+          <div class="info-block">
+            <span class="info-label">批阅方式</span>
+            <p class="text">{{ gradingDescription }}</p>
           </div>
           <div v-if="homework.detail?.submissionComments || homework.detail?.comments" class="info-block">
             <span class="info-label">学生备注</span>
             <p class="text">{{ homework.detail.submissionComments || homework.detail.comments }}</p>
           </div>
-          <div v-if="homework.status === 2 && canReview" class="review-form">
-            <label>得分（0–100）<input v-model.number="score" type="number" min="0" max="100" /></label>
+          <div v-if="(homework.status === 2 || homework.status === 3) && canReview" class="review-form">
+            <label v-if="gradingType === 'Percentage'">
+              正确率
+              <span class="value-input"><input v-model.number="gradeValue" type="number" min="0" max="100" step="0.01" />%</span>
+            </label>
+            <label v-else-if="gradingType === 'Points'">
+              得分
+              <span class="value-input"><input v-model.number="gradeValue" type="number" min="0" :max="maxScore" step="0.01" />/ {{ maxScore }} 分</span>
+            </label>
             <label>评语<textarea v-model="reviewComments" rows="4" maxlength="1000" /></label>
-            <button :disabled="submitting || score < 0 || score > 100" @click="submitReview">
-              {{ submitting ? '提交中...' : '完成批阅' }}
+            <button :disabled="submitting || !isReviewValid" @click="submitReview">
+              {{ submitting ? '提交中...' : homework.status === 3 ? '更新批阅' : '完成批阅' }}
             </button>
           </div>
           <p v-else-if="homework.status === 2" class="state">当前教师无权批阅该学生的作业。</p>
           <div v-else-if="homework.status === 3" class="review-result">
             <span class="info-label">批阅结果</span>
-            <strong>得分：{{ homework.detail?.score ?? '-' }}</strong>
+            <strong>{{ reviewResultText }}</strong>
             <p>{{ homework.detail?.reviewComments || '无评语' }}</p>
           </div>
           <p v-else class="state">学生尚未提交</p>
@@ -118,7 +129,7 @@ const { showToast } = useToast()
 const homework = ref<HomeworkListItem | null>(null)
 const loading = ref(false)
 const submitting = ref(false)
-const score = ref(100)
+const gradeValue = ref<number | null>(null)
 const reviewComments = ref('')
 const showAnnotationEditor = ref(false)
 const annotationSourcePath = ref<string | null>(null)
@@ -130,6 +141,30 @@ const buildImageUrl = (path: string, size: 'medium' | 'full'): string =>
 const annotationFor = (sourcePath: string) => homework.value?.detail?.annotations?.find(item => item.sourceImagePath === sourcePath) ?? null
 const canManage = computed(() => homework.value?.canManage === true)
 const canReview = computed(() => homework.value?.canReview === true)
+const gradingType = computed(() => homework.value?.gradingType ?? 'Points')
+const maxScore = computed(() => homework.value?.maxScore ?? 100)
+const gradingDescription = computed(() => {
+  if (gradingType.value === 'Percentage') return '正确率（0–100%）'
+  if (gradingType.value === 'CommentOnly') return '仅评语'
+  return `分数制（满分 ${maxScore.value} 分）`
+})
+const isReviewValid = computed(() => {
+  if (gradingType.value === 'CommentOnly') return true
+  if (typeof gradeValue.value !== 'number' || !Number.isFinite(gradeValue.value)) return false
+  const maximum = gradingType.value === 'Percentage' ? 100 : maxScore.value
+  const scaledValue = gradeValue.value * 100
+  return gradeValue.value >= 0
+    && gradeValue.value <= maximum
+    && Math.abs(scaledValue - Math.round(scaledValue)) <= 1e-8
+})
+const reviewResultText = computed(() => {
+  if (gradingType.value === 'CommentOnly') return '仅评语'
+  const value = homework.value?.detail?.gradeValue ?? homework.value?.detail?.score
+  if (value === undefined) return '尚无数值结果'
+  return gradingType.value === 'Percentage'
+    ? `正确率：${value}%`
+    : `得分：${value} / ${maxScore.value} 分`
+})
 const imagePaths = computed(() => homework.value?.detail?.imagePaths ?? [])
 const currentImagePath = computed(() => imagePaths.value[currentImageIndex.value] ?? null)
 const selectImage = (index: number) => {
@@ -164,7 +199,13 @@ const loadDetail = async (id: string) => {
   const result = await fetchHomeworkDetail(id)
   homework.value = result.success ? result.data ?? null : null
   if (!result.success) showToast(result.message || '获取作业详情失败', 'warning')
-  score.value = homework.value?.detail?.score ?? 100
+  if (gradingType.value === 'CommentOnly') {
+    gradeValue.value = null
+  } else {
+    gradeValue.value = homework.value?.detail?.gradeValue
+      ?? homework.value?.detail?.score
+      ?? (gradingType.value === 'Percentage' ? 100 : maxScore.value)
+  }
   reviewComments.value = homework.value?.detail?.reviewComments ?? ''
   currentImageIndex.value = 0
   annotationSourcePath.value = null
@@ -196,7 +237,11 @@ watch(() => [props.visible, props.homeworkId] as const, async ([visible, id]) =>
 const submitReview = async () => {
   if (!props.homeworkId || submitting.value) return
   submitting.value = true
-  const result = await reviewHomework(props.homeworkId, score.value, reviewComments.value.trim() || undefined)
+  const result = await reviewHomework(
+    props.homeworkId,
+    gradingType.value === 'CommentOnly' ? undefined : gradeValue.value ?? undefined,
+    reviewComments.value.trim() || undefined,
+  )
   submitting.value = false
   if (!result.success) {
     showToast(result.message || '批阅失败', 'warning')
@@ -238,6 +283,8 @@ const submitReview = async () => {
 .review-form { display: flex; flex-direction: column; gap: 12px; }
 .review-form label { display: flex; flex-direction: column; gap: 6px; color: var(--color-text-secondary); }
 .review-form input, .review-form textarea { padding: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text-primary); }
+.value-input { display: flex; align-items: center; gap: 8px; color: var(--color-text-muted); }
+.value-input input { min-width: 0; flex: 1; }
 .review-form button { padding: 11px; border: 0; border-radius: var(--radius-sm); background: var(--color-brand); color: white; cursor: pointer; }
 .review-form button:disabled { opacity: .5; cursor: not-allowed; }
 :deep(.drawer-container.homework-detail-drawer) { max-height: 92vh; }

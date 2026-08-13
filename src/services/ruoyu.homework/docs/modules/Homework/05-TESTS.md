@@ -83,6 +83,10 @@ dotnet test --filter "FullyQualifiedName~NormalHttp"
 | 测试方法 | 覆盖 |
 |---------|------|
 | `ReviewHomework_Success` | FR-07, AC-04 |
+| `ReviewHomeworkAsync_WithPercentage_ShouldAcceptDecimalResult` | FR-07：正确率支持 0–100 和两位小数 |
+| `ReviewHomeworkAsync_With150PointScheme_ShouldAcceptDecimalResult` | FR-07：分数制支持自定义满分和两位小数 |
+| `ReviewHomeworkAsync_WithCommentOnly_ShouldNotRequireValue` | FR-07：仅评语不要求评分数值 |
+| `ReviewHomeworkAsync_WhenAlreadyReviewed_ShouldUpdateResultAndLog` | FR-07, AC-04：允许再次批阅并记录变化 |
 | `ReviewHomeworkAsync_ByDifferentTeacher_ShouldReview` | FR-07：任务创建教师不限制批阅，记录实际 reviewer |
 | `SaveAnnotation_DifferentTeacher_IsAllowedAndRecordsActualEditor` | 任务创建教师不限制图片批注，记录实际 editor |
 | `ReviewHomework_NotFound_ReturnsFalse` | FR-07 |

@@ -34,6 +34,9 @@ public class HomeworkDetailEntity
     [Column("score")]
     public int? Score { get; set; }
 
+    [Column("grade_value", TypeName = "numeric(10,2)")]
+    public decimal? GradeValue { get; set; }
+
     [Column("review_comments")]
     public string? ReviewComments { get; set; }
 

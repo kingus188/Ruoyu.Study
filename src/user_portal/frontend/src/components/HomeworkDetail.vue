@@ -33,6 +33,11 @@
         <p class="submitted-comments requirements-text">{{ assignmentInstructions }}</p>
       </div>
 
+      <div v-if="homework.homeworkType === 'Normal'" class="detail-section">
+        <h3 class="section-heading">批阅方式</h3>
+        <p class="submitted-comments">{{ gradingDescription }}</p>
+      </div>
+
       <!-- Submitted content -->
       <div v-if="homework.detail && (homework.detail.imagePaths?.length || homework.detail.submissionComments || homework.detail.comments)" class="detail-section">
         <h3 class="section-heading">已提交内容<span v-if="homework.detail.imagePaths?.length">（{{ normalImageCount }}/{{ MAX_TOTAL_IMAGE_COUNT }} 张）</span></h3>
@@ -53,7 +58,7 @@
 
       <div v-if="homework.status === 3 && homework.detail" class="detail-section">
         <h3 class="section-heading">教师批阅</h3>
-        <p v-if="homework.detail.score !== undefined" class="submitted-comments">得分：{{ homework.detail.score }}</p>
+        <p class="submitted-comments">{{ reviewResultText }}</p>
         <p v-if="homework.detail.reviewComments" class="submitted-comments">{{ homework.detail.reviewComments }}</p>
       </div>
 
@@ -192,6 +197,21 @@ const normalImageCount = computed(() => new Set(homework.value?.detail?.imagePat
 const assignmentInstructions = computed(() =>
   homework.value?.assignmentInstructions || homework.value?.detail?.assignmentInstructions || ''
 )
+const gradingType = computed(() => homework.value?.gradingType ?? 'Points')
+const maxScore = computed(() => homework.value?.maxScore ?? 100)
+const gradingDescription = computed(() => {
+  if (gradingType.value === 'Percentage') return '正确率（0–100%）'
+  if (gradingType.value === 'CommentOnly') return '仅评语'
+  return `分数制（满分 ${maxScore.value} 分）`
+})
+const reviewResultText = computed(() => {
+  if (gradingType.value === 'CommentOnly') return '本作业采用仅评语方式'
+  const value = homework.value?.detail?.gradeValue ?? homework.value?.detail?.score
+  if (value === undefined) return '教师尚未填写数值结果'
+  return gradingType.value === 'Percentage'
+    ? `正确率：${value}%`
+    : `得分：${value} / ${maxScore.value} 分`
+})
 
 const statusKey = computed(() => {
   if (!homework.value) return 'pending'

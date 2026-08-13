@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS homework (
     subject         INT NOT NULL,
     title           VARCHAR(200) NULL,
     assignment_instructions TEXT NULL,
+    grading_type    VARCHAR(30) NULL,
+    max_score       NUMERIC(10,2) NULL,
     status          INT NOT NULL,
     deadline        TIMESTAMPTZ NULL,
     created_at      TIMESTAMPTZ NOT NULL,
@@ -49,6 +51,8 @@ CREATE INDEX IF NOT EXISTS IX_homework_batch_id ON homework (batch_id);
 | `subject` | INT | NOT NULL | 学科代码（0-9） |
 | `title` | VARCHAR(200) | NULL | 作业标题 |
 | `assignment_instructions` | TEXT | NULL | 教师填写的任务详情及要求，Normal 与 PeriodicCheckIn 共用；新建内容最多 2000 字符 |
+| `grading_type` | VARCHAR(30) | NULL | Normal 批阅方式：`Percentage` / `Points` / `CommentOnly`；PeriodicCheckIn 为 NULL |
+| `max_score` | NUMERIC(10,2) | NULL | `Points` 的满分，范围 0.01–10000；其他批阅方式为 NULL |
 | `status` | INT | NOT NULL | 状态：0=Unspecified, 1=Pending, 2=Submitted, 3=Reviewed |
 | `deadline` | TIMESTAMPTZ | NULL | 截止时间（Normal 类型使用） |
 | `created_at` | TIMESTAMPTZ | NOT NULL | 创建时间 |
@@ -70,6 +74,7 @@ CREATE INDEX IF NOT EXISTS IX_homework_batch_id ON homework (batch_id);
 ## 兼容性
 
 - 历史 Normal 行：`homework_type` 默认 `'Normal'`，打卡相关列均为 NULL，不影响现有查询。
+- 服务启动时把历史 Normal 的空批阅方式幂等回填为 `Points`、满分 100；新建 Normal 默认同样为 100 分制。
 - 新建任务把详情及要求写入 `homework.assignment_instructions`；为兼容旧 Normal 数据，详情读取会回退到 `homework_detail.assignment_instructions`，新建 Normal 同时保留该明细镜像。
 
 ## 索引

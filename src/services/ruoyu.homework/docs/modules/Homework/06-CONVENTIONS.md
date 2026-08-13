@@ -45,7 +45,7 @@
 |------|------|---------|
 | 创建作业 | Information | `Homework {Id} created for student {StudentId} by teacher {TeacherId}` |
 | 提交作业 | Information | `Student {StudentId} submitted homework {Id} (images={Count})` |
-| 批阅作业 | Information | `Teacher {TeacherId} reviewed homework {Id} score={Score}` |
+| 批阅作业 | Information | `Teacher {TeacherId} reviewed homework {Id} gradingType={GradingType} gradeValue={GradeValue}` |
 | 删除作业 | Warning | `Homework {Id} deleted by {ActorId}` |
 | 打卡提交 | Information | `Student {StudentId} checked in on {Date} for homework {Id}` |
 | 逾期打卡 | Warning | `Student {StudentId} late check-in on {Date} for homework {Id} penalty={Penalty}` |

@@ -40,6 +40,8 @@ public class HomeworkRepository : IHomeworkRepository
         entity.Subject = model.Subject;
         entity.Title = model.Title;
         entity.AssignmentInstructions = model.AssignmentInstructions;
+        entity.GradingType = model.GradingType;
+        entity.MaxScore = model.MaxScore;
         entity.Status = model.Status;
         entity.Deadline = model.Deadline;
         entity.UpdatedAt = model.UpdatedAt;

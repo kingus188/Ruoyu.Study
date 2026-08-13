@@ -43,6 +43,7 @@ public class HomeworkDetailRepository : IHomeworkDetailRepository
         entity.SubmissionComments = model.SubmissionComments;
         entity.SubmittedAt = model.SubmittedAt;
         entity.Score = model.Score;
+        entity.GradeValue = model.GradeValue;
         entity.ReviewComments = model.ReviewComments;
         entity.ReviewedBy = model.ReviewedBy;
         entity.ReviewedAt = model.ReviewedAt;

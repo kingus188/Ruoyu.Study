@@ -241,6 +241,33 @@ public class NormalHttpEndpointsTests
     }
 
     [Fact]
+    public async Task GetAsync_LegacyNormalHomework_Returns100PointSchemeAndGradeValue()
+    {
+        var id = Guid.NewGuid();
+        _mockHomeworkRepo.Setup(repository => repository.GetByIdAsync(id)).ReturnsAsync(new HomeworkModel
+        {
+            Id = id,
+            StudentId = "s1",
+            HomeworkType = HomeworkTypeConstants.Normal,
+        });
+        _mockDetailRepo.Setup(repository => repository.GetByHomeworkIdAsync(id)).ReturnsAsync(new HomeworkDetailModel
+        {
+            HomeworkId = id,
+            Score = 88,
+        });
+
+        var result = await InvokeGetAsync(id, "s1", _domainService);
+        var env = ExtractEnvelope(result);
+        var data = env.Data!;
+        var detail = data.GetType().GetProperty("Detail")!.GetValue(data)!;
+
+        data.GetType().GetProperty("GradingType")!.GetValue(data)
+            .Should().Be(GradingTypeConstants.Points);
+        data.GetType().GetProperty("MaxScore")!.GetValue(data).Should().Be(100m);
+        detail.GetType().GetProperty("GradeValue")!.GetValue(detail).Should().Be(88m);
+    }
+
+    [Fact]
     public async Task DeleteAsync_HomeworkNotFound_Returns_404_HOMEWORK_NOT_FOUND()
     {
         var id = Guid.NewGuid();

@@ -58,7 +58,7 @@ public class HomeworkStudentVisibilityTests
         _studentFetcher.Setup(fetcher => fetcher.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<StudentInfo> { new() { Id = "student-1", Name = "Student" } });
         SetRequestBody("""
-            {"studentId":"student-1","subject":1,"title":"练习","assignmentInstructions":"完成第1至5题"}
+            {"studentId":"student-1","subject":1,"title":"练习","assignmentInstructions":"完成第1至5题","gradingType":"Points","maxScore":150}
             """);
 
         var result = await _controller.Create(CancellationToken.None);
@@ -66,6 +66,8 @@ public class HomeworkStudentVisibilityTests
         result.Should().BeOfType<ContentResult>().Which.StatusCode.Should().Be(200);
         var body = JsonNode.Parse(_proxy.ForwardedBodies.Should().ContainSingle().Subject)!;
         body["assignmentInstructions"]!.GetValue<string>().Should().Be("完成第1至5题");
+        body["gradingType"]!.GetValue<string>().Should().Be("Points");
+        body["maxScore"]!.GetValue<decimal>().Should().Be(150m);
         body["teacherId"]!.GetValue<string>().Should().Be(TeacherId.ToString());
     }
 
@@ -135,7 +137,7 @@ public class HomeworkStudentVisibilityTests
         _studentFetcher.Setup(fetcher => fetcher.FetchAsync(TeacherId.ToString(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<StudentInfo> { new() { Id = "student-1", Name = "Student" } });
         _proxy.NextResponse = HomeworkDetailResponse(homeworkId, "student-1", Guid.NewGuid());
-        SetRequestBody("{\"score\":88,\"reviewComments\":\"good\",\"reviewerId\":\"client-value\"}");
+        SetRequestBody("{\"gradeValue\":138.5,\"reviewComments\":\"good\",\"reviewerId\":\"client-value\"}");
 
         var result = await _controller.Review(homeworkId, CancellationToken.None);
 
@@ -144,7 +146,7 @@ public class HomeworkStudentVisibilityTests
         _proxy.ForwardedBodies.Should().ContainSingle();
         var body = JsonNode.Parse(_proxy.ForwardedBodies[0])!;
         body["reviewerId"]!.GetValue<string>().Should().Be(TeacherId.ToString());
-        body["score"]!.GetValue<int>().Should().Be(88);
+        body["gradeValue"]!.GetValue<decimal>().Should().Be(138.5m);
     }
 
     [Fact]

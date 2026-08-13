@@ -10,6 +10,7 @@ export type HomeworkType = 'Normal' | 'PeriodicCheckIn'
 
 /** 日历每日状态 */
 export type CalendarDayStatus = 'absent' | 'submitted'
+export type GradingType = 'Percentage' | 'Points' | 'CommentOnly'
 
 export interface HomeworkDetailView {
   imagePaths: string[]
@@ -17,6 +18,7 @@ export interface HomeworkDetailView {
   submissionComments?: string
   submittedAt?: string
   score?: number
+  gradeValue?: number
   reviewComments?: string
   reviewedBy?: string
   reviewedAt?: string
@@ -30,6 +32,8 @@ export interface HomeworkView {
   subject: number
   title?: string | null
   assignmentInstructions?: string | null
+  gradingType?: GradingType | null
+  maxScore?: number | null
   status: number
   deadline?: string | null
   createdAt: string

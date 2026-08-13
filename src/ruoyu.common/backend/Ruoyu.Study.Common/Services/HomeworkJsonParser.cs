@@ -41,6 +41,7 @@ public static class HomeworkJsonParser
     {
         String,
         Int,
+        Decimal,
         StringArray,
     }
 
@@ -155,6 +156,12 @@ public static class HomeworkJsonParser
                     normalized[field.CanonicalName] = intVal;
                     break;
 
+                case FieldType.Decimal:
+                    if (!TryGetDecimal(node, out var decimalVal))
+                        return Invalid();
+                    normalized[field.CanonicalName] = decimalVal;
+                    break;
+
                 case FieldType.StringArray:
                     if (!TryGetStringArray(node, out var arrVal))
                         return Invalid();
@@ -206,6 +213,10 @@ public static class HomeworkJsonParser
                 TryGetInt(left, out var leftInt)
                 && TryGetInt(right, out var rightInt)
                 && leftInt == rightInt,
+            FieldType.Decimal =>
+                TryGetDecimal(left, out var leftDecimal)
+                && TryGetDecimal(right, out var rightDecimal)
+                && leftDecimal == rightDecimal,
             FieldType.StringArray =>
                 TryGetStringArray(left, out var leftArray)
                 && TryGetStringArray(right, out var rightArray)
@@ -241,6 +252,18 @@ public static class HomeworkJsonParser
         if (node is JsonValue jsonValue && jsonValue.TryGetValue<int>(out var intValue))
         {
             value = intValue;
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
+    private static bool TryGetDecimal(JsonNode node, out decimal value)
+    {
+        if (node is JsonValue jsonValue && jsonValue.TryGetValue<decimal>(out var decimalValue))
+        {
+            value = decimalValue;
             return true;
         }
 

@@ -55,6 +55,8 @@ public class HomeworkController : ControllerBase
             new HomeworkJsonParser.FieldDefinition("title", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("deadline", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("assignmentInstructions", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("gradingType", HomeworkJsonParser.FieldType.String),
+            new HomeworkJsonParser.FieldDefinition("maxScore", HomeworkJsonParser.FieldType.Decimal),
             new HomeworkJsonParser.FieldDefinition("comments", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("teacherId", HomeworkJsonParser.FieldType.String),
         });
@@ -80,6 +82,8 @@ public class HomeworkController : ControllerBase
             ["title"] = GetString(parsed.Normalized, "title") ?? string.Empty,
         };
         CopyOptionalString(parsed.Normalized, outbound, "assignmentInstructions");
+        CopyOptionalString(parsed.Normalized, outbound, "gradingType");
+        CopyOptionalDecimal(parsed.Normalized, outbound, "maxScore");
         CopyOptionalString(parsed.Normalized, outbound, "comments");
 
         var deadline = GetString(parsed.Normalized, "deadline");
@@ -185,6 +189,7 @@ public class HomeworkController : ControllerBase
         var parsed = await ParseBodyAsync(ct, new[]
         {
             new HomeworkJsonParser.FieldDefinition("score", HomeworkJsonParser.FieldType.Int),
+            new HomeworkJsonParser.FieldDefinition("gradeValue", HomeworkJsonParser.FieldType.Decimal),
             new HomeworkJsonParser.FieldDefinition("reviewComments", HomeworkJsonParser.FieldType.String),
             new HomeworkJsonParser.FieldDefinition("reviewerId", HomeworkJsonParser.FieldType.String),
         });
@@ -194,8 +199,9 @@ public class HomeworkController : ControllerBase
         var outbound = new JsonObject
         {
             ["reviewerId"] = teacherId.Value.ToString(),
-            ["score"] = GetInt(parsed.Normalized, "score"),
         };
+        CopyOptionalInt(parsed.Normalized, outbound, "score");
+        CopyOptionalDecimal(parsed.Normalized, outbound, "gradeValue");
         CopyOptionalString(parsed.Normalized, outbound, "reviewComments");
         var response = await _proxy.ForwardWithPathAsync(
             "POST", $"api/homework/{id}/review", HomeworkJsonParser.ToJsonContent(outbound), ct);
@@ -328,10 +334,25 @@ public class HomeworkController : ControllerBase
     private static int GetInt(JsonObject value, string name)
         => value[name] is JsonValue item && item.TryGetValue<int>(out var result) ? result : 0;
 
+    private static decimal? GetDecimal(JsonObject value, string name)
+        => value[name] is JsonValue item && item.TryGetValue<decimal>(out var result) ? result : null;
+
     private static void CopyOptionalString(JsonObject source, JsonObject target, string name)
     {
         var value = GetString(source, name);
         if (value != null) target[name] = value;
+    }
+
+    private static void CopyOptionalInt(JsonObject source, JsonObject target, string name)
+    {
+        if (source[name] is JsonValue item && item.TryGetValue<int>(out var value))
+            target[name] = value;
+    }
+
+    private static void CopyOptionalDecimal(JsonObject source, JsonObject target, string name)
+    {
+        var value = GetDecimal(source, name);
+        if (value.HasValue) target[name] = value.Value;
     }
 
     private static IActionResult Forbidden(string message)

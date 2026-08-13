@@ -34,6 +34,8 @@ public static class DatabaseInitializer
             ("teacher_id", "UUID NULL"),
             ("batch_id", "UUID NULL"),
             ("assignment_instructions", "TEXT NULL"),
+            ("grading_type", "VARCHAR(30) NULL"),
+            ("max_score", "NUMERIC(10,2) NULL"),
         };
 
         foreach (var (name, definition) in columns)
@@ -47,6 +49,7 @@ public static class DatabaseInitializer
             ("submission_comments", "TEXT NULL"),
             ("submitted_at", "TIMESTAMPTZ NULL"),
             ("score", "INT NULL"),
+            ("grade_value", "NUMERIC(10,2) NULL"),
             ("review_comments", "TEXT NULL"),
             ("reviewed_by", "UUID NULL"),
             ("reviewed_at", "TIMESTAMPTZ NULL"),
@@ -56,6 +59,8 @@ public static class DatabaseInitializer
         {
             await EnsureColumnAsync(context, logger, "homework_detail", name, definition);
         }
+
+        await BackfillNormalGradingAsync(context, logger);
 
         // Step 2: ensure indexes exist — only after columns are guaranteed to exist.
         // Idempotent: safe to run on every startup (CREATE INDEX IF NOT EXISTS).
@@ -67,6 +72,31 @@ public static class DatabaseInitializer
             "homework",
             "teacher_id, homework_type, created_at DESC");
         await MigrateHomeworkAnnotationsAsync(context, logger);
+    }
+
+    private static async Task BackfillNormalGradingAsync(
+        HomeworkDbContext context,
+        Microsoft.Extensions.Logging.ILogger logger)
+    {
+        var configured = await context.Database.ExecuteSqlRawAsync(@"
+            UPDATE homework
+            SET grading_type = 'Points',
+                max_score = COALESCE(max_score, 100)
+            WHERE homework_type = 'Normal'
+              AND (grading_type IS NULL OR (grading_type = 'Points' AND max_score IS NULL));");
+
+        var reviewed = await context.Database.ExecuteSqlRawAsync(@"
+            UPDATE homework_detail
+            SET grade_value = score
+            WHERE grade_value IS NULL AND score IS NOT NULL;");
+
+        if (configured > 0 || reviewed > 0)
+        {
+            logger.LogInformation(
+                "Backfilled grading configuration for {HomeworkCount} homework rows and {ReviewCount} review rows",
+                configured,
+                reviewed);
+        }
     }
 
     private static async Task EnsureColumnAsync(
@@ -249,6 +279,8 @@ public static class DatabaseInitializer
                     teacher_id uuid NULL,
                     batch_id uuid NULL,
                     assignment_instructions text NULL,
+                    grading_type character varying(30) NULL,
+                    max_score numeric(10,2) NULL,
                     CONSTRAINT PK_homework PRIMARY KEY (id)
                 );
                 CREATE INDEX IF NOT EXISTS IX_homework_student_id ON homework (student_id);
@@ -271,6 +303,7 @@ public static class DatabaseInitializer
                     submission_comments text NULL,
                     submitted_at timestamp with time zone NULL,
                     score integer NULL,
+                    grade_value numeric(10,2) NULL,
                     review_comments text NULL,
                     reviewed_by uuid NULL,
                     reviewed_at timestamp with time zone NULL,

@@ -235,10 +235,11 @@ POST /api/homework/{id}/review
   → Teacher Portal BFF 读取任务并按 studentId 校验当前教师管辖关系
   → BFF 从 JWT 注入 reviewerId（任务创建教师不参与批阅授权）
   → NormalHttpEndpoints.ReviewAsync
-  → HomeworkDomainService.ReviewHomeworkAsync(homeworkId, reviewerId, comments, score)
-      → 更新 detail.review_comments + score + reviewed_by
-      → homework.status = Reviewed
-      → process_log(Reviewed)
+  → HomeworkDomainService.ReviewHomeworkAsync(homeworkId, reviewerId, comments, gradeValue)
+      → 按 homework.grading_type 校验 gradeValue（正确率 / 分数 / 仅评语）
+      → 更新 detail.review_comments + grade_value + reviewed_by + reviewed_at
+      → 首次批阅或再次修改均令 homework.status = Reviewed
+      → process_log(Reviewed，记录评分方案、修改教师及数值变化)
   → return { success }
 ```
 

@@ -26,6 +26,13 @@ public class HomeworkEntity
     [Column("assignment_instructions")]
     public string? AssignmentInstructions { get; set; }
 
+    [Column("grading_type")]
+    [MaxLength(30)]
+    public string? GradingType { get; set; }
+
+    [Column("max_score", TypeName = "numeric(10,2)")]
+    public decimal? MaxScore { get; set; }
+
     [Column("status")]
     public int Status { get; set; }
 

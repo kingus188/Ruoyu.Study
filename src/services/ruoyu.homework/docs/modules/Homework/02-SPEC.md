@@ -4,7 +4,7 @@
 
 Homework 服务提供两大能力：
 
-1. **Normal 作业**：一次性作业提交-批阅链路（原 gRPC 9 RPC → 迁移为 HTTP）。学生上传图片/备注完成作业，教师批阅打分。
+1. **Normal 作业**：一次性作业提交-批阅链路（原 gRPC 9 RPC → 迁移为 HTTP）。教师布置时选择正确率、分数制或仅评语；学生上传图片/备注完成作业，教师按该方案批阅并可再次修改结果。
 2. **PeriodicCheckIn 周期性打卡**：教师指派连续 N 天打卡任务，学生每日上传图片，双方查看完成统计；无评分、无补交、仅 `submitted`/`absent` 两种每日状态。
 
 本模块的 WebAPI-Only 目标态已冻结在 ADR-003。**所有 API 仅通过 HTTP 协议暴露，禁止新增 gRPC 端点。**
@@ -23,7 +23,7 @@ Homework 服务提供两大能力：
 | 4 | PUT | `/api/homework/{id}` | 教师/管理员 | 更新作业（标题/学科/截止日期）；教师按学生管辖关系授权 |
 | 5 | DELETE | `/api/homework/{id}` | 教师/管理员 | 删除作业；教师按学生管辖关系授权 |
 | 6 | POST | `/api/homework/{id}/submit` | 学生 | 提交作业（图片+备注）|
-| 7 | POST | `/api/homework/{id}/review` | 教师 | 批阅打分；Teacher Portal BFF 按任务所属学生的管辖关系授权，不要求批阅教师为任务创建者 |
+| 7 | POST | `/api/homework/{id}/review` | 教师 | 首次批阅或修改批阅结果；Teacher Portal BFF 按任务所属学生的管辖关系授权，不要求批阅教师为任务创建者 |
 | 8 | POST | `/api/homework/{id}/process-log` | 系统 | 记录流程日志 |
 | 9 | GET | `/api/homework/{id}/process-history` | 学生/教师/管理员 | 查询流程日志；教师按学生管辖关系授权 |
 
@@ -74,6 +74,8 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
   "subject": 1,
   "title": "Unit 1-4 Vocabulary",
   "assignmentInstructions": "完成第 1—5 题并上传清晰照片",
+  "gradingType": "Points",
+  "maxScore": 150,
   "image_paths": [],
   "comments": "Daily word practice",
   "deadline": "2026-07-20T23:59:59Z"
@@ -92,6 +94,8 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
   "subject": 1,
   "title": "Unit 1-4",
   "assignmentInstructions": "完成第 1—5 题并上传清晰照片",
+  "gradingType": "Points",
+  "maxScore": 150,
   "status": "Pending | Submitted | Reviewed",
   "deadline": "2026-07-20T23:59:59Z",
   "created_at": "...",
@@ -99,7 +103,9 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
   "homework_type": "Normal | PeriodicCheckIn",
   "detail": {
     "image_paths": ["uploads/.../photo1.jpg"],
-    "comments": "completed"
+    "comments": "completed",
+    "gradeValue": 138.5,
+    "reviewComments": "步骤完整"
   }
 }
 ```
@@ -131,11 +137,11 @@ gRPC proto 文件已于 2026-07-12 删除（ADR-003 C6），见 ADR-003。
 {
   "reviewer_id": "uuid",
   "review_comments": "Great work",
-  "score": 95
+  "gradeValue": 138.5
 }
 ```
 
-`reviewer_id` 由受信任的 Teacher Portal BFF 从当前 JWT 注入。BFF 必须先读取任务所属 `student_id`，并通过 Student 服务确认当前教师管辖该学生；任务创建教师不参与批阅授权。Homework 服务据此记录实际批阅教师到 `reviewed_by`。
+`reviewer_id` 由受信任的 Teacher Portal BFF 从当前 JWT 注入。BFF 必须先读取任务所属 `student_id`，并通过 Student 服务确认当前教师管辖该学生；任务创建教师不参与批阅授权。Homework 服务据此记录实际批阅教师到 `reviewed_by`。`Percentage` 的 `gradeValue` 范围为 0–100，`Points` 为 0–`maxScore`，均最多两位小数；`CommentOnly` 不传 `gradeValue`。`Submitted` 和 `Reviewed` 均可调用，后者覆盖当前结果并追加修改日志。旧客户端可继续传整数 `score`，仅作为过渡兼容。
 
 #### LogHomeworkProcess（body）
 
@@ -306,6 +312,11 @@ query: `studentId`（BFF 校验学生归属后注入 canonical 值）。
 | 400 | `HOMEWORK_TEACHER_ID_REQUIRED` | 教师列表缺少 teacherId |
 | 403 | `HOMEWORK_NOT_OWNER` | 非本人操作自己的作业 |
 | 403 | `HOMEWORK_FORBIDDEN` | 学生不能 review / 教师不能 submit 他人 |
+| 400 | `HOMEWORK_INVALID_GRADING_TYPE` | 批阅方式不是 Percentage / Points / CommentOnly |
+| 400 | `HOMEWORK_INVALID_MAX_SCORE` | 分数制满分越界或超过两位小数 |
+| 400 | `HOMEWORK_GRADE_VALUE_REQUIRED` | 正确率或分数制作业未填写批阅数值 |
+| 400 | `HOMEWORK_GRADE_VALUE_NOT_ALLOWED` | 仅评语作业提交了数值结果 |
+| 400 | `HOMEWORK_INVALID_GRADE_VALUE` | 批阅数值越界或超过两位小数 |
 | 403 | `HOMEWORK_TASK_NOT_OWNED` | 兼容旧客户端的历史错误码；教师端现行授权不再按任务创建者触发 |
 | 403 | `HOMEWORK_NOT_TEACHER` | 非教师访问教师接口 |
 | 404 | `HOMEWORK_NOT_FOUND` | 作业不存在 |

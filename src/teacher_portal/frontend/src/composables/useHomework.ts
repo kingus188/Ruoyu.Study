@@ -3,12 +3,15 @@ import { useAuth } from '@/composables/useAuth'
 // ===== Types =====
 
 export type TaskType = 'normal' | 'periodic'
+export type GradingType = 'Percentage' | 'Points' | 'CommentOnly'
 
 export interface NormalHomeworkPayload {
   studentId: string
   subject: number
   title: string
   assignmentInstructions?: string
+  gradingType: GradingType
+  maxScore?: number
   deadline?: string
   imagePaths?: string[]
   comments?: string
@@ -71,6 +74,9 @@ export interface HomeworkListItem {
   createdAt: string
   updatedAt?: string | null
   homeworkType: string
+  assignmentInstructions?: string | null
+  gradingType?: GradingType | null
+  maxScore?: number | null
   thumbnailImagePath?: string | null
   detail?: {
     imagePaths: string[]
@@ -78,6 +84,7 @@ export interface HomeworkListItem {
     submissionComments?: string
     submittedAt?: string
     score?: number
+    gradeValue?: number
     reviewComments?: string
     reviewedAt?: string
     comments?: string
@@ -120,6 +127,11 @@ const ERROR_CODE_MESSAGES: HomeworkErrorCodeMap = {
   HOMEWORK_NOT_FOUND: '作业不存在',
   HOMEWORK_DETAIL_NOT_FOUND: '作业详情不存在',
   HOMEWORK_VALIDATION_ERROR: '参数校验失败',
+  HOMEWORK_INVALID_GRADING_TYPE: '批阅方式无效',
+  HOMEWORK_INVALID_MAX_SCORE: '满分必须在0.01到10000之间，且最多保留两位小数',
+  HOMEWORK_GRADE_VALUE_REQUIRED: '请填写批阅结果',
+  HOMEWORK_GRADE_VALUE_NOT_ALLOWED: '仅评语方式不能填写数值结果',
+  HOMEWORK_INVALID_GRADE_VALUE: '批阅结果超出允许范围',
   HOMEWORK_INTERNAL: '服务器内部错误，请稍后重试',
 }
 
@@ -146,6 +158,8 @@ export function useHomework() {
         subject: payload.subject,
         title: payload.title,
         assignmentInstructions: payload.assignmentInstructions,
+        gradingType: payload.gradingType,
+        maxScore: payload.maxScore,
         deadline: payload.deadline,
         imagePaths: payload.imagePaths,
         comments: payload.comments,
@@ -326,10 +340,10 @@ export function useHomework() {
       : { success: false, errorCode: result.errorCode, message: result.message || '获取作业详情失败' }
   }
 
-  const reviewHomework = async (id: string, score: number, reviewComments?: string) => {
+  const reviewHomework = async (id: string, gradeValue: number | undefined, reviewComments?: string) => {
     const response = await apiFetch(`/api/homework/${id}/review`, {
       method: 'POST',
-      body: JSON.stringify({ score, reviewComments }),
+      body: JSON.stringify({ gradeValue, reviewComments }),
     })
     const result = await response.json()
     return response.ok && result.success

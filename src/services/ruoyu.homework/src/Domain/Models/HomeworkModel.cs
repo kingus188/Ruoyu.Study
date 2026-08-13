@@ -10,6 +10,8 @@ public class HomeworkModel
     public int Subject { get; set; }
     public string? Title { get; set; }
     public string? AssignmentInstructions { get; set; }
+    public string? GradingType { get; set; }
+    public decimal? MaxScore { get; set; }
     public int Status { get; set; }
     public DateTimeOffset? Deadline { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -40,6 +42,7 @@ public class HomeworkDetailModel
     public string? SubmissionComments { get; set; }
     public DateTimeOffset? SubmittedAt { get; set; }
     public int? Score { get; set; }
+    public decimal? GradeValue { get; set; }
     public string? ReviewComments { get; set; }
     public Guid? ReviewedBy { get; set; }
     public DateTimeOffset? ReviewedAt { get; set; }

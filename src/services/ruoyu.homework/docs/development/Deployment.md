@@ -65,6 +65,10 @@ Homework 服务使用 PostgreSQL 作为唯一数据库，连接串由 `SharedPos
 
 部署包含 ADR-0007 的版本时无需手工执行 SQL。Homework 启动初始化会先把旧 `homework_annotation_revision` 当前指针对应的 `document_json` 迁入 `homework_annotation`，填充 `edit_token` 和最近保存教师，再删除旧 Revision 表及 `current_revision_id/current_revision_number` 列。升级前仍应按常规流程备份 `ruoyu_study_homework`；应先确认 Homework 健康后再更新调用方。
 
+### Normal 批阅方案升级
+
+部署包含灵活批阅方案的版本时无需手工执行 SQL。Homework 启动初始化会幂等新增 `homework.grading_type`、`homework.max_score` 和 `homework_detail.grade_value`，把历史 Normal 作业回填为 `Points / 100`，并把历史 `score` 复制到 `grade_value`。旧 `score` 列继续保留；升级前仍应备份 `ruoyu_study_homework`，并先确认 Homework 健康后再部署 Teacher Portal 与 User Web。
+
 ## 启动脚本约束
 
 `start.sh` 只保留：
