@@ -12,7 +12,7 @@
 
 Ruoyu JWT 消费者从 `config/ruoyu/service-endpoints.json` 读取统一的 `IdentityService` 信任快照。当前迁移窗口字段为 `Authority`、`Issuer`、`AdditionalValidIssuers`、`Audience`、`RequireHttpsMetadata` 和 `ClockSkewSeconds`；默认使用稳定 HTTPS URL，旧的非 URL Issuer 只放在附加列表中。显式 HTTP 部署要求 SignaCore 数据库设置允许 HTTP，同时 Ruoyu 将 `RequireHttpsMetadata` 设为 `false`；代码不根据环境名或网络位置推断。
 
-SignaCore 的可写持久化 `signacore.bootstrap.json` 只保存数据库目标与内联 `MasterKey`；其 PublicBaseUrl、Issuer、Audience、HTTP opt-in、SMS、回调、可观测性和可选 Consul discovery 设置由 SignaCore 业务数据库管理。Portal AppSecret 仍是各 Portal 部署密钥。它们都不进入 Ruoyu 的 `config/ruoyu/*`，因此仓库已移除原 `config/kv/identity.json`。
+SignaCore 的可写持久化 `signacore.bootstrap.json` 只保存数据库目标与内联 `MasterKey`；其 PublicBaseUrl、Issuer、Audience、HTTP opt-in、SMS、回调、可观测性和可选 Consul discovery 设置由 SignaCore 业务数据库管理。Portal 与 DocLibrary AppSecret 是各服务部署密钥。它们都不进入 Ruoyu 的 `config/ruoyu/*`，因此仓库已移除原 `config/kv/identity.json`。
 
 当前 `AddRuoyuConsulConfiguration` 是启动时快照加载，不提供运行时动态刷新。有效优先级为 `appsettings < Consul/缓存 < 环境变量 < 命令行`；live KV 更新后必须滚动重启六个 JWT 消费者，并从启动日志核对 `Source=Consul` 和 Identity trust 摘要。测试与正式环境必须使用独立 Consul 实例或环境隔离前缀。
 
@@ -103,7 +103,7 @@ SignaCore 的可写持久化 `signacore.bootstrap.json` 只保存数据库目标
 |------|---------|---------|---------|
 | **Layer 0 — 本地兜底** | 容器镜像内 `appsettings.json` | 开发默认值、Consul 自身地址 | 否 |
 | **Layer 1 — 配置中心** | Consul KV（`config/ruoyu/*`） | 单层共享配置：共享入口、基础设施地址、超时、开关、功能标志 | 否；启动快照 |
-| **Layer 2 — 密钥** | 环境变量 / 外部持久化文件 | Portal AppSecret、Consul ACL Token；SignaCore 的独立 bootstrap 文件由其自身管理 | 否（重启生效） |
+| **Layer 2 — 密钥** | 环境变量 / 外部持久化文件 | Portal/DocLibrary AppSecret、Consul ACL Token；SignaCore 的独立 bootstrap 文件由其自身管理 | 否（重启生效） |
 | **Layer 3 — CLI 最高优** | 命令行参数 | 调试覆盖 | 否 |
 
 > **当前约束**：Consul 只允许承载跨项目共享配置，且只保留按环境划分的一层 KV。任何项目独有配置都禁止进入 Consul，必须保留在各自项目脚本、项目配置文件或代码默认值中。
@@ -425,7 +425,7 @@ SignaCore 不使用这棵启动参数。其部署侧只负责镜像、端口、�
 | 配置类型 | 原因 |
 |---------|------|
 | SignaCore `signacore.bootstrap.json` | SignaCore 私有根信任，使用可写持久化文件并限制为运行身份访问，不进入 Ruoyu Consul |
-| SignaCore 管理员密码、Portal AppSecret | 管理员密码由首次设置创建后进入部署 secret；AppSecret 仍由各 Portal 部署 secret 注入 |
+| SignaCore 管理员密码、Portal/DocLibrary AppSecret | 管理员密码由首次设置创建后进入部署 secret；AppSecret 由各调用服务的部署 secret 注入 |
 | ASPNETCORE_URLS / 端口绑定 | 与容器强绑定，不需要集中管理 |
 | 各服务数据库名 | 属于项目私有配置，必须保留在各服务自己的脚本或配置文件中 |
 | `DocLibrary` 的 LLM / MinerU API Key | 属于服务私有配置，不进入共享 KV |

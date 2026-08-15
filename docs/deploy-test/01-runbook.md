@@ -154,7 +154,7 @@ Identity 使用部署侧指定的、满足可编辑 bootstrap 契约的 SignaCor
 export SIGNACORE_IMAGE=signacore:latest
 export SIGNACORE_CONFIG_DIR=/srv/signacore/config
 export SIGNACORE_DATA_DIR=/srv/signacore/data
-# 管理员、CONSUL_TOKEN 和四组 Portal App 凭据必须由部署 secret 注入；完整清单见 README。
+# 管理员、CONSUL_TOKEN、四组 Portal App 与 DocLibrary App 凭据必须由部署 secret 注入；完整清单见 README。
 bash docs/deploy-test/scripts/rebuild-and-test.sh
 ```
 
@@ -188,9 +188,9 @@ bash src/assistant_portal/start-api.sh &
 
 > ✅ **N3 已修复**：`src/admin_portal/backend/Admin.WebApi/Program.cs` 的 switch 语句已补全 `OssAuditRecords` case，服务启动时会自动创建该表。
 
-### 3.4 注册并校验四个 Portal App
+### 3.4 注册并校验 Portal 与 DocLibrary App
 
-> ⚠️ **踩坑警告**：任一 Portal 启动时若日志报
+> ⚠️ **踩坑警告**：任一 Portal 或 DocLibrary 启动时若日志报
 > `IdentityService:AppId and IdentityService:AppSecret must be configured`，需要先注册 app。
 
 ```bash
@@ -213,7 +213,8 @@ docker stop ruoyu-teacher-api && docker rm ruoyu-teacher-api
 # 参考 src/teacher_portal/start-api.sh，追加：
 #   -e IdentityService__AppId="$TEACHER_APP_ID" \
 #   -e IdentityService__AppSecret="$TEACHER_APP_SECRET" \
-# Assistant Portal 同理（仓库示例 callbackUrl=http://192.168.100.20:5021/api/auth/callback）
+# Assistant Portal 同理（仓库示例 callbackUrl=http://192.168.100.20:5021/api/auth/callback）。
+# DocLibrary 也使用独立 App，但 callbackUrl 为空且 SMS Disabled；自动脚本会在启动它之前注入凭据。
 ```
 
 ### 3.5 启动 BFF 门户前端

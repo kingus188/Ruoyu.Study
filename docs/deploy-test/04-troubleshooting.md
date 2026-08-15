@@ -214,13 +214,13 @@ docker exec signacore date
 docker exec ruoyu-user-api date
 ```
 
-### 4.4 Teacher/Assistant Portal 启动报 IdentityService 未配置
+### 4.4 Portal/DocLibrary 启动报 IdentityService 未配置
 
 **现象**：日志报 `IdentityService:AppId and IdentityService:AppSecret must be configured`。
 
 **根因**：start.sh 中 `IDENTITY_APP_ID=""` 和 `IDENTITY_APP_SECRET=""` 为空。
 
-**修复**：按 [部署入口](./README.md#部署命令) 从 secret 注入四个 Portal 的独立凭据；注册脚本校验回调、短信策略、Shared audience 和凭据有效性后再重启容器。
+**修复**：按 [部署入口](./README.md#部署命令) 从 secret 注入四个 Portal 与 DocLibrary 的五组独立凭据；注册脚本校验回调、短信策略、Shared audience 和凭据有效性后再重启容器。
 
 ### 4.5 SignaCore live 但不 ready
 

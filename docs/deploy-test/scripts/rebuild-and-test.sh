@@ -197,6 +197,33 @@ for attempt in $(seq 1 "$SIGNACORE_READY_ATTEMPTS"); do
 done
 echo ""
 
+# Identity-calling applications need their own SignaCore credentials. Verify and load them before
+# starting DocLibrary or any portal backend.
+echo "  Verifying SignaCore Apps for Ruoyu consumers..."
+if [ "${ALLOW_APP_CREATION:-false}" = "true" ]; then
+    : "${PORTAL_CREDS_FILE:?PORTAL_CREDS_FILE must be a protected handoff path when rotating credentials}"
+fi
+CREDS_FILE="${PORTAL_CREDS_FILE:-/tmp/portal-creds.sh}"
+if [ -z "${PORTAL_CREDS_FILE:-}" ]; then
+    trap 'rm -f "$CREDS_FILE"' EXIT
+fi
+if [ -f "$REPO_ROOT/docs/deploy-test/scripts/register-apps.sh" ]; then
+    IDENTITY_AUTHORITY="${IDENTITY_AUTHORITY:-https://identity.test.ruoyu.study}" \
+    PORTAL_CREDS_FILE="$CREDS_FILE" \
+    bash "$REPO_ROOT/docs/deploy-test/scripts/register-apps.sh"
+else
+    echo "  [FAIL] register-apps.sh not found"
+    exit 1
+fi
+if [ -f "$CREDS_FILE" ]; then
+    source "$CREDS_FILE"
+    echo "  [OK] Identity App credentials loaded"
+else
+    echo "  [FAIL] No credentials file was produced"
+    exit 1
+fi
+echo ""
+
 # 3.2 doc-converter（基础服务，DocLibrary 依赖它，必须在 DocLibrary 之前启动）
 echo "--- 3.2 启动 doc-converter ---"
 bash "$REPO_ROOT/src/foundation/doc-converter/start.sh" &
@@ -223,7 +250,13 @@ MICROSERVICES=(
 for script in "${MICROSERVICES[@]}"; do
     name=$(basename "$(dirname "$script")")
     echo "  Starting $name..."
-    bash "$REPO_ROOT/$script" &
+    if [ "$name" = "ruoyu.doclibrary" ]; then
+        IDENTITY_APP_ID="$IDENTITY_APP_ID_DOCLIBRARY" \
+        IDENTITY_APP_SECRET="$IDENTITY_APP_SECRET_DOCLIBRARY" \
+        bash "$REPO_ROOT/$script" &
+    else
+        bash "$REPO_ROOT/$script" &
+    fi
     SCRIPT_PID=$!
     sleep 10
     kill $SCRIPT_PID 2>/dev/null || true  # 杀掉 docker logs -f
@@ -232,32 +265,6 @@ echo ""
 
 # 3.4 BFF 门户后端 API
 echo "--- 3.4 启动 BFF 门户后端 API ---"
-
-# 四个 Portal 都需要各自的 SignaCore App 凭证。
-echo "  Verifying SignaCore Apps for all portals..."
-if [ "${ALLOW_APP_CREATION:-false}" = "true" ]; then
-    : "${PORTAL_CREDS_FILE:?PORTAL_CREDS_FILE must be a protected handoff path when rotating credentials}"
-fi
-CREDS_FILE="${PORTAL_CREDS_FILE:-/tmp/portal-creds.sh}"
-if [ -z "${PORTAL_CREDS_FILE:-}" ]; then
-    trap 'rm -f "$CREDS_FILE"' EXIT
-fi
-if [ -f "$REPO_ROOT/docs/deploy-test/scripts/register-apps.sh" ]; then
-    IDENTITY_AUTHORITY="${IDENTITY_AUTHORITY:-https://identity.test.ruoyu.study}" \
-    PORTAL_CREDS_FILE="$CREDS_FILE" \
-    bash "$REPO_ROOT/docs/deploy-test/scripts/register-apps.sh"
-else
-    echo "  [FAIL] register-apps.sh not found"
-    exit 1
-fi
-if [ -f "$CREDS_FILE" ]; then
-    source "$CREDS_FILE"
-    echo "  [OK] Identity App credentials loaded"
-else
-    echo "  [FAIL] No credentials file was produced"
-    exit 1
-fi
-echo ""
 
 BFF_APIS=(
     "src/teacher_portal/start-api.sh"

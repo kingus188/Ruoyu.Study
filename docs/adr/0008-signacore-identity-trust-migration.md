@@ -14,7 +14,7 @@ Ruoyu 的四个 Portal、QuestionBank 与 DocLibrary 都验证 Identity JWT，�
 3. Authority、Issuer、Audience 独立配置；迁移期通过 `AdditionalValidIssuers` 同时接受新旧 Issuer。
 4. Authority 与规范 Issuer 必须是绝对 HTTP(S) URL。HTTPS 与 `RequireHttpsMetadata=true` 是默认；只有 SignaCore 通过数据库设置显式允许 HTTP、且消费者显式设置 `RequireHttpsMetadata=false` 时才接受 HTTP。不得依据环境名、IP 范围、DNS 后缀或容器名推断部署区域。
 5. Portal/QuestionBank 保持 inbound claim 映射；DocLibrary 保持 raw claim 映射。Admin/DocLibrary Cookie 仅为无 Authorization Header 请求兜底。
-6. App 凭据留在部署 secret 中。SignaCore App 校验覆盖 User、Teacher、Assistant、Admin，AudienceMode 保持 Shared；短信策略逐 App 显式选择。
+6. App 凭据留在部署 secret 中。SignaCore App 校验覆盖 User、Teacher、Assistant、Admin 与直接调用 token 端点的 DocLibrary；五者使用独立应用且 AudienceMode 保持 Shared，短信策略逐 App 显式选择。
 7. Homework、Student、Mistake 与 doc-converter 不新增 SignaCore 运行时耦合。
 8. SignaCore bootstrap 文件只包含数据库目标与内联 `MasterKey`，由 SignaCore 自己创建和编辑。Ruoyu 部署只提供可写、持久化的 `/app/config` 挂载，不再注入数据库、主密钥、JWT、SMS、回调或 Consul 配置环境变量。
 9. Ruoyu 编排以 `/health/live` 判断进程可配置，以 `/health/ready` 判断可接收身份流量。live-but-not-ready 时保留 SignaCore 并停止下游启动；不得把 bootstrap/setup 状态视为 ready。
