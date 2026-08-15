@@ -163,7 +163,6 @@
     <CreateTaskModal
       :visible="showCreateTask"
       @close="showCreateTask = false"
-      @view-progress="handleViewProgress"
       @created="loadRecords"
     />
 

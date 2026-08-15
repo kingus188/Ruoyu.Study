@@ -206,13 +206,6 @@
           <div class="result-item-right">
             <span v-if="item.success" class="result-homework-id">{{ item.homeworkId }}</span>
             <span v-else class="result-error-text">{{ item.errorMessage || '创建失败' }}</span>
-            <button
-              v-if="item.success && taskType === 'periodic' && item.homeworkId"
-              class="view-progress-btn"
-              @click="$emit('view-progress', item.homeworkId!)"
-            >
-              查看进度
-            </button>
           </div>
         </div>
       </div>
@@ -239,7 +232,6 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: []
-  'view-progress': [homeworkId: string]
   created: []
 }>()
 
@@ -343,6 +335,16 @@ const resetForm = () => {
   maxScore.value = 100
   periodDays.value = 7
   startDate.value = todayDateString()
+  resultPanel.value = null
+}
+
+// Fully successful creation closes the drawer, so a second click can no longer
+// resubmit the same draft and produce duplicate tasks.
+const finishWithSuccess = (message: string) => {
+  showToast(message, 'success')
+  emit('created')
+  resetForm()
+  emit('close')
 }
 
 // Reset form when modal opens
@@ -368,36 +370,44 @@ const handleSubmit = async () => {
     if (taskType.value === 'normal') {
       // Normal: POST /api/homework for each student (one student per call)
       const results: { studentName: string; success: boolean; homeworkId?: string; errorMessage?: string }[] = []
+      const createdStudentIds: string[] = []
 
       for (const studentId of selectedStudentIds.value) {
         const student = students.value.find(s => s.id === studentId)
-        const result = await createNormalHomework({
-          studentId,
-          subject,
-          title: title.value.trim(),
-          assignmentInstructions: assignmentInstructions.value.trim() || undefined,
-          gradingType: gradingType.value,
-          maxScore: gradingType.value === 'Points' ? maxScore.value : undefined,
-          deadline: deadline.value ? endOfLocalDayIso(deadline.value) : undefined,
-        })
+        try {
+          const result = await createNormalHomework({
+            studentId,
+            subject,
+            title: title.value.trim(),
+            assignmentInstructions: assignmentInstructions.value.trim() || undefined,
+            gradingType: gradingType.value,
+            maxScore: gradingType.value === 'Points' ? maxScore.value : undefined,
+            deadline: deadline.value ? endOfLocalDayIso(deadline.value) : undefined,
+          })
 
-        if (result.success) {
-          results.push({ studentName: student?.name || studentId, success: true, homeworkId: result.homeworkId })
-        } else {
-          results.push({ studentName: student?.name || studentId, success: false, errorMessage: result.message })
+          if (result.success) {
+            createdStudentIds.push(studentId)
+            results.push({ studentName: student?.name || studentId, success: true, homeworkId: result.homeworkId })
+          } else {
+            results.push({ studentName: student?.name || studentId, success: false, errorMessage: result.message })
+          }
+        } catch {
+          // One student failing must not abort the loop, otherwise the already
+          // created students are lost from the result and get duplicated on retry.
+          results.push({ studentName: student?.name || studentId, success: false, errorMessage: '创建失败，请稍后重试' })
         }
       }
 
-      const successCount = results.filter(r => r.success).length
+      const successCount = createdStudentIds.length
 
       if (successCount === results.length) {
         // All students created: close the drawer instead of leaving the result panel open.
-        showToast(`已给 ${successCount} 名学生创建作业`, 'success')
-        emit('created')
-        resetForm()
-        emit('close')
+        finishWithSuccess(`已给 ${successCount} 名学生创建作业`)
       } else {
-        // Keep the panel open so the teacher can see which students failed.
+        // Keep the panel open so the teacher can see which students failed, but drop the
+        // students already created so retrying only covers the ones that failed.
+        selectedStudentIds.value = selectedStudentIds.value.filter(id => !createdStudentIds.includes(id))
+
         resultPanel.value = {
           success: successCount > 0,
           createdCount: successCount,
@@ -405,7 +415,7 @@ const handleSubmit = async () => {
         }
 
         if (successCount > 0) {
-          showToast(`已给 ${successCount} 名学生创建作业`, 'success')
+          showToast(`已给 ${successCount} 名学生创建作业，${results.length - successCount} 名失败`, 'warning')
           emit('created')
         } else {
           showToast(results[0]?.errorMessage || '创建作业失败', 'warning')
@@ -423,24 +433,12 @@ const handleSubmit = async () => {
       })
 
       if (result.success) {
-        const ids = result.homeworkIds || []
-        const results = selectedStudentIds.value.map((studentId, idx) => {
-          const student = students.value.find(s => s.id === studentId)
-          return {
-            studentName: student?.name || studentId,
-            success: idx < ids.length,
-            homeworkId: ids[idx],
-          }
-        })
-
-        resultPanel.value = {
-          success: true,
-          createdCount: ids.length,
-          results,
-        }
-
-        showToast(`已给 ${ids.length} 名学生创建打卡任务`, 'success')
-        emit('created')
+        // The periodic endpoint creates the whole batch in one transaction, so a
+        // successful response means every selected student got a task: close the
+        // drawer instead of leaving it open for an accidental second submit.
+        // 打卡任务进度仍可从"作业本"列表点开对应批次卡片查看。
+        const createdCount = result.homeworkIds?.length || selectedStudentIds.value.length
+        finishWithSuccess(`已给 ${createdCount} 名学生创建打卡任务`)
       } else {
         const results = selectedStudentIds.value.map(studentId => {
           const student = students.value.find(s => s.id === studentId)
@@ -921,22 +919,6 @@ const handleSubmit = async () => {
 .result-error-text {
   font-size: 12px;
   color: var(--color-accent-red);
-}
-
-.view-progress-btn {
-  padding: 4px 10px;
-  border: 1px solid var(--color-accent-blue-border);
-  background: var(--color-accent-blue-bg);
-  color: var(--color-accent-blue);
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s var(--ease-out-quart);
-}
-
-.view-progress-btn:hover {
-  background: color-mix(in srgb, var(--color-accent-blue) 10%, var(--color-accent-blue-bg));
 }
 
 .result-error-detail {

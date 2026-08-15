@@ -89,10 +89,13 @@ RecordList.vue (tab = homework)
        └── CreateTaskModal.vue (drawer)
             ├── 选学生 + 选学科 + 填参数
             ├── 调 useHomework.createNormalHomework / createPeriodicTask
-            ├── 成功 → 展示结果面板
-            └── 结果面板里"查看进度" → openProgress(homeworkId)
-                 └── TaskProgressModal.vue (drawer)
-                      └── 调 useHomework.getStudentsProgress(id)
+            ├── 全部成功 → toast + emit('created') + 清空表单 + emit('close')
+            └── 存在失败 → 展示结果面板（保留失败学生，可重试）
+
+RecordList.vue (tab = homework)
+  └── 点击打卡任务批次卡片 → handleViewProgress(homeworkId, title)
+       └── TaskProgressModal.vue (drawer)
+            └── 调 useHomework.getStudentsProgress(id)
 ```
 
 ## 文件结构
